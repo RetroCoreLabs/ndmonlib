@@ -131,7 +131,14 @@ emulation:
         incremented when writing to mass-storage"); anything else -> error 24.
       verified: true
     - name: OutputValue
-      note: 'Read as a 32-bit word; only the low 8 bits are written.'
+      note: >-
+        Read as a 32-bit word at the address the CALLG gives; only the low 8 bits
+        (the fourth byte of the word) are written. So for a BYTES element passed as
+        the value, MONITOR_CALL(2B, dev, fn(i)) in PLANC-500 (the real compiler hands
+        over the byte address of fn(i)), the byte written is fn(i+3). Measured under
+        SINTRAN III VSX/500 L on nd100x with its ND-5000 (nd-lang probe MCB7,
+        2026-11-30): fn 'ABCDEFGH', fn(0) wrote D, fn(1) E, fn(4) H, fn(i) with i 2 wrote F;
+        nd500x with ndmonlib, and nd-lang's own compiler on the host and the ND-500, the same.
       verified: true
 
   return_contract:
@@ -181,3 +188,13 @@ emulation:
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: 'The manual body of this YAML.'
+changes:
+  - date: '2026-11-30'
+    field: emulation.parameter_notes[1].note
+    old: 'Read as a 32-bit word; only the low 8 bits are written.'
+    new: The same rule, with what it means for a BYTES element as the value (the byte three
+      places further on is written) and the measurement.
+    why: MONITOR_CALL(2B, dev, fn(i)) with a byte element printed the fourth byte of the
+      word starting there under nd500x; nd-lang probe MCB7 under SINTRAN III (lane 2)
+      printed the same bytes (D E H F for 'ABCDEFGH'), so it is what SINTRAN III does,
+      not a fault of nd500x, ndmonlib or the compiler.
