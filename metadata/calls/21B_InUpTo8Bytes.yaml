@@ -3,6 +3,17 @@ name: InUpTo8Bytes
 short_names:
 - M8INB
 description: See also In8Bytes, InByte, InString, In4x2Bytes, and Out8Bytes.
+notes:
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26
+    (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P,
+    MONITOR_CALL(21B, 1, NoOfBytes, InData(0:15)) after SetBreak strategy 1: InData is a
+    [count:4][address:4] descriptor and the bytes go where the address points, never more than
+    8; the read ends after a break character. "ABCDEFGHIJ<CR>" typed ahead gave NoOfBytes 8 and
+    left 3 bytes in the buffer; "XY<CR>" gave NoOfBytes 3, the CR the last byte. No error
+    return. The bytes carry the terminal's even-parity bit in bit 7 (C came back as 303B). Not
+    measured: a device other than the own terminal, and a buffer that runs out before 8 bytes
+    and before a break.
 see_also:
 - In8Bytes
 - InByte
@@ -161,3 +172,19 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (not there)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26 (docs/measurements/moncalls-lane2-break-2026-11-30.md),
+      PLANC-500 through #MON_P, MONITOR_CALL(21B, 1, NoOfBytes, InData(0:15)) after SetBreak strategy 1:
+      InData is a [count:4][address:4] descriptor and the bytes go where the address points, never more
+      than 8; the read ends after a break character. "ABCDEFGHIJ<CR>" typed ahead gave NoOfBytes 8 and left
+      3 bytes in the buffer; "XY<CR>" gave NoOfBytes 3, the CR the last byte. No error return. The bytes
+      carry the terminal''s even-parity bit in bit 7 (C came back as 303B). Not measured: a device other
+      than the own terminal, and a buffer that runs out before 8 bytes and before a break.'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26 (nd-lang
+      docs/measurements/moncalls-lane2-break-2026-11-30.md): up to 8 bytes or through the break, through
+      the descriptor, no error return.'

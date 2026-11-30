@@ -170,6 +170,33 @@ int mon_set_echo_strategy(uint32_t device_no, int32_t strategy,
  * Break Character Testing
  * ============================================================ */
 
+/* SINTRAN III's break tables for SetBreak strategies 0..6, word for word from
+ * SINTRAN III/VSX System Documentation (ND-820023-1 EN) section 12.9.3 "SINTRAN Defined
+ * Break Modes" (NDInsight Reference-Manuals). Eight 16-bit words, 128 bits: word
+ * ch / 16, bit 15 - ch % 16 (most significant bit first), 1 = break.
+ *   BRK0 all characters
+ *   BRK1 DEL and control characters except LF (SINTRAN command break mode)
+ *   BRK2 all control characters and ! & @ / . : ? \ (special MAC break mode)
+ *   BRK3 all characters except digits 1 to 9
+ *   BRK4 all but space and letters A-Z, a-z
+ *   BRK5 all control characters, tilde and DEL
+ *   BRK6 CR only */
+static const uint16_t SINTRAN_BREAK_TABLES[7][8] = {
+    { 0177777, 0177777, 0177777, 0177777, 0177777, 0177777, 0177777, 0177777 },
+    { 0177737, 0177777, 0000000, 0000000, 0000000, 0000000, 0000000, 0000000 },
+    { 0177777, 0177777, 0045003, 0000041, 0100000, 0000011, 0177777, 0177777 },
+    { 0177777, 0177777, 0177777, 0100077, 0177777, 0177777, 0177777, 0177777 },
+    { 0177777, 0177777, 0077777, 0177777, 0100000, 0000037, 0100000, 0000037 },
+    { 0177777, 0177777, 0000000, 0000000, 0000000, 0000000, 0000000, 0000003 },
+    { 0000004, 0000000, 0000000, 0000000, 0000000, 0000000, 0000000, 0000000 },
+};
+
+bool mon_sintran_break_table_has(int32_t strategy, uint8_t ch) {
+    if (strategy < 0 || strategy > 6) return false;
+    ch &= 0x7F;   /* terminal input carries an even-parity bit in bit 7 */
+    return (SINTRAN_BREAK_TABLES[strategy][ch / 16] >> (15 - ch % 16)) & 1u;
+}
+
 bool mon_is_break_char(uint32_t device_no, uint8_t ch) {
     TerminalState* state = (device_no < MAX_TERMINAL_DEVICES)
                             ? &terminal_states[device_no]
@@ -186,10 +213,14 @@ bool mon_is_break_char(uint32_t device_no, uint8_t ch) {
         return false;
     }
 
-    /* Use MAC as default if no state initialized */
+    /* Before any SetBreak (4B) the terminal of an ND-500 program breaks on every
+     * character: under SINTRAN III VSX/500 L (nd100x with its ND-5000) 313B gave
+     * NoUntilBreak 1 for "QW", "AB<CR>C", "A.B;" and "ab<ctrl-A>cd" typed to a program
+     * that had not called SetBreak (nd-lang probe MC26,
+     * docs/measurements/moncalls-lane2-break-2026-11-30.md). */
     int32_t strategy = (state && state->initialized)
                         ? state->break_strategy
-                        : BREAK_STRAT_MAC;
+                        : BREAK_STRAT_ALL;
 
     switch (strategy) {
         case BREAK_STRAT_NONE:
@@ -197,27 +228,15 @@ bool mon_is_break_char(uint32_t device_no, uint8_t ch) {
             return false;
 
         case BREAK_STRAT_ALL:
-            /* All characters break */
-            return true;
-
         case BREAK_STRAT_CONTROL:
-            /* Control characters (0-31) break */
-            return ch < 32;
-
         case BREAK_STRAT_MAC:
-            /* MAC: CR, LF, ESC, EOF, SINTRAN end */
-            return (ch == BREAK_CHAR_CR || ch == BREAK_CHAR_LF ||
-                    ch == BREAK_CHAR_ESC || ch == BREAK_CHAR_EOF ||
-                    ch == BREAK_CHAR_END);
-
         case BREAK_STRAT_SYSTEM_3:
         case BREAK_STRAT_SYSTEM_4:
         case BREAK_STRAT_SYSTEM_5:
         case BREAK_STRAT_SYSTEM_6:
-            /* System tables - PLACEHOLDER: use MAC as fallback */
-            return (ch == BREAK_CHAR_CR || ch == BREAK_CHAR_LF ||
-                    ch == BREAK_CHAR_ESC || ch == BREAK_CHAR_EOF ||
-                    ch == BREAK_CHAR_END);
+            /* SINTRAN's own tables BRK0..BRK6. Strategies 0, 1 and 2 also measured
+             * (probe MC26): 1 breaks on CR and ctrl-A, not on letters; 2 not on space. */
+            return mon_sintran_break_table_has(strategy, ch);
 
         case BREAK_STRAT_USER:
         case BREAK_STRAT_LAST_USER:

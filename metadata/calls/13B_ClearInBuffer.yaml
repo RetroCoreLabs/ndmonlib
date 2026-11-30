@@ -10,6 +10,12 @@ description: |-
   Clears a device input buffer. Input from character devices, e.g. terminals, are temporarily stored in this buffer.
 
   - You can use logical device number 1 for your own terminal in background programs.
+notes:
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26
+    (docs/measurements/moncalls-lane2-break-2026-11-30.md): after MONITOR_CALL(13B, 1) with 2 to
+    11 typed-ahead bytes waiting on the own terminal, 313B gave 0 bytes in the buffer and 0
+    until break every time: the buffer is emptied. Only device 1 was measured.
 see_also:
 - '@CLEAR-DEVICE'
 - ClearOutBuffer
@@ -150,3 +156,14 @@ emulation:
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: 'The manual body of this YAML.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (not there)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26 (docs/measurements/moncalls-lane2-break-2026-11-30.md):
+      after MONITOR_CALL(13B, 1) with 2 to 11 typed-ahead bytes waiting on the own terminal, 313B gave 0
+      bytes in the buffer and 0 until break every time: the buffer is emptied. Only device 1 was measured.'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26 (nd-lang
+      docs/measurements/moncalls-lane2-break-2026-11-30.md): the typed-ahead bytes are gone after the call.'

@@ -1262,17 +1262,18 @@ size_t mon_get_console_input_remaining(void) {
     return g_queued_console.input_count;
 }
 
-/* Bytes from the read position up to and including the first break character
- * (CR = 0x0D), or 0 if no break character is queued. This is the SINTRAN
- * "NoUntilBreak" value reported by 313B IBRISZ: it lets a caller know whether a
- * complete line (terminated by a break) is available. Returns 0 for an empty or
- * unterminated buffer - which is also the correct value for our live
- * interactive console, where nothing is queued (input is read char-by-char). */
+/* Bytes from the read position up to and including the first break character of
+ * the own terminal's break table (SetBreak 4B; mon_is_break_char), or 0 if no break
+ * character is queued. This is the SINTRAN "NoUntilBreak" value reported by 313B
+ * IBRISZ. Measured under SINTRAN III (nd-lang probe MC26): with no SetBreak every
+ * character breaks, so "QW" gives 1; with strategy 1, "AB<CR>C" gives 3. Returns 0
+ * for an empty buffer - also the value for the live interactive console, where
+ * nothing is queued (input is read char by char). */
 size_t mon_get_console_input_until_break(void) {
     size_t pos = g_queued_console.input_read_pos;
     for (size_t i = 0; i < g_queued_console.input_count; i++) {
-        char c = g_queued_console.input_buffer[pos];
-        if (c == '\r') return i + 1;   /* through the break char */
+        uint8_t c = (uint8_t)g_queued_console.input_buffer[pos];
+        if (mon_is_break_char(1u, c)) return i + 1;   /* through the break char */
         pos = (pos + 1) % QUEUED_CONSOLE_MAX;
     }
     return 0;   /* no break character in the buffer */

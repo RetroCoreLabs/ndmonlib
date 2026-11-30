@@ -3,17 +3,8 @@
 Each entry names the call, what SINTRAN III does, what this library does, and what is
 not known. The SINTRAN III results come from nd-lang's probes run under SINTRAN III
 VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND hardware),
-written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md`.
-
-## M1 - 313B InBufferState: the break count differs from SINTRAN III
-
-With "QW" typed ahead (no carriage return) and nothing read yet,
-`MONITOR_CALL(313B, 1, NoInBuffer, NoUntilBreak)` gave NoInBuffer 2 and NoUntilBreak 1 under
-SINTRAN III (nd-lang probe MC23). This library counts up to and including the first CR, so it
-gives 0 for "QW". Not known: which characters SINTRAN III counts as break characters for the
-terminal of an ND-500 program (the terminal's break setting), so the rule is not changed.
-The parameter slots are right since this entry was written (test
-`test_inbufferstate_313B_slots`).
+written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
+`docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
 ## M2 - 122B ReserveResource: no list of the devices that exist
 
@@ -24,17 +15,43 @@ library reserves; who held it there (a spooling program, for example) was not lo
 With WaitFlag 0 (wait while busy) nothing was measured; the handler still sets K with error
 205B for a busy device in that case.
 
-## M3 - 214B GetUserName: not settled
+## M3 - 214B GetUserName: no form from PLANC-500 names a user
 
-Under SINTRAN III the five-parameter call `MONITOR_CALL(214B, Name(0:31), DirIndex, UserIndex,
-RemoteFlag, RemoteSystem(0:63))` raised ROUTINEERROR and wrote nothing for the index pairs
-(0,0), (-1,-1), (0,1) and (1,0) (probe MC24), and the one-parameter call stopped with a
-protect violation (probe MC22). The error code was not read. This library writes the current
-user name at the parameter's address and reports success. Which index values name a user, and
-what the error was, is open; the handler is not changed.
+From a PLANC-500 program through MON-CALL-LIB (`#MON_P`), under SINTRAN III:
 
-## M4 - 21B InUpTo8Bytes reads its buffer at the parameter address
+- five parameters `(Name(0:31), DirIndex, UserIndex, RemoteFlag, RemoteSystem(0:63))`: the
+  error return and nothing written for (0,0), (-1,-1), (0,1) and (1,0) (probe MC24); for (0,0),
+  which is SYSTEM's own index by ExecutionInfo 143B, the error code is 176 = 260B "File-access
+  reentrant segments not loaded" (probe MC25);
+- three parameters `(Name, 0, 0)`: the error return with error code 268435888 (2000000660B);
+  the next three-parameter call stopped with a protect violation at logical address 12B in
+  MON-CALL-LIB (probe MC25). nd500x shows the same trap, so it is the library, not the monitor;
+- one parameter: a protect violation (probe MC22).
 
-22B and 24B read the address of a [count][address] descriptor, as SINTRAN III does (fixed with
-the measurements above). 21B, the input twin, still reads and writes at the parameter address
-itself. It was not measured.
+This library writes the current user name and reports success. It is NOT changed to the
+error: the ND Linker calls 214B and runs under SINTRAN III, so the linker's own call form is
+answered there, and the linker runs on this library under nd500x. That form has not been
+measured. Open: measure the linker's call (its parameters and the answer), then make the
+handler give each form what SINTRAN III gives.
+
+## M4 - 21B InUpTo8Bytes: the end of the buffer
+
+Done for the measured cases (probe MC26): up to 8 bytes or through the break character,
+through the descriptor, NoOfBytes in the second parameter. Not measured: what SINTRAN III does
+when the buffer runs out before 8 bytes and before a break character. Here the call ends with
+the bytes it has. A device other than the own terminal is refused by name.
+
+## M5 - 503B InputString keeps its own break rule
+
+313B, 21B and `mon_is_break_char` use SINTRAN's break tables BRK0..BRK6 and, before any
+SetBreak, break on every character (measured with 313B, probe MC26). 503B InputString has its
+own copy of the rule: MAC characters (CR, LF, ESC, ctrl-D, apostrophe) when no SetBreak was
+made, `ch < 32` for strategy 1 (BRK1 leaves LF out and has DEL), and the MAC set for
+strategies 2 to 6. How SINTRAN III ends an InputString with no SetBreak was not measured, so it
+is not changed; changing it to "every character" without a measurement could make every
+InputString return one byte.
+
+## M6 - 13B ClearInBuffer: only the own terminal
+
+Done for the own terminal (probe MC26: the typed-ahead bytes are gone). Any other device is
+refused by name; it was not measured.

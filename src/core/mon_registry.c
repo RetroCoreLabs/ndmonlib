@@ -1113,7 +1113,7 @@ void mon_register_all_handlers(void) {
         "See also In8Bytes, InByte, InString, In4x2Bytes, and Out8Bytes.",  /* Description */
         "[I] DeviceNumber (INTEGER2): Logical device number. See appendix B.\\n[O] NoOfBytes (INTEGER2): Number of bytes read (output). For word-oriented devices, returns word count.\\n[O] InData (BYTES[8]): The 8 bytes of input data (output).",  /* Parameter details */
         mon_21B_InUpTo8Bytes,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(

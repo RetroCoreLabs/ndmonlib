@@ -141,6 +141,10 @@ int mon_set_echo_strategy(uint32_t device_no, int32_t strategy,
 /* Check if character is a break character for the device */
 bool mon_is_break_char(uint32_t device_no, uint8_t ch);
 
+/* True if ch is a break character in SINTRAN's own break table for SetBreak
+ * strategy 0..6 (BRK0..BRK6); false for any other strategy. Bit 7 is ignored. */
+bool mon_sintran_break_table_has(int32_t strategy, uint8_t ch);
+
 /* Check if character should be echoed for the device */
 bool mon_should_echo_char(uint32_t device_no, uint8_t ch);
 

@@ -144,11 +144,16 @@ emulation:
       verified: true
     - name: NoUntilBreak
       note: >-
-        CALLG arg 1 in the 2-arg form (see NoInBuffer). SINTRAN III gave 1 for "QW"
-        with no carriage return; ndmonlib counts up to and including the first CR and
-        gives 0, so the break rule differs (ndmonlib docs/BUGS.md M1). Which characters
-        SINTRAN counts as break characters for the program's terminal is not known.
-      verified: false
+        CALLG arg 1 in the 2-arg form (see NoInBuffer): the bytes up to and including
+        the first break character of the terminal's break table, 0 when none is in the
+        buffer. Before any SetBreak (4B) every character breaks, so "QW" gives 1.
+        Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (nd-lang probe
+        MC26, docs/measurements/moncalls-lane2-break-2026-11-30.md): no SetBreak - "QW"
+        2/1, "AB<CR>C" 4/1, "A.B;" 4/1, "ab<ctrl-A>cd" 5/1 (NoInBuffer/NoUntilBreak);
+        strategy 1 - "QW" 2/0, "AB<CR>C" 4/3, "ab<ctrl-A>cd" 5/3; strategy 0 - "QW" 2/1;
+        strategy 2 - "AB CD" 5/0. ndmonlib counts with SINTRAN's tables BRK0..BRK6 since
+        2026-11-30 (ndmonlib docs/BUGS.md M1 closed).
+      verified: true
 
   observed_calls:
     - caller: 'ND linker (linker-b01.dom) @0xB004DA8F'
@@ -206,9 +211,6 @@ emulation:
       mon_get_console_input_remaining() - the emulator's queued console input - as
       "the terminal input ring". It does not reject file numbers, which the carve
       says are not valid here.
-    - >-
-      ndmonlib's break count (through the first CR, 0 without one) does not match
-      SINTRAN III's 1 for "QW" (ndmonlib docs/BUGS.md M1).
 
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
@@ -273,3 +275,53 @@ changes:
     why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC23 (nd-lang
       docs/measurements/moncalls-lane2-2026-11-30.md): the 2-argument form is (device, NoUntilBreak) with
       NoInBuffer in W1.'
+  - date: '2026-11-30'
+    field: emulation.parameter_notes[1].note
+    old: CALLG arg 1 in the 2-arg form (see NoInBuffer). SINTRAN III gave 1 for "QW" with no carriage return;
+      ndmonlib counts up to and including the first CR and gives 0, so the break rule differs (ndmonlib
+      docs/BUGS.md M1). Which characters SINTRAN counts as break characters for the program's terminal is
+      not known.
+    new: 'CALLG arg 1 in the 2-arg form (see NoInBuffer): the bytes up to and including the first break
+      character of the terminal''s break table, 0 when none is in the buffer. Before any SetBreak (4B) every
+      character breaks, so "QW" gives 1. Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000
+      (nd-lang probe MC26, docs/measurements/moncalls-lane2-break-2026-11-30.md): no SetBreak - "QW" 2/1,
+      "AB<CR>C" 4/1, "A.B;" 4/1, "ab<ctrl-A>cd" 5/1 (NoInBuffer/NoUntilBreak); strategy 1 - "QW" 2/0, "AB<CR>C"
+      4/3, "ab<ctrl-A>cd" 5/3; strategy 0 - "QW" 2/1; strategy 2 - "AB CD" 5/0. ndmonlib counts with SINTRAN''s
+      tables BRK0..BRK6 since 2026-11-30 (ndmonlib docs/BUGS.md M1 closed).'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26 (nd-lang
+      docs/measurements/moncalls-lane2-break-2026-11-30.md): NoUntilBreak follows the terminal''s break
+      table, and every character breaks before any SetBreak.'
+  - date: '2026-11-30'
+    field: emulation.parameter_notes[1].verified
+    old: false
+    new: true
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26 (nd-lang
+      docs/measurements/moncalls-lane2-break-2026-11-30.md): NoUntilBreak follows the terminal''s break
+      table, and every character breaks before any SetBreak.'
+  - date: '2026-11-30'
+    field: emulation.unverified
+    old:
+    - 'THE DISPATCH-TO-WORKER LINK IS NOT PROVEN, and the carve says so plainly: on the static evidence
+      GOTAB[313] resolves (via the 112164B stub) to 112247B, NOT to the 110543B IBRSIZ body. The final worker
+      is register-loaded at runtime through a resident second-level / CALLPROC-style computed jump that
+      is not present as a static pointer in ANY carved segment. The worker body is attached by structure
+      and symbol (IBRSIZ / T2P06), and the carve marks that link MISATTRIBUTED.'
+    - nd500x's device and break accounting is MODELLED, NOT BYTE-EXACT (the handler says so). It ignores
+      DeviceNumber entirely and reports mon_get_console_input_remaining() - the emulator's queued console
+      input - as "the terminal input ring". It does not reject file numbers, which the carve says are not
+      valid here.
+    - ndmonlib's break count (through the first CR, 0 without one) does not match SINTRAN III's 1 for "QW"
+      (ndmonlib docs/BUGS.md M1).
+    new:
+    - 'THE DISPATCH-TO-WORKER LINK IS NOT PROVEN, and the carve says so plainly: on the static evidence
+      GOTAB[313] resolves (via the 112164B stub) to 112247B, NOT to the 110543B IBRSIZ body. The final worker
+      is register-loaded at runtime through a resident second-level / CALLPROC-style computed jump that
+      is not present as a static pointer in ANY carved segment. The worker body is attached by structure
+      and symbol (IBRSIZ / T2P06), and the carve marks that link MISATTRIBUTED.'
+    - nd500x's device and break accounting is MODELLED, NOT BYTE-EXACT (the handler says so). It ignores
+      DeviceNumber entirely and reports mon_get_console_input_remaining() - the emulator's queued console
+      input - as "the terminal input ring". It does not reject file numbers, which the carve says are not
+      valid here.
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26 (nd-lang
+      docs/measurements/moncalls-lane2-break-2026-11-30.md): NoUntilBreak follows the terminal''s break
+      table, and every character breaks before any SetBreak.'

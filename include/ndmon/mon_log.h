@@ -47,6 +47,7 @@ typedef enum {
 #define MON_ID_13B    MON_ID("13B", "CIBUF", "ClearInBuffer")
 #define MON_ID_16B    MON_ID("16B", "MGTTY", "GetTerminalType")
 #define MON_ID_17B    MON_ID("17B", "MSTTY", "SetTerminalType")
+#define MON_ID_21B    MON_ID("21B", "M8INB", "InUpTo8Bytes")
 #define MON_ID_22B    MON_ID("22B", "M8OUT", "OutUpTo8Bytes")
 #define MON_ID_24B    MON_ID("24B", "B8OUT", "Out8Bytes")
 #define MON_ID_30B    MON_ID("30B", "GETRT", "GetOwnRTAddress")

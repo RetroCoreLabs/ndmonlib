@@ -13,6 +13,7 @@
 #include "mon_config.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_terminal_state.h"
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -404,8 +405,8 @@ static void test_reserve_122B_as_sintran(void) {
 
 /* 313B InBufferState, the 2-arg form #MON_P makes: (device, NoUntilBreak), with
  * NoInBuffer in W1. SINTRAN III: "QW" typed ahead gave NoInBuffer 2 in W1 (probe
- * MC23). The break count itself follows this library's rule (through the first CR);
- * SINTRAN gave 1 for "QW", which is BUGS.md M1. */
+ * MC23). The break count follows SINTRAN.s break tables and the measured default
+ * (every character breaks before any SetBreak; probe MC26). */
 static int32_t w1_313;
 static void mock_w1_313(void* cpu, int32_t v) { (void)cpu; w1_313 = v; }
 
@@ -422,11 +423,91 @@ static void test_inbufferstate_313B_slots(void) {
     ctx.arg_addresses[0] = 0x300;
     ctx.arg_addresses[1] = 0x304;
     ctx.mon_number = 203u;                      /* 313B */
+    mon_terminal_state_reset();
     mon_queue_console_input("AB\rC");
     check(mon_dispatch(&ctx) == MON_SUCCESS, "the call succeeds");
     check(w1_313 == 4, "W1 is NoInBuffer, 4");
-    check(mock_read_word(NULL, 0x304) == 3u, "the second CALLG slot is NoUntilBreak, 3 (not NoInBuffer)");
-    mon_queue_console_input("");
+    check(mock_read_word(NULL, 0x304) == 1u,
+          "no SetBreak: every character breaks, NoUntilBreak 1, as SINTRAN III gave (MC26)");
+    mon_set_break_strategy(1u, 1, NULL, 0u);
+    check(mon_dispatch(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 3u,
+          "SetBreak 1: through the CR, NoUntilBreak 3 (not NoInBuffer), as SINTRAN III gave");
+    mon_clear_console_queue();
+    mon_queue_console_input("ab\001cd");
+    check(mon_dispatch(&ctx) == MON_SUCCESS && w1_313 == 5 && mock_read_word(NULL, 0x304) == 3u,
+          "SetBreak 1: ctrl-A breaks, 5 and 3, as SINTRAN III gave");
+    mon_clear_console_queue();
+    mon_queue_console_input("QW");
+    check(mon_dispatch(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 0u,
+          "SetBreak 1: letters do not break, 0, as SINTRAN III gave");
+    mon_set_break_strategy(1u, 2, NULL, 0u);
+    mon_clear_console_queue();
+    mon_queue_console_input("AB CD");
+    check(mon_dispatch(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 0u,
+          "SetBreak 2: space does not break, 0, as SINTRAN III gave");
+    mon_set_break_strategy(1u, 0, NULL, 0u);
+    mon_clear_console_queue();
+    mon_queue_console_input("QW");
+    check(mon_dispatch(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 1u,
+          "SetBreak 0: 1, as SINTRAN III gave");
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+}
+
+/* 13B ClearInBuffer: SINTRAN III left 0 bytes in the buffer (MC26). */
+static void test_clearinbuffer_13B_empties(void) {
+    MonContext ctx;
+    printf("== 13B ClearInBuffer: the typed-ahead bytes are gone ==\n");
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, 1u);
+    ctx.arg_count = 1;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.mon_number = 11u;                       /* 13B */
+    mon_queue_console_input("AB\rC");
+    check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.error_flag == 0, "the call succeeds");
+    check(mon_get_console_input_remaining() == 0u, "nothing is left in the buffer");
+    mon_clear_console_queue();
+}
+
+/* 21B InUpTo8Bytes, as #MON_P makes it: (device, NoOfBytes, descriptor of InData).
+ * SINTRAN III with SetBreak 1 (MC26): "ABCDEFGHIJ<CR>" gave 8 bytes and left 3;
+ * "XY<CR>" gave 3, the CR the last. */
+static MonResult call_m8inb(MonContext* ctx) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x300, 1u);
+    mock_write_word(NULL, 0x304, 0xFFFFFFF9u);  /* -7, as the probe set it */
+    mock_write_word(NULL, 0x308, 16u);          /* descriptor: count */
+    mock_write_word(NULL, 0x30C, 0x600u);       /* descriptor: address */
+    memset(&mock_mem[0x600], '.', 16);
+    ctx->arg_count = 3;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x308;
+    ctx->mon_number = 17u;                      /* 21B */
+    return mon_dispatch(ctx);
+}
+
+static void test_inupto8bytes_21B_as_sintran(void) {
+    MonContext ctx;
+    printf("== 21B InUpTo8Bytes: up to 8 bytes or the break, through the descriptor ==\n");
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mon_set_break_strategy(1u, 1, NULL, 0u);
+    mon_queue_console_input("ABCDEFGHIJ\r");
+    check(call_m8inb(&ctx) == MON_SUCCESS && ctx.error_flag == 0, "11 typed: the call succeeds");
+    check(mock_read_word(NULL, 0x304) == 8u, "NoOfBytes 8");
+    check(memcmp(&mock_mem[0x600], "ABCDEFGH........", 16) == 0,
+          "8 bytes where the descriptor points, nothing behind them");
+    check(mock_read_word(NULL, 0x308) == 16u && mock_read_word(NULL, 0x30C) == 0x600u,
+          "the descriptor is not written over");
+    check(mon_get_console_input_remaining() == 3u, "3 bytes left, as SINTRAN III gave");
+    mon_clear_console_queue();
+    mon_queue_console_input("XY\r");
+    check(call_m8inb(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 3u,
+          "XY<CR>: NoOfBytes 3, as SINTRAN III gave");
+    check(memcmp(&mock_mem[0x600], "XY\r.", 4) == 0, "the CR is the last byte read");
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
 }
 
 /* 327B function 3: the full name through the descriptor, ended by an apostrophe.
@@ -482,6 +563,8 @@ int main(void) {
     test_out8_22B_24B_as_sintran();
     test_reserve_122B_as_sintran();
     test_inbufferstate_313B_slots();
+    test_clearinbuffer_13B_empties();
+    test_inupto8bytes_21B_as_sintran();
     test_fsmty_327B_fn3_full_name();
 
     teardown();
