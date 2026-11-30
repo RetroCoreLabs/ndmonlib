@@ -470,6 +470,35 @@ static void test_clearinbuffer_13B_empties(void) {
     mon_clear_console_queue();
 }
 
+/* 13B on a console fed by a script (discard_typeahead NULL: a pipe, a MODE file): the
+ * waiting bytes are the script's next lines and stay. The ND Linker calls 13B at start
+ * and reads its commands after it. */
+static const char* script_text;
+static size_t script_pos;
+static int script_read(void* c) { (void)c; return script_text[script_pos] ? (unsigned char)script_text[script_pos++] : -1; }
+static bool script_available(void* c) { (void)c; return script_text[script_pos] != 0; }
+static void script_write(void* c, int ch) { (void)c; (void)ch; }
+
+static void test_clearinbuffer_13B_keeps_a_script(void) {
+    static ConsoleIO script_console = { script_read, script_write, script_available,
+                                        NULL, NULL, NULL, NULL, NULL };
+    ConsoleIO* before = mon_file_table_get_console();
+    MonContext ctx;
+    printf("== 13B ClearInBuffer: a script's input stays ==\n");
+    script_text = "OPEN-DOMAIN\r";
+    script_pos = 0;
+    mon_file_table_set_console(&script_console);
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, 1u);
+    ctx.arg_count = 1;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.mon_number = 11u;                       /* 13B */
+    check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.error_flag == 0, "the call succeeds");
+    check(script_pos == 0u, "no byte of the script was read");
+    mon_file_table_set_console(before);
+}
+
 /* 21B InUpTo8Bytes, as #MON_P makes it: (device, NoOfBytes, descriptor of InData).
  * SINTRAN III with SetBreak 1 (MC26): "ABCDEFGHIJ<CR>" gave 8 bytes and left 3;
  * "XY<CR>" gave 3, the CR the last. */
@@ -630,6 +659,7 @@ int main(void) {
     test_reserve_122B_as_sintran();
     test_inbufferstate_313B_slots();
     test_clearinbuffer_13B_empties();
+    test_clearinbuffer_13B_keeps_a_script();
     test_inupto8bytes_21B_as_sintran();
     test_inbufferspace_66B_as_sintran();
     test_nowait_307B_36B_as_sintran();

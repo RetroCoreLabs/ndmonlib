@@ -1221,12 +1221,21 @@ static void queued_console_write_char(void* ctx, int ch) {
     }
 }
 
+/* 13B on the queued console: the queue stands for bytes typed at the terminal (the
+ * unit tests, the debugger's input command), so it is emptied. */
+static void queued_console_discard_typeahead(void* ctx) {
+    (void)ctx;
+    g_queued_console.input_read_pos = g_queued_console.input_write_pos;
+    g_queued_console.input_count = 0;
+}
+
 /* Static console structure for queued I/O */
 static ConsoleIO g_queued_console_io = {
     .read_char = queued_console_read_char,
     .write_char = queued_console_write_char,
     .char_available = queued_console_char_available,
     .peek_char = queued_console_peek_char,
+    .discard_typeahead = queued_console_discard_typeahead,
     .context = NULL
 };
 
@@ -1556,12 +1565,25 @@ static void stdio_write_char(void* ctx, int ch) {
     (void)!tty_write(TTY_OUT_FD, &c, 1);
 }
 
+/* 13B ClearInBuffer: when standard input is a terminal, the keys pressed and not yet
+ * read are thrown away, with the byte peek_char held. When it is a pipe or a file the
+ * bytes are a script's next lines and stay (mon_file_table.h, discard_typeahead). */
+static void stdio_discard_typeahead(void* ctx) {
+    if (!tty_isatty(TTY_IN_FD)) return;
+    g_stdio_pushback = -1;
+    while (stdio_char_available(ctx)) {
+        unsigned char ch;
+        if (tty_read(TTY_IN_FD, &ch, 1) != 1) break;
+    }
+}
+
 static ConsoleIO g_stdio_console = {
     .read_char = stdio_read_char,
     .write_char = stdio_write_char,
     .char_available = stdio_char_available,
     .wait_for_input = stdio_wait_for_input,
     .peek_char = stdio_peek_char,
+    .discard_typeahead = stdio_discard_typeahead,
     .context = NULL
 };
 

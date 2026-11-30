@@ -213,6 +213,15 @@ typedef struct {
      * that when ESCAPE is DISABLED the character stays in the stream as data.
      * NULL for consoles that cannot peek (no async break on those). */
     int (*peek_char)(void* ctx);
+    /* Optional: throw away the input that was TYPED AHEAD at a terminal and not
+     * read yet (13B ClearInBuffer). Never blocks. NULL for a console whose input
+     * is a script - a pipe, a file, a MODE file, a host program's standard input -
+     * where the bytes waiting are the next lines the script gives, not keys a
+     * person pressed early. 13B leaves such input alone. Why: the real ND Linker
+     * (LINKER-B01) calls 13B as its third monitor call and is run from MODE and
+     * job files; a 13B that read the whole script away ended every scripted link
+     * (nd500x --monitor with piped input, 2026-11-30). */
+    void (*discard_typeahead)(void* ctx);
 } ConsoleIO;
 
 /* Poll the installed console for an asynchronous ESCAPE user-break. If the next

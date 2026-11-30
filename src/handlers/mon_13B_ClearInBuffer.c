@@ -20,9 +20,9 @@ MonResult mon_13B_ClearInBuffer(MonContext* ctx) {
      * SINTRAN III VSX/500 L on nd100x with its ND-5000 (nd-lang probe MC26,
      * docs/measurements/moncalls-lane2-break-2026-11-30.md): after
      * MONITOR_CALL(13B, 1) with 2 to 5 typed bytes waiting, 313B gave 0 bytes in the
-     * buffer every time. So every character the console has waiting is read and
-     * dropped. Only the own terminal (0 or 1) was measured; any other device is
-     * refused by name. */
+     * buffer every time. So the keys typed ahead are dropped. Only the own terminal
+     * (0 or 1) was measured; any other device is refused by name. Not measured: 13B
+     * when the input comes from a MODE file; here such input is kept (below). */
     if (ctx->arg_count < 1) {
         mon_log(MON_LOG_WARN, MON_ID_13B ": Missing parameters (need 1, got %u)",
                 ctx->arg_count);
@@ -42,11 +42,13 @@ MonResult mon_13B_ClearInBuffer(MonContext* ctx) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);
         return MON_ERROR;
     }
+    /* The console says what "typed ahead" is: a terminal drops the keys waiting; a
+     * console fed by a script (discard_typeahead NULL: a pipe, a file, a MODE file)
+     * keeps them, since they are the next lines of the script (mon_file_table.h).
+     * Reading the console empty here instead ended the ND Linker under a script. */
     ConsoleIO* console = mon_file_table_get_console();
-    if (console && console->char_available && console->read_char) {
-        while (console->char_available(console->context)) {
-            if (console->read_char(console->context) < 0) break;
-        }
+    if (console && console->discard_typeahead) {
+        console->discard_typeahead(console->context);
     }
 
     mon_set_success(ctx);
