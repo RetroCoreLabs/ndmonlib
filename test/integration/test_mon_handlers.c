@@ -1585,6 +1585,109 @@ static void test_callcommand_70B_create_file_M10(void) {
     mon_set_call_command(NULL);
 }
 
+
+/* 70B record: one line per call naming the text, the command and what was done; refused and
+ * stopped lines are printed with logging off; carried out only with the MON-call log on; the
+ * summary counts each command and outcome. Every path through 70B: carried out, 174B, stopped
+ * for a known command not carried out, stopped with no runner, stopped when a runner answers
+ * done for a name that is no command. */
+static char log_lines[16][400];
+static int log_n;
+static void capture_log(MonLogLevel level, const char* msg) {
+    (void)level;
+    if (log_n < 16) snprintf(log_lines[log_n++], sizeof log_lines[0], "%s", msg);
+}
+static int lying_runner(void* cpu, void* machine, const char* command, char* why, size_t why_max) {
+    (void)cpu; (void)machine; (void)command; (void)why; (void)why_max;
+    return 0;
+}
+static void test_callcommand_70B_record(void) {
+    MonContext ctx;
+    char path[1024];
+    const char *asked, *action;
+    unsigned count;
+    size_t n;
+    printf("== 70B record of every command ==\n");
+
+    mon_log_set_callback(capture_log);
+    mon_log_enable(0);
+    mon_command_record_reset();
+    mon_set_call_command(run_cmd);
+
+    host_path_of(path, sizeof(path), "M70-R.DATA"); unlink(path);
+    log_n = 0;
+    (void)call_70B(&ctx, "CRE M70-R:DATA,0'");
+    check(log_n == 0 && access(path, F_OK) == 0, "carried out, logging off: no line");
+    unlink(path);
+    mon_log_enable(1); mon_log_set_level(MON_LOG_INFO);
+    log_n = 0;
+    (void)call_70B(&ctx, "CRE M70-R:DATA,0'");
+    {
+        /* the dispatcher's own CALL and EXIT lines come around it */
+        int k, seen = 0;
+        for (k = 0; k < log_n; k++) {
+            if (strstr(log_lines[k], "MON 70B COMMND: 'CRE M70-R:DATA,0' -> CREATE-FILE: carried out")) seen++;
+        }
+        check(seen == 1, "carried out, logging on: one line, naming CREATE-FILE");
+    }
+    unlink(path);
+    mon_log_enable(0);
+
+    log_n = 0;
+    (void)call_70B(&ctx, "XYZZY'");
+    check(log_n == 1 && strstr(log_lines[0], "'XYZZY' -> XYZZY (no match): refused 174B") != NULL,
+          "no match: line printed with logging off, refused 174B");
+    log_n = 0;
+    (void)call_70B(&ctx, "C-F M70-H:DATA,0'");
+    check(ctx.error_code == 0174 && log_n == 1 &&
+              strstr(log_lines[0], "-> C-F (ambiguous): refused 174B") != NULL,
+          "ambiguous: line names C-F, refused 174B");
+    log_n = 0;
+    (void)call_70B(&ctx, "DELETE-FILE M41A:DATA'");
+    check(ctx.halt_requested && log_n == 1 &&
+              strstr(log_lines[0], "'DELETE-FILE M41A:DATA' -> DELETE-FILE: stopped (") != NULL,
+          "known command not carried out: stopped, line names DELETE-FILE");
+
+    mon_set_call_command(NULL);
+    log_n = 0;
+    (void)call_70B(&ctx, "CREATE-FILE M70-R:DATA,0'");
+    check(ctx.halt_requested && access(path, F_OK) != 0 && log_n == 1 &&
+              strstr(log_lines[0], "-> CREATE-FILE: stopped (no command runner") != NULL,
+          "no runner: stopped, line names CREATE-FILE");
+
+    mon_set_call_command(lying_runner);
+    log_n = 0;
+    (void)call_70B(&ctx, "XYZZY'");
+    check(ctx.halt_requested && !ctx.error_flag && log_n == 1 &&
+              strstr(log_lines[0], "-> XYZZY (no match): stopped") != NULL,
+          "a runner answering done for a name that is no command: stopped, never success");
+    mon_set_call_command(NULL);
+
+    n = mon_command_record_get(0, &asked, &action, &count);
+    check(n == 6, "summary: six command and outcome pairs");
+    (void)mon_command_record_get(0, &asked, &action, &count);
+    check(strcmp(asked, "CREATE-FILE") == 0 && strcmp(action, "carried out") == 0 && count == 2,
+          "summary: CREATE-FILE carried out 2");
+    (void)mon_command_record_get(1, &asked, &action, &count);
+    check(strcmp(asked, "XYZZY (no match)") == 0 && strcmp(action, "refused 174B") == 0 && count == 1,
+          "summary: XYZZY (no match) refused 174B 1");
+    (void)mon_command_record_get(3, &asked, &action, &count);
+    check(strcmp(asked, "DELETE-FILE") == 0 && strcmp(action, "stopped") == 0,
+          "summary: DELETE-FILE stopped");
+
+    log_n = 0;
+    mon_command_summary();
+    check(log_n == 7 && strcmp(log_lines[0], "MON 70B COMMND summary: 7 calls") == 0 &&
+              strstr(log_lines[1], "2  CREATE-FILE") != NULL &&
+              strstr(log_lines[1], "carried out") != NULL &&
+              strstr(log_lines[5], "CREATE-FILE") != NULL && strstr(log_lines[5], "stopped") != NULL,
+          "summary printed with logging off: 7 calls, one line a pair");
+    mon_command_record_reset();
+    log_n = 0;
+    mon_command_summary();
+    check(log_n == 0, "summary with no 70B call prints nothing");
+    mon_log_set_callback(NULL);
+}
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -1615,6 +1718,7 @@ int main(void) {
     test_devicefunction_144B_read_M8();
     test_uelogin_320B_M8();
     test_callcommand_70B_create_file_M10();
+    test_callcommand_70B_record();
     test_m15_43B_16B_71B_72B_as_sintran();
     test_m17_36B_307B_as_sintran();
     test_m18_66B_as_sintran();

@@ -508,3 +508,18 @@ they printed 2048 (a file made by 221B holds no bytes now), and `tests/tutorial/
 prints what SINTRAN III printed (size 1040, nd-lang BUGS.md B10). 1556 after records 1 and 3 is
 what SINTRAN III gave in M16; M16 stays open for FILESIZE after a sequential open (0 under
 SINTRAN III).
+
+## M25 - 317B ExecuteCommand answers success without doing the command (open)
+
+`src/handlers/mon_317B_ExecuteCommand.c`: with no runner registered (`mon_set_execute_command`),
+or when the runner says the name is no program it knows (result below 0), 317B gives the normal
+return and does nothing. A program that asks for a command is then told it was done. What
+SINTRAN III does for such a command through 317B was not measured. The rule for 70B applies
+here too: a command ndmonlib does not carry out must stop the program by name. Not changed with
+this entry: 317B is used by the nd500x shell to run nested programs (NC's CAT-500 back end), and
+which callers reach the success path is not known.
+
+70B was checked for the same fault and has none: every path either carries out the command
+(CREATE-FILE), gives the measured 174B (a name with no match, or more than one, from an ND-500
+program), or stops by name; a runner that answers done for a name that is no command now stops
+too. Every 70B call is written down (`mon_command_record`, `mon_command_summary`).

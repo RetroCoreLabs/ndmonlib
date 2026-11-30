@@ -77,6 +77,36 @@ int mon_command_run(const char* line, char* why, size_t why_max);
  * None of these answers is an error return of 70B, and the program goes on. */
 int mon_command_create_file(const char* params, char* why, size_t why_max);
 
+/* The command a 70B line names, looked up in the ND-500 list as mon_command_run does (the
+ * name is the first word, up to a space or a comma). Returns 0, MON_COMMAND_NO_SUCH or
+ * MON_COMMAND_AMBIGUOUS; on 0 *command is the full name, otherwise NULL. */
+int mon_command_match(const char* line, const char** command);
+
+/* What 70B did with a command. */
+enum {
+    MON_COMMAND_ACT_DONE = 0,    /* carried out                                  */
+    MON_COMMAND_ACT_REFUSED = 1, /* error return 174B (no match, or ambiguous)    */
+    MON_COMMAND_ACT_STOPPED = 2, /* the program was stopped by name               */
+};
+
+/* Records one 70B call: the text as given, the result of mon_command_match (match,
+ * command), what was done and why (may be NULL). Prints one line,
+ *     MON 70B COMMND: '<text>' -> <command> | <name> (no match) | <name> (ambiguous): <what>[ (<why>)]
+ * always for refused and stopped, at MON_LOG_INFO for carried out; and counts the call for
+ * mon_command_summary. */
+void mon_command_record(const char* text, int match, const char* command, int action,
+                        const char* why);
+
+/* Prints, always, a count of each command and what was done with it since the start of
+ * the run (or the last mon_command_record_reset); prints nothing when there was no 70B call.
+ * The front ends call it at the end of a run. */
+void mon_command_summary(void);
+
+/* For tests: the number of distinct (command, what was done) pairs, and pair `index`. */
+size_t mon_command_record_get(size_t index, const char** asked, const char** action,
+                              unsigned* count);
+void mon_command_record_reset(void);
+
 #ifdef __cplusplus
 }
 #endif

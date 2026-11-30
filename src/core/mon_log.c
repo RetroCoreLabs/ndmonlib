@@ -97,6 +97,22 @@ void mon_log(MonLogLevel level, const char* fmt, ...) {
     emit_log(level, g_log_buffer);
 }
 
+/* Printed whatever mon_log_enable and the level say, through the same callback or stderr as
+ * mon_log. For records that must never be lost: the 70B record of a command that was refused
+ * or stopped, and the end-of-run 70B summary. */
+void mon_log_always(MonLogLevel level, const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(g_log_buffer, LOG_BUFFER_SIZE, fmt, args);
+    va_end(args);
+
+    if (g_log_callback) {
+        g_log_callback(level, g_log_buffer);
+    } else {
+        fprintf(stderr, "%s %s\n", level_prefix(level), g_log_buffer);
+    }
+}
+
 void mon_logv(MonLogLevel level, const char* fmt, va_list args) {
     if (!g_log_enabled || level > g_log_level) {
         return;

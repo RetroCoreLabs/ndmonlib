@@ -39,11 +39,14 @@ MonResult mon_70B_CallCommand(MonContext* ctx) {
     static char reason[200]; /* halt_reason is kept as a pointer */
     char command[160];       /* the M-version buffer holds 150 characters */
     char why[120];
+    const char* matched = NULL;
+    int match;
     int r;
 
     if (ctx->arg_count != 1u) {
         snprintf(reason, sizeof reason, "CallCommand (70B): %u parameters; only one, the "
                  "command, was measured", ctx->arg_count);
+        mon_command_record("", MON_COMMAND_NO_SUCH, NULL, MON_COMMAND_ACT_STOPPED, reason);
         mon_request_halt(ctx, reason);
         return MON_ERROR;
     }
@@ -52,32 +55,49 @@ MonResult mon_70B_CallCommand(MonContext* ctx) {
     if (mon_read_descriptor_string(ctx, 0, command, sizeof command) <= 0) {
         mon_read_sintran_string(ctx, 0, command, sizeof command);
     }
-    mon_log(MON_LOG_INFO, "MON 70B COMMND: '%s'", command);
+    /* Every call is recorded (mon_command_record): the text, the command it names and what
+     * was done, so the commands real programs ask for can be seen. */
+    match = mon_command_match(command, &matched);
 
     if (!g_call_cmd) {
         snprintf(reason, sizeof reason, "CallCommand (70B): no command runner in this "
                  "frontend for '%.60s'", command);
+        mon_command_record(command, match, matched, MON_COMMAND_ACT_STOPPED,
+                           "no command runner in this frontend");
         mon_request_halt(ctx, reason);
         return MON_ERROR;
     }
     why[0] = '\0';
     r = g_call_cmd(ctx->cpu, ctx->machine, command, why, sizeof why);
+    if (r == 0 && match != 0) {
+        /* A runner that says it carried out a line whose name is no ND-500 command: that
+         * answer was not measured, so the program stops by name, never a silent success. */
+        snprintf(reason, sizeof reason, "CallCommand (70B): the runner answered done for "
+                 "'%.60s', which names no command an ND-500 program may give", command);
+        mon_command_record(command, match, matched, MON_COMMAND_ACT_STOPPED,
+                           "the runner answered done for a name that is no command");
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
     if (r == MON_COMMAND_NO_SUCH || r == MON_COMMAND_AMBIGUOUS) {
+        mon_command_record(command, r, NULL, MON_COMMAND_ACT_REFUSED, why);
         /* An ND-500 program, a name that fits none, or more than one, of the commands an
          * ND-500 program may give: SINTRAN III gave the error return 174B and printed
          * nothing (nd-lang tests/moncall M70 cases 05, 06, 09 to 12, lane 2). This handler
          * is reached from the ND-500 only; there is no ND-100 calling form of 70B yet, and
          * the ND-100 answers otherwise (include/ndmon/mon_command.h). */
-        mon_log(MON_LOG_INFO, "MON 70B: %s: 174B", why);
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B */
         return MON_ERROR;
     }
     if (r != 0) {
         snprintf(reason, sizeof reason, "CallCommand (70B): '%.60s' is not carried out: %s",
                  command, why[0] ? why : "the runner does not have it");
+        mon_command_record(command, match, matched, MON_COMMAND_ACT_STOPPED,
+                           why[0] ? why : "the runner does not have it");
         mon_request_halt(ctx, reason);
         return MON_ERROR;
     }
+    mon_command_record(command, match, matched, MON_COMMAND_ACT_DONE, NULL);
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

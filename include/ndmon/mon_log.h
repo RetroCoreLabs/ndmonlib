@@ -126,6 +126,10 @@ void mon_log_set_callback(MonLogCallback callback);
 void mon_log(MonLogLevel level, const char* fmt, ...);
 void mon_logv(MonLogLevel level, const char* fmt, va_list args);
 
+/* Printed even when logging is off or the level is lower (same callback or stderr as
+ * mon_log): for records that must not be lost, such as the 70B command record. */
+void mon_log_always(MonLogLevel level, const char* fmt, ...);
+
 /* Log MON call entry with input parameters */
 void mon_log_entry(MonContext* ctx, const char* name);
 

@@ -430,18 +430,35 @@ int mon_command_find(int nd500, const char* name, size_t len, const char** comma
     return 0;
 }
 
-int mon_command_run(const char* line, char* why, size_t why_max) {
+/* The name of a command line: leading spaces skipped, up to a space, a comma or the end.
+ * *rest is what follows the name and its spaces. */
+static const char* line_name(const char* line, size_t* len, const char** rest) {
     const char* p = line ? line : "";
+    const char* verb;
+    while (*p == ' ') p++;
+    verb = p;
+    while (*p && *p != ' ' && *p != ',') p++;
+    *len = (size_t)(p - verb);
+    while (*p == ' ') p++;
+    if (rest) *rest = p;
+    return verb;
+}
+
+int mon_command_match(const char* line, const char** command) {
+    size_t vlen;
+    const char* verb = line_name(line, &vlen, NULL);
+    *command = NULL;
+    return mon_command_find(1, verb, vlen, command);
+}
+
+int mon_command_run(const char* line, char* why, size_t why_max) {
+    const char* p;
     const char* verb;
     const char* command = NULL;
     size_t vlen;
     int r;
 
-    while (*p == ' ') p++;
-    verb = p;
-    while (*p && *p != ' ' && *p != ',') p++;
-    vlen = (size_t)(p - verb);
-    while (*p == ' ') p++;
+    verb = line_name(line, &vlen, &p);
     r = mon_command_find(1, verb, vlen, &command);
     if (r == MON_COMMAND_NO_SUCH) {
         if (why && why_max) snprintf(why, why_max, "'%.*s' is no command an ND-500 program may give",
@@ -457,4 +474,109 @@ int mon_command_run(const char* line, char* why, size_t why_max) {
     if (why && why_max) snprintf(why, why_max, "the command %s is not one ndmonlib carries out",
                                  command);
     return MON_COMMAND_NOT_SUPPORTED;
+}
+
+/* =========================================================================
+ * RECORD OF 70B CALLS
+ *
+ * Every 70B call is written down: one line when it happens (mon_command_record) and a
+ * count per command and outcome for the end of the run (mon_command_summary), so it can be
+ * seen which commands real programs ask for. Nothing is dropped: a call whose command and
+ * outcome do not fit the table any more is still counted, on a line of its own.
+ * ========================================================================= */
+
+#define RECORD_MAX 128
+
+typedef struct {
+    char asked[48];  /* the matched command, or the given name and why it did not match */
+    char action[24]; /* carried out / refused 174B / stopped */
+    unsigned count;
+} CommandRecord;
+
+static CommandRecord s_records[RECORD_MAX];
+static size_t s_record_count;
+static unsigned s_record_lost; /* calls that did not fit the table, still counted */
+
+static const char* action_text(int action) {
+    switch (action) {
+        case MON_COMMAND_ACT_DONE:    return "carried out";
+        case MON_COMMAND_ACT_REFUSED: return "refused 174B";
+        default:                      return "stopped";
+    }
+}
+
+void mon_command_record(const char* text, int match, const char* command, int action,
+                        const char* why) {
+    char asked[48];
+    const char* act = action_text(action);
+    const char* verb;
+    const char* t = text ? text : "";
+    int has_why = why && why[0];
+    size_t i, vlen;
+
+    verb = line_name(t, &vlen, NULL);
+    if (vlen > 30) vlen = 30;
+    if (match == 0 && command) {
+        snprintf(asked, sizeof asked, "%s", command);
+    } else {
+        snprintf(asked, sizeof asked, "%.*s (%s)", (int)vlen, verb,
+                 match == MON_COMMAND_AMBIGUOUS ? "ambiguous" : "no match");
+    }
+
+    /* The line. Refused and stopped are always printed. Carried out goes at INFO with the
+     * rest of the MON-call log (mon_log_enable, e.g. ND500X_MONLOG), where every handler's
+     * normal work is logged; the summary counts it either way. */
+    if (action == MON_COMMAND_ACT_DONE) {
+        mon_log(MON_LOG_INFO, "MON 70B COMMND: '%s' -> %s: %s", t, asked, act);
+    } else {
+        mon_log_always(MON_LOG_WARN, "MON 70B COMMND: '%s' -> %s: %s%s%s%s", t, asked, act,
+                       has_why ? " (" : "", has_why ? why : "", has_why ? ")" : "");
+    }
+
+    for (i = 0; i < s_record_count; i++) {
+        if (strcmp(s_records[i].asked, asked) == 0 && strcmp(s_records[i].action, act) == 0) {
+            s_records[i].count++;
+            return;
+        }
+    }
+    if (s_record_count < RECORD_MAX) {
+        CommandRecord* r = &s_records[s_record_count++];
+        snprintf(r->asked, sizeof r->asked, "%s", asked);
+        snprintf(r->action, sizeof r->action, "%s", act);
+        r->count = 1;
+    } else {
+        s_record_lost++;
+    }
+}
+
+size_t mon_command_record_get(size_t index, const char** asked, const char** action,
+                              unsigned* count) {
+    if (index < s_record_count) {
+        if (asked) *asked = s_records[index].asked;
+        if (action) *action = s_records[index].action;
+        if (count) *count = s_records[index].count;
+    }
+    return s_record_count;
+}
+
+void mon_command_record_reset(void) {
+    s_record_count = 0;
+    s_record_lost = 0;
+}
+
+void mon_command_summary(void) {
+    size_t i;
+    unsigned total = s_record_lost;
+    for (i = 0; i < s_record_count; i++) total += s_records[i].count;
+    if (total == 0) return; /* no 70B call in this run */
+    mon_log_always(MON_LOG_WARN, "MON 70B COMMND summary: %u call%s", total,
+                   total == 1 ? "" : "s");
+    for (i = 0; i < s_record_count; i++) {
+        mon_log_always(MON_LOG_WARN, "  %5u  %-32s %s", s_records[i].count, s_records[i].asked,
+                       s_records[i].action);
+    }
+    if (s_record_lost) {
+        mon_log_always(MON_LOG_WARN, "  %5u  calls of more than %d different commands; each has "
+                       "its own line above", s_record_lost, RECORD_MAX);
+    }
 }
