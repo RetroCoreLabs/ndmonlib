@@ -132,6 +132,7 @@ MonResult mon_dvouts_write(MonContext* ctx, uint32_t device_no,
     else if (is_mass_storage_file(device_no)) {
         /* Mass storage file: write to open file table */
         OpenFileEntry* entry = mon_file_table_get((int)device_no);
+        MON_FILE_ACCESS_UNMEASURED(ctx, entry, "OutputString (504B)");  /* BUGS.md M23 */
         if (!entry || !entry->in_use) {
             mon_log(MON_LOG_WARN, MON_ID_504B ": File %o not open", device_no);
             mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */

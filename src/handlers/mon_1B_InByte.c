@@ -144,6 +144,7 @@ MonResult mon_1B_InByte(MonContext* ctx) {
     else if (is_mass_storage_file(device_no)) {
         /* Mass storage file: read from open file table */
         OpenFileEntry* entry = mon_file_table_get((int)device_no);
+        MON_FILE_ACCESS_UNMEASURED(ctx, entry, "InByte (1B)");  /* BUGS.md M23 */
         /* 124B "Not open for sequential read", not 132B: SINTRAN III answered 1B to file
          * number 101B (no file open) and to the scratch file 100B (open for random access at
          * program start) with 124B, from a PLANC-500 program on the ND-5000, twice on two

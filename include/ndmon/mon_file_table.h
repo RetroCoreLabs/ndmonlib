@@ -157,6 +157,18 @@ int mon_file_open(const char* filename, const char* filetype, uint8_t access_mod
 int mon_file_close(int file_number);
 OpenFileEntry* mon_file_table_get(int file_number);
 
+/* A file opened with access code 10 or 11 (BUGS.md M23): SINTRAN III opened it for an ND-500
+ * program, but what a transfer through it does is not measured. Every handler that moves
+ * bytes through an open file stops the program by name for such an entry. */
+#define MON_FILE_ACCESS_UNMEASURED(ctx, entry, call)                                          \
+    do {                                                                                     \
+        if ((entry) && (entry)->access_mode > ACCESS_RAND_EXTEND) {                          \
+            mon_request_halt((ctx), call ": a transfer through a file opened with access "   \
+                                    "code 10 or 11 was not measured on SINTRAN III");        \
+            return MON_ERROR;                                                                \
+        }                                                                                    \
+    } while (0)
+
 /* Call after a successful write, once entry->current_position has been advanced
  * past the written bytes. Raises the session max byte pointer
  * (object_entry.bytes_in_file) if the write extended the file - what SINTRAN's

@@ -76,6 +76,7 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
     else if (is_mass_storage_file(device_no)) {
         /* Mass storage file: write to open file table */
         OpenFileEntry* entry = mon_file_table_get((int)device_no);
+        MON_FILE_ACCESS_UNMEASURED(ctx, entry, "Out8Bytes (24B)");  /* BUGS.md M23 */
         if (!entry || !entry->in_use) {
             mon_log(MON_LOG_WARN, MON_ID_24B ": File %o not open", device_no);
             mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */

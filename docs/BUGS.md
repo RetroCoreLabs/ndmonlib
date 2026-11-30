@@ -462,9 +462,11 @@ nd500x (lane 3a) and the PC (lane 4) with ndmonlib before this change:
 Still open:
 
 - **50B access code 10 on the ND-500**: SINTRAN III took it (a new name in quotes was opened,
-  normal return; a file open for write gave 105B, not 116B). What 10 and 11 do is not known, so
-  ndmonlib stops the program by name when it gets one of them for a file that is there (or a new
-  name in quotes); above 11 it stops by name too (not measured). The ND-100 gave 104B for 10 and 11 (12B and 13B), and for 13B on a
+  normal return; a file open for write gave 105B, not 116B). Both open a file that is there
+  (nd-lang tests/oracle/filelib/H02, OPEN with WRITE and READ, printed "open" under SINTRAN III,
+  two boots), and ndmonlib now opens it, the host file for read only. Not measured, so the
+  program stops by name: a transfer through such a file (1B, 2B, 24B, 117B, 120B, 412B, 503B,
+  504B), 11 with a new name in quotes or on a file open for write, and codes above 11. The ND-100 gave 104B for 10 and 11 (12B and 13B), and for 13B on a
   file that does not exist: there the code is checked before the name. These two cases run only
   in the ND-100 probe of nd-lang (`M50.cases` cases 06 and 10).
 - **221B page counts**: -1 pages gave 067B Contiguous space not available and 7777777B pages

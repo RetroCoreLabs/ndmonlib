@@ -98,6 +98,7 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
     else if (is_mass_storage_file(device_no)) {
         /* Mass storage file: write to open file table */
         OpenFileEntry* entry = mon_file_table_get((int)device_no);
+        MON_FILE_ACCESS_UNMEASURED(ctx, entry, "OutByte (2B)");  /* BUGS.md M23 */
         if (!entry || !entry->in_use) {
             /* 123B, not 132B: SINTRAN III answered 2B to file number 101B (no file open) with
              * 123B "Not open for sequential write" from an ND-100 program (nd-lang probe MONP4

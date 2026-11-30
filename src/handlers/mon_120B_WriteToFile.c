@@ -70,6 +70,7 @@ MonResult mon_120B_WriteToFile(MonContext* ctx) {
 
     /* Look up file in open file table */
     OpenFileEntry* entry = mon_file_table_get((int)file_no);
+    MON_FILE_ACCESS_UNMEASURED(ctx, entry, "WriteToFile (120B)");  /* BUGS.md M23 */
     if (!entry || !entry->in_use) {
         mon_log(MON_LOG_WARN, MON_ID_120B ": File %o not open", file_no);
         mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */

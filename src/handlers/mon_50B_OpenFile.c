@@ -81,8 +81,9 @@ MonResult mon_50B_OpenFile(MonContext* ctx) {
      *   - 0 to 9 are the manual's codes;
      *   - 10 passed that check (M50 case 10 opened a new file, case 06 gave 105B on a file
      *     open for write), and 11 on a file that does not exist gave 056B (case 11), so 11
-     *     is taken to pass it too (inference). What 10 and 11 do is not known: when the file
-     *     is found, mon_file_open_ex returns -100 and the program stops by name below;
+     *     is taken to pass it too (inference). Both opened a file that is there (nd-lang
+     *     tests/oracle/filelib/H02); the cases not measured come back as -100 and the
+     *     program stops by name below; a transfer through such a file stops by name too;
      *   - above 11 was not measured: the program stops by name. */
     if ((int32_t)access_code < 0) {
         mon_set_error(ctx, MON_ERR_NO_SUCH_ACCESS_CODE);  /* 104B No such access code */
@@ -128,8 +129,8 @@ MonResult mon_50B_OpenFile(MonContext* ctx) {
             case -54: mon_set_error(ctx, MON_ERR_FILE_ALREADY_OPEN); break;     /* 105B File already open */
             case -55: mon_set_error(ctx, MON_ERR_TOO_MANY_MASS_STORAGE); break; /* 121B Attempt to open too many mass storage files */
             case -62: mon_set_error(ctx, MON_ERR_FILE_ALREADY_EXISTS); break;   /* 076B File already exists */
-            case -100:                                                          /* access code 10 or 11 on a file found (BUGS.md M23) */
-                mon_request_halt(ctx, "OpenFile (50B): what access codes 10 and 11 do on SINTRAN III is not known");
+            case -100:                                                          /* access code 11 with a quoted name or on a file open for write (BUGS.md M23) */
+                mon_request_halt(ctx, "OpenFile (50B): access code 11 on a new name in quotes or on a file open for write was not measured on SINTRAN III");
                 return MON_ERROR;
             case -78: mon_set_error(ctx, MON_ERR_OPEN_FOR_WRITE_BY_YOU); break; /* 116B File already opened for write by you (BUGS.md M23) */
             default:

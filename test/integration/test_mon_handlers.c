@@ -1163,9 +1163,28 @@ static void test_m23_50B_221B_as_sintran(void) {
           "50B access code -1 on a file that does not exist: 104B before the name (tutorial T1902)");
     check(call_open(&ctx, 0, 0xFFFFFFFFu, "\"M23-G\"", "DATA") == MON_ERROR && size_of("M23-G.DATA") == -1,
           "50B access code -1 on a new name in quotes makes no file");
-    check(call_open(&ctx, 0, 10u, "\"M23-H\"", "DATA") == MON_ERROR && ctx.halt_requested &&
-              size_of("M23-H.DATA") == -1,
-          "50B access code 10 on a new name in quotes: not known, stops by name, makes no file");
+    check(call_open(&ctx, 0, 10u, "M23-E:SYMB", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_FILE_ALREADY_OPEN,
+          "50B access code 10 on a file open for write: 105B, not 116B (M50 06)");
+    check(call_open(&ctx, 0, 11u, "M23-E:SYMB", "DATA") == MON_ERROR && ctx.halt_requested,
+          "50B access code 11 on a file open for write: not measured, stops by name");
+    check(call_open(&ctx, 0, 11u, "\"M23-I\"", "DATA") == MON_ERROR && ctx.halt_requested &&
+              size_of("M23-I.DATA") == -1,
+          "50B access code 11 on a new name in quotes: not measured, stops by name, makes no file");
+    check(call_open(&ctx, 0, 10u, "\"M23-H\"", "DATA") == MON_SUCCESS && size_of("M23-H.DATA") == 0,
+          "50B access code 10 on a new name in quotes: the file is made (M50 10)");
+    {
+        uint32_t fh = mock_read_word(NULL, 0x100);
+        OpenFileEntry* eh = mon_file_table_get((int)fh);
+        check(eh != NULL && eh->access_mode == 10u, "50B access code 10: the entry keeps code 10");
+        mon_file_close((int)fh);
+    }
+    check(call_open(&ctx, 0, 11u, "M23-A", "DATA") == MON_SUCCESS,
+          "50B access code 11 on a file that is there: opened (nd-lang filelib/H02 READ)");
+    mon_file_close((int)mock_read_word(NULL, 0x100));
+    check(call_open(&ctx, 0, 10u, "M23-A", "DATA") == MON_SUCCESS,
+          "50B access code 10 on a file that is there: opened (nd-lang filelib/H02 WRITE)");
+    mon_file_close((int)mock_read_word(NULL, 0x100));
     check(call_open(&ctx, 0, 0x100u, "M23-E:SYMB", "DATA") == MON_ERROR && ctx.halt_requested,
           "50B access code 400B: not measured, stops by name (no wrap round to 0)");
     mon_file_close((int)fa);

@@ -771,8 +771,10 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
             mon_log(MON_LOG_WARN, "MON OPEN: quoted name but '%s' already exists -> 076B", host_path);
             return -62;  /* 076B File already exists */
         }
-        /* access codes 10 and 11 (see below): not known, nothing is made */
-        if (access_mode > ACCESS_RAND_EXTEND) return -100;
+        /* Access code 10 with a new name in quotes made the file under SINTRAN III (nd-lang
+         * tests/moncall M50 case 10, ND-500); 11 with a quoted name is not measured: the
+         * caller stops the program by name on -100, and nothing is made. */
+        if (access_mode > ACCESS_RAND_EXTEND && access_mode != 10) return -100;
         fp = fopen(host_path, "w+b");  /* absent + quoted -> create */
     } else if (!fp && is_scratch && allows_write) {
         fp = fopen(host_path, "w+b");  /* scratch files are created on open */
@@ -836,18 +838,6 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         return -46;  /* Error 46: No such filename */
     }
 
-    /* Access codes 10 and 11 from an ND-500 program pass SINTRAN III's code check (the
-     * caller, mon_50B_OpenFile, refuses the others; BUGS.md M23): 10 opened a new file
-     * (nd-lang tests/moncall M50 case 10) and gave 105B on a file open for write (case 06),
-     * 11 gave 056B on a file that does not exist (case 11). What they do with a file that
-     * is there is not known, so the caller stops the program by name on -100. (An ND-100
-     * program gets 104B for 12B and 13B even on a missing file; no ND-100 form of 50B in
-     * ndmonlib yet.) */
-    if (access_mode > ACCESS_RAND_EXTEND) {
-        fclose(fp);
-        return -100;
-    }
-
     /* Get file size with error checking */
     if (fseek(fp, 0, SEEK_END) != 0) {
         mon_log(MON_LOG_WARN, "MON OPEN: Cannot seek to end of '%s'", host_path);
@@ -905,11 +895,26 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
                     mon_log(MON_LOG_WARN, "MON OPEN: '%s' is open for write as file %d -> 116B",
                             host_path, FILE_NUMBER_MIN + i);
                     fclose(fp);
+                    /* Access code 10 here gave 105B File already open, not 116B (M50 case
+                     * 06, ND-500); 11 on such a file is not measured: the caller stops the
+                     * program by name on -100. */
+                    if (access_mode == 10) return -54;  /* 105B File already open */
+                    if (access_mode > ACCESS_RAND_EXTEND) return -100;
                     return -78;  /* 116B File already opened for write by you */
                 }
             }
         }
     }
+
+    /* Access codes 10 and 11 from an ND-500 program pass SINTRAN III's code check (the
+     * caller, mon_50B_OpenFile, refuses the others; BUGS.md M23) and open a file that is
+     * there: nd-lang tests/oracle/filelib/H02, OPEN with WRITE (10) and READ (11) on an
+     * existing file, printed "open" under SINTRAN III VSX/500 L on nd100x, twice on two
+     * boots; 11 on a file that does not exist gave 056B (M50 case 11). What a transfer
+     * through such a file does is not measured: the host file is opened for read only
+     * ("rb", the default above) and every transfer handler stops the program by name
+     * (MON_FILE_ACCESS_UNMEASURED in mon_file_table.h). (An ND-100 program gets 104B for
+     * 12B and 13B even on a missing file; no ND-100 form of 50B in ndmonlib yet.) */
 
     /* Initialize entry */
     memset(entry, 0, sizeof(OpenFileEntry));
