@@ -930,6 +930,56 @@ static void test_m18_66B_as_sintran(void) {
           "66B device -1: 174B (M66 06)");
 }
 
+/* M18: 1B, 62B and 76B answer as SINTRAN III does from a PLANC-500 program (nd-lang
+ * tests/moncall M1, M62, M76), with the scratch file open as 100B as at program start. */
+static MonResult call_m18_2(MonContext* ctx, uint32_t mon, uint32_t a0, uint32_t a1) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, a0);
+    mock_write_word(NULL, 0x304, a1);
+    ctx->arg_count = 2;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->mon_number = mon;
+    return mon_dispatch(ctx);
+}
+
+static void test_m18_1B_62B_76B_as_sintran(void) {
+    MonContext ctx;
+    int scratch;
+    printf("== M18: 1B, 62B, 76B as SINTRAN III ==\n");
+    mon_file_table_reset();
+    scratch = mon_open_scratch_file("(SCRATCH)SCRATCH64", "DATA");
+    check(scratch == 0100, "the scratch file opens as 100B");
+    check(call_m18_2(&ctx, 01u, 0777u, 0123456u) == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_SEQ_READ &&
+              call_m18_2(&ctx, 01u, 0100u, 0123456u) == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_SEQ_READ &&
+              call_m18_2(&ctx, 01u, 0101u, 0123456u) == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_SEQ_READ,
+          "1B 777B, the scratch file 100B, 101B: 124B (M1 01-03)");
+    check(call_m18_2(&ctx, 01u, 0xFFFFFFFFu, 0123456u) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NUMBER_RANGE,
+          "1B -1: 127B (M1 04)");
+    check(call_m18_2(&ctx, 062u, 0100u, 0123456u) == MON_SUCCESS, "62B the scratch file: normal return (M62 01)");
+    check(call_m18_2(&ctx, 062u, 0101u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NOT_OPEN &&
+              call_m18_2(&ctx, 062u, 0777u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NOT_OPEN &&
+              call_m18_2(&ctx, 062u, 0u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NOT_OPEN,
+          "62B 101B, 777B, 0: 132B (M62 02-04)");
+    check(call_m18_2(&ctx, 062u, 1u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_NOT_MASS_STORAGE,
+          "62B 1: 133B (M62 05)");
+    check(call_m18_2(&ctx, 062u, 0xFFFFFFFFu, 0u) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NUMBER_RANGE,
+          "62B -1: 127B (M62 06)");
+    check(call_m18_2(&ctx, 076u, 0100u, 01000u) == MON_SUCCESS && call_m18_2(&ctx, 076u, 0100u, 0u) == MON_SUCCESS &&
+              call_m18_2(&ctx, 076u, 0100u, 04000u) == MON_SUCCESS,
+          "76B the scratch file, 512, 0, 2048: normal return (M76 01, 02, 05)");
+    check(call_m18_2(&ctx, 076u, 0100u, 1u) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER &&
+              call_m18_2(&ctx, 076u, 0100u, 0xFFFFFFFEu) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER,
+          "76B sizes 1 and -2: 174B (M76 03, 04)");
+    check(call_m18_2(&ctx, 076u, 0101u, 01000u) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NOT_OPEN &&
+              call_m18_2(&ctx, 076u, 0777u, 01000u) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NOT_OPEN,
+          "76B 101B, 777B: 132B (M76 06, 07)");
+    check(call_m18_2(&ctx, 076u, 0xFFFFFFFFu, 01000u) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NUMBER_RANGE,
+          "76B -1: 127B (M76 08)");
+    mon_file_table_reset();
+}
+
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
  * USER-INDEXES.TXT in the root, as SINTRAN III gives the ones of the user file
  * (probe MC31: M8C, slot [013] -> 0 1 1 11); no list entry stops the call by name. */
@@ -1335,6 +1385,7 @@ int main(void) {
     test_m15_43B_16B_71B_72B_as_sintran();
     test_m17_36B_307B_as_sintran();
     test_m18_66B_as_sintran();
+    test_m18_1B_62B_76B_as_sintran();
 
     teardown();
 

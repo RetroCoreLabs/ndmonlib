@@ -144,9 +144,21 @@ MonResult mon_1B_InByte(MonContext* ctx) {
     else if (is_mass_storage_file(device_no)) {
         /* Mass storage file: read from open file table */
         OpenFileEntry* entry = mon_file_table_get((int)device_no);
+        /* 124B "Not open for sequential read", not 132B: SINTRAN III answered 1B to file
+         * number 101B (no file open) and to the scratch file 100B (open for random access at
+         * program start) with 124B, from a PLANC-500 program on the ND-5000, twice on two
+         * boots (nd-lang tests/moncall M1 cases 02 and 03, BUGS.md M18) - the read twin of
+         * 2B's 123B. Only access 2 (random read or write, the scratch file) was measured,
+         * so only it is refused here; what the other random modes answer is not known
+         * (BUGS.md M18). */
         if (!entry || !entry->in_use) {
             mon_log(MON_LOG_WARN, MON_ID_1B ": File %o not open", device_no);
-            mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */
+            mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_READ);  /* 124B Not open for sequential read */
+            return MON_ERROR;
+        }
+        if (entry->access_mode == ACCESS_RAND_RDWR) {
+            mon_log(MON_LOG_WARN, MON_ID_1B ": File %o not open for sequential read", device_no);
+            mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_READ);  /* 124B Not open for sequential read */
             return MON_ERROR;
         }
 
@@ -168,11 +180,19 @@ MonResult mon_1B_InByte(MonContext* ctx) {
             return MON_ERROR;
         }
     }
+    else if (device_no > 0177777u) {
+        /* -1 (37777777777B) gave 127B "File number out of range" under SINTRAN III from a
+         * PLANC-500 program (nd-lang tests/moncall M1 case 04, BUGS.md M18). */
+        mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);  /* 127B */
+        return MON_ERROR;
+    }
     else {
-        /* Unsupported device type */
+        /* 777B (no such device) gave 124B under SINTRAN III from a PLANC-500 program, not
+         * 030B (nd-lang tests/moncall M1 case 01, BUGS.md M18); other numbers outside the
+         * device classes were not measured and get the same (inference from 777B). */
         mon_log(MON_LOG_WARN, MON_ID_1B ": Unsupported device %o",
                 device_no);
-        mon_set_error(ctx, MON_ERR_NO_SUCH_DEVICE_NAME);  /* 030B No such device name */
+        mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_READ);  /* 124B */
         return MON_ERROR;
     }
 

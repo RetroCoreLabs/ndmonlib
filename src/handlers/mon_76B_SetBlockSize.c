@@ -49,10 +49,17 @@ MonResult mon_76B_SetBlockSize(MonContext* ctx) {
     mon_log(MON_LOG_DEBUG, MON_ID_76B ": IN: FileNumber=%o, BlockSize=%o",
             file_no, block_size);
 
-    /* Validate file number is in mass storage range */
-    if (!is_mass_storage_file(file_no)) {
-        mon_log(MON_LOG_WARN, MON_ID_76B ": Invalid file number %o (must be %o-%o)", file_no, 64, 127);
+    /* SINTRAN III, from a PLANC-500 program on the ND-5000, twice on two boots (nd-lang
+     * tests/moncall M76, BUGS.md M18): -1 gave 127B File number out of range; 777B and
+     * 101B (no file open) 132B No file opened with this number. Other numbers outside the
+     * file range were not measured: they get 132B (inference from 777B). */
+    if (file_no > 0177777u) {
         mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);  /* 127B File number out of range */
+        return MON_ERROR;
+    }
+    if (!is_mass_storage_file(file_no)) {
+        mon_log(MON_LOG_WARN, MON_ID_76B ": File number %o is no file", file_no);
+        mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);      /* 132B No file opened with this number */
         return MON_ERROR;
     }
 
@@ -64,8 +71,16 @@ MonResult mon_76B_SetBlockSize(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    /* Validate block size */
-    if (block_size == 0 || block_size > MAX_BLOCK_SIZE) {
+    /* The size, measured on the scratch file 100B (M76 cases 01 to 05): 0 gave the normal
+     * return (so did 0 BLOCKSIZE in nd-lang tests/oracle/filelib/H03, BUGS.md M16); 1 (odd)
+     * and -2 gave 174B Illegal parameter; 512 and 2048 the normal return. What size 0
+     * leaves in force was not measured: the size is left as it was (inference; BUGS.md
+     * M18). The upper limit MAX_BLOCK_SIZE is ndmonlib's own, not measured. */
+    if (block_size == 0) {
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if ((block_size & 1u) != 0 || block_size > MAX_BLOCK_SIZE) {
         mon_log(MON_LOG_WARN, MON_ID_76B ": Invalid block size %o (must be 1-%o)",
                 block_size, MAX_BLOCK_SIZE);
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
