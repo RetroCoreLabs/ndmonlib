@@ -16,6 +16,7 @@
  */
 #include "mon.h"
 #include "mon_calling_gen.h"
+#include "mon_clock.h"
 #include "mon_file_table.h"
 #include "mon_terminal_state.h"
 #include "test_utils.h"
@@ -519,10 +520,53 @@ static void test_1B(void)
           "ND-500 1B (777B, v): K set, 124B, v not written (golden/nd500/M1.out case 01)");
 }
 
+/* 11B and 113B, nd-lang probe MONPA under SINTRAN III VSX/500 L on nd100x (lane 2):
+ *   11B   case 06: P+1, the time in A (high) and D (low), T and X as loaded
+ *   113B  case 07: A the list address; P+1, A D T X as loaded; the seven words units within the
+ *                  second (46B), seconds, minutes, hours, day, month, the full year (3704B) */
+static void test_11B_113B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 11B GetBasicTime, 113B GetCurrentTime ==\n");
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 011;
+    nd100_init(&c); c.a = 7; c.d = 0; c.t = 0; c.x = 026;
+    const uint32_t before = mon_clock_system_basic_units();
+    check(run_nd100(&ctx, &c, 011) == MON_SUCCESS && c.skip == 0 && c.t == 0 && c.x == 026,
+          "ND-100 11B: P+1, T and X as loaded (MONPA 06)");
+    const uint32_t got = ((uint32_t)c.a << 16) | c.d;
+    check(got >= before && got <= mon_clock_system_basic_units(), "ND-100 11B: the time as a double word, A high, D low");
+
+    mock_init_ctx(&ctx); ctx.set_i1 = mock_set_i1; last_i1 = 0xFFFFFFFFu;
+    ctx.arg_count = 0; ctx.mon_number = 011;
+    check(run_nd500(&ctx) == MON_SUCCESS && last_i1 != 0xFFFFFFFFu, "ND-500 11B with no argument: the time in W1");
+
+    mon_clock_set_deterministic(MON_CLOCK_PINNED_EPOCH_DEFAULT);   /* 1990-01-01 12:00:00 UTC */
+    for (int k = 0; k < 7; k++) nd100_mem[05000 + k] = 0177777;
+    nd100_mem[04700] = 05000;                                     /* the list: one entry */
+    memset(&ctx, 0, sizeof ctx);
+    nd100_init(&c); c.a = 04700; c.d = 0; c.t = 031; c.x = 032;
+    check(run_nd100(&ctx, &c, 0113) == MON_SUCCESS && c.skip == 0 && c.a == 04700 && c.t == 031 && c.x == 032,
+          "ND-100 113B: P+1, A D T X as loaded (MONPA 07)");
+    check(nd100_mem[05000] == 0 && nd100_mem[05001] == 0 && nd100_mem[05002] == 0 && nd100_mem[05003] == 12
+              && nd100_mem[05004] == 1 && nd100_mem[05005] == 1 && nd100_mem[05006] == 1990,
+          "ND-100 113B: units in the second, s, min, h, day, month, full year in the 7 words");
+
+    mock_init_ctx(&ctx);
+    for (int k = 0; k < 7; k++) mock_write_word(NULL, 0x200 + 4u * (uint32_t)k, 0xFFFFFFFFu);
+    ctx.arg_count = 1; ctx.arg_addresses[0] = 0x200; ctx.mon_number = 0113;
+    check(run_nd500(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x200) == 0 && mock_read_word(NULL, 0x20C) == 12
+              && mock_read_word(NULL, 0x218) == 1990,
+          "ND-500 113B: seven 32-bit words, units in the second first, the full year last");
+    mock_init_ctx(&ctx); ctx.arg_count = 0; ctx.mon_number = 0113;
+    check(run_nd500(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_MISSING_PARAMETER, "ND-500 113B with no argument: 157B");
+    mon_clock_clear_deterministic();
+}
+
 int main(void)
 {
     mon_init();
     test_1B();
+    test_11B_113B();
     test_3B();
     test_12B();
     test_2B();

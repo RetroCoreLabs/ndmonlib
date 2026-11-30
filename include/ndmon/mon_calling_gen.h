@@ -94,6 +94,7 @@ static inline MonResult mon_nd100_1B(MonContext *ctx, MonNd100 *c)
 }
 static inline int mon_fetch_nd500_1B(MonContext *ctx, MonArgs_1B *a)
 {
+    (void)a;
     if (ctx->arg_count < 2u) {
         mon_log(MON_LOG_WARN, "MON 1B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
@@ -160,6 +161,7 @@ static inline MonResult mon_nd100_2B(MonContext *ctx, MonNd100 *c)
 }
 static inline int mon_fetch_nd500_2B(MonContext *ctx, MonArgs_2B *a)
 {
+    (void)a;
     if (ctx->arg_count < 2u) {
         mon_log(MON_LOG_WARN, "MON 2B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
@@ -228,6 +230,7 @@ static inline MonResult mon_nd100_3B(MonContext *ctx, MonNd100 *c)
 }
 static inline int mon_fetch_nd500_3B(MonContext *ctx, MonArgs_3B *a)
 {
+    (void)a;
     if (ctx->arg_count < 3u) {
         mon_log(MON_LOG_WARN, "MON 3B: missing parameters (need 3, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
@@ -259,6 +262,63 @@ static inline MonResult mon_nd500_3B(MonContext *ctx)
     const MonResult r = mon_work_3B_SetEcho(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_3B(ctx, &a, r);
+    return r;
+}
+
+/* ---- MON 11B GetBasicTime (metadata/calls/11B_GetBasicTime.yaml) --------------------------------------------- */
+typedef struct MonArgs_11B {
+    uint32_t BasicTime;
+} MonArgs_11B;
+MonResult mon_work_11B_GetBasicTime(MonContext *ctx, MonArgs_11B *a);
+
+static inline int mon_fetch_nd100_11B(MonNd100 *c, MonArgs_11B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_11B(MonContext *ctx, MonNd100 *c, const MonArgs_11B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)(a->BasicTime >> 16);  /* BasicTime, high half */
+        c->d = (uint16_t)a->BasicTime;          /* BasicTime, low half */
+    }
+}
+static inline MonResult mon_nd100_11B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_11B a;
+    a.BasicTime = 0;
+    (void)mon_fetch_nd100_11B(c, &a);
+    const MonResult r = mon_work_11B_GetBasicTime(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_11B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_11B(MonContext *ctx, MonArgs_11B *a)
+{
+    (void)ctx; (void)a;
+    return 0;
+}
+static inline void mon_return_nd500_11B(MonContext *ctx, const MonArgs_11B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 0u) ctx->write_word(ctx->cpu, ctx->arg_addresses[0], a->BasicTime);
+    if (r == MON_SUCCESS && ctx->set_i1) ctx->set_i1(ctx->cpu, a->BasicTime);
+}
+static inline MonResult mon_nd500_11B(MonContext *ctx)
+{
+    MonArgs_11B a;
+    a.BasicTime = 0;
+    const int e = mon_fetch_nd500_11B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_11B_GetBasicTime(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_11B(ctx, &a, r);
     return r;
 }
 
@@ -336,6 +396,7 @@ static inline MonResult mon_nd100_16B(MonContext *ctx, MonNd100 *c)
 }
 static inline int mon_fetch_nd500_16B(MonContext *ctx, MonArgs_16B *a)
 {
+    (void)a;
     if (ctx->arg_count < 2u) {
         mon_log(MON_LOG_WARN, "MON 16B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
@@ -413,6 +474,7 @@ static inline MonResult mon_nd100_22B(MonContext *ctx, MonNd100 *c)
 }
 static inline int mon_fetch_nd500_22B(MonContext *ctx, MonArgs_22B *a)
 {
+    (void)a;
     if (ctx->arg_count < 2u) {
         mon_log(MON_LOG_WARN, "MON 22B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
@@ -454,6 +516,68 @@ static inline MonResult mon_nd500_22B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 113B GetCurrentTime (metadata/calls/113B_GetCurrentTime.yaml) ------------------------------------------ */
+typedef struct MonArgs_113B {
+    uint32_t TimeBuffer[7];
+} MonArgs_113B;
+MonResult mon_work_113B_GetCurrentTime(MonContext *ctx, MonArgs_113B *a);
+
+static inline int mon_fetch_nd100_113B(MonNd100 *c, MonArgs_113B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    return 0;
+}
+static inline void mon_return_nd100_113B(MonContext *ctx, MonNd100 *c, const MonArgs_113B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        {   /* TimeBuffer: 7 words at the address in list entry 0 */
+            const uint16_t at = c->read_word(c->cpu, (uint16_t)(c->a + 0u));
+            for (uint32_t k = 0; k < 7u; k++) c->write_word(c->cpu, (uint16_t)(at + k), (uint16_t)a->TimeBuffer[k]);
+        }
+    }
+}
+static inline MonResult mon_nd100_113B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_113B a;
+    (void)mon_fetch_nd100_113B(c, &a);
+    const MonResult r = mon_work_113B_GetCurrentTime(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_113B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_113B(MonContext *ctx, MonArgs_113B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 1u) {
+        mon_log(MON_LOG_WARN, "MON 113B: missing parameters (need 1, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    return 0;
+}
+static inline void mon_return_nd500_113B(MonContext *ctx, const MonArgs_113B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 0u)   /* TimeBuffer: 7 32-bit words from the address of the argument */
+        for (uint32_t k = 0; k < 7u; k++) ctx->write_word(ctx->cpu, ctx->arg_addresses[0] + 4u * k, a->TimeBuffer[k]);
+}
+static inline MonResult mon_nd500_113B(MonContext *ctx)
+{
+    MonArgs_113B a;
+    const int e = mon_fetch_nd500_113B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_113B_GetCurrentTime(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_113B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 162B OutString (metadata/calls/162B_OutString.yaml) ----------------------------------------------- */
 typedef struct MonArgs_162B {
     uint32_t DeviceNo;
@@ -467,6 +591,7 @@ MonResult mon_work_162B_OutString(MonContext *ctx, MonArgs_162B *a);
 static inline int mon_fetch_nd100_162B(MonNd100 *c, MonArgs_162B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
     a->DeviceNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
     a->NoOfBytes = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
     {   /* TextWrite: bytes from a word address, left byte first; at most NoOfBytes and 2048;
@@ -505,6 +630,7 @@ static inline MonResult mon_nd100_162B(MonContext *ctx, MonNd100 *c)
 }
 static inline int mon_fetch_nd500_162B(MonContext *ctx, MonArgs_162B *a)
 {
+    (void)a;
     if (ctx->arg_count < 2u) {
         mon_log(MON_LOG_WARN, "MON 162B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
@@ -595,6 +721,7 @@ static inline MonResult mon_nd100_262B(MonContext *ctx, MonNd100 *c)
 }
 static inline int mon_fetch_nd500_262B(MonContext *ctx, MonArgs_262B *a)
 {
+    (void)a;
     if (ctx->arg_count < 2u) {
         mon_log(MON_LOG_WARN, "MON 262B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
@@ -656,6 +783,7 @@ static inline MonResult mon_nd100_312B(MonContext *ctx, MonNd100 *c)
 }
 static inline int mon_fetch_nd500_312B(MonContext *ctx, MonArgs_312B *a)
 {
+    (void)a;
     if (ctx->arg_count < 1u) {
         mon_log(MON_LOG_WARN, "MON 312B: missing parameters (need 1, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */

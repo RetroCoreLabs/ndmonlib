@@ -9,14 +9,13 @@
  *
  * Parameters:
  *   [O] TimeBuffer (ARRAY of 7 INTEGERs):
- *       [0] Basic time units since midnight
+ *       [0] Basic time units (1/50 s) within the current second, 0 to 49
  *       [1] Seconds (0-59)
  *       [2] Minutes (0-59)
  *       [3] Hours (0-23)
  *       [4] Day (1-31)
  *       [5] Month (1-12)
- *       [6] Year, written as the full year (e.g. 1985). INFERRED, not proven -
- *           see the note at the write below before relying on or changing it
+ *       [6] Year, the full year (1988), measured: see the note at the write below
  *
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN). It lists the seventh
  * word only as "%Year." and never states a width, so the manual settles
@@ -28,24 +27,23 @@
 #include "mon_errors.h"
 #include "mon_clock.h"
 
-/* Basic time units per second */
-#define BASIC_TIME_UNITS_PER_SEC 50
+#include "mon_calling_gen.h"
 
+/* The ND-500 entry the registry calls: the generated one (calling.nd500 of
+ * 113B_GetCurrentTime.yaml: CALLG GetCurrentTime, 1, TimeBuffer; seven 32-bit words). The
+ * ND-100 entry is mon_nd100_113B: A the address of a list whose one entry is the address of the
+ * seven 16-bit words; back at P+1 with A, D, T and X as they were - SINTRAN III VSX/500 L on
+ * nd100x, nd-lang probe MONPA case 07. Both run the work part below. */
 MonResult mon_113B_GetCurrentTime(MonContext* ctx) {
-    /* Defensive check for argument count */
-    if (ctx->arg_count < 1) {
-        mon_log(MON_LOG_WARN, MON_ID_113B ": Missing parameters (need 1, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+    return mon_nd500_113B(ctx);
+}
 
-    /* Get output buffer address */
-    uint32_t buffer_addr = ctx->arg_addresses[0];
-
-    /* Get current time via the MON clock (pinned UTC instant in deterministic
-     * mode, else real host localtime). */
-    time_t now = mon_clock_now();
+/* The work part, the same for both CPUs. */
+MonResult mon_work_113B_GetCurrentTime(MonContext* ctx, MonArgs_113B* a) {
+    /* Current time via the MON clock (pinned UTC instant in deterministic mode, else real host
+     * localtime), with the units passed within that second from the same reading. */
+    uint32_t units = 0;
+    time_t now = mon_clock_now_units(&units);
     struct tm tm_storage;
     struct tm* tm_now = mon_clock_breakdown(now, &tm_storage);
 
@@ -55,35 +53,22 @@ MonResult mon_113B_GetCurrentTime(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    /* Calculate basic time units since midnight
-     * = hours * 3600 * 50 + minutes * 60 * 50 + seconds * 50
-     */
-    uint32_t basic_units = (uint32_t)(tm_now->tm_hour * 3600 + tm_now->tm_min * 60 + tm_now->tm_sec)
-                         * BASIC_TIME_UNITS_PER_SEC;
+    /* [0] Basic time units within the current second, 0 to 49: SINTRAN III gave 46B with the
+     * seconds (26B) in the next word (nd-lang probe MONPA case 07). It was the units since
+     * midnight, which does not fit the 16-bit word of the ND-100 and is not what SINTRAN gives. */
+    a->TimeBuffer[0] = units;
+    a->TimeBuffer[1] = (uint32_t)tm_now->tm_sec;          /* [1] Seconds (0-59) */
+    a->TimeBuffer[2] = (uint32_t)tm_now->tm_min;          /* [2] Minutes (0-59) */
+    a->TimeBuffer[3] = (uint32_t)tm_now->tm_hour;         /* [3] Hours (0-23) */
+    a->TimeBuffer[4] = (uint32_t)tm_now->tm_mday;         /* [4] Day (1-31) */
+    a->TimeBuffer[5] = (uint32_t)(tm_now->tm_mon + 1);    /* [5] Month (1-12) - tm_mon is 0-11 */
 
-    /* Write 7 words to buffer */
-    /* [0] Basic time units since midnight */
-    ctx->write_word(ctx->cpu, buffer_addr + 0, basic_units);
-
-    /* [1] Seconds (0-59) */
-    ctx->write_word(ctx->cpu, buffer_addr + 4, (uint32_t)tm_now->tm_sec);
-
-    /* [2] Minutes (0-59) */
-    ctx->write_word(ctx->cpu, buffer_addr + 8, (uint32_t)tm_now->tm_min);
-
-    /* [3] Hours (0-23) */
-    ctx->write_word(ctx->cpu, buffer_addr + 12, (uint32_t)tm_now->tm_hour);
-
-    /* [4] Day (1-31) */
-    ctx->write_word(ctx->cpu, buffer_addr + 16, (uint32_t)tm_now->tm_mday);
-
-    /* [5] Month (1-12) - tm_mon is 0-11 */
-    ctx->write_word(ctx->cpu, buffer_addr + 20, (uint32_t)(tm_now->tm_mon + 1));
-
-    /* [6] Year, written as the full year (e.g. 1985).
+    /* [6] Year, the full year.
      *
-     * INFERRED, NOT PROVEN. Read the whole note before changing this either
-     * way. This returned tm_year % 100 until 2026-08-08.
+     * MEASURED 2026-11-30: SINTRAN III VSX/500 L on nd100x (lane 2) gave 003704B = 1988 to an
+     * ND-100 program (nd-lang probe MONPA case 07; the pack's clock reads 16 DECEMBER 1988).
+     * That settles the question below. The note is kept as it was written before the
+     * measurement. This returned tm_year % 100 until 2026-08-08.
      *
      * What is settled:
      *   - This buffer is seven separate words, not the packed 32-bit ND date
@@ -121,13 +106,11 @@ MonResult mon_113B_GetCurrentTime(MonContext* ctx) {
      * date rendered from this call, or the resident clock's own year cell read
      * out of a live system or a memory image.
      */
-    ctx->write_word(ctx->cpu, buffer_addr + 24, (uint32_t)(tm_now->tm_year + 1900));
+    a->TimeBuffer[6] = (uint32_t)(tm_now->tm_year + 1900);
 
-    mon_log(MON_LOG_DEBUG, MON_ID_113B ": IN: (none)");
-    mon_log(MON_LOG_DEBUG, MON_ID_113B ": OUT: Time=%02d:%02d:%02d Date=%02d/%02d/%04d BasicUnits=%o",
+    mon_log(MON_LOG_DEBUG, MON_ID_113B ": OUT: Time=%02d:%02d:%02d Date=%02d/%02d/%04d Units=%u",
             tm_now->tm_hour, tm_now->tm_min, tm_now->tm_sec,
-            tm_now->tm_mday, tm_now->tm_mon + 1, (tm_now->tm_year + 1900),
-            basic_units);
+            tm_now->tm_mday, tm_now->tm_mon + 1, (tm_now->tm_year + 1900), units);
 
     mon_set_success(ctx);
     return MON_SUCCESS;

@@ -34,6 +34,12 @@ bool mon_clock_is_deterministic(void);
 /* Current time_t: the pinned instant when deterministic, else time(NULL). */
 time_t mon_clock_now(void);
 
+/* Current time_t as mon_clock_now, and in *units the basic time units (1/50 s, 0 to 49) passed
+ * within that second, the first of the seven clock words of 113B GetCurrentTime (SINTRAN III
+ * gave 46B, below 50, with the seconds in the next word: nd-lang probe MONPA case 07). 0 when
+ * the clock is pinned. Both from one reading of the host clock, so they belong together. */
+time_t mon_clock_now_units(uint32_t* units);
+
 /* Break a time_t into calendar fields. Deterministic mode uses UTC (gmtime)
  * so the result matches the agreed UTC instant exactly; otherwise localtime.
  * Returns out on success, NULL on failure. */

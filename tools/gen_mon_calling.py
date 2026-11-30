@@ -23,7 +23,13 @@ with the file and the field named, so a form is never guessed:
                 or form skip_on_nonzero (result: names one result, put in its register whatever
                 the answer; the call skips when it is not 0)
                 or form no_return (the call does not come back; no parameters, no results)
-                or form no_skip (back at P+1, the registers as they were; no results)
+                or form no_skip (back at P+1, the registers as they were except result:
+                registers and output words, both written on success: 11B, 113B)
+  nd100 result: reg A (16 bits), or regs: [A, D] (32 bits, high half first: 11B)
+  nd100 params: loc list, kind int_array, count:, io O, when success (count 16-bit words at
+                the address in a list entry: 113B)
+  A wait (wait_requested) is not committed on either CPU: the entry returns before the return
+  part, nothing is written, and the front end makes the call again
   nd100 params: loc reg_addr, kind text, bytes: (a text at the word address in one register,
                 left byte first, ending after an apostrophe or at bytes:)
                 or form none (status_reg A, from result:;
@@ -31,6 +37,7 @@ with the file and the field named, so a form is never guessed:
   nd500 params: pass address with kind int32, descriptor (bytes:), text_descriptor_or_raw
                 (count:, bytes:); optional: true and io: O for a written parameter
                 (when: success - written only when the call succeeds)
+  nd500 params: kind int_array with io O and count: (32-bit words from the argument's address)
   nd500 params: kind buffer with io O (bytes:, written byte by byte from the argument's address)
                 or with no io (an input buffer: bytes: bytes read from the argument's address)
   nd500 return: form k_flag; result reg W1 when: success; error_map (a code of the work part that
@@ -91,6 +98,10 @@ def field_decls(call):
             kind = p["kind"]
             if kind in ("int16", "int32"):
                 add(p["name"], f"uint32_t {p['name']};")
+            elif kind == "int_array":
+                # count: integers, one machine word each (16 bits on the ND-100, 32 on the ND-500)
+                need("count" in p, call["where"], f"{cpu} {p['name']}: kind int_array needs count:")
+                add(p["name"], f"uint32_t {p['name']}[{int(p['count'])}];")
             elif kind in ("bytes", "descriptor", "text", "text_descriptor_or_raw", "buffer"):
                 need("bytes" in p, call["where"], f"{cpu} {p['name']}: kind {kind} needs bytes:")
                 add(p["name"], f"uint8_t  {p['name']}[{int(p['bytes'])}];\n    uint32_t {p['name']}_len;")
@@ -113,6 +124,7 @@ def gen_fetch_nd100(call, S):
     if list_reg:
         need(list_reg in REGS, w, f"nd100 list_reg {list_reg}")
         lines.append(f"    const uint16_t list = c->{REGS[list_reg]};   /* address of the parameter list */")
+        lines.append("    (void)list;                            /* a list of outputs only is read by the return */")
     for p in part["params"]:
         loc, kind, n = p["loc"], p["kind"], p["name"]
         if loc == "reg" and kind == "int16":
@@ -134,6 +146,9 @@ def gen_fetch_nd100(call, S):
             lines.append(f"    a->{n} = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u)));")
         elif loc == "list" and kind == "text":
             pass  # after the count, below
+        elif loc == "list" and kind == "int_array" and p.get("io") == "O":
+            need(list_reg, w, f"nd100 {n}: loc list with no list_reg")
+            # an output: written by the return (nd100_out_buffers)
         elif loc == "reg_addr" and kind == "text":
             need(len(p["regs"]) == 1 and "bytes" in p, w, f"nd100 {n}: reg_addr text takes one register and bytes:")
             r, mx = REGS[p["regs"][0]], int(p["bytes"])
@@ -194,8 +209,21 @@ def nd100_out_buffers(part, w):
     success): the bytes of the struct go out as words, left byte first."""
     out = []
     for p in part["params"]:
-        if p["loc"] != "reg_addr":
+        if p["loc"] == "list" and p["kind"] == "int_array" and p.get("io") == "O":
+            # integers, one 16-bit word each, at the address in list entry index (113B: the seven
+            # clock words); read before any result register is written, as the list register
+            # may also carry a result
+            need(p.get("when") == "success", w, f"nd100 {p['name']}: an output array needs when: success")
+            n, cnt, lr = p["name"], int(p["count"]), REGS[part["list_reg"]]
+            out += [
+                f"        {{   /* {n}: {cnt} words at the address in list entry {int(p['index'])} */",
+                f"            const uint16_t at = c->read_word(c->cpu, (uint16_t)(c->{lr} + {int(p['index'])}u));",
+                f"            for (uint32_t k = 0; k < {cnt}u; k++) c->write_word(c->cpu, (uint16_t)(at + k), (uint16_t)a->{n}[k]);",
+                f"        }}",
+            ]
             continue
+        if p["loc"] != "reg_addr" or p.get("kind") != "buffer" or p.get("io") != "O":
+            continue   # an input (3B's table, a text) is read by the fetch, not written back
         need(p.get("when") == "success", w, f"nd100 {p['name']}: an output buffer needs when: success")
         n, r = p["name"], REGS[p["regs"][0]]
         out += [
@@ -203,6 +231,23 @@ def nd100_out_buffers(part, w):
             f"            c->write_word(c->cpu, (uint16_t)(c->{r} + (k >> 1)), (uint16_t)((a->{n}[k] << 8) | a->{n}[k + 1u]));",
         ]
     return out
+
+
+def nd100_result_sets(part, w):
+    """Results into registers: `reg: A` takes the low 16 bits; `regs: [A, D]` a 32-bit value as
+    a double word, high half in the first register (MAC STD stores A, then D: 11B)."""
+    sets = []
+    for res in part.get("result") or []:
+        n = res["name"]
+        if "regs" in res:
+            rr = res["regs"]
+            need(len(rr) == 2 and all(r in REGS for r in rr), w, f"nd100 result {res}: regs takes two registers")
+            sets.append(f"        c->{REGS[rr[0]]} = (uint16_t)(a->{n} >> 16);  /* {n}, high half */")
+            sets.append(f"        c->{REGS[rr[1]]} = (uint16_t)a->{n};          /* {n}, low half */")
+        else:
+            need(res.get("reg") in REGS, w, f"nd100 result {res}: reg must be one of {list(REGS)}")
+            sets.append(f"        c->{REGS[res['reg']]} = (uint16_t)a->{n};  /* {n} */")
+    return sets
 
 
 def gen_return_nd100(call):
@@ -215,11 +260,19 @@ def gen_return_nd100(call):
         return ["    (void)ctx; (void)a; (void)r;",
                 "    c->skip = 0;                           /* does not return: the work part stops the program */"]
     if ret["form"] == "no_skip":
-        # back at P+1 with the registers as they were, measured (12B: probe MONP8); the call has
-        # no error return on the ND-100, so a result or an error code has nowhere to go
-        need(not part.get("result"), w, "nd100 no_skip with results")
-        return ["    (void)ctx; (void)a; (void)r;",
-                "    c->skip = 0;                           /* P+1, the registers as they were */"]
+        # back at P+1, measured (12B: probe MONP8); the registers as they were, except the ones
+        # result: names (11B: the time in A and D, probe MONPA), and output words (113B), both
+        # written on success. The call has no error return on the ND-100: an error code has
+        # nowhere to go, and on an error nothing is written.
+        sets = nd100_out_buffers(part, w) + nd100_result_sets(part, w)
+        if not sets:
+            return ["    (void)ctx; (void)a; (void)r;",
+                    "    c->skip = 0;                           /* P+1, the registers as they were */"]
+        return ["    (void)ctx;",
+                "    c->skip = 0;                           /* P+1 */",
+                "    if (r == MON_SUCCESS) {",
+                *sets,
+                "    }"]
     if ret["form"] == "skip_on_nonzero":
         # one result in its register, success or not; the skip says whether it is not 0 (312B)
         res = [x for x in (part.get("result") or []) if x["name"] == ret.get("result")]
@@ -234,11 +287,7 @@ def gen_return_nd100(call):
         r = REGS[ret["error_reg"]]
         # results: written to their registers on success only (the skip return); on an error the
         # code goes to error_reg and no result is written
-        sets = []
-        for res in part.get("result") or []:
-            need(res.get("reg") in REGS, w, f"nd100 skip_on_ok result {res}: reg must be one of {list(REGS)}")
-            sets.append(f"        c->{REGS[res['reg']]} = (uint16_t)a->{res['name']};  /* {res['name']} */")
-        sets += nd100_out_buffers(part, w)
+        sets = nd100_out_buffers(part, w) + nd100_result_sets(part, w)
         return ([] if sets else ["    (void)a;"]) + [
             "    if (r == MON_SUCCESS) {",
             "        c->skip = 1;                       /* success: P+2 */",
@@ -275,14 +324,13 @@ def gen_return_nd100(call):
 def gen_fetch_nd500(call):
     part = call["calling"]["nd500"]
     w = call["where"]
-    lines = [] if int(part["min_args"]) == 0 else [
+    # (void): a call whose parameters are all outputs (11B, 113B) reads nothing here
+    lines = ["    (void)ctx; (void)a;"] if int(part["min_args"]) == 0 else ["    (void)a;",
         f"    if (ctx->arg_count < {int(part['min_args'])}u) {{",
         f"        mon_log(MON_LOG_WARN, \"MON {call['octal']}: missing parameters (need {int(part['min_args'])}, got %u)\", ctx->arg_count);",
         "        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */",
         "    }",
     ]
-    if not part["params"]:
-        lines.append("    (void)ctx; (void)a;")
     for p in part["params"]:
         n, kind, i = p["name"], p["kind"], int(p["index"])
         need(p["pass"] == "address", w, f"nd500 {n}: pass {p['pass']} is not known to the generator")
@@ -367,6 +415,9 @@ def gen_return_nd500(call):
             ok = "r == MON_SUCCESS && " if p.get("when") == "success" else ""
             if p["kind"] == "int32":
                 lines.append(f"    if ({ok}ctx->arg_count > {i}u) ctx->write_word(ctx->cpu, ctx->arg_addresses[{i}], a->{p['name']});")
+            elif p["kind"] == "int_array":
+                lines += [f"    if ({ok}ctx->arg_count > {i}u)   /* {p['name']}: {int(p['count'])} 32-bit words from the address of the argument */",
+                          f"        for (uint32_t k = 0; k < {int(p['count'])}u; k++) ctx->write_word(ctx->cpu, ctx->arg_addresses[{i}] + 4u * k, a->{p['name']}[k]);"]
             elif p["kind"] == "buffer":
                 lines += [f"    if ({ok}ctx->arg_count > {i}u)   /* {p['name']}: bytes from the address of the argument */",
                           f"        for (uint32_t k = 0; k < a->{p['name']}_len; k++) ctx->write_byte(ctx->cpu, ctx->arg_addresses[{i}] + k, a->{p['name']}[k]);"]

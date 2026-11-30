@@ -37,6 +37,17 @@ time_t mon_clock_now(void) {
     return g_deterministic ? g_fixed_epoch : time(NULL);
 }
 
+time_t mon_clock_now_units(uint32_t* units) {
+    if (g_deterministic) {
+        if (units) *units = 0u;
+        return g_fixed_epoch;
+    }
+    struct timespec now;
+    clock_gettime(CLOCK_REALTIME, &now);
+    if (units) *units = (uint32_t)(now.tv_nsec / 20000000L);   /* 20 ms a unit: 0..49 */
+    return (time_t)now.tv_sec;
+}
+
 struct tm* mon_clock_breakdown(time_t t, struct tm* out) {
     if (!out) return NULL;
     if (g_deterministic) {
