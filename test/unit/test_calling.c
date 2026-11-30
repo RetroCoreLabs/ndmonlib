@@ -124,6 +124,26 @@ static void test_2B(void)
     check(run_nd500(&ctx) == MON_SUCCESS && ctx.error_flag == 0, "ND-500 2B (1, 101B) succeeds");
     check(strcmp(out_text, nd100_out) == 0, "ND-500 2B prints the same as the ND-100 entry");
 
+    /* nd-lang tests/moncall M2 (moncall-t1-2b-2026-11-30.md), both runs the same:
+     * case 05 device 0 takes the byte, prints nothing, normal return on both CPUs;
+     * case 06 device -1 is 127B on the ND-500 and 123B on the ND-100, nothing printed. */
+    nd100_init(&c); c.t = 0; c.a = 0105;
+    check(run_nd100(&ctx, &c, 02) == MON_SUCCESS && c.skip == 1 && c.a == 0105 && c.t == 0 && out_len == 0,
+          "ND-100 2B T=0: skip, A and T as they were, nothing printed (M2 case 05)");
+    nd100_init(&c); c.t = 0177777; c.a = 0106;
+    check(run_nd100(&ctx, &c, 02) == MON_ERROR && c.skip == 0 && c.a == 0123 && c.t == 0177777 && out_len == 0,
+          "ND-100 2B T=177777B: no skip, 123B in A, nothing printed (M2 case 06)");
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 0u); mock_write_word(NULL, 0x104, 0105u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 2;
+    check(run_nd500(&ctx) == MON_SUCCESS && ctx.error_flag == 0 && out_len == 0,
+          "ND-500 2B to device 0: normal return, nothing printed (M2 case 05)");
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 0xFFFFFFFFu); mock_write_word(NULL, 0x104, 0106u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 2;
+    check(run_nd500(&ctx) == MON_ERROR && ctx.error_flag && ctx.error_code == 0127 && out_len == 0,
+          "ND-500 2B to device -1 (37777777777B): K set, 127B, nothing printed (M2 case 06)");
+
     mock_init_ctx(&ctx); ctx.arg_count = 1; ctx.arg_addresses[0] = 0x100; ctx.mon_number = 2;
     check(run_nd500(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_MISSING_PARAMETER,
           "ND-500 2B with one CALLG argument is 157B, as before");

@@ -236,3 +236,31 @@ STRINGDATA; the handlers read a [length:4][address:4] descriptor or the text its
 330B's buffer (the example's H BLOCK 25B is 42 bytes, the parameter text says 44). None of the
 ND-100 forms of these 19 calls has been run under SINTRAN III except 43B and 50B (MONP5) and
 143B (MONP1).
+
+## M13 - 2B to device 0 printed the byte (fixed 2026-11-30)
+
+SINTRAN III: 2B with device 0 takes the byte, prints nothing and returns normally (ND-100:
+the skip return, A and T as they were; ND-500: K clear). Measured under SINTRAN III VSX/500 L
+on nd100x with its ND-5000, twice on two boots, the same both times (nd-lang tests/moncall M2
+case 05, `docs/measurements/moncall-t1-2b-2026-11-30.md`).
+
+Before: the work part sent devices 0, 1 and 2 to the console, so device 0 printed the byte.
+Now: device 0 is taken before the device-class routing and returns success with nothing
+written (`src/handlers/mon_2B_OutByte.c`). Tests: `test/unit/test_calling.c`, M2 case 05 on
+both CPUs.
+
+Not known: what SINTRAN III does with the byte; nothing was seen on the terminal.
+
+## M14 - 2B to device -1 gave 123B on the ND-500 (fixed 2026-11-30)
+
+SINTRAN III: 2B with device -1 gives 127B "File number out of range" from a PLANC-500 program on
+the ND-5000 (the CALLG word is 37777777777B) and 123B "Not open for sequential write" from an
+ND-100 program (177777B in T); nothing printed on either. Same measurement as M13 (M2 case 06).
+
+Before: 123B on both CPUs. Now: the work part gives 127B for a number above 177777B. Only the
+ND-500 fetch (a 32-bit word) can hand over such a number; the ND-100 fetch gives the 16 bits
+of T, so 177777B still reaches the 123B case. Tests: `test/unit/test_calling.c`, M2 case 06 on
+both CPUs.
+
+Not known: only -1 was measured. Where between 200000B and 37777777777B the 127B answer
+starts, and whether 22B or other calls answer a large number the same way, is not measured.

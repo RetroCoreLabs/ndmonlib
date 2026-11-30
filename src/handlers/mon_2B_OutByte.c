@@ -39,11 +39,33 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
             device_no, byte_out,
             (byte_out >= 32 && byte_out < 127) ? byte_out : '.');
 
+    /* A number above 177777B: 127B "File number out of range". SINTRAN III gave 127B for
+     * device -1 from a PLANC-500 program on the ND-5000 (CALLG word 37777777777B) and 123B
+     * for device -1 from an ND-100 program (T = 177777B); nd-lang tests/moncall M2 case 06,
+     * docs/measurements/moncall-t1-2b-2026-11-30.md, BUGS.md M14. Only the ND-500 entry
+     * (mon_fetch_nd500_2B, a 32-bit word) can hand over such a number; the ND-100 entry
+     * gives 16 bits from T, and 177777B falls to the 123B case at the end. Measured for -1
+     * only: where in 200000B..37777777777B the 127B answer starts is not known. */
+    if (device_no > 0177777u) {
+        mon_log(MON_LOG_WARN, MON_ID_2B ": device %o above 177777B", device_no);
+        mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);  /* 127B File number out of range */
+        return MON_ERROR;
+    }
+
+    /* Device 0: SINTRAN III takes the byte, prints nothing and returns normally, from both
+     * CPUs (nd-lang tests/moncall M2 case 05, moncall-t1-2b-2026-11-30.md, BUGS.md M13).
+     * What SINTRAN does with the byte is not known; nothing was seen on the terminal. */
+    if (device_no == 0u) {
+        mon_log(MON_LOG_DEBUG, MON_ID_2B ": device 0, byte taken, nothing written");
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+
     /* Character devices 3-77B (appendix B): a device the program has not reserved is
      * error 5 "Device not reserved"; one it reserved (122B) would take the byte, and no
      * such device exists here, so the program is stopped by name. Measured under
-     * SINTRAN III (new-planc probes DEV502, DEV503; BUGS.md H19). 0, 1 (own terminal)
-     * and 2 (error device) go to the console below. */
+     * SINTRAN III (new-planc probes DEV502, DEV503; BUGS.md H19). 1 (own terminal)
+     * and 2 (error device) go to the console below; 0 is handled above. */
     if (is_character_device(device_no) && device_no > 2) {
         if (mon_is_device_reserved(device_no, 1)) {
             static char why[96];

@@ -130,6 +130,11 @@ emulation:
         pointer incremented (the manual's "The pointer to the next byte is
         incremented when writing to mass-storage"); anything else -> error 83 (123B),
         measured for 777B (nd-lang probe MC47, docs/measurements/moncalls-m10b-errors-2026-11-30.md).
+        Device 0 takes the byte, prints nothing and returns normally on both CPUs. Device -1
+        gives 127B from the ND-500 (the 32-bit word 37777777777B) and 123B from the ND-100
+        (177777B in T); ndmonlib answers 127B for any number above 177777B, which only the
+        ND-500 can pass (inferred from the one value -1). nd-lang tests/moncall M2 cases 05
+        and 06, docs/measurements/moncall-t1-2b-2026-11-30.md.
       verified: true
     - name: OutputValue
       note: >-
@@ -154,9 +159,19 @@ emulation:
           SINTRAN III VSX/500 L on nd100x, from an ND-100 program (nd-lang probes MONP1 tests 2
           and 3, MONP2 test 1, MONP4 test 1, MONP5 tests 1 and 3) and from a PLANC-500 program on
           the ND-5000 (probes MC47 tests 1 and 2, MC48 test 2); nothing printed. nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md.
-      - code: 124
-        octal: 174B
-        meaning: 'Illegal parameter (file not open for writing, or host write error)'
+      - code: 87
+        octal: 127B
+        meaning: >-
+          File number out of range: device -1 from a PLANC-500 program on the ND-5000 (CALLG word
+          37777777777B); the ND-100 with 177777B in T gets 123B instead. Measured under SINTRAN III
+          VSX/500 L on nd100x, twice on two boots (nd-lang tests/moncall M2 case 06,
+          docs/measurements/moncall-t1-2b-2026-11-30.md); nothing printed.
+      - code: 97
+        octal: 141B
+        meaning: 'Transfer error: ndmonlib gives it when the host write fails (no SINTRAN III measurement)'
+      - code: 5
+        octal: 005B
+        meaning: 'Device not reserved: a character device 3-77B the program has not reserved (nd-lang probes DEV502, DEV503; ndmonlib BUGS.md H19)'
       - code: 111
         octal: 157B
         meaning: 'Missing parameter (fewer than 2 CALLG args)'
@@ -220,6 +235,9 @@ calling:
         evidence: nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 tests 2 and 3)
       - what: Device 777B with 1102B in A (a left half) gave no skip and 123B in A, nothing printed.
         evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probe MONP2 test 1)
+      - what: Device 0, A = 105B SKIPPED, nothing printed, A and T came back unchanged. Device 177777B (-1)
+          gave no skip and 123B in A, nothing printed.
+        evidence: nd-lang docs/measurements/moncall-t1-2b-2026-11-30.md (tests/moncall M2 cases 05 and 06, two boots)
   nd500:
     available: true
     min_args: 2
@@ -237,6 +255,9 @@ calling:
       - what: The scratch file 100B is open when the program starts (43B on it succeeded); a file opened with
           access 2 (random read or write) also refuses 2B with 123B.
         evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (ND-100 probe MONP5 tests 0 to 3)
+      - what: Device 0 took the normal return (K clear), nothing printed. Device -1 (37777777777B) took the
+          error return with 127B, not the 123B the ND-100 gets; nothing printed.
+        evidence: nd-lang docs/measurements/moncall-t1-2b-2026-11-30.md (tests/moncall M2 cases 05 and 06, two boots)
     handler_check:
       ndmonlib: src/handlers/mon_2B_OutByte.c
       agrees: true
@@ -277,3 +298,16 @@ changes:
     new: MONP2 test 1 (777B with 1102B in A); MC47 tests 1 and 2, MC48 test 2 (ND-500 error return, 123B);
       MONP5 (the scratch file is open; a file opened with access 2 refuses 2B with 123B).
     why: Plan item M10 (ndmonlib BUGS.md), lane-2 runs of 2026-11-30.
+  - date: '2026-11-30'
+    field: emulation.return_contract.errors
+    old: '174B Illegal parameter (file not open for writing, or host write error)'
+    new: 141B Transfer error (the host write fails) and 005B Device not reserved, the two other codes ndmonlib gives.
+    why: ndmonlib never gave 174B for 2B (a file not open for writing was 123B, a host write error 141B); a
+      file not open for sequential writing is 123B, measured (nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md).
+  - date: '2026-11-30'
+    field: emulation.parameter_notes[0].note, emulation.return_contract.errors, calling.nd100.measured, calling.nd500.measured
+    old: Device 0 not described (ndmonlib sent it to the console); no 127B; -1 not measured.
+    new: Device 0 takes the byte, prints nothing, normal return on both CPUs; device -1 is 127B on the ND-500
+      and 123B on the ND-100.
+    why: Measured under SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang tests/moncall M2 cases 05
+      and 06, docs/measurements/moncall-t1-2b-2026-11-30.md); ndmonlib BUGS.md M13 and M14, fixed in ndmonlib.
