@@ -543,7 +543,7 @@ match gives that file's full name, more than one 057B, none 056B. Test
 test_fullfilename_256B_abbreviation. Not measured on SINTRAN III: the matching rules are the ones
 50B already follows; what 256B gives for an abbreviation there has not been run.
 
-## M27 - 45B GetTypeRing: the own terminal (unit 1) and a file that is not open (fixed in part 2026-11-30)
+## M27 - 45B GetTypeRing: the own terminal (unit 1) and a file that is not open (fixed 2026-11-30)
 
 `src/handlers/mon_45B_GetTypeRing.c` gave status 0 for unit 1, the user's own terminal, because
 file 1 is not in the file table and `is_terminal(1)` is false. The FORTRAN-500 K02 runtime reads
@@ -562,10 +562,17 @@ before the call:
 Fixed: unit 1 gives status 3 and file number 1; a unit that is not open (and no terminal) gives
 002B and leaves the outputs. Test test_gtypr_45B_as_sintran.
 
-Open: the TYPING word. What its bits mean is not known (114054B for the terminal, 40000B for the
-scratch file), so ndmonlib still gives 0 for unit 1 and the file number for an open file. A
-FORTRAN-500 program now gets past the WRITE check and stops later on a protect violation (a call
-to address 0); not looked at yet.
+The TYPING word (fixed the same day). It is the TYPRING word of the device data field, "device
+type bits and ring" (ND-60.112.01 SINTRAN III System Documentation Appendix A - Data Fields,
+section 4 "Bits in TYPRING": bit 15 5IOBT INBT/OUTBT allowed, bit 14 5RFILE File, bit 12 5ISET,
+bit 11 5COM, ...). ndmonlib gave 0 for unit 1 and the file number for an open file. The
+FORTRAN-500 K02 runtime copies the word into the unit's control block and tests bit 15; with 0 it
+never set the unit's output routine, and WRITE(1,..) called address 0 (PROTECT VIOLATION at
+08003D3FH, a CALLG through word 24 of the unit-1 block at 08000F30H). Now unit 1 gives 114054B and
+an open mass-storage file 40000B, the values measured above. Test test_gtypr_45B_as_sintran.
+
+Still not measured: TYPRING of a terminal opened as a file (gives 0) and of other terminal kinds;
+whether a file open for write gives other bits than the scratch file.
 
 ## M28 - 54B DeleteFile looked outside the SINTRAN root, and DELETE-FILE through 70B stopped (fixed 2026-11-30)
 

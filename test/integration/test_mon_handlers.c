@@ -1884,11 +1884,27 @@ static void test_gtypr_45B_as_sintran(void) {
     check(call_gtypr_45B(&ctx, 1u) == MON_SUCCESS, "unit 1: normal return");
     check(mock_read_word(NULL, 0x308) == 3u, "unit 1: status 3 (open for write, terminal)");
     check(mock_read_word(NULL, 0x30C) == 1u, "unit 1: file number 1");
+    check(mock_read_word(NULL, 0x304) == 0114054u,
+          "unit 1: TYPRING 114054B, as SINTRAN III gave it (bit 15 5IOBT set)");
     check(call_gtypr_45B(&ctx, 0110u) == MON_ERROR && ctx.error_code == MON_ERR_BAD_FILE_NUMBER,
           "unit 110B, not open: 002B");
     check(mock_read_word(NULL, 0x304) == 07777u && mock_read_word(NULL, 0x308) == 07777u &&
               mock_read_word(NULL, 0x30C) == 07777u,
           "unit 110B: the outputs are left as they were");
+    /* an open mass-storage file: TYPRING 40000B (bit 14 5RFILE), as SINTRAN III gave it
+     * for the scratch file */
+    make_file("GTYPR.DATA", 10);
+    if (call_open(&ctx, 0, ACCESS_SEQ_READ, "GTYPR", "DATA") != MON_SUCCESS) {
+        check(0, "the file for 45B opens");
+        return;
+    }
+    {
+        uint32_t fno = mock_read_word(NULL, 0x100);
+        check(call_gtypr_45B(&ctx, fno) == MON_SUCCESS, "open file: normal return");
+        check(mock_read_word(NULL, 0x304) == 040000u, "open file: TYPRING 40000B");
+        check(mock_read_word(NULL, 0x30C) == fno, "open file: its own file number");
+        mon_file_close((int)fno);
+    }
 }
 
 /* DELETE-FILE through 70B and 54B DeleteFile: one delete routine (mon_file_delete), as

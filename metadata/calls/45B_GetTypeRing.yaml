@@ -67,6 +67,14 @@ notes:
     open-file number), per ND-60.136.04A: "a word containing flag bits and the
     open file number corresponding to the specified <unit> is returned".
 - >-
+    MEASURED (SINTRAN III VSX/500 L on nd100x, lane 2, nd-lang probe G45, 2026-11-30,
+    outputs set to 7777B first): unit 1 (the login terminal) gives TYPRING 114054B,
+    status 3, file number 1; unit 100B (the scratch file) TYPRING 40000B, status 1,
+    file number 100B; a file number not open (110B) the error return with 002B and the
+    outputs left as they were. TYPRING is the data-field word of ND-60.112.01 Appendix A
+    section 4 (bit 15 5IOBT INBT/OUTBT allowed, bit 14 5RFILE File). The FORTRAN-500 K02
+    runtime tests bit 15 of unit 1's TYPRING to set up WRITE(1,..) (ndmonlib BUGS.md M27).
+- >-
     Version: MON 45 GTYPR is documented in the ND-500 Loader Monitor manual; the
     equivalent FSMTY function 4 was added in the K-version. See [[327B]] FSMTY.
 see_also:

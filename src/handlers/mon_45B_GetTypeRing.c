@@ -16,9 +16,24 @@
  *
  *   On nd500x the ND-500 open-file number IS the SINTRAN file number (the
  *   file-table key), so the returned <Sintran III open file number> is the input
- *   <unit> (identity). The full TYPING flag-bit layout is not byte-proven, so we
- *   expose the open-file number in it as a best-effort value (marked below).
+ *   <unit> (identity).
+ *
+ *   TYPING is the TYPRING word of the device data field ("Device type bits and ring",
+ *   ND-60.112.01 SINTRAN III System Documentation Appendix A - Data Fields, section 4
+ *   "Bits in TYPRING": bit 15 5IOBT INBT/OUTBT allowed, bit 14 5RFILE File, bit 12
+ *   5ISET IOSET allowed, bit 11 5COM communication channel, among others). The values
+ *   given are the ones SINTRAN III VSX/500 L gave (lane 2, nd-lang probe G45,
+ *   2026-11-30): 114054B for unit 1, 40000B for the scratch file (file 100B).
  */
+
+/* TYPRING of unit 1, the login terminal, as SINTRAN III VSX/500 L gave it (probe G45):
+ * bits 15, 12, 11, 5, 3 and 2. The FORTRAN-500 K02 runtime copies it into the unit's
+ * control block and tests bit 15 (5IOBT, INBT/OUTBT allowed); with 0 it never set the
+ * unit's output routine and a WRITE(1,..) called address 0 (ndmonlib BUGS.md M27). */
+#define GTYPR_TYPRING_OWN_TERMINAL 0114054u
+/* TYPRING of an open mass-storage file: bit 14, 5RFILE "File" (Appendix A section 4);
+ * SINTRAN III gave exactly this for the scratch file, file 100B (probe G45). */
+#define GTYPR_TYPRING_FILE 0040000u
 
 #include "ndmon/mon.h"
 #include "ndmon/mon_log.h"
@@ -29,7 +44,7 @@
  * Shared GTYPR core, also called by MON 327B FSMTY function 4 (which shifts the
  * argument indices by one for its leading function-code word). Pass -1 for any
  * output index the caller did not supply. Fills:
- *   typing  : flag bits + open-file number (best-effort: the open-file number)
+ *   typing  : the TYPRING word (GTYPR_TYPRING_OWN_TERMINAL, GTYPR_TYPRING_FILE)
  *   status  : bit 0 = open for write, bit 1 = terminal/TAD (ndfs-extensions 3.4)
  *   sfn     : SINTRAN III open file number (= input unit on nd500x, identity)
  */
@@ -47,15 +62,17 @@ void mon_gtypr_fill(MonContext* ctx, int unit_idx, int typing_idx,
          * SINTRAN III VSX/500 L (lane 2, nd-lang probe G45, 2026-11-30): unit 1 gives
          * status 3 (open for write, terminal) and file number 1. The FORTRAN-500 K02
          * runtime reads this status before WRITE(1,..); status 0 made it stop with
-         * 106B "not write access" (ndmonlib BUGS.md M27). TYPING there was 114054B;
-         * what its bits mean is not known, so it is not given (BUGS.md M27, open). */
+         * 106B "not write access" (ndmonlib BUGS.md M27). TYPING there was 114054B. */
         status = 3u;
+        typing = GTYPR_TYPRING_OWN_TERMINAL;
     } else if (e && e->in_use) {
         /* access_mode: 0=read, 1=write, 2=read/write. bit 0 = open for write. */
         if (e->access_mode >= 1) status |= 1u;
         /* bit 1 = spooling file or terminal/TAD (0 for a plain mass-storage file) */
         if (is_terminal(e->object_entry.device_number)) status |= 2u;
-        typing = unit;     /* best-effort: TYPING carries the open-file number */
+        /* A mass-storage file: the TYPRING SINTRAN III gave for the scratch file. A
+         * terminal opened as a file is not measured and keeps 0. */
+        if (!is_terminal(e->object_entry.device_number)) typing = GTYPR_TYPRING_FILE;
     } else if (is_terminal(unit)) {
         /* <unit> was a device number for a terminal/TAD, not an open file. */
         status |= 2u;
