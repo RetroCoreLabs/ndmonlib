@@ -41,6 +41,15 @@ target_link_libraries(test_command PRIVATE mon)
 target_compile_definitions(test_command PRIVATE NDMON_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME command COMMAND test_command)
 
+# The VTM reader and SET-/GET-TERMINAL-TYPE (src/support/mon_terminal_types.c) and 16B giving
+# the type set. The real VTM file is read from NDMON_TEST_VTM; without it the test is Skipped.
+add_executable(test_terminal_types
+    unit/test_terminal_types.c
+)
+target_link_libraries(test_terminal_types PRIVATE mon)
+add_test(NAME terminal_types COMMAND test_terminal_types)
+set_tests_properties(terminal_types PROPERTIES SKIP_RETURN_CODE 77)
+
 # Integration tests
 add_executable(test_mon_handlers
     integration/test_mon_handlers.c

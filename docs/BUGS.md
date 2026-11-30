@@ -475,3 +475,18 @@ Still open:
 
 Tests: `test_m23_50B_221B_as_sintran`. The YAML of 50B and 221B (emulation and calling.measured,
 logged under changes:) from NDInsight.
+
+## M24 - 16B on the ND-100: the error codes for a device that is no terminal (open, 2026-11-30)
+
+16B GetTerminalType has an ND-100 entry since 2026-11-30 (mon_nd100_16B, generated from the
+calling block; the handler moved to the work part mon_work_16B_GetTerminalType). On devices 0
+and 1 it answers as SINTRAN III does: skip return, the type in A. On any other device the work
+part gives the ND-500 answers (1003B, or 174B above 177777B) and the ND-100 entry puts that code
+in A. SINTRAN III VSX/500 L gave an ND-100 program 33B for 777B and 177777B, and 2 for 100B and
+101B (nd-lang tests/moncall/golden/nd100/M16.out cases 03 to 06). The work part does not know
+which CPU called, so it cannot give both. Open: the work part needs the calling CPU, or the
+calling block a per-CPU error map; then the M16 ND-100 cases 03 to 06 are equal.
+
+Also open there: with no type set, SINTRAN III gave A 0 (cases 01, 02); ndmonlib gives the
+startup default (mon_terminal_type_default, 6 unless NDMON_TERMINAL_TYPE or ND500X_TERMINAL_TYPE
+says otherwise), which is an emulator choice standing in for the operator's SET-TERMINAL-TYPE.

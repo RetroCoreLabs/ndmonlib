@@ -71,6 +71,68 @@ static inline MonResult mon_nd500_2B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 16B GetTerminalType (metadata/calls/16B_GetTerminalType.yaml) ------------------------------------------ */
+typedef struct MonArgs_16B {
+    uint32_t DeviceNumber;
+    uint32_t TerminalType;
+} MonArgs_16B;
+MonResult mon_work_16B_GetTerminalType(MonContext *ctx, MonArgs_16B *a);
+
+static inline int mon_fetch_nd100_16B(MonNd100 *c, MonArgs_16B *a)
+{
+    a->DeviceNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_16B(MonContext *ctx, MonNd100 *c, const MonArgs_16B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->TerminalType;  /* TerminalType */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_16B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_16B a;
+    a.DeviceNumber = 0;
+    a.TerminalType = 0;
+    (void)mon_fetch_nd100_16B(c, &a);
+    const MonResult r = mon_work_16B_GetTerminalType(ctx, &a);
+    mon_return_nd100_16B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_16B(MonContext *ctx, MonArgs_16B *a)
+{
+    if (ctx->arg_count < 2u) {
+        mon_log(MON_LOG_WARN, "MON 16B: missing parameters (need 2, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_16B(MonContext *ctx, const MonArgs_16B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 1u) ctx->write_word(ctx->cpu, ctx->arg_addresses[1], a->TerminalType);
+}
+static inline MonResult mon_nd500_16B(MonContext *ctx)
+{
+    MonArgs_16B a;
+    a.DeviceNumber = 0;
+    a.TerminalType = 0;
+    const int e = mon_fetch_nd500_16B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_16B_GetTerminalType(ctx, &a);
+    mon_return_nd500_16B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 22B OutUpTo8Bytes (metadata/calls/22B_OutUpTo8Bytes.yaml) -------------------------------------------- */
 typedef struct MonArgs_22B {
     uint32_t DeviceNo;

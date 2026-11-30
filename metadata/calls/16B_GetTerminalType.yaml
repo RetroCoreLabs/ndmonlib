@@ -216,7 +216,7 @@ calling:
     min_args: 2
     params:
       - {name: DeviceNumber, index: 0, pass: address, kind: int32}
-      - {name: TerminalType, index: 1, pass: address, kind: int32, io: O}
+      - {name: TerminalType, index: 1, pass: address, kind: int32, io: O, when: success}
     result: []
     return: {form: k_flag, error_reg: W1}
     source: {doc: manual, page: 291, example: assembly_500, note: 'CALLG GetTerminalType, 2, DeviceNumber, TerminalType; IF K GO ERROR'}
@@ -240,3 +240,10 @@ changes:
     old: '(not measured)'
     new: 'Errors 1003B and 174B on the ND-500, 33B and 2 on the ND-100; devices 0 and 1 the own terminal'
     why: 'Measured (nd-lang tests/moncall M16); ndmonlib BUGS.md M15, fixed in ndmonlib'
+  - date: '2026-11-30'
+    field: calling.nd500.params TerminalType
+    old: '{name: TerminalType, index: 1, pass: address, kind: int32, io: O}'
+    new: '{name: TerminalType, index: 1, pass: address, kind: int32, io: O, when: success}'
+    why: The measured answer (calling.nd500.measured, M16 cases 03 to 06) is that the type argument is not
+      written on an error; the generator writes it on success only with when success. Needed to generate
+      the 16B entries (ndmonlib handler moved to a work part).

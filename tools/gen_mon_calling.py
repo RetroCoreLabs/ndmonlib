@@ -14,7 +14,8 @@ Only the forms below are known to the generator; anything else in a calling bloc
 with the file and the field named, so a form is never guessed:
   nd100 params: loc reg (kind int16), loc reg_bytes (kind bytes, regs in byte order),
                 loc list (kind int16, or kind text with count: and bytes:)
-  nd100 return: form skip_on_ok (error_reg A) or form none (status_reg A, from result:;
+  nd100 return: form skip_on_ok (error_reg A; result: registers written on success only)
+                or form none (status_reg A, from result:;
                 error_status: the octal value status_reg gets when the call fails, measured)
   nd500 params: pass address with kind int32, descriptor (bytes:), text_descriptor_or_raw
                 (count:, bytes:); optional: true and io: O for a written parameter
@@ -141,12 +142,17 @@ def gen_return_nd100(call):
     w = call["where"]
     if ret["form"] == "skip_on_ok":
         need(ret.get("error_reg") in REGS, w, "nd100 return skip_on_ok needs error_reg")
-        need(not part.get("result"), w, "nd100 skip_on_ok with results is not known to the generator yet")
         r = REGS[ret["error_reg"]]
-        return [
-            "    (void)a;",
+        # results: written to their registers on success only (the skip return); on an error the
+        # code goes to error_reg and no result is written
+        sets = []
+        for res in part.get("result") or []:
+            need(res.get("reg") in REGS, w, f"nd100 skip_on_ok result {res}: reg must be one of {list(REGS)}")
+            sets.append(f"        c->{REGS[res['reg']]} = (uint16_t)a->{res['name']};  /* {res['name']} */")
+        return ([] if sets else ["    (void)a;"]) + [
             "    if (r == MON_SUCCESS) {",
             "        c->skip = 1;                       /* success: P+2 */",
+            *sets,
             "    } else {",
             f"        c->skip = 0;                       /* error: P+1, the code in {ret['error_reg']} */",
             f"        c->{r} = (uint16_t)ctx->error_code;",

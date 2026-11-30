@@ -14,7 +14,8 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_terminal_state.h"
-#include <stdlib.h>
+#include "mon_terminal_types.h"
+#include "mon_calling_gen.h"
 
 /* Terminal type is SINTRAN STATE, not a constant.
  *
@@ -31,45 +32,29 @@
  * That is CORRECT SINTRAN behaviour, not a defect - do not "fix" it by inventing
  * a type in this handler.
  *
- * The emulator has no @SET-TERMINAL-TYPE yet (that belongs with the command
- * dispatcher, plan PART II phase 10), so the startup default comes from
- * ND500X_TERMINAL_TYPE, defaulting to 6. This is an emulator CHOICE, in the same
- * class as the pinned clock - it stands in for the @SET-TERMINAL-TYPE a real
- * operator would have run. Set ND500X_TERMINAL_TYPE=0 for authentic
- * "unset - ask me" behaviour.
+ * The startup default (mon_terminal_type_default, src/support/mon_terminal_types.c) stands
+ * in for the @SET-TERMINAL-TYPE an operator would have run: NDMON_TERMINAL_TYPE, else
+ * ND500X_TERMINAL_TYPE, else 6 (DEC VT100). This is an emulator CHOICE, in the same class as
+ * the pinned clock. Set the variable to 0 for authentic "unset - ask me" behaviour. The
+ * front ends' shells set the type with SET-TERMINAL-TYPE (mon_shell_set_terminal_type).
  *
- * Why 6 (DEC VT100, 80 columns) as the default:
- *   - The console bytes reach a real host terminal, and host terminal emulators
- *     speak VT100.
- *   - The linker's own table, DDBTABLES-G06:VTM (extracted from vendor floppy
- *     ND-disk-00047.img), lists "6: DEC VT100 (80 columns)" in the menu it
- *     prints, so 6 is valid for the table we load.
- *   - CAVEAT: the type list DIFFERS BETWEEN DDBTABLES VARIANTS. G06 lists
- *     6/131/132/134/135; another observed variant jumps 3 -> 11 with no type 6.
- *     Type 2 ("Teletype ASR 33") appears in every variant seen.
- *   - The type->meaning mapping is NOT from a manual: Appendix H is not in the
- *     scanned document set. It is read from the DDBTABLES menu only.
- *
- * When the telnet server lands (plan PART II phase 9.3) this default should come
- * from the client's negotiated TERMINAL-TYPE instead of an env var. */
-#define MON_TERMINAL_TYPE_DEFAULT 6   /* DEC VT100 (80 columns) */
+ * The type->meaning mapping is NOT from a manual: Appendix H is not in the scanned document
+ * set. It is read from the DDBTABLES menu (the VTM file) only.
+ */
 
-static int32_t mon_terminal_type_startup_default(void) {
-    const char* e = getenv("ND500X_TERMINAL_TYPE");
-    if (e && *e) return (int32_t)strtol(e, NULL, 0);
-    return MON_TERMINAL_TYPE_DEFAULT;
+/* The ND-500 entry the registry calls: the generated fetch (fewer than 2 arguments is 157B),
+ * the work below, the generated return (the type written to the second argument only on
+ * success). The ND-100 entry (T = device; skip with the type in A, the code in A on error) is
+ * mon_nd100_16B. Both are generated from the calling: block of 16B_GetTerminalType.yaml. */
+MonResult mon_16B_GetTerminalType(MonContext* ctx) {
+    return mon_nd500_16B(ctx);
 }
 
-MonResult mon_16B_GetTerminalType(MonContext* ctx) {
-    if (ctx->arg_count < 2) {
-        mon_log(MON_LOG_WARN, MON_ID_16B ": Missing parameters (need 2, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+/* The work part, the same for both CPUs. */
+MonResult mon_work_16B_GetTerminalType(MonContext* ctx, MonArgs_16B* a) {
+    uint32_t device_no = a->DeviceNumber;
+    mon_log(MON_LOG_DEBUG, MON_ID_16B ": IN: DeviceNumber=%o", device_no);
 
-    uint32_t device_no = mon_read_param_word(ctx, 0);
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
 
     /* SINTRAN III, a PLANC-500 program on the ND-5000, twice on two boots (nd-lang
      * tests/moncall M16, BUGS.md M15): devices 1 and 0 gave the type of the own terminal;
@@ -78,7 +63,10 @@ MonResult mon_16B_GetTerminalType(MonContext* ctx) {
      * ND-100 program 777B and 177777B gave 33B and 100B, 101B gave 2 (that path is not
      * wired to this work part yet). Only devices 0 and 1 are terminals here; another
      * terminal number (no such terminal on this host) is not measured and is taken as
-     * no terminal - an inference from 777B, 100B and 101B. */
+     * no terminal - an inference from 777B, 100B and 101B.
+     * The ND-100 error answers (33B for 777B and 177777B, 2 for 100B and 101B) are NOT given:
+     * this work part does not know which CPU called, so the ND-100 gets the ND-500 codes
+     * (BUGS.md M24). */
     if (device_no > 0177777u) {
         mon_log(MON_LOG_WARN, MON_ID_16B ": device %o above 177777B", device_no);
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B */
@@ -96,13 +84,13 @@ MonResult mon_16B_GetTerminalType(MonContext* ctx) {
      * type (17B MSTTY, 336B 101B), that value wins and round-trips. */
     int32_t type = mon_get_terminal_type(device_no);
     if (type == 0) {
-        type = mon_terminal_type_startup_default();
+        type = mon_terminal_type_default();
         if (type != 0) mon_set_terminal_type(device_no, type);
     }
 
-    /* [O] TerminalType (ND-500 INTEGER = 32-bit word) */
-    mon_write_param_word(ctx, 1, (uint32_t)type);
-    MON_LOG_OUT_WORD(ctx, 1, "TerminalType");
+    /* [O] TerminalType: written by the generated return (ND-500: the second argument; ND-100: A) */
+    a->TerminalType = (uint32_t)type;
+    mon_log(MON_LOG_DEBUG, MON_ID_16B ": OUT: TerminalType=%d", (int)type);
 
     mon_set_success(ctx);
     return MON_SUCCESS;
