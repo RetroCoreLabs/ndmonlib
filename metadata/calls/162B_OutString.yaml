@@ -273,3 +273,45 @@ emulation:
       note: 'The manual body of this YAML.'
     - doc: NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/162B-OutString/
       note: 'The OUTST loop carve - source of the 0x27 terminator and the 0x24 line-feed rule.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: emulation.parameter_notes[2].note
+    old: 'Only written when 4 or more CALLG args are present: 0 on success, 52 on the file-number rejection.
+      Not exercised by any observed caller.'
+    new: 'Comes back in W1. PLANC-500''s #MON_P makes the 2-arg CALLG (device, the descriptor with its count
+      cut to NoOfBytes) and stores W1 into ReturnStatus after the call. Measured under SINTRAN III VSX/500
+      L on nd100x with its ND-5000 (nd-lang probe MC22, docs/measurements/power-and-moncalls-2026-11-29.md
+      section 4): MONITOR_CALL(162B, 1, msg, 5, st) printed ABCDE and st was 0. ndmonlib left W1 alone,
+      so st was the address of the call (F8000072H); it sets W1 to 0 on success since 2026-11-30. With 4
+      or more CALLG args ndmonlib also writes 0 (or 52 on the file-number rejection) into the 4th; that
+      form was not measured.'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC22 (nd-lang
+      docs/measurements/power-and-moncalls-2026-11-29.md section 4): W1 is 0 on success, and device 1 is
+      accepted.'
+  - date: '2026-11-30'
+    field: emulation.parameter_notes[2].verified
+    old: false
+    new: true
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC22 (nd-lang
+      docs/measurements/power-and-moncalls-2026-11-29.md section 4): W1 is 0 on success, and device 1 is
+      accepted.'
+  - date: '2026-11-30'
+    field: emulation.return_contract.success
+    old: K flag cleared; ReturnStatus = 0 if a 4th arg is present.
+    new: K flag cleared; W1 = 0 (measured, SINTRAN III lane 2); ReturnStatus = 0 if a 4th CALLG arg is present.
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC22 (nd-lang
+      docs/measurements/power-and-moncalls-2026-11-29.md section 4): W1 is 0 on success, and device 1 is
+      accepted.'
+  - date: '2026-11-30'
+    field: emulation.discrepancies[0].is
+    old: nd500x does NOT enforce this - it accepts device 1 and routes any non-file device to the console.
+      No observed caller passes 1, so the rule is neither exercised nor disproven; the emulator is simply
+      more permissive than the manual. Recorded so nobody reads the permissiveness as a documented fact.
+    new: 'nd500x does NOT enforce this - it accepts device 1 and routes any non-file device to the console.
+      SINTRAN III VSX/500 L accepts device 1 too: under nd100x with its ND-5000, MONITOR_CALL(162B, 1, msg,
+      5, st) from a PLANC-500 program printed ABCDE on the program''s own terminal with status 0 (nd-lang
+      probe MC22). So the manual''s rule does not hold for that call form.'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC22 (nd-lang
+      docs/measurements/power-and-moncalls-2026-11-29.md section 4): W1 is 0 on success, and device 1 is
+      accepted.'

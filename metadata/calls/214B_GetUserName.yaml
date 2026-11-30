@@ -130,3 +130,19 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (not there)
+    new:
+    - 'Not settled on the ND-500. Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (nd-lang
+      probes MC22 and MC24, docs/measurements/moncalls-lane2-2026-11-30.md), from PLANC-500 through #MON_P:
+      the one-parameter call MONITOR_CALL(214B, Name(0:31)) stops with a protect violation reading logical
+      address 37777777777B; the five-parameter call (Name(0:31), DirIndex, UserIndex, RemoteFlag, RemoteSystem(0:63))
+      takes the error return and writes nothing for the index pairs (0,0), (-1,-1), (0,1) and (1,0). The
+      error code was not read. ndmonlib writes the current user name and reports success (ndmonlib docs/BUGS.md
+      M3).'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probes MC22
+      and MC24 (nd-lang docs/measurements/moncalls-lane2-2026-11-30.md): the one-parameter form traps, the
+      five-parameter form takes the error return.'

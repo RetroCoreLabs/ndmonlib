@@ -185,3 +185,44 @@ emulation:
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: 'The manual body of this YAML.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: emulation.parameter_notes[0].note
+    old: Taken as a RAW BYTE ADDRESS (arg_addresses[1]) and read byte by byte - NOT as an ND-500 [Length][Pointer]
+      descriptor and NOT as a 0x27-terminated SINTRAN string. Contrast 32B OutMessage (descriptor) and 162B
+      OutString (descriptor in its 2-arg form). If a caller passes a descriptor here it will print the descriptor
+      bytes.
+    new: 'On the ND-500 the parameter is the address of a [count:4][address:4] descriptor (the form PLANC-500''s
+      #MON_P hands a BYTES parameter over), and at most min(count, 8) bytes are written, stopping at a 0
+      byte. Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (nd-lang probes MC22, MC24,
+      docs/measurements/moncalls-lane2-2026-11-30.md), device 1: BYTES(0:9) ''ABCDEFGH..'' printed ABCDEFGH,
+      BYTES(0:11) ''ABCDEFGHIJKL'' printed ABCDEFGH, BYTES(0:3) ''WXYZ'' printed WXYZ. The earlier note
+      here said the parameter was a raw byte address; that was wrong, and ndmonlib printed nothing (the
+      first byte of the count is 0). ndmonlib reads the descriptor since 2026-11-30. Not proven: that the
+      4 bytes after ''WXYZ'' in memory were not 0 (the next array, ''PQRSTUVW'', is assumed to follow it
+      directly).'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probes MC22
+      and MC24 (nd-lang docs/measurements/moncalls-lane2-2026-11-30.md): the parameter is a [count][address]
+      descriptor and min(count, 8) bytes are written.'
+  - date: '2026-11-30'
+    field: emulation.unverified
+    old:
+    - NO OBSERVED CALLER. No traced program (NC, CAT-500, ND linker) issues 22B; they use 504B DVOUTS /
+      162B OUTST. Implemented but NOT proven end to end.
+    - Error 124 (174B Illegal parameter) for the file-number case is a CHOICE, not a read value - the manual
+      says file numbers are illegal but does not give the code it returns.
+    - TADs, internal devices and synchronous modems (the other device classes the manual permits) are not
+      modelled at all; nd500x accepts only character devices and terminals and returns 24 (030B) for everything
+      else.
+    new:
+    - No traced ND program (NC, CAT-500, ND linker) issues 22B; they use 504B DVOUTS / 162B OUTST. The only
+      measured callers are the nd-lang probes MC22 and MC24 above.
+    - Error 124 (174B Illegal parameter) for the file-number case is a CHOICE, not a read value - the manual
+      says file numbers are illegal but does not give the code it returns.
+    - TADs, internal devices and synchronous modems (the other device classes the manual permits) are not
+      modelled at all; nd500x accepts only character devices and terminals and returns 24 (030B) for everything
+      else.
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probes MC22
+      and MC24 (nd-lang docs/measurements/moncalls-lane2-2026-11-30.md): the parameter is a [count][address]
+      descriptor and min(count, 8) bytes are written.'

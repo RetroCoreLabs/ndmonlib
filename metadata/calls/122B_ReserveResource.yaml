@@ -234,3 +234,54 @@ emulation:
       note: 'MCTAB[122B] = RESRV = 037103B, worker carved in 003-S3CP.'
     - doc: 'SINTRAN III Monitor Calls (ND-60.228.2 EN)'
       note: 'Appendix A error table - the source of 205B/133. See src/libmon/mon_errors.h.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: emulation.parameter_notes[0].note
+    old: 'OUT parameter, and CONDITIONAL: the manual says it is only used when WaitFlag=1, and nd500x writes
+      it only when WaitFlag != 0 AND a 4th argument was supplied. OUT-PARAMETER DEFECT CLASS - if you take
+      the WaitFlag=1 path and return without writing this word, the caller reads a stale cell and the failure
+      surfaces far away and much later (the shape of the 412B FSCNT bug, commit 73ac594, and the 144B MAGTP
+      function-0 bug, commit 6ad9c09). Writing it is part of the contract.'
+    new: 'On the ND-500 the status comes back in W1: PLANC-500''s #MON_P hands over the first three parameters
+      and stores W1 into Status after the call. Measured under SINTRAN III VSX/500 L on nd100x with its
+      ND-5000 (nd-lang probes MC23 and MC24, docs/measurements/moncalls-lane2-2026-11-30.md), WaitFlag 1:
+      own terminal (device 1), output part and input part: 0; line printer (5): -1; device 511 (no such
+      device): -1. K was set in none of these (the program''s ON ROUTINEERROR was not taken). Before 2026-11-30
+      ndmonlib left W1 alone (Status got whatever W1 held) and set K with 205B for a device it could not
+      reserve; it now gives 0 or -1 in W1 without K when WaitFlag is 1. Earlier text: "nd500x writes it
+      only when WaitFlag != 0 AND a 4th argument was supplied" - the 4th CALLG argument is still written
+      in that case, but no measured caller passes one. OUT-PARAMETER DEFECT CLASS - if you take the WaitFlag=1
+      path and return without writing this word, the caller reads a stale cell and the failure surfaces
+      far away and much later (the shape of the 412B FSCNT bug, commit 73ac594, and the 144B MAGTP function-0
+      bug, commit 6ad9c09). Writing it is part of the contract.'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probes MC23
+      and MC24 (nd-lang docs/measurements/moncalls-lane2-2026-11-30.md): the status comes back in W1, 0
+      or -1, with no error return for WaitFlag 1.'
+  - date: '2026-11-30'
+    field: emulation.unverified
+    old:
+    - NO WAITING IS IMPLEMENTED. With WaitFlag=0 the manual says the program waits until the resource is
+      free; nd500x never blocks - it returns error 133 either way. Unobserved so far because nothing else
+      contends.
+    - The SIGN of the Status output. The manual and the nd500x registry say "negative = already reserved";
+      the handler writes through whatever mon_reserve_device returned (negative on failure) without normalising
+      it to a documented value. The exact value SINTRAN returns is not read from a manual or the carve.
+    - The RESRV worker body is carved but was NOT decoded for this note, so the real reservation semantics
+      (queueing, RT priority, what "device" means for an open file) are unread.
+    - '"A normal termination of an RT program releases all resources" and "a background program does not
+      release a resource when you press ESCAPE" are not modelled - nd500x''s 0B LEAVE only halts the CPU.'
+    new:
+    - NO WAITING IS IMPLEMENTED. With WaitFlag=0 the manual says the program waits until the resource is
+      free; nd500x never blocks - it returns error 133 either way. Unobserved so far because nothing else
+      contends.
+    - The Status value -1 is measured for WaitFlag 1 (line printer 5, device 511). What held the line printer
+      was not looked at. ndmonlib has no list of the devices that exist, so it reserves 511 and gives 0
+      (ndmonlib docs/BUGS.md M2). WaitFlag 0 was not measured.
+    - The RESRV worker body is carved but was NOT decoded for this note, so the real reservation semantics
+      (queueing, RT priority, what "device" means for an open file) are unread.
+    - '"A normal termination of an RT program releases all resources" and "a background program does not
+      release a resource when you press ESCAPE" are not modelled - nd500x''s 0B LEAVE only halts the CPU.'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probes MC23
+      and MC24 (nd-lang docs/measurements/moncalls-lane2-2026-11-30.md): the status comes back in W1, 0
+      or -1, with no error return for WaitFlag 1.'
