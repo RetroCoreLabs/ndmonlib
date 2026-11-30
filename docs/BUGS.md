@@ -335,3 +335,38 @@ Tests: `test_m17_36B_307B_as_sintran`. Still open: the ND-100 answers (177777B i
 in a work part (lane 3b); what No Wait on output, or IOFlag 2, changes was not measured
 (ndmonlib keeps nothing for them: host output never waits, an inference); another terminal
 number was not measured.
+
+## M18 - 66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part open)
+
+Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots, from both
+CPUs (nd-lang tests/moncall M66, M1, M62, M76; `docs/measurements/moncall-t2-2026-11-30.md`).
+The scratch file 100B is open (random access) when a program starts.
+
+| Call, case | SINTRAN III, ND-500 | SINTRAN III, ND-100 | ndmonlib before | now (ND-500) |
+|---|---|---|---|---|
+| 66B device 1 | normal, count 0 (nothing typed) | skip, A 0 | normal | normal |
+| 66B devices 0, 777B, 100B, 101B | 240B | skip, A 0 | stopped by name (0: taken as own terminal) | 240B |
+| 66B device -1 | 174B | skip, A 0 | stopped by name | 174B |
+| 1B 777B | 124B | P+1, A 124B | 030B | 124B |
+| 1B scratch file 100B; 101B (not open) | 124B | P+1, A 124B | 003B (end of file); 132B | 124B |
+| 1B -1 | 127B | P+1, A 124B | 030B | 127B |
+| 62B scratch file | normal, its size | skip | normal | normal |
+| 62B 0, 777B, 101B | 132B | P+1, A 132B | 127B for 0 and 777B | 132B |
+| 62B 1 | 133B | P+1, A 133B | 127B | 133B |
+| 62B -1 | 127B | P+1, A 132B | 127B | 127B |
+| 76B scratch file, size 0 | normal | skip | 174B | normal |
+| 76B scratch file, sizes 1 and -2 | 174B | skip | normal for 1 | 174B |
+| 76B 777B | 132B | P+1, A 132B | 127B | 132B |
+| 76B -1 | 127B | P+1, A 132B | 127B | 127B |
+
+Tests: `test_m18_66B_as_sintran`, `test_m18_1B_62B_76B_as_sintran`. Still open:
+
+- the ND-100 answers are not in a work part (lane 3b). 66B from the ND-100 skipped with A 0 for
+  every device in A; T held 1 in every case (left there by the probe's print routine), so the
+  device may be read from T, not A as the manual's MAC example has it - not settled;
+- what size 0 leaves in force for 76B was not measured (ndmonlib leaves the size as it was, an
+  inference); 1B on a file opened for random read only (access 3, 7) was not measured, only
+  access 2; other terminal numbers were not measured for any of the four.
+
+The lane-4 runner (nd-lang `tools/moncall/run-host.sh`) now opens the scratch file
+(`PLANC_SCRATCH_FILE=1`), as nd500x does by default.

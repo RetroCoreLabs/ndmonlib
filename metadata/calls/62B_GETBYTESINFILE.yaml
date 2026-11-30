@@ -172,6 +172,9 @@ emulation:
       note: 'Row 62B RMAX.'
 calling:
   nd100:
+    measured:
+      - what: '100B skipped with the size in A and D; 101B, 777B, 0 and 177777B returned to P+1 with 132B in A, 1 with 133B (cases 01 to 06)'
+        evidence: 'nd-lang tests/moncall/golden/nd100/M62.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
     available: true
     params:
       - {name: FileNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, page: 225, example: mac, note: 'LDT FILNO'}}
@@ -182,6 +185,9 @@ calling:
       error_reg: A
       source: {doc: manual, page: 225, example: mac, note: 'JMP ERROR straight after MON 62; STD BYTES (a double word) on the normal return'}
   nd500:
+    measured:
+      - what: 'the scratch file 100B gave the normal return and its size (machine-dependent); 101B, 777B and 0 gave 132B; 1 gave 133B; -1 gave 127B (cases 01 to 06)'
+        evidence: 'nd-lang tests/moncall/golden/nd500/M62.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
     available: true
     min_args: 2
     params:
@@ -202,3 +208,8 @@ changes:
     old: (none)
     new: The calling block (ND-100 register T, the count in A and D; ND-500 CALLG with two arguments) from the manual's MAC and assembly_500 examples, page 225.
     why: nd-lang monitor-call tests (docs/plan-moncall-tests.md) generate the probe from this block; 62B is the call behind PLANC FILESIZE (ndmonlib BUGS.md M16).
+  - date: '2026-11-30'
+    field: calling.nd500.measured, calling.nd100.measured
+    old: (none)
+    new: what SINTRAN III answered from both CPUs, nd-lang tests/moncall M62
+    why: nd-lang monitor-call tests stage T2 batch 3; ndmonlib BUGS.md M18

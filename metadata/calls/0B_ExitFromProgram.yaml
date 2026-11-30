@@ -118,6 +118,9 @@ emulation:
       note: 'CORRECTED 2026-07-15 header carries the byte-verified MCTAB[0B] = PRTEX = 032673B.'
 calling:
   nd100:
+    measured:
+      - what: 'one case: the program ended, nothing printed after it'
+        evidence: 'nd-lang tests/moncall/golden/nd100/M0.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
     available: true
     params: []
     result: []
@@ -125,6 +128,9 @@ calling:
       form: no_return
       source: {doc: manual, page: 185, example: mac, note: 'MON 0 alone'}
   nd500:
+    measured:
+      - what: 'one case: the program ended, nothing printed after it'
+        evidence: 'nd-lang tests/moncall/golden/nd500/M0.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
     available: true
     min_args: 0
     params: []
@@ -145,3 +151,8 @@ changes:
       MAC and assembly_500 examples, and the check against the ndmonlib handler.
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
       with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.
+  - date: '2026-11-30'
+    field: calling.nd500.measured, calling.nd100.measured
+    old: (none)
+    new: what SINTRAN III answered from both CPUs, nd-lang tests/moncall M0
+    why: nd-lang monitor-call tests stage T2 batch 3; ndmonlib BUGS.md M18
