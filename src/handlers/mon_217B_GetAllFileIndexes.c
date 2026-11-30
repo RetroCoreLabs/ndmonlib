@@ -4,14 +4,23 @@
  * Gets the directory index, the user index, and the object index of an open file:
  * the indexes of the file in the SINTRAN III File System (ND-860228.2 EN page 221).
  *
- * ND-500 form (the manual's assembly_500 example):
+ * ND-500 form (the manual's assembly_500 example, page 221):
  *   CALLG GetAllFileIndexes, 4, FileNo, DirIndex, UserIndex, ObjectIndex
+ *   CALLG GetAllFileIndexes, 5, FileNo, DirIndex, UserIndex, ObjectIndex, SysId
  *   [I] FileNo      (W) the number from 50B OpenFile
- *   [O] DirIndex    (W) directory index
+ *   [O] DirIndex    (W) directory index; bit 7 set when the file is on a remote system
  *   [O] UserIndex   (W) user index
  *   [O] ObjectIndex (W) object index
- *   [O] RemoteFlag  (W) 5th, 0 for a local file
- *   [O] RemoteSystem    6th, the remote system name; not written (only local files here)
+ *   [O] SysId       (STRING 16) 5th, the remote system name, "if bit 7 is set" (the manual's
+ *                   words); not written here: this library has local files only
+ * There is no RemoteFlag word in the monitor call. The RemoteFlag of the manual's high-level
+ * forms (COBOL, FORTRAN, PLANC: six arguments) is made by the MON-CALL-LIB-A00 library: traced
+ * in nd500x on nd-lang probe G2K (2026-11-30), its 217B path calls the monitor with five
+ * arguments, its own arguments 2 to 5 and 7 (FileNo, the three indexes, RemoteSystem), then
+ * clears its 6th argument (RemoteFlag), copies bit 7 of DirIndex into bit 0 of it and clears
+ * bit 7 of DirIndex. It does that whatever number of arguments it was given, so a PLANC
+ * MONITOR_CALL(217B, ...) with four arguments writes through a stale word of the library's
+ * frame: a protect violation at logical 3B on lane 2 and in nd500x alike (BUGS.md M29).
  *
  * Measured on lane 2 (SINTRAN III VSX/500 L on nd100x with its ND-5000; PLANC-500 probe
  * G217, user LANE2 in user-file slot 11B; nd-lang
@@ -23,9 +32,7 @@
  *   - the same file asked twice, and closed and opened again: the same object index.
  *   - not an open file: -1 127B; 0 and a closed number 132B; 1, 77B, 200B 133B, the
  *     outputs not written (mon_file_indexes).
- * With four arguments, as the manual's ND-500 example, the probe's program started again
- * from the top after each good call; what SINTRAN wrote is not known (inference: more than
- * four words). This handler writes only the arguments that are there.
+ * The probe's six arguments reached the monitor as five, through the library (above).
  *
  * The object index: the host tree has no object file, so ndmonlib hands out the number
  * the first time a file is asked for and keeps it in USERS.JSON (mon_file_indexes,
@@ -73,7 +80,8 @@ MonResult mon_217B_GetAllFileIndexes(MonContext* ctx) {
     if (ctx->arg_count >= 2) mon_write_param_word(ctx, 1, dir_idx);
     if (ctx->arg_count >= 3) mon_write_param_word(ctx, 2, usr_idx);
     if (ctx->arg_count >= 4) mon_write_param_word(ctx, 3, obj_idx);
-    if (ctx->arg_count >= 5) mon_write_param_word(ctx, 4, 0);   /* local file */
+    /* The 5th, SysId, only for a remote file (manual page 221); every file here is local,
+     * so DirIndex has bit 7 clear and SysId is left as it is. */
 
     mon_log(MON_LOG_INFO, MON_ID_217B ": OUT: file %o: dir %o, user %o, object %o",
             (unsigned)file_number, dir_idx, usr_idx, obj_idx);

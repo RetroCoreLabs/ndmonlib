@@ -2118,18 +2118,23 @@ static int file_there(const char* name) {
     host_path_of(path, sizeof path, name);
     return access(path, F_OK) == 0;
 }
-/* 217B GetAllFileIndexes with all six arguments of the measured probe (nd-lang G217):
- * FileNo at 0x300, the five outputs at 0x304..0x314, each set to 123456B first. */
-static MonResult call_217B(MonContext* ctx, uint32_t file_no) {
-    int i;
+/* 217B GetAllFileIndexes in the five-argument monitor form the MON-CALL-LIB-A00 library
+ * gives for the measured probes' six-argument MONITOR_CALL (nd-lang G2K, traced in nd500x):
+ * FileNo at 0x300, DirIndex, UserIndex, ObjectIndex at 0x304..0x30C, SysId at 0x310 (16
+ * bytes), every output word set to 123456B first. NARGS 4 is the manual's local form. */
+static MonResult call_217B_n(MonContext* ctx, uint32_t file_no, uint32_t nargs) {
+    uint32_t i;
     init_ctx(ctx);
     memset(mock_mem, 0, sizeof(mock_mem));
     mock_write_word(NULL, 0x300, file_no);
-    for (i = 1; i < 6; i++) mock_write_word(NULL, 0x300u + 4u * (uint32_t)i, 0123456u);
-    ctx->arg_count = 6;
-    for (i = 0; i < 6; i++) ctx->arg_addresses[i] = 0x300u + 4u * (uint32_t)i;
+    for (i = 1; i < 8; i++) mock_write_word(NULL, 0x300u + 4u * i, 0123456u);
+    ctx->arg_count = nargs;
+    for (i = 0; i < 5; i++) ctx->arg_addresses[i] = 0x300u + 4u * i;
     ctx->mon_number = 0217;
     return mon_dispatch(ctx);
+}
+static MonResult call_217B(MonContext* ctx, uint32_t file_no) {
+    return call_217B_n(ctx, file_no, 5);
 }
 /* Open NAME:DATA (a new file when quoted) and give its number; 0 when it failed. */
 static uint32_t open_217(const char* name, uint32_t access) {
@@ -2137,13 +2142,15 @@ static uint32_t open_217(const char* name, uint32_t access) {
     if (call_open(&ctx, 0, access, name, "DATA") != MON_SUCCESS) return 0;
     return mock_read_word(NULL, 0x100);
 }
-/* 217B on an open file: normal return, and dir, user, object as given, RemoteFlag 0. */
+/* 217B on an open file: normal return, and dir (bit 7 clear: local), user, object as given;
+ * SysId not written for a local file (manual page 221: SysId is the 5th argument "if bit 7
+ * is set"; what SINTRAN III puts there for a local file was not measured, BUGS.md M29). */
 static void expect_217B(uint32_t fn, unsigned dir, unsigned usr, unsigned obj, const char* what) {
     MonContext ctx;
     MonResult r = call_217B(&ctx, fn);
     check(r == MON_SUCCESS && !ctx.error_flag && !ctx.halt_requested &&
           mock_read_word(NULL, 0x304) == dir && mock_read_word(NULL, 0x308) == usr &&
-          mock_read_word(NULL, 0x30C) == obj && mock_read_word(NULL, 0x310) == 0u &&
+          mock_read_word(NULL, 0x30C) == obj && mock_read_word(NULL, 0x310) == 0123456u &&
           mock_read_word(NULL, 0x314) == 0123456u, what);
 }
 static int users_json_has(const char* text) {
@@ -2190,6 +2197,10 @@ static void test_guioi_217B(void) {
     expect_217B(a, 0, 9, 0, "217B first sight of G217-A: 0 9 0");
     expect_217B(b, 0, 9, 1, "217B first sight of G217-B: 0 9 1");
     expect_217B(a, 0, 9, 0, "217B G217-A again: the same 0");
+    check(call_217B_n(&ctx, b, 4) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 0u &&
+              mock_read_word(NULL, 0x308) == 9u && mock_read_word(NULL, 0x30C) == 1u &&
+              mock_read_word(NULL, 0x310) == 0123456u,
+          "217B in the manual's four-argument form: the three indexes, nothing after them");
     check(users_json_has("\"G217-A:DATA\":\t0") && users_json_has("\"G217-B:DATA\":\t1") &&
           users_json_has("\"comment\":\t\"kept\""), "USERS.JSON holds both numbers and the comment");
 

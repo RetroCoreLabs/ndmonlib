@@ -617,14 +617,29 @@ only under SYSTEM; '*' and other characters; a (DIR:USER) part; a missing file o
 (which answer comes first). Also open: what a real compiler deletes through 54B under nd500x
 has not been looked at; a name found nowhere gives 056B, as before.
 
-## M29 - 217B GetAllFileIndexes with four arguments: SINTRAN III writes a fifth word (open, 2026-11-30)
+## M29 - 217B GetAllFileIndexes with four arguments: the fault is in the MON-CALL-LIB-A00 library, not SINTRAN (fixed 2026-11-30)
 
-Probe G2I (nd-lang `docs/measurements/moncall-214b-2026-11-30.md` section 3, lane 2): 217B with
-five arguments gave 0 11B 54B and RemoteFlag 0; then the same file with four arguments (the
-manual's ND-500 example, and the form ADA-COMPILER-A00 uses) stopped the program with a
-protect violation, a DATA write request at logical address 13B. Inference: SINTRAN III writes
-RemoteFlag through the fifth argument word whether the call passed one or not. This library
-writes only the arguments the call has, so a four-argument call writes nothing more. Open: the
-front end does not give a handler the words after the argument list, so the write cannot be
-made where SINTRAN makes it; what the word after a four-argument CALLG holds was not measured.
+Probe G2I (nd-lang `docs/measurements/moncall-214b-2026-11-30.md` section 3, lane 2) stopped with
+a protect violation, a DATA write at logical address 13B, right after a four-argument
+`MONITOR_CALL(217B, ...)`. The inference written here first, that SINTRAN III writes RemoteFlag
+through a fifth argument word, was wrong.
 
+What it is (nd-lang `docs/measurements/moncall-217b-library-2026-11-30.md`): PLANC's
+MONITOR_CALL calls the routine #MON_P of MON-CALL-LIB-A00, not the monitor. Traced in nd500x on
+probe G2K, its 217B path calls the monitor with five arguments, its own arguments 2 to 5 and 7
+(FileNo, DirIndex, UserIndex, ObjectIndex, RemoteSystem), then `W STZ IND(B.50B)` clears its 6th
+argument (RemoteFlag), copies bit 7 of DirIndex into bit 0 of it and clears bit 7 of DirIndex. It
+does that for any number of arguments, so with four it writes through stale words of its frame.
+G2K trapped at program address 5621B, logical 3B, and G2M at 6623B, logical 3B, on lane 2 and in
+nd500x alike: the emulator already does what SINTRAN III and the ND-5000 do, and nd500x needs no
+change. The manual's assembly_500 example agrees: DirIndex bit 7 marks a remote file, and SysId
+is an optional 5th argument for a remote file; there is no RemoteFlag word in the monitor call.
+
+Fixed here: the handler wrote 0 into a 5th argument as "RemoteFlag"; that word is SysId, which the
+manual writes only for a remote file. It is no longer written. Lane 2 probe G2N (six-argument
+MONITOR_CALL, so the library passes a 16-byte buffer as SysId) gave 0 11B 13B and RemoteFlag 0,
+the RemoteSystem buffer left as it was; nd500x gave the same apart from the object index (an
+emulator choice). Test test_guioi_217B (five- and four-argument monitor forms).
+
+Not measured: what SINTRAN III writes into SysId for a local file (the library's buffer is not
+the caller's, so G2N cannot show it); a remote file.
