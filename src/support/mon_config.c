@@ -138,8 +138,28 @@ void mon_config_set_auto_scratch_64(int enabled) {
  * Reset
  * ============================================================ */
 
+/* ============================================================
+ * Running domain (421B GetActiveSegment)
+ * ============================================================ */
+
+static MonDomainInfo g_domain;
+
+void mon_config_set_domain(const MonDomainInfo* info) {
+    memset(&g_domain, 0, sizeof g_domain);
+    if (info && info->known) {
+        g_domain = *info;
+        g_domain.owner[sizeof g_domain.owner - 1] = '\0';
+        g_domain.name[sizeof g_domain.name - 1] = '\0';
+    }
+}
+
+void mon_config_get_domain(MonDomainInfo* info) {
+    if (info) *info = g_domain;
+}
+
 void mon_config_reset(void) {
     strcpy(g_sintran_root, DEFAULT_SINTRAN_ROOT);
     strcpy(g_current_user, DEFAULT_CURRENT_USER);
     g_auto_scratch_64 = DEFAULT_AUTO_SCRATCH_64;
+    memset(&g_domain, 0, sizeof g_domain);
 }

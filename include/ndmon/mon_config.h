@@ -9,6 +9,8 @@
 #ifndef MON_CONFIG_H
 #define MON_CONFIG_H
 
+#include <stdint.h>
+
 /**
  * Get SINTRAN root directory.
  *
@@ -88,6 +90,31 @@ int mon_config_get_auto_scratch_64(void);
  *   enabled - 1 to enable, 0 to disable
  */
 void mon_config_set_auto_scratch_64(int enabled);
+
+/**
+ * The ND-500 domain the front end has placed and is running, as 421B GetActiveSegment
+ * names its segments. The front end (nd500x) sets it when it places a domain and puts the
+ * caller's back after a nested run.
+ *
+ *   owner        - the user whose directory the domain file was found in
+ *   name         - the domain file's name without its type (G421 for G421:DOM)
+ *   segment_mask - bit s set when segment s (0 to 31) of the domain is used
+ *   old_format   - 1 for a :PSEG/:DSEG domain of DESCRIPTION-FILE:DESC, 0 for a :DOM
+ *   known        - 0 when no domain is set (the fields are then empty)
+ */
+typedef struct MonDomainInfo {
+    char owner[32];
+    char name[64];
+    uint32_t segment_mask;
+    int old_format;
+    int known;
+} MonDomainInfo;
+
+/** Set the running domain (NULL clears it: no domain known). */
+void mon_config_set_domain(const MonDomainInfo* info);
+
+/** Copy the running domain into *info (info->known is 0 when none is set). */
+void mon_config_get_domain(MonDomainInfo* info);
 
 /**
  * Reset all configuration to defaults.

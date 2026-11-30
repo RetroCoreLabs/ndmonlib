@@ -408,6 +408,61 @@ static const char* call_outnumber(MonContext* ctx, uint32_t format, uint32_t num
     return out_text;
 }
 
+/* 421B GetActiveSegment as SINTRAN III gave it (nd-lang probes G421, G421P, lane 2): a :DOM
+ * with segment 1 alone, run by its owner. The buffer is at 0x400 and filled with 0xAA first,
+ * as the probes did, so a byte the call does not write keeps 0xAA. */
+static MonResult call_gasgm(MonContext* ctx, const MonDomainInfo* dom) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    memset(mock_mem + 0x400, 0xAA, 2048);
+    mon_config_set_domain(dom);
+    ctx->arg_count = 1;
+    ctx->arg_addresses[0] = 0x400;
+    ctx->mon_number = 0421u;
+    return mon_dispatch(ctx);
+}
+
+static void test_gasgm_421B_as_sintran(void) {
+    MonContext ctx;
+    MonDomainInfo dom;
+    int ok = 1;
+    uint32_t s;
+    printf("== 421B GetActiveSegment: one :DOM segment, as SINTRAN III ==\n");
+    memset(&dom, 0, sizeof dom);
+    dom.known = 1;
+    snprintf(dom.owner, sizeof dom.owner, "TESTUSER");
+    snprintf(dom.name, sizeof dom.name, "G421");
+    dom.segment_mask = 1u << 1;
+    mon_config_set_current_user("TESTUSER");
+
+    check(call_gasgm(&ctx, &dom) == MON_SUCCESS && ctx.error_flag == 0, "normal return");
+    for (s = 0; s < 32u; s++) {
+        uint32_t e = 0x400u + s * 12u;
+        if (s == 1u) continue;
+        if (mock_read_word(NULL, e) != 0u || mock_read_word(NULL, e + 4u) != 0u ||
+            mock_read_word(NULL, e + 8u) != 0xFFFFFFFFu) ok = 0;
+    }
+    check(ok, "every other entry: 0, 0, -1 (G421 bytes 0..383)");
+    check(mock_read_word(NULL, 0x40Cu) == 0x400u + 384u, "segment 1: the address of buffer byte 384");
+    check(mock_read_word(NULL, 0x410u) == 0u, "segment 1: start offset 0");
+    /* "(PACK-ONE:TESTUSER)G421'" is 24 characters, the end offset is the apostrophe's */
+    check(mock_read_word(NULL, 0x414u) == 23u, "segment 1: end offset at the apostrophe");
+    check(memcmp(mock_mem + 0x400 + 384, "(PACK-ONE:TESTUSER)G421'", 24) == 0, "the name at byte 384");
+    check(mock_mem[0x400 + 384 + 24] == 0xAA, "the byte after the name is not written");
+
+    dom.segment_mask = (1u << 1) | (1u << 2);
+    check(call_gasgm(&ctx, &dom) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == 0xAA,
+          "two segments: not measured, stops by name, writes nothing");
+    dom.segment_mask = 1u << 1;
+    dom.old_format = 1;
+    check(call_gasgm(&ctx, &dom) == MON_ERROR && ctx.halt_requested, "old-format domain: stops by name");
+    dom.old_format = 0;
+    snprintf(dom.owner, sizeof dom.owner, "SYSTEM");
+    check(call_gasgm(&ctx, &dom) == MON_ERROR && ctx.halt_requested,
+          "a domain owned by another user: stops by name");
+    check(call_gasgm(&ctx, NULL) == MON_ERROR && ctx.halt_requested, "no domain set: stops by name");
+}
+
 static void test_outnumber_35B_as_sintran(void) {
     MonContext ctx;
     printf("== 35B OutNumber: the four forms, 32 bits ==\n");
@@ -1567,6 +1622,7 @@ int main(void) {
     test_m21_3B_as_sintran();
     test_m23_50B_221B_as_sintran();
     test_outnumber_35B_as_sintran();
+    test_gasgm_421B_as_sintran();
 
     teardown();
 

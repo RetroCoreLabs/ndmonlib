@@ -2232,7 +2232,7 @@ void mon_register_all_handlers(void) {
         "Gets the name of the segments in your domain. A 2048 byte buffer is returned. It contains 32 pointer",  /* Description */
         "[O] Buffer (INTEGER2[1024]): A 2048 byte buffer (1 page) containing 32 pointers to segment names.",  /* Parameter details */
         mon_421B_GetActiveSegment,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(

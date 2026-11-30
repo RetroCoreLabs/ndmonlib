@@ -76,3 +76,38 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: partial
+  nd500x_handler: ndmonlib src/handlers/mon_421B_GetActiveSegment.c
+  last_updated: '2026-11-30'
+  parameter_notes:
+    - name: Buffer
+      note: >-
+        32 entries of 12 bytes at buffer bytes 0 to 383, entry s for segment s: an address
+        (4 bytes), the offset from it to the first character of the name (4 bytes), the
+        offset to the last character (4 bytes), as the manual says. An unused segment gives
+        0, 0, 37777777777B (-1). The names start at buffer byte 384; a used segment's
+        address is the caller's address of byte 384. The name is the domain file's
+        "(DIRECTORY:OWNER)NAME" with the apostrophe that ends a SINTRAN string, and the end
+        offset is the apostrophe's. The bytes after the name are not written.
+      verified: true
+  return_contract:
+    success: 'K flag cleared; the buffer filled as above.'
+  observed_calls:
+    - program: COBOL-85-K01 (ND COBOL-85 Compiler, Version K01)
+      note: its first call after the banner, with one argument, run in nd500x --monitor from the
+        floppy 210177K01-XX-01D (an old-format :PSEG/:DSEG domain)
+  verified:
+    - claim: "A :DOM with segment 1 alone, run by its owner LANE2: normal return; entry 1 = (address of buffer byte 384, 0, 20); every other entry (0, 0, -1); at byte 384 '(PACK-ONE:LANE2)G421'' (21 characters); moving the buffer by 100 bytes moved the address by 100 and the name G421P gave end 21."
+      evidence: "nd-lang probes G421 and G421P (PLANC-500 G, LINKER-B01) under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-421b-2026-11-30.md; ndmonlib test_gasgm_421B_as_sintran"
+  unverified:
+    - "A domain with more than one segment: where the second name goes (after the first, or elsewhere). ndmonlib stops by name."
+    - "An old-format :PSEG/:DSEG domain (COBOL-85-K01 is one): the names its segments get. ndmonlib stops by name."
+    - "A domain file owned by another user than the one running it (a program on SYSTEM run by another user): whose name is given. ndmonlib stops by name."
+    - "The carved worker: S3SM5 vector slot 421B holds handler word 0xBFCF (030-S3SM5-routine-map.md); the routine was not read."
+changes:
+  - date: '2026-11-30'
+    field: emulation
+    old: (none)
+    new: "the emulation block: the buffer layout and the name measured on lane 2 (probes G421, G421P), what is not measured"
+    why: "COBOL-85-K01 stops at 421B in nd500x --monitor; the call was a stub in ndmonlib"
