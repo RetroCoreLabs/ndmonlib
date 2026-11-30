@@ -54,4 +54,7 @@ void mon_clock_reset_session(void);
 /* Basic time units (1/50 s) since the emulated system started (11B GetBasicTime). */
 uint32_t mon_clock_system_basic_units(void);
 
+/* Mark the emulated system start (mon_init): 11B counts from here. */
+void mon_clock_system_start(void);
+
 #endif /* MON_CLOCK_H */

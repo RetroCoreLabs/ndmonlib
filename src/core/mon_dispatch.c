@@ -37,6 +37,9 @@ void mon_init(void) {
     memset(g_registry, 0, sizeof(g_registry));
     g_registry_count = 0;
 
+    /* The emulated SINTRAN III starts here: 11B GetBasicTime counts from this moment. */
+    mon_clock_system_start();
+
     /* Optional deterministic clock for reproducible runs / cross-emulator diff.
      * ND500X_PIN_CLOCK unset  -> real host clock (real-machine behaviour).
      * ND500X_PIN_CLOCK=1      -> pin to the agreed 1990-01-01 12:00:00 UTC.

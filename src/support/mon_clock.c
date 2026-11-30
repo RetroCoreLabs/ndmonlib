@@ -81,8 +81,12 @@ uint32_t mon_clock_tused_basic_units(void) {
     return (uint32_t)basic_units;
 }
 
-/* Basic time units (1/50 s) since the emulated system started: the first use of the
- * clock in this process, as no SINTRAN boot comes before it. 11B GetBasicTime. Measured
+/* Basic time units (1/50 s) since the emulated system started: mon_init, the start of the
+ * monitor, stands for the SINTRAN III start ("The internal time is set to 0 each time
+ * SINTRAN III is started", ND-860228.2 EN, 11B). It was the first 11B call, so the first
+ * answer in every run was 0, where SINTRAN III gives the time since its start: the ND Linker
+ * B01 wrote link lock 0 into each new :DOM under nd500x and 07A4H under SINTRAN III (nd-lang
+ * docs/measurements/nc-hello-2026-11-30.md). 11B GetBasicTime. Measured
  * under SINTRAN III VSX/500 L (nd-lang probe MC29): 2916 about a minute after the boot,
  * then 3017 after a TimeOut (267B) of 2 seconds: 50 units a second. 0 in deterministic
  * runs, like the time used above. */
@@ -95,7 +99,7 @@ uint32_t mon_clock_system_basic_units(void) {
     }
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
-    if (!g_system_started) {
+    if (!g_system_started) {   /* a host that never called mon_init: its first use */
         g_system_start = now;
         g_system_started = 1;
     }
@@ -105,6 +109,11 @@ uint32_t mon_clock_system_basic_units(void) {
     if (basic_units < 0) basic_units = 0;
     if (basic_units > 0xFFFFFFFFLL) basic_units = 0xFFFFFFFFLL;
     return (uint32_t)basic_units;
+}
+
+void mon_clock_system_start(void) {
+    clock_gettime(CLOCK_MONOTONIC, &g_system_start);
+    g_system_started = 1;
 }
 
 void mon_clock_reset_session(void) {

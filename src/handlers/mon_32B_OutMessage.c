@@ -31,8 +31,12 @@ MonResult mon_32B_OutMessage(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    /* Read the message string from parameter (Pascal/FORTRAN use descriptors) */
-    len = mon_read_descriptor_string(ctx, 0, message, MAX_MESSAGE_LEN);
+    /* Read the message string from parameter (Pascal/FORTRAN use descriptors). Trailing
+     * spaces are printed: the ND C run-time library ends "program " and "elapsed time  " with
+     * spaces, and SINTRAN III printed "program HW terminated" and "elapsed time     0:00:01"
+     * for an NC-A06 program on the ND-5000 (nd-lang docs/measurements/nc-hello-2026-11-30.md).
+     * Read as a name (spaces dropped) it gave "programHW terminated". */
+    len = mon_read_descriptor_text(ctx, 0, message, MAX_MESSAGE_LEN);
 
     /* Output the message to user's terminal via console interface */
     /* Note: SINTRAN messages already contain \r\n terminators, don't add extra */

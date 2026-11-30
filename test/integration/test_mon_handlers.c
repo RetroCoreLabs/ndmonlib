@@ -21,6 +21,7 @@
 #include "mon_file_table.h"
 #include "mon_terminal_state.h"
 #include "mon_calling.h"
+#include "ndmon/mon_clock.h"
 #include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -376,6 +377,23 @@ static void test_outstring_162B_as_sintran(void) {
           "the call succeeds");
     check(strcmp(out_text, "ABCDE") == 0, "it prints ABCDE, as SINTRAN III did");
     check(last_i1 == 0u, "W1 is 0, so #MON_P stores status 0, as SINTRAN III did");
+}
+
+/* 32B OutMessage prints the text with its trailing spaces: the ND C run-time library (NC-LIB
+ * A06) prints "program " and then the name, and SINTRAN III printed "program HW terminated"
+ * (nd-lang docs/measurements/nc-hello-2026-11-30.md, lane 2). */
+static void test_outmessage_32B_keeps_trailing_spaces(void) {
+    MonContext ctx;
+    printf("== 32B OutMessage: trailing spaces are printed ==\n");
+    (void)call_out_text(&ctx, 26u, "\r\nprogram X", 10u);
+    ctx.arg_count = 1;
+    ctx.arg_addresses[0] = 0x310;
+    out_len = 0; out_text[0] = '\0';
+    mon_file_table_set_console(&capture_console);
+    MonResult r = mon_dispatch(&ctx);
+    mon_file_table_set_console(NULL);
+    check(r == MON_SUCCESS, "32B succeeds");
+    check(strcmp(out_text, "\r\nprogram ") == 0, "32B prints CR LF \"program \" with its space");
 }
 
 static void test_out8_22B_24B_as_sintran(void) {
@@ -879,6 +897,23 @@ static void test_systeminfo_262B_as_sintran(void) {
 }
 
 /* 11B: 50 units a second from the clock (MC29: 101 units over 2 seconds). */
+/* 11B counts from the system start (mon_init), not from its own first call: the first call of
+ * a run 0.2 s after the start is about 10 units, not 0. SINTRAN III gives the time since its
+ * start; 0 made the ND Linker write link lock 0 into every new :DOM. */
+static void test_basictime_11B_from_system_start(void) {
+    MonContext ctx;
+    printf("== 11B GetBasicTime: counted from the system start ==\n");
+    mon_clock_system_start();
+    usleep(200000);                             /* 0.2 s = 10 units */
+    init_ctx(&ctx);
+    ctx.set_i1 = mock_set_i1;
+    ctx.arg_count = 0;
+    ctx.cpu = &ctx;
+    ctx.mon_number = 9u;                        /* 11B */
+    check(mon_dispatch(&ctx) == MON_SUCCESS, "11B: no error");
+    check(last_i1 >= 9u && last_i1 <= 30u, "11B: the first call 0.2 s after the start gives about 10");
+}
+
 static void test_basictime_11B_clock(void) {
     MonContext ctx;
     printf("== 11B GetBasicTime: 50 units a second ==\n");
@@ -2352,6 +2387,7 @@ int main(void) {
     test_inbt_past_the_end_reports_003B();
     test_outbt_to_device_5();
     test_outstring_162B_as_sintran();
+    test_outmessage_32B_keeps_trailing_spaces();
     test_out8_22B_24B_as_sintran();
     test_reserve_122B_as_sintran();
     test_inbufferstate_313B_slots();
@@ -2362,6 +2398,7 @@ int main(void) {
     test_counts_on_stdio_pipe_M7();
     test_counts_refused_without_peek_M7();
     test_systeminfo_262B_as_sintran();
+    test_basictime_11B_from_system_start();
     test_basictime_11B_clock();
     test_nowait_307B_36B_as_sintran();
     test_fsmty_327B_fn3_full_name();

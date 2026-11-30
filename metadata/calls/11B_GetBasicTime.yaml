@@ -268,3 +268,8 @@ changes:
     old: (none)
     new: calling.nd100 (no parameters; the time in A and D; back at P+1) and calling.nd500 (W1, and the argument when passed)
     why: 'NDP-COMPILER-E stops at 11B in nd100x shell mode (nd-lang docs/plan-monitor-calls.md M6); the ND-100 form measured with probe MONPA case 06'
+  - date: '2026-11-30'
+    field: emulation
+    old: counted from the first use of the clock in the process, so the first 11B of a run gave 0
+    new: counted from mon_init, the start of the monitor, which stands for the SINTRAN III start
+    why: 'The ND Linker B01 takes a new link lock from the time: it wrote 0 into every new :DOM in nd500x and 07A4H under SINTRAN III (nd-lang docs/measurements/nc-hello-2026-11-30.md). That the lock comes from 11B is inference from the trace (11B is the one time call before the header is written).'

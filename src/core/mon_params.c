@@ -156,7 +156,8 @@ int mon_read_sintran_string(MonContext* ctx, int idx, char* buf, int max) {
  * Used by FORTRAN-500 and Pascal compilers.
  * Returns -1 if descriptor format is invalid.
  */
-int mon_text_to_cstring(const uint8_t* src, uint32_t len, char* buf, int max) {
+/* The text up to the first terminator, spaces kept. */
+static int text_to_cstring_keep_spaces(const uint8_t* src, uint32_t len, char* buf, int max) {
     if (!buf || max <= 0) return -1;
     int i = 0;
     for (uint32_t k = 0; k < len && i < max - 1; k++) {
@@ -168,14 +169,28 @@ int mon_text_to_cstring(const uint8_t* src, uint32_t len, char* buf, int max) {
         buf[i++] = (char)ch;
     }
     buf[i] = '\0';
-    /* Trim trailing spaces (common in fixed-length strings) */
+    return i;
+}
+
+/* Drop trailing spaces (a name in a fixed-length field). */
+static int trim_trailing_spaces(char* buf, int i) {
     while (i > 0 && buf[i - 1] == ' ') {
         buf[--i] = '\0';
     }
     return i;
 }
 
+int mon_text_to_cstring(const uint8_t* src, uint32_t len, char* buf, int max) {
+    int i = text_to_cstring_keep_spaces(src, len, buf, max);
+    return i < 0 ? i : trim_trailing_spaces(buf, i);
+}
+
 int mon_read_descriptor_string(MonContext* ctx, int idx, char* buf, int max) {
+    int i = mon_read_descriptor_text(ctx, idx, buf, max);
+    return i < 0 ? i : trim_trailing_spaces(buf, i);
+}
+
+int mon_read_descriptor_text(MonContext* ctx, int idx, char* buf, int max) {
     if (!ctx || !buf || max <= 0 || idx < 0 || (uint32_t)idx >= ctx->arg_count) {
         if (buf && max > 0) buf[0] = '\0';
         return -1;
@@ -214,9 +229,9 @@ int mon_read_descriptor_string(MonContext* ctx, int idx, char* buf, int max) {
     for (int k = 0; k < read_len; k++) {
         raw[k] = ctx->read_byte(ctx->cpu, str_ptr + (uint32_t)k);
     }
-    int i = mon_text_to_cstring(raw, (uint32_t)read_len, buf, max);
+    int i = text_to_cstring_keep_spaces(raw, (uint32_t)read_len, buf, max);
 
-    mon_log(MON_LOG_DEBUG, "mon_read_descriptor_string: result len=%d str='%s'", i, buf);
+    mon_log(MON_LOG_DEBUG, "mon_read_descriptor_text: result len=%d str='%s'", i, buf);
 
     return i;
 }

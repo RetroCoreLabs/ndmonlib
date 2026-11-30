@@ -192,3 +192,8 @@ changes:
     old: (none)
     new: 'The calling block: ND-100 measured (MONPB every code 1 to 377B, MONPC registers and codes 0, 400B, 177777B), ND-500 from the manual'
     why: 'GPM-2365B calls 64B after 50B gave 056B (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7); ndmonlib printed "[SINTRAN ERROR nB]" on stderr, which SINTRAN never prints'
+  - date: '2026-11-30'
+    field: calling.nd500 measured
+    old: the ND-500 print not measured
+    new: 'code 76B from NC-A06 on the ND-5000 printed an empty line, FILE ALREADY EXISTS and an empty line, the text of the table'
+    why: 'NC-A06 compile HW,"HW","HW" when HW:NRF was there, lane 2 (nd-lang docs/measurements/nc-hello-2026-11-30.md)'
