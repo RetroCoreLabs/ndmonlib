@@ -1835,6 +1835,38 @@ static void test_fullfilename_256B_abbreviation(void) {
           "the whole name still gives the same full name");
 }
 
+/* 45B GTYPR (unit, typing, status, file number), as SINTRAN III VSX/500 L answered it
+ * (lane 2, nd-lang probe G45, 2026-11-30): unit 1 N, status 3, file number 1; a file
+ * number that is not open (110B) R with 002B and the outputs left as they were. */
+static MonResult call_gtypr_45B(MonContext* ctx, uint32_t unit) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, unit);
+    mock_write_word(NULL, 0x304, 07777u);
+    mock_write_word(NULL, 0x308, 07777u);
+    mock_write_word(NULL, 0x30C, 07777u);
+    ctx->arg_count = 4;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x308;
+    ctx->arg_addresses[3] = 0x30C;
+    ctx->mon_number = 37u;                       /* 45B */
+    return mon_dispatch(ctx);
+}
+
+static void test_gtypr_45B_as_sintran(void) {
+    MonContext ctx;
+    printf("== 45B GTYPR: the own terminal and a file that is not open ==\n");
+    check(call_gtypr_45B(&ctx, 1u) == MON_SUCCESS, "unit 1: normal return");
+    check(mock_read_word(NULL, 0x308) == 3u, "unit 1: status 3 (open for write, terminal)");
+    check(mock_read_word(NULL, 0x30C) == 1u, "unit 1: file number 1");
+    check(call_gtypr_45B(&ctx, 0110u) == MON_ERROR && ctx.error_code == MON_ERR_BAD_FILE_NUMBER,
+          "unit 110B, not open: 002B");
+    check(mock_read_word(NULL, 0x304) == 07777u && mock_read_word(NULL, 0x308) == 07777u &&
+              mock_read_word(NULL, 0x30C) == 07777u,
+          "unit 110B: the outputs are left as they were");
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -1876,6 +1908,7 @@ int main(void) {
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();
     test_fullfilename_256B_abbreviation();
+    test_gtypr_45B_as_sintran();
 
     teardown();
 

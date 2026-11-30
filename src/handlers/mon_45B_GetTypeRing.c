@@ -42,7 +42,15 @@ void mon_gtypr_fill(MonContext* ctx, int unit_idx, int typing_idx,
     uint32_t status = 0;
     uint32_t sfn = unit;   /* identity: file-table key == SINTRAN file number */
 
-    if (e && e->in_use) {
+    if (unit == 1u) {
+        /* File number 1 is the user's own terminal, always open for read and write.
+         * SINTRAN III VSX/500 L (lane 2, nd-lang probe G45, 2026-11-30): unit 1 gives
+         * status 3 (open for write, terminal) and file number 1. The FORTRAN-500 K02
+         * runtime reads this status before WRITE(1,..); status 0 made it stop with
+         * 106B "not write access" (ndmonlib BUGS.md M27). TYPING there was 114054B;
+         * what its bits mean is not known, so it is not given (BUGS.md M27, open). */
+        status = 3u;
+    } else if (e && e->in_use) {
         /* access_mode: 0=read, 1=write, 2=read/write. bit 0 = open for write. */
         if (e->access_mode >= 1) status |= 1u;
         /* bit 1 = spooling file or terminal/TAD (0 for a plain mass-storage file) */
@@ -64,6 +72,19 @@ MonResult mon_45B_GetTypeRing(MonContext* ctx) {
                 ctx->arg_count);
         mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);   /* 157B */
         return MON_ERROR;
+    }
+
+    /* A file number that is not open: SINTRAN III VSX/500 L gave the error return
+     * with 002B and left the three outputs as they were (lane 2, probe G45 case 3,
+     * unit 110B). */
+    {
+        uint32_t unit = mon_read_param_word(ctx, 0);
+        OpenFileEntry* e = mon_file_table_get((int)unit);
+        if (unit != 1u && !(e && e->in_use) && !is_terminal(unit)) {
+            mon_log(MON_LOG_DEBUG, "MON 45B GTYPR: unit %u is not open -> 002B", unit);
+            mon_set_error(ctx, MON_ERR_BAD_FILE_NUMBER);   /* 002B */
+            return MON_ERROR;
+        }
     }
 
     mon_gtypr_fill(ctx, 0,

@@ -540,3 +540,27 @@ uses (`mon_resolve_abbrev`): the own user first, then SYSTEM for a name that nam
 match gives that file's full name, more than one 057B, none 056B. Test
 test_fullfilename_256B_abbreviation. Not measured on SINTRAN III: the matching rules are the ones
 50B already follows; what 256B gives for an abbreviation there has not been run.
+
+## M27 - 45B GetTypeRing: the own terminal (unit 1) and a file that is not open (fixed in part 2026-11-30)
+
+`src/handlers/mon_45B_GetTypeRing.c` gave status 0 for unit 1, the user's own terminal, because
+file 1 is not in the file table and `is_terminal(1)` is false. The FORTRAN-500 K02 runtime reads
+that status before WRITE(1,...) and stopped with 106B "not write access". A unit that is not open
+gave success with zeros.
+
+Measured on SINTRAN III VSX/500 L (lane 2, nd-lang probe G45, 2026-11-30), outputs set to 7777B
+before the call:
+
+| case | return | error | typing | status | file number |
+|---|---|---|---|---|---|
+| unit 1 (own terminal) | normal | 0 | 114054B | 3 | 1 |
+| unit 100B (the scratch file) | normal | 0 | 40000B | 1 | 100B |
+| unit 110B (not open) | error | 002B | 7777B | 7777B | 7777B |
+
+Fixed: unit 1 gives status 3 and file number 1; a unit that is not open (and no terminal) gives
+002B and leaves the outputs. Test test_gtypr_45B_as_sintran.
+
+Open: the TYPING word. What its bits mean is not known (114054B for the terminal, 40000B for the
+scratch file), so ndmonlib still gives 0 for unit 1 and the file number for an open file. A
+FORTRAN-500 program now gets past the WRITE check and stops later on a protect violation (a call
+to address 0); not looked at yet.
