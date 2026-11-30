@@ -6,22 +6,27 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M2 - 122B ReserveResource: no list of the devices that exist
+## M2 - 122B ReserveResource: answered from the measured device lists (2026-11-30); above them open
 
-With WaitFlag 1, SINTRAN III gave status -1 for device 511, where there is no device
-(nd-lang probe MC24). This library knows no device list: every number below 2048 can be
-reserved, so 511 gives status 0. SINTRAN III also gave -1 for the line printer (5), which this
-library reserves; who held it there (a spooling program, for example) was not looked at.
-With WaitFlag 0 (wait while busy) nothing was measured; the handler still sets K with error
-205B for a busy device in that case.
+SINTRAN III on the lane-2 pack, WaitFlag 1, every number from 0 upward, each reserved one
+released at once with 123B (nd-lang probes MC28 and MC32,
+`docs/measurements/moncalls-m7-122b-214b-2026-11-30.md` section 2 and
+`docs/measurements/moncalls-m8-2026-11-30.md`): the input part reserved 549 numbers up to
+1794, the output part 141 numbers up to 1789; every other number gave status -1 with no error
+return. Right after the last number SINTRAN III stopped both times ("Sintran halt in ERRFATAL",
+L-reg 010623). The library now answers from those two lists (`mon_122B_ReserveResource.c`):
+a listed number is reserved (status 0), an unlisted one gives -1.
 
-Measured since (probe MC28, nd-lang `docs/measurements/moncalls-m7-122b-214b-2026-11-30.md` section 2): the input part, WaitFlag 1, every number from 0
-upward, each one reserved released at once with 123B. 549 numbers gave status 0 (the list is
-in the 122B YAML file and the measurements file), every other number below 1794 gave -1, none
-took the error return; right after 1794 SINTRAN III itself stopped (Sintran halt in ERRFATAL).
-Open: the output part, the numbers above 1794, and which number stopped SINTRAN. A -1 does not
-tell a device that does not exist from one another program holds (the line printer), so the
-list is the state of that running system, not only its devices. Not changed in the library.
+Still open:
+
+- Numbers above 1789 (output part) and 1794 (input part): not known, the call stops by name.
+  Which number stops SINTRAN III, and why, was not found.
+- WaitFlag 0 (wait while busy): not measured. A listed number is reserved as before (NC-A06,
+  CAT-CAT5-B06 and CPU-STAT reserve device 1, input part, this way); an unlisted one stops by
+  name.
+- A -1 does not tell a missing device from one another program holds (the line printer, 5,
+  gave -1 in both parts); nothing measured here tells them apart.
+- The lists are those of one pack and one machine configuration.
 
 ## M3 - 214B GetUserName: no form from PLANC-500 names a user
 

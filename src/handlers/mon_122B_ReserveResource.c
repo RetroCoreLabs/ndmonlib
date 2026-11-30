@@ -22,6 +22,52 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include <stddef.h>
+
+
+/* The device numbers SINTRAN III reserved, per part, on the lane-2 pack (SINTRAN III
+ * VSX/500 L under nd100x with its ND-5000; nd-lang probes MC28 and MC32,
+ * docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 2 and
+ * docs/measurements/moncalls-m8-2026-11-30.md): with WaitFlag 1, every number from 0
+ * upward, each reserved one released at once with 123B. Status 0 for the numbers below,
+ * -1 for every other number up to the last one measured. Right after it SINTRAN III
+ * stopped both times ("Sintran halt in ERRFATAL"), so nothing above it is known.
+ * A -1 does not say whether there is no such device or another program holds it: the
+ * line printer (5) gave -1 in both parts. */
+static const uint16_t reserve_input[][2] = {
+    {1, 3}, {7, 7}, {15, 15}, {36, 39}, {42, 63}, {128, 157}, {191, 241}, {251, 272},
+    {288, 291}, {296, 312}, {320, 321}, {323, 327}, {333, 337}, {342, 344}, {346, 363},
+    {369, 370}, {384, 386}, {448, 449}, {512, 518}, {544, 554}, {576, 578}, {586, 586},
+    {588, 588}, {590, 596}, {606, 621}, {623, 630}, {633, 636}, {639, 646}, {648, 651},
+    {658, 659}, {672, 679}, {681, 681}, {683, 683}, {685, 685}, {687, 687}, {689, 699},
+    {704, 705}, {707, 710}, {731, 738}, {743, 746}, {764, 764}, {768, 777}, {864, 864},
+    {880, 880}, {896, 959}, {978, 989}, {991, 994}, {1000, 1011}, {1104, 1104}, {1112, 1113},
+    {1142, 1143}, {1152, 1153}, {1174, 1177}, {1199, 1215}, {1344, 1439}, {1664, 1664},
+    {1728, 1737}, {1794, 1794},
+};
+#define RESERVE_INPUT_LAST  1794u   /* MC28: the last number before SINTRAN III stopped */
+
+static const uint16_t reserve_output[][2] = {
+    {1, 3}, {7, 7}, {15, 15}, {36, 39}, {42, 63}, {128, 157}, {190, 191}, {320, 320},
+    {352, 355}, {449, 449}, {512, 518}, {544, 554}, {648, 648}, {650, 650}, {671, 679},
+    {681, 681}, {683, 683}, {685, 685}, {687, 687}, {689, 689}, {768, 777}, {864, 864},
+    {880, 880}, {985, 985}, {1000, 1011}, {1174, 1175}, {1664, 1664}, {1728, 1737},
+};
+#define RESERVE_OUTPUT_LAST 1789u   /* MC32: the last number printed before it stopped  */
+
+/* 1: SINTRAN III reserved the number in that part; 0: it gave -1; -1: not measured. */
+static int measured_device(uint32_t device_no, uint32_t io_flag) {
+    const uint16_t (*t)[2] = io_flag == 0u ? reserve_input : reserve_output;
+    size_t n = io_flag == 0u ? sizeof reserve_input / sizeof reserve_input[0]
+                             : sizeof reserve_output / sizeof reserve_output[0];
+    uint32_t last = io_flag == 0u ? RESERVE_INPUT_LAST : RESERVE_OUTPUT_LAST;
+    size_t i;
+    if (io_flag > 1u || device_no > last) return -1;
+    for (i = 0; i < n; i++) {
+        if (device_no >= t[i][0] && device_no <= t[i][1]) return 1;
+    }
+    return 0;
+}
 
 MonResult mon_122B_ReserveResource(MonContext* ctx) {
     /* Defensive check for argument count */
@@ -44,8 +90,25 @@ MonResult mon_122B_ReserveResource(MonContext* ctx) {
     mon_log(MON_LOG_DEBUG, MON_ID_122B ": IN: DeviceNo=%o, IOFlag=%o, WaitFlag=%o",
             device_no, io_flag, wait_flag);
 
+    /* Only numbers SINTRAN III was measured on are answered (MC28, MC32). A number it
+     * did not reserve gives status -1 with WaitFlag 1, as there; with WaitFlag 0 (wait
+     * while busy) nothing was measured, so such a number stops by name rather than
+     * waiting for ever or giving a made-up success. Until 2026-11-30 every number below
+     * 2048 could be reserved (BUGS.md M2). */
+    int known = measured_device(device_no, io_flag);
+    if (known < 0) {
+        mon_request_halt(ctx, "ReserveResource (122B): this device number and part were not "
+                              "measured under SINTRAN III (it stopped above 1789 / 1794)");
+        return MON_ERROR;
+    }
+    if (known == 0 && wait_flag == 0) {
+        mon_request_halt(ctx, "ReserveResource (122B): waiting for a device SINTRAN III did "
+                              "not reserve was not measured");
+        return MON_ERROR;
+    }
+
     /* Call reservation API */
-    int result = mon_reserve_device(device_no, (uint8_t)io_flag, wait_flag == 0);
+    int result = known == 0 ? -1 : mon_reserve_device(device_no, (uint8_t)io_flag, wait_flag == 0);
 
     /* If wait_flag != 0 and we have a status output parameter, write result */
     if (wait_flag != 0 && ctx->arg_count > 3) {

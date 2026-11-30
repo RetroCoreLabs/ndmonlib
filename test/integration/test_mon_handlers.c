@@ -392,14 +392,27 @@ static void test_reserve_122B_as_sintran(void) {
     printf("== 122B ReserveResource: status in W1 ==\n");
     check(call_resrv(&ctx, 1u, 1u, 1u) == MON_SUCCESS && ctx.error_flag == 0, "own terminal: no error");
     check(last_i1 == 0u, "own terminal: status 0, as SINTRAN III gave");
-    /* A device that cannot be reserved: SINTRAN III answered so for the line printer
-     * (5) and for 511 (no such device). This library knows no device list, so 511 is
-     * reserved here (BUGS.md M2); the test holds the device busy instead. */
-    check(mon_reserve_device(6u, 1u, false) >= 0, "device 6 output part is taken first");
-    check(call_resrv(&ctx, 6u, 1u, 1u) == MON_SUCCESS && ctx.error_flag == 0,
+    /* The device list of the lane-2 pack (probes MC28, MC32): 511 and the line printer
+     * (5) are not in it and give -1 in both parts; 7 is in it in both parts. */
+    check(call_resrv(&ctx, 511u, 1u, 1u) == MON_SUCCESS && ctx.error_flag == 0 && last_i1 == 0xFFFFFFFFu,
+          "511, output part: status -1, no error return, as SINTRAN III gave");
+    check(call_resrv(&ctx, 5u, 0u, 1u) == MON_SUCCESS && last_i1 == 0xFFFFFFFFu,
+          "line printer, input part: status -1, as SINTRAN III gave");
+    check(call_resrv(&ctx, 1794u, 0u, 1u) == MON_SUCCESS && last_i1 == 0u,
+          "1794, input part: status 0, as SINTRAN III gave");
+    mon_release_device(1794u, 0u);
+    /* A device in the list that another holds: -1 with WaitFlag 1. */
+    check(mon_reserve_device(7u, 1u, false) >= 0, "device 7 output part is taken first");
+    check(call_resrv(&ctx, 7u, 1u, 1u) == MON_SUCCESS && ctx.error_flag == 0,
           "busy device: no error return (K clear), as SINTRAN III gave");
     check(last_i1 == 0xFFFFFFFFu, "busy device: status -1, as SINTRAN III gave");
-    mon_release_device(6u, 1u);
+    mon_release_device(7u, 1u);
+    /* Not measured: above the last number before SINTRAN III stopped, and waiting
+     * (WaitFlag 0) for a number it did not reserve: stopped by name. */
+    (void)call_resrv(&ctx, 1800u, 1u, 1u);
+    check(ctx.halt_requested || ctx.break_requested, "1800: not measured, stopped by name");
+    (void)call_resrv(&ctx, 511u, 0u, 0u);
+    check(ctx.halt_requested || ctx.break_requested, "511 with WaitFlag 0: stopped by name");
     mon_release_device(1u, 1u);
 }
 
