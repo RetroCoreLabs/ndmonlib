@@ -1403,6 +1403,56 @@ static inline MonResult mon_nd500_114B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 117B ReadFromFile (metadata/calls/117B_ReadFromFile.yaml) -------------------------------------------- */
+typedef struct MonArgs_117B {
+    uint32_t FileNo;
+    uint32_t WaitFlag;
+    MonArea  Buff;
+    uint32_t BlockNo;
+    uint32_t Count;
+} MonArgs_117B;
+MonResult mon_work_117B_ReadFromFile(MonContext *ctx, MonArgs_117B *a);
+
+static inline int mon_fetch_nd100_117B(MonNd100 *c, MonArgs_117B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->FileNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->WaitFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->Buff.ctx = NULL; a->Buff.c = c; a->Buff.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* Buff: the area at the address in list entry 2 */
+    a->BlockNo = (uint32_t)(int32_t)(int16_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 3u)));   /* signed */
+    a->Count = 2u * (uint32_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 4u)));   /* words to bytes */
+    return 0;
+}
+static inline void mon_return_nd100_117B(MonContext *ctx, MonNd100 *c, const MonArgs_117B *a, MonResult r)
+{
+    (void)a;
+    c->skip = 0;                           /* P+1, success or not */
+    if (r == MON_SUCCESS) {
+        c->a = 0u;                  /* success: 0 in A */
+    } else {
+        c->a = (uint16_t)ctx->error_code;   /* the code in A */
+    }
+}
+static inline MonResult mon_nd100_117B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_117B a;
+    a.FileNo = 0;
+    a.WaitFlag = 0;
+    a.BlockNo = 0;
+    a.Count = 0;
+    const int e = mon_fetch_nd100_117B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_117B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_117B_ReadFromFile(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_117B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 143B ExecutionInfo (metadata/calls/143B_ExecutionInfo.yaml) ------------------------------------------- */
 typedef struct MonArgs_143B {
     uint32_t ExecutionMode;

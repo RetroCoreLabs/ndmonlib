@@ -330,3 +330,30 @@ emulation:
         domain, use a fresh header" and any other error (incl. 003B) as fatal.
         Returning 003B left the domain uninitialised.
       nd500x_commit: 570dd85
+calling:
+  nd100:
+    measured:
+      - what: "A the address of a list of five addresses (file number, return flag, buffer, block number, count), a file \"MPK-A\":DATA of two 400B-word blocks (word n = 1000B + n) opened with access 3. First run: count words 0 20B, 0 4, 0 3, 0 1000B read nothing and gave A 0; 20B 0 read 20B words from block 0 (the word after them untouched); block -1 0 4 nothing; a file not open (121B) 132B. Second run: block 1 count 4 read 1400B on; block -1 count 4 then went on at 1404B (the word after the last read, not the next block); block 0 count 3 read three words; block 1 count 1000B read on past the end of the file (A 0; how many words came and whether the count is written back was not looked at); count 20B 5 read 20B words, as 20B 0. Every return at P+1; T and X as loaded, D not changed."
+        evidence: "nd-lang tools/image/nd100-probes/MONPK.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), two runs on two boots, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 8)"
+    available: true
+    list_reg: A
+    params:
+      - {name: FileNo, loc: list, index: 0, kind: int16, source: {doc: manual, page: 399, example: mac, note: 'PAR, FILNO'}}
+      - {name: WaitFlag, loc: list, index: 1, kind: int16, source: {doc: manual, page: 399, example: mac, note: 'RETUR %Return flag'}}
+      - {name: Buff, loc: list, index: 2, kind: area, source: {doc: manual, page: 399, example: mac, note: 'BUFF %Buffer to receive data'}}
+      - {name: BlockNo, loc: list, index: 3, kind: int16, signed: true, source: {doc: probe, note: 'MONPK: -1 went on from the word after the last read'}}
+      - {name: Count, loc: list, index: 4, kind: int16, unit: words, source: {doc: probe, note: 'manual mac example: COUNT %Number of words to be read; MONPK: one word, 20B read 20B words, the word after it is not read'}}
+    result: []
+    return:
+      form: code_or_zero
+      error_reg: A
+      source: {doc: probe, note: 'manual mac example: JAF ERROR straight after MON 117; MONPK: P+1 with A 0 after a read, 132B for a file not open'}
+  nd500:
+    available: false
+    note: 'The ND-500 entry is the hand-written mon_117B_ReadFromFile (the emulation block above); it reads through the same file layer routine (mon_file_read_at) as the ND-100 work part.'
+changes:
+  - date: '2026-12-01'
+    field: calling
+    old: (none)
+    new: 'The calling block: ND-100 measured (nd-lang probe MONPK, two runs); the ND-500 entry stays the hand-written handler'
+    why: 'PLANC-100-C, CC-100-A, CC-COM-100 and CC-BRF-100 read their own :PROG file with 117B at their start in nd100x shell mode (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 8)'

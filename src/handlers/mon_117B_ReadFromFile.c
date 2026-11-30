@@ -29,6 +29,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -132,29 +133,11 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
     uint32_t block_size = entry->block_size ? entry->block_size : DEFAULT_BLOCK_SIZE;
     int32_t block_no_signed = (int32_t)block_no;
 
-    if (block_no_signed == -1) {
-        /* Next block: resume at the recorded position. */
-        if (fseek(entry->host_file, (long)entry->current_position, SEEK_SET) != 0) {
-            mon_log(MON_LOG_WARN, MON_ID_117B ": Seek to next block (pos %o) failed",
-                    entry->current_position);
-            mon_set_error(ctx, MON_ERR_END_OF_FILE);  /* 003B End of file */
-            return MON_ERROR;
-        }
-    } else if (block_no_signed < 0) {
+    if (block_no_signed < -1) {
         mon_log(MON_LOG_WARN, MON_ID_117B ": Negative block number %d (only -1 is legal)",
                 block_no_signed);
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
         return MON_ERROR;
-    } else {
-        /* Use 64-bit arithmetic to avoid overflow with large block numbers */
-        long long file_offset = (long long)block_no * block_size;
-
-        if (fseek(entry->host_file, (long)file_offset, SEEK_SET) != 0) {
-            mon_log(MON_LOG_WARN, MON_ID_117B ": Seek to block %o (offset %lld) failed",
-                    block_no, file_offset);
-            mon_set_error(ctx, MON_ERR_END_OF_FILE);  /* 003B End of file */
-            return MON_ERROR;
-        }
     }
 
     /* Allocate temporary buffer and read from file */
@@ -165,23 +148,25 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    size_t bytes_read = fread(buffer, 1, num_bytes, entry->host_file);
-
-    if (bytes_read == 0 && ferror(entry->host_file)) {
-        mon_log(MON_LOG_WARN, MON_ID_117B ": Read error on file %o", file_no);
+    /* The read goes through the file layer (mon_file_read_at, shared with the ND-100 entry):
+     * from block_no * block_size, or for -1 from where the last transfer ended. Nothing at the
+     * position gives 022B No such page for a random read and 003B End of file for -1; that
+     * distinction is load-bearing (the comment below). */
+    uint32_t got = 0;
+    const int read_error = mon_file_read_at(entry, block_no_signed, block_size, buffer, num_bytes, &got);
+    if (read_error != 0) {
+        mon_log(MON_LOG_DEBUG, MON_ID_117B ": file %o block %d: error %o", file_no, block_no_signed,
+                (unsigned)read_error);
         free(buffer);
-        clearerr(entry->host_file);
-        mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);  /* 141B Transfer error */
+        mon_set_error(ctx, read_error);
         return MON_ERROR;
     }
+    const size_t bytes_read = got;
 
     /* Write data to emulator memory */
     for (size_t i = 0; i < bytes_read; i++) {
         ctx->write_byte(ctx->cpu, buffer_addr + (uint32_t)i, buffer[i]);
     }
-
-    /* Update file position */
-    entry->current_position = (uint32_t)ftell(entry->host_file);
 
     mon_log(MON_LOG_DEBUG, MON_ID_117B ": OUT: Read %zu bytes from file %o block %o, pos=%o",
             bytes_read, file_no, block_no, entry->current_position);
@@ -235,6 +220,63 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
         mon_log(MON_LOG_DEBUG, MON_ID_117B ": Short read - requested %u, got %zu (SUCCESS, count returned)",
                 num_bytes, bytes_read);
     }
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
+/* The work part, the ND-100 entry mon_nd100_117B (A the address of a list of five addresses:
+ * the file number, the wait flag, the buffer, the block number and the count; back at P+1 with
+ * 0 in A, or the error code). Measured on SINTRAN III by nd-lang probe MONPK on lane 2, two runs:
+ * the count is ONE word and counts 16-bit words (20B read 20B words, 3 read 3; a second word
+ * after it, 0 or 5, changed nothing; 0 read nothing and gave 0); block -1 went on from the word
+ * after the last read; a file not open gave 132B. The ND-500 entry above is the hand-written
+ * one; both read through mon_file_read_at.
+ *
+ * What was not measured from an ND-100 program stops the program by name rather than being
+ * guessed: a wait flag other than 0, a block number below -1, a file not opened for random
+ * read, nothing at the position, and a read that gets fewer words than asked (whether the
+ * count word is written back then is not known). */
+MonResult mon_work_117B_ReadFromFile(MonContext* ctx, MonArgs_117B* a) {
+    OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNo);
+    if (!entry) return MON_ERROR;
+    MON_FILE_ACCESS_UNMEASURED(ctx, entry, "ReadFromFile (117B)");
+    if (a->WaitFlag != 0u) {
+        mon_request_halt(ctx, "ReadFromFile (117B) from an ND-100 program with a wait flag other than 0 was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
+    if ((int32_t)a->BlockNo < -1) {
+        mon_request_halt(ctx, "ReadFromFile (117B) from an ND-100 program with a block number below -1 was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
+    if (entry->access_mode != ACCESS_RAND_RDWR && entry->access_mode != ACCESS_RAND_READ &&
+        entry->access_mode != ACCESS_RAND_RDWR_CTG && entry->access_mode != ACCESS_RAND_READ_CTG &&
+        entry->access_mode != ACCESS_RAND_RDWR_RT && entry->access_mode != ACCESS_RAND_EXTEND) {
+        mon_request_halt(ctx, "ReadFromFile (117B) from an ND-100 program on a file not open for random read was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
+    const uint32_t n = a->Count;   /* bytes: the fetch doubled the word count */
+    if (n == 0u) {
+        mon_set_success(ctx);   /* MONPK first run: a count of 0 read nothing and gave 0 */
+        return MON_SUCCESS;
+    }
+    uint8_t* buf = (uint8_t*)malloc(n);
+    if (!buf) {
+        mon_set_error(ctx, MON_ERR_NO_BUFFER_SPACE);   /* 131B No more buffer space */
+        return MON_ERROR;
+    }
+    uint32_t got = 0;
+    const uint32_t bs = entry->block_size ? entry->block_size : DEFAULT_BLOCK_SIZE;
+    const int e = mon_file_read_at(entry, (int32_t)a->BlockNo, bs, buf, n, &got);
+    if (e != 0 || got < n) {
+        free(buf);
+        mon_request_halt(ctx, e != 0
+            ? "ReadFromFile (117B) from an ND-100 program with nothing at the position was not measured on SINTRAN III"
+            : "ReadFromFile (117B) from an ND-100 program reading past the end of the file was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
+    mon_area_put(&a->Buff, buf, n);
+    free(buf);
+    mon_log(MON_LOG_DEBUG, MON_ID_117B ": ND-100 file %o block %d, %u bytes", a->FileNo, (int)(int32_t)a->BlockNo, n);
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

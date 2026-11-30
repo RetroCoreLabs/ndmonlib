@@ -28,6 +28,10 @@ with the file and the field named, so a form is never guessed:
   nd100 result: reg A (16 bits), or regs: [A, D] (32 bits, high half first: 11B)
   nd100 params: loc list, kind int_array, count:, io O, when success (count 16-bit words at
                 the address in a list entry: 113B)
+  nd100 params: loc list, kind area (the area at the word address held in a list entry: 117B);
+                loc list, kind int16 also takes signed: true and unit: words, as loc reg does
+  nd100 return: form code_or_zero (back at P+1 always; error_reg 0 on success, the error code
+                on an error: 117B)
   A wait (wait_requested) is not committed on either CPU: the entry returns before the return
   part, nothing is written, and the front end makes the call again
   nd100 params: loc reg_addr, kind text, bytes: (a text at the word address in one register,
@@ -167,7 +171,19 @@ def gen_fetch_nd100(call, S):
             lines.append(f"    a->{n}_len = {int(p['bytes'])}u;")
         elif loc == "list" and kind == "int16":
             need(list_reg, w, f"nd100 {n}: loc list with no list_reg")
-            lines.append(f"    a->{n} = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u)));")
+            v = f"c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u)))"
+            if p.get("signed"):
+                # signed: true - as for loc reg (117B: block -1 is "the next")
+                lines.append(f"    a->{n} = (uint32_t)(int32_t)(int16_t){v};   /* signed */")
+            elif p.get("unit") == "words":
+                # unit: words - as for loc reg (117B: the ND-100 count is in words)
+                lines.append(f"    a->{n} = 2u * (uint32_t){v};   /* words to bytes */")
+            else:
+                lines.append(f"    a->{n} = {v};")
+        elif loc == "list" and kind == "area":
+            # an area at the word address held in a list entry (117B: the buffer)
+            need(list_reg, w, f"nd100 {n}: loc list with no list_reg")
+            lines.append(f"    a->{n}.ctx = NULL; a->{n}.c = c; a->{n}.addr = c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u));   /* {n}: the area at the address in list entry {int(p['index'])} */")
         elif loc == "list" and kind == "text":
             pass  # after the count, below
         elif loc == "list" and kind == "int_array" and p.get("io") == "O":
@@ -326,6 +342,20 @@ def gen_return_nd100(call):
             "    } else {",
             f"        c->skip = 0;                       /* error: P+1, the code in {ret['error_reg']} */",
             f"        c->{r} = (uint16_t)ctx->error_code;",
+            "    }",
+        ]
+    if ret["form"] == "code_or_zero":
+        # back at P+1 always; error_reg gets 0 on success and the error code on an error (117B:
+        # probe MONPK, A 0 after a read, 132B for a file not open; the other registers as loaded)
+        need(ret.get("error_reg") in REGS, w, "nd100 return code_or_zero needs error_reg")
+        sets = nd100_out_buffers(part, w) + nd100_result_sets(part, w)
+        return ([] if sets else ["    (void)a;"]) + [
+            "    c->skip = 0;                           /* P+1, success or not */",
+            "    if (r == MON_SUCCESS) {",
+            f"        c->{REGS[ret['error_reg']]} = 0u;                  /* success: 0 in {ret['error_reg']} */",
+            *sets,
+            "    } else {",
+            f"        c->{REGS[ret['error_reg']]} = (uint16_t)ctx->error_code;   /* the code in {ret['error_reg']} */",
             "    }",
         ]
     if ret["form"] == "none":
