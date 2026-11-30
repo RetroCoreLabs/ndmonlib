@@ -911,6 +911,67 @@ static inline MonResult mon_nd500_113B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 114B GetTimeUsed (metadata/calls/114B_GetTimeUsed.yaml) --------------------------------------------- */
+typedef struct MonArgs_114B {
+    uint32_t TimeUsed;
+} MonArgs_114B;
+MonResult mon_work_114B_GetTimeUsed(MonContext *ctx, MonArgs_114B *a);
+
+static inline int mon_fetch_nd100_114B(MonNd100 *c, MonArgs_114B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_114B(MonContext *ctx, MonNd100 *c, const MonArgs_114B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)(a->TimeUsed >> 16);  /* TimeUsed, high half */
+        c->d = (uint16_t)a->TimeUsed;          /* TimeUsed, low half */
+    }
+}
+static inline MonResult mon_nd100_114B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_114B a;
+    a.TimeUsed = 0;
+    const int e = mon_fetch_nd100_114B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_114B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_114B_GetTimeUsed(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_114B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_114B(MonContext *ctx, MonArgs_114B *a)
+{
+    (void)ctx; (void)a;
+    return 0;
+}
+static inline void mon_return_nd500_114B(MonContext *ctx, const MonArgs_114B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->set_i1) ctx->set_i1(ctx->cpu, a->TimeUsed);
+}
+static inline MonResult mon_nd500_114B(MonContext *ctx)
+{
+    MonArgs_114B a;
+    a.TimeUsed = 0;
+    const int e = mon_fetch_nd500_114B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_114B_GetTimeUsed(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_114B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 162B OutString (metadata/calls/162B_OutString.yaml) ----------------------------------------------- */
 typedef struct MonArgs_162B {
     uint32_t DeviceNo;

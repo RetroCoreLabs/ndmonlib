@@ -638,12 +638,29 @@ static void test_64B(void)
           "ND-500 64B (104B): the same text as the ND-100 (not measured on the ND-500)");
 }
 
+static void test_114B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 114B GetTimeUsed ==\n");
+    /* nd-lang probe MONPD: A 1, D 123456B, T 1234B, X 4321B; back at P+1, the time in A and D */
+    nd100_init(&c); c.a = 1; c.d = 0123456; c.t = 01234; c.x = 04321;
+    check(run_nd100(&ctx, &c, 0114) == MON_SUCCESS && c.skip == 0 && c.t == 01234 && c.x == 04321,
+          "ND-100 114B: back at P+1, T and X as they were (MONPD)");
+    const uint32_t t100 = ((uint32_t)c.a << 16) | c.d;
+    check(t100 == mon_clock_tused_basic_units() || t100 + 1u == mon_clock_tused_basic_units(),
+          "ND-100 114B: the time used as a double word, high half in A, low half in D (MONPD)");
+    mock_init_ctx(&ctx); ctx.arg_count = 0; ctx.mon_number = 0114; last_i1 = 0xFFFFFFFFu; ctx.set_i1 = mock_set_i1;
+    check(run_nd500(&ctx) == MON_SUCCESS && ctx.error_flag == 0 && last_i1 != 0xFFFFFFFFu,
+          "ND-500 114B: the time in W1");
+}
+
 int main(void)
 {
     mon_init();
     test_1B();
     test_4B();
     test_11B_113B();
+    test_114B();
     test_3B();
     test_12B();
     test_2B();

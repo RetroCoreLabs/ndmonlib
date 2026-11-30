@@ -165,3 +165,34 @@ emulation:
       note: 'MCTAB[114B] = TUSED = 041303B, worker carved in 003-S3CP.'
     - doc: nd500x/src/libmon/mon_clock.c
       note: 'mon_clock_tused_basic_units() - returns 0 when pinned.'
+calling:
+  nd100:
+    measured:
+      - what: 'Back at P+1 (no skip). The time used as a double word, high half in A, low half in D: 0 and 17B, then 0 and 52B after a busy loop; T and X as loaded (1234B, 4321B); A was 1 and D 123456B before the call'
+        evidence: 'nd-lang tools/image/nd100-probes/MONPD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, 2026-11-30 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7), cases 01 and 02'
+    available: true
+    params: []
+    result:
+      - {name: TimeUsed, regs: [A, D], source: {doc: manual, example: mac, note: 'MON 114; STD TIME - a double word'}}
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'MONPD cases 01 and 02 came back at P+1; the manual example has no JMP ERROR'}
+  nd500:
+    available: true
+    min_args: 0
+    params: []
+    result:
+      - {name: TimeUsed, reg: W1, when: success}
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, example: assembly_500, note: 'CALLG GetTimeUsed, 0; W1 =: TimeUsed'}
+    handler_check:
+      ndmonlib: src/handlers/mon_114B_GetTimeUsed.c
+      agrees: true
+      checked: '2026-11-30'
+      note: The time in W1 only, as the handler wrote it.
+changes:
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: 'The calling block: ND-100 measured (MONPD: P+1, the time in A and D, T and X as loaded), ND-500 from the manual and the handler'
+    why: 'FTN-2090I and NDP-COMPILER-E call 114B in nd100x shell mode (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md sections 4 and 7)'
