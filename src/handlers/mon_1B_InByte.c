@@ -36,6 +36,13 @@ MonResult mon_1B_InByte(MonContext* ctx) {
     return mon_nd500_1B(ctx);
 }
 
+/* bits 0-6 of b with an even-parity bit in bit 7 */
+static int mon_even_parity(uint8_t b) {
+    int v = b & 0x7F, n = 0;
+    for (int i = 0; i < 7; i++) n += (v >> i) & 1;
+    return (n & 1) ? (v | 0x80) : v;
+}
+
 /* The work part, the same for both CPUs. */
 MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
     uint32_t device_no = a->DeviceNumber;
@@ -44,6 +51,28 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
             device_no);
 
     int byte_read = -1;
+
+    /* Device 0 from an ND-100 program, as SINTRAN III VSX/500 L gave it (nd-lang probe MONPN,
+     * two runs on lane 2, docs/measurements/nd100-compilers-shell-2026-11-30.md section 9):
+     *   - started as "PMONPN HELLO:C": the rest of the command line from the space after the
+     *     name, then CR: 240 110 305 314 314 317 072 303 215 (octal);
+     *   - started as "PMONPN": CR (215) at once;
+     *   - after that CR, the lines typed on the terminal: XY CR gave 330 131 215.
+     * Every byte has an even-parity bit in bit 7, the line's bytes and the typed ones alike.
+     * So after the command line, device 0 reads the program's own terminal, here device 1.
+     * From an ND-500 program this was not measured; that path is below and unchanged. */
+    int nd100_dev0 = 0;
+    if (device_no == 0 && ctx->caller_nd100) {
+        byte_read = mon_read_command_buffer_char();
+        if (byte_read >= 0) {
+            byte_read = mon_even_parity((uint8_t)byte_read);
+            a->ReturnValue = (uint32_t)byte_read;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        device_no = 1;      /* the command line has been read: the terminal */
+        nd100_dev0 = 1;
+    }
 
     /* Special case: Device 0 = Command buffer (program arguments) */
     if (device_no == 0) {
@@ -205,6 +234,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
     /* The byte read: the generated return puts it where each CPU takes it (ND-500 W1 and the
      * second argument, ND-100 A). */
     a->ReturnValue = (uint32_t)(byte_read & 0xFF);
+    if (nd100_dev0) a->ReturnValue = (uint32_t)mon_even_parity((uint8_t)byte_read);
 
     mon_set_success(ctx);
     return MON_SUCCESS;

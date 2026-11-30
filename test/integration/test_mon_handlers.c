@@ -1177,6 +1177,32 @@ static MonResult nd100_open(MonContext* ctx, MonNd100* c, const char* name, cons
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* 1B device 0 from an ND-100 program (nd-lang probe MONPN, two runs on lane 2): the rest of
+ * the command line from the space after the name, then CR, each byte with even parity in bit 7;
+ * with no text after the name, CR at once. */
+static MonResult nd100_inbt0(MonContext* ctx, MonNd100* c) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->t = 0;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 01;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_1B_device0(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 1B InByte device 0, ND-100 form (nd-lang probe MONPN) ==\n");
+    static const uint16_t want[] = { 0240, 0110, 0305, 0314, 0314, 0317, 0072, 0303, 0215 };
+    mon_set_command_buffer(" HELLO:C");
+    int ok = 1;
+    for (size_t k = 0; k < sizeof want / sizeof want[0]; k++)
+        ok &= nd100_inbt0(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == want[k];
+    check(ok, "ND-100 1B T 0 after PMONPN HELLO:C: 240 110 305 314 314 317 072 303 215");
+    mon_set_command_buffer("");
+    check(nd100_inbt0(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0215,
+          "ND-100 1B T 0 with nothing after the name: CR with parity, 215");
+}
+
 static void test_nd100_50B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 50B OpenFile, ND-100 form (nd-lang tests/moncall M50, ND-100) ==\n");
@@ -2711,6 +2737,7 @@ int main(void) {
     test_hold_104B_as_sintran();
     test_close_all_keeps_scratch_43B();
     test_nd100_50B();
+    test_nd100_1B_device0();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();
     test_fullfilename_256B_abbreviation();

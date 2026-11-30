@@ -77,6 +77,7 @@ MonResult mon_nd100_no_form(MonContext *ctx, MonNd100 *cpu);
  */
 static inline MonResult mon_nd100_dispatch(MonContext *ctx, MonNd100 *cpu)
 {
+    ctx->caller_nd100 = 1;
     if (ctx->mon_number >= MON_ND100_CALLS) return mon_nd100_no_form(ctx, cpu);
     MonNd100Entry e = mon_nd100_calls[ctx->mon_number];
     return e ? e(ctx, cpu) : mon_nd100_no_form(ctx, cpu);

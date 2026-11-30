@@ -144,6 +144,11 @@ typedef struct MonContext {
     int32_t error_code;         /* Error code from last MON call (CPU-agnostic) */
     int error_flag;             /* 1 if error occurred (maps to K flag) */
 
+    /* 1 when the call came from an ND-100 program (set by mon_nd100_dispatch), 0 from the
+     * ND-500. For the few work parts where SINTRAN III was measured to answer the two CPUs
+     * differently and the calling form alone does not carry the difference (1B device 0). */
+    int caller_nd100;
+
 } MonContext;
 
 /* =========================================================================

@@ -324,6 +324,8 @@ calling:
     measured:
       - what: '777B, 100B, 101B and 177777B in T returned to P+1 with 124B in A (cases 01 to 04)'
         evidence: 'nd-lang tests/moncall/golden/nd100/M1.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
+      - what: 'Device 0 (T 0): the rest of the command line from the space after the program name, then CR, each byte with an even-parity bit in bit 7 (started as PMONPN HELLO:C: 240 110 305 314 314 317 072 303 215; started as PMONPN: 215 at once). After that CR, device 0 gave the lines typed on the terminal, also with parity (XY CR: 330 131 215). Skip return each time.'
+        evidence: 'nd-lang probe tools/image/nd100-probes/MONPN.MAC, two runs on lane 2 (SINTRAN III VSX/500 L on nd100x), docs/measurements/nd100-compilers-shell-2026-11-30.md section 9'
     available: true
     params:
       - {name: DeviceNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, page: 319, example: mac, note: 'LDT DEVNO'}}
