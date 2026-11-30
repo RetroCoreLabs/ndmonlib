@@ -9,6 +9,8 @@
  */
 
 #include "ndmon/mon_command.h"
+#include "ndmon/mon_error_text.h"
+#include <stdlib.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -99,10 +101,42 @@ static void test_matching(void) {
     expect(1, "", NULL);
 }
 
+/* mon_error_text against metadata/sintran_error_texts.txt: every code 1 to 377B as SINTRAN III
+ * printed it through 64B (nd-lang probe MONPB), and the empty text of 0, 400B and 177777B
+ * (probe MONPC). */
+static void test_error_texts_are_the_data_file(void) {
+    FILE* f = fopen(NDMON_SOURCE_DIR "/metadata/sintran_error_texts.txt", "r");
+    char line[160], text[MON_ERROR_TEXT_MAX];
+    int seen = 0, same = 0;
+    check(f != NULL, "metadata/sintran_error_texts.txt opens");
+    if (!f) return;
+    while (fgets(line, sizeof line, f)) {
+        char* tab;
+        size_t n = strlen(line);
+        if (line[0] == '#') continue;
+        while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = '\0';
+        tab = strchr(line, '\t');
+        if (!tab) continue;
+        *tab = '\0';
+        seen++;
+        mon_error_text((uint32_t)strtoul(line, NULL, 8), text, sizeof text);
+        if (strcmp(text, tab + 1) == 0) same++;
+        else printf("  code %sB: table \"%s\", measured \"%s\"\n", line, text, tab + 1);
+    }
+    fclose(f);
+    check(seen == 0377, "the data file holds codes 1 to 377B");
+    check(same == seen, "every code gives the text SINTRAN III printed (MONPB)");
+    check(strcmp(mon_error_text(0u, text, sizeof text), "") == 0 &&
+              strcmp(mon_error_text(0400u, text, sizeof text), "") == 0 &&
+              strcmp(mon_error_text(0177777u, text, sizeof text), "") == 0,
+          "0, 400B and 177777B give an empty text (MONPC)");
+}
+
 int main(void) {
     printf("SINTRAN III command lists and matching\n\n");
     test_list_is_the_data_file();
     test_matching();
+    test_error_texts_are_the_data_file();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures ? 1 : 0;
 }

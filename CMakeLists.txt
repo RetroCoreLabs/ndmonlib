@@ -28,6 +28,7 @@ add_library(mon STATIC
     src/support/mon_config.c
     src/support/mon_path.c
     src/support/mon_command.c
+    src/support/mon_error_text.c
     src/support/mon_terminal_types.c
     ${MON_HANDLER_SOURCES}
 )

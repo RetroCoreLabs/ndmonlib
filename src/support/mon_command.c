@@ -10,6 +10,7 @@
 #include "ndmon/mon_config.h"
 #include "ndmon/mon_log.h"
 #include "ndmon/mon_errors.h"
+#include "ndmon/mon_error_text.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -106,17 +107,9 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
  * error return. The work is the file layer's delete routine, the same 54B DeleteFile uses
  * (mon_file_delete); this only reads the parameter and prints SINTRAN's text. */
 int mon_command_delete_file(const char* params, char* why, size_t why_max) {
-    static const struct { int code; const char* text; } texts[] = {
-        { MON_ERR_ILLEGAL_CHARACTER,    "ILLEGAL CHARACTER IN PARAMETER" },      /* 27, 28 */
-        { MON_ERR_NO_SUCH_USER_MAIN,    "NO SUCH USER NAME IN MAIN DIRECTORY" }, /* 23 */
-        { MON_ERR_NOT_DIRECTORY_ACCESS, "NOT DIRECTORY ACCESS" },                /* 22 */
-        { MON_ERR_NO_SUCH_FILE_NAME,    "NO SUCH FILE NAME" },                   /* 15, 20 */
-        { MON_ERR_AMBIGUOUS_FILE_NAME,  "AMBIGUOUS FILE NAME" },                 /* 18 */
-        { MON_ERR_NO_SUCH_FILE_VERSION, "NO SUCH FILE VERSION" },                /* 25 */
-    };
     char name[80];
     const char* p = params ? params : "";
-    size_t n = 0, k;
+    size_t n = 0;
     int r;
 
     while (*p == ' ') p++;
@@ -133,11 +126,19 @@ int mon_command_delete_file(const char* params, char* why, size_t why_max) {
     r = mon_file_delete(name, why, why_max);
     if (r == 0) return MON_COMMAND_DONE;
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
-    for (k = 0; k < sizeof texts / sizeof texts[0]; k++) {
-        if (texts[k].code == r) {
-            say(texts[k].text);
+    /* The refusals measured (M70 cases 15 to 28) printed the same words 64B prints for their
+     * code (metadata/sintran_error_texts.txt); other codes were not seen and stop by name. */
+    switch (r) {
+        case MON_ERR_ILLEGAL_CHARACTER:      /* 27, 28 */
+        case MON_ERR_NO_SUCH_USER_MAIN:      /* 23 */
+        case MON_ERR_NOT_DIRECTORY_ACCESS:   /* 22 */
+        case MON_ERR_NO_SUCH_FILE_NAME:      /* 15, 20 */
+        case MON_ERR_AMBIGUOUS_FILE_NAME:    /* 18 */
+        case MON_ERR_NO_SUCH_FILE_VERSION:   /* 25 */
+            mon_print_error_text((uint32_t)r);
             return MON_COMMAND_DONE;
-        }
+        default:
+            break;
     }
     if (why && why_max) snprintf(why, why_max, "DELETE-FILE answer %d has no measured text", r);
     return MON_COMMAND_NOT_SUPPORTED;

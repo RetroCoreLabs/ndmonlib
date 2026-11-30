@@ -18,33 +18,27 @@
 
 #include "mon.h"
 #include "mon_log.h"
-#include <stdio.h>
+#include "mon_calling_gen.h"
+#include "ndmon/mon_error_text.h"
 
+/* The ND-500 entry the registry calls: the generated fetch (one CALLG argument; none is 157B),
+ * the work below, the generated return. The ND-100 entry (A the code; back at P+1, D holding the
+ * code, A, T and X as they were: nd-lang probe MONPC) is mon_nd100_64B. Both come from the
+ * calling: block of 64B_WarningMessage.yaml. */
 MonResult mon_64B_WarningMessage(MonContext* ctx) {
-    int32_t error_code;
+    return mon_nd500_64B(ctx);
+}
 
-    /* Read the error code parameter as 32-bit word (ND-500 INTEGER = W) */
-    error_code = (int32_t)mon_read_param_word(ctx, 0);
-
-    /* Per the carved L07 ERMSG worker (dual entry ERMSG/QERMS @16714B, closing
-     * at 17020B EXIT): the body has NO error/K return path - it looks up the
-     * message text, writes it, and always continues. "Error code 0 is illegal"
-     * is a caller-side manual note, NOT a status this call returns. So do not
-     * fabricate an error return for code 0; just log and continue. */
-    if (error_code == 0) {
-        mon_log(MON_LOG_WARN, MON_ID_64B ": Error code 0 (caller-side illegal; continuing)");
-    }
-
-    /* Output the error message to console in octal format per SINTRAN convention
-     * TODO: Add actual SINTRAN III error message lookup table later
-     */
-    fprintf(stderr, "[SINTRAN ERROR %oB]\n", (unsigned int)error_code);
-
-    /* Log the call */
-    mon_log(MON_LOG_INFO, MON_ID_64B ": IN: ErrCode=%oB", (unsigned int)error_code);
-
-    /* Set success - program continues */
+/* The work part, the same for both CPUs: CR LF, the text of the code, CR LF, measured on the
+ * ND-100 for every code 1 to 377B (nd-lang probe MONPB) and for 0, 400B and 177777B (MONPC,
+ * an empty text). Per the carved L07 ERMSG worker (dual entry ERMSG/QERMS @16714B, closing at
+ * 17020B EXIT) the call has no error return; "Error code 0 is illegal" is a note to the caller,
+ * and SINTRAN III printed an empty line for it. The ND-500 print was not measured: the same
+ * text is printed (inference: one SINTRAN routine for both CPUs). */
+MonResult mon_work_64B_WarningMessage(MonContext* ctx, MonArgs_64B* a) {
+    mon_log(MON_LOG_INFO, MON_ID_64B ": IN: ErrCode=%oB", (unsigned int)a->ErrCode);
+    mon_print_error_text(a->ErrCode);
+    a->CodeInD = a->ErrCode;   /* the ND-100 return puts it in D, as SINTRAN III did (MONPC) */
     mon_set_success(ctx);
-
     return MON_SUCCESS;
 }

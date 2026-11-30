@@ -612,6 +612,32 @@ static void test_4B(void)
     check(run_nd500(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_MISSING_PARAMETER, "ND-500 4B with one argument: 157B");
 }
 
+static void test_64B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 64B WarningMessage ==\n");
+    /* nd-lang probe MONPC case 01: A 56B, D 123456B, T 1234B, X 4321B */
+    nd100_init(&c); c.a = 056; c.d = 0123456; c.t = 01234; c.x = 04321;
+    check(run_nd100(&ctx, &c, 064) == MON_SUCCESS && c.skip == 0 &&
+              strcmp(out_text, "\r\nNO SUCH FILE NAME\r\n") == 0,
+          "ND-100 64B A=56B: CR LF NO SUCH FILE NAME CR LF, back at P+1 (MONPB, MONPC 01)");
+    check(c.a == 056 && c.d == 056 && c.t == 01234 && c.x == 04321,
+          "ND-100 64B: D holds the code, A, T and X as they were (MONPC 01)");
+    nd100_init(&c); c.a = 1; c.d = 0123456;
+    check(run_nd100(&ctx, &c, 064) == MON_SUCCESS &&
+              strcmp(out_text, "\r\n\"      1\" ERROR CODE OUTSIDE RANGE\r\n") == 0 && c.d == 1,
+          "ND-100 64B A=1: \"      1\" ERROR CODE OUTSIDE RANGE (MONPB, MONPC 02)");
+    nd100_init(&c); c.a = 0177777; c.d = 0123456;
+    check(run_nd100(&ctx, &c, 064) == MON_SUCCESS && strcmp(out_text, "\r\n\r\n") == 0 && c.d == 0177777,
+          "ND-100 64B A=177777B: an empty line (MONPC 05)");
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 0104u);
+    ctx.arg_count = 1; ctx.arg_addresses[0] = 0x100; ctx.mon_number = 064;
+    check(run_nd500(&ctx) == MON_SUCCESS && ctx.error_flag == 0 &&
+              strcmp(out_text, "\r\nNO SUCH ACCESS CODE\r\n") == 0,
+          "ND-500 64B (104B): the same text as the ND-100 (not measured on the ND-500)");
+}
+
 int main(void)
 {
     mon_init();
@@ -621,6 +647,7 @@ int main(void)
     test_3B();
     test_12B();
     test_2B();
+    test_64B();
     test_22B();
     test_162B();
     test_0B();

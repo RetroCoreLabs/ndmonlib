@@ -777,6 +777,73 @@ static inline MonResult mon_nd500_50B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 64B WarningMessage (metadata/calls/64B_WarningMessage.yaml) ------------------------------------------- */
+typedef struct MonArgs_64B {
+    uint32_t ErrCode;
+    uint32_t CodeInD;
+} MonArgs_64B;
+MonResult mon_work_64B_WarningMessage(MonContext *ctx, MonArgs_64B *a);
+
+static inline int mon_fetch_nd100_64B(MonNd100 *c, MonArgs_64B *a)
+{
+    a->ErrCode = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_64B(MonContext *ctx, MonNd100 *c, const MonArgs_64B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->d = (uint16_t)a->CodeInD;  /* CodeInD */
+    }
+}
+static inline MonResult mon_nd100_64B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_64B a;
+    a.ErrCode = 0;
+    a.CodeInD = 0;
+    const int e = mon_fetch_nd100_64B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_64B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_64B_WarningMessage(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_64B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_64B(MonContext *ctx, MonArgs_64B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 1u) {
+        mon_log(MON_LOG_WARN, "MON 64B: missing parameters (need 1, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->ErrCode = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_64B(MonContext *ctx, const MonArgs_64B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_64B(MonContext *ctx)
+{
+    MonArgs_64B a;
+    a.ErrCode = 0;
+    a.CodeInD = 0;
+    const int e = mon_fetch_nd500_64B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_64B_WarningMessage(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_64B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 113B GetCurrentTime (metadata/calls/113B_GetCurrentTime.yaml) ------------------------------------------ */
 typedef struct MonArgs_113B {
     uint32_t TimeBuffer[7];
