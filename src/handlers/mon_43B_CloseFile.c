@@ -43,8 +43,8 @@ MonResult mon_work_43B_CloseFile(MonContext* ctx, MonArgs_43B* a) {
      * Must write back any still connected as a segment first - same reason
      * as the single-file path below, just applied to every open file. */
     if (file_number == -1) {
-        mon_log(MON_LOG_INFO, MON_ID_43B ": Closing all files (FileNumber=-1)");
-        mon_file_table_close_all_for_exit(ctx);
+        mon_log(MON_LOG_INFO, MON_ID_43B ": Closing all files but the scratch file (FileNumber=-1)");
+        mon_file_table_close_all_but_scratch(ctx);
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

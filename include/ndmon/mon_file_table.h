@@ -141,6 +141,9 @@ void mon_file_table_reset(void);
 struct MonContext;
 void mon_file_table_close_all_for_exit(struct MonContext* ctx);
 
+/* The same, but the scratch file stays open: 43B CloseFile -1 (mon_file_table.c). */
+void mon_file_table_close_all_but_scratch(struct MonContext* ctx);
+
 /* Reservation API (MON 122/123) */
 int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait);
 int mon_release_device(uint32_t device_no, uint8_t io_flag);
@@ -214,6 +217,15 @@ OpenFileEntry* mon_file_for_transfer(MonContext* ctx, uint32_t file_no);
  * SINTRAN reads whole pages; what the rest of the page holds was not measured). Returns 0 or
  * the error code. */
 int mon_file_read_block(OpenFileEntry* entry, uint32_t block, uint8_t* buf, uint32_t n);
+
+/* Reads up to n bytes of an open file into buf, from block `block` (at block * block_size), or,
+ * for block -1, from where the last transfer ended ("the next", 117B; probe MONPK case 02 on
+ * lane 2 went on from the word after the last read, not from the next block). *got is the number
+ * of bytes read, fewer than n at the end of the file. Nothing at the position: 022B No such page
+ * for a block number, 003B End of file for -1 (117B's YAML, carve RFILE). Returns 0 or the
+ * error code. */
+int mon_file_read_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, uint8_t* buf,
+                     uint32_t n, uint32_t* got);
 
 /* Writes n bytes from buf as block `block` (at block * n) of an open file; the file grows as
  * needed. Returns 0 or the error code. */

@@ -1283,6 +1283,56 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0132,
               "ND-100 73B on 101B, no file open: P+1, 132B (MONPG 05)");
     }
+
+    /* 117B from an ND-100 program (nd-lang probe MONPK, two runs on lane 2): A the address of a
+     * list of five addresses (file, return flag, buffer, block, count); the count is one word of
+     * 16-bit words; back at P+1 with 0 in A or the error code. The file: two 400B-word blocks,
+     * word n = 1000B + n, opened again with access 3. */
+    {
+        const uint16_t fw = (uint16_t)(nd100_open(&ctx, &c, "\"MPK-A\"'", "DATA'", 2) == MON_SUCCESS ? c.a : 0);
+        check(fw >= 0100, "ND-100 50B MPK-A, access 2");
+        for (uint16_t blk = 0; blk < 2; blk++) {
+            for (uint16_t w = 0; w < 0400; w++) m50_mem[01000 + w] = (uint16_t)(01000 + 0400 * blk + w);
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.t = fw; c.a = blk; c.x = 01000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 010;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS, "ND-100 10B MPK-A blocks 0 and 1");
+        }
+        mon_file_close(fw);
+        const uint16_t fr = (uint16_t)(nd100_open(&ctx, &c, "MPK-A'", "DATA'", 3) == MON_SUCCESS ? c.a : 0);
+        check(fr >= 0100, "ND-100 50B MPK-A again, access 3");
+        /* the list at 3000B: FNO 3010B, RET 3011B, BUFR 4000B, BLK 3012B, CNT 3013B-3014B */
+        static const uint16_t list[] = { 03010, 03011, 04000, 03012, 03013 };
+        static const struct { int16_t blk; uint16_t c0, c1, words, first; const char *what; } k117[] = {
+            { 1, 4, 0, 4, 01400, "ND-100 117B block 1, count 4: four words from 1400B (MONPK run 2, 01)" },
+            { -1, 4, 0, 4, 01404, "ND-100 117B block -1, count 4: on from the word after the last read (MONPK run 2, 02)" },
+            { 0, 3, 0, 3, 01000, "ND-100 117B block 0, count 3: three words (MONPK run 2, 03)" },
+            { 0, 020, 5, 020, 01000, "ND-100 117B count 20B 5: 20B words, the second word not read (MONPK run 2, 05)" },
+            { 0, 0, 020, 0, 0, "ND-100 117B count 0 20B: nothing read, 0 in A (MONPK run 1, 01)" },
+        };
+        for (size_t k = 0; k < sizeof k117 / sizeof k117[0]; k++) {
+            for (uint16_t w = 0; w < 040; w++) m50_mem[04000 + w] = 07777;
+            m50_mem[03010] = fr; m50_mem[03011] = 0; m50_mem[03012] = (uint16_t)k117[k].blk;
+            m50_mem[03013] = k117[k].c0; m50_mem[03014] = k117[k].c1;
+            for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = list[i];
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 03000; c.d = 03777; c.t = 0; c.x = 0; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
+            int ok = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && c.a == 0 && c.d == 03777 &&
+                     c.t == 0 && c.x == 0 && m50_mem[04000 + k117[k].words] == 07777;
+            for (uint16_t w = 0; w < k117[k].words; w++) ok = ok && m50_mem[04000 + w] == (uint16_t)(k117[k].first + w);
+            check(ok, k117[k].what);
+        }
+        m50_mem[03010] = 0121;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0132,
+              "ND-100 117B on 121B, not open: P+1, 132B in A (MONPK run 1, 07)");
+        m50_mem[03010] = fr; m50_mem[03012] = 1; m50_mem[03013] = 01000;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+              "ND-100 117B past the end of the file (not measured how many words come): the program stops by name");
+        mon_file_close(fr);
+    }
     mon_file_table_reset();
 }
 
@@ -1404,6 +1454,32 @@ static void test_open_twice_50B_as_sintran(void) {
     check(call_open(&ctx, 0, ACCESS_RAND_RDWR, "G5-A", "DATA") == MON_ERROR && ctx.halt_requested,
           "50B access 0, then 2: not measured, stops by name");
     mon_file_close((int)f1);
+}
+
+/* 43B CloseFile -1 leaves the scratch file open: after it SINTRAN III gave the next open 101B,
+ * as before it (probe G5DA on lane 2). */
+static void test_close_all_keeps_scratch_43B(void) {
+    MonContext ctx;
+    int sf;
+    uint32_t fo;
+    printf("== 43B CloseFile -1 and the scratch file (probe G5DA) ==\n");
+    mon_file_table_reset();
+    sf = mon_open_scratch_file("(SCRATCH)SCRATCH43", "DATA");
+    check(sf >= 0, "a scratch file is open");
+    check(call_open(&ctx, 0, ACCESS_SEQ_WRITE, "\"G43-A\"", "DATA") == MON_SUCCESS, "50B new file G43-A");
+    fo = mock_read_word(NULL, 0x100);
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 0xFFFFFFFFu);
+    ctx.arg_count = 1;
+    ctx.arg_addresses[0] = 0x100;
+    ctx.mon_number = 35;   /* 43B */
+    check(mon_dispatch(&ctx) == MON_SUCCESS, "43B -1: normal return");
+    check(mon_file_table_get(sf) != NULL && mon_file_table_get(sf)->in_use, "43B -1: the scratch file is still open");
+    check(mon_file_table_get((int)fo) != NULL && !mon_file_table_get((int)fo)->in_use, "43B -1: the other file is closed");
+    check(call_open(&ctx, 0, ACCESS_SEQ_READ, "G43-A", "DATA") == MON_SUCCESS &&
+              mock_read_word(NULL, 0x100) == fo,
+          "50B after 43B -1: the same number again, not the scratch file's (G5DA 11)");
+    mon_file_table_reset();
 }
 
 /* 104B SuspendProgram as SINTRAN III VSX/500 L gave it to probe G104 on lane 2
@@ -2633,6 +2709,7 @@ int main(void) {
     test_m23_50B_221B_as_sintran();
     test_open_twice_50B_as_sintran();
     test_hold_104B_as_sintran();
+    test_close_all_keeps_scratch_43B();
     test_nd100_50B();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();

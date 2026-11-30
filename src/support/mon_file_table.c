@@ -151,7 +151,22 @@ static void apply_close_length(OpenFileEntry* entry) {
     }
 }
 
+static void close_all_files(MonContext* ctx, bool keep_scratch);
+
 void mon_file_table_close_all_for_exit(MonContext* ctx) {
+    close_all_files(ctx, false);
+}
+
+/* 43B CloseFile -1: "close all files not permanently open" (ND-860228.2 EN, 43B); the scratch
+ * file stays open. Under SINTRAN III VSX/500 L the first file a PLANC-500 program opened after
+ * CloseFile -1 got number 101B, as before it: 100B, the scratch file, stayed in use (nd-lang
+ * probe G5DA on lane 2, docs/measurements/moncall-50b-open-twice-2026-12-01.md). Files set
+ * permanently open are not modelled. */
+void mon_file_table_close_all_but_scratch(MonContext* ctx) {
+    close_all_files(ctx, true);
+}
+
+static void close_all_files(MonContext* ctx, bool keep_scratch) {
     /* Same per-file writeback mon_43B_CloseFile.c does for a single explicit
      * close, applied to every still-open segment-mapped file. Without this,
      * a program that builds output by writing through a connected segment
@@ -168,6 +183,7 @@ void mon_file_table_close_all_for_exit(MonContext* ctx) {
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
         OpenFileEntry* entry = &open_files[i];
         if (!entry->in_use || entry->open_gen < g_file_gen) continue;
+        if (keep_scratch && entry->is_scratch) continue;
 
         /* Segment-mapped output (e.g. a linker :DOM / CAT scratch) is written
          * back to its host file and released - same as a single 43B CLOSE. */
@@ -2251,6 +2267,30 @@ int mon_file_read_block(OpenFileEntry* entry, uint32_t block, uint8_t* buf, uint
         memset(buf + got, 0, n - got);
     }
     entry->current_position = (uint32_t)(offset + n);
+    return 0;
+}
+
+int mon_file_read_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, uint8_t* buf,
+                     uint32_t n, uint32_t* got) {
+    *got = 0;
+    if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
+    const long long offset = (block == -1) ? (long long)entry->current_position
+                                           : (long long)block * block_size;
+    if (fseek(entry->host_file, 0, SEEK_END) != 0) return MON_ERR_TRANSFER_ERROR;
+    const long long size = (long long)ftell(entry->host_file);
+    if (offset >= size) {
+        /* nothing there: a positioned read 022B No such page, a read of "the next" 003B End of
+         * file (the 117B rules, carve 006-S3FS RFILE 102130B, see 117B's YAML) */
+        return (block == -1) ? MON_ERR_END_OF_FILE : MON_ERR_NO_SUCH_PAGE;
+    }
+    if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
+    const size_t r = fread(buf, 1, n, entry->host_file);
+    if (r == 0 && ferror(entry->host_file)) {
+        clearerr(entry->host_file);
+        return MON_ERR_TRANSFER_ERROR;
+    }
+    *got = (uint32_t)r;
+    entry->current_position = (uint32_t)(offset + (long long)r);
     return 0;
 }
 
