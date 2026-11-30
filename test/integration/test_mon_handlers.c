@@ -8,6 +8,11 @@
  * that costs more time than a handler that plainly does nothing.
  */
 
+/* nftw and its FTW_DEPTH / FTW_PHYS flags are XSI; -std=c11 hides them without this.
+ * _DEFAULT_SOURCE keeps usleep, which _XOPEN_SOURCE 700 alone would hide. */
+#define _XOPEN_SOURCE 700
+#define _DEFAULT_SOURCE
+
 #include "ndmon/mon_command.h"
 #include "unit/test_utils.h"
 #include "mon.h"
@@ -15,7 +20,9 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_terminal_state.h"
+#include <ftw.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -97,11 +104,14 @@ static long size_of(const char* name) {
     return (long)st.st_size;
 }
 
+static void teardown(void);
+
 static void setup(void) {
     snprintf(root, sizeof(root), "/tmp/ndmon-handler-test-%d", (int)getpid());
     snprintf(userdir, sizeof(userdir), "%s/TESTUSER", root);
     mkdir(root, 0700);
     mkdir(userdir, 0700);
+    atexit(teardown);
     mon_config_set_sintran_root(root);
     mon_config_set_current_user("TESTUSER");
     /* mon_init registers every handler in g_registry; without it mon_dispatch
@@ -111,16 +121,27 @@ static void setup(void) {
     mon_file_table_init();
 }
 
-static void teardown(void) {
-    char path[1024];
-    static const char* leftovers[] = { "EXISTS.DATA", "MISSING.DATA", "NEWFILE.DATA", "OUTBYTE.DATA", NULL };
-    int i;
-    for (i = 0; leftovers[i]; i++) {
-        host_path_of(path, sizeof(path), leftovers[i]);
+/* nftw callback: remove one entry. FTW_DEPTH hands over the files of a folder
+ * before the folder itself, so every rmdir finds its folder empty. */
+static int remove_entry(const char* path, const struct stat* st, int type, struct FTW* ftw) {
+    (void)st; (void)ftw;
+    if (type == FTW_DP) {
+        rmdir(path);
+    } else {
         unlink(path);
     }
-    rmdir(userdir);
-    rmdir(root);
+    return 0;
+}
+
+/* Delete the whole test root, whatever the tests left in it (SCRATCH, SYSTEM,
+ * USER-INDEXES.TXT, the files of each test). Runs at the end of main and again
+ * from atexit, so a run that fails, or leaves through exit(), still removes its
+ * folder; the second call finds nothing and does nothing. Before, only four named
+ * files and two folders were removed, so every run left its folder in /tmp. */
+static void teardown(void) {
+    if (root[0] == '\0') return;
+    (void)nftw(root, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+    root[0] = '\0';
 }
 
 /* THE BUG: a quoted create over a file that already exists was reported to the
