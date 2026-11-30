@@ -1760,6 +1760,81 @@ static void test_executecommand_317B_M25(void) {
     mon_command_record_reset();
     mon_log_set_callback(NULL);
 }
+/* 256B FullFileName with (name, full name, default type), as the ND Linker B01 calls it
+ * for SPECIAL-LOAD: name and type are descriptors [count:4][address:4], the full name
+ * goes where the second descriptor points, ended by an apostrophe. Returns the call's
+ * result; the full name is at mock_mem[0x600]. */
+static MonResult call_fullfilename_256B(MonContext* ctx, const char* name, const char* type) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    put_sintran_string(0x200, name);
+    mock_write_word(NULL, 0x300, (uint32_t)strlen(name));
+    mock_write_word(NULL, 0x304, 0x200u);
+    mock_write_word(NULL, 0x308, 64u);           /* descriptor: count */
+    mock_write_word(NULL, 0x30C, 0x600u);        /* descriptor: address */
+    put_sintran_string(0x280, type);
+    mock_write_word(NULL, 0x310, (uint32_t)strlen(type));
+    mock_write_word(NULL, 0x314, 0x280u);
+    ctx->arg_count = 3;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x308;
+    ctx->arg_addresses[2] = 0x310;
+    ctx->mon_number = 174u;                      /* 256B */
+    return mon_dispatch(ctx);
+}
+
+/* 256B gives the complete name of an ABBREVIATED one (Monitor Calls ND-860228.2, 256B).
+ * The FORTRAN auto job of the ND Linker says SPECIAL-LOAD (SYSTEM)FORTRAN-LIB LIBRARY;
+ * the file is FORTRAN-LIB-K02:NRF. The literal lookup alone gave 056B, the library was
+ * never loaded and #CLS, #EXCEPT and #FIO stayed undefined. The matching is the one 50B
+ * uses: one match is that file, more than one is 057B, an unqualified name is looked
+ * for in the own user first and then in SYSTEM. */
+static void test_fullfilename_256B_abbreviation(void) {
+    MonContext ctx;
+    char sysdir[600], path[1024];
+    const char* files[] = { "FORTRAN-LIB-K02.NRF", "EXCEPT-LIB-D02.NRF", "EXCEPT-TPS-D02.NRF", NULL };
+    printf("== 256B FullFileName: an abbreviated name gives the stored one ==\n");
+    snprintf(sysdir, sizeof sysdir, "%s/SYSTEM", root);
+    mkdir(sysdir, 0700);
+    for (int i = 0; files[i]; i++) {
+        FILE* f;
+        snprintf(path, sizeof path, "%s/%s", sysdir, files[i]);
+        f = fopen(path, "wb");
+        if (!f) { check(0, "the SYSTEM test files can be made"); return; }
+        fputs("X", f);
+        fclose(f);
+    }
+    make_file("MYLIB-A01.NRF", 1);
+
+    const char* want1 = "(PACK-ONE:SYSTEM)FORTRAN-LIB-K02:NRF;1'";
+    check(call_fullfilename_256B(&ctx, "(SYSTEM)FORTRAN-LIB", "NRF") == MON_SUCCESS,
+          "(SYSTEM)FORTRAN-LIB:NRF is found");
+    check(memcmp(&mock_mem[0x600], want1, strlen(want1)) == 0,
+          "its full name is the stored one, FORTRAN-LIB-K02");
+
+    const char* want2 = "(PACK-ONE:SYSTEM)EXCEPT-LIB-D02:NRF;1'";
+    check(call_fullfilename_256B(&ctx, "EXCEPT-LIB", "NRF") == MON_SUCCESS,
+          "an unqualified EXCEPT-LIB:NRF is found in SYSTEM");
+    check(memcmp(&mock_mem[0x600], want2, strlen(want2)) == 0,
+          "its full name names SYSTEM and EXCEPT-LIB-D02");
+
+    const char* want3 = "(PACK-ONE:TESTUSER)MYLIB-A01:NRF;1'";
+    check(call_fullfilename_256B(&ctx, "MYLIB", "NRF") == MON_SUCCESS,
+          "MYLIB:NRF is found in the own user");
+    check(memcmp(&mock_mem[0x600], want3, strlen(want3)) == 0,
+          "its full name is MYLIB-A01 of the own user");
+
+    check(call_fullfilename_256B(&ctx, "(SYSTEM)EXCEPT", "NRF") == MON_ERROR &&
+              ctx.error_code == MON_ERR_AMBIGUOUS_FILE_NAME,
+          "EXCEPT matches two files: 057B ambiguous");
+    check(call_fullfilename_256B(&ctx, "(SYSTEM)NOSUCH", "NRF") == MON_ERROR &&
+              ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
+          "no match: 056B");
+    check(call_fullfilename_256B(&ctx, "(SYSTEM)FORTRAN-LIB-K02", "NRF") == MON_SUCCESS &&
+              memcmp(&mock_mem[0x600], want1, strlen(want1)) == 0,
+          "the whole name still gives the same full name");
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -1800,6 +1875,7 @@ int main(void) {
     test_m23_50B_221B_as_sintran();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();
+    test_fullfilename_256B_abbreviation();
 
     teardown();
 

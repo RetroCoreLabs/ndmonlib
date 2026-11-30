@@ -151,9 +151,20 @@ emulation:
         meaning: >-
           No such file name (unresolved abbreviation, or an unparseable name).
           This exact code is what NC tests to decide whether to CREATE the file.
+      - code: 47
+        octal: 057B
+        meaning: >-
+          Ambiguous file name: the abbreviation matches more than one file
+          (ndmonlib BUGS.md M26).
       - code: 111
         octal: 157B
         meaning: 'Missing parameter (fewer than 2 args)'
+    abbreviation: >-
+      A name not found as given is matched as an abbreviation with the rules of
+      50B OPEN (mon_resolve_abbrev): own user first, then SYSTEM for a name with
+      no user; the full name returned is the stored one, e.g. (SYSTEM)FORTRAN-LIB
+      with type NRF gives (PACK-ONE:SYSTEM)FORTRAN-LIB-K02:NRF;1. The ND Linker's
+      FORTRAN auto job needs it (ndmonlib BUGS.md M26). Not measured on SINTRAN III.
 
   verified:
     - claim: >-

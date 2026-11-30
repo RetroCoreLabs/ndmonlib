@@ -525,3 +525,18 @@ success; one that ran and failed keeps 174B. Test test_executecommand_317B_M25.
 (CREATE-FILE), gives the measured 174B (a name with no match, or more than one, from an ND-500
 program), or stops by name; a runner that answers done for a name that is no command now stops
 too. Every 70B call is written down (`mon_command_record`, `mon_command_summary`).
+
+## M26 - 256B FullFileName did not resolve an abbreviated name (fixed 2026-11-30)
+
+`src/handlers/mon_256B_FullFileName.c` looked for the name as given and nothing else, so an
+abbreviated name gave 056B. 256B is the call that turns an abbreviation into the full name
+(Monitor Calls ND-860228.2, 256B). The ND Linker B01 asks it for every file of SPECIAL-LOAD; the
+FORTRAN auto job says `SPECIAL-LOAD (SYSTEM)FORTRAN-LIB LIBRARY` (the ND Linker manual
+ND-860289.2 section 4.3 gives `(SYSTEM)FORTRAN-LIB-K`), the file is FORTRAN-LIB-K02:NRF, so the
+library was never loaded and a FORTRAN-500 link left #CLS, #EXCEPT and #FIO undefined.
+
+Fixed: a name that is not found as given is matched as an abbreviation with the same rules 50B
+uses (`mon_resolve_abbrev`): the own user first, then SYSTEM for a name that names no user; one
+match gives that file's full name, more than one 057B, none 056B. Test
+test_fullfilename_256B_abbreviation. Not measured on SINTRAN III: the matching rules are the ones
+50B already follows; what 256B gives for an abbreviation there has not been run.

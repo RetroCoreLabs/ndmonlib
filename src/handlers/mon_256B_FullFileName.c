@@ -23,10 +23,22 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_path.h"
-#include "mon_config.h"   /* mon_config_get_current_user - called at line ~158 */
+#include "mon_config.h"   /* mon_config_get_current_user, mon_config_get_sintran_root */
+#include "mon_file_table.h" /* mon_resolve_abbrev */
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+
+/* The part of a host path after its last folder separator. The path translation writes
+ * '\' between the parts on Windows, so there '\' ends a folder name too. */
+static const char* host_base_name(const char* path) {
+    const char* slash = strrchr(path, '/');
+#ifdef _WIN32
+    const char* backslash = strrchr(path, '\\');
+    if (backslash && (!slash || backslash > slash)) slash = backslash;
+#endif
+    return slash ? slash + 1 : path;
+}
 
 MonResult mon_256B_FullFileName(MonContext* ctx) {
     /* ND-500 form takes 2 args (AbrevName, FullName). The default-file-type
@@ -100,6 +112,54 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
      * unchanged. */
     if (mon_translate_path_lookup(sintran_for_xlate, use_type, host_path, sizeof(host_path)) == 0) {
         exists = (access(host_path, F_OK) == 0);
+    }
+
+    /* The name as given is no file: resolve it as an abbreviation, as 256B is for
+     * ("Returns a complete file name from an abbreviated one", Monitor Calls
+     * ND-860228.2). The ND Linker's LINKER-AUTO-FORT:JOB says SPECIAL-LOAD
+     * (SYSTEM)FORTRAN-LIB LIBRARY (ND Linker manual ND-860289.2 section 4.3 gives
+     * (SYSTEM)FORTRAN-LIB-K) and the file on the pack is FORTRAN-LIB-K02:NRF; the
+     * linker asks 256B for the full name first, and the literal-only lookup gave
+     * 056B, so the FORTRAN library was never loaded (#CLS, #EXCEPT, #FIO undefined).
+     * The matching is the one 50B OPEN uses (mon_resolve_abbrev, the COMPS/GOBJI
+     * rules of the file system): the own directory first, then SYSTEM for a name
+     * that names no user; one match gives that file, more than one 057B. */
+    if (!exists) {
+        char resolved[SINTRAN_MAX_PATH];
+        int arc = mon_resolve_abbrev(host_path, resolved, sizeof(resolved));
+        if (arc == -46 && !user[0]) {
+            const char* root = mon_config_get_sintran_root();
+            const char* base = host_base_name(host_path);
+            char sys_host[SINTRAN_MAX_PATH];
+            if ((size_t)snprintf(sys_host, sizeof(sys_host), "%s/SYSTEM/%s",
+                                 (root && root[0]) ? root : ".", base) < sizeof(sys_host)) {
+                arc = mon_resolve_abbrev(sys_host, resolved, sizeof(resolved));
+            }
+        }
+        if (arc == -47) {
+            mon_log(MON_LOG_DEBUG, MON_ID_256B ": '%s' is ambiguous -> AMBIGUOUS FILE NAME",
+                    abbrev_name);
+            mon_set_error(ctx, MON_ERR_AMBIGUOUS_FILE_NAME);  /* 057B (47 dec) */
+            return MON_ERROR;
+        }
+        if (arc == 0) {
+            /* The full name is the stored one: NAME and TYPE from the host file name. */
+            const char* rbase = host_base_name(resolved);
+            const char* rdot = strrchr(rbase, '.');
+            size_t nlen = rdot ? (size_t)(rdot - rbase) : strlen(rbase);
+            if (nlen < sizeof(name) && (!rdot || strlen(rdot + 1) < sizeof(ext))) {
+                memcpy(name, rbase, nlen);
+                name[nlen] = '\0';
+                if (rdot) {
+                    snprintf(ext, sizeof(ext), "%s", rdot + 1);
+                    use_type = ext;
+                }
+                snprintf(host_path, sizeof(host_path), "%s", resolved);
+                exists = 1;
+                mon_log(MON_LOG_DEBUG, MON_ID_256B ": abbreviation '%s' -> '%s'",
+                        abbrev_name, resolved);
+            }
+        }
     }
 
     if (!exists) {
