@@ -42,6 +42,8 @@
 #define MON_ERR_NOT_WRITE_ACCESS      70    /* 106B Not write access */
 #define MON_ERR_TOO_MANY_FILES_OPEN   71    /* 107B Attempt to open too many files */
 #define MON_ERR_NOT_READ_ACCESS       73    /* 111B Not read access */
+#define MON_ERR_OPEN_FOR_WRITE_BY_YOU 78    /* 116B File already opened for write by you */
+#define MON_ERR_ILLEGAL_CHARACTER     17    /* 021B Illegal character in parameter */
 
 /* --- Access-mode mismatches (random vs sequential) ---------------------- */
 #define MON_ERR_NOT_OPEN_SEQ_WRITE    83    /* 123B Not open for sequential write */

@@ -771,6 +771,8 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
             mon_log(MON_LOG_WARN, "MON OPEN: quoted name but '%s' already exists -> 076B", host_path);
             return -62;  /* 076B File already exists */
         }
+        /* the access code is looked at after the name (see below), before anything is made */
+        if (access_mode > ACCESS_RAND_EXTEND) return -68;  /* 104B No such access code */
         fp = fopen(host_path, "w+b");  /* absent + quoted -> create */
     } else if (!fp && is_scratch && allows_write) {
         fp = fopen(host_path, "w+b");  /* scratch files are created on open */
@@ -834,6 +836,19 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         return -46;  /* Error 46: No such filename */
     }
 
+    /* The access code is looked at after the name and before the open-for-write check, the
+     * order SINTRAN III gave an ND-500 program (nd-lang tests/moncall M50, two boots,
+     * BUGS.md M23): access code 11 on a file that does not exist gave 056B (case 11), and
+     * -1 on a file open for write gave 104B, not 116B (case 07). An ND-100 program gets
+     * 104B for 13B on a file that does not exist: there the code is looked at first (no
+     * ND-100 form of 50B in ndmonlib yet). The ND-500 took access code 10 (case 10 opened a
+     * new file; on a file open for write it gave 105B, case 06); what 10 does is not known,
+     * so it is refused here as before (M23 open). */
+    if (access_mode > ACCESS_RAND_EXTEND) {
+        fclose(fp);
+        return -68;  /* 104B No such access code */
+    }
+
     /* Get file size with error checking */
     if (fseek(fp, 0, SEEK_END) != 0) {
         mon_log(MON_LOG_WARN, "MON OPEN: Cannot seek to end of '%s'", host_path);
@@ -857,6 +872,44 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         mon_log(MON_LOG_WARN, "MON OPEN: Cannot seek to start of '%s'", host_path);
         fclose(fp);
         return -46;
+    }
+
+    /* A file this program has open for write is not opened again: 116B File already opened
+     * for write by you, whatever the new access code. Measured by nd-lang tests/moncall M50
+     * under SINTRAN III VSX/500 L on nd100x, ND-500 and ND-100, twice on two boots: case 02
+     * (open for sequential write, then sequential read) and case 08 (open for random read or
+     * write, then random read only) both gave 116B (BUGS.md M23). The same host file is found
+     * by its device and inode (POSIX), or by its full path without regard to case (Windows,
+     * where MinGW's stat gives every file inode 0), so an abbreviated or typed name of it
+     * counts too. A file open for read only and opened again is not measured; it is opened
+     * as before. */
+    {
+#ifdef _WIN32
+        char nfull[_MAX_PATH];
+        if (_fullpath(nfull, host_path, sizeof(nfull))) {
+            for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+                char ofull[_MAX_PATH];
+                if (!open_files[i].in_use || !open_files[i].host_file) continue;
+                if (!(open_files[i].object_entry.header & HEADER_WRITE_OPEN)) continue;
+                if (!_fullpath(ofull, open_files[i].host_path, sizeof(ofull))) continue;
+                if (_stricmp(ofull, nfull) == 0) {
+#else
+        struct stat nst;
+        if (fstat(fileno(fp), &nst) == 0) {
+            for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+                struct stat ost;
+                if (!open_files[i].in_use || !open_files[i].host_file) continue;
+                if (!(open_files[i].object_entry.header & HEADER_WRITE_OPEN)) continue;
+                if (fstat(fileno(open_files[i].host_file), &ost) != 0) continue;
+                if (ost.st_dev == nst.st_dev && ost.st_ino == nst.st_ino) {
+#endif
+                    mon_log(MON_LOG_WARN, "MON OPEN: '%s' is open for write as file %d -> 116B",
+                            host_path, FILE_NUMBER_MIN + i);
+                    fclose(fp);
+                    return -78;  /* 116B File already opened for write by you */
+                }
+            }
+        }
     }
 
     /* Initialize entry */

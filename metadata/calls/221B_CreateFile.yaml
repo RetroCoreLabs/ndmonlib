@@ -180,7 +180,7 @@ extraction:
 emulation:
   status: partial
   nd500x_handler: nd500x/src/libmon/handlers/mon_221B_CreateFile.c
-  last_updated: '2026-07-17'
+  last_updated: '2026-11-30'
 
   parameter_notes:
     - name: FileName
@@ -192,8 +192,10 @@ emulation:
       verified: true
     - name: NoOfPages
       note: >-
-        1 SINTRAN page = 2048 bytes. When NoOfPages > 0 nd500x pre-allocates
-        NoOfPages*2048 bytes by seeking and writing one byte.
+        1 SINTRAN page = 2048 bytes. The new file holds 0 bytes for any NoOfPages, as
+        SINTRAN III leaves it (a contiguous file of 4 pages came off the pack with 0 bytes,
+        nd-lang tests/moncall M221 case 03). Before BUGS.md M23 ndmonlib filled it with
+        NoOfPages*2048 bytes. The pages a contiguous file reserves are not kept.
       verified: true
 
   return_contract:
@@ -210,6 +212,8 @@ emulation:
         meaning: 'Illegal parameter (empty file name, or host create failed)'
 
   verified:
+    - claim: "The default type is DATA ('M221-A' made M221-A:DATA); the same name again is 076B; a type in the name is kept; a name in quotes is 021B Illegal character in parameter and makes nothing; a contiguous file of 4 pages holds 0 bytes. ndmonlib answers so since BUGS.md M23 (it made M221-A with no type, took the quotes, and filled the contiguous file)."
+      evidence: "nd-lang tests/moncall/golden/nd500/M221.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5) (the files in M221.files); ndmonlib test_m23_50B_221B_as_sintran"
     - claim: 'An abbreviated name is NOT resolved on create.'
       evidence: >-
         SINTRAN permits abbreviation only on a READ open; the matcher is hooked
@@ -225,9 +229,7 @@ emulation:
       "You need directory access to the user who owns the file" and "an indexed
       file not yet written to may be converted to a contiguous file" are not
       modelled - there is no access-rights model behind CreateFile.
-    - >-
-      The manual's default file type ":DATA" is not applied by the handler; the
-      type comes from the name (NAME:TYPE) or the path translator.
+    - "A negative NoOfPages (-1) gave 067B Contiguous space not available and 7777777B pages 075B No more pages available for this user on the ND-500 and the ND-100; ndmonlib makes the file (no page count per user, BUGS.md M23 open). Evidence: nd-lang tests/moncall/golden/nd500/M221.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5), nd-lang tests/moncall/golden/nd100/M221.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
     - >-
       Version handling is not modelled (no new-version-on-create behaviour).
 
@@ -260,6 +262,9 @@ emulation:
     - commit: '6b57202 (nd500x) - real SINTRAN error codes (file already exists = 62 / 076B)'
 calling:
   nd100:
+    measured:
+      - what: "X text, A D the start address (LDD), T the address of the page count: 0, 0 made M221-A:DATA and skipped with A 0, D 0; again 076B; 0, 4 and a type in the name skipped; -1 pages 067B, 7777777B pages 075B; a name in quotes 021B. The error comes back at P+1 with the number in A."
+        evidence: "nd-lang tests/moncall/golden/nd100/M221.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
     available: true
     params:
       - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, page: 125, example: mac, note: 'LDX (FILE'}}
@@ -271,6 +276,9 @@ calling:
       error_reg: A
       source: {doc: manual, page: 125, example: mac, note: 'JMP ERROR straight after MON 221'}
   nd500:
+    measured:
+      - what: "0, 0 made M221-A:DATA, normal return; again 076B; 0, 4 and a type in the name: normal return; -1 pages 067B, 7777777B pages 075B; a name in quotes 021B (no file made). Each made file holds 0 bytes."
+        evidence: "nd-lang tests/moncall/golden/nd500/M221.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
     available: true
     min_args: 3
     params:
@@ -289,6 +297,16 @@ calling:
         the example always passes 3 (ndmonlib BUGS.md M12).
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-11-30'
+    field: "emulation.parameter_notes (NoOfPages), emulation.verified, emulation.unverified, emulation.last_updated"
+    old: "NoOfPages: pre-allocates NoOfPages*2048 bytes; unverified: the default type DATA is not applied; last_updated 2026-07-17"
+    new: "NoOfPages: the file holds 0 bytes; verified: default type, 076B, 021B, 0 bytes; unverified: the page-count errors 067B and 075B; last_updated 2026-11-30"
+    why: "measured on lane 2 (nd-lang tests/moncall M221); ndmonlib fixed to match (BUGS.md M23)"
+  - date: '2026-11-30'
+    field: "calling.nd100.measured, calling.nd500.measured"
+    old: "(none)"
+    new: "the answers of nd-lang tests/moncall M221"
+    why: "measured on lane 2, twice on two boots, both CPUs"
   - date: '2026-11-30'
     field: calling
     old: (none)

@@ -14,9 +14,12 @@
  *   [I] NoOfPages (INTEGER): Initial size in pages (1 page = 2048 bytes)
  *
  * Returns:
- *   K flag set on error, error code in W1:
- *     52 = Invalid parameter
- *     58 = File already exists
+ *   K flag set on error, error code in W1. Measured under SINTRAN III (nd-lang
+ *   tests/moncall M221, BUGS.md M23):
+ *     076B File already exists (the same name again)
+ *     021B Illegal character in parameter (a name in quotes)
+ *     067B Contiguous space not available (NoOfPages -1) and 075B No more pages
+ *     available for this user (NoOfPages 7777777B): NOT done here, M23 open
  *
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
@@ -58,6 +61,17 @@ MonResult mon_221B_CreateFile(MonContext* ctx) {
         return MON_ERROR;
     }
 
+    /* A name in quotes is refused with 021B Illegal character in parameter, as the
+     * CREATE-FILE command refuses it (mon_command.c): measured by nd-lang tests/moncall
+     * M221 case 07, '"M221-F"', under SINTRAN III VSX/500 L on nd100x, ND-500 and ND-100,
+     * twice on two boots (BUGS.md M23). Only the quote is measured; other characters
+     * are not checked here. */
+    if (filename[0] == '"') {
+        mon_log(MON_LOG_WARN, MON_ID_221B ": quoted name '%s' -> 021B", filename);
+        mon_set_error(ctx, MON_ERR_ILLEGAL_CHARACTER);  /* 021B Illegal character in parameter */
+        return MON_ERROR;
+    }
+
     /* Parse filename to check if it's a scratch file */
     char parsed_name[32] = {0};
     mon_parse_sintran_name(filename, NULL, 0, parsed_name, sizeof(parsed_name), NULL, 0);
@@ -69,8 +83,11 @@ MonResult mon_221B_CreateFile(MonContext* ctx) {
      * - Parent directory auto-creation
      * - Extension from filename (NAME:EXT format)
      */
+    /* The default type is DATA (the manual, page 125): 'M221-A' made M221-A:DATA under
+     * SINTRAN III (nd-lang tests/moncall M221 case 01, golden M221.files; BUGS.md M23). */
     char host_path[256];
-    if (mon_translate_path(filename, NULL, host_path, sizeof(host_path)) != 0) {
+    if (mon_translate_path(filename, strchr(filename, ':') ? NULL : "DATA",
+                           host_path, sizeof(host_path)) != 0) {
         /* Fallback to simple path construction */
         mon_build_host_path(filename, host_path, sizeof(host_path));
     }
@@ -99,15 +116,11 @@ MonResult mon_221B_CreateFile(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    /* If num_pages > 0, pre-allocate space (1 page = 2048 bytes) */
-    if (num_pages > 0) {
-        uint32_t initial_size = num_pages * SINTRAN_PAGE_SIZE;
-        /* Seek to end and write a byte to allocate space */
-        if (fseek(fp, initial_size - 1, SEEK_SET) == 0) {
-            fputc(0, fp);
-        }
-    }
-
+    /* The new file holds 0 bytes, indexed or contiguous: under SINTRAN III the contiguous
+     * file of 4 pages (nd-lang tests/moncall M221 case 03) came off the pack with 0 bytes,
+     * as CREATE-FILE's do (MC41). It was filled with NoOfPages * 2048 bytes here before
+     * (BUGS.md M23). The pages a contiguous file reserves are not kept: a host file has no
+     * pages (open in M23, with the page-count errors 067B and 075B). */
     fclose(fp);
 
     mon_log(MON_LOG_DEBUG, MON_ID_221B ": OUT: Created file '%s' (%o pages)",

@@ -1046,6 +1046,75 @@ static void test_m21_3B_as_sintran(void) {
           "3B strategy 9: not measured, stops by name");
 }
 
+/* M23: 221B CreateFile as SINTRAN III (nd-lang tests/moncall M221). The name descriptor
+ * at 0x108 (characters at 0x200), StartAddress at 0x300, NoOfPages at 0x304. */
+static MonResult call_m23_221(MonContext* ctx, const char* name, uint32_t start, uint32_t pages) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    put_sintran_string(0x200, name);
+    mock_write_word(NULL, 0x108, (uint32_t)strlen(name));
+    mock_write_word(NULL, 0x10C, 0x200);
+    mock_write_word(NULL, 0x300, start);
+    mock_write_word(NULL, 0x304, pages);
+    ctx->arg_count = 3;
+    ctx->arg_addresses[0] = 0x108;
+    ctx->arg_addresses[1] = 0x300;
+    ctx->arg_addresses[2] = 0x304;
+    ctx->mon_number = 0221u;
+    return mon_dispatch(ctx);
+}
+
+/* M23: 50B OpenFile and 221B CreateFile as SINTRAN III (nd-lang tests/moncall M50 and M221,
+ * SINTRAN III VSX/500 L on nd100x, ND-500 and ND-100, twice on two boots). */
+static void test_m23_50B_221B_as_sintran(void) {
+    MonContext ctx;
+    uint32_t fa, fb;
+    printf("== M23: 50B OpenFile, 221B CreateFile as SINTRAN III ==\n");
+
+    check(call_m23_221(&ctx, "M23-A", 0u, 0u) == MON_SUCCESS && size_of("M23-A.DATA") == 0,
+          "221B 'M23-A', 0, 0: made M23-A:DATA, the default type (M221 01)");
+    check(call_m23_221(&ctx, "M23-A", 0u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_FILE_ALREADY_EXISTS,
+          "221B the same name again: 076B (M221 02)");
+    check(call_m23_221(&ctx, "M23-B", 0u, 4u) == MON_SUCCESS && size_of("M23-B.DATA") == 0,
+          "221B 4 contiguous pages: the file holds 0 bytes (M221 03)");
+    check(call_m23_221(&ctx, "M23-C:SYMB", 0u, 0u) == MON_SUCCESS && size_of("M23-C.SYMB") == 0,
+          "221B a type in the name: M23-C:SYMB (M221 04)");
+    check(call_m23_221(&ctx, "\"M23-F\"", 0u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_CHARACTER &&
+              size_of("M23-F.DATA") == -1,
+          "221B a name in quotes: 021B, nothing made (M221 07)");
+
+    /* 50B: a file open for write is not opened again (M50 02 and 08) */
+    check(call_open(&ctx, 0, ACCESS_SEQ_WRITE, "\"M23-D\"", "DATA") == MON_SUCCESS, "50B new file, access 0");
+    fa = mock_read_word(NULL, 0x100);
+    check(call_open(&ctx, 0, ACCESS_SEQ_READ, "M23-D", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_OPEN_FOR_WRITE_BY_YOU,
+          "50B the same file, access 1, while open for write: 116B (M50 02)");
+    check(call_open(&ctx, 0, ACCESS_RAND_RDWR, "\"M23-E\"", "SYMB") == MON_SUCCESS, "50B new file, access 2");
+    fb = mock_read_word(NULL, 0x100);
+    check(call_open(&ctx, 0, ACCESS_RAND_READ, "M23-E:SYMB", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_OPEN_FOR_WRITE_BY_YOU,
+          "50B the same file by name and type, access 3, while open for read or write: 116B (M50 08)");
+    check(call_open(&ctx, 0, ACCESS_SEQ_READ, "M23-E", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
+          "50B the name without its type, default type DATA: 056B (M50 09)");
+    check(call_open(&ctx, 0, 0xFFFFFFFFu, "M23-E:SYMB", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_NO_SUCH_ACCESS_CODE,
+          "50B access code -1 on a file open for write: 104B, the code before the open check (M50 07)");
+    check(call_open(&ctx, 0, 11u, "M23-NONE", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
+          "50B access code 11 on a file that does not exist: 056B, the name before the code (M50 11)");
+    check(call_open(&ctx, 0, 0x100u, "M23-E:SYMB", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_NO_SUCH_ACCESS_CODE,
+          "50B access code 400B does not wrap round to 0: 104B");
+    check(call_open(&ctx, 0, 0xFFFFFFFFu, "\"M23-G\"", "DATA") == MON_ERROR && size_of("M23-G.DATA") == -1,
+          "50B a bad access code on a new name in quotes makes no file");
+    mon_file_close((int)fa);
+    mon_file_close((int)fb);
+    check(call_open(&ctx, 0, ACCESS_SEQ_READ, "M23-D", "DATA") == MON_SUCCESS,
+          "50B after the close the file opens again");
+    mon_file_close((int)mock_read_word(NULL, 0x100));
+}
+
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
  * USER-INDEXES.TXT in the root, as SINTRAN III gives the ones of the user file
  * (probe MC31: M8C, slot [013] -> 0 1 1 11); no list entry stops the call by name. */
@@ -1491,6 +1560,7 @@ int main(void) {
     test_m18_66B_as_sintran();
     test_m18_1B_62B_76B_as_sintran();
     test_m21_3B_as_sintran();
+    test_m23_50B_221B_as_sintran();
     test_outnumber_35B_as_sintran();
 
     teardown();

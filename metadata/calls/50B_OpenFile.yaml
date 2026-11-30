@@ -152,7 +152,7 @@ emulation:
   status: verified
   nd500x_handler: nd500x/src/libmon/handlers/mon_50B_OpenFile.c
   supporting_code: nd500x/src/libmon/mon_file_table.c
-  last_updated: '2026-07-17'
+  last_updated: '2026-11-30'
 
   parameter_notes:
     - name: FileNo
@@ -280,6 +280,8 @@ emulation:
         meaning: 'Illegal parameter (AccessCode > 9)'
 
   verified:
+    - claim: "A file the program has open for write is not opened again: 116B File already opened for write by you, for any access code (sequential write then sequential read; random read or write then random read only). The access code is looked at after the name and before that check on the ND-500: code 11 on a file that does not exist gave 056B, code -1 on a file open for write 104B. ndmonlib answers so since BUGS.md M23 (it opened the file again, and checked the code first)."
+      evidence: "nd-lang tests/moncall/golden/nd500/M50.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5); ndmonlib test_m23_50B_221B_as_sintran"
     - claim: >-
         The abbreviated-name matcher (COMPS/GOBJI) is implemented as carved and
         resolves the linker's real names.
@@ -303,6 +305,7 @@ emulation:
         in observed runs.
 
   unverified:
+    - "The ND-500 took access code 10 (one above the manual's last, 9): a new name in quotes was opened (normal return, file number 103B) and a file open for write gave 105B File already open, not 116B. What code 10 does is not known; ndmonlib refuses it with 104B (BUGS.md M23, open). The ND-100 gave 104B for 10 and 11 (12B, 13B), and for 13B on a file that does not exist, so there the code is looked at before the name. Evidence: nd-lang tests/moncall/golden/nd500/M50.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5), nd-lang tests/moncall/golden/nd100/M50.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
     - >-
       COMPS edge: when the STORED name runs out of subparts before the SUPPLIED
       name (i.e. the supplied name has MORE subparts than the stored one), the
@@ -420,11 +423,16 @@ calling:
       error_reg: A
       source: {doc: manual, page: 369, example: mac, note: 'JMP ERROR straight after MON 50; STA FILNO on the normal return'}
     measured:
+      - what: "X text, A type, T access: a new name in quotes, access 0, skipped with 101B in A (100B was the open scratch file); the same file again (access 1) 116B; a missing file 056B; quotes on a file that is there 076B; access codes 10, -1, 11 (12B, 177777B, 13B) 104B, also 13B on a missing file; a type in the name with another default type, on a file open for write, 116B; the name without its type and the wrong default type 056B. The error comes back at P+1 with the number in A; D and X are not changed, T keeps the access code."
+        evidence: "nd-lang tests/moncall/golden/nd100/M50.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
       - what: X = address of 'M5MACIMG', A = address of 'DATA', T = 2 opened the file, skipped, and gave file number
           101B in A (100B was the open scratch file).
         evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probe MONP5 test 0)
     source: {doc: manual, page: 369, example: mac, note: 'The ND-100 form has no FileNo input: the number always comes back in A'}
   nd500:
+    measured:
+      - what: "FileNo 0 in: 101B written back for a new name in quotes, access 0, and 102B for the next; the same file again (access 1) 116B; a missing file 056B; quotes on a file that is there 076B; access 10 on a file open for write 105B, on a new name in quotes the normal return (103B); access -1 104B; access 11 on a missing file 056B; a type in the name with another default type, on a file open for write, 116B; the name without its type and the wrong default type 056B. FileNo was given 0 in every case, so whether an error return writes it is not seen."
+        evidence: "nd-lang tests/moncall/golden/nd500/M50.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
     available: true
     min_args: 4
     params:
@@ -445,6 +453,16 @@ calling:
         first argument, as here. The optional S3No is not read.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-11-30'
+    field: "emulation.verified, emulation.unverified, emulation.last_updated"
+    old: "(no entry for a second open of a file open for write, the order of the checks, or access code 10); last_updated 2026-07-17"
+    new: "an entry for 116B and the order of the checks; an unverified entry for access code 10; last_updated 2026-11-30"
+    why: "measured on lane 2 (nd-lang tests/moncall M50); ndmonlib fixed to match (BUGS.md M23)"
+  - date: '2026-11-30'
+    field: "calling.nd100.measured, calling.nd500.measured"
+    old: "(nd100: the MONP5 entry only; nd500: none)"
+    new: "the answers of nd-lang tests/moncall M50"
+    why: "measured on lane 2, twice on two boots, both CPUs"
   - date: '2026-11-30'
     field: calling
     old: (none)

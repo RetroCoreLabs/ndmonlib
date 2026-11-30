@@ -74,16 +74,12 @@ MonResult mon_50B_OpenFile(MonContext* ctx) {
     mon_log(MON_LOG_DEBUG, MON_ID_50B ": IN: FileNo=%d, AccessCode=%o, FileName='%s', FileType='%s'",
             file_no_input, access_code, filename, filetype);
 
-    /* Validate access code */
-    if (access_code > 9) {
-        mon_log(MON_LOG_WARN, MON_ID_50B ": Invalid access code %o", access_code);
-        mon_set_error(ctx, MON_ERR_NO_SUCH_ACCESS_CODE);  /* 104B No such access code */
-        return MON_ERROR;
-    }
-
-    /* Open file via file table API
-     * Per MASTER reference: If FileNo is 0, allocate new; otherwise use specified number */
-    int file_number = mon_file_open_ex(filename, filetype, (uint8_t)access_code, file_no_input);
+    /* The access code is checked by mon_file_open_ex after the name is looked up, the
+     * order SINTRAN III gives an ND-500 program (BUGS.md M23); a code above 255 is passed
+     * as 255 so that no large code wraps round to a valid one in the uint8_t. */
+    int file_number = mon_file_open_ex(filename, filetype,
+                                       (uint8_t)(access_code > 255u ? 255u : access_code),
+                                       file_no_input);
 
     if (file_number < 0) {
         /* Only show filetype if filename doesn't already have extension */
@@ -119,6 +115,8 @@ MonResult mon_50B_OpenFile(MonContext* ctx) {
             case -54: mon_set_error(ctx, MON_ERR_FILE_ALREADY_OPEN); break;     /* 105B File already open */
             case -55: mon_set_error(ctx, MON_ERR_TOO_MANY_MASS_STORAGE); break; /* 121B Attempt to open too many mass storage files */
             case -62: mon_set_error(ctx, MON_ERR_FILE_ALREADY_EXISTS); break;   /* 076B File already exists */
+            case -68: mon_set_error(ctx, MON_ERR_NO_SUCH_ACCESS_CODE); break;   /* 104B No such access code (BUGS.md M23) */
+            case -78: mon_set_error(ctx, MON_ERR_OPEN_FOR_WRITE_BY_YOU); break; /* 116B File already opened for write by you (BUGS.md M23) */
             default:
                 mon_log(MON_LOG_WARN, MON_ID_50B
                         ": unmapped open error %d - reporting 056B, which is probably wrong."
