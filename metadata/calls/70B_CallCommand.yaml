@@ -22,8 +22,6 @@ notes:
     (ND-860230-7A-EN SINTRAN III - Release Information - M-Version.md:1085).
 - >-
     Measured, probe MC31 (lane 2): 70B with 'CREATE-FILE M8X:DATA,0' and an apostrophe took no error return, and a 50B open of M8X:DATA right after succeeded (file 66; before the call the open gave 56B, 46). With the name in quotes, "M8X:DATA", SINTRAN III printed ILLEGAL CHARACTER IN PARAMETER, took no error return and made no file (probe MC30). ndmonlib still has a stub (registered not implemented): the library has no SINTRAN command processor.
-- >-
-    Measured, probes MC41 to MC44 (lane 2, nd-lang docs/measurements/moncalls-m10-2026-11-30.md): CREATE-FILE M41A:DATA,0 made the file (0 pages) and printed nothing; CREATE-FILE M41B:DATA,3 made a file of 3 pages; CREATE-FILE M41C,0 made M41C:DATA (type DATA by default); the abbreviation CRE-FI M41D:DATA,0 worked; a second CREATE-FILE of the same file printed FILE ALREADY EXISTS; CREATE-FILE M44A:DATA,X printed NOT DECIMAL NUMBER; a name in quotes printed ILLEGAL CHARACTER IN PARAMETER. Each message came after an empty line. None of these took the error return, and the program went on each time (the manual says the program terminates on an error; it did not). An unknown command, XYZZY-QUUX 1, took the error return with 174B and printed nothing (MC43). ndmonlib carries out CREATE-FILE in these measured forms (mon_command.h) through a runner the frontend registers (mon_set_call_command; nd500x and the nd-lang host runtime both register one); every other command or form stops the program by name.
 see_also:
 - ExecuteCommand
 - SetCommandBuffer. ExecuteCommand does not terminate the program if an error occurs
@@ -100,6 +98,68 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: verified
+  nd500x_handler: ndmonlib src/handlers/mon_70B_CallCommand.c, src/support/mon_command.c
+  last_updated: '2026-11-30'
+  note: >-
+    ndmonlib hands the command text to the runner the frontend registers (mon_set_call_command);
+    nd500x (shell_call_command) and the nd-lang host runtime (host_call_command) both run
+    mon_command_run, which carries out CREATE-FILE in the measured forms below. Every other
+    command, and every CREATE-FILE form not listed, stops the program by name. No carve folder
+    exists for 70B in mon-analysis (L-VSX-500); the 122B-ReserveResource carve notes (README line
+    81, INFERRED) that the RESRV worker re-issues MON 70B for delimited fields.
+  observed_calls:
+    - caller: 'PLANC-500 probe MC41 (nd-lang), lane 2: SINTRAN III VSX/500 L on nd100x + emulated ND-5000'
+      params:
+        Command: "'CREATE-FILE M41A:DATA,0'' / 'CREATE-FILE M41B:DATA,3'' / 'CREATE-FILE M41C,0'' / 'CRE-FI M41D:DATA,0''"
+      expectation: >-
+        Each made the file and printed nothing; no error return. M41C,0 made M41C:DATA (type DATA
+        by default); ,3 made a file of 3 pages, all others 0 pages, all 0 bytes (ndtool -t).
+    - caller: 'probe MC41, the same CREATE-FILE twice'
+      params:
+        Command: "'CREATE-FILE M41E:DATA,0''"
+      expectation: 'Second call: an empty line, then FILE ALREADY EXISTS; no error return; the program went on.'
+    - caller: 'probes MC42 and MC30'
+      params:
+        Command: "'CREATE-FILE \"M42A:DATA\",0''"
+      expectation: 'An empty line, then ILLEGAL CHARACTER IN PARAMETER; no file; no error return.'
+    - caller: 'probe MC44'
+      params:
+        Command: "'CREATE-FILE M44A:DATA,X''"
+      expectation: 'An empty line, then NOT DECIMAL NUMBER; no file; no error return.'
+    - caller: 'probe MC43'
+      params:
+        Command: "'XYZZY-QUUX 1''"
+      expectation: 'Error return, ERRCODE 124 (174B), nothing printed; the program went on.'
+  parameter_notes:
+    - name: Command
+      note: >-
+        From PLANC-500 a BYTES literal ending in an apostrophe; #MON_P passes a [count:4][address:4]
+        descriptor. The text ends at the apostrophe.
+      verified: true
+  return_contract:
+    success: >-
+      K cleared, also for FILE ALREADY EXISTS, ILLEGAL CHARACTER IN PARAMETER and NOT DECIMAL
+      NUMBER (the message is printed; MC41, MC42, MC44).
+    errors:
+      - code: 124
+        octal: 174B
+        meaning: 'An unknown command (MC43). Not copied by ndmonlib: it stops by name instead.'
+  discrepancies:
+    - was: 'Manual description: "The program terminates if an error occurs in the command."'
+      is: >-
+        For FILE ALREADY EXISTS, ILLEGAL CHARACTER IN PARAMETER, NOT DECIMAL NUMBER and an unknown
+        command the program did not terminate.
+      evidence: 'Probes MC41 to MC44, nd-lang docs/measurements/moncalls-m10-2026-11-30.md section 1'
+  unverified:
+    - 'Other commands, a (USER) prefix, a missing page count, lower case, other abbreviations: not measured.'
+    - 'Whether other command errors terminate the program: not measured.'
+  sources:
+    - doc: 'nd-lang docs/measurements/moncalls-m10-2026-11-30.md'
+      note: 'probes MC41 to MC44'
+    - doc: 'nd-lang docs/measurements/moncalls-m8-2026-11-30.md'
+      note: 'probes MC30, MC31'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -110,8 +170,8 @@ changes:
     why: >-
       Measured on lane 2 (probes MC30, MC31). ndmonlib not changed: still a stub, refused. Probes MC30, MC31 and the nd500x trace (nd-lang docs/measurements/moncalls-m8-2026-11-30.md).
   - date: '2026-11-30'
-    field: notes
-    old: (the notes before it stay; the one that says ndmonlib has a stub is now out of date)
+    field: emulation
+    old: (no such entry)
     new: >-
       Measured, probes MC41 to MC44 (lane 2, nd-lang docs/measurements/moncalls-m10-2026-11-30.md): CREATE-FILE M41A:DATA,0 made the file (0 pages) and printed nothing; CREATE-FILE M41B:DATA,3 made a file of 3 pages; CREATE-FILE M41C,0 made M41C:DATA (type DATA by default); the abbreviation CRE-FI M41D:DATA,0 worked; a second CREATE-FILE of the same file printed FILE ALREADY EXISTS; CREATE-FILE M44A:DATA,X printed NOT DECIMAL NUMBER; a name in quotes printed ILLEGAL CHARACTER IN PARAMETER. Each message came after an empty line. None of these took the error return, and the program went on each time (the manual says the program terminates on an error; it did not). An unknown command, XYZZY-QUUX 1, took the error return with 174B and printed nothing (MC43). ndmonlib carries out CREATE-FILE in these measured forms (mon_command.h) through a runner the frontend registers (mon_set_call_command; nd500x and the nd-lang host runtime both register one); every other command or form stops the program by name.
     why: >-
