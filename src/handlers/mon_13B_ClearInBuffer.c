@@ -13,9 +13,18 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 
+/* The ND-500 entry the registry calls: the generated fetch (fewer than 1 argument is 157B), the
+ * work below, the generated return. The ND-100 entry mon_nd100_13B takes T; anything but 1 gives
+ * 002B Bad file number there before the work part runs, as SINTRAN III gave for 0, 777B and 100B
+ * (nd-lang probe MONPH). Both come from the calling: block of 13B_ClearInBuffer.yaml. */
 MonResult mon_13B_ClearInBuffer(MonContext* ctx) {
+    return mon_nd500_13B(ctx);
+}
+
+MonResult mon_work_13B_ClearInBuffer(MonContext* ctx, MonArgs_13B* a) {
     /* CIBUF throws away the unread, typed-ahead input of a terminal. Measured under
      * SINTRAN III VSX/500 L on nd100x with its ND-5000 (nd-lang probe MC26,
      * docs/measurements/moncalls-lane2-break-2026-11-30.md): after
@@ -23,16 +32,7 @@ MonResult mon_13B_ClearInBuffer(MonContext* ctx) {
      * buffer every time. So the keys typed ahead are dropped. Only the own terminal
      * (0 or 1) was measured; any other device is refused by name. Not measured: 13B
      * when the input comes from a MODE file; here such input is kept (below). */
-    if (ctx->arg_count < 1) {
-        mon_log(MON_LOG_WARN, MON_ID_13B ": Missing parameters (need 1, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
-
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
-
-    uint32_t device_no = mon_read_param_word(ctx, 0);
+    uint32_t device_no = a->DeviceNumber;
     if (device_no > 1) {
         static char why[96];
         snprintf(why, sizeof why,

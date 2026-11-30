@@ -1398,6 +1398,22 @@ static void test_executioninfo_143B_user_index_M8(void) {
                   c.x == 11u,
               "ND-100 143B: A 0, T 1, D 1, X the index, back at P+1");
     }
+    {
+        /* 13B from an ND-100 program (nd-lang probe MONPH): T 1 skips; 0, 777B, 100B give 002B */
+        static const struct { uint16_t t; int ok; } k13[] = { {1, 1}, {0, 0}, {0777, 0}, {0100, 0} };
+        for (size_t k = 0; k < sizeof k13 / sizeof k13[0]; k++) {
+            MonNd100 c;
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.t = k13[k].t; c.d = 02222; c.x = 04444;
+            init_ctx(&ctx);
+            ctx.mon_number = 013;
+            const MonResult r = mon_nd100_dispatch(&ctx, &c);
+            check(k13[k].ok ? (r == MON_SUCCESS && c.skip == 1)
+                            : (r == MON_ERROR && c.skip == 0 && c.a == 02),
+                  "ND-100 13B: T 1 skip; T 0, 777B, 100B 002B at P+1 (MONPH 01 to 04)");
+            check(c.d == 02222 && c.x == 04444 && c.t == k13[k].t, "ND-100 13B: D, T, X as loaded (MONPH)");
+        }
+    }
 
     mon_config_set_current_user("NOBODY");
     init_ctx(&ctx);
