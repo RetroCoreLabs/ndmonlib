@@ -28,6 +28,7 @@
 
 #include "mon.h"
 #include "mon_log.h"
+#include "mon_config.h"
 
 /* Default execution environment settings.
  *
@@ -53,23 +54,33 @@
 #define DEFAULT_EXEC_MODE       0       /* Interactive program (0=interactive, 3=RT) */
 #define DEFAULT_INPUT_DEV       1       /* Terminal (interactive command input) */
 #define DEFAULT_OUTPUT_DEV      1       /* Output device 1 (terminal) */
-#define DEFAULT_DIRECTORY_INDEX 1       /* Default directory */
-#define DEFAULT_USER_INDEX      1       /* Default user (SYSTEM or RT) */
 
+/* The owner's directory index and user index: SINTRAN III gives the ones in the user's
+ * entry in the user file (measured on lane 2 - SINTRAN III VSX/500 L under nd100x with
+ * its ND-5000 - with PLANC-500 through #MON_P: SYSTEM 0 1 1 0, probe MC25; LANE2, slot
+ * [011], 0 1 1 9, probe MC29; M8C, slot [013], 0 1 1 11, probe MC31; nd-lang
+ * docs/measurements/moncalls-m8-2026-11-30.md). The host tree has no user file, so the
+ * indexes come from USER-INDEXES.TXT in the SINTRAN root (mon_config_get_user_index).
+ * This handler gave 401B (directory 1, user 1) for every user until 2026-11-30, a
+ * number nothing measured (BUGS.md M8). A user the list does not name stops the call by
+ * name: there is no index to give that SINTRAN would give. */
 MonResult mon_143B_ExecutionInfo(MonContext* ctx) {
-    uint32_t exec_mode;
-    uint32_t input_dev;
-    uint32_t output_dev;
+    uint32_t exec_mode = DEFAULT_EXEC_MODE;
+    uint32_t input_dev = DEFAULT_INPUT_DEV;
+    uint32_t output_dev = DEFAULT_OUTPUT_DEV;
     uint32_t user_index;
+    unsigned dir_idx = 0, usr_idx = 0;
+    const char* user = mon_config_get_current_user();
 
-    /* Set up execution environment values
-     * For the emulator, we simulate an interactive program environment.
-     * This allows programs to read from the command buffer via InByte(0).
-     */
-    exec_mode = DEFAULT_EXEC_MODE;          /* Interactive program */
-    input_dev = DEFAULT_INPUT_DEV;          /* Input device 0 */
-    output_dev = DEFAULT_OUTPUT_DEV;        /* Output device 1 */
-    user_index = (DEFAULT_DIRECTORY_INDEX << 8) | DEFAULT_USER_INDEX;
+    if (!mon_config_get_user_index(user, &dir_idx, &usr_idx)) {
+        mon_log(MON_LOG_WARN, MON_ID_143B ": user %s has no index in %s/USER-INDEXES.TXT",
+                user, mon_config_get_sintran_root());
+        mon_request_halt(ctx, "ExecutionInfo (143B): the current user has no directory and "
+                              "user index in USER-INDEXES.TXT of the SINTRAN root, so the "
+                              "index SINTRAN III would give is not known");
+        return MON_ERROR;
+    }
+    user_index = ((uint32_t)dir_idx << 8) | (uint32_t)usr_idx;
 
     /* Write output parameters as 32-bit words (ND-500 INTEGER = W) */
     if (ctx->arg_count >= 1) {
@@ -85,13 +96,10 @@ MonResult mon_143B_ExecutionInfo(MonContext* ctx) {
         mon_write_param_word(ctx, 3, user_index);
     }
 
-    /* Log the result */
     mon_log(MON_LOG_INFO, MON_ID_143B ": IN: (none)");
-    mon_log(MON_LOG_INFO, MON_ID_143B ": OUT: mode=%o, input=%o, output=%o, user_idx=%o",
-            exec_mode, input_dev, output_dev, user_index);
+    mon_log(MON_LOG_INFO, MON_ID_143B ": OUT: mode=%o, input=%o, output=%o, user_idx=%o (user %s)",
+            exec_mode, input_dev, output_dev, user_index, user);
 
-    /* Set success (K=0) */
     mon_set_success(ctx);
-
     return MON_SUCCESS;
 }

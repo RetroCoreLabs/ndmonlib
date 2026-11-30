@@ -784,6 +784,163 @@ static void test_basictime_11B_clock(void) {
     check(d >= 14u && d <= 30u, "11B: 0.3 s later it moved by about 15 units");
 }
 
+/* M8: 143B ExecutionInfo gives the owner's directory and user index from
+ * USER-INDEXES.TXT in the root, as SINTRAN III gives the ones of the user file
+ * (probe MC31: M8C, slot [013] -> 0 1 1 11); no list entry stops the call by name. */
+static void test_executioninfo_143B_user_index_M8(void) {
+    MonContext ctx;
+    char path[1024];
+    FILE* f;
+    printf("== M8: 143B ExecutionInfo, the user index of the user file ==\n");
+    snprintf(path, sizeof path, "%s/USER-INDEXES.TXT", root);
+    unlink(path);
+    init_ctx(&ctx);
+    memset(mock_mem, 0x23, sizeof(mock_mem));
+    ctx.arg_count = 4;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.arg_addresses[2] = 0x308;
+    ctx.arg_addresses[3] = 0x30C;
+    ctx.mon_number = 99u;                       /* 143B */
+    (void)mon_dispatch(&ctx);
+    check(ctx.halt_requested || ctx.break_requested, "143B: no list -> stopped by name");
+    check(mock_mem[0x300] == 0x23, "143B: no list -> nothing written");
+
+    f = fopen(path, "w");
+    if (!f) { check(0, "the list can be made"); return; }
+    fputs("# name directory user\nSYSTEM 0 0\nLANE2 0 11B\nTESTUSER 0 13B   # M8C of MC31\n", f);
+    fclose(f);
+    init_ctx(&ctx);
+    memset(mock_mem, 0x23, sizeof(mock_mem));
+    ctx.arg_count = 4;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.arg_addresses[2] = 0x308;
+    ctx.arg_addresses[3] = 0x30C;
+    ctx.mon_number = 99u;
+    check(mon_dispatch(&ctx) == MON_SUCCESS, "143B: listed user -> success");
+    check(mock_read_word(NULL, 0x300) == 0u && mock_read_word(NULL, 0x304) == 1u &&
+          mock_read_word(NULL, 0x308) == 1u && mock_read_word(NULL, 0x30C) == 11u,
+          "143B: 0 1 1 11, as SINTRAN III for M8C");
+
+    mon_config_set_current_user("NOBODY");
+    init_ctx(&ctx);
+    ctx.arg_count = 4;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.arg_addresses[2] = 0x308;
+    ctx.arg_addresses[3] = 0x30C;
+    ctx.mon_number = 99u;
+    (void)mon_dispatch(&ctx);
+    check(ctx.halt_requested || ctx.break_requested, "143B: a user not in the list -> stopped");
+    mon_config_set_current_user("TESTUSER");
+    unlink(path);
+}
+
+/* M8: 144B DeviceFunction on a disk file gives 174B for every function, as SINTRAN III
+ * (probe MC31), and writes nothing; 327B functions 1, 2 and 4 as measured; 100B 1013B. */
+static void test_devicefunction_144B_fsmty_327B_100B_M8(void) {
+    static const uint32_t funcs[4] = { 0u, 1u, 11u, 16u };   /* 0, 1, 13B, 20B */
+    MonContext ctx;
+    uint32_t fno;
+    char path[1024];
+    FILE* f;
+    int k;
+    printf("== M8: 144B on a disk file, 327B functions 1 2 4, 100B ==\n");
+    host_path_of(path, sizeof(path), "M8D.DATA");
+    f = fopen(path, "wb");
+    if (!f) { check(0, "the test file can be made"); return; }
+    for (k = 0; k < 8192; k++) fputc((k * 7 + k / 256) & 0xFF, f);
+    fclose(f);
+    if (call_open(&ctx, 0, ACCESS_SEQ_READ, "M8D", "DATA") != MON_SUCCESS) {
+        check(0, "the file opens");
+        unlink(path);
+        return;
+    }
+    fno = mock_read_word(NULL, 0x100);
+    for (k = 0; k < 4; k++) {
+        init_ctx(&ctx);
+        memset(&mock_mem[0x800], 35, 1024);
+        mock_write_word(NULL, 0x300, funcs[k]);
+        mock_write_word(NULL, 0x308, fno);
+        mock_write_word(NULL, 0x30C, 4096u);
+        mock_write_word(NULL, 0x310, 3u);
+        ctx.arg_count = 5;
+        ctx.arg_addresses[0] = 0x300;
+        ctx.arg_addresses[1] = 0x800;
+        ctx.arg_addresses[2] = 0x308;
+        ctx.arg_addresses[3] = 0x30C;
+        ctx.arg_addresses[4] = 0x310;
+        ctx.mon_number = 100u;                  /* 144B */
+        check(mon_dispatch(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER &&
+              !ctx.halt_requested, "144B on a disk file: 174B");
+        check(mock_mem[0x800] == 35 && mock_mem[0x800 + 1023] == 35, "144B: buffer not written");
+    }
+
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 1u);
+    mock_write_word(NULL, 0x304, fno);
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.mon_number = 215u;                      /* 327B */
+    check(mon_dispatch(&ctx) == MON_SUCCESS, "327B function 1 on an open disk file: success");
+
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 2u);
+    mock_write_word(NULL, 0x304, 1u);
+    mock_write_word(NULL, 0x308, (uint32_t)-7);
+    ctx.arg_count = 3;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.arg_addresses[2] = 0x308;
+    ctx.mon_number = 215u;
+    check(mon_dispatch(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_NOT_MASS_STORAGE,
+          "327B function 2 on the terminal: 133B");
+
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x304, fno);
+    ctx.mon_number = 215u;
+    ctx.arg_count = 3;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.arg_addresses[2] = 0x308;
+    (void)mon_dispatch(&ctx);
+    check(ctx.halt_requested || ctx.break_requested, "327B function 2 on a disk file: stopped");
+
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 4u);
+    ctx.mon_number = 215u;
+    ctx.arg_count = 5;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.arg_addresses[2] = 0x308;
+    ctx.arg_addresses[3] = 0x30C;
+    ctx.arg_addresses[4] = 0x310;
+    (void)mon_dispatch(&ctx);
+    check(ctx.halt_requested || ctx.break_requested, "327B function 4: stopped by name");
+
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 6u);
+    ctx.mon_number = 215u;
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    (void)mon_dispatch(&ctx);
+    check(ctx.halt_requested || ctx.break_requested, "327B function 6: stopped by name");
+
+    mon_file_close((int)fno);
+    unlink(path);
+
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 0u);
+    ctx.arg_count = 1;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.mon_number = 64u;                       /* 100B */
+    check(mon_dispatch(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_ND500_ILLEGAL_MON_CALL,
+          "100B from the ND-500: 1013B");
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -809,6 +966,8 @@ int main(void) {
     test_basictime_11B_clock();
     test_nowait_307B_36B_as_sintran();
     test_fsmty_327B_fn3_full_name();
+    test_executioninfo_143B_user_index_M8();
+    test_devicefunction_144B_fsmty_327B_100B_M8();
 
     teardown();
 

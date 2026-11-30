@@ -11,6 +11,9 @@ description: |-
 
   - The program may be in the execution queue. Then it restarts as soon as it terminates.
   - You can terminate RT programs with StopRTProgram.
+notes:
+- >-
+    Measured, probe MC31 (lane 2): 100B(0) from an ND-500 program run by a terminal user took the error return with 1013B (523, ILLEGAL MONITOR CALL NUMBER). ndmonlib since 2026-11-30 gives 1013B (it is an ND-500 library so far); the ND-100 call is not implemented.
 see_also:
 - StartupTime
 - StartupInterval
@@ -89,3 +92,12 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes (new list)
+    old: (the notes before it stay)
+    new: >-
+      Measured, probe MC31 (lane 2): 100B(0) from an ND-500 program run by a terminal user took the error return with 1013B (523, ILLEGAL MONITOR CALL NUMBER). ndmonlib since 2026-11-30 gives 1013B (it is an ND-500 library so far); the ND-100 call is not implemented.
+    why: >-
+      Measured on lane 2: 1013B from the ND-500 (probe MC31). ndmonlib now gives 1013B; it was a stub. Probes MC30, MC31 and the nd500x trace (nd-lang docs/measurements/moncalls-m8-2026-11-30.md).

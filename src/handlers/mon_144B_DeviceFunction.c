@@ -40,76 +40,23 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-/* Function codes (octal in the manual, written here as C literals). */
-#define MAGTP_FUNC_READ_RECORD   0    /* 0B  */
-#define MAGTP_FUNC_WRITE_RECORD  1    /* 1B  */
-#define MAGTP_FUNC_READ_STATUS   16   /* 20B */
-#define MAGTP_FUNC_READ_LAST_ST  20   /* 24B */
-
 /*
- * Function 0B - Read-Record.
+ * What SINTRAN III does, measured on lane 2 (SINTRAN III VSX/500 L under nd100x with its
+ * ND-5000; PLANC-500 through #MON_P; nd-lang probe MC31,
+ * docs/measurements/moncalls-m8-2026-11-30.md): on a disk file opened with 50B access 0
+ * (file number 65), MAGTP with function 0 (parameters 16,0 / 4096,3 / 1440,0 / 1440,2),
+ * 13B, 20B and 1 took the error return with error 174B (124, Illegal parameter) and wrote
+ * nothing into the buffer. A disk file is not a device this call works on.
  *
- * The ND linker uses this to load its DDB tables: it OPENs 'DDBTABLES-G':VTM,
- * SETBTs the byte pointer to 0, then issues MAGTP(0, buffer, <that file>, ...)
- * and immediately requires the first word of the buffer to be 1
- * (0xB004AFB8: "w comp2 r.0x0,$0x1", else error 0x106A). The real
- * DDBTABLES-G06:VTM begins with 0x00000001 and carries 0x40-byte records at
- * +0x78, which is exactly where the linker indexes - so the file image maps
- * directly onto the buffer.
+ * Until 2026-11-30 this handler read the file into the buffer for function 0 and gave
+ * success for every other function (BUGS.md M8): neither is what SINTRAN III does. The
+ * ND Linker B01 makes the call on DDBTABLES-G06:VTM (open-file number 101B) and links
+ * under SINTRAN III all the same, so it does not need the read (checked under nd500x:
+ * docs/measurements/moncalls-m8-2026-11-30.md).
+ *
+ * A device that is not a disk file (tape, floppy, plotter, streamer) was not measured:
+ * those calls stop by name.
  */
-static MonResult magtp_read_record(MonContext* ctx, uint32_t device_no,
-                                   uint32_t buffer_addr, uint32_t num_bytes) {
-    OpenFileEntry* entry = mon_file_table_get((int)device_no);
-    if (!entry || !entry->host_file) {
-        mon_log(MON_LOG_WARN, "MON 144B MAGTP: Read-Record on device %o which is not an open file",
-                device_no);
-        mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B */
-        return MON_ERROR;
-    }
-
-    if (num_bytes == 0) {
-        mon_set_success(ctx);
-        return MON_SUCCESS;
-    }
-
-    /* Resume at the position the caller established (the linker sets it with
-     * 74B SETBT before calling), matching how 117B RFILE streams. */
-    if (fseek(entry->host_file, (long)entry->current_position, SEEK_SET) != 0) {
-        mon_log(MON_LOG_WARN, "MON 144B MAGTP: Seek to %o failed on device %o",
-                entry->current_position, device_no);
-        mon_set_error(ctx, MON_ERR_END_OF_FILE);  /* 003B */
-        return MON_ERROR;
-    }
-
-    uint8_t* buffer = (uint8_t*)malloc(num_bytes);
-    if (!buffer) {
-        mon_set_error(ctx, MON_ERR_NO_BUFFER_SPACE);  /* 131B */
-        return MON_ERROR;
-    }
-
-    size_t bytes_read = fread(buffer, 1, num_bytes, entry->host_file);
-    if (bytes_read == 0 && ferror(entry->host_file)) {
-        mon_log(MON_LOG_WARN, "MON 144B MAGTP: Read error on device %o", device_no);
-        clearerr(entry->host_file);
-        free(buffer);
-        mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);  /* 141B */
-        return MON_ERROR;
-    }
-
-    for (size_t i = 0; i < bytes_read; i++)
-        ctx->write_byte(ctx->cpu, buffer_addr + (uint32_t)i, buffer[i]);
-
-    entry->current_position = (uint32_t)ftell(entry->host_file);
-    free(buffer);
-
-    mon_log(MON_LOG_DEBUG,
-            "MON 144B MAGTP: Read-Record %zu bytes from device %o into 0x%08X, pos=%o",
-            bytes_read, device_no, buffer_addr, entry->current_position);
-
-    mon_set_success(ctx);
-    return MON_SUCCESS;
-}
-
 MonResult mon_144B_DeviceFunction(MonContext* ctx) {
     if (ctx->arg_count < 5) {
         mon_log(MON_LOG_WARN, "MON 144B MAGTP: Missing parameters (need 5, got %u)", ctx->arg_count);
@@ -132,27 +79,15 @@ MonResult mon_144B_DeviceFunction(MonContext* ctx) {
             "MON 144B MAGTP: IN: Func=%o, BuffAddr=0x%08X, DeviceNo=%o, Param1=%o, Param2=%o",
             func, buffer_addr, device_no, device_prm1, device_prm2);
 
-    switch (func) {
-    case MAGTP_FUNC_READ_RECORD:
-        /* UNVERIFIED: which parameter carries the transfer size. Table 9.1 lists
-         * param2 as "octal no. of words", but the linker passes param1=4096 and
-         * param2=3, and 4096 is the only value that can span the table it then
-         * indexes (count at +0x0, 0x40-byte records from +0x78). The manual's
-         * "following pages" that would settle the ND-500 parameter convention
-         * are not in the scanned set. Treating param1 as a BYTE count is
-         * therefore INFERRED - it is what the linker's own usage demands, not
-         * something read from a manual. Revisit if another caller disagrees. */
-        return magtp_read_record(ctx, device_no, buffer_addr, device_prm1);
-
-    default:
-        /* Every other function code is a real device operation (tape motion,
-         * formatting, hardware status) against hardware we do not emulate.
-         * Returning benign SUCCESS keeps callers moving; it is NOT correct, and
-         * the true return convention (status word / IO buffer format) is
-         * UNVERIFIED. Do not port as final. */
-        mon_log(MON_LOG_WARN, "MON 144B MAGTP: Function %o not implemented - returning benign SUCCESS",
-                func);
-        mon_set_success(ctx);
-        return MON_SUCCESS;
+    OpenFileEntry* entry = mon_file_table_get((int)device_no);
+    if (entry && entry->host_file) {
+        mon_log(MON_LOG_DEBUG, "MON 144B MAGTP: device %o is a disk file -> 174B, as SINTRAN III",
+                device_no);
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B */
+        return MON_ERROR;
     }
+
+    mon_request_halt(ctx, "DeviceFunction (144B): only a disk file was measured under "
+                          "SINTRAN III (error 174B); this device is not one");
+    return MON_ERROR;
 }

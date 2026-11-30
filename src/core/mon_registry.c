@@ -266,7 +266,7 @@ void mon_register_all_handlers(void) {
         "Starts an RT program. The program is moved to the execution queue. It is executed according to its p",  /* Description */
         "[I] RTProgram (INTEGER): Address of RT description. Use 0 for your own RT description address.",  /* Parameter details */
         mon_100B_StartRTProgram,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_VALIDATED,      /* Status: 1013B from the ND-500, as SINTRAN III (probe MC31) */
         1             /* Param count */
     );
     mon_register_ex(
@@ -704,7 +704,7 @@ void mon_register_all_handlers(void) {
         "Performs various operations on floppy disks, magnetic tapes, Versatec plotters, and SCSI streamers.\n",  /* Description */
         "[I] FunctionCode (INTEGER2): Function code. See the following pages.\\n[IO] Buffer (INTEGER2[1024]): Buffer used for data transfer to and from the device.\\n[I] DeviceNo (INTEGER2): Logical device number (or open-file number). See appendix B.\\n[I] DeviceParam1 (INTEGER2): First device dependent parameter. See the following pages.\\n[I] DeviceParam2 (INTEGER2): Second device dependent parameter. See the following pages.",  /* Parameter details */
         mon_144B_DeviceFunction,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status: Phase-2 provisional benign-success stub (linker startup) */
+        MON_STATUS_VALIDATED,    /* Status: 174B on a disk file as SINTRAN III (probe MC31); other devices stop by name */
         5             /* Param count */
     );
     mon_register_ex(
@@ -2421,7 +2421,7 @@ void mon_register_all_handlers(void) {
         "User Environment login. Non-load-bearing in the ND-500 tools (callers discard the result); benign success stub.",
         "[I] Param (INTEGER): single word, meaning UNVERIFIED (result discarded by callers).",
         mon_320B_UELogin,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_NOT_IMPLEMENTED,    /* Status: was a success stub; not measured (BUGS.md M8) */
         1             /* Param count */
     );
     mon_register_ex(

@@ -97,15 +97,32 @@ Still open:
   measured. nd500x's MODE console has no `peek_waiting`, so 313B and 66B are refused while
   a MODE file runs there.
 
-## M8 - answers that are still made up, in calls the ND compiler and linker use
+## M8 - made-up answers in calls the ND compiler and linker use (fixed 2026-11-30, two parts open)
 
-Measured on SINTRAN III but not changed in this library, because PLANC-500 G and LINKER-B01
-call them (a refusal would stop every compile and link under nd500x) and the right answer
-needs data the library does not have (nd-lang `docs/measurements/moncalls-m7-122b-214b-2026-11-30.md` section 4):
+Measured under SINTRAN III (nd-lang probes MC30 and MC31, nd-lang
+`docs/measurements/moncalls-m8-2026-11-30.md`) and traced under nd500x (which function numbers
+the ND tools really call). What the library does now:
 
-- 143B ExecutionInfo: the user index is 401B for every user; SINTRAN III gave 0 for SYSTEM
-  (probe MC25) and 9 for user LANE2 (probe MC29). Mode 0 and devices 1, 1 are right for an
-  interactive program.
-- 144B DeviceFunction and 327B FileSystemFunction answer success for function numbers they
-  do not carry out (327B function 3 is measured and right). Not measured.
-- 320B UELogin: registered validated, a stub. Not measured.
+- 143B ExecutionInfo: the directory and user index of the current user, from
+  `USER-INDEXES.TXT` in the SINTRAN root (`mon_config_get_user_index`). SINTRAN III gives the
+  slot of the user entry: SYSTEM 0 (MC25), LANE2 in slot 11B 9 (MC29), M8C in slot 13B 11
+  (MC31), directory index 0 each time. A user the list does not name stops the call by name.
+  It gave 401B for every user.
+- 144B DeviceFunction: 174B on a disk file for every function, as SINTRAN III gave for
+  functions 0, 1, 13B and 20B (MC31); any other device stops by name. It read the file into the
+  buffer for function 0 and gave success for every other function. The only call the ND tools
+  make is function 0 on DDBTABLES-G06:VTM (LINKER-B01, LED, CONVERT-DOM).
+- 327B FileSystemFunction: function 1 success on an open disk file, function 2 133B on the
+  terminal, function 3 as before (MC23); function 2 on a disk file, function 4 and functions 5 to
+  13B stop by name. They gave success without doing anything.
+- 100B StartRTProgram: 1013B from the ND-500, as SINTRAN III (MC31). It was a stub.
+- 320B UELogin: registered not implemented. It was a success stub registered validated.
+
+Still open:
+
+- 320B was not measured: PLANC-500's #MON_P answers -2 for it before SINTRAN is reached (MC31),
+  and no traced tool run made the call. Measuring it needs a program that makes the call
+  without #MON_P (ND-500 assembly or a CALLG from another language).
+- 327B function 2 on a disk file: SINTRAN III gave no error return, and the parameter passed
+  through #MON_P was not changed. Where the block size goes is not known.
+- 327B function 4: five parameters gave 1015B; the form SINTRAN III takes was not found.

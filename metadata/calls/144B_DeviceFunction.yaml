@@ -12,6 +12,9 @@ description: 'Performs various operations on floppy disks, magnetic tapes, Versa
   dependent parameters are dummies.
 
   - If the function code is in the range 20B to 24B, except 23B, the hardware status is returned.'
+notes:
+- >-
+    Measured, probe MC31 (lane 2): on a disk file opened with 50B access 0 (file 65), functions 0 (parameters 16,0 / 4096,3 / 1440,0 / 1440,2), 13B, 20B and 1 all took the error return with 174B (124, Illegal parameter) and wrote nothing into the buffer. Traced under nd500x (2026-11-30): the only function the ND tools call is 0, from LINKER-B01 (and LED-NEW, LED-FORTRAN-A01, CONVERT-DOM-A03) on DDBTABLES-G06:VTM, open-file 101B. ndmonlib since 2026-11-30 gives 174B on a disk file and stops by name on any other device; before it read the file into the buffer for function 0 and gave success for every other function (BUGS.md M8).
 see_also:
 - DeviceControl
 - '@DEVICE-FUNCTION'
@@ -329,3 +332,12 @@ emulation:
       note: 'The function-code table. Concluded on page 233 (codes 20-24).'
     - doc: nd500x/docs/HANDOFF_CSHARP_STRING_WRITE_MMU.md
       note: 'Section 7 item 3 - full port notes for the C# side.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes (new list)
+    old: (the notes before it stay)
+    new: >-
+      Measured, probe MC31 (lane 2): on a disk file opened with 50B access 0 (file 65), functions 0 (parameters 16,0 / 4096,3 / 1440,0 / 1440,2), 13B, 20B and 1 all took the error return with 174B (124, Illegal parameter) and wrote nothing into the buffer. Traced under nd500x (2026-11-30): the only function the ND tools call is 0, from LINKER-B01 (and LED-NEW, LED-FORTRAN-A01, CONVERT-DOM-A03) on DDBTABLES-G06:VTM, open-file 101B. ndmonlib since 2026-11-30 gives 174B on a disk file and stops by name on any other device; before it read the file into the buffer for function 0 and gave success for every other function (BUGS.md M8).
+    why: >-
+      Measured on lane 2: 174B for functions 0, 1, 13B and 20B on a disk file (probe MC31). ndmonlib now gives 174B on a disk file and stops by name on other devices; it read the file for function 0 and gave success for the rest. Probes MC30, MC31 and the nd500x trace (nd-lang docs/measurements/moncalls-m8-2026-11-30.md).

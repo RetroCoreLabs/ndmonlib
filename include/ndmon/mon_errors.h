@@ -67,5 +67,6 @@
 /* --- Parameters --------------------------------------------------------- */
 #define MON_ERR_MISSING_PARAMETER    111    /* 157B Missing parameter */
 #define MON_ERR_ILLEGAL_PARAMETER    124    /* 174B Illegal parameter */
+#define MON_ERR_ND500_ILLEGAL_MON_CALL 523  /* 1013B Illegal monitor call number (ND-500 only) */
 
 #endif /* MON_ERRORS_H */

@@ -20,6 +20,8 @@ notes:
     Version history: M-version increased the maximum length of the command buffer
     from 104 characters to 150 characters
     (ND-860230-7A-EN SINTRAN III - Release Information - M-Version.md:1085).
+- >-
+    Measured, probe MC31 (lane 2): 70B with 'CREATE-FILE M8X:DATA,0' and an apostrophe took no error return, and a 50B open of M8X:DATA right after succeeded (file 66; before the call the open gave 56B, 46). With the name in quotes, "M8X:DATA", SINTRAN III printed ILLEGAL CHARACTER IN PARAMETER, took no error return and made no file (probe MC30). ndmonlib still has a stub (registered not implemented): the library has no SINTRAN command processor.
 see_also:
 - ExecuteCommand
 - SetCommandBuffer. ExecuteCommand does not terminate the program if an error occurs
@@ -96,3 +98,12 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (the notes before it stay)
+    new: >-
+      Measured, probe MC31 (lane 2): 70B with 'CREATE-FILE M8X:DATA,0' and an apostrophe took no error return, and a 50B open of M8X:DATA right after succeeded (file 66; before the call the open gave 56B, 46). With the name in quotes, "M8X:DATA", SINTRAN III printed ILLEGAL CHARACTER IN PARAMETER, took no error return and made no file (probe MC30). ndmonlib still has a stub (registered not implemented): the library has no SINTRAN command processor.
+    why: >-
+      Measured on lane 2 (probes MC30, MC31). ndmonlib not changed: still a stub, refused. Probes MC30, MC31 and the nd500x trace (nd-lang docs/measurements/moncalls-m8-2026-11-30.md).

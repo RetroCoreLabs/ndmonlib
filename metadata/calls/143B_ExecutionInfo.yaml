@@ -32,6 +32,8 @@ notes:
     user index 9); for user SYSTEM 0 1 1 0 (probe MC25). ndmonlib gives 0 1 1 401B (257) for every
     user: the user index is not the owner's. Not changed: the ND compiler and linker call 143B, and
     the user index of the emulated users is not known to ndmonlib (BUGS.md M8).
+- >-
+    Measured again, probe MC31 (lane 2, SINTRAN III VSX/500 L on nd100x with its ND-5000): user M8C, added to the pack as slot 13B of the user file (ndtool -u), got 0 1 1 11. With SYSTEM (slot 0, MC25) and LANE2 (slot 11B, MC29) this shows the user index is the slot of the user entry (its byte 37) and the directory index 0 (PACK-ONE). ndmonlib since 2026-11-30 reads both from USER-INDEXES.TXT in the SINTRAN root; a user the list does not name stops the call by name (BUGS.md M8). Before it gave 401B for every user.
 see_also: []
 parameters:
 - name: ExecutionMode
@@ -284,3 +286,10 @@ changes:
       user: the user index is not the owner''s. Not changed: the ND compiler and linker call 143B, and
       the user index of the emulated users is not known to ndmonlib (BUGS.md M8).'
     why: 'Probe MC29 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4).'
+  - date: '2026-11-30'
+    field: notes
+    old: (the notes before it stay)
+    new: >-
+      Measured again, probe MC31 (lane 2, SINTRAN III VSX/500 L on nd100x with its ND-5000): user M8C, added to the pack as slot 13B of the user file (ndtool -u), got 0 1 1 11. With SYSTEM (slot 0, MC25) and LANE2 (slot 11B, MC29) this shows the user index is the slot of the user entry (its byte 37) and the directory index 0 (PACK-ONE). ndmonlib since 2026-11-30 reads both from USER-INDEXES.TXT in the SINTRAN root; a user the list does not name stops the call by name (BUGS.md M8). Before it gave 401B for every user.
+    why: >-
+      Measured on lane 2: 0 1 1 11 for user M8C in slot 13B (probe MC31). ndmonlib now gives the directory and user index from USER-INDEXES.TXT in the SINTRAN root, and stops by name for a user not listed; it gave 401B for every user. Probes MC30, MC31 and the nd500x trace (nd-lang docs/measurements/moncalls-m8-2026-11-30.md).
