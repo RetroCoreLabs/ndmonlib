@@ -14,22 +14,40 @@
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_file_table.h"
+#include "mon_errors.h"
+#include <stdio.h>
 
 /*
- * Implemented against the carved contract (mon-analysis/313B-InBufferState):
- *   r->T (arg0) = logical device number; returns
- *     NoInBuffer   = characters currently held in the terminal input ring
- *     NoUntilBreak = characters before the next break (0 if no break)
- * Here the "terminal input ring" is our queued console input. The ND LINKER
- * calls IBRISZ(device=1, &NoInBuffer) (2-arg form) at startup to poll whether a
- * command is waiting. Report the remaining queued input length so the linker's
- * command reader proceeds instead of blocking. (device/break accounting is
- * modelled, not byte-exact - the worker link is uncarved; refine if needed.)
+ * The counts are the bytes waiting on the console in use, typed and not read yet
+ * (mon_console_count_input: the console's peek_waiting). Before this the handler
+ * counted the library's queued console only, so under nd500x --monitor with
+ * "ABCDEFGHIJ" waiting on standard input it gave 0 and 0 while 21B then read eight
+ * of the bytes (nd-lang probe MCB6, ndmonlib BUGS.md M7). A console that cannot
+ * show its waiting bytes makes the call refused by name.
+ *
+ * Only the own terminal (0 or 1) was measured; any other device is refused by name.
  */
 MonResult mon_313B_InBufferState(MonContext* ctx) {
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
+    uint32_t device_no = ctx->arg_count >= 1 ? mon_read_param_word(ctx, 0) : 1u;
+    if (device_no > 1) {
+        static char why[96];
+        snprintf(why, sizeof why,
+                 "InBufferState (313B) on logical device %oB: only the own terminal is measured",
+                 device_no);
+        mon_request_halt(ctx, why);
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);
+        return MON_ERROR;
+    }
 
-    uint32_t remaining = (uint32_t)mon_get_console_input_remaining();
+    size_t in_buffer = 0, until_break = 0;
+    if (!mon_console_count_input(&in_buffer, &until_break)) {
+        mon_request_halt(ctx, "InBufferState (313B): the console in use cannot show the bytes "
+                              "waiting without reading them (no peek_waiting)");
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);
+        return MON_ERROR;
+    }
+    uint32_t remaining = (uint32_t)in_buffer;
 
     /* The 2-arg form is (DeviceNumber, NoUntilBreak) and NoInBuffer comes back in
      * W1: the manual's ASSEMBLY-500 example is "CALLG InBufferState, 2,
@@ -37,31 +55,26 @@ MonResult mon_313B_InBufferState(MonContext* ctx) {
      * hands over (device, the program's third parameter) and stores W1 into the
      * second. Measured under SINTRAN III VSX/500 L (nd100x with its ND-5000, nd-lang
      * probe MC23, docs/measurements/moncalls-lane2-2026-11-30.md): with "QW" typed
-     * ahead, MONITOR_CALL(313B, 1, n1, n2) gave n1 = 2 and n2 = 1. This handler
-     * wrote NoInBuffer into arg1, so the program's NoUntilBreak got NoInBuffer.
-     * NoUntilBreak per the manual (ND-860228 lines 14054-14056): "Number of bytes
-     * before break (zero if no break character in the buffer)". SINTRAN's 1 for
-     * "QW" (no carriage return) does not fit our break rule (0 until a CR); that
-     * difference is BUGS.md M1 of this repository. */
+     * ahead, MONITOR_CALL(313B, 1, n1, n2) gave n1 = 2 and n2 = 1. NoUntilBreak per
+     * the manual (ND-860228 lines 14054-14056): "Number of bytes before break (zero
+     * if no break character in the buffer)"; it counts through the break character
+     * (probe MC26). */
     if (ctx->arg_count == 2) {
-        mon_write_param_word(ctx, 1, (uint32_t)mon_get_console_input_until_break());
+        mon_write_param_word(ctx, 1, (uint32_t)until_break);
     }
     /* A 3-arg CALLG (DeviceNumber, NoInBuffer, NoUntilBreak) is not in the manual's
      * ND-500 example and was not measured; it keeps the order of the parameter list. */
     if (ctx->arg_count >= 3) {
         mon_write_param_word(ctx, 1, remaining);
-        mon_write_param_word(ctx, 2, (uint32_t)mon_get_console_input_until_break());
+        mon_write_param_word(ctx, 2, (uint32_t)until_break);
     }
 
-    /* Also return the count in W1. The ND LINKER reads its input-buffer length
-     * from W1 after the IBRISZ CALLG (linker-b01.dom 0xB004DA8F -> W1 =: b.68 ->
-     * used as the command-line length). Without this, W1 keeps the leftover
-     * CALLG target address (0xF80000CB) and the linker's command parser walks
-     * off the end and traps. */
+    /* NoInBuffer in W1 (the manual's "W1 := NoOfBytes"). The ND LINKER reads it
+     * from W1 after the IBRISZ CALLG (linker-b01.dom 0xB004DA8F -> W1 =: b.68). */
     ctx->set_error_code(ctx->cpu, (int32_t)remaining);
 
-    mon_log(MON_LOG_DEBUG, MON_ID_313B ": OUT: NoInBuffer=%u (args=%u, W1=%u)",
-            remaining, ctx->arg_count, remaining);
+    mon_log(MON_LOG_DEBUG, MON_ID_313B ": OUT: NoInBuffer=%u NoUntilBreak=%u (args=%u)",
+            remaining, (unsigned)until_break, ctx->arg_count);
 
     mon_set_success(ctx);
     return MON_SUCCESS;

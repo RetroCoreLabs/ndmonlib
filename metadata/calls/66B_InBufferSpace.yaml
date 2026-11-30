@@ -15,6 +15,12 @@ notes:
     (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P:
     MONITOR_CALL(66B, 1, n) gave n 0 with nothing typed, 3 with "QWE" typed ahead (313B gave 3
     as well), and 0 after the three bytes were read with 1B. No error return.
+- >-
+    ndmonlib counts the bytes waiting on the console in use, typed and not read yet, through the
+    console call peek_waiting (the stdio console with a terminal, a pipe or a file; nd500x telnet;
+    the nd-lang host runtime). A console that cannot show them makes the call refused by name.
+    Before, ndmonlib counted only its own test queue and gave 0 under nd500x --monitor with bytes
+    waiting.
 see_also:
 - InBufferState
 - ClearInBuffer
@@ -152,3 +158,16 @@ changes:
       ahead (313B gave 3 as well), and 0 after the three bytes were read with 1B. No error return.'
     why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (nd-lang
       docs/measurements/moncalls-lane2-break-2026-11-30.md): a note with what SINTRAN III answered.'
+  - date: '2026-11-30'
+    field: notes
+    old: (the notes before it stay)
+    new:
+    - 'ndmonlib counts the bytes waiting on the console in use, typed and not read yet, through the
+      console call peek_waiting (the stdio console with a terminal, a pipe or a file; nd500x telnet;
+      the nd-lang host runtime). A console that cannot show them makes the call refused by name.
+      Before, ndmonlib counted only its own test queue and gave 0 under nd500x --monitor with bytes
+      waiting.'
+    why: 'ndmonlib BUGS.md M7 fixed: nd-lang probe MCB6 under nd500x gave 0 with ABCDEFGHIJ waiting,
+      while SINTRAN III gives the bytes waiting (probes MC23, MC26, MC27; nd-lang
+      docs/measurements/moncalls-lane2-2026-11-30.md, moncalls-lane2-break-2026-11-30.md,
+      moncalls-m7-122b-214b-2026-11-30.md).'

@@ -1229,6 +1229,18 @@ static void queued_console_discard_typeahead(void* ctx) {
     g_queued_console.input_count = 0;
 }
 
+/* 313B / 66B on the queued console: the queue stands for bytes typed and not read. */
+static size_t queued_console_peek_waiting(void* ctx, uint8_t* out, size_t max) {
+    (void)ctx;
+    size_t pos = g_queued_console.input_read_pos;
+    size_t n = g_queued_console.input_count;
+    for (size_t i = 0; i < n && i < max; i++) {
+        out[i] = (uint8_t)g_queued_console.input_buffer[pos];
+        pos = (pos + 1) % QUEUED_CONSOLE_MAX;
+    }
+    return n;
+}
+
 /* Static console structure for queued I/O */
 static ConsoleIO g_queued_console_io = {
     .read_char = queued_console_read_char,
@@ -1236,8 +1248,23 @@ static ConsoleIO g_queued_console_io = {
     .char_available = queued_console_char_available,
     .peek_char = queued_console_peek_char,
     .discard_typeahead = queued_console_discard_typeahead,
+    .peek_waiting = queued_console_peek_waiting,
     .context = NULL
 };
+
+int mon_console_count_input(size_t* in_buffer, size_t* until_break) {
+    static uint8_t seen[MON_CONSOLE_PEEK_MAX];
+    if (!console_io || !console_io->peek_waiting) return 0;
+    size_t n = console_io->peek_waiting(console_io->context, seen, sizeof seen);
+    if (n > sizeof seen) return 0;          /* more than can be looked at: not counted */
+    size_t brk = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (mon_is_break_char(1u, seen[i])) { brk = i + 1; break; }  /* through it */
+    }
+    if (in_buffer) *in_buffer = n;
+    if (until_break) *until_break = brk;
+    return 1;
+}
 
 void mon_queue_console_input(const char* input) {
     if (!input) return;
@@ -1403,14 +1430,35 @@ static void stdio_setup_terminal(void) {
 #endif
 }
 
-/* One-byte pushback for stdio, so peek_char can look ahead one byte (for async
- * ESCAPE detection) without consuming it. Holds the byte AFTER LF->CR
- * translation, -1 when empty. read_char returns it first. */
-static int g_stdio_pushback = -1;
+/* Read-ahead buffer for stdio. A byte can only be looked at on standard input by
+ * reading it from the operating system, so every byte read early - by peek_char
+ * (the async ESCAPE poll) or by peek_waiting (313B, 66B) - is kept here, AFTER the
+ * LF->CR translation, and read_char returns these first, oldest first.
+ * STDIO_AHEAD_MAX bounds how many bytes 313B and 66B can see waiting; how big
+ * SINTRAN III's own terminal input buffer is was not measured (BUGS.md M7). */
+#define STDIO_AHEAD_MAX 4096u
+static unsigned char g_stdio_ahead[STDIO_AHEAD_MAX];
+static size_t g_stdio_ahead_head = 0;    /* index of the oldest byte */
+static size_t g_stdio_ahead_count = 0;   /* bytes held */
+static bool g_stdio_eof = false;         /* a read gave the end of the input */
 
-static bool stdio_char_available(void* ctx) {
-    (void)ctx;
-    if (g_stdio_pushback >= 0) return true;
+static void stdio_ahead_push(unsigned char c) {
+    g_stdio_ahead[(g_stdio_ahead_head + g_stdio_ahead_count) % STDIO_AHEAD_MAX] = c;
+    g_stdio_ahead_count++;
+}
+
+static int stdio_ahead_pop(void) {
+    if (g_stdio_ahead_count == 0) return -1;
+    int c = g_stdio_ahead[g_stdio_ahead_head];
+    g_stdio_ahead_head = (g_stdio_ahead_head + 1) % STDIO_AHEAD_MAX;
+    g_stdio_ahead_count--;
+    return c;
+}
+
+/* Does the operating system have a byte for standard input now (never waits)?
+ * At the end of a pipe or a file this is true as well: a read does not wait, it
+ * gives 0 bytes. */
+static bool stdio_os_ready(void) {
 #ifdef _WIN32
     {
         /* No select() for non-sockets on Windows, so ask each kind of handle
@@ -1473,11 +1521,46 @@ static bool stdio_char_available(void* ctx) {
 #endif
 }
 
+/* Read one byte the operating system has now into the read-ahead buffer. Returns 1
+ * when a byte was added, 0 when none is there now, the buffer is full, or the input
+ * has ended (g_stdio_eof is then set). Never waits. */
+static int stdio_read_ahead_one(void) {
+    if (g_stdio_eof || g_stdio_ahead_count >= STDIO_AHEAD_MAX) return 0;
+    if (!stdio_os_ready()) return 0;
+    unsigned char ch;
+    if (tty_read(TTY_IN_FD, &ch, 1) != 1) { g_stdio_eof = true; return 0; }
+    if (ch == '\n') ch = '\r';   /* the translation read_char applies */
+    stdio_ahead_push(ch);
+    return 1;
+}
+
+static bool stdio_char_available(void* ctx) {
+    (void)ctx;
+    if (g_stdio_ahead_count > 0) return true;
+    if (g_stdio_eof) return true;   /* a read does not wait: it gives EOF */
+    return stdio_os_ready();
+}
+
+/* 313B / 66B: take everything the operating system has now into the read-ahead
+ * buffer, then show it. For a pipe that is what the writer has written so far, for
+ * a file the rest of the file, for a terminal the keys pressed and not read. */
+static size_t stdio_peek_waiting(void* ctx, uint8_t* out, size_t max) {
+    (void)ctx;
+    while (stdio_read_ahead_one()) { }
+    size_t pos = g_stdio_ahead_head;
+    for (size_t i = 0; i < g_stdio_ahead_count && i < max; i++) {
+        out[i] = g_stdio_ahead[pos];
+        pos = (pos + 1) % STDIO_AHEAD_MAX;
+    }
+    return g_stdio_ahead_count;
+}
+
 static int stdio_wait_for_input(void* ctx) {
     (void)ctx;
     /* Block until stdin has data (real interactive terminal wait). A NULL
      * timeout makes select() wait indefinitely. Returns 0 on error/EOF. */
-    if (g_stdio_pushback >= 0) return 1;   /* already hold a peeked byte */
+    if (g_stdio_ahead_count > 0) return 1;   /* already hold a byte read early */
+    if (g_stdio_eof) return 0;
 #ifndef _WIN32
     fd_set fds;
     FD_ZERO(&fds);
@@ -1497,21 +1580,18 @@ static int stdio_wait_for_input(void* ctx) {
      * pushback (LF->CR translated, matching stdio_read_char) so it is not lost. */
     unsigned char ch;
     int n = (int)tty_read(TTY_IN_FD, &ch, 1);
-    if (n <= 0) return 0;                  /* EOF or error - stop the run */
+    if (n <= 0) { g_stdio_eof = true; return 0; }   /* EOF or error - stop the run */
     if (ch == '\n') ch = '\r';
-    g_stdio_pushback = (int)ch;
+    stdio_ahead_push(ch);
     return 1;
 }
 
 static int stdio_read_char(void* ctx) {
     (void)ctx;
-    /* A byte peeked earlier (for async ESCAPE detection) is returned first, as
-     * already-translated, so no double LF->CR translation. */
-    if (g_stdio_pushback >= 0) {
-        int c = g_stdio_pushback;
-        g_stdio_pushback = -1;
-        return c;
-    }
+    /* Bytes read early (the ESCAPE poll, 313B, 66B) come first, already
+     * translated, so no double LF->CR translation. */
+    if (g_stdio_ahead_count > 0) return stdio_ahead_pop();
+    if (g_stdio_eof) return EOF;
     unsigned char ch;
     if (tty_read(TTY_IN_FD, &ch, 1) == 1) {
         /* Translate Unix LF (Enter key) to CR for SINTRAN */
@@ -1520,20 +1600,14 @@ static int stdio_read_char(void* ctx) {
         }
         return ch;
     }
+    g_stdio_eof = true;
     return EOF;
 }
 
 static int stdio_peek_char(void* ctx) {
     (void)ctx;
-    if (g_stdio_pushback >= 0) return g_stdio_pushback;
-    if (!stdio_char_available(ctx)) return -1;
-    unsigned char ch;
-    if (tty_read(TTY_IN_FD, &ch, 1) == 1) {
-        if (ch == '\n') ch = '\r';   /* same translation read_char applies */
-        g_stdio_pushback = ch;
-        return ch;
-    }
-    return -1;
+    if (g_stdio_ahead_count == 0 && !stdio_read_ahead_one()) return -1;
+    return g_stdio_ahead[g_stdio_ahead_head];
 }
 
 static void stdio_write_char(void* ctx, int ch) {
@@ -1569,12 +1643,13 @@ static void stdio_write_char(void* ctx, int ch) {
  * read are thrown away, with the byte peek_char held. When it is a pipe or a file the
  * bytes are a script's next lines and stay (mon_file_table.h, discard_typeahead). */
 static void stdio_discard_typeahead(void* ctx) {
+    (void)ctx;
     if (!tty_isatty(TTY_IN_FD)) return;
-    g_stdio_pushback = -1;
-    while (stdio_char_available(ctx)) {
-        unsigned char ch;
-        if (tty_read(TTY_IN_FD, &ch, 1) != 1) break;
-    }
+    do {
+        g_stdio_ahead_head = 0;
+        g_stdio_ahead_count = 0;
+    } while (stdio_read_ahead_one());   /* drop each key that is there now */
+    g_stdio_ahead_count = 0;
 }
 
 static ConsoleIO g_stdio_console = {
@@ -1584,6 +1659,7 @@ static ConsoleIO g_stdio_console = {
     .wait_for_input = stdio_wait_for_input,
     .peek_char = stdio_peek_char,
     .discard_typeahead = stdio_discard_typeahead,
+    .peek_waiting = stdio_peek_waiting,
     .context = NULL
 };
 
@@ -1606,10 +1682,14 @@ int mon_console_take_pushback(void) {
      * one byte late. That is exactly how @CPU-STAT followed by FILES executed
      * "ILES": CPU-STAT issues no input call at all, so the F sat here. */
     if (console_io != &g_stdio_console) return -1;
-    if (g_stdio_pushback < 0) return -1;
-    int c = g_stdio_pushback;
-    g_stdio_pushback = -1;
-    return c;
+    return stdio_ahead_pop();
+}
+
+size_t mon_console_take_readahead(char* out, size_t max) {
+    size_t n = 0;
+    if (console_io != &g_stdio_console) return 0;
+    while (n < max && g_stdio_ahead_count > 0) out[n++] = (char)stdio_ahead_pop();
+    return n;
 }
 
 /* ============================================================

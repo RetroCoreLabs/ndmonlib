@@ -644,6 +644,95 @@ static void test_nowait_307B_36B_as_sintran(void) {
     mon_terminal_state_reset();
 }
 
+/* M7: 313B and 66B count the console in use, not the test queue. The stdio console
+ * with a pipe on standard input, the way nd500x --monitor runs with bytes piped in:
+ * "ABCDEFGHIJ" waiting gives 10 (the count SINTRAN III gives for the bytes waiting,
+ * probes MC23, MC26, MC27), and the bytes are still read afterwards, in order. Before
+ * the fix 313B and 66B gave 0 here (nd-lang probe MCB6 under nd500x). */
+static void test_counts_on_stdio_pipe_M7(void) {
+    MonContext ctx;
+    int fds[2];
+    int saved_stdin;
+    char back[16];
+    printf("== M7: 313B and 66B count the bytes waiting on a piped standard input ==\n");
+    if (pipe(fds) != 0) { printf("FAIL: pipe() failed\n"); test_failures++; return; }
+    if (write(fds[1], "ABCDEFGHIJ", 10) != 10) { printf("FAIL: write failed\n"); test_failures++; return; }
+    saved_stdin = dup(STDIN_FILENO);
+    dup2(fds[0], STDIN_FILENO);
+    mon_clear_console_queue();
+    mon_terminal_state_reset();
+    mon_install_stdio_console();
+
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, 1u);
+    mock_write_word(NULL, 0x304, 0xFFFFFFFAu);
+    ctx.set_error_code = mock_w1_313;
+    w1_313 = -5;
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.mon_number = 203u;                      /* 313B */
+    check(mon_dispatch(&ctx) == MON_SUCCESS && w1_313 == 10,
+          "313B: NoInBuffer 10 for the 10 bytes waiting on the pipe");
+    check(mock_read_word(NULL, 0x304) == 1u, "313B: no SetBreak, every character breaks: 1");
+    mon_set_break_strategy(1u, 1, NULL, 0u);
+    check(mon_dispatch(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 0u,
+          "313B: SetBreak 1, no CR waiting: NoUntilBreak 0");
+    mon_terminal_state_reset();
+
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x304, 0xFFFFFFF9u);
+    ctx.set_i1 = mock_set_i1;
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.mon_number = 54u;                       /* 66B */
+    check(mon_dispatch(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 10u && last_i1 == 10u,
+          "66B: 10 in the parameter and in W1");
+
+    ConsoleIO* con = mon_file_table_get_console();
+    check(con && con->read_char(con->context) == 'A' && con->read_char(con->context) == 'B',
+          "the counted bytes are still read, in order");
+    check(mon_console_take_readahead(back, sizeof back) == 8u && memcmp(back, "CDEFGHIJ", 8) == 0,
+          "the shell takes the other 8 back, in order");
+    check(mon_console_take_readahead(back, sizeof back) == 0u, "and only once");
+
+    dup2(saved_stdin, STDIN_FILENO);
+    close(saved_stdin);
+    close(fds[0]);
+    close(fds[1]);
+}
+
+/* M7: a console that cannot show its waiting bytes makes 313B and 66B refused by name,
+ * never a made-up 0. */
+static int no_peek_read(void* c) { (void)c; return -1; }
+static void no_peek_write(void* c, int ch) { (void)c; (void)ch; }
+static void test_counts_refused_without_peek_M7(void) {
+    static ConsoleIO no_peek = { .read_char = no_peek_read, .write_char = no_peek_write };
+    MonContext ctx;
+    printf("== M7: no peek_waiting: 313B and 66B are refused ==\n");
+    mon_file_table_set_console(&no_peek);
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, 1u);
+    ctx.set_error_code = mock_w1_313;
+    ctx.set_i1 = mock_set_i1;
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.mon_number = 203u;
+    check(mon_dispatch(&ctx) == MON_ERROR && ctx.halt_requested, "313B: refused, the run stops with a reason");
+    init_ctx(&ctx);
+    ctx.set_i1 = mock_set_i1;
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.mon_number = 54u;
+    check(mon_dispatch(&ctx) == MON_ERROR && ctx.halt_requested, "66B: refused, the run stops with a reason");
+    mon_file_table_set_console(NULL);
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -662,6 +751,8 @@ int main(void) {
     test_clearinbuffer_13B_keeps_a_script();
     test_inupto8bytes_21B_as_sintran();
     test_inbufferspace_66B_as_sintran();
+    test_counts_on_stdio_pipe_M7();
+    test_counts_refused_without_peek_M7();
     test_nowait_307B_36B_as_sintran();
     test_fsmty_327B_fn3_full_name();
 

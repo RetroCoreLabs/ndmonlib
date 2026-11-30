@@ -222,7 +222,30 @@ typedef struct {
      * job files; a 13B that read the whole script away ended every scripted link
      * (nd500x --monitor with piped input, 2026-11-30). */
     void (*discard_typeahead)(void* ctx);
+    /* Optional: the input bytes waiting right now - typed and not read yet - without
+     * reading them and without waiting. Copies up to `max` of them, oldest first, to
+     * `out` and returns how many are waiting (which can be more than `max`). A later
+     * read_char still returns each of them. 313B InBufferState and 66B InBufferSpace
+     * count with it (SINTRAN III gives the bytes waiting: nd-lang probes MC23, MC26,
+     * MC27). NULL for a console that cannot tell: 313B and 66B are then refused by
+     * name, never answered with a made-up 0. */
+    size_t (*peek_waiting)(void* ctx, uint8_t* out, size_t max);
 } ConsoleIO;
+
+/* The bytes waiting on the console in use (peek_waiting): `*in_buffer` is how many
+ * there are, `*until_break` how many up to and including the first break character
+ * of the own terminal's break table (mon_is_break_char), 0 when there is none.
+ * Returns 1 when counted; 0 when there is no console, the console has no
+ * peek_waiting, or more bytes wait than can be looked at (MON_CONSOLE_PEEK_MAX). */
+#define MON_CONSOLE_PEEK_MAX 8192u
+int mon_console_count_input(size_t* in_buffer, size_t* until_break);
+
+/* Take back every byte the stdio console has read from the operating system and
+ * not given to anyone: copies up to `max` of them to `out`, oldest first, removes
+ * them, and returns how many were copied. 0 for every other console. A host that
+ * reads its own command lines straight from stdin must call this first (see
+ * mon_console_take_pushback below; this is the same for more than one byte). */
+size_t mon_console_take_readahead(char* out, size_t max);
 
 /* Poll the installed console for an asynchronous ESCAPE user-break. If the next
  * pending input byte is the interactive terminal's escape char AND escape is
@@ -270,11 +293,13 @@ void mon_clear_console_queue(void);
 const char* mon_get_console_output(void);
 size_t mon_get_console_output_len(void);
 
-/* Get remaining chars in input queue (for debugging) */
+/* Bytes left in the QUEUED console's input (the unit tests, the debugger's input
+ * command), whichever console is in use. 313B and 66B do not use it: they count the
+ * console in use with mon_console_count_input. */
 size_t mon_get_console_input_remaining(void);
 
-/* Bytes up to and including the first queued break char (CR), 0 if none.
- * SINTRAN 313B IBRISZ "NoUntilBreak". */
+/* Bytes of the QUEUED console's input up to and including the first break
+ * character, 0 if none. Like the one above, only the queue. */
 size_t mon_get_console_input_until_break(void);
 
 /* Standard I/O Console - uses stdin/stdout for interactive mode */

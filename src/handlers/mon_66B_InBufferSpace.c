@@ -14,9 +14,11 @@
  * docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P,
  * MONITOR_CALL(66B, 1, n): n 0 with nothing typed; 3 with "QWE" typed ahead (313B gave 3 too);
  * 0 again after the three bytes were read with 1B. No error return. The count is the
- * library's queued console input, the same count 313B gives; the live interactive console
- * keeps no count and gives 0. Only the own terminal (0 or 1) was measured; any other
- * device is refused by name.
+ * bytes waiting on the console in use (mon_console_count_input), the same count 313B
+ * gives; a console that cannot show them makes the call refused by name (ndmonlib
+ * BUGS.md M7: it used to count the queued console only, and gave 0 under nd500x with
+ * bytes waiting on standard input). Only the own terminal (0 or 1) was measured; any
+ * other device is refused by name.
  */
 
 #include "mon.h"
@@ -41,7 +43,14 @@ MonResult mon_66B_InBufferSpace(MonContext* ctx) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);
         return MON_ERROR;
     }
-    uint32_t n = (uint32_t)mon_get_console_input_remaining();
+    size_t waiting = 0;
+    if (!mon_console_count_input(&waiting, NULL)) {
+        mon_request_halt(ctx, "InBufferSpace (66B): the console in use cannot show the bytes "
+                              "waiting without reading them (no peek_waiting)");
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);
+        return MON_ERROR;
+    }
+    uint32_t n = (uint32_t)waiting;
     if (ctx->set_i1) ctx->set_i1(ctx->cpu, n);
     if (ctx->arg_count >= 2) mon_write_param_word(ctx, 1, n);
     mon_set_success(ctx);
