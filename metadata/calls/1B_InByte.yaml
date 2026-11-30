@@ -15,14 +15,6 @@ description: |-
   - Input from card readers are converted to ASCII characters. Use DeviceControl to read the 12-bit card columns.
   - Background programs may read from logical device number 0. This is the SINTRAN III command buffer. You may read parameters following the program name this way. Break and echo are both set to 1. Normal SINTRAN III command editing is available. All letters are converted to uppercase. You may control this with IOMultiFunction.
   - Appendix F contains an ASCII table.
-notes:
-- >-
-    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27
-    (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P: the bytes
-    of "QWE" came back as 321B, 327B, 305B - with the terminal's even-parity bit in bit 7 - with
-    no error return. With No Wait on (36B or 307B) and nothing typed, MONITOR_CALL(1B, 1, v)
-    took the error return with ErrCode 3 and left v alone. After DisableEscape (71B), an ESC
-    typed between two letters came back as an ordinary byte, 33B, and the program went on.
 see_also:
 - In8AndFlag
 - InUpTo8Bytes
@@ -173,6 +165,14 @@ emulation:
       note: >-
         This one call site is the whole evidence base for both the CR termination
         and the blocking-read model below.
+    - caller: PLANC-500 probe MC27 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane
+        2)
+      note: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27
+        (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P: the bytes of "QWE"
+        came back as 321B, 327B, 305B - with the terminal''s even-parity bit in bit 7 - with no error return.
+        With No Wait on (36B or 307B) and nothing typed, MONITOR_CALL(1B, 1, v) took the error return with
+        ErrCode 3 and left v alone. After DisableEscape (71B), an ESC typed between two letters came back
+        as an ordinary byte, 33B, and the program went on.'
 
   return_contract:
     success: 'K flag cleared; byte in W1 (and written to the OUT parameter).'
@@ -332,3 +332,14 @@ changes:
       (71B), an ESC typed between two letters came back as an ordinary byte, 33B, and the program went on.'
     why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (nd-lang
       docs/measurements/moncalls-lane2-break-2026-11-30.md): a note with what SINTRAN III answered.'
+  - date: '2026-11-30'
+    field: notes -> emulation
+    old:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (docs/measurements/moncalls-lane2-break-2026-11-30.md),
+      PLANC-500 through #MON_P: the bytes of "QWE" came back as 321B, 327B, 305B - with the terminal''s
+      even-parity bit in bit 7 - with no error return. With No Wait on (36B or 307B) and nothing typed,
+      MONITOR_CALL(1B, 1, v) took the error return with ErrCode 3 and left v alone. After DisableEscape
+      (71B), an ESC typed between two letters came back as an ordinary byte, 33B, and the program went on.'
+    new:
+    - notes[0] -> emulation.observed_calls
+    why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30

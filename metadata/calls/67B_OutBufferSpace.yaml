@@ -11,12 +11,6 @@ description: 'Gets the number of free bytes in the output buffer (number of byte
 
   - This monitor call is not available for internal devices. Use InBufferSpace and subtract this size
   from the inbuffer size.'
-notes:
-- >-
-    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
-    #MON_P, probe MC29: MONITOR_CALL(67B, 1, n) gave 184 right after a line of output, no error
-    return. The size of the output buffer was not measured. ndmonlib answered 2048 always; it now
-    does not implement the call and refuses it by name.
 see_also:
 - ClearOutBuffer
 - InBufferSpace
@@ -161,10 +155,18 @@ emulation:
       Error 124 (174B) for the file-number case is a CHOICE, not a read value.
     - >-
       NO OBSERVED CALLER. No traced program issues 67B.
+    - The size of the output buffer was not measured (MC29).
 
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: 'The manual body of this YAML.'
+  observed_calls:
+    - caller: PLANC-500 probe MC29 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane
+        2)
+      note: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through #MON_P,
+        probe MC29: MONITOR_CALL(67B, 1, n) gave 184 right after a line of output, no error return. The size
+        of the output buffer was not measured. ndmonlib answered 2048 always; it now does not implement the
+        call and refuses it by name.'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -176,3 +178,13 @@ changes:
       return. The size of the output buffer was not measured. ndmonlib answered 2048 always; it now
       does not implement the call and refuses it by name.'
     why: 'Probe MC29 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4).'
+  - date: '2026-11-30'
+    field: notes -> emulation
+    old:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through #MON_P,
+      probe MC29: MONITOR_CALL(67B, 1, n) gave 184 right after a line of output, no error return. The size
+      of the output buffer was not measured. ndmonlib answered 2048 always; it now does not implement the
+      call and refuses it by name.'
+    new:
+    - notes[0] -> emulation.observed_calls, emulation.unverified
+    why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30

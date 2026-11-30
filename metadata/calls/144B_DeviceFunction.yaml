@@ -12,13 +12,6 @@ description: 'Performs various operations on floppy disks, magnetic tapes, Versa
   dependent parameters are dummies.
 
   - If the function code is in the range 20B to 24B, except 23B, the hardware status is returned.'
-notes:
-- >-
-    Measured, probe MC31 (lane 2): on a disk file opened with 50B access 0 (file 65), functions 0 (parameters 16,0 / 4096,3 / 1440,0 / 1440,2), 13B, 20B and 1 all took the error return with 174B (124, Illegal parameter) and wrote nothing into the buffer. Traced under nd500x (2026-11-30): the only function the ND tools call is 0, from LINKER-B01 (and LED-NEW, LED-FORTRAN-A01, CONVERT-DOM-A03) on DDBTABLES-G06:VTM, open-file 101B. ndmonlib since 2026-11-30 gives 174B on a disk file and stops by name on any other device; before it read the file into the buffer for function 0 and gave success for every other function (BUGS.md M8).
-- >-
-    Correction the same day: with 174B for function 0 the ND Linker B01 stopped under nd500x (protect violation, ND LINKER abortion), while under SINTRAN III it links, so SINTRAN III serves the linker's call on DDBTABLES-G06:VTM. The PLANC-500 #MON_P form of probe MC31 and the linker's own CALLG differ in a way not found. ndmonlib keeps the read for function 0 (not settled) and stops by name for every other function, which it answered with success before (BUGS.md M8).
-- >-
-    Measured, probes MC33, MC34 and MC35 (lane 2, 2026-11-30; nd-lang docs/measurements/moncalls-m9-2026-11-30.md), function 0 from PLANC-500 with MONITOR_CALL(144B, 0, buf(0), fno, p1, q), q a variable, on a disk file: DeviceParam1 is a count of BYTES, read from the byte pointer (74B) into Buffer, exactly that many; DeviceParam2 is an OUTPUT that gets DeviceParam1 (also on the error returns 126B, 3B and 22B, not on 1005B); a good read moves the byte pointer on by DeviceParam1. Odd count: 1005B ODD BYTECOUNT, nothing written. Access 0 or 1: 126B Not open for random read; access 2 and 3 read. Byte pointer at the end: 3B. Past the end: the bytes there are written, then 22B, the pointer stays. (SYSTEM)DDBTABLES-G:VTM with access 3, 4096 bytes from 0 and 1440 from 2578: the bytes of DDBTABLES-G06:VTM, as the ND Linker B01 reads it (its DeviceParam2 is the word that held its open access code). MC31 gave 174B with literal constants for DeviceParam1 and DeviceParam2 on an access-0 file; why 174B and not 126B was not measured. ndmonlib does the measured cases and stops by name for access 4 to 9, a count of 0 and a device that is not an open file (BUGS.md M8).
 see_also:
 - DeviceControl
 - '@DEVICE-FUNCTION'
@@ -264,6 +257,35 @@ emulation:
         takes a protect violation, and aborts via its own trap handler. The
         failure surfaces ~83000 instructions later as a stack overflow, which is
         a symptom, NOT the bug.
+    - caller: PLANC-500 probe MC31 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane
+        2); ND tools traced under nd500x
+      note: 'Measured, probe MC31 (lane 2): on a disk file opened with 50B access 0 (file 65), functions 0
+        (parameters 16,0 / 4096,3 / 1440,0 / 1440,2), 13B, 20B and 1 all took the error return with 174B (124,
+        Illegal parameter) and wrote nothing into the buffer. Traced under nd500x (2026-11-30): the only function
+        the ND tools call is 0, from LINKER-B01 (and LED-NEW, LED-FORTRAN-A01, CONVERT-DOM-A03) on DDBTABLES-G06:VTM,
+        open-file 101B. ndmonlib since 2026-11-30 gives 174B on a disk file and stops by name on any other
+        device; before it read the file into the buffer for function 0 and gave success for every other function
+        (BUGS.md M8).'
+    - caller: ND Linker B01 under nd500x (2026-11-30), on DDBTABLES-G06:VTM
+      note: 'Correction the same day: with 174B for function 0 the ND Linker B01 stopped under nd500x (protect
+        violation, ND LINKER abortion), while under SINTRAN III it links, so SINTRAN III serves the linker''s
+        call on DDBTABLES-G06:VTM. The PLANC-500 #MON_P form of probe MC31 and the linker''s own CALLG differ
+        in a way not found. ndmonlib keeps the read for function 0 (not settled) and stops by name for every
+        other function, which it answered with success before (BUGS.md M8).'
+    - caller: PLANC-500 probes MC33 and MC34 and MC35 (nd-lang), SINTRAN III VSX/500 L on nd100x with its
+        emulated ND-5000 (lane 2)
+      note: 'Measured, probes MC33, MC34 and MC35 (lane 2, 2026-11-30; nd-lang docs/measurements/moncalls-m9-2026-11-30.md),
+        function 0 from PLANC-500 with MONITOR_CALL(144B, 0, buf(0), fno, p1, q), q a variable, on a disk
+        file: DeviceParam1 is a count of BYTES, read from the byte pointer (74B) into Buffer, exactly that
+        many; DeviceParam2 is an OUTPUT that gets DeviceParam1 (also on the error returns 126B, 3B and 22B,
+        not on 1005B); a good read moves the byte pointer on by DeviceParam1. Odd count: 1005B ODD BYTECOUNT,
+        nothing written. Access 0 or 1: 126B Not open for random read; access 2 and 3 read. Byte pointer at
+        the end: 3B. Past the end: the bytes there are written, then 22B, the pointer stays. (SYSTEM)DDBTABLES-G:VTM
+        with access 3, 4096 bytes from 0 and 1440 from 2578: the bytes of DDBTABLES-G06:VTM, as the ND Linker
+        B01 reads it (its DeviceParam2 is the word that held its open access code). MC31 gave 174B with literal
+        constants for DeviceParam1 and DeviceParam2 on an access-0 file; why 174B and not 126B was not measured.
+        ndmonlib does the measured cases and stops by name for access 4 to 9, a count of 0 and a device that
+        is not an open file (BUGS.md M8).'
 
   return_contract:
     success: 'K flag cleared; Buffer filled for transfer functions.'
@@ -315,6 +337,9 @@ emulation:
       All function codes other than 0 are unimplemented in nd500x and currently
       return benign SUCCESS. That is NOT correct behaviour - they are real device
       operations against hardware not emulated.
+    - 'How the PLANC-500 #MON_P form of probe MC31 and the ND Linker B01''s own CALLG differ was not found.'
+    - Why MC31 (literal constants for DeviceParam1 and DeviceParam2, access-0 file) gave 174B and not 126B
+      was not measured.
 
   discrepancies:
     - was: >-
@@ -328,6 +353,10 @@ emulation:
         ND-500 path.
       evidence: >-
         NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/144B-DeviceFunction/144B-DeviceFunction.pseudo.c
+    - was: 'Manual parameter DeviceParam2: io I (input), "Second device dependent parameter".'
+      is: 'For function 0 on a disk file DeviceParam2 is an OUTPUT: it gets DeviceParam1 (also on the error
+        returns 126B, 3B and 22B, not on 1005B).'
+      evidence: Probes MC33, MC34, MC35, lane 2, nd-lang docs/measurements/moncalls-m9-2026-11-30.md
 
   sources:
     - doc: 'ND-60.050.06 SINTRAN III Users Guide'
@@ -359,3 +388,35 @@ changes:
       Measured, probes MC33, MC34 and MC35 (lane 2, 2026-11-30; nd-lang docs/measurements/moncalls-m9-2026-11-30.md), function 0 from PLANC-500 with MONITOR_CALL(144B, 0, buf(0), fno, p1, q), q a variable, on a disk file: DeviceParam1 is a count of BYTES, read from the byte pointer (74B) into Buffer, exactly that many; DeviceParam2 is an OUTPUT that gets DeviceParam1 (also on the error returns 126B, 3B and 22B, not on 1005B); a good read moves the byte pointer on by DeviceParam1. Odd count: 1005B ODD BYTECOUNT, nothing written. Access 0 or 1: 126B Not open for random read; access 2 and 3 read. Byte pointer at the end: 3B. Past the end: the bytes there are written, then 22B, the pointer stays. (SYSTEM)DDBTABLES-G:VTM with access 3, 4096 bytes from 0 and 1440 from 2578: the bytes of DDBTABLES-G06:VTM, as the ND Linker B01 reads it (its DeviceParam2 is the word that held its open access code). MC31 gave 174B with literal constants for DeviceParam1 and DeviceParam2 on an access-0 file; why 174B and not 126B was not measured. ndmonlib does the measured cases and stops by name for access 4 to 9, a count of 0 and a device that is not an open file (BUGS.md M8).
     why: >-
       The linker's call (open access 3, 74B, function 0) made from PLANC under SINTRAN III read the file: MC31 had used access 0 and no 74B. Probes MC33 to MC35, lane 2.
+  - date: '2026-11-30'
+    field: notes -> emulation
+    old:
+    - 'Measured, probe MC31 (lane 2): on a disk file opened with 50B access 0 (file 65), functions 0 (parameters
+      16,0 / 4096,3 / 1440,0 / 1440,2), 13B, 20B and 1 all took the error return with 174B (124, Illegal
+      parameter) and wrote nothing into the buffer. Traced under nd500x (2026-11-30): the only function
+      the ND tools call is 0, from LINKER-B01 (and LED-NEW, LED-FORTRAN-A01, CONVERT-DOM-A03) on DDBTABLES-G06:VTM,
+      open-file 101B. ndmonlib since 2026-11-30 gives 174B on a disk file and stops by name on any other
+      device; before it read the file into the buffer for function 0 and gave success for every other function
+      (BUGS.md M8).'
+    - 'Correction the same day: with 174B for function 0 the ND Linker B01 stopped under nd500x (protect
+      violation, ND LINKER abortion), while under SINTRAN III it links, so SINTRAN III serves the linker''s
+      call on DDBTABLES-G06:VTM. The PLANC-500 #MON_P form of probe MC31 and the linker''s own CALLG differ
+      in a way not found. ndmonlib keeps the read for function 0 (not settled) and stops by name for every
+      other function, which it answered with success before (BUGS.md M8).'
+    - 'Measured, probes MC33, MC34 and MC35 (lane 2, 2026-11-30; nd-lang docs/measurements/moncalls-m9-2026-11-30.md),
+      function 0 from PLANC-500 with MONITOR_CALL(144B, 0, buf(0), fno, p1, q), q a variable, on a disk
+      file: DeviceParam1 is a count of BYTES, read from the byte pointer (74B) into Buffer, exactly that
+      many; DeviceParam2 is an OUTPUT that gets DeviceParam1 (also on the error returns 126B, 3B and 22B,
+      not on 1005B); a good read moves the byte pointer on by DeviceParam1. Odd count: 1005B ODD BYTECOUNT,
+      nothing written. Access 0 or 1: 126B Not open for random read; access 2 and 3 read. Byte pointer at
+      the end: 3B. Past the end: the bytes there are written, then 22B, the pointer stays. (SYSTEM)DDBTABLES-G:VTM
+      with access 3, 4096 bytes from 0 and 1440 from 2578: the bytes of DDBTABLES-G06:VTM, as the ND Linker
+      B01 reads it (its DeviceParam2 is the word that held its open access code). MC31 gave 174B with literal
+      constants for DeviceParam1 and DeviceParam2 on an access-0 file; why 174B and not 126B was not measured.
+      ndmonlib does the measured cases and stops by name for access 4 to 9, a count of 0 and a device that
+      is not an open file (BUGS.md M8).'
+    new:
+    - notes[0] -> emulation.observed_calls
+    - notes[1] -> emulation.observed_calls, emulation.unverified
+    - notes[2] -> emulation.observed_calls, emulation.discrepancies, emulation.unverified
+    why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30

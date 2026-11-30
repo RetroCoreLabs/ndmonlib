@@ -12,19 +12,6 @@ description: |-
   - SINTRAN III has some predefined break tables.
   - You may define your own break table. This is a 128-bit array where each bit represents an ASCII character. Use 1 for the characters you want as break characters. The ability to define your own break tables is optional in older versions of SINTRAN III.
   - If 8-bit I/O is set (TerminalFunction, function number 112), you will get break always if bit 7 in the break table is set.
-notes:
-- >-
-    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26
-    (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P,
-    MONITOR_CALL(4B, 1, Strategy, Table(0:7), 0), the break count read back with 313B: a program
-    that has not called SetBreak breaks on every character ("QW", "AB<CR>C", "A.B;" and
-    "ab<ctrl-A>cd" all gave NoUntilBreak 1), the same as strategy 0. Strategy 1 broke on CR and
-    ctrl-A but not on letters ("QW" 0, "AB<CR>C" 3, "ab<ctrl-A>cd" 3); strategy 2 did not break
-    on space ("AB CD" 0). This agrees with SINTRAN's tables BRK0, BRK1 and BRK2 in SINTRAN
-    III/VSX System Documentation (ND-820023-1 EN) section 12.9.3, which ndmonlib now uses for
-    strategies 0 to 6. SetBreak took no error return for 0, 1 and 2. A break setting made before
-    the bytes were typed was the one measured; whether SINTRAN counts typed-ahead bytes again
-    after a later SetBreak was not.
 see_also:
 - SetEcho
 parameters:
@@ -210,12 +197,26 @@ emulation:
     - >-
       8-bit I/O handling for characters >= 128 (test bit 7 of the user table) is
       coded but never executed - no traced program sets the 8-bit I/O flag.
+    - Whether SINTRAN III counts typed-ahead bytes again after a later SetBreak was not measured (MC26).
 
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: 'The manual body of this YAML.'
     - doc: nd500x/src/libmon/handlers/mon_503B_InputString.c
       note: 'is_break_char_ex() - the strategy table as actually implemented, shared by 503B and 511B.'
+  observed_calls:
+    - caller: PLANC-500 probe MC26 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane
+        2)
+      note: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26
+        (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P, MONITOR_CALL(4B,
+        1, Strategy, Table(0:7), 0), the break count read back with 313B: a program that has not called SetBreak
+        breaks on every character ("QW", "AB<CR>C", "A.B;" and "ab<ctrl-A>cd" all gave NoUntilBreak 1), the
+        same as strategy 0. Strategy 1 broke on CR and ctrl-A but not on letters ("QW" 0, "AB<CR>C" 3, "ab<ctrl-A>cd"
+        3); strategy 2 did not break on space ("AB CD" 0). This agrees with SINTRAN''s tables BRK0, BRK1 and
+        BRK2 in SINTRAN III/VSX System Documentation (ND-820023-1 EN) section 12.9.3, which ndmonlib now uses
+        for strategies 0 to 6. SetBreak took no error return for 0, 1 and 2. A break setting made before the
+        bytes were typed was the one measured; whether SINTRAN counts typed-ahead bytes again after a later
+        SetBreak was not.'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -234,3 +235,18 @@ changes:
     why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26 (nd-lang
       docs/measurements/moncalls-lane2-break-2026-11-30.md): without SetBreak every character breaks; strategies
       0, 1 and 2 break as SINTRAN''s tables BRK0 to BRK2 say.'
+  - date: '2026-11-30'
+    field: notes -> emulation
+    old:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC26 (docs/measurements/moncalls-lane2-break-2026-11-30.md),
+      PLANC-500 through #MON_P, MONITOR_CALL(4B, 1, Strategy, Table(0:7), 0), the break count read back
+      with 313B: a program that has not called SetBreak breaks on every character ("QW", "AB<CR>C", "A.B;"
+      and "ab<ctrl-A>cd" all gave NoUntilBreak 1), the same as strategy 0. Strategy 1 broke on CR and ctrl-A
+      but not on letters ("QW" 0, "AB<CR>C" 3, "ab<ctrl-A>cd" 3); strategy 2 did not break on space ("AB
+      CD" 0). This agrees with SINTRAN''s tables BRK0, BRK1 and BRK2 in SINTRAN III/VSX System Documentation
+      (ND-820023-1 EN) section 12.9.3, which ndmonlib now uses for strategies 0 to 6. SetBreak took no error
+      return for 0, 1 and 2. A break setting made before the bytes were typed was the one measured; whether
+      SINTRAN counts typed-ahead bytes again after a later SetBreak was not.'
+    new:
+    - notes[0] -> emulation.observed_calls, emulation.unverified
+    why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30

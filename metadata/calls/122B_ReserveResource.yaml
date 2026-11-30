@@ -12,20 +12,6 @@ description: 'Reserves a device or file for your program only. You release it wi
   - Release the device with ReleaseResource or ForceRelease.
 
   - A background program does not release a resource when you press the ESCAPE key.'
-notes:
-- >-
-    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
-    #MON_P, probe MC28: with WaitFlag 1, the input part (IOFlag 0), device numbers 0 upward, each
-    one reserved was released at once with 123B. Status 0 for 549 numbers: 1-3 7 15 36-39 42-63
-    128-157 191-241 251-272 288-291 296-312 320-321 323-327 333-337 342-344 346-363 369-370 384-386
-    448-449 512-518 544-554 576-578 586 588 590-596 606-621 623-630 633-636 639-646 648-651 658-659
-    672-679 681 683 685 687 689-699 704-705 707-710 731-738 743-746 764 768-777 864 880 896-959
-    978-989 991-994 1000-1011 1104 1112-1113 1142-1143 1152-1153 1174-1177 1199-1215 1344-1439 1664
-    1728-1737 1794; -1 for every other number below 1794; no error return. Right after 1794 SINTRAN
-    III stopped: System malfunction, Sintran halt in ERRFATAL. The output part and the numbers above
-    1794 were not reached.
-- >-
-    Measured, probe MC32 (lane 2, SINTRAN III VSX/500 L on nd100x with its ND-5000), the output part, WaitFlag 1, every number from 0 upward, each reserved one released at once with 123B: status 0 for 141 numbers: 1-3 7 15 36-39 42-63 128-157 190-191 320 352-355 449 512-518 544-554 648 650 671-679 681 683 685 687 689 768-777 864 880 985 1000-1011 1174-1175 1664 1728-1737; -1 for every other number up to 1789. Right after 1789 SINTRAN III stopped again (Sintran halt in ERRFATAL, L-reg 010623), as it did after 1794 in the input part (MC28), so nothing above is known. A -1 does not tell a missing device from one another program holds; no measurement here could tell them apart. ndmonlib since 2026-11-30 answers from these two lists: status 0 (and the reservation) for a listed number, -1 for an unlisted one up to the last number measured, and stops by name above it and for WaitFlag 0 on an unlisted number (BUGS.md M2).
 see_also:
 - ForceReserve
 - ReserveDir
@@ -257,11 +243,37 @@ emulation:
       Why BRELEASE is handed an RT-description address after about 1792 122B calls in one program
       (SINTRAN III's own handling or a fault of the nd100x / ND-5000 emulation) is not known; it
       needs B and the reservation chain read live at the halt.
+    - A Status of -1 does not tell a missing device from one another program holds; no measurement (MC28,
+      MC32) could tell them apart. Nothing above 1794 (input part) or 1789 (output part) is known.
   sources:
     - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/122B-ReserveResource/README.md'
       note: 'MCTAB[122B] = RESRV = 037103B, worker carved in 003-S3CP.'
     - doc: 'SINTRAN III Monitor Calls (ND-60.228.2 EN)'
       note: 'Appendix A error table - the source of 205B/133. See src/libmon/mon_errors.h.'
+  observed_calls:
+    - caller: PLANC-500 probe MC28 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane
+        2), input part
+      note: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through #MON_P,
+        probe MC28: with WaitFlag 1, the input part (IOFlag 0), device numbers 0 upward, each one reserved
+        was released at once with 123B. Status 0 for 549 numbers: 1-3 7 15 36-39 42-63 128-157 191-241 251-272
+        288-291 296-312 320-321 323-327 333-337 342-344 346-363 369-370 384-386 448-449 512-518 544-554 576-578
+        586 588 590-596 606-621 623-630 633-636 639-646 648-651 658-659 672-679 681 683 685 687 689-699 704-705
+        707-710 731-738 743-746 764 768-777 864 880 896-959 978-989 991-994 1000-1011 1104 1112-1113 1142-1143
+        1152-1153 1174-1177 1199-1215 1344-1439 1664 1728-1737 1794; -1 for every other number below 1794;
+        no error return. Right after 1794 SINTRAN III stopped: System malfunction, Sintran halt in ERRFATAL.
+        The output part and the numbers above 1794 were not reached.'
+    - caller: PLANC-500 probe MC32 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane
+        2), output part
+      note: 'Measured, probe MC32 (lane 2, SINTRAN III VSX/500 L on nd100x with its ND-5000), the output part,
+        WaitFlag 1, every number from 0 upward, each reserved one released at once with 123B: status 0 for
+        141 numbers: 1-3 7 15 36-39 42-63 128-157 190-191 320 352-355 449 512-518 544-554 648 650 671-679
+        681 683 685 687 689 768-777 864 880 985 1000-1011 1174-1175 1664 1728-1737; -1 for every other number
+        up to 1789. Right after 1789 SINTRAN III stopped again (Sintran halt in ERRFATAL, L-reg 010623), as
+        it did after 1794 in the input part (MC28), so nothing above is known. A -1 does not tell a missing
+        device from one another program holds; no measurement here could tell them apart. ndmonlib since 2026-11-30
+        answers from these two lists: status 0 (and the reservation) for a listed number, -1 for an unlisted
+        one up to the last number measured, and stops by name above it and for WaitFlag 0 on an unlisted number
+        (BUGS.md M2).'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -344,3 +356,29 @@ changes:
     why: >-
       The code at L 010623 read in the carved resident (nd100-dis) with the L07 symbol
       lists; ndmonlib not changed for 122B (BUGS.md M2).
+  - date: '2026-11-30'
+    field: notes -> emulation
+    old:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through #MON_P,
+      probe MC28: with WaitFlag 1, the input part (IOFlag 0), device numbers 0 upward, each one reserved
+      was released at once with 123B. Status 0 for 549 numbers: 1-3 7 15 36-39 42-63 128-157 191-241 251-272
+      288-291 296-312 320-321 323-327 333-337 342-344 346-363 369-370 384-386 448-449 512-518 544-554 576-578
+      586 588 590-596 606-621 623-630 633-636 639-646 648-651 658-659 672-679 681 683 685 687 689-699 704-705
+      707-710 731-738 743-746 764 768-777 864 880 896-959 978-989 991-994 1000-1011 1104 1112-1113 1142-1143
+      1152-1153 1174-1177 1199-1215 1344-1439 1664 1728-1737 1794; -1 for every other number below 1794;
+      no error return. Right after 1794 SINTRAN III stopped: System malfunction, Sintran halt in ERRFATAL.
+      The output part and the numbers above 1794 were not reached.'
+    - 'Measured, probe MC32 (lane 2, SINTRAN III VSX/500 L on nd100x with its ND-5000), the output part,
+      WaitFlag 1, every number from 0 upward, each reserved one released at once with 123B: status 0 for
+      141 numbers: 1-3 7 15 36-39 42-63 128-157 190-191 320 352-355 449 512-518 544-554 648 650 671-679
+      681 683 685 687 689 768-777 864 880 985 1000-1011 1174-1175 1664 1728-1737; -1 for every other number
+      up to 1789. Right after 1789 SINTRAN III stopped again (Sintran halt in ERRFATAL, L-reg 010623), as
+      it did after 1794 in the input part (MC28), so nothing above is known. A -1 does not tell a missing
+      device from one another program holds; no measurement here could tell them apart. ndmonlib since 2026-11-30
+      answers from these two lists: status 0 (and the reservation) for a listed number, -1 for an unlisted
+      one up to the last number measured, and stops by name above it and for WaitFlag 0 on an unlisted number
+      (BUGS.md M2).'
+    new:
+    - notes[0] -> emulation.observed_calls
+    - notes[1] -> emulation.observed_calls, emulation.unverified
+    why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30

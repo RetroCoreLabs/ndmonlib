@@ -49,10 +49,6 @@ notes:
     byte-provable (uncarved CALLPROC). Do not implement login semantics from a
     guess - a success-returning stub is the safe emulator behaviour until a live
     trace pins the contract.
-- >-
-    Not measured: from PLANC-500, MONITOR_CALL(320B, v) takes the error return with ERRCODE -2 in the monitor call package #MON_P itself, before SINTRAN (probe MC31; -2 is #MON_P's answer for a call it does not reach). No traced run of the ND tools under nd500x made the call (2026-11-30). ndmonlib registers it not implemented since 2026-11-30 (it was a success stub, BUGS.md M8).
-- >-
-    Measured, probe MC36 (lane 2, 2026-11-30, work user LANE2; nd-lang docs/measurements/moncalls-m9-2026-11-30.md): a PLANC-500 program that makes the call itself with inline assembly, CALLG 37000000320B,1,v with the word v = 36 (the form and value of the linker and CONVERT-DOM callers), without #MON_P: the error return (K set), W1 = 107, 153B Illegal address reference in monitor call, v left as it was. ndmonlib gives 153B for one parameter holding 36 and stops by name for any other form (BUGS.md M8).
 see_also:
 - UECommand
 - UEAdministration
@@ -124,6 +120,22 @@ extraction:
   validated: false
   ocr_corrected: false
   method: ND-500 caller-side carve + ND-100 worker carve reconciliation
+emulation:
+  last_updated: '2026-11-30'
+  observed_calls:
+    - caller: PLANC-500 probe MC31 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane
+        2); ND tools traced under nd500x
+      note: 'Not measured: from PLANC-500, MONITOR_CALL(320B, v) takes the error return with ERRCODE -2 in
+        the monitor call package #MON_P itself, before SINTRAN (probe MC31; -2 is #MON_P''s answer for a call
+        it does not reach). No traced run of the ND tools under nd500x made the call (2026-11-30). ndmonlib
+        registers it not implemented since 2026-11-30 (it was a success stub, BUGS.md M8).'
+    - caller: 'PLANC-500 probe MC36 (nd-lang) with inline CALLG, without #MON_P, SINTRAN III VSX/500 L on
+        nd100x with its emulated ND-5000 (lane 2), user LANE2'
+      note: 'Measured, probe MC36 (lane 2, 2026-11-30, work user LANE2; nd-lang docs/measurements/moncalls-m9-2026-11-30.md):
+        a PLANC-500 program that makes the call itself with inline assembly, CALLG 37000000320B,1,v with the
+        word v = 36 (the form and value of the linker and CONVERT-DOM callers), without #MON_P: the error
+        return (K set), W1 = 107, 153B Illegal address reference in monitor call, v left as it was. ndmonlib
+        gives 153B for one parameter holding 36 and stops by name for any other form (BUGS.md M8).'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -140,3 +152,19 @@ changes:
       Measured, probe MC36 (lane 2, 2026-11-30, work user LANE2; nd-lang docs/measurements/moncalls-m9-2026-11-30.md): a PLANC-500 program that makes the call itself with inline assembly, CALLG 37000000320B,1,v with the word v = 36 (the form and value of the linker and CONVERT-DOM callers), without #MON_P: the error return (K set), W1 = 107, 153B Illegal address reference in monitor call, v left as it was. ndmonlib gives 153B for one parameter holding 36 and stops by name for any other form (BUGS.md M8).
     why: >-
       First measurement of 320B under SINTRAN III; the call was registered not implemented. Probe MC36, lane 2.
+  - date: '2026-11-30'
+    field: notes -> emulation
+    old:
+    - 'Not measured: from PLANC-500, MONITOR_CALL(320B, v) takes the error return with ERRCODE -2 in the
+      monitor call package #MON_P itself, before SINTRAN (probe MC31; -2 is #MON_P''s answer for a call
+      it does not reach). No traced run of the ND tools under nd500x made the call (2026-11-30). ndmonlib
+      registers it not implemented since 2026-11-30 (it was a success stub, BUGS.md M8).'
+    - 'Measured, probe MC36 (lane 2, 2026-11-30, work user LANE2; nd-lang docs/measurements/moncalls-m9-2026-11-30.md):
+      a PLANC-500 program that makes the call itself with inline assembly, CALLG 37000000320B,1,v with the
+      word v = 36 (the form and value of the linker and CONVERT-DOM callers), without #MON_P: the error
+      return (K set), W1 = 107, 153B Illegal address reference in monitor call, v left as it was. ndmonlib
+      gives 153B for one parameter holding 36 and stops by name for any other form (BUGS.md M8).'
+    new:
+    - notes[5] -> emulation.observed_calls
+    - notes[6] -> emulation.observed_calls
+    why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30

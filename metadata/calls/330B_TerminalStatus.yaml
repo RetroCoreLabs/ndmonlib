@@ -16,12 +16,6 @@ notes:
     Version history: in the M-version the CPU-time returned by MON 330 (TERST) is
     now the sum of the ND-100 CPU time and the ND-500/5000 CPU time
     (ND-860230-7A-EN SINTRAN III - Release Information - M-Version.md:1186-1188).
-- >-
-    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
-    #MON_P, probe MC29, user LANE2, buffer filled with 35 first: bytes 0-15 LANE2 and an apostrophe
-    followed by E MC29:PLN (bytes that were in SINTRAN's buffer), 16-17 = 1, 18-19 = 1, 20-23 = 0,
-    24-28 MC29 and an apostrophe, the rest 0; no error return. ndmonlib has a stub (refused by
-    name).
 see_also:
 - '@TERMINAL-STATUS'
 parameters:
@@ -121,6 +115,19 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  last_updated: '2026-11-30'
+  observed_calls:
+    - caller: PLANC-500 probe MC29 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane
+        2), user LANE2
+      note: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through #MON_P,
+        probe MC29, user LANE2, buffer filled with 35 first: bytes 0-15 LANE2 and an apostrophe followed by
+        E MC29:PLN (bytes that were in SINTRAN''s buffer), 16-17 = 1, 18-19 = 1, 20-23 = 0, 24-28 MC29 and
+        an apostrophe, the rest 0; no error return. ndmonlib has a stub (refused by name).'
+  discrepancies:
+    - was: 'Manual-side field compatibility.nd500: false (the manual box says ND-100 and ND-500).'
+      is: From an ND-500 program the call filled the buffer and took no error return.
+      evidence: 'Probe MC29, lane 2 (PLANC-500 through #MON_P)'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -133,3 +140,13 @@ changes:
       24-28 MC29 and an apostrophe, the rest 0; no error return. ndmonlib has a stub (refused by
       name).'
     why: 'Probe MC29 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4).'
+  - date: '2026-11-30'
+    field: notes -> emulation
+    old:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through #MON_P,
+      probe MC29, user LANE2, buffer filled with 35 first: bytes 0-15 LANE2 and an apostrophe followed by
+      E MC29:PLN (bytes that were in SINTRAN''s buffer), 16-17 = 1, 18-19 = 1, 20-23 = 0, 24-28 MC29 and
+      an apostrophe, the rest 0; no error return. ndmonlib has a stub (refused by name).'
+    new:
+    - notes[1] -> emulation.observed_calls, emulation.discrepancies
+    why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30

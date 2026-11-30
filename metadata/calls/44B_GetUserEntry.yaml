@@ -10,12 +10,6 @@ description: |-
   Gets information about a user. The user entry in the directory is returned. It contains the user name, default file accesses, the pages in use, the password, the table of friends, and more.
 
   - Only user RT and user SYSTEM may read the user entries of other users.
-notes:
-- >-
-    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
-    #MON_P, probe MC29: MONITOR_CALL(44B, name, buf) with name SYSTEM, an apostrophe and blanks took
-    the error return with ERRCODE 21 and wrote nothing. Which name form it wants was not found.
-    ndmonlib has a stub (refused by name).
 see_also:
 - GetUserName
 - '@DUMP-USER-ENTRY'
@@ -123,6 +117,17 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  last_updated: '2026-11-30'
+  observed_calls:
+    - caller: PLANC-500 probe MC29 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane
+        2)
+      note: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through #MON_P,
+        probe MC29: MONITOR_CALL(44B, name, buf) with name SYSTEM, an apostrophe and blanks took the error
+        return with ERRCODE 21 and wrote nothing. Which name form it wants was not found. ndmonlib has a stub
+        (refused by name).'
+  unverified:
+    - Which name form 44B wants was not found (MC29 gave ERRCODE 21 for SYSTEM with an apostrophe and blanks).
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -134,3 +139,13 @@ changes:
       the error return with ERRCODE 21 and wrote nothing. Which name form it wants was not found.
       ndmonlib has a stub (refused by name).'
     why: 'Probe MC29 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4).'
+  - date: '2026-11-30'
+    field: notes -> emulation
+    old:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through #MON_P,
+      probe MC29: MONITOR_CALL(44B, name, buf) with name SYSTEM, an apostrophe and blanks took the error
+      return with ERRCODE 21 and wrote nothing. Which name form it wants was not found. ndmonlib has a stub
+      (refused by name).'
+    new:
+    - notes[0] -> emulation.observed_calls, emulation.unverified
+    why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30
