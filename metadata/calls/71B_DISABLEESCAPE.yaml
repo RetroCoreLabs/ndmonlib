@@ -8,6 +8,12 @@ short_names:
 - DESCF
 description: The ESCAPE key on the terminal normally terminates a program. This is called user break. This monitor call disables the escape function.
 notes:
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27
+    (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P: after
+    MONITOR_CALL(71B, 1), "A", ESC, "B" typed to the program gave 3 bytes in the buffer (313B),
+    and 1B read 101B, 33B, 102B: the ESC is an ordinary byte and the program is not stopped.
+    EnableEscape (72B) afterwards took no error return; an ESC after it was not typed.
 - The escape function is enabled again by EnableEscape.
 - The escape function is enabled when you log out.
 - When escape function is disabled, the escape character is treated as any other character.
@@ -175,3 +181,21 @@ emulation:
       note: 'The manual body of this YAML.'
     - doc: NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/71B-DisableEscape/README.md
       note: 'Dispatch carve (MCTAB[71B] = MCDES) and the honest "worker body not recoverable" caveat.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old:
+    - The escape function is enabled again by EnableEscape.
+    - The escape function is enabled when you log out.
+    - When escape function is disabled, the escape character is treated as any other character.
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (docs/measurements/moncalls-lane2-break-2026-11-30.md),
+      PLANC-500 through #MON_P: after MONITOR_CALL(71B, 1), "A", ESC, "B" typed to the program gave 3 bytes
+      in the buffer (313B), and 1B read 101B, 33B, 102B: the ESC is an ordinary byte and the program is
+      not stopped. EnableEscape (72B) afterwards took no error return; an ESC after it was not typed.'
+    - The escape function is enabled again by EnableEscape.
+    - The escape function is enabled when you log out.
+    - When escape function is disabled, the escape character is treated as any other character.
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (nd-lang
+      docs/measurements/moncalls-lane2-break-2026-11-30.md): a note with what SINTRAN III answered.'

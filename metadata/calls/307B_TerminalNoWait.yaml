@@ -11,6 +11,13 @@ description: 'Switches No Wait on and off. No Wait is useful for input from, and
   the device detects a break.
 
   - The input buffer must be emptied before passivating the program.'
+notes:
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27
+    (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P:
+    MONITOR_CALL(307B, 1, 0, 1) and MONITOR_CALL(307B, 1, 0, 0) took no error return; in
+    between, 1B on the own terminal with nothing typed gave error 3 in place of waiting. The
+    output part (IOFlag 1) and other devices were not measured.
 see_also:
 - InByte
 - OutByte
@@ -132,3 +139,15 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (not there)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (docs/measurements/moncalls-lane2-break-2026-11-30.md),
+      PLANC-500 through #MON_P: MONITOR_CALL(307B, 1, 0, 1) and MONITOR_CALL(307B, 1, 0, 0) took no error
+      return; in between, 1B on the own terminal with nothing typed gave error 3 in place of waiting. The
+      output part (IOFlag 1) and other devices were not measured.'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (nd-lang
+      docs/measurements/moncalls-lane2-break-2026-11-30.md): a note with what SINTRAN III answered.'

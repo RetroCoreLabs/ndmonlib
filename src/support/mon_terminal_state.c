@@ -93,8 +93,11 @@ void mon_get_no_control_echo_table(BitTable128* table) {
  * Initialization
  * ============================================================ */
 
+static bool input_no_wait[MAX_TERMINAL_DEVICES];
+
 void mon_terminal_state_init(void) {
     memset(terminal_states, 0, sizeof(terminal_states));
+    memset(input_no_wait, 0, sizeof(input_no_wait));
     mon_log(MON_LOG_INFO, "Terminal state table initialized");
 }
 
@@ -540,4 +543,18 @@ uint32_t mon_get_user_escape_address(uint32_t device_no) {
         return 0;
     }
     return terminal_states[device_no].user_escape_address;
+}
+
+/* ============================================================
+ * No Wait on terminal input (36B NoWaitSwitch, 307B TerminalNoWait)
+ * ============================================================ */
+
+/* Measured under SINTRAN III (nd-lang probe MC27): with No Wait on, 1B InByte with nothing
+ * typed takes the error return with error code 3 in place of waiting. */
+void mon_set_input_no_wait(uint32_t device_no, bool on) {
+    if (device_no < MAX_TERMINAL_DEVICES) input_no_wait[device_no] = on;
+}
+
+bool mon_is_input_no_wait(uint32_t device_no) {
+    return device_no < MAX_TERMINAL_DEVICES && input_no_wait[device_no];
 }

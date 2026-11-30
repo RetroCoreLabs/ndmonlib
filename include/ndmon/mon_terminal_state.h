@@ -145,6 +145,10 @@ bool mon_is_break_char(uint32_t device_no, uint8_t ch);
  * strategy 0..6 (BRK0..BRK6); false for any other strategy. Bit 7 is ignored. */
 bool mon_sintran_break_table_has(int32_t strategy, uint8_t ch);
 
+/* No Wait on the input of a terminal (36B, 307B): 1B then gives error 3 in place of waiting. */
+void mon_set_input_no_wait(uint32_t device_no, bool on);
+bool mon_is_input_no_wait(uint32_t device_no);
+
 /* Check if character should be echoed for the device */
 bool mon_should_echo_char(uint32_t device_no, uint8_t ch);
 

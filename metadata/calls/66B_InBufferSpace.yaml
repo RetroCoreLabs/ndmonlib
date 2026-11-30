@@ -9,6 +9,12 @@ description: 'Gets the current number of bytes in the input buffer. Terminals an
   - Use ExecutionInfo to get the logical device number for terminals. You can specify 1 for your own terminal.
 
   - The buffer size depends on the device.'
+notes:
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27
+    (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P:
+    MONITOR_CALL(66B, 1, n) gave n 0 with nothing typed, 3 with "QWE" typed ahead (313B gave 3
+    as well), and 0 after the three bytes were read with 1B. No error return.
 see_also:
 - InBufferState
 - ClearInBuffer
@@ -135,3 +141,14 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (not there)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (docs/measurements/moncalls-lane2-break-2026-11-30.md),
+      PLANC-500 through #MON_P: MONITOR_CALL(66B, 1, n) gave n 0 with nothing typed, 3 with "QWE" typed
+      ahead (313B gave 3 as well), and 0 after the three bytes were read with 1B. No error return.'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (nd-lang
+      docs/measurements/moncalls-lane2-break-2026-11-30.md): a note with what SINTRAN III answered.'

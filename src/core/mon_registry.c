@@ -1669,7 +1669,7 @@ void mon_register_all_handlers(void) {
         "Switches No Wait on and off. No Wait is useful for input from, and output to, character devices, e.g",  /* Description */
         "[I] DeviceNumber (INTEGER2): Logical device number of a character device. See appendix B.\\n[I] IOFlag (INTEGER2): Input or output flag. Use 0 for input and 1 for output.\\n[I] NoWaitFlag (INTEGER2): No Wait flag. Use 0 to switch No Wait off, and any other number to switch it on.",  /* Parameter details */
         mon_307B_TerminalNoWait,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(
@@ -1997,7 +1997,7 @@ void mon_register_all_handlers(void) {
         "Switches No Wait on and off. No Wait is useful for input from, and output to several devices simulta",  /* Description */
         "[I] DeviceNumber (INTEGER): Logical device number of a character device. See appendix B.\\n[I] IOFlag (INTEGER): Input or output flag. 0=input, 1=output.\\n[I] WaitFlag (INTEGER): No Wait flag. 0=switch No Wait off, non-zero=switch it on.",  /* Parameter details */
         mon_36B_NoWaitSwitch,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(
@@ -2679,7 +2679,7 @@ void mon_register_all_handlers(void) {
         "Gets the current number of bytes in the input buffer. Terminals and other character devices place in",  /* Description */
         "[I] DeviceNumber (INTEGER2): Logical device number. See appendix B. Use 1 for your own terminal.\\n[O] NoOfBytes (INTEGER2): Number of bytes in the input buffer (output, returned in W1).",  /* Parameter details */
         mon_66B_InBufferSpace,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

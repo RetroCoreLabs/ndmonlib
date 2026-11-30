@@ -87,6 +87,12 @@ MonResult mon_1B_InByte(MonContext* ctx) {
          * the byte. This replaces the old busy-spin-on-EOF behaviour that hung
          * the linker's resident char reader when interactive input ran out. */
         if (console->char_available && !console->char_available(console->context)) {
+            /* No Wait on (36B/307B): error 3 in place of waiting, the value left alone.
+             * Measured under SINTRAN III, nd-lang probe MC27. */
+            if (device_no <= 1u && mon_is_input_no_wait(1u)) {
+                mon_set_error(ctx, MON_ERR_END_OF_FILE);   /* 003B */
+                return MON_ERROR;
+            }
             mon_log(MON_LOG_DEBUG, MON_ID_1B ": No input on device %o - suspend (wait for input)",
                     device_no);
             ctx->wait_requested = 1;

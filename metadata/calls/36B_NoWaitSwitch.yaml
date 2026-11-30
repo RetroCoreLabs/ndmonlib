@@ -11,6 +11,13 @@ description: |-
 
   - **SuspendProgram** or **WaitForRestart** may passivate the program afterwards. The program restarts when input or output to the device is completed.
   - For performance reasons, use **TerminalNoWait** (TNOWAI, mon 307) rather than NoWaitSwitch.
+notes:
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27
+    (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P:
+    MONITOR_CALL(36B, 1, 0, 1) and MONITOR_CALL(36B, 1, 0, 0) took no error return; in between,
+    1B on the own terminal with nothing typed gave error 3 in place of waiting - the same as
+    307B. The output part and other devices were not measured.
 see_also:
 - InByte
 - OutByte
@@ -117,3 +124,15 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (not there)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (docs/measurements/moncalls-lane2-break-2026-11-30.md),
+      PLANC-500 through #MON_P: MONITOR_CALL(36B, 1, 0, 1) and MONITOR_CALL(36B, 1, 0, 0) took no error
+      return; in between, 1B on the own terminal with nothing typed gave error 3 in place of waiting - the
+      same as 307B. The output part and other devices were not measured.'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (nd-lang
+      docs/measurements/moncalls-lane2-break-2026-11-30.md): a note with what SINTRAN III answered.'

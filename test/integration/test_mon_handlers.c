@@ -549,6 +549,72 @@ static void test_fsmty_327B_fn3_full_name(void) {
     unlink(path);
 }
 
+/* 66B InBufferSpace (MC27): 0 with nothing typed, 3 with "QWE", in the parameter and W1. */
+static void test_inbufferspace_66B_as_sintran(void) {
+    MonContext ctx;
+    printf("== 66B InBufferSpace: the bytes waiting ==\n");
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, 1u);
+    mock_write_word(NULL, 0x304, 0xFFFFFFF9u);
+    ctx.set_i1 = mock_set_i1;
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.mon_number = 54u;                       /* 66B */
+    mon_clear_console_queue();
+    mon_queue_console_input("QWE");
+    check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.error_flag == 0, "the call succeeds");
+    check(mock_read_word(NULL, 0x304) == 3u && last_i1 == 3u, "3 bytes, as SINTRAN III gave for QWE");
+    mon_clear_console_queue();
+    check(mon_dispatch(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 0u,
+          "0 with nothing typed, as SINTRAN III gave");
+}
+
+/* 307B and 36B No Wait (MC27): 1B with nothing typed then gives error 3. */
+static MonResult call_nowait(MonContext* ctx, uint32_t mon, uint32_t flag) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x300, 1u);
+    mock_write_word(NULL, 0x304, 0u);
+    mock_write_word(NULL, 0x308, flag);
+    ctx->arg_count = 3;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x308;
+    ctx->mon_number = mon;
+    return mon_dispatch(ctx);
+}
+
+static MonResult call_inbt_empty(MonContext* ctx) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x310, 1u);
+    mock_write_word(NULL, 0x314, 0xFFFFFFF9u);
+    ctx->set_error_code = mock_w1_313;
+    ctx->arg_count = 2;
+    ctx->arg_addresses[0] = 0x310;
+    ctx->arg_addresses[1] = 0x314;
+    ctx->mon_number = 1u;                       /* 1B */
+    return mon_dispatch(ctx);
+}
+
+static void test_nowait_307B_36B_as_sintran(void) {
+    MonContext ctx;
+    printf("== 307B TerminalNoWait and 36B NoWaitSwitch: InByte gives error 3 ==\n");
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mon_clear_console_queue();
+    mon_queue_console_input("");
+    const uint32_t mons[2] = { 199u, 30u };     /* 307B, 36B */
+    for (int i = 0; i < 2; i++) {
+        check(call_nowait(&ctx, mons[i], 1u) == MON_SUCCESS && ctx.error_flag == 0, "No Wait on: no error");
+        check(call_inbt_empty(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_END_OF_FILE,
+              "1B with nothing typed: error 3, as SINTRAN III gave");
+        check(mock_read_word(NULL, 0x314) == 0xFFFFFFF9u, "1B leaves the value alone");
+        check(call_nowait(&ctx, mons[i], 0u) == MON_SUCCESS && ctx.error_flag == 0, "No Wait off: no error");
+        check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 1, "1B waits again");
+    }
+    mon_terminal_state_reset();
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -565,6 +631,8 @@ int main(void) {
     test_inbufferstate_313B_slots();
     test_clearinbuffer_13B_empties();
     test_inupto8bytes_21B_as_sintran();
+    test_inbufferspace_66B_as_sintran();
+    test_nowait_307B_36B_as_sintran();
     test_fsmty_327B_fn3_full_name();
 
     teardown();

@@ -15,6 +15,14 @@ description: |-
   - Input from card readers are converted to ASCII characters. Use DeviceControl to read the 12-bit card columns.
   - Background programs may read from logical device number 0. This is the SINTRAN III command buffer. You may read parameters following the program name this way. Break and echo are both set to 1. Normal SINTRAN III command editing is available. All letters are converted to uppercase. You may control this with IOMultiFunction.
   - Appendix F contains an ASCII table.
+notes:
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27
+    (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P: the bytes
+    of "QWE" came back as 321B, 327B, 305B - with the terminal's even-parity bit in bit 7 - with
+    no error return. With No Wait on (36B or 307B) and nothing typed, MONITOR_CALL(1B, 1, v)
+    took the error return with ErrCode 3 and left v alone. After DisableEscape (71B), an ESC
+    typed between two letters came back as an ordinary byte, 33B, and the program went on.
 see_also:
 - In8AndFlag
 - InUpTo8Bytes
@@ -311,3 +319,16 @@ emulation:
       note: 'ITEM 2 - device-0 CR termination, with the exact behaviours the C# side must match.'
     - doc: nd500x/docs/CSHARP_HANDOFF_BLOCKING_READ_SESSION.md
       note: 'The blocking-read model (STOP_WAIT_INPUT) and device-0 vs terminal.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (not there)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (docs/measurements/moncalls-lane2-break-2026-11-30.md),
+      PLANC-500 through #MON_P: the bytes of "QWE" came back as 321B, 327B, 305B - with the terminal''s
+      even-parity bit in bit 7 - with no error return. With No Wait on (36B or 307B) and nothing typed,
+      MONITOR_CALL(1B, 1, v) took the error return with ErrCode 3 and left v alone. After DisableEscape
+      (71B), an ESC typed between two letters came back as an ordinary byte, 33B, and the program went on.'
+    why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (nd-lang
+      docs/measurements/moncalls-lane2-break-2026-11-30.md): a note with what SINTRAN III answered.'
