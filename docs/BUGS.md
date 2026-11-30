@@ -300,3 +300,21 @@ Still open:
   same session (inference: the 2 is that type, 120000B is not known); ndmonlib gives its own
   type word. The probe prints it as T (machine-dependent), so this is not compared.
 - Which numbers between 200000B and 37777777777B give 174B is not measured (only -1).
+
+## M16 - the file program H03: three answers differ from SINTRAN III (open, 2026-11-30)
+
+nd-lang `tests/oracle/filelib/H03.PLNC` (OPEN, OUTPUT, FILESIZE, INPUT, BLOCKSIZE, CLOSE of the
+real PLANC-LIB) run under SINTRAN III VSX/500 L on nd100x with its ND-5000 (once, lane-2 run
+2026-11-30, nd-lang `docs/measurements/moncall-t2-2026-11-30.md`), against nd500x with ndmonlib
+67a0037 (its `H03.out`):
+
+| Step | SINTRAN III | nd500x + ndmonlib |
+|---|---|---|
+| FILESIZE after OUTPUT of records 1 and 3 (20 bytes each) to a new file opened 'WX' | 1556 | 2048 |
+| `0 BLOCKSIZE(f)` | no error | 124 (174B Illegal parameter) |
+| FILESIZE of a file just opened 'W' (sequential) | 0 | 2048 |
+
+Which monitor calls the library makes for FILESIZE and BLOCKSIZE is not traced yet; that is the
+first step (the calls, then a probe per call in tests/moncall, then the fix). The same run
+confirmed M15 for CLOSE: a second CLOSE of a closed number and CLOSE of 77 (never opened) give
+no error (H03, H09).
