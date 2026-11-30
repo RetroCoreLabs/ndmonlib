@@ -106,19 +106,9 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
         char full[96];
         copy_sintran_field(e->object_entry.object_name, 16, name);
         int tn = copy_sintran_field(e->object_entry.type, 4, ext);
-        owner[0] = '\0';
-        {
-            const char* last = strrchr(e->host_path, '/');
-            if (last && last > e->host_path) {
-                const char* prev = last - 1;
-                while (prev > e->host_path && *prev != '/') prev--;
-                if (*prev == '/') prev++;
-                size_t n = (size_t)(last - prev);
-                if (n >= sizeof(owner)) n = sizeof(owner) - 1;
-                memcpy(owner, prev, n);
-                owner[n] = '\0';
-            }
-        }
+        /* '\' separates the parts of a host path on Windows too (mon_path_owner); looking
+         * for '/' only gave the root's folder name there (nd-lang host_unit_mon on Windows). */
+        mon_path_owner(e->host_path, owner, sizeof owner);
         if (!owner[0]) {
             const char* cu = mon_config_get_current_user();
             snprintf(owner, sizeof owner, "%s", cu ? cu : "SYSTEM");

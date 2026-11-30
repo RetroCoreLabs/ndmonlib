@@ -370,3 +370,20 @@ Tests: `test_m18_66B_as_sintran`, `test_m18_1B_62B_76B_as_sintran`. Still open:
 
 The lane-4 runner (nd-lang `tools/moncall/run-host.sh`) now opens the scratch file
 (`PLANC_SCRATCH_FILE=1`), as nd500x does by default.
+
+## M19 - 35B OutNumber printed a 16-bit signed number without the SINTRAN III form (fixed 2026-11-30, ND-100 part open)
+
+ndmonlib printed `42` for 35B(1, 42); SINTRAN III VSX/500 L (nd100x with its ND-5000) printed ` 42D`
+(nd-lang tutorial `ch18/T1806`). Probes ON35 to ON35D (nd-lang `tools/image/lane2-probes.sh`,
+nd-lang `docs/measurements/tutorial-sintran-2026-11-30.md`) showed the forms: the whole 32-bit
+word without sign; format 8 a blank, 11 octal digits and B; 16 eight hex digits and H; 2 the 32
+bits in a group of 2 and ten of 3, each followed by a blank; every other format (10, 0, 1, 3, 7)
+a blank, the decimal digits and D, and ` 0D` from 3147483648 (2^31 + 10^9) up. Fixed in
+`mon_35B_OutNumber.c`; test `test_outnumber_35B_as_sintran`. Open: the ND-100 form.
+
+## M20 - 256B and 327B function 3 gave the wrong user on Windows (fixed 2026-11-30)
+
+Both took the user from the host path by looking for `/` only; on Windows the path translation
+writes `\` between the parts, so the name came back with another folder as the user (nd-lang
+`host_unit_mon` failed on the Windows runner). Both now use `mon_path_owner`, which takes `\` too
+on Windows. Test `test_path_owner` (the Windows case is built on Windows only).

@@ -44,32 +44,46 @@ static void write_string_to_console(const char* text) {
     }
 }
 
-/* Helper to convert unsigned to binary string (16 bits) */
-static void to_binary_string(uint16_t value, char* buf) {
-    for (int i = 15; i >= 0; i--) {
-        buf[15 - i] = ((value >> i) & 1) ? '1' : '0';
+/*
+ * What SINTRAN III prints, from a PLANC-500 program on the ND-5000 (SINTRAN III VSX/500 L
+ * on nd100x, nd-lang probes ON35, ON35B, ON35C, ON35D run with tools/image/lane2-probes.sh,
+ * nd-lang docs/measurements/tutorial-sintran-2026-11-30.md). The number is the whole 32-bit
+ * word, taken without sign:
+ *
+ *   Format 8   a blank, 11 octal digits, B          42 -> " 00000000052B", -42 -> " 37777777726B"
+ *   Format 16  8 hex digits (capitals), H           42 -> "0000002AH",     -1  -> "FFFFFFFFH"
+ *   Format 2   32 binary digits: 2, then ten groups of 3, each group followed by a blank
+ *              42 -> "00 000 000 000 000 000 000 000 000 101 010 "
+ *   otherwise  (10, and also 0, 1, 3, 7 as measured) a blank, the decimal digits, D:
+ *              42 -> " 42D", 0 -> " 0D", 2147483648 -> " 2147483648D", 3147483647 ->
+ *              " 3147483647D"; from 3147483648 (2^31 + 10^9) up to 37777777777B it printed
+ *              " 0D" (measured at 3147483648, 3147483649, 3148000000, 3200000000, 3221225470,
+ *              3221225471, 3221225472, ..., 4294967295, eighteen values in all).
+ *
+ * The manual's range (-32768 to 32767) is the ND-100 one; the ND-100 form was not measured.
+ */
+#define MON_35B_DECIMAL_LIMIT 3147483648u /* 2^31 + 10^9: the first value printed as 0 */
+
+static void to_binary_string(uint32_t value, char* buf) {
+    int at = 0;
+    for (int bit = 31; bit >= 0; bit--) {
+        buf[at++] = ((value >> bit) & 1u) ? '1' : '0';
+        if (bit % 3 == 0) buf[at++] = ' ';   /* after bits 30, 27, ..., 0 */
     }
-    buf[16] = '\0';
+    buf[at] = '\0';
 }
 
-/* Helper to convert integer to octal string with sign */
-static void to_octal_string(int16_t value, char* buf) {
-    if (value < 0) {
-        buf[0] = '-';
-        sprintf(buf + 1, "%o", (unsigned int)(-value));
-    } else {
-        sprintf(buf, "%o", (unsigned int)value);
-    }
+static void to_octal_string(uint32_t value, char* buf) {
+    sprintf(buf, " %011oB", (unsigned int)value);
 }
 
-/* Helper to convert integer to hex string with sign */
-static void to_hex_string(int16_t value, char* buf) {
-    if (value < 0) {
-        buf[0] = '-';
-        sprintf(buf + 1, "%X", (unsigned int)(-value));
-    } else {
-        sprintf(buf, "%X", (unsigned int)value);
-    }
+static void to_hex_string(uint32_t value, char* buf) {
+    sprintf(buf, "%08XH", (unsigned int)value);
+}
+
+static void to_decimal_string(uint32_t value, char* buf) {
+    if (value >= MON_35B_DECIMAL_LIMIT) value = 0u;
+    sprintf(buf, " %uD", (unsigned int)value);
 }
 
 MonResult mon_35B_OutNumber(MonContext* ctx) {
@@ -83,35 +97,30 @@ MonResult mon_35B_OutNumber(MonContext* ctx) {
 
     /* Read parameters */
     uint32_t format = mon_read_param_word(ctx, 0);
-    uint32_t raw_number = mon_read_param_word(ctx, 1);
-    int16_t number = (int16_t)(raw_number & 0xFFFF);
+    uint32_t number = mon_read_param_word(ctx, 1);   /* all 32 bits, no sign (above) */
 
     MON_LOG_IN_WORD(ctx, 0, "Format");
     MON_LOG_IN_WORD(ctx, 1, "Number");
 
-    mon_log(MON_LOG_DEBUG, MON_ID_35B ": IN: Format=%o, Number=%d",
+    mon_log(MON_LOG_DEBUG, MON_ID_35B ": IN: Format=%o, Number=%o",
             format, number);
 
-    /* Buffer for output string */
-    char output[32];
+    /* Buffer for output string: the binary form is the longest, 32 digits + 11 blanks */
+    char output[48];
 
     switch (format) {
         case 2:
-            /* Binary - show 16-bit pattern */
-            to_binary_string((uint16_t)number, output);
+            to_binary_string(number, output);
             break;
         case 8:
-            /* Octal */
             to_octal_string(number, output);
             break;
         case 16:
-            /* Hexadecimal */
             to_hex_string(number, output);
             break;
         case 10:
         default:
-            /* Decimal (default) */
-            sprintf(output, "%d", number);
+            to_decimal_string(number, output);
             break;
     }
 

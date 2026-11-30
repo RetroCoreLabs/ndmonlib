@@ -17,6 +17,7 @@
 #include "unit/test_utils.h"
 #include "mon_file_table.h"
 #include "mon_config.h"
+#include "mon_path.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -191,9 +192,35 @@ static void test_console_pushback_is_reclaimable(void) {
     close(fds[1]);
 }
 
+/*
+ * mon_path_owner: the folder a host file lies in is the SINTRAN user that 256B and
+ * 327B function 3 report. On Windows the path translation writes '\' between the
+ * parts, so there '\' ends a folder name too (nd-lang host_unit_mon failed on Windows
+ * when only '/' was looked for: the name came back with the wrong user).
+ */
+static void test_path_owner(void) {
+    char owner[8];
+
+    check(mon_path_owner("/r/GUEST/MONTEST.DATA", owner, sizeof owner) == 5 &&
+              strcmp(owner, "GUEST") == 0,
+          "the folder of the file is the user");
+    check(mon_path_owner("MONTEST.DATA", owner, sizeof owner) == 0 && owner[0] == '\0',
+          "no folder part: no user");
+    check(mon_path_owner("/r/LONGUSERNAME/X.DATA", owner, sizeof owner) == 7 &&
+              strcmp(owner, "LONGUSE") == 0,
+          "a long folder name is cut to the buffer");
+#ifdef _WIN32
+    check(mon_path_owner("D:/a/root\\GUEST\\MONTEST.DATA", owner, sizeof owner) == 5 &&
+              strcmp(owner, "GUEST") == 0,
+          "on Windows a '\\' ends the folder name too");
+#endif
+}
+
 int main(void) {
     printf("File table tests\n");
     setup();
+
+    test_path_owner();
 
     test_seq_write_shortens();
     test_seq_write_nothing_empties();

@@ -384,3 +384,36 @@ int mon_ensure_directory(const char* path) {
 
     return 0;
 }
+
+/* ============================================================
+ * The folder (SINTRAN user) of a host path
+ * ============================================================ */
+
+/* '\' is a separator on Windows only: mon_translate_path writes PATH_SEP there, and a root
+ * given with '/' (as CMake writes paths) keeps its '/' too. */
+static int is_host_separator(char c) {
+#ifdef _WIN32
+    return c == '/' || c == '\\';
+#else
+    return c == '/';
+#endif
+}
+
+size_t mon_path_owner(const char* host_path, char* owner, size_t size) {
+    if (!owner || size == 0) return 0;
+    owner[0] = '\0';
+    if (!host_path) return 0;
+    const char* last = NULL;
+    for (const char* p = host_path; *p != '\0'; p++) {
+        if (is_host_separator(*p)) last = p;
+    }
+    if (!last || last == host_path) return 0;
+    const char* prev = last - 1;
+    while (prev > host_path && !is_host_separator(*prev)) prev--;
+    if (is_host_separator(*prev)) prev++;
+    size_t n = (size_t)(last - prev);
+    if (n >= size) n = size - 1;
+    memcpy(owner, prev, n);
+    owner[n] = '\0';
+    return n;
+}

@@ -390,6 +390,42 @@ static void test_out8_22B_24B_as_sintran(void) {
     check(out_len == 4 && strcmp(out_text, "WXYZ") == 0, "24B prints WXYZ of a 4-byte array, as SINTRAN III did");
 }
 
+/* 35B OutNumber(format, number) from a PLANC-500 program: what SINTRAN III printed
+ * (nd-lang probes ON35 to ON35D, docs/measurements/tutorial-sintran-2026-11-30.md). */
+static const char* call_outnumber(MonContext* ctx, uint32_t format, uint32_t number) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, format);
+    mock_write_word(NULL, 0x304, number);
+    ctx->arg_count = 2;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->mon_number = 29u;            /* 35B */
+    out_len = 0; out_text[0] = '\0';
+    mon_file_table_set_console(&capture_console);
+    (void)mon_dispatch(ctx);
+    mon_file_table_set_console(NULL);
+    return out_text;
+}
+
+static void test_outnumber_35B_as_sintran(void) {
+    MonContext ctx;
+    printf("== 35B OutNumber: the four forms, 32 bits ==\n");
+    check(strcmp(call_outnumber(&ctx, 1u, 42u), " 42D") == 0 && ctx.error_flag == 0, "format 1, 42: ' 42D'");
+    check(strcmp(call_outnumber(&ctx, 10u, 42u), " 42D") == 0, "format 10, 42: ' 42D'");
+    check(strcmp(call_outnumber(&ctx, 10u, 0u), " 0D") == 0, "format 10, 0: ' 0D'");
+    check(strcmp(call_outnumber(&ctx, 10u, 0x80000000u), " 2147483648D") == 0, "2^31 prints without sign");
+    check(strcmp(call_outnumber(&ctx, 10u, 3147483647u), " 3147483647D") == 0, "the last value printed");
+    check(strcmp(call_outnumber(&ctx, 10u, 3147483648u), " 0D") == 0, "2^31 + 10^9 prints 0");
+    check(strcmp(call_outnumber(&ctx, 10u, 0xFFFFFFFFu), " 0D") == 0, "-1 prints 0");
+    check(strcmp(call_outnumber(&ctx, 8u, 42u), " 00000000052B") == 0, "octal 42");
+    check(strcmp(call_outnumber(&ctx, 8u, (uint32_t)-42), " 37777777726B") == 0, "octal -42");
+    check(strcmp(call_outnumber(&ctx, 16u, 42u), "0000002AH") == 0, "hex 42");
+    check(strcmp(call_outnumber(&ctx, 16u, 0xFFFFFFFFu), "FFFFFFFFH") == 0, "hex -1");
+    check(strcmp(call_outnumber(&ctx, 2u, 42u), "00 000 000 000 000 000 000 000 000 101 010 ") == 0,
+          "binary 42");
+}
+
 /* 122B ReserveResource as #MON_P makes it: (device, IOFlag, WaitFlag), status in W1.
  * SINTRAN III with WaitFlag 1 (probe MC24): own terminal 0; device 511 (no device) -1;
  * K set in neither case. */
@@ -1386,6 +1422,7 @@ int main(void) {
     test_m17_36B_307B_as_sintran();
     test_m18_66B_as_sintran();
     test_m18_1B_62B_76B_as_sintran();
+    test_outnumber_35B_as_sintran();
 
     teardown();
 

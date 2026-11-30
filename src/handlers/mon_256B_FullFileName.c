@@ -141,19 +141,8 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
      * does not exist in the host mapping, so use the fixed main-directory
      * name PACK-ONE (the name ND's own manuals use in examples). */
     char owner[SINTRAN_MAX_USER + 1];
-    owner[0] = '\0';
-    {
-        const char* last = strrchr(host_path, '/');
-        if (last && last > host_path) {
-            const char* prev = last - 1;
-            while (prev > host_path && *prev != '/') prev--;
-            if (*prev == '/') prev++;
-            size_t n = (size_t)(last - prev);
-            if (n >= sizeof(owner)) n = sizeof(owner) - 1;
-            memcpy(owner, prev, n);
-            owner[n] = '\0';
-        }
-    }
+    /* '\' separates the parts of a host path on Windows too (mon_path_owner). */
+    mon_path_owner(host_path, owner, sizeof owner);
     if (!owner[0]) {
         /* Fallback: the user the parse gave, or the current user. */
         const char* cu = user[0] ? user : mon_config_get_current_user();

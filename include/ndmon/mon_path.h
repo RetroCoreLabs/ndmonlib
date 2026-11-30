@@ -121,4 +121,21 @@ size_t mon_strcpy_sintran(char* dst, const char* src, size_t max_len);
  */
 size_t mon_strlen_sintran(const char* str);
 
+/**
+ * The name of the folder a host file lies in: the SINTRAN user of a host path
+ * "<root>/<USER>/<NAME>.<TYPE>". 256B FullFileName and 327B FileSystemFunction 3 give it as
+ * the user in "(PACK-ONE:USER)NAME:TYPE;1".
+ *
+ * The path translation writes '\' between the parts on Windows (mon_translate_path), so
+ * there both '\' and '/' end a folder name; elsewhere only '/'.
+ *
+ * Parameters:
+ *   host_path - the host path of the file
+ *   owner     - receives the folder name, cut to size - 1 characters
+ *   size      - size of owner
+ *
+ * Returns: length of the name written; 0, with owner "", when the path has no folder part.
+ */
+size_t mon_path_owner(const char* host_path, char* owner, size_t size);
+
 #endif /* MON_PATH_H */
