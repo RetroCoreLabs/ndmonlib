@@ -1214,6 +1214,48 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == m62[k].code && c.d == 0123456,
               "ND-100 62B 101B, 777B, 0, 1, 177777B: P+1, 132B or 133B in A, D as it was (M62 02 to 06)");
     }
+
+    /* 7B and 10B from an ND-100 program (nd-lang probe MONPF): T the file, A the block, X the
+     * area; one block is the 76B size, here 400B words */
+    {
+        struct { uint16_t mon, t, a, x; } k76 = { 076, 0100, 0400, 0 };
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = k76.t; c.a = k76.a; memset(&ctx, 0, sizeof ctx); ctx.mon_number = k76.mon;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS, "ND-100 76B 100B, 400B words");
+        for (uint16_t w = 0; w < 0400; w++) m50_mem[01000 + w] = (uint16_t)(01000 + w);
+        for (uint16_t w = 0; w < 0402; w++) m50_mem[02000 + w] = 07777;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0100; c.a = 0; c.x = 01000; c.d = 03777; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 010;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.t == 0100 &&
+                  c.x == 01000 && c.d == 03777,
+              "ND-100 10B scratch block 0: skip, A T X D as they were (MONPF 01)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0100; c.a = 0; c.x = 02000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 07;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && m50_mem[02000] == 01000 &&
+                  m50_mem[02001] == 01001 && m50_mem[02377] == 01377 && m50_mem[02400] == 07777,
+              "ND-100 7B scratch block 0: skip, the 400B words written, the word after them untouched (MONPF 02)");
+        static const struct { uint16_t mon, t, code; } bad[] = { {07, 0101, 0132}, {07, 1, 0133}, {010, 0101, 0132} };
+        for (size_t k = 0; k < sizeof bad / sizeof bad[0]; k++) {
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.t = bad[k].t; c.a = 0; c.x = 02000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = bad[k].mon;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == bad[k].code,
+                  "ND-100 7B 101B 132B, 7B 1 133B, 10B 101B 132B at P+1 (MONPF 04, 05, 06)");
+        }
+        const uint16_t fn = (uint16_t)(nd100_open(&ctx, &c, "\"MPF-A\"'", "DATA'", 2) == MON_SUCCESS ? c.a : 0);
+        check(fn >= 0100, "ND-100 50B a new file, access 2");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = fn; c.a = 0; c.x = 02000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 07;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 022,
+              "ND-100 7B block 0 of a new, empty file: P+1, 022B No such page (MONPF 07)");
+        for (uint16_t w = 0; w < 0400; w++) m50_mem[01000 + w] = (uint16_t)(01000 + w);
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = fn; c.a = 2; c.x = 01000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 010;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1, "ND-100 10B block 2 of the new file (MONPF 10)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = fn; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 062;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0 && c.d == 03000,
+              "ND-100 62B the new file after block 2: 3000B bytes (MONPF 13)");
+    }
     mon_file_table_reset();
 }
 

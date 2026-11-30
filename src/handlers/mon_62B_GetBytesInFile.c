@@ -42,25 +42,9 @@ MonResult mon_work_62B_GetBytesInFile(MonContext* ctx, MonArgs_62B* a) {
      * range; 1 (the own terminal) 133B Not mass storage file; 0, 777B and 101B (no file
      * open) 132B No file opened with this number. Other numbers were not measured: they get
      * 132B (inference from 0 and 777B). */
-    if (file_no > 0177777u) {
-        mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);  /* 127B File number out of range */
-        return MON_ERROR;
-    }
-    if (file_no == 1u) {
-        mon_set_error(ctx, MON_ERR_NOT_MASS_STORAGE);   /* 133B Not mass storage file */
-        return MON_ERROR;
-    }
-    if (!is_mass_storage_file(file_no)) {
-        mon_log(MON_LOG_WARN, MON_ID_62B ": File number %o is no file", file_no);
-        mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);      /* 132B No file opened with this number */
-        return MON_ERROR;
-    }
-
-    /* Look up file in open file table */
-    OpenFileEntry* entry = mon_file_table_get((int)file_no);
-    if (!entry || !entry->in_use) {
-        mon_log(MON_LOG_WARN, MON_ID_62B ": File %o not open", file_no);
-        mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */
+    OpenFileEntry* entry = mon_file_for_transfer(ctx, file_no);
+    if (!entry) {
+        mon_log(MON_LOG_WARN, MON_ID_62B ": File %o: error %o", file_no, ctx->error_code);
         return MON_ERROR;
     }
 

@@ -92,8 +92,8 @@ def field_decls(call):
 
     for cpu in ("nd100", "nd500"):
         part = call["calling"].get(cpu)
-        if not part:
-            continue
+        if not part or not part.get("available"):
+            continue   # available: false - no form for that CPU (7B on the ND-500: not measured)
         for p in part["params"]:
             kind = p["kind"]
             if kind in ("int16", "int32"):
@@ -102,6 +102,9 @@ def field_decls(call):
                 # count: integers, one machine word each (16 bits on the ND-100, 32 on the ND-500)
                 need("count" in p, call["where"], f"{cpu} {p['name']}: kind int_array needs count:")
                 add(p["name"], f"uint32_t {p['name']}[{int(p['count'])}];")
+            elif kind == "area":
+                # an area whose length the work part decides (MonArea, mon_calling.h)
+                add(p["name"], f"MonArea  {p['name']};")
             elif kind in ("bytes", "descriptor", "text", "text_descriptor_or_raw", "buffer"):
                 need("bytes" in p, call["where"], f"{cpu} {p['name']}: kind {kind} needs bytes:")
                 add(p["name"], f"uint8_t  {p['name']}[{int(p['bytes'])}];\n    uint32_t {p['name']}_len;")
@@ -186,6 +189,9 @@ def gen_fetch_nd100(call, S):
                 f"        a->{n}_len = i;",
                 f"    }}",
             ]
+        elif loc == "reg_addr" and kind == "area":
+            need(len(p["regs"]) == 1, w, f"nd100 {n}: reg_addr area takes one register")
+            lines.append(f"    a->{n}.ctx = NULL; a->{n}.c = c; a->{n}.addr = c->{REGS[p['regs'][0]]};   /* {n}: the area at the word address in {p['regs'][0]} */")
         elif loc == "reg_addr" and kind == "buffer" and p.get("io") == "O":
             need(len(p["regs"]) == 1, w, f"nd100 {n}: reg_addr takes one register")
             # an output buffer: written by the return

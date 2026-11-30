@@ -369,6 +369,90 @@ static inline MonResult mon_nd500_4B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 7B ReadBlock (metadata/calls/7B_ReadBlock.yaml) ------------------------------------------------- */
+typedef struct MonArgs_7B {
+    uint32_t FileNumber;
+    uint32_t BlockNo;
+    MonArea  DataDestination;
+} MonArgs_7B;
+MonResult mon_work_7B_ReadBlock(MonContext *ctx, MonArgs_7B *a);
+
+static inline int mon_fetch_nd100_7B(MonNd100 *c, MonArgs_7B *a)
+{
+    a->FileNumber = c->t;
+    a->BlockNo = c->a;
+    a->DataDestination.ctx = NULL; a->DataDestination.c = c; a->DataDestination.addr = c->x;   /* DataDestination: the area at the word address in X */
+    return 0;
+}
+static inline void mon_return_nd100_7B(MonContext *ctx, MonNd100 *c, const MonArgs_7B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_7B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_7B a;
+    a.FileNumber = 0;
+    a.BlockNo = 0;
+    const int e = mon_fetch_nd100_7B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_7B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_7B_ReadBlock(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_7B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 10B WriteBlock (metadata/calls/10B_WriteBlock.yaml) ----------------------------------------------- */
+typedef struct MonArgs_10B {
+    uint32_t FileNumber;
+    uint32_t BlockNumber;
+    MonArea  Buffer;
+} MonArgs_10B;
+MonResult mon_work_10B_WriteBlock(MonContext *ctx, MonArgs_10B *a);
+
+static inline int mon_fetch_nd100_10B(MonNd100 *c, MonArgs_10B *a)
+{
+    a->FileNumber = c->t;
+    a->BlockNumber = c->a;
+    a->Buffer.ctx = NULL; a->Buffer.c = c; a->Buffer.addr = c->x;   /* Buffer: the area at the word address in X */
+    return 0;
+}
+static inline void mon_return_nd100_10B(MonContext *ctx, MonNd100 *c, const MonArgs_10B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_10B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_10B a;
+    a.FileNumber = 0;
+    a.BlockNumber = 0;
+    const int e = mon_fetch_nd100_10B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_10B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_10B_WriteBlock(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_10B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 11B GetBasicTime (metadata/calls/11B_GetBasicTime.yaml) --------------------------------------------- */
 typedef struct MonArgs_11B {
     uint32_t BasicTime;

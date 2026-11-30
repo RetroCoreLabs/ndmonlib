@@ -18,6 +18,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include "mon_types.h"
 
 /* SINTRAN logical device number ranges (from Appendix B) */
 #define FILE_NUMBER_MIN     64   /* Octal 100 - start of mass storage files */
@@ -201,6 +202,22 @@ OpenFileEntry* mon_file_table_get(int file_number);
  * must call this, or an access-0 file will be truncated back at CLOSE to
  * whatever the last caller that did remember reached. */
 void mon_file_note_write(OpenFileEntry* entry);
+
+/* The open file a block or size call (7B, 10B, 62B) works on, or NULL with the error set as
+ * SINTRAN III gave it (nd-lang tests/moncall M62, probe MONPF): a number above 177777B 127B,
+ * 1 (the own terminal) 133B, a number that is no open file 132B. */
+OpenFileEntry* mon_file_for_transfer(MonContext* ctx, uint32_t file_no);
+
+/* Reads block `block` (n bytes at block * n) of an open file into buf. Past the end of the
+ * file: 022B No such page, as SINTRAN III gave for block 0 of a new, empty file (probe MONPF
+ * case 07). A block that ends past the end of the host file is filled up with 0 (inference:
+ * SINTRAN reads whole pages; what the rest of the page holds was not measured). Returns 0 or
+ * the error code. */
+int mon_file_read_block(OpenFileEntry* entry, uint32_t block, uint8_t* buf, uint32_t n);
+
+/* Writes n bytes from buf as block `block` (at block * n) of an open file; the file grows as
+ * needed. Returns 0 or the error code. */
+int mon_file_write_block(OpenFileEntry* entry, uint32_t block, const uint8_t* buf, uint32_t n);
 
 /* File-ownership generation for nested (317B UECOM) program runs. Push before
  * running a nested program and pop after: files it opens are tagged at the

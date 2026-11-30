@@ -111,3 +111,27 @@ extraction:
   validated: true
   ocr_corrected: true
   ocr_notes: Extracted from source document page 394-395
+calling:
+  nd100:
+    measured:
+      - what: 'With 76B at 400B words: the scratch file 100B block 0 after a 10B wrote it skipped and gave the 400B words written (the word after them untouched); block 5 skipped with what the scratch file held; a new file, empty, block 0: P+1 with 022B; a block written there (2) read back, a block not written (1) skipped with words nobody wrote; 101B (not open) 132B, 1 (the terminal) 133B. A, T and X as loaded on the skip return; D not changed.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONPF.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, 2026-11-30 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7), cases 02 to 05, 07, 11, 12'
+    available: true
+    params:
+      - {name: FileNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT FILNO'}}
+      - {name: BlockNo, loc: reg, regs: [A], kind: int16, source: {doc: manual, example: mac, note: 'LDA BLKNO'}}
+      - {name: DataDestination, loc: reg_addr, regs: [X], kind: area, source: {doc: manual, example: mac, note: 'LDX (BUFF - the block goes to the words from X on, as many as the block size (76B)'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 7; measured: the skip return on success, A, T and X as loaded (MONPF)'}
+  nd500:
+    available: false
+    note: 'Not measured from an ND-500 program; the ndmonlib ND-500 entry stops the program by name.'
+changes:
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: 'The calling block: ND-100 measured (nd-lang probe MONPF); no ND-500 form (not measured)'
+    why: 'FTN-2090I reads its scratch file with 7B in nd100x shell mode (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7); the ndmonlib handler was a stub that gave error -1'

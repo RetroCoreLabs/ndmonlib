@@ -2188,3 +2188,50 @@ void mon_close_all_scratch_files(void) {
         }
     }
 }
+
+OpenFileEntry* mon_file_for_transfer(MonContext* ctx, uint32_t file_no) {
+    if (file_no > 0177777u) {
+        mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);  /* 127B File number out of range */
+        return NULL;
+    }
+    if (file_no == 1u) {
+        mon_set_error(ctx, MON_ERR_NOT_MASS_STORAGE);   /* 133B Not mass storage file */
+        return NULL;
+    }
+    OpenFileEntry* entry = is_mass_storage_file(file_no) ? mon_file_table_get((int)file_no) : NULL;
+    if (!entry || !entry->in_use) {
+        mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);      /* 132B No file opened with this number */
+        return NULL;
+    }
+    return entry;
+}
+
+int mon_file_read_block(OpenFileEntry* entry, uint32_t block, uint8_t* buf, uint32_t n) {
+    if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
+    const long long offset = (long long)block * n;
+    if (fseek(entry->host_file, 0, SEEK_END) != 0) return MON_ERR_TRANSFER_ERROR;
+    const long long size = (long long)ftell(entry->host_file);
+    if (offset >= size) return MON_ERR_NO_SUCH_PAGE;   /* 022B No such page (MONPF 07) */
+    if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
+    size_t got = fread(buf, 1, n, entry->host_file);
+    if (got < n) {
+        if (ferror(entry->host_file)) {
+            clearerr(entry->host_file);
+            return MON_ERR_TRANSFER_ERROR;
+        }
+        memset(buf + got, 0, n - got);
+    }
+    entry->current_position = (uint32_t)(offset + n);
+    return 0;
+}
+
+int mon_file_write_block(OpenFileEntry* entry, uint32_t block, const uint8_t* buf, uint32_t n) {
+    if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
+    const long long offset = (long long)block * n;
+    if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
+    if (fwrite(buf, 1, n, entry->host_file) != n) return MON_ERR_TRANSFER_ERROR;
+    fflush(entry->host_file);
+    entry->current_position = (uint32_t)(offset + n);
+    mon_file_note_write(entry);
+    return 0;
+}

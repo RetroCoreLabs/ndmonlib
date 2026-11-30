@@ -42,6 +42,8 @@ typedef enum {
 #define MON_ID_2B     MON_ID("2B", "OUTBT", "OutByte")
 #define MON_ID_3B     MON_ID("3B", "ECHOM", "SetEcho")
 #define MON_ID_4B     MON_ID("4B", "BRKM", "SetBreak")
+#define MON_ID_7B     MON_ID("7B", "RPAGE", "ReadBlock")
+#define MON_ID_10B    MON_ID("10B", "WPAGE", "WriteBlock")
 #define MON_ID_11B    MON_ID("11B", "TIME", "GetBasicTime")
 #define MON_ID_12B    MON_ID("12B", "SETCM", "SetCommandBuffer")
 #define MON_ID_13B    MON_ID("13B", "CIBUF", "ClearInBuffer")

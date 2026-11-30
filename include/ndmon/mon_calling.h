@@ -39,6 +39,24 @@ typedef struct MonNd100 {
     void (*write_word)(void *cpu, uint16_t word_addr, uint16_t val);
 } MonNd100;
 
+/*
+ * An area of the program's memory whose length the work part decides when it runs (kind: area
+ * in the YAML; 7B ReadBlock and 10B WriteBlock move one block, whose size 76B set). The fetch
+ * fills it in; the work part moves bytes with mon_area_put / mon_area_get and never sees how
+ * the CPU addresses memory. ND-100: a word address, two bytes a word, left byte first. ND-500:
+ * a byte address.
+ */
+typedef struct MonArea {
+    MonContext *ctx;   /* ND-500: bytes through ctx->read_byte / ctx->write_byte; NULL on the ND-100 */
+    MonNd100 *c;       /* ND-100: words through c->read_word / c->write_word; NULL on the ND-500 */
+    uint32_t addr;     /* ND-100: word address; ND-500: byte address */
+} MonArea;
+
+/* n bytes from src into the area, from its start (n even on the ND-100: whole words). */
+void mon_area_put(const MonArea *area, const uint8_t *src, uint32_t n);
+/* n bytes of the area, from its start, into dst. */
+void mon_area_get(const MonArea *area, uint8_t *dst, uint32_t n);
+
 /* One entry per call number: fetch, work and return for that CPU, or NULL (no calling form). */
 typedef MonResult (*MonNd100Entry)(MonContext *ctx, MonNd100 *cpu);
 typedef MonResult (*MonNd500Entry)(MonContext *ctx);
