@@ -16,6 +16,9 @@ with the file and the field named, so a form is never guessed:
                 loc list (kind int16, or kind text with count: and bytes:)
   nd100 params: loc reg_addr, kind buffer, io O, when success (an output buffer at the word
                 address in one register, written as words, left byte first, on success)
+  nd100 params: loc reg_addr, kind buffer, io I (an input buffer of bytes: bytes, read as words
+                from the word address in one register, left byte first)
+  nd100 params: loc reg, kind int16, signed: true (widened with its sign to 32 bits)
   nd100 return: form skip_on_ok (error_reg A; result: registers written on success only)
                 or form skip_on_nonzero (result: names one result, put in its register whatever
                 the answer; the call skips when it is not 0)
@@ -29,6 +32,7 @@ with the file and the field named, so a form is never guessed:
                 (count:, bytes:); optional: true and io: O for a written parameter
                 (when: success - written only when the call succeeds)
   nd500 params: kind buffer with io O (bytes:, written byte by byte from the argument's address)
+                or with no io (an input buffer: bytes: bytes read from the argument's address)
   nd500 return: form k_flag; result reg W1 when: success; error_map (a code of the work part that
                 this CPU gets as another code, both octal)
 A calling block is generated only when src/handlers defines the call's work function
@@ -113,7 +117,12 @@ def gen_fetch_nd100(call, S):
         loc, kind, n = p["loc"], p["kind"], p["name"]
         if loc == "reg" and kind == "int16":
             need(len(p["regs"]) == 1, w, f"nd100 {n}: reg takes one register")
-            lines.append(f"    a->{n} = c->{REGS[p['regs'][0]]};")
+            if p.get("signed"):
+                # signed: true - the value is a two's complement 16-bit number (3B: strategy -1);
+                # widened with its sign, as the ND-500 passes the same parameter as a 32-bit integer
+                lines.append(f"    a->{n} = (uint32_t)(int32_t)(int16_t)c->{REGS[p['regs'][0]]};   /* signed */")
+            else:
+                lines.append(f"    a->{n} = c->{REGS[p['regs'][0]]};")
         elif loc == "reg_bytes" and kind == "bytes":
             regs = p["regs"]
             need(len(regs) * 2 == int(p["bytes"]), w, f"nd100 {n}: {len(regs)} registers for {p['bytes']} bytes")
@@ -145,6 +154,17 @@ def gen_fetch_nd100(call, S):
         elif loc == "reg_addr" and kind == "buffer" and p.get("io") == "O":
             need(len(p["regs"]) == 1, w, f"nd100 {n}: reg_addr takes one register")
             # an output buffer: written by the return
+        elif loc == "reg_addr" and kind == "buffer" and p.get("io") == "I":
+            need(len(p["regs"]) == 1 and int(p["bytes"]) % 2 == 0, w,
+                 f"nd100 {n}: reg_addr input buffer takes one register and an even bytes:")
+            r, nb = REGS[p["regs"][0]], int(p["bytes"])
+            lines += [
+                f"    for (uint32_t k = 0; k < {nb // 2}u; k++) {{   /* {n}: {nb // 2} words from the address in {p['regs'][0]}, left byte first */",
+                f"        const uint16_t word = c->read_word(c->cpu, (uint16_t)(c->{r} + k));",
+                f"        a->{n}[2u * k] = (uint8_t)(word >> 8);  a->{n}[2u * k + 1u] = (uint8_t)word;",
+                f"    }}",
+                f"    a->{n}_len = {nb}u;",
+            ]
         else:
             raise GenError(f"{w}: nd100 {n}: loc {loc} with kind {kind} is not known to the generator")
     for p in part["params"]:
@@ -290,6 +310,15 @@ def gen_fetch_nd500(call):
             ]
         elif kind == "text_descriptor_or_raw":
             pass  # after the count, below
+        elif kind == "buffer":
+            # an input buffer (no io: O): bytes: bytes from the argument's address, byte by byte
+            mx = int(p["bytes"])
+            lines += [
+                f"    {guard}{{   /* {n}: {mx} bytes from the address of the argument */",
+                f"        for (uint32_t k = 0; k < {mx}u; k++) a->{n}[k] = ctx->read_byte(ctx->cpu, ctx->arg_addresses[{i}] + k);",
+                f"        a->{n}_len = {mx}u;",
+                f"    }}",
+            ]
         else:
             raise GenError(f"{w}: nd500 {n}: kind {kind} is not known to the generator")
     for p in part["params"]:

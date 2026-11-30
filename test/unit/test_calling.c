@@ -17,6 +17,7 @@
 #include "mon.h"
 #include "mon_calling_gen.h"
 #include "mon_file_table.h"
+#include "mon_terminal_state.h"
 #include "test_utils.h"
 #include <stdio.h>
 #include <string.h>
@@ -418,9 +419,44 @@ static void test_12B(void)
           "ND-500 12B through the descriptor: 'CC -> B', as before");
 }
 
+/* 3B on the ND-100: T the device, A the strategy, X the address of the 8-word table; back at
+ * P+1 with A, D, T and X as loaded, every case (nd-lang tests/moncall/golden/nd100/M3.out,
+ * SINTRAN III VSX/500 L on nd100x, two boots), strategy 8 too. On the ND-500 strategy 8 is 174B. */
+static void test_3B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 3B SetEcho ==\n");
+    for (int k = 0; k < 8; k++) nd100_mem[04000 + k] = 0177777;
+    nd100_init(&c); c.t = 1; c.a = 7; c.x = 04000; c.d = 03777;
+    check(run_nd100(&ctx, &c, 03) == MON_SUCCESS && c.skip == 0 && c.a == 7 && c.t == 1 && c.x == 04000
+              && c.d == 03777 && mon_get_echo_strategy(1) == 7,
+          "ND-100 3B strategy 7, table all set: P+1, registers as loaded (M3 02), strategy 7 set");
+    nd100_init(&c); c.t = 1; c.a = 0177777; c.x = 04000;
+    check(run_nd100(&ctx, &c, 03) == MON_SUCCESS && c.skip == 0 && c.a == 0177777 && mon_get_echo_strategy(1) == -1,
+          "ND-100 3B strategy -1 (177777B): P+1, A as loaded (M3 04), read as -1 (no echo)");
+    nd100_init(&c); c.t = 1; c.a = 010; c.x = 04000;
+    (void)run_nd100(&ctx, &c, 03);
+    check(c.skip == 0 && c.a == 010 && c.t == 1 && c.x == 04000,
+          "ND-100 3B strategy 8: P+1, A as loaded, no error in A (M3 06)");
+    nd100_init(&c); c.t = 0777; c.a = 0; c.x = 04000;
+    check(run_nd100(&ctx, &c, 03) == MON_SUCCESS && c.skip == 0 && c.t == 0777 && mon_get_echo_strategy(1) == 0,
+          "ND-100 3B device 777B: P+1, the own terminal set (M3 07)");
+
+    /* ND-500: strategy 8 is 174B (nd-lang tests/moncall/golden/nd500/M3.out) */
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 1u); mock_write_word(NULL, 0x304, 8u);
+    ctx.arg_count = 3; ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x304; ctx.arg_addresses[2] = 0x400;
+    ctx.mon_number = 03;
+    check(run_nd500(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER,
+          "ND-500 3B strategy 8: 174B");
+    mock_write_word(NULL, 0x304, 0u);
+    check(run_nd500(&ctx) == MON_SUCCESS && mon_get_echo_strategy(1) == 0, "ND-500 3B strategy 0: normal return");
+}
+
 int main(void)
 {
     mon_init();
+    test_3B();
     test_12B();
     test_2B();
     test_22B();

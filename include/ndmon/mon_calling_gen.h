@@ -120,6 +120,77 @@ static inline MonResult mon_nd500_2B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 3B SetEcho (metadata/calls/3B_SetEcho.yaml) --------------------------------------------------- */
+typedef struct MonArgs_3B {
+    uint32_t DeviceNumber;
+    uint32_t EchoStrategy;
+    uint8_t  Table[16];
+    uint32_t Table_len;
+} MonArgs_3B;
+MonResult mon_work_3B_SetEcho(MonContext *ctx, MonArgs_3B *a);
+
+static inline int mon_fetch_nd100_3B(MonNd100 *c, MonArgs_3B *a)
+{
+    a->DeviceNumber = c->t;
+    a->EchoStrategy = (uint32_t)(int32_t)(int16_t)c->a;   /* signed */
+    for (uint32_t k = 0; k < 8u; k++) {   /* Table: 8 words from the address in X, left byte first */
+        const uint16_t word = c->read_word(c->cpu, (uint16_t)(c->x + k));
+        a->Table[2u * k] = (uint8_t)(word >> 8);  a->Table[2u * k + 1u] = (uint8_t)word;
+    }
+    a->Table_len = 16u;
+    return 0;
+}
+static inline void mon_return_nd100_3B(MonContext *ctx, MonNd100 *c, const MonArgs_3B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_3B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_3B a;
+    a.DeviceNumber = 0;
+    a.EchoStrategy = 0;
+    a.Table_len = 0;
+    (void)mon_fetch_nd100_3B(c, &a);
+    const MonResult r = mon_work_3B_SetEcho(ctx, &a);
+    mon_return_nd100_3B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_3B(MonContext *ctx, MonArgs_3B *a)
+{
+    if (ctx->arg_count < 3u) {
+        mon_log(MON_LOG_WARN, "MON 3B: missing parameters (need 3, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->EchoStrategy = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    {   /* Table: 16 bytes from the address of the argument */
+        for (uint32_t k = 0; k < 16u; k++) a->Table[k] = ctx->read_byte(ctx->cpu, ctx->arg_addresses[2] + k);
+        a->Table_len = 16u;
+    }
+    return 0;
+}
+static inline void mon_return_nd500_3B(MonContext *ctx, const MonArgs_3B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_3B(MonContext *ctx)
+{
+    MonArgs_3B a;
+    a.DeviceNumber = 0;
+    a.EchoStrategy = 0;
+    a.Table_len = 0;
+    const int e = mon_fetch_nd500_3B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_3B_SetEcho(ctx, &a);
+    mon_return_nd500_3B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 12B SetCommandBuffer (metadata/calls/12B_SetCommandBuffer.yaml) ----------------------------------------- */
 typedef struct MonArgs_12B {
     uint8_t  Command[256];
