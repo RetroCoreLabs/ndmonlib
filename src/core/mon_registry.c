@@ -704,7 +704,7 @@ void mon_register_all_handlers(void) {
         "Performs various operations on floppy disks, magnetic tapes, Versatec plotters, and SCSI streamers.\n",  /* Description */
         "[I] FunctionCode (INTEGER2): Function code. See the following pages.\\n[IO] Buffer (INTEGER2[1024]): Buffer used for data transfer to and from the device.\\n[I] DeviceNo (INTEGER2): Logical device number (or open-file number). See appendix B.\\n[I] DeviceParam1 (INTEGER2): First device dependent parameter. See the following pages.\\n[I] DeviceParam2 (INTEGER2): Second device dependent parameter. See the following pages.",  /* Parameter details */
         mon_144B_DeviceFunction,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status: 174B on a disk file as SINTRAN III (probe MC31); other devices stop by name */
+        MON_STATUS_IN_PROGRESS,    /* Status: function 0 as the linker needs it, not settled; others stop by name (BUGS.md M8) */
         5             /* Param count */
     );
     mon_register_ex(

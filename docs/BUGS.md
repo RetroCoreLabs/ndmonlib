@@ -90,6 +90,13 @@ piped in, a probe now sees 16 waiting (the ten bytes, CR, and the script's `EXIT
 0 and 0.
 
 Still open:
+
+- 144B function 0 on a disk file: this library reads the file into the buffer, as before,
+  which the ND Linker needs (with 174B it stops: protect violation, ND LINKER abortion, under
+  nd500x). From PLANC-500 through #MON_P the same function and parameters on a disk file gave
+  174B under SINTRAN III (MC31), and so did functions 1, 13B and 20B. What differs between
+  #MON_P's call and the linker's is not known, so the read is not settled. Settling it needs
+  the linker's own call traced under SINTRAN III.
 - How big SINTRAN III's terminal input buffer is was not measured: here the count stops at
   4096 bytes on standard input.
 - A pipe or a file counts all the bytes there now, also the next lines of a script. What
@@ -108,10 +115,9 @@ the ND tools really call). What the library does now:
   slot of the user entry: SYSTEM 0 (MC25), LANE2 in slot 11B 9 (MC29), M8C in slot 13B 11
   (MC31), directory index 0 each time. A user the list does not name stops the call by name.
   It gave 401B for every user.
-- 144B DeviceFunction: 174B on a disk file for every function, as SINTRAN III gave for
-  functions 0, 1, 13B and 20B (MC31); any other device stops by name. It read the file into the
-  buffer for function 0 and gave success for every other function. The only call the ND tools
-  make is function 0 on DDBTABLES-G06:VTM (LINKER-B01, LED, CONVERT-DOM).
+- 144B DeviceFunction: every function but 0 stops by name; they gave success without
+  doing anything. No traced program calls one: the ND tools call only function 0, on
+  DDBTABLES-G06:VTM (LINKER-B01, LED, CONVERT-DOM).
 - 327B FileSystemFunction: function 1 success on an open disk file, function 2 133B on the
   terminal, function 3 as before (MC23); function 2 on a disk file, function 4 and functions 5 to
   13B stop by name. They gave success without doing anything.

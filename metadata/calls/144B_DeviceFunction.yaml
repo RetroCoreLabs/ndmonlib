@@ -15,6 +15,8 @@ description: 'Performs various operations on floppy disks, magnetic tapes, Versa
 notes:
 - >-
     Measured, probe MC31 (lane 2): on a disk file opened with 50B access 0 (file 65), functions 0 (parameters 16,0 / 4096,3 / 1440,0 / 1440,2), 13B, 20B and 1 all took the error return with 174B (124, Illegal parameter) and wrote nothing into the buffer. Traced under nd500x (2026-11-30): the only function the ND tools call is 0, from LINKER-B01 (and LED-NEW, LED-FORTRAN-A01, CONVERT-DOM-A03) on DDBTABLES-G06:VTM, open-file 101B. ndmonlib since 2026-11-30 gives 174B on a disk file and stops by name on any other device; before it read the file into the buffer for function 0 and gave success for every other function (BUGS.md M8).
+- >-
+    Correction the same day: with 174B for function 0 the ND Linker B01 stopped under nd500x (protect violation, ND LINKER abortion), while under SINTRAN III it links, so SINTRAN III serves the linker's call on DDBTABLES-G06:VTM. The PLANC-500 #MON_P form of probe MC31 and the linker's own CALLG differ in a way not found. ndmonlib keeps the read for function 0 (not settled) and stops by name for every other function, which it answered with success before (BUGS.md M8).
 see_also:
 - DeviceControl
 - '@DEVICE-FUNCTION'
@@ -341,3 +343,10 @@ changes:
       Measured, probe MC31 (lane 2): on a disk file opened with 50B access 0 (file 65), functions 0 (parameters 16,0 / 4096,3 / 1440,0 / 1440,2), 13B, 20B and 1 all took the error return with 174B (124, Illegal parameter) and wrote nothing into the buffer. Traced under nd500x (2026-11-30): the only function the ND tools call is 0, from LINKER-B01 (and LED-NEW, LED-FORTRAN-A01, CONVERT-DOM-A03) on DDBTABLES-G06:VTM, open-file 101B. ndmonlib since 2026-11-30 gives 174B on a disk file and stops by name on any other device; before it read the file into the buffer for function 0 and gave success for every other function (BUGS.md M8).
     why: >-
       Measured on lane 2: 174B for functions 0, 1, 13B and 20B on a disk file (probe MC31). ndmonlib now gives 174B on a disk file and stops by name on other devices; it read the file for function 0 and gave success for the rest. Probes MC30, MC31 and the nd500x trace (nd-lang docs/measurements/moncalls-m8-2026-11-30.md).
+  - date: '2026-11-30'
+    field: notes
+    old: (the notes before it stay)
+    new: >-
+      Correction the same day: with 174B for function 0 the ND Linker B01 stopped under nd500x (protect violation, ND LINKER abortion), while under SINTRAN III it links, so SINTRAN III serves the linker's call on DDBTABLES-G06:VTM. The PLANC-500 #MON_P form of probe MC31 and the linker's own CALLG differ in a way not found. ndmonlib keeps the read for function 0 (not settled) and stops by name for every other function, which it answered with success before (BUGS.md M8).
+    why: >-
+      A link of tests/oracle/be/IN04 under nd500x with 174B for function 0 ended in ND LINKER abortion (nd-lang docs/measurements/moncalls-m8-2026-11-30.md).

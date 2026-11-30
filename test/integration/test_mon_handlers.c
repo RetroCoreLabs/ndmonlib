@@ -837,8 +837,8 @@ static void test_executioninfo_143B_user_index_M8(void) {
     unlink(path);
 }
 
-/* M8: 144B DeviceFunction on a disk file gives 174B for every function, as SINTRAN III
- * (probe MC31), and writes nothing; 327B functions 1, 2 and 4 as measured; 100B 1013B. */
+/* M8: 144B functions other than 0 stop by name, with nothing written; 327B functions
+ * 1, 2 and 4 as measured (probe MC31); 100B 1013B. */
 static void test_devicefunction_144B_fsmty_327B_100B_M8(void) {
     static const uint32_t funcs[4] = { 0u, 1u, 11u, 16u };   /* 0, 1, 13B, 20B */
     MonContext ctx;
@@ -846,7 +846,7 @@ static void test_devicefunction_144B_fsmty_327B_100B_M8(void) {
     char path[1024];
     FILE* f;
     int k;
-    printf("== M8: 144B on a disk file, 327B functions 1 2 4, 100B ==\n");
+    printf("== M8: 144B functions other than 0, 327B functions 1 2 4, 100B ==\n");
     host_path_of(path, sizeof(path), "M8D.DATA");
     f = fopen(path, "wb");
     if (!f) { check(0, "the test file can be made"); return; }
@@ -858,12 +858,12 @@ static void test_devicefunction_144B_fsmty_327B_100B_M8(void) {
         return;
     }
     fno = mock_read_word(NULL, 0x100);
-    for (k = 0; k < 4; k++) {
+    for (k = 1; k < 4; k++) {
         init_ctx(&ctx);
         memset(&mock_mem[0x800], 35, 1024);
         mock_write_word(NULL, 0x300, funcs[k]);
         mock_write_word(NULL, 0x308, fno);
-        mock_write_word(NULL, 0x30C, 4096u);
+        mock_write_word(NULL, 0x30C, 1024u);
         mock_write_word(NULL, 0x310, 3u);
         ctx.arg_count = 5;
         ctx.arg_addresses[0] = 0x300;
@@ -872,8 +872,8 @@ static void test_devicefunction_144B_fsmty_327B_100B_M8(void) {
         ctx.arg_addresses[3] = 0x30C;
         ctx.arg_addresses[4] = 0x310;
         ctx.mon_number = 100u;                  /* 144B */
-        check(mon_dispatch(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER &&
-              !ctx.halt_requested, "144B on a disk file: 174B");
+        (void)mon_dispatch(&ctx);
+        check(ctx.halt_requested || ctx.break_requested, "144B function 1, 13B, 20B: stopped by name");
         check(mock_mem[0x800] == 35 && mock_mem[0x800 + 1023] == 35, "144B: buffer not written");
     }
 
