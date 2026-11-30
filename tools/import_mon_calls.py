@@ -19,8 +19,16 @@ The labels contain no ": " so unquoted YAML values stay valid. Any other
 absolute path left after that, or a file that no longer parses, is an error
 and nothing is written.
 
+File names: NDInsight spells four calls in capitals (135B_WAITFORRESTART,
+151B_GETRTADDRESS, 155B_GRAPHICFUNCTION, 161B_INSTRING) where this repo has
+135B_WaitForRestart and so on. Names are matched without regard to case, and a
+file this repo already has keeps the name it has here, so one spelling stays
+per call. Two NDInsight files whose names differ only in case are an error.
+
 Usage:
-  NDINSIGHT_DIR=<NDInsight repo root> python3 tools/import_mon_calls.py
+  NDINSIGHT_DIR=<NDInsight repo root> python3 tools/import_mon_calls.py [--dry-run]
+
+  --dry-run   say what would be written, renamed and removed; write nothing
 """
 
 import glob
@@ -48,6 +56,7 @@ LEFTOVER = re.compile(r"((^|[\s'\"(=])/[A-Za-z]+/[A-Za-z]|\b[A-Z]:\\)")
 
 
 def main():
+    dry_run = "--dry-run" in sys.argv[1:]
     root = os.environ.get("NDINSIGHT_DIR")
     if not root:
         print("ERROR: set NDINSIGHT_DIR to the root of the NDInsight repo")
@@ -84,15 +93,48 @@ def main():
             print("  " + p)
         return 1
 
-    os.makedirs(OUT_DIR, exist_ok=True)
+    # One spelling per call: match names without regard to case and keep the
+    # name this repo already has.
+    seen = {}
+    for name in converted:
+        key = name.lower()
+        if key in seen:
+            print("ERROR: %s and %s differ only in case - nothing written" % (seen[key], name))
+            return 1
+        seen[key] = name
+    existing = {}
     for old in glob.glob(os.path.join(OUT_DIR, "*.yaml")):
-        if os.path.basename(old) not in converted:
-            os.remove(old)
+        existing[os.path.basename(old).lower()] = os.path.basename(old)
+    out = {}
     for name, text in converted.items():
+        here = existing.get(name.lower(), name)
+        if here != name:
+            print("keep name %s (NDInsight: %s)" % (here, name))
+        out[here] = text
+    removed = [n for n in sorted(existing.values()) if n not in out]
+
+    changed = 0
+    for name, text in out.items():
+        path = os.path.join(OUT_DIR, name)
+        old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+        if old != text:
+            changed += 1
+            print("%s %s" % ("new" if old is None else "changed", name))
+    for name in removed:
+        print("remove %s (not in NDInsight)" % name)
+    if dry_run:
+        print("Dry run: %d files would be written (%d new or changed), %d removed; nothing written"
+              % (len(out), changed, len(removed)))
+        return 0
+
+    os.makedirs(OUT_DIR, exist_ok=True)
+    for name in removed:
+        os.remove(os.path.join(OUT_DIR, name))
+    for name, text in out.items():
         with open(os.path.join(OUT_DIR, name), "w", encoding="utf-8") as f:
             f.write(text)
-    print("Copied %d YAML files to %s (%d absolute paths rewritten)"
-          % (len(converted), os.path.relpath(OUT_DIR, REPO), rewritten))
+    print("Copied %d YAML files to %s (%d new or changed, %d removed, %d absolute paths rewritten)"
+          % (len(out), os.path.relpath(OUT_DIR, REPO), changed, len(removed), rewritten))
     return 0
 
 
