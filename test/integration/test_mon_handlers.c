@@ -1359,6 +1359,53 @@ static void test_m23_50B_221B_as_sintran(void) {
     mon_file_close((int)mock_read_word(NULL, 0x100));
 }
 
+/* 50B on a file the program already has open, as SINTRAN III VSX/500 L gave it to the
+ * PLANC-500 probe G5DA on lane 2 (nd-lang docs/measurements/moncall-50b-open-twice-2026-12-01.md);
+ * all files closed before each pair. */
+static void test_open_twice_50B_as_sintran(void) {
+    MonContext ctx;
+    uint32_t f1, f2;
+    printf("== 50B OpenFile on a file already open (probe G5DA) ==\n");
+    check(call_open(&ctx, 0, ACCESS_SEQ_WRITE, "\"G5-A\"", "DATA") == MON_SUCCESS, "50B new file G5-A, access 0");
+    mon_file_close((int)mock_read_word(NULL, 0x100));
+
+    check(call_open(&ctx, 0, ACCESS_RAND_RDWR, "G5-A", "DATA") == MON_SUCCESS, "50B access 2 (G5DA 11)");
+    f1 = mock_read_word(NULL, 0x100);
+    check(call_open(&ctx, 0, ACCESS_RAND_RDWR, "G5-A", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_FILE_ALREADY_OPEN,
+          "50B access 2, then 2 again: 105B (G5DA 12)");
+    mon_file_close((int)f1);
+
+    check(call_open(&ctx, 0, ACCESS_SEQ_READ, "G5-A", "DATA") == MON_SUCCESS, "50B access 1 (G5DA 21)");
+    f1 = mock_read_word(NULL, 0x100);
+    check(call_open(&ctx, 0, ACCESS_SEQ_READ, "G5-A", "DATA") == MON_SUCCESS, "50B access 1, then 1 again: opened (G5DA 22)");
+    f2 = mock_read_word(NULL, 0x100);
+    check(f2 != f1, "50B access 1 twice: two file numbers (G5DA 21, 22)");
+    check(call_open(&ctx, 0, ACCESS_RAND_RDWR, "G5-A", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_FILE_ALREADY_OPEN,
+          "50B access 1, then 2: 105B (G5DA 32)");
+    check(call_open(&ctx, 0, ACCESS_RAND_READ, "G5-A", "DATA") == MON_ERROR && ctx.halt_requested,
+          "50B access 1, then 3: not measured, stops by name");
+    mon_file_close((int)f1);
+    mon_file_close((int)f2);
+
+    check(call_open(&ctx, 0, ACCESS_RAND_RDWR, "G5-A", "DATA") == MON_SUCCESS, "50B access 2 (G5DA 41)");
+    f1 = mock_read_word(NULL, 0x100);
+    check(call_open(&ctx, 0, ACCESS_SEQ_READ, "G5-A", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_OPEN_FOR_WRITE_BY_YOU,
+          "50B access 2, then 1: 116B (G5DA 42)");
+    mon_file_close((int)f1);
+
+    check(call_open(&ctx, 0, ACCESS_SEQ_WRITE, "G5-A", "DATA") == MON_SUCCESS, "50B access 0 (G5DA 51)");
+    f1 = mock_read_word(NULL, 0x100);
+    check(call_open(&ctx, 0, ACCESS_SEQ_WRITE, "G5-A", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_FILE_ALREADY_OPEN,
+          "50B access 0, then 0 again: 105B (G5DA 52)");
+    check(call_open(&ctx, 0, ACCESS_RAND_RDWR, "G5-A", "DATA") == MON_ERROR && ctx.halt_requested,
+          "50B access 0, then 2: not measured, stops by name");
+    mon_file_close((int)f1);
+}
+
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
  * USERS.JSON in the root, as SINTRAN III gives the ones of the user file
  * (probe MC31: M8C, slot [013] -> 0 1 1 11); no entry for the user stops the call by name. */
@@ -2553,6 +2600,7 @@ int main(void) {
     test_m18_1B_62B_76B_as_sintran();
     test_m21_3B_as_sintran();
     test_m23_50B_221B_as_sintran();
+    test_open_twice_50B_as_sintran();
     test_nd100_50B();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();

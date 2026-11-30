@@ -481,7 +481,12 @@ Still open:
   and makes the file. ND-100 probe only (`M221.cases` cases 05 and 06).
 - **221B the pages of a contiguous file** are not kept (a host file has no pages); what
   FILESIZE or a random read past the end of such a file gives is not measured.
-- A file open for READ and opened again is not measured; ndmonlib opens it again.
+- A file already open, opened again: measured 2026-12-01 with nd-lang probe G5DA on lane 2 (ND-500):
+  2 then 2, 0 then 0 and 1 then 2 give 105B; 2 then 1 gives 116B; 1 then 1 opens it again.
+  ndmonlib answers so (`open_again_answer` in mon_file_table.c, test_open_twice_50B_as_sintran);
+  every other pair stops the program by name. LINKAGE-LOAD-H02 opens its DESCRIPTION-FILE:DESC
+  with 2 twice and goes on after 105B; with 116B it printed `Fatal error on the "DESCRIPTION-FILE"`.
+  Not measured: the other pairs, and the ND-100.
 
 Tests: `test_m23_50B_221B_as_sintran`. The YAML of 50B and 221B (emulation and calling.measured,
 logged under changes:) from NDInsight.

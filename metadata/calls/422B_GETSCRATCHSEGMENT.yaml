@@ -171,8 +171,25 @@ emulation:
           On allocation failure the handler passes the CALLBACK''S return code
           straight through to mon_set_error. Those values are host-internal and
           are NOT the SINTRAN Appendix A codes.
+      - code: 124
+        octal: '174B'
+        meaning: >-
+          The logical segment asked for (LogSegmentNo not 0) is already in use in the
+          caller's domain: error return (K set), ERRCODE 174B, RetLogSegmentNo not
+          written, whatever the size asked for. Measured on SINTRAN III VSX/500 L
+          (lane 2, nd-lang probe G42D, docs/measurements/moncall-422b-in-use-2026-12-01.md);
+          nd500x 07475cb gives the same.
 
   verified:
+    - claim: >-
+        Four 422B calls in one PLANC-500 program: 764000 bytes for segment 2 gives
+        segment 2; then 454000 and 1000 for segment 2 give 174B with RetLogSegmentNo
+        left as it was (preset 123456B); then 454000 for segment 0 gives segment 0.
+      evidence: >-
+        nd-lang probe G42D under SINTRAN III VSX/500 L on nd100x with its ND-5000
+        (lane 2), nd-lang docs/measurements/moncall-422b-in-use-2026-12-01.md. The
+        program was COBOL-85-K01's order of calls in nd500x (segment 2, then segment 2
+        again after COMPILE).
     - claim: 'nd500x allocates a real MMU/PST-backed segment and reports its number.'
       evidence: >-
         Handler calls ctx->allocate_segment(cpu, machine, 0xFF, requested_segment,

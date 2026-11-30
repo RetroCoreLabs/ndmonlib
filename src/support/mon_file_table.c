@@ -687,6 +687,27 @@ int mon_sintran_name_matches(const char* pattern, const char* host_base) {
     return 1;
 }
 
+/* The answer to opening again a file the program already has open (the table in
+ * mon_file_open_ex): 0 = open it again, -78 = 116B File already opened for write by you,
+ * -54 = 105B File already open, -100 = not measured (the caller stops the program by name).
+ * old_access/old_write: the open already there; new_access: the one asked for now. */
+static int open_again_answer(int old_access, bool old_write, int new_access) {
+    if (old_write) {
+        if (old_access == ACCESS_SEQ_WRITE && new_access == ACCESS_SEQ_READ) return -78;
+        if (old_access == ACCESS_RAND_RDWR &&
+            (new_access == ACCESS_SEQ_READ || new_access == ACCESS_RAND_READ)) return -78;
+        if (new_access == 10) return -54;
+        if (new_access == old_access &&
+            (new_access == ACCESS_SEQ_WRITE || new_access == ACCESS_RAND_RDWR)) return -54;
+        return -100;
+    }
+    if (old_access == ACCESS_SEQ_READ) {
+        if (new_access == ACCESS_SEQ_READ) return 0;
+        if (new_access == ACCESS_RAND_RDWR) return -54;
+    }
+    return -100;
+}
+
 int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode, int requested_file_no) {
     int free_slot = -1;
     bool is_scratch = false;
@@ -1032,15 +1053,26 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         return -46;
     }
 
-    /* A file this program has open for write is not opened again: 116B File already opened
-     * for write by you, whatever the new access code. Measured by nd-lang tests/moncall M50
-     * under SINTRAN III VSX/500 L on nd100x, ND-500 and ND-100, twice on two boots: case 02
-     * (open for sequential write, then sequential read) and case 08 (open for random read or
-     * write, then random read only) both gave 116B (BUGS.md M23). The same host file is found
-     * by its device and inode (POSIX), or by its full path without regard to case (Windows,
-     * where MinGW's stat gives every file inode 0), so an abbreviated or typed name of it
-     * counts too. A file open for read only and opened again is not measured; it is opened
-     * as before. */
+    /* A file this program already has open, opened again. What SINTRAN III VSX/500 L gave
+     * (lane 2: SINTRAN III on nd100x with its ND-5000):
+     *
+     *   open first   then          answer
+     *   0 or 2       1 or 3        116B File already opened for write by you
+     *                              (nd-lang tests/moncall M50 cases 02 and 08, ND-500 and
+     *                              ND-100, two boots; probe G5DA case 42, 2 then 1)
+     *   0            0             105B File already open (G5DA case 52)
+     *   2            2             105B (G5DA cases 12, 62 and 72; 62/72 on
+     *                              DESCRIPTION-FILE:DESC, the order LINKAGE-LOAD-H02 opens it)
+     *   1            2             105B (G5DA case 32)
+     *   1            1             opened again, a second file number (G5DA case 22)
+     *   any write    10            105B (M50 case 06, ND-500)
+     *
+     * G5DA ran on the ND-500 only (nd-lang docs/measurements/moncall-50b-open-twice-2026-12-01.md);
+     * that an ND-100 program gets the same is inference. Every other pair is not measured and
+     * comes back as -100, which the caller turns into a stop by name. The same host file is
+     * found by its device and inode (POSIX), or by its full path without regard to case
+     * (Windows, where MinGW's stat gives every file inode 0), so an abbreviated or typed name
+     * of it counts too. */
     {
 #ifdef _WIN32
         char nfull[_MAX_PATH];
@@ -1048,7 +1080,6 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
             for (int i = 0; i < FILE_TABLE_SIZE; i++) {
                 char ofull[_MAX_PATH];
                 if (!open_files[i].in_use || !open_files[i].host_file) continue;
-                if (!(open_files[i].object_entry.header & HEADER_WRITE_OPEN)) continue;
                 if (!_fullpath(ofull, open_files[i].host_path, sizeof(ofull))) continue;
                 if (_stricmp(ofull, nfull) == 0) {
 #else
@@ -1057,19 +1088,17 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
             for (int i = 0; i < FILE_TABLE_SIZE; i++) {
                 struct stat ost;
                 if (!open_files[i].in_use || !open_files[i].host_file) continue;
-                if (!(open_files[i].object_entry.header & HEADER_WRITE_OPEN)) continue;
                 if (fstat(fileno(open_files[i].host_file), &ost) != 0) continue;
                 if (ost.st_dev == nst.st_dev && ost.st_ino == nst.st_ino) {
 #endif
-                    mon_log(MON_LOG_WARN, "MON OPEN: '%s' is open for write as file %d -> 116B",
-                            host_path, FILE_NUMBER_MIN + i);
+                    int again = open_again_answer(open_files[i].access_mode,
+                                                  (open_files[i].object_entry.header & HEADER_WRITE_OPEN) != 0,
+                                                  access_mode);
+                    if (again == 0) continue;  /* read, then read: opened again */
+                    mon_log(MON_LOG_WARN, "MON OPEN: '%s' is open as file %d (access %d), new access %d -> %d",
+                            host_path, FILE_NUMBER_MIN + i, open_files[i].access_mode, access_mode, again);
                     fclose(fp);
-                    /* Access code 10 here gave 105B File already open, not 116B (M50 case
-                     * 06, ND-500); 11 on such a file is not measured: the caller stops the
-                     * program by name on -100. */
-                    if (access_mode == 10) return -54;  /* 105B File already open */
-                    if (access_mode > ACCESS_RAND_EXTEND) return -100;
-                    return -78;  /* 116B File already opened for write by you */
+                    return again;
                 }
             }
         }
