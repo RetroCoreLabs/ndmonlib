@@ -154,11 +154,13 @@ emulation:
 calling:
   nd100:
     measured:
+      - what: 'the device is read from T, not A: T 777B or 0 gave P+1 with 240B in A whatever A held (1, 777B, 100B); T 1 with A 777B skipped with A 0'
+        evidence: 'nd-lang tools/image/nd100-probes/MONP6.MAC, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
       - what: 'every device in A (1, 0, 777B, 100B, 101B, 177777B) skipped with 0 in A; T held 1 in every case, so whether the device is read from A or T is not settled (cases 01 to 06)'
         evidence: 'nd-lang tests/moncall/golden/nd100/M66.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
     available: true
     params:
-      - {name: DeviceNumber, loc: reg, regs: [A], kind: int16, source: {doc: manual, page: 315, example: mac, note: 'LDA DEVNO (A, not T)'}}
+      - {name: DeviceNumber, loc: reg, regs: [T], kind: int16, source: {doc: measured, note: 'nd-lang tools/image/nd100-probes/MONP6.MAC: the device is read from T; the manual example loads A (LDA DEVNO)'}}
     result:
       - {name: NoOfBytes, reg: A}
     return:
@@ -185,6 +187,11 @@ calling:
         one, which the manual example does not pass (ndmonlib BUGS.md M12).
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-11-30'
+    field: "calling.nd100.params[0].regs"
+    old: "[A] (the manual's MAC example, LDA DEVNO)"
+    new: "[T]"
+    why: "measured with probe MONP6: SINTRAN III reads the device from T (ndmonlib BUGS.md M18)"
   - date: '2026-11-30'
     field: notes
     old: (not there)

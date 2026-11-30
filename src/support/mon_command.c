@@ -46,7 +46,9 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
         say("ILLEGAL CHARACTER IN PARAMETER");
         return MON_COMMAND_DONE;
     }
-    while (is_upper_or_digit(*p)) {
+    /* A-Z and 0-9 (MC41); '-' after the first character too (nd-lang tests/moncall M70:
+     * CREATE-FILE M70-A:DATA,0 made the file, SINTRAN III VSX/500 L, ND-500 and ND-100) */
+    while (is_upper_or_digit(*p) || (n > 0 && *p == '-')) {
         if (n + 1 >= sizeof name) return not_measured(why, why_max, "a file name this long");
         name[n++] = *p++;
     }

@@ -45,6 +45,25 @@ MonResult mon_3B_SetEcho(MonContext* ctx) {
     uint32_t device_no = mon_read_param_word(ctx, 0);
     int32_t strategy = (int32_t)mon_read_param_word(ctx, 1);
 
+    /* As SINTRAN III answers a PLANC-500 program (BUGS.md M21; nd-lang tests/moncall M3, SINTRAN
+     * III VSX/500 L on nd100x with its ND-5000, twice on two boots):
+     *   - the device number is not looked at: 777B (no such device) and 0 gave the normal
+     *     return, as the manual says ("Background programs ignore this parameter. The user's
+     *     terminal is assumed."). Every program ndmonlib runs is a background program, so the
+     *     own terminal, device 1, is the one set;
+     *   - strategy 8, one above the last the manual names, gave 174B Illegal parameter;
+     *     -1 and 0 to 7 the normal return.
+     * Strategies above 8 were not measured: they stop the program by name. */
+    if (strategy == 8) {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
+        return MON_ERROR;
+    }
+    if (strategy > 8) {
+        mon_request_halt(ctx, "SetEcho (3B): an echo strategy above 8 was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
+    device_no = 1u;
+
     /* Read user table if strategy is 7 (user-defined) */
     uint32_t user_table[4] = {0};
     if (strategy == ECHO_STRAT_USER && ctx->arg_count >= 3) {

@@ -387,3 +387,33 @@ Both took the user from the host path by looking for `/` only; on Windows the pa
 writes `\` between the parts, so the name came back with another folder as the user (nd-lang
 `host_unit_mon` failed on the Windows runner). Both now use `mon_path_owner`, which takes `\` too
 on Windows. Test `test_path_owner` (the Windows case is built on Windows only).
+
+## M21 - 3B SetEcho: the device number and strategy 8 (fixed 2026-11-30, ND-100 part open)
+
+Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots, from both
+CPUs (nd-lang `tests/moncall` M3, `docs/measurements/moncall-t2-2026-11-30.md` batch 4).
+
+| Case | SINTRAN III, ND-500 | SINTRAN III, ND-100 | ndmonlib before | now (ND-500) |
+|---|---|---|---|---|
+| own terminal, strategies 0, 7 (table all set, all clear), -1, 2 | normal | P+1, registers as loaded | normal | normal |
+| strategy 8 | 174B | P+1, A 10B (as loaded) | normal | 174B |
+| device 777B, device 0 | normal | P+1, A 0 (as loaded) | 64B for 777B | normal |
+
+The device number is not looked at, as the manual says for a background program ("the user's
+terminal is assumed"); every program ndmonlib runs is one, so the handler sets the own terminal.
+Strategies above 8 were not measured and stop the program by name. Test `test_m21_3B_as_sintran`.
+Open: the ND-100 form (lane 3b); whether the ND-100 call refuses strategy 8 at all (it does not
+skip, and A held what was loaded).
+
+## M22 - 70B CREATE-FILE refused a file name with a hyphen (fixed 2026-11-30); a command that does not exist (open)
+
+nd-lang `tests/moncall` M70 (SINTRAN III VSX/500 L on nd100x with its ND-5000, both CPUs, twice
+on two boots): `CREATE-FILE M70-A:DATA,0` made the file, printed nothing, normal return. ndmonlib
+took only A-Z and 0-9 in the name and stopped the program by name. It now takes a hyphen after
+the first character too (only that was measured). Test: the M70-A case in `test_callcommand_70B_create_file_M10`.
+
+Open: `XYZZY-QUUX 1` (no such command) gave 174B on the ND-500 (also probe MC43), and on the
+ND-100 SINTRAN printed `"XYZZY-QUUX"` and `NO SUCH FILE NAME` and came back at P+1: it took the
+word as a program name. ndmonlib stops by name on every command but CREATE-FILE, because which
+words are SINTRAN commands needs the whole command table, which is not in ndmonlib. So nd-lang
+`moncall_nd500` and `moncall_host` are red on M70 case 05 until that table is there.

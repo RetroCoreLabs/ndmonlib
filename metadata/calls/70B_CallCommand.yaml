@@ -108,6 +108,10 @@ emulation:
     exists for 70B in mon-analysis (L-VSX-500); the 122B-ReserveResource carve notes (README line
     81, INFERRED) that the RESRV worker re-issues MON 70B for delimited fields.
   observed_calls:
+    - caller: "nd-lang tests/moncall M70, lane 2, both CPUs, twice on two boots"
+      params:
+        Command: "'CREATE-FILE M70-A:DATA,0'' (twice) / 'CREATE-FILE M70-B:DATA,X'' / 'CREATE-FILE M70-C:DATA,0' (ND-500, no apostrophe) / 'XYZZY-QUUX 1''"
+      expectation: "A hyphen in the file name is taken (ndmonlib took only A-Z and 0-9 until BUGS.md M22). The command that does not exist: 174B on the ND-500; on the ND-100 SINTRAN printed \"XYZZY-QUUX\" and NO SUCH FILE NAME and came back at P+1. ndmonlib still stops by name there (M22, open)."
     - caller: 'PLANC-500 probe MC41 (nd-lang), lane 2: SINTRAN III VSX/500 L on nd100x + emulated ND-5000'
       params:
         Command: "'CREATE-FILE M41A:DATA,0'' / 'CREATE-FILE M41B:DATA,3'' / 'CREATE-FILE M41C,0'' / 'CRE-FI M41D:DATA,0''"
@@ -167,6 +171,9 @@ emulation:
       note: 'probes MC30, MC31'
 calling:
   nd100:
+    measured:
+      - what: 'CREATE-FILE M70-A:DATA,0 made the file; again: an empty line and FILE ALREADY EXISTS; a page count X: NOT DECIMAL NUMBER; XYZZY-QUUX 1: SINTRAN printed "XYZZY-QUUX" and NO SUCH FILE NAME (the word taken as a program name); every case came back at P+1'
+        evidence: 'nd-lang tests/moncall/golden/nd100/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
     available: true
     params:
       - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, page: 99, example: mac, note: 'LDA (CMND'}}
@@ -175,6 +182,9 @@ calling:
       form: none
       source: {doc: manual, page: 99, example: mac, note: 'nothing after MON 70 in the example; whether the call skips is not known'}
   nd500:
+    measured:
+      - what: 'CREATE-FILE M70-A:DATA,0 (a hyphen in the name) made the file; again: FILE ALREADY EXISTS; page count X: NOT DECIMAL NUMBER; all with the normal return; the same command without the closing apostrophe also gave the normal return; XYZZY-QUUX 1: 174B'
+        evidence: 'nd-lang tests/moncall/golden/nd500/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
     available: true
     min_args: 1
     params:
@@ -191,6 +201,16 @@ calling:
         read with mon_read_descriptor_string, as here.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-11-30'
+    field: "emulation.observed_calls"
+    old: "(probes MC41 to MC44 only)"
+    new: "the M70 entry"
+    why: "ndmonlib takes a hyphen in a CREATE-FILE name (BUGS.md M22)"
+  - date: '2026-11-30'
+    field: "calling.nd100.measured, calling.nd500.measured"
+    old: "(none)"
+    new: "the answers of nd-lang tests/moncall M70"
+    why: "measured on lane 2; ndmonlib takes the hyphen now (ndmonlib BUGS.md M22); a command that does not exist is open there"
   - date: '2026-11-30'
     field: notes
     old: (the notes before it stay)

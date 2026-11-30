@@ -143,6 +143,9 @@ emulation:
       note: 'The manual body of this YAML.'
 calling:
   nd100:
+    measured:
+      - what: 'the MAC literal (which ends with an apostrophe) is written up to the apostrophe, which is not written, and nothing else; the call comes back at P+1 with A, D, T as they were; the empty literal writes nothing'
+        evidence: 'nd-lang tests/moncall/golden/nd100/M32.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
     available: true
     params:
       - {name: Message, loc: reg_addr, regs: [X], kind: text, bytes: 512, source: {doc: manual, page: 379, example: mac, note: 'LDX (TEXT'}}
@@ -151,6 +154,9 @@ calling:
       form: none
       source: {doc: manual, page: 379, example: mac, note: 'nothing after MON 32 in the example; whether the call skips is not known'}
   nd500:
+    measured:
+      - what: 'a PLANC-500 BYTES literal of 1 to 72 characters, spaces too, is written as it is, with no line end added; normal return'
+        evidence: 'nd-lang tests/moncall/golden/nd500/M32.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
     available: true
     min_args: 1
     params:
@@ -167,6 +173,11 @@ calling:
         text itself), as here.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-11-30'
+    field: "calling.nd100.measured, calling.nd500.measured"
+    old: "(none)"
+    new: "the answers of nd-lang tests/moncall M32"
+    why: "measured on lane 2; ndmonlib already answers the same on the ND-500"
   - date: '2026-11-30'
     field: calling
     old: (none)

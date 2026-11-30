@@ -1016,6 +1016,36 @@ static void test_m18_1B_62B_76B_as_sintran(void) {
     mon_file_table_reset();
 }
 
+/* M21: 3B SetEcho answers as SINTRAN III does from a PLANC-500 program (nd-lang
+ * tests/moncall M3): the device number is not looked at, strategy 8 is 174B. The table is
+ * eight 16-bit words at 0x400, as the probe passes it. */
+static MonResult call_m21_3(MonContext* ctx, uint32_t dev, uint32_t strategy) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, dev);
+    mock_write_word(NULL, 0x304, strategy);
+    ctx->arg_count = 3;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x400;
+    ctx->mon_number = 03u;
+    return mon_dispatch(ctx);
+}
+
+static void test_m21_3B_as_sintran(void) {
+    MonContext ctx;
+    printf("== M21: 3B SetEcho as SINTRAN III ==\n");
+    check(call_m21_3(&ctx, 1u, 0u) == MON_SUCCESS && call_m21_3(&ctx, 1u, 7u) == MON_SUCCESS &&
+              call_m21_3(&ctx, 1u, 0xFFFFFFFFu) == MON_SUCCESS && call_m21_3(&ctx, 1u, 2u) == MON_SUCCESS,
+          "3B own terminal, strategies 0, 7, -1, 2: normal return (M3 01-05)");
+    check(call_m21_3(&ctx, 1u, 8u) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER,
+          "3B strategy 8: 174B (M3 06)");
+    check(call_m21_3(&ctx, 0777u, 0u) == MON_SUCCESS && call_m21_3(&ctx, 0u, 0u) == MON_SUCCESS,
+          "3B devices 777B and 0: normal return, the device is not looked at (M3 07, 08)");
+    check(call_m21_3(&ctx, 1u, 9u) == MON_ERROR && ctx.halt_requested,
+          "3B strategy 9: not measured, stops by name");
+}
+
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
  * USER-INDEXES.TXT in the root, as SINTRAN III gives the ones of the user file
  * (probe MC31: M8C, slot [013] -> 0 1 1 11); no list entry stops the call by name. */
@@ -1367,6 +1397,12 @@ static void test_callcommand_70B_create_file_M10(void) {
     check(call_70B(&ctx, "CREATE-FILE M41B:DATA,3'") == MON_SUCCESS && access(path, F_OK) == 0,
           "70B CREATE-FILE M41B:DATA,3: made");
     unlink(path);
+    /* M22: a '-' in the name (nd-lang tests/moncall M70 case 01) */
+    host_path_of(path, sizeof(path), "M70-A.DATA"); unlink(path);
+    check(call_70B(&ctx, "CREATE-FILE M70-A:DATA,0'") == MON_SUCCESS && !ctx.halt_requested &&
+              access(path, F_OK) == 0,
+          "70B CREATE-FILE M70-A:DATA,0: made (a - in the name, M22)");
+    unlink(path);
 
     host_path_of(path, sizeof(path), "M42A.DATA"); unlink(path);
     check(call_70B(&ctx, "CREATE-FILE \"M42A:DATA\",0'") == MON_SUCCESS && !ctx.error_flag &&
@@ -1422,6 +1458,7 @@ int main(void) {
     test_m17_36B_307B_as_sintran();
     test_m18_66B_as_sintran();
     test_m18_1B_62B_76B_as_sintran();
+    test_m21_3B_as_sintran();
     test_outnumber_35B_as_sintran();
 
     teardown();
