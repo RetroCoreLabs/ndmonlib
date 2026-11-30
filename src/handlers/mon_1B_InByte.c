@@ -21,19 +21,24 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 #include <stdlib.h>
 
+/* The ND-500 entry the registry calls: the generated one (calling.nd500 of 1B_InByte.yaml:
+ * CALLG InByte, 2, DeviceNumber, ReturnValue; fewer than 2 arguments is 157B; on success the
+ * byte goes to W1 and to the second argument, on an error neither is written, as measured in
+ * nd-lang tests/moncall/golden/nd500/M1.out). The ND-100 entry is mon_nd100_1B: T the device,
+ * the byte in A on the skip return (P+2), the error number in A at P+1. Both run the work part
+ * below. A wait (no byte typed yet) is not committed: the generated entry writes nothing, and
+ * the front end makes the call again when input has come. */
 MonResult mon_1B_InByte(MonContext* ctx) {
-    /* Defensive check for argument count - need INPUT and OUTPUT params */
-    if (ctx->arg_count < 2) {
-        mon_log(MON_LOG_WARN, MON_ID_1B ": Missing parameters (need 2, got %u)", ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+    return mon_nd500_1B(ctx);
+}
 
-    /* Read device number */
-    uint32_t device_no = mon_read_param_word(ctx, 0);
+/* The work part, the same for both CPUs. */
+MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
+    uint32_t device_no = a->DeviceNumber;
 
     mon_log(MON_LOG_DEBUG, MON_ID_1B ": IN: DeviceNumber=%o",
             device_no);
@@ -197,13 +202,9 @@ MonResult mon_1B_InByte(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    /* Return byte in I1/W1 register */
-    ctx->set_error_code(ctx->cpu, (uint32_t)(byte_read & 0xFF));
-
-    /* Also write to output parameter if provided */
-    if (ctx->arg_count >= 2) {
-        mon_write_param_word(ctx, 1, (uint32_t)(byte_read & 0xFF));
-    }
+    /* The byte read: the generated return puts it where each CPU takes it (ND-500 W1 and the
+     * second argument, ND-100 A). */
+    a->ReturnValue = (uint32_t)(byte_read & 0xFF);
 
     mon_set_success(ctx);
     return MON_SUCCESS;

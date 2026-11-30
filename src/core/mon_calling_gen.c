@@ -3,6 +3,7 @@
 
 MonNd100Entry const mon_nd100_calls[MON_ND100_CALLS] = {
     [00] = mon_nd100_0B,
+    [01] = mon_nd100_1B,
     [02] = mon_nd100_2B,
     [03] = mon_nd100_3B,
     [012] = mon_nd100_12B,
@@ -15,6 +16,7 @@ MonNd100Entry const mon_nd100_calls[MON_ND100_CALLS] = {
 
 MonNd500Entry const mon_nd500_calls[MON_ND500_CALLS] = {
     [00] = mon_nd500_0B,
+    [01] = mon_nd500_1B,
     [02] = mon_nd500_2B,
     [03] = mon_nd500_3B,
     [016] = mon_nd500_16B,

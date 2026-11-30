@@ -341,8 +341,9 @@ calling:
     min_args: 2
     params:
       - {name: DeviceNumber, index: 0, pass: address, kind: int32}
-      - {name: ReturnValue, index: 1, pass: address, kind: int32, io: O}
-    result: []
+      - {name: ReturnValue, index: 1, pass: address, kind: int32, io: O, when: success}
+    result:
+      - {name: ReturnValue, reg: W1, when: success}
     return: {form: k_flag, error_reg: W1}
     source: {doc: manual, page: 319, example: assembly_500, note: 'CALLG InByte, 2, DeviceNumber, ReturnValue; IF K GO ERROR; W1 =: ErrCode'}
     handler_check:
@@ -387,3 +388,11 @@ changes:
     old: (none)
     new: what SINTRAN III answered from both CPUs, nd-lang tests/moncall M1
     why: nd-lang monitor-call tests stage T2 batch 3; ndmonlib BUGS.md M18
+  - date: '2026-11-30'
+    field: calling.nd500.params ReturnValue, calling.nd500.result
+    old: 'ReturnValue io O with no when; result: []'
+    new: 'ReturnValue io O when success; result ReturnValue in W1 when success'
+    why: 'The handler moved to a work part with generated entries (ndmonlib, 1B for nd100x shell mode, nd-lang
+      docs/plan-monitor-calls.md M6). The output is not written on an error return (nd-lang
+      tests/moncall/golden/nd500/M1.out, cases 01 to 04), and the handler put the byte in W1 on success; the
+      block said neither, so a generated return would have written the output on an error.'

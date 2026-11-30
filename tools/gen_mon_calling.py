@@ -477,6 +477,9 @@ def generate(calls):
             h += scalar_inits(call)
             h.append(f"    (void)mon_fetch_nd100_{t}(c, &a);")
             h.append(f"    const MonResult r = mon_work_{t}_{nm}(ctx, &a);")
+            # a wait (1B with nothing typed) is not committed: nothing is written back, and the
+            # front end makes the call again when input has come (mon_types.h wait_requested)
+            h.append("    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */")
             h.append(f"    mon_return_nd100_{t}(ctx, c, &a, r);")
             h.append("    return r;")
             h.append("}")
@@ -500,6 +503,7 @@ def generate(calls):
             h.append("        return MON_ERROR;")
             h.append("    }")
             h.append(f"    const MonResult r = mon_work_{t}_{nm}(ctx, &a);")
+            h.append("    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */")
             h.append(f"    mon_return_nd500_{t}(ctx, &a, r);")
             h.append("    return r;")
             h.append("}")

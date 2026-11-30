@@ -30,6 +30,7 @@ static inline MonResult mon_nd100_0B(MonContext *ctx, MonNd100 *c)
     a.no_parameters = 0;
     (void)mon_fetch_nd100_0B(c, &a);
     const MonResult r = mon_work_0B_ExitFromProgram(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_0B(ctx, c, &a, r);
     return r;
 }
@@ -53,7 +54,73 @@ static inline MonResult mon_nd500_0B(MonContext *ctx)
         return MON_ERROR;
     }
     const MonResult r = mon_work_0B_ExitFromProgram(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_0B(ctx, &a, r);
+    return r;
+}
+
+/* ---- MON 1B InByte (metadata/calls/1B_InByte.yaml) ---------------------------------------------------- */
+typedef struct MonArgs_1B {
+    uint32_t DeviceNumber;
+    uint32_t ReturnValue;
+} MonArgs_1B;
+MonResult mon_work_1B_InByte(MonContext *ctx, MonArgs_1B *a);
+
+static inline int mon_fetch_nd100_1B(MonNd100 *c, MonArgs_1B *a)
+{
+    a->DeviceNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_1B(MonContext *ctx, MonNd100 *c, const MonArgs_1B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->ReturnValue;  /* ReturnValue */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_1B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_1B a;
+    a.DeviceNumber = 0;
+    a.ReturnValue = 0;
+    (void)mon_fetch_nd100_1B(c, &a);
+    const MonResult r = mon_work_1B_InByte(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_1B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_1B(MonContext *ctx, MonArgs_1B *a)
+{
+    if (ctx->arg_count < 2u) {
+        mon_log(MON_LOG_WARN, "MON 1B: missing parameters (need 2, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_1B(MonContext *ctx, const MonArgs_1B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 1u) ctx->write_word(ctx->cpu, ctx->arg_addresses[1], a->ReturnValue);
+    if (r == MON_SUCCESS && ctx->set_i1) ctx->set_i1(ctx->cpu, a->ReturnValue);
+}
+static inline MonResult mon_nd500_1B(MonContext *ctx)
+{
+    MonArgs_1B a;
+    a.DeviceNumber = 0;
+    a.ReturnValue = 0;
+    const int e = mon_fetch_nd500_1B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_1B_InByte(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_1B(ctx, &a, r);
     return r;
 }
 
@@ -87,6 +154,7 @@ static inline MonResult mon_nd100_2B(MonContext *ctx, MonNd100 *c)
     a.OutputValue = 0;
     (void)mon_fetch_nd100_2B(c, &a);
     const MonResult r = mon_work_2B_OutByte(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_2B(ctx, c, &a, r);
     return r;
 }
@@ -116,6 +184,7 @@ static inline MonResult mon_nd500_2B(MonContext *ctx)
         return MON_ERROR;
     }
     const MonResult r = mon_work_2B_OutByte(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_2B(ctx, &a, r);
     return r;
 }
@@ -153,6 +222,7 @@ static inline MonResult mon_nd100_3B(MonContext *ctx, MonNd100 *c)
     a.Table_len = 0;
     (void)mon_fetch_nd100_3B(c, &a);
     const MonResult r = mon_work_3B_SetEcho(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_3B(ctx, c, &a, r);
     return r;
 }
@@ -187,6 +257,7 @@ static inline MonResult mon_nd500_3B(MonContext *ctx)
         return MON_ERROR;
     }
     const MonResult r = mon_work_3B_SetEcho(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_3B(ctx, &a, r);
     return r;
 }
@@ -225,6 +296,7 @@ static inline MonResult mon_nd100_12B(MonContext *ctx, MonNd100 *c)
     a.Command_len = 0;
     (void)mon_fetch_nd100_12B(c, &a);
     const MonResult r = mon_work_12B_SetCommandBuffer(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_12B(ctx, c, &a, r);
     return r;
 }
@@ -258,6 +330,7 @@ static inline MonResult mon_nd100_16B(MonContext *ctx, MonNd100 *c)
     a.TerminalType = 0;
     (void)mon_fetch_nd100_16B(c, &a);
     const MonResult r = mon_work_16B_GetTerminalType(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_16B(ctx, c, &a, r);
     return r;
 }
@@ -294,6 +367,7 @@ static inline MonResult mon_nd500_16B(MonContext *ctx)
         return MON_ERROR;
     }
     const MonResult r = mon_work_16B_GetTerminalType(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_16B(ctx, &a, r);
     return r;
 }
@@ -333,6 +407,7 @@ static inline MonResult mon_nd100_22B(MonContext *ctx, MonNd100 *c)
     a.OutData_len = 0;
     (void)mon_fetch_nd100_22B(c, &a);
     const MonResult r = mon_work_22B_OutUpTo8Bytes(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_22B(ctx, c, &a, r);
     return r;
 }
@@ -374,6 +449,7 @@ static inline MonResult mon_nd500_22B(MonContext *ctx)
         return MON_ERROR;
     }
     const MonResult r = mon_work_22B_OutUpTo8Bytes(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_22B(ctx, &a, r);
     return r;
 }
@@ -423,6 +499,7 @@ static inline MonResult mon_nd100_162B(MonContext *ctx, MonNd100 *c)
     a.ReturnStatus = 0;
     (void)mon_fetch_nd100_162B(c, &a);
     const MonResult r = mon_work_162B_OutString(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_162B(ctx, c, &a, r);
     return r;
 }
@@ -476,6 +553,7 @@ static inline MonResult mon_nd500_162B(MonContext *ctx)
         return MON_ERROR;
     }
     const MonResult r = mon_work_162B_OutString(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_162B(ctx, &a, r);
     return r;
 }
@@ -511,6 +589,7 @@ static inline MonResult mon_nd100_262B(MonContext *ctx, MonNd100 *c)
     a.Buffer_len = 0;
     (void)mon_fetch_nd100_262B(c, &a);
     const MonResult r = mon_work_262B_GetSystemInfo(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_262B(ctx, c, &a, r);
     return r;
 }
@@ -541,6 +620,7 @@ static inline MonResult mon_nd500_262B(MonContext *ctx)
         return MON_ERROR;
     }
     const MonResult r = mon_work_262B_GetSystemInfo(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_262B(ctx, &a, r);
     return r;
 }
@@ -570,6 +650,7 @@ static inline MonResult mon_nd100_312B(MonContext *ctx, MonNd100 *c)
     a.MonCallEntry = 0;
     (void)mon_fetch_nd100_312B(c, &a);
     const MonResult r = mon_work_312B_CheckMonCall(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_312B(ctx, c, &a, r);
     return r;
 }
@@ -599,6 +680,7 @@ static inline MonResult mon_nd500_312B(MonContext *ctx)
         return MON_ERROR;
     }
     const MonResult r = mon_work_312B_CheckMonCall(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_312B(ctx, &a, r);
     return r;
 }

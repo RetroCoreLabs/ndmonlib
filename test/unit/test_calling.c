@@ -453,9 +453,76 @@ static void test_3B(void)
     check(run_nd500(&ctx) == MON_SUCCESS && mon_get_echo_strategy(1) == 0, "ND-500 3B strategy 0: normal return");
 }
 
+/* ---- an input console: the bytes of in_text, then nothing (not the end: a wait) ---------- */
+static const char *in_text;
+static size_t in_pos;
+static int in_read_char(void *c) { (void)c; return in_text[in_pos] ? (int)(uint8_t)in_text[in_pos++] : -1; }
+static bool in_char_available(void *c) { (void)c; return in_text[in_pos] != '\0'; }
+static ConsoleIO input_console = { .read_char = in_read_char, .write_char = capture_char,
+                                   .char_available = in_char_available };
+
+static MonResult run_with_input(MonContext *ctx, MonNd100 *c, const char *typed)
+{
+    in_text = typed; in_pos = 0;
+    mon_file_table_set_console(&input_console);
+    MonResult r = c ? mon_nd100_dispatch(ctx, c) : mon_dispatch(ctx);
+    mon_file_table_set_console(NULL);
+    return r;
+}
+
+/* 1B on the ND-100: T the device; the byte in A on the skip return; an error number in A at
+ * P+1 (manual p.319 MAC example; nd-lang tests/moncall/golden/nd100/M1.out cases 01 and 04:
+ * 777B and 177777B in T gave P+1 with 124B in A, SINTRAN III VSX/500 L on nd100x, two boots).
+ * Nothing typed yet: the call waits, and nothing is written back on either CPU (the front end
+ * makes the call again). ND-500: the byte in W1 and the second argument on success; on an
+ * error neither is written (golden/nd500/M1.out). */
+static void test_1B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 1B InByte ==\n");
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 01;
+    nd100_init(&c); c.t = 1; c.a = 0177;
+    check(run_with_input(&ctx, &c, "Q") == MON_SUCCESS && c.skip == 1 && c.a == 0121 && c.t == 1,
+          "ND-100 1B T=1, Q typed: skip return, 121B in A, T as loaded");
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 01;
+    nd100_init(&c); c.t = 1; c.a = 0177;
+    (void)run_with_input(&ctx, &c, "");
+    check(ctx.wait_requested == 1 && ctx.wait_device == 1 && c.skip == -1 && c.a == 0177,
+          "ND-100 1B T=1, nothing typed: a wait, no return written (skip not set, A as loaded)");
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 01;
+    nd100_init(&c); c.t = 0777; c.a = 0177;
+    check(run_with_input(&ctx, &c, "Q") == MON_ERROR && c.skip == 0 && c.a == 0124 && in_pos == 0,
+          "ND-100 1B T=777B: P+1, 124B in A, nothing read (M1 case 01)");
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 01;
+    nd100_init(&c); c.t = 0177777; c.a = 0177;
+    check(run_with_input(&ctx, &c, "Q") == MON_ERROR && c.skip == 0 && c.a == 0124,
+          "ND-100 1B T=177777B: P+1, 124B in A (M1 case 04)");
+
+    /* ND-500 */
+    mock_init_ctx(&ctx); ctx.set_i1 = mock_set_i1; last_i1 = 0;
+    mock_write_word(NULL, 0x100, 1u); mock_write_word(NULL, 0x104, 0x55555555u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 01;
+    check(run_with_input(&ctx, NULL, "Q") == MON_SUCCESS && ctx.error_flag == 0 && last_i1 == 0121
+              && mock_read_word(NULL, 0x104) == 0121u,
+          "ND-500 1B (1, v), Q typed: normal return, 121B in W1 and in v");
+    mock_init_ctx(&ctx); ctx.set_i1 = mock_set_i1; last_i1 = 7;
+    mock_write_word(NULL, 0x100, 1u); mock_write_word(NULL, 0x104, 0x55555555u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 01;
+    (void)run_with_input(&ctx, NULL, "");
+    check(ctx.wait_requested == 1 && last_i1 == 7 && mock_read_word(NULL, 0x104) == 0x55555555u,
+          "ND-500 1B (1, v), nothing typed: a wait, W1 and v not written");
+    mock_init_ctx(&ctx); ctx.set_i1 = mock_set_i1; last_i1 = 7;
+    mock_write_word(NULL, 0x100, 0777u); mock_write_word(NULL, 0x104, 0x55555555u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 01;
+    check(run_with_input(&ctx, NULL, "Q") == MON_ERROR && ctx.error_code == 0124 && last_i1 == 7
+              && mock_read_word(NULL, 0x104) == 0x55555555u,
+          "ND-500 1B (777B, v): K set, 124B, v not written (golden/nd500/M1.out case 01)");
+}
+
 int main(void)
 {
     mon_init();
+    test_1B();
     test_3B();
     test_12B();
     test_2B();
