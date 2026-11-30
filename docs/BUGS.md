@@ -318,3 +318,20 @@ Which monitor calls the library makes for FILESIZE and BLOCKSIZE is not traced y
 first step (the calls, then a probe per call in tests/moncall, then the fix). The same run
 confirmed M15 for CLOSE: a second CLOSE of a closed number and CLOSE of 77 (never opened) give
 no error (H03, H09).
+
+## M17 - 36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, ND-100 part open)
+
+Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang
+tests/moncall M36 and M307, the two calls answered alike; `docs/measurements/moncall-t2-2026-11-30.md`):
+
+| Device, IOFlag, flag | SINTRAN III, ND-500 | SINTRAN III, ND-100 (A) | ndmonlib before | now (ND-500) |
+|---|---|---|---|---|
+| 1, 0 or 1 or 2, 0 or 1 or 2 | normal | 0 | input: normal; output, 2: stopped by name | normal |
+| 0, 0, 0 | 1003B | 177777B | normal (taken as own terminal) | 1003B |
+| 777B, 100B | 1003B | 177777B | stopped by name | 1003B |
+| -1 | 174B | 177777B | stopped by name | 174B |
+
+Tests: `test_m17_36B_307B_as_sintran`. Still open: the ND-100 answers (177777B in A) are not
+in a work part (lane 3b); what No Wait on output, or IOFlag 2, changes was not measured
+(ndmonlib keeps nothing for them: host output never waits, an inference); another terminal
+number was not measured.

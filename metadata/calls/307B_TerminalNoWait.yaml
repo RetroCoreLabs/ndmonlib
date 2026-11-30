@@ -146,6 +146,9 @@ emulation:
     - The output part (IOFlag 1) and other devices were not measured (MC27).
 calling:
   nd100:
+    measured:
+    - what: 'The list form in A as the YAML has it: device 1 returned A 0 for every IOFlag and flag; devices 0, 777B, 100B and 177777B returned A 177777B; never a skip (cases 01 to 11).'
+      evidence: 'nd-lang tests/moncall/golden/nd100/M307.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
     available: true
     list_reg: A
     params:
@@ -158,6 +161,9 @@ calling:
       status_reg: A
       source: {doc: manual, page: 535, example: mac, note: 'STA STAT; JAF ERROR straight after MON 307: A not 0 is an error'}
   nd500:
+    measured:
+    - what: 'Device 1: normal return for IOFlag 0, 1 and 2 with flags 0, 1 and 2; devices 0, 777B and 100B: K set, 1003B Error in monitor call; -1 (37777777777B): K set, 174B (cases 01 to 11).'
+      evidence: 'nd-lang tests/moncall/golden/nd500/M307.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
     available: true
     min_args: 3
     params:
@@ -201,3 +207,8 @@ changes:
       MAC and assembly_500 examples, and the check against the ndmonlib handler.
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
       with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.
+  - date: '2026-11-30'
+    field: calling.nd500.measured, calling.nd100.measured
+    old: '(own terminal input measured by probe MC27 only)'
+    new: 'ND-500: 1003B for devices other than 1, 174B for -1; ND-100: 177777B in A for them'
+    why: 'Measured (nd-lang tests/moncall M307); ndmonlib BUGS.md M17, fixed in ndmonlib'

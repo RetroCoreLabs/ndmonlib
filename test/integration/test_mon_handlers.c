@@ -866,6 +866,41 @@ static void test_m15_43B_16B_71B_72B_as_sintran(void) {
     (void)call_m15(&ctx, 072u, 1u, 1);   /* leave ESCAPE enabled */
 }
 
+/* M17: 36B and 307B as SINTRAN III answered a PLANC-500 program (nd-lang tests/moncall M36,
+ * M307, twice on two boots). call_m15 sets the first argument; the other two are set here. */
+static MonResult call_m17(MonContext* ctx, uint32_t mon, uint32_t dev, uint32_t io, uint32_t fl) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, dev);
+    mock_write_word(NULL, 0x304, io);
+    mock_write_word(NULL, 0x308, fl);
+    ctx->arg_count = 3;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x308;
+    ctx->mon_number = mon;
+    return mon_dispatch(ctx);
+}
+
+static void test_m17_36B_307B_as_sintran(void) {
+    MonContext ctx;
+    int i;
+    printf("== M17: 36B and 307B as SINTRAN III ==\n");
+    for (i = 0; i < 2; i++) {
+        uint32_t mon = i == 0 ? 036u : 0307u;
+        check(call_m17(&ctx, mon, 1u, 1u, 1u) == MON_SUCCESS && call_m17(&ctx, mon, 1u, 1u, 0u) == MON_SUCCESS &&
+              call_m17(&ctx, mon, 1u, 2u, 0u) == MON_SUCCESS,
+              "36B/307B own terminal, IOFlag 1 and 2: normal return (M36/M307 03, 04, 09)");
+        check(call_m17(&ctx, mon, 0u, 0u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_ND500_MON_CALL_ERROR &&
+              call_m17(&ctx, mon, 0777u, 0u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_ND500_MON_CALL_ERROR &&
+              call_m17(&ctx, mon, 0100u, 0u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_ND500_MON_CALL_ERROR,
+              "36B/307B devices 0, 777B, 100B: 1003B (M36/M307 05-07)");
+        check(call_m17(&ctx, mon, 0xFFFFFFFFu, 0u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER,
+              "36B/307B device -1: 174B (M36/M307 08)");
+        check(call_m17(&ctx, mon, 1u, 0u, 0u) == MON_SUCCESS, "36B/307B No Wait off at the end");
+    }
+}
+
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
  * USER-INDEXES.TXT in the root, as SINTRAN III gives the ones of the user file
  * (probe MC31: M8C, slot [013] -> 0 1 1 11); no list entry stops the call by name. */
@@ -1269,6 +1304,7 @@ int main(void) {
     test_uelogin_320B_M8();
     test_callcommand_70B_create_file_M10();
     test_m15_43B_16B_71B_72B_as_sintran();
+    test_m17_36B_307B_as_sintran();
 
     teardown();
 
