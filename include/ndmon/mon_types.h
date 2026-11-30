@@ -129,6 +129,8 @@ typedef struct MonContext {
     int halt_requested;         /* Request CPU halt (MON 0B LEAVE) */
     int break_requested;        /* Request debugger break */
     const char* halt_reason;    /* Human-readable halt reason */
+    int program_ended;          /* with halt_requested: the program ended as SINTRAN III ends
+                                 * it (MON 0B, or 317B starting another program), not a stop */
 
     /* Blocking-read suspend: a handler sets wait_requested when a terminal/INBT
      * read finds no input. The MON call is NOT committed - the CPU rewinds PC to

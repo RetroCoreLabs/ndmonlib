@@ -109,67 +109,47 @@ extraction:
   validated: false
   ocr_corrected: false
 emulation:
-  status: stub
-  nd500x_handler: nd500x/src/libmon/handlers/mon_317B_ExecuteCommand.c
-  last_updated: '2026-07-17'
-
-  note: >-
-    STUB - SAY SO. nd500x DECODES the command string correctly and then DOES
-    NOTHING WITH IT: it logs the name and returns success. No SINTRAN command is
-    executed, no subsystem is invoked. Callers therefore believe their command
-    ran when it did not.
-
-  parameter_notes:
-    - name: Command
-      note: >-
-        THE DESCRIPTOR - the hard-won fact. NC and the other VDM front-ends pass
-        the command as a [Length:4][Pointer:4] DESCRIPTOR, not inline text: arg0
-        points at {maxlen, cmd_ptr, ...} and the command text lives AT cmd_ptr,
-        terminated by 0x27 ("'"). mon_read_sintran_string read the descriptor
-        struct directly, saw first byte 0x00, and returned "". nd500x now tries
-        mon_read_descriptor_string() first and falls back to the inline read.
-        12B SETCM uses the SAME layout.
-      verified: true
-    - name: Command
-      note: >-
-        An argument-layout probe is left in the handler, gated on the environment
-        variable ND500X_UECOM_DUMP: it dumps the raw descriptor words, 64 bytes
-        at the descriptor address, and 64 bytes at each of the first three words
-        it points to.
-      verified: true
-
-  observed_calls:
-    - caller: 'NC C front-end (nc-a06.dom) - three invocations per compile'
-      params:
-        Command: "'NC-A', then 'CAT-CAT5-B', then 'NC-A'"
-      expectation: >-
-        NC is a VDM front-end: it parses C, writes machine-independent "CAT code"
-        into the always-open scratch file (SINTRAN file number 0100 octal = 64
-        decimal, SCRATCHnn:DATA), and then invokes the shared BACK-END CODE
-        GENERATOR as a SINTRAN command through this call. By SINTRAN command
-        abbreviation (Users Guide ND-60.050.06 line 1563: "-" separates parts,
-        each abbreviated if unambiguous), 'NC-A' resolves to NC-A06 (the driver
-        itself, nc-a06.dom) and 'CAT-CAT5-B' to the CAT-500 code generator
-        (ND-archive/500/CAT5-CAT/cat-cat5-b06.dom, "CAT-500 - Version B06 -
-        1988-01-05", 280957 bytes).
-      note: >-
-        THIS STUB IS WHY BOUT.NRF WAS ALWAYS 0 BYTES. It was never an
-        emulator or MON-contract bug - it was a MISSING BACK-END. Both emulators
-        stub 317B, so the code generator never runs and the scratch file is never
-        turned into an object. On an older code path the same gap surfaced as the
-        0x080241FC "T1-B" crash (NC walking a stale pass-record because the pass
-        never ran). Commit 15ca5e9; docs/CAT500_UECOM_CSHARP_HANDOFF.md Part A.
-
-  return_contract:
-    success: >-
-      K flag cleared - UNCONDITIONALLY, whether or not anything ran. The manual
-      says an error message is output on error and the program does NOT
-      terminate, so the caller has no reliable way to notice the stub.
-    errors:
-      - code: 111
-        octal: 157B
-        meaning: 'Missing parameter (fewer than 1 argument supplied)'
-
+  status: measured
+  handler: ndmonlib src/handlers/mon_317B_ExecuteCommand.c (the rule in src/support/mon_command.c mon_command_execute_317)
+  last_updated: '2026-11-30'
+  measured_on: >-
+    SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane 2), a private copy of
+    ND5000.IMG, user LANE2; PLANC-500 G probes Q31A to Q31O, each: print BEFORE, 317B with
+    one line, print AFTER and the return (R/N and the error number). The started target
+    QTGT (domain ZQRUN) prints TARGET RAN. nd-lang docs/measurements/moncall-317b-2026-11-30.md.
+  answers:
+    - line: "WHO-IS-ON (a SINTRAN III command)"
+      sintran: "carried out, its list printed, normal return, the caller went on (Q31B)"
+      ndmonlib: "stops by name: ndmonlib carries out no command through 317B"
+    - line: "LIST-FILES Q31A (a command with a parameter)"
+      sintran: "carried out; it asked OUTPUT FILE: on the terminal, as at the @ prompt (Q31G)"
+      ndmonlib: "stops by name"
+    - line: "NC-A, CAT-CAT5-B, NC-A EXIT (shorten (SYSTEM)NC-A06:DOM, (SYSTEM)CAT-CAT5-B06:DOM)"
+      sintran: >-
+        that program started (banner, its prompt read the terminal; NC-A EXIT: NC got EXIT
+        as its command and ended at once); when it ended the terminal was at @ and the
+        caller's AFTER line never came: SINTRAN III does not go back to the caller (Q31I,
+        Q31K, Q31O)
+      ndmonlib: >-
+        the caller ends as at MON 0B (its files closed; that part is an inference, not
+        measured) and the frontend's program starter (mon_set_execute_command) starts the
+        :DOM with the rest of the line as its command buffer
+    - line: >-
+        ZQRUN and ZQRU (the user's own :DOM), NC-A06 and NC-A06:DOM (a SYSTEM :DOM by its
+        full name), BRF-LINKER-C01 and BRF-LINKER (an ND-100 :PROG on SYSTEM), Q31 (the start
+        of several of the user's files), ZZNOSUCHX (no file), ND ZQRUN and ND,ZQRUN
+      sintran: >-
+        printed "" CR LF AMBIGUOUS FILE NAME CR LF, normal return, error number 0, the caller
+        went on (Q31A, Q31C, Q31D, Q31E, Q31F, Q31H, Q31J, Q31L, Q31M, Q31N). At the @ prompt
+        the same names gave "NAME" NO SUCH FILE NAME, except BRF-LINKER-C01, which ran
+      ndmonlib: >-
+        prints the same text and returns normally; ND ZQRUN starts with the command ND and
+        stops by name (as every command)
+  not_measured:
+    - "a name that shortens more than one :DOM of SYSTEM, or fits more than one command: stops by name"
+    - "the text when the caller's cursor is not at the start of a line"
+    - "what SINTRAN III does with the caller's open files when it starts another program"
+    - "317B from an ND-100 program"
   verified:
     - claim: 'MON 317B dispatches via MCTAB to the L07 worker UECOM.'
       evidence: >-
@@ -196,27 +176,6 @@ emulation:
         map scratch file into memmory", "can't write to object file",
         "inline-assembler not implemented for NRF output".
 
-  unverified:
-    - >-
-      NESTED EXECUTION IS NOT IMPLEMENTED on either emulator. The handler
-      comment states it plainly: "Command execution (nested subsystem invocation,
-      e.g. the CAT-500 back-end "CAT-CAT5-B") is not yet performed here".
-    - >-
-      The nd500x registry marks this call MON_STATUS_VALIDATED. That status is
-      about DISPATCH REGISTRATION, not about the call doing its work - it is a
-      stub. Do not read the registry status as a correctness claim.
-    - >-
-      The UECOM worker body IS carved (050701B-050725B) but was not decoded for
-      this note, so what SINTRAN actually does with the command - and what it
-      returns - is unread.
-    - >-
-      The manual's 35-character command limit (per the nd500x registry parameter
-      text) is not enforced; the handler reads up to 256 bytes.
-    - >-
-      The manual warnings "some commands may destroy your program" and "some
-      commands have output ... displayed on the terminal" have no emulator
-      analogue.
-
   sources:
     - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/317B-ExecuteCommand/README.md'
       note: >-
@@ -227,3 +186,9 @@ emulation:
       note: 'Part A - why BOUT.NRF was 0 bytes; the VDM front-end/back-end architecture.'
     - doc: 'ND-60.050.06 SINTRAN III Users Guide'
       note: 'Line 1563 - command abbreviation: "-" separates parts, each abbreviated if unambiguous.'
+changes:
+  - date: '2026-11-30'
+    field: emulation
+    old: "stub notes: nd500x ran the named program nested and resumed the caller after it"
+    new: "the answers measured on lane 2 (probes Q31A to Q31O): a SYSTEM :DOM shortened starts in the caller's place and the caller does not come back; other names print \"\" AMBIGUOUS FILE NAME and return normally; commands stop by name"
+    why: "NC-A06 faulted in nd500x --monitor after its errors: nd500x resumed it after the NC it had started through 317B, and it read freed heap; SINTRAN III never resumes it"

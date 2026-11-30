@@ -24,6 +24,7 @@ enum {
                                      * form of one; nothing was done and nothing printed      */
     MON_COMMAND_AMBIGUOUS = -3,     /* the shortened name fits more than one command; nothing
                                      * was done and nothing printed                           */
+    MON_COMMAND_START_PROGRAM = 1,  /* 317B: a program is started in the caller's place       */
 };
 
 /* A list of commands, in order. nd500 = 0: every SINTRAN III command as HELP,,, listed them
@@ -87,6 +88,21 @@ int mon_command_delete_file(const char* params, char* why, size_t why_max);
  * name is the first word, up to a space or a comma). Returns 0, MON_COMMAND_NO_SUCH or
  * MON_COMMAND_AMBIGUOUS; on 0 *command is the full name, otherwise NULL. */
 int mon_command_match(const char* line, const char** command);
+
+/* One 317B ExecuteCommand line from an ND-500 program, as SINTRAN III VSX/500 L answered it
+ * (lane 2, nd-lang docs/measurements/moncall-317b-2026-11-30.md, probes Q31A to Q31O):
+ *   - the first word is a SINTRAN III command (all-commands list): MON_COMMAND_NOT_SUPPORTED
+ *     (SINTRAN III carried out WHO-IS-ON with the normal return; ndmonlib carries out none);
+ *   - the first word shortens one :DOM of user SYSTEM and is not its full name:
+ *     MON_COMMAND_START_PROGRAM, dom_path is that file and *args the rest of the line.
+ *     SINTRAN III started that program with the rest of the line as its command buffer and
+ *     did NOT go back to the caller: when the started program ended, the terminal was at "@";
+ *   - every other name measured: prints "" and AMBIGUOUS FILE NAME (CR LF after each) and
+ *     returns MON_COMMAND_DONE; the caller goes on after the normal return;
+ *   - forms not measured (a name that fits several commands or several SYSTEM :DOM files,
+ *     an empty line): MON_COMMAND_NOT_SUPPORTED with why set. */
+int mon_command_execute_317(const char* line, char* dom_path, size_t dom_path_max,
+                            const char** args, char* why, size_t why_max);
 
 /* What 70B did with a command. */
 enum {

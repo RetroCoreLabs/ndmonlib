@@ -39,6 +39,7 @@ MonResult mon_work_0B_ExitFromProgram(MonContext* ctx, MonArgs_0B* a) {
 
     /* Request CPU halt - program is exiting */
     mon_request_halt(ctx, "Program exit (MON 0B LEAVE)");
+    ctx->program_ended = 1;
 
     mon_log(MON_LOG_INFO, MON_ID_0B ": Program terminated");
 

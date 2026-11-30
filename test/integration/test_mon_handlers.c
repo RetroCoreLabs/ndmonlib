@@ -1760,11 +1760,15 @@ static void test_callcommand_70B_record(void) {
     mon_log_set_callback(NULL);
 }
 
-/* 317B ExecuteCommand (BUGS.md M25): a command that is not run stops by name, never success;
- * every call has its line and is counted in the summary. */
+/* 317B ExecuteCommand, as SINTRAN III VSX/500 L answered an ND-500 program (lane 2, nd-lang
+ * docs/measurements/moncall-317b-2026-11-30.md, probes Q31A to Q31O). A form not measured
+ * stops by name, never success (BUGS.md M25); every call is recorded. */
 static int exec_result;
-static int exec_runner(void* cpu, void* machine, const char* command) {
-    (void)cpu; (void)machine; (void)command;
+static char exec_path[1024], exec_args[128];
+static int exec_runner(void* cpu, void* machine, const char* dom_path, const char* args) {
+    (void)cpu; (void)machine;
+    snprintf(exec_path, sizeof exec_path, "%s", dom_path);
+    snprintf(exec_args, sizeof exec_args, "%s", args);
     return exec_result;
 }
 static MonResult call_317B(MonContext* ctx, const char* text) {
@@ -1776,60 +1780,73 @@ static MonResult call_317B(MonContext* ctx, const char* text) {
     ctx->arg_count = 1;
     ctx->arg_addresses[0] = 0x310;
     ctx->mon_number = 0317u;
-    return mon_dispatch(ctx);
+    out_len = 0; out_text[0] = '\0';
+    exec_path[0] = exec_args[0] = '\0';
+    mon_file_table_set_console(&capture_console);
+    MonResult r = mon_dispatch(ctx);
+    mon_file_table_set_console(NULL);
+    return r;
 }
-static void test_executecommand_317B_M25(void) {
+static void test_executecommand_317B(void) {
     MonContext ctx;
-    const char *asked, *action;
-    unsigned count;
+    char sysdir[1024], path[1024], want[1100];
     MonResult r;
-    printf("== M25: 317B ExecuteCommand stops by name, every call recorded ==\n");
+    FILE* f;
+    printf("== 317B ExecuteCommand: the answers SINTRAN III gave ==\n");
+
+    snprintf(sysdir, sizeof sysdir, "%s/SYSTEM", root);
+    mkdir(sysdir, 0700);
+    snprintf(path, sizeof path, "%s/NC-A06.DOM", sysdir);
+    f = fopen(path, "wb"); if (f) fclose(f);
+    snprintf(path, sizeof path, "%s/ZQRUN.DOM", userdir);
+    f = fopen(path, "wb"); if (f) fclose(f);
+    snprintf(path, sizeof path, "%s/CAT-CAT5-B06.DOM", sysdir);
+    f = fopen(path, "wb"); if (f) fclose(f);
 
     mon_log_set_callback(capture_log);
     mon_log_enable(0);
     mon_command_record_reset();
-
-    mon_set_execute_command(NULL);
-    log_n = 0;
-    r = call_317B(&ctx, "CAT-CAT5-B X'");
-    check(r == MON_ERROR && ctx.halt_requested && !(ctx.error_flag && !ctx.halt_requested) &&
-              log_n == 1 &&
-              strstr(log_lines[0], "MON 317B UECOM: 'CAT-CAT5-B X' -> 317B CAT-CAT5-B: stopped (no command runner") != NULL,
-          "317B with no runner: stopped by name, line printed with logging off");
-
     mon_set_execute_command(exec_runner);
-    exec_result = -1;
-    log_n = 0;
-    r = call_317B(&ctx, "XYZZY'");
-    check(r == MON_ERROR && ctx.halt_requested && log_n == 1 &&
-              strstr(log_lines[0], "-> 317B XYZZY: stopped (not a program") != NULL,
-          "317B unknown program: stopped by name, never success");
-
-    exec_result = 3;
-    log_n = 0;
-    r = call_317B(&ctx, "NC-A'");
-    check(r == MON_ERROR && ctx.error_flag && ctx.error_code == 0174 && !ctx.halt_requested &&
-              log_n == 1 && strstr(log_lines[0], "-> 317B NC-A: refused 174B (the program ran and failed (3))") != NULL,
-          "317B program ran and failed: 174B, line printed");
-
     exec_result = 0;
-    log_n = 0;
-    r = call_317B(&ctx, "NC-A'");
-    check(r == MON_SUCCESS && !ctx.halt_requested && log_n == 0,
-          "317B program ran: success, no line with logging off");
-    mon_set_execute_command(NULL);
 
-    check(mon_command_record_get(0, &asked, &action, &count) == 4, "317B summary: four pairs");
-    (void)mon_command_record_get(3, &asked, &action, &count);
-    check(strcmp(asked, "317B NC-A") == 0 && strcmp(action, "carried out") == 0 && count == 1,
-          "317B summary: 317B NC-A carried out 1");
+    /* Q31I, Q31O: NC-A shortens (SYSTEM)NC-A06:DOM: started with the rest of the line,
+     * the caller ends as at its own end (no stop message). */
+    r = call_317B(&ctx, "NC-A EXIT'");
+    snprintf(want, sizeof want, "%s/NC-A06.DOM", sysdir);
+    check(r == MON_SUCCESS && ctx.halt_requested && ctx.program_ended && !ctx.error_flag &&
+              strcmp(exec_path, want) == 0 && strcmp(exec_args, "EXIT") == 0 && out_len == 0,
+          "317B NC-A EXIT: NC-A06 started with EXIT, the caller ends");
+
+    /* Q31J, Q31N, Q31A, Q31M, Q31E: the full name, with its type, a :DOM of the user only, a
+     * name of no file: "" and AMBIGUOUS FILE NAME, normal return, the caller goes on. */
+    const char* refused[] = { "NC-A06'", "NC-A06:DOM'", "ZQRUN'", "ZQRU'", "ZZNOSUCHX'" };
+    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) {
+        r = call_317B(&ctx, refused[i]);
+        char msg[96];
+        snprintf(msg, sizeof msg, "317B %s: \"\" AMBIGUOUS FILE NAME, normal return", refused[i]);
+        check(r == MON_SUCCESS && !ctx.halt_requested && !ctx.error_flag && exec_path[0] == '\0' &&
+                  strcmp(out_text, "\"\"\r\nAMBIGUOUS FILE NAME\r\n") == 0, msg);
+    }
+
+    /* A SINTRAN III command (Q31B WHO-IS-ON: carried out by SINTRAN III): not carried out by
+     * ndmonlib, so it stops by name. */
     log_n = 0;
-    mon_command_summary();
-    check(log_n == 5 && strstr(log_lines[0], "summary: 4 calls") != NULL &&
-              strstr(log_lines[2], "317B XYZZY") != NULL && strstr(log_lines[2], "stopped") != NULL,
-          "317B summary printed with logging off");
+    r = call_317B(&ctx, "WHO-IS-ON'");
+    check(r == MON_ERROR && ctx.halt_requested && !ctx.program_ended && log_n == 1 &&
+              strstr(log_lines[0], "-> 317B WHO-IS-ON: stopped") != NULL,
+          "317B WHO-IS-ON: stopped by name, line printed with logging off");
+
+    /* No program starter in the frontend: stop by name. */
+    mon_set_execute_command(NULL);
+    r = call_317B(&ctx, "CAT-CAT5-B'");
+    check(r == MON_ERROR && ctx.halt_requested && !ctx.program_ended,
+          "317B with no program starter: stopped by name");
+
     mon_command_record_reset();
     mon_log_set_callback(NULL);
+    snprintf(path, sizeof path, "%s/NC-A06.DOM", sysdir); remove(path);
+    snprintf(path, sizeof path, "%s/ZQRUN.DOM", userdir); remove(path);
+    snprintf(path, sizeof path, "%s/CAT-CAT5-B06.DOM", sysdir); remove(path);
 }
 /* 256B FullFileName with (name, full name, default type), as the ND Linker B01 calls it
  * for SPECIAL-LOAD: name and type are descriptors [count:4][address:4], the full name
@@ -2290,7 +2307,7 @@ int main(void) {
     test_callcommand_70B_create_file_M10();
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
-    test_executecommand_317B_M25();
+    test_executecommand_317B();
     test_m15_43B_16B_71B_72B_as_sintran();
     test_m17_36B_307B_as_sintran();
     test_m18_66B_as_sintran();

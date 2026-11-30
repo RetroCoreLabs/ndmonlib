@@ -7,6 +7,7 @@
 #include "ndmon/mon_command.h"
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_path.h"
+#include "ndmon/mon_config.h"
 #include "ndmon/mon_log.h"
 #include "ndmon/mon_errors.h"
 
@@ -519,6 +520,74 @@ int mon_command_run(const char* line, char* why, size_t why_max) {
     if (why && why_max) snprintf(why, why_max, "the command %s is not one ndmonlib carries out",
                                  command);
     return MON_COMMAND_NOT_SUPPORTED;
+}
+
+int mon_command_execute_317(const char* line, char* dom_path, size_t dom_path_max,
+                            const char** args, char* why, size_t why_max) {
+    const char* p;
+    const char* verb;
+    const char* command = NULL;
+    const char* root;
+    char name[64];
+    char lit[1024];
+    size_t vlen, i;
+    int r;
+    ConsoleIO* con;
+
+    if (dom_path && dom_path_max) dom_path[0] = '\0';
+    verb = line_name(line, &vlen, &p);
+    if (args) *args = p;
+    if (vlen == 0) return not_measured(why, why_max, "an empty command line was not measured");
+    r = mon_command_find(0, verb, vlen, &command);
+    if (r == 0) {
+        /* WHO-IS-ON was carried out with its output and the normal return (probe Q31B);
+         * ndmonlib carries out no command through 317B. */
+        if (why && why_max) snprintf(why, why_max, "the command %s is not one ndmonlib carries "
+                                     "out through 317B", command);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    if (r == MON_COMMAND_AMBIGUOUS)
+        return not_measured(why, why_max, "a name that fits more than one command was not "
+                                          "measured through 317B");
+    if (vlen >= sizeof name) return not_measured(why, why_max, "a name this long was not measured");
+    for (i = 0; i < vlen; i++) {
+        char c = verb[i];
+        name[i] = (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;
+    }
+    name[vlen] = '\0';
+
+    /* No command: a :DOM of user SYSTEM that the name shortens, and is not equal to, is
+     * started in the caller's place (NC-A -> NC-A06, CAT-CAT5-B -> CAT-CAT5-B06; probes
+     * Q31I, Q31K, Q31O). */
+    root = mon_config_get_sintran_root();
+    if (!strchr(name, ':')) {
+        char resolved[1024];
+        snprintf(lit, sizeof lit, "%s/SYSTEM/%s.DOM", (root && *root) ? root : ".", name);
+        if (access(lit, F_OK) != 0) {
+            r = mon_resolve_abbrev(lit, resolved, sizeof resolved);
+            if (r == 0) {
+                if (dom_path && dom_path_max) snprintf(dom_path, dom_path_max, "%s", resolved);
+                return MON_COMMAND_START_PROGRAM;
+            }
+            if (r == -47)
+                return not_measured(why, why_max, "a name that shortens more than one :DOM of "
+                                                  "SYSTEM was not measured through 317B");
+        }
+    }
+
+    /* Every other name SINTRAN III answered with "" and AMBIGUOUS FILE NAME, the normal
+     * return, and the caller went on: the full name of a SYSTEM :DOM (NC-A06), with its type
+     * (NC-A06:DOM), a :DOM of the user only (ZQRUN, ZQRU), an ND-100 :PROG in full or
+     * shortened (BRF-LINKER-C01, BRF-LINKER), a name that fits several of the user's files
+     * (Q31), a name of no file (ZZNOSUCHX); probes Q31A, Q31C to Q31E, Q31J, Q31L to Q31N.
+     * The text came at the start of a line; what is printed when the program left the
+     * cursor inside a line was not measured. */
+    con = mon_file_table_get_console();
+    if (con && con->write_char) {
+        static const char text[] = "\"\"\r\nAMBIGUOUS FILE NAME\r\n";
+        for (i = 0; text[i]; i++) con->write_char(con->context, (unsigned char)text[i]);
+    }
+    return MON_COMMAND_DONE;
 }
 
 /* =========================================================================

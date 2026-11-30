@@ -11,10 +11,12 @@
  * Parameters:
  *   [I] Command (STRING): SINTRAN III command to execute
  *
- * Note: the command is only executed when the frontend has registered a
- * runner with mon_set_execute_command() and that runner knows the program.
- * With no runner, or an unknown program, the program stops by name (BUGS.md
- * M25); every call is logged and counted (mon_command_record_317).
+ * What SINTRAN III VSX/500 L did with each kind of line (lane 2, nd-lang
+ * docs/measurements/moncall-317b-2026-11-30.md) is in mon_command_execute_317
+ * (mon_command.h). A name that shortens a SYSTEM :DOM starts that program and
+ * the caller does not come back; the frontend starts it through the function
+ * registered with mon_set_execute_command(). A form not measured stops by name
+ * (BUGS.md M25); every call is logged and counted (mon_command_record_317).
  *
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
@@ -23,12 +25,13 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "ndmon/mon_command.h"
+#include "mon_file_table.h"
 #include <stdio.h>
 #include <stdlib.h>
 
-/* Frontend-registered nested-command runner (loads+runs a DOM re-entrantly).
- * NULL until the --monitor shell registers one; then UECOM actually executes
- * the named program (e.g. NC's CAT-CAT5-B06 code-generator back-end). */
+/* The frontend's program starter (mon_set_execute_command): it starts the program at
+ * dom_path, with args as its command buffer, once the caller has ended. NULL when the
+ * frontend cannot start programs. */
 static MonExecuteCommandFn g_exec_cmd = NULL;
 
 void mon_set_execute_command(MonExecuteCommandFn fn) {
@@ -86,40 +89,40 @@ MonResult mon_317B_ExecuteCommand(MonContext* ctx) {
 
     mon_log(MON_LOG_INFO, MON_ID_317B ": IN: Command='%s'", command);
 
-    /* Nested subsystem invocation (e.g. NC's CAT-500 back-end "CAT-CAT5-B"):
-     * if the frontend registered a runner, let it resolve+run the named program
-     * re-entrantly (sharing this file table) so the back-end actually produces
-     * its output. Contract: 0=ran ok, <0=not a known program (fall back to the
-     * benign stub), >0=program ran but failed. */
-    /* Every call is recorded (mon_command_record_317) and counted in the end-of-run summary.
-     * A command that is not run stops the program by name, as an unknown monitor call does:
-     * what SINTRAN III answers through 317B for it was not measured (ndmonlib BUGS.md M25). */
+    /* What SINTRAN III does with the line: mon_command_execute_317 (mon_command.h) and
+     * nd-lang docs/measurements/moncall-317b-2026-11-30.md. Every call is recorded
+     * (mon_command_record_317) and counted in the end-of-run summary. */
     static char reason[200]; /* halt_reason is kept as a pointer */
-    if (g_exec_cmd) {
-        int r = g_exec_cmd(ctx->cpu, ctx->machine, command);
-        if (r == 0) {
-            mon_command_record_317(command, MON_COMMAND_ACT_DONE, NULL);
+    char dom_path[1024], why[160];
+    const char* args = "";
+    why[0] = '\0';
+    int r = mon_command_execute_317(command, dom_path, sizeof dom_path, &args, why, sizeof why);
+    if (r == MON_COMMAND_DONE) {
+        /* "" and AMBIGUOUS FILE NAME printed; the normal return, the caller goes on. */
+        mon_command_record_317(command, MON_COMMAND_ACT_DONE, "AMBIGUOUS FILE NAME");
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (r == MON_COMMAND_START_PROGRAM) {
+        int s = g_exec_cmd ? g_exec_cmd(ctx->cpu, ctx->machine, dom_path, args) : -1;
+        if (s == 0) {
+            /* SINTRAN III did not go back to the caller (probes Q31I, Q31K, Q31O): the
+             * caller ends here, as at its own end (MON 0B: its files closed), and the
+             * frontend starts the program. That the caller's files are closed as at MON 0B
+             * is an inference: what SINTRAN III does with them was not measured. */
+            mon_command_record_317(command, MON_COMMAND_ACT_DONE, "program started, caller ended");
+            mon_file_table_close_all_for_exit(ctx);
+            mon_request_halt(ctx, "ExecuteCommand (317B) started another program; the caller "
+                                  "ends, as under SINTRAN III");
+            ctx->program_ended = 1;
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
-        if (r > 0) {
-            char why[64];
-            snprintf(why, sizeof why, "the program ran and failed (%d)", r);
-            mon_command_record_317(command, MON_COMMAND_ACT_REFUSED, why);
-            mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B */
-            return MON_ERROR;
-        }
-        mon_command_record_317(command, MON_COMMAND_ACT_STOPPED,
-                               "not a program the frontend can run");
-        snprintf(reason, sizeof reason, "ExecuteCommand (317B): '%.60s' is not a program the "
-                 "frontend can run; the command is not carried out", command);
-        mon_request_halt(ctx, reason);
-        return MON_ERROR;
+        snprintf(why, sizeof why, "%s", g_exec_cmd ? "the frontend could not start the program"
+                                                   : "no program starter in this frontend");
     }
-
-    mon_command_record_317(command, MON_COMMAND_ACT_STOPPED, "no command runner in this frontend");
-    snprintf(reason, sizeof reason, "ExecuteCommand (317B): no command runner in this frontend "
-             "for '%.60s'", command);
+    mon_command_record_317(command, MON_COMMAND_ACT_STOPPED, why);
+    snprintf(reason, sizeof reason, "ExecuteCommand (317B): '%.60s': %.100s", command, why);
     mon_request_halt(ctx, reason);
     return MON_ERROR;
 }
