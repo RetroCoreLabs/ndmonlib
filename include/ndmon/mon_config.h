@@ -174,6 +174,9 @@ void mon_config_set_auto_scratch_64(int enabled);
  *   segment_mask - bit s set when segment s (0 to 31) of the domain is used
  *   old_format   - 1 for a :PSEG/:DSEG domain of DESCRIPTION-FILE:DESC, 0 for a :DOM
  *   known        - 0 when no domain is set (the fields are then empty)
+ *   segment_name  - old_format only: the name of the domain's segment entry in the DESC,
+ *                   without its (directory:user) part (SEGMENT-D002-S01, COBOL-85-K01)
+ *   segment_owner - old_format only: the user whose directory holds the segment files
  */
 typedef struct MonDomainInfo {
     char owner[32];
@@ -181,6 +184,8 @@ typedef struct MonDomainInfo {
     uint32_t segment_mask;
     int old_format;
     int known;
+    char segment_name[64];
+    char segment_owner[32];
 } MonDomainInfo;
 
 /** Set the running domain (NULL clears it: no domain known). */

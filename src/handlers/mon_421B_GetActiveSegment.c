@@ -24,10 +24,18 @@
  *     name, with the apostrophe that ends a SINTRAN string, which the end offset includes;
  *   - the bytes after the name were not written.
  *
+ * An old-format domain (nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md):
+ * G421 loaded by LINKAGE-LOAD-H02 into domain G421O of LANE2's DESCRIPTION-FILE:DESC, whose
+ * one segment NLL named SEGMENT-D002-S01 (number 1). The same layout, and at byte 384 the
+ * segment's name, not the domain's: "(PACK-ONE:LANE2)SEGMENT-D002-S01'", end offset 40B.
+ * With the DESC entry edited to "(LANE2)SEGMENT-D002-S01'" SINTRAN III still gave
+ * "(PACK-ONE:LANE2)SEGMENT-D002-S01'": the name is built from the directory, the user that
+ * holds the segment files and the segment name, not copied from the DESC.
+ *
  * Not measured, so stopped by name, never guessed: a domain with segments other than
- * segment 1 alone (where the second name goes), an old-format :PSEG/:DSEG domain (which
- * name its segments get), a domain owned by another user than the one running it, and no
- * domain known to the front end. The directory is PACK-ONE, as in 256B and 327B.
+ * segment 1 alone (where the second name goes), a domain (or an old-format domain's segment
+ * files) owned by another user than the one running it, and no domain known to the front
+ * end. The directory is PACK-ONE, as in 256B and 327B.
  */
 
 #include "mon.h"
@@ -63,9 +71,14 @@ MonResult mon_421B_GetActiveSegment(MonContext* ctx) {
                               "so there is no segment name to give");
         return MON_ERROR;
     }
-    if (dom.old_format) {
-        mon_request_halt(ctx, "GetActiveSegment (421B): the names SINTRAN III gives the segments "
-                              "of an old-format :PSEG/:DSEG domain are not measured");
+    if (dom.old_format && (!dom.segment_name[0] || !dom.segment_owner[0])) {
+        mon_request_halt(ctx, "GetActiveSegment (421B): the front end gave no segment name for "
+                              "this old-format :PSEG/:DSEG domain");
+        return MON_ERROR;
+    }
+    if (dom.old_format && strcmp(dom.segment_owner, mon_config_get_current_user()) != 0) {
+        mon_request_halt(ctx, "GetActiveSegment (421B): segment files of an old-format domain "
+                              "owned by another user than the one running it are not measured");
         return MON_ERROR;
     }
     if (dom.segment_mask != (1u << 1)) {
@@ -79,7 +92,10 @@ MonResult mon_421B_GetActiveSegment(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    len = snprintf(name, sizeof name, "(PACK-ONE:%s)%s'", dom.owner, dom.name);
+    if (dom.old_format)
+        len = snprintf(name, sizeof name, "(PACK-ONE:%s)%s'", dom.segment_owner, dom.segment_name);
+    else
+        len = snprintf(name, sizeof name, "(PACK-ONE:%s)%s'", dom.owner, dom.name);
     if (len <= 0 || len >= (int)sizeof name) {
         mon_request_halt(ctx, "GetActiveSegment (421B): segment name too long");
         return MON_ERROR;

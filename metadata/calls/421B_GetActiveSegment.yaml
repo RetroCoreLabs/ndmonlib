@@ -89,7 +89,11 @@ emulation:
         0, 0, 37777777777B (-1). The names start at buffer byte 384; a used segment's
         address is the caller's address of byte 384. The name is the domain file's
         "(DIRECTORY:OWNER)NAME" with the apostrophe that ends a SINTRAN string, and the end
-        offset is the apostrophe's. The bytes after the name are not written.
+        offset is the apostrophe's. The bytes after the name are not written. For an
+        old-format :PSEG/:DSEG domain the name is the segment's, not the domain's:
+        "(PACK-ONE:OWNER)SEGMENT-NAME'", where OWNER is the user holding the segment files; it
+        is built, not copied from the DESC (a DESC entry edited to "(LANE2)SEGMENT-D002-S01'"
+        still gave "(PACK-ONE:LANE2)SEGMENT-D002-S01'").
       verified: true
   return_contract:
     success: 'K flag cleared; the buffer filled as above.'
@@ -100,9 +104,11 @@ emulation:
   verified:
     - claim: "A :DOM with segment 1 alone, run by its owner LANE2: normal return; entry 1 = (address of buffer byte 384, 0, 20); every other entry (0, 0, -1); at byte 384 '(PACK-ONE:LANE2)G421'' (21 characters); moving the buffer by 100 bytes moved the address by 100 and the name G421P gave end 21."
       evidence: "nd-lang probes G421 and G421P (PLANC-500 G, LINKER-B01) under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-421b-2026-11-30.md; ndmonlib test_gasgm_421B_as_sintran"
+    - claim: "An old-format domain: G421 loaded by LINKAGE-LOAD-H02 (SET-DOMAIN \"G421O\", LOAD-SEGMENT G421, LIBRARY-SEGMENT-LOAD of MON-CALL-LIB-A00 and PLANC-LIB) into LANE2's DESC, one segment SEGMENT-D002-S01 number 1, run by LANE2: entry 1 = (address of byte 384, 0, 40B), every other entry (0, 0, -1), at byte 384 '(PACK-ONE:LANE2)SEGMENT-D002-S01'' (33 characters); the same with the DESC's segment string edited to '(LANE2)SEGMENT-D002-S01''."
+      evidence: "nd-lang probe G421 as domain G421O under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), two runs, nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md; ndmonlib test_gasgm_421B_as_sintran"
   unverified:
     - "A domain with more than one segment: where the second name goes (after the first, or elsewhere). ndmonlib stops by name."
-    - "An old-format :PSEG/:DSEG domain (COBOL-85-K01 is one): the names its segments get. ndmonlib stops by name."
+    - "An old-format domain whose segment files are another user's, or with more than one segment: not measured. ndmonlib stops by name."
     - "A domain file owned by another user than the one running it (a program on SYSTEM run by another user): whose name is given. ndmonlib stops by name."
     - "The carved worker: S3SM5 vector slot 421B holds handler word 0xBFCF (030-S3SM5-routine-map.md); the routine was not read."
 changes:
@@ -111,3 +117,9 @@ changes:
     old: (none)
     new: "the emulation block: the buffer layout and the name measured on lane 2 (probes G421, G421P), what is not measured"
     why: "COBOL-85-K01 stops at 421B in nd500x --monitor; the call was a stub in ndmonlib"
+
+  - date: '2026-12-01'
+    field: emulation (old-format domain)
+    old: "an old-format :PSEG/:DSEG domain: the names its segments get, not measured"
+    new: "the segment's name, (PACK-ONE:OWNER)SEGMENT-NAME', built from the user holding the segment files and the segment name"
+    why: "measured on lane 2 with G421 loaded by LINKAGE-LOAD-H02 (nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md); COBOL-85-K01 stopped at 421B in nd500x"

@@ -474,8 +474,23 @@ static void test_gasgm_421B_as_sintran(void) {
           "two segments: not measured, stops by name, writes nothing");
     dom.segment_mask = 1u << 1;
     dom.old_format = 1;
-    check(call_gasgm(&ctx, &dom) == MON_ERROR && ctx.halt_requested, "old-format domain: stops by name");
+    check(call_gasgm(&ctx, &dom) == MON_ERROR && ctx.halt_requested,
+          "old-format domain with no segment name from the front end: stops by name");
+    /* lane 2, G421 loaded by LINKAGE-LOAD-H02 as domain G421O: the segment's name, not the
+     * domain's, "(PACK-ONE:LANE2)SEGMENT-D002-S01'" (33 characters, end offset 40B) */
+    snprintf(dom.name, sizeof dom.name, "G421O");
+    snprintf(dom.segment_name, sizeof dom.segment_name, "SEGMENT-D002-S01");
+    snprintf(dom.segment_owner, sizeof dom.segment_owner, "TESTUSER");
+    check(call_gasgm(&ctx, &dom) == MON_SUCCESS && mock_read_word(NULL, 0x40Cu) == 0x400u + 384u &&
+              mock_read_word(NULL, 0x410u) == 0u && mock_read_word(NULL, 0x414u) == 35u &&
+              memcmp(mock_mem + 0x400 + 384, "(PACK-ONE:TESTUSER)SEGMENT-D002-S01'", 36) == 0 &&
+              mock_mem[0x400 + 384 + 36] == 0xAA,
+          "old-format domain: the segment's name, (PACK-ONE:owner)SEGMENT-D002-S01'");
+    snprintf(dom.segment_owner, sizeof dom.segment_owner, "SYSTEM");
+    check(call_gasgm(&ctx, &dom) == MON_ERROR && ctx.halt_requested,
+          "old-format segment files of another user: stops by name");
     dom.old_format = 0;
+    snprintf(dom.name, sizeof dom.name, "G421");
     snprintf(dom.owner, sizeof dom.owner, "SYSTEM");
     check(call_gasgm(&ctx, &dom) == MON_ERROR && ctx.halt_requested,
           "a domain owned by another user: stops by name");
