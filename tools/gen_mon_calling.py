@@ -20,6 +20,9 @@ with the file and the field named, so a form is never guessed:
                 or form skip_on_nonzero (result: names one result, put in its register whatever
                 the answer; the call skips when it is not 0)
                 or form no_return (the call does not come back; no parameters, no results)
+                or form no_skip (back at P+1, the registers as they were; no results)
+  nd100 params: loc reg_addr, kind text, bytes: (a text at the word address in one register,
+                left byte first, ending after an apostrophe or at bytes:)
                 or form none (status_reg A, from result:;
                 error_status: the octal value status_reg gets when the call fails, measured)
   nd500 params: pass address with kind int32, descriptor (bytes:), text_descriptor_or_raw
@@ -122,6 +125,23 @@ def gen_fetch_nd100(call, S):
             lines.append(f"    a->{n} = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u)));")
         elif loc == "list" and kind == "text":
             pass  # after the count, below
+        elif loc == "reg_addr" and kind == "text":
+            need(len(p["regs"]) == 1 and "bytes" in p, w, f"nd100 {n}: reg_addr text takes one register and bytes:")
+            r, mx = REGS[p["regs"][0]], int(p["bytes"])
+            lines += [
+                f"    {{   /* {n}: bytes from the word address in {p['regs'][0]}, left byte first; at most {mx};",
+                f"         * the copy ends after an apostrophe (047B), which the work part reads as the end */",
+                f"        const uint16_t at = c->{r};",
+                f"        uint32_t i = 0;",
+                f"        while (i < {mx}u) {{",
+                f"            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));",
+                f"            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));",
+                f"            a->{n}[i++] = ch;",
+                f"            if (ch == 047u) break;",
+                f"        }}",
+                f"        a->{n}_len = i;",
+                f"    }}",
+            ]
         elif loc == "reg_addr" and kind == "buffer" and p.get("io") == "O":
             need(len(p["regs"]) == 1, w, f"nd100 {n}: reg_addr takes one register")
             # an output buffer: written by the return
@@ -174,6 +194,12 @@ def gen_return_nd100(call):
         need(not part["params"] and not part.get("result"), w, "nd100 no_return with parameters or results")
         return ["    (void)ctx; (void)a; (void)r;",
                 "    c->skip = 0;                           /* does not return: the work part stops the program */"]
+    if ret["form"] == "no_skip":
+        # back at P+1 with the registers as they were, measured (12B: probe MONP8); the call has
+        # no error return on the ND-100, so a result or an error code has nowhere to go
+        need(not part.get("result"), w, "nd100 no_skip with results")
+        return ["    (void)ctx; (void)a; (void)r;",
+                "    c->skip = 0;                           /* P+1, the registers as they were */"]
     if ret["form"] == "skip_on_nonzero":
         # one result in its register, success or not; the skip says whether it is not 0 (312B)
         res = [x for x in (part.get("result") or []) if x["name"] == ret.get("result")]

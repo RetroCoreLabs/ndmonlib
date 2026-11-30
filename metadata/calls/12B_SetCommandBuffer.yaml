@@ -208,3 +208,24 @@ emulation:
       note: 'MCTAB[12B] = SETOL. Note the README body contradicts its own correction header.'
     - doc: nd500x/docs/CAT500_UECOM_CSHARP_HANDOFF.md
       note: 'The [len][ptr] descriptor layout shared with 317B UECOM (the CAT-500 route).'
+calling:
+  nd100:
+    measured:
+      - what: 'A the address of the text (HELLO-THERE; 40 characters; an empty text): back at P+1 every time, A, D, T and X as they were (cases 01 to 03). The text was not read back: 1B on device 0 waits for the terminal.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONP8.MAC, SINTRAN III VSX/500 L on nd100x (tools/image/lane2-nd100.sh), docs/measurements/moncalls-nd100-262b-312b-2026-11-30.md'
+    available: true
+    params:
+      - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 256, source: {doc: manual, page: 365, example: mac, note: 'LDA (CMND; the text ends with an apostrophe. bytes 256 is the copy bound of the ndmonlib buffer, not a SINTRAN limit (the manual says up to 32 characters; what SINTRAN does with more is not measured)'}}
+    result: []
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'probe MONP8: P+1, registers unchanged; the manual MAC example shows no JMP ERROR'}
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block, ND-100 part only (A the address of the text; back at P+1, registers as they were), from
+      the manual's MAC example and probe MONP8. No ND-500 part yet - the descriptor or inline text question
+      (emulation.parameter_notes) is not settled by a measurement.
+    why: nd-lang docs/plan-monitor-calls.md M6 - ND-500-MON-J stops at 12B in nd100x shell mode

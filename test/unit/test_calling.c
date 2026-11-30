@@ -392,9 +392,36 @@ static void test_16B_errors(void)
     }
 }
 
+/* 12B on the ND-100: A = the word address of the text; back at P+1 with the registers as they
+ * were (nd-lang probe MONP8 cases 01 to 03). The text goes into the command buffer. */
+static void test_12B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 12B SetCommandBuffer ==\n");
+    nd100_put_text(03000, "HELLO-THERE'");
+    nd100_init(&c); c.a = 03000; c.t = 0123; c.x = 0456; c.d = 03777;
+    check(run_nd100(&ctx, &c, 012) == MON_SUCCESS && c.skip == 0 && c.a == 03000 && c.t == 0123
+              && c.x == 0456 && c.d == 03777,
+          "ND-100 12B: P+1, A, D, T, X as they were (MONP8 01)");
+    check(strcmp(mon_get_command_buffer(), "HELLO-THERE") == 0, "ND-100 12B: the text is in the command buffer");
+    nd100_mem[03000] = 023400;   /* an apostrophe, then 0: the empty text */
+    nd100_init(&c); c.a = 03000;
+    check(run_nd100(&ctx, &c, 012) == MON_SUCCESS && c.skip == 0 && strcmp(mon_get_command_buffer(), "") == 0,
+          "ND-100 12B with an empty text: P+1, the buffer empty (MONP8 03)");
+
+    /* ND-500: the [count][address] descriptor, as the handler read it before */
+    mock_init_ctx(&ctx);
+    memcpy(&mock_mem[0x400], "CC -> B'", 8);
+    mock_write_word(NULL, 0x300, 8u); mock_write_word(NULL, 0x304, 0x400u);
+    ctx.arg_count = 1; ctx.arg_addresses[0] = 0x300; ctx.mon_number = 012;
+    check(run_nd500(&ctx) == MON_SUCCESS && strcmp(mon_get_command_buffer(), "CC -> B") == 0,
+          "ND-500 12B through the descriptor: 'CC -> B', as before");
+}
+
 int main(void)
 {
     mon_init();
+    test_12B();
     test_2B();
     test_22B();
     test_162B();
