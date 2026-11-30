@@ -17,15 +17,14 @@
  * bytes waiting on the console in use (mon_console_count_input), the same count 313B
  * gives; a console that cannot show them makes the call refused by name (ndmonlib
  * BUGS.md M7: it used to count the queued console only, and gave 0 under nd500x with
- * bytes waiting on standard input). Only the own terminal (0 or 1) was measured; any
- * other device is refused by name.
+ * bytes waiting on standard input). The answers for other device numbers: see the
+ * handler (BUGS.md M18).
  */
 
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
-#include <stdio.h>
 
 MonResult mon_66B_InBufferSpace(MonContext* ctx) {
     if (ctx->arg_count < 1) {
@@ -34,13 +33,19 @@ MonResult mon_66B_InBufferSpace(MonContext* ctx) {
     }
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
     uint32_t device_no = mon_read_param_word(ctx, 0);
-    if (device_no > 1) {
-        static char why[96];
-        snprintf(why, sizeof why,
-                 "InBufferSpace (66B) on logical device %oB: only the own terminal is measured",
-                 device_no);
-        mon_request_halt(ctx, why);
-        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);
+    /* SINTRAN III, twice on two boots (nd-lang tests/moncall M66, BUGS.md M18): from a
+     * PLANC-500 program on the ND-5000, device 1 gave the count (0, nothing typed ahead);
+     * devices 0, 777B, the scratch file 100B and 101B (no file open) gave 240B Illegal
+     * device type; -1 (37777777777B) gave 174B Illegal parameter. Another terminal number
+     * was not measured; ndmonlib has only the own terminal and answers 240B for it
+     * (inference from 0 and 777B). From an ND-100 program every case skipped with 0 in A
+     * (the ND-100 path is not wired here yet, BUGS.md M18). */
+    if (device_no > 0177777u) {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);       /* 174B */
+        return MON_ERROR;
+    }
+    if (device_no != 1) {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);     /* 240B */
         return MON_ERROR;
     }
     size_t waiting = 0;

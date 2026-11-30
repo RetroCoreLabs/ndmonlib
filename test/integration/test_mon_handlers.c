@@ -901,6 +901,35 @@ static void test_m17_36B_307B_as_sintran(void) {
     }
 }
 
+/* M18: 66B InBufferSpace answers devices other than the own terminal as SINTRAN III does
+ * from a PLANC-500 program (nd-lang tests/moncall M66): 0, 777B, 100B, 101B give 240B,
+ * -1 gives 174B; nothing is written to a second argument on an error. */
+static MonResult call_m18_66B(MonContext* ctx, uint32_t dev) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, dev);
+    mock_write_word(NULL, 0x304, 0123456u);
+    ctx->arg_count = 2;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->mon_number = 066u;
+    return mon_dispatch(ctx);
+}
+
+static void test_m18_66B_as_sintran(void) {
+    MonContext ctx;
+    static const uint32_t devs[4] = {0u, 0777u, 0100u, 0101u};
+    int i;
+    printf("== M18: 66B as SINTRAN III ==\n");
+    for (i = 0; i < 4; i++) {
+        check(call_m18_66B(&ctx, devs[i]) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_DEVICE_TYPE &&
+                  !ctx.halt_requested && mock_read_word(NULL, 0x304) == 0123456u,
+              "66B devices 0, 777B, 100B, 101B: 240B, nothing written (M66 02-05)");
+    }
+    check(call_m18_66B(&ctx, 0xFFFFFFFFu) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER,
+          "66B device -1: 174B (M66 06)");
+}
+
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
  * USER-INDEXES.TXT in the root, as SINTRAN III gives the ones of the user file
  * (probe MC31: M8C, slot [013] -> 0 1 1 11); no list entry stops the call by name. */
@@ -1305,6 +1334,7 @@ int main(void) {
     test_callcommand_70B_create_file_M10();
     test_m15_43B_16B_71B_72B_as_sintran();
     test_m17_36B_307B_as_sintran();
+    test_m18_66B_as_sintran();
 
     teardown();
 
