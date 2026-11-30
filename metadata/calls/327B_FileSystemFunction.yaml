@@ -35,6 +35,15 @@ notes:
     Earlier note "Only function 1 is available on ND-100" reflects the J-version;
     functions 2-13 were added J->M and functions 2/3/4 are usable from ND-500
     programs (the FraTor ND-500 tools call function 3 via gate 0xF80000D7).
+- >-
+    Function 3 on the ND-500, measured under SINTRAN III VSX/500 L on nd100x with its
+    ND-5000 (nd-lang probe MC23, docs/measurements/moncalls-lane2-2026-11-30.md):
+    MONITOR_CALL(327B, 3, FileNo, Name(0:63)) for MC23:PLNC opened by user SYSTEM
+    wrote "(PACK-ONE:SYSTEM)MC23:PLNC;1'" - the FULL name (directory, user, name,
+    type, version) ended by an apostrophe - into the array, through the
+    [count:4][address:4] descriptor PLANC-500's #MON_P hands over. The CALLG order is
+    (FuncCode, FileNo, buffer). Until 2026-11-30 ndmonlib wrote only "NAME:TYPE" and a
+    0 byte over the descriptor itself. Not measured: a buffer shorter than the name.
 see_also:
 - OpenFile
 parameters:

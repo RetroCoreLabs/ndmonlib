@@ -21,6 +21,10 @@
 #include "ndmon/mon_log.h"
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_errors.h"
+#include "ndmon/mon_path.h"     /* SINTRAN_MAX_USER */
+#include "ndmon/mon_config.h"   /* mon_config_get_current_user */
+#include <stdio.h>
+#include <string.h>
 
 /* Shared GTYPR core, defined in mon_45B_GetTypeRing.c. */
 extern void mon_gtypr_fill(MonContext* ctx, int unit_idx, int typing_idx,
@@ -71,16 +75,54 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
             mon_set_error(ctx, MON_ERR_BAD_FILE_NUMBER);   /* 2B */
             return MON_ERROR;
         }
+        /* SINTRAN III gives the FULL name, written where the descriptor points and
+         * ended by an apostrophe. Measured under SINTRAN III VSX/500 L (nd100x with
+         * its ND-5000, nd-lang probe MC23, docs/measurements/moncalls-lane2-2026-11-30.md):
+         * a file opened as MC23:PLNC by user SYSTEM came back as
+         * "(PACK-ONE:SYSTEM)MC23:PLNC;1'" in a 64-byte BYTES array, through the
+         * [count:4][address:4] descriptor that PLANC-500's #MON_P hands over.
+         * This handler wrote "MC23:PLNC" and a 0 byte over the descriptor itself.
+         * The directory is PACK-ONE and the version 1, as in 256B FullFileName
+         * (host files have one directory level and one version); the user is the
+         * folder the host file lies in. The name is cut at the descriptor's count:
+         * what SINTRAN does with a buffer too short for the name was not measured. */
         char name[24];
         char ext[8];
-        char full[40];
+        char owner[SINTRAN_MAX_USER + 1];
+        char full[96];
         copy_sintran_field(e->object_entry.object_name, 16, name);
         int tn = copy_sintran_field(e->object_entry.type, 4, ext);
+        owner[0] = '\0';
+        {
+            const char* last = strrchr(e->host_path, '/');
+            if (last && last > e->host_path) {
+                const char* prev = last - 1;
+                while (prev > e->host_path && *prev != '/') prev--;
+                if (*prev == '/') prev++;
+                size_t n = (size_t)(last - prev);
+                if (n >= sizeof(owner)) n = sizeof(owner) - 1;
+                memcpy(owner, prev, n);
+                owner[n] = '\0';
+            }
+        }
+        if (!owner[0]) {
+            const char* cu = mon_config_get_current_user();
+            snprintf(owner, sizeof owner, "%s", cu ? cu : "SYSTEM");
+        }
         if (tn > 0)
-            snprintf(full, sizeof full, "%s:%s", name, ext);
+            snprintf(full, sizeof full, "(PACK-ONE:%s)%s:%s;1", owner, name, ext);
         else
-            snprintf(full, sizeof full, "%s", name);
-        if (ctx->arg_count > 2) mon_write_string(ctx, 2, full);
+            snprintf(full, sizeof full, "(PACK-ONE:%s)%s;1", owner, name);
+        if (ctx->arg_count > 2) {
+            uint32_t d = ctx->arg_addresses[2];
+            uint32_t count = ctx->read_word(ctx->cpu, d);
+            uint32_t at = ctx->read_word(ctx->cpu, d + 4u);
+            uint32_t len = (uint32_t)strlen(full);
+            for (uint32_t i = 0; i < len && i < count; i++) {
+                ctx->write_byte(ctx->cpu, at + i, (uint8_t)full[i]);
+            }
+            if (len < count) ctx->write_byte(ctx->cpu, at + len, 0x27);
+        }
         mon_log(MON_LOG_DEBUG, "MON 327B FSMTY fn 3 (get name): file=%u -> '%s'", u, full);
         mon_set_success(ctx);
         return MON_SUCCESS;

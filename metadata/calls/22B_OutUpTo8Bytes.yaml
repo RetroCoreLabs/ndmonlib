@@ -127,11 +127,17 @@ emulation:
   parameter_notes:
     - name: OutData
       note: >-
-        Taken as a RAW BYTE ADDRESS (arg_addresses[1]) and read byte by byte - NOT
-        as an ND-500 [Length][Pointer] descriptor and NOT as a 0x27-terminated
-        SINTRAN string. Contrast 32B OutMessage (descriptor) and 162B OutString
-        (descriptor in its 2-arg form). If a caller passes a descriptor here it will
-        print the descriptor bytes.
+        On the ND-500 the parameter is the address of a [count:4][address:4]
+        descriptor (the form PLANC-500's #MON_P hands a BYTES parameter over), and at
+        most min(count, 8) bytes are written, stopping at a 0 byte. Measured under
+        SINTRAN III VSX/500 L on nd100x with its ND-5000 (nd-lang probes MC22, MC24,
+        docs/measurements/moncalls-lane2-2026-11-30.md), device 1: BYTES(0:9)
+        'ABCDEFGH..' printed ABCDEFGH, BYTES(0:11) 'ABCDEFGHIJKL' printed ABCDEFGH,
+        BYTES(0:3) 'WXYZ' printed WXYZ. The earlier note here said the parameter was
+        a raw byte address; that was wrong, and ndmonlib printed nothing (the first
+        byte of the count is 0). ndmonlib reads the descriptor since 2026-11-30.
+        Not proven: that the 4 bytes after 'WXYZ' in memory were not 0 (the next
+        array, 'PQRSTUVW', is assumed to follow it directly).
       verified: true
     - name: DeviceNo
       note: '32-bit word. File numbers are rejected before anything is written.'
@@ -165,8 +171,8 @@ emulation:
 
   unverified:
     - >-
-      NO OBSERVED CALLER. No traced program (NC, CAT-500, ND linker) issues 22B; they
-      use 504B DVOUTS / 162B OUTST. Implemented but NOT proven end to end.
+      No traced ND program (NC, CAT-500, ND linker) issues 22B; they use 504B DVOUTS /
+      162B OUTST. The only measured callers are the nd-lang probes MC22 and MC24 above.
     - >-
       Error 124 (174B Illegal parameter) for the file-number case is a CHOICE, not a
       read value - the manual says file numbers are illegal but does not give the

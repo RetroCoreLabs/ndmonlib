@@ -176,9 +176,16 @@ emulation:
       verified: true
     - name: ReturnStatus
       note: >-
-        Only written when 4 or more CALLG args are present: 0 on success, 52 on the
-        file-number rejection. Not exercised by any observed caller.
-      verified: false
+        Comes back in W1. PLANC-500's #MON_P makes the 2-arg CALLG (device, the
+        descriptor with its count cut to NoOfBytes) and stores W1 into ReturnStatus
+        after the call. Measured under SINTRAN III VSX/500 L on nd100x with its
+        ND-5000 (nd-lang probe MC22, docs/measurements/power-and-moncalls-2026-11-29.md
+        section 4): MONITOR_CALL(162B, 1, msg, 5, st) printed ABCDE and st was 0.
+        ndmonlib left W1 alone, so st was the address of the call (F8000072H); it
+        sets W1 to 0 on success since 2026-11-30. With 4 or more CALLG args ndmonlib
+        also writes 0 (or 52 on the file-number rejection) into the 4th; that form
+        was not measured.
+      verified: true
 
   observed_calls:
     - caller: 'ND linker (linker-b01.dom), banner/prompt output'
@@ -197,7 +204,7 @@ emulation:
         base address. Commit fc3ac5b.
 
   return_contract:
-    success: 'K flag cleared; ReturnStatus = 0 if a 4th arg is present.'
+    success: 'K flag cleared; W1 = 0 (measured, SINTRAN III lane 2); ReturnStatus = 0 if a 4th CALLG arg is present.'
     errors:
       - code: 124
         octal: 174B
@@ -253,9 +260,10 @@ emulation:
         ExecutionInfo to get its logical device number instead."
       is: >-
         nd500x does NOT enforce this - it accepts device 1 and routes any
-        non-file device to the console. No observed caller passes 1, so the rule is
-        neither exercised nor disproven; the emulator is simply more permissive than
-        the manual. Recorded so nobody reads the permissiveness as a documented fact.
+        non-file device to the console. SINTRAN III VSX/500 L accepts device 1 too:
+        under nd100x with its ND-5000, MONITOR_CALL(162B, 1, msg, 5, st) from a
+        PLANC-500 program printed ABCDE on the program's own terminal with status 0
+        (nd-lang probe MC22). So the manual's rule does not hold for that call form.
       evidence: >-
         nd500x/src/libmon/handlers/mon_162B_OutString.c - only
         is_mass_storage_file() is rejected; there is no device == 1 check.

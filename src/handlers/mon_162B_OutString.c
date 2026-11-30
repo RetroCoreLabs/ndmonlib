@@ -139,6 +139,16 @@ MonResult mon_162B_OutString(MonContext* ctx) {
     /* Status output slot (only present in the extended arg form). */
     if (ctx->arg_count >= 4) mon_write_param_word(ctx, 3, 0);  /* 0 = success */
 
+    /* The status also comes back in W1. PLANC-500's #MON_P hands 162B the
+     * two-argument form (device, descriptor with the count cut to NoOfBytes) and
+     * stores W1 into the program's status parameter after the call. Measured under
+     * SINTRAN III VSX/500 L (nd100x with its ND-5000, probe MC22 of nd-lang,
+     * docs/measurements/power-and-moncalls-2026-11-29.md section 4):
+     * MONITOR_CALL(162B, dev, msg, 5, st) prints the first 5 bytes and st is 0.
+     * Left alone, W1 still held the address of the call (F8000072H) and that
+     * became st. */
+    if (ctx->set_i1) ctx->set_i1(ctx->cpu, 0);
+
     mon_log(MON_LOG_DEBUG, MON_ID_162B ": OUT: Wrote %u bytes to device %o", written, device_no);
 
     mon_set_success(ctx);

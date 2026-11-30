@@ -131,16 +131,23 @@ emulation:
   parameter_notes:
     - name: NoInBuffer
       note: >-
-        Returned THREE ways, and all three matter: in W1 (which is what the ND linker
-        actually reads), and written to CALLG arg 1 as a 32-bit word. The linker uses
-        the 2-arg form IBRISZ(device = 1, &NoInBuffer).
+        Returned in W1 (which is what the ND linker reads). The 2-arg ND-500 form is
+        CALLG InBufferState, 2, DeviceNumber, NoUntilBreak (the manual's ASSEMBLY-500
+        example) - CALLG arg 1 is NoUntilBreak, NOT NoInBuffer. PLANC-500's #MON_P
+        hands over (device, the program's third parameter) and stores W1 into the
+        second. Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000
+        (nd-lang probe MC23, docs/measurements/moncalls-lane2-2026-11-30.md): with
+        "QW" typed ahead, MONITOR_CALL(313B, 1, n1, n2) gave n1 = 2, n2 = 1. The
+        earlier note here said NoInBuffer was written to CALLG arg 1 and the linker's
+        2-arg form was IBRISZ(1, &NoInBuffer); that was wrong (ndmonlib wrote
+        NoInBuffer where the program's NoUntilBreak is), fixed in ndmonlib 2026-11-30.
       verified: true
     - name: NoUntilBreak
       note: >-
-        Only written in the 3-arg form. nd500x returns the SAME value as NoInBuffer,
-        reasoning that its queued input is line-oriented and CR-terminated, so a break
-        is present whenever there is any input. That equality is a MODEL, not a carved
-        behaviour.
+        CALLG arg 1 in the 2-arg form (see NoInBuffer). SINTRAN III gave 1 for "QW"
+        with no carriage return; ndmonlib counts up to and including the first CR and
+        gives 0, so the break rule differs (ndmonlib docs/BUGS.md M1). Which characters
+        SINTRAN counts as break characters for the program's terminal is not known.
       verified: false
 
   observed_calls:
@@ -200,9 +207,8 @@ emulation:
       "the terminal input ring". It does not reject file numbers, which the carve
       says are not valid here.
     - >-
-      NoUntilBreak == NoInBuffer is a modelling shortcut. The real call is BRKMAX-
-      limited and returns 0 when there is no break; nd500x never returns a distinct
-      value.
+      ndmonlib's break count (through the first CR, 0 without one) does not match
+      SINTRAN III's 1 for "QW" (ndmonlib docs/BUGS.md M1).
 
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'

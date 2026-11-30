@@ -31,15 +31,25 @@ MonResult mon_313B_InBufferState(MonContext* ctx) {
 
     uint32_t remaining = (uint32_t)mon_get_console_input_remaining();
 
-    /* arg1 = NoInBuffer (always present for the 2- and 3-arg forms) */
-    if (ctx->arg_count >= 2) {
-        mon_write_param_word(ctx, 1, remaining);
+    /* The 2-arg form is (DeviceNumber, NoUntilBreak) and NoInBuffer comes back in
+     * W1: the manual's ASSEMBLY-500 example is "CALLG InBufferState, 2,
+     * DeviceNumber, NoUntilBreak" then "W1 := NoOfBytes", and PLANC-500's #MON_P
+     * hands over (device, the program's third parameter) and stores W1 into the
+     * second. Measured under SINTRAN III VSX/500 L (nd100x with its ND-5000, nd-lang
+     * probe MC23, docs/measurements/moncalls-lane2-2026-11-30.md): with "QW" typed
+     * ahead, MONITOR_CALL(313B, 1, n1, n2) gave n1 = 2 and n2 = 1. This handler
+     * wrote NoInBuffer into arg1, so the program's NoUntilBreak got NoInBuffer.
+     * NoUntilBreak per the manual (ND-860228 lines 14054-14056): "Number of bytes
+     * before break (zero if no break character in the buffer)". SINTRAN's 1 for
+     * "QW" (no carriage return) does not fit our break rule (0 until a CR); that
+     * difference is BUGS.md M1 of this repository. */
+    if (ctx->arg_count == 2) {
+        mon_write_param_word(ctx, 1, (uint32_t)mon_get_console_input_until_break());
     }
-    /* arg2 = NoUntilBreak (3-arg form). Per the carved manual contract
-     * (ND-860228 lines 14054-14056): "Number of bytes before break (zero if no
-     * break character in the buffer)." NOT the same as NoInBuffer - a buffer
-     * with no CR yet must report 0. */
+    /* A 3-arg CALLG (DeviceNumber, NoInBuffer, NoUntilBreak) is not in the manual's
+     * ND-500 example and was not measured; it keeps the order of the parameter list. */
     if (ctx->arg_count >= 3) {
+        mon_write_param_word(ctx, 1, remaining);
         mon_write_param_word(ctx, 2, (uint32_t)mon_get_console_input_until_break());
     }
 

@@ -302,6 +302,172 @@ static void test_outbt_to_device_5(void) {
           "reserved: the message names the device");
 }
 
+/* ---------------------------------------------------------------------------
+ * Terminal output calls, against SINTRAN III.
+ *
+ * The expected results are what SINTRAN III VSX/500 L printed under nd100x with
+ * its ND-5000 (nd-lang probe MC22, docs/measurements/power-and-moncalls-2026-11-29.md
+ * section 4). PLANC-500's #MON_P hands a BYTES parameter over as the address of a
+ * descriptor [count:4][address:4]; for 162B it cuts the count to NoOfBytes and
+ * stores W1 into the status parameter after the call.
+ * ------------------------------------------------------------------------- */
+
+static char out_text[64];
+static size_t out_len;
+static void capture_char(void* c, int ch) {
+    (void)c;
+    if (out_len + 1 < sizeof(out_text)) { out_text[out_len++] = (char)ch; out_text[out_len] = '\0'; }
+}
+static ConsoleIO capture_console = { NULL, capture_char, NULL, NULL, NULL, NULL, NULL };
+
+static uint32_t last_i1;
+static void mock_set_i1(void* cpu, uint32_t v) { (void)cpu; last_i1 = v; }
+
+/* Lay the program's frame down: device 1 at 0x300, the descriptor at 0x310 with
+ * `count` bytes at 0x400 (the text, and what follows it in memory). */
+static MonResult call_out_text(MonContext* ctx, uint32_t mon, const char* mem, uint32_t count) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    memcpy(&mock_mem[0x400], mem, strlen(mem));
+    mock_write_word(NULL, 0x300, 1u);
+    mock_write_word(NULL, 0x310, count);
+    mock_write_word(NULL, 0x314, 0x400u);
+    ctx->set_i1 = mock_set_i1;
+    last_i1 = 0xF8000072u;              /* what W1 held: the address of the call */
+    ctx->arg_count = 2;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x310;
+    ctx->mon_number = mon;
+    out_len = 0; out_text[0] = '\0';
+    mon_file_table_set_console(&capture_console);
+    MonResult r = mon_dispatch(ctx);
+    mon_file_table_set_console(NULL);
+    return r;
+}
+
+static void test_outstring_162B_as_sintran(void) {
+    MonContext ctx;
+    printf("== 162B OutString: (1, msg cut to 5 bytes) ==\n");
+    check(call_out_text(&ctx, 114u, "ABCDEFGHIJ", 5u) == MON_SUCCESS && ctx.error_flag == 0,
+          "the call succeeds");
+    check(strcmp(out_text, "ABCDE") == 0, "it prints ABCDE, as SINTRAN III did");
+    check(last_i1 == 0u, "W1 is 0, so #MON_P stores status 0, as SINTRAN III did");
+}
+
+static void test_out8_22B_24B_as_sintran(void) {
+    MonContext ctx;
+    printf("== 22B OutUpTo8Bytes and 24B Out8Bytes: the text through the descriptor ==\n");
+    check(call_out_text(&ctx, 18u, "ABCDEFGHIJKL", 12u) == MON_SUCCESS, "22B on 12 bytes succeeds");
+    check(strcmp(out_text, "ABCDEFGH") == 0, "22B prints ABCDEFGH of 12 bytes, as SINTRAN III did");
+    check(call_out_text(&ctx, 20u, "ABCDEFGHIJKL", 12u) == MON_SUCCESS, "24B on 12 bytes succeeds");
+    check(strcmp(out_text, "ABCDEFGH") == 0, "24B prints ABCDEFGH of 12 bytes, as SINTRAN III did");
+    check(call_out_text(&ctx, 18u, "WXYZPQRSTUVW", 4u) == MON_SUCCESS, "22B on 4 bytes succeeds");
+    check(strcmp(out_text, "WXYZ") == 0, "22B prints WXYZ of a 4-byte array, as SINTRAN III did");
+    check(call_out_text(&ctx, 20u, "WXYZPQRSTUVW", 4u) == MON_SUCCESS, "24B on 4 bytes succeeds");
+    check(out_len == 4 && strcmp(out_text, "WXYZ") == 0, "24B prints WXYZ of a 4-byte array, as SINTRAN III did");
+}
+
+/* 122B ReserveResource as #MON_P makes it: (device, IOFlag, WaitFlag), status in W1.
+ * SINTRAN III with WaitFlag 1 (probe MC24): own terminal 0; device 511 (no device) -1;
+ * K set in neither case. */
+static MonResult call_resrv(MonContext* ctx, uint32_t dev, uint32_t io, uint32_t wait) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, dev);
+    mock_write_word(NULL, 0x304, io);
+    mock_write_word(NULL, 0x308, wait);
+    ctx->set_i1 = mock_set_i1;
+    last_i1 = 0xF8000052u;
+    ctx->arg_count = 3;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x308;
+    ctx->mon_number = 82u;                      /* 122B */
+    return mon_dispatch(ctx);
+}
+
+static void test_reserve_122B_as_sintran(void) {
+    MonContext ctx;
+    printf("== 122B ReserveResource: status in W1 ==\n");
+    check(call_resrv(&ctx, 1u, 1u, 1u) == MON_SUCCESS && ctx.error_flag == 0, "own terminal: no error");
+    check(last_i1 == 0u, "own terminal: status 0, as SINTRAN III gave");
+    /* A device that cannot be reserved: SINTRAN III answered so for the line printer
+     * (5) and for 511 (no such device). This library knows no device list, so 511 is
+     * reserved here (BUGS.md M2); the test holds the device busy instead. */
+    check(mon_reserve_device(6u, 1u, false) >= 0, "device 6 output part is taken first");
+    check(call_resrv(&ctx, 6u, 1u, 1u) == MON_SUCCESS && ctx.error_flag == 0,
+          "busy device: no error return (K clear), as SINTRAN III gave");
+    check(last_i1 == 0xFFFFFFFFu, "busy device: status -1, as SINTRAN III gave");
+    mon_release_device(6u, 1u);
+    mon_release_device(1u, 1u);
+}
+
+/* 313B InBufferState, the 2-arg form #MON_P makes: (device, NoUntilBreak), with
+ * NoInBuffer in W1. SINTRAN III: "QW" typed ahead gave NoInBuffer 2 in W1 (probe
+ * MC23). The break count itself follows this library's rule (through the first CR);
+ * SINTRAN gave 1 for "QW", which is BUGS.md M1. */
+static int32_t w1_313;
+static void mock_w1_313(void* cpu, int32_t v) { (void)cpu; w1_313 = v; }
+
+static void test_inbufferstate_313B_slots(void) {
+    MonContext ctx;
+    printf("== 313B InBufferState: (1, NoUntilBreak), NoInBuffer in W1 ==\n");
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, 1u);
+    mock_write_word(NULL, 0x304, 0xFFFFFFFAu);   /* -6, as the probe set it */
+    ctx.set_error_code = mock_w1_313;
+    w1_313 = -5;
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.mon_number = 203u;                      /* 313B */
+    mon_queue_console_input("AB\rC");
+    check(mon_dispatch(&ctx) == MON_SUCCESS, "the call succeeds");
+    check(w1_313 == 4, "W1 is NoInBuffer, 4");
+    check(mock_read_word(NULL, 0x304) == 3u, "the second CALLG slot is NoUntilBreak, 3 (not NoInBuffer)");
+    mon_queue_console_input("");
+}
+
+/* 327B function 3: the full name through the descriptor, ended by an apostrophe.
+ * SINTRAN III: "(PACK-ONE:SYSTEM)MC23:PLNC;1'" for MC23:PLNC of user SYSTEM (probe MC23). */
+static void test_fsmty_327B_fn3_full_name(void) {
+    MonContext ctx;
+    uint32_t fno;
+    char path[1024];
+    FILE* f;
+    const char* want = "(PACK-ONE:TESTUSER)NAMED:DATA;1'";
+    printf("== 327B FileSystemFunction 3: full name of an open file ==\n");
+    host_path_of(path, sizeof(path), "NAMED.DATA");
+    f = fopen(path, "wb");
+    if (!f) { check(0, "the test file can be made"); return; }
+    fputs("X", f);
+    fclose(f);
+    if (call_open(&ctx, 0, ACCESS_SEQ_READ, "NAMED", "DATA") != MON_SUCCESS) {
+        check(0, "the file opens");
+        unlink(path);
+        return;
+    }
+    fno = mock_read_word(NULL, 0x100);
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 3u);
+    mock_write_word(NULL, 0x304, fno);
+    mock_write_word(NULL, 0x308, 64u);          /* descriptor: count */
+    mock_write_word(NULL, 0x30C, 0x600u);       /* descriptor: address */
+    memset(&mock_mem[0x600], ' ', 64);
+    ctx.arg_count = 3;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.arg_addresses[2] = 0x308;
+    ctx.mon_number = 215u;                      /* 327B */
+    check(mon_dispatch(&ctx) == MON_SUCCESS, "the call succeeds");
+    check(memcmp(&mock_mem[0x600], want, strlen(want)) == 0, "the full name lies where the descriptor points");
+    check(mock_read_word(NULL, 0x308) == 64u && mock_read_word(NULL, 0x30C) == 0x600u,
+          "the descriptor itself is not written over");
+    mon_file_close((int)fno);
+    unlink(path);
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -312,6 +478,11 @@ int main(void) {
     test_outbt_writes_survive_close_truncation();
     test_inbt_past_the_end_reports_003B();
     test_outbt_to_device_5();
+    test_outstring_162B_as_sintran();
+    test_out8_22B_24B_as_sintran();
+    test_reserve_122B_as_sintran();
+    test_inbufferstate_313B_slots();
+    test_fsmty_327B_fn3_full_name();
 
     teardown();
 

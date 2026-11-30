@@ -33,7 +33,19 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
 
     /* Read parameters */
     uint32_t device_no = mon_read_param_word(ctx, 0);
-    uint32_t data_addr = ctx->arg_addresses[1];
+    /* OutData is the address of a descriptor [count:4][address:4], as PLANC-500's
+     * #MON_P hands a BYTES parameter over, and min(count, 8) bytes are written.
+     * Measured under SINTRAN III VSX/500 L (nd100x with its ND-5000, nd-lang probes
+     * MC22 and MC24, docs/measurements/moncalls-lane2-2026-11-30.md), device 1:
+     * BYTES(0:9) 'ABCDEFGH..' prints ABCDEFGH; BYTES(0:11) 'ABCDEFGHIJKL' prints
+     * ABCDEFGH; BYTES(0:3) 'WXYZ' (followed in memory by 'PQRSTUVW') prints WXYZ.
+     * This handler printed the 8 bytes of the descriptor itself (the count and the
+     * address). The file-number path below uses the same bytes; a file was not
+     * measured. */
+    uint32_t desc = ctx->arg_addresses[1];
+    uint32_t count = ctx->read_word(ctx->cpu, desc);
+    uint32_t data_addr = ctx->read_word(ctx->cpu, desc + 4u);
+    uint32_t n = count < 8u ? count : 8u;
 
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
 
@@ -45,8 +57,8 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
         /* Character device or terminal: use console I/O */
         ConsoleIO* console = mon_file_table_get_console();
 
-        /* Output all 8 bytes */
-        for (int i = 0; i < 8; i++) {
+        /* Output min(count, 8) bytes */
+        for (uint32_t i = 0; i < n; i++) {
             uint8_t b = ctx->read_byte(ctx->cpu, data_addr + i);
             if (console && console->write_char) {
                 console->write_char(console->context, b);
@@ -59,7 +71,7 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
             fflush(stdout);
         }
 
-        mon_log(MON_LOG_DEBUG, MON_ID_24B ": OUT: Wrote 8 bytes to device %o", device_no);
+        mon_log(MON_LOG_DEBUG, MON_ID_24B ": OUT: Wrote %u bytes to device %o", n, device_no);
     }
     else if (is_mass_storage_file(device_no)) {
         /* Mass storage file: write to open file table */
@@ -79,20 +91,20 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
 
         if (entry->host_file) {
             uint8_t buffer[8];
-            for (int i = 0; i < 8; i++) {
+            for (uint32_t i = 0; i < n; i++) {
                 buffer[i] = ctx->read_byte(ctx->cpu, data_addr + i);
             }
 
-            size_t written = fwrite(buffer, 1, 8, entry->host_file);
-            if (written != 8) {
+            size_t written = fwrite(buffer, 1, n, entry->host_file);
+            if (written != n) {
                 mon_log(MON_LOG_WARN, MON_ID_24B ": Write error on file %o", device_no);
                 mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
                 return MON_ERROR;
             }
             fflush(entry->host_file);
-            entry->current_position += 8;
+            entry->current_position += n;
             mon_file_note_write(entry);
-            mon_log(MON_LOG_DEBUG, MON_ID_24B ": OUT: Wrote 8 bytes to file %o, pos=%o",
+            mon_log(MON_LOG_DEBUG, MON_ID_24B ": OUT: Wrote %u bytes to file %o, pos=%o", n,
                     device_no, entry->current_position);
         } else {
             mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */

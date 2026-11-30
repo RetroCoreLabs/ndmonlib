@@ -126,12 +126,20 @@ emulation:
   parameter_notes:
     - name: OutData
       note: >-
-        Taken as a RAW BYTE ADDRESS (arg_addresses[1]) and read byte by byte - not a
-        descriptor and not a 0x27-terminated string. Same convention as 22B.
+        On the ND-500 the parameter is the address of a [count:4][address:4]
+        descriptor (the form PLANC-500's #MON_P hands a BYTES parameter over), and
+        min(count, 8) bytes are written. Measured under SINTRAN III VSX/500 L on
+        nd100x with its ND-5000 (nd-lang probes MC22, MC24,
+        docs/measurements/moncalls-lane2-2026-11-30.md), device 1: BYTES(0:9)
+        'ABCDEFGH..' printed ABCDEFGH, BYTES(0:11) 'ABCDEFGHIJKL' printed ABCDEFGH,
+        BYTES(0:3) 'WXYZ' printed WXYZ. The earlier note here said the parameter was
+        a raw byte address; that was wrong, and ndmonlib printed the descriptor's own
+        8 bytes. ndmonlib reads the descriptor since 2026-11-30. Not proven: that
+        nothing invisible (0 bytes) followed WXYZ on the terminal.
       verified: true
 
   return_contract:
-    success: 'K flag cleared; exactly 8 bytes written.'
+    success: 'K flag cleared; min(descriptor count, 8) bytes written.'
     errors:
       - code: 24
         octal: 030B
@@ -148,15 +156,19 @@ emulation:
 
   verified:
     - claim: >-
-        ALL 8 BYTES are written, including embedded 0 bytes. This is the ONLY
-        difference from 22B OutUpTo8Bytes, which stops at the first 0.
-      evidence: 'mon_24B_Out8Bytes.c - unconditional loop over i < 8, no zero test.'
+        At most 8 bytes are written, and fewer when the array is shorter (count 4
+        gave WXYZ). Embedded 0 bytes are not tested by ndmonlib (no zero test), unlike
+        22B OutUpTo8Bytes.
+      evidence: 'nd-lang probes MC22, MC24 under SINTRAN III (lane 2); mon_24B_Out8Bytes.c.'
 
   unverified:
     - >-
-      NO OBSERVED CALLER. No traced program issues 24B; they use 504B DVOUTS, exactly
-      as the manual advises ("On the ND-500, you are advised to use the faster
-      OutputString"). Implemented but NOT proven end to end.
+      No traced ND program issues 24B; they use 504B DVOUTS, as the manual advises
+      ("On the ND-500, you are advised to use the faster OutputString"). The only
+      measured callers are the nd-lang probes MC22 and MC24.
+    - >-
+      Whether 24B writes a 0 byte inside the 8 was not measured (a 0 does not show on
+      the terminal).
     - >-
       nd500x ALSO accepts file numbers here and writes 8 bytes to the open file. The
       manual describes 24B as writing "to a character device, e.g. a terminal" and

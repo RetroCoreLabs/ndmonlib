@@ -53,6 +53,28 @@ MonResult mon_122B_ReserveResource(MonContext* ctx) {
         mon_log(MON_LOG_DEBUG, MON_ID_122B ": Status=%d written to output parameter", result);
     }
 
+    /* The status comes back in W1; PLANC-500's #MON_P hands over the first three
+     * parameters and stores W1 into the fourth. Measured under SINTRAN III VSX/500 L
+     * (nd100x with its ND-5000, nd-lang probe MC24,
+     * docs/measurements/moncalls-lane2-2026-11-30.md), WaitFlag 1 every time:
+     * own terminal (1) output and input part: status 0; the line printer (5) and a
+     * device number with no device (511): status -1. None of the four set K (the
+     * program's ON ROUTINEERROR was not taken). This handler left W1 alone, so the
+     * status was whatever W1 held, and it set K for a device it could not reserve.
+     * With WaitFlag 0 (wait while busy) nothing was measured: the error return
+     * below is kept for that case. */
+    /* -1 is "busy or no such device"; -52 (an IOFlag other than 0 and 1) was not
+     * measured and stays the error return. */
+    if (result >= 0 || (result == -1 && wait_flag != 0)) {
+        if (ctx->set_i1) ctx->set_i1(ctx->cpu, result >= 0 ? 0u : (uint32_t)-1);
+    }
+    if (result == -1 && wait_flag != 0) {
+        mon_log(MON_LOG_INFO, MON_ID_122B ": Device %o (%s) not available, status -1",
+                device_no, io_flag == 0 ? "input" : "output");
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+
     if (result < 0) {
         mon_log(MON_LOG_INFO, MON_ID_122B ": Device %o (%s) reservation failed",
                 device_no, io_flag == 0 ? "input" : "output");
