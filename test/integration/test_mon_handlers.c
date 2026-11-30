@@ -954,6 +954,148 @@ static void test_devicefunction_144B_fsmty_327B_100B_M8(void) {
           "100B from the ND-500: 1013B");
 }
 
+
+/* 144B function 0 on an open disk file, as SINTRAN III gave it to PLANC-500 (probes MC33,
+ * MC34, MC35, lane 2): a byte count in DeviceParam1, DeviceParam2 an output that gets it,
+ * the byte pointer moved on by a good read; 1005B for an odd count, 126B on a sequential
+ * open, 3B at the end, 22B past the end with the bytes there written. */
+static MonResult call_144B_read(MonContext* ctx, uint32_t fno, uint32_t p1, uint32_t p2) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x300, 0u);
+    mock_write_word(NULL, 0x308, fno);
+    mock_write_word(NULL, 0x30C, p1);
+    mock_write_word(NULL, 0x310, p2);
+    ctx->arg_count = 5;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x800;
+    ctx->arg_addresses[2] = 0x308;
+    ctx->arg_addresses[3] = 0x30C;
+    ctx->arg_addresses[4] = 0x310;
+    ctx->mon_number = 100u;                     /* 144B */
+    return mon_dispatch(ctx);
+}
+
+static void call_74B(MonContext* ctx, uint32_t fno, uint32_t bp) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x320, fno);
+    mock_write_word(NULL, 0x324, bp);
+    ctx->arg_count = 2;
+    ctx->arg_addresses[0] = 0x320;
+    ctx->arg_addresses[1] = 0x324;
+    ctx->mon_number = 60u;                      /* 74B */
+    (void)mon_dispatch(ctx);
+}
+
+static uint8_t m8d_byte(int k) { return (uint8_t)((k * 7 + k / 256) & 0xFF); }
+
+static void test_devicefunction_144B_read_M8(void) {
+    MonContext ctx;
+    uint32_t fno;
+    char path[1024];
+    FILE* f;
+    int k;
+    int same;
+    printf("== M8: 144B function 0 on an open disk file, as SINTRAN III ==\n");
+    host_path_of(path, sizeof(path), "M8D.DATA");
+    f = fopen(path, "wb");
+    if (!f) { check(0, "the test file can be made"); return; }
+    for (k = 0; k < 8192; k++) fputc(m8d_byte(k), f);
+    fclose(f);
+
+    if (call_open(&ctx, 0, ACCESS_RAND_READ, "M8D", "DATA") != MON_SUCCESS) {
+        check(0, "the file opens with access 3");
+        unlink(path);
+        return;
+    }
+    fno = mock_read_word(NULL, 0x100);
+    call_74B(&ctx, fno, 0u);
+
+    memset(&mock_mem[0x800], 35, 64);
+    check(call_144B_read(&ctx, fno, 5u, 99u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_BYTECOUNT,
+          "144B 5 bytes: 1005B");
+    check(mock_read_word(NULL, 0x310) == 99u && mock_mem[0x800] == 35,
+          "144B 5 bytes: DeviceParam2 and the buffer left alone");
+
+    check(call_144B_read(&ctx, fno, 6u, 0u) == MON_SUCCESS, "144B 6 bytes: success");
+    same = 1;
+    for (k = 0; k < 6; k++) same &= mock_mem[0x800 + k] == m8d_byte(k);
+    check(same && mock_mem[0x806] == 35, "144B 6 bytes: bytes 0-5, byte 6 of the buffer left");
+    check(mock_read_word(NULL, 0x310) == 6u, "144B: DeviceParam2 gets the byte count");
+
+    memset(&mock_mem[0x800], 35, 64);
+    check(call_144B_read(&ctx, fno, 6u, 0u) == MON_SUCCESS, "144B 6 more bytes: success");
+    same = 1;
+    for (k = 0; k < 6; k++) same &= mock_mem[0x800 + k] == m8d_byte(6 + k);
+    check(same, "144B: the byte pointer moved on, bytes 6-11");
+
+    call_74B(&ctx, fno, 8180u);
+    memset(&mock_mem[0x800], 35, 128);
+    check(call_144B_read(&ctx, fno, 100u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_NO_SUCH_PAGE,
+          "144B 100 bytes from 8180 of 8192: 22B");
+    same = 1;
+    for (k = 0; k < 12; k++) same &= mock_mem[0x800 + k] == m8d_byte(8180 + k);
+    check(same && mock_mem[0x800 + 12] == 35 && mock_read_word(NULL, 0x310) == 100u,
+          "144B past the end: the 12 bytes there written, DeviceParam2 100");
+    memset(&mock_mem[0x800], 35, 64);
+    check(call_144B_read(&ctx, fno, 10u, 0u) == MON_SUCCESS, "144B 10 bytes after it: success");
+    check(mock_mem[0x800] == m8d_byte(8180), "144B past the end: the byte pointer stayed");
+
+    call_74B(&ctx, fno, 8192u);
+    memset(&mock_mem[0x800], 35, 64);
+    check(call_144B_read(&ctx, fno, 10u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_END_OF_FILE,
+          "144B at the end: 3B");
+    check(mock_mem[0x800] == 35 && mock_read_word(NULL, 0x310) == 10u,
+          "144B at the end: nothing written, DeviceParam2 10");
+
+    check(call_144B_read(&ctx, fno, 0u, 0u) == MON_ERROR && (ctx.halt_requested || ctx.break_requested),
+          "144B 0 bytes: stopped by name (not measured)");
+    mon_file_close((int)fno);
+
+    if (call_open(&ctx, 0, ACCESS_SEQ_READ, "M8D", "DATA") != MON_SUCCESS) {
+        check(0, "the file opens with access 1");
+        unlink(path);
+        return;
+    }
+    fno = mock_read_word(NULL, 0x100);
+    memset(&mock_mem[0x800], 35, 64);
+    check(call_144B_read(&ctx, fno, 6u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_RAND_READ,
+          "144B on access 1: 126B");
+    check(mock_mem[0x800] == 35 && mock_read_word(NULL, 0x310) == 6u,
+          "144B on access 1: nothing written, DeviceParam2 6");
+    mon_file_close((int)fno);
+
+    if (call_open(&ctx, 0, ACCESS_SEQ_RDWR, "M8D", "DATA") == MON_SUCCESS) {
+        fno = mock_read_word(NULL, 0x100);
+        (void)call_144B_read(&ctx, fno, 6u, 0u);
+        check(ctx.halt_requested || ctx.break_requested, "144B on access 4: stopped by name");
+        mon_file_close((int)fno);
+    }
+    unlink(path);
+}
+
+
+/* 320B UELogin: one parameter holding 36 gives 153B and leaves it, as SINTRAN III did for a
+ * direct CALLG from the ND-500 (probe MC36); another value stops by name. */
+static void test_uelogin_320B_M8(void) {
+    MonContext ctx;
+    printf("== M8: 320B UELogin, as SINTRAN III ==\n");
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 36u);
+    ctx.arg_count = 1;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.mon_number = 208u;                      /* 320B */
+    check(mon_dispatch(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_ADDRESS,
+          "320B with 36: 153B");
+    check(mock_read_word(NULL, 0x300) == 36u, "320B: the parameter left as it was");
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 5u);
+    ctx.arg_count = 1;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.mon_number = 208u;
+    (void)mon_dispatch(&ctx);
+    check(ctx.halt_requested || ctx.break_requested, "320B with 5: stopped by name");
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -981,6 +1123,8 @@ int main(void) {
     test_fsmty_327B_fn3_full_name();
     test_executioninfo_143B_user_index_M8();
     test_devicefunction_144B_fsmty_327B_100B_M8();
+    test_devicefunction_144B_read_M8();
+    test_uelogin_320B_M8();
 
     teardown();
 

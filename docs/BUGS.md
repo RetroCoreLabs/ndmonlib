@@ -96,12 +96,6 @@ piped in, a probe now sees 16 waiting (the ten bytes, CR, and the script's `EXIT
 
 Still open:
 
-- 144B function 0 on a disk file: this library reads the file into the buffer, as before,
-  which the ND Linker needs (with 174B it stops: protect violation, ND LINKER abortion, under
-  nd500x). From PLANC-500 through #MON_P the same function and parameters on a disk file gave
-  174B under SINTRAN III (MC31), and so did functions 1, 13B and 20B. What differs between
-  #MON_P's call and the linker's is not known, so the read is not settled. Settling it needs
-  the linker's own call traced under SINTRAN III.
 - How big SINTRAN III's terminal input buffer is was not measured: here the count stops at
   4096 bytes on standard input.
 - A pipe or a file counts all the bytes there now, also the next lines of a script. What
@@ -123,17 +117,23 @@ the ND tools really call). What the library does now:
 - 144B DeviceFunction: every function but 0 stops by name; they gave success without
   doing anything. No traced program calls one: the ND tools call only function 0, on
   DDBTABLES-G06:VTM (LINKER-B01, LED, CONVERT-DOM).
+- 144B function 0 on an open disk file, as SINTRAN III (probes MC33 to MC35, nd-lang
+  `docs/measurements/moncalls-m9-2026-11-30.md`): DeviceParam1 bytes from the byte pointer,
+  DeviceParam2 an output that gets DeviceParam1, the pointer moved on; 1005B for an odd count,
+  126B on access 0 and 1, 3B at the end, 22B past the end with the bytes there written. The
+  linker opens with access 3 and sets the pointer with 74B first; MC31 had used access 0.
+  Access 4 to 9, a count of 0 and a device that is not an open file stop by name.
 - 327B FileSystemFunction: function 1 success on an open disk file, function 2 133B on the
   terminal, function 3 as before (MC23); function 2 on a disk file, function 4 and functions 5 to
   13B stop by name. They gave success without doing anything.
 - 100B StartRTProgram: 1013B from the ND-500, as SINTRAN III (MC31). It was a stub.
-- 320B UELogin: registered not implemented. It was a success stub registered validated.
+- 320B UELogin: one parameter holding 36 gives 153B, as SINTRAN III for a direct CALLG
+  without #MON_P (probe MC36); any other form stops by name. It was a success stub.
 
 Still open:
 
-- 320B was not measured: PLANC-500's #MON_P answers -2 for it before SINTRAN is reached (MC31),
-  and no traced tool run made the call. Measuring it needs a program that makes the call
-  without #MON_P (ND-500 assembly or a CALLG from another language).
+- 144B: why MC31 got 174B and not 126B on an access-0 file (it passed literal constants as
+  DeviceParam1 and DeviceParam2) was not measured.
 - 327B function 2 on a disk file: SINTRAN III gave no error return, and the parameter passed
   through #MON_P was not changed. Where the block size goes is not known.
 - 327B function 4: five parameters gave 1015B; the form SINTRAN III takes was not found.

@@ -67,6 +67,9 @@
 /* --- Parameters --------------------------------------------------------- */
 #define MON_ERR_MISSING_PARAMETER    111    /* 157B Missing parameter */
 #define MON_ERR_ILLEGAL_PARAMETER    124    /* 174B Illegal parameter */
+#define MON_ERR_ODD_BYTECOUNT        517    /* 1005B ODD BYTECOUNT (ND-60.136.04A ND-500 Loader
+                                             * Monitor, its error table); 144B function 0 with
+                                             * an odd byte count gave it (probe MC34) */
 #define MON_ERR_ND500_ILLEGAL_MON_CALL 523  /* 1013B Illegal monitor call number (ND-500 only) */
 
 #endif /* MON_ERRORS_H */

@@ -2418,10 +2418,10 @@ void mon_register_all_handlers(void) {
         "320B",       /* Octal string */
         "UELOG",    /* Short name */
         "UELogin",          /* Long name */
-        "User Environment login. Non-load-bearing in the ND-500 tools (callers discard the result); benign success stub.",
-        "[I] Param (INTEGER): single word, meaning UNVERIFIED (result discarded by callers).",
+        "User Environment login. From the ND-500 with one parameter holding 36, SINTRAN III gives 153B (probe MC36); other forms stop by name.",
+        "[I] Param (INTEGER): single word; only 36 was measured.",
         mon_320B_UELogin,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status: was a success stub; not measured (BUGS.md M8) */
+        MON_STATUS_VALIDATED,    /* Status: 153B as SINTRAN III for the measured form (probe MC36) */
         1             /* Param count */
     );
     mon_register_ex(
