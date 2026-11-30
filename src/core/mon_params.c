@@ -156,6 +156,25 @@ int mon_read_sintran_string(MonContext* ctx, int idx, char* buf, int max) {
  * Used by FORTRAN-500 and Pascal compilers.
  * Returns -1 if descriptor format is invalid.
  */
+int mon_text_to_cstring(const uint8_t* src, uint32_t len, char* buf, int max) {
+    if (!buf || max <= 0) return -1;
+    int i = 0;
+    for (uint32_t k = 0; k < len && i < max - 1; k++) {
+        const uint8_t ch = src[k];
+        /* SINTRAN string terminators: 0x00, 0x27 (apostrophe), or 0xFF */
+        if (ch == 0x00 || ch == 0x27 || ch == 0xFF) {
+            break;
+        }
+        buf[i++] = (char)ch;
+    }
+    buf[i] = '\0';
+    /* Trim trailing spaces (common in fixed-length strings) */
+    while (i > 0 && buf[i - 1] == ' ') {
+        buf[--i] = '\0';
+    }
+    return i;
+}
+
 int mon_read_descriptor_string(MonContext* ctx, int idx, char* buf, int max) {
     if (!ctx || !buf || max <= 0 || idx < 0 || (uint32_t)idx >= ctx->arg_count) {
         if (buf && max > 0) buf[0] = '\0';
@@ -189,22 +208,13 @@ int mon_read_descriptor_string(MonContext* ctx, int idx, char* buf, int max) {
         read_len = max - 1;
     }
 
-    /* Read string from pointer, checking for terminators */
-    int i;
-    for (i = 0; i < read_len; i++) {
-        uint8_t ch = ctx->read_byte(ctx->cpu, str_ptr + i);
-        /* SINTRAN string terminators: 0x00, 0x27 (apostrophe), or 0xFF */
-        if (ch == 0x00 || ch == 0x27 || ch == 0xFF) {
-            break;
-        }
-        buf[i] = (char)ch;
+    /* Read string from pointer; mon_text_to_cstring ends it at a terminator */
+    uint8_t raw[256];
+    if (read_len > (int)sizeof raw) read_len = (int)sizeof raw;
+    for (int k = 0; k < read_len; k++) {
+        raw[k] = ctx->read_byte(ctx->cpu, str_ptr + (uint32_t)k);
     }
-    buf[i] = '\0';
-
-    /* Trim trailing spaces (common in fixed-length strings) */
-    while (i > 0 && buf[i-1] == ' ') {
-        buf[--i] = '\0';
-    }
+    int i = mon_text_to_cstring(raw, (uint32_t)read_len, buf, max);
 
     mon_log(MON_LOG_DEBUG, "mon_read_descriptor_string: result len=%d str='%s'", i, buf);
 

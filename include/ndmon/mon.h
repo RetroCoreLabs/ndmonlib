@@ -171,6 +171,9 @@ int mon_read_sintran_string(MonContext* ctx, int idx, char* buf, int max);
  * @param max    Maximum bytes to read (including null terminator)
  * @return       Actual string length (not including null), or -1 on error
  */
+/* A text of len bytes as a C string in buf (at most max - 1 characters): it ends at the first
+ * 0, apostrophe (047B) or 377B, and trailing spaces are dropped. The length is returned. */
+int mon_text_to_cstring(const uint8_t* src, uint32_t len, char* buf, int max);
 int mon_read_descriptor_string(MonContext* ctx, int idx, char* buf, int max);
 
 /* =========================================================================

@@ -105,6 +105,10 @@ def field_decls(call):
             elif kind in ("bytes", "descriptor", "text", "text_descriptor_or_raw", "buffer"):
                 need("bytes" in p, call["where"], f"{cpu} {p['name']}: kind {kind} needs bytes:")
                 add(p["name"], f"uint8_t  {p['name']}[{int(p['bytes'])}];\n    uint32_t {p['name']}_len;")
+                if p.get("zero") == "terminal":
+                    # zero: terminal - address 0 means "read the text from the terminal" (50B
+                    # X = 0); the fetch reads nothing and sets <name>_from_terminal for the work part
+                    add(p["name"] + "_from_terminal", f"uint32_t {p['name']}_from_terminal;")
             else:
                 raise GenError(f"{call['where']}: {cpu} {p['name']}: kind {kind} is not known to the generator")
         for r in part.get("result", []) or []:
@@ -135,6 +139,14 @@ def gen_fetch_nd100(call, S):
                 lines.append(f"    a->{n} = (uint32_t)(int32_t)(int16_t)c->{REGS[p['regs'][0]]};   /* signed */")
             else:
                 lines.append(f"    a->{n} = c->{REGS[p['regs'][0]]};")
+            if "range" in p:
+                # range: [lo, hi] and range_error: the code this CPU gives for a value outside,
+                # before anything else is looked at (measured; the YAML cites it in range_source)
+                lo, hi = (int(v) for v in p["range"])
+                err = str(p.get("range_error", ""))
+                need(re.fullmatch(r"[0-7]+", err) is not None and "range_source" in p, w,
+                     f"nd100 {n}: range needs an octal range_error and a range_source")
+                lines.append(f"    if ((int32_t)a->{n} < {lo} || (int32_t)a->{n} > {hi}) return 0{err};   /* {n} outside {lo}..{hi}: {err}B */")
         elif loc == "reg_bytes" and kind == "bytes":
             regs = p["regs"]
             need(len(regs) * 2 == int(p["bytes"]), w, f"nd100 {n}: {len(regs)} registers for {p['bytes']} bytes")
@@ -152,6 +164,10 @@ def gen_fetch_nd100(call, S):
         elif loc == "reg_addr" and kind == "text":
             need(len(p["regs"]) == 1 and "bytes" in p, w, f"nd100 {n}: reg_addr text takes one register and bytes:")
             r, mx = REGS[p["regs"][0]], int(p["bytes"])
+            if p.get("zero") == "terminal":
+                lines += [f"    a->{n}_len = 0;",
+                          f"    a->{n}_from_terminal = (c->{r} == 0u);   /* {p['regs'][0]} = 0: the text is read from the terminal */",
+                          f"    if (!a->{n}_from_terminal)"]
             lines += [
                 f"    {{   /* {n}: bytes from the word address in {p['regs'][0]}, left byte first; at most {mx};",
                 f"         * the copy ends after an apostrophe (047B), which the work part reads as the end */",
@@ -409,7 +425,7 @@ def gen_return_nd500(call):
     lines = ["    (void)ctx; (void)a; (void)r;",
              "    /* K and the error code are set by mon_set_error / mon_set_success in the work part */"]
     for p in part["params"]:
-        if p.get("io") == "O":
+        if p.get("io") in ("O", "IO"):   # IO: read by the fetch, written back here
             i = int(p["index"])
             need(p.get("when") in (None, "success"), w, f"nd500 {p['name']}: when {p.get('when')}")
             ok = "r == MON_SUCCESS && " if p.get("when") == "success" else ""
@@ -526,7 +542,13 @@ def generate(calls):
             h.append("{")
             h.append(f"    {S} a;")
             h += scalar_inits(call)
-            h.append(f"    (void)mon_fetch_nd100_{t}(c, &a);")
+            # a fetch that returns a code (range: on a parameter) ends the call there, with that code
+            h.append(f"    const int e = mon_fetch_nd100_{t}(c, &a);")
+            h.append("    if (e != 0) {")
+            h.append("        mon_set_error(ctx, e);")
+            h.append(f"        mon_return_nd100_{t}(ctx, c, &a, MON_ERROR);")
+            h.append("        return MON_ERROR;")
+            h.append("    }")
             h.append(f"    const MonResult r = mon_work_{t}_{nm}(ctx, &a);")
             # a wait (1B with nothing typed) is not committed: nothing is written back, and the
             # front end makes the call again when input has come (mon_types.h wait_requested)

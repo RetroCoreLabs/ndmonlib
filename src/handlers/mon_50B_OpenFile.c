@@ -35,41 +35,37 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <string.h>
 
+/* The ND-500 entry the registry calls: the generated fetch (four CALLG arguments; fewer is
+ * 157B), the work below, the generated return (FileNo written back and in W1 on success). The
+ * ND-100 entry (X the name, A the default type, T the access code; the number in A on the skip
+ * return, an error code in A at P+1; an access code outside 0..9 is 104B before the name) is
+ * mon_nd100_50B. Both come from the calling: block of 50B_OpenFile.yaml. */
 MonResult mon_50B_OpenFile(MonContext* ctx) {
-    /* Defensive check for argument count */
-    if (ctx->arg_count < 4) {
-        mon_log(MON_LOG_WARN, MON_ID_50B ": Missing parameters (need 4, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
+    return mon_nd500_50B(ctx);
+}
+
+/* The work part, the same for both CPUs. */
+MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
+    /* X = 0 on the ND-100: the name is read from the terminal (manual p369). Not measured on
+     * SINTRAN III, so the program is stopped by name. */
+    if (a->FileName_from_terminal) {
+        mon_request_halt(ctx, "OpenFile (50B): X = 0 (the file name read from the terminal) was not measured on SINTRAN III");
         return MON_ERROR;
     }
 
-    /* Parameter order per MASTER reference (ND-860228.2 EN):
-     * [0] FileNo (IO) - If 0, returns allocated file number; otherwise use specified
-     * [1] AccessCode (I)
-     * [2] FileName (STRING)
-     * [3] FileType (STRING)
-     */
+    /* FileNo in: 0 = give a number back; otherwise the number to use (ND-500 only; the ND-100
+     * form has no FileNo input and leaves it 0) */
+    int32_t file_no_input = (int32_t)a->FileNo;
+    uint32_t access_code = a->AccessCode;
 
-    /* Read FileNo input - if 0, allocate new; otherwise use specified */
-    int32_t file_no_input = (int32_t)mon_read_param_word(ctx, 0);
-
-    /* Read access code */
-    uint32_t access_code = mon_read_param_word(ctx, 1);
-
-    /* Read filename string from memory (up to 64 chars per MASTER reference)
-     * High-level languages (FORTRAN/Pascal) pass string descriptors [Length:4][Pointer:4] */
+    /* The name and the default type end at an apostrophe, a 0 or 377B; trailing spaces go */
     char filename[65];
-    mon_read_descriptor_string(ctx, 2, filename, 65);
-
-    /* Read file type string (up to 4 chars) */
+    mon_text_to_cstring(a->FileName, a->FileName_len, filename, (int)sizeof filename);
     char filetype[5];
-    mon_read_descriptor_string(ctx, 3, filetype, 5);
-
-    MON_LOG_IN_WORD(ctx, 0, "FileNo");
-    MON_LOG_IN_WORD(ctx, 1, "AccessCode");
+    mon_text_to_cstring(a->FileType, a->FileType_len, filetype, (int)sizeof filetype);
 
     mon_log(MON_LOG_DEBUG, MON_ID_50B ": IN: FileNo=%d, AccessCode=%o, FileName='%s', FileType='%s'",
             file_no_input, access_code, filename, filetype);
@@ -151,13 +147,9 @@ MonResult mon_50B_OpenFile(MonContext* ctx) {
                 filename, filetype, file_number, access_code);
     }
 
-    /* Return file number in W1 (I1) register */
-    if (ctx->set_error_code) {
-        ctx->set_error_code(ctx->cpu, (uint32_t)file_number);
-    }
-
-    /* Also write to FileNo output parameter if provided */
-    mon_write_param_word(ctx, 0, (uint32_t)file_number);
+    /* The number opened: W1 and the FileNo argument on the ND-500, A on the ND-100 (the
+     * generated returns) */
+    a->FileNo = (uint32_t)file_number;
 
     mon_set_success(ctx);
     return MON_SUCCESS;

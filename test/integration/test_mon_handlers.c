@@ -20,6 +20,7 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_terminal_state.h"
+#include "mon_calling.h"
 #include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1121,6 +1122,52 @@ static MonResult call_m23_221(MonContext* ctx, const char* name, uint32_t start,
 
 /* M23: 50B OpenFile and 221B CreateFile as SINTRAN III (nd-lang tests/moncall M50 and M221,
  * SINTRAN III VSX/500 L on nd100x, ND-500 and ND-100, twice on two boots). */
+/* ---- 50B from an ND-100 program: X the name, A the default type, T the access code ---------- */
+static uint16_t m50_mem[4096];
+static uint16_t m50_read(void* cpu, uint16_t a) { (void)cpu; return m50_mem[a & 07777u]; }
+static void m50_write(void* cpu, uint16_t a, uint16_t v) { (void)cpu; m50_mem[a & 07777u] = v; }
+static void m50_text(uint16_t at, const char* s) {   /* MAC text: two bytes a word, left first */
+    size_t n = strlen(s);
+    for (size_t i = 0; i < n; i += 2)
+        m50_mem[at + i / 2] = (uint16_t)(((uint8_t)s[i] << 8) | (i + 1 < n ? (uint8_t)s[i + 1] : 0u));
+}
+static MonResult nd100_open(MonContext* ctx, MonNd100* c, const char* name, const char* type, uint16_t access) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    memset(m50_mem, 0, sizeof m50_mem);
+    if (name) { m50_text(0100, name); c->x = 0100; }
+    m50_text(0200, type); c->a = 0200;
+    c->t = access; c->d = 0123456;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 050;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_50B(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 50B OpenFile, ND-100 form (nd-lang tests/moncall M50, ND-100) ==\n");
+    check(nd100_open(&ctx, &c, "\"M50N-A\"'", "DATA'", 0) == MON_SUCCESS && c.skip == 1 &&
+              c.a >= 0100 && c.d == 0123456 && c.t == 0 && size_of("M50N-A.DATA") == 0,
+          "ND-100 50B a new name in quotes, access 0: skip, the file number in A, D and T as they were (M50 01)");
+    const uint16_t fa = c.a;
+    check(nd100_open(&ctx, &c, "M50N-A'", "DATA'", 1) == MON_ERROR && c.skip == 0 && c.a == 0116 && c.t == 1,
+          "ND-100 50B the same file, access 1, while open for write: P+1, 116B in A (M50 02)");
+    check(nd100_open(&ctx, &c, "M50N-NONE'", "DATA'", 1) == MON_ERROR && c.skip == 0 && c.a == 0056,
+          "ND-100 50B a file that does not exist: P+1, 056B in A (M50 03)");
+    check(nd100_open(&ctx, &c, "M50N-A'", "DATA'", 012) == MON_ERROR && c.skip == 0 && c.a == 0104 && c.t == 012,
+          "ND-100 50B access 12B on a file open for write: 104B, T kept (M50 06)");
+    check(nd100_open(&ctx, &c, "M50N-A'", "DATA'", 0177777) == MON_ERROR && c.skip == 0 && c.a == 0104,
+          "ND-100 50B access 177777B: 104B (M50 07)");
+    check(nd100_open(&ctx, &c, "\"M50N-B\"'", "DATA'", 012) == MON_ERROR && c.a == 0104 &&
+              size_of("M50N-B.DATA") == -1,
+          "ND-100 50B access 12B on a new name in quotes: 104B and no file made (M50 10)");
+    check(nd100_open(&ctx, &c, "M50N-NONE'", "DATA'", 013) == MON_ERROR && c.a == 0104,
+          "ND-100 50B access 13B on a file that does not exist: 104B, not 056B (M50 11)");
+    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_ERROR && ctx.halt_requested,
+          "ND-100 50B with X = 0 (the name from the terminal, not measured): the program stops by name");
+    mon_file_close((int)fa);
+}
+
 static void test_m23_50B_221B_as_sintran(void) {
     MonContext ctx;
     uint32_t fa, fb;
@@ -2250,6 +2297,7 @@ int main(void) {
     test_m18_1B_62B_76B_as_sintran();
     test_m21_3B_as_sintran();
     test_m23_50B_221B_as_sintran();
+    test_nd100_50B();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();
     test_fullfilename_256B_abbreviation();
