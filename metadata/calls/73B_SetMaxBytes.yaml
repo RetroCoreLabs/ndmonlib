@@ -198,3 +198,37 @@ emulation:
       note: 'Section "73B SMAX + 43B CLOSE - truncation deferral".'
     - commit: '2618145 (nd500x) - SMAX records, CLOSE applies'
     - commit: '01c286e (nd500x) - EOF code 3 established from this call''s manual text'
+calling:
+  nd100:
+    measured:
+      - what: 'A new file, block 0 written by 10B, then 73B with A 0 and D 206B, 207B, 0 and 2000B: the skip return with A, D, T and X as loaded; closed (43B), opened again, 62B gave 207B, 210B, 1 and 2001B bytes: the value is the last byte pointer, the size is one more (2000B is past the written block). 101B with no file open: 132B at P+1.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONPG.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, 2026-11-30 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7), cases 01 to 05'
+    available: true
+    params:
+      - {name: FileNumber, loc: reg, regs: [T], kind: int16, source: {doc: measured, note: 'T the file (MONPG); FTN-2090I loads T with the file'}}
+      - {name: MaxBytePointer, loc: reg, regs: [A, D], kind: int32, source: {doc: measured, note: 'A high, D low (MONPG; FTN-2090I gave A 0, D 206B)'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: measured, note: 'MONPG: the skip return on success, 132B in A at P+1 for a file not open'}
+  nd500:
+    available: true
+    min_args: 2
+    params:
+      - {name: FileNumber, index: 0, pass: address, kind: int32}
+      - {name: MaxBytePointer, index: 1, pass: address, kind: int32}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, example: assembly_500, note: 'CALLG SetMaxBytes, 2, FileNumber, MaxBytePointer'}
+    handler_check:
+      ndmonlib: src/handlers/mon_73B_SetMaxBytes.c
+      agrees: true
+      checked: '2026-11-30'
+      note: 'Fewer than 2 arguments is 157B, as the handler gave it.'
+changes:
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: 'The calling block: ND-100 measured (nd-lang probe MONPG), ND-500 from the manual and the handler'
+    why: 'FTN-2090I sets the size of its object file with 73B in nd100x shell mode (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7)'

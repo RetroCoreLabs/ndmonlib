@@ -154,6 +154,11 @@ def gen_fetch_nd100(call, S):
                 need(re.fullmatch(r"[0-7]+", err) is not None and "range_source" in p, w,
                      f"nd100 {n}: range needs an octal range_error and a range_source")
                 lines.append(f"    if ((int32_t)a->{n} < {lo} || (int32_t)a->{n} > {hi}) return 0{err};   /* {n} outside {lo}..{hi}: {err}B */")
+        elif loc == "reg" and kind == "int32":
+            # a double word in two registers, high half in the first (73B: A and D, as STD stores them)
+            rr = p["regs"]
+            need(len(rr) == 2 and all(r in REGS for r in rr), w, f"nd100 {n}: reg int32 takes two registers")
+            lines.append(f"    a->{n} = ((uint32_t)c->{REGS[rr[0]]} << 16) | c->{REGS[rr[1]]};   /* {rr[0]} high, {rr[1]} low */")
         elif loc == "reg_bytes" and kind == "bytes":
             regs = p["regs"]
             need(len(regs) * 2 == int(p["bytes"]), w, f"nd100 {n}: {len(regs)} registers for {p['bytes']} bytes")

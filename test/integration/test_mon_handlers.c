@@ -1255,6 +1255,18 @@ static void test_nd100_50B(void) {
         c.t = fn; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 062;
         check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0 && c.d == 03000,
               "ND-100 62B the new file after block 2: 3000B bytes (MONPF 13)");
+        /* 73B (nd-lang probe MONPG): A and D the last byte pointer; after the close the file
+         * holds one byte more than the pointer */
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = fn; c.a = 0; c.d = 0206; c.x = 0372; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 073;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0206 && c.x == 0372,
+              "ND-100 73B A 0 D 206B: skip, the registers as they were (MONPG 01)");
+        mon_file_close(fn);
+        check(size_of("MPF-A.DATA") == 0207, "ND-100 73B 206B: the file is 207B bytes after the close (MONPG 01)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0101; c.a = 0; c.d = 0206; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 073;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0132,
+              "ND-100 73B on 101B, no file open: P+1, 132B (MONPG 05)");
     }
     mon_file_table_reset();
 }

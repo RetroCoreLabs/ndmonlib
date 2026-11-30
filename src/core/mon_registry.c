@@ -354,7 +354,7 @@ void mon_register_all_handlers(void) {
         "Writes randomly to a file. You write one block at a time. The file must be opened for random write a",  /* Description */
         "[I] FileNumber (INTEGER2): File number. See OpenFile.\\n[I] BlockNumber (INTEGER2): Block number.\\n[I] Buffer (ARRAY): Transferred block (data to be written).\\n[O] ErrCode (INTEGER2): Standard Error Code. See appendix A.",  /* Parameter details */
         mon_10B_WriteBlock,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         4             /* Param count */
     );
     mon_register_ex(
@@ -2804,7 +2804,7 @@ void mon_register_all_handlers(void) {
         "Reads randomly from a file. You read one block at a time. The file must be opened for random read ac",  /* Description */
         "[I] FileNumber (INTEGER2): File number. See OpenFile.\\n[I] BlockNo (INTEGER2): Block number.\\n[O] DataDestination (ARRAY): Array for data returned.\\n[O] ErrCode (INTEGER2): Standard Error Code. See appendix A.",  /* Parameter details */
         mon_7B_ReadBlock,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         4             /* Param count */
     );
     /* MON 600B (FECALL, NDIX front-end call) deliberately has NO entry here.

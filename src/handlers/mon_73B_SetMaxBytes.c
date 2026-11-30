@@ -25,6 +25,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 #ifdef _WIN32
 #include <io.h>
@@ -32,21 +33,19 @@
 #include <unistd.h>
 #endif
 
+/* The ND-500 entry the registry calls: the generated fetch (two CALLG arguments; fewer is 157B),
+ * the work below, the generated return. The ND-100 entry (T the file, A and D the last byte
+ * pointer as a double word; the skip return, the code in A at P+1: nd-lang probe MONPG) is
+ * mon_nd100_73B. Both come from the calling: block of 73B_SetMaxBytes.yaml. */
 MonResult mon_73B_SetMaxBytes(MonContext* ctx) {
-    /* Defensive check for argument count */
-    if (ctx->arg_count < 2) {
-        mon_log(MON_LOG_WARN, MON_ID_73B ": Missing parameters (need 2, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+    return mon_nd500_73B(ctx);
+}
 
-    /* Read parameters */
-    uint32_t file_no = mon_read_param_word(ctx, 0);
-    uint32_t max_byte_ptr = mon_read_param_word(ctx, 1);
-
-    MON_LOG_IN_WORD(ctx, 0, "FileNumber");
-    MON_LOG_IN_WORD(ctx, 1, "MaxBytePointer");
+/* The work part, the same for both CPUs. The size is the pointer plus one, as SINTRAN III gave
+ * it back through 62B after a close (MONPG: 206B -> 207B bytes, 0 -> 1, 2000B -> 2001B). */
+MonResult mon_work_73B_SetMaxBytes(MonContext* ctx, MonArgs_73B* a) {
+    uint32_t file_no = a->FileNumber;
+    uint32_t max_byte_ptr = a->MaxBytePointer;
 
     mon_log(MON_LOG_DEBUG, MON_ID_73B ": IN: FileNumber=%o, MaxBytePointer=%o",
             file_no, max_byte_ptr);

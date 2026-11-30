@@ -1066,6 +1066,77 @@ static inline MonResult mon_nd500_64B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 73B SetMaxBytes (metadata/calls/73B_SetMaxBytes.yaml) ---------------------------------------------- */
+typedef struct MonArgs_73B {
+    uint32_t FileNumber;
+    uint32_t MaxBytePointer;
+} MonArgs_73B;
+MonResult mon_work_73B_SetMaxBytes(MonContext *ctx, MonArgs_73B *a);
+
+static inline int mon_fetch_nd100_73B(MonNd100 *c, MonArgs_73B *a)
+{
+    a->FileNumber = c->t;
+    a->MaxBytePointer = ((uint32_t)c->a << 16) | c->d;   /* A high, D low */
+    return 0;
+}
+static inline void mon_return_nd100_73B(MonContext *ctx, MonNd100 *c, const MonArgs_73B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_73B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_73B a;
+    a.FileNumber = 0;
+    a.MaxBytePointer = 0;
+    const int e = mon_fetch_nd100_73B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_73B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_73B_SetMaxBytes(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_73B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_73B(MonContext *ctx, MonArgs_73B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 2u) {
+        mon_log(MON_LOG_WARN, "MON 73B: missing parameters (need 2, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->FileNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->MaxBytePointer = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    return 0;
+}
+static inline void mon_return_nd500_73B(MonContext *ctx, const MonArgs_73B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_73B(MonContext *ctx)
+{
+    MonArgs_73B a;
+    a.FileNumber = 0;
+    a.MaxBytePointer = 0;
+    const int e = mon_fetch_nd500_73B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_73B_SetMaxBytes(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_73B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 76B SetBlockSize (metadata/calls/76B_SetBlockSize.yaml) --------------------------------------------- */
 typedef struct MonArgs_76B {
     uint32_t FileNumber;

@@ -52,8 +52,8 @@ static void test_registry_lookups(void) {
     check(mon_get_status(0) == MON_STATUS_VALIDATED, "MON 0B is registered VALIDATED");
     check(mon_is_implemented(0) && mon_is_validated(0), "MON 0B counts as implemented and validated");
 
-    check(mon_get_status(07) == MON_STATUS_NOT_IMPLEMENTED, "MON 7B ReadBlock is registered NOT_IMPLEMENTED");
-    check(!mon_is_implemented(07), "MON 7B does not count as implemented");
+    check(mon_get_status(0101) == MON_STATUS_NOT_IMPLEMENTED, "MON 101B is registered NOT_IMPLEMENTED");
+    check(!mon_is_implemented(0101), "MON 101B does not count as implemented");
 
     check(mon_get_entry(TEST_MON) == NULL, "MON 600B is not registered");
     check(mon_get_name(TEST_MON) == NULL, "name of an unregistered call is NULL");
