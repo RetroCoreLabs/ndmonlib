@@ -29,6 +29,7 @@
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_config.h"
+#include "mon_calling_gen.h"
 
 /* Default execution environment settings.
  *
@@ -64,7 +65,16 @@
  * This handler gave 401B (directory 1, user 1) for every user until 2026-11-30, a
  * number nothing measured (BUGS.md M8). A user the list does not name stops the call by
  * name: there is no index to give that SINTRAN would give. */
+/* The ND-500 entry the registry calls: the generated fetch, the work below, the generated return
+ * (each of the four written as a 32-bit word when its argument is there). The ND-100 entry
+ * mon_nd100_143B gives A the mode, T the input, D the output, X the index, back at P+1. Both
+ * come from the calling: block of 143B_ExecutionInfo.yaml. */
 MonResult mon_143B_ExecutionInfo(MonContext* ctx) {
+    return mon_nd500_143B(ctx);
+}
+
+/* The work part, the same for both CPUs. */
+MonResult mon_work_143B_ExecutionInfo(MonContext* ctx, MonArgs_143B* a) {
     uint32_t exec_mode = DEFAULT_EXEC_MODE;
     uint32_t input_dev = DEFAULT_INPUT_DEV;
     uint32_t output_dev = DEFAULT_OUTPUT_DEV;
@@ -82,19 +92,10 @@ MonResult mon_143B_ExecutionInfo(MonContext* ctx) {
     }
     user_index = ((uint32_t)dir_idx << 8) | (uint32_t)usr_idx;
 
-    /* Write output parameters as 32-bit words (ND-500 INTEGER = W) */
-    if (ctx->arg_count >= 1) {
-        mon_write_param_word(ctx, 0, exec_mode);
-    }
-    if (ctx->arg_count >= 2) {
-        mon_write_param_word(ctx, 1, input_dev);
-    }
-    if (ctx->arg_count >= 3) {
-        mon_write_param_word(ctx, 2, output_dev);
-    }
-    if (ctx->arg_count >= 4) {
-        mon_write_param_word(ctx, 3, user_index);
-    }
+    a->ExecutionMode = exec_mode;
+    a->InputDev = input_dev;
+    a->OutputDev = output_dev;
+    a->UserIndex = user_index;
 
     mon_log(MON_LOG_INFO, MON_ID_143B ": IN: (none)");
     mon_log(MON_LOG_INFO, MON_ID_143B ": OUT: mode=%o, input=%o, output=%o, user_idx=%o (user %s)",

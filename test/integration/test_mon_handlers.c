@@ -1387,6 +1387,17 @@ static void test_executioninfo_143B_user_index_M8(void) {
     check(mock_read_word(NULL, 0x300) == 0u && mock_read_word(NULL, 0x304) == 1u &&
           mock_read_word(NULL, 0x308) == 1u && mock_read_word(NULL, 0x30C) == 11u,
           "143B: 0 1 1 11, as SINTRAN III for M8C");
+    {
+        /* ND-100: A the mode, T the input, D the output, X the index, back at P+1 (M143, MONP1) */
+        MonNd100 c;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 01111; c.d = 02222; c.t = 03333; c.x = 04444;
+        init_ctx(&ctx);
+        ctx.mon_number = 0143;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && c.a == 0 && c.t == 1 && c.d == 1 &&
+                  c.x == 11u,
+              "ND-100 143B: A 0, T 1, D 1, X the index, back at P+1");
+    }
 
     mon_config_set_current_user("NOBODY");
     init_ctx(&ctx);

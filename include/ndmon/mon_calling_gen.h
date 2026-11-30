@@ -1336,6 +1336,81 @@ static inline MonResult mon_nd500_114B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 143B ExecutionInfo (metadata/calls/143B_ExecutionInfo.yaml) ------------------------------------------- */
+typedef struct MonArgs_143B {
+    uint32_t ExecutionMode;
+    uint32_t InputDev;
+    uint32_t OutputDev;
+    uint32_t UserIndex;
+} MonArgs_143B;
+MonResult mon_work_143B_ExecutionInfo(MonContext *ctx, MonArgs_143B *a);
+
+static inline int mon_fetch_nd100_143B(MonNd100 *c, MonArgs_143B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_143B(MonContext *ctx, MonNd100 *c, const MonArgs_143B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)a->ExecutionMode;  /* ExecutionMode */
+        c->t = (uint16_t)a->InputDev;  /* InputDev */
+        c->d = (uint16_t)a->OutputDev;  /* OutputDev */
+        c->x = (uint16_t)a->UserIndex;  /* UserIndex */
+    }
+}
+static inline MonResult mon_nd100_143B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_143B a;
+    a.ExecutionMode = 0;
+    a.InputDev = 0;
+    a.OutputDev = 0;
+    a.UserIndex = 0;
+    const int e = mon_fetch_nd100_143B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_143B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_143B_ExecutionInfo(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_143B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_143B(MonContext *ctx, MonArgs_143B *a)
+{
+    (void)ctx; (void)a;
+    return 0;
+}
+static inline void mon_return_nd500_143B(MonContext *ctx, const MonArgs_143B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 0u) ctx->write_word(ctx->cpu, ctx->arg_addresses[0], a->ExecutionMode);
+    if (r == MON_SUCCESS && ctx->arg_count > 1u) ctx->write_word(ctx->cpu, ctx->arg_addresses[1], a->InputDev);
+    if (r == MON_SUCCESS && ctx->arg_count > 2u) ctx->write_word(ctx->cpu, ctx->arg_addresses[2], a->OutputDev);
+    if (r == MON_SUCCESS && ctx->arg_count > 3u) ctx->write_word(ctx->cpu, ctx->arg_addresses[3], a->UserIndex);
+}
+static inline MonResult mon_nd500_143B(MonContext *ctx)
+{
+    MonArgs_143B a;
+    a.ExecutionMode = 0;
+    a.InputDev = 0;
+    a.OutputDev = 0;
+    a.UserIndex = 0;
+    const int e = mon_fetch_nd500_143B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_143B_ExecutionInfo(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_143B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 162B OutString (metadata/calls/162B_OutString.yaml) ----------------------------------------------- */
 typedef struct MonArgs_162B {
     uint32_t DeviceNo;

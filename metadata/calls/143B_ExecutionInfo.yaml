@@ -291,8 +291,8 @@ calling:
       - {name: OutputDev, reg: D}
       - {name: UserIndex, reg: X}
     return:
-      form: none
-      source: {doc: manual, page: 183, example: mac, note: 'STA EXMOD, STT IFILE, COPY SD DA / STA OFILE, STX INDEX straight after MON 143'}
+      form: no_skip
+      source: {doc: measured, page: 183, example: mac, note: 'STA EXMOD, STT IFILE, COPY SD DA / STA OFILE, STX INDEX straight after MON 143; back at P+1 (M143 case 01, MONP1)'}
     measured:
       - what: 'An interactive program of user SYSTEM: A 0, D 1, T 1, X 0, back at P+1 (case 01).'
         evidence: 'nd-lang tests/moncall/golden/nd100/M143.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
@@ -305,10 +305,10 @@ calling:
     available: true
     min_args: 0
     params:
-      - {name: ExecutionMode, index: 0, pass: address, kind: int32, io: O, optional: true}
-      - {name: InputDev, index: 1, pass: address, kind: int32, io: O, optional: true}
-      - {name: OutputDev, index: 2, pass: address, kind: int32, io: O, optional: true}
-      - {name: UserIndex, index: 3, pass: address, kind: int32, io: O, optional: true}
+      - {name: ExecutionMode, index: 0, pass: address, kind: int32, io: O, optional: true, when: success}
+      - {name: InputDev, index: 1, pass: address, kind: int32, io: O, optional: true, when: success}
+      - {name: OutputDev, index: 2, pass: address, kind: int32, io: O, optional: true, when: success}
+      - {name: UserIndex, index: 3, pass: address, kind: int32, io: O, optional: true, when: success}
     result: []
     return: {form: k_flag, error_reg: W1}
     source: {doc: manual, page: 183, example: assembly_500, note: 'CALLG ExecutionInfo, 4, ExecutMode, InputDev, OutputDev, UserIndex'}
@@ -374,3 +374,13 @@ changes:
       not name stops the call by name
     why: The owner chose JSON for the user file of the SINTRAN root, read with cJSON as nd100x reads its
       machine configuration (ndmonlib docs/users-json.md); the text list USER-INDEXES.TXT is no longer read.
+  - date: '2026-11-30'
+    field: calling.nd100.return.form
+    old: none
+    new: no_skip
+    why: 'Both ND-100 measurements (M143 case 01, MONP1) came back at P+1 with nothing after MON 143 to skip; no_skip is the form the generator writes for that (as 114B). The ndmonlib handler is split into a work part with this block, for NDP-COMPILER-E in nd100x shell mode'
+  - date: '2026-11-30'
+    field: calling.nd500.params[*].when
+    old: (none - written always)
+    new: success
+    why: 'The handler writes the four only when the call succeeds; a user the user file does not name stops the call and writes nothing (ndmonlib test M8 "no list -> nothing written"). Without when: success the generated return wrote them on the stop too'
