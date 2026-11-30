@@ -130,9 +130,9 @@ Measured under SINTRAN III (nd-lang probes MC30 and MC31, nd-lang
 the ND tools really call). What the library does now:
 
 - 143B ExecutionInfo: the directory and user index of the current user, from
-  `USER-INDEXES.TXT` in the SINTRAN root (`mon_config_get_user_index`). SINTRAN III gives the
+  `USERS.JSON` in the SINTRAN root (`mon_config_get_user_index`, docs/users-json.md). SINTRAN III gives the
   slot of the user entry: SYSTEM 0 (MC25), LANE2 in slot 11B 9 (MC29), M8C in slot 13B 11
-  (MC31), directory index 0 each time. A user the list does not name stops the call by name.
+  (MC31), directory index 0 each time. A user the file does not name stops the call by name.
   It gave 401B for every user.
 - 144B DeviceFunction: every function but 0 stops by name; they gave success without
   doing anything. No traced program calls one: the ND tools call only function 0, on

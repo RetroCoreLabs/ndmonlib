@@ -58,17 +58,30 @@ void mon_config_set_current_user(const char* user);
  * entry in the user file: on a pack where ndtool -u lists M8C as [013], 143B
  * ExecutionInfo run by M8C gave 11 under SINTRAN III (nd-lang probe MC31); SYSTEM [000]
  * gave 0 (MC25), LANE2 [011] gave 9 (MC29). The host file tree has no user file, so the
- * SINTRAN root holds the list in the text file USER-INDEXES.TXT, one user a line:
+ * SINTRAN root holds the users in the JSON file USERS.JSON (MON_CONFIG_USER_FILE),
+ * read with cJSON (external/cJSON):
  *
- *     NAME DIRECTORY-INDEX USER-INDEX
+ *     {
+ *       "comment": "any text; not read",
+ *       "users": [
+ *         { "name": "SYSTEM", "directory_index": 0, "user_index": 0 },
+ *         { "name": "GUEST",  "directory_index": 0, "user_index": 9 }
+ *       ]
+ *     }
  *
- * numbers in decimal, or in octal with a B after them (13B); a # starts a comment.
+ * One object a user. The field names are the ones of the user entry (user-entry.md:
+ * byte 36 directory index, byte 37 user index); numbers are JSON numbers, so decimal
+ * (11B is 9). The name is matched without regard to case; the first entry with the
+ * name counts. Other keys, at the top or in a user, are not read: room for more of the
+ * user entry later (file object indexes, friends, default access), added when a
+ * monitor call needs them and their values are measured. docs/users-json.md.
  * The file is read on every call (it is small, and it may change between runs).
  *
- * Returns: 1 and both indexes when the list names the user; 0 when the file is not
- * there, does not name the user or has a bad line for it. The caller must then not
- * make up an index.
+ * Returns: 1 and both indexes when the file names the user; 0 when the file is not
+ * there, is not valid JSON, does not name the user, or the user's entry has no whole
+ * number from 0 to 255 for either index. The caller must then not make up an index.
  */
+#define MON_CONFIG_USER_FILE "USERS.JSON"
 int mon_config_get_user_index(const char* user, unsigned* dir_index, unsigned* user_index);
 
 /**

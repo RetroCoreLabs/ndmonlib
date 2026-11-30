@@ -134,7 +134,7 @@ static int remove_entry(const char* path, const struct stat* st, int type, struc
 }
 
 /* Delete the whole test root, whatever the tests left in it (SCRATCH, SYSTEM,
- * USER-INDEXES.TXT, the files of each test). Runs at the end of main and again
+ * USERS.JSON, the files of each test). Runs at the end of main and again
  * from atexit, so a run that fails, or leaves through exit(), still removes its
  * folder; the second call finds nothing and does nothing. Before, only four named
  * files and two folders were removed, so every run left its folder in /tmp. */
@@ -1195,14 +1195,14 @@ static void test_m23_50B_221B_as_sintran(void) {
 }
 
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
- * USER-INDEXES.TXT in the root, as SINTRAN III gives the ones of the user file
- * (probe MC31: M8C, slot [013] -> 0 1 1 11); no list entry stops the call by name. */
+ * USERS.JSON in the root, as SINTRAN III gives the ones of the user file
+ * (probe MC31: M8C, slot [013] -> 0 1 1 11); no entry for the user stops the call by name. */
 static void test_executioninfo_143B_user_index_M8(void) {
     MonContext ctx;
     char path[1024];
     FILE* f;
     printf("== M8: 143B ExecutionInfo, the user index of the user file ==\n");
-    snprintf(path, sizeof path, "%s/USER-INDEXES.TXT", root);
+    snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, root);
     unlink(path);
     init_ctx(&ctx);
     memset(mock_mem, 0x23, sizeof(mock_mem));
@@ -1218,7 +1218,12 @@ static void test_executioninfo_143B_user_index_M8(void) {
 
     f = fopen(path, "w");
     if (!f) { check(0, "the list can be made"); return; }
-    fputs("# name directory user\nSYSTEM 0 0\nLANE2 0 11B\nTESTUSER 0 13B   # M8C of MC31\n", f);
+    /* TESTUSER stands for M8C of MC31, slot 13B = 11 */
+    fputs("{ \"users\": [\n"
+          "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+          "  { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 9 },\n"
+          "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11 }\n"
+          "] }\n", f);
     fclose(f);
     init_ctx(&ctx);
     memset(mock_mem, 0x23, sizeof(mock_mem));

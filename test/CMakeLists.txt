@@ -50,6 +50,13 @@ target_link_libraries(test_terminal_types PRIVATE mon)
 add_test(NAME terminal_types COMMAND test_terminal_types)
 set_tests_properties(terminal_types PROPERTIES SKIP_RETURN_CODE 77)
 
+# The user file of the SINTRAN root, USERS.JSON (src/support/mon_config.c)
+add_executable(test_user_file
+    unit/test_user_file.c
+)
+target_link_libraries(test_user_file PRIVATE mon)
+add_test(NAME user_file COMMAND test_user_file)
+
 # Integration tests
 add_executable(test_mon_handlers
     integration/test_mon_handlers.c

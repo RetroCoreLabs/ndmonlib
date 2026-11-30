@@ -39,6 +39,26 @@ target_include_directories(mon PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
+# cJSON reads the user file of the SINTRAN root (USERS.JSON, src/support/mon_config.c).
+# It is the git submodule external/cJSON, at the same upstream and commit as nd100x's
+# external/cJSON (DaveGamble/cJSON, fb16e5c). The target is named cjson_objects, as in
+# nd100x and nd500x: when one of them add_subdirectory()s ndmonlib it has made that
+# target already, and ndmonlib uses it, so the program holds one copy of cJSON.
+if(NOT TARGET cjson_objects)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/cJSON/cJSON.c")
+        message(FATAL_ERROR
+            "The submodule external/cJSON of ndmonlib is not there.\n"
+            "  Fix: git submodule update --init --recursive")
+    endif()
+    add_library(cjson_objects OBJECT
+        ${CMAKE_CURRENT_SOURCE_DIR}/external/cJSON/cJSON.c
+    )
+    target_include_directories(cjson_objects PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/external/cJSON
+    )
+endif()
+target_link_libraries(mon PRIVATE cjson_objects)
+
 # Compile options
 target_compile_options(mon PRIVATE
     -Wall

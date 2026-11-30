@@ -12,6 +12,8 @@
 #include <stdio.h>
 #include <ctype.h>
 
+#include "cJSON.h"   /* external/cJSON, or the parent project's cjson_objects (CMakeLists.txt) */
+
 /* Default values */
 #define DEFAULT_SINTRAN_ROOT "."
 #define DEFAULT_CURRENT_USER "GUEST"
@@ -75,50 +77,75 @@ void mon_config_set_current_user(const char* user) {
 }
 
 /* ============================================================
- * User indexes (USER-INDEXES.TXT in the SINTRAN root, see mon_config.h)
+ * Users (USERS.JSON in the SINTRAN root, see mon_config.h)
  * ============================================================ */
 
-/* A number as the list writes it: decimal, or octal with a B after it. */
-static int parse_index(const char* s, unsigned* out) {
-    char* end = NULL;
-    size_t n = strlen(s);
-    unsigned long v;
-    if (n == 0) return 0;
-    if (s[n - 1] == 'B' || s[n - 1] == 'b') {
-        v = strtoul(s, &end, 8);
-        if (end != s + n - 1) return 0;
-    } else {
-        v = strtoul(s, &end, 10);
-        if (*end != '\0') return 0;
-    }
-    if (v > 255u) return 0;   /* one byte in the user entry */
+/* An index as the user entry holds it: one byte (directory index byte 36, user index
+ * byte 37; NDInsight SINTRAN/Filesystem/on-disk-format/user-entry.md). A whole number
+ * from 0 to 255, or no answer. */
+static int json_index(const cJSON* item, unsigned* out) {
+    double v;
+    if (!cJSON_IsNumber(item)) return 0;
+    v = item->valuedouble;
+    if (v < 0.0 || v > 255.0 || v != (double)(unsigned)v) return 0;
     *out = (unsigned)v;
     return 1;
 }
 
-int mon_config_get_user_index(const char* user, unsigned* dir_index, unsigned* user_index) {
-    char path[MAX_ROOT_PATH + 32];
-    char line[256];
-    FILE* f;
-    int found = 0;
-    if (!user || !user[0]) return 0;
-    snprintf(path, sizeof path, "%s/USER-INDEXES.TXT", g_sintran_root);
-    f = fopen(path, "r");
-    if (!f) return 0;
-    while (!found && fgets(line, sizeof line, f)) {
-        char name[MAX_USER_NAME], d[16], u[16];
-        char* hash = strchr(line, '#');
-        unsigned di, ui;
-        if (hash) *hash = '\0';
-        if (sscanf(line, "%31s %15s %15s", name, d, u) != 3) continue;
-        for (char* p = name; *p; p++) *p = (char)toupper((unsigned char)*p);
-        if (strcmp(name, user) != 0) continue;
-        if (!parse_index(d, &di) || !parse_index(u, &ui)) break;   /* a bad line is no answer */
-        if (dir_index) *dir_index = di;
-        if (user_index) *user_index = ui;
-        found = 1;
+/* The whole file in memory, ended by a NUL; NULL when it cannot be read. */
+static char* read_whole_file(const char* path) {
+    FILE* f = fopen(path, "rb");
+    char* buf = NULL;
+    long n;
+    if (!f) return NULL;
+    if (fseek(f, 0, SEEK_END) == 0 && (n = ftell(f)) >= 0 && fseek(f, 0, SEEK_SET) == 0) {
+        buf = malloc((size_t)n + 1);
+        if (buf && fread(buf, 1, (size_t)n, f) != (size_t)n) {
+            free(buf);
+            buf = NULL;
+        }
+        if (buf) buf[n] = '\0';
     }
     fclose(f);
+    return buf;
+}
+
+int mon_config_get_user_index(const char* user, unsigned* dir_index, unsigned* user_index) {
+    char path[MAX_ROOT_PATH + 32];
+    char* text;
+    cJSON* root;
+    const cJSON* users;
+    const cJSON* entry;
+    int found = 0;
+    if (!user || !user[0]) return 0;
+    snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, g_sintran_root);
+    text = read_whole_file(path);
+    if (!text) return 0;
+    root = cJSON_Parse(text);   /* NULL for bad JSON; every step below then finds nothing */
+    free(text);
+    users = cJSON_GetObjectItemCaseSensitive(root, "users");
+    if (!cJSON_IsArray(users)) users = NULL;
+    cJSON_ArrayForEach(entry, users) {
+        const cJSON* name = cJSON_GetObjectItemCaseSensitive(entry, "name");
+        char upper[MAX_USER_NAME];
+        size_t i;
+        unsigned di, ui;
+        if (!cJSON_IsString(name) || strlen(name->valuestring) >= sizeof upper) continue;
+        for (i = 0; name->valuestring[i]; i++) {
+            upper[i] = (char)toupper((unsigned char)name->valuestring[i]);
+        }
+        upper[i] = '\0';
+        if (strcmp(upper, user) != 0) continue;
+        /* The first entry with the name is the answer; a bad index in it is no answer. */
+        if (json_index(cJSON_GetObjectItemCaseSensitive(entry, "directory_index"), &di) &&
+            json_index(cJSON_GetObjectItemCaseSensitive(entry, "user_index"), &ui)) {
+            if (dir_index) *dir_index = di;
+            if (user_index) *user_index = ui;
+            found = 1;
+        }
+        break;
+    }
+    cJSON_Delete(root);
     return found;
 }
 

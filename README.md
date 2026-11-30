@@ -22,7 +22,9 @@ ndmonlib is a portable, callback-based MON (Monitor Call) subsystem for emulatin
 - **Auto-generated documentation** — docs/mon-implementation-status.md lists every registered call with its implementation status
 - **SINTRAN semantics** — File system (own-dir fallback to SYSTEM), path resolution, error codes match real SINTRAN
 - **Automatic unimplemented detection** — Reports which MON calls your program needs
-- **No external dependencies** — Portable C11, uses only libc and host file I/O
+- **One dependency, as a submodule** — Portable C11, libc and host file I/O, and cJSON
+  (`external/cJSON`, the same commit as nd100x) for the user file `USERS.JSON`
+  ([docs/users-json.md](docs/users-json.md))
 
 ## Quick Start
 
@@ -30,6 +32,7 @@ ndmonlib is a portable, callback-based MON (Monitor Call) subsystem for emulatin
 
 ```bash
 cd ~/repos/ndmonlib
+git submodule update --init --recursive   # external/cJSON
 mkdir build && cd build
 cmake ..
 make
@@ -42,6 +45,7 @@ ctest
    ```bash
    cd ~/repos/nd500x
    git submodule add ../ndmonlib external/ndmonlib
+   git submodule update --init --recursive external/ndmonlib   # brings external/cJSON
    ```
 
 2. **Implement architecture callbacks** (e.g., `src/cpu/nd500_mon_callbacks.c`):

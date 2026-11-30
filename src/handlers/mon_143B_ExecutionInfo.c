@@ -60,7 +60,7 @@
  * its ND-5000 - with PLANC-500 through #MON_P: SYSTEM 0 1 1 0, probe MC25; LANE2, slot
  * [011], 0 1 1 9, probe MC29; M8C, slot [013], 0 1 1 11, probe MC31; nd-lang
  * docs/measurements/moncalls-m8-2026-11-30.md). The host tree has no user file, so the
- * indexes come from USER-INDEXES.TXT in the SINTRAN root (mon_config_get_user_index).
+ * indexes come from USERS.JSON in the SINTRAN root (mon_config_get_user_index).
  * This handler gave 401B (directory 1, user 1) for every user until 2026-11-30, a
  * number nothing measured (BUGS.md M8). A user the list does not name stops the call by
  * name: there is no index to give that SINTRAN would give. */
@@ -73,10 +73,10 @@ MonResult mon_143B_ExecutionInfo(MonContext* ctx) {
     const char* user = mon_config_get_current_user();
 
     if (!mon_config_get_user_index(user, &dir_idx, &usr_idx)) {
-        mon_log(MON_LOG_WARN, MON_ID_143B ": user %s has no index in %s/USER-INDEXES.TXT",
+        mon_log(MON_LOG_WARN, MON_ID_143B ": user %s has no index in %s/" MON_CONFIG_USER_FILE,
                 user, mon_config_get_sintran_root());
         mon_request_halt(ctx, "ExecutionInfo (143B): the current user has no directory and "
-                              "user index in USER-INDEXES.TXT of the SINTRAN root, so the "
+                              "user index in " MON_CONFIG_USER_FILE " of the SINTRAN root, so the "
                               "index SINTRAN III would give is not known");
         return MON_ERROR;
     }
