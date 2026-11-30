@@ -19,21 +19,21 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 
+/* The ND-500 entry the registry calls: the generated fetch (two CALLG arguments; fewer is 157B),
+ * the work below, the generated return (NoOfBytes written on success). The ND-100 entry (T the
+ * file number; the skip return with the size as a double word in A and D, the code in A at P+1:
+ * nd-lang tests/moncall M62) is mon_nd100_62B. Both come from the calling: block of
+ * 62B_GETBYTESINFILE.yaml. */
 MonResult mon_62B_GetBytesInFile(MonContext* ctx) {
-    /* Defensive check for argument count */
-    if (ctx->arg_count < 1) {
-        mon_log(MON_LOG_WARN, MON_ID_62B ": Missing parameters (need 1, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+    return mon_nd500_62B(ctx);
+}
 
-    /* Read file number */
-    uint32_t file_no = mon_read_param_word(ctx, 0);
-
-    MON_LOG_IN_WORD(ctx, 0, "FileNumber");
+/* The work part, the same for both CPUs. */
+MonResult mon_work_62B_GetBytesInFile(MonContext* ctx, MonArgs_62B* a) {
+    uint32_t file_no = a->FileNumber;
 
     mon_log(MON_LOG_DEBUG, MON_ID_62B ": IN: FileNumber=%o", file_no);
 
@@ -78,11 +78,8 @@ MonResult mon_62B_GetBytesInFile(MonContext* ctx) {
 
     mon_log(MON_LOG_DEBUG, MON_ID_62B ": OUT: File %o has %o bytes", file_no, bytes_in_file);
 
-    /* Write bytes to output parameter (arg[1]) */
-    if (ctx->arg_count >= 2) {
-        mon_write_param_word(ctx, 1, bytes_in_file);
-        MON_LOG_OUT_WORD(ctx, 1, "NoOfBytes");
-    }
+    /* The ND-500 return writes it to the second argument, the ND-100 one puts it in A and D */
+    a->NoOfBytes = bytes_in_file;
 
     mon_set_success(ctx);
     return MON_SUCCESS;

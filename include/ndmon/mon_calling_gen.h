@@ -844,6 +844,77 @@ static inline MonResult mon_nd500_50B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 62B GetBytesInFile (metadata/calls/62B_GETBYTESINFILE.yaml) ------------------------------------------- */
+typedef struct MonArgs_62B {
+    uint32_t FileNumber;
+    uint32_t NoOfBytes;
+} MonArgs_62B;
+MonResult mon_work_62B_GetBytesInFile(MonContext *ctx, MonArgs_62B *a);
+
+static inline int mon_fetch_nd100_62B(MonNd100 *c, MonArgs_62B *a)
+{
+    a->FileNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_62B(MonContext *ctx, MonNd100 *c, const MonArgs_62B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)(a->NoOfBytes >> 16);  /* NoOfBytes, high half */
+        c->d = (uint16_t)a->NoOfBytes;          /* NoOfBytes, low half */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_62B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_62B a;
+    a.FileNumber = 0;
+    a.NoOfBytes = 0;
+    const int e = mon_fetch_nd100_62B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_62B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_62B_GetBytesInFile(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_62B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_62B(MonContext *ctx, MonArgs_62B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 2u) {
+        mon_log(MON_LOG_WARN, "MON 62B: missing parameters (need 2, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->FileNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_62B(MonContext *ctx, const MonArgs_62B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 1u) ctx->write_word(ctx->cpu, ctx->arg_addresses[1], a->NoOfBytes);
+}
+static inline MonResult mon_nd500_62B(MonContext *ctx)
+{
+    MonArgs_62B a;
+    a.FileNumber = 0;
+    a.NoOfBytes = 0;
+    const int e = mon_fetch_nd500_62B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_62B_GetBytesInFile(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_62B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 64B WarningMessage (metadata/calls/64B_WarningMessage.yaml) ------------------------------------------- */
 typedef struct MonArgs_64B {
     uint32_t ErrCode;

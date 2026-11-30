@@ -192,7 +192,7 @@ calling:
     min_args: 2
     params:
       - {name: FileNumber, index: 0, pass: address, kind: int32}
-      - {name: NoOfBytes, index: 1, pass: address, kind: int32, io: O}
+      - {name: NoOfBytes, index: 1, pass: address, kind: int32, io: O, when: success}
     result: []
     return: {form: k_flag, error_reg: W1}
     source: {doc: manual, page: 225, example: assembly_500, note: 'CALLG GetBytesInFile, 2, FileNumber, NoOfBytes; IF K GO ERROR'}
@@ -203,6 +203,11 @@ calling:
       note: 'PLANC-LIB FILESIZE (#FILO) makes this call with these two arguments (nd-lang runtime/planc_filelib.c, filo_inner, read from the real library).'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-11-30'
+    field: calling.nd500.params NoOfBytes (when)
+    old: 'io: O'
+    new: 'io: O, when: success - written on the normal return only, as the handler did'
+    why: 'The 62B handler moved to the fetch / work / return split (ndmonlib) so FTN-2090I on the ND-100 can ask the size of a file; the ND-100 form was already measured (M62)'
   - date: '2026-11-30'
     field: calling
     old: (none)

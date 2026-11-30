@@ -1199,6 +1199,21 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1,
               "ND-100 76B on 100B: skip for 512, 0, 1, 177776B and 2048 words (M76 01 to 05)");
     }
+    /* 62B from an ND-100 program (nd-lang tests/moncall/golden/nd100/M62.out): the scratch file
+     * skipped with its size in A and D; 101B, 777B, 0 and 177777B 132B, 1 133B at P+1 */
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.t = 0100; c.d = 0123456; c.x = 0123456;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 062;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 && c.x == 0123456,
+          "ND-100 62B on 100B (empty here): skip, the size 0 in A and D (M62 01)");
+    static const struct { uint16_t t, code; } m62[] = { {0101, 0132}, {0777, 0132}, {0, 0132}, {1, 0133}, {0177777, 0132} };
+    for (size_t k = 0; k < sizeof m62 / sizeof m62[0]; k++) {
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = m62[k].t; c.d = 0123456;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 062;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == m62[k].code && c.d == 0123456,
+              "ND-100 62B 101B, 777B, 0, 1, 177777B: P+1, 132B or 133B in A, D as it was (M62 02 to 06)");
+    }
     mon_file_table_reset();
 }
 
