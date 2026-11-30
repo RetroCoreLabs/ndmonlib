@@ -26,27 +26,28 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 
 /* Maximum reasonable block size */
-#define MAX_BLOCK_SIZE 65536
+/* The largest size taken: 177776B words from an ND-100 program was taken (nd-lang tests/moncall
+ * M76 ND-100 case 04), which is 377774B bytes; the largest the ND-100 form can give is 177777B
+ * words. What the ND-500 takes between 2048 and -2 bytes was not measured. */
+#define MAX_BLOCK_SIZE (2u * 0177777u)
 
+/* The ND-500 entry the registry calls: the generated fetch (two CALLG arguments; fewer is 157B),
+ * the work below, the generated return. The ND-100 entry (T the file number, A the size in
+ * words, which the fetch gives here in bytes; the skip return on success, the code in A at P+1)
+ * is mon_nd100_76B. Both come from the calling: block of 76B_SetBlockSize.yaml. */
 MonResult mon_76B_SetBlockSize(MonContext* ctx) {
-    /* Defensive check for argument count */
-    if (ctx->arg_count < 2) {
-        mon_log(MON_LOG_WARN, MON_ID_76B ": Missing parameters (need 2, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+    return mon_nd500_76B(ctx);
+}
 
-    /* Read parameters */
-    uint32_t file_no = mon_read_param_word(ctx, 0);
-    uint32_t block_size = mon_read_param_word(ctx, 1);
+/* The work part, the same for both CPUs. BlockSize is in bytes. */
+MonResult mon_work_76B_SetBlockSize(MonContext* ctx, MonArgs_76B* a) {
+    uint32_t file_no = a->FileNumber;
+    uint32_t block_size = a->BlockSize;
 
-    MON_LOG_IN_WORD(ctx, 0, "FileNumber");
-    MON_LOG_IN_WORD(ctx, 1, "BlockSize");
-
-    mon_log(MON_LOG_DEBUG, MON_ID_76B ": IN: FileNumber=%o, BlockSize=%o",
+    mon_log(MON_LOG_DEBUG, MON_ID_76B ": IN: FileNumber=%o, BlockSize=%o bytes",
             file_no, block_size);
 
     /* SINTRAN III, from a PLANC-500 program on the ND-5000, twice on two boots (nd-lang
@@ -75,7 +76,8 @@ MonResult mon_76B_SetBlockSize(MonContext* ctx) {
      * return (so did 0 BLOCKSIZE in nd-lang tests/oracle/filelib/H03, BUGS.md M16); 1 (odd)
      * and -2 gave 174B Illegal parameter; 512 and 2048 the normal return. What size 0
      * leaves in force was not measured: the size is left as it was (inference; BUGS.md
-     * M18). The upper limit MAX_BLOCK_SIZE is ndmonlib's own, not measured. */
+     * M18). From an ND-100 program, where the size is in words, 1 and 177776B were taken
+     * (M76 ND-100 cases 03, 04): 2 and 377774B bytes here. */
     if (block_size == 0) {
         mon_set_success(ctx);
         return MON_SUCCESS;

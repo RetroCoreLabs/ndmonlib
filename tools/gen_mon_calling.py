@@ -137,6 +137,10 @@ def gen_fetch_nd100(call, S):
                 # signed: true - the value is a two's complement 16-bit number (3B: strategy -1);
                 # widened with its sign, as the ND-500 passes the same parameter as a 32-bit integer
                 lines.append(f"    a->{n} = (uint32_t)(int32_t)(int16_t)c->{REGS[p['regs'][0]]};   /* signed */")
+            elif p.get("unit") == "words":
+                # unit: words - the ND-100 gives a count of 16-bit words where the work part
+                # takes bytes (76B: the ND-100 block size is in words, the ND-500 one in bytes)
+                lines.append(f"    a->{n} = 2u * (uint32_t)c->{REGS[p['regs'][0]]};   /* words to bytes */")
             else:
                 lines.append(f"    a->{n} = c->{REGS[p['regs'][0]]};")
             if "range" in p:

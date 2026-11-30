@@ -675,6 +675,20 @@ static void test_43B(void)
           "ND-500 43B -3: the normal return (M43)");
 }
 
+static void test_76B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 76B SetBlockSize ==\n");
+    /* nd-lang tests/moncall/golden/nd100/M76.out: 101B, 777B and 177777B gave 132B at P+1; the
+     * sizes on the open scratch file are in test/integration (test_nd100_50B) */
+    static const uint16_t nofile[] = { 0101, 0777, 0177777 };
+    for (size_t k = 0; k < sizeof nofile / sizeof nofile[0]; k++) {
+        nd100_init(&c); c.t = nofile[k]; c.a = 512;
+        check(run_nd100(&ctx, &c, 076) == MON_ERROR && c.skip == 0 && c.a == 0132,
+              "ND-100 76B on 101B, 777B, 177777B: P+1, 132B in A (M76)");
+    }
+}
+
 int main(void)
 {
     mon_init();
@@ -683,6 +697,7 @@ int main(void)
     test_11B_113B();
     test_114B();
     test_43B();
+    test_76B();
     test_3B();
     test_12B();
     test_2B();

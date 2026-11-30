@@ -1185,6 +1185,21 @@ static void test_nd100_50B(void) {
     check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_ERROR && ctx.halt_requested,
           "ND-100 50B with X = 0 (the name from the terminal, not measured): the program stops by name");
     mon_file_close((int)fa);
+
+    /* 76B from an ND-100 program on the scratch file 100B: the size is in words; 512, 0, 1,
+     * 177776B and 2048 skipped (nd-lang tests/moncall/golden/nd100/M76.out cases 01 to 05),
+     * where the ND-500 gave 174B for 1 and -2 bytes */
+    check(mon_open_scratch_file("(SCRATCH)SCRATCH76", "DATA") == 0100, "the scratch file opens as 100B");
+    static const uint16_t sizes[] = { 512, 0, 1, 0177776, 2048 };
+    for (size_t k = 0; k < sizeof sizes / sizeof sizes[0]; k++) {
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0100; c.a = sizes[k];
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 076;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1,
+              "ND-100 76B on 100B: skip for 512, 0, 1, 177776B and 2048 words (M76 01 to 05)");
+    }
+    mon_file_table_reset();
 }
 
 static void test_m23_50B_221B_as_sintran(void) {

@@ -911,6 +911,77 @@ static inline MonResult mon_nd500_64B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 76B SetBlockSize (metadata/calls/76B_SetBlockSize.yaml) --------------------------------------------- */
+typedef struct MonArgs_76B {
+    uint32_t FileNumber;
+    uint32_t BlockSize;
+} MonArgs_76B;
+MonResult mon_work_76B_SetBlockSize(MonContext *ctx, MonArgs_76B *a);
+
+static inline int mon_fetch_nd100_76B(MonNd100 *c, MonArgs_76B *a)
+{
+    a->FileNumber = c->t;
+    a->BlockSize = 2u * (uint32_t)c->a;   /* words to bytes */
+    return 0;
+}
+static inline void mon_return_nd100_76B(MonContext *ctx, MonNd100 *c, const MonArgs_76B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_76B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_76B a;
+    a.FileNumber = 0;
+    a.BlockSize = 0;
+    const int e = mon_fetch_nd100_76B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_76B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_76B_SetBlockSize(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_76B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_76B(MonContext *ctx, MonArgs_76B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 2u) {
+        mon_log(MON_LOG_WARN, "MON 76B: missing parameters (need 2, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->FileNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->BlockSize = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    return 0;
+}
+static inline void mon_return_nd500_76B(MonContext *ctx, const MonArgs_76B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_76B(MonContext *ctx)
+{
+    MonArgs_76B a;
+    a.FileNumber = 0;
+    a.BlockSize = 0;
+    const int e = mon_fetch_nd500_76B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_76B_SetBlockSize(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_76B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 113B GetCurrentTime (metadata/calls/113B_GetCurrentTime.yaml) ------------------------------------------ */
 typedef struct MonArgs_113B {
     uint32_t TimeBuffer[7];
