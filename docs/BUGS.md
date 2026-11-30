@@ -509,15 +509,17 @@ prints what SINTRAN III printed (size 1040, nd-lang BUGS.md B10). 1556 after rec
 what SINTRAN III gave in M16; M16 stays open for FILESIZE after a sequential open (0 under
 SINTRAN III).
 
-## M25 - 317B ExecuteCommand answers success without doing the command (open)
+## M25 - 317B ExecuteCommand answered success without doing the command (fixed 2026-11-30)
 
 `src/handlers/mon_317B_ExecuteCommand.c`: with no runner registered (`mon_set_execute_command`),
-or when the runner says the name is no program it knows (result below 0), 317B gives the normal
-return and does nothing. A program that asks for a command is then told it was done. What
-SINTRAN III does for such a command through 317B was not measured. The rule for 70B applies
-here too: a command ndmonlib does not carry out must stop the program by name. Not changed with
-this entry: 317B is used by the nd500x shell to run nested programs (NC's CAT-500 back end), and
-which callers reach the success path is not known.
+or when the runner said the name is no program it knows (result below 0), 317B gave the normal
+return and did nothing. A program that asked for a command was then told it was done. What
+SINTRAN III does for such a command through 317B was not measured.
+
+Fixed: both cases now stop the program by name, as an unknown monitor call does. Every 317B call
+is written down like 70B (`mon_command_record_317`: a line "MON 317B UECOM: ..." always printed
+for stopped and refused, and a count in `mon_command_summary`). A program the runner ran gives
+success; one that ran and failed keeps 174B. Test test_executecommand_317B_M25.
 
 70B was checked for the same fault and has none: every path either carries out the command
 (CREATE-FILE), gives the measured 174B (a name with no match, or more than one, from an ND-500

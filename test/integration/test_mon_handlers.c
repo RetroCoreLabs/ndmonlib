@@ -1677,7 +1677,7 @@ static void test_callcommand_70B_record(void) {
 
     log_n = 0;
     mon_command_summary();
-    check(log_n == 7 && strcmp(log_lines[0], "MON 70B COMMND summary: 7 calls") == 0 &&
+    check(log_n == 7 && strcmp(log_lines[0], "MON 70B/317B command summary: 7 calls") == 0 &&
               strstr(log_lines[1], "2  CREATE-FILE") != NULL &&
               strstr(log_lines[1], "carried out") != NULL &&
               strstr(log_lines[5], "CREATE-FILE") != NULL && strstr(log_lines[5], "stopped") != NULL,
@@ -1686,6 +1686,78 @@ static void test_callcommand_70B_record(void) {
     log_n = 0;
     mon_command_summary();
     check(log_n == 0, "summary with no 70B call prints nothing");
+    mon_log_set_callback(NULL);
+}
+
+/* 317B ExecuteCommand (BUGS.md M25): a command that is not run stops by name, never success;
+ * every call has its line and is counted in the summary. */
+static int exec_result;
+static int exec_runner(void* cpu, void* machine, const char* command) {
+    (void)cpu; (void)machine; (void)command;
+    return exec_result;
+}
+static MonResult call_317B(MonContext* ctx, const char* text) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    memcpy(&mock_mem[0x400], text, strlen(text));
+    mock_write_word(NULL, 0x310, (uint32_t)strlen(text));
+    mock_write_word(NULL, 0x314, 0x400u);
+    ctx->arg_count = 1;
+    ctx->arg_addresses[0] = 0x310;
+    ctx->mon_number = 0317u;
+    return mon_dispatch(ctx);
+}
+static void test_executecommand_317B_M25(void) {
+    MonContext ctx;
+    const char *asked, *action;
+    unsigned count;
+    MonResult r;
+    printf("== M25: 317B ExecuteCommand stops by name, every call recorded ==\n");
+
+    mon_log_set_callback(capture_log);
+    mon_log_enable(0);
+    mon_command_record_reset();
+
+    mon_set_execute_command(NULL);
+    log_n = 0;
+    r = call_317B(&ctx, "CAT-CAT5-B X'");
+    check(r == MON_ERROR && ctx.halt_requested && !(ctx.error_flag && !ctx.halt_requested) &&
+              log_n == 1 &&
+              strstr(log_lines[0], "MON 317B UECOM: 'CAT-CAT5-B X' -> 317B CAT-CAT5-B: stopped (no command runner") != NULL,
+          "317B with no runner: stopped by name, line printed with logging off");
+
+    mon_set_execute_command(exec_runner);
+    exec_result = -1;
+    log_n = 0;
+    r = call_317B(&ctx, "XYZZY'");
+    check(r == MON_ERROR && ctx.halt_requested && log_n == 1 &&
+              strstr(log_lines[0], "-> 317B XYZZY: stopped (not a program") != NULL,
+          "317B unknown program: stopped by name, never success");
+
+    exec_result = 3;
+    log_n = 0;
+    r = call_317B(&ctx, "NC-A'");
+    check(r == MON_ERROR && ctx.error_flag && ctx.error_code == 0174 && !ctx.halt_requested &&
+              log_n == 1 && strstr(log_lines[0], "-> 317B NC-A: refused 174B (the program ran and failed (3))") != NULL,
+          "317B program ran and failed: 174B, line printed");
+
+    exec_result = 0;
+    log_n = 0;
+    r = call_317B(&ctx, "NC-A'");
+    check(r == MON_SUCCESS && !ctx.halt_requested && log_n == 0,
+          "317B program ran: success, no line with logging off");
+    mon_set_execute_command(NULL);
+
+    check(mon_command_record_get(0, &asked, &action, &count) == 4, "317B summary: four pairs");
+    (void)mon_command_record_get(3, &asked, &action, &count);
+    check(strcmp(asked, "317B NC-A") == 0 && strcmp(action, "carried out") == 0 && count == 1,
+          "317B summary: 317B NC-A carried out 1");
+    log_n = 0;
+    mon_command_summary();
+    check(log_n == 5 && strstr(log_lines[0], "summary: 4 calls") != NULL &&
+              strstr(log_lines[2], "317B XYZZY") != NULL && strstr(log_lines[2], "stopped") != NULL,
+          "317B summary printed with logging off");
+    mon_command_record_reset();
     mon_log_set_callback(NULL);
 }
 int main(void) {
@@ -1719,6 +1791,7 @@ int main(void) {
     test_uelogin_320B_M8();
     test_callcommand_70B_create_file_M10();
     test_callcommand_70B_record();
+    test_executecommand_317B_M25();
     test_m15_43B_16B_71B_72B_as_sintran();
     test_m17_36B_307B_as_sintran();
     test_m18_66B_as_sintran();

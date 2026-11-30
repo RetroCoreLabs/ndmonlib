@@ -13,8 +13,8 @@
  *
  * Note: the command is only executed when the frontend has registered a
  * runner with mon_set_execute_command() and that runner knows the program.
- * With no runner, or an unknown program, the command is logged and the call
- * returns success without executing anything.
+ * With no runner, or an unknown program, the program stops by name (BUGS.md
+ * M25); every call is logged and counted (mon_command_record_317).
  *
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
@@ -22,6 +22,8 @@
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
+#include "ndmon/mon_command.h"
+#include <stdio.h>
 #include <stdlib.h>
 
 /* Frontend-registered nested-command runner (loads+runs a DOM re-entrantly).
@@ -89,21 +91,35 @@ MonResult mon_317B_ExecuteCommand(MonContext* ctx) {
      * re-entrantly (sharing this file table) so the back-end actually produces
      * its output. Contract: 0=ran ok, <0=not a known program (fall back to the
      * benign stub), >0=program ran but failed. */
+    /* Every call is recorded (mon_command_record_317) and counted in the end-of-run summary.
+     * A command that is not run stops the program by name, as an unknown monitor call does:
+     * what SINTRAN III answers through 317B for it was not measured (ndmonlib BUGS.md M25). */
+    static char reason[200]; /* halt_reason is kept as a pointer */
     if (g_exec_cmd) {
         int r = g_exec_cmd(ctx->cpu, ctx->machine, command);
         if (r == 0) {
-            mon_log(MON_LOG_INFO, MON_ID_317B ": nested '%s' completed", command);
+            mon_command_record_317(command, MON_COMMAND_ACT_DONE, NULL);
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
         if (r > 0) {
-            mon_log(MON_LOG_WARN, MON_ID_317B ": nested '%s' failed (%d)", command, r);
+            char why[64];
+            snprintf(why, sizeof why, "the program ran and failed (%d)", r);
+            mon_command_record_317(command, MON_COMMAND_ACT_REFUSED, why);
             mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B */
             return MON_ERROR;
         }
-        /* r < 0: not a known program - fall through to benign stub success. */
+        mon_command_record_317(command, MON_COMMAND_ACT_STOPPED,
+                               "not a program the frontend can run");
+        snprintf(reason, sizeof reason, "ExecuteCommand (317B): '%.60s' is not a program the "
+                 "frontend can run; the command is not carried out", command);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
     }
 
-    mon_set_success(ctx);
-    return MON_SUCCESS;
+    mon_command_record_317(command, MON_COMMAND_ACT_STOPPED, "no command runner in this frontend");
+    snprintf(reason, sizeof reason, "ExecuteCommand (317B): no command runner in this frontend "
+             "for '%.60s'", command);
+    mon_request_halt(ctx, reason);
+    return MON_ERROR;
 }

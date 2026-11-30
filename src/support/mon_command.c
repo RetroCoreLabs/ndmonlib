@@ -505,31 +505,21 @@ static const char* action_text(int action) {
     }
 }
 
-void mon_command_record(const char* text, int match, const char* command, int action,
+/* One line and one count for a call: `call` names it ("70B COMMND", "317B UECOM"), `asked`
+ * is what the summary groups by. */
+static void record_call(const char* call, const char* t, const char* asked, int action,
                         const char* why) {
-    char asked[48];
     const char* act = action_text(action);
-    const char* verb;
-    const char* t = text ? text : "";
     int has_why = why && why[0];
-    size_t i, vlen;
-
-    verb = line_name(t, &vlen, NULL);
-    if (vlen > 30) vlen = 30;
-    if (match == 0 && command) {
-        snprintf(asked, sizeof asked, "%s", command);
-    } else {
-        snprintf(asked, sizeof asked, "%.*s (%s)", (int)vlen, verb,
-                 match == MON_COMMAND_AMBIGUOUS ? "ambiguous" : "no match");
-    }
+    size_t i;
 
     /* The line. Refused and stopped are always printed. Carried out goes at INFO with the
      * rest of the MON-call log (mon_log_enable, e.g. ND500X_MONLOG), where every handler's
      * normal work is logged; the summary counts it either way. */
     if (action == MON_COMMAND_ACT_DONE) {
-        mon_log(MON_LOG_INFO, "MON 70B COMMND: '%s' -> %s: %s", t, asked, act);
+        mon_log(MON_LOG_INFO, "MON %s: '%s' -> %s: %s", call, t, asked, act);
     } else {
-        mon_log_always(MON_LOG_WARN, "MON 70B COMMND: '%s' -> %s: %s%s%s%s", t, asked, act,
+        mon_log_always(MON_LOG_WARN, "MON %s: '%s' -> %s: %s%s%s%s", call, t, asked, act,
                        has_why ? " (" : "", has_why ? why : "", has_why ? ")" : "");
     }
 
@@ -547,6 +537,38 @@ void mon_command_record(const char* text, int match, const char* command, int ac
     } else {
         s_record_lost++;
     }
+}
+
+void mon_command_record(const char* text, int match, const char* command, int action,
+                        const char* why) {
+    char asked[48];
+    const char* t = text ? text : "";
+    const char* verb;
+    size_t vlen;
+
+    verb = line_name(t, &vlen, NULL);
+    if (vlen > 30) vlen = 30;
+    if (match == 0 && command) {
+        snprintf(asked, sizeof asked, "%s", command);
+    } else {
+        snprintf(asked, sizeof asked, "%.*s (%s)", (int)vlen, verb,
+                 match == MON_COMMAND_AMBIGUOUS ? "ambiguous" : "no match");
+    }
+    record_call("70B COMMND", t, asked, action, why);
+}
+
+void mon_command_record_317(const char* text, int action, const char* why) {
+    char asked[48];
+    const char* t = text ? text : "";
+    const char* verb;
+    size_t vlen;
+
+    /* 317B names a program to run (e.g. NC's CAT-CAT5-B), not a command of the list: the
+     * summary groups by that first word, marked 317B. */
+    verb = line_name(t, &vlen, NULL);
+    if (vlen > 30) vlen = 30;
+    snprintf(asked, sizeof asked, "317B %.*s", (int)vlen, verb);
+    record_call("317B UECOM", t, asked, action, why);
 }
 
 size_t mon_command_record_get(size_t index, const char** asked, const char** action,
@@ -569,7 +591,7 @@ void mon_command_summary(void) {
     unsigned total = s_record_lost;
     for (i = 0; i < s_record_count; i++) total += s_records[i].count;
     if (total == 0) return; /* no 70B call in this run */
-    mon_log_always(MON_LOG_WARN, "MON 70B COMMND summary: %u call%s", total,
+    mon_log_always(MON_LOG_WARN, "MON 70B/317B command summary: %u call%s", total,
                    total == 1 ? "" : "s");
     for (i = 0; i < s_record_count; i++) {
         mon_log_always(MON_LOG_WARN, "  %5u  %-32s %s", s_records[i].count, s_records[i].asked,

@@ -97,6 +97,10 @@ enum {
 void mon_command_record(const char* text, int match, const char* command, int action,
                         const char* why);
 
+/* The same record for MON 317B ExecuteCommand: the line starts "MON 317B UECOM:", and the
+ * summary groups by "317B <first word>". */
+void mon_command_record_317(const char* text, int action, const char* why);
+
 /* Prints, always, a count of each command and what was done with it since the start of
  * the run (or the last mon_command_record_reset); prints nothing when there was no 70B call.
  * The front ends call it at the end of a run. */
