@@ -173,3 +173,22 @@ out CREATE-FILE in the forms SINTRAN III was measured with (nd-lang probes MC41 
   no pages; SINTRAN III's file holds 0 bytes either way).
 - The manual says the program terminates on an error in the command; for FILE ALREADY EXISTS,
   ILLEGAL CHARACTER IN PARAMETER and NOT DECIMAL NUMBER it did not. Other errors not measured.
+
+## M10 - 2B, 22B, 162B: the error answers on the ND-100 differ (2026-11-30)
+
+Measured with an ND-100 MAC program under SINTRAN III VSX/500 L on nd100x (nd-lang probe MONP1,
+`docs/measurements/moncalls-nd100-first-2026-11-30.md`); SINTRAN's own text from 64B in quotes.
+The success paths agree with the library (`test/unit/test_calling.c`); these error answers do
+not, and are not changed yet, because the same work part answers the ND-500 and these cases
+were not measured from an ND-500 program:
+
+| Call, device | SINTRAN III (ND-100) | this library |
+|---|---|---|
+| 2B, 777B | no skip, 123B "NOT OPEN FOR SEQUENTIAL WRITE" | 030B No such device name |
+| 2B, 100B (no file open) | no skip, 123B "NOT OPEN FOR SEQUENTIAL WRITE" | 132B No file opened with this number |
+| 22B, 777B | no skip, 240B "ILLEGAL DEVICE TYPE" | 030B No such device name |
+| 162B, 777B | nothing printed, no skip, 140002B in A | prints the text, status 0 |
+| 162B, 100B | nothing printed, no skip, 140002B in A | 174B, status 52 (ND-100: 52 in A) |
+
+Not known: what 140002B means (it is not a code 64B prints a text for); whether an ND-500
+program gets the same codes (the next lane-2 probe, with ON ROUTINEERROR to read ErrCode).

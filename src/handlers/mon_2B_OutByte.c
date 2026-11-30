@@ -19,23 +19,21 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 
+/* The ND-500 entry the registry calls: the generated fetch (two 32-bit words at the CALLG
+ * addresses; fewer than 2 arguments is 157B), the work below, the generated return. The
+ * ND-100 entry (T = device, A = byte, skip on success, the code in A on error) is
+ * mon_nd100_2B in mon_calling_gen.h. Both come from the calling: block of 2B_OutByte.yaml. */
 MonResult mon_2B_OutByte(MonContext* ctx) {
-    /* Defensive check for argument count - need both INPUT params */
-    if (ctx->arg_count < 2) {
-        mon_log(MON_LOG_WARN, MON_ID_2B ": Missing parameters (need 2, got %u)", ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+    return mon_nd500_2B(ctx);
+}
 
-    /* Read parameters */
-    uint32_t device_no = mon_read_param_word(ctx, 0);
-    uint32_t output_value = mon_read_param_word(ctx, 1);
-    uint8_t byte_out = (uint8_t)(output_value & 0xFF);
-
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
-    MON_LOG_IN_WORD(ctx, 1, "OutputValue");
+/* The work part, the same for both CPUs. */
+MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
+    uint32_t device_no = a->DeviceNumber;
+    uint8_t byte_out = (uint8_t)(a->OutputValue & 0xFF);
 
     mon_log(MON_LOG_DEBUG, MON_ID_2B ": IN: DeviceNumber=%o, OutputValue=0x%02X ('%c')",
             device_no, byte_out,

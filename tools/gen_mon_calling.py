@@ -1,0 +1,379 @@
+#!/usr/bin/env python3
+"""
+gen_mon_calling.py - write the fetch and return code of each CPU from the `calling:` block of
+the call YAML files (metadata/calls/*.yaml), as plain C.
+
+Writes:
+  include/ndmon/mon_calling_gen.h  per call: the argument struct MonArgs_<n>B, the prototype of
+                                   the hand-written work function, and static inline fetch,
+                                   return and entry functions for the ND-100 and the ND-500
+  src/core/mon_calling_gen.c       mon_nd100_calls[] and mon_nd500_calls[], indexed by the call
+                                   number (no lookup by name at run time)
+
+Only the forms below are known to the generator; anything else in a calling block stops it
+with the file and the field named, so a form is never guessed:
+  nd100 params: loc reg (kind int16), loc reg_bytes (kind bytes, regs in byte order),
+                loc list (kind int16, or kind text with count: and bytes:)
+  nd100 return: form skip_on_ok (error_reg A) or form none (status_reg A, from result:)
+  nd500 params: pass address with kind int32, descriptor (bytes:), text_descriptor_or_raw
+                (count:, bytes:); optional: true and io: O for a written parameter
+  nd500 return: form k_flag; result reg W1 when: success
+The rules for the block: NDInsight Developer/MON/calls/SCHEMA-EMULATION-BLOCK.md.
+
+Usage:  python3 tools/gen_mon_calling.py          (from anywhere; paths are from this file)
+        python3 tools/gen_mon_calling.py --check  (exit 1 when the checked-in files differ)
+"""
+
+import glob
+import os
+import re
+import sys
+
+import yaml
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CALLS = os.path.join(REPO, "metadata", "calls")
+OUT_H = os.path.join(REPO, "include", "ndmon", "mon_calling_gen.h")
+OUT_C = os.path.join(REPO, "src", "core", "mon_calling_gen.c")
+
+REGS = {"A": "a", "D": "d", "T": "t", "X": "x", "L": "l", "B": "b"}
+
+
+class GenError(Exception):
+    pass
+
+
+def need(cond, where, what):
+    if not cond:
+        raise GenError(f"{where}: {what}")
+
+
+def c_comment(text):
+    return text.replace("*/", "* /")
+
+
+def field_decls(call):
+    """The argument struct: every parameter either CPU names, once."""
+    fields = {}
+    order = []
+
+    def add(name, decl):
+        if name in fields:
+            need(fields[name] == decl, call["where"], f"parameter {name} has two C types: {fields[name]} / {decl}")
+            return
+        fields[name] = decl
+        order.append(name)
+
+    for cpu in ("nd100", "nd500"):
+        part = call["calling"].get(cpu)
+        if not part:
+            continue
+        for p in part["params"]:
+            kind = p["kind"]
+            if kind in ("int16", "int32"):
+                add(p["name"], f"uint32_t {p['name']};")
+            elif kind in ("bytes", "descriptor", "text", "text_descriptor_or_raw"):
+                need("bytes" in p, call["where"], f"{cpu} {p['name']}: kind {kind} needs bytes:")
+                add(p["name"], f"uint8_t  {p['name']}[{int(p['bytes'])}];\n    uint32_t {p['name']}_len;")
+            else:
+                raise GenError(f"{call['where']}: {cpu} {p['name']}: kind {kind} is not known to the generator")
+        for r in part.get("result", []) or []:
+            if r["name"] not in fields:
+                add(r["name"], f"uint32_t {r['name']};")
+    return [fields[n] for n in order]
+
+
+def gen_fetch_nd100(call, S):
+    part = call["calling"]["nd100"]
+    w = call["where"]
+    lines = []
+    list_reg = part.get("list_reg")
+    if list_reg:
+        need(list_reg in REGS, w, f"nd100 list_reg {list_reg}")
+        lines.append(f"    const uint16_t list = c->{REGS[list_reg]};   /* address of the parameter list */")
+    for p in part["params"]:
+        loc, kind, n = p["loc"], p["kind"], p["name"]
+        if loc == "reg" and kind == "int16":
+            need(len(p["regs"]) == 1, w, f"nd100 {n}: reg takes one register")
+            lines.append(f"    a->{n} = c->{REGS[p['regs'][0]]};")
+        elif loc == "reg_bytes" and kind == "bytes":
+            regs = p["regs"]
+            need(len(regs) * 2 == int(p["bytes"]), w, f"nd100 {n}: {len(regs)} registers for {p['bytes']} bytes")
+            for i, r in enumerate(regs):
+                lines.append(f"    a->{n}[{2 * i}] = (uint8_t)(c->{REGS[r]} >> 8);  a->{n}[{2 * i + 1}] = (uint8_t)c->{REGS[r]};")
+            lines.append(f"    a->{n}_len = {int(p['bytes'])}u;")
+        elif loc == "list" and kind == "int16":
+            need(list_reg, w, f"nd100 {n}: loc list with no list_reg")
+            lines.append(f"    a->{n} = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u)));")
+        elif loc == "list" and kind == "text":
+            pass  # after the count, below
+        else:
+            raise GenError(f"{w}: nd100 {n}: loc {loc} with kind {kind} is not known to the generator")
+    for p in part["params"]:
+        if p["loc"] == "list" and p["kind"] == "text":
+            n, cnt, mx = p["name"], p["count"], int(p["bytes"])
+            need(any(q["name"] == cnt for q in part["params"]), w, f"nd100 {n}: count {cnt} is not a parameter")
+            lines += [
+                f"    {{   /* {n}: bytes from a word address, left byte first; at most {cnt} and {mx};",
+                f"         * the copy ends after an apostrophe (047B), which the work part reads as the end */",
+                f"        const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u));",
+                f"        const uint32_t lim = a->{cnt} < {mx}u ? a->{cnt} : {mx}u;",
+                f"        uint32_t i = 0;",
+                f"        while (i < lim) {{",
+                f"            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));",
+                f"            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));",
+                f"            a->{n}[i++] = ch;",
+                f"            if (ch == 047u) break;",
+                f"        }}",
+                f"        a->{n}_len = i;",
+                f"    }}",
+            ]
+    return lines
+
+
+def gen_return_nd100(call):
+    part = call["calling"]["nd100"]
+    ret = part["return"]
+    w = call["where"]
+    if ret["form"] == "skip_on_ok":
+        need(ret.get("error_reg") in REGS, w, "nd100 return skip_on_ok needs error_reg")
+        need(not part.get("result"), w, "nd100 skip_on_ok with results is not known to the generator yet")
+        r = REGS[ret["error_reg"]]
+        return [
+            "    (void)a;",
+            "    if (r == MON_SUCCESS) {",
+            "        c->skip = 1;                       /* success: P+2 */",
+            "    } else {",
+            f"        c->skip = 0;                       /* error: P+1, the code in {ret['error_reg']} */",
+            f"        c->{r} = (uint16_t)ctx->error_code;",
+            "    }",
+        ]
+    if ret["form"] == "none":
+        st = ret.get("status_reg")
+        need(st in REGS, w, "nd100 return none needs status_reg")
+        res = [x for x in (part.get("result") or []) if x["reg"] == st]
+        need(len(res) == 1, w, f"nd100 return none: one result in {st} needed")
+        return [
+            "    (void)ctx; (void)r;",
+            "    c->skip = 0;                           /* no skip return for this call */",
+            f"    c->{REGS[st]} = (uint16_t)a->{res[0]['name']};",
+        ]
+    raise GenError(f"{w}: nd100 return form {ret['form']} is not known to the generator")
+
+
+def gen_fetch_nd500(call):
+    part = call["calling"]["nd500"]
+    w = call["where"]
+    lines = [
+        f"    if (ctx->arg_count < {int(part['min_args'])}u) {{",
+        f"        mon_log(MON_LOG_WARN, \"MON {call['octal']}: missing parameters (need {int(part['min_args'])}, got %u)\", ctx->arg_count);",
+        "        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */",
+        "    }",
+    ]
+    for p in part["params"]:
+        n, kind, i = p["name"], p["kind"], int(p["index"])
+        need(p["pass"] == "address", w, f"nd500 {n}: pass {p['pass']} is not known to the generator")
+        if p.get("io") == "O":
+            continue
+        guard = f"if (ctx->arg_count > {i}u) " if p.get("optional") else ""
+        if kind == "int32":
+            lines.append(f"    {guard}a->{n} = ctx->read_word(ctx->cpu, ctx->arg_addresses[{i}]);")
+        elif kind == "descriptor":
+            mx = int(p["bytes"])
+            lines += [
+                f"    {{   /* {n}: [count:4][address:4]; min(count, {mx}) bytes; the copy ends after a 0 byte */",
+                f"        const uint32_t desc = ctx->arg_addresses[{i}];",
+                f"        const uint32_t count = ctx->read_word(ctx->cpu, desc);",
+                f"        const uint32_t at = ctx->read_word(ctx->cpu, desc + 4u);",
+                f"        const uint32_t lim = count < {mx}u ? count : {mx}u;",
+                f"        uint32_t k = 0;",
+                f"        while (k < lim) {{",
+                f"            const uint8_t ch = ctx->read_byte(ctx->cpu, at + k);",
+                f"            a->{n}[k++] = ch;",
+                f"            if (ch == 0u) break;",
+                f"        }}",
+                f"        a->{n}_len = k;",
+                f"    }}",
+            ]
+        elif kind == "text_descriptor_or_raw":
+            pass  # after the count, below
+        else:
+            raise GenError(f"{w}: nd500 {n}: kind {kind} is not known to the generator")
+    for p in part["params"]:
+        if p["kind"] != "text_descriptor_or_raw":
+            continue
+        n, i, mx, cnt = p["name"], int(p["index"]), int(p["bytes"]), p["count"]
+        cp = [q for q in part["params"] if q["name"] == cnt]
+        need(len(cp) == 1, w, f"nd500 {n}: count {cnt} is not a parameter")
+        ci = int(cp[0]["index"])
+        lines += [
+            f"    {{   /* {n}: {i + 1} CALLG arguments = a [count:4][address:4] descriptor; more = the text",
+            f"         * itself, bounded by {cnt}; at most {mx} bytes; the copy ends after an apostrophe */",
+            f"        uint32_t lim = {mx}u;",
+            f"        uint32_t at = ctx->arg_addresses[{i}];",
+            f"        if (ctx->arg_count > {ci}u && a->{cnt} < lim) lim = a->{cnt};",
+            f"        if (ctx->arg_count == {i + 1}u) {{",
+            f"            uint32_t count = 0, base = 0;",
+            f"            for (int k = 0; k < 4; k++) count = (count << 8) | ctx->read_byte(ctx->cpu, at + (uint32_t)k);",
+            f"            for (int k = 0; k < 4; k++) base = (base << 8) | ctx->read_byte(ctx->cpu, at + 4u + (uint32_t)k);",
+            f"            at = base;",
+            f"            if (count < lim) lim = count;",
+            f"        }}",
+            f"        uint32_t k = 0;",
+            f"        while (k < lim) {{",
+            f"            const uint8_t ch = ctx->read_byte(ctx->cpu, at + k);",
+            f"            a->{n}[k++] = ch;",
+            f"            if (ch == 047u) break;",
+            f"        }}",
+            f"        a->{n}_len = k;",
+            f"    }}",
+        ]
+    lines.append("    return 0;")
+    return lines
+
+
+def gen_return_nd500(call):
+    part = call["calling"]["nd500"]
+    w = call["where"]
+    need(part["return"]["form"] == "k_flag", w, "nd500 return form other than k_flag")
+    lines = ["    (void)ctx; (void)a; (void)r;",
+             "    /* K and the error code are set by mon_set_error / mon_set_success in the work part */"]
+    for p in part["params"]:
+        if p.get("io") == "O":
+            i = int(p["index"])
+            lines.append(f"    if (ctx->arg_count > {i}u) ctx->write_word(ctx->cpu, ctx->arg_addresses[{i}], a->{p['name']});")
+    for res in part.get("result") or []:
+        need(res["reg"] == "W1" and res.get("when") == "success", w, f"nd500 result {res}")
+        lines.append(f"    if (r == MON_SUCCESS && ctx->set_i1) ctx->set_i1(ctx->cpu, a->{res['name']});")
+    return lines
+
+
+def load_calls():
+    calls = []
+    for path in sorted(glob.glob(os.path.join(CALLS, "*.yaml"))):
+        data = yaml.safe_load(open(path, encoding="utf-8"))
+        if not isinstance(data, dict) or "calling" not in data:
+            continue
+        octal = str(data["octal"])
+        m = re.fullmatch(r"([0-7]+)B", octal)
+        need(m, path, f"octal {octal}")
+        calls.append({"where": os.path.relpath(path, REPO), "octal": octal, "num": int(m.group(1), 8),
+                      "tag": m.group(1) + "B", "name": data["name"], "calling": data["calling"]})
+    calls.sort(key=lambda c: c["num"])
+    return calls
+
+
+def scalar_inits(call):
+    """Every field set before the fetch, so a field one CPU does not pass is 0, never stale."""
+    out = []
+    for d in field_decls(call):
+        for m in re.finditer(r"uint32_t (\w+);", d):
+            out.append(f"    a.{m.group(1)} = 0;")
+    return out
+
+
+def generate(calls):
+    h = [
+        "/* GENERATED by tools/gen_mon_calling.py from the calling: blocks of the YAML files in metadata/calls.",
+        " * Do not edit; change the YAML (in NDInsight, then tools/import_mon_calls.py) and run the",
+        " * generator again. See mon_calling.h for the three parts of a call. */",
+        "#ifndef MON_CALLING_GEN_H",
+        "#define MON_CALLING_GEN_H",
+        "",
+        "#include \"mon.h\"",
+        "#include \"mon_errors.h\"",
+        "#include \"mon_calling.h\"",
+        "",
+    ]
+    c = [
+        "/* GENERATED by tools/gen_mon_calling.py - the entries by call number. Do not edit. */",
+        "#include \"mon_calling_gen.h\"",
+        "",
+    ]
+    nd100, nd500 = {}, {}
+    for call in calls:
+        t, nm = call["tag"], call["name"]
+        S = f"MonArgs_{t}"
+        h.append(f"/* ---- MON {t} {nm} ({call['where']}) " + "-" * max(4, 60 - len(t) - len(nm)) + " */")
+        h.append(f"typedef struct {S} {{")
+        for d in field_decls(call):
+            h.append(f"    {d}")
+        h.append(f"}} {S};")
+        h.append(f"MonResult mon_work_{t}_{nm}(MonContext *ctx, {S} *a);")
+        h.append("")
+        if call["calling"].get("nd100", {}).get("available"):
+            h.append(f"static inline int mon_fetch_nd100_{t}(MonNd100 *c, {S} *a)")
+            h.append("{")
+            h += gen_fetch_nd100(call, S)
+            h.append("    return 0;")
+            h.append("}")
+            h.append(f"static inline void mon_return_nd100_{t}(MonContext *ctx, MonNd100 *c, const {S} *a, MonResult r)")
+            h.append("{")
+            h += gen_return_nd100(call)
+            h.append("}")
+            h.append(f"static inline MonResult mon_nd100_{t}(MonContext *ctx, MonNd100 *c)")
+            h.append("{")
+            h.append(f"    {S} a;")
+            h += scalar_inits(call)
+            h.append(f"    (void)mon_fetch_nd100_{t}(c, &a);")
+            h.append(f"    const MonResult r = mon_work_{t}_{nm}(ctx, &a);")
+            h.append(f"    mon_return_nd100_{t}(ctx, c, &a, r);")
+            h.append("    return r;")
+            h.append("}")
+            nd100[call["num"]] = f"mon_nd100_{t}"
+        if call["calling"].get("nd500", {}).get("available"):
+            h.append(f"static inline int mon_fetch_nd500_{t}(MonContext *ctx, {S} *a)")
+            h.append("{")
+            h += gen_fetch_nd500(call)
+            h.append("}")
+            h.append(f"static inline void mon_return_nd500_{t}(MonContext *ctx, const {S} *a, MonResult r)")
+            h.append("{")
+            h += gen_return_nd500(call)
+            h.append("}")
+            h.append(f"static inline MonResult mon_nd500_{t}(MonContext *ctx)")
+            h.append("{")
+            h.append(f"    {S} a;")
+            h += scalar_inits(call)
+            h.append(f"    const int e = mon_fetch_nd500_{t}(ctx, &a);")
+            h.append("    if (e != 0) {")
+            h.append("        mon_set_error(ctx, e);")
+            h.append("        return MON_ERROR;")
+            h.append("    }")
+            h.append(f"    const MonResult r = mon_work_{t}_{nm}(ctx, &a);")
+            h.append(f"    mon_return_nd500_{t}(ctx, &a, r);")
+            h.append("    return r;")
+            h.append("}")
+            nd500[call["num"]] = f"mon_nd500_{t}"
+        h.append("")
+    h.append("#endif /* MON_CALLING_GEN_H */")
+
+    need(all(n < 256 for n in nd100), "nd100", "a call above 377B has an ND-100 form")
+    for arr, name, size, typ, entries in (("nd100", "mon_nd100_calls", "MON_ND100_CALLS", "MonNd100Entry", nd100),
+                                          ("nd500", "mon_nd500_calls", "MON_ND500_CALLS", "MonNd500Entry", nd500)):
+        c.append(f"{typ} const {name}[{size}] = {{")
+        for n in sorted(entries):
+            c.append(f"    [0{n:o}] = {entries[n]},")
+        c.append("};")
+        c.append("")
+    return "\n".join(h) + "\n", "\n".join(c)
+
+
+def main():
+    check = "--check" in sys.argv[1:]
+    try:
+        hdr, src = generate(load_calls())
+    except GenError as e:
+        print(f"gen_mon_calling: {e}", file=sys.stderr)
+        return 2
+    if check:
+        same = all(os.path.exists(p) and open(p).read() == t for p, t in ((OUT_H, hdr), (OUT_C, src)))
+        print("generated files are up to date" if same else "generated files DIFFER - run tools/gen_mon_calling.py")
+        return 0 if same else 1
+    open(OUT_H, "w").write(hdr)
+    open(OUT_C, "w").write(src)
+    print(f"wrote {os.path.relpath(OUT_H, REPO)} and {os.path.relpath(OUT_C, REPO)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

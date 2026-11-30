@@ -21,37 +21,30 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 
+/* The ND-500 entry the registry calls: the generated fetch, the work below, the generated
+ * return. OutData is the address of a descriptor [count:4][address:4], as PLANC-500's #MON_P
+ * hands a BYTES parameter over, and at most `count` bytes (8 at most) are written. Measured
+ * under SINTRAN III VSX/500 L (nd100x with its ND-5000, nd-lang probes MC22 and MC24,
+ * docs/measurements/moncalls-lane2-2026-11-30.md), device 1: BYTES(0:9) 'ABCDEFGH..' prints
+ * ABCDEFGH; BYTES(0:11) 'ABCDEFGHIJKL' prints ABCDEFGH; BYTES(0:3) 'WXYZ' (followed in memory
+ * by 'PQRSTUVW') prints WXYZ. (This handler once read the 8 bytes at the descriptor itself:\n * it printed nothing, since the count's first byte is 0.) The ND-100 entry (T = device, the 8 bytes in A, D, L, X, left
+ * byte first; skip on success, the code in A on error; nd-lang
+ * docs/measurements/moncalls-nd100-first-2026-11-30.md) is mon_nd100_22B. Both are generated
+ * from the calling: block of 22B_OutUpTo8Bytes.yaml (mon_calling_gen.h). */
 MonResult mon_22B_OutUpTo8Bytes(MonContext* ctx) {
-    /* Defensive check for argument count */
-    if (ctx->arg_count < 2) {
-        mon_log(MON_LOG_WARN, MON_ID_22B ": Missing parameters (need 2, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+    return mon_nd500_22B(ctx);
+}
 
-    /* Read parameters */
-    uint32_t device_no = mon_read_param_word(ctx, 0);
-    /* OutData is the address of a descriptor [count:4][address:4], as PLANC-500's
-     * #MON_P hands a BYTES parameter over, and at most `count` bytes are written.
-     * Measured under SINTRAN III VSX/500 L (nd100x with its ND-5000, nd-lang probes
-     * MC22 and MC24, docs/measurements/moncalls-lane2-2026-11-30.md), device 1:
-     * BYTES(0:9) 'ABCDEFGH..' prints ABCDEFGH; BYTES(0:11) 'ABCDEFGHIJKL' prints
-     * ABCDEFGH; BYTES(0:3) 'WXYZ' (followed in memory by 'PQRSTUVW') prints WXYZ.
-     * This handler read the 8 bytes at the descriptor itself: it printed nothing,
-     * since the count's first byte is 0. */
-    uint32_t desc = ctx->arg_addresses[1];
-    uint32_t count = ctx->read_word(ctx->cpu, desc);
-    uint32_t data_addr = ctx->read_word(ctx->cpu, desc + 4u);
-    uint32_t limit = count < 8u ? count : 8u;
+/* The work part, the same for both CPUs: a->OutData holds the bytes the caller gave (at
+ * most 8; the ND-500 fetch stops reading after a 0 byte). */
+MonResult mon_work_22B_OutUpTo8Bytes(MonContext* ctx, MonArgs_22B* a) {
+    uint32_t device_no = a->DeviceNo;
+    uint32_t limit = a->OutData_len;
 
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNo");
-
-    mon_log(MON_LOG_DEBUG, MON_ID_22B ": IN: DeviceNo=%o, DataAddr=0x%08X",
-            device_no, data_addr);
-
+    mon_log(MON_LOG_DEBUG, MON_ID_22B ": IN: DeviceNo=%o, %u bytes", device_no, limit);
     /* File numbers are illegal for this call */
     if (is_mass_storage_file(device_no)) {
         mon_log(MON_LOG_WARN, MON_ID_22B ": File numbers not allowed (device %o)", device_no);
@@ -72,7 +65,7 @@ MonResult mon_22B_OutUpTo8Bytes(MonContext* ctx) {
     /* Read and output up to 8 bytes, stopping at 0 */
     int bytes_written = 0;
     for (uint32_t i = 0; i < limit; i++) {
-        uint8_t b = ctx->read_byte(ctx->cpu, data_addr + i);
+        uint8_t b = a->OutData[i];
         if (b == 0) {
             break;  /* Stop at 0 byte */
         }

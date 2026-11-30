@@ -274,6 +274,49 @@ emulation:
     - doc: NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/162B-OutString/
       note: 'The OUTST loop carve - source of the 0x27 terminator and the 0x24 line-feed rule.'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+calling:
+  nd100:
+    available: true
+    list_reg: A
+    params:
+      - {name: DeviceNo, loc: list, index: 0, kind: int16}
+      - {name: TextWrite, loc: list, index: 1, kind: text, count: NoOfBytes, bytes: 2048, note: "word address; left byte first; at most 2048 bytes (manual description)"}
+      - {name: NoOfBytes, loc: list, index: 2, kind: int16, note: 'ND-100 only; not in parameters:'}
+    source: {doc: manual, example: mac, note: 'LOA (PAR; MON 162; STA STAT. PAR, DEVNO, TEXT, COUNT: a list of addresses'}
+    result:
+      - {name: ReturnStatus, reg: A}
+    return:
+      form: none
+      status_reg: A
+      source: {doc: manual, example: mac, note: 'STA STAT straight after MON 162, no JMP ERROR'}
+    measured:
+      - what: A list of three addresses (device, text, count), device 1, count 5, 'KLMNOPQ' printed KLMNO;
+          no skip, 0 in A. Device 1 is accepted, against the manual's parameter text.
+        evidence: nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 test 6)
+      - what: Device 777B and device 100B printed nothing, gave no skip and 140002B in A.
+        evidence: nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 tests 7 and 8)
+  nd500:
+    available: true
+    min_args: 2
+    params:
+      - {name: DeviceNo, index: 0, pass: address, kind: int32}
+      - {name: TextWrite, index: 1, pass: address, kind: text_descriptor_or_raw, count: NoOfBytes, bytes: 2048,
+          note: 'two CALLG arguments: [count:4][address:4] descriptor; three or more: the text itself'}
+      - {name: NoOfBytes, index: 2, pass: address, kind: int32, optional: true}
+      - {name: ReturnStatus, index: 3, pass: address, kind: int32, io: O, optional: true}
+    result:
+      - {name: ReturnStatus, reg: W1, when: success}
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, example: assembly_500, note: 'CALLG OutString, 2, DeviceNo, TextWrite; IF K GO Error; W1 := ReturnStatus'}
+    measured:
+      - what: MONITOR_CALL(162B, 1, msg, 5, st) printed ABCDE and st (from W1) was 0.
+        evidence: nd-lang docs/measurements/power-and-moncalls-2026-11-29.md section 4 (probe MC22)
+    handler_check:
+      ndmonlib: src/handlers/mon_162B_OutString.c
+      agrees: true
+      checked: '2026-11-30'
+      note: The handler takes 2 arguments as a descriptor and 3 or more as the text with a count, and
+        writes the status to a fourth argument when there is one, as here.
 changes:
   - date: '2026-11-30'
     field: emulation.parameter_notes[2].note
@@ -315,3 +358,11 @@ changes:
     why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC22 (nd-lang
       docs/measurements/power-and-moncalls-2026-11-29.md section 4): W1 is 0 on success, and device 1 is
       accepted.'
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block (ND-100 registers or list, ND-500 CALLG list, results, return form), with
+      sources, the ND-100 measurements of probe MONP1 and the check against the ndmonlib handler.
+    why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md); ndmonlib generates the fetch and
+      return code of each CPU from this block. Measured under SINTRAN III VSX/500 L on nd100x
+      (nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md).

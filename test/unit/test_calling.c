@@ -1,0 +1,196 @@
+/*
+ * test_calling.c - the generated per-CPU entries (mon_calling_gen.h) for 2B, 22B and 162B,
+ * end to end: the generated fetch, the shared work part and the generated return, on a fake
+ * ND-100 and on the ND-500 path (the mock memory of test_utils).
+ *
+ * The ND-100 cases are what SINTRAN III VSX/500 L did for an ND-100 MAC program under nd100x
+ * (nd-lang probe MONP1, docs/measurements/moncalls-nd100-first-2026-11-30.md):
+ *   2B  T=1, A=101B   prints A, SKIP return, A and T unchanged                (test 1)
+ *   22B T=1, A..X 'ABCDEFGH'  prints ABCDEFGH, skip, registers unchanged       (test 4)
+ *   22B 'XY',0,'ZWVUT'        prints XY, skip                                  (test 9)
+ *   162B A -> (1, 'KLMNOPQ', 5)  prints KLMNO, NO skip, 0 in A                 (test 6)
+ *   error cases: no skip, a code in A                                          (tests 2, 3, 5)
+ * The error CODES ndmonlib gives differ from SINTRAN's in those error cases; that is written in
+ * ndmonlib docs/BUGS.md (M10) and not asserted here as if it were right.
+ */
+#include "mon.h"
+#include "mon_calling_gen.h"
+#include "mon_file_table.h"
+#include "test_utils.h"
+#include <stdio.h>
+#include <string.h>
+
+/* ---- a fake ND-100: 64K words, the registers in MonNd100 ---------------------------------- */
+static uint16_t nd100_mem[65536];
+static uint16_t fake_read_word(void *cpu, uint16_t a) { (void)cpu; return nd100_mem[a]; }
+static void fake_write_word(void *cpu, uint16_t a, uint16_t v) { (void)cpu; nd100_mem[a] = v; }
+
+static void nd100_init(MonNd100 *c)
+{
+    memset(c, 0, sizeof *c);
+    c->read_word = fake_read_word;
+    c->write_word = fake_write_word;
+    c->skip = -1;                    /* the return must set it */
+}
+
+/* MAC text: two bytes a word, left byte first */
+static void nd100_put_text(uint16_t at, const char *s)
+{
+    size_t n = strlen(s);
+    for (size_t i = 0; i < n; i += 2) {
+        uint16_t hi = (uint8_t)s[i], lo = (i + 1 < n) ? (uint8_t)s[i + 1] : 0;
+        nd100_mem[at + i / 2] = (uint16_t)((hi << 8) | lo);
+    }
+}
+
+/* ---- the console ----------------------------------------------------------------------- */
+static char out_text[128];
+static size_t out_len;
+static void capture_char(void *c, int ch)
+{
+    (void)c;
+    if (out_len + 1 < sizeof out_text) { out_text[out_len++] = (char)ch; out_text[out_len] = '\0'; }
+}
+static ConsoleIO capture_console = { NULL, capture_char, NULL, NULL, NULL, NULL, NULL };
+
+static MonResult run_nd100(MonContext *ctx, MonNd100 *c, uint32_t mon)
+{
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = mon;
+    out_len = 0; out_text[0] = '\0';
+    mon_file_table_set_console(&capture_console);
+    MonResult r = mon_nd100_dispatch(ctx, c);
+    mon_file_table_set_console(NULL);
+    return r;
+}
+
+static uint32_t last_i1;
+static void mock_set_i1(void *cpu, uint32_t v) { (void)cpu; last_i1 = v; }
+
+static MonResult run_nd500(MonContext *ctx)
+{
+    out_len = 0; out_text[0] = '\0';
+    mon_file_table_set_console(&capture_console);
+    MonResult r = mon_dispatch(ctx);       /* the registry: mon_2B_OutByte and the rest */
+    mon_file_table_set_console(NULL);
+    return r;
+}
+
+static void test_2B(void)
+{
+    MonContext ctx; MonNd100 c; char nd100_out[128];
+    printf("== 2B OutByte ==\n");
+    nd100_init(&c); c.t = 1; c.a = 0101;
+    check(run_nd100(&ctx, &c, 02) == MON_SUCCESS, "ND-100 2B T=1 A=101B succeeds");
+    check(strcmp(out_text, "A") == 0, "ND-100 2B prints A (MONP1 test 1)");
+    check(c.skip == 1, "ND-100 2B success is the skip return (MONP1 test 1)");
+    check(c.a == 0101 && c.t == 1, "ND-100 2B leaves A and T as they were (MONP1 test 1)");
+    strcpy(nd100_out, out_text);
+
+    nd100_init(&c); c.t = 0777; c.a = 0102;
+    check(run_nd100(&ctx, &c, 02) == MON_ERROR, "ND-100 2B T=777B fails");
+    check(c.skip == 0 && c.a != 0 && c.a == (uint16_t)ctx.error_code,
+          "ND-100 2B error: no skip, the code in A (MONP1 test 2)");
+    check(out_len == 0, "ND-100 2B to 777B prints nothing");
+
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 1u); mock_write_word(NULL, 0x104, 0101u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 2;
+    check(run_nd500(&ctx) == MON_SUCCESS && ctx.error_flag == 0, "ND-500 2B (1, 101B) succeeds");
+    check(strcmp(out_text, nd100_out) == 0, "ND-500 2B prints the same as the ND-100 entry");
+
+    mock_init_ctx(&ctx); ctx.arg_count = 1; ctx.arg_addresses[0] = 0x100; ctx.mon_number = 2;
+    check(run_nd500(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_MISSING_PARAMETER,
+          "ND-500 2B with one CALLG argument is 157B, as before");
+}
+
+static void test_22B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 22B OutUpTo8Bytes ==\n");
+    nd100_init(&c); c.t = 1;
+    c.a = ('A' << 8) | 'B'; c.d = ('C' << 8) | 'D'; c.l = ('E' << 8) | 'F'; c.x = ('G' << 8) | 'H';
+    check(run_nd100(&ctx, &c, 022) == MON_SUCCESS, "ND-100 22B 'ABCDEFGH' in A, D, L, X succeeds");
+    check(strcmp(out_text, "ABCDEFGH") == 0, "ND-100 22B prints ABCDEFGH (MONP1 test 4)");
+    check(c.skip == 1, "ND-100 22B success is the skip return (MONP1 test 4)");
+    check(c.a == 040502 && c.d == 041504 && c.x == 043510 && c.t == 1,
+          "ND-100 22B leaves A, D, T, X as they were (MONP1 test 4)");
+
+    nd100_init(&c); c.t = 1; c.a = 054131; c.d = 000132; c.l = 053526; c.x = 052524;
+    check(run_nd100(&ctx, &c, 022) == MON_SUCCESS && strcmp(out_text, "XY") == 0 && c.skip == 1,
+          "ND-100 22B 'XY',0,'ZWVUT' prints XY and skips (MONP1 test 9)");
+
+    nd100_init(&c); c.t = 0777; c.a = 040502;
+    check(run_nd100(&ctx, &c, 022) == MON_ERROR && c.skip == 0 && c.a == (uint16_t)ctx.error_code && c.a != 0,
+          "ND-100 22B T=777B: no skip, the code in A (MONP1 test 5)");
+
+    mock_init_ctx(&ctx);
+    memcpy(&mock_mem[0x400], "ABCDEFGHIJKL", 12);
+    mock_write_word(NULL, 0x300, 1u); mock_write_word(NULL, 0x310, 12u); mock_write_word(NULL, 0x314, 0x400u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x310; ctx.mon_number = 022;
+    check(run_nd500(&ctx) == MON_SUCCESS && strcmp(out_text, "ABCDEFGH") == 0,
+          "ND-500 22B through the descriptor prints ABCDEFGH, the same as the ND-100 entry");
+}
+
+static void test_162B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 162B OutString ==\n");
+    /* PAR at 01000: DEVNO, TEXT, COUNT (addresses); DEVNO at 01010 = 1, COUNT at 01011 = 5 */
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_mem[01000] = 01010; nd100_mem[01001] = 01020; nd100_mem[01002] = 01011;
+    nd100_mem[01010] = 1; nd100_mem[01011] = 5;
+    nd100_put_text(01020, "KLMNOPQ'");
+    nd100_init(&c); c.a = 01000; c.t = 0123; c.x = 0456;
+    check(run_nd100(&ctx, &c, 0162) == MON_SUCCESS, "ND-100 162B A -> (1, 'KLMNOPQ', 5) succeeds");
+    check(strcmp(out_text, "KLMNO") == 0, "ND-100 162B prints KLMNO (MONP1 test 6)");
+    check(c.skip == 0, "ND-100 162B has no skip return (MONP1 test 6)");
+    check(c.a == 0, "ND-100 162B gives status 0 in A (MONP1 test 6)");
+    check(c.t == 0123 && c.x == 0456, "ND-100 162B leaves T and X alone");
+
+    /* the apostrophe ends the text before the count does */
+    nd100_mem[01011] = 40;
+    nd100_init(&c); c.a = 01000;
+    check(run_nd100(&ctx, &c, 0162) == MON_SUCCESS && strcmp(out_text, "KLMNOPQ") == 0,
+          "ND-100 162B with count 40 stops at the apostrophe (the work part, as on the ND-500)");
+
+    mock_init_ctx(&ctx);
+    memcpy(&mock_mem[0x400], "KLMNOPQ'", 8);
+    mock_write_word(NULL, 0x300, 1u); mock_write_word(NULL, 0x310, 5u); mock_write_word(NULL, 0x314, 0x400u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x310; ctx.mon_number = 0162;
+    ctx.set_i1 = mock_set_i1; last_i1 = 0xF8000072u;
+    check(run_nd500(&ctx) == MON_SUCCESS && strcmp(out_text, "KLMNO") == 0,
+          "ND-500 162B (two arguments, descriptor count 5) prints KLMNO, the same as the ND-100 entry");
+    check(last_i1 == 0u, "ND-500 162B sets W1 to 0 on success, as before");
+
+    mock_init_ctx(&ctx);
+    memcpy(&mock_mem[0x400], "KLMNOPQ'", 8);
+    mock_write_word(NULL, 0x300, 0100u); mock_write_word(NULL, 0x308, 5u); mock_write_word(NULL, 0x30C, 0xABCDu);
+    ctx.arg_count = 4; ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x400;
+    ctx.arg_addresses[2] = 0x308; ctx.arg_addresses[3] = 0x30C; ctx.mon_number = 0162;
+    check(run_nd500(&ctx) == MON_ERROR && mock_read_word(NULL, 0x30C) == 52u && out_len == 0,
+          "ND-500 162B to file 100B with four arguments: error, 52 in the fourth, nothing printed, as before");
+}
+
+static void test_no_form(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== a call with no ND-100 calling form ==\n");
+    nd100_init(&c); c.a = 7;
+    check(run_nd100(&ctx, &c, 0221) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "221B") != NULL,
+          "ND-100 221B (no calling block) stops by name");
+    check(c.a == 7 && c.skip == -1, "and leaves the registers and the return alone");
+    check(run_nd100(&ctx, &c, 0400) == MON_ERROR && ctx.halt_requested,
+          "a number above 377B stops by name (the MON instruction holds 8 bits)");
+}
+
+int main(void)
+{
+    mon_init();
+    test_2B();
+    test_22B();
+    test_162B();
+    test_no_form();
+    return test_finish("calling");
+}

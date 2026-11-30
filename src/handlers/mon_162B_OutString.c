@@ -29,6 +29,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 
 #define MAX_OUTSTRING_LENGTH 2048
@@ -44,51 +45,30 @@
 #define OUTST_TERMINATOR 0x27u
 #define OUTST_DOLLAR     0x24u
 
+/* The ND-500 entry the registry calls: the generated fetch (fewer than 2 arguments is 157B;
+ * 2 = descriptor, 3 or more = the text and NoOfBytes; the bytes copied up to the apostrophe),
+ * the work below, the generated return (ReturnStatus to a fourth argument when there is one,
+ * and to W1 on success). The ND-100 entry (A = address of a list of three addresses: device,
+ * text, count; no skip; the status in A; nd-lang
+ * docs/measurements/moncalls-nd100-first-2026-11-30.md) is mon_nd100_162B. Both are generated
+ * from the calling: block of 162B_OutString.yaml (mon_calling_gen.h). */
 MonResult mon_162B_OutString(MonContext* ctx) {
-    /* The linker uses the 2-arg form; older callers pass 3 (with NoOfBytes). */
-    if (ctx->arg_count < 2) {
-        mon_log(MON_LOG_WARN, MON_ID_162B ": Missing parameters (need >=2, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+    return mon_nd500_162B(ctx);
+}
 
-    uint32_t device_no = mon_read_param_word(ctx, 0);
-    uint32_t text_addr = ctx->arg_addresses[1];
+/* The work part, the same for both CPUs: a->TextWrite holds the bytes the caller gave, already
+ * cut to the count and to 2048, and ending at the apostrophe when there is one. */
+MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
+    uint32_t device_no = a->DeviceNo;
+    uint32_t limit = a->TextWrite_len;
 
-    /* NoOfBytes is optional (3-arg form only); the 0x27 terminator bounds the
-     * 2-arg form. Always cap at MAX_OUTSTRING_LENGTH for safety. */
-    uint32_t limit = MAX_OUTSTRING_LENGTH;
-    if (ctx->arg_count >= 3) {
-        uint32_t n = mon_read_param_word(ctx, 2);
-        MON_LOG_IN_WORD(ctx, 2, "NoOfBytes");
-        if (n < limit) limit = n;
-    }
-
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNo");
-    mon_log(MON_LOG_DEBUG, MON_ID_162B ": IN: DeviceNo=%o, TextAddr=0x%08X, args=%u, limit=%u",
-            device_no, text_addr, ctx->arg_count, limit);
-
-    /* TEMP Phase-2 probe: is arg1 a raw string or a descriptor {count,base}? */
-    if (getenv("ND500X_OUTST_DUMP")) {
-        uint32_t w0 = 0, w1 = 0;
-        for (int k = 0; k < 4; k++) { w0 = (w0<<8)|ctx->read_byte(ctx->cpu, text_addr+k); }
-        for (int k = 0; k < 4; k++) { w1 = (w1<<8)|ctx->read_byte(ctx->cpu, text_addr+4+k); }
-        char raw[17], viab[17];
-        for (int k = 0; k < 16; k++) { uint8_t c=ctx->read_byte(ctx->cpu,text_addr+k); raw[k]=(c>=32&&c<127)?(char)c:'.'; }
-        raw[16]=0;
-        for (int k = 0; k < 16; k++) { uint8_t c=ctx->read_byte(ctx->cpu,w1+k); viab[k]=(c>=32&&c<127)?(char)c:'.'; }
-        viab[16]=0;
-        mon_log(MON_LOG_WARN, "  OUTST arg1=0x%08X: word0=0x%08X word1=0x%08X raw='%s' via_base(0x%08X)='%s'",
-                text_addr, w0, w1, raw, w1, viab);
-    }
-
+    mon_log(MON_LOG_DEBUG, MON_ID_162B ": IN: DeviceNo=%o, %u bytes", device_no, limit);
     /* File numbers are illegal for this call; other devices route to the
      * console (this is a peripheral/terminal output call). */
     if (is_mass_storage_file(device_no)) {
         mon_log(MON_LOG_WARN, MON_ID_162B ": File numbers not allowed (device %o)", device_no);
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
-        if (ctx->arg_count >= 4) mon_write_param_word(ctx, 3, 52);
+        a->ReturnStatus = 52;  /* to a fourth CALLG argument (ND-500), to A (ND-100) */
         return MON_ERROR;
     }
 
@@ -99,21 +79,15 @@ MonResult mon_162B_OutString(MonContext* ctx) {
      *  - 3+-arg form: arg1 is the raw character address, bounded by NoOfBytes.
      * Both still honour the 0x27 terminator. (Verified: the linker's arg1
      * 0xB0056B34 = {count=0xC8, base=0xB0056A6C}; the raw bytes there are the
-     * descriptor, not text.) */
-    uint32_t src_addr = text_addr;
-    if (ctx->arg_count == 2) {
-        uint32_t count = 0, base = 0;
-        for (int k = 0; k < 4; k++) count = (count << 8) | ctx->read_byte(ctx->cpu, text_addr + k);
-        for (int k = 0; k < 4; k++) base  = (base  << 8) | ctx->read_byte(ctx->cpu, text_addr + 4 + k);
-        src_addr = base;
-        if (count < limit) limit = count;
-        mon_log(MON_LOG_DEBUG, MON_ID_162B ": descriptor count=%u base=0x%08X", count, base);
-    }
+     * descriptor, not text.)
+     * Since 2026-11-30 this choice is made by the generated ND-500 fetch
+     * (mon_fetch_nd500_162B, from the nd500 part of the calling: block), which copies
+     * the bytes into a->TextWrite; the ND-100 has one form only (a list in A). */
 
     ConsoleIO* console = mon_file_table_get_console();
     uint32_t written = 0;
     for (uint32_t i = 0; i < limit; i++) {
-        uint8_t b = ctx->read_byte(ctx->cpu, src_addr + i);
+        uint8_t b = a->TextWrite[i];
         if (b == OUTST_TERMINATOR) {
             break;  /* apostrophe terminates the string */
         }
@@ -137,7 +111,7 @@ MonResult mon_162B_OutString(MonContext* ctx) {
     if (!console || !console->write_char) fflush(stdout);
 
     /* Status output slot (only present in the extended arg form). */
-    if (ctx->arg_count >= 4) mon_write_param_word(ctx, 3, 0);  /* 0 = success */
+    a->ReturnStatus = 0;  /* 0 = success; the generated return puts it where the CPU wants it */
 
     /* The status also comes back in W1. PLANC-500's #MON_P hands 162B the
      * two-argument form (device, descriptor with the count cut to NoOfBytes) and
@@ -146,8 +120,7 @@ MonResult mon_162B_OutString(MonContext* ctx) {
      * docs/measurements/power-and-moncalls-2026-11-29.md section 4):
      * MONITOR_CALL(162B, dev, msg, 5, st) prints the first 5 bytes and st is 0.
      * Left alone, W1 still held the address of the call (F8000072H) and that
-     * became st. */
-    if (ctx->set_i1) ctx->set_i1(ctx->cpu, 0);
+     * became st. The generated ND-500 return sets W1 from a->ReturnStatus on success. */
 
     mon_log(MON_LOG_DEBUG, MON_ID_162B ": OUT: Wrote %u bytes to device %o", written, device_no);
 

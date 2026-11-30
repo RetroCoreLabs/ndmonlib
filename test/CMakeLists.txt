@@ -26,6 +26,13 @@ add_executable(test_file_table
 target_link_libraries(test_file_table PRIVATE mon test_utils)
 add_test(NAME file_table COMMAND test_file_table)
 
+# The generated per-CPU entries (mon_calling_gen.h): a fake ND-100 and the ND-500 path
+add_executable(test_calling
+    unit/test_calling.c
+)
+target_link_libraries(test_calling PRIVATE mon test_utils)
+add_test(NAME calling COMMAND test_calling)
+
 # Integration tests
 add_executable(test_mon_handlers
     integration/test_mon_handlers.c

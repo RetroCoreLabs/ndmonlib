@@ -1,0 +1,67 @@
+/*
+ * mon_calling.h - how a CPU hands a monitor call its parameters and gets the results.
+ *
+ * Each call that has a `calling:` block in its YAML (metadata/calls/<n>B_<Name>.yaml) is split
+ * in three parts:
+ *
+ *   fetch   (generated, one per CPU)  - reads the parameters where that CPU puts them into a
+ *                                       plain C struct, MonArgs_<n>B
+ *   work    (hand-written, shared)    - mon_work_<n>B_<Name>(ctx, &args): does the call; it never
+ *                                       looks at registers, CALLG lists or memory layouts
+ *   return  (generated, one per CPU)  - puts the results and the error back where that CPU
+ *                                       expects them (ND-500: K and W1; ND-100: the skip and A)
+ *
+ * The generated code is in mon_calling_gen.h (static inline) and src/core/mon_calling_gen.c (the
+ * arrays indexed by call number). It is written by tools/gen_mon_calling.py and checked in, so a
+ * build needs no Python. Nothing is looked up by name or searched at run time.
+ *
+ * Design: nd-lang docs/design-nd100-monitor-frontend.md (plan step M5).
+ */
+#ifndef MON_CALLING_H
+#define MON_CALLING_H
+
+#include "mon_types.h"
+#include <stdint.h>
+
+/*
+ * The caller's state at an ND-100 MON instruction. The ND-100 front end (nd100x, later) fills
+ * the registers as the program had them at the MON and the two memory callbacks; after the call
+ * it puts the registers back and continues at P+1, or at P+2 when skip is 1.
+ *
+ * Memory is the program's own space, addressed by 16-bit WORD address; a byte string starts on
+ * a word and its first byte is the left (high) half of the word.
+ */
+typedef struct MonNd100 {
+    void *cpu;
+    uint16_t a, d, t, x, l, b;  /* registers at the MON; the return writes the results here */
+    int skip;                   /* set by the return: 1 = go on at P+2 (the "skip return") */
+    uint16_t (*read_word)(void *cpu, uint16_t word_addr);
+    void (*write_word)(void *cpu, uint16_t word_addr, uint16_t val);
+} MonNd100;
+
+/* One entry per call number: fetch, work and return for that CPU, or NULL (no calling form). */
+typedef MonResult (*MonNd100Entry)(MonContext *ctx, MonNd100 *cpu);
+typedef MonResult (*MonNd500Entry)(MonContext *ctx);
+
+/* The ND-100 MON instruction holds 8 bits of call number. */
+#define MON_ND100_CALLS 256u
+#define MON_ND500_CALLS 512u
+
+extern MonNd100Entry const mon_nd100_calls[MON_ND100_CALLS];
+extern MonNd500Entry const mon_nd500_calls[MON_ND500_CALLS];
+
+/* Stops the call by name: a call with no ND-100 calling form is never guessed. */
+MonResult mon_nd100_no_form(MonContext *ctx, MonNd100 *cpu);
+
+/*
+ * Runs MON n for an ND-100 program: ctx->mon_number = n (0..377B). The front end sets ctx's
+ * cpu/machine pointers; arg_count and arg_addresses are not used on the ND-100.
+ */
+static inline MonResult mon_nd100_dispatch(MonContext *ctx, MonNd100 *cpu)
+{
+    if (ctx->mon_number >= MON_ND100_CALLS) return mon_nd100_no_form(ctx, cpu);
+    MonNd100Entry e = mon_nd100_calls[ctx->mon_number];
+    return e ? e(ctx, cpu) : mon_nd100_no_form(ctx, cpu);
+}
+
+#endif /* MON_CALLING_H */
