@@ -128,10 +128,10 @@ emulation:
     errors:
       - code: 87
         octal: 127B
-        meaning: 'File number out of range (not 64-127 decimal / 0100-0177 octal)'
+        meaning: 'File number out of range: measured only from an ND-100 program, for -3 (177775B in T). From the ND-500, -3, 777B, 0 and 1 gave no error (nd-lang tests/moncall M43, ndmonlib BUGS.md M15).'
       - code: 90
         octal: 132B
-        meaning: 'No file opened with this number'
+        meaning: 'No file opened with this number: NOT given by SINTRAN III for 101B (not open) on either CPU, which returned normally (nd-lang tests/moncall M43 case 01, ndmonlib BUGS.md M15); kept as the manual''s code only.'
       - code: 111
         octal: 157B
         meaning: 'Missing parameter'
@@ -198,9 +198,14 @@ calling:
       error_reg: A
       source: {doc: manual, page: 117, example: mac, note: 'JMP ERROR straight after MON 43'}
     measured:
+      - what: '101B, 777B, 0, 1, -1 (177777B), 100B and -2 skipped (success); -3 (177775B in T) returned to P+1 with 127B in A (cases 01 to 08).'
+        evidence: 'nd-lang tests/moncall/golden/nd100/M43.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
       - what: T = 100B (the scratch file) closed it and skipped.
         evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probe MONP5 test 2)
   nd500:
+    measured:
+    - what: '101B (not open), 777B, 0, 1 and -3 (37777777775B) gave the normal return with error 0; -1, the scratch file 100B and -2 the normal return too (cases 01 to 08).'
+      evidence: 'nd-lang tests/moncall/golden/nd500/M43.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
     available: true
     min_args: 1
     params:
@@ -222,3 +227,8 @@ changes:
       MAC and assembly_500 examples, and the check against the ndmonlib handler.
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
       with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.
+  - date: '2026-11-30'
+    field: calling.nd500.measured, calling.nd100.measured, emulation.return_contract.errors (127B, 132B)
+    old: '127B for a number outside 100B-177B and 132B for a file not open (ndmonlib)'
+    new: 'No error for a number that is no open file on the ND-500; 127B on the ND-100 for -3 only'
+    why: 'Measured (nd-lang tests/moncall M43); ndmonlib BUGS.md M15, fixed in ndmonlib'

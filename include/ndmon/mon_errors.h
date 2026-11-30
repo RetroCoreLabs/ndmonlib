@@ -75,5 +75,8 @@
                                              * Monitor, its error table); 144B function 0 with
                                              * an odd byte count gave it (probe MC34) */
 #define MON_ERR_ND500_ILLEGAL_MON_CALL 523  /* 1013B Illegal monitor call number (ND-500 only) */
+#define MON_ERR_ND500_MON_CALL_ERROR  515  /* 1003B Error in monitor call (ND-500 only; manual
+                                             * Appendix A p. 582); 16B to device 777B, 100B and
+                                             * 101B gave it (nd-lang tests/moncall M16, BUGS.md M15) */
 
 #endif /* MON_ERRORS_H */

@@ -264,3 +264,39 @@ both CPUs.
 
 Not known: only -1 was measured. Where between 200000B and 37777777777B the 127B answer
 starts, and whether 22B or other calls answer a large number the same way, is not measured.
+
+## M15 - 43B, 16B, 71B, 72B: the answers to numbers that are no file or terminal (fixed 2026-11-30, ND-100 part open)
+
+Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots, the same
+both times (nd-lang tests/moncall M43, M16, M71, M72 and M143, stage T2;
+`docs/measurements/moncall-t2-2026-11-30.md` there). ND-500 = a PLANC-500 program with
+ON ROUTINEERROR; ND-100 = a MAC program, the number in T.
+
+| Call, number | SINTRAN III, ND-500 | SINTRAN III, ND-100 | ndmonlib before | now (ND-500) |
+|---|---|---|---|---|
+| 43B, 101B (not open) | normal | skip | 132B | normal |
+| 43B, 777B, 0, 1 | normal | skip | 127B | normal |
+| 43B, -3 | normal (37777777775B) | 127B (177775B) | 127B | normal |
+| 16B, 777B, 100B, 101B | 1003B, type not written | 33B (777B), 2 (100B, 101B) | type 6 written, success | 1003B |
+| 16B, -1 | 174B, type not written | 33B (177777B) | type 6 written, success | 174B |
+| 71B, 72B, -1 | 174B | back at P+1, A as it was | success | 174B |
+| 71B, 72B, 0, 777B, 100B | normal | back at P+1, A as it was | success, on that device | success, on the own terminal |
+
+1003B is "Error in monitor call", from the manual's list of error returns from monitor calls
+from the ND-500 (Appendix A, p. 582); `MON_ERR_ND500_MON_CALL_ERROR` added. 143B agreed
+(0 1 1 and the user index).
+
+Tests: `test/integration/test_mon_handlers.c` `test_m15_43B_16B_71B_72B_as_sintran`.
+YAML: `calling.nd500.measured` and `calling.nd100.measured` of the five calls, and the 43B
+`return_contract` errors, from NDInsight.
+
+Still open:
+
+- The ND-100 answers above (127B for 43B -3, 33B and 2 for 16B) are not in a work part: the
+  ND-100 front end does not reach these handlers yet (lane 3b, nd-lang plan M6).
+- 16B to another terminal number (one that is a terminal) was not measured; ndmonlib has only
+  the own terminal and answers 1003B for every other number (inference from 777B, 100B, 101B).
+- 16B's value on the ND-500 was 120002B after Linker B01 had been told terminal type 2 in the
+  same session (inference: the 2 is that type, 120000B is not known); ndmonlib gives its own
+  type word. The probe prints it as T (machine-dependent), so this is not compared.
+- Which numbers between 200000B and 37777777777B give 174B is not measured (only -1).

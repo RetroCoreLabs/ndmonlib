@@ -819,6 +819,53 @@ static void test_basictime_11B_clock(void) {
     check(d >= 14u && d <= 30u, "11B: 0.3 s later it moved by about 15 units");
 }
 
+/* M15: one ND-500 call with one 32-bit argument word at 0x300 (and a second at 0x304). */
+static MonResult call_m15(MonContext* ctx, uint32_t mon, uint32_t arg0, unsigned nargs) {
+    init_ctx(ctx);
+    memset(mock_mem, 0x23, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, arg0);
+    mock_write_word(NULL, 0x304, 0123456u);
+    ctx->arg_count = nargs;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->mon_number = mon;
+    return mon_dispatch(ctx);
+}
+
+/* M15: 43B, 16B, 71B, 72B as SINTRAN III answered a PLANC-500 program on the ND-5000
+ * (nd-lang tests/moncall M43, M16, M71, M72, twice on two boots). */
+static void test_m15_43B_16B_71B_72B_as_sintran(void) {
+    static const uint32_t not_files[5] = { 0101u, 0777u, 0u, 1u, 0xFFFFFFFDu };
+    static const uint32_t no_term[3] = { 0777u, 0100u, 0101u };
+    MonContext ctx;
+    int i;
+    printf("== M15: 43B, 16B, 71B, 72B as SINTRAN III ==\n");
+    for (i = 0; i < 5; i++) {
+        check(call_m15(&ctx, 043u, not_files[i], 1) == MON_SUCCESS && ctx.error_code == 0,
+              "43B to a number that is no open file (101B 777B 0 1 -3): normal return (M43 01-05)");
+    }
+    for (i = 0; i < 3; i++) {
+        check(call_m15(&ctx, 016u, no_term[i], 2) == MON_ERROR &&
+              ctx.error_code == MON_ERR_ND500_MON_CALL_ERROR &&
+              mock_read_word(NULL, 0x304) == 0123456u,
+              "16B to 777B, 100B, 101B: 1003B, type not written (M16 03-05)");
+    }
+    check(call_m15(&ctx, 016u, 0xFFFFFFFFu, 2) == MON_ERROR &&
+          ctx.error_code == MON_ERR_ILLEGAL_PARAMETER && mock_read_word(NULL, 0x304) == 0123456u,
+          "16B to -1: 174B, type not written (M16 06)");
+    check(call_m15(&ctx, 016u, 0u, 2) == MON_SUCCESS && mock_read_word(NULL, 0x304) != 0123456u,
+          "16B to device 0: the own terminal's type written (M16 02)");
+    for (i = 0; i < 2; i++) {
+        uint32_t mon = i == 0 ? 071u : 072u;
+        check(call_m15(&ctx, mon, 0777u, 1) == MON_SUCCESS && call_m15(&ctx, mon, 0100u, 1) == MON_SUCCESS &&
+              call_m15(&ctx, mon, 0u, 1) == MON_SUCCESS,
+              "71B/72B to 0, 777B, 100B: normal return (M71/M72 02-04)");
+        check(call_m15(&ctx, mon, 0xFFFFFFFFu, 1) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER,
+              "71B/72B to -1: 174B (M71/M72 05)");
+    }
+    (void)call_m15(&ctx, 072u, 1u, 1);   /* leave ESCAPE enabled */
+}
+
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
  * USER-INDEXES.TXT in the root, as SINTRAN III gives the ones of the user file
  * (probe MC31: M8C, slot [013] -> 0 1 1 11); no list entry stops the call by name. */
@@ -1221,6 +1268,7 @@ int main(void) {
     test_devicefunction_144B_read_M8();
     test_uelogin_320B_M8();
     test_callcommand_70B_create_file_M10();
+    test_m15_43B_16B_71B_72B_as_sintran();
 
     teardown();
 

@@ -71,9 +71,25 @@ MonResult mon_16B_GetTerminalType(MonContext* ctx) {
     uint32_t device_no = mon_read_param_word(ctx, 0);
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
 
-    /* Device 0 means "own terminal" for a background program; device 1 is the
-     * console (ND-860228.2 EN p505 notes). */
-    if (device_no == 0) device_no = 1;
+    /* SINTRAN III, a PLANC-500 program on the ND-5000, twice on two boots (nd-lang
+     * tests/moncall M16, BUGS.md M15): devices 1 and 0 gave the type of the own terminal;
+     * 777B, 100B (the scratch file) and 101B gave 1003B Error in monitor call, -1
+     * (37777777777B) 174B Illegal parameter, the type argument not written. From an
+     * ND-100 program 777B and 177777B gave 33B and 100B, 101B gave 2 (that path is not
+     * wired to this work part yet). Only devices 0 and 1 are terminals here; another
+     * terminal number (no such terminal on this host) is not measured and is taken as
+     * no terminal - an inference from 777B, 100B and 101B. */
+    if (device_no > 0177777u) {
+        mon_log(MON_LOG_WARN, MON_ID_16B ": device %o above 177777B", device_no);
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B */
+        return MON_ERROR;
+    }
+    if (device_no != 0 && device_no != 1) {
+        mon_log(MON_LOG_WARN, MON_ID_16B ": device %o is no terminal", device_no);
+        mon_set_error(ctx, MON_ERR_ND500_MON_CALL_ERROR);  /* 1003B */
+        return MON_ERROR;
+    }
+    device_no = 1;  /* device 0 is the own terminal too (ND-860228.2 EN p505 notes) */
 
     /* First read for a device adopts the startup default, standing in for the
      * @SET-TERMINAL-TYPE an operator would have run. Once anything has SET the

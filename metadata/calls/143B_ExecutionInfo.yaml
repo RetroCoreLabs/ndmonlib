@@ -294,9 +294,14 @@ calling:
       form: none
       source: {doc: manual, page: 183, example: mac, note: 'STA EXMOD, STT IFILE, COPY SD DA / STA OFILE, STX INDEX straight after MON 143'}
     measured:
+      - what: 'An interactive program of user SYSTEM: A 0, D 1, T 1, X 0, back at P+1 (case 01).'
+        evidence: 'nd-lang tests/moncall/golden/nd100/M143.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
       - what: An interactive program of user SYSTEM got A 0, T 1, D 1, X 0, at P+1.
         evidence: nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 test 0)
   nd500:
+    measured:
+    - what: 'An interactive program of user LANE2: ExecutionMode 0, InputDev 1, OutputDev 1, UserIndex 11B (directory 0, user slot 9 on that pack; printed T, machine-dependent), normal return (case 01).'
+      evidence: 'nd-lang tests/moncall/golden/nd500/M143.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
     available: true
     min_args: 0
     params:
@@ -356,3 +361,8 @@ changes:
       MAC and assembly_500 examples, and the check against the ndmonlib handler.
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
       with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.
+  - date: '2026-11-30'
+    field: calling.nd500.measured, calling.nd100.measured
+    old: '(nd100 measured by MONP1 only)'
+    new: 'Both CPUs measured by the T2 probe M143'
+    why: 'Measured (nd-lang tests/moncall M143); agrees with ndmonlib, nothing to fix'

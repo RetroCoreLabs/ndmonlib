@@ -57,12 +57,16 @@ MonResult mon_43B_CloseFile(MonContext* ctx) {
         return MON_SUCCESS;
     }
 
-    /* Validate file number range for normal close */
+    /* A number that is no open file: normal return, nothing done. SINTRAN III gave the
+     * normal return from a PLANC-500 program on the ND-5000 for 101B (not open), 777B, 0, 1
+     * and -3 (37777777775B), twice on two boots (nd-lang tests/moncall M43 cases 01 to 05,
+     * BUGS.md M15). From an ND-100 program it skipped (success) for the same numbers except
+     * -3 (T = 177775B), which gave 127B; the ND-100 path is not wired to this work part yet
+     * (BUGS.md M15). */
     if (!mon_file_table_is_valid_file_number(file_number)) {
-        mon_log(MON_LOG_WARN, MON_ID_43B ": Invalid file number %d (must be %o-%o)",
-                file_number, 64, 127);
-        mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);  /* 127B File number out of range */
-        return MON_ERROR;
+        mon_log(MON_LOG_DEBUG, MON_ID_43B ": %d is no file number, nothing to close", file_number);
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
 
     /* If the file is still connected as a segment, flush it back to disk first.
@@ -95,9 +99,10 @@ MonResult mon_43B_CloseFile(MonContext* ctx) {
     int result = mon_file_close(file_number);
 
     if (result < 0) {
-        mon_log(MON_LOG_WARN, MON_ID_43B ": File %o not open", file_number);
-        mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */
-        return MON_ERROR;
+        /* Not open: the normal return, as SINTRAN III gave for 101B (M43 case 01, BUGS.md M15). */
+        mon_log(MON_LOG_DEBUG, MON_ID_43B ": file %o not open, nothing to close", file_number);
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
 
     mon_log(MON_LOG_INFO, MON_ID_43B ": OUT: Closed file %o", file_number);
