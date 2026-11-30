@@ -18,10 +18,15 @@
  *     printed for the commands that failed;
  *   - not one of them took the error return, and the program went on each time - the
  *     manual's "the program terminates if an error occurs" did not happen for these.
+ *   - a name that is no command an ND-500 program may give, or that fits more than one of
+ *     them, gave the error return 174B and printed nothing (nd-lang tests/moncall M70 cases
+ *     05, 06, 09 to 12; the lists and the matching rule: include/ndmon/mon_command.h).
  */
 
 #include "mon.h"
+#include "mon_errors.h"
 #include "mon_log.h"
+#include "ndmon/mon_command.h"
 #include <stdio.h>
 
 static MonCallCommandFn g_call_cmd = NULL;
@@ -57,6 +62,16 @@ MonResult mon_70B_CallCommand(MonContext* ctx) {
     }
     why[0] = '\0';
     r = g_call_cmd(ctx->cpu, ctx->machine, command, why, sizeof why);
+    if (r == MON_COMMAND_NO_SUCH || r == MON_COMMAND_AMBIGUOUS) {
+        /* An ND-500 program, a name that fits none, or more than one, of the commands an
+         * ND-500 program may give: SINTRAN III gave the error return 174B and printed
+         * nothing (nd-lang tests/moncall M70 cases 05, 06, 09 to 12, lane 2). This handler
+         * is reached from the ND-500 only; there is no ND-100 calling form of 70B yet, and
+         * the ND-100 answers otherwise (include/ndmon/mon_command.h). */
+        mon_log(MON_LOG_INFO, "MON 70B: %s: 174B", why);
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B */
+        return MON_ERROR;
+    }
     if (r != 0) {
         snprintf(reason, sizeof reason, "CallCommand (70B): '%.60s' is not carried out: %s",
                  command, why[0] ? why : "the runner does not have it");

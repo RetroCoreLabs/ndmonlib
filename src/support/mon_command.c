@@ -98,23 +98,363 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
     return MON_COMMAND_DONE;
 }
 
+/* The SINTRAN III commands, in the order HELP,,, printed them: the same list as
+ * metadata/sintran_commands.txt (measured 2026-11-30, SINTRAN III VSX/500 L on nd100x, logged
+ * in as SYSTEM; nd-lang docs/measurements/sintran-commands-2026-11-30.md). HELP printed
+ * STOP-SYSTEM, RESTART-SYSTEM and COLD-START twice; each is here once. test/unit/test_command.c
+ * checks this array against the data file. */
+static const char* const sintran_commands[] = {
+    "RECOVER",
+    "CONTINUE",
+    "GOTO-USER",
+    "DUMP",
+    "LOAD-BINARY",
+    "PLACE-BINARY",
+    "LOGOUT",
+    "LOOK-AT",
+    "STATUS",
+    "DATCL",
+    "RT-LOADER",
+    "COPY",
+    "MEMORY",
+    "STOP-SYSTEM",
+    "LIST-TIME-QUEUE",
+    "LIST-EXECUTION-QUEUE",
+    "RT",
+    "SET",
+    "ABSET",
+    "INTV",
+    "CONCT",
+    "DSCNT",
+    "PRIOR",
+    "UPDAT",
+    "CLADJ",
+    "FIX",
+    "UNFIX",
+    "ABORT",
+    "PRSRV",
+    "PRLS",
+    "RTON",
+    "RTOFF",
+    "IOSET",
+    "ENTSG",
+    "FIXC",
+    "LIST-SEGMENT",
+    "LIST-RT-DESCRIPTION",
+    "BATCH",
+    "APPEND-BATCH",
+    "ABORT-BATCH",
+    "ABORT-JOB",
+    "LIST-BATCH-PROCESS",
+    "MODE",
+    "TERMINAL-STATUS",
+    "STOP-TERMINAL",
+    "DMAC",
+    "SCHEDULE",
+    "RTENTER",
+    "WHO-IS-ON",
+    "TIME-USED",
+    "INIT-ACCOUNTING",
+    "START-ACCOUNTING",
+    "STOP-ACCOUNTING",
+    "LIST-BATCH-QUEUE",
+    "GET-RT-NAME",
+    "DEVICE-FUNCTION",
+    "CC",
+    "SET-UNAVAILABLE",
+    "SET-AVAILABLE",
+    "SET-ERROR-DEVICE",
+    "INITIAL-COMMAND",
+    "HELP",
+    "HOLD",
+    "TERMINAL-MODE",
+    "RESTART-SYSTEM",
+    "ENTER",
+    "DUMP-REENTRANT",
+    "LIST-REENTRANT",
+    "DELETE-REENTRANT",
+    "RFILE",
+    "WFILE",
+    "OPERATOR",
+    "WAIT-FOR-OPERATOR",
+    "RESTART-USER",
+    "RT-PROGRAM-LOG",
+    "DEFINE-HISTOGRAM",
+    "START-HISTOGRAM",
+    "STOP-HISTOGRAM",
+    "PRINT-HISTOGRAM",
+    "EXECUTE-IOX",
+    "APPEND-REMOTE",
+    "LIST-REMOTE-QUEUE",
+    "DELETE-BATCH-QUEUE-ENTRY",
+    "DELETE-REMOTE-QUEUE-ENTRY",
+    "SINTRAN-SERVICE-PROGRAM",
+    "NEXT-INITIAL-COMMAND",
+    "LIST-DEVICE",
+    "LIST-RT-PROGRAMS",
+    "SET-MEMORY-CONTENTS",
+    "INITIALIZE-BACKGROUND-PROGRAMS",
+    "CLEAR-DEVICE",
+    "LIST-DEVICE-FUNCTIONS",
+    "MAIL",
+    "LIST-TITLE",
+    "LIST-INITIAL-COMMANDS",
+    "SET-TERMINAL-TYPE",
+    "GET-TERMINAL-TYPE",
+    "DEFINE-SPOOLING-FILE-MESSAGE",
+    "DISABLE-ESCAPE-FUNCTION",
+    "ENABLE-ESCAPE-FUNCTION",
+    "DEFINE-ESCAPE-CHARACTER",
+    "DEFINE-SYSTEM-HISTOGRAM",
+    "START-PROGRAM-LOG",
+    "STOP-PROGRAM-LOG",
+    "GET-ERROR-DEVICE",
+    "OPCOM",
+    "DEFINE-TERMINATION-HANDLING",
+    "LIST-TERMINATION-HANDLING",
+    "ENABLE-TERMINATION-HANDLING",
+    "DISABLE-TERMINATION-HANDLING",
+    "SET-USER-PARAMETERS",
+    "NEXT-TERMINATION-COMMAND",
+    "DEFINE-DEFAULT-SUBSYSTEM",
+    "LIST-DEFAULT-SUBSYSTEM",
+    "DEFAULT-SUBSYSTEM-ENABLE",
+    "DEFAULT-SUBSYSTEM-DISABLE",
+    "DEFINE-LOCAL-CHARACTER",
+    "TADADM",
+    "START-TADADM",
+    "STOP-TADADM",
+    "SET-REMOTE-MODE",
+    "SET-LOCAL-MODE",
+    "COLD-START",
+    "MEMORY-LIMITS",
+    "PLACE-PROGRAM",
+    "DUMP-PROGRAM-REENTRANT",
+    "DEFINE-REENTRANT-PROGRAM",
+    "LOAD-REENTRANT-SEGMENT",
+    "CLEAR-REENTRANT-SEGMENT",
+    "ALTON",
+    "ALTOFF",
+    "CREATE-DIRECTORY",
+    "RENAME-DIRECTORY",
+    "ENTER-DIRECTORY",
+    "RELEASE-DIRECTORY",
+    "SET-DEFAULT-DIRECTORY",
+    "LIST-DIRECTORIES-ENTERED",
+    "DUMP-DIRECTORY-ENTRY",
+    "CHANGE-DIRECTORY-ENTRY",
+    "CREATE-USER",
+    "DELETE-USER",
+    "RENAME-USER",
+    "GIVE-USER-SPACE",
+    "TAKE-USER-SPACE",
+    "LIST-USERS",
+    "DUMP-USER-ENTRY",
+    "CHANGE-USER-ENTRY",
+    "CHANGE-PASSWORD",
+    "CLEAR-PASSWORD",
+    "CREATE-FRIEND",
+    "DELETE-FRIEND",
+    "SET-FRIEND-ACCESS",
+    "LIST-FRIENDS",
+    "CREATE-FILE",
+    "CREATE-NEW-VERSION",
+    "ALLOCATE-FILE",
+    "ALLOCATE-NEW-VERSION",
+    "EXPAND-FILE",
+    "DELETE-FILE",
+    "RENAME-FILE",
+    "SET-TERMINAL-FILE",
+    "SET-PERIPHERAL-FILE",
+    "SET-FILE-ACCESS",
+    "LIST-FILES",
+    "DUMP-OBJECT-ENTRY",
+    "CHANGE-OBJECT-ENTRY",
+    "DIRECTORY-STATISTICS",
+    "USER-STATISTICS",
+    "FILE-STATISTICS",
+    "OPEN-FILE",
+    "CONNECT-FILE",
+    "CLOSE-FILE",
+    "LIST-OPEN-FILES",
+    "SET-BLOCK-SIZE",
+    "SET-PERMANENT-OPEN",
+    "SET-BYTE-POINTER",
+    "SET-BLOCK-POINTER",
+    "RESERVE-FILE",
+    "RELEASE-FILE",
+    "WHERE-IS-FILE",
+    "RTOPEN-FILE",
+    "RTCONNECT-FILE",
+    "RTCLOSE-FILE",
+    "SCRATCH-OPEN",
+    "DUMP-PAGE",
+    "CHANGE-PAGE",
+    "DUMP-BIT-FILE",
+    "CHANGE-BIT-FILE",
+    "TEST-DIRECTORY",
+    "REGENERATE-DIRECTORY",
+    "COPY-DIRECTORY",
+    "COPY-FILE",
+    "RESERVE-DEVICE-UNIT",
+    "RELEASE-DEVICE-UNIT",
+    "SAVE-DIRECTORY",
+    "COPY-DEVICE",
+    "LIST-RTOPEN-FILES",
+    "START-SPOOLING",
+    "STOP-SPOOLING",
+    "ABORT-PRINT",
+    "LIST-SPOOLING-QUEUE",
+    "LIST-SERVERS",
+    "APPEND-SPOOLING-FILE",
+    "DELETE-SPOOLING-FILE",
+    "GIVE-SPOOLING-PAGES",
+    "TAKE-SPOOLING-PAGES",
+    "SPOOLING-PAGES-LEFT",
+    "RESTART-PRINT",
+    "SET-DEFAULT-FILE-ACCESS",
+    "DELETE-USERS-FILES",
+    "SET-TEMPORARY-FILE",
+    "SET-NUMBER-OF-PRINT-COPIES",
+    "FORWARD-SPACE-PRINT",
+    "BACKSPACE-PRINT",
+    "DEFINE-SPOOLING-CONDITIONS",
+    "STOP-PRINT",
+    "START-PRINT",
+    "MOVE-SPOOLING-QUEUE-ENTRY",
+    "REMOVE-FROM-SPOOLING-QUEUE",
+    "SET-SPOOLING-FORM",
+    "LIST-SPOOLING-FORM",
+    "START-RT-ACCOUNT",
+    "START-SERVERS",
+    "STOP-RT-ACCOUNT",
+    "LIST-RT-ACCOUNT",
+    "SET-MAIN-DIRECTORY",
+    "RESERVE-DIRECTORY",
+    "UNRESERVE-DIRECTORY",
+    "SET-DEFAULT-REMOTE-SYSTEM",
+    "RESET-DEFAULT-REMOTE-SYSTEM",
+    "RESERVE-OPEN-FILE-ENTRIES",
+    "RELEASE-OPEN-FILE-ENTRIES",
+    "RTRESERVE-OPEN-FILE-ENTRIES",
+    "RTRELEASE-OPEN-FILE-ENTRIES",
+    "CLEAR-DEFAULT-DIRECTORY",
+    "CLEAR-MAIN-DIRECTORY",
+    "UE-AUTOMATIC-LOGIN",
+    "CLEAR-BATCH-QUEUE",
+    "GIVE-OBJECT-BLOCKS",
+    "TAKE-OBJECT-BLOCKS",
+    "SET-INITIAL-FRIEND-ACCESS",
+    "SET-INITIAL-FILE-ACCESS",
+    "LIST-MASS-STORAGE-UNITS",
+    "DEFINE-MASS-STORAGE-UNIT",
+    "DELETE-MASS-STORAGE-UNIT",
+    "UNLOCK-DIRECTORY",
+    "SET-MASS-STORAGE-SIZE",
+    "SET-DIRECTORY-UNAVAILABLE",
+    "SET-DIRECTORY-AVAILABLE",
+    "LIST-ALL-OPEN-FILES",
+    "FILE-SYSTEM-ERROR-MESSAGES",
+    "AUTOMATIC-ND5000-ERROR-MESSAGES",
+};
+
+/* The commands an ND-500 program may give with 70B: the list of the manual (ND-860228.2 EN,
+ * page 99, CallCommand), in its order, with the names as HELP,,, printed them. The manual
+ * writes @LIST-FILE and @LIST-OPEN-FILE; HELP has no such commands, only LIST-FILES and
+ * LIST-OPEN-FILES, so those two are taken here (an inference from the names; neither was run
+ * through 70B). What was measured through 70B from the ND-500 (nd-lang tests/moncall M70,
+ * SINTRAN III VSX/500 L on nd100x with its ND-5000): CRE made the file, so CRE was matched
+ * against this list, where only CREATE-FILE starts with CRE, and not against all commands,
+ * where five do (case 08); WH, which fits two commands of the full list and none of this
+ * one, gave 174B (case 06); C-F, which fits CLOSE-FILE, CONNECT-FILE, COPY-FILE and
+ * CREATE-FILE here, gave 174B (case 12). */
+static const char* const nd500_commands[] = {
+    "DATCL", "COPY", "COPY-FILE", "SCHEDULE", "HOLD", "TERMINAL-MODE", "OPERATOR",
+    "WAIT-FOR-OPERATOR", "SET-TERMINAL-TYPE", "GET-TERMINAL-TYPE", "CREATE-FILE",
+    "EXPAND-FILE", "DELETE-FILE", "RENAME-FILE", "LIST-FILES", "FILE-STATISTICS",
+    "OPEN-FILE", "CONNECT-FILE", "SET-FILE-ACCESS", "CLOSE-FILE", "LIST-OPEN-FILES",
+    "SET-BLOCK-SIZE", "SET-PERMANENT-OPEN", "SET-BYTE-POINTER", "SET-BLOCK-POINTER",
+    "APPEND-SPOOLING-FILE", "DELETE-SPOOLING-FILE", "SET-TEMPORARY-FILE", "SCRATCH-OPEN",
+};
+
+size_t mon_command_names(int nd500, const char* const** names) {
+    if (nd500) {
+        if (names) *names = nd500_commands;
+        return sizeof nd500_commands / sizeof nd500_commands[0];
+    }
+    if (names) *names = sintran_commands;
+    return sizeof sintran_commands / sizeof sintran_commands[0];
+}
+
+/* 1 when the name (len characters) fits the command part by part: no more parts than the
+ * command, and each part the start of the command's part at the same place. */
+static int fits(const char* name, size_t len, const char* cmd) {
+    size_t i = 0;
+    while (i < len) {
+        /* one part of the name against one part of the command */
+        while (i < len && name[i] != '-') {
+            if (*cmd == '\0' || *cmd == '-' || *cmd != name[i]) return 0;
+            cmd++; i++;
+        }
+        if (i == len) return 1;
+        /* the name goes on to its next part: the command must have one too */
+        while (*cmd && *cmd != '-') cmd++;
+        if (*cmd != '-') return 0;
+        cmd++; i++;
+    }
+    return 1;
+}
+
+int mon_command_find(int nd500, const char* name, size_t len, const char** command) {
+    const char* const* list;
+    size_t n = mon_command_names(nd500, &list);
+    size_t k, hits = 0;
+    const char* hit = NULL;
+
+    if (len == 0) return MON_COMMAND_NO_SUCH;
+    for (k = 0; k < n; k++) {   /* a name equal to a command is that command (COPY, DUMP) */
+        if (strlen(list[k]) == len && strncmp(list[k], name, len) == 0) {
+            if (command) *command = list[k];
+            return 0;
+        }
+    }
+    for (k = 0; k < n; k++) {
+        if (fits(name, len, list[k])) {
+            hits++;
+            hit = list[k];
+        }
+    }
+    if (hits == 0) return MON_COMMAND_NO_SUCH;
+    if (hits > 1) return MON_COMMAND_AMBIGUOUS;
+    if (command) *command = hit;
+    return 0;
+}
+
 int mon_command_run(const char* line, char* why, size_t why_max) {
     const char* p = line ? line : "";
     const char* verb;
+    const char* command = NULL;
     size_t vlen;
+    int r;
 
     while (*p == ' ') p++;
     verb = p;
     while (*p && *p != ' ' && *p != ',') p++;
     vlen = (size_t)(p - verb);
     while (*p == ' ') p++;
-    /* The two spellings measured (MC41). SINTRAN's abbreviation rule would take more, but
-     * which of them are ambiguous depends on the whole command table, which is not here. */
-    if ((vlen == 11 && strncmp(verb, "CREATE-FILE", 11) == 0) ||
-        (vlen == 6 && strncmp(verb, "CRE-FI", 6) == 0)) {
-        return mon_command_create_file(p, why, why_max);
+    r = mon_command_find(1, verb, vlen, &command);
+    if (r == MON_COMMAND_NO_SUCH) {
+        if (why && why_max) snprintf(why, why_max, "'%.*s' is no command an ND-500 program may give",
+                                     (int)(vlen > 40 ? 40 : vlen), verb);
+        return r;
     }
-    if (why && why_max) snprintf(why, why_max, "the command '%.*s' is not one ndmonlib carries out",
-                                 (int)(vlen > 40 ? 40 : vlen), verb);
+    if (r == MON_COMMAND_AMBIGUOUS) {
+        if (why && why_max) snprintf(why, why_max, "'%.*s' fits more than one command an ND-500 "
+                                     "program may give", (int)(vlen > 40 ? 40 : vlen), verb);
+        return r;
+    }
+    if (strcmp(command, "CREATE-FILE") == 0) return mon_command_create_file(p, why, why_max);
+    if (why && why_max) snprintf(why, why_max, "the command %s is not one ndmonlib carries out",
+                                 command);
     return MON_COMMAND_NOT_SUPPORTED;
 }

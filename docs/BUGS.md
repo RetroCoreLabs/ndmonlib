@@ -405,15 +405,41 @@ Strategies above 8 were not measured and stop the program by name. Test `test_m2
 Open: the ND-100 form (lane 3b); whether the ND-100 call refuses strategy 8 at all (it does not
 skip, and A held what was loaded).
 
-## M22 - 70B CREATE-FILE refused a file name with a hyphen (fixed 2026-11-30); a command that does not exist (open)
+## M22 - 70B CREATE-FILE refused a file name with a hyphen, and stopped on a command that does not exist (both fixed 2026-11-30)
 
 nd-lang `tests/moncall` M70 (SINTRAN III VSX/500 L on nd100x with its ND-5000, both CPUs, twice
 on two boots): `CREATE-FILE M70-A:DATA,0` made the file, printed nothing, normal return. ndmonlib
 took only A-Z and 0-9 in the name and stopped the program by name. It now takes a hyphen after
 the first character too (only that was measured). Test: the M70-A case in `test_callcommand_70B_create_file_M10`.
 
-Open: `XYZZY-QUUX 1` (no such command) gave 174B on the ND-500 (also probe MC43), and on the
-ND-100 SINTRAN printed `"XYZZY-QUUX"` and `NO SUCH FILE NAME` and came back at P+1: it took the
-word as a program name. ndmonlib stops by name on every command but CREATE-FILE, because which
-words are SINTRAN commands needs the whole command table, which is not in ndmonlib. So nd-lang
-`moncall_nd500` and `moncall_host` are red on M70 case 05 until that table is there.
+`XYZZY-QUUX 1` (no such command) gave 174B on the ND-500 (case 05, also probe MC43). ndmonlib
+stopped the program by name on every command but CREATE-FILE, because it had no list of the
+SINTRAN III commands, so it could not tell a word that is no command from a command it does not
+carry out. Fixed at the root:
+
+- the command list: `HELP,,,` on SINTRAN III VSX/500 L, logged in as SYSTEM, 2026-11-30, 252
+  commands, kept in `metadata/sintran_commands.txt` and as a C array in
+  `src/support/mon_command.c` (nd-lang `docs/measurements/sintran-commands-2026-11-30.md`);
+- the commands an ND-500 program may give with 70B, 29 of them, from the manual (ND-860228.2 EN
+  page 99);
+- the matching rule, measured at the console and through 70B (M70 cases 06 to 12 on both CPUs):
+  split at `-`, each part of the name the start of the same part of the command, no more parts
+  than the command; a name equal to a command is that one. For an ND-500 program the name is
+  matched against the 29: `CRE` made the file there (only CREATE-FILE starts with CRE among
+  them), while among all 252 five commands do.
+
+What ndmonlib does now, for an ND-500 program (`include/ndmon/mon_command.h`): no fit, or more
+than one, gives the error return 174B and prints nothing, as SINTRAN III did (cases 05, 06, 09
+to 12); one fit that is CREATE-FILE is carried out; one fit that is any other command stops the
+program by name, as before. Tests: `test/unit/test_command.c` (the C list is the data file; the
+matching cases) and the M22 cases in `test_callcommand_70B_create_file_M10`.
+
+The ND-100 answers differently (same cases, through 70B from a MAC program): more than one fit
+printed an empty line and `AMBIGUOUS COMMAND`, normal return; no fit ran the word as a program
+(`"XYZZY-QUUX"`, `NO SUCH FILE NAME`, normal return). ndmonlib has no ND-100 calling form of 70B
+yet, so this handler is reached from the ND-500 only; the ND-100 answers are written down in
+`mon_command.h` for when the form is made. Not measured: a name equal to one of the 252 commands
+that is not one of the 29, from an ND-500 program (ndmonlib gives 174B, as for WH, which fits
+only such commands); `COPY` (equal to a command and the start of COPY-FILE) through 70B - at the
+console it ran COPY.
+

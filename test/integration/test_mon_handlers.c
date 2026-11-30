@@ -1413,8 +1413,40 @@ static void test_callcommand_70B_create_file_M10(void) {
           strcmp(out_text, "\r\nNOT DECIMAL NUMBER\r\n") == 0 && access(path, F_OK) != 0,
           "70B CREATE-FILE M44A:DATA,X: NOT DECIMAL NUMBER, no file");
 
-    (void)call_70B(&ctx, "XYZZY-QUUX 1'");
-    check(ctx.halt_requested && out_len == 0, "70B XYZZY-QUUX: not carried out, stopped by name");
+    /* M22: names that are no command an ND-500 program may give, or fit more than one of
+     * them: 174B, nothing printed, nothing made (nd-lang tests/moncall M70, lane 2 ND-500) */
+    {
+        static const char* const e174[] = {
+            "XYZZY-QUUX 1'",              /* case 05: no such command */
+            "WH'",                        /* case 06: WHO-IS-ON, WHERE-IS-FILE - not ND-500 ones */
+            "CREATE-FILES M70-F:DATA,0'", /* case 09: a part longer than CREATE-FILE's */
+            "CRE-FI-X M70-G:DATA,0'",     /* case 10: one part more than CREATE-FILE has */
+            "XYZZY'",                     /* case 11 */
+            "C-F M70-H:DATA,0'",          /* case 12: CLOSE-, CONNECT-, COPY-, CREATE-FILE */
+        };
+        size_t k;
+        for (k = 0; k < sizeof e174 / sizeof e174[0]; k++) {
+            char what[120];
+            MonResult r = call_70B(&ctx, e174[k]);
+            snprintf(what, sizeof what, "70B %s: error return 174B, nothing printed, not stopped", e174[k]);
+            check(r == MON_ERROR && ctx.error_flag && ctx.error_code == 0174 && !ctx.halt_requested &&
+                  out_len == 0, what);
+        }
+        host_path_of(path, sizeof(path), "M70-G.DATA");
+        check(access(path, F_OK) != 0, "70B CRE-FI-X M70-G: no file");
+    }
+    /* cases 07 and 08: CR-FIL and CRE are CREATE-FILE for an ND-500 program */
+    host_path_of(path, sizeof(path), "M70-D.DATA"); unlink(path);
+    check(call_70B(&ctx, "CR-FIL M70-D:DATA,0'") == MON_SUCCESS && !ctx.error_flag && out_len == 0 &&
+              access(path, F_OK) == 0,
+          "70B CR-FIL M70-D:DATA,0: made (case 07)");
+    unlink(path);
+    host_path_of(path, sizeof(path), "M70-E.DATA"); unlink(path);
+    check(call_70B(&ctx, "CRE M70-E:DATA,0'") == MON_SUCCESS && !ctx.error_flag && out_len == 0 &&
+              access(path, F_OK) == 0,
+          "70B CRE M70-E:DATA,0: made, CRE fits only CREATE-FILE among the ND-500 commands (case 08)");
+    unlink(path);
+    /* a known command that ndmonlib does not carry out still stops by name */
     (void)call_70B(&ctx, "DELETE-FILE M41A:DATA'");
     check(ctx.halt_requested, "70B DELETE-FILE: not carried out, stopped by name");
     (void)call_70B(&ctx, "CREATE-FILE M41A:DATA'");

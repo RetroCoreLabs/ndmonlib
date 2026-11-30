@@ -1,0 +1,108 @@
+/*
+ * test_command.c - the SINTRAN III command lists and the name matching of
+ * include/ndmon/mon_command.h.
+ *
+ * The full list must be the same as metadata/sintran_commands.txt (HELP,,, on SINTRAN III
+ * VSX/500 L, 2026-11-30). The matching cases are what SINTRAN III answered, at the console of
+ * the ND-100 and through 70B (nd-lang tests/moncall M70 cases 05 to 12, lane 2;
+ * nd-lang docs/measurements/sintran-commands-2026-11-30.md).
+ */
+
+#include "ndmon/mon_command.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static int failures = 0;
+
+static void check(int ok, const char* what) {
+    printf("%s %s\n", ok ? "ok  " : "FAIL", what);
+    if (!ok) failures++;
+}
+
+/* find in one list; returns the result code, *full the command on 0 */
+static int find(int nd500, const char* name, const char** full) {
+    *full = NULL;
+    return mon_command_find(nd500, name, strlen(name), full);
+}
+
+static void expect(int nd500, const char* name, const char* want) {
+    const char* full;
+    char what[160];
+    int r = find(nd500, name, &full);
+    if (want == NULL) {
+        snprintf(what, sizeof what, "%s %s: no such command", nd500 ? "ND-500" : "all", name);
+        check(r == MON_COMMAND_NO_SUCH, what);
+    } else if (want[0] == '?') {
+        snprintf(what, sizeof what, "%s %s: ambiguous", nd500 ? "ND-500" : "all", name);
+        check(r == MON_COMMAND_AMBIGUOUS, what);
+    } else {
+        snprintf(what, sizeof what, "%s %s: %s", nd500 ? "ND-500" : "all", name, want);
+        check(r == 0 && full && strcmp(full, want) == 0, what);
+    }
+}
+
+static void test_list_is_the_data_file(void) {
+    const char* const* names;
+    size_t n = mon_command_names(0, &names), k = 0;
+    char line[256];
+    int same = 1;
+    FILE* f = fopen(NDMON_SOURCE_DIR "/metadata/sintran_commands.txt", "r");
+
+    check(f != NULL, "metadata/sintran_commands.txt opens");
+    if (!f) return;
+    while (fgets(line, sizeof line, f)) {
+        char name[64];
+        if (line[0] == '#' || sscanf(line, "%63s", name) != 1) continue;
+        if (k >= n || strcmp(names[k], name) != 0) {
+            printf("     line %zu: data file %s, array %s\n", k, name, k < n ? names[k] : "(end)");
+            same = 0;
+        }
+        k++;
+    }
+    fclose(f);
+    check(same && k == n, "the C list is the data file, name by name, in order");
+    check(n == 252, "252 commands (HELP printed 255 lines, three of them twice)");
+    check(mon_command_names(1, &names) == 29, "29 commands an ND-500 program may give (manual p. 99)");
+}
+
+static void test_matching(void) {
+    /* at the console of the ND-100, logged in as SYSTEM */
+    expect(0, "WHO", "WHO-IS-ON");
+    expect(0, "W-I-O", "WHO-IS-ON");
+    expect(0, "WH", "?");
+    expect(0, "LIST-F", "?");
+    expect(0, "LIST-FI", "LIST-FILES");
+    expect(0, "T-U", "?");
+    expect(0, "TIME-U", "TIME-USED");
+    expect(0, "COPY", "COPY");      /* equal to a command: that one, though COPY-FILE is there */
+    expect(0, "DUMP", "DUMP");
+    expect(0, "XYZZY-QUUX", NULL);
+    /* through 70B from an ND-100 program (M70) */
+    expect(0, "CR-FIL", "CREATE-FILE");
+    expect(0, "CRE", "?");
+    expect(0, "C-F", "?");
+    expect(0, "CREATE-FILES", NULL);
+    expect(0, "CRE-FI-X", NULL);
+    expect(0, "XYZZY", NULL);
+    /* through 70B from an ND-500 program (M70) */
+    expect(1, "CREATE-FILE", "CREATE-FILE");
+    expect(1, "CRE-FI", "CREATE-FILE");
+    expect(1, "CR-FIL", "CREATE-FILE");
+    expect(1, "CRE", "CREATE-FILE");
+    expect(1, "WH", NULL);
+    expect(1, "C-F", "?");
+    expect(1, "CREATE-FILES", NULL);
+    expect(1, "CRE-FI-X", NULL);
+    expect(1, "XYZZY-QUUX", NULL);
+    expect(1, "XYZZY", NULL);
+    expect(1, "", NULL);
+}
+
+int main(void) {
+    printf("SINTRAN III command lists and matching\n\n");
+    test_list_is_the_data_file();
+    test_matching();
+    printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
+    return failures ? 1 : 0;
+}

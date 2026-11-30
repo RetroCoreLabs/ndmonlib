@@ -33,6 +33,14 @@ add_executable(test_calling
 target_link_libraries(test_calling PRIVATE mon test_utils)
 add_test(NAME calling COMMAND test_calling)
 
+# The SINTRAN III command lists (metadata/sintran_commands.txt) and the 70B name matching
+add_executable(test_command
+    unit/test_command.c
+)
+target_link_libraries(test_command PRIVATE mon)
+target_compile_definitions(test_command PRIVATE NDMON_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_test(NAME command COMMAND test_command)
+
 # Integration tests
 add_executable(test_mon_handlers
     integration/test_mon_handlers.c

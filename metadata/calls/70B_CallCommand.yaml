@@ -103,15 +103,33 @@ emulation:
   note: >-
     ndmonlib hands the command text to the runner the frontend registers (mon_set_call_command);
     nd500x (shell_call_command) and the nd-lang host runtime (host_call_command) both run
-    mon_command_run, which carries out CREATE-FILE in the measured forms below. Every other
-    command, and every CREATE-FILE form not listed, stops the program by name. No carve folder
+    mon_command_run, which carries out CREATE-FILE in the measured forms below. The command name
+    is matched as SINTRAN III matched it against the 29 commands an ND-500 program may give (the
+    manual's list, page 99; the full list of 252 from HELP,,, is ndmonlib metadata/sintran_commands.txt):
+    a name that fits none of them, or more than one, gives the error return 174B (ndmonlib BUGS.md
+    M22). Every other command, and every CREATE-FILE form not listed, stops the program by name. No carve folder
     exists for 70B in mon-analysis (L-VSX-500); the 122B-ReserveResource carve notes (README line
     81, INFERRED) that the RESRV worker re-issues MON 70B for delimited fields.
   observed_calls:
     - caller: "nd-lang tests/moncall M70, lane 2, both CPUs, twice on two boots"
       params:
         Command: "'CREATE-FILE M70-A:DATA,0'' (twice) / 'CREATE-FILE M70-B:DATA,X'' / 'CREATE-FILE M70-C:DATA,0' (ND-500, no apostrophe) / 'XYZZY-QUUX 1''"
-      expectation: "A hyphen in the file name is taken (ndmonlib took only A-Z and 0-9 until BUGS.md M22). The command that does not exist: 174B on the ND-500; on the ND-100 SINTRAN printed \"XYZZY-QUUX\" and NO SUCH FILE NAME and came back at P+1. ndmonlib still stops by name there (M22, open)."
+      expectation: "A hyphen in the file name is taken (ndmonlib took only A-Z and 0-9 until BUGS.md M22). The command that does not exist: 174B on the ND-500; on the ND-100 SINTRAN printed \"XYZZY-QUUX\" and NO SUCH FILE NAME and came back at P+1. ndmonlib gives 174B for the ND-500 since 2026-11-30 (M22 fixed); it has no ND-100 form of 70B yet."
+    - caller: "nd-lang tests/moncall M70 cases 06 to 12, lane 2, both CPUs, 2026-11-30 (one run each)"
+      params:
+        Command: "'WH'' / 'CR-FIL M70-D:DATA,0'' / 'CRE M70-E:DATA,0'' / 'CREATE-FILES M70-F:DATA,0'' / 'CRE-FI-X M70-G:DATA,0'' / 'XYZZY'' / 'C-F M70-H:DATA,0''"
+      expectation: >-
+        How a shortened name is matched: split at '-', each part the start of the same part of the
+        command, no more parts than the command. ND-500: CR-FIL and CRE made the file (normal
+        return, nothing printed): CRE is matched against the 29 commands an ND-500 program may
+        give, where only CREATE-FILE starts with CRE; WH (fits only WHO-IS-ON and WHERE-IS-FILE,
+        neither of the 29), CREATE-FILES (a part longer), CRE-FI-X (a part more), XYZZY and C-F
+        (fits CLOSE-FILE, CONNECT-FILE, COPY-FILE, CREATE-FILE) gave 174B and printed nothing.
+        ND-100: CR-FIL made the file; WH, CRE and C-F printed an empty line and AMBIGUOUS COMMAND;
+        CREATE-FILES, CRE-FI-X and XYZZY were taken as program names ("NAME", NO SUCH FILE NAME);
+        every case came back at P+1. At the ND-100 console a name equal to a command is that
+        command even when it starts others (COPY ran COPY). Evidence: nd-lang
+        docs/measurements/sintran-commands-2026-11-30.md.
     - caller: 'PLANC-500 probe MC41 (nd-lang), lane 2: SINTRAN III VSX/500 L on nd100x + emulated ND-5000'
       params:
         Command: "'CREATE-FILE M41A:DATA,0'' / 'CREATE-FILE M41B:DATA,3'' / 'CREATE-FILE M41C,0'' / 'CRE-FI M41D:DATA,0''"
@@ -154,26 +172,38 @@ emulation:
     errors:
       - code: 124
         octal: 174B
-        meaning: 'An unknown command (MC43). Not copied by ndmonlib: it stops by name instead.'
+        meaning: 'From an ND-500 program: a name that fits none of the 29 commands an ND-500 program may give, or more than one (MC43; M70 cases 05, 06, 09 to 12). ndmonlib gives the same since 2026-11-30 (BUGS.md M22).'
   discrepancies:
     - was: 'Manual description: "The program terminates if an error occurs in the command."'
       is: >-
         For FILE ALREADY EXISTS, ILLEGAL CHARACTER IN PARAMETER, NOT DECIMAL NUMBER and an unknown
         command the program did not terminate.
       evidence: 'Probes MC41 to MC44, nd-lang docs/measurements/moncalls-m10-2026-11-30.md section 1'
+    - was: 'Manual description, the commands allowed from ND-500 programs: "@LIST-FILE" and "@LIST-OPEN-FILE".'
+      is: >-
+        HELP,,, on SINTRAN III VSX/500 L lists no LIST-FILE and no LIST-OPEN-FILE, only LIST-FILES and
+        LIST-OPEN-FILES; ndmonlib takes those two names (an inference from the names; neither was run
+        through 70B).
+      evidence: 'nd-lang docs/measurements/sintran-commands-2026-11-30.md; ndmonlib metadata/sintran_commands.txt'
   unverified:
-    - 'Other commands, a (USER) prefix, a missing page count, lower case, other abbreviations: not measured.'
+    - 'Other commands, a (USER) prefix, a missing page count, lower case: not measured.'
+    - 'From an ND-500 program, a name equal to one of the 252 commands that is not one of the 29 (WHO-IS-ON, say): not measured; ndmonlib gives 174B, as SINTRAN III did for WH, which fits only such commands.'
+    - 'Through 70B, a name equal to a command that also starts other commands (COPY, with COPY-FILE): not measured; at the ND-100 console COPY ran COPY.'
     - 'Whether other command errors terminate the program: not measured.'
   sources:
     - doc: 'nd-lang docs/measurements/moncalls-m10-2026-11-30.md'
       note: 'probes MC41 to MC44'
     - doc: 'nd-lang docs/measurements/moncalls-m8-2026-11-30.md'
       note: 'probes MC30, MC31'
+    - doc: 'nd-lang docs/measurements/sintran-commands-2026-11-30.md'
+      note: 'HELP,,, (the 252 commands), the matching rule, M70 cases 05 to 12 on both CPUs'
 calling:
   nd100:
     measured:
       - what: 'CREATE-FILE M70-A:DATA,0 made the file; again: an empty line and FILE ALREADY EXISTS; a page count X: NOT DECIMAL NUMBER; XYZZY-QUUX 1: SINTRAN printed "XYZZY-QUUX" and NO SUCH FILE NAME (the word taken as a program name); every case came back at P+1'
         evidence: 'nd-lang tests/moncall/golden/nd100/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
+      - what: 'Cases 06 to 12: CR-FIL made the file; WH, CRE and C-F: an empty line and AMBIGUOUS COMMAND; CREATE-FILES, CRE-FI-X and XYZZY: "NAME" and NO SUCH FILE NAME (taken as a program name); every case came back at P+1'
+        evidence: 'nd-lang tests/moncall/golden/nd100/M70.out, lane 2, 2026-11-30 (nd-lang docs/measurements/sintran-commands-2026-11-30.md)'
     available: true
     params:
       - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, page: 99, example: mac, note: 'LDA (CMND'}}
@@ -185,6 +215,8 @@ calling:
     measured:
       - what: 'CREATE-FILE M70-A:DATA,0 (a hyphen in the name) made the file; again: FILE ALREADY EXISTS; page count X: NOT DECIMAL NUMBER; all with the normal return; the same command without the closing apostrophe also gave the normal return; XYZZY-QUUX 1: 174B'
         evidence: 'nd-lang tests/moncall/golden/nd500/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
+      - what: 'Cases 06 to 12: CR-FIL and CRE made the file (normal return); WH, CREATE-FILES, CRE-FI-X, XYZZY and C-F: 174B, nothing printed'
+        evidence: 'nd-lang tests/moncall/golden/nd500/M70.out, lane 2, 2026-11-30 (nd-lang docs/measurements/sintran-commands-2026-11-30.md)'
     available: true
     min_args: 1
     params:
@@ -245,3 +277,13 @@ changes:
       MAC and assembly_500 examples, and the check against the ndmonlib handler.
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
       with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.
+  - date: '2026-11-30'
+    field: emulation.note, emulation.observed_calls, emulation.return_contract.errors, emulation.discrepancies, emulation.unverified, emulation.sources
+    old: "an unknown command: ndmonlib stops by name (M22 open); no matching rule; no LIST-FILE discrepancy"
+    new: "the M70 cases 06 to 12 entry; 174B for a name that fits none or more than one of the 29 ND-500 commands; the LIST-FILE / LIST-FILES discrepancy; two unverified points"
+    why: "HELP,,, and the M70 cases 05 to 12 measured on lane 2 (nd-lang docs/measurements/sintran-commands-2026-11-30.md); ndmonlib BUGS.md M22 fixed at the root"
+  - date: '2026-11-30'
+    field: calling.nd100.measured, calling.nd500.measured
+    old: "(cases 01 to 05)"
+    new: "one more entry each for cases 06 to 12"
+    why: "measured on lane 2, 2026-11-30"
