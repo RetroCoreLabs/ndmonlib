@@ -19,6 +19,9 @@
 #include <time.h>
 #include <unistd.h>  /* unlink */
 #include <dirent.h>  /* SINTRAN abbreviated-name resolution */
+#include <ctype.h>   /* toupper, mon_file_delete */
+#include <errno.h>   /* mon_file_delete */
+#include "mon_errors.h"
 
 #ifdef _WIN32
 #define strcasecmp _stricmp
@@ -469,6 +472,108 @@ static int sintran_resolve_abbrev(const char* host_path, char* resolved, size_t 
  * -46 (no such file) if nothing matched, -47 (ambiguous) if more than one did. */
 int mon_resolve_abbrev(const char* host_path, char* resolved, size_t resolved_size) {
     return sintran_resolve_abbrev(host_path, resolved, resolved_size);
+}
+
+/* ------------------------------------------------------------------
+ * Delete a file: the one routine of 54B DeleteFile and of DELETE-FILE through 70B
+ * CallCommand (mon_file_table.h). What SINTRAN III did is in nd-lang tests/moncall M70
+ * cases 13 to 28 (lane 2, SINTRAN III VSX/500 L on nd100x, ND-500 and ND-100 the same).
+ * ------------------------------------------------------------------ */
+
+static int delete_stop(char* why, size_t why_max, const char* text) {
+    if (why && why_max) snprintf(why, why_max, "%s", text);
+    return MON_FILE_DELETE_STOP;
+}
+
+/* 1 when the file at host_path is open in the file table. Compared by path, and by device
+ * and inode where the host gives inodes (MinGW's stat gives 0 for every file). */
+static int file_is_open(const char* host_path) {
+    struct stat want, have;
+    int have_want = stat(host_path, &want) == 0 && want.st_ino != 0;
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        if (!open_files[i].in_use) continue;
+        if (strcmp(open_files[i].host_path, host_path) == 0) return 1;
+        if (have_want && stat(open_files[i].host_path, &have) == 0 &&
+            have.st_dev == want.st_dev && have.st_ino == want.st_ino)
+            return 1;
+    }
+    return 0;
+}
+
+int mon_file_delete(const char* spec, char* why, size_t why_max) {
+    SintranFileName fn;
+    const char* me = mon_config_get_current_user();
+    char me_upper[SINTRAN_MAX_USER + 1];
+    char text[160];
+    char sintran[64];
+    char host_path[512];
+    char resolved[512];
+    const char* path = host_path;
+    size_t k;
+    int r;
+
+    if (why && why_max) why[0] = '\0';
+    r = mon_check_sintran_name(spec, &fn, why, why_max);
+    if (r == MON_NAME_NOT_MEASURED) return MON_FILE_DELETE_STOP;
+    if (r) return r; /* 021B ILLEGAL CHARACTER IN PARAMETER, cases 27 and 28 */
+
+    /* The user: the one named, else the one logged in. Either must be in the root's user
+     * list (mon_config_get_user_index); a named user that is not gives 047B (case 23). */
+    if (!me || !me[0]) return delete_stop(why, why_max, "no logged-in user is set");
+    for (k = 0; me[k] && k < SINTRAN_MAX_USER; k++)
+        me_upper[k] = (char)toupper((unsigned char)me[k]);
+    me_upper[k] = '\0';
+    if (!mon_config_get_user_index(me_upper, NULL, NULL)) {
+        snprintf(text, sizeof text, "the logged-in user %s is not in the user list of the "
+                 "SINTRAN root", me_upper);
+        return delete_stop(why, why_max, text);
+    }
+    if (fn.user[0] && !mon_config_get_user_index(fn.user, NULL, NULL))
+        return MON_ERR_NO_SUCH_USER_MAIN;
+    /* Another user's file: 070B, also for SYSTEM (case 22, measured as LANE2 and as SYSTEM;
+     * friend access was not measured and is not modelled). That this comes before the
+     * file is looked up is an inference: the measured file was there. */
+    if (fn.user[0] && strcmp(fn.user, me_upper) != 0) return MON_ERR_NOT_DIRECTORY_ACCESS;
+
+    /* No type: 056B, though M70-LB:DATA was there (case 20; the manual: "The type must be
+     * specified (no default type)"). */
+    if (!fn.type[0]) return MON_ERR_NO_SUCH_FILE_NAME;
+
+    /* The host file: the name as given, else the one abbreviation that fits (cases 18, 21),
+     * in the user's own folder. The name check above lets no '.', '/' or '\' through, so
+     * the path stays in that folder. */
+    snprintf(sintran, sizeof sintran, "(%s)%s", fn.user[0] ? fn.user : me_upper, fn.name);
+    if (mon_translate_path(sintran, fn.type, host_path, sizeof host_path) != 0)
+        return delete_stop(why, why_max, "the file name does not fit a host path");
+    if (access(host_path, F_OK) != 0) {
+        r = sintran_resolve_abbrev(host_path, resolved, sizeof resolved);
+        if (r == -47) return MON_ERR_AMBIGUOUS_FILE_NAME;
+        if (r != 0) {
+            /* SINTRAN looks in SYSTEM after the own user for a name without a user (50B,
+             * GFILI). Whether DELETE-FILE does was not measured: stop when SYSTEM has it. */
+            char sys_spec[64], sys_path[512], sys_found[512];
+            if (!fn.user[0] && strcmp(me_upper, "SYSTEM") != 0) {
+                snprintf(sys_spec, sizeof sys_spec, "(SYSTEM)%s", fn.name);
+                if (mon_translate_path(sys_spec, fn.type, sys_path, sizeof sys_path) == 0 &&
+                    (access(sys_path, F_OK) == 0 ||
+                     sintran_resolve_abbrev(sys_path, sys_found, sizeof sys_found) != -46))
+                    return delete_stop(why, why_max, "the name is not in the own user but "
+                                       "fits a file of SYSTEM (not measured)");
+            }
+            return MON_ERR_NO_SUCH_FILE_NAME; /* case 15 */
+        }
+        path = resolved;
+    }
+    /* The host keeps one version of a file: ;1 is it (case 26), ;2 gives 074B (case 25). */
+    if (fn.version > 1u) return MON_ERR_NO_SUCH_FILE_VERSION;
+    if (file_is_open(path)) return delete_stop(why, why_max, "the file is open (deleting an "
+                                               "open file was not measured)");
+    if (remove(path) != 0) {
+        snprintf(text, sizeof text, "the host could not delete the file (errno %d)", errno);
+        return delete_stop(why, why_max, text);
+    }
+    mon_log(MON_LOG_DEBUG, "DELETE: '%s' -> %s deleted", spec, path);
+    return 0;
 }
 
 /* Upshift in place (SINTRAN upshifts supplied file names; on-disk names are

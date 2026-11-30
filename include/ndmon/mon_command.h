@@ -77,6 +77,12 @@ int mon_command_run(const char* line, char* why, size_t why_max);
  * None of these answers is an error return of 70B, and the program goes on. */
 int mon_command_create_file(const char* params, char* why, size_t why_max);
 
+/* DELETE-FILE <file name> from 70B: the file layer's delete routine (mon_file_delete, the one
+ * 54B uses), and SINTRAN III's text printed for each refusal, after an empty line, with no
+ * error return (nd-lang tests/moncall M70 cases 13 to 28). What was not measured gives
+ * MON_COMMAND_NOT_SUPPORTED with why set. */
+int mon_command_delete_file(const char* params, char* why, size_t why_max);
+
 /* The command a 70B line names, looked up in the ND-500 list as mon_command_run does (the
  * name is the first word, up to a space or a comma). Returns 0, MON_COMMAND_NO_SUCH or
  * MON_COMMAND_AMBIGUOUS; on 0 *command is the full name, otherwise NULL. */

@@ -1600,8 +1600,8 @@ static void test_callcommand_70B_create_file_M10(void) {
           "70B CRE M70-E:DATA,0: made, CRE fits only CREATE-FILE among the ND-500 commands (case 08)");
     unlink(path);
     /* a known command that ndmonlib does not carry out still stops by name */
-    (void)call_70B(&ctx, "DELETE-FILE M41A:DATA'");
-    check(ctx.halt_requested, "70B DELETE-FILE: not carried out, stopped by name");
+    (void)call_70B(&ctx, "RENAME-FILE M41A:DATA,M41B:DATA'");
+    check(ctx.halt_requested, "70B RENAME-FILE: not carried out, stopped by name");
     (void)call_70B(&ctx, "CREATE-FILE M41A:DATA'");
     check(ctx.halt_requested, "70B CREATE-FILE without the page count: not measured, stopped");
     (void)call_70B(&ctx, "CREATE-FILE (GUEST)M41A:DATA,0'");
@@ -1667,10 +1667,10 @@ static void test_callcommand_70B_record(void) {
               strstr(log_lines[0], "-> C-F (ambiguous): refused 174B") != NULL,
           "ambiguous: line names C-F, refused 174B");
     log_n = 0;
-    (void)call_70B(&ctx, "DELETE-FILE M41A:DATA'");
+    (void)call_70B(&ctx, "RENAME-FILE M41A:DATA,M41B:DATA'");
     check(ctx.halt_requested && log_n == 1 &&
-              strstr(log_lines[0], "'DELETE-FILE M41A:DATA' -> DELETE-FILE: stopped (") != NULL,
-          "known command not carried out: stopped, line names DELETE-FILE");
+              strstr(log_lines[0], "'RENAME-FILE M41A:DATA,M41B:DATA' -> RENAME-FILE: stopped (") != NULL,
+          "known command not carried out: stopped, line names RENAME-FILE");
 
     mon_set_call_command(NULL);
     log_n = 0;
@@ -1696,8 +1696,8 @@ static void test_callcommand_70B_record(void) {
     check(strcmp(asked, "XYZZY (no match)") == 0 && strcmp(action, "refused 174B") == 0 && count == 1,
           "summary: XYZZY (no match) refused 174B 1");
     (void)mon_command_record_get(3, &asked, &action, &count);
-    check(strcmp(asked, "DELETE-FILE") == 0 && strcmp(action, "stopped") == 0,
-          "summary: DELETE-FILE stopped");
+    check(strcmp(asked, "RENAME-FILE") == 0 && strcmp(action, "stopped") == 0,
+          "summary: RENAME-FILE stopped");
 
     log_n = 0;
     mon_command_summary();
@@ -1891,6 +1891,192 @@ static void test_gtypr_45B_as_sintran(void) {
           "unit 110B: the outputs are left as they were");
 }
 
+/* DELETE-FILE through 70B and 54B DeleteFile: one delete routine (mon_file_delete), as
+ * SINTRAN III VSX/500 L did it (nd-lang tests/moncall M70 cases 13 to 28, lane 2, the same
+ * from the ND-500 and the ND-100): deleted with nothing printed; each refusal printed after
+ * an empty line, no error return, the program goes on. 54B gives the same numbers as its
+ * error return. What was not measured stops by name. */
+static void write_user_list(const char* text) {
+    char path[1024];
+    FILE* f;
+    snprintf(path, sizeof path, "%s/%s", root, MON_CONFIG_USER_FILE);
+    f = fopen(path, "w");
+    if (!f) { check(0, "the user list can be made"); return; }
+    fputs(text, f);
+    fclose(f);
+}
+static void make_user_file(const char* user, const char* name) {
+    char path[1024];
+    FILE* f;
+    snprintf(path, sizeof path, "%s/%s", root, user);
+    mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/%s/%s", root, user, name);
+    f = fopen(path, "wb");
+    if (f) fclose(f);
+}
+static int user_file_there(const char* user, const char* name) {
+    char path[1024];
+    snprintf(path, sizeof path, "%s/%s/%s", root, user, name);
+    return access(path, F_OK) == 0;
+}
+static int file_there(const char* name) {
+    char path[1024];
+    host_path_of(path, sizeof path, name);
+    return access(path, F_OK) == 0;
+}
+/* 70B with the text: carried out, nothing stopped, no error return, and printed `printed`
+ * (a refusal is "\r\nTEXT\r\n", a deletion nothing) */
+static void expect_70B_delete(const char* text, const char* printed, const char* what) {
+    MonContext ctx;
+    MonResult r = call_70B(&ctx, text);
+    check(r == MON_SUCCESS && !ctx.error_flag && !ctx.halt_requested &&
+              strcmp(out_text, printed) == 0, what);
+}
+static void expect_70B_stopped(const char* text, const char* what) {
+    MonContext ctx;
+    (void)call_70B(&ctx, text);
+    check(ctx.halt_requested && out_len == 0, what);
+}
+static MonResult call_54B(MonContext* ctx, const char* text) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    memcpy(&mock_mem[0x400], text, strlen(text));
+    mock_write_word(NULL, 0x310, (uint32_t)strlen(text));
+    mock_write_word(NULL, 0x314, 0x400u);
+    ctx->arg_count = 1;
+    ctx->arg_addresses[0] = 0x310;
+    ctx->mon_number = 44u;                       /* 54B */
+    return mon_dispatch(ctx);
+}
+static void test_delete_file_70B_54B_as_sintran(void) {
+    MonContext ctx;
+    char outside[1024];
+    FILE* f;
+    printf("== DELETE-FILE (70B) and 54B DeleteFile as SINTRAN III ==\n");
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11 },\n"
+                    "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 7 }\n"
+                    "] }\n");
+    mon_config_set_current_user("TESTUSER");
+    mon_set_call_command(run_cmd);
+
+    /* cases 13 to 15: a file that is there, then gone; no (USER) part = the logged-in user */
+    make_file("M70-K.DATA", 0);
+    expect_70B_delete("DELETE-FILE M70-K:DATA'", "", "70B DELETE-FILE M70-K:DATA: deleted, nothing printed");
+    check(!file_there("M70-K.DATA"), "M70-K:DATA is gone");
+    expect_70B_delete("DELETE-FILE M70-K:DATA'", "\r\nNO SUCH FILE NAME\r\n",
+                      "70B DELETE-FILE of a file not there: NO SUCH FILE NAME");
+    /* the own user named */
+    make_file("M70-N.DATA", 0);
+    expect_70B_delete("DELETE-FILE (TESTUSER)M70-N:DATA'", "", "70B DELETE-FILE (TESTUSER)M70-N:DATA: deleted");
+    check(!file_there("M70-N.DATA"), "M70-N:DATA is gone");
+
+    /* cases 16 to 21: ambiguous, short command, no type, short type */
+    make_file("M70-LA.DATA", 0);
+    make_file("M70-LB.DATA", 0);
+    expect_70B_delete("DELETE-FILE M70-L:DATA'", "\r\nAMBIGUOUS FILE NAME\r\n",
+                      "70B DELETE-FILE M70-L:DATA: AMBIGUOUS FILE NAME");
+    check(file_there("M70-LA.DATA") && file_there("M70-LB.DATA"), "ambiguous: both files stay");
+    expect_70B_delete("DEL-FI M70-LA:DATA'", "", "70B DEL-FI M70-LA:DATA: deleted");
+    check(!file_there("M70-LA.DATA"), "M70-LA:DATA is gone");
+    expect_70B_delete("DELETE-FILE M70-LB'", "\r\nNO SUCH FILE NAME\r\n",
+                      "70B DELETE-FILE M70-LB (no type): NO SUCH FILE NAME");
+    check(file_there("M70-LB.DATA"), "no type: M70-LB:DATA stays");
+    expect_70B_delete("DELETE-FILE M70-LB:D'", "", "70B DELETE-FILE M70-LB:D: deleted (type shortened)");
+    check(!file_there("M70-LB.DATA"), "M70-LB:DATA is gone");
+
+    /* cases 22 and 23: another user's file, a user that does not exist */
+    make_user_file("OTHER", "TEST.SYMB");
+    expect_70B_delete("DELETE-FILE (OTHER)TEST:SYMB'", "\r\nNOT DIRECTORY ACCESS\r\n",
+                      "70B DELETE-FILE (OTHER)TEST:SYMB: NOT DIRECTORY ACCESS");
+    check(user_file_there("OTHER", "TEST.SYMB"), "another user's file stays");
+    mon_config_set_current_user("SYSTEM");
+    expect_70B_delete("DELETE-FILE (OTHER)TEST:SYMB'", "\r\nNOT DIRECTORY ACCESS\r\n",
+                      "70B DELETE-FILE (OTHER)TEST:SYMB as SYSTEM: NOT DIRECTORY ACCESS too");
+    mon_config_set_current_user("TESTUSER");
+    expect_70B_delete("DELETE-FILE (NOUSR)M70-K:DATA'", "\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n",
+                      "70B DELETE-FILE (NOUSR)M70-K:DATA: NO SUCH USER NAME IN MAIN DIRECTORY");
+    snprintf(outside, sizeof outside, "%s/NOUSR", root);
+    check(access(outside, F_OK) != 0, "an unknown user gets no folder");
+
+    /* cases 24 to 26: versions */
+    make_file("M70-M.DATA", 0);
+    expect_70B_delete("DELETE-FILE M70-M:DATA;2'", "\r\nNO SUCH FILE VERSION\r\n",
+                      "70B DELETE-FILE M70-M:DATA;2: NO SUCH FILE VERSION");
+    check(file_there("M70-M.DATA"), "version 2: the file stays");
+    expect_70B_delete("DELETE-FILE M70-M:DATA;1'", "", "70B DELETE-FILE M70-M:DATA;1: deleted");
+    check(!file_there("M70-M.DATA"), "M70-M:DATA is gone");
+
+    /* cases 27 and 28, and more ways out of the root: ILLEGAL CHARACTER IN PARAMETER, and
+     * a file beside the root with the same name is not touched */
+    snprintf(outside, sizeof outside, "%s/../M70-K.DATA", root);
+    f = fopen(outside, "wb");
+    if (f) fclose(f);
+    make_file("M70-K.DATA", 0);
+    {
+        static const char* const bad[] = {
+            "DELETE-FILE ../M70-K:DATA'",          /* case 27 */
+            "DELETE-FILE M70\\K:DATA'",             /* case 28 */
+            "DELETE-FILE M70/K:DATA'",
+            "DELETE-FILE /tmp/M70-K:DATA'",
+            "DELETE-FILE (..)M70-K:DATA'",
+            "DELETE-FILE (TESTUSER/..)M70-K:DATA'",
+            "DELETE-FILE M70-K:../DATA'",
+            "DELETE-FILE M70-K.DATA'",
+        };
+        size_t k;
+        for (k = 0; k < sizeof bad / sizeof bad[0]; k++) {
+            char what[120];
+            snprintf(what, sizeof what, "70B %s: ILLEGAL CHARACTER IN PARAMETER", bad[k]);
+            expect_70B_delete(bad[k], "\r\nILLEGAL CHARACTER IN PARAMETER\r\n", what);
+        }
+    }
+    check(access(outside, F_OK) == 0 && file_there("M70-K.DATA"),
+          "no escape: the file beside the root and the user's file both stay");
+    unlink(outside);
+
+    /* not measured: stopped by name, nothing deleted */
+    expect_70B_stopped("DELETE-FILE M70-*:DATA'", "70B DELETE-FILE with '*': stopped");
+    expect_70B_stopped("DELETE-FILE (PACK-ONE:TESTUSER)M70-K:DATA'", "70B DELETE-FILE (DIR:USER): stopped");
+    expect_70B_stopped("DELETE-FILE M70-K:DATA;X'", "70B DELETE-FILE with a version not a number: stopped");
+    expect_70B_stopped("DELETE-FILE M70-K-NAME-TOO-LONG1:DATA'", "70B DELETE-FILE name of 17 characters: stopped");
+    expect_70B_stopped("DELETE-FILE'", "70B DELETE-FILE without a name: stopped");
+    expect_70B_stopped("DELETE-FILE M70-K:DATA,X'", "70B DELETE-FILE with a second parameter: stopped");
+    check(file_there("M70-K.DATA"), "after the stops M70-K:DATA is still there");
+    /* an open file: not measured, stopped, the file stays */
+    if (call_open(&ctx, 0, ACCESS_SEQ_READ, "M70-K", "DATA") == MON_SUCCESS) {
+        int fno = (int)mock_read_word(NULL, 0x100);
+        expect_70B_stopped("DELETE-FILE M70-K:DATA'", "70B DELETE-FILE of an open file: stopped");
+        check(file_there("M70-K.DATA"), "the open file stays");
+        mon_file_close(fno);
+    } else {
+        check(0, "50B opens M70-K:DATA for the open-file case");
+    }
+    /* a logged-in user not in the user list: stopped */
+    mon_config_set_current_user("NOBODY");
+    expect_70B_stopped("DELETE-FILE M70-K:DATA'", "70B DELETE-FILE by a user not in the list: stopped");
+    mon_config_set_current_user("TESTUSER");
+    check(file_there("M70-K.DATA"), "M70-K:DATA is still there");
+
+    /* 54B: the same routine; error numbers as the error return */
+    check(call_54B(&ctx, "M70-K:DATA'") == MON_SUCCESS && !ctx.error_flag && !file_there("M70-K.DATA"),
+          "54B M70-K:DATA: deleted");
+    check(call_54B(&ctx, "M70-K:DATA'") == MON_ERROR && ctx.error_flag && ctx.error_code == 056,
+          "54B M70-K:DATA again: 056B");
+    check(call_54B(&ctx, "(OTHER)TEST:SYMB'") == MON_ERROR && ctx.error_code == 070 &&
+              user_file_there("OTHER", "TEST.SYMB"),
+          "54B (OTHER)TEST:SYMB: 070B, the file stays");
+    check(call_54B(&ctx, "(NOUSR)X:DATA'") == MON_ERROR && ctx.error_code == 047, "54B (NOUSR)X:DATA: 047B");
+    check(call_54B(&ctx, "../M70-K:DATA'") == MON_ERROR && ctx.error_code == 021, "54B ../M70-K:DATA: 021B");
+    (void)call_54B(&ctx, "M70-*:DATA'");
+    check(ctx.halt_requested, "54B with '*': stopped by name");
+
+    mon_set_call_command(NULL);
+    snprintf(outside, sizeof outside, "%s/%s", root, MON_CONFIG_USER_FILE);
+    unlink(outside);
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -1922,6 +2108,7 @@ int main(void) {
     test_uelogin_320B_M8();
     test_callcommand_70B_create_file_M10();
     test_callcommand_70B_record();
+    test_delete_file_70B_54B_as_sintran();
     test_executecommand_317B_M25();
     test_m15_43B_16B_71B_72B_as_sintran();
     test_m17_36B_307B_as_sintran();

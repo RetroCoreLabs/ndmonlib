@@ -39,6 +39,14 @@
 #define MON_ERR_NO_SUCH_FILE_VERSION  60    /* 074B No such file version */
 #define MON_ERR_FILE_ALREADY_EXISTS   62    /* 076B File already exists */
 
+/* --- Users and access (ND-860228.2 EN, the error table of Appendix A) ----- */
+#define MON_ERR_NO_SUCH_USER_MAIN     39    /* 047B No such user name in main directory;
+                                             * DELETE-FILE (NOUSR)M70-K:DATA printed it
+                                             * (nd-lang tests/moncall M70 case 23) */
+#define MON_ERR_NOT_DIRECTORY_ACCESS  56    /* 070B Not directory access; DELETE-FILE of
+                                             * another user's file printed it, from LANE2
+                                             * and from SYSTEM (M70 case 22) */
+
 /* --- Open state --------------------------------------------------------- */
 #define MON_ERR_NO_SUCH_ACCESS_CODE   68    /* 104B No such access code */
 #define MON_ERR_FILE_ALREADY_OPEN     69    /* 105B File already open */

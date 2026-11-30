@@ -399,6 +399,93 @@ static int is_host_separator(char c) {
 #endif
 }
 
+/* ============================================================
+ * Name check for lookups of existing files (see mon_path.h)
+ * ============================================================ */
+
+static int name_char(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+           c == '-';
+}
+
+static int stop(char* why, size_t why_max, const char* text) {
+    if (why && why_max) snprintf(why, why_max, "%s", text);
+    return MON_NAME_NOT_MEASURED;
+}
+
+/* One part, up to a character in `ends` or the end: checked and copied upper case.
+ * Returns 0, 17 (021B) or MON_NAME_NOT_MEASURED. */
+static int name_part(const char** pp, const char* end, const char* ends, char* out,
+                     size_t max, const char* what, char* why, size_t why_max) {
+    const char* p = *pp;
+    size_t n = 0;
+    char text[96];
+    while (p < end && !strchr(ends, *p)) {
+        char c = *p;
+        if (c == '.' || c == '/' || c == '\\') return 17; /* M70 cases 27, 28 */
+        if (!name_char(c)) {
+            snprintf(text, sizeof text, "the character '%c' in a %s (not measured)", c, what);
+            return stop(why, why_max, text);
+        }
+        if (n >= max) {
+            snprintf(text, sizeof text, "a %s longer than %zu characters (not measured)", what, max);
+            return stop(why, why_max, text);
+        }
+        out[n++] = to_upper(c);
+        p++;
+    }
+    out[n] = '\0';
+    if (n == 0) {
+        snprintf(text, sizeof text, "an empty %s (not measured)", what);
+        return stop(why, why_max, text);
+    }
+    *pp = p;
+    return 0;
+}
+
+int mon_check_sintran_name(const char* spec, SintranFileName* out, char* why, size_t why_max) {
+    const char* p;
+    const char* end;
+    int r;
+
+    if (!spec || !out) return stop(why, why_max, "no file name");
+    memset(out, 0, sizeof *out);
+    p = spec;
+    end = spec + mon_strlen_sintran(spec);
+    if (p == end) return stop(why, why_max, "an empty file name (not measured)");
+
+    if (*p == '(') {
+        p++;
+        r = name_part(&p, end, "):", out->user, SINTRAN_MAX_USER, "user name", why, why_max);
+        if (r) return r;
+        if (p < end && *p == ':')
+            return stop(why, why_max, "a directory part (DIR:USER) (not measured)");
+        if (p >= end) return stop(why, why_max, "a user part without ')' (not measured)");
+        p++; /* ')' */
+    }
+    r = name_part(&p, end, ":;", out->name, SINTRAN_MAX_NAME, "file name", why, why_max);
+    if (r) return r;
+    if (p < end && *p == ':') {
+        p++;
+        r = name_part(&p, end, ";", out->type, SINTRAN_MAX_TYPE, "file type", why, why_max);
+        if (r) return r;
+    }
+    if (p < end && *p == ';') {
+        unsigned v = 0;
+        p++;
+        if (p == end) return stop(why, why_max, "an empty version (not measured)");
+        while (p < end) {
+            if (*p < '0' || *p > '9' || v > 9999u)
+                return stop(why, why_max, "a version that is not a decimal number (not measured)");
+            v = v * 10u + (unsigned)(*p - '0');
+            p++;
+        }
+        if (v == 0) return stop(why, why_max, "version 0 (not measured)");
+        out->version = v;
+    }
+    return 0;
+}
+
 size_t mon_path_owner(const char* host_path, char* owner, size_t size) {
     if (!owner || size == 0) return 0;
     owner[0] = '\0';

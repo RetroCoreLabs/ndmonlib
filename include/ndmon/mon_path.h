@@ -138,4 +138,34 @@ size_t mon_strlen_sintran(const char* str);
  */
 size_t mon_path_owner(const char* host_path, char* owner, size_t size);
 
+/**
+ * A SINTRAN file name checked part by part, for a call that looks up an existing file
+ * (DELETE-FILE through 70B, 54B DeleteFile): (USER)NAME:TYPE;VERSION.
+ *
+ * What SINTRAN III answered, measured (nd-lang tests/moncall M70 cases 13 to 28, lane 2:
+ * SINTRAN III VSX/500 L on nd100x, from an ND-500 and from an ND-100 program, the same on
+ * both):
+ *   - DELETE-FILE ../M70-K:DATA and DELETE-FILE M70\K:DATA printed ILLEGAL CHARACTER IN
+ *     PARAMETER (021B). That '.', '/' and '\' each alone give 021B is an inference from
+ *     those two cases.
+ *   - ;1 and ;2 after the type were read as versions (cases 25, 26).
+ * Not measured, so refused with MON_NAME_NOT_MEASURED and a reason: any other character
+ * than A-Z, a-z, 0-9 and '-' in a part (a '*' matches any character in SINTRAN's name
+ * comparison), a part longer than SINTRAN_MAX_USER / _NAME / _TYPE, an empty part, a
+ * directory part "(DIR:USER)", and a version that is not a decimal number from 1.
+ * So no part of a name reaches a host path unchecked: '.', '/' and '\' never pass.
+ */
+typedef struct {
+    char user[SINTRAN_MAX_USER + 1]; /* upper case; "" when the name has no (USER) part */
+    char name[SINTRAN_MAX_NAME + 1]; /* upper case */
+    char type[SINTRAN_MAX_TYPE + 1]; /* upper case; "" when not given */
+    unsigned version;                /* 0 when not given */
+} SintranFileName;
+
+#define MON_NAME_NOT_MEASURED (-1)
+
+/* Returns 0; 17 (021B ILLEGAL CHARACTER IN PARAMETER); or MON_NAME_NOT_MEASURED with
+ * why set. The name ends at the end of the C string or at an apostrophe. */
+int mon_check_sintran_name(const char* spec, SintranFileName* out, char* why, size_t why_max);
+
 #endif /* MON_PATH_H */

@@ -566,3 +566,39 @@ Open: the TYPING word. What its bits mean is not known (114054B for the terminal
 scratch file), so ndmonlib still gives 0 for unit 1 and the file number for an open file. A
 FORTRAN-500 program now gets past the WRITE check and stops later on a protect violation (a call
 to address 0); not looked at yet.
+
+## M28 - 54B DeleteFile looked outside the SINTRAN root, and DELETE-FILE through 70B stopped (fixed 2026-11-30)
+
+`src/handlers/mon_54B_DeleteFile.c` built the host path with `mon_build_host_path`, which puts no
+SINTRAN root and no user folder in front of the name: it looked for `NAME.TYPE` in the working
+folder of the emulator, took no user, no access rule and no version, and passed `..` and `/`
+through to the host. DELETE-FILE through 70B CallCommand stopped the program by name.
+
+Measured on SINTRAN III VSX/500 L (lane 2, nd-lang tests/moncall M70 cases 13 to 28,
+2026-11-30, ND-500 program as LANE2 and ND-100 program as SYSTEM, the same answers on both;
+every case with the normal return, the text printed after an empty line):
+
+| DELETE-FILE ... | answer |
+|---|---|
+| M70-K:DATA (there) | deleted, nothing printed |
+| M70-K:DATA (gone) | NO SUCH FILE NAME (056B) |
+| M70-L:DATA (M70-LA and M70-LB there) | AMBIGUOUS FILE NAME (057B) |
+| DEL-FI M70-LA:DATA | deleted |
+| M70-LB (no type) | NO SUCH FILE NAME |
+| M70-LB:D | deleted |
+| (RONNY)TEST:SYMB | NOT DIRECTORY ACCESS (070B), also as SYSTEM |
+| (NOUSR)M70-K:DATA | NO SUCH USER NAME IN MAIN DIRECTORY (047B) |
+| M70-M:DATA;2 / ;1 | NO SUCH FILE VERSION (074B) / deleted |
+| ../M70-K:DATA, M70\K:DATA | ILLEGAL CHARACTER IN PARAMETER (021B) |
+
+Fixed: one delete routine in the file layer, `mon_file_delete` (mon_file_table.c), used by 54B and
+by DELETE-FILE through 70B. The name is checked by `mon_check_sintran_name` (mon_path.c): '.',
+'/' and '\' give 021B, so no name leaves the root; the user (named, else the logged-in one) must
+be in the root's user list (`mon_config_get_user_index`); the file is found in that user's folder
+as given or as the one abbreviation that fits. 54B gives these numbers as its error return (an
+inference: 54B itself was not measured). Test test_delete_file_70B_54B_as_sintran.
+
+Open, each stops the program by name: an open file; a friend with directory access; a name found
+only under SYSTEM; '*' and other characters; a (DIR:USER) part; a missing file of another user
+(which answer comes first). Also open: what a real compiler deletes through 54B under nd500x
+has not been looked at; a name found nowhere gives 056B, as before.

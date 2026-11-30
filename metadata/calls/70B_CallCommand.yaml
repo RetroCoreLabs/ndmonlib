@@ -103,11 +103,18 @@ emulation:
   note: >-
     ndmonlib hands the command text to the runner the frontend registers (mon_set_call_command);
     nd500x (shell_call_command) and the nd-lang host runtime (host_call_command) both run
-    mon_command_run, which carries out CREATE-FILE in the measured forms below. The command name
+    mon_command_run, which carries out CREATE-FILE and DELETE-FILE in the measured forms below.
+    DELETE-FILE is the file layer's delete routine mon_file_delete (mon_file_table.c), the one
+    54B DeleteFile uses too: the name checked part by part (mon_check_sintran_name, mon_path.c;
+    '.', '/' and '\\' give ILLEGAL CHARACTER IN PARAMETER, so no name leaves the SINTRAN root),
+    the user from the name or the logged-in one, looked up in the root's user list
+    (mon_config_get_user_index), the file in that user's folder, as given or the one abbreviation
+    that fits. The command name
     is matched as SINTRAN III matched it against the 29 commands an ND-500 program may give (the
     manual's list, page 99; the full list of 252 from HELP,,, is ndmonlib metadata/sintran_commands.txt):
     a name that fits none of them, or more than one, gives the error return 174B (ndmonlib BUGS.md
-    M22). Every other command, and every CREATE-FILE form not listed, stops the program by name. No carve folder
+    M22). Every other command, and every CREATE-FILE or DELETE-FILE form not listed (an open file,
+    a '*', a (DIR:USER) part, a name of SYSTEM's only, ...), stops the program by name. No carve folder
     exists for 70B in mon-analysis (L-VSX-500); the 122B-ReserveResource carve notes (README line
     81, INFERRED) that the RESRV worker re-issues MON 70B for delimited fields.
   observed_calls:
@@ -130,6 +137,18 @@ emulation:
         every case came back at P+1. At the ND-100 console a name equal to a command is that
         command even when it starts others (COPY ran COPY). Evidence: nd-lang
         docs/measurements/sintran-commands-2026-11-30.md.
+    - caller: "nd-lang tests/moncall M70 cases 13 to 28, lane 2, both CPUs, 2026-11-30 (one run each; ND-500 as user LANE2, ND-100 as SYSTEM)"
+      params:
+        Command: "'DELETE-FILE M70-K:DATA'' (twice) / 'DELETE-FILE M70-L:DATA'' / 'DEL-FI M70-LA:DATA'' / 'DELETE-FILE M70-LB'' / 'DELETE-FILE M70-LB:D'' / 'DELETE-FILE (RONNY)TEST:SYMB'' / 'DELETE-FILE (NOUSR)M70-K:DATA'' / 'DELETE-FILE M70-M:DATA;2'' / ';1' / 'DELETE-FILE ../M70-K:DATA'' / 'DELETE-FILE M70\\K:DATA''"
+      expectation: >-
+        The same on both CPUs, every case with the normal return (ND-500 ErrCode 0, ND-100 back at
+        P+1); a refusal printed after an empty line. A file that is there: deleted, nothing printed
+        (also DEL-FI, M70-LB:D with the type shortened, and ;1). Gone: NO SUCH FILE NAME. No type
+        (M70-LB:DATA was there): NO SUCH FILE NAME. M70-L with M70-LA and M70-LB there: AMBIGUOUS
+        FILE NAME. Another user's file: NOT DIRECTORY ACCESS, from LANE2 and from SYSTEM. A user
+        that does not exist: NO SUCH USER NAME IN MAIN DIRECTORY. ;2 of a file with one version: NO
+        SUCH FILE VERSION. '../' and a backslash: ILLEGAL CHARACTER IN PARAMETER. ndtool -t of the
+        packs after the run: M70-K, M70-LA, M70-LB and M70-M gone, (RONNY)TEST:SYMB still there.
     - caller: 'PLANC-500 probe MC41 (nd-lang), lane 2: SINTRAN III VSX/500 L on nd100x + emulated ND-5000'
       params:
         Command: "'CREATE-FILE M41A:DATA,0'' / 'CREATE-FILE M41B:DATA,3'' / 'CREATE-FILE M41C,0'' / 'CRE-FI M41D:DATA,0''"
@@ -168,7 +187,8 @@ emulation:
   return_contract:
     success: >-
       K cleared, also for FILE ALREADY EXISTS, ILLEGAL CHARACTER IN PARAMETER and NOT DECIMAL
-      NUMBER (the message is printed; MC41, MC42, MC44).
+      NUMBER (the message is printed; MC41, MC42, MC44), and for every DELETE-FILE refusal (M70
+      cases 15, 18, 20, 22, 23, 25, 27, 28).
     errors:
       - code: 124
         octal: 174B
@@ -186,7 +206,8 @@ emulation:
         through 70B).
       evidence: 'nd-lang docs/measurements/sintran-commands-2026-11-30.md; ndmonlib metadata/sintran_commands.txt'
   unverified:
-    - 'Other commands, a (USER) prefix, a missing page count, lower case: not measured.'
+    - 'Other commands, a (USER) prefix on CREATE-FILE, a missing page count, lower case: not measured.'
+    - 'DELETE-FILE: an open file, a friend with directory access, a name found only under SYSTEM, a missing file of another user (which answer comes first), each of ., / and \\ alone, characters other than A-Z, 0-9 and -: not measured; ndmonlib stops by name for all but the three characters, which give ILLEGAL CHARACTER IN PARAMETER (an inference from cases 27 and 28).'
     - 'From an ND-500 program, a name equal to one of the 252 commands that is not one of the 29 (WHO-IS-ON, say): not measured; ndmonlib gives 174B, as SINTRAN III did for WH, which fits only such commands.'
     - 'Through 70B, a name equal to a command that also starts other commands (COPY, with COPY-FILE): not measured; at the ND-100 console COPY ran COPY.'
     - 'Whether other command errors terminate the program: not measured.'
@@ -202,6 +223,8 @@ calling:
     measured:
       - what: 'CREATE-FILE M70-A:DATA,0 made the file; again: an empty line and FILE ALREADY EXISTS; a page count X: NOT DECIMAL NUMBER; XYZZY-QUUX 1: SINTRAN printed "XYZZY-QUUX" and NO SUCH FILE NAME (the word taken as a program name); every case came back at P+1'
         evidence: 'nd-lang tests/moncall/golden/nd100/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
+      - what: 'Cases 13 to 28, DELETE-FILE: the same answers as on the ND-500 (see emulation.observed_calls), run as SYSTEM; NOT DIRECTORY ACCESS also for SYSTEM; every case came back at P+1'
+        evidence: 'nd-lang tests/moncall/golden/nd100/M70.out, lane 2, 2026-11-30'
       - what: 'Cases 06 to 12: CR-FIL made the file; WH, CRE and C-F: an empty line and AMBIGUOUS COMMAND; CREATE-FILES, CRE-FI-X and XYZZY: "NAME" and NO SUCH FILE NAME (taken as a program name); every case came back at P+1'
         evidence: 'nd-lang tests/moncall/golden/nd100/M70.out, lane 2, 2026-11-30 (nd-lang docs/measurements/sintran-commands-2026-11-30.md)'
     available: true
@@ -215,6 +238,8 @@ calling:
     measured:
       - what: 'CREATE-FILE M70-A:DATA,0 (a hyphen in the name) made the file; again: FILE ALREADY EXISTS; page count X: NOT DECIMAL NUMBER; all with the normal return; the same command without the closing apostrophe also gave the normal return; XYZZY-QUUX 1: 174B'
         evidence: 'nd-lang tests/moncall/golden/nd500/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
+      - what: 'Cases 13 to 28, DELETE-FILE as user LANE2: deleted, or NO SUCH FILE NAME, AMBIGUOUS FILE NAME, NOT DIRECTORY ACCESS, NO SUCH USER NAME IN MAIN DIRECTORY, NO SUCH FILE VERSION, ILLEGAL CHARACTER IN PARAMETER printed; all with the normal return'
+        evidence: 'nd-lang tests/moncall/golden/nd500/M70.out, lane 2, 2026-11-30'
       - what: 'Cases 06 to 12: CR-FIL and CRE made the file (normal return); WH, CREATE-FILES, CRE-FI-X, XYZZY and C-F: 174B, nothing printed'
         evidence: 'nd-lang tests/moncall/golden/nd500/M70.out, lane 2, 2026-11-30 (nd-lang docs/measurements/sintran-commands-2026-11-30.md)'
     available: true
@@ -287,3 +312,8 @@ changes:
     old: "(cases 01 to 05)"
     new: "one more entry each for cases 06 to 12"
     why: "measured on lane 2, 2026-11-30"
+  - date: '2026-11-30'
+    field: emulation.note, emulation.observed_calls, emulation.return_contract.success, emulation.unverified, calling.nd100.measured, calling.nd500.measured
+    old: "DELETE-FILE stopped by name; no DELETE-FILE measurement"
+    new: "DELETE-FILE carried out through the file layer's delete routine (the one of 54B); the M70 cases 13 to 28 entry; DELETE-FILE refusals take no error return; the DELETE-FILE points not measured"
+    why: "M70 cases 13 to 28 measured on lane 2 on both CPUs; the owner asked for DELETE-FILE as SINTRAN III does it"

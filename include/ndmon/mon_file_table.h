@@ -151,6 +151,19 @@ bool mon_is_device_reserved(uint32_t device_no, uint8_t io_flag);
  * resolved[] on a unique hit, -46 (no such file), or -47 (ambiguous). */
 int mon_resolve_abbrev(const char* host_path, char* resolved, size_t resolved_size);
 
+/* Delete a SINTRAN file: the one routine of 54B DeleteFile and of DELETE-FILE through 70B.
+ * The name is checked with mon_check_sintran_name (mon_path.h), the user with the root's
+ * user list (mon_config_get_user_index), the file found with the name code of 50B (the
+ * user's folder, then the one abbreviation that fits).
+ * Returns 0 when deleted; a SINTRAN error number (decimal, as MON_ERR_*) for the answers
+ * SINTRAN III gave (nd-lang tests/moncall M70 cases 13 to 28): 021B illegal character,
+ * 047B no such user, 070B another user's file, 056B no such file or no type, 057B
+ * ambiguous, 074B no such version; or MON_FILE_DELETE_STOP with `why` set for what was not
+ * measured (an open file, an unknown character, a name of SYSTEM's only, ...): the caller
+ * stops the program by name. */
+#define MON_FILE_DELETE_STOP (-1)
+int mon_file_delete(const char* spec, char* why, size_t why_max);
+
 /* Open File API (MON 50/43) */
 int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode, int requested_file_no);
 int mon_file_open(const char* filename, const char* filetype, uint8_t access_mode);

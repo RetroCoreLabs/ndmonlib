@@ -8,6 +8,7 @@
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_log.h"
+#include "ndmon/mon_errors.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -96,6 +97,49 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
     fclose(f);
     mon_log(MON_LOG_DEBUG, "CREATE-FILE %s:%s,%s -> %s", name, type, pages, path);
     return MON_COMMAND_DONE;
+}
+
+/* DELETE-FILE <file name>, as SINTRAN III did it from 70B (nd-lang tests/moncall M70 cases
+ * 13 to 28, lane 2, ND-500 and ND-100 the same): a file that is there is deleted and nothing
+ * is printed; every refusal is printed after an empty line and the program goes on, with no
+ * error return. The work is the file layer's delete routine, the same 54B DeleteFile uses
+ * (mon_file_delete); this only reads the parameter and prints SINTRAN's text. */
+int mon_command_delete_file(const char* params, char* why, size_t why_max) {
+    static const struct { int code; const char* text; } texts[] = {
+        { MON_ERR_ILLEGAL_CHARACTER,    "ILLEGAL CHARACTER IN PARAMETER" },      /* 27, 28 */
+        { MON_ERR_NO_SUCH_USER_MAIN,    "NO SUCH USER NAME IN MAIN DIRECTORY" }, /* 23 */
+        { MON_ERR_NOT_DIRECTORY_ACCESS, "NOT DIRECTORY ACCESS" },                /* 22 */
+        { MON_ERR_NO_SUCH_FILE_NAME,    "NO SUCH FILE NAME" },                   /* 15, 20 */
+        { MON_ERR_AMBIGUOUS_FILE_NAME,  "AMBIGUOUS FILE NAME" },                 /* 18 */
+        { MON_ERR_NO_SUCH_FILE_VERSION, "NO SUCH FILE VERSION" },                /* 25 */
+    };
+    char name[80];
+    const char* p = params ? params : "";
+    size_t n = 0, k;
+    int r;
+
+    while (*p == ' ') p++;
+    while (*p && *p != ' ' && *p != ',' && *p != '\'') {
+        if (n + 1 >= sizeof name) return not_measured(why, why_max, "a file name this long");
+        name[n++] = *p++;
+    }
+    name[n] = '\0';
+    if (n == 0) return not_measured(why, why_max, "DELETE-FILE without a file name (SINTRAN "
+                                                  "may ask for it; not measured)");
+    while (*p == ' ') p++;
+    if (*p && *p != '\'') return not_measured(why, why_max, "DELETE-FILE with more than the "
+                                                            "file name");
+    r = mon_file_delete(name, why, why_max);
+    if (r == 0) return MON_COMMAND_DONE;
+    if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+    for (k = 0; k < sizeof texts / sizeof texts[0]; k++) {
+        if (texts[k].code == r) {
+            say(texts[k].text);
+            return MON_COMMAND_DONE;
+        }
+    }
+    if (why && why_max) snprintf(why, why_max, "DELETE-FILE answer %d has no measured text", r);
+    return MON_COMMAND_NOT_SUPPORTED;
 }
 
 /* The SINTRAN III commands, in the order HELP,,, printed them: the same list as
@@ -471,6 +515,7 @@ int mon_command_run(const char* line, char* why, size_t why_max) {
         return r;
     }
     if (strcmp(command, "CREATE-FILE") == 0) return mon_command_create_file(p, why, why_max);
+    if (strcmp(command, "DELETE-FILE") == 0) return mon_command_delete_file(p, why, why_max);
     if (why && why_max) snprintf(why, why_max, "the command %s is not one ndmonlib carries out",
                                  command);
     return MON_COMMAND_NOT_SUPPORTED;
