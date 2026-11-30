@@ -26,6 +26,8 @@ notes:
     1794 were not reached.
 - >-
     Measured, probe MC32 (lane 2, SINTRAN III VSX/500 L on nd100x with its ND-5000), the output part, WaitFlag 1, every number from 0 upward, each reserved one released at once with 123B: status 0 for 141 numbers: 1-3 7 15 36-39 42-63 128-157 190-191 320 352-355 449 512-518 544-554 648 650 671-679 681 683 685 687 689 768-777 864 880 985 1000-1011 1174-1175 1664 1728-1737; -1 for every other number up to 1789. Right after 1789 SINTRAN III stopped again (Sintran halt in ERRFATAL, L-reg 010623), as it did after 1794 in the input part (MC28), so nothing above is known. A -1 does not tell a missing device from one another program holds; no measurement here could tell them apart. ndmonlib since 2026-11-30 answers from these two lists: status 0 (and the reservation) for a listed number, -1 for an unlisted one up to the last number measured, and stops by name above it and for WaitFlag 0 on an unlisted number (BUGS.md M2).
+- >-
+    Read in the carved L07 resident (2026-11-30, nd-lang docs/measurements/moncalls-m10-2026-11-30.md section 3): the halt after about 1792 calls (ERRFATAL, L-reg 010623) is the check in BRELE = BRELEASE (010610) that refuses to release a resource whose datafield address in B lies in [RTSTA (004020), 031041), the RT descriptions: JPL I 102 at 010622 calls ERRFA (000215). Why the address is wrong after that many calls, SINTRAN III or the nd100x / ND-5000 emulation, is not known.
 see_also:
 - ForceReserve
 - ReserveDir
@@ -322,3 +324,11 @@ changes:
       Measured, probe MC32 (lane 2, SINTRAN III VSX/500 L on nd100x with its ND-5000), the output part, WaitFlag 1, every number from 0 upward, each reserved one released at once with 123B: status 0 for 141 numbers: 1-3 7 15 36-39 42-63 128-157 190-191 320 352-355 449 512-518 544-554 648 650 671-679 681 683 685 687 689 768-777 864 880 985 1000-1011 1174-1175 1664 1728-1737; -1 for every other number up to 1789. Right after 1789 SINTRAN III stopped again (Sintran halt in ERRFATAL, L-reg 010623), as it did after 1794 in the input part (MC28), so nothing above is known. A -1 does not tell a missing device from one another program holds; no measurement here could tell them apart. ndmonlib since 2026-11-30 answers from these two lists: status 0 (and the reservation) for a listed number, -1 for an unlisted one up to the last number measured, and stops by name above it and for WaitFlag 0 on an unlisted number (BUGS.md M2).
     why: >-
       Probe MC32; the input part from MC28 (nd-lang docs/measurements/moncalls-m8-2026-11-30.md and moncalls-m7-122b-214b-2026-11-30.md section 2).
+  - date: '2026-11-30'
+    field: notes
+    old: (the notes before it stay)
+    new: >-
+      Read in the carved L07 resident (2026-11-30, nd-lang docs/measurements/moncalls-m10-2026-11-30.md section 3): the halt after about 1792 calls (ERRFATAL, L-reg 010623) is the check in BRELE = BRELEASE (010610) that refuses to release a resource whose datafield address in B lies in [RTSTA (004020), 031041), the RT descriptions: JPL I 102 at 010622 calls ERRFA (000215). Why the address is wrong after that many calls, SINTRAN III or the nd100x / ND-5000 emulation, is not known.
+    why: >-
+      The code at L 010623 read in the carved resident (nd100-dis) with the L07 symbol
+      lists; ndmonlib not changed for 122B (BUGS.md M2).

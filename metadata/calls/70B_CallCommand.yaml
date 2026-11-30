@@ -22,6 +22,8 @@ notes:
     (ND-860230-7A-EN SINTRAN III - Release Information - M-Version.md:1085).
 - >-
     Measured, probe MC31 (lane 2): 70B with 'CREATE-FILE M8X:DATA,0' and an apostrophe took no error return, and a 50B open of M8X:DATA right after succeeded (file 66; before the call the open gave 56B, 46). With the name in quotes, "M8X:DATA", SINTRAN III printed ILLEGAL CHARACTER IN PARAMETER, took no error return and made no file (probe MC30). ndmonlib still has a stub (registered not implemented): the library has no SINTRAN command processor.
+- >-
+    Measured, probes MC41 to MC44 (lane 2, nd-lang docs/measurements/moncalls-m10-2026-11-30.md): CREATE-FILE M41A:DATA,0 made the file (0 pages) and printed nothing; CREATE-FILE M41B:DATA,3 made a file of 3 pages; CREATE-FILE M41C,0 made M41C:DATA (type DATA by default); the abbreviation CRE-FI M41D:DATA,0 worked; a second CREATE-FILE of the same file printed FILE ALREADY EXISTS; CREATE-FILE M44A:DATA,X printed NOT DECIMAL NUMBER; a name in quotes printed ILLEGAL CHARACTER IN PARAMETER. Each message came after an empty line. None of these took the error return, and the program went on each time (the manual says the program terminates on an error; it did not). An unknown command, XYZZY-QUUX 1, took the error return with 174B and printed nothing (MC43). ndmonlib carries out CREATE-FILE in these measured forms (mon_command.h) through a runner the frontend registers (mon_set_call_command; nd500x and the nd-lang host runtime both register one); every other command or form stops the program by name.
 see_also:
 - ExecuteCommand
 - SetCommandBuffer. ExecuteCommand does not terminate the program if an error occurs
@@ -107,3 +109,12 @@ changes:
       Measured, probe MC31 (lane 2): 70B with 'CREATE-FILE M8X:DATA,0' and an apostrophe took no error return, and a 50B open of M8X:DATA right after succeeded (file 66; before the call the open gave 56B, 46). With the name in quotes, "M8X:DATA", SINTRAN III printed ILLEGAL CHARACTER IN PARAMETER, took no error return and made no file (probe MC30). ndmonlib still has a stub (registered not implemented): the library has no SINTRAN command processor.
     why: >-
       Measured on lane 2 (probes MC30, MC31). ndmonlib not changed: still a stub, refused. Probes MC30, MC31 and the nd500x trace (nd-lang docs/measurements/moncalls-m8-2026-11-30.md).
+  - date: '2026-11-30'
+    field: notes
+    old: (the notes before it stay; the one that says ndmonlib has a stub is now out of date)
+    new: >-
+      Measured, probes MC41 to MC44 (lane 2, nd-lang docs/measurements/moncalls-m10-2026-11-30.md): CREATE-FILE M41A:DATA,0 made the file (0 pages) and printed nothing; CREATE-FILE M41B:DATA,3 made a file of 3 pages; CREATE-FILE M41C,0 made M41C:DATA (type DATA by default); the abbreviation CRE-FI M41D:DATA,0 worked; a second CREATE-FILE of the same file printed FILE ALREADY EXISTS; CREATE-FILE M44A:DATA,X printed NOT DECIMAL NUMBER; a name in quotes printed ILLEGAL CHARACTER IN PARAMETER. Each message came after an empty line. None of these took the error return, and the program went on each time (the manual says the program terminates on an error; it did not). An unknown command, XYZZY-QUUX 1, took the error return with 174B and printed nothing (MC43). ndmonlib carries out CREATE-FILE in these measured forms (mon_command.h) through a runner the frontend registers (mon_set_call_command; nd500x and the nd-lang host runtime both register one); every other command or form stops the program by name.
+    why: >-
+      Measured on lane 2 (probes MC41 to MC44); owner decision 2026-11-30 that 70B gets a real
+      implementation through a runner hook. ndmonlib: mon_command.c, mon_70B_CallCommand.c, the
+      registry status VALIDATED; test test_callcommand_70B_create_file_M10.

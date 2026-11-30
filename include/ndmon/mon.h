@@ -17,6 +17,7 @@
 
 #include "mon_types.h"
 #include "mon_log.h"
+#include <stddef.h>
 
 /* =========================================================================
  * INITIALIZATION
@@ -186,6 +187,19 @@ int mon_read_descriptor_string(MonContext* ctx, int idx, char* buf, int max);
  * ========================================================================= */
 typedef int (*MonExecuteCommandFn)(void* cpu, void* machine, const char* command);
 void mon_set_execute_command(MonExecuteCommandFn fn);
+
+/* =========================================================================
+ * SINTRAN COMMANDS FROM A PROGRAM (MON 70B CallCommand)
+ *
+ * The frontend that runs the program registers who carries out a command line; both
+ * nd500x and the nd-lang host runtime use mon_command_run (ndmon/mon_command.h).
+ * Contract: 0 = carried out as SINTRAN III does (any message printed by the runner);
+ * any other value = not carried out, nothing done, and `why` says what is missing:
+ * 70B then stops the program by name. With no runner registered 70B stops too.
+ * ========================================================================= */
+typedef int (*MonCallCommandFn)(void* cpu, void* machine, const char* command,
+                                char* why, size_t why_max);
+void mon_set_call_command(MonCallCommandFn fn);
 
 /**
  * Write a string to parameter address.

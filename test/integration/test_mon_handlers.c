@@ -8,6 +8,7 @@
  * that costs more time than a handler that plainly does nothing.
  */
 
+#include "ndmon/mon_command.h"
 #include "unit/test_utils.h"
 #include "mon.h"
 #include "mon_config.h"
@@ -1096,6 +1097,79 @@ static void test_uelogin_320B_M8(void) {
     check(ctx.halt_requested || ctx.break_requested, "320B with 5: stopped by name");
 }
 
+/* 70B CallCommand with CREATE-FILE, as SINTRAN III did it (nd-lang probes MC41 to MC44,
+ * docs/measurements/moncalls-m10-2026-11-30.md): the file is made and nothing printed;
+ * FILE ALREADY EXISTS, ILLEGAL CHARACTER IN PARAMETER and NOT DECIMAL NUMBER are printed
+ * after an empty line; no error return in any of these. A command that is not carried out
+ * stops by name, and so does 70B with no runner. The text comes as a PLANC-500 BYTES
+ * descriptor [count:4][address:4], ended by an apostrophe. */
+static int run_cmd(void* cpu, void* machine, const char* command, char* why, size_t why_max) {
+    (void)cpu; (void)machine;
+    return mon_command_run(command, why, why_max);
+}
+static MonResult call_70B(MonContext* ctx, const char* text) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    memcpy(&mock_mem[0x400], text, strlen(text));
+    mock_write_word(NULL, 0x310, (uint32_t)strlen(text));
+    mock_write_word(NULL, 0x314, 0x400u);
+    ctx->arg_count = 1;
+    ctx->arg_addresses[0] = 0x310;
+    ctx->mon_number = 56u;                       /* 70B */
+    out_len = 0; out_text[0] = '\0';
+    mon_file_table_set_console(&capture_console);
+    MonResult r = mon_dispatch(ctx);
+    mon_file_table_set_console(NULL);
+    return r;
+}
+static void test_callcommand_70B_create_file_M10(void) {
+    MonContext ctx;
+    char path[1024];
+    printf("== M10: 70B CallCommand, CREATE-FILE as SINTRAN III ==\n");
+    host_path_of(path, sizeof(path), "M41A.DATA"); unlink(path);
+
+    mon_set_call_command(NULL);
+    (void)call_70B(&ctx, "CREATE-FILE M41A:DATA,0'");
+    check(ctx.halt_requested && access(path, F_OK) != 0, "70B with no runner: stopped by name, no file");
+
+    mon_set_call_command(run_cmd);
+    check(call_70B(&ctx, "CREATE-FILE M41A:DATA,0'") == MON_SUCCESS && !ctx.error_flag &&
+          !ctx.halt_requested && access(path, F_OK) == 0 && out_len == 0,
+          "70B CREATE-FILE M41A:DATA,0: made, nothing printed, no error return");
+    check(call_70B(&ctx, "CREATE-FILE M41A:DATA,0'") == MON_SUCCESS && !ctx.error_flag &&
+          strcmp(out_text, "\r\nFILE ALREADY EXISTS\r\n") == 0,
+          "70B CREATE-FILE again: FILE ALREADY EXISTS, no error return");
+    unlink(path);
+
+    host_path_of(path, sizeof(path), "M41C.DATA"); unlink(path);
+    check(call_70B(&ctx, "CRE-FI M41C,0'") == MON_SUCCESS && access(path, F_OK) == 0,
+          "70B CRE-FI M41C,0: the file M41C:DATA (type DATA by default)");
+    unlink(path);
+    host_path_of(path, sizeof(path), "M41B.DATA"); unlink(path);
+    check(call_70B(&ctx, "CREATE-FILE M41B:DATA,3'") == MON_SUCCESS && access(path, F_OK) == 0,
+          "70B CREATE-FILE M41B:DATA,3: made");
+    unlink(path);
+
+    host_path_of(path, sizeof(path), "M42A.DATA"); unlink(path);
+    check(call_70B(&ctx, "CREATE-FILE \"M42A:DATA\",0'") == MON_SUCCESS && !ctx.error_flag &&
+          strcmp(out_text, "\r\nILLEGAL CHARACTER IN PARAMETER\r\n") == 0 && access(path, F_OK) != 0,
+          "70B CREATE-FILE \"M42A:DATA\",0: ILLEGAL CHARACTER IN PARAMETER, no file");
+    host_path_of(path, sizeof(path), "M44A.DATA"); unlink(path);
+    check(call_70B(&ctx, "CREATE-FILE M44A:DATA,X'") == MON_SUCCESS && !ctx.error_flag &&
+          strcmp(out_text, "\r\nNOT DECIMAL NUMBER\r\n") == 0 && access(path, F_OK) != 0,
+          "70B CREATE-FILE M44A:DATA,X: NOT DECIMAL NUMBER, no file");
+
+    (void)call_70B(&ctx, "XYZZY-QUUX 1'");
+    check(ctx.halt_requested && out_len == 0, "70B XYZZY-QUUX: not carried out, stopped by name");
+    (void)call_70B(&ctx, "DELETE-FILE M41A:DATA'");
+    check(ctx.halt_requested, "70B DELETE-FILE: not carried out, stopped by name");
+    (void)call_70B(&ctx, "CREATE-FILE M41A:DATA'");
+    check(ctx.halt_requested, "70B CREATE-FILE without the page count: not measured, stopped");
+    (void)call_70B(&ctx, "CREATE-FILE (GUEST)M41A:DATA,0'");
+    check(ctx.halt_requested, "70B CREATE-FILE with a user: not measured, stopped");
+    mon_set_call_command(NULL);
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -1125,6 +1199,7 @@ int main(void) {
     test_devicefunction_144B_fsmty_327B_100B_M8();
     test_devicefunction_144B_read_M8();
     test_uelogin_320B_M8();
+    test_callcommand_70B_create_file_M10();
 
     teardown();
 

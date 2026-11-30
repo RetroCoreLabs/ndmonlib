@@ -1,33 +1,68 @@
 /*
  * MON 70B (56 decimal): CallCommand (COMMND)
  *
- * Executes a SINTRAN III command from a program. The program terminates if an error occurs in the command.
- * 
- * - You are advised to use the newer monitor call, ExecuteCommand (UECOM), instead of CallCommand.
- * - Some commands may destroy your program. Use care with commands which affect your program's memory area.
- * - Note that the program may terminate if an error occurs. Use ExecuteCommand (UECOM) to avoid this problem.
- * - For commands with output, but without an output file as a parameter, e.g. @WHO, output is displayed automatically on the terminal of the user executing the program.
- * - Use SuspendProgram to wait a specified time interval between two CallCommands which depend on each other, e.g. CreateFile and OpenFile.
- * - The following commands are allowed from ND-500 programs: @DATCL, @COPY, @COPY-FILE, @SCHEDULE, @HOLD, @TERMINAL-MODE, @OPERATOR, @WAIT-FOR-OPERATOR, @SET-TERMINAL-TYPE, @GET-TERMINAL-TYPE, @CREATE-FILE, @EXPAND-FILE, @DELETE-FILE, @RENAME-FILE, @LIST-FILE, @FILE-STATISTICS, @OPEN-FILE, @CONNECT-FILE, @SET-FILE-ACCESS, @CLOSE-FILE, @LIST-OPEN-FILE, @SET-BLOCK-SIZE, @SET-PERMANENT-OPEN, @SET-BYTE-POINTER, @SET-BLOCK-POINTER, @APPEND-SPOOLING-FILE, @DELETE-SPOOLING-FILE, @SET-TEMPORARY-FILE, and @SCRATCH-OPEN.
+ * Executes a SINTRAN III command from a program (ND-860228.2 EN, page 99).
  *
- * Parameters:
- *   [I] Command (STRING): input
+ * ndmonlib has no command processor of its own. It hands the command text to the runner
+ * the frontend registered with mon_set_call_command(): nd500x and the nd-lang host runtime
+ * both run it with mon_command_run() (include/ndmon/mon_command.h), which carries out the
+ * commands measured under SINTRAN III. Without a runner, or for a command the runner does
+ * not have, the call stops the program by name: no made-up answer.
  *
- * AUTO-GENERATED STUB - Implementation required
+ * What SINTRAN III did, measured (lane 2: SINTRAN III VSX/500 L on nd100x with its
+ * emulated ND-5000, a PLANC-500 program, MONITOR_CALL(70B, s) with s a BYTES ending in an
+ * apostrophe; nd-lang docs/measurements/moncalls-m10-2026-11-30.md, probes MC41 to MC44,
+ * and moncalls-m8-2026-11-30.md, MC30 and MC31):
+ *   - CREATE-FILE made the file and printed nothing;
+ *   - FILE ALREADY EXISTS, ILLEGAL CHARACTER IN PARAMETER and NOT DECIMAL NUMBER were
+ *     printed for the commands that failed;
+ *   - not one of them took the error return, and the program went on each time - the
+ *     manual's "the program terminates if an error occurs" did not happen for these.
  */
 
 #include "mon.h"
+#include "mon_log.h"
+#include <stdio.h>
+
+static MonCallCommandFn g_call_cmd = NULL;
+
+void mon_set_call_command(MonCallCommandFn fn) {
+    g_call_cmd = fn;
+}
 
 MonResult mon_70B_CallCommand(MonContext* ctx) {
-    /* TODO: Implement CallCommand (COMMND) */
+    static char reason[200]; /* halt_reason is kept as a pointer */
+    char command[160];       /* the M-version buffer holds 150 characters */
+    char why[120];
+    int r;
 
-    /* Log input parameters */
-    MON_LOG_IN_WORD(ctx, 0, "Command");
+    if (ctx->arg_count != 1u) {
+        snprintf(reason, sizeof reason, "CallCommand (70B): %u parameters; only one, the "
+                 "command, was measured", ctx->arg_count);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    /* The same two forms 317B reads: a [Length:4][Pointer:4] descriptor, else the text
+     * at the address itself. */
+    if (mon_read_descriptor_string(ctx, 0, command, sizeof command) <= 0) {
+        mon_read_sintran_string(ctx, 0, command, sizeof command);
+    }
+    mon_log(MON_LOG_INFO, "MON 70B COMMND: '%s'", command);
 
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
-    return MON_ERROR;
+    if (!g_call_cmd) {
+        snprintf(reason, sizeof reason, "CallCommand (70B): no command runner in this "
+                 "frontend for '%.60s'", command);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    why[0] = '\0';
+    r = g_call_cmd(ctx->cpu, ctx->machine, command, why, sizeof why);
+    if (r != 0) {
+        snprintf(reason, sizeof reason, "CallCommand (70B): '%.60s' is not carried out: %s",
+                 command, why[0] ? why : "the runner does not have it");
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    mon_set_success(ctx);
+    return MON_SUCCESS;
 }

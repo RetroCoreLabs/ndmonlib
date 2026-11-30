@@ -25,6 +25,21 @@ Still open:
   not stop it; a loop over 0 to 2047 stops after 1792 calls with nothing printed as well, so the
   halt follows the number of calls in one program, not one device number or the output. Whether
   it is SINTRAN III's own fault or the nd100x / ND-5000 emulation's was not found.
+  Where it stops (read 2026-11-30 in the carved L07 resident, NDInsight
+  `tools/sintran-segment-carver/versions/L-VSX-500/resident/SINTRAN-DATA_commoncode.bin`, base 0,
+  nd100-dis; symbols SYMBOL-1-LIST / SYMBOL-2-LIST of L07; nd-lang
+  `docs/measurements/moncalls-m10-2026-11-30.md` section 3): L 010623 is the return address of
+  `JPL I 102` at 010622 inside `BRELE` = BRELEASE (010610), the routine that gives a reserved
+  resource back. Before it gives anything back it checks the address in B (the datafield of
+  the resource): `LDT I 106` loads the word at RTSTA (004020, pointer at 010722), `LDT 104`
+  loads 031041 (the word at 010723; the symbol ERTBS/THISS has that value); when B lies in
+  [RTSTA, 031041) - the RT descriptions, not a device datafield - it calls ERRFATAL
+  (pointer 010724 -> 000215 = ERRFA). The other two ERRFATAL calls in BRELE return to 010630
+  and 010634, so the L-register names this check. So: after about 1792 calls SINTRAN III was
+  asked to release something whose address is an RT description. Why the address is wrong
+  after that many calls - SINTRAN III's own table handling or a fault of the nd100x / ND-5000
+  emulation - is still not known; it needs B and the reservation chain read live at the halt.
+  The library cannot reach this: it stops by name above the measured lists.
 - MC39 reserved 646 in the output part, MC32 gave -1 for it; the list keeps MC32's answer.
 - WaitFlag 0 (wait while busy): not measured. A listed number is reserved as before (NC-A06,
   CAT-CAT5-B06 and CPU-STAT reserve device 1, input part, this way); an unlisted one stops by
@@ -142,3 +157,19 @@ Still open:
 - 327B function 2 on a disk file: SINTRAN III gave no error return, and the parameter passed
   through #MON_P was not changed. Where the block size goes is not known.
 - 327B function 4: five parameters gave 1015B; the form SINTRAN III takes was not found.
+
+## M9 - 70B CallCommand: only CREATE-FILE (2026-11-30)
+
+70B runs a SINTRAN command through the runner the frontend registers (`mon_set_call_command`);
+nd500x and the nd-lang host runtime both run `mon_command_run` (`mon_command.c`), which carries
+out CREATE-FILE in the forms SINTRAN III was measured with (nd-lang probes MC41 to MC44,
+`docs/measurements/moncalls-m10-2026-11-30.md`). Open:
+
+- Every other command stops the program by name. An unknown command under SINTRAN III took the
+  error return with 174B and printed nothing (MC43); the library does not copy that, because it
+  cannot tell an unknown command from a known one it does not have.
+- CREATE-FILE: only the spellings CREATE-FILE and CRE-FI, upper case names and types, no
+  `(USER)`, exactly two parameters. A contiguous file's page count is not kept (a host file has
+  no pages; SINTRAN III's file holds 0 bytes either way).
+- The manual says the program terminates on an error in the command; for FILE ALREADY EXISTS,
+  ILLEGAL CHARACTER IN PARAMETER and NOT DECIMAL NUMBER it did not. Other errors not measured.

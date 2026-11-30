@@ -25,6 +25,7 @@ add_library(mon STATIC
     src/support/mon_clock.c
     src/support/mon_config.c
     src/support/mon_path.c
+    src/support/mon_command.c
     ${MON_HANDLER_SOURCES}
 )
 
