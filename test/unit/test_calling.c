@@ -562,10 +562,44 @@ static void test_11B_113B(void)
     mon_clock_clear_deterministic();
 }
 
+/* 4B on the ND-100: T the device, A the strategy, X the table address, D the count; back at
+ * P+1 with the registers as loaded, every case (nd-lang probe MONPA cases 01 to 05 and 13,
+ * SINTRAN III VSX/500 L on nd100x), the strategy 12B too. */
+static void test_4B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 4B SetBreak ==\n");
+    nd100_init(&c); c.t = 022; c.a = 1; c.d = 0155242; c.x = 023;
+    check(run_nd100(&ctx, &c, 04) == MON_SUCCESS && c.skip == 0 && c.a == 1 && c.d == 0155242 && c.t == 022
+              && c.x == 023 && mon_get_break_strategy(1) == 1,
+          "ND-100 4B strategy 1 with BASIC's registers: P+1, registers as loaded (MONPA 02), strategy 1 set");
+    for (int k = 0; k < 8; k++) nd100_mem[04000 + k] = 0;
+    nd100_mem[04001] = 002000;                                    /* CR (15B) */
+    nd100_init(&c); c.t = 1; c.a = 7; c.d = 5; c.x = 04000;
+    check(run_nd100(&ctx, &c, 04) == MON_SUCCESS && c.skip == 0 && c.a == 7 && c.d == 5 && c.x == 04000
+              && mon_get_break_strategy(1) == 7,
+          "ND-100 4B strategy 7, a table, 5 characters: P+1, registers as loaded (MONPA 04), strategy 7 set");
+    nd100_init(&c); c.t = 0; c.a = 0; c.d = 0; c.x = 0;
+    check(run_nd100(&ctx, &c, 04) == MON_SUCCESS && c.skip == 0 && c.a == 0 && mon_get_break_strategy(1) == 0,
+          "ND-100 4B strategy 0 with GPM's registers (T 0): P+1 (MONPA 13), strategy 0 set");
+    nd100_init(&c); c.t = 1; c.a = 012; c.d = 0; c.x = 04000;
+    (void)run_nd100(&ctx, &c, 04);
+    check(c.skip == 0 && c.a == 012 && c.t == 1 && c.x == 04000,
+          "ND-100 4B strategy 12B: P+1, A as loaded, no error in A (MONPA 05)");
+
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 1u); mock_write_word(NULL, 0x304, 2u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x304; ctx.mon_number = 04;
+    check(run_nd500(&ctx) == MON_SUCCESS && mon_get_break_strategy(1) == 2, "ND-500 4B (1, 2) with two arguments: strategy 2 set");
+    ctx.arg_count = 1;
+    check(run_nd500(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_MISSING_PARAMETER, "ND-500 4B with one argument: 157B");
+}
+
 int main(void)
 {
     mon_init();
     test_1B();
+    test_4B();
     test_11B_113B();
     test_3B();
     test_12B();

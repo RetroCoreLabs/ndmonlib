@@ -30,38 +30,44 @@
 #include "mon.h"
 #include "mon_errors.h"
 #include "mon_terminal_state.h"
+#include "mon_calling_gen.h"
 
+/* The ND-500 entry the registry calls: the generated one (calling.nd500 of 4B_SetBreak.yaml:
+ * DeviceNo and BreakStrategy needed, fewer is 157B; Table and NoOfChar taken when passed, as
+ * this handler did). The ND-100 entry is mon_nd100_4B: T the device, A the strategy (signed),
+ * X the address of the 8-word table, D the count; back at P+1 with the registers as they were -
+ * SINTRAN III VSX/500 L on nd100x, nd-lang probe MONPA cases 01 to 05 and 13, strategy 12B too.
+ * Both run the work part below. */
 MonResult mon_4B_SetBreak(MonContext* ctx) {
-    /* Need at least DeviceNo and BreakStrategy */
-    if (ctx->arg_count < 2) {
-        mon_log(MON_LOG_WARN, MON_ID_4B ": Missing parameters (need at least 2, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+    return mon_nd500_4B(ctx);
+}
 
-    /* Read parameters */
-    uint32_t device_no = mon_read_param_word(ctx, 0);
-    int32_t strategy = (int32_t)mon_read_param_word(ctx, 1);
+/* The work part, the same for both CPUs. */
+MonResult mon_work_4B_SetBreak(MonContext* ctx, MonArgs_4B* a) {
+    /* "Logical device number. Only used by RT programs; background programs use own terminal"
+     * (manual, SetBreak DeviceNo). A program run by the shells of nd100x and nd500x is a
+     * background program, so the break strategy is the own terminal's (device 1), whatever the
+     * number given: BASIC passes 22B in T, GPM-2365B 0, MAC-1415C 173016B (their registers at
+     * the call in nd100x shell mode), and SINTRAN III took every one with the normal return
+     * (nd-lang probe MONPA). It was set on the device number given, so the own terminal kept
+     * its old strategy. As 3B SetEcho does (BUGS.md M21). */
+    const uint32_t device_given = a->DeviceNo;
+    uint32_t device_no = 1u;
+    int32_t strategy = (int32_t)a->BreakStrategy;
+    mon_log(MON_LOG_DEBUG, MON_ID_4B ": device %o given, the own terminal (1) used", device_given);
 
-    /* Read user table if strategy is 7 (user-defined) */
+    /* The user table for strategy 7: the 16 bytes as four 32-bit words, first byte highest, as
+     * the ND-500 read them before (read_word of the table address); on the ND-100 the same
+     * bytes are the eight 16-bit words, left byte first. */
     uint32_t user_table[4] = {0};
-    if (strategy == BREAK_STRAT_USER && ctx->arg_count >= 3) {
-        /* Table is passed as array address - read 4 words (128 bits) */
-        uint32_t table_addr = ctx->arg_addresses[2];
-        for (int i = 0; i < 4; i++) {
-            user_table[i] = ctx->read_word(ctx->cpu, table_addr + i * 4);
+    if (strategy == BREAK_STRAT_USER && a->Table_len >= 16u) {
+        for (uint32_t i = 0; i < 4u; i++) {
+            user_table[i] = ((uint32_t)a->Table[4u * i] << 24) | ((uint32_t)a->Table[4u * i + 1u] << 16)
+                          | ((uint32_t)a->Table[4u * i + 2u] << 8) | (uint32_t)a->Table[4u * i + 3u];
         }
     }
 
-    /* Read max chars parameter */
-    uint32_t max_chars = 0;
-    if (ctx->arg_count >= 4) {
-        max_chars = mon_read_param_word(ctx, 3);
-    }
-
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNo");
-    MON_LOG_IN_WORD(ctx, 1, "BreakStrategy");
+    uint32_t max_chars = a->NoOfChar;
 
     mon_log(MON_LOG_DEBUG, MON_ID_4B ": IN: DeviceNo=%u (%o), Strategy=%d, MaxChars=%u",
             device_no, device_no, strategy, max_chars);
