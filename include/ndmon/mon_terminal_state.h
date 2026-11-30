@@ -185,6 +185,16 @@ const BitTable128* mon_get_user_echo_table(uint32_t device_no);
 void mon_set_eight_bit_io(uint32_t device_no, bool enabled);
 bool mon_get_eight_bit_io(uint32_t device_no);
 
+/* One byte a program writes to a terminal or character device, to the console as a terminal
+ * shows it. SINTRAN III gives a terminal's output byte even parity in bit 7, made from bits 0-6
+ * (TYPRING bit 5 5TERM "Terminal (even parity on output)", and the routine SETPARITY, "sets
+ * even parity (bit 7) the byte contained in bits 0 - 6"; ND-60.062.01 System Documentation,
+ * the datafield table and section 3.5). The program's own bit 7 is therefore not seen by the
+ * terminal, which takes bit 7 as the parity bit and shows bits 0-6; that is what goes to the
+ * console here. After 336B function 12B ("8-bit unmodified ... no parity on the most
+ * significant bit") the byte goes out as it is. */
+void mon_terminal_put_byte(uint32_t device_no, uint8_t byte);
+
 /* TERMO terminal mode bits (52B): stored per device so a later read-back sees
  * what was set; the emulated console applies none of the modes. */
 void mon_set_terminal_mode(uint32_t device_no, int32_t mode);

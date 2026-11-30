@@ -18,6 +18,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_state.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
@@ -73,11 +74,7 @@ MonResult mon_work_22B_OutUpTo8Bytes(MonContext* ctx, MonArgs_22B* a) {
             break;  /* Stop at 0 byte */
         }
 
-        if (console && console->write_char) {
-            console->write_char(console->context, b);
-        } else {
-            putchar(b);
-        }
+        mon_terminal_put_byte(device_no, b);
         bytes_written++;
     }
 

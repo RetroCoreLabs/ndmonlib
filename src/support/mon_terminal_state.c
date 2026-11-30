@@ -8,6 +8,8 @@
 
 #include "mon_terminal_state.h"
 #include "mon.h"
+#include "mon_file_table.h"
+#include <stdio.h>
 #include <string.h>
 
 /* Static state for all devices */
@@ -416,6 +418,20 @@ bool mon_get_eight_bit_io(uint32_t device_no) {
     }
     TerminalState* state = &terminal_states[device_no];
     return state->eight_bit_io;
+}
+
+void mon_terminal_put_byte(uint32_t device_no, uint8_t byte) {
+    /* Not in 8-bit unmodified mode: bit 7 is the parity bit SINTRAN III sets on output, and
+     * the terminal shows bits 0-6 (see the header). */
+    if (!mon_get_eight_bit_io(device_no)) {
+        byte &= 0x7Fu;
+    }
+    ConsoleIO* console = mon_file_table_get_console();
+    if (console && console->write_char) {
+        console->write_char(console->context, byte);
+    } else {
+        putchar(byte);
+    }
 }
 
 /* ============================================================

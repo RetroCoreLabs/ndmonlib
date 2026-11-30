@@ -16,6 +16,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_state.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
@@ -114,12 +115,7 @@ MonResult mon_dvouts_write(MonContext* ctx, uint32_t device_no,
         ConsoleIO* console = mon_file_table_get_console();
 
         for (uint32_t i = 0; i < num_bytes; i++) {
-            if (console && console->write_char) {
-                console->write_char(console->context, buffer[i]);
-            } else {
-                /* Fallback to stdout */
-                putchar(buffer[i]);
-            }
+            mon_terminal_put_byte(device_no, (uint8_t)buffer[i]);
         }
 
         if (!console || !console->write_char) {

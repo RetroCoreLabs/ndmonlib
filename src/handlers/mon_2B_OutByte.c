@@ -16,6 +16,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_state.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
@@ -84,14 +85,8 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
     /* Route by device class */
     if (is_character_device(device_no) || is_terminal(device_no)) {
         /* Character device or terminal: use console I/O */
-        ConsoleIO* console = mon_file_table_get_console();
-        if (console && console->write_char) {
-            console->write_char(console->context, byte_out);
-        } else {
-            /* Fallback to stdout */
-            putchar(byte_out);
-            fflush(stdout);
-        }
+        mon_terminal_put_byte(device_no, byte_out);
+        fflush(stdout);
 
         mon_log(MON_LOG_DEBUG, MON_ID_2B ": OUT: Wrote byte 0x%02X to console", byte_out);
     }

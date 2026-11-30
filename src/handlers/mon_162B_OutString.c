@@ -25,6 +25,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_state.h"
 #include <stdlib.h>
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -109,11 +110,7 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
             written += 2;
             continue;
         }
-        if (console && console->write_char) {
-            console->write_char(console->context, (char)b);
-        } else {
-            putchar(b);
-        }
+        mon_terminal_put_byte(device_no, (uint8_t)b);
         written++;
     }
 

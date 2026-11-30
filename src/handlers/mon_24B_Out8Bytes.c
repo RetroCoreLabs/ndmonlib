@@ -17,6 +17,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_state.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
@@ -60,11 +61,7 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
         /* Output min(count, 8) bytes */
         for (uint32_t i = 0; i < n; i++) {
             uint8_t b = ctx->read_byte(ctx->cpu, data_addr + i);
-            if (console && console->write_char) {
-                console->write_char(console->context, b);
-            } else {
-                putchar(b);
-            }
+            mon_terminal_put_byte(device_no, b);
         }
 
         if (!console || !console->write_char) {

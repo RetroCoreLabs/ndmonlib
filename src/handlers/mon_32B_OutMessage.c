@@ -12,6 +12,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_state.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
@@ -38,11 +39,7 @@ MonResult mon_32B_OutMessage(MonContext* ctx) {
     if (len > 0) {
         ConsoleIO* console = mon_file_table_get_console();
         for (int i = 0; i < len; i++) {
-            if (console && console->write_char) {
-                console->write_char(console->context, (unsigned char)message[i]);
-            } else {
-                putchar(message[i]);
-            }
+            mon_terminal_put_byte(1u, (uint8_t)message[i]);  /* own terminal */
         }
         if (!console || !console->write_char) {
             fflush(stdout);

@@ -150,6 +150,23 @@ static void test_2B(void)
     mock_init_ctx(&ctx); ctx.arg_count = 1; ctx.arg_addresses[0] = 0x100; ctx.mon_number = 2;
     check(run_nd500(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_MISSING_PARAMETER,
           "ND-500 2B with one CALLG argument is 157B, as before");
+
+    /* Bit 7 of an output byte is the parity bit SINTRAN III sets on a terminal (TYPRING bit 5
+     * 5TERM, SETPARITY; ND-60.062.01): the terminal shows bits 0-6. After 336B function 12B
+     * (8-bit unmodified) the byte goes out as it is. */
+    nd100_init(&c); c.t = 1; c.a = 0301;
+    check(run_nd100(&ctx, &c, 02) == MON_SUCCESS && strcmp(out_text, "A") == 0,
+          "ND-100 2B T=1 A=301B: the terminal shows A (bit 7 is the parity bit)");
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 1u); mock_write_word(NULL, 0x104, 0302u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 2;
+    check(run_nd500(&ctx) == MON_SUCCESS && strcmp(out_text, "B") == 0,
+          "ND-500 2B (1, 302B): the terminal shows B");
+    mon_set_eight_bit_io(1, true);
+    nd100_init(&c); c.t = 1; c.a = 0301;
+    check(run_nd100(&ctx, &c, 02) == MON_SUCCESS && out_len == 1 && (uint8_t)out_text[0] == 0301,
+          "ND-100 2B T=1 A=301B in 8-bit unmodified mode: 301B goes out as it is");
+    mon_set_eight_bit_io(1, false);
 }
 
 static void test_22B(void)
