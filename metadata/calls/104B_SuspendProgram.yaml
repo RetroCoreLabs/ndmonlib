@@ -106,3 +106,29 @@ extraction:
   validated: false
   ocr_corrected: true
   ocr_notes: Header missing octal - reconstructed
+emulation:
+  status: partial
+  ndmonlib_handler: src/handlers/mon_104B_SuspendProgram.c
+  last_updated: '2026-12-01'
+  note: >-
+    ND-500 entry. Units 1 to 4 with a count of 0 or more: the host thread sleeps the time
+    (mon_clock_hold in src/support/mon_clock.c), then the normal return. Unit type 0 and the
+    cases not measured stop the program by name.
+  verified:
+    - claim: >-
+        2 seconds (2, 2): normal return, the clock 2 seconds later; 50 basic time units (50, 1):
+        1 second later; 0 seconds (0, 2): normal return at once; unit type 0 (1, 0): the program
+        ended with "ERROR 12 AT 112504; ILLEGAL TIME PARAMETER" on the terminal and the ERS message
+        15B:14B "Illegal time parameter", no error return to the program.
+      evidence: >-
+        nd-lang probe G104 (PLANC-500 G, 113B GetCurrentTime before and after each call) under
+        SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2),
+        nd-lang docs/measurements/moncall-104b-2026-12-01.md; ndmonlib test_hold_104B_as_sintran
+  unverified:
+    - "A negative count and unit types above 4: not measured (the probe ended at unit type 0). ndmonlib stops by name."
+    - "How SINTRAN III ends the program for unit type 0 is not modelled; ndmonlib stops by name."
+    - "The ND-100 form."
+  observed_calls:
+    - caller: LINKAGE-LOAD-H02
+      params: {TimeUnits: 2, UnitType: 2}
+      expectation: after 50B gave 105B File already open for its DESCRIPTION-FILE:DESC (nd500x)

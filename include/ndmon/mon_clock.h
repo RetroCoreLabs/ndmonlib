@@ -57,4 +57,11 @@ uint32_t mon_clock_system_basic_units(void);
 /* Mark the emulated system start (mon_init): 11B counts from here. */
 void mon_clock_system_start(void);
 
+/* Wait count time units of the given SINTRAN unit type: 1 basic time units (1/50 s),
+ * 2 seconds, 3 minutes, 4 hours (ND-860228.2 EN, 104B SuspendProgram). The host thread
+ * sleeps; the clock calls then show the time gone by, as SINTRAN III's did (nd-lang probe
+ * G104 on lane 2). Returns 0, or -1 for a unit type outside 1..4 or a negative count
+ * (nothing waited). */
+int mon_clock_hold(int32_t count, int32_t unit);
+
 #endif /* MON_CLOCK_H */

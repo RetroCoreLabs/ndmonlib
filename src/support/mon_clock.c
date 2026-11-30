@@ -3,8 +3,12 @@
  * See mon_clock.h for the contract.
  */
 #include "mon_clock.h"
+#include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 static int      g_deterministic = 0;
 static time_t   g_fixed_epoch = MON_CLOCK_PINNED_EPOCH_DEFAULT;
@@ -114,6 +118,27 @@ uint32_t mon_clock_system_basic_units(void) {
 void mon_clock_system_start(void) {
     clock_gettime(CLOCK_MONOTONIC, &g_system_start);
     g_system_started = 1;
+}
+
+int mon_clock_hold(int32_t count, int32_t unit) {
+    static const int64_t unit_ms[5] = {0, 20, 1000, 60000, 3600000};
+    if (unit < 1 || unit > 4 || count < 0) return -1;
+    int64_t ms = (int64_t)count * unit_ms[unit];
+#ifdef _WIN32
+    while (ms > 0) {
+        DWORD part = ms > 0x7FFFFFFFLL ? 0x7FFFFFFFu : (DWORD)ms;
+        Sleep(part);
+        ms -= part;
+    }
+#else
+    struct timespec req;
+    req.tv_sec = (time_t)(ms / 1000);
+    req.tv_nsec = (long)((ms % 1000) * 1000000L);
+    while (nanosleep(&req, &req) != 0 && errno == EINTR) {
+        /* interrupted by a signal: sleep the rest */
+    }
+#endif
+    return 0;
 }
 
 void mon_clock_reset_session(void) {

@@ -1406,6 +1406,37 @@ static void test_open_twice_50B_as_sintran(void) {
     mon_file_close((int)f1);
 }
 
+/* 104B SuspendProgram as SINTRAN III VSX/500 L gave it to probe G104 on lane 2
+ * (nd-lang docs/measurements/moncall-104b-2026-12-01.md). */
+static MonResult call_hold(MonContext* ctx, int32_t count, int32_t unit) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x100, (uint32_t)count);
+    mock_write_word(NULL, 0x104, (uint32_t)unit);
+    ctx->arg_count = 2;
+    ctx->arg_addresses[0] = 0x100;
+    ctx->arg_addresses[1] = 0x104;
+    ctx->mon_number = 68;   /* 104B octal = 68 decimal */
+    return mon_dispatch(ctx);
+}
+
+static void test_hold_104B_as_sintran(void) {
+    MonContext ctx;
+    struct timespec t0, t1;
+    long ms;
+    printf("== 104B SuspendProgram (probe G104) ==\n");
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    check(call_hold(&ctx, 5, 1) == MON_SUCCESS && !ctx.halt_requested, "104B 5 basic time units: normal return");
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    ms = (long)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000);
+    check(ms >= 100, "104B 5 basic time units: the program waited 100 ms or more (50 units a second, G104 case 2)");
+    check(call_hold(&ctx, 0, 2) == MON_SUCCESS && !ctx.halt_requested, "104B 0 seconds: normal return at once (G104 case 3)");
+    check(call_hold(&ctx, 1, 0) == MON_ERROR && ctx.halt_requested,
+          "104B unit type 0: SINTRAN III ended the program (ILLEGAL TIME PARAMETER, G104 case 4); stops by name");
+    check(call_hold(&ctx, 1, 5) == MON_ERROR && ctx.halt_requested, "104B unit type 5: not measured, stops by name");
+    check(call_hold(&ctx, -1, 2) == MON_ERROR && ctx.halt_requested, "104B a negative count: not measured, stops by name");
+}
+
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
  * USERS.JSON in the root, as SINTRAN III gives the ones of the user file
  * (probe MC31: M8C, slot [013] -> 0 1 1 11); no entry for the user stops the call by name. */
@@ -2601,6 +2632,7 @@ int main(void) {
     test_m21_3B_as_sintran();
     test_m23_50B_221B_as_sintran();
     test_open_twice_50B_as_sintran();
+    test_hold_104B_as_sintran();
     test_nd100_50B();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();

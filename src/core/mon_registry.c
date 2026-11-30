@@ -310,7 +310,7 @@ void mon_register_all_handlers(void) {
         "Suspends the execution of your program for a given time. The execution then continues after the time",  /* Description */
         "[I] TimeUnits (INTEGER): Number of time units to suspend the program. Should not be zero.\\n[I] UnitType (INTEGER): Type of time units:\n1 = basic time units (1/50th second)\n2 = seconds\n3 = minutes\n4 = hours",  /* Parameter details */
         mon_104B_SuspendProgram,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
