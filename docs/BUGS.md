@@ -55,3 +55,22 @@ InputString return one byte.
 
 Done for the own terminal (probe MC26: the typed-ahead bytes are gone). Any other device is
 refused by name; it was not measured.
+
+13B keeps the input of a console fed by a script (a pipe, a file, a MODE file): the console
+has no `discard_typeahead` there (commit fb8bfc8). What real SINTRAN III does with 13B while
+a program reads from a MODE file was not measured; the ND Linker calls 13B at start and is
+run from MODE and job files, so reading the script away cannot be right, but the rule is
+not measured.
+
+## M7 - 313B and 66B count the queued console only, not the console in use
+
+`mon_get_console_input_remaining` and `mon_get_console_input_until_break` look at the
+queued console (`mon_queue_console_input`, the unit tests and the debugger's input
+command). The stdio console, a telnet console or a MODE console is never asked. So under
+nd500x `--monitor`, with "ABCDEFGHIJ" typed and waiting, 313B gives NoInBuffer 0 and
+NoUntilBreak 0, and 66B gives 0, while 21B then reads the eight bytes `ABCDEFGH` that were
+there (nd-lang probe MCB6 run under nd500x, 2026-11-30). SINTRAN III gives the bytes
+waiting (probes MC23, MC26, MC27). The same is true at 51a3e6e for 313B. To fix: `ConsoleIO`
+needs a call that shows the bytes waiting without reading them and without waiting (for the
+count and for the break character), and each console needs a read-ahead buffer to give
+it (the stdio console holds only one byte now).
