@@ -20,7 +20,12 @@ a listed number is reserved (status 0), an unlisted one gives -1.
 Still open:
 
 - Numbers above 1789 (output part) and 1794 (input part): not known, the call stops by name.
-  Which number stops SINTRAN III, and why, was not found.
+  Which number stops SINTRAN III, and why, was not found. Probes MC37 to MC40 (nd-lang
+  `docs/measurements/moncalls-m9-2026-11-30.md` section 4): 1790 and 1791 alone answer -1 and do
+  not stop it; a loop over 0 to 2047 stops after 1792 calls with nothing printed as well, so the
+  halt follows the number of calls in one program, not one device number or the output. Whether
+  it is SINTRAN III's own fault or the nd100x / ND-5000 emulation's was not found.
+- MC39 reserved 646 in the output part, MC32 gave -1 for it; the list keeps MC32's answer.
 - WaitFlag 0 (wait while busy): not measured. A listed number is reserved as before (NC-A06,
   CAT-CAT5-B06 and CPU-STAT reserve device 1, input part, this way); an unlisted one stops by
   name.
