@@ -11,6 +11,9 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <ctype.h>
+#ifdef _WIN32
+#include <windows.h>   /* MoveFileExA: replace USERS.JSON in one step (save_user_file) */
+#endif
 
 #include "cJSON.h"   /* external/cJSON, or the parent project's cjson_objects (CMakeLists.txt) */
 
@@ -110,43 +113,207 @@ static char* read_whole_file(const char* path) {
     return buf;
 }
 
-int mon_config_get_user_index(const char* user, unsigned* dir_index, unsigned* user_index) {
+/* The path of USERS.JSON in the SINTRAN root. */
+static void user_file_path(char* path, size_t size) {
+    snprintf(path, size, "%s/" MON_CONFIG_USER_FILE, g_sintran_root);
+}
+
+/* The whole user file parsed; NULL when it is not there or is not valid JSON. */
+static cJSON* load_user_file(void) {
     char path[MAX_ROOT_PATH + 32];
     char* text;
     cJSON* root;
-    const cJSON* users;
-    const cJSON* entry;
-    int found = 0;
-    if (!user || !user[0]) return 0;
-    snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, g_sintran_root);
+    user_file_path(path, sizeof path);
     text = read_whole_file(path);
-    if (!text) return 0;
-    root = cJSON_Parse(text);   /* NULL for bad JSON; every step below then finds nothing */
+    if (!text) return NULL;
+    root = cJSON_Parse(text);
     free(text);
-    users = cJSON_GetObjectItemCaseSensitive(root, "users");
-    if (!cJSON_IsArray(users)) users = NULL;
+    return root;
+}
+
+/* The first entry of the "users" list whose name is the user (matched without regard
+ * to case), or NULL. Shared by every reader of the user file, so they agree on which
+ * entry counts. */
+static cJSON* find_user(cJSON* root, const char* user) {
+    cJSON* users = cJSON_GetObjectItemCaseSensitive(root, "users");
+    cJSON* entry;
+    char want[MAX_USER_NAME];
+    size_t i;
+    if (!cJSON_IsArray(users) || !user || strlen(user) >= sizeof want) return NULL;
+    for (i = 0; user[i]; i++) want[i] = (char)toupper((unsigned char)user[i]);
+    want[i] = '\0';
     cJSON_ArrayForEach(entry, users) {
         const cJSON* name = cJSON_GetObjectItemCaseSensitive(entry, "name");
         char upper[MAX_USER_NAME];
-        size_t i;
-        unsigned di, ui;
         if (!cJSON_IsString(name) || strlen(name->valuestring) >= sizeof upper) continue;
         for (i = 0; name->valuestring[i]; i++) {
             upper[i] = (char)toupper((unsigned char)name->valuestring[i]);
         }
         upper[i] = '\0';
-        if (strcmp(upper, user) != 0) continue;
-        /* The first entry with the name is the answer; a bad index in it is no answer. */
-        if (json_index(cJSON_GetObjectItemCaseSensitive(entry, "directory_index"), &di) &&
-            json_index(cJSON_GetObjectItemCaseSensitive(entry, "user_index"), &ui)) {
-            if (dir_index) *dir_index = di;
-            if (user_index) *user_index = ui;
-            found = 1;
-        }
-        break;
+        if (strcmp(upper, want) == 0) return entry;
     }
+    return NULL;
+}
+
+/* Both indexes of a user entry; 0 when either is not a whole number 0 to 255. */
+static int entry_indexes(const cJSON* entry, unsigned* dir_index, unsigned* user_index) {
+    unsigned di, ui;
+    if (!json_index(cJSON_GetObjectItemCaseSensitive(entry, "directory_index"), &di) ||
+        !json_index(cJSON_GetObjectItemCaseSensitive(entry, "user_index"), &ui))
+        return 0;
+    if (dir_index) *dir_index = di;
+    if (user_index) *user_index = ui;
+    return 1;
+}
+
+/* Writes the tree to USERS.JSON in one step: the text goes to USERS.JSON.TMP first,
+ * then that file takes the place of USERS.JSON, so a reader never sees half a file and
+ * a failed write leaves the old file as it was. Every key of the tree is written, so
+ * "comment" and keys this library does not read are kept. Returns 1 when written. */
+static int save_user_file(const cJSON* root) {
+    char path[MAX_ROOT_PATH + 32];
+    char tmp[MAX_ROOT_PATH + 40];
+    char* text = cJSON_Print(root);
+    FILE* f;
+    int ok;
+    if (!text) return 0;
+    user_file_path(path, sizeof path);
+    snprintf(tmp, sizeof tmp, "%s.TMP", path);
+    f = fopen(tmp, "wb");
+    if (!f) {
+        free(text);
+        return 0;
+    }
+    ok = fputs(text, f) >= 0 && fputc('\n', f) != EOF;
+    ok = (fclose(f) == 0) && ok;
+    free(text);
+#ifdef _WIN32
+    /* rename() on Windows does not replace a file that is there; MoveFileEx does, in one step */
+    ok = ok && MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+#else
+    ok = ok && rename(tmp, path) == 0;
+#endif
+    if (!ok) remove(tmp);
+    return ok;
+}
+
+int mon_config_get_user_index(const char* user, unsigned* dir_index, unsigned* user_index) {
+    cJSON* root;
+    const cJSON* entry;
+    int found = 0;
+    if (!user || !user[0]) return 0;
+    root = load_user_file();   /* NULL for no file or bad JSON; find_user then finds nothing */
+    entry = find_user(root, user);
+    /* The first entry with the name is the answer; a bad index in it is no answer. */
+    if (entry) found = entry_indexes(entry, dir_index, user_index);
     cJSON_Delete(root);
     return found;
+}
+
+/* Object indexes, the "object_indexes" object of a user (docs/users-json.md).
+ *
+ * SINTRAN III gives the slot of the file's object entry in the user's object file
+ * (217B GetAllFileIndexes; measured on lane 2, nd-lang docs/measurements/
+ * moncall-217b-2026-11-30.md). The host tree has no object file, so a file gets its
+ * number the first time a monitor call asks for it: the lowest number from 0 that no
+ * other file of the user holds in USERS.JSON. It is stored there, so the file keeps it
+ * across runs. These numbers do not match the slots a real disk would give: an
+ * emulator choice the owner accepted (2026-11-30). */
+
+/* The key of a file: NAME:TYPE in capitals. 0 when it does not fit. */
+static int object_key(const char* name_type, char* key, size_t size) {
+    size_t i;
+    if (!name_type || !name_type[0] || strlen(name_type) >= size) return 0;
+    for (i = 0; name_type[i]; i++) key[i] = (char)toupper((unsigned char)name_type[i]);
+    key[i] = '\0';
+    return 1;
+}
+
+/* An object index as the user's object file holds it: a whole number 0 to 65535. */
+static int json_object_index(const cJSON* item, unsigned* out) {
+    double v;
+    if (!cJSON_IsNumber(item)) return 0;
+    v = item->valuedouble;
+    if (v < 0.0 || v > 65535.0 || v != (double)(unsigned)v) return 0;
+    *out = (unsigned)v;
+    return 1;
+}
+
+int mon_config_get_object_index(const char* user, const char* name_type,
+                                unsigned* dir_index, unsigned* user_index,
+                                unsigned* object_index) {
+    char key[64];
+    cJSON* root;
+    cJSON* entry;
+    cJSON* objects;
+    cJSON* item;
+    unsigned di, ui, obj = 0, n;
+    int result = 0;
+
+    if (!user || !user[0] || !object_key(name_type, key, sizeof key)) return 0;
+    root = load_user_file();
+    entry = find_user(root, user);
+    if (!entry || !entry_indexes(entry, &di, &ui)) goto done;
+
+    objects = cJSON_GetObjectItemCaseSensitive(entry, "object_indexes");
+    if (objects && !cJSON_IsObject(objects)) goto done;   /* a broken list: no answer */
+    if (objects) {
+        /* Every number in the list must be good, or the lowest free one is not known. */
+        cJSON_ArrayForEach(item, objects) {
+            if (!json_object_index(item, &n)) goto done;
+        }
+        item = cJSON_GetObjectItemCaseSensitive(objects, key);
+        if (item) {
+            json_object_index(item, &obj);
+            result = 1;
+            goto done;
+        }
+    } else {
+        objects = cJSON_AddObjectToObject(entry, "object_indexes");
+        if (!objects) goto done;
+    }
+
+    /* First sight: the lowest number no file of the user holds. */
+    for (;;) {
+        int taken = 0;
+        cJSON_ArrayForEach(item, objects) {
+            if (json_object_index(item, &n) && n == obj) {
+                taken = 1;
+                break;
+            }
+        }
+        if (!taken) break;
+        if (++obj > 65535u) goto done;
+    }
+    if (!cJSON_AddNumberToObject(objects, key, (double)obj)) goto done;
+    result = save_user_file(root);
+
+done:
+    if (result) {
+        if (dir_index) *dir_index = di;
+        if (user_index) *user_index = ui;
+        if (object_index) *object_index = obj;
+    }
+    cJSON_Delete(root);
+    return result;
+}
+
+int mon_config_forget_object_index(const char* user, const char* name_type) {
+    char key[64];
+    cJSON* root;
+    cJSON* entry;
+    cJSON* objects;
+    int result = 1;
+    if (!user || !user[0] || !object_key(name_type, key, sizeof key)) return 1;
+    root = load_user_file();
+    entry = find_user(root, user);
+    objects = entry ? cJSON_GetObjectItemCaseSensitive(entry, "object_indexes") : NULL;
+    if (cJSON_IsObject(objects) && cJSON_GetObjectItemCaseSensitive(objects, key)) {
+        cJSON_DeleteItemFromObjectCaseSensitive(objects, key);
+        result = save_user_file(root);
+    }
+    cJSON_Delete(root);
+    return result;
 }
 
 /* ============================================================

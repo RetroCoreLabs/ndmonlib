@@ -72,8 +72,9 @@ void mon_config_set_current_user(const char* user);
  * One object a user. The field names are the ones of the user entry (user-entry.md:
  * byte 36 directory index, byte 37 user index); numbers are JSON numbers, so decimal
  * (11B is 9). The name is matched without regard to case; the first entry with the
- * name counts. Other keys, at the top or in a user, are not read: room for more of the
- * user entry later (file object indexes, friends, default access), added when a
+ * name counts. Other keys, at the top or in a user, are not read here ("object_indexes"
+ * is read by mon_config_get_object_index): room for more of the
+ * user entry later (friends, default access), added when a
  * monitor call needs them and their values are measured. docs/users-json.md.
  * The file is read on every call (it is small, and it may change between runs).
  *
@@ -83,6 +84,39 @@ void mon_config_set_current_user(const char* user);
  */
 #define MON_CONFIG_USER_FILE "USERS.JSON"
 int mon_config_get_user_index(const char* user, unsigned* dir_index, unsigned* user_index);
+
+/**
+ * The object index of a file of a user: the slot of the file's object entry in the
+ * user's object file, which 217B GetAllFileIndexes gives (with the user's directory and
+ * user index).
+ *
+ * The host tree has no object file, so the number is handed out the first time it is
+ * asked for: the lowest number from 0 that no other file of the user holds, stored in
+ * USERS.JSON under the user as "object_indexes": { "NAME:TYPE": number }. Then the file
+ * keeps its number across runs. The numbers do not match the slots of a real disk (an
+ * emulator choice, docs/users-json.md). USERS.JSON is written in one step (a temporary
+ * file, then rename); every other key is kept.
+ *
+ *   user      - the user that owns the file (the folder it lies in)
+ *   name_type - "NAME:TYPE" (matched in capitals)
+ *
+ * Returns: 1 and the three numbers; 0 when USERS.JSON is not there, is not valid JSON,
+ * does not name the user, has a bad index for the user, has an "object_indexes" that is
+ * not an object of whole numbers 0 to 65535, or could not be written. Nothing is written
+ * then, so a broken file is never replaced.
+ */
+int mon_config_get_object_index(const char* user, const char* name_type,
+                                unsigned* dir_index, unsigned* user_index,
+                                unsigned* object_index);
+
+/**
+ * Takes a deleted file's object index out of USERS.JSON, so the number is free for the
+ * next new file of the user. That SINTRAN III reuses the slot of a deleted file is an
+ * inference (a deleted file's object entry is free again); it was not measured.
+ * Returns 1 when there was nothing to take out or it was taken out; 0 when the file
+ * could not be written.
+ */
+int mon_config_forget_object_index(const char* user, const char* name_type);
 
 /**
  * Get automatic scratch file 64 setting.

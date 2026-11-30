@@ -83,6 +83,7 @@ typedef enum {
 #define MON_ID_257B   MON_ID("257B", "FOPEN", "OpenFileInfo")
 #define MON_ID_262B   MON_ID("262B", "CPUST", "GetSystemInfo")
 #define MON_ID_214B   MON_ID("214B", "GUSNA", "GetUserName")
+#define MON_ID_217B   MON_ID("217B", "GUIOI", "GetAllFileIndexes")
 #define MON_ID_312B   MON_ID("312B", "MOINF", "CheckMonCall")
 #define MON_ID_313B   MON_ID("313B", "IBRISZ", "InBufferState")
 #define MON_ID_317B   MON_ID("317B", "UECOM", "ExecuteCommand")

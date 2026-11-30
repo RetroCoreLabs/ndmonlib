@@ -38,10 +38,45 @@ other names the library keeps in the root (`SCRATCH`, `SYSTEM`); `.JSON` says wh
 JSON numbers are decimal: slot 11B is written 9. The field names are the ones the user
 entry page uses for bytes 36 and 37.
 
-Every other key, at the top or in a user, is not read. `comment` is the usual place to say
-where the numbers come from. More of the user entry (the file object indexes 217B needs,
-friends, default file access) goes into the user's object under its own key when a monitor
-call needs it and its values have been measured; none is defined yet.
+| `object_indexes` | user | The object index of each file of the user that a monitor call has asked about: `"NAME:TYPE": number`, name and type in capitals, a whole number 0 to 65535. Written by ndmonlib (see below); may be left out. |
+
+Every other key, at the top or in a user, is not read, and is kept when ndmonlib writes the
+file. `comment` is the usual place to say where the numbers come from. More of the user
+entry (friends, default file access) goes into the user's object under its own key when a
+monitor call needs it and its values have been measured.
+
+## Object indexes (217B GetAllFileIndexes)
+
+SINTRAN III gives each file the slot of its object entry in the user's object file
+(measured on lane 2: a new file of LANE2 got 14B, the next 15B; nd-lang
+`docs/measurements/moncall-217b-2026-11-30.md`). The host file tree has no object file, so
+ndmonlib hands the numbers out itself:
+
+- The first time a monitor call asks for a file of a user, the file gets the lowest number
+  from 0 that no other file of that user holds, and it is stored under the user:
+
+  ```json
+  { "name": "LANE2", "directory_index": 0, "user_index": 9,
+    "object_indexes": { "G217-A:DATA": 0, "G217-B:DATA": 1 } }
+  ```
+
+- After that the file keeps its number, also in the next run.
+- A file deleted through ndmonlib (54B DeleteFile, DELETE-FILE through 70B) is taken out,
+  so its number is free for the next new file. A file deleted on the host by hand keeps its
+  entry until it is taken out by hand.
+- The numbers do not match the slots a real disk would give. This is an emulator choice the
+  owner accepted (2026-11-30); it is written in the 217B YAML `emulation:` block too.
+- The file is written in one step: the new text goes to `USERS.JSON.TMP`, which then takes
+  the place of `USERS.JSON`. cJSON writes the whole tree again, so every key stays, but the
+  spacing is cJSON's (tabs).
+- A missing or broken `USERS.JSON`, a user it does not name, or an `object_indexes` that is
+  not an object of whole numbers 0 to 65535 gives no number and nothing is written: 217B
+  then stops the program by name.
+
+Functions: `mon_config_get_object_index(user, "NAME:TYPE", &dir, &usr, &obj)` and
+`mon_config_forget_object_index(user, "NAME:TYPE")` in `src/support/mon_config.c`. The file
+layer calls them (`mon_file_indexes` and `mon_file_delete` in `src/support/mon_file_table.c`);
+the user is the folder the file lies in.
 
 ## What a caller gets
 
@@ -65,4 +100,5 @@ SINTRAN III gives the slot of the user entry as the user index: under SINTRAN II
 slots of a pack with `ndtool -u`.
 
 Tests: `test/unit/test_user_file.c` (good file, missing file, bad JSON, unknown user, bad
-indexes) and the 143B case in `test/integration/test_mon_handlers.c`.
+indexes), the 143B case and `test_guioi_217B` (object indexes: first sight, the same again,
+a new run, two users, a deleted file, a broken file) in `test/integration/test_mon_handlers.c`.

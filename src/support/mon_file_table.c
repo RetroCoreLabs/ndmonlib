@@ -480,6 +480,10 @@ int mon_resolve_abbrev(const char* host_path, char* resolved, size_t resolved_si
  * cases 13 to 28 (lane 2, SINTRAN III VSX/500 L on nd100x, ND-500 and ND-100 the same).
  * ------------------------------------------------------------------ */
 
+static int host_name_type(const char* host_path, char* out, size_t size);
+
+/* Sets why and gives the "stop the program by name" answer of mon_file_delete and
+ * mon_file_indexes (MON_FILE_DELETE_STOP == MON_FILE_INDEXES_STOP). */
 static int delete_stop(char* why, size_t why_max, const char* text) {
     if (why && why_max) snprintf(why, why_max, "%s", text);
     return MON_FILE_DELETE_STOP;
@@ -573,6 +577,66 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
         return delete_stop(why, why_max, text);
     }
     mon_log(MON_LOG_DEBUG, "DELETE: '%s' -> %s deleted", spec, path);
+    /* The deleted file's object index is free again (mon_config_forget_object_index). */
+    {
+        char name_type[64];
+        if (host_name_type(path, name_type, sizeof name_type) &&
+            !mon_config_forget_object_index(fn.user[0] ? fn.user : me_upper, name_type))
+            return delete_stop(why, why_max, "the file is deleted, but its object index could "
+                               "not be taken out of " MON_CONFIG_USER_FILE);
+    }
+    return 0;
+}
+
+/* "NAME:TYPE" in capitals from a host path ".../NAME.TYPE" (the last '.' of the last
+ * part). 0 when the path has no such last part or it does not fit. */
+static int host_name_type(const char* host_path, char* out, size_t size) {
+    const char* base = host_path;
+    const char* dot = NULL;
+    size_t i;
+    for (const char* p = host_path; *p; p++) {
+        if (*p == '/' || *p == '\\') base = p + 1;
+    }
+    for (const char* p = base; *p; p++) {
+        if (*p == '.') dot = p;
+    }
+    if (!dot || dot == base || !dot[1] || strlen(base) >= size) return 0;
+    for (i = 0; base[i]; i++) {
+        out[i] = (&base[i] == dot) ? ':' : (char)toupper((unsigned char)base[i]);
+    }
+    out[i] = '\0';
+    return 1;
+}
+
+int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
+                     unsigned* object_index, char* why, size_t why_max) {
+    OpenFileEntry* e;
+    char owner[SINTRAN_MAX_USER + 1];
+    char name_type[64];
+
+    if (why && why_max) why[0] = '\0';
+    /* The answers SINTRAN III VSX/500 L gave to 217B for numbers that are not an open
+     * file (nd-lang docs/measurements/moncall-217b-2026-11-30.md, probe G217): -1 127B;
+     * 0 and a closed 101B 132B; 1 (the terminal), 77B and 200B 133B. That every negative
+     * number gives 127B, every number 100B-177B not open 132B and every other number 133B
+     * is an inference from those cases. */
+    if (file_number < 0) return MON_ERR_FILE_NUMBER_RANGE;
+    if (file_number == 0) return MON_ERR_FILE_NOT_OPEN;
+    if (!mon_file_table_is_valid_file_number(file_number)) return MON_ERR_NOT_MASS_STORAGE;
+    e = mon_file_table_get(file_number);
+    if (!e || !e->in_use) return MON_ERR_FILE_NOT_OPEN;
+    if (e->is_scratch) return delete_stop(why, why_max, "the file is a scratch file (217B on "
+                                          "one was not measured)");
+    if (!mon_path_owner(e->host_path, owner, sizeof owner) ||
+        !host_name_type(e->host_path, name_type, sizeof name_type))
+        return delete_stop(why, why_max, "the open file's host path has no USER/NAME.TYPE form");
+    if (!mon_config_get_object_index(owner, name_type, dir_index, user_index, object_index)) {
+        if (why && why_max)
+            snprintf(why, why_max, "user %s or its object indexes are not in a good "
+                     MON_CONFIG_USER_FILE " of the SINTRAN root, or it could not be written",
+                     owner);
+        return MON_FILE_INDEXES_STOP;
+    }
     return 0;
 }
 

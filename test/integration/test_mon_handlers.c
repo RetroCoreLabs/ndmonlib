@@ -1940,6 +1940,124 @@ static int file_there(const char* name) {
     host_path_of(path, sizeof path, name);
     return access(path, F_OK) == 0;
 }
+/* 217B GetAllFileIndexes with all six arguments of the measured probe (nd-lang G217):
+ * FileNo at 0x300, the five outputs at 0x304..0x314, each set to 123456B first. */
+static MonResult call_217B(MonContext* ctx, uint32_t file_no) {
+    int i;
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, file_no);
+    for (i = 1; i < 6; i++) mock_write_word(NULL, 0x300u + 4u * (uint32_t)i, 0123456u);
+    ctx->arg_count = 6;
+    for (i = 0; i < 6; i++) ctx->arg_addresses[i] = 0x300u + 4u * (uint32_t)i;
+    ctx->mon_number = 0217;
+    return mon_dispatch(ctx);
+}
+/* Open NAME:DATA (a new file when quoted) and give its number; 0 when it failed. */
+static uint32_t open_217(const char* name, uint32_t access) {
+    MonContext ctx;
+    if (call_open(&ctx, 0, access, name, "DATA") != MON_SUCCESS) return 0;
+    return mock_read_word(NULL, 0x100);
+}
+/* 217B on an open file: normal return, and dir, user, object as given, RemoteFlag 0. */
+static void expect_217B(uint32_t fn, unsigned dir, unsigned usr, unsigned obj, const char* what) {
+    MonContext ctx;
+    MonResult r = call_217B(&ctx, fn);
+    check(r == MON_SUCCESS && !ctx.error_flag && !ctx.halt_requested &&
+          mock_read_word(NULL, 0x304) == dir && mock_read_word(NULL, 0x308) == usr &&
+          mock_read_word(NULL, 0x30C) == obj && mock_read_word(NULL, 0x310) == 0u &&
+          mock_read_word(NULL, 0x314) == 0123456u, what);
+}
+static int users_json_has(const char* text) {
+    char path[1024];
+    char buf[4096];
+    size_t n;
+    FILE* f;
+    snprintf(path, sizeof path, "%s/%s", root, MON_CONFIG_USER_FILE);
+    f = fopen(path, "rb");
+    if (!f) return 0;
+    n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = '\0';
+    return strstr(buf, text) != NULL;
+}
+
+/* 217B GetAllFileIndexes: the error numbers SINTRAN III gave (nd-lang probe G217, lane 2),
+ * and the object indexes ndmonlib hands out and keeps in USERS.JSON: first sight, the same
+ * number again and after the file is closed and opened (as SINTRAN gave), across a new run
+ * (the file table reset, the numbers read back from USERS.JSON), two users, a deleted file
+ * whose number is free again, and a broken USERS.JSON (stop by name, file not rewritten). */
+static void test_guioi_217B(void) {
+    MonContext ctx;
+    uint32_t a, b, s;
+    printf("== 217B GetAllFileIndexes ==\n");
+    write_user_list("{ \"comment\": \"kept\",\n  \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 9 }\n"
+                    "] }\n");
+    mon_config_set_current_user("TESTUSER");
+
+    /* not an open file: -1 127B; 0 132B; 1, 77B, 200B 133B; outputs not written */
+    check(call_217B(&ctx, 0xFFFFFFFFu) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NUMBER_RANGE &&
+          mock_read_word(NULL, 0x304) == 0123456u, "217B -1: 127B, nothing written");
+    check(call_217B(&ctx, 0) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NOT_OPEN, "217B 0: 132B");
+    check(call_217B(&ctx, 1) == MON_ERROR && ctx.error_code == MON_ERR_NOT_MASS_STORAGE, "217B 1: 133B");
+    check(call_217B(&ctx, 077) == MON_ERROR && ctx.error_code == MON_ERR_NOT_MASS_STORAGE, "217B 77B: 133B");
+    check(call_217B(&ctx, 0200) == MON_ERROR && ctx.error_code == MON_ERR_NOT_MASS_STORAGE, "217B 200B: 133B");
+
+    /* first sight: 0, then 1, stored under the user; the same again */
+    a = open_217("\"G217-A\"", ACCESS_SEQ_WRITE);
+    b = open_217("\"G217-B\"", ACCESS_SEQ_WRITE);
+    check(a != 0 && b != 0, "two new files open");
+    expect_217B(a, 0, 9, 0, "217B first sight of G217-A: 0 9 0");
+    expect_217B(b, 0, 9, 1, "217B first sight of G217-B: 0 9 1");
+    expect_217B(a, 0, 9, 0, "217B G217-A again: the same 0");
+    check(users_json_has("\"G217-A:DATA\":\t0") && users_json_has("\"G217-B:DATA\":\t1") &&
+          users_json_has("\"comment\":\t\"kept\""), "USERS.JSON holds both numbers and the comment");
+
+    /* closed: 132B; opened again: the same number */
+    mon_file_close((int)a);
+    check(call_217B(&ctx, a) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NOT_OPEN,
+          "217B on a closed number: 132B");
+    a = open_217("G217-A", ACCESS_SEQ_READ);
+    expect_217B(a, 0, 9, 0, "217B G217-A closed and opened again: the same 0");
+
+    /* a new run: the file table starts empty, the numbers come back from USERS.JSON */
+    mon_file_table_reset();
+    b = open_217("G217-B", ACCESS_SEQ_READ);
+    expect_217B(b, 0, 9, 1, "217B G217-B in a new run: the same 1");
+
+    /* two users: SYSTEM's file gets SYSTEM's indexes and its own numbers from 0 */
+    make_user_file("SYSTEM", "LIB.DATA");
+    s = open_217("(SYSTEM)LIB", ACCESS_SEQ_READ);
+    check(s != 0, "SYSTEM's file opens");
+    expect_217B(s, 0, 0, 0, "217B (SYSTEM)LIB:DATA: 0 0 0, numbers per user");
+    mon_file_table_reset();
+
+    /* a deleted file: its number is free again for the next new file */
+    {
+        char why[200];
+        check(mon_file_delete("G217-A:DATA", why, sizeof why) == 0, "G217-A deleted");
+        check(!users_json_has("G217-A:DATA"), "the deleted file's number is out of USERS.JSON");
+        a = open_217("\"G217-C\"", ACCESS_SEQ_WRITE);
+        expect_217B(a, 0, 9, 0, "217B new G217-C after the delete: the free number 0");
+        mon_file_table_reset();
+    }
+
+    /* a broken USERS.JSON: stopped by name, the file not rewritten */
+    write_user_list("{ \"users\": [ { \"name\": \"TESTUSER\", ");
+    b = open_217("G217-B", ACCESS_SEQ_READ);
+    check(call_217B(&ctx, b) == MON_ERROR && ctx.halt_requested && ctx.halt_reason &&
+          strstr(ctx.halt_reason, "217B") != NULL, "217B with a broken USERS.JSON: stopped by name");
+    check(users_json_has("{ \"users\": [ { \"name\": \"TESTUSER\", ") && !users_json_has("G217"),
+          "the broken USERS.JSON is left as it was");
+    /* a bad object_indexes list: no number is guessed */
+    write_user_list("{ \"users\": [ { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 9,"
+                    " \"object_indexes\": { \"X:DATA\": -1 } } ] }");
+    check(call_217B(&ctx, b) == MON_ERROR && ctx.halt_requested, "217B with a bad object index: stopped");
+    mon_file_table_reset();
+}
+
 /* 70B with the text: carried out, nothing stopped, no error return, and printed `printed`
  * (a refusal is "\r\nTEXT\r\n", a deletion nothing) */
 static void expect_70B_delete(const char* text, const char* printed, const char* what) {
@@ -2136,6 +2254,7 @@ int main(void) {
     test_gasgm_421B_as_sintran();
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();
+    test_guioi_217B();
 
     teardown();
 

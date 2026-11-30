@@ -164,6 +164,18 @@ int mon_resolve_abbrev(const char* host_path, char* resolved, size_t resolved_si
 #define MON_FILE_DELETE_STOP (-1)
 int mon_file_delete(const char* spec, char* why, size_t why_max);
 
+/* The directory, user and object index of an open file (217B GetAllFileIndexes).
+ * The user is the folder the file lies in (mon_path_owner); its directory and user index
+ * and the file's object index come from USERS.JSON (mon_config_get_object_index, which
+ * hands out a new object index the first time a file is asked for and stores it).
+ * Returns 0 and the three numbers; a SINTRAN error number (decimal, as MON_ERR_*) as
+ * SINTRAN III gave it for a number that is no open file (127B, 132B, 133B); or
+ * MON_FILE_INDEXES_STOP with `why` set (a scratch file, a user not in a good USERS.JSON):
+ * the caller stops the program by name. No host I/O is left to the caller. */
+#define MON_FILE_INDEXES_STOP MON_FILE_DELETE_STOP
+int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
+                     unsigned* object_index, char* why, size_t why_max);
+
 /* Open File API (MON 50/43) */
 int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode, int requested_file_no);
 int mon_file_open(const char* filename, const char* filetype, uint8_t access_mode);

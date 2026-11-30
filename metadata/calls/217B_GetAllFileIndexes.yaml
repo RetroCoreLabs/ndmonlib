@@ -159,3 +159,60 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: partial
+  nd500x_handler: ndmonlib src/handlers/mon_217B_GetAllFileIndexes.c
+  last_updated: '2026-11-30'
+  parameter_notes:
+    - name: DirIndex
+      note: >-
+        On the ND-500 a 32-bit word of its own, 0 for a file on the pack (PACK-ONE). It is not
+        packed with the user index as in the ND-100 form, where T holds the directory index in
+        the left byte and the user index in the right byte.
+      verified: true
+    - name: UserIndex
+      note: The slot of the owner's entry in the user file (11B for LANE2, 0 for SYSTEM), the number 143B gives.
+      verified: true
+    - name: ObjectIndex
+      note: >-
+        The slot of the file's object entry in the owner's object file. A new file of LANE2
+        got 14B, the next 15B; a file put on the pack before got 7; (SYSTEM)PLANC-LIB:NRF got
+        114B. The same file asked twice, and closed and opened again, gave the same number.
+      verified: true
+    - name: RemoteFlag
+      note: 0 for a local file (the 5th argument).
+      verified: true
+    - name: ObjectIndex (emulator choice)
+      note: >-
+        The host file tree has no object file, so ndmonlib hands out the object index the
+        first time a file of a user is asked for: the lowest number from 0 that no other file
+        of the user holds, stored in USERS.JSON of the SINTRAN root under the user
+        ("object_indexes": {"NAME:TYPE": number}), so the file keeps it across runs. A file
+        deleted through ndmonlib (54B, DELETE-FILE through 70B) gives its number back. These
+        numbers do not match the slots a real disk would give: an emulator choice the owner
+        accepted on 2026-11-30 (ndmonlib docs/users-json.md).
+      verified: false
+  return_contract:
+    success: 'K flag cleared; DirIndex, UserIndex, ObjectIndex and RemoteFlag written; RemoteSystem not written for a local file.'
+    errors:
+      - code: 127B
+        when: 'FileNo -1 (FILE NUMBER OUT OF RANGE); that every negative number gives it is an inference'
+      - code: 132B
+        when: 'FileNo 0, and a file number that was closed (NO FILE OPENED WITH THIS NUMBER)'
+      - code: 133B
+        when: 'FileNo 1 (the terminal), 77B and 200B (NOT MASS STORAGE FILE)'
+  verified:
+    - claim: "With all six arguments, user LANE2 (user-file slot 11B): new files 0 11B 14B 0 and 0 11B 15B; a file put on the pack before 0 11B 7 0; (SYSTEM)PLANC-LIB:NRF 0 0 114B 0; the same file again and after close and open: the same; -1 127B; 0 132B; a closed number 132B; 1, 77B, 200B 133B; on an error return the outputs were not written."
+      evidence: "nd-lang probe G217 (PLANC-500 G, LINKER-B01) under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), one run, nd-lang docs/measurements/moncall-217b-2026-11-30.md"
+  unverified:
+    - "With four arguments (the manual's ND-500 example) the probe's program started again from the top after each good call. What SINTRAN wrote is not known (inference: more than four words)."
+    - "A remote file (COSMOS), RemoteSystem and bit 7 of DirIndex: not measured; ndmonlib has local files only."
+    - "The ND-100 form (A the file number; T, X, D): not measured; ndmonlib has the ND-500 form only."
+    - "Whether SINTRAN III gives the slot of a deleted file to the next new file: not measured."
+    - "Error numbers 132B and 133B in the carved GUIOI worker (006-S3FS 105446B SAA 132, 105533B SAA 133) agree with the measured ones; 127B comes from elsewhere (not carved)."
+changes:
+  - date: '2026-11-30'
+    field: emulation
+    old: (none)
+    new: "the emulation block: the ND-500 result layout and error numbers measured on lane 2 (probe G217), and the object index handed out on the fly and kept in USERS.JSON as an emulator choice"
+    why: "ADA-COMPILER-A00 calls 217B in nd500x --monitor, where it was a stub; the owner chose on-the-fly object indexes kept in USERS.JSON (2026-11-30)"

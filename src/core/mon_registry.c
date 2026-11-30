@@ -1107,7 +1107,7 @@ void mon_register_all_handlers(void) {
         "Gets the directory index, the user index, and the object index of a file. These are indexes in the S",  /* Description */
         "[I] FileNo (INTEGER): File number. See OpenFile.\\n[O] DirIndex (INTEGER): Directory index.\\n[O] UserIndex (INTEGER): User index.\\n[O] ObjectIndex (INTEGER): Object index.\\n[O] RemoteFlag (INTEGER): 0 if file is local, 1 if on remote computer.\\n[O] RemoteSystem (STRING): Remote system identification string (optional, 64 chars).",  /* Parameter details */
         mon_217B_GetAllFileIndexes,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         6             /* Param count */
     );
     mon_register_ex(
