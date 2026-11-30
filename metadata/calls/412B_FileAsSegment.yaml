@@ -299,3 +299,9 @@ emulation:
         capability in the CALLING domain's DATA capability table.
     - commit: '73ac594 (nd500x) - 412B must return the segment number via its OUT parameter'
     - commit: 'fc3ac5b (nd500x) - AccessType 0..3 + real MMU-backed segment connection'
+changes:
+  - date: '2026-11-30'
+    field: emulation (segment chosen for LogSegmentNo 0)
+    old: the lowest free segment from 2 on (nd500x nd500_segment_alloc.c)
+    new: 'the lowest free segment from 1 on, as SINTRAN III VSX/500 L gave it on the ND-5000: 2 to a PLANC-500 program in segment 1 with segment 0 free (probe G42B), 3 and 4 after 422B had taken 0, 2 (and 3) (G42A, G42C); 1 to LINKER-B01 (segment 22 only) for its new :DOM, whose link information holds pointers 08xxxxxxH'
+    why: 'nd-lang docs/measurements/nc-hello-2026-11-30.md (lane 2); nd500x 57f6143'
