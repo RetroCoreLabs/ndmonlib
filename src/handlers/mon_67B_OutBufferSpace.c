@@ -23,50 +23,16 @@
 
 #include "mon.h"
 #include "mon_log.h"
-#include "mon_errors.h"
-#include "mon_file_table.h"
 
-#define DEFAULT_BUFFER_SIZE 2048
-
+/* Not implemented (registered MON_STATUS_NOT_IMPLEMENTED in mon_registry.c, so the
+ * dispatcher stops the call by name and this body is not reached from it). This handler
+ * answered 2048 free bytes for every terminal and 174B for a file number; SINTRAN III gave
+ * 184 for the own terminal (nd-lang probe MC29) and the size of the buffer was not
+ * measured, so there is no answer to give. The body says the same as the registry: an
+ * error, no success path. */
 MonResult mon_67B_OutBufferSpace(MonContext* ctx) {
-    /* Defensive check for argument count */
-    if (ctx->arg_count < 1) {
-        mon_log(MON_LOG_WARN, MON_ID_67B ": Missing parameters (need 1, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
-
-    /* Read device number */
-    uint32_t device_no = mon_read_param_word(ctx, 0);
-
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
-
-    mon_log(MON_LOG_DEBUG, MON_ID_67B ": IN: DeviceNo=%o", device_no);
-
-    /* File numbers are not allowed */
-    if (is_mass_storage_file(device_no)) {
-        mon_log(MON_LOG_WARN, MON_ID_67B ": File numbers not supported (device %o)", device_no);
-        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
-        return MON_ERROR;
-    }
-
-    /* For emulation, we always report a large buffer available
-     * since we don't actually have output buffer constraints */
-    uint32_t no_of_bytes = DEFAULT_BUFFER_SIZE;
-
-    /* Return result in I1 register */
-    if (ctx->set_i1) {
-        ctx->set_i1(ctx->cpu, no_of_bytes);
-    }
-
-    /* Also write to output parameter if provided */
-    if (ctx->arg_count >= 2) {
-        mon_write_param_word(ctx, 1, no_of_bytes);
-    }
-
-    mon_log(MON_LOG_DEBUG, MON_ID_67B ": OUT: Device %o -> %o bytes free", device_no, no_of_bytes);
-
-    mon_set_success(ctx);
-    return MON_SUCCESS;
+    mon_log(MON_LOG_WARN, MON_ID_67B ": not implemented (the free space SINTRAN III gives was not measured)");
+    mon_set_error(ctx, -1);
+    return MON_ERROR;
 }
