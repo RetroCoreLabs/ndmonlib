@@ -48,7 +48,7 @@ Still open:
   gave -1 in both parts); nothing measured here tells them apart.
 - The lists are those of one pack and one machine configuration.
 
-## M3 - 214B GetUserName: no form from PLANC-500 names a user
+## M3 - 214B GetUserName: no form from PLANC-500 names a user (three-argument form fixed 2026-11-30, two parts open)
 
 From a PLANC-500 program through MON-CALL-LIB (`#MON_P`), under SINTRAN III:
 
@@ -73,6 +73,13 @@ library found only under SYSTEM, or in a LOAD of a file that does not exist. The
 F8 00 00 8C (a CALLG target 37B9+214B) appear once in LINKER-B01:DOM, at file offset 2D242
 hex; that place was not disassembled. Open: find a linker command that makes the call, then
 measure it on SINTRAN III.
+
+Fixed 2026-11-30 for the three-argument form (nd-lang `docs/measurements/moncall-214b-2026-11-30.md`,
+probes G2A to G2J, one 214B call per program): the first call of a program names the user
+(the name, an apostrophe, zero bytes to 16), 250B for a slot no user holds, 26B for a
+directory index no user has; names come from USERS.JSON. MC25 had made its three-argument
+call after another 214B call, and a second call in a program gives 260B. Open, and stopped by
+name until understood: the second call (260B) and the five-argument form (21B).
 
 ## M4 - 21B InUpTo8Bytes: the end of the buffer
 

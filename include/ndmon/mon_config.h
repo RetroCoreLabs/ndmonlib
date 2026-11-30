@@ -10,6 +10,7 @@
 #define MON_CONFIG_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 /**
  * Get SINTRAN root directory.
@@ -117,6 +118,31 @@ int mon_config_get_object_index(const char* user, const char* name_type,
  * could not be written.
  */
 int mon_config_forget_object_index(const char* user, const char* name_type);
+
+/**
+ * The name of a user from its directory index and user index: the other way round from
+ * mon_config_get_user_index, over the same USERS.JSON entries, for 214B GetUserName.
+ * The first entry with both indexes counts. The name is copied as the file spells it.
+ *
+ * Returns:
+ *   MON_USER_NAME_FOUND   (1) the name is in `name`;
+ *   MON_USER_NAME_NO_DIR  (2) no entry has the directory index;
+ *   MON_USER_NAME_NO_USER (3) entries have the directory index, none the user index;
+ *   0 when USERS.JSON is not there or is not valid JSON, or the name does not fit `size`.
+ *     The caller must then not make up a name.
+ */
+#define MON_USER_NAME_FOUND   1
+#define MON_USER_NAME_NO_DIR  2
+#define MON_USER_NAME_NO_USER 3
+int mon_config_get_user_name(unsigned dir_index, unsigned user_index, char* name, size_t size);
+
+/**
+ * A number that goes up by one each time the front end sets a running domain
+ * (mon_config_set_domain with a known domain). A handler that must tell the first call
+ * of a program from a later one keeps the number it saw last (214B GetUserName).
+ * Setting the caller's domain back after a nested run also counts as a new run.
+ */
+unsigned mon_config_get_run_number(void);
 
 /**
  * Get automatic scratch file 64 setting.

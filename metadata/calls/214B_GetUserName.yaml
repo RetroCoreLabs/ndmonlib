@@ -143,9 +143,18 @@ emulation:
         and reported success, which nothing measured: no form from a PLANC-500 program named a user (probes
         MC22 to MC25), and the ND Linker made no 214B call in the links traced under nd500x (a full link,
         a library found only under SYSTEM, a file that does not exist).'
+    - caller: PLANC-500 probes G2A to G2J (nd-lang), one program each, SINTRAN III VSX/500 L on nd100x with its
+        emulated ND-5000 (lane 2), user LANE2 in user-file slot 11B, 2026-11-30
+      note: 'Three arguments (UserName(0:15), DirectoryIndex, UserIndex), the first 214B call of the program:
+        normal return; the 16 bytes of UserName hold the name, an apostrophe, then zero bytes: (0,0) SYSTEM'',
+        (0,1) FLOPPY-USER'', (0,4) SCRATCH'', (0,6) DOMAIN-USER'', (0,11B) LANE2''. (0,377B): error 250B; (1,0):
+        error 26B; UserName not written. A second three-argument call in the same program: error 260B whatever
+        the indexes (G2A, G2B), which is what MC25 saw. Five arguments (also RemoteFlag, RemoteSystem(0:63)) as the
+        first call: error 21B, nothing written, for (0,0) and (0,11B). nd-lang
+        docs/measurements/moncall-214b-2026-11-30.md.'
   unverified:
-    - 'Not settled on the ND-500: no index value tried from a PLANC-500 program named a user (MC22 to MC25);
-      the ND Linker''s own call form was not measured.'
+    - 'Why a second call in one program gives 260B, and why the five-argument form gives 21B: not known.
+      That 250B means no user in the slot and 26B no such directory is inference from one case each.'
 calling:
   nd100:
     available: true
@@ -172,14 +181,15 @@ calling:
     return: {form: k_flag, error_reg: W1}
     source: {doc: manual, page: 299, example: assembly_500, note: 'CALLG GetUserName, 3, UserName, DirectoryIndex, UserIndex; IF K GO ERROR; SysId optional'}
     measured:
-      - what: From PLANC-500 every form tried took the error return (ndmonlib BUGS.md M3).
-        evidence: nd-lang docs/measurements/moncalls-lane2-break-2026-11-30.md section 3 (probe MC25)
+      - what: Three arguments, first call of a program - the name, an apostrophe, zero bytes to 16; 250B for an
+          unused slot, 26B for an unknown directory index; a second call 260B; five arguments 21B.
+        evidence: nd-lang docs/measurements/moncall-214b-2026-11-30.md (probes G2A to G2J)
     handler_check:
       ndmonlib: src/handlers/mon_214B_GetUserName.c
       agrees: true
       checked: '2026-11-30'
-      note: Fewer than 3 arguments is 157B; the name is written as bytes at the first address and 0 to a fourth
-        argument when there is one, as here. The fifth (RemoteSystem) is not written.
+      note: Three arguments as measured, names from USERS.JSON (mon_config_get_user_name); any other argument
+        count, a second call in one program and a name of 16 characters stop by name.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -264,3 +274,9 @@ changes:
       MAC and assembly_500 examples, and the check against the ndmonlib handler.
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
       with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.
+  - date: '2026-11-30'
+    field: emulation.observed_calls, emulation.unverified, calling.nd500.measured, calling.nd500.handler_check
+    old: 'every form from PLANC-500 took the error return; handler refused the call'
+    new: 'three-argument form names the user on the first call of a program (probes G2A to G2J)'
+    why: 'MC25 made its three-argument call after another 214B call; one call per program names the user
+      (nd-lang docs/measurements/moncall-214b-2026-11-30.md). ndmonlib implements the three-argument form.'

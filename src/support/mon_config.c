@@ -210,6 +210,33 @@ int mon_config_get_user_index(const char* user, unsigned* dir_index, unsigned* u
     return found;
 }
 
+int mon_config_get_user_name(unsigned dir_index, unsigned user_index, char* name, size_t size) {
+    cJSON* root;
+    const cJSON* users;
+    const cJSON* entry;
+    int result = 0;
+    int dir_seen = 0;
+    if (!name || size == 0) return 0;
+    root = load_user_file();
+    users = cJSON_GetObjectItemCaseSensitive(root, "users");
+    if (!cJSON_IsArray(users)) goto done;
+    cJSON_ArrayForEach(entry, users) {
+        const cJSON* n = cJSON_GetObjectItemCaseSensitive(entry, "name");
+        unsigned di, ui;
+        if (!cJSON_IsString(n) || !entry_indexes(entry, &di, &ui) || di != dir_index) continue;
+        dir_seen = 1;
+        if (ui != user_index) continue;
+        if (strlen(n->valuestring) >= size) goto done;
+        strcpy(name, n->valuestring);
+        result = MON_USER_NAME_FOUND;
+        goto done;
+    }
+    result = dir_seen ? MON_USER_NAME_NO_USER : MON_USER_NAME_NO_DIR;
+done:
+    cJSON_Delete(root);
+    return result;
+}
+
 /* Object indexes, the "object_indexes" object of a user (docs/users-json.md).
  *
  * SINTRAN III gives the slot of the file's object entry in the user's object file
@@ -337,15 +364,19 @@ void mon_config_set_auto_scratch_64(int enabled) {
  * ============================================================ */
 
 static MonDomainInfo g_domain;
+static unsigned g_run_number;   /* mon_config_get_run_number */
 
 void mon_config_set_domain(const MonDomainInfo* info) {
     memset(&g_domain, 0, sizeof g_domain);
     if (info && info->known) {
+        g_run_number++;
         g_domain = *info;
         g_domain.owner[sizeof g_domain.owner - 1] = '\0';
         g_domain.name[sizeof g_domain.name - 1] = '\0';
     }
 }
+
+unsigned mon_config_get_run_number(void) { return g_run_number; }
 
 void mon_config_get_domain(MonDomainInfo* info) {
     if (info) *info = g_domain;

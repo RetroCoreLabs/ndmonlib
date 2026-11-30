@@ -860,22 +860,6 @@ static void test_counts_refused_without_peek_M7(void) {
     mon_file_table_set_console(NULL);
 }
 
-/* M3: 214B GetUserName is refused by name: no form was measured to name a user. */
-static void test_getusername_214B_refused_M3(void) {
-    MonContext ctx;
-    printf("== M3: 214B GetUserName is refused ==\n");
-    init_ctx(&ctx);
-    memset(mock_mem, 0, sizeof(mock_mem));
-    ctx.arg_count = 3;
-    ctx.arg_addresses[0] = 0x300;
-    ctx.arg_addresses[1] = 0x340;
-    ctx.arg_addresses[2] = 0x344;
-    ctx.mon_number = 140u;                      /* 214B */
-    (void)mon_dispatch(&ctx);
-    check(ctx.halt_requested || ctx.break_requested, "214B: the run stops, no made-up name");
-    check(mock_mem[0x300] == 0, "214B: nothing written");
-}
-
 /* 262B: the 24 bytes SINTRAN III gave (probe MC29). */
 static void test_systeminfo_262B_as_sintran(void) {
     static const uint8_t want[24] = { 0, 100, 2, 2, 0, 0, 0, 110, 5, 76, 0, 0,
@@ -2122,6 +2106,88 @@ static void test_guioi_217B(void) {
     mon_file_table_reset();
 }
 
+/* 214B GetUserName, three arguments: UserName at 0x300 (16 bytes, set to 43B first),
+ * DirectoryIndex at 0x340, UserIndex at 0x344. */
+static MonResult call_214B(MonContext* ctx, uint32_t dir, uint32_t usr, uint32_t nargs) {
+    init_ctx(ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    memset(&mock_mem[0x300], 043, 16);
+    mock_write_word(NULL, 0x340, dir);
+    mock_write_word(NULL, 0x344, usr);
+    ctx->arg_count = nargs;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x340;
+    ctx->arg_addresses[2] = 0x344;
+    ctx->arg_addresses[3] = 0x348;
+    ctx->arg_addresses[4] = 0x380;
+    ctx->mon_number = 140u;                      /* 214B */
+    return mon_dispatch(ctx);
+}
+/* A new program run: the front end sets the running domain. */
+static void new_run_214B(void) {
+    MonDomainInfo d;
+    memset(&d, 0, sizeof d);
+    strcpy(d.owner, "TESTUSER");
+    strcpy(d.name, "G214");
+    d.segment_mask = 2u;
+    d.known = 1;
+    mon_config_set_domain(&d);
+}
+static int name_is_214B(const char* want) {
+    char buf[16];
+    size_t n = strlen(want);
+    memset(buf, 0, sizeof buf);
+    memcpy(buf, want, n);
+    buf[n] = '\'';
+    return memcmp(&mock_mem[0x300], buf, 16) == 0;
+}
+static int untouched_214B(void) {
+    int i;
+    for (i = 0; i < 16; i++) if (mock_mem[0x300 + i] != 043) return 0;
+    return 1;
+}
+
+/* 214B GetUserName as SINTRAN III answered (nd-lang probes G2A to G2J, lane 2): the name,
+ * an apostrophe and zero bytes to 16 on the first call of a program; 250B for a slot no
+ * user holds, 26B for a directory index no user has; a second call in the same program
+ * (SINTRAN gave 260B), five arguments (21B) and a name of 16 characters stop by name. */
+static void test_gusna_214B(void) {
+    MonContext ctx;
+    printf("== 214B GetUserName ==\n");
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"FLOPPY-USER\", \"directory_index\": 0, \"user_index\": 1 },\n"
+                    "  { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 9 },\n"
+                    "  { \"name\": \"ABCDEFGHIJKLMNOP\", \"directory_index\": 0, \"user_index\": 12 }\n"
+                    "] }\n");
+    new_run_214B();
+    check(call_214B(&ctx, 0, 0, 3) == MON_SUCCESS && !ctx.error_flag && name_is_214B("SYSTEM"),
+          "214B (0,0): SYSTEM' and zero bytes");
+    check(call_214B(&ctx, 0, 0, 3) == MON_ERROR && ctx.halt_requested && untouched_214B(),
+          "214B second call in one program: stopped by name, nothing written");
+    new_run_214B();
+    check(call_214B(&ctx, 0, 1, 3) == MON_SUCCESS && name_is_214B("FLOPPY-USER"), "214B (0,1): FLOPPY-USER'");
+    new_run_214B();
+    check(call_214B(&ctx, 0, 9, 3) == MON_SUCCESS && name_is_214B("LANE2"), "214B (0,11B): LANE2'");
+    new_run_214B();
+    check(call_214B(&ctx, 0, 0377, 3) == MON_ERROR && !ctx.halt_requested && ctx.error_code == 0250 &&
+          untouched_214B(), "214B (0,377B): 250B, nothing written");
+    new_run_214B();
+    check(call_214B(&ctx, 1, 0, 3) == MON_ERROR && !ctx.halt_requested && ctx.error_code == 026 &&
+          untouched_214B(), "214B (1,0): 26B, nothing written");
+    new_run_214B();
+    check(call_214B(&ctx, 0, 0, 5) == MON_ERROR && ctx.halt_requested && untouched_214B(),
+          "214B with five arguments: stopped by name");
+    new_run_214B();
+    check(call_214B(&ctx, 0, 12, 3) == MON_ERROR && ctx.halt_requested && untouched_214B(),
+          "214B a 16-character name: stopped by name");
+    new_run_214B();
+    write_user_list("{ \"users\": [ ");
+    check(call_214B(&ctx, 0, 0, 3) == MON_ERROR && ctx.halt_requested && untouched_214B(),
+          "214B with a broken USERS.JSON: stopped by name");
+    mon_config_set_domain(NULL);
+}
+
 /* 70B with the text: carried out, nothing stopped, no error return, and printed `printed`
  * (a refusal is "\r\nTEXT\r\n", a deletion nothing) */
 static void expect_70B_delete(const char* text, const char* printed, const char* what) {
@@ -2295,7 +2361,6 @@ int main(void) {
     test_inbufferspace_66B_as_sintran();
     test_counts_on_stdio_pipe_M7();
     test_counts_refused_without_peek_M7();
-    test_getusername_214B_refused_M3();
     test_systeminfo_262B_as_sintran();
     test_basictime_11B_clock();
     test_nowait_307B_36B_as_sintran();
@@ -2320,6 +2385,7 @@ int main(void) {
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();
     test_guioi_217B();
+    test_gusna_214B();
 
     teardown();
 
