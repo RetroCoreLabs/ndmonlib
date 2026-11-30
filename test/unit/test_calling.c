@@ -1,5 +1,6 @@
 /*
- * test_calling.c - the generated per-CPU entries (mon_calling_gen.h) for 2B, 22B and 162B,
+ * test_calling.c - the generated per-CPU entries (mon_calling_gen.h) for 2B, 22B, 162B, 0B,
+ * 312B, 262B and the 16B errors (0B to 16B below main's list: nd-lang probe MONP7 and M16),
  * end to end: the generated fetch, the shared work part and the generated return, on a fake
  * ND-100 and on the ND-500 path (the mock memory of test_utils).
  *
@@ -279,12 +280,128 @@ static void test_no_form(void)
           "a number above 377B stops by name (the MON instruction holds 8 bits)");
 }
 
+/* 0B on the ND-100: the generated no_return form; the work part stops the program. */
+static void test_0B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 0B ExitFromProgram ==\n");
+    nd100_init(&c); c.a = 5; c.t = 6;
+    check(run_nd100(&ctx, &c, 0) == MON_SUCCESS && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "MON 0B") != NULL,
+          "ND-100 0B stops the program (no longer 'no ND-100 calling form')");
+    check(c.skip == 0 && c.a == 5 && c.t == 6, "ND-100 0B leaves the registers alone");
+
+    mock_init_ctx(&ctx); ctx.arg_count = 0; ctx.mon_number = 0;
+    check(run_nd500(&ctx) == MON_SUCCESS && ctx.halt_requested && ctx.error_flag == 0,
+          "ND-500 0B stops the program with K clear, as before");
+}
+
+/* 312B: the ND-100 answers of probe MONP7 cases 04 to 08 (SINTRAN III VSX/500 L, nd100x). */
+static void test_312B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 312B CheckMonCall ==\n");
+    static const uint16_t num[5] = {0312, 0310, 0, 0400, 0177777};
+    static const uint16_t ent[5] = {032600, 0, 032673, 0, 0};
+    for (int k = 0; k < 5; k++) {
+        nd100_init(&c); c.a = num[k]; c.t = 0; c.x = 01234;
+        check(run_nd100(&ctx, &c, 0312) == MON_SUCCESS && c.a == ent[k] && c.skip == (ent[k] != 0)
+                  && c.t == 0 && c.x == 01234,
+              ent[k] ? "ND-100 312B on a call that exists: skip, the MCTAB entry in A (MONP7 04, 06)"
+                     : "ND-100 312B on a call that is not there: P+1, 0 in A (MONP7 05, 07, 08)");
+    }
+
+    /* ND-500: the entry in the second argument, as the handler did before */
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 0321u); mock_write_word(NULL, 0x104, 0xABCDu);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 0312;
+    check(run_nd500(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x104) == 065453u,
+          "ND-500 312B for 321B writes 065453B (MCTAB[321B]) to the second argument");
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 0310u); mock_write_word(NULL, 0x104, 0xABCDu);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 0312;
+    check(run_nd500(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x104) == 0u,
+          "ND-500 312B for 310B writes 0");
+    mock_init_ctx(&ctx); ctx.arg_count = 0; ctx.mon_number = 0312;
+    check(run_nd500(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_MISSING_PARAMETER,
+          "ND-500 312B with no argument is 157B, as before");
+}
+
+/* 262B: the ND-100 answers of probe MONP7 cases 01 to 03; the ND-500 bytes of probe MC29. */
+static void test_262B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 262B GetSystemInfo ==\n");
+    static const uint16_t words[12] = {0144, 01002, 0, 0156, 02514, 0, 0, 042, 011, 020, 014, 03704};
+    static const uint16_t bad[2] = {1, 0177777};
+    for (int k = 0; k < 2; k++) {
+        for (int i = 0; i < 12; i++) nd100_mem[02000 + i] = 0123456;
+        nd100_init(&c); c.a = bad[k]; c.x = 02000;
+        int untouched = 1;
+        check(run_nd100(&ctx, &c, 0262) == MON_ERROR && c.skip == 0 && c.a == 0174 && c.x == 02000,
+              "ND-100 262B with A not 0: P+1, 174B in A (MONP7 01, 02)");
+        for (int i = 0; i < 12; i++) untouched &= (nd100_mem[02000 + i] == 0123456);
+        check(untouched, "ND-100 262B on an error leaves the buffer alone (MONP7 01, 02)");
+    }
+    for (int i = 0; i < 13; i++) nd100_mem[02000 + i] = 0123456;
+    nd100_init(&c); c.a = 0; c.x = 02000;
+    check(run_nd100(&ctx, &c, 0262) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.x == 02000,
+          "ND-100 262B A 0: skip, A 0 (MONP7 03)");
+    int same = 1;
+    for (int i = 0; i < 12; i++) same &= (nd100_mem[02000 + i] == words[i]);
+    check(same, "ND-100 262B: the 12 words SINTRAN III gave (MONP7 03)");
+    check(nd100_mem[02000 + 12] == 0123456, "ND-100 262B: nothing written after the 12 words");
+
+    /* ND-500: Number 0 writes the same bytes (test_mon_handlers checks all 24); Number 1 is 174B */
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 1u); mock_mem[0x400] = 0x23;
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x400; ctx.mon_number = 0262;
+    check(run_nd500(&ctx) == MON_ERROR && ctx.error_code == 0174 && mock_mem[0x400] == 0x23,
+          "ND-500 262B Number 1: K set, 174B, the buffer not written (inference: the ND-100 answer)");
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 0u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x400; ctx.mon_number = 0262;
+    check(run_nd500(&ctx) == MON_SUCCESS && mock_mem[0x400 + 1] == 100 && mock_mem[0x400 + 23] == 196,
+          "ND-500 262B Number 0: the bytes of MC29");
+}
+
+/* M24: 16B to a device that is no terminal. The work part gives the ND-100 codes; the generated
+ * ND-500 return maps them to 1003B (nd-lang tests/moncall M16 cases 03 to 06, both CPUs). */
+static void test_16B_errors(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 16B GetTerminalType, a device that is no terminal (M24) ==\n");
+    static const uint16_t dev[4] = {0777, 0177777, 0100, 0101};
+    static const uint16_t code[4] = {033, 033, 2, 2};
+    for (int k = 0; k < 4; k++) {
+        nd100_init(&c); c.t = dev[k]; c.a = 0555;
+        check(run_nd100(&ctx, &c, 016) == MON_ERROR && c.skip == 0 && c.a == code[k] && c.t == dev[k],
+              k < 2 ? "ND-100 16B to 777B or 177777B: P+1, 33B in A (M16 03, 06)"
+                    : "ND-100 16B to 100B or 101B: P+1, 2 in A (M16 04, 05)");
+    }
+    static const uint32_t dev5[4] = {0777u, 0100u, 0101u, 0xFFFFFFFFu};
+    static const int32_t code5[4] = {01003, 01003, 01003, 0174};
+    for (int k = 0; k < 4; k++) {
+        mock_init_ctx(&ctx);
+        mock_write_word(NULL, 0x100, dev5[k]); mock_write_word(NULL, 0x104, 0123456u);
+        ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 016;
+        check(run_nd500(&ctx) == MON_ERROR && ctx.error_flag && ctx.error_code == code5[k]
+                  && mock_read_word(NULL, 0x104) == 0123456u,
+              k < 3 ? "ND-500 16B to 777B, 100B, 101B: K set, 1003B, the type not written (M16 03 to 05)"
+                    : "ND-500 16B to -1: K set, 174B (M16 06)");
+    }
+}
+
 int main(void)
 {
     mon_init();
     test_2B();
     test_22B();
     test_162B();
+    test_0B();
+    test_312B();
+    test_262B();
+    test_16B_errors();
     test_no_form();
     return test_finish("calling");
 }

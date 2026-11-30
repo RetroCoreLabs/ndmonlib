@@ -223,6 +223,37 @@ emulation:
       note: 'MCTAB[262B] = CPUST = 063022B, worker carved in 006-S3FS.'
     - doc: nd500x/docs/HANDOFF_MON_COMPLETENESS.md
       note: 'Audit line: buffer filled, bytes 2/3 = 0, no ND-500 encoding per the oracle.'
+calling:
+  nd100:
+    measured:
+      - what: 'A 0, X the buffer: skip, A 0, the 12 words 144B 1002B 0 156B 2514B 0 0 42B 11B 20B 14B 3704B (the 24 bytes the ND-500 got in MC29). A 1 and A 177777B: P+1 with 174B in A, the buffer not written; T and X unchanged (cases 01 to 03).'
+        evidence: 'nd-lang tools/image/nd100-probes/MONP7.MAC, SINTRAN III VSX/500 L on nd100x (tools/image/lane2-nd100.sh), docs/measurements/moncalls-nd100-262b-312b-2026-11-30.md'
+    available: true
+    params:
+      - {name: Number, loc: reg, regs: [A], kind: int16, source: {doc: manual, page: 285, example: mac, note: 'SAA 0'}}
+      - {name: Buffer, loc: reg_addr, regs: [X], kind: buffer, bytes: 24, io: O, when: success, source: {doc: manual, page: 285, example: mac, note: 'LDX (BUFF, a 12-word buffer; written as 12 words, left byte first (measured, MONP7 case 03)'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, page: 285, example: mac, note: 'JMP ERROR straight after MON 262; measured, MONP7'}
+  nd500:
+    measured:
+      - what: 'Number 0: the 24 bytes 0 100 2 2 0 0 0 110 5 76 0 0 0 0 0 34 0 9 0 16 0 12 7 196, no error return.'
+        evidence: 'nd-lang probe MC29, docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4'
+    available: true
+    min_args: 2
+    params:
+      - {name: Number, index: 0, pass: address, kind: int32}
+      - {name: Buffer, index: 1, pass: address, kind: buffer, bytes: 24, io: O, when: success, note: 'written byte by byte from the address of the argument'}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 285, example: assembly_500, note: 'CALLG GetSystemInfo, 2, Number, Buff; IF K GO ERROR'}
+    handler_check:
+      ndmonlib: src/handlers/mon_262B_GetSystemInfo.c
+      agrees: false
+      checked: '2026-11-30'
+      note: The handler ignored Number; the ND-100 gave 174B for Number 1 and 177777B (MONP7). The work part now gives 174B for a Number other than 0 on both CPUs. On the ND-500 that is an inference (the same CPUST worker answers both CPUs); a Number other than 0 was not measured from an ND-500 program.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -248,3 +279,9 @@ changes:
     new:
     - notes[0] -> emulation.observed_calls, emulation.discrepancies, emulation.unverified
     why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block. ND-100 from the manual's MAC example (A Number, X the buffer, JMP ERROR after the MON),
+      measured by probe MONP7; ND-500 from the manual's assembly_500 example, the handler and probe MC29.
+    why: nd-lang docs/plan-monitor-calls.md M6 - BACKUP-SERV-I05 stops at 262B in nd100x shell mode

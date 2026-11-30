@@ -218,7 +218,12 @@ calling:
       - {name: DeviceNumber, index: 0, pass: address, kind: int32}
       - {name: TerminalType, index: 1, pass: address, kind: int32, io: O, when: success}
     result: []
-    return: {form: k_flag, error_reg: W1}
+    return:
+      form: k_flag
+      error_reg: W1
+      error_map:
+        - {work: '33', code: '1003', source: {doc: measured, note: 'nd-lang tests/moncall M16 case 03: device 777B, 33B No such logical unit from an ND-100 program, 1003B from an ND-500 program'}}
+        - {work: '2', code: '1003', source: {doc: measured, note: 'nd-lang tests/moncall M16 cases 04 and 05: devices 100B and 101B, 2 Bad file number from an ND-100 program, 1003B from an ND-500 program'}}
     source: {doc: manual, page: 291, example: assembly_500, note: 'CALLG GetTerminalType, 2, DeviceNumber, TerminalType; IF K GO ERROR'}
     handler_check:
       ndmonlib: src/handlers/mon_16B_GetTerminalType.c
@@ -246,4 +251,12 @@ changes:
     new: '{name: TerminalType, index: 1, pass: address, kind: int32, io: O, when: success}'
     why: The measured answer (calling.nd500.measured, M16 cases 03 to 06) is that the type argument is not
       written on an error; the generator writes it on success only with when success. Needed to generate
-      the 16B entries (ndmonlib handler moved to a work part).
+      the 16B entries (ndmonlib handler moved to a work part). Made in ndmonlib's copy first; written here
+      so the two copies are equal again.
+  - date: '2026-11-30'
+    field: calling.nd500.return
+    old: '{form: k_flag, error_reg: W1}'
+    new: 'form k_flag, error_reg W1, error_map 33B -> 1003B and 2 -> 1003B'
+    why: ndmonlib BUGS.md M24. The ND-100 program got 33B (no such logical unit, 777B and 177777B) and 2
+      (bad file number, 100B and 101B) where the ND-500 program got 1003B for the same devices (M16). The
+      work part now gives the ND-100 codes, and the ND-500 return maps them to 1003B.

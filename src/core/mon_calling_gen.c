@@ -2,15 +2,21 @@
 #include "mon_calling_gen.h"
 
 MonNd100Entry const mon_nd100_calls[MON_ND100_CALLS] = {
+    [00] = mon_nd100_0B,
     [02] = mon_nd100_2B,
     [016] = mon_nd100_16B,
     [022] = mon_nd100_22B,
     [0162] = mon_nd100_162B,
+    [0262] = mon_nd100_262B,
+    [0312] = mon_nd100_312B,
 };
 
 MonNd500Entry const mon_nd500_calls[MON_ND500_CALLS] = {
+    [00] = mon_nd500_0B,
     [02] = mon_nd500_2B,
     [016] = mon_nd500_16B,
     [022] = mon_nd500_22B,
     [0162] = mon_nd500_162B,
+    [0262] = mon_nd500_262B,
+    [0312] = mon_nd500_312B,
 };

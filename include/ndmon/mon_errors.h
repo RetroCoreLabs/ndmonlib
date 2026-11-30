@@ -28,6 +28,9 @@
 
 /* --- Devices ------------------------------------------------------------ */
 #define MON_ERR_NO_SUCH_DEVICE_NAME   24    /* 030B No such device name */
+#define MON_ERR_NO_SUCH_LOGICAL_UNIT  27    /* 033B No such logical unit; 16B to device 777B and
+                                             * 177777B from an ND-100 program gave it (nd-lang
+                                             * tests/moncall M16, ndmonlib BUGS.md M24) */
 #define MON_ERR_DEVICE_ALREADY_RESERVED 133 /* 205B Device already reserved */
 
 /* --- File names / versions --------------------------------------------- */

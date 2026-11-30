@@ -245,3 +245,39 @@ emulation:
       note: 'MCTAB[312B] = MOINF = 032600B; MOINF lives in 026-S3IMPIT, not 003-S3CP.'
     - doc: nd500x/docs/MON_CSHARP_SYNC_HANDOFF.md
       note: 'Line 63: "For 321B UEADM, return MCTAB[321B] = octal 065453 (carve-verified)."'
+calling:
+  nd100:
+    measured:
+      - what: 'A 312B skipped with 032600B in A, A 0 skipped with 032673B, A 310B, 400B and 177777B returned to P+1 with 0 in A; T and X unchanged (cases 04 to 08).'
+        evidence: 'nd-lang tools/image/nd100-probes/MONP7.MAC, SINTRAN III VSX/500 L on nd100x (tools/image/lane2-nd100.sh), docs/measurements/moncalls-nd100-262b-312b-2026-11-30.md'
+    available: true
+    params:
+      - {name: MonCallNumber, loc: reg, regs: [A], kind: int16, source: {doc: carve, note: 'MOINF 032600B IRR 10 DA reads the caller A (312B-CheckMonCall.pseudo.c); manual page 109 mac LDA MONNO'}}
+    result:
+      - {name: MonCallEntry, reg: A}
+    return:
+      form: skip_on_nonzero
+      result: MonCallEntry
+      source: {doc: carve, note: '032610B IRW 10 DA writes the entry (or 0) to the caller A; 032611B JAZ; 032612B-032614B add 1 to the caller P only when the entry is not 0 (312B-CheckMonCall.pseudo.c). Manual page 109 mac: return = not implemented, skip return = implemented'}
+  nd500:
+    available: true
+    min_args: 1
+    params:
+      - {name: MonCallNumber, index: 0, pass: address, kind: int32}
+      - {name: MonCallEntry, index: 1, pass: address, kind: int32, io: O, optional: true}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 109, example: assembly_500, note: 'CALLG CheckMonCall, 2, MonCallNumber, MonCallEntry'}
+    handler_check:
+      ndmonlib: src/handlers/mon_312B_CheckMonCall.c
+      agrees: true
+      checked: '2026-11-30'
+      note: Fewer than 1 argument is 157B; the entry MCTAB[n] (0 at 400B and above) is written to the second argument whenever it is passed; the call does not fail otherwise. Not measured on the ND-500.
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block. ND-100 from the carved MOINF worker (A in, A out, skip when the entry is not 0) and
+      probe MONP7; ND-500 from the manual's assembly_500 example and the ndmonlib handler.
+    why: nd-lang docs/plan-monitor-calls.md M6 - four real ND-100 programs stop at 312B in nd100x shell mode

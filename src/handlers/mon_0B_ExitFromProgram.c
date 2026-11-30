@@ -12,9 +12,19 @@
 
 #include "mon.h"
 #include "mon_log.h"
+#include "mon_calling_gen.h"
 #include "mon_file_table.h"
 
+/* The ND-500 entry the registry calls: the generated fetch and return (no parameters, K as the
+ * work part sets it). The ND-100 entry (MON 0, does not come back) is mon_nd100_0B. Both are
+ * generated from the calling: block of 0B_ExitFromProgram.yaml. */
 MonResult mon_0B_ExitFromProgram(MonContext* ctx) {
+    return mon_nd500_0B(ctx);
+}
+
+/* The work part, the same for both CPUs. */
+MonResult mon_work_0B_ExitFromProgram(MonContext* ctx, MonArgs_0B* a) {
+    (void)a;
     mon_log(MON_LOG_INFO, MON_ID_0B ": IN: (none)");
 
     /* "Background programs close all files not set permanently open" (see

@@ -16,6 +16,7 @@
 
 #include "mon.h"
 #include "mon_log.h"
+#include "mon_calling_gen.h"
 #include "mon_errors.h"
 
 /*
@@ -67,43 +68,31 @@ static const uint16_t MCTAB_L07[256] = {
     /* 370B */ 0x0000, 0x0000, 0x0000, 0x4EDF, 0x8F1C, 0x8F1E, 0x34E0, 0x34E7,
 };
 
+/* The ND-500 entry the registry calls: the generated fetch (fewer than 1 argument is 157B), the
+ * work below, the generated return (the entry written to the second argument when there is one).
+ * The ND-100 entry (A = the call number; A = the entry, the skip return only when it is not 0,
+ * as the carved MOINF worker does) is mon_nd100_312B. Both are generated from the calling: block
+ * of 312B_CheckMonCall.yaml. */
 MonResult mon_312B_CheckMonCall(MonContext* ctx) {
-    /* Defensive check for argument count */
-    if (ctx->arg_count < 1) {
-        mon_log(MON_LOG_WARN, MON_ID_312B ": Missing parameters (need 1, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+    return mon_nd500_312B(ctx);
+}
 
-    /* Read MON call number to check */
-    uint32_t mon_number = mon_read_param_word(ctx, 0);
-
-    MON_LOG_IN_WORD(ctx, 0, "MonCallNumber");
-
+/* The work part, the same for both CPUs. */
+MonResult mon_work_312B_CheckMonCall(MonContext* ctx, MonArgs_312B* a) {
+    const uint32_t mon_number = a->MonCallNumber;
     mon_log(MON_LOG_DEBUG, MON_ID_312B ": IN: MonCallNumber=%oB", mon_number);
 
-    /* MOINF is a capability probe: it returns the call's real dispatch entry,
-     * MCTAB[N], or 0 if the call is not generated into THIS SINTRAN system. We ARE
-     * emulating an L07 VSX-500 system, so we report exactly what that system's
-     * carved MCTAB holds - no fabricated value, no dependence on which handlers
-     * this emulator happens to implement. 0 = not present; non-zero = present and
-     * the 16-bit entry address (which NC dereferences for some calls, e.g. 321B).
-     *
-     * NOTE (ND-100 vs ND-500 form): the ND-100 MAC ABI signals presence via the
-     * skip-return convention; the ND-500 CALLG two-parameter form NC uses writes
-     * the entry into the second parameter (0 = not implemented). We follow the
-     * ND-500 form and write MCTAB[N] into arg[1]. */
-    uint32_t entry = (mon_number < 256) ? MCTAB_L07[mon_number] : 0;
+    /* MOINF is a capability probe: it returns the call's real dispatch entry, MCTAB[N], or 0 if
+     * the call is not generated into THIS SINTRAN system; 400B and above give 0 (the bound of the
+     * carved worker, 032601B-032603B). We ARE emulating an L07 VSX-500 system, so we report
+     * exactly what that system's carved MCTAB holds - no fabricated value, no dependence on which
+     * handlers this emulator happens to implement. NC dereferences the entry for some calls
+     * (e.g. 321B). The ND-100 answers were measured (nd-lang probe MONP7 cases 04 to 08: 312B
+     * gave 032600B, 0B 032673B, 310B, 400B and 177777B 0). */
+    a->MonCallEntry = (mon_number < 256u) ? MCTAB_L07[mon_number] : 0u;
 
-    if (ctx->arg_count >= 2) {
-        mon_write_param_word(ctx, 1, entry);
-        MON_LOG_OUT_WORD(ctx, 1, "MonCallEntry");
-    }
-
-    if (entry != 0) {
-        mon_log(MON_LOG_DEBUG, MON_ID_312B ": OUT: MON %oB present (MCTAB=0%oB)",
-                mon_number, entry);
+    if (a->MonCallEntry != 0u) {
+        mon_log(MON_LOG_DEBUG, MON_ID_312B ": OUT: MON %oB present (MCTAB=0%oB)", mon_number, a->MonCallEntry);
     } else {
         mon_log(MON_LOG_DEBUG, MON_ID_312B ": OUT: MON %oB not present (MCTAB=0)", mon_number);
     }

@@ -8,6 +8,55 @@
 #include "mon_errors.h"
 #include "mon_calling.h"
 
+/* ---- MON 0B ExitFromProgram (metadata/calls/0B_ExitFromProgram.yaml) ------------------------------------------- */
+typedef struct MonArgs_0B {
+    uint32_t no_parameters;  /* the call has none; C has no empty struct */
+} MonArgs_0B;
+MonResult mon_work_0B_ExitFromProgram(MonContext *ctx, MonArgs_0B *a);
+
+static inline int mon_fetch_nd100_0B(MonNd100 *c, MonArgs_0B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_0B(MonContext *ctx, MonNd100 *c, const MonArgs_0B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* does not return: the work part stops the program */
+}
+static inline MonResult mon_nd100_0B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_0B a;
+    a.no_parameters = 0;
+    (void)mon_fetch_nd100_0B(c, &a);
+    const MonResult r = mon_work_0B_ExitFromProgram(ctx, &a);
+    mon_return_nd100_0B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_0B(MonContext *ctx, MonArgs_0B *a)
+{
+    (void)ctx; (void)a;
+    return 0;
+}
+static inline void mon_return_nd500_0B(MonContext *ctx, const MonArgs_0B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_0B(MonContext *ctx)
+{
+    MonArgs_0B a;
+    a.no_parameters = 0;
+    const int e = mon_fetch_nd500_0B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_0B_ExitFromProgram(ctx, &a);
+    mon_return_nd500_0B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 2B OutByte (metadata/calls/2B_OutByte.yaml) --------------------------------------------------- */
 typedef struct MonArgs_2B {
     uint32_t DeviceNumber;
@@ -117,6 +166,13 @@ static inline void mon_return_nd500_16B(MonContext *ctx, const MonArgs_16B *a, M
     (void)ctx; (void)a; (void)r;
     /* K and the error code are set by mon_set_error / mon_set_success in the work part */
     if (r == MON_SUCCESS && ctx->arg_count > 1u) ctx->write_word(ctx->cpu, ctx->arg_addresses[1], a->TerminalType);
+    if (r != MON_SUCCESS) {
+        switch (ctx->error_code) {
+        case 033: mon_set_error(ctx, 01003); break;   /* 33B -> 1003B */
+        case 02: mon_set_error(ctx, 01003); break;   /* 2B -> 1003B */
+        default: break;
+        }
+    }
 }
 static inline MonResult mon_nd500_16B(MonContext *ctx)
 {
@@ -312,6 +368,129 @@ static inline MonResult mon_nd500_162B(MonContext *ctx)
     }
     const MonResult r = mon_work_162B_OutString(ctx, &a);
     mon_return_nd500_162B(ctx, &a, r);
+    return r;
+}
+
+/* ---- MON 262B GetSystemInfo (metadata/calls/262B_GetSystemInfo.yaml) ------------------------------------------- */
+typedef struct MonArgs_262B {
+    uint32_t Number;
+    uint8_t  Buffer[24];
+    uint32_t Buffer_len;
+} MonArgs_262B;
+MonResult mon_work_262B_GetSystemInfo(MonContext *ctx, MonArgs_262B *a);
+
+static inline int mon_fetch_nd100_262B(MonNd100 *c, MonArgs_262B *a)
+{
+    a->Number = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_262B(MonContext *ctx, MonNd100 *c, const MonArgs_262B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        for (uint32_t k = 0; k + 1u < a->Buffer_len; k += 2u)   /* Buffer: words at X, left byte first */
+            c->write_word(c->cpu, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->Buffer[k] << 8) | a->Buffer[k + 1u]));
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_262B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_262B a;
+    a.Number = 0;
+    a.Buffer_len = 0;
+    (void)mon_fetch_nd100_262B(c, &a);
+    const MonResult r = mon_work_262B_GetSystemInfo(ctx, &a);
+    mon_return_nd100_262B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_262B(MonContext *ctx, MonArgs_262B *a)
+{
+    if (ctx->arg_count < 2u) {
+        mon_log(MON_LOG_WARN, "MON 262B: missing parameters (need 2, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->Number = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_262B(MonContext *ctx, const MonArgs_262B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 1u)   /* Buffer: bytes from the address of the argument */
+        for (uint32_t k = 0; k < a->Buffer_len; k++) ctx->write_byte(ctx->cpu, ctx->arg_addresses[1] + k, a->Buffer[k]);
+}
+static inline MonResult mon_nd500_262B(MonContext *ctx)
+{
+    MonArgs_262B a;
+    a.Number = 0;
+    a.Buffer_len = 0;
+    const int e = mon_fetch_nd500_262B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_262B_GetSystemInfo(ctx, &a);
+    mon_return_nd500_262B(ctx, &a, r);
+    return r;
+}
+
+/* ---- MON 312B CheckMonCall (metadata/calls/312B_CheckMonCall.yaml) -------------------------------------------- */
+typedef struct MonArgs_312B {
+    uint32_t MonCallNumber;
+    uint32_t MonCallEntry;
+} MonArgs_312B;
+MonResult mon_work_312B_CheckMonCall(MonContext *ctx, MonArgs_312B *a);
+
+static inline int mon_fetch_nd100_312B(MonNd100 *c, MonArgs_312B *a)
+{
+    a->MonCallNumber = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_312B(MonContext *ctx, MonNd100 *c, const MonArgs_312B *a, MonResult r)
+{
+    (void)ctx; (void)r;
+    c->a = (uint16_t)a->MonCallEntry;  /* MonCallEntry, whatever the answer */
+    c->skip = (c->a != 0u);     /* the skip return only when it is not 0 */
+}
+static inline MonResult mon_nd100_312B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_312B a;
+    a.MonCallNumber = 0;
+    a.MonCallEntry = 0;
+    (void)mon_fetch_nd100_312B(c, &a);
+    const MonResult r = mon_work_312B_CheckMonCall(ctx, &a);
+    mon_return_nd100_312B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_312B(MonContext *ctx, MonArgs_312B *a)
+{
+    if (ctx->arg_count < 1u) {
+        mon_log(MON_LOG_WARN, "MON 312B: missing parameters (need 1, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->MonCallNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_312B(MonContext *ctx, const MonArgs_312B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (ctx->arg_count > 1u) ctx->write_word(ctx->cpu, ctx->arg_addresses[1], a->MonCallEntry);
+}
+static inline MonResult mon_nd500_312B(MonContext *ctx)
+{
+    MonArgs_312B a;
+    a.MonCallNumber = 0;
+    a.MonCallEntry = 0;
+    const int e = mon_fetch_nd500_312B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_312B_CheckMonCall(ctx, &a);
+    mon_return_nd500_312B(ctx, &a, r);
     return r;
 }
 

@@ -14,13 +14,20 @@ Only the forms below are known to the generator; anything else in a calling bloc
 with the file and the field named, so a form is never guessed:
   nd100 params: loc reg (kind int16), loc reg_bytes (kind bytes, regs in byte order),
                 loc list (kind int16, or kind text with count: and bytes:)
+  nd100 params: loc reg_addr, kind buffer, io O, when success (an output buffer at the word
+                address in one register, written as words, left byte first, on success)
   nd100 return: form skip_on_ok (error_reg A; result: registers written on success only)
+                or form skip_on_nonzero (result: names one result, put in its register whatever
+                the answer; the call skips when it is not 0)
+                or form no_return (the call does not come back; no parameters, no results)
                 or form none (status_reg A, from result:;
                 error_status: the octal value status_reg gets when the call fails, measured)
   nd500 params: pass address with kind int32, descriptor (bytes:), text_descriptor_or_raw
                 (count:, bytes:); optional: true and io: O for a written parameter
                 (when: success - written only when the call succeeds)
-  nd500 return: form k_flag; result reg W1 when: success
+  nd500 params: kind buffer with io O (bytes:, written byte by byte from the argument's address)
+  nd500 return: form k_flag; result reg W1 when: success; error_map (a code of the work part that
+                this CPU gets as another code, both octal)
 A calling block is generated only when src/handlers defines the call's work function
 mon_work_<n>B_<Name>; the others are listed and skipped (their handlers have not moved yet).
 The rules for the block: NDInsight Developer/MON/calls/SCHEMA-EMULATION-BLOCK.md.
@@ -77,7 +84,7 @@ def field_decls(call):
             kind = p["kind"]
             if kind in ("int16", "int32"):
                 add(p["name"], f"uint32_t {p['name']};")
-            elif kind in ("bytes", "descriptor", "text", "text_descriptor_or_raw"):
+            elif kind in ("bytes", "descriptor", "text", "text_descriptor_or_raw", "buffer"):
                 need("bytes" in p, call["where"], f"{cpu} {p['name']}: kind {kind} needs bytes:")
                 add(p["name"], f"uint8_t  {p['name']}[{int(p['bytes'])}];\n    uint32_t {p['name']}_len;")
             else:
@@ -85,13 +92,16 @@ def field_decls(call):
         for r in part.get("result", []) or []:
             if r["name"] not in fields:
                 add(r["name"], f"uint32_t {r['name']};")
+    if not order:
+        # a call with no parameters and no results on either CPU (0B): C has no empty struct
+        return ["uint32_t no_parameters;  /* the call has none; C has no empty struct */"]
     return [fields[n] for n in order]
 
 
 def gen_fetch_nd100(call, S):
     part = call["calling"]["nd100"]
     w = call["where"]
-    lines = []
+    lines = [] if part["params"] else ["    (void)c; (void)a;"]
     list_reg = part.get("list_reg")
     if list_reg:
         need(list_reg in REGS, w, f"nd100 list_reg {list_reg}")
@@ -112,6 +122,9 @@ def gen_fetch_nd100(call, S):
             lines.append(f"    a->{n} = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u)));")
         elif loc == "list" and kind == "text":
             pass  # after the count, below
+        elif loc == "reg_addr" and kind == "buffer" and p.get("io") == "O":
+            need(len(p["regs"]) == 1, w, f"nd100 {n}: reg_addr takes one register")
+            # an output buffer: written by the return
         else:
             raise GenError(f"{w}: nd100 {n}: loc {loc} with kind {kind} is not known to the generator")
     for p in part["params"]:
@@ -136,10 +149,40 @@ def gen_fetch_nd100(call, S):
     return lines
 
 
+def nd100_out_buffers(part, w):
+    """Output buffers at a word address in a register (loc reg_addr, kind buffer, io O, when
+    success): the bytes of the struct go out as words, left byte first."""
+    out = []
+    for p in part["params"]:
+        if p["loc"] != "reg_addr":
+            continue
+        need(p.get("when") == "success", w, f"nd100 {p['name']}: an output buffer needs when: success")
+        n, r = p["name"], REGS[p["regs"][0]]
+        out += [
+            f"        for (uint32_t k = 0; k + 1u < a->{n}_len; k += 2u)   /* {n}: words at {p['regs'][0]}, left byte first */",
+            f"            c->write_word(c->cpu, (uint16_t)(c->{r} + (k >> 1)), (uint16_t)((a->{n}[k] << 8) | a->{n}[k + 1u]));",
+        ]
+    return out
+
+
 def gen_return_nd100(call):
     part = call["calling"]["nd100"]
     ret = part["return"]
     w = call["where"]
+    if ret["form"] == "no_return":
+        # the call does not come back (0B): the work part asks the front end to stop the program
+        need(not part["params"] and not part.get("result"), w, "nd100 no_return with parameters or results")
+        return ["    (void)ctx; (void)a; (void)r;",
+                "    c->skip = 0;                           /* does not return: the work part stops the program */"]
+    if ret["form"] == "skip_on_nonzero":
+        # one result in its register, success or not; the skip says whether it is not 0 (312B)
+        res = [x for x in (part.get("result") or []) if x["name"] == ret.get("result")]
+        need(len(res) == 1 and res[0].get("reg") in REGS, w,
+             "nd100 skip_on_nonzero: result: must name one result with a register")
+        n, rr = res[0]["name"], REGS[res[0]["reg"]]
+        return ["    (void)ctx; (void)r;",
+                f"    c->{rr} = (uint16_t)a->{n};  /* {n}, whatever the answer */",
+                f"    c->skip = (c->{rr} != 0u);     /* the skip return only when it is not 0 */"]
     if ret["form"] == "skip_on_ok":
         need(ret.get("error_reg") in REGS, w, "nd100 return skip_on_ok needs error_reg")
         r = REGS[ret["error_reg"]]
@@ -149,6 +192,7 @@ def gen_return_nd100(call):
         for res in part.get("result") or []:
             need(res.get("reg") in REGS, w, f"nd100 skip_on_ok result {res}: reg must be one of {list(REGS)}")
             sets.append(f"        c->{REGS[res['reg']]} = (uint16_t)a->{res['name']};  /* {res['name']} */")
+        sets += nd100_out_buffers(part, w)
         return ([] if sets else ["    (void)a;"]) + [
             "    if (r == MON_SUCCESS) {",
             "        c->skip = 1;                       /* success: P+2 */",
@@ -185,12 +229,14 @@ def gen_return_nd100(call):
 def gen_fetch_nd500(call):
     part = call["calling"]["nd500"]
     w = call["where"]
-    lines = [
+    lines = [] if int(part["min_args"]) == 0 else [
         f"    if (ctx->arg_count < {int(part['min_args'])}u) {{",
         f"        mon_log(MON_LOG_WARN, \"MON {call['octal']}: missing parameters (need {int(part['min_args'])}, got %u)\", ctx->arg_count);",
         "        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */",
         "    }",
     ]
+    if not part["params"]:
+        lines.append("    (void)ctx; (void)a;")
     for p in part["params"]:
         n, kind, i = p["name"], p["kind"], int(p["index"])
         need(p["pass"] == "address", w, f"nd500 {n}: pass {p['pass']} is not known to the generator")
@@ -264,10 +310,26 @@ def gen_return_nd500(call):
             i = int(p["index"])
             need(p.get("when") in (None, "success"), w, f"nd500 {p['name']}: when {p.get('when')}")
             ok = "r == MON_SUCCESS && " if p.get("when") == "success" else ""
-            lines.append(f"    if ({ok}ctx->arg_count > {i}u) ctx->write_word(ctx->cpu, ctx->arg_addresses[{i}], a->{p['name']});")
+            if p["kind"] == "int32":
+                lines.append(f"    if ({ok}ctx->arg_count > {i}u) ctx->write_word(ctx->cpu, ctx->arg_addresses[{i}], a->{p['name']});")
+            elif p["kind"] == "buffer":
+                lines += [f"    if ({ok}ctx->arg_count > {i}u)   /* {p['name']}: bytes from the address of the argument */",
+                          f"        for (uint32_t k = 0; k < a->{p['name']}_len; k++) ctx->write_byte(ctx->cpu, ctx->arg_addresses[{i}] + k, a->{p['name']}[k]);"]
+            else:
+                raise GenError(f"{w}: nd500 {p['name']}: io O with kind {p['kind']} is not known to the generator")
     for res in part.get("result") or []:
         need(res["reg"] == "W1" and res.get("when") == "success", w, f"nd500 result {res}")
         lines.append(f"    if (r == MON_SUCCESS && ctx->set_i1) ctx->set_i1(ctx->cpu, a->{res['name']});")
+    emap = part["return"].get("error_map") or []
+    if emap:
+        # error_map: a code of the work part that this CPU gets as another code (measured, cited
+        # in the YAML). A switch on constants; nothing is searched at run time.
+        lines += ["    if (r != MON_SUCCESS) {", "        switch (ctx->error_code) {"]
+        for e in emap:
+            need(re.fullmatch(r"[0-7]+", str(e["work"])) and re.fullmatch(r"[0-7]+", str(e["code"])), w,
+                 f"nd500 error_map {e}")
+            lines.append(f"        case 0{e['work']}: mon_set_error(ctx, 0{e['code']}); break;   /* {e['work']}B -> {e['code']}B */")
+        lines += ["        default: break;", "        }", "    }"]
     return lines
 
 

@@ -15,6 +15,7 @@
 #include "mon_errors.h"
 #include "mon_terminal_state.h"
 #include "mon_terminal_types.h"
+#include "mon_file_table.h"
 #include "mon_calling_gen.h"
 
 /* Terminal type is SINTRAN STATE, not a constant.
@@ -60,21 +61,31 @@ MonResult mon_work_16B_GetTerminalType(MonContext* ctx, MonArgs_16B* a) {
      * tests/moncall M16, BUGS.md M15): devices 1 and 0 gave the type of the own terminal;
      * 777B, 100B (the scratch file) and 101B gave 1003B Error in monitor call, -1
      * (37777777777B) 174B Illegal parameter, the type argument not written. From an
-     * ND-100 program 777B and 177777B gave 33B and 100B, 101B gave 2 (that path is not
-     * wired to this work part yet). Only devices 0 and 1 are terminals here; another
-     * terminal number (no such terminal on this host) is not measured and is taken as
-     * no terminal - an inference from 777B, 100B and 101B.
-     * The ND-100 error answers (33B for 777B and 177777B, 2 for 100B and 101B) are NOT given:
-     * this work part does not know which CPU called, so the ND-100 gets the ND-500 codes
-     * (BUGS.md M24). */
+     * ND-100 program 777B and 177777B gave 33B No such logical unit, 100B and 101B gave 2
+     * Bad file number. Only devices 0 and 1 are terminals here; another terminal number
+     * (no such terminal on this host) is not measured and is taken as no terminal - an
+     * inference from 777B, 100B and 101B.
+     *
+     * This work part gives the codes the ND-100 program got (33B, 2). The ND-500 program got
+     * 1003B for the same devices: the generated ND-500 return maps 33B and 2 to 1003B, from
+     * the error_map of the YAML calling block (BUGS.md M24). The work part does not know which
+     * CPU called and does not need to.
+     * Which numbers are file numbers: 100B to 177B (FILE_NUMBER_MIN..FILE_NUMBER_MAX, the
+     * file table's range). Only 100B and 101B are measured; 102B to 177B giving 2 as well is
+     * an inference from that range. */
     if (device_no > 0177777u) {
         mon_log(MON_LOG_WARN, MON_ID_16B ": device %o above 177777B", device_no);
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B */
         return MON_ERROR;
     }
+    if (device_no >= FILE_NUMBER_MIN && device_no <= FILE_NUMBER_MAX) {
+        mon_log(MON_LOG_WARN, MON_ID_16B ": device %o is a file number, no terminal", device_no);
+        mon_set_error(ctx, MON_ERR_BAD_FILE_NUMBER);  /* 2; the ND-500 return makes it 1003B */
+        return MON_ERROR;
+    }
     if (device_no != 0 && device_no != 1) {
         mon_log(MON_LOG_WARN, MON_ID_16B ": device %o is no terminal", device_no);
-        mon_set_error(ctx, MON_ERR_ND500_MON_CALL_ERROR);  /* 1003B */
+        mon_set_error(ctx, MON_ERR_NO_SUCH_LOGICAL_UNIT);  /* 33B; the ND-500 return makes it 1003B */
         return MON_ERROR;
     }
     device_no = 1;  /* device 0 is the own terminal too (ND-860228.2 EN p505 notes) */

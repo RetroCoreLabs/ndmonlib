@@ -476,7 +476,7 @@ Still open:
 Tests: `test_m23_50B_221B_as_sintran`. The YAML of 50B and 221B (emulation and calling.measured,
 logged under changes:) from NDInsight.
 
-## M24 - 16B on the ND-100: the error codes for a device that is no terminal (open, 2026-11-30)
+## M24 - 16B on the ND-100: the error codes for a device that is no terminal (fixed 2026-11-30, one part open)
 
 16B GetTerminalType has an ND-100 entry since 2026-11-30 (mon_nd100_16B, generated from the
 calling block; the handler moved to the work part mon_work_16B_GetTerminalType). On devices 0
@@ -486,6 +486,16 @@ in A. SINTRAN III VSX/500 L gave an ND-100 program 33B for 777B and 177777B, and
 101B (nd-lang tests/moncall/golden/nd100/M16.out cases 03 to 06). The work part does not know
 which CPU called, so it cannot give both. Open: the work part needs the calling CPU, or the
 calling block a per-CPU error map; then the M16 ND-100 cases 03 to 06 are equal.
+
+Fixed 2026-11-30 with a per-CPU error map in the generated return (nd-lang
+docs/design-nd100-monitor-frontend.md section 4.2: the difference between the CPUs is data in the
+calling block, not a branch in the handler). The work part gives the codes the ND-100 program got:
+33B No such logical unit (777B, 177777B, any number that is no terminal and no file number), 2 Bad
+file number (100B to 177B, the file numbers; 102B to 177B not measured, an inference from that
+range), 174B above 177777B. 16B_GetTerminalType.yaml has calling.nd500.return.error_map 33B ->
+1003B and 2 -> 1003B, cited to M16; tools/gen_mon_calling.py turns it into a switch on constants in
+mon_return_nd500_16B, so the ND-500 answers are as before (1003B, 174B for -1). No lookup at run time.
+Test test_calling (test_16B_errors), both CPUs.
 
 Also open there: with no type set, SINTRAN III gave A 0 (cases 01, 02); ndmonlib gives the
 startup default (mon_terminal_type_default, 6 unless NDMON_TERMINAL_TYPE or ND500X_TERMINAL_TYPE
