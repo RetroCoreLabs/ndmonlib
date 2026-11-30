@@ -67,6 +67,10 @@
 /* --- Parameters --------------------------------------------------------- */
 #define MON_ERR_MISSING_PARAMETER    111    /* 157B Missing parameter */
 #define MON_ERR_ILLEGAL_PARAMETER    124    /* 174B Illegal parameter */
+#define MON_ERR_ILLEGAL_DEVICE_TYPE  160    /* 240B Illegal device type; 22B to device 777B,
+                                             * 100B and 101B gave it on both CPUs (nd-lang
+                                             * probes MONP1, MONP2, MONP4, MC47, MC48;
+                                             * ndmonlib BUGS.md M10) */
 #define MON_ERR_ODD_BYTECOUNT        517    /* 1005B ODD BYTECOUNT (ND-60.136.04A ND-500 Loader
                                              * Monitor, its error table); 144B function 0 with
                                              * an odd byte count gave it (probe MC34) */

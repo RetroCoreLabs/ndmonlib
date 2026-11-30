@@ -146,12 +146,15 @@ emulation:
   return_contract:
     success: 'K flag cleared; 0 to 8 bytes written.'
     errors:
-      - code: 124
-        octal: 174B
-        meaning: 'Illegal parameter (a file number was passed - the manual says file numbers are illegal)'
-      - code: 24
-        octal: 030B
-        meaning: 'No such device name (not a character device or terminal)'
+      - code: 160
+        octal: 240B
+        meaning: >-
+          Illegal device type: a file number (100B, the open scratch file, and 101B, not open, measured)
+          and a number that is no character device or terminal (777B measured). Measured under SINTRAN
+          III VSX/500 L on nd100x, from an ND-100 program (nd-lang probes MONP1 test 5, MONP2 test 0,
+          MONP4 test 0) and from a PLANC-500 program on the ND-5000 (probes MC47 tests 3 and 4, MC48
+          test 4); nothing printed.
+          nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md.
       - code: 111
         octal: 157B
         meaning: 'Missing parameter (fewer than 2 CALLG args)'
@@ -167,20 +170,20 @@ emulation:
     - claim: >-
         File numbers are rejected, per the manual's "Only for terminals, TADs,
         internal devices, and synchronous modems. File numbers are illegal."
-      evidence: 'is_mass_storage_file(device_no) -> error 124 (174B), before any output.'
+      evidence: >-
+        is_mass_storage_file(device_no) -> error 160 (240B), before any output; the code measured
+        under SINTRAN III for file number 100B on both CPUs (nd-lang probes MONP2 test 0, MC47 test 4,
+        docs/measurements/moncalls-m10b-errors-2026-11-30.md).
 
   unverified:
     - >-
       No traced ND program (NC, CAT-500, ND linker) issues 22B; they use 504B DVOUTS /
       162B OUTST. The only measured callers are the nd-lang probes MC22 and MC24 above.
     - >-
-      Error 124 (174B Illegal parameter) for the file-number case is a CHOICE, not a
-      read value - the manual says file numbers are illegal but does not give the
-      code it returns.
-    - >-
       TADs, internal devices and synchronous modems (the other device classes the
-      manual permits) are not modelled at all; nd500x accepts only character
-      devices and terminals and returns 24 (030B) for everything else.
+      manual permits) are not modelled at all; ndmonlib accepts only character
+      devices and terminals and returns 160 (240B) for everything else (measured
+      for 777B only).
 
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
@@ -214,6 +217,8 @@ calling:
         evidence: nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 test 9)
       - what: Device 777B gave no skip and 240B in A, which SINTRAN's 64B text calls ILLEGAL DEVICE TYPE.
         evidence: nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 test 5)
+      - what: Device 100B (the scratch file) and 101B (no file open) gave no skip and 240B in A, nothing printed.
+        evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probes MONP2 test 0, MONP4 test 0)
   nd500:
     available: true
     min_args: 2
@@ -226,6 +231,9 @@ calling:
     measured:
       - what: OutData is the address of a [count][address] descriptor; min(count, 8) bytes are written.
         evidence: nd-lang docs/measurements/moncalls-lane2-2026-11-30.md (probes MC22, MC24)
+      - what: From a PLANC-500 program (ON ROUTINEERROR reading ERRCODE), device 777B, 100B and 101B took the
+          error return (K set) with 240B, the same code as from the ND-100; nothing printed.
+        evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probes MC47 tests 3 and 4, MC48 test 4)
     handler_check:
       ndmonlib: src/handlers/mon_22B_OutUpTo8Bytes.c
       agrees: true
@@ -279,3 +287,20 @@ changes:
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md); ndmonlib generates the fetch and
       return code of each CPU from this block. Measured under SINTRAN III VSX/500 L on nd100x
       (nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md).
+  - date: '2026-11-30'
+    field: emulation.return_contract.errors
+    old: 174B Illegal parameter (a file number); 030B No such device name (not a character device or terminal).
+    new: 240B Illegal device type for both (100B and 777B measured).
+    why: Measured under SINTRAN III VSX/500 L on nd100x on both CPUs (nd-lang probes MONP1, MONP2, MC47;
+      docs/measurements/moncalls-m10b-errors-2026-11-30.md); ndmonlib BUGS.md M10, fixed in ndmonlib.
+  - date: '2026-11-30'
+    field: emulation.verified[1].evidence, emulation.unverified
+    old: file number -> 124 (174B); the unverified item "Error 124 ... is a CHOICE"; 24 (030B) for everything else.
+    new: file number -> 160 (240B), measured; that unverified item removed (now measured); 160 (240B) for
+      everything else, measured for 777B only.
+    why: The same measurement.
+  - date: '2026-11-30'
+    field: calling.nd100.measured, calling.nd500.measured
+    old: (no MONP2 or MC47 entry)
+    new: MONP2 test 0 (100B, 240B), MONP4 test 0 (101B, 240B); MC47 tests 3 and 4, MC48 test 4 (ND-500 error return, 240B).
+    why: Plan item M10 (ndmonlib BUGS.md), lane-2 runs of 2026-11-30.

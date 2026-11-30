@@ -128,6 +128,35 @@ emulation:
     - was: 'Manual-side field compatibility.nd500: false (the manual box says ND-100 and ND-500).'
       is: From an ND-500 program the call filled the buffer and took no error return.
       evidence: 'Probe MC29, lane 2 (PLANC-500 through #MON_P)'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: DeviceNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, page: 537, example: mac, note: 'LDT LDN'}}
+      - {name: Buffer, loc: reg_addr, regs: [A], kind: buffer, bytes: 44, source: {doc: manual, page: 537, example: mac, note: 'LDA (BUF; *+26/ makes 22 words'}}
+    result:
+      - {name: ReturnStatus, reg: A}
+    return:
+      form: none
+      status_reg: A
+      source: {doc: manual, page: 537, example: mac, note: 'STA STAT straight after MON 330'}
+    source: {doc: manual, page: 537, example: mac, note: 'ReturnStatus is not in parameters:; the example stores A as STAT'}
+  nd500:
+    available: true
+    min_args: 2
+    params:
+      - {name: DeviceNumber, index: 0, pass: address, kind: int32}
+      - {name: Buffer, index: 1, pass: address, kind: buffer, bytes: 44, io: O,
+          note: 'H BLOCK 25B in the example is 21 16-bit words (42 bytes), against 44 bytes in the parameter text'}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 537, example: assembly_500, note: 'CALLG TerminalStatus, 2, DeviceNumber, Buffer; IF K GO ERROR'}
+    handler_check:
+      ndmonlib: src/handlers/mon_330B_TerminalStatus.c
+      agrees: false
+      checked: '2026-11-30'
+      note: Not implemented - the registry marks the call so, and the dispatcher refuses it before the handler
+        runs (stop, break or K set, as the front end chooses), so nothing is read (ndmonlib BUGS.md M12).
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -150,3 +179,10 @@ changes:
     new:
     - notes[1] -> emulation.observed_calls, emulation.discrepancies
     why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block (ND-100 registers or list, ND-500 CALLG list, results, return form) from the manual's
+      MAC and assembly_500 examples, and the check against the ndmonlib handler.
+    why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
+      with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.

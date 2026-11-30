@@ -183,8 +183,10 @@ emulation:
         section 4): MONITOR_CALL(162B, 1, msg, 5, st) printed ABCDE and st was 0.
         ndmonlib left W1 alone, so st was the address of the call (F8000072H); it
         sets W1 to 0 on success since 2026-11-30. With 4 or more CALLG args ndmonlib
-        also writes 0 (or 52 on the file-number rejection) into the 4th; that form
-        was not measured.
+        also writes 0 into the 4th on success, and nothing on an error; that form was
+        not measured. On the ND-100 the status comes back in A: 0 when the text was
+        written, 140002B when the device was refused (nd-lang probes MONP1 tests 6 to 8,
+        MONP3 tests 0 to 2); what 140002B means is not known.
       verified: true
 
   observed_calls:
@@ -206,9 +208,16 @@ emulation:
   return_contract:
     success: 'K flag cleared; W1 = 0 (measured, SINTRAN III lane 2); ReturnStatus = 0 if a 4th CALLG arg is present.'
     errors:
-      - code: 124
-        octal: 174B
-        meaning: 'Illegal parameter (a file number was passed - the manual says file numbers are illegal)'
+      - code: 83
+        octal: 123B
+        meaning: >-
+          Not open for sequential write (ND-500: K set, the code in W1): a file number (100B, the
+          open scratch file, and 101B, not open, measured; probe MC48 test 6 for 101B) and a number that is no character device or terminal (777B
+          measured); nothing printed, the program's status left alone. Measured under
+          SINTRAN III VSX/500 L on nd100x from a PLANC-500 program on the ND-5000 (nd-lang probe
+          MC47 tests 5 and 6, docs/measurements/moncalls-m10b-errors-2026-11-30.md). From an
+          ND-100 program the same devices give no error return: A = 140002B (probes MONP1 tests
+          7 and 8, MONP3 tests 0 and 2).
       - code: 111
         octal: 157B
         meaning: 'Missing parameter (fewer than 2 CALLG args)'
@@ -239,10 +248,11 @@ emulation:
       separately proven; the linker's observed strings exercise the descriptor decode
       and the terminator, and no traced string has contained a 0x24.
     - >-
-      ReturnStatus value 52 on the file-number rejection is NOT a real SINTRAN code
-      in the Appendix A sense (52 is "No such friend"); it is a leftover. The K-flag
-      error correctly returns 124 (174B). Treat the 52 as an nd500x artefact, not a
-      contract.
+      What the ND-100 status 140002B means (device 777B and 100B, counts 5, 3 and 0, two
+      different lists all gave it; device 2 gave 0). It is not a code 64B prints a text for.
+    - >-
+      Whether SINTRAN III writes the 4th CALLG argument (ReturnStatus) on an error: only the
+      2-argument form PLANC-500 makes was measured.
     - >-
       The manual's "the program waits until the required buffer space becomes
       available" is not modelled - nd500x never blocks on output.
@@ -288,13 +298,19 @@ calling:
     return:
       form: none
       status_reg: A
+      error_status: '140002'
       source: {doc: manual, example: mac, note: 'STA STAT straight after MON 162, no JMP ERROR'}
+      error_status_source: {doc: measured, note: 'nd-lang probes MONP1 tests 7, 8 and MONP3 tests 0, 2: devices 777B and
+          100B, counts 5, 3 and 0, all gave 140002B in A and printed nothing; its meaning is not known'}
     measured:
       - what: A list of three addresses (device, text, count), device 1, count 5, 'KLMNOPQ' printed KLMNO;
           no skip, 0 in A. Device 1 is accepted, against the manual's parameter text.
         evidence: nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 test 6)
       - what: Device 777B and device 100B printed nothing, gave no skip and 140002B in A.
         evidence: nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 tests 7 and 8)
+      - what: Device 777B count 3 and device 100B count 0, other lists, gave 140002B in A as well and printed
+          nothing; device 2 (the error device) count 3 printed RST and gave 0.
+        evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probe MONP3 tests 0 to 2)
   nd500:
     available: true
     min_args: 2
@@ -303,7 +319,8 @@ calling:
       - {name: TextWrite, index: 1, pass: address, kind: text_descriptor_or_raw, count: NoOfBytes, bytes: 2048,
           note: 'two CALLG arguments: [count:4][address:4] descriptor; three or more: the text itself'}
       - {name: NoOfBytes, index: 2, pass: address, kind: int32, optional: true}
-      - {name: ReturnStatus, index: 3, pass: address, kind: int32, io: O, optional: true}
+      - {name: ReturnStatus, index: 3, pass: address, kind: int32, io: O, optional: true, when: success,
+          note: 'written on success only; whether SINTRAN III writes it on an error was not measured'}
     result:
       - {name: ReturnStatus, reg: W1, when: success}
     return: {form: k_flag, error_reg: W1}
@@ -311,12 +328,18 @@ calling:
     measured:
       - what: MONITOR_CALL(162B, 1, msg, 5, st) printed ABCDE and st (from W1) was 0.
         evidence: nd-lang docs/measurements/power-and-moncalls-2026-11-29.md section 4 (probe MC22)
+      - what: From a PLANC-500 program (ON ROUTINEERROR reading ERRCODE), device 777B, 100B and 101B took the
+          error return (K set) with 123B, printed nothing, and the status variable kept its old value.
+        evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probes MC47 tests 5 and 6, MC48 test 6)
     handler_check:
       ndmonlib: src/handlers/mon_162B_OutString.c
       agrees: true
       checked: '2026-11-30'
       note: The handler takes 2 arguments as a descriptor and 3 or more as the text with a count, and
-        writes the status to a fourth argument when there is one, as here.
+        writes the status to a fourth argument when there is one and the call worked, as here. Since
+        2026-11-30 (ndmonlib BUGS.md M10) a file number and a number that is no character device or
+        terminal give 123B and print nothing, as measured (before, 174B with 52 in the fourth argument,
+        and 777B printed).
 changes:
   - date: '2026-11-30'
     field: emulation.parameter_notes[2].note
@@ -366,3 +389,24 @@ changes:
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md); ndmonlib generates the fetch and
       return code of each CPU from this block. Measured under SINTRAN III VSX/500 L on nd100x
       (nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md).
+  - date: '2026-11-30'
+    field: emulation.return_contract.errors
+    old: 174B Illegal parameter (a file number was passed).
+    new: 123B Not open for sequential write for a file number and for a number that is no character device or
+      terminal (100B and 777B measured); on the ND-100 no error return, 140002B in A.
+    why: Measured under SINTRAN III VSX/500 L on nd100x (nd-lang probes MC47, MONP1, MONP3;
+      docs/measurements/moncalls-m10b-errors-2026-11-30.md); ndmonlib BUGS.md M10, fixed in ndmonlib.
+  - date: '2026-11-30'
+    field: emulation.parameter_notes[2].note, emulation.unverified
+    old: ndmonlib writes 0 (or 52 on the file-number rejection) into the 4th; the unverified item on the value 52.
+    new: ndmonlib writes the 4th on success only; the ND-100 status (0 or 140002B); two unverified items (what
+      140002B means; whether SINTRAN III writes the 4th argument on an error).
+    why: The same measurement; the 52 had no source and is gone from ndmonlib.
+  - date: '2026-11-30'
+    field: calling.nd100.return.error_status, calling.nd100.measured, calling.nd500.params[3].when,
+      calling.nd500.measured, calling.nd500.handler_check.note
+    old: (none); ReturnStatus written on every return
+    new: error_status '140002' with its measured source; MONP3 tests 0 to 2; ReturnStatus written on success
+      only; MC47 tests 5 and 6; the handler check updated.
+    why: Plan item M10 (ndmonlib BUGS.md), lane-2 runs of 2026-11-30; ndmonlib's generator makes the ND-100
+      return from error_status.

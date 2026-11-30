@@ -146,6 +146,40 @@ emulation:
   unverified:
     - 'Not settled on the ND-500: no index value tried from a PLANC-500 program named a user (MC22 to MC25);
       the ND Linker''s own call form was not measured.'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: UserName, loc: reg_addr, regs: [A], kind: text, bytes: 16, source: {doc: manual, page: 299, example: mac, note: 'LDA (USER: a string of 16 characters, written by the call'}}
+      - {name: DirectoryIndex, loc: reg_field, regs: [X], kind: int16, source: {doc: manual, page: 299, example: mac, note: 'LDX INDEX: left byte the directory index; bit 15 set for a remote user'}}
+      - {name: UserIndex, loc: reg_field, regs: [X], kind: int16, source: {doc: manual, page: 299, example: mac, note: 'right byte of X'}}
+      - {name: RemoteSystem, loc: reg_addr, regs: [T], kind: text, bytes: 64, source: {doc: manual, page: 299, example: mac, note: 'LDT (REMID, used when bit 15 of X is set; *+32/'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, page: 299, example: mac, note: 'JMP ERROR straight after MON 214'}
+  nd500:
+    available: true
+    min_args: 3
+    params:
+      - {name: UserName, index: 0, pass: address, kind: text, bytes: 16, io: O, note: 'STRING 16 in the example'}
+      - {name: DirectoryIndex, index: 1, pass: address, kind: int32}
+      - {name: UserIndex, index: 2, pass: address, kind: int32}
+      - {name: RemoteFlag, index: 3, pass: address, kind: int32, io: O, optional: true}
+      - {name: RemoteSystem, index: 4, pass: address, kind: text, bytes: 64, io: O, optional: true}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 299, example: assembly_500, note: 'CALLG GetUserName, 3, UserName, DirectoryIndex, UserIndex; IF K GO ERROR; SysId optional'}
+    measured:
+      - what: From PLANC-500 every form tried took the error return (ndmonlib BUGS.md M3).
+        evidence: nd-lang docs/measurements/moncalls-lane2-break-2026-11-30.md section 3 (probe MC25)
+    handler_check:
+      ndmonlib: src/handlers/mon_214B_GetUserName.c
+      agrees: true
+      checked: '2026-11-30'
+      note: Fewer than 3 arguments is 157B; the name is written as bytes at the first address and 0 to a fourth
+        argument when there is one, as here. The fifth (RemoteSystem) is not written.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -223,3 +257,10 @@ changes:
     - notes[0] -> emulation.observed_calls, emulation.unverified
     - notes[1] -> emulation.observed_calls
     why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block (ND-100 registers or list, ND-500 CALLG list, results, return form) from the manual's
+      MAC and assembly_500 examples, and the check against the ndmonlib handler.
+    why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
+      with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.

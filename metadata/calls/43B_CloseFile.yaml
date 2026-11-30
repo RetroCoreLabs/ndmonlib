@@ -187,3 +187,38 @@ emulation:
       note: 'Section "73B SMAX + 43B CLOSE - truncation deferral".'
     - commit: '2618145 (nd500x) - SMAX records, CLOSE applies'
     - commit: 'f353a40 (nd500x) - ND500X_KEEP_SCRATCH'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: FileNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, page: 117, example: mac, note: 'LDT FILNO'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, page: 117, example: mac, note: 'JMP ERROR straight after MON 43'}
+    measured:
+      - what: T = 100B (the scratch file) closed it and skipped.
+        evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probe MONP5 test 2)
+  nd500:
+    available: true
+    min_args: 1
+    params:
+      - {name: FileNumber, index: 0, pass: address, kind: int32}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 117, example: assembly_500, note: 'CALLG CloseFile, 1, FileNumber; IF K GO ERROR'}
+    handler_check:
+      ndmonlib: src/handlers/mon_43B_CloseFile.c
+      agrees: true
+      checked: '2026-11-30'
+      note: Fewer than 1 argument is 157B; the file number is read as a signed 32-bit word, as here.
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block (ND-100 registers or list, ND-500 CALLG list, results, return form) from the manual's
+      MAC and assembly_500 examples, and the check against the ndmonlib handler.
+    why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
+      with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.

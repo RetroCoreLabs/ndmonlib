@@ -45,17 +45,20 @@ MonResult mon_work_22B_OutUpTo8Bytes(MonContext* ctx, MonArgs_22B* a) {
     uint32_t limit = a->OutData_len;
 
     mon_log(MON_LOG_DEBUG, MON_ID_22B ": IN: DeviceNo=%o, %u bytes", device_no, limit);
-    /* File numbers are illegal for this call */
+    /* File numbers and numbers that are no character device or terminal: 240B "Illegal
+     * device type" (not 174B or 030B), nothing printed. Measured for 100B (the scratch file,
+     * open), 101B (no file open) and 777B: ND-100 program (nd-lang probes MONP1 test 5,
+     * MONP2 test 0, MONP4 test 0) and PLANC-500 program on the ND-5000 (probes MC47 tests
+     * 3 and 4, MC48 test 4).
+     * nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md, BUGS.md M10. */
     if (is_mass_storage_file(device_no)) {
         mon_log(MON_LOG_WARN, MON_ID_22B ": File numbers not allowed (device %o)", device_no);
-        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
+        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);  /* 240B Illegal device type */
         return MON_ERROR;
     }
-
-    /* Validate device type */
     if (!is_character_device(device_no) && !is_terminal(device_no)) {
         mon_log(MON_LOG_WARN, MON_ID_22B ": Unsupported device %o", device_no);
-        mon_set_error(ctx, MON_ERR_NO_SUCH_DEVICE_NAME);  /* 030B No such device name */
+        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);  /* 240B Illegal device type */
         return MON_ERROR;
     }
 

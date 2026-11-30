@@ -77,13 +77,25 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
         /* Mass storage file: write to open file table */
         OpenFileEntry* entry = mon_file_table_get((int)device_no);
         if (!entry || !entry->in_use) {
+            /* 123B, not 132B: SINTRAN III answered 2B to file number 101B (no file open) with
+             * 123B "Not open for sequential write" from an ND-100 program (nd-lang probe MONP4
+             * test 1), and to 100B after 43B had closed it (MONP5 test 3);
+             * nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md, BUGS.md M10. */
             mon_log(MON_LOG_WARN, MON_ID_2B ": File %o not open", device_no);
-            mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */
+            mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);  /* 123B Not open for sequential write */
             return MON_ERROR;
         }
 
-        /* Check access mode allows writing */
-        if (entry->access_mode == ACCESS_SEQ_READ || entry->access_mode == ACCESS_RAND_READ) {
+        /* Only a file open for sequential writing takes a byte: anything else is 123B "Not
+         * open for sequential write". Measured for random read or write (access 2): file
+         * 101B opened by 50B with access 2 gave 123B (nd-lang probe MONP5 test 1), and the
+         * scratch file 100B, which SINTRAN III has open at login (43B closed it, MONP5 test
+         * 2; ndmonlib opens it with access 2), gave 123B from both CPUs (MONP1 test 3, MC47
+         * test 2). The modes 0 (sequential write), 4 (sequential read or write) and 5
+         * (append) are taken as sequential writing from their names; only access 2 and the
+         * scratch file were measured. BUGS.md M10. */
+        if (entry->access_mode != ACCESS_SEQ_WRITE && entry->access_mode != ACCESS_SEQ_RDWR &&
+            entry->access_mode != ACCESS_SEQ_APPEND) {
             mon_log(MON_LOG_WARN, MON_ID_2B ": File %o not open for writing", device_no);
             mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);  /* 123B Not open for sequential write */
             return MON_ERROR;
@@ -105,9 +117,14 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
         }
     }
     else {
-        /* Unsupported device type */
+        /* A number that is no character device, file or terminal: 123B "Not open for
+         * sequential write", not 030B. Measured for device 777B only: ND-100 program
+         * (nd-lang probe MONP1 test 2, and MONP2 test 1 with 1102B in A) and PLANC-500
+         * program on the ND-5000 (probe MC47 test 1); nothing printed.
+         * nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md, BUGS.md M10.
+         * Other numbers in this range were not measured. */
         mon_log(MON_LOG_WARN, MON_ID_2B ": Unsupported device %o", device_no);
-        mon_set_error(ctx, MON_ERR_NO_SUCH_DEVICE_NAME);  /* 030B No such device name */
+        mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);  /* 123B Not open for sequential write */
         return MON_ERROR;
     }
 

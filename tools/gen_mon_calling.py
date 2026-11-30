@@ -14,10 +14,14 @@ Only the forms below are known to the generator; anything else in a calling bloc
 with the file and the field named, so a form is never guessed:
   nd100 params: loc reg (kind int16), loc reg_bytes (kind bytes, regs in byte order),
                 loc list (kind int16, or kind text with count: and bytes:)
-  nd100 return: form skip_on_ok (error_reg A) or form none (status_reg A, from result:)
+  nd100 return: form skip_on_ok (error_reg A) or form none (status_reg A, from result:;
+                error_status: the octal value status_reg gets when the call fails, measured)
   nd500 params: pass address with kind int32, descriptor (bytes:), text_descriptor_or_raw
                 (count:, bytes:); optional: true and io: O for a written parameter
+                (when: success - written only when the call succeeds)
   nd500 return: form k_flag; result reg W1 when: success
+A calling block is generated only when src/handlers defines the call's work function
+mon_work_<n>B_<Name>; the others are listed and skipped (their handlers have not moved yet).
 The rules for the block: NDInsight Developer/MON/calls/SCHEMA-EMULATION-BLOCK.md.
 
 Usage:  python3 tools/gen_mon_calling.py          (from anywhere; paths are from this file)
@@ -153,6 +157,17 @@ def gen_return_nd100(call):
         need(st in REGS, w, "nd100 return none needs status_reg")
         res = [x for x in (part.get("result") or []) if x["reg"] == st]
         need(len(res) == 1, w, f"nd100 return none: one result in {st} needed")
+        es = ret.get("error_status")
+        if es is not None:
+            # error_status: the value SINTRAN III gives in status_reg when the call fails
+            # (measured; the YAML cites the evidence), an octal string such as '140002'
+            need(re.fullmatch(r"[0-7]+", str(es)) is not None, w, f"nd100 error_status {es} is not octal")
+            return [
+                "    (void)ctx;",
+                "    c->skip = 0;                           /* no skip return for this call */",
+                f"    c->{REGS[st]} = (r == MON_SUCCESS) ? (uint16_t)a->{res[0]['name']}"
+                f" : (uint16_t)0{es}u;  /* on an error: error_status, measured */",
+            ]
         return [
             "    (void)ctx; (void)r;",
             "    c->skip = 0;                           /* no skip return for this call */",
@@ -241,15 +256,32 @@ def gen_return_nd500(call):
     for p in part["params"]:
         if p.get("io") == "O":
             i = int(p["index"])
-            lines.append(f"    if (ctx->arg_count > {i}u) ctx->write_word(ctx->cpu, ctx->arg_addresses[{i}], a->{p['name']});")
+            need(p.get("when") in (None, "success"), w, f"nd500 {p['name']}: when {p.get('when')}")
+            ok = "r == MON_SUCCESS && " if p.get("when") == "success" else ""
+            lines.append(f"    if ({ok}ctx->arg_count > {i}u) ctx->write_word(ctx->cpu, ctx->arg_addresses[{i}], a->{p['name']});")
     for res in part.get("result") or []:
         need(res["reg"] == "W1" and res.get("when") == "success", w, f"nd500 result {res}")
         lines.append(f"    if (r == MON_SUCCESS && ctx->set_i1) ctx->set_i1(ctx->cpu, a->{res['name']});")
     return lines
 
 
+HANDLERS = os.path.join(REPO, "src", "handlers")
+
+
+def has_work_part(tag, name):
+    """True when src/handlers defines mon_work_<tag>_<name>: the handler has been moved to the
+    fetch / work / return split. A calling block for a call whose handler has not moved yet is
+    data only; generating its entries would name a work function that does not exist."""
+    pat = re.compile(rf"^MonResult\s+mon_work_{re.escape(tag)}_{re.escape(name)}\s*\(", re.M)
+    for path in glob.glob(os.path.join(HANDLERS, f"mon_{tag}_*.c")):
+        if pat.search(open(path, encoding="utf-8").read()):
+            return True
+    return False
+
+
 def load_calls():
     calls = []
+    waiting = []
     for path in sorted(glob.glob(os.path.join(CALLS, "*.yaml"))):
         data = yaml.safe_load(open(path, encoding="utf-8"))
         if not isinstance(data, dict) or "calling" not in data:
@@ -257,9 +289,14 @@ def load_calls():
         octal = str(data["octal"])
         m = re.fullmatch(r"([0-7]+)B", octal)
         need(m, path, f"octal {octal}")
+        if not has_work_part(m.group(1) + "B", data["name"]):
+            waiting.append(octal)
+            continue
         calls.append({"where": os.path.relpath(path, REPO), "octal": octal, "num": int(m.group(1), 8),
                       "tag": m.group(1) + "B", "name": data["name"], "calling": data["calling"]})
     calls.sort(key=lambda c: c["num"])
+    if waiting:
+        print("calling blocks not generated (handler not moved to a work part yet): " + " ".join(waiting))
     return calls
 
 

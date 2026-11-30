@@ -220,6 +220,61 @@ emulation:
         Carved L07 resident SINTRAN-DATA_commoncode.bin (base 0), nd100-dis -a -o -b 0 on the
         byte-swapped image, words 010610-010724; symbols BRELE, RTSTA, ERRFA from SYMBOL-1-LIST /
         SYMBOL-2-LIST (L07). nd-lang docs/measurements/moncalls-m10-2026-11-30.md section 3.
+
+    - claim: >-
+        The address BRELEASE refuses comes from device number 3403B (1795), not from the count of
+        calls. The logical-number lookup at 010376 splits the number into a group (number SHR 6 =
+        34B) and an entry (2 * (number AND 77B)), takes the group's start from the table at 004327
+        and reads the entry's two words from physical bank 1 with LDATX/LDXTX, with no check
+        against a group length. Groups 34B to 37B start one word apart (144432, 144433, 144434,
+        144435; the groups below are 201B words apart), so they hold no entries and 3400B to 3777B
+        read the words that follow. For 3403B those are 030746 and 014751: 014751 = RTREC + 4, inside
+        an RT description. RESRV takes it as the datafield, writes the caller (BAK01 = 023337) into
+        its word 1, and hands it to BRELEASE from 037206, which halts. 3400B and 3401B read a first
+        word 0 ("no device"); 3402B reads 043501 076151 and is taken as a device without a halt.
+        SINTRAN III's own behaviour on these tables: the words the CPU loaded are the words in memory
+        (the debugger's physical read gives the same), nothing in the path uses the ND-5000.
+      evidence: >-
+        Read live 2026-11-30 under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd100x
+        debugger, breakpoint at 010622: B = 014751, X = 023337, L = 037207; the instruction ring from
+        037060 to 010622; the group table at 004327 and physical 1:144432 read at the stop. Symbols
+        RTREC = 014745, BAK01 = 023337 (SYMBOL-2-LIST L07). nd-lang
+        docs/measurements/moncalls-m11-122b-halt-2026-11-30.md.
+
+    - claim: >-
+        The empty groups 34B to 37B come from Norsk Data's own generation, not from the emulator.
+        The generated table CCNVRT lists D3400, D3500, D3600, D3700, and the generation listing
+        gives each a count word of 0 (074432 D3400, 0 ... 074435 D3700, 0; 074436 EN999). The boot
+        code moves the tables and adds one offset (050000) to every non-zero group start, so the
+        live table at 004327 equals the L07 symbol values plus 050000 for all 32 groups. The lookup
+        LOGPH (010376-010437) and the 122B/123B worker (037060-037075) refuse only file numbers
+        100B-177B, a group above 37B, a zero group start and a zero datafield; nothing reads the
+        group's count word. 3403B passes every check. The start-up copy XLOGPH does test against
+        the group end (ENTAB) and calls ERRFATAL; the LOGPH that monitor calls use does not. Every
+        instruction traced (3311B good, 3403B failing) gives what the ND-100 instruction set
+        defines, so the halt is SINTRAN III's behaviour, not an nd100x fault.
+      evidence: >-
+        nd-lang docs/measurements/moncalls-122b-rootcause-2026-11-30.md sections 1 to 3: NDInsight
+        SINTRAN/NPL-SOURCE/NPL/PH-P2-START-BASE.NPL line 207 (CCNVRT), PH-P2-OPPSTART.NPL lines
+        897-912 (the boot move, an older revision), SINTRAN/NPL-SOURCE/s3vs-4.symb lines
+        25304-25326 (the generation listing), SINTRAN/NPL-SOURCE/SYMBOLS/L07/SYMBOL-2-LIST.SYMB.TXT
+        (DV000..D3700, EN999), NPL-SOURCE-2/NPL-CLEAN/12-EX-MRES-SINA.NPL lines 1072-1077 (XLOGPH);
+        carves SINTRAN-DATA_commoncode (LOGPH 010376) and 025-S3IRPIT / 016-S3SRPIT (037060-037075);
+        two live traces under SINTRAN III VSX/500 L on nd100x (lane 2), 2026-11-30.
+  discrepancies:
+    - was: >-
+        Appendix B of the manual (logical device numbers) lists numbers up to the range 3300-3377
+        and none from 3400 up, so 3400B-3777B are not device numbers the manual defines.
+      is: >-
+        SINTRAN III VSX/500 L does not refuse them. The logical-number lookup LOGPH (010376) has no
+        check against the group's count word, and groups 34B to 37B are generated with count 0, so
+        122B on 3400B-3777B reads whatever words follow the table (EN999 and on). 3402B and 3403B
+        are taken as devices; 3403B reserves RTREC + 4, an RT description, and the release stops the
+        machine in ERRFATAL (BRELEASE, 010622). ndmonlib refuses 122B above the measured numbers by
+        name (ndmonlib BUGS.md M2).
+      evidence: >-
+        nd-lang docs/measurements/moncalls-122b-rootcause-2026-11-30.md section 2 (the checks in
+        LOGPH and the worker; the manual's Appendix B) and moncalls-m11-122b-halt-2026-11-30.md.
   unverified:
     - >-
       NO WAITING IS IMPLEMENTED. With WaitFlag=0 the manual says the program
@@ -240,9 +295,10 @@ emulation:
       not modelled - nd500x's 0B LEAVE only halts the CPU.
 
     - >-
-      Why BRELEASE is handed an RT-description address after about 1792 122B calls in one program
-      (SINTRAN III's own handling or a fault of the nd100x / ND-5000 emulation) is not known; it
-      needs B and the reservation chain read live at the halt.
+      Not checked on a real machine: whether another generation fills groups 34B to 37B of the
+      logical-number table. What the writes of 122B on 3402B and up do to the system words they
+      land on is not known. MC32 printed 1789 as its last number before the halt; that run was
+      not read live.
     - A Status of -1 does not tell a missing device from one another program holds; no measurement (MC28,
       MC32) could tell them apart. Nothing above 1794 (input part) or 1789 (output part) is known.
   sources:
@@ -382,3 +438,23 @@ changes:
     - notes[0] -> emulation.observed_calls
     - notes[1] -> emulation.observed_calls, emulation.unverified
     why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30
+  - date: '2026-11-30'
+    field: emulation.verified, emulation.unverified
+    old: 'unverified: "Why BRELEASE is handed an RT-description address after about 1792 122B calls in one
+      program (SINTRAN III''s own handling or a fault of the nd100x / ND-5000 emulation) is not known; it
+      needs B and the reservation chain read live at the halt."'
+    new: 'verified: the halt comes from device number 3403B, whose entry the logical-number lookup reads
+      past the empty group 34B into an RT description (RTREC + 4); SINTRAN III''s own behaviour on these
+      tables. unverified: a real machine, another generation, what the writes on 3402B and up do, MC32.'
+    why: 'Read live with the nd100x debugger at 010622 (nd-lang docs/measurements/moncalls-m11-122b-halt-2026-11-30.md).'
+  - date: '2026-11-30'
+    field: emulation.unverified[4], emulation.verified, emulation.discrepancies
+    old: 'unverified: "Not checked on a real machine, and not traced back to the image file: whether another
+      generation fills groups 34B to 37B ..."; no verified item on where the empty groups come from; no
+      discrepancies.'
+    new: 'unverified keeps "Not checked on a real machine: whether another generation fills groups 34B to 37B
+      ..."; verified: the empty groups come from ND''s own generation (CCNVRT, count 0, live table = L07 symbols
+      + 050000), LOGPH has no count check, every traced instruction as the instruction set defines; discrepancies:
+      the manual''s Appendix B defines no number from 3400 up, SINTRAN III does not refuse them.'
+    why: The trace back to the image file and ND's generation is done in nd-lang
+      docs/measurements/moncalls-122b-rootcause-2026-11-30.md.

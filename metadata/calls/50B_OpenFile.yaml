@@ -406,3 +406,49 @@ emulation:
       unverified:
         - 'CROBJ also creates when GOBJI lookup returns T==0 ("object entry exists but no version"?) - exact meaning of GOBJI T not chased.'
       source: 'NDInsight/SINTRAN/ND500/CARVE-ANSWER-OPEN-QUOTED-FILENAME.md; ND-60.050.06 Users Guide p1422; ND-60.128.5 Ref Manual ~2054'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, page: 369, example: mac, note: 'LDX (FILE; 0 means the name is read from the terminal'}}
+      - {name: FileType, loc: reg_addr, regs: [A], kind: text, bytes: 4, source: {doc: manual, page: 369, example: mac, note: 'LDA (TYPE'}}
+      - {name: AccessCode, loc: reg, regs: [T], kind: int16, source: {doc: manual, page: 369, example: mac, note: 'LDT ACCES'}}
+    result:
+      - {name: FileNo, reg: A}
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, page: 369, example: mac, note: 'JMP ERROR straight after MON 50; STA FILNO on the normal return'}
+    measured:
+      - what: X = address of 'M5MACIMG', A = address of 'DATA', T = 2 opened the file, skipped, and gave file number
+          101B in A (100B was the open scratch file).
+        evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probe MONP5 test 0)
+    source: {doc: manual, page: 369, example: mac, note: 'The ND-100 form has no FileNo input: the number always comes back in A'}
+  nd500:
+    available: true
+    min_args: 4
+    params:
+      - {name: FileNo, index: 0, pass: address, kind: int32, io: IO, note: '0 = give a number back; otherwise the number to use'}
+      - {name: AccessCode, index: 1, pass: address, kind: int32}
+      - {name: FileName, index: 2, pass: address, kind: descriptor, bytes: 64, inferred: true,
+          note: 'STRINGDATA in the manual example; read as a [length:4][address:4] descriptor, the form PLANC-500 and FORTRAN hand over (inferred from the handler, not from the manual)'}
+      - {name: FileType, index: 3, pass: address, kind: descriptor, bytes: 4, inferred: true, note: 'as FileName'}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 369, example: assembly_500, note: 'CALLG OpenFile, 4, FileNo, AccessCode, FileName, FileType; IF K GO ERROR. The example lists S3No (the SINTRAN III file number) as an optional parameter but does not pass it'}
+    handler_check:
+      ndmonlib: src/handlers/mon_50B_OpenFile.c
+      agrees: true
+      checked: '2026-11-30'
+      note: Fewer than 4 arguments is 157B; FileNo and AccessCode are read as 32-bit words, FileName and FileType
+        with mon_read_descriptor_string (a descriptor, else the text itself), and the file number is written to the
+        first argument, as here. The optional S3No is not read.
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block (ND-100 registers or list, ND-500 CALLG list, results, return form) from the manual's
+      MAC and assembly_500 examples, and the check against the ndmonlib handler.
+    why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
+      with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.

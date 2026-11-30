@@ -89,9 +89,34 @@ static void test_2B(void)
 
     nd100_init(&c); c.t = 0777; c.a = 0102;
     check(run_nd100(&ctx, &c, 02) == MON_ERROR, "ND-100 2B T=777B fails");
-    check(c.skip == 0 && c.a != 0 && c.a == (uint16_t)ctx.error_code,
-          "ND-100 2B error: no skip, the code in A (MONP1 test 2)");
+    check(c.skip == 0 && c.a == 0123,
+          "ND-100 2B T=777B: no skip, 123B in A (MONP1 test 2)");
     check(out_len == 0, "ND-100 2B to 777B prints nothing");
+
+    nd100_init(&c); c.t = 0100; c.a = 0103;
+    check(run_nd100(&ctx, &c, 02) == MON_ERROR && c.skip == 0 && c.a == 0123 && out_len == 0,
+          "ND-100 2B T=100B (the scratch file, open for random access): no skip, 123B in A, nothing printed (MONP1 test 3)");
+    nd100_init(&c); c.t = 0101; c.a = 01102;
+    check(run_nd100(&ctx, &c, 02) == MON_ERROR && c.skip == 0 && c.a == 0123 && out_len == 0,
+          "ND-100 2B T=101B, no file open: no skip, 123B in A (MONP4 test 1)");
+    nd100_init(&c); c.t = 0777; c.a = 01102;
+    check(run_nd100(&ctx, &c, 02) == MON_ERROR && c.skip == 0 && c.a == 0123,
+          "ND-100 2B T=777B, 1102B in A: no skip, 123B in A (MONP2 test 1)");
+
+    /* ND-500, PLANC-500 MONITOR_CALL(2B, dev, 65) with ON ROUTINEERROR: K set, ERRCODE 83 */
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 0777u); mock_write_word(NULL, 0x104, 65u);
+    ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 2;
+    check(run_nd500(&ctx) == MON_ERROR && ctx.error_flag && ctx.error_code == 0123 && out_len == 0,
+          "ND-500 2B to 777B: K set, 123B, nothing printed (MC47 test 1)");
+    for (int k = 0; k < 2; k++) {   /* MC47 test 2 (100B, the scratch file), MC48 test 2 (101B) */
+        mock_init_ctx(&ctx);
+        mock_write_word(NULL, 0x100, k == 0 ? 0100u : 0101u); mock_write_word(NULL, 0x104, 65u);
+        ctx.arg_count = 2; ctx.arg_addresses[0] = 0x100; ctx.arg_addresses[1] = 0x104; ctx.mon_number = 2;
+        check(run_nd500(&ctx) == MON_ERROR && ctx.error_flag && ctx.error_code == 0123 && out_len == 0,
+              k == 0 ? "ND-500 2B to 100B, the scratch file: K set, 123B, nothing printed (MC47 test 2)"
+                     : "ND-500 2B to 101B, no file open: K set, 123B, nothing printed (MC48 test 2)");
+    }
 
     mock_init_ctx(&ctx);
     mock_write_word(NULL, 0x100, 1u); mock_write_word(NULL, 0x104, 0101u);
@@ -121,8 +146,24 @@ static void test_22B(void)
           "ND-100 22B 'XY',0,'ZWVUT' prints XY and skips (MONP1 test 9)");
 
     nd100_init(&c); c.t = 0777; c.a = 040502;
-    check(run_nd100(&ctx, &c, 022) == MON_ERROR && c.skip == 0 && c.a == (uint16_t)ctx.error_code && c.a != 0,
-          "ND-100 22B T=777B: no skip, the code in A (MONP1 test 5)");
+    check(run_nd100(&ctx, &c, 022) == MON_ERROR && c.skip == 0 && c.a == 0240 && out_len == 0,
+          "ND-100 22B T=777B: no skip, 240B in A, nothing printed (MONP1 test 5)");
+    nd100_init(&c); c.t = 0100; c.a = 040502;
+    check(run_nd100(&ctx, &c, 022) == MON_ERROR && c.skip == 0 && c.a == 0240 && out_len == 0,
+          "ND-100 22B T=100B: no skip, 240B in A, nothing printed (MONP2 test 0)");
+
+    for (int k = 0; k < 3; k++) {   /* MC47 tests 3 (777B) and 4 (100B), MC48 test 4 (101B) */
+        static const uint32_t dv[3] = {0777u, 0100u, 0101u};
+        mock_init_ctx(&ctx);
+        memcpy(&mock_mem[0x400], "ABCDEFGH", 8);
+        mock_write_word(NULL, 0x300, dv[k]);
+        mock_write_word(NULL, 0x310, 8u); mock_write_word(NULL, 0x314, 0x400u);
+        ctx.arg_count = 2; ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x310; ctx.mon_number = 022;
+        check(run_nd500(&ctx) == MON_ERROR && ctx.error_flag && ctx.error_code == 0240 && out_len == 0,
+              k == 0 ? "ND-500 22B to 777B: K set, 240B, nothing printed (MC47 test 3)"
+              : k == 1 ? "ND-500 22B to 100B: K set, 240B, nothing printed (MC47 test 4)"
+                       : "ND-500 22B to 101B: K set, 240B, nothing printed (MC48 test 4)");
+    }
 
     mock_init_ctx(&ctx);
     memcpy(&mock_mem[0x400], "ABCDEFGHIJKL", 12);
@@ -168,8 +209,41 @@ static void test_162B(void)
     mock_write_word(NULL, 0x300, 0100u); mock_write_word(NULL, 0x308, 5u); mock_write_word(NULL, 0x30C, 0xABCDu);
     ctx.arg_count = 4; ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x400;
     ctx.arg_addresses[2] = 0x308; ctx.arg_addresses[3] = 0x30C; ctx.mon_number = 0162;
-    check(run_nd500(&ctx) == MON_ERROR && mock_read_word(NULL, 0x30C) == 52u && out_len == 0,
-          "ND-500 162B to file 100B with four arguments: error, 52 in the fourth, nothing printed, as before");
+    check(run_nd500(&ctx) == MON_ERROR && ctx.error_code == 0123 && out_len == 0,
+          "ND-500 162B to file 100B with four arguments: K set, 123B, nothing printed (MC47 test 6)");
+    check(mock_read_word(NULL, 0x30C) == 0xABCDu,
+          "ND-500 162B on an error leaves the fourth argument alone (written on success only)");
+
+    /* ND-500, the two-argument form PLANC-500 makes: MC47 tests 5 (777B) and 6 (100B) */
+    for (int k = 0; k < 3; k++) {   /* and MC48 test 6 (101B) */
+        static const uint32_t dv[3] = {0777u, 0100u, 0101u};
+        mock_init_ctx(&ctx);
+        memcpy(&mock_mem[0x400], "KLMNOPQR", 8);
+        mock_write_word(NULL, 0x300, dv[k]);
+        mock_write_word(NULL, 0x310, 5u); mock_write_word(NULL, 0x314, 0x400u);
+        ctx.arg_count = 2; ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x310; ctx.mon_number = 0162;
+        ctx.set_i1 = mock_set_i1; last_i1 = 0x12345u;
+        check(run_nd500(&ctx) == MON_ERROR && ctx.error_flag && ctx.error_code == 0123 && out_len == 0,
+              k == 0 ? "ND-500 162B to 777B: K set, 123B, nothing printed (MC47 test 5)"
+              : k == 1 ? "ND-500 162B to 100B: K set, 123B, nothing printed (MC47 test 6)"
+                       : "ND-500 162B to 101B: K set, 123B, nothing printed (MC48 test 6)");
+    }
+
+    /* ND-100: devices 777B and 100B, counts 5, 3 and 0: no skip, 140002B in A, nothing printed
+     * (MONP1 tests 7, 8; MONP3 tests 0, 2); device 2 prints (MONP3 test 1) */
+    static const uint16_t devs[4] = {0777, 0100, 0777, 0100};
+    static const uint16_t cnts[4] = {5, 5, 3, 0};
+    for (int k = 0; k < 4; k++) {
+        nd100_mem[01010] = devs[k]; nd100_mem[01011] = cnts[k];
+        nd100_init(&c); c.a = 01000;
+        check(run_nd100(&ctx, &c, 0162) == MON_ERROR && c.skip == 0 && c.a == 0140002 && out_len == 0,
+              "ND-100 162B to a refused device: no skip, 140002B in A, nothing printed (MONP1 7, 8; MONP3 0, 2)");
+    }
+    nd100_mem[01010] = 2; nd100_mem[01011] = 3;
+    nd100_put_text(01020, "RSTUV");
+    nd100_init(&c); c.a = 01000;
+    check(run_nd100(&ctx, &c, 0162) == MON_SUCCESS && c.skip == 0 && c.a == 0 && strcmp(out_text, "RST") == 0,
+          "ND-100 162B to device 2, count 3: prints RST, 0 in A (MONP3 test 1)");
 }
 
 static void test_no_form(void)

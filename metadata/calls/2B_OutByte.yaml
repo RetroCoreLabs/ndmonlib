@@ -128,7 +128,8 @@ emulation:
         32-bit word (ND-500 INTEGER = W). Routed by device class: character device
         or terminal -> console; mass-storage file -> open-file table with the byte
         pointer incremented (the manual's "The pointer to the next byte is
-        incremented when writing to mass-storage"); anything else -> error 24.
+        incremented when writing to mass-storage"); anything else -> error 83 (123B),
+        measured for 777B (nd-lang probe MC47, docs/measurements/moncalls-m10b-errors-2026-11-30.md).
       verified: true
     - name: OutputValue
       note: >-
@@ -144,12 +145,15 @@ emulation:
   return_contract:
     success: 'K flag cleared.'
     errors:
-      - code: 24
-        octal: 030B
-        meaning: 'No such device name (unsupported device class)'
-      - code: 90
-        octal: 132B
-        meaning: 'No file opened with this number'
+      - code: 83
+        octal: 123B
+        meaning: >-
+          Not open for sequential write: a file number with no file open (101B measured), a file
+          open for random access (100B, the scratch file, and 101B opened with access 2) and a
+          number that is no character device, file or terminal (777B measured). Measured under
+          SINTRAN III VSX/500 L on nd100x, from an ND-100 program (nd-lang probes MONP1 tests 2
+          and 3, MONP2 test 1, MONP4 test 1, MONP5 tests 1 and 3) and from a PLANC-500 program on
+          the ND-5000 (probes MC47 tests 1 and 2, MC48 test 2); nothing printed. nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md.
       - code: 124
         octal: 174B
         meaning: 'Illegal parameter (file not open for writing, or host write error)'
@@ -214,6 +218,8 @@ calling:
       - what: Device 777B and device 100B gave NO skip and 123B in A, which SINTRAN's own 64B text calls
           NOT OPEN FOR SEQUENTIAL WRITE.
         evidence: nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 tests 2 and 3)
+      - what: Device 777B with 1102B in A (a left half) gave no skip and 123B in A, nothing printed.
+        evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probe MONP2 test 1)
   nd500:
     available: true
     min_args: 2
@@ -223,6 +229,14 @@ calling:
     result: []
     return: {form: k_flag, error_reg: W1}
     source: {doc: manual, page: 377, example: assembly_500, note: 'CALLG OutByte, 2, DeviceNumber, OutputValue; IF K GO ERROR'}
+    measured:
+      - what: From a PLANC-500 program (ON ROUTINEERROR reading ERRCODE), device 777B, device 100B (the
+          scratch file) and device 101B (no file open) took the error return (K set) with 123B, the same code as
+          from the ND-100; nothing printed.
+        evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probes MC47 tests 1 and 2, MC48 test 2)
+      - what: The scratch file 100B is open when the program starts (43B on it succeeded); a file opened with
+          access 2 (random read or write) also refuses 2B with 123B.
+        evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (ND-100 probe MONP5 tests 0 to 3)
     handler_check:
       ndmonlib: src/handlers/mon_2B_OutByte.c
       agrees: true
@@ -246,3 +260,20 @@ changes:
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md); ndmonlib generates the fetch and
       return code of each CPU from this block. Measured under SINTRAN III VSX/500 L on nd100x
       (nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md).
+  - date: '2026-11-30'
+    field: emulation.return_contract.errors
+    old: 030B No such device name (unsupported device class); 132B No file opened with this number.
+    new: 123B Not open for sequential write for both (100B, 101B, 777B and a file opened with access 2 measured).
+    why: Measured under SINTRAN III VSX/500 L on nd100x on both CPUs (nd-lang probes MONP1, MONP2, MC47;
+      docs/measurements/moncalls-m10b-errors-2026-11-30.md); ndmonlib BUGS.md M10, fixed in ndmonlib.
+  - date: '2026-11-30'
+    field: emulation.parameter_notes[0].note
+    old: anything else -> error 24.
+    new: anything else -> error 83 (123B), measured for 777B.
+    why: The same measurement (nd-lang probe MC47).
+  - date: '2026-11-30'
+    field: calling.nd100.measured, calling.nd500.measured
+    old: (no MONP2 entry; no nd500 measured list)
+    new: MONP2 test 1 (777B with 1102B in A); MC47 tests 1 and 2, MC48 test 2 (ND-500 error return, 123B);
+      MONP5 (the scratch file is open; a file opened with access 2 refuses 2B with 123B).
+    why: Plan item M10 (ndmonlib BUGS.md), lane-2 runs of 2026-11-30.

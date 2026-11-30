@@ -63,12 +63,21 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
     uint32_t limit = a->TextWrite_len;
 
     mon_log(MON_LOG_DEBUG, MON_ID_162B ": IN: DeviceNo=%o, %u bytes", device_no, limit);
-    /* File numbers are illegal for this call; other devices route to the
-     * console (this is a peripheral/terminal output call). */
-    if (is_mass_storage_file(device_no)) {
-        mon_log(MON_LOG_WARN, MON_ID_162B ": File numbers not allowed (device %o)", device_no);
-        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
-        a->ReturnStatus = 52;  /* to a fourth CALLG argument (ND-500), to A (ND-100) */
+    /* File numbers, and numbers that are no character device or terminal: error 123B "Not
+     * open for sequential write", nothing printed. Measured for 100B (the scratch file, open),
+     * 101B (no file open) and 777B: from a PLANC-500 program on the ND-5000 the call takes the
+     * error return with 123B (nd-lang probes MC47 tests 5 and 6, MC48 test 6); from an ND-100
+     * program (100B and 777B measured) there is no error return
+     * and A holds 140002B (probes MONP1 tests 7, 8 and MONP3 tests 0, 2, with counts 5, 3
+     * and 0) - that value is the nd100 return's error_status in 162B_OutString.yaml, not
+     * set here. ReturnStatus is left alone: the ND-500 return writes it only on success.
+     * (Before 2026-11-30 a file number gave 174B and 52 in ReturnStatus, from no source,
+     * and 777B printed the text.)
+     * nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md, BUGS.md M10. */
+    if (is_mass_storage_file(device_no) ||
+        (!is_character_device(device_no) && !is_terminal(device_no))) {
+        mon_log(MON_LOG_WARN, MON_ID_162B ": device %o refused", device_no);
+        mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);  /* 123B Not open for sequential write */
         return MON_ERROR;
     }
 

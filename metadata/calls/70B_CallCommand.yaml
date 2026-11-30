@@ -165,6 +165,30 @@ emulation:
       note: 'probes MC41 to MC44'
     - doc: 'nd-lang docs/measurements/moncalls-m8-2026-11-30.md'
       note: 'probes MC30, MC31'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, page: 99, example: mac, note: 'LDA (CMND'}}
+    result: []
+    return:
+      form: none
+      source: {doc: manual, page: 99, example: mac, note: 'nothing after MON 70 in the example; whether the call skips is not known'}
+  nd500:
+    available: true
+    min_args: 1
+    params:
+      - {name: Command, index: 0, pass: address, kind: descriptor, bytes: 80, inferred: true,
+          note: 'STRINGDATA in the example; the handler reads a [length:4][address:4] descriptor, else the text itself'}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 99, example: assembly_500, note: 'CALLG CallCommand, 1, Command; IF K GO Error'}
+    handler_check:
+      ndmonlib: src/handlers/mon_70B_CallCommand.c
+      agrees: true
+      checked: '2026-11-30'
+      note: Exactly one argument (any other count stops the program by name, only one was measured); the command
+        read with mon_read_descriptor_string, as here.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -194,3 +218,10 @@ changes:
     new:
     - notes[1] -> emulation.observed_calls
     why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block (ND-100 registers or list, ND-500 CALLG list, results, return form) from the manual's
+      MAC and assembly_500 examples, and the check against the ndmonlib handler.
+    why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
+      with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.

@@ -174,21 +174,65 @@ out CREATE-FILE in the forms SINTRAN III was measured with (nd-lang probes MC41 
 - The manual says the program terminates on an error in the command; for FILE ALREADY EXISTS,
   ILLEGAL CHARACTER IN PARAMETER and NOT DECIMAL NUMBER it did not. Other errors not measured.
 
-## M10 - 2B, 22B, 162B: the error answers on the ND-100 differ (2026-11-30)
+## M10 - 2B, 22B, 162B: the error answers (fixed 2026-11-30, one part open)
 
-Measured with an ND-100 MAC program under SINTRAN III VSX/500 L on nd100x (nd-lang probe MONP1,
-`docs/measurements/moncalls-nd100-first-2026-11-30.md`); SINTRAN's own text from 64B in quotes.
-The success paths agree with the library (`test/unit/test_calling.c`); these error answers do
-not, and are not changed yet, because the same work part answers the ND-500 and these cases
-were not measured from an ND-500 program:
+Measured under SINTRAN III VSX/500 L on nd100x, from ND-100 programs (nd-lang probes MONP1 to
+MONP5, `tools/image/lane2-nd100.sh`) and from PLANC-500 programs on the ND-5000 with
+ON ROUTINEERROR reading ERRCODE (probes MC47, MC48, `tools/image/lane2-probes.sh`); nd-lang
+`docs/measurements/moncalls-m10b-errors-2026-11-30.md`. Both CPUs give the same code; nothing
+is printed for any of these:
 
-| Call, device | SINTRAN III (ND-100) | this library |
+| Call, device | SINTRAN III | before | now |
+|---|---|---|---|
+| 2B, 777B | 123B | 030B | 123B |
+| 2B, 100B (the scratch file, open for random access) | 123B | wrote the byte | 123B |
+| 2B, 101B (not open) | 123B | 132B | 123B |
+| 2B, a file opened with access 2 | 123B | wrote the byte | 123B |
+| 22B, 777B / 100B / 101B | 240B | 030B / 174B / 174B | 240B |
+| 162B, 777B, ND-500 | K set, 123B | printed the text | K set, 123B |
+| 162B, 100B / 101B, ND-500 | K set, 123B, the status argument not written | 174B, 52 in a fourth argument | K set, 123B, the fourth argument not written |
+| 162B, 777B / 100B, ND-100 | no skip, 140002B in A | printed / 52 in A | no skip, 140002B in A |
+
+The scratch file 100B is open when a program starts (43B on it succeeded, MONP5 test 2), as
+ndmonlib has it (opened with access 2); 50B then gave 101B. The 2B rule now: only a file open
+with access 0, 4 or 5 takes a byte. Access 2 is measured; 4 and 5 are taken as sequential
+writing from their names (not measured). The 162B ND-100 value comes from the YAML (`calling.nd100.return.error_status`,
+generated into the return), not from the work part.
+
+Still open:
+
+- What 140002B in A means for 162B on the ND-100. Devices 777B and 100B, counts 5, 3 and 0 and
+  two different lists all gave it; device 2 printed and gave 0. 64B prints no text for it.
+- Whether SINTRAN III writes 162B's fourth CALLG argument on an error: PLANC-500 makes the
+  two-argument form only.
+- 2B and 22B to other numbers in the range above 77B that are no terminals, and 2B to a file
+  open with access 4 to 9, were not measured.
+
+## M12 - the calling: blocks against the handlers (2026-11-30)
+
+The `calling:` blocks of the 22 calls real programs use (nd-lang
+`docs/design-nd100-monitor-frontend.md` section 1.4) were written from the manual's MAC and
+assembly_500 examples (NDInsight `Developer/MON/calls`, `metadata/calls` here) and each `nd500`
+part was checked against what the handler reads. The handlers have not moved to the
+fetch / work / return split yet, so the generator skips these blocks (it lists them). Where a
+handler and the example differ (the YAML was not changed to fit the handler):
+
+| Call | Manual example | Handler |
 |---|---|---|
-| 2B, 777B | no skip, 123B "NOT OPEN FOR SEQUENTIAL WRITE" | 030B No such device name |
-| 2B, 100B (no file open) | no skip, 123B "NOT OPEN FOR SEQUENTIAL WRITE" | 132B No file opened with this number |
-| 22B, 777B | no skip, 240B "ILLEGAL DEVICE TYPE" | 030B No such device name |
-| 162B, 777B | nothing printed, no skip, 140002B in A | prints the text, status 0 |
-| 162B, 100B | nothing printed, no skip, 140002B in A | 174B, status 52 (ND-100: 52 in A) |
+| 66B InBufferSpace | 1 argument; the count in W1 | also writes the count to a second argument when there is one |
+| 3B SetEcho | 3 arguments always | needs only 2 (reads the table only for strategy 7) |
+| 71B DisableEscape, 72B EnableEscape | 1 argument | 0 arguments are taken as device 1, not 157B |
+| 221B CreateFile | 3 arguments | needs only 1; a missing StartAddress is 0, a missing NoOfPages 1 |
+| 44B GetUserEntry, 151B GetRTAddress, 267B TimeOut, 330B TerminalStatus | (the call) | not implemented: the registry marks them so and the dispatcher refuses them before the handler runs |
 
-Not known: what 140002B means (it is not a code 64B prints a text for); whether an ND-500
-program gets the same codes (the next lane-2 probe, with ON ROUTINEERROR to read ErrCode).
+Agree: 0B, 1B, 16B, 32B, 36B, 43B, 50B, 70B, 100B, 143B, 214B, 307B (and 2B, 22B, 162B, whose
+blocks are generated).
+
+Not known from the manual, marked in the blocks: whether the ND-100 forms of 3B, 32B, 70B, 71B,
+72B and 100B skip on success (their examples show nothing after the MON); how the ND-500
+string parameters of 32B, 44B, 50B, 70B, 151B and 221B are passed (the examples say
+STRINGDATA; the handlers read a [length:4][address:4] descriptor or the text itself, marked
+`inferred: true`); whether 267B's NoTimeUnits is one word or two on the ND-100; the size of
+330B's buffer (the example's H BLOCK 25B is 42 bytes, the parameter text says 44). None of the
+ND-100 forms of these 19 calls has been run under SINTRAN III except 43B and 50B (MONP5) and
+143B (MONP1).

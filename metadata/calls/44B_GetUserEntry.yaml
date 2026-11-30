@@ -128,6 +128,33 @@ emulation:
         (refused by name).'
   unverified:
     - Which name form 44B wants was not found (MC29 gave ERRCODE 21 for SYSTEM with an apostrophe and blanks).
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: Buff, loc: reg_addr, regs: [A], kind: buffer, bytes: 64, source: {doc: manual, page: 297, example: mac, note: 'LDA (BUFF; *+40/ makes 32 words'}}
+      - {name: UserName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, page: 297, example: mac, note: 'LDX (USER'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, page: 297, example: mac, note: 'JMP ERROR straight after MON 44'}
+  nd500:
+    available: true
+    min_args: 2
+    params:
+      - {name: UserName, index: 0, pass: address, kind: descriptor, bytes: 64, inferred: true,
+          note: 'STRINGDATA in the example; the form is not settled'}
+      - {name: Buff, index: 1, pass: address, kind: buffer, bytes: 64, io: O, note: 'H BLOCK 40B: 32 16-bit words'}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 297, example: assembly_500, note: 'CALLG GetUserEntry, 2, UserName, Buff; IF K GO ERROR'}
+    handler_check:
+      ndmonlib: src/handlers/mon_44B_GetUserEntry.c
+      agrees: false
+      checked: '2026-11-30'
+      note: Not implemented - the registry marks the call so, and the dispatcher refuses it before the handler
+        runs (stop, break or K set, as the front end chooses), so nothing is read (ndmonlib BUGS.md M12).
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -149,3 +176,10 @@ changes:
     new:
     - notes[0] -> emulation.observed_calls, emulation.unverified
     why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block (ND-100 registers or list, ND-500 CALLG list, results, return form) from the manual's
+      MAC and assembly_500 examples, and the check against the ndmonlib handler.
+    why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
+      with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.

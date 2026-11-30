@@ -116,3 +116,32 @@ emulation:
   sources:
     - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/0B-ExitFromProgram/README.md'
       note: 'CORRECTED 2026-07-15 header carries the byte-verified MCTAB[0B] = PRTEX = 032673B.'
+calling:
+  nd100:
+    available: true
+    params: []
+    result: []
+    return:
+      form: no_return
+      source: {doc: manual, page: 185, example: mac, note: 'MON 0 alone'}
+  nd500:
+    available: true
+    min_args: 0
+    params: []
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 185, example: assembly_500, note: 'CALLG ExitFromProgram, 0; IF K GO Error (possible with a wrong number of parameters)'}
+    handler_check:
+      ndmonlib: src/handlers/mon_0B_ExitFromProgram.c
+      agrees: true
+      checked: '2026-11-30'
+      note: The handler reads nothing and stops the program, as here; it does not check the argument count.
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block (ND-100 registers or list, ND-500 CALLG list, results, return form) from the manual's
+      MAC and assembly_500 examples, and the check against the ndmonlib handler.
+    why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
+      with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.

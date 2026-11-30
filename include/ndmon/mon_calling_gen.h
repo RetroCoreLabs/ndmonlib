@@ -183,9 +183,9 @@ static inline int mon_fetch_nd100_162B(MonNd100 *c, MonArgs_162B *a)
 }
 static inline void mon_return_nd100_162B(MonContext *ctx, MonNd100 *c, const MonArgs_162B *a, MonResult r)
 {
-    (void)ctx; (void)r;
+    (void)ctx;
     c->skip = 0;                           /* no skip return for this call */
-    c->a = (uint16_t)a->ReturnStatus;
+    c->a = (r == MON_SUCCESS) ? (uint16_t)a->ReturnStatus : (uint16_t)0140002u;  /* on an error: error_status, measured */
 }
 static inline MonResult mon_nd100_162B(MonContext *ctx, MonNd100 *c)
 {
@@ -233,7 +233,7 @@ static inline void mon_return_nd500_162B(MonContext *ctx, const MonArgs_162B *a,
 {
     (void)ctx; (void)a; (void)r;
     /* K and the error code are set by mon_set_error / mon_set_success in the work part */
-    if (ctx->arg_count > 3u) ctx->write_word(ctx->cpu, ctx->arg_addresses[3], a->ReturnStatus);
+    if (r == MON_SUCCESS && ctx->arg_count > 3u) ctx->write_word(ctx->cpu, ctx->arg_addresses[3], a->ReturnStatus);
     if (r == MON_SUCCESS && ctx->set_i1) ctx->set_i1(ctx->cpu, a->ReturnStatus);
 }
 static inline MonResult mon_nd500_162B(MonContext *ctx)

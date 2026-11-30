@@ -281,6 +281,37 @@ emulation:
       note: 'MCTAB[143B] = RSIO = 051430B, worker carved in 003-S3CP.'
     - doc: nd500x/src/libmon/handlers/mon_511B_DVIO.c
       note: 'The coupled change: RSIO InputDev=1 is useless without 511B DVIO (commit 2d9b00f).'
+calling:
+  nd100:
+    available: true
+    params: []
+    result:
+      - {name: ExecutionMode, reg: A}
+      - {name: InputDev, reg: T}
+      - {name: OutputDev, reg: D}
+      - {name: UserIndex, reg: X}
+    return:
+      form: none
+      source: {doc: manual, page: 183, example: mac, note: 'STA EXMOD, STT IFILE, COPY SD DA / STA OFILE, STX INDEX straight after MON 143'}
+    measured:
+      - what: An interactive program of user SYSTEM got A 0, T 1, D 1, X 0, at P+1.
+        evidence: nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 test 0)
+  nd500:
+    available: true
+    min_args: 0
+    params:
+      - {name: ExecutionMode, index: 0, pass: address, kind: int32, io: O, optional: true}
+      - {name: InputDev, index: 1, pass: address, kind: int32, io: O, optional: true}
+      - {name: OutputDev, index: 2, pass: address, kind: int32, io: O, optional: true}
+      - {name: UserIndex, index: 3, pass: address, kind: int32, io: O, optional: true}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 183, example: assembly_500, note: 'CALLG ExecutionInfo, 4, ExecutMode, InputDev, OutputDev, UserIndex'}
+    handler_check:
+      ndmonlib: src/handlers/mon_143B_ExecutionInfo.c
+      agrees: true
+      checked: '2026-11-30'
+      note: Each of the four is written as a 32-bit word when the argument is there, as here.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -318,3 +349,10 @@ changes:
     - notes[10] -> emulation.observed_calls
     - notes[11] -> emulation.observed_calls
     why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block (ND-100 registers or list, ND-500 CALLG list, results, return form) from the manual's
+      MAC and assembly_500 examples, and the check against the ndmonlib handler.
+    why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
+      with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.

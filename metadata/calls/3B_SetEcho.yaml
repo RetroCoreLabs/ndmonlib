@@ -199,3 +199,40 @@ emulation:
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: 'The manual body of this YAML.'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: DeviceNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, page: 441, example: mac, note: 'LDT DEVNO'}}
+      - {name: EchoStrategy, loc: reg, regs: [A], kind: int16, source: {doc: manual, page: 441, example: mac, note: 'LDA STRAT'}}
+      - {name: Table, loc: reg_addr, regs: [X], kind: buffer, bytes: 16, source: {doc: manual, page: 441, example: mac, note: 'LDX (TABLE; *+10/ makes a buffer of 8 words'}}
+    result: []
+    return:
+      form: none
+      source: {doc: manual, page: 441, example: mac, note: 'nothing after MON 3 in the example (no JMP ERROR, nothing stored); whether the call skips is not known'}
+  nd500:
+    available: true
+    min_args: 3
+    params:
+      - {name: DeviceNumber, index: 0, pass: address, kind: int32}
+      - {name: EchoStrategy, index: 1, pass: address, kind: int32}
+      - {name: Table, index: 2, pass: address, kind: buffer, bytes: 16, note: 'H BLOCK 8: eight 16-bit words, 128 bits'}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 441, example: assembly_500, note: 'CALLG SetEcho, 3, DeviceNumber, EchoStrategy, Table (no IF K in the example)'}
+    handler_check:
+      ndmonlib: src/handlers/mon_3B_SetEcho.c
+      agrees: false
+      checked: '2026-11-30'
+      note: The handler reads the table as four 32-bit words (16 bytes, 128 bits), the same bytes as the
+        example's eight 16-bit words, and only for strategy 7; but it needs only 2 arguments where the example
+        passes 3 (ndmonlib BUGS.md M12).
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block (ND-100 registers or list, ND-500 CALLG list, results, return form) from the manual's
+      MAC and assembly_500 examples, and the check against the ndmonlib handler.
+    why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
+      with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.

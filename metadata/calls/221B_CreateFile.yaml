@@ -258,3 +258,41 @@ emulation:
     - doc: nd500x/docs/MON_CSHARP_SYNC_HANDOFF.md
       note: 'Part C - the NoOfPages default defect.'
     - commit: '6b57202 (nd500x) - real SINTRAN error codes (file already exists = 62 / 076B)'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, page: 125, example: mac, note: 'LDX (FILE'}}
+      - {name: StartAddress, loc: reg, regs: [A, D], kind: int32, source: {doc: manual, page: 125, example: mac, note: 'LDD START: the double word in A (high) and D (low)'}}
+      - {name: NoOfPages, loc: reg_addr, regs: [T], kind: int32, source: {doc: manual, page: 125, example: mac, note: 'LDT (SIZE: the address of a double word'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, page: 125, example: mac, note: 'JMP ERROR straight after MON 221'}
+  nd500:
+    available: true
+    min_args: 3
+    params:
+      - {name: FileName, index: 0, pass: address, kind: descriptor, bytes: 64, inferred: true,
+          note: 'STRINGDATA in the manual example; read as a [length:4][address:4] descriptor (inferred from the handler)'}
+      - {name: StartAddress, index: 1, pass: address, kind: int32}
+      - {name: NoOfPages, index: 2, pass: address, kind: int32}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 125, example: assembly_500, note: 'CALLG CreateFile, 3, FileName, StartAddress, NoOfPages; IF K GO ERROR'}
+    handler_check:
+      ndmonlib: src/handlers/mon_221B_CreateFile.c
+      agrees: false
+      checked: '2026-11-30'
+      note: The handler needs only 1 argument and takes a missing StartAddress as 0 and a missing NoOfPages as 1;
+        the example always passes 3 (ndmonlib BUGS.md M12).
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: calling
+    old: (none)
+    new: The calling block (ND-100 registers or list, ND-500 CALLG list, results, return form) from the manual's
+      MAC and assembly_500 examples, and the check against the ndmonlib handler.
+    why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
+      with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.
