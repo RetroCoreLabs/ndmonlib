@@ -400,6 +400,11 @@ void mon_set_command_buffer(const char* command);
  */
 int mon_open_scratch_file(const char* filename, const char* filetype);
 
+/* Opens the scratch file as 100B when the configuration asks for it and it is not open; call it
+ * before each program (MON 0B closes it). Returns 64 (100B), or -1 when not configured or on a
+ * failure. */
+int mon_ensure_scratch_file(void);
+
 /**
  * Check if a file is marked as scratch (delete on close).
  */

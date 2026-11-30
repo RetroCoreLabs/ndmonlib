@@ -2196,6 +2196,18 @@ int mon_open_scratch_file(const char* filename, const char* filetype) {
     return mon_file_open(filename, filetype, ACCESS_RAND_RDWR);
 }
 
+int mon_ensure_scratch_file(void) {
+    /* The scratch file is open as file 100B when a program starts: SINTRAN III gave a PLANC-500
+     * program 124B for 1B on 100B (open for random access) and an ND-100 program its size for
+     * 62B on 100B (nd-lang tests/moncall M1 and M62). A program's end (MON 0B) closes every file,
+     * the scratch file too, so a front end calls this before each program. Opens it only when
+     * the configuration asks for it (mon_config_get_auto_scratch_64) and it is not open. */
+    if (!mon_config_get_auto_scratch_64()) return -1;
+    OpenFileEntry* scr = mon_file_table_get(64 /* file 100B */);
+    if (scr && scr->in_use) return 64;
+    return mon_open_scratch_file("(SCRATCH)SCRATCH64", "DATA");
+}
+
 bool mon_is_scratch_file(int file_number) {
     if (!mon_file_table_is_valid_file_number(file_number)) {
         return false;

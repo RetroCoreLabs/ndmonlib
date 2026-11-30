@@ -1189,6 +1189,25 @@ static MonResult nd100_inbt0(MonContext* ctx, MonNd100* c) {
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* mon_ensure_scratch_file: the scratch file is 100B at each program start, opened again after
+ * a program's end has closed it. */
+static void test_ensure_scratch(void) {
+    printf("== the scratch file 100B before each program ==\n");
+    int keep = mon_config_get_auto_scratch_64();
+    mon_config_set_auto_scratch_64(1);
+    mon_file_table_init();
+    check(mon_ensure_scratch_file() == 64, "not open: opened as 100B");
+    check(mon_ensure_scratch_file() == 64, "already open: 100B, nothing opened again");
+    mon_file_table_init();
+    check(mon_file_table_get(64) == NULL || !mon_file_table_get(64)->in_use, "after a reset 100B is closed");
+    check(mon_ensure_scratch_file() == 64, "opened again as 100B");
+    mon_config_set_auto_scratch_64(0);
+    mon_file_table_init();
+    check(mon_ensure_scratch_file() == -1, "not configured: nothing opened");
+    mon_config_set_auto_scratch_64(keep);
+    mon_file_table_init();
+}
+
 static void test_nd100_1B_device0(void) {
     MonContext ctx; MonNd100 c;
     printf("== 1B InByte device 0, ND-100 form (nd-lang probe MONPN) ==\n");
@@ -2738,6 +2757,7 @@ int main(void) {
     test_close_all_keeps_scratch_43B();
     test_nd100_50B();
     test_nd100_1B_device0();
+    test_ensure_scratch();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();
     test_fullfilename_256B_abbreviation();
