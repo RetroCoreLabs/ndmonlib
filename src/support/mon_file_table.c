@@ -771,8 +771,8 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
             mon_log(MON_LOG_WARN, "MON OPEN: quoted name but '%s' already exists -> 076B", host_path);
             return -62;  /* 076B File already exists */
         }
-        /* the access code is looked at after the name (see below), before anything is made */
-        if (access_mode > ACCESS_RAND_EXTEND) return -68;  /* 104B No such access code */
+        /* access codes 10 and 11 (see below): not known, nothing is made */
+        if (access_mode > ACCESS_RAND_EXTEND) return -100;
         fp = fopen(host_path, "w+b");  /* absent + quoted -> create */
     } else if (!fp && is_scratch && allows_write) {
         fp = fopen(host_path, "w+b");  /* scratch files are created on open */
@@ -836,17 +836,16 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         return -46;  /* Error 46: No such filename */
     }
 
-    /* The access code is looked at after the name and before the open-for-write check, the
-     * order SINTRAN III gave an ND-500 program (nd-lang tests/moncall M50, two boots,
-     * BUGS.md M23): access code 11 on a file that does not exist gave 056B (case 11), and
-     * -1 on a file open for write gave 104B, not 116B (case 07). An ND-100 program gets
-     * 104B for 13B on a file that does not exist: there the code is looked at first (no
-     * ND-100 form of 50B in ndmonlib yet). The ND-500 took access code 10 (case 10 opened a
-     * new file; on a file open for write it gave 105B, case 06); what 10 does is not known,
-     * so it is refused here as before (M23 open). */
+    /* Access codes 10 and 11 from an ND-500 program pass SINTRAN III's code check (the
+     * caller, mon_50B_OpenFile, refuses the others; BUGS.md M23): 10 opened a new file
+     * (nd-lang tests/moncall M50 case 10) and gave 105B on a file open for write (case 06),
+     * 11 gave 056B on a file that does not exist (case 11). What they do with a file that
+     * is there is not known, so the caller stops the program by name on -100. (An ND-100
+     * program gets 104B for 12B and 13B even on a missing file; no ND-100 form of 50B in
+     * ndmonlib yet.) */
     if (access_mode > ACCESS_RAND_EXTEND) {
         fclose(fp);
-        return -68;  /* 104B No such access code */
+        return -100;
     }
 
     /* Get file size with error checking */

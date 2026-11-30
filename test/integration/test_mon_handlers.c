@@ -1102,12 +1102,17 @@ static void test_m23_50B_221B_as_sintran(void) {
           "50B access code -1 on a file open for write: 104B, the code before the open check (M50 07)");
     check(call_open(&ctx, 0, 11u, "M23-NONE", "DATA") == MON_ERROR &&
               ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
-          "50B access code 11 on a file that does not exist: 056B, the name before the code (M50 11)");
-    check(call_open(&ctx, 0, 0x100u, "M23-E:SYMB", "DATA") == MON_ERROR &&
+          "50B access code 11 on a file that does not exist: 056B (M50 11)");
+    check(call_open(&ctx, 0, 0xFFFFFFFFu, "M23-NONE", "DATA") == MON_ERROR &&
               ctx.error_code == MON_ERR_NO_SUCH_ACCESS_CODE,
-          "50B access code 400B does not wrap round to 0: 104B");
+          "50B access code -1 on a file that does not exist: 104B before the name (tutorial T1902)");
     check(call_open(&ctx, 0, 0xFFFFFFFFu, "\"M23-G\"", "DATA") == MON_ERROR && size_of("M23-G.DATA") == -1,
-          "50B a bad access code on a new name in quotes makes no file");
+          "50B access code -1 on a new name in quotes makes no file");
+    check(call_open(&ctx, 0, 10u, "\"M23-H\"", "DATA") == MON_ERROR && ctx.halt_requested &&
+              size_of("M23-H.DATA") == -1,
+          "50B access code 10 on a new name in quotes: not known, stops by name, makes no file");
+    check(call_open(&ctx, 0, 0x100u, "M23-E:SYMB", "DATA") == MON_ERROR && ctx.halt_requested,
+          "50B access code 400B: not measured, stops by name (no wrap round to 0)");
     mon_file_close((int)fa);
     mon_file_close((int)fb);
     check(call_open(&ctx, 0, ACCESS_SEQ_READ, "M23-D", "DATA") == MON_SUCCESS,

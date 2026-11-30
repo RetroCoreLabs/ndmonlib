@@ -444,7 +444,7 @@ only such commands); `COPY` (equal to a command and the start of COPY-FILE) thro
 console it ran COPY.
 
 
-## M23 - 50B OpenFile and 221B CreateFile: answers that differ from SINTRAN III (four fixed 2026-11-30, three open)
+## M23 - 50B OpenFile and 221B CreateFile: answers that differ from SINTRAN III (fixed in part 2026-11-30, four points open)
 
 nd-lang `tests/moncall` M50 and M221 (SINTRAN III VSX/500 L on nd100x with its ND-5000, both
 CPUs, twice on two boots; nd-lang `docs/measurements/moncall-t2-2026-11-30.md` batch 5), against
@@ -453,8 +453,8 @@ nd500x (lane 3a) and the PC (lane 4) with ndmonlib before this change:
 | Case | SINTRAN III, ND-500 | ndmonlib before | now |
 |---|---|---|---|
 | 50B a file open for write, opened again (access 1, or 3 after 2) | 116B File already opened for write by you | opened it again | 116B |
-| 50B access -1 on a file open for write | 104B | 104B (by luck: the code was checked first) | 104B, the code checked after the name |
-| 50B access 11 on a file that does not exist | 056B | 104B | 056B |
+| 50B access -1 on a file open for write, or on a file that does not exist (nd-lang tutorial ch19/T1902: OPEN with access Q, which PLANC-LIB passes as -1) | 104B, before the name | 104B | 104B |
+| 50B access 11 on a file that does not exist | 056B | 104B | 056B: 10 and 11 pass the code check (inference), the name is looked up |
 | 221B `M221-A` (no type) | makes `M221-A:DATA` | made `M221-A` with no type | `M221-A:DATA` |
 | 221B a contiguous file of 4 pages | 0 bytes in the file | filled with 4 * 2048 bytes | 0 bytes |
 | 221B `"M221-F"` (in quotes) | 021B Illegal character in parameter | made a file | 021B |
@@ -462,8 +462,9 @@ nd500x (lane 3a) and the PC (lane 4) with ndmonlib before this change:
 Still open:
 
 - **50B access code 10 on the ND-500**: SINTRAN III took it (a new name in quotes was opened,
-  normal return; a file open for write gave 105B, not 116B). What 10 does is not known, so
-  ndmonlib still gives 104B. The ND-100 gave 104B for 10 and 11 (12B and 13B), and for 13B on a
+  normal return; a file open for write gave 105B, not 116B). What 10 and 11 do is not known, so
+  ndmonlib stops the program by name when it gets one of them for a file that is there (or a new
+  name in quotes); above 11 it stops by name too (not measured). The ND-100 gave 104B for 10 and 11 (12B and 13B), and for 13B on a
   file that does not exist: there the code is checked before the name. These two cases run only
   in the ND-100 probe of nd-lang (`M50.cases` cases 06 and 10).
 - **221B page counts**: -1 pages gave 067B Contiguous space not available and 7777777B pages
@@ -500,3 +501,10 @@ Test test_calling (test_16B_errors), both CPUs.
 Also open there: with no type set, SINTRAN III gave A 0 (cases 01, 02); ndmonlib gives the
 startup default (mon_terminal_type_default, 6 unless NDMON_TERMINAL_TYPE or ND500X_TERMINAL_TYPE
 says otherwise), which is an emulator choice standing in for the operator's SET-TERMINAL-TYPE.
+
+The fix also changed two programs of nd-lang whose expected output came from nd500x with the old
+ndmonlib: `tests/oracle/filelib/H03`, `H04`, `H08` print FILESIZE 1556, 1050 and 1040 where
+they printed 2048 (a file made by 221B holds no bytes now), and `tests/tutorial/ch19/T1905` now
+prints what SINTRAN III printed (size 1040, nd-lang BUGS.md B10). 1556 after records 1 and 3 is
+what SINTRAN III gave in M16; M16 stays open for FILESIZE after a sequential open (0 under
+SINTRAN III).

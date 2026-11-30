@@ -280,7 +280,7 @@ emulation:
         meaning: 'Illegal parameter (AccessCode > 9)'
 
   verified:
-    - claim: "A file the program has open for write is not opened again: 116B File already opened for write by you, for any access code (sequential write then sequential read; random read or write then random read only). The access code is looked at after the name and before that check on the ND-500: code 11 on a file that does not exist gave 056B, code -1 on a file open for write 104B. ndmonlib answers so since BUGS.md M23 (it opened the file again, and checked the code first)."
+    - claim: "A file the program has open for write is not opened again: 116B File already opened for write by you, for any access code (sequential write then sequential read; random read or write then random read only). On the ND-500 a negative access code is 104B before the name is looked at (-1 on a file that does not exist: nd-lang tests/tutorial ch19/T1902, OPEN with access Q, which PLANC-LIB passes as -1; -1 on a file open for write: M50 case 07), while code 11 on a file that does not exist gave 056B and code 10 was taken (inference: the ND-500 code check lets 10 and 11 through). ndmonlib answers so since BUGS.md M23 (it opened the file again); for 10 and 11 on a file that is there it stops the program by name."
       evidence: "nd-lang tests/moncall/golden/nd500/M50.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5); ndmonlib test_m23_50B_221B_as_sintran"
     - claim: >-
         The abbreviated-name matcher (COMPS/GOBJI) is implemented as carved and
@@ -305,7 +305,7 @@ emulation:
         in observed runs.
 
   unverified:
-    - "The ND-500 took access code 10 (one above the manual's last, 9): a new name in quotes was opened (normal return, file number 103B) and a file open for write gave 105B File already open, not 116B. What code 10 does is not known; ndmonlib refuses it with 104B (BUGS.md M23, open). The ND-100 gave 104B for 10 and 11 (12B, 13B), and for 13B on a file that does not exist, so there the code is looked at before the name. Evidence: nd-lang tests/moncall/golden/nd500/M50.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5), nd-lang tests/moncall/golden/nd100/M50.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
+    - "The ND-500 took access code 10 (one above the manual's last, 9): a new name in quotes was opened (normal return, file number 103B) and a file open for write gave 105B File already open, not 116B. What code 10 does is not known; ndmonlib stops the program by name when it is given 10 or 11 for a file that is there or a new name in quotes, and above 11 (BUGS.md M23, open). The ND-100 gave 104B for 10 and 11 (12B, 13B), and for 13B on a file that does not exist, so there the code is looked at before the name. Evidence: nd-lang tests/moncall/golden/nd500/M50.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5), nd-lang tests/moncall/golden/nd100/M50.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
     - >-
       COMPS edge: when the STORED name runs out of subparts before the SUPPLIED
       name (i.e. the supplied name has MORE subparts than the stored one), the
