@@ -70,6 +70,32 @@ uint32_t mon_clock_tused_basic_units(void) {
     return (uint32_t)basic_units;
 }
 
+/* Basic time units (1/50 s) since the emulated system started: the first use of the
+ * clock in this process, as no SINTRAN boot comes before it. 11B GetBasicTime. Measured
+ * under SINTRAN III VSX/500 L (nd-lang probe MC29): 2916 about a minute after the boot,
+ * then 3017 after a TimeOut (267B) of 2 seconds: 50 units a second. 0 in deterministic
+ * runs, like the time used above. */
+static struct timespec g_system_start;
+static int g_system_started = 0;
+
+uint32_t mon_clock_system_basic_units(void) {
+    if (g_deterministic) {
+        return 0u;
+    }
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (!g_system_started) {
+        g_system_start = now;
+        g_system_started = 1;
+    }
+    int64_t elapsed_ns = (int64_t)(now.tv_sec - g_system_start.tv_sec) * 1000000000LL
+                       + (int64_t)(now.tv_nsec - g_system_start.tv_nsec);
+    int64_t basic_units = elapsed_ns / 20000000LL;  /* 20 ms per unit */
+    if (basic_units < 0) basic_units = 0;
+    if (basic_units > 0xFFFFFFFFLL) basic_units = 0xFFFFFFFFLL;
+    return (uint32_t)basic_units;
+}
+
 void mon_clock_reset_session(void) {
     clock_gettime(CLOCK_MONOTONIC, &g_session_start);
     g_session_initialized = 1;

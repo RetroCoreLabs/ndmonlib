@@ -733,6 +733,57 @@ static void test_counts_refused_without_peek_M7(void) {
     mon_file_table_set_console(NULL);
 }
 
+/* M3: 214B GetUserName is refused by name: no form was measured to name a user. */
+static void test_getusername_214B_refused_M3(void) {
+    MonContext ctx;
+    printf("== M3: 214B GetUserName is refused ==\n");
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    ctx.arg_count = 3;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x340;
+    ctx.arg_addresses[2] = 0x344;
+    ctx.mon_number = 140u;                      /* 214B */
+    (void)mon_dispatch(&ctx);
+    check(ctx.halt_requested || ctx.break_requested, "214B: the run stops, no made-up name");
+    check(mock_mem[0x300] == 0, "214B: nothing written");
+}
+
+/* 262B: the 24 bytes SINTRAN III gave (probe MC29). */
+static void test_systeminfo_262B_as_sintran(void) {
+    static const uint8_t want[24] = { 0, 100, 2, 2, 0, 0, 0, 110, 5, 76, 0, 0,
+                                      0, 0, 0, 34, 0, 9, 0, 16, 0, 12, 7, 196 };
+    MonContext ctx;
+    printf("== 262B GetSystemInfo: the bytes SINTRAN III gave ==\n");
+    init_ctx(&ctx);
+    memset(mock_mem, 0x23, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, 0u);
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x400;
+    ctx.mon_number = 178u;                      /* 262B */
+    check(mon_dispatch(&ctx) == MON_SUCCESS && memcmp(&mock_mem[0x400], want, 24) == 0,
+          "262B: the 24 bytes of MC29");
+    check(mock_mem[0x400 + 24] == 0x23, "262B: nothing written after them");
+}
+
+/* 11B: 50 units a second from the clock (MC29: 101 units over 2 seconds). */
+static void test_basictime_11B_clock(void) {
+    MonContext ctx;
+    printf("== 11B GetBasicTime: 50 units a second ==\n");
+    init_ctx(&ctx);
+    ctx.set_i1 = mock_set_i1;
+    ctx.arg_count = 0;
+    ctx.cpu = &ctx;                             /* any non-NULL CPU */
+    ctx.mon_number = 9u;                        /* 11B */
+    check(mon_dispatch(&ctx) == MON_SUCCESS, "11B: no error");
+    uint32_t t1 = last_i1;
+    usleep(300000);                             /* 0.3 s = 15 units */
+    check(mon_dispatch(&ctx) == MON_SUCCESS, "11B again: no error");
+    uint32_t d = last_i1 - t1;
+    check(d >= 14u && d <= 30u, "11B: 0.3 s later it moved by about 15 units");
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -753,6 +804,9 @@ int main(void) {
     test_inbufferspace_66B_as_sintran();
     test_counts_on_stdio_pipe_M7();
     test_counts_refused_without_peek_M7();
+    test_getusername_214B_refused_M3();
+    test_systeminfo_262B_as_sintran();
+    test_basictime_11B_clock();
     test_nowait_307B_36B_as_sintran();
     test_fsmty_327B_fn3_full_name();
 

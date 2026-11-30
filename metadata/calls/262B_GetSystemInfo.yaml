@@ -8,6 +8,14 @@ short_names:
 - CPUST
 description: Gets various system information. The system number, the CPU type, the SINTRAN III version,
   the instruction set, the patch indicator, and the system generation time are returned.
+notes:
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+    #MON_P, probe MC29: MONITOR_CALL(262B, 0, buf) gave the 24 bytes 0 100 2 2 0 0 0 110 5 76 0 0 0
+    0 0 34 0 9 0 16 0 12 7 196 (words 100, 1002B, 0, 156B, 2514B, 0, 0, 42B, 11B, 20B, 14B, 3704B),
+    no error return. The last five words read as 1988-12-16 09:34, also the date the booted system
+    showed, so whether they are the generation time or the clock at boot is not settled. ndmonlib
+    now gives these bytes; before it gave system 1, CPU 4, 1990, values never measured.
 see_also: []
 parameters:
 - name: Number
@@ -210,3 +218,16 @@ emulation:
       note: 'MCTAB[262B] = CPUST = 063022B, worker carved in 006-S3FS.'
     - doc: nd500x/docs/HANDOFF_MON_COMPLETENESS.md
       note: 'Audit line: buffer filled, bytes 2/3 = 0, no ND-500 encoding per the oracle.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (not there)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+      #MON_P, probe MC29: MONITOR_CALL(262B, 0, buf) gave the 24 bytes 0 100 2 2 0 0 0 110 5 76 0 0 0
+      0 0 34 0 9 0 16 0 12 7 196 (words 100, 1002B, 0, 156B, 2514B, 0, 0, 42B, 11B, 20B, 14B, 3704B),
+      no error return. The last five words read as 1988-12-16 09:34, also the date the booted system
+      showed, so whether they are the generation time or the clock at boot is not settled. ndmonlib
+      now gives these bytes; before it gave system 1, CPU 4, 1990, values never measured.'
+    why: 'Probe MC29 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4).'

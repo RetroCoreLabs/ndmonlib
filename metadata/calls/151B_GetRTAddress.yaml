@@ -9,6 +9,11 @@ short_names:
 description: Gets the address of an RT description. You specify the name of the RT program. See the SINTRAN III Real Time Guide (ND-860133) for further information.
 notes:
 - In SINTRAN III, version J and older, this monitor call is only available to RT programs.
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+    #MON_P, probe MC29: MONITOR_CALL(151B, name, a) with DUMMY and an apostrophe gave a = 5177, no
+    error return: the RT program DUMMY exists on that system. ndmonlib has a stub (refused by name);
+    it knows no RT programs.
 see_also:
 - GetRTDescr
 - GetRTName
@@ -100,3 +105,14 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (the notes before it stay)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+      #MON_P, probe MC29: MONITOR_CALL(151B, name, a) with DUMMY and an apostrophe gave a = 5177, no
+      error return: the RT program DUMMY exists on that system. ndmonlib has a stub (refused by name);
+      it knows no RT programs.'
+    why: 'Probe MC29 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4).'

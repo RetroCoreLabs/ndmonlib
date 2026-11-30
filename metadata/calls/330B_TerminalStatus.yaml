@@ -16,6 +16,12 @@ notes:
     Version history: in the M-version the CPU-time returned by MON 330 (TERST) is
     now the sum of the ND-100 CPU time and the ND-500/5000 CPU time
     (ND-860230-7A-EN SINTRAN III - Release Information - M-Version.md:1186-1188).
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+    #MON_P, probe MC29, user LANE2, buffer filled with 35 first: bytes 0-15 LANE2 and an apostrophe
+    followed by E MC29:PLN (bytes that were in SINTRAN's buffer), 16-17 = 1, 18-19 = 1, 20-23 = 0,
+    24-28 MC29 and an apostrophe, the rest 0; no error return. ndmonlib has a stub (refused by
+    name).
 see_also:
 - '@TERMINAL-STATUS'
 parameters:
@@ -115,3 +121,15 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (the notes before it stay)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+      #MON_P, probe MC29, user LANE2, buffer filled with 35 first: bytes 0-15 LANE2 and an apostrophe
+      followed by E MC29:PLN (bytes that were in SINTRAN''s buffer), 16-17 = 1, 18-19 = 1, 20-23 = 0,
+      24-28 MC29 and an apostrophe, the rest 0; no error return. ndmonlib has a stub (refused by
+      name).'
+    why: 'Probe MC29 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4).'

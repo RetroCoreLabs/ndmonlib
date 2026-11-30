@@ -10,6 +10,13 @@ description: '**Time**
 
 
   - The internal time is set to 0 each time SINTRAN III is started.'
+notes:
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+    #MON_P, probe MC29: 2916 about a minute after the boot, then 3017 after TimeOut (267B) of 2
+    seconds: 101 units, 50 a second. ndmonlib now counts 1/50 seconds of the host clock from the
+    first use of its clock (the emulated system has no boot before it); before it gave the
+    instruction count / 40000, a time that ran with the CPU and not the clock.
 see_also:
 - GetCurrentTime
 - AdjustClock
@@ -207,3 +214,15 @@ emulation:
       note: 'Dispatch chain + TIME worker, byte-verified.'
     - doc: nd500x/docs/MON_CSHARP_SYNC_HANDOFF.md
       note: 'PART C - the LONGINT/pinned-clock correction, audited, not applied.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (not there)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+      #MON_P, probe MC29: 2916 about a minute after the boot, then 3017 after TimeOut (267B) of 2
+      seconds: 101 units, 50 a second. ndmonlib now counts 1/50 seconds of the host clock from the
+      first use of its clock (the emulated system has no boot before it); before it gave the
+      instruction count / 40000, a time that ran with the CPU and not the clock.'
+    why: 'Probe MC29 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4).'

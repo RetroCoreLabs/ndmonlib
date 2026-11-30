@@ -19,6 +19,7 @@
  */
 
 #include "mon.h"
+#include "mon_clock.h"
 #include "mon_log.h"
 
 MonResult mon_11B_GetBasicTime(MonContext* ctx) {
@@ -29,14 +30,10 @@ MonResult mon_11B_GetBasicTime(MonContext* ctx) {
 
     /* Get instruction count from CPU via callback and convert to basic time units */
     /* At ~2 MHz execution, 40000 instructions = 1/50th second = 1 basic time unit */
-    uint64_t instruction_count = 0;
-    if (ctx->get_instruction_count) {
-        instruction_count = ctx->get_instruction_count(ctx->cpu);
-    }
-    uint64_t basic_time = instruction_count / 40000;
-    uint32_t time_value = (uint32_t)(basic_time & 0xFFFFFFFF);
-
-    /* Return result in W1 register (required for ASSEMBLY-500 callers) */
+    /* SINTRAN III counts the internal time from its start, 50 units a second (probe
+     * MC29: 101 units over a TimeOut of 2 seconds). It was the instruction count / 40000,
+     * a time that ran with the CPU, not with the clock. */
+    uint32_t time_value = mon_clock_system_basic_units();
     if (ctx->set_i1) {
         ctx->set_i1(ctx->cpu, time_value);
     }

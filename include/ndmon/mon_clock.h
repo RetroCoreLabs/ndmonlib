@@ -45,4 +45,7 @@ uint32_t mon_clock_tused_basic_units(void);
 /* Reset the TUSED session baseline to "now" (real-clock mode only). */
 void mon_clock_reset_session(void);
 
+/* Basic time units (1/50 s) since the emulated system started (11B GetBasicTime). */
+uint32_t mon_clock_system_basic_units(void);
+
 #endif /* MON_CLOCK_H */

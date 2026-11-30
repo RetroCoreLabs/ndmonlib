@@ -26,6 +26,12 @@ notes:
   8 bits of the lowermost halfword. i.e. bits 8-15, and the User Index is the lowermost 8 bits, i.e. bits
   0-7, (the uppermost halfword, bits 16-31, is zero - i.e. all bits are cleared). Not used for RT programs.
 - Standard Error Code. See appendix A.
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+    #MON_P, probe MC29, run by user LANE2 at the console: 0 1 1 9 (interactive, input 1, output 1,
+    user index 9); for user SYSTEM 0 1 1 0 (probe MC25). ndmonlib gives 0 1 1 401B (257) for every
+    user: the user index is not the owner's. Not changed: the ND compiler and linker call 143B, and
+    the user index of the emulated users is not known to ndmonlib (BUGS.md M8).
 see_also: []
 parameters:
 - name: ExecutionMode
@@ -266,3 +272,15 @@ emulation:
       note: 'MCTAB[143B] = RSIO = 051430B, worker carved in 003-S3CP.'
     - doc: nd500x/src/libmon/handlers/mon_511B_DVIO.c
       note: 'The coupled change: RSIO InputDev=1 is useless without 511B DVIO (commit 2d9b00f).'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (the notes before it stay)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+      #MON_P, probe MC29, run by user LANE2 at the console: 0 1 1 9 (interactive, input 1, output 1,
+      user index 9); for user SYSTEM 0 1 1 0 (probe MC25). ndmonlib gives 0 1 1 401B (257) for every
+      user: the user index is not the owner''s. Not changed: the ND compiler and linker call 143B, and
+      the user index of the emulated users is not known to ndmonlib (BUGS.md M8).'
+    why: 'Probe MC29 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4).'

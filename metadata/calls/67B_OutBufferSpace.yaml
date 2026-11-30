@@ -11,6 +11,12 @@ description: 'Gets the number of free bytes in the output buffer (number of byte
 
   - This monitor call is not available for internal devices. Use InBufferSpace and subtract this size
   from the inbuffer size.'
+notes:
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+    #MON_P, probe MC29: MONITOR_CALL(67B, 1, n) gave 184 right after a line of output, no error
+    return. The size of the output buffer was not measured. ndmonlib answered 2048 always; it now
+    does not implement the call and refuses it by name.
 see_also:
 - ClearOutBuffer
 - InBufferSpace
@@ -159,3 +165,14 @@ emulation:
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: 'The manual body of this YAML.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-11-30'
+    field: notes
+    old: (not there)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+      #MON_P, probe MC29: MONITOR_CALL(67B, 1, n) gave 184 right after a line of output, no error
+      return. The size of the output buffer was not measured. ndmonlib answered 2048 always; it now
+      does not implement the call and refuses it by name.'
+    why: 'Probe MC29 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4).'

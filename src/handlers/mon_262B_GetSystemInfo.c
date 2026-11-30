@@ -47,66 +47,21 @@ MonResult mon_262B_GetSystemInfo(MonContext* ctx) {
 
     /* Write 24-byte buffer */
     /* Bytes 0:1 - System number (16 bits) */
-    ctx->write_byte(ctx->cpu, buffer_addr + 0, 0);
-    ctx->write_byte(ctx->cpu, buffer_addr + 1, 1);  /* System 1 */
-
-    /* Bytes 2:3 describe the FRONT-END ND-100-family CPU that runs SINTRAN III,
-     * NOT the ND-500 coprocessor - the L07 oracle (mon-oracle-for-NC/262B-CPUST.md,
-     * sec 5) is explicit that there is no ND-500 encoding for these two bytes and
-     * that a real machine reports the front-end identity here. On an ND-5800 the
-     * front end is an ND-110/CX-class CPU, so per the manual table:
-     *   byte 2 = 4  (ND-110/CX or ND-120/CX, 48-bit FP)
-     *   byte 3 = 3  (ND-110/CX / ND-120/CX, 16-PIT micro-segment administration)
-     * (Previously 0/0, which is not a valid ND-100-family value.) */
-    ctx->write_byte(ctx->cpu, buffer_addr + 2, 4);   /* CPU type: ND-110/CX 48-bit FP */
-    ctx->write_byte(ctx->cpu, buffer_addr + 3, 3);   /* Instruction set: 16-PIT micro-seg admin */
-
-    /* Bytes 4:5 - Microprogram version. Report the ND-5800 control-store version
-     * 11930 (0x2E9A = MICRO-5800-B30), the same value the sysgen range-check and
-     * the octobus VERSION path expect for an ND-5800. */
-    ctx->write_byte(ctx->cpu, buffer_addr + 4, (11930 >> 8) & 0xFF);
-    ctx->write_byte(ctx->cpu, buffer_addr + 5, 11930 & 0xFF);
-
-    /* Bytes 6:7 - System type = the machine MODEL number. This machine is an
-     * ND-5800, so report 5800 here (the field that carries 100/500/502/5561/...
-     * per the manual). This is where "CPU type 5800" belongs - not byte 2, which
-     * is the front-end CPU-type enum above. */
-    ctx->write_byte(ctx->cpu, buffer_addr + 6, (5800 >> 8) & 0xFF);
-    ctx->write_byte(ctx->cpu, buffer_addr + 7, 5800 & 0xFF);
-
-    /* Byte 8 - Operating system (5 = SINTRAN III VSX-500) */
-    ctx->write_byte(ctx->cpu, buffer_addr + 8, 5);
-
-    /* Byte 9 - OS version (ASCII 'L' = 0x4C for SINTRAN L) */
-    ctx->write_byte(ctx->cpu, buffer_addr + 9, 'L');
-
-    /* Bytes 10:11 - Reserved */
-    ctx->write_byte(ctx->cpu, buffer_addr + 10, 0);
-    ctx->write_byte(ctx->cpu, buffer_addr + 11, 0);
-
-    /* Bytes 12:13 - Patch level indicator */
-    ctx->write_byte(ctx->cpu, buffer_addr + 12, 0);
-    ctx->write_byte(ctx->cpu, buffer_addr + 13, 0);
-
-    /* Bytes 14:15 - Generation time (minutes) */
-    ctx->write_byte(ctx->cpu, buffer_addr + 14, 0);
-    ctx->write_byte(ctx->cpu, buffer_addr + 15, 0);
-
-    /* Bytes 16:17 - Generation time (hours) */
-    ctx->write_byte(ctx->cpu, buffer_addr + 16, 0);
-    ctx->write_byte(ctx->cpu, buffer_addr + 17, 0);
-
-    /* Bytes 18:19 - Generation time (day) */
-    ctx->write_byte(ctx->cpu, buffer_addr + 18, 0);
-    ctx->write_byte(ctx->cpu, buffer_addr + 19, 1);
-
-    /* Bytes 20:21 - Generation time (month) */
-    ctx->write_byte(ctx->cpu, buffer_addr + 20, 0);
-    ctx->write_byte(ctx->cpu, buffer_addr + 21, 1);
-
-    /* Bytes 22:23 - Generation time (year) */
-    ctx->write_byte(ctx->cpu, buffer_addr + 22, (1990 >> 8) & 0xFF);
-    ctx->write_byte(ctx->cpu, buffer_addr + 23, 1990 & 0xFF);
+    /* The 24 bytes SINTRAN III VSX/500 L gave on the nd100x ND-5000 pack (nd-lang probe
+     * MC29, docs/measurements/moncalls-m7-122b-214b-2026-11-30.md), the system ndmonlib
+     * stands in for: words 100, 1002B, 0, 156B, 2514B, 0, 0, 42B, 11B, 20B, 14B, 3704B.
+     * By the manual's order that is system number 100, CPU type and instruction set,
+     * version, patch indicator, and a time 1988-12-16 09:34 - also the date the booted
+     * system showed, so whether it is the generation time or the clock at boot is not
+     * settled. The values ndmonlib wrote before (system 1, 1990) were never measured. */
+    static const uint8_t measured[24] = {
+        0, 100, 2, 2, 0, 0, 0, 110, 5, 76, 0, 0,
+        0, 0, 0, 34, 0, 9, 0, 16, 0, 12, 7, 196
+    };
+    (void)sys_num;
+    for (uint32_t k = 0; k < 24u; k++) {
+        ctx->write_byte(ctx->cpu, buffer_addr + k, measured[k]);
+    }
 
     mon_log(MON_LOG_DEBUG, MON_ID_262B ": OUT: SysType=5800, CPU=ND-110/CX(4/3), MicVer=11930, OS=VSX-500, Version=L");
 

@@ -1069,7 +1069,12 @@ void mon_register_all_handlers(void) {
         "Gets the name of a user. The user may be on a remote computer if the COSMOS network is installed. Th",  /* Description */
         "[O] UserName (STRING): Buffer to receive user name (16 chars).\\n[I] DirectoryIndex (INTEGER): Directory index.\\n[I] UserIndex (INTEGER): User index.\\n[O] RemoteFlag (INTEGER): 0 if local user, 1 if remote user.\\n[O] RemoteSystem (STRING): Remote system identification string (optional, 64 chars).",  /* Parameter details */
         mon_214B_GetUserName,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
+        /* Not implemented: no form from a PLANC-500 program named a user under SINTRAN
+         * III (nd-lang probes MC22 to MC25), and the ND Linker made no 214B call in the
+         * links traced under nd500x (nd-lang docs/measurements/
+         * moncalls-m7-122b-214b-2026-11-30.md). The handler wrote the current user name
+         * and reported success, an answer nothing measured. BUGS.md M3. */
+        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
         5             /* Param count */
     );
     mon_register_ex(
@@ -2690,7 +2695,9 @@ void mon_register_all_handlers(void) {
         "Gets the number of free bytes in the output buffer (number of bytes which can be written before the ",  /* Description */
         "[I] DeviceNumber (INTEGER2): Logical device number. See appendix B. Use 1 for your own terminal.\\n[O] NoOfBytes (INTEGER2): Number of free bytes in output buffer (output, returned in W1).",  /* Parameter details */
         mon_67B_OutBufferSpace,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
+        /* Not implemented: it answered 2048 free bytes always; SINTRAN III gave 184
+         * (nd-lang probe MC29) and the buffer size was not measured. */
+        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

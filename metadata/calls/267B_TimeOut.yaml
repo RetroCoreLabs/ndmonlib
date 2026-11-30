@@ -19,6 +19,10 @@ notes:
     (docs/measurements/moncalls-lane2-break-2026-11-30.md), PLANC-500 through #MON_P:
     MONITOR_CALL(267B, 10, 1, r) and MONITOR_CALL(267B, 1, 2, r) took no error return and gave
     RestartReason 0 (time elapsed). How long the program was suspended was not measured.
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+    #MON_P, probe MC29: MONITOR_CALL(267B, 2, 2, r) (2 seconds) gave RestartReason 0 and 11B moved
+    by 101 units across it (50 a second).
 see_also:
 - SuspendProgram
 - WaitforRestart
@@ -137,3 +141,11 @@ changes:
       return and gave RestartReason 0 (time elapsed). How long the program was suspended was not measured.'
     why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probe MC27 (nd-lang
       docs/measurements/moncalls-lane2-break-2026-11-30.md): a note with what SINTRAN III answered.'
+  - date: '2026-11-30'
+    field: notes
+    old: (the notes before it stay)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+      #MON_P, probe MC29: MONITOR_CALL(267B, 2, 2, r) (2 seconds) gave RestartReason 0 and 11B moved
+      by 101 units across it (50 a second).'
+    why: 'Probe MC29 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 4).'

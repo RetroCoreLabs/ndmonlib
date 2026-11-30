@@ -12,6 +12,18 @@ description: 'Reserves a device or file for your program only. You release it wi
   - Release the device with ReleaseResource or ForceRelease.
 
   - A background program does not release a resource when you press the ESCAPE key.'
+notes:
+- >-
+    Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+    #MON_P, probe MC28: with WaitFlag 1, the input part (IOFlag 0), device numbers 0 upward, each
+    one reserved was released at once with 123B. Status 0 for 549 numbers: 1-3 7 15 36-39 42-63
+    128-157 191-241 251-272 288-291 296-312 320-321 323-327 333-337 342-344 346-363 369-370 384-386
+    448-449 512-518 544-554 576-578 586 588 590-596 606-621 623-630 633-636 639-646 648-651 658-659
+    672-679 681 683 685 687 689-699 704-705 707-710 731-738 743-746 764 768-777 864 880 896-959
+    978-989 991-994 1000-1011 1104 1112-1113 1142-1143 1152-1153 1174-1177 1199-1215 1344-1439 1664
+    1728-1737 1794; -1 for every other number below 1794; no error return. Right after 1794 SINTRAN
+    III stopped: System malfunction, Sintran halt in ERRFATAL. The output part and the numbers above
+    1794 were not reached.
 see_also:
 - ForceReserve
 - ReserveDir
@@ -285,3 +297,19 @@ changes:
     why: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang probes MC23
       and MC24 (nd-lang docs/measurements/moncalls-lane2-2026-11-30.md): the status comes back in W1, 0
       or -1, with no error return for WaitFlag 1.'
+  - date: '2026-11-30'
+    field: notes
+    old: (not there)
+    new:
+    - 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through
+      #MON_P, probe MC28: with WaitFlag 1, the input part (IOFlag 0), device numbers 0 upward, each
+      one reserved was released at once with 123B. Status 0 for 549 numbers: 1-3 7 15 36-39 42-63
+      128-157 191-241 251-272 288-291 296-312 320-321 323-327 333-337 342-344 346-363 369-370 384-386
+      448-449 512-518 544-554 576-578 586 588 590-596 606-621 623-630 633-636 639-646 648-651 658-659
+      672-679 681 683 685 687 689-699 704-705 707-710 731-738 743-746 764 768-777 864 880 896-959
+      978-989 991-994 1000-1011 1104 1112-1113 1142-1143 1152-1153 1174-1177 1199-1215 1344-1439 1664
+      1728-1737 1794; -1 for every other number below 1794; no error return. Right after 1794 SINTRAN
+      III stopped: System malfunction, Sintran halt in ERRFATAL. The output part and the numbers above
+      1794 were not reached.'
+    why: 'Probe MC28 (nd-lang docs/measurements/moncalls-m7-122b-214b-2026-11-30.md section 2); ndmonlib
+      BUGS.md M2 stays open.'
