@@ -205,7 +205,7 @@ emulation:
     - claim: "With all six arguments, user LANE2 (user-file slot 11B): new files 0 11B 14B 0 and 0 11B 15B; a file put on the pack before 0 11B 7 0; (SYSTEM)PLANC-LIB:NRF 0 0 114B 0; the same file again and after close and open: the same; -1 127B; 0 132B; a closed number 132B; 1, 77B, 200B 133B; on an error return the outputs were not written."
       evidence: "nd-lang probe G217 (PLANC-500 G, LINKER-B01) under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), one run, nd-lang docs/measurements/moncall-217b-2026-11-30.md"
   unverified:
-    - "With four arguments (the manual's ND-500 example) the probe's program started again from the top after each good call. What SINTRAN wrote is not known (inference: more than four words)."
+    - "With four arguments (the manual's ND-500 example), probe G2I (nd-lang docs/measurements/moncall-214b-2026-11-30.md section 3): a protect violation, DATA write request, at logical address 13B, right after the call; the same file with five arguments just before gave 0 11B 54B 0. Inference: SINTRAN III writes RemoteFlag through a fifth argument whether or not the call has one, so with four it writes through whatever word follows the argument list. ndmonlib writes only the arguments there (BUGS.md M29)."
     - "A remote file (COSMOS), RemoteSystem and bit 7 of DirIndex: not measured; ndmonlib has local files only."
     - "The ND-100 form (A the file number; T, X, D): not measured; ndmonlib has the ND-500 form only."
     - "Whether SINTRAN III gives the slot of a deleted file to the next new file: not measured."
@@ -216,3 +216,9 @@ changes:
     old: (none)
     new: "the emulation block: the ND-500 result layout and error numbers measured on lane 2 (probe G217), and the object index handed out on the fly and kept in USERS.JSON as an emulator choice"
     why: "ADA-COMPILER-A00 calls 217B in nd500x --monitor, where it was a stub; the owner chose on-the-fly object indexes kept in USERS.JSON (2026-11-30)"
+
+  - date: '2026-11-30'
+    field: emulation.unverified (four arguments)
+    old: "the probe's program started again from the top after each good call; what SINTRAN wrote is not known"
+    new: "a write request at logical address 13B (protect violation) right after the call (probe G2I)"
+    why: "measured with guard words and one call per program on lane 2, nd-lang docs/measurements/moncall-214b-2026-11-30.md"

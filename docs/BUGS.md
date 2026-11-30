@@ -616,3 +616,15 @@ Open, each stops the program by name: an open file; a friend with directory acce
 only under SYSTEM; '*' and other characters; a (DIR:USER) part; a missing file of another user
 (which answer comes first). Also open: what a real compiler deletes through 54B under nd500x
 has not been looked at; a name found nowhere gives 056B, as before.
+
+## M29 - 217B GetAllFileIndexes with four arguments: SINTRAN III writes a fifth word (open, 2026-11-30)
+
+Probe G2I (nd-lang `docs/measurements/moncall-214b-2026-11-30.md` section 3, lane 2): 217B with
+five arguments gave 0 11B 54B and RemoteFlag 0; then the same file with four arguments (the
+manual's ND-500 example, and the form ADA-COMPILER-A00 uses) stopped the program with a
+protect violation, a DATA write request at logical address 13B. Inference: SINTRAN III writes
+RemoteFlag through the fifth argument word whether the call passed one or not. This library
+writes only the arguments the call has, so a four-argument call writes nothing more. Open: the
+front end does not give a handler the words after the argument list, so the write cannot be
+made where SINTRAN makes it; what the word after a four-argument CALLG holds was not measured.
+
