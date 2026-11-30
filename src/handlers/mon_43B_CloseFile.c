@@ -22,20 +22,20 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 
+/* The ND-500 entry the registry calls: the generated fetch (one CALLG argument; none is 157B),
+ * the work below, the generated return. The ND-100 entry (T the file number, signed; the skip
+ * return on success, 127B in A at P+1 for -3 and below: nd-lang tests/moncall M43) is
+ * mon_nd100_43B. Both come from the calling: block of 43B_CloseFile.yaml. */
 MonResult mon_43B_CloseFile(MonContext* ctx) {
-    /* Defensive check for argument count */
-    if (ctx->arg_count < 1) {
-        mon_log(MON_LOG_WARN, MON_ID_43B ": Missing parameters (need 1, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
+    return mon_nd500_43B(ctx);
+}
 
-    /* Read file number as SIGNED - negative values have special meaning */
-    int32_t file_number = (int32_t)mon_read_param_word(ctx, 0);
-
-    MON_LOG_IN_WORD(ctx, 0, "FileNumber");
+/* The work part, the same for both CPUs. */
+MonResult mon_work_43B_CloseFile(MonContext* ctx, MonArgs_43B* a) {
+    /* SIGNED - negative values have special meaning */
+    int32_t file_number = (int32_t)a->FileNumber;
 
     mon_log(MON_LOG_DEBUG, MON_ID_43B ": IN: FileNumber=%d", file_number);
 
@@ -61,8 +61,8 @@ MonResult mon_43B_CloseFile(MonContext* ctx) {
      * normal return from a PLANC-500 program on the ND-5000 for 101B (not open), 777B, 0, 1
      * and -3 (37777777775B), twice on two boots (nd-lang tests/moncall M43 cases 01 to 05,
      * BUGS.md M15). From an ND-100 program it skipped (success) for the same numbers except
-     * -3 (T = 177775B), which gave 127B; the ND-100 path is not wired to this work part yet
-     * (BUGS.md M15). */
+     * -3 (T = 177775B), which gave 127B; that check is in the generated ND-100 fetch (YAML
+     * range), before this work part. */
     if (!mon_file_table_is_valid_file_number(file_number)) {
         mon_log(MON_LOG_DEBUG, MON_ID_43B ": %d is no file number, nothing to close", file_number);
         mon_set_success(ctx);

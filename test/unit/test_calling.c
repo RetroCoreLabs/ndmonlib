@@ -654,6 +654,27 @@ static void test_114B(void)
           "ND-500 114B: the time in W1");
 }
 
+static void test_43B(void)
+{
+    MonContext ctx; MonNd100 c;
+    static const uint16_t skips[] = { 0101, 0777, 0, 1, 0177777, 0177776 };
+    printf("== 43B CloseFile ==\n");
+    /* nd-lang tests/moncall/golden/nd100/M43.out: these skipped; 177775B (-3) gave 127B at P+1 */
+    for (size_t k = 0; k < sizeof skips / sizeof skips[0]; k++) {
+        nd100_init(&c); c.t = skips[k]; c.a = 0123;
+        check(run_nd100(&ctx, &c, 043) == MON_SUCCESS && c.skip == 1 && c.t == skips[k],
+              "ND-100 43B: skip for 101B, 777B, 0, 1, 177777B and 177776B (M43 01 to 08)");
+    }
+    nd100_init(&c); c.t = 0177775;
+    check(run_nd100(&ctx, &c, 043) == MON_ERROR && c.skip == 0 && c.a == 0127,
+          "ND-100 43B T=177775B (-3): P+1, 127B in A (M43)");
+    mock_init_ctx(&ctx);
+    mock_write_word(NULL, 0x100, 0xFFFFFFFDu);
+    ctx.arg_count = 1; ctx.arg_addresses[0] = 0x100; ctx.mon_number = 043;
+    check(run_nd500(&ctx) == MON_SUCCESS && ctx.error_flag == 0,
+          "ND-500 43B -3: the normal return (M43)");
+}
+
 int main(void)
 {
     mon_init();
@@ -661,6 +682,7 @@ int main(void)
     test_4B();
     test_11B_113B();
     test_114B();
+    test_43B();
     test_3B();
     test_12B();
     test_2B();

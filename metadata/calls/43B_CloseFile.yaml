@@ -191,7 +191,8 @@ calling:
   nd100:
     available: true
     params:
-      - {name: FileNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, page: 117, example: mac, note: 'LDT FILNO'}}
+      - {name: FileNumber, loc: reg, regs: [T], kind: int16, signed: true, range: [-2, 32767], range_error: '127', source: {doc: manual, page: 117, example: mac, note: 'LDT FILNO; signed: -1 and -2 close all files'},
+          range_source: 'Measured: T = 177775B (-3) gave 127B at P+1, and -1, -2, 0, 1, 100B, 101B and 777B skipped (nd-lang tests/moncall/golden/nd100/M43.out cases 01 to 08). That -4 and below give 127B too is inference: only -3 was measured. The ND-500 gave the normal return for -3'}
     result: []
     return:
       form: skip_on_ok
@@ -220,6 +221,11 @@ calling:
       note: Fewer than 1 argument is 157B; the file number is read as a signed 32-bit word, as here.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-11-30'
+    field: calling.nd100.params FileNumber (signed, range)
+    old: 'kind int16'
+    new: 'signed, range -2..32767, 127B outside (measured for -3; below -3 inference)'
+    why: 'The 43B handler moved to the fetch / work / return split (ndmonlib), so FTN-2090I on the ND-100 can close a file (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7)'
   - date: '2026-11-30'
     field: calling
     old: (none)

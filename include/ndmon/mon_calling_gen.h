@@ -640,6 +640,73 @@ static inline MonResult mon_nd500_22B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 43B CloseFile (metadata/calls/43B_CloseFile.yaml) ------------------------------------------------ */
+typedef struct MonArgs_43B {
+    uint32_t FileNumber;
+} MonArgs_43B;
+MonResult mon_work_43B_CloseFile(MonContext *ctx, MonArgs_43B *a);
+
+static inline int mon_fetch_nd100_43B(MonNd100 *c, MonArgs_43B *a)
+{
+    a->FileNumber = (uint32_t)(int32_t)(int16_t)c->t;   /* signed */
+    if ((int32_t)a->FileNumber < -2 || (int32_t)a->FileNumber > 32767) return 0127;   /* FileNumber outside -2..32767: 127B */
+    return 0;
+}
+static inline void mon_return_nd100_43B(MonContext *ctx, MonNd100 *c, const MonArgs_43B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_43B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_43B a;
+    a.FileNumber = 0;
+    const int e = mon_fetch_nd100_43B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_43B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_43B_CloseFile(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_43B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_43B(MonContext *ctx, MonArgs_43B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 1u) {
+        mon_log(MON_LOG_WARN, "MON 43B: missing parameters (need 1, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->FileNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_43B(MonContext *ctx, const MonArgs_43B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_43B(MonContext *ctx)
+{
+    MonArgs_43B a;
+    a.FileNumber = 0;
+    const int e = mon_fetch_nd500_43B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_43B_CloseFile(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_43B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 50B OpenFile (metadata/calls/50B_OpenFile.yaml) ------------------------------------------------- */
 typedef struct MonArgs_50B {
     uint8_t  FileName[64];
