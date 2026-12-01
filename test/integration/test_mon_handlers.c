@@ -1687,6 +1687,18 @@ static void test_nd100_50B(void) {
         c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
               "ND-100 70B WHO-IS-ON stops by name (not carried out here)");
+        /* MONQJ 04: TERMINAL-MODE,,N,N,, printed nothing, back at P+1, A D T X as loaded */
+        m50_text(03200, "TERMINAL-MODE,,N,N,,'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested &&
+                  c.a == 03200 && c.d == 1 && c.t == 2 && c.x == 3,
+              "ND-100 70B TERMINAL-MODE,,N,N,,: carried out, P+1, A D T X as loaded (MONQJ 04)");
+        m50_text(03200, "ZZNOSUCHX,1'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+              "ND-100 70B a comma after a name that is no command: not measured, stops by name");
         mon_set_start_program(NULL);
 
         /* 17B from an ND-100 program (nd-lang probe MONPZ on lane 2): T 1, A the type; the skip;

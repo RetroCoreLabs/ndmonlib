@@ -519,9 +519,9 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
     while (*p && *p != ' ' && *p != ',') p++;
     vlen = (size_t)(p - verb);
     rest = p;   /* the started program's device 0 begins with the space after the name */
-    if (vlen == 0 || vlen >= sizeof name || *p == ',') {
-        snprintf(reason, sizeof reason, "%s from an ND-100 program: '%.60s' (an empty name, a "
-                 "name this long or a comma after it) was not measured", call, line ? line : "");
+    if (vlen == 0 || vlen >= sizeof name) {
+        snprintf(reason, sizeof reason, "%s from an ND-100 program: '%.60s' (an empty name or a "
+                 "name this long) was not measured", call, line ? line : "");
         mon_request_halt(ctx, reason);
         return MON_ERROR;
     }
@@ -534,9 +534,32 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
     const int r = mon_command_find(0, verb, vlen, &command);
     if (r == 0) {
         why[0] = '\0';
-        (void)allow_commands; /* no command is carried out from an ND-100 program yet */
+        /* Carried out as SINTRAN III VSX/500 L did from an ND-100 program, back at P+1 with
+         * A D T X as loaded (nd-lang probe MONQJ, lane 2; tests/moncall M70 for CREATE-FILE
+         * and DELETE-FILE): CREATE-FILE made the file and printed nothing, again an empty line
+         * and FILE ALREADY EXISTS; DELETE-FILE deleted it and printed nothing;
+         * TERMINAL-MODE,,N,N,, printed nothing. The same routines as from an ND-500 program. */
+        if (allow_commands) {
+            int done = MON_COMMAND_NOT_SUPPORTED;
+            if (strcmp(command, "CREATE-FILE") == 0)
+                done = mon_command_create_file(rest, why, sizeof why);
+            else if (strcmp(command, "DELETE-FILE") == 0)
+                done = mon_command_delete_file(rest, why, sizeof why);
+            else if (strcmp(command, "TERMINAL-MODE") == 0)
+                done = mon_command_terminal_mode(rest, why, sizeof why);
+            if (done == MON_COMMAND_DONE) {
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
+        }
         snprintf(reason, sizeof reason, "%s from an ND-100 program: the command %s is not one "
                  "ndmonlib carries out here%s%.60s", call, command, why[0] ? ": " : "", why);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    if (*p == ',') {
+        snprintf(reason, sizeof reason, "%s from an ND-100 program: '%.60s' (a comma after a "
+                 "name that is no single command) was not measured", call, line);
         mon_request_halt(ctx, reason);
         return MON_ERROR;
     }
