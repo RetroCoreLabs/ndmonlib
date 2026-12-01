@@ -70,6 +70,8 @@
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
+#include "mon_calling_gen.h"
+#include "mon_terminal_state.h"
 
 MonResult mon_321B_UEAdministrator(MonContext* ctx) {
     /* Sub-function selector = param[12] on ND-100, arg[0] on ND-500. The linker
@@ -101,6 +103,56 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
     }
     mon_log(MON_LOG_INFO, MON_ID_321B ": OUT: selector %u handled (success)",
             selector);
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
+/* The ND-100 work part (the generated entry mon_nd100_321B: A the function, T the user, X the
+ * area; the skip return). The worker UEADM in 003-S3CP, read with nd100-dis at base 030000B:
+ *   065461B-065472B  the function from the saved A, 1 to 8; anything else puts 201B ILLEGAL
+ *                    FUNCTION CODE into the saved A and returns at P+1 (065470B LDA 124 is
+ *                    P-relative: the word at 065614B, 000201B; 124B is the displacement, not
+ *                    the code, as the hand-written ND-500 entry above and the carve README read it).
+ *   065550B-065561B  the saved T: 0 is made 1, and 1 goes straight to the function; any other
+ *                    value goes through LOGPH (010376B) - another user's data, not read here.
+ *   function 1       (arm 065603B -> 066455B) T 1: CPYTU (006512B) copies the 30B words of
+ *                    UEDAT (145463B) to the address in the saved X.
+ *   function 2       (066332B) T 1: 30B words from the address in the saved X into UEDAT.
+ * D is not read on these paths. Measured on SINTRAN III VSX/500 L by nd-lang probe MONQH
+ * (lane 2): functions 1 and 2 skip, A D T X come back unchanged, exactly 30B words are moved,
+ * all 0 after log in, and a write is read back (T 0 and T 1). Functions 3 to 8 and a T other
+ * than 0 and 1 were not measured and stop by name. */
+MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
+    const uint32_t fn = a->Function & 0177777u;
+    if (fn < 1u || fn > 8u) {
+        mon_set_error(ctx, 0201);   /* 201B ILLEGAL FUNCTION CODE into A, the return at P+1 */
+        return MON_ERROR;
+    }
+    if ((a->User & 0177777u) > 1u) {
+        mon_request_halt(ctx, "UEAdministrator (321B) with T other than 0 and 1 (another "
+                              "user's User Environment) was not measured");
+        return MON_ERROR;
+    }
+    uint16_t words[MON_UE_DATA_WORDS];
+    uint8_t bytes[2u * MON_UE_DATA_WORDS];
+    if (fn == 1u) {
+        mon_ue_data_get(words);
+        for (uint32_t i = 0; i < MON_UE_DATA_WORDS; i++) {
+            bytes[2u * i] = (uint8_t)(words[i] >> 8);
+            bytes[2u * i + 1u] = (uint8_t)words[i];
+        }
+        mon_area_put(&a->Data, bytes, sizeof(bytes));
+    } else if (fn == 2u) {
+        mon_area_get(&a->Data, bytes, sizeof(bytes));
+        for (uint32_t i = 0; i < MON_UE_DATA_WORDS; i++) {
+            words[i] = (uint16_t)(((uint16_t)bytes[2u * i] << 8) | bytes[2u * i + 1u]);
+        }
+        mon_ue_data_put(words);
+    } else {
+        mon_request_halt(ctx, "UEAdministrator (321B) functions 3 to 8 from an ND-100 program "
+                              "were not measured");
+        return MON_ERROR;
+    }
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

@@ -2206,6 +2206,48 @@ static inline MonResult mon_nd500_312B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 321B UEAdministrator (metadata/calls/321B_UEAdministrator.yaml) ----------------------------------------- */
+typedef struct MonArgs_321B {
+    uint32_t Function;
+    uint32_t User;
+    MonArea  Data;
+} MonArgs_321B;
+MonResult mon_work_321B_UEAdministrator(MonContext *ctx, MonArgs_321B *a);
+
+static inline int mon_fetch_nd100_321B(MonNd100 *c, MonArgs_321B *a)
+{
+    a->Function = c->a;
+    a->User = c->t;
+    a->Data.ctx = NULL; a->Data.c = c; a->Data.addr = c->x;   /* Data: the area at the word address in X */
+    return 0;
+}
+static inline void mon_return_nd100_321B(MonContext *ctx, MonNd100 *c, const MonArgs_321B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_321B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_321B a;
+    a.Function = 0;
+    a.User = 0;
+    const int e = mon_fetch_nd100_321B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_321B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_321B_UEAdministrator(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_321B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 334B GetErrorMessage (metadata/calls/334B_GetErrorMessage.yaml) ----------------------------------------- */
 typedef struct MonArgs_334B {
     uint32_t ErrorNo;

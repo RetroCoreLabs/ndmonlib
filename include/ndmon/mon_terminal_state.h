@@ -206,6 +206,18 @@ int32_t mon_get_terminal_mode(uint32_t device_no);
 void mon_set_terminal_type(uint32_t device_no, int32_t type);
 int32_t mon_get_terminal_type(uint32_t device_no);
 
+/* User Environment data (UEDAT): 30B words that 321B UEAdministrator function 1 reads and
+ * function 2 writes. In SINTRAN III VSX/500 L the worker UEADM (003-S3CP 065453B) copies them
+ * between the caller's area and UEDAT (145463B in 003-S3CP, 30B words, all 0 in the carved
+ * image). Measured on lane 2 (nd-lang probe MONQH): all 0 after a boot and log in; what a
+ * program writes is read back by the next program; the end of a program leaves them as they
+ * are. One copy for the session: that SINTRAN keeps one per terminal is an inference from the
+ * NPL comment "UEDAT ON SYSTEM-SEGMENT" (RP-P2-TAD.NPL, BSCPC), not measured. Words 4 and 5
+ * are the completion code by the NPL names CBC01 and CBC02 in BSCPC (another revision). */
+#define MON_UE_DATA_WORDS 030u
+void mon_ue_data_get(uint16_t words[MON_UE_DATA_WORDS]);
+void mon_ue_data_put(const uint16_t words[MON_UE_DATA_WORDS]);
+
 /* ESCAPE (user-break) control - MON 71B DESCF / 72B EESCF and the
  * ENABLE-ESCAPE / DISABLE-ESCAPE commands. escape ENABLED is the default. */
 void mon_set_escape_enabled(uint32_t device_no, bool enabled);

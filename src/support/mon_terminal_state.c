@@ -97,9 +97,21 @@ void mon_get_no_control_echo_table(BitTable128* table) {
 
 static bool input_no_wait[MAX_TERMINAL_DEVICES];
 
+/* UEDAT (see mon_terminal_state.h): all 0 at the start, as measured after log in. */
+static uint16_t ue_data[MON_UE_DATA_WORDS];
+
+void mon_ue_data_get(uint16_t words[MON_UE_DATA_WORDS]) {
+    memcpy(words, ue_data, sizeof(ue_data));
+}
+
+void mon_ue_data_put(const uint16_t words[MON_UE_DATA_WORDS]) {
+    memcpy(ue_data, words, sizeof(ue_data));
+}
+
 void mon_terminal_state_init(void) {
     memset(terminal_states, 0, sizeof(terminal_states));
     memset(input_no_wait, 0, sizeof(input_no_wait));
+    memset(ue_data, 0, sizeof(ue_data));
     mon_log(MON_LOG_INFO, "Terminal state table initialized");
 }
 

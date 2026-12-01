@@ -1642,6 +1642,43 @@ static void test_nd100_50B(void) {
               "ND-100 17B on device 777B: not measured, stops by name");
         mon_set_terminal_type(1u, 0);
 
+        /* 321B from an ND-100 program (nd-lang probe MONQH on lane 2): A the function, T 0 or 1,
+         * X a 40B-word area of 7777B; function 1 gives the 30B words of the User Environment
+         * (all 0 after log in), function 2 sets them, A D T X come back as they were */
+        {
+            uint16_t ue0[MON_UE_DATA_WORDS] = {0};
+            mon_ue_data_put(ue0);
+            for (uint16_t k = 0; k < 040u; k++) { m50_mem[03400 + k] = 07777; m50_mem[03500 + k] = (uint16_t)(01000u + k); }
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 1; c.d = 027; c.t = 0; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+            int ok = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 1 && c.d == 027
+                     && c.t == 0 && c.x == 03400 && m50_mem[03400 + 027] == 0 && m50_mem[03400 + 030] == 07777
+                     && m50_mem[03400] == 0;
+            check(ok, "ND-100 321B function 1 after log in: the skip, 30B words of 0, word 30B untouched (MONQH 1)");
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 2; c.d = 027; c.t = 0; c.x = 03500; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 2,
+                  "ND-100 321B function 2: the skip, A kept (MONQH 2)");
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 1; c.t = 1; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+            ok = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && m50_mem[03400] == 01000
+                 && m50_mem[03400 + 027] == 01027 && m50_mem[03400 + 030] == 07777;
+            check(ok, "ND-100 321B function 1 T 1 after the write: the words written, 30B of them (MONQH 4)");
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 11; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0201,
+                  "ND-100 321B function 11B: 201B in A at P+1 (UEADM 065470B LDA 124 -> 065614B = 201B)");
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 3; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                  "ND-100 321B function 3: not measured, stops by name");
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 1; c.t = 5; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                  "ND-100 321B T 5 (another user): not measured, stops by name");
+            mon_ue_data_put(ue0);
+        }
+
         /* 221B from an ND-100 program (nd-lang tests/moncall M221 on lane 2): X the name, A D the
          * start address, T the address of the page count; made: the skip; again: 076B in A at P+1 */
         m50_text(03200, "M221N-A'");

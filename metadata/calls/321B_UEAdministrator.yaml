@@ -49,6 +49,26 @@ examples:
     code: ''
     mon_number: null
     notes: Not available.
+calling:
+  nd100:
+    measured:
+      - what: "T 0, D 27B, X a 40B-word area of 7777B: function 1 (A 1) skipped, A D T X unchanged, and wrote 30B words at X, all 0 after a boot and log in (words 30B and 31B left at 7777B); function 2 (A 2) with X an area of 1000B + n skipped, A D T X unchanged; function 1 after it gave those 30B words back; function 1 with T 1 gave the same. The next program read the same words, except words 4 and 5 after FMAC-1408D and BRF-LINKER-C01 had run between (75B 7770B, then 75B 0)."
+        evidence: "nd-lang tools/image/nd100-probes/MONQH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), two sessions, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 11)"
+      - what: "The worker UEADM (003-S3CP 065453B): the function from the saved A (,X 12 = ZAREG), range 1 to 8, else 201B ILLEGAL FUNCTION CODE into A and the return at P+1 (065470B LDA 124 loads the word at 065614B, 000201B); the saved T (,X 11 = ZTREG) 0 is made 1, and 1 goes straight to the function; function 1 (arm 065603B, JMP I to 066455B) with T 1 copies the 30B words of UEDAT (145463B) to the address in the saved X (,X 10 = ZXREG) through CPYTU (006512B); function 2 (066332B) with T 1 copies 30B words from that address into UEDAT. D is not read on this path. T other than 0 and 1 goes through LOGPH (010376B) and GET1L (015013B), not read."
+        evidence: "nd100-dis of NDInsight tools/sintran-segment-carver/versions/L-VSX-500/segments/003-S3CP.bin at base 030000B; names from SYMBOL-1-LIST (UEDAT=145463, UESCR=145513, CPYTU=006512, GET1L=015013, LOGPH=010376, UEMAX=27) and the register offsets ZXREG=10, ZTREG=11, ZAREG=12"
+    available: true
+    params:
+      - {name: Function, loc: reg, regs: [A], kind: int16, source: {doc: carve, note: 'UEADM 065461B LDA ,X 12 (ZAREG); MONQH'}}
+      - {name: User, loc: reg, regs: [T], kind: int16, source: {doc: carve, note: 'UEADM 065550B LDA ,X 11 (ZTREG); MONQH'}}
+      - {name: Data, loc: reg_addr, regs: [X], kind: area, source: {doc: carve, note: 'UEADM 066463B LDA ,B -176 (the saved X, ,X 10 ZXREG), CPYTU; MONQH'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: carve, note: 'UEADM 065470B: 201B (the word at 065614B) into the saved A and the return at P+1; MONQH: the skip on success, A D T X unchanged'}
+  nd500:
+    available: false
+    note: 'The ND-500 entry is the hand-written mon_321B_UEAdministrator (the ND Linker form, three arguments; not measured).'
 compatibility:
   nd100: true
   nd500: false
