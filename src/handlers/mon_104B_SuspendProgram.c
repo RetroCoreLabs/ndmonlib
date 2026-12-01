@@ -18,24 +18,34 @@
  *   0, 2   normal return at once
  *   1, 0   the program stopped: "ERROR 12 AT 112504; ILLEGAL TIME PARAMETER" on the terminal and
  *          the ERS message 15B:14B "Illegal time parameter"; no error return to the program.
- * Not measured: a negative count, unit types above 4, the ND-100 form. Those, and unit 0 (how
- * SINTRAN III ends the program is not modelled), stop the program by name.
+ * From an ND-100 program (nd-lang probe MONQV on lane 2, A the address of a list of two
+ * addresses, D T X loaded 2 3 4): (1,1), (62B,1), (0,2) and (1,2) came back at P+1 with A D T X
+ * as loaded after 1, 62B, 0 and 62B basic time units; (1,0) did not come back within 150 seconds.
+ * Not measured: a negative count, unit types above 4. Those, and unit 0 (how SINTRAN III ends
+ * or keeps the program is not modelled), stop the program by name.
  * LINKAGE-LOAD-H02 calls 2, 2 after 50B gave 105B for its DESCRIPTION-FILE:DESC.
  */
 
 #include "mon.h"
 #include "mon_clock.h"
+#include "mon_calling_gen.h"
 
+/* The ND-500 entry the registry calls: the generated one (CALLG SuspendProgram, 2, TimeUnits,
+ * UnitType). The ND-100 entry (A the list; back at P+1 with the registers as loaded) is
+ * mon_nd100_104B. Both run the work part below. */
 MonResult mon_104B_SuspendProgram(MonContext* ctx) {
-    MON_LOG_IN_WORD(ctx, 0, "TimeUnits");
-    MON_LOG_IN_WORD(ctx, 1, "UnitType");
+    return mon_nd500_104B(ctx);
+}
 
-    int32_t count = (int32_t)mon_read_param_word(ctx, 0);
-    int32_t unit = (int32_t)mon_read_param_word(ctx, 1);
+/* The work part, the same for both CPUs. */
+MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
+    int32_t count = (int32_t)a->TimeUnits;
+    int32_t unit = (int32_t)a->UnitType;
 
     if (unit == 0) {
         mon_request_halt(ctx, "104B SuspendProgram: unit type 0; SINTRAN III stopped the program with "
-                              "ERROR 12 ILLEGAL TIME PARAMETER (nd-lang probe G104), not modelled");
+                              "ERROR 12 ILLEGAL TIME PARAMETER from an ND-500 program (nd-lang probe G104) "
+                              "and did not come back from an ND-100 program (MONQV), not modelled");
         return MON_ERROR;
     }
     if (mon_clock_hold(count, unit) != 0) {

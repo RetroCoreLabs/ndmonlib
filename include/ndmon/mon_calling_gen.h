@@ -1860,6 +1860,74 @@ static inline MonResult mon_nd500_76B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 104B SuspendProgram (metadata/calls/104B_SuspendProgram.yaml) ------------------------------------------ */
+typedef struct MonArgs_104B {
+    uint32_t TimeUnits;
+    uint32_t UnitType;
+} MonArgs_104B;
+MonResult mon_work_104B_SuspendProgram(MonContext *ctx, MonArgs_104B *a);
+
+static inline int mon_fetch_nd100_104B(MonNd100 *c, MonArgs_104B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->TimeUnits = (uint32_t)(int32_t)(int16_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));   /* signed */
+    a->UnitType = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    return 0;
+}
+static inline void mon_return_nd100_104B(MonContext *ctx, MonNd100 *c, const MonArgs_104B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_104B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_104B a;
+    a.TimeUnits = 0;
+    a.UnitType = 0;
+    const int e = mon_fetch_nd100_104B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_104B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_104B_SuspendProgram(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_104B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_104B(MonContext *ctx, MonArgs_104B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 2u) {
+        mon_log(MON_LOG_WARN, "MON 104B: missing parameters (need 2, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->TimeUnits = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->UnitType = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    return 0;
+}
+static inline void mon_return_nd500_104B(MonContext *ctx, const MonArgs_104B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_104B(MonContext *ctx)
+{
+    MonArgs_104B a;
+    a.TimeUnits = 0;
+    a.UnitType = 0;
+    const int e = mon_fetch_nd500_104B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_104B_SuspendProgram(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_104B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 113B GetCurrentTime (metadata/calls/113B_GetCurrentTime.yaml) ------------------------------------------ */
 typedef struct MonArgs_113B {
     uint32_t TimeBuffer[7];
