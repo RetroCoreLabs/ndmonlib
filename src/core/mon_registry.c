@@ -1741,7 +1741,7 @@ void mon_register_all_handlers(void) {
         "Reads 8 bytes from a device, e.g., a terminal. The monitor call applies to the defined echo and brea",  /* Description */
         "[I] DeviceNumber (INTEGER): Logical device number. See appendix B.\\n[O] NoOfBytes (INTEGER): Number of bytes read. Negative (bit 15 set) if break character was read.\\n[O] Buffer (STRING): Buffer to receive the 8 bytes read.",  /* Parameter details */
         mon_310B_In8AndFlag,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(
