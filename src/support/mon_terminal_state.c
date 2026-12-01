@@ -471,6 +471,42 @@ bool mon_terminal_peek_break(MonTermFlags* flags, uint32_t device_no, uint8_t ch
                                   state != NULL && state->eight_bit_io, ch).brk;
 }
 
+/* NINST, the 503B worker of SINTRAN III VSX/500 L (026-S3IMPIT 141360B..141512B), sets the
+ * terminal's own break table BRKTA (datafield -10B) from the low 16 bits of BreakStrat (message
+ * word 111B): 177777B (-1) gives no table (BRKTA 0); a value below 11B by an unsigned compare
+ * (SKP IF DA MLST ST at 141370B) gives a table: 7 copies the four words into the datafield's own
+ * table (-34B) and points there, 8 points there without a copy, 0 to 6 take BRKTB(n) (006600B);
+ * any other value, 9 and up and the negative values but -1, leaves BRKTA as it was. EchoStrat
+ * (word 113B) the same way for ECHOT (-11B), with ECHTB (006610B) and the table at -44B
+ * (141450B..141512B). The table stays the terminal's after the read (nd-lang probe G503K on
+ * lane 2: a 503B with 9 after 4B SetBreak 0 read one byte). Before anything set a table the
+ * terminal breaks on every character (probe MC26), as mon_is_break_char says. */
+static int32_t table_from_read(uint16_t v, int32_t old) {
+    if (v == 0177777u) return -1;
+    if (v < 9u) return (int32_t)v;
+    return old;
+}
+
+void mon_terminal_tables_from_read(uint32_t device_no, int32_t break_strategy,
+                                   const uint32_t* break_words, int32_t echo_strategy,
+                                   const uint32_t* echo_words) {
+    if (device_no >= MAX_TERMINAL_DEVICES) return;
+    TerminalState* s = &terminal_states[device_no];
+    if (!s->initialized) {
+        s->initialized = true;
+        s->break_strategy = BREAK_STRAT_ALL;
+        s->echo_strategy = ECHO_STRAT_ALL;
+    }
+    s->break_strategy = table_from_read((uint16_t)break_strategy, s->break_strategy);
+    if ((uint16_t)break_strategy == BREAK_STRAT_USER && break_words != NULL) {
+        bit_table_from_words(&s->user_break_table, break_words, 4);
+    }
+    s->echo_strategy = table_from_read((uint16_t)echo_strategy, s->echo_strategy);
+    if ((uint16_t)echo_strategy == ECHO_STRAT_USER && echo_words != NULL) {
+        bit_table_from_words(&s->user_echo_table, echo_words, 4);
+    }
+}
+
 bool mon_terminal_take_break(uint32_t device_no, uint8_t ch) {
     MonTermFlags f = mon_terminal_flags_get(device_no);
     const bool brk = mon_terminal_peek_break(&f, device_no, ch);

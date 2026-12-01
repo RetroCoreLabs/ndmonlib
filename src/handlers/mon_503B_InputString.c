@@ -26,8 +26,9 @@
  *       not break is dropped and BEL echoed (TECHO, see mon_echo_drops_unechoed)
  *    7: User-defined 128-bit table (uses BreakT1-T4)
  *    8: Last user-defined table
- *    9: the manual (SetBreak) says it changes only the maximum count; SINTRAN III kept the
- *       break strategy of the read before (nd-lang probe G503S). Not carried out: stops.
+ *    9: and any value above 8 or below -1: the terminal keeps the table it had (NINST,
+ *       026-S3IMPIT 141360B..141512B; nd-lang probes G503S and G503K on lane 2). The read
+ *       sets the terminal's own tables, which later reads and 313B see.
  *
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
@@ -48,16 +49,10 @@
 /* The break and echo tests are SINTRAN's TBREAK and TECHO, shared with every other read
  * (mon_break_test, mon_echo_test, mon_echo_drops_unechoed in mon_terminal_state.c). */
 
-/* The break and echo strategies this handler carries out: -1 (none) and 0 to 8.
- * 3 to 6 are SINTRAN's own tables BRK3..BRK6 and ECH3..ECH6 (carved from 044-S3IDPIT), and
- * measured on SINTRAN III VSX/500 L (nd-lang probes G503Y and G503S on lane 2,
- * docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 2). A read that asks for
- * any other value stops the program by name:
- *   9 kept the break strategy of the read before: after a read with 1 it read the whole line,
- *     after a read with 0 one byte (G503S). This handler used to read 9 as "break only on the
- *     count", which is wrong. Carrying it out means 503B keeps its strategy as the terminal's,
- *     and whether 1B and 313B then see that strategy was not measured.
- *   9 as an echo strategy is not in the manual (SetEcho has -1 to 8). */
+/* The strategies the shared DVINST read carries out: -1 to 8. 503B never gets anything else
+ * there: it first sets the terminal's tables (mon_terminal_tables_from_read), and a value it
+ * does not take keeps the table before. 511B DVIO, whose SINTRAN worker is not carved, stops
+ * by name on any other value. */
 static bool strategy_known(int32_t s) {
     return s >= -1 && s <= 8;
 }
@@ -135,12 +130,34 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
     /* Get 8-bit I/O mode from device state */
     bool eight_bit_io = mon_get_eight_bit_io(device_no);
 
+    /* 503B (NINST) sets the terminal's own break and echo tables and then reads with them;
+     * a value it does not take (9 and up, negative but -1) keeps the table the terminal had
+     * (mon_terminal_tables_from_read). 511B DVIO goes to another worker in SINTRAN (the
+     * level-12 GOSW, DVIO) that is not carved, so it keeps the strict check below. */
+    const bool ninst = (ctx->mon_number == 0503u && device_no < MAX_TERMINAL_DEVICES);
+    if (ninst) {
+        uint32_t bw[4], ew[4];
+        const bool have_bw = ctx->arg_count > 9;
+        const bool have_ew = ctx->arg_count > 13;
+        for (int i = 0; i < 4; i++) {
+            bw[i] = have_bw ? mon_read_param_word(ctx, 6 + i) : 0u;
+            ew[i] = have_ew ? mon_read_param_word(ctx, 10 + i) : 0u;
+        }
+        /* No BreakStrat or EchoStrat word given: the table is left as it is. */
+        mon_terminal_tables_from_read(device_no, (ctx->arg_count > 4) ? break_strat : 9,
+                                      have_bw ? bw : NULL,
+                                      (ctx->arg_count > 5) ? echo_strat : 9,
+                                      have_ew ? ew : NULL);
+        break_strat = mon_get_break_strategy(device_no);
+        echo_strat = mon_get_echo_strategy(device_no);
+    }
+
     /* Break table handling:
      * Strategy 7 or 8 with inline T1-T4: read and store to device state
      * Strategy 7 or 8 without inline: use device's current user table
      * Note: DVINST docs say "Use 8 for user-defined break table" */
     const BitTable128* break_table_ptr = NULL;
-    if ((break_strat == BREAK_STRAT_USER || break_strat == BREAK_STRAT_LAST_USER)
+    if (!ninst && (break_strat == BREAK_STRAT_USER || break_strat == BREAK_STRAT_LAST_USER)
         && ctx->arg_count > 9) {
         /* Strategy 7 or 8 with inline tables - read and store to device state */
         uint32_t words[4];
@@ -161,7 +178,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
      * Strategy 7 or 8 without inline: use device's current user table
      * Note: DVINST docs say "Use 8 for user-defined echo table" */
     const BitTable128* echo_table_ptr = NULL;
-    if ((echo_strat == ECHO_STRAT_USER || echo_strat == ECHO_STRAT_LAST_USER)
+    if (!ninst && (echo_strat == ECHO_STRAT_USER || echo_strat == ECHO_STRAT_LAST_USER)
         && ctx->arg_count > 13) {
         /* Strategy 7 or 8 with inline tables - read and store to device state */
         uint32_t words[4];
@@ -180,7 +197,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
     if (!strategy_known(break_strat) || !strategy_known(echo_strat)) {
         char why[160];
         snprintf(why, sizeof why, "InputString (503B): break strategy %d, echo strategy %d: "
-                 "strategy 9 and values outside -1 to 8 are not carried out",
+                 "values outside -1 to 8 are not carried out for 511B",
                  (int)break_strat, (int)echo_strat);
         mon_request_halt(ctx, why);
         return MON_ERROR;

@@ -1737,6 +1737,18 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested &&
                   c.a == 03200 && c.d == 1 && c.t == 2 && c.x == 3,
               "ND-100 70B TERMINAL-MODE,,N,N,,: carried out, P+1, A D T X as loaded (MONQJ 04)");
+        /* MONQW 01 to 03: CC <Cob-Gen> CC, CC, CC HELLO printed nothing, P+1, A D T X as loaded */
+        {
+            static const char* const cc[] = {"CC <Cob-Gen> CC'", "CC'", "CC HELLO'"};
+            for (size_t k = 0; k < 3u; k++) {
+                m50_text(03200, cc[k]);
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested &&
+                          c.a == 03200 && c.d == 1 && c.t == 2 && c.x == 3,
+                      "ND-100 70B CC: nothing done, P+1, A D T X as loaded (MONQW 01 to 03)");
+            }
+        }
         m50_text(03200, "ZZNOSUCHX,1'");
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
         c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
@@ -2473,6 +2485,35 @@ static void test_503B_strategy_1_next_breaks(void) {
     mon_terminal_state_reset();
 }
 
+/* 503B sets the terminal's own break and echo tables (NINST, 026-S3IMPIT 141360B..141512B):
+ * -1 none, 0 to 8 a table, and 9 or more, or a negative value other than -1, keeps the table the
+ * terminal had. The lines of nd-lang probes G503S and G503K on lane 2
+ * (moncall-503b-432b-327b-2026-12-01.md section 11). */
+static void test_503B_keeps_the_terminal_table(void) {
+    uint32_t bt[4] = { 0, 0, 0, 0 };
+    mon_terminal_state_reset();
+    in503_text = "Ab1 ,.;:-+/CD\rAb1 ,.;:-+/CD\r"; in503_pos = 0;
+    check(read_503B(1, 0, "Ab1 ,.;:-+/CD\r", "Ab1 ,.;:-+/CD\r")
+              && read_503B(9, 0, "Ab1 ,.;:-+/CD\r", "Ab1 ,.;:-+/CD\r"),
+          "503B break 9 after a read with 1: the whole line (G503S case 21)");
+    in503_text = "AB"; in503_pos = 0;
+    check(read_503B(0, 0, "A", "A") && read_503B(9, 0, "B", "B"),
+          "503B break 9 after a read with 0: one byte (G503S case 22)");
+    mon_set_break_strategy(1, 0, bt, 64);
+    in503_text = "AB\r"; in503_pos = 0;
+    check(read_503B(9, 0, "A", "A") && read_503B(1, 0, "B\r", "B\r"),
+          "503B break 9 after 4B SetBreak 0: one byte (G503K K1)");
+    in503_text = "FG\r"; in503_pos = 0;
+    check(read_503B(9, 0, "FG\r", "FG\r"), "503B break 9 after a read with 1: the whole line (G503K K4)");
+    in503_text = "UV\rWX\r"; in503_pos = 0;
+    check(read_503B(10, 0, "UV\r", "UV\r") && read_503B(-2, 0, "WX\r", "WX\r"),
+          "503B break 10 and -2 keep the table too (G503K K8, K9)");
+    in503_text = "Ab,\rCd,\r"; in503_pos = 0;
+    check(read_503B(1, 6, "A\r", "A\a\a") && read_503B(1, 9, "C\r", "C\a\a"),
+          "503B echo 9 keeps echo table 6: d and the comma dropped (G503K K10, K11)");
+    mon_terminal_state_reset();
+}
+
 static void test_503B_as_sintran(void) {
     MonContext ctx;
     uint32_t fno;
@@ -2487,14 +2528,7 @@ static void test_503B_as_sintran(void) {
     mon_file_close((int)fno);
     test_503B_strategies_3_to_6();
     test_503B_strategy_1_next_breaks();
-    check(call_503B(&ctx, 1, 10, 0) == MON_ERROR && ctx.halt_requested,
-          "503B break strategy 10: no such strategy in the manual, stops by name");
-    /* Strategy 9 kept the strategy of the read before on lane 2 (nd-lang probe G503S: whole
-     * line after 1, one byte after 0); it used to be read as "break only on the count". */
-    check(call_503B(&ctx, 1, 9, 0) == MON_ERROR && ctx.halt_requested,
-          "503B break strategy 9: keeps the strategy before on SINTRAN III, not carried out, stops by name");
-    check(call_503B(&ctx, 1, 1, 9) == MON_ERROR && ctx.halt_requested,
-          "503B echo strategy 9: not in the manual, stops by name");
+    test_503B_keeps_the_terminal_table();
 }
 
 /* The second TERMINAL file number as SINTRAN III VSX/500 L answered nd-lang probes G5T2 and

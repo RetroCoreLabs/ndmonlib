@@ -211,6 +211,13 @@ bool mon_terminal_peek_break(MonTermFlags* flags, uint32_t device_no, uint8_t ch
  * storing and echo (21B). */
 bool mon_terminal_take_break(uint32_t device_no, uint8_t ch);
 
+/* What a 503B read does to the terminal's own tables before it reads (NINST): -1 none, 0 to 8
+ * a table (7 takes break_words / echo_words, four words, when given), anything else keeps the
+ * table the terminal had. */
+void mon_terminal_tables_from_read(uint32_t device_no, int32_t break_strategy,
+                                   const uint32_t* break_words, int32_t echo_strategy,
+                                   const uint32_t* echo_words);
+
 /* Get current break strategy for device (returns BREAK_STRAT_MAC as default) */
 int32_t mon_get_break_strategy(uint32_t device_no);
 

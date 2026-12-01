@@ -253,6 +253,8 @@ emulation:
         meaning: 'Missing parameter (fewer than 4 CALLG args)'
 
   verified:
+    - claim: "503B sets the terminal's own break and echo tables, and later reads see them. Carved: NINST (026-S3IMPIT 141360B..141512B) takes the low 16 bits of BreakStrat: 177777B (-1) sets BRKTA 0; below 9 by an unsigned compare sets BRKTA to BRKTB(n) (0 to 6), the datafield table after copying the four words (7), or the datafield table as it is (8); any other value (9 and up, a negative value but -1) leaves BRKTA alone. EchoStrat the same for ECHOT. Measured (G503K, lane 2): 4B strategy 0 then 503B 9 read one byte; 503B 9, 10 and -2 after a read with 1 read the whole line; 313B after a 503B with 1 gave NoUntilBreak 6 for MN OP RETURN, after 4B 0 gave 1, and after a 503B with 1 that read 3 bytes gave 3 again; echo 9 after echo 6 kept ECH6 (Cd, RETURN stored C RETURN). 1B after a 503B with 1: typing E alone did not end the 1B; it returned E (305B) only after FG RETURN was typed."
+      evidence: "nd-lang probe G503K (tools/image/nd500-probes/G503K.PLNC) on lane 2; nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 11"
     - claim: "BreakStrat 1, EchoStrat 0, MaxNo 64, one line per case: ctrl-O, ctrl-P, ctrl-V, ctrl-X and ctrl-Z (17B, 20B, 26B, 30B, 32B) do not break, and the NEXT character breaks whatever it is and is not echoed (A ctrl-O B C D RETURN read A ctrl-O B, then C D RETURN; A ctrl-O ctrl-O B C RETURN read A ctrl-O ctrl-O, then B C RETURN; A ctrl-O RETURN read all three). ctrl-A breaks itself. With EchoStrat 5 the line A ctrl-O B C D RETURN read A C D RETURN in one read: ctrl-O is dropped (not echoed by ECH5), and so is B, and B does not break. With BreakStrat 2, ctrl-O breaks as table BRK2 says. The mechanism, carved: TBREAK (060-S3SECOM 026157B..026207B) compares the character AND 177B with those five codes when the break table is BRK1 (006430B) and sets bit 2 of DFLAG; with that bit set the next character breaks (026135B..026150B: DFLAG bits 2 and 5 cleared, BRECHOFL bit 1 set, bit 0 cleared, bit 15 left) and TECHO leaves BRECHOFL alone (026065B..026071B). The driver clears only bits 0 to 2 of BRECHOFL per character (017-S3SMPIT 055051B, mask 177770B at 055176B), so a bit 15 (drop) set for ctrl-O stays for the next character. ndmonlib: mon_terminal_char_step, shared by 503B, 21B and the 313B count."
       evidence: "nd-lang probe G503C (tools/image/nd500-probes/G503C.PLNC) under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 10"
     - claim: "On the terminal (device 1), MaxNo 64, one line AB,CD and RETURN typed for each call: BreakStrat 7 and EchoStrat 7 with the ND Linker B01's tables (-1 1 0 3 twice), BreakStrat 1 with EchoStrat 0, BreakStrat 2 with EchoStrat 0, and 7/7 again after 4B SetBreak and after 336B function 12B: every call read the whole line, 6 bytes, RETURN included, and echoed it. The bytes came with an even-parity bit in bit 7, as the lane-2 terminal sent them (101B 102B 254B 303B 104B 215B), with and without 336B function 12B."
@@ -321,11 +323,8 @@ emulation:
       buffer, and the carve captured the handler CODE but not the data-structure
       DECLARATIONS that give those displacements meaning. See the folder's ADDENDUM.md.
     - >-
-      Break and echo strategy 9, and any value outside -1 to 8, stop the program by name.
-      Strategies 0 to 8 use the shared tests of every read (mon_break_test,
-      mon_echo_test, mon_echo_drops_unechoed in mon_terminal_state.c); 503B's own rules
-      for 1 and 2 (control characters; CR LF ESC EOF and the apostrophe) are gone, the
-      carved tables BRK1, BRK2, ECH1 and ECH2 replace them.
+      511B DVIO, which shares the read with 503B, still stops by name on a strategy outside
+      -1 to 8: its SINTRAN worker is not carved.
     - >-
       A DEBUG PROBE REMAINS IN THE HANDLER, gated behind ND500X_DVINST_DUMP.
 
@@ -407,3 +406,8 @@ changes:
     old: "break strategy 1 tested each character against BRK1 alone"
     new: "with BRK1, ctrl-O, ctrl-P, ctrl-V, ctrl-X and ctrl-Z do not break and the next character breaks unechoed; BRECHOFL bit 15 kept from one character to the next"
     why: "carved from 060-S3SECOM TBREAK and TECHO and 017-S3SMPIT; measured with nd-lang probe G503C on lane 2"
+  - date: '2026-12-01'
+    field: emulation (verified, unverified)
+    old: "break and echo strategy 9 and values outside -1 to 8 stop by name"
+    new: "503B sets the terminal's tables; 9 and up and negative values but -1 keep the table before"
+    why: "carved NINST (026-S3IMPIT 141360B..141512B); measured with nd-lang probe G503K on lane 2"

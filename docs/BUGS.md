@@ -712,3 +712,11 @@ bit 6 of the same word set marks the byte as dropped (BRECHOFL bit 15, no break)
 breaks when the terminal has any break table (BRKTA not 0), and clears the drop mark. Which bits of
 word -45B 336B function 12B sets is not carved, so the rule cannot be built yet.
 `mon_terminal_char_step` keeps the old test for that byte and says so. Not measured on lane 2.
+
+## M35 - 1B on the terminal returns a byte before a break character is typed (open)
+
+Measured on SINTRAN III VSX/500 L (nd-lang probe G503K case K3, lane 2, 2026-12-01): after a 503B
+with break strategy 1, a 1B from the ND-500 program did not return when E was typed; it returned E
+(305B) only after F, G and RETURN (a break character) were typed. ndmonlib's 1B returns as soon as
+one byte is there. The carve of the wake-up (the driver's use of BRECHOFL bit 1, 017-S3SMPIT
+055251B onward) is not read yet, so 1B is not changed.
