@@ -93,7 +93,9 @@ emulation:
         old-format :PSEG/:DSEG domain the name is the segment's, not the domain's:
         "(PACK-ONE:OWNER)SEGMENT-NAME'", where OWNER is the user holding the segment files; it
         is built, not copied from the DESC (a DESC entry edited to "(LANE2)SEGMENT-D002-S01'"
-        still gave "(PACK-ONE:LANE2)SEGMENT-D002-S01'").
+        still gave "(PACK-ONE:LANE2)SEGMENT-D002-S01'"). OWNER stays the user holding the
+        segment files when another user runs the domain: SYSTEM's old-format domain run by
+        LANE2 gave "(PACK-ONE:SYSTEM)SEGMENT-D003-S01'".
       verified: true
   return_contract:
     success: 'K flag cleared; the buffer filled as above.'
@@ -106,10 +108,12 @@ emulation:
       evidence: "nd-lang probes G421 and G421P (PLANC-500 G, LINKER-B01) under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-421b-2026-11-30.md; ndmonlib test_gasgm_421B_as_sintran"
     - claim: "An old-format domain: G421 loaded by LINKAGE-LOAD-H02 (SET-DOMAIN \"G421O\", LOAD-SEGMENT G421, LIBRARY-SEGMENT-LOAD of MON-CALL-LIB-A00 and PLANC-LIB) into LANE2's DESC, one segment SEGMENT-D002-S01 number 1, run by LANE2: entry 1 = (address of byte 384, 0, 40B), every other entry (0, 0, -1), at byte 384 '(PACK-ONE:LANE2)SEGMENT-D002-S01'' (33 characters); the same with the DESC's segment string edited to '(LANE2)SEGMENT-D002-S01''."
       evidence: "nd-lang probe G421 as domain G421O under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), two runs, nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md; ndmonlib test_gasgm_421B_as_sintran"
+    - claim: "An old-format domain of another user: G421 loaded by LINKAGE-LOADER (H02) as SYSTEM into SYSTEM's DESC as domain G421S, one segment SEGMENT-D003-S01 number 1, made a standard domain with DEFINE-STANDARD-DOMAIN G421S,(SYSTEM)G421S, run by LANE2 after a new boot: normal return; entry 1 = (address of byte 384, 0, 41B), every other entry (0, 0, -1), at byte 384 '(PACK-ONE:SYSTEM)SEGMENT-D003-S01'' (34 characters): the user holding the segment files, not the one running the program."
+      evidence: "nd-lang probe G421S under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, the COBOL500 pack), nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md section 5; ndmonlib test_gasgm_421B_as_sintran"
   unverified:
     - "A domain with more than one segment: where the second name goes (after the first, or elsewhere). ndmonlib stops by name."
-    - "An old-format domain whose segment files are another user's, or with more than one segment: not measured. ndmonlib stops by name."
-    - "A domain file owned by another user than the one running it (a program on SYSTEM run by another user): whose name is given. ndmonlib stops by name."
+    - "An old-format domain with more than one segment: not measured. ndmonlib stops by name."
+    - "A :DOM file owned by another user than the one running it: whose name is given. ndmonlib stops by name."
     - "The carved worker: S3SM5 vector slot 421B holds handler word 0xBFCF (030-S3SM5-routine-map.md); the routine was not read."
 changes:
   - date: '2026-11-30'
@@ -123,3 +127,9 @@ changes:
     old: "an old-format :PSEG/:DSEG domain: the names its segments get, not measured"
     new: "the segment's name, (PACK-ONE:OWNER)SEGMENT-NAME', built from the user holding the segment files and the segment name"
     why: "measured on lane 2 with G421 loaded by LINKAGE-LOAD-H02 (nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md); COBOL-85-K01 stopped at 421B in nd500x"
+
+  - date: '2026-12-02'
+    field: emulation (old-format domain of another user)
+    old: "segment files of another user than the one running the domain: not measured, ndmonlib stops by name"
+    new: "the name is (PACK-ONE:OWNER)SEGMENT-NAME' with OWNER the user holding the segment files (SYSTEM for a SYSTEM domain run by LANE2)"
+    why: "measured on lane 2 with probe G421S as a SYSTEM standard domain run by LANE2 (nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md section 5); COBOL-85-K01 run by LANE2 stopped at 421B in nd500x"

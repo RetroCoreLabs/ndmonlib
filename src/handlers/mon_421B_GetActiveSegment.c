@@ -32,10 +32,16 @@
  * "(PACK-ONE:LANE2)SEGMENT-D002-S01'": the name is built from the directory, the user that
  * holds the segment files and the segment name, not copied from the DESC.
  *
+ * Segment files of another user (nd-lang moncall-421b-old-format-2026-12-01.md section 5):
+ * G421 loaded by LINKAGE-LOADER as SYSTEM into SYSTEM's DESC as domain G421S (segment
+ * SEGMENT-D003-S01), made a standard domain and run by LANE2, gave the normal return, the
+ * same layout and "(PACK-ONE:SYSTEM)SEGMENT-D003-S01'", end offset 41B: the user holding the
+ * segment files, not the one running the program. COBOL-85-K01 is run this way.
+ *
  * Not measured, so stopped by name, never guessed: a domain with segments other than
- * segment 1 alone (where the second name goes), a domain (or an old-format domain's segment
- * files) owned by another user than the one running it, and no domain known to the front
- * end. The directory is PACK-ONE, as in 256B and 327B.
+ * segment 1 alone (where the second name goes), a :DOM owned by another user than the one
+ * running it, and no domain known to the front end. The directory is PACK-ONE, as in 256B
+ * and 327B.
  */
 
 #include "mon.h"
@@ -76,17 +82,14 @@ MonResult mon_421B_GetActiveSegment(MonContext* ctx) {
                               "this old-format :PSEG/:DSEG domain");
         return MON_ERROR;
     }
-    if (dom.old_format && strcmp(dom.segment_owner, mon_config_get_current_user()) != 0) {
-        mon_request_halt(ctx, "GetActiveSegment (421B): segment files of an old-format domain "
-                              "owned by another user than the one running it are not measured");
-        return MON_ERROR;
-    }
     if (dom.segment_mask != (1u << 1)) {
         mon_request_halt(ctx, "GetActiveSegment (421B): a domain with segments other than "
                               "segment 1 alone is not measured");
         return MON_ERROR;
     }
-    if (strcmp(dom.owner, mon_config_get_current_user()) != 0) {
+    /* An old-format domain names the user holding its segment files whoever runs it
+     * (measured, see the head of this file); a :DOM of another user is not measured. */
+    if (!dom.old_format && strcmp(dom.owner, mon_config_get_current_user()) != 0) {
         mon_request_halt(ctx, "GetActiveSegment (421B): the name of a domain owned by another "
                               "user than the one running it is not measured");
         return MON_ERROR;

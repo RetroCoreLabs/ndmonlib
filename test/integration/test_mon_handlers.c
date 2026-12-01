@@ -507,9 +507,19 @@ static void test_gasgm_421B_as_sintran(void) {
               memcmp(mock_mem + 0x400 + 384, "(PACK-ONE:TESTUSER)SEGMENT-D002-S01'", 36) == 0 &&
               mock_mem[0x400 + 384 + 36] == 0xAA,
           "old-format domain: the segment's name, (PACK-ONE:owner)SEGMENT-D002-S01'");
+    /* lane 2, nd-lang probe G421S loaded by LINKAGE-LOADER as SYSTEM into SYSTEM's DESC (domain
+     * G421S, segment SEGMENT-D003-S01, a standard domain) and run by LANE2: the user holding the
+     * segment files, not the one running it, "(PACK-ONE:SYSTEM)SEGMENT-D003-S01'" (34 characters,
+     * end offset 41B). nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md section 5. */
+    snprintf(dom.owner, sizeof dom.owner, "SYSTEM");
+    snprintf(dom.segment_name, sizeof dom.segment_name, "SEGMENT-D003-S01");
     snprintf(dom.segment_owner, sizeof dom.segment_owner, "SYSTEM");
-    check(call_gasgm(&ctx, &dom) == MON_ERROR && ctx.halt_requested,
-          "old-format segment files of another user: stops by name");
+    check(call_gasgm(&ctx, &dom) == MON_SUCCESS && ctx.error_flag == 0 &&
+              mock_read_word(NULL, 0x40Cu) == 0x400u + 384u && mock_read_word(NULL, 0x410u) == 0u &&
+              mock_read_word(NULL, 0x414u) == 041u &&
+              memcmp(mock_mem + 0x400 + 384, "(PACK-ONE:SYSTEM)SEGMENT-D003-S01'", 34) == 0 &&
+              mock_mem[0x400 + 384 + 34] == 0xAA,
+          "old-format segment files of SYSTEM run by TESTUSER: (PACK-ONE:SYSTEM)SEGMENT-D003-S01'");
     dom.old_format = 0;
     snprintf(dom.name, sizeof dom.name, "G421");
     snprintf(dom.owner, sizeof dom.owner, "SYSTEM");
