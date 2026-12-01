@@ -272,8 +272,9 @@ MonResult mon_work_117B_ReadFromFile(MonContext* ctx, MonArgs_117B* a) {
      * gave 022B with nothing written. The page bytes after the file's end are what was on the
      * disc page (MONPO saw 207B, 032012B, 135100B, then 0); the host file holds only the file's
      * bytes, so here they are 0 - an inference, nothing else is known about them. A read that
-     * starts after the end of the file inside its last page, or runs past the end of the last
-     * page, was not measured and stops by name. */
+     * starts after the end of the file inside its last page gave A 0 and the page's bytes (0 on
+     * the scratch file after a 120B write of 126B bytes, probe MONPT case 04: block -1, 10B words).
+     * A read that runs past the end of the last page was not measured and stops by name. */
     uint32_t size = 0;
     if (mon_file_size(entry, &size) != 0) {
         free(buf);
@@ -289,19 +290,19 @@ MonResult mon_work_117B_ReadFromFile(MonContext* ctx, MonArgs_117B* a) {
         mon_set_error(ctx, MON_ERR_NO_SUCH_PAGE);   /* 022B, MONPO cases 02 and 03 */
         return MON_ERROR;
     }
-    if (at >= size || at + n > pages_end) {
+    if (at + n > pages_end) {
         free(buf);
-        mon_request_halt(ctx, at >= size
-            ? "ReadFromFile (117B) from an ND-100 program starting after the end of the file inside its last page was not measured on SINTRAN III"
-            : "ReadFromFile (117B) from an ND-100 program running past the end of the file's last page was not measured on SINTRAN III");
+        mon_request_halt(ctx, "ReadFromFile (117B) from an ND-100 program running past the end of the file's last page was not measured on SINTRAN III");
         return MON_ERROR;
     }
     uint32_t got = 0;
-    const int e = mon_file_read_at(entry, (int32_t)a->BlockNo, bs, buf, n, &got);
-    if (e != 0) {
-        free(buf);
-        mon_set_error(ctx, e);
-        return MON_ERROR;
+    if (at < size) {
+        const int e = mon_file_read_at(entry, (int32_t)a->BlockNo, bs, buf, n, &got);
+        if (e != 0) {
+            free(buf);
+            mon_set_error(ctx, e);
+            return MON_ERROR;
+        }
     }
     memset(buf + got, 0, n - got);                  /* the page after the file's end */
     entry->current_position = (uint32_t)(at + n);   /* block -1 goes on after the count */

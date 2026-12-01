@@ -1461,6 +1461,19 @@ static void test_nd100_50B(void) {
                   m50_mem[04017] == 01017 && m50_mem[04020] == 02000 && m50_mem[04023] == 02003 &&
                   m50_mem[04024] == 0 && m50_mem[05400] == 0 && m50_mem[05420] == 0,
               "ND-100 117B reads back 1000B on, 2000B on at word 20B, then 0 (MONPR 06)");
+        /* block 0 with 1400B words ends at the file's end (3000B bytes); block -1 then starts after
+         * the end, inside the file's page: A 0, the page's bytes, 0 here (MONPT case 04 on the
+         * scratch file) */
+        m50_mem[03012] = 0; m50_mem[03013] = 01400;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
+        (void)mon_nd100_dispatch(&ctx, &c);
+        m50_mem[03012] = 0177777; m50_mem[03013] = 010;
+        for (uint16_t w = 0; w < 010; w++) m50_mem[04000 + w] = 07777;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0 && m50_mem[04000] == 0 && m50_mem[04007] == 0,
+              "ND-100 117B starting after the end inside the last page: A 0, the page's bytes (MONPT 04)");
 
         /* 41B from an ND-100 program (nd-lang probe MONPQ): T the file, A the buffer; the open
          * file's object entry, 40B words: the used bit, the name, DATA, the page count 1 and the

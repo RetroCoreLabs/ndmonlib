@@ -337,6 +337,8 @@ calling:
         evidence: "nd-lang tools/image/nd100-probes/MONPK.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), two runs on two boots, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 8)"
       - what: "Past the end of a file: \"MPO-A\":DATA of 445B bytes written with MON 2, opened with access 3, 76B 2000B words (one page). Block 0 count 2000B words: A 0, the file's words, word 222B 042207B (the last byte and 207B), then 032012B, 135100B, word 1777B 0 (what the disc page held); the list words not written. Block -1 count 2000B after that: A 022B, nothing written. Block 1 count 2000B: 022B. Block 0 count 223B: A 0, 223B words, the word after untouched. Every return at P+1."
         evidence: "nd-lang tools/image/nd100-probes/MONPO.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
+      - what: "The scratch file 100B (pointer 0 at the start): 120B block 0 53B words, then 75B gave 126B (the write moves the byte pointer); 117B block -1 10B words then gave A 0 and 0 words (after the end of the file, inside its page), and 75B 146B; block 0 10B words 1000B on; block -1 10B words 1010B on."
+        evidence: "nd-lang tools/image/nd100-probes/MONPT.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
     available: true
     list_reg: A
     params:
