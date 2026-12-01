@@ -17,6 +17,7 @@
 
 #include "mon.h"
 #include "mon_log.h"
+#include "mon_session.h"
 
 MonResult mon_422B_GetScratchSegment(MonContext* ctx) {
     uint32_t segment_size;
@@ -48,6 +49,12 @@ MonResult mon_422B_GetScratchSegment(MonContext* ctx) {
         mon_log(MON_LOG_ERROR, MON_ID_422B ": allocation failed with error %d", rc);
         mon_set_error(ctx, rc);
         return MON_ERROR;
+    }
+
+    /* 421B GetActiveSegment names the segment while the program runs (mon_program_load
+     * clears the record for the next program). */
+    if (assigned_segment < 32u) {
+        mon_program()->scratch_segments |= 1u << assigned_segment;
     }
 
     /* Write output parameter: arg2 = assigned segment number */

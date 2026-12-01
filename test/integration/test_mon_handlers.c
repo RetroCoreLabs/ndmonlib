@@ -528,6 +528,106 @@ static void test_gasgm_421B_as_sintran(void) {
     check(call_gasgm(&ctx, NULL) == MON_ERROR && ctx.halt_requested, "no domain set: stops by name");
 }
 
+/* 422B in the test: the front end's segment allocation gives the segment asked for. */
+static int mock_allocate_segment(void* cpu, void* machine, uint8_t domain, uint32_t requested,
+                                 uint32_t size, uint32_t* assigned) {
+    (void)cpu; (void)machine; (void)domain; (void)size;
+    *assigned = requested;
+    return 0;
+}
+
+/* A file of the session connected as segment seg by 412B, as the file table holds it. */
+static void put_mapped_file(int file_no, const char* user, const char* name, const char* type,
+                            uint32_t seg) {
+    OpenFileEntry* e = mon_file_table_get(file_no);
+    size_t n = strlen(name);
+    memset(e, 0, sizeof *e);
+    e->in_use = true;
+    memcpy(e->object_entry.object_name, name, n);
+    if (n < 16) e->object_entry.object_name[n] = '\'';
+    snprintf(e->host_path, sizeof e->host_path, "/root/%s/%s.%s", user, name, type);
+    e->mapped_as_segment = true;
+    e->mapped_segment_no = seg;
+}
+
+/* 421B with a scratch segment (422B) and two files connected as segments (412B), as SINTRAN
+ * III gave it (nd-lang probe G421T on lane 2: SYSTEM's old-format domain run by LANE2;
+ * 422B 764000B bytes on segment 2, G421T:PLNC read as segment 3, "G421T-W":DATA written as
+ * segment 4). The shape COBOL-85-K01 has at its second 421B. Each used entry is the address
+ * of its own name, start 0, end at the apostrophe; the names follow each other from byte 384
+ * in segment order, a name starts at an even byte, and the odd byte before it is written 0. */
+static void test_gasgm_421B_scratch_and_files(void) {
+    MonContext ctx;
+    MonDomainInfo dom;
+    static const char want[] =
+        "(PACK-ONE:SYSTEM)SEGMENT-D003-S01'"   /* 384, 34 */
+        "(LANE2)SCRATCH-SEGMENT'"              /* 418, 23 */
+        "\0"                                   /* 441 */
+        "(PACK-ONE:LANE2)G421T'"               /* 442, 22 */
+        "(PACK-ONE:LANE2)G421T-W'";            /* 464, 24 */
+    uint32_t s;
+    int ok = 1;
+    char user_before[64];
+    printf("== 421B GetActiveSegment: scratch segment and files as segments, as SINTRAN III ==\n");
+    snprintf(user_before, sizeof user_before, "%s", mon_config_get_current_user());
+    mon_file_table_init();
+    memset(&dom, 0, sizeof dom);
+    dom.known = 1;
+    dom.old_format = 1;
+    snprintf(dom.owner, sizeof dom.owner, "SYSTEM");
+    snprintf(dom.name, sizeof dom.name, "G421T");
+    snprintf(dom.segment_name, sizeof dom.segment_name, "SEGMENT-D003-S01");
+    snprintf(dom.segment_owner, sizeof dom.segment_owner, "SYSTEM");
+    dom.segment_mask = 1u << 1;
+    mon_config_set_current_user("LANE2");
+    mon_program_load(MON_CPU_ND500, "G421T", 0);
+    mon_config_set_domain(&dom);
+
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    ctx.allocate_segment = mock_allocate_segment;
+    mock_write_word(NULL, 0x100, 0764000u);
+    mock_write_word(NULL, 0x104, 2u);
+    mock_write_word(NULL, 0x108, 0123456u);
+    ctx.arg_count = 3;
+    ctx.arg_addresses[0] = 0x100;
+    ctx.arg_addresses[1] = 0x104;
+    ctx.arg_addresses[2] = 0x108;
+    ctx.mon_number = 0422u;
+    check(mon_dispatch(&ctx) == MON_SUCCESS, "422B segment 2");
+    put_mapped_file(0101, "LANE2", "G421T", "PLNC", 3u);
+    put_mapped_file(0102, "LANE2", "G421T-W", "DATA", 4u);
+
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    memset(mock_mem + 0x400, 0xAA, 2048);
+    ctx.arg_count = 1;
+    ctx.arg_addresses[0] = 0x400;
+    ctx.mon_number = 0421u;
+    check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.error_flag == 0, "normal return");
+    check(mock_read_word(NULL, 0x40Cu) == 0x400u + 384u && mock_read_word(NULL, 0x410u) == 0u &&
+              mock_read_word(NULL, 0x414u) == 041u, "segment 1: (byte 384, 0, 41B)");
+    check(mock_read_word(NULL, 0x418u) == 0x400u + 418u && mock_read_word(NULL, 0x41Cu) == 0u &&
+              mock_read_word(NULL, 0x420u) == 026u, "segment 2 scratch: (byte 418, 0, 26B)");
+    check(mock_read_word(NULL, 0x424u) == 0x400u + 442u && mock_read_word(NULL, 0x428u) == 0u &&
+              mock_read_word(NULL, 0x42Cu) == 025u, "segment 3 file: (byte 442, 0, 25B)");
+    check(mock_read_word(NULL, 0x430u) == 0x400u + 464u && mock_read_word(NULL, 0x434u) == 0u &&
+              mock_read_word(NULL, 0x438u) == 027u, "segment 4 file: (byte 464, 0, 27B)");
+    for (s = 5; s < 32u; s++) {
+        uint32_t e = 0x400u + s * 12u;
+        if (mock_read_word(NULL, e) != 0u || mock_read_word(NULL, e + 4u) != 0u ||
+            mock_read_word(NULL, e + 8u) != 0xFFFFFFFFu) ok = 0;
+    }
+    check(ok && mock_read_word(NULL, 0x400u) == 0u && mock_read_word(NULL, 0x408u) == 0xFFFFFFFFu,
+          "segments 0 and 5 to 31 unused: 0, 0, -1");
+    check(memcmp(mock_mem + 0x400 + 384, want, sizeof want - 1u) == 0,
+          "the four names from byte 384, a 0 at 441 before the odd start");
+    check(mock_mem[0x400 + 488] == 0xAA, "the byte after the last name is not written");
+    mon_file_table_init();
+    mon_config_set_domain(NULL);
+    mon_config_set_current_user(user_before);
+}
+
 static void test_outnumber_35B_as_sintran(void) {
     MonContext ctx;
     printf("== 35B OutNumber: the four forms, 32 bits ==\n");
@@ -4689,6 +4789,7 @@ int main(void) {
     test_ensure_scratch();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();
+    test_gasgm_421B_scratch_and_files();
     test_open_abbrev_object_name();
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();

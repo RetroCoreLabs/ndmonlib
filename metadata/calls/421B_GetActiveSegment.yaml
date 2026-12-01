@@ -95,7 +95,12 @@ emulation:
         is built, not copied from the DESC (a DESC entry edited to "(LANE2)SEGMENT-D002-S01'"
         still gave "(PACK-ONE:LANE2)SEGMENT-D002-S01'"). OWNER stays the user holding the
         segment files when another user runs the domain: SYSTEM's old-format domain run by
-        LANE2 gave "(PACK-ONE:SYSTEM)SEGMENT-D003-S01'".
+        LANE2 gave "(PACK-ONE:SYSTEM)SEGMENT-D003-S01'". A scratch segment (422B) is named
+        "(USER)SCRATCH-SEGMENT'" with the running user and no directory; a file connected as a
+        segment (412B) "(PACK-ONE:OWNER)NAME'" with the file's owner and name and no type. Every
+        used entry is the address of its own name, 0, the offset of its apostrophe; the names
+        follow each other from byte 384 in segment order, each starting at an even byte, the
+        odd byte before one written 0.
       verified: true
   return_contract:
     success: 'K flag cleared; the buffer filled as above.'
@@ -110,7 +115,11 @@ emulation:
       evidence: "nd-lang probe G421 as domain G421O under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), two runs, nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md; ndmonlib test_gasgm_421B_as_sintran"
     - claim: "An old-format domain of another user: G421 loaded by LINKAGE-LOADER (H02) as SYSTEM into SYSTEM's DESC as domain G421S, one segment SEGMENT-D003-S01 number 1, made a standard domain with DEFINE-STANDARD-DOMAIN G421S,(SYSTEM)G421S, run by LANE2 after a new boot: normal return; entry 1 = (address of byte 384, 0, 41B), every other entry (0, 0, -1), at byte 384 '(PACK-ONE:SYSTEM)SEGMENT-D003-S01'' (34 characters): the user holding the segment files, not the one running the program."
       evidence: "nd-lang probe G421S under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, the COBOL500 pack), nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md section 5; ndmonlib test_gasgm_421B_as_sintran"
+    - claim: "After 422B (764000B bytes, segment 2) and 412B of G421T:PLNC (read, segment 3) and of \"G421T-W\":DATA (written, segment 4), SYSTEM's old-format domain G421T run by LANE2: normal return; entries 1 to 4 = (byte 384, 0, 41B), (byte 418, 0, 26B), (byte 442, 0, 25B), (byte 464, 0, 27B); entries 0 and 5 to 31 (0, 0, -1); at 384 '(PACK-ONE:SYSTEM)SEGMENT-D003-S01'', at 418 '(LANE2)SCRATCH-SEGMENT'', at 441 a byte 0, at 442 '(PACK-ONE:LANE2)G421T'', at 464 '(PACK-ONE:LANE2)G421T-W''; byte 488 not written."
+      evidence: "nd-lang probe G421T under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, the COBOL500 pack), nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md section 6; ndmonlib test_gasgm_421B_scratch_and_files"
   unverified:
+    - "Why a name starts at an even byte: read from the one case (G421T byte 441); the single 21-character G421 name had nothing after it."
+    - "Whether the names go in segment-number order or in the order the segments were made: the same in G421T."
     - "A domain with more than one segment: where the second name goes (after the first, or elsewhere). ndmonlib stops by name."
     - "An old-format domain with more than one segment: not measured. ndmonlib stops by name."
     - "A :DOM file owned by another user than the one running it: whose name is given. ndmonlib stops by name."
@@ -133,3 +142,9 @@ changes:
     old: "segment files of another user than the one running the domain: not measured, ndmonlib stops by name"
     new: "the name is (PACK-ONE:OWNER)SEGMENT-NAME' with OWNER the user holding the segment files (SYSTEM for a SYSTEM domain run by LANE2)"
     why: "measured on lane 2 with probe G421S as a SYSTEM standard domain run by LANE2 (nd-lang docs/measurements/moncall-421b-old-format-2026-12-01.md section 5); COBOL-85-K01 run by LANE2 stopped at 421B in nd500x"
+
+  - date: '2026-12-02'
+    field: emulation (scratch segments and files as segments)
+    old: "only the domain's own segment 1 was named"
+    new: "422B scratch segments named (USER)SCRATCH-SEGMENT', 412B file segments (PACK-ONE:OWNER)NAME', names at even bytes in segment order"
+    why: "COBOL-85-K01 asks 422B for the segment after the ones 421B names; with only segment 1 named it asked for segment 2 again, got 174B and printed ILLEGAL PARAMETER (nd-lang BUGS.md P15); measured with probe G421T on lane 2"

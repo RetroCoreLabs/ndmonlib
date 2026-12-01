@@ -123,6 +123,8 @@ typedef struct MonProgram {
     char             name[64];        /* the file it was loaded from, as the loader names it */
     uint32_t         start_address;   /* ND-100: the :PROG start word; ND-500: not set */
     MonDomainInfo    domain;          /* ND-500: the domain placed (421B GetActiveSegment) */
+    uint32_t         scratch_segments; /* ND-500: bit s set when 422B gave segment s (421B
+                                          names it "(USER)SCRATCH-SEGMENT'") */
     MonCallRegisters call;            /* registers at the call now being handled */
 } MonProgram;
 
