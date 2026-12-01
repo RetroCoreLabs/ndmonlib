@@ -92,7 +92,8 @@ MonResult mon_214B_GetUserName(MonContext* ctx) {
     }
 
     /* The name in capitals as the user file holds it, the apostrophe, zero bytes to 16. */
-    addr = ctx->arg_addresses[0];
+    /* A descriptor's address (ADA-COMPILER-A00) or the buffer itself (MON-CALL-LIB). */
+    addr = mon_text_out_address(ctx, 0);
     for (i = 0; i < GUSNA_NAME_BYTES; i++) {
         uint8_t b = 0;
         if (i < len) b = (uint8_t)name[i];

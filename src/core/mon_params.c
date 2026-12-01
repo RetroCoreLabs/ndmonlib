@@ -185,6 +185,17 @@ int mon_text_to_cstring(const uint8_t* src, uint32_t len, char* buf, int max) {
     return i < 0 ? i : trim_trailing_spaces(buf, i);
 }
 
+uint32_t mon_text_out_address(MonContext* ctx, int idx) {
+    uint32_t addr, len, ptr;
+    if (!ctx || idx < 0 || (uint32_t)idx >= ctx->arg_count) return 0;
+    addr = ctx->arg_addresses[idx];
+    if (!ctx->read_word) return addr;
+    /* The same test mon_read_descriptor_text makes for a descriptor. */
+    len = ctx->read_word(ctx->cpu, addr);
+    ptr = ctx->read_word(ctx->cpu, addr + 4);
+    return (len != 0 && len <= 10000 && ptr != 0) ? ptr : addr;
+}
+
 int mon_read_descriptor_string(MonContext* ctx, int idx, char* buf, int max) {
     int i = mon_read_descriptor_text(ctx, idx, buf, max);
     return i < 0 ? i : trim_trailing_spaces(buf, i);

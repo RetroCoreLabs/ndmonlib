@@ -70,8 +70,6 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
         }
     }
 
-    uint32_t output_addr = ctx->arg_addresses[1];
-
     mon_log(MON_LOG_DEBUG, MON_ID_256B ": IN: AbbrevName='%s', FileType='%s'",
             abbrev_name, file_type[0] ? file_type : "(none)");
 
@@ -231,10 +229,7 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
      * garbage pointer and took a page fault. Terminate with 0x27 (apostrophe).
      * Fall back to writing inline at the arg address if arg 1 is not a valid
      * descriptor (an inline caller). */
-    uint32_t out_len = ctx->read_word ? ctx->read_word(ctx->cpu, output_addr) : 0;
-    uint32_t out_ptr = ctx->read_word ? ctx->read_word(ctx->cpu, output_addr + 4) : 0;
-    uint32_t write_at = (out_len != 0 && out_len <= 10000 && out_ptr != 0)
-                        ? out_ptr : output_addr;
+    uint32_t write_at = mon_text_out_address(ctx, 1);
     size_t len = strlen(full_name);
     for (size_t i = 0; i < len; i++) {
         ctx->write_byte(ctx->cpu, write_at + (uint32_t)i, (uint8_t)full_name[i]);

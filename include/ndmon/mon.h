@@ -178,6 +178,12 @@ int mon_text_to_cstring(const uint8_t* src, uint32_t len, char* buf, int max);
 int mon_read_descriptor_string(MonContext* ctx, int idx, char* buf, int max);
 /* The descriptor's text as it is, trailing spaces kept (a text to print: 32B OutMessage). */
 int mon_read_descriptor_text(MonContext* ctx, int idx, char* buf, int max);
+/* Where a text OUTPUT argument's bytes go: the address inside it when the argument is a
+ * [length:4][pointer:4] descriptor (length 1 to 10000, pointer not 0, the test the
+ * descriptor readers make), else the argument address itself (the text in place). The ND
+ * Linker (256B) and ADA-COMPILER-A00 (214B) pass descriptors; SINTRAN III wrote at the
+ * pointer in them. That a text in place starts with words failing the test is inference. */
+uint32_t mon_text_out_address(MonContext* ctx, int idx);
 
 /* =========================================================================
  * STARTING A PROGRAM FROM MON 317B UECOM

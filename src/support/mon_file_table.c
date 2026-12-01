@@ -1145,6 +1145,7 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         fp = fopen(host_path, "w+b");  /* scratch files are created on open */
     }
 
+    bool abbrev_resolved = false;  /* host_path now names the stored file (an abbreviation) */
     if (!fp && !allows_write) {
         /* The literal name did not exist. SINTRAN allows an abbreviated name
          * on a read open (not when creating a file), so resolve it against the
@@ -1156,6 +1157,7 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
             if (fp) {
                 mon_log(MON_LOG_INFO, "MON OPEN: '%s' resolved to '%s'", host_path, resolved);
                 snprintf(host_path, sizeof(host_path), "%s", resolved);
+                abbrev_resolved = true;
             }
         } else if (rc == -47) {
             mon_log(MON_LOG_WARN, "MON OPEN: Ambiguous file name '%s'", host_path);
@@ -1188,6 +1190,7 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
                                 "MON OPEN: SYSTEM abbrev fallback '%s' -> '%s'",
                                 sys_host, resolved);
                         snprintf(host_path, sizeof(host_path), "%s", resolved);
+                        abbrev_resolved = true;
                     }
                 } else if (src == -47) {
                     mon_log(MON_LOG_WARN,
@@ -1352,8 +1355,24 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
     entry->open_gen = g_file_gen;  /* owned by the program running at this depth */
     strncpy(entry->host_path, host_path, sizeof(entry->host_path) - 1);
 
-    /* Initialize ObjectEntry - use parsed name if available */
+    /* Initialize ObjectEntry - use parsed name if available. An abbreviated name that was
+     * resolved above opened a file stored under a longer name: the object entry holds the
+     * STORED name, as SINTRAN III's does (ADA-DEMO opened ADA-DEMO-A00:ADA and 41B gave
+     * 'ADA-DEMO-A00'', nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 3).
+     * The host file is NAME.TYPE, so the name is its base up to the last dot. */
     const char* obj_name = parsed_name[0] ? parsed_name : effective_filename;
+    char stored_name[64];
+    if (abbrev_resolved) {
+        const char* sep = host_last_separator(host_path);
+        const char* base = sep ? sep + 1 : host_path;
+        const char* dot = strrchr(base, '.');
+        size_t n = dot ? (size_t)(dot - base) : strlen(base);
+        if (n > 0 && n < sizeof stored_name) {
+            memcpy(stored_name, base, n);
+            stored_name[n] = '\0';
+            obj_name = stored_name;
+        }
+    }
     const char* obj_type = effective_filetype ? effective_filetype : (parsed_ext[0] ? parsed_ext : NULL);
     object_entry_init_file(&entry->object_entry, obj_name, obj_type,
                           (uint32_t)file_size, FILETYPE_INDEXED);

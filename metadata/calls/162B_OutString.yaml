@@ -331,6 +331,9 @@ calling:
       - what: From a PLANC-500 program (ON ROUTINEERROR reading ERRCODE), device 777B, 100B and 101B took the
           error return (K set) with 123B, printed nothing, and the status variable kept its old value.
         evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probes MC47 tests 5 and 6, MC48 test 6)
+      - what: 'Device 0, two arguments, 16 and 23 bytes ("  SOURCE FILE : " and the file name, from
+          ADA-COMPILER-A00 in COMPILE ADA-DEMO 0) - normal return, function value 0, nothing on the terminal.'
+        evidence: nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 3 (lane 2, monitor log)
     handler_check:
       ndmonlib: src/handlers/mon_162B_OutString.c
       agrees: true
@@ -410,3 +413,9 @@ changes:
       only; MC47 tests 5 and 6; the handler check updated.
     why: Plan item M10 (ndmonlib BUGS.md), lane-2 runs of 2026-11-30; ndmonlib's generator makes the ND-100
       return from error_status.
+  - date: '2026-12-01'
+    field: calling.nd500.measured
+    old: (no device 0 case)
+    new: device 0 - normal return, function value 0, nothing printed
+    why: 'ADA-COMPILER-A00 on lane 2 (nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 3);
+      the handler printed the text on the terminal, SINTRAN III did not.'

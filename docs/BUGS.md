@@ -770,3 +770,21 @@ in ndmonlib that every byte enters through the driver step when it arrives (echo
 break bit kept per byte), which every terminal read then takes from. Not built: the read calls,
 13B, 313B, 66B, the ESCAPE poll and nd500x's own command-line reader all read the console
 directly today and would all move to that buffer.
+
+## M37 - ADA-COMPILER-A00: three answers that differed from SINTRAN III (fixed 2026-12-01)
+
+Compared with ADA's own monitor calls on lane 2 (SINTRAN III VSX/500 L on nd100x, nd100x's
+monitor log), the same COMPILE ADA-DEMO 0 in the nd500x shell; nd-lang
+\docs/measurements/moncall-237b-214b-2026-12-01.md\ section 3:
+
+| Call | SINTRAN III | ndmonlib before | now |
+|---|---|---|---|
+| 41B after 50B opened ADA-DEMO:ADA, an abbreviation of ADA-DEMO-A00:ADA | object name ADA-DEMO-A00' | ADA-DEMO' (the name as typed) | the stored name (mon_file_table.c) |
+| 214B, UserName passed as a descriptor (16, address) | the name at the address in the descriptor | written over the descriptor; ADA printed the user as () | at the address (mon_text_out_address, also used by 256B) |
+| 162B to device 0, 16 and 23 bytes | normal, function value 0, nothing on the terminal | printed SOURCE FILE : ... on the terminal | nothing printed, normal return |
+
+The library file TEST:ALIB ADA writes held ()TEST:ALIB; it now names the user. The NRF ADA
+makes is byte-equal to lane 2. Tests: test_mon_handlers (50B abbreviated name, 214B with a
+descriptor, 162B to device 0), each watched failing first. Open: what SINTRAN does with text sent
+to device 0; that a text in place never starts with words that pass the descriptor test
+(inference).

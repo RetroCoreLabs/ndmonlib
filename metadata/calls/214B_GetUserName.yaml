@@ -292,3 +292,10 @@ changes:
     why: 'ADA-COMPILER-A00 on lane 2 made five 214B calls in one compile, each a normal return with the
       name (nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 3); the 260B came through
       MON-CALL-LIB-A00.'
+  - date: '2026-12-01'
+    field: calling.nd500.params (UserName)
+    old: the bytes written at the argument address
+    new: written at the address inside the argument when it is a descriptor (mon_text_out_address)
+    why: 'ADA-COMPILER-A00 passes UserName as a descriptor (argument word 20B); SINTRAN III wrote the 16 bytes
+      at the address in it (lane 2, monitor log; nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md
+      section 3). ndmonlib wrote over the descriptor and ADA printed an empty user name, ().'

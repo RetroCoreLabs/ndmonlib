@@ -382,6 +382,21 @@ static void test_outstring_162B_as_sintran(void) {
           "the call succeeds");
     check(strcmp(out_text, "ABCDE") == 0, "it prints ABCDE, as SINTRAN III did");
     check(last_i1 == 0u, "W1 is 0, so #MON_P stores status 0, as SINTRAN III did");
+
+    /* Device 0: ADA-COMPILER-A00 writes "  SOURCE FILE : " (16 bytes) and the file name to
+     * device 0 in COMPILE ADA-DEMO 0; SINTRAN III answered normally, function value 0, and
+     * nothing came on the terminal (nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md
+     * section 3). */
+    (void)call_out_text(&ctx, 114u, "  SOURCE FILE : ", 16u);
+    mock_write_word(NULL, 0x300, 0u);
+    last_i1 = 0xF8000072u;
+    out_len = 0; out_text[0] = '\0';
+    mon_file_table_set_console(&capture_console);
+    MonResult r0 = mon_dispatch(&ctx);
+    mon_file_table_set_console(NULL);
+    check(r0 == MON_SUCCESS && ctx.error_flag == 0 && last_i1 == 0u,
+          "162B to device 0: normal return, W1 0, as SINTRAN III did");
+    check(out_len == 0, "162B to device 0: nothing printed, as SINTRAN III did");
 }
 
 /* 32B OutMessage prints the text with its trailing spaces: the ND C run-time library (NC-LIB
@@ -3438,6 +3453,24 @@ static MonResult call_fullfilename_256B(MonContext* ctx, const char* name, const
  * never loaded and #CLS, #EXCEPT and #FIO stayed undefined. The matching is the one 50B
  * uses: one match is that file, more than one is 057B, an unqualified name is looked
  * for in the own user first and then in SYSTEM. */
+/* An abbreviated name opened for read: the object entry (41B) holds the STORED name.
+ * SINTRAN III on lane 2, ADA-COMPILER-A00 `COMPILE ADA-DEMO 0` on ADA-DEMO-A00:ADA: 50B
+ * with 'ADA-DEMO', then 41B gave 90 01 'ADA-DEMO-A00'' ... 'ADA'' (nd-lang
+ * docs/measurements/moncall-237b-214b-2026-12-01.md section 3). */
+static void test_open_abbrev_object_name(void) {
+    int fno;
+    OpenFileEntry* e;
+    printf("== 50B abbreviated name: the object entry holds the stored name ==\n");
+    make_file("ADA-DEMO-A00.ADA", 1);
+    fno = mon_file_open("ADA-DEMO", "ADA", 3);
+    check(fno >= 0100, "ADA-DEMO:ADA opens ADA-DEMO-A00:ADA");
+    e = fno >= 0100 ? mon_file_table_get(fno) : NULL;
+    check(e != NULL && memcmp(e->object_entry.object_name, "ADA-DEMO-A00'", 13) == 0,
+          "object name ADA-DEMO-A00', as SINTRAN III gives it");
+    check(e != NULL && memcmp(e->object_entry.type, "ADA'", 4) == 0, "object type ADA'");
+    if (fno >= 0100) mon_file_close(fno);
+}
+
 static void test_fullfilename_256B_abbreviation(void) {
     MonContext ctx;
     char sysdir[600], path[1024];
@@ -3758,6 +3791,29 @@ static void test_gusna_214B(void) {
           name_is_214B("LANE2"), "214B second call in one program: LANE2' as the first");
     check(call_214B(&ctx, 0, 0, 3) == MON_SUCCESS && !ctx.error_flag && name_is_214B("SYSTEM"),
           "214B third call in one program: SYSTEM'");
+    /* ADA-COMPILER-A00 passes UserName as a descriptor (16, address); SINTRAN III wrote the
+     * 16 bytes at the address in it (lane 2: argument word 20B, bytes at 08002ECCH). */
+    {
+        int ok = 1, i;
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        memset(&mock_mem[0x400], 043, 16);
+        mock_write_word(NULL, 0x300, 16u);
+        mock_write_word(NULL, 0x304, 0x400u);
+        mock_write_word(NULL, 0x340, 0u);
+        mock_write_word(NULL, 0x344, 9u);
+        ctx.arg_count = 3;
+        ctx.arg_addresses[0] = 0x300;
+        ctx.arg_addresses[1] = 0x340;
+        ctx.arg_addresses[2] = 0x344;
+        ctx.mon_number = 140u;
+        check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.error_flag, "214B with a descriptor: normal");
+        if (memcmp(&mock_mem[0x400], "LANE2'", 6) != 0) ok = 0;
+        for (i = 6; i < 16; i++) if (mock_mem[0x400 + i] != 0) ok = 0;
+        check(ok, "214B with a descriptor: LANE2' at the descriptor's address");
+        check(mock_read_word(NULL, 0x300) == 16u && mock_read_word(NULL, 0x304) == 0x400u,
+              "214B with a descriptor: the descriptor itself unchanged");
+    }
     new_run_214B();
     check(call_214B(&ctx, 0, 1, 3) == MON_SUCCESS && name_is_214B("FLOPPY-USER"), "214B (0,1): FLOPPY-USER'");
     new_run_214B();
@@ -4149,6 +4205,7 @@ int main(void) {
     test_ensure_scratch();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();
+    test_open_abbrev_object_name();
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();
     test_guioi_217B();

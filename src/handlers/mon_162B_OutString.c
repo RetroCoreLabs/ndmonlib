@@ -94,6 +94,20 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
      * (mon_fetch_nd500_162B, from the nd500 part of the calling: block), which copies
      * the bytes into a->TextWrite; the ND-100 has one form only (a list in A). */
 
+    /* Device 0: SINTRAN III took the text, printed nothing and answered normally with
+     * function value 0, as 2B does with one byte (BUGS.md M13). Measured on lane 2:
+     * ADA-COMPILER-A00 writes "  SOURCE FILE : " and the file name to device 0 in
+     * COMPILE ADA-DEMO 0 (nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md
+     * section 3). What SINTRAN does with the text is not known. Measured from the ND-500
+     * only; that an ND-100 program gets the same is inference from 2B, where both CPUs
+     * agreed. */
+    if (device_no == 0u) {
+        mon_log(MON_LOG_DEBUG, MON_ID_162B ": device 0, %u bytes taken, nothing written", limit);
+        a->ReturnStatus = 0;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+
     ConsoleIO* console = mon_file_table_get_console();
     uint32_t written = 0;
     for (uint32_t i = 0; i < limit; i++) {
