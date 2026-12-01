@@ -1071,6 +1071,23 @@ static MonResult call_m18_2(MonContext* ctx, uint32_t mon, uint32_t a0, uint32_t
     return mon_dispatch(ctx);
 }
 
+/* mon_request_halt keeps its own copy of the reason: a handler's buffer is gone (and may be
+ * written over) before the front end reads ctx->halt_reason. */
+static void test_halt_reason_is_copied(void) {
+    MonContext ctx;
+    char buffer[64];
+    printf("== mon_request_halt copies the reason ==\n");
+    init_ctx(&ctx);
+    snprintf(buffer, sizeof buffer, "%s", "the first reason");
+    mon_request_halt(&ctx, buffer);
+    memset(buffer, 'X', sizeof buffer - 1u);
+    buffer[sizeof buffer - 1u] = '\0';
+    check(ctx.halt_requested && ctx.halt_reason != NULL && strcmp(ctx.halt_reason, "the first reason") == 0,
+          "the reason survives its buffer being written over");
+    mon_request_halt(&ctx, ctx.halt_reason);
+    check(strcmp(ctx.halt_reason, "the first reason") == 0, "the copy given back again stays the same");
+}
+
 static void test_m18_1B_62B_76B_as_sintran(void) {
     MonContext ctx;
     int scratch;
@@ -3159,6 +3176,7 @@ int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
 
+    test_halt_reason_is_copied();
     test_quoted_create_over_existing_reports_076B();
     test_unquoted_missing_reports_056B();
     test_quoted_create_of_absent_file_succeeds();

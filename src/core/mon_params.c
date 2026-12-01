@@ -306,9 +306,29 @@ void mon_set_success(MonContext* ctx) {
     }
 }
 
+/* The halt reason is copied here. Handlers build it in a buffer on their own stack
+ * (gusna_stop in 214B, 21B, 70B, 317B and others) and return before the front end reads
+ * ctx->halt_reason, so a kept pointer named memory that was no longer theirs: on Windows
+ * (MinGW) the front end's own message buffer lay there and the text came out as its own
+ * prefix repeated (nd-lang CI, host_unit_mon, 2026-12-01). One call is carried out at a
+ * time, so one buffer is enough. */
+static char g_halt_reason[512];
+
 void mon_request_halt(MonContext* ctx, const char* reason) {
     if (!ctx) return;
 
     ctx->halt_requested = 1;
-    ctx->halt_reason = reason;
+    if (reason == NULL) {
+        ctx->halt_reason = NULL;
+        return;
+    }
+    if (reason != g_halt_reason) {
+        size_t n = strlen(reason);
+        if (n >= sizeof g_halt_reason) {
+            n = sizeof g_halt_reason - 1u;
+        }
+        memmove(g_halt_reason, reason, n);
+        g_halt_reason[n] = '\0';
+    }
+    ctx->halt_reason = g_halt_reason;
 }
