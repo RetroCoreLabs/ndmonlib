@@ -1914,6 +1914,37 @@ static void test_nd100_50B(void) {
                   "ND-500 321B function 9: stops by name, the function word kept (G321F)");
         }
 
+        /* 32B from an ND-100 program (nd-lang probe MONQM on lane 2): X the text, A D T loaded
+         * 1 2 3; the bytes up to the first 047B written, back at P+1 with A D T X as loaded */
+        {
+            static const struct { const char *text; const char *out; const char *what; } g[] = {
+                {"ABC'", "ABC", "ND-100 32B ABC': ABC (MONQM 1)"},
+                {"A\r\n'", "A\r\n", "ND-100 32B A CR LF ': the CR LF written (MONQM 2)"},
+                {"ab'", "ab", "ND-100 32B ab': lower case kept (MONQM 3)"},
+                {"'", "", "ND-100 32B ' alone: nothing written (MONQM 4)"},
+                {"AB\240\247C'", "AB 'C", "ND-100 32B 247B is not an end: AB 'C (MONQM 7)"},
+            };
+            for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                memset(m50_mem, 0, sizeof m50_mem);
+                m50_text(0300, g[k].text);
+                c.a = 1; c.d = 2; c.t = 3; c.x = 0300;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 032;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                const MonResult r = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 1 && c.d == 2 &&
+                          c.t == 3 && c.x == 0300 && strcmp(out_text, g[k].out) == 0, g[k].what);
+            }
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            memset(m50_mem, 0, sizeof m50_mem);
+            for (uint16_t w = 0; w < 0400u; w++) m50_mem[0300 + w] = 0040501u;   /* "AA", no apostrophe */
+            c.x = 0300; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 032;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                  "ND-100 32B with no 047B in 512 bytes: not measured, stops by name");
+        }
+
         /* 263B from an ND-100 program (nd-lang probe MONQK on lane 2): T the device, A the IOFlag,
          * D 7 and X 3 loaded; the skip with T the type and A:D the attributes, or P+1 with the
          * code in A and D T X kept */

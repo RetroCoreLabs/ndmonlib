@@ -146,18 +146,21 @@ calling:
     measured:
       - what: 'the MAC literal (which ends with an apostrophe) is written up to the apostrophe, which is not written, and nothing else; the call comes back at P+1 with A, D, T as they were; the empty literal writes nothing'
         evidence: 'nd-lang tests/moncall/golden/nd100/M32.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
+      - what: 'X the text, A D T loaded 1 2 3. ABC then 047B: ABC printed. A CR LF 047B: A, CR, LF printed. ab 047B: ab (lower case kept). 047B alone: nothing. A NUL B 047B: AB on the console log (the nd100x terminal card drops a 0 byte, so whether SINTRAN sent it is not seen). 301B 302B 047B: AB (the console log is 7-bit, so bit 7 is not seen). A B 240B 247B C 047B: AB, space, apostrophe, C: 247B, the apostrophe with bit 7 set, does not end the text, only 047B does. Every case came back at P+1 with A D T X as loaded.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONQM.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 13)'
     available: true
     params:
       - {name: Message, loc: reg_addr, regs: [X], kind: text, bytes: 512, source: {doc: manual, page: 379, example: mac, note: 'LDX (TEXT'}}
     result: []
     return:
-      form: none
-      source: {doc: manual, page: 379, example: mac, note: 'nothing after MON 32 in the example; whether the call skips is not known'}
+      form: no_skip
+      source: {doc: measured, example: mac, note: 'MONQM: every case came back at P+1 with A D T X as loaded'}
   nd500:
     measured:
       - what: 'a PLANC-500 BYTES literal of 1 to 72 characters, spaces too, is written as it is, with no line end added; normal return'
         evidence: 'nd-lang tests/moncall/golden/nd500/M32.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
-    available: true
+    available: false
+    note: 'The ND-500 entry is the hand-written mon_32B_OutMessage (the text read with mon_read_descriptor_text, trailing spaces kept); the ND-100 work part mon_work_32B_OutMessage ends the text at 047B, which an ND-500 text does not have. Both write through one routine.'
     min_args: 1
     params:
       - {name: Message, index: 0, pass: address, kind: descriptor, bytes: 512, inferred: true,
@@ -173,6 +176,11 @@ calling:
         text itself), as here.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-12-01'
+    field: calling.nd100
+    old: 'return form none (whether the call skips was not known); no ND-100 work part, an ND-100 program stopped by name'
+    new: 'return form no_skip (P+1, A D T X as loaded); the bytes from X up to the first 047B are written to the own terminal, 247B is not an end; no 047B in 512 bytes stops by name. calling.nd500 available false: the ND-500 entry stays the hand-written handler'
+    why: 'QED-1644L stops at 32B in the nd100x shell; measured with nd-lang probe MONQM on lane 2'
   - date: '2026-11-30'
     field: "calling.nd100.measured, calling.nd500.measured"
     old: "(none)"

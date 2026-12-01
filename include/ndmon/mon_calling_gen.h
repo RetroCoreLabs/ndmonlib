@@ -956,6 +956,50 @@ static inline MonResult mon_nd100_25B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 32B OutMessage (metadata/calls/32B_OutMessage.yaml) ----------------------------------------------- */
+typedef struct MonArgs_32B {
+    uint8_t  Message[512];
+    uint32_t Message_len;
+} MonArgs_32B;
+MonResult mon_work_32B_OutMessage(MonContext *ctx, MonArgs_32B *a);
+
+static inline int mon_fetch_nd100_32B(MonNd100 *c, MonArgs_32B *a)
+{
+    {   /* Message: bytes from the word address in X, left byte first; at most 512;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->x;
+        uint32_t i = 0;
+        while (i < 512u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->Message[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->Message_len = i;
+    }
+    return 0;
+}
+static inline void mon_return_nd100_32B(MonContext *ctx, MonNd100 *c, const MonArgs_32B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_32B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_32B a;
+    a.Message_len = 0;
+    const int e = mon_fetch_nd100_32B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_32B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_32B_OutMessage(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_32B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 41B ReadObjectEntry (metadata/calls/41B_ReadObjectEntry.yaml) ------------------------------------------ */
 typedef struct MonArgs_41B {
     uint32_t FileNumber;
