@@ -175,9 +175,16 @@ emulation:
   verified:
     - claim: "On the file number of a second TERMINAL open (130B) 45B answers as for file 1: TypeRing 114054B, status 3, SINTRAN file number 1; after 43B on 130B the error return with 002B and TypeRing not written."
       evidence: "nd-lang probes G5T2, G5TN and G5TI under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-503b-130b-2026-12-01.md; ndmonlib test_second_terminal_number"
+    - claim: "Unit 0 answers as unit 1: TypeRing 114054B, status 3, SINTRAN file number 1, before and after 336B function 0. ADA-COMPILER-A00 run-time asks it in TEXT_IO start-up; ndmonlib gave 002B before."
+      evidence: "nd-lang probe G45Z on lane 2, nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 4; ndmonlib test_gtypr_45B_as_sintran"
 changes:
   - date: '2026-12-01'
     field: emulation (verified)
     old: (none)
     new: "On the file number of a second TERMINAL open (130B) 45B answers as for file 1: TypeRing 11..."
     why: "measured on lane 2 with nd-lang probes G5TN, G5TI and G503T"
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: unit 0 gave 002B
+    new: "unit 0 answers as unit 1 (114054B, status 3, file number 1)"
+    why: "measured on lane 2 with nd-lang probe G45Z"

@@ -53,6 +53,9 @@ void mon_gtypr_fill(MonContext* ctx, int unit_idx, int typing_idx,
     /* A second TERMINAL number (130B) answers as file 1: TypeRing 114054B, status 3 and
      * SINTRAN file number 1 (nd-lang probe G5TN cases 5 to 10). */
     uint32_t unit = mon_file_terminal_device(mon_read_param_word(ctx, unit_idx));
+    /* Unit 0 answers as unit 1, the own terminal: 114054B, status 3, file number 1, before
+     * and after 336B function 0 (nd-lang probe G45Z, lane 2; ADA's run-time asks it). */
+    if (unit == 0u) unit = 1u;
     OpenFileEntry* e = mon_file_table_get((int)unit);
 
     uint32_t typing = 0;
@@ -99,7 +102,7 @@ MonResult mon_45B_GetTypeRing(MonContext* ctx) {
     {
         uint32_t unit = mon_read_param_word(ctx, 0);
         OpenFileEntry* e = mon_file_table_get((int)unit);
-        if (unit != 1u && !(e && e->in_use) && !is_terminal(unit)) {
+        if (unit != 0u && unit != 1u && !(e && e->in_use) && !is_terminal(unit)) {
             mon_log(MON_LOG_DEBUG, "MON 45B GTYPR: unit %u is not open -> 002B", unit);
             mon_set_error(ctx, MON_ERR_BAD_FILE_NUMBER);   /* 002B */
             return MON_ERROR;

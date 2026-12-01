@@ -3539,6 +3539,12 @@ static MonResult call_gtypr_45B(MonContext* ctx, uint32_t unit) {
 static void test_gtypr_45B_as_sintran(void) {
     MonContext ctx;
     printf("== 45B GTYPR: the own terminal and a file that is not open ==\n");
+    /* Unit 0, the call ADA's run-time makes in TEXT_IO's start-up: SINTRAN III answered as for
+     * unit 1, before and after 336B function 0 (nd-lang probe G45Z cases 1 and 3, lane 2). */
+    check(call_gtypr_45B(&ctx, 0u) == MON_SUCCESS && !ctx.error_flag &&
+              mock_read_word(NULL, 0x304) == 0114054u && mock_read_word(NULL, 0x308) == 3u &&
+              mock_read_word(NULL, 0x30C) == 1u,
+          "unit 0: 114054B, status 3, file number 1, as unit 1 (G45Z)");
     check(call_gtypr_45B(&ctx, 1u) == MON_SUCCESS, "unit 1: normal return");
     check(mock_read_word(NULL, 0x308) == 3u, "unit 1: status 3 (open for write, terminal)");
     check(mock_read_word(NULL, 0x30C) == 1u, "unit 1: file number 1");
