@@ -110,3 +110,41 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    available: false
+  nd500:
+    available: true
+    min_args: 2
+    params:
+      - {name: ErrorNo, index: 0, pass: address, kind: int32}
+      - {name: Buffer, index: 1, pass: address, kind: buffer, bytes: 64, io: O, when: success, note: 'written byte by byte from the address of the argument; SINTRAN III wrote the first 64 bytes of a 128-byte buffer (probes G334, G33A)'}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 243, example: assembly_500, note: 'CALLG GetErrorMessage, 2, ErrorNo, Buffer; IF K GO ERROR'}
+emulation:
+  status: measured
+  last_updated: '2026-12-01'
+  measured_on: >-
+    SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane 2), user LANE2, PLANC-500 G
+    probes G334 and G33A (nd-lang tools/image/nd500-probes/G334.PLNC and G33A.PLNC,
+    docs/measurements/moncall-334b-2026-12-01.md), the 128-byte buffer filled with + before each call.
+  answers:
+    - {error_no: '1 to 377B', sintran: 'normal return; the text 64B WarningMessage prints for the number, then an apostrophe (all 256 the same as ndmonlib metadata/sintran_error_texts.txt)'}
+    - {error_no: '1, 6, 10B, 11B, 13B to 20B and the other numbers 64B prints with the number before ERROR CODE OUTSIDE RANGE', sintran: 'normal return; ERROR CODE OUTSIDE RANGE without the number, then an apostrophe'}
+    - {error_no: '0, 400B, 177777B', sintran: 'normal return; ERROR CODE OUTSIDE RANGE, then an apostrophe'}
+    - {error_no: '1000B', sintran: 'normal return; ND-500(0) error:  ND-500(0) open file table is full, then an apostrophe'}
+  parameter_notes:
+    - name: Buffer
+      note: 'SINTRAN III wrote bytes 0 to 63 and left bytes 64 to 127 as they were, for every number. After the apostrophe the 64 bytes held parts of earlier messages (its own message buffer, not cleared). ndmonlib writes the text and the apostrophe only (ndmonlib docs/BUGS.md M30).'
+      verified: true
+  not_measured:
+    - 'numbers above 400B other than 177777B (1000B gave one ND-500 text; one text is not a table), and the ND-100 form: ndmonlib stops by name'
+  observed_calls:
+    - caller: 'LED-B03 and LED-NEW under nd500x --monitor (nd-lang, 2026-12-01): 334B with 56B after the file is read, on the way to WRITE-FILE'
+changes:
+  - date: '2026-12-01'
+    field: calling, emulation
+    old: 'none (the handler was a stub that returned error -1)'
+    new: 'the ND-500 form and the answers of probes G334 and G33A'
+    why: 'LED-B03 and LED-NEW stopped at 334B in nd500x --monitor'

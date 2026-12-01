@@ -1,30 +1,73 @@
 /*
  * MON 334B (220 decimal): GetErrorMessage (GETXM)
  *
- * Gets a SINTRAN III error message text. Appendix A shows the messages connected to each error number. The error number is input. The program continues.
- * 
- * - This monitor call is convenient for advanced use of the terminal screen. For example, you may output the error message in inverse video at the bottom line.
+ * Gets a SINTRAN III error message text. Appendix A shows the messages connected to each error
+ * number. The error number is input. The program continues.
+ *
+ * - This monitor call is convenient for advanced use of the terminal screen. For example, you may
+ *   output the error message in inverse video at the bottom line.
  * - Do not input error number 0.
  *
  * Parameters:
- *   [I] ErrorNo (INTEGER): input
- *   [O] Buffer (STRING): output
+ *   [I] ErrorNo (INTEGER): the error number
+ *   [O] Buffer (STRING): the text, ended by an apostrophe
  *
- * AUTO-GENERATED STUB - Implementation required
+ * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN) page 243.
  */
 
 #include "mon.h"
+#include "mon_log.h"
+#include "mon_calling_gen.h"
+#include "ndmon/mon_error_text.h"
 
+#include <stdio.h>
+#include <string.h>
+
+/* The ND-500 entry the registry calls: the generated fetch (fewer than 2 arguments is 157B), the
+ * work below, the generated return (Buffer written from the address of the second argument, on
+ * success only). The ND-100 form was not measured; the calling: block of
+ * 334B_GetErrorMessage.yaml has no ND-100 part, so an ND-100 program stops by name. */
 MonResult mon_334B_GetErrorMessage(MonContext* ctx) {
-    /* TODO: Implement GetErrorMessage (GETXM) */
+    return mon_nd500_334B(ctx);
+}
 
-    /* Log input parameters */
-    MON_LOG_IN_WORD(ctx, 0, "ErrorNo");
+/* What SINTRAN III VSX/500 L gave a PLANC-500 program on the ND-5000 (nd-lang probes G334 and
+ * G33A on lane 2, docs/measurements/moncall-334b-2026-12-01.md; the 128-byte buffer filled with
+ * '+' before each call):
+ *
+ *   - every error number 0 to 400B, and 177777B: the normal return;
+ *   - 1 to 377B: the text 64B WarningMessage prints for the number (all 256 the same as
+ *     metadata/sintran_error_texts.txt), then an apostrophe;
+ *   - a number 64B prints as "<number>" ERROR CODE OUTSIDE RANGE (1, 6, 10B, 11B, 13B to 20B,
+ *     200B ...), and 0, 400B and 177777B: ERROR CODE OUTSIDE RANGE, without the number, then
+ *     an apostrophe;
+ *   - 1000B gave an ND-500 text ("ND-500(0) error:  ND-500(0) open file table is full"): numbers
+ *     above 400B other than 177777B were not measured past that one and stop by name.
+ *
+ * SINTRAN wrote the first 64 bytes of the buffer and left the last 64. After the apostrophe its
+ * 64 bytes hold what its own message buffer kept from earlier messages; ndmonlib writes the text
+ * and the apostrophe only (ndmonlib docs/BUGS.md M30). */
+MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
+    char text[MON_ERROR_TEXT_MAX];
+    const uint32_t code = a->ErrorNo;
 
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
-    return MON_ERROR;
+    mon_log(MON_LOG_INFO, "MON 334B: IN: ErrorNo=%oB", (unsigned int)code);
+    if (code > 0400u && code != 0177777u) {
+        char reason[128];
+        snprintf(reason, sizeof reason,
+                 "GetErrorMessage (334B) for error number %oB was not measured on SINTRAN III", (unsigned)code);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    /* a number with no text of its own gets the words alone (64B prints the number before them) */
+    const char* out = "ERROR CODE OUTSIDE RANGE";
+    if (mon_error_text_own(code)) {
+        out = mon_error_text(code, text, sizeof text);
+    }
+    size_t n = strlen(out);
+    memcpy(a->Buffer, out, n);
+    a->Buffer[n] = '\'';
+    a->Buffer_len = (uint32_t)n + 1u;
+    mon_set_success(ctx);
+    return MON_SUCCESS;
 }

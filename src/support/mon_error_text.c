@@ -289,6 +289,10 @@ const char* mon_error_text(uint32_t code, char* buf, size_t max) {
     return buf;
 }
 
+bool mon_error_text_own(uint32_t code) {
+    return code >= 1u && code <= 0377u && error_texts[code] != NULL;
+}
+
 void mon_print_error_text(uint32_t code) {
     char text[MON_ERROR_TEXT_MAX];
     mon_error_text(code, text, sizeof text);

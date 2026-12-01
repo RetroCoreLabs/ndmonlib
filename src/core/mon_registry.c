@@ -1902,7 +1902,7 @@ void mon_register_all_handlers(void) {
         "Gets a SINTRAN III error message text. Appendix A shows the messages connected to each error number.",  /* Description */
         "[I] ErrorNo (INTEGER): Error number (octal) of message to retrieve. Do not use 0.\\n[O] Buffer (STRING): Buffer to receive error message text (128 chars).",  /* Parameter details */
         mon_334B_GetErrorMessage,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_VALIDATED,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

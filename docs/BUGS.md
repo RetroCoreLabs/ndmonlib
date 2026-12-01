@@ -648,3 +648,15 @@ emulator choice). Test test_guioi_217B (five- and four-argument monitor forms).
 
 Not measured: what SINTRAN III writes into SysId for a local file (the library's buffer is not
 the caller's, so G2N cannot show it); a remote file.
+
+## M30 - 334B GetErrorMessage: the bytes after the apostrophe (open)
+
+SINTRAN III VSX/500 L wrote the first 64 bytes of the caller's buffer for every error number
+(nd-lang probes G334 and G33A on lane 2, 2026-12-01: the last 64 of 128 bytes kept the + they
+were filled with). The text and its apostrophe come first; the bytes after the apostrophe held
+parts of earlier messages - SINTRAN's own message buffer, which it does not clear (in G334 the
+first call already had "AM" after "NO SUCH FILE NAME'"). ndmonlib writes the text and the
+apostrophe and leaves the rest of the 64 bytes as they were. A program that reads past the
+apostrophe would see other bytes than under SINTRAN III. To close it, the contents of SINTRAN's
+message buffer would have to be known: where it is, what writes it besides 334B, and what it holds
+after a boot. Not known.

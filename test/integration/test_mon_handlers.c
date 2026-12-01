@@ -1895,6 +1895,47 @@ static void test_263B_as_sintran(void) {
           "263B IOFlag 2: not measured, stops by name");
 }
 
+/* 334B GetErrorMessage as SINTRAN III VSX/500 L answered nd-lang probes G334 and G33A on lane 2:
+ * the text 64B prints, ERROR CODE OUTSIDE RANGE without the number for a number with no text of
+ * its own and for 0, 400B and 177777B, an apostrophe after it, the normal return; bytes after
+ * the apostrophe are not written by ndmonlib (BUGS.md M30). */
+static MonResult call_334B(MonContext* ctx, uint32_t no) {
+    init_ctx(ctx);
+    memset(&mock_mem[0x400], '+', 128);
+    mock_write_word(NULL, 0x300, no);
+    ctx->arg_count = 2;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x400;
+    ctx->mon_number = 0334u;
+    return mon_dispatch(ctx);
+}
+static int got_334B(const char* text) {
+    size_t n = strlen(text);
+    return memcmp(&mock_mem[0x400], text, n) == 0 && mock_mem[0x400 + n] == '\'' &&
+           mock_mem[0x400 + n + 1] == '+' && mock_mem[0x400 + 127] == '+';
+}
+static void test_334B_as_sintran(void) {
+    MonContext ctx;
+    printf("== 334B GetErrorMessage (probes G334, G33A) ==\n");
+    check(call_334B(&ctx, 056) == MON_SUCCESS && !ctx.error_flag && got_334B("NO SUCH FILE NAME"),
+          "334B 56B: NO SUCH FILE NAME' (G334 case 1)");
+    check(call_334B(&ctx, 0132) == MON_SUCCESS && got_334B("NO FILE OPEN WITH THIS NUMBER"),
+          "334B 132B: NO FILE OPEN WITH THIS NUMBER' (G334 case 4)");
+    check(call_334B(&ctx, 0331) == MON_SUCCESS &&
+              got_334B("PLEASE TERMINATE CURRENT SERVICE BEFORE REQUESTING NEW SERVICE"),
+          "334B 331B: the longest text, 63 bytes with the apostrophe (G33A)");
+    check(call_334B(&ctx, 1) == MON_SUCCESS && got_334B("ERROR CODE OUTSIDE RANGE"),
+          "334B 1: ERROR CODE OUTSIDE RANGE' without the number (G33A)");
+    check(call_334B(&ctx, 0) == MON_SUCCESS && got_334B("ERROR CODE OUTSIDE RANGE"),
+          "334B 0: ERROR CODE OUTSIDE RANGE' (G33A)");
+    check(call_334B(&ctx, 0400) == MON_SUCCESS && got_334B("ERROR CODE OUTSIDE RANGE"),
+          "334B 400B: ERROR CODE OUTSIDE RANGE' (G33A)");
+    check(call_334B(&ctx, 0177777) == MON_SUCCESS && got_334B("ERROR CODE OUTSIDE RANGE"),
+          "334B 177777B: ERROR CODE OUTSIDE RANGE' (G33A)");
+    check(call_334B(&ctx, 01000) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',
+          "334B 1000B: not a measured table, stops by name, nothing written");
+}
+
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
  * USERS.JSON in the root, as SINTRAN III gives the ones of the user file
  * (probe MC31: M8C, slot [013] -> 0 1 1 11); no entry for the user stops the call by name. */
@@ -3092,6 +3133,7 @@ int main(void) {
     test_open_twice_50B_as_sintran();
     test_hold_104B_as_sintran();
     test_263B_as_sintran();
+    test_334B_as_sintran();
     test_close_all_keeps_scratch_43B();
     test_nd100_50B();
     test_nd100_1B_device0();

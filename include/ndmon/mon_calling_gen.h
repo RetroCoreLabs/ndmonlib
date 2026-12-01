@@ -2137,4 +2137,45 @@ static inline MonResult mon_nd500_312B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 334B GetErrorMessage (metadata/calls/334B_GetErrorMessage.yaml) ----------------------------------------- */
+typedef struct MonArgs_334B {
+    uint32_t ErrorNo;
+    uint8_t  Buffer[64];
+    uint32_t Buffer_len;
+} MonArgs_334B;
+MonResult mon_work_334B_GetErrorMessage(MonContext *ctx, MonArgs_334B *a);
+
+static inline int mon_fetch_nd500_334B(MonContext *ctx, MonArgs_334B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 2u) {
+        mon_log(MON_LOG_WARN, "MON 334B: missing parameters (need 2, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->ErrorNo = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_334B(MonContext *ctx, const MonArgs_334B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 1u)   /* Buffer: bytes from the address of the argument */
+        for (uint32_t k = 0; k < a->Buffer_len; k++) ctx->write_byte(ctx->cpu, ctx->arg_addresses[1] + k, a->Buffer[k]);
+}
+static inline MonResult mon_nd500_334B(MonContext *ctx)
+{
+    MonArgs_334B a;
+    a.ErrorNo = 0;
+    a.Buffer_len = 0;
+    const int e = mon_fetch_nd500_334B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_334B_GetErrorMessage(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_334B(ctx, &a, r);
+    return r;
+}
+
 #endif /* MON_CALLING_GEN_H */
