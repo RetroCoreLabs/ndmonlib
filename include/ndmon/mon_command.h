@@ -85,6 +85,16 @@ int mon_command_create_file(const char* params, char* why, size_t why_max);
  * MON_COMMAND_NOT_SUPPORTED with why set. */
 int mon_command_delete_file(const char* params, char* why, size_t why_max);
 
+/* TERMINAL-MODE <capital letters>,<delay after CR>,<stop on full page> (the order SINTRAN III
+ * VSX/500 L asked the three questions in at the @ prompt; ND-60.050.06 section 3.3.12). params
+ * is the text after the command name. An empty answer changes nothing; N or NO asks for no
+ * conversion, no delay and no stop, which is what ndmonlib's terminal does: MON_COMMAND_DONE,
+ * nothing printed, as SINTRAN III did for TERMINAL-MODE,,N,N,, through 317B from an ND-500
+ * program and at the prompt, and for TERMINAL-MODE,,,,,,, at the prompt (nd-lang
+ * docs/measurements/moncall-317b-terminal-mode-2026-12-01.md). Any other answer, text after the
+ * third, or no answers at all: MON_COMMAND_NOT_SUPPORTED with why set. */
+int mon_command_terminal_mode(const char* params, char* why, size_t why_max);
+
 /* The command a 70B line names, looked up in the ND-500 list as mon_command_run does (the
  * name is the first word, up to a space or a comma). Returns 0, MON_COMMAND_NO_SUCH or
  * MON_COMMAND_AMBIGUOUS; on 0 *command is the full name, otherwise NULL. */
@@ -92,8 +102,9 @@ int mon_command_match(const char* line, const char** command);
 
 /* One 317B ExecuteCommand line from an ND-500 program, as SINTRAN III VSX/500 L answered it
  * (lane 2, nd-lang docs/measurements/moncall-317b-2026-11-30.md, probes Q31A to Q31O):
- *   - the first word is a SINTRAN III command (all-commands list): MON_COMMAND_NOT_SUPPORTED
- *     (SINTRAN III carried out WHO-IS-ON with the normal return; ndmonlib carries out none);
+ *   - the first word is a SINTRAN III command (all-commands list): TERMINAL-MODE is carried
+ *     out by mon_command_terminal_mode; every other command gives MON_COMMAND_NOT_SUPPORTED
+ *     (SINTRAN III carried out WHO-IS-ON with the normal return; ndmonlib does not);
  *   - the first word shortens one :DOM of user SYSTEM and is not its full name:
  *     MON_COMMAND_START_PROGRAM, dom_path is that file and *args the rest of the line.
  *     SINTRAN III started that program with the rest of the line as its command buffer and

@@ -144,6 +144,10 @@ void mon_file_table_close_all_for_exit(struct MonContext* ctx);
 /* The same, but the scratch file stays open: 43B CloseFile -1 (mon_file_table.c). */
 void mon_file_table_close_all_but_scratch(struct MonContext* ctx);
 
+/* TERMINAL opened with 50B (file number 1, mon_file_open_ex) is closed: 43B on 1, -1 or -2,
+ * and every close-all. */
+void mon_file_table_close_terminal(void);
+
 /* Reservation API (MON 122/123) */
 int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait);
 int mon_release_device(uint32_t device_no, uint8_t io_flag);

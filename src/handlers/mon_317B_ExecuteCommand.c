@@ -28,6 +28,7 @@
 #include "mon_file_table.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* The frontend's program starter (mon_set_execute_command): it starts the program at
  * dom_path, with args as its command buffer, once the caller has ended. NULL when the
@@ -98,8 +99,12 @@ MonResult mon_317B_ExecuteCommand(MonContext* ctx) {
     why[0] = '\0';
     int r = mon_command_execute_317(command, dom_path, sizeof dom_path, &args, why, sizeof why);
     if (r == MON_COMMAND_DONE) {
-        /* "" and AMBIGUOUS FILE NAME printed; the normal return, the caller goes on. */
-        mon_command_record_317(command, MON_COMMAND_ACT_DONE, "AMBIGUOUS FILE NAME");
+        /* A command carried out (TERMINAL-MODE), or "" and AMBIGUOUS FILE NAME printed; the
+         * normal return, the caller goes on. */
+        const char* matched = NULL;
+        int is_command = mon_command_find(0, command, strcspn(command, " ,"), &matched) == 0;
+        mon_command_record_317(command, MON_COMMAND_ACT_DONE,
+                               is_command ? matched : "AMBIGUOUS FILE NAME");
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

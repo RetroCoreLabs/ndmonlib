@@ -280,6 +280,8 @@ emulation:
         meaning: 'Illegal parameter (AccessCode > 9)'
 
   verified:
+    - claim: "The name TERMINAL is the program's own terminal: a PLANC-500 program got file number 1, normal return, for TERMINAL type SYMB access 2, access 0, type DATA, for (SYSTEM)TERMINAL and for TERM (no file of that name), and 2B OutByte on 1 wrote to the terminal. TERMINAL opened a second time before a close gave file number 130B (not understood; ndmonlib stops the program by name); after 43B -1 it gave 1 again. FILE-COMPARE opens its log file this way. ndmonlib: mon_file_open_ex gives 1 (TERM only when no file of the user or SYSTEM has that name: inference); a quoted TERMINAL was not measured and stops by name; that an ND-100 program gets the same is inference."
+      evidence: "nd-lang probe G5TM under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-50b-terminal-2026-12-01.md; ndmonlib test_terminal_is_file_1"
     - claim: "A file the program has open for write and opens again for read gives 116B File already opened for write by you (sequential write then sequential read; random read or write then random read only, or then sequential read). On the ND-500 a negative access code is 104B before the name is looked at (-1 on a file that does not exist: nd-lang tests/tutorial ch19/T1902, OPEN with access Q, which PLANC-LIB passes as -1; -1 on a file open for write: M50 case 07), while code 11 on a file that does not exist gave 056B and code 10 was taken (inference: the ND-500 code check lets 10 and 11 through). ndmonlib answers so since BUGS.md M23 (it opened the file again); for 10 and 11 on a file that is there it stops the program by name."
       evidence: "nd-lang tests/moncall/golden/nd500/M50.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5); ndmonlib test_m23_50B_221B_as_sintran"
     - claim: "A file the program already has open, opened again by a PLANC-500 program, all files closed before each pair: access 2 then 2, 0 then 0, and 1 then 2 give 105B File already open; 2 then 1 gives 116B; 1 then 1 opens the file again with a second file number. DESCRIPTION-FILE:DESC opened with 2, then 2 again (the order LINKAGE-LOAD-H02 uses), gives 105B, also with (SYSTEM)DESCRIPTION-FILE opened in between; that one gave 113B to the user LANE2. Every other pair is not measured and ndmonlib stops the program by name; that an ND-100 program gets the same is inference."
@@ -457,6 +459,11 @@ calling:
         first argument, as here. The optional S3No is not read.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-12-01'
+    field: emulation.verified
+    old: "(no entry for the name TERMINAL)"
+    new: "TERMINAL, (SYSTEM)TERMINAL and TERM are file number 1, the own terminal; a second open before a close stops by name"
+    why: "FILE-COMPARE with the log file TERMINAL got NO SUCH FILE NAME in nd500x and wrote to the terminal under SINTRAN III; measured with probe G5TM on lane 2"
   - date: '2026-11-30'
     field: calling.nd100.params (FileName zero, AccessCode range), calling.nd500.params FileNo when, calling.nd500.result
     old: 'No range on the ND-100 access code; X = 0 not marked; FileNo written back and W1 set by the hand-written handler'

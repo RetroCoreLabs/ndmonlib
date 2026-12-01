@@ -132,11 +132,40 @@ static void test_error_texts_are_the_data_file(void) {
           "0, 400B and 177777B give an empty text (MONPC)");
 }
 
+/* TERMINAL-MODE through 317B from an ND-500 program: SINTRAN III VSX/500 L printed nothing and
+ * gave the normal return for TERMINAL-MODE,,N,N,, (the line LED-FORTRAN-A01 gives; nd-lang
+ * probe G31T on lane 2), and said nothing to TERMINAL-MODE,,,,,,, at the @ prompt. A YES, text
+ * after the third answer and no answers were not measured and must stop. */
+static void test_terminal_mode_317(void) {
+    char dom[64], why[160];
+    const char* args = NULL;
+    check(mon_command_execute_317("TERMINAL-MODE,,N,N,,", dom, sizeof dom, &args, why,
+                                  sizeof why) == MON_COMMAND_DONE,
+          "317B TERMINAL-MODE,,N,N,,: carried out (G31T)");
+    check(mon_command_execute_317("TERMINAL-MODE,,,,,,,", dom, sizeof dom, &args, why,
+                                  sizeof why) == MON_COMMAND_DONE,
+          "317B TERMINAL-MODE,,,,,,,: carried out (no change)");
+    check(mon_command_terminal_mode(",NO,N,", why, sizeof why) == MON_COMMAND_DONE,
+          "TERMINAL-MODE ,NO,N,: carried out");
+    check(mon_command_execute_317("TERMINAL-MODE,Y,N,N", dom, sizeof dom, &args, why,
+                                  sizeof why) == MON_COMMAND_NOT_SUPPORTED
+              && strstr(why, "CAPITAL LETTERS?") != NULL,
+          "317B TERMINAL-MODE,Y,N,N: stops, names the question");
+    check(mon_command_terminal_mode(",N,N,N,X", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+          "TERMINAL-MODE with text in a fourth field: stops");
+    check(mon_command_terminal_mode("", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+          "TERMINAL-MODE with no answers: stops");
+    check(mon_command_execute_317("WHO-IS-ON", dom, sizeof dom, &args, why, sizeof why)
+              == MON_COMMAND_NOT_SUPPORTED,
+          "317B WHO-IS-ON: still stops");
+}
+
 int main(void) {
     printf("SINTRAN III command lists and matching\n\n");
     test_list_is_the_data_file();
     test_matching();
     test_error_texts_are_the_data_file();
+    test_terminal_mode_317();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures ? 1 : 0;
 }

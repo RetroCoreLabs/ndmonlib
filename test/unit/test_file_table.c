@@ -216,11 +216,36 @@ static void test_path_owner(void) {
 #endif
 }
 
+/*
+ * TERMINAL is the program's own terminal, file number 1, as SINTRAN III VSX/500 L gave it to
+ * nd-lang probe G5TM (lane 2): TERMINAL with type SYMB and access 2, access 0, type DATA,
+ * (SYSTEM)TERMINAL and TERM all gave 1. A second open before a close gave 130B, not
+ * understood, so it stops (-101). 43B -1, then an open, gave 1 again.
+ */
+static void test_terminal_is_file_1(void) {
+    check(mon_file_open("TERMINAL", "SYMB", 2) == 1, "TERMINAL:SYMB access 2 is file 1");
+    check(mon_file_open("TERMINAL", "SYMB", 2) == -101, "TERMINAL again before a close: stop");
+    mon_file_table_close_all_but_scratch(NULL);
+    check(mon_file_open("TERMINAL", "SYMB", 0) == 1, "after 43B -1: TERMINAL access 0 is 1");
+    mon_file_table_close_terminal();
+    check(mon_file_open("TERM", "SYMB", 2) == 1, "TERM (no such file) is file 1");
+    mon_file_table_close_terminal();
+    check(mon_file_open("TERMINAL", "DATA", 2) == 1, "TERMINAL:DATA is file 1");
+    mon_file_table_close_terminal();
+    check(mon_file_open("(SYSTEM)TERMINAL", "SYMB", 2) == 1, "(SYSTEM)TERMINAL is file 1");
+    mon_file_table_close_terminal();
+    check(mon_file_open("\"TERMINAL\"", "SYMB", 2) == -102,
+          "a quoted TERMINAL (not measured): stop, no file made");
+    check(file_size_of("TERMINAL.SYMB") == -1, "no host file TERMINAL.SYMB was made");
+    mon_file_table_close_all_for_exit(NULL);
+}
+
 int main(void) {
     printf("File table tests\n");
     setup();
 
     test_path_owner();
+    test_terminal_is_file_1();
 
     test_seq_write_shortens();
     test_seq_write_nothing_empties();

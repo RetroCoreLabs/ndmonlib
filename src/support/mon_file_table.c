@@ -167,6 +167,8 @@ void mon_file_table_close_all_but_scratch(MonContext* ctx) {
 }
 
 static void close_all_files(MonContext* ctx, bool keep_scratch) {
+    /* TERMINAL opened by name is closed too (G5TM: after 43B -1 it opened again as 1). */
+    mon_file_table_close_terminal();
     /* Same per-file writeback mon_43B_CloseFile.c does for a single explicit
      * close, applied to every still-open segment-mapped file. Without this,
      * a program that builds output by writing through a connected segment
@@ -707,6 +709,29 @@ int mon_sintran_name_matches(const char* pattern, const char* host_base) {
  * mon_file_open_ex): 0 = open it again, -78 = 116B File already opened for write by you,
  * -54 = 105B File already open, -100 = not measured (the caller stops the program by name).
  * old_access/old_write: the open already there; new_access: the one asked for now. */
+/* TERMINAL, opened with 50B. SINTRAN III VSX/500 L gave a PLANC-500 program file number 1, its
+ * own terminal, for TERMINAL with type SYMB and access 2, with access 0, with type DATA, for
+ * (SYSTEM)TERMINAL and for TERM; 2B OutByte on that number wrote to the terminal (nd-lang probe
+ * G5TM on lane 2, docs/measurements/moncall-50b-terminal-2026-12-01.md). FILE-COMPARE opens its
+ * log file this way when the name TERMINAL is given. Opened a second time before a close it gave
+ * file number 130B, which is not understood: that open stops the program by name (-101).
+ * 43B -1 in between, and then an open, gave 1 again. */
+static bool s_terminal_open = false;
+
+static int terminal_open(const char* name) {
+    if (s_terminal_open) {
+        mon_log(MON_LOG_WARN, "MON OPEN: '%s' is the terminal, open already -> -101", name);
+        return -101;
+    }
+    s_terminal_open = true;
+    mon_log(MON_LOG_INFO, "MON OPEN: '%s' is the own terminal, file number 1", name);
+    return 1;
+}
+
+void mon_file_table_close_terminal(void) {
+    s_terminal_open = false;
+}
+
 static int open_again_answer(int old_access, bool old_write, int new_access) {
     if (old_write) {
         if (old_access == ACCESS_SEQ_WRITE && new_access == ACCESS_SEQ_READ) return -78;
@@ -832,6 +857,19 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
     /* Check if this is a scratch file (user is "SCRATCH" or detected from :TYPE syntax) */
     if (!is_scratch) {
         is_scratch = (strcasecmp(parsed_user, "SCRATCH") == 0);
+    }
+
+    /* TERMINAL: the program's own terminal, file number 1 (see terminal_open). */
+    const bool may_be_terminal = !quoted_create && !is_scratch && requested_file_no == 0
+        && (parsed_user[0] == '\0' || strcmp(parsed_user, "SYSTEM") == 0);
+    if (may_be_terminal && strcmp(parsed_name, "TERMINAL") == 0) {
+        return terminal_open(effective_filename);
+    }
+    /* "TERMINAL" in quotes (make a new file of that name?) was not measured: -102, the caller
+     * stops the program by name. */
+    if (quoted_create && strcmp(parsed_name, "TERMINAL") == 0) {
+        mon_log(MON_LOG_WARN, "MON OPEN: quoted TERMINAL was not measured -> -102");
+        return -102;
     }
 
     /* Translate SINTRAN path to host path. For a LOOKUP (opening an existing
@@ -1037,6 +1075,15 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
                 }
             }
         }
+    }
+
+    /* TERM, with access 2, gave file number 1 under SINTRAN III as TERMINAL did (probe G5TM
+     * case 4). Taken here as an abbreviation of TERMINAL when no file of the user or of
+     * SYSTEM has the name: inference from SINTRAN's abbreviated names; which name wins when a
+     * file also starts that way was not measured. */
+    if (!fp && may_be_terminal && parsed_name[0] != '\0'
+        && strncmp("TERMINAL", parsed_name, strlen(parsed_name)) == 0) {
+        return terminal_open(effective_filename);
     }
 
     if (!fp) {

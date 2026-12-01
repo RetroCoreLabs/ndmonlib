@@ -120,7 +120,18 @@ emulation:
   answers:
     - line: "WHO-IS-ON (a SINTRAN III command)"
       sintran: "carried out, its list printed, normal return, the caller went on (Q31B)"
-      ndmonlib: "stops by name: ndmonlib carries out no command through 317B"
+      ndmonlib: "stops by name: of the commands only TERMINAL-MODE is carried out through 317B"
+    - line: "TERMINAL-MODE,,N,N,, (the line LED-FORTRAN-A01 gives)"
+      sintran: >-
+        printed nothing, normal return, error number 0, the caller went on (probe G31T,
+        2026-12-01, nd-lang docs/measurements/moncall-317b-terminal-mode-2026-12-01.md). At the
+        @ prompt the same line and TERMINAL-MODE,,,,,,, printed nothing; TERMINAL-MODE alone asked
+        CAPITAL LETTERS?, DELAY AFTER CR?, STOP ON FULL PAGE? in that order
+      ndmonlib: >-
+        mon_command_terminal_mode: an empty answer changes nothing, N or NO asks for what
+        ndmonlib's terminal already does (no conversion, no delay, no page stop); nothing
+        printed, normal return. Any other answer, text after the third, or no answers stop by
+        name
     - line: "LIST-FILES Q31A (a command with a parameter)"
       sintran: "carried out; it asked OUTPUT FILE: on the terminal, as at the @ prompt (Q31G)"
       ndmonlib: "stops by name"
@@ -192,3 +203,8 @@ changes:
     old: "stub notes: nd500x ran the named program nested and resumed the caller after it"
     new: "the answers measured on lane 2 (probes Q31A to Q31O): a SYSTEM :DOM shortened starts in the caller's place and the caller does not come back; other names print \"\" AMBIGUOUS FILE NAME and return normally; commands stop by name"
     why: "NC-A06 faulted in nd500x --monitor after its errors: nd500x resumed it after the NC it had started through 317B, and it read freed heap; SINTRAN III never resumes it"
+  - date: '2026-12-01'
+    field: emulation
+    old: "every SINTRAN III command stops by name"
+    new: "TERMINAL-MODE with empty or N answers is carried out (nothing printed, normal return), as SINTRAN III did for TERMINAL-MODE,,N,N,, (probe G31T)"
+    why: "LED-FORTRAN-A01 stopped at 317B TERMINAL-MODE,,N,N,, in nd500x"

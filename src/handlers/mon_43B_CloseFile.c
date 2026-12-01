@@ -64,6 +64,8 @@ MonResult mon_work_43B_CloseFile(MonContext* ctx, MonArgs_43B* a) {
      * -3 (T = 177775B), which gave 127B; that check is in the generated ND-100 fetch (YAML
      * range), before this work part. */
     if (!mon_file_table_is_valid_file_number(file_number)) {
+        /* 1 is also TERMINAL when a program opened it by name (50B, mon_file_table.c). */
+        if (file_number == 1) mon_file_table_close_terminal();
         mon_log(MON_LOG_DEBUG, MON_ID_43B ": %d is no file number, nothing to close", file_number);
         mon_set_success(ctx);
         return MON_SUCCESS;

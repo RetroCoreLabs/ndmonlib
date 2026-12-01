@@ -129,6 +129,12 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
                 mon_request_halt(ctx, "OpenFile (50B): access code 11 on a new name in quotes or on a file open for write was not measured on SINTRAN III");
                 return MON_ERROR;
             case -78: mon_set_error(ctx, MON_ERR_OPEN_FOR_WRITE_BY_YOU); break; /* 116B File already opened for write by you (BUGS.md M23) */
+            case -101:                                                          /* TERMINAL opened a second time (mon_file_table.c terminal_open) */
+                mon_request_halt(ctx, "OpenFile (50B): TERMINAL opened a second time before a close; SINTRAN III gave file number 130B there, which is not understood");
+                return MON_ERROR;
+            case -102:                                                          /* "TERMINAL" in quotes (mon_file_table.c) */
+                mon_request_halt(ctx, "OpenFile (50B): the name TERMINAL in quotes was not measured on SINTRAN III");
+                return MON_ERROR;
             default:
                 mon_log(MON_LOG_WARN, MON_ID_50B
                         ": unmapped open error %d - reporting 056B, which is probably wrong."
