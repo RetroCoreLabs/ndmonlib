@@ -36,6 +36,8 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_calling_gen.h"
+#include "mon_terminal_state.h"
+#include <stdbool.h>
 #include <string.h>
 
 /* The ND-500 entry the registry calls: the generated fetch (four CALLG arguments; fewer is
@@ -49,11 +51,69 @@ MonResult mon_50B_OpenFile(MonContext* ctx) {
 
 /* The work part, the same for both CPUs. */
 MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
-    /* X = 0 on the ND-100: the name is read from the terminal (manual p369). Not measured on
-     * SINTRAN III, so the program is stopped by name. */
+    /* X = 0 on the ND-100: the name is read from the terminal (manual p369). Measured on SINTRAN
+     * III VSX/500 L (nd-lang probe MONQY, lane 2, the program's break table breaking on every
+     * character): SINTRAN prints no prompt and reads up to RETURN, whatever the break table
+     * says; each byte is echoed as typed, RETURN is not echoed; ctrl-A takes back the byte
+     * before it (echoed as the byte 001B); lower case letters open the file as upper case do;
+     * "PMONQY XYZ" gave 021B (illegal character in parameter) at P+1. The name then goes the
+     * way of a name from memory, with A the default type. Not measured, so stopped by name:
+     * other control bytes, ctrl-A on an empty line, a space with nothing after it. */
     if (a->FileName_from_terminal) {
-        mon_request_halt(ctx, "OpenFile (50B): X = 0 (the file name read from the terminal) was not measured on SINTRAN III");
-        return MON_ERROR;
+        const int cr = mon_console_cr_waiting();
+        if (cr < 0) {
+            mon_request_halt(ctx, "OpenFile (50B): X = 0 reads the name from the terminal, and this console cannot show the bytes waiting");
+            return MON_ERROR;
+        }
+        if (cr == 0) {
+            ctx->wait_requested = 1;   /* not committed: made again when RETURN is there */
+            ctx->wait_device = 1u;
+            return MON_SUCCESS;
+        }
+        ConsoleIO* console = mon_file_table_get_console();
+        uint32_t n = 0;
+        bool space_inside = false;
+        for (;;) {
+            const int ch = console->read_char(console->context);
+            if (ch < 0) {
+                mon_request_halt(ctx, "OpenFile (50B): the input ended while the file name was read from the terminal");
+                return MON_ERROR;
+            }
+            const uint8_t b = (uint8_t)(ch & 0x7F);
+            if (b == 015u) break;
+            if (b == 001u) {
+                if (n == 0u) {
+                    mon_request_halt(ctx, "OpenFile (50B): ctrl-A on an empty file name line was not measured on SINTRAN III");
+                    return MON_ERROR;
+                }
+                mon_terminal_put_byte(1u, b);
+                n--;
+                continue;
+            }
+            if (b < 040u || b == 0177u) {
+                mon_request_halt(ctx, "OpenFile (50B): a control byte other than RETURN and ctrl-A in a file name read from the terminal was not measured on SINTRAN III");
+                return MON_ERROR;
+            }
+            mon_terminal_put_byte(1u, b);
+            if (n < sizeof a->FileName - 1u) a->FileName[n++] = b;
+        }
+        for (uint32_t i = 0; i < n; i++) {
+            if (a->FileName[i] != ' ') continue;
+            uint32_t k = i;
+            while (k < n && a->FileName[k] == ' ') k++;
+            if (k == n) {
+                mon_request_halt(ctx, "OpenFile (50B): a file name read from the terminal ending in a space was not measured on SINTRAN III");
+                return MON_ERROR;
+            }
+            space_inside = true;
+        }
+        if (space_inside) {
+            mon_set_error(ctx, MON_ERR_ILLEGAL_CHARACTER);   /* 021B, MONQY "PMONQY XYZ" */
+            return MON_ERROR;
+        }
+        a->FileName[n++] = 047u;
+        a->FileName_len = n;
+        a->FileName_from_terminal = 0;
     }
 
     /* FileNo in: 0 = give a number back; otherwise the number to use (ND-500 only; the ND-100

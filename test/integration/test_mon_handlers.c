@@ -1364,9 +1364,35 @@ static void test_nd100_50B(void) {
           "ND-100 50B access 12B on a new name in quotes: 104B and no file made (M50 10)");
     check(nd100_open(&ctx, &c, "M50N-NONE'", "DATA'", 013) == MON_ERROR && c.a == 0104,
           "ND-100 50B access 13B on a file that does not exist: 104B, not 056B (M50 11)");
-    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_ERROR && ctx.halt_requested,
-          "ND-100 50B with X = 0 (the name from the terminal, not measured): the program stops by name");
     mon_file_close((int)fa);
+
+    /* X = 0: the name read from the terminal up to RETURN (nd-lang probe MONQY, lane 2): no
+     * prompt, each byte echoed, RETURN not echoed, lower case opens the file, ctrl-A takes back
+     * the byte before it, a space inside the name is 021B at P+1. */
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+    mon_queue_console_input("m50n-a");
+    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_SUCCESS && ctx.wait_requested == 1 &&
+              !ctx.halt_requested && mon_get_console_input_remaining() == 6u,
+          "ND-100 50B X = 0 with no RETURN typed yet: waits, nothing taken (MONQY)");
+    mon_queue_console_input("\r");
+    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_SUCCESS && c.skip == 1 && c.a >= 0100 &&
+              mon_get_console_output_len() == 6u && memcmp(mon_get_console_output(), "m50n-a", 6) == 0,
+          "ND-100 50B X = 0, m50n-a RETURN: skip, the file number in A, echoed without RETURN (MONQY)");
+    mon_file_close((int)c.a);
+    mon_clear_console_queue();
+    mon_queue_console_input("M50N-X\001A\r");
+    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_SUCCESS && c.skip == 1 && c.a >= 0100 &&
+              mon_get_console_output_len() == 8u && memcmp(mon_get_console_output(), "M50N-X\001A", 8) == 0,
+          "ND-100 50B X = 0, ctrl-A takes back X: M50N-A opened, ctrl-A echoed as 001B (MONQY)");
+    mon_file_close((int)c.a);
+    mon_clear_console_queue();
+    mon_queue_console_input("M50N-A XYZ\r");
+    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_ERROR && c.skip == 0 && c.a == 021 &&
+              !ctx.halt_requested,
+          "ND-100 50B X = 0, M50N-A XYZ: 021B at P+1 (MONQY)");
+    mon_clear_console_queue();
+    mon_terminal_state_reset();
 
     /* 42B: the name in a 15B SETUP buffer filled with 20B (nd-lang probe MONQQ): "Q42N" in
      * quotes access 0 makes the file; Q42N access 1 opens it; Q42NONE gives 056B; Q42NXY then

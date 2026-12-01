@@ -382,6 +382,12 @@ typedef struct {
  * console cannot look (no console or no peek_waiting). */
 int mon_console_line_waiting(size_t want);
 
+/* Whether a RETURN (015B, parity bit ignored) is among the bytes waiting, looked at through
+ * peek_waiting without taking them. 1 yes; 0 not yet (the next mon_console_wait_for_input then
+ * waits for a byte not yet seen); -1 when the console cannot look. For reads that end at RETURN
+ * whatever the program's break table says (50B with X 0). */
+int mon_console_cr_waiting(void);
+
 /* A terminal read that found no byte typed and waits: `at` is the address of its
  * monitor call, so the same call coming back is known. SINTRAN III wakes a program
  * waiting in 1B only for a break character (BUGS.md M35). Cleared by

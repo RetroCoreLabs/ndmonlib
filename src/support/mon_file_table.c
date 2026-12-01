@@ -1776,6 +1776,21 @@ int mon_console_line_waiting(size_t want) {
     return 0;
 }
 
+/* Whether a carriage return (with or without the parity bit) is among the bytes waiting, looked
+ * at without taking them. For a read that ends at RETURN whatever the program's break table says
+ * (50B with X 0 reads the file name that way, nd-lang probe MONQY). */
+int mon_console_cr_waiting(void) {
+    static uint8_t seen[MON_CONSOLE_PEEK_MAX];
+    if (!console_io || !console_io->peek_waiting) return -1;
+    size_t n = console_io->peek_waiting(console_io->context, seen, sizeof seen);
+    if (n > sizeof seen) n = sizeof seen;
+    for (size_t i = 0; i < n; i++) {
+        if ((seen[i] & 0x7Fu) == 015u) return 1;
+    }
+    g_console_wait_new = 1;
+    return 0;
+}
+
 static struct {
     int on;
     uint32_t at;
