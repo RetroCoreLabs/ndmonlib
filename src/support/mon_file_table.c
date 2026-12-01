@@ -22,6 +22,8 @@
 #include <ctype.h>   /* toupper, mon_file_delete */
 #include <errno.h>   /* mon_file_delete */
 #include "mon_errors.h"
+#include "mon_parity.h" /* the parity flag of a host file (ndfs.parity) */
+#include "mon_xat.h"    /* NAME.TYPE.xat side files */
 
 #ifdef _WIN32
 #define strcasecmp _stricmp
@@ -151,6 +153,40 @@ static void apply_close_length(OpenFileEntry* entry) {
     }
 }
 
+/* The parity flag of a file a program wrote, decided when it is closed (owner's decision
+ * 2026-12-01, the RetroIO rule of TextParity/FileCopy): a NEW file - one this open made, or one
+ * that was empty when it was opened for writing (a CREATE-FILE then OPEN) - whose bytes all have
+ * even parity is stripped of bit 7 and gets "ndfs.parity": true in NAME.TYPE.xat; a file with a
+ * byte of odd parity is left as it is, with no key. A file that had bytes when it was opened
+ * keeps what it had: flagged stays flagged (its writes were stripped), raw stays raw. Never for
+ * a scratch file (it is deleted). The host file must be closed. */
+static void decide_parity_at_close(const char* host_path, bool decide) {
+    if (!decide || !host_path[0]) return;
+    char why[1200];
+    int rc = mon_parity_flag_if_even(host_path, why, sizeof why);
+    if (rc < 0) {
+        mon_log(MON_LOG_WARN, "MON CLOSE: parity flag of '%s' not decided: %s", host_path, why);
+    } else {
+        mon_log(MON_LOG_DEBUG, "MON CLOSE: '%s' %s", host_path,
+                rc ? "has even parity in every byte: stripped, flagged " MON_XAT_PARITY_KEY
+                   : "has a byte with odd parity: left raw, not flagged");
+    }
+}
+
+/* Closes the host file of an entry: the length rules of apply_close_length, then the parity
+ * decision above. Every close path goes through here. */
+static void close_host_file(OpenFileEntry* entry) {
+    char path[sizeof entry->host_path];
+    snprintf(path, sizeof path, "%s", entry->host_path);
+    bool decide = entry->parity_decide_at_close && !entry->is_scratch && !entry->parity_flag;
+    apply_close_length(entry);
+    if (entry->host_file) {
+        fclose(entry->host_file);
+        entry->host_file = NULL;
+    }
+    decide_parity_at_close(path, decide);
+}
+
 static void close_all_files(MonContext* ctx, bool keep_scratch);
 
 void mon_file_table_close_all_for_exit(MonContext* ctx) {
@@ -208,8 +244,7 @@ static void close_all_files(MonContext* ctx, bool keep_scratch) {
             }
         }
 
-        apply_close_length(entry);
-        if (entry->host_file) fclose(entry->host_file);
+        close_host_file(entry);
         memset(entry, 0, sizeof(*entry));   /* free the slot */
     }
 
@@ -475,6 +510,10 @@ static int sintran_resolve_abbrev(const char* host_path, char* resolved, size_t 
     struct dirent* de;
     while ((de = readdir(d)) != NULL) {
         if (de->d_name[0] == '.') continue;
+        /* NAME.TYPE.xat (and .xat.bad, .xat.tmp) is the side file of NAME.TYPE, never a
+         * SINTRAN file: split at the last dot it would be a file NAME.TYPE of type xat and
+         * make an abbreviation ambiguous (mon_xat.h). */
+        if (mon_xat_is_side_file(de->d_name)) continue;
 
         char have_name[128], have_type[32];
         const char* hdot = strrchr(de->d_name, '.');
@@ -620,6 +659,10 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
         return delete_stop(why, why_max, text);
     }
     mon_log(MON_LOG_DEBUG, "DELETE: '%s' -> %s deleted", spec, path);
+    /* The side file NAME.TYPE.xat goes with the file, as RetroIO's XatSidecar.Delete does. */
+    if (mon_xat_remove(path) != 0)
+        return delete_stop(why, why_max, "the file is deleted, but its side file .xat could "
+                           "not be deleted");
     /* The deleted file's object index is free again (mon_config_forget_object_index). */
     {
         char name_type[64];
@@ -696,6 +739,7 @@ static void sintran_upshift(char* s) {
  * string as a prefix match). NULL/empty pattern matches everything. Returns 1 on
  * match, 0 otherwise. This is the same comparator the scanner (GOBJI) applies. */
 int mon_sintran_name_matches(const char* pattern, const char* host_base) {
+    if (mon_xat_is_side_file(host_base)) return 0;  /* a side file is never a SINTRAN file */
     if (!pattern || !*pattern) return 1;
 
     char wname[128], wtype[32];
@@ -1254,6 +1298,45 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
      * (MON_FILE_ACCESS_UNMEASURED in mon_file_table.h). (An ND-100 program gets 104B for
      * 12B and 13B even on a missing file; no ND-100 form of 50B in ndmonlib yet.) */
 
+    /* The parity flag of the file (NAME.TYPE.xat, "ndfs.parity"; mon_xat.h): SINTRAN keeps it
+     * with even parity in bit 7, the host copy is plain. Every read adds the bit and every write
+     * strips it (file_get / file_put below). A side file that cannot be read, or a flagged file
+     * with a byte that has bit 7 set already, is refused by name: guessing would hand the
+     * program wrong bytes. */
+    bool parity_flag = false;
+    if (!is_scratch) {
+        char why[1200];
+        int flag = mon_xat_get_bool(host_path, MON_XAT_PARITY_KEY, why, sizeof why);
+        if (flag < 0) {
+            mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
+            fclose(fp);
+            return MON_OPEN_SIDE_FILE_BAD;
+        }
+        if (flag > 0) {
+            /* read through a handle of its own: an append open ("ab") cannot be read */
+            uint8_t chunk[4096];
+            size_t got;
+            bool eight_bit = false;
+            FILE* scan = fopen(host_path, "rb");
+            while (scan && !eight_bit && (got = fread(chunk, 1, sizeof chunk, scan)) > 0) {
+                for (size_t k = 0; k < got; k++) {
+                    if (chunk[k] & 0x80u) {
+                        eight_bit = true;
+                        break;
+                    }
+                }
+            }
+            if (scan) fclose(scan);
+            if (!scan || eight_bit) {
+                mon_log(MON_LOG_WARN, "MON OPEN: '%s' is flagged " MON_XAT_PARITY_KEY
+                        " but holds a byte with bit 7 set", host_path);
+                fclose(fp);
+                return MON_OPEN_PARITY_FLAG_BAD;
+            }
+            parity_flag = true;
+        }
+    }
+
     /* Initialize entry */
     memset(entry, 0, sizeof(OpenFileEntry));
     entry->in_use = true;
@@ -1262,6 +1345,10 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
     entry->current_position = 0;
     entry->block_size = 512;  /* Default block size */
     entry->host_file = fp;
+    entry->parity_flag = parity_flag;
+    /* A new file (made by this open, or empty when opened for writing): its parity flag is
+     * decided when it is closed (close_host_file). */
+    entry->parity_decide_at_close = allows_write && !is_scratch && !parity_flag && file_size == 0;
     entry->open_gen = g_file_gen;  /* owned by the program running at this depth */
     strncpy(entry->host_path, host_path, sizeof(entry->host_path) - 1);
 
@@ -1354,14 +1441,9 @@ int mon_file_close(int file_number) {
     host_path[sizeof(host_path) - 1] = '\0';
     bool is_scratch = entry->is_scratch;
 
-    /* Deferred SMAX length and sequential-write session length - see
-     * apply_close_length() above; the exit close-all path applies the same. */
-    apply_close_length(entry);
-
-    /* Close host file */
-    if (entry->host_file) {
-        fclose(entry->host_file);
-    }
+    /* Deferred SMAX length and sequential-write session length (apply_close_length) and the
+     * parity flag of a new file - close_host_file, the same as the exit close-all path. */
+    close_host_file(entry);
 
     mon_log(MON_LOG_INFO, "MON CLOSE: Closed file number %d ('%s')",
               file_number, host_path);
@@ -2484,6 +2566,79 @@ OpenFileEntry* mon_file_for_transfer(MonContext* ctx, uint32_t file_no) {
     return entry;
 }
 
+/* A flagged file written with a byte of odd parity: it can no longer be kept plain, so the
+ * flag is taken off (mon_parity_unflag_path: the parity goes back into every byte on the
+ * host, the key out of the side file) and the file is raw from now on, for every open of it.
+ * A mixed file is never flagged. Returns 0, or -1 when the file could not be converted. */
+static int parity_unflag_open_file(OpenFileEntry* entry) {
+    char why[1200];
+    long pos = ftell(entry->host_file);
+    fflush(entry->host_file);
+    if (mon_parity_unflag_path(entry->host_path, why, sizeof why) != 0) {
+        mon_log(MON_LOG_WARN, "MON WRITE: '%s' could not be unflagged: %s", entry->host_path, why);
+        return -1;
+    }
+    mon_log(MON_LOG_INFO, "MON WRITE: '%s' got a byte with odd parity: parity put back into the"
+            " file, " MON_XAT_PARITY_KEY " cleared", entry->host_path);
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        OpenFileEntry* o = &open_files[i];
+        if (!o->in_use || !o->host_file || strcmp(o->host_path, entry->host_path) != 0) continue;
+        o->parity_flag = false;
+        if (o != entry) {
+            long opos = ftell(o->host_file);
+            fflush(o->host_file);
+            if (opos >= 0) fseek(o->host_file, opos, SEEK_SET);  /* drops a stale read buffer */
+        }
+    }
+    if (pos >= 0) fseek(entry->host_file, pos, SEEK_SET);
+    return 0;
+}
+
+/* The one place a program's bytes leave an open file: fread at the host file's position,
+ * with even parity put into bit 7 of every byte of a flagged file (one byte in, one byte out,
+ * so positions stay the same). */
+static size_t file_get(OpenFileEntry* entry, uint8_t* buf, size_t n) {
+    size_t got = fread(buf, 1, n, entry->host_file);
+    if (entry->parity_flag) mon_parity_add_buf(buf, got);
+    return got;
+}
+
+/* The one place a program's bytes reach an open file: fwrite at the host file's position. For
+ * a flagged file every byte must have even parity and is written with bit 7 clear; a byte of
+ * odd parity takes the flag off first (parity_unflag_open_file) and the bytes go as they are. */
+static size_t file_put(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
+    if (entry->parity_flag && n) {
+        MonParityCount c;
+        mon_parity_check_buf(buf, n, &c);
+        if (c.odd) {
+            if (parity_unflag_open_file(entry) != 0) return 0;
+        } else {
+            uint8_t plain[512];
+            size_t done = 0;
+            while (done < n) {
+                size_t k = (n - done) < sizeof plain ? (n - done) : sizeof plain;
+                memcpy(plain, buf + done, k);
+                mon_parity_strip_buf(plain, k);
+                size_t w = fwrite(plain, 1, k, entry->host_file);
+                done += w;
+                if (w != k) break;
+            }
+            return done;
+        }
+    }
+    return fwrite(buf, 1, n, entry->host_file);
+}
+
+size_t mon_file_host_read(OpenFileEntry* entry, uint8_t* buf, size_t n) {
+    if (!entry || !entry->host_file) return 0;
+    return file_get(entry, buf, n);
+}
+
+size_t mon_file_host_write(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
+    if (!entry || !entry->host_file) return 0;
+    return file_put(entry, buf, n);
+}
+
 int mon_file_read_block(OpenFileEntry* entry, uint32_t block, uint8_t* buf, uint32_t n) {
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
     const long long offset = (long long)block * n;
@@ -2491,7 +2646,7 @@ int mon_file_read_block(OpenFileEntry* entry, uint32_t block, uint8_t* buf, uint
     const long long size = (long long)ftell(entry->host_file);
     if (offset >= size) return MON_ERR_NO_SUCH_PAGE;   /* 022B No such page (MONPF 07) */
     if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
-    size_t got = fread(buf, 1, n, entry->host_file);
+    size_t got = file_get(entry, buf, n);
     if (got < n) {
         if (ferror(entry->host_file)) {
             clearerr(entry->host_file);
@@ -2517,7 +2672,7 @@ int mon_file_read_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, u
         return (block == -1) ? MON_ERR_END_OF_FILE : MON_ERR_NO_SUCH_PAGE;
     }
     if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
-    const size_t r = fread(buf, 1, n, entry->host_file);
+    const size_t r = file_get(entry, buf, n);
     if (r == 0 && ferror(entry->host_file)) {
         clearerr(entry->host_file);
         return MON_ERR_TRANSFER_ERROR;
@@ -2556,11 +2711,11 @@ int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, 
     static const uint8_t zeros[512];
     while (size < offset) {
         const size_t k = (size_t)((offset - size) < (long long)sizeof zeros ? (offset - size) : (long long)sizeof zeros);
-        if (fwrite(zeros, 1, k, entry->host_file) != k) return MON_ERR_TRANSFER_ERROR;
+        if (file_put(entry, zeros, k) != k) return MON_ERR_TRANSFER_ERROR;
         size += (long long)k;
     }
     if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
-    if (n && fwrite(buf, 1, n, entry->host_file) != n) return MON_ERR_TRANSFER_ERROR;
+    if (n && file_put(entry, buf, n) != n) return MON_ERR_TRANSFER_ERROR;
     fflush(entry->host_file);
     entry->current_position = (uint32_t)(offset + n);
     mon_file_note_write(entry);
@@ -2571,7 +2726,7 @@ int mon_file_write_block(OpenFileEntry* entry, uint32_t block, const uint8_t* bu
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
     const long long offset = (long long)block * n;
     if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
-    if (fwrite(buf, 1, n, entry->host_file) != n) return MON_ERR_TRANSFER_ERROR;
+    if (file_put(entry, buf, n) != n) return MON_ERR_TRANSFER_ERROR;
     fflush(entry->host_file);
     entry->current_position = (uint32_t)(offset + n);
     mon_file_note_write(entry);

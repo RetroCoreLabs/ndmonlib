@@ -131,6 +131,14 @@ typedef struct {
                                    * (50B): SINTRAN III gave it a file number of its own,
                                    * 130B, that stands for the own terminal (nd-lang probes
                                    * G5T2, G5TN; mon_file_table.c terminal_open). No host file. */
+    bool parity_flag;             /* NAME.TYPE.xat says "ndfs.parity": true (mon_xat.h): SINTRAN
+                                   * keeps the file with even parity in bit 7, the host copy is
+                                   * plain. mon_file_host_read adds the bit, mon_file_host_write
+                                   * strips it. Cleared for every open of the file when a program
+                                   * writes a byte of odd parity to it. */
+    bool parity_decide_at_close;  /* A new file (made by this open, or empty when opened for
+                                   * writing): at close it is flagged when every byte has even
+                                   * parity, else left raw (mon_file_table.c close_host_file). */
 } OpenFileEntry;
 
 /* Initialization */
@@ -194,6 +202,13 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
                      unsigned* object_index, char* why, size_t why_max);
 
 /* Open File API (MON 50/43) */
+/* mon_file_open_ex also returns, beside the negated error numbers 50B maps:
+ *   MON_OPEN_SIDE_FILE_BAD   - the side file NAME.TYPE.xat is not a JSON object, or holds
+ *                              "ndfs.parity" as something else than true or false;
+ *   MON_OPEN_PARITY_FLAG_BAD - the file is flagged "ndfs.parity" but a byte has bit 7 set.
+ * Neither is a SINTRAN answer: 50B stops the program by name. */
+#define MON_OPEN_SIDE_FILE_BAD   (-103)
+#define MON_OPEN_PARITY_FLAG_BAD (-104)
 int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode, int requested_file_no);
 int mon_file_open(const char* filename, const char* filetype, uint8_t access_mode);
 int mon_file_close(int file_number);
@@ -227,6 +242,14 @@ bool mon_file_is_terminal_number(uint32_t file_no);
  * must call this, or an access-0 file will be truncated back at CLOSE to
  * whatever the last caller that did remember reached. */
 void mon_file_note_write(OpenFileEntry* entry);
+
+/* The byte path of every MON call that reads or writes an open file's bytes: fread / fwrite at
+ * the host file's position, the same counts, with the parity flag applied (parity_flag above):
+ * a read of a flagged file gives every byte with even parity in bit 7, a write strips it; a
+ * write of a byte with odd parity to a flagged file takes the flag off the file first. No
+ * handler reads or writes entry->host_file itself. Neither moves current_position. */
+size_t mon_file_host_read(OpenFileEntry* entry, uint8_t* buf, size_t n);
+size_t mon_file_host_write(OpenFileEntry* entry, const uint8_t* buf, size_t n);
 
 /* The open file a block or size call (7B, 10B, 62B) works on, or NULL with the error set as
  * SINTRAN III gave it (nd-lang tests/moncall M62, probe MONPF): a number above 177777B 127B,
@@ -407,6 +430,7 @@ int mon_console_take_pushback(void);
 /* Match a host filename (e.g. "LINKER.DOM") against a SINTRAN NAME:TYPE file-spec
  * pattern (e.g. ":DOM", "LI:DOM", "LINK*") using the carved COMPS comparator - an
  * empty name or type matches any, '*' matches one char. NULL/empty pattern -> 1.
+ * A side file (NAME.TYPE.xat, .xat.bad, .xat.tmp; mon_xat.h) never matches, 0.
  * Used by LIST-FILES to filter the listing the SINTRAN way. */
 int mon_sintran_name_matches(const char* pattern, const char* host_base);
 

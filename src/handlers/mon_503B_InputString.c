@@ -407,10 +407,11 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
 
         if (entry->host_file) {
             while (bytes_read < max_bytes) {
-                ch = fgetc(entry->host_file);
-                if (ch == EOF) {
+                uint8_t one;
+                if (mon_file_host_read(entry, &one, 1) != 1) {
                     break;
                 }
+                ch = one;
 
                 buffer[bytes_read++] = (uint8_t)ch;
                 entry->current_position++;

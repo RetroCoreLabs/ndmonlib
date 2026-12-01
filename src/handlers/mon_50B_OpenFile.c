@@ -132,6 +132,12 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             case -101:                                                          /* TERMINAL opened a second time (mon_file_table.c terminal_open) */
                 mon_request_halt(ctx, "OpenFile (50B): TERMINAL opened again while a file holds a number from 130B up, or none is free; not measured on SINTRAN III");
                 return MON_ERROR;
+            case MON_OPEN_SIDE_FILE_BAD:                                        /* NAME.TYPE.xat unreadable (mon_xat.h) */
+                mon_request_halt(ctx, "OpenFile (50B): the side file NAME.TYPE.xat of the file is not a JSON object, or its ndfs.parity is not true or false");
+                return MON_ERROR;
+            case MON_OPEN_PARITY_FLAG_BAD:                                      /* flagged, but not 7-bit */
+                mon_request_halt(ctx, "OpenFile (50B): the file is flagged ndfs.parity in its .xat side file but holds a byte with bit 7 set");
+                return MON_ERROR;
             case -102:                                                          /* "TERMINAL" in quotes (mon_file_table.c) */
                 mon_request_halt(ctx, "OpenFile (50B): the name TERMINAL in quotes was not measured on SINTRAN III");
                 return MON_ERROR;

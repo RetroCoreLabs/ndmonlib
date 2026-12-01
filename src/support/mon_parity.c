@@ -7,6 +7,7 @@
 #include "ndmon/mon_parity.h"
 #include "ndmon/mon_config.h"
 #include "ndmon/mon_path.h"
+#include "ndmon/mon_xat.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -83,7 +84,8 @@ int mon_parity_action_from_word(const char *word, MonParityAction *action)
     } WORDS[] = {
         {"ADD", MON_PARITY_ADD},         {"STRIP", MON_PARITY_STRIP},
         {"CHECK", MON_PARITY_CHECK},     {"COPY-IN", MON_PARITY_COPY_IN},
-        {"COPY-OUT", MON_PARITY_COPY_OUT},
+        {"COPY-OUT", MON_PARITY_COPY_OUT}, {"FLAG", MON_PARITY_FLAG},
+        {"UNFLAG", MON_PARITY_UNFLAG},
     };
     if (!word) return -1;
     char up[16];
@@ -153,6 +155,51 @@ static int write_all(const char *path, const uint8_t *buf, size_t n, char *why, 
     return 0;
 }
 
+int mon_parity_unflag_path(const char *path, char *why, size_t why_max)
+{
+    uint8_t *buf;
+    size_t n;
+    if (read_all(path, &buf, &n, why, why_max) != 0) return -1;
+    MonParityCount c;
+    mon_parity_check_buf(buf, n, &c);
+    int rc = 0;
+    if (c.bit7_set) {
+        /* RetroIO FileCopy refuses the same: a flagged host file is 7-bit text, and adding
+         * parity over a byte with bit 7 set would lose that bit. */
+        snprintf(why, why_max, "%s is flagged %s but %zu bytes have bit 7 set", path,
+                 MON_XAT_PARITY_KEY, c.bit7_set);
+        rc = -1;
+    } else if (mon_parity_add_buf(buf, n) && write_all(path, buf, n, why, why_max) != 0) {
+        rc = -1;
+    } else if (mon_xat_set_bool(path, MON_XAT_PARITY_KEY, 0, why, why_max) != 0) {
+        rc = -1;
+    }
+    free(buf);
+    return rc;
+}
+
+int mon_parity_flag_if_even(const char *path, char *why, size_t why_max)
+{
+    uint8_t *buf;
+    size_t n;
+    if (read_all(path, &buf, &n, why, why_max) != 0) return -1;
+    MonParityCount c;
+    mon_parity_check_buf(buf, n, &c);
+    int rc = 0;
+    if (c.odd == 0) {
+        /* every byte even (RetroIO TextParity.IsEvenThroughout; an empty file too) */
+        if (mon_parity_strip_buf(buf, n) && write_all(path, buf, n, why, why_max) != 0) {
+            rc = -1;
+        } else if (mon_xat_set_bool(path, MON_XAT_PARITY_KEY, 1, why, why_max) != 0) {
+            rc = -1;
+        } else {
+            rc = 1;
+        }
+    }
+    free(buf);
+    return rc;
+}
+
 int mon_parity_sintran_host_path(const char *sintran_name, char *host_path, size_t n, char *why,
                                  size_t why_max)
 {
@@ -215,13 +262,50 @@ int mon_parity_file(FILE *out, MonParityAction action, const char *path, const c
     MonParityCount c;
     MonParityKind kind = mon_parity_check_buf(buf, n, &c);
     int rc = 0;
+    int flagged = mon_xat_get_bool(path, MON_XAT_PARITY_KEY, why, sizeof why);
+    if (flagged < 0) {
+        fprintf(out, "%s: %s\n", shown, why);
+        free(buf);
+        return 1;
+    }
+    const char *flag_note = flagged ? "; flagged " MON_XAT_PARITY_KEY " (SINTRAN keeps it with parity)" : "";
     if (action == MON_PARITY_CHECK) {
         if (kind == MON_PARITY_MIXED) {
-            fprintf(out, "%s: %s; %zu bytes, %zu with bit 7 set, %zu with odd parity\n", shown,
-                    mon_parity_kind_text(kind), c.bytes, c.bit7_set, c.odd);
+            fprintf(out, "%s: %s; %zu bytes, %zu with bit 7 set, %zu with odd parity%s\n", shown,
+                    mon_parity_kind_text(kind), c.bytes, c.bit7_set, c.odd, flag_note);
         } else {
-            fprintf(out, "%s: %s; %zu bytes\n", shown, mon_parity_kind_text(kind), c.bytes);
+            fprintf(out, "%s: %s; %zu bytes%s\n", shown, mon_parity_kind_text(kind), c.bytes,
+                    flag_note);
         }
+    } else if (action == MON_PARITY_FLAG) {
+        if (kind == MON_PARITY_MIXED) {
+            fprintf(out, "%s: not flagged: %s; %zu with bit 7 set, %zu with odd parity\n", shown,
+                    mon_parity_kind_text(kind), c.bit7_set, c.odd);
+            rc = 1;
+        } else {
+            size_t changed = mon_parity_strip_buf(buf, n);
+            if ((changed && write_all(path, buf, n, why, sizeof why) != 0) ||
+                mon_xat_set_bool(path, MON_XAT_PARITY_KEY, 1, why, sizeof why) != 0) {
+                fprintf(out, "%s: %s\n", shown, why);
+                rc = 1;
+            } else {
+                fprintf(out, "%s: flagged %s, %zu of %zu bytes stripped\n", shown,
+                        MON_XAT_PARITY_KEY, changed, n);
+            }
+        }
+    } else if (action == MON_PARITY_UNFLAG) {
+        if (!flagged) {
+            fprintf(out, "%s: not flagged, not changed\n", shown);
+        } else if (mon_parity_unflag_path(path, why, sizeof why) != 0) {
+            fprintf(out, "%s: %s\n", shown, why);
+            rc = 1;
+        } else {
+            fprintf(out, "%s: %s cleared, parity added to %zu bytes\n", shown,
+                    MON_XAT_PARITY_KEY, n);
+        }
+    } else if (flagged && (action == MON_PARITY_ADD || action == MON_PARITY_STRIP)) {
+        fprintf(out, "%s: not changed: flagged %s; UNFLAG it first\n", shown, MON_XAT_PARITY_KEY);
+        rc = 1;
     } else if (action == MON_PARITY_ADD || action == MON_PARITY_STRIP) {
         if (kind == MON_PARITY_MIXED) {
             fprintf(out, "%s: not changed: %s; %zu with bit 7 set, %zu with odd parity\n", shown,
@@ -289,6 +373,11 @@ int mon_parity_copy(FILE *out, MonParityAction action, const char *from, const c
         if (write_all(dst, buf, n, why, sizeof why) != 0) {
             fprintf(out, "%s\n", why);
             rc = 1;
+        } else if (action == MON_PARITY_COPY_IN &&
+                   mon_xat_set_bool(dst, MON_XAT_PARITY_KEY, 0, why, sizeof why) != 0) {
+            /* the copy holds the parity in its bytes, so a flag left from before is wrong */
+            fprintf(out, "%s\n", why);
+            rc = 1;
         } else {
             fprintf(out, "%s -> %s: %zu bytes, parity %s\n", from, to, n,
                     action == MON_PARITY_COPY_IN ? "added" : "stripped");
@@ -306,8 +395,12 @@ void mon_parity_usage(FILE *out, const char *cmd)
             "%s CHECK <file>...         say whether a file is plain, even parity or mixed\n"
             "%s COPY-IN <pc-file> <(USER)NAME:TYPE>   copy into the SINTRAN folder, parity added\n"
             "%s COPY-OUT <(USER)NAME:TYPE> <pc-file>  copy out of it, parity stripped\n"
+            "%s FLAG <file>...          keep the file plain, mark it in NAME.TYPE.xat as kept\n"
+            "                           with parity on SINTRAN (" MON_XAT_PARITY_KEY "): programs\n"
+            "                           read it with parity, their writes are stripped\n"
+            "%s UNFLAG <file>...        put the parity back into the file, clear the mark\n"
             "A mixed file (binary, or text with and without parity) is never changed or copied.\n",
-            cmd, cmd, cmd, cmd, cmd);
+            cmd, cmd, cmd, cmd, cmd, cmd, cmd);
 }
 
 int mon_parity_command(FILE *out, const char *cmd, int argc, char **argv, int sintran_names)

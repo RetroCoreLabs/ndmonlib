@@ -148,7 +148,7 @@ static MonResult magtp_read_record(MonContext* ctx, uint32_t device_no,
         mon_set_error(ctx, MON_ERR_NO_BUFFER_SPACE);  /* 131B */
         return MON_ERROR;
     }
-    size_t bytes_read = fread(buffer, 1, count, entry->host_file);
+    size_t bytes_read = mon_file_host_read(entry, buffer, count);
     if (bytes_read != count) {
         mon_log(MON_LOG_WARN, "MON 144B MAGTP: Read error on device %o", device_no);
         clearerr(entry->host_file);

@@ -18,6 +18,14 @@
  *            and without parity together. Add, strip, copy-in and copy-out refuse such a file
  *            and change nothing;
  *   EMPTY  - no bytes.
+ *
+ * FLAG and UNFLAG (owner's decision 2026-12-01): a file on the PC stays plain text, and its side
+ * file NAME.TYPE.xat says "ndfs.parity": true when SINTRAN keeps it with even parity (the key of
+ * RetroIO NdfsPropertyBagKeys.Parity, mon_xat.h). The file layer (mon_file_table.c) adds the
+ * parity when a program reads such a file and strips it when a program writes one.
+ *   FLAG   - any kind but MIXED: bit 7 cleared, the key set;
+ *   UNFLAG - a flagged file with bit 7 clear in every byte: parity added, the key taken out.
+ * ADD and STRIP refuse a flagged file; COPY-IN takes the key off the file it writes.
  */
 #ifndef NDMON_MON_PARITY_H
 #define NDMON_MON_PARITY_H
@@ -35,7 +43,9 @@ typedef enum {
     MON_PARITY_STRIP,    /* clear bit 7 in place */
     MON_PARITY_CHECK,    /* report the kind, change nothing */
     MON_PARITY_COPY_IN,  /* PC file -> SINTRAN user folder, parity added */
-    MON_PARITY_COPY_OUT  /* SINTRAN user folder -> PC file, parity stripped */
+    MON_PARITY_COPY_OUT, /* SINTRAN user folder -> PC file, parity stripped */
+    MON_PARITY_FLAG,     /* strip in place and set ndfs.parity in NAME.TYPE.xat (mon_xat.h) */
+    MON_PARITY_UNFLAG    /* add in place and take ndfs.parity out of NAME.TYPE.xat */
 } MonParityAction;
 
 typedef enum {
@@ -65,10 +75,23 @@ size_t mon_parity_strip_buf(uint8_t *buf, size_t n);
 /* The kind of the bytes; *count filled when not NULL. */
 MonParityKind mon_parity_check_buf(const uint8_t *buf, size_t n, MonParityCount *count);
 
+/* The flag of a host file taken off: parity added to every byte, "ndfs.parity" taken out of its
+ * side file. Refused when a byte has bit 7 set already (a flagged file is 7-bit text). The file
+ * layer calls it when a program writes a byte with odd parity to a flagged file, UNFLAG on the
+ * named files. Returns 0, or -1 with why set. */
+int mon_parity_unflag_path(const char *path, char *why, size_t why_max);
+
+/* A new file written by a program, at its close (mon_file_table.c): when every byte has even
+ * parity (an empty file too, as RetroIO TextParity.IsEvenThroughout), bit 7 is stripped and
+ * "ndfs.parity" set. Returns 1 when flagged, 0 when not (a byte has odd parity: left as it is),
+ * -1 with why set when the file could not be read or written. */
+int mon_parity_flag_if_even(const char *path, char *why, size_t why_max);
+
 /* A short text for a kind, e.g. "plain" or "even parity". */
 const char *mon_parity_kind_text(MonParityKind kind);
 
-/* "add", "strip", "check", "copy-in", "copy-out" (any case) -> 0 and *action; else -1. */
+/* "add", "strip", "check", "copy-in", "copy-out", "flag", "unflag" (any case) -> 0 and
+ * *action; else -1. */
 int mon_parity_action_from_word(const char *word, MonParityAction *action);
 
 /* The host path of a SINTRAN file name (USER)NAME:TYPE under the SINTRAN root

@@ -235,7 +235,8 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         }
 
         if (entry->host_file) {
-            byte_read = fgetc(entry->host_file);
+            uint8_t one;
+            byte_read = mon_file_host_read(entry, &one, 1) == 1 ? one : EOF;
             if (byte_read == EOF) {
                 /* A read past the end of a file is the error return with Standard
                  * Error Code 3, end of file (manual, as above) - not the byte 0. */

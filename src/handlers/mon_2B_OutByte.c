@@ -122,7 +122,8 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
         }
 
         if (entry->host_file) {
-            if (fputc(byte_out, entry->host_file) == EOF) {
+            uint8_t one = (uint8_t)byte_out;
+            if (mon_file_host_write(entry, &one, 1) != 1) {
                 mon_log(MON_LOG_WARN, MON_ID_2B ": Write error on file %o", device_no);
                 mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);  /* 141B Transfer error */
                 return MON_ERROR;

@@ -93,7 +93,7 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
                 buffer[i] = ctx->read_byte(ctx->cpu, data_addr + i);
             }
 
-            size_t written = fwrite(buffer, 1, n, entry->host_file);
+            size_t written = mon_file_host_write(entry, buffer, n);
             if (written != n) {
                 mon_log(MON_LOG_WARN, MON_ID_24B ": Write error on file %o", device_no);
                 mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */

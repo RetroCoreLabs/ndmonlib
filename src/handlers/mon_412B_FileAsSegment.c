@@ -101,6 +101,15 @@ MonResult mon_412B_FileAsSegment(MonContext* ctx) {
         return MON_ERROR;
     }
 
+    /* A file kept plain on the host with its parity in the side file (NAME.TYPE.xat,
+     * "ndfs.parity"): the segment callback maps the host bytes as they are, without the
+     * parity the file layer adds on every other read, so such a file is not mapped. */
+    if (entry->parity_flag) {
+        mon_request_halt(ctx, MON_ID_412B ": the file is flagged ndfs.parity in its .xat side"
+                              " file; mapping it as a segment does not add the parity");
+        return MON_ERROR;
+    }
+
     /* Ensure the file's bytes are on disk before we map them. */
     if (entry->host_file) fflush(entry->host_file);
 

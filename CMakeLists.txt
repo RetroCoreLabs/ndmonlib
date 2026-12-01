@@ -31,6 +31,7 @@ add_library(mon STATIC
     src/support/mon_error_text.c
     src/support/mon_terminal_types.c
     src/support/mon_parity.c
+    src/support/mon_xat.c
     ${MON_HANDLER_SOURCES}
 )
 

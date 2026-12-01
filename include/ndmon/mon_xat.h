@@ -1,0 +1,73 @@
+/*
+ * mon_xat.h - the side file NAME.TYPE.xat beside a host file: one flat JSON object of keys,
+ * shared with RetroIO and RetroCommander (sibling repositories).
+ *
+ * The rules, as RetroIO keeps them (RetroIO SideFile.cs, XatSidecar.cs, NdfsPropertyBagKeys.cs;
+ * nd-lang docs/file-rights-xat-analysis.md):
+ *   - the side file of <dir>/NAME.TYPE is <dir>/NAME.TYPE.xat, written in lower case;
+ *   - one JSON object, key to value; every key this library does not own is kept when it
+ *     changes one (other programs keep ndfs.*, acorn.*, rights* there);
+ *   - a change is written to NAME.TYPE.xat.tmp first, which then takes the place of the side
+ *     file in one step, so a reader never sees half a file;
+ *   - an object left with no keys deletes the side file;
+ *   - a file name that ends in .xat, .xat.bad or .xat.tmp is a side file, never a SINTRAN
+ *     file: every directory walk skips it (mon_xat_is_side_file).
+ *
+ * The one key ndmonlib owns so far: ndfs.parity (MON_XAT_PARITY_KEY), JSON true when SINTRAN
+ * keeps the file with even parity in bit 7 and the host copy is plain 7-bit text. The file
+ * layer (mon_file_table.c) adds the bit on every read and strips it on every write of such a
+ * file; ndparity FLAG and UNFLAG (mon_parity.c) set and clear it.
+ */
+#ifndef NDMON_MON_XAT_H
+#define NDMON_MON_XAT_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* RetroIO NdfsPropertyBagKeys.Parity: the file is stored with even parity in bit 7 on
+ * SINTRAN, the host copy without it. JSON true when set; no key when not. */
+#define MON_XAT_PARITY_KEY "ndfs.parity"
+
+/* True for a host file name (with or without a folder part) that ends in .xat, .xat.bad or
+ * .xat.tmp, in any case. */
+bool mon_xat_is_side_file(const char *name);
+
+/* The side file of a host file: host_path followed by ".xat". 0, or -1 when out is too small. */
+int mon_xat_path(const char *host_path, char *out, size_t n);
+
+/* A boolean key of the side file of host_path. Returns 1 when the key is JSON true; 0 when it
+ * is false, not there, or there is no side file; -1 with why set when the side file cannot be
+ * read, is not a JSON object, or holds the key as anything but true or false. */
+int mon_xat_get_bool(const char *host_path, const char *key, char *why, size_t why_max);
+
+/* Sets the key to JSON true (value not 0) or takes it out (value 0) in the side file of
+ * host_path, keeping every other key. A side file left with no keys is deleted. Nothing is
+ * written when nothing changes. Returns 0, or -1 with why set (the side file there is not a
+ * JSON object, or it could not be written). */
+int mon_xat_set_bool(const char *host_path, const char *key, int value, char *why, size_t why_max);
+
+/* Deletes the side file of host_path (the file itself was deleted). 0 when it is gone or was
+ * never there, -1 when it could not be deleted. */
+int mon_xat_remove(const char *host_path);
+
+/* JSON files written in one step, for the side files and USERS.JSON (mon_config.c). */
+struct cJSON;
+
+/* The file at path parsed; NULL when it is not there (*missing 1) or is not valid JSON
+ * (*missing 0). missing may be NULL. */
+struct cJSON *mon_json_load_file(const char *path, int *missing);
+
+/* The tree written to tmp_path, which then takes the place of path in one step (rename;
+ * MoveFileEx on Windows, where rename does not replace a file). A failed write leaves path as
+ * it was and removes tmp_path. Returns 1 when written. */
+int mon_json_save_file(const char *path, const char *tmp_path, const struct cJSON *root);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* NDMON_MON_XAT_H */

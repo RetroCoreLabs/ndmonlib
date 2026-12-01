@@ -64,6 +64,14 @@ add_executable(test_parity
 target_link_libraries(test_parity PRIVATE mon)
 add_test(NAME parity COMMAND test_parity)
 
+# The parity flag of a host file in its side file NAME.TYPE.xat (src/support/mon_xat.c): reads
+# add the parity, writes strip it, a new file is flagged at close, the side files are hidden
+add_executable(test_xat_parity
+    unit/test_xat_parity.c
+)
+target_link_libraries(test_xat_parity PRIVATE mon)
+add_test(NAME xat_parity COMMAND test_xat_parity)
+
 # The ndparity program itself: usage error, then add / check / strip / copy-in / copy-out on
 # real files (test/ndparity_cli.cmake)
 if(TARGET ndparity)

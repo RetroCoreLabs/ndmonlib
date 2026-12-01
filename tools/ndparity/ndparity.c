@@ -2,7 +2,7 @@
  * ndparity - add or strip SINTRAN's even parity in bit 7 of text files on the PC, check a
  * file, or copy a file into or out of a SINTRAN user folder with the parity added or stripped.
  *
- *   ndparity [--root DIR] [--user NAME] ADD|STRIP|CHECK <file>...
+ *   ndparity [--root DIR] [--user NAME] ADD|STRIP|CHECK|FLAG|UNFLAG <file>...
  *   ndparity [--root DIR] [--user NAME] COPY-IN <pc-file> <(USER)NAME:TYPE>
  *   ndparity [--root DIR] [--user NAME] COPY-OUT <(USER)NAME:TYPE> <pc-file>
  *

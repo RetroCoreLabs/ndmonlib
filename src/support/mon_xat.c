@@ -1,0 +1,179 @@
+/*
+ * mon_xat.c - the side file NAME.TYPE.xat beside a host file. See include/ndmon/mon_xat.h.
+ */
+#include "ndmon/mon_xat.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h> /* strcasecmp */
+#ifdef _WIN32
+#include <windows.h> /* MoveFileExA: replace a file in one step */
+#define strcasecmp _stricmp
+#endif
+
+#include "cJSON.h" /* external/cJSON, or the parent project's cjson_objects (CMakeLists.txt) */
+
+bool mon_xat_is_side_file(const char *name)
+{
+    static const char *const ENDINGS[] = {".xat", ".xat.bad", ".xat.tmp"};
+    if (!name) return false;
+    size_t len = strlen(name);
+    for (size_t i = 0; i < sizeof ENDINGS / sizeof ENDINGS[0]; i++) {
+        size_t e = strlen(ENDINGS[i]);
+        if (len > e && strcasecmp(name + len - e, ENDINGS[i]) == 0) return true;
+    }
+    return false;
+}
+
+int mon_xat_path(const char *host_path, char *out, size_t n)
+{
+    int w = snprintf(out, n, "%s.xat", host_path);
+    return (w < 0 || (size_t)w >= n) ? -1 : 0;
+}
+
+/* The whole file in memory, ended by a NUL; NULL when it cannot be read. */
+static char *read_whole_file(const char *path, int *missing)
+{
+    FILE *f = fopen(path, "rb");
+    char *buf = NULL;
+    long n;
+    if (missing) *missing = (f == NULL);
+    if (!f) return NULL;
+    if (fseek(f, 0, SEEK_END) == 0 && (n = ftell(f)) >= 0 && fseek(f, 0, SEEK_SET) == 0) {
+        buf = malloc((size_t)n + 1);
+        if (buf && fread(buf, 1, (size_t)n, f) != (size_t)n) {
+            free(buf);
+            buf = NULL;
+        }
+        if (buf) buf[n] = '\0';
+    }
+    fclose(f);
+    return buf;
+}
+
+cJSON *mon_json_load_file(const char *path, int *missing)
+{
+    char *text = read_whole_file(path, missing);
+    cJSON *root;
+    if (!text) return NULL;
+    root = cJSON_Parse(text);
+    free(text);
+    return root;
+}
+
+int mon_json_save_file(const char *path, const char *tmp_path, const cJSON *root)
+{
+    char *text = cJSON_Print(root);
+    FILE *f;
+    int ok;
+    if (!text) return 0;
+    f = fopen(tmp_path, "wb");
+    if (!f) {
+        free(text);
+        return 0;
+    }
+    ok = fputs(text, f) >= 0 && fputc('\n', f) != EOF;
+    ok = (fclose(f) == 0) && ok;
+    free(text);
+#ifdef _WIN32
+    /* rename() on Windows does not replace a file that is there; MoveFileEx does, in one step */
+    ok = ok && MoveFileExA(tmp_path, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+#else
+    ok = ok && rename(tmp_path, path) == 0;
+#endif
+    if (!ok) remove(tmp_path);
+    return ok;
+}
+
+/* The side file parsed into *root (NULL when there is none). 0, or -1 with why set when it is
+ * there but cannot be read or is not a JSON object. RetroIO moves such a file to .xat.bad;
+ * here it is an error by name, so a half-written file is never taken as "no keys". */
+static int load_side_file(const char *xat, cJSON **root, char *why, size_t why_max)
+{
+    int missing = 0;
+    *root = mon_json_load_file(xat, &missing);
+    if (!*root) {
+        if (missing) return 0;
+        snprintf(why, why_max, "%s is not valid JSON", xat);
+        return -1;
+    }
+    if (!cJSON_IsObject(*root)) {
+        cJSON_Delete(*root);
+        *root = NULL;
+        snprintf(why, why_max, "%s is not a JSON object", xat);
+        return -1;
+    }
+    return 0;
+}
+
+int mon_xat_get_bool(const char *host_path, const char *key, char *why, size_t why_max)
+{
+    char xat[1100];
+    cJSON *root;
+    if (mon_xat_path(host_path, xat, sizeof xat) != 0) {
+        snprintf(why, why_max, "the side file name of %s is too long", host_path);
+        return -1;
+    }
+    if (load_side_file(xat, &root, why, why_max) != 0) return -1;
+    if (!root) return 0;
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(root, key);
+    int rc = 0;
+    if (item) {
+        if (cJSON_IsTrue(item)) {
+            rc = 1;
+        } else if (!cJSON_IsFalse(item)) {
+            snprintf(why, why_max, "%s: %s is not true or false", xat, key);
+            rc = -1;
+        }
+    }
+    cJSON_Delete(root);
+    return rc;
+}
+
+int mon_xat_set_bool(const char *host_path, const char *key, int value, char *why, size_t why_max)
+{
+    char xat[1100], tmp[1110];
+    cJSON *root;
+    if (mon_xat_path(host_path, xat, sizeof xat) != 0) {
+        snprintf(why, why_max, "the side file name of %s is too long", host_path);
+        return -1;
+    }
+    snprintf(tmp, sizeof tmp, "%s.tmp", xat);
+    if (load_side_file(xat, &root, why, why_max) != 0) return -1;
+    const cJSON *item = root ? cJSON_GetObjectItemCaseSensitive(root, key) : NULL;
+    if (value ? cJSON_IsTrue(item) : item == NULL) {
+        cJSON_Delete(root); /* already so */
+        return 0;
+    }
+    if (!root) root = cJSON_CreateObject();
+    if (!root) {
+        snprintf(why, why_max, "no memory for %s", xat);
+        return -1;
+    }
+    cJSON_DeleteItemFromObjectCaseSensitive(root, key);
+    if (value) cJSON_AddItemToObject(root, key, cJSON_CreateTrue());
+    int rc = 0;
+    if (cJSON_GetArraySize(root) == 0) {
+        if (remove(xat) != 0) {
+            snprintf(why, why_max, "cannot delete %s", xat);
+            rc = -1;
+        }
+    } else if (!mon_json_save_file(xat, tmp, root)) {
+        snprintf(why, why_max, "cannot write %s", xat);
+        rc = -1;
+    }
+    cJSON_Delete(root);
+    return rc;
+}
+
+int mon_xat_remove(const char *host_path)
+{
+    char xat[1100];
+    FILE *f;
+    if (mon_xat_path(host_path, xat, sizeof xat) != 0) return -1;
+    f = fopen(xat, "rb");
+    if (!f) return 0;
+    fclose(f);
+    return remove(xat) == 0 ? 0 : -1;
+}

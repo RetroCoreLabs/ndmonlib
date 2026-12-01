@@ -143,7 +143,7 @@ MonResult mon_dvouts_write(MonContext* ctx, uint32_t device_no,
         }
 
         if (entry->host_file) {
-            size_t written = fwrite(buffer, 1, num_bytes, entry->host_file);
+            size_t written = mon_file_host_write(entry, buffer, num_bytes);
             if (written != num_bytes) {
                 mon_log(MON_LOG_WARN, MON_ID_504B ": Write error on file %o (wrote %zu of %o)",
                         device_no, written, num_bytes);

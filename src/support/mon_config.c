@@ -11,9 +11,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <ctype.h>
-#ifdef _WIN32
-#include <windows.h>   /* MoveFileExA: replace USERS.JSON in one step (save_user_file) */
-#endif
+#include "mon_xat.h"   /* mon_json_load_file, mon_json_save_file: JSON files written in one step */
 
 #include "cJSON.h"   /* external/cJSON, or the parent project's cjson_objects (CMakeLists.txt) */
 
@@ -95,24 +93,6 @@ static int json_index(const cJSON* item, unsigned* out) {
     return 1;
 }
 
-/* The whole file in memory, ended by a NUL; NULL when it cannot be read. */
-static char* read_whole_file(const char* path) {
-    FILE* f = fopen(path, "rb");
-    char* buf = NULL;
-    long n;
-    if (!f) return NULL;
-    if (fseek(f, 0, SEEK_END) == 0 && (n = ftell(f)) >= 0 && fseek(f, 0, SEEK_SET) == 0) {
-        buf = malloc((size_t)n + 1);
-        if (buf && fread(buf, 1, (size_t)n, f) != (size_t)n) {
-            free(buf);
-            buf = NULL;
-        }
-        if (buf) buf[n] = '\0';
-    }
-    fclose(f);
-    return buf;
-}
-
 /* The path of USERS.JSON in the SINTRAN root. */
 static void user_file_path(char* path, size_t size) {
     snprintf(path, size, "%s/" MON_CONFIG_USER_FILE, g_sintran_root);
@@ -121,14 +101,8 @@ static void user_file_path(char* path, size_t size) {
 /* The whole user file parsed; NULL when it is not there or is not valid JSON. */
 static cJSON* load_user_file(void) {
     char path[MAX_ROOT_PATH + 32];
-    char* text;
-    cJSON* root;
     user_file_path(path, sizeof path);
-    text = read_whole_file(path);
-    if (!text) return NULL;
-    root = cJSON_Parse(text);
-    free(text);
-    return root;
+    return mon_json_load_file(path, NULL);
 }
 
 /* The first entry of the "users" list whose name is the user (matched without regard
@@ -173,28 +147,9 @@ static int entry_indexes(const cJSON* entry, unsigned* dir_index, unsigned* user
 static int save_user_file(const cJSON* root) {
     char path[MAX_ROOT_PATH + 32];
     char tmp[MAX_ROOT_PATH + 40];
-    char* text = cJSON_Print(root);
-    FILE* f;
-    int ok;
-    if (!text) return 0;
     user_file_path(path, sizeof path);
     snprintf(tmp, sizeof tmp, "%s.TMP", path);
-    f = fopen(tmp, "wb");
-    if (!f) {
-        free(text);
-        return 0;
-    }
-    ok = fputs(text, f) >= 0 && fputc('\n', f) != EOF;
-    ok = (fclose(f) == 0) && ok;
-    free(text);
-#ifdef _WIN32
-    /* rename() on Windows does not replace a file that is there; MoveFileEx does, in one step */
-    ok = ok && MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-#else
-    ok = ok && rename(tmp, path) == 0;
-#endif
-    if (!ok) remove(tmp);
-    return ok;
+    return mon_json_save_file(path, tmp, root);
 }
 
 int mon_config_get_user_index(const char* user, unsigned* dir_index, unsigned* user_index) {
