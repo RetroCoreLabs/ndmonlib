@@ -5,6 +5,7 @@
  */
 
 #include "ndmon/mon.h"
+#include "mon_session.h"
 #include "ndmon/mon_command.h"
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_path.h"
@@ -769,17 +770,8 @@ int mon_command_execute_317(const char* line, char* dom_path, size_t dom_path_ma
  * outcome do not fit the table any more is still counted, on a line of its own.
  * ========================================================================= */
 
-#define RECORD_MAX 128
 
-typedef struct {
-    char asked[48];  /* the matched command, or the given name and why it did not match */
-    char action[24]; /* carried out / refused 174B / stopped */
-    unsigned count;
-} CommandRecord;
 
-static CommandRecord s_records[RECORD_MAX];
-static size_t s_record_count;
-static unsigned s_record_lost; /* calls that did not fit the table, still counted */
 
 static const char* action_text(int action) {
     switch (action) {
@@ -807,19 +799,19 @@ static void record_call(const char* call, const char* t, const char* asked, int 
                        has_why ? " (" : "", has_why ? why : "", has_why ? ")" : "");
     }
 
-    for (i = 0; i < s_record_count; i++) {
-        if (strcmp(s_records[i].asked, asked) == 0 && strcmp(s_records[i].action, act) == 0) {
-            s_records[i].count++;
+    for (i = 0; i < mon_session()->command_count; i++) {
+        if (strcmp(mon_session()->commands[i].asked, asked) == 0 && strcmp(mon_session()->commands[i].action, act) == 0) {
+            mon_session()->commands[i].count++;
             return;
         }
     }
-    if (s_record_count < RECORD_MAX) {
-        CommandRecord* r = &s_records[s_record_count++];
+    if (mon_session()->command_count < MON_COMMAND_RECORDS) {
+        MonCommandRecord* r = &mon_session()->commands[mon_session()->command_count++];
         snprintf(r->asked, sizeof r->asked, "%s", asked);
         snprintf(r->action, sizeof r->action, "%s", act);
         r->count = 1;
     } else {
-        s_record_lost++;
+        mon_session()->commands_lost++;
     }
 }
 
@@ -857,32 +849,32 @@ void mon_command_record_317(const char* text, int action, const char* why) {
 
 size_t mon_command_record_get(size_t index, const char** asked, const char** action,
                               unsigned* count) {
-    if (index < s_record_count) {
-        if (asked) *asked = s_records[index].asked;
-        if (action) *action = s_records[index].action;
-        if (count) *count = s_records[index].count;
+    if (index < mon_session()->command_count) {
+        if (asked) *asked = mon_session()->commands[index].asked;
+        if (action) *action = mon_session()->commands[index].action;
+        if (count) *count = mon_session()->commands[index].count;
     }
-    return s_record_count;
+    return mon_session()->command_count;
 }
 
 void mon_command_record_reset(void) {
-    s_record_count = 0;
-    s_record_lost = 0;
+    mon_session()->command_count = 0;
+    mon_session()->commands_lost = 0;
 }
 
 void mon_command_summary(void) {
     size_t i;
-    unsigned total = s_record_lost;
-    for (i = 0; i < s_record_count; i++) total += s_records[i].count;
+    unsigned total = mon_session()->commands_lost;
+    for (i = 0; i < mon_session()->command_count; i++) total += mon_session()->commands[i].count;
     if (total == 0) return; /* no 70B call in this run */
     mon_log_always(MON_LOG_WARN, "MON 70B/317B command summary: %u call%s", total,
                    total == 1 ? "" : "s");
-    for (i = 0; i < s_record_count; i++) {
-        mon_log_always(MON_LOG_WARN, "  %5u  %-32s %s", s_records[i].count, s_records[i].asked,
-                       s_records[i].action);
+    for (i = 0; i < mon_session()->command_count; i++) {
+        mon_log_always(MON_LOG_WARN, "  %5u  %-32s %s", mon_session()->commands[i].count, mon_session()->commands[i].asked,
+                       mon_session()->commands[i].action);
     }
-    if (s_record_lost) {
+    if (mon_session()->commands_lost) {
         mon_log_always(MON_LOG_WARN, "  %5u  calls of more than %d different commands; each has "
-                       "its own line above", s_record_lost, RECORD_MAX);
+                       "its own line above", mon_session()->commands_lost, MON_COMMAND_RECORDS);
     }
 }

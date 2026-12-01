@@ -33,6 +33,7 @@ add_library(mon STATIC
     src/support/mon_parity.c
     src/support/mon_xat.c
     src/support/mon_file_rights.c
+    src/support/mon_session.c
     ${MON_HANDLER_SOURCES}
 )
 

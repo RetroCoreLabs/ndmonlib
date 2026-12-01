@@ -75,12 +75,13 @@ MonResult mon_nd100_no_form(MonContext *ctx, MonNd100 *cpu);
  * Runs MON n for an ND-100 program: ctx->mon_number = n (0..377B). The front end sets ctx's
  * cpu/machine pointers; arg_count and arg_addresses are not used on the ND-100.
  */
+MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu);
+
+/* The session ctx->session is served for the length of the call, and the program's registers
+ * at the call are noted in its record (mon_session.h), before the work part runs. */
 static inline MonResult mon_nd100_dispatch(MonContext *ctx, MonNd100 *cpu)
 {
-    ctx->caller_nd100 = 1;
-    if (ctx->mon_number >= MON_ND100_CALLS) return mon_nd100_no_form(ctx, cpu);
-    MonNd100Entry e = mon_nd100_calls[ctx->mon_number];
-    return e ? e(ctx, cpu) : mon_nd100_no_form(ctx, cpu);
+    return mon_nd100_dispatch_call(ctx, cpu);
 }
 
 #endif /* MON_CALLING_H */

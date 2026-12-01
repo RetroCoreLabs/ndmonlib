@@ -121,7 +121,28 @@ emulation:
   observed_calls:
     - caller: 'nd-lang ND-100 probe (own program, RTProgram 0), lane 2; PLANC-100-A-I01:PROG calls 27B in nd100x shell mode'
       note: 'The 26 words of an RT description, in order (SINTRAN III System Documentation ND-60.062.01 rev D, page 37, Figure 3.3): TLNK, STATE/PRIORITY, DTIM1, DTIM2, DTN1, DTN2, STADR, SEGM/SEGM2, DPREG, DXREG, DTREG, DAREG, DDREG, DLREG, DSREG, DBREG, WLNK, ACTSEG1/ACTSEG2, ACTPRI, BRESLINK, RSEGM, BITMAP, BITM1, BITM2, BITM3, WINDOW. Measured from an ND-100 program (own program, RTProgram 0; nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 5, case 10), word, name, value octal: 0 TLNK 000000; 1 STATE/PRIORITY 001055; 2 DTIM1 000000; 3 DTIM2 001036; 4 DTN1 000000; 5 DTN2 000000; 6 STADR 042105; 7 SEGM/SEGM2 000403; 8 DPREG 000116; 9 DXREG 000032; 10 DTREG 000001; 11 DAREG 000065; 12 DDREG 000000; 13 DLREG 000110; 14 DSREG 000244; 15 DBREG 002602; 16 WLNK 014567; 17 ACTSEG1/ACTSEG2 000401; 18 ACTPRI 100016; 19 BRESLINK 042312; 20 RSEGM 000000; 21 BITMAP 000000; 22 BITM1 050260; 23 BITM2 000000; 24 BITM3 000000; 25 WINDOW 000000. The words are SINTRAN''s own state of the program (queue links, saved registers, segment numbers, time words), so the nd100x shell, which has no RT tables, has no true value to give; 27B stays a stop there. Which words PLANC-100-A-I01 reads is not known yet.'
+calling:
+  nd100:
+    measured:
+      - what: 'A the address of a list (address of RTProgram, the buffer); RTProgram 0 and 023337B (the address 30B gave) give the same 26 words; back at P+1 with A the count of connected devices, D 000116B whatever it held, T and X as loaded'
+        evidence: 'nd-lang tools/image/nd100-probes/MONRA.MAC and MONRB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01 (nd-lang docs/measurements/sintran-state-2026-12-01.md)'
+    available: true
+    list_reg: A
+    params:
+      - {name: RTProgram, loc: list, index: 0, kind: int16, source: {doc: measured, note: 'MONRA: the list holds the address of a word holding 0'}}
+    result:
+      - {name: NoOfConnDev, reg: A, source: {doc: measured, note: 'MONRA: 0; the carve: CNCNT on S+4 plus on S+23'}}
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'MONRA and MONRB came back at P+1'}
+  nd500:
+    available: false
 changes:
+  - date: '2026-12-01'
+    field: calling
+    old: (none)
+    new: 'ND-100 calling form (list in A: RTProgram; result A); the work part stops by name, naming the words the shells have no state for'
+    why: 'so the stop names the words instead of "no ND-100 calling form" (nd-lang docs/plan-sintran-state.md step 1)'
   - date: '2026-12-01'
     field: emulation
     old: (none)

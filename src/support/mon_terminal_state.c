@@ -7,13 +7,13 @@
  */
 
 #include "mon_terminal_state.h"
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_file_table.h"
 #include <stdio.h>
 #include <string.h>
 
-/* Static state for all devices */
-static TerminalState terminal_states[MAX_TERMINAL_DEVICES];
+/* The terminal state of each device is in the session record (mon_session.h). */
 
 /* ============================================================
  * BitTable128 Operations
@@ -95,23 +95,21 @@ void mon_get_no_control_echo_table(BitTable128* table) {
  * Initialization
  * ============================================================ */
 
-static bool input_no_wait[MAX_TERMINAL_DEVICES];
 
 /* UEDAT (see mon_terminal_state.h): all 0 at the start, as measured after log in. */
-static uint16_t ue_data[MON_UE_DATA_WORDS];
 
 void mon_ue_data_get(uint16_t words[MON_UE_DATA_WORDS]) {
-    memcpy(words, ue_data, sizeof(ue_data));
+    memcpy(words, mon_session()->ue_data, sizeof(mon_session()->ue_data));
 }
 
 void mon_ue_data_put(const uint16_t words[MON_UE_DATA_WORDS]) {
-    memcpy(ue_data, words, sizeof(ue_data));
+    memcpy(mon_session()->ue_data, words, sizeof(mon_session()->ue_data));
 }
 
 void mon_terminal_state_init(void) {
-    memset(terminal_states, 0, sizeof(terminal_states));
-    memset(input_no_wait, 0, sizeof(input_no_wait));
-    memset(ue_data, 0, sizeof(ue_data));
+    memset(mon_session()->terminals, 0, sizeof(mon_session()->terminals));
+    memset(mon_session()->input_no_wait, 0, sizeof(mon_session()->input_no_wait));
+    memset(mon_session()->ue_data, 0, sizeof(mon_session()->ue_data));
     mon_log(MON_LOG_INFO, "Terminal state table initialized");
 }
 
@@ -127,7 +125,7 @@ TerminalState* mon_terminal_state_get(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return NULL;
     }
-    return &terminal_states[device_no];
+    return &mon_session()->terminals[device_no];
 }
 
 /* ============================================================
@@ -141,7 +139,7 @@ int mon_set_break_strategy(uint32_t device_no, int32_t strategy,
         return -52;  /* Invalid parameter */
     }
 
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     state->initialized = true;
     state->break_strategy = strategy;
     state->max_chars = max_chars;
@@ -169,7 +167,7 @@ int mon_set_echo_strategy(uint32_t device_no, int32_t strategy,
         return -52;  /* Invalid parameter */
     }
 
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     state->initialized = true;
     state->echo_strategy = strategy;
 
@@ -269,7 +267,7 @@ bool mon_break_test(int32_t strategy, const BitTable128* user_table, bool eight_
 
 bool mon_is_break_char(uint32_t device_no, uint8_t ch) {
     TerminalState* state = (device_no < MAX_TERMINAL_DEVICES)
-                            ? &terminal_states[device_no]
+                            ? &mon_session()->terminals[device_no]
                             : NULL;
 
     /* Before any SetBreak (4B) the terminal of an ND-500 program breaks on every
@@ -442,16 +440,15 @@ MonTermChar mon_terminal_char_step(MonTermFlags* flags, int32_t break_strategy,
 }
 
 /* A device number with no terminal state still has the two words, as one shared pair. */
-static MonTermFlags no_terminal_flags;
 
 MonTermChar mon_terminal_take_char(uint32_t device_no, int32_t break_strategy,
                                    const BitTable128* user_break_table, int32_t echo_strategy,
                                    const BitTable128* user_echo_table, bool eight_bit_io, uint8_t ch) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
-        return mon_terminal_char_step(&no_terminal_flags, break_strategy, user_break_table,
+        return mon_terminal_char_step(&mon_session()->no_terminal_flags, break_strategy, user_break_table,
                                       echo_strategy, user_echo_table, eight_bit_io, ch);
     }
-    TerminalState* s = &terminal_states[device_no];
+    TerminalState* s = &mon_session()->terminals[device_no];
     MonTermFlags f = { s->brechofl, s->dflag_line, s->tinfo };
     MonTermChar r = mon_terminal_char_step(&f, break_strategy, user_break_table, echo_strategy,
                                            user_echo_table, eight_bit_io, ch);
@@ -461,9 +458,9 @@ MonTermChar mon_terminal_take_char(uint32_t device_no, int32_t break_strategy,
 }
 
 MonTermFlags mon_terminal_flags_get(uint32_t device_no) {
-    if (device_no >= MAX_TERMINAL_DEVICES) return no_terminal_flags;
-    MonTermFlags f = { terminal_states[device_no].brechofl, terminal_states[device_no].dflag_line,
-                       terminal_states[device_no].tinfo };
+    if (device_no >= MAX_TERMINAL_DEVICES) return mon_session()->no_terminal_flags;
+    MonTermFlags f = { mon_session()->terminals[device_no].brechofl, mon_session()->terminals[device_no].dflag_line,
+                       mon_session()->terminals[device_no].tinfo };
     return f;
 }
 
@@ -472,7 +469,7 @@ bool mon_terminal_peek_break(MonTermFlags* flags, uint32_t device_no, uint8_t ch
 }
 
 MonTermChar mon_terminal_peek_char(MonTermFlags* flags, uint32_t device_no, uint8_t ch) {
-    TerminalState* state = (device_no < MAX_TERMINAL_DEVICES) ? &terminal_states[device_no] : NULL;
+    TerminalState* state = (device_no < MAX_TERMINAL_DEVICES) ? &mon_session()->terminals[device_no] : NULL;
     /* Before any SetBreak every character breaks (mon_is_break_char, probe MC26). */
     const int32_t bs = (state && state->initialized) ? state->break_strategy : BREAK_STRAT_ALL;
     const int32_t es = (state && state->initialized) ? state->echo_strategy : ECHO_STRAT_ALL;
@@ -501,7 +498,7 @@ void mon_terminal_tables_from_read(uint32_t device_no, int32_t break_strategy,
                                    const uint32_t* break_words, int32_t echo_strategy,
                                    const uint32_t* echo_words) {
     if (device_no >= MAX_TERMINAL_DEVICES) return;
-    TerminalState* s = &terminal_states[device_no];
+    TerminalState* s = &mon_session()->terminals[device_no];
     if (!s->initialized) {
         s->initialized = true;
         s->break_strategy = BREAK_STRAT_ALL;
@@ -525,17 +522,17 @@ MonTermChar mon_terminal_take_own_char(uint32_t device_no, uint8_t ch) {
     MonTermFlags f = mon_terminal_flags_get(device_no);
     const MonTermChar tc = mon_terminal_peek_char(&f, device_no, ch);
     if (device_no < MAX_TERMINAL_DEVICES) {
-        terminal_states[device_no].brechofl = f.brechofl;
-        terminal_states[device_no].dflag_line = f.dflag_line;
+        mon_session()->terminals[device_no].brechofl = f.brechofl;
+        mon_session()->terminals[device_no].dflag_line = f.dflag_line;
     } else {
-        no_terminal_flags = f;
+        mon_session()->no_terminal_flags = f;
     }
     return tc;
 }
 
 bool mon_should_echo_char(uint32_t device_no, uint8_t ch) {
     TerminalState* state = (device_no < MAX_TERMINAL_DEVICES)
-                            ? &terminal_states[device_no]
+                            ? &mon_session()->terminals[device_no]
                             : NULL;
 
     /* Use "echo all" as default if no state initialized */
@@ -554,7 +551,7 @@ int32_t mon_get_break_strategy(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return BREAK_STRAT_MAC;  /* Default */
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     return state->initialized ? state->break_strategy : BREAK_STRAT_MAC;
 }
 
@@ -562,7 +559,7 @@ int32_t mon_get_echo_strategy(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return ECHO_STRAT_ALL;  /* Default */
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     return state->initialized ? state->echo_strategy : ECHO_STRAT_ALL;
 }
 
@@ -570,7 +567,7 @@ uint32_t mon_get_max_chars(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return 0;  /* No limit */
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     return state->max_chars;
 }
 
@@ -582,7 +579,7 @@ void mon_update_user_break_table(uint32_t device_no, const uint32_t* words) {
     if (device_no >= MAX_TERMINAL_DEVICES || words == NULL) {
         return;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     state->initialized = true;
     bit_table_from_words(&state->user_break_table, words, 4);
 }
@@ -591,7 +588,7 @@ void mon_update_user_echo_table(uint32_t device_no, const uint32_t* words) {
     if (device_no >= MAX_TERMINAL_DEVICES || words == NULL) {
         return;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     state->initialized = true;
     bit_table_from_words(&state->user_echo_table, words, 4);
 }
@@ -600,7 +597,7 @@ const BitTable128* mon_get_user_break_table(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return NULL;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     return &state->user_break_table;
 }
 
@@ -608,7 +605,7 @@ const BitTable128* mon_get_user_echo_table(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return NULL;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     return &state->user_echo_table;
 }
 
@@ -622,7 +619,7 @@ void mon_set_eight_bit_io(uint32_t device_no, bool enabled) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     state->initialized = true;
     state->eight_bit_io = enabled;
     mon_log(MON_LOG_DEBUG, "8-bit I/O mode %s for device %u",
@@ -633,7 +630,7 @@ bool mon_get_eight_bit_io(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return false;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     return state->eight_bit_io;
 }
 
@@ -668,7 +665,7 @@ void mon_set_terminal_type(uint32_t device_no, int32_t type) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     state->initialized = true;
     state->terminal_type = type;
     mon_log(MON_LOG_DEBUG, "Terminal type set to %d for device %u", type, device_no);
@@ -678,7 +675,7 @@ int32_t mon_get_terminal_type(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return 0;
     }
-    return terminal_states[device_no].terminal_type;
+    return mon_session()->terminals[device_no].terminal_type;
 }
 
 /* TERMO (52B) terminal mode bits. Stored for round-trip only - the emulated
@@ -688,7 +685,7 @@ void mon_set_terminal_mode(uint32_t device_no, int32_t mode) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     state->initialized = true;
     state->terminal_mode = mode;
     mon_log(MON_LOG_DEBUG, "Terminal mode set to %d for device %u", mode, device_no);
@@ -698,7 +695,7 @@ int32_t mon_get_terminal_mode(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return 0;
     }
-    return terminal_states[device_no].terminal_mode;
+    return mon_session()->terminals[device_no].terminal_mode;
 }
 
 /* ESCAPE control (SINTRAN DFLAG.5IESC). escape_inhibited == !enabled. */
@@ -706,7 +703,7 @@ void mon_set_escape_enabled(uint32_t device_no, bool enabled) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     state->initialized = true;
     state->escape_inhibited = !enabled;  /* 5IESC set == escape disabled */
     mon_log(MON_LOG_DEBUG, "ESCAPE %s for device %u",
@@ -718,14 +715,14 @@ bool mon_get_escape_enabled(uint32_t device_no) {
         return false;
     }
     /* Default (memset) escape_inhibited == 0 -> escape ENABLED, per SINTRAN. */
-    return !terminal_states[device_no].escape_inhibited;
+    return !mon_session()->terminals[device_no].escape_inhibited;
 }
 
 void mon_set_escape_char(uint32_t device_no, uint8_t ch) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     state->initialized = true;
     state->escape_set = true;
     state->escape_char = ch;
@@ -735,7 +732,7 @@ uint8_t mon_get_escape_char(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return TERM_DEFAULT_ESCAPE_CHAR;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     /* memset leaves escape_char 0; report the SINTRAN default until set. */
     return state->escape_set ? state->escape_char : TERM_DEFAULT_ESCAPE_CHAR;
 }
@@ -751,7 +748,7 @@ void mon_set_user_escape_handler(uint32_t device_no, bool enabled, uint32_t addr
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return;
     }
-    TerminalState* state = &terminal_states[device_no];
+    TerminalState* state = &mon_session()->terminals[device_no];
     state->initialized = true;
     state->user_escape_enabled = enabled;
     /* Keep the address when disabling too, so a re-enable without a fresh
@@ -768,14 +765,14 @@ bool mon_get_user_escape_enabled(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return false;
     }
-    return terminal_states[device_no].user_escape_enabled;
+    return mon_session()->terminals[device_no].user_escape_enabled;
 }
 
 uint32_t mon_get_user_escape_address(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return 0;
     }
-    return terminal_states[device_no].user_escape_address;
+    return mon_session()->terminals[device_no].user_escape_address;
 }
 
 /* ============================================================
@@ -785,11 +782,11 @@ uint32_t mon_get_user_escape_address(uint32_t device_no) {
 /* Measured under SINTRAN III (nd-lang probe MC27): with No Wait on, 1B InByte with nothing
  * typed takes the error return with error code 3 in place of waiting. */
 void mon_set_input_no_wait(uint32_t device_no, bool on) {
-    if (device_no < MAX_TERMINAL_DEVICES) input_no_wait[device_no] = on;
+    if (device_no < MAX_TERMINAL_DEVICES) mon_session()->input_no_wait[device_no] = on;
 }
 
 bool mon_is_input_no_wait(uint32_t device_no) {
-    return device_no < MAX_TERMINAL_DEVICES && input_no_wait[device_no];
+    return device_no < MAX_TERMINAL_DEVICES && mon_session()->input_no_wait[device_no];
 }
 
 int mon_even_parity(uint8_t b) {

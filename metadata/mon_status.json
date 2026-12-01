@@ -5,8 +5,8 @@
   "total": 238,
   "counts": {
     "VALIDATED": 50,
-    "IN_PROGRESS": 33,
-    "NOT_IMPLEMENTED": 155
+    "IN_PROGRESS": 34,
+    "NOT_IMPLEMENTED": 154
   },
   "mismatch_count": 0,
   "handlers": [
@@ -410,14 +410,14 @@
       "decimal": 23,
       "short_name": "RTDSC",
       "long_name": "GetRTDescr",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_27B_GetRTDescr",
       "source_file": "src/handlers/mon_27B_GetRTDescr.c",
-      "loc": 6,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 16,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
       "description": "Reads an RT description. The RT description contains various information about an RT program. You sp"
@@ -432,13 +432,11 @@
       "param_count": null,
       "handler": "mon_30B_GetOwnRTAddress",
       "source_file": "src/handlers/mon_30B_GetOwnRTAddress.c",
-      "loc": 57,
+      "loc": 27,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
-      "notes": [
-        "registered VALIDATED but the source says 'TODO' - check whether the call is complete"
-      ],
+      "notes": [],
       "description": "Gets the address of the calling program's RT description. Background programs get the RT description"
     },
     {

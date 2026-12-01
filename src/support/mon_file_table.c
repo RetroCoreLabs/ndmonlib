@@ -7,6 +7,7 @@
  */
 
 #include "mon_file_table.h"
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_path.h"
 #include "mon_config.h"  /* mon_config_get_sintran_root for the SYSTEM abbrev fallback */
@@ -33,18 +34,15 @@
 /* Forward declarations */
 static uint32_t unix_to_nd_date(time_t t);
 
-/* Static tables */
-static ReservationEntry reservation_table[MAX_DEVICES];
-static OpenFileEntry open_files[FILE_TABLE_SIZE];
+/* The tables are in the records of mon_session.h: the reservations in MonSystem (shared by
+ * every user), the open files, the console and the command buffer in MonSession. */
 
 /* Nesting generation for file ownership. A nested program (run via 317B UECOM)
  * bumps this on entry; files it opens are tagged with the raised value, and its
  * MON 0B LEAVE closes only files at >= the current generation - leaving the
  * caller's files open so the caller resumes cleanly. Top level = 0. */
-static int g_file_gen = 0;
-void mon_file_table_push_generation(void) { g_file_gen++; }
-void mon_file_table_pop_generation(void)  { if (g_file_gen > 0) g_file_gen--; }
-static ConsoleIO* console_io = NULL;
+void mon_file_table_push_generation(void) { mon_session()->file_generation++; }
+void mon_file_table_pop_generation(void)  { if (mon_session()->file_generation > 0) mon_session()->file_generation--; }
 
 /* Helper: Write 16-bit big-endian */
 static void write_be16(uint8_t* buf, uint16_t val) {
@@ -96,17 +94,17 @@ static void write_sintran_string(uint8_t* buf, const char* str, size_t max_len) 
  * ============================================================ */
 
 void mon_file_table_init(void) {
-    memset(reservation_table, 0, sizeof(reservation_table));
-    memset(open_files, 0, sizeof(open_files));
-    /* Note: Don't reset console_io - it's an external hook that persists across init */
+    memset(mon_system()->reservations, 0, sizeof(mon_system()->reservations));
+    memset(mon_session()->open_files, 0, sizeof(mon_session()->open_files));
+    /* Note: Don't reset mon_session()->console - it's an external hook that persists across init */
     mon_log(MON_LOG_INFO, "MON file table initialized");
 }
 
 void mon_file_table_reset(void) {
     /* Close any open host files */
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-        if (open_files[i].in_use && open_files[i].host_file) {
-            fclose(open_files[i].host_file);
+        if (mon_session()->open_files[i].in_use && mon_session()->open_files[i].host_file) {
+            fclose(mon_session()->open_files[i].host_file);
         }
     }
     mon_file_table_init();
@@ -221,8 +219,8 @@ static void close_all_files(MonContext* ctx, bool keep_scratch) {
      * open sources - intact, so the caller resumes cleanly instead of running on
      * closed handles (which used to overflow NC's stack right after codegen). */
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-        OpenFileEntry* entry = &open_files[i];
-        if (!entry->in_use || entry->open_gen < g_file_gen) continue;
+        OpenFileEntry* entry = &mon_session()->open_files[i];
+        if (!entry->in_use || entry->open_gen < mon_session()->file_generation) continue;
         if (keep_scratch && entry->is_scratch) continue;
 
         /* Segment-mapped output (e.g. a linker :DOM / CAT scratch) is written
@@ -251,8 +249,8 @@ static void close_all_files(MonContext* ctx, bool keep_scratch) {
 
     /* Only the top-level program's exit clears device reservations (the old
      * full-reset semantics); a nested exit must not touch the caller's state. */
-    if (g_file_gen == 0) {
-        memset(reservation_table, 0, sizeof(reservation_table));
+    if (mon_session()->file_generation == 0) {
+        memset(mon_system()->reservations, 0, sizeof(mon_system()->reservations));
     }
 }
 
@@ -316,7 +314,7 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
         return -52;  /* Invalid parameter */
     }
 
-    ReservationEntry* entry = &reservation_table[device_no];
+    ReservationEntry* entry = &mon_system()->reservations[device_no];
 
     if (io_flag == IO_FLAG_INPUT) {
         if (entry->reserved_input) {
@@ -355,7 +353,7 @@ int mon_release_device(uint32_t device_no, uint8_t io_flag) {
         return -52;  /* Invalid parameter */
     }
 
-    ReservationEntry* entry = &reservation_table[device_no];
+    ReservationEntry* entry = &mon_system()->reservations[device_no];
 
     /* Per carved L07 BRELEASE (BRELE=010610B): releasing a valid device that is
      * not currently reserved is an idempotent SUCCESS no-op (the primitive
@@ -387,7 +385,7 @@ bool mon_is_device_reserved(uint32_t device_no, uint8_t io_flag) {
         return false;
     }
 
-    ReservationEntry* entry = &reservation_table[device_no];
+    ReservationEntry* entry = &mon_system()->reservations[device_no];
     return io_flag == IO_FLAG_INPUT ? entry->reserved_input : entry->reserved_output;
 }
 
@@ -404,11 +402,10 @@ OpenFileEntry* mon_file_table_get(int file_number) {
         return NULL;
     }
     int index = file_number - FILE_NUMBER_MIN;
-    return &open_files[index];
+    return &mon_session()->open_files[index];
 }
 
 /* Global scratch file counter for unique naming */
-static int g_scratch_counter = 1;
 
 /* ------------------------------------------------------------------
  * SINTRAN abbreviated file-name matching.
@@ -578,9 +575,9 @@ static int file_is_open(const char* host_path) {
     struct stat want, have;
     int have_want = stat(host_path, &want) == 0 && want.st_ino != 0;
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-        if (!open_files[i].in_use) continue;
-        if (strcmp(open_files[i].host_path, host_path) == 0) return 1;
-        if (have_want && stat(open_files[i].host_path, &have) == 0 &&
+        if (!mon_session()->open_files[i].in_use) continue;
+        if (strcmp(mon_session()->open_files[i].host_path, host_path) == 0) return 1;
+        if (have_want && stat(mon_session()->open_files[i].host_path, &have) == 0 &&
             have.st_dev == want.st_dev && have.st_ino == want.st_ino)
             return 1;
     }
@@ -864,16 +861,15 @@ int mon_sintran_name_matches(const char* pattern, const char* host_base) {
  * 130B up is inference from 130B, 131B and 130B again after a close; what SINTRAN gives when
  * 130B is held by a file was not measured, so that stops by name (-101). Why the numbers
  * start at 130B is not known. */
-static bool s_terminal_open = false;
 
 #define TERMINAL_SECOND_FIRST 0130  /* the first number of a second TERMINAL open (G5T2) */
 
 static int terminal_open(const char* name) {
-    if (s_terminal_open) {
+    if (mon_session()->terminal_file_open) {
         /* The lowest free slot from 130B up. A slot from 130B up held by a file before the
          * first free one was not measured. */
         for (int no = TERMINAL_SECOND_FIRST; no <= FILE_NUMBER_MAX; no++) {
-            OpenFileEntry* e = &open_files[no - FILE_NUMBER_MIN];
+            OpenFileEntry* e = &mon_session()->open_files[no - FILE_NUMBER_MIN];
             if (e->in_use && !e->is_terminal) {
                 mon_log(MON_LOG_WARN, "MON OPEN: '%s' again, file %o is held by a file -> -101",
                         name, (unsigned)no);
@@ -884,7 +880,7 @@ static int terminal_open(const char* name) {
             e->in_use = true;
             e->is_terminal = true;
             e->access_mode = ACCESS_RAND_RDWR;  /* access 0, 1 and 2 gave the same (G5T2) */
-            e->open_gen = g_file_gen;
+            e->open_gen = mon_session()->file_generation;
             object_entry_init_terminal(&e->object_entry, "TERMINAL", 1);
             mon_log(MON_LOG_INFO, "MON OPEN: '%s' is the own terminal again, file number %o",
                     name, (unsigned)no);
@@ -893,7 +889,7 @@ static int terminal_open(const char* name) {
         mon_log(MON_LOG_WARN, "MON OPEN: '%s' again, no free number from 130B -> -101", name);
         return -101;
     }
-    s_terminal_open = true;
+    mon_session()->terminal_file_open = true;
     mon_log(MON_LOG_INFO, "MON OPEN: '%s' is the own terminal, file number 1", name);
     return 1;
 }
@@ -905,7 +901,7 @@ void mon_end_program(MonContext* ctx, const char* reason) {
 }
 
 void mon_file_table_close_terminal(void) {
-    s_terminal_open = false;
+    mon_session()->terminal_file_open = false;
 }
 
 bool mon_name_is_terminal(const char* name) {
@@ -995,7 +991,7 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
 
         /* Generate unique scratch filename */
         snprintf(scratch_name, sizeof(scratch_name), "(SCRATCH)SCRATCH-%05d",
-                 g_scratch_counter++);
+                 mon_session()->scratch_counter++);
         effective_filename = scratch_name;
 
         mon_log(MON_LOG_INFO, "MON OPEN: Generating scratch file '%s:%s' for '%s'",
@@ -1012,7 +1008,7 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         }
 
         int requested_slot = requested_file_no - FILE_NUMBER_MIN;
-        if (open_files[requested_slot].in_use) {
+        if (mon_session()->open_files[requested_slot].in_use) {
             mon_log(MON_LOG_WARN, "MON OPEN: Requested file number %d already in use",
                     requested_file_no);
             return -54;  /* Error 54: File already open */
@@ -1021,7 +1017,7 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
     } else {
         /* Find a free slot */
         for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-            if (!open_files[i].in_use) {
+            if (!mon_session()->open_files[i].in_use) {
                 free_slot = i;
                 break;
             }
@@ -1033,7 +1029,7 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         return -55;  /* Error 55: No free file slots */
     }
 
-    OpenFileEntry* entry = &open_files[free_slot];
+    OpenFileEntry* entry = &mon_session()->open_files[free_slot];
     int file_number = FILE_NUMBER_MIN + free_slot;
 
     /* Parse SINTRAN name to extract user, name, and extension */
@@ -1376,24 +1372,24 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         if (_fullpath(nfull, host_path, sizeof(nfull))) {
             for (int i = 0; i < FILE_TABLE_SIZE; i++) {
                 char ofull[_MAX_PATH];
-                if (!open_files[i].in_use || !open_files[i].host_file) continue;
-                if (!_fullpath(ofull, open_files[i].host_path, sizeof(ofull))) continue;
+                if (!mon_session()->open_files[i].in_use || !mon_session()->open_files[i].host_file) continue;
+                if (!_fullpath(ofull, mon_session()->open_files[i].host_path, sizeof(ofull))) continue;
                 if (_stricmp(ofull, nfull) == 0) {
 #else
         struct stat nst;
         if (fstat(fileno(fp), &nst) == 0) {
             for (int i = 0; i < FILE_TABLE_SIZE; i++) {
                 struct stat ost;
-                if (!open_files[i].in_use || !open_files[i].host_file) continue;
-                if (fstat(fileno(open_files[i].host_file), &ost) != 0) continue;
+                if (!mon_session()->open_files[i].in_use || !mon_session()->open_files[i].host_file) continue;
+                if (fstat(fileno(mon_session()->open_files[i].host_file), &ost) != 0) continue;
                 if (ost.st_dev == nst.st_dev && ost.st_ino == nst.st_ino) {
 #endif
-                    int again = open_again_answer(open_files[i].access_mode,
-                                                  (open_files[i].object_entry.header & HEADER_WRITE_OPEN) != 0,
+                    int again = open_again_answer(mon_session()->open_files[i].access_mode,
+                                                  (mon_session()->open_files[i].object_entry.header & HEADER_WRITE_OPEN) != 0,
                                                   access_mode);
                     if (again == 0) continue;  /* read, then read: opened again */
                     mon_log(MON_LOG_WARN, "MON OPEN: '%s' is open as file %d (access %d), new access %d -> %d",
-                            host_path, FILE_NUMBER_MIN + i, open_files[i].access_mode, access_mode, again);
+                            host_path, FILE_NUMBER_MIN + i, mon_session()->open_files[i].access_mode, access_mode, again);
                     fclose(fp);
                     return again;
                 }
@@ -1462,7 +1458,7 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
     /* A new file (made by this open, or empty when opened for writing): its parity flag is
      * decided when it is closed (close_host_file). */
     entry->parity_decide_at_close = allows_write && !is_scratch && !parity_flag && file_size == 0;
-    entry->open_gen = g_file_gen;  /* owned by the program running at this depth */
+    entry->open_gen = mon_session()->file_generation;  /* owned by the program running at this depth */
     strncpy(entry->host_path, host_path, sizeof(entry->host_path) - 1);
 
     /* Initialize ObjectEntry - use parsed name if available. An abbreviated name that was
@@ -1578,7 +1574,7 @@ int mon_file_close(int file_number) {
     }
 
     int index = file_number - FILE_NUMBER_MIN;
-    OpenFileEntry* entry = &open_files[index];
+    OpenFileEntry* entry = &mon_session()->open_files[index];
 
     if (!entry->in_use) {
         mon_log(MON_LOG_WARN, "MON CLOSE: File number %d not open", file_number);
@@ -1761,39 +1757,38 @@ void object_entry_init_file(ObjectEntry* entry, const char* name, const char* ty
  * ============================================================ */
 
 void mon_file_table_set_console(ConsoleIO* console) {
-    if (console != console_io) mon_console_read_wait_clear();
-    console_io = console;
+    if (console != mon_session()->console) mon_console_read_wait_clear();
+    mon_session()->console = console;
 }
 
 ConsoleIO* mon_file_table_get_console(void) {
-    return console_io;
+    return mon_session()->console;
 }
 
 /* Set by mon_console_line_waiting when the bytes waiting are not a whole line yet: the next
  * wait is for a byte not seen, not for any byte. */
-static int g_console_wait_new = 0;
 
 int mon_console_wait_for_input(void) {
-    if (g_console_wait_new) {
-        g_console_wait_new = 0;
-        if (console_io && console_io->wait_for_new_input) {
-            return console_io->wait_for_new_input(console_io->context);
+    if (mon_session()->console_wait_new) {
+        mon_session()->console_wait_new = 0;
+        if (mon_session()->console && mon_session()->console->wait_for_new_input) {
+            return mon_session()->console->wait_for_new_input(mon_session()->console->context);
         }
     }
-    if (console_io && console_io->wait_for_input) {
-        return console_io->wait_for_input(console_io->context);
+    if (mon_session()->console && mon_session()->console->wait_for_input) {
+        return mon_session()->console->wait_for_input(mon_session()->console->context);
     }
     return 0;  /* Headless/scripted console cannot block; host decides */
 }
 
 int mon_console_poll_user_break(void) {
-    if (!console_io || !console_io->peek_char) return 0;
-    int c = console_io->peek_char(console_io->context);
+    if (!mon_session()->console || !mon_session()->console->peek_char) return 0;
+    int c = mon_session()->console->peek_char(mon_session()->console->context);
     if (c < 0) return 0;
     /* The interactive user terminal is SINTRAN logical device 1; escape enable/
      * disable (71B DESCF / 72B EESCF) is tracked per device on that number. */
     if (mon_is_escape_break(1, (uint8_t)c)) {
-        if (console_io->read_char) console_io->read_char(console_io->context);  /* consume ESC */
+        if (mon_session()->console->read_char) mon_session()->console->read_char(mon_session()->console->context);  /* consume ESC */
         return 1;
     }
     return 0;  /* not a break (or escape disabled) - leave the byte for the program */
@@ -1898,8 +1893,8 @@ static ConsoleIO g_queued_console_io = {
 
 int mon_console_count_input(size_t* in_buffer, size_t* until_break) {
     static uint8_t seen[MON_CONSOLE_PEEK_MAX];
-    if (!console_io || !console_io->peek_waiting) return 0;
-    size_t n = console_io->peek_waiting(console_io->context, seen, sizeof seen);
+    if (!mon_session()->console || !mon_session()->console->peek_waiting) return 0;
+    size_t n = mon_session()->console->peek_waiting(mon_session()->console->context, seen, sizeof seen);
     if (n > sizeof seen) return 0;          /* more than can be looked at: not counted */
     size_t brk = 0;
     MonTermFlags f = mon_terminal_flags_get(1u);   /* a copy: the bytes stay unread */
@@ -1917,8 +1912,8 @@ int mon_console_count_input(size_t* in_buffer, size_t* until_break) {
  * does not count and the BRK1 rule (ctrl-O and the others make the next byte break) is kept. */
 int mon_console_line_waiting(size_t want) {
     static uint8_t seen[MON_CONSOLE_PEEK_MAX];
-    if (!console_io || !console_io->peek_waiting) return -1;
-    size_t n = console_io->peek_waiting(console_io->context, seen, sizeof seen);
+    if (!mon_session()->console || !mon_session()->console->peek_waiting) return -1;
+    size_t n = mon_session()->console->peek_waiting(mon_session()->console->context, seen, sizeof seen);
     if (n > sizeof seen) n = sizeof seen;   /* more than can be looked at: the first ones */
     MonTermFlags f = mon_terminal_flags_get(1u);   /* a copy: the bytes stay unread */
     size_t kept = 0;
@@ -1928,7 +1923,7 @@ int mon_console_line_waiting(size_t want) {
         kept++;
         if (tc.brk || (want > 0 && kept >= want)) return 1;
     }
-    g_console_wait_new = 1;
+    mon_session()->console_wait_new = 1;
     return 0;
 }
 
@@ -1937,13 +1932,13 @@ int mon_console_line_waiting(size_t want) {
  * (50B with X 0 reads the file name that way, nd-lang probe MONQY). */
 int mon_console_cr_waiting(void) {
     static uint8_t seen[MON_CONSOLE_PEEK_MAX];
-    if (!console_io || !console_io->peek_waiting) return -1;
-    size_t n = console_io->peek_waiting(console_io->context, seen, sizeof seen);
+    if (!mon_session()->console || !mon_session()->console->peek_waiting) return -1;
+    size_t n = mon_session()->console->peek_waiting(mon_session()->console->context, seen, sizeof seen);
     if (n > sizeof seen) n = sizeof seen;
     for (size_t i = 0; i < n; i++) {
         if ((seen[i] & 0x7Fu) == 015u) return 1;
     }
-    g_console_wait_new = 1;
+    mon_session()->console_wait_new = 1;
     return 0;
 }
 
@@ -1977,8 +1972,8 @@ void mon_queue_console_input(const char* input) {
     }
 
     /* Install queued console if not already set */
-    if (console_io != &g_queued_console_io) {
-        console_io = &g_queued_console_io;
+    if (mon_session()->console != &g_queued_console_io) {
+        mon_session()->console = &g_queued_console_io;
     }
 }
 
@@ -2157,24 +2152,19 @@ static void stdio_setup_terminal(void) {
  * reading it from the operating system, so every byte read early - by peek_char
  * (the async ESCAPE poll) or by peek_waiting (313B, 66B) - is kept here, AFTER the
  * LF->CR translation, and read_char returns these first, oldest first.
- * STDIO_AHEAD_MAX bounds how many bytes 313B and 66B can see waiting; how big
+ * MON_STDIO_AHEAD_MAX bounds how many bytes 313B and 66B can see waiting; how big
  * SINTRAN III's own terminal input buffer is was not measured (BUGS.md M7). */
-#define STDIO_AHEAD_MAX 4096u
-static unsigned char g_stdio_ahead[STDIO_AHEAD_MAX];
-static size_t g_stdio_ahead_head = 0;    /* index of the oldest byte */
-static size_t g_stdio_ahead_count = 0;   /* bytes held */
-static bool g_stdio_eof = false;         /* a read gave the end of the input */
 
 static void stdio_ahead_push(unsigned char c) {
-    g_stdio_ahead[(g_stdio_ahead_head + g_stdio_ahead_count) % STDIO_AHEAD_MAX] = c;
-    g_stdio_ahead_count++;
+    mon_session()->stdio_ahead[(mon_session()->stdio_ahead_head + mon_session()->stdio_ahead_count) % MON_STDIO_AHEAD_MAX] = c;
+    mon_session()->stdio_ahead_count++;
 }
 
 static int stdio_ahead_pop(void) {
-    if (g_stdio_ahead_count == 0) return -1;
-    int c = g_stdio_ahead[g_stdio_ahead_head];
-    g_stdio_ahead_head = (g_stdio_ahead_head + 1) % STDIO_AHEAD_MAX;
-    g_stdio_ahead_count--;
+    if (mon_session()->stdio_ahead_count == 0) return -1;
+    int c = mon_session()->stdio_ahead[mon_session()->stdio_ahead_head];
+    mon_session()->stdio_ahead_head = (mon_session()->stdio_ahead_head + 1) % MON_STDIO_AHEAD_MAX;
+    mon_session()->stdio_ahead_count--;
     return c;
 }
 
@@ -2246,12 +2236,12 @@ static bool stdio_os_ready(void) {
 
 /* Read one byte the operating system has now into the read-ahead buffer. Returns 1
  * when a byte was added, 0 when none is there now, the buffer is full, or the input
- * has ended (g_stdio_eof is then set). Never waits. */
+ * has ended (mon_session()->stdio_eof is then set). Never waits. */
 static int stdio_read_ahead_one(void) {
-    if (g_stdio_eof || g_stdio_ahead_count >= STDIO_AHEAD_MAX) return 0;
+    if (mon_session()->stdio_eof || mon_session()->stdio_ahead_count >= MON_STDIO_AHEAD_MAX) return 0;
     if (!stdio_os_ready()) return 0;
     unsigned char ch;
-    if (tty_read(TTY_IN_FD, &ch, 1) != 1) { g_stdio_eof = true; return 0; }
+    if (tty_read(TTY_IN_FD, &ch, 1) != 1) { mon_session()->stdio_eof = true; return 0; }
     if (ch == '\n') ch = '\r';   /* the translation read_char applies */
     stdio_ahead_push(ch);
     return 1;
@@ -2259,8 +2249,8 @@ static int stdio_read_ahead_one(void) {
 
 static bool stdio_char_available(void* ctx) {
     (void)ctx;
-    if (g_stdio_ahead_count > 0) return true;
-    if (g_stdio_eof) return true;   /* a read does not wait: it gives EOF */
+    if (mon_session()->stdio_ahead_count > 0) return true;
+    if (mon_session()->stdio_eof) return true;   /* a read does not wait: it gives EOF */
     return stdio_os_ready();
 }
 
@@ -2270,12 +2260,12 @@ static bool stdio_char_available(void* ctx) {
 static size_t stdio_peek_waiting(void* ctx, uint8_t* out, size_t max) {
     (void)ctx;
     while (stdio_read_ahead_one()) { }
-    size_t pos = g_stdio_ahead_head;
-    for (size_t i = 0; i < g_stdio_ahead_count && i < max; i++) {
-        out[i] = g_stdio_ahead[pos];
-        pos = (pos + 1) % STDIO_AHEAD_MAX;
+    size_t pos = mon_session()->stdio_ahead_head;
+    for (size_t i = 0; i < mon_session()->stdio_ahead_count && i < max; i++) {
+        out[i] = mon_session()->stdio_ahead[pos];
+        pos = (pos + 1) % MON_STDIO_AHEAD_MAX;
     }
-    return g_stdio_ahead_count;
+    return mon_session()->stdio_ahead_count;
 }
 
 static int stdio_wait_os_byte(void);
@@ -2284,7 +2274,7 @@ static int stdio_wait_for_input(void* ctx) {
     (void)ctx;
     /* Block until stdin has data (real interactive terminal wait). A NULL
      * timeout makes select() wait indefinitely. Returns 0 on error/EOF. */
-    if (g_stdio_ahead_count > 0) return 1;   /* already hold a byte read early */
+    if (mon_session()->stdio_ahead_count > 0) return 1;   /* already hold a byte read early */
     return stdio_wait_os_byte();
 }
 
@@ -2292,14 +2282,14 @@ static int stdio_wait_for_input(void* ctx) {
  * seen, so wait for the operating system to give one more. */
 static int stdio_wait_for_new_input(void* ctx) {
     (void)ctx;
-    if (g_stdio_ahead_count >= STDIO_AHEAD_MAX) return 1;   /* nothing more fits: read them */
+    if (mon_session()->stdio_ahead_count >= MON_STDIO_AHEAD_MAX) return 1;   /* nothing more fits: read them */
     return stdio_wait_os_byte();
 }
 
 /* Wait for one byte from the operating system and keep it in the read-ahead buffer.
  * Returns 1 when a byte came, 0 at the end of the input or on an error. */
 static int stdio_wait_os_byte(void) {
-    if (g_stdio_eof) return 0;
+    if (mon_session()->stdio_eof) return 0;
 #ifndef _WIN32
     fd_set fds;
     FD_ZERO(&fds);
@@ -2319,7 +2309,7 @@ static int stdio_wait_os_byte(void) {
      * pushback (LF->CR translated, matching stdio_read_char) so it is not lost. */
     unsigned char ch;
     int n = (int)tty_read(TTY_IN_FD, &ch, 1);
-    if (n <= 0) { g_stdio_eof = true; return 0; }   /* EOF or error - stop the run */
+    if (n <= 0) { mon_session()->stdio_eof = true; return 0; }   /* EOF or error - stop the run */
     if (ch == '\n') ch = '\r';
     stdio_ahead_push(ch);
     return 1;
@@ -2329,8 +2319,8 @@ static int stdio_read_char(void* ctx) {
     (void)ctx;
     /* Bytes read early (the ESCAPE poll, 313B, 66B) come first, already
      * translated, so no double LF->CR translation. */
-    if (g_stdio_ahead_count > 0) return stdio_ahead_pop();
-    if (g_stdio_eof) return EOF;
+    if (mon_session()->stdio_ahead_count > 0) return stdio_ahead_pop();
+    if (mon_session()->stdio_eof) return EOF;
     unsigned char ch;
     if (tty_read(TTY_IN_FD, &ch, 1) == 1) {
         /* Translate Unix LF (Enter key) to CR for SINTRAN */
@@ -2339,14 +2329,14 @@ static int stdio_read_char(void* ctx) {
         }
         return ch;
     }
-    g_stdio_eof = true;
+    mon_session()->stdio_eof = true;
     return EOF;
 }
 
 static int stdio_peek_char(void* ctx) {
     (void)ctx;
-    if (g_stdio_ahead_count == 0 && !stdio_read_ahead_one()) return -1;
-    return g_stdio_ahead[g_stdio_ahead_head];
+    if (mon_session()->stdio_ahead_count == 0 && !stdio_read_ahead_one()) return -1;
+    return mon_session()->stdio_ahead[mon_session()->stdio_ahead_head];
 }
 
 static void stdio_write_char(void* ctx, int ch) {
@@ -2385,10 +2375,10 @@ static void stdio_discard_typeahead(void* ctx) {
     (void)ctx;
     if (!tty_isatty(TTY_IN_FD)) return;
     do {
-        g_stdio_ahead_head = 0;
-        g_stdio_ahead_count = 0;
+        mon_session()->stdio_ahead_head = 0;
+        mon_session()->stdio_ahead_count = 0;
     } while (stdio_read_ahead_one());   /* drop each key that is there now */
-    g_stdio_ahead_count = 0;
+    mon_session()->stdio_ahead_count = 0;
 }
 
 static ConsoleIO g_stdio_console = {
@@ -2425,14 +2415,14 @@ int mon_console_take_pushback(void) {
      * reads its next command line straight from stdin (readline/fgets) starts
      * one byte late. That is exactly how @CPU-STAT followed by FILES executed
      * "ILES": CPU-STAT issues no input call at all, so the F sat here. */
-    if (console_io != &g_stdio_console) return -1;
+    if (mon_session()->console != &g_stdio_console) return -1;
     return stdio_ahead_pop();
 }
 
 size_t mon_console_take_readahead(char* out, size_t max) {
     size_t n = 0;
-    if (console_io != &g_stdio_console) return 0;
-    while (n < max && g_stdio_ahead_count > 0) out[n++] = (char)stdio_ahead_pop();
+    if (mon_session()->console != &g_stdio_console) return 0;
+    while (n < max && mon_session()->stdio_ahead_count > 0) out[n++] = (char)stdio_ahead_pop();
     return n;
 }
 
@@ -2472,18 +2462,16 @@ void mon_build_host_path(const char* filename, char* host_path, size_t max_len) 
  * from multiple threads.
  * ============================================================ */
 
-static char g_command_buffer[256];
-static int g_command_buffer_pos = 0;
 
 const char* mon_get_command_buffer(void) {
-    return g_command_buffer;
+    return mon_session()->command_buffer;
 }
 
 int mon_read_command_buffer_char(void) {
-    int len = (int)strlen(g_command_buffer);
+    int len = (int)strlen(mon_session()->command_buffer);
 
-    if (g_command_buffer_pos < len) {
-        return (unsigned char)g_command_buffer[g_command_buffer_pos++];
+    if (mon_session()->command_buffer_pos < len) {
+        return (unsigned char)mon_session()->command_buffer[mon_session()->command_buffer_pos++];
     }
 
     /* Device 0 = the SINTRAN command buffer = the INVOCATION command line, which
@@ -2501,30 +2489,30 @@ int mon_read_command_buffer_char(void) {
      * again. The end-of-line (-1) is only reached if a program reads PAST the CR,
      * which the linker does not; what a real device-0 read returns after the CR is
      * unproven (the caller treats -1 as "suspend"). */
-    if (g_command_buffer_pos == len && (len == 0 || g_command_buffer[len - 1] != '\r')) {
-        g_command_buffer_pos++;   /* consume the synthetic terminating CR */
+    if (mon_session()->command_buffer_pos == len && (len == 0 || mon_session()->command_buffer[len - 1] != '\r')) {
+        mon_session()->command_buffer_pos++;   /* consume the synthetic terminating CR */
         return '\r';
     }
     return -1;  /* end of line (CR already delivered) */
 }
 
 void mon_end_command_buffer(void) {
-    g_command_buffer[0] = '\0';
-    g_command_buffer_pos = 1;   /* past the CR: mon_read_command_buffer_char gives -1 */
+    mon_session()->command_buffer[0] = '\0';
+    mon_session()->command_buffer_pos = 1;   /* past the CR: mon_read_command_buffer_char gives -1 */
 }
 
 void mon_reset_command_buffer_pos(void) {
-    g_command_buffer_pos = 0;
+    mon_session()->command_buffer_pos = 0;
 }
 
 void mon_set_command_buffer(const char* command) {
     if (command) {
-        strncpy(g_command_buffer, command, sizeof(g_command_buffer) - 1);
-        g_command_buffer[sizeof(g_command_buffer) - 1] = '\0';
+        strncpy(mon_session()->command_buffer, command, sizeof(mon_session()->command_buffer) - 1);
+        mon_session()->command_buffer[sizeof(mon_session()->command_buffer) - 1] = '\0';
     } else {
-        g_command_buffer[0] = '\0';
+        mon_session()->command_buffer[0] = '\0';
     }
-    g_command_buffer_pos = 0;
+    mon_session()->command_buffer_pos = 0;
 }
 
 /* ============================================================
@@ -2687,25 +2675,25 @@ bool mon_is_scratch_file(int file_number) {
         return false;
     }
     int index = file_number - FILE_NUMBER_MIN;
-    return open_files[index].in_use && open_files[index].is_scratch;
+    return mon_session()->open_files[index].in_use && mon_session()->open_files[index].is_scratch;
 }
 
 void mon_close_all_scratch_files(void) {
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-        if (open_files[i].in_use && open_files[i].is_scratch) {
+        if (mon_session()->open_files[i].in_use && mon_session()->open_files[i].is_scratch) {
             int file_number = FILE_NUMBER_MIN + i;
             char path_copy[256];
-            strncpy(path_copy, open_files[i].host_path, sizeof(path_copy) - 1);
+            strncpy(path_copy, mon_session()->open_files[i].host_path, sizeof(path_copy) - 1);
             path_copy[sizeof(path_copy) - 1] = '\0';
 
             /* Close the file handle */
-            if (open_files[i].host_file) {
-                fclose(open_files[i].host_file);
-                open_files[i].host_file = NULL;
+            if (mon_session()->open_files[i].host_file) {
+                fclose(mon_session()->open_files[i].host_file);
+                mon_session()->open_files[i].host_file = NULL;
             }
 
             /* Clear entry */
-            memset(&open_files[i], 0, sizeof(OpenFileEntry));
+            memset(&mon_session()->open_files[i], 0, sizeof(OpenFileEntry));
 
             /* Delete the file (unless persistence is requested - see mon_close_file) */
             if (path_copy[0] != '\0') {
@@ -2752,7 +2740,7 @@ static int parity_unflag_open_file(OpenFileEntry* entry) {
     mon_log(MON_LOG_INFO, "MON WRITE: '%s' got a byte with odd parity: parity put back into the"
             " file, " MON_XAT_PARITY_KEY " cleared", entry->host_path);
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-        OpenFileEntry* o = &open_files[i];
+        OpenFileEntry* o = &mon_session()->open_files[i];
         if (!o->in_use || !o->host_file || strcmp(o->host_path, entry->host_path) != 0) continue;
         o->parity_flag = false;
         if (o != entry) {

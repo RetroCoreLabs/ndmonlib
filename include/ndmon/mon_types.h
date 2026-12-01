@@ -59,7 +59,13 @@ typedef enum {
 
 #define MON_MAX_ARGS 256
 
+struct MonSession;
+
 typedef struct MonContext {
+    /* The session (connected user) the call is made for; NULL: the console session.
+     * mon_dispatch and mon_nd100_dispatch serve it for the length of the call (mon_session.h). */
+    struct MonSession* session;
+
     /* CPU and machine pointers (opaque to libmon) */
     void* cpu;
     void* machine;

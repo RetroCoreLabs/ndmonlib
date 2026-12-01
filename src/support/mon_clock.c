@@ -3,6 +3,7 @@
  * See mon_clock.h for the contract.
  */
 #include "mon_clock.h"
+#include "mon_session.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -11,41 +12,37 @@
 #include <windows.h>
 #endif
 
-static int      g_deterministic = 0;
-static time_t   g_fixed_epoch = MON_CLOCK_PINNED_EPOCH_DEFAULT;
 
 /* TUSED session baseline (real-clock mode only). */
-static int             g_session_initialized = 0;
-static struct timespec g_session_start;
 
 static void ensure_session(void) {
-    if (!g_session_initialized) {
-        clock_gettime(CLOCK_MONOTONIC, &g_session_start);
-        g_session_initialized = 1;
+    if (!mon_session()->clock_started) {
+        clock_gettime(CLOCK_MONOTONIC, &mon_session()->clock_start);
+        mon_session()->clock_started = 1;
     }
 }
 
 void mon_clock_set_deterministic(time_t fixed_epoch_utc) {
-    g_deterministic = 1;
-    g_fixed_epoch = fixed_epoch_utc;
+    mon_system()->clock_pinned = 1;
+    mon_system()->clock_pinned_epoch = fixed_epoch_utc;
 }
 
 void mon_clock_clear_deterministic(void) {
-    g_deterministic = 0;
+    mon_system()->clock_pinned = 0;
 }
 
 bool mon_clock_is_deterministic(void) {
-    return g_deterministic != 0;
+    return mon_system()->clock_pinned != 0;
 }
 
 time_t mon_clock_now(void) {
-    return g_deterministic ? g_fixed_epoch : time(NULL);
+    return mon_system()->clock_pinned ? mon_system()->clock_pinned_epoch : time(NULL);
 }
 
 time_t mon_clock_now_units(uint32_t* units) {
-    if (g_deterministic) {
+    if (mon_system()->clock_pinned) {
         if (units) *units = 0u;
-        return g_fixed_epoch;
+        return mon_system()->clock_pinned_epoch;
     }
     struct timespec now;
     clock_gettime(CLOCK_REALTIME, &now);
@@ -56,7 +53,7 @@ time_t mon_clock_now_units(uint32_t* units) {
 /* The host's calendar fields for t, as they are: UTC when the clock is pinned, else local. */
 static struct tm* breakdown_host(time_t t, struct tm* out) {
     if (!out) return NULL;
-    if (g_deterministic) {
+    if (mon_system()->clock_pinned) {
         /* UTC, so the fields match the agreed UTC instant regardless of the
          * host timezone. */
 #ifdef _WIN32
@@ -118,14 +115,14 @@ struct tm* mon_clock_breakdown(time_t t, struct tm* out) {
 }
 
 uint32_t mon_clock_tused_basic_units(void) {
-    if (g_deterministic) {
+    if (mon_system()->clock_pinned) {
         return 0u;  /* No elapsed CPU time in reproducible runs. */
     }
     ensure_session();
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
-    int64_t elapsed_ns = (int64_t)(now.tv_sec - g_session_start.tv_sec) * 1000000000LL
-                       + (int64_t)(now.tv_nsec - g_session_start.tv_nsec);
+    int64_t elapsed_ns = (int64_t)(now.tv_sec - mon_session()->clock_start.tv_sec) * 1000000000LL
+                       + (int64_t)(now.tv_nsec - mon_session()->clock_start.tv_nsec);
     int64_t basic_units = elapsed_ns / 20000000LL;  /* 20 ms per unit */
     if (basic_units < 0) basic_units = 0;
     if (basic_units > 0xFFFFFFFFLL) basic_units = 0xFFFFFFFFLL;
@@ -141,21 +138,19 @@ uint32_t mon_clock_tused_basic_units(void) {
  * under SINTRAN III VSX/500 L (nd-lang probe MC29): 2916 about a minute after the boot,
  * then 3017 after a TimeOut (267B) of 2 seconds: 50 units a second. 0 in deterministic
  * runs, like the time used above. */
-static struct timespec g_system_start;
-static int g_system_started = 0;
 
 uint32_t mon_clock_system_basic_units(void) {
-    if (g_deterministic) {
+    if (mon_system()->clock_pinned) {
         return 0u;
     }
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
-    if (!g_system_started) {   /* a host that never called mon_init: its first use */
-        g_system_start = now;
-        g_system_started = 1;
+    if (!mon_system()->system_started) {   /* a host that never called mon_init: its first use */
+        mon_system()->system_start = now;
+        mon_system()->system_started = 1;
     }
-    int64_t elapsed_ns = (int64_t)(now.tv_sec - g_system_start.tv_sec) * 1000000000LL
-                       + (int64_t)(now.tv_nsec - g_system_start.tv_nsec);
+    int64_t elapsed_ns = (int64_t)(now.tv_sec - mon_system()->system_start.tv_sec) * 1000000000LL
+                       + (int64_t)(now.tv_nsec - mon_system()->system_start.tv_nsec);
     int64_t basic_units = elapsed_ns / 20000000LL;  /* 20 ms per unit */
     if (basic_units < 0) basic_units = 0;
     if (basic_units > 0xFFFFFFFFLL) basic_units = 0xFFFFFFFFLL;
@@ -163,8 +158,8 @@ uint32_t mon_clock_system_basic_units(void) {
 }
 
 void mon_clock_system_start(void) {
-    clock_gettime(CLOCK_MONOTONIC, &g_system_start);
-    g_system_started = 1;
+    clock_gettime(CLOCK_MONOTONIC, &mon_system()->system_start);
+    mon_system()->system_started = 1;
 }
 
 int mon_clock_hold(int32_t count, int32_t unit) {
@@ -189,6 +184,6 @@ int mon_clock_hold(int32_t count, int32_t unit) {
 }
 
 void mon_clock_reset_session(void) {
-    clock_gettime(CLOCK_MONOTONIC, &g_session_start);
-    g_session_initialized = 1;
+    clock_gettime(CLOCK_MONOTONIC, &mon_session()->clock_start);
+    mon_session()->clock_started = 1;
 }

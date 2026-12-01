@@ -1645,7 +1645,7 @@ void mon_register_all_handlers(void) {
         "Reads an RT description. The RT description contains various information about an RT program. You sp",  /* Description */
         "[I] RTProgram (INTEGER): RT description address. Use 0 for the calling RT program.\\n[O] RTDescriptor (ARRAY): A 52 byte buffer receiving RT description.\\n[O] NoOfConnDev (INTEGER): Number of devices connected to the RT program through StartOnInterrupt. Returns -1 on invalid RT description address.",  /* Parameter details */
         mon_27B_GetRTDescr,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 form runs, the work part stops by name (no SINTRAN state for the words) */
         3             /* Param count */
     );
     mon_register_ex(

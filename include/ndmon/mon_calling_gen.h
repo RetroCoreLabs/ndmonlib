@@ -956,6 +956,118 @@ static inline MonResult mon_nd100_25B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 27B GetRTDescr (metadata/calls/27B_GetRTDescr.yaml) ----------------------------------------------- */
+typedef struct MonArgs_27B {
+    uint32_t RTProgram;
+    uint32_t NoOfConnDev;
+} MonArgs_27B;
+MonResult mon_work_27B_GetRTDescr(MonContext *ctx, MonArgs_27B *a);
+
+static inline int mon_fetch_nd100_27B(MonNd100 *c, MonArgs_27B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->RTProgram = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    return 0;
+}
+static inline void mon_return_nd100_27B(MonContext *ctx, MonNd100 *c, const MonArgs_27B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)a->NoOfConnDev;  /* NoOfConnDev */
+    }
+}
+static inline MonResult mon_nd100_27B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_27B a;
+    a.RTProgram = 0;
+    a.NoOfConnDev = 0;
+    const int e = mon_fetch_nd100_27B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_27B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_27B_GetRTDescr(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_27B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 30B GetOwnRTAddress (metadata/calls/30B_GetOwnRTAddress.yaml) ------------------------------------------ */
+typedef struct MonArgs_30B {
+    uint32_t RTDescrAddress;
+    uint32_t RegD;
+    uint32_t RegT;
+    uint32_t RegX;
+} MonArgs_30B;
+MonResult mon_work_30B_GetOwnRTAddress(MonContext *ctx, MonArgs_30B *a);
+
+static inline int mon_fetch_nd100_30B(MonNd100 *c, MonArgs_30B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_30B(MonContext *ctx, MonNd100 *c, const MonArgs_30B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)a->RTDescrAddress;  /* RTDescrAddress */
+        c->d = (uint16_t)a->RegD;  /* RegD */
+        c->t = (uint16_t)a->RegT;  /* RegT */
+        c->x = (uint16_t)a->RegX;  /* RegX */
+    }
+}
+static inline MonResult mon_nd100_30B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_30B a;
+    a.RTDescrAddress = 0;
+    a.RegD = 0;
+    a.RegT = 0;
+    a.RegX = 0;
+    const int e = mon_fetch_nd100_30B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_30B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_30B_GetOwnRTAddress(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_30B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_30B(MonContext *ctx, MonArgs_30B *a)
+{
+    (void)ctx; (void)a;
+    return 0;
+}
+static inline void mon_return_nd500_30B(MonContext *ctx, const MonArgs_30B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 0u) ctx->write_word(ctx->cpu, ctx->arg_addresses[0], a->RTDescrAddress);
+    if (r == MON_SUCCESS && ctx->set_i1) ctx->set_i1(ctx->cpu, a->RTDescrAddress);
+}
+static inline MonResult mon_nd500_30B(MonContext *ctx)
+{
+    MonArgs_30B a;
+    a.RTDescrAddress = 0;
+    a.RegD = 0;
+    a.RegT = 0;
+    a.RegX = 0;
+    const int e = mon_fetch_nd500_30B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_30B_GetOwnRTAddress(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_30B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 32B OutMessage (metadata/calls/32B_OutMessage.yaml) ----------------------------------------------- */
 typedef struct MonArgs_32B {
     uint8_t  Message[512];

@@ -5,6 +5,7 @@
  */
 
 #include "mon.h"
+#include "mon_session.h"
 #include "mon_file_table.h"
 #include "mon_config.h"
 #include "mon_clock.h"
@@ -159,10 +160,7 @@ void mon_register_ex(
  * MON CALL DISPATCH
  * ========================================================================= */
 
-MonResult mon_dispatch(MonContext* ctx) {
-    if (!ctx) {
-        return MON_ERROR;
-    }
+static MonResult dispatch_call(MonContext* ctx) {
 
     /* Lookup handler */
     MonRegistryEntry* entry = NULL;
@@ -275,6 +273,17 @@ MonResult mon_dispatch(MonContext* ctx) {
     mon_log_exit(ctx, entry->name, result);
 
     return result;
+}
+
+/* The session ctx->session is served for the length of the call (mon_session.h). */
+MonResult mon_dispatch(MonContext* ctx) {
+    if (!ctx) {
+        return MON_ERROR;
+    }
+    MonSession* before = mon_session_serve(ctx->session);
+    MonResult r = dispatch_call(ctx);
+    (void)mon_session_serve(before);
+    return r;
 }
 
 /* =========================================================================

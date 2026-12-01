@@ -16,6 +16,7 @@
 #include "ndmon/mon_command.h"
 #include "unit/test_utils.h"
 #include "mon.h"
+#include "mon_session.h"
 #include "mon_config.h"
 #include "mon_errors.h"
 #include "mon_path.h"
@@ -4216,10 +4217,94 @@ static void test_in8andflag_310B_waits_for_line(void) {
     mon_clear_console_queue();
 }
 
+
+/* The session record (mon_session.h): the open files and the user belong to one session. A file
+ * opened in the console session is not open in a second session, and is open again when the
+ * console session is served again. */
+static void test_session_holds_files_and_user(void) {
+    printf("Test: open files and the user are per session\n");
+    make_file("SESSTEST.DATA", 10);
+    int fno = mon_file_open("SESSTEST", "DATA", 1);
+    check(fno >= 0, "the file opens in the console session");
+    static MonSession other;
+    mon_session_init(&other);
+    MonSession* before = mon_session_serve(&other);
+    check(fno < 0 || !mon_file_table_get(fno) || !mon_file_table_get(fno)->in_use,
+          "the file is not open in the other session");
+    check(strcmp(mon_config_get_current_user(), "GUEST") == 0,
+          "the other session has nobody logged in (GUEST)");
+    (void)mon_session_serve(before);
+    check(fno >= 0 && mon_file_table_get(fno) && mon_file_table_get(fno)->in_use,
+          "the file is open again in the console session");
+    check(strcmp(mon_config_get_current_user(), "TESTUSER") == 0, "the console user is back");
+    if (fno >= 0) (void)mon_file_close(fno);
+}
+
+/* 30B from an ND-100 program on terminal 1 (nd-lang probe MONRB, lane 2): A 023337B, the RT
+ * description of BAK01 (L07 SYMBOL-2-LIST), and D T X 0. */
+static void test_getownrtaddress_30B_nd100(void) {
+    printf("Test: 30B from an ND-100 program gives BAK01 023337B\n");
+    MonContext ctx;
+    MonNd100 c;
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.a = 0; c.d = 01111; c.t = 02222; c.x = 03333;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 030;
+    MonResult r = mon_nd100_dispatch(&ctx, &c);
+    check(r == MON_SUCCESS && !ctx.halt_requested, "the call is carried out");
+    check(c.a == 023337u, "A is 023337B");
+    check(c.d == 0 && c.t == 0 && c.x == 0, "D T X are 0");
+    check(c.skip == 0, "back at P+1");
+}
+
+/* 30B from an ND-500 program on terminal 1 (nd-lang probe G30R, lane 2): normal return,
+ * RTDescrAddress 023337B. */
+static void test_getownrtaddress_30B_nd500(void) {
+    printf("Test: 30B from an ND-500 program gives BAK01 023337B\n");
+    MonContext ctx;
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    ctx.set_i1 = mock_set_i1;
+    last_i1 = 0xF8000072u;
+    mock_write_word(NULL, 0x300, 0x5555u);
+    ctx.arg_count = 1;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.mon_number = 030;
+    MonResult r = mon_dispatch(&ctx);
+    check(r == MON_SUCCESS && ctx.error_flag == 0 && !ctx.halt_requested, "normal return");
+    check(mock_read_word(NULL, 0x300) == 023337u, "RTDescrAddress is 023337B");
+    check(mock_read_word(NULL, 0xF8001000u & 0xFFFFu) == 0, "no RT description is written into the program's memory");
+}
+
+/* 27B stops by name and names the words the shell has no state for. */
+static void test_getrtdescr_27B_stops_by_name(void) {
+    printf("Test: 27B stops by name, naming the words with no state\n");
+    MonContext ctx;
+    MonNd100 c;
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_mem[0100] = 0101; m50_mem[0101] = 0;   /* list: address of RTProgram (0), the buffer */
+    m50_mem[0102] = 0;
+    c.a = 0100;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 027;
+    (void)mon_nd100_dispatch(&ctx, &c);
+    check(ctx.halt_requested && ctx.halt_reason && strstr(ctx.halt_reason, "27B") != NULL,
+          "the call stops by name");
+    check(ctx.halt_reason && strstr(ctx.halt_reason, "words 8..15") != NULL,
+          "the stop names the saved-register words");
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
 
+    test_session_holds_files_and_user();
+    test_getownrtaddress_30B_nd100();
+    test_getownrtaddress_30B_nd500();
+    test_getrtdescr_27B_stops_by_name();
     test_halt_reason_is_copied();
     test_quoted_create_over_existing_reports_076B();
     test_unquoted_missing_reports_056B();

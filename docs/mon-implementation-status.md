@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 50 | 21.0% |
-| In progress | 33 | 13.9% |
-| Stub | 155 | 65.1% |
+| In progress | 34 | 14.3% |
+| Stub | 154 | 64.7% |
 | **Total** | **238** | 100% |
 
 Status values:
@@ -47,7 +47,7 @@ Table columns:
 | `13B` | ClearInBuffer (CIBUF) | Validated | 27 | `mon_13B_ClearInBuffer` |  |
 | `16B` | GetTerminalType (MGTTY) | Validated | 39 | `mon_16B_GetTerminalType` |  |
 | `17B` | SetTerminalType (MSTTY) | Validated | 31 | `mon_17B_SetTerminalType` |  |
-| `30B` | GetOwnRTAddress (GETRT) | Validated | 57 | `mon_30B_GetOwnRTAddress` | registered VALIDATED but the source says 'TODO' - check whether the call is complete |
+| `30B` | GetOwnRTAddress (GETRT) | Validated | 27 | `mon_30B_GetOwnRTAddress` |  |
 | `32B` | OutMessage (MSG) | Validated | 48 | `mon_32B_OutMessage` |  |
 | `41B` | ReadObjectEntry (ROBJE) | Validated | 129 | `mon_41B_ReadObjectEntry` |  |
 | `43B` | CloseFile (CLOSE) | Validated | 58 | `mon_43B_CloseFile` |  |
@@ -88,7 +88,7 @@ Table columns:
 | `503B` | InputString (DVINST) | Validated | 272 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 116 | `mon_504B_OutputString` |  |
 
-## In progress - 33
+## In progress - 34
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -100,6 +100,7 @@ Table columns:
 | `22B` | OutUpTo8Bytes (M8OUT) | In progress | 41 | `mon_22B_OutUpTo8Bytes` |  |
 | `24B` | Out8Bytes (B8OUT) | In progress | 74 | `mon_24B_Out8Bytes` |  |
 | `25B` | SetPosition (-) | In progress | 34 | `mon_25B_SetPosition` |  |
+| `27B` | GetRTDescr (RTDSC) | In progress | 16 | `mon_27B_GetRTDescr` |  |
 | `35B` | OutNumber (IOUT) | In progress | 72 | `mon_35B_OutNumber` |  |
 | `36B` | NoWaitSwitch (NOWT) | In progress | 31 | `mon_36B_NoWaitSwitch` |  |
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
@@ -126,7 +127,7 @@ Table columns:
 | `421B` | GetActiveSegment (GASGM) | In progress | 76 | `mon_421B_GetActiveSegment` |  |
 | `511B` | DeviceInputOutput (DVIO) | In progress | 52 | `mon_511B_DVIO` |  |
 
-## Stub - 155
+## Stub - 154
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -135,7 +136,6 @@ Table columns:
 | `14B` | ClearOutBuffer (COBUF) | Stub | 6 | `mon_14B_ClearOutBuffer` |  |
 | `23B` | In8Bytes (B8INB) | Stub | 6 | `mon_23B_In8Bytes` |  |
 | `26B` | GetLastByte (LASTC) | Stub | 6 | `mon_26B_GetLastByte` |  |
-| `27B` | GetRTDescr (RTDSC) | Stub | 6 | `mon_27B_GetRTDescr` |  |
 | `31B` | IOInstruction (EXIOX) | Stub | 7 | `mon_31B_IOInstruction` |  |
 | `33B` | AltPageTable (ALTON) | Stub | 6 | `mon_33B_AltPageTable` |  |
 | `34B` | NormalPageTable (ALTOFF) | Stub | 5 | `mon_34B_NormalPageTable` |  |

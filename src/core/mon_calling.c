@@ -3,6 +3,7 @@
  */
 #include "mon_calling.h"
 #include "mon.h"
+#include "mon_session.h"
 #include <stdio.h>
 
 /* A call number with no ND-100 calling form in its YAML: the call is stopped by name, never
@@ -16,6 +17,23 @@ MonResult mon_nd100_no_form(MonContext *ctx, MonNd100 *cpu)
     mon_log(MON_LOG_WARN, "%s", why);
     mon_request_halt(ctx, why);
     return MON_ERROR;
+}
+
+MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
+{
+    MonSession *before = mon_session_serve(ctx->session);
+    mon_program_note_nd100_call((uint16_t)ctx->return_address, cpu->a, cpu->d, cpu->t, cpu->x,
+                                cpu->l, cpu->b);
+    ctx->caller_nd100 = 1;
+    MonResult r;
+    if (ctx->mon_number >= MON_ND100_CALLS) {
+        r = mon_nd100_no_form(ctx, cpu);
+    } else {
+        MonNd100Entry e = mon_nd100_calls[ctx->mon_number];
+        r = e ? e(ctx, cpu) : mon_nd100_no_form(ctx, cpu);
+    }
+    (void)mon_session_serve(before);
+    return r;
 }
 
 void mon_area_put(const MonArea *area, const uint8_t *src, uint32_t n)

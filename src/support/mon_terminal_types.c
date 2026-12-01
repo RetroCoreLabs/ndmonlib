@@ -7,6 +7,7 @@
  * nd500x and nd100x share one copy. The reading rule and the printed text are unchanged.
  */
 #include "ndmon/mon_terminal_types.h"
+#include "mon_session.h"
 #include "ndmon/mon_config.h"
 #include "ndmon/mon_terminal_state.h"
 
@@ -115,27 +116,25 @@ int mon_vtm_locate(char *out, size_t n)
     return 0;
 }
 
-static MonVtmList s_vtm;
-static int s_vtm_loaded = 0;
 
 void mon_vtm_invalidate(void)
 {
-    s_vtm_loaded = 0;
+    mon_system()->vtm_loaded = 0;
 }
 
 const MonVtmList *mon_vtm_current(void)
 {
-    if (!s_vtm_loaded) {
-        s_vtm.count = 0;
-        s_vtm.path[0] = '\0';
+    if (!mon_system()->vtm_loaded) {
+        mon_system()->vtm.count = 0;
+        mon_system()->vtm.path[0] = '\0';
         char path[1024];
-        if (mon_vtm_locate(path, sizeof path) && mon_vtm_load_file(path, &s_vtm) < 0) {
-            s_vtm.count = 0;
-            s_vtm.path[0] = '\0';
+        if (mon_vtm_locate(path, sizeof path) && mon_vtm_load_file(path, &mon_system()->vtm) < 0) {
+            mon_system()->vtm.count = 0;
+            mon_system()->vtm.path[0] = '\0';
         }
-        s_vtm_loaded = 1;
+        mon_system()->vtm_loaded = 1;
     }
-    return &s_vtm;
+    return &mon_system()->vtm;
 }
 
 const char *mon_vtm_name(int type)
