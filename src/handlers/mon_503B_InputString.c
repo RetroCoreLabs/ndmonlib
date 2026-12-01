@@ -302,6 +302,12 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
          * 123,308 zero-byte reads in one run. A driver that intends to feed input
          * MUST install a console BEFORE the run (mon_queue_console_input), not
          * lazily on the first STOP_WAIT_INPUT that then never comes. */
+        /* Hang-up: 316B before any transfer and before the wait (CHERR, RP-P2-MONCALLS
+         * 112314B..112316B; nd-lang BUGS.md P14). */
+        if (console && mon_tin_line_dead()) {
+            mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
+            return MON_ERROR;
+        }
         if (console && !mon_tin_available()) {
             mon_log(MON_LOG_DEBUG, MON_ID_503B ": No input on device %u - suspend (wait for line)",
                     device_no);
@@ -321,6 +327,10 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
             uint8_t tb = 0;
             bool stored_brk = false;
             const int got = mon_tin_take(true, &tb, &stored_brk);
+            if (got == MON_TIN_LINE_GONE) {   /* hang-up while reading: 316B (P14) */
+                mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
+                return MON_ERROR;
+            }
             if (got == MON_TIN_END || got == MON_TIN_NONE) {
                 ch = EOF;
                 break;

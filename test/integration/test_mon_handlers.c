@@ -4308,11 +4308,111 @@ static void test_getrtdescr_27B_stops_by_name(void) {
           "the stop names the saved-register words");
 }
 
+/* P14 (nd-lang BUGS.md): a terminal has no end of file. When the line is lost SINTRAN III sets
+ * FLAGB bit 5LSTA ("line dead", MP-P2-TERM-DRIV 063503B and the others), and every read gives
+ * 316B "terminal line is not connected": TTGET tests the bit before the empty-buffer test
+ * (13-MRES-SINI 110606B..110614B, DERROR := TER02), CHERR before any transfer
+ * (RP-P2-MONCALLS 112314B..112316B), and an ND-500 program's terminal call ends with 316
+ * (MP-P2-N500 141126B..141136B). ndmonlib: host input closed is the hang-up. */
+static bool gone_flag;
+static bool gone_line_gone(void* c) { (void)c; return gone_flag; }
+static int gone_read(void* c) { (void)c; return 'A'; }
+static bool gone_available(void* c) { (void)c; return true; }
+static void gone_write(void* c, int ch) { (void)c; (void)ch; }
+
+static void test_line_gone_gives_316B(void) {
+    MonContext ctx; MonNd100 c;
+    ConsoleIO* before = mon_file_table_get_console();
+    printf("== P14: a lost terminal line gives 316B on every read ==\n");
+    memset(mock_mem, 0, sizeof(mock_mem));
+
+    /* The queued console hung up with nothing typed: 1B gives 316B, not a wait. */
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+    mon_queue_console_input("");
+    mon_queue_console_hang_up();
+    check(call_inbt_empty(&ctx) == MON_ERROR && ctx.error_code == 0316 && ctx.wait_requested == 0,
+          "1B after the hang-up: 316B, no wait (TTGET 5LSTA)");
+    check(mock_read_word(NULL, 0x314) == 0xFFFFFFF9u, "1B after the hang-up leaves the value alone");
+    /* No Wait on: still 316B, not 3 (the line test comes first). */
+    check(call_nowait(&ctx, 199u, 1u) == MON_SUCCESS, "307B No Wait on");
+    check(call_inbt_empty(&ctx) == MON_ERROR && ctx.error_code == 0316,
+          "1B with No Wait on after the hang-up: 316B, not 3 (5LSTA before No Wait)");
+    check(call_nowait(&ctx, 199u, 0u) == MON_SUCCESS, "307B No Wait off");
+    /* 503B and 310B, 21B, 50B X 0: the same. */
+    check(call_503B(&ctx, 1u, 1, 0) == MON_ERROR && ctx.error_code == 0316 && ctx.wait_requested == 0,
+          "503B after the hang-up: 316B (CHERR)");
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.a = 1; c.d = 2; c.t = 1; c.x = 3;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0316 && !ctx.halt_requested,
+          "ND-100 310B after the hang-up: 316B in A at P+1, no stop");
+    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_ERROR && c.skip == 0 && c.a == 0316 &&
+              ctx.wait_requested == 0 && !ctx.halt_requested,
+          "ND-100 50B X 0 after the hang-up: 316B in A at P+1, no wait");
+    /* Bytes typed before the hang-up are not read: TTGET tests 5LSTA before the buffer. */
+    mon_clear_console_queue();
+    mon_queue_console_input("AB\r");
+    mon_queue_console_hang_up();
+    check(call_inbt_empty(&ctx) == MON_ERROR && ctx.error_code == 0316,
+          "1B with bytes typed before the hang-up: 316B");
+    /* A new console is a new line: the bit goes. */
+    mon_clear_console_queue();
+    mon_queue_console_input("Q");
+    check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.error_flag == 0 && ctx.wait_requested == 0,
+          "after mon_clear_console_queue the line is up again: 1B reads");
+
+    /* A host console reports the hang-up through line_gone. */
+    {
+        static ConsoleIO gone_console = { gone_read, gone_write, gone_available,
+                                          NULL, NULL, NULL, NULL, NULL };
+        gone_console.line_gone = gone_line_gone;
+        mon_terminal_state_reset();
+        gone_flag = false;
+        mon_file_table_set_console(&gone_console);
+        check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.error_flag == 0, "line up: 1B reads A");
+        gone_flag = true;
+        check(call_inbt_empty(&ctx) == MON_ERROR && ctx.error_code == 0316,
+              "the console says the line is gone: 1B gives 316B though a byte is there");
+        init_ctx(&ctx);
+        mock_write_word(NULL, 0x300, 1u);
+        mock_write_word(NULL, 0x304, 8u);
+        mock_write_word(NULL, 0x308, 0x1000u);
+        mock_write_word(NULL, 0x1000, 8u);
+        mock_write_word(NULL, 0x1004, 0x2000u);
+        ctx.arg_count = 3;
+        ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x304; ctx.arg_addresses[2] = 0x1000;
+        ctx.mon_number = 021;
+        check(mon_dispatch(&ctx) == MON_ERROR && ctx.error_code == 0316, "21B after the hang-up: 316B");
+    }
+
+    /* A console that has no line_gone: its read giving the end of its input is the hang-up. */
+    {
+        static ConsoleIO script_console = { script_read, script_write, gone_available,
+                                            NULL, NULL, NULL, NULL, NULL };
+        mon_terminal_state_reset();
+        script_text = "X";
+        script_pos = 0;
+        mon_file_table_set_console(&script_console);
+        check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.error_flag == 0, "script: 1B reads X");
+        check(call_inbt_empty(&ctx) == MON_ERROR && ctx.error_code == 0316,
+              "script at its end: 1B gives 316B, not 3");
+        script_text = "Y";
+        script_pos = 0;
+        check(call_inbt_empty(&ctx) == MON_ERROR && ctx.error_code == 0316,
+              "the line stays dead: a later byte is not read");
+    }
+    mon_file_table_set_console(before);
+    mon_clear_console_queue();
+    mon_terminal_state_reset();
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
 
     test_session_holds_files_and_user();
+    test_line_gone_gives_316B();
     test_getownrtaddress_30B_nd100();
     test_getownrtaddress_30B_nd500();
     test_getrtdescr_27B_stops_by_name();

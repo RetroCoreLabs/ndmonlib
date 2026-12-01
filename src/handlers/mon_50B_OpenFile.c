@@ -62,6 +62,12 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
      * way of a name from memory, with A the default type. Not measured, so stopped by name:
      * other control bytes, ctrl-A on an empty line, a space with nothing after it. */
     if (a->FileName_from_terminal) {
+        /* The name is read with FGET on the terminal (M38), which gives 316B when the line is
+         * gone, before the wait (TTGET 5LSTA; nd-lang BUGS.md P14). */
+        if (mon_tin_line_dead()) {
+            mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
+            return MON_ERROR;
+        }
         const int cr = mon_console_cr_waiting();
         if (cr < 0) {
             mon_request_halt(ctx, "OpenFile (50B): X = 0 reads the name from the terminal, and this console cannot show the bytes waiting");
@@ -79,6 +85,10 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             uint8_t tb = 0;
             bool tbrk = false;
             const int got = mon_tin_take(true, &tb, &tbrk);
+            if (got == MON_TIN_LINE_GONE) {
+                mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
+                return MON_ERROR;
+            }
             const int ch = (got == MON_TIN_BYTE) ? (int)tb : -1;
             if (ch < 0) {
                 mon_request_halt(ctx, "OpenFile (50B): the input ended while the file name was read from the terminal");

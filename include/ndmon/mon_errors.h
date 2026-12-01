@@ -25,6 +25,8 @@
                                              * unallocated page - distinct from EOF) */
 #define MON_ERR_DEVICE_NOT_RESERVED    5    /* 005B Device not reserved */
 #define MON_ERR_END_OF_DEVICE         10    /* 012B End of device (timeout) */
+#define MON_ERR_TERMINAL_NOT_CONNECTED 0316 /* 316B Terminal line is not connected (TER02;
+                                               TTGET and CHERR when FLAGB bit 5LSTA is set) */
 
 /* --- Devices ------------------------------------------------------------ */
 #define MON_ERR_NO_SUCH_DEVICE_NAME   24    /* 030B No such device name */

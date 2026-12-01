@@ -406,6 +406,14 @@ typedef struct {
      * when they come in, as SINTRAN III's input driver does them (mon_terminal_input.h,
      * BUGS.md M36); a script's bytes when a read takes them. */
     bool (*is_typed)(void* ctx);
+    /* Optional: true once the line to this terminal is gone for good - the host's input is
+     * closed (end of a pipe or a file, a telnet client gone). SINTRAN III's hang-up: it sets
+     * FLAGB bit 5LSTA ("line dead", MP-P2-TERM-DRIV) and every read then gives 316B "terminal
+     * line is not connected", before the No Wait test and before the empty-buffer wait
+     * (TTGET, 13-MRES-SINI 110606B..110614B; CHERR, RP-P2-MONCALLS 112314B..112316B). A
+     * terminal has no end of file. NULL: the line is known gone when read_char gives the end
+     * of the input (mon_terminal_input.h). */
+    bool (*line_gone)(void* ctx);
 } ConsoleIO;
 
 /* Whether a terminal read that ends at a break character or after `want` bytes
@@ -497,6 +505,10 @@ void mon_queue_console_input(const char* input);
 
 /* Clear the console input queue and output buffer */
 void mon_clear_console_queue(void);
+
+/* The queued console's line is gone (a hang-up): its line_gone answers true until
+ * mon_clear_console_queue. For tests of the 316B path (nd-lang BUGS.md P14). */
+void mon_queue_console_hang_up(void);
 
 /* Get the console output that has been written (e.g., echo from MON 503B) */
 const char* mon_get_console_output(void);

@@ -247,6 +247,19 @@ emulation:
       evidence: >-
         mon_is_escape_break(device, byte) against TerminalState.escape_inhibited /
         escape_char (VESCAPE, default 033B/0x1B). Commit 68e290d.
+    - claim: >-
+        A terminal has no end of file. When the line is lost SINTRAN III sets FLAGB bit 5LSTA
+        (line dead) and every read gives 316B, terminal line is not connected: TTGET tests the
+        bit before the empty-buffer test, so before No Wait, before the wait and before bytes
+        already typed; CHERR tests it before any transfer; an ND-500 program's terminal call
+        ends with 316. ndmonlib: host input closed is the hang-up (ConsoleIO line_gone, or the
+        end of a console's input when it has no line_gone); 1B, 21B, 310B, 503B and 50B X 0
+        then give 316B, where they gave error 3 or stopped before.
+      evidence: >-
+        NPL source (NDInsight SINTRAN/NPL-SOURCE-2 13-MRES-SINI.NPL TTGET 110603B..110614B,
+        DERROR := TER02; SINTRAN/NPL-SOURCE RP-P2-MONCALLS.NPL CHERR 112314B..112316B,
+        MP-P2-N500.NPL 141126B..141136B, MP-P2-TERM-DRIV.NPL 063503B sets 5LSTA). Not run on
+        lane 2: the emulated terminal line was not hung up. Test test_line_gone_gives_316B.
     - claim: 'MON 1B dispatch is a level-14 FAST PATH, not an MFELL call.'
       evidence: >-
         Byte-proven: GOTAB[1B] = 071633B = M1, a resident level-14 handler (one of

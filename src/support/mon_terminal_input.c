@@ -66,7 +66,16 @@ static int tin_pop(uint8_t* byte, bool* brk) {
     return MON_TIN_BYTE;
 }
 
+bool mon_tin_line_dead(void) {
+    MonSession* s = mon_session();
+    if (s->tin_line_dead) return true;
+    ConsoleIO* c = mon_file_table_get_console();
+    if (c && c->line_gone && c->line_gone(c->context)) s->tin_line_dead = true;
+    return s->tin_line_dead;
+}
+
 int mon_tin_take(bool block, uint8_t* byte, bool* brk) {
+    if (mon_tin_line_dead()) return MON_TIN_LINE_GONE;   /* TTGET tests 5LSTA first */
     mon_tin_arrive();
     if (mon_session()->tin_count > 0) return tin_pop(byte, brk);
     ConsoleIO* c = mon_file_table_get_console();
@@ -74,7 +83,14 @@ int mon_tin_take(bool block, uint8_t* byte, bool* brk) {
     for (;;) {
         if (!block && c->char_available && !c->char_available(c->context)) return MON_TIN_NONE;
         const int ch = c->read_char(c->context);
-        if (ch < 0) return MON_TIN_END;
+        if (ch < 0) {
+            /* The console's input has ended. A console that reports its line itself
+             * (line_gone) is asked; for one that does not, the end of its input is the
+             * hang-up: the host's input is closed and no byte can come any more. */
+            if (c->line_gone) return mon_tin_line_dead() ? MON_TIN_LINE_GONE : MON_TIN_END;
+            mon_session()->tin_line_dead = true;
+            return MON_TIN_LINE_GONE;
+        }
         if (mon_is_escape_break(TIN_DEVICE, (uint8_t)ch)) return MON_TIN_ESCAPE;
         if (tin_step_in((uint8_t)ch)) return tin_pop(byte, brk);
         /* dropped: BEL echoed, the next byte */

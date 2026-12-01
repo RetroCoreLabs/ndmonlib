@@ -29,6 +29,8 @@
 #define MON_TIN_BYTE    1   /* a byte, with its break bit */
 #define MON_TIN_NONE    0   /* nothing now (a byte may still come) */
 #define MON_TIN_END    (-1) /* the console's input has ended, or there is no console */
+#define MON_TIN_LINE_GONE (-3) /* the line to the terminal is gone (mon_tin_line_dead): the
+                                * read gives 316B */
 #define MON_TIN_ESCAPE (-2) /* the next byte was the terminal's escape character with escape
                              * enabled: a user break, taken from the console, not data */
 
@@ -42,6 +44,15 @@ void mon_tin_arrive(void);
  * with `block` a console read that waits is allowed, without it only a byte the console has
  * now. */
 int mon_tin_take(bool block, uint8_t* byte, bool* brk);
+
+/* Whether the line to the own terminal is gone: SINTRAN III's FLAGB bit 5LSTA. Set for good
+ * (until the session gets a new console) when the console's line_gone says so, or, for a
+ * console without line_gone, when its read gives the end of its input. Every terminal read
+ * asks this FIRST - before the No Wait test, before the empty-buffer wait and before the bytes
+ * already in the buffer - and gives 316B when it is true, as TTGET (13-MRES-SINI
+ * 110606B..110614B) and CHERR (RP-P2-MONCALLS 112314B..112316B) do. A terminal has no end of
+ * file (nd-lang BUGS.md P14). */
+bool mon_tin_line_dead(void);
 
 /* Whether a read can take a byte without waiting: one is in the buffer, or the console has
  * one (or its end) now. */

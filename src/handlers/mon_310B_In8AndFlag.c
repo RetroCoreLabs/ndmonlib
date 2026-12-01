@@ -65,6 +65,10 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
         mon_request_halt(ctx, "In8AndFlag (310B): no console to read from");
         return MON_ERROR;
     }
+    if (mon_tin_line_dead()) {   /* hang-up: 316B before the wait (TTGET 5LSTA, P14) */
+        mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
+        return MON_ERROR;
+    }
     if (!mon_tin_available()) {
         ctx->wait_requested = 1; /* nothing typed yet: wait, as 1B and 21B do */
         ctx->wait_device = device_no;
@@ -87,6 +91,10 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
         uint8_t b = 0;
         bool b_brk = false;
         const int got = mon_tin_take(false, &b, &b_brk);
+        if (got == MON_TIN_LINE_GONE) {   /* hang-up while reading: 316B (TTGET 5LSTA, P14) */
+            mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
+            return MON_ERROR;
+        }
         if (n > 0 && got == MON_TIN_NONE) {
             snprintf(why, sizeof why, "In8AndFlag (310B): the input ended after %u bytes, before 8 "
                      "and before a break character (not measured)", n);

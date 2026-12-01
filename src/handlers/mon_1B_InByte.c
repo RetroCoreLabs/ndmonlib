@@ -117,6 +117,13 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
          * the host feeds input and resumes, this MON call re-executes and reads
          * the byte. This replaces the old busy-spin-on-EOF behaviour that hung
          * the linker's resident char reader when interactive input ran out. */
+        /* The line is gone (a hang-up): 316B, before the No Wait test and the wait, and
+         * before bytes already typed (TTGET tests FLAGB bit 5LSTA first, 13-MRES-SINI
+         * 110606B..110614B). A terminal has no end of file (nd-lang BUGS.md P14). */
+        if (mon_tin_line_dead()) {
+            mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
+            return MON_ERROR;
+        }
         if (!mon_tin_available()) {
             /* No Wait on (36B/307B): error 3 in place of waiting, the value left alone.
              * Measured under SINTRAN III, nd-lang probe MC27. */
@@ -158,6 +165,10 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         uint8_t tb = 0;
         bool tbrk = false;
         const int got = mon_tin_take(false, &tb, &tbrk);
+        if (got == MON_TIN_LINE_GONE) {   /* the console's input ended at this read: hang-up */
+            mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
+            return MON_ERROR;
+        }
         if (got == MON_TIN_NONE) {
             /* every byte there was dropped: not committed, waits as with an empty buffer */
             ctx->wait_requested = 1;
@@ -187,11 +198,9 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
             return MON_ERROR;
         }
 
-        /* The input has ended for good (stdin was a pipe or a file and the host
-         * read its end). The manual has no "byte 0" for this: a read past the end
-         * of input is the error return with Standard Error Code 3, end of file
-         * (ND-860228.2, InByte "Standard Error Code"; appendix A; the MAC example
-         * of section 1.7 reads a file with MON 1 and stops on that error return). */
+        /* No byte and no line gone: a console without a read (MON_TIN_END). The end of a
+         * console's input is the hang-up and gave 316B above (nd-lang BUGS.md P14); this is
+         * what is left, error 3 as before (ND-860228.2, InByte "Standard Error Code"). */
         if (byte_read == EOF || byte_read < 0) {
             mon_log(MON_LOG_DEBUG, MON_ID_1B ": End of input on device %o", device_no);
             mon_set_error(ctx, MON_ERR_END_OF_FILE);  /* 003B End of file */

@@ -56,6 +56,10 @@ MonResult mon_21B_InUpTo8Bytes(MonContext* ctx) {
         mon_set_error(ctx, MON_ERR_END_OF_FILE);
         return MON_ERROR;
     }
+    if (mon_tin_line_dead()) {   /* hang-up: 316B before the wait (TTGET 5LSTA, P14) */
+        mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
+        return MON_ERROR;
+    }
     if (!mon_tin_available()) {
         ctx->wait_requested = 1;       /* nothing typed yet: wait, as 1B does */
         ctx->wait_device = device_no;
@@ -75,7 +79,12 @@ MonResult mon_21B_InUpTo8Bytes(MonContext* ctx) {
          * when the byte came in. */
         uint8_t b = 0;
         bool brk = false;
-        if (mon_tin_take(false, &b, &brk) != MON_TIN_BYTE) break;
+        const int got = mon_tin_take(false, &b, &brk);
+        if (got == MON_TIN_LINE_GONE) {   /* hang-up while reading: 316B (TTGET 5LSTA, P14) */
+            mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
+            return MON_ERROR;
+        }
+        if (got != MON_TIN_BYTE) break;
         ctx->write_byte(ctx->cpu, data_addr + n, b);
         n++;
         if (brk) break;

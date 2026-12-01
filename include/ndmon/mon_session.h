@@ -175,6 +175,10 @@ typedef struct MonSession {
     uint8_t       tin_brk[MON_TERM_INPUT_MAX];
     size_t        tin_head;
     size_t        tin_count;
+    /* The line to the own terminal is gone (SINTRAN III's FLAGB bit 5LSTA, "line dead",
+     * set at a hang-up in MP-P2-TERM-DRIV): every terminal read gives 316B. Set by
+     * mon_tin_line_dead, cleared when the session gets a new console. */
+    bool          tin_line_dead;
 
     /* Command buffer (12B, the command line a program was started with) */
     char command_buffer[MON_COMMAND_BUFFER];

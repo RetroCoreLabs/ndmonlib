@@ -1766,7 +1766,10 @@ void object_entry_init_file(ObjectEntry* entry, const char* name, const char* ty
  * ============================================================ */
 
 void mon_file_table_set_console(ConsoleIO* console) {
-    if (console != mon_session()->console) mon_console_read_wait_clear();
+    if (console != mon_session()->console) {
+        mon_console_read_wait_clear();
+        mon_session()->tin_line_dead = false;   /* a new console is a new line */
+    }
     mon_session()->console = console;
 }
 
@@ -1901,6 +1904,18 @@ static bool queued_console_is_typed(void* ctx) {
     return true;
 }
 
+/* Set by mon_queue_console_hang_up, cleared by mon_clear_console_queue. */
+static bool g_queued_console_gone;
+
+static bool queued_console_line_gone(void* ctx) {
+    (void)ctx;
+    return g_queued_console_gone;
+}
+
+void mon_queue_console_hang_up(void) {
+    g_queued_console_gone = true;
+}
+
 static ConsoleIO g_queued_console_io = {
     .read_char = queued_console_read_char,
     .write_char = queued_console_write_char,
@@ -1909,6 +1924,7 @@ static ConsoleIO g_queued_console_io = {
     .discard_typeahead = queued_console_discard_typeahead,
     .peek_waiting = queued_console_peek_waiting,
     .is_typed = queued_console_is_typed,
+    .line_gone = queued_console_line_gone,
     .context = NULL
 };
 
@@ -2027,6 +2043,8 @@ void mon_queue_console_input(const char* input) {
 void mon_clear_console_queue(void) {
     memset(&g_queued_console, 0, sizeof(g_queued_console));
     mon_tin_discard();   /* the queued bytes that came in are typed bytes too */
+    g_queued_console_gone = false;   /* a new line */
+    if (mon_session()->console == &g_queued_console_io) mon_session()->tin_line_dead = false;
 }
 
 const char* mon_get_console_output(void) {

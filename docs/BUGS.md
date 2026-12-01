@@ -807,6 +807,25 @@ code changed: the test now expects `m50n-a` 015B and `M50N-X` 001B `A` 015B. Not
 STRNG ctrl-A branch at 041447B..041453B (SOUTB with 136B) is not taken on lane 2 (no `^` was
 printed); why was not followed.
 
+## M40 - A lost terminal line gave end of file (error 3); SINTRAN III gives 316B (fixed 2026-12-01)
+
+nd-lang BUGS.md P14. A terminal has no end of file. SINTRAN III sets FLAGB bit 5LSTA ("line
+dead") at a hang-up (MP-P2-TERM-DRIV 063503B and others), and every read then gives 316B
+"terminal line is not connected": TTGET (13-MRES-SINI 110603B..110614B, NPL-SOURCE-2) tests the
+bit first, before the empty-buffer test, so before No Wait, before the wait and before bytes
+already typed; CHERR (RP-P2-MONCALLS 112314B..112316B) before any transfer; an ND-500 program's
+terminal call ends with 316 (MP-P2-N500 141126B..141136B). ndmonlib gave error 3 (1B, 503B) or
+stopped by name (310B, 50B X 0) when the host input ended.
+
+Now: ConsoleIO `line_gone` (optional) reports the hang-up; a console without it is hung up when
+its read gives the end of its input (a pipe or file at its end). The bit is the session's
+`tin_line_dead`, set by `mon_tin_line_dead` in the shared input buffer and cleared when the
+session gets a new console. 1B, 21B, 310B, 503B and 50B X 0 ask it first and give 316B. The
+queued console hangs up with `mon_queue_console_hang_up`. Test `test_line_gone_gives_316B`
+(watched failing first, 10 checks). Not run on lane 2 (the emulated line was not hung up).
+Not done: the other calls on a dead line (2B output, 13B, 313B, 66B) - the NPL shows output
+paths testing 5LSTA too (MP-P2-TERM-DRIV 062411B, 065412B); not built, not measured.
+
 ## M39 - A long host file type was cut in the abbreviation scan (fixed 2026-12-01)
 
 sintran_resolve_abbrev (mon_file_table.c) copied a host file's type into 32 bytes and the
