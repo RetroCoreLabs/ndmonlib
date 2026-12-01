@@ -152,6 +152,15 @@ bool mon_is_input_no_wait(uint32_t device_no);
 /* Check if character should be echoed for the device */
 bool mon_should_echo_char(uint32_t device_no, uint8_t ch);
 
+/* One character against a break or echo strategy, the tests every read shares (SINTRAN's
+ * TBREAK and TECHO): user_table is the table of strategies 7 and 8, NULL for none. */
+bool mon_break_test(int32_t strategy, const BitTable128* user_table, bool eight_bit_io, uint8_t ch);
+bool mon_echo_test(int32_t strategy, const BitTable128* user_table, bool eight_bit_io, uint8_t ch);
+
+/* True when SINTRAN neither stores nor echoes a character this echo strategy does not echo
+ * (and that does not break), echoing BEL in its place: strategies 3 to 8 (TECHO). */
+bool mon_echo_drops_unechoed(int32_t strategy);
+
 /* Get current break strategy for device (returns BREAK_STRAT_MAC as default) */
 int32_t mon_get_break_strategy(uint32_t device_no);
 

@@ -21,9 +21,9 @@
  * Break Strategy Values (per-call override):
  *   <0: No break - input continues until max chars or EOF
  *    0: All characters break - every character terminates input
- *    1: Control characters (0-31) break
- *    2: MAC (machine code) - CR, LF, ESC, EOF, 0x27
- *  3-6: System-defined tables
+ *  0-6: SINTRAN's own tables BRK0..BRK6 (break) and ECH0..ECH6 (echo), carved from
+ *       044-S3IDPIT; with echo strategies 3 to 8 a character that is not echoed and does
+ *       not break is dropped and BEL echoed (TECHO, see mon_echo_drops_unechoed)
  *    7: User-defined 128-bit table (uses BreakT1-T4)
  *    8: Last user-defined table
  *    9: the manual (SetBreak) says it changes only the maximum count; SINTRAN III kept the
@@ -45,97 +45,21 @@
 
 #define DVINST_MAX_BYTES 2048
 
-/* Check if character is a break character based on strategy and tables */
-static bool is_break_char_ex(uint8_t ch, int32_t strategy, const BitTable128* user_table,
-                              bool eight_bit_io) {
-    /* 8-bit I/O mode special handling for chars >= 128 */
-    if (eight_bit_io && ch >= 128) {
-        if (user_table && bit_table_test_bit(user_table, 7)) {
-            return true;  /* All high-bit chars break */
-        }
-        return false;
-    }
+/* The break and echo tests are SINTRAN's TBREAK and TECHO, shared with every other read
+ * (mon_break_test, mon_echo_test, mon_echo_drops_unechoed in mon_terminal_state.c). */
 
-    switch (strategy) {
-        case BREAK_STRAT_NONE:
-            return false;
-        case BREAK_STRAT_ALL:
-            return true;
-        case BREAK_STRAT_CONTROL:
-            return ch < 32;
-        case BREAK_STRAT_MAC:
-            return (ch == BREAK_CHAR_CR || ch == BREAK_CHAR_LF ||
-                    ch == BREAK_CHAR_ESC || ch == BREAK_CHAR_EOF ||
-                    ch == BREAK_CHAR_END);
-        case BREAK_STRAT_USER:
-        case BREAK_STRAT_LAST_USER:
-            /* Strategy 7 and 8 both use same user table */
-            if (user_table) {
-                return bit_table_test_bit(user_table, ch);
-            }
-            return false;
-        case BREAK_STRAT_MAX_ONLY:
-            /* Strategy 9 never gets here: SINTRAN III kept the strategy of the read before
-             * for it (G503S), and the read stops the program by name first (strategy_known). */
-            return false;
-        default:
-            /* The system tables 3-6 and any other value never get here: the read
-             * stops the program by name first (strategy_known). */
-            return false;
-    }
-}
-
-/* Check if character should be echoed based on strategy and tables.
- * IMPORTANT: Echo table has INVERTED semantics from break table!
- * bit=0 means echo, bit=1 means don't echo. */
-static bool should_echo_char_ex(uint8_t ch, int32_t strategy, const BitTable128* user_table,
-                                 bool eight_bit_io) {
-    /* 8-bit I/O mode special handling for chars >= 128 */
-    if (eight_bit_io && ch >= 128) {
-        if (user_table && bit_table_test_bit(user_table, 7)) {
-            return true;  /* All high-bit chars echoed */
-        }
-        return false;
-    }
-
-    switch (strategy) {
-        case ECHO_STRAT_NONE:
-            return false;
-        case ECHO_STRAT_ALL:
-            return true;
-        case ECHO_STRAT_NO_CONTROL:
-            return ch >= 32 && ch < 127;
-        case ECHO_STRAT_MAC:
-            return (ch >= 32 && ch < 127) ||
-                   ch == BREAK_CHAR_CR || ch == BREAK_CHAR_LF;
-        case ECHO_STRAT_USER:
-        case ECHO_STRAT_LAST_USER:
-            if (user_table) {
-                /* INVERTED: bit=0 means echo, bit=1 means don't echo */
-                return !bit_table_test_bit(user_table, ch);
-            }
-            return true;
-        default:
-            /* The system tables 3-6 and any other value never get here: the read
-             * stops the program by name first (strategy_known). */
-            return false;
-    }
-}
-
-/* The break and echo strategies this handler carries out: -1 (none), 0, 1, 2, 7, 8.
- * A read that asks for any other value stops the program by name:
- *   3 to 6 are SINTRAN's own tables. Measured on SINTRAN III VSX/500 L (nd-lang probes
- *     G503Y and G503S on lane 2, docs/measurements/moncall-503b-432b-327b-2026-12-01.md
- *     section 2): as echo strategies they also leave out of the buffer the characters they
- *     do not echo (6 dropped the comma and the small letters), and break strategy 3 broke on
- *     letters and signs but not on digits. A few lines are not enough for the tables.
+/* The break and echo strategies this handler carries out: -1 (none) and 0 to 8.
+ * 3 to 6 are SINTRAN's own tables BRK3..BRK6 and ECH3..ECH6 (carved from 044-S3IDPIT), and
+ * measured on SINTRAN III VSX/500 L (nd-lang probes G503Y and G503S on lane 2,
+ * docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 2). A read that asks for
+ * any other value stops the program by name:
  *   9 kept the break strategy of the read before: after a read with 1 it read the whole line,
  *     after a read with 0 one byte (G503S). This handler used to read 9 as "break only on the
  *     count", which is wrong. Carrying it out means 503B keeps its strategy as the terminal's,
  *     and whether 1B and 313B then see that strategy was not measured.
  *   9 as an echo strategy is not in the manual (SetEcho has -1 to 8). */
 static bool strategy_known(int32_t s) {
-    return s == -1 || (s >= 0 && s <= 2) || s == 7 || s == 8;
+    return s >= -1 && s <= 8;
 }
 
 MonResult mon_503B_InputString(MonContext* ctx) {
@@ -256,7 +180,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
     if (!strategy_known(break_strat) || !strategy_known(echo_strat)) {
         char why[160];
         snprintf(why, sizeof why, "InputString (503B): break strategy %d, echo strategy %d: "
-                 "the system tables 3 to 6, strategy 9 and other values are not carried out",
+                 "strategy 9 and values outside -1 to 8 are not carried out",
                  (int)break_strat, (int)echo_strat);
         mon_request_halt(ctx, why);
         return MON_ERROR;
@@ -316,7 +240,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
                 break;
             }
             buffer[bytes_read++] = (uint8_t)ch;
-            if (is_break_char_ex((uint8_t)ch, break_strat, break_table_ptr, eight_bit_io)) {
+            if (mon_break_test(break_strat, break_table_ptr, eight_bit_io, (uint8_t)ch)) {
                 break;
             }
         }
@@ -392,10 +316,27 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
                 break;
             }
 
+            const bool echo = mon_echo_test(echo_strat, echo_table_ptr, eight_bit_io, (uint8_t)ch);
+            const bool brk = mon_break_test(break_strat, break_table_ptr, eight_bit_io, (uint8_t)ch);
+
+            /* TECHO/TBREAK and the terminal driver (mon_echo_drops_unechoed): with echo
+             * strategies 3 to 8 a character that is neither echoed nor a break character is
+             * not stored; BEL (7) is echoed in its place. In 8-bit mode TECHO leaves a byte
+             * with bit 7 set alone (026037B..026044B). */
+            if (!echo && !brk && mon_echo_drops_unechoed(echo_strat)
+                && !(eight_bit_io && (uint8_t)ch >= 128)) {
+                if (console && console->write_char) {
+                    console->write_char(console->context, 7);
+                } else {
+                    putchar(7);
+                }
+                continue;
+            }
+
             buffer[bytes_read++] = (uint8_t)ch;
 
             /* Echo based on strategy */
-            if (should_echo_char_ex((uint8_t)ch, echo_strat, echo_table_ptr, eight_bit_io)) {
+            if (echo) {
                 if (console && console->write_char) {
                     console->write_char(console->context, ch);
                 } else {
@@ -404,7 +345,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
             }
 
             /* Check for break character based on strategy */
-            if (is_break_char_ex((uint8_t)ch, break_strat, break_table_ptr, eight_bit_io)) {
+            if (brk) {
                 break;
             }
         }
@@ -462,7 +403,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
                 entry->current_position++;
 
                 /* Check for break character (for file I/O too) */
-                if (is_break_char_ex((uint8_t)ch, break_strat, break_table_ptr, eight_bit_io)) {
+                if (mon_break_test(break_strat, break_table_ptr, eight_bit_io, (uint8_t)ch)) {
                     break;
                 }
             }

@@ -493,6 +493,29 @@ static void test_3B(void)
               && !mon_should_echo_char(1, 015),
           "echo table ECH5 (word 7 000003B): printables but ~ and DEL");
     mon_set_echo_strategy(1, 0, NULL);
+
+    /* Break strategies 3 to 6 are SINTRAN's tables BRK3 to BRK6 (044-S3IDPIT 006450B..006500B):
+     * a set bit breaks. The same answers came from 503B on lane 2 (nd-lang G503S, G503Y). */
+    mon_set_break_strategy(1, 3, NULL, 0);
+    check(!mon_is_break_char(1, '1') && !mon_is_break_char(1, '9') && mon_is_break_char(1, '0')
+              && mon_is_break_char(1, 'A') && mon_is_break_char(1, ' '),
+          "break table BRK3 (word 3 100077B): all but the digits 1 to 9");
+    mon_set_break_strategy(1, 4, NULL, 0);
+    check(!mon_is_break_char(1, 'b') && !mon_is_break_char(1, ' ') && mon_is_break_char(1, ',')
+              && mon_is_break_char(1, '1'),
+          "break table BRK4: all but space and letters");
+    mon_set_break_strategy(1, 5, NULL, 0);
+    check(!mon_is_break_char(1, 'b') && !mon_is_break_char(1, ',') && mon_is_break_char(1, 015)
+              && mon_is_break_char(1, 0177),
+          "break table BRK5 (word 7 000003B): control characters, ~ and DEL");
+    mon_set_break_strategy(1, 6, NULL, 0);
+    check(mon_is_break_char(1, 015) && !mon_is_break_char(1, 012) && !mon_is_break_char(1, ',')
+              && !mon_is_break_char(1, 'b'),
+          "break table BRK6 (word 0 000004B): CR only");
+    check(mon_echo_drops_unechoed(3) && mon_echo_drops_unechoed(8) && !mon_echo_drops_unechoed(2)
+              && !mon_echo_drops_unechoed(-1),
+          "TECHO: echo strategies 3 to 8 drop what they do not echo, -1 to 2 do not");
+    mon_terminal_state_reset();
 }
 
 /* ---- an input console: the bytes of in_text, then nothing (not the end: a wait) ---------- */

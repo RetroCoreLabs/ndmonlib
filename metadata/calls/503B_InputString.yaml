@@ -257,8 +257,12 @@ emulation:
       evidence: "nd-lang probes G503X and G503Z under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, tools/image/lane2-commands.sh), nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 1 and 2"
     - claim: "BreakStrat 3 to 6 and 0 (EchoStrat the same; one line AB,CD typed per call, MaxNo 64, tables 0): 3 gave A alone and did not echo it; 4 gave B and the comma (echoed B only); 5 gave C, D and RETURN; 6 gave the next line without its comma, A B C D RETURN (the comma neither stored nor echoed); 0 gave A alone. BreakStrat 9 with EchoStrat 0, right after the read with 0, gave B alone."
       evidence: "nd-lang probe G503Y on lane 2, nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 2. One line per strategy: not enough for the tables."
-    - claim: "The line Ab1 ,.;:-+/CD typed, EchoStrat 0: BreakStrat 3 broke on every letter, space and sign but not on the digit (A, b, '1 ', then one byte each); 5 and 6 read the whole line to RETURN. BreakStrat 1 with EchoStrat 3 kept only the digit and RETURN; with 4 the letters, the space and RETURN (Ab CD); with 5 everything; with 6 the capital letters, the space and RETURN (A CD): an echo strategy 3 to 6 leaves out of the buffer what it does not echo. BreakStrat 9 right after a read with 1 read the whole line, right after a read with 0 one byte: 9 keeps the strategy of the read before. ndmonlib stops by name on 3 to 6 and on 9 (break or echo)."
+    - claim: "The line Ab1 ,.;:-+/CD typed, EchoStrat 0: BreakStrat 3 broke on every letter, space and sign but not on the digit (A, b, '1 ', then one byte each); 5 and 6 read the whole line to RETURN. BreakStrat 1 with EchoStrat 3 kept only the digit and RETURN; with 4 the letters, the space and RETURN (Ab CD); with 5 everything; with 6 the capital letters, the space and RETURN (A CD): an echo strategy 3 to 6 leaves out of the buffer what it does not echo. BreakStrat 9 right after a read with 1 read the whole line, right after a read with 0 one byte: 9 keeps the strategy of the read before. ndmonlib stops by name on 9 (break or echo)."
       evidence: "nd-lang probe G503S on lane 2, nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 2"
+    - claim: "The break tables of strategies 0 to 6 are BRK0..BRK6 in segment 044-S3IDPIT of SINTRAN III VSX/500 L (load address 4000B): 006420B, one table of eight words every 10B words, BRKTB at 006600B lists the seven addresses. BRK3 = 177777 177777 177777 100077 177777 177777 177777 177777 (all but the digits 1 to 9), BRK4 = 177777 177777 077777 177777 100000 000037 100000 000037 (all but space and letters), BRK5 = 177777 177777 0 0 0 0 0 000003 (control characters, ~ and DEL), BRK6 = 000004 0 0 0 0 0 0 0 (CR only). A set bit, bit 15 - (c mod 16) of word c / 16, breaks. Every G503S and G503Y read agrees with them."
+      evidence: "L07 SYMBOL-1-LIST (BRK0=006420 .. BRK6=006500, BRKTB=006600); the words read from NDInsight tools/sintran-segment-carver/versions/L-VSX-500/segments/044-S3IDPIT.bin on 2026-12-01; the same words as the manual ND-820023-1 section 12.9.3"
+    - claim: "TECHO (060-S3SECOM 026031B) sets bit 15 (5PIP) of BRECHOFL for a character the echo table does not echo, unless the table is ECH0, ECH1 or ECH2 (pool words 026101B..026103B) or there is no table (ECHOTAB 0, strategy -1). TBREAK (026106B) clears bit 15 again for a break character. The terminal driver (017-S3SMPIT 055233B..055240B) then neither stores nor echoes the character and echoes BEL (7) in its place. So echo strategies 3 to 8 drop a character they do not echo unless it breaks, as G503S and G503Y showed. The BEL could not be seen on the lane-2 screen."
+      evidence: "nd100-dis of the carved 060-S3SECOM (base 026000B) and 017-S3SMPIT (base 032000B); found by the two JPL I calls to 026031B and 026106B at 055211B and 055212B; NPL XC-P2-1 TECHO/TBREAK and MP-P2-TERM-DRIV L1 for the names (another revision)"
     - claim: "The Monitor Call Package (MON-CALL-LIB-A00, #MON_P) passes 503B's fourteen operands as they are; a PLANC BYTES array given as the buffer is three operands, so every later parameter moves two places. After a normal 503B #MON_P tests a word of its frame it did not set, so a PLANC program sees the error return after a good read."
       evidence: "nd500x MON log of nd-lang probe G503W (BreakStrat taken from data address 0, EchoStrat from 0FFH); probe G503X read the whole line and still took the error exit on both lanes; nd-lang runtime/planc_mon_ndmon.c call_raw; nd-lang docs/real-compiler-faults.md 3.20"
     - claim: 'On a disk file opened for sequential write (access 0) 503B gives 127B, nothing written.'
@@ -315,9 +319,11 @@ emulation:
       buffer, and the carve captured the handler CODE but not the data-structure
       DECLARATIONS that give those displacements meaning. See the folder's ADDENDUM.md.
     - >-
-      Break/echo strategies 3-6 (SINTRAN's own tables, not listed in the manual) are
-      not measured: a read that asks for one, or for a value above 9, stops the
-      program by name (2026-12-01). The MAC set used in their place before is gone.
+      Break and echo strategy 9, and any value outside -1 to 8, stop the program by name.
+      Strategies 0 to 8 use the shared tests of every read (mon_break_test,
+      mon_echo_test, mon_echo_drops_unechoed in mon_terminal_state.c); 503B's own rules
+      for 1 and 2 (control characters; CR LF ESC EOF and the apostrophe) are gone, the
+      carved tables BRK1, BRK2, ECH1 and ECH2 replace them.
     - >-
       A DEBUG PROBE REMAINS IN THE HANDLER, gated behind ND500X_DVINST_DUMP.
 
@@ -389,3 +395,8 @@ changes:
     old: "the G503T one-byte reads as SINTRAN's answer; strategy 9 read as break on the count only"
     new: "G503T passed the wrong parameters (a BYTES buffer is three operands); 1, 2 and 7 read the line; 9 keeps the strategy before and stops by name"
     why: "measured on lane 2 with nd-lang probes G503W, G503X, G503Y, G503Z and G503S"
+  - date: '2026-12-01'
+    field: emulation (verified), notes
+    old: "break and echo strategies 3 to 6 stop by name"
+    new: "3 to 6 carried out from the carved tables BRK3..BRK6 and ECH3..ECH6; echo strategies 3 to 8 drop a character they do not echo unless it breaks, BEL echoed (TECHO)"
+    why: "carved from 044-S3IDPIT, 060-S3SECOM and 017-S3SMPIT; agrees with nd-lang probes G503S and G503Y"

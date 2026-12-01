@@ -197,7 +197,11 @@ int mon_set_echo_strategy(uint32_t device_no, int32_t strategy,
  *   BRK3 all characters except digits 1 to 9
  *   BRK4 all but space and letters A-Z, a-z
  *   BRK5 all control characters, tilde and DEL
- *   BRK6 CR only */
+ *   BRK6 CR only
+ * The same eight words are in the image of SINTRAN III VSX/500 L, carved from segment
+ * 044-S3IDPIT (load address 4000B): BRK0 at 006420B, one table every 10B words to BRK6 at
+ * 006500B, and BRKTB at 006600B lists the seven addresses (symbols from L07 SYMBOL-1-LIST),
+ * read word for word against this table on 2026-12-01. */
 static const uint16_t SINTRAN_BREAK_TABLES[7][8] = {
     { 0177777, 0177777, 0177777, 0177777, 0177777, 0177777, 0177777, 0177777 },
     { 0177737, 0177777, 0000000, 0000000, 0000000, 0000000, 0000000, 0000000 },
@@ -214,30 +218,17 @@ bool mon_sintran_break_table_has(int32_t strategy, uint8_t ch) {
     return (SINTRAN_BREAK_TABLES[strategy][ch / 16] >> (15 - ch % 16)) & 1u;
 }
 
-bool mon_is_break_char(uint32_t device_no, uint8_t ch) {
-    TerminalState* state = (device_no < MAX_TERMINAL_DEVICES)
-                            ? &terminal_states[device_no]
-                            : NULL;
-
+/* The break test of SINTRAN's TBREAK (L07 060-S3SECOM 026106B; NPL XC-P2-1 37.2B) for one
+ * character, shared by every read: 503B and 511B on the ND-500, 1B, 21B and 313B through the
+ * device's own strategy. Strategies 0 to 6 are the carved tables BRK0..BRK6 (044-S3IDPIT
+ * 006420B..006500B, listed by BRKTB at 006600B); 7 and 8 the user table. */
+bool mon_break_test(int32_t strategy, const BitTable128* user_table, bool eight_bit_io, uint8_t ch) {
     /* 8-bit I/O mode special handling:
      * If enabled and character is >= 128, check if bit 7 (BEL char) is set
      * in the break table. If so, all high-bit characters cause break. */
-    if (state && state->eight_bit_io && ch >= 128) {
-        if (bit_table_test_bit(&state->user_break_table, 7)) {
-            return true;  /* All high-bit chars break */
-        }
-        /* Otherwise, high-bit chars don't break (fall through to false) */
-        return false;
+    if (eight_bit_io && ch >= 128) {
+        return user_table != NULL && bit_table_test_bit(user_table, 7);
     }
-
-    /* Before any SetBreak (4B) the terminal of an ND-500 program breaks on every
-     * character: under SINTRAN III VSX/500 L (nd100x with its ND-5000) 313B gave
-     * NoUntilBreak 1 for "QW", "AB<CR>C", "A.B;" and "ab<ctrl-A>cd" typed to a program
-     * that had not called SetBreak (nd-lang probe MC26,
-     * docs/measurements/moncalls-lane2-break-2026-11-30.md). */
-    int32_t strategy = (state && state->initialized)
-                        ? state->break_strategy
-                        : BREAK_STRAT_ALL;
 
     switch (strategy) {
         case BREAK_STRAT_NONE:
@@ -252,16 +243,16 @@ bool mon_is_break_char(uint32_t device_no, uint8_t ch) {
         case BREAK_STRAT_SYSTEM_5:
         case BREAK_STRAT_SYSTEM_6:
             /* SINTRAN's own tables BRK0..BRK6. Strategies 0, 1 and 2 also measured
-             * (probe MC26): 1 breaks on CR and ctrl-A, not on letters; 2 not on space. */
+             * (probe MC26): 1 breaks on CR and ctrl-A, not on letters; 2 not on space.
+             * 3 to 6 measured from 503B (nd-lang probes G503S and G503Y, lane 2):
+             * 3 breaks on all but the digits 1 to 9, 4 on all but space and letters,
+             * 5 on control characters only (the whole line), 6 on CR only. */
             return mon_sintran_break_table_has(strategy, ch);
 
         case BREAK_STRAT_USER:
         case BREAK_STRAT_LAST_USER:
             /* User-defined table (7) and last user table (8) use same table */
-            if (state) {
-                return bit_table_test_bit(&state->user_break_table, ch);
-            }
-            return false;
+            return user_table != NULL && bit_table_test_bit(user_table, ch);
 
         case BREAK_STRAT_MAX_ONLY:
             /* Strategy 9: No character breaks - only max_chars count */
@@ -273,6 +264,23 @@ bool mon_is_break_char(uint32_t device_no, uint8_t ch) {
                     ch == BREAK_CHAR_ESC || ch == BREAK_CHAR_EOF ||
                     ch == BREAK_CHAR_END);
     }
+}
+
+bool mon_is_break_char(uint32_t device_no, uint8_t ch) {
+    TerminalState* state = (device_no < MAX_TERMINAL_DEVICES)
+                            ? &terminal_states[device_no]
+                            : NULL;
+
+    /* Before any SetBreak (4B) the terminal of an ND-500 program breaks on every
+     * character: under SINTRAN III VSX/500 L (nd100x with its ND-5000) 313B gave
+     * NoUntilBreak 1 for "QW", "AB<CR>C", "A.B;" and "ab<ctrl-A>cd" typed to a program
+     * that had not called SetBreak (nd-lang probe MC26,
+     * docs/measurements/moncalls-lane2-break-2026-11-30.md). */
+    int32_t strategy = (state && state->initialized)
+                        ? state->break_strategy
+                        : BREAK_STRAT_ALL;
+    return mon_break_test(strategy, state ? &state->user_break_table : NULL,
+                          state != NULL && state->eight_bit_io, ch);
 }
 
 /* ============================================================
@@ -301,26 +309,16 @@ static bool sintran_echo_table_says_echo(int32_t strategy, uint8_t ch) {
     return (w & (uint16_t)(0x8000u >> (c & 017u))) == 0u;
 }
 
-bool mon_should_echo_char(uint32_t device_no, uint8_t ch) {
-    TerminalState* state = (device_no < MAX_TERMINAL_DEVICES)
-                            ? &terminal_states[device_no]
-                            : NULL;
-
+/* The echo test of SINTRAN's TECHO (L07 060-S3SECOM 026031B; NPL XC-P2-1 37.2A) for one
+ * character, shared by every read. Strategies 0 to 6 are the tables ECH0..ECH6, 7 and 8 the
+ * user table (a set bit = no echo). */
+bool mon_echo_test(int32_t strategy, const BitTable128* user_table, bool eight_bit_io, uint8_t ch) {
     /* 8-bit I/O mode special handling:
      * If enabled and character is >= 128, check if bit 7 (BEL char) is set
      * in the echo table. If so, all high-bit characters are echoed. */
-    if (state && state->eight_bit_io && ch >= 128) {
-        if (bit_table_test_bit(&state->user_echo_table, 7)) {
-            return true;  /* All high-bit chars echoed */
-        }
-        /* Otherwise, high-bit chars not echoed */
-        return false;
+    if (eight_bit_io && ch >= 128) {
+        return user_table != NULL && bit_table_test_bit(user_table, 7);
     }
-
-    /* Use "echo all" as default if no state initialized */
-    int32_t strategy = (state && state->initialized)
-                        ? state->echo_strategy
-                        : ECHO_STRAT_ALL;
 
     switch (strategy) {
         case ECHO_STRAT_NONE:
@@ -343,15 +341,37 @@ bool mon_should_echo_char(uint32_t device_no, uint8_t ch) {
             /* User-defined table (7) and last user table (8) use same table.
              * IMPORTANT: Echo table has INVERTED semantics from break table!
              * bit=0 means echo, bit=1 means don't echo. */
-            if (state) {
-                return !bit_table_test_bit(&state->user_echo_table, ch);
-            }
-            return true;
+            return user_table == NULL || !bit_table_test_bit(user_table, ch);
 
         default:
             /* Unknown strategy - echo all */
             return true;
     }
+}
+
+/* TECHO, carved (060-S3SECOM 026031B..026075B): a character the echo table does not echo
+ * gets bit 15 (5PIP) of BRECHOFL set, unless the table is ECH0, ECH1 or ECH2 (the three
+ * pool words at 026101B..026103B hold 006510B, 006520B, 006530B). TBREAK clears bit 15 again
+ * when the character breaks (026213B..026217B). The terminal driver (017-S3SMPIT 055233B..
+ * 055240B) then neither stores nor echoes a character with bit 15 set: it echoes BEL (7) in
+ * its place and goes on with the next character. So every echo strategy but -1, 0, 1 and 2
+ * (ECHOTAB 0 = no echo test at all, 026034B) drops what it does not echo. Measured from
+ * 503B (nd-lang probes G503S, G503Y): 1 with echo 6 kept "A CD" and CR of "Ab1 ,.;:-+/CD". */
+bool mon_echo_drops_unechoed(int32_t strategy) {
+    return strategy >= ECHO_STRAT_SYSTEM_3 && strategy <= ECHO_STRAT_LAST_USER;
+}
+
+bool mon_should_echo_char(uint32_t device_no, uint8_t ch) {
+    TerminalState* state = (device_no < MAX_TERMINAL_DEVICES)
+                            ? &terminal_states[device_no]
+                            : NULL;
+
+    /* Use "echo all" as default if no state initialized */
+    int32_t strategy = (state && state->initialized)
+                        ? state->echo_strategy
+                        : ECHO_STRAT_ALL;
+    return mon_echo_test(strategy, state ? &state->user_echo_table : NULL,
+                         state != NULL && state->eight_bit_io, ch);
 }
 
 /* ============================================================
