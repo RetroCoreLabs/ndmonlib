@@ -56,6 +56,7 @@ extern MonResult mon_144B_DeviceFunction(MonContext* ctx);
 extern MonResult mon_146B_PrivInstruction(MonContext* ctx);
 extern MonResult mon_147B_CAMACFunction(MonContext* ctx);
 extern MonResult mon_14B_ClearOutBuffer(MonContext* ctx);
+extern MonResult mon_15B_SETUP(MonContext* ctx);
 extern MonResult mon_150B_CAMACGLRegister(MonContext* ctx);
 extern MonResult mon_151B_GetRTAddress(MonContext* ctx);
 extern MonResult mon_152B_GetRTName(MonContext* ctx);
@@ -739,6 +740,17 @@ void mon_register_all_handlers(void) {
         mon_14B_ClearOutBuffer,  /* Handler */
         MON_STATUS_NOT_IMPLEMENTED,    /* Status */
         1             /* Param count */
+    );
+    mon_register_ex(
+        13,           /* MON number (decimal) */
+        "15B",         /* Octal string */
+        "SETUP",    /* Short name */
+        "SETUP",          /* Long name */
+        "Not in the manual. ND-100: five words at X describing a buffer of A:D bytes at word T (worker SETUP 103417B, 006-S3FS)",  /* Description */
+        "[I] ByteCount (A:D)\\n[I] Buffer (T)\\n[O] Block (X, five words)",  /* Parameter details */
+        mon_15B_SETUP,  /* Handler */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form measured and built; ND-500 stops by name */
+        3             /* Param count */
     );
     mon_register_ex(
         104,           /* MON number (decimal) */

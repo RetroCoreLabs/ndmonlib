@@ -626,6 +626,48 @@ static inline MonResult mon_nd500_13B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 15B SETUP (metadata/calls/15B_SETUP.yaml) ---------------------------------------------------- */
+typedef struct MonArgs_15B {
+    uint32_t ByteCount;
+    uint32_t Buffer;
+    uint8_t  Block[10];
+    uint32_t Block_len;
+} MonArgs_15B;
+MonResult mon_work_15B_SETUP(MonContext *ctx, MonArgs_15B *a);
+
+static inline int mon_fetch_nd100_15B(MonNd100 *c, MonArgs_15B *a)
+{
+    a->ByteCount = ((uint32_t)c->a << 16) | c->d;   /* A high, D low */
+    a->Buffer = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_15B(MonContext *ctx, MonNd100 *c, const MonArgs_15B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        for (uint32_t k = 0; k + 1u < a->Block_len; k += 2u)   /* Block: words at X, left byte first */
+            c->write_word(c->cpu, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->Block[k] << 8) | a->Block[k + 1u]));
+    }
+}
+static inline MonResult mon_nd100_15B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_15B a;
+    a.ByteCount = 0;
+    a.Buffer = 0;
+    a.Block_len = 0;
+    const int e = mon_fetch_nd100_15B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_15B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_15B_SETUP(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_15B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 16B GetTerminalType (metadata/calls/16B_GetTerminalType.yaml) ------------------------------------------ */
 typedef struct MonArgs_16B {
     uint32_t DeviceNumber;

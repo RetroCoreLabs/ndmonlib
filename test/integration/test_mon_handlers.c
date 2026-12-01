@@ -1757,6 +1757,33 @@ static void test_nd100_50B(void) {
             mon_ue_data_put(ue0);
         }
 
+        /* 15B SETUP from an ND-100 program (nd-lang probe MONQL on lane 2; T 154B, X 164B):
+         * back at P+1, A D T X as loaded, five words at X, word 5 untouched. */
+        {
+            static const uint16_t cases[][7] = {   /* A, D, then the five words */
+                {0, 010, 0153, 0153, 0153, 0157, 017},
+                {0, 0, 0153, 0153, 0153, 0153, 017},
+                {0, 1, 0153, 0153, 0153, 0154, 07},
+                {0, 0100, 0153, 0153, 0153, 0213, 017},
+                {1, 010, 0153, 0153, 0153, 0100157, 017},
+                {0, 0177777, 0153, 0153, 0153, 0100153, 07},
+                {0, 7, 0153, 0153, 0153, 0157, 07},
+            };
+            for (uint32_t n = 0; n < sizeof(cases) / sizeof(cases[0]); n++) {
+                for (uint16_t k = 0; k < 010u; k++) m50_mem[0164 + k] = 07777;
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = cases[n][0]; c.d = cases[n][1]; c.t = 0154; c.x = 0164;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 015;
+                int ok = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && c.a == cases[n][0]
+                         && c.d == cases[n][1] && c.t == 0154 && c.x == 0164 && m50_mem[0164 + 5] == 07777;
+                for (uint16_t k = 0; k < 5u; k++) ok = ok && m50_mem[0164 + k] == cases[n][2 + k];
+                char what[96];
+                snprintf(what, sizeof what, "ND-100 15B A %o D %o: P+1, registers kept, the five words (MONQL)",
+                         cases[n][0], cases[n][1]);
+                check(ok, what);
+            }
+        }
+
         /* 321B from an ND-500 program with a function outside 1 to 8 (nd-lang probe G321F on
          * lane 2: the error return, ERRCODE -2 not understood, the function word not written):
          * stops by name and leaves the word alone (BUGS.md M33). */

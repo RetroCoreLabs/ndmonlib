@@ -1,0 +1,72 @@
+# SINTRAN III Monitor Call: SETUP (not in the Monitor Calls manual)
+# Octal: 15B
+# Worker SETUP = 103417B in segment 006-S3FS (MCTAB[15B] at 005635B in 044-S3IDPIT, SINTRAN III VSX/500 L)
+
+octal: 15B
+name: SETUP
+short_names:
+- SETUP
+description: >-
+  Not in the Monitor Calls manual (ND-860228.2 EN). From an ND-100 program it writes five words at
+  the address in X that describe a buffer of A:D bytes starting at the word address in T. MAC-1415C
+  makes this call when it assembles from a file. The name is the worker's symbol in SINTRAN III
+  L07 SYMBOL-1-LIST (SETUP=103417).
+notes:
+- What the five words are used for by SINTRAN is not known; their values are measured and match the worker's code.
+parameters:
+- name: ByteCount
+  type: INTEGER
+  io: I
+  description: A:D, a double word (A high, D low), the number of bytes in the buffer.
+- name: Buffer
+  type: INTEGER
+  io: I
+  description: T, the word address of the buffer.
+- name: Block
+  type: ARRAY
+  io: O
+  description: X, the address of five words that are written.
+calling:
+  nd100:
+    measured:
+      - what: 'MON 15 with T 157246B, X 157272B (two 24B-word buffers of 1000B + n), A 0, D 10B, as MAC-1415C makes it: back at P+1, A D T X as loaded, five words written at X: 157245B 157245B 157245B 157251B 17B (the T buffer untouched).'
+        evidence: 'nd-lang tools/image/nd100-probes/MONPE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01'
+      - what: 'T 154B, X 164B (10B words of 7777B each), nine cases of A, D: (0, 10B) 153 153 153 157 17; (0, 0) 153 153 153 153 17; (0, 1) 153 153 153 154 7; (0, 20B) 153 153 153 163 17; (0, 100B) 153 153 153 213 17; (1, 10B) 153 153 153 100157 17; (5, 10B) the same; (0, 177777B) 153 153 153 100153 7; (0, 7) 153 153 153 157 7. Every case back at P+1 with A D T X as loaded; only the five words written. So word 0, 1 and 2 = T - 1; word 3 = T + low 16 bits of ((A:D) - 1) / 2 (shifted right, the A word only reaching it through its last bit); word 4 = 7, plus 10B when D is even.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONQL.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01'
+      - what: 'The worker SETUP (006-S3FS 103417B, nd100-dis at base 026000B): STD I 37 (to AASTC/ASTCK), SPUSH (003752B); SAD SHR 1 (A:D shifted right one); A := D, D := 0, A := A + T; the bit shifted out sets D bit 3 when it is 0 (BSET BAC 30 DD), and with D bit 3 set A := A - 1 (BSKP ZRO 30 DD skips RADD CM1 0 DA when it is clear); X := B + 6; STA ,X 3; T := T - 1; STT ,X 0, ,X 1, ,X 2; A := 7 + D, STA ,X 4; then SUCPB (031064B) with T 5 copies the five words to the user; SPOP (003776B). Names from L07 SYMBOL-1-LIST.'
+        evidence: 'NDInsight tools/sintran-segment-carver/versions/L-VSX-500/segments/006-S3FS.bin; MCTAB[15B] = 103417B read at 005635B of 044-S3IDPIT.bin'
+    available: true
+    params:
+      - {name: ByteCount, loc: reg, regs: [A, D], kind: int32, source: {doc: carve, note: 'SETUP 103424B SAD SHR 1 on A:D; MONQL'}}
+      - {name: Buffer, loc: reg, regs: [T], kind: int16, source: {doc: carve, note: 'SETUP 103427B RADD ST DA, 103437B RADD CM1 0 DT; MONQL'}}
+      - {name: Block, loc: reg_addr, regs: [X], kind: buffer, io: O, when: success, bytes: 10, source: {doc: carve, note: 'SETUP 103451B SAT 5, SUCPB: five words to the user; MONQL: nothing else written'}}
+    result: []
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'MONPE and MONQL: every case back at P+1 with A D T X as loaded'}
+  nd500:
+    available: false
+    note: 'Not measured from an ND-500 program; the ND-500 entry stops by name.'
+compatibility:
+  nd100: true
+  nd500: false
+  user_programs: true
+  rt_programs: false
+  system_programs: false
+source:
+  document: none (not in ND-860228.2 EN)
+  handler: SETUP 103417B, 006-S3FS, SINTRAN III VSX/500 L
+  page: 0
+  line: 0
+  scan_date: ''
+  scanned_by: ''
+extraction:
+  date: '2026-12-01'
+  version: '1.0'
+  validated: true
+  ocr_corrected: false
+  method: carve and lane-2 measurement
+emulation:
+  status: implemented
+  last_updated: '2026-12-01'
+  note: 'ND-100 form only (mon_work_15B_SETUP); the ND-500 entry stops by name.'
