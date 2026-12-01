@@ -72,6 +72,14 @@ add_executable(test_xat_parity
 target_link_libraries(test_xat_parity PRIVATE mon)
 add_test(NAME xat_parity COMMAND test_xat_parity)
 
+# SINTRAN III file access (src/support/mon_file_rights.c): the access word in the side file, the
+# default of a new file, the check on every open and 237B SetFileAccess, as measured on lane 2
+add_executable(test_file_rights
+    unit/test_file_rights.c
+)
+target_link_libraries(test_file_rights PRIVATE mon)
+add_test(NAME file_rights COMMAND test_file_rights)
+
 # The ndparity program itself: usage error, then add / check / strip / copy-in / copy-out on
 # real files (test/ndparity_cli.cmake)
 if(TARGET ndparity)

@@ -168,7 +168,8 @@ static void test_new_even_file_flagged(void)
           "new even file: its side file says ndfs.parity true");
 }
 
-/* A new file with a byte of odd parity: left raw, no side file. */
+/* A new file with a byte of odd parity: left raw, not flagged. (Its side file holds the access
+ * word and creator a new file gets, src/support/mon_file_rights.c.) */
 static void test_new_mixed_file_not_flagged(void)
 {
     int fno = mon_file_open("\"NEWM\"", "DATA", ACCESS_SEQ_WRITE);
@@ -181,7 +182,8 @@ static void test_new_mixed_file_not_flagged(void)
     char text[16];
     check(get("NEWM.DATA", text, sizeof text) == 3 && memcmp(text, buf, 3) == 0,
           "new mixed file: the host bytes are as written (C3 43 80)");
-    check(!exists("NEWM.DATA.xat"), "new mixed file: no side file");
+    get_xat("NEWM.DATA", text, sizeof text);
+    check(!strstr(text, "ndfs.parity"), "new mixed file: not flagged ndfs.parity");
 }
 
 /* A program writes a byte with odd parity to a flagged file: the parity goes back into the
@@ -190,7 +192,7 @@ static void test_other_keys_kept(void)
 {
     put_text("KEEP.SYMB", "AC");
     put_text("KEEP.SYMB.xat",
-             "{ \"rights\": 1234, \"acorn.access\": 7, \"ndfs.parity\": true, \"ndfs.type\": \"SYMB\" }\n");
+             "{ \"rights\": 1279, \"acorn.access\": 7, \"ndfs.parity\": true, \"ndfs.type\": \"SYMB\" }\n");
     int fno = mon_file_open("KEEP", "SYMB", ACCESS_RAND_RDWR);
     check(fno >= 64, "other keys: a flagged file opens");
     if (fno < 64) return;
@@ -204,7 +206,7 @@ static void test_other_keys_kept(void)
           "other keys: the file is raw now: 41 C3 (parity put back) 43 (as written)");
     get_xat("KEEP.SYMB", text, sizeof text);
     check(!strstr(text, "ndfs.parity"), "other keys: ndfs.parity is gone");
-    check(strstr(text, "\"rights\":1234") && strstr(text, "\"acorn.access\":7") &&
+    check(strstr(text, "\"rights\":1279") && strstr(text, "\"acorn.access\":7") &&
               strstr(text, "\"ndfs.type\":\"SYMB\""),
           "other keys: rights, acorn.access and ndfs.type are kept");
 

@@ -198,6 +198,13 @@ int mon_file_delete(const char* spec, char* why, size_t why_max);
  * MON_FILE_INDEXES_STOP with `why` set (a scratch file, a user not in a good USERS.JSON):
  * the caller stops the program by name. No host I/O is left to the caller. */
 #define MON_FILE_INDEXES_STOP MON_FILE_DELETE_STOP
+/* 237B SetFileAccess: the file named by spec (looked up as mon_file_delete does) gets the access
+ * word (mon_file_rights.h) in its side file. The owner may always change it; another user gets
+ * 070B without D in the tier that applies (nd-lang probes G50R and G50S, lane 2). Returns 0; a
+ * SINTRAN error number (021B, 047B, 056B, 057B, 070B, 074B); or MON_FILE_DELETE_STOP with why
+ * set for what was not measured. */
+int mon_file_set_access(const char* spec, unsigned word, char* why, size_t why_max);
+
 int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
                      unsigned* object_index, char* why, size_t why_max);
 
@@ -206,9 +213,24 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
  *   MON_OPEN_SIDE_FILE_BAD   - the side file NAME.TYPE.xat is not a JSON object, or holds
  *                              "ndfs.parity" as something else than true or false;
  *   MON_OPEN_PARITY_FLAG_BAD - the file is flagged "ndfs.parity" but a byte has bit 7 set.
+ *   (MON_OPEN_SIDE_FILE_BAD also when the access word cannot be read: a bad "rights" key,
+ *   or a bad default or friend list in USERS.JSON.)
  * Neither is a SINTRAN answer: 50B stops the program by name. */
 #define MON_OPEN_SIDE_FILE_BAD   (-103)
 #define MON_OPEN_PARITY_FLAG_BAD (-104)
+/* The access word of the file refuses the access code (mon_file_rights.h): the SINTRAN error is
+ * MON_OPEN_NO_RIGHT_BASE - the return (0106 Not write access, 0110 Not write and append access,
+ * 0111 Not read access, 0113 Not read and write access). */
+#define MON_OPEN_NO_RIGHT_BASE (-2000)
+/* The access code and the file's access word make a case not measured: 50B stops by name. */
+#define MON_OPEN_RIGHTS_NOT_MEASURED (-105)
+/* A new empty file at host_path, with its access word and creator in its side file (the
+ * creator's default file access, mon_file_rights.h). A scratch file (replace_scratch) that is
+ * there is made again empty and gets no side file. 0; MON_FILE_CREATE_EXISTS when the file is
+ * there; MON_FILE_CREATE_STOP with why set when it or its side file could not be written. */
+#define MON_FILE_CREATE_EXISTS (-62)
+#define MON_FILE_CREATE_STOP   (-1)
+int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why, size_t why_max);
 int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode, int requested_file_no);
 int mon_file_open(const char* filename, const char* filetype, uint8_t access_mode);
 int mon_file_close(int file_number);

@@ -32,7 +32,6 @@
 #include "mon_calling_gen.h"
 #include <stdio.h>
 #include <string.h>
-#include <unistd.h>  /* unlink */
 
 static MonResult create_file(MonContext* ctx, const char* filename, uint32_t start_address,
                              uint32_t num_pages);
@@ -119,36 +118,22 @@ static MonResult create_file(MonContext* ctx, const char* filename, uint32_t sta
         mon_build_host_path(filename, host_path, sizeof(host_path));
     }
 
-    /* Check if file already exists */
-    FILE* test_fp = fopen(host_path, "rb");
-    if (test_fp) {
-        fclose(test_fp);
-
-        /* For scratch files, delete and recreate (they are temporary) */
-        if (is_scratch_file) {
-            mon_log(MON_LOG_DEBUG, MON_ID_221B ": Deleting existing scratch file '%s'", host_path);
-            unlink(host_path);
-        } else {
-            mon_log(MON_LOG_WARN, MON_ID_221B ": File '%s' already exists", host_path);
-            mon_set_error(ctx, MON_ERR_FILE_ALREADY_EXISTS);  /* 076B File already exists */
-            return MON_ERROR;
-        }
-    }
-
-    /* Create empty file */
-    FILE* fp = fopen(host_path, "wb");
-    if (!fp) {
-        mon_log(MON_LOG_WARN, MON_ID_221B ": Failed to create file '%s'", host_path);
-        mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);  /* 141B Transfer error */
-        return MON_ERROR;
-    }
-
     /* The new file holds 0 bytes, indexed or contiguous: under SINTRAN III the contiguous
      * file of 4 pages (nd-lang tests/moncall M221 case 03) came off the pack with 0 bytes,
      * as CREATE-FILE's do (MC41). It was filled with NoOfPages * 2048 bytes here before
      * (BUGS.md M23). The pages a contiguous file reserves are not kept: a host file has no
      * pages (open in M23, with the page-count errors 067B and 075B). */
-    fclose(fp);
+    char why[1200];
+    int made = mon_file_create_empty(host_path, is_scratch_file != 0, why, sizeof why);
+    if (made == MON_FILE_CREATE_EXISTS) {
+        mon_log(MON_LOG_WARN, MON_ID_221B ": File '%s' already exists", host_path);
+        mon_set_error(ctx, MON_ERR_FILE_ALREADY_EXISTS);  /* 076B File already exists */
+        return MON_ERROR;
+    }
+    if (made != 0) {
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
 
     mon_log(MON_LOG_DEBUG, MON_ID_221B ": OUT: Created file '%s' (%o pages)",
             host_path, num_pages);

@@ -32,6 +32,7 @@ add_library(mon STATIC
     src/support/mon_terminal_types.c
     src/support/mon_parity.c
     src/support/mon_xat.c
+    src/support/mon_file_rights.c
     ${MON_HANDLER_SOURCES}
 )
 

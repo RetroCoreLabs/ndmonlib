@@ -165,6 +165,50 @@ int mon_config_get_user_index(const char* user, unsigned* dir_index, unsigned* u
     return found;
 }
 
+int mon_config_get_default_file_access(const char* user, unsigned* word) {
+    cJSON* root;
+    const cJSON* entry;
+    const cJSON* item;
+    int rc = 0;
+    if (!user || !user[0]) return 0;
+    root = load_user_file();
+    entry = find_user(root, user);
+    item = entry ? cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_DEFAULT_ACCESS_KEY) : NULL;
+    if (item) {
+        double v = cJSON_IsNumber(item) ? item->valuedouble : -1.0;
+        /* bit 15 is not SINTRAN's (RetroIO keeps its own lock there): refused */
+        if (v < 0.0 || v > 32767.0 || v != (double)(unsigned)v) {
+            rc = -1;
+        } else {
+            *word = (unsigned)v;
+            rc = 1;
+        }
+    }
+    cJSON_Delete(root);
+    return rc;
+}
+
+int mon_config_get_friends(const char* user, char* text, size_t size) {
+    cJSON* root;
+    const cJSON* entry;
+    const cJSON* item;
+    int rc = 0;
+    if (!user || !user[0]) return 0;
+    root = load_user_file();
+    entry = find_user(root, user);
+    item = entry ? cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_FRIENDS_KEY) : NULL;
+    if (item) {
+        if (!cJSON_IsString(item) || strlen(item->valuestring) >= size) {
+            rc = -1;
+        } else {
+            memcpy(text, item->valuestring, strlen(item->valuestring) + 1);
+            rc = 1;
+        }
+    }
+    cJSON_Delete(root);
+    return rc;
+}
+
 int mon_config_get_user_name(unsigned dir_index, unsigned user_index, char* name, size_t size) {
     cJSON* root;
     const cJSON* users;

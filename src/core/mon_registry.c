@@ -1306,7 +1306,7 @@ void mon_register_all_handlers(void) {
         "Sets the access protection for a file. You should specify the access for yourself, friends, and othe",  /* Description */
         "[I] FileName (STRING): File name. It is most efficient to use unabbreviated file names, e.g. EXAMPLE:TEXT. The default file type is :SYMB.\\n[I] PublicAccess (STRING): Public access. Use N or a combination of R, W, A, C, and D. Public access is typically set to R or N.\\n[I] FriendAccess (STRING): Friend access. Use N or a combination of R, W, A, C, and D. Friend access is typically set to RWA or R.\\n[I] OwnAccess (STRING): Own access. Use N or a combination of R, W, A, C, and D. Own access is typically RWACD, though lesser combinations can be used (e.g. RWAC to protect your own files from accidental deletion by yourself).",  /* Parameter details */
         mon_237B_SetFileAccess,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         4             /* Param count */
     );
     mon_register_ex(

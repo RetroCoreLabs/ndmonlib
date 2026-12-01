@@ -120,6 +120,27 @@ int mon_config_get_object_index(const char* user, const char* name_type,
 int mon_config_forget_object_index(const char* user, const char* name_type);
 
 /**
+ * A user's default file access and friends, from the user's object in USERS.JSON, under the
+ * key names RetroIO gives the same user-entry fields (RetroIO NdfsPropertyBagKeys:
+ * DefaultFileAccess, Friends):
+ *
+ *   "ndfs.default_file_access": a JSON number, the access word every new file of the user
+ *       gets (user entry bytes 40-41): own tier bits 0-4, friend 5-9, public 10-14, in each
+ *       R=1 W=2 A=4 C=8 D=16. Not there: the system default (mon_file_rights.h).
+ *   "ndfs.friends": text "NAME=LETTERS,NAME=LETTERS", e.g. "GUEST=RWA,OPER=R" (user entry
+ *       bytes 48-63, friends by name; RetroIO keeps the original numbers apart in
+ *       "ndfs.friends_original", not read here).
+ *
+ * Returns 1 and the value; 0 when USERS.JSON, the user or the key is not there; -1 when the
+ * key is there with a value of the wrong form (a number outside 0..32767, text that does not
+ * fit), which the caller must report, never take as "no key".
+ */
+#define MON_CONFIG_DEFAULT_ACCESS_KEY "ndfs.default_file_access"
+#define MON_CONFIG_FRIENDS_KEY        "ndfs.friends"
+int mon_config_get_default_file_access(const char* user, unsigned* word);
+int mon_config_get_friends(const char* user, char* text, size_t size);
+
+/**
  * The name of a user from its directory index and user index: the other way round from
  * mon_config_get_user_index, over the same USERS.JSON entries, for 214B GetUserName.
  * The first entry with both indexes counts. The name is copied as the file spells it.

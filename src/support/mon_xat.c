@@ -107,15 +107,24 @@ static int load_side_file(const char *xat, cJSON **root, char *why, size_t why_m
     return 0;
 }
 
+/* The side file of host_path loaded: 0 with *root (NULL when there is none) and xat filled, or
+ * -1 with why set. */
+static int load_for(const char *host_path, char *xat, size_t xat_max, cJSON **root, char *why,
+                    size_t why_max)
+{
+    *root = NULL;
+    if (mon_xat_path(host_path, xat, xat_max) != 0) {
+        snprintf(why, why_max, "the side file name of %s is too long", host_path);
+        return -1;
+    }
+    return load_side_file(xat, root, why, why_max);
+}
+
 int mon_xat_get_bool(const char *host_path, const char *key, char *why, size_t why_max)
 {
     char xat[1100];
     cJSON *root;
-    if (mon_xat_path(host_path, xat, sizeof xat) != 0) {
-        snprintf(why, why_max, "the side file name of %s is too long", host_path);
-        return -1;
-    }
-    if (load_side_file(xat, &root, why, why_max) != 0) return -1;
+    if (load_for(host_path, xat, sizeof xat, &root, why, why_max) != 0) return -1;
     if (!root) return 0;
     const cJSON *item = cJSON_GetObjectItemCaseSensitive(root, key);
     int rc = 0;
@@ -131,28 +140,82 @@ int mon_xat_get_bool(const char *host_path, const char *key, char *why, size_t w
     return rc;
 }
 
-int mon_xat_set_bool(const char *host_path, const char *key, int value, char *why, size_t why_max)
+int mon_xat_get_number(const char *host_path, const char *key, long *value, char *why,
+                       size_t why_max)
+{
+    char xat[1100];
+    cJSON *root;
+    if (load_for(host_path, xat, sizeof xat, &root, why, why_max) != 0) return -1;
+    if (!root) return 0;
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(root, key);
+    int rc = 0;
+    if (item) {
+        double d = cJSON_IsNumber(item) ? item->valuedouble : 0.5;
+        if (!cJSON_IsNumber(item) || d != (double)(long)d) {
+            snprintf(why, why_max, "%s: %s is not a whole number", xat, key);
+            rc = -1;
+        } else {
+            *value = (long)d;
+            rc = 1;
+        }
+    }
+    cJSON_Delete(root);
+    return rc;
+}
+
+int mon_xat_get_string(const char *host_path, const char *key, char *out, size_t out_max,
+                       char *why, size_t why_max)
+{
+    char xat[1100];
+    cJSON *root;
+    if (load_for(host_path, xat, sizeof xat, &root, why, why_max) != 0) return -1;
+    if (!root) return 0;
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(root, key);
+    int rc = 0;
+    if (item) {
+        const char *text = cJSON_IsString(item) ? item->valuestring : NULL;
+        if (!text) {
+            snprintf(why, why_max, "%s: %s is not text", xat, key);
+            rc = -1;
+        } else if (strlen(text) >= out_max) {
+            snprintf(why, why_max, "%s: %s is too long", xat, key);
+            rc = -1;
+        } else {
+            memcpy(out, text, strlen(text) + 1);
+            rc = 1;
+        }
+    }
+    cJSON_Delete(root);
+    return rc;
+}
+
+/* The one writer of a side file: key set to item (taken over, freed here), or taken out when
+ * item is NULL; every other key kept; written in one step; a side file left with no keys is
+ * deleted; nothing is written when the key already holds the same value. */
+static int set_item(const char *host_path, const char *key, cJSON *item, char *why,
+                    size_t why_max)
 {
     char xat[1100], tmp[1110];
     cJSON *root;
-    if (mon_xat_path(host_path, xat, sizeof xat) != 0) {
-        snprintf(why, why_max, "the side file name of %s is too long", host_path);
+    if (load_for(host_path, xat, sizeof xat, &root, why, why_max) != 0) {
+        cJSON_Delete(item);
         return -1;
     }
     snprintf(tmp, sizeof tmp, "%s.tmp", xat);
-    if (load_side_file(xat, &root, why, why_max) != 0) return -1;
-    const cJSON *item = root ? cJSON_GetObjectItemCaseSensitive(root, key) : NULL;
-    if (value ? cJSON_IsTrue(item) : item == NULL) {
-        cJSON_Delete(root); /* already so */
+    const cJSON *old = root ? cJSON_GetObjectItemCaseSensitive(root, key) : NULL;
+    if (item ? (old != NULL && cJSON_Compare(old, item, 1)) : old == NULL) {
+        cJSON_Delete(item); /* already so */
+        cJSON_Delete(root);
         return 0;
     }
     if (!root) root = cJSON_CreateObject();
     if (!root) {
+        cJSON_Delete(item);
         snprintf(why, why_max, "no memory for %s", xat);
         return -1;
     }
     cJSON_DeleteItemFromObjectCaseSensitive(root, key);
-    if (value) cJSON_AddItemToObject(root, key, cJSON_CreateTrue());
+    if (item) cJSON_AddItemToObject(root, key, item);
     int rc = 0;
     if (cJSON_GetArraySize(root) == 0) {
         if (remove(xat) != 0) {
@@ -165,6 +228,23 @@ int mon_xat_set_bool(const char *host_path, const char *key, int value, char *wh
     }
     cJSON_Delete(root);
     return rc;
+}
+
+int mon_xat_set_bool(const char *host_path, const char *key, int value, char *why, size_t why_max)
+{
+    return set_item(host_path, key, value ? cJSON_CreateTrue() : NULL, why, why_max);
+}
+
+int mon_xat_set_number(const char *host_path, const char *key, long value, char *why,
+                       size_t why_max)
+{
+    return set_item(host_path, key, cJSON_CreateNumber((double)value), why, why_max);
+}
+
+int mon_xat_set_string(const char *host_path, const char *key, const char *value, char *why,
+                       size_t why_max)
+{
+    return set_item(host_path, key, value ? cJSON_CreateString(value) : NULL, why, why_max);
 }
 
 int mon_xat_remove(const char *host_path)

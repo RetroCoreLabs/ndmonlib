@@ -312,6 +312,12 @@ emulation:
         from the SINTRAN III file numbers"; the linker's OPEN returned 65 and 101
         in observed runs.
 
+    - claim: "Every open is checked against the file's access word: access 0 needs W (106B), 1 and 3 need R (111B), 2 and 4 need R and W (113B), 5 needs W and A (110B, also with WD or AD alone). The owner gets the own tier only: own D with public R, or with friend R, still gave 111B. Another user gets the public tier: LANE2 on a SYSTEM file with public R opened access 1 and got 106B for access 0."
+      evidence: "nd-lang probe tools/image/nd500-probes/G50R.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md; nd-lang probe tools/image/nd500-probes/G50S.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md"
+    - claim: "A quoted new name (\"G50RQ\", access 0) made the file with the creator's default access (public R, friend RWA, own RWACD); a quoted name of a file that is there gave 076B."
+      evidence: "nd-lang probe tools/image/nd500-probes/G50R.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md cases 18, 19"
+    - claim: "Not measured: access codes 6 to 11 against a tier without all of R, W, A, C (stopped by name); whether the access check comes before the open-again check (inference: before); W without A for access 0 (inference: enough)."
+      evidence: "ndmonlib src/support/mon_file_rights.c mon_rights_open_error"
   unverified:
     - "The ND-500 took access code 10 (one above the manual's last, 9): a new name in quotes was opened (normal return, file number 103B) and a file open for write gave 105B File already open, not 116B. Codes 10 and 11 open a file that is there (nd-lang tests/oracle/filelib/H02 under SINTRAN III, two boots); what a transfer through such a file does is not known, and ndmonlib stops the program by name for it, for 11 with a new name in quotes or on a file open for write, and for codes above 11 (BUGS.md M23, open). The ND-100 gave 104B for 10 and 11 (12B, 13B), and for 13B on a file that does not exist, so there the code is looked at before the name. Evidence: nd-lang tests/moncall/golden/nd500/M50.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5), nd-lang tests/moncall/golden/nd100/M50.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
     - >-
@@ -505,3 +511,8 @@ changes:
     old: (none)
     new: 'the ND-100 form with X 0 reads the name from the terminal up to RETURN (probe MONQY)'
     why: 'DITAP gives 50B with X 0; ndmonlib stopped it by name'
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: (no access check)
+    new: "the access word is checked on every open: 106B, 110B, 111B, 113B"
+    why: "measured on lane 2 with nd-lang probes G50R and G50S"

@@ -170,3 +170,21 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: implemented
+  last_updated: '2026-12-01'
+  verified:
+    - claim: "The owner set N/N/R, then N/N/RWA, then R/RWA/RWACD on its own file: normal returns each time, although the own tier had no D. Lower case letters count as upper case (rwacd); NR gave own READ. The word is kept in the file's side file NAME.TYPE.xat under rights (the RetroIO key), 5/5/5 bits, own 0-4."
+      evidence: "nd-lang probe tools/image/nd500-probes/G50R.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md; nd-lang probe tools/image/nd500-probes/G50S.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md"
+    - claim: "A letter X gives 021B; a file that is not there (NOSUCHR:DATA) gives 056B; LANE2 on (SYSTEM)MON-CALL-NAMES-A:DATA (public R, no D for LANE2) gives 070B."
+      evidence: "nd-lang probe tools/image/nd500-probes/G50R.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md cases 9, 10; nd-lang probe tools/image/nd500-probes/G50S.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md case 20"
+    - claim: "NC-LIB fopen(.., 'w') calls it with four descriptors (name, public, friend, own) after 221B and 50B; the friend access of the new file went from RWA to R."
+      evidence: "nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 1"
+    - claim: "Not measured, stopped by name: an empty access text, SYSTEM on another user's file, another user with D, fewer than four arguments. The order of the letter check and the file lookup is inference."
+      evidence: "ndmonlib src/handlers/mon_237B_SetFileAccess.c, src/support/mon_file_table.c mon_file_set_access"
+changes:
+  - date: '2026-12-01'
+    field: emulation
+    old: (stub, error -1)
+    new: "implemented as measured: owner always, 021B, 056B, 070B; word in .xat rights"
+    why: "measured on lane 2 with nd-lang probes G50R and G50S"

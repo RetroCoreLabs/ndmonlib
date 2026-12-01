@@ -24,6 +24,7 @@
 #include "mon_errors.h"
 #include "mon_parity.h" /* the parity flag of a host file (ndfs.parity) */
 #include "mon_xat.h"    /* NAME.TYPE.xat side files */
+#include "mon_file_rights.h" /* the access word of a file and the open check */
 
 #ifdef _WIN32
 #define strcasecmp _stricmp
@@ -586,20 +587,27 @@ static int file_is_open(const char* host_path) {
     return 0;
 }
 
-int mon_file_delete(const char* spec, char* why, size_t why_max) {
-    SintranFileName fn;
+/* An existing file named by spec, looked up the way DELETE-FILE does (nd-lang tests/moncall
+ * M70, lane 2): the name checked part by part, the user named or the one logged in, the name as
+ * given else the one abbreviation that fits, in that user's folder. 0 with the host path in
+ * path_out, the logged-in user in me_upper and the parsed name in fn; a SINTRAN error number;
+ * or MON_FILE_DELETE_STOP with why set. other_user_error: the answer for a file of another user
+ * named in spec, given before the lookup (070B for DELETE-FILE); 0 looks the file up there.
+ * default_type: the type of a name given without one; NULL gives 056B then (DELETE-FILE). */
+static int find_existing(const char* spec, int other_user_error, const char* default_type,
+                         SintranFileName* fn,
+                         char* me_upper, char* path_out, size_t path_max, char* why,
+                         size_t why_max) {
     const char* me = mon_config_get_current_user();
-    char me_upper[SINTRAN_MAX_USER + 1];
     char text[160];
     char sintran[64];
     char host_path[512];
     char resolved[512];
-    const char* path = host_path;
     size_t k;
     int r;
 
     if (why && why_max) why[0] = '\0';
-    r = mon_check_sintran_name(spec, &fn, why, why_max);
+    r = mon_check_sintran_name(spec, fn, why, why_max);
     if (r == MON_NAME_NOT_MEASURED) return MON_FILE_DELETE_STOP;
     if (r) return r; /* 021B ILLEGAL CHARACTER IN PARAMETER, cases 27 and 28 */
 
@@ -614,22 +622,23 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
                  "SINTRAN root", me_upper);
         return delete_stop(why, why_max, text);
     }
-    if (fn.user[0] && !mon_config_get_user_index(fn.user, NULL, NULL))
+    if (fn->user[0] && !mon_config_get_user_index(fn->user, NULL, NULL))
         return MON_ERR_NO_SUCH_USER_MAIN;
-    /* Another user's file: 070B, also for SYSTEM (case 22, measured as LANE2 and as SYSTEM;
-     * friend access was not measured and is not modelled). That this comes before the
-     * file is looked up is an inference: the measured file was there. */
-    if (fn.user[0] && strcmp(fn.user, me_upper) != 0) return MON_ERR_NOT_DIRECTORY_ACCESS;
+    if (other_user_error && fn->user[0] && strcmp(fn->user, me_upper) != 0)
+        return other_user_error;
 
-    /* No type: 056B, though M70-LB:DATA was there (case 20; the manual: "The type must be
-     * specified (no default type)"). */
-    if (!fn.type[0]) return MON_ERR_NO_SUCH_FILE_NAME;
+    /* No type: 056B for DELETE-FILE, though M70-LB:DATA was there (case 20; the manual: "The
+     * type must be specified (no default type)"); the caller's default type otherwise. */
+    if (!fn->type[0]) {
+        if (!default_type) return MON_ERR_NO_SUCH_FILE_NAME;
+        snprintf(fn->type, sizeof fn->type, "%s", default_type);
+    }
 
     /* The host file: the name as given, else the one abbreviation that fits (cases 18, 21),
      * in the user's own folder. The name check above lets no '.', '/' or '\' through, so
      * the path stays in that folder. */
-    snprintf(sintran, sizeof sintran, "(%s)%s", fn.user[0] ? fn.user : me_upper, fn.name);
-    if (mon_translate_path(sintran, fn.type, host_path, sizeof host_path) != 0)
+    snprintf(sintran, sizeof sintran, "(%s)%s", fn->user[0] ? fn->user : me_upper, fn->name);
+    if (mon_translate_path(sintran, fn->type, host_path, sizeof host_path) != 0)
         return delete_stop(why, why_max, "the file name does not fit a host path");
     if (access(host_path, F_OK) != 0) {
         r = sintran_resolve_abbrev(host_path, resolved, sizeof resolved);
@@ -638,9 +647,9 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
             /* SINTRAN looks in SYSTEM after the own user for a name without a user (50B,
              * GFILI). Whether DELETE-FILE does was not measured: stop when SYSTEM has it. */
             char sys_spec[64], sys_path[512], sys_found[512];
-            if (!fn.user[0] && strcmp(me_upper, "SYSTEM") != 0) {
-                snprintf(sys_spec, sizeof sys_spec, "(SYSTEM)%s", fn.name);
-                if (mon_translate_path(sys_spec, fn.type, sys_path, sizeof sys_path) == 0 &&
+            if (!fn->user[0] && strcmp(me_upper, "SYSTEM") != 0) {
+                snprintf(sys_spec, sizeof sys_spec, "(SYSTEM)%s", fn->name);
+                if (mon_translate_path(sys_spec, fn->type, sys_path, sizeof sys_path) == 0 &&
                     (access(sys_path, F_OK) == 0 ||
                      sintran_resolve_abbrev(sys_path, sys_found, sizeof sys_found) != -46))
                     return delete_stop(why, why_max, "the name is not in the own user but "
@@ -648,10 +657,28 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
             }
             return MON_ERR_NO_SUCH_FILE_NAME; /* case 15 */
         }
-        path = resolved;
+        snprintf(host_path, sizeof host_path, "%s", resolved);
     }
     /* The host keeps one version of a file: ;1 is it (case 26), ;2 gives 074B (case 25). */
-    if (fn.version > 1u) return MON_ERR_NO_SUCH_FILE_VERSION;
+    if (fn->version > 1u) return MON_ERR_NO_SUCH_FILE_VERSION;
+    if (strlen(host_path) >= path_max)
+        return delete_stop(why, why_max, "the host path of the file is too long");
+    memcpy(path_out, host_path, strlen(host_path) + 1);
+    return 0;
+}
+
+int mon_file_delete(const char* spec, char* why, size_t why_max) {
+    SintranFileName fn;
+    char me_upper[SINTRAN_MAX_USER + 1];
+    char text[160];
+    char found[512];
+    const char* path = found;
+    /* Another user's file: 070B, also for SYSTEM (case 22, measured as LANE2 and as SYSTEM;
+     * friend access was not measured and is not modelled). That this comes before the
+     * file is looked up is an inference: the measured file was there. */
+    int r = find_existing(spec, MON_ERR_NOT_DIRECTORY_ACCESS, NULL, &fn, me_upper, found,
+                          sizeof found, why, why_max);
+    if (r) return r;
     if (file_is_open(path)) return delete_stop(why, why_max, "the file is open (deleting an "
                                                "open file was not measured)");
     if (remove(path) != 0) {
@@ -671,6 +698,42 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
             return delete_stop(why, why_max, "the file is deleted, but its object index could "
                                "not be taken out of " MON_CONFIG_USER_FILE);
     }
+    return 0;
+}
+
+int mon_file_set_access(const char* spec, unsigned word, char* why, size_t why_max) {
+    SintranFileName fn;
+    char me_upper[SINTRAN_MAX_USER + 1];
+    char found[512];
+    char owner[64];
+    char rwhy[1200];
+    unsigned old_word;
+    /* A file of another user is looked up and its access word decides (below). A name with no
+     * type is NAME:SYMB (the manual, page 447: "The default file type is :SYMB"; not
+     * measured). */
+    int r = find_existing(spec, 0, "SYMB", &fn, me_upper, found, sizeof found, why, why_max);
+    if (r) return r; /* 056B: NOSUCHR:DATA (nd-lang probe G50R case 9) */
+    if (mon_rights_of_file(found, &old_word, owner, sizeof owner, rwhy, sizeof rwhy) != 0)
+        return delete_stop(why, why_max, rwhy);
+    /* The owner may change the access with or without D in the own tier: own R, then RWA,
+     * then RWACD, all normal returns (G50R cases 1, 7, 8). */
+    if (strcasecmp(owner, me_upper) != 0) {
+        unsigned tier;
+        /* LANE2 on (SYSTEM)MON-CALL-NAMES-A:DATA, public R: 070B (G50S case 20). The manual
+         * (@SET-FILE-ACCESS rule 1) says D access is needed, and that SYSTEM may set any
+         * file's access; neither a tier with D nor SYSTEM on another user's file was
+         * measured, so both stop by name. */
+        if (strcmp(me_upper, "SYSTEM") == 0)
+            return delete_stop(why, why_max, "SetFileAccess: SYSTEM on another user's file "
+                               "was not measured");
+        if (mon_rights_for_user(found, me_upper, &tier, rwhy, sizeof rwhy) != 0)
+            return delete_stop(why, why_max, rwhy);
+        if (!(tier & MON_RIGHT_D)) return MON_ERR_NOT_DIRECTORY_ACCESS;
+        return delete_stop(why, why_max, "SetFileAccess: another user's file with D access "
+                           "was not measured");
+    }
+    if (mon_rights_set(found, word, rwhy, sizeof rwhy) != 0) return delete_stop(why, why_max, rwhy);
+    mon_log(MON_LOG_DEBUG, "SET-FILE-ACCESS: '%s' -> %s word %06o", spec, found, word);
     return 0;
 }
 
@@ -1145,6 +1208,17 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
          * caller stops the program by name on -100, and nothing is made. */
         if (access_mode > ACCESS_RAND_EXTEND && access_mode != 10) return -100;
         fp = fopen(host_path, "w+b");  /* absent + quoted -> create */
+        if (fp) {
+            /* The new file gets the creator's default file access, as G50RQ:DATA did under
+             * SINTRAN III (nd-lang probe G50R case 18, read back with ndtool --stat). */
+            char why[1200];
+            if (mon_rights_new_file(host_path, mon_config_get_current_user(), why, sizeof why) != 0) {
+                mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
+                fclose(fp);
+                remove(host_path);
+                return MON_OPEN_SIDE_FILE_BAD;
+            }
+        }
     } else if (!fp && is_scratch && allows_write) {
         fp = fopen(host_path, "w+b");  /* scratch files are created on open */
     }
@@ -1241,6 +1315,34 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         mon_log(MON_LOG_WARN, "MON OPEN: Cannot seek to start of '%s'", host_path);
         fclose(fp);
         return -46;
+    }
+
+    /* The file's access word against the access code (mon_file_rights.c: the table measured
+     * on lane 2 with nd-lang probes G50R and G50S, and which tier applies to whom). A scratch
+     * file is the program's own and is not checked. That SINTRAN checks the access before it
+     * looks for the file among the program's open files is inference: no probe opened a file
+     * twice without the right. */
+    if (!is_scratch) {
+        char why[1200];
+        unsigned tier;
+        if (mon_rights_for_user(host_path, mon_config_get_current_user(), &tier, why, sizeof why) != 0) {
+            mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
+            fclose(fp);
+            return MON_OPEN_SIDE_FILE_BAD;
+        }
+        int refused = mon_rights_open_error(access_mode, tier);
+        if (refused == MON_RIGHTS_NOT_MEASURED) {
+            mon_log(MON_LOG_WARN, "MON OPEN: access code %d with tier %02o on '%s' was not measured",
+                    access_mode, tier, host_path);
+            fclose(fp);
+            return MON_OPEN_RIGHTS_NOT_MEASURED;
+        }
+        if (refused != 0) {
+            mon_log(MON_LOG_WARN, "MON OPEN: '%s' access code %d, tier %02o -> %03oB",
+                    host_path, access_mode, tier, (unsigned)refused);
+            fclose(fp);
+            return MON_OPEN_NO_RIGHT_BASE - refused;
+        }
     }
 
     /* A file this program already has open, opened again. What SINTRAN III VSX/500 L gave
@@ -1424,6 +1526,33 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
               host_path, file_number, access_mode, is_scratch ? ", scratch" : "");
 
     return file_number;
+}
+
+int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why, size_t why_max) {
+    FILE* fp = fopen(host_path, "rb");
+    if (fp) {
+        fclose(fp);
+        if (!replace_scratch) return MON_FILE_CREATE_EXISTS;
+        /* a scratch file is temporary: made again empty */
+        mon_log(MON_LOG_DEBUG, "MON CREATE: deleting the old scratch file '%s'", host_path);
+        unlink(host_path);
+    }
+    fp = fopen(host_path, "wb");
+    if (!fp) {
+        snprintf(why, why_max, "CreateFile: the host file %s could not be made", host_path);
+        return MON_FILE_CREATE_STOP;
+    }
+    fclose(fp);
+    if (replace_scratch) return 0;
+    /* CREATE-FILE gave G50RN:DATA the default file access of its user (nd-lang probe G50R
+     * case 17, read back with ndtool --stat before case 21 changed it). */
+    char rwhy[1200];
+    if (mon_rights_new_file(host_path, mon_config_get_current_user(), rwhy, sizeof rwhy) != 0) {
+        remove(host_path);
+        snprintf(why, why_max, "CreateFile: %s", rwhy);
+        return MON_FILE_CREATE_STOP;
+    }
+    return 0;
 }
 
 void mon_file_note_write(OpenFileEntry* entry) {

@@ -220,6 +220,8 @@ emulation:
         in mon_file_table.c only after a literal open fails on a read open, and
         never here. Commit badb3c4.
 
+    - claim: "The new file gets the creator's default file access: G50RN:DATA had public R, friend RWA, own RWACD (the default of user LANE2), kept in its side file as rights and rights.owner."
+      evidence: "nd-lang probe tools/image/nd500-probes/G50R.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md case 17"
   unverified:
     - >-
       The indexed / contiguous / allocated distinction the manual draws is NOT
@@ -317,3 +319,8 @@ changes:
       MAC and assembly_500 examples, and the check against the ndmonlib handler.
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
       with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: (access not kept)
+    new: "the new file gets the creator's default access in NAME.TYPE.xat"
+    why: "measured on lane 2 with nd-lang probe G50R"

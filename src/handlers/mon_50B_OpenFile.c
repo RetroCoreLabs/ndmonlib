@@ -192,8 +192,11 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             case -101:                                                          /* TERMINAL opened a second time (mon_file_table.c terminal_open) */
                 mon_request_halt(ctx, "OpenFile (50B): TERMINAL opened again while a file holds a number from 130B up, or none is free; not measured on SINTRAN III");
                 return MON_ERROR;
-            case MON_OPEN_SIDE_FILE_BAD:                                        /* NAME.TYPE.xat unreadable (mon_xat.h) */
-                mon_request_halt(ctx, "OpenFile (50B): the side file NAME.TYPE.xat of the file is not a JSON object, or its ndfs.parity is not true or false");
+            case MON_OPEN_SIDE_FILE_BAD:                                        /* NAME.TYPE.xat or USERS.JSON unreadable (mon_xat.h, mon_file_rights.h) */
+                mon_request_halt(ctx, "OpenFile (50B): the side file NAME.TYPE.xat of the file is not a JSON object or holds a key of the wrong form (ndfs.parity, rights), or USERS.JSON holds a bad default file access or friend list; the log names it");
+                return MON_ERROR;
+            case MON_OPEN_RIGHTS_NOT_MEASURED:                                  /* access codes 6 to 11 against a smaller tier */
+                mon_request_halt(ctx, "OpenFile (50B): this access code against the file's access word (a tier without all of R, W, A and C) was not measured on SINTRAN III");
                 return MON_ERROR;
             case MON_OPEN_PARITY_FLAG_BAD:                                      /* flagged, but not 7-bit */
                 mon_request_halt(ctx, "OpenFile (50B): the file is flagged ndfs.parity in its .xat side file but holds a byte with bit 7 set");
@@ -201,6 +204,12 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             case -102:                                                          /* "TERMINAL" in quotes (mon_file_table.c) */
                 mon_request_halt(ctx, "OpenFile (50B): the name TERMINAL in quotes was not measured on SINTRAN III");
                 return MON_ERROR;
+            case MON_OPEN_NO_RIGHT_BASE - 0106:
+            case MON_OPEN_NO_RIGHT_BASE - 0110:
+            case MON_OPEN_NO_RIGHT_BASE - 0111:
+            case MON_OPEN_NO_RIGHT_BASE - 0113:                                 /* refused by the access word (nd-lang probes G50R, G50S) */
+                mon_set_error(ctx, MON_OPEN_NO_RIGHT_BASE - file_number);
+                break;
             default:
                 mon_log(MON_LOG_WARN, MON_ID_50B
                         ": unmapped open error %d - reporting 056B, which is probably wrong."

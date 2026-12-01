@@ -50,6 +50,23 @@ int mon_xat_get_bool(const char *host_path, const char *key, char *why, size_t w
  * JSON object, or it could not be written). */
 int mon_xat_set_bool(const char *host_path, const char *key, int value, char *why, size_t why_max);
 
+/* A number key: 1 and *value when it is there; 0 when it is not or there is no side file; -1
+ * with why set when the side file cannot be read or the key is not a whole JSON number. */
+int mon_xat_get_number(const char *host_path, const char *key, long *value, char *why,
+                       size_t why_max);
+
+/* A text key copied into out: 1 when it is there; 0 when it is not or there is no side file;
+ * -1 with why set when the side file cannot be read, or the key is not text or does not fit. */
+int mon_xat_get_string(const char *host_path, const char *key, char *out, size_t out_max,
+                       char *why, size_t why_max);
+
+/* A number or text key set (text NULL takes it out), every other key kept, the same way as
+ * mon_xat_set_bool. Returns 0, or -1 with why set. */
+int mon_xat_set_number(const char *host_path, const char *key, long value, char *why,
+                       size_t why_max);
+int mon_xat_set_string(const char *host_path, const char *key, const char *value, char *why,
+                       size_t why_max);
+
 /* Deletes the side file of host_path (the file itself was deleted). 0 when it is gone or was
  * never there, -1 when it could not be deleted. */
 int mon_xat_remove(const char *host_path);
