@@ -2035,6 +2035,11 @@ int mon_read_command_buffer_char(void) {
     return -1;  /* end of line (CR already delivered) */
 }
 
+void mon_end_command_buffer(void) {
+    g_command_buffer[0] = '\0';
+    g_command_buffer_pos = 1;   /* past the CR: mon_read_command_buffer_char gives -1 */
+}
+
 void mon_reset_command_buffer_pos(void) {
     g_command_buffer_pos = 0;
 }

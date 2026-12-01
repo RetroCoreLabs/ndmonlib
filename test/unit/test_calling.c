@@ -412,7 +412,8 @@ static void test_16B_errors(void)
 }
 
 /* 12B on the ND-100: A = the word address of the text; back at P+1 with the registers as they
- * were (nd-lang probe MONP8 cases 01 to 03). The text goes into the command buffer. */
+ * were (nd-lang probe MONP8 cases 01 to 03). The text is not given back on device 0: after 12B
+ * a read of device 0 waited for the terminal (MONP8), so the command line counts as read. */
 static void test_12B(void)
 {
     MonContext ctx; MonNd100 c;
@@ -422,11 +423,11 @@ static void test_12B(void)
     check(run_nd100(&ctx, &c, 012) == MON_SUCCESS && c.skip == 0 && c.a == 03000 && c.t == 0123
               && c.x == 0456 && c.d == 03777,
           "ND-100 12B: P+1, A, D, T, X as they were (MONP8 01)");
-    check(strcmp(mon_get_command_buffer(), "HELLO-THERE") == 0, "ND-100 12B: the text is in the command buffer");
+    check(mon_read_command_buffer_char() == -1, "ND-100 12B: device 0 gives neither the text nor a CR (MONP8)");
     nd100_mem[03000] = 023400;   /* an apostrophe, then 0: the empty text */
     nd100_init(&c); c.a = 03000;
-    check(run_nd100(&ctx, &c, 012) == MON_SUCCESS && c.skip == 0 && strcmp(mon_get_command_buffer(), "") == 0,
-          "ND-100 12B with an empty text: P+1, the buffer empty (MONP8 03)");
+    check(run_nd100(&ctx, &c, 012) == MON_SUCCESS && c.skip == 0 && mon_read_command_buffer_char() == -1,
+          "ND-100 12B with an empty text: P+1, device 0 gives no CR (MONP8 03)");
 
     /* ND-500: the [count][address] descriptor, as the handler read it before */
     mock_init_ctx(&ctx);

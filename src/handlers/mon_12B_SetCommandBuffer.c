@@ -69,6 +69,20 @@ MonResult mon_work_12B_SetCommandBuffer(MonContext* ctx, MonArgs_12B* a) {
 
     mon_log(MON_LOG_DEBUG, MON_ID_12B ": IN: Command='%s'", command);
 
+    if (ctx->caller_nd100) {
+        /* From an ND-100 program SINTRAN III did not give the text back on device 0: after 12B
+         * a read of device 0 waited for the terminal (nd-lang probe MONP8 on lane 2), and
+         * PLANC-100-C, which calls 12B at its start, read its first command from the terminal
+         * with no empty line before it (one "*" prompt on lane 2). So the command line counts
+         * as read. What SINTRAN III does with the text itself was not measured; it is not used
+         * here. */
+        mon_log(MON_LOG_INFO, MON_ID_12B ": ND-100 text '%s' not used (what SINTRAN III does "
+                              "with it is not measured)", command);
+        mon_end_command_buffer();
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+
     /* Store in shared command buffer */
     mon_set_command_buffer(command);
 

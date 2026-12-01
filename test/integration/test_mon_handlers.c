@@ -1220,6 +1220,25 @@ static void test_nd100_1B_device0(void) {
     mon_set_command_buffer("");
     check(nd100_inbt0(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0215,
           "ND-100 1B T 0 with nothing after the name: CR with parity, 215");
+
+    /* 12B from an ND-100 program, then 1B T 0 (nd-lang probe MONP8): P+1, the registers as
+     * they were; device 0 then reads the terminal, not the text and not a CR. With no console
+     * here the terminal read gives 003B. */
+    mon_set_command_buffer("");
+    m50_text(0100, "HELLO-THERE'");
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.a = 0100; c.d = 1; c.t = 2; c.x = 3;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 012;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && c.a == 0100 && c.d == 1 &&
+              c.t == 2 && c.x == 3,
+          "ND-100 12B: P+1, A D T X as they were (MONP8)");
+    ConsoleIO* keep = mon_file_table_get_console();
+    mon_file_table_set_console(NULL);
+    check(nd100_inbt0(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 03,
+          "ND-100 1B T 0 after 12B: the terminal (no console here: 003B), not the text, not a CR (MONP8)");
+    mon_file_table_set_console(keep);
 }
 
 static void test_nd100_50B(void) {

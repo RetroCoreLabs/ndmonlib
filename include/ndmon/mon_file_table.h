@@ -392,6 +392,10 @@ int mon_read_command_buffer_char(void);
 void mon_reset_command_buffer_pos(void);
 void mon_set_command_buffer(const char* command);
 
+/* The command line has been read, its CR too: mon_read_command_buffer_char gives -1 from now on
+ * (an ND-100 program's device 0 then reads the terminal, MON 1B). */
+void mon_end_command_buffer(void);
+
 /* ============================================================
  * Scratch File Support
  *
