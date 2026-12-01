@@ -1371,11 +1371,40 @@ static void test_nd100_50B(void) {
         c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0132,
               "ND-100 117B on 121B, not open: P+1, 132B in A (MONPK run 1, 07)");
-        m50_mem[03010] = fr; m50_mem[03012] = 1; m50_mem[03013] = 01000;
+        /* Past the end, inside the file's last page (nd-lang probe MONPO; MONPK run 2, 04 gave 0
+         * too): block 1, 1000B words of a 1000B-word file: A 0, the 400B words of the file, then
+         * the page after the file's end, 0 here (on the disc it is what the page held) */
+        for (uint16_t w = 0; w < 01010; w++) m50_mem[04000 + w] = 07777;
+        m50_mem[03010] = fr; m50_mem[03012] = 1; m50_mem[03013] = 01000; m50_mem[03014] = 0;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
+        int past = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0 && !ctx.halt_requested &&
+                   m50_mem[04000 + 01000] == 07777;
+        for (uint16_t w = 0; w < 0400; w++) past = past && m50_mem[04000 + w] == (uint16_t)(01400 + w);
+        for (uint16_t w = 0400; w < 01000; w++) past = past && m50_mem[04000 + w] == 0;
+        check(past, "ND-100 117B block 1, 1000B words: the file's 400B words, then the page's rest, A 0 (MONPO 01)");
+        /* block 0 with 2000B words: the whole page; then block -1 starts at the end of the page:
+         * 022B, nothing written (MONPO 01, 02); block 4 (2000B bytes on) 022B too (MONPO 03) */
+        m50_mem[03012] = 0; m50_mem[03013] = 02000;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0 && m50_mem[04000] == 01000,
+              "ND-100 117B block 0, 2000B words: the whole page, A 0 (MONPO 01)");
+        m50_mem[04000] = 07777; m50_mem[03012] = 0177777;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 022 && m50_mem[04000] == 07777,
+              "ND-100 117B block -1 after the last page: P+1, 022B, nothing written (MONPO 02)");
+        m50_mem[03012] = 4;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.a == 022 && m50_mem[04000] == 07777,
+              "ND-100 117B a block after the last page: 022B (MONPO 03)");
+        m50_mem[03012] = 1; m50_mem[03013] = 02000;
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
         c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-              "ND-100 117B past the end of the file (not measured how many words come): the program stops by name");
+              "ND-100 117B running past the end of the last page (not measured): the program stops by name");
         mon_file_close(fr);
     }
     mon_file_table_reset();

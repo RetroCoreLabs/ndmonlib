@@ -2306,6 +2306,17 @@ int mon_file_read_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, u
     return 0;
 }
 
+int mon_file_size(OpenFileEntry* entry, uint32_t* size) {
+    *size = 0;
+    if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
+    const long keep = ftell(entry->host_file);
+    if (keep < 0 || fseek(entry->host_file, 0, SEEK_END) != 0) return MON_ERR_TRANSFER_ERROR;
+    const long end = ftell(entry->host_file);
+    if (end < 0 || fseek(entry->host_file, keep, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
+    *size = (uint32_t)end;
+    return 0;
+}
+
 int mon_file_write_block(OpenFileEntry* entry, uint32_t block, const uint8_t* buf, uint32_t n) {
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
     const long long offset = (long long)block * n;

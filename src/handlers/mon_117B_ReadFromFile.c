@@ -264,16 +264,47 @@ MonResult mon_work_117B_ReadFromFile(MonContext* ctx, MonArgs_117B* a) {
         mon_set_error(ctx, MON_ERR_NO_BUFFER_SPACE);   /* 131B No more buffer space */
         return MON_ERROR;
     }
-    uint32_t got = 0;
-    const uint32_t bs = entry->block_size ? entry->block_size : DEFAULT_BLOCK_SIZE;
-    const int e = mon_file_read_at(entry, (int32_t)a->BlockNo, bs, buf, n, &got);
-    if (e != 0 || got < n) {
+    /* Past the end of the file (nd-lang probe MONPO on lane 2, a file of 445B bytes, block size
+     * 2000B words = one page): SINTRAN III reads in pages. A read that starts inside the file
+     * and stays inside its last page (block 0 with 2000B words, or 223B words) gave A 0 and
+     * the whole count: the file's bytes, then what the page holds after them. A read that
+     * starts at or after the end of the file's last page (block 1, or block -1 after that read)
+     * gave 022B with nothing written. The page bytes after the file's end are what was on the
+     * disc page (MONPO saw 207B, 032012B, 135100B, then 0); the host file holds only the file's
+     * bytes, so here they are 0 - an inference, nothing else is known about them. A read that
+     * starts after the end of the file inside its last page, or runs past the end of the last
+     * page, was not measured and stops by name. */
+    uint32_t size = 0;
+    if (mon_file_size(entry, &size) != 0) {
         free(buf);
-        mon_request_halt(ctx, e != 0
-            ? "ReadFromFile (117B) from an ND-100 program with nothing at the position was not measured on SINTRAN III"
-            : "ReadFromFile (117B) from an ND-100 program reading past the end of the file was not measured on SINTRAN III");
+        mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
         return MON_ERROR;
     }
+    const uint32_t bs = entry->block_size ? entry->block_size : DEFAULT_BLOCK_SIZE;
+    const uint64_t at = ((int32_t)a->BlockNo == -1) ? (uint64_t)entry->current_position
+                                                    : (uint64_t)a->BlockNo * bs;
+    const uint64_t pages_end = ((uint64_t)size + 2047u) / 2048u * 2048u;
+    if (at >= pages_end) {
+        free(buf);
+        mon_set_error(ctx, MON_ERR_NO_SUCH_PAGE);   /* 022B, MONPO cases 02 and 03 */
+        return MON_ERROR;
+    }
+    if (at >= size || at + n > pages_end) {
+        free(buf);
+        mon_request_halt(ctx, at >= size
+            ? "ReadFromFile (117B) from an ND-100 program starting after the end of the file inside its last page was not measured on SINTRAN III"
+            : "ReadFromFile (117B) from an ND-100 program running past the end of the file's last page was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
+    uint32_t got = 0;
+    const int e = mon_file_read_at(entry, (int32_t)a->BlockNo, bs, buf, n, &got);
+    if (e != 0) {
+        free(buf);
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    memset(buf + got, 0, n - got);                  /* the page after the file's end */
+    entry->current_position = (uint32_t)(at + n);   /* block -1 goes on after the count */
     mon_area_put(&a->Buff, buf, n);
     free(buf);
     mon_log(MON_LOG_DEBUG, MON_ID_117B ": ND-100 file %o block %d, %u bytes", a->FileNo, (int)(int32_t)a->BlockNo, n);
