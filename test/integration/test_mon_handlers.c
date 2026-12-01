@@ -2256,8 +2256,11 @@ static void test_g220_g327_as_sintran(void) {
     mon_file_close((int)f1);
     check(call_327B_2(&ctx, 1) == MON_ERROR && ctx.error_code == MON_ERR_NOT_MASS_STORAGE,
           "327B function 2 on the terminal: 133B (G327 case 3)");
-    check(call_327B_2(&ctx, 0110) == MON_ERROR && ctx.halt_requested,
-          "327B function 2 on a number that is not open: not measured, stops by name");
+    check(call_327B_2(&ctx, 0110) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NOT_OPEN &&
+              mock_read_word(NULL, 0x308) == (uint32_t)-7,
+          "327B function 2 on 110B, not open: 132B, BlockSize not written (G32B)");
+    check(call_327B_2(&ctx, 6) == MON_ERROR && ctx.halt_requested,
+          "327B function 2 on 6: the rule below 100B is not known, stops by name");
     check(call_open_mon(&ctx, 144u, 0, 1, "NOSUCHX", "DATA") == MON_ERROR &&
               ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
           "220B NOSUCHX:DATA: 056B (G220 case 3)");

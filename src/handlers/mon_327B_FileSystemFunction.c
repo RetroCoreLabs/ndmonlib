@@ -70,15 +70,21 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
          * and from a PLANC-500 program (nd-lang probe G327 case 3). On an open disk file it
          * gave the normal return and did not write bs: set to -7 before, it was -7 after,
          * for file 65 from the ND-100 (MC31) and for G503D:DATA open with access 1 and with
-         * access 2 from the ND-500 (G327 cases 1 and 2). A number that is not open was not
-         * measured and stops by name. The N500-KJEMI and N5000-SUPER-TEST SUPER programs call
+         * access 2 from the ND-500 (G327 cases 1 and 2). A number that is not open: see below. The N500-KJEMI and N5000-SUPER-TEST SUPER programs call
          * function 2 on a disk file. */
         uint32_t u = ctx->arg_count > 1 ? mon_read_param_word(ctx, 1) : 0u;
         if (u == 1u) {
             mon_set_error(ctx, MON_ERR_NOT_MASS_STORAGE);   /* 133B */
             return MON_ERROR;
         }
+        /* A file number (100B to 177B) that is not open: 132B (NO FILE OPEN WITH THIS NUMBER),
+         * BlockSize not written (nd-lang probe G32B, 110B). Below 100B G32B gave 132B for 0 and
+         * 6 but 133B for 7; the rule for those is not known, so they stop by name below. */
         OpenFileEntry* e = is_mass_storage_file(u) ? mon_file_table_get((int)u) : NULL;
+        if (is_mass_storage_file(u) && (!e || !e->in_use)) {
+            mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);   /* 132B */
+            return MON_ERROR;
+        }
         if (!e || !e->in_use || e->is_terminal) {
             char why[128];  /* mon_request_halt keeps its own copy */
             snprintf(why, sizeof why, "FileSystemFunction (327B) function 2 on %oB, no open disk "
