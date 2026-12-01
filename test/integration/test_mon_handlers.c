@@ -3866,6 +3866,44 @@ static void test_delete_file_70B_54B_as_sintran(void) {
     unlink(outside);
 }
 
+/* 310B In8AndFlag from an ND-100 program (nd-lang probe MONQX, lane 2): own terminal T 1,
+ * the strategies after the log-in (break on every character), A D X loaded 1 2 3. Typed ABC and
+ * RETURN: one character a call, echoed, skip return, A the character (even parity) in bits 15
+ * to 8, D and X as loaded, T 100001B. */
+static void test_in8andflag_310B_nd100(void) {
+    static ConsoleIO script_console = { script_read, script_write, script_available,
+                                        NULL, NULL, NULL, NULL, NULL };
+    static const uint16_t want_a[4] = { 0040400u, 0041000u, 0141400u, 0106400u };
+    ConsoleIO* before = mon_file_table_get_console();
+    MonContext ctx; MonNd100 c;
+    printf("== 310B In8AndFlag from an ND-100 program (MONQX) ==\n");
+    mon_terminal_state_reset();
+    script_text = "ABC\r";
+    script_pos = 0;
+    mon_file_table_set_console(&script_console);
+    for (int k = 0; k < 4; k++) {
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 1; c.d = 2; c.t = 1; c.x = 3;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested &&
+                  c.a == want_a[k] && c.d == 2 && c.x == 3 && c.t == 0100001u,
+              "ND-100 310B: one character, skip return, A as SINTRAN gave, D X kept, T 100001B (MONQX)");
+    }
+    script_text = "A";
+    script_pos = 0;
+    mon_set_break_strategy(1u, 1, NULL, 0u);   /* letters do not break */
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.t = 1; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+          "ND-100 310B: a first character that does not break stops by name (not measured)");
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.t = 5; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+          "ND-100 310B on a device other than 1 stops by name (not measured)");
+    mon_terminal_state_reset();
+    mon_file_table_set_console(before);
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -3884,6 +3922,7 @@ int main(void) {
     test_inbufferstate_313B_slots();
     test_clearinbuffer_13B_empties();
     test_clearinbuffer_13B_keeps_a_script();
+    test_in8andflag_310B_nd100();
     test_inupto8bytes_21B_as_sintran();
     test_inbufferspace_66B_as_sintran();
     test_counts_on_stdio_pipe_M7();

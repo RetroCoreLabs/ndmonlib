@@ -462,13 +462,17 @@ MonTermFlags mon_terminal_flags_get(uint32_t device_no) {
 }
 
 bool mon_terminal_peek_break(MonTermFlags* flags, uint32_t device_no, uint8_t ch) {
+    return mon_terminal_peek_char(flags, device_no, ch).brk;
+}
+
+MonTermChar mon_terminal_peek_char(MonTermFlags* flags, uint32_t device_no, uint8_t ch) {
     TerminalState* state = (device_no < MAX_TERMINAL_DEVICES) ? &terminal_states[device_no] : NULL;
     /* Before any SetBreak every character breaks (mon_is_break_char, probe MC26). */
     const int32_t bs = (state && state->initialized) ? state->break_strategy : BREAK_STRAT_ALL;
     const int32_t es = (state && state->initialized) ? state->echo_strategy : ECHO_STRAT_ALL;
     return mon_terminal_char_step(flags, bs, state ? &state->user_break_table : NULL, es,
                                   state ? &state->user_echo_table : NULL,
-                                  state != NULL && state->eight_bit_io, ch).brk;
+                                  state != NULL && state->eight_bit_io, ch);
 }
 
 /* NINST, the 503B worker of SINTRAN III VSX/500 L (026-S3IMPIT 141360B..141512B), sets the
@@ -508,15 +512,19 @@ void mon_terminal_tables_from_read(uint32_t device_no, int32_t break_strategy,
 }
 
 bool mon_terminal_take_break(uint32_t device_no, uint8_t ch) {
+    return mon_terminal_take_own_char(device_no, ch).brk;
+}
+
+MonTermChar mon_terminal_take_own_char(uint32_t device_no, uint8_t ch) {
     MonTermFlags f = mon_terminal_flags_get(device_no);
-    const bool brk = mon_terminal_peek_break(&f, device_no, ch);
+    const MonTermChar tc = mon_terminal_peek_char(&f, device_no, ch);
     if (device_no < MAX_TERMINAL_DEVICES) {
         terminal_states[device_no].brechofl = f.brechofl;
         terminal_states[device_no].dflag_line = f.dflag_line;
     } else {
         no_terminal_flags = f;
     }
-    return brk;
+    return tc;
 }
 
 bool mon_should_echo_char(uint32_t device_no, uint8_t ch) {
@@ -776,4 +784,10 @@ void mon_set_input_no_wait(uint32_t device_no, bool on) {
 
 bool mon_is_input_no_wait(uint32_t device_no) {
     return device_no < MAX_TERMINAL_DEVICES && input_no_wait[device_no];
+}
+
+int mon_even_parity(uint8_t b) {
+    int v = b & 0x7F, n = 0;
+    for (int i = 0; i < 7; i++) n += (v >> i) & 1;
+    return (n & 1) ? (v | 0x80) : v;
 }

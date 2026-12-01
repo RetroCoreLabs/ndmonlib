@@ -36,13 +36,6 @@ MonResult mon_1B_InByte(MonContext* ctx) {
     return mon_nd500_1B(ctx);
 }
 
-/* bits 0-6 of b with an even-parity bit in bit 7 */
-static int mon_even_parity(uint8_t b) {
-    int v = b & 0x7F, n = 0;
-    for (int i = 0; i < 7; i++) n += (v >> i) & 1;
-    return (n & 1) ? (v | 0x80) : v;
-}
-
 /* The work part, the same for both CPUs. */
 MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
     /* The number of a second TERMINAL open (130B) is the own terminal: SINTRAN III read the

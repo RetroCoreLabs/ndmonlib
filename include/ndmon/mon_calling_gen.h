@@ -2634,6 +2634,48 @@ static inline MonResult mon_nd100_263B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 310B In8AndFlag (metadata/calls/310B_In8AndFlag.yaml) ---------------------------------------------- */
+typedef struct MonArgs_310B {
+    uint32_t DeviceNumber;
+    uint32_t Bytes01;
+    uint32_t NoOfBytes;
+} MonArgs_310B;
+MonResult mon_work_310B_In8AndFlag(MonContext *ctx, MonArgs_310B *a);
+
+static inline int mon_fetch_nd100_310B(MonNd100 *c, MonArgs_310B *a)
+{
+    a->DeviceNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_310B(MonContext *ctx, MonNd100 *c, const MonArgs_310B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->Bytes01;  /* Bytes01 */
+        c->t = (uint16_t)a->NoOfBytes;  /* NoOfBytes */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_310B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_310B a;
+    a.DeviceNumber = 0;
+    a.Bytes01 = 0;
+    a.NoOfBytes = 0;
+    const int e = mon_fetch_nd100_310B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_310B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_310B_In8AndFlag(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_310B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 312B CheckMonCall (metadata/calls/312B_CheckMonCall.yaml) -------------------------------------------- */
 typedef struct MonArgs_312B {
     uint32_t MonCallNumber;

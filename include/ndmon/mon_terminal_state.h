@@ -211,6 +211,11 @@ bool mon_terminal_peek_break(MonTermFlags* flags, uint32_t device_no, uint8_t ch
  * storing and echo (21B). */
 bool mon_terminal_take_break(uint32_t device_no, uint8_t ch);
 
+/* The same two with the whole answer of the driver (echo, drop, break): peek on a copy of the
+ * words, take on the terminal's own words (310B). */
+MonTermChar mon_terminal_peek_char(MonTermFlags* flags, uint32_t device_no, uint8_t ch);
+MonTermChar mon_terminal_take_own_char(uint32_t device_no, uint8_t ch);
+
 /* What a 503B read does to the terminal's own tables before it reads (NINST): -1 none, 0 to 8
  * a table (7 takes break_words / echo_words, four words, when given), anything else keeps the
  * table the terminal had. */
@@ -302,5 +307,9 @@ bool mon_is_escape_break(uint32_t device_no, uint8_t ch);
 void mon_set_user_escape_handler(uint32_t device_no, bool enabled, uint32_t address);
 bool mon_get_user_escape_enabled(uint32_t device_no);
 uint32_t mon_get_user_escape_address(uint32_t device_no);
+
+/* Bits 0-6 of b with an even-parity bit in bit 7, as SINTRAN III gave typed characters to
+ * 1B on device 0 and to 310B (nd-lang probes MONPN and MONQX, lane 2). */
+int mon_even_parity(uint8_t b);
 
 #endif /* MON_TERMINAL_STATE_H */

@@ -128,3 +128,28 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'Own terminal (T 1), the break and echo strategies SINTRAN gives after the log-in (no 3B or 4B before), A D X loaded 1 2 3; typed ABC and RETURN: four calls, each read one character, echoed it, and came back with the skip return, A = the character in bits 15 to 8 with its even-parity bit (040400B, 041000B, 141400B, 106400B for A, B, C, RETURN), bits 7 to 0 zero, D and X as loaded, T 100001B (one byte, bit 15: a break character)'
+        evidence: 'nd-lang tools/image/nd100-probes/MONQX.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 14)'
+    available: true
+    params:
+      - {name: DeviceNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, page: 311, example: mac, note: 'LDT DEVNO'}}
+    result:
+      - {name: Bytes01, reg: A}
+      - {name: NoOfBytes, reg: T}
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, page: 311, example: mac, note: 'JMP ERROR straight after MON 310; STD BYTES, STT COUNT on the skip return; skip return measured (MONQX)'}
+    unverified:
+      - 'Bytes 2 to 7 (D, L, X in the manual example): every measured read was one break character, so where a second byte goes and what happens to D, L and X then is not known; the work part stops by name when the first character does not break.'
+      - 'The error return and its code in A: from the manual example only.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-01'
+    field: calling
+    old: (none)
+    new: 'the ND-100 calling block: T the device, A the first byte, T the count with bit 15 for a break, skip return (probe MONQX)'
+    why: 'COB-GEN-C00 and PED-ENG-J call 310B from ND-100 programs; the handler was a stub'
