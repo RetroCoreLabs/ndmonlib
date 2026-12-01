@@ -2771,7 +2771,7 @@ void mon_register_all_handlers(void) {
         "Gets the number of the next byte to access in a file. The bytes in a file are numbered from 0.\n\n- Th",  /* Description */
         "[I] FileNumber (INTEGER): File number. See OpenFile.\\n[O] BytePointer (INTEGER4): The number of the next byte to access (32-bit value).",  /* Parameter details */
         mon_75B_GetStartByte,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

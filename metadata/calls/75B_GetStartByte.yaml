@@ -107,7 +107,7 @@ calling:
       source: {doc: measured, note: 'MONPS: the skip return with the pointer, 132B at P+1 for a file not open'}
   nd500:
     available: false
-    note: 'The ND-500 entry is the hand-written mon_75B_GetStartByte (not implemented: it stops).'
+    note: 'The ND-500 entry is the hand-written mon_75B_GetStartByte: it stops by name (not measured).'
 compatibility:
   manual_box:     # the manual's compatibility box, exact words
     machines: ND-100 and ND-500

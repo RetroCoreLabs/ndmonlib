@@ -32,15 +32,9 @@ MonResult mon_work_75B_GetStartByte(MonContext* ctx, MonArgs_75B* a) {
 }
 
 MonResult mon_75B_GetStartByte(MonContext* ctx) {
-    /* TODO: Implement GetStartByte (REABT) */
-
-    /* Log input parameters */
+    /* Only the ND-100 form is measured (nd-lang probe MONPS, mon_work_75B_GetStartByte); the
+     * ND-500 form was not, so an ND-500 program stops here by name. */
     MON_LOG_IN_WORD(ctx, 0, "FileNumber");
-
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
+    mon_request_halt(ctx, "GetStartByte (75B) from an ND-500 program was not measured");
     return MON_ERROR;
 }
