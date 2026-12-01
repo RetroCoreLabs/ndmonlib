@@ -7,6 +7,7 @@ description: Disassembles one machine instruction on the ND-500. Output is the i
 notes:
 - The returned string is truncated if it contains more characters than given in the last parameter.
 - Causes an error return in ND-500 if called from a standard domain started directly from SINTRAN III.
+- "Measured 2026-12-01 on SINTRAN III VSX/500 L (lane 2) from a PLANC-500 program started with ND, which is such a domain: ProgPointer 0 printed ILLEGAL ADDRESS and ended the program (probe G401); every program address from 08000000H to 0800001FH gave the normal return and the text 0B, no apostrophe, the rest of the buffer left as it was (probes G40A, G40B), the same text whatever byte lies at the address. The Monitor Call Package passes the buffer as the address of a count and an address. Why SINTRAN writes 0B is not known; ndmonlib stops by name (nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 5)."
 see_also: []
 parameters:
 - name: ProgPointer

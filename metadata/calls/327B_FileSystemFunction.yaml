@@ -160,6 +160,8 @@ emulation:
   verified:
     - claim: "Function 2 on a number that is no open file, from a PLANC-500 program, BlockSize -7 before: 110B gave 132B (NO FILE OPEN WITH THIS NUMBER), 0 and 6 gave 132B, 7 gave 133B; BlockSize not written. ndmonlib gives 132B for an unopened number from 100B to 177B; below 100B the rule is not known and it stops by name."
       evidence: "nd-lang probe G32B under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2); ndmonlib test_g220_g327_as_sintran"
+    - claim: "Function 2 on every number from 0 to 77B and on 200B, 377B, 400B, 1000B and 77777B, none opened, from a PLANC-500 program: always the error return, BlockSize not written. 133B for 1, 2, 3, 7, 17B, 44B to 47B, 52B to 77B, 200B, 377B, 400B and 1000B; 132B for 0, 4, 5, 6, 10B to 16B, 20B to 43B, 50B, 51B and 77777B. That 133B marks a logical device of this SINTRAN III and 132B a number that is none is inference; the set of devices is the lane-2 pack's. ndmonlib keeps the stop by name below 100B (other than 1): it has no list of the system's logical devices."
+      evidence: "nd-lang probe G32C on lane 2, nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 4"
     - claim: "Function 2 on an open disk file (G503D:DATA, access 1 and access 2) from a PLANC-500 program: the normal return and BlockSize not written (it kept -7), as from an ND-100 program (probe MC31, file 65); on the terminal 133B. A number that is not open was not measured and stops by name."
       evidence: "nd-lang probe G327 under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-220b-327b-401b-2026-12-01.md; ndmonlib test_g220_g327_as_sintran"
   last_updated: '2026-11-30'

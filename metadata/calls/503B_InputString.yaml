@@ -253,8 +253,14 @@ emulation:
         meaning: 'Missing parameter (fewer than 4 CALLG args)'
 
   verified:
-    - claim: "On the terminal (device 1), MaxNo 200, EchoStrat 0, BreakStrat 1 to 6, all 14 parameters given with the eight table words 0, one line AB,CD typed for each strategy: every call echoed one typed byte and took the error return with ERRCODE 1; the next call took the next byte. With only the first six parameters the same calls gave 40B. Why is not known; ndmonlib reads a line for strategies 1 and 2 (ndmonlib BUGS.md M32) and stops by name for 3 to 6."
-      evidence: "nd-lang probe G503T under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, tools/image/lane2-commands.sh), nd-lang docs/measurements/moncall-503b-130b-2026-12-01.md"
+    - claim: "On the terminal (device 1), MaxNo 64, one line AB,CD and RETURN typed for each call: BreakStrat 7 and EchoStrat 7 with the ND Linker B01's tables (-1 1 0 3 twice), BreakStrat 1 with EchoStrat 0, BreakStrat 2 with EchoStrat 0, and 7/7 again after 4B SetBreak and after 336B function 12B: every call read the whole line, 6 bytes, RETURN included, and echoed it. The bytes came with an even-parity bit in bit 7, as the lane-2 terminal sent them (101B 102B 254B 303B 104B 215B), with and without 336B function 12B."
+      evidence: "nd-lang probes G503X and G503Z under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, tools/image/lane2-commands.sh), nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 1 and 2"
+    - claim: "BreakStrat 3 to 6 and 0 (EchoStrat the same; one line AB,CD typed per call, MaxNo 64, tables 0): 3 gave A alone and did not echo it; 4 gave B and the comma (echoed B only); 5 gave C, D and RETURN; 6 gave the next line without its comma, A B C D RETURN (the comma neither stored nor echoed); 0 gave A alone. BreakStrat 9 with EchoStrat 0, right after the read with 0, gave B alone."
+      evidence: "nd-lang probe G503Y on lane 2, nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 2. One line per strategy: not enough for the tables."
+    - claim: "The line Ab1 ,.;:-+/CD typed, EchoStrat 0: BreakStrat 3 broke on every letter, space and sign but not on the digit (A, b, '1 ', then one byte each); 5 and 6 read the whole line to RETURN. BreakStrat 1 with EchoStrat 3 kept only the digit and RETURN; with 4 the letters, the space and RETURN (Ab CD); with 5 everything; with 6 the capital letters, the space and RETURN (A CD): an echo strategy 3 to 6 leaves out of the buffer what it does not echo. BreakStrat 9 right after a read with 1 read the whole line, right after a read with 0 one byte: 9 keeps the strategy of the read before. ndmonlib stops by name on 3 to 6 and on 9 (break or echo)."
+      evidence: "nd-lang probe G503S on lane 2, nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 2"
+    - claim: "The Monitor Call Package (MON-CALL-LIB-A00, #MON_P) passes 503B's fourteen operands as they are; a PLANC BYTES array given as the buffer is three operands, so every later parameter moves two places. After a normal 503B #MON_P tests a word of its frame it did not set, so a PLANC program sees the error return after a good read."
+      evidence: "nd500x MON log of nd-lang probe G503W (BreakStrat taken from data address 0, EchoStrat from 0FFH); probe G503X read the whole line and still took the error exit on both lanes; nd-lang runtime/planc_mon_ndmon.c call_raw; nd-lang docs/real-compiler-faults.md 3.20"
     - claim: 'On a disk file opened for sequential write (access 0) 503B gives 127B, nothing written.'
       evidence: >-
         nd-lang probe G503 on lane 2 (SINTRAN III VSX/500 L), 2026-12-01: a :DATA file opened
@@ -317,6 +323,16 @@ emulation:
 
   discrepancies:
     - was: >-
+        On the terminal every 503B call from a PLANC-500 program took one typed byte and the
+        error return with ERRCODE 1 (probes G503T, G503U, G503V; ndmonlib BUGS.md M32).
+      is: >-
+        Those probes passed the buffer as a BYTES array, which the Monitor Call Package hands
+        over as three operands: SINTRAN took BreakStrat and EchoStrat from data addresses 0
+        and 377B. With the buffer as one operand (G503X) strategies 1, 2 and 7 read the whole
+        line. The error return is the package's own (real-compiler-faults.md 3.20).
+      evidence: >-
+        nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 1.
+    - was: >-
         The working hypothesis that the ND linker's startup config answers ("Batch
         abortion", "Advanced mode") are read via 503B DVINST, and that feeding a 503B
         line would unblock it.
@@ -368,3 +384,8 @@ changes:
     old: (none)
     new: "On the terminal (device 1), MaxNo 200, EchoStrat 0, BreakStrat 1 to 6, all 14 parameters g..."
     why: "measured on lane 2 with nd-lang probes G5TN, G5TI and G503T"
+  - date: '2026-12-01'
+    field: emulation (verified), discrepancies
+    old: "the G503T one-byte reads as SINTRAN's answer; strategy 9 read as break on the count only"
+    new: "G503T passed the wrong parameters (a BYTES buffer is three operands); 1, 2 and 7 read the line; 9 keeps the strategy before and stops by name"
+    why: "measured on lane 2 with nd-lang probes G503W, G503X, G503Y, G503Z and G503S"

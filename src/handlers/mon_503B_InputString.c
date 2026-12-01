@@ -26,7 +26,8 @@
  *  3-6: System-defined tables
  *    7: User-defined 128-bit table (uses BreakT1-T4)
  *    8: Last user-defined table
- *    9: Max chars only - break only when MaxNo reached
+ *    9: the manual (SetBreak) says it changes only the maximum count; SINTRAN III kept the
+ *       break strategy of the read before (nd-lang probe G503S). Not carried out: stops.
  *
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
@@ -74,7 +75,8 @@ static bool is_break_char_ex(uint8_t ch, int32_t strategy, const BitTable128* us
             }
             return false;
         case BREAK_STRAT_MAX_ONLY:
-            /* Strategy 9: No character breaks - only count-based */
+            /* Strategy 9 never gets here: SINTRAN III kept the strategy of the read before
+             * for it (G503S), and the read stops the program by name first (strategy_known). */
             return false;
         default:
             /* The system tables 3-6 and any other value never get here: the read
@@ -120,11 +122,20 @@ static bool should_echo_char_ex(uint8_t ch, int32_t strategy, const BitTable128*
     }
 }
 
-/* The break and echo strategies whose meaning is known: -1 (none), 0, 1, 2, 7, 8, 9.
- * 3 to 6 are SINTRAN's own tables, which the manual does not list and which were not
- * measured; a read that asks for one (or for any other value) stops the program by name. */
+/* The break and echo strategies this handler carries out: -1 (none), 0, 1, 2, 7, 8.
+ * A read that asks for any other value stops the program by name:
+ *   3 to 6 are SINTRAN's own tables. Measured on SINTRAN III VSX/500 L (nd-lang probes
+ *     G503Y and G503S on lane 2, docs/measurements/moncall-503b-432b-327b-2026-12-01.md
+ *     section 2): as echo strategies they also leave out of the buffer the characters they
+ *     do not echo (6 dropped the comma and the small letters), and break strategy 3 broke on
+ *     letters and signs but not on digits. A few lines are not enough for the tables.
+ *   9 kept the break strategy of the read before: after a read with 1 it read the whole line,
+ *     after a read with 0 one byte (G503S). This handler used to read 9 as "break only on the
+ *     count", which is wrong. Carrying it out means 503B keeps its strategy as the terminal's,
+ *     and whether 1B and 313B then see that strategy was not measured.
+ *   9 as an echo strategy is not in the manual (SetEcho has -1 to 8). */
 static bool strategy_known(int32_t s) {
-    return s == -1 || (s >= 0 && s <= 2) || (s >= 7 && s <= 9);
+    return s == -1 || (s >= 0 && s <= 2) || s == 7 || s == 8;
 }
 
 MonResult mon_503B_InputString(MonContext* ctx) {
@@ -245,7 +256,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
     if (!strategy_known(break_strat) || !strategy_known(echo_strat)) {
         char why[160];
         snprintf(why, sizeof why, "InputString (503B): break strategy %d, echo strategy %d: "
-                 "the system tables 3 to 6 (and other values) were not measured on SINTRAN III",
+                 "the system tables 3 to 6, strategy 9 and other values are not carried out",
                  (int)break_strat, (int)echo_strat);
         mon_request_halt(ctx, why);
         return MON_ERROR;

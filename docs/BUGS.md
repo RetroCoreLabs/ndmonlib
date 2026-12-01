@@ -669,7 +669,19 @@ Monitor commands IF-ERROR-MACRO-STOP and IF-ERROR-FULL-STOP test. Its value and 
 see it were not measured, and no shell here runs ND-500 Monitor macros, so the code is not kept.
 The ND-5000 verification system (HD00_imaged.img user N500-VERIFY-DOM) runs from such macros.
 
-## M32 - 503B InputString on the terminal: break strategies 1 and 2 read a line, SINTRAN III took one byte and gave error 1 (open)
+## M32 - 503B InputString on the terminal: break strategies 1 and 2 read a line, SINTRAN III took one byte and gave error 1 (closed: the probe passed the wrong parameters)
+
+Closed 2026-12-01 (nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md sections 1 and
+2). The probes G503T, G503U and G503V passed the buffer as a PLANC BYTES array. The Monitor Call
+Package hands 503B its fourteen operands as they are, and a BYTES array is three operands (its
+address and the addresses of its two bounds), so SINTRAN III took BreakStrat from data address 0
+and EchoStrat from data address 377B: the one-byte reads came from those words. The error return
+is the package's own: after a normal 503B it tests a word of its frame it did not set (nd-lang
+docs/real-compiler-faults.md 3.20). With the buffer as one operand (probes G503X and G503Z) break
+strategies 1, 2 and 7 read the whole line on lane 2, as ndmonlib does; nothing changes in ndmonlib
+for them. What stays different: the typed bytes come with an even-parity bit in bit 7 on lane 2,
+made by nd100x's terminal card model, and ndmonlib gives them without it (owner question). The
+text below is the old entry.
 
 nd-lang probe G503T on lane 2 (SINTRAN III VSX/500 L, 2026-12-01): 503B on device 1, MaxNo 200,
 EchoStrat 0, BreakStrat 1 to 6, all 14 parameters with the eight table words 0, one line `AB,CD`
