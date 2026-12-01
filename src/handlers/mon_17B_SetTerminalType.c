@@ -12,6 +12,7 @@
  */
 
 #include "mon.h"
+#include "mon_calling_gen.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_terminal_state.h"
@@ -37,6 +38,22 @@ MonResult mon_17B_SetTerminalType(MonContext* ctx) {
     if (device_no == 0) device_no = 1;  /* own terminal */
     mon_set_terminal_type(device_no, (int32_t)type);
 
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
+/* The ND-100 work part (the generated entry mon_nd100_17B: T the device, A the type; the skip
+ * return). Measured on SINTRAN III VSX/500 L by nd-lang probe MONPZ (lane 2): T 1 with A 166006B
+ * (the A NDP-COMPILER-E gives it) skipped, and 16B then gave 166006B: all 16 bits are kept; T 1
+ * with A 6 skipped, 16B then gave 6. Devices other than 0 and 1 were not measured from an
+ * ND-100 program and stop by name. */
+MonResult mon_work_17B_SetTerminalType(MonContext* ctx, MonArgs_17B* a) {
+    if (a->DeviceNumber != 0u && a->DeviceNumber != 1u) {
+        mon_request_halt(ctx, "SetTerminalType (17B) from an ND-100 program on a device other "
+                              "than 0 and 1 was not measured");
+        return MON_ERROR;
+    }
+    mon_set_terminal_type(1u, (int32_t)(a->TerminalType & 0177777u));   /* 0 is the own terminal too */
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

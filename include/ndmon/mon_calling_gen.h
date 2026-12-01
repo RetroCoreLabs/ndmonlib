@@ -703,6 +703,46 @@ static inline MonResult mon_nd500_16B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 17B SetTerminalType (metadata/calls/17B_SetTerminalType.yaml) ------------------------------------------ */
+typedef struct MonArgs_17B {
+    uint32_t DeviceNumber;
+    uint32_t TerminalType;
+} MonArgs_17B;
+MonResult mon_work_17B_SetTerminalType(MonContext *ctx, MonArgs_17B *a);
+
+static inline int mon_fetch_nd100_17B(MonNd100 *c, MonArgs_17B *a)
+{
+    a->DeviceNumber = c->t;
+    a->TerminalType = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_17B(MonContext *ctx, MonNd100 *c, const MonArgs_17B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_17B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_17B a;
+    a.DeviceNumber = 0;
+    a.TerminalType = 0;
+    const int e = mon_fetch_nd100_17B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_17B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_17B_SetTerminalType(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_17B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 22B OutUpTo8Bytes (metadata/calls/22B_OutUpTo8Bytes.yaml) -------------------------------------------- */
 typedef struct MonArgs_22B {
     uint32_t DeviceNo;

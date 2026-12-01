@@ -1103,6 +1103,16 @@ static void test_m18_1B_62B_76B_as_sintran(void) {
           "76B 101B, 777B: 132B (M76 06, 07)");
     check(call_m18_2(&ctx, 076u, 0xFFFFFFFFu, 01000u) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NUMBER_RANGE,
           "76B -1: 127B (M76 08)");
+    check(call_m18_2(&ctx, 076u, 0100u, 100000u) == MON_SUCCESS && call_m18_2(&ctx, 076u, 0100u, 65536u) == MON_SUCCESS &&
+              call_m18_2(&ctx, 076u, 0100u, 131070u) == MON_SUCCESS,
+          "76B 100000, 65536, 131070: normal return (M76 10, 12, 13)");
+    check(call_m18_2(&ctx, 076u, 0100u, 65535u) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER &&
+              call_m18_2(&ctx, 076u, 0100u, 131071u) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER,
+          "76B 65535, 131071 (odd): 174B (M76 11, 14)");
+    check(call_m18_2(&ctx, 076u, 0100u, 131072u) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER &&
+              call_m18_2(&ctx, 076u, 0100u, 1048576u) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER &&
+              call_m18_2(&ctx, 076u, 0100u, 2147483646u) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER,
+          "76B 131072, 1048576, 2147483646: 174B (M76 15, 16, 17)");
     mon_file_table_reset();
 }
 
@@ -1565,6 +1575,21 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
               "ND-100 70B WHO-IS-ON stops by name (not carried out here)");
         mon_set_start_program(NULL);
+
+        /* 17B from an ND-100 program (nd-lang probe MONPZ on lane 2): T 1, A the type; the skip;
+         * 16B then gives all 16 bits back (166006B, the A NDP-COMPILER-E gives it) */
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 1; c.a = 0166006; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 017;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1, "ND-100 17B T 1 A 166006B: the skip (MONPZ 02)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 1; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 016;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0166006,
+              "ND-100 16B after it: 166006B, all 16 bits kept (MONPZ 03)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0777; c.a = 6; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 017;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+              "ND-100 17B on device 777B: not measured, stops by name");
+        mon_set_terminal_type(1u, 0);
 
         /* 221B from an ND-100 program (nd-lang tests/moncall M221 on lane 2): X the name, A D the
          * start address, T the address of the page count; made: the skip; again: 076B in A at P+1 */
