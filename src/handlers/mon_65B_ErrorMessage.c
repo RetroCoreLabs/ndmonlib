@@ -13,6 +13,7 @@
  */
 
 #include "mon.h"
+#include "mon_file_table.h"   /* mon_end_program */
 #include "mon_log.h"
 #include "mon_calling_gen.h"
 #include "ndmon/mon_error_text.h"
