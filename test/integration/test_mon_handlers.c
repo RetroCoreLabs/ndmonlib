@@ -1966,6 +1966,25 @@ static void test_nd100_50B(void) {
                   "ND-100 32B with no 047B in 512 bytes: not measured, stops by name");
         }
 
+        /* 71B and 72B from an ND-100 program (nd-lang tests/moncall/golden/nd100/M71.out and
+         * M72.out, lane 2): T the device; every case back at P+1 with A D T X as loaded */
+        {
+            static const uint16_t dev[] = {1u, 0u, 0777u, 0100u, 0177777u};
+            for (size_t k = 0; k < sizeof dev / sizeof dev[0]; k++) {
+                for (int call = 0; call < 2; call++) {
+                    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                    c.a = 0123456u; c.d = 0123456u; c.t = dev[k]; c.x = 0123456u;
+                    memset(&ctx, 0, sizeof ctx); ctx.mon_number = call == 0 ? 071 : 072;
+                    const MonResult r = mon_nd100_dispatch(&ctx, &c);
+                    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0123456u &&
+                              c.d == 0123456u && c.t == dev[k] && c.x == 0123456u &&
+                              mon_get_escape_enabled(1) == (call == 1),
+                          call == 0 ? "ND-100 71B: P+1, A D T X kept, escape off (M71 01-05)"
+                                    : "ND-100 72B: P+1, A D T X kept, escape on (M72 01-05)");
+                }
+            }
+        }
+
         /* 263B from an ND-100 program (nd-lang probe MONQK on lane 2): T the device, A the IOFlag,
          * D 7 and X 3 loaded; the skip with T the type and A:D the attributes, or P+1 with the
          * code in A and D T X kept */

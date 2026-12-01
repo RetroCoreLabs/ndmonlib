@@ -11,12 +11,21 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_terminal_state.h"
+#include "mon_calling_gen.h"
 
+/* The ND-500 entry the registry calls: the generated one (calling.nd500 of the YAML:
+ * CALLG DisableEscape, 1, DeviceNumber; fewer arguments give 157B, as every generated ND-500
+ * entry does - before the split 0 arguments were taken as device 1, ndmonlib BUGS.md M12).
+ * The ND-100 entry (T the device; back at P+1 with A D T X as loaded, nd-lang
+ * tests/moncall/golden/nd100/M71.out, devices 1, 0, 777B, 100B and 177777B on SINTRAN III
+ * VSX/500 L, lane 2) is mon_nd100_71B. Both run the work part below. */
 MonResult mon_71B_DisableEscape(MonContext* ctx) {
-    /* DeviceNumber is ignored for background programs; own terminal is selected.
-     * Device 1 == "own terminal". */
-    uint32_t device_no = (ctx->arg_count >= 1) ? mon_read_param_word(ctx, 0) : 1;
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
+    return mon_nd500_71B(ctx);
+}
+
+/* The work part, the same for both CPUs. */
+MonResult mon_work_71B_DisableEscape(MonContext* ctx, MonArgs_71B* a) {
+    uint32_t device_no = a->DeviceNumber;
 
     /* SINTRAN III, a PLANC-500 program on the ND-5000: devices 1, 0, 777B and 100B gave the
      * normal return, -1 (37777777777B) gave 174B Illegal parameter; twice on two boots

@@ -1516,6 +1516,128 @@ static inline MonResult mon_nd100_70B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 71B DisableEscape (metadata/calls/71B_DISABLEESCAPE.yaml) -------------------------------------------- */
+typedef struct MonArgs_71B {
+    uint32_t DeviceNumber;
+} MonArgs_71B;
+MonResult mon_work_71B_DisableEscape(MonContext *ctx, MonArgs_71B *a);
+
+static inline int mon_fetch_nd100_71B(MonNd100 *c, MonArgs_71B *a)
+{
+    a->DeviceNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_71B(MonContext *ctx, MonNd100 *c, const MonArgs_71B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_71B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_71B a;
+    a.DeviceNumber = 0;
+    const int e = mon_fetch_nd100_71B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_71B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_71B_DisableEscape(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_71B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_71B(MonContext *ctx, MonArgs_71B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 1u) {
+        mon_log(MON_LOG_WARN, "MON 71B: missing parameters (need 1, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_71B(MonContext *ctx, const MonArgs_71B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_71B(MonContext *ctx)
+{
+    MonArgs_71B a;
+    a.DeviceNumber = 0;
+    const int e = mon_fetch_nd500_71B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_71B_DisableEscape(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_71B(ctx, &a, r);
+    return r;
+}
+
+/* ---- MON 72B EnableEscape (metadata/calls/72B_EnableEscape.yaml) --------------------------------------------- */
+typedef struct MonArgs_72B {
+    uint32_t DeviceNumber;
+} MonArgs_72B;
+MonResult mon_work_72B_EnableEscape(MonContext *ctx, MonArgs_72B *a);
+
+static inline int mon_fetch_nd100_72B(MonNd100 *c, MonArgs_72B *a)
+{
+    a->DeviceNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_72B(MonContext *ctx, MonNd100 *c, const MonArgs_72B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_72B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_72B a;
+    a.DeviceNumber = 0;
+    const int e = mon_fetch_nd100_72B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_72B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_72B_EnableEscape(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_72B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_72B(MonContext *ctx, MonArgs_72B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 1u) {
+        mon_log(MON_LOG_WARN, "MON 72B: missing parameters (need 1, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_72B(MonContext *ctx, const MonArgs_72B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_72B(MonContext *ctx)
+{
+    MonArgs_72B a;
+    a.DeviceNumber = 0;
+    const int e = mon_fetch_nd500_72B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_72B_EnableEscape(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_72B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 73B SetMaxBytes (metadata/calls/73B_SetMaxBytes.yaml) ---------------------------------------------- */
 typedef struct MonArgs_73B {
     uint32_t FileNumber;
