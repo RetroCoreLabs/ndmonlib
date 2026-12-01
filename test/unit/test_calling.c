@@ -291,9 +291,9 @@ static void test_no_form(void)
     MonContext ctx; MonNd100 c;
     printf("== a call with no ND-100 calling form ==\n");
     nd100_init(&c); c.a = 7;
-    check(run_nd100(&ctx, &c, 0221) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
-              && strstr(ctx.halt_reason, "221B") != NULL,
-          "ND-100 221B (no calling block) stops by name");
+    check(run_nd100(&ctx, &c, 0214) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "214B") != NULL,
+          "ND-100 214B (no calling block) stops by name");
     check(c.a == 7 && c.skip == -1, "and leaves the registers and the return alone");
     check(run_nd100(&ctx, &c, 0400) == MON_ERROR && ctx.halt_requested,
           "a number above 377B stops by name (the MON instruction holds 8 bits)");

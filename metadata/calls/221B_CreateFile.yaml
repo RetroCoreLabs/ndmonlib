@@ -279,7 +279,8 @@ calling:
     measured:
       - what: "0, 0 made M221-A:DATA, normal return; again 076B; 0, 4 and a type in the name: normal return; -1 pages 067B, 7777777B pages 075B; a name in quotes 021B (no file made). Each made file holds 0 bytes."
         evidence: "nd-lang tests/moncall/golden/nd500/M221.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
-    available: true
+    available: false
+    note: 'The ND-500 entry is the hand-written mon_221B_CreateFile (one argument is enough there, ndmonlib BUGS.md M12); it shares the file making (create_file) with the ND-100 work part.'
     min_args: 3
     params:
       - {name: FileName, index: 0, pass: address, kind: descriptor, bytes: 64, inferred: true,

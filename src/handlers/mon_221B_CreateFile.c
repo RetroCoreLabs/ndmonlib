@@ -29,9 +29,13 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_path.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>  /* unlink */
+
+static MonResult create_file(MonContext* ctx, const char* filename, uint32_t start_address,
+                             uint32_t num_pages);
 
 MonResult mon_221B_CreateFile(MonContext* ctx) {
     /* Defensive check for argument count */
@@ -51,6 +55,27 @@ MonResult mon_221B_CreateFile(MonContext* ctx) {
     uint32_t start_address = (ctx->arg_count > 1) ? mon_read_param_word(ctx, 1) : 0;
     uint32_t num_pages = (ctx->arg_count > 2) ? mon_read_param_word(ctx, 2) : 1;
 
+    return create_file(ctx, filename, start_address, num_pages);
+}
+
+/* The ND-100 work part (the generated entry mon_nd100_70B: X the name ending in an apostrophe,
+ * A D the start address, T the address of the page count; the skip return, the code in A at
+ * P+1; nd-lang tests/moncall M221 on lane 2). A start address other than 0 puts the file at
+ * that page of the pack: not measured, it stops by name. */
+MonResult mon_work_221B_CreateFile(MonContext* ctx, MonArgs_221B* a) {
+    char filename[65];
+    mon_text_to_cstring(a->FileName, a->FileName_len, filename, (int)sizeof filename);
+    if (a->StartAddress != 0u) {
+        mon_request_halt(ctx, "CreateFile (221B) from an ND-100 program with a start address "
+                              "other than 0 was not measured");
+        return MON_ERROR;
+    }
+    return create_file(ctx, filename, a->StartAddress, a->NoOfPages);
+}
+
+/* The work both entries share: the file made with 0 bytes, or the error. */
+static MonResult create_file(MonContext* ctx, const char* filename, uint32_t start_address,
+                             uint32_t num_pages) {
     mon_log(MON_LOG_DEBUG, MON_ID_221B ": IN: FileName='%s', StartAddr=%o, NoOfPages=%o",
             filename, start_address, num_pages);
 

@@ -30,6 +30,7 @@ MonNd100Entry const mon_nd100_calls[MON_ND100_CALLS] = {
     [0120] = mon_nd100_120B,
     [0143] = mon_nd100_143B,
     [0162] = mon_nd100_162B,
+    [0221] = mon_nd100_221B,
     [0262] = mon_nd100_262B,
     [0312] = mon_nd100_312B,
 };

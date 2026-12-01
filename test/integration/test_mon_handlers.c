@@ -1535,6 +1535,27 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
               "ND-100 70B WHO-IS-ON stops by name (not carried out here)");
         mon_set_start_program(NULL);
+
+        /* 221B from an ND-100 program (nd-lang tests/moncall M221 on lane 2): X the name, A D the
+         * start address, T the address of the page count; made: the skip; again: 076B in A at P+1 */
+        m50_text(03200, "M221N-A'");
+        m50_mem[03300] = 0; m50_mem[03301] = 0;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.x = 03200; c.t = 03300; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0221;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1,
+              "ND-100 221B M221N-A, 0 0: made, the skip return (M221 01)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.x = 03200; c.t = 03300; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0221;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 076,
+              "ND-100 221B the same name again: 076B in A at P+1 (M221 02)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.x = 03200; c.t = 03300; c.d = 5; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0221;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+              "ND-100 221B with a start address: not measured, stops by name");
+        {
+            char hp[256];
+            if (mon_translate_path("M221N-A", "DATA", hp, sizeof hp) == 0) unlink(hp);
+        }
     }
 
     /* 74B and 75B from an ND-100 program (nd-lang probe MONPS on lane 2): T the file, the pointer

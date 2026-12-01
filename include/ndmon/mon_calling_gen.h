@@ -1854,6 +1854,61 @@ static inline MonResult mon_nd500_162B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 221B CreateFile (metadata/calls/221B_CreateFile.yaml) ---------------------------------------------- */
+typedef struct MonArgs_221B {
+    uint8_t  FileName[64];
+    uint32_t FileName_len;
+    uint32_t StartAddress;
+    uint32_t NoOfPages;
+} MonArgs_221B;
+MonResult mon_work_221B_CreateFile(MonContext *ctx, MonArgs_221B *a);
+
+static inline int mon_fetch_nd100_221B(MonNd100 *c, MonArgs_221B *a)
+{
+    {   /* FileName: bytes from the word address in X, left byte first; at most 64;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->x;
+        uint32_t i = 0;
+        while (i < 64u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->FileName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->FileName_len = i;
+    }
+    a->StartAddress = ((uint32_t)c->a << 16) | c->d;   /* A high, D low */
+    a->NoOfPages = ((uint32_t)c->read_word(c->cpu, c->t) << 16) | c->read_word(c->cpu, (uint16_t)(c->t + 1u));   /* NoOfPages: the double word at the address in T */
+    return 0;
+}
+static inline void mon_return_nd100_221B(MonContext *ctx, MonNd100 *c, const MonArgs_221B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_221B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_221B a;
+    a.FileName_len = 0;
+    a.StartAddress = 0;
+    a.NoOfPages = 0;
+    const int e = mon_fetch_nd100_221B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_221B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_221B_CreateFile(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_221B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 262B GetSystemInfo (metadata/calls/262B_GetSystemInfo.yaml) ------------------------------------------- */
 typedef struct MonArgs_262B {
     uint32_t Number;

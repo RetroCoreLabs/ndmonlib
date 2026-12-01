@@ -34,6 +34,8 @@ with the file and the field named, so a form is never guessed:
                 on an error: 117B)
   A wait (wait_requested) is not committed on either CPU: the entry returns before the return
   part, nothing is written, and the front end makes the call again
+  nd100 params: loc reg_addr, kind int32 (a double word at the word address in one register, high
+                word first: 221B NoOfPages)
   nd100 params: loc reg_addr, kind text, bytes: (a text at the word address in one register,
                 left byte first, ending after an apostrophe or at bytes:)
                 or form none (status_reg A, from result:;
@@ -210,6 +212,12 @@ def gen_fetch_nd100(call, S):
                 f"        a->{n}_len = i;",
                 f"    }}",
             ]
+        elif loc == "reg_addr" and kind == "int32":
+            # a double word at the word address in one register, high word first (221B: T the
+            # address of the page count, LDT (SIZE in the manual example)
+            need(len(p["regs"]) == 1, w, f"nd100 {n}: reg_addr int32 takes one register")
+            r = REGS[p["regs"][0]]
+            lines.append(f"    a->{n} = ((uint32_t)c->read_word(c->cpu, c->{r}) << 16) | c->read_word(c->cpu, (uint16_t)(c->{r} + 1u));   /* {n}: the double word at the address in {p['regs'][0]} */")
         elif loc == "reg_addr" and kind == "area":
             need(len(p["regs"]) == 1, w, f"nd100 {n}: reg_addr area takes one register")
             lines.append(f"    a->{n}.ctx = NULL; a->{n}.c = c; a->{n}.addr = c->{REGS[p['regs'][0]]};   /* {n}: the area at the word address in {p['regs'][0]} */")
