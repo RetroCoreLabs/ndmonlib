@@ -133,9 +133,15 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
 
     /* 503B (NINST) sets the terminal's own break and echo tables and then reads with them;
      * a value it does not take (9 and up, negative but -1) keeps the table the terminal had
-     * (mon_terminal_tables_from_read). 511B DVIO goes to another worker in SINTRAN (the
-     * level-12 GOSW, DVIO) that is not carved, so it keeps the strict check below. */
-    const bool ninst = (ctx->mon_number == 0503u && device_no < MAX_TERMINAL_DEVICES);
+     * (mon_terminal_tables_from_read). 511B DVIO does the same on a terminal: in SINTRAN's
+     * ND-500 terminal read the tables come from the message (5BRST, 5ECHS) for both calls,
+     * and only the byte limit differs (NPL source MP-P2-N500 141160B..141306B, the SMCNO test
+     * at 141322B; read from the NPL, not from carved bytes). Since the terminal input buffer
+     * does the echo and break with the terminal's tables (BUGS.md M36, M41), a DVIO that did
+     * not set them echoed its reply with the table the terminal had (nd500x test
+     * "MON 511B DVIO prompt-then-read", echo strategy -1). */
+    const bool ninst = ((ctx->mon_number == 0503u || ctx->mon_number == 0511u) &&
+                        device_no < MAX_TERMINAL_DEVICES);
     if (ninst) {
         uint32_t bw[4], ew[4];
         const bool have_bw = ctx->arg_count > 9;
@@ -144,13 +150,16 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
             bw[i] = have_bw ? mon_read_param_word(ctx, 6 + i) : 0u;
             ew[i] = have_ew ? mon_read_param_word(ctx, 10 + i) : 0u;
         }
+        /* Device 0 is the own terminal (after the command buffer, below), whose tables the
+         * terminal input buffer uses (mon_terminal_input.c, device 1): the tables go there. */
+        const uint32_t term_dev = (device_no == 0u) ? 1u : device_no;
         /* No BreakStrat or EchoStrat word given: the table is left as it is. */
-        mon_terminal_tables_from_read(device_no, (ctx->arg_count > 4) ? break_strat : 9,
+        mon_terminal_tables_from_read(term_dev, (ctx->arg_count > 4) ? break_strat : 9,
                                       have_bw ? bw : NULL,
                                       (ctx->arg_count > 5) ? echo_strat : 9,
                                       have_ew ? ew : NULL);
-        break_strat = mon_get_break_strategy(device_no);
-        echo_strat = mon_get_echo_strategy(device_no);
+        break_strat = mon_get_break_strategy(term_dev);
+        echo_strat = mon_get_echo_strategy(term_dev);
     }
 
     /* Break table handling:

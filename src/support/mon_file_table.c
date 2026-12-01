@@ -1769,6 +1769,7 @@ void mon_file_table_set_console(ConsoleIO* console) {
     if (console != mon_session()->console) {
         mon_console_read_wait_clear();
         mon_session()->tin_line_dead = false;   /* a new console is a new line */
+        mon_session()->tin_driver_echo = false; /* 5ECHO starts off (mon_session.h) */
     }
     mon_session()->console = console;
 }
@@ -2044,7 +2045,10 @@ void mon_clear_console_queue(void) {
     memset(&g_queued_console, 0, sizeof(g_queued_console));
     mon_tin_discard();   /* the queued bytes that came in are typed bytes too */
     g_queued_console_gone = false;   /* a new line */
-    if (mon_session()->console == &g_queued_console_io) mon_session()->tin_line_dead = false;
+    if (mon_session()->console == &g_queued_console_io) {
+        mon_session()->tin_line_dead = false;
+        mon_session()->tin_driver_echo = false;   /* 5ECHO starts off (mon_session.h) */
+    }
 }
 
 const char* mon_get_console_output(void) {

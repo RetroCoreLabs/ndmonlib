@@ -807,6 +807,47 @@ code changed: the test now expects `m50n-a` 015B and `M50N-X` 001B `A` 015B. Not
 STRNG ctrl-A branch at 041447B..041453B (SOUTB with 136B) is not taken on lane 2 (no `^` was
 printed); why was not followed.
 
+## M41 - Typed-ahead bytes were tested for break and echo when they came in, with the wrong tables (fixed 2026-12-01)
+
+A regression from M36 (ceceaef), found by nd500x test `mon_calls`. "HELP" CR LF typed before a
+503B with break strategy 2 on device 0 read only `H`, and a 511B DVIO with echo strategy -1
+echoed its reply.
+
+What SINTRAN III does (NPL source):
+- The input driver runs TECHO and TBREAK on a byte when it comes in only while DFLAG bit 5ECHO
+  is on (MP-P2-TERM-DRIV 055025B..055036B). It turns 5ECHO off at the first break (055100B) and
+  records in RSISTE the first byte it did not echo.
+- TTGET turns 5ECHO on when a read finds the buffer empty (13-MRES-SINI 110616B). On a byte the
+  driver did not test it does TECHO and TBREAK at read time, with the tables in force then
+  (110652B..110671B).
+- The ND-500 terminal read (DVINST 503B and DVIO 511B alike) first sets the call's break and
+  echo tables from the message. It then reads the bytes waiting through TTGET, and gives 5ECHO
+  to the driver only when none are waiting (MP-P2-N500 141160B..141402B).
+
+So bytes typed after a finished line wait untested and are judged by the reader's tables.
+ndmonlib ran the driver step on every typed byte when it came in, with the break-on-everything
+rule of an ND-500 program before 4B.
+
+The fixes:
+1. The session has `tin_driver_echo` (5ECHO). mon_tin_arrive moves typed bytes through the
+   driver step only while it is on. A break turns it off. A read that finds nothing in the
+   buffer or the console turns it on. Other bytes stay in the console and get the same step
+   when a read takes them.
+2. 503B on device 0 sets its tables on the own terminal (device 1), whose tables the input
+   buffer uses. Before, it set them on state 0, which nothing reads.
+3. 511B sets its tables on the terminal as 503B does. This comes from the NPL; this path is not
+   carved in bytes.
+
+Starting state of 5ECHO is off. This is inference: the command line that started the program
+ended at its break, which turned 5ECHO off.
+
+Tests: `test_typed_ahead_line_read_with_503B_tables` and `test_dvio_511B_sets_terminal_tables`,
+each watched failing first. nd500x e9933e1 built against this tree: ctest 65 of 65, mon_calls 90
+of 90.
+
+Not measured on lane 2: the echo time of a typed-ahead byte. It is now echoed when it is read,
+not when it is typed, as the NPL says.
+
 ## M40 - A lost terminal line gave end of file (error 3); SINTRAN III gives 316B (fixed 2026-12-01)
 
 nd-lang BUGS.md P14. A terminal has no end of file. SINTRAN III sets FLAGB bit 5LSTA ("line

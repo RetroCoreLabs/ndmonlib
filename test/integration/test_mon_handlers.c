@@ -4407,12 +4407,77 @@ static void test_line_gone_gives_316B(void) {
     mon_terminal_state_reset();
 }
 
+/* Typed ahead, then 503B with break strategy 2: the line is read to RETURN. SINTRAN III's input
+ * driver does the echo and break test on a byte when it comes in ONLY while DFLAG bit 5ECHO is
+ * on (MP-P2-TERM-DRIV 055025B..055036B); it turns 5ECHO off at the first break (055100B) and the
+ * bytes after it wait untested. TTGET turns 5ECHO on when a read finds the buffer empty
+ * (13-MRES-SINI 110616B) and does TECHO and TBREAK at read time, with the reader's tables, on a
+ * byte the driver did not test (110652B..110671B). The ND-500 503B sets its own break and echo
+ * tables first and reads the bytes waiting through TTGET; 5ECHO is given to the driver only when
+ * none wait (MP-P2-N500 141160B..141402B). nd500x test "MON 503B DVINST with queued HELP input"
+ * read only H since M36, which tested each byte on arrival with the break-on-everything rule. */
+static void test_typed_ahead_line_read_with_503B_tables(void) {
+    MonContext ctx;
+    printf("== typed ahead HELP RETURN LF, then 503B break strategy 2 ==\n");
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+    while (mon_read_command_buffer_char() != -1) { }   /* device 0: the command line is read */
+    mon_queue_console_input("HELP\r\n");
+    check(call_503B(&ctx, 0u, 2, 2) == MON_SUCCESS && ctx.error_flag == 0 && ctx.wait_requested == 0,
+          "503B dev 0 break 2 echo 2 on typed-ahead HELP RETURN: normal return");
+    check(mock_read_word(NULL, 0x308) == 5u, "503B read 5 bytes, HELP and RETURN (break at RETURN)");
+    check(mock_read_byte(NULL, 0x400) == 'H' && mock_read_byte(NULL, 0x403) == 'P' &&
+              mock_read_byte(NULL, 0x404) == '\r',
+          "503B buffer holds HELP RETURN");
+    mon_clear_console_queue();
+    mon_terminal_state_reset();
+}
+
+/* 511B DVIO on the terminal sets the call's break and echo tables on the terminal, as 503B
+ * does (NPL MP-P2-N500 141160B..141306B: both calls take 5BRST and 5ECHS from the message).
+ * With echo strategy -1 the typed reply is not echoed: the output is the prompt only. nd500x
+ * test "MON 511B DVIO prompt-then-read" echoed the reply after M36. */
+static void test_dvio_511B_sets_terminal_tables(void) {
+    MonContext ctx;
+    printf("== 511B DVIO: prompt, then the reply with echo strategy -1 ==\n");
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+    while (mon_read_command_buffer_char() != -1) { }   /* device 0: the command line is read */
+    mon_queue_console_input("LOAD B\r");
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 0u);                 /* device 0 */
+    mock_write_word(NULL, 0x304, 5u);                 /* bytes to write */
+    memcpy(&mock_mem[0x500], "NDL: ", 5);             /* the prompt */
+    mock_write_word(NULL, 0x310, 2u);                 /* break strategy 2 */
+    mock_write_word(NULL, 0x314, 0xFFFFFFFFu);        /* echo strategy -1 */
+    mock_write_word(NULL, 0x340, 100u);               /* MaxNo */
+    mock_write_word(NULL, 0x344, 0xDEADBEEFu);        /* returned count */
+    ctx.arg_count = 16;
+    ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x304;
+    ctx.arg_addresses[2] = 0x500; ctx.arg_addresses[3] = 0x600;
+    ctx.arg_addresses[4] = 0x310; ctx.arg_addresses[5] = 0x314;
+    for (int i = 6; i <= 13; i++) ctx.arg_addresses[i] = 0x320u + (uint32_t)(i - 6) * 4u;
+    ctx.arg_addresses[14] = 0x340; ctx.arg_addresses[15] = 0x344;
+    ctx.mon_number = 0511u;
+    check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.error_flag == 0 && ctx.wait_requested == 0,
+          "511B prompt then read: normal return");
+    check(mon_get_console_output_len() == 5u && memcmp(mon_get_console_output(), "NDL: ", 5) == 0,
+          "511B echo strategy -1: the output is the prompt only, the reply is not echoed");
+    check(memcmp(&mock_mem[0x600], "LOAD B\r", 7) == 0, "511B the reply is in the input buffer");
+    mon_clear_console_queue();
+    mon_terminal_state_reset();
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
 
     test_session_holds_files_and_user();
     test_line_gone_gives_316B();
+    test_typed_ahead_line_read_with_503B_tables();
+    test_dvio_511B_sets_terminal_tables();
     test_getownrtaddress_30B_nd100();
     test_getownrtaddress_30B_nd500();
     test_getrtdescr_27B_stops_by_name();

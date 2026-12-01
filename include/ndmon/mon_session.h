@@ -179,6 +179,14 @@ typedef struct MonSession {
      * set at a hang-up in MP-P2-TERM-DRIV): every terminal read gives 316B. Set by
      * mon_tin_line_dead, cleared when the session gets a new console. */
     bool          tin_line_dead;
+    /* DFLAG bit 5ECHO of the own terminal: while on, a typed byte goes through the driver
+     * step (echo, drop, break) when it comes in; the driver turns it off at the first break
+     * (MP-P2-TERM-DRIV 055025B..055100B) and the bytes after it wait untested in the console,
+     * to get the same step from the read that takes them, with the reader's tables (TTGET,
+     * 13-MRES-SINI 110652B..110671B). On when a read finds nothing waiting (TTGET 110616B,
+     * MP-P2-N500 141402B). Starts off: inference - the line before the program (the command
+     * that started it) ended at its break, which turned 5ECHO off. */
+    bool          tin_driver_echo;
 
     /* Command buffer (12B, the command line a program was started with) */
     char command_buffer[MON_COMMAND_BUFFER];

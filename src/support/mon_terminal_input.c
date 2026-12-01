@@ -40,13 +40,27 @@ static bool tin_step_in(uint8_t byte) {
     }
     if (tc.echo) mon_terminal_put_byte(TIN_DEVICE, byte);
     tin_push(byte, tc.brk);
+    /* A break turns the driver's echo off (DFLAG BZERO 5ECHO, MP-P2-TERM-DRIV 055100B). */
+    if (tc.brk) mon_session()->tin_driver_echo = false;
     return true;
+}
+
+/* A read found nothing waiting - none in the buffer and none held by the console: TTGET gives
+ * echo control to the driver (DFLAG BONE 5ECHO, 13-MRES-SINI 110616B; for an ND-500 read
+ * MP-P2-N500 141402B), so the bytes typed from now on get the driver step when they come in. */
+static void tin_read_found_empty(const ConsoleIO* c) {
+    MonSession* s = mon_session();
+    if (s->tin_count > 0) return;
+    if (c && c->peek_char && c->peek_char(c->context) >= 0) return;
+    s->tin_driver_echo = true;
 }
 
 void mon_tin_arrive(void) {
     ConsoleIO* c = mon_file_table_get_console();
     if (!console_is_typed(c) || !c->read_char || !c->peek_char) return;
-    while (mon_session()->tin_count < MON_TERM_INPUT_MAX) {
+    /* Only while the driver has echo control (5ECHO); else the bytes wait in the console,
+     * untested, for the read (MP-P2-TERM-DRIV 055026B: no TECHO, no TBREAK without 5ECHO). */
+    while (mon_session()->tin_driver_echo && mon_session()->tin_count < MON_TERM_INPUT_MAX) {
         const int next = c->peek_char(c->context);
         if (next < 0) return;                                   /* nothing typed now */
         if (mon_is_escape_break(TIN_DEVICE, (uint8_t)next)) return;   /* a user break: left */
@@ -81,6 +95,7 @@ int mon_tin_take(bool block, uint8_t* byte, bool* brk) {
     ConsoleIO* c = mon_file_table_get_console();
     if (!c || !c->read_char) return MON_TIN_END;
     for (;;) {
+        tin_read_found_empty(c);
         if (!block && c->char_available && !c->char_available(c->context)) return MON_TIN_NONE;
         const int ch = c->read_char(c->context);
         if (ch < 0) {
@@ -102,6 +117,7 @@ bool mon_tin_available(void) {
     if (mon_session()->tin_count > 0) return true;
     ConsoleIO* c = mon_file_table_get_console();
     if (!c) return false;
+    tin_read_found_empty(c);
     return !c->char_available || c->char_available(c->context);
 }
 
