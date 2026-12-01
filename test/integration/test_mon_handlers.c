@@ -2412,6 +2412,45 @@ static void test_503B_strategies_3_to_6(void) {
     mon_terminal_state_reset();
 }
 
+/* 503B with break strategy 1: TBREAK (060-S3SECOM 026157B..026206B) lets ctrl-O, ctrl-P, ctrl-V,
+ * ctrl-X and ctrl-Z through without breaking and sets bit 2 of DFLAG; the next character then
+ * breaks whatever it is (026135B..026150B) and is not echoed (TECHO 026065B..026071B leaves
+ * BRECHOFL alone while the bit is set). The lines of nd-lang probe G503C on lane 2
+ * (moncall-503b-432b-327b-2026-12-01.md section 10), EchoStrat 0 unless said. */
+static void test_503B_strategy_1_next_breaks(void) {
+    static const char ctl[] = { 017, 020, 026, 030, 032 };
+    char line[8], want[4], echo[4];
+    mon_terminal_state_reset();
+    in503_text = "A\017BCD\r"; in503_pos = 0;
+    check(read_503B(1, 0, "A\017B", "A\017") && read_503B(1, 0, "CD\r", "CD\r"),
+          "503B break 1: ctrl-O does not break, the next character breaks and is not echoed (G503C case 1)");
+    in503_text = "A\001BCD\r"; in503_pos = 0;
+    check(read_503B(1, 0, "A\001", "A\001") && read_503B(1, 0, "BCD\r", "BCD\r"),
+          "503B break 1: ctrl-A breaks itself (G503C case 2)");
+    for (int i = 1; i < 5; i++) {
+        snprintf(line, sizeof line, "A%cBC\r", ctl[i]);
+        snprintf(want, sizeof want, "A%cB", ctl[i]);
+        snprintf(echo, sizeof echo, "A%c", ctl[i]);
+        in503_text = line; in503_pos = 0;
+        check(read_503B(1, 0, want, echo) && read_503B(1, 0, "C\r", "C\r"),
+              "503B break 1: ctrl-P, ctrl-V, ctrl-X, ctrl-Z make the next character break (G503C cases 3 to 6)");
+    }
+    in503_text = "A\017\017BC\r"; in503_pos = 0;
+    check(read_503B(1, 0, "A\017\017", "A\017") && read_503B(1, 0, "BC\r", "BC\r"),
+          "503B break 1: a second ctrl-O is the next character and breaks (G503C case 8)");
+    in503_text = "\017BC\r"; in503_pos = 0;
+    check(read_503B(1, 0, "\017B", "\017") && read_503B(1, 0, "C\r", "C\r"),
+          "503B break 1: ctrl-O first on the line (G503C case 10)");
+    in503_text = "A\017BCD\r"; in503_pos = 0;
+    check(read_503B(1, 5, "ACD\r", "A\a\aCD"),
+          "503B break 1, echo 5: ctrl-O dropped, and the next character too: bit 15 of BRECHOFL "
+          "stays set and a dropped character does not break (G503C case 11)");
+    in503_text = "A\017BCD\r"; in503_pos = 0;
+    check(read_503B(2, 0, "A\017", "A\017") && read_503B(2, 0, "BCD\r", "BCD\r"),
+          "503B break 2: the rule is for table BRK1 only, ctrl-O breaks as BRK2 says (G503C case 12)");
+    mon_terminal_state_reset();
+}
+
 static void test_503B_as_sintran(void) {
     MonContext ctx;
     uint32_t fno;
@@ -2425,6 +2464,7 @@ static void test_503B_as_sintran(void) {
     }
     mon_file_close((int)fno);
     test_503B_strategies_3_to_6();
+    test_503B_strategy_1_next_breaks();
     check(call_503B(&ctx, 1, 10, 0) == MON_ERROR && ctx.halt_requested,
           "503B break strategy 10: no such strategy in the manual, stops by name");
     /* Strategy 9 kept the strategy of the read before on lane 2 (nd-lang probe G503S: whole

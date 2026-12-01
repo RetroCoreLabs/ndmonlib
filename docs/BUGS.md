@@ -702,3 +702,13 @@ the same call gives 201B in A (probe MONQH, the worker's `LDA 124` at 065470B). 
 and wrote 174B into the function word; both were wrong. Where the -2 is made (the ND-500 monitor,
 the swapper, or the 5MPM answer path) is not found. Until it is, the handler stops by name on this
 case instead of returning a number nobody can explain.
+
+## M34 - Terminal break test in 8-bit mode for a byte with bit 7 set: not the carved rule (open)
+
+`mon_break_test` breaks on a byte with bit 7 set in 8-bit mode (336B function 12B) when bit 7 of
+the user break table is set. The carved TBREAK of SINTRAN III VSX/500 L (060-S3SECOM 026111B to
+026134B) does something else: when bit 5 of datafield word -45B is set and the byte has bit 7 set,
+bit 6 of the same word set marks the byte as dropped (BRECHOFL bit 15, no break); otherwise the byte
+breaks when the terminal has any break table (BRKTA not 0), and clears the drop mark. Which bits of
+word -45B 336B function 12B sets is not carved, so the rule cannot be built yet.
+`mon_terminal_char_step` keeps the old test for that byte and says so. Not measured on lane 2.

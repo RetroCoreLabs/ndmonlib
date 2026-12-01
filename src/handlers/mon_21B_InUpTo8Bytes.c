@@ -75,7 +75,10 @@ MonResult mon_21B_InUpTo8Bytes(MonContext* ctx) {
         if (ch < 0) break;
         ctx->write_byte(ctx->cpu, data_addr + n, (uint8_t)ch);
         n++;
-        if (mon_is_break_char(device_no, (uint8_t)ch)) break;
+        /* The terminal driver's break test with the words it keeps from one character to the
+         * next (break strategy 1: the character after ctrl-O, ctrl-P, ctrl-V, ctrl-X or
+         * ctrl-Z breaks). Echo and drop are not done by this call (they never were here). */
+        if (mon_terminal_take_break(device_no, (uint8_t)ch)) break;
     }
 
     mon_write_param_word(ctx, 1, n);

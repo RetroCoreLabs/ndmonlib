@@ -316,15 +316,18 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
                 break;
             }
 
-            const bool echo = mon_echo_test(echo_strat, echo_table_ptr, eight_bit_io, (uint8_t)ch);
-            const bool brk = mon_break_test(break_strat, break_table_ptr, eight_bit_io, (uint8_t)ch);
+            /* TECHO, TBREAK and the terminal driver, with the words the terminal keeps from
+             * one character to the next (mon_terminal_char_step): with echo strategies 3 to 8
+             * a character that is not echoed is not stored and BEL (7) is echoed in its place;
+             * with break strategy 1, ctrl-O, ctrl-P, ctrl-V, ctrl-X and ctrl-Z make the next
+             * character break. */
+            const MonTermChar tc = mon_terminal_take_char(device_no, break_strat, break_table_ptr,
+                                                          echo_strat, echo_table_ptr, eight_bit_io,
+                                                          (uint8_t)ch);
+            const bool echo = tc.echo;
+            const bool brk = tc.brk;
 
-            /* TECHO/TBREAK and the terminal driver (mon_echo_drops_unechoed): with echo
-             * strategies 3 to 8 a character that is neither echoed nor a break character is
-             * not stored; BEL (7) is echoed in its place. In 8-bit mode TECHO leaves a byte
-             * with bit 7 set alone (026037B..026044B). */
-            if (!echo && !brk && mon_echo_drops_unechoed(echo_strat)
-                && !(eight_bit_io && (uint8_t)ch >= 128)) {
+            if (tc.drop) {
                 if (console && console->write_char) {
                     console->write_char(console->context, 7);
                 } else {

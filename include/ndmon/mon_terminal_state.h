@@ -118,7 +118,36 @@ typedef struct {
     bool user_escape_enabled;     /* user-defined escape handling switched ON */
     uint32_t user_escape_address; /* program address to continue at on ESCAPE */
     bool user_escape_set;         /* a handler address has been configured */
+
+    /* The two datafield words the terminal driver keeps from one typed character to the next
+     * (SINTRAN III VSX/500 L, L07 SYMBOL-1-LIST: BRECH = -22B, DFLAG = -12B from the datafield
+     * address). Only the bits below are modelled; see mon_terminal_char_step. */
+    uint16_t brechofl;            /* BRECHOFL: bit 0 echo, bit 1 break, bit 15 drop */
+    uint16_t dflag_line;          /* DFLAG: bit 2 the next character breaks (break strategy 1) */
 } TerminalState;
+
+/* BRECHOFL and DFLAG bits used by mon_terminal_char_step. */
+#define TERM_BRECH_ECHO        0x0001u  /* bit 0: echo the character (017-S3SMPIT 055227B) */
+#define TERM_BRECH_BREAK       0x0002u  /* bit 1: the character breaks (055251B) */
+#define TERM_BRECH_DROP        0x8000u  /* bit 15: neither store nor echo, BEL (055233B) */
+#define TERM_DFLAG_BREAK_NEXT  0x0004u  /* bit 2: the next character breaks (026204B) */
+#define TERM_DFLAG_BIT3        0x0008u  /* bit 3: also stops TECHO's echo (026070B); who sets
+                                         * it is not carved, nothing here sets it */
+#define TERM_DFLAG_BIT5        0x0020u  /* bit 5: set for ctrl-O by the driver (055150B), cleared
+                                         * with bit 2 (026142B); its use is not carved */
+
+/* What the terminal driver does with one typed character. */
+typedef struct {
+    bool echo;   /* echo it */
+    bool drop;   /* neither store nor echo it; BEL (7) is echoed in its place */
+    bool brk;    /* store it and end the read */
+} MonTermChar;
+
+/* The two words of mon_terminal_char_step, apart from the terminal they belong to. */
+typedef struct {
+    uint16_t brechofl;
+    uint16_t dflag_line;
+} MonTermFlags;
 
 /* SINTRAN default escape character (VESCAPE): ASCII ESC, octal 033. */
 #define TERM_DEFAULT_ESCAPE_CHAR 0x1B
@@ -160,6 +189,27 @@ bool mon_echo_test(int32_t strategy, const BitTable128* user_table, bool eight_b
 /* True when SINTRAN neither stores nor echoes a character this echo strategy does not echo
  * (and that does not break), echoing BEL in its place: strategies 3 to 8 (TECHO). */
 bool mon_echo_drops_unechoed(int32_t strategy);
+
+/* One typed character through the terminal driver as SINTRAN III does it: the per-character
+ * clear of BRECHOFL, TECHO, TBREAK and the driver's use of the result (see the .c file).
+ * mon_terminal_char_step works on the words in *flags; mon_terminal_take_char on the words of
+ * the terminal device_no (a read that takes the character); mon_terminal_flags_get copies the
+ * words of a terminal, for counting typed characters without taking them (313B). */
+MonTermChar mon_terminal_char_step(MonTermFlags* flags, int32_t break_strategy,
+                                   const BitTable128* user_break_table, int32_t echo_strategy,
+                                   const BitTable128* user_echo_table, bool eight_bit_io, uint8_t ch);
+MonTermChar mon_terminal_take_char(uint32_t device_no, int32_t break_strategy,
+                                   const BitTable128* user_break_table, int32_t echo_strategy,
+                                   const BitTable128* user_echo_table, bool eight_bit_io, uint8_t ch);
+MonTermFlags mon_terminal_flags_get(uint32_t device_no);
+
+/* Break test of the terminal device_no with its own strategies, on the words in *flags (a copy
+ * from mon_terminal_flags_get): for counting typed characters up to a break. */
+bool mon_terminal_peek_break(MonTermFlags* flags, uint32_t device_no, uint8_t ch);
+
+/* The same on the terminal's own words: a read that takes the character and does its own
+ * storing and echo (21B). */
+bool mon_terminal_take_break(uint32_t device_no, uint8_t ch);
 
 /* Get current break strategy for device (returns BREAK_STRAT_MAC as default) */
 int32_t mon_get_break_strategy(uint32_t device_no);

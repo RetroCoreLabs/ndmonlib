@@ -253,6 +253,8 @@ emulation:
         meaning: 'Missing parameter (fewer than 4 CALLG args)'
 
   verified:
+    - claim: "BreakStrat 1, EchoStrat 0, MaxNo 64, one line per case: ctrl-O, ctrl-P, ctrl-V, ctrl-X and ctrl-Z (17B, 20B, 26B, 30B, 32B) do not break, and the NEXT character breaks whatever it is and is not echoed (A ctrl-O B C D RETURN read A ctrl-O B, then C D RETURN; A ctrl-O ctrl-O B C RETURN read A ctrl-O ctrl-O, then B C RETURN; A ctrl-O RETURN read all three). ctrl-A breaks itself. With EchoStrat 5 the line A ctrl-O B C D RETURN read A C D RETURN in one read: ctrl-O is dropped (not echoed by ECH5), and so is B, and B does not break. With BreakStrat 2, ctrl-O breaks as table BRK2 says. The mechanism, carved: TBREAK (060-S3SECOM 026157B..026207B) compares the character AND 177B with those five codes when the break table is BRK1 (006430B) and sets bit 2 of DFLAG; with that bit set the next character breaks (026135B..026150B: DFLAG bits 2 and 5 cleared, BRECHOFL bit 1 set, bit 0 cleared, bit 15 left) and TECHO leaves BRECHOFL alone (026065B..026071B). The driver clears only bits 0 to 2 of BRECHOFL per character (017-S3SMPIT 055051B, mask 177770B at 055176B), so a bit 15 (drop) set for ctrl-O stays for the next character. ndmonlib: mon_terminal_char_step, shared by 503B, 21B and the 313B count."
+      evidence: "nd-lang probe G503C (tools/image/nd500-probes/G503C.PLNC) under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 10"
     - claim: "On the terminal (device 1), MaxNo 64, one line AB,CD and RETURN typed for each call: BreakStrat 7 and EchoStrat 7 with the ND Linker B01's tables (-1 1 0 3 twice), BreakStrat 1 with EchoStrat 0, BreakStrat 2 with EchoStrat 0, and 7/7 again after 4B SetBreak and after 336B function 12B: every call read the whole line, 6 bytes, RETURN included, and echoed it. The bytes came with an even-parity bit in bit 7, as the lane-2 terminal sent them (101B 102B 254B 303B 104B 215B), with and without 336B function 12B."
       evidence: "nd-lang probes G503X and G503Z under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, tools/image/lane2-commands.sh), nd-lang docs/measurements/moncall-503b-432b-327b-2026-12-01.md section 1 and 2"
     - claim: "BreakStrat 3 to 6 and 0 (EchoStrat the same; one line AB,CD typed per call, MaxNo 64, tables 0): 3 gave A alone and did not echo it; 4 gave B and the comma (echoed B only); 5 gave C, D and RETURN; 6 gave the next line without its comma, A B C D RETURN (the comma neither stored nor echoed); 0 gave A alone. BreakStrat 9 with EchoStrat 0, right after the read with 0, gave B alone."
@@ -400,3 +402,8 @@ changes:
     old: "break and echo strategies 3 to 6 stop by name"
     new: "3 to 6 carried out from the carved tables BRK3..BRK6 and ECH3..ECH6; echo strategies 3 to 8 drop a character they do not echo unless it breaks, BEL echoed (TECHO)"
     why: "carved from 044-S3IDPIT, 060-S3SECOM and 017-S3SMPIT; agrees with nd-lang probes G503S and G503Y"
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: "break strategy 1 tested each character against BRK1 alone"
+    new: "with BRK1, ctrl-O, ctrl-P, ctrl-V, ctrl-X and ctrl-Z do not break and the next character breaks unechoed; BRECHOFL bit 15 kept from one character to the next"
+    why: "carved from 060-S3SECOM TBREAK and TECHO and 017-S3SMPIT; measured with nd-lang probe G503C on lane 2"

@@ -361,6 +361,128 @@ bool mon_echo_drops_unechoed(int32_t strategy) {
     return strategy >= ECHO_STRAT_SYSTEM_3 && strategy <= ECHO_STRAT_LAST_USER;
 }
 
+/* ============================================================
+ * One typed character through the terminal driver
+ * ============================================================
+ *
+ * Carved from SINTRAN III VSX/500 L (NDInsight tools/sintran-segment-carver/versions/L-VSX-500,
+ * symbols from L07 SYMBOL-1-LIST; BRECH = BRECHOFL at -22B, DFLAG at -12B, BRKTA at -10B and
+ * ECHOT at -11B from the terminal's input datafield):
+ *
+ *  1. The driver clears bits 0 to 2 of BRECHOFL for every character: BRECHOFL AND 177770B
+ *     (017-S3SMPIT 055051B..055053B, the mask is the pool word at 055176B). Bit 15 is NOT
+ *     cleared: it stays from the character before until TECHO or TBREAK clears it.
+ *  2. TECHO (060-S3SECOM 026031B..026077B): no echo table (ECHOT 0, echo strategy -1): nothing.
+ *     In 8-bit mode a byte with bit 7 set: nothing (026036B..026044B). A character the table
+ *     does not echo: bit 15 set unless the table is ECH0, ECH1 or ECH2 (026047B..026063B). A
+ *     character the table echoes: unless DFLAG bit 2 or bit 3 is set, bit 0 set and bit 15
+ *     cleared (026065B..026075B); with either bit set, BRECHOFL is left as it is.
+ *  3. TBREAK (026106B..026233B): when DFLAG bit 2 is set, the character breaks whatever it
+ *     is: DFLAG bits 2 and 5 cleared, BRECHOFL bit 1 set and bit 0 cleared, bit 15 left
+ *     (026135B..026150B). Else, with no break table nothing; with table BRK1 (BRKTA = 006430B,
+ *     the pool word at 026234B) the character AND 177B is compared with 17B, 20B, 26B, 30B and
+ *     32B (ctrl-O, ctrl-P, ctrl-V, ctrl-X, ctrl-Z): on a match DFLAG bit 2 is set and the
+ *     character does not break (026157B..026207B). Else the table test: a break character
+ *     sets bit 1 and clears bit 15 (026210B..026220B).
+ *  4. The driver (017-S3SMPIT 055227B..055251B): bit 0 echoes the character; bit 15 then
+ *     echoes BEL (7) and the character is neither stored nor looked at for a break; else it is
+ *     stored and bit 1 ends the read.
+ *
+ * Measured with nd-lang probe G503C on lane 2 (break strategy 1): A ctrl-O B C D RETURN read
+ * "A ctrl-O B" with B not echoed, then "CD RETURN"; with echo strategy 5 one read "ACD RETURN"
+ * (ctrl-O and B both dropped, as 1 and 4 say). Not modelled: the 8-bit TBREAK path for a byte
+ * with bit 7 set (026111B..026134B; mon_break_test's own 8-bit rule is used, ndmonlib BUGS.md
+ * M34), the count break (026221B..026231B; the reads count themselves), and what DFLAG bits 3
+ * and 5 do elsewhere. */
+static bool brk1_passes_and_arms(uint8_t ch) {
+    switch (ch & 0177u) {
+        case 017: case 020: case 026: case 030: case 032: return true;
+        default: return false;
+    }
+}
+
+MonTermChar mon_terminal_char_step(MonTermFlags* flags, int32_t break_strategy,
+                                   const BitTable128* user_break_table, int32_t echo_strategy,
+                                   const BitTable128* user_echo_table, bool eight_bit_io, uint8_t ch) {
+    MonTermChar r = { false, false, false };
+    const bool high_byte = eight_bit_io && ch >= 128;
+
+    flags->brechofl &= 0177770u;                                   /* 1 */
+
+    if (echo_strategy >= 0 && !high_byte) {                        /* 2: TECHO */
+        if (!mon_echo_test(echo_strategy, user_echo_table, eight_bit_io, ch)) {
+            if (mon_echo_drops_unechoed(echo_strategy)) flags->brechofl |= TERM_BRECH_DROP;
+        } else if ((flags->dflag_line & (TERM_DFLAG_BREAK_NEXT | TERM_DFLAG_BIT3)) == 0u) {
+            flags->brechofl = (uint16_t)((flags->brechofl | TERM_BRECH_ECHO) & ~TERM_BRECH_DROP);
+        }
+    }
+
+    if (high_byte) {                                               /* 3: TBREAK */
+        if (mon_break_test(break_strategy, user_break_table, eight_bit_io, ch)) {
+            flags->brechofl = (uint16_t)((flags->brechofl | TERM_BRECH_BREAK) & ~TERM_BRECH_DROP);
+        }
+    } else if (flags->dflag_line & TERM_DFLAG_BREAK_NEXT) {
+        flags->dflag_line &= (uint16_t)~(TERM_DFLAG_BREAK_NEXT | TERM_DFLAG_BIT5);
+        flags->brechofl = (uint16_t)((flags->brechofl | TERM_BRECH_BREAK) & ~TERM_BRECH_ECHO);
+    } else if (break_strategy == BREAK_STRAT_CONTROL && brk1_passes_and_arms(ch)) {
+        flags->dflag_line |= TERM_DFLAG_BREAK_NEXT;
+    } else if (mon_break_test(break_strategy, user_break_table, eight_bit_io, ch)) {
+        flags->brechofl = (uint16_t)((flags->brechofl | TERM_BRECH_BREAK) & ~TERM_BRECH_DROP);
+    }
+
+    r.echo = (flags->brechofl & TERM_BRECH_ECHO) != 0u;            /* 4 */
+    r.drop = (flags->brechofl & TERM_BRECH_DROP) != 0u;
+    r.brk = !r.drop && (flags->brechofl & TERM_BRECH_BREAK) != 0u;
+    return r;
+}
+
+/* A device number with no terminal state still has the two words, as one shared pair. */
+static MonTermFlags no_terminal_flags;
+
+MonTermChar mon_terminal_take_char(uint32_t device_no, int32_t break_strategy,
+                                   const BitTable128* user_break_table, int32_t echo_strategy,
+                                   const BitTable128* user_echo_table, bool eight_bit_io, uint8_t ch) {
+    if (device_no >= MAX_TERMINAL_DEVICES) {
+        return mon_terminal_char_step(&no_terminal_flags, break_strategy, user_break_table,
+                                      echo_strategy, user_echo_table, eight_bit_io, ch);
+    }
+    TerminalState* s = &terminal_states[device_no];
+    MonTermFlags f = { s->brechofl, s->dflag_line };
+    MonTermChar r = mon_terminal_char_step(&f, break_strategy, user_break_table, echo_strategy,
+                                           user_echo_table, eight_bit_io, ch);
+    s->brechofl = f.brechofl;
+    s->dflag_line = f.dflag_line;
+    return r;
+}
+
+MonTermFlags mon_terminal_flags_get(uint32_t device_no) {
+    if (device_no >= MAX_TERMINAL_DEVICES) return no_terminal_flags;
+    MonTermFlags f = { terminal_states[device_no].brechofl, terminal_states[device_no].dflag_line };
+    return f;
+}
+
+bool mon_terminal_peek_break(MonTermFlags* flags, uint32_t device_no, uint8_t ch) {
+    TerminalState* state = (device_no < MAX_TERMINAL_DEVICES) ? &terminal_states[device_no] : NULL;
+    /* Before any SetBreak every character breaks (mon_is_break_char, probe MC26). */
+    const int32_t bs = (state && state->initialized) ? state->break_strategy : BREAK_STRAT_ALL;
+    const int32_t es = (state && state->initialized) ? state->echo_strategy : ECHO_STRAT_ALL;
+    return mon_terminal_char_step(flags, bs, state ? &state->user_break_table : NULL, es,
+                                  state ? &state->user_echo_table : NULL,
+                                  state != NULL && state->eight_bit_io, ch).brk;
+}
+
+bool mon_terminal_take_break(uint32_t device_no, uint8_t ch) {
+    MonTermFlags f = mon_terminal_flags_get(device_no);
+    const bool brk = mon_terminal_peek_break(&f, device_no, ch);
+    if (device_no < MAX_TERMINAL_DEVICES) {
+        terminal_states[device_no].brechofl = f.brechofl;
+        terminal_states[device_no].dflag_line = f.dflag_line;
+    } else {
+        no_terminal_flags = f;
+    }
+    return brk;
+}
+
 bool mon_should_echo_char(uint32_t device_no, uint8_t ch) {
     TerminalState* state = (device_no < MAX_TERMINAL_DEVICES)
                             ? &terminal_states[device_no]

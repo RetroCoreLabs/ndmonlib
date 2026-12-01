@@ -1652,8 +1652,9 @@ int mon_console_count_input(size_t* in_buffer, size_t* until_break) {
     size_t n = console_io->peek_waiting(console_io->context, seen, sizeof seen);
     if (n > sizeof seen) return 0;          /* more than can be looked at: not counted */
     size_t brk = 0;
+    MonTermFlags f = mon_terminal_flags_get(1u);   /* a copy: the bytes stay unread */
     for (size_t i = 0; i < n; i++) {
-        if (mon_is_break_char(1u, seen[i])) { brk = i + 1; break; }  /* through it */
+        if (mon_terminal_peek_break(&f, 1u, seen[i])) { brk = i + 1; break; }  /* through it */
     }
     if (in_buffer) *in_buffer = n;
     if (until_break) *until_break = brk;
@@ -1701,9 +1702,10 @@ size_t mon_get_console_input_remaining(void) {
  * nothing is queued (input is read char by char). */
 size_t mon_get_console_input_until_break(void) {
     size_t pos = g_queued_console.input_read_pos;
+    MonTermFlags f = mon_terminal_flags_get(1u);   /* a copy: the bytes stay unread */
     for (size_t i = 0; i < g_queued_console.input_count; i++) {
         uint8_t c = (uint8_t)g_queued_console.input_buffer[pos];
-        if (mon_is_break_char(1u, c)) return i + 1;   /* through the break char */
+        if (mon_terminal_peek_break(&f, 1u, c)) return i + 1;   /* through the break char */
         pos = (pos + 1) % QUEUED_CONSOLE_MAX;
     }
     return 0;   /* no break character in the buffer */
