@@ -220,8 +220,10 @@ MonResult mon_336B_Terminal(MonContext* ctx) {
     /* Status2 is the 4th ND-500 argument and is an OUT parameter carrying the
      * standard error code. The caller separately takes its own status from W1
      * ("W1 =: Status1" in the manual's example, which the linker does verbatim at
-     * 0xB004C2C7). Only write it when the caller actually passed it. */
-    if (ctx->arg_count >= 4)
+     * 0xB004C2C7). Only write it when the caller actually passed it, and only for
+     * function 12B: for functions 0 and 1 SINTRAN III left it as it was, on a normal
+     * and on an error return (nd-lang probe G336, lane 2: 123456B kept in every case). */
+    if (ctx->arg_count >= 4 && func == IOMTY_FUNC_SET_8BIT_UNMODIFIED)
         iomty_write_word(ctx, ctx->arg_addresses[3], (r == MON_SUCCESS) ? 0u : 1u);
 
     /* W1 = Status1 (ND-860228 line 22542: "W1 =: Status1" on the OK return).

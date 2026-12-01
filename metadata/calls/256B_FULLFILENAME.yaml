@@ -307,3 +307,14 @@ emulation:
         now isolated to this routine and this status byte. Run the linker from
         build/link_sandbox (NOT nc_sandbox).
       nd500x_handler: nd500x/src/libmon/handlers/mon_256B_FullFileName.c
+  updates_2026_12_01_terminal:
+    - topic: TERMINAL and its abbreviations
+      status: verified
+      detail: >-
+        nd-lang probe G256T (PLANC-500, SINTRAN III VSX/500 L on nd100x with its ND-5000, lane 2,
+        nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 4): TERMINAL with type SYMB,
+        TERMINAL:SYMB, TERMINAL with type DATA and TERM all gave a normal return and the full name
+        (PACK-ONE:SYSTEM)TERMINAL:;1, user SYSTEM and an empty type whatever type was given.
+        ndmonlib does the same when no file of that name is found (shared helper
+        mon_name_is_terminal, also used by 50B). Which wins when a real file starts the same way
+        was not measured. ADA-COMPILER-A00 run-time asks it in TEXT_IO start-up.

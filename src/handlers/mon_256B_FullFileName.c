@@ -160,6 +160,19 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
         }
     }
 
+    /* No file of that name: TERMINAL, or an abbreviation of it, is the terminal. SINTRAN III
+     * answered (PACK-ONE:SYSTEM)TERMINAL:;1 - user SYSTEM, an EMPTY type whatever type was
+     * given - for TERMINAL, TERMINAL:SYMB, TERMINAL with type DATA, and TERM (nd-lang probe
+     * G256T, lane 2). ADA-COMPILER-A00's run-time asks it in TEXT_IO's start-up. */
+    bool terminal = false;
+    if (!exists && (!user[0] || strcmp(user, "SYSTEM") == 0) && mon_name_is_terminal(name)) {
+        snprintf(name, sizeof(name), "TERMINAL");
+        ext[0] = '\0';
+        use_type = ext;
+        exists = 1;
+        terminal = true;
+    }
+
     if (!exists) {
         /* Unresolved name: this is the code NC keys on to create the file. */
         mon_log(MON_LOG_DEBUG, MON_ID_256B ": '%s' (host '%s') not found -> NO SUCH FILE NAME",
@@ -200,7 +213,11 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
      * name PACK-ONE (the name ND's own manuals use in examples). */
     char owner[SINTRAN_MAX_USER + 1];
     /* '\' separates the parts of a host path on Windows too (mon_path_owner). */
-    mon_path_owner(host_path, owner, sizeof owner);
+    if (terminal) {
+        snprintf(owner, sizeof(owner), "SYSTEM");
+    } else {
+        mon_path_owner(host_path, owner, sizeof owner);
+    }
     if (!owner[0]) {
         /* Fallback: the user the parse gave, or the current user. */
         const char* cu = user[0] ? user : mon_config_get_current_user();

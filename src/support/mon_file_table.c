@@ -843,6 +843,10 @@ void mon_file_table_close_terminal(void) {
     s_terminal_open = false;
 }
 
+bool mon_name_is_terminal(const char* name) {
+    return name && name[0] != '\0' && strncmp("TERMINAL", name, strlen(name)) == 0;
+}
+
 uint32_t mon_file_terminal_device(uint32_t file_no) {
     return mon_file_is_terminal_number(file_no) ? 1u : file_no;
 }
@@ -1205,8 +1209,7 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
      * case 4). Taken here as an abbreviation of TERMINAL when no file of the user or of
      * SYSTEM has the name: inference from SINTRAN's abbreviated names; which name wins when a
      * file also starts that way was not measured. */
-    if (!fp && may_be_terminal && parsed_name[0] != '\0'
-        && strncmp("TERMINAL", parsed_name, strlen(parsed_name)) == 0) {
+    if (!fp && may_be_terminal && mon_name_is_terminal(parsed_name)) {
         return terminal_open(effective_filename);
     }
 

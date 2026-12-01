@@ -232,6 +232,12 @@ OpenFileEntry* mon_file_table_get(int file_number);
  * on file 1 (nd-lang probes G5TN, G5T2, docs/measurements/moncall-503b-130b-2026-12-01.md). */
 uint32_t mon_file_terminal_device(uint32_t file_no);
 
+/* True when name (no user, no type) is TERMINAL or an abbreviation of it (TERM, ...). SINTRAN III
+ * took TERM as TERMINAL in 50B (probe G5TM case 4) and in 256B, which answered
+ * (PACK-ONE:SYSTEM)TERMINAL:;1 for TERMINAL and TERM with any type (probe G256T). Callers try a
+ * real file of that name first; which wins when both exist was not measured. */
+bool mon_name_is_terminal(const char* name);
+
 /* True when file_no is the number of a second TERMINAL open (see mon_file_terminal_device). */
 bool mon_file_is_terminal_number(uint32_t file_no);
 

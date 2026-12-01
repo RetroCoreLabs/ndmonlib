@@ -3515,6 +3515,22 @@ static void test_fullfilename_256B_abbreviation(void) {
     check(call_fullfilename_256B(&ctx, "(SYSTEM)FORTRAN-LIB-K02", "NRF") == MON_SUCCESS &&
               memcmp(&mock_mem[0x600], want1, strlen(want1)) == 0,
           "the whole name still gives the same full name");
+
+    /* TERMINAL, as SINTRAN III answered it (nd-lang probe G256T, lane 2): the same full name,
+     * with an empty type, for TERMINAL, TERMINAL:SYMB, TERMINAL with type DATA, and TERM. */
+    const char* wantt = "(PACK-ONE:SYSTEM)TERMINAL:;1'";
+    check(call_fullfilename_256B(&ctx, "TERMINAL", "SYMB") == MON_SUCCESS &&
+              memcmp(&mock_mem[0x600], wantt, strlen(wantt)) == 0,
+          "TERMINAL type SYMB: (PACK-ONE:SYSTEM)TERMINAL:;1 (G256T case 1)");
+    check(call_fullfilename_256B(&ctx, "TERMINAL:SYMB", "SYMB") == MON_SUCCESS &&
+              memcmp(&mock_mem[0x600], wantt, strlen(wantt)) == 0,
+          "TERMINAL:SYMB: the same (G256T case 2)");
+    check(call_fullfilename_256B(&ctx, "TERMINAL", "DATA") == MON_SUCCESS &&
+              memcmp(&mock_mem[0x600], wantt, strlen(wantt)) == 0,
+          "TERMINAL type DATA: the same (G256T case 3)");
+    check(call_fullfilename_256B(&ctx, "TERM", "SYMB") == MON_SUCCESS &&
+              memcmp(&mock_mem[0x600], wantt, strlen(wantt)) == 0,
+          "TERM: the same (G256T case 4)");
 }
 
 /* 45B GTYPR (unit, typing, status, file number), as SINTRAN III VSX/500 L answered it
@@ -3788,10 +3804,12 @@ static MonResult call_336B(MonContext* ctx, uint32_t func, uint32_t size, uint32
     mock_write_word(NULL, 0x300, func);
     mock_write_word(NULL, 0x304, size);
     mock_write_word(NULL, 0x310, dev);           /* array word 0 */
-    ctx->arg_count = 3;
+    mock_write_word(NULL, 0x320, 0123456u);      /* Status2, as the probe set it */
+    ctx->arg_count = 4;
     ctx->arg_addresses[0] = 0x300;
     ctx->arg_addresses[1] = 0x304;
     ctx->arg_addresses[2] = 0x310;
+    ctx->arg_addresses[3] = 0x320;
     ctx->mon_number = 0336u;
     return mon_dispatch(ctx);
 }
@@ -3805,6 +3823,9 @@ static void test_iomty_336B_unknown_function_stops(void) {
     check(call_336B(&ctx, 0, 1, 1) == MON_SUCCESS && !ctx.error_flag &&
           mock_read_word(NULL, 0x310) == 1u && last_w1_336B == 0,
           "336B function 0, device 1: normal, W1 0 (G336 case 1: function value 0)");
+    check(mock_read_word(NULL, 0x320) == 0123456u, "336B function 0: Status2 not written (G336 case 1)");
+    check(call_336B(&ctx, 0, 0, 1) == MON_ERROR && mock_read_word(NULL, 0x320) == 0123456u,
+          "336B function 0, size 0: Status2 not written (G336 case 5)");
     check(call_336B(&ctx, 1, 1, 0) == MON_SUCCESS && !ctx.error_flag, "336B function 1: normal (G336 case 2)");
     check(call_336B(&ctx, 0, 1, 0) == MON_SUCCESS && !ctx.error_flag, "336B function 0, device 0: normal (G336 case 3)");
     check(call_336B(&ctx, 0, 0, 1) == MON_ERROR && !ctx.halt_requested && ctx.error_code == 0354,
