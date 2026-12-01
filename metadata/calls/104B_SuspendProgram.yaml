@@ -162,6 +162,11 @@ calling:
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-12-01'
+    field: emulation
+    old: "(none)"
+    new: "the emulation block: the waits and unit type 0 measured on lane 2 (probe G104)"
+    why: "LINKAGE-LOAD-H02 calls 104B in nd500x; the call was a stub in ndmonlib"
+  - date: '2026-12-01'
     field: calling, emulation.unverified
     old: '(no calling block); unverified "The ND-100 form."'
     new: 'calling.nd100 (list in A, no_skip) from probe MONQV on lane 2; calling.nd500 from the manual example'
