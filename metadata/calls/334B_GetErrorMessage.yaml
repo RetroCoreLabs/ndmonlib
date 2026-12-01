@@ -113,6 +113,7 @@ extraction:
 calling:
   nd100:
     available: false
+    note: 'Not measured from an ND-100 program; ndmonlib has no ND-100 entry, so an ND-100 program stops by name.'
   nd500:
     available: true
     min_args: 2
