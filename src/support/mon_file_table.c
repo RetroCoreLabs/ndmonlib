@@ -1319,10 +1319,13 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
 
     /* The file's access word against the access code (mon_file_rights.c: the table measured
      * on lane 2 with nd-lang probes G50R and G50S, and which tier applies to whom). A scratch
-     * file is the program's own and is not checked. That SINTRAN checks the access before it
-     * looks for the file among the program's open files is inference: no probe opened a file
-     * twice without the right. */
-    if (!is_scratch) {
+     * file is the program's own and is not checked. So is a SCRATCH-NNNNN name: on SINTRAN it
+     * is a file of the user who made it (NC makes SCRATCH-00001:CAT with 221B and opens it
+     * again), and only ndmonlib's host layout puts it in the SCRATCH folder (mon_translate_path
+     * routes such names there; 221B treats them as scratch files too), so that folder is not its
+     * owner. That SINTRAN checks the access before it looks for the file among the program's
+     * open files is inference: no probe opened a file twice without the right. */
+    if (!is_scratch && strncmp(parsed_name, "SCRATCH-", 8) != 0) {
         char why[1200];
         unsigned tier;
         if (mon_rights_for_user(host_path, mon_config_get_current_user(), &tier, why, sizeof why) != 0) {

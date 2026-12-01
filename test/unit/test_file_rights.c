@@ -167,6 +167,11 @@ static void test_other_user(void)
     check(open_answer("(SYSTEM)NAMES", 1) == 0, "another user's file, public R: access 1 opens (G50S 22)");
     check(set_access("(SYSTEM)NAMES:DATA", "R", "RWA", "RWACD") == MON_ERR_NOT_DIRECTORY_ACCESS,
           "another user's file, public R: 237B gives 070B (G50S 20)");
+    /* a SCRATCH-NNNNN name lies in the SCRATCH folder on the host but is the user's own file:
+     * NC makes SCRATCH-00001:CAT with 221B and opens it again with access 2 */
+    put_text("SCRATCH/SCRATCH-00001.CAT", "");
+    check(open_answer("SCRATCH-00001:CAT", 2) == 0,
+          "scratch: SCRATCH-00001:CAT in the SCRATCH folder opens for access 2 (the NC compile)");
     /* a friend: OTHER lists TESTUSER=R; OTHER's file word public N, friend RW, own RWACD */
     put_text("OTHER/FR.DATA", "ABC");
     host(p, sizeof p, "OTHER/FR.DATA");
@@ -210,6 +215,8 @@ int main(void)
     snprintf(cmd, sizeof cmd, "%s/OTHER", g_root);
     mkdir(cmd, 0700);
     snprintf(cmd, sizeof cmd, "%s/SYSTEM", g_root);
+    mkdir(cmd, 0700);
+    snprintf(cmd, sizeof cmd, "%s/SCRATCH", g_root);
     mkdir(cmd, 0700);
     put_text("USERS.JSON",
              "{ \"users\": [\n"
