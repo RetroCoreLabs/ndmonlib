@@ -1,0 +1,116 @@
+/*
+ * The terminal input buffer of a session (mon_terminal_input.h, BUGS.md M36).
+ *
+ * The driver step is mon_terminal_take_own_char (TECHO, TBREAK and the driver words of the
+ * own terminal, carved from 060-S3SECOM and 017-S3SMPIT, mon_terminal_state.c). This file
+ * only decides WHEN it runs: when a typed byte comes in, or when a read takes a script byte.
+ */
+
+#include "mon_terminal_input.h"
+#include "mon_file_table.h"
+#include "mon_session.h"
+#include "mon_terminal_state.h"
+
+#include <stdio.h>
+
+#define TIN_DEVICE 1u   /* the own terminal */
+
+static bool console_is_typed(const ConsoleIO* c) {
+    return c && c->is_typed && c->is_typed(c->context);
+}
+
+static void tin_push(uint8_t byte, bool brk) {
+    MonSession* s = mon_session();
+    const size_t at = (s->tin_head + s->tin_count) % MON_TERM_INPUT_MAX;
+    s->tin_byte[at] = byte;
+    s->tin_brk[at] = brk ? 1u : 0u;
+    s->tin_count++;
+}
+
+/* The driver step on a byte that comes in: echoed when the echo table says so; a byte the
+ * driver drops is not stored and BEL (7) is echoed in its place (017-S3SMPIT 055227B..055251B).
+ * The echo goes out as SINTRAN's output path sends a byte: bit 7 of a typed byte (the parity
+ * bit nd100x's terminal card sets) is not shown (mon_terminal_put_byte). Returns true when
+ * the byte was stored. */
+static bool tin_step_in(uint8_t byte) {
+    const MonTermChar tc = mon_terminal_take_own_char(TIN_DEVICE, byte);
+    if (tc.drop) {
+        mon_terminal_put_byte(TIN_DEVICE, 7);
+        return false;
+    }
+    if (tc.echo) mon_terminal_put_byte(TIN_DEVICE, byte);
+    tin_push(byte, tc.brk);
+    return true;
+}
+
+void mon_tin_arrive(void) {
+    ConsoleIO* c = mon_file_table_get_console();
+    if (!console_is_typed(c) || !c->read_char || !c->peek_char) return;
+    while (mon_session()->tin_count < MON_TERM_INPUT_MAX) {
+        const int next = c->peek_char(c->context);
+        if (next < 0) return;                                   /* nothing typed now */
+        if (mon_is_escape_break(TIN_DEVICE, (uint8_t)next)) return;   /* a user break: left */
+        const int ch = c->read_char(c->context);
+        if (ch < 0) return;
+        (void)tin_step_in((uint8_t)ch);
+    }
+}
+
+static int tin_pop(uint8_t* byte, bool* brk) {
+    MonSession* s = mon_session();
+    if (s->tin_count == 0) return MON_TIN_NONE;
+    *byte = s->tin_byte[s->tin_head];
+    *brk = s->tin_brk[s->tin_head] != 0u;
+    s->tin_head = (s->tin_head + 1u) % MON_TERM_INPUT_MAX;
+    s->tin_count--;
+    return MON_TIN_BYTE;
+}
+
+int mon_tin_take(bool block, uint8_t* byte, bool* brk) {
+    mon_tin_arrive();
+    if (mon_session()->tin_count > 0) return tin_pop(byte, brk);
+    ConsoleIO* c = mon_file_table_get_console();
+    if (!c || !c->read_char) return MON_TIN_END;
+    for (;;) {
+        if (!block && c->char_available && !c->char_available(c->context)) return MON_TIN_NONE;
+        const int ch = c->read_char(c->context);
+        if (ch < 0) return MON_TIN_END;
+        if (mon_is_escape_break(TIN_DEVICE, (uint8_t)ch)) return MON_TIN_ESCAPE;
+        if (tin_step_in((uint8_t)ch)) return tin_pop(byte, brk);
+        /* dropped: BEL echoed, the next byte */
+    }
+}
+
+bool mon_tin_available(void) {
+    mon_tin_arrive();
+    if (mon_session()->tin_count > 0) return true;
+    ConsoleIO* c = mon_file_table_get_console();
+    if (!c) return false;
+    return !c->char_available || c->char_available(c->context);
+}
+
+size_t mon_tin_count(void) {
+    return mon_session()->tin_count;
+}
+
+size_t mon_tin_peek(uint8_t* bytes, uint8_t* brks, size_t max) {
+    const MonSession* s = mon_session();
+    size_t n = 0;
+    for (; n < s->tin_count && n < max; n++) {
+        const size_t at = (s->tin_head + n) % MON_TERM_INPUT_MAX;
+        if (bytes) bytes[n] = s->tin_byte[at];
+        if (brks) brks[n] = s->tin_brk[at];
+    }
+    return n;
+}
+
+void mon_tin_discard(void) {
+    mon_session()->tin_head = 0;
+    mon_session()->tin_count = 0;
+}
+
+int mon_tin_pop_raw(void) {
+    uint8_t b;
+    bool brk;
+    return tin_pop(&b, &brk) == MON_TIN_BYTE ? (int)b : -1;
+}

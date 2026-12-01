@@ -7,6 +7,7 @@
  */
 
 #include "mon_file_table.h"
+#include "mon_terminal_input.h"
 #include "mon_session.h"
 #include "mon.h"
 #include "mon_path.h"
@@ -493,7 +494,10 @@ static int sintran_resolve_abbrev(const char* host_path, char* resolved, size_t 
         if (nlen >= sizeof(want_name)) return -46;
         memcpy(want_name, base, nlen);
         want_name[nlen] = '\0';
-        snprintf(want_type, sizeof(want_type), "%s", dot + 1);
+        /* A type longer than the buffer is no type of any file here: no file, never a cut
+         * name that could match a shorter one. */
+        if (strlen(dot + 1) >= sizeof(want_type)) return -46;
+        memcpy(want_type, dot + 1, strlen(dot + 1) + 1u);
     } else {
         snprintf(want_name, sizeof(want_name), "%s", base);
         want_type[0] = '\0';
@@ -503,7 +507,8 @@ static int sintran_resolve_abbrev(const char* host_path, char* resolved, size_t 
     if (!d) return -46;
 
     int matches = 0;
-    char found[256];
+    /* The directory (under 256 bytes, above), '/', and a directory entry (at most 255). */
+    char found[sizeof(dir) + 1u + 256u];
     found[0] = '\0';
     struct dirent* de;
     while ((de = readdir(d)) != NULL) {
@@ -520,9 +525,13 @@ static int sintran_resolve_abbrev(const char* host_path, char* resolved, size_t 
             if (nlen >= sizeof(have_name)) continue;
             memcpy(have_name, de->d_name, nlen);
             have_name[nlen] = '\0';
-            snprintf(have_type, sizeof(have_type), "%s", hdot + 1);
+            /* A host file whose name or type does not fit is skipped, not cut: a cut type
+             * matched a wanted type it was not. */
+            if (strlen(hdot + 1) >= sizeof(have_type)) continue;
+            memcpy(have_type, hdot + 1, strlen(hdot + 1) + 1u);
         } else {
-            snprintf(have_name, sizeof(have_name), "%s", de->d_name);
+            if (strlen(de->d_name) >= sizeof(have_name)) continue;
+            memcpy(have_name, de->d_name, strlen(de->d_name) + 1u);
             have_type[0] = '\0';
         }
 
@@ -1769,6 +1778,7 @@ ConsoleIO* mon_file_table_get_console(void) {
  * wait is for a byte not seen, not for any byte. */
 
 int mon_console_wait_for_input(void) {
+    if (!mon_session()->console_wait_new && mon_tin_count() > 0) return 1;   /* bytes already in */
     if (mon_session()->console_wait_new) {
         mon_session()->console_wait_new = 0;
         if (mon_session()->console && mon_session()->console->wait_for_new_input) {
@@ -1782,6 +1792,9 @@ int mon_console_wait_for_input(void) {
 }
 
 int mon_console_poll_user_break(void) {
+    /* The bytes typed while the program computes come in now: echoed as they are typed
+     * (BUGS.md M36). An escape character is left in the console for the test below. */
+    mon_tin_arrive();
     if (!mon_session()->console || !mon_session()->console->peek_char) return 0;
     int c = mon_session()->console->peek_char(mon_session()->console->context);
     if (c < 0) return 0;
@@ -1881,6 +1894,13 @@ static size_t queued_console_peek_waiting(void* ctx, uint8_t* out, size_t max) {
 }
 
 /* Static console structure for queued I/O */
+/* The queue stands for keys typed at the terminal (the unit tests, the debugger's input
+ * command): its bytes come in through the driver step at once (BUGS.md M36). */
+static bool queued_console_is_typed(void* ctx) {
+    (void)ctx;
+    return true;
+}
+
 static ConsoleIO g_queued_console_io = {
     .read_char = queued_console_read_char,
     .write_char = queued_console_write_char,
@@ -1888,19 +1908,30 @@ static ConsoleIO g_queued_console_io = {
     .peek_char = queued_console_peek_char,
     .discard_typeahead = queued_console_discard_typeahead,
     .peek_waiting = queued_console_peek_waiting,
+    .is_typed = queued_console_is_typed,
     .context = NULL
 };
 
+/* The bytes in the terminal input buffer come first, with the break bit each got when it
+ * came in (BUGS.md M36); then the bytes the console still holds (a script's, or an escape
+ * character), each through the driver step on a copy of the words. */
 int mon_console_count_input(size_t* in_buffer, size_t* until_break) {
     static uint8_t seen[MON_CONSOLE_PEEK_MAX];
+    static uint8_t seen_brk[MON_TERM_INPUT_MAX];
+    mon_tin_arrive();
     if (!mon_session()->console || !mon_session()->console->peek_waiting) return 0;
+    const size_t held = mon_tin_peek(NULL, seen_brk, MON_TERM_INPUT_MAX);
     size_t n = mon_session()->console->peek_waiting(mon_session()->console->context, seen, sizeof seen);
     if (n > sizeof seen) return 0;          /* more than can be looked at: not counted */
     size_t brk = 0;
-    MonTermFlags f = mon_terminal_flags_get(1u);   /* a copy: the bytes stay unread */
-    for (size_t i = 0; i < n; i++) {
-        if (mon_terminal_peek_break(&f, 1u, seen[i])) { brk = i + 1; break; }  /* through it */
+    for (size_t i = 0; i < held && brk == 0; i++) {
+        if (seen_brk[i]) brk = i + 1;       /* through it */
     }
+    MonTermFlags f = mon_terminal_flags_get(1u);   /* a copy: the bytes stay unread */
+    for (size_t i = 0; i < n && brk == 0; i++) {
+        if (mon_terminal_peek_break(&f, 1u, seen[i])) { brk = held + i + 1; break; }  /* through it */
+    }
+    n += held;
     if (in_buffer) *in_buffer = n;
     if (until_break) *until_break = brk;
     return 1;
@@ -1912,11 +1943,20 @@ int mon_console_count_input(size_t* in_buffer, size_t* until_break) {
  * does not count and the BRK1 rule (ctrl-O and the others make the next byte break) is kept. */
 int mon_console_line_waiting(size_t want) {
     static uint8_t seen[MON_CONSOLE_PEEK_MAX];
+    static uint8_t seen_brk[MON_TERM_INPUT_MAX];
+    mon_tin_arrive();
     if (!mon_session()->console || !mon_session()->console->peek_waiting) return -1;
+    /* The bytes in the terminal input buffer went through the driver step when they came in
+     * and are all kept (BUGS.md M36). */
+    const size_t held = mon_tin_peek(NULL, seen_brk, MON_TERM_INPUT_MAX);
+    size_t kept = 0;
+    for (size_t i = 0; i < held; i++) {
+        kept++;
+        if (seen_brk[i] || (want > 0 && kept >= want)) return 1;
+    }
     size_t n = mon_session()->console->peek_waiting(mon_session()->console->context, seen, sizeof seen);
     if (n > sizeof seen) n = sizeof seen;   /* more than can be looked at: the first ones */
     MonTermFlags f = mon_terminal_flags_get(1u);   /* a copy: the bytes stay unread */
-    size_t kept = 0;
     for (size_t i = 0; i < n; i++) {
         const MonTermChar tc = mon_terminal_peek_char(&f, 1u, seen[i]);
         if (tc.drop) continue;
@@ -1932,7 +1972,14 @@ int mon_console_line_waiting(size_t want) {
  * (50B with X 0 reads the file name that way, nd-lang probe MONQY). */
 int mon_console_cr_waiting(void) {
     static uint8_t seen[MON_CONSOLE_PEEK_MAX];
+    mon_tin_arrive();
     if (!mon_session()->console || !mon_session()->console->peek_waiting) return -1;
+    {
+        const size_t held = mon_tin_peek(seen, NULL, sizeof seen);
+        for (size_t i = 0; i < held; i++) {
+            if ((seen[i] & 0x7Fu) == 015u) return 1;
+        }
+    }
     size_t n = mon_session()->console->peek_waiting(mon_session()->console->context, seen, sizeof seen);
     if (n > sizeof seen) n = sizeof seen;
     for (size_t i = 0; i < n; i++) {
@@ -1979,6 +2026,7 @@ void mon_queue_console_input(const char* input) {
 
 void mon_clear_console_queue(void) {
     memset(&g_queued_console, 0, sizeof(g_queued_console));
+    mon_tin_discard();   /* the queued bytes that came in are typed bytes too */
 }
 
 const char* mon_get_console_output(void) {
@@ -1990,7 +2038,10 @@ size_t mon_get_console_output_len(void) {
 }
 
 size_t mon_get_console_input_remaining(void) {
-    return g_queued_console.input_count;
+    /* The queued bytes that came in through the terminal driver (BUGS.md M36) are still
+     * typed and not read. */
+    const size_t in = (mon_session()->console == &g_queued_console_io) ? mon_tin_count() : 0u;
+    return g_queued_console.input_count + in;
 }
 
 /* Bytes from the read position up to and including the first break character of
@@ -2381,6 +2432,12 @@ static void stdio_discard_typeahead(void* ctx) {
     mon_session()->stdio_ahead_count = 0;
 }
 
+/* Standard input that is a terminal is typed; a pipe or a file is a script (BUGS.md M36). */
+static bool stdio_is_typed(void* ctx) {
+    (void)ctx;
+    return tty_isatty(TTY_IN_FD) != 0;
+}
+
 static ConsoleIO g_stdio_console = {
     .read_char = stdio_read_char,
     .write_char = stdio_write_char,
@@ -2390,6 +2447,7 @@ static ConsoleIO g_stdio_console = {
     .discard_typeahead = stdio_discard_typeahead,
     .peek_waiting = stdio_peek_waiting,
     .wait_for_new_input = stdio_wait_for_new_input,
+    .is_typed = stdio_is_typed,
     .context = NULL
 };
 
@@ -2415,13 +2473,25 @@ int mon_console_take_pushback(void) {
      * reads its next command line straight from stdin (readline/fgets) starts
      * one byte late. That is exactly how @CPU-STAT followed by FILES executed
      * "ILES": CPU-STAT issues no input call at all, so the F sat here. */
+    /* Bytes in the terminal input buffer (BUGS.md M36) are older than the read-ahead. */
+    {
+        const int b = mon_tin_pop_raw();
+        if (b >= 0) return b;
+    }
     if (mon_session()->console != &g_stdio_console) return -1;
     return stdio_ahead_pop();
 }
 
 size_t mon_console_take_readahead(char* out, size_t max) {
     size_t n = 0;
-    if (mon_session()->console != &g_stdio_console) return 0;
+    /* Bytes in the terminal input buffer (BUGS.md M36) first: they came in before the
+     * read-ahead. They were echoed when they came in. */
+    while (n < max) {
+        const int b = mon_tin_pop_raw();
+        if (b < 0) break;
+        out[n++] = (char)b;
+    }
+    if (mon_session()->console != &g_stdio_console) return n;
     while (n < max && mon_session()->stdio_ahead_count > 0) out[n++] = (char)stdio_ahead_pop();
     return n;
 }

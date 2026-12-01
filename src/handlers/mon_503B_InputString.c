@@ -34,6 +34,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_input.h"
 #include <stdlib.h>
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -301,7 +302,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
          * 123,308 zero-byte reads in one run. A driver that intends to feed input
          * MUST install a console BEFORE the run (mon_queue_console_input), not
          * lazily on the first STOP_WAIT_INPUT that then never comes. */
-        if (console && console->char_available && !console->char_available(console->context)) {
+        if (console && !mon_tin_available()) {
             mon_log(MON_LOG_DEBUG, MON_ID_503B ": No input on device %u - suspend (wait for line)",
                     device_no);
             ctx->wait_requested = 1;
@@ -315,49 +316,42 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
                 break;  /* No console configured - don't block */
             }
 
-            /* Read character - this may block for interactive consoles */
-            ch = console->read_char(console->context);
-
-            if (ch == EOF) {
+            /* From the terminal input buffer (mon_terminal_input.h, BUGS.md M36); when it is
+             * empty the console read may wait for the next key, as it did before. */
+            uint8_t tb = 0;
+            bool stored_brk = false;
+            const int got = mon_tin_take(true, &tb, &stored_brk);
+            if (got == MON_TIN_END || got == MON_TIN_NONE) {
+                ch = EOF;
                 break;
             }
+            ch = tb;
 
             /* SINTRAN user-break: if ESCAPE is enabled on this terminal and this
              * is its escape char, it aborts the running program back to the '@'
              * command processor - it is NOT input data. Programs that own the key
              * call 71B DESCF first, so mon_is_escape_break is false for them and
              * ESCAPE is read as an ordinary line terminator/byte as before. */
-            if (mon_is_escape_break(device_no, (uint8_t)ch)) {
+            if (got == MON_TIN_ESCAPE) {
                 mon_log(MON_LOG_DEBUG, MON_ID_503B ": ESCAPE (user break) on device %u", device_no);
                 mon_request_halt(ctx, "User break (ESCAPE)");
                 break;
             }
 
             /* TECHO, TBREAK and the terminal driver, with the words the terminal keeps from
-             * one character to the next (mon_terminal_char_step): with echo strategies 3 to 8
-             * a character that is not echoed is not stored and BEL (7) is echoed in its place;
-             * with break strategy 1, ctrl-O, ctrl-P, ctrl-V, ctrl-X and ctrl-Z make the next
-             * character break. */
-            const MonTermChar tc = mon_terminal_take_char(device_no, break_strat, break_table_ptr,
-                                                          echo_strat, echo_table_ptr, eight_bit_io,
-                                                          (uint8_t)ch);
-            const bool echo = tc.echo;
-            const bool brk = tc.brk;
+             * one character to the next (mon_terminal_char_step), were done when the byte came
+             * in: echoed then; with echo strategies 3 to 8 a character not echoed was not
+             * stored and BEL (7) was echoed in its place; with break strategy 1, ctrl-O,
+             * ctrl-P, ctrl-V, ctrl-X and ctrl-Z made the next character break. For 503B the
+             * terminal's tables are the ones this call set above (NINST). 511B DVIO's worker
+             * is not carved: its own break strategy is tested on the stored byte (inference,
+             * not measured; BUGS.md M36). */
+            (void)echo_table_ptr;
+            const bool brk = ninst ? stored_brk
+                                   : mon_break_test(break_strat, break_table_ptr, eight_bit_io, tb);
 
-            if (tc.drop) {
-                mon_terminal_put_byte(device_no, 7);
-                continue;
-            }
+            buffer[bytes_read++] = tb;
 
-            buffer[bytes_read++] = (uint8_t)ch;
-
-            /* Echo based on strategy, sent as SINTRAN's output path sends a byte
-             * (mon_terminal_put_byte): a typed byte's parity bit 7 is not shown. */
-            if (echo) {
-                mon_terminal_put_byte(device_no, (uint8_t)ch);
-            }
-
-            /* Check for break character based on strategy */
             if (brk) {
                 break;
             }

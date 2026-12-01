@@ -5,6 +5,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_input.h"
 #include "mon_session.h"
 #include "mon_file_table.h"
 #include "mon_config.h"
@@ -281,6 +282,9 @@ MonResult mon_dispatch(MonContext* ctx) {
         return MON_ERROR;
     }
     MonSession* before = mon_session_serve(ctx->session);
+    /* The bytes typed since the last call come in through the terminal driver now
+     * (mon_terminal_input.h, BUGS.md M36). */
+    mon_tin_arrive();
     MonResult r = dispatch_call(ctx);
     (void)mon_session_serve(before);
     return r;

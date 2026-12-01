@@ -24,6 +24,7 @@ add_library(mon STATIC
     src/core/mon_calling_gen.c
     src/support/mon_file_table.c
     src/support/mon_terminal_state.c
+    src/support/mon_terminal_input.c
     src/support/mon_clock.c
     src/support/mon_config.c
     src/support/mon_path.c

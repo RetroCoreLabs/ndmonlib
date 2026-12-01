@@ -17,6 +17,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_input.h"
 #include "mon_terminal_state.h"
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -116,7 +117,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
          * the host feeds input and resumes, this MON call re-executes and reads
          * the byte. This replaces the old busy-spin-on-EOF behaviour that hung
          * the linker's resident char reader when interactive input ran out. */
-        if (console->char_available && !console->char_available(console->context)) {
+        if (!mon_tin_available()) {
             /* No Wait on (36B/307B): error 3 in place of waiting, the value left alone.
              * Measured under SINTRAN III, nd-lang probe MC27. */
             if (device_no <= 1u && mon_is_input_no_wait(1u)) {
@@ -150,19 +151,27 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         }
         mon_console_read_wait_clear();
 
-    read_next:
-        if (console->read_char) {
-            byte_read = console->read_char(console->context);
-        } else {
-            /* Fallback to stdin - note: this may still block if char_available is NULL */
-            byte_read = getchar();
+        /* The byte is taken from the terminal input buffer (mon_terminal_input.h, BUGS.md
+         * M36): TECHO, TBREAK and the driver step - echo, and the drop of a byte the echo
+         * strategy refuses with BEL echoed in its place - were done when it came in, on the
+         * own terminal's strategies, tables and words. */
+        uint8_t tb = 0;
+        bool tbrk = false;
+        const int got = mon_tin_take(false, &tb, &tbrk);
+        if (got == MON_TIN_NONE) {
+            /* every byte there was dropped: not committed, waits as with an empty buffer */
+            ctx->wait_requested = 1;
+            ctx->wait_device = device_no;
+            mon_console_read_wait_mark(ctx->instruction_address);
+            return MON_SUCCESS;
         }
+        byte_read = (got == MON_TIN_BYTE) ? (int)tb : EOF;
 
         /* ESCAPE (user-break) handling: if the char is this terminal's escape
          * character AND escape is ENABLED (DFLAG.5IESC clear), it is a user
          * break, not input data. If escape is DISABLED (e.g. the linker called
          * 71B DESCF), the character passes through as ordinary data. */
-        if (byte_read >= 0 && mon_is_escape_break(device_no, (uint8_t)byte_read)) {
+        if (got == MON_TIN_ESCAPE) {
             mon_log(MON_LOG_DEBUG, MON_ID_1B ": ESCAPE (user break) on device %o", device_no);
             if (console->user_break) {
                 console->user_break(console->context, device_no);
@@ -189,25 +198,6 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
             return MON_ERROR;
         }
 
-        /* TECHO, TBREAK and the terminal driver on the terminal's own strategies, tables and
-         * words, as 21B, 310B and 503B do (mon_terminal_take_own_char): the character is echoed
-         * when the echo table says so; a character the driver drops (echo strategies 3 to 8,
-         * not echoed and not breaking) is not stored and BEL (7) is echoed in its place, and
-         * the read goes on with the next one, or waits when there is none. */
-        const MonTermChar tc = mon_terminal_take_own_char(device_no, (uint8_t)byte_read);
-        if (tc.drop) {
-            mon_terminal_put_byte(device_no, 7);
-            if (!console->char_available || console->char_available(console->context)) {
-                goto read_next;         /* the next byte typed */
-            }
-            ctx->wait_requested = 1;    /* none: not committed, waits as with an empty buffer */
-            ctx->wait_device = device_no;
-            mon_console_read_wait_mark(ctx->instruction_address);
-            return MON_SUCCESS;
-        }
-        /* The echo goes out as SINTRAN's output path sends a byte (mon_terminal_put_byte): bit 7,
-         * the parity bit of a typed byte (nd100x's terminal card sets it), is not shown. */
-        if (tc.echo) mon_terminal_put_byte(device_no, (uint8_t)byte_read);
 
         mon_log(MON_LOG_DEBUG, MON_ID_1B ": Read byte 0x%02X ('%c') from console",
                 byte_read & 0xFF, (byte_read >= 32 && byte_read < 127) ? byte_read : '.');

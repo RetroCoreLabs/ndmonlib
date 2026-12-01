@@ -34,6 +34,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_input.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
@@ -64,7 +65,7 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
         mon_request_halt(ctx, "In8AndFlag (310B): no console to read from");
         return MON_ERROR;
     }
-    if (console->char_available && !console->char_available(console->context)) {
+    if (!mon_tin_available()) {
         ctx->wait_requested = 1; /* nothing typed yet: wait, as 1B and 21B do */
         ctx->wait_device = device_no;
         return MON_SUCCESS;
@@ -83,35 +84,31 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
     unsigned n = 0;
     bool brk = false;
     while (n < 8u && !brk) {
-        if (n > 0 && console->char_available && !console->char_available(console->context)) {
+        uint8_t b = 0;
+        bool b_brk = false;
+        const int got = mon_tin_take(false, &b, &b_brk);
+        if (n > 0 && got == MON_TIN_NONE) {
             snprintf(why, sizeof why, "In8AndFlag (310B): the input ended after %u bytes, before 8 "
                      "and before a break character (not measured)", n);
             mon_request_halt(ctx, why);
             return MON_ERROR;
         }
-        const int ch = console->read_char(console->context);
-        if (ch < 0) {
+        if (got == MON_TIN_END || got == MON_TIN_NONE) {
             mon_request_halt(ctx, "In8AndFlag (310B): the program waits for input on device 1B and "
                                   "the input has ended");
             return MON_ERROR;
         }
-        if (mon_is_escape_break(device_no, (uint8_t)ch)) {
+        if (got == MON_TIN_ESCAPE) {
             mon_request_halt(ctx, "User break (ESCAPE)");
             return MON_ERROR;
         }
         /* TECHO, TBREAK and the terminal driver on the terminal's own strategies, tables and
-         * words; before any 4B every character breaks (probes MC26 and MONQX). Shared with 21B.
-         * A dropped character is not stored and BEL is echoed in its place, as for 503B. */
-        const MonTermChar tc = mon_terminal_take_own_char(device_no, (uint8_t)ch);
-        if (tc.drop) {
-            mon_terminal_put_byte(device_no, 7);
-            continue;
-        }
-        /* Echoed as SINTRAN's output path sends a byte (mon_terminal_put_byte): the typed byte's
-         * parity bit 7 is not shown. In the nd100x shell "MYPROG" echoed R (322B) as 0xD2. */
-        if (tc.echo) mon_terminal_put_byte(device_no, (uint8_t)ch);
-        bytes[n++] = (uint8_t)mon_even_parity((uint8_t)ch);
-        brk = tc.brk;
+         * words were done when the byte came in (mon_terminal_input.h, BUGS.md M36); before
+         * any 4B every character breaks (probes MC26 and MONQX). A dropped character was not
+         * stored and BEL was echoed in its place; the echo of a kept one does not show the
+         * typed byte's parity bit 7 (in the nd100x shell "MYPROG" echoed R, 322B, as 0xD2). */
+        bytes[n++] = (uint8_t)mon_even_parity(b);
+        brk = b_brk;
     }
     /* Two bytes a register, left byte first; a register past the bytes keeps what it had. For
      * an odd count the low half of the last register written is 0 (MONQZ rerun: AB RETURN gave

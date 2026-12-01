@@ -400,6 +400,12 @@ typedef struct {
      * while bytes are already waiting and the read would be retried without end. NULL:
      * mon_console_wait_for_input falls back to wait_for_input. */
     int (*wait_for_new_input)(void* ctx);
+    /* Optional: true when the bytes of this console are keys a person presses (a
+     * terminal, a telnet line), false or NULL when they are a script (a pipe, a file, a
+     * MODE file). Typed bytes go through the terminal driver step - echo, drop, break -
+     * when they come in, as SINTRAN III's input driver does them (mon_terminal_input.h,
+     * BUGS.md M36); a script's bytes when a read takes them. */
+    bool (*is_typed)(void* ctx);
 } ConsoleIO;
 
 /* Whether a terminal read that ends at a break character or after `want` bytes

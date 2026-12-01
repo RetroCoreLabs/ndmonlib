@@ -25,6 +25,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_input.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
@@ -55,7 +56,7 @@ MonResult mon_21B_InUpTo8Bytes(MonContext* ctx) {
         mon_set_error(ctx, MON_ERR_END_OF_FILE);
         return MON_ERROR;
     }
-    if (console->char_available && !console->char_available(console->context)) {
+    if (!mon_tin_available()) {
         ctx->wait_requested = 1;       /* nothing typed yet: wait, as 1B does */
         ctx->wait_device = device_no;
         return MON_SUCCESS;
@@ -68,17 +69,16 @@ MonResult mon_21B_InUpTo8Bytes(MonContext* ctx) {
 
     uint32_t n = 0;
     while (n < limit) {
-        if (n > 0 && console->char_available && !console->char_available(console->context)) {
-            break;
-        }
-        int ch = console->read_char(console->context);
-        if (ch < 0) break;
-        ctx->write_byte(ctx->cpu, data_addr + n, (uint8_t)ch);
+        /* From the terminal input buffer (BUGS.md M36): the driver step - echo, drop, and the
+         * break test with the words it keeps from one character to the next (break strategy
+         * 1: the character after ctrl-O, ctrl-P, ctrl-V, ctrl-X or ctrl-Z breaks) - was done
+         * when the byte came in. */
+        uint8_t b = 0;
+        bool brk = false;
+        if (mon_tin_take(false, &b, &brk) != MON_TIN_BYTE) break;
+        ctx->write_byte(ctx->cpu, data_addr + n, b);
         n++;
-        /* The terminal driver's break test with the words it keeps from one character to the
-         * next (break strategy 1: the character after ctrl-O, ctrl-P, ctrl-V, ctrl-X or
-         * ctrl-Z breaks). Echo and drop are not done by this call (they never were here). */
-        if (mon_terminal_take_break(device_no, (uint8_t)ch)) break;
+        if (brk) break;
     }
 
     mon_write_param_word(ctx, 1, n);

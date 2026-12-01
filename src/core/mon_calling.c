@@ -2,6 +2,7 @@
  * mon_calling.c - the hand-written part of the per-CPU call entries (mon_calling.h).
  */
 #include "mon_calling.h"
+#include "mon_terminal_input.h"
 #include "mon.h"
 #include "mon_session.h"
 #include <stdio.h>
@@ -22,6 +23,9 @@ MonResult mon_nd100_no_form(MonContext *ctx, MonNd100 *cpu)
 MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
 {
     MonSession *before = mon_session_serve(ctx->session);
+    /* The bytes typed since the last call come in through the terminal driver now
+     * (mon_terminal_input.h, BUGS.md M36). */
+    mon_tin_arrive();
     mon_program_note_nd100_call((uint16_t)ctx->return_address, cpu->a, cpu->d, cpu->t, cpu->x,
                                 cpu->l, cpu->b);
     ctx->caller_nd100 = 1;

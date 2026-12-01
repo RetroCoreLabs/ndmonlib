@@ -758,18 +758,50 @@ CFREE wake-up (fewer than 20B places free) needs the size of SINTRAN's input buf
 bit 8 who sets it; neither is built. See also M36: the echo comes when a byte is read, not when
 it is typed.
 
-## M36 - Typed characters are echoed when a call reads them, not when they are typed (open)
+## M36 - Typed characters are echoed when a call reads them, not when they are typed (fixed 2026-12-01, two parts open)
 
 SINTRAN III echoes a character in the terminal input driver when it comes in (017-S3SMPIT
 055227B, BRECHOFL bit 0), whether or not a program is reading, with the echo table in force at
-that moment. ndmonlib echoes in the read calls (1B, 21B, 310B, 503B), when the byte is taken
-from the console. The bytes echoed are the same; the time is not: while a call waits for a whole
-line (1B after an empty wait, 310B) nothing typed is shown until the line is complete, and bytes
-typed ahead are echoed with the tables of the call that reads them. The fix is an input buffer
-in ndmonlib that every byte enters through the driver step when it arrives (echo, drop and the
-break bit kept per byte), which every terminal read then takes from. Not built: the read calls,
-13B, 313B, 66B, the ESCAPE poll and nd500x's own command-line reader all read the console
-directly today and would all move to that buffer.
+that moment. ndmonlib echoed in the read calls (1B, 21B, 310B, 503B), when the byte was taken
+from the console: while a call waited for a whole line nothing typed was shown until the line
+was complete, and bytes typed ahead were echoed with the tables of the call that read them.
+
+Now: the terminal input buffer of the session (MonSession `tin_*`, `src/support/mon_terminal_input.c`).
+A console whose bytes are typed (the new ConsoleIO member `is_typed`: the stdio console on a
+terminal, the queued console) has every byte it holds put through the driver step
+(mon_terminal_take_own_char: echo, the drop with BEL, the break bit) at every monitor call, at
+every ESCAPE poll of the host's run loop (mon_console_poll_user_break, every 4000H instructions
+in nd500x) and in every read; the byte is stored with its break bit. 1B, 21B, 310B, 503B, 50B
+(X 0), 13B, 313B, 66B and the whole-line waits take from it or count it. A script console (a pipe,
+a file, a MODE file: `is_typed` NULL) gives a byte when a read takes it, and the same step is done
+then, as before. An escape character is left in the console for the ESCAPE poll.
+Tests: `test_inbyte_1B_waits_for_break_M35` (E, F, G echoed while the 1B waits; watched failing first).
+
+Still open:
+- nd500x's telnet console has no `is_typed` yet, so telnet input is still stepped when read
+  (nd500x change, reported). nd500x's own command-line reader reads the console itself; bytes
+  typed ahead during a program are in this buffer, echoed, and mon_console_take_pushback /
+  mon_console_take_readahead hand them over first (the shell may echo them a second time: not checked).
+- 511B DVIO with its own strategies: its worker is not carved; the stored byte is tested with the
+  call's break strategy (inference). The break bit of a byte typed before a 503B changed the
+  tables is the one set when it came in (as the driver does it; not measured for 313B's count).
+- 50B X 0: see M38.
+
+## M38 - 50B X 0 echoes the RETURN of the file name (open, since M36)
+
+MONQY on lane 2: the name typed for 50B with X 0 is echoed, RETURN is not. Since M36 the echo is
+the terminal driver's, with the terminal's echo table when the byte comes in, and the default
+table echoes RETURN. Which table SINTRAN III's 50B name read uses (it may set one, as NINST does
+for 503B) is not carved. The test `ND-100 50B X = 0, m50n-a RETURN ... echoed without RETURN`
+fails on purpose until it is found.
+
+## M39 - A long host file type was cut in the abbreviation scan (fixed 2026-12-01)
+
+sintran_resolve_abbrev (mon_file_table.c) copied a host file's type into 32 bytes and the
+`dir/name` result into 256 with snprintf: a longer type was cut and could match a shorter wanted
+type (gcc -Wformat-truncation warned). Now a host file whose name or type does not fit is skipped,
+a wanted type that does not fit finds no file (-46, 056B), and the result buffer holds the
+directory and a whole directory entry. Test `test_long_host_type_not_cut` (watched failing first).
 
 ## M37 - ADA-COMPILER-A00: three answers that differed from SINTRAN III (fixed 2026-12-01)
 

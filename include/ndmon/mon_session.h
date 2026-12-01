@@ -131,6 +131,7 @@ typedef struct MonProgram {
  * ========================================================================= */
 
 #define MON_STDIO_AHEAD_MAX  4096u  /* bytes 313B and 66B can see waiting (BUGS.md M7) */
+#define MON_TERM_INPUT_MAX   4096u  /* SINTRAN III's own buffer size not measured (BUGS.md M7) */
 #define MON_COMMAND_BUFFER   256u
 #define MON_USER_NAME_MAX    32u
 #define MON_COMMAND_RECORDS  128u
@@ -166,6 +167,14 @@ typedef struct MonSession {
     size_t        stdio_ahead_head;
     size_t        stdio_ahead_count;
     bool          stdio_eof;
+
+    /* The terminal input buffer (mon_terminal_input.c, BUGS.md M36): the bytes that went
+     * through the terminal driver step when they came in (echoed then, dropped ones never
+     * stored), each with its break bit, oldest first. Every terminal read takes from here. */
+    uint8_t       tin_byte[MON_TERM_INPUT_MAX];
+    uint8_t       tin_brk[MON_TERM_INPUT_MAX];
+    size_t        tin_head;
+    size_t        tin_count;
 
     /* Command buffer (12B, the command line a program was started with) */
     char command_buffer[MON_COMMAND_BUFFER];

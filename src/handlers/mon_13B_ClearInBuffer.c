@@ -10,6 +10,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_input.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
@@ -48,6 +49,7 @@ MonResult mon_work_13B_ClearInBuffer(MonContext* ctx, MonArgs_13B* a) {
      * Reading the console empty here instead ended the ND Linker under a script. */
     ConsoleIO* console = mon_file_table_get_console();
     if (console && console->discard_typeahead) {
+        mon_tin_discard();   /* the bytes that came in through the driver (BUGS.md M36) */
         console->discard_typeahead(console->context);
     }
 

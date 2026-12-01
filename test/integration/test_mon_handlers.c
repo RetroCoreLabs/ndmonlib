@@ -610,7 +610,11 @@ static void test_inbufferstate_313B_slots(void) {
     check(w1_313 == 4, "W1 is NoInBuffer, 4");
     check(mock_read_word(NULL, 0x304) == 1u,
           "no SetBreak: every character breaks, NoUntilBreak 1, as SINTRAN III gave (MC26)");
+    /* The bytes are typed after the SetBreak, as in the probe: the break bit of each is set
+     * when it comes in (BUGS.md M36). */
     mon_set_break_strategy(1u, 1, NULL, 0u);
+    mon_clear_console_queue();
+    mon_queue_console_input("AB\rC");
     check(mon_dispatch(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 3u,
           "SetBreak 1: through the CR, NoUntilBreak 3 (not NoInBuffer), as SINTRAN III gave");
     mon_clear_console_queue();
@@ -4150,15 +4154,20 @@ static void test_inbyte_1B_waits_for_break_M35(void) {
     mon_queue_console_input("E");
     check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 1,
           "the same 1B again with E typed: still waits (G001B B4)");
+    check(mon_get_console_output_len() == 1u && mon_get_console_output()[0] == 'E',
+          "E echoed when it came in, while the 1B waits (BUGS.md M36)");
     mon_queue_console_input("FG");
     check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 1,
           "E F G typed, none breaks: still waits (G001C C2 to C4)");
     check(mon_get_console_input_remaining() == 3u, "nothing was taken while it waited");
+    check(mon_get_console_output_len() == 3u && memcmp(mon_get_console_output(), "EFG", 3) == 0,
+          "F and G echoed as they came in (BUGS.md M36)");
     mon_queue_console_input("\r");
     check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 0 && !ctx.error_flag &&
               mock_read_word(NULL, 0x314) == 'E',
           "RETURN typed: the 1B returns E (G503K K3)");
-    check(mon_get_console_output_len() == 1u && mon_get_console_output()[0] == 'E', "E echoed");
+    check(mon_get_console_output_len() == 4u && memcmp(mon_get_console_output(), "EFG\r", 4) == 0,
+          "RETURN echoed when it came in; reading E echoes nothing more (BUGS.md M36)");
     check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 0 &&
               mock_read_word(NULL, 0x314) == 'F',
           "a new 1B with F already typed returns it at once (G001B B2)");

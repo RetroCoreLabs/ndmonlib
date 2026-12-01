@@ -32,6 +32,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_input.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
@@ -70,11 +71,14 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             ctx->wait_device = 1u;
             return MON_SUCCESS;
         }
-        ConsoleIO* console = mon_file_table_get_console();
         uint32_t n = 0;
         bool space_inside = false;
         for (;;) {
-            const int ch = console->read_char(console->context);
+            /* From the terminal input buffer (BUGS.md M36). */
+            uint8_t tb = 0;
+            bool tbrk = false;
+            const int got = mon_tin_take(true, &tb, &tbrk);
+            const int ch = (got == MON_TIN_BYTE) ? (int)tb : -1;
             if (ch < 0) {
                 mon_request_halt(ctx, "OpenFile (50B): the input ended while the file name was read from the terminal");
                 return MON_ERROR;
@@ -86,15 +90,14 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
                     mon_request_halt(ctx, "OpenFile (50B): ctrl-A on an empty file name line was not measured on SINTRAN III");
                     return MON_ERROR;
                 }
-                mon_terminal_put_byte(1u, b);
-                n--;
+                n--;     /* echoed by the terminal driver when it came in (BUGS.md M36) */
                 continue;
             }
             if (b < 040u || b == 0177u) {
                 mon_request_halt(ctx, "OpenFile (50B): a control byte other than RETURN and ctrl-A in a file name read from the terminal was not measured on SINTRAN III");
                 return MON_ERROR;
             }
-            mon_terminal_put_byte(1u, b);
+            /* echoed by the terminal driver when it came in (BUGS.md M36, M38) */
             if (n < sizeof a->FileName - 1u) a->FileName[n++] = b;
         }
         for (uint32_t i = 0; i < n; i++) {

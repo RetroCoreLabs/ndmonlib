@@ -273,6 +273,23 @@ static void test_side_files_hidden(void)
     if (fno >= 64) mon_file_close(fno);
 }
 
+/* A host file whose type part is longer than any type the abbreviation code holds (31 bytes)
+ * is skipped, not cut: cut to 31 bytes it matched a wanted type it is not (the gcc
+ * -Wformat-truncation warning on mon_file_table.c). */
+static void test_long_host_type_not_cut(void)
+{
+    const char* t31 = "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDE";             /* 31 bytes */
+    char name[128], want[1024], found[1024];
+    snprintf(name, sizeof name, "LNG.%sXYZ", t31);                    /* type of 34 bytes */
+    put_text(name, "x");
+    snprintf(want, sizeof want, "%s/LNG.%s", g_user, t31);
+    int rc = mon_resolve_abbrev(want, found, sizeof found);
+    check(rc == -46, "long type: a 34-byte host type is not taken for the 31-byte type wanted");
+    snprintf(want, sizeof want, "%s/LNG.%sXYZW", g_user, t31);
+    rc = mon_resolve_abbrev(want, found, sizeof found);
+    check(rc == -46, "long type: a wanted type of 35 bytes finds no file");
+}
+
 int main(void)
 {
     snprintf(g_root, sizeof g_root, "/tmp/ndmon-xat-parity-%d", (int)getpid());
@@ -289,6 +306,7 @@ int main(void)
     test_new_mixed_file_not_flagged();
     test_other_keys_kept();
     test_flagged_eight_bit_refused();
+    test_long_host_type_not_cut();
     test_side_files_hidden();
 
     char cmd[600];
