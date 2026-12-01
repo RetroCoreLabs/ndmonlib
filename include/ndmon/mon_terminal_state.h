@@ -124,6 +124,7 @@ typedef struct {
      * address). Only the bits below are modelled; see mon_terminal_char_step. */
     uint16_t brechofl;            /* BRECHOFL: bit 0 echo, bit 1 break, bit 15 drop */
     uint16_t dflag_line;          /* DFLAG: bit 2 the next character breaks (break strategy 1) */
+    uint16_t tinfo;               /* TINFO (-45B): bit 5 58BIT, bit 6 5UMOD; see TERM_TINFO_8BIT */
 } TerminalState;
 
 /* BRECHOFL and DFLAG bits used by mon_terminal_char_step. */
@@ -135,6 +136,16 @@ typedef struct {
                                          * it is not carved, nothing here sets it */
 #define TERM_DFLAG_BIT5        0x0020u  /* bit 5: set for ctrl-O by the driver (055150B), cleared
                                          * with bit 2 (026142B); its use is not carved */
+/* TINFO, datafield word -45B (L07 SYMBOL-1-LIST TINFO=177733B; 58BIT=5, 5UMOD=6). TECHO and
+ * TBREAK (060-S3SECOM 026037B..026044B, 026111B..026134B; NPL XC-P2-1) take their 8-bit path
+ * only for a byte with bit 7 set when 58BIT is set. SINTRAN sets 58BIT at restart when the
+ * terminal interface is set for 8-bit characters (NPL PH-P2-RESTART TBUSPEED, CNTREG) and for a
+ * TAD or MBNIU line; 336B function 12B does not set it: on lane 2 after 336B function 12B (array
+ * 1 0) the comma came as 254B and did not break on a table with bit 7 set (nd-lang probe G503Z,
+ * moncall-503b-432b-327b-2026-12-01.md section 2). Nothing in ndmonlib sets these bits; the
+ * terminal of lane 2 has 58BIT clear (inference from G503Z). Who sets 5UMOD is not carved. */
+#define TERM_TINFO_8BIT        0x0020u  /* bit 5, 58BIT: 8-bit characters on the line */
+#define TERM_TINFO_UMOD        0x0040u  /* bit 6, 5UMOD: a byte with bit 7 set is kept */
 
 /* What the terminal driver does with one typed character. */
 typedef struct {
@@ -143,10 +154,11 @@ typedef struct {
     bool brk;    /* store it and end the read */
 } MonTermChar;
 
-/* The two words of mon_terminal_char_step, apart from the terminal they belong to. */
+/* The words of mon_terminal_char_step, apart from the terminal they belong to. */
 typedef struct {
     uint16_t brechofl;
     uint16_t dflag_line;
+    uint16_t tinfo;
 } MonTermFlags;
 
 /* SINTRAN default escape character (VESCAPE): ASCII ESC, octal 033. */

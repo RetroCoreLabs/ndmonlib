@@ -703,20 +703,43 @@ and wrote 174B into the function word; both were wrong. Where the -2 is made (th
 the swapper, or the 5MPM answer path) is not found. Until it is, the handler stops by name on this
 case instead of returning a number nobody can explain.
 
-## M34 - Terminal break test in 8-bit mode for a byte with bit 7 set: not the carved rule (open)
+## M34 - Terminal break test in 8-bit mode for a byte with bit 7 set: not the carved rule (fixed)
 
-`mon_break_test` breaks on a byte with bit 7 set in 8-bit mode (336B function 12B) when bit 7 of
-the user break table is set. The carved TBREAK of SINTRAN III VSX/500 L (060-S3SECOM 026111B to
-026134B) does something else: when bit 5 of datafield word -45B is set and the byte has bit 7 set,
-bit 6 of the same word set marks the byte as dropped (BRECHOFL bit 15, no break); otherwise the byte
-breaks when the terminal has any break table (BRKTA not 0), and clears the drop mark. Which bits of
-word -45B 336B function 12B sets is not carved, so the rule cannot be built yet.
-`mon_terminal_char_step` keeps the old test for that byte and says so. Not measured on lane 2.
+`mon_break_test` broke on a byte with bit 7 set in 8-bit mode (336B function 12B) when bit 7 of
+the user break table was set. The carve says otherwise, read again on 2026-12-01 with the NPL
+source of the same routines (XC-P2-1, same addresses): word -45B is TINFO, bit 5 is 58BIT and
+bit 6 is 5UMOD (L07 SYMBOL-1-LIST). TBREAK (060-S3SECOM 026111B to 026134B): with 58BIT set and
+bit 7 of the byte set, a byte without 5UMOD is refused (BRECHOFL bit 15, no break); with 5UMOD it
+breaks when the terminal has a break table, and goes on to the normal tests when it has none.
+TECHO (026037B) does not echo such a byte. GETBIT (026013B) clears bit 7 before any table lookup.
+58BIT is set at restart from the terminal interface's character length, and for TAD and MBNIU
+lines; 336B function 12B does not set it: on lane 2 after 336B function 12B the comma came as
+254B and did not break on a user table with bit 7 set (nd-lang probe G503Z). An earlier reading
+of this entry had bits 5 and 6 the other way round. Fixed: `mon_terminal_char_step` takes the
+8-bit paths on TINFO (`MonTermFlags.tinfo`), the table tests clear bit 7, and the eight_bit_io
+argument of `mon_break_test`, `mon_echo_test` and `mon_terminal_char_step` no longer changes
+the answer (still passed by 503B and 310B; removing it changes their calls). Nothing sets
+TINFO; who sets 5UMOD is not carved.
 
 ## M35 - 1B on the terminal returns a byte before a break character is typed (open)
 
 Measured on SINTRAN III VSX/500 L (nd-lang probe G503K case K3, lane 2, 2026-12-01): after a 503B
 with break strategy 1, a 1B from the ND-500 program did not return when E was typed; it returned E
 (305B) only after F, G and RETURN (a break character) were typed. ndmonlib's 1B returns as soon as
-one byte is there. The carve of the wake-up (the driver's use of BRECHOFL bit 1, 017-S3SMPIT
-055251B onward) is not read yet, so 1B is not changed.
+one byte is there.
+
+Carved 2026-12-01 (017-S3SMPIT 055227B to 055276B, the terminal input driver; NPL
+MP-P2-TERM-DRIV names the same steps): after storing a character the driver restarts the waiting
+program (TSTBACK) only when the character breaks (BRECHOFL bit 1), or when fewer than 20B places
+are free in the input buffer (CFREE, datafield +20B), or when DFLAG bit 8 is set; otherwise
+nobody is woken. Measured on lane 2 with nd-lang probes G001B and G001C and G503K again
+(moncall-503b-432b-327b-2026-12-01.md section 13): with BRK1 a 1B that starts with E already
+typed returns E at once (G001B B2); a 1B that starts with the buffer empty does not return on
+E or G (G001B B4, G001C C2 to C4, G503K K3 again) and returns the byte when RETURN is typed; after
+ctrl-O it returns ctrl-O when the next character comes (G001B B6, the BRK1 rule); with BRK0 it
+returns at once (G001B B8). No 4B is needed for the wait (G001C C2). So the rule: 1B waits only
+when the buffer is empty, and then until a break character (or the two other wake-ups) is typed.
+Not built yet: ndmonlib's console is read when a call runs, so 1B needs to know that it is the
+same call coming back after an empty-buffer wait, and to look at the typed bytes for a break
+through the console's peek_waiting (mon_console_count_input); the consoles without
+peek_waiting, and the size of the input buffer for the CFREE wake-up, are the open parts.

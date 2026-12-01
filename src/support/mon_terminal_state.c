@@ -223,12 +223,13 @@ bool mon_sintran_break_table_has(int32_t strategy, uint8_t ch) {
  * device's own strategy. Strategies 0 to 6 are the carved tables BRK0..BRK6 (044-S3IDPIT
  * 006420B..006500B, listed by BRKTB at 006600B); 7 and 8 the user table. */
 bool mon_break_test(int32_t strategy, const BitTable128* user_table, bool eight_bit_io, uint8_t ch) {
-    /* 8-bit I/O mode special handling:
-     * If enabled and character is >= 128, check if bit 7 (BEL char) is set
-     * in the break table. If so, all high-bit characters cause break. */
-    if (eight_bit_io && ch >= 128) {
-        return user_table != NULL && bit_table_test_bit(user_table, 7);
-    }
+    /* GETBIT (060-S3SECOM 026013B, NPL XC-P2-1 11.21 "A BZERO 7") clears bit 7 before it looks
+     * in any table, the user's too. The 8-bit rule for a byte with bit 7 set is TBREAK's own,
+     * keyed on TINFO 58BIT (mon_terminal_char_step), not on 336B function 12B (eight_bit_io):
+     * on lane 2 after 336B function 12B the comma (254B) did not break on a user table with
+     * bit 7 set (nd-lang probe G503Z). */
+    (void)eight_bit_io;
+    ch &= 0177u;
 
     switch (strategy) {
         case BREAK_STRAT_NONE:
@@ -313,12 +314,10 @@ static bool sintran_echo_table_says_echo(int32_t strategy, uint8_t ch) {
  * character, shared by every read. Strategies 0 to 6 are the tables ECH0..ECH6, 7 and 8 the
  * user table (a set bit = no echo). */
 bool mon_echo_test(int32_t strategy, const BitTable128* user_table, bool eight_bit_io, uint8_t ch) {
-    /* 8-bit I/O mode special handling:
-     * If enabled and character is >= 128, check if bit 7 (BEL char) is set
-     * in the echo table. If so, all high-bit characters are echoed. */
-    if (eight_bit_io && ch >= 128) {
-        return user_table != NULL && bit_table_test_bit(user_table, 7);
-    }
+    /* GETBIT clears bit 7 (as mon_break_test). TECHO's own 8-bit rule (no echo for a byte with
+     * bit 7 set, 026037B..026044B) is keyed on TINFO 58BIT, in mon_terminal_char_step. */
+    (void)eight_bit_io;
+    ch &= 0177u;
 
     switch (strategy) {
         case ECHO_STRAT_NONE:
@@ -390,10 +389,10 @@ bool mon_echo_drops_unechoed(int32_t strategy) {
  *
  * Measured with nd-lang probe G503C on lane 2 (break strategy 1): A ctrl-O B C D RETURN read
  * "A ctrl-O B" with B not echoed, then "CD RETURN"; with echo strategy 5 one read "ACD RETURN"
- * (ctrl-O and B both dropped, as 1 and 4 say). Not modelled: the 8-bit TBREAK path for a byte
- * with bit 7 set (026111B..026134B; mon_break_test's own 8-bit rule is used, ndmonlib BUGS.md
- * M34), the count break (026221B..026231B; the reads count themselves), and what DFLAG bits 3
- * and 5 do elsewhere. */
+ * (ctrl-O and B both dropped, as 1 and 4 say). The 8-bit paths of TECHO (026037B..026044B) and
+ * TBREAK (026111B..026134B, NPL XC-P2-1 "IF X:=TINFO BIT 58BIT AND CHARN BIT 7") are keyed on
+ * TINFO bits 5 and 6 (flags->tinfo, TERM_TINFO_8BIT). Not modelled: the count break
+ * (026221B..026231B; the reads count themselves), and what DFLAG bits 3 and 5 do elsewhere. */
 static bool brk1_passes_and_arms(uint8_t ch) {
     switch (ch & 0177u) {
         case 017: case 020: case 026: case 030: case 032: return true;
@@ -405,22 +404,28 @@ MonTermChar mon_terminal_char_step(MonTermFlags* flags, int32_t break_strategy,
                                    const BitTable128* user_break_table, int32_t echo_strategy,
                                    const BitTable128* user_echo_table, bool eight_bit_io, uint8_t ch) {
     MonTermChar r = { false, false, false };
-    const bool high_byte = eight_bit_io && ch >= 128;
+    /* TECHO 026037B and TBREAK 026111B: TINFO bit 5 (58BIT) and bit 7 of the byte. 336B
+     * function 12B (eight_bit_io) is not 58BIT (TERM_TINFO_8BIT in the header). */
+    const bool high_byte = (flags->tinfo & TERM_TINFO_8BIT) != 0u && (ch & 0200u) != 0u;
+    (void)eight_bit_io;
 
     flags->brechofl &= 0177770u;                                   /* 1 */
 
     if (echo_strategy >= 0 && !high_byte) {                        /* 2: TECHO */
-        if (!mon_echo_test(echo_strategy, user_echo_table, eight_bit_io, ch)) {
+        if (!mon_echo_test(echo_strategy, user_echo_table, false, ch)) {
             if (mon_echo_drops_unechoed(echo_strategy)) flags->brechofl |= TERM_BRECH_DROP;
         } else if ((flags->dflag_line & (TERM_DFLAG_BREAK_NEXT | TERM_DFLAG_BIT3)) == 0u) {
             flags->brechofl = (uint16_t)((flags->brechofl | TERM_BRECH_ECHO) & ~TERM_BRECH_DROP);
         }
     }
 
-    if (high_byte) {                                               /* 3: TBREAK */
-        if (mon_break_test(break_strategy, user_break_table, eight_bit_io, ch)) {
-            flags->brechofl = (uint16_t)((flags->brechofl | TERM_BRECH_BREAK) & ~TERM_BRECH_DROP);
-        }
+    /* 3: TBREAK, the 8-bit path (026111B..026134B): without 5UMOD the byte is refused (bit 15,
+     * no break, nothing more); with 5UMOD it breaks when the terminal has a break table (BRKTA
+     * not 0, strategy -1 is no table); with no table it goes on to the tests below (026126B). */
+    if (high_byte && (flags->tinfo & TERM_TINFO_UMOD) == 0u) {
+        flags->brechofl |= TERM_BRECH_DROP;
+    } else if (high_byte && break_strategy != BREAK_STRAT_NONE) {
+        flags->brechofl = (uint16_t)((flags->brechofl | TERM_BRECH_BREAK) & ~TERM_BRECH_DROP);
     } else if (flags->dflag_line & TERM_DFLAG_BREAK_NEXT) {
         flags->dflag_line &= (uint16_t)~(TERM_DFLAG_BREAK_NEXT | TERM_DFLAG_BIT5);
         flags->brechofl = (uint16_t)((flags->brechofl | TERM_BRECH_BREAK) & ~TERM_BRECH_ECHO);
@@ -447,7 +452,7 @@ MonTermChar mon_terminal_take_char(uint32_t device_no, int32_t break_strategy,
                                       echo_strategy, user_echo_table, eight_bit_io, ch);
     }
     TerminalState* s = &terminal_states[device_no];
-    MonTermFlags f = { s->brechofl, s->dflag_line };
+    MonTermFlags f = { s->brechofl, s->dflag_line, s->tinfo };
     MonTermChar r = mon_terminal_char_step(&f, break_strategy, user_break_table, echo_strategy,
                                            user_echo_table, eight_bit_io, ch);
     s->brechofl = f.brechofl;
@@ -457,7 +462,8 @@ MonTermChar mon_terminal_take_char(uint32_t device_no, int32_t break_strategy,
 
 MonTermFlags mon_terminal_flags_get(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) return no_terminal_flags;
-    MonTermFlags f = { terminal_states[device_no].brechofl, terminal_states[device_no].dflag_line };
+    MonTermFlags f = { terminal_states[device_no].brechofl, terminal_states[device_no].dflag_line,
+                       terminal_states[device_no].tinfo };
     return f;
 }
 

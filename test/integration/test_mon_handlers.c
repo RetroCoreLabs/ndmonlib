@@ -2485,6 +2485,42 @@ static void test_503B_strategy_1_next_breaks(void) {
     mon_terminal_state_reset();
 }
 
+/* A typed byte with bit 7 set through the terminal driver step. GETBIT (060-S3SECOM 026013B)
+ * clears bit 7 before any table lookup, and the 8-bit paths of TECHO and TBREAK (026037B,
+ * 026111B..026134B) are keyed on TINFO bit 5 (58BIT) and bit 6 (5UMOD), not on 336B function
+ * 12B: on lane 2 after 336B function 12B (array 1 0) the comma came as 254B and did not break on
+ * a user table with bit 7 set (nd-lang probe G503Z, moncall-503b-432b-327b-2026-12-01.md
+ * section 2; ndmonlib BUGS.md M34). */
+static void test_terminal_step_bit7(void) {
+    static const uint32_t words[4] = { 0xFFFF0001u, 0x00000003u, 0, 0 };   /* -1 1 0 3 (G503Z) */
+    BitTable128 t, ta;
+    MonTermFlags f;
+    MonTermChar r;
+    bit_table_from_words(&t, words, 4);
+    bit_table_clear(&ta);
+    bit_table_set_bit(&ta, 0101);                                        /* A only */
+    memset(&f, 0, sizeof f);
+    r = mon_terminal_char_step(&f, BREAK_STRAT_LAST_USER, &t, ECHO_STRAT_ALL, NULL, true, 0254);
+    check(!r.brk && !r.drop && r.echo,
+          "terminal step: 254B after 336B function 12B, table bit 7 set: kept, no break (G503Z)");
+    memset(&f, 0, sizeof f);
+    r = mon_terminal_char_step(&f, BREAK_STRAT_LAST_USER, &ta, ECHO_STRAT_ALL, NULL, true, 0301);
+    check(r.brk, "terminal step: GETBIT clears bit 7, 301B breaks on a table with A (026013B)");
+    memset(&f, 0, sizeof f);
+    f.tinfo = TERM_TINFO_8BIT;
+    r = mon_terminal_char_step(&f, BREAK_STRAT_LAST_USER, &ta, ECHO_STRAT_ALL, NULL, false, 0301);
+    check(r.drop && !r.brk && !r.echo, "terminal step: 58BIT without 5UMOD refuses 301B (026121B)");
+    memset(&f, 0, sizeof f);
+    f.tinfo = TERM_TINFO_8BIT | TERM_TINFO_UMOD;
+    r = mon_terminal_char_step(&f, BREAK_STRAT_NONE, NULL, ECHO_STRAT_ALL, NULL, false, 0302);
+    check(!r.brk && !r.drop && !r.echo,
+          "terminal step: 58BIT and 5UMOD, no table: no break, no echo (026126B, 026044B)");
+    memset(&f, 0, sizeof f);
+    f.tinfo = TERM_TINFO_8BIT | TERM_TINFO_UMOD;
+    r = mon_terminal_char_step(&f, BREAK_STRAT_CONTROL, NULL, ECHO_STRAT_ALL, NULL, false, 0302);
+    check(r.brk && !r.drop, "terminal step: 58BIT and 5UMOD with a table: 302B breaks (026130B)");
+}
+
 /* 503B sets the terminal's own break and echo tables (NINST, 026-S3IMPIT 141360B..141512B):
  * -1 none, 0 to 8 a table, and 9 or more, or a negative value other than -1, keeps the table the
  * terminal had. The lines of nd-lang probes G503S and G503K on lane 2
@@ -2526,6 +2562,7 @@ static void test_503B_as_sintran(void) {
               "503B on a file open for write: 127B, nothing written (G503)");
     }
     mon_file_close((int)fno);
+    test_terminal_step_bit7();
     test_503B_strategies_3_to_6();
     test_503B_strategy_1_next_breaks();
     test_503B_keeps_the_terminal_table();
