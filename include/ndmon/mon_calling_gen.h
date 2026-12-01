@@ -1743,6 +1743,55 @@ static inline MonResult mon_nd500_143B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 144B DeviceFunction (metadata/calls/144B_DeviceFunction.yaml) ------------------------------------------ */
+typedef struct MonArgs_144B {
+    uint32_t FunctionCode;
+    MonArea  Buffer;
+    uint32_t DeviceNo;
+    uint32_t DeviceParam1;
+    MonArea  DeviceParam2;
+} MonArgs_144B;
+MonResult mon_work_144B_DeviceFunction(MonContext *ctx, MonArgs_144B *a);
+
+static inline int mon_fetch_nd100_144B(MonNd100 *c, MonArgs_144B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->FunctionCode = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->Buffer.ctx = NULL; a->Buffer.c = c; a->Buffer.addr = c->read_word(c->cpu, (uint16_t)(list + 1u));   /* Buffer: the area at the address in list entry 1 */
+    a->DeviceNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    a->DeviceParam1 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 3u)));
+    a->DeviceParam2.ctx = NULL; a->DeviceParam2.c = c; a->DeviceParam2.addr = c->read_word(c->cpu, (uint16_t)(list + 4u));   /* DeviceParam2: the area at the address in list entry 4 */
+    return 0;
+}
+static inline void mon_return_nd100_144B(MonContext *ctx, MonNd100 *c, const MonArgs_144B *a, MonResult r)
+{
+    (void)a;
+    c->skip = 0;                           /* P+1, success or not */
+    if (r == MON_SUCCESS) {
+        c->a = 0u;                  /* success: 0 in A */
+    } else {
+        c->a = (uint16_t)ctx->error_code;   /* the code in A */
+    }
+}
+static inline MonResult mon_nd100_144B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_144B a;
+    a.FunctionCode = 0;
+    a.DeviceNo = 0;
+    a.DeviceParam1 = 0;
+    const int e = mon_fetch_nd100_144B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_144B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_144B_DeviceFunction(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_144B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 162B OutString (metadata/calls/162B_OutString.yaml) ----------------------------------------------- */
 typedef struct MonArgs_162B {
     uint32_t DeviceNo;

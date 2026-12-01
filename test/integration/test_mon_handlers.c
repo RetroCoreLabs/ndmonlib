@@ -1394,6 +1394,36 @@ static void test_nd100_50B(void) {
             for (uint16_t w = 0; w < k117[k].words; w++) ok = ok && m50_mem[04000 + w] == (uint16_t)(k117[k].first + w);
             check(ok, k117[k].what);
         }
+        /* 144B function 0 from an ND-100 program (nd-lang probe MONPY on lane 2): A the list FUNC,
+         * BUFF, DEVNO, PARA1, PARA2; PARA1 a count of WORDS read from the byte pointer; PARA2 gets
+         * PARA1; P+1 with A 0. Here from byte 0 (74B), 3 words, then 20B words. */
+        {
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.t = fr; c.a = 0; c.d = 0; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 074;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS, "ND-100 74B MPK-A to byte 0");
+            static const uint16_t l144[] = { 03100, 04000, 03101, 03102, 03103 };
+            for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = l144[i];
+            for (uint16_t w = 0; w < 040; w++) m50_mem[04000 + w] = 07777;
+            m50_mem[03100] = 0; m50_mem[03101] = fr; m50_mem[03102] = 3; m50_mem[03103] = 0;
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0144;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && c.a == 0 &&
+                      m50_mem[04000] == 01000 && m50_mem[04002] == 01002 && m50_mem[04003] == 07777 &&
+                      m50_mem[03103] == 3,
+                  "ND-100 144B function 0, PARA1 3: three words, PARA2 3, P+1 with A 0 (MONPY 02)");
+            m50_mem[03102] = 020; m50_mem[03103] = 0;
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0144;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0 && m50_mem[04000] == 01003 &&
+                      m50_mem[04017] == 01022 && m50_mem[04020] == 07777 && m50_mem[03103] == 020,
+                  "ND-100 144B PARA1 20B: 20B words on from the byte pointer (MONPY 01)");
+            m50_mem[03100] = 1;
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0144;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                  "ND-100 144B function 1: not measured, stops by name");
+        }
+        for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = list[i];   /* the 117B list again */
         m50_mem[03010] = 0121;
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
         c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;

@@ -36,6 +36,7 @@
  */
 
 #include "mon.h"
+#include "mon_calling_gen.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include <stdlib.h>
@@ -215,4 +216,58 @@ MonResult mon_144B_DeviceFunction(MonContext* ctx) {
                               "open file, as the ND Linker uses it) is implemented");
         return MON_ERROR;
     }
+}
+
+/* The ND-100 work part (the generated entry mon_nd100_144B: A the address of a list of five
+ * addresses FUNC, BUFF, DEVNO, PARA1, PARA2; back at P+1, A 0 on success). Measured on SINTRAN
+ * III VSX/500 L by nd-lang probe MONPY (lane 2): function 0 on (SYSTEM)DDBTABLES-G:VTM opened
+ * with access 3, byte pointer 0 (74B): PARA1 20B read 20B WORDS (75B then gave 40B bytes) and
+ * PARA1 3 read 3 words (75B 46B); PARA2 got PARA1; P+1 with A 0 each time. On the ND-500 PARA1
+ * is a count of bytes (probes MC33 to MC35). Every case not measured from an ND-100 program
+ * stops by name: another function, a device that is not an open file, another access, a count
+ * of 0, a read that does not fit in the file. */
+MonResult mon_work_144B_DeviceFunction(MonContext* ctx, MonArgs_144B* a) {
+    if (a->FunctionCode != 0u) {
+        mon_request_halt(ctx, "DeviceFunction (144B) from an ND-100 program: only function 0 on "
+                              "an open file was measured");
+        return MON_ERROR;
+    }
+    OpenFileEntry* entry = mon_file_table_get((int)a->DeviceNo);
+    if (!entry || !entry->host_file) {
+        mon_request_halt(ctx, "DeviceFunction (144B) function 0 from an ND-100 program on a "
+                              "device that is not an open file was not measured");
+        return MON_ERROR;
+    }
+    if (entry->access_mode != ACCESS_RAND_READ) {
+        mon_request_halt(ctx, "DeviceFunction (144B) function 0 from an ND-100 program on a file "
+                              "opened with an access other than 3 was not measured");
+        return MON_ERROR;
+    }
+    const uint32_t n = 2u * (a->DeviceParam1 & 0177777u);   /* a count of words (MONPY) */
+    uint32_t size = 0;
+    if (n == 0u || mon_file_size(entry, &size) != 0 || entry->current_position + n > size) {
+        mon_request_halt(ctx, "DeviceFunction (144B) function 0 from an ND-100 program with a "
+                              "count of 0 or a read past the end of the file was not measured");
+        return MON_ERROR;
+    }
+    uint8_t* buf = (uint8_t*)malloc(n);
+    if (!buf) {
+        mon_request_halt(ctx, "DeviceFunction (144B): no host memory for the read");
+        return MON_ERROR;
+    }
+    uint32_t got = 0;
+    const int e = mon_file_read_at(entry, -1, 0u, buf, n, &got);
+    if (e != 0 || got != n) {
+        free(buf);
+        mon_request_halt(ctx, "DeviceFunction (144B) function 0 from an ND-100 program: the host "
+                              "read failed inside the file");
+        return MON_ERROR;
+    }
+    mon_area_put(&a->Buffer, buf, n);
+    free(buf);
+    /* PARA2 gets PARA1 (MONPY cases 01 and 02) */
+    const uint8_t p2[2] = {(uint8_t)(a->DeviceParam1 >> 8), (uint8_t)a->DeviceParam1};
+    mon_area_put(&a->DeviceParam2, p2, 2u);
+    mon_set_success(ctx);
+    return MON_SUCCESS;
 }
