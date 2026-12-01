@@ -1440,6 +1440,38 @@ static inline MonResult mon_nd500_64B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 65B ErrorMessage (metadata/calls/65B_ErrorMessage.yaml) --------------------------------------------- */
+typedef struct MonArgs_65B {
+    uint32_t ErrNumber;
+} MonArgs_65B;
+MonResult mon_work_65B_ErrorMessage(MonContext *ctx, MonArgs_65B *a);
+
+static inline int mon_fetch_nd100_65B(MonNd100 *c, MonArgs_65B *a)
+{
+    a->ErrNumber = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_65B(MonContext *ctx, MonNd100 *c, const MonArgs_65B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* does not return: the work part stops the program */
+}
+static inline MonResult mon_nd100_65B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_65B a;
+    a.ErrNumber = 0;
+    const int e = mon_fetch_nd100_65B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_65B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_65B_ErrorMessage(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_65B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 70B CallCommand (metadata/calls/70B_CallCommand.yaml) ---------------------------------------------- */
 typedef struct MonArgs_70B {
     uint8_t  Command[80];

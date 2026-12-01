@@ -86,3 +86,25 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'D T X loaded 2 3 4. A 56B: CR LF, NO SUCH FILE NAME, CR LF, and the program ended (back at @). A 0 and A 177777B: CR LF, CR LF (an empty text, as 64B prints for them), and the program ended. In each case SINTRAN then printed on the console, which was also the login terminal, a report "ERROR   * 15B:35B * <date and time> * BAK01.12B", "SINTRAN III Runtime System", "File-system error", then the text (No such file name; SINTRAN for 0; 177777B for 177777B). The call did not come back.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONQR.MAC, MONQS.MAC, MONQT.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 13)'
+    available: true
+    params:
+      - {name: ErrNumber, loc: reg, regs: [A], kind: int16, source: {doc: manual, page: 171, example: mac, note: 'LDA ERRNO'}}
+    result: []
+    return:
+      form: no_return
+      source: {doc: measured, example: mac, note: 'MONQR, MONQS, MONQT: the program ended after the text; the manual: "The program terminates."'}
+  nd500:
+    available: false
+    note: 'Not measured from an ND-500 program; the ND-500 entry stays the stub.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-01'
+    field: calling
+    old: (none; an ND-100 program stopped by name)
+    new: 'ND-100: A the error number; CR LF, the text, CR LF as 64B prints it, then the program ends. The console report SINTRAN prints after it is not written by ndmonlib.'
+    why: 'PLANC-100-C calls 65B (A 56B after 50B could not open PLANC-100:PROG); measured with nd-lang probes MONQR, MONQS, MONQT on lane 2'

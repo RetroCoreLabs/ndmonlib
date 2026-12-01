@@ -2718,7 +2718,7 @@ void mon_register_all_handlers(void) {
         "Displays a file system error message. Appendix A shows the messages connected to each error number. ",  /* Description */
         "[I] ErrNumber (INTEGER): Error number of message to display. Do not input error number 0.",  /* Parameter details */
         mon_65B_ErrorMessage,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form measured and built; ND-500 stops by name */
         1             /* Param count */
     );
     mon_register_ex(

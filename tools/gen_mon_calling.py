@@ -24,7 +24,8 @@ with the file and the field named, so a form is never guessed:
   nd100 return: form skip_on_ok (error_reg A; result: registers written on success only)
                 or form skip_on_nonzero (result: names one result, put in its register whatever
                 the answer; the call skips when it is not 0)
-                or form no_return (the call does not come back; no parameters, no results)
+                or form no_return (the call does not come back; no results; parameters are
+                fetched as for any other form: 0B has none, 65B the error number in A)
                 or form no_skip (back at P+1, the registers as they were except result:
                 registers and output words, both written on success: 11B, 113B)
   nd100 result: reg A (16 bits), or regs: [A, D] (32 bits, high half first: 11B)
@@ -312,8 +313,10 @@ def gen_return_nd100(call):
     ret = part["return"]
     w = call["where"]
     if ret["form"] == "no_return":
-        # the call does not come back (0B): the work part asks the front end to stop the program
-        need(not part["params"] and not part.get("result"), w, "nd100 no_return with parameters or results")
+        # the call does not come back (0B, 65B): the work part asks the front end to stop the
+        # program. Parameters are fetched as usual (65B: the error number in A); a result would
+        # have nowhere to go.
+        need(not part.get("result"), w, "nd100 no_return with results")
         return ["    (void)ctx; (void)a; (void)r;",
                 "    c->skip = 0;                           /* does not return: the work part stops the program */"]
     if ret["form"] == "no_skip":
