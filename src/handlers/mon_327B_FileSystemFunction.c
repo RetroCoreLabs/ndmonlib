@@ -65,20 +65,28 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
     }
 
     case 2: {  /* [1] open file no, [2] block size */
-        /* SINTRAN III, lane 2, probe MC31: 327B(2, 1, bs) on the own terminal took the
-         * error return with 133B (91, Not mass storage file). On a disk file (65) it gave
-         * no error return and bs, set to -7 before, was still -7 after: what it gives
-         * there is not known, so a disk file stops by name. No traced program calls
-         * function 2 (2026-11-30); this handler gave 512 for any number before. */
+        /* SINTRAN III VSX/500 L, lane 2: 327B(2, 1, bs) on the own terminal took the error
+         * return with 133B (91, Not mass storage file), from an ND-100 program (probe MC31)
+         * and from a PLANC-500 program (nd-lang probe G327 case 3). On an open disk file it
+         * gave the normal return and did not write bs: set to -7 before, it was -7 after,
+         * for file 65 from the ND-100 (MC31) and for G503D:DATA open with access 1 and with
+         * access 2 from the ND-500 (G327 cases 1 and 2). A number that is not open was not
+         * measured and stops by name. The N500-KJEMI and N5000-SUPER-TEST SUPER programs call
+         * function 2 on a disk file. */
         uint32_t u = ctx->arg_count > 1 ? mon_read_param_word(ctx, 1) : 0u;
         if (u == 1u) {
             mon_set_error(ctx, MON_ERR_NOT_MASS_STORAGE);   /* 133B */
             return MON_ERROR;
         }
-        mon_request_halt(ctx, "FileSystemFunction (327B) function 2: the answer for a disk "
-                              "file is not known (SINTRAN III wrote nothing that #MON_P "
-                              "handed back, probe MC31)");
-        return MON_ERROR;
+        OpenFileEntry* e = is_mass_storage_file(u) ? mon_file_table_get((int)u) : NULL;
+        if (!e || !e->in_use || e->is_terminal) {
+            mon_request_halt(ctx, "FileSystemFunction (327B) function 2 on a number that is "
+                                  "no open disk file was not measured on SINTRAN III");
+            return MON_ERROR;
+        }
+        mon_log(MON_LOG_DEBUG, "MON 327B FSMTY fn 2: file %o open, normal return, nothing written", u);
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
 
     case 3: {  /* [1] open file no, [2] buffer descriptor to receive NAME:TYPE */

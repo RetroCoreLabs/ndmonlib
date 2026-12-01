@@ -134,3 +134,15 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: implemented
+  last_updated: '2026-12-01'
+  verified:
+    - claim: "For a public user (LANE2) from a PLANC-500 program 220B answered exactly as 50B: G503D:DATA access 1 and access 0 gave 101B, NOSUCHX:DATA 056B, TERMINAL:SYMB access 2 gave 1, the same file opened twice with access 1 gave 101B then 102B. ndmonlib runs the 50B path (mon_nd500_50B); an ND-100 caller and the users SYSTEM and RT (owner rights) were not measured and stop by name."
+      evidence: "nd-lang probe G220 under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-220b-327b-401b-2026-12-01.md; ndmonlib test_g220_g327_as_sintran"
+changes:
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: (none)
+    new: "For a public user (LANE2) from a PLANC-500 program 220B answered exactly as 50B: G503D:DAT..."
+    why: "measured on lane 2 with nd-lang probes G220 and G327"

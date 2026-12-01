@@ -55,8 +55,8 @@ static void init_ctx(MonContext* ctx) {
  *
  * Arg words live at 0x100..0x10C, the descriptors at 0x180/0x190, the
  * characters at 0x200/0x280. */
-static MonResult call_open(MonContext* ctx, int32_t file_no_in, uint32_t access,
-                           const char* name, const char* type) {
+static MonResult call_open_mon(MonContext* ctx, uint32_t mon, int32_t file_no_in,
+                               uint32_t access, const char* name, const char* type) {
     init_ctx(ctx);
     memset(mock_mem, 0, sizeof(mock_mem));
 
@@ -76,9 +76,13 @@ static MonResult call_open(MonContext* ctx, int32_t file_no_in, uint32_t access,
     ctx->arg_addresses[1] = 0x104;
     ctx->arg_addresses[2] = 0x108;   /* name descriptor */
     ctx->arg_addresses[3] = 0x110;   /* type descriptor */
-    ctx->mon_number = 40;   /* 50B octal = 40 decimal */
+    ctx->mon_number = mon;   /* 40 = 50B OpenFile, 144 = 220B DirectOpen */
 
     return mon_dispatch(ctx);
+}
+static MonResult call_open(MonContext* ctx, int32_t file_no_in, uint32_t access,
+                           const char* name, const char* type) {
+    return call_open_mon(ctx, 40u, file_no_in, access, name, type);
 }
 
 static char root[256];
@@ -2186,6 +2190,54 @@ static void test_second_terminal_number(void) {
     mon_file_table_close_all_but_scratch(NULL);
 }
 
+/* 220B DirectOpen as SINTRAN III VSX/500 L answered nd-lang probe G220 (user LANE2): the same
+ * as 50B. 327B function 2 on an open disk file (probe G327): the normal return, BlockSize not
+ * written; on the terminal 133B. */
+static MonResult call_327B_2(MonContext* ctx, uint32_t fno) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x300, 2);
+    mock_write_word(NULL, 0x304, fno);
+    mock_write_word(NULL, 0x308, (uint32_t)-7);
+    ctx->arg_count = 3;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x308;
+    ctx->mon_number = 0327u;
+    return mon_dispatch(ctx);
+}
+static void test_g220_g327_as_sintran(void) {
+    MonContext ctx;
+    uint32_t f1, f2;
+    printf("== 220B DirectOpen (probe G220), 327B function 2 (probe G327) ==\n");
+    f1 = open_217("\"G220-A\"", 2);
+    check(f1 >= 0100, "a file G220-A is made");
+    mon_file_close((int)f1);
+    check(call_open_mon(&ctx, 144u, 0, 1, "G220-A", "DATA") == MON_SUCCESS && !ctx.halt_requested,
+          "220B G220-A:DATA access 1: normal return (G220 case 1)");
+    f1 = mock_read_word(NULL, 0x100);
+    check(f1 >= 0100, "220B gave a file number (101B on lane 2)");
+    check(call_open_mon(&ctx, 144u, 0, 1, "G220-A", "DATA") == MON_SUCCESS,
+          "220B the same file again with access 1: a second number (G220 case 7)");
+    f2 = mock_read_word(NULL, 0x100);
+    check(f2 >= 0100 && f2 != f1, "the second open has another number (102B on lane 2)");
+    check(call_327B_2(&ctx, f1) == MON_SUCCESS && !ctx.error_flag &&
+              mock_read_word(NULL, 0x308) == (uint32_t)-7,
+          "327B function 2 on an open disk file: normal, BlockSize not written (G327)");
+    mon_file_close((int)f2);
+    mon_file_close((int)f1);
+    check(call_327B_2(&ctx, 1) == MON_ERROR && ctx.error_code == MON_ERR_NOT_MASS_STORAGE,
+          "327B function 2 on the terminal: 133B (G327 case 3)");
+    check(call_327B_2(&ctx, 0110) == MON_ERROR && ctx.halt_requested,
+          "327B function 2 on a number that is not open: not measured, stops by name");
+    check(call_open_mon(&ctx, 144u, 0, 1, "NOSUCHX", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
+          "220B NOSUCHX:DATA: 056B (G220 case 3)");
+    check(call_open_mon(&ctx, 144u, 0, 2, "TERMINAL", "SYMB") == MON_SUCCESS &&
+              mock_read_word(NULL, 0x100) == 1u,
+          "220B TERMINAL: file 1 (G220 case 4)");
+    mon_file_table_close_all_but_scratch(NULL);
+}
+
 /* 334B GetErrorMessage as SINTRAN III VSX/500 L answered nd-lang probes G334 and G33A on lane 2:
  * the text 64B prints, ERROR CODE OUTSIDE RANGE without the number for a number with no text of
  * its own and for 0, 400B and 177777B, an apostrophe after it, the normal return; bytes after
@@ -2391,8 +2443,10 @@ static void test_devicefunction_144B_fsmty_327B_100B_M8(void) {
     ctx.arg_addresses[0] = 0x300;
     ctx.arg_addresses[1] = 0x304;
     ctx.arg_addresses[2] = 0x308;
-    (void)mon_dispatch(&ctx);
-    check(ctx.halt_requested || ctx.break_requested, "327B function 2 on a disk file: stopped");
+    mock_write_word(NULL, 0x308, (uint32_t)-7);
+    check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.halt_requested &&
+              mock_read_word(NULL, 0x308) == (uint32_t)-7,
+          "327B function 2 on a disk file: normal return, nothing written (MC31, G327)");
 
     init_ctx(&ctx);
     mock_write_word(NULL, 0x300, 4u);
@@ -3439,6 +3493,7 @@ int main(void) {
     test_263B_as_sintran();
     test_503B_as_sintran();
     test_second_terminal_number();
+    test_g220_g327_as_sintran();
     test_334B_as_sintran();
     test_400B_ends_program();
     test_close_all_keeps_scratch_43B();

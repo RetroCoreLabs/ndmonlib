@@ -1126,7 +1126,7 @@ void mon_register_all_handlers(void) {
         "Opens a file. Files must be opened before they can be accessed. For public users this monitor call i",  /* Description */
         "[O] FileNumber (INTEGER2): File number returned on success.\\n[I] AccessCode (INTEGER2): Access code: 0=Sequential write, 1=Sequential read, 2=Random read/write, 3=Random read only, 4=Sequential read/write, 5=Sequential write append, 6=Random read/write common contiguous, 7=Random read common contiguous, 8=Random read/write contiguous direct transfer, 9=Random read/write append.\\n[I] FileName (STRING): File name.\\n[I] FileType (STRING): File type. Do not include the colon. Default is SYMB.",  /* Parameter details */
         mon_220B_DirectOpen,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         4             /* Param count */
     );
     mon_register_ex(
