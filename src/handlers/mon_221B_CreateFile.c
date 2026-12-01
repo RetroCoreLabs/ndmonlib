@@ -60,14 +60,16 @@ MonResult mon_221B_CreateFile(MonContext* ctx) {
 
 /* The ND-100 work part (the generated entry mon_nd100_70B: X the name ending in an apostrophe,
  * A D the start address, T the address of the page count; the skip return, the code in A at
- * P+1; nd-lang tests/moncall M221 on lane 2). A start address other than 0 puts the file at
- * that page of the pack: not measured, it stops by name. */
+ * P+1; nd-lang tests/moncall M221 on lane 2). With a page count of 0 the start address is not
+ * looked at: A 47B D 155023B and A 0 D 5 both made the file and skipped (nd-lang probe MONPW on
+ * lane 2; CC-COM-100 leaves A D so). A start address with a page count other than 0 puts the file
+ * at that page of the pack: not measured, it stops by name. */
 MonResult mon_work_221B_CreateFile(MonContext* ctx, MonArgs_221B* a) {
     char filename[65];
     mon_text_to_cstring(a->FileName, a->FileName_len, filename, (int)sizeof filename);
-    if (a->StartAddress != 0u) {
+    if (a->StartAddress != 0u && a->NoOfPages != 0u) {
         mon_request_halt(ctx, "CreateFile (221B) from an ND-100 program with a start address "
-                              "other than 0 was not measured");
+                              "and a page count, both not 0, was not measured");
         return MON_ERROR;
     }
     return create_file(ctx, filename, a->StartAddress, a->NoOfPages);

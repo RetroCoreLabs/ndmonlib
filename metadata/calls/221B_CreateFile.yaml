@@ -265,6 +265,8 @@ calling:
     measured:
       - what: "X text, A D the start address (LDD), T the address of the page count: 0, 0 made M221-A:DATA and skipped with A 0, D 0; again 076B; 0, 4 and a type in the name skipped; -1 pages 067B, 7777777B pages 075B; a name in quotes 021B. The error comes back at P+1 with the number in A."
         evidence: "nd-lang tests/moncall/golden/nd100/M221.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
+      - what: "A 47B D 155023B (the registers CC-COM-100 gives it), T the address of 0 0, X MPW-A': made, the skip; A 0 D 5, pages 0 0, MPW-B': made, the skip. With a page count of 0 the start address is not looked at."
+        evidence: "nd-lang tools/image/nd100-probes/MONPW.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
     available: true
     params:
       - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, page: 125, example: mac, note: 'LDX (FILE'}}

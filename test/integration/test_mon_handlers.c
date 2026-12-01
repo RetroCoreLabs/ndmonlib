@@ -1549,12 +1549,20 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 076,
               "ND-100 221B the same name again: 076B in A at P+1 (M221 02)");
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        m50_text(03200, "M221N-B'");
+        c.x = 03200; c.t = 03300; c.a = 047; c.d = 0155023; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0221;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1,
+              "ND-100 221B A 47B D 155023B, page count 0: made, the skip (MONPW 01)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        m50_mem[03301] = 1;
         c.x = 03200; c.t = 03300; c.d = 5; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0221;
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-              "ND-100 221B with a start address: not measured, stops by name");
+              "ND-100 221B with a start address and a page count: not measured, stops by name");
+        m50_mem[03301] = 0;
         {
             char hp[256];
             if (mon_translate_path("M221N-A", "DATA", hp, sizeof hp) == 0) unlink(hp);
+            if (mon_translate_path("M221N-B", "DATA", hp, sizeof hp) == 0) unlink(hp);
         }
     }
 
