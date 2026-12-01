@@ -345,23 +345,16 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
             const bool brk = tc.brk;
 
             if (tc.drop) {
-                if (console && console->write_char) {
-                    console->write_char(console->context, 7);
-                } else {
-                    putchar(7);
-                }
+                mon_terminal_put_byte(device_no, 7);
                 continue;
             }
 
             buffer[bytes_read++] = (uint8_t)ch;
 
-            /* Echo based on strategy */
+            /* Echo based on strategy, sent as SINTRAN's output path sends a byte
+             * (mon_terminal_put_byte): a typed byte's parity bit 7 is not shown. */
             if (echo) {
-                if (console && console->write_char) {
-                    console->write_char(console->context, ch);
-                } else {
-                    putchar(ch);
-                }
+                mon_terminal_put_byte(device_no, (uint8_t)ch);
             }
 
             /* Check for break character based on strategy */

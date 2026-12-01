@@ -196,7 +196,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
          * the read goes on with the next one, or waits when there is none. */
         const MonTermChar tc = mon_terminal_take_own_char(device_no, (uint8_t)byte_read);
         if (tc.drop) {
-            if (console->write_char) console->write_char(console->context, 7);
+            mon_terminal_put_byte(device_no, 7);
             if (!console->char_available || console->char_available(console->context)) {
                 goto read_next;         /* the next byte typed */
             }
@@ -205,7 +205,9 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
             mon_console_read_wait_mark(ctx->instruction_address);
             return MON_SUCCESS;
         }
-        if (tc.echo && console->write_char) console->write_char(console->context, byte_read);
+        /* The echo goes out as SINTRAN's output path sends a byte (mon_terminal_put_byte): bit 7,
+         * the parity bit of a typed byte (nd100x's terminal card sets it), is not shown. */
+        if (tc.echo) mon_terminal_put_byte(device_no, (uint8_t)byte_read);
 
         mon_log(MON_LOG_DEBUG, MON_ID_1B ": Read byte 0x%02X ('%c') from console",
                 byte_read & 0xFF, (byte_read >= 32 && byte_read < 127) ? byte_read : '.');

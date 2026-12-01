@@ -102,10 +102,12 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
          * A dropped character is not stored and BEL is echoed in its place, as for 503B. */
         const MonTermChar tc = mon_terminal_take_own_char(device_no, (uint8_t)ch);
         if (tc.drop) {
-            if (console->write_char) console->write_char(console->context, 7);
+            mon_terminal_put_byte(device_no, 7);
             continue;
         }
-        if (tc.echo && console->write_char) console->write_char(console->context, ch);
+        /* Echoed as SINTRAN's output path sends a byte (mon_terminal_put_byte): the typed byte's
+         * parity bit 7 is not shown. In the nd100x shell "MYPROG" echoed R (322B) as 0xD2. */
+        if (tc.echo) mon_terminal_put_byte(device_no, (uint8_t)ch);
         bytes[n++] = (uint8_t)mon_even_parity((uint8_t)ch);
         brk = tc.brk;
     }

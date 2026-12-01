@@ -4033,6 +4033,16 @@ static void test_in8andflag_310B_waits_for_line(void) {
           "A B C RETURN: one call, A D T as SINTRAN gave (MONQZ)");
     check(mon_get_console_output_len() == 4u && memcmp(mon_get_console_output(), "ABC\r", 4) == 0,
           "each byte echoed");
+    /* A typed byte with its parity bit (R as nd100x's terminal card gives it, 322B) is echoed
+     * as SINTRAN's output path sends it: bit 7 not shown. Before, 0xD2 went to the host. */
+    mon_clear_console_queue();
+    mon_queue_console_input("\xD2\r");
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.a = 1; c.d = 2; c.t = 1; c.x = 3;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+    (void)mon_nd100_dispatch(&ctx, &c);
+    check(mon_get_console_output_len() >= 1u && mon_get_console_output()[0] == 'R',
+          "322B echoed as R (bit 7 is the parity bit)");
     mon_terminal_state_reset();
     mon_clear_console_queue();
 }
