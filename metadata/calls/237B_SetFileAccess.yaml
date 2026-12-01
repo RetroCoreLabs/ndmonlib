@@ -180,7 +180,9 @@ emulation:
       evidence: "nd-lang probe tools/image/nd500-probes/G50R.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md cases 9, 10; nd-lang probe tools/image/nd500-probes/G50S.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md case 20"
     - claim: "NC-LIB fopen(.., 'w') calls it with four descriptors (name, public, friend, own) after 221B and 50B; the friend access of the new file went from RWA to R."
       evidence: "nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 1"
-    - claim: "Not measured, stopped by name: an empty access text, SYSTEM on another user's file, another user with D, fewer than four arguments. The order of the letter check and the file lookup is inference."
+    - claim: "An empty access text leaves that tier as it was: from public N, friend R, own RW, the texts R/RWA/(empty), (empty)/RWA/RWACD and R/(empty)/RWACD kept own RW, public N and friend R."
+      evidence: "nd-lang probe tools/image/nd500-probes/G50U.PLNC on lane 2 (SINTRAN III VSX/500 L on nd100x with its ND-5000), read back with ndtool --stat; G50T from the default word could not tell; nd-lang docs/measurements/file-access-2026-12-01.md"
+    - claim: "Not measured, stopped by name: SYSTEM on another user's file, another user with D, fewer than four arguments. The order of the letter check and the file lookup is inference."
       evidence: "ndmonlib src/handlers/mon_237B_SetFileAccess.c, src/support/mon_file_table.c mon_file_set_access"
 changes:
   - date: '2026-12-01'
@@ -188,3 +190,8 @@ changes:
     old: (stub, error -1)
     new: "implemented as measured: owner always, 021B, 056B, 070B; word in .xat rights"
     why: "measured on lane 2 with nd-lang probes G50R and G50S"
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: an empty access text stopped by name
+    new: "an empty access text leaves that tier as it was"
+    why: "measured on lane 2 with nd-lang probe G50U"

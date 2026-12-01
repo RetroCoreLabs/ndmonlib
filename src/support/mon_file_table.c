@@ -701,7 +701,8 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
     return 0;
 }
 
-int mon_file_set_access(const char* spec, unsigned word, char* why, size_t why_max) {
+int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, char* why,
+                        size_t why_max) {
     SintranFileName fn;
     char me_upper[SINTRAN_MAX_USER + 1];
     char found[512];
@@ -732,6 +733,7 @@ int mon_file_set_access(const char* spec, unsigned word, char* why, size_t why_m
         return delete_stop(why, why_max, "SetFileAccess: another user's file with D access "
                            "was not measured");
     }
+    word = (old_word & keep_mask) | (word & ~keep_mask);
     if (mon_rights_set(found, word, rwhy, sizeof rwhy) != 0) return delete_stop(why, why_max, rwhy);
     mon_log(MON_LOG_DEBUG, "SET-FILE-ACCESS: '%s' -> %s word %06o", spec, found, word);
     return 0;

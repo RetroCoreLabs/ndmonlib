@@ -50,9 +50,10 @@ extern "C" {
     ((((unsigned)(pub) & 0x1Fu) << 10) | (((unsigned)(fr) & 0x1Fu) << 5) | ((unsigned)(own) & 0x1Fu))
 
 /* Letters of one tier, as 237B SetFileAccess takes them, into bits. 0 and the bits; 17 (021B
- * ILLEGAL CHARACTER IN PARAMETER) for a letter SINTRAN does not take; MON_RIGHTS_NOT_MEASURED
- * for a form whose answer was not measured (see mon_file_rights.c). */
+ * ILLEGAL CHARACTER IN PARAMETER) for a letter SINTRAN does not take; MON_RIGHTS_UNCHANGED for
+ * an empty text, which leaves the tier as it was (see mon_file_rights.c). */
 #define MON_RIGHTS_NOT_MEASURED (-1)
+#define MON_RIGHTS_UNCHANGED    (-2)
 int mon_rights_letters(const char *text, unsigned *bits);
 
 /* The access word of a host file and the user it belongs to (its folder). 0, or -1 with why set

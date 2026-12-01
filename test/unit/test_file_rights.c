@@ -70,7 +70,7 @@ static unsigned set_access(const char *spec, const char *pub, const char *fr, co
     char why[1200];
     if (mon_rights_letters(pub, &b[0]) || mon_rights_letters(fr, &b[1]) || mon_rights_letters(own, &b[2]))
         return 99999u;
-    int r = mon_file_set_access(spec, MON_RIGHTS_WORD(b[0], b[1], b[2]), why, sizeof why);
+    int r = mon_file_set_access(spec, MON_RIGHTS_WORD(b[0], b[1], b[2]), 0, why, sizeof why);
     return r < 0 ? 88888u : (unsigned)r;
 }
 
@@ -81,7 +81,7 @@ static void test_letters(void)
     check(mon_rights_letters("NR", &b) == 0 && b == MON_RIGHT_R, "letters: NR is R (G50S 24)");
     check(mon_rights_letters("N", &b) == 0 && b == 0, "letters: N is none (G50R 1)");
     check(mon_rights_letters("X", &b) == 17, "letters: X gives 021B (G50R 10)");
-    check(mon_rights_letters("", &b) == MON_RIGHTS_NOT_MEASURED, "letters: empty text was not measured");
+    check(mon_rights_letters("", &b) == MON_RIGHTS_UNCHANGED, "letters: an empty text leaves the tier (G50U)");
 }
 
 static void test_default_and_create(void)
@@ -155,6 +155,18 @@ static void test_open_check(void)
     check(open_answer("G50SA", 1) == 0111, "own WAD: access 1 gives 111B (G50R 14)");
     check(open_answer("G50SA", 5) == 0, "own WAD: access 5 opens (G50R 15)");
     check(open_answer("G50SA", 0) == 0, "own WAD: access 0 opens (G50R 16)");
+}
+
+/* An empty text for a tier keeps it (G50U: N, R, RW first, then '' for one tier each). */
+static void test_empty_keeps(void)
+{
+    char why[1200];
+    put_text("TESTUSER/G50TA.DATA", "X");
+    set_access("G50TA:DATA", "N", "R", "RW");
+    check(mon_file_set_access("G50TA:DATA", MON_RIGHTS_WORD(MON_RIGHT_R, 7, 0), MON_RIGHTS_WORD(0, 0, 0x1F),
+                              why, sizeof why) == 0 &&
+              word_of("TESTUSER/G50TA.DATA") == MON_RIGHTS_WORD(MON_RIGHT_R, 7, MON_RIGHT_R | MON_RIGHT_W),
+          "empty own: public R, friend RWA, own stays RW (G50U case 1)");
 }
 
 static void test_other_user(void)
@@ -232,6 +244,7 @@ int main(void)
     test_letters();
     test_default_and_create();
     test_open_check();
+    test_empty_keeps();
     test_other_user();
 
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_root);

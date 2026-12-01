@@ -203,7 +203,9 @@ int mon_file_delete(const char* spec, char* why, size_t why_max);
  * 070B without D in the tier that applies (nd-lang probes G50R and G50S, lane 2). Returns 0; a
  * SINTRAN error number (021B, 047B, 056B, 057B, 070B, 074B); or MON_FILE_DELETE_STOP with why
  * set for what was not measured. */
-int mon_file_set_access(const char* spec, unsigned word, char* why, size_t why_max);
+/* keep_mask: the bits of the old word that stay (a tier given as an empty text). */
+int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, char* why,
+                        size_t why_max);
 
 int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
                      unsigned* object_index, char* why, size_t why_max);

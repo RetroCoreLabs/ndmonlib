@@ -19,7 +19,8 @@
  * docs/measurements/file-access-2026-12-01.md):
  *   - the owner set N/N/R, N/N/RWA and R/RWA/RWACD in a row: normal returns, although the own
  *     tier had no D (the manual's "you need directory access" does not hold for the owner);
- *   - lower case letters as upper case; "NR" as R;
+ *   - lower case letters as upper case; "NR" as R; an empty text leaves that tier as it was
+ *     (probe G50U);
  *   - a letter X: 021B; a file that is not there: 056B;
  *   - LANE2 on (SYSTEM)MON-CALL-NAMES-A:DATA (public R): 070B;
  *   - NC-LIB's fopen(.., "w") calls it with four descriptors and the texts R, R, RWACD
@@ -35,10 +36,10 @@
 #include <stdio.h>
 
 MonResult mon_237B_SetFileAccess(MonContext* ctx) {
-    static const char* const TIER_NAMES[3] = {"public", "friend", "own"};
     char name[65];
     char text[3][65];
     unsigned bits[3];
+    unsigned keep = 0;
     char why[1200];
 
     if (ctx->arg_count < 4) {
@@ -54,11 +55,10 @@ MonResult mon_237B_SetFileAccess(MonContext* ctx) {
      * measured (021B came on a file that is there, 056B with good letters). Inference. */
     for (int i = 0; i < 3; i++) {
         int r = mon_rights_letters(text[i], &bits[i]);
-        if (r == MON_RIGHTS_NOT_MEASURED) {
-            snprintf(why, sizeof why, "SetFileAccess (237B): the %s access '%s' (empty) was "
-                     "not measured on SINTRAN III", TIER_NAMES[i], text[i]);
-            mon_request_halt(ctx, why);
-            return MON_ERROR;
+        if (r == MON_RIGHTS_UNCHANGED) {
+            bits[i] = 0;
+            keep |= MON_RIGHTS_WORD(i == 0 ? 0x1F : 0, i == 1 ? 0x1F : 0, i == 2 ? 0x1F : 0);
+            continue;
         }
         if (r != 0) {
             mon_set_error(ctx, r); /* 021B ILLEGAL CHARACTER IN PARAMETER (G50R case 10) */
@@ -66,7 +66,8 @@ MonResult mon_237B_SetFileAccess(MonContext* ctx) {
         }
     }
 
-    int r = mon_file_set_access(name, MON_RIGHTS_WORD(bits[0], bits[1], bits[2]), why, sizeof why);
+    int r = mon_file_set_access(name, MON_RIGHTS_WORD(bits[0], bits[1], bits[2]), keep, why,
+                                sizeof why);
     if (r == MON_FILE_DELETE_STOP) {
         mon_request_halt(ctx, why);
         return MON_ERROR;

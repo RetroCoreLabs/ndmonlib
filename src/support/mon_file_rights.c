@@ -23,8 +23,10 @@
 int mon_rights_letters(const char *text, unsigned *bits)
 {
     unsigned b = 0;
-    /* An empty text was taken by 237B (G50S case 23), but what it set was not read back. */
-    if (!text || !text[0]) return MON_RIGHTS_NOT_MEASURED;
+    /* An empty text leaves the tier as it was: own RW, public N and friend R each stayed so
+     * when 237B got '' for that tier (nd-lang probe G50U, read back with ndtool --stat; G50S
+     * case 23 gave a normal return). */
+    if (!text || !text[0]) return MON_RIGHTS_UNCHANGED;
     for (const char *p = text; *p; p++) {
         /* lower case is taken as upper case (G50S case 18: "rwacd", then a read open worked) */
         switch (toupper((unsigned char)*p)) {
