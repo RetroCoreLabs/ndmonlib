@@ -146,11 +146,12 @@ emulation:
         meaning: 'Missing parameter'
 
   verified:
-    - claim: 'The size reported is the live host file size, not a cached value.'
+    - claim: 'The size reported is the live host file size, unless 73B set the length: then it is the pointer 73B set plus one (and later writes past it).'
       evidence: >-
         The handler seeks the host file to END, takes ftell, and restores the
-        previous position; the cached object_entry.bytes_in_file is only the
-        fallback when there is no host handle.
+        previous position, except after 73B, where it gives
+        object_entry.bytes_in_file (nd-lang probe MONQB case 10 on SINTRAN III
+        VSX/500 L: 63B after 73B 0 62B on a file whose pages held 64B bytes).
 
   unverified:
     - >-
@@ -175,6 +176,8 @@ calling:
     measured:
       - what: '100B skipped with the size in A and D; 101B, 777B, 0 and 177777B returned to P+1 with 132B in A, 1 with 133B (cases 01 to 06)'
         evidence: 'nd-lang tests/moncall/golden/nd100/M62.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
+      - what: 'after 73B the size is the pointer 73B set plus one, before any close: the scratch file 100B with 62B bytes written and one more word at byte 62B (64B bytes in its pages), then 73B 0 62B and 74B 0 63B, gave the skip with A 0 D 63B (case 10)'
+        evidence: 'nd-lang probe tools/image/nd100-probes/MONQB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01 (docs/measurements/nd100-compilers-shell-2026-11-30.md section 10)'
     available: true
     params:
       - {name: FileNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, page: 225, example: mac, note: 'LDT FILNO'}}
@@ -218,3 +221,8 @@ changes:
     old: (none)
     new: what SINTRAN III answered from both CPUs, nd-lang tests/moncall M62
     why: nd-lang monitor-call tests stage T2 batch 3; ndmonlib BUGS.md M18
+  - date: '2026-12-01'
+    field: calling.nd100.measured, emulation.verified
+    old: 'The size reported is the live host file size, not a cached value.'
+    new: 'after 73B the size is the pointer 73B set plus one, before any close (MONQB case 10)'
+    why: 'CC-100-A ends its scratch file with 120B, 73B and 74B and CC-COM-100 then reads its size with 62B; the shell gave the host length 64B and CC-COM-100 read a 0 byte as the last character of the source'

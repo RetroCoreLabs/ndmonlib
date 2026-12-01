@@ -51,8 +51,14 @@ MonResult mon_work_62B_GetBytesInFile(MonContext* ctx, MonArgs_62B* a) {
     /* Get file size from object entry */
     uint32_t bytes_in_file = entry->object_entry.bytes_in_file;
 
-    /* If we have a host file, get actual size */
-    if (entry->host_file) {
+    /* After 73B the size is the pointer 73B set plus one (and later writes past it), not the
+     * length of the host file: SINTRAN III VSX/500 L, scratch file 100B, a word written at byte
+     * 62B (the host file 64B bytes), then 73B 0 62B, then 74B 0 63B: 62B gave 0 63B before any
+     * close (nd-lang probe MONQB on lane 2). 62B reads the open file's max byte pointer, which
+     * 73B sets; CC-100-A ends its scratch file this way and CC-COM-100 then reads it with 62B.
+     * Without 73B the host length is given, as before (not measured against SINTRAN for the
+     * write calls that do not go through mon_file_note_write, such as 10B). */
+    if (entry->host_file && !entry->max_bytes_set) {
         long current_pos = ftell(entry->host_file);
         if (fseek(entry->host_file, 0, SEEK_END) == 0) {
             bytes_in_file = (uint32_t)ftell(entry->host_file);
