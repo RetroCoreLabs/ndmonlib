@@ -50,7 +50,9 @@
  */
 void mon_gtypr_fill(MonContext* ctx, int unit_idx, int typing_idx,
                     int status_idx, int filenum_idx) {
-    uint32_t unit = mon_read_param_word(ctx, unit_idx);
+    /* A second TERMINAL number (130B) answers as file 1: TypeRing 114054B, status 3 and
+     * SINTRAN file number 1 (nd-lang probe G5TN cases 5 to 10). */
+    uint32_t unit = mon_file_terminal_device(mon_read_param_word(ctx, unit_idx));
     OpenFileEntry* e = mon_file_table_get((int)unit);
 
     uint32_t typing = 0;

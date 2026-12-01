@@ -668,3 +668,15 @@ SINTRAN III VSX/500 L ended the program at 400B and printed nothing (nd-lang pro
 Monitor commands IF-ERROR-MACRO-STOP and IF-ERROR-FULL-STOP test. Its value and how those commands
 see it were not measured, and no shell here runs ND-500 Monitor macros, so the code is not kept.
 The ND-5000 verification system (HD00_imaged.img user N500-VERIFY-DOM) runs from such macros.
+
+## M32 - 503B InputString on the terminal: break strategies 1 and 2 read a line, SINTRAN III took one byte and gave error 1 (open)
+
+nd-lang probe G503T on lane 2 (SINTRAN III VSX/500 L, 2026-12-01): 503B on device 1, MaxNo 200,
+EchoStrat 0, BreakStrat 1 to 6, all 14 parameters with the eight table words 0, one line `AB,CD`
+typed for each strategy. Every call echoed one typed byte and took the error return with ERRCODE 1;
+the next call took the next byte. With only the first six parameters the same calls gave 40B
+(an earlier run of the probe). ndmonlib reads a line for strategies 1 and 2 and stops by name for 3
+to 6 and above 9. Why SINTRAN gave error 1 is not known: the next step is the same probe with
+EchoStrat equal to BreakStrat, and with the strategies the ND Linker B01 uses (7 and 7, which read
+whole lines there), to see which parameter makes the error. Until then strategies 1 and 2 on the
+terminal answer differently from SINTRAN III.

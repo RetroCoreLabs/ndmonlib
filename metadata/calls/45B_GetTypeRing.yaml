@@ -169,3 +169,15 @@ extraction:
   validated: true
   ocr_corrected: false
   method: ND-500 monitor manual + SINTRAN release-doc cross-reference
+emulation:
+  status: implemented
+  last_updated: '2026-12-01'
+  verified:
+    - claim: "On the file number of a second TERMINAL open (130B) 45B answers as for file 1: TypeRing 114054B, status 3, SINTRAN file number 1; after 43B on 130B the error return with 002B and TypeRing not written."
+      evidence: "nd-lang probes G5T2, G5TN and G5TI under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-503b-130b-2026-12-01.md; ndmonlib test_second_terminal_number"
+changes:
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: (none)
+    new: "On the file number of a second TERMINAL open (130B) 45B answers as for file 1: TypeRing 11..."
+    why: "measured on lane 2 with nd-lang probes G5TN, G5TI and G503T"

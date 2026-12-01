@@ -2108,6 +2108,72 @@ static void test_503B_as_sintran(void) {
           "503B break strategy 10: no such strategy in the manual, stops by name");
 }
 
+/* The second TERMINAL file number as SINTRAN III VSX/500 L answered nd-lang probes G5T2 and
+ * G5TN on lane 2: TERMINAL opened twice gives 1, then 130B. On 130B 2B writes to the terminal,
+ * 45B answers as for file 1 (114054B, status 3, file number 1), 263B IOFlag 0 type 1 DevAttr 5B,
+ * 120B gives 174B with NoOfBytes kept; after 43B on 130B, 2B gives 123B and 45B 002B. */
+static MonResult call_gtypr_45B(MonContext* ctx, uint32_t unit);
+static MonResult call_120B(MonContext* ctx, uint32_t fno, uint32_t n) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x300, fno);
+    mock_write_word(NULL, 0x304, 0);
+    mock_write_word(NULL, 0x308, 0xFFFFFFFFu);
+    mock_write_word(NULL, 0x30C, n);
+    ctx->arg_count = 5;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x400;
+    ctx->arg_addresses[3] = 0x308;
+    ctx->arg_addresses[4] = 0x30C;
+    ctx->mon_number = 0120u;
+    return mon_dispatch(ctx);
+}
+static void test_second_terminal_number(void) {
+    MonContext ctx;
+    printf("== the second TERMINAL number 130B (probes G5T2, G5TN) ==\n");
+    check(mon_file_open("TERMINAL", "SYMB", 2) == 1, "TERMINAL: file 1");
+    check(mon_file_open("TERMINAL", "SYMB", 2) == 0130, "TERMINAL again: 130B");
+    check(call_outbt(&ctx, 0130, 'X') == MON_SUCCESS && !ctx.error_flag,
+          "2B on 130B: normal return (G5TN case 3)");
+    check(call_gtypr_45B(&ctx, 0130) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 0114054u &&
+              mock_read_word(NULL, 0x308) == 3u && mock_read_word(NULL, 0x30C) == 1u,
+          "45B on 130B: 114054B, status 3, file number 1 (G5TN cases 5 to 7)");
+    check(call_263B(&ctx, 0130, 0) == MON_SUCCESS && !ctx.error_flag && got_263B(1, 05),
+          "263B on 130B IOFlag 0: type 1, DevAttr 5B (G5T2)");
+    check(call_263B(&ctx, 0130, 1) == MON_ERROR && ctx.halt_requested,
+          "263B on 130B IOFlag 1: not measured, stops by name");
+    check(call_120B(&ctx, 0130, 5) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER &&
+              !ctx.halt_requested && mock_read_word(NULL, 0x30C) == 5u,
+          "120B on 130B: 174B, NoOfBytes left at 5 (G5TN case 11)");
+    memset(&mock_mem[0x400], 0, 8);
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 0130);
+    mock_write_word(NULL, 0x304, 0);
+    mock_write_word(NULL, 0x308, 0xFFFFFFFFu);
+    mock_write_word(NULL, 0x30C, 5);
+    ctx.arg_count = 5;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.arg_addresses[2] = 0x400;
+    ctx.arg_addresses[3] = 0x308;
+    ctx.arg_addresses[4] = 0x30C;
+    ctx.mon_number = 0117u;
+    check(mon_dispatch(&ctx) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_PARAMETER &&
+              !ctx.halt_requested && mock_read_word(NULL, 0x30C) == 5u && mock_mem[0x400] == 0,
+          "117B on 130B: 174B, NoOfBytes left at 5, nothing read (G5TI case 5)");
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 0130);
+    ctx.arg_count = 1;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.mon_number = 043u;
+    check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.error_flag, "43B on 130B: normal (G5TN case 12)");
+    check(call_outbt(&ctx, 0130, 'Z') == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_SEQ_WRITE,
+          "2B on 130B after the close: 123B (G5TN case 13)");
+    check(call_gtypr_45B(&ctx, 0130) == MON_ERROR && ctx.error_code == MON_ERR_BAD_FILE_NUMBER,
+          "45B on 130B after the close: 002B (G5TN case 14)");
+    mon_file_table_close_all_but_scratch(NULL);
+}
+
 /* 334B GetErrorMessage as SINTRAN III VSX/500 L answered nd-lang probes G334 and G33A on lane 2:
  * the text 64B prints, ERROR CODE OUTSIDE RANGE without the number for a number with no text of
  * its own and for 0, 400B and 177777B, an apostrophe after it, the normal return; bytes after
@@ -3360,6 +3426,7 @@ int main(void) {
     test_hold_104B_as_sintran();
     test_263B_as_sintran();
     test_503B_as_sintran();
+    test_second_terminal_number();
     test_334B_as_sintran();
     test_400B_ends_program();
     test_close_all_keeps_scratch_43B();

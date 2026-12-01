@@ -177,6 +177,8 @@ emulation:
         meaning: 'Missing parameter (fewer than 2 CALLG args)'
 
   verified:
+    - claim: "On the file number of a second TERMINAL open (130B) 2B writes to the own terminal, normal return; after 43B on 130B it gives 123B. ndmonlib maps the number to device 1 (mon_file_terminal_device)."
+      evidence: "nd-lang probes G5T2, G5TN and G5TI under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-503b-130b-2026-12-01.md; ndmonlib test_second_terminal_number"
     - claim: >-
         The device model is shared with 1B: device 1 = own terminal, files are
         numbered separately. See the device_model block on 1B_InByte.yaml - it is
@@ -311,3 +313,8 @@ changes:
       and 123B on the ND-100.
     why: Measured under SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang tests/moncall M2 cases 05
       and 06, docs/measurements/moncall-t1-2b-2026-11-30.md); ndmonlib BUGS.md M13 and M14, fixed in ndmonlib.
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: (none)
+    new: "On the file number of a second TERMINAL open (130B) 2B writes to the own terminal, normal ..."
+    why: "measured on lane 2 with nd-lang probes G5TN, G5TI and G503T"

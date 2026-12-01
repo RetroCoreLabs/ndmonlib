@@ -191,6 +191,8 @@ emulation:
         meaning: 'Missing parameter (fewer than 2 CALLG args)'
 
   verified:
+    - claim: "On the file number of a second TERMINAL open (130B) 1B reads the own terminal: the typed Q came back as 321B, as 1B on file 1 gave 215B for the RETURN after it. ndmonlib maps the number to device 1 (mon_file_terminal_device)."
+      evidence: "nd-lang probes G5T2, G5TN and G5TI under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-503b-130b-2026-12-01.md; ndmonlib test_second_terminal_number"
     - claim: >-
         Device 0 is ALWAYS CR-terminated (015B / 0x0D). 47B is an INTERNAL SOURCE
         MARKER that never reaches a device-0 reader.
@@ -398,3 +400,8 @@ changes:
       docs/plan-monitor-calls.md M6). The output is not written on an error return (nd-lang
       tests/moncall/golden/nd500/M1.out, cases 01 to 04), and the handler put the byte in W1 on success; the
       block said neither, so a generated return would have written the output on an error.'
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: (none)
+    new: "On the file number of a second TERMINAL open (130B) 1B reads the own terminal: the typed Q..."
+    why: "measured on lane 2 with nd-lang probes G5TN, G5TI and G503T"

@@ -47,6 +47,15 @@ MonResult mon_263B_GetDeviceType(MonContext* ctx) {
 
     uint32_t device_no = mon_read_param_word(ctx, 0);
     uint32_t io_flag   = mon_read_param_word(ctx, 1);
+    /* A second TERMINAL number (130B): SINTRAN III answered IOFlag 0 as for the terminal,
+     * type 1 and DevAttr 5B (nd-lang probe G5T2). IOFlag 1 on it was not measured. */
+    if (mon_file_is_terminal_number(device_no)) {
+        if (io_flag != 0) {
+            mon_request_halt(ctx, "GetDeviceType (263B): IOFlag 1 on the file number of a second TERMINAL open was not measured on SINTRAN III");
+            return MON_ERROR;
+        }
+        device_no = 1;
+    }
     MON_LOG_IN_WORD(ctx, 0, "DeviceNo");
     MON_LOG_IN_WORD(ctx, 1, "IOFlag");
 

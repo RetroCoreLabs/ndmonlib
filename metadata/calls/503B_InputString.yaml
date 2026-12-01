@@ -253,6 +253,8 @@ emulation:
         meaning: 'Missing parameter (fewer than 4 CALLG args)'
 
   verified:
+    - claim: "On the terminal (device 1), MaxNo 200, EchoStrat 0, BreakStrat 1 to 6, all 14 parameters given with the eight table words 0, one line AB,CD typed for each strategy: every call echoed one typed byte and took the error return with ERRCODE 1; the next call took the next byte. With only the first six parameters the same calls gave 40B. Why is not known; ndmonlib reads a line for strategies 1 and 2 (ndmonlib BUGS.md M32) and stops by name for 3 to 6."
+      evidence: "nd-lang probe G503T under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, tools/image/lane2-commands.sh), nd-lang docs/measurements/moncall-503b-130b-2026-12-01.md"
     - claim: 'On a disk file opened for sequential write (access 0) 503B gives 127B, nothing written.'
       evidence: >-
         nd-lang probe G503 on lane 2 (SINTRAN III VSX/500 L), 2026-12-01: a :DATA file opened
@@ -360,3 +362,9 @@ emulation:
         NC, proceed on the empty result); suspending there would deadlock. A driver
         that intends to feed input must install a console BEFORE the run.
       nd500x_commits: 'a628b70, 3b8660f'
+changes:
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: (none)
+    new: "On the terminal (device 1), MaxNo 200, EchoStrat 0, BreakStrat 1 to 6, all 14 parameters g..."
+    why: "measured on lane 2 with nd-lang probes G5TN, G5TI and G503T"

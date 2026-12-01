@@ -718,14 +718,45 @@ int mon_sintran_name_matches(const char* pattern, const char* host_base) {
  * docs/measurements/moncall-50b-terminal-2026-12-01.md section 2): 263B on 130B answered as for
  * the terminal (type 1, DevAttr 5B), 2B on it wrote to the terminal (G5TM), and after 43B on 130B
  * the next open gave 130B again; access 0, 1 and 2 gave the same; a file opened meanwhile got
- * 101B. Why the numbers start at 130B, and what the other calls do on such a number, were not
- * measured, so that open stops the program by name (-101). 43B -1 in between, and then an open,
- * gave 1 again. */
+ * 101B. 43B -1 in between, and then an open, gave 1 again.
+ *
+ * The second and later opens take a slot of the open-file table marked is_terminal (no host
+ * file), so a file opened meanwhile gets another number, as on lane 2. On such a number
+ * (probe G5TN): 2B OutByte writes to the terminal, 45B GetTypeRing answers as for file 1
+ * (114054B, status 3, SINTRAN file number 1), 120B WriteToFile gives 174B; after 43B on it 2B
+ * gives 123B and 45B 002B (the slot is free). mon_file_terminal_device maps the number to
+ * device 1 for the calls that were measured; every other call that looks the slot up through
+ * MON_FILE_ACCESS_UNMEASURED stops by name. That the numbers are the lowest free slot from
+ * 130B up is inference from 130B, 131B and 130B again after a close; what SINTRAN gives when
+ * 130B is held by a file was not measured, so that stops by name (-101). Why the numbers
+ * start at 130B is not known. */
 static bool s_terminal_open = false;
+
+#define TERMINAL_SECOND_FIRST 0130  /* the first number of a second TERMINAL open (G5T2) */
 
 static int terminal_open(const char* name) {
     if (s_terminal_open) {
-        mon_log(MON_LOG_WARN, "MON OPEN: '%s' is the terminal, open already -> -101", name);
+        /* The lowest free slot from 130B up. A slot from 130B up held by a file before the
+         * first free one was not measured. */
+        for (int no = TERMINAL_SECOND_FIRST; no <= FILE_NUMBER_MAX; no++) {
+            OpenFileEntry* e = &open_files[no - FILE_NUMBER_MIN];
+            if (e->in_use && !e->is_terminal) {
+                mon_log(MON_LOG_WARN, "MON OPEN: '%s' again, file %o is held by a file -> -101",
+                        name, (unsigned)no);
+                return -101;
+            }
+            if (e->in_use) continue;
+            memset(e, 0, sizeof(*e));
+            e->in_use = true;
+            e->is_terminal = true;
+            e->access_mode = ACCESS_RAND_RDWR;  /* access 0, 1 and 2 gave the same (G5T2) */
+            e->open_gen = g_file_gen;
+            object_entry_init_terminal(&e->object_entry, "TERMINAL", 1);
+            mon_log(MON_LOG_INFO, "MON OPEN: '%s' is the own terminal again, file number %o",
+                    name, (unsigned)no);
+            return no;
+        }
+        mon_log(MON_LOG_WARN, "MON OPEN: '%s' again, no free number from 130B -> -101", name);
         return -101;
     }
     s_terminal_open = true;
@@ -741,6 +772,16 @@ void mon_end_program(MonContext* ctx, const char* reason) {
 
 void mon_file_table_close_terminal(void) {
     s_terminal_open = false;
+}
+
+uint32_t mon_file_terminal_device(uint32_t file_no) {
+    return mon_file_is_terminal_number(file_no) ? 1u : file_no;
+}
+
+bool mon_file_is_terminal_number(uint32_t file_no) {
+    if (file_no > (uint32_t)FILE_NUMBER_MAX) return false;
+    const OpenFileEntry* e = mon_file_table_get((int)file_no);
+    return e && e->in_use && e->is_terminal;
 }
 
 static int open_again_answer(int old_access, bool old_write, int new_access) {

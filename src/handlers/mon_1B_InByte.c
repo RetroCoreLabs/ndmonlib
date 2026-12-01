@@ -45,7 +45,10 @@ static int mon_even_parity(uint8_t b) {
 
 /* The work part, the same for both CPUs. */
 MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
-    uint32_t device_no = a->DeviceNumber;
+    /* The number of a second TERMINAL open (130B) is the own terminal: SINTRAN III read the
+     * typed Q from it as 1B on file 1 reads (321B, as 1B on 1 gave 215B for the RETURN after
+     * it; nd-lang probe G5TI on lane 2; mon_file_table.c terminal_open). */
+    uint32_t device_no = mon_file_terminal_device(a->DeviceNumber);
 
     mon_log(MON_LOG_DEBUG, MON_ID_1B ": IN: DeviceNumber=%o",
             device_no);

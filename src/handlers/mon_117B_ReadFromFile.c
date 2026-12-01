@@ -70,6 +70,15 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
     }
 
     /* Look up file in open file table */
+    /* The number of a second TERMINAL open (130B): 174B ILLEGAL PARAMETER, NoOfBytes and the
+     * buffer not written; SINTRAN III VSX/500 L, 5 bytes and BlockNo -1 (nd-lang probe G5TI
+     * case 5), as 120B on it (G5TN case 11). */
+    if (mon_file_is_terminal_number(file_no)) {
+        mon_log(MON_LOG_DEBUG, MON_ID_117B ": %o is a second TERMINAL number -> 174B", file_no);
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B */
+        return MON_ERROR;
+    }
+
     OpenFileEntry* entry = mon_file_table_get((int)file_no);
     MON_FILE_ACCESS_UNMEASURED(ctx, entry, "ReadFromFile (117B)");  /* BUGS.md M23 */
     if (!entry || !entry->in_use) {

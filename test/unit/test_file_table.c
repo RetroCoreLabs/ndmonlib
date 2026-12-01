@@ -219,13 +219,24 @@ static void test_path_owner(void) {
 /*
  * TERMINAL is the program's own terminal, file number 1, as SINTRAN III VSX/500 L gave it to
  * nd-lang probe G5TM (lane 2): TERMINAL with type SYMB and access 2, access 0, type DATA,
- * (SYSTEM)TERMINAL and TERM all gave 1. A second open before a close gave 130B, not
- * understood, so it stops (-101). 43B -1, then an open, gave 1 again.
+ * (SYSTEM)TERMINAL and TERM all gave 1. A second open before a close gave 130B, a third 131B,
+ * and after 43B on 130B the next open gave 130B again (G5T2); 2B and 45B on 130B act on the
+ * terminal (G5TN), so the number stands for device 1. 43B -1, then an open, gave 1 again.
  */
 static void test_terminal_is_file_1(void) {
     check(mon_file_open("TERMINAL", "SYMB", 2) == 1, "TERMINAL:SYMB access 2 is file 1");
-    check(mon_file_open("TERMINAL", "SYMB", 2) == -101, "TERMINAL again before a close: stop");
+    check(mon_file_open("TERMINAL", "SYMB", 2) == 0130, "TERMINAL again before a close: 130B");
+    check(mon_file_open("TERMINAL", "SYMB", 0) == 0131, "a third time: 131B");
+    check(mon_file_is_terminal_number(0130) && mon_file_terminal_device(0130) == 1,
+          "130B stands for the own terminal, device 1");
+    check(!mon_file_is_terminal_number(0132) && mon_file_terminal_device(0132) == 0132,
+          "132B is no terminal number");
+    check(mon_file_close(0130) == 0, "43B on 130B closes it");
+    check(!mon_file_is_terminal_number(0130), "130B is free after the close");
+    check(mon_file_open("TERMINAL", "SYMB", 2) == 0130, "the next open gets 130B again");
     mon_file_table_close_all_but_scratch(NULL);
+    check(!mon_file_is_terminal_number(0130) && !mon_file_is_terminal_number(0131),
+          "43B -1 closes the second TERMINAL numbers");
     check(mon_file_open("TERMINAL", "SYMB", 0) == 1, "after 43B -1: TERMINAL access 0 is 1");
     mon_file_table_close_terminal();
     check(mon_file_open("TERM", "SYMB", 2) == 1, "TERM (no such file) is file 1");

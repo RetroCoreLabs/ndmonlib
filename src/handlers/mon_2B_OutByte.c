@@ -33,7 +33,9 @@ MonResult mon_2B_OutByte(MonContext* ctx) {
 
 /* The work part, the same for both CPUs. */
 MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
-    uint32_t device_no = a->DeviceNumber;
+    /* The number of a second TERMINAL open (130B) is the own terminal: SINTRAN III wrote 2B on
+     * it to the terminal (nd-lang probes G5TM, G5TN case 3; mon_file_table.c terminal_open). */
+    uint32_t device_no = mon_file_terminal_device(a->DeviceNumber);
     uint8_t byte_out = (uint8_t)(a->OutputValue & 0xFF);
 
     mon_log(MON_LOG_DEBUG, MON_ID_2B ": IN: DeviceNumber=%o, OutputValue=0x%02X ('%c')",

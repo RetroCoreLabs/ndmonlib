@@ -112,6 +112,14 @@ MonResult mon_120B_WriteToFile(MonContext* ctx) {
         return MON_ERROR;
     }
 
+    /* The number of a second TERMINAL open (130B): 174B ILLEGAL PARAMETER, NoOfBytes not
+     * written; SINTRAN III VSX/500 L, 5 bytes and BlockNo -1 (nd-lang probe G5TN case 11). */
+    if (mon_file_is_terminal_number(file_no)) {
+        mon_log(MON_LOG_DEBUG, MON_ID_120B ": %o is a second TERMINAL number -> 174B", file_no);
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B */
+        return MON_ERROR;
+    }
+
     /* Look up file in open file table */
     OpenFileEntry* entry = mon_file_table_get((int)file_no);
     MON_FILE_ACCESS_UNMEASURED(ctx, entry, "WriteToFile (120B)");  /* BUGS.md M23 */

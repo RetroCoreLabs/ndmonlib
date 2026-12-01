@@ -244,6 +244,8 @@ emulation:
         meaning: 'Illegal parameter (negative BlockNo other than -1, or size over the cap)'
 
   verified:
+    - claim: "On the file number of a second TERMINAL open (130B), 5 bytes, BlockNo -1: the error return with 174B ILLEGAL PARAMETER; NoOfBytes kept 5 and the buffer was not written."
+      evidence: "nd-lang probes G5T2, G5TN and G5TI under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-503b-130b-2026-12-01.md; ndmonlib test_second_terminal_number"
     - claim: >-
         EOF is signalled with SINTRAN error code 3 (003B), not 55. RFILE has no
         residual-byte-count output in the manual's own parameter list, so the
@@ -367,3 +369,8 @@ changes:
     old: (none)
     new: 'The calling block: ND-100 measured (nd-lang probe MONPK, two runs); the ND-500 entry stays the hand-written handler'
     why: 'PLANC-100-C, CC-100-A, CC-COM-100 and CC-BRF-100 read their own :PROG file with 117B at their start in nd100x shell mode (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 8)'
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: (none)
+    new: "On the file number of a second TERMINAL open (130B), 5 bytes, BlockNo -1: the error return..."
+    why: "measured on lane 2 with nd-lang probes G5TN, G5TI and G503T"

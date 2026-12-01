@@ -127,6 +127,10 @@ typedef struct {
                                    * nested program's LEAVE closes only its OWN files
                                    * (>= current generation) and leaves the caller's
                                    * open. Set from the file-table generation on open. */
+    bool is_terminal;             /* True when the slot is TERMINAL opened a second time
+                                   * (50B): SINTRAN III gave it a file number of its own,
+                                   * 130B, that stands for the own terminal (nd-lang probes
+                                   * G5T2, G5TN; mon_file_table.c terminal_open). No host file. */
 } OpenFileEntry;
 
 /* Initialization */
@@ -200,12 +204,21 @@ OpenFileEntry* mon_file_table_get(int file_number);
  * bytes through an open file stops the program by name for such an entry. */
 #define MON_FILE_ACCESS_UNMEASURED(ctx, entry, call)                                          \
     do {                                                                                     \
-        if ((entry) && (entry)->access_mode > ACCESS_RAND_EXTEND) {                          \
+        if ((entry) && (entry)->is_terminal) {                                                           mon_request_halt((ctx), call ": on the file number of a second TERMINAL open "                                       "(130B) was not measured on SINTRAN III");                           return MON_ERROR;                                                                        }                                                                                            if ((entry) && (entry)->access_mode > ACCESS_RAND_EXTEND) {                          \
             mon_request_halt((ctx), call ": a transfer through a file opened with access "   \
                                     "code 10 or 11 was not measured on SINTRAN III");        \
             return MON_ERROR;                                                                \
         }                                                                                    \
     } while (0)
+
+/* The device a file number stands for: 1 (the own terminal) when file_no is the number a
+ * second TERMINAL open got (130B and up), else file_no itself. SINTRAN III VSX/500 L wrote 2B
+ * OutByte on 130B to the terminal and answered 45B GetTypeRing and 263B GetDeviceType on it as
+ * on file 1 (nd-lang probes G5TN, G5T2, docs/measurements/moncall-503b-130b-2026-12-01.md). */
+uint32_t mon_file_terminal_device(uint32_t file_no);
+
+/* True when file_no is the number of a second TERMINAL open (see mon_file_terminal_device). */
+bool mon_file_is_terminal_number(uint32_t file_no);
 
 /* Call after a successful write, once entry->current_position has been advanced
  * past the written bytes. Raises the session max byte pointer

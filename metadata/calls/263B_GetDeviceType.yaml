@@ -118,6 +118,9 @@ extraction:
   validated: true
   ocr_corrected: false
 emulation:
+  verified:
+    - claim: "On the file number of a second TERMINAL open (130B) with IOFlag 0: type 1, DevAttr 5B, as for the terminal. IOFlag 1 on it was not measured and stops by name."
+      evidence: "nd-lang probes G5T2, G5TN and G5TI under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-503b-130b-2026-12-01.md; ndmonlib test_second_terminal_number"
   status: measured
   nd500x_handler: nd500x/src/libmon/handlers/mon_263B_GetDeviceType.c
   last_updated: '2026-12-01'
@@ -169,3 +172,8 @@ changes:
     old: "mapping not measured: a file gave DevAttr 51B, device 1 41B, any other device type 0 or 1 with the normal return, and DevAttr written as two words"
     new: "the answers of probe G263: device 1 5B and 45B, a file 7 and 0, devices 0 and 777B 033B; DevAttr one word; the rest stops by name"
     why: "LED-FORTRAN-A01 calls 263B; ndmonlib gave values that were not measured, and wrote a word past DevAttr"
+  - date: '2026-12-01'
+    field: emulation (verified)
+    old: (none)
+    new: "On the file number of a second TERMINAL open (130B) with IOFlag 0: type 1, DevAttr 5B, as ..."
+    why: "measured on lane 2 with nd-lang probes G5TN, G5TI and G503T"

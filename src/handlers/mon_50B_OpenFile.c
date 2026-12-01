@@ -130,7 +130,7 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
                 return MON_ERROR;
             case -78: mon_set_error(ctx, MON_ERR_OPEN_FOR_WRITE_BY_YOU); break; /* 116B File already opened for write by you (BUGS.md M23) */
             case -101:                                                          /* TERMINAL opened a second time (mon_file_table.c terminal_open) */
-                mon_request_halt(ctx, "OpenFile (50B): TERMINAL opened a second time before a close; SINTRAN III gave it a file number of its own (130B, then 131B) whose use by the other calls was not measured");
+                mon_request_halt(ctx, "OpenFile (50B): TERMINAL opened again while a file holds a number from 130B up, or none is free; not measured on SINTRAN III");
                 return MON_ERROR;
             case -102:                                                          /* "TERMINAL" in quotes (mon_file_table.c) */
                 mon_request_halt(ctx, "OpenFile (50B): the name TERMINAL in quotes was not measured on SINTRAN III");
