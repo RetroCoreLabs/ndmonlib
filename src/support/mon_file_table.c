@@ -155,6 +155,7 @@ static void close_all_files(MonContext* ctx, bool keep_scratch);
 
 void mon_file_table_close_all_for_exit(MonContext* ctx) {
     close_all_files(ctx, false);
+    mon_console_read_wait_clear();   /* a read that waited belonged to the program that ended */
 }
 
 /* 43B CloseFile -1: "close all files not permanently open" (ND-860228.2 EN, 43B); the scratch
@@ -1522,6 +1523,7 @@ void object_entry_init_file(ObjectEntry* entry, const char* name, const char* ty
  * ============================================================ */
 
 void mon_file_table_set_console(ConsoleIO* console) {
+    if (console != console_io) mon_console_read_wait_clear();
     console_io = console;
 }
 
@@ -1529,7 +1531,17 @@ ConsoleIO* mon_file_table_get_console(void) {
     return console_io;
 }
 
+/* Set by mon_console_line_waiting when the bytes waiting are not a whole line yet: the next
+ * wait is for a byte not seen, not for any byte. */
+static int g_console_wait_new = 0;
+
 int mon_console_wait_for_input(void) {
+    if (g_console_wait_new) {
+        g_console_wait_new = 0;
+        if (console_io && console_io->wait_for_new_input) {
+            return console_io->wait_for_new_input(console_io->context);
+        }
+    }
     if (console_io && console_io->wait_for_input) {
         return console_io->wait_for_input(console_io->context);
     }
@@ -1661,6 +1673,46 @@ int mon_console_count_input(size_t* in_buffer, size_t* until_break) {
     return 1;
 }
 
+/* The look-ahead of a whole line, shared by every read that waits for one (1B after an empty
+ * wait, 310B): the bytes waiting go through the driver step on a copy of the own terminal's
+ * words, as they will when they are read, so a byte the driver drops (echo strategies 3 to 8)
+ * does not count and the BRK1 rule (ctrl-O and the others make the next byte break) is kept. */
+int mon_console_line_waiting(size_t want) {
+    static uint8_t seen[MON_CONSOLE_PEEK_MAX];
+    if (!console_io || !console_io->peek_waiting) return -1;
+    size_t n = console_io->peek_waiting(console_io->context, seen, sizeof seen);
+    if (n > sizeof seen) n = sizeof seen;   /* more than can be looked at: the first ones */
+    MonTermFlags f = mon_terminal_flags_get(1u);   /* a copy: the bytes stay unread */
+    size_t kept = 0;
+    for (size_t i = 0; i < n; i++) {
+        const MonTermChar tc = mon_terminal_peek_char(&f, 1u, seen[i]);
+        if (tc.drop) continue;
+        kept++;
+        if (tc.brk || (want > 0 && kept >= want)) return 1;
+    }
+    g_console_wait_new = 1;
+    return 0;
+}
+
+static struct {
+    int on;
+    uint32_t at;
+} g_read_wait;
+
+void mon_console_read_wait_mark(uint32_t at) {
+    g_read_wait.on = 1;
+    g_read_wait.at = at;
+}
+
+int mon_console_read_waited(uint32_t at) {
+    return g_read_wait.on && g_read_wait.at == at;
+}
+
+void mon_console_read_wait_clear(void) {
+    g_read_wait.on = 0;
+    g_read_wait.at = 0;
+}
+
 void mon_queue_console_input(const char* input) {
     if (!input) return;
 
@@ -1779,7 +1831,37 @@ static void stdio_signal_handler(int sig) {
     exit(128 + sig);
 }
 
+/* A crash (SIGSEGV, SIGABRT, ...): the terminal is put back, then the signal does what it
+ * does by default, so the crash is still reported and a core still written. */
+static void stdio_crash_handler(int sig) {
+    stdio_restore_terminal();
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+/* The handlers that put the terminal back, set once however often the console is installed. */
+static void stdio_set_restore_handlers(void) {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    atexit(stdio_restore_terminal);
+    signal(SIGINT, stdio_signal_handler);
+    signal(SIGTERM, stdio_signal_handler);
+    signal(SIGSEGV, stdio_crash_handler);
+    signal(SIGABRT, stdio_crash_handler);
+    signal(SIGFPE, stdio_crash_handler);
+    signal(SIGILL, stdio_crash_handler);
+#ifndef _WIN32
+    signal(SIGHUP, stdio_signal_handler);
+    signal(SIGQUIT, stdio_crash_handler);
+    signal(SIGBUS, stdio_crash_handler);
+#endif
+}
+
 static void stdio_setup_terminal(void) {
+    /* Already raw: the saved settings are the ones from before, keep them (saving
+     * again would save the raw settings as the ones to go back to). */
+    if (g_termios_saved) return;
     if (!tty_isatty(TTY_IN_FD)) {
         return;  /* Not a terminal, skip raw mode */
     }
@@ -1791,11 +1873,7 @@ static void stdio_setup_terminal(void) {
         if (!GetConsoleMode(h, &mode)) return;   /* redirected, not a console */
         g_orig_console_mode = mode;
         g_termios_saved = true;
-        atexit(stdio_restore_terminal);
-
-        /* Handle Ctrl+C gracefully */
-        signal(SIGINT, stdio_signal_handler);
-        signal(SIGTERM, stdio_signal_handler);
+        stdio_set_restore_handlers();
 
         /* ENABLE_LINE_INPUT is the console's own line editor - with it set,
          * nothing arrives until Enter. ENABLE_ECHO_INPUT is the local echo the
@@ -1809,11 +1887,7 @@ static void stdio_setup_terminal(void) {
 #else
     if (tcgetattr(STDIN_FILENO, &g_orig_termios) == 0) {
         g_termios_saved = true;
-        atexit(stdio_restore_terminal);
-
-        /* Handle Ctrl+C gracefully */
-        signal(SIGINT, stdio_signal_handler);
-        signal(SIGTERM, stdio_signal_handler);
+        stdio_set_restore_handlers();
 
         struct termios raw = g_orig_termios;
         /* Disable canonical mode and local echo */
@@ -1951,11 +2025,27 @@ static size_t stdio_peek_waiting(void* ctx, uint8_t* out, size_t max) {
     return g_stdio_ahead_count;
 }
 
+static int stdio_wait_os_byte(void);
+
 static int stdio_wait_for_input(void* ctx) {
     (void)ctx;
     /* Block until stdin has data (real interactive terminal wait). A NULL
      * timeout makes select() wait indefinitely. Returns 0 on error/EOF. */
     if (g_stdio_ahead_count > 0) return 1;   /* already hold a byte read early */
+    return stdio_wait_os_byte();
+}
+
+/* A read waiting for a whole line (mon_console_line_waiting): the bytes held are already
+ * seen, so wait for the operating system to give one more. */
+static int stdio_wait_for_new_input(void* ctx) {
+    (void)ctx;
+    if (g_stdio_ahead_count >= STDIO_AHEAD_MAX) return 1;   /* nothing more fits: read them */
+    return stdio_wait_os_byte();
+}
+
+/* Wait for one byte from the operating system and keep it in the read-ahead buffer.
+ * Returns 1 when a byte came, 0 at the end of the input or on an error. */
+static int stdio_wait_os_byte(void) {
     if (g_stdio_eof) return 0;
 #ifndef _WIN32
     fd_set fds;
@@ -2056,12 +2146,17 @@ static ConsoleIO g_stdio_console = {
     .peek_char = stdio_peek_char,
     .discard_typeahead = stdio_discard_typeahead,
     .peek_waiting = stdio_peek_waiting,
+    .wait_for_new_input = stdio_wait_for_new_input,
     .context = NULL
 };
 
 void mon_install_stdio_console(void) {
     stdio_setup_terminal();
-    console_io = &g_stdio_console;
+    mon_file_table_set_console(&g_stdio_console);
+}
+
+void mon_console_stdio_restore(void) {
+    stdio_restore_terminal();
 }
 
 int mon_console_take_pushback(void) {

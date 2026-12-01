@@ -127,9 +127,30 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
                     device_no);
             ctx->wait_requested = 1;
             ctx->wait_device = device_no;
+            mon_console_read_wait_mark(ctx->instruction_address);   /* M35, below */
             return MON_SUCCESS;  /* not committed; CPU rewinds and retries */
         }
 
+        /* BUGS.md M35. SINTRAN III's terminal driver (017-S3SMPIT 055227B..055276B) restarts a
+         * program waiting for input only when the character stored breaks (BRECHOFL bit 1),
+         * when fewer than 20B places are free in the input buffer, or when DFLAG bit 8 is set.
+         * Measured on lane 2 (nd-lang probes G001B, G001C, G503K): a 1B that starts with a
+         * byte already typed returns it at once; a 1B that started with the buffer empty
+         * returns only when a break character has been typed. So when this is the same call
+         * coming back after an empty wait, the bytes waiting are looked at without taking
+         * them, and the call waits on until one of them breaks. A console that cannot look
+         * (no peek_waiting) reads at once, as before. The other two wake-ups are not built:
+         * the size of SINTRAN's input buffer and who sets DFLAG bit 8 are not known. */
+        if (mon_console_read_waited(ctx->instruction_address)) {
+            if (mon_console_line_waiting(0u) == 0) {
+                ctx->wait_requested = 1;
+                ctx->wait_device = device_no;
+                return MON_SUCCESS;  /* not committed; waits for a break character */
+            }
+        }
+        mon_console_read_wait_clear();
+
+    read_next:
         if (console->read_char) {
             byte_read = console->read_char(console->context);
         } else {
@@ -167,6 +188,24 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
             mon_set_error(ctx, MON_ERR_END_OF_FILE);  /* 003B End of file */
             return MON_ERROR;
         }
+
+        /* TECHO, TBREAK and the terminal driver on the terminal's own strategies, tables and
+         * words, as 21B, 310B and 503B do (mon_terminal_take_own_char): the character is echoed
+         * when the echo table says so; a character the driver drops (echo strategies 3 to 8,
+         * not echoed and not breaking) is not stored and BEL (7) is echoed in its place, and
+         * the read goes on with the next one, or waits when there is none. */
+        const MonTermChar tc = mon_terminal_take_own_char(device_no, (uint8_t)byte_read);
+        if (tc.drop) {
+            if (console->write_char) console->write_char(console->context, 7);
+            if (!console->char_available || console->char_available(console->context)) {
+                goto read_next;         /* the next byte typed */
+            }
+            ctx->wait_requested = 1;    /* none: not committed, waits as with an empty buffer */
+            ctx->wait_device = device_no;
+            mon_console_read_wait_mark(ctx->instruction_address);
+            return MON_SUCCESS;
+        }
+        if (tc.echo && console->write_char) console->write_char(console->context, byte_read);
 
         mon_log(MON_LOG_DEBUG, MON_ID_1B ": Read byte 0x%02X ('%c') from console",
                 byte_read & 0xFF, (byte_read >= 32 && byte_read < 127) ? byte_read : '.');

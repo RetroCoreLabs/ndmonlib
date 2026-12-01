@@ -721,7 +721,7 @@ argument of `mon_break_test`, `mon_echo_test` and `mon_terminal_char_step` no lo
 the answer (still passed by 503B and 310B; removing it changes their calls). Nothing sets
 TINFO; who sets 5UMOD is not carved.
 
-## M35 - 1B on the terminal returns a byte before a break character is typed (open)
+## M35 - 1B on the terminal returns a byte before a break character is typed (fixed, two wake-ups open)
 
 Measured on SINTRAN III VSX/500 L (nd-lang probe G503K case K3, lane 2, 2026-12-01): after a 503B
 with break strategy 1, a 1B from the ND-500 program did not return when E was typed; it returned E
@@ -739,7 +739,27 @@ E or G (G001B B4, G001C C2 to C4, G503K K3 again) and returns the byte when RETU
 ctrl-O it returns ctrl-O when the next character comes (G001B B6, the BRK1 rule); with BRK0 it
 returns at once (G001B B8). No 4B is needed for the wait (G001C C2). So the rule: 1B waits only
 when the buffer is empty, and then until a break character (or the two other wake-ups) is typed.
-Not built yet: ndmonlib's console is read when a call runs, so 1B needs to know that it is the
-same call coming back after an empty-buffer wait, and to look at the typed bytes for a break
-through the console's peek_waiting (mon_console_count_input); the consoles without
-peek_waiting, and the size of the input buffer for the CFREE wake-up, are the open parts.
+Built 2026-12-01: 1B marks the call that found the buffer empty (`mon_console_read_wait_mark`,
+by the address of its monitor call); when the same call comes back it looks at the bytes
+waiting without taking them (`mon_console_line_waiting`, through the console's peek_waiting
+and the driver step on a copy of the terminal's words) and waits on until one of them breaks.
+The mark is cleared when 1B returns, when the console changes and at the end of a program. 1B
+now also echoes through the driver step (BEL for a dropped character), as 21B, 310B and 503B
+do. Tests: test_mon_handlers "M35", nd100x test_ndmon_shell 310B. Still open: a console
+without peek_waiting (the nd500x MODE console, test consoles) reads at once as before; the
+CFREE wake-up (fewer than 20B places free) needs the size of SINTRAN's input buffer, and DFLAG
+bit 8 who sets it; neither is built. See also M36: the echo comes when a byte is read, not when
+it is typed.
+
+## M36 - Typed characters are echoed when a call reads them, not when they are typed (open)
+
+SINTRAN III echoes a character in the terminal input driver when it comes in (017-S3SMPIT
+055227B, BRECHOFL bit 0), whether or not a program is reading, with the echo table in force at
+that moment. ndmonlib echoes in the read calls (1B, 21B, 310B, 503B), when the byte is taken
+from the console. The bytes echoed are the same; the time is not: while a call waits for a whole
+line (1B after an empty wait, 310B) nothing typed is shown until the line is complete, and bytes
+typed ahead are echoed with the tables of the call that reads them. The fix is an input buffer
+in ndmonlib that every byte enters through the driver step when it arrives (echo, drop and the
+break bit kept per byte), which every terminal read then takes from. Not built: the read calls,
+13B, 313B, 66B, the ESCAPE poll and nd500x's own command-line reader all read the console
+directly today and would all move to that buffer.

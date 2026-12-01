@@ -26,7 +26,9 @@
  *
  * Not measured, so stopped by name: an odd count other than 1 (the low half of the last
  * register); input that ends before 8 bytes and before a break; a device other than the own
- * terminal; the ND-500 form (no calling block for it).
+ * terminal; the ND-500 form (no calling block for it). On a console that can show the bytes
+ * waiting (peek_waiting) the call waits until 8 bytes or a break are there, so the second
+ * stop is left only for a console that cannot, or input that ends for good.
  */
 
 #include "mon.h"
@@ -62,6 +64,15 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
     }
     if (console->char_available && !console->char_available(console->context)) {
         ctx->wait_requested = 1; /* nothing typed yet: wait, as 1B and 21B do */
+        ctx->wait_device = device_no;
+        return MON_SUCCESS;
+    }
+    /* SINTRAN reads until a break character or 8 bytes (manual 310B; MONQZ: ABC RETURN came
+     * as one call). The bytes reach the console one at a time - nd100x's terminal card passes
+     * typed bytes on at line speed - so the call looks at the bytes waiting without taking
+     * them and waits, not committed, until the line is there (mon_console_line_waiting). */
+    if (mon_console_line_waiting(8u) == 0) {
+        ctx->wait_requested = 1;
         ctx->wait_device = device_no;
         return MON_SUCCESS;
     }

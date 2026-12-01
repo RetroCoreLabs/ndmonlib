@@ -3962,6 +3962,81 @@ static void test_in8andflag_310B_nd100(void) {
     mon_file_table_set_console(before);
 }
 
+/* BUGS.md M35, measured on lane 2 (nd-lang probes G001B, G001C, G503K, after 4B break
+ * strategy 1): a 1B that started with nothing typed does not return on E, F or G and returns
+ * E when RETURN is typed; a 1B that starts with a byte already typed returns it at once; with
+ * break strategy 0 every character breaks, so the waiting 1B returns at once. Each byte read
+ * is echoed as the terminal's echo table says (all, before any 3B). Before the fix 1B returned
+ * E as soon as it was typed and echoed nothing. */
+static void test_inbyte_1B_waits_for_break_M35(void) {
+    MonContext ctx;
+    printf("== M35: 1B after an empty wait returns at a break character, and echoes ==\n");
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+    mon_queue_console_input("");                 /* the queued console, nothing typed */
+    mon_set_break_strategy(1u, 1, NULL, 0u);
+    check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 1, "nothing typed: 1B waits");
+    mon_queue_console_input("E");
+    check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 1,
+          "the same 1B again with E typed: still waits (G001B B4)");
+    mon_queue_console_input("FG");
+    check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 1,
+          "E F G typed, none breaks: still waits (G001C C2 to C4)");
+    check(mon_get_console_input_remaining() == 3u, "nothing was taken while it waited");
+    mon_queue_console_input("\r");
+    check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 0 && !ctx.error_flag &&
+              mock_read_word(NULL, 0x314) == 'E',
+          "RETURN typed: the 1B returns E (G503K K3)");
+    check(mon_get_console_output_len() == 1u && mon_get_console_output()[0] == 'E', "E echoed");
+    check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 0 &&
+              mock_read_word(NULL, 0x314) == 'F',
+          "a new 1B with F already typed returns it at once (G001B B2)");
+    mon_clear_console_queue();
+    mon_queue_console_input("");
+    mon_set_break_strategy(1u, 0, NULL, 0u);
+    check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 1, "BRK0, nothing typed: waits");
+    mon_queue_console_input("E");
+    check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 0 &&
+              mock_read_word(NULL, 0x314) == 'E',
+          "BRK0: E breaks, the waiting 1B returns it (G001B B8)");
+    mon_console_read_wait_clear();
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+}
+
+/* 310B from an ND-100 program on a console whose bytes come one at a time (nd100x's terminal
+ * card, at line speed): after 4B strategy 1, with A B typed the call waits, not committed, and
+ * nothing is taken; with C RETURN after them it reads the four bytes as SINTRAN gave them for
+ * ABC RETURN (MONQZ: A D = A B C RETURN, T 100004B), each echoed. Before the fix it read A and
+ * B and stopped by name ("the input ended after 2 bytes"), which ended COB-GEN-C00 in the
+ * nd100x shell at its first prompt. */
+static void test_in8andflag_310B_waits_for_line(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 310B waits until 8 bytes or a break are typed ==\n");
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+    mon_queue_console_input("AB");
+    mon_set_break_strategy(1u, 1, NULL, 0u);
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.a = 1; c.d = 2; c.t = 1; c.x = 3;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && ctx.wait_requested == 1,
+          "A B typed: 310B waits, no stop");
+    check(mon_get_console_input_remaining() == 2u, "A and B are still waiting");
+    mon_queue_console_input("C\r");
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.a = 1; c.d = 2; c.t = 1; c.x = 3; c.l = 016;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested &&
+              c.a == 0040502u && c.d == 0141615u && c.t == 0100004u,
+          "A B C RETURN: one call, A D T as SINTRAN gave (MONQZ)");
+    check(mon_get_console_output_len() == 4u && memcmp(mon_get_console_output(), "ABC\r", 4) == 0,
+          "each byte echoed");
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -3981,6 +4056,8 @@ int main(void) {
     test_clearinbuffer_13B_empties();
     test_clearinbuffer_13B_keeps_a_script();
     test_in8andflag_310B_nd100();
+    test_in8andflag_310B_waits_for_line();
+    test_inbyte_1B_waits_for_break_M35();
     test_inupto8bytes_21B_as_sintran();
     test_inbufferspace_66B_as_sintran();
     test_counts_on_stdio_pipe_M7();

@@ -341,7 +341,37 @@ typedef struct {
      * MC27). NULL for a console that cannot tell: 313B and 66B are then refused by
      * name, never answered with a made-up 0. */
     size_t (*peek_waiting)(void* ctx, uint8_t* out, size_t max);
+    /* Optional: BLOCK until a byte comes that peek_waiting has not shown yet, then
+     * return 1; 0 when no byte can come any more. A read that waits for a whole line
+     * (mon_console_line_waiting) asks for this, since wait_for_input returns at once
+     * while bytes are already waiting and the read would be retried without end. NULL:
+     * mon_console_wait_for_input falls back to wait_for_input. */
+    int (*wait_for_new_input)(void* ctx);
 } ConsoleIO;
+
+/* Whether a terminal read that ends at a break character or after `want` bytes
+ * (0: only at a break) can take its bytes now, looked at through peek_waiting
+ * without taking them. Each byte waiting goes through the terminal driver step on
+ * a copy of the own terminal's words (mon_terminal_peek_char): a dropped byte is
+ * not counted, a break byte ends the line. Returns 1 when a break character or
+ * `want` kept bytes are waiting; 0 when the read must wait for more (the next
+ * mon_console_wait_for_input then waits for a byte not yet seen); -1 when the
+ * console cannot look (no console or no peek_waiting). */
+int mon_console_line_waiting(size_t want);
+
+/* A terminal read that found no byte typed and waits: `at` is the address of its
+ * monitor call, so the same call coming back is known. SINTRAN III wakes a program
+ * waiting in 1B only for a break character (BUGS.md M35). Cleared by
+ * mon_console_read_wait_clear, at the end of a program and when the console changes. */
+void mon_console_read_wait_mark(uint32_t at);
+int mon_console_read_waited(uint32_t at);
+void mon_console_read_wait_clear(void);
+
+/* Put the host terminal back as it was before mon_install_stdio_console made it raw.
+ * A shell calls it when a program has ended and it reads its own lines again;
+ * the next mon_install_stdio_console makes it raw again. Nothing when the console
+ * never changed the terminal. */
+void mon_console_stdio_restore(void);
 
 /* The bytes waiting on the console in use (peek_waiting): `*in_buffer` is how many
  * there are, `*until_break` how many up to and including the first break character
@@ -382,7 +412,9 @@ int mon_sintran_name_matches(const char* pattern, const char* host_base);
 
 /* Block until the currently-installed console has input, honouring a blocking
  * terminal read. Returns 1 if input is now available, 0 if the console cannot
- * block (no wait_for_input handler) or input can never arrive. */
+ * block (no wait_for_input handler) or input can never arrive. After
+ * mon_console_line_waiting answered 0 it waits for a byte not yet seen
+ * (wait_for_new_input) when the console has that. */
 int mon_console_wait_for_input(void);
 
 void mon_file_table_set_console(ConsoleIO* console);
