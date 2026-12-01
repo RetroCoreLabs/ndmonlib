@@ -714,8 +714,13 @@ int mon_sintran_name_matches(const char* pattern, const char* host_base) {
  * (SYSTEM)TERMINAL and for TERM; 2B OutByte on that number wrote to the terminal (nd-lang probe
  * G5TM on lane 2, docs/measurements/moncall-50b-terminal-2026-12-01.md). FILE-COMPARE opens its
  * log file this way when the name TERMINAL is given. Opened a second time before a close it gave
- * file number 130B, which is not understood: that open stops the program by name (-101).
- * 43B -1 in between, and then an open, gave 1 again. */
+ * file number 130B, a third time 131B, with the normal return (probe G5T2 on lane 2,
+ * docs/measurements/moncall-50b-terminal-2026-12-01.md section 2): 263B on 130B answered as for
+ * the terminal (type 1, DevAttr 5B), 2B on it wrote to the terminal (G5TM), and after 43B on 130B
+ * the next open gave 130B again; access 0, 1 and 2 gave the same; a file opened meanwhile got
+ * 101B. Why the numbers start at 130B, and what the other calls do on such a number, were not
+ * measured, so that open stops the program by name (-101). 43B -1 in between, and then an open,
+ * gave 1 again. */
 static bool s_terminal_open = false;
 
 static int terminal_open(const char* name) {
