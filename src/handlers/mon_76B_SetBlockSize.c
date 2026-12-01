@@ -29,9 +29,12 @@
 #include "mon_calling_gen.h"
 
 /* Maximum reasonable block size */
-/* The largest size taken: 177776B words from an ND-100 program was taken (nd-lang tests/moncall
- * M76 ND-100 case 04), which is 377774B bytes; the largest the ND-100 form can give is 177777B
- * words. What the ND-500 takes between 2048 and -2 bytes was not measured. */
+/* The largest size taken, 2 x 177777B = 131070 bytes. From an ND-100 program 177776B and 177777B
+ * words were taken (nd-lang tests/moncall M76 ND-100 cases 04 and 18), the most the ND-100 form
+ * can give. From a PLANC-500 program on the ND-5000 (M76 cases 10 to 17, twice on two boots,
+ * 2026-12-01): 65536, 100000 and 131070 bytes were taken; 131072, 1048576 and 2147483646 gave
+ * 174B Illegal parameter, as did the odd 65535 and 131071. Between 131070 and 131072 there is
+ * no even size, so the limit is measured on both sides. */
 #define MAX_BLOCK_SIZE (2u * 0177777u)
 
 /* The ND-500 entry the registry calls: the generated fetch (two CALLG arguments; fewer is 157B),
