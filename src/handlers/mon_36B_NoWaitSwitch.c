@@ -21,23 +21,27 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_terminal_state.h"
+#include "mon_calling_gen.h"
 
+/* The ND-500 entry the registry calls: the generated fetch (fewer than 3 arguments is 157B),
+ * the work below, the generated return. The ND-100 entry mon_nd100_36B takes A, the address
+ * of a list of three addresses, and gives A 0 on success and 177777B on an error, at P+1
+ * always. Both come from the calling: block of 36B_NoWaitSwitch.yaml. */
 MonResult mon_36B_NoWaitSwitch(MonContext* ctx) {
-    if (ctx->arg_count < 3) {
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
-    MON_LOG_IN_WORD(ctx, 1, "IOFlag");
-    MON_LOG_IN_WORD(ctx, 2, "NoWaitFlag");
-    uint32_t device_no = mon_read_param_word(ctx, 0);
-    uint32_t io_flag = mon_read_param_word(ctx, 1);
-    uint32_t flag = mon_read_param_word(ctx, 2);
+    return mon_nd500_36B(ctx);
+}
+
+MonResult mon_work_36B_NoWaitSwitch(MonContext* ctx, MonArgs_36B* a) {
+    uint32_t device_no = a->DeviceNumber;
+    uint32_t io_flag = a->IOFlag;
+    uint32_t flag = a->WaitFlag;
     /* SINTRAN III, a PLANC-500 program on the ND-5000, twice on two boots (nd-lang
      * tests/moncall M36, BUGS.md M17): device 1 returned normally for IOFlag 0, 1 and 2 and
      * flags 0, 1 and 2; devices 0, 777B and 100B gave 1003B Error in monitor call; -1
      * (37777777777B) gave 174B Illegal parameter. From an ND-100 program devices 0, 777B,
-     * 100B and 177777B gave 177777B in A, device 1 0 (that path is not wired here yet).
+     * 100B and 177777B gave 177777B in A, device 1 0 (nd-lang tests/moncall M36, ND-100
+     * golden): the ND-100 fetch reads 16-bit words, so -1 is 177777B there and takes the
+     * 1003B path; the generated ND-100 return puts 177777B in A for any error.
      * Another terminal number was not measured; ndmonlib has only the own terminal and
      * answers 1003B for it (inference from 0, 777B and 100B). */
     if (device_no > 0177777u) {

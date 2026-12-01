@@ -144,7 +144,9 @@ calling:
     return:
       form: none
       status_reg: A
+      error_status: '177777'
       source: {doc: manual, page: 359, example: mac, note: 'JAF ERROR straight after MON 36: A not 0 is an error'}
+      error_status_source: {doc: measured, note: 'nd-lang tests/moncall/golden/nd100/M36.out cases 05 to 08: devices 0, 777B, 100B and 177777B gave 177777B in A, device 1 gave 0'}
   nd500:
     measured:
     - what: 'Device 1: normal return for IOFlag 0, 1 and 2 with flags 0, 1 and 2; devices 0, 777B and 100B: K set, 1003B Error in monitor call; -1 (37777777777B): K set, 174B (cases 01 to 11).'
@@ -197,3 +199,8 @@ changes:
     old: '(own terminal input measured by probe MC27 only)'
     new: 'ND-500: 1003B for devices other than 1, 174B for -1; ND-100: 177777B in A for them'
     why: 'Measured (nd-lang tests/moncall M36); ndmonlib BUGS.md M17, fixed in ndmonlib'
+  - date: '2026-12-01'
+    field: calling.nd100.return.error_status
+    old: (none)
+    new: "'177777' with error_status_source"
+    why: 'The ND-100 entry is generated now (ndmonlib work part mon_work_36B_NoWaitSwitch); the return needs the value A gets on an error, measured in nd-lang tests/moncall M36 (nd-lang BUGS.md P10)'

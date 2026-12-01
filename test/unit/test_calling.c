@@ -773,6 +773,70 @@ static void test_76B(void)
     }
 }
 
+/* 36B NoWaitSwitch and 307B TerminalNoWait on the ND-100: A = the address of a list of three
+ * addresses (device, IOFlag, flag); back at P+1 always, A 0 on success, A 177777B on an error;
+ * the other registers as loaded. nd-lang tests/moncall/golden/nd100/M36.out and M307.out, SINTRAN
+ * III VSX/500 L on nd100x, twice on two boots: device 1 gave 0 for every IOFlag and flag (cases
+ * 01 to 04, 09 to 11); devices 0, 777B, 100B and 177777B gave 177777B (cases 05 to 08). */
+static void test_36B_307B(void)
+{
+    MonContext ctx; MonNd100 c;
+    static const uint16_t mons[2] = { 036, 0307 };
+    static const uint16_t dev[11] = { 1, 1, 1, 1, 0, 0777, 0100, 0177777, 1, 1, 1 };
+    static const uint16_t iof[11] = { 0, 0, 1, 1, 0, 0, 0, 0, 2, 0, 0 };
+    static const uint16_t flg[11] = { 1, 0, 1, 0, 0, 0, 0, 0, 0, 2, 0 };
+    static const uint16_t want[11] = { 0, 0, 0, 0, 0177777, 0177777, 0177777, 0177777, 0, 0, 0 };
+    printf("== 36B NoWaitSwitch and 307B TerminalNoWait ==\n");
+    for (int m = 0; m < 2; m++) {
+        for (int k = 0; k < 11; k++) {
+            nd100_mem[0500] = 0510; nd100_mem[0501] = 0511; nd100_mem[0502] = 0512;
+            nd100_mem[0510] = dev[k]; nd100_mem[0511] = iof[k]; nd100_mem[0512] = flg[k];
+            nd100_init(&c); c.a = 0500; c.d = 0123456; c.t = 0123456; c.x = 0123456;
+            run_nd100(&ctx, &c, mons[m]);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == want[k]
+                      && c.d == 0123456 && c.t == 0123456 && c.x == 0123456,
+                  m == 0 ? "ND-100 36B: P+1, A 0 for device 1, 177777B for 0, 777B, 100B, 177777B (M36)"
+                         : "ND-100 307B: P+1, A 0 for device 1, 177777B for 0, 777B, 100B, 177777B (M307)");
+        }
+        mon_set_input_no_wait(1u, false);
+    }
+}
+
+/* 66B InBufferSpace on the ND-100: T the device; the skip return with the count in A for
+ * device 1; 240B in A at P+1 for any other (nd-lang tests/moncall/golden/nd100/M66.out, SINTRAN
+ * III VSX/500 L on nd100x, two boots: T 0, 777B, 100B, 101B and 177777B gave 240B). */
+static size_t in_peek(void *c, uint8_t *out, size_t max)
+{
+    (void)c;
+    size_t n = strlen(in_text + in_pos);
+    for (size_t i = 0; i < n && i < max; i++) out[i] = (uint8_t)in_text[in_pos + i];
+    return n;
+}
+static void test_66B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 66B InBufferSpace ==\n");
+    static const uint16_t bad[5] = { 0, 0777, 0100, 0101, 0177777 };
+    for (int k = 0; k < 5; k++) {
+        nd100_init(&c); c.t = bad[k]; c.a = 0555; c.d = 0123456;
+        run_nd100(&ctx, &c, 066);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0240 && c.t == bad[k] && c.d == 0123456,
+              "ND-100 66B T 0, 777B, 100B, 101B, 177777B: P+1, 240B in A (M66 02 to 06)");
+    }
+    input_console.peek_waiting = in_peek;
+    nd100_init(&c); c.t = 1; c.a = 0555;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 066;
+    run_with_input(&ctx, &c, "");
+    check(!ctx.halt_requested && c.skip == 1 && c.a == 0 && c.t == 1,
+          "ND-100 66B T 1, nothing typed: the skip return, 0 in A (M66 01)");
+    nd100_init(&c); c.t = 1; c.a = 0555;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 066;
+    run_with_input(&ctx, &c, "QWE");
+    check(!ctx.halt_requested && c.skip == 1 && c.a == 3,
+          "ND-100 66B T 1, three bytes waiting: the skip return, 3 in A (count as MC27)");
+    input_console.peek_waiting = NULL;
+}
+
 int main(void)
 {
     mon_init();
@@ -793,6 +857,8 @@ int main(void)
     test_312B();
     test_262B();
     test_16B_errors();
+    test_36B_307B();
+    test_66B();
     test_no_form();
     return test_finish("calling");
 }

@@ -1112,6 +1112,80 @@ static inline MonResult mon_nd100_32B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 36B NoWaitSwitch (metadata/calls/36B_NoWaitSwitch.yaml) --------------------------------------------- */
+typedef struct MonArgs_36B {
+    uint32_t DeviceNumber;
+    uint32_t IOFlag;
+    uint32_t WaitFlag;
+} MonArgs_36B;
+MonResult mon_work_36B_NoWaitSwitch(MonContext *ctx, MonArgs_36B *a);
+
+static inline int mon_fetch_nd100_36B(MonNd100 *c, MonArgs_36B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->DeviceNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->WaitFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    return 0;
+}
+static inline void mon_return_nd100_36B(MonContext *ctx, MonNd100 *c, const MonArgs_36B *a, MonResult r)
+{
+    (void)ctx; (void)a;
+    c->skip = 0;                           /* no skip return for this call */
+    c->a = (r == MON_SUCCESS) ? 0u : (uint16_t)0177777u;  /* 0 on success, error_status on an error: both measured */
+}
+static inline MonResult mon_nd100_36B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_36B a;
+    a.DeviceNumber = 0;
+    a.IOFlag = 0;
+    a.WaitFlag = 0;
+    const int e = mon_fetch_nd100_36B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_36B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_36B_NoWaitSwitch(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_36B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_36B(MonContext *ctx, MonArgs_36B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 3u) {
+        mon_log(MON_LOG_WARN, "MON 36B: missing parameters (need 3, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->IOFlag = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    a->WaitFlag = ctx->read_word(ctx->cpu, ctx->arg_addresses[2]);
+    return 0;
+}
+static inline void mon_return_nd500_36B(MonContext *ctx, const MonArgs_36B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_36B(MonContext *ctx)
+{
+    MonArgs_36B a;
+    a.DeviceNumber = 0;
+    a.IOFlag = 0;
+    a.WaitFlag = 0;
+    const int e = mon_fetch_nd500_36B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_36B_NoWaitSwitch(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_36B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 41B ReadObjectEntry (metadata/calls/41B_ReadObjectEntry.yaml) ------------------------------------------ */
 typedef struct MonArgs_41B {
     uint32_t FileNumber;
@@ -1581,6 +1655,76 @@ static inline MonResult mon_nd100_65B(MonContext *ctx, MonNd100 *c)
     const MonResult r = mon_work_65B_ErrorMessage(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_65B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 66B InBufferSpace (metadata/calls/66B_InBufferSpace.yaml) -------------------------------------------- */
+typedef struct MonArgs_66B {
+    uint32_t DeviceNumber;
+    uint32_t NoOfBytes;
+} MonArgs_66B;
+MonResult mon_work_66B_InBufferSpace(MonContext *ctx, MonArgs_66B *a);
+
+static inline int mon_fetch_nd100_66B(MonNd100 *c, MonArgs_66B *a)
+{
+    a->DeviceNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_66B(MonContext *ctx, MonNd100 *c, const MonArgs_66B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->NoOfBytes;  /* NoOfBytes */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_66B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_66B a;
+    a.DeviceNumber = 0;
+    a.NoOfBytes = 0;
+    const int e = mon_fetch_nd100_66B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_66B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_66B_InBufferSpace(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_66B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_66B(MonContext *ctx, MonArgs_66B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 1u) {
+        mon_log(MON_LOG_WARN, "MON 66B: missing parameters (need 1, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_66B(MonContext *ctx, const MonArgs_66B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->set_i1) ctx->set_i1(ctx->cpu, a->NoOfBytes);
+}
+static inline MonResult mon_nd500_66B(MonContext *ctx)
+{
+    MonArgs_66B a;
+    a.DeviceNumber = 0;
+    a.NoOfBytes = 0;
+    const int e = mon_fetch_nd500_66B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_66B_InBufferSpace(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_66B(ctx, &a, r);
     return r;
 }
 
@@ -2743,6 +2887,80 @@ static inline MonResult mon_nd100_263B(MonContext *ctx, MonNd100 *c)
     const MonResult r = mon_work_263B_GetDeviceType(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_263B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 307B TerminalNoWait (metadata/calls/307B_TerminalNoWait.yaml) ------------------------------------------ */
+typedef struct MonArgs_307B {
+    uint32_t DeviceNumber;
+    uint32_t IOFlag;
+    uint32_t NoWaitFlag;
+} MonArgs_307B;
+MonResult mon_work_307B_TerminalNoWait(MonContext *ctx, MonArgs_307B *a);
+
+static inline int mon_fetch_nd100_307B(MonNd100 *c, MonArgs_307B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->DeviceNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->NoWaitFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    return 0;
+}
+static inline void mon_return_nd100_307B(MonContext *ctx, MonNd100 *c, const MonArgs_307B *a, MonResult r)
+{
+    (void)ctx; (void)a;
+    c->skip = 0;                           /* no skip return for this call */
+    c->a = (r == MON_SUCCESS) ? 0u : (uint16_t)0177777u;  /* 0 on success, error_status on an error: both measured */
+}
+static inline MonResult mon_nd100_307B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_307B a;
+    a.DeviceNumber = 0;
+    a.IOFlag = 0;
+    a.NoWaitFlag = 0;
+    const int e = mon_fetch_nd100_307B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_307B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_307B_TerminalNoWait(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_307B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_307B(MonContext *ctx, MonArgs_307B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 3u) {
+        mon_log(MON_LOG_WARN, "MON 307B: missing parameters (need 3, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->IOFlag = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    a->NoWaitFlag = ctx->read_word(ctx->cpu, ctx->arg_addresses[2]);
+    return 0;
+}
+static inline void mon_return_nd500_307B(MonContext *ctx, const MonArgs_307B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_307B(MonContext *ctx)
+{
+    MonArgs_307B a;
+    a.DeviceNumber = 0;
+    a.IOFlag = 0;
+    a.NoWaitFlag = 0;
+    const int e = mon_fetch_nd500_307B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_307B_TerminalNoWait(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_307B(ctx, &a, r);
     return r;
 }
 

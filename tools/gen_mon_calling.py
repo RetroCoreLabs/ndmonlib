@@ -42,7 +42,8 @@ with the file and the field named, so a form is never guessed:
   nd100 params: loc reg_addr, kind text, bytes: (a text at the word address in one register,
                 left byte first, ending after an apostrophe or at bytes:)
                 or form none (status_reg A, from result:;
-                error_status: the octal value status_reg gets when the call fails, measured)
+                error_status: the octal value status_reg gets when the call fails, measured;
+                with no result in status_reg it is 0 on success and error_status on an error)
   nd500 params: pass address with kind int32, descriptor (bytes:), text_descriptor_or_raw
                 (count:, bytes:); optional: true and io: O for a written parameter
                 (when: success - written only when the call succeeds)
@@ -375,8 +376,19 @@ def gen_return_nd100(call):
         st = ret.get("status_reg")
         need(st in REGS, w, "nd100 return none needs status_reg")
         res = [x for x in (part.get("result") or []) if x["reg"] == st]
-        need(len(res) == 1, w, f"nd100 return none: one result in {st} needed")
         es = ret.get("error_status")
+        if not res and es is not None:
+            # no result: status_reg is only the call's status, 0 on success and error_status on
+            # an error, both measured (36B, 307B: nd-lang tests/moncall M36 and M307 give A 0
+            # for device 1 and 177777B for the devices refused)
+            need(re.fullmatch(r"[0-7]+", str(es)) is not None, w, f"nd100 error_status {es} is not octal")
+            return [
+                "    (void)ctx; (void)a;",
+                "    c->skip = 0;                           /* no skip return for this call */",
+                f"    c->{REGS[st]} = (r == MON_SUCCESS) ? 0u : (uint16_t)0{es}u;"
+                "  /* 0 on success, error_status on an error: both measured */",
+            ]
+        need(len(res) == 1, w, f"nd100 return none: one result in {st} needed")
         if es is not None:
             # error_status: the value SINTRAN III gives in status_reg when the call fails
             # (measured; the YAML cites the evidence), an octal string such as '140002'

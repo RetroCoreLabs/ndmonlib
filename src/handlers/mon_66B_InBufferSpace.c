@@ -25,21 +25,28 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 
+/* The ND-500 entry the registry calls: the generated fetch (fewer than 1 argument is 157B),
+ * the work below, the generated return (the count in W1 on success; PLANC-500's #MON_P stores
+ * W1 into the argument after the device). The ND-100 entry mon_nd100_66B takes T and gives the
+ * skip return with the count in A, or the code in A at P+1. Both come from the calling: block
+ * of 66B_InBufferSpace.yaml. */
 MonResult mon_66B_InBufferSpace(MonContext* ctx) {
-    if (ctx->arg_count < 1) {
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
-    }
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
-    uint32_t device_no = mon_read_param_word(ctx, 0);
+    return mon_nd500_66B(ctx);
+}
+
+MonResult mon_work_66B_InBufferSpace(MonContext* ctx, MonArgs_66B* a) {
+    uint32_t device_no = a->DeviceNumber;
     /* SINTRAN III, twice on two boots (nd-lang tests/moncall M66, BUGS.md M18): from a
      * PLANC-500 program on the ND-5000, device 1 gave the count (0, nothing typed ahead);
      * devices 0, 777B, the scratch file 100B and 101B (no file open) gave 240B Illegal
      * device type; -1 (37777777777B) gave 174B Illegal parameter. Another terminal number
      * was not measured; ndmonlib has only the own terminal and answers 240B for it
-     * (inference from 0 and 777B). From an ND-100 program every case skipped with 0 in A
-     * (the ND-100 path is not wired here yet, BUGS.md M18). */
+     * (inference from 0 and 777B). From an ND-100 program (device in T) T 1 skipped with 0
+     * in A, and T 0, 777B, 100B, 101B and 177777B gave 240B in A at P+1 (nd-lang
+     * tests/moncall M66, ND-100 golden made again 2026-11-30 with T loaded): the ND-100
+     * fetch reads 16 bits, so -1 is 177777B there and takes the 240B path. */
     if (device_no > 0177777u) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);       /* 174B */
         return MON_ERROR;
@@ -55,9 +62,12 @@ MonResult mon_66B_InBufferSpace(MonContext* ctx) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);
         return MON_ERROR;
     }
-    uint32_t n = (uint32_t)waiting;
-    if (ctx->set_i1) ctx->set_i1(ctx->cpu, n);
-    if (ctx->arg_count >= 2) mon_write_param_word(ctx, 1, n);
+    /* The count goes back through the generated returns: W1 on the ND-500, A on the
+     * ND-100. As before the move, an ND-500 caller that passes a second argument also gets
+     * the count written there (the YAML handler_check records this as a difference from the
+     * manual's one-argument call); an ND-100 call has no arguments in ctx (arg_count 0). */
+    a->NoOfBytes = (uint32_t)waiting;
+    if (ctx->arg_count >= 2) mon_write_param_word(ctx, 1, a->NoOfBytes);
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

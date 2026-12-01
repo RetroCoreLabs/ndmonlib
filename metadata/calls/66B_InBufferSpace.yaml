@@ -156,7 +156,7 @@ calling:
     measured:
       - what: 'the device is read from T, not A: T 777B or 0 gave P+1 with 240B in A whatever A held (1, 777B, 100B); T 1 with A 777B skipped with A 0'
         evidence: 'nd-lang tools/image/nd100-probes/MONP6.MAC, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
-      - what: 'every device in A (1, 0, 777B, 100B, 101B, 177777B) skipped with 0 in A; T held 1 in every case, so whether the device is read from A or T is not settled (cases 01 to 06)'
+      - what: 'the probe made again with the device in T (A, D, T and X 123456B first): T 1 skipped with 0 in A; T 0, 777B, 100B, 101B and 177777B gave 240B in A at P+1 (cases 01 to 06)'
         evidence: 'nd-lang tests/moncall/golden/nd100/M66.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
     available: true
     params:
@@ -240,3 +240,8 @@ changes:
     old: (none)
     new: what SINTRAN III answered from both CPUs, nd-lang tests/moncall M66
     why: nd-lang monitor-call tests stage T2 batch 3; ndmonlib BUGS.md M18
+  - date: '2026-12-01'
+    field: calling.nd100.measured[1]
+    old: "every device in A (1, 0, 777B, 100B, 101B, 177777B) skipped with 0 in A; T held 1 in every case ..."
+    new: "the probe made again with the device in T: T 1 skipped with 0 in A; T 0, 777B, 100B, 101B and 177777B gave 240B in A at P+1"
+    why: 'The golden nd-lang tests/moncall/golden/nd100/M66.out was made again on lane 2 on 2026-11-30 with the device in T; the old text described the probe before that. The ND-100 entry is generated now (ndmonlib work part, nd-lang BUGS.md P10)'
