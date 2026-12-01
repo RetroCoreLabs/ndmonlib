@@ -40,9 +40,28 @@ time_t mon_clock_now(void);
  * the clock is pinned. Both from one reading of the host clock, so they belong together. */
 time_t mon_clock_now_units(uint32_t* units);
 
+/* The years SINTRAN III VSX/500 L takes in its clock: UPDAT (111B) checks the year against
+ * 1982 (003676B) and 2000 (003720B), its limit table at 041135B..041146B in 016-S3SRPIT, and
+ * refuses any other year (nd-lang docs/measurements/sintran-date-window-2026-12-01.md). */
+#define MON_CLOCK_SINTRAN_FIRST_YEAR 1982
+#define MON_CLOCK_SINTRAN_LAST_YEAR  2000
+
+/* The number of years the date is moved back so that it fits SINTRAN III's clock: the
+ * smallest whole number of decades (0, 10, 20, ...) that puts year/month/day inside
+ * MON_CLOCK_SINTRAN_FIRST_YEAR..MON_CLOCK_SINTRAN_LAST_YEAR as a real date (29 February
+ * only in a leap year, as UPDAT checks the day against the month). Day, month and the last
+ * digit of the year stay the same. -1 when no decade fits (a year before 1982). */
+int mon_clock_decade_shift_for(int year, int month, int day);
+
+/* mon_clock_decade_shift_for for today (mon_clock_now). When no decade fits, it prints a
+ * plain message on stderr and stops the program: there is no date SINTRAN III would take. */
+int mon_clock_decade_shift(void);
+
 /* Break a time_t into calendar fields. Deterministic mode uses UTC (gmtime)
  * so the result matches the agreed UTC instant exactly; otherwise localtime.
- * Returns out on success, NULL on failure. */
+ * The year is then moved back by mon_clock_decade_shift(), today's shift, so every date a
+ * program is given (113B, 142B, the file dates) is the one SINTRAN III would hold; tm_wday
+ * and tm_yday are left as the host gave them. Returns out on success, NULL on failure. */
 struct tm* mon_clock_breakdown(time_t t, struct tm* out);
 
 /* MON 114B TUSED value in basic time units (1/50 s). Returns 0 when pinned. */

@@ -57,6 +57,10 @@ void mon_init(void) {
                 (long)mon_clock_now());
     }
 
+    /* Every date is moved back by whole decades into the years SINTRAN III takes; with a host
+     * date no decade can move there, stop now with a plain message, not at the first date. */
+    (void)mon_clock_decade_shift();
+
     /* Register all handlers from generated code */
     mon_register_all_handlers();
 

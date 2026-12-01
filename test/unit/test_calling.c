@@ -626,6 +626,43 @@ static void test_11B_113B(void)
     mon_clock_clear_deterministic();
 }
 
+/* The one date rule (owner's decision 2026-12-01): the date is moved back by the smallest whole
+ * number of decades that puts it in the years SINTRAN III VSX/500 L takes, 1982 to 2000 (UPDAT's
+ * limit table in 016-S3SRPIT, measured on lane 2: nd-lang
+ * docs/measurements/sintran-date-window-2026-12-01.md). */
+static void test_decade_shift(void)
+{
+    printf("== decade shift into SINTRAN III's years ==\n");
+    check(mon_clock_decade_shift_for(1982, 1, 1) == 0, "1 January 1982, the first day taken: no shift");
+    check(mon_clock_decade_shift_for(2000, 12, 31) == 0, "31 December 2000, the last day taken: no shift");
+    check(mon_clock_decade_shift_for(2001, 1, 1) == 10, "1 January 2001: 10 years, 1991");
+    check(mon_clock_decade_shift_for(2010, 6, 1) == 10, "2010: 10 years, 2000");
+    check(mon_clock_decade_shift_for(2011, 6, 1) == 20, "2011: 20 years, 1991");
+    check(mon_clock_decade_shift_for(2026, 12, 1) == 30, "2026: 30 years, 1996");
+    check(mon_clock_decade_shift_for(2030, 12, 31) == 30, "2030: 30 years, 2000");
+    check(mon_clock_decade_shift_for(2031, 1, 1) == 40, "2031: 40 years, 1991");
+    check(mon_clock_decade_shift_for(2028, 2, 29) == 40, "29 February 2028: 1998 has no 29 February, 40 years, 1988");
+    check(mon_clock_decade_shift_for(2028, 2, 28) == 30, "28 February 2028: 30 years, 1998");
+    check(mon_clock_decade_shift_for(1981, 12, 31) == -1, "31 December 1981: no decade fits");
+
+    MonContext ctx; MonNd100 c;
+    mon_clock_set_deterministic((time_t)1796126400LL);   /* 2026-12-01 12:00:00 UTC */
+    for (int k = 0; k < 7; k++) nd100_mem[05000 + k] = 0177777;
+    nd100_mem[04700] = 05000;
+    memset(&ctx, 0, sizeof ctx);
+    nd100_init(&c); c.a = 04700;
+    check(run_nd100(&ctx, &c, 0113) == MON_SUCCESS && nd100_mem[05004] == 1 && nd100_mem[05005] == 12
+              && nd100_mem[05006] == 1996,
+          "ND-100 113B on 1 December 2026: 1 December 1996");
+    mon_clock_set_deterministic((time_t)1835438400LL);   /* 2028-02-29 12:00:00 UTC */
+    mock_init_ctx(&ctx);
+    ctx.arg_count = 1; ctx.arg_addresses[0] = 0x200; ctx.mon_number = 0113;
+    check(run_nd500(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x210) == 29 && mock_read_word(NULL, 0x214) == 2
+              && mock_read_word(NULL, 0x218) == 1988,
+          "ND-500 113B on 29 February 2028: 29 February 1988");
+    mon_clock_clear_deterministic();
+}
+
 /* 4B on the ND-100: T the device, A the strategy, X the table address, D the count; back at
  * P+1 with the registers as loaded, every case (nd-lang probe MONPA cases 01 to 05 and 13,
  * SINTRAN III VSX/500 L on nd100x), the strategy 12B too. */
@@ -742,6 +779,7 @@ int main(void)
     test_1B();
     test_4B();
     test_11B_113B();
+    test_decade_shift();
     test_114B();
     test_43B();
     test_76B();

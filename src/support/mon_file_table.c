@@ -2296,7 +2296,7 @@ static int g_cleanup_registered = 0;
  * Convert Unix timestamp to ND date format (packed 32-bit)
  *
  * ND Date Format:
- *   Bits 31-26 (6 bits): Year offset from 1950 (0-63, valid years: 1950-2013)
+ *   Bits 31-26 (6 bits): Year offset from 1950, its low 6 bits (1950-2013 read back as they were)
  *   Bits 25-22 (4 bits): Month (1-12)
  *   Bits 21-17 (5 bits): Day of month (1-31)
  *   Bits 16-12 (5 bits): Hour (0-23)
@@ -2316,20 +2316,16 @@ static uint32_t unix_to_nd_date(time_t t) {
     struct tm* tm = mon_clock_breakdown(t, &tm_storage);
     if (!tm) return 0;
 
+    /* The year is already moved back by today's decade shift (mon_clock_breakdown), the one
+     * rule for every date ndmonlib hands out. SINTRAN III packs the file date the same way
+     * from the 113B clock: year minus 1950 (003636B), then shifted left 26 places through AD,
+     * so only its low 6 bits are kept and nothing is checked (006-S3FS at 034335B..034360B,
+     * nd-lang docs/measurements/sintran-date-window-2026-12-01.md). The mask below does the same. */
     int year = tm->tm_year + 1900;
 
-    /* Adjust year to valid ND range 1950-2013 */
-    /* Subtract 10 years repeatedly until within range */
-    while (year > 2013) {
-        year -= 10;
-    }
-    while (year < 1950) {
-        year += 10;
-    }
-
     /* Every field is shifted as uint32_t: a year offset of 32 or more shifted 26 places
-     * as an int does not fit in the int (undefined behaviour; UBSan stops the tests at
-     * the year offset 56, 2006, which every date after 2013 folds to). */
+     * as an int does not fit in the int (undefined behaviour; UBSan stopped the tests at
+     * the year offset 56, 2006). */
     uint32_t nd_date = 0;
     nd_date |= ((uint32_t)(year - 1950) & 0x3Fu) << 26;   /* Year offset (6 bits) */
     nd_date |= ((uint32_t)(tm->tm_mon + 1) & 0x0Fu) << 22; /* Month 1-12 (4 bits) */

@@ -4,6 +4,7 @@
  */
 #include "mon_clock.h"
 #include <errno.h>
+#include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
 #ifdef _WIN32
@@ -52,7 +53,8 @@ time_t mon_clock_now_units(uint32_t* units) {
     return (time_t)now.tv_sec;
 }
 
-struct tm* mon_clock_breakdown(time_t t, struct tm* out) {
+/* The host's calendar fields for t, as they are: UTC when the clock is pinned, else local. */
+static struct tm* breakdown_host(time_t t, struct tm* out) {
     if (!out) return NULL;
     if (g_deterministic) {
         /* UTC, so the fields match the agreed UTC instant regardless of the
@@ -68,6 +70,51 @@ struct tm* mon_clock_breakdown(time_t t, struct tm* out) {
 #else
     return localtime_r(&t, out);
 #endif
+}
+
+static int is_leap_year(int year) {
+    return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+}
+
+int mon_clock_decade_shift_for(int year, int month, int day) {
+    int shift = 0;
+    if (year < MON_CLOCK_SINTRAN_FIRST_YEAR) {
+        return -1;   /* moving back cannot reach the window */
+    }
+    while (year - shift >= MON_CLOCK_SINTRAN_FIRST_YEAR) {
+        int y = year - shift;
+        if (y <= MON_CLOCK_SINTRAN_LAST_YEAR && !(month == 2 && day == 29 && !is_leap_year(y))) {
+            return shift;
+        }
+        shift += 10;
+    }
+    return -1;
+}
+
+int mon_clock_decade_shift(void) {
+    struct tm today;
+    if (!breakdown_host(mon_clock_now(), &today)) {
+        return 0;
+    }
+    int year = today.tm_year + 1900;
+    int shift = mon_clock_decade_shift_for(year, today.tm_mon + 1, today.tm_mday);
+    if (shift < 0) {
+        fprintf(stderr,
+                "The host date %04d-%02d-%02d cannot be moved back by whole decades into the "
+                "years SINTRAN III takes (%d to %d). Set the host clock to a later date.\n",
+                year, today.tm_mon + 1, today.tm_mday,
+                MON_CLOCK_SINTRAN_FIRST_YEAR, MON_CLOCK_SINTRAN_LAST_YEAR);
+        exit(EXIT_FAILURE);
+    }
+    return shift;
+}
+
+struct tm* mon_clock_breakdown(time_t t, struct tm* out) {
+    if (!breakdown_host(t, out)) {
+        return NULL;
+    }
+    out->tm_year -= mon_clock_decade_shift();
+    return out;
 }
 
 uint32_t mon_clock_tused_basic_units(void) {
