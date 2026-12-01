@@ -18,6 +18,8 @@ with the file and the field named, so a form is never guessed:
                 address in one register, written as words, left byte first, on success)
   nd100 params: loc reg_addr, kind buffer, io I (an input buffer of bytes: bytes, read as words
                 from the word address in one register, left byte first)
+  nd100 params: loc reg_addr, kind buffer, io IO, when success (read as io I does, and written
+                back as io O does on success: the five-word block of 20B and 25B)
   nd100 params: loc reg, kind int16, signed: true (widened with its sign to 32 bits)
   nd100 return: form skip_on_ok (error_reg A; result: registers written on success only)
                 or form skip_on_nonzero (result: names one result, put in its register whatever
@@ -224,7 +226,7 @@ def gen_fetch_nd100(call, S):
         elif loc == "reg_addr" and kind == "buffer" and p.get("io") == "O":
             need(len(p["regs"]) == 1, w, f"nd100 {n}: reg_addr takes one register")
             # an output buffer: written by the return
-        elif loc == "reg_addr" and kind == "buffer" and p.get("io") == "I":
+        elif loc == "reg_addr" and kind == "buffer" and p.get("io") in ("I", "IO"):
             need(len(p["regs"]) == 1 and int(p["bytes"]) % 2 == 0, w,
                  f"nd100 {n}: reg_addr input buffer takes one register and an even bytes:")
             r, nb = REGS[p["regs"][0]], int(p["bytes"])
@@ -277,7 +279,7 @@ def nd100_out_buffers(part, w):
                 f"        }}",
             ]
             continue
-        if p["loc"] != "reg_addr" or p.get("kind") != "buffer" or p.get("io") != "O":
+        if p["loc"] != "reg_addr" or p.get("kind") != "buffer" or p.get("io") not in ("O", "IO"):
             continue   # an input (3B's table, a text) is read by the fetch, not written back
         need(p.get("when") == "success", w, f"nd100 {p['name']}: an output buffer needs when: success")
         n, r = p["name"], REGS[p["regs"][0]]

@@ -7,21 +7,23 @@ name: WCI
 short_names:
 - WCI
 description: >-
-  Internal monitor call WCI (the manual section 2.14 table gives only the short
-  name WCI, with no long name or description) (manual section 2.14, short name WCI). UNVERIFIED - the handler body is
-  not present in the available source tree; only the dispatch/name is known.
+  The manual (section 2.14) gives only the short name WCI. From an ND-100 program it writes the low
+  byte of A into the buffer described by the five-word block at X that 15B SETUP made, at the byte
+  after the current one. Worker MCTAB[20B] = 103463B in segment 006-S3FS (SINTRAN III VSX/500 L).
 notes:
-- >-
-    STUB - the handler body is NOT located in the available NPL source. The manual gives only the short name WCI; no long name is provided (the Call
-    column is blank in section 2.14).
-- >-
-    Provenance not encoded in the NPL source; MON 20 resolves through the level-14
-    GOTAB dispatch to the monitor-level pass-to-monitor path.
-- >-
-    Contract UNVERIFIED - description is taken from the manual name only; no
-    parameter block, return values, or caller convention can be confirmed.
-see_also: []
-parameters: []
+- The five words are described in 15B_SETUP.yaml and 25B_SetPosition.yaml.
+see_also:
+- SETUP (15B)
+- SetPosition (25B)
+parameters:
+- name: Byte
+  type: INTEGER
+  io: I
+  description: A, the byte (its low eight bits).
+- name: Block
+  type: ARRAY
+  io: IO
+  description: X, the five-word block of 15B SETUP.
 examples:
   pascal:
     available: false
@@ -49,6 +51,27 @@ examples:
     code: ''
     mon_number: null
     notes: Not available.
+calling:
+  nd100:
+    measured:
+      - what: '15B with A:D 5 on three words of 7777B, then 20B seven times with A 141B + n: the first five skip with A D T X kept, the bytes go left, right, left, right, left into the three words, word 2 goes 145, 145, 146, 146, 147 (from 144), word 4 3, 7, 3, 7, 3 (from 7); the sixth and seventh return at P+1 with A 44B and write nothing.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONQN.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01'
+      - what: '15B with A:D 4, then 25B with D 1, then 20B: three bytes (right half of the first word, then the second word) and then 44B; 15B with A:D 6: six bytes, then 44B.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONQP.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01'
+      - what: 'The worker (006-S3FS 103463B, nd100-dis at base 026000B): the five words copied in from X (031067B, T 5); word 2 below word 3 -> word 4 bit 2 flipped, word 2 + 1 when it is then 0, the byte put into the left (bit 2 clear) or right half of the word at word 2; word 2 not below word 3 -> written only when bit 2 is 0 and bit 3 is 1, else 44B into A and P+1 (103545B SAA 44); the words copied back (SUCPB 031064B) and the skip (MIN ,B 4).'
+        evidence: 'NDInsight tools/sintran-segment-carver/versions/L-VSX-500/segments/006-S3FS.bin; MCTAB[20B] read at 005640B of 044-S3IDPIT.bin'
+    available: true
+    params:
+      - {name: Byte, loc: reg, regs: [A], kind: int16, source: {doc: carve, note: 'the saved A, put into the buffer; MONQN'}}
+      - {name: Block, loc: reg_addr, regs: [X], kind: area, source: {doc: carve, note: '031067B with T 5 from the address in the saved X; MONQN'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: carve, note: '103545B SAA 44 and the return at P+1; MIN ,B 4 the skip; MONQN, MONQP'}
+  nd500:
+    available: false
+    note: 'Not measured from an ND-500 program; the ND-500 entry stops by name.'
 compatibility:
   nd100: true
   nd500: false

@@ -57,6 +57,8 @@ extern MonResult mon_146B_PrivInstruction(MonContext* ctx);
 extern MonResult mon_147B_CAMACFunction(MonContext* ctx);
 extern MonResult mon_14B_ClearOutBuffer(MonContext* ctx);
 extern MonResult mon_15B_SETUP(MonContext* ctx);
+extern MonResult mon_20B_WCI(MonContext* ctx);
+extern MonResult mon_25B_SetPosition(MonContext* ctx);
 extern MonResult mon_150B_CAMACGLRegister(MonContext* ctx);
 extern MonResult mon_151B_GetRTAddress(MonContext* ctx);
 extern MonResult mon_152B_GetRTName(MonContext* ctx);
@@ -751,6 +753,28 @@ void mon_register_all_handlers(void) {
         mon_15B_SETUP,  /* Handler */
         MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form measured and built; ND-500 stops by name */
         3             /* Param count */
+    );
+    mon_register_ex(
+        16,           /* MON number (decimal) */
+        "20B",         /* Octal string */
+        "WCI",    /* Short name */
+        "WCI",          /* Long name: none in the manual */
+        "ND-100: writes the byte in A after the current byte of the 15B SETUP block at X (worker 103463B, 006-S3FS)",  /* Description */
+        "[I] Byte (A)\\n[IO] Block (X, five words)",  /* Parameter details */
+        mon_20B_WCI,  /* Handler */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form measured and built; ND-500 stops by name */
+        2             /* Param count */
+    );
+    mon_register_ex(
+        21,           /* MON number (decimal) */
+        "25B",         /* Octal string */
+        "",    /* Short name: none in the manual */
+        "SetPosition",          /* Long name */
+        "Not in the manual. ND-100: sets the current byte of the 15B SETUP block at X to byte D (worker 103602B, 006-S3FS)",  /* Description */
+        "[I] Position (D)\\n[IO] Block (X, five words)",  /* Parameter details */
+        mon_25B_SetPosition,  /* Handler */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form measured and built; ND-500 stops by name */
+        2             /* Param count */
     );
     mon_register_ex(
         104,           /* MON number (decimal) */

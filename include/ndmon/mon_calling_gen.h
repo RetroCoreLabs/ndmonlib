@@ -785,6 +785,45 @@ static inline MonResult mon_nd100_17B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 20B WCI (metadata/calls/20B_WCI.yaml) ------------------------------------------------------ */
+typedef struct MonArgs_20B {
+    uint32_t Byte;
+    MonArea  Block;
+} MonArgs_20B;
+MonResult mon_work_20B_WCI(MonContext *ctx, MonArgs_20B *a);
+
+static inline int mon_fetch_nd100_20B(MonNd100 *c, MonArgs_20B *a)
+{
+    a->Byte = c->a;
+    a->Block.ctx = NULL; a->Block.c = c; a->Block.addr = c->x;   /* Block: the area at the word address in X */
+    return 0;
+}
+static inline void mon_return_nd100_20B(MonContext *ctx, MonNd100 *c, const MonArgs_20B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_20B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_20B a;
+    a.Byte = 0;
+    const int e = mon_fetch_nd100_20B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_20B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_20B_WCI(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_20B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 22B OutUpTo8Bytes (metadata/calls/22B_OutUpTo8Bytes.yaml) -------------------------------------------- */
 typedef struct MonArgs_22B {
     uint32_t DeviceNo;
@@ -870,6 +909,50 @@ static inline MonResult mon_nd500_22B(MonContext *ctx)
     const MonResult r = mon_work_22B_OutUpTo8Bytes(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_22B(ctx, &a, r);
+    return r;
+}
+
+/* ---- MON 25B SetPosition (metadata/calls/25B_SetPosition.yaml) ---------------------------------------------- */
+typedef struct MonArgs_25B {
+    uint32_t Position;
+    uint8_t  Block[10];
+    uint32_t Block_len;
+} MonArgs_25B;
+MonResult mon_work_25B_SetPosition(MonContext *ctx, MonArgs_25B *a);
+
+static inline int mon_fetch_nd100_25B(MonNd100 *c, MonArgs_25B *a)
+{
+    a->Position = c->d;
+    for (uint32_t k = 0; k < 5u; k++) {   /* Block: 5 words from the address in X, left byte first */
+        const uint16_t word = c->read_word(c->cpu, (uint16_t)(c->x + k));
+        a->Block[2u * k] = (uint8_t)(word >> 8);  a->Block[2u * k + 1u] = (uint8_t)word;
+    }
+    a->Block_len = 10u;
+    return 0;
+}
+static inline void mon_return_nd100_25B(MonContext *ctx, MonNd100 *c, const MonArgs_25B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        for (uint32_t k = 0; k + 1u < a->Block_len; k += 2u)   /* Block: words at X, left byte first */
+            c->write_word(c->cpu, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->Block[k] << 8) | a->Block[k + 1u]));
+    }
+}
+static inline MonResult mon_nd100_25B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_25B a;
+    a.Position = 0;
+    a.Block_len = 0;
+    const int e = mon_fetch_nd100_25B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_25B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_25B_SetPosition(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_25B(ctx, c, &a, r);
     return r;
 }
 

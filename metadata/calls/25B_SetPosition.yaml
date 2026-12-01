@@ -1,0 +1,64 @@
+# SINTRAN III Monitor Call: SetPosition (not in the Monitor Calls manual)
+# Octal: 25B
+# Worker MCTAB[25B] = 103602B in segment 006-S3FS (SINTRAN III VSX/500 L); no exported name
+
+octal: 25B
+name: SetPosition
+short_names: []
+description: >-
+  Not in the Monitor Calls manual (ND-860228.2 EN) nor in its table of short names; named here
+  after what it does. From an ND-100 program it sets the current byte of the buffer described by
+  the five-word block at X (made by 15B SETUP) to byte D. MAC-1415C calls it after 15B when it
+  assembles from a file.
+notes:
+- 'The five words: 0 the buffer word address - 1; 1 the same after SETUP; 2 the word of the current byte; 3 the word of the last byte; 4 flags, bit 2 set = the current byte is the right-hand one, bit 3 set = the last byte is the right-hand one.'
+parameters:
+- name: Position
+  type: INTEGER
+  io: I
+  description: D, the byte to make current (1 is the first byte; 0 the place before it).
+- name: Block
+  type: ARRAY
+  io: IO
+  description: X, the five-word block of 15B SETUP.
+calling:
+  nd100:
+    measured:
+      - what: 'After a fresh 15B (A:D 12B, T 152B) each: D 0 -> word 2 151B, word 4 17B (unchanged); D 1 -> 152B, 13B; D 2 -> 152B, 17B; D 5 -> 154B, 13B; D 11B -> 156B, 13B; D 12B -> 156B, 17B; D 13B -> 157B, 13B (past word 3 156B, no error); D 177777B, and A 1 or A 177777B with D 0 -> as D 0. 15B A:D 10B then D 11B -> 156B, 13B; 15B A:D 13B then D 3 -> 153B, 3. Every case back at P+1 with A D T X as loaded; only words 2 and 4 change.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONQO.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01; MONQN (D 0 seven times: nothing changed)'
+      - what: 'The worker (006-S3FS 103602B, nd100-dis at base 026000B): the five words copied in (031067B, T 5); a saved register word below 0 taken as 0 (103616B JAN); SHD SHR 1; word 2 := word 0 plus the half, plus one when the bit shifted out was 1, word 4 bit 2 from that bit; a comparison with word 1 (103636B-103662B) that no measured case reaches (word 1 = word 0 after SETUP); SUCPB (031064B) copies the words back; P+1.'
+        evidence: 'NDInsight tools/sintran-segment-carver/versions/L-VSX-500/segments/006-S3FS.bin; MCTAB[25B] read at 005645B of 044-S3IDPIT.bin'
+    available: true
+    params:
+      - {name: Position, loc: reg, regs: [D], kind: int16, source: {doc: measured, note: 'MONQO: D sets the byte, A is not used'}}
+      - {name: Block, loc: reg_addr, regs: [X], kind: buffer, io: IO, when: success, bytes: 10, source: {doc: carve, note: '031067B and SUCPB with T 5 at the saved X; MONQO'}}
+    result: []
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'MONQO, MONQN: every case at P+1 with A D T X kept'}
+  nd500:
+    available: false
+    note: 'Not measured from an ND-500 program; the ND-500 entry stops by name.'
+compatibility:
+  nd100: true
+  nd500: false
+  user_programs: true
+  rt_programs: false
+  system_programs: false
+source:
+  document: none (not in ND-860228.2 EN)
+  handler: 103602B, 006-S3FS, SINTRAN III VSX/500 L
+  page: 0
+  line: 0
+  scan_date: ''
+  scanned_by: ''
+extraction:
+  date: '2026-12-01'
+  version: '1.0'
+  validated: true
+  ocr_corrected: false
+  method: carve and lane-2 measurement
+emulation:
+  status: implemented
+  last_updated: '2026-12-01'
+  note: 'ND-100 form only (mon_work_25B_SetPosition); the ND-500 entry stops by name; word 1 other than word 0 stops by name.'

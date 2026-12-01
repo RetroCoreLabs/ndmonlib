@@ -1784,6 +1784,83 @@ static void test_nd100_50B(void) {
             }
         }
 
+        /* 25B SetPosition after a fresh 15B (nd-lang probe MONQO: A:D 12B, T 152B, X 0164):
+         * D -> word 2 and word 4; P+1, registers kept. */
+        {
+            static const uint16_t cases[][5] = {   /* count, A, D, word 2, word 4 */
+                {012, 0, 0, 0151, 017}, {012, 0, 1, 0152, 013}, {012, 0, 2, 0152, 017},
+                {012, 0, 5, 0154, 013}, {012, 0, 011, 0156, 013}, {012, 0, 012, 0156, 017},
+                {012, 0, 013, 0157, 013}, {012, 0, 0177777, 0151, 017}, {012, 1, 0, 0151, 017},
+                {012, 0177777, 0, 0151, 017}, {010, 0, 011, 0156, 013}, {013, 0, 3, 0153, 03},
+            };
+            for (uint32_t n = 0; n < sizeof(cases) / sizeof(cases[0]); n++) {
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 0; c.d = cases[n][0]; c.t = 0152; c.x = 0164;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 015;
+                (void)mon_nd100_dispatch(&ctx, &c);
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = cases[n][1]; c.d = cases[n][2]; c.t = 0152; c.x = 0164;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 025;
+                int ok = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && c.a == cases[n][1]
+                         && c.d == cases[n][2] && c.t == 0152 && c.x == 0164 && m50_mem[0164] == 0151
+                         && m50_mem[0164 + 1] == 0151 && m50_mem[0164 + 2] == cases[n][3]
+                         && m50_mem[0164 + 4] == cases[n][4];
+                char what[96];
+                snprintf(what, sizeof what, "ND-100 25B count %o, A %o D %o: word 2 %o, word 4 %o (MONQO)",
+                         cases[n][0], cases[n][1], cases[n][2], cases[n][3], cases[n][4]);
+                check(ok, what);
+            }
+        }
+
+        /* 20B WCI (nd-lang probes MONQN and MONQP): 15B with A:D 5 on three words of 7777B at
+         * 0145, then seven bytes 141B + n; then 15B A:D 4 on A B C D E at 0146, 25B D 1, and
+         * five bytes. */
+        {
+            static const uint16_t w2[5] = {0145, 0145, 0146, 0146, 0147};
+            static const uint16_t w4[5] = {03, 07, 03, 07, 03};
+            for (uint16_t k = 0; k < 3u; k++) m50_mem[0145 + k] = 07777;
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 0; c.d = 5; c.t = 0145; c.x = 0150;
+            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 015;
+            (void)mon_nd100_dispatch(&ctx, &c);
+            int ok = 1;
+            for (uint16_t n = 0; n < 7u; n++) {
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = (uint16_t)(0141u + n); c.d = 0; c.t = 0145; c.x = 0150;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 020;
+                MonResult r = mon_nd100_dispatch(&ctx, &c);
+                if (n < 5u) {
+                    ok = ok && r == MON_SUCCESS && c.skip == 1 && c.a == 0141u + n && m50_mem[0150 + 2] == w2[n]
+                         && m50_mem[0150 + 4] == w4[n];
+                } else {
+                    ok = ok && r == MON_ERROR && c.skip == 0 && c.a == 044 && m50_mem[0150 + 2] == 0147;
+                }
+            }
+            ok = ok && m50_mem[0145] == 060542 && m50_mem[0146] == 061544 && m50_mem[0147] == 062777;
+            check(ok, "ND-100 20B: five bytes left, right, left, right, left, then 44B at P+1 twice (MONQN)");
+
+            m50_mem[0146] = 040502; m50_mem[0147] = 041504; m50_mem[0150] = 042400;
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 0; c.d = 4; c.t = 0146; c.x = 0151;
+            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 015;
+            (void)mon_nd100_dispatch(&ctx, &c);
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.d = 1; c.t = 0146; c.x = 0151;
+            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 025;
+            (void)mon_nd100_dispatch(&ctx, &c);
+            ok = 1;
+            for (uint16_t n = 0; n < 5u; n++) {
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = (uint16_t)(0141u + n); c.t = 0146; c.x = 0151;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 020;
+                MonResult r = mon_nd100_dispatch(&ctx, &c);
+                ok = ok && (n < 3u ? (r == MON_SUCCESS && c.skip == 1) : (r == MON_ERROR && c.a == 044));
+            }
+            ok = ok && m50_mem[0146] == 040541 && m50_mem[0147] == 061143 && m50_mem[0150] == 042400
+                 && m50_mem[0151 + 2] == 0147 && m50_mem[0151 + 4] == 017;
+            check(ok, "ND-100 20B after 25B D 1 on four bytes: three bytes, then 44B (MONQP)");
+        }
+
         /* 321B from an ND-500 program with a function outside 1 to 8 (nd-lang probe G321F on
          * lane 2: the error return, ERRCODE -2 not understood, the function word not written):
          * stops by name and leaves the word alone (BUGS.md M33). */
