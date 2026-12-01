@@ -80,8 +80,10 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
         }
         OpenFileEntry* e = is_mass_storage_file(u) ? mon_file_table_get((int)u) : NULL;
         if (!e || !e->in_use || e->is_terminal) {
-            mon_request_halt(ctx, "FileSystemFunction (327B) function 2 on a number that is "
-                                  "no open disk file was not measured on SINTRAN III");
+            char why[128];  /* mon_request_halt keeps its own copy */
+            snprintf(why, sizeof why, "FileSystemFunction (327B) function 2 on %oB, no open disk "
+                     "file, was not measured on SINTRAN III", (unsigned)u);
+            mon_request_halt(ctx, why);
             return MON_ERROR;
         }
         mon_log(MON_LOG_DEBUG, "MON 327B FSMTY fn 2: file %o open, normal return, nothing written", u);
