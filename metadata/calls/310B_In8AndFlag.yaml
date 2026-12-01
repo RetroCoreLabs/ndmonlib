@@ -152,7 +152,6 @@ calling:
       error_reg: A
       source: {doc: manual, page: 311, example: mac, note: 'JMP ERROR straight after MON 310; STD BYTES, STT COUNT on the skip return; skip return measured (MONQX)'}
     unverified:
-      - 'An odd number of bytes other than 1: what the low half of the last register gets is not known (for 1 byte it was 0); the work part stops by name.'
       - 'The error return and its code in A: from the manual example only.'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
@@ -166,3 +165,8 @@ changes:
     old: 'A the first byte only; a first character that does not break stopped by name'
     new: 'bytes in A D L X, two a register, left byte first; registers past the bytes read as they were; T the count, bit 15 for a break (probe MONQZ)'
     why: 'COB-GEN-C00 sets its own break table (4B strategy 7) and reads its file names with 310B'
+  - date: '2026-12-01'
+    field: calling.nd100.unverified
+    old: 'An odd number of bytes other than 1: what the low half of the last register gets is not known (for 1 byte it was 0); the work part stops by name.'
+    new: (removed) an odd count gives 0 in the low half of the last register written
+    why: 'probe MONQZ rerun on lane 2 with AB, ABCD, ABCDEF and RETURN: T 100003B D 106400B, T 100005B L 106400B, T 100007B X 106400B (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 16)'

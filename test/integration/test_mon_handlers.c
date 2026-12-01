@@ -3947,12 +3947,24 @@ static void test_in8andflag_310B_nd100(void) {
                       c.t == want[k].t,
                   "ND-100 310B after 4B strategy 1: bytes in A D L X, the rest kept, T as SINTRAN gave (MONQZ)");
         }
-        script_text = "AB\r";       /* 3 bytes with the break: an odd count, not measured */
+        /* MONQZ rerun (nd-lang measurement section 16): odd counts 3, 5 and 7 - the low half of
+         * the last register written is 0, as for a count of 1; L and X past the bytes kept. */
+        static const struct { uint16_t a, d, l, x, t; } odd[3] = {
+            { 0040502u, 0106400u, 0000016u, 0000003u, 0100003u },
+            { 0040502u, 0141504u, 0106400u, 0000003u, 0100005u },
+            { 0040502u, 0141504u, 0142706u, 0106400u, 0100007u },
+        };
+        script_text = "AB\rABCD\rABCDEF\r";
         script_pos = 0;
-        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
-        c.t = 1; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
-        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-              "ND-100 310B: an odd count other than 1 stops by name (not measured)");
+        for (int k = 0; k < 3; k++) {
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 1; c.d = 2; c.t = 1; c.x = 3; c.l = 016;
+            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested &&
+                      c.a == odd[k].a && c.d == odd[k].d && c.l == odd[k].l && c.x == odd[k].x &&
+                      c.t == odd[k].t,
+                  "ND-100 310B: odd count 3, 5, 7 - low half of the last register 0 (MONQZ rerun)");
+        }
     }
     memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
     c.t = 5; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;

@@ -24,8 +24,10 @@
  * broke. ABC RETURN: A D = A B C RETURN, T 100004B; ABCDEFGHIJK RETURN: 8 bytes in A D L X,
  * T 10B, the next call I J K RETURN, T 100004B.
  *
- * Not measured, so stopped by name: an odd count other than 1 (the low half of the last
- * register); input that ends before 8 bytes and before a break; a device other than the own
+ * Odd counts (MONQZ rerun, typed AB, ABCD and ABCDEF, each with RETURN): T 100003B, 100005B,
+ * 100007B; the low half of the last register written is 0, as for one byte.
+ *
+ * Not measured, so stopped by name: input that ends before 8 bytes and before a break; a device other than the own
  * terminal; the ND-500 form (no calling block for it). On a console that can show the bytes
  * waiting (peek_waiting) the call waits until 8 bytes or a break are there, so the second
  * stop is left only for a console that cannot, or input that ends for good.
@@ -111,14 +113,9 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
         bytes[n++] = (uint8_t)mon_even_parity((uint8_t)ch);
         brk = tc.brk;
     }
-    if (n > 1u && (n & 1u)) {
-        snprintf(why, sizeof why, "In8AndFlag (310B): %u bytes read; the low half of the last "
-                 "register for an odd count other than 1 was not measured", n);
-        mon_request_halt(ctx, why);
-        return MON_ERROR;
-    }
-
-    /* Two bytes a register, left byte first; a register past the bytes keeps what it had. */
+    /* Two bytes a register, left byte first; a register past the bytes keeps what it had. For
+     * an odd count the low half of the last register written is 0 (MONQZ rerun: AB RETURN gave
+     * D 106400B, ABCD RETURN L 106400B, ABCDEF RETURN X 106400B). */
     uint32_t keep[4] = { 0u, a->DIn, a->LIn, a->XIn };
     uint32_t out[4];
     for (unsigned r = 0; r < 4u; r++) {

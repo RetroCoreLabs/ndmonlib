@@ -118,7 +118,7 @@ Table columns:
 | `300B` | SetEscapeHandling (EUSEL) | In progress | 11 | `mon_300B_SetEscapeHandling` |  |
 | `301B` | StopEscapeHandling (DUSEL) | In progress | 9 | `mon_301B_StopEscapeHandling` |  |
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 31 | `mon_307B_TerminalNoWait` |  |
-| `310B` | In8AndFlag (TBIN8) | In progress | 84 | `mon_310B_In8AndFlag` |  |
+| `310B` | In8AndFlag (TBIN8) | In progress | 83 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 38 | `mon_313B_InBufferState` |  |
 | `336B` | Terminal (IOMTY) | In progress | 63 | `mon_336B_Terminal` |  |
 | `405B` | SwitchUserBreak (USTRK) | In progress | 14 | `mon_405B_SwitchUserBreak` |  |

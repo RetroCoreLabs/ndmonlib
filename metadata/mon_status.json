@@ -3003,7 +3003,7 @@
       "param_count": null,
       "handler": "mon_310B_In8AndFlag",
       "source_file": "src/handlers/mon_310B_In8AndFlag.c",
-      "loc": 84,
+      "loc": 83,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
