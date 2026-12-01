@@ -552,9 +552,7 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
          * open); that the files are closed as at MON 0B is an inference, it was not measured.
          * CC-100-A ends its scratch file with 73B and starts CC-COM-100 this way; on lane 2
          * CC-COM-100 then compiled the source CC-100-A had put there */
-        mon_file_table_close_all_but_scratch(ctx);
-        mon_request_halt(ctx, "a program started another program; the caller ends, as under SINTRAN III");
-        ctx->program_ended = 1;
+        mon_end_program(ctx, "a program started another program; the caller ends, as under SINTRAN III");
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

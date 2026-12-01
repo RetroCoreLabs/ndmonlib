@@ -2031,7 +2031,7 @@ void mon_register_all_handlers(void) {
         "ErrorReturn",          /* Long name */
         "Terminates the program and sets an error code. The error code can be tested by the commands IF-ERROR",  /* Description */
         mon_400B_ErrorReturn,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_VALIDATED,    /* Status */
         0             /* Param count */
     );
     mon_register_ex(

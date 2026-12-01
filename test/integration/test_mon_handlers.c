@@ -1968,6 +1968,17 @@ static int got_334B(const char* text) {
     return memcmp(&mock_mem[0x400], text, n) == 0 && mock_mem[0x400 + n] == '\'' &&
            mock_mem[0x400 + n + 1] == '+' && mock_mem[0x400 + 127] == '+';
 }
+/* 400B ErrorReturn (probe G400): the program ends, nothing printed */
+static void test_400B_ends_program(void) {
+    MonContext ctx;
+    printf("== 400B ErrorReturn (probe G400) ==\n");
+    init_ctx(&ctx);
+    ctx.arg_count = 0;
+    ctx.mon_number = 0400u;
+    check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.halt_requested && ctx.program_ended,
+          "400B: the program ends as at 0B (G400)");
+}
+
 static void test_334B_as_sintran(void) {
     MonContext ctx;
     printf("== 334B GetErrorMessage (probes G334, G33A) ==\n");
@@ -3188,6 +3199,7 @@ int main(void) {
     test_hold_104B_as_sintran();
     test_263B_as_sintran();
     test_334B_as_sintran();
+    test_400B_ends_program();
     test_close_all_keeps_scratch_43B();
     test_nd100_50B();
     test_nd100_1B_device0();

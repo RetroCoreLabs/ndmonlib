@@ -144,6 +144,11 @@ void mon_file_table_close_all_for_exit(struct MonContext* ctx);
 /* The same, but the scratch file stays open: 43B CloseFile -1 (mon_file_table.c). */
 void mon_file_table_close_all_but_scratch(struct MonContext* ctx);
 
+/* The program ends as SINTRAN III ends it at MON 0B: its files closed with writeback, the scratch
+ * file 100B left open, the CPU halted with reason, ctx->program_ended set. MON 0B, MON 400B and a
+ * program started by 70B from another one end this way. */
+void mon_end_program(struct MonContext* ctx, const char* reason);
+
 /* TERMINAL opened with 50B (file number 1, mon_file_open_ex) is closed: 43B on 1, -1 or -2,
  * and every close-all. */
 void mon_file_table_close_terminal(void);

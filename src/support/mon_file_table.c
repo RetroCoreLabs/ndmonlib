@@ -733,6 +733,12 @@ static int terminal_open(const char* name) {
     return 1;
 }
 
+void mon_end_program(MonContext* ctx, const char* reason) {
+    mon_file_table_close_all_but_scratch(ctx);
+    mon_request_halt(ctx, reason);
+    ctx->program_ended = 1;
+}
+
 void mon_file_table_close_terminal(void) {
     s_terminal_open = false;
 }

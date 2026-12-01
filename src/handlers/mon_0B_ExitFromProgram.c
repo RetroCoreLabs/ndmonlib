@@ -42,11 +42,7 @@ MonResult mon_work_0B_ExitFromProgram(MonContext* ctx, MonArgs_0B* a) {
      * whose 75B gave 100B, with the words the first had written (probe MONQC, lane 2). That an
      * ND-500 program's end does the same is an inference (the scratch file is the terminal's,
      * on the ND-100 side); it was not measured. */
-    mon_file_table_close_all_but_scratch(ctx);
-
-    /* Request CPU halt - program is exiting */
-    mon_request_halt(ctx, "Program exit (MON 0B LEAVE)");
-    ctx->program_ended = 1;
+    mon_end_program(ctx, "Program exit (MON 0B LEAVE)");
 
     mon_log(MON_LOG_INFO, MON_ID_0B ": Program terminated");
 

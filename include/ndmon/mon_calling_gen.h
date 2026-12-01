@@ -2247,4 +2247,35 @@ static inline MonResult mon_nd500_334B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 400B ErrorReturn (metadata/calls/400B_ErrorReturn.yaml) --------------------------------------------- */
+typedef struct MonArgs_400B {
+    uint32_t no_parameters;  /* the call has none; C has no empty struct */
+} MonArgs_400B;
+MonResult mon_work_400B_ErrorReturn(MonContext *ctx, MonArgs_400B *a);
+
+static inline int mon_fetch_nd500_400B(MonContext *ctx, MonArgs_400B *a)
+{
+    (void)ctx; (void)a;
+    return 0;
+}
+static inline void mon_return_nd500_400B(MonContext *ctx, const MonArgs_400B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_400B(MonContext *ctx)
+{
+    MonArgs_400B a;
+    a.no_parameters = 0;
+    const int e = mon_fetch_nd500_400B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_400B_ErrorReturn(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_400B(ctx, &a, r);
+    return r;
+}
+
 #endif /* MON_CALLING_GEN_H */

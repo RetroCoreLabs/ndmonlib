@@ -60,3 +60,32 @@ extraction:
   version: '1.0'
   validated: true
   ocr_corrected: false
+calling:
+  nd100:
+    available: false
+    note: 'The manual gives no ND-100 form (mac: not available); an ND-100 program stops by name.'
+  nd500:
+    measured:
+      - what: 'the program ended at the call; nothing printed by SINTRAN; the @ prompt came back'
+        evidence: 'nd-lang tools/image/nd500-probes/G400.PLNC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01 (docs/measurements/moncall-400b-427b-2026-12-01.md)'
+    available: true
+    min_args: 0
+    params: []
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, example: assembly_500, note: 'CALLG ErrorReturn, 0'}
+emulation:
+  status: measured
+  last_updated: '2026-12-01'
+  answers:
+    - {case: 'a PLANC-500 program calls 400B after printing BEFORE', sintran: 'the program ends; nothing after BEFORE; @ prompt'}
+  not_measured:
+    - 'the value of the error code and how IF-ERROR-MACRO-STOP / IF-ERROR-FULL-STOP see it (ndmonlib BUGS.md M31)'
+  observed_calls:
+    - caller: 'the ND-5000 VERIFICATION SYSTEM test modules (HD00_imaged.img user N500-VERIFY-DOM) after TEST-RUN ABORTED! NON-IGNORABLE ERROR IN MONITOR'
+changes:
+  - date: '2026-12-01'
+    field: calling, emulation
+    old: 'none (the handler was a stub that returned error -1)'
+    new: 'the ND-500 form and the answer of probe G400'
+    why: '46 test modules of the ND-5000 verification system stopped at 400B in nd500x --monitor'

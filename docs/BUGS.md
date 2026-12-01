@@ -660,3 +660,11 @@ apostrophe and leaves the rest of the 64 bytes as they were. A program that read
 apostrophe would see other bytes than under SINTRAN III. To close it, the contents of SINTRAN's
 message buffer would have to be known: where it is, what writes it besides 334B, and what it holds
 after a boot. Not known.
+
+## M31 - 400B ErrorReturn: the error code is not kept (open)
+
+SINTRAN III VSX/500 L ended the program at 400B and printed nothing (nd-lang probe G400 on lane 2,
+2026-12-01); ndmonlib does the same. The manual says 400B also sets an error code that the ND-500
+Monitor commands IF-ERROR-MACRO-STOP and IF-ERROR-FULL-STOP test. Its value and how those commands
+see it were not measured, and no shell here runs ND-500 Monitor macros, so the code is not kept.
+The ND-5000 verification system (HD00_imaged.img user N500-VERIFY-DOM) runs from such macros.
