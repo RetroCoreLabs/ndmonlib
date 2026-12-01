@@ -1,0 +1,75 @@
+# SINTRAN III Monitor Call: OpenFromBuffer (not in the Monitor Calls manual)
+# Octal: 42B
+# Worker MCTAB[42B] = 103037B in segment 006-S3FS (SINTRAN III VSX/500 L), an entry into the open-file code
+
+octal: 42B
+name: OpenFromBuffer
+short_names: []
+description: >-
+  Not in the Monitor Calls manual (ND-860228.2 EN); named here after what it does. From an ND-100
+  program it opens a file as 50B OpenFile does, with the name taken from the buffer that 15B SETUP
+  and 20B WCI fill: the bytes from the first up to the current one. MAC-1415C calls it when it
+  assembles from a file.
+notes:
+- 'The open-file code of SINTRAN III has four entries: 220B at 103026B, 235B at 103031B, 50B at 103034B, 42B at 103037B; each sets the M and K flags its own way and joins the body at 103041B.'
+parameters:
+- name: FileType
+  type: STRING
+  io: I
+  description: A, the address of the default type, as for 50B.
+- name: AccessCode
+  type: INTEGER
+  io: I
+  description: T, the access code, as for 50B.
+- name: Block
+  type: ARRAY
+  io: I
+  description: X, the five-word block of 15B SETUP; the name is in its buffer.
+- name: FileNo
+  type: INTEGER
+  io: O
+  description: A on the skip return, the file number.
+calling:
+  nd100:
+    measured:
+      - what: '15B with A:D 30B on a 12B-word buffer, the name written with 20B, type DATA: "QQN1" (in quotes) access 0 -> the skip, A 101B; QQN1 access 1 -> the skip, 101B; QQNOSUCH access 1 -> P+1, A 56B; QQN1XY and then 25B with D 4, access 1 -> the skip, 101B (QQN1: the name ends at the current byte); QQN1:DATA access 1 -> the skip, 101B. D T X as loaded every time.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONQQ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01'
+      - what: 'The worker (006-S3FS 103037B, nd100-dis at base 026000B): BSET ZRO SSM, BSET ONE SSK, into the open-file body at 103041B; X 0 goes the 50B way (103073B JXZ); else the five words copied in (031067B, T 5), the byte count (word 2 - word 0) * 2, less one when word 4 bit 2 is clear (103106B-103115B), the bytes copied from word 0 + 1, an apostrophe put after them (103133B SAA 47).'
+        evidence: 'NDInsight tools/sintran-segment-carver/versions/L-VSX-500/segments/006-S3FS.bin; MCTAB[42B] read at 005662B of 044-S3IDPIT.bin; MCTAB[50B] = 103034B, [220B] = 103026B, [235B] = 103031B'
+    available: true
+    params:
+      - {name: FileType, loc: reg_addr, regs: [A], kind: text, bytes: 4, source: {doc: carve, note: 'the 50B body; MONQQ'}}
+      - {name: AccessCode, loc: reg, regs: [T], kind: int16, range: [0, 9], range_error: '104', source: {doc: carve, note: 'the 50B body'}, range_source: 'The 50B body, which 42B joins at 103041B, checks the access code before the name: 50B gave 104B for 12B, 13B and 177777B (50B_OpenFile.yaml). Not measured for 42B.'}
+      - {name: Block, loc: reg_addr, regs: [X], kind: area, source: {doc: carve, note: '103072B LDX ,B 0 (the saved X), 031067B with T 5; MONQQ'}}
+    result:
+      - {name: FileNo, reg: A}
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: measured, note: 'MONQQ: the skip with the number in A, 56B at P+1'}
+  nd500:
+    available: false
+    note: 'Not measured from an ND-500 program; the ND-500 entry stops by name.'
+compatibility:
+  nd100: true
+  nd500: false
+  user_programs: true
+  rt_programs: false
+  system_programs: false
+source:
+  document: none (not in ND-860228.2 EN)
+  handler: 103037B, 006-S3FS, SINTRAN III VSX/500 L
+  page: 0
+  line: 0
+  scan_date: ''
+  scanned_by: ''
+extraction:
+  date: '2026-12-01'
+  version: '1.0'
+  validated: true
+  ocr_corrected: false
+  method: carve and lane-2 measurement
+emulation:
+  status: implemented
+  last_updated: '2026-12-01'
+  note: 'ND-100 form only (mon_work_42B_OpenFromBuffer, which hands the name to mon_work_50B_OpenFile); X 0, an empty name and a name above 64 bytes stop by name; the ND-500 entry stops by name.'

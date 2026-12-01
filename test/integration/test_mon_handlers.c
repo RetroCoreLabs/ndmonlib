@@ -1368,6 +1368,45 @@ static void test_nd100_50B(void) {
           "ND-100 50B with X = 0 (the name from the terminal, not measured): the program stops by name");
     mon_file_close((int)fa);
 
+    /* 42B: the name in a 15B SETUP buffer filled with 20B (nd-lang probe MONQQ): "Q42N" in
+     * quotes access 0 makes the file; Q42N access 1 opens it; Q42NONE gives 056B; Q42NXY then
+     * 25B with D 4 opens Q42N (the name ends at the current byte). D T X kept. */
+    {
+        static const char* names[] = {"\"Q42N\"", "Q42N", "Q42NONE", "Q42NXY"};
+        static const uint16_t acc[] = {0, 1, 1, 1};
+        int ok = 1;
+        for (uint32_t n = 0; n < 4u; n++) {
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            memset(m50_mem, 0, sizeof m50_mem);
+            m50_text(0200, "DATA'");
+            c.a = 0; c.d = 030; c.t = 0300; c.x = 0400;
+            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 015;
+            (void)mon_nd100_dispatch(&ctx, &c);
+            for (const char* q = names[n]; *q != '\0'; q++) {
+                c.a = (uint8_t)*q; c.t = 0300; c.x = 0400; c.skip = -1;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 020;
+                (void)mon_nd100_dispatch(&ctx, &c);
+            }
+            if (n == 3u) {
+                c.d = 4; c.t = 0300; c.x = 0400; c.skip = -1;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 025;
+                (void)mon_nd100_dispatch(&ctx, &c);
+            }
+            c.a = 0200; c.d = 030; c.t = acc[n]; c.x = 0400; c.skip = -1;
+            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 042;
+            MonResult r = mon_nd100_dispatch(&ctx, &c);
+            if (n == 2u) {
+                ok = ok && r == MON_ERROR && c.skip == 0 && c.a == 0056;
+            } else {
+                ok = ok && r == MON_SUCCESS && c.skip == 1 && c.a >= 0100 && c.d == 030 && c.t == acc[n]
+                     && c.x == 0400;
+                if (r == MON_SUCCESS) mon_file_close((int)c.a);
+            }
+        }
+        ok = ok && size_of("Q42N.DATA") == 0 && size_of("Q42NXY.DATA") == -1;
+        check(ok, "ND-100 42B: the name from the 15B/20B buffer up to the current byte, as 50B opens it (MONQQ)");
+    }
+
     /* 76B from an ND-100 program on the scratch file 100B: the size is in words; 512, 0, 1,
      * 177776B and 2048 skipped (nd-lang tests/moncall/golden/nd100/M76.out cases 01 to 05),
      * where the ND-500 gave 174B for 1 and -2 bytes */
@@ -2269,6 +2308,12 @@ static void test_503B_as_sintran(void) {
     }
     check(call_503B(&ctx, 1, 10, 0) == MON_ERROR && ctx.halt_requested,
           "503B break strategy 10: no such strategy in the manual, stops by name");
+    /* Strategy 9 kept the strategy of the read before on lane 2 (nd-lang probe G503S: whole
+     * line after 1, one byte after 0); it used to be read as "break only on the count". */
+    check(call_503B(&ctx, 1, 9, 0) == MON_ERROR && ctx.halt_requested,
+          "503B break strategy 9: keeps the strategy before on SINTRAN III, not carried out, stops by name");
+    check(call_503B(&ctx, 1, 1, 9) == MON_ERROR && ctx.halt_requested,
+          "503B echo strategy 9: not in the manual, stops by name");
 }
 
 /* The second TERMINAL file number as SINTRAN III VSX/500 L answered nd-lang probes G5T2 and

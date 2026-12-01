@@ -997,6 +997,63 @@ static inline MonResult mon_nd100_41B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 42B OpenFromBuffer (metadata/calls/42B_OpenFromBuffer.yaml) ------------------------------------------- */
+typedef struct MonArgs_42B {
+    uint8_t  FileType[4];
+    uint32_t FileType_len;
+    uint32_t AccessCode;
+    MonArea  Block;
+    uint32_t FileNo;
+} MonArgs_42B;
+MonResult mon_work_42B_OpenFromBuffer(MonContext *ctx, MonArgs_42B *a);
+
+static inline int mon_fetch_nd100_42B(MonNd100 *c, MonArgs_42B *a)
+{
+    {   /* FileType: bytes from the word address in A, left byte first; at most 4;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->a;
+        uint32_t i = 0;
+        while (i < 4u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->FileType[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->FileType_len = i;
+    }
+    a->AccessCode = c->t;
+    if ((int32_t)a->AccessCode < 0 || (int32_t)a->AccessCode > 9) return 0104;   /* AccessCode outside 0..9: 104B */
+    a->Block.ctx = NULL; a->Block.c = c; a->Block.addr = c->x;   /* Block: the area at the word address in X */
+    return 0;
+}
+static inline void mon_return_nd100_42B(MonContext *ctx, MonNd100 *c, const MonArgs_42B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->FileNo;  /* FileNo */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_42B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_42B a;
+    a.FileType_len = 0;
+    a.AccessCode = 0;
+    a.FileNo = 0;
+    const int e = mon_fetch_nd100_42B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_42B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_42B_OpenFromBuffer(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_42B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 43B CloseFile (metadata/calls/43B_CloseFile.yaml) ------------------------------------------------ */
 typedef struct MonArgs_43B {
     uint32_t FileNumber;

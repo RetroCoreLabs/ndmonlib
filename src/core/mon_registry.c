@@ -57,6 +57,7 @@ extern MonResult mon_146B_PrivInstruction(MonContext* ctx);
 extern MonResult mon_147B_CAMACFunction(MonContext* ctx);
 extern MonResult mon_14B_ClearOutBuffer(MonContext* ctx);
 extern MonResult mon_15B_SETUP(MonContext* ctx);
+extern MonResult mon_42B_OpenFromBuffer(MonContext* ctx);
 extern MonResult mon_20B_WCI(MonContext* ctx);
 extern MonResult mon_25B_SetPosition(MonContext* ctx);
 extern MonResult mon_150B_CAMACGLRegister(MonContext* ctx);
@@ -775,6 +776,17 @@ void mon_register_all_handlers(void) {
         mon_25B_SetPosition,  /* Handler */
         MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form measured and built; ND-500 stops by name */
         2             /* Param count */
+    );
+    mon_register_ex(
+        34,           /* MON number (decimal) */
+        "42B",         /* Octal string */
+        "",    /* Short name: none in the manual */
+        "OpenFromBuffer",          /* Long name */
+        "Not in the manual. ND-100: opens a file as 50B does, the name from the 15B SETUP buffer at X (worker 103037B, 006-S3FS)",  /* Description */
+        "[I] FileType (A)\\n[I] AccessCode (T)\\n[I] Block (X)\\n[O] FileNo (A)",  /* Parameter details */
+        mon_42B_OpenFromBuffer,  /* Handler */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form measured and built; ND-500 stops by name */
+        3             /* Param count */
     );
     mon_register_ex(
         104,           /* MON number (decimal) */
