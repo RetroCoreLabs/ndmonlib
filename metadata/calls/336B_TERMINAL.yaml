@@ -235,3 +235,22 @@ emulation:
         Status2 - and Status2 (standard error code, OUT) is NOT in the extracted
         parameter list; writing it is required (412B/144B OUT-parameter class).
       nd500x_commit: 558ecc6
+  updates_2026_12_01:
+    - topic: Functions 0 and 1 measured on lane 2; every other function stops by name
+      status: verified
+      detail: >-
+        nd-lang probe G336 (PLANC-500 through MON-CALL-LIB-A00, SINTRAN III VSX/500 L on nd100x with
+        its ND-5000; docs/measurements/moncall-237b-214b-2026-12-01.md section 4). Function 0 with array
+        size 1 and device 1 or 0, and function 1 with size 1: normal return, function value 0, the array
+        unchanged. Function 0 with size 0: 354B. Function 0 with device 777B: 240B. ndmonlib does the
+        same; another device, and function 1 with size 0, stop by name. Every function other than 0, 1
+        and 12B now stops by name: the 174B ndmonlib gave them was never measured, and ADA-COMPILER-A00
+        run-time raised PROGRAM_ERROR on it (it calls function 0, size 1, in TEXT_IO start-up).
+        Inference only: 354B means the array is too short, 240B that the device is not a terminal.
+    - topic: Function 12B from the ND Linker got 356B on lane 2
+      status: open
+      detail: >-
+        In the same lane-2 run the ND Linker (LINKER-B01, resume address B004C2C7H) called 336B with
+        function 12B, size 2, array word 1, and SINTRAN III answered 356B with K set, twice. ndmonlib
+        answers 12B normally. Not followed up; the earlier lane-2 measurement (probe G503Z) saw the
+        8-bit setting take effect from a PLANC program.

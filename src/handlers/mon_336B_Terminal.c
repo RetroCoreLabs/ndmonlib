@@ -63,6 +63,8 @@
 #include "mon.h"
 #include "mon_errors.h"
 #include "mon_terminal_state.h"
+#include <stdio.h>
+#include "mon_log.h"
 
 /* Function codes, written as the raw values the caller passes.
  * The manual numbers them in OCTAL, so 012B == 10 decimal. */
@@ -120,6 +122,51 @@ static MonResult iomty_set_8bit(MonContext* ctx, uint32_t array_addr, uint32_t a
     return MON_SUCCESS;
 }
 
+/*
+ * Functions 0 (set a logical device number to become own terminal) and 1 (reset to the
+ * original own terminal), as SINTRAN III VSX/500 L answered a PLANC-500 program (nd-lang
+ * probe G336, lane 2, docs/measurements/moncall-237b-214b-2026-12-01.md section 4):
+ *   function 0, size 1, device 1 or 0   normal, array unchanged
+ *   function 1, size 1                  normal
+ *   function 0, size 0                  354B
+ *   function 0, size 1, device 777B     240B
+ * Device 1 is the own terminal and, for a background program, 0 means own terminal too
+ * (manual page 505), so both leave the own terminal where it is; the shells have one
+ * terminal, so nothing changes. Any other device, and function 1 with size 0, were not
+ * measured and stop by name. That 354B means "array too short" and 240B "not a terminal"
+ * is inference from one case each.
+ */
+static MonResult iomty_own_terminal(MonContext* ctx, uint32_t func, uint32_t array_addr,
+                                    uint32_t array_len) {
+    char reason[160];
+    if (func == 0u && array_len == 0u) {
+        mon_set_error(ctx, 0354);
+        return MON_ERROR;
+    }
+    if (array_len >= 1u) {
+        uint32_t device_no = iomty_read_word(ctx, array_addr);
+        if (func == 1u || device_no == 0u || device_no == 1u) {
+            mon_log(MON_LOG_DEBUG, "MON 336B IOMTY: function %o, device %o: own terminal kept",
+                    func, device_no);
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if (device_no == 0777u) {
+            mon_set_error(ctx, 0240);
+            return MON_ERROR;
+        }
+        snprintf(reason, sizeof reason,
+                 "TerminalFunction (336B): function %oB with device %oB was not measured",
+                 (unsigned)func, (unsigned)device_no);
+    } else {
+        snprintf(reason, sizeof reason,
+                 "TerminalFunction (336B): function %oB with array size 0 was not measured",
+                 (unsigned)func);
+    }
+    mon_request_halt(ctx, reason);
+    return MON_ERROR;
+}
+
 MonResult mon_336B_Terminal(MonContext* ctx) {
     if (ctx->arg_count < 3) {
         mon_log(MON_LOG_WARN, "MON 336B IOMTY: Missing parameters (need at least 3, got %u)",
@@ -144,14 +191,28 @@ MonResult mon_336B_Terminal(MonContext* ctx) {
         r = iomty_set_8bit(ctx, array_addr, array_len);
         break;
 
+    case 0u:
+    case 1u:
+        r = iomty_own_terminal(ctx, func, array_addr, array_len);
+        break;
+
     default:
-        /* Every other function is a real terminal/NIU/SCSI attribute operation we
-         * do not model. Return a real SINTRAN error rather than pretending to
-         * succeed - a silent success here would let a caller act on an unchanged
-         * parameter array, which is exactly the failure mode that made 144B MAGTP
-         * so expensive to find. */
-        mon_log(MON_LOG_WARN, "MON 336B IOMTY: function %o not implemented", func);
-        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
+        /* Every other function is a real terminal/NIU/SCSI attribute operation not
+         * carried out here. Never a success: a silent success would let a caller act on
+         * an unchanged parameter array, the failure mode that made 144B MAGTP so
+         * expensive to find. */
+        /* No error code either: 174B was never measured for these functions, and an
+         * answer nobody measured lets the caller go on wrongly (ADA's run-time raised
+         * PROGRAM_ERROR on it, nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md
+         * section 4). The program stops by name, so the function is measured and built. */
+        {
+            char reason[160];
+            snprintf(reason, sizeof reason,
+                     "TerminalFunction (336B): function %oB (array size %u) is not carried out",
+                     (unsigned)func, (unsigned)array_len);
+            mon_log(MON_LOG_WARN, "MON 336B IOMTY: function %o not carried out: stopped", func);
+            mon_request_halt(ctx, reason);
+        }
         r = MON_ERROR;
         break;
     }

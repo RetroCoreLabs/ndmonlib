@@ -3768,6 +3768,49 @@ static int untouched_214B(void) {
     return 1;
 }
 
+/* 336B TerminalFunction: a function ndmonlib does not carry out stops the program by name.
+ * Function 0 (set own terminal), array size 1, is what ADA's run-time calls in TEXT_IO's
+ * start-up; ndmonlib answered it 174B, which nothing measured, and ADA raised PROGRAM_ERROR
+ * (nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 4). */
+static int32_t last_w1_336B;
+static void mock_set_error_code_336B(void* cpu, int32_t code) { (void)cpu; last_w1_336B = code; }
+static MonResult call_336B(MonContext* ctx, uint32_t func, uint32_t size, uint32_t dev) {
+    init_ctx(ctx);
+    ctx->set_error_code = mock_set_error_code_336B;
+    last_w1_336B = -1;
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x300, func);
+    mock_write_word(NULL, 0x304, size);
+    mock_write_word(NULL, 0x310, dev);           /* array word 0 */
+    ctx->arg_count = 3;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x310;
+    ctx->mon_number = 0336u;
+    return mon_dispatch(ctx);
+}
+/* 336B functions 0 and 1 as SINTRAN III answered (nd-lang probe G336, lane 2,
+ * docs/measurements/moncall-237b-214b-2026-12-01.md section 4): function 0 with device 1 or 0
+ * and function 1, array size 1: normal, array unchanged; size 0: 354B; device 777B: 240B.
+ * Every other function, and any case not measured, stops by name. */
+static void test_iomty_336B_unknown_function_stops(void) {
+    MonContext ctx;
+    printf("== 336B functions 0 and 1; others stop by name ==\n");
+    check(call_336B(&ctx, 0, 1, 1) == MON_SUCCESS && !ctx.error_flag &&
+          mock_read_word(NULL, 0x310) == 1u && last_w1_336B == 0,
+          "336B function 0, device 1: normal, W1 0 (G336 case 1: function value 0)");
+    check(call_336B(&ctx, 1, 1, 0) == MON_SUCCESS && !ctx.error_flag, "336B function 1: normal (G336 case 2)");
+    check(call_336B(&ctx, 0, 1, 0) == MON_SUCCESS && !ctx.error_flag, "336B function 0, device 0: normal (G336 case 3)");
+    check(call_336B(&ctx, 0, 0, 1) == MON_ERROR && !ctx.halt_requested && ctx.error_code == 0354,
+          "336B function 0, size 0: 354B (G336 case 5)");
+    check(call_336B(&ctx, 0, 1, 0777) == MON_ERROR && !ctx.halt_requested && ctx.error_code == 0240,
+          "336B function 0, device 777B: 240B (G336 case 6)");
+    check(call_336B(&ctx, 0, 1, 5) == MON_ERROR && ctx.halt_requested,
+          "336B function 0, device 5 (not measured): stopped by name");
+    check(call_336B(&ctx, 4, 1, 1) == MON_ERROR && ctx.halt_requested,
+          "336B function 4: stopped by name, no made-up error code");
+}
+
 /* 214B GetUserName as SINTRAN III answered (nd-lang probes G2A to G2J, lane 2): the name,
  * an apostrophe and zero bytes to 16; 250B for a slot no user holds, 26B for a directory
  * index no user has; five arguments (21B) and a name of 16 characters stop by name. A
@@ -4209,6 +4252,7 @@ int main(void) {
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();
     test_guioi_217B();
+    test_iomty_336B_unknown_function_stops();
     test_gusna_214B();
 
     teardown();
