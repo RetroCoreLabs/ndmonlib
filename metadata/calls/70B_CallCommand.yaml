@@ -227,14 +227,18 @@ calling:
         evidence: 'nd-lang tests/moncall/golden/nd100/M70.out, lane 2, 2026-11-30'
       - what: 'Cases 06 to 12: CR-FIL made the file; WH, CRE and C-F: an empty line and AMBIGUOUS COMMAND; CREATE-FILES, CRE-FI-X and XYZZY: "NAME" and NO SUCH FILE NAME (taken as a program name); every case came back at P+1'
         evidence: 'nd-lang tests/moncall/golden/nd100/M70.out, lane 2, 2026-11-30 (nd-lang docs/measurements/sintran-commands-2026-11-30.md)'
+      - what: 'ZZNOSUCHX: "ZZNOSUCHX" CR LF NO SUCH FILE NAME CR LF, P+1, A 26B; WHO-IS-ON: the user list, P+1, A 34B; PMONPV A1,B2  -X: PMONPV ran and read " A1,B2  -X" CR from device 0 (the space after the name and both inner spaces kept, even parity), and the caller did not come back'
+        evidence: 'nd-lang tools/image/nd100-probes/MONPU.MAC and MONPV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)'
     available: true
     params:
       - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, page: 99, example: mac, note: 'LDA (CMND'}}
     result: []
     return:
-      form: none
-      source: {doc: manual, page: 99, example: mac, note: 'nothing after MON 70 in the example; whether the call skips is not known'}
+      form: no_skip
+      source: {doc: measured, example: mac, note: 'every case came back at P+1 (M70, MONPU); A afterwards held 26B for a name of no program and 34B after WHO-IS-ON, meaning not known, so A is left as loaded'}
   nd500:
+    available: false
+    note: 'The ND-500 entry is the hand-written mon_70B_CallCommand (command runner, 174B for a name that is no command); the ND-100 work part follows the ND-100 measurements (mon_command_line_nd100).'
     measured:
       - what: 'CREATE-FILE M70-A:DATA,0 (a hyphen in the name) made the file; again: FILE ALREADY EXISTS; page count X: NOT DECIMAL NUMBER; all with the normal return; the same command without the closing apostrophe also gave the normal return; XYZZY-QUUX 1: 174B'
         evidence: 'nd-lang tests/moncall/golden/nd500/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
@@ -242,7 +246,6 @@ calling:
         evidence: 'nd-lang tests/moncall/golden/nd500/M70.out, lane 2, 2026-11-30'
       - what: 'Cases 06 to 12: CR-FIL and CRE made the file (normal return); WH, CREATE-FILES, CRE-FI-X, XYZZY and C-F: 174B, nothing printed'
         evidence: 'nd-lang tests/moncall/golden/nd500/M70.out, lane 2, 2026-11-30 (nd-lang docs/measurements/sintran-commands-2026-11-30.md)'
-    available: true
     min_args: 1
     params:
       - {name: Command, index: 0, pass: address, kind: descriptor, bytes: 80, inferred: true,

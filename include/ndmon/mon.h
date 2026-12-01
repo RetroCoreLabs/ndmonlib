@@ -206,6 +206,19 @@ typedef int (*MonCallCommandFn)(void* cpu, void* machine, const char* command,
                                 char* why, size_t why_max);
 void mon_set_call_command(MonCallCommandFn fn);
 
+/* =========================================================================
+ * PROGRAM START FROM AN ND-100 PROGRAM (MON 70B and 317B, ND-100 form)
+ *
+ * The frontend's starter: `name` is the first word of the line (upper case), `args` the rest of
+ * the line from the space after the name, as the started program reads it from device 0.
+ * Returns 0 when it will start that program once the caller has ended, 1 when no program has
+ * that name and none starts with it, any other value when it cannot tell or cannot start it
+ * (the caller then stops by name). The front end must start it with the loader it uses for its
+ * own run command.
+ * ========================================================================= */
+typedef int (*MonStartProgramFn)(const char* name, const char* args);
+void mon_set_start_program(MonStartProgramFn fn);
+
 /**
  * Write a string to parameter address.
  *

@@ -4,6 +4,7 @@
  * measured (nd-lang docs/measurements/moncalls-m10-2026-11-30.md, probes MC41 to MC44).
  */
 
+#include "ndmon/mon.h"
 #include "ndmon/mon_command.h"
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_path.h"
@@ -490,6 +491,85 @@ static const char* line_name(const char* line, size_t* len, const char** rest) {
     return verb;
 }
 
+static MonStartProgramFn g_start_program = NULL;
+
+void mon_set_start_program(MonStartProgramFn fn) {
+    g_start_program = fn;
+}
+
+static void put_text(const char* s) {
+    ConsoleIO* con = mon_file_table_get_console();
+    if (!con || !con->write_char) return;
+    for (size_t i = 0; s[i]; i++) con->write_char(con->context, (unsigned char)s[i]);
+}
+
+MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_commands,
+                                 const char* call) {
+    static char reason[200]; /* halt_reason is kept as a pointer */
+    const char* command = NULL;
+    const char* rest;
+    const char* p;
+    size_t vlen, i;
+    char name[64];
+    char why[120];
+
+    p = line ? line : "";
+    while (*p == ' ') p++;
+    const char* verb = p;
+    while (*p && *p != ' ' && *p != ',') p++;
+    vlen = (size_t)(p - verb);
+    rest = p;   /* the started program's device 0 begins with the space after the name */
+    if (vlen == 0 || vlen >= sizeof name || *p == ',') {
+        snprintf(reason, sizeof reason, "%s from an ND-100 program: '%.60s' (an empty name, a "
+                 "name this long or a comma after it) was not measured", call, line ? line : "");
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    for (i = 0; i < vlen; i++) {
+        char c = verb[i];
+        name[i] = (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;
+    }
+    name[vlen] = '\0';
+
+    const int r = mon_command_find(0, verb, vlen, &command);
+    if (r == 0) {
+        why[0] = '\0';
+        (void)allow_commands; /* no command is carried out from an ND-100 program yet */
+        snprintf(reason, sizeof reason, "%s from an ND-100 program: the command %s is not one "
+                 "ndmonlib carries out here%s%.60s", call, command, why[0] ? ": " : "", why);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    if (r == MON_COMMAND_AMBIGUOUS) {
+        snprintf(reason, sizeof reason, "%s from an ND-100 program: '%s' fits more than one "
+                 "command (SINTRAN III printed AMBIGUOUS COMMAND; the bytes were not kept)", call, name);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    const int s = g_start_program ? g_start_program(name, rest) : -1;
+    if (s == 0) {
+        /* the caller ends as at its own end (MON 0B: its files closed); that the files are
+         * closed as at MON 0B is an inference, it was not measured */
+        mon_file_table_close_all_for_exit(ctx);
+        mon_request_halt(ctx, "a program started another program; the caller ends, as under SINTRAN III");
+        ctx->program_ended = 1;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (s == 1) {
+        put_text("\"");
+        put_text(name);
+        put_text("\"\r\nNO SUCH FILE NAME\r\n");
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    snprintf(reason, sizeof reason, "%s from an ND-100 program: '%s' %s", call, name,
+             g_start_program ? "may name a program the frontend cannot start (a shortened name?)"
+                             : "names no command, and this frontend starts no programs");
+    mon_request_halt(ctx, reason);
+    return MON_ERROR;
+}
+
 int mon_command_match(const char* line, const char** command) {
     size_t vlen;
     const char* verb = line_name(line, &vlen, NULL);
@@ -523,6 +603,63 @@ int mon_command_run(const char* line, char* why, size_t why_max) {
     return MON_COMMAND_NOT_SUPPORTED;
 }
 
+/* One answer of TERMINAL-MODE (len characters, spaces at both ends removed by the caller):
+ * 0 when it asks for what ndmonlib's terminal already does, else MON_COMMAND_NOT_SUPPORTED. */
+static int terminal_mode_answer(const char* question, const char* a, size_t len, char* why,
+                                size_t why_max) {
+    /* Empty: no change ("Other answers will give no change in the mode", ND-60.050.06 3.3.12,
+     * and the empty fields of the lines below). N or NO: no conversion to capital letters, no
+     * dummy characters after CR, no stop on a full page. ndmonlib's terminal does none of the
+     * three, so there is nothing to change. A YES would ask for something ndmonlib does not
+     * do; what SINTRAN III does with other text was not measured. */
+    if (len == 0) return 0;
+    if ((len == 1 && a[0] == 'N') || (len == 2 && a[0] == 'N' && a[1] == 'O')) return 0;
+    if (why && why_max) snprintf(why, why_max, "TERMINAL-MODE: the answer '%.*s' to %s was not "
+                                 "measured (only an empty answer and N)",
+                                 (int)(len > 20 ? 20 : len), a, question);
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
+int mon_command_terminal_mode(const char* params, char* why, size_t why_max) {
+    static const char* const questions[3] = {"CAPITAL LETTERS?", "DELAY AFTER CR?",
+                                             "STOP ON FULL PAGE?"};
+    const char* p = params ? params : "";
+    size_t field = 0;
+
+    /* With no answers on the line SINTRAN III asks the three questions on the terminal (at
+     * the @ prompt: CAPITAL LETTERS?, DELAY AFTER CR?, STOP ON FULL PAGE?, in that order);
+     * from a program that was not measured. */
+    if (*p == '\0') return not_measured(why, why_max, "TERMINAL-MODE with no answers (SINTRAN "
+                                        "III then asks on the terminal) was not measured from a "
+                                        "program");
+    /* The comma after the command name separates it from the first answer. That a space does
+     * the same (TERMINAL-MODE N,N,N) is inference from the other commands; not measured. */
+    if (*p == ',') p++;
+    for (;;) {
+        const char* start;
+        const char* end;
+        while (*p == ' ') p++;
+        start = p;
+        while (*p && *p != ',') p++;
+        end = p;
+        while (end > start && end[-1] == ' ') end--;
+        if (field < 3) {
+            int r = terminal_mode_answer(questions[field], start, (size_t)(end - start), why,
+                                         why_max);
+            if (r != 0) return r;
+        } else if (end != start) {
+            /* More than three fields: SINTRAN III said nothing to TERMINAL-MODE,,,,,,, at the @
+             * prompt; text in a fourth field was not measured. */
+            return not_measured(why, why_max, "TERMINAL-MODE with text after the third answer "
+                                              "was not measured");
+        }
+        field++;
+        if (*p != ',') break;
+        p++;
+    }
+    return MON_COMMAND_DONE;
+}
+
 int mon_command_execute_317(const char* line, char* dom_path, size_t dom_path_max,
                             const char** args, char* why, size_t why_max) {
     const char* p;
@@ -541,8 +678,12 @@ int mon_command_execute_317(const char* line, char* dom_path, size_t dom_path_ma
     if (vlen == 0) return not_measured(why, why_max, "an empty command line was not measured");
     r = mon_command_find(0, verb, vlen, &command);
     if (r == 0) {
+        /* TERMINAL-MODE,,N,N,, (the line LED-FORTRAN-A01 gives) printed nothing and came back
+         * with the normal return; the caller went on (nd-lang probe G31T, lane 2,
+         * docs/measurements/moncall-317b-terminal-mode-2026-12-01.md). */
+        if (strcmp(command, "TERMINAL-MODE") == 0) return mon_command_terminal_mode(p, why, why_max);
         /* WHO-IS-ON was carried out with its output and the normal return (probe Q31B);
-         * ndmonlib carries out no command through 317B. */
+         * ndmonlib carries out no other command through 317B. */
         if (why && why_max) snprintf(why, why_max, "the command %s is not one ndmonlib carries "
                                      "out through 317B", command);
         return MON_COMMAND_NOT_SUPPORTED;

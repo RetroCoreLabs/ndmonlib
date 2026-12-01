@@ -11,6 +11,7 @@
 #define NDMON_MON_COMMAND_H
 
 #include <stddef.h>
+#include "mon_types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -103,6 +104,24 @@ int mon_command_match(const char* line, const char** command);
  *     an empty line): MON_COMMAND_NOT_SUPPORTED with why set. */
 int mon_command_execute_317(const char* line, char* dom_path, size_t dom_path_max,
                             const char** args, char* why, size_t why_max);
+
+/* One 70B or 317B line from an ND-100 program, as SINTRAN III VSX/500 L answered it (lane 2,
+ * nd-lang probes MONPU, NQA to NQD, and tests/moncall M70 on the ND-100):
+ *   - the first word is a SINTRAN III command: carried out by the frontend's command runner
+ *     (mon_set_call_command, 70B only; CREATE-FILE and DELETE-FILE were measured from the
+ *     ND-100), else the program stops by name (WHO-IS-ON printed the user list on lane 2);
+ *   - a name that fits several commands: stops by name (SINTRAN printed AMBIGUOUS COMMAND;
+ *     the exact bytes were not kept);
+ *   - else a program name: the frontend's starter (mon_set_start_program) starts it once the
+ *     caller has ended, with the rest of the line as its device 0 (MONPU 03: PMONPV got
+ *     " A1,B2  -X" CR, the two spaces kept), and the caller does not come back (MONPU 03,
+ *     NQB, NQD); when no program has that name: "NAME" and NO SUCH FILE NAME, CR LF after
+ *     each, and the normal return (MONPU 01, NQA, M70 cases 04 and 10 to 12).
+ * Every return was at P+1. A afterwards held 26B (no such name) and 34B (WHO-IS-ON) on lane 2;
+ * what those are is not known, so A is left as loaded. Returns MON_SUCCESS (the caller goes
+ * on, or has ended with ctx->program_ended set) or MON_ERROR (stopped by name). */
+MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_commands,
+                                 const char* call);
 
 /* What 70B did with a command. */
 enum {

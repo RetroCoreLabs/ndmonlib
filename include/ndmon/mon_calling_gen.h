@@ -1174,6 +1174,50 @@ static inline MonResult mon_nd500_64B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 70B CallCommand (metadata/calls/70B_CallCommand.yaml) ---------------------------------------------- */
+typedef struct MonArgs_70B {
+    uint8_t  Command[80];
+    uint32_t Command_len;
+} MonArgs_70B;
+MonResult mon_work_70B_CallCommand(MonContext *ctx, MonArgs_70B *a);
+
+static inline int mon_fetch_nd100_70B(MonNd100 *c, MonArgs_70B *a)
+{
+    {   /* Command: bytes from the word address in A, left byte first; at most 80;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->a;
+        uint32_t i = 0;
+        while (i < 80u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->Command[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->Command_len = i;
+    }
+    return 0;
+}
+static inline void mon_return_nd100_70B(MonContext *ctx, MonNd100 *c, const MonArgs_70B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_70B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_70B a;
+    a.Command_len = 0;
+    const int e = mon_fetch_nd100_70B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_70B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_70B_CallCommand(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_70B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 73B SetMaxBytes (metadata/calls/73B_SetMaxBytes.yaml) ---------------------------------------------- */
 typedef struct MonArgs_73B {
     uint32_t FileNumber;

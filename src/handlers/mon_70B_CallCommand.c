@@ -27,6 +27,7 @@
 #include "mon_errors.h"
 #include "mon_log.h"
 #include "ndmon/mon_command.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 
 static MonCallCommandFn g_call_cmd = NULL;
@@ -84,8 +85,8 @@ MonResult mon_70B_CallCommand(MonContext* ctx) {
         /* An ND-500 program, a name that fits none, or more than one, of the commands an
          * ND-500 program may give: SINTRAN III gave the error return 174B and printed
          * nothing (nd-lang tests/moncall M70 cases 05, 06, 09 to 12, lane 2). This handler
-         * is reached from the ND-500 only; there is no ND-100 calling form of 70B yet, and
-         * the ND-100 answers otherwise (include/ndmon/mon_command.h). */
+         * is reached from the ND-500 only; the ND-100 answers otherwise
+         * (mon_work_70B_CallCommand below, mon_command_line_nd100). */
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B */
         return MON_ERROR;
     }
@@ -100,4 +101,24 @@ MonResult mon_70B_CallCommand(MonContext* ctx) {
     mon_command_record(command, match, matched, MON_COMMAND_ACT_DONE, NULL);
     mon_set_success(ctx);
     return MON_SUCCESS;
+}
+
+/* The ND-100 work part (the generated entry mon_nd100_70B: A the address of the text, back at
+ * P+1). The text ends at the apostrophe, as in the manual example (ND-860228.2 EN p99); a text
+ * with no apostrophe in its 80 bytes was not measured and stops by name. The line is then
+ * answered as SINTRAN III answered it from an ND-100 program (mon_command_line_nd100). */
+MonResult mon_work_70B_CallCommand(MonContext* ctx, MonArgs_70B* a) {
+    char line[sizeof a->Command + 1u];
+    uint32_t n = 0;
+    while (n < a->Command_len && n < sizeof a->Command && (a->Command[n] & 0177u) != 047u) {
+        line[n] = (char)(a->Command[n] & 0177u);   /* parity bit off, as SINTRAN reads text */
+        n++;
+    }
+    if (n >= a->Command_len || n >= sizeof a->Command) {
+        mon_request_halt(ctx, "CallCommand (70B) from an ND-100 program: no apostrophe in the "
+                              "first 80 bytes of the text; not measured");
+        return MON_ERROR;
+    }
+    line[n] = 0;
+    return mon_command_line_nd100(ctx, line, 1, "CallCommand (70B)");
 }

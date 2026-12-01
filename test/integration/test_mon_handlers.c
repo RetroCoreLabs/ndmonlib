@@ -1160,6 +1160,15 @@ static MonResult call_m23_221(MonContext* ctx, const char* name, uint32_t start,
 static uint16_t m50_mem[4096];
 static uint16_t m50_read(void* cpu, uint16_t a) { (void)cpu; return m50_mem[a & 07777u]; }
 static void m50_write(void* cpu, uint16_t a, uint16_t v) { (void)cpu; m50_mem[a & 07777u] = v; }
+/* the starter the 70B ND-100 test registers (mon_set_start_program) */
+static int m70_answer;
+static char m70_name[64], m70_args[96];
+static int m70_start(const char* name, const char* args) {
+    snprintf(m70_name, sizeof m70_name, "%s", name);
+    snprintf(m70_args, sizeof m70_args, "%s", args);
+    return m70_answer;
+}
+
 static void m50_text(uint16_t at, const char* s) {   /* MAC text: two bytes a word, left first */
     size_t n = strlen(s);
     for (size_t i = 0; i < n; i += 2)
@@ -1475,6 +1484,7 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0 && m50_mem[04000] == 0 && m50_mem[04007] == 0,
               "ND-100 117B starting after the end inside the last page: A 0, the page's bytes (MONPT 04)");
 
+
         /* 41B from an ND-100 program (nd-lang probe MONPQ): T the file, A the buffer; the open
          * file's object entry, 40B words: the used bit, the name, DATA, the page count 1 and the
          * byte count - 1 (here 3000B bytes: 2777B) */
@@ -1499,6 +1509,32 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.a == 0132,
               "ND-100 41B file 121B, not open: 132B (MONPQ 04)");
         mon_file_close(fr);
+
+        /* 70B from an ND-100 program (nd-lang probe MONPU on lane 2): A the text ending in an
+         * apostrophe; back at P+1. A program name is started with the rest of the line (the
+         * space after the name kept) and the caller ends; no such program: the normal return;
+         * a command (WHO-IS-ON) is not carried out here and stops by name. */
+        mon_set_start_program(m70_start);
+        m70_answer = 0;
+        m50_text(03200, "PMONPV A1,B2  -X'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && ctx.program_ended &&
+                  strcmp(m70_name, "PMONPV") == 0 && strcmp(m70_args, " A1,B2  -X") == 0,
+              "ND-100 70B with a program name starts it with the rest of the line, the caller ends (MONPU 03)");
+        m70_answer = 1;
+        m50_text(03200, "ZZNOSUCHX'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && !ctx.program_ended &&
+                  !ctx.halt_requested && c.a == 03200,
+              "ND-100 70B with no such program: the normal return, A as loaded (MONPU 01)");
+        m50_text(03200, "WHO-IS-ON'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+              "ND-100 70B WHO-IS-ON stops by name (not carried out here)");
+        mon_set_start_program(NULL);
     }
 
     /* 74B and 75B from an ND-100 program (nd-lang probe MONPS on lane 2): T the file, the pointer
