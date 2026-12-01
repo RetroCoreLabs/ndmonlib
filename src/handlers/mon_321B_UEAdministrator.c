@@ -13,8 +13,10 @@
  *
  *   - Reads a sub-function SELECTOR from param[12] and range-checks it to
  *     [1..8] (065461-065467: SAT 1 / SKP IF DA GRE ST ... SAT 10 /
- *     SKP IF DT LST SA). Out of range -> stores error code 124B into the
- *     selector slot and returns via the non-skip (error) path (065470-065472).
+ *     SKP IF DT LST SA). Out of range -> A := 201B (065470 LDA 124 is
+ *     P-relative: the word at 065614B, 000201B) and the non-skip (error) return.
+ *     From an ND-500 program SINTRAN III gave ERRCODE -2 and left the function
+ *     word alone (nd-lang probe G321F, lane 2); see the code below.
  *   - Takes a reservation/critical-section lock via CCBRS (065507 JPL I 111 ->
  *     030130B) - IOF/ION bracket, MST PID, MIN - purely to serialise access.
  *   - Reads a per-user record (stride 074B = 60 words) from a resident table
@@ -45,8 +47,9 @@
  *
  * EMULATION CONTRACT (byte-proven parts marked):
  *   - selector in [1..8] -> SUCCESS, K flag CLEAR.            [byte-proven]
- *   - selector out of range -> error 124B written into the
- *     selector slot (arg[0]), K flag SET.                    [byte-proven]
+ *   - selector out of range -> measured on lane 2: the error return with
+ *     ERRCODE -2, arg[0] not written. -2 is not understood, so the handler
+ *     stops by name (BUGS.md M33).                           [measured]
  *   - w1 on success: the ND-100 worker leaves A = the param-block base and
  *     conveys its real result via the skip-return, not via A. The linker's
  *     wrapper pre-zeroes its result slot, so we return w1 = 0 ("no error").
@@ -82,17 +85,15 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
     mon_log(MON_LOG_DEBUG, MON_ID_321B ": IN: selector=%u (args=%u)",
             selector, ctx->arg_count);
 
-    /* Range-check [1..8], exactly as the worker does at 065461-065467. */
+    /* A function outside 1 to 8 from an ND-500 program, measured on SINTRAN III VSX/500 L
+     * (nd-lang probe G321F on lane 2, functions 9, 0 and -1): the error return, ERRCODE
+     * 37777777776B (-2), and the function word left as it was. The ND-100 worker puts 201B in A
+     * for the same case (065470B LDA 124, P-relative, the word 000201B); where the ND-500's -2
+     * comes from is not known, so the call stops by name rather than give a number not
+     * understood (ndmonlib BUGS.md M33). */
     if (selector < 1 || selector > 8) {
-        mon_log(MON_LOG_WARN, MON_ID_321B
-                ": selector %u out of range [1..8] - returning error 124B",
-                selector);
-        /* The worker stores 124B into the selector slot on the error path
-         * (065470 LDA 124 / 065471 STA ,X 12). */
-        if (ctx->arg_count >= 1) {
-            mon_write_param_word(ctx, 0, MON_ERR_ILLEGAL_PARAMETER);
-        }
-        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B, K flag set */
+        mon_request_halt(ctx, "UEAdministrator (321B) from an ND-500 program with a function outside 1 to 8: "
+                              "SINTRAN III gave ERRCODE -2, which is not understood yet (BUGS.md M33)");
         return MON_ERROR;
     }
 

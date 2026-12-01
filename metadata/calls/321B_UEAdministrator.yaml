@@ -68,7 +68,10 @@ calling:
       source: {doc: carve, note: 'UEADM 065470B: 201B (the word at 065614B) into the saved A and the return at P+1; MONQH: the skip on success, A D T X unchanged'}
   nd500:
     available: false
-    note: 'The ND-500 entry is the hand-written mon_321B_UEAdministrator (the ND Linker form, three arguments; not measured).'
+    note: 'The ND-500 entry is the hand-written mon_321B_UEAdministrator (the ND Linker form, three arguments).'
+    measured:
+      - what: 'functions 9, 0 and -1 (second argument 0, third a 30B-word buffer): the error return, ERRCODE 37777777776B (-2) each time, the function word not written. The meaning of -2 is not known (ndmonlib BUGS.md M33); the handler stops by name on it.'
+        evidence: 'nd-lang tools/image/nd500-probes/G321F.PLNC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01'
 compatibility:
   nd100: true
   nd500: false

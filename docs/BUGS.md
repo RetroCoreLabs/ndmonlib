@@ -680,3 +680,13 @@ to 6 and above 9. Why SINTRAN gave error 1 is not known: the next step is the sa
 EchoStrat equal to BreakStrat, and with the strategies the ND Linker B01 uses (7 and 7, which read
 whole lines there), to see which parameter makes the error. Until then strategies 1 and 2 on the
 terminal answer differently from SINTRAN III.
+
+## M33 - 321B UEAdministrator from the ND-500 with a function outside 1 to 8: ERRCODE -2 (open)
+
+Measured on SINTRAN III VSX/500 L (nd-lang probe `tools/image/nd500-probes/G321F.PLNC`, lane 2,
+2026-12-01): `MONITOR_CALL(321B, fn, user, buffer)` with fn 9, 0 and -1 takes the error return,
+ERRCODE is 37777777776B (-2) every time, and the function word is not written. The ND-100 form of
+the same call gives 201B in A (probe MONQH, the worker's `LDA 124` at 065470B). ndmonlib gave 174B
+and wrote 174B into the function word; both were wrong. Where the -2 is made (the ND-500 monitor,
+the swapper, or the 5MPM answer path) is not found. Until it is, the handler stops by name on this
+case instead of returning a number nobody can explain.

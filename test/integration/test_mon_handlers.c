@@ -1757,6 +1757,20 @@ static void test_nd100_50B(void) {
             mon_ue_data_put(ue0);
         }
 
+        /* 321B from an ND-500 program with a function outside 1 to 8 (nd-lang probe G321F on
+         * lane 2: the error return, ERRCODE -2 not understood, the function word not written):
+         * stops by name and leaves the word alone (BUGS.md M33). */
+        {
+            MonContext x;
+            init_ctx(&x);
+            mock_write_word(NULL, 0x300, 9u);
+            mock_write_word(NULL, 0x304, 0u);
+            x.arg_count = 3; x.arg_addresses[0] = 0x300; x.arg_addresses[1] = 0x304; x.arg_addresses[2] = 0x400;
+            x.mon_number = 0321;
+            check(mon_dispatch(&x) == MON_ERROR && x.halt_requested && mock_read_word(NULL, 0x300) == 9u,
+                  "ND-500 321B function 9: stops by name, the function word kept (G321F)");
+        }
+
         /* 263B from an ND-100 program (nd-lang probe MONQK on lane 2): T the device, A the IOFlag,
          * D 7 and X 3 loaded; the skip with T the type and A:D the attributes, or P+1 with the
          * code in A and D T X kept */
