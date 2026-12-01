@@ -279,6 +279,28 @@ bool mon_is_break_char(uint32_t device_no, uint8_t ch) {
  * Echo Character Testing
  * ============================================================ */
 
+/* The seven echo tables SINTRAN III VSX/500 L has built in, ECH0 to ECH6, eight 16-bit words
+ * each, as carved from segment 044-S3IDPIT (NDInsight tools/sintran-segment-carver/versions/
+ * L-VSX-500/segments, load address 4000B): ECH0 at 006510B, one table every 10B words; the table
+ * of their addresses ECHTB at 006610B holds 006510B .. 006570B (symbols from L07 SYMBOL-1-LIST).
+ * Character c is bit 15 - (c mod 16) of word c / 16, with bit 7 of c cleared, and a set bit
+ * means NO echo (NPL XC-P2-1 GETBIT and TECHO: "IF A<0 THEN % NO ECHO"). */
+static const uint16_t sintran_echo_tables[7][8] = {
+    {0000000, 0000000, 0000000, 0000000, 0000000, 0000000, 0000000, 0000001}, /* ECH0 */
+    {0177377, 0177777, 0000000, 0000000, 0000000, 0000000, 0000000, 0000001}, /* ECH1 */
+    {0177333, 0177777, 0000000, 0000000, 0000000, 0000000, 0000000, 0000001}, /* ECH2 */
+    {0177777, 0177777, 0177777, 0100077, 0177777, 0177777, 0177777, 0177777}, /* ECH3 */
+    {0177777, 0177777, 0077777, 0177777, 0100000, 0000037, 0100000, 0000037}, /* ECH4 */
+    {0177777, 0177777, 0000000, 0000000, 0000000, 0000000, 0000000, 0000003}, /* ECH5 */
+    {0177377, 0177777, 0077777, 0177777, 0100000, 0000037, 0177777, 0177777}, /* ECH6 */
+};
+
+static bool sintran_echo_table_says_echo(int32_t strategy, uint8_t ch) {
+    uint8_t c = (uint8_t)(ch & 0177u);
+    uint16_t w = sintran_echo_tables[strategy][c >> 4];
+    return (w & (uint16_t)(0x8000u >> (c & 017u))) == 0u;
+}
+
 bool mon_should_echo_char(uint32_t device_no, uint8_t ch) {
     TerminalState* state = (device_no < MAX_TERMINAL_DEVICES)
                             ? &terminal_states[device_no]
@@ -306,24 +328,15 @@ bool mon_should_echo_char(uint32_t device_no, uint8_t ch) {
             return false;
 
         case ECHO_STRAT_ALL:
-            /* Echo all characters */
-            return true;
-
         case ECHO_STRAT_NO_CONTROL:
-            /* Echo except control characters */
-            return ch >= 32 && ch < 127;
-
         case ECHO_STRAT_MAC:
-            /* MAC echo - echo printable and some control chars */
-            return (ch >= 32 && ch < 127) ||
-                   ch == BREAK_CHAR_CR || ch == BREAK_CHAR_LF;
-
         case ECHO_STRAT_SYSTEM_3:
         case ECHO_STRAT_SYSTEM_4:
         case ECHO_STRAT_SYSTEM_5:
         case ECHO_STRAT_SYSTEM_6:
-            /* System tables - PLACEHOLDER: use "echo all except control" */
-            return ch >= 32 && ch < 127;
+            /* Strategies 0 to 6 select SINTRAN's built-in tables ECH0 to ECH6 (ECHTB(A), NPL
+             * MP-P2-N500: "USE ONE OF THE ... SYSTEM INCLUDED ECHO TABLES"). */
+            return sintran_echo_table_says_echo(strategy, ch);
 
         case ECHO_STRAT_USER:
         case ECHO_STRAT_LAST_USER:

@@ -470,6 +470,29 @@ static void test_3B(void)
           "ND-500 3B strategy 8: 174B");
     mock_write_word(NULL, 0x304, 0u);
     check(run_nd500(&ctx) == MON_SUCCESS && mon_get_echo_strategy(1) == 0, "ND-500 3B strategy 0: normal return");
+
+    /* Strategies 0 to 6 are SINTRAN's tables ECH0 to ECH6 (044-S3IDPIT 006510B..006570B): a
+     * set bit, bit 15 - (c mod 16) of word c / 16, means no echo. */
+    mon_set_echo_strategy(1, 0, NULL);
+    check(mon_should_echo_char(1, 'A') && mon_should_echo_char(1, 1) && !mon_should_echo_char(1, 0177),
+          "echo table ECH0: everything but DEL (word 7 is 000001B)");
+    mon_set_echo_strategy(1, 1, NULL);
+    check(mon_should_echo_char(1, 'a') && mon_should_echo_char(1, 7) && !mon_should_echo_char(1, 1)
+              && !mon_should_echo_char(1, 015) && !mon_should_echo_char(1, 0177),
+          "echo table ECH1 (word 0 177377B): printables and BEL, no other control character, no DEL");
+    mon_set_echo_strategy(1, 2, NULL);
+    check(mon_should_echo_char(1, 015) && mon_should_echo_char(1, 012) && mon_should_echo_char(1, 7)
+              && !mon_should_echo_char(1, 033) && mon_should_echo_char(1, 'Z'),
+          "echo table ECH2 (word 0 177333B): printables, BEL, LF and CR");
+    mon_set_echo_strategy(1, 3, NULL);
+    check(mon_should_echo_char(1, '1') && mon_should_echo_char(1, '9') && !mon_should_echo_char(1, '0')
+              && !mon_should_echo_char(1, ':') && !mon_should_echo_char(1, 'A'),
+          "echo table ECH3 (word 3 100077B): only the digits 1 to 9");
+    mon_set_echo_strategy(1, 5, NULL);
+    check(mon_should_echo_char(1, ' ') && mon_should_echo_char(1, 'z') && !mon_should_echo_char(1, 0176)
+              && !mon_should_echo_char(1, 015),
+          "echo table ECH5 (word 7 000003B): printables but ~ and DEL");
+    mon_set_echo_strategy(1, 0, NULL);
 }
 
 /* ---- an input console: the bytes of in_text, then nothing (not the end: a wait) ---------- */
