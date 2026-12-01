@@ -57,6 +57,24 @@ add_executable(test_user_file
 target_link_libraries(test_user_file PRIVATE mon)
 add_test(NAME user_file COMMAND test_user_file)
 
+# Even parity in bit 7 (src/support/mon_parity.c): bytes, files, copy-in and copy-out
+add_executable(test_parity
+    unit/test_parity.c
+)
+target_link_libraries(test_parity PRIVATE mon)
+add_test(NAME parity COMMAND test_parity)
+
+# The ndparity program itself: usage error, then add / check / strip / copy-in / copy-out on
+# real files (test/ndparity_cli.cmake)
+if(TARGET ndparity)
+    add_test(NAME ndparity_usage COMMAND ndparity)
+    set_tests_properties(ndparity_usage PROPERTIES WILL_FAIL TRUE)
+    add_test(NAME ndparity_cli
+             COMMAND ${CMAKE_COMMAND} -DNDPARITY=$<TARGET_FILE:ndparity>
+                     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/ndparity_cli
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/ndparity_cli.cmake)
+endif()
+
 # Integration tests
 add_executable(test_mon_handlers
     integration/test_mon_handlers.c

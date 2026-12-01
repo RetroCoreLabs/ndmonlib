@@ -196,6 +196,7 @@ ctest -R dispatcher -V        # One test, with its PASS/FAIL lines
 |----------|---------|
 | [docs/CARVING.md](docs/CARVING.md) | How to identify and implement missing MON calls |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | Step-by-step integration guide |
+| [docs/parity.md](docs/parity.md) | Text parity: the ndparity program and the SHELL-PARITY shell command (add, strip, check, copy in and out of a SINTRAN folder) |
 | [docs/mon-implementation-status.md](docs/mon-implementation-status.md) | Auto-generated: implemented-vs-stub audit (validated/in-progress/stub counts, mismatches) |
 
 ## Tools
@@ -215,6 +216,16 @@ python3 tools/generate_mon_status.py --check
 NDINSIGHT_DIR=<NDInsight repo root> python3 tools/generate_mon_status.py --extract-groups
 # Re-read the function groups from the SINTRAN III Monitor Calls manual
 # (Developer/MON/Monitor Calls.md in the NDInsight repo)
+```
+
+### ndparity
+
+```bash
+build/bin/ndparity check hello.plnc
+build/bin/ndparity --root ~/sintran copy-in hello.plnc "(TEST)HELLO:SYMB"
+build/bin/ndparity --root ~/sintran copy-out "(TEST)HELLO:LIST" hello.lst
+# Adds or strips SINTRAN's even parity in bit 7; the same code is the SHELL-PARITY
+# command of the nd100x and nd500x shells. See docs/parity.md
 ```
 
 ## Integration Examples

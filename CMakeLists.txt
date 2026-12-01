@@ -30,6 +30,7 @@ add_library(mon STATIC
     src/support/mon_command.c
     src/support/mon_error_text.c
     src/support/mon_terminal_types.c
+    src/support/mon_parity.c
     ${MON_HANDLER_SOURCES}
 )
 
@@ -82,6 +83,18 @@ else()
 endif()
 option(NDMONLIB_BUILD_TESTS "Build the ndmonlib test programs"
        ${NDMONLIB_BUILD_TESTS_DEFAULT})
+
+# ndparity: the PC program that adds or strips SINTRAN's even parity in bit 7, checks a file,
+# and copies files into and out of a SINTRAN user folder (tools/ndparity/ndparity.c). It is
+# built from the same code (src/support/mon_parity.c) as the SHELL-PARITY command of the
+# nd100x and nd500x shells. Built when ndmonlib is the top-level project, like the tests.
+option(NDMONLIB_BUILD_TOOLS "Build the ndparity program" ${NDMONLIB_BUILD_TESTS_DEFAULT})
+if(NDMONLIB_BUILD_TOOLS)
+    add_executable(ndparity tools/ndparity/ndparity.c)
+    target_link_libraries(ndparity PRIVATE mon)
+    target_compile_options(ndparity PRIVATE -Wall -Wextra)
+    install(TARGETS ndparity RUNTIME DESTINATION bin)
+endif()
 
 if(NDMONLIB_BUILD_TESTS)
     enable_testing()
