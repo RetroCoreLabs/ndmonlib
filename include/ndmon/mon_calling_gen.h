@@ -2140,6 +2140,52 @@ static inline MonResult mon_nd500_262B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 263B GetDeviceType (metadata/calls/263B_GetDeviceType.yaml) ------------------------------------------- */
+typedef struct MonArgs_263B {
+    uint32_t DeviceNo;
+    uint32_t IOFlag;
+    uint32_t DevType;
+    uint32_t DevAttr;
+} MonArgs_263B;
+MonResult mon_work_263B_GetDeviceType(MonContext *ctx, MonArgs_263B *a);
+
+static inline int mon_fetch_nd100_263B(MonNd100 *c, MonArgs_263B *a)
+{
+    a->DeviceNo = c->t;
+    a->IOFlag = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_263B(MonContext *ctx, MonNd100 *c, const MonArgs_263B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->t = (uint16_t)a->DevType;  /* DevType */
+        c->a = (uint16_t)(a->DevAttr >> 16);  /* DevAttr, high half */
+        c->d = (uint16_t)a->DevAttr;          /* DevAttr, low half */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_263B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_263B a;
+    a.DeviceNo = 0;
+    a.IOFlag = 0;
+    a.DevType = 0;
+    a.DevAttr = 0;
+    const int e = mon_fetch_nd100_263B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_263B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_263B_GetDeviceType(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_263B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 312B CheckMonCall (metadata/calls/312B_CheckMonCall.yaml) -------------------------------------------- */
 typedef struct MonArgs_312B {
     uint32_t MonCallNumber;

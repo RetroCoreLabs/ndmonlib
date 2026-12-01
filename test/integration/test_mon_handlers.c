@@ -1757,6 +1757,35 @@ static void test_nd100_50B(void) {
             mon_ue_data_put(ue0);
         }
 
+        /* 263B from an ND-100 program (nd-lang probe MONQK on lane 2): T the device, A the IOFlag,
+         * D 7 and X 3 loaded; the skip with T the type and A:D the attributes, or P+1 with the
+         * code in A and D T X kept */
+        {
+            static const struct { uint16_t t, a, skip, ra, rd, rt; const char *what; } g[] = {
+                {1, 0, 1, 0, 05, 1, "ND-100 263B T 1 A 0: skip, A 0 D 5B T 1 (MONQK 1)"},
+                {1, 1, 1, 0, 045, 1, "ND-100 263B T 1 A 1: skip, A 0 D 45B T 1 (MONQK 2)"},
+                {1, 2, 1, 0, 045, 1, "ND-100 263B T 1 A 2: skip, as A 1 (MONQK 5)"},
+                {0, 0, 0, 033, 7, 0, "ND-100 263B T 0: 33B in A at P+1, D and T kept (MONQK 3)"},
+                {0777, 0, 0, 033, 7, 0777, "ND-100 263B T 777B: 33B in A at P+1, D and T kept (MONQK 4)"},
+            };
+            for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.t = g[k].t; c.a = g[k].a; c.d = 7; c.x = 3;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0263;
+                mon_nd100_dispatch(&ctx, &c);
+                check(!ctx.halt_requested && c.skip == (int)g[k].skip && c.a == g[k].ra && c.d == g[k].rd &&
+                          c.t == g[k].rt && c.x == 3, g[k].what);
+            }
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.t = 1; c.a = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0263;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                  "ND-100 263B IOFlag 3: not measured, stops by name");
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.t = 5; c.a = 0; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0263;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                  "ND-100 263B device 5: not measured, stops by name");
+        }
+
         /* 221B from an ND-100 program (nd-lang tests/moncall M221 on lane 2): X the name, A D the
          * start address, T the address of the page count; made: the skip; again: 076B in A at P+1 */
         m50_text(03200, "M221N-A'");

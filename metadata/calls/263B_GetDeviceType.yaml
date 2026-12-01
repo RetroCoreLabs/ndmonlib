@@ -158,7 +158,7 @@ emulation:
     - {device: 'an open file (101B, :DATA)', ioflag: '0 and 1', sintran: 'normal return, DevType 7, DevAttr 0'}
     - {device: '0 and 777B', ioflag: 0, sintran: '033B No such logical unit, DevType and DevAttr not written'}
   not_measured:
-    - 'any other device, a file number not open, an IOFlag other than 0 and 1, the ND-100 form: ndmonlib stops by name'
+    - 'any other device, a file number not open, an IOFlag other than 0 and 1 (2 on the terminal from an ND-100 program excepted, measured as 1): ndmonlib stops by name'
   parameter_notes:
     - name: DevType
       note: 'OUT (INTEGER word). Must be written - a GDEVT that returns success without writing DevType/DevAttr is the 412B FSCNT / 144B MAGTP OUT-parameter defect class.'
@@ -166,6 +166,22 @@ emulation:
     - name: DevAttr
       note: 'OUT, one 32-bit word on the ND-500: the word after it kept 175252B under SINTRAN III (G263). The manual says "returned in the combined A and D registers" (the ND-100).'
       verified: true
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: DeviceNo, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT DEVNO'}}
+      - {name: IOFlag, loc: reg, regs: [A], kind: int16, source: {doc: manual, example: mac, note: 'LDA IOF'}}
+    result:
+      - {name: DevType, reg: T, source: {doc: measured, note: 'STT TYPE in the manual; MONQK cases 6 and 7 loaded T 100B and got 7 back'}}
+      - {name: DevAttr, regs: [A, D], source: {doc: measured, note: 'STD ATBUT in the manual: A high, D low; MONQK gave A 0 in every case'}}
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 263; STT TYPE, STD ATBUT on the normal return'}
+    measured:
+      - what: 'D 7 and X 3 loaded before each call. T 1 A 0: skip, A 0 D 5B T 1 X 3. T 1 A 1: skip, A 0 D 45B T 1. T 1 A 2: skip, A 0 D 45B T 1 (as A 1). T 0 A 0 and T 777B A 0: P+1, A 33B, D 7 and T kept. T 100B (the scratch file, open from log in) A 0 and A 1: skip, A 0 D 0 T 7. X came back 3 in every case.'
+        evidence: 'nd-lang probe tools/image/nd100-probes/MONQK.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01 (docs/measurements/nd100-compilers-shell-2026-11-30.md section 11)'
 changes:
   - date: '2026-12-01'
     field: emulation
@@ -177,3 +193,8 @@ changes:
     old: (none)
     new: "On the file number of a second TERMINAL open (130B) with IOFlag 0: type 1, DevAttr 5B, as ..."
     why: "measured on lane 2 with nd-lang probes G5TN, G5TI and G503T"
+  - date: '2026-12-01'
+    field: calling.nd100
+    old: (none; an ND-100 program stopped by name)
+    new: 'T DeviceNo, A IOFlag; skip with T DevType and A:D DevAttr, error at P+1 with the number in A'
+    why: 'PLANC-100-F00 calls 263B (T 1, A 1) after its banner; measured with nd-lang probe MONQK on lane 2'
