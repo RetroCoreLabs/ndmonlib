@@ -249,10 +249,10 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
  * after the last read; a file not open gave 132B. The ND-500 entry above is the hand-written
  * one; both read through mon_file_read_at.
  *
- * What was not measured from an ND-100 program stops the program by name rather than being
- * guessed: a wait flag other than 0, a block number below -1, a file not opened for random
- * read, nothing at the position, and a read that gets fewer words than asked (whether the
- * count word is written back then is not known). */
+ * A file not opened for random read gives 126B (probe MONRC, access 0). What was not measured
+ * from an ND-100 program stops the program by name rather than being guessed: a wait flag other
+ * than 0, a block number below -1, nothing at the position, and a read that gets fewer words
+ * than asked (whether the count word is written back then is not known). */
 MonResult mon_work_117B_ReadFromFile(MonContext* ctx, MonArgs_117B* a) {
     OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNo);
     if (!entry) return MON_ERROR;
@@ -268,7 +268,11 @@ MonResult mon_work_117B_ReadFromFile(MonContext* ctx, MonArgs_117B* a) {
     if (entry->access_mode != ACCESS_RAND_RDWR && entry->access_mode != ACCESS_RAND_READ &&
         entry->access_mode != ACCESS_RAND_RDWR_CTG && entry->access_mode != ACCESS_RAND_READ_CTG &&
         entry->access_mode != ACCESS_RAND_RDWR_RT && entry->access_mode != ACCESS_RAND_EXTEND) {
-        mon_request_halt(ctx, "ReadFromFile (117B) from an ND-100 program on a file not open for random read was not measured on SINTRAN III");
+        /* nd-lang probe MONRC on lane 2: a file opened with access 0 (sequential write), new or
+         * opened again, block 0 and block -1: P+1 with 126B in A, nothing written, the count word
+         * as it was. Other access codes that are not random read were not measured; 126B for
+         * them is the same check as the ND-500 entry above, an inference for an ND-100 program. */
+        mon_set_error(ctx, MON_ERR_NOT_OPEN_RAND_READ);  /* 126B */
         return MON_ERROR;
     }
     const uint32_t n = a->Count;   /* bytes: the fetch doubled the word count */

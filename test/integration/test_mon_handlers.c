@@ -1643,6 +1643,28 @@ static void test_nd100_50B(void) {
         c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0132,
               "ND-100 117B on 121B, not open: P+1, 132B in A (MONPK run 1, 07)");
+        /* A file opened with access 0, sequential write (nd-lang probe MONRC on lane 2, as
+         * PICASSO-COMPILER does with its work file): a new file, and the same file opened again
+         * with access 0; block 0 and block -1, 20B words: P+1, 126B in A, nothing written, the
+         * count word left as it was */
+        {
+            const uint16_t fs = (uint16_t)(nd100_open(&ctx, &c, "\"MRC-A\"'", "DATA'", 0) == MON_SUCCESS ? c.a : 0);
+            check(fs >= 0100, "ND-100 50B MRC-A, access 0");
+            static const int16_t blk_rc[] = { 0, -1 };
+            for (size_t k = 0; k < 2; k++) {
+                for (uint16_t w = 0; w < 040; w++) m50_mem[04000 + w] = 07777;
+                for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = list[i];
+                m50_mem[03010] = fs; m50_mem[03011] = 0; m50_mem[03012] = (uint16_t)blk_rc[k];
+                m50_mem[03013] = 020; m50_mem[03014] = 0;
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 03000; c.d = 03777; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+                          c.a == 0126 && c.d == 03777 && m50_mem[04000] == 07777 && m50_mem[03013] == 020,
+                      k == 0 ? "ND-100 117B on a file opened with access 0, block 0: P+1, 126B, nothing written (MONRC 01, 02)"
+                             : "ND-100 117B on a file opened with access 0, block -1: P+1, 126B (MONRC 03)");
+            }
+            mon_file_close(fs);
+        }
         /* Past the end, inside the file's last page (nd-lang probe MONPO; MONPK run 2, 04 gave 0
          * too): block 1, 1000B words of a 1000B-word file: A 0, the 400B words of the file, then
          * the page after the file's end, 0 here (on the disc it is what the page held) */

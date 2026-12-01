@@ -347,6 +347,8 @@ calling:
         evidence: "nd-lang tools/image/nd100-probes/MONPO.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
       - what: "The scratch file 100B (pointer 0 at the start): 120B block 0 53B words, then 75B gave 126B (the write moves the byte pointer); 117B block -1 10B words then gave A 0 and 0 words (after the end of the file, inside its page), and 75B 146B; block 0 10B words 1000B on; block -1 10B words 1010B on."
         evidence: "nd-lang tools/image/nd100-probes/MONPT.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
+      - what: "A file opened with access 0 (sequential write): a new file \"MRC-A\":DATA, 445B bytes written with MON 2 and left open; then closed and opened again with access 0. Block 0 count 20B words on each, then block -1 count 20B: every one P+1 with A 126B, the buffer not written, the list words (count 20B) as they were, T and X 0, D as before the call. PICASSO-COMPILER does this with its work file PICASSO-01:WORK."
+        evidence: "nd-lang tools/image/nd100-probes/MONRC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 19)"
     available: true
     list_reg: A
     params:
@@ -374,3 +376,8 @@ changes:
     old: (none)
     new: "On the file number of a second TERMINAL open (130B), 5 bytes, BlockNo -1: the error return..."
     why: "measured on lane 2 with nd-lang probes G5TN, G5TI and G503T"
+  - date: '2026-12-01'
+    field: calling (ND-100 work part)
+    old: 'A file not opened for random read stopped the program by name (not measured)'
+    new: 'P+1 with 126B in A, nothing written (nd-lang probe MONRC, access 0); other access codes that are not random read give 126B too, an inference from the ND-500 check'
+    why: 'PICASSO-COMPILER reads its work file, opened with access 0, with 117B after a COMPILE command; nd100x shell mode stopped there (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md sections 18 and 19)'
