@@ -1387,8 +1387,10 @@ static void test_nd100_50B(void) {
     mon_file_close((int)fa);
 
     /* X = 0: the name read from the terminal up to RETURN (nd-lang probe MONQY, lane 2): no
-     * prompt, each byte echoed, RETURN not echoed, lower case opens the file, ctrl-A takes back
-     * the byte before it, a space inside the name is 021B at P+1. */
+     * prompt, each byte echoed by the terminal driver, RETURN too, as a bare CR (015B, no LF:
+     * the raw console bytes of lane 2 are "PMONQY" 015B " S 000101 ..."), lower case opens the
+     * file, ctrl-A takes back the byte before it and is echoed as 001B, a space inside the name
+     * is 021B at P+1. */
     mon_terminal_state_reset();
     mon_clear_console_queue();
     mon_queue_console_input("m50n-a");
@@ -1397,14 +1399,14 @@ static void test_nd100_50B(void) {
           "ND-100 50B X = 0 with no RETURN typed yet: waits, nothing taken (MONQY)");
     mon_queue_console_input("\r");
     check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_SUCCESS && c.skip == 1 && c.a >= 0100 &&
-              mon_get_console_output_len() == 6u && memcmp(mon_get_console_output(), "m50n-a", 6) == 0,
-          "ND-100 50B X = 0, m50n-a RETURN: skip, the file number in A, echoed without RETURN (MONQY)");
+              mon_get_console_output_len() == 7u && memcmp(mon_get_console_output(), "m50n-a\r", 7) == 0,
+          "ND-100 50B X = 0, m50n-a RETURN: skip, the file number in A, echoed with RETURN as a bare CR (MONQY)");
     mon_file_close((int)c.a);
     mon_clear_console_queue();
     mon_queue_console_input("M50N-X\001A\r");
     check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_SUCCESS && c.skip == 1 && c.a >= 0100 &&
-              mon_get_console_output_len() == 8u && memcmp(mon_get_console_output(), "M50N-X\001A", 8) == 0,
-          "ND-100 50B X = 0, ctrl-A takes back X: M50N-A opened, ctrl-A echoed as 001B (MONQY)");
+              mon_get_console_output_len() == 9u && memcmp(mon_get_console_output(), "M50N-X\001A\r", 9) == 0,
+          "ND-100 50B X = 0, ctrl-A takes back X: M50N-A opened, ctrl-A echoed as 001B, RETURN as CR (MONQY)");
     mon_file_close((int)c.a);
     mon_clear_console_queue();
     mon_queue_console_input("M50N-A XYZ\r");

@@ -55,7 +55,8 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
     /* X = 0 on the ND-100: the name is read from the terminal (manual p369). Measured on SINTRAN
      * III VSX/500 L (nd-lang probe MONQY, lane 2, the program's break table breaking on every
      * character): SINTRAN prints no prompt and reads up to RETURN, whatever the break table
-     * says; each byte is echoed as typed, RETURN is not echoed; ctrl-A takes back the byte
+     * says; each byte is echoed as typed, RETURN too, as a bare CR (015B, no LF; raw console
+     * bytes of lane 2: "PMONQY" 015B " S 000101 ..."); ctrl-A takes back the byte
      * before it (echoed as the byte 001B); lower case letters open the file as upper case do;
      * "PMONQY XYZ" gave 021B (illegal character in parameter) at P+1. The name then goes the
      * way of a name from memory, with A the default type. Not measured, so stopped by name:
@@ -97,7 +98,9 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
                 mon_request_halt(ctx, "OpenFile (50B): a control byte other than RETURN and ctrl-A in a file name read from the terminal was not measured on SINTRAN III");
                 return MON_ERROR;
             }
-            /* echoed by the terminal driver when it came in (BUGS.md M36, M38) */
+            /* echoed by the terminal driver when it came in (BUGS.md M36, M38). SINTRAN's name read
+             * is STRNG (006-S3FS 041413B), each byte through SINBT -> FGET on TTNO, the terminal's
+             * ordinary input path with the terminal's own echo table (no table of its own). */
             if (n < sizeof a->FileName - 1u) a->FileName[n++] = b;
         }
         for (uint32_t i = 0; i < n; i++) {

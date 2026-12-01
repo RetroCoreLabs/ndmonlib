@@ -785,15 +785,27 @@ Still open:
 - 511B DVIO with its own strategies: its worker is not carved; the stored byte is tested with the
   call's break strategy (inference). The break bit of a byte typed before a 503B changed the
   tables is the one set when it came in (as the driver does it; not measured for 313B's count).
-- 50B X 0: see M38.
+- 50B X 0: RETURN echoed as CR, see M38 (fixed).
 
-## M38 - 50B X 0 echoes the RETURN of the file name (open, since M36)
+## M38 - 50B X 0: is the RETURN of the file name echoed? (fixed 2026-12-01: yes, the test was wrong)
 
-MONQY on lane 2: the name typed for 50B with X 0 is echoed, RETURN is not. Since M36 the echo is
-the terminal driver's, with the terminal's echo table when the byte comes in, and the default
-table echoes RETURN. Which table SINTRAN III's 50B name read uses (it may set one, as NINST does
-for 503B) is not carved. The test `ND-100 50B X = 0, m50n-a RETURN ... echoed without RETURN`
-fails on purpose until it is found.
+The test expected no echo of RETURN, from the MONQY note "RETURN is not echoed". That note was
+read off the rendered screen. The raw console bytes of lane 2 (SINTRAN III VSX/500 L on nd100x,
+nd-lang probe MONQY, nd-session session.log, 2026-12-01) are `1:PMONQY` 015B ` S 000101 ...` and,
+with ctrl-A, `1:PMONQX` 001B `Y` 015B ` S 000101 ...`: RETURN is echoed as a bare CR (no LF), so
+the result line that follows overwrites the typed name on the screen.
+
+The carve agrees (L07, 006-S3FS, load base 026000B, nd100-dis on the byte-swapped carve, names
+from FILSYS-SYMBOLS / SYMBOL-1-LIST): MCTAB[50B] = OPFIL 103034B; with X 0 (`LDX ,B 0; JXZ` at
+103072B) it calls STRNG 041413B, which reads each byte through SINBT 031000B. SINBT puts FGET
+102517B into CSTAR 004204B and starts CALLP 032201B on level 4: the file system's ordinary byte
+read on device TTNO (144031B), the same terminal driver input path as any read, with the
+terminal's own echo table. STRNG sets no echo or break table. STRNG stores an apostrophe at
+RETURN (015B) and prints nothing itself. With the default table ECH0 (echoes everything but DEL)
+the driver echoes RETURN. ndmonlib does that since M36 through the shared input buffer, so no
+code changed: the test now expects `m50n-a` 015B and `M50N-X` 001B `A` 015B. Not resolved: the
+STRNG ctrl-A branch at 041447B..041453B (SOUTB with 136B) is not taken on lane 2 (no `^` was
+printed); why was not followed.
 
 ## M39 - A long host file type was cut in the abbreviation scan (fixed 2026-12-01)
 
