@@ -27,7 +27,13 @@ notes:
     the monitor: MONITOR_CALL(432B, a, b) took the error return with ERRCODE -2 and wrote
     neither parameter, on SINTRAN III VSX/500 L (lane 2) and on nd500x alike, and nd500x
     logged no MON 432B (nd-lang probe G432). The manual's section 2.16 says the package gives
-    -2 for 432B. What SINTRAN III itself answers was not measured; ndmonlib stops by name.
+    -2 for 432B.
+- >-
+    Made directly (nd-lang probe G432D: a STANDARD routine linked with DEFINE-ENTRY SIBFU
+    37000000432B P, so the call goes to segment 31 address 432B with no package), SINTRAN III
+    VSX/500 L (lane 2) gave the normal return for A,B = 0,0 (twice), 1,0, 2,0 and 0,1 and left
+    both words as they were. 0,0 is what SERV2A passes. Whether SINTRAN changes any state with
+    the call cannot be seen from the two words, so ndmonlib stops by name.
 see_also:
 - SendSIBASMessage
 - GetSIBASMessage
