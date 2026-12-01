@@ -118,9 +118,9 @@ extraction:
   validated: true
   ocr_corrected: false
 emulation:
-  status: implemented
+  status: measured
   nd500x_handler: nd500x/src/libmon/handlers/mon_263B_GetDeviceType.c
-  last_updated: '2026-07-17'
+  last_updated: '2026-12-01'
   detail: >-
     Implemented 2026-07-17 (commit ba66f33). The ND linker calls GDEVT on the
     DDBTABLES file and on the domain file it opens; the stub had returned -1 and
@@ -145,14 +145,27 @@ emulation:
     - {bit: 4, meaning: 'ClearDevice available'}
     - {bit: 5, meaning: 'Reservation not needed'}
     - {bit: 6, meaning: 'COSMOS remote open file'}
-  mapping:
-    - 'An open mass-storage file (device 64-127) -> DevType 7, DevAttr = InByte/OutByte + Block calls + Reservation-not-needed.'
-    - 'Device 1 / terminal / character device -> DevType 1, DevAttr = InByte/OutByte + Reservation-not-needed.'
-    - 'Unmodelled device -> DevType 0 (Unspecified), DevAttr 0 (unverified branch, no program exercises it).'
+  measured_on: >-
+    SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane 2), user LANE2, PLANC-500 G
+    probe G263 (nd-lang tools/image/nd500-probes/G263.PLNC,
+    docs/measurements/moncall-263b-2026-12-01.md), DevType and DevAttr filled with 175252B first.
+  answers:
+    - {device: '1 (own terminal)', ioflag: 0, sintran: 'normal return, DevType 1, DevAttr 5B (bits 0 and 2)'}
+    - {device: '1', ioflag: 1, sintran: 'normal return, DevType 1, DevAttr 45B (bits 0, 2 and 5)'}
+    - {device: 'an open file (101B, :DATA)', ioflag: '0 and 1', sintran: 'normal return, DevType 7, DevAttr 0'}
+    - {device: '0 and 777B', ioflag: 0, sintran: '033B No such logical unit, DevType and DevAttr not written'}
+  not_measured:
+    - 'any other device, a file number not open, an IOFlag other than 0 and 1, the ND-100 form: ndmonlib stops by name'
   parameter_notes:
     - name: DevType
       note: 'OUT (INTEGER word). Must be written - a GDEVT that returns success without writing DevType/DevAttr is the 412B FSCNT / 144B MAGTP OUT-parameter defect class.'
       verified: true
     - name: DevAttr
-      note: 'OUT (INTEGER4). Manual says "returned in the combined A and D registers", but the ND-500 CALLG passes 4 parameter addresses, so it is written to the parameter block via a dword write.'
+      note: 'OUT, one 32-bit word on the ND-500: the word after it kept 175252B under SINTRAN III (G263). The manual says "returned in the combined A and D registers" (the ND-100).'
       verified: true
+changes:
+  - date: '2026-12-01'
+    field: emulation
+    old: "mapping not measured: a file gave DevAttr 51B, device 1 41B, any other device type 0 or 1 with the normal return, and DevAttr written as two words"
+    new: "the answers of probe G263: device 1 5B and 45B, a file 7 and 0, devices 0 and 777B 033B; DevAttr one word; the rest stops by name"
+    why: "LED-FORTRAN-A01 calls 263B; ndmonlib gave values that were not measured, and wrote a word past DevAttr"

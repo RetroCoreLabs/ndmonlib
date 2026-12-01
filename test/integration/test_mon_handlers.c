@@ -1789,6 +1789,57 @@ static void test_hold_104B_as_sintran(void) {
     check(call_hold(&ctx, -1, 2) == MON_ERROR && ctx.halt_requested, "104B a negative count: not measured, stops by name");
 }
 
+/* 263B GetDeviceType as SINTRAN III VSX/500 L answered nd-lang probe G263 (lane 2): device 1
+ * type 1 with DevAttr 5B (input) and 45B (output); an open file type 7, DevAttr 0; devices 0
+ * and 777B 033B with nothing written. DevAttr is one word: the word after it is not written.
+ * Every other device and the ND-100 form stop by name. */
+static uint32_t open_217(const char* name, uint32_t access);
+static MonResult call_263B(MonContext* ctx, uint32_t dev, uint32_t io) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x300, dev);
+    mock_write_word(NULL, 0x304, io);
+    mock_write_word(NULL, 0x308, 0175252u);
+    mock_write_word(NULL, 0x30C, 0175252u);
+    mock_write_word(NULL, 0x310, 0175252u);
+    ctx->arg_count = 4;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x308;
+    ctx->arg_addresses[3] = 0x30C;
+    ctx->mon_number = 0263u;
+    return mon_dispatch(ctx);
+}
+static int got_263B(uint32_t type, uint32_t attr) {
+    return mock_read_word(NULL, 0x308) == type && mock_read_word(NULL, 0x30C) == attr &&
+           mock_read_word(NULL, 0x310) == 0175252u;
+}
+static void test_263B_as_sintran(void) {
+    MonContext ctx;
+    uint32_t fno;
+    printf("== 263B GetDeviceType (probe G263) ==\n");
+    check(call_263B(&ctx, 1, 0) == MON_SUCCESS && !ctx.error_flag && got_263B(1, 05),
+          "263B device 1 input: type 1, DevAttr 5B (G263 case 1)");
+    check(call_263B(&ctx, 1, 1) == MON_SUCCESS && !ctx.error_flag && got_263B(1, 045),
+          "263B device 1 output: type 1, DevAttr 45B (G263 case 2)");
+    fno = open_217("\"G263-A\"", 2);   /* in quotes: made, as the probe did */
+    check(fno >= 0100, "a file to ask about is open");
+    check(call_263B(&ctx, fno, 0) == MON_SUCCESS && !ctx.error_flag && got_263B(7, 0),
+          "263B an open file, input: type 7, DevAttr 0 (G263 case 3)");
+    check(call_263B(&ctx, fno, 1) == MON_SUCCESS && !ctx.error_flag && got_263B(7, 0),
+          "263B an open file, output: type 7, DevAttr 0 (G263 case 4)");
+    mon_file_close((int)fno);
+    check(call_263B(&ctx, 0, 0) == MON_ERROR && ctx.error_code == MON_ERR_NO_SUCH_LOGICAL_UNIT &&
+              got_263B(0175252u, 0175252u),
+          "263B device 0: 033B, nothing written (G263 case 5)");
+    check(call_263B(&ctx, 0777, 0) == MON_ERROR && ctx.error_code == MON_ERR_NO_SUCH_LOGICAL_UNIT &&
+              got_263B(0175252u, 0175252u),
+          "263B device 777B: 033B, nothing written (G263 case 6)");
+    check(call_263B(&ctx, 2, 0) == MON_ERROR && ctx.halt_requested,
+          "263B device 2: not measured, stops by name");
+    check(call_263B(&ctx, 1, 2) == MON_ERROR && ctx.halt_requested,
+          "263B IOFlag 2: not measured, stops by name");
+}
+
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
  * USERS.JSON in the root, as SINTRAN III gives the ones of the user file
  * (probe MC31: M8C, slot [013] -> 0 1 1 11); no entry for the user stops the call by name. */
@@ -2985,6 +3036,7 @@ int main(void) {
     test_m23_50B_221B_as_sintran();
     test_open_twice_50B_as_sintran();
     test_hold_104B_as_sintran();
+    test_263B_as_sintran();
     test_close_all_keeps_scratch_43B();
     test_nd100_50B();
     test_nd100_1B_device0();
