@@ -180,6 +180,12 @@ emulation:
   return_contract:
     success: 'K flag cleared; data flushed to the host file; file position advanced.'
     errors:
+      - code: 516
+        octal: 1004B
+        meaning: 'Odd byte address: the buffer starts at an odd address. Checked before the count, also for count 0; nothing is transferred and the position stays. Measured: nd-lang probe G120, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01'
+      - code: 517
+        octal: 1005B
+        meaning: 'Odd bytecount: nothing is transferred and the position stays. Measured: nd-lang probe G120, lane 2, 2026-12-01'
       - code: 85
         octal: 125B
         meaning: 'Not open for random write'

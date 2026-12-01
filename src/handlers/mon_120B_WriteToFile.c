@@ -150,6 +150,15 @@ MonResult mon_120B_WriteToFile(MonContext* ctx) {
         return MON_ERROR;
     }
 
+    /* An odd buffer address (1004B) or an odd count (1005B), before the count-0 shortcut:
+     * the file layer's ND-500 transfer check (nd-lang probe G120, lane 2; H04 got 1004B
+     * for PLANC OUTPUT of BYTES that start at an odd address). */
+    const int area_error = mon_nd500_transfer_area(buffer_addr, num_bytes);
+    if (area_error != 0) {
+        mon_set_error(ctx, area_error);
+        return MON_ERROR;
+    }
+
     /* Validate write size */
     if (num_bytes == 0) {
         /* Nothing to write */
@@ -163,40 +172,17 @@ MonResult mon_120B_WriteToFile(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    /* Position the file.
-     *
-     * BlockNo is a SIGNED halfword: -1 means "write to the next block", i.e.
-     * carry on from wherever the previous transfer left off, without seeking.
-     * This is how sequential streaming through WFILE works. Callers sign-extend
-     * it to a word (PLANC emits H WCONV), so -1 arrives here as 0xFFFFFFFF;
-     * treating it as an unsigned block index seeks past the end and fails every
-     * write. */
+    /* BlockNo is a SIGNED halfword: -1 means "write to the next block", i.e. carry on from
+     * wherever the previous transfer left off, without seeking. Callers sign-extend it to a
+     * word (PLANC emits H WCONV), so -1 arrives here as 0xFFFFFFFF. Any other negative number
+     * is 174B. */
     uint32_t block_size = entry->block_size ? entry->block_size : DEFAULT_BLOCK_SIZE;
     int32_t block_no_signed = (int32_t)block_no;
-
-    if (block_no_signed == -1) {
-        /* Next block: resume at the recorded position. */
-        if (fseek(entry->host_file, (long)entry->current_position, SEEK_SET) != 0) {
-            mon_log(MON_LOG_WARN, MON_ID_120B ": Seek to next block (pos %o) failed",
-                    entry->current_position);
-            mon_set_error(ctx, MON_ERR_NO_SUCH_BLOCK);  /* 143B No such block */
-            return MON_ERROR;
-        }
-    } else if (block_no_signed < 0) {
+    if (block_no_signed < -1) {
         mon_log(MON_LOG_WARN, MON_ID_120B ": Negative block number %d (only -1 is legal)",
                 block_no_signed);
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
         return MON_ERROR;
-    } else {
-        /* Use 64-bit arithmetic to avoid overflow with large block numbers */
-        long long file_offset = (long long)block_no * block_size;
-
-        if (fseek(entry->host_file, (long)file_offset, SEEK_SET) != 0) {
-            mon_log(MON_LOG_WARN, MON_ID_120B ": Seek to block %o (offset %lld) failed",
-                    block_no, file_offset);
-            mon_set_error(ctx, MON_ERR_NO_SUCH_BLOCK);  /* 143B No such block */
-            return MON_ERROR;
-        }
     }
 
     /* Allocate temporary buffer and read from emulator memory */
@@ -206,36 +192,24 @@ MonResult mon_120B_WriteToFile(MonContext* ctx) {
         mon_set_error(ctx, MON_ERR_NO_BUFFER_SPACE);  /* 131B No more buffer space */
         return MON_ERROR;
     }
-
-    /* Read data from emulator memory */
     for (uint32_t i = 0; i < num_bytes; i++) {
         buffer[i] = ctx->read_byte(ctx->cpu, buffer_addr + i);
     }
 
-    /* Write to file */
-    size_t bytes_written = fwrite(buffer, 1, num_bytes, entry->host_file);
-
-    if (bytes_written != num_bytes) {
-        mon_log(MON_LOG_WARN, MON_ID_120B ": Write error on file %o (wrote %zu of %o)",
-                file_no, bytes_written, num_bytes);
-        free(buffer);
-        mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);  /* 141B Transfer error */
+    /* The write goes through the file layer (mon_file_write_at, shared with the ND-100 entry):
+     * at block_no * block_size, or for -1 at the byte after the last transfer; the gap before
+     * a write past the end is 0; the position moves to the byte after the write. */
+    const int write_error = mon_file_write_at(entry, block_no_signed, block_size, buffer, num_bytes);
+    free(buffer);
+    if (write_error != 0) {
+        mon_log(MON_LOG_WARN, MON_ID_120B ": Write error on file %o block %d: %o", file_no,
+                block_no_signed, (unsigned)write_error);
+        mon_set_error(ctx, write_error);
         return MON_ERROR;
     }
 
-    /* Flush to ensure data is written */
-    fflush(entry->host_file);
-
-    /* Update file position */
-    entry->current_position = (uint32_t)ftell(entry->host_file);
-
-    /* Raise the session max byte pointer if this write extended the file */
-    mon_file_note_write(entry);
-
-    mon_log(MON_LOG_DEBUG, MON_ID_120B ": OUT: Wrote %zu bytes to file %o block %o, pos=%o",
-            bytes_written, file_no, block_no, entry->current_position);
-
-    free(buffer);
+    mon_log(MON_LOG_DEBUG, MON_ID_120B ": OUT: Wrote %u bytes to file %o block %o, pos=%o",
+            num_bytes, file_no, block_no, entry->current_position);
 
     mon_set_success(ctx);
     return MON_SUCCESS;

@@ -1134,6 +1134,68 @@ static void test_m18_1B_62B_76B_as_sintran(void) {
     mon_file_table_reset();
 }
 
+/* 117B and 120B from a PLANC-500 program: the buffer at an odd byte address is 1004B, an odd
+ * count 1005B, the address first; nothing is moved and the position stays (nd-lang probe G120,
+ * SINTRAN III VSX/500 L on lane 2). The scratch file 100B stands for G120's file; the buffer is
+ * at 0x400 (even) or 0x401 (odd), the five parameter words at 0x300 to 0x310. */
+static MonResult call_g120(MonContext* ctx, uint32_t mon, uint32_t buf, uint32_t block, uint32_t count) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x300, 0100u);
+    mock_write_word(NULL, 0x304, 0u);
+    mock_write_word(NULL, 0x30C, block);
+    mock_write_word(NULL, 0x310, count);
+    ctx->arg_count = 5;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = buf;
+    ctx->arg_addresses[3] = 0x30C;
+    ctx->arg_addresses[4] = 0x310;
+    ctx->mon_number = mon;
+    return mon_dispatch(ctx);
+}
+
+static void test_g120_odd_address_and_count(void) {
+    MonContext ctx;
+    OpenFileEntry* entry;
+    uint32_t size = 0;
+    int scratch;
+    printf("== G120: 117B and 120B, odd buffer address and odd count ==\n");
+    mon_file_table_reset();
+    scratch = mon_open_scratch_file("(SCRATCH)SCRATCH64", "DATA");
+    check(scratch == 0100, "the scratch file opens as 100B");
+    entry = mon_file_table_get(0100);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    for (uint32_t i = 0; i < 16u; i++) mock_mem[0x400 + i] = (uint8_t)('A' + i);
+    check(call_g120(&ctx, 0120u, 0x400, 0u, 4u) == MON_SUCCESS, "120B even address, block 0, 4 bytes: written (G120 1)");
+    check(call_g120(&ctx, 0120u, 0x401, 1u, 4u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_BYTE_ADDRESS,
+          "120B odd address, block 1, 4 bytes: 1004B (G120 2)");
+    check(call_g120(&ctx, 0120u, 0x400, 2u, 3u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_BYTECOUNT,
+          "120B even address, block 2, 3 bytes: 1005B (G120 3)");
+    check(call_g120(&ctx, 0120u, 0x401, 3u, 3u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_BYTE_ADDRESS,
+          "120B odd address and odd count: 1004B, the address first (G120 4)");
+    check(call_g120(&ctx, 0120u, 0x400, 0xFFFFFFFFu, 2u) == MON_SUCCESS, "120B block -1, 2 bytes: written (G120 5)");
+    check(entry != NULL && mon_file_size(entry, &size) == 0 && size == 6u,
+          "the file holds 6 bytes: the failed writes wrote nothing and left the position (G120 6)");
+    memset(mock_mem + 0x500, '.', 16u);
+    check(call_g120(&ctx, 0117u, 0x500, 0u, 4u) == MON_SUCCESS && memcmp(mock_mem + 0x500, "ABCD", 4u) == 0,
+          "117B even address, block 0, 4 bytes: ABCD (G120 7)");
+    memset(mock_mem + 0x500, '.', 16u);
+    check(call_g120(&ctx, 0117u, 0x501, 0u, 4u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_BYTE_ADDRESS &&
+              memcmp(mock_mem + 0x501, "....", 4u) == 0,
+          "117B odd address: 1004B, the buffer unchanged (G120 8)");
+    check(call_g120(&ctx, 0117u, 0x500, 0u, 3u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_BYTECOUNT &&
+              memcmp(mock_mem + 0x500, "...", 3u) == 0,
+          "117B odd count: 1005B, the buffer unchanged (G120 9)");
+    check(call_g120(&ctx, 0117u, 0x501, 0u, 3u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_BYTE_ADDRESS,
+          "117B odd address and odd count: 1004B (G120 10)");
+    check(call_g120(&ctx, 0120u, 0x400, 0u, 1u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_BYTECOUNT,
+          "120B 1 byte: 1005B (G120 11)");
+    check(call_g120(&ctx, 0120u, 0x401, 0u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_BYTE_ADDRESS,
+          "120B odd address, count 0: 1004B (G120 13)");
+    check(mon_file_size(entry, &size) == 0 && size == 6u, "the file still holds 6 bytes (G120 12, 14)");
+    mon_file_table_reset();
+}
+
 /* M21: 3B SetEcho answers as SINTRAN III does from a PLANC-500 program (nd-lang
  * tests/moncall M3): the device number is not looked at, strategy 8 is 174B. The table is
  * eight 16-bit words at 0x400, as the probe passes it. */
@@ -3291,6 +3353,7 @@ int main(void) {
     test_m17_36B_307B_as_sintran();
     test_m18_66B_as_sintran();
     test_m18_1B_62B_76B_as_sintran();
+    test_g120_odd_address_and_count();
     test_m21_3B_as_sintran();
     test_m23_50B_221B_as_sintran();
     test_open_twice_50B_as_sintran();

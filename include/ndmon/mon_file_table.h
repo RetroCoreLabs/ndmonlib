@@ -240,6 +240,15 @@ int mon_file_read_block(OpenFileEntry* entry, uint32_t block, uint8_t* buf, uint
 int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, const uint8_t* buf,
                       uint32_t n);
 
+/* The buffer check of the ND-500 file transfers 117B ReadFromFile and 120B WriteToFile, as
+ * SINTRAN III VSX/500 L answered nd-lang probe G120 on lane 2 (a file opened WX, block size 512):
+ * a buffer at an odd byte address is 1004B, an odd byte count is 1005B, and the address is
+ * checked first (odd address and odd count gave 1004B; odd address and count 0 gave 1004B too).
+ * Nothing is read or written and the position stays where it was (a write to block -1 after
+ * the failed ones went on from the end of the last good write). Returns 0 or the error code.
+ * Not measured: where this check stands against the file-number and access checks. */
+int mon_nd500_transfer_area(uint32_t address, uint32_t count);
+
 /* The number of bytes in an open file (its host file). 0, or a SINTRAN error code. */
 int mon_file_size(OpenFileEntry* entry, uint32_t* size);
 

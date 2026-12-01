@@ -110,6 +110,14 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
         return MON_ERROR;
     }
 
+    /* An odd buffer address (1004B) or an odd count (1005B), before the count-0 shortcut:
+     * the file layer's ND-500 transfer check (nd-lang probe G120, lane 2). */
+    const int area_error = mon_nd500_transfer_area(buffer_addr, num_bytes);
+    if (area_error != 0) {
+        mon_set_error(ctx, area_error);
+        return MON_ERROR;
+    }
+
     /* Validate read size */
     if (num_bytes == 0) {
         /* Nothing to read */

@@ -212,6 +212,12 @@ emulation:
       back to NoOfBytes (arg 4). A short read - including a short FINAL block at
       end of data - is a SUCCESS, not an error.
     errors:
+      - code: 516
+        octal: 1004B
+        meaning: 'Odd byte address: the buffer starts at an odd address. Checked before the count, also for count 0; nothing is transferred and the position stays. Measured: nd-lang probe G120, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01'
+      - code: 517
+        octal: 1005B
+        meaning: 'Odd bytecount: nothing is transferred and the position stays. Measured: nd-lang probe G120, lane 2, 2026-12-01'
       - code: 3
         octal: 003B
         meaning: >-

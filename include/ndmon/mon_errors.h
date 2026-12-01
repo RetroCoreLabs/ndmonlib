@@ -84,9 +84,14 @@
                                              * 100B and 101B gave it on both CPUs (nd-lang
                                              * probes MONP1, MONP2, MONP4, MC47, MC48;
                                              * ndmonlib BUGS.md M10) */
+#define MON_ERR_ODD_BYTE_ADDRESS     516    /* 1004B ODD BYTE ADDRESS (ND-60.136.04A ND-500 Loader
+                                             * Monitor, its error table: "returned from file access
+                                             * monitor calls"); 117B and 120B with the buffer at
+                                             * an odd address gave it (nd-lang probe G120, lane 2) */
 #define MON_ERR_ODD_BYTECOUNT        517    /* 1005B ODD BYTECOUNT (ND-60.136.04A ND-500 Loader
                                              * Monitor, its error table); 144B function 0 with
-                                             * an odd byte count gave it (probe MC34) */
+                                             * an odd byte count gave it (probe MC34); so did
+                                             * 117B and 120B (nd-lang probe G120, lane 2) */
 #define MON_ERR_ND500_ILLEGAL_MON_CALL 523  /* 1013B Illegal monitor call number (ND-500 only) */
 #define MON_ERR_ND500_MON_CALL_ERROR  515  /* 1003B Error in monitor call (ND-500 only; manual
                                              * Appendix A p. 582); 16B to device 777B, 100B and

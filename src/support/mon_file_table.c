@@ -2369,6 +2369,12 @@ int mon_file_read_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, u
     return 0;
 }
 
+int mon_nd500_transfer_area(uint32_t address, uint32_t count) {
+    if ((address & 1u) != 0u) return MON_ERR_ODD_BYTE_ADDRESS;   /* 1004B, G120 cases 2, 4, 8, 10, 13 */
+    if ((count & 1u) != 0u) return MON_ERR_ODD_BYTECOUNT;        /* 1005B, G120 cases 3, 9, 11 */
+    return 0;
+}
+
 int mon_file_size(OpenFileEntry* entry, uint32_t* size) {
     *size = 0;
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
