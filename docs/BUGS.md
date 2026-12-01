@@ -81,6 +81,13 @@ directory index no user has; names come from USERS.JSON. MC25 had made its three
 call after another 214B call, and a second call in a program gives 260B. Open, and stopped by
 name until understood: the second call (260B) and the five-argument form (21B).
 
+2026-12-01: the second call is settled. ADA-COMPILER-A00 on lane 2 made five 214B calls (three
+arguments) in one compile, each a normal return with the name and an apostrophe (nd-lang
+`docs/measurements/moncall-237b-214b-2026-12-01.md` section 3); the 260B came through
+MON-CALL-LIB-A00 (probe G2K now traps inside that library on its second call). Every call is
+answered alike now. Still open: the five-argument form (21B), and the bytes after the
+apostrophe, which were not zero in ADA's direct calls.
+
 ## M4 - 21B InUpTo8Bytes: the end of the buffer
 
 Done for the measured cases (probe MC26): up to 8 bytes or through the break character,

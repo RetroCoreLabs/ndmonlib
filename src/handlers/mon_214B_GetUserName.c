@@ -24,8 +24,15 @@
  *     slot" and 26B "no such directory" is inference from these two cases.
  *   - five arguments (also RemoteFlag and RemoteSystem): error 21B, nothing written, for
  *     (0,0) and (0,11B). Not understood, so stopped by name here.
- *   - a second three-argument call in the same program: error 260B, nothing written,
- *     whatever the indexes (G2A, G2B). Not understood, so stopped by name here.
+ *   - a second call in the same program answers as the first: ADA-COMPILER-A00 made five
+ *     214B calls in one compile on lane 2, (0,13B) three times and (0,11B) twice, each a
+ *     normal return with the name and an apostrophe (nd-lang
+ *     docs/measurements/moncall-237b-214b-2026-12-01.md section 3). The 260B that PLANC
+ *     probes G2A/G2B got for a second call came through MON-CALL-LIB-A00 (probe G2K traps
+ *     inside that library on its second call instead).
+ *   - the bytes after the apostrophe: zero through MON-CALL-LIB (G2A to G2J); ADA's direct
+ *     calls got bytes that are not zero there (for example LANE2'DEMO-A00'). Whether those
+ *     are the caller's old bytes or old monitor-buffer bytes was not measured; zero is kept.
  *
  * The user list is USERS.JSON in the SINTRAN root (mon_config_get_user_name), the same
  * file 143B and 217B read. A name of 16 characters or more (no room for the apostrophe)
@@ -42,9 +49,6 @@
 #define GUSNA_ERR_NO_SUCH_SLOT 0250   /* (0,377B) on lane 2 */
 #define GUSNA_ERR_NO_SUCH_DIR  026    /* (1,0) on lane 2 */
 
-static unsigned g_last_run = 0;
-static int g_seen = 0;
-
 static MonResult gusna_stop(MonContext* ctx, const char* why) {
     char reason[260];
     snprintf(reason, sizeof reason, "GetUserName (214B): %s", why);
@@ -55,7 +59,6 @@ static MonResult gusna_stop(MonContext* ctx, const char* why) {
 MonResult mon_214B_GetUserName(MonContext* ctx) {
     char name[64];
     uint32_t dir_index, user_index, addr;
-    unsigned run;
     size_t len, i;
     int r;
 
@@ -70,14 +73,6 @@ MonResult mon_214B_GetUserName(MonContext* ctx) {
     user_index = mon_read_param_word(ctx, 2);
     mon_log(MON_LOG_DEBUG, MON_ID_214B ": IN: DirectoryIndex=%o UserIndex=%o",
             (unsigned)dir_index, (unsigned)user_index);
-
-    run = mon_config_get_run_number();
-    if (g_seen && run == g_last_run) {
-        return gusna_stop(ctx, "a second call in the same program: SINTRAN III gave 260B "
-                               "there, not understood");
-    }
-    g_seen = 1;
-    g_last_run = run;
 
     r = mon_config_get_user_name(dir_index, user_index, name, sizeof name);
     if (r == MON_USER_NAME_NO_DIR) {

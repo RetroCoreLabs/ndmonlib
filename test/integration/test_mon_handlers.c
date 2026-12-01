@@ -3736,9 +3736,10 @@ static int untouched_214B(void) {
 }
 
 /* 214B GetUserName as SINTRAN III answered (nd-lang probes G2A to G2J, lane 2): the name,
- * an apostrophe and zero bytes to 16 on the first call of a program; 250B for a slot no
- * user holds, 26B for a directory index no user has; a second call in the same program
- * (SINTRAN gave 260B), five arguments (21B) and a name of 16 characters stop by name. */
+ * an apostrophe and zero bytes to 16; 250B for a slot no user holds, 26B for a directory
+ * index no user has; five arguments (21B) and a name of 16 characters stop by name. A
+ * second call in the same program answers as the first (ADA-COMPILER-A00 on lane 2,
+ * 2026-12-01); the 260B G2A/G2B saw came through MON-CALL-LIB-A00. */
 static void test_gusna_214B(void) {
     MonContext ctx;
     printf("== 214B GetUserName ==\n");
@@ -3751,8 +3752,12 @@ static void test_gusna_214B(void) {
     new_run_214B();
     check(call_214B(&ctx, 0, 0, 3) == MON_SUCCESS && !ctx.error_flag && name_is_214B("SYSTEM"),
           "214B (0,0): SYSTEM' and zero bytes");
-    check(call_214B(&ctx, 0, 0, 3) == MON_ERROR && ctx.halt_requested && untouched_214B(),
-          "214B second call in one program: stopped by name, nothing written");
+    /* ADA-COMPILER-A00 on lane 2 (nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md
+     * section 3): five 214B calls in one compile, each a normal return with the name. */
+    check(call_214B(&ctx, 0, 9, 3) == MON_SUCCESS && !ctx.error_flag && !ctx.halt_requested &&
+          name_is_214B("LANE2"), "214B second call in one program: LANE2' as the first");
+    check(call_214B(&ctx, 0, 0, 3) == MON_SUCCESS && !ctx.error_flag && name_is_214B("SYSTEM"),
+          "214B third call in one program: SYSTEM'");
     new_run_214B();
     check(call_214B(&ctx, 0, 1, 3) == MON_SUCCESS && name_is_214B("FLOPPY-USER"), "214B (0,1): FLOPPY-USER'");
     new_run_214B();

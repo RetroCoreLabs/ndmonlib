@@ -153,8 +153,12 @@ emulation:
         first call: error 21B, nothing written, for (0,0) and (0,11B). nd-lang
         docs/measurements/moncall-214b-2026-11-30.md.'
   unverified:
-    - 'Why a second call in one program gives 260B, and why the five-argument form gives 21B: not known.
-      That 250B means no user in the slot and 26B no such directory is inference from one case each.'
+    - 'Why the five-argument form gives 21B: not known. That 250B means no user in the slot and 26B no
+      such directory is inference from one case each. Why a second call through MON-CALL-LIB-A00 gave 260B
+      (G2A, G2B) or trapped in the library (G2K): not known; direct calls answer every time.'
+    - 'The bytes after the apostrophe: zero through MON-CALL-LIB; not zero in the direct calls of
+      ADA-COMPILER-A00 (LANE2''DEMO-A00'', ADA-COMMON''ONMEN). Whether they are the caller''s old bytes or
+      old monitor-buffer bytes: not measured.'
 calling:
   nd100:
     available: true
@@ -181,15 +185,16 @@ calling:
     return: {form: k_flag, error_reg: W1}
     source: {doc: manual, page: 299, example: assembly_500, note: 'CALLG GetUserName, 3, UserName, DirectoryIndex, UserIndex; IF K GO ERROR; SysId optional'}
     measured:
-      - what: Three arguments, first call of a program - the name, an apostrophe, zero bytes to 16; 250B for an
-          unused slot, 26B for an unknown directory index; a second call 260B; five arguments 21B.
-        evidence: nd-lang docs/measurements/moncall-214b-2026-11-30.md (probes G2A to G2J)
+      - what: Three arguments - the name, an apostrophe, zero bytes to 16; 250B for an
+          unused slot, 26B for an unknown directory index; five arguments 21B; through MON-CALL-LIB a second call 260B, but ADA-COMPILER-A00 calling directly got five normal answers in one program.
+        evidence: nd-lang docs/measurements/moncall-214b-2026-11-30.md (probes G2A to G2J) and
+          moncall-237b-214b-2026-12-01.md section 3 (ADA-COMPILER-A00, lane 2)
     handler_check:
       ndmonlib: src/handlers/mon_214B_GetUserName.c
       agrees: true
-      checked: '2026-11-30'
-      note: Three arguments as measured, names from USERS.JSON (mon_config_get_user_name); any other argument
-        count, a second call in one program and a name of 16 characters stop by name.
+      checked: '2026-12-01'
+      note: Three arguments as measured, every call of a program alike, names from USERS.JSON
+        (mon_config_get_user_name); any other argument count and a name of 16 characters stop by name.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -280,3 +285,10 @@ changes:
     new: 'three-argument form names the user on the first call of a program (probes G2A to G2J)'
     why: 'MC25 made its three-argument call after another 214B call; one call per program names the user
       (nd-lang docs/measurements/moncall-214b-2026-11-30.md). ndmonlib implements the three-argument form.'
+  - date: '2026-12-01'
+    field: emulation.unverified, calling.nd500.measured, calling.nd500.handler_check
+    old: 'a second call in one program gives 260B; the handler stops it by name'
+    new: 'every call of a program answers alike'
+    why: 'ADA-COMPILER-A00 on lane 2 made five 214B calls in one compile, each a normal return with the
+      name (nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 3); the 260B came through
+      MON-CALL-LIB-A00.'
