@@ -77,9 +77,18 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
             mon_set_error(ctx, MON_ERR_NOT_MASS_STORAGE);   /* 133B */
             return MON_ERROR;
         }
+        /* Below 100B: the worker MFFSC (006-S3FS 111563B) takes the datafield from LOGPH; none
+         * gives 132B (111645B), a datafield with bit 14 of word 3 set gives 133B (111654B).
+         * Every logical device below 100B of the lane-2 system gave 133B and every other number
+         * 132B (nd-lang probe G32C), BlockSize not written: the table of those numbers is
+         * mon_logical_device_defined. */
+        if (u < 0100u) {
+            mon_set_error(ctx, mon_logical_device_defined(u) ? MON_ERR_NOT_MASS_STORAGE   /* 133B */
+                                                             : MON_ERR_FILE_NOT_OPEN);    /* 132B */
+            return MON_ERROR;
+        }
         /* A file number (100B to 177B) that is not open: 132B (NO FILE OPEN WITH THIS NUMBER),
-         * BlockSize not written (nd-lang probe G32B, 110B). Below 100B G32B gave 132B for 0 and
-         * 6 but 133B for 7; the rule for those is not known, so they stop by name below. */
+         * BlockSize not written (nd-lang probe G32B, 110B). */
         OpenFileEntry* e = is_mass_storage_file(u) ? mon_file_table_get((int)u) : NULL;
         if (is_mass_storage_file(u) && (!e || !e->in_use)) {
             mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);   /* 132B */

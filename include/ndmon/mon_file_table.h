@@ -294,6 +294,10 @@ bool is_character_device(uint32_t dev);
 bool is_mass_storage_file(uint32_t dev);
 bool is_terminal(uint32_t dev);
 
+/* True for a logical device number 0 to 77B that SINTRAN III VSX/500 L has on the lane-2
+ * pack (its LOGPH table, read live); false otherwise and for every number above 77B. */
+bool mon_logical_device_defined(uint32_t dev);
+
 /* Console I/O support (for INBT/OUTBT integration)
  * Character devices (0-63) and Terminals use these for I/O */
 typedef struct {

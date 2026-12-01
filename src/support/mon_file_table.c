@@ -228,6 +228,30 @@ bool is_character_device(uint32_t dev) {
     return dev <= 63;
 }
 
+/* The logical device numbers 0 to 77B that SINTRAN III VSX/500 L has on the lane-2 pack
+ * (nd100x ND5000.IMG): bit 15 - (n mod 16) of word n / 16 set = a device.
+ * How SINTRAN finds a logical number (LOGPH, resident 010376B, read with nd100-dis from the
+ * carved SINTRAN-DATA common code): group n / 64 in the table at 004327B (044-S3IDPIT), group 32B
+ * goes as 1 (the file numbers), groups above 37B give 0; the entry of n is the two words
+ * 2(n mod 64) + 1 and + 2 from that group's start, in the physical bank held in LOGDB (006620B),
+ * read with LDATX/LDXTX. Both words 0 = no such number. The group-0 table was read live on
+ * lane 2 over the nd100x debugger on 2026-12-01 (LOGDB 1, group 0 at 136000B): word 0 = 100B,
+ * the numbers with a datafield are 1, 2, 3, 7, 17B, 44B to 47B and 52B to 77B, every other
+ * number below 100B has both words 0. The same split as 327B gave on every number below 100B
+ * (nd-lang probe G32C: 133B for the first, 132B for the rest). These numbers come from how
+ * the pack's SINTRAN was generated, so this is the table of that system. */
+static const uint16_t sintran_logical_devices_0_77[4] = {
+    0070401,   /* 0-17B:  1, 2, 3, 7, 17B */
+    0000000,   /* 20B-37B: none */
+    0007477,   /* 40B-57B: 44B-47B, 52B-57B */
+    0177777,   /* 60B-77B: all */
+};
+
+bool mon_logical_device_defined(uint32_t dev) {
+    if (dev > 077u) return false;
+    return (sintran_logical_devices_0_77[dev >> 4] >> (15u - (dev & 017u))) & 1u;
+}
+
 bool is_mass_storage_file(uint32_t dev) {
     /* Octal 100-177 (decimal 64-127) = Open mass storage files */
     return dev >= 64 && dev <= 127;

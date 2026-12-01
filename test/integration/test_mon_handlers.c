@@ -2522,8 +2522,18 @@ static void test_g220_g327_as_sintran(void) {
     check(call_327B_2(&ctx, 0110) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NOT_OPEN &&
               mock_read_word(NULL, 0x308) == (uint32_t)-7,
           "327B function 2 on 110B, not open: 132B, BlockSize not written (G32B)");
-    check(call_327B_2(&ctx, 6) == MON_ERROR && ctx.halt_requested,
-          "327B function 2 on 6: the rule below 100B is not known, stops by name");
+    {
+        /* G32C on lane 2: every number below 100B; 133B where SINTRAN's LOGPH table has a
+         * datafield (read live: 1 2 3 7 17B 44B-47B 52B-77B), 132B elsewhere, BlockSize kept. */
+        bool all = true;
+        for (uint32_t n = 0; n < 0100u; n++) {
+            bool dev = n == 1 || n == 2 || n == 3 || n == 7 || n == 017 || (n >= 044 && n <= 047) || n >= 052;
+            all = all && call_327B_2(&ctx, n) == MON_ERROR && !ctx.halt_requested
+                  && ctx.error_code == (dev ? MON_ERR_NOT_MASS_STORAGE : MON_ERR_FILE_NOT_OPEN)
+                  && mock_read_word(NULL, 0x308) == (uint32_t)-7;
+        }
+        check(all, "327B function 2 below 100B: 133B on the logical devices, 132B on the rest (G32C)");
+    }
     check(call_open_mon(&ctx, 144u, 0, 1, "NOSUCHX", "DATA") == MON_ERROR &&
               ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
           "220B NOSUCHX:DATA: 056B (G220 case 3)");
