@@ -231,6 +231,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONPU.MAC and MONPV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)'
       - what: 'D T X loaded 1 2 3, A the text: ZZNOSUCHX and ZZNOSUCHXYZQ: the name in quotes and NO SUCH FILE NAME; WHO-IS-ON: the user list; TERMINAL-MODE,,N,N,,: nothing printed; CREATE-FILE QQJ1:DATA,0: made, nothing printed; the same again: an empty line and FILE ALREADY EXISTS; DELETE-FILE QQJ1:DATA: nothing printed; each at P+1 with A D T X as loaded (A the address of the text). LIST-FILES ZZQQ printed OUTPUT FILE: and waited for input.'
         evidence: 'nd-lang tools/image/nd100-probes/MONQJ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 11)'
+      - what: 'D T X loaded 1 2 3, A the text: CC <Cob-Gen> CC, CC and CC HELLO printed nothing; COMMENT X printed "COMMENT" and NO SUCH FILE NAME (a program name); each at P+1 with A D T X as loaded'
+        evidence: 'nd-lang tools/image/nd100-probes/MONQW.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 14)'
     available: true
     params:
       - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, page: 99, example: mac, note: 'LDA (CMND'}}
@@ -322,3 +324,8 @@ changes:
     old: "DELETE-FILE stopped by name; no DELETE-FILE measurement"
     new: "DELETE-FILE carried out through the file layer's delete routine (the one of 54B); the M70 cases 13 to 28 entry; DELETE-FILE refusals take no error return; the DELETE-FILE points not measured"
     why: "M70 cases 13 to 28 measured on lane 2 on both CPUs; the owner asked for DELETE-FILE as SINTRAN III does it"
+  - date: '2026-12-01'
+    field: calling.nd100.measured
+    old: (no CC case)
+    new: 'CC: nothing done, P+1, registers as loaded (probe MONQW)'
+    why: 'COB-GEN-C00 gives 70B the text CC <Cob-Gen> CC and stopped there in the nd100x shell; ndmonlib 7a018b1 carries CC out'
