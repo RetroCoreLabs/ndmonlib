@@ -14,6 +14,22 @@
  */
 
 #include "mon.h"
+#include "mon_errors.h"
+#include "mon_file_table.h"
+#include "mon_calling_gen.h"
+
+/* The work part of the ND-100 entry (calling.nd100 of 75B_GetStartByte.yaml: T the file, the
+ * pointer in A and D on the skip return). As SINTRAN III answered nd-lang probe MONPS on lane 2:
+ * the scratch file 100B gave 0 at the program's start; a file the pointer of the next byte
+ * (5 after 5 bytes written, 1 after one byte read); a file not open 132B. The ND-500 entry below
+ * is still not implemented. */
+MonResult mon_work_75B_GetStartByte(MonContext* ctx, MonArgs_75B* a) {
+    OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNumber);
+    if (!entry) return MON_ERROR;
+    a->BytePointer = entry->current_position;
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
 
 MonResult mon_75B_GetStartByte(MonContext* ctx) {
     /* TODO: Implement GetStartByte (REABT) */

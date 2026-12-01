@@ -1487,6 +1487,50 @@ static void test_nd100_50B(void) {
               "ND-100 41B file 121B, not open: 132B (MONPQ 04)");
         mon_file_close(fr);
     }
+
+    /* 74B and 75B from an ND-100 program (nd-lang probe MONPS on lane 2): T the file, the pointer
+     * a double word in A (high) and D (low), the skip return; a file not open 132B at P+1 */
+    {
+        const uint16_t fw = (uint16_t)(nd100_open(&ctx, &c, "\"MPS-A\"'", "DATA'", 0) == MON_SUCCESS ? c.a : 0);
+        for (uint16_t ch = 0101; ch <= 0105; ch++) {
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.t = fw; c.a = ch; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 02;
+            (void)mon_nd100_dispatch(&ctx, &c);
+        }
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = fw; c.a = 07777; c.d = 07777; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 075;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 5 && c.t == fw,
+              "ND-100 75B after 5 bytes written: skip, 0 5 (MONPS 07)");
+        mon_file_close(fw);
+        const uint16_t fr = (uint16_t)(nd100_open(&ctx, &c, "MPS-A'", "DATA'", 1) == MON_SUCCESS ? c.a : 0);
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = fr; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 075;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0,
+              "ND-100 75B opened again with access 1: 0 0 (MONPS 10)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = fr; c.a = 0; c.d = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 074;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 3 && c.t == fr,
+              "ND-100 74B to 0 3: skip, A D T as loaded (MONPS 11 form)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = fr; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 01;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0104, "ND-100 1B then gives byte 3, D");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = fr; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 075;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0 && c.d == 4,
+              "ND-100 75B after that read: 0 4 (MONPS 13: one more than the byte read)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = fr; c.a = 0; c.d = 040; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 074;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+              "ND-100 74B past the end of the file's bytes: stops by name (the disc space is not known)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0121; c.d = 07777; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 075;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0132 && c.d == 07777,
+              "ND-100 75B on 121B, not open: P+1, 132B, D as loaded (MONPS 05)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0121; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 074;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.a == 0132, "ND-100 74B on 121B: 132B (MONPS 06)");
+        mon_file_close(fr);
+    }
     mon_file_table_reset();
 }
 

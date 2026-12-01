@@ -14,7 +14,38 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
+
+/* The work part of the ND-100 entry (calling.nd100 of 74B_SetStartByte.yaml: T the file, A and
+ * D the pointer, skip on success). As SINTRAN III answered nd-lang probe MONPS on lane 2: a
+ * pointer inside the file, or past its end inside the space the file has on the disc, is set
+ * (the scratch file 100B to 1000B; a 5-byte file to 40B, where 1B then gave 003B); 20000B on
+ * the 5-byte file gave 022B; a file not open 132B. How much space a file has on the disc is not
+ * known here (the host file holds only its bytes), so a pointer past the end of the file's bytes
+ * stops by name. */
+MonResult mon_work_74B_SetStartByte(MonContext* ctx, MonArgs_74B* a) {
+    OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNumber);
+    if (!entry) return MON_ERROR;
+    uint32_t size = 0;
+    if (mon_file_size(entry, &size) != 0) {
+        mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
+        return MON_ERROR;
+    }
+    if (a->BytePointer > size) {
+        mon_request_halt(ctx, "SetStartByte (74B) from an ND-100 program past the end of the file: "
+                              "SINTRAN III set it or gave 022B by the file's space on the disc, "
+                              "which is not known here");
+        return MON_ERROR;
+    }
+    entry->current_position = a->BytePointer;
+    if (entry->host_file && fseek(entry->host_file, (long)a->BytePointer, SEEK_SET) != 0) {
+        mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
+        return MON_ERROR;
+    }
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
 
 MonResult mon_74B_SetStartByte(MonContext* ctx) {
     if (ctx->arg_count < 2) {

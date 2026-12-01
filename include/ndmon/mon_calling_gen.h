@@ -1245,6 +1245,86 @@ static inline MonResult mon_nd500_73B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 74B SetStartByte (metadata/calls/74B_SetStartByte.yaml) --------------------------------------------- */
+typedef struct MonArgs_74B {
+    uint32_t FileNumber;
+    uint32_t BytePointer;
+} MonArgs_74B;
+MonResult mon_work_74B_SetStartByte(MonContext *ctx, MonArgs_74B *a);
+
+static inline int mon_fetch_nd100_74B(MonNd100 *c, MonArgs_74B *a)
+{
+    a->FileNumber = c->t;
+    a->BytePointer = ((uint32_t)c->a << 16) | c->d;   /* A high, D low */
+    return 0;
+}
+static inline void mon_return_nd100_74B(MonContext *ctx, MonNd100 *c, const MonArgs_74B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_74B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_74B a;
+    a.FileNumber = 0;
+    a.BytePointer = 0;
+    const int e = mon_fetch_nd100_74B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_74B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_74B_SetStartByte(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_74B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 75B GetStartByte (metadata/calls/75B_GetStartByte.yaml) --------------------------------------------- */
+typedef struct MonArgs_75B {
+    uint32_t FileNumber;
+    uint32_t BytePointer;
+} MonArgs_75B;
+MonResult mon_work_75B_GetStartByte(MonContext *ctx, MonArgs_75B *a);
+
+static inline int mon_fetch_nd100_75B(MonNd100 *c, MonArgs_75B *a)
+{
+    a->FileNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_75B(MonContext *ctx, MonNd100 *c, const MonArgs_75B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)(a->BytePointer >> 16);  /* BytePointer, high half */
+        c->d = (uint16_t)a->BytePointer;          /* BytePointer, low half */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_75B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_75B a;
+    a.FileNumber = 0;
+    a.BytePointer = 0;
+    const int e = mon_fetch_nd100_75B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_75B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_75B_GetStartByte(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_75B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 76B SetBlockSize (metadata/calls/76B_SetBlockSize.yaml) --------------------------------------------- */
 typedef struct MonArgs_76B {
     uint32_t FileNumber;
