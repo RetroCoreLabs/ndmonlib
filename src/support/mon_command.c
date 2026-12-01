@@ -570,10 +570,13 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
         return MON_ERROR;
     }
     if (r == MON_COMMAND_AMBIGUOUS) {
-        snprintf(reason, sizeof reason, "%s from an ND-100 program: '%s' fits more than one "
-                 "command (SINTRAN III printed AMBIGUOUS COMMAND; the bytes were not kept)", call, name);
-        mon_request_halt(ctx, reason);
-        return MON_ERROR;
+        /* nd-lang tests/moncall M70 cases 06 (WH), 08 (CRE M70-E:DATA,0) and 12 (C-F
+         * M70-H:DATA,0), ND-100 golden, SINTRAN III VSX/500 L on nd100x, two boots: an empty
+         * line and AMBIGUOUS COMMAND, the same framing as FILE ALREADY EXISTS above; back at
+         * P+1 with A D T X as loaded; nothing carried out. */
+        say("AMBIGUOUS COMMAND");
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
     const int s = g_start_program ? g_start_program(name, rest) : -1;
     if (s == 0) {

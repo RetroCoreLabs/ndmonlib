@@ -1800,6 +1800,26 @@ static void test_nd100_50B(void) {
         c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
               "ND-100 70B WHO-IS-ON stops by name (not carried out here)");
+        /* nd-lang tests/moncall/golden/nd100/M70.out cases 06, 08 and 12 (SINTRAN III VSX/500 L
+         * on nd100x, two boots): WH, CRE M70-E:DATA,0 and C-F M70-H:DATA,0 each fit more than one
+         * command; SINTRAN printed an empty line and AMBIGUOUS COMMAND, back at P+1 with A D T X
+         * as loaded, nothing done */
+        {
+            static const char* const amb[] = {"WH'", "CRE M70-E:DATA,0'", "C-F M70-H:DATA,0'"};
+            for (size_t k = 0; k < 3u; k++) {
+                m50_text(03200, amb[k]);
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                MonResult r70 = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                check(r70 == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && c.a == 03200 &&
+                          c.d == 1 && c.t == 2 && c.x == 3 &&
+                          strcmp(out_text, "\r\nAMBIGUOUS COMMAND\r\n") == 0,
+                      "ND-100 70B a name that fits more than one command: AMBIGUOUS COMMAND, P+1, A D T X as loaded (M70 06, 08, 12)");
+            }
+        }
         /* MONQJ 04: TERMINAL-MODE,,N,N,, printed nothing, back at P+1, A D T X as loaded */
         m50_text(03200, "TERMINAL-MODE,,N,N,,'");
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
