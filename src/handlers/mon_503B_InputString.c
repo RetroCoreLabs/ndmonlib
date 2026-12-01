@@ -77,10 +77,9 @@ static bool is_break_char_ex(uint8_t ch, int32_t strategy, const BitTable128* us
             /* Strategy 9: No character breaks - only count-based */
             return false;
         default:
-            /* System tables (3-6) and unknown - PLACEHOLDER: use MAC */
-            return (ch == BREAK_CHAR_CR || ch == BREAK_CHAR_LF ||
-                    ch == BREAK_CHAR_ESC || ch == BREAK_CHAR_EOF ||
-                    ch == BREAK_CHAR_END);
+            /* The system tables 3-6 and any other value never get here: the read
+             * stops the program by name first (strategy_known). */
+            return false;
     }
 }
 
@@ -115,9 +114,17 @@ static bool should_echo_char_ex(uint8_t ch, int32_t strategy, const BitTable128*
             }
             return true;
         default:
-            /* System tables and unknown - echo all except control */
-            return ch >= 32 && ch < 127;
+            /* The system tables 3-6 and any other value never get here: the read
+             * stops the program by name first (strategy_known). */
+            return false;
     }
+}
+
+/* The break and echo strategies whose meaning is known: -1 (none), 0, 1, 2, 7, 8, 9.
+ * 3 to 6 are SINTRAN's own tables, which the manual does not list and which were not
+ * measured; a read that asks for one (or for any other value) stops the program by name. */
+static bool strategy_known(int32_t s) {
+    return s == -1 || (s >= 0 && s <= 2) || (s >= 7 && s <= 9);
 }
 
 MonResult mon_503B_InputString(MonContext* ctx) {
@@ -143,6 +150,19 @@ MonResult mon_503B_InputString(MonContext* ctx) {
 
     MON_LOG_IN_WORD(ctx, 0, "DevNo");
     MON_LOG_IN_WORD(ctx, 1, "MaxNo");
+
+    /* A disk file opened for sequential write (access 0): SINTRAN III VSX/500 L gave 127B
+     * (file number out of range) for break strategies 1 to 6, the first call, nothing
+     * written (nd-lang probe G503 on lane 2, 2026-12-01: a :DATA file opened with access 0).
+     * A file opened for reading (the ND Linker reads LINKER:INIT, access 1, this way) was not
+     * measured and goes on to the read below. Only 503B: 511B DVIO was not measured. */
+    OpenFileEntry* wfile = is_mass_storage_file(device_no)
+                         ? mon_file_table_get((int)device_no) : NULL;
+    if (wfile && wfile->in_use && wfile->access_mode == ACCESS_SEQ_WRITE) {
+        mon_log(MON_LOG_DEBUG, MON_ID_503B ": file %o open for write: 127B, as SINTRAN III", device_no);
+        mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);  /* 127B File number out of range */
+        return MON_ERROR;
+    }
 
     /* DVINST returns the byte count in argument 2. */
     MonResult r = mon_dvinst_read(ctx, device_no, max_bytes, 2, buffer_addr);
@@ -201,24 +221,6 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
         break_table_ptr = mon_get_user_break_table(device_no);
     }
 
-    /* Guard against a mis-decoded user break table. The ND LINKER's 503B DVINST
-     * uses a 14-arg layout that differs from NC's (arg[1] is a procedure pointer,
-     * not MaxNo; args[6..9] are not an inline break table - see MON_TO_BINARY_PLAN
-     * "503B DVINST arg-layout mismatch"). Read positionally, its "table" is garbage
-     * that breaks on the letter 'T' but NOT on CR, so every command truncates at
-     * its first 'T'. A valid terminal line-input break table ALWAYS breaks on CR
-     * (0x0D). If a user-table strategy yields a table that does not break on CR,
-     * treat it as invalid and fall back to MAC-style line breaks (CR/LF/ESC/EOF).
-     * NC uses strategy 1 and is unaffected. (Remove once the linker's true 503B
-     * parameter layout is mapped and the args are read correctly.) */
-    if ((break_strat == BREAK_STRAT_USER || break_strat == BREAK_STRAT_LAST_USER) &&
-        (!break_table_ptr || !bit_table_test_bit(break_table_ptr, BREAK_CHAR_CR))) {
-        mon_log(MON_LOG_WARN, MON_ID_503B ": user break table does not break on CR"
-                " - falling back to MAC-style line break (unresolved 503B arg layout)");
-        break_strat = BREAK_STRAT_MAC;
-        break_table_ptr = NULL;
-    }
-
     /* Echo table handling:
      * Strategy 7 or 8 with inline T1-T4: read and store to device state
      * Strategy 7 or 8 without inline: use device's current user table
@@ -238,6 +240,15 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
     else if (echo_strat == ECHO_STRAT_USER || echo_strat == ECHO_STRAT_LAST_USER) {
         /* Strategy 7 or 8 without inline: use current device table */
         echo_table_ptr = mon_get_user_echo_table(device_no);
+    }
+
+    if (!strategy_known(break_strat) || !strategy_known(echo_strat)) {
+        char why[160];
+        snprintf(why, sizeof why, "InputString (503B): break strategy %d, echo strategy %d: "
+                 "the system tables 3 to 6 (and other values) were not measured on SINTRAN III",
+                 (int)break_strat, (int)echo_strat);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
     }
 
     /* Identify device type */

@@ -1966,6 +1966,49 @@ static void test_263B_as_sintran(void) {
           "263B IOFlag 2: not measured, stops by name");
 }
 
+/* 503B InputString as SINTRAN III VSX/500 L answered nd-lang probe G503 on lane 2: a disk
+ * file opened for sequential write (access 0) gives 127B for break strategies 1 to 6, nothing
+ * written. The system tables 3 to 6, as break or echo strategy, were not measured on the
+ * terminal: a read that asks for one stops by name. */
+static MonResult call_503B(MonContext* ctx, uint32_t dev, int32_t bs, int32_t es) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x300, dev);
+    mock_write_word(NULL, 0x304, 200);
+    mock_write_word(NULL, 0x308, 0175252u);
+    mock_write_word(NULL, 0x310, (uint32_t)bs);
+    mock_write_word(NULL, 0x314, (uint32_t)es);
+    ctx->arg_count = 6;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x308;
+    ctx->arg_addresses[3] = 0x400;
+    ctx->arg_addresses[4] = 0x310;
+    ctx->arg_addresses[5] = 0x314;
+    ctx->mon_number = 0503u;
+    return mon_dispatch(ctx);
+}
+static void test_503B_as_sintran(void) {
+    MonContext ctx;
+    uint32_t fno;
+    printf("== 503B InputString (probe G503) ==\n");
+    fno = open_217("\"G503-A\"", 0);
+    check(fno >= 0100, "a file open for sequential write");
+    for (int32_t s = 1; s <= 6; s++) {
+        check(call_503B(&ctx, fno, s, 0) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NUMBER_RANGE &&
+                  !ctx.halt_requested && mock_read_word(NULL, 0x308) == 0175252u,
+              "503B on a file open for write: 127B, nothing written (G503)");
+    }
+    mon_file_close((int)fno);
+    for (int32_t s = 3; s <= 6; s++) {
+        check(call_503B(&ctx, 1, s, 0) == MON_ERROR && ctx.halt_requested,
+              "503B on the terminal, break strategy 3 to 6: not measured, stops by name");
+        check(call_503B(&ctx, 1, 2, s) == MON_ERROR && ctx.halt_requested,
+              "503B on the terminal, echo strategy 3 to 6: not measured, stops by name");
+    }
+    check(call_503B(&ctx, 1, 10, 0) == MON_ERROR && ctx.halt_requested,
+          "503B break strategy 10: no such strategy in the manual, stops by name");
+}
+
 /* 334B GetErrorMessage as SINTRAN III VSX/500 L answered nd-lang probes G334 and G33A on lane 2:
  * the text 64B prints, ERROR CODE OUTSIDE RANGE without the number for a number with no text of
  * its own and for 0, 400B and 177777B, an apostrophe after it, the normal return; bytes after
@@ -3216,6 +3259,7 @@ int main(void) {
     test_open_twice_50B_as_sintran();
     test_hold_104B_as_sintran();
     test_263B_as_sintran();
+    test_503B_as_sintran();
     test_334B_as_sintran();
     test_400B_ends_program();
     test_close_all_keeps_scratch_43B();

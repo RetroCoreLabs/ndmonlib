@@ -253,6 +253,17 @@ emulation:
         meaning: 'Missing parameter (fewer than 4 CALLG args)'
 
   verified:
+    - claim: 'On a disk file opened for sequential write (access 0) 503B gives 127B, nothing written.'
+      evidence: >-
+        nd-lang probe G503 on lane 2 (SINTRAN III VSX/500 L), 2026-12-01: a :DATA file opened
+        with 50B access 0, break strategies 1 to 6, each call the error return with 127B and
+        NoOfBytesRet not written (nd-lang docs/measurements/moncall-503b-130b-2026-12-01.md).
+        A file opened for reading was not measured.
+    - claim: 'The guard that turned a user break table without CR into the MAC set is removed.'
+      evidence: >-
+        The ND Linker B01 (the program it was made for) passes break and echo strategy 7 with
+        a table that breaks on CR on the terminal and strategy 1 on LINKER:INIT; nd500x with
+        LINKER-B01, OPEN-DOMAIN, CLOSE logged no guard message (2026-12-01).
     - claim: >-
         BLOCKING-READ SEMANTICS: a terminal DVINST with NO input available SUSPENDS
         (STOP_WAIT_INPUT) rather than returning an empty line. Nothing is consumed,
@@ -284,15 +295,6 @@ emulation:
 
   unverified:
     - >-
-      THE LINKER'S 503B ARGUMENT LAYOUT IS NOT FULLY MAPPED. Read positionally, the
-      linker's 14-arg call yields args[6..9] that are NOT an inline break table -
-      the resulting "table" breaks on the letter 'T' but NOT on CR, truncating every
-      command at its first 'T'. nd500x GUARDS against this rather than fixing it: if
-      a user-table strategy yields a table that does not break on CR, the table is
-      treated as invalid and the read falls back to MAC-style line breaks. A valid
-      terminal line-input break table ALWAYS breaks on CR. This guard should be
-      removed once the linker's true parameter layout is mapped.
-    - >-
       MaxNo CLAMPING IS AN EXPERIMENT, NOT A CONTRACT. The linker passes MaxNo =
       0xF80000CB (a leftover CALLG target address, not a length). nd500x CLAMPS to
       2048 instead of erroring, explicitly to test whether its command read then
@@ -305,8 +307,9 @@ emulation:
       buffer, and the carve captured the handler CODE but not the data-structure
       DECLARATIONS that give those displacements meaning. See the folder's ADDENDUM.md.
     - >-
-      Break/echo strategies 3-6 (system-defined tables) are NOT implemented; the core
-      falls through to a PLACEHOLDER using the MAC set.
+      Break/echo strategies 3-6 (SINTRAN's own tables, not listed in the manual) are
+      not measured: a read that asks for one, or for a value above 9, stops the
+      program by name (2026-12-01). The MAC set used in their place before is gone.
     - >-
       A DEBUG PROBE REMAINS IN THE HANDLER, gated behind ND500X_DVINST_DUMP.
 
