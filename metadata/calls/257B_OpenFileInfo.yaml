@@ -116,6 +116,25 @@ examples:
       ACODE, ...
       DEVNO, ...
     mon_number: 257
+calling:
+  nd100:
+    measured:
+      - what: "ZZNOSUCHQ, type DATA: P+1, A 56B; \"MQA-A\" opened with 50B access 0, then MQA-A DATA: the skip, T 101B, A 1; MQA-A with type ERR (no such file): 56B; MQA-A DATA after 43B closed it: P+1, A 255B (FILE NOT OPEN). T was not written on an error."
+        evidence: "nd-lang tools/image/nd100-probes/MONQA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
+    available: true
+    params:
+      - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, example: mac, note: 'LDX (FILE'}}
+      - {name: FileType, loc: reg_addr, regs: [A], kind: text, bytes: 16, source: {doc: manual, example: mac, note: 'LDA (TYPE'}}
+    result:
+      - {name: FileNo, reg: T}
+      - {name: AccessCode, reg: A}
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 257; STT FILNO, STA ACODE on the normal return; MONQA'}
+  nd500:
+    available: false
+    note: 'The ND-500 entry is the hand-written mon_257B_OpenFileInfo. It gives 56B for any file not open, where SINTRAN III gave an ND-100 program 255B for a file that is there but not open (MONQA); the ND-500 answer was not measured.'
 compatibility:
   manual_box:     # the manual's compatibility box, exact words
     machines: ND-100 and ND-500

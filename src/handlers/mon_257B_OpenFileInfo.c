@@ -27,6 +27,9 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_path.h"
+#include "mon_calling_gen.h"
+#include <unistd.h>
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
@@ -127,4 +130,46 @@ MonResult mon_257B_OpenFileInfo(MonContext* ctx) {
     mon_set_success(ctx);
     if (ctx->set_k_flag) ctx->set_k_flag(ctx->cpu, 1);
     return MON_SUCCESS;
+}
+
+/* The ND-100 work part (the generated entry mon_nd100_257B: X the name, A the default type; the
+ * skip with the file number in T and the access code in A; the code in A at P+1). Measured on
+ * SINTRAN III VSX/500 L by nd-lang probe MONQA (lane 2): a name of no file 056B; MQA-A:DATA
+ * opened with 50B access 0: the skip, T 101B, A 1; the same name with type ERR (no such file)
+ * 056B; MQA-A:DATA after 43B closed it: 255B FILE NOT OPEN. A file open with another access was
+ * not measured from an ND-100 program and stops by name; D was not looked at and is left. */
+MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
+    char want_name[65];
+    char want_type[17];
+    mon_text_to_cstring(a->FileName, a->FileName_len, want_name, (int)sizeof want_name);
+    mon_text_to_cstring(a->FileType, a->FileType_len, want_type, (int)sizeof want_type);
+    if (strchr(want_name, ':') || strchr(want_name, '(') || strchr(want_name, '"')) {
+        mon_request_halt(ctx, "OpenFileInfo (257B) from an ND-100 program with a type, a user or "
+                              "quotes in the name was not measured");
+        return MON_ERROR;
+    }
+    for (int fn = FILE_NUMBER_MIN; fn <= FILE_NUMBER_MAX; fn++) {
+        OpenFileEntry* e = mon_file_table_get(fn);
+        if (!e || !e->in_use) continue;
+        if (!name_eq(e->object_entry.object_name, sizeof(e->object_entry.object_name), want_name))
+            continue;
+        if (want_type[0] &&
+            !name_eq(e->object_entry.type, sizeof(e->object_entry.type), want_type))
+            continue;
+        if (e->access_mode != ACCESS_SEQ_WRITE) {
+            mon_request_halt(ctx, "OpenFileInfo (257B) from an ND-100 program on a file opened "
+                                  "with an access other than 0 was not measured");
+            return MON_ERROR;
+        }
+        a->FileNo = (uint32_t)fn;
+        a->AccessCode = 1u;   /* access 0 gave 1 (MONQA 02) */
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* Not open: a file that is there 255B FILE NOT OPEN, else 056B NO SUCH FILE NAME (MONQA) */
+    char host_path[256];
+    const int there = mon_translate_path(want_name, want_type[0] ? want_type : NULL, host_path,
+                                         sizeof host_path) == 0 && access(host_path, F_OK) == 0;
+    mon_set_error(ctx, there ? 0255 : MON_ERR_NO_SUCH_FILE_NAME);
+    return MON_ERROR;
 }

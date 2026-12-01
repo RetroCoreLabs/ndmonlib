@@ -18,6 +18,7 @@
 #include "mon.h"
 #include "mon_config.h"
 #include "mon_errors.h"
+#include "mon_path.h"
 #include "mon_file_table.h"
 #include "mon_terminal_state.h"
 #include "mon_calling.h"
@@ -1614,6 +1615,26 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
               "ND-100 221B with a start address and a page count: not measured, stops by name");
         m50_mem[03301] = 0;
+        /* 257B from an ND-100 program (nd-lang probe MONQA on lane 2): X the name, A the type */
+        m50_text(03200, "M221N-A'"); m50_text(03240, "DATA'"); m50_text(03250, "ZZNOSUCHQ'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.x = 03250; c.a = 03240; c.t = 1; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0257;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 056 && c.t == 1,
+              "ND-100 257B no such file: 056B at P+1, T kept (MONQA 01)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.x = 03200; c.a = 03240; c.t = 1; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0257;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0255,
+              "ND-100 257B a file that is there, not open: 255B FILE NOT OPEN (MONQA 03)");
+        {
+            const uint16_t f0 = (uint16_t)(nd100_open(&ctx, &c, "M221N-A'", "DATA'", 0) == MON_SUCCESS ? c.a : 0);
+            m50_text(03200, "M221N-A'"); m50_text(03240, "DATA'");   /* nd100_open cleared the memory */
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.x = 03200; c.a = 03240; c.t = 1; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0257;
+            const MonResult r257 = mon_nd100_dispatch(&ctx, &c);
+            check(f0 >= 0100 && r257 == MON_SUCCESS && c.skip == 1 && c.t == f0 && c.a == 1,
+                  "ND-100 257B a file open with access 0: the skip, T the file, A 1 (MONQA 02)");
+            mon_file_close(f0);
+        }
         {
             char hp[256];
             if (mon_translate_path("M221N-A", "DATA", hp, sizeof hp) == 0) unlink(hp);

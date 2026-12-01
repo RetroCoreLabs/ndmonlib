@@ -1998,6 +1998,75 @@ static inline MonResult mon_nd100_221B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 257B OpenFileInfo (metadata/calls/257B_OpenFileInfo.yaml) -------------------------------------------- */
+typedef struct MonArgs_257B {
+    uint8_t  FileName[64];
+    uint32_t FileName_len;
+    uint8_t  FileType[16];
+    uint32_t FileType_len;
+    uint32_t FileNo;
+    uint32_t AccessCode;
+} MonArgs_257B;
+MonResult mon_work_257B_OpenFileInfo(MonContext *ctx, MonArgs_257B *a);
+
+static inline int mon_fetch_nd100_257B(MonNd100 *c, MonArgs_257B *a)
+{
+    {   /* FileName: bytes from the word address in X, left byte first; at most 64;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->x;
+        uint32_t i = 0;
+        while (i < 64u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->FileName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->FileName_len = i;
+    }
+    {   /* FileType: bytes from the word address in A, left byte first; at most 16;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->a;
+        uint32_t i = 0;
+        while (i < 16u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->FileType[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->FileType_len = i;
+    }
+    return 0;
+}
+static inline void mon_return_nd100_257B(MonContext *ctx, MonNd100 *c, const MonArgs_257B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->t = (uint16_t)a->FileNo;  /* FileNo */
+        c->a = (uint16_t)a->AccessCode;  /* AccessCode */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_257B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_257B a;
+    a.FileName_len = 0;
+    a.FileType_len = 0;
+    a.FileNo = 0;
+    a.AccessCode = 0;
+    const int e = mon_fetch_nd100_257B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_257B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_257B_OpenFileInfo(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_257B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 262B GetSystemInfo (metadata/calls/262B_GetSystemInfo.yaml) ------------------------------------------- */
 typedef struct MonArgs_262B {
     uint32_t Number;
