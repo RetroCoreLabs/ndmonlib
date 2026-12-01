@@ -23,6 +23,11 @@
 #include <dirent.h>  /* SINTRAN abbreviated-name resolution */
 #include <ctype.h>   /* toupper, mon_file_delete */
 #include <errno.h>   /* mon_file_delete */
+#ifdef _WIN32
+#include <windows.h> /* GetDiskFreeSpaceExA: the room on the host disk */
+#else
+#include <sys/statvfs.h> /* statvfs: the room on the host disk */
+#endif
 #include "mon_errors.h"
 #include "mon_parity.h" /* the parity flag of a host file (ndfs.parity) */
 #include "mon_xat.h"    /* NAME.TYPE.xat side files */
@@ -692,6 +697,8 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
         return delete_stop(why, why_max, text);
     }
     mon_log(MON_LOG_DEBUG, "DELETE: '%s' -> %s deleted", spec, path);
+    /* Its pages go back to the owner, read from the side file before that goes. */
+    if (mon_file_release_pages(path, text, sizeof text) != 0) return delete_stop(why, why_max, text);
     /* The side file NAME.TYPE.xat goes with the file, as RetroIO's XatSidecar.Delete does. */
     if (mon_xat_remove(path) != 0)
         return delete_stop(why, why_max, "the file is deleted, but its side file .xat could "
@@ -1561,6 +1568,114 @@ int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why
         remove(host_path);
         snprintf(why, why_max, "CreateFile: %s", rwhy);
         return MON_FILE_CREATE_STOP;
+    }
+    return 0;
+}
+
+/* The free space of the host disk that holds dir, in 2048-byte pages. 1 and the count, or 0. */
+static int host_free_pages(const char* dir, uint64_t* pages) {
+#ifdef _WIN32
+    ULARGE_INTEGER avail;
+    if (!GetDiskFreeSpaceExA(dir, &avail, NULL, NULL)) return 0;
+    *pages = (uint64_t)avail.QuadPart / 2048u;
+#else
+    struct statvfs sv;
+    if (statvfs(dir, &sv) != 0) return 0;
+    *pages = ((uint64_t)sv.f_bavail * (uint64_t)sv.f_frsize) / 2048u;
+#endif
+    return 1;
+}
+
+/* The why of a page count that cannot be charged. */
+static int pages_stop(char* why, size_t why_max, const char* owner) {
+    snprintf(why, why_max, "CreateFile with a page count: user %s has no good "
+             MON_CONFIG_PAGES_RESERVED_KEY " and " MON_CONFIG_PAGES_USED_KEY " in "
+             MON_CONFIG_USER_FILE " of the SINTRAN root, or it could not be written", owner);
+    return MON_FILE_CREATE_STOP;
+}
+
+int mon_file_create_pages(const char* host_path, bool replace_scratch, uint32_t pages, char* why,
+                          size_t why_max) {
+    char owner[SINTRAN_MAX_USER + 1];
+    char dir[512];
+    char xwhy[1200];
+    uint64_t room;
+    int r;
+    FILE* fp;
+
+    /* MCRFI: the name and the object entry come first (CROBJ 115605B), so a file that is
+     * there gives 076B before the page count is looked at: 'ALC-A' made, then 'ALC-A' with -1
+     * pages gave 076B (nd-lang probe ALC1 case 03, lane 2). */
+    fp = fopen(host_path, "rb");
+    if (fp) {
+        fclose(fp);
+        if (!replace_scratch) return MON_FILE_CREATE_EXISTS;
+    }
+    /* 115630B-115634B: a count of 0 (both words) skips the page work: an indexed file. */
+    if (pages == 0u) return mon_file_create_empty(host_path, replace_scratch, why, why_max);
+    /* 115637B-115641B: LDD of the count, JAP: the high word negative gives 067B (probe ALC1
+     * cases 01 and 10: -1 and 20000000000B; M221 case 05). */
+    if ((int32_t)pages < 0) return MON_ERR_NO_CONTIGUOUS_SPACE;
+    if (replace_scratch) {
+        snprintf(why, why_max, "CreateFile of a scratch file with a page count was not measured");
+        return MON_FILE_CREATE_STOP;
+    }
+    if (mon_path_owner(host_path, owner, sizeof owner) == 0) {
+        snprintf(why, why_max, "CreateFile: %s lies in no user folder", host_path);
+        return MON_FILE_CREATE_STOP;
+    }
+    /* 115643B: CUSED charges the owner (075B over the quota: ALC1 cases 05, 08, 09; M221 06). */
+    r = mon_config_change_pages_used(owner, (int32_t)pages);
+    if (r == MON_PAGES_OVER) return MON_ERR_NO_MORE_PAGES;
+    if (r != MON_PAGES_CHANGED) return pages_stop(why, why_max, owner);
+    /* The page run (115677B on, RSPAG): none gives 067B and 116044B hands the charge back
+     * through CUSED (probe ALC2: 14000 and 12000 pages inside the quota but not on the pack
+     * gave 067B and left the user's used pages as they were). */
+    snprintf(dir, sizeof dir, "%s", host_path);
+    {
+        char* sep = (char*)host_last_separator(dir);
+        if (sep) *sep = '\0';
+    }
+    if (!host_free_pages(dir, &room)) {
+        (void)mon_config_change_pages_used(owner, -(int32_t)pages);
+        snprintf(why, why_max, "CreateFile: the free space of the host disk under %s is not known", dir);
+        return MON_FILE_CREATE_STOP;
+    }
+    if (room < (uint64_t)pages) {
+        if (mon_config_change_pages_used(owner, -(int32_t)pages) != MON_PAGES_CHANGED)
+            return pages_stop(why, why_max, owner);
+        return MON_ERR_NO_CONTIGUOUS_SPACE;
+    }
+    r = mon_file_create_empty(host_path, false, why, why_max);
+    if (r == 0 && mon_xat_set_number(host_path, MON_XAT_PAGES_IN_FILE_KEY, (long)pages, xwhy,
+                                     sizeof xwhy) != 0) {
+        snprintf(why, why_max, "CreateFile: %s", xwhy);
+        remove(host_path);
+        (void)mon_xat_remove(host_path);
+        r = MON_FILE_CREATE_STOP;
+    }
+    if (r != 0) (void)mon_config_change_pages_used(owner, -(int32_t)pages);
+    return r;
+}
+
+int mon_file_release_pages(const char* host_path, char* why, size_t why_max) {
+    char owner[SINTRAN_MAX_USER + 1];
+    long n = 0;
+    int r = mon_xat_get_number(host_path, MON_XAT_PAGES_IN_FILE_KEY, &n, why, why_max);
+    if (r < 0) return -1;
+    if (r == 0 || n == 0) return 0;
+    if (n < 0 || n > 2147483647L || mon_path_owner(host_path, owner, sizeof owner) == 0) {
+        snprintf(why, why_max, "%s: %s %ld, or the file lies in no user folder", host_path,
+                 MON_XAT_PAGES_IN_FILE_KEY, n);
+        return -1;
+    }
+    /* That a delete gives the pages back is an inference: the delete path of SINTRAN III was
+     * not traced past the names DLPAG/DFPAG (NDInsight allocation.md section 9) and not
+     * measured. */
+    if (mon_config_change_pages_used(owner, -(int32_t)n) != MON_PAGES_CHANGED) {
+        snprintf(why, why_max, "the %ld pages of %s could not be given back to user %s in "
+                 MON_CONFIG_USER_FILE, n, host_path, owner);
+        return -1;
     }
     return 0;
 }

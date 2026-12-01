@@ -233,6 +233,25 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
 #define MON_FILE_CREATE_EXISTS (-62)
 #define MON_FILE_CREATE_STOP   (-1)
 int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why, size_t why_max);
+/* A new file of `pages` pages, the checks in SINTRAN III's order (CreateFile, 006-S3FS MCRFI
+ * 115430B; nd-lang docs/measurements/moncall-221b-pages-2026-12-02.md):
+ *   the file is there                      MON_FILE_CREATE_EXISTS (076B)
+ *   pages 0                                an indexed file, no page charged
+ *   pages negative (32-bit)                MON_ERR_NO_CONTIGUOUS_SPACE (067B)
+ *   the owner's used + pages over reserved MON_ERR_NO_MORE_PAGES (075B)
+ *   no room for the pages                  MON_ERR_NO_CONTIGUOUS_SPACE (067B), the charge given back
+ * Made: the owner's ndfs.pages_used grows by pages and the file's side file holds
+ * ndfs.pages_in_file, so a delete gives them back. A refused create leaves no file. The file
+ * holds 0 bytes either way. The owner is the user folder the file lies in. The owner's page
+ * counts not in USERS.JSON, or a side file not written: MON_FILE_CREATE_STOP with why set.
+ * The room on the pack is the host disk's free space in 2048-byte pages (an emulator choice:
+ * the host folder has no pack and no runs of pages, so "contiguous" cannot be checked). */
+int mon_file_create_pages(const char* host_path, bool replace_scratch, uint32_t pages, char* why,
+                          size_t why_max);
+/* Gives the pages of a file about to be deleted back to its owner: ndfs.pages_in_file of its
+ * side file taken off the owner's ndfs.pages_used. 0 when given back or the side file has no
+ * page count; -1 with why set when they could not be. */
+int mon_file_release_pages(const char* host_path, char* why, size_t why_max);
 int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode, int requested_file_no);
 int mon_file_open(const char* filename, const char* filetype, uint8_t access_mode);
 int mon_file_close(int file_number);

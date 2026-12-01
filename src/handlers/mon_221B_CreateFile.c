@@ -18,8 +18,9 @@
  *   tests/moncall M221, BUGS.md M23):
  *     076B File already exists (the same name again)
  *     021B Illegal character in parameter (a name in quotes)
- *     067B Contiguous space not available (NoOfPages -1) and 075B No more pages
- *     available for this user (NoOfPages 7777777B): NOT done here, M23 open
+ *     067B Contiguous space not available (NoOfPages negative, or no room on the pack)
+ *     075B No more pages available for this user (used + NoOfPages over the quota)
+ *   The order and the quota from the carved MCRFI/CUSED code (mon_file_create_pages).
  *
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
@@ -121,13 +122,20 @@ static MonResult create_file(MonContext* ctx, const char* filename, uint32_t sta
     /* The new file holds 0 bytes, indexed or contiguous: under SINTRAN III the contiguous
      * file of 4 pages (nd-lang tests/moncall M221 case 03) came off the pack with 0 bytes,
      * as CREATE-FILE's do (MC41). It was filled with NoOfPages * 2048 bytes here before
-     * (BUGS.md M23). The pages a contiguous file reserves are not kept: a host file has no
-     * pages (open in M23, with the page-count errors 067B and 075B). */
+     * (BUGS.md M23). The page count is checked and charged to the owner in SINTRAN's order
+     * by the file layer (mon_file_create_pages: 076B, then 067B for a negative count, 075B
+     * over the quota, 067B when there is no room). */
     char why[1200];
-    int made = mon_file_create_empty(host_path, is_scratch_file != 0, why, sizeof why);
+    int made = mon_file_create_pages(host_path, is_scratch_file != 0, num_pages, why, sizeof why);
     if (made == MON_FILE_CREATE_EXISTS) {
         mon_log(MON_LOG_WARN, MON_ID_221B ": File '%s' already exists", host_path);
         mon_set_error(ctx, MON_ERR_FILE_ALREADY_EXISTS);  /* 076B File already exists */
+        return MON_ERROR;
+    }
+    if (made == MON_ERR_NO_CONTIGUOUS_SPACE || made == MON_ERR_NO_MORE_PAGES) {
+        mon_log(MON_LOG_WARN, MON_ID_221B ": '%s' with %o pages -> %o", host_path, num_pages,
+                (unsigned)made);
+        mon_set_error(ctx, made);  /* 067B or 075B */
         return MON_ERROR;
     }
     if (made != 0) {

@@ -458,7 +458,7 @@ only such commands); `COPY` (equal to a command and the start of COPY-FILE) thro
 console it ran COPY.
 
 
-## M23 - 50B OpenFile and 221B CreateFile: answers that differ from SINTRAN III (fixed in part 2026-11-30, four points open)
+## M23 - 50B OpenFile and 221B CreateFile: answers that differ from SINTRAN III (fixed in part 2026-11-30 and 2026-12-02, three points open)
 
 nd-lang `tests/moncall` M50 and M221 (SINTRAN III VSX/500 L on nd100x with its ND-5000, both
 CPUs, twice on two boots; nd-lang `docs/measurements/moncall-t2-2026-11-30.md` batch 5), against
@@ -483,11 +483,22 @@ Still open:
   504B), 11 with a new name in quotes or on a file open for write, and codes above 11. The ND-100 gave 104B for 10 and 11 (12B and 13B), and for 13B on a
   file that does not exist: there the code is checked before the name. These two cases run only
   in the ND-100 probe of nd-lang (`M50.cases` cases 06 and 10).
-- **221B page counts**: -1 pages gave 067B Contiguous space not available and 7777777B pages
-  075B No more pages available for this user, on both CPUs. ndmonlib keeps no page count per user
-  and makes the file. ND-100 probe only (`M221.cases` cases 05 and 06).
-- **221B the pages of a contiguous file** are not kept (a host file has no pages); what
-  FILESIZE or a random read past the end of such a file gives is not measured.
+- **221B page counts: fixed 2026-12-02.** -1 pages gave 067B Contiguous space not available and
+  7777777B pages 075B No more pages available for this user, on both CPUs; ndmonlib made the file.
+  The order of the checks is read from the carved code (006-S3FS MCRFI 115430B, CUSED 55206B) and
+  measured with nd-lang probes ALC1 and ALC2 on lane 2 (nd-lang
+  docs/measurements/moncall-221b-pages-2026-12-02.md): 021B and 076B first; 0 pages an indexed
+  file, nothing charged; a negative count 067B; used + count over reserved 075B; no room 067B with
+  the charge given back; a refused create leaves no file. Now `mon_file_create_pages` in
+  mon_file_table.c does this for 221B and for CREATE-FILE through 70B. The user's counts are in
+  USERS.JSON (`ndfs.pages_reserved`, `ndfs.pages_used`, RetroIO's key names); without them a
+  count above 0 stops the program by name. The file's pages go in its side file
+  (`ndfs.pages_in_file`), and 54B/DELETE-FILE give them back. Emulator choices, not SINTRAN
+  facts: the room is the host disk's free space in 2048-byte pages (a host folder has no runs of
+  pages, so "contiguous" is not checked); giving pages back on delete is inference (the delete
+  path was not traced or measured). Tests: `test_221B_pages_as_sintran`. Still open: an indexed
+  file's pages as it is written are not charged (SINTRAN's GPAGE charges CUSED), and what
+  FILESIZE or a random read past the end of a contiguous file gives is not measured.
 - A file already open, opened again: measured 2026-12-01 with nd-lang probe G5DA on lane 2 (ND-500):
   2 then 2, 0 then 0 and 1 then 2 give 105B; 2 then 1 gives 116B; 1 then 1 opens it again.
   ndmonlib answers so (`open_again_answer` in mon_file_table.c, test_open_twice_50B_as_sintran);

@@ -2236,10 +2236,16 @@ static void test_nd100_50B(void) {
     mon_file_table_reset();
 }
 
+static void write_user_list(const char* text);
 static void test_m23_50B_221B_as_sintran(void) {
     MonContext ctx;
     uint32_t fa, fb;
     printf("== M23: 50B OpenFile, 221B CreateFile as SINTRAN III ==\n");
+    /* the 4-page file is charged to its owner (test_221B_pages_as_sintran) */
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                    "    \"ndfs.pages_reserved\": 1000, \"ndfs.pages_used\": 0 }\n"
+                    "] }\n");
 
     check(call_m23_221(&ctx, "M23-A", 0u, 0u) == MON_SUCCESS && size_of("M23-A.DATA") == 0,
           "221B 'M23-A', 0, 0: made M23-A:DATA, the default type (M221 01)");
@@ -2307,6 +2313,11 @@ static void test_m23_50B_221B_as_sintran(void) {
     check(call_open(&ctx, 0, ACCESS_SEQ_READ, "M23-D", "DATA") == MON_SUCCESS,
           "50B after the close the file opens again");
     mon_file_close((int)mock_read_word(NULL, 0x100));
+    {
+        char p[1024];
+        snprintf(p, sizeof p, "%s/%s", root, MON_CONFIG_USER_FILE);
+        unlink(p);
+    }
 }
 
 /* 50B on a file the program already has open, as SINTRAN III VSX/500 L gave it to the
@@ -3221,9 +3232,21 @@ static void test_callcommand_70B_create_file_M10(void) {
           "70B CRE-FI M41C,0: the file M41C:DATA (type DATA by default)");
     unlink(path);
     host_path_of(path, sizeof(path), "M41B.DATA"); unlink(path);
+    /* the 3 pages are charged to the owner, as 221B does (the same file-layer routine) */
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                    "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0 }\n"
+                    "] }\n");
     check(call_70B(&ctx, "CREATE-FILE M41B:DATA,3'") == MON_SUCCESS && access(path, F_OK) == 0,
           "70B CREATE-FILE M41B:DATA,3: made");
+    check(call_70B(&ctx, "CREATE-FILE M41D:DATA,8'") == MON_ERROR && ctx.halt_requested,
+          "70B CREATE-FILE over the quota: stopped by name (SINTRAN's text not measured)");
     unlink(path);
+    {
+        char p[1024];
+        snprintf(p, sizeof p, "%s/%s", root, MON_CONFIG_USER_FILE);
+        unlink(p);
+    }
     /* M22: a '-' in the name (nd-lang tests/moncall M70 case 01) */
     host_path_of(path, sizeof(path), "M70-A.DATA"); unlink(path);
     check(call_70B(&ctx, "CREATE-FILE M70-A:DATA,0'") == MON_SUCCESS && !ctx.halt_requested &&
@@ -4111,6 +4134,81 @@ static void test_delete_file_70B_54B_as_sintran(void) {
     unlink(outside);
 }
 
+/* 221B CreateFile with a page count, as SINTRAN III VSX/500 L gave it on lane 2 (nd-lang probes
+ * ALC1 and ALC2, docs/measurements/moncall-221b-pages-2026-12-02.md; tests/moncall M221 cases
+ * 05 and 06) and as the carved MCRFI and CUSED code orders it: 021B and 076B before the count,
+ * a negative count 067B, used + count over the quota 075B (equal is taken), no room 067B with
+ * the charge given back; a refused create leaves no file. The pages are charged to the owner
+ * in USERS.JSON and given back when the file is deleted with 54B. */
+static void test_221B_pages_as_sintran(void) {
+    MonContext ctx;
+    printf("== 221B CreateFile: page counts, quota and room ==\n");
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                    "    \"ndfs.pages_reserved\": 200, \"ndfs.pages_used\": 100 }\n"
+                    "] }\n");
+    mon_config_set_current_user("TESTUSER");
+
+    check(call_m23_221(&ctx, "P221-A", 0u, 0xFFFFFFFFu) == MON_ERROR &&
+              ctx.error_code == 067 && size_of("P221-A.DATA") == -1 &&
+              users_json_has("\"ndfs.pages_used\": 100"),
+          "221B -1 pages: 067B, no file, nothing charged (ALC1 01, M221 05)");
+    check(call_m23_221(&ctx, "P221-A", 0u, 0u) == MON_SUCCESS && size_of("P221-A.DATA") == 0 &&
+              users_json_has("\"ndfs.pages_used\": 100"),
+          "221B the same name, 0 pages: made, nothing charged (ALC1 02)");
+    check(call_m23_221(&ctx, "P221-A", 0u, 0xFFFFFFFFu) == MON_ERROR &&
+              ctx.error_code == MON_ERR_FILE_ALREADY_EXISTS,
+          "221B a file that is there, -1 pages: 076B before the count (ALC1 03)");
+    check(call_m23_221(&ctx, "\"P221-Q\"", 0u, 0xFFFFFFFFu) == MON_ERROR &&
+              ctx.error_code == MON_ERR_ILLEGAL_CHARACTER,
+          "221B a name in quotes, -1 pages: 021B before the count (ALC1 04)");
+    check(call_m23_221(&ctx, "P221-F", 0u, 0x80000000u) == MON_ERROR &&
+              ctx.error_code == 067 && size_of("P221-F.DATA") == -1,
+          "221B 20000000000B pages (high bit set): 067B (ALC1 10)");
+    check(call_m23_221(&ctx, "P221-B", 0u, 07777777u) == MON_ERROR &&
+              ctx.error_code == 075 && size_of("P221-B.DATA") == -1 &&
+              users_json_has("\"ndfs.pages_used\": 100"),
+          "221B 7777777B pages over the quota: 075B, no file, nothing charged (ALC1 05, M221 06)");
+    check(call_m23_221(&ctx, "P221-C", 0u, 10u) == MON_SUCCESS && size_of("P221-C.DATA") == 0 &&
+              users_json_has("\"ndfs.pages_used\":\t110"),
+          "221B 10 pages: made with 0 bytes, 10 pages charged (ALC1 11)");
+    check(call_m23_221(&ctx, "P221-D", 0u, 90u) == MON_SUCCESS &&
+              users_json_has("\"ndfs.pages_used\":\t200"),
+          "221B 90 pages to exactly the quota: made (CUSED: reserved - used not negative)");
+    check(call_m23_221(&ctx, "P221-E", 0u, 1u) == MON_ERROR && ctx.error_code == 075 &&
+              size_of("P221-E.DATA") == -1,
+          "221B one page more: 075B (ALC1 08 and 09 after 07 used the quota)");
+    check(call_54B(&ctx, "P221-C:DATA'") == MON_SUCCESS && size_of("P221-C.DATA") == -1 &&
+              users_json_has("\"ndfs.pages_used\":\t190"),
+          "54B the 10-page file: deleted, its pages given back");
+
+    /* No room: a quota bigger than any host disk this runs on (2000000000 pages, 4 TB). */
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                    "    \"ndfs.pages_reserved\": 2147483647, \"ndfs.pages_used\": 0 }\n"
+                    "] }\n");
+    check(call_m23_221(&ctx, "P221-G", 0u, 2000000000u) == MON_ERROR &&
+              ctx.error_code == 067 && size_of("P221-G.DATA") == -1 &&
+              users_json_has("\"ndfs.pages_used\":\t0"),
+          "221B inside the quota but more than the room: 067B, the charge given back (ALC2 01, 03)");
+
+    /* The owner's page counts not known: stopped by name, no file. */
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11 }\n"
+                    "] }\n");
+    check(call_m23_221(&ctx, "P221-H", 0u, 4u) == MON_ERROR && ctx.halt_requested &&
+              size_of("P221-H.DATA") == -1,
+          "221B 4 pages with no ndfs.pages_reserved: stopped by name, no file");
+    check(call_m23_221(&ctx, "P221-I", 0u, 0u) == MON_SUCCESS,
+          "221B 0 pages needs no page counts");
+
+    {
+        char p[1024];
+        snprintf(p, sizeof p, "%s/%s", root, MON_CONFIG_USER_FILE);
+        unlink(p);
+    }
+}
+
 /* 310B In8AndFlag from an ND-100 program (nd-lang probe MONQX, lane 2): own terminal T 1,
  * the strategies after the log-in (break on every character), A D X loaded 1 2 3. Typed ABC and
  * RETURN: one character a call, echoed, skip return, A the character (even parity) in bits 15
@@ -4558,6 +4656,7 @@ int main(void) {
     test_callcommand_70B_create_file_M10();
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
+    test_221B_pages_as_sintran();
     test_executecommand_317B();
     test_m15_43B_16B_71B_72B_as_sintran();
     test_m17_36B_307B_as_sintran();

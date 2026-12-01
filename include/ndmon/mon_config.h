@@ -141,6 +141,31 @@ int mon_config_get_default_file_access(const char* user, unsigned* word);
 int mon_config_get_friends(const char* user, char* text, size_t size);
 
 /**
+ * Changes the pages a user occupies, as SINTRAN III's CUSED (006-S3FS 55206B, NDInsight
+ * SINTRAN/Filesystem/code-logic/allocation.md section 8) does: used + pages is the new
+ * count; when reserved minus that is below 0 (32-bit, signed) the change is refused with
+ * 075B and nothing is written, else the new count is stored. A negative `pages` gives pages
+ * back (CreateFile does so when the pack has no room after the charge, 116044B).
+ *
+ * The values are the user entry's (bytes 28-31 and 32-35), kept in USERS.JSON under the
+ * key names RetroIO gives the same fields (NdfsPropertyBagKeys PagesReserved, PagesUsed):
+ *
+ *   "ndfs.pages_reserved": the quota, a whole number 0 to 2147483647
+ *   "ndfs.pages_used":     the pages occupied, the same range
+ *
+ * Returns MON_PAGES_CHANGED (1) when stored; MON_PAGES_OVER (0) when refused (075B);
+ * MON_PAGES_NOT_KNOWN (-1) when USERS.JSON, the user or either key is not there, a value is
+ * not a whole number in the range, or the file could not be written. The caller must then
+ * stop by name, never take a quota it does not know.
+ */
+#define MON_CONFIG_PAGES_RESERVED_KEY "ndfs.pages_reserved"
+#define MON_CONFIG_PAGES_USED_KEY     "ndfs.pages_used"
+#define MON_PAGES_CHANGED   1
+#define MON_PAGES_OVER      0
+#define MON_PAGES_NOT_KNOWN (-1)
+int mon_config_change_pages_used(const char* user, int32_t pages);
+
+/**
  * The name of a user from its directory index and user index: the other way round from
  * mon_config_get_user_index, over the same USERS.JSON entries, for 214B GetUserName.
  * The first entry with both indexes counts. The name is copied as the file spells it.

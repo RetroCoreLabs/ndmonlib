@@ -45,6 +45,24 @@ file. `comment` is the usual place to say where the numbers come from. More of t
 entry (friends, default file access) goes into the user's object under its own key when a
 monitor call needs it and its values have been measured.
 
+## Page counts (221B CreateFile, CREATE-FILE)
+
+| Key | Where | What |
+|-----|-------|------|
+| `ndfs.pages_reserved` | user | Bytes 28-31 of the user entry: the user's page quota. A whole number 0 to 2147483647. |
+| `ndfs.pages_used` | user | Bytes 32-35: the pages the user's files hold. The same range. Written by ndmonlib. |
+
+The key names are RetroIO's for the same fields (`NdfsPropertyBagKeys.PagesReserved`,
+`PagesUsed`); `ndtool -u` prints the two values of a pack as `Reserved:` and `Used:`.
+
+A contiguous file (221B or CREATE-FILE with a page count above 0) is charged to the user whose
+folder it lies in, as SINTRAN III's CUSED does: used + count over reserved is refused with 075B
+and nothing is written; else `ndfs.pages_used` grows by the count. The file's side file
+`NAME.TYPE.xat` gets `"ndfs.pages_in_file": count`, and deleting the file (54B, DELETE-FILE)
+takes that off `ndfs.pages_used` again. A user without both keys, or with a bad value, stops a
+create with a page count by name; a create with 0 pages (an indexed file) does not read them.
+Measured on lane 2 and read from the carved code: ndmonlib `docs/BUGS.md` M23.
+
 ## Object indexes (217B GetAllFileIndexes)
 
 SINTRAN III gives each file the slot of its object entry in the user's object file

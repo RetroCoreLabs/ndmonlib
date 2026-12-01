@@ -15,6 +15,7 @@
 #include "ndmon/mon_error_text.h"
 
 #include <stdio.h>
+#include <stdlib.h> /* strtoul */
 #include <string.h>
 #include <unistd.h>
 
@@ -41,10 +42,10 @@ static int is_upper_or_digit(char c) {
 }
 
 int mon_command_create_file(const char* params, char* why, size_t why_max) {
-    char name[64], type[8], pages[16], path[1024];
+    char name[64], type[8], pages[16], path[1024], mwhy[1200];
     size_t n = 0, t = 0, k = 0;
     const char* p = params ? params : "";
-    FILE* f;
+    int made;
 
     while (*p == ' ') p++;
     if (*p == '"') {                     /* MC42: CREATE-FILE "M42A:DATA",0 */
@@ -89,16 +90,21 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
 
     if (mon_translate_path(name, type, path, sizeof path) != 0)
         return not_measured(why, why_max, "a file name ndmonlib cannot place on the host");
-    if (access(path, F_OK) == 0) {       /* MC41 step 5 */
+    /* MC41: indexed (0 pages) and contiguous (3 pages) files both hold 0 bytes. The file is
+     * made by the file layer's routine 221B CreateFile uses (mon_file_create_pages): the same
+     * order of checks, the pages charged to the owner, the access word of a new file. */
+    if (strlen(pages) > 10 || strtoul(pages, NULL, 10) > 2147483647UL)
+        return not_measured(why, why_max, "CREATE-FILE with a page count above 2147483647");
+    made = mon_file_create_pages(path, false, (uint32_t)strtoul(pages, NULL, 10), mwhy, sizeof mwhy);
+    if (made == MON_FILE_CREATE_EXISTS) { /* MC41 step 5 */
         say("FILE ALREADY EXISTS");
         return MON_COMMAND_DONE;
     }
-    /* MC41: indexed (0 pages) and contiguous (3 pages) files both hold 0 bytes; a host file
-     * has no pages, so the page count is not kept. */
-    f = fopen(path, "wb");
-    if (!f) return not_measured(why, why_max, "the host could not make the file (no answer of "
-                                              "SINTRAN III is known for that)");
-    fclose(f);
+    if (made == MON_ERR_NO_CONTIGUOUS_SPACE || made == MON_ERR_NO_MORE_PAGES)
+        return not_measured(why, why_max, "CREATE-FILE with more pages than the user's quota or "
+                                          "the room on the disk (the text SINTRAN III prints "
+                                          "was not measured)");
+    if (made != 0) return not_measured(why, why_max, mwhy);
     mon_log(MON_LOG_DEBUG, "CREATE-FILE %s:%s,%s -> %s", name, type, pages, path);
     return MON_COMMAND_DONE;
 }

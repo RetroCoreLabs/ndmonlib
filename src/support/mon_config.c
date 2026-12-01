@@ -207,6 +207,48 @@ int mon_config_get_friends(const char* user, char* text, size_t size) {
     return rc;
 }
 
+/* A page count of the user entry: a whole JSON number 0 to 2147483647, or no answer. */
+static int json_pages(const cJSON* item, int64_t* out) {
+    double v;
+    if (!cJSON_IsNumber(item)) return 0;
+    v = item->valuedouble;
+    if (v < 0.0 || v > 2147483647.0 || v != (double)(int64_t)v) return 0;
+    *out = (int64_t)v;
+    return 1;
+}
+
+int mon_config_change_pages_used(const char* user, int32_t pages) {
+    cJSON* root;
+    cJSON* entry;
+    cJSON* used_item;
+    int64_t reserved, used, now;
+    int result = MON_PAGES_NOT_KNOWN;
+    if (!user || !user[0]) return MON_PAGES_NOT_KNOWN;
+    root = load_user_file();
+    entry = find_user(root, user);
+    used_item = entry ? cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_PAGES_USED_KEY) : NULL;
+    if (!entry ||
+        !json_pages(cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_PAGES_RESERVED_KEY), &reserved) ||
+        !json_pages(used_item, &used))
+        goto done;
+    /* CUSED 55216B-55235B: the used double word (user entry 32-35) plus the change, then the
+     * reserved double word (28-31) minus that; JAP 55235B: not negative stores it (55242B
+     * STD ,X 45, then WUSER), negative gives 075B (55237B SAA 75). The sum and the difference
+     * are 32-bit on the machine; they are worked out in 64 bits here and taken back to 32 bits,
+     * so a sum that passes 2^31 is negative there as it is on the ND-100. */
+    now = (int64_t)(int32_t)(uint32_t)(used + (int64_t)pages);
+    if ((int32_t)(uint32_t)(reserved - now) < 0) {
+        result = MON_PAGES_OVER;
+        goto done;
+    }
+    if (now < 0) goto done; /* only a negative change can get here: not measured, no answer */
+    cJSON_SetNumberValue(used_item, (double)now);
+    if (save_user_file(root)) result = MON_PAGES_CHANGED;
+done:
+    cJSON_Delete(root);
+    return result;
+}
+
 int mon_config_get_user_name(unsigned dir_index, unsigned user_index, char* name, size_t size) {
     cJSON* root;
     const cJSON* users;

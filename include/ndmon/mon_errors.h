@@ -41,6 +41,12 @@
 #define MON_ERR_NO_SUCH_FILE_VERSION  60    /* 074B No such file version */
 #define MON_ERR_FILE_ALREADY_EXISTS   62    /* 076B File already exists */
 
+/* --- Pages (221B CreateFile: SINTRAN III VSX/500 L 006-S3FS, nd-lang tests/moncall M221) -- */
+#define MON_ERR_NO_CONTIGUOUS_SPACE   55    /* 067B Contiguous space not available; a negative
+                                               page count too (MCRFI 115641B) */
+#define MON_ERR_NO_MORE_PAGES         61    /* 075B No more pages available for this user
+                                               (CUSED 55237B) */
+
 /* --- Users and access (ND-860228.2 EN, the error table of Appendix A) ----- */
 #define MON_ERR_NO_SUCH_USER_MAIN     39    /* 047B No such user name in main directory;
                                              * DELETE-FILE (NOUSR)M70-K:DATA printed it

@@ -32,6 +32,11 @@ extern "C" {
  * SINTRAN, the host copy without it. JSON true when set; no key when not. */
 #define MON_XAT_PARITY_KEY "ndfs.parity"
 
+/* RetroIO NdfsPropertyBagKeys.PagesInFile: the pages the file holds on the pack (object entry
+ * bytes 52-55). Set by CreateFile for a contiguous file (mon_file_create_pages) and given back
+ * to the owner when the file is deleted (mon_file_release_pages). */
+#define MON_XAT_PAGES_IN_FILE_KEY "ndfs.pages_in_file"
+
 /* True for a host file name (with or without a folder part) that ends in .xat, .xat.bad or
  * .xat.tmp, in any case. */
 bool mon_xat_is_side_file(const char *name);
