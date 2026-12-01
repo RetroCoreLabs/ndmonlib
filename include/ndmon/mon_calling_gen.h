@@ -1093,8 +1093,11 @@ static inline int mon_fetch_nd100_32B(MonNd100 *c, MonArgs_32B *a)
 }
 static inline void mon_return_nd100_32B(MonContext *ctx, MonNd100 *c, const MonArgs_32B *a, MonResult r)
 {
-    (void)ctx; (void)a; (void)r;
-    c->skip = 0;                           /* P+1, the registers as they were */
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->x = (uint16_t)(c->x + (a->Message_len + 1u) / 2u);   /* X: the word after the one with the last byte read */
+    }
 }
 static inline MonResult mon_nd100_32B(MonContext *ctx, MonNd100 *c)
 {

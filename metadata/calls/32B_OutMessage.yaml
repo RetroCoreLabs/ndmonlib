@@ -146,15 +146,17 @@ calling:
     measured:
       - what: 'the MAC literal (which ends with an apostrophe) is written up to the apostrophe, which is not written, and nothing else; the call comes back at P+1 with A, D, T as they were; the empty literal writes nothing'
         evidence: 'nd-lang tests/moncall/golden/nd100/M32.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
-      - what: 'X the text, A D T loaded 1 2 3. ABC then 047B: ABC printed. A CR LF 047B: A, CR, LF printed. ab 047B: ab (lower case kept). 047B alone: nothing. A NUL B 047B: AB on the console log (the nd100x terminal card drops a 0 byte, so whether SINTRAN sent it is not seen). 301B 302B 047B: AB (the console log is 7-bit, so bit 7 is not seen). A B 240B 247B C 047B: AB, space, apostrophe, C: 247B, the apostrophe with bit 7 set, does not end the text, only 047B does. Every case came back at P+1 with A D T X as loaded.'
+      - what: 'X the text, A D T loaded 1 2 3. ABC then 047B: ABC printed. A CR LF 047B: A, CR, LF printed. ab 047B: ab (lower case kept). 047B alone: nothing. A NUL B 047B: AB on the console log (the nd100x terminal card drops a 0 byte, so whether SINTRAN sent it is not seen). 301B 302B 047B: AB (the console log is 7-bit, so bit 7 is not seen). A B 240B 247B C 047B: AB, space, apostrophe, C: 247B, the apostrophe with bit 7 set, does not end the text, only 047B does. Every case came back at P+1 with A D T as loaded. X: see the next entry (this run''s note said X as loaded; that was wrong).'
         evidence: 'nd-lang tools/image/nd100-probes/MONQM.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 13)'
+      - what: 'X after the call is the word after the one that holds the apostrophe, X + (n + 2) / 2 for n bytes before it: MONQM texts at 110B, 112B, 114B, 116B, 117B, 121B, 123B gave X 112B, 114B, 116B, 117B, 121B, 123B, 126B; M32 texts at 153B, 201B, 225B, 255B, 345B gave 156B, 202B, 232B, 322B, 346B (the M32 golden, two boots, and again 2026-12-01). The carved MSG worker adds the bytes it scanned, halved to words, to the saved X (NDInsight mon-analysis 32B-OutMessage, 102506B..102512B).'
+        evidence: 'nd-lang tools/image/nd100-probes/MONQM.MAC and tests/moncall/nd100/M32.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), run 2026-12-01; nd-lang BUGS.md P10'
     available: true
     params:
-      - {name: Message, loc: reg_addr, regs: [X], kind: text, bytes: 512, source: {doc: manual, page: 379, example: mac, note: 'LDX (TEXT'}}
+      - {name: Message, loc: reg_addr, regs: [X], kind: text, bytes: 512, register_after: past_text, source: {doc: manual, page: 379, example: mac, note: 'LDX (TEXT'}}
     result: []
     return:
       form: no_skip
-      source: {doc: measured, example: mac, note: 'MONQM: every case came back at P+1 with A D T X as loaded'}
+      source: {doc: measured, example: mac, note: 'MONQM and M32: every case came back at P+1 with A D T as loaded, X at the word after the one with the apostrophe'}
   nd500:
     measured:
       - what: 'a PLANC-500 BYTES literal of 1 to 72 characters, spaces too, is written as it is, with no line end added; normal return'
@@ -198,3 +200,8 @@ changes:
     old: the message read as a name, trailing spaces dropped
     new: the message printed as it is, trailing spaces kept (mon_read_descriptor_text)
     why: 'SINTRAN III printed "program HW terminated" and "elapsed time     0:00:01" for an NC-A06 hello program on the ND-5000 (lane 2); nd500x printed "programHW terminated" and two spaces fewer (nd-lang docs/measurements/nc-hello-2026-11-30.md)'
+  - date: '2026-12-01'
+    field: calling.nd100.params[0].register_after, calling.nd100.measured, calling.nd100.return.source
+    old: 'X as loaded (MONQM note)'
+    new: 'register_after: past_text; X at the word after the one with the apostrophe, measured'
+    why: 'The M32 golden (two boots) gave X past the text, against the MONQM note; MONQM run again on lane 2 on 2026-12-01 gave X past the text in all seven cases (nd-lang BUGS.md P10)'

@@ -40,7 +40,9 @@ with the file and the field named, so a form is never guessed:
   nd100 params: loc reg_addr, kind int32 (a double word at the word address in one register, high
                 word first: 221B NoOfPages)
   nd100 params: loc reg_addr, kind text, bytes: (a text at the word address in one register,
-                left byte first, ending after an apostrophe or at bytes:)
+                left byte first, ending after an apostrophe or at bytes:); with
+                register_after: past_text the register holds, on success, the word after the
+                one with the last byte read (32B: X; return form no_skip only)
                 or form none (status_reg A, from result:;
                 error_status: the octal value status_reg gets when the call fails, measured;
                 with no result in status_reg it is 0 on success and error_status on an error)
@@ -309,10 +311,32 @@ def nd100_result_sets(part, w):
     return sets
 
 
+def nd100_text_after(part, w, form):
+    """register_after: past_text on a loc reg_addr kind text parameter: on success the register
+    holds the word after the one that holds the text's last byte read (the ending apostrophe),
+    as SINTRAN III leaves X after 32B OutMessage (nd-lang tests/moncall M32 and probe MONQM:
+    X + (bytes read + 1) / 2; the carved MSG worker adds the bytes it scanned, halved to words,
+    to the saved X)."""
+    out = []
+    for p in part["params"]:
+        if "register_after" not in p:
+            continue
+        where = f"{w} {p['name']}"
+        need(p["register_after"] == "past_text", where, f"register_after {p['register_after']} is not known")
+        need(p.get("loc") == "reg_addr" and p.get("kind") == "text", where,
+             "register_after needs loc reg_addr kind text")
+        need(form == "no_skip", where, "register_after is known only with return form no_skip")
+        r = REGS[p["regs"][0]]
+        out.append(f"        c->{r} = (uint16_t)(c->{r} + (a->{p['name']}_len + 1u) / 2u);"
+                   f"   /* {p['regs'][0]}: the word after the one with the last byte read */")
+    return out
+
+
 def gen_return_nd100(call):
     part = call["calling"]["nd100"]
     ret = part["return"]
     w = call["where"]
+    nd100_text_after(part, w, ret["form"])   # register_after with another form stops the generator
     if ret["form"] == "no_return":
         # the call does not come back (0B, 65B): the work part asks the front end to stop the
         # program. Parameters are fetched as usual (65B: the error number in A); a result would
@@ -325,7 +349,7 @@ def gen_return_nd100(call):
         # result: names (11B: the time in A and D, probe MONPA), and output words (113B), both
         # written on success. The call has no error return on the ND-100: an error code has
         # nowhere to go, and on an error nothing is written.
-        sets = nd100_out_buffers(part, w) + nd100_result_sets(part, w)
+        sets = nd100_out_buffers(part, w) + nd100_result_sets(part, w) + nd100_text_after(part, w, "no_skip")
         if not sets:
             return ["    (void)ctx; (void)a; (void)r;",
                     "    c->skip = 0;                           /* P+1, the registers as they were */"]

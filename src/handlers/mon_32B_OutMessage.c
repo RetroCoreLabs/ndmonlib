@@ -67,7 +67,8 @@ MonResult mon_32B_OutMessage(MonContext* ctx) {
 }
 
 /* The ND-100 work part (the generated entry mon_nd100_32B: X the address of the text, back at
- * P+1 with A D T X as they were). The bytes from X up to the first 047B are written; the
+ * P+1 with A D T as they were and X at the word after the one with the 047B, as SINTRAN III
+ * left it: nd-lang tests/moncall M32 and probe MONQM, YAML register_after: past_text). The bytes from X up to the first 047B are written; the
  * apostrophe is not. Measured on SINTRAN III VSX/500 L with nd-lang probe MONQM (lane 2): a CR LF
  * inside the text is written, lower case is kept, an empty text writes nothing, and 247B (the
  * apostrophe with bit 7 set) does not end the text. A NUL inside the text is written here; on

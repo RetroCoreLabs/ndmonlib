@@ -2038,14 +2038,16 @@ static void test_nd100_50B(void) {
         }
 
         /* 32B from an ND-100 program (nd-lang probe MONQM on lane 2): X the text, A D T loaded
-         * 1 2 3; the bytes up to the first 047B written, back at P+1 with A D T X as loaded */
+         * 1 2 3; the bytes up to the first 047B written, back at P+1 with A D T as loaded and X
+         * at the word after the one with the 047B (MONQM run again 2026-12-01: X 112B for ABC' at
+         * 110B ... 126B for AB 240B 247B C ' at 123B; the first run's note "X as loaded" was wrong) */
         {
-            static const struct { const char *text; const char *out; const char *what; } g[] = {
-                {"ABC'", "ABC", "ND-100 32B ABC': ABC (MONQM 1)"},
-                {"A\r\n'", "A\r\n", "ND-100 32B A CR LF ': the CR LF written (MONQM 2)"},
-                {"ab'", "ab", "ND-100 32B ab': lower case kept (MONQM 3)"},
-                {"'", "", "ND-100 32B ' alone: nothing written (MONQM 4)"},
-                {"AB\240\247C'", "AB 'C", "ND-100 32B 247B is not an end: AB 'C (MONQM 7)"},
+            static const struct { const char *text; const char *out; uint16_t words; const char *what; } g[] = {
+                {"ABC'", "ABC", 2, "ND-100 32B ABC': ABC, X + 2 (MONQM 1)"},
+                {"A\r\n'", "A\r\n", 2, "ND-100 32B A CR LF ': the CR LF written, X + 2 (MONQM 2)"},
+                {"ab'", "ab", 2, "ND-100 32B ab': lower case kept, X + 2 (MONQM 3)"},
+                {"'", "", 1, "ND-100 32B ' alone: nothing written, X + 1 (MONQM 4)"},
+                {"AB\240\247C'", "AB 'C", 3, "ND-100 32B 247B is not an end: AB 'C, X + 3 (MONQM 7)"},
             };
             for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
                 memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
@@ -2058,7 +2060,7 @@ static void test_nd100_50B(void) {
                 const MonResult r = mon_nd100_dispatch(&ctx, &c);
                 mon_file_table_set_console(NULL);
                 check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 1 && c.d == 2 &&
-                          c.t == 3 && c.x == 0300 && strcmp(out_text, g[k].out) == 0, g[k].what);
+                          c.t == 3 && c.x == 0300 + g[k].words && strcmp(out_text, g[k].out) == 0, g[k].what);
             }
             memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
             memset(m50_mem, 0, sizeof m50_mem);

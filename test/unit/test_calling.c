@@ -837,6 +837,32 @@ static void test_66B(void)
     input_console.peek_waiting = NULL;
 }
 
+/* 32B OutMessage on the ND-100: X the word address of a text that ends with an apostrophe
+ * (047B); the text up to the apostrophe is printed; back at P+1 with A D T as loaded and X at the
+ * word after the one that holds the apostrophe. SINTRAN III VSX/500 L on nd100x (lane 2):
+ * nd-lang tests/moncall/golden/nd100/M32.out, two boots (HELLO' at 153B gave X 156B, A' at
+ * 201B 202B, AB CD EF' at 225B 232B, 72 characters at 255B 322B, ' at 345B 346B), and probe
+ * MONQM run again 2026-12-01 (ABC' at 110B gave 112B, A B 240B 247B C ' at 123B 126B). The
+ * carved MSG worker adds the bytes it scanned, halved to words, to the saved X (NDInsight
+ * mon-analysis 32B-OutMessage, 102506B..102512B). */
+static void test_32B(void)
+{
+    MonContext ctx; MonNd100 c;
+    static const char *const text[5] = { "HELLO'", "A'", "AB CD EF'", "'", "AB'" };
+    static const uint16_t at[5] = { 0153, 0201, 0225, 0345, 0110 };
+    static const uint16_t after[5] = { 0156, 0202, 0232, 0346, 0112 };
+    static const char *const printed[5] = { "HELLO", "A", "AB CD EF", "", "AB" };
+    printf("== 32B OutMessage ==\n");
+    for (int k = 0; k < 5; k++) {
+        nd100_put_text(at[k], text[k]);
+        nd100_init(&c); c.a = 1; c.d = 2; c.t = 3; c.x = at[k];
+        run_nd100(&ctx, &c, 032);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 1 && c.d == 2 && c.t == 3 && c.x == after[k]
+                  && strcmp(out_text, printed[k]) == 0,
+              "ND-100 32B: the text printed, P+1, A D T as loaded, X past the word with the apostrophe (M32, MONQM)");
+    }
+}
+
 int main(void)
 {
     mon_init();
@@ -857,6 +883,7 @@ int main(void)
     test_312B();
     test_262B();
     test_16B_errors();
+    test_32B();
     test_36B_307B();
     test_66B();
     test_no_form();
