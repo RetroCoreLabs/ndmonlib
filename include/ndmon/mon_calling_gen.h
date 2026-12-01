@@ -2637,7 +2637,13 @@ static inline MonResult mon_nd100_263B(MonContext *ctx, MonNd100 *c)
 /* ---- MON 310B In8AndFlag (metadata/calls/310B_In8AndFlag.yaml) ---------------------------------------------- */
 typedef struct MonArgs_310B {
     uint32_t DeviceNumber;
+    uint32_t DIn;
+    uint32_t LIn;
+    uint32_t XIn;
     uint32_t Bytes01;
+    uint32_t Bytes23;
+    uint32_t Bytes45;
+    uint32_t Bytes67;
     uint32_t NoOfBytes;
 } MonArgs_310B;
 MonResult mon_work_310B_In8AndFlag(MonContext *ctx, MonArgs_310B *a);
@@ -2645,6 +2651,9 @@ MonResult mon_work_310B_In8AndFlag(MonContext *ctx, MonArgs_310B *a);
 static inline int mon_fetch_nd100_310B(MonNd100 *c, MonArgs_310B *a)
 {
     a->DeviceNumber = c->t;
+    a->DIn = c->d;
+    a->LIn = c->l;
+    a->XIn = c->x;
     return 0;
 }
 static inline void mon_return_nd100_310B(MonContext *ctx, MonNd100 *c, const MonArgs_310B *a, MonResult r)
@@ -2652,6 +2661,9 @@ static inline void mon_return_nd100_310B(MonContext *ctx, MonNd100 *c, const Mon
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
         c->a = (uint16_t)a->Bytes01;  /* Bytes01 */
+        c->d = (uint16_t)a->Bytes23;  /* Bytes23 */
+        c->l = (uint16_t)a->Bytes45;  /* Bytes45 */
+        c->x = (uint16_t)a->Bytes67;  /* Bytes67 */
         c->t = (uint16_t)a->NoOfBytes;  /* NoOfBytes */
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
@@ -2662,7 +2674,13 @@ static inline MonResult mon_nd100_310B(MonContext *ctx, MonNd100 *c)
 {
     MonArgs_310B a;
     a.DeviceNumber = 0;
+    a.DIn = 0;
+    a.LIn = 0;
+    a.XIn = 0;
     a.Bytes01 = 0;
+    a.Bytes23 = 0;
+    a.Bytes45 = 0;
+    a.Bytes67 = 0;
     a.NoOfBytes = 0;
     const int e = mon_fetch_nd100_310B(c, &a);
     if (e != 0) {

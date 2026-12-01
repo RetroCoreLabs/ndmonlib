@@ -3926,13 +3926,34 @@ static void test_in8andflag_310B_nd100(void) {
                   c.a == want_a[k] && c.d == 2 && c.x == 3 && c.t == 0100001u,
               "ND-100 310B: one character, skip return, A as SINTRAN gave, D X kept, T 100001B (MONQX)");
     }
-    script_text = "A";
-    script_pos = 0;
-    mon_set_break_strategy(1u, 1, NULL, 0u);   /* letters do not break */
-    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
-    c.t = 1; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
-    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-          "ND-100 310B: a first character that does not break stops by name (not measured)");
+    /* MONQZ: after 4B break strategy 1, ABC RETURN, ABCDEFGHIJK RETURN, a bare RETURN */
+    {
+        static const struct { uint16_t a, d, l, x, t; } want[4] = {
+            { 0040502u, 0141615u, 0000016u, 0000003u, 0100004u },
+            { 0040502u, 0141504u, 0142706u, 0043510u, 0000010u },
+            { 0144712u, 0045615u, 0000016u, 0000003u, 0100004u },
+            { 0106400u, 0000002u, 0000016u, 0000003u, 0100001u },
+        };
+        mon_terminal_state_reset();
+        mon_set_break_strategy(1u, 1, NULL, 0u);   /* letters do not break, RETURN does */
+        script_text = "ABC\rABCDEFGHIJK\r\r";
+        script_pos = 0;
+        for (int k = 0; k < 4; k++) {
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 1; c.d = 2; c.t = 1; c.x = 3; c.l = 016;
+            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested &&
+                      c.a == want[k].a && c.d == want[k].d && c.l == want[k].l && c.x == want[k].x &&
+                      c.t == want[k].t,
+                  "ND-100 310B after 4B strategy 1: bytes in A D L X, the rest kept, T as SINTRAN gave (MONQZ)");
+        }
+        script_text = "AB\r";       /* 3 bytes with the break: an odd count, not measured */
+        script_pos = 0;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 1; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+              "ND-100 310B: an odd count other than 1 stops by name (not measured)");
+    }
     memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
     c.t = 5; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
     check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,

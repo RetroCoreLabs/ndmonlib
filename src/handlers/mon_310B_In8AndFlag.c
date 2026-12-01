@@ -18,9 +18,15 @@
  * return with A = the character in bits 15 to 8 (even-parity bit set, as SINTRAN gave it), bits
  * 7 to 0 zero, D and X as loaded, and T 100001B (one byte; bit 15, a break character).
  *
- * Not measured, so stopped by name: a first character that does not break (where bytes 2 to 7
- * go: D, L and X in the manual's MAC example); a device other than the own terminal; the ND-500
- * form (no calling block for it).
+ * After 4B break strategy 1 (probe MONQZ): the bytes go two a register, left byte first, into
+ * A, D, L and X (the manual's MAC example: STD BYTES, COPY SL DA, STA BYTES+2, STX BYTES+3);
+ * a register past the bytes read keeps what it had; T is the count, bit 15 when the last byte
+ * broke. ABC RETURN: A D = A B C RETURN, T 100004B; ABCDEFGHIJK RETURN: 8 bytes in A D L X,
+ * T 10B, the next call I J K RETURN, T 100004B.
+ *
+ * Not measured, so stopped by name: an odd count other than 1 (the low half of the last
+ * register); input that ends before 8 bytes and before a break; a device other than the own
+ * terminal; the ND-500 form (no calling block for it).
  */
 
 #include "mon.h"
@@ -60,32 +66,62 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
         return MON_SUCCESS;
     }
 
-    const int ch = console->read_char(console->context);
-    if (ch < 0) {
-        mon_request_halt(ctx, "In8AndFlag (310B): the program waits for input on device 1B and "
-                              "the input has ended");
-        return MON_ERROR;
+    uint8_t bytes[8];
+    unsigned n = 0;
+    bool brk = false;
+    while (n < 8u && !brk) {
+        if (n > 0 && console->char_available && !console->char_available(console->context)) {
+            snprintf(why, sizeof why, "In8AndFlag (310B): the input ended after %u bytes, before 8 "
+                     "and before a break character (not measured)", n);
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        const int ch = console->read_char(console->context);
+        if (ch < 0) {
+            mon_request_halt(ctx, "In8AndFlag (310B): the program waits for input on device 1B and "
+                                  "the input has ended");
+            return MON_ERROR;
+        }
+        if (mon_is_escape_break(device_no, (uint8_t)ch)) {
+            mon_request_halt(ctx, "User break (ESCAPE)");
+            return MON_ERROR;
+        }
+        /* TECHO, TBREAK and the terminal driver on the terminal's own strategies, tables and
+         * words; before any 4B every character breaks (probes MC26 and MONQX). Shared with 21B.
+         * A dropped character is not stored and BEL is echoed in its place, as for 503B. */
+        const MonTermChar tc = mon_terminal_take_own_char(device_no, (uint8_t)ch);
+        if (tc.drop) {
+            if (console->write_char) console->write_char(console->context, 7);
+            continue;
+        }
+        if (tc.echo && console->write_char) console->write_char(console->context, ch);
+        bytes[n++] = (uint8_t)mon_even_parity((uint8_t)ch);
+        brk = tc.brk;
     }
-    if (mon_is_escape_break(device_no, (uint8_t)ch)) {
-        mon_request_halt(ctx, "User break (ESCAPE)");
-        return MON_ERROR;
-    }
-
-    /* TECHO, TBREAK and the terminal driver on the terminal's own strategies, tables and words;
-     * before any 4B every character breaks (probes MC26 and MONQX). Shared with 21B. */
-    const MonTermChar tc = mon_terminal_take_own_char(device_no, (uint8_t)ch);
-    if (tc.drop || !tc.brk) {
-        snprintf(why, sizeof why, "In8AndFlag (310B): the character %03oB %s; only a first "
-                 "character that breaks is measured", (unsigned)ch,
-                 tc.drop ? "is dropped by the echo strategy" : "does not break");
+    if (n > 1u && (n & 1u)) {
+        snprintf(why, sizeof why, "In8AndFlag (310B): %u bytes read; the low half of the last "
+                 "register for an odd count other than 1 was not measured", n);
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }
-    if (tc.echo && console->write_char) console->write_char(console->context, ch);
 
-    a->Bytes01 = (uint32_t)mon_even_parity((uint8_t)ch) << 8;
-    a->NoOfBytes = 0x8000u | 1u;
-    mon_log(MON_LOG_DEBUG, "310B: OUT: byte %03o, NoOfBytes 100001B", (unsigned)ch);
+    /* Two bytes a register, left byte first; a register past the bytes keeps what it had. */
+    uint32_t keep[4] = { 0u, a->DIn, a->LIn, a->XIn };
+    uint32_t out[4];
+    for (unsigned r = 0; r < 4u; r++) {
+        if (2u * r < n) {
+            const uint32_t lo = (2u * r + 1u < n) ? bytes[2u * r + 1u] : 0u;
+            out[r] = ((uint32_t)bytes[2u * r] << 8) | lo;
+        } else {
+            out[r] = keep[r];
+        }
+    }
+    a->Bytes01 = out[0];
+    a->Bytes23 = out[1];
+    a->Bytes45 = out[2];
+    a->Bytes67 = out[3];
+    a->NoOfBytes = (brk ? 0x8000u : 0u) | n;
+    mon_log(MON_LOG_DEBUG, "310B: OUT: %u bytes%s", n, brk ? ", break" : "");
     mon_set_success(ctx);
     return MON_SUCCESS;
 }
