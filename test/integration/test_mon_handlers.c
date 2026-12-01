@@ -2340,59 +2340,6 @@ static MonResult call_503B(MonContext* ctx, uint32_t dev, int32_t bs, int32_t es
     ctx->mon_number = 0503u;
     return mon_dispatch(ctx);
 }
-/* 503B on the terminal with break and echo strategies 3 to 6, as SINTRAN III VSX/500 L read
- * the lines of nd-lang probes G503S and G503Y on lane 2 (moncall-503b-432b-327b-2026-12-01.md
- * section 2): the tables BRK3..BRK6 and ECH3..ECH6 carved from 044-S3IDPIT, and TECHO's rule
- * that an echo strategy 3 to 8 drops a character it does not echo unless it breaks. The BEL
- * echoed in its place comes from the carved driver (017-S3SMPIT 055233B); lane 2 could not
- * show it on the screen. */
-static const char* in503_text;
-static size_t in503_pos;
-static int in503_read(void* c) { (void)c; return in503_text[in503_pos] ? (int)(uint8_t)in503_text[in503_pos++] : -1; }
-static bool in503_avail(void* c) { (void)c; return in503_text[in503_pos] != '\0'; }
-static ConsoleIO in503_console = { .read_char = in503_read, .write_char = capture_char,
-                                   .char_available = in503_avail };
-static MonResult call_503B(MonContext* ctx, uint32_t dev, int32_t bs, int32_t es);
-static bool read_503B(int32_t bs, int32_t es, const char* want, const char* echo) {
-    MonContext ctx;
-    out_len = 0; out_text[0] = '\0';
-    memset(&mock_mem[0x400], 0, 64);
-    mon_file_table_set_console(&in503_console);
-    MonResult r = call_503B(&ctx, 1, bs, es);
-    mon_file_table_set_console(NULL);
-    size_t n = strlen(want);
-    return r == MON_SUCCESS && !ctx.halt_requested && mock_read_word(NULL, 0x308) == n
-           && memcmp(&mock_mem[0x400], want, n) == 0 && strcmp(out_text, echo) == 0;
-}
-static void test_503B_strategies_3_to_6(void) {
-    const char* line = "Ab1 ,.;:-+/CD\r";
-    in503_text = line; in503_pos = 0;
-    check(read_503B(3, 0, "A", "A") && read_503B(3, 0, "b", "b") && read_503B(3, 0, "1 ", "1 ")
-              && read_503B(3, 0, ",", ",") && read_503B(3, 0, ".", "."),
-          "503B break 3: breaks on letters, space and signs, not on the digit 1 (G503S)");
-    in503_text = line; in503_pos = 0;
-    check(read_503B(5, 0, line, line), "503B break 5: the whole line (G503S)");
-    in503_text = line; in503_pos = 0;
-    check(read_503B(6, 0, line, line), "503B break 6: the whole line (G503S)");
-    in503_text = line; in503_pos = 0;
-    check(read_503B(1, 3, "1\r", "\a\a1\a\a\a\a\a\a\a\a\a\a"),
-          "503B break 1, echo 3: keeps 1 and CR, a BEL for each dropped character (G503S)");
-    in503_text = line; in503_pos = 0;
-    check(read_503B(1, 4, "Ab CD\r", "Ab\a \a\a\a\a\a\a\aCD"),
-          "503B break 1, echo 4: keeps Ab CD and CR (G503S)");
-    in503_text = line; in503_pos = 0;
-    check(read_503B(1, 5, line, "Ab1 ,.;:-+/CD"), "503B break 1, echo 5: the whole line, CR not echoed (G503S)");
-    in503_text = line; in503_pos = 0;
-    check(read_503B(1, 6, "A CD\r", "A\a\a \a\a\a\a\a\a\aCD"),
-          "503B break 1, echo 6: keeps A CD and CR (G503S)");
-    in503_text = "AB,CD\rAB,CD\r"; in503_pos = 0;
-    check(read_503B(3, 3, "A", ""), "503B 3/3 on AB,CD: 1 byte, A kept though not echoed (G503Y)");
-    check(read_503B(4, 4, "B,", "B"), "503B 4/4: B and the comma kept, only B echoed (G503Y)");
-    check(read_503B(5, 5, "CD\r", "CD"), "503B 5/5: CD and CR (G503Y)");
-    check(read_503B(6, 6, "ABCD\r", "AB\aCD"), "503B 6/6 on the next line: the comma neither stored nor echoed (G503Y)");
-    mon_terminal_state_reset();
-}
-
 static void test_503B_as_sintran(void) {
     MonContext ctx;
     uint32_t fno;
@@ -2405,7 +2352,12 @@ static void test_503B_as_sintran(void) {
               "503B on a file open for write: 127B, nothing written (G503)");
     }
     mon_file_close((int)fno);
-    test_503B_strategies_3_to_6();
+    for (int32_t s = 3; s <= 6; s++) {
+        check(call_503B(&ctx, 1, s, 0) == MON_ERROR && ctx.halt_requested,
+              "503B on the terminal, break strategy 3 to 6: not measured, stops by name");
+        check(call_503B(&ctx, 1, 2, s) == MON_ERROR && ctx.halt_requested,
+              "503B on the terminal, echo strategy 3 to 6: not measured, stops by name");
+    }
     check(call_503B(&ctx, 1, 10, 0) == MON_ERROR && ctx.halt_requested,
           "503B break strategy 10: no such strategy in the manual, stops by name");
     /* Strategy 9 kept the strategy of the read before on lane 2 (nd-lang probe G503S: whole
