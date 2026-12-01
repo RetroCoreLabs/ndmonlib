@@ -121,6 +121,8 @@ calling:
     measured:
       - what: 'one case: the program ended, nothing printed after it'
         evidence: 'nd-lang tests/moncall/golden/nd100/M0.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
+      - what: 'the scratch file 100B stays open: a program ended with 73B 0 62B on 100B and its byte pointer at 100B; in the next program 62B on 100B gave 63B, 75B gave 100B, and 117B read the words the first had written'
+        evidence: 'nd-lang probes tools/image/nd100-probes/MONQB.MAC then MONQC.MAC in one session, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01 (docs/measurements/nd100-compilers-shell-2026-11-30.md section 10)'
     available: true
     params: []
     result: []
@@ -156,3 +158,8 @@ changes:
     old: (none)
     new: what SINTRAN III answered from both CPUs, nd-lang tests/moncall M0
     why: nd-lang monitor-call tests stage T2 batch 3; ndmonlib BUGS.md M18
+  - date: '2026-12-01'
+    field: calling.nd100.measured
+    old: (none)
+    new: 'the scratch file 100B stays open across the end of a program, with its byte pointer and last byte pointer (MONQB, MONQC)'
+    why: 'CC-100-A ends its scratch file with 73B and starts CC-COM-100 through 70B; ndmonlib closed the scratch file at the end of a program and CC-COM-100 read the source with a 0 byte after it. The ND-500 side is an inference, not measured'

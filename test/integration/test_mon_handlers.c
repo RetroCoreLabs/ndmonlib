@@ -1374,6 +1374,33 @@ static void test_nd100_50B(void) {
               "ND-100 73B on 101B, no file open: P+1, 132B (MONPG 05)");
     }
 
+    /* The end of a program (0B) leaves the scratch file open with its last byte pointer and its
+     * byte pointer (nd-lang probes MONQB and MONQC, one after the other on lane 2: 73B 0 62B on
+     * 100B, the byte pointer at 100B, MON 0; the next program's 62B gave 63B, 75B 100B) */
+    {
+        OpenFileEntry* scr = mon_file_table_get(0100);
+        check(scr && scr->in_use && scr->is_scratch, "the scratch file is open as 100B before 0B (MONQB)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0100; c.a = 0; c.d = 062; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 073;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1, "ND-100 73B 0 62B on 100B (MONQB 06)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0100; c.a = 0; c.d = 0100; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 074;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1, "ND-100 74B 0 100B on 100B");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0;
+        mon_nd100_dispatch(&ctx, &c);
+        scr = mon_file_table_get(0100);
+        check(scr && scr->in_use, "ND-100 0B: the scratch file 100B is still open (MONQC)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0100; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 062;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0 && c.d == 063,
+              "ND-100 62B on 100B after 0B: 63B (MONQC 01)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0100; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 075;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0 && c.d == 0100,
+              "ND-100 75B on 100B after 0B: 100B (MONQC 02)");
+    }
+
     /* 117B from an ND-100 program (nd-lang probe MONPK, two runs on lane 2): A the address of a
      * list of five addresses (file, return flag, buffer, block, count); the count is one word of
      * 16-bit words; back at P+1 with 0 in A or the error code. The file: two 400B-word blocks,

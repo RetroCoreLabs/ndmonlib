@@ -548,9 +548,11 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
     }
     const int s = g_start_program ? g_start_program(name, rest) : -1;
     if (s == 0) {
-        /* the caller ends as at its own end (MON 0B: its files closed); that the files are
-         * closed as at MON 0B is an inference, it was not measured */
-        mon_file_table_close_all_for_exit(ctx);
+        /* the caller ends as at its own end (MON 0B: its files closed, the scratch file left
+         * open); that the files are closed as at MON 0B is an inference, it was not measured.
+         * CC-100-A ends its scratch file with 73B and starts CC-COM-100 this way; on lane 2
+         * CC-COM-100 then compiled the source CC-100-A had put there */
+        mon_file_table_close_all_but_scratch(ctx);
         mon_request_halt(ctx, "a program started another program; the caller ends, as under SINTRAN III");
         ctx->program_ended = 1;
         mon_set_success(ctx);

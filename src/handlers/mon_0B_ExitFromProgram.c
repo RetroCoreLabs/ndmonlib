@@ -34,8 +34,15 @@ MonResult mon_work_0B_ExitFromProgram(MonContext* ctx, MonArgs_0B* a) {
      * happens inside MON 43B CLOSE. RT programs are documented to keep their
      * files open across LEAVE; that distinction isn't tracked yet, so this
      * always closes-with-writeback (correct for the background/batch case
-     * this emulator actually runs). */
-    mon_file_table_close_all_for_exit(ctx);
+     * this emulator actually runs).
+     *
+     * The scratch file 100B stays open, with its byte pointer and its last byte pointer: under
+     * SINTRAN III VSX/500 L an ND-100 program that ended with 73B 0 62B on 100B and a byte
+     * pointer of 100B (nd-lang probe MONQB) was followed by one whose 62B on 100B gave 63B and
+     * whose 75B gave 100B, with the words the first had written (probe MONQC, lane 2). That an
+     * ND-500 program's end does the same is an inference (the scratch file is the terminal's,
+     * on the ND-100 side); it was not measured. */
+    mon_file_table_close_all_but_scratch(ctx);
 
     /* Request CPU halt - program is exiting */
     mon_request_halt(ctx, "Program exit (MON 0B LEAVE)");
