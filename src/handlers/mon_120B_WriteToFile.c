@@ -29,6 +29,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,6 +37,49 @@
 /* Default block size - can be changed by MON 076B SETBS */
 #define DEFAULT_BLOCK_SIZE 512
 #define MAX_WRITE_SIZE     65536  /* Reasonable max for single write */
+
+/* The work part of the ND-100 entry (calling.nd100 of 120B_WriteToFile.yaml: A the address of
+ * a list of five addresses, the count one word of 16-bit words, back at P+1 with 0 in A or the
+ * error code). As SINTRAN III answered nd-lang probe MONPR on lane 2, a new file opened with
+ * access 2: block 0 count 20B wrote 20B words; block -1 count 4 went on at word 20B (after the
+ * last write); block 3 with the count words 0 20B wrote nothing (the count is the first word) and
+ * the file grew to 3000B bytes, the start of block 3; count 0 at block 0 changed nothing. Not
+ * measured and stopped by name: a wait flag, a block below -1, a file not open for random write. */
+MonResult mon_work_120B_WriteToFile(MonContext* ctx, MonArgs_120B* a) {
+    OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNo);
+    if (!entry) return MON_ERROR;
+    MON_FILE_ACCESS_UNMEASURED(ctx, entry, "WriteToFile (120B)");
+    if (a->WaitFlag != 0u) {
+        mon_request_halt(ctx, "WriteToFile (120B) from an ND-100 program with a wait flag other than 0 was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
+    if ((int32_t)a->BlockNo < -1) {
+        mon_request_halt(ctx, "WriteToFile (120B) from an ND-100 program with a block number below -1 was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
+    if (entry->access_mode != ACCESS_RAND_RDWR && entry->access_mode != ACCESS_RAND_RDWR_CTG &&
+        entry->access_mode != ACCESS_RAND_RDWR_RT && entry->access_mode != ACCESS_RAND_EXTEND) {
+        mon_request_halt(ctx, "WriteToFile (120B) from an ND-100 program on a file not open for random write was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
+    const uint32_t n = a->Count;   /* bytes: the fetch doubled the word count */
+    uint8_t* buf = (uint8_t*)malloc(n ? n : 1u);
+    if (!buf) {
+        mon_set_error(ctx, MON_ERR_NO_BUFFER_SPACE);   /* 131B No more buffer space */
+        return MON_ERROR;
+    }
+    if (n) mon_area_get(&a->Buff, buf, n);
+    const uint32_t bs = entry->block_size ? entry->block_size : DEFAULT_BLOCK_SIZE;
+    /* count 0 at block 0 changed nothing (MONPR 04); count 0 at block 3 grew the file (MONPR 03) */
+    const int e = mon_file_write_at(entry, (int32_t)a->BlockNo, bs, buf, n);
+    free(buf);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
 
 MonResult mon_120B_WriteToFile(MonContext* ctx) {
     /* Defensive check for argument count */

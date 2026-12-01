@@ -53,6 +53,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -158,6 +159,34 @@ static MonResult handle_mass_storage_file(MonContext* ctx, uint32_t file_number,
 
     mon_set_success(ctx);
     return MON_SUCCESS;
+}
+
+/* The work part of the ND-100 entry (calling.nd100 of 41B_ReadObjectEntry.yaml: T the file
+ * number, A the buffer, skip return; the generated return writes the 40B words). As SINTRAN III
+ * answered nd-lang probe MONPQ on lane 2: an open file (the probe's file and the scratch file
+ * 100B) gave its object entry, the same 64-byte layout object_entry_to_buffer writes; file 121B
+ * (not open) 132B; device 1 133B (not a mass storage file), not a terminal entry as the
+ * ND-500 entry above makes. Other devices were not measured and stop by name. */
+MonResult mon_work_41B_ReadObjectEntry(MonContext* ctx, MonArgs_41B* a) {
+    const uint32_t file_number = a->FileNumber;
+    if (is_mass_storage_file(file_number)) {
+        OpenFileEntry* entry = mon_file_table_get((int)file_number);
+        if (!entry || !entry->in_use) {
+            mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B, MONPQ case 04 */
+            return MON_ERROR;
+        }
+        object_entry_to_buffer(&entry->object_entry, a->Buff);
+        a->Buff_len = 64;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (file_number == 1u) {
+        mon_set_error(ctx, MON_ERR_NOT_MASS_STORAGE);   /* 133B, MONPQ case 03 */
+        return MON_ERROR;
+    }
+    mon_request_halt(ctx, "ReadObjectEntry (41B) from an ND-100 program on a device other than "
+                          "an open file or device 1 was not measured on SINTRAN III");
+    return MON_ERROR;
 }
 
 MonResult mon_41B_ReadObjectEntry(MonContext* ctx) {

@@ -2317,6 +2317,29 @@ int mon_file_size(OpenFileEntry* entry, uint32_t* size) {
     return 0;
 }
 
+int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, const uint8_t* buf,
+                      uint32_t n) {
+    if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
+    const long long offset = (block == -1) ? (long long)entry->current_position
+                                           : (long long)block * block_size;
+    if (fseek(entry->host_file, 0, SEEK_END) != 0) return MON_ERR_TRANSFER_ERROR;
+    long long size = (long long)ftell(entry->host_file);
+    /* a write that starts after the end: the bytes between are 0 (the file grows to the start
+     * of the write even when nothing is written, nd-lang probe MONPR case 03) */
+    static const uint8_t zeros[512];
+    while (size < offset) {
+        const size_t k = (size_t)((offset - size) < (long long)sizeof zeros ? (offset - size) : (long long)sizeof zeros);
+        if (fwrite(zeros, 1, k, entry->host_file) != k) return MON_ERR_TRANSFER_ERROR;
+        size += (long long)k;
+    }
+    if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
+    if (n && fwrite(buf, 1, n, entry->host_file) != n) return MON_ERR_TRANSFER_ERROR;
+    fflush(entry->host_file);
+    entry->current_position = (uint32_t)(offset + n);
+    mon_file_note_write(entry);
+    return 0;
+}
+
 int mon_file_write_block(OpenFileEntry* entry, uint32_t block, const uint8_t* buf, uint32_t n) {
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
     const long long offset = (long long)block * n;

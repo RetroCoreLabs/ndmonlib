@@ -1407,6 +1407,67 @@ static void test_nd100_50B(void) {
               "ND-100 117B running past the end of the last page (not measured): the program stops by name");
         mon_file_close(fr);
     }
+
+    /* 120B from an ND-100 program (nd-lang probe MONPR on lane 2): the list form of 117B; a new
+     * file with access 2; block 0 20B words, block -1 4 words (at word 20B), block 3 with the
+     * count words 0 20B (nothing written, the file grows to 3000B bytes), block 0 count 0 */
+    {
+        const uint16_t fw = (uint16_t)(nd100_open(&ctx, &c, "\"MPR-A\"'", "DATA'", 2) == MON_SUCCESS ? c.a : 0);
+        check(fw >= 0100, "ND-100 50B MPR-A, access 2");
+        static const uint16_t list[] = { 03010, 03011, 04000, 03012, 03013 };
+        static const struct { int16_t blk; uint16_t c0, c1, base; } k120[] = {
+            { 0, 020, 0, 01000 }, { -1, 4, 0, 02000 }, { 3, 0, 020, 03000 }, { 0, 0, 0, 0 },
+        };
+        int ok = 1;
+        for (size_t k = 0; k < sizeof k120 / sizeof k120[0]; k++) {
+            for (uint16_t w = 0; w < 040; w++) m50_mem[04000 + w] = (uint16_t)(k120[k].base + w);
+            m50_mem[03010] = fw; m50_mem[03011] = 0; m50_mem[03012] = (uint16_t)k120[k].blk;
+            m50_mem[03013] = k120[k].c0; m50_mem[03014] = k120[k].c1;
+            for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = list[i];
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 03000; c.d = 03777; c.t = 0; c.x = 0; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0120;
+            ok &= mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && c.a == 0 && c.d == 03777 &&
+                  c.t == 0 && c.x == 0;
+        }
+        check(ok, "ND-100 120B four writes: P+1, A 0, D T X as loaded (MONPR 01 to 04)");
+        check(size_of("MPR-A.DATA") == 03000, "ND-100 120B: the file is 3000B bytes, the start of block 3 (MONPR 05)");
+        mon_file_close(fw);
+        const uint16_t fr = (uint16_t)(nd100_open(&ctx, &c, "MPR-A'", "DATA'", 3) == MON_SUCCESS ? c.a : 0);
+        for (uint16_t w = 0; w < 02000; w++) m50_mem[04000 + w] = 07777;
+        m50_mem[03010] = fr; m50_mem[03012] = 0; m50_mem[03013] = 02000; m50_mem[03014] = 0;
+        for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = list[i];
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.a == 0 && m50_mem[04000] == 01000 &&
+                  m50_mem[04017] == 01017 && m50_mem[04020] == 02000 && m50_mem[04023] == 02003 &&
+                  m50_mem[04024] == 0 && m50_mem[05400] == 0 && m50_mem[05420] == 0,
+              "ND-100 117B reads back 1000B on, 2000B on at word 20B, then 0 (MONPR 06)");
+
+        /* 41B from an ND-100 program (nd-lang probe MONPQ): T the file, A the buffer; the open
+         * file's object entry, 40B words: the used bit, the name, DATA, the page count 1 and the
+         * byte count - 1 (here 3000B bytes: 2777B) */
+        for (uint16_t w = 0; w < 040; w++) m50_mem[04000 + w] = 07777;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = fr; c.a = 04000; c.d = 0123; c.x = 0456; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 041;
+        const MonResult r41 = mon_nd100_dispatch(&ctx, &c);
+        printf("  41B words: %06o %06o %06o %06o .. %06o %06o | %06o %06o %06o %06o\n", m50_mem[04000],
+               m50_mem[04001], m50_mem[04002], m50_mem[04003], m50_mem[04011], m50_mem[04012],
+               m50_mem[04032], m50_mem[04033], m50_mem[04034], m50_mem[04035]);
+        check(r41 == MON_SUCCESS && c.skip == 1 && c.a == 04000 && c.t == fr && c.d == 0123 && c.x == 0456,
+              "ND-100 41B on an open file: skip, A T D X as loaded (MONPQ 01)");
+        check((m50_mem[04000] & 0100000) && m50_mem[04001] == 0x4D50 && m50_mem[04002] == 0x522D &&
+                  m50_mem[04003] == 0x4127 && m50_mem[04011] == 0x4441 && m50_mem[04012] == 0x5441,
+              "ND-100 41B: the used bit, the name MPR-A' and the type DATA in MONPQ's places");
+        check(m50_mem[04032] == 0 && m50_mem[04033] == 1 && m50_mem[04034] == 0 && m50_mem[04035] == 02777,
+              "ND-100 41B: one page, the byte count - 1 (MONPQ: 1 page, 444B for 445B bytes)");
+        c.t = 1; c.a = 04000; c.skip = -1; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 041;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0133,
+              "ND-100 41B device 1: P+1, 133B (MONPQ 03)");
+        c.t = 0121; c.a = 04000; c.skip = -1; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 041;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.a == 0132,
+              "ND-100 41B file 121B, not open: 132B (MONPQ 04)");
+        mon_file_close(fr);
+    }
     mon_file_table_reset();
 }
 

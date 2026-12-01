@@ -224,6 +224,13 @@ int mon_file_read_block(OpenFileEntry* entry, uint32_t block, uint8_t* buf, uint
  * of bytes read, fewer than n at the end of the file. Nothing at the position: 022B No such page
  * for a block number, 003B End of file for -1 (117B's YAML, carve RFILE). Returns 0 or the
  * error code. */
+/* Writes n bytes of buf to an open file at block `block` (block * block_size), or, for block -1,
+ * at the byte after the last transfer. A write that starts after the end of the file first fills
+ * the gap with 0, also when n is 0. Moves the position to the byte after the write. 0, or a
+ * SINTRAN error code. */
+int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, const uint8_t* buf,
+                      uint32_t n);
+
 /* The number of bytes in an open file (its host file). 0, or a SINTRAN error code. */
 int mon_file_size(OpenFileEntry* entry, uint32_t* size);
 

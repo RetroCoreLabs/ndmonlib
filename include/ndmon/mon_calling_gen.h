@@ -791,6 +791,47 @@ static inline MonResult mon_nd500_22B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 41B ReadObjectEntry (metadata/calls/41B_ReadObjectEntry.yaml) ------------------------------------------ */
+typedef struct MonArgs_41B {
+    uint32_t FileNumber;
+    uint8_t  Buff[64];
+    uint32_t Buff_len;
+} MonArgs_41B;
+MonResult mon_work_41B_ReadObjectEntry(MonContext *ctx, MonArgs_41B *a);
+
+static inline int mon_fetch_nd100_41B(MonNd100 *c, MonArgs_41B *a)
+{
+    a->FileNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_41B(MonContext *ctx, MonNd100 *c, const MonArgs_41B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        for (uint32_t k = 0; k + 1u < a->Buff_len; k += 2u)   /* Buff: words at A, left byte first */
+            c->write_word(c->cpu, (uint16_t)(c->a + (k >> 1)), (uint16_t)((a->Buff[k] << 8) | a->Buff[k + 1u]));
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_41B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_41B a;
+    a.FileNumber = 0;
+    a.Buff_len = 0;
+    const int e = mon_fetch_nd100_41B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_41B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_41B_ReadObjectEntry(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_41B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 43B CloseFile (metadata/calls/43B_CloseFile.yaml) ------------------------------------------------ */
 typedef struct MonArgs_43B {
     uint32_t FileNumber;
@@ -1450,6 +1491,56 @@ static inline MonResult mon_nd100_117B(MonContext *ctx, MonNd100 *c)
     const MonResult r = mon_work_117B_ReadFromFile(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_117B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 120B WriteToFile (metadata/calls/120B_WriteToFile.yaml) --------------------------------------------- */
+typedef struct MonArgs_120B {
+    uint32_t FileNo;
+    uint32_t WaitFlag;
+    MonArea  Buff;
+    uint32_t BlockNo;
+    uint32_t Count;
+} MonArgs_120B;
+MonResult mon_work_120B_WriteToFile(MonContext *ctx, MonArgs_120B *a);
+
+static inline int mon_fetch_nd100_120B(MonNd100 *c, MonArgs_120B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->FileNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->WaitFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->Buff.ctx = NULL; a->Buff.c = c; a->Buff.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* Buff: the area at the address in list entry 2 */
+    a->BlockNo = (uint32_t)(int32_t)(int16_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 3u)));   /* signed */
+    a->Count = 2u * (uint32_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 4u)));   /* words to bytes */
+    return 0;
+}
+static inline void mon_return_nd100_120B(MonContext *ctx, MonNd100 *c, const MonArgs_120B *a, MonResult r)
+{
+    (void)a;
+    c->skip = 0;                           /* P+1, success or not */
+    if (r == MON_SUCCESS) {
+        c->a = 0u;                  /* success: 0 in A */
+    } else {
+        c->a = (uint16_t)ctx->error_code;   /* the code in A */
+    }
+}
+static inline MonResult mon_nd100_120B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_120B a;
+    a.FileNo = 0;
+    a.WaitFlag = 0;
+    a.BlockNo = 0;
+    a.Count = 0;
+    const int e = mon_fetch_nd100_120B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_120B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_120B_WriteToFile(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_120B(ctx, c, &a, r);
     return r;
 }
 
