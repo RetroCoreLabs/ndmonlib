@@ -547,6 +547,11 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
                 done = mon_command_delete_file(rest, why, sizeof why);
             else if (strcmp(command, "TERMINAL-MODE") == 0)
                 done = mon_command_terminal_mode(rest, why, sizeof why);
+            /* CC, the comment command: CC <Cob-Gen> CC (the text COB-GEN-C00 gives), CC alone
+             * and CC HELLO printed nothing and came back at P+1 with A D T X as loaded
+             * (nd-lang probe MONQW, lane 2). The rest of the line is not looked at. */
+            else if (strcmp(command, "CC") == 0)
+                done = MON_COMMAND_DONE;
             if (done == MON_COMMAND_DONE) {
                 mon_set_success(ctx);
                 return MON_SUCCESS;
