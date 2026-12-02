@@ -200,8 +200,8 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
  *   function 2       (066332B) T 1: 30B words from the address in the saved X into UEDAT.
  * D is not read on these paths. Measured on SINTRAN III VSX/500 L by nd-lang probe MONQH
  * (lane 2): functions 1 and 2 skip, A D T X come back unchanged, exactly 30B words are moved,
- * all 0 after log in, and a write is read back (T 0 and T 1). Functions 3 to 8 and a T other
- * than 0 and 1 were not measured and stop by name. The only ND-100 program found that calls
+ * all 0 after log in, and a write is read back (T 0 and T 1). Function 7 was measured with probes
+ * MONTA to MONTC. Functions 3 to 6, 8 and a T other than 0 and 1 were not measured and stop by name. The only ND-100 program found that calls
  * functions other than 1 and 2 is User Environment's UE-MENU-C00:PROG: 153321B after SAA 10,
  * SAA 7, SAA 1 and SAA 2 (functions 8, 7, 1, 2), each with SAT 0 and SAX 110B (read from the
  * words of the file; what 7 and 8 do is not read). No program run in the shell uses it. */
@@ -231,9 +231,25 @@ MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
             words[i] = (uint16_t)(((uint16_t)bytes[2u * i] << 8) | bytes[2u * i + 1u]);
         }
         mon_ue_data_put(words);
+    } else if (fn == 7u) {
+        /* The terminal's last error (mon_last_error_take in mon_terminal_state.c): 2 or 3 words
+         * at X, nothing after them, and the error is cleared; A D T X unchanged, the skip, T 0
+         * and T 1 the same (probe MONTA). PLANC-100-A-I01 asks it once when it starts. */
+        uint16_t last[3];
+        const uint32_t n = mon_last_error_take(last);
+        if (n == 0u) {
+            mon_request_halt(ctx, "UEAdministrator (321B) function 7 after a program that ended "
+                                  "neither by 0B, 65B nor a user break: not measured (BUGS.md M42)");
+            return MON_ERROR;
+        }
+        for (uint32_t i = 0; i < n; i++) {
+            bytes[2u * i] = (uint8_t)(last[i] >> 8);
+            bytes[2u * i + 1u] = (uint8_t)last[i];
+        }
+        mon_area_put(&a->Data, bytes, 2u * n);
     } else {
-        mon_request_halt(ctx, "UEAdministrator (321B) functions 3 to 8 from an ND-100 program "
-                              "were not measured");
+        mon_request_halt(ctx, "UEAdministrator (321B) functions 3 to 6 and 8 from an ND-100 "
+                              "program were not measured");
         return MON_ERROR;
     }
     mon_set_success(ctx);

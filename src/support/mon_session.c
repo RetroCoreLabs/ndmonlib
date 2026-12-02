@@ -104,6 +104,7 @@ void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) 
     p->cpu = cpu;
     p->loaded = true;
     p->start_address = start_address;
+    mon_last_error_program_start();
     if (name) {
         strncpy(p->name, name, sizeof p->name - 1u);
     }

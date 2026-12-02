@@ -11,6 +11,7 @@
  */
 
 #include "mon.h"
+#include "mon_terminal_state.h"   /* mon_last_error_program_exit */
 #include "mon_log.h"
 #include "mon_calling_gen.h"
 #include "mon_file_table.h"
@@ -42,6 +43,7 @@ MonResult mon_work_0B_ExitFromProgram(MonContext* ctx, MonArgs_0B* a) {
      * whose 75B gave 100B, with the words the first had written (probe MONQC, lane 2). That an
      * ND-500 program's end does the same is an inference (the scratch file is the terminal's,
      * on the ND-100 side); it was not measured. */
+    mon_last_error_program_exit();
     mon_end_program(ctx, "Program exit (MON 0B LEAVE)");
 
     mon_log(MON_LOG_INFO, MON_ID_0B ": Program terminated");

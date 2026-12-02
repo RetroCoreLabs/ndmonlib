@@ -188,6 +188,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
          * 71B DESCF), the character passes through as ordinary data. */
         if (got == MON_TIN_ESCAPE) {
             mon_log(MON_LOG_DEBUG, MON_ID_1B ": ESCAPE (user break) on device %o", device_no);
+            mon_last_error_user_break();
             if (console->user_break) {
                 console->user_break(console->context, device_no);
             }

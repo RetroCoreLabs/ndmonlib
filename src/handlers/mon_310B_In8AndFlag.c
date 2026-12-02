@@ -107,6 +107,7 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
             return MON_ERROR;
         }
         if (got == MON_TIN_ESCAPE) {
+            mon_last_error_user_break();
             mon_request_halt(ctx, "User break (ESCAPE)");
             return MON_ERROR;
         }

@@ -301,6 +301,28 @@ int32_t mon_get_terminal_type(uint32_t device_no);
 void mon_ue_data_get(uint16_t words[MON_UE_DATA_WORDS]);
 void mon_ue_data_put(const uint16_t words[MON_UE_DATA_WORDS]);
 
+/* The terminal's last error (RERNU, RERPR and the UEFLG bits of the L07 symbol list), which
+ * 321B UEAdministrator function 7 gives and clears. Measured on SINTRAN III VSX/500 L (nd-lang
+ * probes MONTA, MONTB, MONTC, lane 2, 2026-12-02): 64B, 65B and a refused command at the @
+ * prompt leave their error code; 0B ExitFromProgram clears it, the end by 65B does not; a user
+ * break (ESCAPE) leaves the break bit. That 0B leaves the break bit is an inference (one run
+ * gave 0 5 after two programs that end with 0B, the time of its ESCAPE was not seen).
+ * How a program that ended in any other way leaves them was not measured: unknown is then set
+ * (mon_program_load), and function 7 stops by name until something measured sets it again. */
+typedef struct MonLastError {
+    uint16_t code;             /* RERNU, 0: none */
+    bool     user_break;       /* UEFLG bit 10B */
+    bool     program_running;  /* a program was loaded and has not ended in a measured way */
+    bool     unknown;
+} MonLastError;
+void mon_last_error_set(uint32_t code);
+void mon_last_error_program_start(void);
+void mon_last_error_program_exit(void);   /* 0B */
+void mon_last_error_program_abort(void);  /* 65B: the code was set with its text */
+void mon_last_error_user_break(void);
+/* The words of function 7, at most 3, and cleared; the number of words, or 0 when unknown. */
+uint32_t mon_last_error_take(uint16_t words[3]);
+
 /* ESCAPE (user-break) control - MON 71B DESCF / 72B EESCF and the
  * ENABLE-ESCAPE / DISABLE-ESCAPE commands. escape ENABLED is the default. */
 void mon_set_escape_enabled(uint32_t device_no, bool enabled);

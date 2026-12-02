@@ -382,6 +382,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
              * ESCAPE is read as an ordinary line terminator/byte as before. */
             if (got == MON_TIN_ESCAPE) {
                 mon_log(MON_LOG_DEBUG, MON_ID_503B ": ESCAPE (user break) on device %u", device_no);
+                mon_last_error_user_break();
                 mon_request_halt(ctx, "User break (ESCAPE)");
                 break;
             }

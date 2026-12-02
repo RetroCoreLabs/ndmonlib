@@ -1985,6 +1985,7 @@ int mon_console_poll_user_break(void) {
      * disable (71B DESCF / 72B EESCF) is tracked per device on that number. */
     if (mon_is_escape_break(1, (uint8_t)c)) {
         if (mon_session()->console->read_char) mon_session()->console->read_char(mon_session()->console->context);  /* consume ESC */
+        mon_last_error_user_break();
         return 1;
     }
     return 0;  /* not a break (or escape disabled) - leave the byte for the program */

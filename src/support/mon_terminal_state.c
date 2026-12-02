@@ -106,10 +106,61 @@ void mon_ue_data_put(const uint16_t words[MON_UE_DATA_WORDS]) {
     memcpy(mon_session()->ue_data, words, sizeof(mon_session()->ue_data));
 }
 
+void mon_last_error_set(uint32_t code) {
+    MonLastError* e = &mon_session()->last_error;
+    e->code = (uint16_t)code;
+    e->unknown = false;
+}
+
+void mon_last_error_program_start(void) {
+    MonLastError* e = &mon_session()->last_error;
+    if (e->program_running) e->unknown = true;   /* the one before ended in a way not measured */
+    e->program_running = true;
+}
+
+void mon_last_error_program_exit(void) {
+    MonLastError* e = &mon_session()->last_error;
+    e->code = 0;
+    e->program_running = false;
+}
+
+void mon_last_error_program_abort(void) {
+    mon_session()->last_error.program_running = false;
+}
+
+void mon_last_error_user_break(void) {
+    MonLastError* e = &mon_session()->last_error;
+    e->user_break = true;
+    e->program_running = false;
+}
+
+/* The worker at 065747B in 003-S3CP (carve): word 0 is RERNU; a UEFLG bit gives word 1 (5 for
+ * the break bit) and two words; RERNU 0 gives 0 0; else word 1 is 2 when the high byte of
+ * RERNU, as a signed word, is above 0 and 3 when not, and word 2 is RERPR (0 in every run).
+ * The arm for FLQER = 1 (7 more words) is not read. */
+uint32_t mon_last_error_take(uint16_t words[3]) {
+    MonLastError* e = &mon_session()->last_error;
+    uint32_t count = 2u;
+    if (e->unknown) return 0u;
+    words[0] = e->code;
+    words[1] = 0u;
+    words[2] = 0u;
+    if (e->user_break) {
+        words[1] = 5u;
+    } else if (e->code != 0u) {
+        words[1] = (int16_t)(e->code & 0177400u) > 0 ? 2u : 3u;
+        count = 3u;
+    }
+    e->code = 0u;
+    e->user_break = false;
+    return count;
+}
+
 void mon_terminal_state_init(void) {
     memset(mon_session()->terminals, 0, sizeof(mon_session()->terminals));
     memset(mon_session()->input_no_wait, 0, sizeof(mon_session()->input_no_wait));
     memset(mon_session()->ue_data, 0, sizeof(mon_session()->ue_data));
+    memset(&mon_session()->last_error, 0, sizeof(mon_session()->last_error));
     mon_log(MON_LOG_INFO, "Terminal state table initialized");
 }
 

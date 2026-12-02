@@ -992,7 +992,11 @@ On the ND-100 side User Environment's UE-MENU-C00:PROG calls functions 8, 7, 1 a
 
 Still open, each stops by name:
 - functions 3, 4, 5, 6, 7 and 8 from an ND-500 program: no caller found, not measured;
-- functions 3 to 8 from an ND-100 program: 7 and 8 are called by UE-MENU-C00, not measured;
+- functions 3 to 6 and 8 from an ND-100 program: 8 is called by UE-MENU-C00, not measured.
+  Function 7 (the last error) is built as measured with nd-lang probes MONTA, MONTB and MONTC
+  (2026-12-02; tests in test_mon_handlers, seven checks failed first): PLANC-100-A-I01 asks it
+  when it starts. It stops by name after a program that ended neither by 0B, 65B nor a user
+  break; the 7-word arm for FLQER = 1 is not read;
 - a user other than 0 and 1 (ND-500 and ND-100): which logical device numbers are terminals is not
   known to ndmonlib, and another terminal's record was not measured;
 - function 2 from an ND-500 program with an odd count: count 9 kept the low byte of halfword 4,

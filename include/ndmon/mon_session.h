@@ -174,6 +174,7 @@ typedef struct MonSession {
     bool          input_no_wait[MAX_TERMINAL_DEVICES];
     MonTermFlags  no_terminal_flags;   /* the two words of a device with no terminal state */
     uint16_t      ue_data[MON_UE_DATA_WORDS];  /* UEDAT, 321B */
+    MonLastError  last_error;          /* what 321B function 7 gives (mon_terminal_state.h) */
     uint16_t      terminal_no;         /* the terminal's number in SINTRAN III (1: the console) */
     /* The terminal's scratch file, "(SCRATCH)SCRATCHnn" (type DATA), nn the terminal number:
      * opened as 100B for each program and kept, pages and all, between programs and log-ins, as
