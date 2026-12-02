@@ -1289,6 +1289,42 @@ static MonResult call_g120(MonContext* ctx, uint32_t mon, uint32_t buf, uint32_t
     return mon_dispatch(ctx);
 }
 
+/* The terminal's scratch file lasts (nd-lang probe MONSC on lane 2, terminal 1, SCRATCH01: the
+ * next program, and the next log-in, read on 100B what the program before wrote; the pack kept
+ * its pages). PED-ENG-J reads blocks 0..2 of 100B and takes 1 off a word when a read fails; on
+ * lane 2 they read. Here: write block 2 in one program, end the program, end the shell (the
+ * atexit path), open again: block 2 reads back and the file is the terminal's SCRATCH01. */
+static void test_terminal_scratch_file_lasts(void) {
+    MonContext ctx;
+    printf("== the terminal's scratch file lasts between programs and shells ==\n");
+    int keep = mon_config_get_auto_scratch_64();
+    mon_config_set_auto_scratch_64(1);
+    mon_file_table_reset();
+    check(mon_ensure_scratch_file() == 0100, "100B opened before the program");
+    OpenFileEntry* e = mon_file_table_get(0100);
+    char path[256] = "";
+    if (e) snprintf(path, sizeof path, "%s", e->host_path);
+    const size_t n = strlen(path);
+    check(n > 22u && strcmp(path + n - 22u, "SCRATCH/SCRATCH01.DATA") == 0,
+          "100B is the terminal's scratch file (SCRATCH)SCRATCH01:DATA");
+    memset(mock_mem, 0, sizeof(mock_mem));
+    memcpy(mock_mem + 0x400, "PAGE", 4u);
+    check(call_g120(&ctx, 0120u, 0x400, 2u, 4u) == MON_SUCCESS, "120B block 2 written");
+    mon_file_table_close_all_for_exit(NULL);   /* MON 0B: the program ends */
+    check(mon_ensure_scratch_file() == 0100, "100B open again, as the shell opens it after a program");
+    mon_close_all_scratch_files();             /* the shell ends with 100B open (atexit) */
+    FILE* f = path[0] ? fopen(path, "rb") : NULL;
+    check(f != NULL, "after the program and the shell: the file is still there");
+    if (f) fclose(f);
+    check(mon_ensure_scratch_file() == 0100, "100B opened again for the next program");
+    memset(mock_mem + 0x500, '.', 8u);
+    check(call_g120(&ctx, 0117u, 0x500, 2u, 4u) == MON_SUCCESS && memcmp(mock_mem + 0x500, "PAGE", 4u) == 0,
+          "117B block 2: what the program before wrote (not 022B No such page)");
+    mon_file_table_reset();
+    if (path[0]) remove(path);   /* the test's own file */
+    mon_config_set_auto_scratch_64(keep);
+}
+
 static void test_g120_odd_address_and_count(void) {
     MonContext ctx;
     OpenFileEntry* entry;
@@ -2291,15 +2327,115 @@ static void test_nd100_50B(void) {
             check(ok, "ND-500 321B function 1, descriptor form: count 48 gives the 24 halfwords of "
                       "UEDAT (0 without a UE log-in), count 10 gives 10 bytes, the rest untouched (G321J)");
 
-            init_ctx(&x);
-            mock_write_word(NULL, 0x300, 1u);
-            mock_write_word(NULL, 0x304, 0u);
-            mock_write_word(NULL, 0x400, 64u);
-            mock_write_word(NULL, 0x404, 0x500u);
-            x.arg_count = 3; x.arg_addresses[0] = 0x300; x.arg_addresses[1] = 0x304; x.arg_addresses[2] = 0x400;
-            x.mon_number = 0321;
-            check(mon_dispatch(&x) == MON_ERROR && x.halt_requested,
-                  "ND-500 321B function 1 with count 64: not measured, stops by name");
+            /* Function 1, the edges (nd-lang probe G321L, lane 2): the count is unsigned and
+             * cut at 48; count 0 writes nothing; count 9 writes 9 bytes; all without an error
+             * return. The record here is UEDAT holding 0x1200 + k in halfword k. */
+            {
+                uint16_t rec[MON_UE_DATA_WORDS];
+                for (uint32_t k = 0; k < MON_UE_DATA_WORDS; k++) rec[k] = (uint16_t)(0x1200u + k);
+                mon_ue_data_put(rec);
+                static const uint32_t cnt[4] = {0u, 50u, 9u, 0xFFFFFFFFu};
+                static const uint32_t got[4] = {0u, 48u, 9u, 48u};
+                ok = 1;
+                for (int n = 0; n < 4; n++) {
+                    init_ctx(&x);
+                    for (uint32_t a = 0x500; a < 0x540; a += 4u) mock_write_word(NULL, a, 0x5A5A5A5Au);
+                    mock_write_word(NULL, 0x300, 1u);
+                    mock_write_word(NULL, 0x304, 0u);
+                    mock_write_word(NULL, 0x400, cnt[n]);
+                    mock_write_word(NULL, 0x404, 0x500u);
+                    x.arg_count = 3; x.arg_addresses[0] = 0x300; x.arg_addresses[1] = 0x304;
+                    x.arg_addresses[2] = 0x400;
+                    x.mon_number = 0321;
+                    ok = ok && mon_dispatch(&x) == MON_SUCCESS && !x.halt_requested;
+                    for (uint32_t b = 0; b < 0x40u; b++) {
+                        const uint8_t want = b < got[n]
+                            ? (uint8_t)((b & 1u) ? (0x1200u + b / 2u) & 0xFFu : (0x1200u + b / 2u) >> 8)
+                            : 0x5Au;
+                        ok = ok && mock_read_byte(NULL, 0x500 + b) == want;
+                    }
+                }
+                check(ok, "ND-500 321B function 1: count 0 writes nothing, 50 and 37777777777B write "
+                          "48 bytes, 9 writes 9 bytes, no error return (G321L B, C, D, H)");
+            }
+
+            /* Function 2 writes the record from the area (nd-lang probes G321K, G321L, G321M,
+             * lane 2, as SYSTEM and as a user without SYSTEM rights alike): count 48 stores 24
+             * halfwords that function 1 then gives back; count 10 stores 5 halfwords and keeps
+             * the rest; user 1 is the same as user 0; count 0 stores nothing; count 50 and
+             * 37777777777B store 48 bytes; the area is not written; no error return. */
+            {
+                static const uint16_t none[MON_UE_DATA_WORDS] = {0};
+                static const uint32_t cnt[5] = {48u, 10u, 0u, 50u, 0xFFFFFFFFu};
+                static const uint32_t usr[5] = {0u, 1u, 0u, 0u, 1u};
+                static const uint32_t put[5] = {48u, 10u, 0u, 48u, 48u};
+                ok = 1;
+                for (int n = 0; n < 5; n++) {
+                    mon_ue_data_put(none);
+                    init_ctx(&x);
+                    for (uint32_t k = 0; k < 0x20u; k++) {
+                        mock_write_byte(NULL, 0x500 + 2u * k, (uint8_t)(0x90u + k));
+                        mock_write_byte(NULL, 0x501 + 2u * k, (uint8_t)(0x10u + k));
+                    }
+                    mock_write_word(NULL, 0x300, 2u);
+                    mock_write_word(NULL, 0x304, usr[n]);
+                    mock_write_word(NULL, 0x400, cnt[n]);
+                    mock_write_word(NULL, 0x404, 0x500u);
+                    x.arg_count = 3; x.arg_addresses[0] = 0x300; x.arg_addresses[1] = 0x304;
+                    x.arg_addresses[2] = 0x400;
+                    x.mon_number = 0321;
+                    ok = ok && mon_dispatch(&x) == MON_SUCCESS && !x.halt_requested;
+                    uint16_t rec[MON_UE_DATA_WORDS];
+                    mon_ue_data_get(rec);
+                    for (uint32_t k = 0; k < MON_UE_DATA_WORDS; k++) {
+                        const uint16_t want = 2u * k < put[n] ? (uint16_t)(((0x90u + k) << 8) | (0x10u + k)) : 0u;
+                        ok = ok && rec[k] == want;
+                    }
+                    for (uint32_t k = 0; k < 0x20u; k++) {
+                        ok = ok && mock_read_byte(NULL, 0x500 + 2u * k) == (uint8_t)(0x90u + k) &&
+                             mock_read_byte(NULL, 0x501 + 2u * k) == (uint8_t)(0x10u + k);
+                    }
+                }
+                check(ok, "ND-500 321B function 2: count 48 stores 24 halfwords, 10 stores 5, 0 none, "
+                          "50 and 37777777777B 48 bytes; user 1 as user 0; the area kept (G321K, G321L)");
+                mon_ue_data_put(none);
+            }
+
+            /* A user other than 0 and 1 (SINTRAN III takes it as a logical device number: 2 and
+             * 3 gave 311B THE SPECIFIED DEVICE IS NOT A TERMINAL, -1 gave 127B FILE NUMBER OUT OF
+             * RANGE, nothing read or written; G321K H, G321L G, K, L), and functions 3 to 8 (no
+             * ND-500 program found calls them): each stops by name. */
+            {
+                static const struct { uint32_t fn, user; const char *what; } g[] = {
+                    {1u, 2u, "ND-500 321B function 1, user 2: stops by name (311B on lane 2 for this device)"},
+                    {2u, 0xFFFFFFFFu, "ND-500 321B function 2, user -1: stops by name (127B on lane 2)"},
+                    {3u, 0u, "ND-500 321B function 3: not measured, stops by name"},
+                    {8u, 0u, "ND-500 321B function 8: not measured, stops by name"},
+                };
+                for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
+                    init_ctx(&x);
+                    mock_write_word(NULL, 0x300, g[k].fn);
+                    mock_write_word(NULL, 0x304, g[k].user);
+                    mock_write_word(NULL, 0x400, 48u);
+                    mock_write_word(NULL, 0x404, 0x500u);
+                    x.arg_count = 3; x.arg_addresses[0] = 0x300; x.arg_addresses[1] = 0x304;
+                    x.arg_addresses[2] = 0x400;
+                    x.mon_number = 0321;
+                    check(mon_dispatch(&x) == MON_ERROR && x.halt_requested, g[k].what);
+                }
+                /* Function 2 with an odd count: count 9 kept the low byte of halfword 4, count 1
+                 * gave 0 in the low byte of halfword 0 (G321M), no rule found; stops by name. */
+                init_ctx(&x);
+                mock_write_word(NULL, 0x300, 2u);
+                mock_write_word(NULL, 0x304, 0u);
+                mock_write_word(NULL, 0x400, 9u);
+                mock_write_word(NULL, 0x404, 0x500u);
+                x.arg_count = 3; x.arg_addresses[0] = 0x300; x.arg_addresses[1] = 0x304;
+                x.arg_addresses[2] = 0x400;
+                x.mon_number = 0321;
+                check(mon_dispatch(&x) == MON_ERROR && x.halt_requested,
+                      "ND-500 321B function 2 with an odd count: no rule measured, stops by name (G321M)");
+            }
         }
 
         /* 65B from an ND-100 program (nd-lang probes MONQR, MONQS, MONQT on lane 2): A the error
@@ -5195,6 +5331,7 @@ int main(void) {
     test_m18_66B_as_sintran();
     test_m18_1B_62B_76B_as_sintran();
     test_g120_odd_address_and_count();
+    test_terminal_scratch_file_lasts();
     test_m21_3B_as_sintran();
     test_m23_50B_221B_as_sintran();
     test_open_twice_50B_as_sintran();

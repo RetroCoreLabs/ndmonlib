@@ -46,7 +46,8 @@
  * the linker uses a reduced 3-word contract that only exercises selector 1.
  *
  * EMULATION CONTRACT (byte-proven parts marked):
- *   - selector in [1..8] -> SUCCESS, K flag CLEAR.            [byte-proven]
+ *   - functions 1 and 2 -> SUCCESS, K flag CLEAR, the record moved as measured
+ *     below (G321J to G321M); functions 3 to 8 stop by name.  [measured]
  *   - selector out of range -> measured on lane 2: the error return with
  *     ERRCODE -2, arg[0] not written. -2 is not understood, so the handler
  *     stops by name (BUGS.md M33).                           [measured]
@@ -99,41 +100,80 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    /* Function 1: the user's UEDAT record into the area. Measured with a direct
-     * `call 37000000321B, 3, function, user, descriptor` (the form of WP-500-N08 at
-     * 0x0809D6DC) by nd-lang probe G321J on SINTRAN III VSX/500 L (lane 2):
+    /* Functions 3 to 8 from an ND-500 program. Every ND-500 program found that calls 321B
+     * (nd500-dis of NC-A06, LINKER-B01, PLANC-500-G00, WP-500-N08, FORTRAN-500-K02,
+     * LINKAGE-LOAD-H02, CAT-CAT5-B06, FILE-COMPARE, AUTOMAKE-500-C00, CONVERT-DOM-A03, LED)
+     * calls it through one library routine, with function 1 or 2, user 0 and 48 bytes. So
+     * functions 3 to 8 were not measured, and stop by name (BUGS.md M42). */
+    if (selector > 2u) {
+        mon_request_halt(ctx, "UEAdministrator (321B) functions 3 to 8 from an ND-500 program were "
+                              "not measured: no ND-500 program found calls them (BUGS.md M42)");
+        return MON_ERROR;
+    }
+
+    /* Functions 1 and 2, measured with a direct `call 37000000321B, 3, function, user,
+     * descriptor` (the form of WP-500-N08 at 0x0809D6DC) by nd-lang probes G321J, G321K,
+     * G321L and G321M on SINTRAN III VSX/500 L (lane 2), as SYSTEM and as a user without
+     * SYSTEM rights alike, with and without a User Environment log-in:
      *   - the third argument is a descriptor [byte count:4][area address:4];
-     *   - count 48 wrote 24 halfwords (all 0 for a user logged in without User
-     *     Environment; after a UE log-in halfword 16B was 6, bit 1 set) and nothing after
-     *     them; count 10 wrote 10 bytes; user 0 and user 1 gave the same record;
-     *   - K clear (no error return) in each case.
-     * The record is the session's UEDAT, the same one the ND-100 path (MONQH) copies out.
-     * A count above 48, or 0, was not measured and stops by name (BUGS.md M42).
-     * Functions 2 to 8 from an ND-500 program were not measured: they keep the old answer
-     * (K clear, nothing read or written), which the ND Linker's EXIT (function 2) runs
-     * through. That answer is open, BUGS.md M42.
+     *   - the count is unsigned and cut at 48 (24 halfwords, the size of UEDAT): 50 and
+     *     37777777777B moved 48 bytes, 0 moved nothing; no error return in any of these;
+     *   - function 1 copies count bytes of UEDAT into the area (count 9 wrote 9 bytes, the
+     *     rest of the area kept): all 0 for a user logged in without User Environment;
+     *     after a UE log-in halfword 16B was 6 (bit 1 set);
+     *   - function 2 copies count bytes from the area into UEDAT; the rest of UEDAT is kept
+     *     (count 10 stored 5 halfwords) and the area is not written; function 1 then gives
+     *     them back;
+     *   - function 2 with an odd count: count 9 kept the low byte of halfword 4, count 1 put
+     *     0 into the low byte of halfword 0 (G321M). No rule fits both, so it stops by name;
+     *   - user 0 and user 1 are the caller's own record. Any other user was taken as a
+     *     logical device number: 2 and 3 gave ERRCODE 311B THE SPECIFIED DEVICE IS NOT A
+     *     TERMINAL, -1 gave 127B FILE NUMBER OUT OF RANGE, nothing read or written (the
+     *     ND-100 worker sends a T other than 0 and 1 through LOGPH). Which numbers are
+     *     terminals is not known here, so another user stops by name;
+     *   - the area itself in place of a descriptor gave 153B ILLEGAL ADDRESS REFERENCE IN
+     *     MONITOR CALL (its first word taken as the count, the second as the address). The
+     *     context has no way to test an address, so that is not detected here (BUGS.md M42).
+     * The record is the session's UEDAT, the same one the ND-100 path (MONQH) moves.
      * (The values G321F, G321G and G321H saw, ERRCODE -2, came from the Monitor Call
      * Package, which refuses 321B itself; they never reached SINTRAN III.) */
+    if (ctx->arg_count < 3u || !ctx->read_word || !ctx->write_byte || !ctx->read_byte) {
+        mon_request_halt(ctx, "UEAdministrator (321B) from an ND-500 program without the "
+                              "descriptor argument was not measured (BUGS.md M42)");
+        return MON_ERROR;
+    }
+    const uint32_t user = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    if (user > 1u) {
+        mon_request_halt(ctx, "UEAdministrator (321B) from an ND-500 program for a user other than "
+                              "0 and 1 (a logical device number on SINTRAN III: 2 and 3 gave 311B, "
+                              "-1 gave 127B) is not built (BUGS.md M42)");
+        return MON_ERROR;
+    }
+    const uint32_t desc = ctx->arg_addresses[2];
+    uint32_t count = ctx->read_word(ctx->cpu, desc);
+    const uint32_t area = ctx->read_word(ctx->cpu, desc + 4u);
+    if (count > 2u * MON_UE_DATA_WORDS) {
+        count = 2u * MON_UE_DATA_WORDS;
+    }
+    uint16_t words[MON_UE_DATA_WORDS];
+    mon_ue_data_get(words);
     if (selector == 1u) {
-        if (ctx->arg_count < 3u || !ctx->read_word || !ctx->write_byte) {
-            mon_request_halt(ctx, "UEAdministrator (321B) function 1 from an ND-500 program without "
-                                  "the descriptor argument was not measured (BUGS.md M42)");
-            return MON_ERROR;
-        }
-        const uint32_t desc = ctx->arg_addresses[2];
-        const uint32_t count = ctx->read_word(ctx->cpu, desc);
-        const uint32_t area = ctx->read_word(ctx->cpu, desc + 4u);
-        if (count == 0u || count > 2u * MON_UE_DATA_WORDS) {
-            mon_request_halt(ctx, "UEAdministrator (321B) function 1 from an ND-500 program with a "
-                                  "byte count of 0 or above 48 was not measured (BUGS.md M42)");
-            return MON_ERROR;
-        }
-        uint16_t words[MON_UE_DATA_WORDS];
-        mon_ue_data_get(words);
         for (uint32_t i = 0; i < count; i++) {
             const uint16_t w = words[i / 2u];
             ctx->write_byte(ctx->cpu, area + i, (uint8_t)((i & 1u) ? w : (w >> 8)));
         }
+    } else {
+        if ((count & 1u) != 0u) {
+            mon_request_halt(ctx, "UEAdministrator (321B) function 2 from an ND-500 program with an "
+                                  "odd byte count: count 9 kept the last low byte, count 1 put 0 "
+                                  "there (G321M), no rule found (BUGS.md M42)");
+            return MON_ERROR;
+        }
+        for (uint32_t i = 0; i < count; i += 2u) {
+            words[i / 2u] = (uint16_t)(((uint16_t)ctx->read_byte(ctx->cpu, area + i) << 8) |
+                                       ctx->read_byte(ctx->cpu, area + i + 1u));
+        }
+        mon_ue_data_put(words);
     }
 
     /* The worker's success epilogue at 066644B takes the skip return (K clear);
@@ -161,7 +201,10 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
  * D is not read on these paths. Measured on SINTRAN III VSX/500 L by nd-lang probe MONQH
  * (lane 2): functions 1 and 2 skip, A D T X come back unchanged, exactly 30B words are moved,
  * all 0 after log in, and a write is read back (T 0 and T 1). Functions 3 to 8 and a T other
- * than 0 and 1 were not measured and stop by name. */
+ * than 0 and 1 were not measured and stop by name. The only ND-100 program found that calls
+ * functions other than 1 and 2 is User Environment's UE-MENU-C00:PROG: 153321B after SAA 10,
+ * SAA 7, SAA 1 and SAA 2 (functions 8, 7, 1, 2), each with SAT 0 and SAX 110B (read from the
+ * words of the file; what 7 and 8 do is not read). No program run in the shell uses it. */
 MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
     const uint32_t fn = a->Function & 0177777u;
     if (fn < 1u || fn > 8u) {

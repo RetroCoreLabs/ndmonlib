@@ -858,7 +858,7 @@ time words once a time queue exists; the register block once a program can be ta
 Also open: RT addresses other than the terminals' background programs stop by name (SINTRAN III
 gives -1 in A for an invalid one, but cannot be told apart from the RT programs not kept).
 
-## M42 - 321B function 1 from an ND-500 program wrote nothing into the area (fixed 2026-12-02, parts open)
+## M42 - 321B functions 1 and 2 from an ND-500 program did nothing (fixed 2026-12-02, parts open)
 
 What SINTRAN III does, measured on lane 2 (SINTRAN III VSX/500 L on nd100x) with a direct
 `call 37000000321B, 3, function, user, descriptor`, the form WP-500-N08 uses at 0x0809D6DC
@@ -879,11 +879,44 @@ something wrote it with function 2) into the area, count bytes. A shell user has
 through User Environment, so WP-500 now reads bit 1 = 0 for that reason.
 Test: the G321J check in test_mon_handlers (failed before the change).
 
-Still open (each stops by name):
-- functions 2 to 8 from an ND-500 program: not measured; they still return success and read or
-  write nothing, as before (the ND Linker's EXIT calls function 2);
-- a count of 0 or above 48;
+**Function 2 and the edges, measured later the same day** (nd-lang probes G321K, G321L, G321M,
+`docs/measurements/user-environment-2026-12-02.md` section 6; plain log-in on ND5000.IMG as
+SYSTEM and as LANE2, which has no SYSTEM rights, and SYSTEM after a User Environment log-in on a
+copy of USER-ENV-C02.IMG - the same answers in all three):
+- function 2 copies count bytes from the area into UEDAT, keeps the rest of UEDAT, does not write
+  the area, no error return; function 1 then gives the bytes back (count 48: 24 halfwords;
+  count 10: 5 halfwords);
+- the count is unsigned and cut at 48 for both functions: 0 moves nothing, 50 and 37777777777B
+  move 48 bytes; function 1 with count 9 writes exactly 9 bytes;
+- user 1 is the same as user 0; user 2 and 3 give ERRCODE 311B THE SPECIFIED DEVICE IS NOT A
+  TERMINAL and user -1 gives 127B FILE NUMBER OUT OF RANGE, nothing read or written (a logical
+  device number, as the ND-100 worker sends T through LOGPH);
+- the area itself in place of a descriptor gives 153B ILLEGAL ADDRESS REFERENCE IN MONITOR CALL.
+
+What ndmonlib did: functions 2 to 8 returned success and did nothing; function 1 ignored the user;
+a count of 0 or above 48 stopped by name.
+
+The fix: functions 1 and 2 move count bytes (cut at 48) between the area and UEDAT, as measured.
+Tests in test_mon_handlers (seven checks failed before the change).
+
+Who calls functions 3 to 8: no ND-500 program found. Every ND-500 program with a 321B call
+(NC-A06, LINKER-B01, PLANC-500-G00, WP-500-N08, FORTRAN-500-K02, LINKAGE-LOAD-H02, CAT-CAT5-B06,
+FILE-COMPARE, AUTOMAKE-500-C00, CONVERT-DOM-A03, LED-NEW, LED-FORTRAN-A01) has it once, in one
+library routine, and every call of that routine passes function 1 or 2, user 0, 48 bytes (nd500-dis).
+On the ND-100 side User Environment's UE-MENU-C00:PROG calls functions 8, 7, 1 and 2 (SAA 10, 7,
+1, 2 before 153321B); no program run in the shells uses it.
+
+Still open, each stops by name:
+- functions 3, 4, 5, 6, 7 and 8 from an ND-500 program: no caller found, not measured;
+- functions 3 to 8 from an ND-100 program: 7 and 8 are called by UE-MENU-C00, not measured;
+- a user other than 0 and 1 (ND-500 and ND-100): which logical device numbers are terminals is not
+  known to ndmonlib, and another terminal's record was not measured;
+- function 2 from an ND-500 program with an odd count: count 9 kept the low byte of halfword 4,
+  count 1 put 0 into the low byte of halfword 0 (G321M); no rule fits both;
 - a function outside 1 to 8 (see M33).
+
+Not detected: a descriptor or area address that is not mapped (153B on SINTRAN III). The
+context gives a handler no way to test an address; the same holds for every ND-500 call.
 
 ## M41 - Typed-ahead bytes were tested for break and echo when they came in, with the wrong tables (fixed 2026-12-01)
 
