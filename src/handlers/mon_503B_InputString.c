@@ -114,6 +114,17 @@ MonResult mon_503B_InputString(MonContext* ctx) {
         return MON_ERROR;
     }
 
+    /* Another terminal: 5 and the count 0. A number with no device: 127B, the count as it was. */
+    if (mon_is_other_terminal(device_no)) {
+        mon_write_param_word(ctx, 2, 0u);
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);   /* 005B, nd-lang probe GTNA */
+        return MON_ERROR;
+    }
+    if (device_no > 1u && mon_is_no_device(device_no)) {
+        mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);     /* 127B, nd-lang probe GTNA */
+        return MON_ERROR;
+    }
+
     /* DVINST returns the byte count in argument 2. */
     MonResult r = mon_dvinst_read(ctx, device_no, max_bytes, 2, buffer_addr);
     if (r != MON_SUCCESS) {
@@ -233,7 +244,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
     }
 
     if (mon_is_other_terminal(device_no)) {
-        mon_request_halt(ctx, "InputString (503B) on another terminal than the own one was not measured");
+        mon_request_halt(ctx, "DVIO (511B) from another terminal than the own one was not measured");
         return MON_ERROR;
     }
     /* Identify device type */

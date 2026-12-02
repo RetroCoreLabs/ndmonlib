@@ -323,17 +323,20 @@ static void test_inbt_past_the_end_reports_003B(void) {
 static void test_outbt_to_device_5(void) {
     MonContext ctx;
 
-    printf("== 2B OUTBT to logical device 5 (line printer 1) ==\n");
-    check(call_outbt(&ctx, 5u, 'X') == MON_ERROR, "not reserved: the call fails");
+    /* probe DEV502 (lane 2, 2026-10-15): device 3 gave 5; device 5, line printer 1, is not on that pack: 123B */
+    printf("== 2B OUTBT to logical devices 3 and 5 ==\n");
+    check(call_outbt(&ctx, 3u, 'X') == MON_ERROR, "not reserved: the call fails");
     check(ctx.error_flag == 1, "not reserved: K flag is set");
     check(ctx.error_code == MON_ERR_DEVICE_NOT_RESERVED, "not reserved: error 005B Device not reserved");
     check(ctx.halt_requested == 0, "not reserved: the program goes on");
 
-    check(mon_reserve_device(5u, 1u, false) >= 0, "the output part of device 5 can be reserved");
-    check(call_outbt(&ctx, 5u, 'X') == MON_ERROR, "reserved: the call fails");
+    check(mon_reserve_device(3u, 1u, false) >= 0, "the output part of device 3 can be reserved");
+    check(call_outbt(&ctx, 3u, 'X') == MON_ERROR, "reserved: the call fails");
     check(ctx.halt_requested == 1, "reserved: the program is stopped");
-    check(ctx.halt_reason != NULL && strstr(ctx.halt_reason, "5B") != NULL,
+    check(ctx.halt_reason != NULL && strstr(ctx.halt_reason, "3B") != NULL,
           "reserved: the message names the device");
+    check(call_outbt(&ctx, 5u, 'X') == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_SEQ_WRITE &&
+          !ctx.halt_requested, "device 5, not on the pack: 123B");
 }
 
 /* ---------------------------------------------------------------------------
@@ -2707,9 +2710,9 @@ static void test_nd100_50B(void) {
             check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
                   "ND-100 263B IOFlag 3: not measured, stops by name");
             memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
-            c.t = 5; c.a = 0; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0263;
+            c.t = 3; c.a = 0; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0263;
             check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-                  "ND-100 263B device 5: not measured, stops by name");
+                  "ND-100 263B device 3: not measured, stops by name");
         }
 
         /* 221B from an ND-100 program (nd-lang tests/moncall M221 on lane 2): X the name, A D the
@@ -5651,11 +5654,178 @@ static void test_reads_wait_outside(void) {
     mon_terminal_state_reset();
 }
 
+/* ND-500 programs at a terminal that is not the console, 39 (47B), with the console at 1 and terminal
+ * 48 (60B) that has ABC typed ahead: nd-lang probe GTNA, MONTN and GTNR on lane 2 (BUGS.md M55; the
+ * typed ABC was at 47B and the program at the console). */
+static size_t mt_abc(void* c, uint8_t* out, size_t max) {
+    (void)c;
+    for (size_t i = 0; i < 3u && i < max; i++) out[i] = (uint8_t)"ABC"[i];
+    return 3u;
+}
+static size_t mt_none(void* c, uint8_t* out, size_t max) { (void)c; (void)out; (void)max; return 0u; }
+static ConsoleIO mt_io = { .write_char = capture_char, .peek_waiting = mt_none };
+static ConsoleIO mt_abc_io = { .write_char = capture_char, .peek_waiting = mt_abc };
+/* Arguments at 0x300 + 8 * i; b 0: one word each, the second word holds the text's descriptor. */
+static MonResult mt_call(MonContext* ctx, uint32_t no, uint32_t n, uint32_t dev, uint32_t v1) {
+    init_ctx(ctx);
+    ctx->session = mon_session();
+    memset(mock_mem, 0, 0x800);
+    ctx->set_i1 = mock_set_i1;
+    ctx->set_error_code = mock_w1_313;
+    ctx->mon_number = no;
+    ctx->arg_count = n;
+    for (uint32_t i = 0; i < n; i++) {
+        ctx->arg_addresses[i] = 0x300u + 8u * i;
+        mock_write_word(NULL, 0x300u + 8u * i, i == 0 ? dev : 0123456u);
+    }
+    mock_write_word(NULL, 0x308, v1);
+    memcpy(&mock_mem[0x500], "TNTNTNTN", 8);
+    return mon_dispatch(ctx);
+}
+/* 22B, 24B, 162B: the descriptor of the 8 bytes; 504B: the bytes as they are. */
+static MonResult mt_text(MonContext* ctx, uint32_t no, uint32_t dev) {
+    init_ctx(ctx);
+    ctx->session = mon_session();
+    memset(mock_mem, 0, 0x800);
+    ctx->set_i1 = mock_set_i1;
+    ctx->mon_number = no;
+    ctx->arg_count = no == 0504u ? 3u : 2u;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x310;
+    ctx->arg_addresses[2] = 0x500;
+    mock_write_word(NULL, 0x300, dev);
+    mock_write_word(NULL, 0x310, 8u);
+    mock_write_word(NULL, 0x314, 0x500u);
+    memcpy(&mock_mem[0x500], "TNTNTNTN", 8);
+    out_len = 0;
+    out_text[0] = '\0';
+    return mon_dispatch(ctx);
+}
+static bool mt_err(const MonContext* c, MonResult r, int32_t code) {
+    const bool ok = r == MON_ERROR && !c->halt_requested && c->error_code == code;
+    if (!ok) printf("  got r %d error %o halt %s\n", (int)r, (unsigned)c->error_code,
+                    c->halt_requested ? c->halt_reason : "-");
+    return ok;
+}
+static bool mt_ok(const MonContext* c, MonResult r) {
+    const bool ok = r == MON_SUCCESS && !c->halt_requested;
+    if (!ok) printf("  got r %d error %o halt %s\n", (int)r, (unsigned)c->error_code,
+                    c->halt_requested ? c->halt_reason : "-");
+    return ok;
+}
+static void test_terminal_numbers_nd500(void) {
+    static const uint32_t none[] = { 011u, 0777u }, others[] = { 044u, 060u, 01040u, 1u };
+    static MonSession s39, s48;
+    MonSession* before = mon_session();
+    ConsoleIO* console_before = mon_system()->console.console;
+    MonContext ctx;
+    MonResult r;
+    printf("== terminal numbers, ND-500 programs at terminal 47B ==\n");
+    mon_session_init(&s39);
+    mon_session_init(&s48);
+    s39.console = &mt_io;
+    s48.console = &mt_abc_io;
+    check(mon_session_add(&s39, 39) == 39 && mon_session_add(&s48, 48) == 48, "terminals 39 and 48");
+    (void)mon_session_serve(&s48);
+    (void)mon_set_break_strategy(1u, 1, NULL, 0u);   /* at @ a letter does not break */
+    (void)mon_session_serve(&s39);
+
+    for (size_t i = 0; i < 2; i++) {
+        const uint32_t d = none[i];
+        r = mt_call(&ctx, 066, 1, d, 0);        check(mt_err(&ctx, r, 0240), "66B, no device: 240B");
+        r = mt_call(&ctx, 0313, 2, d, 0);       check(mt_err(&ctx, r, 0240), "313B, no device: 240B");
+        r = mt_call(&ctx, 041, 2, d, 0);        check(mt_err(&ctx, r, 0132), "41B, no device: 132B");
+        r = mt_call(&ctx, 045, 4, d, 0);        check(mt_err(&ctx, r, 2), "45B, no device: 2");
+        r = mt_call(&ctx, 0263, 4, d, 0);       check(mt_err(&ctx, r, 033), "263B, no device: 33B");
+        r = mt_call(&ctx, 2, 2, d, '*');        check(mt_err(&ctx, r, 0123), "2B, no device: 123B");
+        r = mt_text(&ctx, 022, d);              check(mt_err(&ctx, r, 0240), "22B, no device: 240B");
+        r = mt_text(&ctx, 024, d);              check(mt_err(&ctx, r, 0240), "24B, no device: 240B");
+        r = mt_text(&ctx, 0162, d);             check(mt_err(&ctx, r, 0123), "162B, no device: 123B");
+        r = mt_text(&ctx, 0504, d);             check(mt_err(&ctx, r, 0123), "504B, no device: 123B");
+        r = mt_call(&ctx, 1, 2, d, 0);          check(mt_err(&ctx, r, 0124), "1B, no device: 124B");
+        r = mt_call(&ctx, 021, 3, d, 0);        check(mt_err(&ctx, r, 0240), "21B, no device: 240B");
+        r = mt_call(&ctx, 0310, 3, d, 0);       check(mt_err(&ctx, r, 0240), "310B, no device: 240B");
+        r = mt_call(&ctx, 0503, 14, d, 8);      check(mt_err(&ctx, r, 0127) &&
+                                                      mock_read_word(NULL, 0x310) == 0123456u, "503B, no device: 127B");
+    }
+    for (size_t i = 0; i < 3; i++) {
+        const uint32_t d = others[i];
+        r = mt_call(&ctx, 016, 2, d, 0123456u); check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 0u, "16B, another terminal: 0");
+        r = mt_call(&ctx, 041, 2, d, 0);        check(mt_err(&ctx, r, 0133), "41B, another terminal: 133B");
+        r = mt_call(&ctx, 045, 4, d, 0);
+        check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 0114044u && mock_read_word(NULL, 0x310) == 3u &&
+              mock_read_word(NULL, 0x318) == d, "45B, another terminal: 114044B, 3, the number");
+        for (uint32_t f = 0; f < 2u; f++) {
+            r = mt_call(&ctx, 0263, 4, d, f);
+            check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x310) == 1u &&
+                  mock_read_word(NULL, 0x318) == (d == 01040u ? 01005u : 5u), "263B, another terminal, both parts");
+        }
+        r = mt_call(&ctx, 2, 2, d, '*');        check(mt_err(&ctx, r, 5), "2B, another terminal: 5");
+        r = mt_text(&ctx, 022, d);              check(mt_err(&ctx, r, 5), "22B, another terminal: 5");
+        r = mt_text(&ctx, 024, d);              check(mt_err(&ctx, r, 5), "24B, another terminal: 5");
+        r = mt_text(&ctx, 0162, d);             check(mt_err(&ctx, r, 01003), "162B, another terminal: 1003B");
+        r = mt_text(&ctx, 0504, d);             check(mt_err(&ctx, r, 01003), "504B, another terminal: 1003B");
+        r = mt_call(&ctx, 1, 2, d, 0);          check(mt_err(&ctx, r, 5), "1B, another terminal: 5");
+        r = mt_call(&ctx, 021, 3, d, 0);        check(mt_err(&ctx, r, 5), "21B, another terminal: 5");
+        r = mt_call(&ctx, 0310, 3, d, 0);       check(mt_err(&ctx, r, 5), "310B, another terminal: 5");
+        r = mt_call(&ctx, 0503, 14, d, 8);      check(mt_err(&ctx, r, 5) && mock_read_word(NULL, 0x310) == 0u,
+                                                      "503B, another terminal: 5 and the count 0");
+        r = mt_call(&ctx, 066, 2, d, 0);
+        check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == (d == 060u ? 3u : 0u), "66B, another terminal: its count");
+        r = mt_call(&ctx, 0313, 3, d, 0);
+        check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == (d == 060u ? 3u : 0u) &&
+              mock_read_word(NULL, 0x310) == 0u, "313B, another terminal: its count, no break");
+    }
+
+    s39.terminals[1].terminal_type = 52;
+    r = mt_call(&ctx, 016, 2, 047, 0);          check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 52u, "16B of the own number");
+    s39.terminals[1].terminal_type = 0;
+    r = mt_call(&ctx, 066, 2, 047, 0123456u);   check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 0u, "66B of the own number");
+    r = mt_call(&ctx, 0313, 3, 047, 0123456u);  check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 0u, "313B of the own number");
+    r = mt_call(&ctx, 041, 2, 047, 0);          check(mt_err(&ctx, r, 0133), "41B of the own number: 133B");
+    r = mt_call(&ctx, 041, 2, 1, 0);            check(mt_err(&ctx, r, 0133), "41B of 1: 133B");
+    r = mt_call(&ctx, 045, 4, 047, 0);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 0114044u && mock_read_word(NULL, 0x318) == 047u,
+          "45B of the own number: as another terminal");
+    r = mt_call(&ctx, 0263, 4, 047, 1);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x310) == 1u && mock_read_word(NULL, 0x318) == 5u,
+          "263B of the own number, output part: 5B (45B is device 1's)");
+    r = mt_text(&ctx, 022, 047);                check(mt_ok(&ctx, r) && strcmp(out_text, "TNTNTNTN") == 0, "22B of the own number");
+    r = mt_text(&ctx, 024, 047);                check(mt_ok(&ctx, r) && strcmp(out_text, "TNTNTNTN") == 0, "24B of the own number");
+    r = mt_text(&ctx, 0162, 047);               check(mt_ok(&ctx, r) && strcmp(out_text, "TNTNTNTN") == 0, "162B of the own number");
+    r = mt_text(&ctx, 0504, 047);               check(mt_ok(&ctx, r) && strcmp(out_text, "TNTNTNTN") == 0, "504B of the own number");
+    out_len = 0;
+    r = mt_call(&ctx, 2, 2, 047, '*');          check(mt_ok(&ctx, r) && strcmp(out_text, "*") == 0, "2B of the own number");
+    r = mt_call(&ctx, 036, 3, 047, 0);          check(mt_ok(&ctx, r), "36B of the own number");
+    r = mt_call(&ctx, 0307, 3, 047, 0);         check(mt_ok(&ctx, r), "307B of the own number");
+    r = mt_call(&ctx, 013, 1, 047, 0);          check(mt_ok(&ctx, r), "13B of the own number");
+    r = mt_call(&ctx, 052, 2, 047, 0);          check(mt_ok(&ctx, r), "52B of the own number");
+
+    /* Reservations: 1 is the console's terminal, not the own one (GTNR). */
+    r = mt_call(&ctx, 0122, 4, 1, 0);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 0xFFFFFFFFu, "122B of 1 at 47B: -1, the console has it");
+    r = mt_call(&ctx, 0122, 4, 047, 0);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 0u, "122B of the own number: 0");
+    r = mt_call(&ctx, 0123, 2, 1, 0);           check(mt_ok(&ctx, r), "123B of the console's terminal: normal return");
+    r = mt_call(&ctx, 0123, 2, 047, 0);         check(mt_ok(&ctx, r), "123B of the own number");
+    (void)mon_session_serve(&mon_system()->console);
+    r = mt_call(&ctx, 0122, 4, 1, 0);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 0u, "122B of 1 at the console: 0");
+    r = mt_call(&ctx, 0122, 4, 047, 0);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 0xFFFFFFFFu, "122B of 47B at the console: -1, after the 123B too");
+
+    mon_session_remove(&s39);
+    mon_session_remove(&s48);
+    mon_system()->console.console = console_before;
+    (void)mon_session_serve(before);
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
 
     test_session_holds_files_and_user();
+    test_terminal_numbers_nd500();
     test_open_with_nd500_number();
     test_line_gone_gives_316B();
     test_typed_ahead_line_read_with_503B_tables();

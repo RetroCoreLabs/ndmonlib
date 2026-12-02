@@ -55,7 +55,11 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
             device_no, data_addr);
 
     if (mon_is_other_terminal(device_no)) {
-        mon_request_halt(ctx, "Out8Bytes (24B) on another terminal than the own one was not measured");
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);   /* 005B, nd-lang probe GTNA */
+        return MON_ERROR;
+    }
+    if (device_no > 1u && mon_is_no_device(device_no)) {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B, nd-lang probe GTNA */
         return MON_ERROR;
     }
     /* Route by device class */

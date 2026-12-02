@@ -45,6 +45,18 @@
 
 /* The ND-500 entry: the YAML has no ND-500 calling block (not measured), so it stops by name. */
 MonResult mon_310B_In8AndFlag(MonContext* ctx) {
+    /* Measured from an ND-500 program: the errors of other numbers (nd-lang probe GTNA). */
+    if (ctx->arg_count >= 1) {
+        const uint32_t dev = mon_file_terminal_device(mon_read_param_word(ctx, 0));
+        if (mon_is_other_terminal(dev)) {
+            mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);   /* 005B */
+            return MON_ERROR;
+        }
+        if (dev > 1u && mon_is_no_device(dev)) {
+            mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B */
+            return MON_ERROR;
+        }
+    }
     mon_request_halt(ctx, "In8AndFlag (310B) from an ND-500 program: not measured");
     return MON_ERROR;
 }
@@ -58,7 +70,7 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
         mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);   /* 005B: 46B, 61B (MONTN) */
         return MON_ERROR;
     }
-    if (device_no == 0777u || (device_no > 1u && device_no <= 077u && !mon_logical_device_defined(device_no))) {
+    if (device_no > 1u && mon_is_no_device(device_no)) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B: 11B, 777B (MONTN) */
         return MON_ERROR;
     }

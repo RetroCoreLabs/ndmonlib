@@ -96,6 +96,19 @@ bool mon_is_other_terminal(uint32_t dev) {
     return dev != 1u && dev != mon_session()->terminal_no && is_terminal(dev);
 }
 
+bool mon_terminal_other_session(uint32_t dev, MonSession** other) {
+    if (!mon_is_other_terminal(dev)) return false;
+    *other = NULL;
+    for (MonSession* o = mon_system()->sessions; o; o = o->next) {
+        if (o->terminal_no == dev) *other = o;
+    }
+    return *other == NULL;
+}
+
+bool mon_is_no_device(uint32_t dev) {
+    return dev == 0777u || (dev <= 077u && !mon_logical_device_defined(dev) && mon_file_number_resolve((int)dev) == (int)dev);
+}
+
 int mon_system_set_terminals(const uint16_t* numbers, size_t count, char* why, size_t why_max) {
     MonSystem* sys = mon_system();
     if (!numbers) {

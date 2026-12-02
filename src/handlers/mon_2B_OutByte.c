@@ -70,9 +70,8 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
      * such device exists here, so the program is stopped by name. Measured under
      * SINTRAN III (new-planc probes DEV502, DEV503; BUGS.md H19). 1 (own terminal)
      * and 2 (error device) go to the console below; 0 is handled above. */
-    if (is_character_device(device_no) && device_no > 2 && ctx->caller_nd100 &&
-        !mon_logical_device_defined(device_no)) {
-        mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);  /* 123B: 11B from an ND-100 program (MONTN) */
+    if (device_no > 2 && mon_is_no_device(device_no)) {
+        mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);  /* 123B: 11B, from both CPUs (MONTN, GTNA) */
         return MON_ERROR;
     }
     if ((is_character_device(device_no) && device_no > 2) || mon_is_other_terminal(device_no)) {

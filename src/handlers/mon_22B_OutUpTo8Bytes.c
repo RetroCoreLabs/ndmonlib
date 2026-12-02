@@ -63,7 +63,7 @@ MonResult mon_work_22B_OutUpTo8Bytes(MonContext* ctx, MonArgs_22B* a) {
         return MON_ERROR;
     }
     if ((!is_character_device(device_no) && !is_terminal(device_no)) ||   /* 240B: 11B (MONTN) */
-        (device_no > 1u && device_no <= 077u && !mon_logical_device_defined(device_no))) {
+        (device_no > 1u && mon_is_no_device(device_no))) {
         mon_log(MON_LOG_WARN, MON_ID_22B ": Unsupported device %o", device_no);
         mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);  /* 240B Illegal device type */
         return MON_ERROR;

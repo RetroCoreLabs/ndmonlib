@@ -23,6 +23,7 @@
  *   6 COSMOS remote open file    10B NOTS terminal    11B MTAD device
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
@@ -67,13 +68,12 @@ static MonResult gdevt_answer(MonContext* ctx, uint32_t device_no, uint32_t io_f
         }
         device_no = 1;
     }
-    device_no = mon_file_terminal_device(device_no);   /* the own terminal's number */
     if (io_flag > 1 && !(nd100 && io_flag == 2 && device_no == 1)) {
         mon_request_halt(ctx, "GetDeviceType (263B): this IOFlag was not measured on SINTRAN III");
         return MON_ERROR;
     }
-    if (device_no == 0 || device_no == 0777) {
-        mon_set_error(ctx, MON_ERR_NO_SUCH_LOGICAL_UNIT);  /* 033B, G263 cases 5 and 6, MONQK 3 and 4 */
+    if (device_no == 0 || mon_is_no_device(device_no) || (nd100 && device_no == 2)) {
+        mon_set_error(ctx, MON_ERR_NO_SUCH_LOGICAL_UNIT);  /* 033B, G263 cases 5 and 6, MONQK 3 and 4; 11B GTNA, MONTM; 2 MONTM */
         return MON_ERROR;
     }
     if (is_mass_storage_file(device_no)) {
@@ -88,6 +88,16 @@ static MonResult gdevt_answer(MonContext* ctx, uint32_t device_no, uint32_t io_f
         *dev_type = GDEVT_TERMINAL;
         *dev_attr = io_flag == 0 ? (GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL)
                                  : (GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL | GDEVT_ATTR_NO_RESERVE);
+    } else if (is_terminal(device_no) && !mon_terminal_is_tad(device_no) && !(nd100 && io_flag != 0) &&
+               (device_no <= 077u || (device_no >= 01040u && device_no <= 01052u))) {
+        /* A terminal's device number, the own one too: 5B, and 1005B for 1040B and 1041B (1042B to 1052B:
+         * inference), both parts from an ND-500 program, the input part from an ND-100 program
+         * (nd-lang probes GTNA, MONTM at the console and at 47B). */
+        *dev_type = GDEVT_TERMINAL;
+        *dev_attr = (GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL) | (device_no > 077u ? 01000u : 0u);
+    } else if (is_terminal(device_no) && mon_terminal_is_tad(device_no) && nd100 && io_flag == 0) {
+        *dev_type = 2u;                          /* 1400B (MONTM) */
+        *dev_attr = GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL;
     } else {
         static char reason[120]; /* halt_reason is kept as a pointer */
         snprintf(reason, sizeof reason, "GetDeviceType (263B) on device %oB was not measured on SINTRAN III",

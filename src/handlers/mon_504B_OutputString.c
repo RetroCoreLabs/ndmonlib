@@ -110,8 +110,16 @@ MonResult mon_dvouts_write(MonContext* ctx, uint32_t device_no,
         mon_log(MON_LOG_DEBUG, MON_ID_504B ":     Hex: %s", hex_buf);
     }
 
+    if (mon_is_other_terminal(device_no) && ctx->mon_number != 0504u) {
+        mon_request_halt(ctx, "DVIO (511B) to another terminal than the own one was not measured");
+        return MON_ERROR;
+    }
     if (mon_is_other_terminal(device_no)) {
-        mon_request_halt(ctx, "OutputString (504B) on another terminal than the own one was not measured");
+        mon_set_error(ctx, MON_ERR_ND500_MON_CALL_ERROR);   /* 1003B, nd-lang probe GTNA */
+        return MON_ERROR;
+    }
+    if (ctx->mon_number == 0504u && device_no > 1u && mon_is_no_device(device_no)) {
+        mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);   /* 123B, nd-lang probe GTNA */
         return MON_ERROR;
     }
     /* Route by device class */

@@ -410,6 +410,15 @@ bool mon_terminal_is_tad(uint32_t dev);
 /* dev is another terminal of the list than the own one of the session served. */
 bool mon_is_other_terminal(uint32_t dev);
 
+/* dev is another terminal of the list: *other its session, or NULL and true when nobody has it. Otherwise *other
+ * is left as it is, and false. */
+bool mon_terminal_other_session(uint32_t dev, MonSession** other);
+
+/* dev is a number with no device (11B and the like by the table of 0 to 77B; 777B): what the calls answer was
+ * measured for 11B and 777B on lane 2 (nd-lang probes MONTN, GTNA). Not a number an ND-500 program gave a
+ * file. */
+bool mon_is_no_device(uint32_t dev);
+
 /* Puts s on the list of sessions with a terminal, as terminal_no, the logical device number; 0: the first
  * terminal of the system's list that no session has, a TAD never. Gives the number (mon_session_set_terminal),
  * or 0 and does nothing: the number is not on the system's list, is taken, or none is free, or no background

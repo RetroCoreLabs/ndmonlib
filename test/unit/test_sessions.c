@@ -599,6 +599,14 @@ static void user_calls(void)
     s_n = 0;
 }
 
+static size_t none_waiting(void *c, uint8_t *out, size_t max)
+{
+    (void)c;
+    (void)out;
+    (void)max;
+    return 0;
+}
+
 /* The terminals of the system: the lane-2 pack's list, a host's own, and what the calls say of the
  * numbers (nd-lang probe MONTN, run at terminal 47B). */
 static void terminals(void)
@@ -643,6 +651,11 @@ static void terminals(void)
     }
     MonSession *s = &t[3];
     check(s->terminal_no == 047 && mon_session_set_user(s, "SYSTEM") == MON_PASSWORD_OK, "terminal 47B");
+    ConsoleIO io = s_io;
+    io.peek_waiting = none_waiting;   /* with no peek_waiting 66B and 313B stop by name (BUGS.md M7) */
+    s->console = &io;
+    call(s, 066, "", 0, 047);
+    check(answered(1, 0), "66B of the own number");
     s->terminals[1].terminal_type = 52;
     call(s, 016, "", 0, 047);
     check(answered(1, 52), "16B of the own number: the own terminal");
@@ -675,19 +688,33 @@ static void terminals(void)
     check(answered(0, 5), "310B of another terminal: 5");
     call(s, 0330, "", 0300, 48);
     check(answered(1, 0) && s_mem[0311] == 0177777u, "330B of a terminal with no session: nobody logged in");
+    /* 1 is the console's terminal, not the own one (nd-lang probe GTNR): a terminal somebody is logged in at is
+     * his, whatever is released. */
     (void)mon_session_serve(s);
-    check(mon_reserve_device(1, 0, false) == 0 && mon_is_device_reserved(047, 0), "device 1 reserved is 47B");
+    check(mon_reserve_device(1, 0, false) == -1 && mon_reserve_device(047, 0, false) == 0 &&
+          mon_release_device(047, 0) == -2, "at 47B: 1 is the console's, 47B the own");
     (void)mon_session_serve(&mon_system()->console);
-    check(!mon_is_device_reserved(1, 0) && mon_reserve_device(047, 0, false) == -1,
-          "the console's own device 1 is free, 47B is taken");
+    check(mon_reserve_device(1, 0, false) == 0 && mon_reserve_device(047, 0, false) == -1,
+          "at the console: 1 is the own, 47B is taken");
     (void)mon_session_serve(s);
-    check(mon_release_device(047, 0) == 0, "released by its number");
 
     FILE *f = fopen(s_path, "w");
     if (f != NULL)
     {
         (void)fputs("{\"users\":[{\"name\":\"SYSTEM\",\"directory_index\":0,\"user_index\":9}]}", f);
         (void)fclose(f);
+    }
+    /* 41B and 263B (probe MONTM at 1 and at 47B) */
+    static const struct { uint16_t dev, e41, t263, d263; } m[] = {
+        {0, 0132, 0, 0}, {2, 0133, 0, 0}, {011, 0132, 0, 0}, {044, 0133, 1, 5}, {047, 0133, 1, 5},
+        {061, 0133, 1, 5}, {0777, 0132, 0, 0}, {01040, 0133, 1, 01005}, {01400, 0133, 2, 5}};
+    for (size_t i = 0; i < sizeof m / sizeof m[0]; i++)
+    {
+        call(s, 041, "", 0300, m[i].dev);
+        check(answered(0, m[i].e41), "41B of a terminal number, ND-100");
+        call(s, 0263, "", 0, m[i].dev);
+        check(m[i].t263 == 0 ? answered(0, 033) : answered(1, 0) && s_cpu.t == m[i].t263 && s_cpu.d == m[i].d263,
+              "263B of a terminal number, ND-100");
     }
     call(s, 0143, "", 0, 0);
     check(s_cpu.a == 0 && s_cpu.t == 047 && s_cpu.d == 047 && s_cpu.x == 011, "143B: the terminal's number");

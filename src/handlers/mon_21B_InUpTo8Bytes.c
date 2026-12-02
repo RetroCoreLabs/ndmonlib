@@ -24,6 +24,7 @@
  * Here the call then ends with the bytes it has (BUGS.md M4).
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_terminal_input.h"
 #include "mon_log.h"
@@ -42,6 +43,14 @@ MonResult mon_21B_InUpTo8Bytes(MonContext* ctx) {
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
 
     if (device_no == 0) device_no = 1;
+    if (mon_is_other_terminal(device_no)) {
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);   /* 005B, nd-lang probe GTNA */
+        return MON_ERROR;
+    }
+    if (device_no > 1u && mon_is_no_device(device_no)) {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B, nd-lang probe GTNA */
+        return MON_ERROR;
+    }
     if (device_no != 1u) {
         static char why[96];
         snprintf(why, sizeof why,

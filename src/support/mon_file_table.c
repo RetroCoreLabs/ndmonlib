@@ -397,14 +397,18 @@ static void release_session_reservations(void) {
     }
 }
 
-/* 1 is the own terminal (appendix B): the reservation is that of the terminal's number, so two
- * terminals that each reserve 1 reserve two devices. */
-static uint32_t reserved_number(uint32_t device_no) {
-    return device_no == 1u ? mon_session()->terminal_no : device_no;
+/* A terminal somebody is logged in at is reserved by his background program for as long as he is: at
+ * terminal 47B 122B of 1, the console with a user, gave -1 and of 47B 0; 123B of either returned
+ * normally and 140B named the same background programs before and after (nd-lang probe GTNR, lane 2, input part;
+ * the output part: inference). 1 is the console's number here, not the own terminal. */
+static MonSession* terminal_user(uint32_t device_no) {
+    for (MonSession* o = mon_system()->sessions; o; o = o->next) {
+        if (o->terminal_no == device_no) return o;
+    }
+    return NULL;
 }
 
 int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
-    device_no = reserved_number(device_no);
     if (device_no >= MAX_DEVICES) {
         mon_log(MON_LOG_WARN, "MON RESRV: Device number %u out of range", device_no);
         return -1;
@@ -414,6 +418,8 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
         mon_log(MON_LOG_WARN, "MON RESRV: Invalid io_flag %u (must be 0 or 1)", io_flag);
         return -52;  /* Invalid parameter */
     }
+    const MonSession* user = terminal_user(device_no);
+    if (user) return user == mon_session() ? 0 : -1;
 
     ReservationEntry* entry = &mon_system()->reservations[device_no];
 
@@ -449,7 +455,6 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
 }
 
 int mon_release_device(uint32_t device_no, uint8_t io_flag) {
-    device_no = reserved_number(device_no);
     if (device_no >= MAX_DEVICES) {
         return -1;
     }
@@ -458,6 +463,7 @@ int mon_release_device(uint32_t device_no, uint8_t io_flag) {
         mon_log(MON_LOG_WARN, "MON RELES: Invalid io_flag %u (must be 0 or 1)", io_flag);
         return -52;  /* Invalid parameter */
     }
+    if (terminal_user(device_no)) return -2;   /* it stays its user's */
 
     ReservationEntry* entry = &mon_system()->reservations[device_no];
 
@@ -491,7 +497,6 @@ int mon_release_device(uint32_t device_no, uint8_t io_flag) {
 }
 
 bool mon_is_device_reserved(uint32_t device_no, uint8_t io_flag) {
-    device_no = reserved_number(device_no);
     if (device_no >= MAX_DEVICES) {
         return false;
     }

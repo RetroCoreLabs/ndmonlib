@@ -31,10 +31,12 @@
  * control block and tests bit 15 (5IOBT, INBT/OUTBT allowed); with 0 it never set the
  * unit's output routine and a WRITE(1,..) called address 0 (ndmonlib BUGS.md M27). */
 #define GTYPR_TYPRING_OWN_TERMINAL 0114054u
+#define GTYPR_TYPRING_TERMINAL 0114044u   /* a terminal by its device number (GTNA) */
 /* TYPRING of an open mass-storage file: bit 14, 5RFILE "File" (Appendix A section 4);
  * SINTRAN III gave exactly this for the scratch file, file 100B (probe G45). */
 #define GTYPR_TYPRING_FILE 0040000u
 
+#include "mon_session.h"
 #include "ndmon/mon.h"
 #include "ndmon/mon_log.h"
 #include "ndmon/mon_file_table.h"
@@ -52,7 +54,9 @@ void mon_gtypr_fill(MonContext* ctx, int unit_idx, int typing_idx,
                     int status_idx, int filenum_idx) {
     /* A second TERMINAL number (130B) answers as file 1: TypeRing 114054B, status 3 and
      * SINTRAN file number 1 (nd-lang probe G5TN cases 5 to 10). */
-    uint32_t unit = mon_file_terminal_device(mon_read_param_word(ctx, unit_idx));
+    /* The own terminal's number (47B) is not answered as 1: see the last case below. */
+    uint32_t unit = mon_read_param_word(ctx, unit_idx);
+    if (mon_file_is_terminal_number(unit)) unit = 1u;
     /* Unit 0 answers as unit 1, the own terminal: 114054B, status 3, file number 1, before
      * and after 336B function 0 (nd-lang probe G45Z, lane 2; ADA's run-time asks it). */
     if (unit == 0u) unit = 1u;
@@ -93,8 +97,10 @@ void mon_gtypr_fill(MonContext* ctx, int unit_idx, int typing_idx,
          * terminal opened as a file is not measured and keeps 0. */
         if (!e->is_terminal) typing = GTYPR_TYPRING_FILE;
     } else if (is_terminal(unit)) {
-        /* <unit> was a device number for a terminal/TAD, not an open file. */
-        status |= 2u;
+        /* A terminal's device number, the own one too: 114044B, status 3 and the number (44B, 46B, 61B, 1040B,
+         * 1041B and 47B, at the console and at 47B; nd-lang probe GTNA). A TAD was not measured. */
+        status = 3u;
+        typing = GTYPR_TYPRING_TERMINAL;
     }
 
     if (typing_idx  >= 0) mon_write_param_word(ctx, typing_idx,  typing);
@@ -116,6 +122,10 @@ MonResult mon_45B_GetTypeRing(MonContext* ctx) {
     {
         uint32_t unit = mon_read_param_word(ctx, 0);
         OpenFileEntry* e = mon_file_table_get((int)unit);
+        if (is_terminal(unit) && mon_terminal_is_tad(unit)) {
+            mon_request_halt(ctx, "GetTypeRing (45B) of a TAD was not measured");
+            return MON_ERROR;
+        }
         if (unit != 0u && unit != 1u && !(e && e->in_use) && !is_terminal(unit)) {
             mon_log(MON_LOG_DEBUG, "MON 45B GTYPR: unit %u is not open -> 002B", unit);
             mon_set_error(ctx, MON_ERR_BAD_FILE_NUMBER);   /* 002B */

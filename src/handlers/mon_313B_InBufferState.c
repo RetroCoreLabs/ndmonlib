@@ -11,6 +11,7 @@
  *   [O] NoUntilBreak (INTEGER): output
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_file_table.h"
@@ -30,7 +31,15 @@
 MonResult mon_313B_InBufferState(MonContext* ctx) {
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
     uint32_t device_no = ctx->arg_count >= 1 ? mon_file_terminal_device(mon_read_param_word(ctx, 0)) : 1u;
-    if (device_no > 1) {
+    if (device_no > 1u && mon_is_no_device(device_no)) {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B, nd-lang probe GTNA */
+        return MON_ERROR;
+    }
+    /* Another terminal: the bytes typed there; 0 for one that nobody uses (nd-lang probe GTNA: ABC typed at
+     * 47B gave 3 and 0 at the console). A TAD was not measured. */
+    MonSession* other = NULL;
+    const bool idle = mon_terminal_other_session(device_no, &other);
+    if (device_no > 1 && (!mon_is_other_terminal(device_no) || mon_terminal_is_tad(device_no))) {
         static char why[96];
         snprintf(why, sizeof why,
                  "InBufferState (313B) on logical device %oB: only the own terminal is measured",
@@ -41,7 +50,10 @@ MonResult mon_313B_InBufferState(MonContext* ctx) {
     }
 
     size_t in_buffer = 0, until_break = 0;
-    if (!mon_console_count_input(&in_buffer, &until_break)) {
+    MonSession* before = other ? mon_session_serve(other) : NULL;
+    const bool counted = idle || mon_console_count_input(&in_buffer, &until_break);
+    if (other) (void)mon_session_serve(before);
+    if (!counted) {
         mon_request_halt(ctx, "InBufferState (313B): the console in use cannot show the bytes "
                               "waiting without reading them (no peek_waiting)");
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);

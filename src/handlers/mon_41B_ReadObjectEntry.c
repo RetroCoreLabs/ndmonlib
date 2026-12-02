@@ -6,11 +6,9 @@
  * and write, the size, and more.
  *
  * Device Classification (SINTRAN Appendix B):
- *   Octal 0-77 (0-63):        Character devices -> Synthetic terminal ObjectEntry
+ *   0, 1, 2, the terminals, numbers with no device: refused (device_refused)
+ *   Octal 3-77 that is another device: -> Synthetic terminal ObjectEntry (names made up, not measured: BUGS.md M55)
  *   Octal 100-177 (64-127):   Open mass storage files -> OpenFileTable lookup
- *   Octal 2000-2077 (1024-1087): Terminals 65-128 -> Synthetic terminal ObjectEntry
- *   Octal 2700-2777 (1472-1535): Terminals 129-192 -> Synthetic terminal ObjectEntry
- *   Octal 3000-3077 (1536-1599): Terminals 193-256 -> Synthetic terminal ObjectEntry
  *   All others:               Unsupported -> Error 46
  *
  * Object Entry Structure (64 bytes):
@@ -49,6 +47,7 @@
  *            ND-60052-04-EN NORD FILE SYSTEM, Section 3.1.4
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -73,15 +72,6 @@ static MonResult handle_character_device(MonContext* ctx, uint32_t device_no,
 
     /* Generate name based on device number */
     switch (device_no) {
-        case 0:
-            snprintf(name, sizeof(name), "TERMINAL");
-            break;
-        case 1:
-            snprintf(name, sizeof(name), "INPUT");
-            break;
-        case 2:
-            snprintf(name, sizeof(name), "OUTPUT");
-            break;
         case 3:
             snprintf(name, sizeof(name), "ERROR-LOG");
             break;
@@ -103,8 +93,6 @@ static MonResult handle_character_device(MonContext* ctx, uint32_t device_no,
     mon_set_success(ctx);
     return MON_SUCCESS;
 }
-
-/* Handle terminals (1024+): Return synthetic terminal ObjectEntry */
 
 /* Handle mass storage files (64-127): Look up in OpenFileTable */
 static MonResult handle_mass_storage_file(MonContext* ctx, uint32_t file_number,
@@ -135,6 +123,22 @@ static MonResult handle_mass_storage_file(MonContext* ctx, uint32_t file_number,
     return MON_SUCCESS;
 }
 
+/* A device that is no mass storage file, as SINTRAN III answered (nd-lang probes MONPQ, MONTM and GTNA on lane 2,
+ * at the console and at terminal 47B): 133B for 1, 2 and every terminal, the own number and the TADs too (a TAD and 2
+ * from an ND-100 program only); 132B for 0 (ND-100 program only), 11B and 777B. The buffer is
+ * not written. */
+static bool device_refused(MonContext* ctx, uint32_t dev) {
+    if (dev == 1u || dev == 2u || is_terminal(dev)) {
+        mon_set_error(ctx, MON_ERR_NOT_MASS_STORAGE);   /* 133B */
+        return true;
+    }
+    if (dev == 0u || mon_is_no_device(dev)) {
+        mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);      /* 132B */
+        return true;
+    }
+    return false;
+}
+
 /* The work part of the ND-100 entry (calling.nd100 of 41B_ReadObjectEntry.yaml: T the file
  * number, A the buffer, skip return; the generated return writes the 40B words). As SINTRAN III
  * answered nd-lang probe MONPQ on lane 2: an open file (the probe's file and the scratch file
@@ -159,10 +163,7 @@ MonResult mon_work_41B_ReadObjectEntry(MonContext* ctx, MonArgs_41B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    if (file_number == 1u) {
-        mon_set_error(ctx, MON_ERR_NOT_MASS_STORAGE);   /* 133B, MONPQ case 03 */
-        return MON_ERROR;
-    }
+    if (device_refused(ctx, file_number)) return MON_ERROR;
     mon_request_halt(ctx, "ReadObjectEntry (41B) from an ND-100 program on a device other than "
                           "an open file or device 1 was not measured on SINTRAN III");
     return MON_ERROR;
@@ -190,20 +191,17 @@ MonResult mon_41B_ReadObjectEntry(MonContext* ctx) {
      * Route by device class (SINTRAN Appendix B):
      *   - Character devices (0-63): Console I/O
      *   - Mass storage files (64-127): OpenFileTable lookup
-     *   - Terminals (1024-1087, 1472-1535, 1536-1599): Console I/O
+     *   - 0, 1, 2, terminals, numbers with no device: 133B or 132B
      *   - All others: Error 46 (unsupported)
      */
+    if (!is_mass_storage_file(file_number) && device_refused(ctx, file_number)) return MON_ERROR;
+
     if (is_character_device(file_number)) {
         return handle_character_device(ctx, file_number, buff_addr);
     }
 
     if (is_mass_storage_file(file_number)) {
         return handle_mass_storage_file(ctx, file_number, buff_addr);
-    }
-
-    if (is_terminal(file_number)) {
-        mon_request_halt(ctx, "ReadObjectEntry (41B) of a terminal above 77B was not measured");
-        return MON_ERROR;
     }
 
     /* Unsupported device class */

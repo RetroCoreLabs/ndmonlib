@@ -104,13 +104,12 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         }
     }
     /* Another terminal: 5 Device not reserved (44B... from terminals 1 and 47B); a number below 100B with no
-     * device: 124B (11B). Nd-lang probe MONTN, ND-100 programs on lane 2; from an ND-500 program
-     * inference. */
+     * device: 124B (11B). Nd-lang probes MONTN (ND-100 programs) and GTNA (ND-500 programs) on lane 2. */
     else if (mon_is_other_terminal(device_no)) {
         mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);  /* 005B */
         return MON_ERROR;
     }
-    else if (is_character_device(device_no) && device_no > 1u && !mon_logical_device_defined(device_no)) {
+    else if (device_no > 1u && mon_is_no_device(device_no)) {
         mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_READ);  /* 124B */
         return MON_ERROR;
     }

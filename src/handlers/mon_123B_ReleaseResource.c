@@ -42,7 +42,7 @@ MonResult mon_123B_ReleaseResource(MonContext* ctx) {
             device_no, io_flag);
 
     /* Call release API. Return codes: 0 = released, -2 = valid device but not
-     * reserved, -1 = invalid device number, -52 = invalid io_flag. */
+     * reserved, or a terminal with a user (GTNR), -1 = invalid device number, -52 = invalid io_flag. */
     int result = mon_release_device(device_no, (uint8_t)io_flag);
 
     if (result == -2) {

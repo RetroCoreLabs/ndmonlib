@@ -77,8 +77,17 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
      * (Before 2026-11-30 a file number gave 174B and 52 in ReturnStatus, from no source,
      * and 777B printed the text.)
      * nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md, BUGS.md M10. */
-    if (mon_is_other_terminal(device_no)) {
-        mon_request_halt(ctx, "OutString (162B) on another terminal than the own one was not measured");
+    if (ctx->caller_nd100) {
+        if (mon_is_other_terminal(device_no)) {
+            mon_request_halt(ctx, "OutString (162B) on another terminal than the own one was not measured from an ND-100 program");
+            return MON_ERROR;
+        }
+    } else if (mon_is_other_terminal(device_no)) {
+        mon_set_error(ctx, MON_ERR_ND500_MON_CALL_ERROR);   /* 1003B, nd-lang probe GTNA */
+        return MON_ERROR;
+    }
+    if (device_no > 1u && mon_is_no_device(device_no)) {
+        mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);   /* 123B, nd-lang probe GTNA */
         return MON_ERROR;
     }
     if (is_mass_storage_file(device_no) ||
