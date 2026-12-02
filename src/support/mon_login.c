@@ -1,0 +1,169 @@
+/*
+ * mon_login.c - the log-in of one terminal (mon_login.h).
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Ronny Hansen
+ */
+#include "mon_login.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "mon_command.h"
+#include "mon_file_table.h"
+
+enum { AT_NAME, AT_PASSWORD, AT_CHECK, AT_END };
+
+#define CTRL_A 001u
+#define BEL    007u
+#define CTRL_Q 021u
+#define ESCAPE 033u
+#define DEL    0177u
+#define TICKS_MAX 8u
+
+static void put(const MonSession *s, const char *text)
+{
+    for (; s->console != NULL && s->console->write_char != NULL && *text != '\0'; text++)
+    {
+        s->console->write_char(s->console->context, (unsigned char)*text);
+    }
+}
+
+static void date_line(MonSession *s)
+{
+    MonSession *before = mon_session_serve(s);
+    mon_command_print_date();
+    (void)mon_session_serve(before);
+}
+
+static void ask_name(MonLogIn *l)
+{
+    l->state = AT_NAME;
+    l->user_len = 0;
+    put(l->session, "ENTER ");
+}
+
+void mon_login_begin(MonLogIn *l, MonSession *session)
+{
+    memset(l, 0, sizeof *l);
+    l->session = session;
+    put(session, "\r\n");
+    date_line(session);
+    put(session, " SINTRAN III - VSX/500 L\r\n");
+    if (mon_system()->system_name[0] != '\0')
+    {
+        put(session, mon_system()->system_name);
+        put(session, "\r\n");
+    }
+    put(session, "\r\n");
+    ask_name(l);
+}
+
+static void name_byte(MonLogIn *l, uint8_t c)
+{
+    const char echo[2] = {(char)c, '\0'};
+    if (c == CTRL_A || c == DEL)
+    {
+        /* With nothing typed the echo was not measured: none (inference). */
+        if (l->user_len > 0)
+        {
+            l->user_len--;
+            put(l->session, "^");
+        }
+    }
+    else if (c == CTRL_Q)
+    {
+        l->user_len = 0;
+        put(l->session, "_\r\n");
+    }
+    else if (c == ESCAPE)
+    {
+        put(l->session, "\007");
+    }
+    else if (c == '\r')
+    {
+        l->user[l->user_len] = '\0';
+        l->password_len = 0;
+        l->state = AT_PASSWORD;
+        put(l->session, "\r\nPASSWORD: ");
+    }
+    else if (c != 0u)
+    {
+        put(l->session, echo);
+        if (l->user_len < sizeof l->user - 1u)
+        {
+            l->user[l->user_len++] = (char)c;
+        }
+    }
+}
+
+int mon_login_byte(MonLogIn *l, uint8_t ch)
+{
+    const uint8_t c = (uint8_t)(ch & 0177u);
+    if (l->state == AT_NAME)
+    {
+        name_byte(l, c);
+        return MON_LOGIN_MORE;
+    }
+    if (l->state != AT_PASSWORD)
+    {
+        return MON_LOGIN_MORE;
+    }
+    if (c == ESCAPE)
+    {
+        mon_password_wipe(l->password, sizeof l->password);
+        put(l->session, "\r\n");
+        ask_name(l);
+    }
+    else if (c == '\r')
+    {
+        l->password[l->password_len] = '\0';
+        l->state = AT_CHECK;
+        return MON_LOGIN_CHECK;
+    }
+    else if (c != 0u && l->password_len < sizeof l->password - 1u)
+    {
+        l->password[l->password_len++] = (char)c;
+    }
+    return MON_LOGIN_MORE;
+}
+
+uint32_t mon_login_delay_ms(const MonLogIn *l)
+{
+    return l->session->log_in_failures * 1000u;
+}
+
+int mon_login_done(MonLogIn *l, bool right)
+{
+    mon_password_wipe(l->password, sizeof l->password);
+    if (right && mon_session_set_user(l->session, l->user) == MON_PASSWORD_OK)
+    {
+        l->state = AT_END;
+        put(l->session, "\r\nOK\r\n");
+        return MON_LOGIN_IN;
+    }
+    l->session->log_in_failures++;
+    l->ticks = 0;
+    put(l->session, "\r\n\r\n");
+    ask_name(l);
+    return MON_LOGIN_MORE;
+}
+
+int mon_login_tick(MonLogIn *l)
+{
+    if (l->state == AT_END)
+    {
+        return MON_LOGIN_MORE;
+    }
+    if (++l->ticks < TICKS_MAX)
+    {
+        put(l->session, "\007\007");
+        return MON_LOGIN_MORE;
+    }
+    l->state = AT_END;
+    mon_password_wipe(l->password, sizeof l->password);
+    put(l->session, "\r\n *** ABORTED BY SYSTEM ***\r\n");
+    date_line(l->session);
+    put(l->session, "--EXIT--\r\n");
+    return MON_LOGIN_ABORTED;
+}

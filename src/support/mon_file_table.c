@@ -1999,7 +1999,10 @@ void object_entry_to_buffer(const ObjectEntry* entry, uint8_t buffer[64]) {
     write_be32(&buffer[52], entry->pages_in_file);
 
     /* Offset 56-59: BytesInFile (stored as value-1) */
-    write_be32(&buffer[56], entry->bytes_in_file > 0 ? entry->bytes_in_file - 1 : 0);
+    /* The last byte's number; a file with no bytes has 37777777777B (41B of disk files, nd-lang probe
+     * G50V, and of the empty scratch file SCRATCH05, probe MONUS). A
+     * terminal's entry is not SINTRAN's (41B from an ND-500 program, not measured): 0 as before. */
+    write_be32(&buffer[56], (entry->file_type & FILETYPE_TERMINAL) ? 0u : entry->bytes_in_file - 1u);
 
     /* Offset 60-63: FilePointer */
     write_be32(&buffer[60], entry->file_pointer);
@@ -3310,6 +3313,7 @@ int mon_open_terminal_scratch_file(void) {
     MonSession* s = mon_session();
     if (s->scratch_file[0] == '\0') {
         mon_session_set_terminal(s, s->terminal_no);
+        if (s->scratch_file[0] == '\0') return -1;   /* no background program left for this terminal */
     }
     int file_number = mon_file_open(s->scratch_file, "DATA", ACCESS_RAND_RDWR);
     if (file_number < 0) return file_number;

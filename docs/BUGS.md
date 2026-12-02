@@ -6,6 +6,36 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M55 - Sessions, log-in and user calls: what is not built or not measured (open)
+
+Built 2026-12-02: the session list (`mon_session_add`), the background program and scratch number by
+terminal, the log-in dialogue (`mon_login.h`), WHO-IS-ON, LOGOUT, ENTER, CHANGE-PASSWORD and
+CLEAR-PASSWORD. Measurements: nd-lang `docs/measurements/log-in-out-2026-12-02.md` and
+`sessions-2026-12-02.md` (lane 2, probe MONUS). Test `test_sessions`. Before: SCRATCHnn followed the terminal
+number, and an empty scratch file's object entry had byte count 0 (that check failed first; SINTRAN III:
+37777777777B).
+
+Open:
+- **Two users, one file.** SINTRAN III refuses an open of a file another terminal has open (155B, 156B, 105B;
+  the table of log-in-out section 4). ndmonlib's open does not look at other sessions, on the list or not.
+- 44B GetUserEntry stops by name. Measured: 045B, 047B, 025B (another user's entry, not SYSTEM), and the
+  entry. USERS.JSON has no enter count, no dates created and entered and not bytes 38, 39, 42 to 47. The
+  YAML's calling block needs `io: O` on Buff before a work part can be generated. Probe MC29's 21 was 025B.
+- 241B NewUser, 242B OldUser stop by name: no calling block. Measured from an ND-100 program by SYSTEM:
+  skip return, A 0 (LANE3), 1 (RT), 2 (SYSTEM), the manual has 1 and 2 the other way round; 060B wrong
+  word, 047B no such user, 025B when the user logged in (also after a NewUser to LANE3) is not privileged. The
+  new user stays after the program's end (WHO-IS-ON shows it) until 242B, which gives the skip return always.
+- 326B LogInStart stops by name: it starts a program on another terminal; not measured.
+- 330B TerminalStatus stops by name. Measured: skip return, A 0; a terminal with nobody logged in: only
+  word 9 is written, 177777B; a terminal at ENTER: error return 062B; a logged-in one: name, mode, state 1, times,
+  command. The YAML's `return: form: none` is wrong. CPU minutes and the command line are not kept.
+- 41B on device 1 from an ND-500 program gives an entry made up here; from an ND-100 program 133B (measured).
+- CHANGE-PASSWORD with a space between the parameters, an empty new password on the command line, a word of 0;
+  CLEAR-PASSWORD by RT, with an empty answer or a short name of one user; WHO-IS-ON with a parameter: by name.
+- Inference: the old password of CHANGE-PASSWORD is folded like the new one; a whole user name that is also the
+  start of another is that user; ctrl-A with nothing typed prints nothing.
+- Not built: the line of a batch process in WHO-IS-ON, SET-AVAILABLE, the project password, mail.
+
 ## M54 - A SINTRAN file name could reach a file in the root, or outside it (fixed 2026-12-02, part open)
 
 A '/' in a name (`../USERS:JSON`, `(LANE2)X/../../USERS:JSON`) or a user `.` or `..` gave a host path in

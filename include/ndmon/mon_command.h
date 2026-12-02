@@ -27,6 +27,8 @@ enum {
                                      * was done and nothing printed                           */
     MON_COMMAND_START_PROGRAM = 1,  /* 317B: a program is started in the caller's place       */
     MON_COMMAND_ASK = 2,            /* SINTRAN III asks for a parameter: why holds the prompt  */
+    MON_COMMAND_CHECK = 3,          /* a password is to be worked out: mon_command_password_work,
+                                     * then mon_command_password_done                          */
 };
 
 /* A list of commands, in order. nd500 = 0: every SINTRAN III command as HELP,,, listed them
@@ -128,6 +130,53 @@ int mon_command_list_files(const char* params, char* why, size_t why_max);
  *                NOT DIRECTORY ACCESS (another user), NO SUCH USER NAME IN MAIN DIRECTORY;
  *   source:      NO SUCH FILE NAME, NOT READ ACCESS, NO SUCH USER NAME IN MAIN DIRECTORY. */
 int mon_command_copy_file(const char* params, char* why, size_t why_max);
+
+/* WHO-IS-ON: an empty line, then a line for each session on the list (mon_session_add) with a user
+ * logged in, in number order, the number in decimal, "===>" on the own line:
+ *     ===>      1  SYSTEM
+ *              39  LANE2
+ * Parameters were not measured. (Batch processes, 670 on lane 2, are not built.) */
+int mon_command_who_is_on(const char* params, char* why, size_t why_max);
+
+/* LOGOUT: " 09.36.34     16 DECEMBER   1988", "--EXIT--"; any parameters are passed over. Gives back
+ * what the session holds (mon_session_logout); nobody is logged in afterwards (mon_session_set_user
+ * NULL). The terminal is free: mon_login_begin is its next step. */
+int mon_command_logout(const char* params, char* why, size_t why_max);
+
+/* ENTER at @, with or without a name: an empty line, nothing done. */
+int mon_command_enter(const char* params, char* why, size_t why_max);
+
+/* The date line of LOGOUT, DATCL and the log-in header, with its CR LF. */
+void mon_command_print_date(void);
+
+/* A password command on its way. The host holds it, wipes nothing itself: done wipes it. */
+typedef struct MonPasswordJob {
+    char user[32];
+    char old_text[256], new_text[256];
+    struct MonPasswordJobValues* values; /* ndmonlib's, freed by done */
+} MonPasswordJob;
+
+/* CHANGE-PASSWORD [<old password>[,<new password>]]. old_answer and new_answer: what was typed at
+ * the prompts, NULL when not asked. MON_COMMAND_ASK: print why, read a line with no echo, call again
+ * with the answer too. MON_COMMAND_CHECK: job is filled in. A password passes leading spaces, ends at
+ * a space or a comma, and 140B to 177B become 100B to 137B (LOGIN folds 141B to 175B: what was set
+ * with 140B, 176B or 177B in it cannot be typed at a log-in). Not measured, and MON_COMMAND_NOT_SUPPORTED:
+ * text after the second parameter, a space in place of the comma, a new password of word 0. */
+int mon_command_change_password(const char* params, const char* old_answer, const char* new_answer,
+                                MonPasswordJob* job, char* why, size_t why_max);
+
+/* The slow part: is the old one right, and the values of the new one. Any thread; no record. */
+void mon_command_password_work(MonPasswordJob* job);
+
+/* Finishes it: stores the new password, prints nothing; or an empty line and WRONG PASSWORD. Wipes
+ * the job. MON_COMMAND_DONE, or MON_COMMAND_NOT_SUPPORTED with why (the file could not be written). */
+int mon_command_password_done(MonPasswordJob* job, char* why, size_t why_max);
+
+/* CLEAR-PASSWORD <user name>: by SYSTEM: nothing printed; AMBIGUOUS USER NAME, NO SUCH USER NAME IN
+ * MAIN DIRECTORY; "" asks "USER NAME: "; PACK-ONE: before the name and lower case are taken. By another
+ * user: YOU ARE NOT AUTHORIZED TO DO THIS, with any parameter or none. Not measured: user RT, an
+ * empty answer, a shortened name that fits one user. */
+int mon_command_clear_password(const char* params, char* why, size_t why_max);
 
 /* A line typed at the @ prompt whose first word is no command, or the text after RECOVER (which
  * answered the same): the first word is a program name. MON_COMMAND_START_PROGRAM: path is the

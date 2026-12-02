@@ -86,6 +86,13 @@ add_executable(test_password
 target_link_libraries(test_password PRIVATE mon)
 add_test(NAME password COMMAND test_password)
 
+# The session list, the log-in, WHO-IS-ON, LOGOUT, ENTER and the password commands
+add_executable(test_sessions
+    unit/test_sessions.c
+)
+target_link_libraries(test_sessions PRIVATE mon)
+add_test(NAME sessions COMMAND test_sessions)
+
 # The terminal of the standard console closed, Ctrl-C (a real pseudo-terminal)
 if(UNIX)
     add_executable(test_console_end

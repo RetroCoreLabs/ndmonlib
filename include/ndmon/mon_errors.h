@@ -48,6 +48,10 @@
                                                (CUSED 55237B) */
 
 /* --- Users and access (ND-860228.2 EN, the error table of Appendix A) ----- */
+#define MON_ERR_NOT_AUTHORIZED        21    /* 025B You are not authorized to do this (44B,
+                                             * nd-lang probe MONUS; CLEAR-PASSWORD) */
+#define MON_ERR_WRONG_PASSWORD        48    /* 060B Wrong password (241B, MONUS;
+                                             * CHANGE-PASSWORD) */
 #define MON_ERR_NO_SUCH_USER_MAIN     39    /* 047B No such user name in main directory;
                                              * DELETE-FILE (NOUSR)M70-K:DATA printed it
                                              * (nd-lang tests/moncall M70 case 23) */

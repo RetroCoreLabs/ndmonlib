@@ -404,7 +404,6 @@ static void session_user(void)
     check(mon_session_set_user(&one, "NOBODY") == MON_PASSWORD_NO_USER &&
               mon_session_set_user(&one, "LAN") == MON_PASSWORD_NO_USER &&
               mon_session_set_user(&one, "") == MON_PASSWORD_NO_USER &&
-              mon_session_set_user(&one, NULL) == MON_PASSWORD_NO_USER &&
               strcmp(one.user, "LANE2") == 0,
           "a user not there: the session is as it was");
     check(mon_session_set_user(NULL, "other") == MON_PASSWORD_OK &&

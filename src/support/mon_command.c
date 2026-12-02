@@ -14,6 +14,8 @@
 #include "ndmon/mon_log.h"
 #include "ndmon/mon_errors.h"
 #include "ndmon/mon_error_text.h"
+#include "ndmon/mon_clock.h"
+#include "ndmon/mon_password.h"
 
 #include <stdio.h>
 #include <stdlib.h> /* strtoul */
@@ -1141,4 +1143,189 @@ void mon_command_prompt_ambiguous(void) {
     /* L and LI at the prompt: CR LF, AMBIGUOUS COMMAND, CR LF, an empty line, then @ (r2, r3).
      * From an ND-100 program's 70B the empty line after was not there (say()). */
     put_text("\r\nAMBIGUOUS COMMAND\r\n\r\n");
+}
+
+/* ---- The session and the password commands (nd-lang docs/measurements/log-in-out-2026-12-02.md
+ * and sessions-2026-12-02.md, lane 2) ---- */
+
+void mon_command_print_date(void) {
+    static const char* const months[12] = {
+        "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST",
+        "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"};
+    struct tm t;
+    char line[64];
+    if (!mon_date_host_to_sintran(mon_clock_now(), &t)) return;
+    /* " 08.07.01      5 MAY   1987", " 08.07.01     25 SEPTEMBER   1987" */
+    snprintf(line, sizeof line, " %02d.%02d.%02d     %2d %s   %d\r\n", t.tm_hour, t.tm_min, t.tm_sec,
+             t.tm_mday, months[t.tm_mon % 12], t.tm_year + 1900);
+    put_text(line);
+}
+
+int mon_command_who_is_on(const char* params, char* why, size_t why_max) {
+    uint32_t last = 0u;
+    if (params && params[strspn(params, " \r\n")] != '\0')
+        return not_measured(why, why_max, "WHO-IS-ON with a parameter");
+    put_text("\r\n");
+    for (;;) {
+        const MonSession* next = NULL;
+        char line[80];
+        for (const MonSession* o = mon_system()->sessions; o; o = o->next) {
+            if (o->logged_in && !o->ended && o->terminal_no > last &&
+                (!next || o->terminal_no < next->terminal_no)) next = o;
+        }
+        if (!next) return MON_COMMAND_DONE;
+        last = next->terminal_no;
+        snprintf(line, sizeof line, "%s%7u  %s\r\n", next == mon_session() ? "===>" : "    ",
+                 (unsigned)next->terminal_no, next->user);
+        put_text(line);
+    }
+}
+
+int mon_command_logout(const char* params, char* why, size_t why_max) {
+    (void)params;
+    (void)why;
+    (void)why_max;
+    mon_session_logout();
+    (void)mon_session_set_user(mon_session(), NULL);
+    mon_command_print_date();
+    put_text("--EXIT--\r\n");
+    return MON_COMMAND_DONE;
+}
+
+int mon_command_enter(const char* params, char* why, size_t why_max) {
+    (void)params;
+    (void)why;
+    (void)why_max;
+    put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+struct MonPasswordJobValues {
+    MonPasswordValues was, now;
+    int checked, made;
+};
+
+/* A password of CHANGE-PASSWORD, from *p up to a space, a comma or the end, into out. */
+static int take_password(const char** p, char out[256]) {
+    size_t n = 0;
+    while (**p == ' ') (*p)++;
+    for (; **p && **p != ' ' && **p != ',' && **p != '\r' && **p != '\n'; (*p)++) {
+        uint8_t c = (uint8_t)((unsigned char)**p & 0177u);
+        if (n + 1u >= 256u) return -1;
+        if (c >= 0140u) c = (uint8_t)(c - 040u);
+        out[n++] = (char)c;
+    }
+    out[n] = '\0';
+    return 0;
+}
+
+int mon_command_change_password(const char* params, const char* old_answer, const char* new_answer,
+                                MonPasswordJob* job, char* why, size_t why_max) {
+    const char* p = params ? params : "";
+    bool has_old = false, has_new = false;
+    memset(job, 0, sizeof *job);
+    while (*p == ' ') p++;
+    if (*p && *p != '\r' && *p != '\n') {
+        has_old = true;
+        if (take_password(&p, job->old_text) != 0) goto too_long;
+        if (*p == ',') {
+            p++;
+            has_new = true;
+            if (take_password(&p, job->new_text) != 0) goto too_long;
+            /* "NOPE,A B" takes A (measured); a third parameter after a comma was not */
+            if (*p == ',' || (job->new_text[0] == '\0')) {
+                mon_password_wipe(job, sizeof *job);
+                return not_measured(why, why_max, "CHANGE-PASSWORD with an empty or a third parameter");
+            }
+        } else if (p[strspn(p, " \r\n")] != '\0') {
+            mon_password_wipe(job, sizeof *job);
+            return not_measured(why, why_max, "CHANGE-PASSWORD with a space between the parameters");
+        }
+    }
+    if (!has_old) {
+        if (!old_answer) return ask(why, why_max, "OLD PASSWORD: ");
+        p = old_answer;
+        if (take_password(&p, job->old_text) != 0) goto too_long;
+    }
+    if (!has_new) {
+        if (!new_answer) {
+            mon_password_wipe(job, sizeof *job);
+            return ask(why, why_max, "NEW PASSWORD: ");
+        }
+        p = new_answer;
+        if (take_password(&p, job->new_text) != 0) goto too_long;
+    }
+    if (job->new_text[0] != '\0' && mon_password_word(job->new_text) == 0u) {
+        mon_password_wipe(job, sizeof *job);
+        return not_measured(why, why_max, "CHANGE-PASSWORD to a password of word 0");
+    }
+    snprintf(job->user, sizeof job->user, "%s", mon_session()->user);
+    job->values = calloc(1, sizeof *job->values);
+    if (!job->values) {
+        mon_password_wipe(job, sizeof *job);
+        return not_measured(why, why_max, "no memory");
+    }
+    if (mon_password_read(job->user, &job->values->was, why, why_max) != MON_PASSWORD_OK) {
+        free(job->values);
+        mon_password_wipe(job, sizeof *job);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    return MON_COMMAND_CHECK;
+too_long:
+    mon_password_wipe(job, sizeof *job);
+    return not_measured(why, why_max, "CHANGE-PASSWORD with a password of more than 255 characters");
+}
+
+void mon_command_password_work(MonPasswordJob* job) {
+    struct MonPasswordJobValues* v = job->values;
+    v->checked = mon_password_check(job->old_text, &v->was);
+    v->made = MON_PASSWORD_OK;
+    if (v->checked == MON_PASSWORD_OK || v->checked == MON_PASSWORD_WORD_ONLY ||
+        v->checked == MON_PASSWORD_WORD_DIFFERS)
+        v->made = mon_password_make(job->new_text, &v->now);
+}
+
+int mon_command_password_done(MonPasswordJob* job, char* why, size_t why_max) {
+    struct MonPasswordJobValues* v = job->values;
+    int rc = MON_COMMAND_DONE;
+    if (v->checked == MON_PASSWORD_WRONG) {
+        mon_print_error_text(MON_ERR_WRONG_PASSWORD);
+    } else if (v->checked < 0 || v->made != MON_PASSWORD_OK) {
+        rc = not_measured(why, why_max, mon_password_text(v->checked < 0 ? v->checked : v->made));
+    } else if (mon_password_store(job->user, &v->was, &v->now, why, why_max) != MON_PASSWORD_OK) {
+        rc = MON_COMMAND_NOT_SUPPORTED;
+    }
+    mon_password_wipe(v, sizeof *v);
+    free(v);
+    mon_password_wipe(job, sizeof *job);
+    return rc;
+}
+
+int mon_command_clear_password(const char* params, char* why, size_t why_max) {
+    const char* p = params ? params : "";
+    char name[MON_USER_NAME_MAX];
+    MonPasswordValues was;
+    size_t n;
+    int rc;
+    if (strcmp(mon_session()->user, "RT") == 0)
+        return not_measured(why, why_max, "CLEAR-PASSWORD by user RT");
+    if (strcmp(mon_session()->user, "SYSTEM") != 0) {
+        mon_print_error_text(MON_ERR_NOT_AUTHORIZED);
+        return MON_COMMAND_DONE;
+    }
+    p += strspn(p, " ");
+    n = strcspn(p, "\r\n");
+    while (n > 0 && p[n - 1] == ' ') n--;
+    if (n == 0) return ask(why, why_max, "USER NAME: ");
+    rc = mon_user_match(p, n, name, sizeof name, why, why_max);
+    if (rc > 0) {
+        mon_print_error_text((uint32_t)rc);
+        return MON_COMMAND_DONE;
+    }
+    if (rc < 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (mon_password_read(name, &was, why, why_max) != MON_PASSWORD_OK ||
+        mon_password_clear(name, &was, why, why_max) != MON_PASSWORD_OK)
+        rc = -1;
+    mon_password_wipe(&was, sizeof was);
+    return rc == 0 ? MON_COMMAND_DONE : MON_COMMAND_NOT_SUPPORTED;
 }

@@ -4,7 +4,7 @@
  *   MonSystem   one per emulated SINTRAN III (one shell process). The shared part: the
  *               reservations, the SINTRAN root and its files, the clock base, the terminal
  *               type list, the RT descriptions of the terminals' background programs.
- *   MonSession  one per connected user (today one: the shell's own terminal). The user, the
+ *   MonSession  one per connected user (a shell's terminal, a window, a telnet line). The user, the
  *               terminal modes, the open files, the console and its type-ahead, the command
  *               buffer, the logged-in time, the program now running.
  *   MonProgram  one per running program in a session: what the loader gave (start address,
@@ -102,7 +102,8 @@ typedef struct MonRtRegisterBlock {
 } MonRtRegisterBlock;
 
 typedef struct MonRtDescription {
-    uint16_t           terminal;  /* the terminal whose background RT program it is */
+    uint16_t           terminal;  /* the terminal whose background RT program it is; 0: given to none yet */
+    uint16_t           background_no; /* nn of BAKnn */
     uint16_t           address;   /* its address in SINTRAN III's memory, what 30B gives */
     const char*        name;      /* the RT program's name in SINTRAN III (BAK01) */
     uint16_t           w[MON_RT_WORDS]; /* the internal words, MON_RT_* offsets */
@@ -201,9 +202,10 @@ typedef struct MonSession {
     uint16_t      ue_data[MON_UE_DATA_WORDS];  /* UEDAT, 321B */
     MonLastError  last_error;          /* what 321B function 7 gives (mon_terminal_state.h) */
     uint16_t      terminal_no;         /* the terminal's number in SINTRAN III (1: the console) */
-    /* The terminal's scratch file, "(SCRATCH)SCRATCHnn" (type DATA), nn the terminal number:
-     * opened as 100B for each program and kept, pages and all, between programs and log-ins, as
-     * SINTRAN III keeps it (mon_open_terminal_scratch_file). Set by mon_session_set_terminal. */
+    uint16_t      background_no;       /* nn of its background program BAKnn (mon_session_set_terminal) */
+    /* The terminal's scratch file, "(SCRATCH)SCRATCHnn" (type DATA), nn background_no: opened as
+     * 100B for each program and kept, pages and all, between programs and log-ins, as SINTRAN III
+     * keeps it (mon_open_terminal_scratch_file). Set by mon_session_set_terminal. */
     char          scratch_file[32];
     bool          scratch_written;     /* a program of this log-in wrote it (mon_session_logout) */
 
@@ -262,6 +264,12 @@ typedef struct MonSession {
     bool            clock_started;
     struct timespec clock_start;
 
+    /* The session list (mon_session_add), and the log-in */
+    struct MonSession* next;
+    bool     listed;
+    bool     logged_in;       /* a user is logged in: a line in WHO-IS-ON */
+    uint32_t log_in_failures; /* wrong attempts since the last log-in (mon_login.h) */
+
     /* Programs: a number that goes up with each domain set (mon_config_get_run_number) */
     unsigned   run_number;
     MonProgram program;
@@ -288,6 +296,7 @@ typedef struct MonSession {
 
 #define MON_ROOT_PATH_MAX 512u
 #define MON_BACKGROUND_RT_MAX 8u
+#define MON_BACKGROUND_MAX 99u      /* two digits in SCRATCHnn; the pack's own count not measured */
 
 typedef struct MonSystem {
     /* Configuration */
@@ -311,9 +320,18 @@ typedef struct MonSystem {
     MonRtDescription background_rt[MON_BACKGROUND_RT_MAX];
     size_t           background_rt_count;
 
-    /* The session whose monitor call is being handled, and the one session there is today */
+    /* The terminal each background program is given to, by nn - 1 (0: none yet). A terminal keeps
+     * its program, also after the log-out (measured; mon_session_set_terminal). */
+    uint16_t background_terminal[MON_BACKGROUND_MAX];
+
+    /* What the line after the version line says at a log-in (mon_login.h); empty: no such line. The
+     * lane-2 pack has "--- RETROCORE EMULATED L ---": it is the system's own text. */
+    char system_name[64];
+
+    /* The session whose monitor call is being handled; the console session, always on the list; the list. */
     MonSession* serving;
     MonSession  console;
+    MonSession* sessions;
 } MonSystem;
 
 /* The emulated SINTRAN III. */
@@ -328,8 +346,24 @@ MonProgram* mon_program(void);
 /* A session as it is before anybody logs in (user GUEST, nothing open, terminal 1). */
 void mon_session_init(MonSession* s);
 
-/* Gives session s its terminal number and the terminal's scratch file name with it. */
+/* Gives session s its terminal number, and the terminal's background program and scratch file with
+ * it. Measured on lane 2 (SINTRAN III VSX/500 L on nd100x; nd-lang docs/measurements/
+ * sessions-2026-12-02.md): the console (terminal 1) has BAK01 and SCRATCH01; another terminal gets
+ * the lowest number no terminal has had at its first ESCAPE (not at the log-in), and keeps it after
+ * the log-out, while other terminals come and go, until the system stops. With no number left
+ * background_no is 0 and scratch_file empty. */
 void mon_session_set_terminal(MonSession* s, uint16_t terminal_no);
+
+/* Puts s on the list of sessions with a terminal, as terminal_no; 0: the lowest number no session on
+ * the list has. Gives the number (mon_session_set_terminal), or 0 and does nothing: the number is
+ * taken, or none is left, or no background program is left, or s is on the list. A session without a
+ * terminal (only mon_file_ calls) is not put on it: no number, no line in WHO-IS-ON; the file rules
+ * hold for it all the same. On the thread that owns the SINTRAN state. */
+uint16_t mon_session_add(MonSession* s, uint16_t terminal_no);
+
+/* Takes s off the list (nothing when it is not on it), before its record is freed. Releases nothing:
+ * mon_session_end does that. */
+void mon_session_remove(MonSession* s);
 
 /* What a LOGOUT typed by the user releases in the session being served: what mon_session_end gives
  * back (files, reservations, the scratch file this log-in wrote), but the session goes on, its console

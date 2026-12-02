@@ -13,16 +13,19 @@
  * III's addresses, from SYMBOL-2-LIST of L07 (NDInsight SINTRAN/NPL-SOURCE/SYMBOLS/L07/
  * SYMBOL-2-LIST.SYMB.TXT line 175, BAK01=023337) and measured on lane 2 (SINTRAN III VSX/500 L
  * on nd100x): MON 30B gave 023337B to an ND-100 program on terminal 1 (nd-lang probe MONRB) and
- * to an ND-500 program on terminal 1 (nd-lang probe G30R). The other BAKnn are not entered:
- * the shells have one terminal, and an entry would be a number nobody has checked. */
+ * to an ND-500 program on terminal 1 (nd-lang probe G30R). BAK02 to BAK04: 30B from three other
+ * terminals (nd-lang docs/measurements/log-in-out-2026-12-02.md section 4). The other BAKnn are not
+ * entered: an entry would be a number nobody has checked. */
 typedef struct {
-    uint16_t    terminal;
     uint16_t    address;
     const char* name;
 } BackgroundRt;
 
 static const BackgroundRt k_background_rt[] = {
-    {1u, 023337u, "BAK01"},
+    {023337u, "BAK01"},
+    {023365u, "BAK02"},
+    {023413u, "BAK03"},
+    {023441u, "BAK04"},
 };
 
 /* The one emulated SINTRAN III. In the model of nd-lang docs/plan-sintran-state.md section 7
@@ -35,12 +38,13 @@ static void system_init(MonSystem* sys) {
     strcpy(sys->sintran_root, ".");
     sys->auto_scratch_64 = 1;
     sys->clock_pinned_epoch = MON_CLOCK_PINNED_EPOCH_DEFAULT;
-    mon_session_init(&sys->console);
     sys->serving = &sys->console;
+    sys->background_terminal[0] = 1u;
     for (size_t i = 0; i < sizeof k_background_rt / sizeof k_background_rt[0]
                        && i < MON_BACKGROUND_RT_MAX; i++) {
         MonRtDescription* rt = &sys->background_rt[sys->background_rt_count++];
-        rt->terminal = k_background_rt[i].terminal;
+        rt->background_no = (uint16_t)(i + 1u);
+        rt->terminal = (i == 0u) ? 1u : 0u;
         rt->address = k_background_rt[i].address;
         rt->name = k_background_rt[i].name;
         /* w[] is zero from the memset; only RSEGM is kept (mon_session.h). */
@@ -53,6 +57,7 @@ MonSystem* mon_system(void) {
     if (!s_system_ready) {
         system_init(&s_system);
         s_system_ready = true;
+        mon_session_init(&s_system.console);
     }
     return &s_system;
 }
@@ -66,19 +71,72 @@ MonProgram* mon_program(void) {
 }
 
 void mon_session_init(MonSession* s) {
+    MonSystem* sys = mon_system();
+    mon_session_remove(s);
     memset(s, 0, sizeof *s);
     strcpy(s->user, "GUEST");
     s->scratch_counter = 1;
     mon_session_set_terminal(s, 1u);
+    if (s == &sys->console) {  /* the console is always on the list */
+        s->listed = true;
+        s->next = sys->sessions;
+        sys->sessions = s;
+    }
+}
+
+/* The terminal's background program: the one it has, else the lowest one given to none; 0: none left. */
+static uint16_t background_of(uint16_t terminal_no, bool give) {
+    MonSystem* sys = mon_system();
+    uint16_t unused = 0u;
+    for (uint16_t i = 0; i < MON_BACKGROUND_MAX; i++) {
+        if (sys->background_terminal[i] == terminal_no) return (uint16_t)(i + 1u);
+        if (sys->background_terminal[i] == 0u && unused == 0u) unused = (uint16_t)(i + 1u);
+    }
+    if (give && unused != 0u) sys->background_terminal[unused - 1u] = terminal_no;
+    return unused;
 }
 
 void mon_session_set_terminal(MonSession* s, uint16_t terminal_no) {
     s->terminal_no = terminal_no;
-    /* SCRATCHnn by terminal number: terminal 1 (lane 2's console) used SCRATCH01, the only file
-     * of the pack with the size 62B gave on 100B (34 pages; probe MONSC). That terminal n uses
-     * SCRATCHnn for n above 1 is inference from the names on the pack (SCRATCH01..SCRATCH09),
-     * not measured. */
-    snprintf(s->scratch_file, sizeof s->scratch_file, "(SCRATCH)SCRATCH%02u", (unsigned)terminal_no);
+    s->background_no = background_of(terminal_no, true);
+    s->scratch_file[0] = '\0';
+    if (s->background_no == 0u) return;
+    snprintf(s->scratch_file, sizeof s->scratch_file, "(SCRATCH)SCRATCH%02u", (unsigned)s->background_no);
+    MonRtDescription* rt = mon_session_rt(s);
+    if (rt) rt->terminal = terminal_no;
+}
+
+static bool number_taken(uint16_t n) {
+    for (const MonSession* o = mon_system()->sessions; o; o = o->next) {
+        if (o->terminal_no == n) return true;
+    }
+    return false;
+}
+
+uint16_t mon_session_add(MonSession* s, uint16_t terminal_no) {
+    MonSystem* sys = mon_system();
+    uint16_t n = terminal_no;
+    if (!s || s->listed) return 0u;
+    if (n == 0u) {
+        for (n = 1u; n < MAX_TERMINAL_DEVICES && number_taken(n); n++) { }
+    }
+    if (n >= MAX_TERMINAL_DEVICES || number_taken(n) || background_of(n, false) == 0u) return 0u;
+    mon_session_set_terminal(s, n);
+    s->listed = true;
+    s->next = sys->sessions;
+    sys->sessions = s;
+    return n;
+}
+
+void mon_session_remove(MonSession* s) {
+    for (MonSession** at = &mon_system()->sessions; *at; at = &(*at)->next) {
+        if (*at == s) {
+            *at = s->next;
+            s->next = NULL;
+            s->listed = false;
+            return;
+        }
+    }
 }
 
 MonSession* mon_session_serve(MonSession* s) {
@@ -91,7 +149,7 @@ MonSession* mon_session_serve(MonSession* s) {
 MonRtDescription* mon_session_rt(MonSession* s) {
     MonSystem* sys = mon_system();
     for (size_t i = 0; i < sys->background_rt_count; i++) {
-        if (sys->background_rt[i].terminal == s->terminal_no) {
+        if (s->background_no != 0u && sys->background_rt[i].background_no == s->background_no) {
             return &sys->background_rt[i];
         }
     }

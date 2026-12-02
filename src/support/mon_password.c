@@ -469,17 +469,24 @@ int mon_session_set_user(MonSession *s, const char *user)
     cJSON *root;
     cJSON *entry;
     size_t i;
-    int rc = open_entry(user, &root, &entry);
+    int rc;
 
+    if (s == NULL)
+    {
+        s = &mon_system()->console;
+    }
+    if (user == NULL)
+    {
+        s->user[0] = '\0';
+        s->logged_in = false;
+        return MON_PASSWORD_OK;
+    }
+    rc = open_entry(user, &root, &entry);
     if (rc != MON_PASSWORD_OK)
     {
         return rc;
     }
     cJSON_Delete(root);
-    if (s == NULL)
-    {
-        s = &mon_system()->console;
-    }
     /* Fits: mon_users_find finds no name of MON_USER_NAME_MAX characters or more. */
     for (i = 0; user[i] != '\0' && i < sizeof s->user - 1u; i++)
     {
@@ -490,5 +497,7 @@ int mon_session_set_user(MonSession *s, const char *user)
         }
     }
     s->user[i] = '\0';
+    s->logged_in = true;
+    s->log_in_failures = 0;
     return MON_PASSWORD_OK;
 }

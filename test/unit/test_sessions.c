@@ -1,0 +1,309 @@
+/*
+ * test_sessions.c - the session list, the terminals' background programs and scratch files, the log-in,
+ * and the commands WHO-IS-ON, LOGOUT, ENTER, CHANGE-PASSWORD and CLEAR-PASSWORD (mon_session.h,
+ * mon_login.h, mon_command.h).
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Ronny Hansen
+ *
+ * The texts are those of SINTRAN III VSX/500 L on lane 2 (nd-lang docs/measurements/
+ * log-in-out-2026-12-02.md and sessions-2026-12-02.md). Every password here is made up for a test.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "mon_clock.h"
+#include "mon_command.h"
+#include "mon_config.h"
+#include "mon_file_table.h"
+#include "mon_login.h"
+#include "mon_session.h"
+
+static int s_failed = 0;
+
+static void check(int ok, const char *what)
+{
+    printf("%s: %s\n", ok ? "PASS" : "FAIL", what);
+    if (!ok)
+    {
+        s_failed++;
+    }
+}
+
+static char s_out[4096];
+static size_t s_n = 0;
+
+static void out_put(void *context, int ch)
+{
+    (void)context;
+    if (s_n + 1u < sizeof s_out)
+    {
+        s_out[s_n++] = (char)ch;
+        s_out[s_n] = '\0';
+    }
+}
+
+static int told(const char *text)
+{
+    const int same = strcmp(s_out, text) == 0;
+    if (!same)
+    {
+        printf("got [%s]\n", s_out);
+    }
+    s_n = 0;
+    s_out[0] = '\0';
+    return same;
+}
+
+static ConsoleIO s_io = {.write_char = out_put};
+static char s_root[64];
+static char s_path[128];
+static MonSession s_a, s_b, s_c, s_d;
+
+#define DATE " 12.00.00      1 JANUARY   1990\r\n"
+#define HEADER "\r\n" DATE " SINTRAN III - VSX/500 L\r\n\r\nENTER "
+
+static void users_file(void)
+{
+    FILE *f = fopen(s_path, "w");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    (void)fputs("{\"users\":[{\"name\":\"SYSTEM\"},{\"name\":\"LANE2\"},{\"name\":\"LANE3\"},"
+                "{\"name\":\"OTHER\"}]}", f);
+    (void)fclose(f);
+}
+
+static void list(void)
+{
+    mon_session_init(&s_a);
+    mon_session_init(&s_b);
+    mon_session_init(&s_c);
+    mon_session_init(&s_d);
+    s_a.console = s_b.console = s_c.console = s_d.console = &s_io;
+    mon_system()->console.console = &s_io;
+    check(strcmp(mon_system()->console.scratch_file, "(SCRATCH)SCRATCH01") == 0, "the console has SCRATCH01");
+    check(mon_session_add(&s_a, 50) == 50 && strcmp(s_a.scratch_file, "(SCRATCH)SCRATCH02") == 0,
+          "the first other terminal: SCRATCH02, whatever its number");
+    check(mon_session_add(&s_b, 39) == 39 && s_b.background_no == 3, "the next: background program 3");
+    check(mon_session_rt(&s_a) != NULL && mon_session_rt(&s_a)->address == 023365u &&
+          mon_session_rt(&s_b)->address == 023413u, "30B addresses of BAK02, BAK03");
+    check(mon_session_add(&s_c, 39) == 0 && !s_c.listed, "a number taken is refused");
+    check(mon_session_add(&s_a, 60) == 0 && s_a.terminal_no == 50, "a session on the list is refused");
+    mon_session_remove(&s_a);
+    check(mon_session_add(&s_c, 0) == 2 && s_c.background_no == 4,
+          "0: the lowest number free; the background number of terminal 50 is not given again");
+    check(mon_session_add(&s_a, 50) == 50 && s_a.background_no == 2, "terminal 50 has its own again");
+    mon_session_remove(&s_c);
+    check(mon_session_add(&s_d, 0) == 2 && s_d.background_no == 4, "a number is free again after remove");
+    mon_session_remove(&s_d);
+    mon_session_remove(&s_d);
+    check(!s_d.listed, "remove twice");
+}
+
+static void typed(MonLogIn *l, const char *text)
+{
+    for (; *text != '\0'; text++)
+    {
+        (void)mon_login_byte(l, (uint8_t)*text);
+    }
+}
+
+static void log_in(void)
+{
+    MonLogIn l;
+    mon_login_begin(&l, &s_a);
+    check(told(HEADER), "ESCAPE: the header, ENTER");
+    typed(&l, "LAM\001NE2\r");
+    check(told("LAM^NE2\r\nPASSWORD: "), "name echo, ctrl-A, PASSWORD");
+    check(strcmp(l.user, "LANE2") == 0, "the name");
+    typed(&l, "x\001y");
+    check(told(""), "no echo, no editing in the password");
+    check(mon_login_byte(&l, '\r') == MON_LOGIN_CHECK && strcmp(l.password, "x\001y") == 0, "CR: check");
+    check(mon_login_delay_ms(&l) == 0, "the first wrong one waits nothing more");
+    check(mon_login_done(&l, false) == MON_LOGIN_MORE && told("\r\n\r\nENTER "), "wrong: ENTER again");
+    check(l.password[0] == '\0' && l.password[1] == '\0', "the password is wiped");
+    typed(&l, "q\021LANE2\r\r");
+    check(told("q_\r\nLANE2\r\nPASSWORD: ") && mon_login_delay_ms(&l) == 1000, "ctrl-Q; the second waits 1 s more");
+    (void)mon_login_done(&l, false);
+    s_n = 0;
+    typed(&l, "\033");
+    check(told("\007"), "ESCAPE at ENTER: BEL");
+    typed(&l, "LANE2\r\033");
+    check(told("LANE2\r\nPASSWORD: \r\nENTER "), "ESCAPE at PASSWORD");
+    typed(&l, "nosuch\r\r");
+    s_n = 0;
+    check(mon_login_done(&l, true) == MON_LOGIN_MORE && told("\r\n\r\nENTER ") && !s_a.logged_in,
+          "a user that is not there");
+    typed(&l, "lane2\r\r");
+    s_n = 0;
+    check(mon_login_done(&l, true) == MON_LOGIN_IN && told("\r\nOK\r\n"), "OK");
+    check(s_a.logged_in && strcmp(s_a.user, "LANE2") == 0 && s_a.log_in_failures == 0, "the session's user");
+
+    mon_login_begin(&l, &s_b);
+    s_n = 0;
+    s_out[0] = '\0';
+    for (int i = 0; i < 7; i++)
+    {
+        check(mon_login_tick(&l) == MON_LOGIN_MORE && told("\007\007"), "a tick: two BELs");
+    }
+    check(mon_login_tick(&l) == MON_LOGIN_ABORTED &&
+          told("\r\n *** ABORTED BY SYSTEM ***\r\n" DATE "--EXIT--\r\n"), "the eighth: aborted");
+}
+
+static void commands(void)
+{
+    char why[256] = "";
+    MonLogIn l;
+    check(mon_session_set_user(&s_b, "LANE2") == MON_PASSWORD_OK, "the same user on a second terminal");
+    (void)mon_session_set_user(NULL, "SYSTEM");
+    (void)mon_session_set_user(&s_d, "OTHER"); /* not on the list: no terminal */
+    (void)mon_session_serve(&s_b);
+    check(mon_command_who_is_on("", why, sizeof why) == MON_COMMAND_DONE &&
+          told("\r\n          1  SYSTEM\r\n===>     39  LANE2\r\n         50  LANE2\r\n"), "WHO-IS-ON");
+    check(mon_command_who_is_on(" X", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && told(""),
+          "WHO-IS-ON with a parameter: by name");
+    check(mon_command_enter(" LANE3", why, sizeof why) == MON_COMMAND_DONE && told("\r\n"), "ENTER at @");
+    (void)mon_session_serve(&s_a);
+    check(mon_command_logout(" NOW", why, sizeof why) == MON_COMMAND_DONE && told(DATE "--EXIT--\r\n"),
+          "LOGOUT");
+    check(!s_a.logged_in && s_a.user[0] == '\0' && s_a.listed && strcmp(s_b.user, "LANE2") == 0,
+          "nobody is logged in there; the other terminal of the user is as it was");
+    (void)mon_session_serve(&s_b);
+    (void)mon_command_who_is_on(NULL, why, sizeof why);
+    check(told("\r\n          1  SYSTEM\r\n===>     39  LANE2\r\n"), "WHO-IS-ON: not there after LOGOUT");
+    mon_login_begin(&l, &s_a);
+    check(mon_session_set_user(&s_a, NULL) == MON_PASSWORD_OK && s_a.user[0] == '\0', "nobody, twice");
+    check(told(HEADER), "a log-in on the same session after LOGOUT");
+    typed(&l, "LANE3\r\r");
+    check(mon_login_done(&l, true) == MON_LOGIN_IN && strcmp(s_a.user, "LANE3") == 0, "as another user");
+    s_n = 0;
+    s_out[0] = '\0';
+}
+
+/* A session without a terminal is not on the list: the file rights are the same. */
+static void files(void)
+{
+    char path[200];
+    (void)snprintf(path, sizeof path, "%s/LANE2", s_root);
+    (void)mkdir(path, 0700);
+    (void)snprintf(path, sizeof path, "%s/OTHER", s_root);
+    (void)mkdir(path, 0700);
+    (void)snprintf(path, sizeof path, "%s/LANE2/F.DATA", s_root);
+    FILE *f = fopen(path, "w");
+    if (f != NULL)
+    {
+        (void)fputs("x", f);
+        (void)fclose(f);
+    }
+    int n = -1;
+    for (int listed = 0; listed < 2; listed++)
+    {
+        MonSession *s = listed ? &s_a : &s_d;
+        (void)mon_session_set_user(s, "OTHER");
+        (void)mon_session_serve(s);
+        check(s->listed == (listed != 0) && mon_file_open("(LANE2)F", "DATA", ACCESS_SEQ_WRITE) < 0,
+              "OTHER may not write LANE2's file, with and without a terminal");
+        n = mon_file_open("(LANE2)F", "DATA", ACCESS_SEQ_READ);
+        check(n >= 0 && mon_file_close(n) == 0, "and may read it");
+        (void)mon_session_set_user(s, "LANE2");
+        n = mon_file_open("F", "DATA", ACCESS_SEQ_WRITE);
+        check(n >= 0 && mon_file_close(n) == 0, "LANE2 may write it");
+    }
+    mon_session_end(&s_d);
+    uint8_t e[64];
+    char why[200];
+    (void)mon_session_serve(&s_a);
+    n = mon_open_terminal_scratch_file();
+    check(n == 64 && mon_file_object_entry(n, e, why, sizeof why) == 0 && e[56] == 0377 && e[57] == 0377 &&
+          e[58] == 0377 && e[59] == 0377, "41B of an empty scratch file: last byte 37777777777B");
+}
+
+static int change(const char *params, const char *old_text, const char *new_text)
+{
+    char why[256];
+    MonPasswordJob job;
+    int rc = mon_command_change_password(params, old_text, new_text, &job, why, sizeof why);
+    if (rc == MON_COMMAND_ASK)
+    {
+        (void)fputs(why, stdout);
+        (void)strncat(s_out, why, sizeof s_out - strlen(s_out) - 1u);
+        return rc;
+    }
+    if (rc != MON_COMMAND_CHECK)
+    {
+        return rc;
+    }
+    mon_command_password_work(&job);
+    return mon_command_password_done(&job, why, sizeof why);
+}
+
+static int right(const char *user, const char *text)
+{
+    MonPasswordValues v;
+    return mon_password_read(user, &v, NULL, 0) == MON_PASSWORD_OK && mon_password_check(text, &v) == MON_PASSWORD_OK;
+}
+
+static void passwords(void)
+{
+    char why[256];
+    (void)mon_session_serve(&s_b); /* LANE2 */
+    check(change("", NULL, NULL) == MON_COMMAND_ASK && told("OLD PASSWORD: "), "asks for the old one");
+    check(change("", "", NULL) == MON_COMMAND_ASK && told("NEW PASSWORD: "), "asks for the new one");
+    check(change("", "", " TIGER42 Z") == MON_COMMAND_DONE && told("") && right("LANE2", "tiger42"),
+          "done: leading spaces passed, ends at a space");
+    check(change(" TIGER42", NULL, NULL) == MON_COMMAND_ASK && told("NEW PASSWORD: "), "the old one given");
+    check(change(" NOPE,XX", NULL, NULL) == MON_COMMAND_DONE && told("\r\nWRONG PASSWORD\r\n") &&
+          right("LANE2", "TIGER42"), "wrong: the text, nothing stored");
+    check(change(" TIGER42,A`B{", NULL, NULL) == MON_COMMAND_DONE && told(""), "two parameters");
+    check(right("LANE2", "A@B[") && right("LANE2", "a@b{") && !right("LANE2", "A`B{"),
+          "140B is folded by CHANGE-PASSWORD and not by the log-in");
+    check(change(" A@B[ X", NULL, NULL) == MON_COMMAND_NOT_SUPPORTED, "a space between: by name");
+    check(change("", "A@B[", "") == MON_COMMAND_DONE && right("LANE2", ""), "an empty new one: none");
+    check(change(" ,ORANGE", NULL, NULL) == MON_COMMAND_DONE && right("LANE2", "ORANGE"), "empty old one, comma");
+
+    check(mon_command_clear_password(" OTHER", why, sizeof why) == MON_COMMAND_DONE &&
+          told("\r\nYOU ARE NOT AUTHORIZED TO DO THIS\r\n"), "CLEAR-PASSWORD by LANE2");
+    check(mon_command_clear_password("", why, sizeof why) == MON_COMMAND_DONE &&
+          told("\r\nYOU ARE NOT AUTHORIZED TO DO THIS\r\n"), "the same with no parameter");
+    (void)mon_session_serve(NULL); /* SYSTEM */
+    check(mon_command_clear_password("", why, sizeof why) == MON_COMMAND_ASK &&
+          strcmp(why, "USER NAME: ") == 0, "SYSTEM is asked");
+    check(mon_command_clear_password(" LANE", why, sizeof why) == MON_COMMAND_DONE &&
+          told("\r\nAMBIGUOUS USER NAME\r\n"), "two users fit");
+    check(mon_command_clear_password(" NOSUCH", why, sizeof why) == MON_COMMAND_DONE &&
+          told("\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n"), "no such user");
+    check(mon_command_clear_password(" OTH", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED, "a short name: by name");
+    check(mon_command_clear_password(" PACK-ONE:lane2", why, sizeof why) == MON_COMMAND_DONE && told("") &&
+          right("LANE2", ""), "cleared");
+}
+
+int main(void)
+{
+    (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
+    if (mkdtemp(s_root) == NULL)
+    {
+        return 2;
+    }
+    (void)snprintf(s_path, sizeof s_path, "%s/USERS.JSON", s_root);
+    mon_config_set_sintran_root(s_root);
+    mon_clock_set_deterministic(MON_CLOCK_PINNED_EPOCH_DEFAULT);
+    users_file();
+    list();
+    log_in();
+    commands();
+    files();
+    passwords();
+    char cmd[128];
+    (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);
+    if (system(cmd) != 0)
+    {
+        s_failed++;
+    }
+    printf("sessions: %d failed\n", s_failed);
+    return s_failed == 0 ? 0 : 1;
+}

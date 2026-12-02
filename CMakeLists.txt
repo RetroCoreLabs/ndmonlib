@@ -38,6 +38,7 @@ add_library(mon STATIC
     src/support/mon_dump.c
     src/support/mon_auth_hash.c
     src/support/mon_password.c
+    src/support/mon_login.c
     ${MON_HANDLER_SOURCES}
 )
 

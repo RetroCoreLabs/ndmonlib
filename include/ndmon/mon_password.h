@@ -132,9 +132,10 @@ int mon_password_clear(const char *user, const MonPasswordValues *was, char *why
 void mon_password_wipe(void *p, size_t size);
 
 /** @brief Checks that USERS.JSON names the user and makes it the user of the session, in
- *         capitals. Checks no password. SINTRAN thread.
+ *         capitals, logged in. Checks no password. SINTRAN thread.
  *  @param s The session; NULL is the console session.
- *  @param user The user name, case does not count.
+ *  @param user The user name, case does not count. NULL: nobody (after a log-out); the user is then
+ *              the empty text and the session is not logged in. Always MON_PASSWORD_OK.
  *  @return MON_PASSWORD_OK, or _NO_FILE, _BAD_FILE, _NO_USER and the session is as it was. */
 int mon_session_set_user(MonSession *s, const char *user);
 

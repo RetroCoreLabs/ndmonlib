@@ -9,6 +9,7 @@
 #include "mon_config.h"
 #include "mon_session.h"
 #include <string.h>
+#include <strings.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <ctype.h>
@@ -64,6 +65,7 @@ void mon_config_set_current_user(const char* user) {
     if (user && user[0] != '\0') {
         strncpy(mon_session()->user, user, MAX_USER_NAME - 1);
         mon_session()->user[MAX_USER_NAME - 1] = '\0';
+        mon_session()->logged_in = true;
 
         /* Convert to uppercase */
         for (char* p = mon_session()->user; *p; p++) {
@@ -438,6 +440,7 @@ void mon_config_get_domain(MonDomainInfo* info) {
 void mon_config_reset(void) {
     strcpy(mon_system()->sintran_root, DEFAULT_SINTRAN_ROOT);
     strcpy(mon_session()->user, DEFAULT_CURRENT_USER);
+    mon_session()->logged_in = false;
     mon_system()->auto_scratch_64 = DEFAULT_AUTO_SCRATCH_64;
     memset(&mon_program()->domain, 0, sizeof mon_program()->domain);
 }
@@ -464,4 +467,47 @@ int mon_config_get_user_at(size_t index, char* name, size_t size) {
 done:
     cJSON_Delete(root);
     return result;
+}
+
+int mon_user_match(const char* text, size_t len, char* name, size_t size, char* why, size_t why_max) {
+    static const char dir[] = "PACK-ONE:";
+    char at[128];
+    char fit[128] = "";
+    unsigned fits = 0;
+    size_t i = 0;
+    if (memchr(text, ':', len)) {
+        if (len <= sizeof dir - 1u || strncasecmp(text, dir, sizeof dir - 1u) != 0) {
+            snprintf(why, why_max, "a user name with another directory than PACK-ONE before it");
+            return -1;
+        }
+        text += sizeof dir - 1u;
+        len -= sizeof dir - 1u;
+    }
+    for (; mon_config_get_user_at(i, at, sizeof at); i++) {
+        if (strlen(at) >= len && strncasecmp(at, text, len) == 0) {
+            fits++;
+            snprintf(fit, sizeof fit, "%s", at);
+            if (strlen(at) == len) {
+                fits = 1;
+                break;
+            }
+        }
+    }
+    if (i == 0 && fits == 0) {
+        snprintf(why, why_max, "USERS.JSON is not there, not valid, or names no user");
+        return -1;
+    }
+    if (len == 0 || fits > 1) return 045;
+    if (fits == 0) return 047;
+    if (strlen(fit) != len) {
+        snprintf(why, why_max, "a shortened user name that fits one user");
+        return -1;
+    }
+    if (len >= size) {
+        snprintf(why, why_max, "a user name this long");
+        return -1;
+    }
+    for (i = 0; i <= len; i++)
+        name[i] = (fit[i] >= 'a' && fit[i] <= 'z') ? (char)(fit[i] - 'a' + 'A') : fit[i];
+    return 0;
 }

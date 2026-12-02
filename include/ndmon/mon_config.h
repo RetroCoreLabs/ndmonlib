@@ -191,6 +191,16 @@ int mon_config_get_user_name(unsigned dir_index, unsigned user_index, char* name
 int mon_config_get_user_at(size_t index, char* name, size_t size);
 
 /**
+ * The user a typed name stands for, as SINTRAN III answered 44B (probe MONUS) and CLEAR-PASSWORD on lane 2 (nd-lang
+ * docs/measurements/sessions-2026-12-02.md): 0 and its name in capitals; 045B AMBIGUOUS USER NAME (the
+ * name is the start of several, or empty); 047B NO SUCH USER NAME IN MAIN DIRECTORY; -1 with why for
+ * what was not measured (the start of one user's name only; another directory than PACK-ONE before a
+ * colon) or no USERS.JSON. Lower case is taken as capitals. A whole name that is also the start of a
+ * longer one is that user: inference. `text` is `len` characters.
+ */
+int mon_user_match(const char* text, size_t len, char* name, size_t size, char* why, size_t why_max);
+
+/**
  * A number that goes up by one each time the front end sets a running domain
  * (mon_config_set_domain with a known domain). A handler that must tell the first call
  * of a program from a later one keeps the number it saw last (214B GetUserName).
