@@ -59,6 +59,31 @@ typedef enum {
 
 #define MON_MAX_ARGS 256
 
+/* How a call's own wait ended (MonCallWait). */
+typedef enum {
+    MON_WAIT_WOKEN = 1,        /* something happened, or nothing did: the call looks again */
+    MON_WAIT_TIMEOUT = 2,      /* the time limit passed */
+    MON_WAIT_ABORTED = 3       /* the host ends the run: the call is not made again */
+} MonWaitResult;
+
+/*
+ * A wait of a monitor call's own, for something that is not typed input. The handler asks for it
+ * with mon_request_wait (mon_wait.h) and returns at once, without having given the call any
+ * result; the run library then calls wait on the thread that runs the program, and makes the call
+ * again from its start. No wake is lost: the host keeps a counter that every event (and every
+ * abort) moves, under a lock. The handler reads it in the same look, under that lock, that found
+ * nothing, and gives it as ticket; wait returns at once when the counter is not the ticket.
+ */
+typedef struct MonCallWait {
+    /* On the program's thread. Waits until the counter moves away from ticket, or timeout_ms
+     * has passed (-1: no limit; 0: looks and comes straight back). */
+    MonWaitResult (*wait)(void* context, uint64_t ticket, int64_t timeout_ms);
+    void*       context;       /* must be there until wait has returned */
+    uint64_t    ticket;
+    const char* reason;        /* what is waited for, a text that stays (logs, a program list) */
+    int64_t     timeout_ms;
+} MonCallWait;
+
 struct MonSession;
 
 typedef struct MonContext {
@@ -145,6 +170,15 @@ typedef struct MonContext {
      * "the program waits if there is no bytes in the input buffer" semantics. */
     int wait_requested;         /* Request process-suspend (no input available) */
     uint32_t wait_device;       /* Logical device number the read was waiting on */
+
+    /* A wait of the call's own in place of the console's, with wait_requested (mon_wait.h):
+     * call_wait.wait NULL means the console's. wait_retry is 1 when the call was made again after
+     * such a wait, at the same address; wait_result then says how the wait ended and wait_left_ms
+     * what is left of its time limit (-1: it had none). All 0 on the first entry. */
+    MonCallWait   call_wait;
+    int           wait_retry;
+    MonWaitResult wait_result;
+    int64_t       wait_left_ms;
 
     /* Error reporting (set by handlers via mon_set_error) */
     int32_t error_code;         /* Error code from last MON call (CPU-agnostic) */

@@ -14,6 +14,7 @@
 #include "unit/test_utils.h"
 #include "mon_config.h"
 #include "mon_file_table.h"
+#include "mon_wait.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -193,6 +194,70 @@ static void test_host_registers_175B(void) {
     mon_file_table_set_console(NULL);
 }
 
+/* A wait of the call's own (mon_wait.h): what the glues and the run libraries do with it. */
+static int waited_ms, wait_calls;
+static uint64_t waited_ticket;
+static MonWaitResult own_wait(void* context, uint64_t ticket, int64_t timeout_ms) {
+    wait_calls++;
+    waited_ticket = ticket;
+    waited_ms = (int)timeout_ms;
+    return *(MonWaitResult*)context;
+}
+static MonWaitResult own_result = MON_WAIT_WOKEN;
+static MonResult own_wait_handler(MonContext* ctx) {
+    const MonCallWait w = { own_wait, &own_result, 7u, "a test", 500 };
+    handler_calls++;
+    mon_request_wait(ctx, &w);
+    return MON_SUCCESS;
+}
+
+static void test_own_wait(void) {
+    MonContext ctx;
+    MonWaitState st;
+    memset(&st, 0, sizeof st);
+    reg(own_wait_handler, MON_STATUS_VALIDATED);
+
+    fresh(&ctx, TEST_MON);
+    ctx.instruction_address = 100;
+    mon_wait_enter(&st, &ctx);
+    check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.wait_requested && ctx.call_wait.wait == own_wait &&
+              k_flag_seen == -1 && !ctx.wait_retry,
+          "a call's own wait reaches the front end, nothing committed, not a retry");
+    check(mon_wait_note(NULL, &ctx) == -1 && mon_wait_note(&st, &ctx) == -1,
+          "no state, or nobody who makes waits: refused");
+    st.makes_waits = 1;
+    check(mon_wait_note(&st, &ctx) == 1 && st.pending && wait_calls == 0, "noted, not waited for yet");
+    check(mon_wait_make(&st) == MON_WAIT_WOKEN && wait_calls == 1 && waited_ticket == 7u &&
+              waited_ms == 500 && !st.pending && st.left_ms >= 0 && st.left_ms <= 500,
+          "the wait gets the ticket and the limit; what is left is kept");
+
+    fresh(&ctx, TEST_MON);
+    ctx.instruction_address = 100;
+    mon_wait_enter(&st, &ctx);
+    check(ctx.wait_retry == 1 && ctx.wait_result == MON_WAIT_WOKEN && ctx.wait_left_ms == st.left_ms,
+          "the same call at the same address is told it is made again");
+    fresh(&ctx, TEST_MON);
+    ctx.instruction_address = 100;
+    mon_wait_enter(&st, &ctx);
+    check(ctx.wait_retry == 0, "the mark is for one entry");
+
+    (void)mon_dispatch(&ctx);
+    (void)mon_wait_note(&st, &ctx);
+    own_result = MON_WAIT_TIMEOUT;
+    check(mon_wait_make(&st) == MON_WAIT_TIMEOUT && st.left_ms == 0, "a limit that passed: nothing left");
+    own_result = MON_WAIT_WOKEN;
+    fresh(&ctx, TEST_MON);
+    ctx.instruction_address = 104;
+    mon_wait_enter(&st, &ctx);
+    check(ctx.wait_retry == 0, "a call at another address is no retry");
+
+    fresh(&ctx, TEST_MON);
+    ctx.wait_requested = 1;   /* a read of the console */
+    check(mon_wait_note(&st, &ctx) == 0 && !st.pending, "a wait for typed input is not touched");
+    mon_wait_enter(NULL, &ctx);
+    check(ctx.wait_retry == 0, "no state: no mark");
+}
+
 static void test_missing_handler_and_bad_numbers(void) {
     MonContext ctx;
     reg(NULL, MON_STATUS_VALIDATED);
@@ -225,6 +290,7 @@ int main(void) {
     test_in_progress();
     test_validated();
     test_host_registers_175B();
+    test_own_wait();
     test_missing_handler_and_bad_numbers();
 
     mon_shutdown();
