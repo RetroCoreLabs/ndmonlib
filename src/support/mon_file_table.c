@@ -2554,7 +2554,7 @@ volatile int* mon_console_stop_flag(void) {
 
 static void stdio_signal_handler(int sig) {
     if (s_stop_looked_at && s_stop_flag == 0) {
-        s_stop_flag = sig;
+        s_stop_flag = 1;   /* not the signal: 2 asks a run library for a dump */
 #ifdef _WIN32
         signal(sig, stdio_signal_handler);   /* Windows takes the handler off at each signal */
 #endif
