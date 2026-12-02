@@ -306,6 +306,9 @@ typedef struct MonSession {
     MonCommandRecord commands[MON_COMMAND_RECORDS];
     size_t           command_count;
     unsigned         commands_lost;
+
+    /* The question a command at the @ prompt has open (mon_command_line.h), or NULL */
+    struct MonCommandPending* pending_command;
 } MonSession;
 
 /* =========================================================================

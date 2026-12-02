@@ -6,6 +6,7 @@
  * Reference: SINTRAN III System Supervisor (ND-830003)
  */
 
+#include "mon_command_priv.h"
 #include "mon_file_table.h"
 #include "mon_terminal_input.h"
 #include "mon_session.h"
@@ -905,6 +906,82 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
             return delete_stop(why, why_max, "the file is deleted, but its object index could "
                                "not be taken out of " MON_CONFIG_USER_FILE);
     }
+    return 0;
+}
+
+/* An empty old name: AMBIGUOUS FILE NAME with several :DATA files of the user; with one or none it
+ * was not measured. */
+static int rename_empty_name(char* why, size_t why_max) {
+    MonFileListEntry* list = malloc(sizeof *list * 4096u);
+    size_t count = 0, k;
+    char me[SINTRAN_MAX_USER + 1];
+    const char* user = mon_config_get_current_user();
+    int r;
+    if (!list) return delete_stop(why, why_max, "no memory");
+    for (k = 0; user && user[k] && k < SINTRAN_MAX_USER; k++) me[k] = (char)toupper((unsigned char)user[k]);
+    me[k] = '\0';
+    r = mon_file_list(me, "", "DATA", list, 4096u, &count, why, why_max);
+    free(list);
+    if (r) return r;
+    if (count < 2u)
+        return delete_stop(why, why_max, "RENAME-FILE with an empty old name and not several :DATA files");
+    return MON_ERR_AMBIGUOUS_FILE_NAME;
+}
+
+int mon_file_rename(const char* spec, const char* new_name, const char* new_type, char* why,
+                    size_t why_max) {
+    SintranFileName fn;
+    char me_upper[SINTRAN_MAX_USER + 1];
+    char found[512], to[512], full[64], xat[520], to_xat[520], was[64], is[64], text[160];
+    char old_name[SINTRAN_MAX_NAME + 1];
+    const char* dot;
+    size_t n;
+    int r;
+    if (spec[0] == '\0') return rename_empty_name(why, why_max);
+    r = find_existing(spec, MON_ERR_NOT_DIRECTORY_ACCESS, "DATA", &fn, me_upper, found, sizeof found,
+                      why, why_max);
+    if (r) return r;
+    if (!host_name_type(found, was, sizeof was))
+        return delete_stop(why, why_max, "the file's host name does not fit");
+    if (new_name[0] == '\0' && new_type[0] == '\0') return 0;   /* an empty answer: nothing printed */
+    dot = strchr(was, ':');
+    n = (size_t)(dot - was);
+    if (n >= sizeof old_name) return delete_stop(why, why_max, "the file's name is too long");
+    memcpy(old_name, was, n);
+    old_name[n] = '\0';
+    if (new_type[0] == '\0') {
+        if (strcmp(dot + 1, "DATA") != 0)
+            return delete_stop(why, why_max, "RENAME-FILE of a file not :DATA to a name with no type "
+                               "was not measured");
+        new_type = "DATA";
+    }
+    if (new_name[0] == '\0') new_name = old_name;       /* ":SYMB" */
+    snprintf(full, sizeof full, "(%s)%s", me_upper, new_name);
+    if (mon_translate_path(full, new_type, to, sizeof to) != 0)
+        return delete_stop(why, why_max, "the new file name does not fit a host path");
+    if (strlen(new_name) + strlen(new_type) + 2u > sizeof is)
+        return delete_stop(why, why_max, "the new file name is too long");
+    snprintf(is, sizeof is, "%s:%s", new_name, new_type);
+    /* its own name too; a host that keeps another case of the name has one file of it */
+    if (strcmp(was, is) == 0 || access(to, F_OK) == 0) return MON_ERR_FILE_ALREADY_EXISTS;
+    if (file_is_open(found)) return MON_ERR_FILE_ALREADY_OPEN;
+    if (mon_xat_path(found, xat, sizeof xat) != 0 || mon_xat_path(to, to_xat, sizeof to_xat) != 0)
+        return delete_stop(why, why_max, "the path of the side file does not fit");
+    if (access(to_xat, F_OK) == 0)
+        return delete_stop(why, why_max, "a side file .xat of the new name is there with no file");
+    if (rename(found, to) != 0) {
+        snprintf(text, sizeof text, "the host could not rename the file (errno %d)", errno);
+        return delete_stop(why, why_max, text);
+    }
+    if (access(xat, F_OK) == 0 && rename(xat, to_xat) != 0) {
+        (void)rename(to, found);
+        return delete_stop(why, why_max, "the host could not rename the side file .xat");
+    }
+    /* the object index stays the file's (ABCDEF:DATA, index 0, renamed XX:DATA: index 0) */
+    if (!mon_config_rename_object_index(me_upper, was, is))
+        return delete_stop(why, why_max, "the file is renamed, but its object index could not be "
+                           "moved in " MON_CONFIG_USER_FILE);
+    mon_log(MON_LOG_DEBUG, "RENAME: '%s' -> %s", spec, to);
     return 0;
 }
 
@@ -3551,6 +3628,7 @@ void mon_session_end(MonSession* session) {
     s->program.loaded = false;
     s->caller_count = 0u;
     release_session();
+    mon_command_pending_drop(s);
     mon_file_session_gone(s);
     (void)mon_session_serve(before);
 }

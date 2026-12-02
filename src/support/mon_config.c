@@ -6,6 +6,9 @@
  * Reference: SINTRAN III System Supervisor (ND-830003)
  */
 
+#include "mon_errors.h"
+#include "mon_file_rights.h"
+#include "mon_path.h"
 #include "mon_config.h"
 #include "mon_session.h"
 #include <string.h>
@@ -396,6 +399,98 @@ int mon_config_forget_object_index(const char* user, const char* name_type) {
         cJSON_DeleteItemFromObjectCaseSensitive(objects, key);
         result = save_user_file(root);
     }
+    cJSON_Delete(root);
+    return result;
+}
+
+int mon_config_rename_object_index(const char* user, const char* name_type, const char* new_name_type) {
+    char key[64], new_key[64];
+    cJSON* root;
+    cJSON* entry;
+    cJSON* objects;
+    cJSON* item;
+    int result = 1;
+    if (!object_key(name_type, key, sizeof key) || !object_key(new_name_type, new_key, sizeof new_key)) return 0;
+    root = load_user_file();
+    entry = find_user(root, user);
+    objects = entry ? cJSON_GetObjectItemCaseSensitive(entry, "object_indexes") : NULL;
+    item = cJSON_IsObject(objects) ? cJSON_DetachItemFromObjectCaseSensitive(objects, key) : NULL;
+    if (item) {
+        cJSON_DeleteItemFromObjectCaseSensitive(objects, new_key);
+        if (cJSON_AddItemToObject(objects, new_key, item)) {
+            result = save_user_file(root);
+        } else {
+            cJSON_Delete(item);
+            result = 0;
+        }
+    }
+    cJSON_Delete(root);
+    return result;
+}
+
+bool mon_config_user_has_no_pages(const char* user) {
+    cJSON* root = load_user_file();
+    const cJSON* entry = find_user(root, user);
+    const cJSON* item = entry ? cJSON_GetObjectItemCaseSensitive(entry, "ndfs.pages_reserved") : NULL;
+    const bool none = cJSON_IsNumber(item) && item->valuedouble == 0.0;
+    cJSON_Delete(root);
+    return none;
+}
+
+int mon_config_create_user(const char* name, char* why, size_t why_max) {
+    bool taken[256] = {false};
+    char path[MAX_ROOT_PATH + 80];
+    cJSON* root = load_user_file();
+    cJSON* users = cJSON_GetObjectItemCaseSensitive(root, "users");
+    cJSON* entry;
+    cJSON* made;
+    unsigned slot = 0;
+    int result = -1;
+    if (!cJSON_IsArray(users)) {
+        snprintf(why, why_max, "the SINTRAN root has no readable " MON_CONFIG_USER_FILE);
+        goto done;
+    }
+    if (find_user(root, name)) {
+        result = MON_ERR_USER_ALREADY_EXISTS;
+        goto done;
+    }
+    cJSON_ArrayForEach(entry, users) {
+        unsigned d, u;
+        if (!entry_indexes(entry, &d, &u)) {
+            snprintf(why, why_max, MON_CONFIG_USER_FILE " has a user with no directory_index and "
+                                   "user_index: the free slots are not known");
+            goto done;
+        }
+        if (d == 0u) taken[u] = true;
+    }
+    while (slot < 256u && taken[slot]) slot++;
+    if (slot == 256u) {
+        snprintf(why, why_max, "CREATE-USER with no free slot was not measured");
+        goto done;
+    }
+    made = cJSON_CreateObject();
+    if (!made || !cJSON_AddStringToObject(made, "name", name) ||
+        !cJSON_AddNumberToObject(made, "directory_index", 0.0) ||
+        !cJSON_AddNumberToObject(made, "user_index", (double)slot) ||
+        !cJSON_AddNumberToObject(made, "ndfs.pages_reserved", 0.0) ||
+        !cJSON_AddNumberToObject(made, "ndfs.pages_used", 0.0) ||
+        !cJSON_AddNumberToObject(made, MON_CONFIG_DEFAULT_ACCESS_KEY, (double)MON_RIGHTS_WORD(0u, 0x1Fu, 0x1Fu)) ||
+        !cJSON_AddItemToArray(users, made)) {
+        cJSON_Delete(made);
+        snprintf(why, why_max, "no memory");
+        goto done;
+    }
+    snprintf(path, sizeof path, "%s/%s", mon_system()->sintran_root, name);
+    if (mon_ensure_directory(path) != 0) {
+        snprintf(why, why_max, "the host folder of the user could not be made");
+        goto done;
+    }
+    if (!save_user_file(root)) {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE " could not be written");
+        goto done;
+    }
+    result = 0;
+done:
     cJSON_Delete(root);
     return result;
 }

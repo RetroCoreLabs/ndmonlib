@@ -66,6 +66,11 @@
 #define MON_ERR_TOO_MANY_FILES_OPEN   71    /* 107B Attempt to open too many files */
 #define MON_ERR_NOT_READ_ACCESS       73    /* 111B Not read access */
 #define MON_ERR_OPEN_FOR_WRITE_BY_YOU 78    /* 116B File already opened for write by you */
+#define MON_ERR_NOT_DECIMAL           19    /* 023B Not decimal number (CREATE-FILE) */
+#define MON_ERR_TOO_LONG_PARAMETER    36    /* 044B Too long parameter */
+#define MON_ERR_USER_ALREADY_EXISTS   41    /* 051B User already exists (CREATE-USER) */
+#define MON_ERR_NO_SPACE_DEFAULT_DIR  59    /* 073B No space in default directories (CREATE-FILE for
+                                             * a user with no pages reserved) */
 #define MON_ERR_ILLEGAL_CHARACTER     17    /* 021B Illegal character in parameter */
 
 /* --- Access-mode mismatches (random vs sequential) ---------------------- */

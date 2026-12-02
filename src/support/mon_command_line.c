@@ -1,0 +1,798 @@
+/*
+ * mon_command_line.c - the list of commands and the @ prompt's lookup, cut and questions. See
+ * include/ndmon/mon_command_line.h. Every text and order below was printed by SINTRAN III VSX/500 L
+ * on lane 2 (nd-lang docs/measurements/sintran-command-lines-2026-12-02.md), unless said otherwise.
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Ronny Hansen
+ */
+#include "ndmon/mon_command_line.h"
+
+#include "mon_command_priv.h"
+#include "ndmon/mon.h"
+#include "ndmon/mon_config.h"
+#include "ndmon/mon_error_text.h"
+#include "ndmon/mon_errors.h"
+#include "ndmon/mon_file_table.h"
+#include "ndmon/mon_password.h"
+#include "ndmon/mon_path.h"
+#include "ndmon/mon_session.h"
+#include "ndmon/mon_terminal_state.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#define MAX_FIELDS 8
+#define FIELD_MAX 96
+
+/* The parameters of a line. A field after the last separator that holds nothing is there (n counts
+ * it) or not, as the row's last_empty_asks says. */
+typedef struct Fields {
+    char f[MAX_FIELDS][FIELD_MAX];
+    int n;
+    unsigned answered; /* bit i: field i was typed at its question */
+} Fields;
+
+typedef int (*RowFn)(const Fields* f, const char* text, char* why, size_t why_max);
+
+typedef struct Row {
+    const char* name;
+    unsigned doors;
+    MonCommandFn program_fn;   /* at the doors of a program */
+    RowFn fn;                  /* at the prompt */
+    const char* prompts[3];    /* in the order asked; an answer fills the next field(s) */
+    bool last_empty_asks;      /* "NAME," asks for the second parameter as "NAME" does */
+    bool whole_text;           /* fn takes the text as it stands and asks itself, once */
+    RowFn before_ask;          /* looks at what is there before a question: DONE ends the command */
+} Row;
+
+/* The question open in a session. */
+struct MonCommandPending {
+    const Row* row;
+    Fields fields;
+    bool password;             /* CHANGE-PASSWORD */
+    char params[512];
+    char* answers[2];
+    int asked;
+    MonPasswordJob job;
+    bool job_open;
+    char prompt[64];
+};
+
+static void drop(struct MonCommandPending* p) {
+    if (!p) return;
+    for (int i = 0; i < 2; i++) {
+        if (!p->answers[i]) continue;
+        mon_password_wipe(p->answers[i], strlen(p->answers[i]));
+        free(p->answers[i]);
+    }
+    if (p->job_open) mon_command_password_drop(&p->job);
+    mon_password_wipe(p, sizeof *p);
+    free(p);
+}
+
+void mon_command_pending_drop(MonSession* s) {
+    drop(s->pending_command);
+    s->pending_command = NULL;
+}
+
+void mon_command_cancel(void) {
+    mon_command_pending_drop(mon_session());
+}
+
+static int no(char* why, size_t why_max, const char* text) {
+    if (why && why_max) snprintf(why, why_max, "%s", text);
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
+/* An empty line and the error text, as the file system's commands print a refusal. */
+static int refuse(uint32_t code) {
+    mon_print_error_text(code);
+    return MON_COMMAND_DONE;
+}
+
+/* The same with an empty line after it, as the commands of the command processor do (HELP,
+ * SET-TERMINAL-TYPE). */
+static int refuse_framed(uint32_t code) {
+    mon_print_error_text(code);
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+static const char* field(const Fields* f, int i) {
+    return i < f->n ? f->f[i] : "";
+}
+
+/* Cuts text at commas and spaces: spaces, or one comma with spaces around it, are one separator
+ * (CREATE-FILE CQ5 ,0; CQ6:DATA, 0; CFB:DATA 0). 0, or -1 when it does not fit. */
+static int cut(const char* p, Fields* f) {
+    while (*p == ' ') p++;
+    if (*p == '\0') return 0;
+    for (;;) {
+        size_t k = 0;
+        if (f->n >= MAX_FIELDS) return -1;
+        while (*p && *p != ' ' && *p != ',') {
+            if (k + 1u >= FIELD_MAX) return -1;
+            f->f[f->n][k++] = *p++;
+        }
+        f->f[f->n++][k] = '\0';
+        while (*p == ' ') p++;
+        if (*p == '\0') return 0;
+        if (*p == ',') {
+            p++;
+            while (*p == ' ') p++;
+            if (*p == '\0') {        /* a comma at the end: one more field, empty */
+                if (f->n >= MAX_FIELDS) return -1;
+                f->f[f->n++][0] = '\0';
+                return 0;
+            }
+        }
+    }
+}
+
+/* A SINTRAN file name with the checks CREATE-FILE and RENAME-FILE made, as far as they were
+ * measured: 0, a SINTRAN error, or MON_NAME_NOT_MEASURED with why set. Longer than 16, or a type
+ * longer than 4: 044B. '_' and a quote: 021B (a quote first is the caller's). */
+static int check_name(const char* spec, SintranFileName* fn, char* why, size_t why_max) {
+    const char* p = spec;
+    size_t n;
+    if (*p == '(') {
+        const char* e = strchr(p, ')');
+        if (e) p = e + 1;
+    }
+    for (const char* q = p; *q; q++) {
+        if (*q == '_' || *q == '"') return MON_ERR_ILLEGAL_CHARACTER;
+    }
+    n = strcspn(p, ":;");
+    if (n > 16u) return MON_ERR_TOO_LONG_PARAMETER;
+    if (p[n] == ':' && strcspn(p + n + 1, ";") > 4u) return MON_ERR_TOO_LONG_PARAMETER;
+    return mon_check_sintran_name(spec, fn, why, why_max);
+}
+
+/* Is an OUTPUT FILE: the terminal? 1 yes; 0 no and the refusal printed is the caller's: *code;
+ * -1 not measured. An empty one is the terminal where the caller says so. */
+static int output_is_terminal(const char* out, uint32_t* code, char* why, size_t why_max) {
+    char path[512], text[200];
+    if (strcasecmp(out, "TERMINAL") == 0 || strcasecmp(out, "TERM") == 0) return 1;
+    if (out[0] != '"') {
+        const int r = mon_file_host_path(out, "SYMB", path, sizeof path, text, sizeof text);
+        if (r == MON_ERR_NO_SUCH_FILE_NAME) {
+            *code = (uint32_t)r;
+            return 0;
+        }
+    }
+    (void)no(why, why_max, "an output file that is there or is made new (ndmonlib writes to the "
+                           "terminal only)");
+    return -1;
+}
+
+static void upper(const char* s, char* out, size_t size) {
+    size_t k = 0;
+    for (; s[k] && k + 1u < size; k++) out[k] = (char)toupper((unsigned char)s[k]);
+    out[k] = '\0';
+}
+
+/* ---- The commands ---- */
+
+static int run_cc(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f; (void)text; (void)why; (void)why_max;
+    mon_command_put_text("\r\n"); /* CC and CC X Y */
+    return MON_COMMAND_DONE;
+}
+
+/* CC, the comment command, from an ND-100 program's 70B: CC <Cob-Gen> CC (the text COB-GEN-C00
+ * gives), CC alone and CC HELLO printed nothing and came back at P+1 with A D T X as loaded
+ * (nd-lang probe MONQW, lane 2). The rest of the line is not looked at. */
+static int cc_from_program(const char* params, char* why, size_t why_max) {
+    (void)params; (void)why; (void)why_max;
+    return MON_COMMAND_DONE;
+}
+
+static int run_datcl(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f; (void)text; (void)why; (void)why_max;
+    mon_command_print_date();     /* DATCL and DATCL X */
+    return MON_COMMAND_DONE;
+}
+
+static int run_create_file(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* name = field(f, 0);
+    const char* pages = field(f, 1);
+    char spec[FIELD_MAX], path[1024], mwhy[1200];
+    const char* me = mon_config_get_current_user();
+    SintranFileName fn;
+    int r;
+    (void)text;
+    /* the page count is looked at before the name (CREATE-FILE , and then a word; "" and a word) */
+    for (size_t i = 0; pages[i]; i++) {
+        if (pages[i] < '0' || pages[i] > '9') return refuse(MON_ERR_NOT_DECIMAL);
+    }
+    if (strlen(pages) > 9u) return no(why, why_max, "a page count this long");
+    if (name[0] == '\0') return no(why, why_max, "CREATE-FILE with an empty file name");
+    if (name[0] == '"') {
+        if (name[1] == '"') return no(why, why_max, "CREATE-FILE with an empty name in quotes");
+        return refuse(MON_ERR_ILLEGAL_CHARACTER);
+    }
+    /* CQ7: made CQ7:DATA, CQ8:DATA;0 made CQ8:DATA */
+    snprintf(spec, sizeof spec, "%s", name);
+    {
+        const size_t n = strlen(spec);
+        if (n > 1u && spec[n - 1u] == ':') spec[n - 1u] = '\0';
+        else if (n > 2u && strcmp(spec + n - 2u, ";0") == 0) spec[n - 2u] = '\0';
+    }
+    r = check_name(spec, &fn, why, why_max);
+    if (r == MON_NAME_NOT_MEASURED) return MON_COMMAND_NOT_SUPPORTED;
+    if (r) return refuse((uint32_t)r);
+    if (fn.version > 1u) /* CFE:DATA;2 made versions 2 and 1 */
+        return no(why, why_max, "CREATE-FILE with a version above 1 (the host keeps one version)");
+    if (!me || !me[0]) return no(why, why_max, "no logged-in user is set");
+    if (fn.user[0] && !mon_config_get_user_index(fn.user, NULL, NULL))
+        return refuse(MON_ERR_NO_SUCH_USER_MAIN);
+    if (fn.user[0] && strcasecmp(fn.user, me) != 0) {
+        /* (ZZ1), a user with no pages reserved: NO SPACE IN DEFAULT DIRECTORIES; (SYSTEM) and
+         * (LANE2): NOT DIRECTORY ACCESS */
+        if (mon_config_user_has_no_pages(fn.user)) return refuse(MON_ERR_NO_SPACE_DEFAULT_DIR);
+        return refuse(MON_ERR_NOT_DIRECTORY_ACCESS);
+    }
+    if (!fn.type[0]) snprintf(fn.type, sizeof fn.type, "DATA");
+    if (mon_translate_path(fn.name, fn.type, path, sizeof path) != 0)
+        return no(why, why_max, "a file name ndmonlib cannot place on the host");
+    r = mon_file_create_pages(path, false, (uint32_t)strtoul(pages, NULL, 10), mwhy, sizeof mwhy);
+    if (r == 0) return MON_COMMAND_DONE;
+    if (r == MON_FILE_CREATE_EXISTS) return refuse(MON_ERR_FILE_ALREADY_EXISTS);
+    if (r == MON_ERR_NO_MORE_PAGES) return refuse(MON_ERR_NO_MORE_PAGES); /* 99999 pages */
+    if (r == MON_ERR_NO_CONTIGUOUS_SPACE)
+        return no(why, why_max, "CREATE-FILE with more pages than the disk has room for");
+    return no(why, why_max, mwhy);
+}
+
+/* SINTRAN's text for an answer of the file layer, when the command was seen to print it. */
+static int print_measured(int r, const int* seen, const char* what, char* why, size_t why_max) {
+    for (; *seen; seen++) {
+        if (*seen == r) return refuse((uint32_t)r);
+    }
+    if (why && why_max) snprintf(why, why_max, "%s answer %d has no measured text", what, r);
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
+static int run_delete_file(const Fields* f, const char* text, char* why, size_t why_max) {
+    static const int seen[] = {MON_ERR_ILLEGAL_CHARACTER, MON_ERR_NO_SUCH_USER_MAIN,
+                               MON_ERR_NOT_DIRECTORY_ACCESS, MON_ERR_NO_SUCH_FILE_NAME,
+                               MON_ERR_AMBIGUOUS_FILE_NAME, MON_ERR_NO_SUCH_FILE_VERSION, 0};
+    const char* name = field(f, 0);
+    int r;
+    (void)text;
+    /* an empty answer, "DELETE-FILE ," */
+    if (name[0] == '\0') return refuse(MON_ERR_NO_SUCH_FILE_NAME);
+    if (name[0] == '"') return refuse(MON_ERR_ILLEGAL_CHARACTER);
+    r = mon_file_delete(name, why, why_max);
+    if (r == 0) return MON_COMMAND_DONE;
+    if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+    return print_measured(r, seen, "DELETE-FILE", why, why_max);
+}
+
+static int run_rename_file(const Fields* f, const char* text, char* why, size_t why_max) {
+    static const int seen[] = {MON_ERR_ILLEGAL_CHARACTER, MON_ERR_NO_SUCH_USER_MAIN,
+                               MON_ERR_NOT_DIRECTORY_ACCESS, MON_ERR_NO_SUCH_FILE_NAME,
+                               MON_ERR_AMBIGUOUS_FILE_NAME, MON_ERR_TOO_LONG_PARAMETER,
+                               MON_ERR_FILE_ALREADY_EXISTS, MON_ERR_FILE_ALREADY_OPEN, 0};
+    const char* old = field(f, 0);
+    const char* new_name = field(f, 1);
+    SintranFileName fn;
+    char given[FIELD_MAX], name[20] = "", type[8] = "";
+    int r;
+    (void)text;
+    if (new_name[0]) {
+        /* Looked at before the old file: a user part, a quote, '_' and a version are 021B, also
+         * when the old file is not there. ":SYMB" keeps the name. */
+        if (new_name[0] == '(' || strpbrk(new_name, "\"_;")) return refuse(MON_ERR_ILLEGAL_CHARACTER);
+        snprintf(given, sizeof given, "%s%s", new_name[0] == ':' ? "X" : "", new_name);
+        r = check_name(given, &fn, why, why_max);
+        if (r == MON_NAME_NOT_MEASURED) return MON_COMMAND_NOT_SUPPORTED;
+        if (r) return refuse((uint32_t)r);
+        if (new_name[0] != ':') snprintf(name, sizeof name, "%s", fn.name);
+        snprintf(type, sizeof type, "%s", fn.type);
+    }
+    if (old[0] == '"') return refuse(MON_ERR_ILLEGAL_CHARACTER);
+    r = mon_file_rename(old, name, type, why, why_max);
+    if (r == 0) return MON_COMMAND_DONE;
+    if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+    return print_measured(r, seen, "RENAME-FILE", why, why_max);
+}
+
+static int run_list_files(const Fields* f, const char* text, char* why, size_t why_max) {
+    char name[FIELD_MAX], params[2 * FIELD_MAX];
+    const char* out = field(f, 1);
+    (void)text;
+    upper(field(f, 0), name, sizeof name);   /* lower case listed as capitals */
+    if (out[0] == '\0' && !(f->answered & 2u)) {
+        if (name[0]) return no(why, why_max, "LIST-FILES with an empty output file on the line");
+        return mon_command_list_files(",,", why, why_max); /* LIST-FILES ,, */
+    }
+    if (out[0]) {
+        uint32_t code = 0;
+        const int t = output_is_terminal(out, &code, why, why_max);
+        if (t < 0) return MON_COMMAND_NOT_SUPPORTED;
+        if (t == 0) return refuse(code);
+    }
+    {
+        /* ABC;2 listed nothing, as the pack held no version 2; the host keeps one version */
+        char* v = strstr(name, ";2");
+        if (v && v[2] == '\0') return MON_COMMAND_DONE;
+    }
+    snprintf(params, sizeof params, "%s,TERMINAL", name);
+    return mon_command_list_files(params, why, why_max);
+}
+
+static int run_copy_file(const Fields* f, const char* text, char* why, size_t why_max) {
+    char params[2 * FIELD_MAX];
+    (void)text;
+    if (f->n != 2 || field(f, 0)[0] == '\0' || field(f, 1)[0] == '\0')
+        return no(why, why_max, "COPY-FILE with an empty or a third parameter");
+    snprintf(params, sizeof params, "%s,%s", f->f[0], f->f[1]);
+    return mon_command_copy_file(params, why, why_max);
+}
+
+static int run_terminal_mode(const Fields* f, const char* text, char* why, size_t why_max) {
+    char params[3 * FIELD_MAX];
+    int r;
+    (void)text;
+    snprintf(params, sizeof params, ",%s,%s,%s", field(f, 0), field(f, 1), field(f, 2));
+    r = mon_command_terminal_mode(params, why, why_max);
+    if (r == MON_COMMAND_DONE) mon_command_put_text("\r\n"); /* N,N,N and the answered questions */
+    return r;
+}
+
+static int run_who_is_on(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f; (void)text;  /* WHO-IS-ON X, WHO-IS-ON , : passed over */
+    return mon_command_who_is_on("", why, why_max);
+}
+
+static int run_logout(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    return mon_command_logout(text, why, why_max);
+}
+
+static int run_enter(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    return mon_command_enter(text, why, why_max);
+}
+
+static int run_clear_password(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    return mon_command_clear_password(text, why, why_max);
+}
+
+/* ---- SET-TERMINAL-TYPE, GET-TERMINAL-TYPE ---- */
+
+/* A decimal number with an optional minus sign. False: ILLEGAL PARAMETER (X, LIST). */
+static bool decimal(const char* s, long* value) {
+    char* end;
+    const bool neg = s[0] == '-';
+    const size_t n = strlen(s + (neg ? 1 : 0));
+    if (n == 0 || n > 9u || strspn(s + (neg ? 1 : 0), "0123456789") != n) return false;
+    *value = strtol(s, &end, 10);
+    return true;
+}
+
+/* The terminal a command names: 0 and *t; 1 refused and printed. Empty: the own terminal. A number
+ * that is not decimal is printed with an empty line on both sides, one of no terminal (0, -1, 5,
+ * 999) with none. The terminals of this SINTRAN are those of the sessions on the list. */
+static int terminal_of(const char* text, MonSession** t) {
+    long n;
+    *t = mon_session();
+    if (text[0] == '\0') return 0;
+    if (!decimal(text, &n)) {
+        (void)refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+        return 1;
+    }
+    if (n == (long)mon_session()->terminal_no) return 0;
+    for (MonSession* o = mon_system()->sessions; o; o = o->next) {
+        if ((long)o->terminal_no == n) {
+            *t = o;
+            return 0;
+        }
+    }
+    mon_command_put_text("ILLEGAL PARAMETER\r\n");
+    return 1;
+}
+
+static int check_terminal(const Fields* f, const char* text, char* why, size_t why_max) {
+    long n;
+    (void)text; (void)why; (void)why_max;
+    /* SET-TERMINAL-TYPE LIST was refused with no question */
+    if (f->n > 0 && f->f[0][0] && !decimal(f->f[0], &n)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    return MON_COMMAND_ASK;
+}
+
+static int run_set_terminal_type(const Fields* f, const char* text, char* why, size_t why_max) {
+    MonSession* t;
+    long type = 0;
+    (void)text;
+    if (terminal_of(field(f, 0), &t) != 0) return MON_COMMAND_DONE;
+    if (field(f, 1)[0] && !decimal(f->f[1], &type)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    if (type < -1 || type > 65536) return no(why, why_max, "a terminal type outside -1 to 65536");
+    if (t != mon_session()) {
+        if (strcmp(mon_session()->user, "SYSTEM") != 0) return refuse_framed(MON_ERR_NOT_AUTHORIZED);
+        return no(why, why_max, "SET-TERMINAL-TYPE of another terminal by SYSTEM");
+    }
+    mon_set_terminal_type(1u, (int32_t)(int16_t)(uint16_t)type); /* 65536 gave 0, 65535 gave -1 */
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+static int run_get_terminal_type(const Fields* f, const char* text, char* why, size_t why_max) {
+    MonSession* t;
+    char line[64];
+    long type;
+    (void)text; (void)why; (void)why_max;
+    if (terminal_of(field(f, 0), &t) != 0) return MON_COMMAND_DONE;
+    type = (int16_t)t->terminals[1].terminal_type;
+    /* "TERMINAL TYPE:      53", "TERMINAL TYPE:  -    1" */
+    snprintf(line, sizeof line, "\r\nTERMINAL TYPE:  %c%5ld\r\n", type < 0 ? '-' : ' ',
+             type < 0 ? -type : type);
+    mon_command_put_text(line);
+    return MON_COMMAND_DONE;
+}
+
+/* ---- LIST-USERS, CREATE-USER, HELP ---- */
+
+/* A user name parameter: the PACK-ONE: before it taken off. 0; 021B for a quote, a bracket or
+ * '_'; 1 for another directory; MON_NAME_NOT_MEASURED with why for another character. */
+enum { USER_OTHER_DIRECTORY = -100, USER_NOT_MEASURED = -101 };
+static int user_param(const char* text, char* name, size_t size, char* why, size_t why_max) {
+    const char* colon = strchr(text, ':');
+    if (strpbrk(text, "\"()_")) return MON_ERR_ILLEGAL_CHARACTER;
+    if (colon) {
+        if ((size_t)(colon - text) != 8u || strncasecmp(text, "PACK-ONE", 8u) != 0)
+            return USER_OTHER_DIRECTORY;
+        text = colon + 1;
+    }
+    for (const char* q = text; *q; q++) {
+        if (!isalnum((unsigned char)*q) && *q != '-') {
+            (void)no(why, why_max, "a character other than A-Z, 0-9 and - in a user name");
+            return USER_NOT_MEASURED;
+        }
+    }
+    upper(text, name, size);
+    return 0;
+}
+
+static int run_list_users(const Fields* f, const char* text, char* why, size_t why_max) {
+    char want[FIELD_MAX], name[64], line[128];
+    const char* out = field(f, 1);
+    unsigned dir, index;
+    int r;
+    (void)text;
+    r = user_param(field(f, 0), want, sizeof want, why, why_max);
+    if (r == USER_NOT_MEASURED) return MON_COMMAND_NOT_SUPPORTED;
+    if (r > 0) return refuse((uint32_t)r);
+    if (out[0]) {                    /* ,, and an empty answer list on the terminal */
+        uint32_t code = 0;
+        const int t = output_is_terminal(out, &code, why, why_max);
+        if (t < 0) return MON_COMMAND_NOT_SUPPORTED;
+        if (t == 0) return refuse(code);
+    }
+    if (r == USER_OTHER_DIRECTORY) return MON_COMMAND_DONE; /* NODIR:LANE2 printed nothing */
+    if (!mon_config_get_user_at(0, name, sizeof name))
+        return no(why, why_max, "the SINTRAN root has no readable " MON_CONFIG_USER_FILE);
+    for (unsigned i = 0; i <= 255u; i++) {   /* in the order of the user file's slots */
+        for (size_t k = 0; mon_config_get_user_at(k, name, sizeof name); k++) {
+            if (!mon_config_get_user_index(name, &dir, &index) || dir != 0u || index != i) continue;
+            upper(name, name, sizeof name);
+            if (want[0] && !mon_command_fits(want, strlen(want), name)) continue;
+            snprintf(line, sizeof line, "USER %u : PACK-ONE:%s\r\n", index, name);
+            mon_command_put_text(line);
+        }
+    }
+    return MON_COMMAND_DONE;
+}
+
+static int run_create_user(const Fields* f, const char* text, char* why, size_t why_max) {
+    char name[FIELD_MAX];
+    int r;
+    (void)text;
+    /* LANE2: refused with a name, and after USER NAME: was asked; parameters after the name
+     * (PACK-ONE, NODIR, X) were passed over */
+    if (strcmp(mon_session()->user, "SYSTEM") != 0) return refuse(MON_ERR_NOT_AUTHORIZED);
+    r = user_param(field(f, 0), name, sizeof name, why, why_max);
+    if (r == USER_NOT_MEASURED) return MON_COMMAND_NOT_SUPPORTED;
+    if (r == USER_OTHER_DIRECTORY)
+        return no(why, why_max, "CREATE-USER with another directory than PACK-ONE");
+    if (r) return refuse((uint32_t)r);
+    if (name[0] == '\0') return no(why, why_max, "CREATE-USER with an empty user name");
+    if (strlen(name) > 16u) return refuse(MON_ERR_TOO_LONG_PARAMETER);
+    r = mon_config_create_user(name, why, why_max);
+    if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+    return r ? refuse((uint32_t)r) : MON_COMMAND_DONE;
+}
+
+static int run_help(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* const* names;
+    const size_t n = mon_command_names(0, &names);
+    char want[FIELD_MAX];
+    const char* out = field(f, 1);
+    (void)text;
+    upper(field(f, 0), want, sizeof want);
+    if (want[0] == '"') want[0] = '\0';      /* HELP "CRE" gave the whole list */
+    if (out[0]) {
+        uint32_t code = 0;
+        const int t = output_is_terminal(out, &code, why, why_max);
+        if (t < 0) return MON_COMMAND_NOT_SUPPORTED;
+        if (t == 0) return refuse_framed(code);
+    }
+    for (size_t i = 0; i < n; i++) {
+        const char mark = mon_command_mark(i);
+        /* printed twice, one line after the other */
+        const int times = strcmp(names[i], "STOP-SYSTEM") == 0 || strcmp(names[i], "RESTART-SYSTEM") == 0 ||
+                          strcmp(names[i], "COLD-START") == 0 ? 2 : 1;
+        if (want[0] && !mon_command_fits(want, strlen(want), names[i])) continue;
+        for (int k = 0; k < times; k++) {
+            mon_command_put_text(mark == 'R' ? "RT:       " : mark == 'S' ? "SYSTEM:   " : "          ");
+            mon_command_put_text(names[i]);
+            mon_command_put_text("\r\n");
+        }
+    }
+    if (want[0] == '\0') mon_command_put_text("          \r\n"); /* the end of the whole list */
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* ---- The list ---- */
+
+#define PROMPT MON_DOOR_PROMPT
+#define PROGRAMS (MON_DOOR_70B_ND500 | MON_DOOR_70B_ND100)
+
+static const Row rows[] = {
+    {"CREATE-FILE", PROMPT | PROGRAMS, mon_command_create_file, run_create_file,
+     {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL},
+    {"DELETE-FILE", PROMPT | PROGRAMS, mon_command_delete_file, run_delete_file,
+     {"FILE NAME: "}, false, false, NULL},
+    {"TERMINAL-MODE", PROMPT | MON_DOOR_70B_ND100 | MON_DOOR_317B, mon_command_terminal_mode,
+     run_terminal_mode, {"CAPITAL LETTERS? ", "DELAY AFTER CR? ", "STOP ON FULL PAGE? "}, false, false,
+     NULL},
+    {"CC", PROMPT | MON_DOOR_70B_ND100, cc_from_program, run_cc, {NULL}, false, false, NULL},
+    {"LIST-FILES", PROMPT, NULL, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL},
+    {"COPY-FILE", PROMPT, NULL, run_copy_file, {"DESTINATION FILE: ", "SOURCE FILE: "}, true, false,
+     NULL},
+    {"RENAME-FILE", PROMPT, NULL, run_rename_file, {"FILE NAME: ", "NEW FILE NAME AND TYPE: "}, true,
+     false, NULL},
+    {"LIST-USERS", PROMPT, NULL, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL},
+    {"CREATE-USER", PROMPT, NULL, run_create_user, {"USER NAME: "}, false, false, NULL},
+    {"SET-TERMINAL-TYPE", PROMPT, NULL, run_set_terminal_type, {"TERMINAL NUMBER: ", "TERMINAL TYPE: "},
+     false, false, check_terminal},
+    {"GET-TERMINAL-TYPE", PROMPT, NULL, run_get_terminal_type, {"TERMINAL NUMBER: "}, false, false, NULL},
+    {"HELP", PROMPT, NULL, run_help, {"COMMAND: ", "OUTPUT FILE: "}, false, false, NULL},
+    {"DATCL", PROMPT, NULL, run_datcl, {NULL}, false, false, NULL},
+    {"WHO-IS-ON", PROMPT, NULL, run_who_is_on, {NULL}, false, false, NULL},
+    {"LOGOUT", PROMPT, NULL, run_logout, {NULL}, false, true, NULL},
+    {"ENTER", PROMPT, NULL, run_enter, {NULL}, false, true, NULL},
+    {"CLEAR-PASSWORD", PROMPT, NULL, run_clear_password, {NULL}, false, true, NULL},
+    {"CHANGE-PASSWORD", PROMPT, NULL, NULL, {NULL}, false, true, NULL},
+};
+#define NROWS (sizeof rows / sizeof rows[0])
+
+const char* mon_command_row_at(size_t index, unsigned* doors) {
+    if (index >= NROWS) return NULL;
+    if (doors) *doors = rows[index].doors;
+    return rows[index].name;
+}
+
+static const Row* row_of(const char* command) {
+    for (size_t i = 0; i < NROWS; i++) {
+        if (strcmp(rows[i].name, command) == 0) return &rows[i];
+    }
+    return NULL;
+}
+
+MonCommandFn mon_command_at_door(const char* command, unsigned door) {
+    const Row* r = row_of(command);
+    return r && (r->doors & door) ? r->program_fn : NULL;
+}
+
+/* A name against the host's own list: index, MON_COMMAND_NO_SUCH or MON_COMMAND_AMBIGUOUS. */
+static int own_find(const char* name, size_t len, const char* const* own, size_t count, size_t* at) {
+    size_t hits = 0;
+    for (size_t i = 0; i < count; i++) {
+        if (strlen(own[i]) == len && strncmp(own[i], name, len) == 0) {
+            *at = i;
+            return 0;
+        }
+        if (mon_command_fits(name, len, own[i])) {
+            if (hits++ == 0) *at = i;
+        }
+    }
+    return hits == 1u ? 0 : hits ? MON_COMMAND_AMBIGUOUS : MON_COMMAND_NO_SUCH;
+}
+
+size_t mon_command_own_clash(const char* const* own, size_t own_count) {
+    for (size_t i = 0; i < own_count; i++) {
+        if (mon_command_find(0, own[i], strlen(own[i]), NULL) != MON_COMMAND_NO_SUCH) return i + 1u;
+    }
+    return 0u;
+}
+
+/* ---- begin, answer ---- */
+
+static int ask(struct MonCommandPending* p, const char* prompt, bool secret, MonCommandStep* step) {
+    snprintf(p->prompt, sizeof p->prompt, "%s", prompt);
+    step->prompt = p->prompt;
+    step->secret = secret;
+    return MON_COMMAND_ASK;
+}
+
+/* Ends the command: the pending record goes. */
+static int end(int r) {
+    mon_command_cancel();
+    return r;
+}
+
+static int prompt_count(const Row* row) {
+    int n = 0;
+    while (n < 3 && row->prompts[n]) n++;
+    return n;
+}
+
+/* A row with parameters cut: asks for the next one, or carries the command out. */
+static int go_on(struct MonCommandPending* p, MonCommandStep* step) {
+    const Row* row = p->row;
+    const int want = prompt_count(row);
+    Fields* f = &p->fields;
+    if (row->before_ask) {
+        const int r = row->before_ask(f, "", step->why, sizeof step->why);
+        if (r != MON_COMMAND_ASK) return end(r);
+    }
+    if (f->n < want) return ask(p, row->prompts[f->n], false, step);
+    return end(row->fn(f, p->params, step->why, sizeof step->why));
+}
+
+/* The cut of a line or an answer into the fields. An answer with nothing in it is one empty
+ * field. */
+static int take(struct MonCommandPending* p, const char* text, bool answer) {
+    Fields* f = &p->fields;
+    const int before = f->n;
+    int n;
+    if (cut(text, f) != 0) return -1;
+    if (answer && f->n == before) {
+        if (f->n >= MAX_FIELDS) return -1;
+        f->f[f->n++][0] = '\0';
+        f->answered |= 1u << before;
+        return 0;
+    }
+    n = f->n;
+    /* "NAME," and "," ask for the parameter after the comma in the file system's commands; in the
+     * others it is there and empty (HELP CRE, / SET-TERMINAL-TYPE ,). "," alone holds two fields:
+     * the empty first one is there. */
+    if (p->row->last_empty_asks && n - before > 1 && f->f[n - 1][0] == '\0') f->n--;
+    for (int i = before; i < f->n; i++) {
+        if (answer) f->answered |= 1u << i;
+    }
+    return 0;
+}
+
+static int change_password(struct MonCommandPending* p, MonCommandStep* step) {
+    const int r = mon_command_change_password(p->params, p->answers[0], p->answers[1], &p->job,
+                                              step->why, sizeof step->why);
+    if (r == MON_COMMAND_ASK) {
+        char prompt[sizeof step->why];
+        snprintf(prompt, sizeof prompt, "%s", step->why);
+        step->why[0] = '\0';
+        if (p->asked >= 2) {
+            (void)no(step->why, sizeof step->why, "the same question twice");
+            return end(MON_COMMAND_NOT_SUPPORTED);
+        }
+        p->asked++;
+        return ask(p, prompt, true, step);
+    }
+    if (r == MON_COMMAND_CHECK) {
+        p->job_open = true;
+        step->job = &p->job;
+        return r;
+    }
+    return end(r);
+}
+
+/* A row that takes the text as it stands. */
+static int whole(struct MonCommandPending* p, MonCommandStep* step) {
+    char prompt[sizeof step->why];
+    const int r = p->row->fn(&p->fields, p->params, step->why, sizeof step->why);
+    if (r != MON_COMMAND_ASK) return end(r);
+    snprintf(prompt, sizeof prompt, "%s", step->why);
+    step->why[0] = '\0';
+    if (p->asked++) {
+        snprintf(step->why, sizeof step->why, "an empty answer to %.40s", prompt);
+        return end(MON_COMMAND_NOT_SUPPORTED);
+    }
+    return ask(p, prompt, false, step);
+}
+
+int mon_command_begin(const char* line, const char* const* own, size_t own_count,
+                      MonCommandStep* step) {
+    const char* p = line ? line : "";
+    const char* verb;
+    char name[64];
+    const char* command = NULL;
+    struct MonCommandPending* pend;
+    size_t len, k;
+    int r;
+
+    memset(step, 0, sizeof *step);
+    mon_command_cancel();
+    while (*p == ' ') p++;
+    verb = p;
+    while (*p && *p != ' ' && *p != ',') p++;
+    len = (size_t)(p - verb);
+    step->params = p;
+    if (len == 0) return *verb ? no(step->why, sizeof step->why, "a line that begins with a comma")
+                               : MON_COMMAND_EMPTY;
+    if (len >= sizeof name) return MON_COMMAND_NO_SUCH; /* longer than any command */
+    for (k = 0; k < len; k++) name[k] = (char)toupper((unsigned char)verb[k]);
+    name[len] = '\0';
+    r = mon_command_find(0, name, len, &command);
+    if (r == MON_COMMAND_AMBIGUOUS) {
+        mon_command_prompt_ambiguous();
+        return MON_COMMAND_DONE;
+    }
+    if (r != 0) {
+        r = own_find(name, len, own, own_count, &step->own_index);
+        return r == 0 ? MON_COMMAND_HOST : r;
+    }
+    step->command = command;
+    const Row* row = row_of(command);
+    if (!row || !(row->doors & MON_DOOR_PROMPT)) return MON_COMMAND_NO_ROW;
+
+    pend = calloc(1, sizeof *pend);
+    if (!pend) return no(step->why, sizeof step->why, "no memory");
+    pend->row = row;
+    mon_session()->pending_command = pend;
+    /* Between the name and the parameters: one comma, or spaces (CREATE-FILE,CFC:DATA,0). Spaces
+     * and then a comma: the first parameter is empty (CREATE-FILE , asked NUMBER OF PAGES:). */
+    if (*p == ',') p++;
+    if (strlen(p) >= sizeof pend->params) {
+        (void)no(step->why, sizeof step->why, "parameters this long");
+        return end(MON_COMMAND_NOT_SUPPORTED);
+    }
+    snprintf(pend->params, sizeof pend->params, "%s", p);
+    if (strcmp(command, "CHANGE-PASSWORD") == 0) {
+        pend->password = true;
+        return change_password(pend, step);
+    }
+    if (row->whole_text) return whole(pend, step);
+    if (take(pend, pend->params, false) != 0) {
+        (void)no(step->why, sizeof step->why, "more or longer parameters than were measured");
+        return end(MON_COMMAND_NOT_SUPPORTED);
+    }
+    return go_on(pend, step);
+}
+
+int mon_command_answer(const char* answer, MonCommandStep* step) {
+    struct MonCommandPending* p = mon_session()->pending_command;
+    memset(step, 0, sizeof *step);
+    if (!p) return no(step->why, sizeof step->why, "no question is open");
+    step->command = p->row->name;
+    if (p->job_open) {
+        p->job_open = false;
+        return end(mon_command_password_done(&p->job, step->why, sizeof step->why));
+    }
+    if (!answer) return end(no(step->why, sizeof step->why, "no answer"));
+    if (p->password) {
+        const int i = strncmp(p->prompt, "OLD", 3) == 0 ? 0 : 1;
+        if (p->answers[i]) {
+            mon_password_wipe(p->answers[i], strlen(p->answers[i]));
+            free(p->answers[i]);
+        }
+        p->answers[i] = strdup(answer);
+        if (!p->answers[i]) return end(no(step->why, sizeof step->why, "no memory"));
+        return change_password(p, step);
+    }
+    if (p->row->whole_text) {
+        if (strlen(answer) >= sizeof p->params) return end(no(step->why, sizeof step->why, "an answer this long"));
+        snprintf(p->params, sizeof p->params, "%s", answer);
+        return whole(p, step);
+    }
+    if (take(p, answer, true) != 0)
+        return end(no(step->why, sizeof step->why, "more or longer parameters than were measured"));
+    return go_on(p, step);
+}

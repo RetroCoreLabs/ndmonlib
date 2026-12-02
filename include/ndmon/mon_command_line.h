@@ -1,0 +1,101 @@
+/*
+ * mon_command_line.h - one command line at the @ prompt, for every shell: the lookup, the cut
+ * into parameters, the questions and the list of commands ndmonlib carries out.
+ *
+ * Measured at the @ prompt of SINTRAN III VSX/500 L on lane 2 (nd-lang
+ * docs/measurements/sintran-command-lines-2026-12-02.md). A form not measured gives
+ * MON_COMMAND_NOT_SUPPORTED with why set and nothing done; the host says so by name.
+ *
+ * Use, on the thread that owns the SINTRAN state, the session served and its console set:
+ *
+ *     r = mon_command_begin(line, own, own_count, &step);
+ *     while (r == MON_COMMAND_ASK || r == MON_COMMAND_CHECK) {
+ *         if (r == MON_COMMAND_CHECK) {                 (a password: slow, any thread)
+ *             mon_command_password_work(step.job);
+ *             r = mon_command_answer(NULL, &step);
+ *         } else {
+ *             print step.prompt; read a line, not echoed when step.secret;
+ *             r = mon_command_answer(the line, &step);  (mon_command_cancel when there is none)
+ *         }
+ *     }
+ *
+ * Nothing waits inside. The question that is open belongs to the session.
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Ronny Hansen
+ */
+#ifndef NDMON_MON_COMMAND_LINE_H
+#define NDMON_MON_COMMAND_LINE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include "mon_command.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Results besides those of mon_command.h. */
+enum {
+    MON_COMMAND_HOST = 4,   /* one of the host's own commands: own_index, params               */
+    MON_COMMAND_NO_ROW = 5, /* a SINTRAN III command the list does not hold: command, params;
+                             * the host carries it out or says by name that it does not        */
+    MON_COMMAND_EMPTY = 6,  /* a line with no name on it: nothing done                         */
+};
+
+/* Where a command line comes from. A form measured at one door is not measured at another. */
+enum {
+    MON_DOOR_PROMPT = 1,    /* the @ prompt                             */
+    MON_DOOR_70B_ND500 = 2, /* MON 70B CallCommand, an ND-500 program   */
+    MON_DOOR_70B_ND100 = 4, /* MON 70B CallCommand, an ND-100 program   */
+    MON_DOOR_317B = 8,      /* MON 317B ExecuteCommand, an ND-500 program */
+};
+
+typedef struct MonCommandStep {
+    const char* command;    /* the full name of the SINTRAN III command found, or NULL */
+    const char* params;     /* HOST, NO_ROW, NO_SUCH: the text after the name, in the line given */
+    size_t own_index;       /* HOST: the index in the host's list */
+    const char* prompt;     /* ASK: the text SINTRAN III prints ("FILE NAME: ") */
+    bool secret;            /* ASK: the answer is not echoed */
+    MonPasswordJob* job;    /* CHECK */
+    char why[300];          /* NOT_SUPPORTED */
+} MonCommandStep;
+
+/* Begins a line; a question left open is dropped. own: the host's own commands (full names in
+ * capitals), looked at only when the name fits no SINTRAN III command, with the same rule. Lower
+ * case is taken as capitals. Returns
+ *   MON_COMMAND_DONE           carried out, or refused and the text printed (AMBIGUOUS COMMAND too)
+ *   MON_COMMAND_ASK            ask step->prompt, then mon_command_answer
+ *   MON_COMMAND_CHECK          mon_command_password_work(step->job), then mon_command_answer(NULL)
+ *   MON_COMMAND_NOT_SUPPORTED  a form not measured: step->why
+ *   MON_COMMAND_HOST, MON_COMMAND_NO_ROW, MON_COMMAND_EMPTY
+ *   MON_COMMAND_NO_SUCH        no command: the first word may be a program (mon_command_program,
+ *                              or the host's own starter)
+ *   MON_COMMAND_AMBIGUOUS      the name fits several of the host's own commands; nothing printed. */
+int mon_command_begin(const char* line, const char* const* own, size_t own_count,
+                      MonCommandStep* step);
+
+/* The answer to the question asked: DONE, ASK, CHECK or NOT_SUPPORTED. An answer is cut like the
+ * line itself, so it may hold more than one parameter ("ABC,TERMINAL" at FILE NAME:). */
+int mon_command_answer(const char* answer, MonCommandStep* step);
+
+/* Drops the question open in the served session, if any, and wipes what was typed. */
+void mon_command_cancel(void);
+
+/* 0, or the index + 1 of the first of the host's own commands that is, or fits, a SINTRAN III
+ * command and so could never be reached. For the host's tests. */
+size_t mon_command_own_clash(const char* const* own, size_t own_count);
+
+/* The commands of the list, for the tests: the name of row `index` and its doors, or NULL. */
+const char* mon_command_row_at(size_t index, unsigned* doors);
+
+/* What carries a command out for a program at one door (MON_DOOR_70B_... or MON_DOOR_317B), given
+ * the text after its name; NULL when the list has none there. */
+typedef int (*MonCommandFn)(const char* params, char* why, size_t why_max);
+MonCommandFn mon_command_at_door(const char* command, unsigned door);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

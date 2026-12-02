@@ -10,6 +10,7 @@
 #define MON_CONFIG_H
 
 #include <stdint.h>
+#include <stdbool.h>
 #include <stddef.h>
 
 /**
@@ -118,6 +119,19 @@ int mon_config_get_object_index(const char* user, const char* name_type,
  * could not be written.
  */
 int mon_config_forget_object_index(const char* user, const char* name_type);
+
+/** A renamed file keeps its object index. Returns as mon_config_forget_object_index. */
+int mon_config_rename_object_index(const char* user, const char* name_type, const char* new_name_type);
+
+/** True when the user's entry says 0 pages reserved. */
+bool mon_config_user_has_no_pages(const char* user);
+
+/**
+ * CREATE-USER: a new entry in USERS.JSON (name in capitals, checked by the caller) with the lowest
+ * free slot, 0 pages, the default access word CREATE-USER gave on lane 2 (public none, friend and own
+ * RWACD), and the host folder. 0; 051B USER ALREADY EXISTS; -1 with why.
+ */
+int mon_config_create_user(const char* name, char* why, size_t why_max);
 
 /**
  * A user's default file access and friends, from the user's object in USERS.JSON, under the

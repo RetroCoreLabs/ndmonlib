@@ -8,6 +8,8 @@
 #include "mon_session.h"
 #include "mon_dump.h"
 #include "ndmon/mon_command.h"
+#include "ndmon/mon_command_line.h"
+#include "mon_command_priv.h"
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_config.h"
@@ -422,6 +424,17 @@ static const char* const sintran_commands[] = {
     "AUTOMATIC-ND5000-ERROR-MESSAGES",
 };
 
+/* Column 2 of metadata/sintran_commands.txt, a letter a command in the same order. */
+static const char command_marks[] =
+    "----------R--S--RRRRRRR-RRRRRRRR-RR--R-R-----RRR--SSS-R--SSSS---"
+    "S-S-S----RR----R----SS-R-SS---S-----SSSSSSS----SS---S-SS--S--SSS"
+    "S---------------------------------------------------------------"
+    "---------S-------------------RSRR-----------SS-------------S";
+
+char mon_command_mark(size_t index) {
+    return index + 1u < sizeof command_marks ? command_marks[index] : '-';
+}
+
 /* The commands an ND-500 program may give with 70B: the list of the manual (ND-860228.2 EN,
  * page 99, CallCommand), in its order, with the names as HELP,,, printed them. The manual
  * writes @LIST-FILE and @LIST-OPEN-FILE; HELP has no such commands, only LIST-FILES and
@@ -452,7 +465,7 @@ size_t mon_command_names(int nd500, const char* const** names) {
 
 /* 1 when the name (len characters) fits the command part by part: no more parts than the
  * command, and each part the start of the command's part at the same place. */
-static int fits(const char* name, size_t len, const char* cmd) {
+int mon_command_fits(const char* name, size_t len, const char* cmd) {
     size_t i = 0;
     while (i < len) {
         /* one part of the name against one part of the command */
@@ -483,7 +496,7 @@ int mon_command_find(int nd500, const char* name, size_t len, const char** comma
         }
     }
     for (k = 0; k < n; k++) {
-        if (fits(name, len, list[k])) {
+        if (mon_command_fits(name, len, list[k])) {
             hits++;
             hit = list[k];
         }
@@ -514,7 +527,7 @@ void mon_set_start_program(MonStartProgramFn fn) {
     g_start_program = fn;
 }
 
-static void put_text(const char* s) {
+void mon_command_put_text(const char* s) {
     ConsoleIO* con = mon_file_table_get_console();
     if (!con || !con->write_char) return;
     for (size_t i = 0; s[i]; i++) console_put(con, (unsigned char)s[i]);
@@ -558,17 +571,8 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
          * TERMINAL-MODE,,N,N,, printed nothing. The same routines as from an ND-500 program. */
         if (allow_commands) {
             int done = MON_COMMAND_NOT_SUPPORTED;
-            if (strcmp(command, "CREATE-FILE") == 0)
-                done = mon_command_create_file(rest, why, sizeof why);
-            else if (strcmp(command, "DELETE-FILE") == 0)
-                done = mon_command_delete_file(rest, why, sizeof why);
-            else if (strcmp(command, "TERMINAL-MODE") == 0)
-                done = mon_command_terminal_mode(rest, why, sizeof why);
-            /* CC, the comment command: CC <Cob-Gen> CC (the text COB-GEN-C00 gives), CC alone
-             * and CC HELLO printed nothing and came back at P+1 with A D T X as loaded
-             * (nd-lang probe MONQW, lane 2). The rest of the line is not looked at. */
-            else if (strcmp(command, "CC") == 0)
-                done = MON_COMMAND_DONE;
+            const MonCommandFn fn = mon_command_at_door(command, MON_DOOR_70B_ND100);
+            if (fn) done = fn(rest, why, sizeof why);
             if (done == MON_COMMAND_DONE) {
                 mon_set_success(ctx);
                 return MON_SUCCESS;
@@ -608,9 +612,9 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
         return MON_SUCCESS;
     }
     if (s == 1) {
-        put_text("\"");
-        put_text(name);
-        put_text("\"\r\nNO SUCH FILE NAME\r\n");
+        mon_command_put_text("\"");
+        mon_command_put_text(name);
+        mon_command_put_text("\"\r\nNO SUCH FILE NAME\r\n");
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
@@ -647,8 +651,10 @@ int mon_command_run(const char* line, char* why, size_t why_max) {
                                      "program may give", (int)(vlen > 40 ? 40 : vlen), verb);
         return r;
     }
-    if (strcmp(command, "CREATE-FILE") == 0) return mon_command_create_file(p, why, why_max);
-    if (strcmp(command, "DELETE-FILE") == 0) return mon_command_delete_file(p, why, why_max);
+    {
+        const MonCommandFn fn = mon_command_at_door(command, MON_DOOR_70B_ND500);
+        if (fn) return fn(p, why, why_max);
+    }
     if (why && why_max) snprintf(why, why_max, "the command %s is not one ndmonlib carries out",
                                  command);
     return MON_COMMAND_NOT_SUPPORTED;
@@ -732,7 +738,10 @@ int mon_command_execute_317(const char* line, char* dom_path, size_t dom_path_ma
         /* TERMINAL-MODE,,N,N,, (the line LED-FORTRAN-A01 gives) printed nothing and came back
          * with the normal return; the caller went on (nd-lang probe G31T, lane 2,
          * docs/measurements/moncall-317b-terminal-mode-2026-12-01.md). */
-        if (strcmp(command, "TERMINAL-MODE") == 0) return mon_command_terminal_mode(p, why, why_max);
+        {
+            const MonCommandFn fn = mon_command_at_door(command, MON_DOOR_317B);
+            if (fn) return fn(p, why, why_max);
+        }
         /* WHO-IS-ON was carried out with its output and the normal return (probe Q31B);
          * ndmonlib carries out no other command through 317B. */
         if (why && why_max) snprintf(why, why_max, "the command %s is not one ndmonlib carries "
@@ -944,11 +953,11 @@ static int split_fields(const char* params, char fields[][96], int max) {
  * NOSUCH:DATA, r2). */
 static void say_named(const char* name, uint32_t code) {
     char text[MON_ERROR_TEXT_MAX];
-    put_text("\r\n\"");
-    put_text(name);
-    put_text("\"\r\n");
-    put_text(mon_error_text(code, text, sizeof text));
-    put_text("\r\n");
+    mon_command_put_text("\r\n\"");
+    mon_command_put_text(name);
+    mon_command_put_text("\"\r\n");
+    mon_command_put_text(mon_error_text(code, text, sizeof text));
+    mon_command_put_text("\r\n");
 }
 
 static int is_name_char(char c) {
@@ -1058,7 +1067,7 @@ int mon_command_list_files(const char* params, char* why, size_t why_max) {
         char line[256];
         snprintf(line, sizeof line, "FILE %u : (PACK-ONE:%s)%s;1\r\n", list[i].object_index, user,
                  list[i].name_type);
-        put_text(line);
+        mon_command_put_text(line);
     }
     free(list);
     return MON_COMMAND_DONE;
@@ -1131,11 +1140,11 @@ int mon_command_program(const char* line, char* path, size_t path_max, const cha
         /* "ONLY" / NO SUCH FILE NAME and "MY" / AMBIGUOUS FILE NAME, CR LF after each and an
          * empty line after, nothing before (r2, r3; RECOVER ONLY the same) */
         char text[MON_ERROR_TEXT_MAX];
-        put_text("\"");
-        put_text(name);
-        put_text("\"\r\n");
-        put_text(mon_error_text((uint32_t)r, text, sizeof text));
-        put_text("\r\n\r\n");
+        mon_command_put_text("\"");
+        mon_command_put_text(name);
+        mon_command_put_text("\"\r\n");
+        mon_command_put_text(mon_error_text((uint32_t)r, text, sizeof text));
+        mon_command_put_text("\r\n\r\n");
         return MON_COMMAND_DONE;
     }
     if (why && why_max) snprintf(why, why_max, "a program name with answer %d (no measured text)", r);
@@ -1145,7 +1154,7 @@ int mon_command_program(const char* line, char* path, size_t path_max, const cha
 void mon_command_prompt_ambiguous(void) {
     /* L and LI at the prompt: CR LF, AMBIGUOUS COMMAND, CR LF, an empty line, then @ (r2, r3).
      * From an ND-100 program's 70B the empty line after was not there (say()). */
-    put_text("\r\nAMBIGUOUS COMMAND\r\n\r\n");
+    mon_command_put_text("\r\nAMBIGUOUS COMMAND\r\n\r\n");
 }
 
 /* ---- The session and the password commands (nd-lang docs/measurements/log-in-out-2026-12-02.md
@@ -1161,14 +1170,14 @@ void mon_command_print_date(void) {
     /* " 08.07.01      5 MAY   1987", " 08.07.01     25 SEPTEMBER   1987" */
     snprintf(line, sizeof line, " %02d.%02d.%02d     %2d %s   %d\r\n", t.tm_hour, t.tm_min, t.tm_sec,
              t.tm_mday, months[t.tm_mon % 12], t.tm_year + 1900);
-    put_text(line);
+    mon_command_put_text(line);
 }
 
 int mon_command_who_is_on(const char* params, char* why, size_t why_max) {
     uint32_t last = 0u;
     if (params && params[strspn(params, " \r\n")] != '\0')
         return not_measured(why, why_max, "WHO-IS-ON with a parameter");
-    put_text("\r\n");
+    mon_command_put_text("\r\n");
     for (;;) {
         const MonSession* next = NULL;
         char line[80];
@@ -1180,7 +1189,7 @@ int mon_command_who_is_on(const char* params, char* why, size_t why_max) {
         last = next->terminal_no;
         snprintf(line, sizeof line, "%s%7u  %s\r\n", next == mon_session() ? "===>" : "    ",
                  (unsigned)next->terminal_no, next->user);
-        put_text(line);
+        mon_command_put_text(line);
     }
 }
 
@@ -1191,7 +1200,7 @@ int mon_command_logout(const char* params, char* why, size_t why_max) {
     mon_session_logout();
     (void)mon_session_set_user(mon_session(), NULL);
     mon_command_print_date();
-    put_text("--EXIT--\r\n");
+    mon_command_put_text("--EXIT--\r\n");
     return MON_COMMAND_DONE;
 }
 
@@ -1199,7 +1208,7 @@ int mon_command_enter(const char* params, char* why, size_t why_max) {
     (void)params;
     (void)why;
     (void)why_max;
-    put_text("\r\n");
+    mon_command_put_text("\r\n");
     return MON_COMMAND_DONE;
 }
 
@@ -1302,6 +1311,14 @@ int mon_command_password_done(MonPasswordJob* job, char* why, size_t why_max) {
     free(v);
     mon_password_wipe(job, sizeof *job);
     return rc;
+}
+
+void mon_command_password_drop(MonPasswordJob* job) {
+    if (job->values) {
+        mon_password_wipe(job->values, sizeof *job->values);
+        free(job->values);
+    }
+    mon_password_wipe(job, sizeof *job);
 }
 
 int mon_command_clear_password(const char* params, char* why, size_t why_max) {

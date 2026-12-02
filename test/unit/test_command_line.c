@@ -1,0 +1,457 @@
+/*
+ * test_command_line.c - a command line at the @ prompt (include/ndmon/mon_command_line.h): the
+ * lookup, the cut, the questions and the commands of the list, against what SINTRAN III VSX/500 L
+ * printed on lane 2 (nd-lang docs/measurements/sintran-command-lines-2026-12-02.md).
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Ronny Hansen
+ */
+#define _XOPEN_SOURCE 700
+#include "ndmon/mon.h"
+#include "ndmon/mon_command_line.h"
+#include "ndmon/mon_clock.h"
+#include "ndmon/mon_config.h"
+#include "ndmon/mon_file_rights.h"
+#include "ndmon/mon_file_table.h"
+#include "ndmon/mon_password.h"
+#include "ndmon/mon_session.h"
+#include "ndmon/mon_xat.h"
+#include "support/mon_command_priv.h"
+
+#include <ftw.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int s_failed = 0;
+static char s_root[64];
+static char s_out[32768];
+static size_t s_n = 0;
+
+static void check(int ok, const char *what)
+{
+    printf("%s: %s\n", ok ? "PASS" : "FAIL", what);
+    if (!ok)
+    {
+        s_failed++;
+    }
+}
+
+static void put(void *context, int ch)
+{
+    (void)context;
+    if (s_n + 1u < sizeof s_out)
+    {
+        s_out[s_n++] = (char)ch;
+        s_out[s_n] = '\0';
+    }
+}
+static ConsoleIO s_io = {.write_char = put};
+
+static const char *const own[] = {"LOGIN", "EXIT", "TYPE"};
+#define OWN (sizeof own / sizeof own[0])
+static MonCommandStep s_step;
+
+/* A line and up to three answers: every prompt as the host prints it, the answer echoed with CR LF.
+ * The result of the last step. */
+static int type(const char *line, const char *a, const char *b, const char *c)
+{
+    const char *const answers[3] = {a, b, c};
+    int i = 0;
+    int r;
+    s_n = 0;
+    s_out[0] = '\0';
+    r = mon_command_begin(line, own, OWN, &s_step);
+    while (r == MON_COMMAND_ASK || r == MON_COMMAND_CHECK)
+    {
+        if (r == MON_COMMAND_CHECK)
+        {
+            mon_command_password_work(s_step.job);
+            r = mon_command_answer(NULL, &s_step);
+            continue;
+        }
+        for (const char *p = s_step.prompt; *p; p++)
+        {
+            put(NULL, *p);
+        }
+        if (i == 3 || answers[i] == NULL)
+        {
+            return r;
+        }
+        for (const char *p = answers[i]; *p && !s_step.secret; p++)
+        {
+            put(NULL, *p);
+        }
+        put(NULL, '\r');
+        put(NULL, '\n');
+        r = mon_command_answer(answers[i++], &s_step);
+    }
+    return r;
+}
+
+static void told(const char *line, const char *a, const char *b, const char *text)
+{
+    const int r = type(line, a, b, NULL);
+    const int ok = r == MON_COMMAND_DONE && strcmp(s_out, text) == 0;
+    if (!ok)
+    {
+        printf("got %d [%s] %s\n", r, s_out, s_step.why);
+    }
+    check(ok, line);
+}
+
+static void asked(const char *line, const char *a, const char *b, const char *text)
+{
+    const int r = type(line, a, b, NULL);
+    const int ok = r == MON_COMMAND_ASK && strcmp(s_out, text) == 0;
+    if (!ok)
+    {
+        printf("got %d [%s] %s\n", r, s_out, s_step.why);
+    }
+    check(ok, line);
+    mon_command_cancel();
+}
+
+static void stops(const char *line, const char *a)
+{
+    const int r = type(line, a, NULL, NULL);
+    if (r != MON_COMMAND_NOT_SUPPORTED)
+    {
+        printf("got %d [%s]\n", r, s_out);
+    }
+    check(r == MON_COMMAND_NOT_SUPPORTED && s_step.why[0] != '\0', line);
+}
+
+static int there(const char *host)
+{
+    char path[256];
+    (void)snprintf(path, sizeof path, "%s/%s", s_root, host);
+    return access(path, F_OK) == 0;
+}
+
+static void file(const char *host)
+{
+    char path[256];
+    FILE *f;
+    (void)snprintf(path, sizeof path, "%s/%s", s_root, host);
+    f = fopen(path, "w");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    (void)fclose(f);
+}
+
+static int rm_entry(const char *p, const struct stat *st, int t, struct FTW *w)
+{
+    (void)st;
+    (void)t;
+    (void)w;
+    return remove(p);
+}
+
+static void setup(void)
+{
+    static const char *const dirs[] = {"SYSTEM", "UTILITY", "LANE2", "ZZ1"};
+    char path[256];
+    FILE *f;
+    (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_cmdline_XXXXXX");
+    if (mkdtemp(s_root) == NULL)
+    {
+        exit(2);
+    }
+    (void)snprintf(path, sizeof path, "%s/USERS.JSON", s_root);
+    f = fopen(path, "w");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    (void)fputs("{\"users\":[{\"name\":\"LANE2\",\"directory_index\":0,\"user_index\":9,"
+                "\"ndfs.pages_reserved\":100,\"ndfs.pages_used\":0},"
+                "{\"name\":\"SYSTEM\",\"directory_index\":0,\"user_index\":0},"
+                "{\"name\":\"FLOPPY-USER\",\"directory_index\":0,\"user_index\":1},"
+                "{\"name\":\"UTILITY\",\"directory_index\":0,\"user_index\":2},"
+                "{\"name\":\"ZZ1\",\"directory_index\":0,\"user_index\":10,"
+                "\"ndfs.pages_reserved\":0,\"ndfs.pages_used\":0}]}", f);
+    (void)fclose(f);
+    for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; i++)
+    {
+        (void)snprintf(path, sizeof path, "%s/%s", s_root, dirs[i]);
+        (void)mkdir(path, 0700);
+    }
+    mon_config_set_sintran_root(s_root);
+    mon_init();
+    mon_file_table_init();
+    mon_clock_set_deterministic(MON_CLOCK_PINNED_EPOCH_DEFAULT);
+    mon_file_table_set_console(&s_io);
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+}
+
+#define NL "\r\n"
+
+static void lookup(void)
+{
+    check(type("", NULL, NULL, NULL) == MON_COMMAND_EMPTY, "an empty line");
+    check(type("  ", NULL, NULL, NULL) == MON_COMMAND_EMPTY, "spaces");
+    check(type("L", NULL, NULL, NULL) == MON_COMMAND_DONE &&
+          strcmp(s_out, NL "AMBIGUOUS COMMAND" NL NL) == 0, "L: AMBIGUOUS COMMAND");
+    check(type("LOGIN X", NULL, NULL, NULL) == MON_COMMAND_HOST && s_step.own_index == 0u &&
+          strcmp(s_step.params, " X") == 0, "LOGIN: the host's own");
+    check(type("ty file", NULL, NULL, NULL) == MON_COMMAND_HOST && s_step.own_index == 2u, "ty: the host's TYPE");
+    check(type("MODE X", NULL, NULL, NULL) == MON_COMMAND_NO_ROW && strcmp(s_step.command, "MODE") == 0 &&
+          strcmp(s_step.params, " X") == 0, "MODE: no row");
+    check(type("MYPROG A,B", NULL, NULL, NULL) == MON_COMMAND_NO_SUCH, "no command");
+    check(type(",X", NULL, NULL, NULL) == MON_COMMAND_NOT_SUPPORTED, "a line that begins with a comma");
+    check(mon_command_own_clash(own, OWN) == 0u, "no own command is a SINTRAN III command");
+    {
+        static const char *const bad[] = {"EXIT", "HELP"};
+        static const char *const part[] = {"STAT"};
+        check(mon_command_own_clash(bad, 2u) == 2u, "HELP clashes");
+        check(mon_command_own_clash(part, 1u) == 1u, "STAT fits a SINTRAN III command");
+    }
+}
+
+static void the_list(void)
+{
+    const char *name;
+    const char *const *all;
+    const size_t n = mon_command_names(0, &all);
+    unsigned doors = 0;
+    for (size_t i = 0; (name = mon_command_row_at(i, &doors)) != NULL; i++)
+    {
+        const char *full = NULL;
+        check(mon_command_find(0, name, strlen(name), &full) == 0 && strcmp(full, name) == 0 && doors != 0u, name);
+    }
+    check(mon_command_at_door("CREATE-FILE", MON_DOOR_70B_ND500) == mon_command_create_file &&
+          mon_command_at_door("TERMINAL-MODE", MON_DOOR_317B) == mon_command_terminal_mode &&
+          mon_command_at_door("TERMINAL-MODE", MON_DOOR_70B_ND500) == NULL &&
+          mon_command_at_door("CC", MON_DOOR_70B_ND100) != NULL &&
+          mon_command_at_door("LIST-FILES", MON_DOOR_70B_ND100) == NULL, "the doors of a program");
+    {
+        FILE *f = fopen(NDMON_SOURCE_DIR "/metadata/sintran_commands.txt", "r");
+        char line[256];
+        size_t k = 0;
+        int same = f != NULL;
+        while (f != NULL && fgets(line, sizeof line, f) != NULL)
+        {
+            char cmd[64], mark[64];
+            if (line[0] == '#' || sscanf(line, "%63s %63s", cmd, mark) != 2)
+            {
+                continue;
+            }
+            same = same && k < n && mon_command_mark(k) == mark[0];
+            k++;
+        }
+        if (f != NULL)
+        {
+            (void)fclose(f);
+        }
+        check(same && k == n, "the mark of every command is the data file's");
+    }
+}
+
+static void create_delete(void)
+{
+    asked("CREATE-FILE", NULL, NULL, "FILE NAME: ");
+    asked("CREATE-FILE", "CFA:DATA", NULL, "FILE NAME: CFA:DATA" NL "NUMBER OF PAGES: ");
+    told("CREATE-FILE", "CFA:DATA", "", "FILE NAME: CFA:DATA" NL "NUMBER OF PAGES: " NL);
+    check(there("LANE2/CFA.DATA"), "CFA:DATA made");
+    told("CREATE-FILE CFA:DATA,0", NULL, NULL, NL "FILE ALREADY EXISTS" NL);
+    told("CREATE-FILE,CFC:DATA,0", NULL, NULL, "");
+    told("create-file cfb:data 0", NULL, NULL, "");
+    check(there("LANE2/CFB.DATA") && there("LANE2/CFC.DATA"), "lower case, a space");
+    told("CREATE-FILE CQ5 ,0", NULL, NULL, "");
+    told("CREATE-FILE CQ6:DATA, 0", NULL, NULL, "");
+    told("CREATE-FILE CQ7:,0", NULL, NULL, "");
+    told("CREATE-FILE CQ8:DATA;0,0", NULL, NULL, "");
+    check(there("LANE2/CQ5.DATA") && there("LANE2/CQ6.DATA") && there("LANE2/CQ7.DATA") && there("LANE2/CQ8.DATA"),
+          "CQ5 to CQ8");
+    told("CREATE-FILE", "CQ1:DATA,0", NULL, "FILE NAME: CQ1:DATA,0" NL);
+    asked("CREATE-FILE CQ2,", NULL, NULL, "NUMBER OF PAGES: ");
+    asked("CREATE-FILE ,", NULL, NULL, "NUMBER OF PAGES: ");
+    told("CREATE-FILE CQ3:DATA", "0,5", NULL, "NUMBER OF PAGES: 0,5" NL);
+    told("CREATE-FILE C_F:DATA,0", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("CREATE-FILE \"CFQ\",0", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("CREATE-FILE C_F:DATA,X", NULL, NULL, NL "NOT DECIMAL NUMBER" NL);
+    told("CREATE-FILE A2345678901234567,0", NULL, NULL, NL "TOO LONG PARAMETER" NL);
+    told("CREATE-FILE AB:TYPES,0", NULL, NULL, NL "TOO LONG PARAMETER" NL);
+    told("CREATE-FILE (NOUSER)AB:DATA,0", NULL, NULL, NL "NO SUCH USER NAME IN MAIN DIRECTORY" NL);
+    told("CREATE-FILE (SYSTEM)AB:DATA,0", NULL, NULL, NL "NOT DIRECTORY ACCESS" NL);
+    told("CREATE-FILE (ZZ1)AB:DATA,0", NULL, NULL, NL "NO SPACE IN DEFAULT DIRECTORIES" NL);
+    told("CREATE-FILE (LANE2)CQ9:DATA,2", NULL, NULL, "");
+    told("CREATE-FILE AB:DATA,99999", NULL, NULL, NL "NO MORE PAGES AVAILABLE FOR THIS USER" NL);
+    stops("CREATE-FILE CFE:DATA;2,0", NULL);
+    stops("CREATE-FILE", ",0");
+    told("DELETE-FILE", "", NULL, "FILE NAME: " NL NL "NO SUCH FILE NAME" NL);
+    told("DELETE-FILE ,", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    told("DELETE-FILE CQ9:DATA,EXTRA,MORE", NULL, NULL, "");
+    check(!there("LANE2/CQ9.DATA"), "CQ9:DATA deleted");
+    told("DELETE-FILE \"CFA:DATA\"", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("DELETE-FILE (SYSTEM)X:DATA", NULL, NULL, NL "NOT DIRECTORY ACCESS" NL);
+    told("DELETE-FILE CQ", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+}
+
+static void rename_file(void)
+{
+    unsigned before = 99, after = 98;
+    char path[256], why[200];
+    file("LANE2/ABCDEF.DATA");
+    file("LANE2/ONE.SYMB");
+    (void)snprintf(path, sizeof path, "%s/LANE2/ABCDEF.DATA", s_root);
+    check(mon_xat_set_bool(path, MON_XAT_PARITY_KEY, 1, why, sizeof why) == 0, "a side file");
+    check(mon_config_get_object_index("LANE2", "ABCDEF:DATA", NULL, NULL, &before), "an index");
+    asked("RENAME-FILE", "AB", NULL, "FILE NAME: AB" NL "NEW FILE NAME AND TYPE: ");
+    asked("RENAME-FILE AB,", NULL, NULL, "NEW FILE NAME AND TYPE: ");
+    told("RENAME-FILE ABCDEF:DATA", "", NULL, "NEW FILE NAME AND TYPE: " NL);
+    told("RENAME-FILE AB,XX:DATA", NULL, NULL, "");
+    check(!there("LANE2/ABCDEF.DATA") && there("LANE2/XX.DATA") && there("LANE2/XX.DATA.xat") &&
+          !there("LANE2/ABCDEF.DATA.xat"), "the file and its side file have the new name");
+    check(mon_config_get_object_index("LANE2", "XX:DATA", NULL, NULL, &after) && after == before, "the index is kept");
+    told("RENAME-FILE XX:DATA,XX:DATA", NULL, NULL, NL "FILE ALREADY EXISTS" NL);
+    told("RENAME-FILE XX:DATA,CFA:DATA", NULL, NULL, NL "FILE ALREADY EXISTS" NL);
+    told("RENAME-FILE XX:DATA,(LANE2)YY:DATA", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("RENAME-FILE XX:DATA,\"YY\"", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("RENAME-FILE XX:DATA,Y_Y", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("RENAME-FILE XX:DATA,YY:DATA;1", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("RENAME-FILE XX:DATA,A2345678901234567", NULL, NULL, NL "TOO LONG PARAMETER" NL);
+    told("RENAME-FILE (SYSTEM)XX:DATA,YY:DATA", NULL, NULL, NL "NOT DIRECTORY ACCESS" NL);
+    told("RENAME-FILE NOSUCH:DATA,YY:DATA", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    told("RENAME-FILE ,YY:DATA", NULL, NULL, NL "AMBIGUOUS FILE NAME" NL);
+    told("RENAME-FILE XX:DATA;1,YY:DATA", NULL, NULL, "");
+    told("RENAME-FILE (LANE2)YY:DATA,ZZ,THIRD", NULL, NULL, "");
+    check(there("LANE2/ZZ.DATA"), "ZZ:DATA");
+    told("RENAME-FILE ZZ:DATA,:SYMB", NULL, NULL, "");
+    check(there("LANE2/ZZ.SYMB") && !there("LANE2/ZZ.DATA"), "ZZ:SYMB");
+    stops("RENAME-FILE ONE:SYMB,TWO", NULL);
+}
+
+static void users(void)
+{
+    asked("LIST-USERS", NULL, NULL, "USER NAME: ");
+    asked("LIST-USERS U,", NULL, NULL, "OUTPUT FILE: ");
+    told("LIST-USERS ,TERMINAL", NULL, NULL,
+         "USER 0 : PACK-ONE:SYSTEM" NL "USER 1 : PACK-ONE:FLOPPY-USER" NL "USER 2 : PACK-ONE:UTILITY" NL
+         "USER 9 : PACK-ONE:LANE2" NL "USER 10 : PACK-ONE:ZZ1" NL);
+    told("LIST-USERS F-U,TERMINAL", NULL, NULL, "USER 1 : PACK-ONE:FLOPPY-USER" NL);
+    told("LIST-USERS", "LANE2,TERMINAL", NULL, "USER NAME: LANE2,TERMINAL" NL "USER 9 : PACK-ONE:LANE2" NL);
+    told("LIST-USERS PACK-ONE:UTIL", "", NULL, "OUTPUT FILE: " NL "USER 2 : PACK-ONE:UTILITY" NL);
+    told("LIST-USERS NODIR:LANE2,TERMINAL", NULL, NULL, "");
+    told("LIST-USERS (LANE2),TERMINAL", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("LIST-USERS U,NOSUCH", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    told("CREATE-USER ZZ2", NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
+    told("CREATE-USER", "ZZ2", NULL, "USER NAME: ZZ2" NL NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    told("CREATE-USER zz2,PACK-ONE,X", NULL, NULL, "");
+    {
+        unsigned dir = 9, index = 99, word = 0;
+        check(mon_config_get_user_index("ZZ2", &dir, &index) && dir == 0u && index == 3u, "the lowest free slot");
+        check(mon_config_get_default_file_access("ZZ2", &word) == 1 && word == MON_RIGHTS_WORD(0u, 037u, 037u),
+              "public none, friend and own RWACD");
+        check(mon_config_user_has_no_pages("ZZ2") && there("ZZ2"), "0 pages, the host folder");
+    }
+    told("CREATE-USER ZZ2", NULL, NULL, NL "USER ALREADY EXISTS" NL);
+    told("CREATE-USER Z_7", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("CREATE-USER A2345678901234567890", NULL, NULL, NL "TOO LONG PARAMETER" NL);
+    told("CREATE-USER PACK-ONE:ZZ3", NULL, NULL, "");
+    stops("CREATE-USER", "");
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+}
+
+static void terminal(void)
+{
+    asked("SET-TERMINAL-TYPE", NULL, NULL, "TERMINAL NUMBER: ");
+    asked("SET-TERMINAL-TYPE", "", NULL, "TERMINAL NUMBER: " NL "TERMINAL TYPE: ");
+    told("SET-TERMINAL-TYPE ,53", NULL, NULL, NL);
+    told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:      53" NL);
+    told("GET-TERMINAL-TYPE", "", NULL, "TERMINAL NUMBER: " NL NL "TERMINAL TYPE:      53" NL);
+    told("SET-TERMINAL-TYPE ,65535", NULL, NULL, NL);
+    told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:  -    1" NL);
+    told("SET-TERMINAL-TYPE ,65536", NULL, NULL, NL);
+    told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:       0" NL);
+    told("SET-TERMINAL-TYPE LIST", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    told("SET-TERMINAL-TYPE 999,53", NULL, NULL, "ILLEGAL PARAMETER" NL);
+    told("GET-TERMINAL-TYPE -1", NULL, NULL, "ILLEGAL PARAMETER" NL);
+    asked("TERMINAL-MODE", "N", NULL, "CAPITAL LETTERS? N" NL "DELAY AFTER CR? ");
+    told("TERMINAL-MODE N,N,N", NULL, NULL, NL);
+    told("CC ANY TEXT", NULL, NULL, NL);
+    told("DATCL X", NULL, NULL, " 12.00.00      1 JANUARY   1990" NL);
+    told("WHO-IS-ON X", NULL, NULL, NL "===>      1  LANE2" NL);
+}
+
+static void help(void)
+{
+    asked("HELP", NULL, NULL, "COMMAND: ");
+    asked("HELP CRE", NULL, NULL, "OUTPUT FILE: ");
+    told("HELP CREATE-F,", NULL, NULL, "          CREATE-FRIEND" NL "          CREATE-FILE" NL NL);
+    told("HELP STOP-SYS,TERMINAL", NULL, NULL, "SYSTEM:   STOP-SYSTEM" NL "SYSTEM:   STOP-SYSTEM" NL NL);
+    told("HELP NOSUCH,TERMINAL", NULL, NULL, NL);
+    told("HELP CRE,NOSUCH", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
+    {
+        const size_t len = (type("HELP ,", NULL, NULL, NULL) == MON_COMMAND_DONE) ? s_n : 0u;
+        static const char tail[] = "AUTOMATIC-ND5000-ERROR-MESSAGES" NL "          " NL NL;
+        size_t lines = 0;
+        for (size_t i = 0; i < len; i++)
+        {
+            lines += s_out[i] == '\n';
+        }
+        check(lines == 257u && len > sizeof tail && strcmp(s_out + len - (sizeof tail - 1u), tail) == 0,
+              "HELP , : 255 lines, the line of spaces, the empty line");
+    }
+}
+
+static void listing(void)
+{
+    file("UTILITY/BACKUP.PROG");
+    asked("LIST-FILES", NULL, NULL, "FILE NAME: ");
+    asked("LIST-FILES ZZ,", NULL, NULL, "OUTPUT FILE: ");
+    told("LIST-FILES ,,", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    check(type("list-files zz,terminal", NULL, NULL, NULL) == MON_COMMAND_DONE &&
+          strstr(s_out, "(PACK-ONE:LANE2)ZZ:SYMB;1" NL) != NULL, "list-files zz,terminal");
+    told("LIST-FILES ZZ,NOSUCH", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    stops("LIST-FILES ZZ,\"OUT:SYMB\"", NULL);
+    asked("COPY-FILE", "\"NEW\"", NULL, "DESTINATION FILE: \"NEW\"" NL "SOURCE FILE: ");
+    told("COPY-FILE \"NEW:SYMB\",ZZ:SYMB", NULL, NULL, "");
+    check(there("LANE2/NEW.SYMB"), "copied");
+}
+
+static void sessions(void)
+{
+    MonSession s;
+    asked("CHANGE-PASSWORD", NULL, NULL, "OLD PASSWORD: ");
+    told("CHANGE-PASSWORD", "WRONG", "X", "OLD PASSWORD: " NL "NEW PASSWORD: " NL NL "WRONG PASSWORD" NL);
+    told("CLEAR-PASSWORD LANE2", NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
+    told("ENTER LANE2", NULL, NULL, NL);
+    /* a question open when the session ends goes with it (the sanitizer sees a leak) */
+    mon_session_init(&s);
+    s.console = &s_io;
+    {
+        MonSession *before = mon_session_serve(&s);
+        check(type("CREATE-FILE", NULL, NULL, NULL) == MON_COMMAND_ASK && s.pending_command != NULL, "a question open");
+        (void)mon_session_serve(before);
+    }
+    mon_session_end(&s);
+    check(s.pending_command == NULL, "mon_session_end drops the question");
+    check(mon_command_answer("X", &s_step) == MON_COMMAND_NOT_SUPPORTED, "an answer with no question open");
+    told("LOGOUT", NULL, NULL, " 12.00.00      1 JANUARY   1990" NL "--EXIT--" NL);
+    check(!mon_system()->console.logged_in, "logged out");
+}
+
+int main(void)
+{
+    setup();
+    lookup();
+    the_list();
+    create_delete();
+    rename_file();
+    users();
+    terminal();
+    help();
+    listing();
+    sessions();
+    mon_file_table_set_console(NULL);
+    (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
+    printf("command_line: %d failed\n", s_failed);
+    return s_failed == 0 ? 0 : 1;
+}

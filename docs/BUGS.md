@@ -12,7 +12,29 @@ A host file that is a FIFO, a socket or a device was opened with `fopen`, which 
 (sintranx BUGS S23). `mon_host_open` (`mon_path.h`) refuses anything but a plain file or a directory and never waits; every open of
 the file layer goes through it. 50B stops by name; elsewhere it is a file that cannot be opened, and a side
 file or USERS.JSON that is a FIFO is refused, not taken as missing. Test `sessions` (before: killed by its alarm in the first
-open). The loaders of nd500x and nd100x (:DOM, :PROG, :BPUN) open files of their own and are not covered.
+open). The :DOM loader of nd500x uses it since 2026-12-02 (its
+test `old_domain`); the loaders of nd100x (:PROG, :BPUN) open files of their own and are not covered.
+
+## M57 - The command list at the @ prompt: what is not built or not measured (open)
+
+Built 2026-12-02 (`mon_command_line.h`, `src/support/mon_command_line.c`, test `command_line`; new code, so its test has no
+run before it): one list of commands with the doors each may come through (the @ prompt, 70B from an ND-500 or an
+ND-100 program, 317B), the cut into parameters, SINTRAN III's questions, and CREATE-FILE, DELETE-FILE, RENAME-FILE,
+LIST-FILES, COPY-FILE, TERMINAL-MODE, CC, LIST-USERS, CREATE-USER, SET- and GET-TERMINAL-TYPE, HELP, DATCL, WHO-IS-ON, LOGOUT,
+ENTER, CLEAR-PASSWORD and CHANGE-PASSWORD at the prompt. Measured on lane 2: nd-lang
+`docs/measurements/sintran-command-lines-2026-12-02.md`. The three doors of a program answer as before.
+
+Stops by name:
+- CREATE-FILE: an empty file name; a version above 1 (SINTRAN III made ;2 and ;1; the host keeps one); more pages than the disk
+  has room for.
+- RENAME-FILE: a new name with no type for an old file that is not :DATA; an empty old name with not several :DATA files;
+  a side file of the new name left alone. Inference: 105B for a file any session has open (M55).
+- An OUTPUT FILE that is there or is made new (`"OUT2:SYMB"` makes the file, with even parity; LIST-FILES, LIST-USERS, HELP).
+- CREATE-USER: an empty name (SINTRAN III made a user with no name), another directory, no free slot. SET-TERMINAL-TYPE by SYSTEM
+  of another terminal, a type outside -1 to 65536.
+- A line that begins with a comma; more than 8 parameters, one longer than 95 characters.
+- COPY-FILE with a third parameter; TERMINAL-MODE as in `mon_command_terminal_mode`.
+- MODE, RECOVER, TIME-USED and the other commands are not in the list (MON_COMMAND_NO_ROW).
 
 ## M55 - Sessions, log-in and user calls: what is not built or not measured (open)
 
@@ -939,12 +961,7 @@ measured and stop by name (MON_COMMAND_NOT_SUPPORTED with the reason), never a g
 - A program name: a :BPUN found without its type (ZZ with ZZ:PROG ran the :PROG; a :BPUN alone
   was not tried), a name that fits a :PROG of the own user and one of SYSTEM, a shortened name
   that fits several files of SYSTEM or of a named user, a named user that is not there, a version.
-- Not built at all: WHO-IS-ON (measured: an empty line, then one line a logged-in terminal,
-  `===>` before the own one, the terminal number right-aligned in 11 columns, two spaces, the
-  user: `===>      1  LANE2`, `        670  SYSTEM`; MonSystem holds only the console session, so
-  there is no list of the other terminals to print, and the radix of the terminal number was not
-  seen below 8), ENTER (ENTER and ENTER LANE2 printed only an empty line; what they do was not
-  found), LOGOUT (the shells have their own).
+- WHO-IS-ON, ENTER and LOGOUT are built since 2026-12-02 (M55); the cut and the questions too (M57).
 
 ## M50 - COPY-FILE onto an empty file made by a program stopped by name (fixed 2026-12-02)
 

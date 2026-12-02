@@ -48,6 +48,14 @@ add_executable(test_command_files
 target_link_libraries(test_command_files PRIVATE mon)
 add_test(NAME command_files COMMAND test_command_files)
 
+# A command line at the @ prompt: the list of commands, the cut, the questions (mon_command_line.h)
+add_executable(test_command_line
+    unit/test_command_line.c
+)
+target_link_libraries(test_command_line PRIVATE mon)
+target_compile_definitions(test_command_line PRIVATE NDMON_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_test(NAME command_line COMMAND test_command_line)
+
 # The date rule: host to SINTRAN III and back
 add_executable(test_dates
     unit/test_dates.c

@@ -215,6 +215,15 @@ int mon_resolve_abbrev(const char* host_path, char* resolved, size_t resolved_si
 #define MON_FILE_DELETE_STOP (-1)
 int mon_file_delete(const char* spec, char* why, size_t why_max);
 
+/* RENAME-FILE. spec: the file as mon_file_delete takes it, with type :DATA when none is given, empty
+ * for an empty parameter. new_name and new_type (in capitals, checked by the caller): an empty name
+ * keeps the old one, an empty type is :DATA (only for an old :DATA), both empty change nothing. The
+ * side file and the object index go with the file. Returns as mon_file_delete, and 076B the new name
+ * is there (or the same), 105B the file is open (nd-lang docs/measurements/
+ * sintran-command-lines-2026-12-02.md). */
+int mon_file_rename(const char* spec, const char* new_name, const char* new_type, char* why,
+                    size_t why_max);
+
 /* The directory, user and object index of an open file (217B GetAllFileIndexes).
  * The user is the folder the file lies in (mon_path_owner); its directory and user index
  * and the file's object index come from USERS.JSON (mon_config_get_object_index, which
