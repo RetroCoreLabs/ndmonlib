@@ -139,6 +139,11 @@ MonResult mon_511B_DVIO(MonContext* ctx) {
      * printed, the count and the buffer as they were (11B, 777B, 44B, 47B, 1040B, 100B at the console and at 47B; nd-lang
      * probe GTNV, a direct call, which does not see the K flag: that it is the error return is read from W1; the other
      * file numbers: inference). The own number is the own terminal. */
+    if (mon_is_other_terminal(device_no) && mon_device_holder(device_no, IO_FLAG_OUTPUT) == mon_session()) {
+        /* probe GTOT: the text came out there and the program then waited for input from it */
+        mon_request_halt(ctx, "DVIO (511B) of another terminal whose output part is reserved: the read is not measured");
+        return MON_ERROR;
+    }
     if (mon_is_other_terminal(device_no) || (device_no != 0u && mon_is_no_device(device_no)) ||
         is_mass_storage_file(device_no)) {
         mon_set_error(ctx, MON_ERR_ND500_ILLEGAL_MON_CALL);   /* 1013B */

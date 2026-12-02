@@ -8,6 +8,7 @@
 
 #include "mon_terminal_state.h"
 #include "mon_session.h"
+#include "mon_errors.h"
 #include "mon.h"
 #include "mon_file_table.h"
 #include "mon_dump.h"
@@ -522,6 +523,7 @@ bool mon_terminal_peek_break(MonTermFlags* flags, uint32_t device_no, uint8_t ch
 
 MonTermChar mon_terminal_peek_char(MonTermFlags* flags, uint32_t device_no, uint8_t ch) {
     TerminalState* state = (device_no < MAX_TERMINAL_DEVICES) ? &mon_session()->terminals[device_no] : NULL;
+    if (device_no == 1u) ch = mon_terminal_in_byte(mon_session(), ch);   /* capitals come before TECHO and TBREAK */
     /* Before any SetBreak every character breaks (mon_is_break_char, probe MC26). */
     const int32_t bs = (state && state->initialized) ? state->break_strategy : BREAK_STRAT_ALL;
     const int32_t es = (state && state->initialized) ? state->echo_strategy : ECHO_STRAT_ALL;
@@ -701,6 +703,88 @@ void mon_terminal_put_byte(uint32_t device_no, uint8_t byte) {
     }
 }
 
+static MonTerminalOutputFn g_terminal_output = NULL;
+static void* g_terminal_output_host = NULL;
+
+void mon_set_terminal_output(MonTerminalOutputFn fn, void* host) {
+    g_terminal_output = fn;
+    g_terminal_output_host = host;
+}
+
+/* The place of a terminal in the system's list, or -1. */
+static int terminal_place(uint32_t device_no) {
+    const MonSystem* sys = mon_system();
+    for (size_t i = 0; i < sys->terminal_count; i++) {
+        if (sys->terminals[i] == device_no) return (int)i;
+    }
+    return -1;
+}
+
+static MonSession* listed_at(uint32_t device_no) {
+    for (MonSession* o = mon_system()->sessions; o; o = o->next) {
+        if (o->terminal_no == device_no) return o;
+    }
+    return NULL;
+}
+
+MonOutResult mon_terminal_put_other(MonContext* ctx, uint32_t device_no, const uint8_t* bytes, size_t count) {
+    const bool error_device = device_no == 2u && mon_session()->terminal_no > 1u;
+    uint32_t no = device_no;
+    uint8_t out[256];
+    MonSession* to;
+    MonTerminalOutputFn fn;
+    void* host;
+    if (error_device) {
+        no = 1u;
+    } else if (!mon_is_other_terminal(device_no)) {
+        return MON_OUT_NOT_OTHER;
+    } else if (mon_device_holder(device_no, IO_FLAG_OUTPUT) != mon_session()) {
+        return MON_OUT_REFUSED;
+    }
+    to = listed_at(no);
+    fn = to && to->hooks.terminal_output ? to->hooks.terminal_output : g_terminal_output;
+    host = to && to->hooks.terminal_output ? to->hooks.host : g_terminal_output_host;
+    if (!fn) {
+        mon_request_halt(ctx, "output to another terminal: the host has no way to its window");
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);
+        return MON_OUT_STOPPED;
+    }
+    while (count > 0u) {
+        const size_t n = count < sizeof out ? count : sizeof out;
+        for (size_t i = 0; i < n; i++) {
+            /* bit 7 as the receiving terminal's own programs send it (inference: the parity is its
+             * driver's; no 8-bit receiver was measured) */
+            out[i] = to && to->terminals[1].eight_bit_io ? bytes[i] : (uint8_t)(bytes[i] & 0x7Fu);
+            if (to) to->console_out[to->console_out_count++ % MON_CONSOLE_RING] = out[i];
+        }
+        fn(host, (uint16_t)no, out, n);
+        bytes += n;
+        count -= n;
+    }
+    return MON_OUT_DONE;
+}
+
+void mon_terminal_mode_of(uint32_t device_no, int32_t mode) {
+    const uint32_t no = device_no == 1u ? mon_session()->terminal_no : device_no;
+    MonSession* to = device_no == 1u ? mon_session() : listed_at(no);
+    const int at = terminal_place(no);
+    if (to) {
+        to->terminals[1].initialized = true;
+        to->terminals[1].terminal_mode = mode;
+    }
+    if (at >= 0 && (!to || to->listed)) mon_system()->terminal_mode[at] = mode;
+}
+
+uint8_t mon_terminal_in_byte(const MonSession* s, uint8_t byte) {
+    const MonSession* of = s ? s : &mon_system()->console;
+    const TerminalState* t = &of->terminals[1];
+    const uint8_t c = byte & 0x7Fu;
+    const uint8_t escape = t->escape_set ? (uint8_t)(t->escape_char & 0x7Fu) : 033u;
+    if ((t->terminal_mode & 1) == 0 || c <= 0140u || c >= 0176u || c == escape) return byte;
+    byte &= (uint8_t)~040u;
+    return of->console && of->console->even_parity ? (uint8_t)mon_even_parity(byte) : byte;
+}
+
 /* ============================================================
  * SINTRAN terminal type (16B MGTTY reads, 17B MSTTY / 336B 101B write)
  *
@@ -731,9 +815,8 @@ int32_t mon_get_terminal_type(uint32_t device_no) {
     return mon_session()->terminals[device_no].terminal_type;
 }
 
-/* TERMO (52B) terminal mode bits. Stored for round-trip only - the emulated
- * console does not implement page-stop, uppercase conversion, CR delay or
- * auto-logout. */
+/* TERMO (52B) terminal mode bits: the capital letters are in force (mon_terminal_in_byte); page stop,
+ * CR delay and auto-logout are kept only. */
 void mon_set_terminal_mode(uint32_t device_no, int32_t mode) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return;

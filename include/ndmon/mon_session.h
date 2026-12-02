@@ -175,6 +175,9 @@ typedef struct MonSessionHooks {
     int (*call_command)(void* host, void* cpu, void* machine, const char* command, char* why,
                         size_t why_max);
     int (*start_program)(void* host, const char* name, const char* args);
+    /* Bytes for THIS session's terminal from a program of another session (mon.h,
+     * mon_set_terminal_output): called with the writer's session served; must not wait. */
+    void (*terminal_output)(void* host, uint16_t terminal_no, const uint8_t* bytes, size_t count);
 } MonSessionHooks;
 
 /* One line of the record of 70B and 317B commands (mon_command_summary). */
@@ -352,6 +355,9 @@ typedef struct MonSystem {
      * (mon_system_set_terminals) */
     uint16_t terminals[MON_TERMINALS_MAX];
     size_t   terminal_count;
+    /* 52B: the mode of each terminal of the list, by its place there. SINTRAN III keeps it with the
+     * terminal: a mode set while nobody was logged in was there after the log-in (nd-lang probe GTOT). */
+    int32_t  terminal_mode[MON_TERMINALS_MAX];
 
     /* What the line after the version line says at a log-in (mon_login.h); empty: no such line. The
      * lane-2 pack has "--- RETROCORE EMULATED L ---": it is the system's own text. */

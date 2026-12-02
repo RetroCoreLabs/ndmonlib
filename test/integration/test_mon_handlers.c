@@ -5801,6 +5801,199 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     s39->user[0] = '\0';
 }
 
+/* Output to another terminal: nd-lang probes GTOT (ND-500), MONOT (ND-100) and GTCL on lane 2, by LANE2 and by SYSTEM. */
+static char ot_text[64];
+static size_t ot_len;
+static uint16_t ot_no;
+static int ot_calls[2];
+static void ot_put(int* calls, uint16_t no, const uint8_t* bytes, size_t n) {
+    (*calls)++;
+    ot_no = no;
+    for (size_t i = 0; i < n && ot_len + 1u < sizeof ot_text; i++) ot_text[ot_len++] = (char)bytes[i];
+    ot_text[ot_len] = '\0';
+}
+static void ot_system(void* host, uint16_t no, const uint8_t* bytes, size_t n) { ot_put(host, no, bytes, n); }
+static bool ot_got(uint16_t no, const char* want) {
+    const bool ok = ot_no == no && strcmp(ot_text, want) == 0 && ot_len == strlen(want) && out_len == 0u;
+    if (!ok) printf("  terminal %o [%s], own [%s]\n", ot_no, ot_text, out_len ? out_text : "");
+    ot_len = 0;
+    ot_text[0] = '\0';
+    ot_no = 0;
+    return ok;
+}
+static const char* ot_keys;
+static int ot_read(void* c) { (void)c; return *ot_keys ? (uint8_t)*ot_keys++ : -1; }
+static bool ot_available(void* c) { (void)c; return *ot_keys != '\0'; }
+static ConsoleIO ot_keyboard = { .read_char = ot_read, .write_char = capture_char, .char_available = ot_available };
+
+static void test_output_to_other_terminals(void) {
+    static MonSession s39, s48, s49;
+    static const uint32_t text_calls[] = { 0162u, 0504u, 022u, 024u };
+    MonSession* before = mon_session();
+    ConsoleIO* console_before = mon_system()->console.console;
+    MonContext ctx;
+    MonNd100 c;
+    MonResult r;
+    printf("== output to another terminal ==\n");
+    mon_session_init(&s39);
+    mon_session_init(&s48);
+    s39.console = &mt_io;
+    s48.console = &mt_io;
+    check(mon_session_add(&s39, 39) == 39 && mon_session_add(&s48, 48) == 48, "terminals 47B and 60B");
+    (void)mon_session_serve(&s39);
+
+    mon_set_terminal_output(NULL, NULL);
+    out_len = 0;
+    (void)mt_call(&ctx, 2, 2, 2, '*');
+    check(ctx.halt_requested && out_len == 0u, "a host with no way to the window: stops by name");
+    mon_set_terminal_output(ot_system, &ot_calls[0]);
+
+    /* the error device (2) at 47B */
+    out_len = 0;
+    r = mt_call(&ctx, 2, 2, 2, '*' | 0200);
+    check(mt_ok(&ctx, r) && ot_got(1, "*"), "2B of 2 at 47B: at the console, no parity bit");
+    for (size_t i = 0; i < 4; i++) {
+        r = mt_text(&ctx, text_calls[i], 2);
+        if (i < 2) check(mt_ok(&ctx, r) && ot_got(1, "TNTNTNTN"), "162B, 504B of 2 at 47B: at the console");
+        else check(mt_err(&ctx, r, 5) && ot_got(0, ""), "22B, 24B of 2 at 47B: 5");
+    }
+    out_len = 0;
+    (void)mt_100(&ctx, &c, 2, 2, '*');
+    check(!ctx.halt_requested && c.skip == 1 && ot_got(1, "*"), "ND-100 2B of 2 at 47B: the skip, at the console");
+    (void)mt_list(&ctx, &c, 0162, 2);
+    check(!ctx.halt_requested && c.a == 0140005u && ot_got(0, ""), "ND-100 162B of 2 at 47B: 140005B");
+    (void)mt_100(&ctx, &c, 022, 2, 041102u);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 5u && ot_got(0, ""), "ND-100 22B of 2 at 47B: 5");
+    r = mt_call(&ctx, 0122, 4, 2, 1);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 0xFFFFFFFFu, "122B of 2 at 47B: -1");
+    r = mt_call(&ctx, 0123, 2, 2, 1);           check(mt_ok(&ctx, r), "123B of 2 at 47B: normal return");
+    (void)mt_call(&ctx, 0511, 16, 2, 4);
+    check(ctx.halt_requested && ot_got(0, ""), "511B of 2 at 47B: not measured, stops by name");
+    (void)mon_session_serve(&mon_system()->console);
+    mon_system()->console.console = &mt_io;
+    r = mt_call(&ctx, 0122, 4, 2, 1);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 0u, "122B of 2 at the console: 0");
+    r = mt_text(&ctx, 022, 2);                  check(mt_ok(&ctx, r) && strcmp(out_text, "TNTNTNTN") == 0, "22B of 2 at the console");
+    (void)mt_call(&ctx, 0123, 2, 2, 1);
+    (void)mon_session_serve(&s39);
+
+    /* the console's own hook before the process-wide one; its ring has the bytes */
+    const MonSessionHooks own = { .host = &ot_calls[1], .terminal_output = ot_system };
+    const uint32_t ring = mon_system()->console.console_out_count;
+    mon_session_set_hooks(NULL, &own);
+    out_len = 0;
+    r = mt_call(&ctx, 2, 2, 2, '+');
+    check(mt_ok(&ctx, r) && ot_got(1, "+") && ot_calls[1] == 1, "the receiving session's own hook");
+    check(mon_system()->console.console_out_count == ring + 1u && mon_system()->console.console_out[ring % MON_CONSOLE_RING] == '+',
+          "the receiving terminal's last bytes have it");
+    mon_session_set_hooks(NULL, NULL);
+    mon_system()->console.terminals[1].eight_bit_io = true;
+    r = mt_call(&ctx, 2, 2, 2, 0301);
+    check(mt_ok(&ctx, r) && ot_got(1, "\301"), "an 8-bit receiver takes bit 7");
+    mon_system()->console.terminals[1].eight_bit_io = false;
+
+    /* 61B, nobody there: refused, then reserved (122B, output part), then given back */
+    for (int by = 0; by < 3; by++) {
+        const bool mine = by == 1;
+        if (by == 1) {
+            r = mt_call(&ctx, 0122, 4, 061, 1);
+            check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 0u, "122B of 61B, output part: 0");
+        }
+        if (by == 2) {
+            (void)mon_session_serve(&s48);      /* another session has it reserved */
+        }
+        out_len = 0;
+        r = mt_call(&ctx, 2, 2, 061, '*');
+        check(mine ? mt_ok(&ctx, r) && ot_got(061, "*") : mt_err(&ctx, r, 5) && ot_got(0, ""), "2B of 61B");
+        for (size_t i = 0; i < 4; i++) {
+            r = mt_text(&ctx, text_calls[i], 061);
+            check(mine ? mt_ok(&ctx, r) && ot_got(061, "TNTNTNTN")
+                       : mt_err(&ctx, r, i < 2 ? 01003 : 5) && ot_got(0, ""), "162B, 504B, 22B, 24B of 61B");
+        }
+        (void)mt_100(&ctx, &c, 2, 061, '*');
+        check(mine ? c.skip == 1 && ot_got(061, "*") : c.skip == 0 && c.a == 5u && ot_got(0, ""), "ND-100 2B of 61B");
+        (void)mt_list(&ctx, &c, 0162, 061);
+        check(mine ? c.a == 0u && ot_got(061, "XY") : c.a == 0140005u && ot_got(0, ""), "ND-100 162B of 61B");
+        (void)mt_100(&ctx, &c, 022, 061, 041102u);
+        check(mine ? c.skip == 1 && c.a == 041102u && ot_got(061, "BB") : c.skip == 0 && c.a == 5u && ot_got(0, ""), "ND-100 22B of 61B");
+        (void)mt_call(&ctx, 0511, 16, 061, 4);
+        check(mine ? ctx.halt_requested : ctx.error_code == 01013, "511B of 61B: 1013B, reserved it stops by name");
+        check(ot_got(0, ""), "511B writes nothing there");
+    }
+    (void)mon_session_serve(&s39);
+    init_ctx(&ctx);
+    ctx.session = mon_session();
+    ctx.set_i1 = mock_set_i1;
+    ctx.mon_number = 0162u;
+    ctx.arg_count = 2u;
+    ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x310;
+    mock_write_word(NULL, 0x300, 061u);
+    mock_write_word(NULL, 0x310, 5u);
+    mock_write_word(NULL, 0x314, 0x500u);
+    memcpy(&mock_mem[0x500], "A$B'C", 5);
+    r = mon_dispatch(&ctx);
+    check(mt_ok(&ctx, r) && ot_got(061, "A$\nB"), "162B of 61B: the dollar sign and the apostrophe as at the own terminal");
+    (void)mt_call(&ctx, 0123, 2, 061, 1);
+    r = mt_call(&ctx, 2, 2, 061, '*');
+    check(mt_err(&ctx, r, 5) && ot_got(0, ""), "2B of 61B after 123B: 5");
+    r = mt_call(&ctx, 0122, 4, 060, 1);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 0xFFFFFFFFu, "122B of a terminal with a user: -1");
+    r = mt_call(&ctx, 2, 2, 060, '*');
+    check(mt_err(&ctx, r, 5) && ot_got(0, ""), "2B of a terminal with a user: 5");
+
+    /* 52B of another terminal: its mode, and the capital letters there */
+    r = mt_call(&ctx, 052, 2, 060, 1);
+    check(mt_ok(&ctx, r) && s48.terminals[1].terminal_mode == 1 && s39.terminals[1].terminal_mode == 0, "52B of 60B: its mode, not the own");
+    check(mon_terminal_in_byte(&s48, 'a') == 'A' && mon_terminal_in_byte(&s48, '}') == ']' && mon_terminal_in_byte(&s48, 0341) == 0301 &&
+          mon_terminal_in_byte(&s48, '`') == '`' && mon_terminal_in_byte(&s48, '~') == '~' && mon_terminal_in_byte(&s48, 0177) == 0177 &&
+          mon_terminal_in_byte(&s48, '1') == '1', "capital letters: 141B to 175B");
+    s48.console = &ot_keyboard;
+    ot_keyboard.even_parity = true;
+    check(mon_terminal_in_byte(&s48, 0341) == 0101 && mon_terminal_in_byte(&s48, 0342) == 0102 && mon_terminal_in_byte(&s48, 0143) == 0303 &&
+          mon_terminal_in_byte(&s48, 0175) == 0335, "the capital's own parity, from a line with parity (GTCL)");
+    ot_keyboard.even_parity = false;
+    check(mon_terminal_in_byte(&s39, 'a') == 'a', "not at 47B");
+    s48.terminals[1].escape_set = true;
+    s48.terminals[1].escape_char = 'x';
+    check(mon_terminal_in_byte(&s48, 'x') == 'x' && mon_terminal_in_byte(&s48, 'y') == 'Y', "the escape character stays");
+    s48.terminals[1].escape_set = false;
+    (void)mon_session_serve(&s48);
+    s48.console = &ot_keyboard;
+    ot_keys = "ab";
+    out_len = 0;
+    s48.terminals[1].initialized = true;
+    s48.terminals[1].break_strategy = BREAK_STRAT_USER;
+    bit_table_clear(&s48.terminals[1].user_break_table);
+    bit_table_set_bit(&s48.terminals[1].user_break_table, 'A');
+    MonTermFlags flags = mon_terminal_flags_get(1u);
+    check(mon_terminal_peek_break(&flags, 1u, 'a') && !mon_terminal_peek_break(&flags, 1u, 'b'), "the break test is on the capital");
+    (void)mon_set_break_strategy(1u, 0, NULL, 0u);
+    r = mt_call(&ctx, 1, 2, 1, 0);
+    check(mt_ok(&ctx, r) && (mock_read_word(NULL, 0x308) & 0177u) == 'A' && out_len == 1u && out_text[0] == 'A', "1B there gives A and echoes it");
+    r = mt_call(&ctx, 052, 2, 1, 0);
+    check(mt_ok(&ctx, r) && mt_call(&ctx, 1, 2, 1, 0) == MON_SUCCESS && (mock_read_word(NULL, 0x308) & 0177u) == 'b', "52B mode 0: b as typed");
+    (void)mon_session_serve(&s39);
+    r = mt_call(&ctx, 052, 2, 061, 1);          check(mt_ok(&ctx, r), "52B of a terminal nobody is at");
+    mon_session_init(&s49);
+    check(mon_session_add(&s49, 061) == 061 && s49.terminals[1].terminal_mode == 1, "the mode is there after the log-in");
+    mon_session_remove(&s49);
+    mon_session_init(&s49);
+    check(mon_session_add(&s49, 061) == 061 && s49.terminals[1].terminal_mode == 1, "and after another log-in");
+    (void)mon_session_serve(&s49);
+    r = mt_call(&ctx, 052, 2, 1, 0);
+    check(mt_ok(&ctx, r), "52B of the own terminal");
+    mon_session_remove(&s49);
+    mon_session_init(&s49);
+    check(mon_session_add(&s49, 061) == 061 && s49.terminals[1].terminal_mode == 0, "the own 52B stays with the terminal too");
+    mon_session_remove(&s49);
+
+    mon_set_terminal_output(NULL, NULL);
+    mon_session_remove(&s39);
+    mon_session_remove(&s48);
+    mon_system()->console.console = console_before;
+    (void)mon_session_serve(before);
+}
+
 static void test_terminal_numbers_nd500(void) {
     static const uint32_t none[] = { 011u, 0777u }, others[] = { 044u, 060u, 01040u, 1u };
     static MonSession s39, s48;
@@ -6114,6 +6307,7 @@ int main(void) {
 
     test_session_holds_files_and_user();
     test_terminal_numbers_nd500();
+    test_output_to_other_terminals();
     test_open_with_nd500_number();
     test_line_gone_gives_316B();
     test_typed_ahead_line_read_with_503B_tables();

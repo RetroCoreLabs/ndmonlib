@@ -269,6 +269,9 @@ uint16_t mon_session_add_why(MonSession* s, uint16_t terminal_no, char* why, siz
         return 0u;
     }
     mon_session_set_terminal(s, n);
+    for (size_t i = 0; i < sys->terminal_count; i++) {
+        if (sys->terminals[i] == n) s->terminals[1].terminal_mode = sys->terminal_mode[i];   /* 52B (GTOT) */
+    }
     s->listed = true;
     s->next = sys->sessions;
     sys->sessions = s;

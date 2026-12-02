@@ -418,7 +418,8 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
         mon_log(MON_LOG_WARN, "MON RESRV: Invalid io_flag %u (must be 0 or 1)", io_flag);
         return -52;  /* Invalid parameter */
     }
-    const MonSession* user = terminal_user(device_no);
+    /* 2, the error device, is the console's terminal here too: -1 at 47B, 0 at the console (GTOT) */
+    const MonSession* user = terminal_user(device_no == 2u ? 1u : device_no);
     if (user) return user == mon_session() ? 0 : -1;
 
     ReservationEntry* entry = &mon_system()->reservations[device_no];

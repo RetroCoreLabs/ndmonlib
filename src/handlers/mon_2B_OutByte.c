@@ -74,7 +74,15 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
         mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);  /* 123B: 11B, from both CPUs (MONTN, GTNA) */
         return MON_ERROR;
     }
-    if ((is_character_device(device_no) && device_no > 2) || mon_is_other_terminal(device_no)) {
+    switch (mon_terminal_put_other(ctx, device_no, &byte_out, 1u)) {
+    case MON_OUT_STOPPED: return MON_ERROR;
+    case MON_OUT_DONE: mon_set_success(ctx); return MON_SUCCESS;
+    case MON_OUT_REFUSED:
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);  /* 005B, also when another session has it reserved */
+        return MON_ERROR;
+    case MON_OUT_NOT_OTHER: default: break;
+    }
+    if (is_character_device(device_no) && device_no > 2 && !is_terminal(device_no)) {
         if (mon_is_device_reserved(device_no, 1)) {
             static char why[96];
             snprintf(why, sizeof why,

@@ -32,6 +32,9 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
+
+#include "mon_types.h"
 
 /* Maximum number of devices with terminal state */
 #define MAX_TERMINAL_DEVICES 128
@@ -93,8 +96,9 @@ typedef struct {
     int32_t terminal_mode;      /* TERMO mode bits (52B): bit 0 = capital
                                  * letters, bit 1 = delay after CR, bit 2 =
                                  * stop on full page, bit 3 = auto-logout on
-                                 * line break. Stored for round-trip; the
-                                 * emulated console applies none of them. */
+                                 * line break. Bit 0 is in force
+                                 * (mon_terminal_in_byte); the others are kept
+                                 * and change nothing here. */
     BitTable128 user_break_table;  /* User-defined break table (strategy 7 AND 8) */
     BitTable128 user_echo_table;   /* User-defined echo table (strategy 7 AND 8) */
 
@@ -277,6 +281,28 @@ bool mon_get_eight_bit_io(uint32_t device_no);
  * console here. After 336B function 12B ("8-bit unmodified ... no parity on the most
  * significant bit") the byte goes out as it is. */
 void mon_terminal_put_byte(uint32_t device_no, uint8_t byte);
+
+/* Output of the program being served to a terminal that is not its own. device_no as the call
+ * gave it (mon_file_terminal_device). Measured on lane 2 (nd-lang probes GTOT, MONOT): an unreserved
+ * terminal refuses with each call's own code, as does one with a user, whoever asks; after 122B of
+ * its output part the bytes come out there. The error device (2) is the console's terminal. */
+struct MonSession;
+typedef enum {
+    MON_OUT_NOT_OTHER = 0, /* the own terminal, or no terminal: the caller goes on */
+    MON_OUT_REFUSED,       /* not reserved by this session: the caller gives its code */
+    MON_OUT_DONE,          /* the bytes are given to the host's window, or nobody has one */
+    MON_OUT_STOPPED        /* the host takes no such output: the call stopped by name */
+} MonOutResult;
+MonOutResult mon_terminal_put_other(MonContext* ctx, uint32_t device_no, const uint8_t* bytes, size_t count);
+
+/* 52B of any terminal of the list: kept with the terminal, and in force for its session. */
+void mon_terminal_mode_of(uint32_t device_no, int32_t mode);
+
+/* The byte as the input driver of SINTRAN III takes it at session s (NULL: the console session): with
+ * capital letters on (52B bit 0, DFLAG 5CAPITAL) 141B to 175B become 101B to 135B, but for the escape
+ * character (MP-P2-TERM-DRIV 054701B..054731B, "convert all except rubout and disconnect"; nd-lang
+ * probe GTCL; the disconnect character is not kept here). ConsoleIO.even_parity says what bit 7 becomes. The host's own reading at the @ prompt gives each typed byte to it; ndmonlib's reads do. */
+uint8_t mon_terminal_in_byte(const struct MonSession* s, uint8_t byte);
 
 /* TERMO terminal mode bits (52B): stored per device so a later read-back sees
  * what was set; the emulated console applies none of the modes. */

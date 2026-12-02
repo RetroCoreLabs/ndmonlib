@@ -225,6 +225,20 @@ void mon_set_call_command(MonCallCommandFn fn);
 typedef int (*MonStartProgramFn)(const char* name, const char* args);
 void mon_set_start_program(MonStartProgramFn fn);
 
+/* =========================================================================
+ * OUTPUT TO ANOTHER TERMINAL
+ *
+ * What a program writes to a terminal that is not its own (2B, 22B, 24B, 162B and 504B of a
+ * terminal whose output part it has reserved with 122B, or of the error device 2 away from the
+ * console): the bytes for the window of terminal_no, as they come out there (no parity bit). Called
+ * on the thread that makes the call, with the caller's session served. It must not wait for the
+ * window: a byte it cannot take is the host's to hold or to drop, as is one for a terminal with
+ * no window. A session on the list may have its own (MonSessionHooks.terminal_output). Without
+ * either the call stops by name.
+ * ========================================================================= */
+typedef void (*MonTerminalOutputFn)(void* host, uint16_t terminal_no, const uint8_t* bytes, size_t count);
+void mon_set_terminal_output(MonTerminalOutputFn fn, void* host);
+
 /**
  * Write a string to parameter address.
  *

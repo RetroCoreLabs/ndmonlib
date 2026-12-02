@@ -54,9 +54,21 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
     mon_log(MON_LOG_DEBUG, MON_ID_24B ": IN: DeviceNo=%o, DataAddr=0x%08X",
             device_no, data_addr);
 
-    if (mon_is_other_terminal(device_no)) {
-        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);   /* 005B, nd-lang probe GTNA */
+    if (device_no == 2u && mon_session()->terminal_no > 1u) {   /* the error device away from the console (GTOT) */
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);
         return MON_ERROR;
+    }
+    {
+        uint8_t text[8];
+        for (uint32_t i = 0; i < n; i++) text[i] = ctx->read_byte(ctx->cpu, data_addr + i);
+        switch (mon_terminal_put_other(ctx, device_no, text, n)) {
+        case MON_OUT_STOPPED: return MON_ERROR;
+        case MON_OUT_DONE: mon_set_success(ctx); return MON_SUCCESS;
+        case MON_OUT_REFUSED:
+            mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);   /* 005B, nd-lang probe GTNA */
+            return MON_ERROR;
+        case MON_OUT_NOT_OTHER: default: break;
+        }
     }
     if (device_no > 1u && mon_is_no_device(device_no)) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B, nd-lang probe GTNA */

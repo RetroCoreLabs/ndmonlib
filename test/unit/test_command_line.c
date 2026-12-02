@@ -489,7 +489,11 @@ static void output_files(void)
     told("LIST-FILES", "M1", "\"LF7\"", "FILE NAME: M1" NL "OUTPUT FILE: \"LF7\"" NL);
     holds("LANE2/LF7.SYMB", line);
     stops("LIST-FILES M1,\"\"", NULL);
+    check(strstr(s_step.why, "unclosed quote") != NULL, "the reason names the quotes");
+    stops("LIST-FILES M1,\"LF8", NULL);
+    check(!there("LANE2/LF.SYMB") && !there("LANE2/LF8.SYMB"), "an unclosed quote makes no file");
     stops("LIST-FILES M1,\"", NULL);
+    check(strstr(s_step.why, "unclosed quote") != NULL, "the reason names the quotes");
     stops("LIST-FILES M1,LINE-PRINTER", NULL);
     stops("LIST-FILES M1,TERMI", NULL);
     told("LIST-USERS LANE2,\"LU1:SYMB\"", NULL, NULL, "");

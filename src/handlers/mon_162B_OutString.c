@@ -59,6 +59,18 @@ MonResult mon_162B_OutString(MonContext* ctx) {
     return mon_nd500_162B(ctx);
 }
 
+/* The text for another terminal, as the loop of the own one below writes it: it ends at an apostrophe, and a
+ * line feed follows a dollar sign. */
+static MonOutResult put_other(MonContext* ctx, uint32_t device_no, const uint8_t* text, uint32_t count) {
+    uint8_t out[2u * MAX_OUTSTRING_LENGTH];
+    size_t n = 0;
+    for (uint32_t i = 0; i < count && text[i] != OUTST_TERMINATOR && n + 1u < sizeof out; i++) {
+        out[n++] = text[i];
+        if (text[i] == OUTST_DOLLAR) out[n++] = '\n';
+    }
+    return mon_terminal_put_other(ctx, device_no, out, n);
+}
+
 /* The work part, the same for both CPUs: a->TextWrite holds the bytes the caller gave, already
  * cut to the count and to 2048, and ending at the apostrophe when there is one. */
 MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
@@ -78,16 +90,30 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
      * and 777B printed the text.)
      * nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md, BUGS.md M10. */
     if (ctx->caller_nd100) {
-        /* Another terminal, and the error device (2) away from the console: nothing printed, 140005B in A, at P+1
-         * as always (nd-lang probe MONTW at the console and at 47B: 44B, 47B, 61B, 1040B, 2). */
-        if (mon_is_other_terminal(device_no) || (device_no == 2u && mon_session()->terminal_no > 1u)) {
+        /* Another terminal not reserved (below), and the error device (2) away from the console: nothing printed, 140005B
+         * in A, at P+1 as always (nd-lang probe MONTW at the console and at 47B: 44B, 47B, 61B, 1040B, 2). After 122B of
+         * its output part another terminal takes the text, A 0 (probe MONOT); 2 does not from an ND-100 program. */
+        if (device_no == 2u && mon_session()->terminal_no > 1u) {
             a->ReturnStatus = 0140005u;
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
-    } else if (mon_is_other_terminal(device_no)) {
+    }
+    switch (put_other(ctx, device_no, a->TextWrite, limit)) {
+    case MON_OUT_STOPPED: return MON_ERROR;
+    case MON_OUT_DONE:
+        a->ReturnStatus = 0;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    case MON_OUT_REFUSED:
+        if (ctx->caller_nd100) {
+            a->ReturnStatus = 0140005u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
         mon_set_error(ctx, MON_ERR_ND500_MON_CALL_ERROR);   /* 1003B, nd-lang probe GTNA */
         return MON_ERROR;
+    case MON_OUT_NOT_OTHER: default: break;
     }
     if (device_no > 1u && mon_is_no_device(device_no)) {
         mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);   /* 123B, nd-lang probe GTNA */

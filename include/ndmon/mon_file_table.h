@@ -625,6 +625,10 @@ typedef struct {
      * terminal has no end of file. NULL: the line is known gone when read_char gives the end
      * of the input (mon_terminal_input.h). */
     bool (*line_gone)(void* ctx);
+    /* True when read_char gives the typed bytes with an even-parity bit in bit 7, as the terminal card
+     * does on lane 2. A byte turned into a capital letter (52B bit 0) then has the capital's parity:
+     * typed 341 342 143, read 101 102 303 (nd-lang probe GTCL). */
+    bool even_parity;
 } ConsoleIO;
 
 /* Whether a terminal read that ends at a break character or after `want` bytes

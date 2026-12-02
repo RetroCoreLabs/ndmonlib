@@ -75,8 +75,19 @@ console is measured (114054B), no inference any more.
 Stop by name, not measured: 66B (a program that asked 1400B did not come back) and 313B of a TAD; 263B IOFlag 1 of a TAD from an ND-100 program, of 2 from an ND-500 one; 17B by RT;
 17B by SYSTEM of a terminal nobody uses (SINTRAN III keeps its type; whether a log-in keeps it was not measured). 140B and 13B of another number than 1
 from an ND-100 program have no calling form or an entry check in the YAML: the measured values are in the measurements file, section 7.
-Not as SINTRAN III: 2B, 162B and 504B of 2 away from the console came out at the console; here at the own terminal. 52B of another terminal keeps the
-mode nowhere the other terminal sees. Not on the list: 1560B (880), a Telefix background terminal:
+**Output to another terminal** (built 2026-12-02; nd-lang probes GTOT, MONOT, GTCL, `docs/measurements/terminal-numbers-2026-12-02.md`
+section 8; `mon_terminal_put_other`, test `mon_handlers`). 2B, 162B and 504B of 2 away from the console come out at the console (ND-100: 2B
+only; 22B and 24B give 5, ND-100 162B 140005B); after 122B of its output part another terminal takes 2B, 22B, 24B, 162B and 504B; one with a
+user is refused whoever asks; 122B of 2 away from the console is -1 (here it was reserved). The host's window: `mon_set_terminal_output` or
+`MonSessionHooks.terminal_output`; without one the call stops by name. 52B sets any terminal's mode, kept over log-in and log-out;
+its capital letters are in force (`mon_terminal_in_byte`; the host's own prompt must call it). Before: 2 went to the own terminal, a reserved
+terminal stopped 2B and was refused by the others, 52B of another terminal was kept where no read saw it.
+Not measured or not as SINTRAN III: 511B of a reserved terminal (there the text came out and the program waited for input from it: stops by
+name) and of 2 away from the console; a receiver in 8-bit mode (inference: bit 7 as its own programs send it); 1040B with no terminal
+connected (2B and 162B returned, 504B had not after 5 minutes; here they return); the disconnect character is not kept out of the capitals;
+bytes waiting in the console are converted when a read takes them, not when typed; 32B and 142B away from the console; a session on the list that
+nobody is logged in at counts as a user's here (there a terminal after LOGOUT is free); mode bits 1 to 3 change nothing.
+Not on the list: 1560B (880), a Telefix background terminal:
 @TERMINAL-STATUS 880 prints its heading and no line, as of a terminal nobody uses.
 The YAMLs of 1B, 2B, 13B, 16B, 17B, 21B, 22B, 24B, 30B, 36B, 41B, 45B, 52B, 66B, 122B, 123B, 140B, 143B, 162B, 263B, 307B, 310B, 313B, 330B, 503B, 504B and 511B do not say this yet:
 both copies change together, and NDInsight is not pushed now.

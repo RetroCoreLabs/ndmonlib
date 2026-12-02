@@ -11,15 +11,14 @@
  *   [I] DeviceNumber (INTEGER): logical device number, 1 = own terminal
  *   [I] Mode (INTEGER): terminal mode bits (0-15)
  *
- * Emulator semantics: the host console has no page length, no CR delay and
- * no modem line, and uppercase conversion is not wanted, so none of the mode
- * bits change console behaviour. The mode is STORED per device (see
- * mon_terminal_state.c) so a later read-back sees what was set, and the call
- * returns success - LED calls TERMO(1, 0) during screen setup and only needs
- * the call to not error.
+ * The capital letters are in force from the next byte typed (mon_terminal_in_byte), at another
+ * terminal too: after 52B mode 1 of terminal 47B by a program at the console, abc typed there came out
+ * as ABC; and of 60B with nobody there, after the log-in (nd-lang probe GTOT, lane 2). The host console
+ * has no page length, CR delay or modem line: bits 1 to 3 are kept and change nothing.
  */
 
 #include "mon_file_table.h"
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -43,7 +42,11 @@ MonResult mon_52B_TerminalMode(MonContext* ctx) {
         return MON_ERROR;
     }
     if (device_no == 0) device_no = 1;  /* own terminal */
-    mon_set_terminal_mode(device_no, (int32_t)mode);
+    if (mon_is_other_terminal(device_no) || device_no == 1u) {
+        mon_terminal_mode_of(device_no, (int32_t)mode);   /* also another terminal's, whoever asks (GTOT) */
+    } else {
+        mon_set_terminal_mode(device_no, (int32_t)mode);
+    }
 
     mon_set_success(ctx);
     return MON_SUCCESS;

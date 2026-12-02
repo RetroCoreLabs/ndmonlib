@@ -40,6 +40,13 @@ MonResult mon_22B_OutUpTo8Bytes(MonContext* ctx) {
     return mon_nd500_22B(ctx);
 }
 
+/* The bytes before the first 0. */
+static size_t text_length(const uint8_t* text, uint32_t limit) {
+    size_t n = 0;
+    while (n < limit && text[n] != 0u) n++;
+    return n;
+}
+
 /* The work part, the same for both CPUs: a->OutData holds the bytes the caller gave (at
  * most 8; the ND-500 fetch stops reading after a 0 byte). */
 MonResult mon_work_22B_OutUpTo8Bytes(MonContext* ctx, MonArgs_22B* a) {
@@ -58,9 +65,18 @@ MonResult mon_work_22B_OutUpTo8Bytes(MonContext* ctx, MonArgs_22B* a) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);  /* 240B Illegal device type */
         return MON_ERROR;
     }
-    if (mon_is_other_terminal(device_no)) {
+    /* The error device (2) away from the console is refused as a terminal not reserved (GTOT); 162B, 504B and 2B take it. */
+    if (device_no == 2u && mon_session()->terminal_no > 1u) {
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);
+        return MON_ERROR;
+    }
+    switch (mon_terminal_put_other(ctx, device_no, a->OutData, text_length(a->OutData, limit))) {
+    case MON_OUT_STOPPED: return MON_ERROR;
+    case MON_OUT_DONE: mon_set_success(ctx); return MON_SUCCESS;
+    case MON_OUT_REFUSED:
         mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);  /* 005B: 46B, 61B (MONTN) */
         return MON_ERROR;
+    case MON_OUT_NOT_OTHER: default: break;
     }
     if ((!is_character_device(device_no) && !is_terminal(device_no)) ||   /* 240B: 11B (MONTN) */
         (device_no > 1u && mon_is_no_device(device_no))) {
