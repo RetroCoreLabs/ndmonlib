@@ -2541,10 +2541,43 @@ static void stdio_restore_terminal(void) {
     }
 }
 
+/* A signal that asks the host to end (SIGHUP, SIGINT, SIGTERM): the flag for a host that looks
+ * at it, else the signal's default way (mon_console_stop_flag). Only async-signal-safe calls
+ * (tcsetattr, signal, raise); no exit, so no atexit function runs in the middle of a call. */
+static volatile int s_stop_flag;
+static volatile sig_atomic_t s_stop_looked_at;
+
+volatile int* mon_console_stop_flag(void) {
+    s_stop_looked_at = 1;
+    return &s_stop_flag;
+}
+
 static void stdio_signal_handler(int sig) {
+    if (s_stop_looked_at && s_stop_flag == 0) {
+        s_stop_flag = sig;
+#ifdef _WIN32
+        signal(sig, stdio_signal_handler);   /* Windows takes the handler off at each signal */
+#endif
+        return;
+    }
     stdio_restore_terminal();
-    printf("\n");
-    exit(128 + sig);
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+/* Sets the handler unless the host has set one of its own. No SA_RESTART: a read that waits ends. */
+static void stdio_set_stop_handler(int sig) {
+#ifdef _WIN32
+    void (*before)(int) = signal(sig, stdio_signal_handler);
+    if (before != SIG_DFL && before != SIG_ERR) signal(sig, before);
+#else
+    struct sigaction before;
+    if (sigaction(sig, NULL, &before) != 0 || before.sa_handler != SIG_DFL) return;
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = stdio_signal_handler;
+    (void)sigaction(sig, &sa, NULL);
+#endif
 }
 
 /* A crash (SIGSEGV, SIGABRT, ...): the terminal is put back, then the signal does what it
@@ -2561,14 +2594,14 @@ static void stdio_set_restore_handlers(void) {
     if (done) return;
     done = true;
     atexit(stdio_restore_terminal);
-    signal(SIGINT, stdio_signal_handler);
-    signal(SIGTERM, stdio_signal_handler);
+    stdio_set_stop_handler(SIGINT);
+    stdio_set_stop_handler(SIGTERM);
     signal(SIGSEGV, stdio_crash_handler);
     signal(SIGABRT, stdio_crash_handler);
     signal(SIGFPE, stdio_crash_handler);
     signal(SIGILL, stdio_crash_handler);
 #ifndef _WIN32
-    signal(SIGHUP, stdio_signal_handler);
+    stdio_set_stop_handler(SIGHUP);
     signal(SIGQUIT, stdio_crash_handler);
     signal(SIGBUS, stdio_crash_handler);
 #endif

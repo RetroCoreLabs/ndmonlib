@@ -27,10 +27,19 @@ may reserve again (status 0, measured), and a release by another session is refu
 
 A console that is gone (window closed, telnet line dropped, shell process ended) is one routine,
 `mon_session_end`: it releases what that session holds and nothing more; a late call of its program is refused by name.
+The standard console's signal handler called `exit` (status 129, the atexit functions ran inside the
+handler); now it sets a flag the host looks at (`mon_console_stop_flag`), or the signal ends the
+process. Test `console_end` closes a real pseudo-terminal (5 of 5 checks failed first).
+
+Measured on lane 2 (`log-in-out-2026-12-02.md` section 4 and 5): another terminal's 122B and 123B of a reserved
+device give 177777B and 140B goes on naming the holder, also after that other terminal's program ends (0B, 65B, a
+privileged instruction, ESCAPE); the own program's end in any of these ways keeps the reservation; LOGOUT,
+STOP-TERMINAL and a hang-up give it back. From the ND-500 (`many-cpus-2026-12-02.md` section 4): kept after 0B and
+after the end by a fault, 122B by the same terminal again gives 0, 140B gives the holder.
 
 Open: the written pages of a file connected as a segment (412B) are lost when the session ends before its program
 (there is no CPU to read them from); 123B by another terminal from an ND-500 program is not measured (it stops by name; ND-100: 177777B,
-still reserved); the fault end of an ND-500 program; 140B from an ND-500 program gives the
+still reserved); 140B from an ND-500 program gives the
 RT description of the holder (023337B, BAK01, terminal 1; measured with G12V) and is not implemented.
 Waiting for the YAML (NDInsight first): 122B and 123B `emulation:` with the above.
 

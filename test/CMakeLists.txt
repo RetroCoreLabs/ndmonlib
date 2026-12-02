@@ -86,6 +86,16 @@ add_executable(test_password
 target_link_libraries(test_password PRIVATE mon)
 add_test(NAME password COMMAND test_password)
 
+# The terminal of the standard console closed, Ctrl-C (a real pseudo-terminal)
+if(UNIX)
+    add_executable(test_console_end
+        unit/test_console_end.c
+    )
+    target_link_libraries(test_console_end PRIVATE mon)
+    add_test(NAME console_end COMMAND test_console_end)
+    set_tests_properties(console_end PROPERTIES TIMEOUT 60)
+endif()
+
 # Even parity in bit 7 (src/support/mon_parity.c): bytes, files, copy-in and copy-out
 add_executable(test_parity
     unit/test_parity.c

@@ -721,6 +721,15 @@ size_t mon_get_console_input_until_break(void);
 /* Standard I/O Console - uses stdin/stdout for interactive mode */
 void mon_install_stdio_console(void);
 
+/* The host looks at this flag, between the slices of a program and before each line it reads, and
+ * ends its session itself when it is set: 0, or the signal that came (SIGHUP, the terminal is
+ * gone; SIGINT; SIGTERM). Nothing but the flag is set in the signal handler, and a read that
+ * waits ends (EINTR). A second signal, and any signal in a host that never called this, puts the
+ * terminal back and ends the process the way the signal does by default: no exit and no atexit
+ * function runs in a handler. A handler the host set before mon_install_stdio_console stays the
+ * host's. Usable as Nd100RunRequest and Nd500RunRequest stop_flag. */
+volatile int* mon_console_stop_flag(void);
+
 /* Host path utilities for file operations */
 void mon_build_host_path(const char* filename, char* host_path, size_t max_len);
 
