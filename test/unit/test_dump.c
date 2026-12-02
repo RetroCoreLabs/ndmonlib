@@ -260,7 +260,7 @@ static void test_golden(const char *golden, int rewrite)
     printf("     %d of %zu single byte changes seen as damage\n", seen_damage, 2 * n);
     check(seen_damage > 0, "every byte changed, and many at random: no crash");
     memcpy(c, p, n);
-    c[f.pos + 18] ^= 1u; /* inside the data of the first block */
+    c[f.text_end + 2 + 18] ^= 1u; /* inside the data of the first block */
     check(read_all(c, n) > 1000, "a changed byte of a block is seen by its CRC");
     free(c);
     uint8_t *longer = (uint8_t *)calloc(1, n + 3);
