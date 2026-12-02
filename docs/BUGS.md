@@ -55,11 +55,23 @@ list; BAK05 to BAK99 are from the L07 list alone, not measured.
 (2 and 3 are the error device and a punch), `is_terminal` said yes to 2000B to 3077B only, and 1B, 22B and the others took any
 number below 100B for the own terminal. Now: the system has a list (`mon_system_set_terminals`; default: the lane-2 pack's), 0
 gives its first free terminal and never a TAD, another number must be on it. The own number is the own terminal; another terminal
-of the list gives 5 for 1B, 2B, 22B, 310B, its type for 16B, its count for 66B; 143B gives the number; a number with no device 124B, 123B (ND-100), 240B,
-240B, 33B, 240B. 122B and 123B of device 1 reserve the terminal's own number. Inference: the same answers to an ND-500 program for
-1B and 22B; 66B of a terminal with a user; the own number in the other calls; device 1 as the own number in a reservation.
-Stop by name: 24B, 162B, 503B, 504B of another terminal; 41B of a terminal above 77B. Not on the list: 1560B (880), a Telefix
-background terminal that @TERMINAL-STATUS took. The YAMLs of 1B, 2B, 16B, 22B, 30B, 66B, 143B, 310B and 330B do not say this yet:
+of the list and a number with no device (11B, 777B) give each call's measured answer, from both CPUs where it says so (probes MONTN, MONTM,
+GTNA; the table in the measurements file, sections 2 to 4). 45B and 263B take the own number as any terminal's, not as 1. 122B and 123B:
+1 is the console's number, not the own terminal; a terminal with a user is his (probe GTNR; the first form, e6ffc8a, had device 1
+as the own terminal, an inference that was wrong). 2B of 5 with the old test's 5 was not what DEV502 measured: 123B.
+Each changed line of e6ffc8a and of the commits after it was reverted alone and a test failed, but the ND-500 entry of 310B on the own
+number, which stops by name with or without it. A test of 66B on the own number was left out of e6ffc8a because it failed: its console
+had no `peek_waiting`, so 66B stopped by name (M7, as it must); the test has one now.
+Inference: the output part of a terminal's reservation; 41B of 0 and 2 and of a TAD from an ND-500 program (as from an ND-100 one); 1042B to
+1052B in 263B; 17B, 511B (and 162B, 504B, 13B, 36B, 52B, 307B from an ND-100 program) on the own number; device 1 as the own terminal in
+45B and 263B away from the console. Stop by name, not measured: 162B of another terminal from an ND-100 program; 511B of
+another terminal; 66B (a program that asked 1400B did not come back), 313B and 45B of a TAD; 263B of a TAD from an ND-500 program and
+IOFlag 1 of another terminal from an ND-100 one. 41B from an ND-500 program of a device 3 to 77B that is there and is no terminal (3) still gets an entry
+with a name that is made up (`handle_character_device`, older than this; for the owner to decide). The branch of 41B that
+made up names for terminals (`TERMINAL-n`) is replaced by the measured 133B. 140B is not built (a stub that gives an error): measured,
+it names the background program of a terminal's user, 0 for one nobody uses. Not on the list: 1560B (880), a Telefix background terminal:
+@TERMINAL-STATUS 880 prints its heading and no line, as of a terminal nobody uses.
+The YAMLs of 1B, 2B, 13B, 16B, 17B, 21B, 22B, 24B, 30B, 36B, 41B, 45B, 52B, 66B, 122B, 123B, 143B, 162B, 263B, 307B, 310B, 313B, 330B, 503B and 504B do not say this yet:
 both copies change together, and NDInsight is not pushed now.
 
 Open:

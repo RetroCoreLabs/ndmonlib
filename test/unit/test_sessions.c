@@ -678,7 +678,8 @@ static void terminals(void)
     s->console = &io;
     call(s, 066, "", 0, 047);
     check(answered(1, 0), "66B of the own number");
-    s->terminals[1].terminal_type = 52;
+    call(s, 017, "", 52, 047);
+    check(answered(1, 52) && s->terminals[1].terminal_type == 52, "17B of the own number, ND-100");
     call(s, 016, "", 0, 047);
     check(answered(1, 52), "16B of the own number: the own terminal");
     call(s, 016, "", 0, 044);
