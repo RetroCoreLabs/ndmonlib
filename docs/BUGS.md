@@ -29,12 +29,16 @@ Stops by name:
   has room for.
 - RENAME-FILE: a new name with no type for an old file that is not :DATA; an empty old name with not several :DATA files;
   a side file of the new name left alone. Inference: 105B for a file any session has open (M55).
-- An OUTPUT FILE that is there or is made new (`"OUT2:SYMB"` makes the file, with even parity; LIST-FILES, LIST-USERS, HELP).
+- An OUTPUT FILE (LIST-FILES, LIST-USERS, HELP) that is there or made new with quotes is built since 2026-12-02 (test `command_line`, 34
+  checks failed first). By name: `""`, an unclosed quote, a peripheral (LINE-PRINTER: NO SUCH LOGICAL UNIT under SINTRAN III), a new file of
+  another user than SYSTEM, TERMINAL shorter than TERM, any other answer of the open. Inference: a listing that takes in its own new output file does not have it.
 - CREATE-USER: an empty name (SINTRAN III made a user with no name), another directory, no free slot. SET-TERMINAL-TYPE by SYSTEM
   of another terminal, a type outside -1 to 65536.
 - A line that begins with a comma; more than 8 parameters, one longer than 95 characters.
 - COPY-FILE with a third parameter; TERMINAL-MODE as in `mon_command_terminal_mode`.
-- MODE, RECOVER, TIME-USED and the other commands are not in the list (MON_COMMAND_NO_ROW).
+- MODE, RECOVER, TIME-USED and the other commands are not in the list (MON_COMMAND_NO_ROW). MODE and TIME-USED are measured (nd-lang
+  `docs/measurements/sintran-command-lines-2026-12-02.md`, sections 3 and 4). MODE is not built: which MODE the shells take is not decided. TIME-USED
+  needs the CPU time of the user per machine, which nothing here keeps (114B gives elapsed time).
 
 ## M55 - Sessions, log-in and user calls: what is not built or not measured (open)
 
@@ -62,16 +66,19 @@ as the own terminal, an inference that was wrong). 2B of 5 with the old test's 5
 Each changed line of e6ffc8a and of the commits after it was reverted alone and a test failed, but the ND-500 entry of 310B on the own
 number, which stops by name with or without it. A test of 66B on the own number was left out of e6ffc8a because it failed: its console
 had no `peek_waiting`, so 66B stopped by name (M7, as it must); the test has one now.
-Inference: the output part of a terminal's reservation; 41B of 0 and 2 and of a TAD from an ND-500 program (as from an ND-100 one); 1042B to
-1052B in 263B; 17B, 511B (and 162B, 504B, 13B, 36B, 52B, 307B from an ND-100 program) on the own number; device 1 as the own terminal in
-45B and 263B away from the console. Stop by name, not measured: 162B of another terminal from an ND-100 program; 511B of
-another terminal; 66B (a program that asked 1400B did not come back), 313B and 45B of a TAD; 263B of a TAD from an ND-500 program and
-IOFlag 1 of another terminal from an ND-100 one. 41B from an ND-500 program of a device 3 to 77B that is there and is no terminal (3) still gets an entry
-with a name that is made up (`handle_character_device`, older than this; for the owner to decide). The branch of 41B that
-made up names for terminals (`TERMINAL-n`) is replaced by the measured 133B. 140B is not built (a stub that gives an error): measured,
-it names the background program of a terminal's user, 0 for one nobody uses. Not on the list: 1560B (880), a Telefix background terminal:
+Built 2026-12-02 (`mon_handlers`, 21 checks of 140B failed first; nd-lang probes GTNS, GTNU, GTNV, GTNX, MONTW): 140B from an ND-500
+program; 41B of 0 to 77B from an ND-500 program 133B or 132B (until then an entry with a made-up name); 17B, 13B, 52B, 36B, 307B and 162B of other numbers;
+263B and 45B of a TAD; 263B of 1 away from the console, of 2 and of IOFlag 1 and 2 from an ND-100 program; 511B of another number (1013B in W1).
+Inference: 41B of the numbers below 100B not asked (by whether there is a device); 140B of 190, 646, 670 and 671 stops by name (programs of SINTRAN III's
+system hold them); 511B of the file numbers not asked, and that its 1013B is the error return (a direct call does not see the K flag); 45B of device 1 away from the
+console is measured (114054B), no inference any more.
+Stop by name, not measured: 66B (a program that asked 1400B did not come back) and 313B of a TAD; 263B IOFlag 1 of a TAD from an ND-100 program, of 2 from an ND-500 one; 17B by RT;
+17B by SYSTEM of a terminal nobody uses (SINTRAN III keeps its type; whether a log-in keeps it was not measured). 140B and 13B of another number than 1
+from an ND-100 program have no calling form or an entry check in the YAML: the measured values are in the measurements file, section 7.
+Not as SINTRAN III: 2B, 162B and 504B of 2 away from the console came out at the console; here at the own terminal. 52B of another terminal keeps the
+mode nowhere the other terminal sees. Not on the list: 1560B (880), a Telefix background terminal:
 @TERMINAL-STATUS 880 prints its heading and no line, as of a terminal nobody uses.
-The YAMLs of 1B, 2B, 13B, 16B, 17B, 21B, 22B, 24B, 30B, 36B, 41B, 45B, 52B, 66B, 122B, 123B, 143B, 162B, 263B, 307B, 310B, 313B, 330B, 503B and 504B do not say this yet:
+The YAMLs of 1B, 2B, 13B, 16B, 17B, 21B, 22B, 24B, 30B, 36B, 41B, 45B, 52B, 66B, 122B, 123B, 140B, 143B, 162B, 263B, 307B, 310B, 313B, 330B, 503B, 504B and 511B do not say this yet:
 both copies change together, and NDInsight is not pushed now.
 
 Open:
@@ -94,7 +101,6 @@ Open:
   reentrant (FMAC-1408D) started too, an empty subsystem gave `@`. WHO-IS-ON has the new user at once.
 - 330B TerminalStatus of a terminal with a user stops by name. Measured: name, 1, 1, 0, 0, text. CPU minutes and the
   command line are not kept. A number that is no terminal of the list: not measured, stops by name.
-- 41B on device 1 from an ND-500 program gives an entry made up here; from an ND-100 program 133B (measured).
 - CHANGE-PASSWORD with a space between the parameters, an empty new password on the command line, a word of 0;
   CLEAR-PASSWORD by RT, with an empty answer or a short name of one user; WHO-IS-ON with a parameter: by name.
 - Inference: the old password of CHANGE-PASSWORD is folded like the new one; a whole user name that is also the

@@ -95,6 +95,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_device_io.h"
+#include "mon_file_table.h"
 #include "mon_session.h"
 #include <stdlib.h>
 
@@ -133,6 +134,16 @@ MonResult mon_511B_DVIO(MonContext* ctx) {
     mon_log(MON_LOG_DEBUG, MON_ID_511B
             ": IN: DeviceNo=%u (%o), OutBytes=%u, OutBuf=0x%08X, MaxNo=%u, InBuf=0x%08X",
             device_no, device_no, out_bytes, out_buffer, max_bytes, in_buffer);
+
+    /* Another terminal, a number with no device and a file number: 1013B "Illegal monitor call number" in W1, nothing
+     * printed, the count and the buffer as they were (11B, 777B, 44B, 47B, 1040B, 100B at the console and at 47B; nd-lang
+     * probe GTNV, a direct call, which does not see the K flag: that it is the error return is read from W1; the other
+     * file numbers: inference). The own number is the own terminal. */
+    if (mon_is_other_terminal(device_no) || (device_no != 0u && mon_is_no_device(device_no)) ||
+        is_mass_storage_file(device_no)) {
+        mon_set_error(ctx, MON_ERR_ND500_ILLEGAL_MON_CALL);   /* 1013B */
+        return MON_ERROR;
+    }
 
     /* ---- Output phase: write the prompt (504B DVOUTS core) ---------------- */
     /* Not again when this is the same call coming back with part of its line typed (a host that

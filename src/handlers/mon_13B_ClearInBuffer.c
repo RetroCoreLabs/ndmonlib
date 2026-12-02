@@ -34,6 +34,11 @@ MonResult mon_work_13B_ClearInBuffer(MonContext* ctx, MonArgs_13B* a) {
      * (0 or 1) was measured; any other device is refused by name. Not measured: 13B
      * when the input comes from a MODE file; here such input is kept (below). */
     uint32_t device_no = mon_file_terminal_device(a->DeviceNumber);
+    /* The error device and another terminal (44B), at the console and at 47B: nd-lang probe GTNX. */
+    if (device_no == 2u || mon_is_other_terminal(device_no)) {
+        mon_set_error(ctx, device_no == 2u ? MON_ERR_BAD_FILE_NUMBER : MON_ERR_DEVICE_NOT_RESERVED);   /* 2, 5 */
+        return MON_ERROR;
+    }
     if (device_no > 1) {
         static char why[96];
         snprintf(why, sizeof why,

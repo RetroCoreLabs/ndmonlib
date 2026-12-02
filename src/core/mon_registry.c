@@ -664,7 +664,7 @@ void mon_register_all_handlers(void) {
         "Checks that a device is not reserved. If it is reserved, you will receive information about which RT",  /* Description */
         "[I] DeviceNumber (INTEGER2): Logical device number. See appendix B.\\n[I] IOFlag (INTEGER2): Input/output flag. 0=input part, 1=output part.\\n[O] ReturnValue (INTEGER2): RT description address of reserving RT program (output). 0=not reserved, -1=error.",  /* Parameter details */
         mon_140B_ReservationInfo,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_VALIDATED,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(

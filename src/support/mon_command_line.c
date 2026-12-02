@@ -14,6 +14,7 @@
 #include "ndmon/mon_error_text.h"
 #include "ndmon/mon_errors.h"
 #include "ndmon/mon_file_table.h"
+#include "ndmon/mon_parity.h"
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_session.h"
@@ -152,20 +153,85 @@ static int check_name(const char* spec, SintranFileName* fn, char* why, size_t w
     return mon_check_sintran_name(spec, fn, why, why_max);
 }
 
-/* Is an OUTPUT FILE: the terminal? 1 yes; 0 no and the refusal printed is the caller's: *code;
- * -1 not measured. An empty one is the terminal where the caller says so. */
-static int output_is_terminal(const char* out, uint32_t* code, char* why, size_t why_max) {
+/* Is an OUTPUT FILE: the terminal? */
+static bool output_is_terminal(const char* out) {
+    return strcasecmp(out, "TERMINAL") == 0 || strcasecmp(out, "TERM") == 0;
+}
+
+/* Opens an output file for sequential write: 0 and *file; the code of the refusal; -1 not measured. The type is SYMB
+ * when none is given; "NAME" in quotes makes a new file; an unquoted one must be there, and keeps no more than what is
+ * written to it. (LIST-FILES M1 to "LF1:SYMB", "LF2", LF2, M1:MODE; refused: LF1:DATA and "LF1:SYMB" again,
+ * "(SYSTEM)LF5:SYMB", (SYSTEM)NOSUCH5, (SYSTEM)MON-CALL-NAMES-A:DATA, "LF_6".) */
+static int output_open(const char* out, int* file, char* why, size_t why_max) {
     char path[512], text[200];
-    if (strcasecmp(out, "TERMINAL") == 0 || strcasecmp(out, "TERM") == 0) return 1;
-    if (out[0] != '"') {
-        const int r = mon_file_host_path(out, "SYMB", path, sizeof path, text, sizeof text);
+    const size_t len = strlen(out);
+    int r;
+    if (out[0] == '"') {
+        char inner[FIELD_MAX];
+        SintranFileName fn;
+        if (len < 3u || out[len - 1u] != '"') {
+            (void)no(why, why_max, "an output file with an empty name in quotes, or an unclosed quote");
+            return -1;
+        }
+        memcpy(inner, out + 1, len - 2u);
+        inner[len - 2u] = '\0';
+        r = check_name(inner, &fn, why, why_max);
+        if (r == MON_NAME_NOT_MEASURED) return -1;
+        if (r) return r;
+        if (fn.user[0] && strcasecmp(fn.user, mon_config_get_current_user()) != 0) {
+            if (strcasecmp(fn.user, "SYSTEM") == 0) return MON_ERR_NOT_DIRECTORY_ACCESS;
+            (void)no(why, why_max, "a new output file of another user than SYSTEM");
+            return -1;
+        }
+    } else {
+        if (strcasecmp(out, "LINE-PRINTER") == 0) { /* NO SUCH LOGICAL UNIT: the pack's printer has no device */
+            (void)no(why, why_max, "an output file that is a peripheral");
+            return -1;
+        }
+        r = mon_file_host_path(out, "SYMB", path, sizeof path, text, sizeof text);
         if (r == MON_ERR_NO_SUCH_FILE_NAME) {
-            *code = (uint32_t)r;
-            return 0;
+            if (!mon_name_is_terminal(out)) return r;
+            (void)no(why, why_max, "TERMINAL shortened to less than TERM");
+            return -1;
+        }
+        if (r != 0 && r != MON_ERR_NOT_DIRECTORY_ACCESS) {
+            (void)no(why, why_max, "this name of an output file");
+            return -1;
         }
     }
-    (void)no(why, why_max, "an output file that is there or is made new (ndmonlib writes to the "
-                           "terminal only)");
+    r = mon_file_open(out, "SYMB", ACCESS_SEQ_WRITE);
+    if (r >= FILE_NUMBER_MIN) {
+        *file = r;
+        return 0;
+    }
+    if (r == -62) return MON_ERR_FILE_ALREADY_EXISTS;
+    if (r == -46) return MON_ERR_NO_SUCH_FILE_NAME;
+    if (r == MON_OPEN_NO_RIGHT_BASE - MON_ERR_NOT_WRITE_ACCESS) return MON_ERR_NOT_WRITE_ACCESS;
+    if (why && why_max) snprintf(why, why_max, "an output file whose open answers %d", r);
+    return -1;
+}
+
+/* The lines of a listing written to the output file with even parity, and the file closed. 0, the code of the refusal,
+ * or -1 with why set. The lines were made before the open: whether a listing that takes in the file it is written to
+ * has it, when it is new, was not measured. */
+static int output_write(const char* out, const MonCommandLines* lines, char* why, size_t why_max) {
+    int file = 0;
+    int r;
+    if (lines->no_memory) {
+        (void)no(why, why_max, "no memory for the listing");
+        return -1;
+    }
+    r = output_open(out, &file, why, why_max);
+    if (r != 0) return r;
+    OpenFileEntry* entry = mon_file_table_get(file);
+    size_t done = 0;
+    (void)mon_parity_add_buf((uint8_t*)lines->buf, lines->n);
+    if (lines->n) done = mon_file_host_write(entry, (const uint8_t*)lines->buf, lines->n);
+    entry->current_position += (uint32_t)done;
+    mon_file_note_write(entry);
+    (void)mon_file_close(file);
+    if (done == lines->n) return 0;
+    (void)no(why, why_max, "the host did not take the whole listing");
     return -1;
 }
 
@@ -311,19 +377,29 @@ static int run_list_files(const Fields* f, const char* text, char* why, size_t w
         if (name[0]) return no(why, why_max, "LIST-FILES with an empty output file on the line");
         return mon_command_list_files(",,", why, why_max); /* LIST-FILES ,, */
     }
-    if (out[0]) {
-        uint32_t code = 0;
-        const int t = output_is_terminal(out, &code, why, why_max);
-        if (t < 0) return MON_COMMAND_NOT_SUPPORTED;
-        if (t == 0) return refuse(code);
-    }
+    const bool to_file = out[0] && !output_is_terminal(out);
+    MonCommandLines lines = {0};
+    int r;
     {
         /* ABC;2 listed nothing, as the pack held no version 2; the host keeps one version */
         char* v = strstr(name, ";2");
-        if (v && v[2] == '\0') return MON_COMMAND_DONE;
+        if (v && v[2] == '\0') {
+            if (to_file) return no(why, why_max, "LIST-FILES of a version to an output file");
+            return MON_COMMAND_DONE;
+        }
     }
     snprintf(params, sizeof params, "%s,TERMINAL", name);
-    return mon_command_list_files(params, why, why_max);
+    if (!to_file) return mon_command_list_files(params, why, why_max);
+    r = mon_command_list_files_to(params, &lines, why, why_max);
+    if (r == MON_COMMAND_DONE) {
+        /* a refused name came after the file was made: "M1","NQ3:SYMB" left an empty NQ3 */
+        const int w = output_write(out, &lines, why, why_max);
+        if (w < 0) r = MON_COMMAND_NOT_SUPPORTED;
+        else if (w > 0) (void)refuse((uint32_t)w);
+        else if (lines.error) (void)refuse(lines.error);
+    }
+    free(lines.buf);
+    return r;
 }
 
 static int run_copy_file(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -474,13 +550,9 @@ static int run_list_users(const Fields* f, const char* text, char* why, size_t w
     r = user_param(field(f, 0), want, sizeof want, why, why_max);
     if (r == USER_NOT_MEASURED) return MON_COMMAND_NOT_SUPPORTED;
     if (r > 0) return refuse((uint32_t)r);
-    if (out[0]) {                    /* ,, and an empty answer list on the terminal */
-        uint32_t code = 0;
-        const int t = output_is_terminal(out, &code, why, why_max);
-        if (t < 0) return MON_COMMAND_NOT_SUPPORTED;
-        if (t == 0) return refuse(code);
-    }
-    if (r == USER_OTHER_DIRECTORY) return MON_COMMAND_DONE; /* NODIR:LANE2 printed nothing */
+    const bool to_file = out[0] && !output_is_terminal(out);   /* ,, and an empty answer: the terminal */
+    MonCommandLines lines = {0};
+    if (r == USER_OTHER_DIRECTORY) goto listed;   /* NODIR:LANE2 printed nothing; to a file: an empty file */
     if (!mon_config_get_user_at(0, name, sizeof name))
         return no(why, why_max, "the SINTRAN root has no readable " MON_CONFIG_USER_FILE);
     for (unsigned i = 0; i <= 255u; i++) {   /* in the order of the user file's slots */
@@ -489,8 +561,15 @@ static int run_list_users(const Fields* f, const char* text, char* why, size_t w
             upper(name, name, sizeof name);
             if (want[0] && !mon_command_fits(want, strlen(want), name)) continue;
             snprintf(line, sizeof line, "USER %u : PACK-ONE:%s\r\n", index, name);
-            mon_command_put_text(line);
+            mon_command_put_line(to_file ? &lines : NULL, line);
         }
+    }
+listed:
+    if (to_file) {
+        r = output_write(out, &lines, why, why_max);
+        free(lines.buf);
+        if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+        if (r > 0) return refuse((uint32_t)r);
     }
     return MON_COMMAND_DONE;
 }
@@ -522,12 +601,9 @@ static int run_help(const Fields* f, const char* text, char* why, size_t why_max
     (void)text;
     upper(field(f, 0), want, sizeof want);
     if (want[0] == '"') want[0] = '\0';      /* HELP "CRE" gave the whole list */
-    if (out[0]) {
-        uint32_t code = 0;
-        const int t = output_is_terminal(out, &code, why, why_max);
-        if (t < 0) return MON_COMMAND_NOT_SUPPORTED;
-        if (t == 0) return refuse_framed(code);
-    }
+    const bool to_file = out[0] && !output_is_terminal(out);
+    MonCommandLines lines = {0};
+    MonCommandLines* const to = to_file ? &lines : NULL;
     for (size_t i = 0; i < n; i++) {
         const char mark = mon_command_mark(i);
         /* printed twice, one line after the other */
@@ -535,12 +611,18 @@ static int run_help(const Fields* f, const char* text, char* why, size_t why_max
                           strcmp(names[i], "COLD-START") == 0 ? 2 : 1;
         if (want[0] && !mon_command_fits(want, strlen(want), names[i])) continue;
         for (int k = 0; k < times; k++) {
-            mon_command_put_text(mark == 'R' ? "RT:       " : mark == 'S' ? "SYSTEM:   " : "          ");
-            mon_command_put_text(names[i]);
-            mon_command_put_text("\r\n");
+            mon_command_put_line(to, mark == 'R' ? "RT:       " : mark == 'S' ? "SYSTEM:   " : "          ");
+            mon_command_put_line(to, names[i]);
+            mon_command_put_line(to, "\r\n");
         }
     }
-    if (want[0] == '\0') mon_command_put_text("          \r\n"); /* the end of the whole list */
+    if (want[0] == '\0') mon_command_put_line(to, "          \r\n"); /* the end of the whole list */
+    if (to_file) {                           /* the empty line after the list stays at the terminal */
+        const int r = output_write(out, &lines, why, why_max);
+        free(lines.buf);
+        if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+        if (r > 0) return refuse_framed((uint32_t)r);
+    }
     mon_command_put_text("\r\n");
     return MON_COMMAND_DONE;
 }

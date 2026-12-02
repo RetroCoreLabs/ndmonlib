@@ -11,9 +11,26 @@
 #include "ndmon/mon_command.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 /* Text to the console of the session served, as it stands. */
 void mon_command_put_text(const char* s);
+
+/* What a listing collects for an output file: the lines, and the refusal printed at the terminal (0 none). */
+typedef struct MonCommandLines
+{
+    char *buf;       /* free() */
+    size_t n;
+    size_t cap;
+    uint32_t error;
+    int no_memory;
+} MonCommandLines;
+
+/* A line of a listing: to lines, or to the console when lines is NULL. */
+void mon_command_put_line(MonCommandLines *lines, const char *s);
+
+/* mon_command_list_files with its lines, and its refusal, kept in lines; at the console when NULL. */
+int mon_command_list_files_to(const char *params, MonCommandLines *lines, char *why, size_t why_max);
 
 /* 1 when the name (len characters) fits the command part by part: no more parts than the
  * command, and each part the start of the command's part at the same place. */

@@ -6,8 +6,7 @@
  * and write, the size, and more.
  *
  * Device Classification (SINTRAN Appendix B):
- *   0, 1, 2, the terminals, numbers with no device: refused (device_refused)
- *   Octal 3-77 that is another device: -> Synthetic terminal ObjectEntry (names made up, not measured: BUGS.md M55)
+ *   0 to 77B, the terminals, numbers with no device: refused (device_refused)
  *   Octal 100-177 (64-127):   Open mass storage files -> OpenFileTable lookup
  *   All others:               Unsupported -> Error 46
  *
@@ -64,36 +63,6 @@ static void write_object_entry_to_memory(MonContext* ctx, uint32_t addr,
     }
 }
 
-/* Handle character devices (0-63): Return synthetic terminal ObjectEntry */
-static MonResult handle_character_device(MonContext* ctx, uint32_t device_no,
-                                         uint32_t buff_addr) {
-    ObjectEntry entry;
-    char name[17];
-
-    /* Generate name based on device number */
-    switch (device_no) {
-        case 3:
-            snprintf(name, sizeof(name), "ERROR-LOG");
-            break;
-        default:
-            snprintf(name, sizeof(name), "DEVICE-%u", device_no);
-            break;
-    }
-
-    object_entry_init_terminal(&entry, name, (uint16_t)device_no);
-
-    /* Serialize and write to memory */
-    uint8_t buffer[64];
-    object_entry_to_buffer(&entry, buffer);
-    write_object_entry_to_memory(ctx, buff_addr, buffer);
-
-    mon_log(MON_LOG_INFO, MON_ID_41B ": OUT: Device %o -> '%s'",
-            device_no, name);
-
-    mon_set_success(ctx);
-    return MON_SUCCESS;
-}
-
 /* Handle mass storage files (64-127): Look up in OpenFileTable */
 static MonResult handle_mass_storage_file(MonContext* ctx, uint32_t file_number,
                                           uint32_t buff_addr) {
@@ -123,12 +92,12 @@ static MonResult handle_mass_storage_file(MonContext* ctx, uint32_t file_number,
     return MON_SUCCESS;
 }
 
-/* A device that is no mass storage file, as SINTRAN III answered (nd-lang probes MONPQ, MONTM and GTNA on lane 2,
- * at the console and at terminal 47B): 133B for 1, 2 and every terminal, the own number and the TADs too (a TAD and 2
- * from an ND-100 program only); 132B for 0 (ND-100 program only), 11B and 777B. The buffer is
- * not written. */
+/* A device that is no mass storage file, as SINTRAN III answered (nd-lang probes MONPQ, MONTM, GTNA and GTNS on lane
+ * 2, at the console and at terminal 47B): 133B for 1, 2, 3, 7, 17B, every terminal, the own number and the TADs; 132B
+ * for 0, 5, 11B and 777B. The other numbers below 100B by whether there is a device (inference). The buffer is not
+ * written. Until 2026-12-02 an ND-500 program got an entry with a made-up name for 3 to 77B. */
 static bool device_refused(MonContext* ctx, uint32_t dev) {
-    if (dev == 1u || dev == 2u || is_terminal(dev)) {
+    if (dev == 1u || is_terminal(dev) || mon_logical_device_defined(dev)) {
         mon_set_error(ctx, MON_ERR_NOT_MASS_STORAGE);   /* 133B */
         return true;
     }
@@ -189,16 +158,11 @@ MonResult mon_41B_ReadObjectEntry(MonContext* ctx) {
 
     /*
      * Route by device class (SINTRAN Appendix B):
-     *   - Character devices (0-63): Console I/O
      *   - Mass storage files (64-127): OpenFileTable lookup
-     *   - 0, 1, 2, terminals, numbers with no device: 133B or 132B
+     *   - Below 100B, terminals, numbers with no device: 133B or 132B
      *   - All others: Error 46 (unsupported)
      */
     if (!is_mass_storage_file(file_number) && device_refused(ctx, file_number)) return MON_ERROR;
-
-    if (is_character_device(file_number)) {
-        return handle_character_device(ctx, file_number, buff_addr);
-    }
 
     if (is_mass_storage_file(file_number)) {
         return handle_mass_storage_file(ctx, file_number, buff_addr);

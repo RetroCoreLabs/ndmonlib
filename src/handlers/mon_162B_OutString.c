@@ -78,9 +78,12 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
      * and 777B printed the text.)
      * nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md, BUGS.md M10. */
     if (ctx->caller_nd100) {
-        if (mon_is_other_terminal(device_no)) {
-            mon_request_halt(ctx, "OutString (162B) on another terminal than the own one was not measured from an ND-100 program");
-            return MON_ERROR;
+        /* Another terminal, and the error device (2) away from the console: nothing printed, 140005B in A, at P+1
+         * as always (nd-lang probe MONTW at the console and at 47B: 44B, 47B, 61B, 1040B, 2). */
+        if (mon_is_other_terminal(device_no) || (device_no == 2u && mon_session()->terminal_no > 1u)) {
+            a->ReturnStatus = 0140005u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
         }
     } else if (mon_is_other_terminal(device_no)) {
         mon_set_error(ctx, MON_ERR_ND500_MON_CALL_ERROR);   /* 1003B, nd-lang probe GTNA */

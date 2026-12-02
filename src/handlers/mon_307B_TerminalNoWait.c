@@ -18,6 +18,7 @@
  */
 
 #include "mon_file_table.h"
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -43,8 +44,17 @@ MonResult mon_work_307B_TerminalNoWait(MonContext* ctx, MonArgs_307B* a) {
      * 100B and 177777B gave 177777B in A, device 1 0 (nd-lang tests/moncall M307, ND-100
      * golden): the ND-100 fetch reads 16-bit words, so -1 is 177777B there and takes the
      * 1003B path; the generated ND-100 return puts 177777B in A for any error.
-     * Another terminal number was not measured; ndmonlib has only the own terminal and
-     * answers 1003B for it (inference from 0, 777B and 100B). */
+     * Another terminal (44B): 1003B. 1 is the console's number here: at 47B 1003B, the own number 47B normal; 2, the
+     * error device, as 1 (normal at the console, 1003B at 47B; what No Wait on it changes was not measured, nothing is
+     * kept). Probes GTNX, GTNA; ND-100 the same with 177777B (MONTW). */
+    if (mon_session()->terminal_no > 1u && (a->DeviceNumber == 1u || a->DeviceNumber == 2u)) {
+        mon_set_error(ctx, MON_ERR_ND500_MON_CALL_ERROR);    /* 1003B */
+        return MON_ERROR;
+    }
+    if (device_no == 2u) {
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if (device_no > 0177777u) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);       /* 174B */
         return MON_ERROR;

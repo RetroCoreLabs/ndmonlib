@@ -2218,8 +2218,8 @@ static void test_nd100_50B(void) {
               "ND-100 16B after it: 166006B, all 16 bits kept (MONPZ 03)");
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
         c.t = 0777; c.a = 6; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 017;
-        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-              "ND-100 17B on device 777B: not measured, stops by name");
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 025,
+              "ND-100 17B on device 777B: 25B at P+1 (MONTW)");
         mon_set_terminal_type(1u, 0);
 
         /* 321B from an ND-100 program (nd-lang probe MONQH on lane 2): A the function, T 0 or 1,
@@ -5718,6 +5718,89 @@ static bool mt_ok(const MonContext* c, MonResult r) {
                     c->halt_requested ? c->halt_reason : "-");
     return ok;
 }
+/* An ND-100 call with T and A loaded; D 7. */
+static MonResult mt_100(MonContext* ctx, MonNd100* c, uint32_t no, uint16_t t, uint16_t a) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read;
+    c->write_word = m50_write;
+    c->skip = -1;
+    c->t = t;
+    c->a = a;
+    c->d = 7;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->session = mon_session();
+    ctx->mon_number = no;
+    out_len = 0;
+    out_text[0] = '\0';
+    return mon_nd100_dispatch(ctx, c);
+}
+
+/* An ND-100 call with the address of a list of three addresses in A: dev, v2, v3 (162B: the text XY, 2 bytes). */
+static MonResult mt_list(MonContext* ctx, MonNd100* c, uint32_t no, uint16_t dev) {
+    m50_mem[0100] = 0110;
+    m50_mem[0101] = 0120;
+    m50_mem[0102] = 0130;
+    m50_mem[0110] = dev;
+    m50_mem[0120] = no == 0162u ? (uint16_t)(('X' << 8) | 'Y') : 0u;
+    m50_mem[0130] = no == 0162u ? 2u : 0u;
+    return mt_100(ctx, c, no, 0, 0100);
+}
+
+/* nd-lang probe MONTW, at the console and at 47B, run by LANE2 and by SYSTEM. */
+static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
+    static const uint16_t others[] = { 044u, 061u, 01040u };
+    MonContext ctx;
+    MonNd100 c;
+    for (size_t i = 0; i < 3; i++) {
+        (void)mt_list(&ctx, &c, 0162, others[i]);
+        check(!ctx.halt_requested && c.skip != 1 && c.a == 0140005u && out_len == 0u,
+              "ND-100 162B of another terminal: 140005B, nothing printed");
+        for (uint16_t io = 1; io <= 2; io++) {
+            (void)mt_100(&ctx, &c, 0263, others[i], io);
+            check(!ctx.halt_requested && c.skip == 1 && c.t == 1 && c.a == 0 && c.d == (others[i] > 077u ? 01005u : 5u),
+                  "ND-100 263B of another terminal, IOFlag 1 and 2");
+        }
+        (void)mt_100(&ctx, &c, 017, others[i], 7);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 025, "ND-100 17B of another terminal by LANE2: 25B");
+    }
+    (void)mt_list(&ctx, &c, 0162, 2);
+    check(!ctx.halt_requested && c.a == 0140005u && out_len == 0u, "ND-100 162B of 2 away from the console: 140005B");
+    (void)mt_list(&ctx, &c, 0162, 047);
+    check(!ctx.halt_requested && c.a == 0 && strcmp(out_text, "XY") == 0, "ND-100 162B of the own number");
+    for (uint16_t io = 1; io <= 2; io++) {
+        (void)mt_100(&ctx, &c, 0263, 1, io);
+        check(!ctx.halt_requested && c.skip == 1 && c.d == 5, "ND-100 263B of 1 at 47B, output part: 5B");
+        (void)mt_100(&ctx, &c, 0263, 2, io);
+        check(!ctx.halt_requested && c.skip == 1 && c.t == 1 && c.d == 045, "ND-100 263B of 2, output part: 45B");
+        (void)mt_100(&ctx, &c, 0263, 011, io);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 033, "ND-100 263B of 11B, output part: 33B");
+    }
+    (void)mt_100(&ctx, &c, 0263, 2, 0);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 033, "ND-100 263B of 2, input part: 33B");
+    (void)mt_100(&ctx, &c, 017, 2, 7);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 025, "ND-100 17B of 2 by LANE2: 25B");
+    (void)mon_session_serve(&mon_system()->console);
+    (void)mt_100(&ctx, &c, 0263, 1, 1);
+    check(!ctx.halt_requested && c.skip == 1 && c.d == 045, "ND-100 263B of 1 at the console, output part: 45B");
+    (void)mt_list(&ctx, &c, 0162, 047);
+    check(!ctx.halt_requested && c.a == 0140005u, "ND-100 162B of 47B at the console: 140005B");
+    (void)mon_session_serve(s39);
+
+    (void)snprintf(s39->user, sizeof s39->user, "SYSTEM");
+    (void)mt_100(&ctx, &c, 017, 060, 53);
+    check(!ctx.halt_requested && c.skip == 1 && s48->terminals[1].terminal_type == 53, "ND-100 17B of a used terminal by SYSTEM");
+    s48->terminals[1].terminal_type = 0;
+    (void)mt_100(&ctx, &c, 017, 044, 7);
+    check(ctx.halt_requested, "ND-100 17B by SYSTEM of a terminal nobody uses: stops by name");
+    (void)mt_100(&ctx, &c, 017, 011, 7);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 033, "ND-100 17B of 11B by SYSTEM: 33B");
+    (void)mt_100(&ctx, &c, 017, 2, 7);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 033, "ND-100 17B of 2 by SYSTEM: 33B");
+    (void)mt_100(&ctx, &c, 017, 0100, 7);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 2, "ND-100 17B of 100B by SYSTEM: 2");
+    s39->user[0] = '\0';
+}
+
 static void test_terminal_numbers_nd500(void) {
     static const uint32_t none[] = { 011u, 0777u }, others[] = { 044u, 060u, 01040u, 1u };
     static MonSession s39, s48;
@@ -5806,6 +5889,82 @@ static void test_terminal_numbers_nd500(void) {
     r = mt_call(&ctx, 013, 1, 047, 0);          check(mt_ok(&ctx, r), "13B of the own number");
     r = mt_call(&ctx, 052, 2, 047, 0);          check(mt_ok(&ctx, r), "52B of the own number");
 
+    /* 140B: the part's holder (nd-lang probes GTNR, GTNS): the status in W1 and the third argument */
+    static const struct { uint32_t dev, part, want; } who[] = {
+        { 0, 0, 0177777u }, { 5, 0, 0177777u }, { 011, 1, 0177777u }, { 0100, 0, 0177777u }, { 0777, 1, 0177777u },
+        { 1, 0, 023337u }, { 1, 1, 023337u }, { 2, 0, 023337u }, { 2, 1, 023337u }, { 3, 0, 0 }, { 7, 1, 0 },
+        { 017, 0, 0 }, { 044, 0, 0 }, { 01040, 0, 0 }, { 01400, 1, 0 } };
+    for (size_t i = 0; i < sizeof who / sizeof who[0]; i++) {
+        last_i1 = 0123456u;
+        r = mt_call(&ctx, 0140, 3, who[i].dev, who[i].part);
+        check(mt_ok(&ctx, r) && last_i1 == who[i].want && mock_read_word(NULL, 0x310) == who[i].want, "140B of a device");
+        if (last_i1 != who[i].want) printf("  device %o part %u: %o\n", who[i].dev, who[i].part, last_i1);
+    }
+    r = mt_call(&ctx, 0140, 3, 047, 0);
+    check(mt_ok(&ctx, r) && last_i1 == mon_session_rt(&s39)->address, "140B of the own number: the own background program");
+    r = mt_call(&ctx, 0140, 3, 0xFFFFFFFFu, 0);
+    check(mt_err(&ctx, r, 0174), "140B of -1: 174B");
+    r = mt_call(&ctx, 0140, 3, 1, 3);
+    check(mt_ok(&ctx, r) && last_i1 == 023337u, "140B of 1, part 3: as its parts");
+    r = mt_call(&ctx, 0140, 3, 0177777u, 0);
+    check(mt_ok(&ctx, r) && last_i1 == 0177777u, "140B of 177777B: no device");
+    static const uint16_t unmeasured[][2] = { { 190, 0 }, { 646, 0 }, { 646, 1 }, { 670, 0 }, { 671, 0 }, { 1600, 0 } };
+    for (size_t i = 0; i < sizeof unmeasured / sizeof unmeasured[0]; i++) {
+        (void)mt_call(&ctx, 0140, 3, unmeasured[i][0], unmeasured[i][1]);
+        check(ctx.halt_requested, "140B of a number held by a program of the system, or not swept: stops by name");
+    }
+    (void)mon_session_serve(&mon_system()->console);
+    mon_session_remove(NULL);
+    (void)mon_session_serve(&s39);
+    r = mt_call(&ctx, 0140, 3, 1, 0);
+    check(mt_ok(&ctx, r) && last_i1 == 0, "140B of the console with nobody there: 0");
+    (void)mt_call(&ctx, 0140, 3, 1, 3);
+    check(ctx.halt_requested, "140B of 1 with nobody there, part 3: stops by name");
+    check(mon_session_add(&mon_system()->console, 1) == 1, "the console is there again");
+    (void)mon_session_serve(&s39);
+    check(mon_reserve_device(061, 1, false) == 0, "61B reserved, output part");
+    r = mt_call(&ctx, 0140, 3, 061, 1);
+    check(mt_ok(&ctx, r) && last_i1 == mon_session_rt(&s39)->address, "140B of 61B, output part reserved here");
+    r = mt_call(&ctx, 0140, 3, 061, 0);
+    check(mt_ok(&ctx, r) && last_i1 == 0, "140B of 61B, its input part");
+    (void)mon_release_device(061, 1);
+    check(mon_reserve_device(061, 0, false) == 0, "61B reserved, input part");
+    r = mt_call(&ctx, 0140, 2, 061, 0);
+    check(mt_ok(&ctx, r) && last_i1 == mon_session_rt(&s39)->address, "140B of 61B, reserved here");
+    r = mt_call(&ctx, 0140, 3, 061, 1);
+    check(mt_ok(&ctx, r) && last_i1 == 0, "140B of 61B, its output part");
+    (void)mon_session_serve(&s48);
+    r = mt_call(&ctx, 0140, 3, 061, 0);
+    check(mt_ok(&ctx, r) && last_i1 == mon_session_rt(&s39)->address, "140B of 61B from another terminal");
+    (void)mon_session_serve(&s39);
+    (void)mon_release_device(061, 0);
+    r = mt_call(&ctx, 0140, 3, 061, 0);
+    check(mt_ok(&ctx, r) && last_i1 == 0, "140B of 61B after its release");
+
+    /* 41B of every other device below 100B (GTNS): 133B for a device, 132B for none */
+    static const struct { uint32_t dev; int32_t code; } e41[] = {
+        { 0, 0132 }, { 2, 0133 }, { 3, 0133 }, { 5, 0132 }, { 7, 0133 }, { 017, 0133 }, { 01042, 0133 } };
+    for (size_t i = 0; i < sizeof e41 / sizeof e41[0]; i++) {
+        r = mt_call(&ctx, 041, 2, e41[i].dev, 0);
+        check(mt_err(&ctx, r, e41[i].code), "41B of a device, ND-500");
+        check(mock_mem[0x308] == 0 && mock_mem[0x309] == 0 && mock_mem[0x30A] == 0, "41B: the buffer is not written");
+    }
+    /* 17B (GTNS): another terminal and a number that is none 1003B, -1 and 200000B 174B, 0 the own terminal */
+    static const struct { uint32_t dev, type; int32_t code; } e17[] = {
+        { 044, 7, 01003 }, { 011, 7, 01003 }, { 0777, 7, 01003 }, { 0100, 7, 01003 }, { 0xFFFFFFFFu, 7, 0174 },
+        { 1, 0xFFFFFFFFu, 0174 }, { 1, 0200000u, 0174 } };
+    s39.terminals[1].terminal_type = 40;
+    for (size_t i = 0; i < sizeof e17 / sizeof e17[0]; i++) {
+        r = mt_call(&ctx, 017, 2, e17[i].dev, e17[i].type);
+        check(mt_err(&ctx, r, e17[i].code) && s39.terminals[1].terminal_type == 40, "17B refused, ND-500");
+    }
+    r = mt_call(&ctx, 017, 2, 0, 41);
+    check(mt_ok(&ctx, r) && s39.terminals[1].terminal_type == 41, "17B of 0: the own terminal");
+    r = mt_call(&ctx, 017, 2, 1, 0177777u);
+    check(mt_ok(&ctx, r) && mt_call(&ctx, 016, 2, 1, 0) == MON_SUCCESS && mock_read_word(NULL, 0x308) == 0177777u,
+          "17B of 177777B: 16B gives 177777B");
+    s39.terminals[1].terminal_type = 0;
+
     /* 8-bit output mode is kept for the own terminal: a byte sent to its number has it too */
     mon_set_eight_bit_io(1u, true);
     static const uint32_t out_calls[] = { 022u, 024u, 0162u, 0504u };
@@ -5867,6 +6026,68 @@ static void test_terminal_numbers_nd500(void) {
               "503B, 511B of the own number: the own terminal's tables");
     }
     s39.console = &mt_io;
+
+    /* 263B, 45B and 41B of a TAD and of 1042B to 1052B, 263B of 1 (GTNS) */
+    for (uint32_t d = 01042u; d <= 01052u; d++) {
+        r = mt_call(&ctx, 0263, 4, d, 0);
+        check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 01005u, "263B of 1042B to 1052B: 1005B");
+    }
+    r = mt_call(&ctx, 0263, 4, 1, 1);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 5u, "263B of 1 at 47B, output part: 5B");
+    for (uint32_t io = 0; io < 2u; io++) {
+        r = mt_call(&ctx, 0263, 4, 01400, io);
+        check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x310) == 2u && mock_read_word(NULL, 0x318) == 5u, "263B of a TAD");
+    }
+    r = mt_call(&ctx, 045, 4, 01400, 0);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 0114060u && mock_read_word(NULL, 0x310) == 3u, "45B of a TAD");
+    r = mt_call(&ctx, 041, 2, 01400, 0);        check(mt_err(&ctx, r, 0133), "41B of a TAD: 133B");
+
+    /* 511B of another number (GTNV): W1 1013B, nothing printed, the count as it was */
+    static const uint32_t d511[] = { 011u, 0777u, 044u, 01040u, 0100u };
+    for (size_t i = 0; i < sizeof d511 / sizeof d511[0]; i++) {
+        (void)mt_call(&ctx, 0511, 16, d511[i], 4);
+        mock_write_word(NULL, 0x300, d511[i]);
+        mock_write_word(NULL, 0x308, 4u);
+        mock_write_word(NULL, 0x300u + 14u * 8u, 3u);
+        mock_write_word(NULL, 0x300u + 15u * 8u, 0123456u);
+        out_len = 0;
+        r = mon_dispatch(&ctx);
+        check(mt_err(&ctx, r, 01013) && out_len == 0u && mock_read_word(NULL, 0x300u + 15u * 8u) == 0123456u,
+              "511B of another number: 1013B");
+    }
+    terminal_numbers_nd100(&s39, &s48);
+
+    /* At 47B and at the console (GTNX): 36B and 307B of 1 and 2, 13B, 52B, 17B by SYSTEM */
+    for (uint32_t no = 036u; no <= 0307u; no += 0307u - 036u) {
+        r = mt_call(&ctx, no, 4, 1, 0);         check(mt_err(&ctx, r, 01003), "36B, 307B of 1 at 47B: 1003B");
+        r = mt_call(&ctx, no, 4, 2, 0);         check(mt_err(&ctx, r, 01003), "36B, 307B of 2 at 47B: 1003B");
+        r = mt_call(&ctx, no, 4, 047, 0);       check(mt_ok(&ctx, r), "36B, 307B of the own number at 47B");
+        (void)mon_session_serve(&mon_system()->console);
+        r = mt_call(&ctx, no, 4, 1, 0);         check(mt_ok(&ctx, r), "36B, 307B of 1 at the console");
+        r = mt_call(&ctx, no, 4, 2, 0);         check(mt_ok(&ctx, r), "36B, 307B of 2 at the console");
+        r = mt_call(&ctx, no, 4, 044, 0);       check(mt_err(&ctx, r, 01003), "36B, 307B of another terminal: 1003B");
+        (void)mon_session_serve(&s39);
+        MonNd100 c100;
+        (void)mt_list(&ctx, &c100, no, 1);      check(c100.a == 0177777u, "ND-100 36B, 307B of 1 at 47B: 177777B");
+        (void)mt_list(&ctx, &c100, no, 047);    check(c100.a == 0, "ND-100 36B, 307B of the own number: 0");
+    }
+    r = mt_call(&ctx, 013, 1, 2, 0);            check(mt_err(&ctx, r, 2), "13B of 2: 2");
+    r = mt_call(&ctx, 013, 1, 044, 0);          check(mt_err(&ctx, r, 5), "13B of another terminal: 5");
+    r = mt_call(&ctx, 013, 1, 1, 0);            check(mt_ok(&ctx, r), "13B of 1 at 47B");
+    r = mt_call(&ctx, 052, 2, 2, 0);            check(mt_err(&ctx, r, 01003), "52B of 2: 1003B");
+    r = mt_call(&ctx, 052, 2, 1, 0);            check(mt_ok(&ctx, r), "52B of 1 at 47B");
+    r = mt_call(&ctx, 052, 2, 044, 0);          check(mt_ok(&ctx, r), "52B of another terminal: normal return");
+    (void)snprintf(s39.user, sizeof s39.user, "SYSTEM");
+    r = mt_call(&ctx, 017, 2, 060, 7);
+    check(mt_ok(&ctx, r) && s48.terminals[1].terminal_type == 7, "17B of a used terminal by SYSTEM, ND-500");
+    r = mt_call(&ctx, 016, 2, 060, 0);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 7u, "16B gives it");
+    s48.terminals[1].terminal_type = 0;
+    r = mt_call(&ctx, 017, 2, 011, 7);          check(mt_err(&ctx, r, 01003), "17B of 11B by SYSTEM: 1003B");
+    r = mt_call(&ctx, 017, 2, 0777, 7);         check(mt_err(&ctx, r, 01003), "17B of 777B by SYSTEM: 1003B");
+    (void)snprintf(s39.user, sizeof s39.user, "RT");
+    (void)mt_call(&ctx, 017, 2, 060, 7);        check(ctx.halt_requested, "17B of another terminal by RT: stops by name");
+    s39.user[0] = '\0';
 
     /* Reservations: 1 is the console's terminal, not the own one (GTNR). */
     r = mt_call(&ctx, 0122, 4, 1, 0);

@@ -400,7 +400,7 @@ static void release_session_reservations(void) {
 /* A terminal somebody is logged in at is reserved by his background program for as long as he is: at
  * terminal 47B 122B of 1, the console with a user, gave -1 and of 47B 0; 123B of either returned
  * normally and 140B named the same background programs before and after (nd-lang probe GTNR, lane 2, input part;
- * the output part: inference). 1 is the console's number here, not the own terminal. */
+ * GTNS, output part). 1 is the console's number here, not the own terminal. */
 static MonSession* terminal_user(uint32_t device_no) {
     for (MonSession* o = mon_system()->sessions; o; o = o->next) {
         if (o->terminal_no == device_no) return o;
@@ -493,6 +493,25 @@ int mon_release_device(uint32_t device_no, uint8_t io_flag) {
     mon_log(MON_LOG_DEBUG, "MON RELES: Released device %u (%s)",
               device_no, io_flag == IO_FLAG_INPUT ? "input" : "output");
     return 0;
+}
+
+MonSession* mon_device_holder(uint32_t device_no, uint8_t io_flag)
+{
+    MonSession* user = terminal_user(device_no == 2u ? 1u : device_no);
+    if (user != NULL)
+    {
+        return user;
+    }
+    if (device_no >= MAX_DEVICES || io_flag > 1u)
+    {
+        return NULL;
+    }
+    const ReservationEntry* entry = &mon_system()->reservations[device_no];
+    if (io_flag == IO_FLAG_INPUT)
+    {
+        return entry->reserved_input ? entry->input_session : NULL;
+    }
+    return entry->reserved_output ? entry->output_session : NULL;
 }
 
 bool mon_is_device_reserved(uint32_t device_no, uint8_t io_flag) {
@@ -2797,6 +2816,7 @@ volatile int* mon_console_stop_flag(void) {
 }
 
 static void stdio_signal_handler(int sig) {
+    const int saved_errno = errno;   /* tcsetattr and signal may set it; the code the signal came in must not see it */
     if (s_stop_looked_at && s_stop_flag == 0) {
         s_stop_flag = 1;   /* not the signal: 2 asks a run library for a dump */
 #ifdef _WIN32
@@ -2807,6 +2827,7 @@ static void stdio_signal_handler(int sig) {
     stdio_restore_terminal();
     signal(sig, SIG_DFL);
     raise(sig);
+    errno = saved_errno;
 }
 
 /* Sets the handler unless the host has set one of its own. No SA_RESTART: a read that waits ends. */

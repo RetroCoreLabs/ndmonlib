@@ -414,10 +414,99 @@ static void listing(void)
     check(type("list-files zz,terminal", NULL, NULL, NULL) == MON_COMMAND_DONE &&
           strstr(s_out, "(PACK-ONE:LANE2)ZZ:SYMB;1" NL) != NULL, "list-files zz,terminal");
     told("LIST-FILES ZZ,NOSUCH", NULL, NULL, NL "NO SUCH FILE NAME" NL);
-    stops("LIST-FILES ZZ,\"OUT:SYMB\"", NULL);
     asked("COPY-FILE", "\"NEW\"", NULL, "DESTINATION FILE: \"NEW\"" NL "SOURCE FILE: ");
     told("COPY-FILE \"NEW:SYMB\",ZZ:SYMB", NULL, NULL, "");
     check(there("LANE2/NEW.SYMB"), "copied");
+}
+
+/* A file holds this text: with even parity, or flagged in its side file and without it. */
+static void holds(const char *host, const char *text)
+{
+    char path[256];
+    char got[4096];
+    size_t n = 0;
+    FILE *f;
+    (void)snprintf(path, sizeof path, "%s/%s", s_root, host);
+    f = fopen(path, "rb");
+    if (f != NULL)
+    {
+        n = fread(got, 1, sizeof got - 1u, f);
+        (void)fclose(f);
+    }
+    for (size_t i = 0; i < n; i++)
+    {
+        got[i] = (char)(got[i] & 0x7F);
+    }
+    got[n] = '\0';
+    if (f == NULL || strcmp(got, text) != 0)
+    {
+        printf("%s: [%s]\n", f != NULL ? "holds" : "not there", f != NULL ? got : "");
+    }
+    check(f != NULL && strcmp(got, text) == 0, host);
+}
+
+/* Output files, as LIST-FILES, LIST-USERS and HELP made them on lane 2 */
+static void output_files(void)
+{
+    static char line[sizeof s_out];
+    file("LANE2/M1.SYMB");
+    file("LANE2/M1.MODE");
+    file("SYSTEM/OUT9.DATA");
+    check(type("LIST-FILES M1,TERMINAL", NULL, NULL, NULL) == MON_COMMAND_DONE && s_n > 60u, "M1 listed");
+    (void)snprintf(line, sizeof line, "%s", s_out);
+    told("LIST-FILES M1,\"LF1:SYMB\"", NULL, NULL, "");
+    holds("LANE2/LF1.SYMB", line);
+    {
+        char path[256];
+        FILE *f;
+        (void)snprintf(path, sizeof path, "%s/LANE2/LF1.SYMB.xat", s_root);
+        f = fopen(path, "rb");
+        check(f != NULL, "LF1:SYMB has a side file");
+        if (f != NULL)
+        {
+            char got[1024];
+            got[fread(got, 1, sizeof got - 1u, f)] = '\0';
+            (void)fclose(f);
+            check(strstr(got, "ndfs.parity") != NULL, "LF1:SYMB was written with even parity");
+        }
+    }
+    told("LIST-FILES M1,\"LF2\"", NULL, NULL, "");
+    holds("LANE2/LF2.SYMB", line);
+    told("LIST-FILES NOSUCH,\"LF3:SYMB\"", NULL, NULL, "");
+    holds("LANE2/LF3.SYMB", "");
+    told("LIST-FILES NOSUCH,LF2", NULL, NULL, "");                 /* an existing one is cut to what is written */
+    holds("LANE2/LF2.SYMB", "");
+    told("LIST-FILES M1,LF2:SYMB", NULL, NULL, "");
+    holds("LANE2/LF2.SYMB", line);
+    told("LIST-FILES M1,LF1:DATA", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    told("LIST-FILES M1,\"LF1:SYMB\"", NULL, NULL, NL "FILE ALREADY EXISTS" NL);
+    told("LIST-FILES M1,\"(SYSTEM)LF5:SYMB\"", NULL, NULL, NL "NOT DIRECTORY ACCESS" NL);
+    told("LIST-FILES M1,(SYSTEM)NOSUCH5", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    told("LIST-FILES M1,(SYSTEM)OUT9:DATA", NULL, NULL, NL "NOT WRITE ACCESS" NL);
+    told("LIST-FILES M1,\"LF_6\"", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("LIST-FILES \"M1\",\"NQ3:SYMB\"", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    holds("LANE2/NQ3.SYMB", "");
+    told("LIST-FILES", "M1", "\"LF7\"", "FILE NAME: M1" NL "OUTPUT FILE: \"LF7\"" NL);
+    holds("LANE2/LF7.SYMB", line);
+    stops("LIST-FILES M1,\"\"", NULL);
+    stops("LIST-FILES M1,\"", NULL);
+    stops("LIST-FILES M1,LINE-PRINTER", NULL);
+    stops("LIST-FILES M1,TERMI", NULL);
+    told("LIST-USERS LANE2,\"LU1:SYMB\"", NULL, NULL, "");
+    holds("LANE2/LU1.SYMB", "USER 9 : PACK-ONE:LANE2" NL);
+    told("LIST-USERS NOSUCH,LU1", NULL, NULL, "");
+    holds("LANE2/LU1.SYMB", "");
+    told("LIST-USERS NODIR:X,\"LU4:SYMB\"", NULL, NULL, "");
+    holds("LANE2/LU4.SYMB", "");
+    told("LIST-USERS (X),\"NQ4:SYMB\"", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    check(!there("LANE2/NQ4.SYMB"), "NQ4 is not made");
+    told("HELP CREATE-F,\"HE1:SYMB\"", NULL, NULL, NL);
+    holds("LANE2/HE1.SYMB", "          CREATE-FRIEND" NL "          CREATE-FILE" NL);
+    told("HELP NOSUCH,\"HE3\"", NULL, NULL, NL);
+    holds("LANE2/HE3.SYMB", "");
+    told("HELP CREATE,\"NQ_5\"", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL NL);
+    told("HELP CREATE,\"HE1:SYMB\"", NULL, NULL, NL "FILE ALREADY EXISTS" NL NL);
+    told("HELP CREATE,NQ6:DATA", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
 }
 
 static void sessions(void)
@@ -453,6 +542,7 @@ int main(void)
     terminal();
     help();
     listing();
+    output_files();
     sessions();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);

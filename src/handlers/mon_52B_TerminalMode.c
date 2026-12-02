@@ -38,6 +38,10 @@ MonResult mon_52B_TerminalMode(MonContext* ctx) {
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
     MON_LOG_IN_WORD(ctx, 1, "Mode");
 
+    if (device_no == 2u) {
+        mon_set_error(ctx, MON_ERR_ND500_MON_CALL_ERROR);   /* 1003B, nd-lang probe GTNX */
+        return MON_ERROR;
+    }
     if (device_no == 0) device_no = 1;  /* own terminal */
     mon_set_terminal_mode(device_no, (int32_t)mode);
 

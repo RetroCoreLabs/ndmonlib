@@ -196,6 +196,15 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait);
 int mon_release_device(uint32_t device_no, uint8_t io_flag);
 bool mon_is_device_reserved(uint32_t device_no, uint8_t io_flag);
 
+/* Whether a part (0 input, 1 output) of a device number is one SINTRAN III can reserve: 1 yes, 0 no (no such device or
+ * part, a file number), -1 not measured. The lane-2 pack's system: 122B (nd-lang probes MC28, MC32) and 140B (GTNU)
+ * gave the same list. */
+int mon_reservable_device(uint32_t device_no, uint32_t io_flag);
+
+/* The session that has a part of a device, NULL for none. A terminal with a user is his, and the error device (2) is
+ * the console's (140B of them: GTNR, GTNS). */
+struct MonSession* mon_device_holder(uint32_t device_no, uint8_t io_flag);
+
 /* SINTRAN abbreviated-name resolution (carved COMPS/GOBJI rules).
  * Given a literal host path <dir>/<NAME>.<TYPE> that does not exist verbatim,
  * scan its directory for a unique abbreviation match. Returns 0 and fills

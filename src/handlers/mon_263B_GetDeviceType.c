@@ -50,6 +50,11 @@
  *   1 (own terminal)            0       normal  1        5B   (bits 0 and 2)
  *   1                           1       normal  1        45B  (bits 0, 2 and 5)
  *   1, ND-100 program           2       normal  1        45B  (MONQK case 5)
+ *   1, away from the console    1       normal  1        5B   (GTNS; MONTW IOFlag 1 and 2)
+ *   2, ND-100 program           1 and 2 normal  1        45B  (MONTW)
+ *   another terminal            0 and 1 normal  1        5B; 1005B for 1040B and up (GTNA, GTNS 1042B to 1052B);
+ *                                                        ND-100 IOFlag 1 and 2 as 0 (MONTW)
+ *   a TAD (1400B)               0 and 1 normal  2        5B   (GTNS ND-500; MONTM ND-100 IOFlag 0)
  *   an open file                0 and 1 normal  7        0    (ND-500 101B :DATA; ND-100 100B)
  *   0, 777B                     0       033B    not written
  *
@@ -68,11 +73,11 @@ static MonResult gdevt_answer(MonContext* ctx, uint32_t device_no, uint32_t io_f
         }
         device_no = 1;
     }
-    if (io_flag > 1 && !(nd100 && io_flag == 2 && device_no == 1)) {
+    if (io_flag > 1 && !(nd100 && io_flag == 2)) {
         mon_request_halt(ctx, "GetDeviceType (263B): this IOFlag was not measured on SINTRAN III");
         return MON_ERROR;
     }
-    if (device_no == 0 || mon_is_no_device(device_no) || (nd100 && device_no == 2)) {
+    if (device_no == 0 || mon_is_no_device(device_no) || (nd100 && device_no == 2 && io_flag == 0)) {
         mon_set_error(ctx, MON_ERR_NO_SUCH_LOGICAL_UNIT);  /* 033B, G263 cases 5 and 6, MONQK 3 and 4; 11B GTNA, MONTM; 2 MONTM */
         return MON_ERROR;
     }
@@ -84,19 +89,20 @@ static MonResult gdevt_answer(MonContext* ctx, uint32_t device_no, uint32_t io_f
         }
         *dev_type = GDEVT_MASS_FILE;
         *dev_attr = 0;
-    } else if (device_no == 1) {
+    } else if (device_no == 1 || (nd100 && device_no == 2)) {
+        /* 45B is the console's output part: from terminal 47B device 1 gives 5B, device 2 still 45B */
         *dev_type = GDEVT_TERMINAL;
-        *dev_attr = io_flag == 0 ? (GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL)
+        *dev_attr = io_flag == 0 || (device_no == 1 && mon_session()->terminal_no > 1u) ? (GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL)
                                  : (GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL | GDEVT_ATTR_NO_RESERVE);
-    } else if (is_terminal(device_no) && !mon_terminal_is_tad(device_no) && !(nd100 && io_flag != 0) &&
+    } else if (is_terminal(device_no) && !mon_terminal_is_tad(device_no) &&
                (device_no <= 077u || (device_no >= 01040u && device_no <= 01052u))) {
-        /* A terminal's device number, the own one too: 5B, and 1005B for 1040B and 1041B (1042B to 1052B:
-         * inference), both parts from an ND-500 program, the input part from an ND-100 program
-         * (nd-lang probes GTNA, MONTM at the console and at 47B). */
+        /* A terminal's device number, the own one too: 5B, and 1005B for 1040B to 1052B (those a machine
+         * has terminals for: the pack gave 33B for 1052B when the machine had fewer), both parts, IOFlag 2 of an
+         * ND-100 program too (nd-lang probes GTNA, GTNS, MONTM, MONTW at the console and at 47B). */
         *dev_type = GDEVT_TERMINAL;
         *dev_attr = (GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL) | (device_no > 077u ? 01000u : 0u);
-    } else if (is_terminal(device_no) && mon_terminal_is_tad(device_no) && nd100 && io_flag == 0) {
-        *dev_type = 2u;                          /* 1400B (MONTM) */
+    } else if (is_terminal(device_no) && mon_terminal_is_tad(device_no) && (!nd100 || io_flag == 0)) {
+        *dev_type = 2u;                          /* 1400B (MONTM, GTNS) */
         *dev_attr = GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL;
     } else {
         static char reason[120]; /* halt_reason is kept as a pointer */

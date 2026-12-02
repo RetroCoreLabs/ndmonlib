@@ -964,7 +964,39 @@ static int is_name_char(char c) {
     return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
 }
 
+void mon_command_put_line(MonCommandLines* lines, const char* s) {
+    size_t len;
+    if (!lines) {
+        mon_command_put_text(s);
+        return;
+    }
+    len = strlen(s);
+    if (lines->n + len > lines->cap) {
+        const size_t cap = (lines->n + len) * 2u;
+        char* p = realloc(lines->buf, cap);
+        if (!p) {
+            lines->no_memory = 1;
+            return;
+        }
+        lines->buf = p;
+        lines->cap = cap;
+    }
+    memcpy(lines->buf + lines->n, s, len);
+    lines->n += len;
+}
+
+/* A listing's refusal: printed, or kept until the output file is there. */
+static int list_refuse(MonCommandLines* lines, uint32_t code) {
+    if (lines) lines->error = code;
+    else mon_print_error_text(code);
+    return MON_COMMAND_DONE;
+}
+
 int mon_command_list_files(const char* params, char* why, size_t why_max) {
+    return mon_command_list_files_to(params, NULL, why, why_max);
+}
+
+int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* why, size_t why_max) {
     char f[4][96];
     char user[64], name[64], type[16], given_user[64];
     const char* p;
@@ -986,8 +1018,7 @@ int mon_command_list_files(const char* params, char* why, size_t why_max) {
         /* LIST-FILES ,, printed an empty line and NO SUCH FILE NAME (r2); an output file
          * with a parameter after it was not measured. */
         if (f[1][0] == '\0' && f[2][0] == '\0' && f[0][0] == '\0') {
-            mon_print_error_text(MON_ERR_NO_SUCH_FILE_NAME);
-            return MON_COMMAND_DONE;
+            return list_refuse(lines, MON_ERR_NO_SUCH_FILE_NAME);
         }
         return not_measured(why, why_max, "LIST-FILES with a third parameter");
     }
@@ -999,8 +1030,7 @@ int mon_command_list_files(const char* params, char* why, size_t why_max) {
     /* The file name: [(USER)][NAME][:TYPE][;VERSION], each part may be empty. */
     p = f[0];
     if (*p == '"') {                     /* LIST-FILES "ABC",TERMINAL (r3) */
-        mon_print_error_text(MON_ERR_ILLEGAL_CHARACTER);
-        return MON_COMMAND_DONE;
+        return list_refuse(lines, MON_ERR_ILLEGAL_CHARACTER);
     }
     given_user[0] = name[0] = type[0] = '\0';
     if (*p == '(') {
@@ -1041,8 +1071,7 @@ int mon_command_list_files(const char* params, char* why, size_t why_max) {
         r = mon_file_user_resolve(given_user, user, sizeof user, why, why_max);
         if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
         if (r) {                         /* (NOUSER)X and (NOUSER) (r3) */
-            mon_print_error_text((uint32_t)r);
-            return MON_COMMAND_DONE;
+            return list_refuse(lines, (uint32_t)r);
         }
     } else {
         const char* me = mon_config_get_current_user();
@@ -1067,7 +1096,7 @@ int mon_command_list_files(const char* params, char* why, size_t why_max) {
         char line[256];
         snprintf(line, sizeof line, "FILE %u : (PACK-ONE:%s)%s;1\r\n", list[i].object_index, user,
                  list[i].name_type);
-        mon_command_put_text(line);
+        mon_command_put_line(lines, line);
     }
     free(list);
     return MON_COMMAND_DONE;

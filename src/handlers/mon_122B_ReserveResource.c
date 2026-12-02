@@ -69,6 +69,27 @@ static int measured_device(uint32_t device_no, uint32_t io_flag) {
     return 0;
 }
 
+/* 140B's sweep of 0 to 1535 (nd-lang probe GTNU, both parts) gave 177777B for the numbers 122B gave -1 for, and an
+ * answer for these, held by a program: 190 (input), 670 and 671 (input) by some of the system's RT programs, 646 by the
+ * console's background program while the probe ran. What they hold them for was not measured. 65535 (GTNU): none. */
+int mon_reservable_device(uint32_t device_no, uint32_t io_flag)
+{
+    if ((device_no == 190u && io_flag == 0u) || device_no == 646u || device_no == 670u ||
+        (device_no == 671u && io_flag == 0u))
+    {
+        return -1;
+    }
+    if (device_no == 0177777u && io_flag == 0u)
+    {
+        return 0;
+    }
+    if (device_no == 1u)
+    {
+        return 1;   /* parts 2, 3 and -1 too (GTNU) */
+    }
+    return device_no <= 1535u ? measured_device(device_no, io_flag) : -1;
+}
+
 MonResult mon_122B_ReserveResource(MonContext* ctx) {
     /* Defensive check for argument count */
     if (ctx->arg_count < 3) {
