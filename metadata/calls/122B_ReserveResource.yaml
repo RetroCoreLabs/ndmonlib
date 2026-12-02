@@ -142,7 +142,7 @@ extraction:
 emulation:
   status: implemented
   nd500x_handler: nd500x/src/libmon/handlers/mon_122B_ReserveResource.c
-  last_updated: '2026-07-17'
+  last_updated: '2026-12-02'
 
   note: >-
     Real bookkeeping against the nd500x device-reservation table
@@ -196,6 +196,8 @@ emulation:
         meaning: 'Device already reserved'
 
   verified:
+    - claim: 'The reservation is kept at the end of the program that made it (ND-100: 0B, 65B, a privileged instruction, ESCAPE; ND-500: 0B, a fault) and given back at the log-out, at STOP-TERMINAL and at a hang-up. The same terminal may reserve again (status 0). Another terminal gets 177777B, and 140B goes on naming the holder.'
+      evidence: 'nd-lang docs/measurements/log-in-out-2026-12-02.md sections 4 and 5, many-cpus-2026-12-02.md section 4 (lane 2); ndmonlib BUGS.md M53'
     - claim: 'MON 122B dispatches via MCTAB to the L07 worker RESRV in segment 003-S3CP.'
       evidence: >-
         Carve L-VSX-500 122B-ReserveResource/README.md: MCTAB slot (segment
@@ -458,3 +460,8 @@ changes:
       the manual''s Appendix B defines no number from 3400 up, SINTRAN III does not refuse them.'
     why: The trace back to the image file and ND's generation is done in nd-lang
       docs/measurements/moncalls-122b-rootcause-2026-11-30.md.
+  - date: '2026-12-02'
+    field: emulation.verified
+    old: '(not there)'
+    new: 'how long a reservation lasts, and what another terminal gets'
+    why: 'nd-lang docs/measurements/log-in-out-2026-12-02.md sections 4 and 5, many-cpus-2026-12-02.md section 4 (lane 2); ndmonlib BUGS.md M53'

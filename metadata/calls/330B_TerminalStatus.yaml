@@ -116,7 +116,10 @@ extraction:
   validated: false
   ocr_corrected: false
 emulation:
-  last_updated: '2026-11-30'
+  last_updated: '2026-12-02'
+  verified:
+    - claim: 'ND-100: a terminal with a user: skip return, A 0: 8 words of name (after the apostrophe left-over text), 1, 1, 0, 0, then text (an apostrophe; PMONUS and an apostrophe for the terminal that ran it). A terminal with nobody logged in, also after a log-out: skip return, A 0, only word 9 is written: 177777B. A terminal at ENTER: 062B at P+1, nothing written.'
+      evidence: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'
   observed_calls:
     - caller: PLANC-500 probe MC29 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane
         2), user LANE2
@@ -133,13 +136,13 @@ calling:
     available: true
     params:
       - {name: DeviceNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, page: 537, example: mac, note: 'LDT LDN'}}
-      - {name: Buffer, loc: reg_addr, regs: [A], kind: buffer, bytes: 44, source: {doc: manual, page: 537, example: mac, note: 'LDA (BUF; *+26/ makes 22 words'}}
+      - {name: Buffer, loc: reg_addr, regs: [A], kind: buffer, bytes: 44, io: IO, when: success, source: {doc: manual, page: 537, example: mac, note: 'LDA (BUF; *+26/ makes 22 words; IO: for a terminal with nobody logged in only word 9 is written'}}
     result:
       - {name: ReturnStatus, reg: A}
     return:
-      form: none
-      status_reg: A
-      source: {doc: manual, page: 537, example: mac, note: 'STA STAT straight after MON 330'}
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: measured, note: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4'}
     source: {doc: manual, page: 537, example: mac, note: 'ReturnStatus is not in parameters:; the example stores A as STAT'}
   nd500:
     available: true
@@ -186,3 +189,8 @@ changes:
       MAC and assembly_500 examples, and the check against the ndmonlib handler.
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
       with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.
+  - date: '2026-12-02'
+    field: calling.nd100.params.Buffer, calling.nd100.return, emulation.verified
+    old: 'no io on Buffer; return form none, status_reg A'
+    new: 'io: IO; skip_on_ok, error_reg A; the answers as measured'
+    why: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'

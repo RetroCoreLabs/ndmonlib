@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 50 | 21.0% |
-| In progress | 35 | 14.7% |
-| Stub | 153 | 64.3% |
+| In progress | 39 | 16.4% |
+| Stub | 149 | 62.6% |
 | **Total** | **238** | 100% |
 
 Status values:
@@ -37,8 +37,8 @@ Table columns:
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `0B` | ExitFromProgram (LEAVE) | Validated | 15 | `mon_0B_ExitFromProgram` |  |
-| `1B` | InByte (INBT) | Validated | 149 | `mon_1B_InByte` |  |
+| `0B` | ExitFromProgram (LEAVE) | Validated | 17 | `mon_0B_ExitFromProgram` |  |
+| `1B` | InByte (INBT) | Validated | 150 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | Validated | 83 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | Validated | 43 | `mon_3B_SetEcho` |  |
 | `4B` | SetBreak (BRKM) | Validated | 38 | `mon_4B_SetBreak` |  |
@@ -49,15 +49,15 @@ Table columns:
 | `17B` | SetTerminalType (MSTTY) | Validated | 31 | `mon_17B_SetTerminalType` |  |
 | `30B` | GetOwnRTAddress (GETRT) | Validated | 27 | `mon_30B_GetOwnRTAddress` |  |
 | `32B` | OutMessage (MSG) | Validated | 48 | `mon_32B_OutMessage` |  |
-| `41B` | ReadObjectEntry (ROBJE) | Validated | 129 | `mon_41B_ReadObjectEntry` |  |
+| `41B` | ReadObjectEntry (ROBJE) | Validated | 139 | `mon_41B_ReadObjectEntry` |  |
 | `43B` | CloseFile (CLOSE) | Validated | 59 | `mon_43B_CloseFile` |  |
 | `45B` | GetTypeRing (GTYPR) | Validated | 56 | `mon_45B_GetTypeRing` |  |
-| `50B` | OpenFile (OPEN) | Validated | 153 | `mon_50B_OpenFile` |  |
+| `50B` | OpenFile (OPEN) | Validated | 164 | `mon_50B_OpenFile` |  |
 | `52B` | TerminalMode (TERMO) | Validated | 20 | `mon_52B_TerminalMode` |  |
 | `54B` | DeleteFile (MDLFI) | Validated | 41 | `mon_54B_DeleteFile` |  |
 | `62B` | GetBytesInFile (RMAX) | Validated | 30 | `mon_62B_GetBytesInFile` |  |
 | `64B` | WarningMessage (ERMSG) | Validated | 14 | `mon_64B_WarningMessage` |  |
-| `70B` | CallCommand (COMMND) | Validated | 78 | `mon_70B_CallCommand` |  |
+| `70B` | CallCommand (COMMND) | Validated | 82 | `mon_70B_CallCommand` |  |
 | `73B` | SetMaxBytes (SMAX) | Validated | 47 | `mon_73B_SetMaxBytes` |  |
 | `74B` | SetStartByte (SETBT) | Validated | 63 | `mon_74B_SetStartByte` |  |
 | `76B` | SetBlockSize (SETBS) | Validated | 44 | `mon_76B_SetBlockSize` |  |
@@ -67,17 +67,17 @@ Table columns:
 | `117B` | ReadFromFile (RFILE) | Validated | 197 | `mon_117B_ReadFromFile` |  |
 | `120B` | WriteToFile (WFILE) | Validated | 145 | `mon_120B_WriteToFile` |  |
 | `122B` | ReserveResource (RESRV) | Validated | 87 | `mon_122B_ReserveResource` |  |
-| `123B` | ReleaseResource (RELES) | Validated | 35 | `mon_123B_ReleaseResource` |  |
+| `123B` | ReleaseResource (RELES) | Validated | 40 | `mon_123B_ReleaseResource` |  |
 | `142B` | ToErrorDevice (ERMON) | Validated | 22 | `mon_142B_ToErrorDevice` |  |
 | `143B` | ExecutionInfo (RSIO) | Validated | 36 | `mon_143B_ExecutionInfo` |  |
-| `221B` | CreateFile (CRALF) | Validated | 77 | `mon_221B_CreateFile` |  |
-| `256B` | FullFileName (DEABF) | Validated | 156 | `mon_256B_FullFileName` |  |
+| `221B` | CreateFile (CRALF) | Validated | 78 | `mon_221B_CreateFile` |  |
+| `256B` | FullFileName (DEABF) | Validated | 159 | `mon_256B_FullFileName` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 26 | `mon_262B_GetSystemInfo` |  |
 | `263B` | GetDeviceType (GDEVT) | Validated | 76 | `mon_263B_GetDeviceType` |  |
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
-| `317B` | ExecuteCommand (UECOM) | Validated | 81 | `mon_317B_ExecuteCommand` |  |
+| `317B` | ExecuteCommand (UECOM) | Validated | 86 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
-| `321B` | UEAdministrator (UEADM) | Validated | 100 | `mon_321B_UEAdministrator` | registered VALIDATED but the source says 'NOT YET' - check whether the call is complete |
+| `321B` | UEAdministrator (UEADM) | Validated | 113 | `mon_321B_UEAdministrator` | registered VALIDATED but the source says 'NOT YET' - check whether the call is complete |
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
 | `334B` | GetErrorMessage (GETXM) | Validated | 43 | `mon_334B_GetErrorMessage` |  |
 | `400B` | ErrorReturn (MACROE) | Validated | 14 | `mon_400B_ErrorReturn` |  |
@@ -85,10 +85,10 @@ Table columns:
 | `413B` | FileNotAsSegment (FSCDNT) | Validated | 68 | `mon_413B_FileNotAsSegment` |  |
 | `416B` | SaveND500Segment (WSEGN) | Validated | 30 | `mon_416B_SaveND500Segment` |  |
 | `422B` | GetScratchSegment (GSWSP) | Validated | 35 | `mon_422B_GetScratchSegment` |  |
-| `503B` | InputString (DVINST) | Validated | 300 | `mon_503B_InputString` |  |
+| `503B` | InputString (DVINST) | Validated | 301 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 116 | `mon_504B_OutputString` |  |
 
-## In progress - 35
+## In progress - 39
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -101,34 +101,38 @@ Table columns:
 | `24B` | Out8Bytes (B8OUT) | In progress | 74 | `mon_24B_Out8Bytes` |  |
 | `25B` | SetPosition (-) | In progress | 34 | `mon_25B_SetPosition` |  |
 | `27B` | GetRTDescr (RTDSC) | In progress | 112 | `mon_27B_GetRTDescr` |  |
-| `35B` | OutNumber (IOUT) | In progress | 72 | `mon_35B_OutNumber` |  |
+| `35B` | OutNumber (IOUT) | In progress | 74 | `mon_35B_OutNumber` |  |
 | `36B` | NoWaitSwitch (NOWT) | In progress | 28 | `mon_36B_NoWaitSwitch` |  |
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
-| `65B` | ErrorMessage (QERMS) | In progress | 30 | `mon_65B_ErrorMessage` |  |
+| `44B` | GetUserEntry (RUSER) | In progress | 39 | `mon_44B_GetUserEntry` |  |
+| `65B` | ErrorMessage (QERMS) | In progress | 32 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 30 | `mon_66B_InBufferSpace` |  |
 | `71B` | DisableEscape (DESCF) | In progress | 21 | `mon_71B_DisableEscape` |  |
 | `72B` | EnableEscape (EESCF) | In progress | 21 | `mon_72B_EnableEscape` |  |
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
-| `104B` | SuspendProgram (HOLD) | In progress | 22 | `mon_104B_SuspendProgram` |  |
+| `104B` | SuspendProgram (HOLD) | In progress | 35 | `mon_104B_SuspendProgram` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
-| `162B` | OutString (OUTST) | In progress | 54 | `mon_162B_OutString` |  |
+| `162B` | OutString (OUTST) | In progress | 57 | `mon_162B_OutString` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 59 | `mon_214B_GetUserName` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 16 | `mon_220B_DirectOpen` |  |
 | `237B` | SetFileAccess (SFACC) | In progress | 45 | `mon_237B_SetFileAccess` |  |
+| `241B` | NewUser (SUSCN) | In progress | 59 | `mon_241B_NewUser` |  |
+| `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `300B` | SetEscapeHandling (EUSEL) | In progress | 11 | `mon_300B_SetEscapeHandling` |  |
 | `301B` | StopEscapeHandling (DUSEL) | In progress | 9 | `mon_301B_StopEscapeHandling` |  |
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 28 | `mon_307B_TerminalNoWait` |  |
-| `310B` | In8AndFlag (TBIN8) | In progress | 88 | `mon_310B_In8AndFlag` |  |
+| `310B` | In8AndFlag (TBIN8) | In progress | 89 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 38 | `mon_313B_InBufferState` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 49 | `mon_323B_SegmentOverlay` |  |
+| `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |
 | `336B` | Terminal (IOMTY) | In progress | 111 | `mon_336B_Terminal` |  |
 | `405B` | SwitchUserBreak (USTRK) | In progress | 14 | `mon_405B_SwitchUserBreak` |  |
 | `421B` | GetActiveSegment (GASGM) | In progress | 135 | `mon_421B_GetActiveSegment` |  |
 | `511B` | DeviceInputOutput (DVIO) | In progress | 56 | `mon_511B_DVIO` |  |
 
-## Stub - 153
+## Stub - 149
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -142,7 +146,6 @@ Table columns:
 | `34B` | NormalPageTable (ALTOFF) | Stub | 5 | `mon_34B_NormalPageTable` |  |
 | `37B` | ReadADChannel (AIRDW) | Stub | 7 | `mon_37B_ReadADChannel` |  |
 | `40B` | CloseSpoolingFile (SPCLO) | Stub | 9 | `mon_40B_CloseSpoolingFile` |  |
-| `44B` | GetUserEntry (RUSER) | Stub | 6 | `mon_44B_GetUserEntry` |  |
 | `53B` | GetSegmentEntry (RSEGM) | Stub | 6 | `mon_53B_GetSegmentEntry` |  |
 | `55B` | GetSpoolingEntry (RSQPE) | Stub | 6 | `mon_55B_GetSpoolingEntry` |  |
 | `56B` | SetUserParam (PASET) | Stub | 6 | `mon_56B_SetUserParam` |  |
@@ -217,8 +220,6 @@ Table columns:
 | `235B` | ScratchOpen (SCROP) | Stub | 8 | `mon_235B_ScratchOpen` |  |
 | `236B` | SetPermanentOpen (SPERD) | Stub | 6 | `mon_236B_SetPermanentOpen` |  |
 | `240B` | AppendSpooling (APSPE) | Stub | 9 | `mon_240B_AppendSpooling` |  |
-| `241B` | NewUser (SUSCN) | Stub | 8 | `mon_241B_NewUser` |  |
-| `242B` | OldUser (RUSCN) | Stub | 5 | `mon_242B_OldUser` |  |
 | `243B` | GetDirNameIndex (FDINA) | Stub | 6 | `mon_243B_GetDirNameIndex` |  |
 | `244B` | GetDirEntry (GDIEN) | Stub | 6 | `mon_244B_GetDirEntry` |  |
 | `245B` | GetNameEntry (GNAEN) | Stub | 6 | `mon_245B_GetNameEntry` |  |
@@ -250,7 +251,6 @@ Table columns:
 | `324B` | OctobusFunction (OCTIO) | Stub | 8 | `mon_324B_OctobusFunction` |  |
 | `325B` | BatchModeEcho (MBECH) | Stub | 5 | `mon_325B_BatchModeEcho` |  |
 | `326B` | LogInStart (MLOGI) | Stub | 11 | `mon_326B_LogInStart` |  |
-| `330B` | TerminalStatus (TERST) | Stub | 6 | `mon_330B_TerminalStatus` |  |
 | `332B` | TerminalLineInfo (TREPP) | Stub | 7 | `mon_332B_TerminalLineInfo` |  |
 | `333B` | DMAFunction (UDMA) | Stub | 9 | `mon_333B_DMAFunction` |  |
 | `335B` | TransferData (EXABS) | Stub | 10 | `mon_335B_TransferData` |  |

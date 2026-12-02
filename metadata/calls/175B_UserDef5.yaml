@@ -97,9 +97,9 @@ emulation:
       - {code: 102, name: Set-Title, description: 'in 16 window (32), 20 title address (32), 24 title length, 26 zero; size 28', status: implemented}
       - {code: 103, name: Move-Resize, description: 'in 16 window (32), 20 x, 22 y (corner on the desktop, signed), 24 width, 26 height of the content (32-2000); size 28', status: implemented}
       - {code: 104, name: Show-Hide, description: 'in 16 window (32), 20 shown (1 or 0), 22 zero; size 24', status: implemented}
-      - {code: 200, name: Create-Element, description: 'in 16 kind (1 label, 2 button, 3 container, 4 menu bar, 5 menu, 6 menu item, 7 text area, 8 text field, 9 list), 20 parent (32), 24 x, 26 y, 28 width, 30 height (0 = natural), 32 text address (32), 36 text length; out 40 handle; size 44', status: implemented}
+      - {code: 200, name: Create-Element, description: 'in 16 kind (1 label, 2 button, 3 container, 4 menu bar, 5 menu, 6 menu item, 7 text area, 8 text field, 9 list, 10 drawing area), 20 parent (32), 24 x, 26 y, 28 width, 30 height (0 = natural), 32 text address (32), 36 text length; out 40 handle; size 44', status: implemented}
       - {code: 201, name: Destroy-Element, description: 'in 16 element (32); what is inside it goes too; size 20', status: implemented}
-      - {code: 202, name: Set-Property, description: 'in 16 element (32), 20 number, 22 zero, 24 value (32); numbers 1 visible, 2 enabled, 3 x, 4 y, 5 width (0 = natural), 6 height, 7 text colour, 8 background colour (0 = none), 9 a list''s chosen row (-1 none), and in octal 100 text length, 101 selection start, 102 selection end and cursor, 103 read only, 104 rows, 105 has the keyboard; colours kind in the high byte, 1 theme role, 3 RGB; size 28', status: implemented}
+      - {code: 202, name: Set-Property, description: 'in 16 element (32), 20 number, 22 zero, 24 value (32); numbers 1 visible, 2 enabled, 3 x, 4 y, 5 width (0 = natural), 6 height, 7 text colour, 8 background colour (0 = none), 9 a list''s chosen row (-1 none), and in octal 100 text length, 101 selection start, 102 selection end and cursor, 103 read only, 104 rows, 105 has the keyboard, 106 the edits that can be done now (bit n = edit n of 212, cannot be set), 107 steps undo can take back (only 0 can be set); colours kind in the high byte, 1 theme role, 3 RGB; size 28', status: implemented}
       - {code: 203, name: Get-Property, description: 'as 202, value out; size 28', status: implemented}
       - {code: 204, name: Set-Text, description: 'in 16 label, button, menu, menu item or text field (32), 20 text address (32), 24 text length; size 28', status: implemented}
       - {code: 205, name: Get-Text, description: 'in 16 label, button, menu, menu item or text field (32), 20 address to write to (32), 24 room in bytes (0 = only the length); out 26 length; size 28', status: implemented}
@@ -107,11 +107,13 @@ emulation:
       - {code: 207, name: Read-Text, description: 'in 16 text area or field (32), 20 start (32), 24 address to write to (32), 28 bytes wanted; out 30 bytes read; size 32', status: implemented}
       - {code: 210, name: Insert-Row, description: 'in 16 list (32), 20 row it becomes (32), 24 text address (32), 28 text length, 30 zero; size 32', status: implemented}
       - {code: 211, name: Remove-Rows, description: 'in 16 list (32), 20 first row, 24 how many (32 each); size 28', status: implemented}
-      - {code: 300, name: Wait-Event, description: 'in 16 timeout ms (32; 0 at once, -1 no limit), 20 mask (32; bit n = kind n, 0 = all); out 24 event record of 32 bytes - 0 kind (1 click, 2 close box, 3 key, 4 mouse down, 5 mouse up, 6 mouse move, 7 resize, 8 focus in, 9 focus out, 10 timer, 11 a list''s row changed, 12 text changed, 13 Enter in a text field, 14 a list''s row chosen), 2 lost count, 4 window (32), 8 element (32), 12 x, 14 y, 16 buttons, 18 key, 20 character, 24 value (32), 28 time ms (32); size 56', status: implemented}
+      - {code: 212, name: Edit-Text, description: 'in 16 text area or field (32), 20 edit (1 undo, 2 cut, 3 copy, 4 paste, with the host''s clipboard), 22 zero; OK means queued, done by the desktop in order - event 12 when the text changed, 15 when refused; size 24', status: implemented}
+      - {code: 300, name: Wait-Event, description: 'in 16 timeout ms (32; 0 at once, -1 no limit), 20 mask (32; bit n = kind n, 0 = all); out 24 event record of 32 bytes - 0 kind (1 click, 2 close box, 3 key, 4 mouse down, 5 mouse up, 6 mouse move, 7 resize, 8 focus in, 9 focus out, 10 timer, 11 a list''s row changed, 12 text changed, 13 Enter in a text field, 14 a list''s row chosen, 15 an edit refused - x the edit, y the reason (1 no text on the clipboard, 2 character not in ISO 8859-1, 3 control character, 4 over the limit, 5 read only, 6 the host did not take it, 7 changed meanwhile, 8 out of memory), value the character for 2 and 3), 2 lost count, 4 window (32), 8 element (32), 12 x, 14 y, 16 buttons, 18 key, 20 character, 24 value (32), 28 time ms (32); size 56', status: implemented}
       - {code: 302, name: Set-Timer, description: 'in 16 milliseconds (32, above 0), 20 flags (1 = repeat), 22 zero; out 24 timer handle; the timer event''s value is the handle; size 28', status: implemented}
       - {code: 303, name: Cancel-Timer, description: 'in 16 timer (32); size 20', status: implemented}
       - {code: 304, name: Flush-Events, description: 'in 16 mask (32, as Wait-Event); size 20', status: implemented}
-  limits: '16 windows, 256 elements, 16 timers and 64 queued events per program, text 4096 bytes, a text area 1048576 bytes, a list 4096 rows, 32 programs at once, request block 256 bytes (a full queue drops events; the next one delivered says how many)'
+      - {code: 401, name: Submit-Batch, description: 'in 16 drawing area (32), 20 batch address (32), 24 batch length in bytes (32, at most 65532); size 28. The batch - 0 stream version (1), 2 space (1 pixels, 2 unit square), 4 number form (1 = 16 bits, 1.0 is 16384, not with pixels; 2 = 32 bits 16.16), 6 zero; then records of opcode, length in bytes, fields - 1 move, 2 line, 3 polyline, 4 polymarker, 5 fill area, 6 text (bytes inline), 7 colour, 8 line style, 9 fill style, 10 clip rectangle, 11 clear. All of it is checked before anything is drawn; for a fault in the batch the detail is the offset in the batch. Fields - sintranx src/docs/graphics-library.md, meaning - window-call-design.md section 19', status: implemented}
+  limits: '16 windows, 256 elements, 16 drawing areas (1048576 bytes stored for each, batch 65532 bytes), 16 timers and 64 queued events per program, text 4096 bytes, a text area 1048576 bytes, a list 4096 rows, 16 queued edits a program, undo 100 steps a text (removed bytes kept at most what the text may hold), 32 programs at once, request block 256 bytes (a full queue drops events; the next one delivered says how many)'
   verified:
     - claim: 175B has no handler in the K, L and M MON tables, and no product file or kernel code found calls it.
       evidence: 'MCTAB/MPPTAB/TMCTAB/GOTAB read from the carved K, L and M images; L07 MCTAB 006015 = 0, TMCTAB 005516 low byte 1 (RT programs only), GOTAB 071430 = MFELL. K GOTAB not confirmed.'
@@ -160,3 +162,13 @@ changes:
     old: element kinds 1 to 3, events 1 to 10, no 206, 207, 210 and 211
     new: element kinds 4 to 9 (menus, text area, text field, list), functions 206, 207, 210, 211, events 11 to 14, properties 9 and 100 to 105 octal
     why: built in sintranx for its editor (window-call-design.md section 18)
+  - date: '2026-12-02'
+    field: emulation.function_codes, emulation.limits
+    old: no clipboard and no undo
+    new: function 212 Edit-Text, event 15, properties 106 and 107 octal, feature bit 9 (clipboard and undo); the keys Ctrl+X, C, V, Z and A are taken by text areas and fields
+    why: built in sintranx (window-call-design.md section 18, the owner's request 2026-12-02)
+  - date: '2026-12-02'
+    field: emulation.function_codes, emulation.limits
+    old: element kinds 1 to 9, no drawing
+    new: element kind 10 (drawing area), function 401 Submit-Batch, feature bit 3 (drawing), QUERY's batch bytes 65532
+    why: built in sintranx (plan step W7, window-call-design.md section 19)

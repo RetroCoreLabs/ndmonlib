@@ -111,9 +111,10 @@ emulation:
   ndmonlib_handler: src/handlers/mon_104B_SuspendProgram.c
   last_updated: '2026-12-01'
   note: >-
-    ND-500 entry. Units 1 to 4 with a count of 0 or more: the host thread sleeps the time
-    (mon_clock_hold in src/support/mon_clock.c), then the normal return. Unit type 0 and the
-    cases not measured stop the program by name.
+    ND-500 entry. Units 1 to 4 with a count of 0 or more: under a run library the call asks for a
+    wait (mon_wait_time), made on the thread of the program, which ends with the time or the stop
+    flag of the run; a host with no run library sleeps in the call (mon_clock_hold). Then the
+    normal return. Unit type 0 and the cases not measured stop the program by name.
   verified:
     - claim: >-
         2 seconds (2, 2): normal return, the clock 2 seconds later; 50 basic time units (50, 1):
@@ -171,3 +172,8 @@ changes:
     old: '(no calling block); unverified "The ND-100 form."'
     new: 'calling.nd100 (list in A, no_skip) from probe MONQV on lane 2; calling.nd500 from the manual example'
     why: 'COB-GEN-C00 calls 104B from an ND-100 program (A 420B, list 416B 417B, both 1) and stopped there in the nd100x shell'
+  - date: '2026-12-02'
+    field: emulation.note
+    old: 'the host thread sleeps the time'
+    new: 'a wait on the thread of the program; a sleep only where no run library makes the waits'
+    why: 'ndmonlib BUGS.md M52'

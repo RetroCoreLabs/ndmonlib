@@ -31,20 +31,18 @@ Open:
   the rule of any other. DELETE-FILE, RENAME-FILE and COPY-FILE of a file any session has open stop by name; SINTRAN III:
   FILE ALREADY OPEN, and for COPY-FILE onto one another has open FILE ALREADY OPENED BY ANOTHER USER. Codes 6 and 7 on an indexed file: 102B
   under SINTRAN III, opened here.
-- 44B GetUserEntry stops by name. Measured: 045B, 047B, 025B (another user's entry, not SYSTEM), and the
-  entry. USERS.JSON has no enter count, no dates created and entered and not bytes 38, 39, 42 to 47. The
-  YAML's calling block needs `io: O` on Buff before a work part can be generated. Probe MC29's 21 was 025B.
-- 241B NewUser, 242B OldUser stop by name: no calling block. Measured from an ND-100 program by SYSTEM:
-  skip return, A 0 (LANE3), 1 (RT), 2 (SYSTEM), the manual has 1 and 2 the other way round; 060B wrong
-  word, 047B no such user, 025B when the user logged in (also after a NewUser to LANE3) is not privileged. The
-  new user stays after the program's end (WHO-IS-ON shows it) until 242B, which gives the skip return always.
+- Built 2026-12-02 from an ND-100 program (`test_sessions`, 16 checks failed first): 241B NewUser, 242B OldUser, the error
+  returns of 44B, and 330B of a terminal with nobody logged in or at ENTER. The ND-500 forms, user RT as the caller,
+  and a project password stop by name; not measured. The manual has the 1 and 2 of 241B the other way round (RT 1, SYSTEM 2).
+- 44B GetUserEntry: the entry itself stops by name. Measured, but USERS.JSON has no enter count, no dates created and
+  entered and not bytes 38, 39, 42 to 47. Probe MC29's 21 was 025B. 241B: a password kept as a hash without a word stops by name.
+- An abbreviated or device-prefixed user name at 241B was not measured: taken as written, so 047B.
 - 326B LogInStart stops by name: it starts a program on another terminal, and no calling block. Measured from an
   ND-100 program by SYSTEM and by LANE2 (probe MONLI): back at P+1 with A as loaded; the status word 0, or 177777B for a wrong
   password, no such user, a terminal that is not free or is none, no such subsystem. A program that is not dumped
   reentrant (FMAC-1408D) started too, an empty subsystem gave `@`. WHO-IS-ON has the new user at once.
-- 330B TerminalStatus stops by name. Measured: skip return, A 0; a terminal with nobody logged in: only
-  word 9 is written, 177777B; a terminal at ENTER: error return 062B; a logged-in one: name, mode, state 1, times,
-  command. The YAML's `return: form: none` is wrong. CPU minutes and the command line are not kept.
+- 330B TerminalStatus of a terminal with a user stops by name. Measured: name, 1, 1, 0, 0, text. CPU minutes and the
+  command line are not kept. A number that is no terminal of the list: not measured, stops by name.
 - 41B on device 1 from an ND-500 program gives an entry made up here; from an ND-100 program 133B (measured).
 - CHANGE-PASSWORD with a space between the parameters, an empty new password on the command line, a word of 0;
   CLEAR-PASSWORD by RT, with an empty answer or a short name of one user; WHO-IS-ON with a parameter: by name.

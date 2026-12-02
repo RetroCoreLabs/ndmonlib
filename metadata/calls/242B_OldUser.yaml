@@ -84,3 +84,24 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  last_updated: '2026-12-02'
+  verified:
+    - claim: 'ND-100: skip return, A 0, also with no 241B before; after a 241B by a program that has ended it made the terminal SYSTEM again.'
+      evidence: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'
+  unverified:
+    - The ND-500 form.
+calling:
+  nd100:
+    available: true
+    params: []
+    result:
+      - {name: ReturnStatus, reg: A}
+    return: {form: skip_on_ok, error_reg: A, source: {doc: measured, note: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4'}}
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-02'
+    field: emulation, calling
+    old: '(none)'
+    new: 'the answers as measured; calling.nd100 from the manual example'
+    why: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'

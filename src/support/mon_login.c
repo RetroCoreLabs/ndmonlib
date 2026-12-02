@@ -47,6 +47,7 @@ void mon_login_begin(MonLogIn *l, MonSession *session)
 {
     memset(l, 0, sizeof *l);
     l->session = session;
+    session->logging_in = true;
     put(session, "\r\n");
     date_line(session);
     put(session, " SINTRAN III - VSX/500 L\r\n");
@@ -140,6 +141,7 @@ int mon_login_done(MonLogIn *l, bool right)
     {
         l->state = AT_END;
         put(l->session, "\r\nOK\r\n");
+        l->session->logging_in = false;
         return MON_LOGIN_IN;
     }
     l->session->log_in_failures++;
@@ -165,5 +167,6 @@ int mon_login_tick(MonLogIn *l)
     put(l->session, "\r\n *** ABORTED BY SYSTEM ***\r\n");
     date_line(l->session);
     put(l->session, "--EXIT--\r\n");
+    l->session->logging_in = false;
     return MON_LOGIN_ABORTED;
 }

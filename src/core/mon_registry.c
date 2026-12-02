@@ -1339,7 +1339,7 @@ void mon_register_all_handlers(void) {
         "Switches the user name you are logged in under. The command is similar to logging out and then loggi",  /* Description */
         "[I] UserName (STRING): New user name.\\n[I] UserPassword (INTEGER2): Password. Use the contents of the password location in the user entry.\\n[I] ProjectPassword (STRING): Project password.\\n[O] UserType (INTEGER2): Return status. Public users return 0. User SYSTEM returns 1. User RT returns 2.",  /* Parameter details */
         mon_241B_NewUser,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         4             /* Param count */
     );
     mon_register(
@@ -1349,7 +1349,7 @@ void mon_register_all_handlers(void) {
         "OldUser",          /* Long name */
         "Switches back to the user name you were logged in under before NewUser. The command is similar to lo",  /* Description */
         mon_242B_OldUser,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         0             /* Param count */
     );
     mon_register_ex(
@@ -1917,7 +1917,7 @@ void mon_register_all_handlers(void) {
         "Gets information about a terminal. The user logged in, the time logged in, the CPU time used, the jo",  /* Description */
         "[I] DeviceNumber (INTEGER): Logical device number of a terminal. Use 1 for your own terminal.\\n[O] Buffer (ARRAY): 44 byte buffer receiving terminal info: bytes 0-15=user name, 16-17=mode (1=command, 2=program), 18-19=state (-1=not logged in, 0=idle batch, 1=active), 20-21=CPU time (min), 22-23=time logged in (min), 24-43=last command.",  /* Parameter details */
         mon_330B_TerminalStatus,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -2431,7 +2431,7 @@ void mon_register_all_handlers(void) {
         "Gets information about a user. The user entry in the directory is returned. It contains the user nam",  /* Description */
         "[I] UserName (STRING): User name string. May include directory name, e.g. PACK-ONE:P-HANSEN.\\n[O] Buff (ARRAY): Buffer to receive the 64-byte user entry. See appendix C.",  /* Parameter details */
         mon_44B_GetUserEntry,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

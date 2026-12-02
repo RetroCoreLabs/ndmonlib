@@ -1,30 +1,46 @@
 /*
  * MON 330B (216 decimal): TerminalStatus (TERST)
  *
- * Gets information about a terminal. The user logged in, the time logged in, the CPU time used, the job being executed, and more is returned.
- * 
- * - You may use the monitor call for batch jobs.
- * - This call can only be used from background programs, not RT programs.
- *
- * Parameters:
- *   [I] DeviceNumber (INTEGER): input
- *   [O] Buffer (ARRAY): output
- *
- * AUTO-GENERATED STUB - Implementation required
+ * The answers SINTRAN III VSX/500 L gave an ND-100 program (nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS, lane 2):
+ * a terminal with nobody logged in: only word 9 (bytes 18 and 19) is written, 177777B; one at ENTER:
+ * 062B, nothing written. One with a user stops by name: the name, 1, 1, the two times and the command
+ * were measured, and ndmonlib keeps no CPU minutes (BUGS.md M55). A number of no session on the list
+ * (mon_session_add) stops by name too.
  */
 
 #include "mon.h"
+#include "mon_calling_gen.h"
+#include "mon_errors.h"
+#include "mon_session.h"
 
+MonResult mon_work_330B_TerminalStatus(MonContext* ctx, MonArgs_330B* a) {
+    const MonSession* t = NULL;
+    for (const MonSession* o = mon_system()->sessions; o; o = o->next) {
+        if ((uint32_t)o->terminal_no == (uint32_t)a->DeviceNumber) t = o;
+    }
+    if (!t) {
+        mon_request_halt(ctx, "TerminalStatus (330B) of a number that is no terminal of this SINTRAN "
+                              "was not measured");
+        return MON_ERROR;
+    }
+    if (t->logging_in) {
+        mon_set_error(ctx, 062);
+        return MON_ERROR;
+    }
+    if (t->logged_in) {
+        mon_request_halt(ctx, "TerminalStatus (330B) of a terminal with a user: ndmonlib keeps no CPU minutes");
+        return MON_ERROR;
+    }
+    a->Buffer[18] = 0xFFu;
+    a->Buffer[19] = 0xFFu;
+    a->Buffer_len = 44u;   /* the other words go back as they were read */
+    a->ReturnStatus = 0u;
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
+/* ND-500: not measured. */
 MonResult mon_330B_TerminalStatus(MonContext* ctx) {
-    /* TODO: Implement TerminalStatus (TERST) */
-
-    /* Log input parameters */
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
-
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
+    mon_request_halt(ctx, "TerminalStatus (330B) from an ND-500 program was not measured on SINTRAN III");
     return MON_ERROR;
 }

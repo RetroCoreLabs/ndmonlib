@@ -282,6 +282,8 @@ typedef struct MonSession {
     bool     listed;
     bool     logged_in;       /* a user is logged in: a line in WHO-IS-ON */
     uint32_t log_in_failures; /* wrong attempts since the last log-in (mon_login.h) */
+    bool     logging_in;      /* at ENTER or PASSWORD (mon_login.h) */
+    char     old_user[MON_USER_NAME_MAX]; /* the user logged in, while 241B NewUser has set another */
 
     /* Programs: a number that goes up with each domain set (mon_config_get_run_number) */
     unsigned   run_number;

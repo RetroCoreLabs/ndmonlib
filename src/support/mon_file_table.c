@@ -3445,6 +3445,7 @@ static void release_session(void);
 
 void mon_session_logout(void) {
     release_session();
+    mon_session()->old_user[0] = '\0';
 }
 
 /* The terminal's scratch file of the session served, when the session ends. */

@@ -15,6 +15,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "mon.h"
+#include "mon_calling.h"
 #include "mon_clock.h"
 #include "mon_command.h"
 #include "mon_config.h"
@@ -465,6 +467,136 @@ static void passwords(void)
           right("LANE2", ""), "cleared");
 }
 
+/* ---- 44B, 241B, 242B, 330B from an ND-100 program: sessions-2026-12-02.md section 4, probe MONUS ---- */
+static uint16_t s_mem[65536];
+static uint16_t get_word(void *cpu, uint16_t at) { (void)cpu; return s_mem[at]; }
+static void put_word(void *cpu, uint16_t at, uint16_t v) { (void)cpu; s_mem[at] = v; }
+
+static MonContext s_ctx;
+static MonNd100 s_cpu;
+
+/* The name with its apostrophe at 100B, the project password (empty) at 200B, 22 or 32 words at 300B. */
+static void call(MonSession *s, uint32_t no, const char *name, uint16_t a, uint16_t t)
+{
+    size_t i;
+    memset(&s_ctx, 0, sizeof s_ctx);
+    memset(&s_cpu, 0, sizeof s_cpu);
+    memset(s_mem, 0, sizeof s_mem);
+    for (i = 0; i <= strlen(name); i++)
+    {
+        const uint16_t ch = name[i] != '\0' ? (uint16_t)(uint8_t)name[i] : 047u;
+        s_mem[0100u + i / 2u] |= (i & 1u) != 0u ? ch : (uint16_t)(ch << 8u);
+    }
+    s_mem[0200] = 047u << 8u;
+    for (i = 0; i < 32u; i++)
+    {
+        s_mem[0300u + i] = 0125252u;
+    }
+    s_cpu.read_word = get_word;
+    s_cpu.write_word = put_word;
+    s_cpu.skip = -1;
+    s_cpu.x = 0100u;
+    s_cpu.a = a;
+    s_cpu.t = t;
+    s_ctx.mon_number = no;
+    s_ctx.session = s;
+    (void)mon_session_serve(s);
+    (void)mon_nd100_dispatch(&s_ctx, &s_cpu);
+}
+
+static int answered(int skip, uint16_t a)
+{
+    const int ok = !s_ctx.halt_requested && s_cpu.skip == skip && s_cpu.a == a;
+    if (!ok)
+    {
+        printf("got skip %d A %o halt %s\n", s_cpu.skip, s_cpu.a, s_ctx.halt_requested ? s_ctx.halt_reason : "-");
+    }
+    return ok;
+}
+
+/* The words of the buffer, all but `but` (-1: all), are as they were. */
+static int untouched(int but)
+{
+    int i;
+    for (i = 0; i < 32; i++)
+    {
+        if (i != but && s_mem[0300 + i] != 0125252u)
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void user_calls(void)
+{
+    MonSession s, at_enter, idle;
+    MonSession *before = mon_session();
+    MonLogIn l;
+    FILE *f = fopen(s_path, "w");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    (void)fputs("{\"users\":[{\"name\":\"SYSTEM\"},{\"name\":\"RT\"},{\"name\":\"LANE2\"},"
+                "{\"name\":\"LANE3\",\"password\":\"w\"}]}", f);
+    (void)fclose(f);
+    mon_session_init(&s);
+    mon_session_init(&at_enter);
+    mon_session_init(&idle);
+    s.console = at_enter.console = idle.console = &s_io;
+    check(mon_session_set_user(&s, "LANE2") == MON_PASSWORD_OK && mon_session_add(&s, 60) == 60 &&
+          mon_session_add(&at_enter, 61) == 61 && mon_session_add(&idle, 62) == 62, "the sessions");
+
+    call(&s, 044, "SYSTEM", 0300, 0);
+    check(answered(0, 025) && untouched(-1), "44B by LANE2 of SYSTEM: 025B");
+    call(&s, 044, "", 0300, 0);
+    check(answered(0, 045) && untouched(-1), "44B, an empty name: 045B");
+    call(&s, 044, "LANE", 0300, 0);
+    check(answered(0, 045) && untouched(-1), "44B, two users fit: 045B");
+    call(&s, 044, "NOSUCH", 0300, 0);
+    check(answered(0, 047) && untouched(-1), "44B, no such user: 047B");
+    call(&s, 044, "LANE2", 0300, 0);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "44B") != NULL, "44B, the entry stops by name");
+
+    call(&s, 0241, "LANE2", 0, 0200);
+    check(answered(0, 025), "241B by LANE2: 025B");
+    check(mon_session_set_user(&s, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    call(&s, 0242, "", 5, 0);
+    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B with no 241B: skip, A 0");
+    call(&s, 0241, "NOSUCH", 0, 0200);
+    check(answered(0, 047), "241B, no such user: 047B");
+    call(&s, 0241, "LANE2", 1, 0200);
+    check(answered(0, 060) && strcmp(s.user, "SYSTEM") == 0, "241B, wrong word: 060B");
+    call(&s, 0241, "RT", 0, 0200);
+    check(answered(1, 1) && strcmp(s.user, "RT") == 0, "241B to RT: 1");
+    call(&s, 0242, "", 5, 0);
+    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B: SYSTEM again");
+    call(&s, 0241, "SYSTEM", 0, 0200);
+    check(answered(1, 2), "241B to SYSTEM: 2");
+    call(&s, 0241, "lane2", 0, 0200);
+    check(answered(1, 0) && strcmp(s.user, "LANE2") == 0, "241B to lane2: 0, the user is LANE2");
+    call(&s, 0241, "LANE2", 0, 0200);
+    check(answered(0, 025), "241B after a NewUser to LANE2: 025B");
+    call(&s, 0242, "", 5, 0);
+    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B after two 241B: the user logged in");
+
+    call(&s, 0330, "", 0300, 62);
+    check(answered(1, 0) && s_mem[0311] == 0177777u && untouched(9), "330B, nobody logged in: word 9 only");
+    mon_login_begin(&l, &at_enter);
+    call(&s, 0330, "", 0300, 61);
+    check(answered(0, 062) && untouched(-1), "330B of a terminal at ENTER: 062B");
+    call(&s, 0330, "", 0300, 60);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "330B") != NULL, "330B of a terminal with a user stops by name");
+    call(&s, 0330, "", 0300, 3);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "330B") != NULL, "330B of no terminal stops by name");
+    mon_session_remove(&s);
+    mon_session_remove(&at_enter);
+    mon_session_remove(&idle);
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -485,6 +617,7 @@ int main(void)
     fifos();
 #endif
     passwords();
+    user_calls();
     char cmd[128];
     (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);
     if (system(cmd) != 0)

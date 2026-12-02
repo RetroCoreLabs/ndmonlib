@@ -299,7 +299,7 @@ emulation:
     - claim: "The middle fields are not byte-shifted: every field ndmonlib writes lies at the offset measured on lane 2 (22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 44, 48, 52, 56, 60). The device word (30) and the disc address (60) lie there but are 0."
       evidence: 'object_entry_to_buffer in ndmonlib src/support/mon_file_table.c against probe G50V, nd-lang docs/measurements/sintran-commands-2026-12-02.md section 6'
     - claim: 'The byte count is stored as the count less one, 37777777777B for no bytes.'
-      evidence: 'probe G50V on lane 2, the same section'
+      evidence: 'probe G50V on lane 2, the same section; the scratch file of 0 pages the same from an ND-100 program (nd-lang docs/measurements/sessions-2026-12-02.md section 4)'
     - claim: "A file put into the host folder by hand gets its dates and open count stored in the side file at its first open: created and written from the host's modification time, 30 years back (113B gives the rule), read 0, count 0; then that open counts. The true host times are kept beside, in ndfs.host_created and ndfs.host_written. A later host edit (a host time after the one kept) counts as a write at the next open, not while a program has the file open for writing. The open of a file in a folder that cannot be written stops, as the keys cannot be stored."
       evidence: 'ndmonlib 691f18a, file_dates_sync in src/support/mon_file_table.c; test/unit/test_file_info.c (BUGS.md M51); nd-lang docs/measurements/dates-built-2026-12-02.md'
     - claim: 'The object-entry dates honour the pinned clock.'
@@ -354,3 +354,8 @@ changes:
     old: the middle fields are byte-shifted; the byte count less one not confirmed
     new: the fields lie at the measured offsets; the byte count less one is measured
     why: 'the layout of ndmonlib compared with probe G50V on lane 2'
+  - date: '2026-12-02'
+    field: emulation.verified
+    old: 'the byte count of an empty file from G50V'
+    new: 'the scratch file of 0 pages gave 37777777777B too'
+    why: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'
