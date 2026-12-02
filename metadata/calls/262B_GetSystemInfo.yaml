@@ -108,21 +108,21 @@ extraction:
   ocr_corrected: false
 emulation:
   status: partial
-  nd500x_handler: nd500x/src/libmon/handlers/mon_262B_GetSystemInfo.c
-  last_updated: '2026-07-17'
+  nd500x_handler: ndmonlib src/handlers/mon_262B_GetSystemInfo.c
+  last_updated: '2026-12-02'
 
   note: >-
-    The handler fills the whole 24-byte buffer, so the shape is right, but most
-    of the fields are FIXED CONSTANTS chosen to describe "an ND-500 running
-    SINTRAN III VSX-500 version L" - they are not read from any emulated system
-    table. The generation-time fields in particular are placeholders.
+    The handler gives the 24 bytes measured on lane 2 (MC29 and MONP7), as a fixed
+    constant - they are not read from any emulated system table, and the time in
+    them (1988-12-16 09:34) does not follow the emulated clock.
 
   parameter_notes:
     - name: Number
       note: >-
         IN parameter, a 32-bit word on ND-500 (W BLOCK). The manual says it
-        should always be 0. nd500x reads it, logs it, and IGNORES it - the same
-        buffer comes back for any value.
+        should always be 0. ndmonlib gives 174B, the buffer not written, for any
+        other value: measured from an ND-100 program (MONP7), an inference for the
+        ND-500.
       verified: true
     - name: Buffer
       note: >-
@@ -160,6 +160,9 @@ emulation:
       - code: 111
         octal: 157B
         meaning: 'Missing parameter (fewer than 2 arguments supplied)'
+      - code: 124
+        octal: 174B
+        meaning: 'Illegal parameter (Number other than 0; measured from an ND-100 program)'
 
   verified:
     - claim: 'MON 262B dispatches via MCTAB to the L07 worker CPUST in segment 006-S3FS.'
@@ -172,37 +175,30 @@ emulation:
       evidence: >-
         Carve README: "Returns system information into a caller-supplied 12-word
         (24-byte) buffer", matching the manual and the handler.
-    - claim: 'Bytes 2 and 3 (CPU type, instruction set) are legitimately 0 on an ND-500.'
-      evidence: >-
-        Audit recorded in nd500x/docs/HANDOFF_MON_COMPLETENESS.md:
-        "262B CPUST: fills 24-byte buffer (bytes 2/3=0; oracle says no ND-500
-        encoding)". The manual's CPU-type codes 2-5 are ND-100 variants.
+    - claim: 'ndmonlib gives the measured bytes: system number 100, bytes 2 and 3 (CPU type, instruction set) 2 and 2, bytes 4:5 0, system type 110, byte 8 5, byte 9 76 (L), bytes 10:13 0, then 34, 9, 16, 12, 1988 (1988-12-16 09:34).'
+      evidence: 'the constant in ndmonlib src/handlers/mon_262B_GetSystemInfo.c equals the bytes of probe MC29 (calling.nd500) and MONP7 (calling.nd100), lane 2'
 
   unverified:
     - >-
-      THE GENERATION TIME IS FABRICATED. Bytes 14:23 are hard-coded to
-      minutes=0, hours=0, day=1, month=1, year=1990. There is no real SINTRAN
-      generation event in the emulator. Do not treat these as data.
+      A Number other than 0 from an ND-500 program was not measured.
     - >-
-      Bytes 0:1 report SYSTEM NUMBER 1 even though the input Number observed is
-      0. Whether the field echoes the requested number or names the running
-      system is not established from the manual or the carve.
-    - >-
-      Bytes 4:5 (microprogram version) and 12:13 (patch level indicator) are
-      hard-coded 0. Not verified as correct; simply unmodelled.
+      The bytes are those of one system (the lane 2 pack); another SINTRAN III
+      gives other values, and ndmonlib always gives these.
     - >-
       The 24-byte field layout in the handler header is the manual's, not read
       out of the carved CPUST worker's stores. The CPUST worker body IS carved in
       006-S3FS but was not decoded field by field for this note.
     - >-
-      Byte 8 = 5 ("SINTRAN III VSX-500") and byte 9 = 'L' are chosen to match the
-      carved image's identity (L-VSX-500) - consistent, but the byte 8 code table
+      Byte 8 = 5 and byte 9 = 'L' are measured; the byte 8 code table
       (1=VSE, 2=VSE-500, 3=RTP, 4=VSX, 5=VSX-500) is transcribed from the handler
       header and was not re-read from a manual page for this note.
     - Whether the last five words (1988-12-16 09:34) are the generation time or the clock at boot is not settled
       (MC29).
 
   discrepancies:
+    - was: 'Bytes 2 and 3 are 0 on an ND-500 (an audit in nd500x); a fixed time of 1990 and system number 1, as the handler once gave.'
+      is: 'Bytes 2 and 3 are 2 and 2, the time is 1988-12-16 09:34 and the system number 100.'
+      evidence: 'Probes MC29 (ND-500) and MONP7 (ND-100), lane 2'
     - was: >-
         Earlier carve version claimed the call was "misattributed": GOTAB[262B] =
         066262B routing to an F1737 "compiler dispatch descriptor" in
@@ -285,3 +281,8 @@ changes:
     new: The calling block. ND-100 from the manual's MAC example (A Number, X the buffer, JMP ERROR after the MON),
       measured by probe MONP7; ND-500 from the manual's assembly_500 example, the handler and probe MC29.
     why: nd-lang docs/plan-monitor-calls.md M6 - BACKUP-SERV-I05 stops at 262B in nd100x shell mode
+  - date: '2026-12-02'
+    field: emulation.note, emulation.parameter_notes (Number), emulation.return_contract, emulation.verified, emulation.unverified, emulation.discrepancies, emulation.nd500x_handler, emulation.last_updated
+    old: a made-up time of 1990, system number 1, bytes 2 and 3 being 0, Number ignored
+    new: the measured bytes as the handler gives them; 174B for a Number other than 0
+    why: the text was older than the measurement of 2026-11-30 (MC29, MONP7) that the handler gives

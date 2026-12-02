@@ -64,3 +64,90 @@ extraction:
   version: '1.0'
   validated: true
   ocr_corrected: true
+emulation:
+  status: not_implemented
+  last_updated: '2026-12-02'
+  usage: >-
+    Taken by sintranx (RetroCoreLabs/sintranx) as its window and screen call - NOT an ND call.
+    One number with a function code in the first parameter, as 200B XMSG works: open and close a
+    window, add screen elements (label, button, list, text panel), wait for or poll the window's
+    events (mouse move, click, keys, resize, close). ND-100, ND-500 and sintranx's own native
+    programs use the same call. Every window and element belongs to the calling program and is
+    released with everything else it holds when the program ends.
+  implementation: >-
+    The real implementation, the function code table and the argument records live in sintranx
+    (src/docs/plan-native-apps.md, and the source when it is built). This file only records that
+    the number is in use; keep it in step when the call changes.
+  status_note: >-
+    Built and unit-tested in sintranx (src/win/wincall.h, tests/test_wincall.c) to its design
+    src/docs/window-call-design.md, which defines every field, and reached by sintranx's native
+    programs and by ND-100 and ND-500 programs (src/run/mon175.c). ND-100: the block's word address
+    in A, one return (P+1), the status also in A. ND-500: CALLG to segment 31 offset 175B, argument
+    1 is the block, K cleared, the status also in W1.
+  function_codes:
+    radix: octal
+    source:
+      doc: 'sintranx src/docs/window-call-design.md and src/win/wincall.h (our own call; no ND source)'
+    note: 'One request block in the program''s memory carries every function; fields by byte offset, 16-bit high byte first, 32-bit high word first. Header 16 bytes - 0 function, 2 version (1), 4 size (32 bits), 8 status (out), 10 flags, 12 detail (out: offset of the field at fault), 14 reserved. Text by address (32 bits) and length in bytes, ISO 8859-1. Handles 32 bits: kind, generation, slot. Status 0, or -1 bad function, -2 bad argument, -3 no such handle (closed, never made, or another program''s), -4 wrong kind, -5 over a limit (detail is QUERY''s offset of it), -6 no event, -7 woken (program being stopped), -8 bad address, -9 bad version, -10 too old, -11 reserved not zero, -12 bad size.'
+    codes:
+      - {code: 0, name: Query, description: 'out 16 version, 18 lowest layout version, 20 feature bits (32), 24 windows, 26 elements, 28 events, 30 text bytes, 32 batch bytes (32), 36 screen width, 38 screen height; size 40', status: implemented}
+      - {code: 1, name: Hello, description: 'in 16 interface version needed; size 20', status: implemented}
+      - {code: 100, name: Open-Window, description: 'in 16 width, 18 height (32-2000 pixels), 20 flags (1 = resizable, 2 = no close box, 4 = maximise button, needs resizable, 10 octal = minimise button), 24 title address (32), 28 title length; out 32 handle; size 36', status: implemented}
+      - {code: 101, name: Close-Window, description: 'in 16 window (32); its elements go with it; size 20', status: implemented}
+      - {code: 102, name: Set-Title, description: 'in 16 window (32), 20 title address (32), 24 title length, 26 zero; size 28', status: implemented}
+      - {code: 103, name: Move-Resize, description: 'in 16 window (32), 20 x, 22 y (corner on the desktop, signed), 24 width, 26 height of the content (32-2000); size 28', status: implemented}
+      - {code: 104, name: Show-Hide, description: 'in 16 window (32), 20 shown (1 or 0), 22 zero; size 24', status: implemented}
+      - {code: 200, name: Create-Element, description: 'in 16 kind (1 label, 2 button, 3 container), 20 parent (32), 24 x, 26 y, 28 width, 30 height (0 = natural), 32 text address (32), 36 text length; out 40 handle; size 44', status: implemented}
+      - {code: 201, name: Destroy-Element, description: 'in 16 element (32); what is inside it goes too; size 20', status: implemented}
+      - {code: 202, name: Set-Property, description: 'in 16 element (32), 20 number, 22 zero, 24 value (32); numbers 1 visible, 2 enabled, 3 x, 4 y, 5 width (0 = natural), 6 height, 7 text colour, 8 background colour (0 = none); colours kind in the high byte, 1 theme role, 3 RGB; size 28', status: implemented}
+      - {code: 203, name: Get-Property, description: 'as 202, value out; size 28', status: implemented}
+      - {code: 204, name: Set-Text, description: 'in 16 label or button (32), 20 text address (32), 24 text length; size 28', status: implemented}
+      - {code: 205, name: Get-Text, description: 'in 16 label or button (32), 20 address to write to (32), 24 room in bytes (0 = only the length); out 26 length; size 28', status: implemented}
+      - {code: 300, name: Wait-Event, description: 'in 16 timeout ms (32; 0 at once, -1 no limit), 20 mask (32; bit n = kind n, 0 = all); out 24 event record of 32 bytes - 0 kind (1 click, 2 close box, 3 key, 4 mouse down, 5 mouse up, 6 mouse move, 7 resize, 8 focus in, 9 focus out, 10 timer), 2 lost count, 4 window (32), 8 element (32), 12 x, 14 y, 16 buttons, 18 key, 20 character, 24 value (32), 28 time ms (32); size 56', status: implemented}
+      - {code: 302, name: Set-Timer, description: 'in 16 milliseconds (32, above 0), 20 flags (1 = repeat), 22 zero; out 24 timer handle; the timer event''s value is the handle; size 28', status: implemented}
+      - {code: 303, name: Cancel-Timer, description: 'in 16 timer (32); size 20', status: implemented}
+      - {code: 304, name: Flush-Events, description: 'in 16 mask (32, as Wait-Event); size 20', status: implemented}
+  limits: '16 windows, 256 elements, 16 timers and 64 queued events per program, text 4096 bytes, 32 programs at once, request block 256 bytes (a full queue drops events; the next one delivered says how many)'
+  verified:
+    - claim: 175B has no handler in the K, L and M MON tables, and no product file or kernel code found calls it.
+      evidence: 'MCTAB/MPPTAB/TMCTAB/GOTAB read from the carved K, L and M images; L07 MCTAB 006015 = 0, TMCTAB 005516 low byte 1 (RT programs only), GOTAB 071430 = MFELL. K GOTAB not confirmed.'
+    - claim: 170B-174B have kernel code (COSMOS X.25 uses 170B-173B), the ND-500 code for 415B calls 176B, Telex (ND-10732) installs 177B.
+      evidence: 'carved tables; ND-60.128.5 SINTRAN III Reference Manual; SINTRAN III Release Information'
+    - claim: On SINTRAN III VSX/500 L an ND-100 background program (A 1, D 2, T 3, X 4) is ended by MON 175B, neither return taken; the terminal shows ERROR 00 AT 11; ILLEGAL MONITOR CALL and 175, 11 being the address after the MON.
+      evidence: 'lane 2 (nd100x, no real ND hardware), probe MONTD.MAC, user LANE2; nd-lang docs/measurements/mon-175b-2026-12-02.md section 1'
+    - claim: On SINTRAN III VSX/500 L an ND-500 program (CALLG segment 31 offset 175B) gets the error return (K set), error code 1013B, with nothing written; it goes on. 100B gave the same code.
+      evidence: 'lane 2 (nd100x with its emulated ND-5000, no real ND hardware), probe G175J.s, four cases; nd-lang docs/measurements/mon-175b-2026-12-02.md section 2'
+  unverified:
+    - What MON 175B answers on SINTRAN III to a user with SYSTEM or RT rights, to an RT program, with other registers, and through PLANC-500 MONITOR_CALL (not measured).
+    - TPS reserves the user range when installed (manuals disagree, 170B-175B or 170B-177B); sintranx does not run TPS.
+changes:
+  - date: '2026-12-02'
+    field: emulation
+    old: (none)
+    new: 175B taken by sintranx as its window and screen call; usage, the evidence that the number is free, and what is not yet measured.
+    why: Owner decision 2026-12-02 (sintranx src/docs/plan-native-apps.md); the implementation lives in sintranx.
+  - date: '2026-12-02'
+    field: emulation.function_codes, emulation.limits, emulation.status_note
+    old: (none)
+    new: the six function codes, the call record, status codes and limits as built in sintranx src/win/wincall.h
+    why: the 175B service was built (owner go 2026-12-02); this file is kept in step with the call
+  - date: '2026-12-02'
+    field: emulation.function_codes, emulation.limits, emulation.status_note
+    old: function codes 1-6 with one fixed record and 80-byte texts
+    new: the request block by byte offset, octal function codes in blocks, 32-bit handles, text by address and length, nested elements, wait with timeout and mask
+    why: sintranx rebuilt the call to its design (window-call-design.md, confirmed by the owner 2026-12-02)
+  - date: '2026-12-02'
+    field: emulation.function_codes, emulation.limits
+    old: functions 0, 1, 100, 101, 200, 204, 300 and events 1 and 2
+    new: also 102-104, 201-203, 205, 302-304, events 3 to 10, the resizable and maximise flags, 16 timers a program
+    why: built in sintranx (plan step W2b); 301 is not built, no event has data for it yet
+  - date: '2026-12-02'
+    field: emulation.status_note
+    old: not reachable from ND-100 or ND-500 programs
+    new: reachable from both, with the registers of the return
+    why: built in sintranx (plan step W4), tests nd100_window and nd500_window
+  - date: '2026-12-02'
+    field: emulation.verified, emulation.unverified
+    old: what SINTRAN III answers was asked of nd-lang
+    new: measured on lane 2 from an ND-100 background program and from an ND-500 program
+    why: nd-lang docs/measurements/mon-175b-2026-12-02.md

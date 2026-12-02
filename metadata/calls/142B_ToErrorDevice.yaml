@@ -96,8 +96,8 @@ extraction:
   ocr_corrected: false
 emulation:
   status: partial
-  nd500x_handler: nd500x/src/libmon/handlers/mon_142B_ToErrorDevice.c
-  last_updated: '2026-07-17'
+  nd500x_handler: ndmonlib src/handlers/mon_142B_ToErrorDevice.c
+  last_updated: '2026-12-02'
 
   note: >-
     The handler formats and prints a message, then returns success - the program
@@ -133,7 +133,9 @@ emulation:
       evidence: >-
         Commit 4fa340a: "113B CLOCK and 142B error timestamps -> fixed UTC
         instant (gmtime) when pinned". With ND500X_PIN_CLOCK the 142B header time
-        is reproducible.
+        is reproducible. Not pinned, it is the host's local time by the date rule of
+        113B (mon_date_host_to_sintran, 30 years back); the message has the time of
+        day only, so the year is not seen in it.
 
   unverified:
     - >-
@@ -166,5 +168,12 @@ emulation:
   sources:
     - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/142B-ToErrorDevice/README.md'
       note: 'MCTAB[142B] = ERRMO = 071776B (byte-proven); no worker body isolated.'
-    - doc: nd500x/src/libmon/mon_clock.c
-      note: 'The pinnable clock behind the 142B timestamp (commit 4fa340a).'
+    - doc: ndmonlib src/support/mon_clock.c
+      note: 'The clock and the date rule behind the 142B timestamp (commit 4fa340a; ndmonlib 691f18a).'
+# Every change to this file since 2026-12-02: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-02'
+    field: emulation.verified, emulation.sources, emulation.nd500x_handler, emulation.last_updated
+    old: the pinned clock only; sources in nd500x
+    new: the time not pinned comes by the 113B date rule; sources in ndmonlib
+    why: 'ndmonlib 691f18a (nd-lang docs/measurements/dates-built-2026-12-02.md)'

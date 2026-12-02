@@ -107,14 +107,18 @@ extraction:
   ocr_corrected: false
 emulation:
   status: implemented
-  nd500x_handler: nd500x/src/libmon/handlers/mon_113B_GetCurrentTime.c
-  last_updated: '2026-07-17'
+  nd500x_handler: ndmonlib src/handlers/mon_113B_GetCurrentTime.c
+  last_updated: '2026-12-02'
 
   note: >-
-    Fully implemented against a real clock source. By default it uses the host
-    localtime; with the environment variable ND500X_PIN_CLOCK set it uses a
-    pinned UTC instant so a whole compile run is bit-reproducible (commit
-    4fa340a). ND500X_PIN_CLOCK=1 pins to 1990-01-01 12:00:00 UTC (epoch
+    Fully implemented against a real clock source. By default it gives the host's
+    local date and time with the year 30 years back, fixed
+    (mon_date_host_to_sintran in ndmonlib src/support/mon_clock.c, the one rule for
+    the clock and the file dates). It runs on past 2000, as SINTRAN III's clock does.
+    29 February becomes 28 February, and a date before 1 January 1982 becomes
+    1 January 1982 00.00.00. With the environment variable ND500X_PIN_CLOCK set it
+    gives the pinned UTC instant as it is, not moved 30 years, so a whole compile run
+    is bit-reproducible (commit 4fa340a). ND500X_PIN_CLOCK=1 pins to 1990-01-01 12:00:00 UTC (epoch
     631195200) - the instant AGREED WITH the RetroCore C# emulator so both
     produce an identical MON time stream for a cross-emulator checkpoint diff.
     ND500X_PIN_CLOCK=<secs> pins to an arbitrary epoch.
@@ -138,12 +142,11 @@ emulation:
       verified: true
     - name: 'TimeBuffer[0]'
       note: >-
-        Basic time units SINCE MIDNIGHT, computed as
-        (hour*3600 + min*60 + sec) * 50. 50 basic time units per second (20 ms
-        each).
+        Basic time units within the current second, 0 to 49 (50 a second, 20 ms
+        each), from the same clock reading as the seconds; 0 with the clock pinned.
       verified: true
     - name: 'TimeBuffer[6]'
-      note: 'Year is the last two digits (tm_year % 100), e.g. 85 for 1985, 90 for 1990.'
+      note: 'The full year, e.g. 1988 (measured, calling.nd100).'
       verified: true
 
   return_contract:
@@ -174,9 +177,9 @@ emulation:
       this note, so the buffer layout above is the MANUAL's, cross-checked only
       against the handler - not read from the carved worker's stores.
     - >-
-      Whether real SINTRAN returns local time or UTC. nd500x uses host LOCALTIME
-      when unpinned and GMTIME when pinned (mon_clock_breakdown), so the two
-      modes can differ by the host's timezone offset. Not settled from a manual.
+      Whether real SINTRAN returns local time or UTC is not settled from a manual.
+      ndmonlib gives the host's local time, 30 years back, when the clock is not
+      pinned, and the pinned instant in UTC when it is (mon_date_host_to_sintran).
     - >-
       Not yet audited against the carve - listed under "NOT yet audited vs carve"
       in nd500x/docs/HANDOFF_MON_COMPLETENESS.md.
@@ -184,8 +187,8 @@ emulation:
   sources:
     - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/113B-GetCurrentTime/README.md'
       note: 'MCTAB[113B] = CLOCK = 040756B, worker carved in 003-S3CP.'
-    - doc: nd500x/src/libmon/mon_clock.c
-      note: 'The pinnable clock source (ND500X_PIN_CLOCK), shared with 114B, 142B and 41B.'
+    - doc: ndmonlib src/support/mon_clock.c
+      note: 'The pinnable clock source (ND500X_PIN_CLOCK), shared with 114B, 142B and 41B; mon_date_host_to_sintran is the date rule.'
 calling:
   nd100:
     measured:
@@ -219,3 +222,8 @@ changes:
     old: (none)
     new: calling.nd100 (A the list address, the seven words at its one entry; back at P+1) and calling.nd500 (seven 32-bit words)
     why: 'FTN-2090I stops at 113B in nd100x shell mode (nd-lang docs/plan-monitor-calls.md M6); measured with probe MONPA case 07. Word 0 is the basic time units within the second and word 6 the full year (1988), which settles the year width the handler note left open.'
+  - date: '2026-12-02'
+    field: emulation.note, emulation.parameter_notes, emulation.unverified, emulation.sources, emulation.nd500x_handler, emulation.last_updated
+    old: host local time; a pinned clock in UTC (mon_clock_breakdown); units since midnight; two-digit year
+    new: the host date 30 years back, fixed (mon_date_host_to_sintran), a pinned clock not moved; units within the second and the full year, as measured 2026-11-30
+    why: 'ndmonlib 691f18a (nd-lang docs/analysis-sintran-dates.md section 6, docs/measurements/dates-built-2026-12-02.md)'

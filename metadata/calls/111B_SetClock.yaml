@@ -124,3 +124,31 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: stub
+  nd500x_handler: ndmonlib src/handlers/mon_111B_SetClock.c
+  last_updated: '2026-12-02'
+
+  note: >-
+    Not built: the handler sets no clock and takes the error return with -1.
+
+  verified:
+    - claim: 'SINTRAN III VSX/500 L takes a year from 1982 to 2000 when the clock is set: 1970, 1975, 1979, 1980, 1981 and 2001 gave ERROR 11, ILLEGAL PARAMETER IN UPDAT; 1982, 1985, 1990, 1998 and 2000 were taken. 29 February is refused in a year without it (1998).'
+      evidence: 'the command @UPDAT on lane 2 (SINTRAN III VSX/500 L on nd100x); the limit table 041135B-041146B of UPDAT (041147B) in 016-S3SRPIT (nd-lang docs/measurements/sintran-date-window-2026-12-01.md)'
+    - claim: 'The limit is on setting the clock only: set to 23.59 on 31 December 2000 it ran on to 1 January 2001, and was seen to run on to 2001, 2013 and 2014.'
+      evidence: 'lane 2, DATCL (the same note; nd-lang docs/analysis-sintran-dates.md section 1)'
+
+  unverified:
+    - 'The call itself (MON 111) was not run on SINTRAN III; that it checks as the command does is inference (one routine, UPDAT).'
+    - 'The emulated date does not come from this call: it is the host date 30 years back, fixed, also past 2000 (113B).'
+  discrepancies:
+    - was: 'year 1950 to 2013 (ND-60.133.02A); later than 1 January 1981 (the same manual); below 1976 illegal (ND-60.050.06)'
+      is: '1982 to 2000'
+      evidence: 'the limit table and the runs above'
+# Every change to this file since 2026-12-02: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-02'
+    field: emulation
+    old: (none)
+    new: status stub; the years SINTRAN III takes, as measured with @UPDAT
+    why: 'the date rule, nd-lang docs/analysis-sintran-dates.md section 6'
