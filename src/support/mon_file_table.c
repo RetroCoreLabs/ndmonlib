@@ -1092,6 +1092,18 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         is_scratch = (strcasecmp(parsed_user, "SCRATCH") == 0);
     }
 
+    /* An empty name (the terminator alone, no user named): 057B Ambiguous file name under
+     * SINTRAN III VSX/500 L on lane 2, with access 0 and 1, for a default type many files have,
+     * one file has and no file has (nd-lang probe MONSA cases 02, 03, 04, 06). So the empty name
+     * is refused before the type is looked at; where SINTRAN's name scan (SEPOB/GOBJI, 006-S3FS)
+     * does it was not carved. A user with an empty name and an empty name in quotes were not
+     * measured and are not taken here. GPM-2365B opens its output file with the name typed,
+     * empty when the line was empty, and prints SINTRAN's text for the answer. */
+    if (filename && !is_scratch && !quoted_create && parsed_user[0] == '\0' && parsed_name[0] == '\0') {
+        mon_log(MON_LOG_WARN, "MON OPEN: empty name -> 057B Ambiguous file name");
+        return -47;
+    }
+
     /* TERMINAL: the program's own terminal, file number 1 (see terminal_open). */
     const bool may_be_terminal = !quoted_create && !is_scratch && requested_file_no == 0
         && (parsed_user[0] == '\0' || strcmp(parsed_user, "SYSTEM") == 0);
@@ -1269,10 +1281,12 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
     }
 
     bool abbrev_resolved = false;  /* host_path now names the stored file (an abbreviation) */
-    if (!fp && !allows_write) {
+    if (!fp && (!allows_write || (!quoted_create && !is_scratch))) {
         /* The literal name did not exist. SINTRAN allows an abbreviated name
-         * on a read open (not when creating a file), so resolve it against the
-         * directory using the carved COMPS/GOBJI rules. */
+         * for a file that must exist (not when creating a file), so resolve it
+         * against the directory using the carved COMPS/GOBJI rules. That holds
+         * for a write access too: MSA-AB opened MSA-ABCD:DATA with access 0 as
+         * with access 1 under SINTRAN III on lane 2 (nd-lang probe MONSA 01, 05). */
         char resolved[256];
         int rc = sintran_resolve_abbrev(host_path, resolved, sizeof(resolved));
         if (rc == 0) {

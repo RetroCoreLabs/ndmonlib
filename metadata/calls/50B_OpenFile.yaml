@@ -188,8 +188,11 @@ emulation:
       SINTRAN resolves an ABBREVIATED file name on OPEN. This is not a
       convenience feature - the ND linker depends on it. Implemented in nd500x
       byte-for-byte from the carve; hooked ONLY after a literal open fails, and
-      ONLY on a READ open (SINTRAN does not permit abbreviation when creating a
-      file).
+      for every open of a file that must exist, read or write (SINTRAN does not
+      permit abbreviation when creating a file, a name in quotes). Access 0 with
+      MSA-AB opened MSA-ABCD:DATA as access 1 did (nd-lang probe MONSA 01, 05,
+      lane 2, 2026-12-02); before, ndmonlib took abbreviations on a read open only.
+      An empty name (the terminator alone) gives 057B before any scan, see verified.
     source:
       carve: 'L-VSX-500 segment 006-S3FS'
       comparator: 'COMPS @041552'
@@ -280,6 +283,7 @@ emulation:
         meaning: 'Illegal parameter (AccessCode > 9)'
 
   verified:
+    - claim: "ND-100 form, a name that is not a whole file name (nd-lang probe MONSA, lane 2, 2026-12-02): MSA-AB with access 0 opened MSA-ABCD:DATA (skip, A 101B), as with access 1. An empty name (the terminator alone) gave 057B Ambiguous file name at P+1 with access 0 and 1, for default type DATA (many files), ZQZQ (one file has it) and QZQZ (no file has it): the empty name is refused before the type is looked at. Where SINTRAN's scan does that was not carved. Not measured: (USER) with an empty name, an empty name in quotes, the ND-500 form (ndmonlib gives 057B there too, inference: the same file-system code). GPM-2365B opens its output file so; given an empty line it printed AMBIGUOUS FILE NAME on lane 2 and NO SUCH FILE NAME in the nd100x shell before this."
     - claim: "TERMINAL opened again before a close takes a file number of its own, the lowest free from 130B up (130B, 131B, 130B again after 43B on it; that it is the lowest free slot is inference from these three). The number stands for the own terminal: 1B reads it, 2B writes to it, 45B and 263B answer as for file 1, 117B and 120B give 174B. ndmonlib keeps it as a slot of the open-file table marked as the terminal; any other call on it stops by name, and so does an open when a file holds a number from 130B up before the first free one (not measured)."
       evidence: "nd-lang probes G5T2, G5TN and G5TI under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-503b-130b-2026-12-01.md; ndmonlib test_second_terminal_number"
     - claim: "The name TERMINAL is the program's own terminal: a PLANC-500 program got file number 1, normal return, for TERMINAL type SYMB access 2, access 0, type DATA, for (SYSTEM)TERMINAL and for TERM (no file of that name), and 2B OutByte on 1 wrote to the terminal. TERMINAL opened a second time before a close gave file number 130B, a third time 131B, normal return (probe G5T2): 263B on 130B gave type 1, DevAttr 5B, as for the terminal; after 43B on 130B the next open gave 130B again; access 0, 1 and 2 the same; a file opened meanwhile got 101B. Why 130B is not known; what the other calls do on it is in the claim on the second TERMINAL number (probes G5TN, G5TI). After 43B -1 it gave 1 again. FILE-COMPARE opens its log file this way. ndmonlib: mon_file_open_ex gives 1 (TERM only when no file of the user or SYSTEM has that name: inference); a quoted TERMINAL was not measured and stops by name; that an ND-100 program gets the same is inference."
@@ -521,3 +525,8 @@ changes:
     old: 'A FileNo in other than 0 or 100B-177B gave 174B before the name was looked at.'
     new: 'FileNo 2-77B: the name is looked up first (56B for a name that is not there, probe G50F cases 1-5 on lane 2); a file that is there opens and the number given comes back and stands for the file in later calls (probe G50G: 12B, 5, 102B; 0 gave 101B). FORTRAN-500-K02 opens its unit 12B so (OPEN STATUS=UNKNOWN: access 10, 56B, then the quoted name, success). ndmonlib keeps the number in OpenFileEntry.nd500_number (mon_file_number_resolve). Not measured: the same number twice while open (ndmonlib 105B, inference), 1, and numbers above 177B.'
     why: 'nd-lang probes G50F and G50G on lane 2, 2026-12-02, docs/measurements/fortran500-2026-12-02.md'
+  - date: '2026-12-02'
+    field: emulation.abbreviated_file_name_resolution, emulation.verified
+    old: 'abbreviation only on a read open; an empty name looked up as a name (056B, or the one file of the type on a read)'
+    new: 'abbreviation on every open of a file that must exist, read or write; an empty name 057B with access 0 and 1 whatever the type'
+    why: 'nd-lang probe MONSA on lane 2 (cases 01 to 06); GPM-2365B with an empty output file name answered differently in the nd100x shell'

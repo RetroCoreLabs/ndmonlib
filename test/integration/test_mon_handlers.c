@@ -1569,6 +1569,29 @@ static void test_nd100_50B(void) {
           "ND-100 50B access 13B on a file that does not exist: 104B, not 056B (M50 11)");
     mon_file_close((int)fa);
 
+    /* A name that is not a whole file name (nd-lang probe MONSA, lane 2; GPM-2365B opens its
+     * output file with access 0 and the name typed, an empty one when the line was empty): an
+     * abbreviation of one file opens it with access 0 as with access 1; an empty name is 057B
+     * with access 0 and 1, for a type many files have, one file has, and no file has. */
+    check(nd100_open(&ctx, &c, "\"MSA-ABCD\"'", "DATA'", 0) == MON_SUCCESS, "ND-100 50B make MSA-ABCD:DATA");
+    mon_file_close((int)c.a);
+    check(nd100_open(&ctx, &c, "\"MSB-X\"'", "ZQZQ'", 0) == MON_SUCCESS, "ND-100 50B make MSB-X:ZQZQ");
+    mon_file_close((int)c.a);
+    check(nd100_open(&ctx, &c, "MSA-AB'", "DATA'", 0) == MON_SUCCESS && c.skip == 1 && c.a >= 0100,
+          "ND-100 50B an abbreviation of one file, access 0: skip, the file number in A (MONSA 01)");
+    mon_file_close((int)c.a);
+    check(nd100_open(&ctx, &c, "'", "DATA'", 0) == MON_ERROR && c.skip == 0 && c.a == 057,
+          "ND-100 50B an empty name, access 0, type DATA: P+1, 057B (MONSA 02)");
+    check(nd100_open(&ctx, &c, "'", "ZQZQ'", 0) == MON_ERROR && c.skip == 0 && c.a == 057,
+          "ND-100 50B an empty name, access 0, a type one file has: 057B (MONSA 03)");
+    check(nd100_open(&ctx, &c, "'", "QZQZ'", 0) == MON_ERROR && c.skip == 0 && c.a == 057,
+          "ND-100 50B an empty name, access 0, a type no file has: 057B (MONSA 04)");
+    check(nd100_open(&ctx, &c, "MSA-AB'", "DATA'", 1) == MON_SUCCESS && c.skip == 1 && c.a >= 0100,
+          "ND-100 50B the abbreviation, access 1: skip (MONSA 05)");
+    mon_file_close((int)c.a);
+    check(nd100_open(&ctx, &c, "'", "ZQZQ'", 1) == MON_ERROR && c.skip == 0 && c.a == 057,
+          "ND-100 50B an empty name, access 1, a type one file has: 057B (MONSA 06)");
+
     /* X = 0: the name read from the terminal up to RETURN (nd-lang probe MONQY, lane 2): no
      * prompt, each byte echoed by the terminal driver, RETURN too, as a bare CR (015B, no LF:
      * the raw console bytes of lane 2 are "PMONQY" 015B " S 000101 ..."), lower case opens the
