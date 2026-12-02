@@ -1548,6 +1548,44 @@ static void test_nd100_27B(void) {
           "ND-100 27B an RT description the core does not keep: stops by name");
 }
 
+/* 323B from an ND-100 program (nd-lang probe MONSO on lane 2, 2026-12-02): SegmentNo 0 with
+ * both areas inside pages 0..200B came back at P+1, A T X as loaded; a first page of 201B
+ * stopped the program with ERROR 15. PLANC-100-A-I01 gives (0, 0, 100B, 104B, 23B, 1). */
+static MonResult nd100_splre(MonContext* ctx, MonNd100* c, const uint16_t w[6]) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    memset(m50_mem, 0, sizeof m50_mem);
+    for (unsigned i = 0; i < 6u; i++) {
+        m50_mem[0100 + i] = (uint16_t)(0300 + i);
+        m50_mem[0300 + i] = w[i];
+    }
+    c->a = 0100; c->d = 01111; c->t = 02222; c->x = 03333;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 0323;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_323B(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 323B SegmentOverlay, ND-100 form (probe MONSO, PLANC-100-A/B) ==\n");
+    mon_program_load(MON_CPU_ND100, "PLANC-100-A-I01:PROG", 0);
+    static const uint16_t ok[5][6] = {
+        { 0, 0, 0100, 0104, 023, 1 }, { 0, 0, 0100, 0104, 023, 0 }, { 0, 0, 0, 0, 0, 0 },
+        { 0, 0177, 1, 0, 0, 0 }, { 0, 0, 0101, 0, 0, 0 } };
+    int good = 1;
+    for (unsigned k = 0; k < 5u; k++)
+        good &= nd100_splre(&ctx, &c, ok[k]) == MON_SUCCESS && c.skip == 0 && c.a == 0100 &&
+                c.t == 02222 && c.x == 03333;
+    check(good, "ND-100 323B SegmentNo 0, areas inside 0..200B: P+1, A T X as loaded (MONSO cases 1-5)");
+    check(mon_session_rt(mon_session())->w[MON_RT_RSEGM] == 0, "ND-100 323B: RSEGM 0");
+    static const uint16_t e15[6] = { 0, 0201, 0, 0, 0, 0 };
+    check(nd100_splre(&ctx, &c, e15) == MON_ERROR, "ND-100 323B first page 201B: stops (ERROR 15 on lane 2)");
+    static const uint16_t seg[6] = { 5, 0, 1, 0, 0, 0 };
+    check(nd100_splre(&ctx, &c, seg) == MON_ERROR, "ND-100 323B segment 5: stops by name");
+    static const uint16_t big[6] = { 0, 0, 0201, 0, 0, 0 };
+    check(nd100_splre(&ctx, &c, big) == MON_ERROR, "ND-100 323B area end above 200B: stops by name");
+}
+
 static void test_nd100_1B_device0(void) {
     MonContext ctx; MonNd100 c;
     printf("== 1B InByte device 0, ND-100 form (nd-lang probe MONPN) ==\n");
@@ -5375,6 +5413,7 @@ int main(void) {
     test_close_all_keeps_scratch_43B();
     test_nd100_50B();
     test_nd100_27B();
+    test_nd100_323B();
     test_nd100_1B_device0();
     test_nd500_1B_device0();
     test_nd500_12B_then_device0();

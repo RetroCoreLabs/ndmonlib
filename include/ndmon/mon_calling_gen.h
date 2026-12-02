@@ -3137,6 +3137,55 @@ static inline MonResult mon_nd100_321B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 323B SegmentOverlay (metadata/calls/323B_SegmentOverlay.yaml) ------------------------------------------ */
+typedef struct MonArgs_323B {
+    uint32_t SegmentNo;
+    uint32_t Page1A1;
+    uint32_t NoPageA1;
+    uint32_t Page1A2;
+    uint32_t NoPageA2;
+    uint32_t ClearFlag;
+} MonArgs_323B;
+MonResult mon_work_323B_SegmentOverlay(MonContext *ctx, MonArgs_323B *a);
+
+static inline int mon_fetch_nd100_323B(MonNd100 *c, MonArgs_323B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->SegmentNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->Page1A1 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->NoPageA1 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    a->Page1A2 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 3u)));
+    a->NoPageA2 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 4u)));
+    a->ClearFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 5u)));
+    return 0;
+}
+static inline void mon_return_nd100_323B(MonContext *ctx, MonNd100 *c, const MonArgs_323B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_323B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_323B a;
+    a.SegmentNo = 0;
+    a.Page1A1 = 0;
+    a.NoPageA1 = 0;
+    a.Page1A2 = 0;
+    a.NoPageA2 = 0;
+    a.ClearFlag = 0;
+    const int e = mon_fetch_nd100_323B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_323B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_323B_SegmentOverlay(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_323B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 334B GetErrorMessage (metadata/calls/334B_GetErrorMessage.yaml) ----------------------------------------- */
 typedef struct MonArgs_334B {
     uint32_t ErrorNo;

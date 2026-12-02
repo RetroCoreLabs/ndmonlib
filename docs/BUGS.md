@@ -825,6 +825,27 @@ code changed: the test now expects `m50n-a` 015B and `M50N-X` 001B `A` 015B. Not
 STRNG ctrl-A branch at 041447B..041453B (SOUTB with 136B) is not taken on lane 2 (no `^` was
 printed); why was not followed.
 
+## M45 - 323B SegmentOverlay from an ND-100 program: only SegmentNo 0 is built (open)
+
+What SINTRAN III does (SPLRE 071066B, NDInsight `SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL`; measured
+on lane 2 with nd-lang probe MONSO and in PLANC-100-A-I01, nd-lang
+`docs/measurements/nd100-compilers-shell-2026-11-30.md` section 22): checks each area (CCHLIMS),
+writes the program's swap copy back when SegmentNo and RSEGM are both 0, fills or marks the
+program's page-owner table entry and bitmap, moves the pages of a new reentrant segment off the
+background segment, and stores SegmentNo in RSEGM. Back at P+1 with A T X as loaded.
+
+What ndmonlib does: SegmentNo 0, RSEGM 0, both areas inside pages 0..200B: RSEGM set to 0, P+1.
+These stop by name:
+- a SegmentNo other than 0: the shells load no reentrant segment, so there is no segment to map;
+- RSEGM not 0 at the call (an overlay to undo): never reached in the shells today;
+- an area whose first page plus count is above 200B: CCHLIMS compares the end with T, and where
+  T comes from is not carved (0 + 101B was accepted on lane 2);
+- a first page above 200B: SINTRAN III prints "ERROR 15 AT <P>; ILLEGAL SEGMENT NUMBER" and
+  "SEGMENT NO.: <n>" and stops the program (MONSO case 6, area 1). The shells stop with their own
+  text instead. Area 2 has the same check in the NPL source; not measured.
+- D at the return: lane 2 gave 000116B to MONSO (D held 1111B) but left 000023B for
+  PLANC-100-A-I01. The source is not carved, so D is left as it was.
+
 ## M44 - The terminal's scratch file: what is not measured (open)
 
 What SINTRAN III does (lane 2, terminal 1, nd-lang probe MONSC and @LIST-OPEN-FILES,

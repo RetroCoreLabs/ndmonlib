@@ -1862,7 +1862,7 @@ void mon_register_all_handlers(void) {
         "Used to build multisegment programs in the ND-100. It is mainly for internal use. A new reentrant se",  /* Description */
         "[I] SegmentNo (INTEGER): Segment number. The segment must be reentrant.\\n[I] Page1A1 (INTEGER): Page number of first page in address-area 1. Normally in the program bank.\\n[I] NoPageA1 (INTEGER): Number of pages in address-area 1.\\n[I] Page1A2 (INTEGER): Page number of first page in address-area 2. Normally in the data bank.\\n[I] NoPageA2 (INTEGER): Number of pages in address-area 2.\\n[I] ClearFlag (INTEGER): Clear flag. If not 0, earlier overlay areas are cleared. Use 0 first time.",  /* Parameter details */
         mon_323B_SegmentOverlay,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         6             /* Param count */
     );
     mon_register_ex(

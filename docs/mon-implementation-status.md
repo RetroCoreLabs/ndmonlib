@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-01
+Generated: 2026-12-02
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 50 | 21.0% |
-| In progress | 34 | 14.3% |
-| Stub | 154 | 64.7% |
+| In progress | 35 | 14.7% |
+| Stub | 153 | 64.3% |
 | **Total** | **238** | 100% |
 
 Status values:
@@ -38,21 +38,21 @@ Table columns:
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
 | `0B` | ExitFromProgram (LEAVE) | Validated | 15 | `mon_0B_ExitFromProgram` |  |
-| `1B` | InByte (INBT) | Validated | 147 | `mon_1B_InByte` |  |
+| `1B` | InByte (INBT) | Validated | 149 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | Validated | 83 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | Validated | 43 | `mon_3B_SetEcho` |  |
 | `4B` | SetBreak (BRKM) | Validated | 38 | `mon_4B_SetBreak` |  |
 | `11B` | GetBasicTime (TIME) | Validated | 16 | `mon_11B_GetBasicTime` |  |
-| `12B` | SetCommandBuffer (SETCM) | Validated | 43 | `mon_12B_SetCommandBuffer` |  |
-| `13B` | ClearInBuffer (CIBUF) | Validated | 27 | `mon_13B_ClearInBuffer` |  |
+| `12B` | SetCommandBuffer (SETCM) | Validated | 37 | `mon_12B_SetCommandBuffer` |  |
+| `13B` | ClearInBuffer (CIBUF) | Validated | 29 | `mon_13B_ClearInBuffer` |  |
 | `16B` | GetTerminalType (MGTTY) | Validated | 39 | `mon_16B_GetTerminalType` |  |
 | `17B` | SetTerminalType (MSTTY) | Validated | 31 | `mon_17B_SetTerminalType` |  |
 | `30B` | GetOwnRTAddress (GETRT) | Validated | 27 | `mon_30B_GetOwnRTAddress` |  |
 | `32B` | OutMessage (MSG) | Validated | 48 | `mon_32B_OutMessage` |  |
 | `41B` | ReadObjectEntry (ROBJE) | Validated | 129 | `mon_41B_ReadObjectEntry` |  |
-| `43B` | CloseFile (CLOSE) | Validated | 58 | `mon_43B_CloseFile` |  |
-| `45B` | GetTypeRing (GTYPR) | Validated | 53 | `mon_45B_GetTypeRing` |  |
-| `50B` | OpenFile (OPEN) | Validated | 144 | `mon_50B_OpenFile` |  |
+| `43B` | CloseFile (CLOSE) | Validated | 59 | `mon_43B_CloseFile` |  |
+| `45B` | GetTypeRing (GTYPR) | Validated | 56 | `mon_45B_GetTypeRing` |  |
+| `50B` | OpenFile (OPEN) | Validated | 153 | `mon_50B_OpenFile` |  |
 | `52B` | TerminalMode (TERMO) | Validated | 20 | `mon_52B_TerminalMode` |  |
 | `54B` | DeleteFile (MDLFI) | Validated | 41 | `mon_54B_DeleteFile` |  |
 | `62B` | GetBytesInFile (RMAX) | Validated | 30 | `mon_62B_GetBytesInFile` |  |
@@ -64,31 +64,31 @@ Table columns:
 | `100B` | StartRTProgram (RT) | Validated | 7 | `mon_100B_StartRTProgram` |  |
 | `113B` | GetCurrentTime (CLOCK) | Validated | 31 | `mon_113B_GetCurrentTime` |  |
 | `114B` | GetTimeUsed (TUSED) | Validated | 17 | `mon_114B_GetTimeUsed` |  |
-| `117B` | ReadFromFile (RFILE) | Validated | 195 | `mon_117B_ReadFromFile` |  |
-| `120B` | WriteToFile (WFILE) | Validated | 143 | `mon_120B_WriteToFile` |  |
+| `117B` | ReadFromFile (RFILE) | Validated | 197 | `mon_117B_ReadFromFile` |  |
+| `120B` | WriteToFile (WFILE) | Validated | 145 | `mon_120B_WriteToFile` |  |
 | `122B` | ReserveResource (RESRV) | Validated | 87 | `mon_122B_ReserveResource` |  |
 | `123B` | ReleaseResource (RELES) | Validated | 35 | `mon_123B_ReleaseResource` |  |
 | `142B` | ToErrorDevice (ERMON) | Validated | 22 | `mon_142B_ToErrorDevice` |  |
 | `143B` | ExecutionInfo (RSIO) | Validated | 36 | `mon_143B_ExecutionInfo` |  |
-| `221B` | CreateFile (CRALF) | Validated | 71 | `mon_221B_CreateFile` |  |
-| `256B` | FullFileName (DEABF) | Validated | 143 | `mon_256B_FullFileName` |  |
+| `221B` | CreateFile (CRALF) | Validated | 77 | `mon_221B_CreateFile` |  |
+| `256B` | FullFileName (DEABF) | Validated | 156 | `mon_256B_FullFileName` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 26 | `mon_262B_GetSystemInfo` |  |
 | `263B` | GetDeviceType (GDEVT) | Validated | 76 | `mon_263B_GetDeviceType` |  |
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
 | `317B` | ExecuteCommand (UECOM) | Validated | 81 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
-| `321B` | UEAdministrator (UEADM) | Validated | 56 | `mon_321B_UEAdministrator` | registered VALIDATED but the source says 'NOT YET' - check whether the call is complete |
+| `321B` | UEAdministrator (UEADM) | Validated | 100 | `mon_321B_UEAdministrator` | registered VALIDATED but the source says 'NOT YET' - check whether the call is complete |
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
 | `334B` | GetErrorMessage (GETXM) | Validated | 31 | `mon_334B_GetErrorMessage` |  |
 | `400B` | ErrorReturn (MACROE) | Validated | 14 | `mon_400B_ErrorReturn` |  |
 | `412B` | FileAsSegment (FSCNT) | Validated | 78 | `mon_412B_FileAsSegment` |  |
 | `413B` | FileNotAsSegment (FSCDNT) | Validated | 68 | `mon_413B_FileNotAsSegment` |  |
 | `416B` | SaveND500Segment (WSEGN) | Validated | 30 | `mon_416B_SaveND500Segment` |  |
-| `422B` | GetScratchSegment (GSWSP) | Validated | 31 | `mon_422B_GetScratchSegment` |  |
-| `503B` | InputString (DVINST) | Validated | 272 | `mon_503B_InputString` |  |
+| `422B` | GetScratchSegment (GSWSP) | Validated | 35 | `mon_422B_GetScratchSegment` |  |
+| `503B` | InputString (DVINST) | Validated | 278 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 116 | `mon_504B_OutputString` |  |
 
-## In progress - 34
+## In progress - 35
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -96,21 +96,21 @@ Table columns:
 | `10B` | WriteBlock (WPAGE) | In progress | 32 | `mon_10B_WriteBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `15B` | SETUP (SETUP) | In progress | 25 | `mon_15B_SETUP` |  |
 | `20B` | WCI (WCI) | In progress | 43 | `mon_20B_WCI` |  |
-| `21B` | InUpTo8Bytes (M8INB) | In progress | 52 | `mon_21B_InUpTo8Bytes` |  |
+| `21B` | InUpTo8Bytes (M8INB) | In progress | 60 | `mon_21B_InUpTo8Bytes` |  |
 | `22B` | OutUpTo8Bytes (M8OUT) | In progress | 41 | `mon_22B_OutUpTo8Bytes` |  |
 | `24B` | Out8Bytes (B8OUT) | In progress | 74 | `mon_24B_Out8Bytes` |  |
 | `25B` | SetPosition (-) | In progress | 34 | `mon_25B_SetPosition` |  |
-| `27B` | GetRTDescr (RTDSC) | In progress | 16 | `mon_27B_GetRTDescr` |  |
+| `27B` | GetRTDescr (RTDSC) | In progress | 112 | `mon_27B_GetRTDescr` |  |
 | `35B` | OutNumber (IOUT) | In progress | 72 | `mon_35B_OutNumber` |  |
-| `36B` | NoWaitSwitch (NOWT) | In progress | 31 | `mon_36B_NoWaitSwitch` |  |
+| `36B` | NoWaitSwitch (NOWT) | In progress | 28 | `mon_36B_NoWaitSwitch` |  |
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 17 | `mon_65B_ErrorMessage` |  |
-| `66B` | InBufferSpace (ISIZE) | In progress | 32 | `mon_66B_InBufferSpace` |  |
+| `66B` | InBufferSpace (ISIZE) | In progress | 30 | `mon_66B_InBufferSpace` |  |
 | `71B` | DisableEscape (DESCF) | In progress | 21 | `mon_71B_DisableEscape` |  |
 | `72B` | EnableEscape (EESCF) | In progress | 21 | `mon_72B_EnableEscape` |  |
-| `75B` | GetStartByte (REABT) | In progress | 16 | `mon_75B_GetStartByte` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
+| `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
 | `104B` | SuspendProgram (HOLD) | In progress | 22 | `mon_104B_SuspendProgram` |  |
-| `144B` | DeviceFunction (MAGTP) | In progress | 164 | `mon_144B_DeviceFunction` |  |
+| `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
 | `162B` | OutString (OUTST) | In progress | 54 | `mon_162B_OutString` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 59 | `mon_214B_GetUserName` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
@@ -119,15 +119,16 @@ Table columns:
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `300B` | SetEscapeHandling (EUSEL) | In progress | 11 | `mon_300B_SetEscapeHandling` |  |
 | `301B` | StopEscapeHandling (DUSEL) | In progress | 9 | `mon_301B_StopEscapeHandling` |  |
-| `307B` | TerminalNoWait (TNOWAI) | In progress | 31 | `mon_307B_TerminalNoWait` |  |
-| `310B` | In8AndFlag (TBIN8) | In progress | 83 | `mon_310B_In8AndFlag` |  |
+| `307B` | TerminalNoWait (TNOWAI) | In progress | 28 | `mon_307B_TerminalNoWait` |  |
+| `310B` | In8AndFlag (TBIN8) | In progress | 88 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 38 | `mon_313B_InBufferState` |  |
-| `336B` | Terminal (IOMTY) | In progress | 105 | `mon_336B_Terminal` |  |
+| `323B` | SegmentOverlay (SPLRE) | In progress | 49 | `mon_323B_SegmentOverlay` |  |
+| `336B` | Terminal (IOMTY) | In progress | 111 | `mon_336B_Terminal` |  |
 | `405B` | SwitchUserBreak (USTRK) | In progress | 14 | `mon_405B_SwitchUserBreak` |  |
-| `421B` | GetActiveSegment (GASGM) | In progress | 76 | `mon_421B_GetActiveSegment` |  |
+| `421B` | GetActiveSegment (GASGM) | In progress | 135 | `mon_421B_GetActiveSegment` |  |
 | `511B` | DeviceInputOutput (DVIO) | In progress | 52 | `mon_511B_DVIO` |  |
 
-## Stub - 154
+## Stub - 153
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -246,7 +247,6 @@ Table columns:
 | `315B` | LAMUFunction (MLAMU) | Stub | 9 | `mon_315B_LAMUFunction` |  |
 | `316B` | SetRemoteAccess (SRLMO) | Stub | 6 | `mon_316B_SetRemoteAccess` |  |
 | `322B` | GetSegmentNo (GSGNO) | Stub | 6 | `mon_322B_GetSegmentNo` |  |
-| `323B` | SegmentOverlay (SPLRE) | Stub | 11 | `mon_323B_SegmentOverlay` |  |
 | `324B` | OctobusFunction (OCTIO) | Stub | 8 | `mon_324B_OctobusFunction` |  |
 | `325B` | BatchModeEcho (MBECH) | Stub | 5 | `mon_325B_BatchModeEcho` |  |
 | `326B` | LogInStart (MLOGI) | Stub | 11 | `mon_326B_LogInStart` |  |

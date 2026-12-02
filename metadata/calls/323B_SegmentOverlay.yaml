@@ -118,3 +118,33 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: partial
+  observed_calls:
+    - caller: 'PLANC-100-A-I01:PROG and PLANC-100-B-I01:PROG (ND/c3/1325.img), lane 2 and nd100x shell mode'
+      note: 'MON 323 at 000303B with A 3: the list points at the words 0, 0, 100B, 104B, 23B and 1 (SegmentNo 0, area 1 pages 0..77B, area 2 pages 104B..126B, ClearFlag 1). On lane 2 it comes back at P+1 with A D T X as they were, then the program gives 34B, 33B, 27B and 323B again, over and over, and prints nothing (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 22).'
+calling:
+  nd100:
+    measured:
+      - what: 'A the address of a list of six addresses (SegmentNo, Page1A1, NoPageA1, Page1A2, NoPageA2, ClearFlag). SegmentNo 0 with (0, 100B, 104B, 23B, flag 1), the same with flag 0, all 0, (177B, 1, 0, 0) and (0, 101B, 0, 0): back at P+1, A T X as loaded, D 000116B (D held 1111B). (201B, 0, 0, 0): the program is stopped with "ERROR 15 AT 57; ILLEGAL SEGMENT NUMBER", "SEGMENT NO.: 0".'
+        evidence: 'nd-lang tools/image/nd100-probes/MONSO.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-02 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 22)'
+    available: true
+    list_reg: A
+    params:
+      - {name: SegmentNo, loc: list, index: 0, kind: int16, source: {doc: measured, note: 'MONSO: 0 accepted'}}
+      - {name: Page1A1, loc: list, index: 1, kind: int16, source: {doc: measured, note: 'MONSO: 177B accepted, 201B ERROR 15'}}
+      - {name: NoPageA1, loc: list, index: 2, kind: int16, source: {doc: measured, note: 'MONSO'}}
+      - {name: Page1A2, loc: list, index: 3, kind: int16, source: {doc: manual, note: 'the same check as area 1 in the NPL source (CCHLIMS, RP-P2-SEGADM.NPL); not measured for area 2'}}
+      - {name: NoPageA2, loc: list, index: 4, kind: int16, source: {doc: manual, note: 'as Page1A2'}}
+      - {name: ClearFlag, loc: list, index: 5, kind: int16, source: {doc: measured, note: 'MONSO: 0 and 1 the same answer with SegmentNo 0'}}
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'MONSO and PLANC-100-A-I01 came back at P+1'}
+  nd500:
+    available: false
+changes:
+  - date: '2026-12-02'
+    field: calling
+    old: (none)
+    new: 'ND-100 calling form (list in A: six input words; back at P+1). SegmentNo 0 with both areas inside pages 0..200B: the RSEGM word of the own RT description set to 0. A first page above 200B: stops by name with the measured ERROR 15. Other cases stop by name (ndmonlib BUGS.md).'
+    why: 'PLANC-100-A-I01 and -B-I01 stop at 323B in nd100x shell mode. What SINTRAN III does: SPLRE 071066B, NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL; measured with probe MONSO on lane 2.'
