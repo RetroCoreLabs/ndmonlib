@@ -23,6 +23,7 @@
 #include <dirent.h>  /* SINTRAN abbreviated-name resolution */
 #include <ctype.h>   /* toupper, mon_file_delete */
 #include <errno.h>   /* mon_file_delete */
+#include <fcntl.h>   /* open, mon_file_create_private */
 #ifdef _WIN32
 #include <windows.h> /* GetDiskFreeSpaceExA: the room on the host disk */
 #else
@@ -704,6 +705,97 @@ static int find_existing(const char* spec, int other_user_error, const char* def
         return delete_stop(why, why_max, "the host path of the file is too long");
     memcpy(path_out, host_path, strlen(host_path) + 1);
     return 0;
+}
+
+int mon_file_host_path(const char* spec, const char* default_type, char* path, size_t path_max,
+                       char* why, size_t why_max) {
+    SintranFileName fn;
+    char me_upper[SINTRAN_MAX_USER + 1];
+    return find_existing(spec, MON_ERR_NOT_DIRECTORY_ACCESS, default_type, &fn, me_upper, path,
+                         path_max, why, why_max);
+}
+
+int mon_file_create_private(const char* user, const char* name, const char* type, char* path,
+                            size_t path_max, char* why, size_t why_max) {
+    char spec[96];
+    char rwhy[1200];
+    int fd;
+    snprintf(spec, sizeof spec, "(%s)%s", user, name);
+    if (mon_translate_path(spec, type, path, path_max) != 0) {
+        snprintf(why, why_max, "the name does not fit a host path");
+        return MON_FILE_CREATE_STOP;
+    }
+#ifdef _WIN32
+    fd = open(path, O_CREAT | O_EXCL | O_WRONLY | O_BINARY, 0600);
+#else
+    fd = open(path, O_CREAT | O_EXCL | O_WRONLY, 0600);
+#endif
+    if (fd < 0) {
+        if (errno == EEXIST) return MON_FILE_CREATE_EXISTS;
+        snprintf(why, why_max, "the host file could not be made in the folder of user %s (errno %d)",
+                 user, errno);
+        return MON_FILE_CREATE_STOP;
+    }
+    close(fd);
+    if (mon_rights_new_file(path, user, rwhy, sizeof rwhy) != 0 ||
+        mon_rights_set(path, MON_RIGHTS_WORD(0, 0, 0x1F), rwhy, sizeof rwhy) != 0 ||
+        file_dates_new(path, rwhy, sizeof rwhy) != 0) {
+        remove(path);
+        (void)mon_xat_remove(path);
+        snprintf(why, why_max, "%.180s", rwhy);
+        return MON_FILE_CREATE_STOP;
+    }
+    return 0;
+}
+
+int mon_file_host_append(const char* path, size_t at, const uint8_t* p, size_t n, char* why,
+                         size_t why_max) {
+    FILE* f = fopen(path, "r+b"); /* never made again when somebody deleted it */
+    int ok = f && fseek(f, 0, SEEK_END) == 0 && ftell(f) == (long)at && fwrite(p, 1, n, f) == n;
+    if (f && fclose(f) != 0) ok = 0;
+    if (!ok) snprintf(why, why_max, "the file could not be written (deleted meanwhile, or the disk is full)");
+    return ok ? 0 : -1;
+}
+
+int mon_file_host_written(const char* path) {
+    char why[1200];
+    return mon_xat_host_kept(path, why, sizeof why);
+}
+
+int mon_file_host_ends(const char* user, const char* name, const char* type, uint8_t* first,
+                       size_t first_n, uint8_t* last, size_t last_n, int64_t* mtime, char* path,
+                       size_t path_max) {
+    char spec[96];
+    FILE* f;
+    int ok;
+    snprintf(spec, sizeof spec, "(%s)%s", user, name);
+    if (mon_translate_path(spec, type, path, path_max) != 0) return -1;
+    f = fopen(path, "rb");
+    if (!f) return -1;
+    ok = fread(first, 1, first_n, f) == first_n && fseek(f, -(long)last_n, SEEK_END) == 0 &&
+         fread(last, 1, last_n, f) == last_n;
+    fclose(f);
+    return ok && mon_xat_host_mtime(path, mtime) == 0 ? 0 : -1;
+}
+
+int mon_file_host_load(const char* path, size_t max, uint8_t** p, size_t* n) {
+    FILE* f = fopen(path, "rb");
+    long size = -1;
+    *p = NULL;
+    *n = 0;
+    if (!f) return -1;
+    if (fseek(f, 0, SEEK_END) == 0) size = ftell(f);
+    if (size < 0 || (unsigned long)size > max || fseek(f, 0, SEEK_SET) != 0) {
+        fclose(f);
+        return -1;
+    }
+    *p = (uint8_t*)malloc(size ? (size_t)size : 1u);
+    if (*p) *n = fread(*p, 1, (size_t)size, f);
+    fclose(f);
+    if (*p && *n == (size_t)size) return 0;
+    free(*p);
+    *p = NULL;
+    return -1;
 }
 
 int mon_file_delete(const char* spec, char* why, size_t why_max) {

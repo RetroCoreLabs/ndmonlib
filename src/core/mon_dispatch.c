@@ -8,6 +8,7 @@
 #include "mon_calling.h"
 #include "mon_terminal_input.h"
 #include "mon_session.h"
+#include "mon_dump.h"
 #include "mon_file_table.h"
 #include "mon_config.h"
 #include "mon_clock.h"
@@ -284,7 +285,9 @@ MonResult mon_dispatch(MonContext* ctx) {
     /* The bytes typed since the last call come in through the terminal driver now
      * (mon_terminal_input.h, BUGS.md M36). */
     mon_tin_arrive();
+    const uint32_t kept = mon_call_ring_begin(ctx, NULL);
     MonResult r = dispatch_call(ctx);
+    mon_call_ring_end(kept, ctx, (int)r, NULL);
     (void)mon_session_serve(before);
     return r;
 }

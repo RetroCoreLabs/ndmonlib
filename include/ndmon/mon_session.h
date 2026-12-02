@@ -146,6 +146,9 @@ typedef struct MonProgram {
     uint32_t         scratch_segments; /* ND-500: bit s set when 422B gave segment s (421B
                                           names it "(USER)SCRATCH-SEGMENT'") */
     MonCallRegisters call;            /* registers at the call now being handled */
+    int64_t          started;         /* when it was loaded: Unix seconds */
+    char             command_line[256]; /* the command buffer as it was then (12B and the lines
+                                         * typed later overwrite the buffer itself) */
     uint32_t         input_taken;     /* goes up when a call gave the program terminal input or
                                          bytes of a file (mon_program_input_taken) */
 } MonProgram;
@@ -166,6 +169,26 @@ typedef struct MonCommandRecord {
     char     action[24]; /* carried out / refused 174B / stopped */
     unsigned count;
 } MonCommandRecord;
+
+/* One monitor call, kept for a dump (mon_dump.h): written around the call, with no read of the
+ * program's memory and no text. ND-100: the registers T A D X L B before and after. ND-500: the
+ * addresses of the arguments, and the values of the word arguments the generated fetch read. */
+#define MON_CALL_RING    64u
+#define MON_CALL_ARGS    8
+#define MON_CONSOLE_RING 4096u
+typedef struct MonCallRecord {
+    uint32_t number;
+    uint32_t at;         /* ND-100: the address after the MON; ND-500: of the CALLG */
+    uint32_t program_no; /* MonSession.program_no */
+    bool     nd100, done, waited, halted;
+    uint8_t  count;      /* of in */
+    uint32_t in[MON_CALL_ARGS];
+    uint32_t value[MON_CALL_ARGS];
+    uint32_t value_set;  /* bit n: value[n] */
+    uint16_t out[6];
+    int      result;
+    int32_t  error;
+} MonCallRecord;
 
 typedef struct MonSession {
     /* The user (LOGIN in the shell, mon_config_set_current_user) */
@@ -242,6 +265,15 @@ typedef struct MonSession {
     /* Programs: a number that goes up with each domain set (mon_config_get_run_number) */
     unsigned   run_number;
     MonProgram program;
+    uint32_t   program_no; /* programs loaded in this session */
+
+    /* For a dump (mon_dump.h): the last monitor calls, and the last bytes written to the
+     * terminal */
+    MonCallRecord calls[MON_CALL_RING];
+    uint32_t      call_count;
+    uint32_t      call_now;
+    uint8_t       console_out[MON_CONSOLE_RING];
+    uint32_t      console_out_count;
 
     /* The record of 70B and 317B commands (mon_command.c) */
     MonCommandRecord commands[MON_COMMAND_RECORDS];

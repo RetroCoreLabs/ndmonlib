@@ -5,6 +5,7 @@
 #include "mon_terminal_input.h"
 #include "mon.h"
 #include "mon_session.h"
+#include "mon_dump.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -45,6 +46,8 @@ MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
     mon_program_note_nd100_call((uint16_t)ctx->return_address, cpu->a, cpu->d, cpu->t, cpu->x,
                                 cpu->l, cpu->b);
     ctx->caller_nd100 = 1;
+    const uint16_t before_regs[6] = { cpu->t, cpu->a, cpu->d, cpu->x, cpu->l, cpu->b };
+    const uint32_t kept = mon_call_ring_begin(ctx, before_regs);
     MonResult r;
     if (ctx->mon_number >= MON_ND100_CALLS) {
         r = mon_nd100_no_form(ctx, cpu);
@@ -53,6 +56,8 @@ MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
         if (!e) e = host_calls[ctx->mon_number];
         r = e ? e(ctx, cpu) : mon_nd100_no_form(ctx, cpu);
     }
+    const uint16_t after_regs[6] = { cpu->t, cpu->a, cpu->d, cpu->x, cpu->l, cpu->b };
+    mon_call_ring_end(kept, ctx, (int)r, after_regs);
     (void)mon_session_serve(before);
     return r;
 }

@@ -196,6 +196,7 @@ ctest -R dispatcher -V        # One test, with its PASS/FAIL lines
 |----------|---------|
 | [docs/CARVING.md](docs/CARVING.md) | How to identify and implement missing MON calls |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | Step-by-step integration guide |
+| [docs/dump-files.md](docs/dump-files.md) | The dump of an ended program: when it is made, how to read it (any editor, nddump, SHELL-DUMP), the form of the file |
 | [docs/parity.md](docs/parity.md) | Text parity: the ndparity program and the SHELL-PARITY shell command (add, strip, check, copy in and out of a SINTRAN folder) |
 | [docs/mon-implementation-status.md](docs/mon-implementation-status.md) | Auto-generated: implemented-vs-stub audit (validated/in-progress/stub counts, mismatches) |
 

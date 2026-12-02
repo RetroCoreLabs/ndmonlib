@@ -24,6 +24,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_dump.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -32,6 +33,7 @@ static void write_string_to_console(const char* text) {
     ConsoleIO* console = mon_file_table_get_console();
 
     for (int i = 0; text[i] != '\0'; i++) {
+        mon_console_ring_put((uint8_t)text[i]);
         if (console && console->write_char) {
             console->write_char(console->context, (uint8_t)text[i]);
         } else {

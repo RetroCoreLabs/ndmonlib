@@ -10,6 +10,7 @@
 #include "mon_session.h"
 #include "mon.h"
 #include "mon_file_table.h"
+#include "mon_dump.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -691,6 +692,7 @@ void mon_terminal_put_byte(uint32_t device_no, uint8_t byte) {
     if (!mon_get_eight_bit_io(device_no)) {
         byte &= 0x7Fu;
     }
+    mon_console_ring_put(byte);
     ConsoleIO* console = mon_file_table_get_console();
     if (console && console->write_char) {
         console->write_char(console->context, byte);

@@ -448,7 +448,7 @@ def gen_fetch_nd500(call):
             continue
         guard = f"if (ctx->arg_count > {i}u) " if p.get("optional") else ""
         if kind == "int32":
-            lines.append(f"    {guard}a->{n} = ctx->read_word(ctx->cpu, ctx->arg_addresses[{i}]);")
+            lines.append(f"    {guard}a->{n} = mon_call_ring_value({i}u, ctx->read_word(ctx->cpu, ctx->arg_addresses[{i}]));")
         elif kind == "descriptor":
             mx = int(p["bytes"])
             lines += [
@@ -602,6 +602,7 @@ def generate(calls):
         "#define MON_CALLING_GEN_H",
         "",
         "#include \"mon.h\"",
+        "#include \"mon_dump.h\"",
         "#include \"mon_errors.h\"",
         "#include \"mon_calling.h\"",
         "",

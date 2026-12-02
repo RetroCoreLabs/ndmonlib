@@ -6,6 +6,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 /* The RT descriptions of the terminals' background RT programs, by terminal number: SINTRAN
  * III's addresses, from SYMBOL-2-LIST of L07 (NDInsight SINTRAN/NPL-SOURCE/SYMBOLS/L07/
@@ -104,6 +105,9 @@ void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) 
     p->cpu = cpu;
     p->loaded = true;
     p->start_address = start_address;
+    p->started = (int64_t)time(NULL);
+    snprintf(p->command_line, sizeof p->command_line, "%s", mon_session()->command_buffer);
+    mon_session()->program_no++;
     mon_last_error_program_start();
     if (name) {
         strncpy(p->name, name, sizeof p->name - 1u);

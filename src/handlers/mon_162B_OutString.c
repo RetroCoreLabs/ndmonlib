@@ -31,6 +31,7 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_calling_gen.h"
+#include "mon_dump.h"
 #include <stdio.h>
 
 #define MAX_OUTSTRING_LENGTH 2048
@@ -117,6 +118,8 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
         }
         if (b == OUTST_DOLLAR) {
             /* '$' emits itself followed by a line feed (carve 41043-41052). */
+            mon_console_ring_put('$');
+            mon_console_ring_put('\n');
             if (console && console->write_char) {
                 console->write_char(console->context, (char)OUTST_DOLLAR);
                 console->write_char(console->context, '\n');

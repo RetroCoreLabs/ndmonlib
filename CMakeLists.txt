@@ -35,8 +35,24 @@ add_library(mon STATIC
     src/support/mon_xat.c
     src/support/mon_file_rights.c
     src/support/mon_session.c
+    src/support/mon_dump.c
     ${MON_HANDLER_SOURCES}
 )
+
+# The commit a dump names (mon_dump.c): the one the build was configured at.
+find_package(Git QUIET)
+set(NDMONLIB_COMMIT "unknown")
+if(GIT_FOUND)
+    execute_process(COMMAND ${GIT_EXECUTABLE} describe --always --dirty
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        OUTPUT_VARIABLE NDMONLIB_COMMIT_OUT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET
+        RESULT_VARIABLE NDMONLIB_COMMIT_RESULT)
+    if(NDMONLIB_COMMIT_RESULT EQUAL 0)
+        set(NDMONLIB_COMMIT "${NDMONLIB_COMMIT_OUT}")
+    endif()
+endif()
+set_source_files_properties(src/support/mon_dump.c PROPERTIES
+    COMPILE_DEFINITIONS "NDMONLIB_COMMIT=\"${NDMONLIB_COMMIT}\"")
 
 # Include directories - use same approach as nd500x (add all for both target AND callers)
 target_include_directories(mon PUBLIC
@@ -98,6 +114,11 @@ if(NDMONLIB_BUILD_TOOLS)
     target_link_libraries(ndparity PRIVATE mon)
     target_compile_options(ndparity PRIVATE -Wall -Wextra)
     install(TARGETS ndparity RUNTIME DESTINATION bin)
+    # nddump: reads a dump of an ended program (docs/dump-files.md)
+    add_executable(nddump tools/nddump/nddump.c)
+    target_link_libraries(nddump PRIVATE mon)
+    target_compile_options(nddump PRIVATE -Wall -Wextra)
+    install(TARGETS nddump RUNTIME DESTINATION bin)
 endif()
 
 if(NDMONLIB_BUILD_TESTS)

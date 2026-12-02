@@ -101,6 +101,25 @@ add_executable(test_file_rights
 target_link_libraries(test_file_rights PRIVATE mon)
 add_test(NAME file_rights COMMAND test_file_rights)
 
+# The dump of an ended program (src/support/mon_dump.c), and nddump on the golden file
+add_executable(test_dump unit/test_dump.c)
+target_link_libraries(test_dump PRIVATE mon)
+add_test(NAME dump COMMAND test_dump ${CMAKE_CURRENT_SOURCE_DIR}/golden/ND500.DUMP)
+if(TARGET nddump)
+    set(_golden ${CMAKE_CURRENT_SOURCE_DIR}/golden/ND500.DUMP)
+    add_test(NAME nddump_report COMMAND nddump ${_golden})
+    set_tests_properties(nddump_report PROPERTIES PASS_REGULAR_EXPRESSION "protect violation")
+    add_test(NAME nddump_list COMMAND nddump -l ${_golden})
+    set_tests_properties(nddump_list PROPERTIES FAIL_REGULAR_EXPRESSION "DAMAGED")
+    add_test(NAME nddump_block COMMAND nddump -b REGS ${_golden})
+    set_tests_properties(nddump_block PROPERTIES PASS_REGULAR_EXPRESSION "\"B\":\"1000353230B\"")
+    add_test(NAME nddump_memory COMMAND nddump -m D 10000B 20B ${_golden})
+    set_tests_properties(nddump_memory PROPERTIES PASS_REGULAR_EXPRESSION "03 04 05 06")
+    add_test(NAME nddump_compare COMMAND nddump -d ${_golden} ${_golden})
+    add_test(NAME nddump_not_a_dump COMMAND nddump ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
+    set_tests_properties(nddump_not_a_dump PROPERTIES WILL_FAIL TRUE)
+endif()
+
 # The ndparity program itself: usage error, then add / check / strip / copy-in / copy-out on
 # real files (test/ndparity_cli.cmake)
 if(TARGET ndparity)

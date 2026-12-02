@@ -328,6 +328,30 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
 #define MON_FILE_CREATE_EXISTS (-62)
 #define MON_FILE_CREATE_STOP   (-1)
 int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why, size_t why_max);
+/* The host side of the dump files (mon_dump.h), kept in this file layer.
+ *
+ * A new empty file NAME:TYPE of user, with the dates of a new file, that only the user may use:
+ * access word own RWACD and nothing for friends and public, host file mode 0600 from the start
+ * (not on Windows). 0 and its host path; MON_FILE_CREATE_EXISTS; MON_FILE_CREATE_STOP with why. */
+int mon_file_create_private(const char* user, const char* name, const char* type, char* path,
+                            size_t path_max, char* why, size_t why_max);
+/* Bytes at the end of a file that must hold `at` bytes now. 0, or -1 with why. */
+int mon_file_host_append(const char* path, size_t at, const uint8_t* p, size_t n, char* why,
+                         size_t why_max);
+/* After the last of them: the side file's kept host time follows. 0 or -1. */
+int mon_file_host_written(const char* path);
+/* The first and last bytes of user's NAME:TYPE, its modification time and host path. 0, or -1
+ * (not there, or shorter than either). */
+int mon_file_host_ends(const char* user, const char* name, const char* type, uint8_t* first,
+                       size_t first_n, uint8_t* last, size_t last_n, int64_t* mtime, char* path,
+                       size_t path_max);
+/* A whole file, at most max bytes, into memory the caller frees. 0 or -1. */
+int mon_file_host_load(const char* path, size_t max, uint8_t** p, size_t* n);
+/* The host path of a file of the logged-in user named by spec (default_type when it names none),
+ * looked up as mon_file_delete does: 0, a SINTRAN error number, or MON_FILE_DELETE_STOP. */
+int mon_file_host_path(const char* spec, const char* default_type, char* path, size_t path_max,
+                       char* why, size_t why_max);
+
 /* A new file of `pages` pages, the checks in SINTRAN III's order (CreateFile, 006-S3FS MCRFI
  * 115430B; nd-lang docs/measurements/moncall-221b-pages-2026-12-02.md):
  *   the file is there                      MON_FILE_CREATE_EXISTS (076B)

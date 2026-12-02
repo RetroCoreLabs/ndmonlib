@@ -6,6 +6,7 @@
 
 #include "ndmon/mon.h"
 #include "mon_session.h"
+#include "mon_dump.h"
 #include "ndmon/mon_command.h"
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_path.h"
@@ -20,17 +21,23 @@
 #include <unistd.h>
 #include <ctype.h> /* toupper */
 
+/* A byte to the terminal, kept for a dump (mon_dump.h). */
+static void console_put(ConsoleIO* con, int ch) {
+    mon_console_ring_put((uint8_t)ch);
+    con->write_char(con->context, ch);
+}
+
 /* A message as SINTRAN III printed it from 70B: an empty line first, then the text, each
  * line ended with CR LF (the lane-2 transcript of MC41 and MC42 shows the empty line). */
 static void say(const char* text) {
     ConsoleIO* con = mon_file_table_get_console();
     const char* p;
     if (!con || !con->write_char) return;
-    con->write_char(con->context, '\r');
-    con->write_char(con->context, '\n');
-    for (p = text; *p; p++) con->write_char(con->context, (unsigned char)*p);
-    con->write_char(con->context, '\r');
-    con->write_char(con->context, '\n');
+    console_put(con, '\r');
+    console_put(con, '\n');
+    for (p = text; *p; p++) console_put(con, (unsigned char)*p);
+    console_put(con, '\r');
+    console_put(con, '\n');
 }
 
 static int not_measured(char* why, size_t why_max, const char* what) {
@@ -508,7 +515,7 @@ void mon_set_start_program(MonStartProgramFn fn) {
 static void put_text(const char* s) {
     ConsoleIO* con = mon_file_table_get_console();
     if (!con || !con->write_char) return;
-    for (size_t i = 0; s[i]; i++) con->write_char(con->context, (unsigned char)s[i]);
+    for (size_t i = 0; s[i]; i++) console_put(con, (unsigned char)s[i]);
 }
 
 MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_commands,
@@ -766,7 +773,7 @@ int mon_command_execute_317(const char* line, char* dom_path, size_t dom_path_ma
     con = mon_file_table_get_console();
     if (con && con->write_char) {
         static const char text[] = "\"\"\r\nAMBIGUOUS FILE NAME\r\n";
-        for (i = 0; text[i]; i++) con->write_char(con->context, (unsigned char)text[i]);
+        for (i = 0; text[i]; i++) console_put(con, (unsigned char)text[i]);
     }
     return MON_COMMAND_DONE;
 }

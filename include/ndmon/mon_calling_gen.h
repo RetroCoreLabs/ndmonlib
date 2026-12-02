@@ -5,6 +5,7 @@
 #define MON_CALLING_GEN_H
 
 #include "mon.h"
+#include "mon_dump.h"
 #include "mon_errors.h"
 #include "mon_calling.h"
 
@@ -109,7 +110,7 @@ static inline int mon_fetch_nd500_1B(MonContext *ctx, MonArgs_1B *a)
         mon_log(MON_LOG_WARN, "MON 1B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->DeviceNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_1B(MonContext *ctx, const MonArgs_1B *a, MonResult r)
@@ -181,8 +182,8 @@ static inline int mon_fetch_nd500_2B(MonContext *ctx, MonArgs_2B *a)
         mon_log(MON_LOG_WARN, "MON 2B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
-    a->OutputValue = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    a->DeviceNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->OutputValue = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
     return 0;
 }
 static inline void mon_return_nd500_2B(MonContext *ctx, const MonArgs_2B *a, MonResult r)
@@ -255,8 +256,8 @@ static inline int mon_fetch_nd500_3B(MonContext *ctx, MonArgs_3B *a)
         mon_log(MON_LOG_WARN, "MON 3B: missing parameters (need 3, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
-    a->EchoStrategy = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    a->DeviceNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->EchoStrategy = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
     {   /* Table: 16 bytes from the address of the argument */
         for (uint32_t k = 0; k < 16u; k++) a->Table[k] = ctx->read_byte(ctx->cpu, ctx->arg_addresses[2] + k);
         a->Table_len = 16u;
@@ -337,13 +338,13 @@ static inline int mon_fetch_nd500_4B(MonContext *ctx, MonArgs_4B *a)
         mon_log(MON_LOG_WARN, "MON 4B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNo = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
-    a->BreakStrategy = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    a->DeviceNo = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->BreakStrategy = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
     if (ctx->arg_count > 2u) {   /* Table: 16 bytes from the address of the argument */
         for (uint32_t k = 0; k < 16u; k++) a->Table[k] = ctx->read_byte(ctx->cpu, ctx->arg_addresses[2] + k);
         a->Table_len = 16u;
     }
-    if (ctx->arg_count > 3u) a->NoOfChar = ctx->read_word(ctx->cpu, ctx->arg_addresses[3]);
+    if (ctx->arg_count > 3u) a->NoOfChar = mon_call_ring_value(3u, ctx->read_word(ctx->cpu, ctx->arg_addresses[3]));
     return 0;
 }
 static inline void mon_return_nd500_4B(MonContext *ctx, const MonArgs_4B *a, MonResult r)
@@ -603,7 +604,7 @@ static inline int mon_fetch_nd500_13B(MonContext *ctx, MonArgs_13B *a)
         mon_log(MON_LOG_WARN, "MON 13B: missing parameters (need 1, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->DeviceNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_13B(MonContext *ctx, const MonArgs_13B *a, MonResult r)
@@ -713,7 +714,7 @@ static inline int mon_fetch_nd500_16B(MonContext *ctx, MonArgs_16B *a)
         mon_log(MON_LOG_WARN, "MON 16B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->DeviceNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_16B(MonContext *ctx, const MonArgs_16B *a, MonResult r)
@@ -875,7 +876,7 @@ static inline int mon_fetch_nd500_22B(MonContext *ctx, MonArgs_22B *a)
         mon_log(MON_LOG_WARN, "MON 22B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNo = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->DeviceNo = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     {   /* OutData: [count:4][address:4]; min(count, 8) bytes; the copy ends after a 0 byte */
         const uint32_t desc = ctx->arg_addresses[1];
         const uint32_t count = ctx->read_word(ctx->cpu, desc);
@@ -1164,9 +1165,9 @@ static inline int mon_fetch_nd500_36B(MonContext *ctx, MonArgs_36B *a)
         mon_log(MON_LOG_WARN, "MON 36B: missing parameters (need 3, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
-    a->IOFlag = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
-    a->WaitFlag = ctx->read_word(ctx->cpu, ctx->arg_addresses[2]);
+    a->DeviceNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->IOFlag = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
+    a->WaitFlag = mon_call_ring_value(2u, ctx->read_word(ctx->cpu, ctx->arg_addresses[2]));
     return 0;
 }
 static inline void mon_return_nd500_36B(MonContext *ctx, const MonArgs_36B *a, MonResult r)
@@ -1333,7 +1334,7 @@ static inline int mon_fetch_nd500_43B(MonContext *ctx, MonArgs_43B *a)
         mon_log(MON_LOG_WARN, "MON 43B: missing parameters (need 1, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->FileNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->FileNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_43B(MonContext *ctx, const MonArgs_43B *a, MonResult r)
@@ -1437,8 +1438,8 @@ static inline int mon_fetch_nd500_50B(MonContext *ctx, MonArgs_50B *a)
         mon_log(MON_LOG_WARN, "MON 50B: missing parameters (need 4, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->FileNo = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
-    a->AccessCode = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    a->FileNo = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->AccessCode = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
     {   /* FileName: [count:4][address:4]; min(count, 64) bytes; the copy ends after a 0 byte */
         const uint32_t desc = ctx->arg_addresses[2];
         const uint32_t count = ctx->read_word(ctx->cpu, desc);
@@ -1539,7 +1540,7 @@ static inline int mon_fetch_nd500_62B(MonContext *ctx, MonArgs_62B *a)
         mon_log(MON_LOG_WARN, "MON 62B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->FileNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->FileNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_62B(MonContext *ctx, const MonArgs_62B *a, MonResult r)
@@ -1607,7 +1608,7 @@ static inline int mon_fetch_nd500_64B(MonContext *ctx, MonArgs_64B *a)
         mon_log(MON_LOG_WARN, "MON 64B: missing parameters (need 1, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->ErrCode = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->ErrCode = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_64B(MonContext *ctx, const MonArgs_64B *a, MonResult r)
@@ -1669,7 +1670,7 @@ static inline int mon_fetch_nd500_65B(MonContext *ctx, MonArgs_65B *a)
         mon_log(MON_LOG_WARN, "MON 65B: missing parameters (need 1, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->ErrNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->ErrNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_65B(MonContext *ctx, const MonArgs_65B *a, MonResult r)
@@ -1737,7 +1738,7 @@ static inline int mon_fetch_nd500_66B(MonContext *ctx, MonArgs_66B *a)
         mon_log(MON_LOG_WARN, "MON 66B: missing parameters (need 1, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->DeviceNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_66B(MonContext *ctx, const MonArgs_66B *a, MonResult r)
@@ -1844,7 +1845,7 @@ static inline int mon_fetch_nd500_71B(MonContext *ctx, MonArgs_71B *a)
         mon_log(MON_LOG_WARN, "MON 71B: missing parameters (need 1, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->DeviceNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_71B(MonContext *ctx, const MonArgs_71B *a, MonResult r)
@@ -1905,7 +1906,7 @@ static inline int mon_fetch_nd500_72B(MonContext *ctx, MonArgs_72B *a)
         mon_log(MON_LOG_WARN, "MON 72B: missing parameters (need 1, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->DeviceNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_72B(MonContext *ctx, const MonArgs_72B *a, MonResult r)
@@ -1974,8 +1975,8 @@ static inline int mon_fetch_nd500_73B(MonContext *ctx, MonArgs_73B *a)
         mon_log(MON_LOG_WARN, "MON 73B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->FileNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
-    a->MaxBytePointer = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    a->FileNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->MaxBytePointer = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
     return 0;
 }
 static inline void mon_return_nd500_73B(MonContext *ctx, const MonArgs_73B *a, MonResult r)
@@ -2125,8 +2126,8 @@ static inline int mon_fetch_nd500_76B(MonContext *ctx, MonArgs_76B *a)
         mon_log(MON_LOG_WARN, "MON 76B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->FileNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
-    a->BlockSize = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    a->FileNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->BlockSize = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
     return 0;
 }
 static inline void mon_return_nd500_76B(MonContext *ctx, const MonArgs_76B *a, MonResult r)
@@ -2193,8 +2194,8 @@ static inline int mon_fetch_nd500_104B(MonContext *ctx, MonArgs_104B *a)
         mon_log(MON_LOG_WARN, "MON 104B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->TimeUnits = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
-    a->UnitType = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    a->TimeUnits = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->UnitType = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
     return 0;
 }
 static inline void mon_return_nd500_104B(MonContext *ctx, const MonArgs_104B *a, MonResult r)
@@ -2632,8 +2633,8 @@ static inline int mon_fetch_nd500_162B(MonContext *ctx, MonArgs_162B *a)
         mon_log(MON_LOG_WARN, "MON 162B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNo = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
-    if (ctx->arg_count > 2u) a->NoOfBytes = ctx->read_word(ctx->cpu, ctx->arg_addresses[2]);
+    a->DeviceNo = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    if (ctx->arg_count > 2u) a->NoOfBytes = mon_call_ring_value(2u, ctx->read_word(ctx->cpu, ctx->arg_addresses[2]));
     {   /* TextWrite: 2 CALLG arguments = a [count:4][address:4] descriptor; more = the text
          * itself, bounded by NoOfBytes; at most 2048 bytes; the copy ends after an apostrophe */
         uint32_t lim = 2048u;
@@ -2852,7 +2853,7 @@ static inline int mon_fetch_nd500_262B(MonContext *ctx, MonArgs_262B *a)
         mon_log(MON_LOG_WARN, "MON 262B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->Number = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->Number = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_262B(MonContext *ctx, const MonArgs_262B *a, MonResult r)
@@ -2971,9 +2972,9 @@ static inline int mon_fetch_nd500_307B(MonContext *ctx, MonArgs_307B *a)
         mon_log(MON_LOG_WARN, "MON 307B: missing parameters (need 3, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->DeviceNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
-    a->IOFlag = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
-    a->NoWaitFlag = ctx->read_word(ctx->cpu, ctx->arg_addresses[2]);
+    a->DeviceNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->IOFlag = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
+    a->NoWaitFlag = mon_call_ring_value(2u, ctx->read_word(ctx->cpu, ctx->arg_addresses[2]));
     return 0;
 }
 static inline void mon_return_nd500_307B(MonContext *ctx, const MonArgs_307B *a, MonResult r)
@@ -3099,7 +3100,7 @@ static inline int mon_fetch_nd500_312B(MonContext *ctx, MonArgs_312B *a)
         mon_log(MON_LOG_WARN, "MON 312B: missing parameters (need 1, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->MonCallNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->MonCallNumber = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_312B(MonContext *ctx, const MonArgs_312B *a, MonResult r)
@@ -3230,7 +3231,7 @@ static inline int mon_fetch_nd500_334B(MonContext *ctx, MonArgs_334B *a)
         mon_log(MON_LOG_WARN, "MON 334B: missing parameters (need 2, got %u)", ctx->arg_count);
         return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
     }
-    a->ErrorNo = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    a->ErrorNo = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
     return 0;
 }
 static inline void mon_return_nd500_334B(MonContext *ctx, const MonArgs_334B *a, MonResult r)
