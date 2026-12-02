@@ -100,6 +100,10 @@
                                              * Monitor, its error table); 144B function 0 with
                                              * an odd byte count gave it (probe MC34); so did
                                              * 117B and 120B (nd-lang probe G120, lane 2) */
+#define MON_ERR_ODD_LAST_WORD        156    /* 234B ODD NUMBER OF BYTES (RIGHT BYTE IN LAST WORD
+                                             * INSIGNIFICANT); 144B function 0 that reached the
+                                             * end of a file with an odd number of bytes gave it
+                                             * (nd-lang probe G144W cases 15 and 16, lane 2) */
 #define MON_ERR_ND500_ILLEGAL_MON_CALL 523  /* 1013B Illegal monitor call number (ND-500 only) */
 #define MON_ERR_ND500_MON_CALL_ERROR  515  /* 1003B Error in monitor call (ND-500 only; manual
                                              * Appendix A p. 582); 16B to device 777B, 100B and

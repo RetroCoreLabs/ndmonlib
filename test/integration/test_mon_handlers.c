@@ -3048,7 +3048,7 @@ static void test_executioninfo_143B_user_index_M8(void) {
 /* M8: 144B functions other than 0 stop by name, with nothing written; 327B functions
  * 1, 2 and 4 as measured (probe MC31); 100B 1013B. */
 static void test_devicefunction_144B_fsmty_327B_100B_M8(void) {
-    static const uint32_t funcs[4] = { 0u, 1u, 11u, 16u };   /* 0, 1, 13B, 20B */
+    static const uint32_t funcs[2] = { 11u, 16u };           /* 13B, 20B (function 1: G144W test) */
     MonContext ctx;
     uint32_t fno;
     char path[1024];
@@ -3066,7 +3066,7 @@ static void test_devicefunction_144B_fsmty_327B_100B_M8(void) {
         return;
     }
     fno = mock_read_word(NULL, 0x100);
-    for (k = 1; k < 4; k++) {
+    for (k = 0; k < 2; k++) {
         init_ctx(&ctx);
         memset(&mock_mem[0x800], 35, 1024);
         mock_write_word(NULL, 0x300, funcs[k]);
@@ -3081,7 +3081,7 @@ static void test_devicefunction_144B_fsmty_327B_100B_M8(void) {
         ctx.arg_addresses[4] = 0x310;
         ctx.mon_number = 100u;                  /* 144B */
         (void)mon_dispatch(&ctx);
-        check(ctx.halt_requested || ctx.break_requested, "144B function 1, 13B, 20B: stopped by name");
+        check(ctx.halt_requested || ctx.break_requested, "144B function 13B, 20B: stopped by name");
         check(mock_mem[0x800] == 35 && mock_mem[0x800 + 1023] == 35, "144B: buffer not written");
     }
 
@@ -3270,6 +3270,186 @@ static void test_devicefunction_144B_read_M8(void) {
     unlink(path);
 }
 
+
+/* 144B function 1 (Write-Record) on an open disk file, 62B and 75B from the ND-500, as SINTRAN
+ * III VSX/500 L gave them to nd-lang probe G144W on lane 2 (MONITOR_CALL(144B, 1, buf(0), fno,
+ * p1, q), q set to 12345 before each call). */
+static MonResult call_144B_fn(MonContext* ctx, uint32_t fn, uint32_t fno, uint32_t p1) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x300, fn);
+    mock_write_word(NULL, 0x308, fno);
+    mock_write_word(NULL, 0x30C, p1);
+    mock_write_word(NULL, 0x310, 12345u);
+    ctx->arg_count = 5;
+    ctx->arg_addresses[0] = 0x300;
+    ctx->arg_addresses[1] = 0x800;
+    ctx->arg_addresses[2] = 0x308;
+    ctx->arg_addresses[3] = 0x30C;
+    ctx->arg_addresses[4] = 0x310;
+    ctx->mon_number = 100u;                     /* 144B */
+    return mon_dispatch(ctx);
+}
+
+/* 75B (byte pointer) or 62B (bytes in file) of an open file from the ND-500; -1 on an error */
+static int64_t call_ptr_or_size(MonContext* ctx, uint32_t mon, uint32_t fno) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x330, fno);
+    mock_write_word(NULL, 0x334, 0xFFFFFFFEu);
+    ctx->arg_count = 2;
+    ctx->arg_addresses[0] = 0x330;
+    ctx->arg_addresses[1] = 0x334;
+    ctx->mon_number = mon;
+    if (mon_dispatch(ctx) != MON_SUCCESS) return -1;
+    return (int64_t)mock_read_word(NULL, 0x334);
+}
+#define PTR_75B(c, f)  call_ptr_or_size((c), 61u, (f))
+#define SIZE_62B(c, f) call_ptr_or_size((c), 50u, (f))
+
+static void call_73B_nd500(MonContext* ctx, uint32_t fno, uint32_t mbp) {
+    init_ctx(ctx);
+    mock_write_word(NULL, 0x340, fno);
+    mock_write_word(NULL, 0x344, mbp);
+    ctx->arg_count = 2;
+    ctx->arg_addresses[0] = 0x340;
+    ctx->arg_addresses[1] = 0x344;
+    ctx->mon_number = 59u;                      /* 73B */
+    (void)mon_dispatch(ctx);
+}
+
+static uint8_t g144w_byte(int k) { return (uint8_t)((k % 200) + 33); }
+
+static void test_devicefunction_144B_write_G144W(void) {
+    MonContext ctx;
+    uint32_t fno;
+    char path[1024], path2[1024];
+    FILE* f;
+    int k, same;
+    static const uint8_t want30[30] = { 33, 34, 65, 65, 37, 38, 33, 34, 35, 36, 37, 38 };
+    printf("== G144W: 144B function 1 on an open disk file, 62B and 75B, as SINTRAN III ==\n");
+    host_path_of(path, sizeof(path), "G144B.DATA");
+    f = fopen(path, "wb");
+    if (!f) { check(0, "the test file can be made"); return; }
+    fclose(f);
+    if (call_open(&ctx, 0, ACCESS_RAND_RDWR, "G144B", "DATA") != MON_SUCCESS) {
+        check(0, "the file opens with access 2");
+        unlink(path);
+        return;
+    }
+    fno = mock_read_word(NULL, 0x100);
+    for (k = 0; k < 2048; k++) mock_mem[0x800 + k] = g144w_byte(k);
+    check(PTR_75B(&ctx, fno) == 0 && SIZE_62B(&ctx, fno) == 0, "G144W 20: just opened, pointer 0, size 0");
+
+    check(call_144B_fn(&ctx, 1u, fno, 6u) == MON_SUCCESS, "G144W 21: 6 bytes written");
+    check(mock_read_word(NULL, 0x310) == 12345u, "G144W 21: DeviceParam2 not written");
+    check(PTR_75B(&ctx, fno) == 6 && SIZE_62B(&ctx, fno) == 6, "G144W 21: pointer 6, size 6");
+    check(call_144B_fn(&ctx, 1u, fno, 6u) == MON_SUCCESS, "G144W 22: 6 more");
+    check(PTR_75B(&ctx, fno) == 12 && SIZE_62B(&ctx, fno) == 12, "G144W 22: pointer 12, size 12");
+
+    call_74B(&ctx, fno, 2u);
+    mock_mem[0x800] = 65;
+    mock_mem[0x801] = 65;
+    check(call_144B_fn(&ctx, 1u, fno, 2u) == MON_SUCCESS, "G144W 23: 2 bytes at 2");
+    check(PTR_75B(&ctx, fno) == 4 && SIZE_62B(&ctx, fno) == 4,
+          "G144W 23: pointer 4, and the size is the end of the write, 4");
+
+    call_74B(&ctx, fno, 20u);
+    check(call_144B_fn(&ctx, 1u, fno, 4u) == MON_SUCCESS, "G144W 24: 4 bytes at 20");
+    check(PTR_75B(&ctx, fno) == 24 && SIZE_62B(&ctx, fno) == 24, "G144W 24: pointer 24, size 24");
+
+    check(call_144B_fn(&ctx, 1u, fno, 5u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_BYTECOUNT,
+          "G144W 25: 5 bytes, 1005B");
+    check(mock_read_word(NULL, 0x310) == 12345u && PTR_75B(&ctx, fno) == 24 && SIZE_62B(&ctx, fno) == 24,
+          "G144W 25: nothing moved");
+    check(call_144B_fn(&ctx, 1u, fno, 0u) == MON_SUCCESS, "G144W 26: 0 bytes, success");
+    check(PTR_75B(&ctx, fno) == 24 && SIZE_62B(&ctx, fno) == 24, "G144W 26: nothing moved");
+
+    call_74B(&ctx, fno, 0u);
+    memset(&mock_mem[0x800], 46, 64);
+    check(call_144B_fn(&ctx, 0u, fno, 30u) == MON_SUCCESS, "G144W 27: read 30 of a 24-byte file: success");
+    check(mock_read_word(NULL, 0x310) == 24u && PTR_75B(&ctx, fno) == 30,
+          "G144W 27: DeviceParam2 24, pointer 30");
+    same = 1;
+    for (k = 0; k < 12; k++) same &= mock_mem[0x800 + k] == want30[k];
+    check(same, "G144W 27: bytes 4-11 written before the size went down to 4 are still read");
+    check(mock_mem[0x800 + 20] == 65 && mock_mem[0x800 + 21] == 65 && mock_mem[0x800 + 22] == 35
+          && mock_mem[0x800 + 23] == 36, "G144W 27: bytes 20-23");
+
+    call_73B_nd500(&ctx, fno, 10u);
+    check(SIZE_62B(&ctx, fno) == 11, "G144W 28: 73B 10, size 11");
+    call_73B_nd500(&ctx, fno, 100u);
+    check(SIZE_62B(&ctx, fno) == 101, "G144W 29: 73B 100, size 101");
+    mon_file_close((int)fno);
+
+    /* access 1 and 3: 125B, nothing written */
+    if (call_open(&ctx, 0, ACCESS_SEQ_READ, "G144B", "DATA") == MON_SUCCESS) {
+        fno = mock_read_word(NULL, 0x100);
+        check(SIZE_62B(&ctx, fno) == 101, "G144W 42: the size 101 was kept at the close");
+        check(call_144B_fn(&ctx, 1u, fno, 6u) == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_RAND_WRITE
+              && mock_read_word(NULL, 0x310) == 12345u, "G144W 43: access 1, 125B");
+        mon_file_close((int)fno);
+    }
+    if (call_open(&ctx, 0, ACCESS_RAND_READ, "G144B", "DATA") == MON_SUCCESS) {
+        fno = mock_read_word(NULL, 0x100);
+        call_74B(&ctx, fno, 0u);
+        check(call_144B_fn(&ctx, 1u, fno, 6u) == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_RAND_WRITE,
+              "G144W 45: access 3, 125B");
+        mon_file_close((int)fno);
+    }
+    /* access 2 again: 4 bytes at 0 make the size 4 */
+    if (call_open(&ctx, 0, ACCESS_RAND_RDWR, "G144B", "DATA") == MON_SUCCESS) {
+        fno = mock_read_word(NULL, 0x100);
+        for (k = 0; k < 4; k++) mock_mem[0x800 + k] = (uint8_t)(k < 2 ? 65 : g144w_byte(k));
+        check(call_144B_fn(&ctx, 1u, fno, 4u) == MON_SUCCESS && PTR_75B(&ctx, fno) == 4
+              && SIZE_62B(&ctx, fno) == 4, "G144W 51: 4 bytes at 0 on a 101-byte file, size 4");
+        call_74B(&ctx, fno, 0u);
+        check(call_144B_fn(&ctx, 0u, fno, 30u) == MON_SUCCESS && mock_read_word(NULL, 0x310) == 4u
+              && PTR_75B(&ctx, fno) == 30, "G144W 52: read 30, DeviceParam2 4, pointer 30");
+        check(mock_mem[0x800 + 4] == 37 && mock_mem[0x800 + 11] == 38, "G144W 52: bytes 4-11 still there");
+        mon_file_close((int)fno);
+    }
+    unlink(path);
+
+    /* COBOL-85-K01's form: access 2 on a new file, 74B 0, 2048 bytes, 73B 48 */
+    host_path_of(path2, sizeof(path2), "G144A.DATA");
+    f = fopen(path2, "wb");
+    if (!f) { check(0, "the second test file can be made"); return; }
+    fclose(f);
+    if (call_open(&ctx, 0, ACCESS_SEQ_WRITE, "G144A", "DATA") == MON_SUCCESS) {
+        fno = mock_read_word(NULL, 0x100);
+        check(call_144B_fn(&ctx, 1u, fno, 6u) == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_RAND_WRITE,
+              "G144W 41: access 0, 125B");
+        mon_file_close((int)fno);
+    }
+    if (call_open(&ctx, 0, ACCESS_RAND_RDWR, "G144A", "DATA") != MON_SUCCESS) {
+        check(0, "the second file opens with access 2");
+        unlink(path2);
+        return;
+    }
+    fno = mock_read_word(NULL, 0x100);
+    for (k = 0; k < 2048; k++) mock_mem[0x800 + k] = g144w_byte(k);
+    call_74B(&ctx, fno, 0u);
+    check(call_144B_fn(&ctx, 1u, fno, 2048u) == MON_SUCCESS && mock_read_word(NULL, 0x310) == 12345u
+          && PTR_75B(&ctx, fno) == 2048 && SIZE_62B(&ctx, fno) == 2048, "G144W 13: 2048 bytes, size 2048");
+    call_73B_nd500(&ctx, fno, 48u);
+    check(SIZE_62B(&ctx, fno) == 49 && PTR_75B(&ctx, fno) == 2048, "G144W 14: 73B 48, size 49");
+    call_74B(&ctx, fno, 0u);
+    memset(&mock_mem[0x800], 46, 64);
+    check(call_144B_fn(&ctx, 0u, fno, 64u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_LAST_WORD,
+          "G144W 15: read 64 of 49 bytes: 234B");
+    check(mock_read_word(NULL, 0x310) == 50u && PTR_75B(&ctx, fno) == 64,
+          "G144W 15: DeviceParam2 50, pointer 64");
+    same = 1;
+    for (k = 0; k < 64; k++) same &= mock_mem[0x800 + k] == g144w_byte(k);
+    check(same, "G144W 15: all 64 bytes of the page read");
+    call_74B(&ctx, fno, 40u);
+    memset(&mock_mem[0x800], 46, 64);
+    check(call_144B_fn(&ctx, 0u, fno, 16u) == MON_ERROR && ctx.error_code == MON_ERR_ODD_LAST_WORD
+          && mock_read_word(NULL, 0x310) == 10u && PTR_75B(&ctx, fno) == 56,
+          "G144W 16: read 16 from 40: 234B, DeviceParam2 10, pointer 56");
+    check(mock_mem[0x800] == g144w_byte(40) && mock_mem[0x800 + 15] == g144w_byte(55), "G144W 16: bytes 40-55");
+    mon_file_close((int)fno);
+    unlink(path2);
+}
 
 /* 320B UELogin: one parameter holding 36 gives 153B and leaves it, as SINTRAN III did for a
  * direct CALLG from the ND-500 (probe MC36); another value stops by name. */
@@ -4770,6 +4950,7 @@ int main(void) {
     test_executioninfo_143B_user_index_M8();
     test_devicefunction_144B_fsmty_327B_100B_M8();
     test_devicefunction_144B_read_M8();
+    test_devicefunction_144B_write_G144W();
     test_uelogin_320B_M8();
     test_callcommand_70B_create_file_M10();
     test_callcommand_70B_record();
