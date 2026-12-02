@@ -790,28 +790,64 @@ int mon_file_host_path(const char* spec, const char* default_type, char* path, s
                          path_max, why, why_max);
 }
 
+/* A new, empty host file that only the user of this process can read, from the moment it is
+ * made. 0, or an errno (EEXIST: it is there). */
+#ifdef _WIN32
+/* The access list of the file: this user and nobody else, nothing taken over from the folder. */
+static int host_create_private(const char* path) {
+    BYTE user[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    BYTE acl[sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE];
+    SECURITY_DESCRIPTOR sd;
+    SECURITY_ATTRIBUTES sa;
+    HANDLE token;
+    DWORD n = 0;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return EACCES;
+    const BOOL have = GetTokenInformation(token, TokenUser, user, sizeof user, &n);
+    CloseHandle(token);
+    if (!have || !InitializeAcl((PACL)acl, sizeof acl, ACL_REVISION) ||
+        !AddAccessAllowedAce((PACL)acl, ACL_REVISION, FILE_ALL_ACCESS, ((TOKEN_USER*)user)->User.Sid) ||
+        !InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION) ||
+        !SetSecurityDescriptorDacl(&sd, TRUE, (PACL)acl, FALSE) ||
+        !SetSecurityDescriptorControl(&sd, SE_DACL_PROTECTED, SE_DACL_PROTECTED))
+        return EACCES;
+    sa.nLength = sizeof sa;
+    sa.lpSecurityDescriptor = &sd;
+    sa.bInheritHandle = FALSE;
+    HANDLE h = CreateFileA(path, GENERIC_WRITE, 0, &sa, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        const DWORD e = GetLastError();
+        return e == ERROR_FILE_EXISTS || e == ERROR_ALREADY_EXISTS ? EEXIST
+               : e == ERROR_PATH_NOT_FOUND || e == ERROR_FILE_NOT_FOUND ? ENOENT : EACCES;
+    }
+    CloseHandle(h);
+    return 0;
+}
+#else
+static int host_create_private(const char* path) {
+    const int fd = open(path, O_CREAT | O_EXCL | O_WRONLY, 0600);
+    if (fd < 0) return errno;
+    close(fd);
+    return 0;
+}
+#endif
+
 int mon_file_create_private(const char* user, const char* name, const char* type, char* path,
                             size_t path_max, char* why, size_t why_max) {
     char spec[96];
     char rwhy[1200];
-    int fd;
+    int host;
     snprintf(spec, sizeof spec, "(%s)%s", user, name);
     if (mon_translate_path(spec, type, path, path_max) != 0) {
         snprintf(why, why_max, "the name does not fit a host path");
         return MON_FILE_CREATE_STOP;
     }
-#ifdef _WIN32
-    fd = open(path, O_CREAT | O_EXCL | O_WRONLY | O_BINARY, 0600);
-#else
-    fd = open(path, O_CREAT | O_EXCL | O_WRONLY, 0600);
-#endif
-    if (fd < 0) {
-        if (errno == EEXIST) return MON_FILE_CREATE_EXISTS;
+    host = host_create_private(path);
+    if (host != 0) {
+        if (host == EEXIST) return MON_FILE_CREATE_EXISTS;
         snprintf(why, why_max, "the host file could not be made in the folder of user %s (errno %d)",
-                 user, errno);
+                 user, host);
         return MON_FILE_CREATE_STOP;
     }
-    close(fd);
     if (mon_rights_new_file(path, user, rwhy, sizeof rwhy) != 0 ||
         mon_rights_set(path, MON_RIGHTS_WORD(0, 0, 0x1F), rwhy, sizeof rwhy) != 0 ||
         file_dates_new(path, rwhy, sizeof rwhy) != 0) {

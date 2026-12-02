@@ -26,6 +26,13 @@ add_executable(test_file_table
 target_link_libraries(test_file_table PRIVATE mon test_utils)
 add_test(NAME file_table COMMAND test_file_table)
 
+# A file for one user alone (host mode 0600; on Windows the access list)
+add_executable(test_private_file
+    unit/test_private_file.c
+)
+target_link_libraries(test_private_file PRIVATE mon)
+add_test(NAME private_file COMMAND test_private_file)
+
 # The generated per-CPU entries (mon_calling_gen.h): a fake ND-100 and the ND-500 path
 add_executable(test_calling
     unit/test_calling.c

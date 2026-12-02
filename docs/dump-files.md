@@ -14,7 +14,7 @@ read it too. The code is `src/support/mon_dump.c`, the interface `include/ndmon/
 - The file is `NAME-001:DUMP` in the user's own SINTRAN folder: the first 10 characters of the
   program's name and a number that goes up to 999.
 - Only its owner may read it: access word own RWACD and nothing else, host file mode 0600 from the
-  moment it is made (the mode is not set on Windows). It holds the program's memory, so whatever text
+  moment it is made (on Windows: an access list with that user alone, nothing taken over from the folder). It holds the program's memory, so whatever text
   and file contents the program had there. It is never sent anywhere.
 - At most 32 MB. What does not fit is left out and the report says so.
 - The last 10 complete dumps of a user are kept; the oldest is deleted when a new one is complete.

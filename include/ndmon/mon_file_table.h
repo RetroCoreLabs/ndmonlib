@@ -367,7 +367,7 @@ int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why
  *
  * A new empty file NAME:TYPE of user, with the dates of a new file, that only the user may use:
  * access word own RWACD and nothing for friends and public, host file mode 0600 from the start
- * (not on Windows). 0 and its host path; MON_FILE_CREATE_EXISTS; MON_FILE_CREATE_STOP with why. */
+ * (on Windows: an access list with the user of this process alone). 0 and its host path; MON_FILE_CREATE_EXISTS; MON_FILE_CREATE_STOP with why. */
 int mon_file_create_private(const char* user, const char* name, const char* type, char* path,
                             size_t path_max, char* why, size_t why_max);
 /* Bytes at the end of a file that must hold `at` bytes now. 0, or -1 with why. */
