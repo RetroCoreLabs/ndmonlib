@@ -1474,6 +1474,36 @@ static void test_nd100_1B_device0(void) {
     mon_file_table_set_console(keep);
 }
 
+/* 1B on device 0 from an ND-500 program (nd-lang probe G0CB on lane 2, SINTRAN III VSX/500 L,
+ * 2026-12-02): "ND G0CB" with nothing after the name gave CR as 215B; "ND G0CB AB" gave 240B,
+ * 101B, 102B: every command-buffer byte with an even-parity bit in bit 7, as from an ND-100
+ * program (MONPN). Lane 1 gave 015B and 040B before. */
+static void test_nd500_1B_device0(void) {
+    MonContext ctx;
+    printf("== 1B InByte device 0, ND-500 form (nd-lang probe G0CB) ==\n");
+    static const uint32_t want[] = { 0240, 0101, 0102 };
+    mon_set_command_buffer(" AB");
+    int ok = 1;
+    for (size_t k = 0; k < sizeof want / sizeof want[0]; k++) {
+        init_ctx(&ctx);
+        mock_write_word(NULL, 0x300, 0u);
+        mock_write_word(NULL, 0x304, 0xFFFFFFFFu);
+        ctx.arg_count = 2;
+        ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x304;
+        ok &= mon_1B_InByte(&ctx) == MON_SUCCESS && ctx.error_flag == 0 &&
+              mock_read_word(NULL, 0x304) == want[k];
+    }
+    check(ok, "ND-500 1B device 0 after ND G0CB AB: 240 101 102 (even parity)");
+    mon_set_command_buffer("");
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x300, 0u);
+    mock_write_word(NULL, 0x304, 0xFFFFFFFFu);
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x304;
+    check(mon_1B_InByte(&ctx) == MON_SUCCESS && ctx.error_flag == 0 &&
+              mock_read_word(NULL, 0x304) == 0215u,
+          "ND-500 1B device 0 with nothing after the name: CR with parity, 215");
+}
 static void test_nd100_50B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 50B OpenFile, ND-100 form (nd-lang tests/moncall M50, ND-100) ==\n");
@@ -5006,6 +5036,7 @@ int main(void) {
     test_close_all_keeps_scratch_43B();
     test_nd100_50B();
     test_nd100_1B_device0();
+    test_nd500_1B_device0();
     test_ensure_scratch();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();

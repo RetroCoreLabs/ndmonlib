@@ -94,6 +94,10 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
             ctx->wait_device = 0;
             return MON_SUCCESS;  /* not committed; CPU rewinds and retries */
         } else {
+            /* Every command-buffer byte has an even-parity bit in bit 7 from an ND-500 program as
+             * well: "ND G0CB" gave CR as 215B, "ND G0CB AB" gave 240B 101B 102B (nd-lang probe
+             * G0CB on lane 2, 2026-12-02), as MONPN measured for the ND-100 above. */
+            byte_read = mon_even_parity((uint8_t)byte_read);
             mon_log(MON_LOG_DEBUG, MON_ID_1B ": Read byte 0x%02X ('%c') from command buffer",
                     byte_read & 0xFF, (byte_read >= 32 && byte_read < 127) ? byte_read : '.');
         }
