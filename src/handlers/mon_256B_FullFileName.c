@@ -111,6 +111,23 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
     if (mon_translate_path_lookup(sintran_for_xlate, use_type, host_path, sizeof(host_path)) == 0) {
         exists = (access(host_path, F_OK) == 0);
     }
+    /* Found as given: the full name is the STORED one, as for an abbreviation below. The
+     * caller's spelling is not: COBOL-85-K01 asks for CIO1 with default type "cob", and
+     * SINTRAN III gave CIO1:COB;1 (its listing on lane 2, nd-lang BUGS.md P15). Host file
+     * names are upper case (mon_path), so the host base name is the stored name and type. */
+    if (exists) {
+        const char* sbase = host_base_name(host_path);
+        const char* sdot = strrchr(sbase, '.');
+        size_t snlen = sdot ? (size_t)(sdot - sbase) : strlen(sbase);
+        if (snlen < sizeof(name) && (!sdot || strlen(sdot + 1) < sizeof(ext))) {
+            memcpy(name, sbase, snlen);
+            name[snlen] = '\0';
+            if (sdot) {
+                snprintf(ext, sizeof(ext), "%s", sdot + 1);
+                use_type = ext;
+            }
+        }
+    }
 
     /* The name as given is no file: resolve it as an abbreviation, as 256B is for
      * ("Returns a complete file name from an abbreviated one", Monitor Calls

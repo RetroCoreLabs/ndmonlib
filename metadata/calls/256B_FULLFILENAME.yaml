@@ -181,6 +181,15 @@ emulation:
         NC and the linker issue a 2-arg CALLG; requiring 3 rejected it. Same
         source as above.
 
+    - claim: >-
+        A file found as given is returned with its STORED name and type, not the caller's
+        spelling: COBOL-85-K01 asks for CIO1 with default type cob, and its listing names
+        (PACK-ONE:LANE2)CIO1:COB;1.
+      evidence: >-
+        CIO1.LIST of nd-lang probe CIO1 (COBOL-85-K01 under SINTRAN III VSX/500 L on nd100x
+        with its ND-5000, lane 2, nd-lang BUGS.md P15); ndmonlib gave CIO1:cob;1 on lane 1.
+        ndmonlib test_fullfilename_256B_abbreviation (MYLIB-A01 with type nrf).
+
   unverified:
     - >-
       The ND-500 DEABF body does NOT cleanly decode in the carve, so the FIELD
@@ -318,3 +327,10 @@ emulation:
         ndmonlib does the same when no file of that name is found (shared helper
         mon_name_is_terminal, also used by 50B). Which wins when a real file starts the same way
         was not measured. ADA-COMPILER-A00 run-time asks it in TEXT_IO start-up.
+
+changes:
+  - date: '2026-12-02'
+    field: emulation (name found as given)
+    old: "the full name used the caller's spelling of the name and type (CIO1:cob)"
+    new: "the stored name and type of the file found (CIO1:COB)"
+    why: "COBOL-85-K01's listing named CIO1:cob;1 on lane 1 and CIO1:COB;1 under SINTRAN III (nd-lang BUGS.md P15)"

@@ -3700,6 +3700,14 @@ static void test_fullfilename_256B_abbreviation(void) {
               memcmp(&mock_mem[0x600], want1, strlen(want1)) == 0,
           "the whole name still gives the same full name");
 
+    /* The type the caller gives in lower case comes back as stored, in upper case: COBOL-85-K01
+     * asks 256B for CIO1 with default type "cob", and its listing on SINTRAN III (lane 2,
+     * nd-lang BUGS.md P15) names "(PACK-ONE:LANE2)CIO1:COB;1"; ndmonlib gave CIO1:cob;1. */
+    const char* want4 = "(PACK-ONE:TESTUSER)MYLIB-A01:NRF;1'";
+    check(call_fullfilename_256B(&ctx, "MYLIB-A01", "nrf") == MON_SUCCESS &&
+              memcmp(&mock_mem[0x600], want4, strlen(want4)) == 0,
+          "MYLIB-A01 with type nrf: the stored type NRF (COBOL-85-K01's CIO1 with cob)");
+
     /* TERMINAL, as SINTRAN III answered it (nd-lang probe G256T, lane 2): the same full name,
      * with an empty type, for TERMINAL, TERMINAL:SYMB, TERMINAL with type DATA, and TERM. */
     const char* wantt = "(PACK-ONE:SYSTEM)TERMINAL:;1'";
