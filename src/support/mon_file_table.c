@@ -2633,6 +2633,19 @@ size_t mon_console_take_readahead(char* out, size_t max) {
     return n;
 }
 
+size_t mon_console_give_back_readahead(const char* in, size_t n) {
+    if (mon_session()->console != &g_stdio_console || !in) return 0;
+    size_t room = MON_STDIO_AHEAD_MAX - mon_session()->stdio_ahead_count;
+    if (n > room) n = room;
+    /* in front of what is held now, last byte first, so the order stays as given */
+    for (size_t i = n; i > 0; i--) {
+        mon_session()->stdio_ahead_head =
+            (mon_session()->stdio_ahead_head + MON_STDIO_AHEAD_MAX - 1) % MON_STDIO_AHEAD_MAX;
+        mon_session()->stdio_ahead[mon_session()->stdio_ahead_head] = (unsigned char)in[i - 1];
+        mon_session()->stdio_ahead_count++;
+    }
+    return n;
+}
 /* ============================================================
  * Host Path Utilities
  * ============================================================ */

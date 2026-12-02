@@ -1479,6 +1479,23 @@ static void test_nd100_1B_device0(void) {
  * 2026-12-02): "ND G0CB" with nothing after the name gave CR as 215B; "ND G0CB AB" gave 240B,
  * 101B, 102B: every command-buffer byte with an even-parity bit in bit 7, as from an ND-100
  * program (MONPN). Lane 1 gave 015B and 040B before. */
+/* A host shell gives back the bytes after a command line it took from the stdio console's
+ * read-ahead; they come out again first and in order (mon_console_give_back_readahead). */
+static void test_stdio_give_back_readahead(void) {
+    printf("== the stdio console: bytes given back come first, in order ==\n");
+    ConsoleIO* keep = mon_file_table_get_console();
+    char out[16];
+    mon_install_stdio_console();
+    (void)mon_console_take_readahead(out, sizeof out);
+    check(mon_console_give_back_readahead("RONNY\r", 6) == 6, "6 bytes given back");
+    check(mon_console_give_back_readahead("AB", 2) == 2, "2 more given back, in front");
+    size_t n = mon_console_take_readahead(out, sizeof out);
+    check(n == 8 && memcmp(out, "ABRONNY\r", 8) == 0, "taken again: ABRONNY CR");
+    mon_console_stdio_restore();
+    mon_file_table_set_console(NULL);
+    check(mon_console_give_back_readahead("X", 1) == 0, "another console: nothing given back");
+    mon_file_table_set_console(keep);
+}
 extern MonResult mon_1B_InByte(MonContext* ctx);
 
 /* 12B from an ND-500 program, then 1B on device 0 (nd-lang probes G12X and G12E on lane 2,
@@ -5064,6 +5081,7 @@ int main(void) {
     test_nd100_1B_device0();
     test_nd500_1B_device0();
     test_nd500_12B_then_device0();
+    test_stdio_give_back_readahead();
     test_ensure_scratch();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();

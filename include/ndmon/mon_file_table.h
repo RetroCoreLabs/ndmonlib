@@ -480,6 +480,13 @@ int mon_console_count_input(size_t* in_buffer, size_t* until_break);
  * mon_console_take_pushback below; this is the same for more than one byte). */
 size_t mon_console_take_readahead(char* out, size_t max);
 
+/* Give back to the stdio console bytes a host took with mon_console_take_readahead and did
+ * not use: they are read before anything else, in the order given, as if never taken. A
+ * host shell that took a whole line and more must give the rest back before it starts the
+ * next program: on SINTRAN III the bytes typed after a command line stay in the terminal's
+ * input buffer and the program started by that line reads them. Returns how many were
+ * given back (fewer when the read-ahead buffer is full; 0 for every other console). */
+size_t mon_console_give_back_readahead(const char* in, size_t n);
 /* Poll the installed console for an asynchronous ESCAPE user-break. If the next
  * pending input byte is the interactive terminal's escape char AND escape is
  * ENABLED, consume it and return 1 (the run loop then aborts back to '@'). If
