@@ -4539,6 +4539,11 @@ static void test_gtypr_45B_as_sintran(void) {
     }
     {
         uint32_t fno = mock_read_word(NULL, 0x100);
+        /* an entry whose device number is a terminal's (read from a pack) is still a file */
+        mon_file_table_get((int)fno)->object_entry.device_number = 1u;
+        check(call_gtypr_45B(&ctx, fno) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 040000u &&
+              (mock_read_word(NULL, 0x308) & 2u) == 0u, "open file with device number 1: a file");
+        mon_file_table_get((int)fno)->object_entry.device_number = 0u;
         check(call_gtypr_45B(&ctx, fno) == MON_SUCCESS, "open file: normal return");
         check(mock_read_word(NULL, 0x304) == 040000u, "open file: TYPRING 40000B");
         check(mock_read_word(NULL, 0x30C) == fno, "open file: its own file number");
@@ -5800,6 +5805,68 @@ static void test_terminal_numbers_nd500(void) {
     r = mt_call(&ctx, 0307, 3, 047, 0);         check(mt_ok(&ctx, r), "307B of the own number");
     r = mt_call(&ctx, 013, 1, 047, 0);          check(mt_ok(&ctx, r), "13B of the own number");
     r = mt_call(&ctx, 052, 2, 047, 0);          check(mt_ok(&ctx, r), "52B of the own number");
+
+    /* 8-bit output mode is kept for the own terminal: a byte sent to its number has it too */
+    mon_set_eight_bit_io(1u, true);
+    static const uint32_t out_calls[] = { 022u, 024u, 0162u, 0504u };
+    for (size_t i = 0; i < 4; i++) {
+        (void)mt_text(&ctx, out_calls[i], 047);
+        init_ctx(&ctx);
+        ctx.session = mon_session();
+        ctx.set_i1 = mock_set_i1;
+        ctx.mon_number = out_calls[i];
+        ctx.arg_count = out_calls[i] == 0504u ? 3u : 2u;
+        ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x310; ctx.arg_addresses[2] = 0x500;
+        mock_mem[0x500] = 0xC1u;
+        out_len = 0;
+        r = mon_dispatch(&ctx);
+        check(mt_ok(&ctx, r) && (uint8_t)out_text[0] == 0xC1u, "22B, 24B, 162B, 504B of the own number: its 8-bit mode");
+    }
+    mon_set_eight_bit_io(1u, false);
+    r = mt_call(&ctx, 017, 2, 047, 52u);
+    check(mt_ok(&ctx, r) && s39.terminals[1].terminal_type == 52, "17B of the own number sets the own type");
+    r = mt_call(&ctx, 052, 2, 047, 3u);
+    check(mt_ok(&ctx, r) && mon_get_terminal_mode(1u) == 3, "52B of the own number sets the own mode");
+    s39.terminals[1].terminal_type = 0;
+    (void)mt_call(&ctx, 052, 2, 047, 0u);
+
+    /* The reads: a typed byte, and the tables of 503B and 511B on the own terminal */
+    s39.console = &tw_console;
+    tw_n = tw_pos = 0; tw_type("A");
+    init_ctx(&ctx);
+    memset(mock_mem, 0, 0x800);
+    ctx.session = mon_session();
+    ctx.mon_number = 021u; ctx.arg_count = 3u;
+    ctx.arg_addresses[0] = 0x300; ctx.arg_addresses[1] = 0x308; ctx.arg_addresses[2] = 0x310;
+    mock_write_word(NULL, 0x300, 047u); mock_write_word(NULL, 0x310, 8u); mock_write_word(NULL, 0x314, 0x500u);
+    r = mon_dispatch(&ctx);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 1u && (mock_mem[0x500] & 0x7Fu) == 'A', "21B of the own number reads");
+    for (uint32_t no = 0503u; no <= 0511u; no += 6u) {
+        tw_n = tw_pos = 0; tw_type("B\r");
+        out_len = 0; out_text[0] = '\0';
+        init_ctx(&ctx);
+        memset(mock_mem, 0, 0x800);
+        ctx.session = mon_session();
+        ctx.set_i1 = mock_set_i1;
+        ctx.mon_number = no;
+        mock_write_word(NULL, 0x300, 047u);
+        mock_write_word(NULL, 0x310, 2u);                 /* break strategy 2 */
+        mock_write_word(NULL, 0x314, 0xFFFFFFFFu);        /* echo strategy -1 */
+        mock_write_word(NULL, 0x340, 100u);
+        ctx.arg_count = no == 0503u ? 14u : 16u;
+        ctx.arg_addresses[0] = 0x300;
+        ctx.arg_addresses[1] = no == 0503u ? 0x340 : 0x304;
+        ctx.arg_addresses[2] = no == 0503u ? 0x344 : 0x500;
+        ctx.arg_addresses[3] = 0x600;
+        ctx.arg_addresses[4] = 0x310; ctx.arg_addresses[5] = 0x314;
+        for (int i = 6; i <= 13; i++) ctx.arg_addresses[i] = 0x320u + (uint32_t)(i - 6) * 4u;
+        ctx.arg_addresses[14] = 0x340; ctx.arg_addresses[15] = 0x344;
+        mon_set_echo_strategy(1u, 0, NULL);
+        r = mon_dispatch(&ctx);
+        check(mt_ok(&ctx, r) && out_len == 0u && mon_get_echo_strategy(1u) == -1,
+              "503B, 511B of the own number: the own terminal's tables");
+    }
+    s39.console = &mt_io;
 
     /* Reservations: 1 is the console's terminal, not the own one (GTNR). */
     r = mt_call(&ctx, 0122, 4, 1, 0);

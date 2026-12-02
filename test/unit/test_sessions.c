@@ -599,6 +599,28 @@ static void user_calls(void)
     s_n = 0;
 }
 
+/* One byte A typed */
+static int s_a_left = 1;
+static int one_a(void *c)
+{
+    (void)c;
+    return s_a_left-- > 0 ? 'A' : -1;
+}
+static bool one_there(void *c)
+{
+    (void)c;
+    return s_a_left > 0;
+}
+static size_t one_waiting(void *c, uint8_t *out, size_t max)
+{
+    (void)c;
+    if (s_a_left > 0 && max > 0)
+    {
+        out[0] = 'A';
+    }
+    return s_a_left > 0 ? 1u : 0u;
+}
+
 static size_t none_waiting(void *c, uint8_t *out, size_t max)
 {
     (void)c;
@@ -686,6 +708,15 @@ static void terminals(void)
     check(answered(0, 0240), "22B of 11B: 240B");
     call(s, 0310, "", 0, 046);
     check(answered(0, 5), "310B of another terminal: 5");
+    call(s, 0310, "", 0, 047);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "no console to read from") != NULL,
+          "310B of the own number: the console of the own terminal (which cannot read)");
+    io.read_char = one_a;
+    io.char_available = one_there;
+    io.peek_waiting = one_waiting;
+    call(s, 0310, "", 0, 047);
+    check(answered(1, 040400) && s_cpu.t == 0100001u, "310B of the own number reads the own terminal");
+    s->console = &s_io;
     call(s, 0330, "", 0300, 48);
     check(answered(1, 0) && s_mem[0311] == 0177777u, "330B of a terminal with no session: nobody logged in");
     /* 1 is the console's terminal, not the own one (nd-lang probe GTNR): a terminal somebody is logged in at is

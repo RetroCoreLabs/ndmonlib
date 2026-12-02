@@ -463,7 +463,6 @@ int mon_release_device(uint32_t device_no, uint8_t io_flag) {
         mon_log(MON_LOG_WARN, "MON RELES: Invalid io_flag %u (must be 0 or 1)", io_flag);
         return -52;  /* Invalid parameter */
     }
-    if (terminal_user(device_no)) return -2;   /* it stays its user's */
 
     ReservationEntry* entry = &mon_system()->reservations[device_no];
 

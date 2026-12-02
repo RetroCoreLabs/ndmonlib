@@ -373,6 +373,10 @@ static void terminal(void)
     told("SET-TERMINAL-TYPE LIST", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
     told("SET-TERMINAL-TYPE 999,53", NULL, NULL, "ILLEGAL PARAMETER" NL);
     told("GET-TERMINAL-TYPE -1", NULL, NULL, "ILLEGAL PARAMETER" NL);
+    /* a terminal of the system that nobody uses: 0 (36, 48 and 768 on lane 2; 5 is none) */
+    told("GET-TERMINAL-TYPE 36", NULL, NULL, NL "TERMINAL TYPE:       0" NL);
+    told("GET-TERMINAL-TYPE 768", NULL, NULL, NL "TERMINAL TYPE:       0" NL);
+    told("GET-TERMINAL-TYPE 5", NULL, NULL, "ILLEGAL PARAMETER" NL);
     asked("TERMINAL-MODE", "N", NULL, "CAPITAL LETTERS? N" NL "DELAY AFTER CR? ");
     told("TERMINAL-MODE N,N,N", NULL, NULL, NL);
     told("CC ANY TEXT", NULL, NULL, NL);
