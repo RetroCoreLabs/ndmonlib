@@ -434,8 +434,9 @@ static void test_12B(void)
     memcpy(&mock_mem[0x400], "CC -> B'", 8);
     mock_write_word(NULL, 0x300, 8u); mock_write_word(NULL, 0x304, 0x400u);
     ctx.arg_count = 1; ctx.arg_addresses[0] = 0x300; ctx.mon_number = 012;
-    check(run_nd500(&ctx) == MON_SUCCESS && strcmp(mon_get_command_buffer(), "CC -> B") == 0,
-          "ND-500 12B through the descriptor: 'CC -> B', as before");
+    /* device 0 then reads the terminal, not the text (nd-lang probes G12X, G12E on lane 2) */
+    check(run_nd500(&ctx) == MON_SUCCESS && ctx.error_flag == 0 && mon_read_command_buffer_char() == -1,
+          "ND-500 12B through the descriptor: normal return, device 0 gives neither the text nor a CR (G12X)");
 }
 
 /* 3B on the ND-100: T the device, A the strategy, X the address of the 8-word table; back at

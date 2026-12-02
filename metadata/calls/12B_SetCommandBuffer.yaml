@@ -136,6 +136,15 @@ emulation:
       note: >-
         Commit b615586: "NC's SETCM now decodes as 'CC -> B' (a compiler status
         label) instead of ''. NC unchanged: clean MON 0B LEAVE at instr 1902382."
+    - caller: 'nd-lang probes G12X and G12E (PLANC-500 through #MON_P), lane 2 (SINTRAN III VSX/500 L on nd100x), 2026-12-02'
+      params:
+        Command: "'XY' and an empty text"
+      expectation: >-
+        Normal return. After the command line's CR had been read, 1B on device 0 waited for the
+        terminal and gave the typed bytes (QZ: 321B 132B 215B), not the text and not a CR, for
+        both texts - as from an ND-100 program (MONP8). FORTRAN-500-K02 calls 12B with an empty
+        text at its start; with ndmonlib giving a CR after it, the compiler printed FTN: twice.
+      note: 'nd-lang docs/measurements/fortran500-2026-12-02.md; ndmonlib test test_nd500_12B_then_device0'
 
   return_contract:
     success: 'K flag cleared; the command buffer now holds the string.'
@@ -229,3 +238,8 @@ changes:
       the manual's MAC example and probe MONP8. No ND-500 part yet - the descriptor or inline text question
       (emulation.parameter_notes) is not settled by a measurement.
     why: nd-lang docs/plan-monitor-calls.md M6 - ND-500-MON-J stops at 12B in nd100x shell mode
+  - date: '2026-12-02'
+    field: emulation.observed_calls
+    old: (no ND-500 measurement)
+    new: 12B from an ND-500 program ends the command line; device 0 then reads the terminal (G12X, G12E).
+    why: 'Measured on lane 2; ndmonlib stored the text and gave it back on device 0.'

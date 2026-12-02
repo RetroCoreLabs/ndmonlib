@@ -23,6 +23,7 @@
 #include "mon_file_table.h"
 #include "mon_terminal_state.h"
 #include "mon_calling.h"
+#include "mon_calling_gen.h"
 #include "ndmon/mon_clock.h"
 #include <ftw.h>
 #include <stdio.h>
@@ -1478,6 +1479,31 @@ static void test_nd100_1B_device0(void) {
  * 2026-12-02): "ND G0CB" with nothing after the name gave CR as 215B; "ND G0CB AB" gave 240B,
  * 101B, 102B: every command-buffer byte with an even-parity bit in bit 7, as from an ND-100
  * program (MONPN). Lane 1 gave 015B and 040B before. */
+extern MonResult mon_1B_InByte(MonContext* ctx);
+
+/* 12B from an ND-500 program, then 1B on device 0 (nd-lang probes G12X and G12E on lane 2,
+ * 2026-12-02): with the text XY and with an empty text alike, device 0 then read the terminal
+ * (QZ typed: 321B 132B 215B), not the text and not a CR, as from an ND-100 program (MONP8). */
+static void test_nd500_12B_then_device0(void) {
+    MonContext ctx;
+    MonArgs_12B a;
+    printf("== 12B from an ND-500 program, then 1B device 0 (nd-lang probes G12X, G12E) ==\n");
+    static const char* texts[] = { "XY'", "'" };
+    for (int k = 0; k < 2; k++) {
+        mon_set_command_buffer("");
+        (void)mon_read_command_buffer_char();          /* the command line's CR is read */
+        init_ctx(&ctx);
+        memset(&a, 0, sizeof a);
+        a.Command_len = (uint32_t)strlen(texts[k]);
+        memcpy(a.Command, texts[k], a.Command_len);
+        check(mon_work_12B_SetCommandBuffer(&ctx, &a) == MON_SUCCESS && ctx.error_flag == 0,
+              k == 0 ? "ND-500 12B XY: normal return" : "ND-500 12B empty text: normal return");
+        check(mon_read_command_buffer_char() == -1,
+              k == 0 ? "ND-500 12B XY: device 0 gives neither the text nor a CR (G12X)"
+                     : "ND-500 12B empty text: device 0 gives no CR (G12E)");
+    }
+    mon_set_command_buffer("");
+}
 static void test_nd500_1B_device0(void) {
     MonContext ctx;
     printf("== 1B InByte device 0, ND-500 form (nd-lang probe G0CB) ==\n");
@@ -5037,6 +5063,7 @@ int main(void) {
     test_nd100_50B();
     test_nd100_1B_device0();
     test_nd500_1B_device0();
+    test_nd500_12B_then_device0();
     test_ensure_scratch();
     test_outnumber_35B_as_sintran();
     test_gasgm_421B_as_sintran();
