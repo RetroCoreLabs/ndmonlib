@@ -1289,14 +1289,15 @@ static MonResult call_g120(MonContext* ctx, uint32_t mon, uint32_t buf, uint32_t
     return mon_dispatch(ctx);
 }
 
-/* The terminal's scratch file lasts (nd-lang probe MONSC on lane 2, terminal 1, SCRATCH01: the
- * next program, and the next log-in, read on 100B what the program before wrote; the pack kept
- * its pages). PED-ENG-J reads blocks 0..2 of 100B and takes 1 off a word when a read fails; on
- * lane 2 they read. Here: write block 2 in one program, end the program, end the shell (the
- * atexit path), open again: block 2 reads back and the file is the terminal's SCRATCH01. */
+/* The terminal's scratch file (nd-lang probe MONSC and @LIST-OPEN-FILES on lane 2, terminal 1,
+ * SCRATCH01; docs/measurements/nd100-compilers-shell-2026-11-30.md section 21): the next program
+ * of the log-in reads on 100B what the program before wrote; after the log-out of a log-in that
+ * wrote it, the next log-in reads 0 from it, its length kept; after a log-in that did not write
+ * it, the old content is still there. PED-ENG-J reads blocks 0..2 of 100B and takes 1 off a word
+ * when a read fails; on lane 2 they read. */
 static void test_terminal_scratch_file_lasts(void) {
     MonContext ctx;
-    printf("== the terminal's scratch file lasts between programs and shells ==\n");
+    printf("== the terminal's scratch file lasts between programs, a log-out clears it ==\n");
     int keep = mon_config_get_auto_scratch_64();
     mon_config_set_auto_scratch_64(1);
     mon_file_table_reset();
@@ -1311,15 +1312,44 @@ static void test_terminal_scratch_file_lasts(void) {
     memcpy(mock_mem + 0x400, "PAGE", 4u);
     check(call_g120(&ctx, 0120u, 0x400, 2u, 4u) == MON_SUCCESS, "120B block 2 written");
     mon_file_table_close_all_for_exit(NULL);   /* MON 0B: the program ends */
-    check(mon_ensure_scratch_file() == 0100, "100B open again, as the shell opens it after a program");
-    mon_close_all_scratch_files();             /* the shell ends with 100B open (atexit) */
-    FILE* f = path[0] ? fopen(path, "rb") : NULL;
-    check(f != NULL, "after the program and the shell: the file is still there");
-    if (f) fclose(f);
     check(mon_ensure_scratch_file() == 0100, "100B opened again for the next program");
     memset(mock_mem + 0x500, '.', 8u);
     check(call_g120(&ctx, 0117u, 0x500, 2u, 4u) == MON_SUCCESS && memcmp(mock_mem + 0x500, "PAGE", 4u) == 0,
-          "117B block 2: what the program before wrote (not 022B No such page)");
+          "the next program of the log-in, 117B block 2: what the program before wrote (MONSC 046106B)");
+
+    mon_session_logout();                      /* the log-in wrote the file */
+    long len = -1;
+    int all_zero = 1;
+    FILE* f = path[0] ? fopen(path, "rb") : NULL;
+    if (f) {
+        int c;
+        len = 0;
+        while ((c = fgetc(f)) != EOF) { len++; if (c != 0) all_zero = 0; }
+        fclose(f);
+    }
+    check(f != NULL && len == 1028 && all_zero,
+          "after the log-out: the file is there, its length kept (1028 bytes), every byte 0");
+    check(mon_ensure_scratch_file() == 0100, "the next log-in: 100B opened");
+    memset(mock_mem + 0x500, '.', 8u);
+    check(call_g120(&ctx, 0117u, 0x500, 2u, 4u) == MON_SUCCESS && memcmp(mock_mem + 0x500, "\0\0\0\0", 4u) == 0,
+          "117B block 2 reads, and gives 0 (lane 2: block 0 read 0 after LOGOUT and a new log-in)");
+
+    mon_file_table_reset();                    /* a log-in that does not write the file */
+    f = path[0] ? fopen(path, "r+b") : NULL;
+    if (f) { fputs("MARK", f); fclose(f); }
+    check(mon_ensure_scratch_file() == 0100, "a log-in that only reads: 100B opened");
+    memset(mock_mem + 0x500, '.', 8u);
+    (void)call_g120(&ctx, 0117u, 0x500, 0u, 4u);
+    mon_session_logout();
+    char got[5] = "";
+    f = path[0] ? fopen(path, "rb") : NULL;
+    if (f) { if (fread(got, 1, 4, f) != 4) got[0] = '\0'; fclose(f); }
+    check(memcmp(mock_mem + 0x500, "MARK", 4u) == 0 && memcmp(got, "MARK", 4u) == 0,
+          "its log-out leaves the content (lane 2: the boot log-in left 046105B)");
+    mon_close_all_scratch_files();             /* the shell's exit path deletes no terminal file */
+    f = path[0] ? fopen(path, "rb") : NULL;
+    check(f != NULL, "after the shell's exit path the file is still there");
+    if (f) fclose(f);
     mon_file_table_reset();
     if (path[0]) remove(path);   /* the test's own file */
     mon_config_set_auto_scratch_64(keep);

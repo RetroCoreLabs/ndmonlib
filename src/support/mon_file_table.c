@@ -1767,7 +1767,8 @@ int mon_file_close(int file_number) {
     char host_path[256];
     strncpy(host_path, entry->host_path, sizeof(host_path) - 1);
     host_path[sizeof(host_path) - 1] = '\0';
-    bool is_scratch = entry->is_scratch;
+    /* The terminal's scratch file is closed but never deleted (mon_open_terminal_scratch_file). */
+    bool is_scratch = entry->is_scratch && !entry->is_terminal_scratch;
 
     /* Deferred SMAX length and sequential-write session length (apply_close_length) and the
      * parity flag of a new file - close_host_file, the same as the exit close-all path. */
@@ -2852,6 +2853,9 @@ static uint32_t unix_to_nd_date(time_t t) {
 
 /* Cleanup handler for atexit */
 static void mon_file_table_cleanup(void) {
+    /* The shell ends: the console session logs out (the terminal's scratch file) */
+    mon_session_logout();
+
     /* Close all scratch files first (deletes them) */
     mon_close_all_scratch_files();
 
@@ -2939,7 +2943,72 @@ int mon_ensure_scratch_file(void) {
     if (!mon_config_get_auto_scratch_64()) return -1;
     OpenFileEntry* scr = mon_file_table_get(64 /* file 100B */);
     if (scr && scr->in_use) return 64;
-    return mon_open_scratch_file("(SCRATCH)SCRATCH64", "DATA");
+    return mon_open_terminal_scratch_file();
+}
+
+int mon_open_terminal_scratch_file(void) {
+    /* SINTRAN III keeps one scratch file per terminal, (SCRATCH)SCRATCHnn:DATA, on the disc: the
+     * lane-2 pack (ND5000.IMG) holds SCRATCH01 34 pages, SCRATCH02 8, SCRATCH03 and 04 5 each,
+     * 05 and up 0. On lane 2 (SINTRAN III VSX/500 L on nd100x, terminal 1) @LIST-OPEN-FILES gave
+     * FILE NUMBER 000100 : (PACK-ONE:SCRATCH)SCRATCH01:DATA;1 for user LANE2 and for SYSTEM, and
+     * probe MONSC saw on 100B the size of SCRATCH01 (62B: 69632 bytes, 34 pages) and its block 0
+     * word 0 (046105B) at its first run, and the word it wrote itself (046106B) at the next run
+     * in the same log-in (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section
+     * 21). So the file is opened as it is and never deleted; what a log-out does to it is in
+     * mon_session_logout. */
+    MonSession* s = mon_session();
+    if (s->scratch_file[0] == '\0') {
+        mon_session_set_terminal(s, s->terminal_no);
+    }
+    int file_number = mon_file_open(s->scratch_file, "DATA", ACCESS_RAND_RDWR);
+    if (file_number < 0) return file_number;
+    OpenFileEntry* e = mon_file_table_get(file_number);
+    if (e && e->in_use) {
+        e->is_terminal_scratch = true;
+    }
+    return file_number;
+}
+
+void mon_session_logout(void) {
+    /* What a log-out does to the terminal's scratch file, measured on lane 2 (SINTRAN III VSX/500 L
+     * on nd100x, terminal 1, probe MONSC; nd-lang docs/measurements/nd100-compilers-shell-
+     * 2026-11-30.md section 21):
+     *  - a log-in whose programs wrote SCRATCH01 (as LANE2, then as SYSTEM): after LOGOUT and a
+     *    new log-in, 117B on block 0 gave 0, not the word written; the pack taken off after the
+     *    run held SCRATCH01 with every byte 0;
+     *  - a log-in whose programs did not write it (SYSTEM at the boot: ND and START-SWAPPER
+     *    only): the next log-in read the pack's old word 046105B, so nothing was cleared.
+     * So the content goes at the log-out of a log-in that wrote the file; that "wrote" is the
+     * condition is inference from those two cases. The length stays: 62B gave a length at the
+     * new log-in, 71680 bytes after 69632 before; the page more is not modelled (BUGS.md M44).
+     * Whether SINTRAN III writes zeros or hands out new empty pages is not known; reads see 0. */
+    MonSession* s = mon_session();
+    char path[512] = "";
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        OpenFileEntry* e = &s->open_files[i];
+        if (e->in_use && e->is_terminal_scratch) {
+            snprintf(path, sizeof path, "%s", e->host_path);
+            close_host_file(e);
+            memset(e, 0, sizeof *e);
+        }
+    }
+    if (!s->scratch_written) return;
+    s->scratch_written = false;
+    if (path[0] == '\0' && mon_translate_path(s->scratch_file, "DATA", path, sizeof path) != 0) return;
+    FILE* f = fopen(path, "r+b");
+    if (!f) return;
+    long len = (fseek(f, 0, SEEK_END) == 0) ? ftell(f) : -1;
+    if (len > 0 && fseek(f, 0, SEEK_SET) == 0) {
+        static const uint8_t zero[2048];
+        long done = 0;
+        while (done < len) {
+            size_t k = (size_t)((len - done) < (long)sizeof zero ? (len - done) : (long)sizeof zero);
+            if (fwrite(zero, 1, k, f) != k) break;
+            done += (long)k;
+        }
+    }
+    fclose(f);
+    mon_log(MON_LOG_INFO, "Log-out: the terminal's scratch file %s set to 0, %ld bytes kept", path, len);
 }
 
 bool mon_is_scratch_file(int file_number) {
@@ -2965,11 +3034,14 @@ void mon_close_all_scratch_files(void) {
                 mon_session()->open_files[i].host_file = NULL;
             }
 
+            /* Delete the file (unless persistence is requested - see mon_close_file). The
+             * terminal's scratch file is never deleted (mon_open_terminal_scratch_file). */
+            const bool lasting = mon_session()->open_files[i].is_terminal_scratch;
             /* Clear entry */
             memset(&mon_session()->open_files[i], 0, sizeof(OpenFileEntry));
-
-            /* Delete the file (unless persistence is requested - see mon_close_file) */
-            if (path_copy[0] != '\0') {
+            if (lasting) {
+                mon_log(MON_LOG_INFO, "Scratch file %d closed, kept: %s (the terminal's)", file_number, path_copy);
+            } else if (path_copy[0] != '\0') {
                 if (getenv("ND500X_KEEP_SCRATCH")) {
                     mon_log(MON_LOG_INFO, "Scratch file %d kept: %s (ND500X_KEEP_SCRATCH)", file_number, path_copy);
                 } else {
@@ -3039,6 +3111,9 @@ static size_t file_get(OpenFileEntry* entry, uint8_t* buf, size_t n) {
  * a flagged file every byte must have even parity and is written with bit 7 clear; a byte of
  * odd parity takes the flag off first (parity_unflag_open_file) and the bytes go as they are. */
 static size_t file_put(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
+    if (entry->is_terminal_scratch && n) {
+        mon_session()->scratch_written = true;   /* mon_session_logout clears it then */
+    }
     if (entry->parity_flag && n) {
         MonParityCount c;
         mon_parity_check_buf(buf, n, &c);

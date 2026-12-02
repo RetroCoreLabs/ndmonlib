@@ -825,6 +825,29 @@ code changed: the test now expects `m50n-a` 015B and `M50N-X` 001B `A` 015B. Not
 STRNG ctrl-A branch at 041447B..041453B (SOUTB with 136B) is not taken on lane 2 (no `^` was
 printed); why was not followed.
 
+## M44 - The terminal's scratch file: what is not measured (open)
+
+What SINTRAN III does (lane 2, terminal 1, nd-lang probe MONSC and @LIST-OPEN-FILES,
+`docs/measurements/nd100-compilers-shell-2026-11-30.md` section 21): file 100B is
+(PACK-ONE:SCRATCH)SCRATCH01:DATA for LANE2 and for SYSTEM; its content lasts between the
+programs of a log-in; after the log-out of a log-in that wrote it, the next log-in reads 0 from
+it; a log-in that did not write it leaves it.
+
+What ndmonlib does since this entry: the session's terminal scratch file (SCRATCHnn by terminal
+number) is opened as 100B as it is, closed at a program's end, never deleted; mon_session_logout
+sets every byte to 0, length kept, when the log-in wrote it. The shells' log-out is the end of the
+shell process (atexit); nd500x's LOGOUT command calls it too.
+
+Not known, so not modelled:
+- The length: 62B gave 69632 bytes (34 pages) before the first log-out and 71680 (35 pages) after
+  it, both times after; the page more is not explained and ndmonlib keeps the length as it was.
+- Whether SINTRAN III writes zeros at the log-out or gives the file new empty pages; reads see 0
+  either way. That "the log-in wrote it" is the condition is inference from two log-ins.
+- The name for a terminal other than 1 (SCRATCHnn by terminal number is inference from the names
+  on the pack, SCRATCH01..SCRATCH09).
+- A program that closes 100B itself (43B 100B): the file is closed and kept; what SINTRAN III
+  does then was not measured.
+
 ## M43 - 27B GetRTDescr: the words of the RT description the core does not keep are left as they were (open)
 
 What SINTRAN III does (carved from RDSC 037404B in 016-S3SRPIT of L07, measured on lane 2 with

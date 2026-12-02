@@ -4,6 +4,7 @@
 #include "mon_session.h"
 #include "mon_clock.h"
 
+#include <stdio.h>
 #include <string.h>
 
 /* The RT descriptions of the terminals' background RT programs, by terminal number: SINTRAN
@@ -66,7 +67,16 @@ void mon_session_init(MonSession* s) {
     memset(s, 0, sizeof *s);
     strcpy(s->user, "GUEST");
     s->scratch_counter = 1;
-    s->terminal_no = 1u;
+    mon_session_set_terminal(s, 1u);
+}
+
+void mon_session_set_terminal(MonSession* s, uint16_t terminal_no) {
+    s->terminal_no = terminal_no;
+    /* SCRATCHnn by terminal number: terminal 1 (lane 2's console) used SCRATCH01, the only file
+     * of the pack with the size 62B gave on 100B (34 pages; probe MONSC). That terminal n uses
+     * SCRATCHnn for n above 1 is inference from the names on the pack (SCRATCH01..SCRATCH09),
+     * not measured. */
+    snprintf(s->scratch_file, sizeof s->scratch_file, "(SCRATCH)SCRATCH%02u", (unsigned)terminal_no);
 }
 
 MonSession* mon_session_serve(MonSession* s) {

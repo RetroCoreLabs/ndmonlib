@@ -106,6 +106,8 @@ typedef struct {
 typedef struct {
     bool in_use;
     bool is_scratch;              /* True if scratch file (delete on close) */
+    bool is_terminal_scratch;     /* the terminal's scratch file (mon_open_terminal_scratch_file):
+                                     closed like any file, never deleted */
     ObjectEntry object_entry;
     uint32_t current_position;
     uint8_t access_mode;
@@ -610,8 +612,17 @@ int mon_open_scratch_file(const char* filename, const char* filetype);
 
 /* Opens the scratch file as 100B when the configuration asks for it and it is not open; call it
  * before each program (MON 0B closes it). Returns 64 (100B), or -1 when not configured or on a
- * failure. */
+ * failure. The file is the session's terminal scratch file (mon_open_terminal_scratch_file). */
 int mon_ensure_scratch_file(void);
+
+/* Opens the terminal's scratch file of the session being served, (SCRATCH)SCRATCHnn:DATA with
+ * nn the terminal number (MonSession.scratch_file), for random read and write. As in SINTRAN III
+ * it is a lasting file: opened as it is (its pages kept), closed at a program's end like any
+ * file, never deleted, and found again by the next program of the log-in; a log-out that wrote
+ * it sets its bytes to 0 (mon_session_logout). A missing file is made empty (inference: SINTRAN
+ * III's pack has SCRATCH05 to SCRATCH09 at 0 pages, never-used terminals). Returns the file number (64, 100B, when it is the first), or a
+ * negative number on a failure. */
+int mon_open_terminal_scratch_file(void);
 
 /**
  * Check if a file is marked as scratch (delete on close).

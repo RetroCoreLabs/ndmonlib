@@ -175,6 +175,11 @@ typedef struct MonSession {
     MonTermFlags  no_terminal_flags;   /* the two words of a device with no terminal state */
     uint16_t      ue_data[MON_UE_DATA_WORDS];  /* UEDAT, 321B */
     uint16_t      terminal_no;         /* the terminal's number in SINTRAN III (1: the console) */
+    /* The terminal's scratch file, "(SCRATCH)SCRATCHnn" (type DATA), nn the terminal number:
+     * opened as 100B for each program and kept, pages and all, between programs and log-ins, as
+     * SINTRAN III keeps it (mon_open_terminal_scratch_file). Set by mon_session_set_terminal. */
+    char          scratch_file[32];
+    bool          scratch_written;     /* a program of this log-in wrote it (mon_session_logout) */
 
     /* Open files (mon_file_table.c) */
     OpenFileEntry open_files[FILE_TABLE_SIZE];
@@ -273,6 +278,15 @@ MonProgram* mon_program(void);
 
 /* A session as it is before anybody logs in (user GUEST, nothing open, terminal 1). */
 void mon_session_init(MonSession* s);
+
+/* Gives session s its terminal number and the terminal's scratch file name with it. */
+void mon_session_set_terminal(MonSession* s, uint16_t terminal_no);
+
+/* The log-out of the session being served, as far as the scratch file goes: the terminal's
+ * scratch file is closed, and when a program of this log-in wrote it, every byte of it is set
+ * to 0 with its length kept (mon_file_table.c, mon_scratch_logout). The shells call it when the
+ * session ends (the shell's exit; nd500x's LOGOUT). */
+void mon_session_logout(void);
 
 /* Makes s the session being served (NULL: the console session) and returns the one served
  * before. mon_dispatch and mon_nd100_dispatch call it around every call with ctx->session. */

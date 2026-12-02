@@ -74,7 +74,7 @@ void mon_init(void) {
 
     /* Open default scratch file if enabled */
     if (mon_config_get_auto_scratch_64()) {
-        int file_num = mon_open_scratch_file("(SCRATCH)SCRATCH64", "DATA");
+        int file_num = mon_open_terminal_scratch_file();  /* the terminal's, kept (100B) */
         if (file_num < 0) {
             mon_log(MON_LOG_WARN, "Failed to open default scratch file 64");
         }
