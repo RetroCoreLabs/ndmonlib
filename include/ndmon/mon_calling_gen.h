@@ -1662,6 +1662,35 @@ static inline MonResult mon_nd100_65B(MonContext *ctx, MonNd100 *c)
     mon_return_nd100_65B(ctx, c, &a, r);
     return r;
 }
+static inline int mon_fetch_nd500_65B(MonContext *ctx, MonArgs_65B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 1u) {
+        mon_log(MON_LOG_WARN, "MON 65B: missing parameters (need 1, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->ErrNumber = ctx->read_word(ctx->cpu, ctx->arg_addresses[0]);
+    return 0;
+}
+static inline void mon_return_nd500_65B(MonContext *ctx, const MonArgs_65B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_65B(MonContext *ctx)
+{
+    MonArgs_65B a;
+    a.ErrNumber = 0;
+    const int e = mon_fetch_nd500_65B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_65B_ErrorMessage(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_65B(ctx, &a, r);
+    return r;
+}
 
 /* ---- MON 66B InBufferSpace (metadata/calls/66B_InBufferSpace.yaml) -------------------------------------------- */
 typedef struct MonArgs_66B {

@@ -22,6 +22,7 @@
 #include "mon_path.h"
 #include "mon_file_table.h"
 #include "mon_terminal_state.h"
+#include "ndmon/mon_error_text.h"
 #include "mon_calling.h"
 #include "mon_calling_gen.h"
 #include "ndmon/mon_clock.h"
@@ -2246,6 +2247,43 @@ static void test_nd100_50B(void) {
             check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
                   "ND-100 321B T 5 (another user): not measured, stops by name");
             mon_ue_data_put(ue0);
+            /* Function 7, the last error: nd-lang probes MONTA, MONTB and MONTC on lane 2.
+             * first 0: 64B with the code just before; 1: program start only, 2: 0B between,
+             * 3: 65B between, 4: a user break between. Each area word starts as 7777B. */
+            {
+                static const struct { uint16_t code; int how; uint16_t w0, w1; int n; const char* what; } f7[] = {
+                    {0, 0, 0, 0, 2, "nothing (MONTA 1)"}, {046, 1, 046, 3, 3, "64B 46B (MONTA 4)"},
+                    {01046, 1, 01046, 2, 3, "64B 1046B (MONTB 3)"}, {056, 2, 0, 0, 2, "64B 56B, 0B (MONTB, MONTD 1)"},
+                    {046, 3, 046, 3, 3, "65B 46B, the next program (MONTC, MONTD 1)"},
+                    {0, 4, 0, 5, 2, "a user break, the next program"}, {0, 0, 0, 0, 2, "read again: cleared"},
+                };
+                mon_terminal_state_init();
+                for (size_t q = 0; q < sizeof f7 / sizeof f7[0]; q++) {
+                    MonContext e; memset(&e, 0, sizeof e); MonNd100 z; memset(&z, 0, sizeof z);
+                    mon_program_load(MON_CPU_ND100, "F7", 0);
+                    if (f7[q].code) mon_print_error_text(f7[q].code);
+                    if (f7[q].how == 2) { z.skip = -1; e.mon_number = 0; mon_nd100_dispatch(&e, &z); }
+                    if (f7[q].how == 3) { z.skip = -1; z.a = f7[q].code; e.mon_number = 065; mon_nd100_dispatch(&e, &z); }
+                    if (f7[q].how == 4) mon_last_error_user_break();
+                    if (f7[q].how >= 2) mon_program_load(MON_CPU_ND100, "F7", 0);
+                    for (uint16_t k = 0; k < 010u; k++) m50_mem[03400 + k] = 07777;
+                    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                    c.a = 7; c.d = 027; c.t = (uint16_t)(q & 1u); c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+                    int o7 = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 7 && c.x == 03400
+                             && m50_mem[03400] == f7[q].w0 && m50_mem[03401] == f7[q].w1
+                             && m50_mem[03402] == (f7[q].n == 3 ? 0 : 07777) && m50_mem[03403] == 07777;
+                    char msg[120]; snprintf(msg, sizeof msg, "ND-100 321B function 7 after %s", f7[q].what);
+                    check(o7, msg);
+                    mon_last_error_program_exit();
+                }
+                mon_program_load(MON_CPU_ND100, "F7", 0);
+                mon_program_load(MON_CPU_ND100, "F7", 0);
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 7; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                      "ND-100 321B function 7 after a program that ended in a way not measured: stops by name");
+                mon_terminal_state_init();
+            }
         }
 
         /* 15B SETUP from an ND-100 program (nd-lang probe MONQL on lane 2; T 154B, X 164B):
@@ -2525,6 +2563,43 @@ static void test_nd100_50B(void) {
                 check(r == MON_SUCCESS && ctx.program_ended && ctx.halt_requested && strcmp(out_text, g[k].out) == 0,
                       g[k].what);
             }
+        }
+
+        /* 65B from an ND-500 program (nd-lang probes G65A to G65F on lane 2) */
+        {
+            static const struct { uint32_t no; const char *out; const char *what; } g[] = {
+                {056, "\r\nNO SUCH FILE NAME\r\n", "ND-500 65B 56B: the text, then the program ends (G65A)"},
+                {0, "\r\n\r\n", "ND-500 65B 0: an empty text, then the program ends (G65B)"},
+                {0177777, "\r\n\r\n", "ND-500 65B 177777B: an empty text, then the program ends (G65C)"},
+                {1, "\r\n\"      1\" ERROR CODE OUTSIDE RANGE\r\n", "ND-500 65B 1: the number and the words (G65D)"},
+                {07644, "\r\nND-500(0) trap:       Protect violation\r\n", "ND-500 65B 7644B: the trap's text (G65E)"},
+            };
+            MonContext x;
+            for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
+                init_ctx(&x);
+                mock_write_word(NULL, 0x300, g[k].no);
+                x.arg_count = 1; x.arg_addresses[0] = 0x300; x.mon_number = 065;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                const MonResult r = mon_dispatch(&x);
+                mon_file_table_set_console(NULL);
+                check(r == MON_SUCCESS && x.program_ended && x.halt_requested && strcmp(out_text, g[k].out) == 0,
+                      g[k].what);
+            }
+            init_ctx(&x);
+            mock_write_word(NULL, 0x300, 0xFFFFFFFFu);
+            x.arg_count = 1; x.arg_addresses[0] = 0x300; x.mon_number = 065;
+            out_len = 0; out_text[0] = '\0';
+            mon_file_table_set_console(&capture_console);
+            const MonResult r1 = mon_dispatch(&x);
+            mon_file_table_set_console(NULL);
+            check(r1 == MON_ERROR && x.error_flag && x.error_code == 0174 && !x.halt_requested && out_text[0] == '\0',
+                  "ND-500 65B -1: 174B, nothing printed, the program goes on (G65F)");
+            init_ctx(&x);
+            mock_write_word(NULL, 0x300, 0400);
+            x.arg_count = 1; x.arg_addresses[0] = 0x300; x.mon_number = 065;
+            check(mon_dispatch(&x) == MON_ERROR && x.halt_requested && !x.program_ended,
+                  "ND-500 65B 400B: not measured, stops by name");
         }
 
         /* 32B from an ND-100 program (nd-lang probe MONQM on lane 2): X the text, A D T loaded
@@ -3336,8 +3411,21 @@ static void test_334B_as_sintran(void) {
           "334B 400B: ERROR CODE OUTSIDE RANGE' (G33A)");
     check(call_334B(&ctx, 0177777) == MON_SUCCESS && got_334B("ERROR CODE OUTSIDE RANGE"),
           "334B 177777B: ERROR CODE OUTSIDE RANGE' (G33A)");
-    check(call_334B(&ctx, 01000) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',
-          "334B 1000B: not a measured table, stops by name, nothing written");
+    static const struct { uint32_t no; const char* text; } nd500[] = {
+        {0401, "ERROR CODE OUTSIDE RANGE"}, {04000, "ERROR CODE OUTSIDE RANGE"}, {010000, "ERROR CODE OUTSIDE RANGE"},
+        {01000, "ND-500(0) error:  ND-500(0) open file table is full"},
+        {01001, "ND-500(0) error:  File is neither contiguous nor magnetic tape"},
+        {07643, "ND-500(0) trap:   Instruction sequence error"},
+        {07644, "ND-500(0) trap:   Protect violation"},
+        {07645, "ND-500(0) trap:   Trap handler missing"},
+    };
+    for (size_t k = 0; k < sizeof nd500 / sizeof nd500[0]; k++) {
+        char what[96];
+        snprintf(what, sizeof what, "334B %oB: %s' (G33D, G33E)", (unsigned)nd500[k].no, nd500[k].text);
+        check(call_334B(&ctx, nd500[k].no) == MON_SUCCESS && !ctx.error_flag && got_334B(nd500[k].text), what);
+    }
+    check(call_334B(&ctx, 01002) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',
+          "334B 1002B: not measured, stops by name, nothing written");
 }
 
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from

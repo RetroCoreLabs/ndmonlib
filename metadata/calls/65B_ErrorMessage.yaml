@@ -99,8 +99,17 @@ calling:
       form: no_return
       source: {doc: measured, example: mac, note: 'MONQR, MONQS, MONQT: the program ended after the text; the manual: "The program terminates."'}
   nd500:
-    available: false
-    note: 'Not measured from an ND-500 program; the ND-500 entry stays the stub.'
+    measured:
+      - what: 'ErrNumber 56B: CR LF, NO SUCH FILE NAME, CR LF, and the program ended. 0 and 177777B: CR LF, CR LF. 1: "      1" ERROR CODE OUTSIDE RANGE between the CR LFs. 7644B: ND-500(0) trap:, seven spaces, Protect violation. In each case SINTRAN then printed the report "ERROR   * 15B:35B * ... SINTRAN III Runtime System / File-system error / <text>" on the console. -1: nothing printed, back at the error return with 174B, the program goes on.'
+        evidence: 'nd-lang tools/image/nd500-probes/G65A, G65B, G65C, G65D, G65E, G65F.PLNC, SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane 2), 2026-12-02 (nd-lang docs/measurements/sintranx-stops-2026-12-02.md)'
+    available: true
+    min_args: 1
+    params:
+      - {name: ErrNumber, index: 0, pass: address, kind: int32}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 171, example: assembly_500, note: 'CALLG ErrorMessage, 1, ErrNumber; IF K GO Error (taken for -1, probe G65F)'}
+    note: 'Other numbers above 377B were not measured and stop by name; for 2 to 377B other than 56B the text is the one of the ND-100 measurement of 64B (inference: one SINTRAN routine for both CPUs).'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-12-01'
@@ -108,3 +117,8 @@ changes:
     old: (none; an ND-100 program stopped by name)
     new: 'ND-100: A the error number; CR LF, the text, CR LF as 64B prints it, then the program ends. The console report SINTRAN prints after it is not written by ndmonlib.'
     why: 'PLANC-100-C calls 65B (A 56B after 50B could not open PLANC-100:PROG); measured with nd-lang probes MONQR, MONQS, MONQT on lane 2'
+  - date: '2026-12-02'
+    field: calling
+    old: 'nd500 available false (an ND-500 program stopped by name)'
+    new: 'the ND-500 form and the answers of probes G65A to G65F; from either CPU a number above 377B that is neither 177777B nor 7644B stops by name'
+    why: 'BM-FILERE-B02 stopped at 65B in the nd500x shell'

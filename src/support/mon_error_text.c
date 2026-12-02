@@ -295,7 +295,11 @@ bool mon_error_text_own(uint32_t code) {
 
 void mon_print_error_text(uint32_t code) {
     char text[MON_ERROR_TEXT_MAX];
-    mon_error_text(code, text, sizeof text);
+    mon_last_error_set(code);   /* RERNU, for 321B function 7 (MONTA to MONTC) */
+    mon_print_error_line(mon_error_text(code, text, sizeof text));
+}
+
+void mon_print_error_line(const char* text) {
     /* CR LF, the text, CR LF on the own terminal, as 64B printed it (MONPB, MONPC) and as the
      * commands print a refusal (mon_command.c) */
     mon_terminal_put_byte(1u, '\r');

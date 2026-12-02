@@ -79,13 +79,13 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `321B` | UEAdministrator (UEADM) | Validated | 100 | `mon_321B_UEAdministrator` | registered VALIDATED but the source says 'NOT YET' - check whether the call is complete |
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
-| `334B` | GetErrorMessage (GETXM) | Validated | 31 | `mon_334B_GetErrorMessage` |  |
+| `334B` | GetErrorMessage (GETXM) | Validated | 43 | `mon_334B_GetErrorMessage` |  |
 | `400B` | ErrorReturn (MACROE) | Validated | 14 | `mon_400B_ErrorReturn` |  |
 | `412B` | FileAsSegment (FSCNT) | Validated | 78 | `mon_412B_FileAsSegment` |  |
 | `413B` | FileNotAsSegment (FSCDNT) | Validated | 68 | `mon_413B_FileNotAsSegment` |  |
 | `416B` | SaveND500Segment (WSEGN) | Validated | 30 | `mon_416B_SaveND500Segment` |  |
 | `422B` | GetScratchSegment (GSWSP) | Validated | 35 | `mon_422B_GetScratchSegment` |  |
-| `503B` | InputString (DVINST) | Validated | 278 | `mon_503B_InputString` |  |
+| `503B` | InputString (DVINST) | Validated | 300 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 116 | `mon_504B_OutputString` |  |
 
 ## In progress - 35
@@ -104,7 +104,7 @@ Table columns:
 | `35B` | OutNumber (IOUT) | In progress | 72 | `mon_35B_OutNumber` |  |
 | `36B` | NoWaitSwitch (NOWT) | In progress | 28 | `mon_36B_NoWaitSwitch` |  |
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
-| `65B` | ErrorMessage (QERMS) | In progress | 17 | `mon_65B_ErrorMessage` |  |
+| `65B` | ErrorMessage (QERMS) | In progress | 30 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 30 | `mon_66B_InBufferSpace` |  |
 | `71B` | DisableEscape (DESCF) | In progress | 21 | `mon_71B_DisableEscape` |  |
 | `72B` | EnableEscape (EESCF) | In progress | 21 | `mon_72B_EnableEscape` |  |
@@ -126,7 +126,7 @@ Table columns:
 | `336B` | Terminal (IOMTY) | In progress | 111 | `mon_336B_Terminal` |  |
 | `405B` | SwitchUserBreak (USTRK) | In progress | 14 | `mon_405B_SwitchUserBreak` |  |
 | `421B` | GetActiveSegment (GASGM) | In progress | 135 | `mon_421B_GetActiveSegment` |  |
-| `511B` | DeviceInputOutput (DVIO) | In progress | 52 | `mon_511B_DVIO` |  |
+| `511B` | DeviceInputOutput (DVIO) | In progress | 56 | `mon_511B_DVIO` |  |
 
 ## Stub - 153
 

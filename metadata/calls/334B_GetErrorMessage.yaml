@@ -135,12 +135,17 @@ emulation:
     - {error_no: '1, 6, 10B, 11B, 13B to 20B and the other numbers 64B prints with the number before ERROR CODE OUTSIDE RANGE', sintran: 'normal return; ERROR CODE OUTSIDE RANGE without the number, then an apostrophe'}
     - {error_no: '0, 400B, 177777B', sintran: 'normal return; ERROR CODE OUTSIDE RANGE, then an apostrophe'}
     - {error_no: '1000B', sintran: 'normal return; ND-500(0) error:  ND-500(0) open file table is full, then an apostrophe'}
+    - {error_no: '1001B', sintran: 'normal return; ND-500(0) error:  File is neither contiguous nor magnetic tape, then an apostrophe (probes G33D, G33E)'}
+    - {error_no: '7643B', sintran: 'normal return; ND-500(0) trap:   Instruction sequence error, then an apostrophe (G33D, G33E)'}
+    - {error_no: '7644B', sintran: 'normal return; ND-500(0) trap:   Protect violation, then an apostrophe (G33D, G33E)'}
+    - {error_no: '7645B', sintran: 'normal return; ND-500(0) trap:   Trap handler missing, then an apostrophe (G33D, G33E)'}
+    - {error_no: '401B, 4000B, 10000B', sintran: 'normal return; ERROR CODE OUTSIDE RANGE, then an apostrophe (G33D)'}
   parameter_notes:
     - name: Buffer
       note: 'SINTRAN III wrote bytes 0 to 63 and left bytes 64 to 127 as they were, for every number. After the apostrophe the 64 bytes held parts of earlier messages (its own message buffer, not cleared). ndmonlib writes the text and the apostrophe only (ndmonlib docs/BUGS.md M30).'
       verified: true
   not_measured:
-    - 'numbers above 400B other than 177777B (1000B gave one ND-500 text; one text is not a table), and the ND-100 form: ndmonlib stops by name'
+    - 'numbers above 400B other than the ones listed, and the ND-100 form: ndmonlib stops by name'
   observed_calls:
     - caller: 'LED-B03 and LED-NEW under nd500x --monitor (nd-lang, 2026-12-01): 334B with 56B after the file is read, on the way to WRITE-FILE'
 changes:
@@ -149,3 +154,8 @@ changes:
     old: 'none (the handler was a stub that returned error -1)'
     new: 'the ND-500 form and the answers of probes G334 and G33A'
     why: 'LED-B03 and LED-NEW stopped at 334B in nd500x --monitor'
+  - date: '2026-12-02'
+    field: emulation
+    old: 'numbers above 400B other than 177777B stopped by name'
+    new: '401B, 1000B, 1001B, 4000B, 7643B, 7644B, 7645B and 10000B as probes G33D and G33E (lane 2) gave them'
+    why: 'LED-NEW asks for 7644B after a protect violation in the nd500x shell'

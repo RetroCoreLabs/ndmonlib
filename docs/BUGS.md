@@ -854,6 +854,17 @@ measured and stop by name (MON_COMMAND_NOT_SUPPORTED with the reason), never a g
   seen below 8), ENTER (ENTER and ENTER LANE2 printed only an empty line; what they do was not
   found), LOGOUT (the shells have their own).
 
+## M47 - 65B ErrorMessage and 334B GetErrorMessage for numbers above 377B: a few numbers only (open)
+
+Built 2026-12-02 from lane 2 (nd-lang probes G65A to G65F, G33D, G33E, nd-lang
+docs/measurements/sintranx-stops-2026-12-02.md): 65B for 0, 1, 56B, 177777B, 7644B and -1 from an
+ND-500 program; 334B for 401B, 1000B, 1001B, 4000B, 7643B, 7644B, 7645B, 10000B. Every other number
+above 377B (65B) or 400B (334B) stops by name. 7600B + the trap number is the ND-500 trap table;
+the other trap texts were not asked for. 65B prints seven spaces after "trap:" and 334B gives three:
+why is not known. The report "ERROR * 15B:35B ..." that SINTRAN prints on the console after 65B is
+not written by ndmonlib. From an ND-100 program 65B was measured for 56B, 0 and 177777B; 7644B from
+one is an inference (one SINTRAN routine).
+
 ## M45 - 323B SegmentOverlay from an ND-100 program: only SegmentNo 0 is built (open)
 
 What SINTRAN III does (SPLRE 071066B, NDInsight `SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL`; measured

@@ -41,18 +41,30 @@ MonResult mon_334B_GetErrorMessage(MonContext* ctx) {
  *   - a number 64B prints as "<number>" ERROR CODE OUTSIDE RANGE (1, 6, 10B, 11B, 13B to 20B,
  *     200B ...), and 0, 400B and 177777B: ERROR CODE OUTSIDE RANGE, without the number, then
  *     an apostrophe;
- *   - 1000B gave an ND-500 text ("ND-500(0) error:  ND-500(0) open file table is full"): numbers
- *     above 400B other than 177777B were not measured past that one and stop by name.
+ *   - 401B, 4000B and 10000B: ERROR CODE OUTSIDE RANGE too; 1000B, 1001B, 7643B, 7644B and 7645B:
+ *     the ND-500 texts of nd500_texts below (probes G33D and G33E, 2026-12-02; G33E printed the
+ *     bytes). Other numbers above 400B were not measured and stop by name.
  *
  * SINTRAN wrote the first 64 bytes of the buffer and left the last 64. After the apostrophe its
  * 64 bytes hold what its own message buffer kept from earlier messages; ndmonlib writes the text
  * and the apostrophe only (ndmonlib docs/BUGS.md M30). */
+static const struct { uint32_t code; const char* text; } nd500_texts[] = {
+    {01000, "ND-500(0) error:  ND-500(0) open file table is full"},
+    {01001, "ND-500(0) error:  File is neither contiguous nor magnetic tape"},
+    {07643, "ND-500(0) trap:   Instruction sequence error"},
+    {07644, "ND-500(0) trap:   Protect violation"},
+    {07645, "ND-500(0) trap:   Trap handler missing"},
+};
+
 MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
     char text[MON_ERROR_TEXT_MAX];
     const uint32_t code = a->ErrorNo;
 
     mon_log(MON_LOG_INFO, "MON 334B: IN: ErrorNo=%oB", (unsigned int)code);
-    if (code > 0400u && code != 0177777u) {
+    const char* nd500_text = NULL;
+    for (size_t k = 0; k < sizeof nd500_texts / sizeof nd500_texts[0]; k++)
+        if (nd500_texts[k].code == code) nd500_text = nd500_texts[k].text;
+    if (code > 0401u && code != 0177777u && code != 04000u && code != 010000u && !nd500_text) {
         char reason[128];
         snprintf(reason, sizeof reason,
                  "GetErrorMessage (334B) for error number %oB was not measured on SINTRAN III", (unsigned)code);
@@ -61,7 +73,9 @@ MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
     }
     /* a number with no text of its own gets the words alone (64B prints the number before them) */
     const char* out = "ERROR CODE OUTSIDE RANGE";
-    if (mon_error_text_own(code)) {
+    if (nd500_text) {
+        out = nd500_text;
+    } else if (mon_error_text_own(code)) {
         out = mon_error_text(code, text, sizeof text);
     }
     size_t n = strlen(out);

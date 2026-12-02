@@ -22,4 +22,7 @@ bool mon_error_text_own(uint32_t code);
 /* Prints CR LF, the text, CR LF on the console, as 64B WarningMessage does. */
 void mon_print_error_text(uint32_t code);
 
+/* Prints CR LF, text, CR LF on the console. */
+void mon_print_error_line(const char* text);
+
 #endif /* MON_ERROR_TEXT_H */
