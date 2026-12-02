@@ -33,7 +33,8 @@ static void tin_push(uint8_t byte, bool brk) {
  * bit nd100x's terminal card sets) is not shown (mon_terminal_put_byte). Returns true when
  * the byte was stored. */
 static bool tin_step_in(uint8_t byte) {
-    byte = mon_terminal_in_byte(mon_session(), byte);
+    const ConsoleIO* c = mon_file_table_get_console();
+    if (!c || !c->converts_when_typed) byte = mon_terminal_in_byte(mon_session(), byte);
     const MonTermChar tc = mon_terminal_take_own_char(TIN_DEVICE, byte);
     if (tc.drop) {
         mon_terminal_put_byte(TIN_DEVICE, 7);

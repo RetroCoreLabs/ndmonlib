@@ -19,38 +19,16 @@
 
 #include "mon.h"
 #include "mon_log.h"
-#include "mon_clock.h"
-#include <stdio.h>
+#include "mon_errors.h"
 
+/* SINTRAN III VSX/500 L refused 142B from an ND-500 program of a user, at the console and at
+ * terminal 47B, logged in as LANE2 and as SYSTEM: 1013B "Illegal monitor call number", nothing
+ * printed, the program went on (nd-lang probe GTOW, lane 2). From an ND-100 program of a user it
+ * ended the program with "ILLEGAL MONITOR CALL 142" and logged it on the console (probe MONOU);
+ * the ND-100 entry has no calling form and stops by name. The manual names RT programs only;
+ * ndmonlib runs no RT programs, so every 142B it sees is a user's. */
 MonResult mon_142B_ToErrorDevice(MonContext* ctx) {
-    int32_t error_number;
-    int32_t suberror_number;
-    time_t now;
-    struct tm tm_storage;
-    struct tm* tm_info;
-
-    /* Read input parameters as 32-bit words (ND-500 INTEGER = W) */
-    error_number = (int32_t)mon_read_param_word(ctx, 0);
-    suberror_number = (int32_t)mon_read_param_word(ctx, 1);
-
-    /* Get current time for timestamp (pinned UTC instant in deterministic mode). */
-    now = mon_clock_now();
-    tm_info = mon_date_host_to_sintran(now, &tm_storage);
-
-    /* Output error message to stderr (error device/console)
-     * Format similar to SINTRAN: "HH.MM.SS ERROR nn, USER ERROR, SUBERROR m"
-     * Numbers in octal format per SINTRAN convention
-     */
-    fprintf(stderr, "%02d.%02d.%02d ERROR %oB, USER ERROR, SUBERROR %oB\n",
-            tm_info->tm_hour, tm_info->tm_min, tm_info->tm_sec,
-            (unsigned int)error_number, (unsigned int)suberror_number);
-
-    /* Log the call */
-    mon_log(MON_LOG_INFO, MON_ID_142B ": IN: ErrorNumber=%oB, SubErrorNumber=%oB",
-            (unsigned int)error_number, (unsigned int)suberror_number);
-
-    /* Set success - program continues */
-    mon_set_success(ctx);
-
-    return MON_SUCCESS;
+    mon_log(MON_LOG_INFO, MON_ID_142B ": from a user's program: 1013B, as on lane 2");
+    mon_set_error(ctx, MON_ERR_ND500_ILLEGAL_MON_CALL);   /* 1013B */
+    return MON_ERROR;
 }

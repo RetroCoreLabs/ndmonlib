@@ -140,8 +140,13 @@ MonResult mon_511B_DVIO(MonContext* ctx) {
      * probe GTNV, a direct call, which does not see the K flag: that it is the error return is read from W1; the other
      * file numbers: inference). The own number is the own terminal. */
     if (mon_is_other_terminal(device_no) && mon_device_holder(device_no, IO_FLAG_OUTPUT) == mon_session()) {
-        /* probe GTOT: the text came out there and the program then waited for input from it */
-        mon_request_halt(ctx, "DVIO (511B) of another terminal whose output part is reserved: the read is not measured");
+        /* Measured (nd-lang probes GTOT, GTOV, lane 2): the text came out there, the program waited
+         * for input from that terminal; XY CR typed there was echoed XY and came back as 3 bytes
+         * as typed (D8 59 8D), the rest of the buffer as it was, W1 0. A second 511B after 123B had
+         * released the input part wrote nothing and never returned. ndmonlib has no way to read a
+         * byte typed at another terminal (no host hook), so this stops by name (BUGS.md M55). */
+        mon_request_halt(ctx, "DVIO (511B) of another terminal whose output part is reserved: ndmonlib "
+                              "cannot read the input of another terminal");
         return MON_ERROR;
     }
     if (mon_is_other_terminal(device_no) || (device_no != 0u && mon_is_no_device(device_no)) ||

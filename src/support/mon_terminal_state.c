@@ -523,7 +523,9 @@ bool mon_terminal_peek_break(MonTermFlags* flags, uint32_t device_no, uint8_t ch
 
 MonTermChar mon_terminal_peek_char(MonTermFlags* flags, uint32_t device_no, uint8_t ch) {
     TerminalState* state = (device_no < MAX_TERMINAL_DEVICES) ? &mon_session()->terminals[device_no] : NULL;
-    if (device_no == 1u) ch = mon_terminal_in_byte(mon_session(), ch);   /* capitals come before TECHO and TBREAK */
+    /* capitals come before TECHO and TBREAK; a console that converts when typed has done it */
+    if (device_no == 1u && !(mon_session()->console && mon_session()->console->converts_when_typed))
+        ch = mon_terminal_in_byte(mon_session(), ch);
     /* Before any SetBreak every character breaks (mon_is_break_char, probe MC26). */
     const int32_t bs = (state && state->initialized) ? state->break_strategy : BREAK_STRAT_ALL;
     const int32_t es = (state && state->initialized) ? state->echo_strategy : ECHO_STRAT_ALL;

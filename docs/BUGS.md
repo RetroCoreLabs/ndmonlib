@@ -82,11 +82,20 @@ user is refused whoever asks; 122B of 2 away from the console is -1 (here it was
 `MonSessionHooks.terminal_output`; without one the call stops by name. 52B sets any terminal's mode, kept over log-in and log-out;
 its capital letters are in force (`mon_terminal_in_byte`; the host's own prompt must call it). Before: 2 went to the own terminal, a reserved
 terminal stopped 2B and was refused by the others, 52B of another terminal was kept where no read saw it.
-Not measured or not as SINTRAN III: 511B of a reserved terminal (there the text came out and the program waited for input from it: stops by
-name) and of 2 away from the console; a receiver in 8-bit mode (inference: bit 7 as its own programs send it); 1040B with no terminal
-connected (2B and 162B returned, 504B had not after 5 minutes; here they return); the disconnect character is not kept out of the capitals;
-bytes waiting in the console are converted when a read takes them, not when typed; 32B and 142B away from the console; a session on the list that
-nobody is logged in at counts as a user's here (there a terminal after LOGOUT is free); mode bits 1 to 3 change nothing.
+Measured 2026-12-03 and built (nd-lang probes GTOU, GTOV, GTOW, GTOX, GTOY, MONOU): a terminal on the list with nobody logged in
+(connected, before ESC, after LOGOUT) is free: 122B 0, 140B nobody; at ENTER and at PASSWORD it is not (122B -1, 2B 5), here `logging_in`.
+Capital letters are made when the byte is typed: typed before 52B set the mode, read as typed; typed while it was set, capitals after it was
+cleared. The queued and the stdio console convert when the byte comes in (`ConsoleIO.converts_when_typed`); a host console without the flag is
+converted when ndmonlib takes the byte (nd100x converts at its terminal card, nd500x at its telnet prompt). 142B from a user's ND-500 program:
+1013B, nothing printed, at the console and at 47B, by LANE2 and by SYSTEM; from an ND-100 one the program ends "ILLEGAL MONITOR CALL"
+(no ND-100 form here: stops by name). 32B at 47B prints at the own terminal, as here.
+Not measured or not as SINTRAN III: 511B of a reserved terminal stops by name: there the text came out, the program waited, XY CR typed there
+was echoed and came back as 3 bytes as typed with W1 0; ndmonlib has no way to read another terminal's keys. A second 511B after 123B of the
+input part never returned. 511B of 2 away from the console; a receiver in 8-bit mode (inference: bit 7 as its own programs send it); 1040B with
+no terminal connected: 122B 0, then 2B twelve times returned normally, 123B normal (GTOY), 162B returned, 504B had not after 5 minutes (here it
+returns: what a program sees there is a wait that never ends; open); the disconnect character is not kept out of the capitals; mode bits 1 to 3
+change nothing; 140B of a terminal at ENTER named 23413B there (here: nobody, not built); 52B and 122B from an ND-100 program have no ND-100
+calling form in their YAMLs (the manual's MAC example: LDA (PAR, MON 52; not measured from an ND-100 program).
 Not on the list: 1560B (880), a Telefix background terminal:
 @TERMINAL-STATUS 880 prints its heading and no line, as of a terminal nobody uses.
 The YAMLs of 1B, 2B, 13B, 16B, 17B, 21B, 22B, 24B, 30B, 36B, 41B, 45B, 52B, 66B, 122B, 123B, 140B, 143B, 162B, 263B, 307B, 310B, 313B, 330B, 503B, 504B and 511B do not say this yet:

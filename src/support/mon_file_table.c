@@ -403,7 +403,10 @@ static void release_session_reservations(void) {
  * GTNS, output part). 1 is the console's number here, not the own terminal. */
 static MonSession* terminal_user(uint32_t device_no) {
     for (MonSession* o = mon_system()->sessions; o; o = o->next) {
-        if (o->terminal_no == device_no) return o;
+        /* A terminal connected with nobody logged in is free: at 60B before ESC and after
+         * LOGOUT 122B gave 0 and 140B named nobody; at ENTER, at PASSWORD and logged in 122B
+         * gave -1 and 2B 5 (nd-lang probe GTOU, lane 2). */
+        if (o->terminal_no == device_no && (o->logged_in || o->logging_in)) return o;
     }
     return NULL;
 }
@@ -2588,6 +2591,7 @@ static ConsoleIO g_queued_console_io = {
     .peek_waiting = queued_console_peek_waiting,
     .is_typed = queued_console_is_typed,
     .line_gone = queued_console_line_gone,
+    .converts_when_typed = true,
     .context = NULL
 };
 
@@ -2689,7 +2693,9 @@ void mon_queue_console_input(const char* input) {
 
     /* Queue each character */
     while (*input && g_queued_console.input_count < QUEUED_CONSOLE_MAX) {
-        g_queued_console.input_buffer[g_queued_console.input_write_pos] = *input++;
+        /* queued is typed: a capital letter now (ConsoleIO.converts_when_typed) */
+        g_queued_console.input_buffer[g_queued_console.input_write_pos] =
+            (char)mon_terminal_in_byte(mon_session(), (uint8_t)*input++);
         g_queued_console.input_write_pos = (g_queued_console.input_write_pos + 1) % QUEUED_CONSOLE_MAX;
         g_queued_console.input_count++;
     }
@@ -3010,7 +3016,8 @@ static int stdio_read_ahead_one(void) {
     unsigned char ch;
     if (tty_read(TTY_IN_FD, &ch, 1) != 1) { mon_session()->stdio_eof = true; return 0; }
     if (ch == '\n') ch = '\r';   /* the translation read_char applies */
-    stdio_ahead_push(ch);
+    /* taken from the operating system: the nearest ndmonlib comes to when it was typed */
+    stdio_ahead_push(mon_terminal_in_byte(mon_session(), ch));
     return 1;
 }
 
@@ -3094,7 +3101,7 @@ static int stdio_read_char(void* ctx) {
         if (ch == '\n') {
             ch = '\r';
         }
-        return ch;
+        return mon_terminal_in_byte(mon_session(), ch);   /* converts_when_typed */
     }
     mon_session()->stdio_eof = true;
     return EOF;
@@ -3164,6 +3171,7 @@ static ConsoleIO g_stdio_console = {
     .peek_waiting = stdio_peek_waiting,
     .wait_for_new_input = stdio_wait_for_new_input,
     .is_typed = stdio_is_typed,
+    .converts_when_typed = true,
     .context = NULL
 };
 

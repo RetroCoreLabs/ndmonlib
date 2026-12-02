@@ -5840,6 +5840,8 @@ static void test_output_to_other_terminals(void) {
     s39.console = &mt_io;
     s48.console = &mt_io;
     check(mon_session_add(&s39, 39) == 39 && mon_session_add(&s48, 48) == 48, "terminals 47B and 60B");
+    s39.logged_in = true;   /* a user at each (GTOT: LANE2 at both) */
+    s48.logged_in = true;
     (void)mon_session_serve(&s39);
 
     mon_set_terminal_output(NULL, NULL);
@@ -5907,7 +5909,9 @@ static void test_output_to_other_terminals(void) {
         check(mine ? mt_ok(&ctx, r) && ot_got(061, "*") : mt_err(&ctx, r, 5) && ot_got(0, ""), "2B of 61B");
         for (size_t i = 0; i < 4; i++) {
             r = mt_text(&ctx, text_calls[i], 061);
-            check(mine ? mt_ok(&ctx, r) && ot_got(061, "TNTNTNTN")
+            /* 504B: nobody is connected at 61B, and on lane 2 504B to such a terminal never returned (GTOY) */
+            check(mine && i == 1u ? ctx.halt_requested && ot_got(0, "")
+                  : mine ? mt_ok(&ctx, r) && ot_got(061, "TNTNTNTN")
                        : mt_err(&ctx, r, i < 2 ? 01003 : 5) && ot_got(0, ""), "162B, 504B, 22B, 24B of 61B");
         }
         (void)mt_100(&ctx, &c, 2, 061, '*');
@@ -5940,6 +5944,20 @@ static void test_output_to_other_terminals(void) {
     check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 0xFFFFFFFFu, "122B of a terminal with a user: -1");
     r = mt_call(&ctx, 2, 2, 060, '*');
     check(mt_err(&ctx, r, 5) && ot_got(0, ""), "2B of a terminal with a user: 5");
+    /* GTOU: a terminal connected with nobody logged in is free; at ENTER it is not */
+    s48.logged_in = false;
+    r = mt_call(&ctx, 0122, 4, 060, 1);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 0u, "122B of a terminal on the list with nobody logged in: 0");
+    r = mt_call(&ctx, 2, 2, 060, '*');
+    check(mt_ok(&ctx, r) && ot_got(060, "*"), "2B there after it: the byte goes out there");
+    (void)mt_call(&ctx, 0123, 2, 060, 1);
+    s48.logging_in = true;
+    r = mt_call(&ctx, 0122, 4, 060, 1);
+    check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 0xFFFFFFFFu, "122B of a terminal at ENTER: -1");
+    s48.logging_in = false;
+    s48.logged_in = true;
+    r = mt_call(&ctx, 0142, 2, 55, 3);
+    check(mt_err(&ctx, r, 01013) && ot_got(0, ""), "142B from a user's ND-500 program: 1013B, nothing printed (GTOW)");
 
     /* 52B of another terminal: its mode, and the capital letters there */
     r = mt_call(&ctx, 052, 2, 060, 1);
@@ -5972,6 +5990,27 @@ static void test_output_to_other_terminals(void) {
     check(mt_ok(&ctx, r) && (mock_read_word(NULL, 0x308) & 0177u) == 'A' && out_len == 1u && out_text[0] == 'A', "1B there gives A and echoes it");
     r = mt_call(&ctx, 052, 2, 1, 0);
     check(mt_ok(&ctx, r) && mt_call(&ctx, 1, 2, 1, 0) == MON_SUCCESS && (mock_read_word(NULL, 0x308) & 0177u) == 'b', "52B mode 0: b as typed");
+    /* GTOX: a console that converts when typed (the queued one): bytes typed before 52B set the
+     * mode are read as typed, bytes typed while it was set come as capitals after it is cleared */
+    mon_clear_console_queue();
+    mon_queue_console_input("ab");
+    (void)mt_call(&ctx, 052, 2, 1, 1);
+    s48.terminals[1].break_strategy = BREAK_STRAT_USER;
+    bit_table_clear(&s48.terminals[1].user_break_table);
+    bit_table_set_bit(&s48.terminals[1].user_break_table, 'A');
+    flags = mon_terminal_flags_get(1u);
+    check(!mon_terminal_peek_break(&flags, 1u, 'a'), "the look-ahead takes the byte as it was typed, before 52B mode 1");
+    (void)mon_set_break_strategy(1u, 0, NULL, 0u);
+    r = mt_call(&ctx, 1, 2, 1, 0);
+    check(mt_ok(&ctx, r) && (mock_read_word(NULL, 0x308) & 0177u) == 'a' && mt_call(&ctx, 1, 2, 1, 0) == MON_SUCCESS &&
+          (mock_read_word(NULL, 0x308) & 0177u) == 'b', "typed before 52B mode 1: a b");
+    mon_queue_console_input("ab");
+    (void)mt_call(&ctx, 052, 2, 1, 0);
+    r = mt_call(&ctx, 1, 2, 1, 0);
+    check(mt_ok(&ctx, r) && (mock_read_word(NULL, 0x308) & 0177u) == 'A' && mt_call(&ctx, 1, 2, 1, 0) == MON_SUCCESS &&
+          (mock_read_word(NULL, 0x308) & 0177u) == 'B', "typed while mode 1, read after mode 0: A B");
+    mon_clear_console_queue();
+    s48.console = &ot_keyboard;
     (void)mon_session_serve(&s39);
     r = mt_call(&ctx, 052, 2, 061, 1);          check(mt_ok(&ctx, r), "52B of a terminal nobody is at");
     mon_session_init(&s49);
@@ -6007,6 +6046,8 @@ static void test_terminal_numbers_nd500(void) {
     s39.console = &mt_io;
     s48.console = &mt_abc_io;
     check(mon_session_add(&s39, 39) == 39 && mon_session_add(&s48, 48) == 48, "terminals 39 and 48");
+    s39.logged_in = true;
+    s48.logged_in = true;
     (void)mon_session_serve(&s48);
     (void)mon_set_break_strategy(1u, 1, NULL, 0u);   /* at @ a letter does not break */
     (void)mon_session_serve(&s39);

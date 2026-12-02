@@ -118,6 +118,21 @@ MonResult mon_dvouts_write(MonContext* ctx, uint32_t device_no,
         mon_request_halt(ctx, "DVIO (511B) of the error device away from the console was not measured");
         return MON_ERROR;
     }
+    /* 504B to a reserved terminal nobody is connected to (no session on the list): on SINTRAN III
+     * VSX/500 L it had not returned after 5 minutes at 1040B, where 2B and 162B returned (nd-lang
+     * probes GTOT, GTOY, lane 2). A program here would wait for ever: it stops by name (BUGS.md M55). */
+    if (ctx->mon_number == 0504u && mon_is_other_terminal(device_no) &&
+        mon_device_holder(device_no, IO_FLAG_OUTPUT) == mon_session()) {
+        bool connected = false;
+        for (const MonSession* o = mon_system()->sessions; o && !connected; o = o->next) {
+            connected = (uint32_t)o->terminal_no == device_no;
+        }
+        if (!connected) {
+            mon_request_halt(ctx, "OutputString (504B) to a terminal nobody is connected to: on SINTRAN III it "
+                                  "never returned");
+            return MON_ERROR;
+        }
+    }
     switch (mon_terminal_put_other(ctx, device_no, buffer, num_bytes)) {
     case MON_OUT_STOPPED: return MON_ERROR;
     case MON_OUT_DONE: return MON_SUCCESS;

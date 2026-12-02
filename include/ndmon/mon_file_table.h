@@ -629,6 +629,12 @@ typedef struct {
      * does on lane 2. A byte turned into a capital letter (52B bit 0) then has the capital's parity:
      * typed 341 342 143, read 101 102 303 (nd-lang probe GTCL). */
     bool even_parity;
+    /* True when the console turns a typed byte into a capital letter (52B bit 0,
+     * mon_terminal_in_byte) itself, when the byte is typed. SINTRAN III does it then: bytes
+     * typed before 52B set the mode were read as typed, bytes typed while it was set came
+     * as capitals after it was cleared (nd-lang probe GTOX, lane 2). When false the
+     * conversion is made when ndmonlib takes the byte from the console (BUGS.md M55). */
+    bool converts_when_typed;
 } ConsoleIO;
 
 /* Whether a terminal read that ends at a break character or after `want` bytes
