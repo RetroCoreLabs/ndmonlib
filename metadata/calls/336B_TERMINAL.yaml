@@ -254,3 +254,19 @@ emulation:
         function 12B, size 2, array word 1, and SINTRAN III answered 356B with K set, twice. ndmonlib
         answers 12B normally. Not followed up; the earlier lane-2 measurement (probe G503Z) saw the
         8-bit setting take effect from a PLANC program.
+  updates_2026_12_02:
+    - topic: Function 12B with the array [1, 0] on the console gives 356B; ndmonlib now does the same
+      status: verified
+      detail: >-
+        nd-lang probe G336P (PLANC-500, SINTRAN III VSX/500 L on nd100x with its ND-5000, lane 2,
+        docs/measurements/moncall-144b-write-2026-12-02.md): 336B function 12B, size 2, array 1 0
+        took the error return with 356B NOT 8 BITS CHARACTER LENGTH, as the ND Linker got it
+        (updates_2026_12_01). The bytes 301B and 317B written with 2B OutByte reached the terminal
+        as 101B and 117B before the call, after it, after [1, 1] and in the next program (G336Q),
+        read from nd100x's console trace (ND100X_INPUT_TRACE, step W). So the 8-bit setting did not
+        take effect; the earlier line that G503Z saw it take effect does not hold (G503Z's bytes
+        were the same with and without the call). ndmonlib (the commit after 445adf7) answers
+        [1, 0] on the console with 356B while TINFO 58BIT is clear (it always is there), and stops
+        by name for any other array; before, it set 8-bit mode, and every later program in the same
+        nd500x shell sent its bytes with bit 7 (COBOL-85-K01 CIO1 after LINKER-B01, nd-lang BUGS.md
+        P15). What [1, 1] answered was not printed.

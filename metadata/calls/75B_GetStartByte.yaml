@@ -107,7 +107,10 @@ calling:
       source: {doc: measured, note: 'MONPS: the skip return with the pointer, 132B at P+1 for a file not open'}
   nd500:
     available: false
-    note: 'The ND-500 entry is the hand-written mon_75B_GetStartByte: it stops by name (not measured).'
+    measured:
+      - what: "MONITOR_CALL(75B, fno, bp) from PLANC-500, bp an INTEGER4: 0 just after 50B; the byte after the last 144B function 1 write or function 0 read (6, 12, 4, 24; 2048 after 2048 bytes; 64 after a read of 64 from 0; 56 after 16 from 40); a closed file took the error return (its code was not printed)."
+        evidence: "nd-lang tools/image/nd500-probes/G144W.PLNC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-02 (nd-lang docs/measurements/moncall-144b-write-2026-12-02.md)"
+    note: 'The ND-500 entry is the hand-written mon_75B_GetStartByte: the pointer into the second argument; the file-number checks of the ND-100 form (for the ND-500 an inference).'
 compatibility:
   manual_box:     # the manual's compatibility box, exact words
     machines: ND-100 and ND-500
@@ -129,3 +132,10 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+# Every change to this file since 2026-12-02: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-02'
+    field: calling.nd500
+    old: 'note: The ND-500 entry ... stops by name (not measured).'
+    new: 'measured (probe G144W), and the note on what the ND-500 entry does'
+    why: 'Measured on lane 2 with probe G144W; ndmonlib 445adf7 gives the byte pointer to an ND-500 program.'

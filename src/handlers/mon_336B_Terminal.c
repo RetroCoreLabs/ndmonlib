@@ -107,19 +107,27 @@ static MonResult iomty_set_8bit(MonContext* ctx, uint32_t array_addr, uint32_t a
     uint32_t device_no  = iomty_read_word(ctx, array_addr);
     uint32_t bit_status = iomty_read_word(ctx, array_addr + 4);
 
-    /* 0 means SET 8-bit unmodified; 1 means reset to 7-bit with parity. Note the
-     * sense is inverted relative to the boolean we keep. */
-    bool eight_bit = (bit_status == 0);
-    mon_set_eight_bit_io(device_no, eight_bit);
-
-    mon_log(MON_LOG_DEBUG,
-            "MON 336B IOMTY: function 12B - device %o %s",
-            device_no,
-            eight_bit ? "set to 8-bit unmodified I/O (no parity on MSB)"
-                      : "reset to 7-bit I/O (parity on MSB)");
-
-    mon_set_success(ctx);
-    return MON_SUCCESS;
+    /* SINTRAN III VSX/500 L refused [1, 0] on the console of lane 2 with 356B NOT 8 BITS
+     * CHARACTER LENGTH and left the terminal as it was: 301B written with 2B came out as 101B
+     * before and after the call (nd-lang probe G336P, docs/measurements/
+     * moncall-144b-write-2026-12-02.md). That line has 7-bit characters (TINFO 58BIT clear,
+     * mon_terminal_state.h; nothing in ndmonlib sets it). Measured on device 1 with status 0
+     * only; the other cases stop by name. */
+    TerminalState* term = mon_terminal_state_get(device_no);
+    if (device_no != 1u || bit_status != 0u || term == NULL) {
+        mon_request_halt(ctx, "TerminalFunction (336B): function 12B other than [1, 0] on the "
+                              "console was not measured under SINTRAN III");
+        return MON_ERROR;
+    }
+    if ((term->tinfo & TERM_TINFO_8BIT) == 0u) {
+        mon_log(MON_LOG_DEBUG, "MON 336B IOMTY: function 12B on device %o: 7-bit line, 356B",
+                device_no);
+        mon_set_error(ctx, MON_ERR_NOT_8BIT_CHAR_LENGTH);  /* 356B, G336P */
+        return MON_ERROR;
+    }
+    mon_request_halt(ctx, "TerminalFunction (336B): function 12B on a line with 8-bit characters "
+                          "(TINFO 58BIT) was not measured under SINTRAN III");
+    return MON_ERROR;
 }
 
 /*

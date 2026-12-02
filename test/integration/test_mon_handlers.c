@@ -3927,6 +3927,26 @@ static MonResult call_gtypr_45B(MonContext* ctx, uint32_t unit) {
 static void test_gtypr_45B_as_sintran(void) {
     MonContext ctx;
     printf("== 45B GTYPR: the own terminal and a file that is not open ==\n");
+    /* A file opened with access 3 (random read): TypeRing 40000B, status 0 (not open for
+     * write), file number as given (nd-lang probe G41C case 4, lane 2). COBOL-85-K01 asks it
+     * when it opens a file for input (CIO1); ndmonlib gave status 1. */
+    {
+        char path[1024];
+        FILE* f;
+        host_path_of(path, sizeof(path), "G41CD.DATA");
+        f = fopen(path, "wb");
+        if (f) { fputs("AB", f); fclose(f); }
+        if (call_open(&ctx, 0, ACCESS_RAND_READ, "G41CD", "DATA") == MON_SUCCESS) {
+            uint32_t fno = mock_read_word(NULL, 0x100);
+            check(call_gtypr_45B(&ctx, fno) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 040000u
+                  && mock_read_word(NULL, 0x308) == 0u && mock_read_word(NULL, 0x30C) == fno,
+                  "45B on a file opened with access 3: 40000B, status 0, the file number (G41C)");
+            mon_file_close((int)fno);
+        } else {
+            check(0, "the G41C test file opens with access 3");
+        }
+        unlink(path);
+    }
     /* Unit 0, the call ADA's run-time makes in TEXT_IO's start-up: SINTRAN III answered as for
      * unit 1, before and after 336B function 0 (nd-lang probe G45Z cases 1 and 3, lane 2). */
     check(call_gtypr_45B(&ctx, 0u) == MON_SUCCESS && !ctx.error_flag &&
@@ -4208,6 +4228,17 @@ static void test_iomty_336B_unknown_function_stops(void) {
           "336B function 0, device 5 (not measured): stopped by name");
     check(call_336B(&ctx, 4, 1, 1) == MON_ERROR && ctx.halt_requested,
           "336B function 4: stopped by name, no made-up error code");
+
+    /* Function 12B with the array [1, 0] (set 8-bit unmodified I/O) on the console, whose line
+     * has 7-bit characters (TINFO 58BIT clear): 356B NOT 8 BITS CHARACTER LENGTH, the mode not
+     * changed, and a byte with bit 7 still reaches the terminal without it (nd-lang probe G336P,
+     * lane 2: 301B written with 2B came as 101B before and after the call). The ND Linker B01
+     * calls it at start; before, ndmonlib set 8-bit mode and the next program's bytes went out
+     * with their top bit (COBOL-85-K01 CIO1 after the linker). */
+    mon_set_eight_bit_io(1u, false);
+    check(call_336B(&ctx, 012, 2, 1) == MON_ERROR && !ctx.halt_requested && ctx.error_code == 0356,
+          "336B function 12B [1, 0] on a 7-bit console: 356B (G336P)");
+    check(!mon_get_eight_bit_io(1u), "336B function 12B refused: 8-bit mode not set (G336P)");
 }
 
 /* 214B GetUserName as SINTRAN III answered (nd-lang probes G2A to G2J, lane 2): the name,

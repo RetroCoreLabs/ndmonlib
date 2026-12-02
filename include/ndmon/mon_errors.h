@@ -104,6 +104,9 @@
                                              * INSIGNIFICANT); 144B function 0 that reached the
                                              * end of a file with an odd number of bytes gave it
                                              * (nd-lang probe G144W cases 15 and 16, lane 2) */
+#define MON_ERR_NOT_8BIT_CHAR_LENGTH 238    /* 356B NOT 8 BITS CHARACTER LENGTH: 336B function 12B
+                                             * (array 1 0) on the 7-bit console of lane 2 (nd-lang
+                                             * probe G336P) */
 #define MON_ERR_ND500_ILLEGAL_MON_CALL 523  /* 1013B Illegal monitor call number (ND-500 only) */
 #define MON_ERR_ND500_MON_CALL_ERROR  515  /* 1003B Error in monitor call (ND-500 only; manual
                                              * Appendix A p. 582); 16B to device 777B, 100B and

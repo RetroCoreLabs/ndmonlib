@@ -71,8 +71,17 @@ void mon_gtypr_fill(MonContext* ctx, int unit_idx, int typing_idx,
         status = 3u;
         typing = GTYPR_TYPRING_OWN_TERMINAL;
     } else if (e && e->in_use) {
-        /* access_mode: 0=read, 1=write, 2=read/write. bit 0 = open for write. */
-        if (e->access_mode >= 1) status |= 1u;
+        /* bit 0 = open for write. The SINTRAN access codes (mon_file_table.h ACCESS_*): 1
+         * sequential read, 3 random read and 7 random read on a contiguous file do not write;
+         * the others do. Measured: access 3 gave 0 (nd-lang probe G41C case 4, lane 2) and
+         * the scratch file 1 (probe G45); the other codes follow the bit's meaning
+         * (inference). Before, every code but 0 gave 1, from a comment that read the codes
+         * as 0 read, 1 write, 2 read/write, and COBOL-85-K01 read a file it had opened for
+         * input as one open for write (nd-lang BUGS.md P15). */
+        if (e->access_mode != ACCESS_SEQ_READ && e->access_mode != ACCESS_RAND_READ &&
+            e->access_mode != ACCESS_RAND_READ_CTG) {
+            status |= 1u;
+        }
         /* bit 1 = spooling file or terminal/TAD (0 for a plain mass-storage file) */
         if (is_terminal(e->object_entry.device_number)) status |= 2u;
         /* A mass-storage file: the TYPRING SINTRAN III gave for the scratch file. A
