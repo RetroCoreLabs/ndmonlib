@@ -160,6 +160,7 @@ void mon_register_ex(
  * ========================================================================= */
 
 static MonResult dispatch_call(MonContext* ctx) {
+    if (mon_session_call_refused(ctx)) return MON_ERROR;
 
     /* Lookup handler */
     MonRegistryEntry* entry = NULL;

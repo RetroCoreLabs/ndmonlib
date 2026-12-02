@@ -2,6 +2,7 @@
  * mon_session.c - the system, session and program records (mon_session.h).
  */
 #include "mon_session.h"
+#include "mon.h"
 #include "mon_clock.h"
 
 #include <stdio.h>
@@ -104,6 +105,7 @@ void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) 
     p->domain = domain;
     p->cpu = cpu;
     p->loaded = true;
+    mon_session()->ended = false;
     p->start_address = start_address;
     p->started = (int64_t)time(NULL);
     snprintf(p->command_line, sizeof p->command_line, "%s", mon_session()->command_buffer);
@@ -135,4 +137,10 @@ void mon_program_note_nd100_call(uint16_t p, uint16_t a, uint16_t d, uint16_t t,
     r->x = x;
     r->l = l;
     r->b = b;
+}
+
+int mon_session_call_refused(MonContext* ctx) {
+    if (!mon_session()->ended) return 0;
+    mon_request_halt(ctx, "a monitor call of a session that has ended (mon_session_end)");
+    return 1;
 }

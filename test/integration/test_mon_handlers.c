@@ -3047,6 +3047,42 @@ static void test_hold_104B_waits_outside(void) {
     stop = 0;
 }
 
+/* A program's thread makes a call after its session has ended: refused by name, nothing reached. */
+static void test_late_call_of_ended_session(void) {
+    static MonSession s;
+    MonContext ctx;
+    printf("== A call after mon_session_end ==\n");
+    for (int round = 0; round < 2; round++) {
+        mon_session_init(&s);
+        if (round == 0) mon_program_load(MON_CPU_ND500, "LATE", 0);
+        mon_session_end(&s);
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        mock_write_word(NULL, 0x100, 7u);
+        mock_write_word(NULL, 0x104, 1u);
+        mock_write_word(NULL, 0x108, 1u);
+        ctx.arg_count = 3;
+        ctx.arg_addresses[0] = 0x100;
+        ctx.arg_addresses[1] = 0x104;
+        ctx.arg_addresses[2] = 0x108;
+        ctx.session = &s;
+        ctx.mon_number = 82;   /* 122B ReserveResource */
+        (void)mon_dispatch(&ctx);
+        check(ctx.halt_requested && ctx.halt_reason && strstr(ctx.halt_reason, "ended") != NULL,
+              "late call: the program is stopped by name");
+        check(!mon_is_device_reserved(7u, 1u), "late call: no device reserved");
+    }
+    MonNd100 regs;
+    memset(&regs, 0, sizeof regs);
+    init_ctx(&ctx);
+    ctx.session = &s;
+    ctx.mon_number = 82;
+    (void)mon_nd100_dispatch(&ctx, &regs);
+    check(ctx.halt_requested && ctx.halt_reason && strstr(ctx.halt_reason, "ended") != NULL,
+          "late ND-100 call: the program is stopped by name");
+    mon_session_init(&s);
+}
+
 /* 263B GetDeviceType as SINTRAN III VSX/500 L answered nd-lang probe G263 (lane 2): device 1
  * type 1 with DevAttr 5B (input) and 45B (output); an open file type 7, DevAttr 0; devices 0
  * and 777B 033B with nothing written. DevAttr is one word: the word after it is not written.
@@ -5670,6 +5706,7 @@ int main(void) {
     test_open_twice_50B_as_sintran();
     test_hold_104B_as_sintran();
     test_hold_104B_waits_outside();
+    test_late_call_of_ended_session();
     test_263B_as_sintran();
     test_503B_as_sintran();
     test_second_terminal_number();

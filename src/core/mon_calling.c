@@ -49,7 +49,9 @@ MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
     const uint16_t before_regs[6] = { cpu->t, cpu->a, cpu->d, cpu->x, cpu->l, cpu->b };
     const uint32_t kept = mon_call_ring_begin(ctx, before_regs);
     MonResult r;
-    if (ctx->mon_number >= MON_ND100_CALLS) {
+    if (mon_session_call_refused(ctx)) {
+        r = MON_ERROR;
+    } else if (ctx->mon_number >= MON_ND100_CALLS) {
         r = mon_nd100_no_form(ctx, cpu);
     } else {
         MonNd100Entry e = mon_nd100_calls[ctx->mon_number];

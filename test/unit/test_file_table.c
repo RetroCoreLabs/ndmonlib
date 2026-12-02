@@ -295,6 +295,77 @@ static void test_reservations_of_two_sessions(void) {
     (void)mon_session_serve(before);
 }
 
+static char scratch_path[1024];
+static int scratch_first_byte(void) {
+    FILE* f = fopen(scratch_path, "rb");
+    const int c = f ? fgetc(f) : -2;
+    if (f) (void)fclose(f);
+    return c;
+}
+
+/* Two windows of one user. What one of them held when it closed is free; the other keeps its own. */
+static void test_session_end(void) {
+    write_seed_file("KEEPIT.DATA", 3u);
+    write_seed_file("HELDIT.DATA", 3u);
+    static MonSession one, two, idle;
+    MonSession* before = mon_session();
+    for (int how = 0; how < 3; how++) {   /* 0: a program runs; 1: it waits for input; 2: it faulted */
+        mon_session_init(&one);
+        mon_session_init(&two);
+        strcpy(one.user, before->user);
+        strcpy(two.user, before->user);
+        (void)mon_session_serve(&two);
+        check(mon_reserve_device(62u, IO_FLAG_OUTPUT, false) == 0, "window two reserves 76B output");
+        const int keep = mon_file_open("KEEPIT", "DATA", ACCESS_SEQ_WRITE);
+        (void)mon_session_serve(&one);
+        check(mon_reserve_device(60u, IO_FLAG_INPUT, false) == 0, "window one reserves 74B input");
+        mon_program_load(MON_CPU_ND500, "PROG", 0);
+        check(mon_open_terminal_scratch_file() >= 0, "window one opens the scratch file");
+        OpenFileEntry* sc = NULL;
+        for (int i = 0; i < FILE_TABLE_SIZE; i++)
+            if (one.open_files[i].is_terminal_scratch) sc = &one.open_files[i];
+        check(sc != NULL, "and has it open");
+        if (!sc) return;
+        (void)snprintf(scratch_path, sizeof scratch_path, "%s", sc->host_path);
+        check(mon_file_host_write(sc, (const uint8_t*)"S", 1u) == 1u, "writes it");
+        const int held = mon_file_open("HELDIT", "DATA", ACCESS_SEQ_WRITE);
+        check(held >= 0 && keep >= 0, "both windows have a file open");
+        mon_file_table_push_generation();   /* a program started by another (317B) */
+        one.read_wait_on = how == 1;
+        (void)mon_session_serve(&two);
+        /* The open check looks at the files of the session served only (docs/BUGS.md), so nothing refuses
+         * a second window's open here; after the end the first window's entry must be gone. */
+        check(mon_reserve_device(60u, IO_FLAG_INPUT, false) == -1, "held: nor reserve 74B");
+        mon_session_end(&one);
+        mon_session_end(&one);
+        check(mon_session() == &two, "the session served is as before");
+        check(mon_reserve_device(60u, IO_FLAG_INPUT, false) == 0, "closed: 74B can be reserved");
+        check(mon_file_open("HELDIT", "DATA", ACCESS_SEQ_READ) >= 0, "closed: the file can be opened");
+        check(!one.open_files[held - FILE_NUMBER_MIN].in_use, "closed: window one's entry is gone");
+        check(!one.read_wait_on && one.ended && !one.program.loaded,
+              "window one's program is taken as ended");
+        check(strcmp(one.user, before->user) == 0 && strcmp(two.user, before->user) == 0, "no log-out");
+        const OpenFileEntry* kept = mon_file_table_get(keep);   /* window two is served */
+        check(mon_is_device_reserved(62u, IO_FLAG_OUTPUT) && kept && kept->in_use,
+              "window two keeps its reservation and its file");
+        check(scratch_first_byte() == 0, "the scratch file it wrote is set to 0");
+        mon_session_end(&two);
+        check(!mon_is_device_reserved(62u, IO_FLAG_OUTPUT), "the other closes");
+    }
+    /* a session that never ran a program, no console; and one that did not write the scratch file */
+    FILE* f = fopen(scratch_path, "r+b");
+    if (f) { (void)fputc('T', f); (void)fclose(f); }
+    mon_session_init(&idle);
+    (void)mon_session_serve(&idle);
+    check(mon_open_terminal_scratch_file() >= 0, "the idle session opens the scratch file");
+    (void)mon_session_serve(before);
+    mon_session_end(&idle);
+    check(scratch_first_byte() == 'T', "a session that did not write the scratch file leaves it");
+    mon_session_init(&idle);
+    mon_session_end(&idle);
+    check(idle.ended, "a session that has done nothing ends");
+}
+
 int main(void) {
     printf("File table tests\n");
     setup();
@@ -308,6 +379,7 @@ int main(void) {
     test_segment_mapped_is_left_alone();
     test_console_pushback_is_reclaimable();
     test_reservations_of_two_sessions();
+    test_session_end();
 
     teardown();
 

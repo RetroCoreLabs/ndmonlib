@@ -15,7 +15,11 @@ cleared every session's at the end of a top-level program, then (6747d77) those 
 at 43B -1. Now the log-out gives them back (`mon_session_logout`), a program of the same session
 may reserve again (status 0, measured), and a release by another session is refused.
 
-Open: 123B by another terminal from an ND-500 program is not measured (it stops by name; ND-100: 177777B,
+A console that is gone (window closed, telnet line dropped, shell process ended) is one routine,
+`mon_session_end`: it releases what that session holds and nothing more; a late call of its program is refused by name.
+
+Open: the written pages of a file connected as a segment (412B) are lost when the session ends before its program
+(there is no CPU to read them from); 123B by another terminal from an ND-500 program is not measured (it stops by name; ND-100: 177777B,
 still reserved); the fault end of an ND-500 program; 140B from an ND-500 program gives the
 RT description of the holder (023337B, BAK01, terminal 1; measured with G12V) and is not implemented.
 Waiting for the YAML (NDInsight first): 122B and 123B `emulation:` with the above.

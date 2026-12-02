@@ -3289,7 +3289,14 @@ int mon_open_terminal_scratch_file(void) {
     return file_number;
 }
 
+static void release_session(void);
+
 void mon_session_logout(void) {
+    release_session();
+}
+
+/* The terminal's scratch file of the session served, when the session ends. */
+static void end_terminal_scratch(void) {
     /* What a log-out does to the terminal's scratch file, measured on lane 2 (SINTRAN III VSX/500 L
      * on nd100x, terminal 1, probe MONSC; nd-lang docs/measurements/nd100-compilers-shell-
      * 2026-11-30.md section 21):
@@ -3302,7 +3309,6 @@ void mon_session_logout(void) {
      * condition is inference from those two cases. The length stays: 62B gave a length at the
      * new log-in, 71680 bytes after 69632 before; the page more is not modelled (BUGS.md M44).
      * Whether SINTRAN III writes zeros or hands out new empty pages is not known; reads see 0. */
-    release_session_reservations();
     MonSession* s = mon_session();
     char path[512] = "";
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
@@ -3372,6 +3378,25 @@ void mon_close_all_scratch_files(void) {
             }
         }
     }
+}
+
+/* What the session served holds, given back. The log-out typed by the user uses it too; after that the
+ * session goes on. */
+static void release_session(void) {
+    release_session_reservations();
+    end_terminal_scratch();
+    mon_close_all_scratch_files();
+    mon_session()->file_generation = 0;   /* also the files of programs that started this one */
+    mon_file_table_close_all_for_exit(NULL);
+}
+
+void mon_session_end(MonSession* session) {
+    MonSession* before = mon_session_serve(session);
+    MonSession* s = mon_session();
+    s->ended = true;
+    s->program.loaded = false;
+    release_session();
+    (void)mon_session_serve(before);
 }
 
 OpenFileEntry* mon_file_for_transfer(MonContext* ctx, uint32_t file_no) {

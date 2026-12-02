@@ -266,6 +266,7 @@ typedef struct MonSession {
     unsigned   run_number;
     MonProgram program;
     uint32_t   program_no; /* programs loaded in this session */
+    bool       ended;      /* mon_session_end: a call still made for it is refused by name */
 
     /* For a dump (mon_dump.h): the last monitor calls, and the last bytes written to the
      * terminal */
@@ -330,13 +331,26 @@ void mon_session_init(MonSession* s);
 /* Gives session s its terminal number and the terminal's scratch file name with it. */
 void mon_session_set_terminal(MonSession* s, uint16_t terminal_no);
 
-/* The log-out of the session being served, as far as the device reservations (given back; the end of a
- * program gives none back) and the scratch file go: the terminal's
- * scratch file is closed, and when a program of this log-in wrote it, every byte of it is set
- * to 0 with its length kept (mon_file_table.c, mon_scratch_logout). The shells call it when the
- * session ends (the shell's exit; nd500x's LOGOUT); a host with many sessions at the end of each,
- * before the record of the session goes away. */
+/* What a LOGOUT typed by the user releases in the session being served: what mon_session_end gives
+ * back (files, reservations, the scratch file this log-in wrote), but the session goes on, its console
+ * is still there. The log-out itself, its text and the user's log-in are the shell's. */
 void mon_session_logout(void);
+
+/* The console of session s (NULL: the console session) is gone: its window closed, its telnet line
+ * dropped, its shell process ends - normally or not. Gives back what the session holds, and nothing more:
+ * its open files are closed, its device reservations given back, the terminal's scratch file set to 0 if this
+ * session wrote it, and its program is taken as ended: a monitor call still made for the session stops
+ * the program by name and reaches no table (until mon_program_load or mon_session_init). Other sessions
+ * of the same user keep their files and reservations. Not a log-out: no text, the user stays as it is.
+ * On the thread that owns the SINTRAN state; twice is harmless, so is a session that never ran a program,
+ * or whose program died by a fault. The host stops a running program itself (its stop flag first,
+ * then its wait counter); only after the program's thread has ended may the record be freed. The written
+ * pages of a file connected as a segment (412B) are brought back only by a close made while the
+ * program's CPU can be read: end the program before the session to keep them. */
+void mon_session_end(MonSession* s);
+
+/* The dispatch: 1 when the session served has ended; the program is then stopped by name. */
+int mon_session_call_refused(struct MonContext* ctx);
 
 /* Makes s the session being served (NULL: the console session) and returns the one served
  * before. mon_dispatch and mon_nd100_dispatch call it around every call with ctx->session. */
