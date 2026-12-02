@@ -94,8 +94,10 @@ was echoed and came back as 3 bytes as typed with W1 0; ndmonlib has no way to r
 input part never returned. 511B of 2 away from the console; a receiver in 8-bit mode (inference: bit 7 as its own programs send it); 1040B with
 no terminal connected: 122B 0, then 2B twelve times returned normally, 123B normal (GTOY), 162B returned, 504B had not after 5 minutes (here it
 returns: what a program sees there is a wait that never ends; open); the disconnect character is not kept out of the capitals; mode bits 1 to 3
-change nothing; 140B of a terminal at ENTER named 23413B there (here: nobody, not built); 52B and 122B from an ND-100 program have no ND-100
-calling form in their YAMLs (the manual's MAC example: LDA (PAR, MON 52; not measured from an ND-100 program).
+change nothing; 140B of a terminal at ENTER named 23413B there (here: nobody, not built). 52B and 122B from an ND-100 program (probe MONOV, 47B): A the
+address of the list of the parameters' addresses, back at P+1 with the status in A: 52B of 1 A 0 (other devices stop by name), 122B wait
+flag 1 of 60B A 0 and of 1 A 177777B (wait flag 0 stops by name); the calling blocks are in this copy of the YAMLs only, the NDInsight copy
+still lacks them.
 Not on the list: 1560B (880), a Telefix background terminal:
 @TERMINAL-STATUS 880 prints its heading and no line, as of a terminal nobody uses.
 The YAMLs of 1B, 2B, 13B, 16B, 17B, 21B, 22B, 24B, 30B, 36B, 41B, 45B, 52B, 66B, 122B, 123B, 140B, 143B, 162B, 263B, 307B, 310B, 313B, 330B, 503B, 504B and 511B do not say this yet:

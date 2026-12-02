@@ -94,6 +94,22 @@ examples:
 
 
     mon_number: 52
+calling:
+  nd100:
+    measured:
+      - what: 'A the address of a list of two addresses (device 1, mode 1): back at P+1, A 0; a byte a typed after it was read by 1B as 101B and echoed A. Mode 0 the same way: A 0, a typed after it read as 341B and echoed a.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONOV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), at terminal 47B by LANE2, one run 2026-12-03 (nd-lang docs/measurements/terminal-numbers-2026-12-02.md section 9)'
+    available: true
+    list_reg: A
+    params:
+      - {name: DeviceNumber, loc: list, index: 0, kind: int16, source: {doc: manual, page: 533, example: mac, note: 'LDA (PAR'}}
+      - {name: Mode, loc: list, index: 1, kind: int16, source: {doc: manual, page: 533, example: mac, note: 'LDA (PAR'}}
+    result:
+      - {name: Status, reg: A, source: {doc: measured, note: 'MONOV: A 0 after mode 1 and mode 0 of device 1'}}
+    return:
+      form: none
+      status_reg: A
+      source: {doc: manual, page: 533, example: mac, note: 'JAF ERROR straight after MON 52: no skip; MONOV came back at P+1'}
 compatibility:
   manual_box:     # the manual's compatibility box, exact words
     machines: ND-100 and ND-500

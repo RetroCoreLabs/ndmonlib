@@ -22,6 +22,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stddef.h>
 
 
@@ -169,6 +170,31 @@ MonResult mon_122B_ReserveResource(MonContext* ctx) {
     mon_log(MON_LOG_INFO, MON_ID_122B ": OUT: Device %o (%s) reserved",
             device_no, io_flag == 0 ? "input" : "output");
 
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
+/* The ND-100 work part (the generated entry mon_nd100_122B: A the address of the list of the
+ * three parameters' addresses, back at P+1 with the status in A). Measured from an ND-100 program
+ * at 47B with wait flag 1, output part (nd-lang probe MONOV, lane 2): 60B, connected with nobody
+ * logged in, 0; 1, the console with a user, 177777B. The device numbers answered are the ones
+ * measured from ND-500 programs (inference: the same SINTRAN worker); wait flag 0 was not
+ * measured from an ND-100 program and stops by name. */
+MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
+    const uint32_t device_no = a->DeviceNo;
+    const uint32_t io_flag = a->IOFlag;
+    if (a->WaitFlag != 1u || io_flag > 1u || measured_device(device_no, io_flag) < 0) {
+        mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program: this device, part or wait "
+                              "flag was not measured");
+        return MON_ERROR;
+    }
+    const int status = measured_device(device_no, io_flag) == 0 ? -1
+                     : mon_reserve_device(device_no, (uint8_t)io_flag, false);
+    if (status < -1) {
+        mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program: an answer other than 0 and -1 was not measured");
+        return MON_ERROR;
+    }
+    a->Status = (uint16_t)status;
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

@@ -118,6 +118,23 @@ examples:
 
       '
     mon_number: 122
+calling:
+  nd100:
+    measured:
+      - what: 'A the address of a list of three addresses, wait flag 1, output part: device 60B (connected, nobody logged in) A 0; device 1 (the console, a user logged in there) A 177777B. Back at P+1 both times.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONOV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), at terminal 47B by LANE2, one run 2026-12-03 (nd-lang docs/measurements/terminal-numbers-2026-12-02.md section 9)'
+    available: true
+    list_reg: A
+    params:
+      - {name: DeviceNo, loc: list, index: 0, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR'}}
+      - {name: IOFlag, loc: list, index: 1, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR'}}
+      - {name: WaitFlag, loc: list, index: 2, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR'}}
+    result:
+      - {name: Status, reg: A, source: {doc: measured, note: 'MONOV: 0 for 60B, 177777B for 1 at 47B'}}
+    return:
+      form: none
+      status_reg: A
+      source: {doc: measured, note: 'MONOV: the status in A, back at P+1'}
 compatibility:
   manual_box:     # the manual's compatibility box, exact words
     machines: ND-100 and ND-500

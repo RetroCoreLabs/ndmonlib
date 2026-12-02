@@ -23,6 +23,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_terminal_state.h"
+#include "mon_calling_gen.h"
 
 MonResult mon_52B_TerminalMode(MonContext* ctx) {
     if (ctx->arg_count < 2) {
@@ -48,6 +49,21 @@ MonResult mon_52B_TerminalMode(MonContext* ctx) {
         mon_set_terminal_mode(device_no, (int32_t)mode);
     }
 
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
+/* The ND-100 work part (the generated entry mon_nd100_52B: A the address of the list of the
+ * device's and the mode's addresses, back at P+1 with the status in A). Measured from an ND-100
+ * program at 47B (nd-lang probe MONOV, lane 2): device 1, modes 1 and 0, A 0, the capital letters
+ * in force for the next byte typed. Any other device from an ND-100 program was not measured. */
+MonResult mon_work_52B_TerminalMode(MonContext* ctx, MonArgs_52B* a) {
+    if (a->DeviceNumber != 1u) {
+        mon_request_halt(ctx, "TerminalMode (52B) from an ND-100 program of another device than 1 was not measured");
+        return MON_ERROR;
+    }
+    mon_terminal_mode_of(1u, (int32_t)a->Mode);
+    a->Status = 0u;
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

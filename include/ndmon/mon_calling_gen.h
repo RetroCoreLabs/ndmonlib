@@ -1591,6 +1591,46 @@ static inline MonResult mon_nd500_50B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 52B TerminalMode (metadata/calls/52B_TerminalMode.yaml) --------------------------------------------- */
+typedef struct MonArgs_52B {
+    uint32_t DeviceNumber;
+    uint32_t Mode;
+    uint32_t Status;
+} MonArgs_52B;
+MonResult mon_work_52B_TerminalMode(MonContext *ctx, MonArgs_52B *a);
+
+static inline int mon_fetch_nd100_52B(MonNd100 *c, MonArgs_52B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->DeviceNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->Mode = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    return 0;
+}
+static inline void mon_return_nd100_52B(MonContext *ctx, MonNd100 *c, const MonArgs_52B *a, MonResult r)
+{
+    (void)ctx; (void)r;
+    c->skip = 0;                           /* no skip return for this call */
+    c->a = (uint16_t)a->Status;
+}
+static inline MonResult mon_nd100_52B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_52B a;
+    a.DeviceNumber = 0;
+    a.Mode = 0;
+    a.Status = 0;
+    const int e = mon_fetch_nd100_52B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_52B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_52B_TerminalMode(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_52B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 62B GetBytesInFile (metadata/calls/62B_GETBYTESINFILE.yaml) ------------------------------------------- */
 typedef struct MonArgs_62B {
     uint32_t FileNumber;
@@ -2541,6 +2581,49 @@ static inline MonResult mon_nd100_120B(MonContext *ctx, MonNd100 *c)
     const MonResult r = mon_work_120B_WriteToFile(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_120B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 122B ReserveResource (metadata/calls/122B_ReserveResource.yaml) ----------------------------------------- */
+typedef struct MonArgs_122B {
+    uint32_t DeviceNo;
+    uint32_t IOFlag;
+    uint32_t WaitFlag;
+    uint32_t Status;
+} MonArgs_122B;
+MonResult mon_work_122B_ReserveResource(MonContext *ctx, MonArgs_122B *a);
+
+static inline int mon_fetch_nd100_122B(MonNd100 *c, MonArgs_122B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->DeviceNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->WaitFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    return 0;
+}
+static inline void mon_return_nd100_122B(MonContext *ctx, MonNd100 *c, const MonArgs_122B *a, MonResult r)
+{
+    (void)ctx; (void)r;
+    c->skip = 0;                           /* no skip return for this call */
+    c->a = (uint16_t)a->Status;
+}
+static inline MonResult mon_nd100_122B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_122B a;
+    a.DeviceNo = 0;
+    a.IOFlag = 0;
+    a.WaitFlag = 0;
+    a.Status = 0;
+    const int e = mon_fetch_nd100_122B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_122B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_122B_ReserveResource(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_122B(ctx, c, &a, r);
     return r;
 }
 
