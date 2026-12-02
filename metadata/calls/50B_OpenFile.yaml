@@ -322,6 +322,8 @@ emulation:
       evidence: "nd-lang probe tools/image/nd500-probes/G50R.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md cases 18, 19"
     - claim: "Not measured: access codes 6 to 11 against a tier without all of R, W, A, C (stopped by name); whether the access check comes before the open-again check (inference: before); W without A for access 0 (inference: enough)."
       evidence: "ndmonlib src/support/mon_file_rights.c mon_rights_open_error"
+    - claim: "An open sets the file's dates and counts 1, at the open, not at a transfer or the close: access R, RX, RC (1, 3, 7) set the date last opened for read, W, WA (0, 5) the date last opened for write, RW, WX, WC (4, 2, 6) both; a refused open sets nothing. Measured with the command CONNECT-FILE and read with FILE-STATISTICS; that 50B does the same for the same code, and that the codes are the letters' in the order of the manual, is inference. ndmonlib keeps them in the side file (ndfs.last_read_date, ndfs.last_write_date, ndfs.total_open_count) of a file that has those keys; codes 10B to 13B were not measured and take the keys away (BUGS.md M48)."
+      evidence: "SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, 2026-12-02, runs r2 and r3; nd-lang docs/measurements/sintran-commands-2026-12-02.md section 5; ndmonlib test_file_info"
   unverified:
     - "The ND-500 took access code 10 (one above the manual's last, 9): a new name in quotes was opened (normal return, file number 103B) and a file open for write gave 105B File already open, not 116B. Codes 10 and 11 open a file that is there (nd-lang tests/oracle/filelib/H02 under SINTRAN III, two boots); what a transfer through such a file does is not known, and ndmonlib stops the program by name for it, for 11 with a new name in quotes or on a file open for write, and for codes above 11 (BUGS.md M23, open). The ND-100 gave 104B for 10 and 11 (12B, 13B), and for 13B on a file that does not exist, so there the code is looked at before the name. Evidence: nd-lang tests/moncall/golden/nd500/M50.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5), nd-lang tests/moncall/golden/nd100/M50.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
     - >-
@@ -530,3 +532,8 @@ changes:
     old: 'abbreviation only on a read open; an empty name looked up as a name (056B, or the one file of the type on a read)'
     new: 'abbreviation on every open of a file that must exist, read or write; an empty name 057B with access 0 and 1 whatever the type'
     why: 'nd-lang probe MONSA on lane 2 (cases 01 to 06); GPM-2365B with an empty output file name answered differently in the nd100x shell'
+  - date: '2026-12-02'
+    field: emulation.verified
+    old: (the dates and the open count were not kept)
+    new: 'an open sets the date last opened for read and/or write and counts 1, in the side file of a file that has the keys'
+    why: 'FILE-STATISTICS on lane 2, nd-lang docs/measurements/sintran-commands-2026-12-02.md section 5'

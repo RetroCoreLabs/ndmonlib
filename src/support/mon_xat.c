@@ -163,6 +163,29 @@ int mon_xat_get_number(const char *host_path, const char *key, long *value, char
     return rc;
 }
 
+int mon_xat_get_u32(const char *host_path, const char *key, uint32_t *value, char *why,
+                    size_t why_max)
+{
+    char xat[1100];
+    cJSON *root;
+    if (load_for(host_path, xat, sizeof xat, &root, why, why_max) != 0) return -1;
+    if (!root) return 0;
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(root, key);
+    int rc = 0;
+    if (item) {
+        double d = cJSON_IsNumber(item) ? item->valuedouble : -1.0;
+        if (!(d >= 0.0 && d <= 4294967295.0) || d != (double)(uint32_t)d) {
+            snprintf(why, why_max, "%s: %s is not a whole number 0 to 4294967295", xat, key);
+            rc = -1;
+        } else {
+            *value = (uint32_t)d;
+            rc = 1;
+        }
+    }
+    cJSON_Delete(root);
+    return rc;
+}
+
 int mon_xat_get_string(const char *host_path, const char *key, char *out, size_t out_max,
                        char *why, size_t why_max)
 {
@@ -237,6 +260,12 @@ int mon_xat_set_bool(const char *host_path, const char *key, int value, char *wh
 
 int mon_xat_set_number(const char *host_path, const char *key, long value, char *why,
                        size_t why_max)
+{
+    return set_item(host_path, key, cJSON_CreateNumber((double)value), why, why_max);
+}
+
+int mon_xat_set_u32(const char *host_path, const char *key, uint32_t value, char *why,
+                    size_t why_max)
 {
     return set_item(host_path, key, cJSON_CreateNumber((double)value), why, why_max);
 }

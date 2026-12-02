@@ -48,6 +48,13 @@ add_executable(test_command_files
 target_link_libraries(test_command_files PRIVATE mon)
 add_test(NAME command_files COMMAND test_command_files)
 
+# mon_file_info and the dates and open count the file layer keeps
+add_executable(test_file_info
+    unit/test_file_info.c
+)
+target_link_libraries(test_file_info PRIVATE mon)
+add_test(NAME file_info COMMAND test_file_info)
+
 # The VTM reader and SET-/GET-TERMINAL-TYPE (src/support/mon_terminal_types.c) and 16B giving
 # the type set. The real VTM file is read from NDMON_TEST_VTM; without it the test is Skipped.
 add_executable(test_terminal_types

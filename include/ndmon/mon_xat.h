@@ -23,6 +23,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,6 +37,18 @@ extern "C" {
  * bytes 52-55). Set by CreateFile for a contiguous file (mon_file_create_pages) and given back
  * to the owner when the file is deleted (mon_file_release_pages). */
 #define MON_XAT_PAGES_IN_FILE_KEY "ndfs.pages_in_file"
+
+/* The file's dates and open count, with RetroIO's keys (NdfsPropertyBagKeys): the packed ND date
+ * words of the object entry (bytes 40-51; 0 = no date) and its total open count (bytes 38-39), as
+ * JSON numbers. Written when ndmonlib makes a file and kept by every open of a file that has them
+ * (mon_file_table.c); a file without them (put into the host folder by hand) does not get them. */
+#define MON_XAT_DATE_CREATED_KEY   "ndfs.date_created"
+#define MON_XAT_LAST_READ_KEY      "ndfs.last_read_date"
+#define MON_XAT_LAST_WRITE_KEY     "ndfs.last_write_date"
+#define MON_XAT_OPEN_COUNT_KEY     "ndfs.total_open_count"
+/* RetroIO NdfsPropertyBagKeys.FileTypeFlags: object entry bytes 28-29 (FILETYPE_ bits). Read
+ * only; ndmonlib does not write it. */
+#define MON_XAT_FILE_TYPE_FLAGS_KEY "ndfs.file_type_flags"
 
 /* True for a host file name (with or without a folder part) that ends in .xat, .xat.bad or
  * .xat.tmp, in any case. */
@@ -59,6 +72,14 @@ int mon_xat_set_bool(const char *host_path, const char *key, int value, char *wh
  * with why set when the side file cannot be read or the key is not a whole JSON number. */
 int mon_xat_get_number(const char *host_path, const char *key, long *value, char *why,
                        size_t why_max);
+
+/* A number key that is an unsigned 32-bit word (the packed ND dates, the open count): as
+ * mon_xat_get_number, also where long has 32 bits (Windows). -1 also for a number outside
+ * 0 to 4294967295. */
+int mon_xat_get_u32(const char *host_path, const char *key, uint32_t *value, char *why,
+                    size_t why_max);
+int mon_xat_set_u32(const char *host_path, const char *key, uint32_t value, char *why,
+                    size_t why_max);
 
 /* A text key copied into out: 1 when it is there; 0 when it is not or there is no side file;
  * -1 with why set when the side file cannot be read, or the key is not text or does not fit. */

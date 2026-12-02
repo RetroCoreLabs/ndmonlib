@@ -160,7 +160,7 @@ static void test_new_even_file_flagged(void)
     for (size_t i = 0; i < 7; i++) buf[i] = ev(t[i]);
     check(mon_file_write_at(e, -1, 512, buf, 7) == 0, "new even file: 7 bytes with parity written");
     mon_file_close(fno);
-    char text[64];
+    char text[512];
     check(get("NEWE.SYMB", text, sizeof text) == 7 && strcmp(text, "HELLO\r\n") == 0,
           "new even file: the host file is plain HELLO CR LF");
     get_xat("NEWE.SYMB", text, sizeof text);

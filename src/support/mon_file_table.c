@@ -39,6 +39,9 @@
 
 /* Forward declarations */
 static uint32_t unix_to_nd_date(time_t t);
+static int file_dates_new(const char* host_path, char* why, size_t why_max);
+static int file_dates_opened(const char* host_path, bool read, bool write, char* why, size_t why_max);
+static int file_dates_not_known(const char* host_path, char* why, size_t why_max);
 
 /* The tables are in the records of mon_session.h: the reservations in MonSystem (shared by
  * every user), the open files, the console and the command buffer in MonSession. */
@@ -1269,7 +1272,8 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
             /* The new file gets the creator's default file access, as G50RQ:DATA did under
              * SINTRAN III (nd-lang probe G50R case 18, read back with ndtool --stat). */
             char why[1200];
-            if (mon_rights_new_file(host_path, mon_config_get_current_user(), why, sizeof why) != 0) {
+            if (mon_rights_new_file(host_path, mon_config_get_current_user(), why, sizeof why) != 0 ||
+                file_dates_new(host_path, why, sizeof why) != 0) {
                 mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
                 fclose(fp);
                 remove(host_path);
@@ -1507,6 +1511,25 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         }
     }
 
+    /* The open stamps the file's dates and counts (the open itself, not a transfer or the
+     * close). Access codes 1, 3 and 7 read, 0 and 5 write, 2, 4 and 6 both (the codes of the
+     * letters R RX RC, W WA, WX RW WC of CONNECT-FILE). 10B and up were not measured. */
+    if (!is_scratch) {
+        char why[1200];
+        const bool writes = access_mode == ACCESS_SEQ_WRITE || access_mode == ACCESS_RAND_RDWR ||
+                            access_mode == ACCESS_SEQ_RDWR || access_mode == ACCESS_SEQ_APPEND ||
+                            access_mode == ACCESS_RAND_RDWR_CTG;
+        const bool reads = access_mode != ACCESS_SEQ_WRITE && access_mode != ACCESS_SEQ_APPEND;
+        const int r = access_mode <= ACCESS_RAND_READ_CTG
+                          ? file_dates_opened(host_path, reads, writes, why, sizeof why)
+                          : file_dates_not_known(host_path, why, sizeof why);
+        if (r != 0) {
+            mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
+            fclose(fp);
+            return MON_OPEN_SIDE_FILE_BAD;
+        }
+    }
+
     /* Initialize entry */
     memset(entry, 0, sizeof(OpenFileEntry));
     entry->in_use = true;
@@ -1615,7 +1638,8 @@ int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why
     /* CREATE-FILE gave G50RN:DATA the default file access of its user (nd-lang probe G50R
      * case 17, read back with ndtool --stat before case 21 changed it). */
     char rwhy[1200];
-    if (mon_rights_new_file(host_path, mon_config_get_current_user(), rwhy, sizeof rwhy) != 0) {
+    if (mon_rights_new_file(host_path, mon_config_get_current_user(), rwhy, sizeof rwhy) != 0 ||
+        file_dates_new(host_path, rwhy, sizeof rwhy) != 0) {
         remove(host_path);
         snprintf(why, why_max, "CreateFile: %s", rwhy);
         return MON_FILE_CREATE_STOP;
@@ -2860,6 +2884,63 @@ static uint32_t unix_to_nd_date(time_t t) {
     return nd_date;
 }
 
+void mon_nd_date_unpack(uint32_t word, MonNdDate* out) {
+    out->year = 1950 + (int)((word >> 26) & 0x3Fu);
+    out->month = (int)((word >> 22) & 0x0Fu);
+    out->day = (int)((word >> 17) & 0x1Fu);
+    out->hour = (int)((word >> 12) & 0x1Fu);
+    out->minute = (int)((word >> 6) & 0x3Fu);
+    out->second = (int)(word & 0x3Fu);
+}
+
+/* The keys of a file just made. CREATE-FILE gave OPENED 0 TIMES, CREATED with the clock's time,
+ * and neither other date (nd-lang docs/measurements/sintran-commands-2026-12-02.md section 5,
+ * run r1: NEW0:DATA and CONT:DATA). */
+static int file_dates_new(const char* host_path, char* why, size_t why_max) {
+    if (mon_xat_set_u32(host_path, MON_XAT_DATE_CREATED_KEY, unix_to_nd_date(mon_clock_now()), why,
+                        why_max) != 0 ||
+        mon_xat_set_u32(host_path, MON_XAT_LAST_READ_KEY, 0u, why, why_max) != 0 ||
+        mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, 0u, why, why_max) != 0)
+        return -1;
+    return mon_xat_set_u32(host_path, MON_XAT_OPEN_COUNT_KEY, 0u, why, why_max);
+}
+
+/* An open of the file: the date of the read and/or the write, and the count one up, for the keys
+ * the side file has. Measured with CONNECT-FILE (the same section, runs r2 and r3): R, RX and RC set
+ * OPENED FOR READ, W and WA OPENED FOR WRITE, RW, WX and WC both; each counted 1; the close changed
+ * none; a refused open changed none. A file without the keys stays without them: what it had
+ * before ndmonlib saw it is not known. The count is a 16-bit word; past 65535 it was not
+ * measured, so the key goes then. */
+static int file_dates_opened(const char* host_path, bool read, bool write, char* why,
+                             size_t why_max) {
+    uint32_t v = 0;
+    const uint32_t now = unix_to_nd_date(mon_clock_now());
+    int r;
+    if (read) {
+        r = mon_xat_get_u32(host_path, MON_XAT_LAST_READ_KEY, &v, why, why_max);
+        if (r < 0 || (r > 0 && mon_xat_set_u32(host_path, MON_XAT_LAST_READ_KEY, now, why, why_max) != 0))
+            return -1;
+    }
+    if (write) {
+        r = mon_xat_get_u32(host_path, MON_XAT_LAST_WRITE_KEY, &v, why, why_max);
+        if (r < 0 || (r > 0 && mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, now, why, why_max) != 0))
+            return -1;
+    }
+    r = mon_xat_get_u32(host_path, MON_XAT_OPEN_COUNT_KEY, &v, why, why_max);
+    if (r <= 0) return r;
+    if (v >= 65535u) return mon_xat_set_string(host_path, MON_XAT_OPEN_COUNT_KEY, NULL, why, why_max);
+    return mon_xat_set_u32(host_path, MON_XAT_OPEN_COUNT_KEY, v + 1u, why, why_max);
+}
+
+/* An open whose stamps were not measured (access codes 10B to 13B): the keys go, so that
+ * mon_file_info says not known instead of giving what they were before. */
+static int file_dates_not_known(const char* host_path, char* why, size_t why_max) {
+    if (mon_xat_set_string(host_path, MON_XAT_LAST_READ_KEY, NULL, why, why_max) != 0 ||
+        mon_xat_set_string(host_path, MON_XAT_LAST_WRITE_KEY, NULL, why, why_max) != 0)
+        return -1;
+    return mon_xat_set_string(host_path, MON_XAT_OPEN_COUNT_KEY, NULL, why, why_max);
+}
+
 /* Cleanup handler for atexit */
 static void mon_file_table_cleanup(void) {
     /* The shell ends: the console session logs out (the terminal's scratch file) */
@@ -3497,6 +3578,11 @@ int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side
     /* The bytes as they are (the host keeps a flagged file 7-bit on both sides) */
     r = copy_host_bytes(spath, dpath, why, why_max);
     if (r) return r;
+    /* COPY-FILE opened the source for read and the destination for write, one open each (r1 of
+     * section 5: FIVE:DATA and the new CP:DATA, then CP:DATA and NEW0:DATA) */
+    if (file_dates_opened(spath, true, false, text, sizeof text) != 0 ||
+        file_dates_opened(dpath, false, true, text, sizeof text) != 0)
+        return delete_stop(why, why_max, text);
     if (dest_new && sflag &&
         mon_xat_set_bool(dpath, MON_XAT_PARITY_KEY, 1, text, sizeof text) != 0)
         return delete_stop(why, why_max, text);
@@ -3603,4 +3689,158 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
         }
         return MON_ERR_NO_SUCH_FILE_NAME;
     }
+}
+
+/* ------------------------------------------------------------------
+ * mon_file_info: what SINTRAN III keeps about a file (FILE-STATISTICS, lane 2, nd-lang
+ * docs/measurements/sintran-commands-2026-12-02.md section 5).
+ * ------------------------------------------------------------------ */
+
+static MonFileFact fact_known(uint32_t value) {
+    MonFileFact f = {MON_FACT_KNOWN, value, NULL};
+    return f;
+}
+
+static MonFileFact fact_unknown(const char* why) {
+    MonFileFact f = {MON_FACT_UNKNOWN, 0u, why};
+    return f;
+}
+
+/* A date key: the word, MON_FACT_NEVER for 0, unknown when the side file has no such key. */
+static int fact_date(const char* path, const char* key, MonFileFact* f, char* why, size_t why_max) {
+    uint32_t v = 0;
+    const int r = mon_xat_get_u32(path, key, &v, why, why_max);
+    if (r < 0) return -1;
+    if (r == 0) {
+        *f = fact_unknown("the file has no such date in its side file (it was not made by "
+                          "ndmonlib or copied off a pack with its properties)");
+    } else {
+        *f = fact_known(v);
+        if (v == 0u) f->state = MON_FACT_NEVER;
+    }
+    return 0;
+}
+
+/* 1 when the file is open for writing in the session served. */
+static int file_is_open_for_write(const char* path) {
+    struct stat want, have;
+    if (stat(path, &want) != 0) return 0;
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        const OpenFileEntry* e = &mon_session()->open_files[i];
+        if (!e->in_use || !(e->object_entry.header & HEADER_WRITE_OPEN)) continue;
+        if (strcmp(e->host_path, path) == 0) return 1;
+        if (want.st_ino != 0 && stat(e->host_path, &have) == 0 && have.st_dev == want.st_dev &&
+            have.st_ino == want.st_ino)
+            return 1;
+    }
+    return 0;
+}
+
+int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, char* why,
+                  size_t why_max) {
+    char me_upper[SINTRAN_MAX_USER + 1], owner[SINTRAN_MAX_USER + 1];
+    char sintran[64], path[512], dir[512], found[512], have[100], text[1300];
+    const char* colon = name_type ? strchr(name_type, ':') : NULL;
+    unsigned di, ui, oi;
+    uint32_t v = 0, flags = 0;
+    size_t k;
+    struct stat st;
+    int r = current_user_upper(me_upper, why, why_max);
+    memset(out, 0, sizeof *out);
+    if (r) return r;
+    if (!user || !user[0] || strlen(user) > SINTRAN_MAX_USER || !colon || colon == name_type ||
+        !colon[1] || strchr(colon + 1, ':') || strpbrk(name_type, "();\"/\\.") ||
+        colon - name_type > SINTRAN_MAX_NAME || strlen(colon + 1) > SINTRAN_MAX_TYPE)
+        return delete_stop(why, why_max, "mon_file_info takes a user name and NAME:TYPE in full");
+    for (k = 0; user[k]; k++) owner[k] = (char)toupper((unsigned char)user[k]);
+    owner[k] = '\0';
+    if (!mon_config_get_user_index(owner, NULL, NULL)) return MON_ERR_NO_SUCH_USER_MAIN;
+
+    /* The host file: the name in full, in any case of letters (mon_file_list lists those). */
+    snprintf(sintran, sizeof sintran, "(%s)%.*s", owner, (int)(colon - name_type), name_type);
+    if (mon_translate_path(sintran, colon + 1, path, sizeof path) != 0)
+        return delete_stop(why, why_max, "the file name does not fit a host path");
+    if (access(path, F_OK) != 0) {
+        const char* sep = host_last_separator(path);
+        const size_t dlen = sep ? (size_t)(sep - path) : 0u;
+        struct dirent* de;
+        int hit = 0;
+        DIR* d;
+        snprintf(dir, sizeof dir, "%.*s", (int)dlen, path);
+        d = sep ? opendir(dir) : NULL;
+        while (d && !hit && (de = readdir(d)) != NULL) {
+            if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name)) continue;
+            if ((size_t)snprintf(found, sizeof found, "%s/%s", dir, de->d_name) >= sizeof found) continue;
+            hit = host_name_type(found, have, sizeof have) && strcasecmp(have, name_type) == 0;
+        }
+        if (d) closedir(d);
+        if (!hit) return MON_ERR_NO_SUCH_FILE_NAME;
+        snprintf(path, sizeof path, "%s", found);
+    }
+    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) return MON_ERR_NO_SUCH_FILE_NAME;
+    if (strcmp(owner, me_upper) != 0) {
+        unsigned tier;
+        if (mon_rights_for_user(path, me_upper, &tier, text, sizeof text) != 0)
+            return delete_stop(why, why_max, text);
+        if (!(tier & MON_RIGHT_R)) return MON_ERR_NOT_READ_ACCESS;
+    }
+    if (!mon_config_get_object_index(owner, name_type, &di, &ui, &oi)) {
+        snprintf(text, sizeof text, "no object index for (%s)%s in " MON_CONFIG_USER_FILE, owner,
+                 name_type);
+        return delete_stop(why, why_max, text);
+    }
+    out->object_index = oi;
+    out->version = 1u;
+
+    /* FILE-STATISTICS of a file open for write with W gave the bytes from before the open, and
+     * 0 after the close (FIVE:DATA, r2); the host file may have grown already. */
+    if (file_is_open_for_write(path))
+        out->bytes = fact_unknown("the file is open for writing; SINTRAN III sets the byte count "
+                                  "at the close");
+    else if ((uint64_t)st.st_size > UINT32_MAX)
+        out->bytes = fact_unknown("the host file is larger than a SINTRAN file");
+    else
+        out->bytes = fact_known((uint32_t)st.st_size);
+
+    /* A contiguous file holds the pages it was made with, whatever its bytes (CONT:DATA: 10 pages
+     * with 0 and with 7 bytes). An indexed file keeps the pages it has got: 5000 bytes set to 0
+     * by an open with W stayed 3 PAGES (FIVE:DATA, r2), and a file with holes has fewer than its
+     * bytes fill. The host file tells neither, so its pages are not known. */
+    r = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, text, sizeof text);
+    if (r < 0) return delete_stop(why, why_max, text);
+    if (r == 0 || (flags & FILETYPE_CONTIGUOUS)) {
+        r = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &v, text, sizeof text);
+        if (r < 0) return delete_stop(why, why_max, text);
+    } else {
+        r = 0;
+    }
+    if (r == 1 && (uint64_t)st.st_size <= (uint64_t)v * SINTRAN_PAGE_SIZE)
+        out->pages = fact_known(v);
+    else if (r == 1)
+        out->pages = fact_unknown("the host file is longer than the pages the contiguous file was "
+                                  "made with");
+    else
+        out->pages = fact_unknown("the pages of an indexed file are not kept");
+
+    if (fact_date(path, MON_XAT_DATE_CREATED_KEY, &out->created, text, sizeof text) != 0 ||
+        fact_date(path, MON_XAT_LAST_READ_KEY, &out->last_read, text, sizeof text) != 0 ||
+        fact_date(path, MON_XAT_LAST_WRITE_KEY, &out->last_written, text, sizeof text) != 0)
+        return delete_stop(why, why_max, text);
+    r = mon_xat_get_u32(path, MON_XAT_OPEN_COUNT_KEY, &v, text, sizeof text);
+    if (r < 0) return delete_stop(why, why_max, text);
+    out->times_opened = r ? fact_known(v)
+                          : fact_unknown("the file has no open count in its side file");
+    /* A program load is an open for read too (MYP:PROG, r3: 1 to 2 TIMES and OPENED FOR READ when
+     * it was started by its name), but the programs are loaded by the front ends' own loaders,
+     * past the open-file table (BUGS.md M48). That the same holds for the domain types is
+     * inference. */
+    {
+        static const char* const loaded[] = {"PROG", "BPUN", "DOM", "PSEG", "DSEG", "LINK", "DESC"};
+        for (k = 0; k < sizeof loaded / sizeof loaded[0]; k++) {
+            if (strcasecmp(colon + 1, loaded[k]) != 0) continue;
+            out->last_read = fact_unknown("loads of a program file are not counted");
+            out->times_opened = out->last_read;
+        }
+    }
+    return 0;
 }

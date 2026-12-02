@@ -241,6 +241,8 @@ emulation:
       evidence: "nd-lang probe tools/image/nd500-probes/G50R.PLNC under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, the access read back with ndtool --stat; nd-lang docs/measurements/file-access-2026-12-01.md case 17"
     - claim: "Page counts: -1 and 20000000000B pages 067B; 7777777B pages 075B; 7000 pages inside SYSTEM's quota made the file and added 7000 to its used pages; then 3000 and 1000 pages 075B (the quota used up); an existing name with -1 pages 076B; a name in quotes with -1 pages 021B; a name refused with 067B or 075B made again with 0 pages was made (nothing left). With SYSTEM's quota raised by 6400 pages (ndtool --quotaadd on a private pack copy), 14000 and 12000 pages 067B (inside the quota, no room on the pack) and the used pages stayed; 10000 pages then made the file."
       evidence: "nd-lang probes ALC1 and ALC2 (ND-100, MON 221), SINTRAN III VSX/500 L on nd100x (lane 2), one run each, 2026-12-02, used pages read back with ndtool -u (nd-lang docs/measurements/moncall-221b-pages-2026-12-02.md); the order matches the carved MCRFI 115430B-116124B and CUSED 55206B-55262B in 006-S3FS; ndmonlib test_221B_pages_as_sintran"
+    - claim: "A new file has its creation date, 0 opens and neither a date opened for read nor one for write (CREATE-FILE with 0 and with 10 pages, read with FILE-STATISTICS; that 221B does the same is inference). ndmonlib writes ndfs.date_created, ndfs.last_read_date 0, ndfs.last_write_date 0 and ndfs.total_open_count 0 in the side file."
+      evidence: "SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), user LANE2, 2026-12-02, run r1; nd-lang docs/measurements/sintran-commands-2026-12-02.md section 5; ndmonlib test_file_info"
   unverified:
     - "That deleting a file gives its pages back to the owner (ndmonlib does it from the side file's ndfs.pages_in_file): the delete path (DLPAG, DFPAG) was not traced and not measured."
     - "The pages an indexed file gets as it is written (GPAGE charges CUSED) are not charged by ndmonlib; what SINTRAN III gives a write over the quota was not measured."
@@ -349,3 +351,8 @@ changes:
     old: "unverified: the page-count errors 067B and 075B, ndmonlib makes the file; errors 076B 157B 174B; last_updated 2026-11-30"
     new: "NoOfPages: the order of the checks and the quota rule; errors 067B and 075B added; verified: the page counts of probes ALC1 and ALC2; unverified: pages given back on delete, indexed files not charged; last_updated 2026-12-02"
     why: "carved MCRFI/CUSED (006-S3FS) and measured on lane 2 with nd-lang probes ALC1 and ALC2; ndmonlib keeps page counts per user (BUGS.md M23)"
+  - date: '2026-12-02'
+    field: emulation.verified
+    old: (the dates and the open count were not kept)
+    new: 'a new file gets its creation date, no other date and 0 opens, in NAME.TYPE.xat'
+    why: 'FILE-STATISTICS on lane 2, nd-lang docs/measurements/sintran-commands-2026-12-02.md section 5'

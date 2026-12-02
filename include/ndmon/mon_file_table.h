@@ -236,6 +236,50 @@ typedef struct {
 int mon_file_list(const char* user, const char* name, const char* type, MonFileListEntry* out,
                   size_t max, size_t* count, char* why, size_t why_max);
 
+/* One fact SINTRAN III keeps about a file (mon_file_info). */
+enum {
+    MON_FACT_UNKNOWN = 0, /* the file layer does not hold it: why says the reason            */
+    MON_FACT_KNOWN = 1,   /* value                                                           */
+    MON_FACT_NEVER = 2    /* a date SINTRAN III holds as 0 (never opened for read or write:
+                           * FILE-STATISTICS prints no line for it)                          */
+};
+typedef struct {
+    int         state;
+    uint32_t    value;
+    const char* why;      /* a fixed text when MON_FACT_UNKNOWN, else NULL                   */
+} MonFileFact;
+
+/* What SINTRAN III keeps about a file, as @FILE-STATISTICS lists it (measured on lane 2, nd-lang
+ * docs/measurements/sintran-commands-2026-12-02.md section 5). The three dates are packed ND date
+ * words (mon_nd_date_unpack). Access and owner: mon_file_rights.h. */
+typedef struct {
+    uint32_t    object_index; /* FILE n; as LIST-FILES (USERS.JSON, handed out at first sight) */
+    uint32_t    version;      /* 1: the host keeps one version of a file                      */
+    MonFileFact bytes;        /* BYTES IN FILE                                                */
+    MonFileFact pages;        /* PAGES: pages held on the pack, not the bytes rounded up      */
+    MonFileFact created;      /* CREATED                                                      */
+    MonFileFact last_read;    /* OPENED FOR READ (set at the open, not at a read)             */
+    MonFileFact last_written; /* OPENED FOR WRITE (set at the open, not at a write)           */
+    MonFileFact times_opened; /* OPENED n TIMES                                               */
+} MonFileInfo;
+
+/* The facts about the file name_type ("NAME:TYPE", in full, no version) of user (in full, a user
+ * of USERS.JSON). Returns 0; 047B (no such user); 056B (no such file);
+ * MON_ERR_NOT_READ_ACCESS for another user's file the logged-in user may not read (which
+ * FILE-STATISTICS leaves out); or MON_FILE_DELETE_STOP with why set (a side file that cannot be
+ * read, a key of the wrong form, a name of another form, no object index). A fact that is not
+ * held is MON_FACT_UNKNOWN in its field and does not fail the call; the host's file times are
+ * never used. */
+int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, char* why,
+                  size_t why_max);
+
+/* A packed ND date word: year - 1950 (6 bits), month (4), day (5), hour (5), minute (6), second
+ * (6). The year is the low 6 bits read as 1950 to 2013, as FILE-STATISTICS printed 1996. */
+typedef struct {
+    int year, month, day, hour, minute, second;
+} MonNdDate;
+void mon_nd_date_unpack(uint32_t word, MonNdDate* out);
+
 /* COPY-FILE <destination>,<source>: dest_new is 1 when the destination was given in quotes (a
  * new file). On a refusal *bad_side is 1 (the destination) or 2 (the source), the name SINTRAN
  * III prints with the text. */

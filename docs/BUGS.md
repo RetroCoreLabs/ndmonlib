@@ -854,6 +854,34 @@ measured and stop by name (MON_COMMAND_NOT_SUPPORTED with the reason), never a g
   seen below 8), ENTER (ENTER and ENTER LANE2 printed only an empty line; what they do was not
   found), LOGOUT (the shells have their own).
 
+## M48 - mon_file_info and the file dates: what is not kept (open)
+
+Built 2026-12-02 from FILE-STATISTICS on lane 2 (nd-lang
+`docs/measurements/sintran-commands-2026-12-02.md` section 5): `mon_file_info`, and the creation
+date, the dates last opened for read and write and the open count in the side file, written at a
+create, a quoted open and COPY-FILE and kept by every open. Open:
+
+- Files put into the host folder by hand have no such keys. The call says so; it does not use the
+  host's file times. An open does not give them keys.
+- The pages of an indexed file are not kept (SINTRAN III keeps 3 PAGES for a file of 5000 bytes set
+  to 0 bytes by an open with W; a file with holes has fewer pages than its bytes fill). Only a
+  contiguous file's pages are given.
+- A program load is an open for read in SINTRAN III (MYP:PROG started by its name: 1 to 2 TIMES,
+  a new OPENED FOR READ). The front ends load programs with their own code, so the read date and
+  the count of :PROG, :BPUN, :DOM, :PSEG, :DSEG, :LINK and :DESC are given as not known (the domain
+  types are inference). Other host reads past the open-file table (a shell's own file commands) are
+  not counted and not seen.
+- Access codes 10B to 13B were not measured: such an open takes the read and write dates and the
+  count out of the side file. The count past 65535 the same.
+- "Open for writing" (the byte count is then not known) looks at the served session's files only.
+- Versions: SINTRAN III has NAME:TYPE;2 as a file of its own (an object index of its own,
+  CREATE-NEW-VERSION); the host keeps one version, always ;1.
+- 41B still gives the host's file times as dates and the bytes rounded up as pages, and the host's
+  ctime is no creation date: to be changed to the same keys.
+- FILE-STATISTICS is not built as a command: it prints the file kind (INDEXED FILE, CONTIGUOUS FILE,
+  or nothing for a file made with 0 pages and never opened), which ndmonlib does not keep.
+- The object index is the one LIST-FILES gives: USERS.JSON hands it out, not the disc slot.
+
 ## M47 - 65B ErrorMessage and 334B GetErrorMessage for numbers above 377B: a few numbers only (open)
 
 Built 2026-12-02 from lane 2 (nd-lang probes G65A to G65F, G33D, G33E, nd-lang
