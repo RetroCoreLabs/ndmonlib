@@ -29,7 +29,7 @@
  */
 MonResult mon_313B_InBufferState(MonContext* ctx) {
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
-    uint32_t device_no = ctx->arg_count >= 1 ? mon_read_param_word(ctx, 0) : 1u;
+    uint32_t device_no = ctx->arg_count >= 1 ? mon_file_terminal_device(mon_read_param_word(ctx, 0)) : 1u;
     if (device_no > 1) {
         static char why[96];
         snprintf(why, sizeof why,

@@ -88,10 +88,10 @@ void mon_gtypr_fill(MonContext* ctx, int unit_idx, int typing_idx,
             status |= 1u;
         }
         /* bit 1 = spooling file or terminal/TAD (0 for a plain mass-storage file) */
-        if (is_terminal(e->object_entry.device_number)) status |= 2u;
+        if (e->is_terminal) status |= 2u;
         /* A mass-storage file: the TYPRING SINTRAN III gave for the scratch file. A
          * terminal opened as a file is not measured and keeps 0. */
-        if (!is_terminal(e->object_entry.device_number)) typing = GTYPR_TYPRING_FILE;
+        if (!e->is_terminal) typing = GTYPR_TYPRING_FILE;
     } else if (is_terminal(unit)) {
         /* <unit> was a device number for a terminal/TAD, not an open file. */
         status |= 2u;

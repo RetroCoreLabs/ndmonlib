@@ -17,6 +17,7 @@
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_terminal_state.h"
 #include "mon_log.h"
@@ -42,7 +43,7 @@ MonResult mon_22B_OutUpTo8Bytes(MonContext* ctx) {
 /* The work part, the same for both CPUs: a->OutData holds the bytes the caller gave (at
  * most 8; the ND-500 fetch stops reading after a 0 byte). */
 MonResult mon_work_22B_OutUpTo8Bytes(MonContext* ctx, MonArgs_22B* a) {
-    uint32_t device_no = a->DeviceNo;
+    uint32_t device_no = mon_file_terminal_device(a->DeviceNo);
     uint32_t limit = a->OutData_len;
 
     mon_log(MON_LOG_DEBUG, MON_ID_22B ": IN: DeviceNo=%o, %u bytes", device_no, limit);
@@ -57,7 +58,12 @@ MonResult mon_work_22B_OutUpTo8Bytes(MonContext* ctx, MonArgs_22B* a) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);  /* 240B Illegal device type */
         return MON_ERROR;
     }
-    if (!is_character_device(device_no) && !is_terminal(device_no)) {
+    if (mon_is_other_terminal(device_no)) {
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);  /* 005B: 46B, 61B (MONTN) */
+        return MON_ERROR;
+    }
+    if ((!is_character_device(device_no) && !is_terminal(device_no)) ||   /* 240B: 11B (MONTN) */
+        (device_no > 1u && device_no <= 077u && !mon_logical_device_defined(device_no))) {
         mon_log(MON_LOG_WARN, MON_ID_22B ": Unsupported device %o", device_no);
         mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);  /* 240B Illegal device type */
         return MON_ERROR;

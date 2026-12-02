@@ -316,6 +316,7 @@ typedef struct MonSession {
  * ========================================================================= */
 
 #define MON_ROOT_PATH_MAX 512u
+#define MON_TERMINALS_MAX 256u
 #define MON_BACKGROUND_MAX 99u      /* two digits in SCRATCHnn; the pack's own count not measured */
 
 typedef struct MonSystem {
@@ -346,6 +347,11 @@ typedef struct MonSystem {
     /* The terminal each background program is given to, by nn - 1 (0: none yet). A terminal keeps
      * its program, also after the log-out (measured; mon_session_set_terminal). */
     uint16_t background_terminal[MON_BACKGROUND_MAX];
+
+    /* The logical device numbers of the terminals this SINTRAN has, in terminal order, TADs last
+     * (mon_system_set_terminals) */
+    uint16_t terminals[MON_TERMINALS_MAX];
+    size_t   terminal_count;
 
     /* What the line after the version line says at a log-in (mon_login.h); empty: no such line. The
      * lane-2 pack has "--- RETROCORE EMULATED L ---": it is the system's own text. */
@@ -389,12 +395,29 @@ void mon_session_init(MonSession* s);
  * background_no is 0 and scratch_file empty. */
 void mon_session_set_terminal(MonSession* s, uint16_t terminal_no);
 
-/* Puts s on the list of sessions with a terminal, as terminal_no; 0: the lowest number no session on
- * the list has. Gives the number (mon_session_set_terminal), or 0 and does nothing: the number is
- * taken, or none is left, or no background program is left, or s is on the list. A session without a
+/* Which terminals this SINTRAN has: their logical device numbers in terminal order, a host's setting (the
+ * generation decides it in SINTRAN III). numbers NULL: the lane-2 pack's (SINTRAN III VSX/500 L; read with
+ * @TERMINAL-STATUS, nd-lang docs/measurements/terminal-numbers-2026-12-02.md): 1, 44B to 47B, 60B to 67B, 7, 17B,
+ * 52B to 57B, 70B to 77B, 1040B to 1052B, and the TADs 1400B to 1411B. 0; or -1 and why, with nothing changed:
+ * no number, more than MON_TERMINALS_MAX, one twice, one that is 0, a file number (100B to 177B) or above
+ * 3777B. At the start of the host: a session on the list keeps the number it has. */
+int mon_system_set_terminals(const uint16_t* numbers, size_t count, char* why, size_t why_max);
+
+/* A terminal access device (1400B to 1537B, appendix B): for log-ins over XMSG, never given by
+ * mon_session_add(s, 0). */
+bool mon_terminal_is_tad(uint32_t dev);
+
+/* dev is another terminal of the list than the own one of the session served. */
+bool mon_is_other_terminal(uint32_t dev);
+
+/* Puts s on the list of sessions with a terminal, as terminal_no, the logical device number; 0: the first
+ * terminal of the system's list that no session has, a TAD never. Gives the number (mon_session_set_terminal),
+ * or 0 and does nothing: the number is not on the system's list, is taken, or none is free, or no background
+ * program is left, or s is on the list; mon_session_add_why says which. A session without a
  * terminal (only mon_file_ calls) is not put on it: no number, no line in WHO-IS-ON; the file rules
  * hold for it all the same. On the thread that owns the SINTRAN state. */
 uint16_t mon_session_add(MonSession* s, uint16_t terminal_no);
+uint16_t mon_session_add_why(MonSession* s, uint16_t terminal_no, char* why, size_t why_max);
 
 /* Takes s off the list (nothing when it is not on it), before its record is freed. Releases nothing:
  * mon_session_end does that. NULL: the console session. A host at whose console nobody sits takes it

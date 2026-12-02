@@ -24,6 +24,7 @@
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_terminal_state.h"
 #include <stdlib.h>
@@ -61,7 +62,7 @@ MonResult mon_162B_OutString(MonContext* ctx) {
 /* The work part, the same for both CPUs: a->TextWrite holds the bytes the caller gave, already
  * cut to the count and to 2048, and ending at the apostrophe when there is one. */
 MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
-    uint32_t device_no = a->DeviceNo;
+    uint32_t device_no = mon_file_terminal_device(a->DeviceNo);
     uint32_t limit = a->TextWrite_len;
 
     mon_log(MON_LOG_DEBUG, MON_ID_162B ": IN: DeviceNo=%o, %u bytes", device_no, limit);
@@ -76,6 +77,10 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
      * (Before 2026-11-30 a file number gave 174B and 52 in ReturnStatus, from no source,
      * and 777B printed the text.)
      * nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md, BUGS.md M10. */
+    if (mon_is_other_terminal(device_no)) {
+        mon_request_halt(ctx, "OutString (162B) on another terminal than the own one was not measured");
+        return MON_ERROR;
+    }
     if (is_mass_storage_file(device_no) ||
         (!is_character_device(device_no) && !is_terminal(device_no))) {
         mon_log(MON_LOG_WARN, MON_ID_162B ": device %o refused", device_no);

@@ -105,37 +105,6 @@ static MonResult handle_character_device(MonContext* ctx, uint32_t device_no,
 }
 
 /* Handle terminals (1024+): Return synthetic terminal ObjectEntry */
-static MonResult handle_terminal_device(MonContext* ctx, uint32_t device_no,
-                                        uint32_t buff_addr) {
-    ObjectEntry entry;
-    char name[17];
-
-    /* Calculate terminal number from device number range */
-    uint32_t term_num;
-    if (device_no >= 1024 && device_no <= 1087) {
-        term_num = device_no - 1024 + 65;  /* Terminals 65-128 */
-    } else if (device_no >= 1472 && device_no <= 1535) {
-        term_num = device_no - 1472 + 129; /* Terminals 129-192 */
-    } else if (device_no >= 1536 && device_no <= 1599) {
-        term_num = device_no - 1536 + 193; /* Terminals 193-256 */
-    } else {
-        term_num = device_no;
-    }
-
-    snprintf(name, sizeof(name), "TERMINAL-%u", term_num);
-    object_entry_init_terminal(&entry, name, (uint16_t)device_no);
-
-    /* Serialize and write to memory */
-    uint8_t buffer[64];
-    object_entry_to_buffer(&entry, buffer);
-    write_object_entry_to_memory(ctx, buff_addr, buffer);
-
-    mon_log(MON_LOG_INFO, MON_ID_41B ": OUT: Terminal %o (device %o) -> '%s'",
-            term_num, device_no, name);
-
-    mon_set_success(ctx);
-    return MON_SUCCESS;
-}
 
 /* Handle mass storage files (64-127): Look up in OpenFileTable */
 static MonResult handle_mass_storage_file(MonContext* ctx, uint32_t file_number,
@@ -233,7 +202,8 @@ MonResult mon_41B_ReadObjectEntry(MonContext* ctx) {
     }
 
     if (is_terminal(file_number)) {
-        return handle_terminal_device(ctx, file_number, buff_addr);
+        mon_request_halt(ctx, "ReadObjectEntry (41B) of a terminal above 77B was not measured");
+        return MON_ERROR;
     }
 
     /* Unsupported device class */

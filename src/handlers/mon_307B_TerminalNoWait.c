@@ -17,6 +17,7 @@
  * own terminal was measured there; the rest by nd-lang tests/moncall M307 (below).
  */
 
+#include "mon_file_table.h"
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -32,7 +33,7 @@ MonResult mon_307B_TerminalNoWait(MonContext* ctx) {
 }
 
 MonResult mon_work_307B_TerminalNoWait(MonContext* ctx, MonArgs_307B* a) {
-    uint32_t device_no = a->DeviceNumber;
+    uint32_t device_no = mon_file_terminal_device(a->DeviceNumber);
     uint32_t io_flag = a->IOFlag;
     uint32_t flag = a->NoWaitFlag;
     /* SINTRAN III, a PLANC-500 program on the ND-5000, twice on two boots (nd-lang

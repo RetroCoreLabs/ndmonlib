@@ -67,6 +67,7 @@ static MonResult gdevt_answer(MonContext* ctx, uint32_t device_no, uint32_t io_f
         }
         device_no = 1;
     }
+    device_no = mon_file_terminal_device(device_no);   /* the own terminal's number */
     if (io_flag > 1 && !(nd100 && io_flag == 2 && device_no == 1)) {
         mon_request_halt(ctx, "GetDeviceType (263B): this IOFlag was not measured on SINTRAN III");
         return MON_ERROR;

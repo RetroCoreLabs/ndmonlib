@@ -5166,9 +5166,12 @@ static void test_in8andflag_310B_nd100(void) {
         }
     }
     memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
-    c.t = 5; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+    c.t = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
     check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-          "ND-100 310B on a device other than 1 stops by name (not measured)");
+          "ND-100 310B on device 3 stops by name (not measured)");
+    c.skip = -1; c.t = 5; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0310;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.a == 0240u,
+          "ND-100 310B on a number with no device (5): 240B (MONTN, 11B)");
     mon_terminal_state_reset();
     mon_file_table_set_console(before);
 }

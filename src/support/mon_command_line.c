@@ -379,7 +379,8 @@ static bool decimal(const char* s, long* value) {
 
 /* The terminal a command names: 0 and *t; 1 refused and printed. Empty: the own terminal. A number
  * that is not decimal is printed with an empty line on both sides, one of no terminal (0, -1, 5,
- * 999) with none. The terminals of this SINTRAN are those of the sessions on the list. */
+ * 999) with none. The terminals are those of the system's list
+ * (mon_system_set_terminals); *t NULL: one that no session has. */
 static int terminal_of(const char* text, MonSession** t) {
     long n;
     *t = mon_session();
@@ -394,6 +395,10 @@ static int terminal_of(const char* text, MonSession** t) {
             *t = o;
             return 0;
         }
+    }
+    if (n > 0 && n <= 03777 && is_terminal((uint32_t)n)) {
+        *t = NULL;   /* a terminal nobody uses */
+        return 0;
     }
     mon_command_put_text("ILLEGAL PARAMETER\r\n");
     return 1;
@@ -429,7 +434,7 @@ static int run_get_terminal_type(const Fields* f, const char* text, char* why, s
     long type;
     (void)text; (void)why; (void)why_max;
     if (terminal_of(field(f, 0), &t) != 0) return MON_COMMAND_DONE;
-    type = (int16_t)t->terminals[1].terminal_type;
+    type = t ? (int16_t)t->terminals[1].terminal_type : 0;   /* 0: 36, 48 and 768, nobody there (lane 2) */
     /* "TERMINAL TYPE:      53", "TERMINAL TYPE:  -    1" */
     snprintf(line, sizeof line, "\r\nTERMINAL TYPE:  %c%5ld\r\n", type < 0 ? '-' : ' ',
              type < 0 ? -type : type);

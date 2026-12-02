@@ -33,6 +33,7 @@
  * stop is left only for a console that cannot, or input that ends for good.
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_terminal_input.h"
 #include "mon_log.h"
@@ -51,8 +52,16 @@ MonResult mon_310B_In8AndFlag(MonContext* ctx) {
 /* The work part (ND-100 form only). */
 MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
     static char why[120]; /* halt_reason is kept as a pointer */
-    uint32_t device_no = a->DeviceNumber;
+    uint32_t device_no = mon_file_terminal_device(a->DeviceNumber);
 
+    if (mon_is_other_terminal(device_no)) {
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);   /* 005B: 46B, 61B (MONTN) */
+        return MON_ERROR;
+    }
+    if (device_no == 0777u || (device_no > 1u && device_no <= 077u && !mon_logical_device_defined(device_no))) {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B: 11B, 777B (MONTN) */
+        return MON_ERROR;
+    }
     if (device_no != 1u) {
         snprintf(why, sizeof why, "In8AndFlag (310B) on logical device %oB: only the own terminal "
                  "(1) is measured", (unsigned)device_no);

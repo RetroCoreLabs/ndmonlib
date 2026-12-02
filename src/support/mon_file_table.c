@@ -373,13 +373,6 @@ bool is_mass_storage_file(uint32_t dev) {
     return dev >= 64 && dev <= 127;
 }
 
-bool is_terminal(uint32_t dev) {
-    /* Multiple terminal ranges */
-    return (dev >= 1024 && dev <= 1087) ||  /* Terminals 65-128 (octal 2000-2077) */
-           (dev >= 1472 && dev <= 1535) ||  /* Terminals 129-192 (octal 2700-2777) */
-           (dev >= 1536 && dev <= 1599);    /* Terminals 193-256 (octal 3000-3077) */
-}
-
 /* ============================================================
  * Reservation API (MON 122/123)
  * ============================================================ */
@@ -404,7 +397,14 @@ static void release_session_reservations(void) {
     }
 }
 
+/* 1 is the own terminal (appendix B): the reservation is that of the terminal's number, so two
+ * terminals that each reserve 1 reserve two devices. */
+static uint32_t reserved_number(uint32_t device_no) {
+    return device_no == 1u ? mon_session()->terminal_no : device_no;
+}
+
 int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
+    device_no = reserved_number(device_no);
     if (device_no >= MAX_DEVICES) {
         mon_log(MON_LOG_WARN, "MON RESRV: Device number %u out of range", device_no);
         return -1;
@@ -449,6 +449,7 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
 }
 
 int mon_release_device(uint32_t device_no, uint8_t io_flag) {
+    device_no = reserved_number(device_no);
     if (device_no >= MAX_DEVICES) {
         return -1;
     }
@@ -490,6 +491,7 @@ int mon_release_device(uint32_t device_no, uint8_t io_flag) {
 }
 
 bool mon_is_device_reserved(uint32_t device_no, uint8_t io_flag) {
+    device_no = reserved_number(device_no);
     if (device_no >= MAX_DEVICES) {
         return false;
     }
@@ -1228,6 +1230,11 @@ bool mon_name_is_terminal(const char* name) {
 }
 
 uint32_t mon_file_terminal_device(uint32_t file_no) {
+    /* The number of the own terminal is the own terminal: from terminal 47B, 16B, 66B and 2B of 47B
+     * answered as of 1 (nd-lang probe MONTN, lane 2; the other calls: inference). Not a number an ND-500
+     * program gave a file. */
+    if (file_no > 1u && file_no == mon_session()->terminal_no &&
+        mon_file_number_resolve((int)file_no) == (int)file_no) return 1u;
     return mon_file_is_terminal_number(file_no) ? 1u : file_no;
 }
 

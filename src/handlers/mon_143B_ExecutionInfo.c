@@ -26,6 +26,7 @@
  * Reference: ND-860228.2 EN (SINTRAN III Monitor Calls)
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_config.h"
@@ -53,8 +54,9 @@
  * handlers/mon_511B_DVIO.c.
  */
 #define DEFAULT_EXEC_MODE       0       /* Interactive program (0=interactive, 3=RT) */
-#define DEFAULT_INPUT_DEV       1       /* Terminal (interactive command input) */
-#define DEFAULT_OUTPUT_DEV      1       /* Output device 1 (terminal) */
+/* InputDev and OutputDev: the terminal's logical device number, 1 at the console and 47B at terminal 39
+ * (nd-lang probe MONTN, ND-100 programs on lane 2; from an ND-500 program at another terminal than the
+ * console inference). */
 
 /* The owner's directory index and user index: SINTRAN III gives the ones in the user's
  * entry in the user file (measured on lane 2 - SINTRAN III VSX/500 L under nd100x with
@@ -76,8 +78,8 @@ MonResult mon_143B_ExecutionInfo(MonContext* ctx) {
 /* The work part, the same for both CPUs. */
 MonResult mon_work_143B_ExecutionInfo(MonContext* ctx, MonArgs_143B* a) {
     uint32_t exec_mode = DEFAULT_EXEC_MODE;
-    uint32_t input_dev = DEFAULT_INPUT_DEV;
-    uint32_t output_dev = DEFAULT_OUTPUT_DEV;
+    uint32_t input_dev = mon_session()->terminal_no;
+    uint32_t output_dev = mon_session()->terminal_no;
     uint32_t user_index;
     unsigned dir_idx = 0, usr_idx = 0;
     const char* user = mon_config_get_current_user();

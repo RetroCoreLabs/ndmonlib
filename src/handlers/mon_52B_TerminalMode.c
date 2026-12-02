@@ -19,6 +19,7 @@
  * the call to not error.
  */
 
+#include "mon_file_table.h"
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -32,7 +33,7 @@ MonResult mon_52B_TerminalMode(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    uint32_t device_no = mon_read_param_word(ctx, 0);
+    uint32_t device_no = mon_file_terminal_device(mon_read_param_word(ctx, 0));
     uint32_t mode      = mon_read_param_word(ctx, 1);
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
     MON_LOG_IN_WORD(ctx, 1, "Mode");

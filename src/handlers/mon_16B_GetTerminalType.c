@@ -10,6 +10,7 @@
  *   [O] TerminalType (INTEGER2): output
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -53,7 +54,7 @@ MonResult mon_16B_GetTerminalType(MonContext* ctx) {
 
 /* The work part, the same for both CPUs. */
 MonResult mon_work_16B_GetTerminalType(MonContext* ctx, MonArgs_16B* a) {
-    uint32_t device_no = a->DeviceNumber;
+    uint32_t device_no = mon_file_terminal_device(a->DeviceNumber);
     mon_log(MON_LOG_DEBUG, MON_ID_16B ": IN: DeviceNumber=%o", device_no);
 
 
@@ -82,6 +83,16 @@ MonResult mon_work_16B_GetTerminalType(MonContext* ctx, MonArgs_16B* a) {
         mon_log(MON_LOG_WARN, MON_ID_16B ": device %o is a file number, no terminal", device_no);
         mon_set_error(ctx, MON_ERR_BAD_FILE_NUMBER);  /* 2; the ND-500 return makes it 1003B */
         return MON_ERROR;
+    }
+    /* Another terminal of the system: its type, 0 for one that nobody uses (44B, 60B... from terminals
+     * 1 and 47B, nd-lang probe MONTN on lane 2, an ND-100 program; GET-TERMINAL-TYPE gave 0 too). */
+    if (mon_is_other_terminal(device_no)) {
+        a->TerminalType = 0u;
+        for (MonSession* o = mon_system()->sessions; o; o = o->next) {
+            if (o->terminal_no == device_no) a->TerminalType = (uint32_t)o->terminals[1].terminal_type;
+        }
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
     if (device_no != 0 && device_no != 1) {
         mon_log(MON_LOG_WARN, MON_ID_16B ": device %o is no terminal", device_no);

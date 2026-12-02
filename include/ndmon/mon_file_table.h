@@ -547,7 +547,7 @@ void object_entry_init_file(ObjectEntry* entry, const char* name, const char* ty
 /* Device classification (based on SINTRAN Appendix B) */
 bool is_character_device(uint32_t dev);
 bool is_mass_storage_file(uint32_t dev);
-bool is_terminal(uint32_t dev);
+bool is_terminal(uint32_t dev);   /* on the system's terminal list, 1 and the TADs too (mon_session.h) */
 
 /* True for a logical device number 0 to 77B that SINTRAN III VSX/500 L has on the lane-2
  * pack (its LOGPH table, read live); false otherwise and for every number above 77B. */

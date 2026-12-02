@@ -124,7 +124,7 @@ MonResult mon_511B_DVIO(MonContext* ctx) {
         }
     }
 
-    uint32_t device_no   = mon_read_param_word(ctx, DVIO_ARG_DEVICE);
+    uint32_t device_no   = mon_file_terminal_device(mon_read_param_word(ctx, DVIO_ARG_DEVICE));
     uint32_t out_bytes   = mon_read_param_word(ctx, DVIO_ARG_OUT_COUNT);
     uint32_t out_buffer  = ctx->arg_addresses[DVIO_ARG_OUT_BUFFER];
     uint32_t max_bytes   = mon_read_param_word(ctx, DVIO_ARG_MAX_BYTES);

@@ -48,7 +48,19 @@ number, and an empty scratch file's object entry had byte count 0 (that check fa
 Built 2026-12-02 (`test_sessions`, 5 checks failed first; asked by sintranx S21): a host without a console takes it off the
 list with `mon_session_remove(NULL)`, and its first terminal is number 1; 30B and 27B know BAK05 to BAK99 (until then
 BAK01 to BAK04 only, and 30B stopped by name in the fourth terminal). BAK01 to BAK04 are measured on lane 2 and equal to the
-list; BAK05 to BAK99 are from the L07 list alone, not measured. The text of 30B's YAML still says BAK02 and up are not entered.
+list; BAK05 to BAK99 are from the L07 list alone, not measured.
+
+**Terminal numbers are logical device numbers** (built 2026-12-02; nd-lang probe MONTN, terminals 1 and 47B of lane 2,
+`docs/measurements/terminal-numbers-2026-12-02.md`; `test_sessions` terminals). Before: `mon_session_add(s, 0)` counted 1, 2, 3
+(2 and 3 are the error device and a punch), `is_terminal` said yes to 2000B to 3077B only, and 1B, 22B and the others took any
+number below 100B for the own terminal. Now: the system has a list (`mon_system_set_terminals`; default: the lane-2 pack's), 0
+gives its first free terminal and never a TAD, another number must be on it. The own number is the own terminal; another terminal
+of the list gives 5 for 1B, 2B, 22B, 310B, its type for 16B, its count for 66B; 143B gives the number; a number with no device 124B, 123B (ND-100), 240B,
+240B, 33B, 240B. 122B and 123B of device 1 reserve the terminal's own number. Inference: the same answers to an ND-500 program for
+1B and 22B; 66B of a terminal with a user; the own number in the other calls; device 1 as the own number in a reservation.
+Stop by name: 24B, 162B, 503B, 504B of another terminal; 41B of a terminal above 77B. Not on the list: 1560B (880), a Telefix
+background terminal that @TERMINAL-STATUS took. The YAMLs of 1B, 2B, 16B, 22B, 30B, 66B, 143B, 310B and 330B do not say this yet:
+both copies change together, and NDInsight is not pushed now.
 
 Open:
 - **Two users, one file** (built 2026-12-02: one record for an open file over all sessions, `share_answer` in

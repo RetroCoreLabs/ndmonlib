@@ -16,6 +16,7 @@
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_terminal_state.h"
 #include "mon_log.h"
@@ -33,7 +34,7 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
     }
 
     /* Read parameters */
-    uint32_t device_no = mon_read_param_word(ctx, 0);
+    uint32_t device_no = mon_file_terminal_device(mon_read_param_word(ctx, 0));
     /* OutData is the address of a descriptor [count:4][address:4], as PLANC-500's
      * #MON_P hands a BYTES parameter over, and min(count, 8) bytes are written.
      * Measured under SINTRAN III VSX/500 L (nd100x with its ND-5000, nd-lang probes
@@ -53,6 +54,10 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
     mon_log(MON_LOG_DEBUG, MON_ID_24B ": IN: DeviceNo=%o, DataAddr=0x%08X",
             device_no, data_addr);
 
+    if (mon_is_other_terminal(device_no)) {
+        mon_request_halt(ctx, "Out8Bytes (24B) on another terminal than the own one was not measured");
+        return MON_ERROR;
+    }
     /* Route by device class */
     if (is_character_device(device_no) || is_terminal(device_no)) {
         /* Character device or terminal: use console I/O */

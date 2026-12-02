@@ -15,6 +15,7 @@
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_terminal_state.h"
 #include "mon_log.h"
@@ -36,7 +37,7 @@ MonResult mon_504B_OutputString(MonContext* ctx) {
     }
 
     /* Read parameters */
-    uint32_t device_no = mon_read_param_word(ctx, 0);
+    uint32_t device_no = mon_file_terminal_device(mon_read_param_word(ctx, 0));
     uint32_t num_bytes = mon_read_param_word(ctx, 1);
     uint32_t buffer_addr = ctx->arg_addresses[2];
 
@@ -109,6 +110,10 @@ MonResult mon_dvouts_write(MonContext* ctx, uint32_t device_no,
         mon_log(MON_LOG_DEBUG, MON_ID_504B ":     Hex: %s", hex_buf);
     }
 
+    if (mon_is_other_terminal(device_no)) {
+        mon_request_halt(ctx, "OutputString (504B) on another terminal than the own one was not measured");
+        return MON_ERROR;
+    }
     /* Route by device class */
     if (is_character_device(device_no) || is_terminal(device_no)) {
         /* Character device or terminal: use console I/O */

@@ -97,11 +97,11 @@ static void list(void)
     check(mon_session_add(&s_c, 39) == 0 && !s_c.listed, "a number taken is refused");
     check(mon_session_add(&s_a, 60) == 0 && s_a.terminal_no == 50, "a session on the list is refused");
     mon_session_remove(&s_a);
-    check(mon_session_add(&s_c, 0) == 2 && s_c.background_no == 4,
-          "0: the lowest number free; the background number of terminal 50 is not given again");
+    check(mon_session_add(&s_c, 0) == 36 && s_c.background_no == 4,
+          "0: the first terminal free, 44B (the pack has no 11B, 42B, 43B); the background number of terminal 50 is not given again");
     check(mon_session_add(&s_a, 50) == 50 && s_a.background_no == 2, "terminal 50 has its own again");
     mon_session_remove(&s_c);
-    check(mon_session_add(&s_d, 0) == 2 && s_d.background_no == 4, "a number is free again after remove");
+    check(mon_session_add(&s_d, 0) == 36 && s_d.background_no == 4, "a number is free again after remove");
     mon_session_remove(&s_d);
     mon_session_remove(&s_d);
     check(!s_d.listed, "remove twice");
@@ -599,6 +599,112 @@ static void user_calls(void)
     s_n = 0;
 }
 
+/* The terminals of the system: the lane-2 pack's list, a host's own, and what the calls say of the
+ * numbers (nd-lang probe MONTN, run at terminal 47B). */
+static void terminals(void)
+{
+    static const uint16_t order[] = {36, 37, 38, 39, 48, 49, 50, 51, 52, 53, 54, 55, 7, 15, 42, 43, 44, 45, 46, 47,
+                                     56, 57, 58, 59, 60, 61, 62, 63, 544, 545, 546, 547, 548, 549, 550, 551, 552,
+                                     553, 554};
+    static MonSession t[40], tad;
+    MonSession *before = mon_session();
+    char why[100] = "";
+    unsigned n = 0;
+    while (mon_system()->sessions != &mon_system()->console)
+    {
+        mon_session_remove(mon_system()->sessions);
+    }
+    for (unsigned i = 0; i < 40; i++)
+    {
+        mon_session_init(&t[i]);
+        t[i].console = &s_io;
+    }
+    mon_session_init(&tad);
+    while (n < 39 && mon_session_add(&t[n], 0) == order[n])
+    {
+        n++;
+    }
+    check(n == 39, "0 gives the pack's terminals in terminal order");
+    check(mon_session_add_why(&t[39], 0, why, sizeof why) == 0 && strstr(why, "free") != NULL,
+          "none free is refused; a TAD is not given");
+    check(mon_session_add(&tad, 01400) == 01400, "a TAD is given by its number");
+    mon_session_remove(&tad);
+    check(mon_session_add_why(&tad, 2, why, sizeof why) == 0 && strstr(why, "no terminal 2") != NULL,
+          "2, the error device, is refused");
+    check(is_terminal(1) && is_terminal(01411) && is_terminal(077) && !is_terminal(2) && !is_terminal(011) &&
+          !is_terminal(01412) && !is_terminal(02000), "is_terminal follows the list");
+
+    for (unsigned i = 0; i < 39; i++)
+    {
+        if (i != 3)
+        {
+            mon_session_remove(&t[i]);
+        }
+    }
+    MonSession *s = &t[3];
+    check(s->terminal_no == 047 && mon_session_set_user(s, "SYSTEM") == MON_PASSWORD_OK, "terminal 47B");
+    s->terminals[1].terminal_type = 52;
+    call(s, 016, "", 0, 047);
+    check(answered(1, 52), "16B of the own number: the own terminal");
+    call(s, 016, "", 0, 044);
+    check(answered(1, 0), "16B of another terminal nobody uses: 0");
+    call(s, 016, "", 0, 011);
+    check(answered(0, 033), "16B of a number with no device: 033B");
+    call(s, 066, "", 0, 061);
+    check(answered(1, 0), "66B of another terminal: 0");
+    call(s, 066, "", 0, 011);
+    check(answered(0, 0240), "66B of 11B: 240B");
+    s_n = 0;
+    call(s, 2, "", '*', 047);
+    check(s_n == 1 && told("*"), "2B of the own number writes to the own terminal");
+    call(s, 2, "", '*', 044);
+    check(answered(0, 5) && s_n == 0, "2B of another terminal: 5");
+    call(s, 2, "", '*', 01040);
+    check(answered(0, 5) && s_n == 0, "2B of a terminal above 77B: 5");
+    call(s, 2, "", '*', 011);
+    check(answered(0, 0123), "2B of 11B: 123B");
+    call(s, 1, "", 0, 046);
+    check(answered(0, 5), "1B of another terminal: 5");
+    call(s, 1, "", 0, 011);
+    check(answered(0, 0124), "1B of 11B: 124B");
+    call(s, 022, "", 0, 061);
+    check(answered(0, 5), "22B of another terminal: 5");
+    call(s, 022, "", 0, 011);
+    check(answered(0, 0240), "22B of 11B: 240B");
+    call(s, 0310, "", 0, 046);
+    check(answered(0, 5), "310B of another terminal: 5");
+    call(s, 0330, "", 0300, 48);
+    check(answered(1, 0) && s_mem[0311] == 0177777u, "330B of a terminal with no session: nobody logged in");
+    (void)mon_session_serve(s);
+    check(mon_reserve_device(1, 0, false) == 0 && mon_is_device_reserved(047, 0), "device 1 reserved is 47B");
+    (void)mon_session_serve(&mon_system()->console);
+    check(!mon_is_device_reserved(1, 0) && mon_reserve_device(047, 0, false) == -1,
+          "the console's own device 1 is free, 47B is taken");
+    (void)mon_session_serve(s);
+    check(mon_release_device(047, 0) == 0, "released by its number");
+
+    FILE *f = fopen(s_path, "w");
+    if (f != NULL)
+    {
+        (void)fputs("{\"users\":[{\"name\":\"SYSTEM\",\"directory_index\":0,\"user_index\":9}]}", f);
+        (void)fclose(f);
+    }
+    call(s, 0143, "", 0, 0);
+    check(s_cpu.a == 0 && s_cpu.t == 047 && s_cpu.d == 047 && s_cpu.x == 011, "143B: the terminal's number");
+
+    static const uint16_t mine[] = {1, 011, 01400}, twice[] = {1, 1}, file[] = {0100};
+    check(mon_system_set_terminals(twice, 2, why, sizeof why) == -1 && strstr(why, "twice") != NULL &&
+          mon_system_set_terminals(file, 1, why, sizeof why) == -1 &&
+          mon_system_set_terminals(mine, 0, why, sizeof why) == -1, "a bad list is refused");
+    check(mon_system_set_terminals(mine, 3, why, sizeof why) == 0 && mon_session_add(&t[0], 0) == 011 &&
+          mon_session_add(&t[1], 0) == 0 && !is_terminal(044), "a host's own list");
+    mon_session_remove(&t[0]);
+    mon_session_remove(s);
+    check(mon_system_set_terminals(NULL, 0, why, sizeof why) == 0 && is_terminal(044), "the default again");
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 /* A host without a console: its first terminal is number 1, with BAK01 and SCRATCH01. */
 static void no_console(void)
 {
@@ -651,6 +757,7 @@ int main(void)
 #endif
     passwords();
     user_calls();
+    terminals();
     no_console();
     background_programs();
     char cmd[128];

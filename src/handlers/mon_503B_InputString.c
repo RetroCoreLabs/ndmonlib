@@ -94,7 +94,7 @@ MonResult mon_503B_InputString(MonContext* ctx) {
                     _i, ctx->arg_addresses[_i], mon_read_param_word(ctx, (int)_i));
         }
     }
-    uint32_t device_no = mon_read_param_word(ctx, 0);
+    uint32_t device_no = mon_file_terminal_device(mon_read_param_word(ctx, 0));
     uint32_t max_bytes = mon_read_param_word(ctx, 1);
     uint32_t buffer_addr = ctx->arg_addresses[3];     /* Output: string buffer */
 
@@ -232,6 +232,10 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
         return MON_ERROR;
     }
 
+    if (mon_is_other_terminal(device_no)) {
+        mon_request_halt(ctx, "InputString (503B) on another terminal than the own one was not measured");
+        return MON_ERROR;
+    }
     /* Identify device type */
     const char* dev_type = "unknown";
     if (is_character_device(device_no)) dev_type = "character";

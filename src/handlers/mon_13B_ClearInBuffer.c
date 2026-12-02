@@ -33,7 +33,7 @@ MonResult mon_work_13B_ClearInBuffer(MonContext* ctx, MonArgs_13B* a) {
      * buffer every time. So the keys typed ahead are dropped. Only the own terminal
      * (0 or 1) was measured; any other device is refused by name. Not measured: 13B
      * when the input comes from a MODE file; here such input is kept (below). */
-    uint32_t device_no = a->DeviceNumber;
+    uint32_t device_no = mon_file_terminal_device(a->DeviceNumber);
     if (device_no > 1) {
         static char why[96];
         snprintf(why, sizeof why,

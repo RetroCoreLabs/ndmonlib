@@ -21,6 +21,7 @@
  * handler (BUGS.md M18).
  */
 
+#include "mon_session.h"
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -37,7 +38,7 @@ MonResult mon_66B_InBufferSpace(MonContext* ctx) {
 }
 
 MonResult mon_work_66B_InBufferSpace(MonContext* ctx, MonArgs_66B* a) {
-    uint32_t device_no = a->DeviceNumber;
+    uint32_t device_no = mon_file_terminal_device(a->DeviceNumber);
     /* SINTRAN III, twice on two boots (nd-lang tests/moncall M66, BUGS.md M18): from a
      * PLANC-500 program on the ND-5000, device 1 gave the count (0, nothing typed ahead);
      * devices 0, 777B, the scratch file 100B and 101B (no file open) gave 240B Illegal
@@ -51,12 +52,28 @@ MonResult mon_work_66B_InBufferSpace(MonContext* ctx, MonArgs_66B* a) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);       /* 174B */
         return MON_ERROR;
     }
-    if (device_no != 1) {
+    /* Another terminal: the bytes waiting there; 0 for one that nobody uses (MONTN). Of one with a
+     * session: inference from that. */
+    MonSession* other = NULL;
+    if (mon_is_other_terminal(device_no)) {
+        for (MonSession* o = mon_system()->sessions; o; o = o->next) {
+            if (o->terminal_no == device_no) other = o;
+        }
+        if (!other) {
+            a->NoOfBytes = 0u;
+            if (ctx->arg_count >= 2) mon_write_param_word(ctx, 1, 0u);
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+    } else if (device_no != 1) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);     /* 240B */
         return MON_ERROR;
     }
     size_t waiting = 0;
-    if (!mon_console_count_input(&waiting, NULL)) {
+    MonSession* before = other ? mon_session_serve(other) : NULL;
+    const bool counted = mon_console_count_input(&waiting, NULL);
+    if (other) (void)mon_session_serve(before);
+    if (!counted) {
         mon_request_halt(ctx, "InBufferSpace (66B): the console in use cannot show the bytes "
                               "waiting without reading them (no peek_waiting)");
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);

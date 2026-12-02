@@ -11,6 +11,7 @@
  *   [I] TerminalType (INTEGER2): input
  */
 
+#include "mon_file_table.h"
 #include "mon.h"
 #include "mon_calling_gen.h"
 #include "mon_log.h"
@@ -30,7 +31,7 @@ MonResult mon_17B_SetTerminalType(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    uint32_t device_no = mon_read_param_word(ctx, 0);
+    uint32_t device_no = mon_file_terminal_device(mon_read_param_word(ctx, 0));
     uint32_t type      = mon_read_param_word(ctx, 1);
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
     MON_LOG_IN_WORD(ctx, 1, "TerminalType");
@@ -48,7 +49,7 @@ MonResult mon_17B_SetTerminalType(MonContext* ctx) {
  * with A 6 skipped, 16B then gave 6. Devices other than 0 and 1 were not measured from an
  * ND-100 program and stop by name. */
 MonResult mon_work_17B_SetTerminalType(MonContext* ctx, MonArgs_17B* a) {
-    if (a->DeviceNumber != 0u && a->DeviceNumber != 1u) {
+    if (a->DeviceNumber != 0u && mon_file_terminal_device(a->DeviceNumber) != 1u) {
         mon_request_halt(ctx, "SetTerminalType (17B) from an ND-100 program on a device other "
                               "than 0 and 1 was not measured");
         return MON_ERROR;

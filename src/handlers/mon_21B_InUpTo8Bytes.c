@@ -38,14 +38,14 @@ MonResult mon_21B_InUpTo8Bytes(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    uint32_t device_no = mon_read_param_word(ctx, 0);
+    uint32_t device_no = mon_file_terminal_device(mon_read_param_word(ctx, 0));
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
 
     if (device_no == 0) device_no = 1;
-    if (!is_terminal(device_no) && device_no != 1u) {
+    if (device_no != 1u) {
         static char why[96];
         snprintf(why, sizeof why,
-                 "InUpTo8Bytes (21B) on logical device %oB: only a terminal is measured", device_no);
+                 "InUpTo8Bytes (21B) on logical device %oB: only the own terminal is measured", device_no);
         mon_request_halt(ctx, why);
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);
         return MON_ERROR;

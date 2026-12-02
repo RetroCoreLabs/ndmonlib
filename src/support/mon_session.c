@@ -62,6 +62,68 @@ static const BackgroundRt k_background_rt[MON_BACKGROUND_MAX] = {
 static MonSystem s_system;
 static bool s_system_ready = false;
 
+/* The lane-2 pack's terminals: @TERMINAL-STATUS took 1, 7, 17B, 44B to 47B, 52B to 77B, 1040B to 1052B, 1400B,
+ * 1401B and 1411B of the numbers tried (0 to 77B, 776B to 1103B, 1400B 1401B 1411B 1412B 1440B 1477B 1500B 1537B 1540B, 2000B 2001B
+ * 2077B, 2700B, 3000B) and said ILLEGAL PARAMETER for the rest; 122B reserved 1400B to 1411B there
+ * (mon_122B_ReserveResource.c). It took 1560B too, a Telefix background terminal (appendix B), which is
+ * not entered. Order: appendix B of ND-860228.2. */
+static const uint16_t k_terminals[] = {
+    1u,                                                     /* 1 */
+    044u, 045u, 046u, 047u,                                 /* 5 to 8; 2 to 4 (11B 42B 43B) are not there */
+    060u, 061u, 062u, 063u, 064u, 065u, 066u, 067u,         /* 9 to 16 */
+    07u, 017u,                                              /* 17, 18 */
+    052u, 053u, 054u, 055u, 056u, 057u,                     /* 19 to 24 */
+    070u, 071u, 072u, 073u, 074u, 075u, 076u, 077u,         /* 25 to 32 */
+    01040u, 01041u, 01042u, 01043u, 01044u, 01045u, 01046u, /* 33 to 43 */
+    01047u, 01050u, 01051u, 01052u,
+    01400u, 01401u, 01402u, 01403u, 01404u, 01405u, 01406u, /* TAD 1 to 10 */
+    01407u, 01410u, 01411u,
+};
+
+bool mon_terminal_is_tad(uint32_t dev) {
+    return dev >= 01400u && dev <= 01537u;
+}
+
+bool is_terminal(uint32_t dev) {
+    const MonSystem* sys = mon_system();
+    for (size_t i = 0; i < sys->terminal_count; i++) {
+        if (sys->terminals[i] == dev) return true;
+    }
+    return false;
+}
+
+bool mon_is_other_terminal(uint32_t dev) {
+    return dev != 1u && dev != mon_session()->terminal_no && is_terminal(dev);
+}
+
+int mon_system_set_terminals(const uint16_t* numbers, size_t count, char* why, size_t why_max) {
+    MonSystem* sys = mon_system();
+    if (!numbers) {
+        numbers = k_terminals;
+        count = sizeof k_terminals / sizeof k_terminals[0];
+    }
+    if (count == 0u || count > MON_TERMINALS_MAX) {
+        snprintf(why, why_max, "a terminal list has 1 to %u numbers", MON_TERMINALS_MAX);
+        return -1;
+    }
+    for (size_t i = 0; i < count; i++) {
+        const unsigned n = numbers[i];
+        if (n == 0u || n > 03777u || (n >= 0100u && n <= 0177u)) {
+            snprintf(why, why_max, "%oB is not the logical device number of a terminal", n);
+            return -1;
+        }
+        for (size_t j = 0; j < i; j++) {
+            if (numbers[j] == n) {
+                snprintf(why, why_max, "%oB is in the terminal list twice", n);
+                return -1;
+            }
+        }
+    }
+    memcpy(sys->terminals, numbers, count * sizeof numbers[0]);
+    sys->terminal_count = count;
+    return 0;
+}
+
 static void system_init(MonSystem* sys) {
     memset(sys, 0, sizeof *sys);
     strcpy(sys->sintran_root, ".");
@@ -69,6 +131,8 @@ static void system_init(MonSystem* sys) {
     sys->clock_pinned_epoch = MON_CLOCK_PINNED_EPOCH_DEFAULT;
     sys->serving = &sys->console;
     sys->background_terminal[0] = 1u;
+    memcpy(sys->terminals, k_terminals, sizeof k_terminals);
+    sys->terminal_count = sizeof k_terminals / sizeof k_terminals[0];
     for (size_t i = 0; i < sizeof k_background_rt / sizeof k_background_rt[0]; i++) {
         MonRtDescription* rt = &sys->background_rt[sys->background_rt_count++];
         rt->background_no = (uint16_t)(i + 1u);
@@ -167,19 +231,40 @@ static bool number_taken(uint16_t n) {
     return false;
 }
 
-uint16_t mon_session_add(MonSession* s, uint16_t terminal_no) {
+uint16_t mon_session_add_why(MonSession* s, uint16_t terminal_no, char* why, size_t why_max) {
     MonSystem* sys = mon_system();
     uint16_t n = terminal_no;
-    if (!s || s->listed) return 0u;
-    if (n == 0u) {
-        for (n = 1u; n < MAX_TERMINAL_DEVICES && number_taken(n); n++) { }
+    if (!s || s->listed) {
+        snprintf(why, why_max, "the session has a terminal already");
+        return 0u;
     }
-    if (n >= MAX_TERMINAL_DEVICES || number_taken(n) || background_of(n, false) == 0u) return 0u;
+    for (size_t i = 0; n == 0u && i < sys->terminal_count; i++) {
+        const uint16_t t = sys->terminals[i];
+        if (!mon_terminal_is_tad(t) && !number_taken(t)) n = t;
+    }
+    if (n == 0u) {
+        snprintf(why, why_max, "no terminal of this SINTRAN is free");
+        return 0u;
+    }
+    if (!is_terminal(n) || number_taken(n)) {
+        snprintf(why, why_max, is_terminal(n) ? "terminal %u has a session already"
+                                              : "this SINTRAN has no terminal %u", (unsigned)n);
+        return 0u;
+    }
+    if (background_of(n, false) == 0u) {
+        snprintf(why, why_max, "no background program is left for terminal %u", (unsigned)n);
+        return 0u;
+    }
     mon_session_set_terminal(s, n);
     s->listed = true;
     s->next = sys->sessions;
     sys->sessions = s;
     return n;
+}
+
+uint16_t mon_session_add(MonSession* s, uint16_t terminal_no) {
+    char why[96];
+    return mon_session_add_why(s, terminal_no, why, sizeof why);
 }
 
 void mon_session_remove(MonSession* s) {
