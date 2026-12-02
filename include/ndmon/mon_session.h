@@ -330,10 +330,12 @@ void mon_session_init(MonSession* s);
 /* Gives session s its terminal number and the terminal's scratch file name with it. */
 void mon_session_set_terminal(MonSession* s, uint16_t terminal_no);
 
-/* The log-out of the session being served, as far as the scratch file goes: the terminal's
+/* The log-out of the session being served, as far as the device reservations (given back; the end of a
+ * program gives none back) and the scratch file go: the terminal's
  * scratch file is closed, and when a program of this log-in wrote it, every byte of it is set
  * to 0 with its length kept (mon_file_table.c, mon_scratch_logout). The shells call it when the
- * session ends (the shell's exit; nd500x's LOGOUT). */
+ * session ends (the shell's exit; nd500x's LOGOUT); a host with many sessions at the end of each,
+ * before the record of the session goes away. */
 void mon_session_logout(void);
 
 /* Makes s the session being served (NULL: the console session) and returns the one served

@@ -268,7 +268,10 @@ static void test_reservations_of_two_sessions(void) {
     check(mon_reserve_device(62u, IO_FLAG_OUTPUT, false) == 0, "session two reserves 76B output");
     check(mon_reserve_device(61u, IO_FLAG_INPUT, false) == -1, "75B input is taken");
     mon_file_table_close_all_for_exit(NULL);
-    check(!mon_is_device_reserved(62u, IO_FLAG_OUTPUT), "two's program end gives back its own");
+    check(mon_is_device_reserved(62u, IO_FLAG_OUTPUT), "two's program end keeps its own (lane 2, MONLO)");
+    check(mon_reserve_device(62u, IO_FLAG_OUTPUT, false) == 0, "two's next program may reserve it again");
+    check(mon_release_device(61u, IO_FLAG_INPUT) == -1 && mon_is_device_reserved(61u, IO_FLAG_INPUT),
+          "two cannot release what one has");
     check(mon_is_device_reserved(60u, IO_FLAG_INPUT), "one's 74B input is still reserved");
     check(mon_is_device_reserved(61u, IO_FLAG_INPUT), "one's 75B input is still reserved");
     check(mon_is_device_reserved(61u, IO_FLAG_OUTPUT), "one's 75B output is still reserved");
@@ -278,11 +281,17 @@ static void test_reservations_of_two_sessions(void) {
     check(mon_reserve_device(61u, IO_FLAG_INPUT, false) == 0, "session two gets it");
     (void)mon_session_serve(&one);
     mon_file_table_close_all_for_exit(NULL);
+    check(mon_is_device_reserved(60u, IO_FLAG_INPUT) && mon_is_device_reserved(61u, IO_FLAG_OUTPUT),
+          "one's program end keeps its own");
+    mon_session_logout();
     check(!mon_is_device_reserved(60u, IO_FLAG_INPUT) && !mon_is_device_reserved(61u, IO_FLAG_OUTPUT),
-          "one's program end gives back its own");
-    check(mon_is_device_reserved(61u, IO_FLAG_INPUT), "two's 75B input is still reserved");
+          "one's log-out gives back its own");
+    check(mon_is_device_reserved(61u, IO_FLAG_INPUT) && mon_is_device_reserved(62u, IO_FLAG_OUTPUT),
+          "two's are still reserved");
     (void)mon_session_serve(&two);
-    mon_file_table_close_all_for_exit(NULL);
+    mon_session_logout();
+    check(!mon_is_device_reserved(61u, IO_FLAG_INPUT) && !mon_is_device_reserved(62u, IO_FLAG_OUTPUT),
+          "two's log-out gives back its own");
     (void)mon_session_serve(before);
 }
 

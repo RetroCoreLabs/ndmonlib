@@ -6,6 +6,31 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M53 - The end of a program gave back device reservations (fixed 2026-12-02, parts open)
+
+SINTRAN III keeps a reservation made with 122B when the program ends and gives it back at the
+log-out (nd-lang `docs/measurements/log-in-out-2026-12-02.md` section 4: ND-100, 0B, 65B, a
+privileged instruction, ESCAPE; `docs/measurements/many-cpus-2026-12-02.md`: ND-500, 0B). This library
+cleared every session's at the end of a top-level program, then (6747d77) those of its session, and also
+at 43B -1. Now the log-out gives them back (`mon_session_logout`), a program of the same session
+may reserve again (status 0, measured), and a release by another session is refused.
+
+Open: 123B by another terminal from an ND-500 program is not measured (it stops by name; ND-100: 177777B,
+still reserved); the fault end of an ND-500 program; 140B from an ND-500 program gives the
+RT description of the holder (023337B, BAK01, terminal 1; measured with G12V) and is not implemented.
+Waiting for the YAML (NDInsight first): 122B and 123B `emulation:` with the above.
+
+## M52 - 104B held the thread that serves every program (fixed 2026-12-02)
+
+The call slept inside the handler, so one program's 104B stopped all monitor calls of every user
+in a host with one SINTRAN thread. Under a run library it now asks for a wait (`mon_wait_time`,
+mon_wait.h), which is made on the program's thread and ends with the time or the run's stop flag.
+A host with no run library (nothing makes the waits) still sleeps in the call. The answers are the same
+(G104, MONQV). No other handler or support routine sleeps or waits (searched 2026-12-02 for usleep,
+nanosleep, sleep, poll, select, cond_wait, Sleep): the two `select` calls left are the standard console's, one with a
+time of zero and one that the run libraries call on the program's thread (`mon_console_wait_block`).
+Waiting for the YAML (NDInsight first): 104B `emulation.ndmonlib` says the host thread sleeps.
+
 ## M2 - 122B ReserveResource: answered from the measured device lists (2026-11-30); above them open
 
 SINTRAN III on the lane-2 pack, WaitFlag 1, every number from 0 upward, each reserved one

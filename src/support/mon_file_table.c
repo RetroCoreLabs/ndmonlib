@@ -266,23 +266,6 @@ static void close_all_files(MonContext* ctx, bool keep_scratch) {
         close_host_file(entry);
         memset(entry, 0, sizeof(*entry));   /* free the slot */
     }
-
-    /* Only the top-level program's exit clears device reservations (the old
-     * full-reset semantics); a nested exit must not touch the caller's state. Those of this
-     * session: the table is shared by every session. */
-    if (mon_session()->file_generation == 0) {
-        for (unsigned i = 0; i < MAX_DEVICES; i++) {
-            ReservationEntry* entry = &mon_system()->reservations[i];
-            if (entry->input_session == mon_session()) {
-                entry->reserved_input = false;
-                entry->input_session = NULL;
-            }
-            if (entry->output_session == mon_session()) {
-                entry->reserved_output = false;
-                entry->output_session = NULL;
-            }
-        }
-    }
 }
 
 /* ============================================================
@@ -338,6 +321,26 @@ bool is_terminal(uint32_t dev) {
  * Reservation API (MON 122/123)
  * ============================================================ */
 
+/* The log-out: SINTRAN III keeps a device reservation at the end of a program (0B, 65B, a privileged
+ * instruction, ESCAPE) and gives it back at LOGOUT, STOP-TERMINAL and hang-up. Measured with
+ * ND-100 programs (nd-lang docs/measurements/log-in-out-2026-12-02.md section 4, probe MONLO, lane
+ * 2); an ND-500 program's 0B keeps it too, and the next program of the terminal reserves it again
+ * with status 0 (probes G12R, G12V, G12W on lane 2). An ND-500 program's end by a fault: inference, as the
+ * ND-100's. Those of the session served only: the table is shared by every session. */
+static void release_session_reservations(void) {
+    for (unsigned i = 0; i < MAX_DEVICES; i++) {
+        ReservationEntry* entry = &mon_system()->reservations[i];
+        if (entry->input_session == mon_session()) {
+            entry->reserved_input = false;
+            entry->input_session = NULL;
+        }
+        if (entry->output_session == mon_session()) {
+            entry->reserved_output = false;
+            entry->output_session = NULL;
+        }
+    }
+}
+
 int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
     if (device_no >= MAX_DEVICES) {
         mon_log(MON_LOG_WARN, "MON RESRV: Device number %u out of range", device_no);
@@ -352,7 +355,8 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
     ReservationEntry* entry = &mon_system()->reservations[device_no];
 
     if (io_flag == IO_FLAG_INPUT) {
-        if (entry->reserved_input) {
+        /* a program of the session that has it may reserve it again (MONLO) */
+        if (entry->reserved_input && entry->input_session != mon_session()) {
             if (!wait) {
                 return -1;  /* Already reserved, don't wait */
             }
@@ -364,7 +368,8 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
         entry->reserved_input = true;
         entry->input_session = mon_session();
     } else {
-        if (entry->reserved_output) {
+        /* a program of the session that has it may reserve it again (MONLO) */
+        if (entry->reserved_output && entry->output_session != mon_session()) {
             if (!wait) {
                 return -1;
             }
@@ -403,6 +408,7 @@ int mon_release_device(uint32_t device_no, uint8_t io_flag) {
             mon_log(MON_LOG_DEBUG, "MON RELES: Device %u input not reserved (no-op)", device_no);
             return -2;
         }
+        if (entry->input_session != mon_session()) return -1;   /* another session has it */
         entry->reserved_input = false;
         entry->input_session = NULL;
     } else {
@@ -410,6 +416,7 @@ int mon_release_device(uint32_t device_no, uint8_t io_flag) {
             mon_log(MON_LOG_DEBUG, "MON RELES: Device %u output not reserved (no-op)", device_no);
             return -2;
         }
+        if (entry->output_session != mon_session()) return -1;   /* another session has it */
         entry->reserved_output = false;
         entry->output_session = NULL;
     }
@@ -3295,6 +3302,7 @@ void mon_session_logout(void) {
      * condition is inference from those two cases. The length stays: 62B gave a length at the
      * new log-in, 71680 bytes after 69632 before; the page more is not modelled (BUGS.md M44).
      * Whether SINTRAN III writes zeros or hands out new empty pages is not known; reads see 0. */
+    release_session_reservations();
     MonSession* s = mon_session();
     char path[512] = "";
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {

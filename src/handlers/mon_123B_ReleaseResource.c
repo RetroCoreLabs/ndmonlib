@@ -54,6 +54,13 @@ MonResult mon_123B_ReleaseResource(MonContext* ctx) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    if (result == -1 && mon_is_device_reserved(device_no, (uint8_t)io_flag)) {
+        /* Another terminal has it. An ND-100 program got 177777B and it stayed reserved (probe
+         * MONLO); what an ND-500 program gets was not measured. */
+        mon_request_halt(ctx, "ReleaseResource (123B): the release of a device another terminal has "
+                              "reserved was not measured from an ND-500 program");
+        return MON_ERROR;
+    }
     if (result < 0) {
         /* Genuinely bad parameter (invalid device number or io_flag). */
         mon_log(MON_LOG_INFO, MON_ID_123B ": Device %o (%s) release rejected (bad parameter)",
