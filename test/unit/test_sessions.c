@@ -186,6 +186,92 @@ static void commands(void)
 }
 
 /* A session without a terminal is not on the list: the file rights are the same. */
+/* Opens by session, code (12B and 13B: ND-500); gives the error as SINTRAN III numbers it, 0 opened. */
+static int open_as(MonSession *s, int code, bool nd500, int *no)
+{
+    (void)mon_session_serve(s);
+    const int n = nd500 ? mon_file_open_nd500("(LANE2)F", "DATA", (uint8_t)code, 0)
+                        : mon_file_open("(LANE2)F", "DATA", (uint8_t)code);
+    if (no) *no = n;
+    if (n >= 0) return 0;
+    if (n == -54) return 0105;
+    if (n == -78) return 0116;
+    return (n <= MON_OPEN_NO_RIGHT_BASE) ? MON_OPEN_NO_RIGHT_BASE - n : n;
+}
+
+static void shut(MonSession *s)
+{
+    MonSession *before = mon_session_serve(s);
+    for (int n = 0100; n <= 0177; n++)
+    {
+        const OpenFileEntry *f = mon_file_table_get(n);
+        if (f && f->in_use) (void)mon_file_close(n);
+    }
+    (void)mon_session_serve(before);
+}
+
+/* Two sessions and one file: log-in-out-2026-12-02.md section 4, sessions-2026-12-02.md section 6. */
+static void opens(MonSession *a, MonSession *b, MonSession *d, const char *what)
+{
+    static const int other[4][10] = {   /* holder write, read, 6, 13B (as 1); then the code */
+        { 0155, 0156, 0155, 0156, 0155, 0155, 0156, 0156, 0155, 0155 },
+        { 0155, 0, 0155, 0, 0155, 0155, 0, 0, 0155, 0155 },
+        { 0155, 0156, 0155, 0156, 0155, 0155, 0, 0, 0155, 0155 },
+        { 0155, 0, 0155, 0, 0155, 0155, 0, 0, 0155, 0155 } };
+    static const int row_of[10] = { 0, 1, 0, 1, 0, 0, 2, 1, 0, 0 };
+    char text[100];
+    int bad = 0;
+    for (int h = 0; h < 10; h++)
+    {
+        for (int c = 0; c < 10; c++)
+        {
+            if (open_as(a, h, false, NULL) != 0) bad++;
+            const int got = open_as(b, c, false, NULL);
+            if (got != other[row_of[h]][c])
+            {
+                printf("    holder %d, other %d: %03o\n", h, c, (unsigned)got);
+                bad++;
+            }
+            shut(b);
+            shut(a);
+        }
+    }
+    snprintf(text, sizeof text, "%s: holder and opener, all codes", what);
+    check(bad == 0, text);
+    /* ND-500: 13B holds as 1 and reads, 12B writes, 11B holds nothing */
+    check(open_as(a, 11, true, NULL) == 0 && open_as(b, 1, true, NULL) == 0 &&
+          open_as(d, 10, true, NULL) == 0155 && open_as(d, 11, true, NULL) == 0, "13B and 12B beside 13B");
+    shut(a); shut(b); shut(d);
+    check(open_as(a, 9, true, NULL) == 0 && open_as(b, 0, false, NULL) == 0, "an ND-500 11B holds nothing");
+    shut(a); shut(b);
+    check(open_as(a, 9, false, NULL) == 0 && open_as(b, 1, false, NULL) == 0156, "an ND-100 11B holds");
+    shut(a); shut(b);
+    /* own opens */
+    bad = 0;
+    for (int h = 0; h < 10; h++)
+    {
+        const bool reads = row_of[h] == 1;
+        for (int c = 0; c < 10; c++)
+        {
+            const bool rc = c == 1 || c == 3;
+            const int want = (c == 6 || c == 7 || (rc && reads)) ? 0 : rc ? 0116 : 0105;
+            if (open_as(a, h, false, NULL) != 0 || open_as(a, c, false, NULL) != want) bad++;
+            shut(a);
+        }
+    }
+    check(bad == 0, "the own file again, all codes");
+    /* who opened last decides between you and another */
+    int n = -1;
+    check(open_as(a, 1, false, NULL) == 0 && open_as(d, 1, false, &n) == 0 &&
+          (mon_file_close(n) == 0) && open_as(d, 2, false, NULL) == 0105 &&
+          open_as(b, 2, false, NULL) == 0155 && open_as(a, 2, false, NULL) == 0155, "the last opener");
+    check(open_as(d, 6, false, NULL) == 0 && open_as(d, 3, false, NULL) == 0116 &&
+          open_as(b, 1, false, NULL) == 0156 && open_as(b, 6, false, NULL) == 0, "6 makes the file common");
+    shut(a); shut(b); shut(d);
+    check(open_as(b, 0, false, NULL) == 0, "free after the last close");
+    shut(b);
+}
+
 static void files(void)
 {
     char path[200];
@@ -214,6 +300,9 @@ static void files(void)
         n = mon_file_open("F", "DATA", ACCESS_SEQ_WRITE);
         check(n >= 0 && mon_file_close(n) == 0, "LANE2 may write it");
     }
+    (void)mon_session_set_user(&s_b, "LANE2");
+    opens(&s_a, &s_b, &s_d, "b has a terminal");
+    opens(&s_a, &s_d, &s_b, "d has none");
     mon_session_end(&s_d);
     uint8_t e[64];
     char why[200];

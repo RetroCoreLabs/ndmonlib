@@ -104,6 +104,21 @@ typedef struct {
     struct MonSession* output_session;
 } ReservationEntry;
 
+/* The terminals of SINTRAN III have one datafield for a file that is open: here one record for
+ * all sessions, made at the first open and gone at the last close (mon_file_table.c
+ * share_answer). */
+typedef enum { MON_SHARE_READ, MON_SHARE_COMMON, MON_SHARE_WRITE, MON_SHARE_UNKNOWN } MonShareState;
+
+typedef struct MonOpenFile {
+    struct MonOpenFile*       next;
+    unsigned                  opens;
+    unsigned                  writers;  /* opens that may write */
+    MonShareState             state;
+    const struct MonSession*  last;     /* whose open was the last given; NULL: one that ended */
+    uint64_t                  dev, ino; /* POSIX */
+    char                      path[1024]; /* Windows: the full host path */
+} MonOpenFile;
+
 /* Open file entry - runtime tracking */
 typedef struct {
     bool in_use;
@@ -128,6 +143,7 @@ typedef struct {
     uint8_t segment_access_type;  /* 0=read, 1=write, 2=read/write */
     char host_path[256];          /* Path to host file */
     FILE* host_file;              /* Host file handle */
+    MonOpenFile* share;           /* the record of the open file; NULL: none is kept */
     int open_gen;                 /* Nesting generation that opened this file, so a
                                    * nested program's LEAVE closes only its OWN files
                                    * (>= current generation) and leaves the caller's
@@ -321,6 +337,9 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
  * MON_OPEN_NO_RIGHT_BASE - the return (0106 Not write access, 0110 Not write and append access,
  * 0111 Not read access, 0113 Not read and write access). */
 #define MON_OPEN_NO_RIGHT_BASE (-2000)
+/* Another terminal has the file open: 155B and 156B (share_answer in mon_file_table.c) */
+#define MON_OPEN_BY_OTHER (MON_OPEN_NO_RIGHT_BASE - 0155)
+#define MON_OPEN_WRITE_BY_OTHER (MON_OPEN_NO_RIGHT_BASE - 0156)
 /* The access code and the file's access word make a case not measured: 50B stops by name. */
 #define MON_OPEN_RIGHTS_NOT_MEASURED (-105)
 /* mon_translate_path refused the name (a '/' or '\', a user of dots only, a host path that does not
@@ -378,6 +397,11 @@ int mon_file_create_pages(const char* host_path, bool replace_scratch, uint32_t 
 int mon_file_release_pages(const char* host_path, char* why, size_t why_max);
 int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode, int requested_file_no);
 int mon_file_open(const char* filename, const char* filetype, uint8_t access_mode);
+/* mon_file_open_ex for a call of an ND-500 program: an open with 11B then holds nothing. */
+int mon_file_open_nd500(const char* filename, const char* filetype, uint8_t access_mode,
+                        int requested_file_no);
+/* The session ends: an open it made last is nobody's from now on. */
+void mon_file_session_gone(const struct MonSession* s);
 int mon_file_close(int file_number);
 OpenFileEntry* mon_file_table_get(int file_number);
 
@@ -405,6 +429,7 @@ int mon_file_number_resolve(int n);
  * docs/measurements/fortran500-2026-12-02.md). Other transfers through code 10, and code 11,
  * still stop by name (MON_FILE_ACCESS_UNMEASURED). */
 #define ACCESS_ND500_10 10u
+#define ACCESS_ND500_11 11u
 #define MON_FILE_ACCESS_UNMEASURED_BUT_10(ctx, entry, call)                                    \
     do {                                                                                     \
         if (!((entry) && (entry)->access_mode == ACCESS_ND500_10 && !(entry)->is_terminal)) \

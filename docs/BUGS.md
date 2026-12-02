@@ -16,8 +16,13 @@ number, and an empty scratch file's object entry had byte count 0 (that check fa
 37777777777B).
 
 Open:
-- **Two users, one file.** SINTRAN III refuses an open of a file another terminal has open (155B, 156B, 105B;
-  the table of log-in-out section 4). ndmonlib's open does not look at other sessions, on the list or not.
+- **Two users, one file** (built 2026-12-02: one record for an open file over all sessions, `share_answer` in
+  `mon_file_table.c`, tests `sessions` (its first form: 4 checks failed), `mon_handlers`). Not measured: 12B
+  as the one that has it open, the terminal's own second open with 13B, with 12B beside its read, and beside an ND-500 open
+  with 11B: stop by name. Inference: after the last opener's log-out the error is 155B; a scratch file follows
+  the rule of any other. DELETE-FILE, RENAME-FILE and COPY-FILE of a file any session has open stop by name; SINTRAN III:
+  FILE ALREADY OPEN, and for COPY-FILE onto one another has open FILE ALREADY OPENED BY ANOTHER USER. Codes 6 and 7 on an indexed file: 102B
+  under SINTRAN III, opened here.
 - 44B GetUserEntry stops by name. Measured: 045B, 047B, 025B (another user's entry, not SYSTEM), and the
   entry. USERS.JSON has no enter count, no dates created and entered and not bytes 38, 39, 42 to 47. The
   YAML's calling block needs `io: O` on Buff before a work part can be generated. Probe MC29's 21 was 025B.

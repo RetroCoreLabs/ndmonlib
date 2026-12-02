@@ -2916,8 +2916,9 @@ static void test_open_twice_50B_as_sintran(void) {
     check(call_open(&ctx, 0, ACCESS_RAND_RDWR, "G5-A", "DATA") == MON_ERROR &&
               ctx.error_code == MON_ERR_FILE_ALREADY_OPEN,
           "50B access 1, then 2: 105B (G5DA 32)");
-    check(call_open(&ctx, 0, ACCESS_RAND_READ, "G5-A", "DATA") == MON_ERROR && ctx.halt_requested,
-          "50B access 1, then 3: not measured, stops by name");
+    check(call_open(&ctx, 0, ACCESS_RAND_READ, "G5-A", "DATA") == MON_SUCCESS,
+          "50B access 1, then 3: opened (probe MONLO, sessions-2026-12-02 section 6)");
+    mon_file_close((int)mock_read_word(NULL, 0x100));
     mon_file_close((int)f1);
     mon_file_close((int)f2);
 
@@ -2933,8 +2934,9 @@ static void test_open_twice_50B_as_sintran(void) {
     check(call_open(&ctx, 0, ACCESS_SEQ_WRITE, "G5-A", "DATA") == MON_ERROR &&
               ctx.error_code == MON_ERR_FILE_ALREADY_OPEN,
           "50B access 0, then 0 again: 105B (G5DA 52)");
-    check(call_open(&ctx, 0, ACCESS_RAND_RDWR, "G5-A", "DATA") == MON_ERROR && ctx.halt_requested,
-          "50B access 0, then 2: not measured, stops by name");
+    check(call_open(&ctx, 0, ACCESS_RAND_RDWR, "G5-A", "DATA") == MON_ERROR &&
+              ctx.error_code == MON_ERR_FILE_ALREADY_OPEN,
+          "50B access 0, then 2: 105B (probe MONLO, sessions-2026-12-02 section 6)");
     mon_file_close((int)f1);
 }
 

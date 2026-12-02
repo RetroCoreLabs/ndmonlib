@@ -104,8 +104,69 @@ static void write_sintran_string(uint8_t* buf, const char* str, size_t max_len) 
  * Initialization
  * ============================================================ */
 
+/* The records of the files open in any session */
+static bool share_same(const MonOpenFile* s, const MonOpenFile* want) {
+#ifdef _WIN32
+    return _stricmp(s->path, want->path) == 0;
+#else
+    return s->dev == want->dev && s->ino == want->ino;
+#endif
+}
+
+/* Fills in which host file it is; fp NULL: by the path. 0 when the host cannot say. */
+static int share_key(const char* host_path, FILE* fp, MonOpenFile* want) {
+    memset(want, 0, sizeof *want);
+#ifdef _WIN32
+    (void)fp;
+    return _fullpath(want->path, host_path, sizeof want->path) != NULL;
+#else
+    struct stat st;
+    if ((fp ? fstat(fileno(fp), &st) : stat(host_path, &st)) != 0) return 0;
+    want->dev = (uint64_t)st.st_dev;
+    want->ino = (uint64_t)st.st_ino;
+    return 1;
+#endif
+}
+
+static MonOpenFile* share_find(const MonOpenFile* want) {
+    MonOpenFile* s = mon_system()->open_list;
+    while (s && !share_same(s, want)) s = s->next;
+    return s;
+}
+
+/* The record of a host file open in any session, or NULL. */
+static const MonOpenFile* share_of_path(const char* host_path) {
+    MonOpenFile want;
+    return share_key(host_path, NULL, &want) ? share_find(&want) : NULL;
+}
+
+static void share_release(OpenFileEntry* entry) {
+    MonOpenFile* s = entry->share;
+    if (!s) return;
+    entry->share = NULL;
+    if ((entry->object_entry.header & HEADER_WRITE_OPEN) && s->writers) s->writers--;
+    if (s->opens > 1u) {
+        s->opens--;
+        return;
+    }
+    for (MonOpenFile** at = &mon_system()->open_list; *at; at = &(*at)->next) {
+        if (*at == s) {
+            *at = s->next;
+            break;
+        }
+    }
+    free(s);
+}
+
+void mon_file_session_gone(const MonSession* gone) {
+    for (MonOpenFile* s = mon_system()->open_list; s; s = s->next) {
+        if (s->last == gone) s->last = NULL;
+    }
+}
+
 void mon_file_table_init(void) {
     memset(mon_system()->reservations, 0, sizeof(mon_system()->reservations));
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) share_release(&mon_session()->open_files[i]);
     memset(mon_session()->open_files, 0, sizeof(mon_session()->open_files));
     /* Note: Don't reset mon_session()->console - it's an external hook that persists across init */
     mon_log(MON_LOG_INFO, "MON file table initialized");
@@ -196,6 +257,7 @@ static void close_host_file(OpenFileEntry* entry) {
         fclose(entry->host_file);
         entry->host_file = NULL;
     }
+    share_release(entry);
     decide_parity_at_close(path, decide);
     /* The program's own writes are no edit on the host: the host time as it is now, after the
      * file is closed, is the one kept. */
@@ -634,19 +696,9 @@ static int delete_stop(char* why, size_t why_max, const char* text) {
     return MON_FILE_DELETE_STOP;
 }
 
-/* 1 when the file at host_path is open in the file table. Compared by path, and by device
- * and inode where the host gives inodes (MinGW's stat gives 0 for every file). */
+/* 1 when the file at host_path is open in any session. */
 static int file_is_open(const char* host_path) {
-    struct stat want, have;
-    int have_want = stat(host_path, &want) == 0 && want.st_ino != 0;
-    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-        if (!mon_session()->open_files[i].in_use) continue;
-        if (strcmp(mon_session()->open_files[i].host_path, host_path) == 0) return 1;
-        if (have_want && stat(mon_session()->open_files[i].host_path, &have) == 0 &&
-            have.st_dev == want.st_dev && have.st_ino == want.st_ino)
-            return 1;
-    }
-    return 0;
+    return share_of_path(host_path) != NULL;
 }
 
 /* An existing file named by spec, looked up the way DELETE-FILE does (nd-lang tests/moncall
@@ -994,10 +1046,6 @@ int mon_sintran_name_matches(const char* pattern, const char* host_base) {
     return 1;
 }
 
-/* The answer to opening again a file the program already has open (the table in
- * mon_file_open_ex): 0 = open it again, -78 = 116B File already opened for write by you,
- * -54 = 105B File already open, -100 = not measured (the caller stops the program by name).
- * old_access/old_write: the open already there; new_access: the one asked for now. */
 /* TERMINAL, opened with 50B. SINTRAN III VSX/500 L gave a PLANC-500 program file number 1, its
  * own terminal, for TERMINAL with type SYMB and access 2, with access 0, with type DATA, for
  * (SYSTEM)TERMINAL and for TERM; 2B OutByte on that number wrote to the terminal (nd-lang probe
@@ -1076,24 +1124,77 @@ bool mon_file_is_terminal_number(uint32_t file_no) {
     return e && e->in_use && e->is_terminal;
 }
 
-static int open_again_answer(int old_access, bool old_write, int new_access) {
-    if (old_write) {
-        if (old_access == ACCESS_SEQ_WRITE && new_access == ACCESS_SEQ_READ) return -78;
-        if (old_access == ACCESS_RAND_RDWR &&
-            (new_access == ACCESS_SEQ_READ || new_access == ACCESS_RAND_READ)) return -78;
-        if (new_access == 10) return -54;
-        if (new_access == old_access &&
-            (new_access == ACCESS_SEQ_WRITE || new_access == ACCESS_RAND_RDWR)) return -54;
-        return -100;
+/* The answer to opening a file that is open already, in this session or another: 0 = opened, and
+ * *after is the new state; -78 = 116B File already opened for write by you; -54 = 105B File already
+ * open; MON_OPEN_BY_OTHER 155B, MON_OPEN_WRITE_BY_OTHER 156B; -100 = not measured.
+ *
+ * Measured on lane 2 (SINTRAN III VSX/500 L; nd-lang docs/measurements/log-in-out-2026-12-02.md section
+ * 4, sessions-2026-12-02.md section 6, probe MONLO, and moncall-50b-open-twice-2026-12-01.md):
+ * - reads (1, 3, 7, 13B) share the file; 6 and 7 share it with reads and with 6;
+ * - a write (every other code) wants the file for itself, and reads want it without a writer;
+ * - the error is "by you" (105B, 116B) when the last open given was this terminal's, else 155B, 156B;
+ *   the last opener stays when it has closed while the file is still open elsewhere;
+ * - 6 makes the file COMMON till the last close: a read is refused then (116B, 156B);
+ * - 6 and 7 are given beside the terminal's own write, and refused (156B) beside another's.
+ * 12B as the one that has it open was not measured (M50 case 06 is 12B on a file open for write). */
+static int share_answer(const MonOpenFile* o, const MonSession* me, uint8_t access,
+                        MonShareState* after) {
+    const bool by_me = o->last == me;
+    *after = o->state;
+    if (o->state == MON_SHARE_UNKNOWN) return -100;
+    /* The terminal's own second open with 13B, and with 12B beside a read, were not measured. */
+    if (by_me && (access == ACCESS_ND500_11 ||
+                  (access == ACCESS_ND500_10 && o->state != MON_SHARE_WRITE))) return -100;
+    switch (access) {
+    case ACCESS_SEQ_READ:
+    case ACCESS_RAND_READ:
+    case ACCESS_ND500_11:
+        if (o->state == MON_SHARE_READ) return 0;
+        return by_me ? -78 : MON_OPEN_WRITE_BY_OTHER;
+    case ACCESS_RAND_RDWR_CTG:
+        if (o->state == MON_SHARE_READ) *after = MON_SHARE_COMMON;
+        if (o->state == MON_SHARE_WRITE && !by_me) return MON_OPEN_WRITE_BY_OTHER;
+        return 0;
+    case ACCESS_RAND_READ_CTG:
+        if (o->state == MON_SHARE_WRITE && !by_me) return MON_OPEN_WRITE_BY_OTHER;
+        return 0;
+    default:
+        return by_me ? -54 : MON_OPEN_BY_OTHER;
     }
-    if (old_access == ACCESS_SEQ_READ) {
-        if (new_access == ACCESS_SEQ_READ) return 0;
-        if (new_access == ACCESS_RAND_RDWR) return -54;
-    }
-    return -100;
 }
 
-int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode, int requested_file_no) {
+/* The state of a file after its first open with the code. */
+static MonShareState share_first(uint8_t access) {
+    switch (access) {
+    case ACCESS_SEQ_READ:
+    case ACCESS_RAND_READ:
+    case ACCESS_RAND_READ_CTG:
+    case ACCESS_ND500_11:
+        return MON_SHARE_READ;
+    case ACCESS_RAND_RDWR_CTG:
+        return MON_SHARE_COMMON;
+    case ACCESS_ND500_10:
+        return MON_SHARE_UNKNOWN;
+    default:
+        return MON_SHARE_WRITE;
+    }
+}
+
+static int file_open(const char* filename, const char* filetype, uint8_t access_mode,
+                     int requested_file_no, bool nd500);
+
+int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode,
+                     int requested_file_no) {
+    return file_open(filename, filetype, access_mode, requested_file_no, false);
+}
+
+int mon_file_open_nd500(const char* filename, const char* filetype, uint8_t access_mode,
+                        int requested_file_no) {
+    return file_open(filename, filetype, access_mode, requested_file_no, true);
+}
+
+static int file_open(const char* filename, const char* filetype, uint8_t access_mode,
+                     int requested_file_no, bool nd500) {
     int free_slot = -1;
     bool is_scratch = false;
     char scratch_name[64] = {0};
@@ -1531,55 +1632,41 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         }
     }
 
-    /* A file this program already has open, opened again. What SINTRAN III VSX/500 L gave
-     * (lane 2: SINTRAN III on nd100x with its ND-5000):
-     *
-     *   open first   then          answer
-     *   0 or 2       1 or 3        116B File already opened for write by you
-     *                              (nd-lang tests/moncall M50 cases 02 and 08, ND-500 and
-     *                              ND-100, two boots; probe G5DA case 42, 2 then 1)
-     *   0            0             105B File already open (G5DA case 52)
-     *   2            2             105B (G5DA cases 12, 62 and 72; 62/72 on
-     *                              DESCRIPTION-FILE:DESC, the order LINKAGE-LOAD-H02 opens it)
-     *   1            2             105B (G5DA case 32)
-     *   1            1             opened again, a second file number (G5DA case 22)
-     *   any write    10            105B (M50 case 06, ND-500)
-     *
-     * G5DA ran on the ND-500 only (nd-lang docs/measurements/moncall-50b-open-twice-2026-12-01.md);
-     * that an ND-100 program gets the same is inference. Every other pair is not measured and
-     * comes back as -100, which the caller turns into a stop by name. The same host file is
-     * found by its device and inode (POSIX), or by its full path without regard to case
-     * (Windows, where MinGW's stat gives every file inode 0), so an abbreviated or typed name
-     * of it counts too. */
-    {
-#ifdef _WIN32
-        char nfull[_MAX_PATH];
-        if (_fullpath(nfull, host_path, sizeof(nfull))) {
-            for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-                char ofull[_MAX_PATH];
-                if (!mon_session()->open_files[i].in_use || !mon_session()->open_files[i].host_file) continue;
-                if (!_fullpath(ofull, mon_session()->open_files[i].host_path, sizeof(ofull))) continue;
-                if (_stricmp(ofull, nfull) == 0) {
-#else
-        struct stat nst;
-        if (fstat(fileno(fp), &nst) == 0) {
-            for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-                struct stat ost;
-                if (!mon_session()->open_files[i].in_use || !mon_session()->open_files[i].host_file) continue;
-                if (fstat(fileno(mon_session()->open_files[i].host_file), &ost) != 0) continue;
-                if (ost.st_dev == nst.st_dev && ost.st_ino == nst.st_ino) {
-#endif
-                    int again = open_again_answer(mon_session()->open_files[i].access_mode,
-                                                  (mon_session()->open_files[i].object_entry.header & HEADER_WRITE_OPEN) != 0,
-                                                  access_mode);
-                    if (again == 0) continue;  /* read, then read: opened again */
-                    mon_log(MON_LOG_WARN, "MON OPEN: '%s' is open as file %d (access %d), new access %d -> %d",
-                            host_path, FILE_NUMBER_MIN + i, mon_session()->open_files[i].access_mode, access_mode, again);
-                    fclose(fp);
-                    return again;
-                }
-            }
+    /* A file that is open already, in this session or another (share_answer). The same host file
+     * is found by its device and inode (POSIX), or by its full path without regard to case
+     * (Windows, where MinGW's stat gives every file inode 0), so an abbreviated or typed name of
+     * it counts too. An ND-500 open with 11B held nothing (log-in-out section 4: every later open of
+     * another terminal was given); a second open by the same terminal was not measured there. */
+    MonOpenFile share_want;
+    MonOpenFile* share = NULL;
+    MonShareState share_state = share_first(access_mode);
+    const bool holds = !(nd500 && access_mode == ACCESS_RAND_EXTEND);
+    if (!share_key(host_path, fp, &share_want)) {
+        mon_log(MON_LOG_WARN, "MON OPEN: the host does not say which file '%s' is", host_path);
+        fclose(fp);
+        return MON_OPEN_SIDE_FILE_BAD;
+    }
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        const OpenFileEntry* e = &mon_session()->open_files[i];
+        MonOpenFile have;
+        if (e->in_use && e->host_file && !e->share && share_key(e->host_path, e->host_file, &have) &&
+            share_same(&have, &share_want)) {
+            mon_log(MON_LOG_WARN, "MON OPEN: '%s' is open with 11B by this ND-500 program", host_path);
+            fclose(fp);
+            return -100;
         }
+    }
+    share = share_find(&share_want);
+    if (share) {
+        MonShareState after;
+        const int again = share_answer(share, mon_session(), access_mode, &after);
+        if (again != 0) {
+            mon_log(MON_LOG_WARN, "MON OPEN: '%s' is open (%u opens, state %d), access %d -> %d",
+                    host_path, share->opens, (int)share->state, access_mode, again);
+            fclose(fp);
+            return again;
+        }
+        share_state = after;
     }
 
     /* Access codes 10 and 11 from an ND-500 program pass SINTRAN III's code check (the
@@ -1652,9 +1739,28 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         }
     }
 
+    if (holds && !share) {
+        share = malloc(sizeof *share);
+        if (!share) {
+            mon_log(MON_LOG_WARN, "MON OPEN: no memory for the record of '%s'", host_path);
+            fclose(fp);
+            return MON_OPEN_SIDE_FILE_BAD;
+        }
+        *share = share_want;
+        share->next = mon_system()->open_list;
+        mon_system()->open_list = share;
+    }
+
     /* Initialize entry */
     memset(entry, 0, sizeof(OpenFileEntry));
     entry->in_use = true;
+    if (holds) {
+        entry->share = share;
+        share->opens++;
+        share->state = share_state;
+        share->last = mon_session();
+        if (allows_write) share->writers++;
+    }
     entry->is_scratch = is_scratch;
     entry->access_mode = access_mode;
     entry->current_position = 0;
@@ -3395,6 +3501,7 @@ void mon_close_all_scratch_files(void) {
                 fclose(mon_session()->open_files[i].host_file);
                 mon_session()->open_files[i].host_file = NULL;
             }
+            share_release(&mon_session()->open_files[i]);
 
             /* Delete the file (unless persistence is requested - see mon_close_file). The
              * terminal's scratch file is never deleted (mon_open_terminal_scratch_file). */
@@ -3431,6 +3538,7 @@ void mon_session_end(MonSession* session) {
     s->ended = true;
     s->program.loaded = false;
     release_session();
+    mon_file_session_gone(s);
     (void)mon_session_serve(before);
 }
 
@@ -4018,19 +4126,10 @@ static int fact_date(const char* path, const char* key, MonFileFact* f, char* wh
     return 0;
 }
 
-/* 1 when the file is open for writing in the session served. */
+/* 1 when the file is open for writing in any session. */
 static int file_is_open_for_write(const char* path) {
-    struct stat want, have;
-    if (stat(path, &want) != 0) return 0;
-    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-        const OpenFileEntry* e = &mon_session()->open_files[i];
-        if (!e->in_use || !(e->object_entry.header & HEADER_WRITE_OPEN)) continue;
-        if (strcmp(e->host_path, path) == 0) return 1;
-        if (want.st_ino != 0 && stat(e->host_path, &have) == 0 && have.st_dev == want.st_dev &&
-            have.st_ino == want.st_ino)
-            return 1;
-    }
-    return 0;
+    const MonOpenFile* o = share_of_path(path);
+    return o && o->writers != 0u;
 }
 
 int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, char* why,

@@ -306,6 +306,9 @@ typedef struct MonSystem {
     /* Reservations of devices: shared by every user, as in SINTRAN III */
     ReservationEntry reservations[MAX_DEVICES];
 
+    /* The files open in any session (mon_file_table.c share_answer) */
+    MonOpenFile* open_list;
+
     /* Clock base: 11B counts from the system start; a pinned clock for reproducible runs */
     bool            clock_pinned;
     time_t          clock_pinned_epoch;

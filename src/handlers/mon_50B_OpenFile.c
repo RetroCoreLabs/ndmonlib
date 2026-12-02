@@ -157,7 +157,9 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
      *     tests/oracle/filelib/H02); the cases not measured come back as -100 and the
      *     program stops by name below; a transfer through such a file stops by name too;
      *   - above 11 was not measured: the program stops by name. */
-    if ((int32_t)access_code < 0) {
+    /* 12B and 13B from an ND-100 program: 104B always (nd-lang log-in-out-2026-12-02.md section 4). */
+    if ((int32_t)access_code < 0 || (ctx->caller_nd100 && (access_code == ACCESS_ND500_10 ||
+                                                           access_code == ACCESS_ND500_11))) {
         mon_set_error(ctx, MON_ERR_NO_SUCH_ACCESS_CODE);  /* 104B No such access code */
         return MON_ERROR;
     }
@@ -165,7 +167,9 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
         mon_request_halt(ctx, "OpenFile (50B): an access code above 11 was not measured on SINTRAN III");
         return MON_ERROR;
     }
-    int file_number = mon_file_open_ex(filename, filetype, (uint8_t)access_code, file_no_input);
+    const int file_number = ctx->caller_nd100
+        ? mon_file_open_ex(filename, filetype, (uint8_t)access_code, file_no_input)
+        : mon_file_open_nd500(filename, filetype, (uint8_t)access_code, file_no_input);
 
     if (file_number < 0) {
         /* Only show filetype if filename doesn't already have extension */
@@ -223,6 +227,8 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             case MON_OPEN_NAME_REFUSED:                                          /* mon_translate_path refused the name */
                 mon_request_halt(ctx, "OpenFile (50B): a file name with / or \\, a user of dots only, or a name whose host path does not fit; what SINTRAN III answers was not measured");
                 return MON_ERROR;
+            case MON_OPEN_BY_OTHER:                                             /* 155B, 156B: another terminal has it open */
+            case MON_OPEN_WRITE_BY_OTHER:
             case MON_OPEN_NO_RIGHT_BASE - 0106:
             case MON_OPEN_NO_RIGHT_BASE - 0110:
             case MON_OPEN_NO_RIGHT_BASE - 0111:
