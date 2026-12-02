@@ -201,6 +201,9 @@ static MonResult execute_mon_call(Nd500Cpu* cpu, uint32_t mon_number) {
         cpu->stop_reason = STOP_MON_UNIMPLEMENTED;
         return MON_BREAK;
     }
+    // A call's own wait (mon_request_wait, ctx.call_wait.wait set): mon_wait_enter before
+    // mon_dispatch and mon_wait_note here; the run library makes the wait on the program's
+    // thread and the call again (mon_wait.h). Otherwise the wait is the console's:
     if (ctx.wait_requested) {
         // Rewind PC to CALLG instruction for retry
         cpu->pc -= 2;  // Depends on instruction size
