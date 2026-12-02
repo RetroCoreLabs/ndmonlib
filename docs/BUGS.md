@@ -36,7 +36,7 @@ Open:
   and a project password stop by name; not measured. The manual has the 1 and 2 of 241B the other way round (RT 1, SYSTEM 2).
 - 44B GetUserEntry: the entry itself stops by name. Measured, but USERS.JSON has no enter count, no dates created and
   entered and not bytes 38, 39, 42 to 47. Probe MC29's 21 was 025B. 241B: a password kept as a hash without a word stops by name.
-- An abbreviated or device-prefixed user name at 241B was not measured: taken as written, so 047B.
+- 241B with a shortened user name or a directory name: not measured, stops by name.
 - 326B LogInStart stops by name: it starts a program on another terminal, and no calling block. Measured from an
   ND-100 program by SYSTEM and by LANE2 (probe MONLI): back at P+1 with A as loaded; the status word 0, or 177777B for a wrong
   password, no such user, a terminal that is not free or is none, no such subsystem. A program that is not dumped

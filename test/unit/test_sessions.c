@@ -566,6 +566,8 @@ static void user_calls(void)
     check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B with no 241B: skip, A 0");
     call(&s, 0241, "NOSUCH", 0, 0200);
     check(answered(0, 047), "241B, no such user: 047B");
+    call(&s, 0241, "SYS", 0, 0200);
+    check(s_ctx.halt_requested && strcmp(s.user, "SYSTEM") == 0, "241B, a shortened name stops by name");
     call(&s, 0241, "LANE2", 1, 0200);
     check(answered(0, 060) && strcmp(s.user, "SYSTEM") == 0, "241B, wrong word: 060B");
     call(&s, 0241, "RT", 0, 0200);

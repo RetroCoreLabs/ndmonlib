@@ -10,6 +10,7 @@
 
 #include "mon.h"
 #include "mon_calling_gen.h"
+#include "mon_config.h"
 #include "mon_errors.h"
 #include "mon_password.h"
 #include "mon_session.h"
@@ -40,6 +41,13 @@ MonResult mon_work_241B_NewUser(MonContext* ctx, MonArgs_241B* a) {
     name[len] = '\0';
     r = mon_password_read(name, &v, why, sizeof why);
     if (r == MON_PASSWORD_NO_USER && name[0] != '\0') {
+        char full[MON_USER_NAME_MAX], match_why[120];
+        /* 047B was measured for a name no user has or begins with */
+        if (mon_user_match(name, len, full, sizeof full, match_why, sizeof match_why) != MON_ERR_NO_SUCH_USER_MAIN) {
+            mon_request_halt(ctx, "NewUser (241B) with a shortened user name or a directory name was not "
+                                  "measured on SINTRAN III");
+            return MON_ERROR;
+        }
         mon_set_error(ctx, MON_ERR_NO_SUCH_USER_MAIN); /* 047B */
         return MON_ERROR;
     }
