@@ -818,6 +818,22 @@ code changed: the test now expects `m50n-a` 015B and `M50N-X` 001B `A` 015B. Not
 STRNG ctrl-A branch at 041447B..041453B (SOUTB with 136B) is not taken on lane 2 (no `^` was
 printed); why was not followed.
 
+## M42 - 321B function 1 from an ND-500 program writes nothing into the area (open)
+
+What SINTRAN III does: function 1 of UEADM copies the user's User Environment record UEDAT
+(30B words) to the caller's area (ND-100 worker 066455B through CPYTU; measured from the ND-100
+by nd-lang probe MONQH).
+
+What ndmonlib does: the ND-500 entry mon_321B_UEAdministrator clears K and returns, but writes
+nothing into the area. WP-500-N08 calls `321B, 3, function 1, area, 48 bytes`, copies halfword
+16B of the area and tests bit 1 of it; with nothing written it tests whatever its stack held
+(halfword 20B was 0x0803 in an nd500x trace). nd-lang
+`docs/measurements/user-environment-2026-12-02.md` section 3.
+
+Not known yet: the ND-500 argument contract of function 1 (which argument is the area, by
+reference or by value, and what the length argument does), and the record for a user who did
+not log in through User Environment. Both to be measured on lane 2.
+
 ## M41 - Typed-ahead bytes were tested for break and echo when they came in, with the wrong tables (fixed 2026-12-01)
 
 A regression from M36 (ceceaef), found by nd500x test `mon_calls`. "HELP" CR LF typed before a
