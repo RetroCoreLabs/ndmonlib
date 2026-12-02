@@ -265,7 +265,9 @@ static void close_all_files(MonContext* ctx, bool keep_scratch) {
  * ============================================================ */
 
 bool is_character_device(uint32_t dev) {
-    /* Octal 0-77 (decimal 0-63) = Character devices */
+    /* Octal 0-77 (decimal 0-63) = Character devices, except a number an ND-500 program
+     * gave a file it opened (OpenFileEntry.nd500_number) */
+    if (dev <= 63 && mon_file_number_resolve((int)dev) != (int)dev) return false;
     return dev <= 63;
 }
 
@@ -294,7 +296,9 @@ bool mon_logical_device_defined(uint32_t dev) {
 }
 
 bool is_mass_storage_file(uint32_t dev) {
-    /* Octal 100-177 (decimal 64-127) = Open mass storage files */
+    /* Octal 100-177 (decimal 64-127) = Open mass storage files; also a number an ND-500
+     * program gave a file it opened (OpenFileEntry.nd500_number) */
+    if (dev <= 63 && mon_file_number_resolve((int)dev) != (int)dev) return true;
     return dev >= 64 && dev <= 127;
 }
 
@@ -399,11 +403,22 @@ bool mon_is_device_reserved(uint32_t device_no, uint8_t io_flag) {
  * Open File API (MON 50/43)
  * ============================================================ */
 
+int mon_file_number_resolve(int n) {
+    if (n < 2 || n > 63) return n;
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        const OpenFileEntry* e = &mon_session()->open_files[i];
+        if (e->in_use && e->nd500_number == (uint32_t)n) return FILE_NUMBER_MIN + i;
+    }
+    return n;
+}
+
 bool mon_file_table_is_valid_file_number(int file_number) {
+    file_number = mon_file_number_resolve(file_number);
     return file_number >= FILE_NUMBER_MIN && file_number <= FILE_NUMBER_MAX;
 }
 
 OpenFileEntry* mon_file_table_get(int file_number) {
+    file_number = mon_file_number_resolve(file_number);
     if (!mon_file_table_is_valid_file_number(file_number)) {
         return NULL;
     }
@@ -1016,6 +1031,22 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
     }
 
     /* If caller requested a specific file number, try to use it */
+    /* A number 2 to 77B from an ND-500 program: SINTRAN III opened the file and gave that number
+     * back, and the program used it for the file (nd-lang probe G50G on lane 2: 5, 12B; with a
+     * name that is not there 56B, so the name is looked up first, probe G50F). The file gets a
+     * free slot as for 0 and keeps the number in nd500_number. A number some open file already
+     * has: 54B, as for 100B-177B in use (inference, not measured). 1 is the terminal and is
+     * kept as before. */
+    uint32_t nd500_number = 0;
+    if (requested_file_no >= 2 && requested_file_no <= 63) {
+        if (mon_file_number_resolve(requested_file_no) != requested_file_no) {
+            mon_log(MON_LOG_WARN, "MON OPEN: Requested file number %d already in use",
+                    requested_file_no);
+            return -54;
+        }
+        nd500_number = (uint32_t)requested_file_no;
+        requested_file_no = 0;
+    }
     if (requested_file_no != 0) {
         if (!mon_file_table_is_valid_file_number(requested_file_no)) {
             mon_log(MON_LOG_WARN, "MON OPEN: Requested file number %d out of range (64-127)",
@@ -1542,6 +1573,12 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
     mon_log(MON_LOG_INFO, "MON OPEN: Opened '%s' as file number %d (mode=%d%s)",
               host_path, file_number, access_mode, is_scratch ? ", scratch" : "");
 
+    if (nd500_number != 0) {
+        entry->nd500_number = nd500_number;
+        mon_log(MON_LOG_INFO, "MON OPEN: file number %d is the program's %o", file_number,
+                nd500_number);
+        return (int)nd500_number;
+    }
     return file_number;
 }
 
@@ -1693,6 +1730,7 @@ int mon_file_open(const char* filename, const char* filetype, uint8_t access_mod
 }
 
 int mon_file_close(int file_number) {
+    file_number = mon_file_number_resolve(file_number);
     if (!mon_file_table_is_valid_file_number(file_number)) {
         return -52;  /* Error 52: Invalid parameter (not in 64-127 range) */
     }
@@ -2891,6 +2929,7 @@ int mon_ensure_scratch_file(void) {
 }
 
 bool mon_is_scratch_file(int file_number) {
+    file_number = mon_file_number_resolve(file_number);
     if (!mon_file_table_is_valid_file_number(file_number)) {
         return false;
     }

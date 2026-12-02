@@ -193,3 +193,8 @@ changes:
     old: unit 0 gave 002B
     new: "unit 0 answers as unit 1 (114054B, status 3, file number 1)"
     why: "measured on lane 2 with nd-lang probe G45Z"
+  - date: '2026-12-02'
+    field: emulation (file number given by an ND-500 program)
+    old: 'The file number out was the number asked about.'
+    new: 'For a number an ND-500 program gave a file in 50B (12B for FORTRAN-500-K02) the file number out is the file''s own (101B): under SINTRAN III the program asked 45B on 12B and then 62B on 101B. That 45B gave 101B is inference from that 62B.'
+    why: 'lane-2 MON log of FORTRAN-500-K02 program F5IO, nd-lang docs/measurements/fortran500-2026-12-02.md'

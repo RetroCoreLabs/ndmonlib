@@ -48,7 +48,7 @@
 MonResult mon_work_120B_WriteToFile(MonContext* ctx, MonArgs_120B* a) {
     OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNo);
     if (!entry) return MON_ERROR;
-    MON_FILE_ACCESS_UNMEASURED(ctx, entry, "WriteToFile (120B)");
+    MON_FILE_ACCESS_UNMEASURED_BUT_10(ctx, entry, "WriteToFile (120B)");
     if (a->WaitFlag != 0u) {
         mon_request_halt(ctx, "WriteToFile (120B) from an ND-100 program with a wait flag other than 0 was not measured on SINTRAN III");
         return MON_ERROR;
@@ -58,7 +58,8 @@ MonResult mon_work_120B_WriteToFile(MonContext* ctx, MonArgs_120B* a) {
         return MON_ERROR;
     }
     if (entry->access_mode != ACCESS_RAND_RDWR && entry->access_mode != ACCESS_RAND_RDWR_CTG &&
-        entry->access_mode != ACCESS_RAND_RDWR_RT && entry->access_mode != ACCESS_RAND_EXTEND) {
+        entry->access_mode != ACCESS_RAND_RDWR_RT && entry->access_mode != ACCESS_RAND_EXTEND &&
+        entry->access_mode != ACCESS_ND500_10) {
         mon_request_halt(ctx, "WriteToFile (120B) from an ND-100 program on a file not open for random write was not measured on SINTRAN III");
         return MON_ERROR;
     }
@@ -122,7 +123,7 @@ MonResult mon_120B_WriteToFile(MonContext* ctx) {
 
     /* Look up file in open file table */
     OpenFileEntry* entry = mon_file_table_get((int)file_no);
-    MON_FILE_ACCESS_UNMEASURED(ctx, entry, "WriteToFile (120B)");  /* BUGS.md M23 */
+    MON_FILE_ACCESS_UNMEASURED_BUT_10(ctx, entry, "WriteToFile (120B)");  /* BUGS.md M23 */
     if (!entry || !entry->in_use) {
         mon_log(MON_LOG_WARN, MON_ID_120B ": File %o not open", file_no);
         mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */
@@ -145,7 +146,8 @@ MonResult mon_120B_WriteToFile(MonContext* ctx) {
     if (entry->access_mode != ACCESS_RAND_RDWR &&
         entry->access_mode != ACCESS_RAND_RDWR_CTG &&
         entry->access_mode != ACCESS_RAND_RDWR_RT &&
-        entry->access_mode != ACCESS_RAND_EXTEND) {
+        entry->access_mode != ACCESS_RAND_EXTEND &&
+        entry->access_mode != ACCESS_ND500_10) {
         mon_log(MON_LOG_WARN, MON_ID_120B ": File %o not open for random write (access=%o)",
                 file_no, entry->access_mode);
         mon_set_error(ctx, MON_ERR_NOT_OPEN_RAND_WRITE);  /* 125B */

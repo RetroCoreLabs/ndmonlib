@@ -80,7 +80,7 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
     }
 
     OpenFileEntry* entry = mon_file_table_get((int)file_no);
-    MON_FILE_ACCESS_UNMEASURED(ctx, entry, "ReadFromFile (117B)");  /* BUGS.md M23 */
+    MON_FILE_ACCESS_UNMEASURED_BUT_10(ctx, entry, "ReadFromFile (117B)");  /* BUGS.md M23 */
     if (!entry || !entry->in_use) {
         mon_log(MON_LOG_WARN, MON_ID_117B ": File %o not open", file_no);
         mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */
@@ -106,7 +106,8 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
         entry->access_mode != ACCESS_RAND_RDWR_CTG &&
         entry->access_mode != ACCESS_RAND_READ_CTG &&
         entry->access_mode != ACCESS_RAND_RDWR_RT &&
-        entry->access_mode != ACCESS_RAND_EXTEND) {
+        entry->access_mode != ACCESS_RAND_EXTEND &&
+        entry->access_mode != ACCESS_ND500_10) {
         mon_log(MON_LOG_WARN, MON_ID_117B ": File %o not open for random read (access=%o)",
                 file_no, entry->access_mode);
         mon_set_error(ctx, MON_ERR_NOT_OPEN_RAND_READ);  /* 126B */
@@ -256,7 +257,7 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
 MonResult mon_work_117B_ReadFromFile(MonContext* ctx, MonArgs_117B* a) {
     OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNo);
     if (!entry) return MON_ERROR;
-    MON_FILE_ACCESS_UNMEASURED(ctx, entry, "ReadFromFile (117B)");
+    MON_FILE_ACCESS_UNMEASURED_BUT_10(ctx, entry, "ReadFromFile (117B)");
     if (a->WaitFlag != 0u) {
         mon_request_halt(ctx, "ReadFromFile (117B) from an ND-100 program with a wait flag other than 0 was not measured on SINTRAN III");
         return MON_ERROR;
@@ -267,7 +268,8 @@ MonResult mon_work_117B_ReadFromFile(MonContext* ctx, MonArgs_117B* a) {
     }
     if (entry->access_mode != ACCESS_RAND_RDWR && entry->access_mode != ACCESS_RAND_READ &&
         entry->access_mode != ACCESS_RAND_RDWR_CTG && entry->access_mode != ACCESS_RAND_READ_CTG &&
-        entry->access_mode != ACCESS_RAND_RDWR_RT && entry->access_mode != ACCESS_RAND_EXTEND) {
+        entry->access_mode != ACCESS_RAND_RDWR_RT && entry->access_mode != ACCESS_RAND_EXTEND &&
+        entry->access_mode != ACCESS_ND500_10) {
         /* nd-lang probe MONRC on lane 2: a file opened with access 0 (sequential write), new or
          * opened again, block 0 and block -1: P+1 with 126B in A, nothing written, the count word
          * as it was. Other access codes that are not random read were not measured; 126B for

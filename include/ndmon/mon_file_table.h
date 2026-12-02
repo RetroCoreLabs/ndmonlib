@@ -139,6 +139,11 @@ typedef struct {
     bool parity_decide_at_close;  /* A new file (made by this open, or empty when opened for
                                    * writing): at close it is flagged when every byte has even
                                    * parity, else left raw (mon_file_table.c close_host_file). */
+    uint32_t nd500_number;        /* The number an ND-500 program gave in 50B's first argument
+                                   * (2 to 77B), 0 when none. SINTRAN III VSX/500 L opened the file
+                                   * under that number and the program then used it for the file
+                                   * (nd-lang probe G50G on lane 2: 5 and 12B; FORTRAN-500-K02 with
+                                   * its unit 12B, mon_file_number_resolve). */
 } OpenFileEntry;
 
 /* Initialization */
@@ -257,6 +262,10 @@ int mon_file_open(const char* filename, const char* filetype, uint8_t access_mod
 int mon_file_close(int file_number);
 OpenFileEntry* mon_file_table_get(int file_number);
 
+/* The file number of the open file an ND-500 program named n (OpenFileEntry.nd500_number),
+ * or n itself when no open file has that number. */
+int mon_file_number_resolve(int n);
+
 /* A file opened with access code 10 or 11 (BUGS.md M23): SINTRAN III opened it for an ND-500
  * program, but what a transfer through it does is not measured. Every handler that moves
  * bytes through an open file stops the program by name for such an entry. */
@@ -267,6 +276,20 @@ OpenFileEntry* mon_file_table_get(int file_number);
                                     "code 10 or 11 was not measured on SINTRAN III");        \
             return MON_ERROR;                                                                \
         }                                                                                    \
+    } while (0)
+
+/* 117B ReadFromFile and 120B WriteToFile on a file opened with access code 10 move bytes as on
+ * one opened with access 2 (random read or write): FORTRAN-500-K02 under SINTRAN III VSX/500 L
+ * opened its file with access 10 (OPEN STATUS='UNKNOWN'), wrote block 0 (2048 bytes) with 120B,
+ * set the size with 73B, closed, opened again with access 10 and read block 0 back with 117B; the
+ * file held the three records and the program printed them (lane-2 MON log, nd-lang
+ * docs/measurements/fortran500-2026-12-02.md). Other transfers through code 10, and code 11,
+ * still stop by name (MON_FILE_ACCESS_UNMEASURED). */
+#define ACCESS_ND500_10 10u
+#define MON_FILE_ACCESS_UNMEASURED_BUT_10(ctx, entry, call)                                    \
+    do {                                                                                     \
+        if (!((entry) && (entry)->access_mode == ACCESS_ND500_10 && !(entry)->is_terminal)) \
+            MON_FILE_ACCESS_UNMEASURED(ctx, entry, call);                                     \
     } while (0)
 
 /* The device a file number stands for: 1 (the own terminal) when file_no is the number a

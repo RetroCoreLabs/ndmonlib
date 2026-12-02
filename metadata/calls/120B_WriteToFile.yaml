@@ -257,3 +257,8 @@ changes:
     old: (none)
     new: "On the file number of a second TERMINAL open (130B), 5 bytes, BlockNo -1: the error return..."
     why: "measured on lane 2 with nd-lang probes G5TN, G5TI and G503T"
+  - date: '2026-12-02'
+    field: emulation (access code 10)
+    old: 'A transfer through a file opened with access 10 stopped the program by name.'
+    new: 'Access 10 writes as access 2 (random read or write): FORTRAN-500-K02 wrote block 0 (2048 bytes) of its OPEN STATUS=UNKNOWN file, set the size with 73B (44), and the file on the pack held its 45 bytes; lane 1 now writes the same file byte for byte. Access 11 still stops by name.'
+    why: 'nd-lang docs/measurements/fortran500-2026-12-02.md'

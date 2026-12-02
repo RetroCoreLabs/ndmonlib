@@ -57,6 +57,9 @@ MonResult mon_work_43B_CloseFile(MonContext* ctx, MonArgs_43B* a) {
         return MON_SUCCESS;
     }
 
+    /* A number an ND-500 program gave a file it opened (50B, OpenFileEntry.nd500_number). */
+    file_number = mon_file_number_resolve(file_number);
+
     /* A number that is no open file: normal return, nothing done. SINTRAN III gave the
      * normal return from a PLANC-500 program on the ND-5000 for 101B (not open), 777B, 0, 1
      * and -3 (37777777775B), twice on two boots (nd-lang tests/moncall M43 cases 01 to 05,

@@ -516,3 +516,8 @@ changes:
     old: (no access check)
     new: "the access word is checked on every open: 106B, 110B, 111B, 113B"
     why: "measured on lane 2 with nd-lang probes G50R and G50S"
+  - date: '2026-12-02'
+    field: emulation.discrepancies (FileNo given by an ND-500 program)
+    old: 'A FileNo in other than 0 or 100B-177B gave 174B before the name was looked at.'
+    new: 'FileNo 2-77B: the name is looked up first (56B for a name that is not there, probe G50F cases 1-5 on lane 2); a file that is there opens and the number given comes back and stands for the file in later calls (probe G50G: 12B, 5, 102B; 0 gave 101B). FORTRAN-500-K02 opens its unit 12B so (OPEN STATUS=UNKNOWN: access 10, 56B, then the quoted name, success). ndmonlib keeps the number in OpenFileEntry.nd500_number (mon_file_number_resolve). Not measured: the same number twice while open (ndmonlib 105B, inference), 1, and numbers above 177B.'
+    why: 'nd-lang probes G50F and G50G on lane 2, 2026-12-02, docs/measurements/fortran500-2026-12-02.md'

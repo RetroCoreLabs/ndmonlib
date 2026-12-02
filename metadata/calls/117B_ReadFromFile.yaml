@@ -381,3 +381,8 @@ changes:
     old: 'A file not opened for random read stopped the program by name (not measured)'
     new: 'P+1 with 126B in A, nothing written (nd-lang probe MONRC, access 0); other access codes that are not random read give 126B too, an inference from the ND-500 check'
     why: 'PICASSO-COMPILER reads its work file, opened with access 0, with 117B after a COMPILE command; nd100x shell mode stopped there (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md sections 18 and 19)'
+  - date: '2026-12-02'
+    field: emulation (access code 10)
+    old: 'A transfer through a file opened with access 10 stopped the program by name.'
+    new: 'Access 10 reads as access 2 (random read or write): FORTRAN-500-K02 read block 0 (2048 bytes) of a file it had opened with access 10 and written with 120B; the bytes came back as written (lane-2 MON log and the file taken off the pack). Access 11 still stops by name.'
+    why: 'nd-lang docs/measurements/fortran500-2026-12-02.md'

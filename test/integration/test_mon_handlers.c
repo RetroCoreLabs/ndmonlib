@@ -4795,6 +4795,27 @@ static void test_session_holds_files_and_user(void) {
     if (fno >= 0) (void)mon_file_close(fno);
 }
 
+/* 50B with a file number 2-77B from an ND-500 program (nd-lang probes G50F and G50G on lane 2,
+ * SINTRAN III VSX/500 L, 2026-12-02): a file that is there opens and the number given comes
+ * back (5, 12B); later calls on that number reach the file (FORTRAN-500-K02's unit 12B: 45B,
+ * 62B, 76B, 117B, 120B, 73B, 43B in the lane-2 MON log); a name that is not there gives 56B. */
+static void test_open_with_nd500_number(void) {
+    printf("Test: 50B with a file number 2-77B given by an ND-500 program\n");
+    make_file("G50GA.DATA", 10);
+    int fno = mon_file_open_ex("G50GA", "DATA", 1, 10);
+    check(fno == 10, "G50GA opened with 12B: 12B back (G50G case 1)");
+    check(mon_file_table_get(10) && mon_file_table_get(10)->in_use, "12B names the open file");
+    check(is_mass_storage_file(10) && !is_character_device(10), "12B is a file, not a device");
+    check(mon_file_number_resolve(10) >= FILE_NUMBER_MIN, "12B stands for a file number 100B-177B");
+    check(mon_file_open_ex("G50GA", "DATA", 1, 10) == -54, "12B again while open: in use (inference)");
+    check(mon_file_close(10) == 0, "close 12B");
+    check(!is_mass_storage_file(10) && is_character_device(10), "after the close 12B is a device again");
+    check(mon_file_open_ex("G50NOSUCH", "DATA", 10, 10) == -46,
+          "a name that is not there with 12B: no such file, 56B (G50F case 1)");
+    fno = mon_file_open_ex("G50GA", "DATA", 1, 5);
+    check(fno == 5, "G50GA opened with 5: 5 back (G50G case 4)");
+    if (fno == 5) (void)mon_file_close(5);
+}
 /* 30B from an ND-100 program on terminal 1 (nd-lang probe MONRB, lane 2): A 023337B, the RT
  * description of BAK01 (L07 SYMBOL-2-LIST), and D T X 0. */
 static void test_getownrtaddress_30B_nd100(void) {
@@ -5019,6 +5040,7 @@ int main(void) {
     setup();
 
     test_session_holds_files_and_user();
+    test_open_with_nd500_number();
     test_line_gone_gives_316B();
     test_typed_ahead_line_read_with_503B_tables();
     test_dvio_511B_sets_terminal_tables();

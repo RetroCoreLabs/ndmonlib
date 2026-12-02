@@ -60,7 +60,12 @@ void mon_gtypr_fill(MonContext* ctx, int unit_idx, int typing_idx,
 
     uint32_t typing = 0;
     uint32_t status = 0;
-    uint32_t sfn = unit;   /* identity: file-table key == SINTRAN file number */
+    /* identity: file-table key == SINTRAN file number; for a number an ND-500 program gave
+     * a file (50B) the file's own number: under SINTRAN III FORTRAN-500-K02 opened its unit
+     * 12B, asked 45B on 12B and then 62B on 101B, the next free file number (lane-2 MON log,
+     * nd-lang docs/measurements/fortran500-2026-12-02.md; the 45B answer itself is inference
+     * from that 62B) */
+    uint32_t sfn = (uint32_t)mon_file_number_resolve((int)unit);
 
     if (unit == 1u) {
         /* File number 1 is the user's own terminal, always open for read and write.
