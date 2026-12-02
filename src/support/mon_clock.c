@@ -4,6 +4,7 @@
  * See mon_clock.h for the contract.
  */
 #include "mon_clock.h"
+#include "mon_wait.h"
 #include "mon_session.h"
 #include <errno.h>
 #include <stdint.h>
@@ -181,10 +182,14 @@ void mon_clock_system_start(void) {
     mon_system()->system_started = 1;
 }
 
-int mon_clock_hold(int32_t count, int32_t unit) {
+int64_t mon_clock_hold_ms(int32_t count, int32_t unit) {
     static const int64_t unit_ms[5] = {0, 20, 1000, 60000, 3600000};
     if (unit < 1 || unit > 4 || count < 0) return -1;
-    int64_t ms = (int64_t)count * unit_ms[unit];
+    return (int64_t)count * unit_ms[unit];
+}
+
+/* The host thread sleeps. */
+static void host_sleep(int64_t ms) {
 #ifdef _WIN32
     while (ms > 0) {
         DWORD part = ms > 0x7FFFFFFFLL ? 0x7FFFFFFFu : (DWORD)ms;
@@ -199,7 +204,24 @@ int mon_clock_hold(int32_t count, int32_t unit) {
         /* interrupted by a signal: sleep the rest */
     }
 #endif
-    return 0;
+}
+
+void mon_clock_hold(int64_t ms) {
+    host_sleep(ms);
+}
+
+MonWaitResult mon_wait_time(void* context, uint64_t ticket, int64_t timeout_ms) {
+    const volatile int* stop = (const volatile int*)context;
+    struct timespec t0, t1;
+    (void)ticket;
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (;;) {
+        if (stop && __atomic_load_n(stop, __ATOMIC_ACQUIRE)) return MON_WAIT_ABORTED;
+        (void)clock_gettime(CLOCK_MONOTONIC, &t1);
+        const int64_t gone = (int64_t)(t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
+        if (gone >= timeout_ms) return MON_WAIT_TIMEOUT;
+        host_sleep(timeout_ms - gone < 20 ? timeout_ms - gone : 20);
+    }
 }
 
 void mon_clock_reset_session(void) {

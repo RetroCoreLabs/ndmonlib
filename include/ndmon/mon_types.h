@@ -179,6 +179,10 @@ typedef struct MonContext {
     int           wait_retry;
     MonWaitResult wait_result;
     int64_t       wait_left_ms;
+    /* A run library makes this call's waits on the program's thread, so a handler must not hold the
+     * thread the calls are made on (mon_wait_enter); run_stop is its stop flag (NULL: none). */
+    int           waits_made;
+    volatile int* run_stop;
 
     /* Error reporting (set by handlers via mon_set_error) */
     int32_t error_code;         /* Error code from last MON call (CPU-agnostic) */

@@ -16,6 +16,7 @@
 #include "ndmon/mon_command.h"
 #include "unit/test_utils.h"
 #include "mon.h"
+#include "mon_wait.h"
 #include "mon_session.h"
 #include "mon_config.h"
 #include "mon_errors.h"
@@ -682,11 +683,17 @@ static void test_reserve_122B_as_sintran(void) {
           "1794, input part: status 0, as SINTRAN III gave");
     mon_release_device(1794u, 0u);
     /* A device in the list that another holds: -1 with WaitFlag 1. */
+    static MonSession other;   /* another terminal's: the own one may reserve it again (MONLO) */
+    mon_session_init(&other);
+    MonSession* own = mon_session_serve(&other);
     check(mon_reserve_device(7u, 1u, false) >= 0, "device 7 output part is taken first");
+    (void)mon_session_serve(own);
     check(call_resrv(&ctx, 7u, 1u, 1u) == MON_SUCCESS && ctx.error_flag == 0,
           "busy device: no error return (K clear), as SINTRAN III gave");
     check(last_i1 == 0xFFFFFFFFu, "busy device: status -1, as SINTRAN III gave");
+    (void)mon_session_serve(&other);
     mon_release_device(7u, 1u);
+    (void)mon_session_serve(own);
     /* Not measured: above the last number before SINTRAN III stopped, and waiting
      * (WaitFlag 0) for a number it did not reserve: stopped by name. */
     (void)call_resrv(&ctx, 1800u, 1u, 1u);
@@ -2986,6 +2993,58 @@ static void test_hold_104B_as_sintran(void) {
           "104B unit type 0: SINTRAN III ended the program (ILLEGAL TIME PARAMETER, G104 case 4); stops by name");
     check(call_hold(&ctx, 1, 5) == MON_ERROR && ctx.halt_requested, "104B unit type 5: not measured, stops by name");
     check(call_hold(&ctx, -1, 2) == MON_ERROR && ctx.halt_requested, "104B a negative count: not measured, stops by name");
+}
+
+/* 104B under a run library: the call does not hold the thread it is made on. It asks for a wait,
+ * the library makes it on the program's thread, and the call is made again. The same answer. */
+static void test_hold_104B_waits_outside(void) {
+    static volatile int stop;
+    MonContext ctx;
+    MonWaitState st;
+    struct timespec t0, t1;
+    long ms;
+    printf("== 104B SuspendProgram under a run library ==\n");
+    memset(&st, 0, sizeof st);
+    st.makes_waits = 1;
+    st.stop = &stop;
+    for (int round = 0; round < 2; round++) {   /* 0: to the end of the time, 1: stopped */
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        mock_write_word(NULL, 0x100, round == 0 ? 10u : 100u);   /* 10 units: 200 ms; 100 seconds */
+        mock_write_word(NULL, 0x104, round == 0 ? 1u : 2u);
+        ctx.arg_count = 2;
+        ctx.arg_addresses[0] = 0x100;
+        ctx.arg_addresses[1] = 0x104;
+        ctx.mon_number = 68;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        if (round == 1) {   /* not made: a call that held the thread would not come back */
+            stop = 1;
+        }
+        mon_wait_enter(&st, &ctx);
+        check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.halt_requested, "104B: normal return");
+        check(mon_wait_note(&st, &ctx) == 1 && st.pending, "104B asks for the wait");
+        if (!st.pending) return;
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        ms = (long)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000);
+        check(ms < 100, "104B has not held the thread of the calls");
+        const MonWaitResult r = mon_wait_make(&st);
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        ms = (long)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000);
+        if (round == 1) {
+            check(r == MON_WAIT_ABORTED && ms < 1000, "104B 100 seconds: the stop flag ends the wait");
+            continue;
+        }
+        check(r == MON_WAIT_TIMEOUT && ms >= 200 && ms < 1000, "104B 10 basic time units: 200 ms waited");
+        ctx.wait_requested = 0;
+        mon_wait_enter(&st, &ctx);
+        check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.wait_requested && !ctx.error_flag,
+              "104B made again: the normal return, no second wait");
+        /* woken early: what is left is waited for */
+        ctx.wait_retry = 1; ctx.wait_result = MON_WAIT_WOKEN; ctx.wait_left_ms = 60;
+        check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.wait_requested && ctx.call_wait.timeout_ms == 60,
+              "104B woken early: waits for the rest");
+    }
+    stop = 0;
 }
 
 /* 263B GetDeviceType as SINTRAN III VSX/500 L answered nd-lang probe G263 (lane 2): device 1
@@ -5610,6 +5669,7 @@ int main(void) {
     test_m23_50B_221B_as_sintran();
     test_open_twice_50B_as_sintran();
     test_hold_104B_as_sintran();
+    test_hold_104B_waits_outside();
     test_263B_as_sintran();
     test_503B_as_sintran();
     test_second_terminal_number();

@@ -14,6 +14,11 @@
 #include <string.h>
 #include <time.h>
 
+/* A wait for time to pass (104B): MonCallWait.wait with context the run's stop flag, or NULL. Touches no
+ * SINTRAN state. MON_WAIT_TIMEOUT after timeout_ms, MON_WAIT_ABORTED when the flag is set
+ * (looked at every 20 ms). */
+MonWaitResult mon_wait_time(void* context, uint64_t ticket, int64_t timeout_ms);
+
 /* For a handler: the call cannot be answered yet. Nothing is committed; the handler returns
  * MON_SUCCESS and has set no result, error or register. */
 static inline void mon_request_wait(MonContext* ctx, const MonCallWait* w)
@@ -25,6 +30,7 @@ static inline void mon_request_wait(MonContext* ctx, const MonCallWait* w)
 typedef struct MonWaitState {
     int           makes_waits;  /* a run library makes the waits of this glue (it sets this) */
     int           pending;      /* a call wants its wait made */
+    volatile int* stop;         /* the run's stop flag (the run library sets it), or NULL */
     MonCallWait   wait;
     uint32_t      mon_number;   /* the call that waits, and where it is */
     uint32_t      at;
@@ -38,6 +44,8 @@ typedef struct MonWaitState {
 static inline void mon_wait_enter(MonWaitState* st, MonContext* ctx)
 {
     if (!st) return;
+    ctx->waits_made = st->makes_waits;
+    ctx->run_stop = st->stop;
     if (st->retry && st->mon_number == ctx->mon_number && st->at == ctx->instruction_address) {
         ctx->wait_retry = 1;
         ctx->wait_result = st->result;
