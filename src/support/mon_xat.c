@@ -1,6 +1,7 @@
 /*
  * mon_xat.c - the side file NAME.TYPE.xat beside a host file. See include/ndmon/mon_xat.h.
  */
+#include "mon_path.h"
 #include "ndmon/mon_xat.h"
 
 #include <stdio.h>
@@ -39,10 +40,10 @@ int mon_xat_path(const char *host_path, char *out, size_t n)
 /* The whole file in memory, ended by a NUL; NULL when it cannot be read. */
 static char *read_whole_file(const char *path, int *missing)
 {
-    FILE *f = fopen(path, "rb");
+    FILE *f = mon_host_open(path, "rb");
     char *buf = NULL;
     long n;
-    if (missing) *missing = (f == NULL);
+    if (missing) *missing = (f == NULL) && !mon_host_not_plain(path);
     if (!f) return NULL;
     if (fseek(f, 0, SEEK_END) == 0 && (n = ftell(f)) >= 0 && fseek(f, 0, SEEK_SET) == 0) {
         buf = malloc((size_t)n + 1);
@@ -70,7 +71,7 @@ cJSON *mon_json_load_file(const char *path, int *missing)
 static FILE *open_private(const char *tmp_path)
 {
 #ifdef _WIN32
-    return fopen(tmp_path, "wb");
+    return mon_host_open(tmp_path, "wb");
 #else
     FILE *f;
     int fd;
@@ -89,7 +90,7 @@ static int save_json(const char *path, const char *tmp_path, const cJSON *root, 
     FILE *f;
     int ok;
     if (!text) return 0;
-    f = is_private ? open_private(tmp_path) : fopen(tmp_path, "wb");
+    f = is_private ? open_private(tmp_path) : mon_host_open(tmp_path, "wb");
     if (!f) {
         free(text);
         return 0;
@@ -370,8 +371,8 @@ int mon_xat_remove(const char *host_path)
     char xat[1100];
     FILE *f;
     if (mon_xat_path(host_path, xat, sizeof xat) != 0) return -1;
-    f = fopen(xat, "rb");
-    if (!f) return 0;
+    f = mon_host_open(xat, "rb");
+    if (!f) return mon_host_not_plain(xat) ? -1 : 0;
     fclose(f);
     return remove(xat) == 0 ? 0 : -1;
 }

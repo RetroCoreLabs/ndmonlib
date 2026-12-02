@@ -26,6 +26,7 @@
 #include "mon_errors.h"
 #include "ndmon/mon_command.h"
 #include "mon_file_table.h"
+#include "mon_session.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -109,7 +110,11 @@ MonResult mon_317B_ExecuteCommand(MonContext* ctx) {
         return MON_SUCCESS;
     }
     if (r == MON_COMMAND_START_PROGRAM) {
-        int s = g_exec_cmd ? g_exec_cmd(ctx->cpu, ctx->machine, dom_path, args) : -1;
+        const MonSessionHooks* own = &mon_session()->hooks;
+        const bool can = own->execute_command || g_exec_cmd;
+        const int s = own->execute_command
+            ? own->execute_command(own->host, ctx->cpu, ctx->machine, dom_path, args)
+            : g_exec_cmd ? g_exec_cmd(ctx->cpu, ctx->machine, dom_path, args) : -1;
         if (s == 0) {
             /* SINTRAN III did not go back to the caller (probes Q31I, Q31K, Q31O): the
              * caller ends here, as at its own end (MON 0B: its files closed), and the
@@ -123,7 +128,7 @@ MonResult mon_317B_ExecuteCommand(MonContext* ctx) {
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
-        snprintf(why, sizeof why, "%s", g_exec_cmd ? "the frontend could not start the program"
+        snprintf(why, sizeof why, "%s", can ? "the frontend could not start the program"
                                                    : "no program starter in this frontend");
     }
     mon_command_record_317(command, MON_COMMAND_ACT_STOPPED, why);

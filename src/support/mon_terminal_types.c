@@ -6,6 +6,7 @@
  * vtm_list, cmd_set_term, cmd_get_term) and from the 16B handler (the startup default), so
  * nd500x and nd100x share one copy. The reading rule and the printed text are unchanged.
  */
+#include "mon_path.h"
 #include "ndmon/mon_terminal_types.h"
 #include "mon_session.h"
 #include "ndmon/mon_config.h"
@@ -65,7 +66,7 @@ int mon_vtm_parse(const unsigned char *buf, size_t n, MonVtmList *out)
 int mon_vtm_load_file(const char *path, MonVtmList *out)
 {
     out->count = 0;
-    FILE *f = fopen(path, "rb");
+    FILE *f = mon_host_open(path, "rb");
     if (!f) return -1;
     fseek(f, 0, SEEK_END);
     long sz = ftell(f);

@@ -338,6 +338,8 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
  * 0111 Not read access, 0113 Not read and write access). */
 #define MON_OPEN_NO_RIGHT_BASE (-2000)
 /* Another terminal has the file open: 155B and 156B (share_answer in mon_file_table.c) */
+/* The host file is a FIFO, a socket or a device (mon_host_open): stops by name */
+#define MON_OPEN_NOT_PLAIN (-110)
 #define MON_OPEN_BY_OTHER (MON_OPEN_NO_RIGHT_BASE - 0155)
 #define MON_OPEN_WRITE_BY_OTHER (MON_OPEN_NO_RIGHT_BASE - 0156)
 /* The access code and the file's access word make a case not measured: 50B stops by name. */

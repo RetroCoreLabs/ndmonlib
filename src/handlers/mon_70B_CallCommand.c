@@ -26,6 +26,7 @@
 #include "mon.h"
 #include "mon_errors.h"
 #include "mon_log.h"
+#include "mon_session.h"
 #include "ndmon/mon_command.h"
 #include "mon_calling_gen.h"
 #include <stdio.h>
@@ -60,7 +61,8 @@ MonResult mon_70B_CallCommand(MonContext* ctx) {
      * was done, so the commands real programs ask for can be seen. */
     match = mon_command_match(command, &matched);
 
-    if (!g_call_cmd) {
+    const MonSessionHooks* own = &mon_session()->hooks;
+    if (!g_call_cmd && !own->call_command) {
         snprintf(reason, sizeof reason, "CallCommand (70B): no command runner in this "
                  "frontend for '%.60s'", command);
         mon_command_record(command, match, matched, MON_COMMAND_ACT_STOPPED,
@@ -69,7 +71,9 @@ MonResult mon_70B_CallCommand(MonContext* ctx) {
         return MON_ERROR;
     }
     why[0] = '\0';
-    r = g_call_cmd(ctx->cpu, ctx->machine, command, why, sizeof why);
+    r = own->call_command
+        ? own->call_command(own->host, ctx->cpu, ctx->machine, command, why, sizeof why)
+        : g_call_cmd(ctx->cpu, ctx->machine, command, why, sizeof why);
     if (r == 0 && match != 0) {
         /* A runner that says it carried out a line whose name is no ND-500 command: that
          * answer was not measured, so the program stops by name, never a silent success. */

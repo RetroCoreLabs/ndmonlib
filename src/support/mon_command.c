@@ -594,7 +594,10 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    const int s = g_start_program ? g_start_program(name, rest) : -1;
+    const MonSessionHooks* own = &mon_session()->hooks;
+    const bool can = own->start_program || g_start_program;
+    const int s = own->start_program ? own->start_program(own->host, name, rest)
+                : g_start_program ? g_start_program(name, rest) : -1;
     if (s == 0) {
         /* the caller ends as at its own end (MON 0B: its files closed, the scratch file left
          * open); that the files are closed as at MON 0B is an inference, it was not measured.
@@ -612,7 +615,7 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
         return MON_SUCCESS;
     }
     snprintf(reason, sizeof reason, "%s from an ND-100 program: '%s' %s", call, name,
-             g_start_program ? "may name a program the frontend cannot start (a shortened name?)"
+             can ? "may name a program the frontend cannot start (a shortened name?)"
                              : "names no command, and this frontend starts no programs");
     mon_request_halt(ctx, reason);
     return MON_ERROR;

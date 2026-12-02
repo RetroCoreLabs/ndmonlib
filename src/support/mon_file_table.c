@@ -824,7 +824,7 @@ int mon_file_create_private(const char* user, const char* name, const char* type
 
 int mon_file_host_append(const char* path, size_t at, const uint8_t* p, size_t n, char* why,
                          size_t why_max) {
-    FILE* f = fopen(path, "r+b"); /* never made again when somebody deleted it */
+    FILE* f = mon_host_open(path, "r+b"); /* never made again when somebody deleted it */
     int ok = f && fseek(f, 0, SEEK_END) == 0 && ftell(f) == (long)at && fwrite(p, 1, n, f) == n;
     if (f && fclose(f) != 0) ok = 0;
     if (!ok) snprintf(why, why_max, "the file could not be written (deleted meanwhile, or the disk is full)");
@@ -844,7 +844,7 @@ int mon_file_host_ends(const char* user, const char* name, const char* type, uin
     int ok;
     snprintf(spec, sizeof spec, "(%s)%s", user, name);
     if (mon_translate_path(spec, type, path, path_max) != 0) return -1;
-    f = fopen(path, "rb");
+    f = mon_host_open(path, "rb");
     if (!f) return -1;
     ok = fread(first, 1, first_n, f) == first_n && fseek(f, -(long)last_n, SEEK_END) == 0 &&
          fread(last, 1, last_n, f) == last_n;
@@ -853,7 +853,7 @@ int mon_file_host_ends(const char* user, const char* name, const char* type, uin
 }
 
 int mon_file_host_load(const char* path, size_t max, uint8_t** p, size_t* n) {
-    FILE* f = fopen(path, "rb");
+    FILE* f = mon_host_open(path, "rb");
     long size = -1;
     *p = NULL;
     *n = 0;
@@ -1460,9 +1460,14 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
      * - could never create a file). Probe with "rb", which never creates. */
     FILE* fp;
     if (quoted_create) {
-        fp = fopen(host_path, "rb");
+        fp = mon_host_open(host_path, "rb");
     } else {
-        fp = fopen(host_path, fmode);
+        fp = mon_host_open(host_path, fmode);
+    }
+
+    if (!fp && mon_host_not_plain(host_path)) {
+        mon_log(MON_LOG_WARN, "MON OPEN: '%s' is no plain host file", host_path);
+        return MON_OPEN_NOT_PLAIN;
     }
 
     /* CREATE semantics, byte-verified against the SINTRAN GCFIL/CROBJ/GFILI
@@ -1488,7 +1493,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         }
         /* Access code 10 with a new name in quotes made the file under SINTRAN III (nd-lang
          * tests/moncall M50 case 10, ND-500), and so did 11 (probe G50V case 16). */
-        fp = fopen(host_path, "w+b");  /* absent + quoted -> create */
+        fp = mon_host_open(host_path, "w+b");  /* absent + quoted -> create */
         if (fp) {
             /* The new file gets the creator's default file access, as G50RQ:DATA did under
              * SINTRAN III (nd-lang probe G50R case 18, read back with ndtool --stat). */
@@ -1502,7 +1507,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
             }
         }
     } else if (!fp && is_scratch && allows_write) {
-        fp = fopen(host_path, "w+b");  /* scratch files are created on open */
+        fp = mon_host_open(host_path, "w+b");  /* scratch files are created on open */
     }
 
     bool abbrev_resolved = false;  /* host_path now names the stored file (an abbreviation) */
@@ -1515,11 +1520,14 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         char resolved[256];
         int rc = sintran_resolve_abbrev(host_path, resolved, sizeof(resolved));
         if (rc == 0) {
-            fp = fopen(resolved, fmode);
+            fp = mon_host_open(resolved, fmode);
             if (fp) {
                 mon_log(MON_LOG_INFO, "MON OPEN: '%s' resolved to '%s'", host_path, resolved);
                 snprintf(host_path, sizeof(host_path), "%s", resolved);
                 abbrev_resolved = true;
+            } else if (mon_host_not_plain(resolved)) {
+                mon_log(MON_LOG_WARN, "MON OPEN: '%s' is no plain host file", resolved);
+                return MON_OPEN_NOT_PLAIN;
             }
         } else if (rc == -47) {
             mon_log(MON_LOG_WARN, "MON OPEN: Ambiguous file name '%s'", host_path);
@@ -1546,13 +1554,16 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
                     < sizeof(sys_host)) {
                 int src = sintran_resolve_abbrev(sys_host, resolved, sizeof(resolved));
                 if (src == 0) {
-                    fp = fopen(resolved, fmode);
+                    fp = mon_host_open(resolved, fmode);
                     if (fp) {
                         mon_log(MON_LOG_INFO,
                                 "MON OPEN: SYSTEM abbrev fallback '%s' -> '%s'",
                                 sys_host, resolved);
                         snprintf(host_path, sizeof(host_path), "%s", resolved);
                         abbrev_resolved = true;
+                    } else if (mon_host_not_plain(resolved)) {
+                        mon_log(MON_LOG_WARN, "MON OPEN: '%s' is no plain host file", resolved);
+                        return MON_OPEN_NOT_PLAIN;
                     }
                 } else if (src == -47) {
                     mon_log(MON_LOG_WARN,
@@ -1698,7 +1709,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
             uint8_t chunk[4096];
             size_t got;
             bool eight_bit = false;
-            FILE* scan = fopen(host_path, "rb");
+            FILE* scan = mon_host_open(host_path, "rb");
             while (scan && !eight_bit && (got = fread(chunk, 1, sizeof chunk, scan)) > 0) {
                 for (size_t k = 0; k < got; k++) {
                     if (chunk[k] & 0x80u) {
@@ -1849,7 +1860,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
 }
 
 int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why, size_t why_max) {
-    FILE* fp = fopen(host_path, "rb");
+    FILE* fp = mon_host_open(host_path, "rb");
     if (fp) {
         fclose(fp);
         if (!replace_scratch) return MON_FILE_CREATE_EXISTS;
@@ -1857,7 +1868,7 @@ int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why
         mon_log(MON_LOG_DEBUG, "MON CREATE: deleting the old scratch file '%s'", host_path);
         unlink(host_path);
     }
-    fp = fopen(host_path, "wb");
+    fp = mon_host_open(host_path, "wb");
     if (!fp) {
         snprintf(why, why_max, "CreateFile: the host file %s could not be made", host_path);
         return MON_FILE_CREATE_STOP;
@@ -1910,7 +1921,7 @@ int mon_file_create_pages(const char* host_path, bool replace_scratch, uint32_t 
     /* MCRFI: the name and the object entry come first (CROBJ 115605B), so a file that is
      * there gives 076B before the page count is looked at: 'ALC-A' made, then 'ALC-A' with -1
      * pages gave 076B (nd-lang probe ALC1 case 03, lane 2). */
-    fp = fopen(host_path, "rb");
+    fp = mon_host_open(host_path, "rb");
     if (fp) {
         fclose(fp);
         if (!replace_scratch) return MON_FILE_CREATE_EXISTS;
@@ -3463,7 +3474,7 @@ static void end_terminal_scratch(void) {
     if (!s->scratch_written) return;
     s->scratch_written = false;
     if (path[0] == '\0' && mon_translate_path(s->scratch_file, "DATA", path, sizeof path) != 0) return;
-    FILE* f = fopen(path, "r+b");
+    FILE* f = mon_host_open(path, "r+b");
     if (!f) return;
     long len = (fseek(f, 0, SEEK_END) == 0) ? ftell(f) : -1;
     if (len > 0 && fseek(f, 0, SEEK_SET) == 0) {
@@ -3537,6 +3548,7 @@ void mon_session_end(MonSession* session) {
     MonSession* s = mon_session();
     s->ended = true;
     s->program.loaded = false;
+    s->caller_count = 0u;
     release_session();
     mon_file_session_gone(s);
     (void)mon_session_serve(before);
@@ -3862,13 +3874,13 @@ int mon_file_list(const char* user, const char* name, const char* type, MonFileL
 
 /* The bytes of one host file into another, which is made empty first. 0, or -1 with why. */
 static int copy_host_bytes(const char* from, const char* to, char* why, size_t why_max) {
-    FILE* in = fopen(from, "rb");
+    FILE* in = mon_host_open(from, "rb");
     FILE* outf;
     char buf[8192];
     size_t k;
     int bad = 0;
     if (!in) return delete_stop(why, why_max, "the host could not open the source file");
-    outf = fopen(to, "wb");
+    outf = mon_host_open(to, "wb");
     if (!outf) {
         fclose(in);
         return delete_stop(why, why_max, "the host could not open the destination file");

@@ -6,6 +6,14 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
+
+A host file that is a FIFO, a socket or a device was opened with `fopen`, which waits for the other end of a FIFO
+(sintranx BUGS S23). `mon_host_open` (`mon_path.h`) refuses anything but a plain file or a directory and never waits; every open of
+the file layer goes through it. 50B stops by name; elsewhere it is a file that cannot be opened, and a side
+file or USERS.JSON that is a FIFO is refused, not taken as missing. Test `sessions` (before: killed by its alarm in the first
+open). The loaders of nd500x and nd100x (:DOM, :PROG, :BPUN) open files of their own and are not covered.
+
 ## M55 - Sessions, log-in and user calls: what is not built or not measured (open)
 
 Built 2026-12-02: the session list (`mon_session_add`), the background program and scratch number by
@@ -30,7 +38,10 @@ Open:
   skip return, A 0 (LANE3), 1 (RT), 2 (SYSTEM), the manual has 1 and 2 the other way round; 060B wrong
   word, 047B no such user, 025B when the user logged in (also after a NewUser to LANE3) is not privileged. The
   new user stays after the program's end (WHO-IS-ON shows it) until 242B, which gives the skip return always.
-- 326B LogInStart stops by name: it starts a program on another terminal; not measured.
+- 326B LogInStart stops by name: it starts a program on another terminal, and no calling block. Measured from an
+  ND-100 program by SYSTEM and by LANE2 (probe MONLI): back at P+1 with A as loaded; the status word 0, or 177777B for a wrong
+  password, no such user, a terminal that is not free or is none, no such subsystem. A program that is not dumped
+  reentrant (FMAC-1408D) started too, an empty subsystem gave `@`. WHO-IS-ON has the new user at once.
 - 330B TerminalStatus stops by name. Measured: skip return, A 0; a terminal with nobody logged in: only
   word 9 is written, 177777B; a terminal at ENTER: error return 062B; a logged-in one: name, mode, state 1, times,
   command. The YAML's `return: form: none` is wrong. CPU minutes and the command line are not kept.

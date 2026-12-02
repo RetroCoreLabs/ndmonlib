@@ -159,10 +159,23 @@ typedef struct MonProgram {
  * ========================================================================= */
 
 #define MON_STDIO_AHEAD_MAX  4096u  /* bytes 313B and 66B can see waiting (BUGS.md M7) */
+#define MON_PROGRAM_DEPTH    8u     /* programs one session keeps under the running one */
 #define MON_TERM_INPUT_MAX   4096u  /* SINTRAN III's own buffer size not measured (BUGS.md M7) */
 #define MON_COMMAND_BUFFER   256u
 #define MON_USER_NAME_MAX    32u
 #define MON_COMMAND_RECORDS  128u
+
+/* What the host does for the programs of one session. Each function as the process-wide one of the
+ * same name (mon.h: mon_set_execute_command, mon_set_call_command, mon_set_start_program), with the
+ * host's own pointer first; NULL: the process-wide one is used. Called on the thread that makes the
+ * session's calls, with the session served. */
+typedef struct MonSessionHooks {
+    void* host;
+    int (*execute_command)(void* host, void* cpu, void* machine, const char* dom_path, const char* args);
+    int (*call_command)(void* host, void* cpu, void* machine, const char* command, char* why,
+                        size_t why_max);
+    int (*start_program)(void* host, const char* name, const char* args);
+} MonSessionHooks;
 
 /* One line of the record of 70B and 317B commands (mon_command_summary). */
 typedef struct MonCommandRecord {
@@ -272,8 +285,11 @@ typedef struct MonSession {
 
     /* Programs: a number that goes up with each domain set (mon_config_get_run_number) */
     unsigned   run_number;
-    MonProgram program;
+    MonProgram program;    /* the program running now */
+    MonProgram callers[MON_PROGRAM_DEPTH]; /* the programs under it, the first one first */
+    unsigned   caller_count;
     uint32_t   program_no; /* programs loaded in this session */
+    MonSessionHooks hooks; /* the host's, for this session (mon_session_set_hooks) */
     bool       ended;      /* mon_session_end: a call still made for it is refused by name */
 
     /* For a dump (mon_dump.h): the last monitor calls, and the last bytes written to the
@@ -345,6 +361,17 @@ MonSession* mon_session(void);
 
 /* The program now running in the session being served. */
 MonProgram* mon_program(void);
+
+/* A host that keeps the caller while another program runs in the same session (SINTRAN III ends the
+ * caller of 317B and 70B: no push there). push: the running program's record is kept and an empty one
+ * takes its place; files opened from now on are the new program's (mon_file_table_push_generation).
+ * Gives 0, or -1 and does nothing when MON_PROGRAM_DEPTH records are kept. pop, after the new
+ * program's end: the caller's record is back; -1 when none is kept. In the session being served. */
+int mon_program_push(void);
+int mon_program_pop(void);
+
+/* The host's functions for session s (NULL: the console session); hooks NULL: none of its own. */
+void mon_session_set_hooks(MonSession* s, const MonSessionHooks* hooks);
 
 /* A session as it is before anybody logs in (user GUEST, nothing open, terminal 1). */
 void mon_session_init(MonSession* s);

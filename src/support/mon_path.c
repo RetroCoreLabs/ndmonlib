@@ -18,10 +18,13 @@
 
 #ifdef _WIN32
 #include <direct.h>
+#include <io.h>
+#include <windows.h>
 #define mkdir(path, mode) _mkdir(path)
 #define PATH_SEP '\\'
 #else
 #include <unistd.h>
+#include <fcntl.h>
 #define PATH_SEP '/'
 #endif
 
@@ -518,4 +521,39 @@ size_t mon_path_owner(const char* host_path, char* owner, size_t size) {
     memcpy(owner, prev, n);
     owner[n] = '\0';
     return n;
+}
+
+bool mon_host_not_plain(const char* path) {
+    struct stat st;
+    if (stat(path, &st) != 0) return false;
+    return (st.st_mode & S_IFMT) != S_IFREG && (st.st_mode & S_IFMT) != S_IFDIR;
+}
+
+FILE* mon_host_open(const char* path, const char* mode) {
+    if (mon_host_not_plain(path)) return NULL;   /* a device is not even opened */
+#ifdef _WIN32
+    FILE* f = fopen(path, mode);
+    if (f && GetFileType((HANDLE)_get_osfhandle(_fileno(f))) != FILE_TYPE_DISK) {
+        fclose(f);
+        return NULL;
+    }
+    return f;
+#else
+    /* O_NONBLOCK and the fstat after the open: the name may be another thing by now. */
+    const bool plus = strchr(mode, '+') != NULL;
+    int flags = plus ? O_RDWR : (mode[0] == 'r') ? O_RDONLY : O_WRONLY;
+    if (mode[0] == 'w') flags |= O_CREAT | O_TRUNC;
+    if (mode[0] == 'a') flags |= O_CREAT | O_APPEND;
+    const int fd = open(path, flags | O_NONBLOCK | O_NOCTTY, 0666);
+    struct stat st;
+    if (fd < 0) return NULL;
+    if (fstat(fd, &st) != 0 || (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode))) {
+        close(fd);
+        return NULL;
+    }
+    (void)fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK);
+    FILE* f = fdopen(fd, mode);
+    if (!f) close(fd);
+    return f;
+#endif
 }

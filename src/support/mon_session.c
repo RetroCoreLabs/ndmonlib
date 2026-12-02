@@ -70,6 +70,32 @@ MonProgram* mon_program(void) {
     return &mon_session()->program;
 }
 
+int mon_program_push(void) {
+    MonSession* s = mon_session();
+    if (s->caller_count >= MON_PROGRAM_DEPTH) return -1;
+    s->callers[s->caller_count++] = s->program;
+    memset(&s->program, 0, sizeof s->program);
+    mon_file_table_push_generation();
+    return 0;
+}
+
+int mon_program_pop(void) {
+    MonSession* s = mon_session();
+    if (s->caller_count == 0u) return -1;
+    s->program = s->callers[--s->caller_count];
+    mon_file_table_pop_generation();
+    return 0;
+}
+
+void mon_session_set_hooks(MonSession* s, const MonSessionHooks* hooks) {
+    MonSession* to = s ? s : &mon_system()->console;
+    if (hooks) {
+        to->hooks = *hooks;
+    } else {
+        memset(&to->hooks, 0, sizeof to->hooks);
+    }
+}
+
 void mon_session_init(MonSession* s) {
     MonSystem* sys = mon_system();
     mon_session_remove(s);

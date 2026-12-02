@@ -272,6 +272,100 @@ static void opens(MonSession *a, MonSession *b, MonSession *d, const char *what)
     shut(b);
 }
 
+typedef struct { char name[40]; char args[40]; MonSession *served; int calls; } Started;
+
+static int note_start(void *host, const char *name, const char *args)
+{
+    Started *st = host;
+    (void)snprintf(st->name, sizeof st->name, "%s", name);
+    (void)snprintf(st->args, sizeof st->args, "%s", args);
+    st->served = mon_session();
+    st->calls++;
+    return 0;
+}
+
+static int note_exec(void *host, void *cpu, void *machine, const char *path, const char *args)
+{
+    (void)cpu;
+    (void)machine;
+    const char *slash = strrchr(path, '/');
+    return note_start(host, slash ? slash + 1 : path, args);
+}
+
+/* Two sessions each start a program from a program: each host gets its own; records by session. */
+static void starts(void)
+{
+    static Started of_a, of_b;
+    const MonSessionHooks ha = { &of_a, note_exec, NULL, note_start }, hb = { &of_b, note_exec, NULL, note_start };
+    mon_session_set_hooks(&s_a, &ha);
+    mon_session_set_hooks(&s_b, &hb);
+    MonContext c;
+    (void)mon_session_serve(&s_a);
+    mon_program_load(MON_CPU_ND100, "PA", 1);
+    (void)mon_session_serve(&s_b);
+    mon_program_load(MON_CPU_ND500, "PB", 0);
+    (void)mon_session_serve(&s_a);
+    memset(&c, 0, sizeof c);
+    c.session = &s_a;
+    check(mon_command_line_nd100(&c, "AFTERA X", 0, "70B") == MON_SUCCESS && c.program_ended &&
+          strcmp(of_a.name, "AFTERA") == 0 && strcmp(of_a.args, " X") == 0 && of_a.served == &s_a &&
+          of_b.calls == 0, "an ND-100 program of a starts AFTERA with a's host");
+    (void)mon_session_serve(&s_b);
+    memset(&c, 0, sizeof c);
+    c.session = &s_b;
+    check(mon_command_line_nd100(&c, "AFTERB", 0, "70B") == MON_SUCCESS && c.program_ended &&
+          strcmp(of_b.name, "AFTERB") == 0 && of_b.served == &s_b && of_a.calls == 1,
+          "and one of b AFTERB with b's host");
+    check(strcmp(mon_program()->name, "PB") == 0, "b's program record");
+    (void)mon_session_serve(&s_a);
+    check(strcmp(mon_program()->name, "PA") == 0, "a's program record");
+    /* a caller kept under another program */
+    check(mon_program_push() == 0 && mon_program()->name[0] == '\0', "push: an empty record");
+    mon_program_load(MON_CPU_ND100, "PA2", 1);
+    (void)mon_session_serve(&s_b);
+    check(mon_program_pop() == -1 && strcmp(mon_program()->name, "PB") == 0, "b has none kept");
+    (void)mon_session_serve(&s_a);
+    check(mon_program_pop() == 0 && strcmp(mon_program()->name, "PA") == 0, "pop: a's caller is back");
+    unsigned k = 0;
+    while (mon_program_push() == 0) k++;
+    check(k == MON_PROGRAM_DEPTH, "no more than MON_PROGRAM_DEPTH");
+    while (mon_program_pop() == 0) k--;
+    check(k == 0 && strcmp(mon_program()->name, "PA") == 0, "all back");
+    mon_session_set_hooks(&s_a, NULL);
+    mon_session_set_hooks(&s_b, NULL);
+}
+
+#ifndef _WIN32
+/* A FIFO is refused at once, whatever the code; nobody reads or writes it. */
+static void fifos(void)
+{
+    char path[200], why[300];
+    uint8_t *p = NULL;
+    size_t n = 0;
+    (void)snprintf(path, sizeof path, "%s/LANE2/PIPE.DATA", s_root);
+    check(mkfifo(path, 0600) == 0, "a FIFO");
+    (void)mon_session_serve(&s_a);
+    (void)alarm(10);   /* a wait in an open ends the test */
+    int bad = 0;
+    for (int c = 0; c < 10; c++)
+    {
+        if (mon_file_open("(LANE2)PIPE", "DATA", (uint8_t)c) != MON_OPEN_NOT_PLAIN) bad++;
+    }
+    check(bad == 0, "no code opens it");
+    check(mon_file_open("(LANE2)PIP", "DATA", 1) == MON_OPEN_NOT_PLAIN, "nor a shortened name");
+    check(mon_file_open("\"(LANE2)PIPE\"", "DATA", 0) == MON_OPEN_NOT_PLAIN, "nor a name in quotes");
+    check(mon_file_host_load(path, 1000, &p, &n) != 0 && mon_file_host_append(path, 0, (const uint8_t *)"x", 1, why, sizeof why) != 0,
+          "the host reads and appends nothing");
+    (void)unlink(path);
+    /* a FIFO as the side file: the open stops, it is not taken as no side file */
+    (void)snprintf(path, sizeof path, "%s/LANE2/F.DATA.xat", s_root);
+    (void)unlink(path);
+    check(mkfifo(path, 0600) == 0 && mon_file_open("(LANE2)F", "DATA", 1) == MON_OPEN_SIDE_FILE_BAD, "a FIFO as .xat");
+    (void)unlink(path);
+    (void)alarm(0);
+}
+#endif
+
 static void files(void)
 {
     char path[200];
@@ -385,7 +479,11 @@ int main(void)
     list();
     log_in();
     commands();
+    starts();
     files();
+#ifndef _WIN32
+    fifos();
+#endif
     passwords();
     char cmd[128];
     (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);

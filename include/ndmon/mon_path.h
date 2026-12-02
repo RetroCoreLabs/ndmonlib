@@ -12,6 +12,8 @@
 #ifndef MON_PATH_H
 #define MON_PATH_H
 
+#include <stdbool.h>
+#include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -170,5 +172,12 @@ typedef struct {
 /* Returns 0; 17 (021B ILLEGAL CHARACTER IN PARAMETER); or MON_NAME_NOT_MEASURED with
  * why set. The name ends at the end of the C string or at an apostrophe. */
 int mon_check_sintran_name(const char* spec, SintranFileName* out, char* why, size_t why_max);
+
+/* fopen for a plain host file (or a directory, as fopen gives it): a FIFO, a socket or a device is not
+ * opened, and the open never waits. NULL: not opened; mon_host_not_plain says whether that was why. */
+FILE* mon_host_open(const char* path, const char* mode);
+
+/* true when there is something at path that is neither a plain file nor a directory. */
+bool mon_host_not_plain(const char* path);
 
 #endif /* MON_PATH_H */
