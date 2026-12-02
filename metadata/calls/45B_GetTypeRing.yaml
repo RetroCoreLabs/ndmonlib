@@ -178,6 +178,11 @@ emulation:
     - claim: "Unit 0 answers as unit 1: TypeRing 114054B, status 3, SINTRAN file number 1, before and after 336B function 0. ADA-COMPILER-A00 run-time asks it in TEXT_IO start-up; ndmonlib gave 002B before."
       evidence: "nd-lang probe G45Z on lane 2, nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 4; ndmonlib test_gtypr_45B_as_sintran"
 changes:
+  - date: '2026-12-02'
+    field: status word, bit 0
+    old: 'ndmonlib gave bit 0 (open for write) for every access code but 0'
+    new: 'bit 0 is 0 for access 1, 3 and 7 (read only); measured for access 3 (0) and the scratch file (1); the other codes follow the bit''s meaning (inference)'
+    why: 'nd-lang probe G41C on lane 2: 45B on a file opened with access 3 gave TypeRing 40000B, status 0, the file number; ndmonlib gave status 1 (ndmonlib 04c9aff). COBOL-85-K01 asks 45B when it opens a file for input (nd-lang CIO1).'
   - date: '2026-12-01'
     field: emulation (verified)
     old: (none)
