@@ -40,6 +40,9 @@ static void system_init(MonSystem* sys) {
         rt->terminal = k_background_rt[i].terminal;
         rt->address = k_background_rt[i].address;
         rt->name = k_background_rt[i].name;
+        /* w[] is zero from the memset; only RSEGM is kept (mon_session.h). */
+        rt->kept = MON_RT_KEPT(MON_RT_RSEGM);
+        rt->connected_devices = 0u;
     }
 }
 
@@ -93,6 +96,12 @@ void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) 
     p->start_address = start_address;
     if (name) {
         strncpy(p->name, name, sizeof p->name - 1u);
+    }
+    /* The program runs under its terminal's background RT description. The shells' loaders
+     * load no reentrant segment with it, so RSEGM is 0, none (mon_session.h). */
+    MonRtDescription* rt = mon_session_rt(mon_session());
+    if (rt) {
+        rt->w[MON_RT_RSEGM] = 0u;
     }
 }
 

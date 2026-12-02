@@ -46,9 +46,19 @@
  * terminal 1 gave A = 023337B on lane 2 (nd-lang probe MONRB), and SYMBOL-2-LIST of L07 has
  * BAK01=023337. 27B with that address gave the same 26 words as 27B with 0 (the own program).
  *
- * Only the address is held today. The words are SINTRAN III's own state (the time of the next
- * start, the queue links, the status bits, the saved registers); none of them comes from
- * anything the shell does, so none is held, and 27B stops by name (mon_27B_GetRTDescr.c).
+ * The core keeps the words in w[], as SINTRAN III keeps them, and 27B copies from w[]
+ * (mon_27B_GetRTDescr.c; the copy carved from RDSC 037404B in 016-S3SRPIT). A word is kept only
+ * where the shell has the state SINTRAN III keeps in it; bit n of `kept` says word n is. Kept:
+ *   RSEGM (21B)  the reentrant segment: 0, none. The shells load no reentrant segment, and
+ *                SINTRAN III gave 0 to PLANC-100-A-I01 and to probe MONRA on lane 2, neither of
+ *                them started as a reentrant subsystem (that 0 means "none" is inference from
+ *                those two runs; ND-60.062.01 Fig. 3.3 gives the name only).
+ * Not kept (BUGS.md M43): TLINK, STATU, INPRI, PRITY, DTIM1/2, DTIN1/2, STADR, SEGM1/2, WLINK,
+ * ACT1S/2S, INIPR, ACTPR, BRESL, BUFWI, TRMWI, N5WIN, RTDLG. They are SINTRAN III's own state of
+ * BAKnn, not of the program the shell loaded: STADR was 042105B and SEGM 000403B for two
+ * different programs on lane 2 (MONRA and PLANC-100-A-I01), so they are not the loader's start
+ * address and segments; the links and RTDLG are addresses in SINTRAN III's memory, which the
+ * shells do not have. No SINTRAN code was found that zeroes them when a program starts.
  * ========================================================================= */
 
 #define MON_RT_WORDS 026u   /* 5RTSI */
@@ -82,7 +92,8 @@ enum {
 /* The register block RTDLG points at: P X T A D L S B in words 0..7 (SYMBOL-1-LIST), then a
  * bitmap whose length is not known. SINTRAN III writes it when it takes the program off the
  * CPU; in the shell no program is ever taken off the CPU, so `saved` stays false and the words
- * are never set. */
+ * are never set. They are NOT the registers at a monitor call: 27B words 8..15 were the same in
+ * two calls with other registers loaded (MONRA, MONRB on lane 2). */
 #define MON_RT_REGISTER_WORDS 8u
 
 typedef struct MonRtRegisterBlock {
@@ -94,8 +105,17 @@ typedef struct MonRtDescription {
     uint16_t           terminal;  /* the terminal whose background RT program it is */
     uint16_t           address;   /* its address in SINTRAN III's memory, what 30B gives */
     const char*        name;      /* the RT program's name in SINTRAN III (BAK01) */
+    uint16_t           w[MON_RT_WORDS]; /* the internal words, MON_RT_* offsets */
+    uint32_t           kept;      /* bit n set: w[n] holds SINTRAN III's value (see above) */
+    /* Devices connected to the RT program by 106B StartOnInterrupt: what 27B gives in A
+     * (ND-860228.2 page 271; the carve: CNCNT 037350B walks two device tables and counts the
+     * datafields whose owner word is this RT description). 106B has no ND-100 form and only a
+     * failing ND-500 stub in ndmonlib, so nothing connects a device and the count stays 0. */
+    uint16_t           connected_devices;
     MonRtRegisterBlock registers; /* the block RTDLG points at */
 } MonRtDescription;
+
+#define MON_RT_KEPT(n) (1u << (n))
 
 /* =========================================================================
  * PROGRAM

@@ -1442,6 +1442,46 @@ static void test_ensure_scratch(void) {
     mon_file_table_init();
 }
 
+/* 27B GetRTDescr from an ND-100 program (nd-lang probe MONRA on lane 2; PLANC-100-A-I01 and
+ * -B-I01, nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 16): A the list
+ * (address of RTProgram, the buffer); back at P+1, A the connected devices. The core keeps RSEGM
+ * (0) of the terminal's background RT description; U20 gets it, U21 the constant 0, and every
+ * word from state the core does not keep is left as it was (BUGS.md M43). */
+static MonResult nd100_rtdsc(MonContext* ctx, MonNd100* c, uint16_t rt_address) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_mem[0300] = rt_address;      /* RTProgram */
+    m50_mem[0100] = 0300;            /* the list: address of RTProgram, */
+    m50_mem[0101] = 0400;            /*           the buffer */
+    for (unsigned i = 0; i < 29u; i++) m50_mem[0400 + i] = 052525u;
+    c->a = 0100; c->d = 01111; c->t = 02222; c->x = 03333;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 027;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_27B(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 27B GetRTDescr, ND-100 form (probe MONRA, PLANC-100-A/B) ==\n");
+    mon_program_load(MON_CPU_ND100, "PLANC-100-A-I01:PROG", 0);
+    for (int pass = 0; pass < 2; pass++) {
+        const uint16_t addr = pass == 0 ? 0u : 023337u;  /* 0 the own program; BAK01 (30B) */
+        MonResult r = nd100_rtdsc(&ctx, &c, addr);
+        check(r == MON_SUCCESS && c.skip == 0 && c.a == 0 && c.t == 02222 && c.x == 03333,
+              pass == 0 ? "ND-100 27B own program: P+1, A 0 connected devices, T X as loaded"
+                        : "ND-100 27B BAK01 023337B: the same");
+        check(m50_mem[0400 + 20] == 0 && m50_mem[0400 + 21] == 0,
+              "ND-100 27B: word 20 RSEGM 0 (no reentrant segment), word 21 0");
+        int left = 1;
+        for (unsigned i = 0; i < 29u; i++)
+            if (i != 20u && i != 21u) left &= m50_mem[0400 + i] == 052525u;
+        check(left, "ND-100 27B: words from state the core does not keep, and 23..28, left as they were");
+    }
+    check(nd100_rtdsc(&ctx, &c, 012345u) == MON_ERROR,
+          "ND-100 27B an RT description the core does not keep: stops by name");
+}
+
 static void test_nd100_1B_device0(void) {
     MonContext ctx; MonNd100 c;
     printf("== 1B InByte device 0, ND-100 form (nd-lang probe MONPN) ==\n");
@@ -4916,24 +4956,28 @@ static void test_getownrtaddress_30B_nd500(void) {
     check(mock_read_word(NULL, 0xF8001000u & 0xFFFFu) == 0, "no RT description is written into the program's memory");
 }
 
-/* 27B stops by name and names the words the shell has no state for. */
-static void test_getrtdescr_27B_stops_by_name(void) {
-    printf("Test: 27B stops by name, naming the words with no state\n");
+/* 27B copies a word only from state the core keeps: with the register block marked saved,
+ * words 8..15 are the block (RDSC copies 8 words from RTDLG with MOVEW, 037512B..037525B); with
+ * it not saved (the shells never take a program off the CPU) they are left as they were. */
+static void test_getrtdescr_27B_copies_kept_words(void) {
+    printf("Test: 27B copies the words the core keeps, leaves the others\n");
     MonContext ctx;
     MonNd100 c;
-    memset(&c, 0, sizeof c);
-    c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
-    memset(m50_mem, 0, sizeof m50_mem);
-    m50_mem[0100] = 0101; m50_mem[0101] = 0;   /* list: address of RTProgram (0), the buffer */
-    m50_mem[0102] = 0;
-    c.a = 0100;
-    memset(&ctx, 0, sizeof ctx);
-    ctx.mon_number = 027;
-    (void)mon_nd100_dispatch(&ctx, &c);
-    check(ctx.halt_requested && ctx.halt_reason && strstr(ctx.halt_reason, "27B") != NULL,
-          "the call stops by name");
-    check(ctx.halt_reason && strstr(ctx.halt_reason, "words 8..15") != NULL,
-          "the stop names the saved-register words");
+    MonRtDescription* rt = mon_session_rt(mon_session());
+    check(rt != NULL && !rt->registers.saved, "BAK01 kept, its register block not saved");
+    if (!rt) return;
+    rt->registers.saved = true;
+    for (unsigned i = 0; i < MON_RT_REGISTER_WORDS; i++) rt->registers.w[i] = (uint16_t)(0100u + i);
+    (void)nd100_rtdsc(&ctx, &c, 0);
+    int ok = 1;
+    for (unsigned i = 0; i < 8u; i++) ok &= m50_mem[0400 + 8 + i] == 0100u + i;
+    check(ok && m50_mem[0400 + 7] == 052525u && m50_mem[0400 + 16] == 052525u,
+          "register block saved: words 8..15 copied from it; 7 and 16 still left");
+    rt->registers.saved = false;
+    memset(rt->registers.w, 0, sizeof rt->registers.w);
+    (void)nd100_rtdsc(&ctx, &c, 0);
+    check(m50_mem[0400 + 8] == 052525u && m50_mem[0400 + 15] == 052525u,
+          "register block not saved: words 8..15 left as they were");
 }
 
 /* P14 (nd-lang BUGS.md): a terminal has no end of file. When the line is lost SINTRAN III sets
@@ -5109,7 +5153,7 @@ int main(void) {
     test_dvio_511B_sets_terminal_tables();
     test_getownrtaddress_30B_nd100();
     test_getownrtaddress_30B_nd500();
-    test_getrtdescr_27B_stops_by_name();
+    test_getrtdescr_27B_copies_kept_words();
     test_halt_reason_is_copied();
     test_quoted_create_over_existing_reports_076B();
     test_unquoted_missing_reports_056B();
@@ -5163,6 +5207,7 @@ int main(void) {
     test_400B_ends_program();
     test_close_all_keeps_scratch_43B();
     test_nd100_50B();
+    test_nd100_27B();
     test_nd100_1B_device0();
     test_nd500_1B_device0();
     test_nd500_12B_then_device0();

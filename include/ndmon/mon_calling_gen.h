@@ -959,6 +959,7 @@ static inline MonResult mon_nd100_25B(MonContext *ctx, MonNd100 *c)
 /* ---- MON 27B GetRTDescr (metadata/calls/27B_GetRTDescr.yaml) ----------------------------------------------- */
 typedef struct MonArgs_27B {
     uint32_t RTProgram;
+    MonArea  RTDescriptor;
     uint32_t NoOfConnDev;
 } MonArgs_27B;
 MonResult mon_work_27B_GetRTDescr(MonContext *ctx, MonArgs_27B *a);
@@ -968,6 +969,7 @@ static inline int mon_fetch_nd100_27B(MonNd100 *c, MonArgs_27B *a)
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
     a->RTProgram = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->RTDescriptor.ctx = NULL; a->RTDescriptor.c = c; a->RTDescriptor.addr = c->read_word(c->cpu, (uint16_t)(list + 1u));   /* RTDescriptor: the area at the address in list entry 1 */
     return 0;
 }
 static inline void mon_return_nd100_27B(MonContext *ctx, MonNd100 *c, const MonArgs_27B *a, MonResult r)

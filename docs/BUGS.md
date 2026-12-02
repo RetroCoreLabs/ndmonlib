@@ -825,6 +825,39 @@ code changed: the test now expects `m50n-a` 015B and `M50N-X` 001B `A` 015B. Not
 STRNG ctrl-A branch at 041447B..041453B (SOUTB with 136B) is not taken on lane 2 (no `^` was
 printed); why was not followed.
 
+## M43 - 27B GetRTDescr: the words of the RT description the core does not keep are left as they were (open)
+
+What SINTRAN III does (carved from RDSC 037404B in 016-S3SRPIT of L07, measured on lane 2 with
+probe MONRA and in PLANC-100-A-I01; nd-lang `docs/measurements/nd100-compilers-shell-2026-11-30.md`
+section 16): 27B copies words 0..22 of the caller's buffer from the internal RT description of
+the program's RT program (BAK01 for a background program on terminal 1), A = the devices
+connected to it with 106B, D = 000116B.
+
+What ndmonlib does since this entry: the core keeps BAK01's RT description in MonSystem
+(`mon_session.h`); 27B copies from it each word whose source is kept, and leaves every other word
+of the buffer as the caller had it. Kept: RSEGM (0, the shells load no reentrant segment), the
+constant word 21, and A (0: 106B is not built, so no device is connected). PLANC-100-A-I01 and
+-B-I01 read only A and word 20 (RSEGM).
+
+Not kept, so 27B leaves the word (each with its lane-2 value in PLANC-100-A-I01's run):
+- word 0 TLINK (0), 2..3 DTIM1/2 (0, 003770B: a time that changes per run), 4..5 DTIN1/2 (0);
+- word 1 STATU/INIPR/PRITY (001055B) and word 18 ACTPR with STATU bits (100016B);
+- word 6 STADR (042105B) and word 7 SEGM1/2 (000403B): BAK01's, the same for two different
+  programs (MONRA, PLANC-100-A-I01), so not the loader's start address and segments;
+- words 8..15 the register block: SINTRAN III writes it when it takes BAK01 off the CPU, not at a
+  monitor call (the same in two calls with other registers); the shells never take a program off
+  the CPU;
+- word 16 WLINK (014567B), 17 ACT1S/2S (000401B), 19 BRESL (042312B), 22 RTDLG (050260B): links
+  and addresses in SINTRAN III's memory.
+- D: 116B on lane 2, where from not carved; ndmonlib leaves D.
+
+No SINTRAN III code that zeroes these words when a program starts was found, so none is given 0.
+A program that reads one of them gets what its buffer held. What is needed to close each: the
+STATU/ACTPR bits of a background program (carve the command processor's start of a program); the
+time words once a time queue exists; the register block once a program can be taken off the CPU.
+Also open: RT addresses other than the terminals' background programs stop by name (SINTRAN III
+gives -1 in A for an invalid one, but cannot be told apart from the RT programs not kept).
+
 ## M42 - 321B function 1 from an ND-500 program wrote nothing into the area (fixed 2026-12-02, parts open)
 
 What SINTRAN III does, measured on lane 2 (SINTRAN III VSX/500 L on nd100x) with a direct

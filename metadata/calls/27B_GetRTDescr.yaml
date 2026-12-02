@@ -117,7 +117,7 @@ extraction:
   validated: false
   ocr_corrected: false
 emulation:
-  status: not_implemented
+  status: partial
   observed_calls:
     - caller: 'nd-lang ND-100 probe (own program, RTProgram 0), lane 2; PLANC-100-A-I01:PROG calls 27B in nd100x shell mode'
       note: 'The 26 words of an RT description, in order (SINTRAN III System Documentation ND-60.062.01 rev D, page 37, Figure 3.3): TLNK, STATE/PRIORITY, DTIM1, DTIM2, DTN1, DTN2, STADR, SEGM/SEGM2, DPREG, DXREG, DTREG, DAREG, DDREG, DLREG, DSREG, DBREG, WLNK, ACTSEG1/ACTSEG2, ACTPRI, BRESLINK, RSEGM, BITMAP, BITM1, BITM2, BITM3, WINDOW. Measured from an ND-100 program (own program, RTProgram 0; nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 5, case 10), word, name, value octal: 0 TLNK 000000; 1 STATE/PRIORITY 001055; 2 DTIM1 000000; 3 DTIM2 001036; 4 DTN1 000000; 5 DTN2 000000; 6 STADR 042105; 7 SEGM/SEGM2 000403; 8 DPREG 000116; 9 DXREG 000032; 10 DTREG 000001; 11 DAREG 000065; 12 DDREG 000000; 13 DLREG 000110; 14 DSREG 000244; 15 DBREG 002602; 16 WLNK 014567; 17 ACTSEG1/ACTSEG2 000401; 18 ACTPRI 100016; 19 BRESLINK 042312; 20 RSEGM 000000; 21 BITMAP 000000; 22 BITM1 050260; 23 BITM2 000000; 24 BITM3 000000; 25 WINDOW 000000. The words are SINTRAN''s own state of the program (queue links, saved registers, segment numbers, time words), so the nd100x shell, which has no RT tables, has no true value to give; 27B stays a stop there. Which words PLANC-100-A-I01 reads is not known yet.'
@@ -130,6 +130,7 @@ calling:
     list_reg: A
     params:
       - {name: RTProgram, loc: list, index: 0, kind: int16, source: {doc: measured, note: 'MONRA: the list holds the address of a word holding 0'}}
+      - {name: RTDescriptor, loc: list, index: 1, kind: area, source: {doc: measured, note: 'MONRA: the buffer of 26 words at the address in list entry 1; words 0..22 written, 23..25 not'}}
     result:
       - {name: NoOfConnDev, reg: A, source: {doc: measured, note: 'MONRA: 0; the carve: CNCNT on S+4 plus on S+23'}}
     return:
@@ -149,3 +150,8 @@ changes:
     new:
     - 'The 26 words of an RT description, in order (SINTRAN III System Documentation ND-60.062.01 rev D, page 37, Figure 3.3): TLNK, STATE/PRIORITY, DTIM1, DTIM2, DTN1, DTN2, STADR, SEGM/SEGM2, DPREG, DXREG, DTREG, DAREG, DDREG, DLREG, DSREG, DBREG, WLNK, ACTSEG1/ACTSEG2, ACTPRI, BRESLINK, RSEGM, BITMAP, BITM1, BITM2, BITM3, WINDOW. Measured from an ND-100 program (own program, RTProgram 0; nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 5, case 10), word, name, value octal: 0 TLNK 000000; 1 STATE/PRIORITY 001055; 2 DTIM1 000000; 3 DTIM2 001036; 4 DTN1 000000; 5 DTN2 000000; 6 STADR 042105; 7 SEGM/SEGM2 000403; 8 DPREG 000116; 9 DXREG 000032; 10 DTREG 000001; 11 DAREG 000065; 12 DDREG 000000; 13 DLREG 000110; 14 DSREG 000244; 15 DBREG 002602; 16 WLNK 014567; 17 ACTSEG1/ACTSEG2 000401; 18 ACTPRI 100016; 19 BRESLINK 042312; 20 RSEGM 000000; 21 BITMAP 000000; 22 BITM1 050260; 23 BITM2 000000; 24 BITM3 000000; 25 WINDOW 000000. The words are SINTRAN''s own state of the program (queue links, saved registers, segment numbers, time words), so the nd100x shell, which has no RT tables, has no true value to give; 27B stays a stop there. Which words PLANC-100-A-I01 reads is not known yet.'
     why: 'Plan item: find what the 26 words of 27B mean (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 5). The names are in ND-60.062.01 Figure 3.3; the call stays without an ND-100 form, since the values are SINTRAN state'
+  - date: '2026-12-02'
+    field: emulation
+    old: not_implemented (a stop by name)
+    new: 'partial: the core keeps the terminal background RT description (MonSystem, mon_session.h) and 27B copies from it the words whose source it keeps, by the carved RDSC 037404B rules: word 20 RSEGM (0, no reentrant segment loaded), word 21 (the constant 0), A the devices connected with 106B (0, 106B not built). Every other word of the buffer is left as the caller had it (ndmonlib BUGS.md M43); D is left.'
+    why: 'Owner decision 2026-12-02: 27B copies from the SINTRAN structure kept by the central SINTRAN core. PLANC-100-A-I01 and -B-I01 read only A and word 20 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 16).'
