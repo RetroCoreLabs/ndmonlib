@@ -184,6 +184,13 @@ int mon_parse_sintran_name(const char* full_name,
  * Path Translation
  * ============================================================ */
 
+/* 1 when user, name or ext holds a separator of any host ('\\' is one on Windows), or the user is
+ * empty or only dots and spaces ("." and "..", and what Windows takes as them). */
+static int leaves_folder(const char* user, const char* name, const char* ext) {
+    if (strpbrk(user, "/\\") || strpbrk(name, "/\\") || strpbrk(ext, "/\\")) return 1;
+    return user[strspn(user, ". ")] == '\0';
+}
+
 int mon_translate_path(const char* sintran_name, const char* sintran_type,
                        char* host_path, size_t max_len) {
     if (!sintran_name || !host_path || max_len == 0) {
@@ -226,6 +233,14 @@ int mon_translate_path(const char* sintran_name, const char* sintran_type,
         if (current_user) {
             strcpy_upper(user, current_user, sizeof(user));
         }
+    }
+
+    /* The file lies in one user's folder under the root, whatever the name holds: never in the
+     * root itself (USERS.JSON, which holds passwords) and never outside it. */
+    if (leaves_folder(user, name, ext)) {
+        mon_log(MON_LOG_WARN, "Path translation: '%s' + '%s' leads out of a user's folder: refused",
+                sintran_name, sintran_type ? sintran_type : "");
+        return -1;
     }
 
     /* Build host path */

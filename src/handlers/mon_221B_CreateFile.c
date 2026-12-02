@@ -115,8 +115,9 @@ static MonResult create_file(MonContext* ctx, const char* filename, uint32_t sta
     char host_path[256];
     if (mon_translate_path(filename, strchr(filename, ':') ? NULL : "DATA",
                            host_path, sizeof(host_path)) != 0) {
-        /* Fallback to simple path construction */
-        mon_build_host_path(filename, host_path, sizeof(host_path));
+        /* The name itself is never taken as a host path: it could name USERS.JSON. */
+        mon_request_halt(ctx, "CreateFile (221B): a file name with / or \\, a user of dots only, or a name whose host path does not fit; what SINTRAN III answers was not measured");
+        return MON_ERROR;
     }
 
     /* The new file holds 0 bytes, indexed or contiguous: under SINTRAN III the contiguous

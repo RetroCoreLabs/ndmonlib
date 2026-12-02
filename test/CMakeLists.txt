@@ -78,6 +78,14 @@ add_executable(test_user_file
 target_link_libraries(test_user_file PRIVATE mon)
 add_test(NAME user_file COMMAND test_user_file)
 
+# Passwords of USERS.JSON and the user of a session (src/support/mon_password.c), the copied
+# SHA-256 / PBKDF2 (mon_auth_hash.c)
+add_executable(test_password
+    unit/test_password.c
+)
+target_link_libraries(test_password PRIVATE mon)
+add_test(NAME password COMMAND test_password)
+
 # Even parity in bit 7 (src/support/mon_parity.c): bytes, files, copy-in and copy-out
 add_executable(test_parity
     unit/test_parity.c

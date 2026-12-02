@@ -6,6 +6,16 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M54 - A SINTRAN file name could reach a file in the root, or outside it (fixed 2026-12-02, part open)
+
+A '/' in a name (`../USERS:JSON`, `(LANE2)X/../../USERS:JSON`) or a user `.` or `..` gave a host path in
+the SINTRAN root, where USERS.JSON lies, or above it; and an open or a 221B whose host path did not fit
+took the name itself as a host path. Now `mon_translate_path` refuses a name with '/' or '\' and a user
+that is empty or only dots and spaces, and nobody makes a host path of the name itself. 50B, 221B and
+256B stop the program by name; CREATE-FILE likewise; 257B answers as for a file that is not there.
+Test: `test_password` (52 of its 108 names reached USERS.JSON or its .TMP first).
+Open: what SINTRAN III answers to such a name at 50B, 221B, 256B and 257B (DELETE-FILE: 021B, M70 cases 27, 28).
+
 ## M53 - The end of a program gave back device reservations (fixed 2026-12-02, parts open)
 
 SINTRAN III keeps a reservation made with 122B when the program ends and gives it back at the

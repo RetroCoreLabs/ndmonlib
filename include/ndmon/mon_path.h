@@ -65,7 +65,10 @@ int mon_parse_sintran_name(const char* full_name,
  *   host_path    - Output buffer for host path
  *   max_len      - Size of output buffer
  *
- * Returns: 0 on success, -1 on error (buffer too small, invalid input)
+ * Returns: 0 on success, -1 on error (buffer too small, invalid input, or a name that leads out of
+ * a user's folder: a '/' or '\' in the user, name or type, or a user that is empty or only dots
+ * and spaces). No name reaches a file in the SINTRAN root itself, such as USERS.JSON. A caller
+ * must not make a host path of its own when this fails.
  */
 int mon_translate_path(const char* sintran_name, const char* sintran_type,
                        char* host_path, size_t max_len);

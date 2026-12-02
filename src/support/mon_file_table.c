@@ -1253,12 +1253,10 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
         ? mon_translate_path(effective_filename, effective_filetype, host_path, sizeof(host_path))
         : mon_translate_path_lookup(effective_filename, effective_filetype, host_path, sizeof(host_path));
     if (xlate != 0) {
-        /* Fallback to simple path construction */
-        if (effective_filetype && effective_filetype[0]) {
-            snprintf(host_path, sizeof(host_path), "%s.%s", effective_filename, effective_filetype);
-        } else {
-            snprintf(host_path, sizeof(host_path), "%s", effective_filename);
-        }
+        /* A '/' or '\' in the name, a user "." or "..", or a host path that does not fit. The name
+         * itself is never taken as a host path: it could name USERS.JSON. What SINTRAN III answers
+         * to such a name at an open was not measured (DELETE-FILE: 021B, M70 cases 27, 28). */
+        return MON_OPEN_NAME_REFUSED;
     }
 
     /* Ensure parent directory exists for scratch files */

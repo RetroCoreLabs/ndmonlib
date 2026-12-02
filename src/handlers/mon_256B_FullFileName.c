@@ -110,6 +110,9 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
      * unchanged. */
     if (mon_translate_path_lookup(sintran_for_xlate, use_type, host_path, sizeof(host_path)) == 0) {
         exists = (access(host_path, F_OK) == 0);
+    } else {
+        mon_request_halt(ctx, "FullFileName (256B): a file name with / or \\, a user of dots only, or a name whose host path does not fit; what SINTRAN III answers was not measured");
+        return MON_ERROR;
     }
     /* Found as given: the full name is the STORED one, as for an abbreviation below. The
      * caller's spelling is not: COBOL-85-K01 asks for CIO1 with default type "cob", and

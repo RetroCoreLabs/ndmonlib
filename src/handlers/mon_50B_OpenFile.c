@@ -220,6 +220,9 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             case -102:                                                          /* "TERMINAL" in quotes (mon_file_table.c) */
                 mon_request_halt(ctx, "OpenFile (50B): the name TERMINAL in quotes was not measured on SINTRAN III");
                 return MON_ERROR;
+            case MON_OPEN_NAME_REFUSED:                                          /* mon_translate_path refused the name */
+                mon_request_halt(ctx, "OpenFile (50B): a file name with / or \\, a user of dots only, or a name whose host path does not fit; what SINTRAN III answers was not measured");
+                return MON_ERROR;
             case MON_OPEN_NO_RIGHT_BASE - 0106:
             case MON_OPEN_NO_RIGHT_BASE - 0110:
             case MON_OPEN_NO_RIGHT_BASE - 0111:

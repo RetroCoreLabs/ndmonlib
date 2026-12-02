@@ -63,6 +63,26 @@ takes that off `ndfs.pages_used` again. A user without both keys, or with a bad 
 create with a page count by name; a create with 0 pages (an indexed file) does not read them.
 Measured on lane 2 and read from the carved code: ndmonlib `docs/BUGS.md` M23.
 
+## Passwords
+
+| Key | Where | What |
+|-----|-------|------|
+| `ndfs.password` | user | Bytes 18-19 of the user entry: SINTRAN III's password word. A whole number 0 to 65535. The key name is RetroIO's. |
+| `password` | user | `pbkdf2-sha256:<count>:<salt, 32 hex digits>:<hash, 64 hex digits>`, count 1 to 10000000 (600000 in a new one). |
+
+No `password`, and no word or word 0: the user has no password, and only the empty text is right.
+Both values are of the typed text with bit 7 off and 141B to 175B taken as 101B to 135B, as LOGIN
+does on lane 2 (nd-lang `docs/measurements/log-in-out-2026-12-02.md` section 2). The word is: from 0,
+for each character, rotate left 3 in 16 bits and add the character. `password` decides when it is
+there; with the word alone any text of the same word is right. A key of the wrong form is an error
+that names the key. ndmonlib writes both keys or takes both out, in one write, and only when they are
+still what the caller read. The functions are in `include/ndmon/mon_password.h`, tests in
+`test/unit/test_password.c`.
+
+The word is as good as the password, so `USERS.JSON` and `USERS.JSON.TMP` are made with mode 0600
+(on Windows: the folder's access list) whenever ndmonlib writes the file, and no SINTRAN file name
+reaches them (BUGS.md M54). A file made by hand keeps its mode until that first write.
+
 ## Object indexes (217B GetAllFileIndexes)
 
 SINTRAN III gives each file the slot of its object entry in the user's object file
