@@ -35,7 +35,7 @@ MonResult mon_142B_ToErrorDevice(MonContext* ctx) {
 
     /* Get current time for timestamp (pinned UTC instant in deterministic mode). */
     now = mon_clock_now();
-    tm_info = mon_clock_breakdown(now, &tm_storage);
+    tm_info = mon_date_host_to_sintran(now, &tm_storage);
 
     /* Output error message to stderr (error device/console)
      * Format similar to SINTRAN: "HH.MM.SS ERROR nn, USER ERROR, SUBERROR m"

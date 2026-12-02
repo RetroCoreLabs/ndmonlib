@@ -1,3 +1,4 @@
+#define _DEFAULT_SOURCE /* timegm */
 /*
  * mon_clock - Deterministic clock source for MON time/date calls.
  * See mon_clock.h for the contract.
@@ -5,9 +6,9 @@
 #include "mon_clock.h"
 #include "mon_session.h"
 #include <errno.h>
-#include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -73,45 +74,63 @@ static int is_leap_year(int year) {
     return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
 }
 
-int mon_clock_decade_shift_for(int year, int month, int day) {
-    int shift = 0;
-    if (year < MON_CLOCK_SINTRAN_FIRST_YEAR) {
-        return -1;   /* moving back cannot reach the window */
-    }
-    while (year - shift >= MON_CLOCK_SINTRAN_FIRST_YEAR) {
-        int y = year - shift;
-        if (y <= MON_CLOCK_SINTRAN_LAST_YEAR && !(month == 2 && day == 29 && !is_leap_year(y))) {
-            return shift;
-        }
-        shift += 10;
-    }
-    return -1;
-}
-
-int mon_clock_decade_shift(void) {
-    struct tm today;
-    if (!breakdown_host(mon_clock_now(), &today)) {
-        return 0;
-    }
-    int year = today.tm_year + 1900;
-    int shift = mon_clock_decade_shift_for(year, today.tm_mon + 1, today.tm_mday);
-    if (shift < 0) {
-        fprintf(stderr,
-                "The host date %04d-%02d-%02d cannot be moved back by whole decades into the "
-                "years SINTRAN III takes (%d to %d). Set the host clock to a later date.\n",
-                year, today.tm_mon + 1, today.tm_mday,
-                MON_CLOCK_SINTRAN_FIRST_YEAR, MON_CLOCK_SINTRAN_LAST_YEAR);
-        exit(EXIT_FAILURE);
-    }
-    return shift;
-}
-
-struct tm* mon_clock_breakdown(time_t t, struct tm* out) {
+struct tm* mon_date_host_to_sintran(time_t t, struct tm* out) {
     if (!breakdown_host(t, out)) {
         return NULL;
     }
-    out->tm_year -= mon_clock_decade_shift();
+    if (mon_system()->clock_pinned) {
+        return out;
+    }
+    out->tm_year -= MON_DATE_YEARS_BACK;
+    if (out->tm_sec > 59) {
+        out->tm_sec = 59;   /* a leap second of the host */
+    }
+    if (out->tm_year + 1900 < MON_DATE_FIRST_YEAR) {
+        out->tm_year = MON_DATE_FIRST_YEAR - 1900;
+        out->tm_mon = 0;
+        out->tm_mday = 1;
+        out->tm_hour = out->tm_min = out->tm_sec = 0;
+    } else if (out->tm_mon == 1 && out->tm_mday == 29 && !is_leap_year(out->tm_year + 1900)) {
+        out->tm_mday = 28;
+    }
     return out;
+}
+
+int mon_date_sintran_to_host(const struct tm* sintran, time_t* t) {
+    struct tm h;
+    time_t r;
+    if (!sintran || !t) {
+        return -1;
+    }
+    memset(&h, 0, sizeof h);
+    h.tm_year = sintran->tm_year;
+    h.tm_mon = sintran->tm_mon;
+    h.tm_mday = sintran->tm_mday;
+    h.tm_hour = sintran->tm_hour;
+    h.tm_min = sintran->tm_min;
+    h.tm_sec = sintran->tm_sec;
+    if (h.tm_mon < 0 || h.tm_mon > 11 || h.tm_mday < 1 || h.tm_mday > 31) {
+        return -1;
+    }
+    if (mon_system()->clock_pinned) {
+#ifdef _WIN32
+        r = _mkgmtime(&h);
+#else
+        r = timegm(&h);
+#endif
+    } else {
+        h.tm_year += MON_DATE_YEARS_BACK;
+        if (h.tm_mon == 1 && h.tm_mday == 29 && !is_leap_year(h.tm_year + 1900)) {
+            h.tm_mday = 28;
+        }
+        h.tm_isdst = -1;   /* the host's own rule for that day */
+        r = mktime(&h);
+    }
+    if (r == (time_t)-1) {
+        return -1;
+    }
+    *t = r;
+    return 0;
 }
 
 uint32_t mon_clock_tused_basic_units(void) {

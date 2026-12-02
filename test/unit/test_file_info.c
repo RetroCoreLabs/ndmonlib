@@ -15,11 +15,15 @@
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_xat.h"
 
+#include "ndmon/mon_parity.h"
+
+#include <fcntl.h>
 #include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 static int failures = 0;
@@ -266,17 +270,12 @@ static void test_copy(void) {
 static void test_not_held(void) {
     char path[512];
     uint32_t v = 0;
-    int no;
     printf("== what is not held ==\n");
-    check(info("LANE2", "FIVE:DATA") == 0 && known(&fi.bytes, 5000) && unknown(&fi.created) &&
+    file("LANE2", "HAND.DATA", 5000);
+    check(info("LANE2", "HAND:DATA") == 0 && known(&fi.bytes, 5000) && unknown(&fi.created) &&
               unknown(&fi.last_read) && unknown(&fi.last_written) && unknown(&fi.times_opened),
           "a file put in by hand: the bytes; no host time given as a date");
     check(unknown(&fi.pages), "an indexed file's pages are not known");
-    no = mon_file_open_ex("FIVE", "DATA", 1, 0);
-    if (no > 0) mon_file_close(no);
-    host("LANE2", "FIVE.DATA", path, sizeof path);
-    check(no > 0 && mon_xat_get_u32(path, MON_XAT_OPEN_COUNT_KEY, &v, why, sizeof why) == 0,
-          "an open gives it no keys");
     /* copied off the pack with its properties: FMAC-1408D, created 1998-07-07 08.34.48 */
     file("SYSTEM", "FMAC-1408D.PROG", 28791);
     host("SYSTEM", "FMAC-1408D.PROG", path, sizeof path);
@@ -300,6 +299,165 @@ static void test_not_held(void) {
     check(info("LANE2", "CONT:DATA") == 0 && unknown(&fi.pages), "longer than its contiguous pages");
 }
 
+/* ------------------------------------------------------------------
+ * The date rule (nd-lang docs/analysis-sintran-dates.md section 6): the PC's date 30 years back,
+ * the dates of a file put in by hand stored at its first open, the true PC time kept beside.
+ * The clock is not pinned here; the test runs with TZ=UTC.
+ * ------------------------------------------------------------------ */
+#define HOST_CREATED "ndfs.host_created"
+#define HOST_WRITTEN "ndfs.host_written"
+
+/* The date word of a UTC time, 0 years moved: what SINTRAN III would hold for that calendar date. */
+static uint32_t word(int y, int mo, int d, int h, int m, int s) {
+    return ((uint32_t)(y - 1950) << 26) | ((uint32_t)mo << 22) | ((uint32_t)d << 17) |
+           ((uint32_t)h << 12) | ((uint32_t)m << 6) | (uint32_t)s;
+}
+
+static void set_mtime(const char* path, long long t) {
+    struct timespec ts[2];
+    ts[0].tv_sec = ts[1].tv_sec = (time_t)t;
+    ts[0].tv_nsec = ts[1].tv_nsec = 0;
+    if (utimensat(AT_FDCWD, path, ts, 0) != 0) { printf("FAIL utimensat %s\n", path); failures++; }
+}
+
+static long long mtime_of(const char* path) {
+    struct stat st;
+    return stat(path, &st) == 0 ? (long long)st.st_mtime : -1LL;
+}
+
+static uint32_t key(const char* path, const char* k) {
+    uint32_t v = 0;
+    return mon_xat_get_u32(path, k, &v, why, sizeof why) == 1 ? v : 0xFFFFFFFFu;
+}
+
+static int host_is(const MonHostTime* h, long long t) { return h->state == MON_FACT_KNOWN && h->value == t && !h->why; }
+
+/* One open with the access code and the close. */
+static int touch(const char* name, int code) {
+    const int no = mon_file_open_ex(name, "DATA", (uint8_t)code, 0);
+    if (no > 0) mon_file_close(no);
+    return no > 0;
+}
+
+#define T_2026 1772705472LL /* 2026-03-05 10:11:12 UTC */
+
+static void test_hand_files(void) {
+    char path[512];
+    uint8_t b[64];
+    int no;
+    printf("== a file put in by hand ==\n");
+    mon_clock_clear_deterministic();
+    file("LANE2", "H1.DATA", 10);
+    host("LANE2", "H1.DATA", path, sizeof path);
+    set_mtime(path, T_2026);
+    check(info("LANE2", "H1:DATA") == 0 && unknown(&fi.created) && unknown(&fi.times_opened) &&
+              host_is(&fi.host_written, T_2026) && fi.host_created.state == MON_FACT_UNKNOWN && fi.host_created.why,
+          "before its first open: no SINTRAN date, the host time");
+    check(touch("H1", 1), "open for read");
+    check(key(path, MON_XAT_DATE_CREATED_KEY) == word(1996, 3, 5, 10, 11, 12), "created: the PC date 30 years back");
+    check(key(path, MON_XAT_LAST_WRITE_KEY) == word(1996, 3, 5, 10, 11, 12), "written: the same");
+    check(key(path, MON_XAT_OPEN_COUNT_KEY) == 1u, "opened 1 time, counted from 0");
+    {
+        const uint32_t r = key(path, MON_XAT_LAST_READ_KEY);
+        time_t t = time(NULL);
+        struct tm* g = gmtime(&t);
+        check((int)(r >> 26) + 1950 == g->tm_year + 1900 - 30, "read: the open, 30 years back");
+    }
+    check(key(path, HOST_CREATED) == (uint32_t)T_2026 && key(path, HOST_WRITTEN) == (uint32_t)T_2026 &&
+              info("LANE2", "H1:DATA") == 0 && host_is(&fi.host_created, T_2026) && host_is(&fi.host_written, T_2026),
+          "the true PC time beside");
+    no = mon_file_open_ex("H1", "DATA", 1, 0);
+    check(no > 0 && mon_file_object_entry(no, b, why, sizeof why) == 0 &&
+              be32(b, 40) == word(1996, 3, 5, 10, 11, 12) && be32(b, 48) == word(1996, 3, 5, 10, 11, 12) &&
+              be16(b, 38) == 2u, "41B gives the stored values");
+    if (no > 0) mon_file_close(no);
+    check(touch("H1", 3) && key(path, MON_XAT_LAST_WRITE_KEY) == word(1996, 3, 5, 10, 11, 12),
+          "not edited: the written date stays");
+
+    file("LANE2", "H2.DATA", 3);
+    host("LANE2", "H2.DATA", path, sizeof path);
+    set_mtime(path, 788918400LL); /* 1995-01-01 */
+    check(touch("H2", 1) && key(path, MON_XAT_DATE_CREATED_KEY) == word(1982, 1, 1, 0, 0, 0) &&
+              key(path, HOST_CREATED) == 788918400u, "a PC date before 2012: 1 January 1982, the true date kept");
+    file("LANE2", "H3.DATA", 3);
+    host("LANE2", "H3.DATA", path, sizeof path);
+    set_mtime(path, 1709164800LL + 3600LL); /* 2024-02-29 01:00 */
+    check(touch("H3", 1) && key(path, MON_XAT_DATE_CREATED_KEY) == word(1994, 2, 28, 1, 0, 0),
+          "29 February 2024: 28 February 1994");
+    file("LANE2", "H4.DATA", 3);
+    host("LANE2", "H4.DATA", path, sizeof path);
+    set_mtime(path, 2335219200LL); /* 2044-01-01: SINTRAN's 2014, the year modulo 64 is 1950 */
+    check(touch("H4", 1) && key(path, MON_XAT_DATE_CREATED_KEY) == word(1950, 1, 1, 0, 0, 0),
+          "1 January 2044: 2014, held as 1950 (lane 2)");
+}
+
+
+static void test_host_edit(void) {
+    char path[512];
+    long long t;
+    int no, no2;
+    const uint32_t mark = word(1996, 1, 2, 3, 4, 5);
+    printf("== a file edited on the PC ==\n");
+    create(" E1:DATA,0");
+    host("LANE2", "E1.DATA", path, sizeof path);
+    check(key(path, HOST_WRITTEN) == (uint32_t)mtime_of(path) && key(path, HOST_CREATED) >= (uint32_t)T_2026 &&
+              key(path, HOST_CREATED) != 0xFFFFFFFFu, "a file SINTRAN made keeps the true PC time");
+    check(touch("E1", 0), "open for write");
+    check(mon_xat_set_u32(path, MON_XAT_LAST_WRITE_KEY, mark, why, sizeof why) == 0 && touch("E1", 1) &&
+              key(path, MON_XAT_LAST_WRITE_KEY) == mark, "its own write is no edit");
+    set_mtime(path, (long long)mtime_of(path) + 100LL);
+    t = mtime_of(path);
+    {
+        time_t tt = (time_t)t;
+        struct tm* g = gmtime(&tt);
+        uint32_t want = word(g->tm_year + 1870, g->tm_mon + 1,
+                             (g->tm_mon == 1 && g->tm_mday == 29) ? 28 : g->tm_mday, g->tm_hour, g->tm_min, g->tm_sec);
+        check(info("LANE2", "E1:DATA") == 0 && known(&fi.last_written, want), "mon_file_info shows the edit");
+        check(touch("E1", 1) && key(path, MON_XAT_LAST_WRITE_KEY) == want && key(path, HOST_WRITTEN) == (uint32_t)t,
+              "an edit counts as a write at the next open");
+    }
+    /* a file system with coarse times: the kept time is the one read back after the close */
+    no = mon_file_open_ex("E1", "DATA", 0, 0);
+    if (no > 0) { mon_file_close(no); }
+    set_mtime(path, (long long)mtime_of(path) / 2LL * 2LL);
+    check(mon_xat_set_u32(path, MON_XAT_LAST_WRITE_KEY, mark, why, sizeof why) == 0 && touch("E1", 1) &&
+              key(path, MON_XAT_LAST_WRITE_KEY) == mark, "a time cut to 2 seconds is no edit");
+    /* a writer that has it open: its bytes are no edit */
+    no = mon_file_open_ex("E1", "DATA", 4, 0);
+    check(no > 0 && mon_xat_set_u32(path, MON_XAT_LAST_WRITE_KEY, mark, why, sizeof why) == 0, "open for write");
+    set_mtime(path, (long long)mtime_of(path) + 50LL);
+    no2 = mon_file_open_ex("E1", "DATA", 1, 0);
+    check(key(path, MON_XAT_LAST_WRITE_KEY) == mark, "open for write meanwhile: no edit seen");
+    if (no2 > 0) mon_file_close(no2);
+    if (no > 0) mon_file_close(no);
+    check(key(path, HOST_WRITTEN) == (uint32_t)mtime_of(path), "kept at the close");
+    /* COPY-FILE onto a file put in by hand */
+    file("LANE2", "E2.DATA", 5);
+    host("LANE2", "E2.DATA", path, sizeof path);
+    set_mtime(path, T_2026);
+    {
+        int side;
+        check(mon_file_copy("E2:DATA", 0, "E1:DATA", &side, why, sizeof why) == 0 &&
+                  key(path, MON_XAT_DATE_CREATED_KEY) == word(1996, 3, 5, 10, 11, 12) &&
+                  key(path, HOST_CREATED) == (uint32_t)T_2026 && key(path, MON_XAT_OPEN_COUNT_KEY) == 1u &&
+                  key(path, HOST_WRITTEN) == (uint32_t)mtime_of(path), "COPY-FILE onto it: the old dates first");
+        check(mon_xat_set_u32(path, MON_XAT_LAST_WRITE_KEY, mark, why, sizeof why) == 0 && touch("E2", 1) &&
+                  key(path, MON_XAT_LAST_WRITE_KEY) == mark, "the copy is no edit");
+    }
+    /* parity conversion of the host file is ours too */
+    set_mtime(path, T_2026);
+    check(mon_xat_set_u32(path, HOST_WRITTEN, (uint32_t)T_2026, why, sizeof why) == 0, "kept time");
+    check(mon_parity_flag_if_even(path, why, sizeof why) >= 0, "parity flag");
+    {
+        FILE* f = fopen(path, "wb");
+        if (f) { fputs("ABC", f); fclose(f); }
+        set_mtime(path, T_2026);
+        check(mon_xat_set_bool(path, MON_XAT_PARITY_KEY, 1, why, sizeof why) == 0 &&
+                  mon_parity_unflag_path(path, why, sizeof why) == 0 && mtime_of(path) > T_2026 &&
+                  key(path, HOST_WRITTEN) == (uint32_t)mtime_of(path), "a parity conversion is no edit");
+    }
+}
+
 static void test_refusals(void) {
     char path[512];
     printf("== refusals ==\n");
@@ -317,6 +475,8 @@ static void test_refusals(void) {
 }
 
 int main(void) {
+    setenv("TZ", "UTC", 1);
+    tzset();
     setup();
     test_new_files();
     test_opens();
@@ -324,6 +484,8 @@ int main(void) {
     test_copy();
     test_not_held();
     test_refusals();
+    test_hand_files();
+    test_host_edit();
     teardown();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);
     return failures ? 1 : 0;

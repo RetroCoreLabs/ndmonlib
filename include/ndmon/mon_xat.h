@@ -40,12 +40,20 @@ extern "C" {
 
 /* The file's dates and open count, with RetroIO's keys (NdfsPropertyBagKeys): the packed ND date
  * words of the object entry (bytes 40-51; 0 = no date) and its total open count (bytes 38-39), as
- * JSON numbers. Written when ndmonlib makes a file and kept by every open of a file that has them
- * (mon_file_table.c); a file without them (put into the host folder by hand) does not get them. */
+ * JSON numbers. Written when ndmonlib makes a file and kept by every open (mon_file_table.c);
+ * a file without them (put into the host folder by hand) gets them at its first open: created and
+ * written from the host's date, read 0, count 0, then the open counts. */
 #define MON_XAT_DATE_CREATED_KEY   "ndfs.date_created"
 #define MON_XAT_LAST_READ_KEY      "ndfs.last_read_date"
 #define MON_XAT_LAST_WRITE_KEY     "ndfs.last_write_date"
 #define MON_XAT_OPEN_COUNT_KEY     "ndfs.total_open_count"
+/* The true host times behind those dates, in Unix seconds (UTC), as JSON numbers: the time the
+ * file was made (a file ndmonlib made, or the host time a hand-placed file had at its first open),
+ * and the host file's modification time when ndmonlib last opened it or closed its own write. A
+ * modification time later than the second is an edit on the host: the next open counts it as a
+ * write. The SINTRAN date words cannot tell the host date (30 years back, 6 bits of year). */
+#define MON_XAT_HOST_CREATED_KEY   "ndfs.host_created"
+#define MON_XAT_HOST_WRITTEN_KEY   "ndfs.host_written"
 /* RetroIO NdfsPropertyBagKeys.FileTypeFlags: object entry bytes 28-29 (FILETYPE_ bits). Read
  * only; ndmonlib does not write it. */
 #define MON_XAT_FILE_TYPE_FLAGS_KEY "ndfs.file_type_flags"
@@ -80,6 +88,25 @@ int mon_xat_get_u32(const char *host_path, const char *key, uint32_t *value, cha
                     size_t why_max);
 int mon_xat_set_u32(const char *host_path, const char *key, uint32_t value, char *why,
                     size_t why_max);
+
+/* A number key that is a host time in Unix seconds (may be before 1970): as mon_xat_get_number,
+ * also where long has 32 bits. */
+int mon_xat_get_time(const char *host_path, const char *key, int64_t *value, char *why,
+                     size_t why_max);
+int mon_xat_set_time(const char *host_path, const char *key, int64_t value, char *why,
+                     size_t why_max);
+
+/* The host file's modification time in Unix seconds. 0, or -1 when there is no such file. */
+int mon_xat_host_mtime(const char *host_path, int64_t *t);
+
+/* 1 when the side file keeps a MON_XAT_HOST_WRITTEN_KEY and the host file is not changed after it:
+ * a write of ndmonlib's own may then be followed by mon_xat_host_kept. */
+int mon_xat_host_unchanged(const char *host_path);
+
+/* After a write of ndmonlib's own, the host file closed: the kept time becomes the host file's
+ * modification time, read back from the file system (so a coarse one gives back what it kept).
+ * Nothing is done for a file with no kept time. 0, or -1 with why set. */
+int mon_xat_host_kept(const char *host_path, char *why, size_t why_max);
 
 /* A text key copied into out: 1 when it is there; 0 when it is not or there is no side file;
  * -1 with why set when the side file cannot be read, or the key is not text or does not fit. */

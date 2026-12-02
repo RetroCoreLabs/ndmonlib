@@ -39,6 +39,8 @@
 
 /* Forward declarations */
 static uint32_t unix_to_nd_date(time_t t);
+static int file_dates_sync(const char* host_path, char* why, size_t why_max);
+static int file_is_open_for_write(const char* path);
 static int file_dates_new(const char* host_path, char* why, size_t why_max);
 static int file_dates_opened(const char* host_path, bool read, bool write, char* why, size_t why_max);
 
@@ -186,12 +188,21 @@ static void close_host_file(OpenFileEntry* entry) {
     char path[sizeof entry->host_path];
     snprintf(path, sizeof path, "%s", entry->host_path);
     bool decide = entry->parity_decide_at_close && !entry->is_scratch && !entry->parity_flag;
+    const bool wrote = (entry->object_entry.header & HEADER_WRITE_OPEN) && !entry->is_scratch &&
+                       !entry->is_terminal && path[0];
     apply_close_length(entry);
     if (entry->host_file) {
         fclose(entry->host_file);
         entry->host_file = NULL;
     }
     decide_parity_at_close(path, decide);
+    /* The program's own writes are no edit on the host: the host time as it is now, after the
+     * file is closed, is the one kept. */
+    if (wrote) {
+        char why[1200];
+        if (mon_xat_host_kept(path, why, sizeof why) != 0)
+            mon_log(MON_LOG_WARN, "MON CLOSE: the host time of '%s' not kept: %s", path, why);
+    }
 }
 
 static void close_all_files(MonContext* ctx, bool keep_scratch);
@@ -1521,7 +1532,8 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
                             access_mode == ACCESS_RAND_RDWR_RT ||
                             access_mode == ACCESS_RAND_EXTEND || access_mode == ACCESS_ND500_10;
         const bool reads = access_mode != ACCESS_SEQ_WRITE && access_mode != ACCESS_SEQ_APPEND;
-        if (file_dates_opened(host_path, reads, writes, why, sizeof why) != 0) {
+        if (file_dates_sync(host_path, why, sizeof why) != 0 ||
+            file_dates_opened(host_path, reads, writes, why, sizeof why) != 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
             fclose(fp);
             return MON_OPEN_SIDE_FILE_BAD;
@@ -2930,11 +2942,11 @@ static uint32_t unix_to_nd_date(time_t t) {
     if (t == 0) return 0;
 
     struct tm tm_storage;
-    struct tm* tm = mon_clock_breakdown(t, &tm_storage);
+    struct tm* tm = mon_date_host_to_sintran(t, &tm_storage);
     if (!tm) return 0;
 
-    /* The year is already moved back by today's decade shift (mon_clock_breakdown), the one
-     * rule for every date ndmonlib hands out. SINTRAN III packs the file date the same way
+    /* The year is already SINTRAN's (mon_date_host_to_sintran), the one rule for every date
+     * ndmonlib hands out. SINTRAN III packs the file date the same way
      * from the 113B clock: year minus 1950 (003636B), then shifted left 26 places through AD,
      * so only its low 6 bits are kept and nothing is checked (006-S3FS at 034335B..034360B,
      * nd-lang docs/measurements/sintran-date-window-2026-12-01.md). The mask below does the same. */
@@ -2972,14 +2984,51 @@ static int file_dates_new(const char* host_path, char* why, size_t why_max) {
         mon_xat_set_u32(host_path, MON_XAT_LAST_READ_KEY, 0u, why, why_max) != 0 ||
         mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, 0u, why, why_max) != 0)
         return -1;
-    return mon_xat_set_u32(host_path, MON_XAT_OPEN_COUNT_KEY, 0u, why, why_max);
+    if (mon_xat_set_u32(host_path, MON_XAT_OPEN_COUNT_KEY, 0u, why, why_max) != 0 ||
+        mon_xat_set_time(host_path, MON_XAT_HOST_CREATED_KEY, (int64_t)time(NULL), why, why_max) != 0 ||
+        mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, 0, why, why_max) != 0)
+        return -1;
+    return mon_xat_host_kept(host_path, why, why_max);
+}
+
+/* Before an open counts (owner's decision 2026-12-02, nd-lang docs/analysis-sintran-dates.md
+ * section 6). A file put in by hand, with none of the four keys, gets them here: created and
+ * written from the host's modification time (the host keeps no creation time), read 0, count 0.
+ * A file with some of them (off a pack) keeps those and gets the dates it lacks the same way; a
+ * missing count stays unknown. The true host time is kept beside, and a host time later than the
+ * one kept is an edit on the host, which counts as a write - but not while a program has the file
+ * open for writing: those are its own bytes, kept at its close. */
+static int file_dates_sync(const char* host_path, char* why, size_t why_max) {
+    uint32_t created = 0, read = 0, written = 0, count = 0;
+    int64_t mtime = 0, kept = 0;
+    const int c = mon_xat_get_u32(host_path, MON_XAT_DATE_CREATED_KEY, &created, why, why_max);
+    const int r = mon_xat_get_u32(host_path, MON_XAT_LAST_READ_KEY, &read, why, why_max);
+    const int w = mon_xat_get_u32(host_path, MON_XAT_LAST_WRITE_KEY, &written, why, why_max);
+    const int n = mon_xat_get_u32(host_path, MON_XAT_OPEN_COUNT_KEY, &count, why, why_max);
+    const int k = mon_xat_get_time(host_path, MON_XAT_HOST_WRITTEN_KEY, &kept, why, why_max);
+    if (c < 0 || r < 0 || w < 0 || n < 0 || k < 0) return -1;
+    if (mon_xat_host_mtime(host_path, &mtime) != 0) {
+        snprintf(why, why_max, "the host gives no time of %s", host_path);
+        return -1;
+    }
+    const uint32_t date = unix_to_nd_date((time_t)mtime);
+    if (!c && !r && !w && !n &&
+        (mon_xat_set_u32(host_path, MON_XAT_OPEN_COUNT_KEY, 0u, why, why_max) != 0 ||
+         mon_xat_set_time(host_path, MON_XAT_HOST_CREATED_KEY, mtime, why, why_max) != 0))
+        return -1;
+    if (!c && mon_xat_set_u32(host_path, MON_XAT_DATE_CREATED_KEY, date, why, why_max) != 0) return -1;
+    if (!r && mon_xat_set_u32(host_path, MON_XAT_LAST_READ_KEY, 0u, why, why_max) != 0) return -1;
+    if (!w && mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, date, why, why_max) != 0) return -1;
+    if (!k) return mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, mtime, why, why_max);
+    if (mtime <= kept || file_is_open_for_write(host_path)) return 0;
+    if (mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, date, why, why_max) != 0) return -1;
+    return mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, mtime, why, why_max);
 }
 
 /* An open of the file: the date of the read and/or the write, and the count one up, for the keys
  * the side file has. Measured with CONNECT-FILE (the same section, runs r2 and r3): R, RX and RC set
  * OPENED FOR READ, W and WA OPENED FOR WRITE, RW, WX and WC both; each counted 1; the close changed
- * none; a refused open changed none. A file without the keys stays without them: what it had
- * before ndmonlib saw it is not known. The count is a 16-bit word; an open past 65535 was not
+ * none; a refused open changed none. file_dates_sync has run before. The count is a 16-bit word; an open past 65535 was not
  * measured: -1, and nothing is changed. */
 static int file_dates_opened(const char* host_path, bool read, bool write, char* why,
                              size_t why_max) {
@@ -3638,9 +3687,14 @@ int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side
         dflag = mon_xat_get_bool(dpath, MON_XAT_PARITY_KEY, text, sizeof text);
         if (dflag < 0) return delete_stop(why, why_max, text);
     }
+    /* Before the bytes change: what the two files were on the host */
+    if (file_dates_sync(spath, text, sizeof text) != 0 ||
+        file_dates_sync(dpath, text, sizeof text) != 0)
+        return delete_stop(why, why_max, text);
     /* The bytes as they are (the host keeps a flagged file 7-bit on both sides) */
     r = copy_host_bytes(spath, dpath, why, why_max);
     if (r) return r;
+    if (mon_xat_host_kept(dpath, text, sizeof text) != 0) return delete_stop(why, why_max, text);
     /* COPY-FILE opened the source for read and the destination for write, one open each (r1 of
      * section 5: FIVE:DATA and the new CP:DATA, then CP:DATA and NEW0:DATA) */
     if (file_dates_opened(spath, true, false, text, sizeof text) != 0 ||
@@ -3778,8 +3832,8 @@ static int fact_date(const char* path, const char* key, MonFileFact* f, char* wh
     const int r = mon_xat_get_u32(path, key, &v, why, why_max);
     if (r < 0) return -1;
     if (r == 0) {
-        *f = fact_unknown("the file has no such date in its side file (it was not made by "
-                          "ndmonlib or copied off a pack with its properties)");
+        *f = fact_unknown("the file has no such date in its side file (put in by hand and not "
+                          "opened yet)");
     } else {
         *f = fact_known(v);
         if (v == 0u) f->state = MON_FACT_NEVER;
@@ -3892,6 +3946,27 @@ int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, cha
         fact_date(path, MON_XAT_LAST_READ_KEY, &out->last_read, text, sizeof text) != 0 ||
         fact_date(path, MON_XAT_LAST_WRITE_KEY, &out->last_written, text, sizeof text) != 0)
         return delete_stop(why, why_max, text);
+    /* The true host times, and an edit on the host not yet counted by an open (file_dates_sync) */
+    {
+        int64_t t = 0;
+        const int64_t mtime = (int64_t)st.st_mtime;
+        out->host_written.state = MON_FACT_KNOWN;
+        out->host_written.value = mtime;
+        r = mon_xat_get_time(path, MON_XAT_HOST_WRITTEN_KEY, &t, text, sizeof text);
+        if (r < 0) return delete_stop(why, why_max, text);
+        if (r && mtime > t && out->last_written.state != MON_FACT_UNKNOWN &&
+            !file_is_open_for_write(path))
+            out->last_written = fact_known(unix_to_nd_date(st.st_mtime));
+        r = mon_xat_get_time(path, MON_XAT_HOST_CREATED_KEY, &t, text, sizeof text);
+        if (r < 0) return delete_stop(why, why_max, text);
+        if (r) {
+            out->host_created.state = MON_FACT_KNOWN;
+            out->host_created.value = t;
+        } else {
+            out->host_created.why = "the side file holds no host time of its making (put in by "
+                                    "hand and not opened yet, or made on a pack)";
+        }
+    }
     r = mon_xat_get_u32(path, MON_XAT_OPEN_COUNT_KEY, &v, text, sizeof text);
     if (r < 0) return delete_stop(why, why_max, text);
     out->times_opened = r ? fact_known(v)

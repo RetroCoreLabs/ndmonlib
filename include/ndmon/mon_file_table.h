@@ -250,6 +250,13 @@ typedef struct {
     const char* why;      /* a fixed text when MON_FACT_UNKNOWN, else NULL                   */
 } MonFileFact;
 
+/* A true host time (not SINTRAN's date, which is 30 years back: mon_clock.h). */
+typedef struct {
+    int         state;        /* MON_FACT_KNOWN or MON_FACT_UNKNOWN                           */
+    int64_t     value;        /* Unix seconds, UTC                                            */
+    const char* why;          /* a fixed text when MON_FACT_UNKNOWN, else NULL                */
+} MonHostTime;
+
 /* What SINTRAN III keeps about a file, as @FILE-STATISTICS lists it (measured on lane 2, nd-lang
  * docs/measurements/sintran-commands-2026-12-02.md section 5). The three dates are packed ND date
  * words (mon_nd_date_unpack). Access and owner: mon_file_rights.h. */
@@ -262,6 +269,8 @@ typedef struct {
     MonFileFact last_read;    /* OPENED FOR READ (set at the open, not at a read)             */
     MonFileFact last_written; /* OPENED FOR WRITE (set at the open, not at a write)           */
     MonFileFact times_opened; /* OPENED n TIMES                                               */
+    MonHostTime host_created; /* the true host time the file was made, when the side file has it */
+    MonHostTime host_written; /* the host file's modification time now                        */
 } MonFileInfo;
 
 /* The facts about the file name_type ("NAME:TYPE", in full, no version) of user (in full, a user
@@ -269,8 +278,9 @@ typedef struct {
  * MON_ERR_NOT_READ_ACCESS for another user's file the logged-in user may not read (which
  * FILE-STATISTICS leaves out); or MON_FILE_DELETE_STOP with why set (a side file that cannot be
  * read, a key of the wrong form, a name of another form, no object index). A fact that is not
- * held is MON_FACT_UNKNOWN in its field and does not fail the call; the host's file times are
- * never used. */
+ * held is MON_FACT_UNKNOWN in its field and does not fail the call. A file put in by
+ * hand has its dates and count from its first open on (they are stored then); last_written shows
+ * an edit on the host before an open has counted it. */
 int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, char* why,
                   size_t why_max);
 

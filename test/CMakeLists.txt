@@ -48,6 +48,13 @@ add_executable(test_command_files
 target_link_libraries(test_command_files PRIVATE mon)
 add_test(NAME command_files COMMAND test_command_files)
 
+# The date rule: host to SINTRAN III and back
+add_executable(test_dates
+    unit/test_dates.c
+)
+target_link_libraries(test_dates PRIVATE mon)
+add_test(NAME dates COMMAND test_dates)
+
 # mon_file_info and the dates and open count the file layer keeps
 add_executable(test_file_info
     unit/test_file_info.c

@@ -867,6 +867,46 @@ Each run left /tmp/ndmon-file-table-test-<pid> with an empty SYSTEM folder in it
 2026-12-02): the test's teardown removed TESTUSER and four named files, and the rmdir of the root
 then failed unseen. The teardown now removes the folder and all in it and checks that it is gone.
 
+## M51 - File dates and the clock: the faults of the date analysis (fixed 2026-12-02, parts open)
+
+From nd-lang `docs/analysis-sintran-dates.md` (what SINTRAN III does, measured on lane 2) and the
+owner's decisions in its section 6. The numbers are those of its section 2.
+
+| Fault | Before | Now |
+|---|---|---|
+| 1 | a host file older than 2012 got a date below 1982; 1979 and older wrapped to 2000-2013 | 1 January 1982, 00.00.00; the true host time is kept beside |
+| 2 | 29 February packed into a year with none | the 28th |
+| 3, 4 | the shift was today's: 40 years on 29 February 2028 and from 2031 | 30 years, fixed, on past 2000 |
+| 6 | an edit on the host was not seen on a file with stored dates | a host time later than the one kept counts as a write at the next open, and mon_file_info shows it before |
+| 7 | created was the host's inode change time, and moved | stored at the first open from the modification time; never moves |
+| M48 | 41B gave a hand-placed file the host's times and an open count of 1 | stored at its first open: created and written from the host, read 0, count 0, then the open counts |
+
+One function pair does it all (`mon_date_host_to_sintran`, `mon_date_sintran_to_host`, mon_clock.h).
+The true host times are `ndfs.host_created` and `ndfs.host_written` in the side file (Unix seconds).
+Tests: `test_dates` (new), `test_file_info` (16 checks failed first), `test_calling` (113B).
+
+Open:
+- Fault 5: files off a pack with 1998 dates are newer than today until the host's 2028. The decision
+  keeps a pack's dates as they are.
+- Fault 8, 10: the true year cannot be got back from a SINTRAN date alone (the side file keeps it), and
+  the day of the week of a shifted date is not the host's.
+- The limit: a file date from SINTRAN's 2014 (the host's 2044) is held as 1950 on, as SINTRAN III does.
+- A host clock before 2012 stands at 1 January 1982.
+- A pinned clock (ND500X_PIN_CLOCK) is SINTRAN's date as it is, not moved; before, a pinned instant
+  outside 1982 to 2000 was moved by decades. The instant in use, 1990-01-01 12:00:00 UTC, gives what
+  it gave.
+- The open of a file in a folder that cannot be written stops (the keys cannot be stored). Before, only a
+  file that had the keys did.
+- "A program has it open for writing" looks at the served session's files only: another session's
+  write may be counted as an edit on the host, and the written date becomes the time of that write.
+- A program stopped without its files closed (a crash of the emulator) leaves a later host time: the next open
+  counts it as a write.
+- Files written by the front ends past the open-file table (a shell's own commands) are seen as
+  edits on the host, or get their keys at the first open.
+- A copy to a file system that rounds times up (FAT, 2 seconds) can be seen as an edit. Not tried on
+  such a file system; the test cuts the time down to 2 seconds with utimensat.
+- 111B SetClock is an unfinished stub and returns an error (as before). 262B gives a constant date.
+
 ## M48 - mon_file_info and the file dates: what is not kept (open)
 
 Built 2026-12-02 from FILE-STATISTICS on lane 2 (nd-lang
@@ -874,8 +914,8 @@ Built 2026-12-02 from FILE-STATISTICS on lane 2 (nd-lang
 date, the dates last opened for read and write and the open count in the side file, written at a
 create, a quoted open and COPY-FILE and kept by every open. Open:
 
-- Files put into the host folder by hand have no such keys. The call says so; it does not use the
-  host's file times. An open does not give them keys.
+- (Files put into the host folder by hand: see M51, fixed 2026-12-02. A file with some of the keys
+  but no open count, as ndtool takes it off a pack, keeps an unknown count; 41B gives 1 for it.)
 - The pages of an indexed file are not kept (SINTRAN III keeps 3 PAGES for a file of 5000 bytes set
   to 0 bytes by an open with W; a file with holes has fewer pages than its bytes fill). Only a
   contiguous file's pages are given.
@@ -892,12 +932,12 @@ create, a quoted open and COPY-FILE and kept by every open. Open:
 - "Open for writing" (the byte count is then not known) looks at the served session's files only.
 - Versions: SINTRAN III has NAME:TYPE;2 as a file of its own (an object index of its own,
   CREATE-NEW-VERSION); the host keeps one version, always ;1.
-- 41B gives the kept dates, count, access word, indexes and contiguous pages (nd-lang probe G50V). On a
-  file with no such keys (put in by hand, no side file) it still gives the host's times as dates and 1
-  as the count, and on an indexed file the bytes rounded up as pages: wrong for a file with holes or one
-  made shorter. Not stopped by name, because COBOL-85-K01, ND-Ada, NC and CC-100-A call 41B on their
-  source files, which are such files. The device word and the disc address are 0; the pages of a file
-  being written are those from before. A scratch file's entry is as before.
+- 41B gives the kept dates, count, access word, indexes and contiguous pages (nd-lang probe G50V).
+  What remains: the device word (byte 30) and the disc address (byte 60) are 0; on an indexed file
+  the bytes rounded up are given as pages, wrong for a file with holes or one made shorter, and the
+  pages of a file being written are those from before. Not stopped by name, because COBOL-85-K01,
+  ND-Ada, NC and CC-100-A call 41B on their source files. A scratch file has no side file: its dates
+  are the host's change, read and write times, 30 years back, and its count is 1.
 - FILE-STATISTICS is not built as a command: it prints the file kind (INDEXED FILE, CONTIGUOUS FILE,
   or nothing for a file made with 0 pages and never opened), which ndmonlib does not keep.
 - The object index is the one LIST-FILES gives: USERS.JSON hands it out, not the disc slot.

@@ -45,7 +45,7 @@ MonResult mon_work_113B_GetCurrentTime(MonContext* ctx, MonArgs_113B* a) {
     uint32_t units = 0;
     time_t now = mon_clock_now_units(&units);
     struct tm tm_storage;
-    struct tm* tm_now = mon_clock_breakdown(now, &tm_storage);
+    struct tm* tm_now = mon_date_host_to_sintran(now, &tm_storage);
 
     if (!tm_now) {
         mon_log(MON_LOG_WARN, MON_ID_113B ": Failed to get local time");

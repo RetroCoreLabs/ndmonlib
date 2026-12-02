@@ -1,8 +1,8 @@
 /*
  * mon_clock - Deterministic clock source for MON time/date calls
  *
- * By default (real-machine behaviour) all MON time/date calls report the real
- * host clock. For reproducible runs (cross-emulator PC-diff, regression traces)
+ * By default all MON time/date calls report the host clock, 30 years back
+ * (mon_date_host_to_sintran below). For reproducible runs (cross-emulator PC-diff, regression traces)
  * the clock can be pinned to a fixed UTC instant. When pinned:
  *   - MON 113B CLOCK / 142B error timestamps return the fixed instant (UTC).
  *   - MON 114B TUSED returns 0 basic time units (no elapsed CPU time).
@@ -40,29 +40,29 @@ time_t mon_clock_now(void);
  * the clock is pinned. Both from one reading of the host clock, so they belong together. */
 time_t mon_clock_now_units(uint32_t* units);
 
-/* The years SINTRAN III VSX/500 L takes in its clock: UPDAT (111B) checks the year against
- * 1982 (003676B) and 2000 (003720B), its limit table at 041135B..041146B in 016-S3SRPIT, and
- * refuses any other year (nd-lang docs/measurements/sintran-date-window-2026-12-01.md). */
-#define MON_CLOCK_SINTRAN_FIRST_YEAR 1982
-#define MON_CLOCK_SINTRAN_LAST_YEAR  2000
+/* The one date rule of ndmonlib (owner's decision 2026-12-02, nd-lang
+ * docs/analysis-sintran-dates.md section 6), for the clock calls, the stored file dates and 41B:
+ *   - SINTRAN III's date is the host's local date MON_DATE_YEARS_BACK years back, fixed;
+ *   - it runs on past 2000 as SINTRAN III's own clock does (2001, 2013 and 2014 seen on lane 2,
+ *     section 1; only UPDAT, 111B, refuses a year outside 1982 to 2000);
+ *   - 29 February becomes 28 February, the 28th a second time (a leap year less 30 is none);
+ *   - a date that would fall before 1 January MON_DATE_FIRST_YEAR is that day, 00.00.00.
+ * The limit: a 32-bit file date holds year - 1950 in 6 bits, so from SINTRAN's 2014 (the host's
+ * 2044) it starts again at 1950, as SINTRAN III's does (measured, section 1). The seven clock
+ * words of 113B hold the full year. */
+#define MON_DATE_YEARS_BACK 30
+#define MON_DATE_FIRST_YEAR 1982
 
-/* The number of years the date is moved back so that it fits SINTRAN III's clock: the
- * smallest whole number of decades (0, 10, 20, ...) that puts year/month/day inside
- * MON_CLOCK_SINTRAN_FIRST_YEAR..MON_CLOCK_SINTRAN_LAST_YEAR as a real date (29 February
- * only in a leap year, as UPDAT checks the day against the month). Day, month and the last
- * digit of the year stay the same. -1 when no decade fits (a year before 1982). */
-int mon_clock_decade_shift_for(int year, int month, int day);
+/* Host time to SINTRAN III's date and time. With the clock pinned: the UTC fields of t as they
+ * are, for the pinned instant is SINTRAN III's date already. tm_wday and tm_yday are the host's.
+ * Returns out, or NULL when the host cannot break t down. */
+struct tm* mon_date_host_to_sintran(time_t t, struct tm* out);
 
-/* mon_clock_decade_shift_for for today (mon_clock_now). When no decade fits, it prints a
- * plain message on stderr and stops the program: there is no date SINTRAN III would take. */
-int mon_clock_decade_shift(void);
-
-/* Break a time_t into calendar fields. Deterministic mode uses UTC (gmtime)
- * so the result matches the agreed UTC instant exactly; otherwise localtime.
- * The year is then moved back by mon_clock_decade_shift(), today's shift, so every date a
- * program is given (113B, 142B, the file dates) is the one SINTRAN III would hold; tm_wday
- * and tm_yday are left as the host gave them. Returns out on success, NULL on failure. */
-struct tm* mon_clock_breakdown(time_t t, struct tm* out);
+/* SINTRAN III's date and time (year, month, day, hour, minute, second) to host time: 30 years on
+ * (pinned: as UTC). 0 and *t, or -1 for a date the host has no time for. Dates the first function
+ * cannot keep apart come back as one of them: 28 February as the 28th, 1 January 1982 as 1 January
+ * 2012; 29 February of a year whose host year has none is the 28th. */
+int mon_date_sintran_to_host(const struct tm* sintran, time_t* t);
 
 /* MON 114B TUSED value in basic time units (1/50 s). Returns 0 when pinned. */
 uint32_t mon_clock_tused_basic_units(void);

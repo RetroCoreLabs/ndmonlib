@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h> /* strcasecmp */
+#include <sys/stat.h>
 #ifdef _WIN32
 #include <windows.h> /* MoveFileExA: replace a file in one step */
 #define strcasecmp _stricmp
@@ -186,6 +187,58 @@ int mon_xat_get_u32(const char *host_path, const char *key, uint32_t *value, cha
     return rc;
 }
 
+int mon_xat_get_time(const char *host_path, const char *key, int64_t *value, char *why,
+                     size_t why_max)
+{
+    char xat[1100];
+    cJSON *root;
+    if (load_for(host_path, xat, sizeof xat, &root, why, why_max) != 0) return -1;
+    if (!root) return 0;
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(root, key);
+    int rc = 0;
+    if (item) {
+        /* a double holds every whole number to 2 to the 53rd */
+        const double d = cJSON_IsNumber(item) ? item->valuedouble : 0.5;
+        if (!(d >= -9007199254740992.0 && d <= 9007199254740992.0) || d != (double)(int64_t)d) {
+            snprintf(why, why_max, "%s: %s is not a whole number of seconds", xat, key);
+            rc = -1;
+        } else {
+            *value = (int64_t)d;
+            rc = 1;
+        }
+    }
+    cJSON_Delete(root);
+    return rc;
+}
+
+int mon_xat_host_mtime(const char *host_path, int64_t *t)
+{
+    struct stat st;
+    if (stat(host_path, &st) != 0) return -1;
+    *t = (int64_t)st.st_mtime;
+    return 0;
+}
+
+int mon_xat_host_unchanged(const char *host_path)
+{
+    char why[1200];
+    int64_t kept, now;
+    return mon_xat_get_time(host_path, MON_XAT_HOST_WRITTEN_KEY, &kept, why, sizeof why) == 1 &&
+           mon_xat_host_mtime(host_path, &now) == 0 && now <= kept;
+}
+
+int mon_xat_host_kept(const char *host_path, char *why, size_t why_max)
+{
+    int64_t kept, now;
+    const int r = mon_xat_get_time(host_path, MON_XAT_HOST_WRITTEN_KEY, &kept, why, why_max);
+    if (r <= 0) return r;
+    if (mon_xat_host_mtime(host_path, &now) != 0) {
+        snprintf(why, why_max, "the host gives no time of %s", host_path);
+        return -1;
+    }
+    return mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, now, why, why_max);
+}
+
 int mon_xat_get_string(const char *host_path, const char *key, char *out, size_t out_max,
                        char *why, size_t why_max)
 {
@@ -266,6 +319,12 @@ int mon_xat_set_number(const char *host_path, const char *key, long value, char 
 
 int mon_xat_set_u32(const char *host_path, const char *key, uint32_t value, char *why,
                     size_t why_max)
+{
+    return set_item(host_path, key, cJSON_CreateNumber((double)value), why, why_max);
+}
+
+int mon_xat_set_time(const char *host_path, const char *key, int64_t value, char *why,
+                     size_t why_max)
 {
     return set_item(host_path, key, cJSON_CreateNumber((double)value), why, why_max);
 }

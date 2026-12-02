@@ -690,40 +690,36 @@ static void test_11B_113B(void)
     mon_clock_clear_deterministic();
 }
 
-/* The one date rule (owner's decision 2026-12-01): the date is moved back by the smallest whole
- * number of decades that puts it in the years SINTRAN III VSX/500 L takes, 1982 to 2000 (UPDAT's
- * limit table in 016-S3SRPIT, measured on lane 2: nd-lang
- * docs/measurements/sintran-date-window-2026-12-01.md). */
-static void test_decade_shift(void)
+/* 113B with the host clock: the host's local date 30 years back (nd-lang
+ * docs/analysis-sintran-dates.md section 6). The rule itself: test_dates.c. */
+static void test_113B_years_back(void)
 {
-    printf("== decade shift into SINTRAN III's years ==\n");
-    check(mon_clock_decade_shift_for(1982, 1, 1) == 0, "1 January 1982, the first day taken: no shift");
-    check(mon_clock_decade_shift_for(2000, 12, 31) == 0, "31 December 2000, the last day taken: no shift");
-    check(mon_clock_decade_shift_for(2001, 1, 1) == 10, "1 January 2001: 10 years, 1991");
-    check(mon_clock_decade_shift_for(2010, 6, 1) == 10, "2010: 10 years, 2000");
-    check(mon_clock_decade_shift_for(2011, 6, 1) == 20, "2011: 20 years, 1991");
-    check(mon_clock_decade_shift_for(2026, 12, 1) == 30, "2026: 30 years, 1996");
-    check(mon_clock_decade_shift_for(2030, 12, 31) == 30, "2030: 30 years, 2000");
-    check(mon_clock_decade_shift_for(2031, 1, 1) == 40, "2031: 40 years, 1991");
-    check(mon_clock_decade_shift_for(2028, 2, 29) == 40, "29 February 2028: 1998 has no 29 February, 40 years, 1988");
-    check(mon_clock_decade_shift_for(2028, 2, 28) == 30, "28 February 2028: 30 years, 1998");
-    check(mon_clock_decade_shift_for(1981, 12, 31) == -1, "31 December 1981: no decade fits");
-
     MonContext ctx; MonNd100 c;
-    mon_clock_set_deterministic((time_t)1796126400LL);   /* 2026-12-01 12:00:00 UTC */
+    struct tm want;
+    printf("== 113B, 30 years back ==\n");
+    const time_t before = time(NULL);
     for (int k = 0; k < 7; k++) nd100_mem[05000 + k] = 0177777;
     nd100_mem[04700] = 05000;
     memset(&ctx, 0, sizeof ctx);
     nd100_init(&c); c.a = 04700;
-    check(run_nd100(&ctx, &c, 0113) == MON_SUCCESS && nd100_mem[05004] == 1 && nd100_mem[05005] == 12
-              && nd100_mem[05006] == 1996,
-          "ND-100 113B on 1 December 2026: 1 December 1996");
-    mon_clock_set_deterministic((time_t)1835438400LL);   /* 2028-02-29 12:00:00 UTC */
+    const int ok = run_nd100(&ctx, &c, 0113) == MON_SUCCESS;
+    const time_t after = time(NULL);
+    int match = 0;
+    for (time_t t = before; t <= after; t++) {
+        want = *localtime(&t);
+        if (want.tm_mon == 1 && want.tm_mday == 29) want.tm_mday = 28;
+        if (nd100_mem[05003] == want.tm_hour && nd100_mem[05002] == want.tm_min &&
+            nd100_mem[05004] == want.tm_mday && nd100_mem[05005] == want.tm_mon + 1 &&
+            nd100_mem[05006] == want.tm_year + 1900 - 30) match = 1;
+    }
+    check(ok && match, "ND-100 113B: the host's date, 30 years back");
+    /* a pinned instant is SINTRAN III's date, given as it is, past 2000 too */
+    mon_clock_set_deterministic((time_t)1391212800LL);   /* 2014-02-01 00:00:00 UTC */
     mock_init_ctx(&ctx);
     ctx.arg_count = 1; ctx.arg_addresses[0] = 0x200; ctx.mon_number = 0113;
-    check(run_nd500(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x210) == 29 && mock_read_word(NULL, 0x214) == 2
-              && mock_read_word(NULL, 0x218) == 1988,
-          "ND-500 113B on 29 February 2028: 29 February 1988");
+    check(run_nd500(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x210) == 1 && mock_read_word(NULL, 0x214) == 2
+              && mock_read_word(NULL, 0x218) == 2014,
+          "ND-500 113B, pinned to 1 February 2014: the same, the full year");
     mon_clock_clear_deterministic();
 }
 
@@ -933,7 +929,7 @@ int main(void)
     test_1B();
     test_4B();
     test_11B_113B();
-    test_decade_shift();
+    test_113B_years_back();
     test_114B();
     test_43B();
     test_76B();

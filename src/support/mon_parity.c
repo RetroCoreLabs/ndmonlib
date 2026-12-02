@@ -140,6 +140,9 @@ static int read_all(const char *path, uint8_t **buf, size_t *n, char *why, size_
 
 static int write_all(const char *path, const uint8_t *buf, size_t n, char *why, size_t why_max)
 {
+    /* A conversion is no edit on the host (MON_XAT_HOST_WRITTEN_KEY), but an edit made before it
+     * and not yet counted stays one. */
+    const int unchanged = mon_xat_host_unchanged(path);
     FILE *f = fopen(path, "wb");
     if (!f) {
         snprintf(why, why_max, "cannot write %s", path);
@@ -152,7 +155,7 @@ static int write_all(const char *path, const uint8_t *buf, size_t n, char *why, 
         snprintf(why, why_max, "cannot write %s", path);
         return -1;
     }
-    return 0;
+    return unchanged ? mon_xat_host_kept(path, why, why_max) : 0;
 }
 
 int mon_parity_unflag_path(const char *path, char *why, size_t why_max)
