@@ -18,6 +18,7 @@
 #include <stdlib.h> /* strtoul */
 #include <string.h>
 #include <unistd.h>
+#include <ctype.h> /* toupper */
 
 /* A message as SINTRAN III printed it from 70B: an empty line first, then the text, each
  * line ended with CR LF (the lane-2 transcript of MC41 and MC42 shows the empty line). */
@@ -886,4 +887,251 @@ void mon_command_summary(void) {
         mon_log_always(MON_LOG_WARN, "  %5u  calls of more than %d different commands; each has "
                        "its own line above", mon_session()->commands_lost, MON_COMMAND_RECORDS);
     }
+}
+
+/* ------------------------------------------------------------------
+ * LIST-FILES, COPY-FILE, a program typed by name, and AMBIGUOUS COMMAND, as SINTRAN III
+ * VSX/500 L did them at the @ prompt (lane 2, logged in as LANE2; nd-lang
+ * docs/measurements/sintran-commands-2026-12-02.md, runs r2 and r3).
+ * ------------------------------------------------------------------ */
+
+static int ask(char* why, size_t why_max, const char* prompt) {
+    if (why && why_max) snprintf(why, why_max, "%s", prompt);
+    return MON_COMMAND_ASK;
+}
+
+/* The parameter text cut into fields at ',' (no field holds a comma); spaces at the ends
+ * of the whole text are dropped. Returns the number of fields, or -1 when a field has a
+ * space in it or there are more than max (forms not measured). */
+static int split_fields(const char* params, char fields[][96], int max) {
+    const char* p = params ? params : "";
+    const char* end;
+    int n = 0;
+    size_t k = 0;
+    while (*p == ' ') p++;
+    end = p + strlen(p);
+    while (end > p && (end[-1] == ' ' || end[-1] == '\r' || end[-1] == '\n')) end--;
+    if (p == end) return 0;
+    fields[0][0] = '\0';
+    for (; p < end; p++) {
+        if (*p == ',') {
+            fields[n][k] = '\0';
+            if (++n >= max) return -1;
+            k = 0;
+            fields[n][0] = '\0';
+            continue;
+        }
+        if (*p == ' ' || k + 1 >= sizeof fields[0]) return -1;
+        fields[n][k++] = *p;
+    }
+    fields[n][k] = '\0';
+    return n + 1;
+}
+
+/* A printed refusal of a named file: CR LF, "NAME" in quotes, CR LF, the text, CR LF (COPY-FILE
+ * NOSUCH:DATA, r2). */
+static void say_named(const char* name, uint32_t code) {
+    char text[MON_ERROR_TEXT_MAX];
+    put_text("\r\n\"");
+    put_text(name);
+    put_text("\"\r\n");
+    put_text(mon_error_text(code, text, sizeof text));
+    put_text("\r\n");
+}
+
+static int is_name_char(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-';
+}
+
+int mon_command_list_files(const char* params, char* why, size_t why_max) {
+    char f[4][96];
+    char user[64], name[64], type[16], given_user[64];
+    const char* p;
+    size_t k;
+    int n = split_fields(params, f, 4);
+    int r;
+    MonFileListEntry* list;
+    size_t count = 0, i;
+
+    if (n < 0) return not_measured(why, why_max, "LIST-FILES with more than three parameters or "
+                                   "a space in one");
+    /* LIST-FILES alone asked FILE NAME: then OUTPUT FILE: (r2); LIST-FILES , and LIST-FILES
+     * ABC, asked OUTPUT FILE: (r2). The front end asks and calls again with
+     * "<file name>,<output file>"; an empty answer to OUTPUT FILE: listed on the terminal as
+     * ,TERMINAL does, so it is passed as TERMINAL. */
+    if (n == 0) return ask(why, why_max, "FILE NAME: ");
+    if (n == 1 || (n == 2 && f[1][0] == '\0')) return ask(why, why_max, "OUTPUT FILE: ");
+    if (n == 3) {
+        /* LIST-FILES ,, printed an empty line and NO SUCH FILE NAME (r2); an output file
+         * with a parameter after it was not measured. */
+        if (f[1][0] == '\0' && f[2][0] == '\0' && f[0][0] == '\0') {
+            mon_print_error_text(MON_ERR_NO_SUCH_FILE_NAME);
+            return MON_COMMAND_DONE;
+        }
+        return not_measured(why, why_max, "LIST-FILES with a third parameter");
+    }
+    if (n != 2) return not_measured(why, why_max, "LIST-FILES with more than three parameters");
+    if (strcmp(f[1], "TERMINAL") != 0)
+        return not_measured(why, why_max, "LIST-FILES to an output file other than TERMINAL "
+                            "(only a name that is no file was measured: NO SUCH FILE NAME)");
+
+    /* The file name: [(USER)][NAME][:TYPE][;VERSION], each part may be empty. */
+    p = f[0];
+    if (*p == '"') {                     /* LIST-FILES "ABC",TERMINAL (r3) */
+        mon_print_error_text(MON_ERR_ILLEGAL_CHARACTER);
+        return MON_COMMAND_DONE;
+    }
+    given_user[0] = name[0] = type[0] = '\0';
+    if (*p == '(') {
+        p++;
+        for (k = 0; is_name_char(*p); p++) {
+            if (k + 1 >= sizeof given_user) return not_measured(why, why_max, "a user name this long");
+            given_user[k++] = *p;
+        }
+        given_user[k] = '\0';
+        if (*p != ')' || k == 0) return not_measured(why, why_max, "LIST-FILES with a user part "
+                                                    "other than (A-Z, 0-9, -)");
+        p++;
+    }
+    for (k = 0; is_name_char(*p); p++) {
+        if (k + 1 >= sizeof name) return not_measured(why, why_max, "a file name this long");
+        name[k++] = *p;
+    }
+    name[k] = '\0';
+    if (*p == ':') {
+        p++;
+        for (k = 0; is_name_char(*p); p++) {
+            if (k + 1 >= sizeof type) return not_measured(why, why_max, "a file type this long");
+            type[k++] = *p;
+        }
+        type[k] = '\0';
+    }
+    if (*p == ';') {                     /* ABC;1 listed as ABC did (r3) */
+        p++;
+        if (*p < '0' || *p > '9') return not_measured(why, why_max, "a version that is not a number");
+        while (*p >= '0' && *p <= '9') p++;
+        if (!(p[-1] == '1' && p[-2] == ';'))
+            return not_measured(why, why_max, "LIST-FILES with a version other than ;1");
+    }
+    if (*p) return not_measured(why, why_max, "LIST-FILES with a character other than A-Z, 0-9, "
+                                "-, :, ; and brackets in the file name");
+
+    if (given_user[0]) {
+        r = mon_file_user_resolve(given_user, user, sizeof user, why, why_max);
+        if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+        if (r) {                         /* (NOUSER)X and (NOUSER) (r3) */
+            mon_print_error_text((uint32_t)r);
+            return MON_COMMAND_DONE;
+        }
+    } else {
+        const char* me = mon_config_get_current_user();
+        if (!me || !me[0]) return not_measured(why, why_max, "no logged-in user is set");
+        for (k = 0; me[k] && k + 1 < sizeof user; k++) user[k] = (char)toupper((unsigned char)me[k]);
+        user[k] = '\0';
+    }
+
+    list = malloc(sizeof *list * 4096u);
+    if (!list) return not_measured(why, why_max, "no memory for the listing");
+    r = mon_file_list(user, name, type, list, 4096u, &count, why, why_max);
+    if (r) {
+        free(list);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    /* One line a file, CR LF after each, nothing before the first and nothing when no file
+     * fits (NOSUCH,TERMINAL and (RONNY),TERMINAL printed nothing; r3):
+     *     FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1
+     * the object index in decimal (FILE 10, FILE 82), the directory PACK-ONE (the one pack of
+     * lane 2, as 327B gives it) and version 1 (the host keeps one version). */
+    for (i = 0; i < count; i++) {
+        char line[256];
+        snprintf(line, sizeof line, "FILE %u : (PACK-ONE:%s)%s;1\r\n", list[i].object_index, user,
+                 list[i].name_type);
+        put_text(line);
+    }
+    free(list);
+    return MON_COMMAND_DONE;
+}
+
+int mon_command_copy_file(const char* params, char* why, size_t why_max) {
+    char f[4][96];
+    char dest[96];
+    int n = split_fields(params, f, 4);
+    int dest_new = 0, side = 0, r;
+    size_t len;
+
+    if (n < 0 || n > 2) return not_measured(why, why_max, "COPY-FILE with more than two "
+                                            "parameters or a space in one");
+    /* COPY-FILE alone asked DESTINATION FILE: then SOURCE FILE:; COPY-FILE "NEWA:DATA" asked
+     * SOURCE FILE: (r2). The front end asks and calls again with "<destination>,<source>". */
+    if (n == 0) return ask(why, why_max, "DESTINATION FILE: ");
+    if (n == 1 || f[1][0] == '\0') return ask(why, why_max, "SOURCE FILE: ");
+    if (f[0][0] == '\0') return not_measured(why, why_max, "COPY-FILE with an empty destination");
+    len = strlen(f[0]);
+    if (f[0][0] == '"') {
+        /* "NAME" in quotes: a new file (r2, r3) */
+        if (len < 3 || f[0][len - 1] != '"')
+            return not_measured(why, why_max, "COPY-FILE with an unclosed quote");
+        memcpy(dest, f[0] + 1, len - 2);
+        dest[len - 2] = '\0';
+        dest_new = 1;
+    } else {
+        snprintf(dest, sizeof dest, "%s", f[0]);
+    }
+    if (strchr(dest, '"') || strchr(f[1], '"'))
+        return not_measured(why, why_max, "COPY-FILE with a quote in the source or inside the "
+                            "destination");
+    r = mon_file_copy(dest, dest_new, f[1], &side, why, why_max);
+    if (r == 0) return MON_COMMAND_DONE; /* nothing printed (r2, r3) */
+    if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+    /* The refusals measured, each printed with the name as typed (r2, r3) */
+    if ((side == 1 && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_FILE_ALREADY_EXISTS ||
+                       r == MON_ERR_NOT_DIRECTORY_ACCESS || r == MON_ERR_NO_SUCH_USER_MAIN)) ||
+        (side == 2 && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_NOT_READ_ACCESS ||
+                       r == MON_ERR_NO_SUCH_USER_MAIN))) {
+        say_named(side == 1 ? dest : f[1], (uint32_t)r);
+        return MON_COMMAND_DONE;
+    }
+    if (why && why_max) snprintf(why, why_max, "COPY-FILE answer %d for the %s has no measured "
+                                 "text", r, side == 1 ? "destination" : "source");
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
+int mon_command_program(const char* line, char* path, size_t path_max, const char** args,
+                        char* why, size_t why_max) {
+    const char* p = line ? line : "";
+    const char* start;
+    char name[80];
+    size_t n;
+    int r;
+    while (*p == ' ') p++;
+    start = p;
+    while (*p && *p != ' ' && *p != ',') p++;
+    n = (size_t)(p - start);
+    if (n == 0) return not_measured(why, why_max, "an empty program name");
+    if (n >= sizeof name) return not_measured(why, why_max, "a program name this long");
+    memcpy(name, start, n);
+    name[n] = '\0';
+    if (args) *args = p;
+    r = mon_file_find_program(name, path, path_max, why, why_max);
+    if (r == 0) return MON_COMMAND_START_PROGRAM;
+    if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+    if (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_AMBIGUOUS_FILE_NAME) {
+        /* "ONLY" / NO SUCH FILE NAME and "MY" / AMBIGUOUS FILE NAME, CR LF after each and an
+         * empty line after, nothing before (r2, r3; RECOVER ONLY the same) */
+        char text[MON_ERROR_TEXT_MAX];
+        put_text("\"");
+        put_text(name);
+        put_text("\"\r\n");
+        put_text(mon_error_text((uint32_t)r, text, sizeof text));
+        put_text("\r\n\r\n");
+        return MON_COMMAND_DONE;
+    }
+    if (why && why_max) snprintf(why, why_max, "a program name with answer %d (no measured text)", r);
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
+void mon_command_prompt_ambiguous(void) {
+    /* L and LI at the prompt: CR LF, AMBIGUOUS COMMAND, CR LF, an empty line, then @ (r2, r3).
+     * From an ND-100 program's 70B the empty line after was not there (say()). */
+    put_text("\r\nAMBIGUOUS COMMAND\r\n\r\n");
 }

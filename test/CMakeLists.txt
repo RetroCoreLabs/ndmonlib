@@ -41,6 +41,13 @@ target_link_libraries(test_command PRIVATE mon)
 target_compile_definitions(test_command PRIVATE NDMON_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME command COMMAND test_command)
 
+# LIST-FILES, COPY-FILE, a program typed by name: what SINTRAN III printed at the @ prompt
+add_executable(test_command_files
+    unit/test_command_files.c
+)
+target_link_libraries(test_command_files PRIVATE mon)
+add_test(NAME command_files COMMAND test_command_files)
+
 # The VTM reader and SET-/GET-TERMINAL-TYPE (src/support/mon_terminal_types.c) and 16B giving
 # the type set. The real VTM file is read from NDMON_TEST_VTM; without it the test is Skipped.
 add_executable(test_terminal_types

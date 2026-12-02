@@ -825,6 +825,35 @@ code changed: the test now expects `m50n-a` 015B and `M50N-X` 001B `A` 015B. Not
 STRNG ctrl-A branch at 041447B..041453B (SOUTB with 136B) is not taken on lane 2 (no `^` was
 printed); why was not followed.
 
+## M46 - LIST-FILES, COPY-FILE and program names at the prompt: what is not measured (open)
+
+Built 2026-12-02 from what SINTRAN III VSX/500 L printed at the @ prompt on lane 2, logged in
+as LANE2 (nd-lang `docs/measurements/sintran-commands-2026-12-02.md`): `mon_command_list_files`,
+`mon_command_copy_file`, `mon_command_program`, `mon_command_prompt_ambiguous`
+(`src/support/mon_command.c`, the file work in `mon_file_table.c`). These cases were not
+measured and stop by name (MON_COMMAND_NOT_SUPPORTED with the reason), never a guessed answer:
+
+- LIST-FILES to an output file other than TERMINAL (only a name that is no file was seen: NO
+  SUCH FILE NAME), a third parameter other than in `,,`, lower case, other characters, a version
+  other than ;1, a shortened user name that fits several users.
+- LIST-FILES leaves out another user's files the logged-in user may not read. This is an
+  inference from one case: (RONNY),TERMINAL printed nothing as LANE2, and COPY-FILE of
+  (RONNY)TEST:SYMB gave NOT READ ACCESS. A user with friend access was not tried.
+- COPY-FILE with both names refused (which one SINTRAN III names), onto another user's file that
+  is there, a file onto itself, an open file, a quote in the source, a new file with a version;
+  a source or destination named without a user that is not in the own user but is in SYSTEM.
+  A file written over keeps its page count in the side file; the pages SINTRAN III gives an
+  indexed file as it grows are not modelled.
+- A program name: a :BPUN found without its type (ZZ with ZZ:PROG ran the :PROG; a :BPUN alone
+  was not tried), a name that fits a :PROG of the own user and one of SYSTEM, a shortened name
+  that fits several files of SYSTEM or of a named user, a named user that is not there, a version.
+- Not built at all: WHO-IS-ON (measured: an empty line, then one line a logged-in terminal,
+  `===>` before the own one, the terminal number right-aligned in 11 columns, two spaces, the
+  user: `===>      1  LANE2`, `        670  SYSTEM`; MonSystem holds only the console session, so
+  there is no list of the other terminals to print, and the radix of the terminal number was not
+  seen below 8), ENTER (ENTER and ENTER LANE2 printed only an empty line; what they do was not
+  found), LOGOUT (the shells have their own).
+
 ## M45 - 323B SegmentOverlay from an ND-100 program: only SegmentNo 0 is built (open)
 
 What SINTRAN III does (SPLRE 071066B, NDInsight `SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL`; measured

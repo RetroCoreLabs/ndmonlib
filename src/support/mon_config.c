@@ -425,3 +425,27 @@ void mon_config_reset(void) {
     mon_system()->auto_scratch_64 = DEFAULT_AUTO_SCRATCH_64;
     memset(&mon_program()->domain, 0, sizeof mon_program()->domain);
 }
+
+int mon_config_get_user_at(size_t index, char* name, size_t size) {
+    cJSON* root;
+    const cJSON* users;
+    const cJSON* entry;
+    size_t k = 0;
+    int result = 0;
+    if (!name || size == 0) return 0;
+    root = load_user_file();
+    users = cJSON_GetObjectItemCaseSensitive(root, "users");
+    if (!cJSON_IsArray(users)) goto done;
+    cJSON_ArrayForEach(entry, users) {
+        const cJSON* n = cJSON_GetObjectItemCaseSensitive(entry, "name");
+        if (!cJSON_IsString(n)) continue;
+        if (k++ != index) continue;
+        if (strlen(n->valuestring) >= size) goto done;
+        strcpy(name, n->valuestring);
+        result = 1;
+        goto done;
+    }
+done:
+    cJSON_Delete(root);
+    return result;
+}

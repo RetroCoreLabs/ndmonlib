@@ -214,6 +214,39 @@ int mon_file_delete(const char* spec, char* why, size_t why_max);
 int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, char* why,
                         size_t why_max);
 
+/* LIST-FILES, COPY-FILE and a program typed by name at the @ prompt, as SINTRAN III VSX/500 L
+ * did them on lane 2 (nd-lang docs/measurements/sintran-commands-2026-12-02.md). Each returns
+ * 0; a SINTRAN error number (decimal, as MON_ERR_*); or MON_FILE_DELETE_STOP with why set for
+ * a case not measured (the caller stops by name). */
+
+/* A user name as LIST-FILES (USER) takes it: the user whose name it is, else the one user it is
+ * the start of ((UTIL) is UTILITY). 0 and the name in capitals; 047B when it fits no user;
+ * MON_FILE_DELETE_STOP when it fits several. */
+int mon_file_user_resolve(const char* given, char* user, size_t size, char* why, size_t why_max);
+
+/* One file of a listing: "NAME:TYPE" and its object index (mon_config_get_object_index). */
+typedef struct {
+    char     name_type[100];
+    unsigned object_index;
+} MonFileListEntry;
+
+/* The files of user (in capitals, a user in USERS.JSON) whose name and type start with name
+ * and type (empty: any), in the order of their object index. A file of another user that the
+ * logged-in user may not read is left out (an inference from one case, BUGS.md M45). */
+int mon_file_list(const char* user, const char* name, const char* type, MonFileListEntry* out,
+                  size_t max, size_t* count, char* why, size_t why_max);
+
+/* COPY-FILE <destination>,<source>: dest_new is 1 when the destination was given in quotes (a
+ * new file). On a refusal *bad_side is 1 (the destination) or 2 (the source), the name SINTRAN
+ * III prints with the text. */
+int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side, char* why,
+                  size_t why_max);
+
+/* The file a program name typed at the @ prompt (or after RECOVER) names: path of the file to
+ * load. 056B NO SUCH FILE NAME, 057B AMBIGUOUS FILE NAME, 021B for a bad character. */
+int mon_file_find_program(const char* spec, char* path, size_t path_max, char* why,
+                          size_t why_max);
+
 int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
                      unsigned* object_index, char* why, size_t why_max);
 

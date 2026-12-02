@@ -26,6 +26,7 @@ enum {
     MON_COMMAND_AMBIGUOUS = -3,     /* the shortened name fits more than one command; nothing
                                      * was done and nothing printed                           */
     MON_COMMAND_START_PROGRAM = 1,  /* 317B: a program is started in the caller's place       */
+    MON_COMMAND_ASK = 2,            /* SINTRAN III asks for a parameter: why holds the prompt  */
 };
 
 /* A list of commands, in order. nd500 = 0: every SINTRAN III command as HELP,,, listed them
@@ -94,6 +95,52 @@ int mon_command_delete_file(const char* params, char* why, size_t why_max);
  * docs/measurements/moncall-317b-terminal-mode-2026-12-01.md). Any other answer, text after the
  * third, or no answers at all: MON_COMMAND_NOT_SUPPORTED with why set. */
 int mon_command_terminal_mode(const char* params, char* why, size_t why_max);
+
+/* The commands below were measured at the @ prompt of SINTRAN III VSX/500 L on lane 2, logged in
+ * as LANE2 (nd-lang docs/measurements/sintran-commands-2026-12-02.md). Text goes to the installed
+ * console with the line ends SINTRAN III gave. A parameter SINTRAN III asks for gives
+ * MON_COMMAND_ASK with why set to its prompt text, exactly as printed ("FILE NAME: "); the front
+ * end prints it, reads the answer and calls again with the parameters filled in. A form not
+ * measured gives MON_COMMAND_NOT_SUPPORTED with why set and nothing done; the front end says so
+ * by name. */
+
+/* LIST-FILES <file name>,<output file>. params is the text after the command name.
+ *   ""            ask "FILE NAME: "; then "NAME" (no comma) or "NAME," asks "OUTPUT FILE: ".
+ *                 Call again with "NAME,TERMINAL" for an empty answer to OUTPUT FILE: (it
+ *                 listed on the terminal, as ,TERMINAL does).
+ *   NAME,TERMINAL one line a file that fits, CR LF after each, nothing when none fits:
+ *                     FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1
+ *                 FILE <object index in decimal>, in that order. NAME is [(USER)][NAME][:TYPE]
+ *                 [;1], each part the start of the file's part (empty: any); (USER) may be the
+ *                 start of one user name. Another user's files the logged-in user may not read
+ *                 are left out (inference, BUGS.md M45).
+ *   (NOUSER)...   empty line, NO SUCH USER NAME IN MAIN DIRECTORY.
+ *   "NAME",...    empty line, ILLEGAL CHARACTER IN PARAMETER.
+ *   ,,            empty line, NO SUCH FILE NAME.
+ * Not measured: an output file other than TERMINAL, lower case, other characters. */
+int mon_command_list_files(const char* params, char* why, size_t why_max);
+
+/* COPY-FILE <destination>,<source>. "" asks "DESTINATION FILE: ", one parameter asks
+ * "SOURCE FILE: ". "NAME" in quotes makes a new file (of the logged-in user); a name without
+ * quotes must be a file there, written over. No type is :SYMB on both sides. Done: nothing
+ * printed. Refused: an empty line, the name as typed in quotes, the text:
+ *   destination: NO SUCH FILE NAME (no quotes, not there), FILE ALREADY EXISTS (quotes, there),
+ *                NOT DIRECTORY ACCESS (another user), NO SUCH USER NAME IN MAIN DIRECTORY;
+ *   source:      NO SUCH FILE NAME, NOT READ ACCESS, NO SUCH USER NAME IN MAIN DIRECTORY. */
+int mon_command_copy_file(const char* params, char* why, size_t why_max);
+
+/* A line typed at the @ prompt whose first word is no command, or the text after RECOVER (which
+ * answered the same): the first word is a program name. MON_COMMAND_START_PROGRAM: path is the
+ * file to load and *args the rest of the line. Found: the own user, then SYSTEM; with no type
+ * :PROG only (also SYSTEM's :PROG before the own :BPUN; :DOM is not looked at); with a type,
+ * that type. MON_COMMAND_DONE: refused and printed, "NAME" in quotes, then NO SUCH FILE NAME or
+ * AMBIGUOUS FILE NAME, CR LF after each and an empty line after. */
+int mon_command_program(const char* line, char* path, size_t path_max, const char** args,
+                        char* why, size_t why_max);
+
+/* A first word at the @ prompt that fits more than one command: CR LF, AMBIGUOUS COMMAND, CR LF,
+ * an empty line (L and LI on lane 2). */
+void mon_command_prompt_ambiguous(void);
 
 /* The command a 70B line names, looked up in the ND-500 list as mon_command_run does (the
  * name is the first word, up to a space or a comma). Returns 0, MON_COMMAND_NO_SUCH or

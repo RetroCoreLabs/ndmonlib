@@ -183,6 +183,14 @@ int mon_config_change_pages_used(const char* user, int32_t pages);
 int mon_config_get_user_name(unsigned dir_index, unsigned user_index, char* name, size_t size);
 
 /**
+ * The name of the user at index (from 0) of the USERS.JSON "users" list, entries without a
+ * text name skipped, as the file spells it. For LIST-FILES (USER) with a shortened user name,
+ * which looks at every user. Returns 1, or 0 past the end, when USERS.JSON is not there or not
+ * valid JSON, or the name does not fit size.
+ */
+int mon_config_get_user_at(size_t index, char* name, size_t size);
+
+/**
  * A number that goes up by one each time the front end sets a running domain
  * (mon_config_set_domain with a known domain). A handler that must tell the first call
  * of a program from a later one keeps the number it saw last (214B GetUserName).

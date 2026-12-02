@@ -3239,3 +3239,359 @@ int mon_file_write_block(OpenFileEntry* entry, uint32_t block, const uint8_t* bu
     mon_file_note_write(entry);
     return 0;
 }
+
+/* ------------------------------------------------------------------
+ * LIST-FILES, COPY-FILE and the program a name typed at the @ prompt names, as SINTRAN III
+ * VSX/500 L did them at the prompt on lane 2 (nd-lang docs/measurements/
+ * sintran-commands-2026-12-02.md, runs r2 and r3; logged in as LANE2).
+ * ------------------------------------------------------------------ */
+
+/* The current user in capitals, checked against USERS.JSON. 0, or MON_FILE_DELETE_STOP. */
+static int current_user_upper(char* me_upper, char* why, size_t why_max) {
+    const char* me = mon_config_get_current_user();
+    size_t k;
+    char text[160];
+    if (!me || !me[0]) return delete_stop(why, why_max, "no logged-in user is set");
+    for (k = 0; me[k] && k < SINTRAN_MAX_USER; k++) me_upper[k] = (char)toupper((unsigned char)me[k]);
+    me_upper[k] = '\0';
+    if (!mon_config_get_user_index(me_upper, NULL, NULL)) {
+        snprintf(text, sizeof text, "the logged-in user %s is not in the user list of the "
+                 "SINTRAN root", me_upper);
+        return delete_stop(why, why_max, text);
+    }
+    return 0;
+}
+
+int mon_file_user_resolve(const char* given, char* user, size_t size, char* why, size_t why_max) {
+    char name[64], up[64], found[64];
+    size_t i, k, fits = 0;
+    if (!given || !given[0] || strlen(given) >= sizeof up) return MON_ERR_NO_SUCH_USER_MAIN;
+    for (k = 0; given[k]; k++) up[k] = (char)toupper((unsigned char)given[k]);
+    up[k] = '\0';
+    found[0] = '\0';
+    for (i = 0; mon_config_get_user_at(i, name, sizeof name); i++) {
+        int r;
+        for (k = 0; name[k]; k++) name[k] = (char)toupper((unsigned char)name[k]);
+        r = sintran_comps(up, name);
+        if (r == SINTRAN_EXACT_MATCH) { snprintf(found, sizeof found, "%s", name); fits = 1; break; }
+        if (r == SINTRAN_PREFIX_MATCH) { if (fits++ == 0) snprintf(found, sizeof found, "%s", name); }
+    }
+    if (i == 0 && !mon_config_get_user_at(0, name, sizeof name))
+        return delete_stop(why, why_max, "the SINTRAN root has no readable " MON_CONFIG_USER_FILE);
+    if (fits == 0) return MON_ERR_NO_SUCH_USER_MAIN; /* (NOUSER) and (NOUSER)X, r3 */
+    if (fits > 1) return delete_stop(why, why_max, "a shortened user name that fits more than "
+                                     "one user (not measured)");
+    if (strlen(found) >= size) return delete_stop(why, why_max, "a user name this long");
+    strcpy(user, found); /* (UTIL) listed UTILITY's files, r3 */
+    return 0;
+}
+
+static int list_entry_order(const void* a, const void* b) {
+    const MonFileListEntry* x = a;
+    const MonFileListEntry* y = b;
+    return (x->object_index > y->object_index) - (x->object_index < y->object_index);
+}
+
+int mon_file_list(const char* user, const char* name, const char* type, MonFileListEntry* out,
+                  size_t max, size_t* count, char* why, size_t why_max) {
+    char me_upper[SINTRAN_MAX_USER + 1];
+    char probe[128], host[512], dir[512], path[1024], text[200];
+    const char* sep;
+    DIR* d;
+    struct dirent* de;
+    size_t n = 0;
+    int r = current_user_upper(me_upper, why, why_max);
+    if (r) return r;
+    *count = 0;
+    snprintf(probe, sizeof probe, "(%s)X", user);
+    if (mon_translate_path(probe, "X", host, sizeof host) != 0)
+        return delete_stop(why, why_max, "the user folder does not fit a host path");
+    sep = host_last_separator(host);
+    if (!sep || (size_t)(sep - host) >= sizeof dir) return delete_stop(why, why_max, "the user folder does not fit a host path");
+    memcpy(dir, host, (size_t)(sep - host));
+    dir[sep - host] = '\0';
+    d = opendir(dir);
+    if (!d) return 0; /* a user with no folder has no files */
+    while ((de = readdir(d)) != NULL) {
+        char hname[64], htype[32], name_type[100];
+        const char* dot;
+        unsigned di, ui, oi;
+        size_t k, nlen;
+        if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name)) continue;
+        dot = strrchr(de->d_name, '.');
+        if (!dot) continue; /* a host file with no type is no SINTRAN file */
+        nlen = (size_t)(dot - de->d_name);
+        if (nlen == 0 || nlen >= sizeof hname || strlen(dot + 1) >= sizeof htype) continue;
+        for (k = 0; k < nlen; k++) hname[k] = (char)toupper((unsigned char)de->d_name[k]);
+        hname[nlen] = '\0';
+        for (k = 0; dot[1 + k]; k++) htype[k] = (char)toupper((unsigned char)dot[1 + k]);
+        htype[k] = '\0';
+        /* Each part of the pattern is the start of the same part of the name, an empty part
+         * fits all: ABC listed ABCDEF:DATA and ABCXYZ:SYMB, :DA the DATA files, F
+         * FMAC-1408D:BPUN and F1 to F4, HELLO:C both HELLO:C and HELLO:CAT (r3). */
+        if (sintran_comps(name, hname) == SINTRAN_NO_MATCH) continue;
+        if (sintran_comps(type, htype) == SINTRAN_NO_MATCH) continue;
+        snprintf(path, sizeof path, "%s/%s", dir, de->d_name);
+        if (strcmp(user, me_upper) != 0) {
+            unsigned tier;
+            char rwhy[200];
+            /* (RONNY) listed nothing as LANE2, while (RONNY)TEST:SYMB is there and COPY-FILE
+             * of it gave NOT READ ACCESS; SYSTEM's and UTILITY's files, which LANE2 may read,
+             * were listed (r3). That a file is left out because the user may not read it is an
+             * inference from that one case. */
+            if (mon_rights_for_user(path, me_upper, &tier, rwhy, sizeof rwhy) != 0) {
+                closedir(d);
+                return delete_stop(why, why_max, rwhy);
+            }
+            if (!(tier & MON_RIGHT_R)) continue;
+        }
+        snprintf(name_type, sizeof name_type, "%s:%s", hname, htype);
+        if (!mon_config_get_object_index(user, name_type, &di, &ui, &oi)) {
+            closedir(d);
+            snprintf(text, sizeof text, "no object index for (%s)%s in " MON_CONFIG_USER_FILE,
+                     user, name_type);
+            return delete_stop(why, why_max, text);
+        }
+        if (n >= max) {
+            closedir(d);
+            return delete_stop(why, why_max, "more files than the listing holds");
+        }
+        snprintf(out[n].name_type, sizeof out[n].name_type, "%s", name_type);
+        out[n].object_index = oi;
+        n++;
+    }
+    closedir(d);
+    /* In the order of the object index: FILE 0, 1, 2 ... as the files were put on the pack,
+     * SYSTEM's HELLO files as FILE 28, 55, 56, 62, 82 (ndtool's octal slots 34, 67, 70, 76,
+     * 122; r3). */
+    qsort(out, n, sizeof out[0], list_entry_order);
+    *count = n;
+    return 0;
+}
+
+/* The bytes of one host file into another, which is made empty first. 0, or -1 with why. */
+static int copy_host_bytes(const char* from, const char* to, char* why, size_t why_max) {
+    FILE* in = fopen(from, "rb");
+    FILE* outf;
+    char buf[8192];
+    size_t k;
+    int bad = 0;
+    if (!in) return delete_stop(why, why_max, "the host could not open the source file");
+    outf = fopen(to, "wb");
+    if (!outf) {
+        fclose(in);
+        return delete_stop(why, why_max, "the host could not open the destination file");
+    }
+    while ((k = fread(buf, 1, sizeof buf, in)) > 0) {
+        if (fwrite(buf, 1, k, outf) != k) { bad = 1; break; }
+    }
+    if (ferror(in)) bad = 1;
+    fclose(in);
+    if (fclose(outf) != 0) bad = 1;
+    if (bad) return delete_stop(why, why_max, "the host could not copy the file's bytes");
+    return 0;
+}
+
+/* The destination of COPY-FILE. dest_new: "NAME" in quotes, a file made new. Fills path. */
+static int copy_destination(const char* spec, int dest_new, const char* me_upper, char* path,
+                            size_t path_max, char* why, size_t why_max) {
+    SintranFileName fn;
+    char me2[SINTRAN_MAX_USER + 1];
+    char sintran[64];
+    int r;
+    if (!dest_new) {
+        /* No quotes: the file must be there; no type is :SYMB (NEW1,ABCXYZ gave "NEW1" NO
+         * SUCH FILE NAME with NEW1:DATA there; NEW,ONLY:DATA wrote NEW7:SYMB, the one :SYMB
+         * of the NEW files; NEW1:DATA,ABCXYZ wrote over NEW1:DATA; r3). */
+        r = find_existing(spec, 0, "SYMB", &fn, me2, path, path_max, why, why_max);
+        if (r) return r;
+        if (fn.user[0] && strcmp(fn.user, me_upper) != 0)
+            return delete_stop(why, why_max, "COPY-FILE to another user's file that is there "
+                               "(not measured)");
+        return 0;
+    }
+    r = mon_check_sintran_name(spec, &fn, why, why_max);
+    if (r == MON_NAME_NOT_MEASURED) return MON_FILE_DELETE_STOP;
+    if (r) return r;
+    if (fn.user[0] && !mon_config_get_user_index(fn.user, NULL, NULL))
+        return MON_ERR_NO_SUCH_USER_MAIN;               /* "(NOUSER)X:DATA", r3 */
+    if (fn.user[0] && strcmp(fn.user, me_upper) != 0)
+        return MON_ERR_NOT_DIRECTORY_ACCESS;            /* "(SYSTEM)NEW5:DATA", r2 */
+    if (fn.version > 1u) return delete_stop(why, why_max, "COPY-FILE to a new file with a "
+                                            "version (not measured)");
+    if (!fn.type[0]) snprintf(fn.type, sizeof fn.type, "SYMB"); /* "NEW7" made NEW7:SYMB, r3 */
+    snprintf(sintran, sizeof sintran, "(%s)%s", me_upper, fn.name);
+    if (mon_translate_path(sintran, fn.type, path, path_max) != 0)
+        return delete_stop(why, why_max, "the file name does not fit a host path");
+    /* "NEW1:DATA" and "NEW5:DATA" a second time: FILE ALREADY EXISTS (r3). A name that is
+     * only the start of a file there was not measured. */
+    if (access(path, F_OK) == 0) return MON_ERR_FILE_ALREADY_EXISTS;
+    return 0;
+}
+
+/* The source of COPY-FILE: the file must be there, no type is :SYMB (ONLY gave "ONLY" NO SUCH
+ * FILE NAME with ONLY:DATA there; AB and ABC copied ABCXYZ:SYMB; r2, r3); another user's file
+ * needs read access ((RONNY)TEST:SYMB: NOT READ ACCESS; (SYSTEM)HELLO:C copied; r2). */
+static int copy_source(const char* spec, const char* me_upper, char* path, size_t path_max,
+                       char* why, size_t why_max) {
+    SintranFileName fn;
+    char me2[SINTRAN_MAX_USER + 1];
+    int r = find_existing(spec, 0, "SYMB", &fn, me2, path, path_max, why, why_max);
+    if (r) return r;
+    if (fn.user[0] && strcmp(fn.user, me_upper) != 0) {
+        unsigned tier;
+        char rwhy[200];
+        if (mon_rights_for_user(path, me_upper, &tier, rwhy, sizeof rwhy) != 0)
+            return delete_stop(why, why_max, rwhy);
+        if (!(tier & MON_RIGHT_R)) return MON_ERR_NOT_READ_ACCESS;
+    }
+    return 0;
+}
+
+int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side, char* why,
+                  size_t why_max) {
+    char me_upper[SINTRAN_MAX_USER + 1];
+    char dpath[512], spath[512], text[200];
+    int rd, rs, sflag, dflag;
+    int r = current_user_upper(me_upper, why, why_max);
+    *bad_side = 0;
+    if (r) return r;
+    rd = copy_destination(dest, dest_new, me_upper, dpath, sizeof dpath, why, why_max);
+    if (rd == MON_FILE_DELETE_STOP) return rd;
+    rs = copy_source(src, me_upper, spath, sizeof spath, why, why_max);
+    if (rs == MON_FILE_DELETE_STOP) return rs;
+    /* Each refusal measured had one bad name; which is printed when both are bad was not. */
+    if (rd && rs) return delete_stop(why, why_max, "COPY-FILE with both names refused (which "
+                                     "SINTRAN III names was not measured)");
+    if (rd) { *bad_side = 1; return rd; }
+    if (rs) { *bad_side = 2; return rs; }
+    if (strcmp(dpath, spath) == 0)
+        return delete_stop(why, why_max, "COPY-FILE of a file onto itself (not measured)");
+    if (file_is_open(dpath) || file_is_open(spath))
+        return delete_stop(why, why_max, "COPY-FILE of an open file (not measured)");
+    sflag = mon_xat_get_bool(spath, MON_XAT_PARITY_KEY, text, sizeof text);
+    if (sflag < 0) return delete_stop(why, why_max, text);
+    if (dest_new) {
+        /* made as CREATE-FILE makes a new file: its access word and creator */
+        r = mon_file_create_empty(dpath, false, text, sizeof text);
+        if (r == MON_FILE_CREATE_EXISTS) { *bad_side = 1; return MON_ERR_FILE_ALREADY_EXISTS; }
+        if (r) return delete_stop(why, why_max, text);
+        dflag = 0;
+    } else {
+        dflag = mon_xat_get_bool(dpath, MON_XAT_PARITY_KEY, text, sizeof text);
+        if (dflag < 0) return delete_stop(why, why_max, text);
+        if (dflag != sflag)
+            return delete_stop(why, why_max, "COPY-FILE between a file kept with parity and one "
+                               "kept without (ndfs.parity differs; the host copy would change "
+                               "the SINTRAN bytes)");
+    }
+    /* The bytes as they are (the host keeps a flagged file 7-bit on both sides) */
+    r = copy_host_bytes(spath, dpath, why, why_max);
+    if (r) return r;
+    if (dest_new && sflag &&
+        mon_xat_set_bool(dpath, MON_XAT_PARITY_KEY, 1, text, sizeof text) != 0)
+        return delete_stop(why, why_max, text);
+    mon_log(MON_LOG_DEBUG, "COPY-FILE: '%s' <- '%s' (%s <- %s)", dest, src, dpath, spath);
+    return 0;
+}
+
+/* One user and type for the program finder: 1 found (path), 2 more than one fits, 0 none. */
+static int program_fit(const char* user, const char* name, const char* type, char* path,
+                       size_t path_max) {
+    char sintran[64], host[512], resolved[512];
+    int r;
+    snprintf(sintran, sizeof sintran, "(%s)%s", user, name);
+    if (mon_translate_path(sintran, type, host, sizeof host) != 0) return 0;
+    if (access(host, F_OK) == 0) {
+        snprintf(path, path_max, "%s", host);
+        return 1;
+    }
+    r = sintran_resolve_abbrev(host, resolved, sizeof resolved);
+    if (r == -47) return 2;
+    if (r != 0) return 0;
+    snprintf(path, path_max, "%s", resolved);
+    return 1;
+}
+
+int mon_file_find_program(const char* spec, char* path, size_t path_max, char* why,
+                          size_t why_max) {
+    SintranFileName fn;
+    char me_upper[SINTRAN_MAX_USER + 1];
+    const char* users[2];
+    size_t nusers = 0, u;
+    int r = current_user_upper(me_upper, why, why_max);
+    if (r) return r;
+    r = mon_check_sintran_name(spec, &fn, why, why_max);
+    if (r == MON_NAME_NOT_MEASURED) return MON_FILE_DELETE_STOP;
+    if (r) return r;
+    if (fn.version) return delete_stop(why, why_max, "a program name with a version (not measured)");
+    if (fn.user[0]) {
+        /* (LANE2)MYPROG and (SYSTEM)FMAC-1408D ran, (RONNY)TEST (only TEST:SYMB) gave NO SUCH
+         * FILE NAME (r2, r3): the named user only. */
+        if (!mon_config_get_user_index(fn.user, NULL, NULL))
+            return delete_stop(why, why_max, "a program name with a user that is not there "
+                               "(not measured)");
+        users[nusers++] = fn.user;
+    } else {
+        /* The own user, then SYSTEM: MYPR ran the own MYPROG:PROG, FMAC and FMAC-1408D ran
+         * SYSTEM's FMAC-1408D:PROG (r1, r3). */
+        users[nusers++] = me_upper;
+        if (strcmp(me_upper, "SYSTEM") != 0) users[nusers++] = "SYSTEM";
+    }
+    if (fn.type[0]) {
+        /* A type given: that type, of any kind ((SYSTEM)HELLO:C was loaded and gave WRONG
+         * FORMAT IN FILE; MYPROG:PROG and FMAC-1408D:PROG ran; ZZ:BPUN was loaded; r2, r3) */
+        int hit = -1, res[2] = {0, 0};
+        char p[2][512];
+        for (u = 0; u < nusers; u++) {
+            res[u] = program_fit(users[u], fn.name, fn.type, p[u], sizeof p[u]);
+            if (res[u] && hit < 0) hit = (int)u;
+        }
+        if (hit < 0) return MON_ERR_NO_SUCH_FILE_NAME;
+        if (nusers == 2 && res[0] && res[1])
+            return delete_stop(why, why_max, "the name fits a file of the own user and of SYSTEM "
+                               "(which SINTRAN III takes was not measured)");
+        if (res[hit] == 2) {
+            if (hit != 0 || fn.user[0])
+                return delete_stop(why, why_max, "a shortened program name that fits more than "
+                                   "one file of SYSTEM or of a named user (not measured)");
+            return MON_ERR_AMBIGUOUS_FILE_NAME;
+        }
+        snprintf(path, path_max, "%s", p[hit]);
+        return 0;
+    }
+    {
+        /* No type: :PROG first, also SYSTEM's :PROG before the own :BPUN (FMAC-1408D ran
+         * SYSTEM's FMAC-1408D:PROG though LANE2 had FMAC-1408D:BPUN; ZZ ran ZZ:PROG, not
+         * ZZ:BPUN; r3). MY, with MYPROG:PROG and MYPRO2:PROG, gave AMBIGUOUS FILE NAME (r3).
+         * :DOM and other types are not looked at: HELLO and PHELLO (SYSTEM's :DOM, :C ...)
+         * and ONLY (ONLY:DATA) gave NO SUCH FILE NAME (r2). */
+        int res[2] = {0, 0};
+        char p[2][512];
+        int hit = -1;
+        for (u = 0; u < nusers; u++) {
+            res[u] = program_fit(users[u], fn.name, "PROG", p[u], sizeof p[u]);
+            if (res[u] && hit < 0) hit = (int)u;
+        }
+        if (hit >= 0) {
+            if (nusers == 2 && res[0] && res[1])
+                return delete_stop(why, why_max, "the name fits a :PROG of the own user and of "
+                                   "SYSTEM (which SINTRAN III takes was not measured)");
+            if (res[hit] == 2) {
+                if (hit != 0 || fn.user[0])
+                    return delete_stop(why, why_max, "a shortened program name that fits more "
+                                       "than one :PROG of SYSTEM or of a named user (not measured)");
+                return MON_ERR_AMBIGUOUS_FILE_NAME;
+            }
+            snprintf(path, path_max, "%s", p[hit]);
+            return 0;
+        }
+        for (u = 0; u < nusers; u++) {
+            char q[512];
+            if (program_fit(users[u], fn.name, "BPUN", q, sizeof q))
+                return delete_stop(why, why_max, "the name fits no :PROG but a :BPUN (a :BPUN "
+                                   "found without its type was not measured)");
+        }
+        return MON_ERR_NO_SUCH_FILE_NAME;
+    }
+}

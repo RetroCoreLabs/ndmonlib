@@ -1,0 +1,344 @@
+/*
+ * test_command_files.c - LIST-FILES, COPY-FILE, a program typed by name and AMBIGUOUS COMMAND
+ * (include/ndmon/mon_command.h) against what SINTRAN III VSX/500 L printed at the @ prompt on
+ * lane 2, logged in as LANE2 (nd-lang docs/measurements/sintran-commands-2026-12-02.md, runs r2
+ * and r3). The SINTRAN root is laid out like the lane-2 pack of run r3: the same users and the
+ * same files, put in the same order so the object indexes are the same.
+ */
+
+#define _XOPEN_SOURCE 700
+#include "ndmon/mon.h"
+#include "ndmon/mon_command.h"
+#include "ndmon/mon_config.h"
+#include "ndmon/mon_file_table.h"
+#include "ndmon/mon_xat.h"
+#include "ndmon/mon_file_rights.h"
+
+#include <ftw.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int failures = 0;
+static char root[256];
+
+static void check(int ok, const char* what) {
+    printf("%s %s\n", ok ? "ok  " : "FAIL", what);
+    if (!ok) failures++;
+}
+
+static char out[8192];
+static size_t out_len;
+static void put(void* c, int ch) {
+    (void)c;
+    if (out_len + 1 < sizeof out) { out[out_len++] = (char)ch; out[out_len] = '\0'; }
+}
+static ConsoleIO console = { NULL, put, NULL, NULL, NULL, NULL, NULL };
+
+static void file(const char* user, const char* host_name, const char* text) {
+    char path[512];
+    FILE* f;
+    snprintf(path, sizeof path, "%s/%s/%s", root, user, host_name);
+    f = fopen(path, "wb");
+    if (!f) { printf("FAIL cannot make %s\n", path); failures++; return; }
+    fputs(text, f);
+    fclose(f);
+}
+
+static int exists(const char* user, const char* host_name) {
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s/%s", root, user, host_name);
+    return access(path, F_OK) == 0;
+}
+
+static void content(const char* user, const char* host_name, char* buf, size_t n) {
+    char path[512];
+    FILE* f;
+    size_t k = 0;
+    snprintf(path, sizeof path, "%s/%s/%s", root, user, host_name);
+    buf[0] = '\0';
+    f = fopen(path, "rb");
+    if (!f) return;
+    k = fread(buf, 1, n - 1, f);
+    buf[k] = '\0';
+    fclose(f);
+}
+
+/* Each object index asked for in the order the files went onto the pack in run r3. */
+static void index_in_order(const char* user, const char* const* names, size_t n) {
+    size_t i;
+    unsigned di, ui, oi;
+    for (i = 0; i < n; i++) {
+        if (!mon_config_get_object_index(user, names[i], &di, &ui, &oi)) {
+            printf("FAIL no object index for %s\n", names[i]);
+            failures++;
+        }
+    }
+}
+
+static int rm_entry(const char* p, const struct stat* st, int t, struct FTW* w) {
+    (void)st; (void)w;
+    if (t == FTW_DP) rmdir(p); else unlink(p);
+    return 0;
+}
+static void teardown(void) {
+    if (root[0]) (void)nftw(root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
+    root[0] = '\0';
+}
+
+static void setup(void) {
+    static const char* const lane2[] = {
+        "ABCDEF:DATA", "ABCXYZ:SYMB", "ONLY:DATA", "MYPROG:PROG", "MYPRO2:PROG", "ZZ:PROG",
+        "ZZ:BPUN", "FMAC-1408D:BPUN", "F1:DATA", "F2:DATA", "F3:DATA", "F4:DATA"};
+    static const char* const lane2_host[] = {
+        "ABCDEF.DATA", "ABCXYZ.SYMB", "ONLY.DATA", "MYPROG.PROG", "MYPRO2.PROG", "ZZ.PROG",
+        "ZZ.BPUN", "FMAC-1408D.BPUN", "F1.DATA", "F2.DATA", "F3.DATA", "F4.DATA"};
+    static const char* const util[] = {"BACKUP-SERV-I05:PROG", "BACKUP-SYS-I05:PROG",
+                                       "LINKAGE-LOAD-H02:UTIL"};
+    char path[512], why[200];
+    FILE* f;
+    size_t i;
+    snprintf(root, sizeof root, "/tmp/ndmon-command-files-%d", (int)getpid());
+    mkdir(root, 0700);
+    atexit(teardown);
+    snprintf(path, sizeof path, "%s/USERS.JSON", root);
+    f = fopen(path, "w");
+    fputs("{ \"users\": [\n"
+          " { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+          " { \"name\": \"UTILITY\", \"directory_index\": 0, \"user_index\": 2 },\n"
+          " { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 },\n"
+          " { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 9 }\n"
+          "] }\n", f);
+    fclose(f);
+    snprintf(path, sizeof path, "%s/SYSTEM", root); mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/UTILITY", root); mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/RONNY", root); mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/LANE2", root); mkdir(path, 0700);
+    mon_config_set_sintran_root(root);
+    mon_config_set_current_user("LANE2");
+    mon_init();
+    mon_file_table_init();
+    for (i = 0; i < 12; i++) file("LANE2", lane2_host[i], "hello\r\n");
+    index_in_order("LANE2", lane2, 12);
+    file("UTILITY", "BACKUP-SERV-I05.PROG", "x");
+    file("UTILITY", "BACKUP-SYS-I05.PROG", "x");
+    file("UTILITY", "LINKAGE-LOAD-H02.UTIL", "x");
+    index_in_order("UTILITY", util, 3);
+    file("SYSTEM", "HELLO.C", "main(){}\r\n");
+    file("SYSTEM", "HELLO.DOM", "x");
+    file("SYSTEM", "FMAC-1408D.PROG", "x");
+    /* RONNY's TEST:SYMB, which LANE2 may not read (COPY-FILE gave NOT READ ACCESS) */
+    file("RONNY", "TEST.SYMB", "secret");
+    snprintf(path, sizeof path, "%s/RONNY/TEST.SYMB", root);
+    if (mon_xat_set_number(path, MON_XAT_RIGHTS_KEY, (long)MON_RIGHTS_WORD(0, 0, 0x1F), why,
+                           sizeof why) != 0) {
+        printf("FAIL %s\n", why);
+        failures++;
+    }
+}
+
+/* Runs fn with params, the console captured; returns its result. */
+static int run(int (*fn)(const char*, char*, size_t), const char* params, char* why, size_t n) {
+    int r;
+    out_len = 0;
+    out[0] = '\0';
+    why[0] = '\0';
+    mon_file_table_set_console(&console);
+    r = fn(params, why, n);
+    mon_file_table_set_console(NULL);
+    return r;
+}
+
+static void expect_text(int (*fn)(const char*, char*, size_t), const char* params, int want_r,
+                        const char* want_out, const char* what) {
+    char why[300];
+    int r = run(fn, params, why, sizeof why);
+    int ok = (r == want_r) && strcmp(out, want_out) == 0;
+    if (!ok) printf("     got %d '%s' (%s)\n", r, out, why);
+    check(ok, what);
+}
+
+static void test_list_files(void) {
+    char why[300];
+    printf("== LIST-FILES ==\n");
+    /* the prompts */
+    check(run(mon_command_list_files, "", why, sizeof why) == MON_COMMAND_ASK &&
+              strcmp(why, "FILE NAME: ") == 0 && out_len == 0, "LIST-FILES alone asks FILE NAME: ");
+    check(run(mon_command_list_files, "ABC", why, sizeof why) == MON_COMMAND_ASK &&
+              strcmp(why, "OUTPUT FILE: ") == 0, "LIST-FILES ABC asks OUTPUT FILE: ");
+    check(run(mon_command_list_files, "ABC,", why, sizeof why) == MON_COMMAND_ASK &&
+              strcmp(why, "OUTPUT FILE: ") == 0, "LIST-FILES ABC, asks OUTPUT FILE: ");
+    check(run(mon_command_list_files, ",", why, sizeof why) == MON_COMMAND_ASK,
+          "LIST-FILES , asks OUTPUT FILE: ");
+    expect_text(mon_command_list_files, ",TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\n"
+                "FILE 1 : (PACK-ONE:LANE2)ABCXYZ:SYMB;1\r\n"
+                "FILE 2 : (PACK-ONE:LANE2)ONLY:DATA;1\r\n"
+                "FILE 3 : (PACK-ONE:LANE2)MYPROG:PROG;1\r\n"
+                "FILE 4 : (PACK-ONE:LANE2)MYPRO2:PROG;1\r\n"
+                "FILE 5 : (PACK-ONE:LANE2)ZZ:PROG;1\r\n"
+                "FILE 6 : (PACK-ONE:LANE2)ZZ:BPUN;1\r\n"
+                "FILE 7 : (PACK-ONE:LANE2)FMAC-1408D:BPUN;1\r\n"
+                "FILE 8 : (PACK-ONE:LANE2)F1:DATA;1\r\n"
+                "FILE 9 : (PACK-ONE:LANE2)F2:DATA;1\r\n"
+                "FILE 10 : (PACK-ONE:LANE2)F3:DATA;1\r\n"
+                "FILE 11 : (PACK-ONE:LANE2)F4:DATA;1\r\n",
+                ",TERMINAL lists every file of the user, by object index");
+    expect_text(mon_command_list_files, "ABC,TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\nFILE 1 : (PACK-ONE:LANE2)ABCXYZ:SYMB;1\r\n",
+                "ABC,TERMINAL: the names that start ABC");
+    expect_text(mon_command_list_files, "ABCDEF:DATA,TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\n", "ABCDEF:DATA,TERMINAL");
+    expect_text(mon_command_list_files, ":DA,TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\nFILE 2 : (PACK-ONE:LANE2)ONLY:DATA;1\r\n"
+                "FILE 8 : (PACK-ONE:LANE2)F1:DATA;1\r\nFILE 9 : (PACK-ONE:LANE2)F2:DATA;1\r\n"
+                "FILE 10 : (PACK-ONE:LANE2)F3:DATA;1\r\nFILE 11 : (PACK-ONE:LANE2)F4:DATA;1\r\n",
+                ":DA,TERMINAL: the types that start DA");
+    expect_text(mon_command_list_files, "F,TERMINAL", MON_COMMAND_DONE,
+                "FILE 7 : (PACK-ONE:LANE2)FMAC-1408D:BPUN;1\r\nFILE 8 : (PACK-ONE:LANE2)F1:DATA;1\r\n"
+                "FILE 9 : (PACK-ONE:LANE2)F2:DATA;1\r\nFILE 10 : (PACK-ONE:LANE2)F3:DATA;1\r\n"
+                "FILE 11 : (PACK-ONE:LANE2)F4:DATA;1\r\n", "F,TERMINAL");
+    expect_text(mon_command_list_files, "ABC;1,TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\nFILE 1 : (PACK-ONE:LANE2)ABCXYZ:SYMB;1\r\n",
+                "ABC;1,TERMINAL as ABC");
+    expect_text(mon_command_list_files, "NOSUCH,TERMINAL", MON_COMMAND_DONE, "",
+                "NOSUCH,TERMINAL prints nothing");
+    expect_text(mon_command_list_files, "A-B,TERMINAL", MON_COMMAND_DONE, "",
+                "A-B,TERMINAL prints nothing");
+    expect_text(mon_command_list_files, "(UTIL),TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:UTILITY)BACKUP-SERV-I05:PROG;1\r\n"
+                "FILE 1 : (PACK-ONE:UTILITY)BACKUP-SYS-I05:PROG;1\r\n"
+                "FILE 2 : (PACK-ONE:UTILITY)LINKAGE-LOAD-H02:UTIL;1\r\n",
+                "(UTIL),TERMINAL: UTILITY's files");
+    expect_text(mon_command_list_files, "(RONNY),TERMINAL", MON_COMMAND_DONE, "",
+                "(RONNY),TERMINAL: nothing LANE2 may read");
+    expect_text(mon_command_list_files, "(NOUSER)X,TERMINAL", MON_COMMAND_DONE,
+                "\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n", "(NOUSER)X,TERMINAL");
+    expect_text(mon_command_list_files, "(NOUSER),TERMINAL", MON_COMMAND_DONE,
+                "\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n", "(NOUSER),TERMINAL");
+    expect_text(mon_command_list_files, "\"ABC\",TERMINAL", MON_COMMAND_DONE,
+                "\r\nILLEGAL CHARACTER IN PARAMETER\r\n", "\"ABC\",TERMINAL");
+    expect_text(mon_command_list_files, ",,", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
+                ",, prints NO SUCH FILE NAME");
+    check(run(mon_command_list_files, ",NOSUCHOUT", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+              out_len == 0 && why[0], "an output file other than TERMINAL stops by name");
+}
+
+static void test_copy_file(void) {
+    char why[300], buf[64];
+    printf("== COPY-FILE ==\n");
+    check(run(mon_command_copy_file, "", why, sizeof why) == MON_COMMAND_ASK &&
+              strcmp(why, "DESTINATION FILE: ") == 0, "COPY-FILE alone asks DESTINATION FILE: ");
+    check(run(mon_command_copy_file, "\"NEWA:DATA\"", why, sizeof why) == MON_COMMAND_ASK &&
+              strcmp(why, "SOURCE FILE: ") == 0, "one parameter asks SOURCE FILE: ");
+    expect_text(mon_command_copy_file, "\"NEW1:DATA\",ONLY:DATA", MON_COMMAND_DONE, "",
+                "\"NEW1:DATA\",ONLY:DATA makes NEW1:DATA, prints nothing");
+    check(exists("LANE2", "NEW1.DATA"), "NEW1:DATA is there");
+    expect_text(mon_command_copy_file, "NEW1:DATA,ABCXYZ", MON_COMMAND_DONE, "",
+                "NEW1:DATA,ABCXYZ writes over NEW1:DATA");
+    expect_text(mon_command_copy_file, "NEW1,ABCXYZ", MON_COMMAND_DONE,
+                "\r\n\"NEW1\"\r\nNO SUCH FILE NAME\r\n", "NEW1,ABCXYZ: no NEW1:SYMB");
+    expect_text(mon_command_copy_file, "\"NEW1:DATA\",ONLY:DATA", MON_COMMAND_DONE,
+                "\r\n\"NEW1:DATA\"\r\nFILE ALREADY EXISTS\r\n", "a new file that is there");
+    expect_text(mon_command_copy_file, "\"NEW3:DATA\",AB", MON_COMMAND_DONE, "",
+                "AB is ABCXYZ:SYMB");
+    content("LANE2", "NEW3.DATA", buf, sizeof buf);
+    check(strcmp(buf, "hello\r\n") == 0, "NEW3:DATA holds the bytes of the source");
+    expect_text(mon_command_copy_file, "\"NEW4:DATA\",XX:SYMB", MON_COMMAND_DONE,
+                "\r\n\"XX:SYMB\"\r\nNO SUCH FILE NAME\r\n", "no source");
+    expect_text(mon_command_copy_file, "\"NEW6\",ONLY", MON_COMMAND_DONE,
+                "\r\n\"ONLY\"\r\nNO SUCH FILE NAME\r\n", "ONLY is ONLY:SYMB, not there");
+    expect_text(mon_command_copy_file, "\"NEW7\",ABCDEF:DATA", MON_COMMAND_DONE, "",
+                "\"NEW7\" makes NEW7:SYMB");
+    check(exists("LANE2", "NEW7.SYMB"), "NEW7:SYMB is there");
+    expect_text(mon_command_copy_file, "\"NEW3B:DATA\",(SYSTEM)HELLO:C", MON_COMMAND_DONE, "",
+                "SYSTEM's file, public read");
+    expect_text(mon_command_copy_file, "\"NEW4:DATA\",(RONNY)TEST:SYMB", MON_COMMAND_DONE,
+                "\r\n\"(RONNY)TEST:SYMB\"\r\nNOT READ ACCESS\r\n", "RONNY's file, no read");
+    check(!exists("LANE2", "NEW4.DATA"), "nothing made on a refusal");
+    expect_text(mon_command_copy_file, "\"(SYSTEM)NEW5:DATA\",ONLY:DATA", MON_COMMAND_DONE,
+                "\r\n\"(SYSTEM)NEW5:DATA\"\r\nNOT DIRECTORY ACCESS\r\n", "a new file of SYSTEM");
+    expect_text(mon_command_copy_file, "\"(LANE2)NEW6:DATA\",(SYSTEM)HELLO:C", MON_COMMAND_DONE, "",
+                "(LANE2) named");
+    expect_text(mon_command_copy_file, "\"NEW8:DATA\",(NOUSER)X:DATA", MON_COMMAND_DONE,
+                "\r\n\"(NOUSER)X:DATA\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n", "no such user, source");
+    expect_text(mon_command_copy_file, "\"(NOUSER)X:DATA\",ONLY:DATA", MON_COMMAND_DONE,
+                "\r\n\"(NOUSER)X:DATA\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n",
+                "no such user, destination");
+    expect_text(mon_command_copy_file, "NEW,ONLY:DATA", MON_COMMAND_DONE, "",
+                "NEW is NEW7:SYMB, the one :SYMB");
+    check(run(mon_command_copy_file, "\"NEW9\",NOSUCH", why, sizeof why) == MON_COMMAND_DONE,
+          "one bad name is printed");
+    check(run(mon_command_copy_file, "NOPE,NOSUCH", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+              out_len == 0, "both names bad stops by name (not measured)");
+}
+
+static int program(const char* line, char* path, size_t n, char* why, size_t wn) {
+    const char* args = NULL;
+    int r;
+    out_len = 0;
+    out[0] = '\0';
+    mon_file_table_set_console(&console);
+    r = mon_command_program(line, path, n, &args, why, wn);
+    mon_file_table_set_console(NULL);
+    return r;
+}
+
+static int ends_with(const char* s, const char* tail) {
+    size_t a = strlen(s), b = strlen(tail);
+    return a >= b && strcmp(s + a - b, tail) == 0;
+}
+
+static void test_program_names(void) {
+    char path[512], why[300];
+    printf("== a program typed by name ==\n");
+    check(program("MYPROG", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/MYPROG.PROG"), "MYPROG is the own MYPROG:PROG");
+    check(program("ZZ", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/ZZ.PROG"), "ZZ is ZZ:PROG, not ZZ:BPUN");
+    check(program("ZZ:BPUN", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/ZZ.BPUN"), "ZZ:BPUN with its type");
+    check(program("FMAC", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/SYSTEM/FMAC-1408D.PROG"), "FMAC is SYSTEM's FMAC-1408D:PROG");
+    check(program("FMAC-1408D", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/SYSTEM/FMAC-1408D.PROG"), "SYSTEM's :PROG before the own :BPUN");
+    check(program("(SYSTEM)HELLO:C", path, sizeof path, why, sizeof why) ==
+              MON_COMMAND_START_PROGRAM && ends_with(path, "/SYSTEM/HELLO.C"),
+          "(SYSTEM)HELLO:C is loaded (and was refused as WRONG FORMAT IN FILE)");
+    check(program("(LANE2)MYPROG A,B", path, sizeof path, why, sizeof why) ==
+              MON_COMMAND_START_PROGRAM && ends_with(path, "/LANE2/MYPROG.PROG"), "(LANE2)MYPROG");
+    check(program("MY", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"MY\"\r\nAMBIGUOUS FILE NAME\r\n\r\n") == 0, "MY: AMBIGUOUS FILE NAME");
+    check(program("ONLY", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"ONLY\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "ONLY:DATA is no program");
+    check(program("HELLO", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"HELLO\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "SYSTEM's HELLO:DOM is not looked at");
+    check(program("(RONNY)TEST", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"(RONNY)TEST\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "(RONNY)TEST");
+    file("LANE2", "ONLYB.BPUN", "x");
+    check(program("ONLYB", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+              out_len == 0, "a :BPUN found without its type stops by name (not measured)");
+}
+
+static void test_prompt_ambiguous(void) {
+    printf("== AMBIGUOUS COMMAND at the prompt ==\n");
+    out_len = 0;
+    out[0] = '\0';
+    mon_file_table_set_console(&console);
+    mon_command_prompt_ambiguous();
+    mon_file_table_set_console(NULL);
+    check(strcmp(out, "\r\nAMBIGUOUS COMMAND\r\n\r\n") == 0, "CR LF, the text, CR LF, CR LF");
+}
+
+int main(void) {
+    setup();
+    test_list_files();
+    test_copy_file();
+    test_program_names();
+    test_prompt_ambiguous();
+    teardown();
+    printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);
+    return failures ? 1 : 0;
+}
