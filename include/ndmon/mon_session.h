@@ -146,6 +146,8 @@ typedef struct MonProgram {
     uint32_t         scratch_segments; /* ND-500: bit s set when 422B gave segment s (421B
                                           names it "(USER)SCRATCH-SEGMENT'") */
     MonCallRegisters call;            /* registers at the call now being handled */
+    uint32_t         input_taken;     /* goes up when a call gave the program terminal input or
+                                         bytes of a file (mon_program_input_taken) */
 } MonProgram;
 
 /* =========================================================================
@@ -313,6 +315,11 @@ MonRtDescription* mon_session_rt(MonSession* s);
 /* The loader: a program is loaded into the session being served and starts now. name may be
  * NULL. Clears the call registers; the ND-500 domain is given by mon_config_set_domain. */
 void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address);
+
+/* How often a call has given the program of session s (NULL: the console session) terminal input
+ * or bytes of a file: changed means progress (nd500x ends a program that faults without end).
+ * Output is not counted, nor is a file connected as a segment (412B). */
+uint32_t mon_program_input_taken(const MonSession* s);
 
 /* The dispatch: the registers of an ND-100 program at the call now being handled. */
 void mon_program_note_nd100_call(uint16_t p, uint16_t a, uint16_t d, uint16_t t, uint16_t x,

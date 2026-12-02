@@ -88,7 +88,15 @@ bool mon_tin_line_dead(void) {
     return s->tin_line_dead;
 }
 
+static int tin_take(bool block, uint8_t* byte, bool* brk);
+
 int mon_tin_take(bool block, uint8_t* byte, bool* brk) {
+    const int got = tin_take(block, byte, brk);
+    if (got == MON_TIN_BYTE) mon_session()->program.input_taken++;
+    return got;
+}
+
+static int tin_take(bool block, uint8_t* byte, bool* brk) {
     if (mon_tin_line_dead()) return MON_TIN_LINE_GONE;   /* TTGET tests 5LSTA first */
     mon_tin_arrive();
     if (mon_session()->tin_count > 0) return tin_pop(byte, brk);

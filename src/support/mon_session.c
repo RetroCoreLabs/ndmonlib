@@ -116,6 +116,10 @@ void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) 
     }
 }
 
+uint32_t mon_program_input_taken(const MonSession* s) {
+    return (s ? s : &mon_system()->console)->program.input_taken;
+}
+
 void mon_program_note_nd100_call(uint16_t p, uint16_t a, uint16_t d, uint16_t t, uint16_t x,
                                  uint16_t l, uint16_t b) {
     MonCallRegisters* r = &mon_program()->call;

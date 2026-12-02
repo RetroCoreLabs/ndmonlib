@@ -3344,7 +3344,9 @@ static size_t file_put(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
 
 size_t mon_file_host_read(OpenFileEntry* entry, uint8_t* buf, size_t n) {
     if (!entry || !entry->host_file) return 0;
-    return file_get(entry, buf, n);
+    const size_t got = file_get(entry, buf, n);
+    if (got) mon_session()->program.input_taken++;
+    return got;
 }
 
 size_t mon_file_host_write(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
