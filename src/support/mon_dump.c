@@ -218,7 +218,10 @@ void mon_dump_say(MonDump *d, MonDumpSection section, const char *fmt, ...)
     bytes_text(&d->section[section], "  ");
     bytes_vprintf(&d->section[section], fmt, ap);
     va_end(ap);
-    bytes_text(&d->section[section], "\n");
+    /* a text that ends its line itself gets no second line end */
+    Bytes *b = &d->section[section];
+    while (b->n > 0 && (b->p[b->n - 1u] == '\n' || b->p[b->n - 1u] == '\r')) b->n--;
+    bytes_text(b, "\n");
 }
 
 static void json_text(cJSON *o, const char *key, const char *fmt, ...)
@@ -644,7 +647,7 @@ static void say_session(MonDump *d, const MonSession *s)
 
 static void say_output(MonDump *d, const MonSession *s)
 {
-    uint8_t text[MON_CONSOLE_RING];
+    uint8_t text[MON_CONSOLE_RING] = { 0 };
     const uint32_t have = s->console_out_count < MON_CONSOLE_RING ? s->console_out_count : MON_CONSOLE_RING;
     for (uint32_t i = 0; i < have; i++)
         text[i] = s->console_out[(s->console_out_count - have + i) % MON_CONSOLE_RING];
