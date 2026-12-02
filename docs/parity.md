@@ -47,6 +47,8 @@ agrees on every file:
   has even parity (as RetroIO's `TextParity.IsEvenThroughout`: an empty file too), bit 7 is
   stripped and the key set. Otherwise it is left raw, with no key. A file that had bytes when
   it was opened keeps what it was. A scratch file is never flagged.
+- **COPY-FILE** copies the bytes as the host keeps them and gives the destination the source's
+  flag, whatever the destination had before: all of its bytes are replaced (BUGS.md M50).
 - Every monitor call that moves file bytes goes through the file layer
   (`mon_file_host_read`, `mon_file_host_write`, `mon_file_read_at`, `mon_file_write_at` and
   the block calls in `src/support/mon_file_table.c`); no handler reads or writes the host file

@@ -18,6 +18,7 @@
 #include "mon_calling_gen.h"
 #include "mon_clock.h"
 #include "mon_file_table.h"
+#include "mon_session.h"
 #include "mon_terminal_state.h"
 #include "test_utils.h"
 #include <stdio.h>
@@ -297,6 +298,68 @@ static void test_no_form(void)
     check(c.a == 7 && c.skip == -1, "and leaves the registers and the return alone");
     check(run_nd100(&ctx, &c, 0400) == MON_ERROR && ctx.halt_requested,
           "a number above 377B stops by name (the MON instruction holds 8 bits)");
+}
+
+/* A call the host program carries out itself (mon_nd100_set_host_call): 175B UserDef5. */
+static int host_calls;
+static MonSession *host_session;
+static MonResult host_175B(MonContext *ctx, MonNd100 *c)
+{
+    (void)ctx;
+    host_calls++;
+    host_session = mon_session();
+    c->a = (uint16_t)(c->a + 1u);
+    c->skip = 1;
+    return MON_SUCCESS;
+}
+/* waits: not committed, the front end makes the MON again */
+static MonResult host_175B_waits(MonContext *ctx, MonNd100 *c)
+{
+    (void)c;
+    ctx->wait_requested = 1;
+    ctx->wait_device = 1;
+    return MON_SUCCESS;
+}
+
+static void test_host_call(void)
+{
+    static MonSession own;
+    MonContext ctx; MonNd100 c;
+    printf("== a call of the host program ==\n");
+    check(mon_nd100_set_host_call(0175, host_175B) == 0, "175B has no generated entry: taken");
+    nd100_init(&c); c.a = 7;
+    check(run_nd100(&ctx, &c, 0175) == MON_SUCCESS && host_calls == 1 && c.a == 8 && c.skip == 1 &&
+              !ctx.halt_requested,
+          "MON 175B runs the host's entry, which sets A and the skip");
+    check(run_nd100(&ctx, &c, 0176) == MON_ERROR && ctx.halt_requested && host_calls == 1,
+          "176B still stops by name");
+    mon_session_init(&own);
+    mock_init_ctx(&ctx);
+    ctx.mon_number = 0175;
+    ctx.session = &own;
+    nd100_init(&c);
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && host_session == &own && mon_session() != &own,
+          "the host's entry runs with the call's own session served, as any other call");
+    check(mon_nd100_set_host_call(0175, host_175B_waits) == 0, "another entry takes its place");
+    nd100_init(&c); c.a = 7;
+    check(run_nd100(&ctx, &c, 0175) == MON_SUCCESS && ctx.wait_requested && ctx.wait_device == 1 &&
+              c.a == 7 && c.skip == -1,
+          "an entry that waits: wait_requested reaches the front end, nothing committed");
+    check(mon_nd100_set_host_call(02, host_175B) == -1, "2B has a generated entry: refused");
+    nd100_init(&c); c.t = 1; c.a = 0101;
+    check(run_nd100(&ctx, &c, 02) == MON_SUCCESS && host_calls == 2 && strcmp(out_text, "A") == 0,
+          "and 2B is as before");
+    check(mon_nd100_set_host_call(0400, host_175B) == -1, "a number above 377B: refused");
+    check(mon_nd100_set_host_call(0175, NULL) == 0, "NULL takes the entry out");
+    nd100_init(&c);
+    check(run_nd100(&ctx, &c, 0175) == MON_ERROR && ctx.halt_requested && ctx.halt_reason &&
+              strstr(ctx.halt_reason, "175B") != NULL,
+          "then 175B stops by name again");
+    check(mon_nd100_set_host_call(0175, host_175B) == 0, "taken again");
+    mon_init();
+    nd100_init(&c);
+    check(run_nd100(&ctx, &c, 0175) == MON_ERROR && ctx.halt_requested,
+          "mon_init takes the host's entries out, as it does with mon_register's");
 }
 
 /* 0B on the ND-100: the generated no_return form; the work part stops the program. */
@@ -888,5 +951,6 @@ int main(void)
     test_36B_307B();
     test_66B();
     test_no_form();
+    test_host_call();
     return test_finish("calling");
 }

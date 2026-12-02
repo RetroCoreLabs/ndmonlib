@@ -271,6 +271,35 @@ static void test_copy_file(void) {
                 "NEW is NEW7:SYMB, the one :SYMB");
     check(run(mon_command_copy_file, "\"NEW9\",NOSUCH", why, sizeof why) == MON_COMMAND_DONE,
           "one bad name is printed");
+    /* BUGS.md M50: an empty file made by a program, flagged ndfs.parity at its close, as the
+     * destination; and a raw destination of a flagged source. The flag goes with the bytes. */
+    {
+        char path[512], why2[200];
+        int k, n;
+        n = mon_file_open("\"EMPTYD\"", "DATA", ACCESS_SEQ_WRITE);
+        check(n >= 64 && mon_file_close(n) == 0, "EMPTYD:DATA opened for writing and closed");
+        snprintf(path, sizeof path, "%s/LANE2/EMPTYD.DATA", root);
+        check(mon_xat_get_bool(path, MON_XAT_PARITY_KEY, why2, sizeof why2) == 1,
+              "the empty file is flagged ndfs.parity at its close");
+        file("LANE2", "EVEN.DATA", "AAA");
+        for (k = 0; k < 2; k++) {
+            /* the raw ONLY:DATA ("hello", odd parity bytes) over the flagged empty file, then the
+             * flagged EVEN:DATA over the raw file that made */
+            static const char* const line[2] = {"EMPTYD:DATA,ONLY:DATA", "EMPTYD:DATA,EVEN:DATA"};
+            static const char* const text[2] = {"hello\r\n", "AAA"};
+            if (k == 1) {
+                char epath[512];
+                snprintf(epath, sizeof epath, "%s/LANE2/EVEN.DATA", root);
+                check(mon_xat_set_bool(epath, MON_XAT_PARITY_KEY, 1, why2, sizeof why2) == 0,
+                      "EVEN:DATA flagged");
+            }
+            expect_text(mon_command_copy_file, line[k], MON_COMMAND_DONE, "", line[k]);
+            content("LANE2", "EMPTYD.DATA", buf, sizeof buf);
+            check(strcmp(buf, text[k]) == 0, "the bytes of the source");
+            check(mon_xat_get_bool(path, MON_XAT_PARITY_KEY, why2, sizeof why2) == k,
+                  "flagged as the source is");
+        }
+    }
     check(run(mon_command_copy_file, "NOPE,NOSUCH", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
               out_len == 0, "both names bad stops by name (not measured)");
 }

@@ -5,6 +5,7 @@
  */
 
 #include "mon.h"
+#include "mon_calling.h"
 #include "mon_terminal_input.h"
 #include "mon_session.h"
 #include "mon_file_table.h"
@@ -38,6 +39,7 @@ void mon_init(void) {
     /* Clear registry */
     memset(g_registry, 0, sizeof(g_registry));
     g_registry_count = 0;
+    mon_nd100_clear_host_calls();
 
     /* The emulated SINTRAN III starts here: 11B GetBasicTime counts from this moment. */
     mon_clock_system_start();
@@ -92,6 +94,7 @@ void mon_shutdown(void) {
         }
     }
     g_registry_count = 0;
+    mon_nd100_clear_host_calls();
 }
 
 /* =========================================================================

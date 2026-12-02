@@ -6,6 +6,7 @@
 #include "mon.h"
 #include "mon_session.h"
 #include <stdio.h>
+#include <string.h>
 
 /* A call number with no ND-100 calling form in its YAML: the call is stopped by name, never
  * guessed. The registers and the return are left as they were. */
@@ -18,6 +19,21 @@ MonResult mon_nd100_no_form(MonContext *ctx, MonNd100 *cpu)
     mon_log(MON_LOG_WARN, "%s", why);
     mon_request_halt(ctx, why);
     return MON_ERROR;
+}
+
+/* The host program's own calls (mon_calling.h): written before programs run, then only read. */
+static MonNd100Entry host_calls[MON_ND100_CALLS];
+
+int mon_nd100_set_host_call(uint32_t mon_number, MonNd100Entry entry)
+{
+    if (mon_number >= MON_ND100_CALLS || mon_nd100_calls[mon_number]) return -1;
+    host_calls[mon_number] = entry;
+    return 0;
+}
+
+void mon_nd100_clear_host_calls(void)
+{
+    memset(host_calls, 0, sizeof host_calls);
 }
 
 MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
@@ -34,6 +50,7 @@ MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
         r = mon_nd100_no_form(ctx, cpu);
     } else {
         MonNd100Entry e = mon_nd100_calls[ctx->mon_number];
+        if (!e) e = host_calls[ctx->mon_number];
         r = e ? e(ctx, cpu) : mon_nd100_no_form(ctx, cpu);
     }
     (void)mon_session_serve(before);

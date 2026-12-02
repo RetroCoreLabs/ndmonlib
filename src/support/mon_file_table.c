@@ -3637,10 +3637,6 @@ int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side
     } else {
         dflag = mon_xat_get_bool(dpath, MON_XAT_PARITY_KEY, text, sizeof text);
         if (dflag < 0) return delete_stop(why, why_max, text);
-        if (dflag != sflag)
-            return delete_stop(why, why_max, "COPY-FILE between a file kept with parity and one "
-                               "kept without (ndfs.parity differs; the host copy would change "
-                               "the SINTRAN bytes)");
     }
     /* The bytes as they are (the host keeps a flagged file 7-bit on both sides) */
     r = copy_host_bytes(spath, dpath, why, why_max);
@@ -3650,8 +3646,11 @@ int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side
     if (file_dates_opened(spath, true, false, text, sizeof text) != 0 ||
         file_dates_opened(dpath, false, true, text, sizeof text) != 0)
         return delete_stop(why, why_max, text);
-    if (dest_new && sflag &&
-        mon_xat_set_bool(dpath, MON_XAT_PARITY_KEY, 1, text, sizeof text) != 0)
+    /* ndfs.parity says how the bytes are kept, and every byte of the destination came from the
+     * source: the flag goes with them (BUGS.md M50: an empty file flagged at its close stopped
+     * the copy of a raw one; lane 2 gave the bytes of the source, nd-lang mon-175b-2026-12-02). */
+    if (dflag != sflag &&
+        mon_xat_set_bool(dpath, MON_XAT_PARITY_KEY, sflag, text, sizeof text) != 0)
         return delete_stop(why, why_max, text);
     mon_log(MON_LOG_DEBUG, "COPY-FILE: '%s' <- '%s' (%s <- %s)", dest, src, dpath, spath);
     return 0;

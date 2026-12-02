@@ -13,6 +13,7 @@
 
 #include "unit/test_utils.h"
 #include "mon_config.h"
+#include "mon_file_table.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -148,6 +149,50 @@ static void test_validated(void) {
     mon_set_inprogress_behavior(MON_UNIMPL_CONTINUE);
 }
 
+/* A host program that carries out 175B UserDef5 itself, from an ND-500 program: mon_register over
+ * the library's own "not implemented" registration, after mon_init. */
+static MonResult waiting_handler(MonContext* ctx) {
+    handler_calls++;
+    ctx->wait_requested = 1;
+    ctx->wait_device = 1;
+    return MON_SUCCESS;
+}
+static int waits_for_byte, waits_for_new;
+static int wait_any(void* c) { (void)c; waits_for_byte++; return 1; }
+static int wait_new(void* c) { (void)c; waits_for_new++; return 1; }
+
+static void test_host_registers_175B(void) {
+    MonContext ctx;
+    MonInputWait w;
+    ConsoleIO con;
+    const int count = mon_get_total_count();
+    memset(&con, 0, sizeof con);
+    con.wait_for_input = wait_any;
+    con.wait_for_new_input = wait_new;
+
+    check(mon_get_status(0175) == MON_STATUS_NOT_IMPLEMENTED, "175B starts as not implemented");
+    mon_register(0175, "175B", "US5", "UserDef5", "the host's own", fake_handler,
+                 MON_STATUS_VALIDATED, 0);
+    check(mon_get_total_count() == count, "registering over 175B does not add to the count");
+    fresh(&ctx, 0175);
+    check(mon_dispatch(&ctx) == MON_SUCCESS && handler_calls == 1 && k_flag_seen == 0 &&
+              !ctx.halt_requested && !ctx.break_requested,
+          "175B: the host's handler runs");
+
+    mon_register(0175, "175B", "US5", "UserDef5", "the host's own", waiting_handler,
+                 MON_STATUS_VALIDATED, 0);
+    fresh(&ctx, 0175);
+    check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.wait_requested && k_flag_seen == -1,
+          "175B that waits: wait_requested reaches the front end, K not touched");
+
+    /* What the run libraries then wait with: the session's console, nothing else. */
+    mon_file_table_set_console(&con);
+    mon_console_wait_begin(&w);
+    check(mon_console_wait_block(&w) == 1 && waits_for_byte == 1 && waits_for_new == 0,
+          "the wait is the console's wait_for_input");
+    mon_file_table_set_console(NULL);
+}
+
 static void test_missing_handler_and_bad_numbers(void) {
     MonContext ctx;
     reg(NULL, MON_STATUS_VALIDATED);
@@ -179,6 +224,7 @@ int main(void) {
     test_not_implemented();
     test_in_progress();
     test_validated();
+    test_host_registers_175B();
     test_missing_handler_and_bad_numbers();
 
     mon_shutdown();

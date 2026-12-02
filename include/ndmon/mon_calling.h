@@ -72,6 +72,26 @@ extern MonNd500Entry const mon_nd500_calls[MON_ND500_CALLS];
 MonResult mon_nd100_no_form(MonContext *ctx, MonNd100 *cpu);
 
 /*
+ * A monitor call the host program carries out itself for its ND-100 programs (sintranx: 175B
+ * UserDef5), the ND-100 counterpart of mon_register. mon_nd100_dispatch_call looks here when the
+ * number has no generated entry. 0 taken; -1 refused: the number has a generated entry, or is
+ * above 377B. NULL takes the host's entry out (mon_nd100_no_form again).
+ *
+ * The entry works as a generated one: it sets c->skip (0 or 1) and the result registers and
+ * returns; to wait it sets ctx->wait_requested and ctx->wait_device and leaves the rest. It runs
+ * with ctx->session served.
+ *
+ * One table per process, not in MonSystem or MonSession: like the handler registry it belongs to
+ * the host program and not to SINTRAN III (mon_session.h). Set it after mon_init (which empties
+ * it, as it does the registry) and before the first program runs; it has no lock and is only read
+ * after that.
+ */
+int mon_nd100_set_host_call(uint32_t mon_number, MonNd100Entry entry);
+
+/* Empties the host's table (mon_init, mon_shutdown). */
+void mon_nd100_clear_host_calls(void);
+
+/*
  * Runs MON n for an ND-100 program: ctx->mon_number = n (0..377B). The front end sets ctx's
  * cpu/machine pointers; arg_count and arg_addresses are not used on the ND-100.
  */

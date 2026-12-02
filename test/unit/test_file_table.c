@@ -14,10 +14,12 @@
  * cannot exercise it.
  */
 
+#define _XOPEN_SOURCE 700  /* nftw */
 #include "unit/test_utils.h"
 #include "mon_file_table.h"
 #include "mon_config.h"
 #include "mon_path.h"
+#include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -77,17 +79,18 @@ static void setup(void) {
     mon_file_table_init();
 }
 
+static int rm_entry(const char* p, const struct stat* st, int t, struct FTW* w) {
+    (void)st; (void)w;
+    if (t == FTW_DP) rmdir(p); else unlink(p);
+    return 0;
+}
+
+/* Removes the test's own folder and all in it, and says so when it is still there (BUGS.md M49:
+ * the library makes a SYSTEM folder beside TESTUSER). */
 static void teardown(void) {
-    char path[1024];
-    static const char* leftovers[] = {
-        "SHORTER.DATA", "NOWRITE.DATA", "READONLY.DATA", "SEGMAP.DATA", NULL
-    };
-    for (int i = 0; leftovers[i]; i++) {
-        host_path_of(path, sizeof(path), leftovers[i]);
-        unlink(path);
-    }
-    rmdir(userdir);
-    rmdir(root);
+    struct stat st;
+    (void)nftw(root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
+    check(stat(root, &st) != 0, "the test's own folder is removed");
 }
 
 /* Writing FEWER bytes than the file held must leave the file that much shorter

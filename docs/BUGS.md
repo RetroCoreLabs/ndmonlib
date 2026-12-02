@@ -854,6 +854,19 @@ measured and stop by name (MON_COMMAND_NOT_SUPPORTED with the reason), never a g
   seen below 8), ENTER (ENTER and ENTER LANE2 printed only an empty line; what they do was not
   found), LOGOUT (the shells have their own).
 
+## M50 - COPY-FILE onto an empty file made by a program stopped by name (fixed 2026-12-02)
+
+An empty file opened for writing and closed gets `"ndfs.parity": true` (docs/parity.md, RetroIO's
+rule: an empty file is even throughout). COPY-FILE of a raw file onto it stopped with "ndfs.parity
+differs". The cause: mon_file_copy kept the destination's flag, though COPY-FILE replaces all of the
+destination's bytes.
+
+## M49 - test_file_table left its folder behind (open)
+
+Each run left /tmp/ndmon-file-table-test-<pid> with an empty SYSTEM folder in it (183 of them on
+2026-12-02): the test's teardown removed TESTUSER and four named files, and the rmdir of the root
+then failed unseen. The teardown now removes the folder and all in it and checks that it is gone.
+
 ## M48 - mon_file_info and the file dates: what is not kept (open)
 
 Built 2026-12-02 from FILE-STATISTICS on lane 2 (nd-lang
