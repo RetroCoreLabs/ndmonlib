@@ -1028,7 +1028,9 @@ int mon_dump_file_next(MonDumpFile *f, MonDumpBlock *b, char *why, size_t why_ma
 
 int mon_dump_file_find(const MonDumpFile *f, const char *name, MonDumpBlock *b, char *why, size_t why_max)
 {
-    MonDumpFile g = *f;
+    MonDumpFile g = *f; /* from the first block, wherever f stands */
+    g.pos = f->text_end + 2u;
+    g.ended = false;
     char padded[5];
     (void)snprintf(padded, sizeof padded, "%-4.4s", name);
     for (;;) {

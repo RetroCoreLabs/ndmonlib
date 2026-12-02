@@ -217,7 +217,8 @@ static void test_golden(const char *golden, int rewrite)
     check(mon_dump_file_find(&f, "MAP ", &b, why, sizeof why) == 1 && (b.flags & MON_DUMP_FLAG_NOT_MADE) &&
               memcmp(b.data, "the tables are bad", 18) == 0,
           "a block that could not be made holds the reason");
-    check(mon_dump_file_find(&f, "MEM ", &b, why, sizeof why) == 1, "MEM is there");
+    while (mon_dump_file_next(&f, &b, why, sizeof why) == 1) { }
+    check(mon_dump_file_find(&f, "MEM ", &b, why, sizeof why) == 1, "MEM is found also from the end");
     const uint8_t *data;
     uint32_t size = 0;
     bool zero;
