@@ -201,15 +201,15 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             case -54: mon_set_error(ctx, MON_ERR_FILE_ALREADY_OPEN); break;     /* 105B File already open */
             case -55: mon_set_error(ctx, MON_ERR_TOO_MANY_MASS_STORAGE); break; /* 121B Attempt to open too many mass storage files */
             case -62: mon_set_error(ctx, MON_ERR_FILE_ALREADY_EXISTS); break;   /* 076B File already exists */
-            case -100:                                                          /* access code 11 with a quoted name or on a file open for write (BUGS.md M23) */
-                mon_request_halt(ctx, "OpenFile (50B): access code 11 on a new name in quotes or on a file open for write was not measured on SINTRAN III");
+            case -100:                                                          /* access code 11 on a file open for write, and other pairs (BUGS.md M23) */
+                mon_request_halt(ctx, "OpenFile (50B): a file opened again with this pair of access codes was not measured on SINTRAN III");
                 return MON_ERROR;
             case -78: mon_set_error(ctx, MON_ERR_OPEN_FOR_WRITE_BY_YOU); break; /* 116B File already opened for write by you (BUGS.md M23) */
             case -101:                                                          /* TERMINAL opened a second time (mon_file_table.c terminal_open) */
                 mon_request_halt(ctx, "OpenFile (50B): TERMINAL opened again while a file holds a number from 130B up, or none is free; not measured on SINTRAN III");
                 return MON_ERROR;
             case MON_OPEN_SIDE_FILE_BAD:                                        /* NAME.TYPE.xat or USERS.JSON unreadable (mon_xat.h, mon_file_rights.h) */
-                mon_request_halt(ctx, "OpenFile (50B): the side file NAME.TYPE.xat of the file is not a JSON object or holds a key of the wrong form (ndfs.parity, rights), or USERS.JSON holds a bad default file access or friend list; the log names it");
+                mon_request_halt(ctx, "OpenFile (50B): the side file NAME.TYPE.xat of the file is not a JSON object or holds a key of the wrong form (ndfs.parity, rights), USERS.JSON holds a bad default file access or friend list, or the file has been opened 65535 times; the log names it");
                 return MON_ERROR;
             case MON_OPEN_RIGHTS_NOT_MEASURED:                                  /* access codes 6 to 11 against a smaller tier */
                 mon_request_halt(ctx, "OpenFile (50B): this access code against the file's access word (a tier without all of R, W, A and C) was not measured on SINTRAN III");

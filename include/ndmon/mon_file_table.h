@@ -112,6 +112,7 @@ typedef struct {
     uint32_t current_position;
     uint8_t access_mode;
     uint32_t block_size;          /* Block size for RFILE/WFILE (default 512) */
+    uint32_t bytes_at_open;  /* the byte count on the pack while open: 41B gives it until the close */
     bool max_bytes_set;           /* True if MON 73B SMAX recorded a logical length
                                    * in object_entry.bytes_in_file to apply at CLOSE */
     bool seq_write_length;        /* True when object_entry.bytes_in_file is tracking this
@@ -456,6 +457,11 @@ bool mon_file_table_is_valid_file_number(int file_number);
 
 /* ObjectEntry serialization */
 void object_entry_to_buffer(const ObjectEntry* entry, uint8_t buffer[64]);
+
+/* The object entry 41B gives of an open file, from what is kept: the side file's dates, open count,
+ * access word and contiguous pages, USERS.JSON's indexes. 0; -2 the number is not open; -1 a side
+ * file that cannot be read, with why set. What is not kept: BUGS.md M48. */
+int mon_file_object_entry(int file_number, uint8_t buffer[64], char* why, size_t why_max);
 void object_entry_from_buffer(ObjectEntry* entry, const uint8_t buffer[64]);
 
 /* ObjectEntry initialization helpers */

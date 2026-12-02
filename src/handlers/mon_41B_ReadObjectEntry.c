@@ -150,7 +150,12 @@ static MonResult handle_mass_storage_file(MonContext* ctx, uint32_t file_number,
 
     /* Serialize ObjectEntry to buffer */
     uint8_t buffer[64];
-    object_entry_to_buffer(&entry->object_entry, buffer);
+    char why[1200];
+    if (mon_file_object_entry((int)file_number, buffer, why, sizeof why) != 0) {
+        mon_log(MON_LOG_WARN, MON_ID_41B ": %s", why);
+        mon_request_halt(ctx, "ReadObjectEntry (41B): the side file of the open file or USERS.JSON holds a key of the wrong form; the log names it");
+        return MON_ERROR;
+    }
     write_object_entry_to_memory(ctx, buff_addr, buffer);
 
     /* Fixed fields: up to 16/4 chars, possibly with no terminator - never %s. */
@@ -175,7 +180,12 @@ MonResult mon_work_41B_ReadObjectEntry(MonContext* ctx, MonArgs_41B* a) {
             mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B, MONPQ case 04 */
             return MON_ERROR;
         }
-        object_entry_to_buffer(&entry->object_entry, a->Buff);
+        char why[1200];
+        if (mon_file_object_entry((int)file_number, a->Buff, why, sizeof why) != 0) {
+            mon_log(MON_LOG_WARN, MON_ID_41B ": %s", why);
+            mon_request_halt(ctx, "ReadObjectEntry (41B): the side file of the open file or USERS.JSON holds a key of the wrong form; the log names it");
+            return MON_ERROR;
+        }
         a->Buff_len = 64;
         mon_set_success(ctx);
         return MON_SUCCESS;

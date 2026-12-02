@@ -480,7 +480,7 @@ Still open:
   (nd-lang tests/oracle/filelib/H02, OPEN with WRITE and READ, printed "open" under SINTRAN III,
   two boots), and ndmonlib now opens it, the host file for read only. Not measured, so the
   program stops by name: a transfer through such a file (1B, 2B, 24B, 117B, 120B, 412B, 503B,
-  504B), 11 with a new name in quotes or on a file open for write, and codes above 11. The ND-100 gave 104B for 10 and 11 (12B and 13B), and for 13B on a
+  504B), 11 on a file open for write, and codes above 11. The ND-100 gave 104B for 10 and 11 (12B and 13B), and for 13B on a
   file that does not exist: there the code is checked before the name. These two cases run only
   in the ND-100 probe of nd-lang (`M50.cases` cases 06 and 10).
 - **221B page counts: fixed 2026-12-02.** -1 pages gave 067B Contiguous space not available and
@@ -871,13 +871,20 @@ create, a quoted open and COPY-FILE and kept by every open. Open:
   the count of :PROG, :BPUN, :DOM, :PSEG, :DSEG, :LINK and :DESC are given as not known (the domain
   types are inference). Other host reads past the open-file table (a shell's own file commands) are
   not counted and not seen.
-- Access codes 10B to 13B were not measured: such an open takes the read and write dates and the
-  count out of the side file. The count past 65535 the same.
+- Access codes 10B and 11B (measured 2026-12-02, nd-lang probe G50V, ND-500): SINTRAN III gives error
+  1001B on an indexed file, after the open was counted and dated; on a contiguous file it opens it,
+  and 41B on a file open with 11B gives 132B. ndmonlib opens the file in all cases and gives 41B's
+  answer. The stamps are SINTRAN's. From an ND-100 program 10B and 11B were not measured.
+- An open after 65535 was not measured: it stops by name.
 - "Open for writing" (the byte count is then not known) looks at the served session's files only.
 - Versions: SINTRAN III has NAME:TYPE;2 as a file of its own (an object index of its own,
   CREATE-NEW-VERSION); the host keeps one version, always ;1.
-- 41B still gives the host's file times as dates and the bytes rounded up as pages, and the host's
-  ctime is no creation date: to be changed to the same keys.
+- 41B gives the kept dates, count, access word, indexes and contiguous pages (nd-lang probe G50V). On a
+  file with no such keys (put in by hand, no side file) it still gives the host's times as dates and 1
+  as the count, and on an indexed file the bytes rounded up as pages: wrong for a file with holes or one
+  made shorter. Not stopped by name, because COBOL-85-K01, ND-Ada, NC and CC-100-A call 41B on their
+  source files, which are such files. The device word and the disc address are 0; the pages of a file
+  being written are those from before. A scratch file's entry is as before.
 - FILE-STATISTICS is not built as a command: it prints the file kind (INDEXED FILE, CONTIGUOUS FILE,
   or nothing for a file made with 0 pages and never opened), which ndmonlib does not keep.
 - The object index is the one LIST-FILES gives: USERS.JSON hands it out, not the disc slot.

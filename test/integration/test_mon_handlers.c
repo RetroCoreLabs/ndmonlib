@@ -2854,9 +2854,8 @@ static void test_m23_50B_221B_as_sintran(void) {
           "50B access code 10 on a file open for write: 105B, not 116B (M50 06)");
     check(call_open(&ctx, 0, 11u, "M23-E:SYMB", "DATA") == MON_ERROR && ctx.halt_requested,
           "50B access code 11 on a file open for write: not measured, stops by name");
-    check(call_open(&ctx, 0, 11u, "\"M23-I\"", "DATA") == MON_ERROR && ctx.halt_requested &&
-              size_of("M23-I.DATA") == -1,
-          "50B access code 11 on a new name in quotes: not measured, stops by name, makes no file");
+    check(call_open(&ctx, 0, 11u, "\"M23-I\"", "DATA") == MON_SUCCESS && size_of("M23-I.DATA") == 0,
+          "50B access code 11 on a new name in quotes: the file is made (probe G50V case 16)");
     check(call_open(&ctx, 0, 10u, "\"M23-H\"", "DATA") == MON_SUCCESS && size_of("M23-H.DATA") == 0,
           "50B access code 10 on a new name in quotes: the file is made (M50 10)");
     {

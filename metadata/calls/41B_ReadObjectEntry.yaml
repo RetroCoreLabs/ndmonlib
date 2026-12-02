@@ -291,6 +291,10 @@ emulation:
         meaning: 'Missing parameter'
 
   verified:
+    - claim: "From an ND-500 program, on a file open for the call: word 0 is 110001B read / 150001B open for write (bit 15 used, 14 open for write, 12 written, 11 an open with code 6 or 7; low byte 1; a file never written has no bit 12), the name in 20B bytes, the type in 4, the next and the previous version and the object index (user index * 400B + the FILE number; the same word three times), access 2377B (R,RWA,RWACD), type 10B indexed or 20B contiguous, device 1100B, the user index, open now 1, the open count with this open in it, the three dates as FILE-STATISTICS prints them with this open in them (0 for none), pages (a contiguous file's 10), bytes - 1 (37777777777B for an empty file), a disc address. While open the byte count is the one from before: code 0 still gave 4999 of 5000 and a new file with 4097 bytes written still 37777777777B; the pages were 1 then. After code 11B on a contiguous file 41B gave 132B."
+      evidence: "nd-lang tools/image/nd500-probes/G50V.PLNC on SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), one run, 2026-12-02, and FILE-STATISTICS before and after it (nd-lang docs/measurements/sintran-commands-2026-12-02.md section 6)"
+    - claim: "ndmonlib gives the dates, the open count, the access word and a contiguous file's pages from the side file, the indexes from USERS.JSON, the byte count from before the open. Not kept: the device word and the disc address (0), bit 12 of a file with no write date, the dates and the count of a file with no keys (the host file's times and 1 are given, BUGS.md M48), the pages of an indexed file (its bytes rounded up)."
+      evidence: 'ndmonlib test/unit/test_file_info.c test_object_entry'
     - claim: 'The PagesInFile field is correct.'
       evidence: >-
         nd500x/docs/MON_COMPLETENESS_MATRIX.md row 41B:
@@ -318,9 +322,6 @@ emulation:
     - >-
       The "BytesInFile stored as value-1" convention is recorded in the handler
       comment but not independently confirmed.
-    - >-
-      Access rights, version links and open counts are not meaningfully
-      populated.
 
   discrepancies:
     - was: >-
@@ -345,3 +346,10 @@ emulation:
     - doc: nd500x/docs/MON_COMPLETENESS_MATRIX.md
       note: 'Row 41B - PARTIAL, middle fields byte-shifted.'
     - commit: '4fa340a (nd500x) - object-entry dates routed through the pinnable clock'
+
+changes:
+  - date: '2026-12-02'
+    field: emulation.verified, emulation.unverified
+    old: 'host file times as the dates, 100000B as the first word, no version or index words'
+    new: 'the fields as measured; what is kept is given from the side file and USERS.JSON'
+    why: 'nd-lang probe G50V on lane 2'

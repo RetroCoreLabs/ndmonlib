@@ -41,7 +41,6 @@
 static uint32_t unix_to_nd_date(time_t t);
 static int file_dates_new(const char* host_path, char* why, size_t why_max);
 static int file_dates_opened(const char* host_path, bool read, bool write, char* why, size_t why_max);
-static int file_dates_not_known(const char* host_path, char* why, size_t why_max);
 
 /* The tables are in the records of mon_session.h: the reservations in MonSystem (shared by
  * every user), the open files, the console and the command buffer in MonSession. */
@@ -1264,9 +1263,7 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
             return -62;  /* 076B File already exists */
         }
         /* Access code 10 with a new name in quotes made the file under SINTRAN III (nd-lang
-         * tests/moncall M50 case 10, ND-500); 11 with a quoted name is not measured: the
-         * caller stops the program by name on -100, and nothing is made. */
-        if (access_mode > ACCESS_RAND_EXTEND && access_mode != 10) return -100;
+         * tests/moncall M50 case 10, ND-500), and so did 11 (probe G50V case 16). */
         fp = fopen(host_path, "w+b");  /* absent + quoted -> create */
         if (fp) {
             /* The new file gets the creator's default file access, as G50RQ:DATA did under
@@ -1513,17 +1510,18 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
 
     /* The open stamps the file's dates and counts (the open itself, not a transfer or the
      * close). Access codes 1, 3 and 7 read, 0 and 5 write, 2, 4 and 6 both (the codes of the
-     * letters R RX RC, W WA, WX RW WC of CONNECT-FILE). 10B and up were not measured. */
+     * letters R RX RC, W WA, WX RW WC of CONNECT-FILE); 10B, 11B and 12B both, 13B read (nd-lang
+     * probe G50V, FILE-STATISTICS after it, lane 2, ND-500; from an ND-100 program 10B and 11B
+     * are taken to be the same). */
     if (!is_scratch) {
         char why[1200];
         const bool writes = access_mode == ACCESS_SEQ_WRITE || access_mode == ACCESS_RAND_RDWR ||
                             access_mode == ACCESS_SEQ_RDWR || access_mode == ACCESS_SEQ_APPEND ||
-                            access_mode == ACCESS_RAND_RDWR_CTG;
+                            access_mode == ACCESS_RAND_RDWR_CTG ||
+                            access_mode == ACCESS_RAND_RDWR_RT ||
+                            access_mode == ACCESS_RAND_EXTEND || access_mode == ACCESS_ND500_10;
         const bool reads = access_mode != ACCESS_SEQ_WRITE && access_mode != ACCESS_SEQ_APPEND;
-        const int r = access_mode <= ACCESS_RAND_READ_CTG
-                          ? file_dates_opened(host_path, reads, writes, why, sizeof why)
-                          : file_dates_not_known(host_path, why, sizeof why);
-        if (r != 0) {
+        if (file_dates_opened(host_path, reads, writes, why, sizeof why) != 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
             fclose(fp);
             return MON_OPEN_SIDE_FILE_BAD;
@@ -1566,6 +1564,7 @@ int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_
     const char* obj_type = effective_filetype ? effective_filetype : (parsed_ext[0] ? parsed_ext : NULL);
     object_entry_init_file(&entry->object_entry, obj_name, obj_type,
                           (uint32_t)file_size, FILETYPE_INDEXED);
+    entry->bytes_at_open = (uint32_t)file_size;
     entry->object_entry.current_open_count = 1;
     entry->object_entry.total_open_count = 1;
     entry->object_entry.object_index = (uint16_t)file_number;
@@ -1880,6 +1879,77 @@ void object_entry_to_buffer(const ObjectEntry* entry, uint8_t buffer[64]) {
 
     /* Offset 60-63: FilePointer */
     write_be32(&buffer[60], entry->file_pointer);
+}
+
+/* As 41B answered probe G50V on lane 2 (SINTRAN III VSX/500 L, ND-500; nd-lang
+ * docs/measurements/sintran-commands-2026-12-02.md section 6). */
+int mon_file_object_entry(int file_number, uint8_t buffer[64], char* why, size_t why_max) {
+    OpenFileEntry* e = mon_file_table_get(file_number);
+    ObjectEntry o;
+    unsigned word = 0, di = 0, ui = 0, oi = 0;
+    uint32_t v = 0, flags = 0;
+    char owner[SINTRAN_MAX_USER + 1], name_type[100];
+    uint32_t bytes;
+    int r;
+    if (!e || !e->in_use) return -2;
+    o = e->object_entry;
+    if (e->is_scratch || e->is_terminal) {   /* no side file; M48 */
+        object_entry_to_buffer(&o, buffer);
+        return 0;
+    }
+    /* Bit 15 used, 14 open for write, 12 written (every open for write, and a file copied to
+     * before; that the write date tells it is inference), 11 an open with code 6 or 7. The low
+     * byte was 1 in every case. */
+    o.header |= 1u;
+    if (o.header & HEADER_WRITE_OPEN) o.header |= HEADER_MODIFIED;
+    if (e->access_mode == ACCESS_RAND_RDWR_CTG || e->access_mode == ACCESS_RAND_READ_CTG)
+        o.header |= 1u << 11;
+
+    if (mon_rights_of_file(e->host_path, &word, owner, sizeof owner, why, why_max) != 0) return -1;
+    o.access_bits = (uint16_t)word;
+    /* One version, so the next and the previous are the file itself. */
+    if (host_name_type(e->host_path, name_type, sizeof name_type) &&
+        mon_config_get_object_index(owner, name_type, &di, &ui, &oi) && ui < 256u && oi < 256u) {
+        o.object_index = (uint16_t)((ui << 8) | oi);
+        o.next_version = o.prev_version = o.object_index;
+        o.reserved = (uint16_t)ui;
+    }
+
+    r = mon_xat_get_u32(e->host_path, MON_XAT_DATE_CREATED_KEY, &v, why, why_max);
+    if (r < 0) return -1;
+    if (r) o.date_created = v;
+    r = mon_xat_get_u32(e->host_path, MON_XAT_LAST_READ_KEY, &v, why, why_max);
+    if (r < 0) return -1;
+    if (r) o.date_read = v;
+    r = mon_xat_get_u32(e->host_path, MON_XAT_LAST_WRITE_KEY, &v, why, why_max);
+    if (r < 0) return -1;
+    if (r) {
+        o.date_written = v;
+        if (v) o.header |= HEADER_MODIFIED;
+    }
+    r = mon_xat_get_u32(e->host_path, MON_XAT_OPEN_COUNT_KEY, &v, why, why_max);
+    if (r < 0) return -1;
+    if (r) o.total_open_count = (uint16_t)v;
+
+    /* A contiguous file holds the pages it was made with. */
+    r = mon_xat_get_u32(e->host_path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, why_max);
+    if (r < 0) return -1;
+    if (r == 0 || (flags & FILETYPE_CONTIGUOUS)) {
+        r = mon_xat_get_u32(e->host_path, MON_XAT_PAGES_IN_FILE_KEY, &v, why, why_max);
+        if (r < 0) return -1;
+        if (r) {
+            o.pages_in_file = v;
+            o.file_type = FILETYPE_CONTIGUOUS;
+        }
+    }
+
+    /* The byte count is stored at the close: 4999 of I0 while open with code 0 (case 17), and
+     * 37777777777B of a new file with 4097 bytes written (WR). A length given with 73B was not
+     * measured here and is given as before. An empty file has 37777777777B. */
+    bytes = e->max_bytes_set ? o.bytes_in_file : e->bytes_at_open;
+    object_entry_to_buffer(&o, buffer);
+    write_be32(&buffer[56], bytes - 1u);
+    return 0;
 }
 
 void object_entry_from_buffer(ObjectEntry* entry, const uint8_t buffer[64]) {
@@ -2909,13 +2979,21 @@ static int file_dates_new(const char* host_path, char* why, size_t why_max) {
  * the side file has. Measured with CONNECT-FILE (the same section, runs r2 and r3): R, RX and RC set
  * OPENED FOR READ, W and WA OPENED FOR WRITE, RW, WX and WC both; each counted 1; the close changed
  * none; a refused open changed none. A file without the keys stays without them: what it had
- * before ndmonlib saw it is not known. The count is a 16-bit word; past 65535 it was not
- * measured, so the key goes then. */
+ * before ndmonlib saw it is not known. The count is a 16-bit word; an open past 65535 was not
+ * measured: -1, and nothing is changed. */
 static int file_dates_opened(const char* host_path, bool read, bool write, char* why,
                              size_t why_max) {
     uint32_t v = 0;
     const uint32_t now = unix_to_nd_date(mon_clock_now());
+    uint32_t count = 0;
+    const int counted = mon_xat_get_u32(host_path, MON_XAT_OPEN_COUNT_KEY, &count, why, why_max);
     int r;
+    if (counted < 0) return -1;
+    if (counted && count >= 65535u) {
+        snprintf(why, why_max, "%s has been opened %u times; the count after that was not measured "
+                 "on SINTRAN III", host_path, (unsigned)count);
+        return -1;
+    }
     if (read) {
         r = mon_xat_get_u32(host_path, MON_XAT_LAST_READ_KEY, &v, why, why_max);
         if (r < 0 || (r > 0 && mon_xat_set_u32(host_path, MON_XAT_LAST_READ_KEY, now, why, why_max) != 0))
@@ -2926,19 +3004,8 @@ static int file_dates_opened(const char* host_path, bool read, bool write, char*
         if (r < 0 || (r > 0 && mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, now, why, why_max) != 0))
             return -1;
     }
-    r = mon_xat_get_u32(host_path, MON_XAT_OPEN_COUNT_KEY, &v, why, why_max);
-    if (r <= 0) return r;
-    if (v >= 65535u) return mon_xat_set_string(host_path, MON_XAT_OPEN_COUNT_KEY, NULL, why, why_max);
-    return mon_xat_set_u32(host_path, MON_XAT_OPEN_COUNT_KEY, v + 1u, why, why_max);
-}
-
-/* An open whose stamps were not measured (access codes 10B to 13B): the keys go, so that
- * mon_file_info says not known instead of giving what they were before. */
-static int file_dates_not_known(const char* host_path, char* why, size_t why_max) {
-    if (mon_xat_set_string(host_path, MON_XAT_LAST_READ_KEY, NULL, why, why_max) != 0 ||
-        mon_xat_set_string(host_path, MON_XAT_LAST_WRITE_KEY, NULL, why, why_max) != 0)
-        return -1;
-    return mon_xat_set_string(host_path, MON_XAT_OPEN_COUNT_KEY, NULL, why, why_max);
+    if (!counted) return 0;
+    return mon_xat_set_u32(host_path, MON_XAT_OPEN_COUNT_KEY, count + 1u, why, why_max);
 }
 
 /* Cleanup handler for atexit */

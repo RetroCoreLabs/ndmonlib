@@ -1,0 +1,26 @@
+# Build ndmonlib and run its tests. The only file from outside the repository is the
+# submodule external/cJSON. terminal_types is shown as Skipped: it reads a Norsk Data file
+# (the VTM file, NDMON_TEST_VTM) that is not in this repository.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ctest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build -j"$(nproc)"
+      - name: Run the tests
+        run: ctest --test-dir build --output-on-failure < /dev/null

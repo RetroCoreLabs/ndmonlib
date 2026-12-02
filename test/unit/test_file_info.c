@@ -157,12 +157,28 @@ static void test_opens(void) {
     one_open("FWA", "FWA:DATA", 5, 0, 1);
     one_open("CWC", "CWC:DATA", 6, 1, 1);
     one_open("CRC", "CRC:DATA", 7, 1, 0);
-    create(" FD:DATA,0");
-    no = mon_file_open_ex("FD", "DATA", 8, 0);
+    /* probe G50V (nd-lang sintran-commands-2026-12-02 section 6): 10B to 13B */
+    one_open("C8", "C8:DATA", 8, 1, 1);
+    one_open("C9", "C9:DATA", 9, 1, 1);
+    one_open("EA", "EA:DATA", 10, 1, 1);
+    one_open("EB", "EB:DATA", 11, 1, 0);
+    at(10, 2, 0);
+    no = mon_file_open_ex("\"QB\"", "DATA", 11, 0);
     if (no > 0) mon_file_close(no);
-    check(no > 0 && info("LANE2", "FD:DATA") == 0 && unknown(&fi.times_opened) &&
-              unknown(&fi.last_read) && unknown(&fi.last_written) && fi.created.state == MON_FACT_KNOWN,
-          "access code 10B was not measured: the dates and the count are not known after it");
+    check(no > 0 && info("LANE2", "QB:DATA") == 0 && is_time(&fi.created, 10, 2, 0) &&
+              is_time(&fi.last_read, 10, 2, 0) && fi.last_written.state == MON_FACT_NEVER &&
+              known(&fi.times_opened, 1), "a quoted name with 13B: made, OPENED FOR READ");
+    {   /* the count is a word: an open past 65535 was not measured, and nothing is lost */
+        char path[512];
+        uint32_t v = 0;
+        host("LANE2", "EB.DATA", path, sizeof path);
+        check(mon_xat_set_u32(path, MON_XAT_OPEN_COUNT_KEY, 65535u, why, sizeof why) == 0, "count 65535");
+        at(10, 5, 0);
+        no = mon_file_open_ex("EB", "DATA", 1, 0);
+        check(no == MON_OPEN_SIDE_FILE_BAD && mon_xat_get_u32(path, MON_XAT_OPEN_COUNT_KEY, &v, why, sizeof why) == 1 &&
+                  v == 65535u && info("LANE2", "EB:DATA") == 0 && is_time(&fi.last_read, 10, 0, 30),
+              "open 65536 stops; the count and the dates stay");
+    }
     at(10, 2, 0);
     no = mon_file_open_ex("\"NEWQ\"", "DATA", 0, 0);
     check(no > 0 && info("LANE2", "NEWQ:DATA") == 0 && is_time(&fi.created, 10, 2, 0) &&
@@ -171,6 +187,62 @@ static void test_opens(void) {
     check(unknown(&fi.bytes), "open for writing: the bytes are not known");
     if (no > 0) mon_file_close(no);
     check(info("LANE2", "NEWQ:DATA") == 0 && known(&fi.bytes, 0), "closed: 0 bytes");
+}
+
+static unsigned be16(const uint8_t* b, int i) { return ((unsigned)b[i] << 8) | b[i + 1]; }
+static uint32_t be32(const uint8_t* b, int i) { return ((uint32_t)be16(b, i) << 16) | be16(b, i + 2); }
+static int is_word(uint32_t word, int h, int m, int s) {
+    MonFileFact f = {MON_FACT_KNOWN, word, NULL};
+    return is_time(&f, h, m, s);
+}
+
+/* 41B (probe G50V): what a program gets on a file it has open */
+static void test_object_entry(void) {
+    uint8_t b[64];
+    unsigned oi;
+    int no;
+    printf("== 41B (G50V) ==\n");
+    at(11, 0, 0);
+    create(" I0:DATA,0");
+    at(11, 0, 10);
+    no = mon_file_open_ex("I0", "DATA", 0, 0);
+    check(no > 0 && mon_file_object_entry(no, b, why, sizeof why) == 0 && be16(b, 0) == 0xD001u,
+          "code 0: header 150001B");
+    check(is_word(be32(b, 40), 11, 0, 0) && be32(b, 44) == 0u && is_word(be32(b, 48), 11, 0, 10),
+          "created at the create, no read date, written at the open");
+    check(be32(b, 52) == 0u && be32(b, 56) == 0xFFFFFFFFu, "0 pages, 0 bytes: 37777777777B");
+    check(be16(b, 26) == 0x04FFu && be16(b, 28) == 8u && be16(b, 36) == 1u && be16(b, 38) == 1u,
+          "access 002377B, indexed, open now 1, opened 1");
+    check(info("LANE2", "I0:DATA") == 0, "I0");
+    oi = (9u << 8) | fi.object_index;
+    check(be16(b, 22) == oi && be16(b, 24) == oi && be16(b, 34) == oi && be16(b, 32) == 9u,
+          "user index and object index in the three words, the user index");
+    if (no > 0) mon_file_close(no);
+    create(" CB:DATA,10");
+    no = mon_file_open_ex("CB", "DATA", 11, 0);
+    check(no > 0 && mon_file_object_entry(no, b, why, sizeof why) == 0 && be16(b, 0) == 0x8001u &&
+              be16(b, 28) == 16u && be32(b, 52) == 10u && be32(b, 56) == 0xFFFFFFFFu,
+          "13B on a contiguous file never written: header 100001B, contiguous, 10 pages, 0 bytes");
+    if (no > 0) mon_file_close(no);
+    file("LANE2", "F5.DATA", 5000);
+    create(" K0:DATA,0");
+    at(11, 1, 0);
+    {
+        int side;
+        check(mon_file_copy("K0:DATA", 0, "F5:DATA", &side, why, sizeof why) == 0, "COPY-FILE");
+    }
+    at(11, 2, 0);
+    no = mon_file_open_ex("K0", "DATA", 1, 0);
+    check(no > 0 && mon_file_object_entry(no, b, why, sizeof why) == 0 && be16(b, 0) == 0x9001u &&
+              be32(b, 56) == 4999u && be32(b, 52) == 3u && be16(b, 38) == 2u &&
+              is_word(be32(b, 44), 11, 2, 0) && is_word(be32(b, 48), 11, 1, 0),
+          "code 1 on a file that was written: header 110001B, 4999, 3 pages, both dates");
+    if (no > 0) mon_file_close(no);
+    no = mon_file_open_ex("K0", "DATA", 0, 0);
+    check(no > 0 && mon_file_object_entry(no, b, why, sizeof why) == 0 && be32(b, 56) == 4999u,
+          "code 0: the old byte count until the close (case 17)");
+    if (no > 0) mon_file_close(no);
+    check(mon_file_object_entry(0121, b, why, sizeof why) == -2, "a number not open");
 }
 
 static void test_copy(void) {
@@ -248,6 +320,7 @@ int main(void) {
     setup();
     test_new_files();
     test_opens();
+    test_object_entry();
     test_copy();
     test_not_held();
     test_refusals();
