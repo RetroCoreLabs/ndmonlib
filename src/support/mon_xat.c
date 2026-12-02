@@ -11,6 +11,9 @@
 #ifdef _WIN32
 #include <windows.h> /* MoveFileExA: replace a file in one step */
 #define strcasecmp _stricmp
+#else
+#include <fcntl.h>  /* open, O_EXCL */
+#include <unistd.h> /* close */
 #endif
 
 #include "cJSON.h" /* external/cJSON, or the parent project's cjson_objects (CMakeLists.txt) */
@@ -63,13 +66,30 @@ cJSON *mon_json_load_file(const char *path, int *missing)
     return root;
 }
 
-int mon_json_save_file(const char *path, const char *tmp_path, const cJSON *root)
+/* tmp_path made new and open for writing, mode 0600. NULL when it cannot be made. */
+static FILE *open_private(const char *tmp_path)
+{
+#ifdef _WIN32
+    return fopen(tmp_path, "wb");
+#else
+    FILE *f;
+    int fd;
+    remove(tmp_path); /* a left-over one keeps its own mode; O_EXCL below sees one still there */
+    fd = open(tmp_path, O_WRONLY | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
+    if (fd < 0) return NULL;
+    f = fdopen(fd, "wb");
+    if (!f) close(fd);
+    return f;
+#endif
+}
+
+static int save_json(const char *path, const char *tmp_path, const cJSON *root, int is_private)
 {
     char *text = cJSON_Print(root);
     FILE *f;
     int ok;
     if (!text) return 0;
-    f = fopen(tmp_path, "wb");
+    f = is_private ? open_private(tmp_path) : fopen(tmp_path, "wb");
     if (!f) {
         free(text);
         return 0;
@@ -85,6 +105,16 @@ int mon_json_save_file(const char *path, const char *tmp_path, const cJSON *root
 #endif
     if (!ok) remove(tmp_path);
     return ok;
+}
+
+int mon_json_save_file(const char *path, const char *tmp_path, const cJSON *root)
+{
+    return save_json(path, tmp_path, root, 0);
+}
+
+int mon_json_save_private(const char *path, const char *tmp_path, const cJSON *root)
+{
+    return save_json(path, tmp_path, root, 1);
 }
 
 /* The side file parsed into *root (NULL when there is none). 0, or -1 with why set when it is

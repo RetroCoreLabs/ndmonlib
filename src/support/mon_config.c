@@ -14,6 +14,7 @@
 #include <ctype.h>
 #include "mon_xat.h"   /* mon_json_load_file, mon_json_save_file: JSON files written in one step */
 
+#include "mon_users.h"   /* USERS.JSON for the other parts of the library */
 #include "cJSON.h"   /* external/cJSON, or the parent project's cjson_objects (CMakeLists.txt) */
 
 /* Default values */
@@ -147,7 +148,22 @@ static int save_user_file(const cJSON* root) {
     char tmp[MAX_ROOT_PATH + 40];
     user_file_path(path, sizeof path);
     snprintf(tmp, sizeof tmp, "%s.TMP", path);
-    return mon_json_save_file(path, tmp, root);
+    return mon_json_save_private(path, tmp, root);   /* mode 0600: the file holds passwords */
+}
+
+/* The three above for the other parts of the library (mon_users.h). */
+cJSON* mon_users_load(int* missing) {
+    char path[MAX_ROOT_PATH + 32];
+    user_file_path(path, sizeof path);
+    return mon_json_load_file(path, missing);
+}
+
+cJSON* mon_users_find(cJSON* root, const char* user) {
+    return find_user(root, user);
+}
+
+int mon_users_save(const cJSON* root) {
+    return save_user_file(root);
 }
 
 int mon_config_get_user_index(const char* user, unsigned* dir_index, unsigned* user_index) {

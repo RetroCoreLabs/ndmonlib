@@ -136,6 +136,11 @@ struct cJSON *mon_json_load_file(const char *path, int *missing);
  * it was and removes tmp_path. Returns 1 when written. */
 int mon_json_save_file(const char *path, const char *tmp_path, const struct cJSON *root);
 
+/* The same for a file that holds passwords (USERS.JSON): the new file is readable and writable by
+ * its owner only (mode 0600) from the moment it is made; a tmp_path left over is taken away first.
+ * On Windows the file gets the folder's access list. */
+int mon_json_save_private(const char *path, const char *tmp_path, const struct cJSON *root);
+
 #ifdef __cplusplus
 }
 #endif

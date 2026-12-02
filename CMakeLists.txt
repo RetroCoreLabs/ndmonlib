@@ -36,6 +36,8 @@ add_library(mon STATIC
     src/support/mon_file_rights.c
     src/support/mon_session.c
     src/support/mon_dump.c
+    src/support/mon_auth_hash.c
+    src/support/mon_password.c
     ${MON_HANDLER_SOURCES}
 )
 
@@ -80,6 +82,9 @@ if(NOT TARGET cjson_objects)
     )
 endif()
 target_link_libraries(mon PRIVATE cjson_objects)
+if(WIN32)
+    target_link_libraries(mon PUBLIC bcrypt) # BCryptGenRandom (mon_password.c)
+endif()
 
 # Compile options
 target_compile_options(mon PRIVATE
