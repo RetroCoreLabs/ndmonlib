@@ -268,9 +268,20 @@ static void close_all_files(MonContext* ctx, bool keep_scratch) {
     }
 
     /* Only the top-level program's exit clears device reservations (the old
-     * full-reset semantics); a nested exit must not touch the caller's state. */
+     * full-reset semantics); a nested exit must not touch the caller's state. Those of this
+     * session: the table is shared by every session. */
     if (mon_session()->file_generation == 0) {
-        memset(mon_system()->reservations, 0, sizeof(mon_system()->reservations));
+        for (unsigned i = 0; i < MAX_DEVICES; i++) {
+            ReservationEntry* entry = &mon_system()->reservations[i];
+            if (entry->input_session == mon_session()) {
+                entry->reserved_input = false;
+                entry->input_session = NULL;
+            }
+            if (entry->output_session == mon_session()) {
+                entry->reserved_output = false;
+                entry->output_session = NULL;
+            }
+        }
     }
 }
 
@@ -351,6 +362,7 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
             return -1;
         }
         entry->reserved_input = true;
+        entry->input_session = mon_session();
     } else {
         if (entry->reserved_output) {
             if (!wait) {
@@ -360,6 +372,7 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
             return -1;
         }
         entry->reserved_output = true;
+        entry->output_session = mon_session();
     }
 
     mon_log(MON_LOG_DEBUG, "MON RESRV: Reserved device %u (%s)",
@@ -391,12 +404,14 @@ int mon_release_device(uint32_t device_no, uint8_t io_flag) {
             return -2;
         }
         entry->reserved_input = false;
+        entry->input_session = NULL;
     } else {
         if (!entry->reserved_output) {
             mon_log(MON_LOG_DEBUG, "MON RELES: Device %u output not reserved (no-op)", device_no);
             return -2;
         }
         entry->reserved_output = false;
+        entry->output_session = NULL;
     }
 
     mon_log(MON_LOG_DEBUG, "MON RELES: Released device %u (%s)",

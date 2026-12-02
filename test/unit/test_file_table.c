@@ -19,6 +19,7 @@
 #include "mon_file_table.h"
 #include "mon_config.h"
 #include "mon_path.h"
+#include "mon_session.h"
 #include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -254,6 +255,37 @@ static void test_terminal_is_file_1(void) {
     mon_file_table_close_all_for_exit(NULL);
 }
 
+/* The end of one session's top program gives back that session's reservations only. */
+static void test_reservations_of_two_sessions(void) {
+    static MonSession one, two;
+    mon_session_init(&one);
+    mon_session_init(&two);
+    MonSession* before = mon_session_serve(&one);
+    check(mon_reserve_device(60u, IO_FLAG_INPUT, false) == 0, "session one reserves 74B input");
+    check(mon_reserve_device(61u, IO_FLAG_INPUT, false) == 0, "session one reserves 75B input");
+    check(mon_reserve_device(61u, IO_FLAG_OUTPUT, false) == 0, "session one reserves 75B output");
+    (void)mon_session_serve(&two);
+    check(mon_reserve_device(62u, IO_FLAG_OUTPUT, false) == 0, "session two reserves 76B output");
+    check(mon_reserve_device(61u, IO_FLAG_INPUT, false) == -1, "75B input is taken");
+    mon_file_table_close_all_for_exit(NULL);
+    check(!mon_is_device_reserved(62u, IO_FLAG_OUTPUT), "two's program end gives back its own");
+    check(mon_is_device_reserved(60u, IO_FLAG_INPUT), "one's 74B input is still reserved");
+    check(mon_is_device_reserved(61u, IO_FLAG_INPUT), "one's 75B input is still reserved");
+    check(mon_is_device_reserved(61u, IO_FLAG_OUTPUT), "one's 75B output is still reserved");
+    (void)mon_session_serve(&one);
+    check(mon_release_device(61u, IO_FLAG_INPUT) == 0, "session one releases 75B input");
+    (void)mon_session_serve(&two);
+    check(mon_reserve_device(61u, IO_FLAG_INPUT, false) == 0, "session two gets it");
+    (void)mon_session_serve(&one);
+    mon_file_table_close_all_for_exit(NULL);
+    check(!mon_is_device_reserved(60u, IO_FLAG_INPUT) && !mon_is_device_reserved(61u, IO_FLAG_OUTPUT),
+          "one's program end gives back its own");
+    check(mon_is_device_reserved(61u, IO_FLAG_INPUT), "two's 75B input is still reserved");
+    (void)mon_session_serve(&two);
+    mon_file_table_close_all_for_exit(NULL);
+    (void)mon_session_serve(before);
+}
+
 int main(void) {
     printf("File table tests\n");
     setup();
@@ -266,6 +298,7 @@ int main(void) {
     test_read_open_never_truncates();
     test_segment_mapped_is_left_alone();
     test_console_pushback_is_reclaimable();
+    test_reservations_of_two_sessions();
 
     teardown();
 

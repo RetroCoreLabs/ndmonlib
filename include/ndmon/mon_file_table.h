@@ -100,6 +100,8 @@ typedef struct {
     bool reserved_input;
     bool reserved_output;
     uint16_t owner_process;
+    struct MonSession* input_session;   /* the session that holds it, NULL when not reserved */
+    struct MonSession* output_session;
 } ReservationEntry;
 
 /* Open file entry - runtime tracking */
