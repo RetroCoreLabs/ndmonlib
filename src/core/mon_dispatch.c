@@ -37,10 +37,8 @@ static MonUnimplBehavior g_inprogress_behavior = MON_UNIMPL_CONTINUE;  /* Defaul
  * ========================================================================= */
 
 void mon_init(void) {
-    /* Clear registry */
-    memset(g_registry, 0, sizeof(g_registry));
-    g_registry_count = 0;
-    mon_nd100_clear_host_calls();
+    /* Clear registry, also one an earlier mon_init filled */
+    mon_shutdown();
 
     /* The emulated SINTRAN III starts here: 11B GetBasicTime counts from this moment. */
     mon_clock_system_start();
