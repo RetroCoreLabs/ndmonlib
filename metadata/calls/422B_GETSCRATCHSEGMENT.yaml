@@ -238,3 +238,8 @@ changes:
     old: the lowest free segment from 2 on (nd500x nd500_segment_alloc.c)
     new: 'the lowest free segment from 0 on, whatever the size, as SINTRAN III VSX/500 L gave it on the ND-5000 to a PLANC-500 program in segment 1: 0, 2, 3 in turn (probes G42A, G42C), 0 after 412B had taken 2 (G42B)'
     why: 'nd-lang docs/measurements/nc-hello-2026-11-30.md (lane 2); nd500x 57f6143'
+  - date: '2026-12-01'
+    field: emulation (a logical segment already in use)
+    old: "not described"
+    new: "174B, RetLogSegmentNo not written"
+    why: "measured on lane 2 with probe G42D (nd-lang docs/measurements/moncall-422b-in-use-2026-12-01.md); COBOL-85-K01 asks for segment 2 twice in nd500x"

@@ -1,0 +1,31 @@
+# The MON call YAML is kept in two copies: the master in NDInsight
+# (Developer/MON/calls) and the copy in metadata/calls. This fails when they
+# differ, so a fact added to one copy only is seen before an import loses it.
+name: YAML copies equal
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: RetroCoreLabs/NDInsight
+          ref: main
+          path: NDInsight
+          sparse-checkout: Developer/MON/calls
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - name: metadata/calls equals NDInsight Developer/MON/calls
+        run: NDINSIGHT_DIR="$GITHUB_WORKSPACE/NDInsight" python3 tools/import_mon_calls.py --check

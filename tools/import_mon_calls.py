@@ -12,6 +12,7 @@ NDInsight, so the files are copied into this repo.
 Absolute host paths inside the files are rewritten while copying, so no
 machine-specific path is committed:
   $NDINSIGHT_DIR/X          -> "NDInsight/X"      (path inside NDInsight)
+  <any root>/NDInsight/X    -> "NDInsight/X"      (the same, written elsewhere)
   <any root>/repos/nd500x/X -> "nd500x/X"         (path inside nd500x)
   <any root>/repos/nd500x   -> "nd500x"
   <any root>/ND/500/X       -> "ND-archive/500/X" (Ronny's ND archive)
@@ -26,9 +27,15 @@ file this repo already has keeps the name it has here, so one spelling stays
 per call. Two NDInsight files whose names differ only in case are an error.
 
 Usage:
-  NDINSIGHT_DIR=<NDInsight repo root> python3 tools/import_mon_calls.py [--dry-run]
+  NDINSIGHT_DIR=<NDInsight repo root> python3 tools/import_mon_calls.py [--dry-run | --check]
 
   --dry-run   say what would be written, renamed and removed; write nothing
+  --check     write nothing; exit 1 when the two copies differ (a file would be
+              written or removed), naming each file; exit 0 when they are equal
+
+The two copies are edited in the same round: a fact added to one copy only is
+lost the next time the import runs. Run --check before the import, and never
+run the import over uncommitted YAML in either repo.
 """
 
 import glob
@@ -46,6 +53,9 @@ SRC_REL = os.path.join("Developer", "MON", "calls")
 # value, the others are matched by the repo or folder name after any root.
 ABS = r"(?<![\w.])/[^\s'\"]*?"          # an absolute path, up to the name below
 REWRITES = [
+    # NDInsight paths written on another machine than this one (CI checks out
+    # NDInsight elsewhere), matched by the repo name like nd500x below.
+    (re.compile(ABS + r"/NDInsight/"), "NDInsight/"),
     (re.compile(ABS + r"/repos/nd500x/"), "nd500x/"),
     (re.compile(ABS + r"/repos/nd500x\b"), "nd500x"),
     (re.compile(ABS + r"/ND/500/"), "ND-archive/500/"),
@@ -56,7 +66,8 @@ LEFTOVER = re.compile(r"((^|[\s'\"(=])/[A-Za-z]+/[A-Za-z]|\b[A-Z]:\\)")
 
 
 def main():
-    dry_run = "--dry-run" in sys.argv[1:]
+    check = "--check" in sys.argv[1:]
+    dry_run = check or "--dry-run" in sys.argv[1:]
     root = os.environ.get("NDINSIGHT_DIR")
     if not root:
         print("ERROR: set NDINSIGHT_DIR to the root of the NDInsight repo")
@@ -122,6 +133,14 @@ def main():
             print("%s %s" % ("new" if old is None else "changed", name))
     for name in removed:
         print("remove %s (not in NDInsight)" % name)
+    if check:
+        if changed or removed:
+            print("CHECK FAILED: %d files differ between NDInsight and metadata/calls, %d only here;"
+                  " bring the older copy up to date by hand, never by running the import over newer text"
+                  % (changed, len(removed)))
+            return 1
+        print("Check passed: the %d YAML files in metadata/calls equal NDInsight" % len(out))
+        return 0
     if dry_run:
         print("Dry run: %d files would be written (%d new or changed), %d removed; nothing written"
               % (len(out), changed, len(removed)))

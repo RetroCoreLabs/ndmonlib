@@ -218,6 +218,21 @@ NDINSIGHT_DIR=<NDInsight repo root> python3 tools/generate_mon_status.py --extra
 # (Developer/MON/Monitor Calls.md in the NDInsight repo)
 ```
 
+### MON call YAML: two copies
+
+The call files in `metadata/calls/` are a copy of NDInsight `Developer/MON/calls/` (the master).
+Edit both copies in the same round, and never run the import over uncommitted YAML in either repo:
+the import writes NDInsight's text over this repo's, so a fact added here only is lost.
+
+```bash
+NDINSIGHT_DIR=<NDInsight repo root> python3 tools/import_mon_calls.py --check
+# Exit 1 naming every file that differs; write nothing. CI runs this
+# (.github/workflows/yaml-copies.yml) against NDInsight main.
+
+NDINSIGHT_DIR=<NDInsight repo root> python3 tools/import_mon_calls.py [--dry-run]
+# Copy NDInsight over metadata/calls, absolute paths rewritten to labels
+```
+
 ### ndparity
 
 ```bash
