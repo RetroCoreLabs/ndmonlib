@@ -721,6 +721,13 @@ and wrote 174B into the function word; both were wrong. Where the -2 is made (th
 the swapper, or the 5MPM answer path) is not found. Until it is, the handler stops by name on this
 case instead of returning a number nobody can explain.
 
+Found 2026-12-02 (M42): the -2 is not SINTRAN III's. Through PLANC's MONITOR_CALL (the Monitor
+Call Package) every 321B gives -2, function 1 included and also after a User Environment
+log-in (probes G321G, G321H); a direct `call 37000000321B` with function 1 succeeds (G321J). The
+package refuses 321B itself, as it does 432B. So what SINTRAN III does with a function outside
+1 to 8 from an ND-500 program is still not measured; it needs a direct-call probe. The handler
+still stops by name; its message now says this.
+
 ## M34 - Terminal break test in 8-bit mode for a byte with bit 7 set: not the carved rule (fixed)
 
 `mon_break_test` broke on a byte with bit 7 set in 8-bit mode (336B function 12B) when bit 7 of
@@ -818,21 +825,32 @@ code changed: the test now expects `m50n-a` 015B and `M50N-X` 001B `A` 015B. Not
 STRNG ctrl-A branch at 041447B..041453B (SOUTB with 136B) is not taken on lane 2 (no `^` was
 printed); why was not followed.
 
-## M42 - 321B function 1 from an ND-500 program writes nothing into the area (open)
+## M42 - 321B function 1 from an ND-500 program wrote nothing into the area (fixed 2026-12-02, parts open)
 
-What SINTRAN III does: function 1 of UEADM copies the user's User Environment record UEDAT
-(30B words) to the caller's area (ND-100 worker 066455B through CPYTU; measured from the ND-100
-by nd-lang probe MONQH).
+What SINTRAN III does, measured on lane 2 (SINTRAN III VSX/500 L on nd100x) with a direct
+`call 37000000321B, 3, function, user, descriptor`, the form WP-500-N08 uses at 0x0809D6DC
+(nd-lang probe G321J, `docs/measurements/user-environment-2026-12-02.md` section 5):
 
-What ndmonlib does: the ND-500 entry mon_321B_UEAdministrator clears K and returns, but writes
-nothing into the area. WP-500-N08 calls `321B, 3, function 1, area, 48 bytes`, copies halfword
-16B of the area and tests bit 1 of it; with nothing written it tests whatever its stack held
-(halfword 20B was 0x0803 in an nd500x trace). nd-lang
-`docs/measurements/user-environment-2026-12-02.md` section 3.
+- the third argument is a descriptor [byte count:4][area address:4];
+- function 1, count 48: 24 halfwords of the user's UEDAT record written, nothing after them,
+  no error return; count 10: 10 bytes; user 0 and user 1 the same;
+- a user logged in without User Environment: all 24 halfwords 0;
+- SYSTEM after a User Environment log-in: halfword 16B is 6 (bit 1 set, the bit WP-500-N08
+  tests), also 11B 10671B, 13B 407B, 24B 54127B.
 
-Not known yet: the ND-500 argument contract of function 1 (which argument is the area, by
-reference or by value, and what the length argument does), and the record for a user who did
-not log in through User Environment. Both to be measured on lane 2.
+What ndmonlib did: the ND-500 entry cleared K and wrote nothing, so WP-500 tested whatever its
+stack held (halfword 20B was 0x0803 in an nd500x trace).
+
+The fix: function 1 copies the session's UEDAT (the record the ND-100 path copies, all 0 unless
+something wrote it with function 2) into the area, count bytes. A shell user has not logged in
+through User Environment, so WP-500 now reads bit 1 = 0 for that reason.
+Test: the G321J check in test_mon_handlers (failed before the change).
+
+Still open (each stops by name):
+- functions 2 to 8 from an ND-500 program: not measured; they still return success and read or
+  write nothing, as before (the ND Linker's EXIT calls function 2);
+- a count of 0 or above 48;
+- a function outside 1 to 8 (see M33).
 
 ## M41 - Typed-ahead bytes were tested for break and echo when they came in, with the wrong tables (fixed 2026-12-01)
 

@@ -85,20 +85,59 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
     mon_log(MON_LOG_DEBUG, MON_ID_321B ": IN: selector=%u (args=%u)",
             selector, ctx->arg_count);
 
-    /* A function outside 1 to 8 from an ND-500 program, measured on SINTRAN III VSX/500 L
-     * (nd-lang probe G321F on lane 2, functions 9, 0 and -1): the error return, ERRCODE
-     * 37777777776B (-2), and the function word left as it was. The ND-100 worker puts 201B in A
-     * for the same case (065470B LDA 124, P-relative, the word 000201B); where the ND-500's -2
-     * comes from is not known, so the call stops by name rather than give a number not
-     * understood (ndmonlib BUGS.md M33). */
+    /* A function outside 1 to 8 from an ND-500 program. nd-lang probe G321F (functions 9, 0
+     * and -1) saw the error return with ERRCODE 37777777776B (-2), but it called through
+     * PLANC's MONITOR_CALL, and the Monitor Call Package gives -2 for 321B with any
+     * function and never calls SINTRAN III (probes G321G and G321H, also function 1, lane 2,
+     * 2026-12-02). So what SINTRAN III does is not measured. The ND-100 worker puts 201B in A
+     * for the same case (065470B LDA 124, P-relative, the word 000201B). The call stops by
+     * name (ndmonlib BUGS.md M33, M42). */
     if (selector < 1 || selector > 8) {
-        mon_request_halt(ctx, "UEAdministrator (321B) from an ND-500 program with a function outside 1 to 8: "
-                              "SINTRAN III gave ERRCODE -2, which is not understood yet (BUGS.md M33)");
+        mon_request_halt(ctx, "UEAdministrator (321B) from an ND-500 program with a function outside 1 to 8 "
+                              "was not measured: the -2 of G321F came from the Monitor Call Package "
+                              "(BUGS.md M33, M42)");
         return MON_ERROR;
     }
 
-    /* In range -> the worker's success epilogue at 066644B takes the skip
-     * return (K clear). We expose no per-user table; return w1 = 0. */
+    /* Function 1: the user's UEDAT record into the area. Measured with a direct
+     * `call 37000000321B, 3, function, user, descriptor` (the form of WP-500-N08 at
+     * 0x0809D6DC) by nd-lang probe G321J on SINTRAN III VSX/500 L (lane 2):
+     *   - the third argument is a descriptor [byte count:4][area address:4];
+     *   - count 48 wrote 24 halfwords (all 0 for a user logged in without User
+     *     Environment; after a UE log-in halfword 16B was 6, bit 1 set) and nothing after
+     *     them; count 10 wrote 10 bytes; user 0 and user 1 gave the same record;
+     *   - K clear (no error return) in each case.
+     * The record is the session's UEDAT, the same one the ND-100 path (MONQH) copies out.
+     * A count above 48, or 0, was not measured and stops by name (BUGS.md M42).
+     * Functions 2 to 8 from an ND-500 program were not measured: they keep the old answer
+     * (K clear, nothing read or written), which the ND Linker's EXIT (function 2) runs
+     * through. That answer is open, BUGS.md M42.
+     * (The values G321F, G321G and G321H saw, ERRCODE -2, came from the Monitor Call
+     * Package, which refuses 321B itself; they never reached SINTRAN III.) */
+    if (selector == 1u) {
+        if (ctx->arg_count < 3u || !ctx->read_word || !ctx->write_byte) {
+            mon_request_halt(ctx, "UEAdministrator (321B) function 1 from an ND-500 program without "
+                                  "the descriptor argument was not measured (BUGS.md M42)");
+            return MON_ERROR;
+        }
+        const uint32_t desc = ctx->arg_addresses[2];
+        const uint32_t count = ctx->read_word(ctx->cpu, desc);
+        const uint32_t area = ctx->read_word(ctx->cpu, desc + 4u);
+        if (count == 0u || count > 2u * MON_UE_DATA_WORDS) {
+            mon_request_halt(ctx, "UEAdministrator (321B) function 1 from an ND-500 program with a "
+                                  "byte count of 0 or above 48 was not measured (BUGS.md M42)");
+            return MON_ERROR;
+        }
+        uint16_t words[MON_UE_DATA_WORDS];
+        mon_ue_data_get(words);
+        for (uint32_t i = 0; i < count; i++) {
+            const uint16_t w = words[i / 2u];
+            ctx->write_byte(ctx->cpu, area + i, (uint8_t)((i & 1u) ? w : (w >> 8)));
+        }
+    }
+
+    /* The worker's success epilogue at 066644B takes the skip return (K clear);
+     * w1 = 0 (inference, see the contract above). */
     if (ctx->set_i1) {
         ctx->set_i1(ctx->cpu, 0);
     }

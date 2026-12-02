@@ -2222,6 +2222,46 @@ static void test_nd100_50B(void) {
                   "ND-500 321B function 9: stops by name, the function word kept (G321F)");
         }
 
+        /* 321B function 1 from an ND-500 program with a direct call 37000000321B, the form
+         * WP-500-N08 uses (0x0809D6DC): the function, the user, and a descriptor [byte count:4]
+         * [area address:4] (nd-lang probe G321J, SINTRAN III VSX/500 L on nd100x, lane 2).
+         * A user logged in without User Environment: count 48 gave 24 halfwords of 0 and left the
+         * halfwords after them; count 10 wrote 10 bytes. BUGS.md M42. */
+        {
+            static const uint16_t none[MON_UE_DATA_WORDS] = {0};
+            mon_ue_data_put(none);
+            MonContext x;
+            int ok = 1;
+            static const uint32_t counts[2] = {48u, 10u};
+            for (int n = 0; n < 2; n++) {
+                init_ctx(&x);
+                for (uint32_t a = 0x500; a < 0x540; a += 4u) mock_write_word(NULL, a, 0x5A5A5A5Au);
+                mock_write_word(NULL, 0x300, 1u);
+                mock_write_word(NULL, 0x304, 0u);
+                mock_write_word(NULL, 0x400, counts[n]);
+                mock_write_word(NULL, 0x404, 0x500u);
+                x.arg_count = 3; x.arg_addresses[0] = 0x300; x.arg_addresses[1] = 0x304;
+                x.arg_addresses[2] = 0x400;
+                x.mon_number = 0321;
+                ok = ok && mon_dispatch(&x) == MON_SUCCESS && !x.halt_requested;
+                for (uint32_t b = 0; b < 0x40u; b++) {
+                    ok = ok && mock_read_byte(NULL, 0x500 + b) == (b < counts[n] ? 0u : 0x5Au);
+                }
+            }
+            check(ok, "ND-500 321B function 1, descriptor form: count 48 gives the 24 halfwords of "
+                      "UEDAT (0 without a UE log-in), count 10 gives 10 bytes, the rest untouched (G321J)");
+
+            init_ctx(&x);
+            mock_write_word(NULL, 0x300, 1u);
+            mock_write_word(NULL, 0x304, 0u);
+            mock_write_word(NULL, 0x400, 64u);
+            mock_write_word(NULL, 0x404, 0x500u);
+            x.arg_count = 3; x.arg_addresses[0] = 0x300; x.arg_addresses[1] = 0x304; x.arg_addresses[2] = 0x400;
+            x.mon_number = 0321;
+            check(mon_dispatch(&x) == MON_ERROR && x.halt_requested,
+                  "ND-500 321B function 1 with count 64: not measured, stops by name");
+        }
+
         /* 65B from an ND-100 program (nd-lang probes MONQR, MONQS, MONQT on lane 2): A the error
          * number; CR LF, the text, CR LF as 64B prints it, then the program ends */
         {
