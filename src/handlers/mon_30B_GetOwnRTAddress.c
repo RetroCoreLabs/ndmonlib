@@ -39,7 +39,7 @@ MonResult mon_work_30B_GetOwnRTAddress(MonContext* ctx, MonArgs_30B* a) {
         static char why[160];
         snprintf(why, sizeof why,
                  "30B GetOwnRTAddress: the address of the background RT program of terminal %u "
-                 "is not known (only BAK01 of terminal 1 was measured)",
+                 "is not known (none of BAK01 to BAK99 is left for it)",
                  (unsigned)s->terminal_no);
         mon_request_halt(ctx, why);
         return MON_ERROR;

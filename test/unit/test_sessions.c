@@ -599,6 +599,37 @@ static void user_calls(void)
     s_n = 0;
 }
 
+/* A host without a console: its first terminal is number 1, with BAK01 and SCRATCH01. */
+static void no_console(void)
+{
+    static MonSession one;
+    mon_session_init(&one);
+    check(mon_session_add(&one, 1) == 0, "with a console number 1 is taken");
+    mon_session_remove(NULL);
+    check(mon_session_add(&one, 0) == 1 && one.background_no == 1 &&
+          strcmp(one.scratch_file, "(SCRATCH)SCRATCH01") == 0 && mon_session_rt(&one)->address == 023337u,
+          "with no console the first terminal is 1: BAK01, SCRATCH01");
+    mon_session_remove(&one);
+    mon_session_init(&mon_system()->console);
+    check(mon_session_add(&one, 1) == 0, "the console is back on the list");
+}
+
+/* Every background program of the L07 list (SYMBOL-2-LIST lines 175 to 273) has an address. */
+static void background_programs(void)
+{
+    MonSystem *sys = mon_system();
+    static MonSession t;
+    mon_session_init(&t);
+    t.background_no = 5;
+    check(mon_session_rt(&t) != NULL && mon_session_rt(&t)->address == 023467u &&
+          strcmp(mon_session_rt(&t)->name, "BAK05") == 0, "BAK05 023467B");
+    t.background_no = 61;
+    check(mon_session_rt(&t) != NULL && mon_session_rt(&t)->address == 026007u, "BAK61 026007B");
+    t.background_no = 99;
+    check(mon_session_rt(&t) != NULL && mon_session_rt(&t)->address == 027513u, "BAK99 027513B");
+    check(sys->background_rt_count == MON_BACKGROUND_MAX, "as many as there are numbers");
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -620,6 +651,8 @@ int main(void)
 #endif
     passwords();
     user_calls();
+    no_console();
+    background_programs();
     char cmd[128];
     (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);
     if (system(cmd) != 0)

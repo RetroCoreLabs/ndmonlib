@@ -316,7 +316,6 @@ typedef struct MonSession {
  * ========================================================================= */
 
 #define MON_ROOT_PATH_MAX 512u
-#define MON_BACKGROUND_RT_MAX 8u
 #define MON_BACKGROUND_MAX 99u      /* two digits in SCRATCHnn; the pack's own count not measured */
 
 typedef struct MonSystem {
@@ -341,7 +340,7 @@ typedef struct MonSystem {
     bool       vtm_loaded;
 
     /* The RT descriptions of the terminals' background RT programs whose address is known */
-    MonRtDescription background_rt[MON_BACKGROUND_RT_MAX];
+    MonRtDescription background_rt[MON_BACKGROUND_MAX];
     size_t           background_rt_count;
 
     /* The terminal each background program is given to, by nn - 1 (0: none yet). A terminal keeps
@@ -352,7 +351,8 @@ typedef struct MonSystem {
      * lane-2 pack has "--- RETROCORE EMULATED L ---": it is the system's own text. */
     char system_name[64];
 
-    /* The session whose monitor call is being handled; the console session, always on the list; the list. */
+    /* The session whose monitor call is being handled; the console session, on the list from the start
+     * (mon_session_remove); the list. */
     MonSession* serving;
     MonSession  console;
     MonSession* sessions;
@@ -397,7 +397,9 @@ void mon_session_set_terminal(MonSession* s, uint16_t terminal_no);
 uint16_t mon_session_add(MonSession* s, uint16_t terminal_no);
 
 /* Takes s off the list (nothing when it is not on it), before its record is freed. Releases nothing:
- * mon_session_end does that. */
+ * mon_session_end does that. NULL: the console session. A host at whose console nobody sits takes it
+ * off at its start; number 1, BAK01 and SCRATCH01 are then free for its first terminal
+ * (mon_session_add with 0 or 1). mon_session_init of the console session puts it back. */
 void mon_session_remove(MonSession* s);
 
 /* What a LOGOUT typed by the user releases in the session being served: what mon_session_end gives

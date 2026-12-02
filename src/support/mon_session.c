@@ -14,18 +14,47 @@
  * SYMBOL-2-LIST.SYMB.TXT line 175, BAK01=023337) and measured on lane 2 (SINTRAN III VSX/500 L
  * on nd100x): MON 30B gave 023337B to an ND-100 program on terminal 1 (nd-lang probe MONRB) and
  * to an ND-500 program on terminal 1 (nd-lang probe G30R). BAK02 to BAK04: 30B from three other
- * terminals (nd-lang docs/measurements/log-in-out-2026-12-02.md section 4). The other BAKnn are not
- * entered: an entry would be a number nobody has checked. */
+ * terminals (nd-lang docs/measurements/log-in-out-2026-12-02.md section 4), each the address the
+ * list has. BAK05 to BAK99: from the list (lines 179 to 273), not measured. */
 typedef struct {
     uint16_t    address;
     const char* name;
 } BackgroundRt;
 
-static const BackgroundRt k_background_rt[] = {
-    {023337u, "BAK01"},
-    {023365u, "BAK02"},
-    {023413u, "BAK03"},
-    {023441u, "BAK04"},
+static const BackgroundRt k_background_rt[MON_BACKGROUND_MAX] = {
+    {0023337u, "BAK01"}, {0023365u, "BAK02"}, {0023413u, "BAK03"},
+    {0023441u, "BAK04"}, {0023467u, "BAK05"}, {0023515u, "BAK06"},
+    {0023543u, "BAK07"}, {0023571u, "BAK08"}, {0023617u, "BAK09"},
+    {0023645u, "BAK10"}, {0023673u, "BAK11"}, {0023721u, "BAK12"},
+    {0023747u, "BAK13"}, {0023775u, "BAK14"}, {0024023u, "BAK15"},
+    {0024051u, "BAK16"}, {0024077u, "BAK17"}, {0024125u, "BAK18"},
+    {0024153u, "BAK19"}, {0024201u, "BAK20"}, {0024227u, "BAK21"},
+    {0024255u, "BAK22"}, {0024303u, "BAK23"}, {0024331u, "BAK24"},
+    {0024357u, "BAK25"}, {0024405u, "BAK26"}, {0024433u, "BAK27"},
+    {0024461u, "BAK28"}, {0024507u, "BAK29"}, {0024535u, "BAK30"},
+    {0024563u, "BAK31"}, {0024611u, "BAK32"}, {0024637u, "BAK33"},
+    {0024665u, "BAK34"}, {0024713u, "BAK35"}, {0024741u, "BAK36"},
+    {0024767u, "BAK37"}, {0025015u, "BAK38"}, {0025043u, "BAK39"},
+    {0025071u, "BAK40"}, {0025117u, "BAK41"}, {0025145u, "BAK42"},
+    {0025173u, "BAK43"}, {0025221u, "BAK44"}, {0025247u, "BAK45"},
+    {0025275u, "BAK46"}, {0025323u, "BAK47"}, {0025351u, "BAK48"},
+    {0025377u, "BAK49"}, {0025425u, "BAK50"}, {0025453u, "BAK51"},
+    {0025501u, "BAK52"}, {0025527u, "BAK53"}, {0025555u, "BAK54"},
+    {0025603u, "BAK55"}, {0025631u, "BAK56"}, {0025657u, "BAK57"},
+    {0025705u, "BAK58"}, {0025733u, "BAK59"}, {0025761u, "BAK60"},
+    {0026007u, "BAK61"}, {0026035u, "BAK62"}, {0026063u, "BAK63"},
+    {0026111u, "BAK64"}, {0026137u, "BAK65"}, {0026165u, "BAK66"},
+    {0026213u, "BAK67"}, {0026241u, "BAK68"}, {0026267u, "BAK69"},
+    {0026315u, "BAK70"}, {0026343u, "BAK71"}, {0026371u, "BAK72"},
+    {0026417u, "BAK73"}, {0026445u, "BAK74"}, {0026473u, "BAK75"},
+    {0026521u, "BAK76"}, {0026547u, "BAK77"}, {0026575u, "BAK78"},
+    {0026623u, "BAK79"}, {0026651u, "BAK80"}, {0026677u, "BAK81"},
+    {0026725u, "BAK82"}, {0026753u, "BAK83"}, {0027001u, "BAK84"},
+    {0027027u, "BAK85"}, {0027055u, "BAK86"}, {0027103u, "BAK87"},
+    {0027131u, "BAK88"}, {0027157u, "BAK89"}, {0027205u, "BAK90"},
+    {0027233u, "BAK91"}, {0027261u, "BAK92"}, {0027307u, "BAK93"},
+    {0027335u, "BAK94"}, {0027363u, "BAK95"}, {0027411u, "BAK96"},
+    {0027437u, "BAK97"}, {0027465u, "BAK98"}, {0027513u, "BAK99"},
 };
 
 /* The one emulated SINTRAN III. In the model of nd-lang docs/plan-sintran-state.md section 7
@@ -40,8 +69,7 @@ static void system_init(MonSystem* sys) {
     sys->clock_pinned_epoch = MON_CLOCK_PINNED_EPOCH_DEFAULT;
     sys->serving = &sys->console;
     sys->background_terminal[0] = 1u;
-    for (size_t i = 0; i < sizeof k_background_rt / sizeof k_background_rt[0]
-                       && i < MON_BACKGROUND_RT_MAX; i++) {
+    for (size_t i = 0; i < sizeof k_background_rt / sizeof k_background_rt[0]; i++) {
         MonRtDescription* rt = &sys->background_rt[sys->background_rt_count++];
         rt->background_no = (uint16_t)(i + 1u);
         rt->terminal = (i == 0u) ? 1u : 0u;
@@ -103,7 +131,7 @@ void mon_session_init(MonSession* s) {
     strcpy(s->user, "GUEST");
     s->scratch_counter = 1;
     mon_session_set_terminal(s, 1u);
-    if (s == &sys->console) {  /* the console is always on the list */
+    if (s == &sys->console) {  /* the console is on the list until a host without one takes it off */
         s->listed = true;
         s->next = sys->sessions;
         sys->sessions = s;
@@ -155,6 +183,7 @@ uint16_t mon_session_add(MonSession* s, uint16_t terminal_no) {
 }
 
 void mon_session_remove(MonSession* s) {
+    if (!s) s = &mon_system()->console;
     for (MonSession** at = &mon_system()->sessions; *at; at = &(*at)->next) {
         if (*at == s) {
             *at = s->next;

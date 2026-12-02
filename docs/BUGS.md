@@ -45,6 +45,11 @@ CLEAR-PASSWORD. Measurements: nd-lang `docs/measurements/log-in-out-2026-12-02.m
 number, and an empty scratch file's object entry had byte count 0 (that check failed first; SINTRAN III:
 37777777777B).
 
+Built 2026-12-02 (`test_sessions`, 5 checks failed first; asked by sintranx S21): a host without a console takes it off the
+list with `mon_session_remove(NULL)`, and its first terminal is number 1; 30B and 27B know BAK05 to BAK99 (until then
+BAK01 to BAK04 only, and 30B stopped by name in the fourth terminal). BAK01 to BAK04 are measured on lane 2 and equal to the
+list; BAK05 to BAK99 are from the L07 list alone, not measured. The text of 30B's YAML still says BAK02 and up are not entered.
+
 Open:
 - **Two users, one file** (built 2026-12-02: one record for an open file over all sessions, `share_answer` in
   `mon_file_table.c`, tests `sessions` (its first form: 4 checks failed), `mon_handlers`). Not measured: 12B
