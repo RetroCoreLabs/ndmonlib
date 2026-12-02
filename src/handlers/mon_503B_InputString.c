@@ -39,6 +39,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_session.h"
 #include <stdbool.h>
 #include "mon_terminal_state.h"
 #include "mon_device_io.h"
@@ -56,6 +57,24 @@
  * by name on any other value. */
 static bool strategy_known(int32_t s) {
     return s >= -1 && s <= 8;
+}
+
+/* A host that waits outside the call (MonSession.reads_wait_outside): whether the bytes typed
+ * so far neither end the line nor fill the buffer, so that the read below would wait for a key
+ * inside the call. The break test is the terminal's (503B and 511B have set its tables). An
+ * escape character with escape enabled ends the read. Only a typed console that can show its
+ * bytes; every other one is read as without such a host. */
+static bool line_not_there_yet(ConsoleIO* console, uint32_t max_bytes) {
+    if (!mon_session()->reads_wait_outside || !console || !console->is_typed ||
+        !console->is_typed(console->context) || !console->peek_waiting) return false;
+    if (mon_console_line_waiting(max_bytes) != 0) return false;
+    uint8_t seen[DVINST_MAX_BYTES];
+    size_t n = console->peek_waiting(console->context, seen, sizeof seen);
+    if (n > sizeof seen) n = sizeof seen;
+    for (size_t i = 0; i < n; i++) {
+        if (mon_is_escape_break(1u, seen[i])) return false;
+    }
+    return true;
 }
 
 MonResult mon_503B_InputString(MonContext* ctx) {
@@ -324,6 +343,16 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
             ctx->wait_device = device_no;
             return MON_SUCCESS;  /* not committed; CPU rewinds and retries */
         }
+
+        if (line_not_there_yet(console, max_bytes)) {
+            mon_log(MON_LOG_DEBUG, MON_ID_503B ": part of a line on device %u - suspend", device_no);
+            mon_session()->part_line_on = true;
+            mon_session()->part_line_at = ctx->instruction_address;
+            ctx->wait_requested = 1;
+            ctx->wait_device = device_no;
+            return MON_SUCCESS;  /* not committed; nothing taken, made again when a byte comes */
+        }
+        mon_session()->part_line_on = false;
 
         while (bytes_read < max_bytes) {
             /* Check if we have a console configured */

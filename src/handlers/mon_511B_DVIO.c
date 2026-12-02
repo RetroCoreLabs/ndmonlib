@@ -95,6 +95,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_device_io.h"
+#include "mon_session.h"
 #include <stdlib.h>
 
 /* Argument indices - see the mapping table above. */
@@ -134,7 +135,13 @@ MonResult mon_511B_DVIO(MonContext* ctx) {
             device_no, device_no, out_bytes, out_buffer, max_bytes, in_buffer);
 
     /* ---- Output phase: write the prompt (504B DVOUTS core) ---------------- */
-    MonResult r = mon_dvouts_write(ctx, device_no, out_bytes, out_buffer);
+    /* Not again when this is the same call coming back with part of its line typed (a host that
+     * waits outside the call, MonSession.reads_wait_outside): without such a host the line is
+     * read in one go after one prompt. */
+    const bool part_line = mon_session()->part_line_on &&
+                           mon_session()->part_line_at == ctx->instruction_address;
+    MonResult r = part_line ? MON_SUCCESS
+                            : mon_dvouts_write(ctx, device_no, out_bytes, out_buffer);
     if (r != MON_SUCCESS) {
         mon_log(MON_LOG_WARN, MON_ID_511B ": output phase failed");
         return r;  /* error already set on ctx by the core */

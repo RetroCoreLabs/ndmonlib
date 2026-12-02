@@ -575,6 +575,28 @@ int mon_sintran_name_matches(const char* pattern, const char* host_base);
  * (wait_for_new_input) when the console has that. */
 int mon_console_wait_for_input(void);
 
+/* The same wait in two parts, for a host whose SINTRAN state lives on one thread and whose
+ * programs run on others. mon_console_wait_begin, on the thread that owns the SINTRAN state and
+ * with the session served, notes what to wait for; mon_console_wait_block then waits on any
+ * thread. It reads only the note and calls the console's own wait, so other sessions' calls go
+ * on meanwhile. The console's wait functions must be safe to call beside its other functions
+ * from another thread; a host that ends a run makes them return (Nd100RunRequest and
+ * Nd500RunRequest, stop_flag). */
+typedef struct MonInputWait {
+    int ready;                 /* 1: bytes are in already, nothing to wait for */
+    int (*wait)(void* ctx);    /* the console's wait; NULL: it cannot wait */
+    void* context;             /* its context */
+} MonInputWait;
+
+void mon_console_wait_begin(MonInputWait* w);
+
+/* 1 when input is there, 0 when none can come any more or the console cannot wait. Inline, so
+ * that it is no call into ndmonlib. */
+static inline int mon_console_wait_block(const MonInputWait* w) {
+    if (w->ready) return 1;
+    return w->wait ? w->wait(w->context) : 0;
+}
+
 void mon_file_table_set_console(ConsoleIO* console);
 
 /* Returns the console I/O handler, or NULL if not set.

@@ -1949,18 +1949,29 @@ ConsoleIO* mon_file_table_get_console(void) {
 /* Set by mon_console_line_waiting when the bytes waiting are not a whole line yet: the next
  * wait is for a byte not seen, not for any byte. */
 
-int mon_console_wait_for_input(void) {
-    if (!mon_session()->console_wait_new && mon_tin_count() > 0) return 1;   /* bytes already in */
-    if (mon_session()->console_wait_new) {
-        mon_session()->console_wait_new = 0;
-        if (mon_session()->console && mon_session()->console->wait_for_new_input) {
-            return mon_session()->console->wait_for_new_input(mon_session()->console->context);
+void mon_console_wait_begin(MonInputWait* w) {
+    MonSession* s = mon_session();
+    ConsoleIO* c = s->console;
+    memset(w, 0, sizeof *w);
+    if (c) w->context = c->context;
+    if (!s->console_wait_new && mon_tin_count() > 0) {   /* bytes already in */
+        w->ready = 1;
+        return;
+    }
+    if (s->console_wait_new) {
+        s->console_wait_new = 0;
+        if (c && c->wait_for_new_input) {
+            w->wait = c->wait_for_new_input;
+            return;
         }
     }
-    if (mon_session()->console && mon_session()->console->wait_for_input) {
-        return mon_session()->console->wait_for_input(mon_session()->console->context);
-    }
-    return 0;  /* Headless/scripted console cannot block; host decides */
+    if (c) w->wait = c->wait_for_input;   /* NULL: a headless or scripted console; host decides */
+}
+
+int mon_console_wait_for_input(void) {
+    MonInputWait w;
+    mon_console_wait_begin(&w);
+    return mon_console_wait_block(&w);
 }
 
 int mon_console_poll_user_break(void) {
@@ -2174,23 +2185,20 @@ int mon_console_cr_waiting(void) {
     return 0;
 }
 
-static struct {
-    int on;
-    uint32_t at;
-} g_read_wait;
-
 void mon_console_read_wait_mark(uint32_t at) {
-    g_read_wait.on = 1;
-    g_read_wait.at = at;
+    mon_session()->read_wait_on = true;
+    mon_session()->read_wait_at = at;
 }
 
 int mon_console_read_waited(uint32_t at) {
-    return g_read_wait.on && g_read_wait.at == at;
+    return mon_session()->read_wait_on && mon_session()->read_wait_at == at;
 }
 
 void mon_console_read_wait_clear(void) {
-    g_read_wait.on = 0;
-    g_read_wait.at = 0;
+    mon_session()->read_wait_on = false;
+    mon_session()->read_wait_at = 0;
+    mon_session()->part_line_on = false;
+    mon_session()->part_line_at = 0;
 }
 
 void mon_queue_console_input(const char* input) {

@@ -190,6 +190,19 @@ typedef struct MonSession {
     /* Console: the transport of the terminal bytes and the type-ahead of the standard input */
     ConsoleIO*    console;
     int           console_wait_new;
+    /* The read that found nothing typed and waits (BUGS.md M35): the address of its MON. Each
+     * session has its own; a read of one terminal must not end the wait of another. */
+    bool          read_wait_on;
+    uint32_t      read_wait_at;
+    /* The host's program thread does the input waits (mon_console_wait_begin), so that the
+     * thread that owns the SINTRAN state never waits for a key: a read of a whole line from a
+     * typed console (503B, 511B) then waits, not committed, until the line is there, in place
+     * of a console read that waits inside the call. Set by the run libraries. */
+    bool          reads_wait_outside;
+    /* Such a read that has seen part of its line: the address of its MON. 511B writes its
+     * prompt once for it. */
+    bool          part_line_on;
+    uint32_t      part_line_at;
     unsigned char stdio_ahead[MON_STDIO_AHEAD_MAX];
     size_t        stdio_ahead_head;
     size_t        stdio_ahead_count;

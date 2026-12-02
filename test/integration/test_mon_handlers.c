@@ -5346,6 +5346,124 @@ static void test_dvio_511B_sets_terminal_tables(void) {
     mon_terminal_state_reset();
 }
 
+/* A host whose program threads do the input waits (MonSession.reads_wait_outside): no read
+ * waits for a key inside the call. The console counts reads made when it holds nothing, which
+ * on a terminal would wait. */
+static char  tw_keys[64];
+static size_t tw_n, tw_pos;
+static int   tw_empty_reads;
+static int   tw_read(void* c) {
+    (void)c;
+    if (tw_pos < tw_n) return (int)(uint8_t)tw_keys[tw_pos++];
+    tw_empty_reads++;
+    return -1;
+}
+static bool  tw_avail(void* c) { (void)c; return tw_pos < tw_n; }
+static int   tw_peek(void* c) { (void)c; return tw_pos < tw_n ? (int)(uint8_t)tw_keys[tw_pos] : -1; }
+static bool  tw_typed(void* c) { (void)c; return true; }
+static bool  tw_gone(void* c) { (void)c; return false; }
+static size_t tw_waiting(void* c, uint8_t* out, size_t max) {
+    (void)c;
+    for (size_t i = 0; tw_pos + i < tw_n && i < max; i++) out[i] = (uint8_t)tw_keys[tw_pos + i];
+    return tw_n - tw_pos;
+}
+static int   tw_wait(void* c) { (void)c; return 1; }
+static int   tw_wait_new(void* c) { (void)c; return 0; }
+static ConsoleIO tw_console = { .read_char = tw_read, .write_char = capture_char,
+                                .char_available = tw_avail, .peek_char = tw_peek,
+                                .peek_waiting = tw_waiting, .is_typed = tw_typed,
+                                .line_gone = tw_gone, .wait_for_input = tw_wait,
+                                .wait_for_new_input = tw_wait_new };
+static void tw_type(const char* k) {
+    const size_t n = strlen(k);
+    memcpy(&tw_keys[tw_n], k, n);
+    tw_n += n;
+}
+static void tw_start(void) {
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+    while (mon_read_command_buffer_char() != -1) { }
+    tw_n = tw_pos = 0;
+    tw_empty_reads = 0;
+    out_len = 0;
+    out_text[0] = '\0';
+    mon_file_table_set_console(&tw_console);
+    mon_session()->reads_wait_outside = true;
+}
+static MonResult call_511B_prompt(MonContext* ctx) {
+    init_ctx(ctx);
+    ctx->instruction_address = 0x01001000u;
+    mock_write_word(NULL, 0x300, 1u);
+    mock_write_word(NULL, 0x304, 5u);
+    memcpy(&mock_mem[0x500], "NDL: ", 5);
+    mock_write_word(NULL, 0x310, 2u);
+    mock_write_word(NULL, 0x314, 0xFFFFFFFFu);
+    mock_write_word(NULL, 0x340, 100u);
+    ctx->arg_count = 16;
+    ctx->arg_addresses[0] = 0x300; ctx->arg_addresses[1] = 0x304;
+    ctx->arg_addresses[2] = 0x500; ctx->arg_addresses[3] = 0x600;
+    ctx->arg_addresses[4] = 0x310; ctx->arg_addresses[5] = 0x314;
+    for (int i = 6; i <= 13; i++) ctx->arg_addresses[i] = 0x320u + (uint32_t)(i - 6) * 4u;
+    ctx->arg_addresses[14] = 0x340; ctx->arg_addresses[15] = 0x344;
+    ctx->mon_number = 0511u;
+    return mon_dispatch(ctx);
+}
+static void test_reads_wait_outside(void) {
+    MonContext ctx;
+    MonInputWait w;
+    printf("== reads that wait outside the call (503B, 511B, two sessions) ==\n");
+    ConsoleIO* before = mon_file_table_get_console();
+
+    tw_start();
+    tw_type("HE");
+    check(call_503B(&ctx, 1u, 2, 2) == MON_SUCCESS && ctx.wait_requested == 1,
+          "503B with part of a line: waits, not committed");
+    check(tw_empty_reads == 0, "503B with part of a line: no console read that would wait");
+    mon_console_wait_begin(&w);
+    check(!w.ready && w.wait == tw_wait_new, "the wait is for a byte not seen yet");
+    tw_type("LP\r");
+    check(call_503B(&ctx, 1u, 2, 2) == MON_SUCCESS && ctx.wait_requested == 0 &&
+              mock_read_word(NULL, 0x308) == 5u && mock_read_byte(NULL, 0x400) == 'H' &&
+              mock_read_byte(NULL, 0x403) == 'P',
+          "503B made again when the line is there: HELP RETURN");
+    check(tw_empty_reads == 0, "503B: no console read that would wait, to the end");
+    char outside[64];
+    memcpy(outside, out_text, sizeof outside);
+    tw_start();
+    mon_session()->reads_wait_outside = false;
+    tw_type("HELP\r");
+    (void)call_503B(&ctx, 1u, 2, 2);
+    check(strcmp(outside, out_text) == 0, "503B: the echo is the one of a line read in one go");
+
+    tw_start();
+    tw_type("L");
+    check(call_511B_prompt(&ctx) == MON_SUCCESS && ctx.wait_requested == 1, "511B with part of a line: waits");
+    tw_type("O");
+    check(call_511B_prompt(&ctx) == MON_SUCCESS && ctx.wait_requested == 1, "511B with more of it: waits");
+    tw_type("\r");
+    check(call_511B_prompt(&ctx) == MON_SUCCESS && ctx.wait_requested == 0 &&
+              memcmp(&mock_mem[0x600], "LO\r", 3) == 0, "511B with the line: LO RETURN");
+    check(strcmp(out_text, "NDL: ") == 0 && tw_empty_reads == 0, "511B: the prompt once, no read that would wait");
+
+    /* Each session has its own waiting 1B: a read of another session does not end it. */
+    tw_start();
+    static MonSession other;
+    mon_session_init(&other);
+    mon_console_read_wait_mark(0x2000u);
+    MonSession* served = mon_session_serve(&other);
+    check(!mon_console_read_waited(0x2000u), "another session has no waiting read");
+    mon_console_read_wait_clear();
+    (void)mon_session_serve(served);
+    check(mon_console_read_waited(0x2000u), "the session's own waiting read is still there");
+    mon_console_read_wait_clear();
+
+    mon_session()->reads_wait_outside = false;
+    mon_file_table_set_console(before);
+    mon_clear_console_queue();
+    mon_terminal_state_reset();
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -5355,6 +5473,7 @@ int main(void) {
     test_line_gone_gives_316B();
     test_typed_ahead_line_read_with_503B_tables();
     test_dvio_511B_sets_terminal_tables();
+    test_reads_wait_outside();
     test_getownrtaddress_30B_nd100();
     test_getownrtaddress_30B_nd500();
     test_getrtdescr_27B_copies_kept_words();
