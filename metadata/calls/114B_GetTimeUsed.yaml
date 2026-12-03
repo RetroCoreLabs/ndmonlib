@@ -99,14 +99,21 @@ extraction:
 emulation:
   status: implemented
   nd500x_handler: nd500x/src/libmon/handlers/mon_114B_GetTimeUsed.c
-  last_updated: '2026-07-17'
+  last_updated: '2026-12-03'
 
   note: >-
-    Returns elapsed CPU time in basic time units (1/50 s) from mon_clock. Two
-    modes (commit 4fa340a): unpinned = real host CLOCK_MONOTONIC elapsed since
-    session start; ND500X_PIN_CLOCK set = ALWAYS 0, so the run is
-    bit-reproducible. A guest that waits for TUSED to advance would spin forever
-    in pinned mode - no observed program does.
+    Returns the CPU time of the calling program's machine (ND-100 time for an
+    ND-100 program, ND-500 time for an ND-500 program) since the log-in, in
+    basic time units (1/50 s). ndmonlib counts it from the instructions the run
+    library reports (mon_cpu_executed) and the machine's instructions a second
+    (mon_cpu_rate_set: nd100x its speed setting, nd500x the config key
+    cpu-instructions-per-second, no default). No host clock is used. When
+    instructions were reported and no rate is set, the call stops by name.
+    Measured on lane 2 (nd-lang probes GTPC, MONPD, 2026-12-03): GTPC looped
+    until 114B gave 7246B (3750 = 75 s) and TIME-USED then showed 1 MINS 15
+    SECS of ND-500 CPU; MONPD at the same terminal got its ND-100 time only.
+    Before 2026-12-03 it returned host CLOCK_MONOTONIC time since the session
+    start.
 
   parameter_notes:
     - name: TimeUsed
@@ -127,7 +134,7 @@ emulation:
       note: 'Source: nd500x/docs/CAT500_UECOM_CSHARP_HANDOFF.md Part C.'
 
   return_contract:
-    success: 'K flag cleared; TimeUsed in W1 (I1). 0 when the clock is pinned.'
+    success: 'K flag cleared; TimeUsed in W1 (I1): the CPU time of the calling program''s machine. 0 when nothing ran.'
     errors: []
 
   verified:
@@ -140,14 +147,8 @@ emulation:
 
   unverified:
     - >-
-      nd500x measures HOST wall time (CLOCK_MONOTONIC), not emulated CPU time.
-      The manual says "the time you have used the CPU". These are different
-      quantities; on a fast host the emulator reports far less than a real
-      ND-500 would, and the number moves with host load.
-    - >-
-      "Time since you logged in" / "since you entered the job" has no emulator
-      analogue - the baseline is the session start
-      (mon_clock_reset_session / mon_reset_session_time).
+      nd500x has no model of the ND-5000's instruction times; the ND-500 rate
+      is a config figure, so ND-500 times are only as right as that figure.
     - >-
       An audited but NOT-APPLIED correction is recorded in
       nd500x/docs/MON_CSHARP_SYNC_HANDOFF.md PART C: "114B
@@ -163,8 +164,8 @@ emulation:
   sources:
     - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/114B-GetTimeUsed/README.md'
       note: 'MCTAB[114B] = TUSED = 041303B, worker carved in 003-S3CP.'
-    - doc: nd500x/src/libmon/mon_clock.c
-      note: 'mon_clock_tused_basic_units() - returns 0 when pinned.'
+    - doc: ndmonlib/src/support/mon_session.c
+      note: 'mon_cpu_executed, mon_cpu_rate_set, mon_cpu_time_units.'
 calling:
   nd100:
     measured:
