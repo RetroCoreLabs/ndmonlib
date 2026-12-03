@@ -11,6 +11,8 @@
 #include "mon_path.h"
 #include "mon_config.h"
 #include "mon_session.h"
+#include "mon_clock.h"
+#include "mon_file_table.h"
 #include <string.h>
 #include <strings.h>
 #include <stdlib.h>
@@ -475,6 +477,9 @@ int mon_config_create_user(const char* name, char* why, size_t why_max) {
         !cJSON_AddNumberToObject(made, "ndfs.pages_reserved", 0.0) ||
         !cJSON_AddNumberToObject(made, "ndfs.pages_used", 0.0) ||
         !cJSON_AddNumberToObject(made, MON_CONFIG_DEFAULT_ACCESS_KEY, (double)MON_RIGHTS_WORD(0u, 0x1Fu, 0x1Fu)) ||
+        /* USER-STATISTICS of a new user showed CREATED with the clock's time (lane 2, 2026-12-03);
+         * user entry bytes 20-23, RetroIO key UserDateCreated */
+        !cJSON_AddNumberToObject(made, "ndfs.user_date_created", (double)mon_nd_date_of(mon_clock_now())) ||
         !cJSON_AddItemToArray(users, made)) {
         cJSON_Delete(made);
         snprintf(why, why_max, "no memory");
@@ -487,6 +492,104 @@ int mon_config_create_user(const char* name, char* why, size_t why_max) {
     }
     if (!save_user_file(root)) {
         snprintf(why, why_max, MON_CONFIG_USER_FILE " could not be written");
+        goto done;
+    }
+    result = 0;
+done:
+    cJSON_Delete(root);
+    return result;
+}
+
+int mon_config_get_unreserved_pages(int64_t* pages) {
+    cJSON* root = load_user_file();
+    const int ok = pages && json_pages(cJSON_GetObjectItemCaseSensitive(root, MON_CONFIG_UNRESERVED_KEY), pages);
+    cJSON_Delete(root);
+    return ok;
+}
+
+int mon_config_set_unreserved_pages(int64_t pages) {
+    cJSON* root = load_user_file();
+    cJSON* item;
+    int ok = 0;
+    if (!root || pages < 0 || pages > 2147483647) goto done;
+    item = cJSON_GetObjectItemCaseSensitive(root, MON_CONFIG_UNRESERVED_KEY);
+    if (item) cJSON_SetNumberValue(item, (double)pages);
+    else if (!cJSON_AddNumberToObject(root, MON_CONFIG_UNRESERVED_KEY, (double)pages)) goto done;
+    ok = save_user_file(root);
+done:
+    cJSON_Delete(root);
+    return ok;
+}
+
+int mon_config_get_pages_reserved(const char* user, int64_t* pages) {
+    cJSON* root = load_user_file();
+    const cJSON* entry = find_user(root, user);
+    const int ok = entry && pages &&
+                   json_pages(cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_PAGES_RESERVED_KEY), pages);
+    cJSON_Delete(root);
+    return ok;
+}
+
+int mon_config_move_user_space(const char* user, int64_t pages, char* why, size_t why_max) {
+    cJSON* root = load_user_file();
+    cJSON* entry = find_user(root, user);
+    cJSON* res_item = entry ? cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_PAGES_RESERVED_KEY) : NULL;
+    cJSON* free_item = cJSON_GetObjectItemCaseSensitive(root, MON_CONFIG_UNRESERVED_KEY);
+    int64_t reserved, unreserved;
+    int result = -1;
+    if (!json_pages(res_item, &reserved) || !json_pages(free_item, &unreserved)) {
+        snprintf(why, why_max, "USERS.JSON has no whole " MON_CONFIG_PAGES_RESERVED_KEY " for the user or no "
+                               MON_CONFIG_UNRESERVED_KEY);
+        goto done;
+    }
+    if (reserved + pages < 0 || unreserved - pages < 0 || reserved + pages > 2147483647 ||
+        unreserved - pages > 2147483647) {
+        snprintf(why, why_max, "a page count outside 0 to 2147483647 after the move");
+        goto done;
+    }
+    cJSON_SetNumberValue(res_item, (double)(reserved + pages));
+    cJSON_SetNumberValue(free_item, (double)(unreserved - pages));
+    if (!save_user_file(root)) {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE " could not be written");
+        goto done;
+    }
+    result = 0;
+done:
+    cJSON_Delete(root);
+    return result;
+}
+
+int mon_config_delete_user(const char* name, char* why, size_t why_max) {
+    char path[MAX_ROOT_PATH + 80];
+    cJSON* root = load_user_file();
+    cJSON* users = cJSON_GetObjectItemCaseSensitive(root, "users");
+    cJSON* entry = find_user(root, name);
+    cJSON* free_item = cJSON_GetObjectItemCaseSensitive(root, MON_CONFIG_UNRESERVED_KEY);
+    int64_t reserved = 0, unreserved;
+    int result = -1;
+    if (!cJSON_IsArray(users) || !entry) {
+        snprintf(why, why_max, "the user is not in " MON_CONFIG_USER_FILE);
+        goto done;
+    }
+    (void)json_pages(cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_PAGES_RESERVED_KEY), &reserved);
+    if (reserved > 0) {
+        /* the reserved pages go back to the unreserved pages (lane 2: TSTA's 98) */
+        if (!json_pages(free_item, &unreserved) || unreserved + reserved > 2147483647) {
+            snprintf(why, why_max, "DELETE-USER of a user with reserved pages, and USERS.JSON has no "
+                                   MON_CONFIG_UNRESERVED_KEY);
+            goto done;
+        }
+        cJSON_SetNumberValue(free_item, (double)(unreserved + reserved));
+    }
+    snprintf(path, sizeof path, "%s/%s", mon_system()->sintran_root, name);
+    cJSON_DetachItemViaPointer(users, entry);
+    cJSON_Delete(entry);
+    if (!save_user_file(root)) {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE " could not be written");
+        goto done;
+    }
+    if (mon_remove_empty_directory(path) != 0) {
+        snprintf(why, why_max, "the host folder of the user could not be removed");
         goto done;
     }
     result = 0;

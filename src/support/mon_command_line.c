@@ -544,7 +544,8 @@ static int run_get_terminal_type(const Fields* f, const char* text, char* why, s
 enum { USER_OTHER_DIRECTORY = -100, USER_NOT_MEASURED = -101 };
 static int user_param(const char* text, char* name, size_t size, char* why, size_t why_max) {
     const char* colon = strchr(text, ':');
-    if (strpbrk(text, "\"()_")) return MON_ERR_ILLEGAL_CHARACTER;
+    /* TST_C and TST.E: ILLEGAL CHARACTER IN PARAMETER (CREATE-USER, lane 2 2026-12-03) */
+    if (strpbrk(text, "\"()_.")) return MON_ERR_ILLEGAL_CHARACTER;
     if (colon) {
         if ((size_t)(colon - text) != 8u || strncasecmp(text, "PACK-ONE", 8u) != 0)
             return USER_OTHER_DIRECTORY;
@@ -610,6 +611,102 @@ static int run_create_user(const Fields* f, const char* text, char* why, size_t 
     r = mon_config_create_user(name, why, why_max);
     if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
     return r ? refuse((uint32_t)r) : MON_COMMAND_DONE;
+}
+
+/* ---- GIVE-USER-SPACE, TAKE-USER-SPACE, DELETE-USER (SYSTEM only) ----
+ * Measured on lane 2: docs/measurements/user-commands-and-mode-crlf-2026-12-03.md sections 3 and 4. */
+
+/* An ordinary user: USER NAME: is asked, then YOU ARE NOT AUTHORIZED TO DO THIS (GIVE-USER-SPACE,
+ * DELETE-USER bare forms); with a name given, the refusal at once. */
+static int system_only(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text; (void)why; (void)why_max;
+    if (f->n > 0 && strcmp(mon_session()->user, "SYSTEM") != 0) return refuse(MON_ERR_NOT_AUTHORIZED);
+    return MON_COMMAND_ASK;
+}
+
+/* The user a GIVE-USER-SPACE, TAKE-USER-SPACE or DELETE-USER names: 0 and the name; > 0 an error
+ * code that was printed (ILLEGAL CHARACTER, AMBIGUOUS, NO SUCH USER NAME); < 0 a form not measured. */
+static int named_user(const char* text, char* name, size_t size, char* why, size_t why_max) {
+    char want[FIELD_MAX];
+    int r = user_param(text, want, sizeof want, why, why_max);
+    if (r == USER_NOT_MEASURED) return -1;
+    if (r == USER_OTHER_DIRECTORY) {
+        (void)no(why, why_max, "a user of another directory than PACK-ONE");
+        return -1;
+    }
+    if (r > 0) {
+        (void)refuse((uint32_t)r);
+        return r;
+    }
+    if (want[0] == '\0') {
+        (void)no(why, why_max, "an empty user name");
+        return -1;
+    }
+    r = mon_user_match(want, strlen(want), name, size, why, why_max);
+    if (r > 0) (void)refuse((uint32_t)r);   /* TST: AMBIGUOUS USER NAME; NOSUCHU: NO SUCH USER NAME */
+    return r;
+}
+
+static int run_give_user_space(const Fields* f, const char* text, char* why, size_t why_max) {
+    char name[FIELD_MAX];
+    long n = 0;
+    int64_t unreserved;
+    int r;
+    (void)text;
+    if (strcmp(mon_session()->user, "SYSTEM") != 0) return refuse(MON_ERR_NOT_AUTHORIZED);
+    r = named_user(field(f, 0), name, sizeof name, why, why_max);
+    if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (r > 0) return MON_COMMAND_DONE;
+    /* an empty answer is 0 (TWO PAGES MUST BE LEFT UNRESERVED with 0 free) */
+    if (field(f, 1)[0] && !decimal(field(f, 1), &n)) return refuse(MON_ERR_NOT_DECIMAL);
+    if (n < 0) return refuse(MON_ERR_ILLEGAL_PARAMETER);
+    if (!mon_config_get_unreserved_pages(&unreserved))
+        return no(why, why_max, "GIVE-USER-SPACE: USERS.JSON has no " MON_CONFIG_UNRESERVED_KEY);
+    /* free 0: 100 NOT SO MUCH, 0 TWO PAGES; free 2: 3 NOT SO MUCH, 2 TWO PAGES */
+    if (n > unreserved) return refuse(054);
+    if (unreserved - n < 2) return refuse(0160);
+    if (mon_config_move_user_space(name, n, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;   /* the number is added to the user's reserve */
+}
+
+/* Measured once: TAKE-USER-SPACE LANE2,100 as SYSTEM gave the pages back to the directory and
+ * printed nothing. Every other form stops by name. */
+static int run_take_user_space(const Fields* f, const char* text, char* why, size_t why_max) {
+    char name[FIELD_MAX];
+    long n = 0;
+    int64_t reserved;
+    int r;
+    (void)text;
+    if (strcmp(mon_session()->user, "SYSTEM") != 0) return no(why, why_max, "TAKE-USER-SPACE by a user other than SYSTEM");
+    if (f->n < 2 || !field(f, 1)[0]) return no(why, why_max, "TAKE-USER-SPACE without both parameters (its questions)");
+    r = named_user(field(f, 0), name, sizeof name, why, why_max);
+    if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (r > 0) return MON_COMMAND_DONE;
+    if (!decimal(field(f, 1), &n) || n < 0) return no(why, why_max, "TAKE-USER-SPACE of a page count that is not 0 or more");
+    if (!mon_config_get_pages_reserved(name, &reserved) || n > reserved)
+        return no(why, why_max, "TAKE-USER-SPACE of more pages than the user has reserved");
+    if (mon_config_move_user_space(name, -(int64_t)n, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;
+}
+
+static int run_delete_user(const Fields* f, const char* text, char* why, size_t why_max) {
+    char name[FIELD_MAX], path[1024];
+    int r;
+    (void)text;
+    if (strcmp(mon_session()->user, "SYSTEM") != 0) return refuse(MON_ERR_NOT_AUTHORIZED);
+    r = named_user(field(f, 0), name, sizeof name, why, why_max);   /* "123,X": X passed over */
+    if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (r > 0) return MON_COMMAND_DONE;
+    snprintf(path, sizeof path, "%s/%s", mon_system()->sintran_root, name);
+    r = mon_directory_has_entries(path);
+    if (r < 0) return no(why, why_max, "DELETE-USER: the host folder of the user cannot be read");
+    if (r > 0) return refuse(052);   /* TSTF with one file, SYSTEM: USER HAS FILES */
+    for (const MonSession* o = mon_system()->sessions; o; o = o->next) {
+        if (o->logged_in && strcasecmp(o->user, name) == 0)
+            return no(why, why_max, "DELETE-USER of a user who is logged in (not measured)");
+    }
+    if (mon_config_delete_user(name, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;   /* no question, nothing printed; the slot is free again */
 }
 
 /* MODE input-file,output-file: a batch job (mon_mode.h). The input file has the type MODE when none is given, else SYMB
@@ -711,6 +808,10 @@ static const Row rows[] = {
      false, NULL, JOB_NOT_ASKED},
     {"LIST-USERS", PROMPT, NULL, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED},
     {"CREATE-USER", PROMPT, NULL, run_create_user, {"USER NAME: "}, false, false, NULL, JOB_NOT_MEASURED},
+    {"GIVE-USER-SPACE", PROMPT, NULL, run_give_user_space, {"USER NAME: ", "NUMBER OF PAGES: "}, true, false,
+     system_only, JOB_NOT_MEASURED},
+    {"TAKE-USER-SPACE", PROMPT, NULL, run_take_user_space, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
+    {"DELETE-USER", PROMPT, NULL, run_delete_user, {"USER NAME: "}, false, false, system_only, JOB_NOT_MEASURED},
     {"SET-TERMINAL-TYPE", PROMPT, NULL, run_set_terminal_type, {"TERMINAL NUMBER: ", "TERMINAL TYPE: "},
      false, false, check_terminal, JOB_NOT_MEASURED},
     {"GET-TERMINAL-TYPE", PROMPT, NULL, run_get_terminal_type, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED},

@@ -101,6 +101,13 @@ int mon_translate_path_lookup(const char* sintran_name, const char* sintran_type
  */
 int mon_ensure_directory(const char* path);
 
+/** 1 when the host folder holds any entry (a file of the user, a side file), 0 when it is empty or
+ * not there, -1 when it cannot be read. DELETE-USER: USER HAS FILES. */
+int mon_directory_has_entries(const char* path);
+
+/** Removes an empty host folder. 0 when removed or not there, -1 otherwise. */
+int mon_remove_empty_directory(const char* path);
+
 /**
  * Copy SINTRAN string, handling 0x27 terminator.
  *

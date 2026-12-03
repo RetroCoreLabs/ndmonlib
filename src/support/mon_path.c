@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <ctype.h>
 #include <sys/stat.h>
+#include <dirent.h>
 #include <errno.h>
 
 #ifdef _WIN32
@@ -556,4 +557,24 @@ FILE* mon_host_open(const char* path, const char* mode) {
     if (!f) close(fd);
     return f;
 #endif
+}
+
+int mon_directory_has_entries(const char* path) {
+    DIR* d;
+    const struct dirent* de;
+    int found = 0;
+    if (!path) return -1;
+    d = opendir(path);
+    if (!d) return errno == ENOENT ? 0 : -1;
+    while (!found && (de = readdir(d)) != NULL) {
+        if (strcmp(de->d_name, ".") != 0 && strcmp(de->d_name, "..") != 0) found = 1;
+    }
+    (void)closedir(d);
+    return found;
+}
+
+int mon_remove_empty_directory(const char* path) {
+    if (!path) return -1;
+    if (rmdir(path) == 0 || errno == ENOENT) return 0;
+    return -1;
 }

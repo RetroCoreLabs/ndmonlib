@@ -52,21 +52,34 @@ static void put(MonModeState* m, int ch);
 
 /* ---- The console of the innermost job ---- */
 
+/* A program reading from a job never gets an LF and the LF is not echoed: lines ended by CR LF, by
+ * CR alone, and an LF inside a line all gave the program A, B, CR (probe PRDB, mode files MR1 to MR3,
+ * docs/measurements/user-commands-and-mode-crlf-2026-12-03.md section 5). The bytes it does read are
+ * echoed by the terminal driver step as typed bytes are (mon_terminal_input.c), into the job's
+ * output. */
+static void job_pass_lf(ModeJob* j) {
+    while (j->pos < j->len && j->text[j->pos] == '\n') j->pos++;
+}
+
 static int job_read_char(void* ctx) {
     MonModeState* m = ctx;
     ModeJob* j = &m->jobs[m->depth - 1];
+    job_pass_lf(j);
     return j->pos < j->len ? (int)j->text[j->pos++] : -1;    /* the end of the file ends a program's read */
 }
 
 static int job_peek_char(void* ctx) {
-    const MonModeState* m = ctx;
-    const ModeJob* j = &m->jobs[m->depth - 1];
+    MonModeState* m = ctx;
+    ModeJob* j = &m->jobs[m->depth - 1];
+    job_pass_lf(j);
     return j->pos < j->len ? (int)j->text[j->pos] : -1;
 }
 
 static bool job_char_available(void* ctx) {
-    const MonModeState* m = ctx;
-    return m->jobs[m->depth - 1].pos < m->jobs[m->depth - 1].len;
+    MonModeState* m = ctx;
+    ModeJob* j = &m->jobs[m->depth - 1];
+    job_pass_lf(j);
+    return j->pos < j->len;
 }
 
 static int job_wait_for_input(void* ctx) {

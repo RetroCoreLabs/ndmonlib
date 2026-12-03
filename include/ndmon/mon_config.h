@@ -134,6 +134,40 @@ bool mon_config_user_has_no_pages(const char* user);
 int mon_config_create_user(const char* name, char* why, size_t why_max);
 
 /**
+ * The unreserved pages of the directory (PACK-ONE, the directory USERS.JSON is the user file of):
+ * the pool GIVE-USER-SPACE takes from and TAKE-USER-SPACE and DELETE-USER give back to (lane 2,
+ * docs/measurements/user-commands-and-mode-crlf-2026-12-03.md sections 3 and 4). The host tree has
+ * no directory entry, so the count is a top-level key of USERS.JSON:
+ *
+ *   "ndfs.directory_pages_unreserved": a whole number 0 to 2147483647
+ *
+ * The name follows the ndfs.* keys of the user entry; RetroIO has no key for this field (BUGS.md
+ * M60). Get: 1 and the count; 0 when USERS.JSON or the key is not there or the value is not a whole
+ * number in the range. Set: 1 when written, 0 when not.
+ */
+#define MON_CONFIG_UNRESERVED_KEY "ndfs.directory_pages_unreserved"
+int mon_config_get_unreserved_pages(int64_t* pages);
+int mon_config_set_unreserved_pages(int64_t pages);
+
+/** A user's reserved pages ("ndfs.pages_reserved"): 1 and the count, 0 when not known. */
+int mon_config_get_pages_reserved(const char* user, int64_t* pages);
+
+/**
+ * GIVE-USER-SPACE (pages > 0 or 0) and TAKE-USER-SPACE (pages < 0): the user's reserved pages
+ * grow by `pages` and the directory's unreserved pages shrink by the same, in one write. The caller
+ * has checked the rules (two pages left, not more than reserved minus used). 0 when written; -1
+ * with why when a count is not known or the file could not be written.
+ */
+int mon_config_move_user_space(const char* user, int64_t pages, char* why, size_t why_max);
+
+/**
+ * DELETE-USER: the user's entry goes from USERS.JSON, its reserved pages go back to the
+ * directory's unreserved pages, its host folder (empty, checked by the caller) is removed. The slot
+ * is free again. 0; -1 with why (reserved pages and no unreserved count, a write that failed).
+ */
+int mon_config_delete_user(const char* name, char* why, size_t why_max);
+
+/**
  * A user's default file access and friends, from the user's object in USERS.JSON, under the
  * key names RetroIO gives the same user-entry fields (RetroIO NdfsPropertyBagKeys:
  * DefaultFileAccess, Friends):

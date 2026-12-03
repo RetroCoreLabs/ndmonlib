@@ -16,6 +16,7 @@
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_session.h"
+#include "ndmon/mon_terminal_input.h"
 #include "ndmon/mon_xat.h"
 #include "support/mon_command_priv.h"
 
@@ -768,6 +769,191 @@ static void mode_per_session(void)
     }
 }
 
+/* The user commands, as SINTRAN III VSX/500 L did them on lane 2 (docs/measurements/
+ * user-commands-and-mode-crlf-2026-12-03.md sections 1 to 4). */
+static void users_json_has(const char *what, int want, const char *label)
+{
+    char path[256], got[8192];
+    FILE *f;
+    size_t n = 0;
+    (void)snprintf(path, sizeof path, "%s/USERS.JSON", s_root);
+    f = fopen(path, "rb");
+    if (f != NULL)
+    {
+        n = fread(got, 1, sizeof got - 1u, f);
+        (void)fclose(f);
+    }
+    got[n] = 0;
+    check((strstr(got, what) != NULL) == (want != 0), label);
+}
+
+static int64_t free_pages(void)
+{
+    int64_t pages = -1;
+    return mon_config_get_unreserved_pages(&pages) == 1 ? pages : -1;
+}
+
+static int64_t reserved_of(const char *user)
+{
+    int64_t pages = -1;
+    return mon_config_get_pages_reserved(user, &pages) == 1 ? pages : -1;
+}
+
+static void list_users_more(void)
+{
+    asked("LIST-USERS LANE2", NULL, NULL, "OUTPUT FILE: ");
+    asked("LIST-USERS ,", NULL, NULL, "OUTPUT FILE: ");
+    asked("LIST-USERS LANE2,", NULL, NULL, "OUTPUT FILE: ");
+    told("LIST-USERS LANE2", "", NULL, "OUTPUT FILE: " NL "USER 9 : PACK-ONE:LANE2" NL);
+    told("LIST-USERS ,,", NULL, NULL,
+         "USER 0 : PACK-ONE:SYSTEM" NL "USER 1 : PACK-ONE:FLOPPY-USER" NL "USER 2 : PACK-ONE:UTILITY" NL
+         "USER 3 : PACK-ONE:ZZ2" NL "USER 4 : PACK-ONE:ZZ3" NL "USER 9 : PACK-ONE:LANE2" NL "USER 10 : PACK-ONE:ZZ1" NL);
+    told("LI-US F-U,,", NULL, NULL, "USER 1 : PACK-ONE:FLOPPY-USER" NL);
+    told("LIST-USERS FL-U,,", NULL, NULL, "USER 1 : PACK-ONE:FLOPPY-USER" NL);
+    told("LIST-USERS PACK-ONE:LANE2,,", NULL, NULL, "USER 9 : PACK-ONE:LANE2" NL);
+    told("LIST-USERS NOSUCHU,,", NULL, NULL, "");
+    told("LIST-USERS R-W,,", NULL, NULL, "");
+}
+
+static void user_space(void)
+{
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    told("CREATE-USER TST.E", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("CREATE-USER ABCDEFGHIJKLMNOPQ", NULL, NULL, NL "TOO LONG PARAMETER" NL);
+    told("CREATE-USER ABCDEFGHIJKLMNOP", NULL, NULL, "");
+    told("CREATE-USER 123", NULL, NULL, "");
+    {
+        unsigned dir = 9, index = 99;
+        check(mon_config_get_user_index("123", &dir, &index) && index == 6u, "123: the lowest free slot (6)");
+    }
+    users_json_has("\"ndfs.user_date_created\"", 1, "a new user has its created date");
+    stops("GIVE-USER-SPACE ZZ2,1", NULL);
+    check(mon_config_set_unreserved_pages(0) == 1, "the directory: 0 pages unreserved");
+    asked("GIVE-USER-SPACE", NULL, NULL, "USER NAME: ");
+    asked("GIVE-USER-SPACE ZZ2,", NULL, NULL, "NUMBER OF PAGES: ");
+    told("GIVE-USER-SPACE ZZ2,100", NULL, NULL, NL "NOT SO MUCH SPACE UNRESERVED IN DIRECTORY" NL);
+    told("GIVE-USER-SPACE ZZ2,0", NULL, NULL, NL "TWO PAGES MUST BE LEFT UNRESERVED" NL);
+    told("GIVE-USER-SPACE ZZ2,", "", NULL, "NUMBER OF PAGES: " NL NL "TWO PAGES MUST BE LEFT UNRESERVED" NL);
+    told("GIVE-USER-SPACE ZZ2,-1", NULL, NULL, NL "ILLEGAL PARAMETER" NL);
+    told("GIVE-USER-SPACE ZZ2,X", NULL, NULL, NL "NOT DECIMAL NUMBER" NL);
+    told("GIVE-USER-SPACE NOSUCHU,1", NULL, NULL, NL "NO SUCH USER NAME IN MAIN DIRECTORY" NL);
+    told("GIVE-USER-SPACE ZZ,1", NULL, NULL, NL "AMBIGUOUS USER NAME" NL);
+    told("GIVE-USER-SPACE ZZ_2,1", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("GIVE-USER-SPACE ZZ2,99999", NULL, NULL, NL "NOT SO MUCH SPACE UNRESERVED IN DIRECTORY" NL);
+    check(mon_config_set_unreserved_pages(100) == 1, "the directory: 100 pages unreserved");
+    told("GIVE-USER-SPACE ZZ2 97", NULL, NULL, "");
+    check(reserved_of("ZZ2") == 97 && free_pages() == 3, "97 given: 97 reserved, 3 unreserved");
+    told("GIVE-USER-SPACE ZZ2,1", NULL, NULL, "");
+    check(reserved_of("ZZ2") == 98 && free_pages() == 2, "1 more: added, 98 reserved");
+    told("GIVE-USER-SPACE ZZ2,3", NULL, NULL, NL "NOT SO MUCH SPACE UNRESERVED IN DIRECTORY" NL);
+    told("GIVE-USER-SPACE ZZ2,2", NULL, NULL, NL "TWO PAGES MUST BE LEFT UNRESERVED" NL);
+    told("TAKE-USER-SPACE ZZ2,8", NULL, NULL, "");
+    check(reserved_of("ZZ2") == 90 && free_pages() == 10, "TAKE-USER-SPACE: the pages go back");
+    stops("TAKE-USER-SPACE ZZ2,91", NULL);
+    stops("TAKE-USER-SPACE", NULL);
+    /* DELETE-USER */
+    asked("DELETE-USER", NULL, NULL, "USER NAME: ");
+    told("DELETE-USER NOSUCHU", NULL, NULL, NL "NO SUCH USER NAME IN MAIN DIRECTORY" NL);
+    told("DELETE-USER ZZ", NULL, NULL, NL "AMBIGUOUS USER NAME" NL);
+    told("DELETE-USER ZZ_X", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    file("ZZ3/F1.DATA");
+    told("DELETE-USER ZZ3", NULL, NULL, NL "USER HAS FILES" NL);
+    told("DELETE-USER", "ZZ2", NULL, "USER NAME: ZZ2" NL);
+    {
+        unsigned dir = 9, index = 99;
+        check(!mon_config_get_user_index("ZZ2", &dir, &index) && free_pages() == 100 && !there("ZZ2"),
+              "ZZ2 gone, its 90 pages back, its folder gone");
+    }
+    told("CREATE-USER QQ", NULL, NULL, "");
+    {
+        unsigned dir = 9, index = 99;
+        check(mon_config_get_user_index("QQ", &dir, &index) && index == 3u, "QQ takes ZZ2s free slot 3");
+    }
+    told("DELETE-USER QQ,X", NULL, NULL, "");
+    told("DELETE-USER 123", NULL, NULL, "");
+    told("DELETE-USER ABCDEFGHIJKLMNOP", NULL, NULL, "");
+    {
+        /* a user logged in at another terminal: not measured */
+        MonSession other;
+        mon_session_init(&other);
+        other.console = &s_io;
+        check(mon_session_add(&other, 0u) != 0u, "a second terminal");
+        (void)snprintf(other.user, sizeof other.user, "%s", "ZZ1");
+        other.logged_in = true;
+        stops("DELETE-USER ZZ1", NULL);
+        mon_session_end(&other);
+    }
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+    told("GIVE-USER-SPACE ZZ3,1", NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
+    told("GIVE-USER-SPACE", "ZZ3", NULL, "USER NAME: ZZ3" NL NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
+    told("DELETE-USER ZZ3", NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
+    told("DELETE-USER", "ZZ3", NULL, "USER NAME: ZZ3" NL NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
+    stops("TAKE-USER-SPACE ZZ3,1", NULL);
+}
+
+/* A program that reads from a MODE job (section 5): probe PRDB reads bytes from terminal 1 with
+ * MON 1, prints each as 6 octal digits and a space, stops at Q; the host ends a program with CR LF. */
+static void prdb(void)
+{
+    ConsoleIO *c = mon_file_table_get_console();
+    char text[16];
+    for (int i = 0; i < 16; i++)
+    {
+        uint8_t b = 0;
+        bool brk = false;
+        if (mon_tin_take(true, &b, &brk) != MON_TIN_BYTE)
+        {
+            break;
+        }
+        (void)snprintf(text, sizeof text, "%06o ", b);
+        for (const char *p = text; *p; p++)
+        {
+            c->write_char(c->context, (unsigned char)*p);
+        }
+        if (b == 'Q')
+        {
+            break;
+        }
+    }
+    c->write_char(c->context, '\r');
+    c->write_char(c->context, '\n');
+}
+
+static void mode_program_one(const char *host, const char *bytes, const char *mode_line)
+{
+    char cmd[256];
+    file_with(host, bytes);
+    check(mon_command_begin(mode_line, own, OWN, &s_step) == MON_COMMAND_MODE, mode_line);
+    ConsoleIO *prev = mon_file_table_get_console();
+    mon_file_table_set_console(mon_mode_console());
+    while (mon_mode_next(cmd, sizeof cmd, s_step.why, sizeof s_step.why) == MON_MODE_RUN)
+    {
+        if (strcmp(cmd, "PRDB") == 0)
+        {
+            prdb();
+        }
+        else
+        {
+            (void)job_line(cmd);
+        }
+    }
+    mon_mode_end();
+    mon_file_table_set_console(prev);
+}
+
+static void mode_program(void)
+{
+    mode_program_one("LANE2/MR1.MODE", "@CC R1\r\n@PRDB\r\nAB\r\nQ\r\n@CC R1 END\r\n", "MODE MR1,\"OR1\"");
+    holds("LANE2/OR1.SYMB", NL "@CC R1\r" NL NL "@PRDB\r" NL "A000101 B000102 \r000015 Q000121 " NL "\r" NL
+                            "@CC R1 END\r" NL NL NL);
+    mode_program_one("LANE2/MR2.MODE", "@CC R1\r@PRDB\rAB\rQ\r@CC R1 END\r", "MODE MR2,\"OR2\"");
+    holds("LANE2/OR2.SYMB", NL "@CC R1\r" NL NL "@PRDB\r" NL "A000101 B000102 \r000015 Q000121 " NL "\r" NL
+                            "@CC R1 END\r" NL NL NL);
+    mode_program_one("LANE2/MR3.MODE", "@CC R1\r\n@PRDB\r\nA\nB\rQ\r\n@CC R1 END\r\n", "MODE MR3,\"OR3\"");
+    holds("LANE2/OR3.SYMB", NL "@CC R1\r" NL NL "@PRDB\r" NL "A000101 B000102 \r000015 Q000121 " NL "\r" NL
+                            "@CC R1 END\r" NL NL NL);
+}
+
 int main(void)
 {
     setup();
@@ -776,12 +962,15 @@ int main(void)
     create_delete();
     rename_file();
     users();
+    list_users_more();
+    user_space();
     terminal();
     help();
     listing();
     output_files();
     mode_jobs();
     mode_per_session();
+    mode_program();
     sessions();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);

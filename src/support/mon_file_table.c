@@ -3386,6 +3386,10 @@ static uint32_t unix_to_nd_date(time_t t) {
     return nd_date;
 }
 
+uint32_t mon_nd_date_of(time_t t) {
+    return unix_to_nd_date(t);
+}
+
 void mon_nd_date_unpack(uint32_t word, MonNdDate* out) {
     out->year = 1950 + (int)((word >> 26) & 0x3Fu);
     out->month = (int)((word >> 22) & 0x0Fu);

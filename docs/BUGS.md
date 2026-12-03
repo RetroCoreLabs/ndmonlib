@@ -14,6 +14,33 @@ then loaded from SINTRAN resident cell 004137B, which is below the XMSG load bas
 `mon_xmsg_start` (`mon_xmsg.h`) takes that cell's value from the host and has no default. To measure: read
 004137B on lane 2 after START-XMSG (docs/plan-xmsg.md section 10, item 3), and say what the cell is.
 
+## M60 - User commands: GIVE-USER-SPACE, TAKE-USER-SPACE, DELETE-USER; what is not measured (open)
+
+Built 2026-12-03 (`src/support/mon_command_line.c`, `src/support/mon_config.c`; test `command_line`, 42 checks failed
+first, plus one wrong expectation of the new test itself, fixed). Measured on lane 2:
+`docs/measurements/user-commands-and-mode-crlf-2026-12-03.md`. GIVE-USER-SPACE: questions, the
+NOT SO MUCH / TWO PAGES rule, the errors, SYSTEM only. DELETE-USER: errors, USER HAS FILES, pages back, slot free.
+CREATE-USER: `.` is an illegal character; a new user gets `ndfs.user_date_created` (user entry bytes 20-23,
+RetroIO's key). LIST-USERS needed no change (the new checks passed at once).
+
+**Where the directory's unreserved pages come from - a choice, not a measurement.** ndmonlib had no count of
+the directory's unreserved pages, and the host tree has no directory entry. The count is a top-level key of
+`USERS.JSON`, `"ndfs.directory_pages_unreserved"` (USERS.JSON is the directory's user file, so a directory
+value sits at its top; RetroIO has no key for this field, so the name follows the other `ndfs.` keys). No key:
+GIVE-USER-SPACE stops by name, and DELETE-USER of a user with reserved pages stops by name. Nothing sets it
+from a real pack yet (ndtool / RetroIO would have to read it from the directory entry).
+
+Stops by name:
+- TAKE-USER-SPACE: every form but both parameters given by SYSTEM with a count from 0 to the user's reserved
+  pages (only `TAKE-USER-SPACE LANE2,100` was measured). Taking pages a user's files hold is not checked:
+  not measured.
+- GIVE-USER-SPACE / DELETE-USER: an empty user name, another directory, a shortened name that fits one user,
+  a character other than A-Z, 0-9, `-`.
+- DELETE-USER of a user logged in at a terminal (not measured; SYSTEM logged in with files gave USER HAS FILES,
+  which is checked first). Any entry in the user's host folder counts as a file.
+- Inside a MODE job: the questions of the three commands (not measured).
+- MAXIMUM NUMBER OF FILES : 256 of USER-STATISTICS is not stored: USER-STATISTICS is not built.
+
 ## M59 - XMSG: what is not measured in the kernel core (open)
 
 Built 2026-12-03 (`mon_xmsg.h`, `src/support/mon_xmsg.c`, test `xmsg`: 74 of 79 checks failed before, against
@@ -71,8 +98,11 @@ Stops by name:
   (the lines from the terminal); a line of spaces only; a question inside a job of a command other than CREATE-FILE, RENAME-FILE,
   LIST-FILES, LIST-USERS (no question) and HELP, MODE (the next line); a job that ends before a question's answer; nesting deeper
   than 10; an @ in a file name (lane 2 took `@CC P3 END` as an output file and said NO SUCH FILE NAME). Not measured, done as
-  the bytes are given: what a program reads from a MODE file (bit 7 cleared, LF kept); how a job inside a job that is aborted ends
-  the outer one's output. Texts a shell prints itself (its own commands, "not carried out") go to the terminal, not the output file.
+  the bytes are given: how a job inside a job that is aborted ends
+  the outer one's output. A program reading from a job: built 2026-12-03 (LF never read, never echoed; the
+  read bytes echoed into the job's output; test `command_line`, 1 check failed first, MR1 of
+  `docs/measurements/user-commands-and-mode-crlf-2026-12-03.md` section 5); reading past the end of the file is
+  not measured. Texts a shell prints itself (its own commands, "not carried out") go to the terminal, not the output file.
 
 ## Known differences from SINTRAN III, kept on purpose
 

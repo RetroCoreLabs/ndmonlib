@@ -18,6 +18,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <time.h>
 #include "mon_types.h"
 
 /* SINTRAN logical device number ranges (from Appendix B) */
@@ -326,6 +327,9 @@ typedef struct {
     int year, month, day, hour, minute, second;
 } MonNdDate;
 void mon_nd_date_unpack(uint32_t word, MonNdDate* out);
+
+/** The ND date word of a host time (the form of the object and user entries). */
+uint32_t mon_nd_date_of(time_t t);
 
 /* COPY-FILE <destination>,<source>: dest_new is 1 when the destination was given in quotes (a
  * new file). On a refusal *bad_side is 1 (the destination) or 2 (the source), the name SINTRAN
