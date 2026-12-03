@@ -1,0 +1,185 @@
+/*
+ * test_xmsg.c - the XMSG kernel core (mon_xmsg.h): two tasks on one system exchange a message.
+ */
+#include "mon_xmsg.h"
+#include <stdio.h>
+#include <string.h>
+
+static int failures;
+static int checks;
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        checks++;                                                                \
+        if (!(cond)) {                                                           \
+            failures++;                                                          \
+            printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);               \
+        }                                                                        \
+    } while (0)
+
+enum { CLIENT = 11, SERVER = 22, OTHER = 33 };
+
+/* ZRAND as carved: seed * 012465B + 033031B (16 bits), low 7 bits, 0 and 127 drawn again; a
+ * zero seed is first loaded from the SINTRAN cell. */
+static void test_random(void)
+{
+    uint16_t seed = 0;
+    uint16_t want_seed = (uint16_t)(5u * 012465u + 033031u);
+    uint16_t r = mon_xmsg_next_random(&seed, 5u);
+    CHECK(seed == want_seed);
+    CHECK(r == (uint16_t)(want_seed & 0x7Fu));
+
+    /* Every value 1..126, never 0 or 127, over a full period of the low 7 bits. */
+    int seen[128] = { 0 };
+    seed = 1;
+    for (int i = 0; i < 128; i++) seen[mon_xmsg_next_random(&seed, 1u)]++;
+    CHECK(seen[0] == 0);
+    CHECK(seen[127] == 0);
+}
+
+static void test_magic(void)
+{
+    MonXmsg *k = mon_xmsg_start(102u, 7u);
+    CHECK(k != NULL);
+    uint16_t p1 = 0, p2 = 0;
+    CHECK(mon_xmsg_open(k, CLIENT, &p1) == 1);
+    CHECK(mon_xmsg_open(k, CLIENT, &p2) == 1);
+    CHECK(p1 >= 1u && p2 >= 1u && p1 != p2);
+
+    uint32_t m = 0;
+    CHECK(mon_xmsg_p2m(k, CLIENT, p1, &m) == 1);
+    CHECK((m >> 16) == 102u);                       /* A = system number */
+    CHECK(((m & 0xFFFFu) >> 7) == p1);              /* D = port << 7 | random */
+    CHECK((m & 0x7Fu) >= 1u && (m & 0x7Fu) <= 126u);
+
+    uint32_t mdef = 0;
+    CHECK(mon_xmsg_p2m(k, CLIENT, 0, &mdef) == 1);  /* 0 = default = last opened */
+    CHECK(((mdef & 0xFFFFu) >> 7) == p2);
+
+    uint16_t port = 0, sys = 0;
+    CHECK(mon_xmsg_m2p(k, m, &port, &sys) == 2);
+    CHECK(port == p1 && sys == 102u);
+    CHECK(mon_xmsg_m2p(k, m ^ 1u, &port, &sys) == MON_XE_IMA);   /* stale random part */
+
+    CHECK(mon_xmsg_p2m(k, SERVER, p1, &m) == MON_XE_IPN);        /* not the server's port */
+    mon_xmsg_stop(k);
+}
+
+static void test_exchange(void)
+{
+    MonXmsg *k = mon_xmsg_start(102u, 3u);
+    uint16_t cport = 0, sport = 0, msg = 0;
+    CHECK(mon_xmsg_open(k, SERVER, &sport) == 1);
+    CHECK(mon_xmsg_open(k, CLIENT, &cport) == 1);
+    uint32_t smagic = 0, cmagic = 0;
+    CHECK(mon_xmsg_p2m(k, SERVER, sport, &smagic) == 1);
+    CHECK(mon_xmsg_p2m(k, CLIENT, cport, &cmagic) == 1);
+
+    /* Nothing queued: 0 without a wait, MON_XMSG_WAIT with one. */
+    MonXmsgReceived rx;
+    CHECK(mon_xmsg_receive(k, SERVER, 0, sport, &rx) == 0);
+    CHECK(mon_xmsg_receive(k, SERVER, MON_XF_OPT_WTF, sport, &rx) == MON_XMSG_WAIT);
+
+    /* Client: buffer, header, data, send. */
+    CHECK(mon_xmsg_send(k, CLIENT, 0, smagic, 0) == MON_XE_NDM);   /* no current message */
+    CHECK(mon_xmsg_get(k, CLIENT, 64u, &msg) == 1);
+    const uint8_t hdr[6] = { 1, 2, 3, 4, 5, 6 };
+    CHECK(mon_xmsg_write_header(k, CLIENT, hdr) == 1);
+    uint32_t n = 0;
+    CHECK(mon_xmsg_write(k, CLIENT, 0, (const uint8_t *)"HELLO", 5u, -1, &n) == 1);
+    CHECK(n == 5u);
+    CHECK(mon_xmsg_send(k, CLIENT, 0, smagic, cport) == 1);
+    CHECK(mon_xmsg_release(k, CLIENT) == MON_XE_NDM);   /* the message left the client */
+
+    /* Server: receive, read, reply to the last sender. */
+    memset(&rx, 0, sizeof rx);
+    CHECK(mon_xmsg_receive(k, SERVER, 0, 0, &rx) == MON_XM_TNO);
+    CHECK(rx.type == MON_XM_TNO && rx.sender_magic == cmagic && rx.port == sport);
+    CHECK(rx.length == 11u);
+    uint8_t got[6] = { 0 };
+    CHECK(mon_xmsg_read_header(k, SERVER, rx.msg, got) == 1);
+    CHECK(memcmp(got, hdr, 6) == 0);
+    uint8_t buf[16] = { 0 };
+    CHECK(mon_xmsg_read(k, SERVER, buf, 16u, 6, &n) == 1);
+    CHECK(n == 5u && memcmp(buf, "HELLO", 5) == 0);
+    CHECK(mon_xmsg_read_header(k, CLIENT, rx.msg, got) == MON_XE_BNY);   /* not the client's */
+
+    CHECK(mon_xmsg_write(k, SERVER, MON_XF_OPT_RES, (const uint8_t *)"OK", 2u, 0, &n) == 1);
+    CHECK(mon_xmsg_send(k, SERVER, 0, 0xFFFFFFFFu, sport) == 1);
+
+    memset(&rx, 0, sizeof rx);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0, cport, &rx) == MON_XM_TNO);
+    CHECK(rx.sender_magic == smagic && rx.length == 2u);
+    CHECK(mon_xmsg_read(k, CLIENT, buf, 2u, 0, &n) == 1 && memcmp(buf, "OK", 2) == 0);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+    mon_xmsg_stop(k);
+}
+
+static void test_queue_order_and_errors(void)
+{
+    MonXmsg *k = mon_xmsg_start(102u, 9u);
+    uint16_t sport = 0, cport = 0, msg = 0;
+    uint32_t smagic = 0, n = 0;
+    CHECK(mon_xmsg_open(k, SERVER, &sport) == 1);
+    CHECK(mon_xmsg_open(k, CLIENT, &cport) == 1);
+    CHECK(mon_xmsg_p2m(k, SERVER, sport, &smagic) == 1);
+
+    /* A normal message, then a high-priority one: the high-priority one is received first. */
+    CHECK(mon_xmsg_get(k, CLIENT, 8u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0, (const uint8_t *)"A", 1u, 0, &n) == 1);
+    CHECK(mon_xmsg_send(k, CLIENT, 0, smagic, 0) == 1);
+    CHECK(mon_xmsg_get(k, CLIENT, 8u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0, (const uint8_t *)"B", 1u, 0, &n) == 1);
+    CHECK(mon_xmsg_send(k, CLIENT, MON_XF_OPT_HIP, smagic, 0) == 1);
+    MonXmsgReceived rx;
+    uint8_t b = 0;
+    CHECK(mon_xmsg_receive(k, SERVER, 0, sport, &rx) == MON_XM_THI);
+    CHECK(mon_xmsg_read(k, SERVER, &b, 1u, 0, &n) == 1 && b == 'B');
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0, sport, &rx) == MON_XM_TNO);
+    CHECK(mon_xmsg_read(k, SERVER, &b, 1u, 0, &n) == 1 && b == 'A');
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+
+    /* Odd displacement rounded up, the skipped byte 0; a write is cut at the buffer's end. */
+    CHECK(mon_xmsg_get(k, CLIENT, 4u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0, (const uint8_t *)"XYZ", 3u, 1, &n) == 1);
+    CHECK(n == 2u);
+    uint8_t four[4] = { 9, 9, 9, 9 };
+    CHECK(mon_xmsg_read(k, CLIENT, four, 4u, 0, &n) == 1 && n == 4u);
+    CHECK(four[1] == 0 && four[2] == 'X' && four[3] == 'Y');
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+
+    /* Sizes and ports. */
+    CHECK(mon_xmsg_get(k, CLIENT, MON_XMSG_MAX_MSG + 1u, &msg) == MON_XE_ILM);
+    CHECK(mon_xmsg_receive(k, OTHER, 0, sport, &rx) == MON_XE_IPN);   /* another task's port */
+    CHECK(mon_xmsg_close(k, OTHER, sport) == MON_XE_IPN);
+    CHECK(mon_xmsg_get(k, CLIENT, 4u, &msg) == 1);
+    CHECK(mon_xmsg_send(k, CLIENT, 0, smagic ^ 1u, 0) == MON_XE_IMA);
+    CHECK(mon_xmsg_send(k, CLIENT, 0, (103u << 16) | 0x81u, 0) == MON_XMSG_NOT_BUILT);  /* other system */
+
+    /* A closed port: its magic is no longer valid. */
+    CHECK(mon_xmsg_close(k, SERVER, sport) == 1);
+    CHECK(mon_xmsg_send(k, CLIENT, 0, smagic, 0) == MON_XE_IMA);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+
+    /* All ports: X5PRT of them, then XENOP. */
+    mon_xmsg_task_end(k, CLIENT);
+    uint16_t p = 0;
+    unsigned opened = 0;
+    while (mon_xmsg_open(k, OTHER, &p) == 1) opened++;
+    CHECK(opened == MON_XMSG_PORTS);
+    CHECK(mon_xmsg_open(k, OTHER, &p) == MON_XE_NOP);
+    CHECK(mon_xmsg_close(k, OTHER, -1) == 1);
+    CHECK(mon_xmsg_open(k, OTHER, &p) == 1);
+    mon_xmsg_stop(k);
+}
+
+int main(void)
+{
+    test_random();
+    test_magic();
+    test_exchange();
+    test_queue_order_and_errors();
+    printf("xmsg: %d checks, %d failed\n", checks, failures);
+    return failures ? 1 : 0;
+}

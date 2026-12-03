@@ -1,6 +1,6 @@
 # Plan: XMSG in ndmonlib
 
-Next: step 2 - the local kernel core (two tasks on one system exchange a message).
+Next: step 3 - the ND-100 register door for MON 200B (needs the MESAD and RPORT values measured or carved, BUGS.md M59).
 
 This plan holds outstanding work only. Finished steps are deleted from the step list; what they
 built is described in the sections above it.
@@ -97,6 +97,9 @@ Function register contracts (documented, guide appendix A, from XMSG-API.md sect
   7) a waiting call is handed back to the caller's own thread as "wait", and the central thread
   wakes it when a message arrives. The kernel core never blocks.
 
+The core of this model is in `include/ndmon/mon_xmsg.h` and `src/support/mon_xmsg.c` (test `xmsg`):
+ports, magic numbers, buffers, header, write, read, send and receive between tasks of one system.
+
 What is **not known** and stops by name until measured or carved: the value a program sees in A
 for MESAD and RPORT (M59), the XFDUM mask, the exact error for each wrong argument where the guide
 is silent, the buffer space accounting (XEMFL), and every privileged function.
@@ -181,7 +184,6 @@ Pins: none of the three needs a new pin until step 3 is in; then all three move 
 
 | Step | Makes work |
 |---|---|
-| 2. Local kernel core, CPU-free (`mon_xmsg.h`): ports, magic numbers, buffers, send, receive | two tasks on one system exchange a message (unit test)
 | 3. ND-100 register door for MON 200B (after M59 is carved or measured) | an ND-100 program in nd100x/sintranx can open, send, receive |
 | 4. XFWTF waiting through the central thread (sintranx) | a server that waits for a message |
 | 5. XROUT services XSNAM, XSCNM, XSLET, XSGIN, XSCRS, XSNSP in the kernel | named ports, letters, connection seats |

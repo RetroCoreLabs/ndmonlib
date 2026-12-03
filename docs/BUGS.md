@@ -6,6 +6,34 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M58 - XMSG: the first seed of the magic numbers' random part is not measured (open)
+
+The XMSG kernel L03 takes the 7-bit random part of each magic number from an LCG (`ZRAND` 131152B, carved,
+NDInsight `SINTRAN/XMSG/DOC/XMSG-MAGIC-NUMBER-LAYOUT-CARVED-2026-07-26.md`). Its seed starts at 0 and is
+then loaded from SINTRAN resident cell 004137B, which is below the XMSG load base and not in that image.
+`mon_xmsg_start` (`mon_xmsg.h`) takes that cell's value from the host and has no default. To measure: read
+004137B on lane 2 after START-XMSG (docs/plan-xmsg.md section 10, item 3), and say what the cell is.
+
+## M59 - XMSG: what is not measured in the kernel core (open)
+
+Built 2026-12-03 (`mon_xmsg.h`, `src/support/mon_xmsg.c`, test `xmsg`: 74 of 79 checks failed before, against
+a kernel that did nothing). Sources: ND's version M constants, the COSMOS Programmer Guide appendix A, the
+carved magic-number routines; nothing measured on lane 2. Not known, so not given to a program yet (the
+MON 200B register door, plan step 3, waits for these):
+
+- the values a program sees for MESAD (message id) and RPORT (the "hashed magic" XFRCV gives in A);
+  the core's numbers are its own (1-based table indexes);
+- which free port XFOPN takes (the core takes the lowest), and which free message XFGET takes;
+- XFM2P's status 2 against 3 for a local port (the core gives 2 for every local port, never 3);
+- the error for each wrong argument where the guide names none; the core uses XEIPN, XENDM, XEBNY,
+  XEIBP, XEIMA, XEILM, XEMFL, XENOP by their names in the constants file;
+- buffer space (X4BPG pages, X5MTS bytes per task): the core counts message entries only;
+- the displacement after XFRCV (the core sets 0) and after XFRES.
+
+Stops by name (MON_XMSG_NOT_BUILT, for the door to halt on): a send to another system (network layer, plan
+step 7), secure messages (XFSEC), XFROU (XROUT, step 5), a reply (magic -1) before anything was received,
+a receive while the task already has a current message, XFWHD into a buffer under 6 bytes.
+
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 
 A host file that is a FIFO, a socket or a device was opened with `fopen`, which waits for the other end of a FIFO

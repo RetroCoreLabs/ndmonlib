@@ -1,0 +1,142 @@
+/*
+ * mon_xmsg.h - the XMSG kernel of one emulated SINTRAN III, without a CPU (docs/plan-xmsg.md).
+ *
+ * Ports, magic numbers, message buffers, send and receive between the tasks of one system. The
+ * MON 200B register door (ND-100) and the 512B/513B doors (ND-500) are built on top of this; the
+ * network layer joins it later. Only the central SINTRAN thread calls it: no locks, no threads,
+ * and it never waits - a call that would wait gives MON_XMSG_WAIT back to the door.
+ *
+ * Sources and proof levels (plan section 2):
+ *  - Function numbers, option bits, message types, error numbers: ND's own constants, version M
+ *    (NDInsight SINTRAN/XMSG/xmsg-constants.json). Documented.
+ *  - What each function does: the COSMOS Programmer Guide ND-60.164.3 appendix A (version J),
+ *    summarised in NDInsight SINTRAN/XMSG/DOC/XMSG-API.md section 3. Documented.
+ *  - The magic number and its 7-bit random part: carved from the XMSG kernel L03 (ZCRMG 131055B,
+ *    ZRAND 131152B, MFM2P 126774B; NDInsight SINTRAN/XMSG/DOC/XMSG-MAGIC-NUMBER-LAYOUT-CARVED-2026-07-26.md).
+ *  - Table sizes: release notes ND-210373L section 1, VSX L defaults. Documented.
+ * Nothing here is measured on lane 2 yet. What a program sees in its registers is the door's
+ * business and is not decided here (BUGS.md M59).
+ */
+#ifndef MON_XMSG_H
+#define MON_XMSG_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Function codes (XF*, the low byte of T at MON 200B). Version M constants. */
+enum {
+    MON_XF_DUM = 0, MON_XF_DCT = 1, MON_XF_GET = 2, MON_XF_REL = 3, MON_XF_RHD = 4,
+    MON_XF_WHD = 5, MON_XF_REA = 6, MON_XF_WRI = 7, MON_XF_SCM = 8, MON_XF_MST = 9,
+    MON_XF_OPN = 10, MON_XF_CLS = 11, MON_XF_SND = 12, MON_XF_RCV = 13, MON_XF_M2P = 22,
+    MON_XF_P2M = 23
+};
+
+/* Option bits in T (bit numbers in the constants file; masks here). One bit has several names;
+ * the function decides which one it is. */
+#define MON_XF_OPT_SEC  (1u << 9)   /* XFSEC: secure, returned to the sender if not delivered */
+#define MON_XF_OPT_ROU  (1u << 10)  /* XFROU on XFSND: addressed to XROUT */
+#define MON_XF_OPT_RES  (1u << 12)  /* XFRES on XFWRI: length to 0 before writing */
+#define MON_XF_OPT_HIP  (1u << 13)  /* XFHIP on XFSND: high priority, head of the queue */
+#define MON_XF_OPT_WTF  (1u << 15)  /* XFWTF: wait if the operation is not finished */
+
+/* Message types (XM*), returned by receive. */
+enum { MON_XM_TNO = 1, MON_XM_ROU = 2, MON_XM_THI = 3, MON_XM_TRE = 4, MON_XM_KIK = 5 };
+
+/* User errors (XE*), version M constants; returned negative. */
+enum {
+    MON_XE_IBP = -6,   /* illegal message buffer pointer */
+    MON_XE_BNY = -7,   /* message buffer not yours */
+    MON_XE_NOP = -9,   /* no more ports available */
+    MON_XE_NDM = -11,  /* no default message (no current message) */
+    MON_XE_IMA = -19,  /* invalid magic number */
+    MON_XE_MFL = -20,  /* message space full */
+    MON_XE_ILM = -21,  /* illegal message size */
+    MON_XE_IPN = -22,  /* illegal port number */
+    MON_XE_NRU = -37   /* XMSG not running */
+};
+
+/* Not XMSG values: answers the door must act on. */
+#define MON_XMSG_WAIT      (-1000)  /* XFWTF given and nothing yet: the caller waits */
+#define MON_XMSG_NOT_BUILT (-1001)  /* a case this kernel does not do yet: the door stops by name */
+
+/* Sizes, VSX L defaults (ND-210373L section 1): X5PRT 200B ports, X4MES 400B messages,
+ * X4MMX 4704B (2500) bytes the largest message. */
+#define MON_XMSG_PORTS    128u
+#define MON_XMSG_MESSAGES 256u
+#define MON_XMSG_MAX_MSG  2500u
+
+typedef struct MonXmsg MonXmsg;
+
+/* A task: an XMSG user (a SINTRAN program; an ND-500 process's shadow task). Any non-zero number
+ * the host chooses, the same for every call of one program. */
+typedef uint32_t MonXmsgTask;
+
+/* XMSG started on one system (START-XMSG). seed_cell is the value the kernel reads from SINTRAN
+ * resident cell 004137B the first time it needs a random part (ZRAND); its lane 2 value is not
+ * measured (BUGS.md M58), so the host must give it. NULL when out of memory. */
+MonXmsg *mon_xmsg_start(uint16_t system_number, uint16_t seed_cell);
+/* STOP-XMSG: every port, message and task goes. NULL is allowed. */
+void mon_xmsg_stop(MonXmsg *k);
+
+/* A program ends: its ports are closed and its messages freed. */
+void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task);
+
+/* XFOPN: open a port; *port its number (1-based). 1 or an XE error. */
+int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port);
+/* XFCLS: port 0 the default port, negative every port of the task. 1 or an XE error. Messages
+ * queued on the port are freed (a secure one gives MON_XMSG_NOT_BUILT before anything is done). */
+int mon_xmsg_close(MonXmsg *k, MonXmsgTask task, int32_t port);
+/* XFP2M: the magic number of one of the task's ports (0 = default). 1 or an XE error. */
+int mon_xmsg_p2m(MonXmsg *k, MonXmsgTask task, uint16_t port, uint32_t *magic);
+/* XFM2P: port and system of a magic number. 1 (remote), 2 (a local port) or an XE error. The
+ * guide's 2 is "privileged owner"; which local ports give 2 and which 3 is not known, so 3 and
+ * the privileged split are not given (BUGS.md M59). */
+int mon_xmsg_m2p(MonXmsg *k, uint32_t magic, uint16_t *port, uint16_t *system);
+
+/* XFGET: a buffer of nbytes bytes, which becomes the task's current message; *msg its number in
+ * this kernel (1-based). 1 or an XE error. */
+int mon_xmsg_get(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint16_t *msg);
+/* XFREL: the current message back to the pool. 1 or an XE error. */
+int mon_xmsg_release(MonXmsg *k, MonXmsgTask task);
+/* XFWHD: the first six bytes of the current message; length and displacement become 6. */
+int mon_xmsg_write_header(MonXmsg *k, MonXmsgTask task, const uint8_t bytes[6]);
+/* XFRHD: the first six bytes of the task's message msg. */
+int mon_xmsg_read_header(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint8_t bytes[6]);
+/* XFWRI: n bytes at displacement disp (-1: at the end; odd: rounded up, the byte skipped is 0);
+ * options MON_XF_OPT_RES. *written the bytes written (cut at the buffer's size). 1 or an XE error. */
+int mon_xmsg_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t *src, uint32_t n,
+                   int32_t disp, uint32_t *written);
+/* XFREA: up to n bytes from displacement disp (-1: from the current displacement). */
+int mon_xmsg_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_t disp,
+                  uint32_t *nread);
+
+/* XFSND: the current message to magic (0xFFFFFFFF: to the last sender this task received from),
+ * from the task's port from_port (0 = default); options MON_XF_OPT_HIP. The message leaves the
+ * task. 1, an XE error, or MON_XMSG_NOT_BUILT (another system, secure, to XROUT). */
+int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic, uint16_t from_port);
+
+typedef struct MonXmsgReceived {
+    int      type;          /* MON_XM_* */
+    uint32_t sender_magic;  /* the port it was sent from */
+    uint16_t port;          /* the port it arrived on */
+    uint16_t msg;           /* now the task's current message */
+    uint32_t length;        /* bytes in it */
+} MonXmsgReceived;
+
+/* XFRCV on the task's port (0 = default); options MON_XF_OPT_WTF. The message's type (> 0), 0 when
+ * nothing is queued and no wait was asked, MON_XMSG_WAIT when the caller must wait, or an XE
+ * error. */
+int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t port,
+                     MonXmsgReceived *out);
+
+/* The next 7-bit random part after seed (ZRAND, carved), for tests: *seed is updated. */
+uint16_t mon_xmsg_next_random(uint16_t *seed, uint16_t seed_cell);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* MON_XMSG_H */

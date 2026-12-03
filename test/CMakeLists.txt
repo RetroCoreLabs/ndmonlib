@@ -179,3 +179,10 @@ target_link_libraries(test_mon_handlers PRIVATE mon test_utils)
 add_test(NAME mon_handlers COMMAND test_mon_handlers)
 
 message(STATUS "Test suite configured: ${CMAKE_CTEST_COMMAND} to run")
+
+# The XMSG kernel core (mon_xmsg.h): ports, magic numbers, buffers, send and receive on one system
+add_executable(test_xmsg
+    unit/test_xmsg.c
+)
+target_link_libraries(test_xmsg PRIVATE mon)
+add_test(NAME xmsg COMMAND test_xmsg)

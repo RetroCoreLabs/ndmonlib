@@ -1,0 +1,386 @@
+/*
+ * mon_xmsg.c - the XMSG kernel core of one emulated SINTRAN III (mon_xmsg.h, docs/plan-xmsg.md).
+ *
+ * Only the central SINTRAN thread calls this; it holds no locks and never waits.
+ */
+#include "mon_xmsg.h"
+#include <stdlib.h>
+#include <string.h>
+
+#define NO_INDEX 0xFFFFu
+
+/* A message: a buffer of XMSG's space, owned by one task or queued on one port. */
+typedef struct XmsgMessage {
+    int      in_use;
+    MonXmsgTask owner;      /* 0 while queued on a port */
+    uint16_t next;          /* the next message in a port queue, NO_INDEX at the end */
+    int      type;          /* MON_XM_* once sent */
+    uint32_t sender_magic;
+    uint32_t size;          /* the size asked for at XFGET */
+    uint32_t length;
+    uint32_t disp;          /* current displacement */
+    uint8_t  data[MON_XMSG_MAX_MSG];
+} XmsgMessage;
+
+/* A port. The real kernel's port block is 7 words (ZCRMG divides by 7); this keeps what the
+ * functions built so far need. */
+typedef struct XmsgPort {
+    int      open;
+    MonXmsgTask owner;
+    uint16_t random;        /* RNMAG, 1..126 */
+    uint16_t head, tail;    /* message queue */
+    uint32_t opened_order;  /* to find the task's default port (the last opened) */
+} XmsgPort;
+
+/* A task: what XMSG keeps per user. */
+typedef struct XmsgTask {
+    MonXmsgTask id;
+    uint16_t current;       /* current message index, NO_INDEX when none */
+    uint32_t last_sender;   /* magic of the last message received, for XFSND with AD = -1 */
+    int      has_sender;
+} XmsgTask;
+
+struct MonXmsg {
+    uint16_t system;        /* XSYID */
+    uint16_t seed;          /* ZRAND's seed, 0 until first used */
+    uint16_t seed_cell;     /* the value of SINTRAN cell 004137B (BUGS.md M58) */
+    uint32_t open_count;
+    XmsgPort ports[MON_XMSG_PORTS];
+    XmsgMessage messages[MON_XMSG_MESSAGES];
+    XmsgTask tasks[MON_XMSG_PORTS];   /* at most one task per port opened, plus buffers only */
+};
+
+/* ZRAND (kernel L03 131152B, carved): a zero seed is first loaded from the SINTRAN cell; then
+ * seed := seed * 012465B + 033031B (16 bits) and the low 7 bits are taken; 0 and 127 are drawn
+ * again. */
+uint16_t mon_xmsg_next_random(uint16_t *seed, uint16_t seed_cell)
+{
+    for (;;) {
+        if (*seed == 0u) *seed = seed_cell;
+        *seed = (uint16_t)((uint32_t)*seed * 012465u + 033031u);
+        const uint16_t r = (uint16_t)(*seed & 0x7Fu);
+        if (r != 0u && r != 0x7Fu) return r;
+    }
+}
+
+MonXmsg *mon_xmsg_start(uint16_t system_number, uint16_t seed_cell)
+{
+    MonXmsg *k = calloc(1u, sizeof *k);
+    if (!k) return NULL;
+    k->system = system_number;
+    k->seed_cell = seed_cell;
+    for (uint32_t i = 0; i < MON_XMSG_PORTS; i++) k->ports[i].head = k->ports[i].tail = NO_INDEX;
+    for (uint32_t i = 0; i < MON_XMSG_PORTS; i++) k->tasks[i].current = NO_INDEX;
+    return k;
+}
+
+void mon_xmsg_stop(MonXmsg *k)
+{
+    free(k);
+}
+
+/* The task record of id; made when make is set. NULL when there is none (or no room). */
+static XmsgTask *task_of(MonXmsg *k, MonXmsgTask id, int make)
+{
+    XmsgTask *free_slot = NULL;
+    for (uint32_t i = 0; i < MON_XMSG_PORTS; i++) {
+        if (k->tasks[i].id == id) return &k->tasks[i];
+        if (!free_slot && k->tasks[i].id == 0u) free_slot = &k->tasks[i];
+    }
+    if (!make || !free_slot || id == 0u) return NULL;
+    memset(free_slot, 0, sizeof *free_slot);
+    free_slot->id = id;
+    free_slot->current = NO_INDEX;
+    return free_slot;
+}
+
+/* The index of the task's port number (0 = its default port), or NO_INDEX. */
+static uint16_t port_of(const MonXmsg *k, MonXmsgTask task, uint32_t port)
+{
+    if (port == 0u) {
+        uint16_t best = NO_INDEX;
+        for (uint16_t i = 0; i < MON_XMSG_PORTS; i++) {
+            const XmsgPort *p = &k->ports[i];
+            if (p->open && p->owner == task &&
+                (best == NO_INDEX || p->opened_order > k->ports[best].opened_order)) best = i;
+        }
+        return best;
+    }
+    if (port > MON_XMSG_PORTS) return NO_INDEX;
+    const XmsgPort *p = &k->ports[port - 1u];
+    return (p->open && p->owner == task) ? (uint16_t)(port - 1u) : NO_INDEX;
+}
+
+/* ZCRMG (kernel L03 131055B, carved): A = system, D = (port << 7) | random. */
+static uint32_t magic_of(const MonXmsg *k, uint16_t index)
+{
+    const uint32_t low = ((uint32_t)(index + 1u) << 7) | k->ports[index].random;
+    return ((uint32_t)k->system << 16) | (low & 0xFFFFu);
+}
+
+static void free_message(MonXmsg *k, uint16_t m)
+{
+    k->messages[m].in_use = 0;
+    k->messages[m].owner = 0u;
+}
+
+int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port)
+{
+    if (!k) return MON_XE_NRU;
+    /* Which free port the real kernel takes is not measured (BUGS.md M59); the lowest here. */
+    for (uint16_t i = 0; i < MON_XMSG_PORTS; i++) {
+        XmsgPort *p = &k->ports[i];
+        if (p->open) continue;
+        if (!task_of(k, task, 1)) return MON_XE_NOP;
+        p->open = 1;
+        p->owner = task;
+        p->random = mon_xmsg_next_random(&k->seed, k->seed_cell);
+        p->head = p->tail = NO_INDEX;
+        p->opened_order = ++k->open_count;
+        *port = (uint16_t)(i + 1u);
+        return 1;
+    }
+    return MON_XE_NOP;
+}
+
+static void close_index(MonXmsg *k, uint16_t i)
+{
+    XmsgPort *p = &k->ports[i];
+    for (uint16_t m = p->head; m != NO_INDEX;) {
+        const uint16_t next = k->messages[m].next;
+        free_message(k, m);
+        m = next;
+    }
+    memset(p, 0, sizeof *p);
+    p->head = p->tail = NO_INDEX;
+}
+
+/* Secure messages are not built (mon_xmsg_send refuses them), so a queue holds none. */
+int mon_xmsg_close(MonXmsg *k, MonXmsgTask task, int32_t port)
+{
+    if (!k) return MON_XE_NRU;
+    if (port < 0) {
+        for (uint16_t i = 0; i < MON_XMSG_PORTS; i++)
+            if (k->ports[i].open && k->ports[i].owner == task) close_index(k, i);
+        return 1;
+    }
+    const uint16_t i = port_of(k, task, (uint32_t)port);
+    if (i == NO_INDEX) return MON_XE_IPN;
+    close_index(k, i);
+    return 1;
+}
+
+void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task)
+{
+    if (!k) return;
+    (void)mon_xmsg_close(k, task, -1);
+    for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++)
+        if (k->messages[m].in_use && k->messages[m].owner == task) free_message(k, m);
+    XmsgTask *t = task_of(k, task, 0);
+    if (t) memset(t, 0, sizeof *t);
+}
+
+int mon_xmsg_p2m(MonXmsg *k, MonXmsgTask task, uint16_t port, uint32_t *magic)
+{
+    if (!k) return MON_XE_NRU;
+    const uint16_t i = port_of(k, task, port);
+    if (i == NO_INDEX) return MON_XE_IPN;
+    *magic = magic_of(k, i);
+    return 1;
+}
+
+/* The port index a local magic number names, or NO_INDEX (closed, or a stale random part). */
+static uint16_t local_port_of_magic(const MonXmsg *k, uint32_t magic)
+{
+    const uint32_t port = (magic & 0xFFFFu) >> 7;
+    if (port == 0u || port > MON_XMSG_PORTS) return NO_INDEX;
+    const XmsgPort *p = &k->ports[port - 1u];
+    if (!p->open || p->random != (magic & 0x7Fu)) return NO_INDEX;
+    return (uint16_t)(port - 1u);
+}
+
+int mon_xmsg_m2p(MonXmsg *k, uint32_t magic, uint16_t *port, uint16_t *system)
+{
+    if (!k) return MON_XE_NRU;
+    const uint16_t sys = (uint16_t)(magic >> 16);
+    if (sys != k->system) {
+        *port = (uint16_t)((magic & 0xFFFFu) >> 7);   /* MFM2P 127043B: low >> 7 */
+        *system = sys;
+        return 1;
+    }
+    const uint16_t i = local_port_of_magic(k, magic);
+    if (i == NO_INDEX) return MON_XE_IMA;
+    *port = (uint16_t)(i + 1u);
+    *system = sys;
+    return 2;
+}
+
+int mon_xmsg_get(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint16_t *msg)
+{
+    if (!k) return MON_XE_NRU;
+    if (nbytes > MON_XMSG_MAX_MSG) return MON_XE_ILM;
+    XmsgTask *t = task_of(k, task, 1);
+    if (!t) return MON_XE_MFL;
+    for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++) {
+        XmsgMessage *x = &k->messages[m];
+        if (x->in_use) continue;
+        memset(x, 0, sizeof *x - sizeof x->data);
+        x->in_use = 1;
+        x->owner = task;
+        x->next = NO_INDEX;
+        x->size = nbytes;
+        memset(x->data, 0, nbytes);
+        t->current = m;
+        *msg = (uint16_t)(m + 1u);
+        return 1;
+    }
+    return MON_XE_MFL;
+}
+
+/* The task's current message, or NULL. */
+static XmsgMessage *current_of(MonXmsg *k, MonXmsgTask task, XmsgTask **out_task)
+{
+    XmsgTask *t = task_of(k, task, 0);
+    if (out_task) *out_task = t;
+    if (!t || t->current == NO_INDEX) return NULL;
+    XmsgMessage *x = &k->messages[t->current];
+    return (x->in_use && x->owner == task) ? x : NULL;
+}
+
+int mon_xmsg_release(MonXmsg *k, MonXmsgTask task)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgTask *t = NULL;
+    XmsgMessage *x = current_of(k, task, &t);
+    if (!x) return MON_XE_NDM;
+    free_message(k, t->current);
+    t->current = NO_INDEX;
+    return 1;
+}
+
+int mon_xmsg_write_header(MonXmsg *k, MonXmsgTask task, const uint8_t bytes[6])
+{
+    if (!k) return MON_XE_NRU;
+    XmsgMessage *x = current_of(k, task, NULL);
+    if (!x) return MON_XE_NDM;
+    if (x->size < 6u) return MON_XMSG_NOT_BUILT;   /* a header in a smaller buffer: not known */
+    memcpy(x->data, bytes, 6u);
+    x->length = 6u;
+    x->disp = 6u;
+    return 1;
+}
+
+int mon_xmsg_read_header(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint8_t bytes[6])
+{
+    if (!k) return MON_XE_NRU;
+    if (msg == 0u || msg > MON_XMSG_MESSAGES) return MON_XE_IBP;
+    const XmsgMessage *x = &k->messages[msg - 1u];
+    if (!x->in_use) return MON_XE_IBP;
+    if (x->owner != task) return MON_XE_BNY;
+    memcpy(bytes, x->data, 6u);
+    return 1;
+}
+
+int mon_xmsg_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t *src, uint32_t n,
+                   int32_t disp, uint32_t *written)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgMessage *x = current_of(k, task, NULL);
+    if (!x) return MON_XE_NDM;
+    if (options & MON_XF_OPT_RES) x->length = 0u;
+    uint32_t at = (disp < 0) ? x->length : (uint32_t)disp;
+    if (at & 1u) {   /* odd: rounded up, the byte passed over is filled */
+        if (at < x->size) x->data[at] = 0u;
+        at++;
+    }
+    if (at > x->size) at = x->size;
+    const uint32_t room = x->size - at;
+    const uint32_t count = (n < room) ? n : room;
+    memcpy(x->data + at, src, count);
+    if (at + count > x->length) x->length = at + count;
+    x->disp = at + count;
+    *written = count;
+    return 1;
+}
+
+int mon_xmsg_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_t disp,
+                  uint32_t *nread)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgMessage *x = current_of(k, task, NULL);
+    if (!x) return MON_XE_NDM;
+    uint32_t at = (disp < 0) ? x->disp : (uint32_t)disp;
+    if (at > x->length) at = x->length;
+    const uint32_t left = x->length - at;
+    const uint32_t count = (n < left) ? n : left;
+    memcpy(dst, x->data + at, count);
+    x->disp = at + count;
+    *nread = count;
+    return 1;
+}
+
+int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic, uint16_t from_port)
+{
+    if (!k) return MON_XE_NRU;
+    if (options & (MON_XF_OPT_SEC | MON_XF_OPT_ROU)) return MON_XMSG_NOT_BUILT;
+    XmsgTask *t = NULL;
+    XmsgMessage *x = current_of(k, task, &t);
+    if (!x) return MON_XE_NDM;
+    const uint16_t from = port_of(k, task, from_port);
+    if (from == NO_INDEX) return MON_XE_IPN;
+    if (magic == 0xFFFFFFFFu) {
+        if (!t->has_sender) return MON_XMSG_NOT_BUILT;   /* reply with no sender: not known */
+        magic = t->last_sender;
+    }
+    if ((magic >> 16) != k->system) return MON_XMSG_NOT_BUILT;   /* network layer: plan step 7 */
+    const uint16_t to = local_port_of_magic(k, magic);
+    if (to == NO_INDEX) return MON_XE_IMA;
+
+    const uint16_t m = t->current;
+    x->owner = 0u;
+    x->sender_magic = magic_of(k, from);
+    x->type = (options & MON_XF_OPT_HIP) ? MON_XM_THI : MON_XM_TNO;
+    XmsgPort *p = &k->ports[to];
+    if (x->type == MON_XM_THI) {
+        x->next = p->head;
+        p->head = m;
+        if (p->tail == NO_INDEX) p->tail = m;
+    } else {
+        x->next = NO_INDEX;
+        if (p->tail == NO_INDEX) p->head = m;
+        else k->messages[p->tail].next = m;
+        p->tail = m;
+    }
+    t->current = NO_INDEX;
+    return 1;
+}
+
+int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t port,
+                     MonXmsgReceived *out)
+{
+    if (!k) return MON_XE_NRU;
+    const uint16_t i = port_of(k, task, port);
+    if (i == NO_INDEX) return MON_XE_IPN;
+    XmsgPort *p = &k->ports[i];
+    if (p->head == NO_INDEX) return (options & MON_XF_OPT_WTF) ? MON_XMSG_WAIT : 0;
+    XmsgTask *t = task_of(k, task, 0);
+    if (!t) return MON_XE_IPN;
+    if (t->current != NO_INDEX) return MON_XMSG_NOT_BUILT;   /* a current message already: not known */
+
+    const uint16_t m = p->head;
+    XmsgMessage *x = &k->messages[m];
+    p->head = x->next;
+    if (p->head == NO_INDEX) p->tail = NO_INDEX;
+    x->next = NO_INDEX;
+    x->owner = task;
+    x->disp = 0u;
+    t->current = m;
+    t->last_sender = x->sender_magic;
+    t->has_sender = 1;
+    out->type = x->type;
+    out->sender_magic = x->sender_magic;
+    out->port = (uint16_t)(i + 1u);
+    out->msg = (uint16_t)(m + 1u);
+    out->length = x->length;
+    return x->type;
+}
