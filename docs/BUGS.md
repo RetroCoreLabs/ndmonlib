@@ -47,8 +47,7 @@ the run libraries report the instructions their CPU executed (`mon_cpu_executed`
 (`mon_cpu_rate_set`, from their own model of the machine, never a host clock). They count per user since the log-in and per
 program. TIME-USED prints them (seconds; minutes and seconds) and the time logged on; 114B gives the time of the calling program's machine
 (lane 2: 114B of an ND-500 program counted ND-500 time, of an ND-100 program ND-100 time). Before: 114B gave the host's monotonic clock
-since the session start, and TIME-USED was not built. Open: an hour or more stops by name (UPDATE is no command for SYSTEM there, so an hour
-logged on must be waited for); nd500x has no model of the ND-5000's instruction times and takes `cpu-instructions-per-second` from its
+since the session start, and TIME-USED was not built. Past an hour it stays minutes (logged on "   61 MINS   54 SECS" after an hour at the console, lane 2). Open: nd500x has no model of the ND-5000's instruction times and takes `cpu-instructions-per-second` from its
 config with no default, so without it 114B and TIME-USED after an ND-500 program stop by name; 330B of a terminal with a user stops by
 name: its words 8 to 11 are measured (1, 1, CPU minutes, minutes logged on), the text after them is not understood; whether the ND-500
 minutes count in 330B is not measured. The YAML of 114B (both copies) still says host clock: NDInsight is not pushed now.

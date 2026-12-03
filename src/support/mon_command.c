@@ -1223,9 +1223,10 @@ int mon_command_who_is_on(const char* params, char* why, size_t why_max) {
 }
 
 /* One time of TIME-USED: " nnnn SECS", " nnnn MINS nnnn SECS" (SINTRAN III VSX/500 L, nd-lang probes
- * GTPC and MONPF, lane 2: "    1 MINS   15 SECS", "   58 SECS"). An hour or more was not measured. */
+ * GTPC and MONPF, lane 2: "    1 MINS   15 SECS", "   58 SECS"). Past an hour it stays minutes: logged on
+ * "   61 MINS   54 SECS" after an hour at the console. */
 static int time_text(char* out, size_t max, uint64_t seconds) {
-    if (seconds >= 3600u) return -1;
+    if (seconds / 60u > 99999u) return -1;   /* wider than the five places measured */
     if (seconds < 60u) snprintf(out, max, "%5u SECS", (unsigned)seconds);
     else snprintf(out, max, "%5u MINS %4u SECS", (unsigned)(seconds / 60u), (unsigned)(seconds % 60u));
     return 0;

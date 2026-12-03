@@ -399,7 +399,9 @@ static void terminal(void)
     told("TIME-USED", NULL, NULL, NL " ND-100 CPU TIME USED IS    3 SECS" NL " ND-500 CPU TIME USED IS    1 MINS   15 SECS" NL
                                      " TIME LOGGED ON IS    0 SECS" NL);
     mon_cpu_executed(MON_CPU_ND500, 7200000u);
-    check(type("TIME-USED", NULL, NULL, NULL) != MON_COMMAND_DONE, "TIME-USED of an hour: not measured, by name");
+    /* past an hour still minutes ("   61 MINS   54 SECS" logged on, lane 2) */
+    told("TIME-USED", NULL, NULL, NL " ND-100 CPU TIME USED IS    3 SECS" NL " ND-500 CPU TIME USED IS   61 MINS   15 SECS" NL
+                                     " TIME LOGGED ON IS    0 SECS" NL);
     check(mon_session_set_user(mon_session(), "LANE2") == MON_PASSWORD_OK &&
           mon_session()->cpu_instructions[MON_CPU_ND500] == 0u && !mon_session()->cpu_used[MON_CPU_ND500],
           "a log-in starts the CPU time again");
