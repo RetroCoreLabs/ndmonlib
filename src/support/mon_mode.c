@@ -20,6 +20,7 @@
 #include "ndmon/mon_mode.h"
 
 #include "ndmon/mon_parity.h"
+#include "ndmon/mon_session.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -37,29 +38,35 @@ typedef struct ModeJob {
     ConsoleIO* terminal;
 } ModeJob;
 
-static ModeJob jobs[MON_MODE_DEPTH_MAX];
-static int depth;
-static bool aborted;
+/* The jobs of one session. Each session has its own (MonSession.mode): sintranx serves many
+ * sessions in one process, and a job at one terminal must not take the lines or the questions of
+ * another, as on SINTRAN III, where a batch job belongs to its terminal's background program. */
+typedef struct MonModeState {
+    ModeJob jobs[MON_MODE_DEPTH_MAX];
+    int depth;
+    bool aborted;
+    ConsoleIO console;   /* the console of the innermost job, context: this state */
+} MonModeState;
 
-static void put(int ch);
+static void put(MonModeState* m, int ch);
 
 /* ---- The console of the innermost job ---- */
 
 static int job_read_char(void* ctx) {
-    (void)ctx;
-    ModeJob* j = &jobs[depth - 1];
+    MonModeState* m = ctx;
+    ModeJob* j = &m->jobs[m->depth - 1];
     return j->pos < j->len ? (int)j->text[j->pos++] : -1;    /* the end of the file ends a program's read */
 }
 
 static int job_peek_char(void* ctx) {
-    (void)ctx;
-    const ModeJob* j = &jobs[depth - 1];
+    const MonModeState* m = ctx;
+    const ModeJob* j = &m->jobs[m->depth - 1];
     return j->pos < j->len ? (int)j->text[j->pos] : -1;
 }
 
 static bool job_char_available(void* ctx) {
-    (void)ctx;
-    return jobs[depth - 1].pos < jobs[depth - 1].len;
+    const MonModeState* m = ctx;
+    return m->jobs[m->depth - 1].pos < m->jobs[m->depth - 1].len;
 }
 
 static int job_wait_for_input(void* ctx) {
@@ -67,8 +74,7 @@ static int job_wait_for_input(void* ctx) {
 }
 
 static void job_write_char(void* ctx, int ch) {
-    (void)ctx;
-    put(ch);
+    put(ctx, ch);
 }
 
 static bool job_is_typed(void* ctx) {
@@ -76,26 +82,51 @@ static bool job_is_typed(void* ctx) {
     return false;   /* a file, not keys: 13B leaves the bytes waiting, no echo */
 }
 
-static ConsoleIO job_console = {
-    .read_char = job_read_char,
-    .write_char = job_write_char,
-    .char_available = job_char_available,
-    .peek_char = job_peek_char,
-    .wait_for_input = job_wait_for_input,
-    .is_typed = job_is_typed,
-};
+/* The state of the session being served; made the first time it is needed, NULL only when there
+ * is no memory. */
+static MonModeState* state(void) {
+    MonSession* s = mon_session();
+    if (!s->mode) {
+        MonModeState* m = calloc(1, sizeof *m);
+        if (!m) return NULL;
+        m->console.read_char = job_read_char;
+        m->console.write_char = job_write_char;
+        m->console.char_available = job_char_available;
+        m->console.peek_char = job_peek_char;
+        m->console.wait_for_input = job_wait_for_input;
+        m->console.is_typed = job_is_typed;
+        m->console.context = m;
+        s->mode = m;
+    }
+    return s->mode;
+}
 
 ConsoleIO* mon_mode_console(void) {
-    return &job_console;
+    MonModeState* m = state();
+    return m ? &m->console : NULL;
 }
 
 bool mon_mode_running(void) {
-    return depth > 0;
+    const MonModeState* m = mon_session()->mode;
+    return m && m->depth > 0;
+}
+
+void mon_mode_session_gone(MonSession* s) {
+    MonModeState* m = s->mode;
+    if (!m) return;
+    /* The jobs end with the session: their output files are closed with the session's files
+     * (mon_file_session_gone); the bytes not yet written go, as with a terminal that is gone. */
+    for (int i = 0; i < m->depth; i++) {
+        free(m->jobs[i].text);
+        free(m->jobs[i].out);
+    }
+    free(m);
+    s->mode = NULL;
 }
 
 /* One byte of output of the innermost job. */
-static void put(int ch) {
-    ModeJob* j = &jobs[depth - 1];
+static void put(MonModeState* m, int ch) {
+    ModeJob* j = &m->jobs[m->depth - 1];
     if (j->out_file == 0) {
         if (j->terminal && j->terminal->write_char) j->terminal->write_char(j->terminal->context, ch);
         return;
@@ -110,16 +141,22 @@ static void put(int ch) {
     j->out[j->out_len++] = (uint8_t)ch;
 }
 
-static void put_text(const char* s) {
-    for (; *s; s++) put((unsigned char)*s);
+static void put_text(MonModeState* m, const char* s) {
+    for (; *s; s++) put(m, (unsigned char)*s);
 }
 
 /* ---- The job ---- */
 
 int mon_mode_begin(int input_file, int output_file, char* why, size_t why_max) {
+    MonModeState* m = state();
+    if (!m) {
+        if (why && why_max) snprintf(why, why_max, "no memory for a MODE job");
+        (void)mon_file_close(input_file);
+        return -1;
+    }
     OpenFileEntry* in = mon_file_table_get(input_file);
     uint32_t size = 0;
-    if (depth >= MON_MODE_DEPTH_MAX) {
+    if (m->depth >= MON_MODE_DEPTH_MAX) {
         if (why && why_max) snprintf(why, why_max, "MODE nested deeper than %d (not measured)", MON_MODE_DEPTH_MAX);
         (void)mon_file_close(input_file);
         return -1;
@@ -138,27 +175,29 @@ int mon_mode_begin(int input_file, int output_file, char* why, size_t why_max) {
     const size_t got = size ? mon_file_host_read(in, text, size) : 0u;
     (void)mon_file_close(input_file);
     for (size_t i = 0; i < got; i++) text[i] &= 0177u;   /* SINTRAN's text files have even parity */
-    ModeJob* j = &jobs[depth];
+    ModeJob* j = &m->jobs[m->depth];
     memset(j, 0, sizeof *j);
     j->text = text;
     j->len = got;
     j->out_file = output_file;
     /* TERMINAL in a job inside a job is the terminal, not the outer job's file ("its output to
      * the terminal or a file of its own", section 3) */
-    j->terminal = depth > 0 ? jobs[depth - 1].terminal : mon_file_table_get_console();
-    depth++;
-    put_text("\r\n");
+    j->terminal = m->depth > 0 ? m->jobs[m->depth - 1].terminal : mon_file_table_get_console();
+    m->depth++;
+    put_text(m, "\r\n");
     return 0;
 }
 
 MonModeNext mon_mode_next(char* line, size_t max, char* why, size_t why_max) {
-    ModeJob* j = &jobs[depth - 1];
+    MonModeState* m = mon_session()->mode;
+    if (!m || m->depth == 0) return MON_MODE_END;
+    ModeJob* j = &m->jobs[m->depth - 1];
     char text[512];
     size_t n = 0;
     bool ended = false;
     (void)why;
     (void)why_max;
-    while (!aborted && j->pos < j->len) {
+    while (!m->aborted && j->pos < j->len) {
         n = 0;
         ended = false;
         while (j->pos < j->len) {
@@ -171,9 +210,9 @@ MonModeNext mon_mode_next(char* line, size_t max, char* why, size_t why_max) {
             if (n < sizeof text - 1u) text[n++] = (char)c;
         }
         text[n] = '\0';
-        put_text(text);
+        put_text(m, text);
         if (!ended) break;                    /* a last line with no CR: echoed, not run */
-        put_text("\r\r\n");
+        put_text(m, "\r\r\n");
         size_t at = 0;
         while (text[at] == ' ') at++;
         if (n == 0) continue;                 /* an empty line */
@@ -182,13 +221,13 @@ MonModeNext mon_mode_next(char* line, size_t max, char* why, size_t why_max) {
             return MON_MODE_STOP;
         }
         if (text[at] != '@') {
-            put_text("\r\nILLEGAL COMMAND\r\n");
+            put_text(m, "\r\nILLEGAL COMMAND\r\n");
             mon_mode_abort();
             break;
         }
         at++;
         if (text[at] == '\0' || text[at] == ' ') {   /* "@" alone, "@ DATCL" */
-            put_text("\r\n");
+            put_text(m, "\r\n");
             continue;
         }
         snprintf(line, max, "%s", text + at);
@@ -198,16 +237,18 @@ MonModeNext mon_mode_next(char* line, size_t max, char* why, size_t why_max) {
 }
 
 char* mon_mode_question(const char* prompt) {
-    ModeJob* j = &jobs[depth - 1];
+    MonModeState* m = mon_session()->mode;
+    if (!m || m->depth == 0) return NULL;
+    ModeJob* j = &m->jobs[m->depth - 1];
     char text[512];
     size_t n = 0;
-    put_text(prompt);
+    put_text(m, prompt);
     while (j->pos < j->len) {
         const uint8_t c = j->text[j->pos++];
         if (c == '\r') {
             text[n] = '\0';
-            put_text(text);
-            put_text("\r\r\n");
+            put_text(m, text);
+            put_text(m, "\r\r\n");
             char* answer = malloc(n + 1u);
             if (answer) memcpy(answer, text, n + 1u);
             return answer;
@@ -218,14 +259,18 @@ char* mon_mode_question(const char* prompt) {
 }
 
 void mon_mode_abort(void) {
-    if (depth > 0 && !aborted) put_text(" *** BATCH JOB ABORTED ***\r\n");
-    aborted = true;
+    MonModeState* m = mon_session()->mode;
+    if (!m) return;
+    if (m->depth > 0 && !m->aborted) put_text(m, " *** BATCH JOB ABORTED ***\r\n");
+    m->aborted = true;
 }
 
 void mon_mode_end(void) {
-    if (depth == 0) return;
-    ModeJob* j = &jobs[depth - 1];
-    put_text("\r\n");
+    MonModeState* m = mon_session()->mode;
+    if (!m) return;
+    if (m->depth == 0) return;
+    ModeJob* j = &m->jobs[m->depth - 1];
+    put_text(m, "\r\n");
     if (j->out_file) {
         OpenFileEntry* e = mon_file_table_get(j->out_file);
         if (e && j->out_len) {
@@ -239,6 +284,6 @@ void mon_mode_end(void) {
     free(j->text);
     free(j->out);
     memset(j, 0, sizeof *j);
-    depth--;
-    if (depth == 0) aborted = false;
+    m->depth--;
+    if (m->depth == 0) m->aborted = false;
 }

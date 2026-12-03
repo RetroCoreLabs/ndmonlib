@@ -736,6 +736,38 @@ static void mode_jobs(void)
           "DELETE-FILE's question in a job was not measured: stops by name");
 }
 
+/* A MODE job belongs to the session that started it: sintranx serves many sessions in one
+ * process, and a job running at one terminal must not take the questions of another. */
+static void mode_per_session(void)
+{
+    MonSession other;
+    file_with("LANE2/MPS.MODE", "@CC S1\r@CC S2\r");
+    s_n = 0;
+    check(type("MODE MPS,TERMINAL", NULL, NULL, NULL) == MON_COMMAND_MODE && mon_mode_running(),
+          "a job runs in the console session");
+    mon_session_init(&other);
+    strcpy(other.user, mon_session()->user);   /* the same user: the file is in its folder */
+    other.console = &s_io;
+    {
+        MonSession *before = mon_session_serve(&other);
+        check(!mon_mode_running(), "another session has no job running");
+        (void)mon_session_serve(before);
+    }
+    check(mon_mode_running(), "the console session's job is still there");
+    {
+        MonSession *before = mon_session_serve(&other);
+        check(type("MODE MPS,TERMINAL", NULL, NULL, NULL) == MON_COMMAND_MODE && mon_mode_running(),
+              "the other session starts a job of its own");
+        (void)mon_session_serve(before);
+    }
+    mon_session_end(&other);   /* its job goes with it (the sanitizer sees a leak) */
+    check(mon_mode_running(), "ending the other session leaves the console session's job");
+    while (mon_mode_running())
+    {
+        mon_mode_end();
+    }
+}
+
 int main(void)
 {
     setup();
@@ -749,6 +781,7 @@ int main(void)
     listing();
     output_files();
     mode_jobs();
+    mode_per_session();
     sessions();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);

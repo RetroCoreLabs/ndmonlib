@@ -55,11 +55,20 @@ void mon_mode_end(void);
  * then gives MON_MODE_END at every level. */
 void mon_mode_abort(void);
 
-/* True while a job runs. */
+/* Every function here works on the jobs of the session being served (mon_session()): each session
+ * has its own, so a job at one terminal does not take the lines or the questions of another. */
+
+/* True while a job runs in the session being served. */
 bool mon_mode_running(void);
 
-/* The console of the innermost job: reads the file's next bytes, writes to the job's output. */
+/* The console of the innermost job: reads the file's next bytes, writes to the job's output.
+ * NULL only when there is no memory for the session's job state. */
 ConsoleIO* mon_mode_console(void);
+
+/* The session is gone (mon_session_end): its jobs end with it, their memory freed. Their output
+ * files are closed with the session's files; output not yet written is dropped. */
+struct MonSession;
+void mon_mode_session_gone(struct MonSession* s);
 
 #ifdef __cplusplus
 }

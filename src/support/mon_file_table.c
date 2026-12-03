@@ -33,6 +33,7 @@
 #include "mon_errors.h"
 #include "mon_parity.h" /* the parity flag of a host file (ndfs.parity) */
 #include "mon_xat.h"    /* NAME.TYPE.xat side files */
+#include "mon_mode.h"   /* mon_mode_session_gone */
 #include "mon_file_rights.h" /* the access word of a file and the open check */
 
 #ifdef _WIN32
@@ -3706,6 +3707,7 @@ void mon_session_end(MonSession* session) {
     s->caller_count = 0u;
     release_session();
     mon_command_pending_drop(s);
+    mon_mode_session_gone(s);   /* its MODE jobs, before its files close */
     mon_file_session_gone(s);
     (void)mon_session_serve(before);
 }
