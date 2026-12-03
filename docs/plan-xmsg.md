@@ -111,8 +111,21 @@ it with letters (4-byte header: serial, service, length; then parameter blocks: 
 length, data; even-aligned; documented, guide appendix B). Services needed first: XSNAM 66 give a
 name, XSCNM 67 clear it, XSLET 65 send a letter, XSGIN 82 / XSGNM 68 lookups, XSCRS 80 / XSNSP 81
 connection ports and seats, XSGSY 75 routing. The seat rule (5PKOC, port close kicks XROUT) is
-carved in the xmsg-protocol skill. In ndmonlib XROUT becomes part of the kernel (a task of its own
-on the central thread), not a separate program, unless the owner decides otherwise.
+carved in the xmsg-protocol skill.
+
+**Owner's decision, 2026-12-03: "Own task, real hooks".** XROUT is a separate task (a sintranx
+service), not part of the message kernel. It is reached only through XMSG letters, plus exactly the
+hooks ND's table file `XMSG-POFTABS-L03.SYMB` names:
+
+- it is woken on a port close (`5PKOC`) and on big link changes (`XL5KR`);
+- its routing port is `XRPRT` / `5PROU`;
+- it may write the per-system routing records and the link records;
+- it sets up its memory allocation at start.
+
+The name table and the routes are XROUT's own, not the kernel's. It can later be swapped for the
+real `XROUT-L03` program run emulated, once the kernel is exact. Sources: manual ND-60.134.2
+sections 4.4, 4.5 and 4.9; ND's mode file `XMSG-LOAD-L03.MODE` loads XROUT on segment 34 with the
+kernel's segment 33 as its second segment.
 
 ## 6. The network layer
 
@@ -197,5 +210,3 @@ Pins: none of the three needs a new pin until step 3 is in; then all three move 
 
 - Q1: use libxmsg (same owner, MIT) as a submodule of ndmonlib for the network layer, instead of a
   second copy of the same code?
-- Q2: XROUT inside the kernel (C code on the central thread) or the real XROUT program run on
-  nd100x? The real one needs the whole kernel exact first.
