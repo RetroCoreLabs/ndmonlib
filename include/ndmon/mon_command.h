@@ -137,6 +137,7 @@ int mon_command_copy_file(const char* params, char* why, size_t why_max);
  *              39  LANE2
  * Parameters were not measured. (Batch processes, 670 on lane 2, are not built.) */
 int mon_command_who_is_on(const char* params, char* why, size_t why_max);
+int mon_command_time_used(const char* params, char* why, size_t why_max);
 
 /* LOGOUT: " 09.36.34     16 DECEMBER   1988", "--EXIT--"; any parameters are passed over. Gives back
  * what the session holds (mon_session_logout); nobody is logged in afterwards (mon_session_set_user

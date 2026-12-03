@@ -175,6 +175,7 @@ static int output_open(const char* out, int* file, char* why, size_t why_max) {
         }
         memcpy(inner, out + 1, len - 2u);
         inner[len - 2u] = '\0';
+        if (strcasecmp(inner, "LINE-PRINTER") == 0) return MON_ERR_FILE_ALREADY_EXISTS;   /* the same measurement */
         r = check_name(inner, &fn, why, why_max);
         if (r == MON_NAME_NOT_MEASURED) return -1;
         if (r) return r;
@@ -184,10 +185,11 @@ static int output_open(const char* out, int* file, char* why, size_t why_max) {
             return -1;
         }
     } else {
-        if (strcasecmp(out, "LINE-PRINTER") == 0) { /* NO SUCH LOGICAL UNIT: the pack's printer has no device */
-            (void)no(why, why_max, "an output file that is a peripheral");
-            return -1;
-        }
+        /* The pack's printer: its peripheral file is there, with no device behind it. LIST-FILES GTPA,LINE-PRINTER
+         * gave NO SUCH LOGICAL UNIT (033B) and "LINE-PRINTER" FILE ALREADY EXISTS, each between an empty line and the
+         * prompt (nd-lang terminal-numbers-2026-12-02.md section 11, SYSTEM on lane 2). Another peripheral is looked
+         * up as a file (FLOPPY-DISC-1 and TERMINAL-60 gave NO SUCH FILE NAME there, as here). */
+        if (strcasecmp(out, "LINE-PRINTER") == 0) return 033;
         r = mon_file_host_path(out, "SYMB", path, sizeof path, text, sizeof text);
         if (r == MON_ERR_NO_SUCH_FILE_NAME) {
             if (!mon_name_is_terminal(out)) return r;
@@ -426,6 +428,11 @@ static int run_who_is_on(const Fields* f, const char* text, char* why, size_t wh
     return mon_command_who_is_on("", why, why_max);
 }
 
+static int run_time_used(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f; (void)text;  /* a parameter is passed over (section 4) */
+    return mon_command_time_used("", why, why_max);
+}
+
 static int run_logout(const Fields* f, const char* text, char* why, size_t why_max) {
     (void)f;
     return mon_command_logout(text, why, why_max);
@@ -654,6 +661,7 @@ static const Row rows[] = {
     {"HELP", PROMPT, NULL, run_help, {"COMMAND: ", "OUTPUT FILE: "}, false, false, NULL},
     {"DATCL", PROMPT, NULL, run_datcl, {NULL}, false, false, NULL},
     {"WHO-IS-ON", PROMPT, NULL, run_who_is_on, {NULL}, false, false, NULL},
+    {"TIME-USED", PROMPT, NULL, run_time_used, {NULL}, false, false, NULL},
     {"LOGOUT", PROMPT, NULL, run_logout, {NULL}, false, true, NULL},
     {"ENTER", PROMPT, NULL, run_enter, {NULL}, false, true, NULL},
     {"CLEAR-PASSWORD", PROMPT, NULL, run_clear_password, {NULL}, false, true, NULL},

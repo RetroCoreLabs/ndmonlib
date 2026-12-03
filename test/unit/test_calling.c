@@ -786,16 +786,34 @@ static void test_114B(void)
 {
     MonContext ctx; MonNd100 c;
     printf("== 114B GetTimeUsed ==\n");
+    /* The CPU time of the calling program's machine since the log-in: instructions over the rate
+     * (nd-lang probes GTPC and MONPD, lane 2: the ND-500 time for an ND-500 program, the ND-100 time
+     * for an ND-100 one). Rates of 1000 and 2000 instructions a second; 3 s of ND-100, 75 s of ND-500. */
+    memset(mon_session()->cpu_instructions, 0, sizeof mon_session()->cpu_instructions);
+    mon_cpu_rate_set(MON_CPU_ND100, 1000u);
+    mon_cpu_rate_set(MON_CPU_ND500, 2000u);
+    mon_program()->cpu = MON_CPU_ND100;
+    mon_cpu_executed(MON_CPU_ND100, 3019u);
+    mon_cpu_executed(MON_CPU_ND500, 150000u);
     /* nd-lang probe MONPD: A 1, D 123456B, T 1234B, X 4321B; back at P+1, the time in A and D */
     nd100_init(&c); c.a = 1; c.d = 0123456; c.t = 01234; c.x = 04321;
     check(run_nd100(&ctx, &c, 0114) == MON_SUCCESS && c.skip == 0 && c.t == 01234 && c.x == 04321,
           "ND-100 114B: back at P+1, T and X as they were (MONPD)");
-    const uint32_t t100 = ((uint32_t)c.a << 16) | c.d;
-    check(t100 == mon_clock_tused_basic_units() || t100 + 1u == mon_clock_tused_basic_units(),
-          "ND-100 114B: the time used as a double word, high half in A, low half in D (MONPD)");
+    check(c.a == 0 && c.d == 150u, "ND-100 114B: the ND-100 time (3.019 s cut to 150 units), high half in A, low half in D");
+    {
+        uint64_t u = 0;
+        check(mon_cpu_time_units(NULL, MON_CPU_ND100, true, &u) == 0 && u == 150u,
+              "the program's own CPU time: the ND-100 instructions while it ran");
+    }
+    mon_program()->cpu = MON_CPU_ND500;
     mock_init_ctx(&ctx); ctx.arg_count = 0; ctx.mon_number = 0114; last_i1 = 0xFFFFFFFFu; ctx.set_i1 = mock_set_i1;
-    check(run_nd500(&ctx) == MON_SUCCESS && ctx.error_flag == 0 && last_i1 != 0xFFFFFFFFu,
-          "ND-500 114B: the time in W1");
+    check(run_nd500(&ctx) == MON_SUCCESS && ctx.error_flag == 0 && last_i1 == 3750u,
+          "ND-500 114B: the ND-500 time in W1 (75 s, 3750 units: GTPC)");
+    mon_cpu_rate_set(MON_CPU_ND500, 0u);
+    mock_init_ctx(&ctx); ctx.arg_count = 0; ctx.mon_number = 0114; ctx.set_i1 = mock_set_i1;
+    (void)run_nd500(&ctx);
+    check(ctx.halt_requested, "114B with no rate given by the host: stops by name");
+    mon_program()->cpu = MON_CPU_NONE;
 }
 
 static void test_43B(void)

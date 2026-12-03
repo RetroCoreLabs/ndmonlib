@@ -358,3 +358,30 @@ int mon_session_call_refused(MonContext* ctx) {
     mon_request_halt(ctx, "a monitor call of a session that has ended (mon_session_end)");
     return 1;
 }
+
+void mon_cpu_executed(MonCpuKind cpu, uint64_t instructions) {
+    if (cpu != MON_CPU_ND100 && cpu != MON_CPU_ND500) return;
+    MonSession* s = mon_session();
+    s->cpu_instructions[cpu] += instructions;
+    s->cpu_used[cpu] = true;
+    if (s->program.cpu == cpu) s->program.cpu_instructions += instructions;
+}
+
+void mon_cpu_rate_set(MonCpuKind cpu, uint64_t instructions_per_second) {
+    if (cpu != MON_CPU_ND100 && cpu != MON_CPU_ND500) return;
+    mon_system()->cpu_per_second[cpu] = instructions_per_second;
+}
+
+int mon_cpu_time_units(const MonSession* s, MonCpuKind cpu, bool program_only, uint64_t* units) {
+    if (cpu != MON_CPU_ND100 && cpu != MON_CPU_ND500) return -1;
+    const uint64_t rate = mon_system()->cpu_per_second[cpu];
+    const MonSession* of = s ? s : mon_session();
+    const uint64_t n = program_only ? of->program.cpu_instructions : of->cpu_instructions[cpu];
+    if (n == 0u) {   /* nothing ran on that machine: 0 whatever the rate (nd500x has no ND-100) */
+        *units = 0u;
+        return 0;
+    }
+    if (rate == 0u) return -1;
+    *units = n / rate * 50u + (n % rate) * 50u / rate;   /* 1/50 s, cut */
+    return 0;
+}

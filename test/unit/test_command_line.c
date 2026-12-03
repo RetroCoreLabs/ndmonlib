@@ -382,6 +382,29 @@ static void terminal(void)
     told("CC ANY TEXT", NULL, NULL, NL);
     told("DATCL X", NULL, NULL, " 12.00.00      1 JANUARY   1990" NL);
     told("WHO-IS-ON X", NULL, NULL, NL "===>      1  LANE2" NL);
+    /* TIME-USED (nd-lang probes GTPC, MONPF, lane 2): the ND-500 line only when it was used; seconds,
+     * then minutes and seconds; the time logged on is 0 with the clock pinned. No rate: by name. */
+    memset(mon_session()->cpu_instructions, 0, sizeof mon_session()->cpu_instructions);
+    memset(mon_session()->cpu_used, 0, sizeof mon_session()->cpu_used);
+    mon_cpu_rate_set(MON_CPU_ND100, 0u);
+    told("TIME-USED", NULL, NULL, NL " ND-100 CPU TIME USED IS    0 SECS" NL " TIME LOGGED ON IS    0 SECS" NL);  /* nothing ran */
+    mon_cpu_executed(MON_CPU_ND100, 1u);
+    check(type("TIME-USED", NULL, NULL, NULL) != MON_COMMAND_DONE, "TIME-USED with no rate: stops by name");
+    mon_session()->cpu_instructions[MON_CPU_ND100] = 0u;
+    mon_cpu_rate_set(MON_CPU_ND100, 1000u);
+    mon_cpu_rate_set(MON_CPU_ND500, 2000u);
+    mon_cpu_executed(MON_CPU_ND100, 3019u);
+    told("TIME-USED X", NULL, NULL, NL " ND-100 CPU TIME USED IS    3 SECS" NL " TIME LOGGED ON IS    0 SECS" NL);
+    mon_cpu_executed(MON_CPU_ND500, 150000u);
+    told("TIME-USED", NULL, NULL, NL " ND-100 CPU TIME USED IS    3 SECS" NL " ND-500 CPU TIME USED IS    1 MINS   15 SECS" NL
+                                     " TIME LOGGED ON IS    0 SECS" NL);
+    mon_cpu_executed(MON_CPU_ND500, 7200000u);
+    check(type("TIME-USED", NULL, NULL, NULL) != MON_COMMAND_DONE, "TIME-USED of an hour: not measured, by name");
+    check(mon_session_set_user(mon_session(), "LANE2") == MON_PASSWORD_OK &&
+          mon_session()->cpu_instructions[MON_CPU_ND500] == 0u && !mon_session()->cpu_used[MON_CPU_ND500],
+          "a log-in starts the CPU time again");
+    mon_cpu_rate_set(MON_CPU_ND100, 0u);
+    mon_cpu_rate_set(MON_CPU_ND500, 0u);
 }
 
 static void help(void)
@@ -494,7 +517,9 @@ static void output_files(void)
     check(!there("LANE2/LF.SYMB") && !there("LANE2/LF8.SYMB"), "an unclosed quote makes no file");
     stops("LIST-FILES M1,\"", NULL);
     check(strstr(s_step.why, "unclosed quote") != NULL, "the reason names the quotes");
-    stops("LIST-FILES M1,LINE-PRINTER", NULL);
+    told("LIST-FILES M1,LINE-PRINTER", NULL, NULL, NL "NO SUCH LOGICAL UNIT" NL);   /* lane 2, GTPA as SYSTEM */
+    told("LIST-FILES M1,\"LINE-PRINTER\"", NULL, NULL, NL "FILE ALREADY EXISTS" NL);
+    check(!there("LANE2/LINE-PRINTER.SYMB"), "no file LINE-PRINTER is made");
     stops("LIST-FILES M1,TERMI", NULL);
     told("LIST-USERS LANE2,\"LU1:SYMB\"", NULL, NULL, "");
     holds("LANE2/LU1.SYMB", "USER 9 : PACK-ONE:LANE2" NL);

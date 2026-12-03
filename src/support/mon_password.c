@@ -8,6 +8,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -499,5 +500,10 @@ int mon_session_set_user(MonSession *s, const char *user)
     s->user[i] = '\0';
     s->logged_in = true;
     s->log_in_failures = 0;
+    /* TIME-USED counts from the log-in: the CPU of each machine and the time logged on */
+    memset(s->cpu_instructions, 0, sizeof s->cpu_instructions);
+    memset(s->cpu_used, 0, sizeof s->cpu_used);
+    clock_gettime(CLOCK_MONOTONIC, &s->clock_start);
+    s->clock_started = true;
     return MON_PASSWORD_OK;
 }

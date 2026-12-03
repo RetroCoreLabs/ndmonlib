@@ -148,6 +148,7 @@ typedef struct MonProgram {
                                           names it "(USER)SCRATCH-SEGMENT'") */
     MonCallRegisters call;            /* registers at the call now being handled */
     int64_t          started;         /* when it was loaded: Unix seconds */
+    uint64_t         cpu_instructions; /* instructions its CPU executed for it (mon_cpu_executed) */
     char             command_line[256]; /* the command buffer as it was then (12B and the lines
                                          * typed later overwrite the buffer itself) */
     uint32_t         input_taken;     /* goes up when a call gave the program terminal input or
@@ -291,6 +292,11 @@ typedef struct MonSession {
     /* Programs: a number that goes up with each domain set (mon_config_get_run_number) */
     unsigned   run_number;
     MonProgram program;    /* the program running now */
+    /* CPU used since the log-in, per machine (MonCpuKind): the instructions the run libraries
+     * reported (mon_cpu_executed) and whether one was ever reported (TIME-USED prints the ND-500
+     * line only for a user who has used it, nd-lang sintran-command-lines-2026-12-02.md section 4). */
+    uint64_t   cpu_instructions[3];
+    bool       cpu_used[3];
     MonProgram callers[MON_PROGRAM_DEPTH]; /* the programs under it, the first one first */
     unsigned   caller_count;
     uint32_t   program_no; /* programs loaded in this session */
@@ -358,6 +364,10 @@ typedef struct MonSystem {
     /* 52B: the mode of each terminal of the list, by its place there. SINTRAN III keeps it with the
      * terminal: a mode set while nobody was logged in was there after the log-in (nd-lang probe GTOT). */
     int32_t  terminal_mode[MON_TERMINALS_MAX];
+    /* 17B by SYSTEM of a terminal nobody uses (no session): its type, by its place in the list. 16B
+     * gave it back; a user who then logged in there got 0 from 16B of his own terminal (nd-lang probe
+     * GTPA, GTPB, lane 2). */
+    int32_t  terminal_type_free[MON_TERMINALS_MAX];
 
     /* What the line after the version line says at a log-in (mon_login.h); empty: no such line. The
      * lane-2 pack has "--- RETROCORE EMULATED L ---": it is the system's own text. */
@@ -368,6 +378,10 @@ typedef struct MonSystem {
     MonSession* serving;
     MonSession  console;
     MonSession* sessions;
+
+    /* Instructions a second of each machine's CPU (MonCpuKind), as its run library's own model of
+     * the machine gives it (mon_cpu_rate_set); 0: not given, and CPU time cannot be told. */
+    uint64_t cpu_per_second[3];
 } MonSystem;
 
 /* The emulated SINTRAN III. */
@@ -472,6 +486,17 @@ MonRtDescription* mon_session_rt(MonSession* s);
 /* The loader: a program is loaded into the session being served and starts now. name may be
  * NULL. Clears the call registers; the ND-500 domain is given by mon_config_set_domain. */
 void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address);
+
+/* CPU time. A run library reports the instructions its CPU executed for the program of the session
+ * being served (mon_session()), as they run: at each monitor call and at the end of the program.
+ * They count for the program and for the user since the log-in. mon_cpu_rate_set gives how many
+ * instructions are one second of that machine; the run library takes it from its own model of the
+ * machine and never from a host clock. mon_cpu_time_units gives the time in basic time units
+ * (1/50 s): 0, or -1 when instructions ran and no rate was given (TIME-USED and 114B then stop by
+ * name); with no instructions it is 0 whatever the rate. */
+void mon_cpu_executed(MonCpuKind cpu, uint64_t instructions);
+void mon_cpu_rate_set(MonCpuKind cpu, uint64_t instructions_per_second);
+int  mon_cpu_time_units(const MonSession* s, MonCpuKind cpu, bool program_only, uint64_t* units);
 
 /* How often a call has given the program of session s (NULL: the console session) terminal input
  * or bytes of a file: changed means progress (nd500x ends a program that faults without end).

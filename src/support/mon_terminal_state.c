@@ -766,6 +766,18 @@ MonOutResult mon_terminal_put_other(MonContext* ctx, uint32_t device_no, const u
     return MON_OUT_DONE;
 }
 
+bool mon_terminal_type_free_set(uint32_t device_no, int32_t type) {
+    const int at = terminal_place(device_no);
+    if (at < 0) return false;
+    mon_system()->terminal_type_free[at] = type;
+    return true;
+}
+
+int32_t mon_terminal_type_free(uint32_t device_no) {
+    const int at = terminal_place(device_no);
+    return at < 0 ? 0 : mon_system()->terminal_type_free[at];
+}
+
 void mon_terminal_mode_of(uint32_t device_no, int32_t mode) {
     const uint32_t no = device_no == 1u ? mon_session()->terminal_no : device_no;
     MonSession* to = device_no == 1u ? mon_session() : listed_at(no);

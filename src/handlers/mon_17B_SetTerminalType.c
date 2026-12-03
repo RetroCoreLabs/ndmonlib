@@ -24,7 +24,7 @@
 /* 17B of another device than the own terminal. ND-100 (nd-lang probe MONTW, lane 2): 25B for every other user than
  * SYSTEM; by SYSTEM a terminal is set (16B gave the type back, GET-TERMINAL-TYPE too), a number that is no terminal is
  * 33B, a file number 2. ND-500 (GTNS, GTNX): the same with 1003B for every error. By name, not measured: user RT, and a terminal nobody
- * uses by SYSTEM (SINTRAN III keeps its type; whether a log-in there keeps it was not measured). */
+ * uses by SYSTEM is kept (below). */
 static MonResult set_other(MonContext* ctx, uint32_t device_no, uint32_t type) {
     const char* user = mon_session()->user;
     if (strcmp(user, "RT") == 0) {
@@ -42,9 +42,12 @@ static MonResult set_other(MonContext* ctx, uint32_t device_no, uint32_t type) {
             return MON_SUCCESS;
         }
     }
-    if (is_terminal(device_no)) {
-        mon_request_halt(ctx, "SetTerminalType (17B) by SYSTEM of a terminal nobody uses: the type is not kept here");
-        return MON_ERROR;
+    /* A terminal nobody uses: SINTRAN III VSX/500 L took it, 16B of it gave the type back, and a user
+     * who logged in there then got 0 from 16B of his own terminal, twice (nd-lang probes GTPA and GTPB,
+     * an ND-500 program by SYSTEM at the console, of 60B; ND-100: not measured, the same work). */
+    if (is_terminal(device_no) && mon_terminal_type_free_set(device_no, (int32_t)type)) {
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
     if (!ctx->caller_nd100) {
         mon_set_error(ctx, MON_ERR_ND500_MON_CALL_ERROR);

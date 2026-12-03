@@ -30,17 +30,28 @@ Stops by name:
 - RENAME-FILE: a new name with no type for an old file that is not :DATA; an empty old name with not several :DATA files;
   a side file of the new name left alone. Inference: 105B for a file any session has open (M55).
 - An OUTPUT FILE (LIST-FILES, LIST-USERS, HELP) that is there or made new with quotes is built since 2026-12-02 (test `command_line`, 34
-  checks failed first). By name: `""`, an unclosed quote, a peripheral (LINE-PRINTER: NO SUCH LOGICAL UNIT under SINTRAN III), a new file of
+  checks failed first). LINE-PRINTER gives NO SUCH LOGICAL UNIT and "LINE-PRINTER" FILE ALREADY EXISTS (built 2026-12-03, measured on
+  lane 2); FLOPPY-DISC-1 and TERMINAL-60 gave NO SUCH FILE NAME there, as any missing file here. By name: `""`, an unclosed quote, a new file of
   another user than SYSTEM, TERMINAL shorter than TERM, any other answer of the open. Inference: a listing that takes in its own new output file does not have it.
 - CREATE-USER: an empty name (SINTRAN III made a user with no name), another directory, no free slot. SET-TERMINAL-TYPE by SYSTEM
   of another terminal, a type outside -1 to 65536.
 - A line that begins with a comma; more than 8 parameters, one longer than 95 characters.
 - COPY-FILE with a third parameter; TERMINAL-MODE as in `mon_command_terminal_mode`.
-- MODE, RECOVER, TIME-USED and the other commands are not in the list (MON_COMMAND_NO_ROW). MODE and TIME-USED are measured (nd-lang
-  `docs/measurements/sintran-command-lines-2026-12-02.md`, sections 3 and 4). MODE is not built: which MODE the shells take is not decided. TIME-USED
-  needs the CPU time of the user per machine, which nothing here keeps (114B gives elapsed time).
+- TIME-USED is built (M55, CPU time). MODE, RECOVER and the other commands are not in the list (MON_COMMAND_NO_ROW). MODE and TIME-USED are measured (nd-lang
+  `docs/measurements/sintran-command-lines-2026-12-02.md`, sections 3 and 4). MODE is not built: which MODE the shells take is not decided.
 
 ## M55 - Sessions, log-in and user calls: what is not built or not measured (open)
+
+**CPU time** (built 2026-12-03; nd-lang probes GTPC, MONPF, MONPD, MONUS, `docs/measurements/terminal-numbers-2026-12-02.md` section 11):
+the run libraries report the instructions their CPU executed (`mon_cpu_executed`) and the machine's instructions a second
+(`mon_cpu_rate_set`, from their own model of the machine, never a host clock). They count per user since the log-in and per
+program. TIME-USED prints them (seconds; minutes and seconds) and the time logged on; 114B gives the time of the calling program's machine
+(lane 2: 114B of an ND-500 program counted ND-500 time, of an ND-100 program ND-100 time). Before: 114B gave the host's monotonic clock
+since the session start, and TIME-USED was not built. Open: an hour or more stops by name (UPDATE is no command for SYSTEM there, so an hour
+logged on must be waited for); nd500x has no model of the ND-5000's instruction times and takes `cpu-instructions-per-second` from its
+config with no default, so without it 114B and TIME-USED after an ND-500 program stop by name; 330B of a terminal with a user stops by
+name: its words 8 to 11 are measured (1, 1, CPU minutes, minutes logged on), the text after them is not understood; whether the ND-500
+minutes count in 330B is not measured. The YAML of 114B (both copies) still says host clock: NDInsight is not pushed now.
 
 Built 2026-12-02: the session list (`mon_session_add`), the background program and scratch number by
 terminal, the log-in dialogue (`mon_login.h`), WHO-IS-ON, LOGOUT, ENTER, CHANGE-PASSWORD and
@@ -72,8 +83,10 @@ program; 41B of 0 to 77B from an ND-500 program 133B or 132B (until then an entr
 Inference: 41B of the numbers below 100B not asked (by whether there is a device); 140B of 190, 646, 670 and 671 stops by name (programs of SINTRAN III's
 system hold them); 511B of the file numbers not asked, and that its 1013B is the error return (a direct call does not see the K flag); 45B of device 1 away from the
 console is measured (114054B), no inference any more.
-Stop by name, not measured: 66B (a program that asked 1400B did not come back) and 313B of a TAD; 263B IOFlag 1 of a TAD from an ND-100 program, of 2 from an ND-500 one; 17B by RT;
-17B by SYSTEM of a terminal nobody uses (SINTRAN III keeps its type; whether a log-in keeps it was not measured). 140B and 13B of another number than 1
+Stop by name, not measured: 66B (a program that asked 1400B did not come back) and 313B of a TAD: a TAD is a terminal
+over XMSG, which this work leaves alone, so no TAD could be connected on lane 2; 263B IOFlag 1 of a TAD from an ND-100 program, of 2 from an ND-500 one;
+17B by RT (no RT program was run on lane 2: it needs the RT loader). Built 2026-12-03 (probes GTPA, GTPB): 17B by SYSTEM of a terminal nobody
+uses is kept (`MonSystem.terminal_type_free`), 16B of it gives it back, a user who logs in there gets 0. 140B and 13B of another number than 1
 from an ND-100 program have no calling form or an entry check in the YAML: the measured values are in the measurements file, section 7.
 **Output to another terminal** (built 2026-12-02; nd-lang probes GTOT, MONOT, GTCL, `docs/measurements/terminal-numbers-2026-12-02.md`
 section 8; `mon_terminal_put_other`, test `mon_handlers`). 2B, 162B and 504B of 2 away from the console come out at the console (ND-100: 2B

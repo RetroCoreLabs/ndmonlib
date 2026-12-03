@@ -297,6 +297,10 @@ MonOutResult mon_terminal_put_other(MonContext* ctx, uint32_t device_no, const u
 
 /* 52B of any terminal of the list: kept with the terminal, and in force for its session. */
 void mon_terminal_mode_of(uint32_t device_no, int32_t mode);
+/* The type 17B by SYSTEM gave a terminal of the list that no session has (MonSystem.terminal_type_free):
+ * set returns false for a number that is not on the list; get gives 0 for one never set. */
+bool    mon_terminal_type_free_set(uint32_t device_no, int32_t type);
+int32_t mon_terminal_type_free(uint32_t device_no);
 
 /* The byte as the input driver of SINTRAN III takes it at session s (NULL: the console session): with
  * capital letters on (52B bit 0, DFLAG 5CAPITAL) 141B to 175B become 101B to 135B, but for the escape

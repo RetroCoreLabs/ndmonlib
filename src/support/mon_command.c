@@ -1222,6 +1222,45 @@ int mon_command_who_is_on(const char* params, char* why, size_t why_max) {
     }
 }
 
+/* One time of TIME-USED: " nnnn SECS", " nnnn MINS nnnn SECS" (SINTRAN III VSX/500 L, nd-lang probes
+ * GTPC and MONPF, lane 2: "    1 MINS   15 SECS", "   58 SECS"). An hour or more was not measured. */
+static int time_text(char* out, size_t max, uint64_t seconds) {
+    if (seconds >= 3600u) return -1;
+    if (seconds < 60u) snprintf(out, max, "%5u SECS", (unsigned)seconds);
+    else snprintf(out, max, "%5u MINS %4u SECS", (unsigned)(seconds / 60u), (unsigned)(seconds % 60u));
+    return 0;
+}
+
+/* TIME-USED: an empty line, the ND-100 CPU time, the ND-500 CPU time when the user has used it, the
+ * time logged on, each since the log-in; seconds cut (nd-lang docs/measurements/
+ * sintran-command-lines-2026-12-02.md section 4 and terminal-numbers-2026-12-02.md section 11). A
+ * parameter is passed over. The CPU time is the instructions the run libraries reported
+ * (mon_cpu_executed) over each machine's rate (mon_cpu_rate_set): without a rate it stops by name. */
+int mon_command_time_used(const char* params, char* why, size_t why_max) {
+    static const char* const names[3] = {"", "ND-100", "ND-500"};
+    char lines[3][80];
+    char t[40];
+    size_t n = 0;
+    (void)params;
+    for (int cpu = MON_CPU_ND100; cpu <= MON_CPU_ND500; cpu++) {
+        uint64_t units;
+        if (cpu == MON_CPU_ND500 && !mon_session()->cpu_used[cpu]) continue;
+        if (mon_cpu_time_units(mon_session(), (MonCpuKind)cpu, false, &units) != 0)
+            return not_measured(why, why_max, "TIME-USED: the host gives no instructions-a-second of "
+                                              "this machine's CPU (mon_cpu_rate_set)");
+        if (time_text(t, sizeof t, units / 50u) != 0)
+            return not_measured(why, why_max, "TIME-USED of an hour or more");
+        snprintf(lines[n++], sizeof lines[0], " %s CPU TIME USED IS%s\r\n", names[cpu], t);
+    }
+    if (time_text(t, sizeof t, mon_clock_logged_on_seconds()) != 0)
+        return not_measured(why, why_max, "TIME-USED of an hour or more");
+    mon_command_put_text("\r\n");
+    for (size_t i = 0; i < n; i++) mon_command_put_text(lines[i]);
+    snprintf(lines[0], sizeof lines[0], " TIME LOGGED ON IS%s\r\n", t);
+    mon_command_put_text(lines[0]);
+    return MON_COMMAND_DONE;
+}
+
 int mon_command_logout(const char* params, char* why, size_t why_max) {
     (void)params;
     (void)why;

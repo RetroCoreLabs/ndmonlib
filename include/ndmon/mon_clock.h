@@ -66,6 +66,7 @@ int mon_date_sintran_to_host(const struct tm* sintran, time_t* t);
 
 /* MON 114B TUSED value in basic time units (1/50 s). Returns 0 when pinned. */
 uint32_t mon_clock_tused_basic_units(void);
+uint32_t mon_clock_logged_on_seconds(void);
 
 /* Reset the TUSED session baseline to "now" (real-clock mode only). */
 void mon_clock_reset_session(void);

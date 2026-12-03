@@ -5814,7 +5814,18 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     check(!ctx.halt_requested && c.skip == 1 && s48->terminals[1].terminal_type == 53, "ND-100 17B of a used terminal by SYSTEM");
     s48->terminals[1].terminal_type = 0;
     (void)mt_100(&ctx, &c, 017, 044, 7);
-    check(ctx.halt_requested, "ND-100 17B by SYSTEM of a terminal nobody uses: stops by name");
+    check(!ctx.halt_requested && c.skip == 1, "ND-100 17B by SYSTEM of a terminal nobody uses: taken (GTPA)");
+    (void)mt_100(&ctx, &c, 016, 044, 0);
+    check(!ctx.halt_requested && c.a == 7, "ND-100 16B of it gives the type back");
+    {
+        static MonSession s36;
+        mon_session_init(&s36);
+        (void)mon_session_add(&s36, 044);
+        check(s36.terminals[1].terminal_type == 0, "a user logged in there has type 0 (GTPB)");
+        mon_session_remove(&s36);
+        (void)mon_session_serve(s39);
+    }
+    for (size_t i = 0; i < MON_TERMINALS_MAX; i++) mon_system()->terminal_type_free[i] = 0;
     (void)mt_100(&ctx, &c, 017, 011, 7);
     check(!ctx.halt_requested && c.skip == 0 && c.a == 033, "ND-100 17B of 11B by SYSTEM: 33B");
     (void)mt_100(&ctx, &c, 017, 2, 7);
