@@ -30,6 +30,7 @@ add_library(mon STATIC
     src/support/mon_path.c
     src/support/mon_command.c
     src/support/mon_command_line.c
+    src/support/mon_mode.c
     src/support/mon_error_text.c
     src/support/mon_terminal_types.c
     src/support/mon_parity.c

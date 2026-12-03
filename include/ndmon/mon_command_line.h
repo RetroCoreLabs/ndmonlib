@@ -41,6 +41,7 @@ enum {
     MON_COMMAND_NO_ROW = 5, /* a SINTRAN III command the list does not hold: command, params;
                              * the host carries it out or says by name that it does not        */
     MON_COMMAND_EMPTY = 6,  /* a line with no name on it: nothing done                         */
+    MON_COMMAND_MODE = 7,   /* MODE: a job has begun (mon_mode.h): the host runs its lines      */
 };
 
 /* Where a command line comes from. A form measured at one door is not measured at another. */

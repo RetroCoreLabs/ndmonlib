@@ -7,6 +7,7 @@
  * Copyright (c) 2026 Ronny Hansen
  */
 #define _XOPEN_SOURCE 700
+#include "ndmon/mon_mode.h"
 #include "ndmon/mon.h"
 #include "ndmon/mon_command_line.h"
 #include "ndmon/mon_clock.h"
@@ -200,8 +201,8 @@ static void lookup(void)
     check(type("LOGIN X", NULL, NULL, NULL) == MON_COMMAND_HOST && s_step.own_index == 0u &&
           strcmp(s_step.params, " X") == 0, "LOGIN: the host's own");
     check(type("ty file", NULL, NULL, NULL) == MON_COMMAND_HOST && s_step.own_index == 2u, "ty: the host's TYPE");
-    check(type("MODE X", NULL, NULL, NULL) == MON_COMMAND_NO_ROW && strcmp(s_step.command, "MODE") == 0 &&
-          strcmp(s_step.params, " X") == 0, "MODE: no row");
+    check(type("RECOVER X", NULL, NULL, NULL) == MON_COMMAND_NO_ROW && strcmp(s_step.command, "RECOVER") == 0 &&
+          strcmp(s_step.params, " X") == 0, "RECOVER: no row");
     check(type("MYPROG A,B", NULL, NULL, NULL) == MON_COMMAND_NO_SUCH, "no command");
     check(type(",X", NULL, NULL, NULL) == MON_COMMAND_NOT_SUPPORTED, "a line that begins with a comma");
     check(mon_command_own_clash(own, OWN) == 0u, "no own command is a SINTRAN III command");
@@ -562,6 +563,179 @@ static void sessions(void)
     check(!mon_system()->console.logged_in, "logged out");
 }
 
+/* ---- MODE (mon_mode.h): the lines of a job carried out as a shell does ---- */
+
+/* A file with these bytes, each with even parity, as SINTRAN III keeps a text file. */
+static void file_with(const char *host, const char *bytes)
+{
+    char path[256];
+    FILE *f;
+    (void)snprintf(path, sizeof path, "%s/%s", s_root, host);
+    f = fopen(path, "wb");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    for (const char *p = bytes; *p; p++)
+    {
+        int c = (unsigned char)*p;
+        int ones = 0;
+        for (int b = 0; b < 7; b++)
+        {
+            ones += (c >> b) & 1;
+        }
+        (void)fputc(c | ((ones & 1) << 7), f);
+    }
+    (void)fclose(f);
+}
+
+/* One line as a shell carries it out: inside a job a question is answered with nothing, and a
+ * MODE runs its job here. */
+static int job_line(const char *line)
+{
+    char cmd[256];
+    MonModeNext k;
+    int r = mon_command_begin(line, own, OWN, &s_step);
+    while (r == MON_COMMAND_ASK && mon_mode_running())
+    {
+        char *answer = mon_mode_question(s_step.prompt);
+        if (answer == NULL)
+        {
+            mon_command_cancel();
+            return MON_COMMAND_NOT_SUPPORTED;
+        }
+        r = mon_command_answer(answer, &s_step);
+        free(answer);
+    }
+    if (r != MON_COMMAND_MODE)
+    {
+        return r;
+    }
+    ConsoleIO *prev = mon_file_table_get_console();
+    mon_file_table_set_console(mon_mode_console());
+    int stopped = 0;
+    while ((k = mon_mode_next(cmd, sizeof cmd, s_step.why, sizeof s_step.why)) == MON_MODE_RUN)
+    {
+        stopped |= job_line(cmd) == MON_COMMAND_NOT_SUPPORTED;   /* a shell says so and goes on */
+    }
+    mon_mode_end();
+    mon_file_table_set_console(prev);
+    return k == MON_MODE_STOP || stopped ? MON_COMMAND_NOT_SUPPORTED : MON_COMMAND_DONE;
+}
+
+/* A MODE line typed at the prompt prints this at the terminal. */
+static void job(const char *line, const char *text)
+{
+    s_n = 0;
+    s_out[0] = '\0';
+    const int r = job_line(line);
+    const int ok = r == MON_COMMAND_DONE && strcmp(s_out, text) == 0 && !mon_mode_running();
+    if (!ok)
+    {
+        printf("got %d [%s] %s\n", r, s_out, s_step.why);
+    }
+    check(ok, line);
+}
+
+/* The bytes of nd-lang docs/measurements/sintran-command-lines-2026-12-02.md section 3 (mode files MMA to MML, each
+ * job written to an output file on lane 2); the date is DATCL's here. */
+static void mode_jobs(void)
+{
+    char date[64], want[1024];
+    check(type("DATCL", NULL, NULL, NULL) == MON_COMMAND_DONE, "DATCL");
+    (void)snprintf(date, sizeof date, "%s", s_out);
+    file_with("LANE2/MMA.MODE", "@CC A\r\r@\r@ DATCL\r   @DATCL\rDATCL\r@CC NOT RUN\r");
+    (void)snprintf(want, sizeof want,
+                   NL "@CC A\r" NL NL "\r" NL "@\r" NL NL "@ DATCL\r" NL NL "   @DATCL\r" NL "%sDATCL\r" NL NL
+                      "ILLEGAL COMMAND" NL " *** BATCH JOB ABORTED ***" NL NL, date);
+    job("MODE MMA,\"OA\"", "");
+    holds("LANE2/OA.SYMB", want);
+    {
+        /* the output file has even parity: the host keeps it plain and says so in its side file */
+        char path[256], got[1024];
+        FILE *o;
+        size_t n = 0;
+        (void)snprintf(path, sizeof path, "%s/LANE2/OA.SYMB.xat", s_root);
+        o = fopen(path, "rb");
+        if (o != NULL)
+        {
+            n = fread(got, 1, sizeof got - 1u, o);
+            (void)fclose(o);
+        }
+        got[n] = '\0';
+        check(strstr(got, "ndfs.parity") != NULL, "the MODE output file has even parity");
+    }
+    job("MODE MMA,TERMINAL", want);
+    asked("MODE MMA", NULL, NULL, "OUTPUT FILE: ");   /* no output file and no comma (lane 2) */
+    file_with("LANE2/MMB.MODE", "@CC B\r@MODE C,\"OC\"\r@CC AFTER\r");
+    job("MODE MMB,\"OB\"", "");
+    holds("LANE2/OB.SYMB", NL "@CC B\r" NL NL "@MODE C,\"OC\"\r" NL NL "NO SUCH FILE NAME" NL NL
+                           " *** BATCH JOB ABORTED ***" NL NL);
+    file_with("LANE2/MMF.MODE", "@CC F\r@DATCL");
+    job("MODE MMF,\"OF\"", "");
+    holds("LANE2/OF.SYMB", NL "@CC F\r" NL NL "@DATCL" NL);
+    file_with("LANE2/MMG.MODE", "@CC G\n@DATCL\n");
+    job("MODE MMG,\"OG\"", "");
+    holds("LANE2/OG.SYMB", NL "@CC G@DATCL" NL);
+    file_with("LANE2/MMH.MODE", "@CC H\r\n@DATCL\r\n");
+    (void)snprintf(want, sizeof want, NL "@CC H\r" NL NL "@DATCL\r" NL "%s" NL, date);
+    job("MODE MMH,\"OH\"", "");
+    holds("LANE2/OH.SYMB", want);
+    file_with("LANE2/MMI.MODE", "");
+    job("MODE MMI,\"OI\"", "");
+    holds("LANE2/OI.SYMB", NL NL);
+    job("MODE MMI,  ", NL NL);
+    job("MODE MMI,", NL NL);
+    file_with("LANE2/MMK.MODE", "@CC K\r@CREATE-FILE KQ:DATA\r5\r@CC K END\r");
+    job("MODE MMK,\"OK\"", "");
+    holds("LANE2/OK.SYMB", NL "@CC K\r" NL NL "@CREATE-FILE KQ:DATA\r" NL NL "NOT DECIMAL NUMBER" NL "5\r" NL NL
+                           "ILLEGAL COMMAND" NL " *** BATCH JOB ABORTED ***" NL NL);
+    file_with("LANE2/MML.MODE", "@CC L\r@LIST-FILES NOSUCH,\"OL2\"\r@CC L END\r");
+    job("MODE MML,\"OL\"", "");
+    holds("LANE2/OL.SYMB", NL "@CC L\r" NL NL "@LIST-FILES NOSUCH,\"OL2\"\r" NL "@CC L END\r" NL NL NL);
+    holds("LANE2/OL2.SYMB", "");
+    job("MODE NOSUCH,\"OJ\"", NL "NO SUCH FILE NAME" NL NL);
+    check(!there("LANE2/OJ.SYMB"), "a refused MODE makes no output file");
+    /* a job inside a job: the outer job goes on after it */
+    file_with("LANE2/MMN.MODE", "@CC N\r@MODE MMI,TERMINAL\r@CC N END\r");
+    job("MODE MMN,\"ON\"", NL NL);   /* the inner job's TERMINAL is the terminal */
+    holds("LANE2/ON.SYMB", NL "@CC N\r" NL NL "@MODE MMI,TERMINAL\r" NL "@CC N END\r" NL NL NL);
+    stops("MODE ,TERMINAL", NULL);
+    /* a missing parameter inside a job (mode files MP1 to MP8) */
+    file_with("LANE2/MP1.MODE", "@CC P1\r@CREATE-FILE PQ1:DATA\r@CC P1 END\r");
+    job("MODE MP1,\"OP1\"", "");
+    holds("LANE2/OP1.SYMB", NL "@CC P1\r" NL NL "@CREATE-FILE PQ1:DATA\r" NL NL "NOT DECIMAL NUMBER" NL "@CC P1 END\r" NL NL NL);
+    check(!there("LANE2/PQ1.DATA"), "no PQ1:DATA made");
+    file_with("LANE2/MP2.MODE", "@CC P2\r@CREATE-FILE ZZZ:DATA,0\r@RENAME-FILE ZZZ:DATA\r@LIST-FILES ZZZ\r@CC P2 END\r");
+    job("MODE MP2,\"OP2\"", "");
+    check(type("LIST-FILES ZZZ,TERMINAL", NULL, NULL, NULL) == MON_COMMAND_DONE, "ZZZ:DATA kept its name");
+    (void)snprintf(want, sizeof want, NL "@CC P2\r" NL NL "@CREATE-FILE ZZZ:DATA,0\r" NL "@RENAME-FILE ZZZ:DATA\r" NL
+                   "@LIST-FILES ZZZ\r" NL "%s@CC P2 END\r" NL NL NL, s_out);   /* lane 2: FILE 11 : (PACK-ONE:LANE2)ZZZ:DATA;1 */
+    holds("LANE2/OP2.SYMB", want);
+    /* lane 2 answered with "@CC P3 END" (NO SUCH FILE NAME); an @ in a file name was not measured, so the answer
+     * here is a name with no file */
+    file_with("LANE2/MP3.MODE", "@CC P3\r@HELP DATCL\rNOFILE\r");
+    job("MODE MP3,\"OP3\"", "");
+    holds("LANE2/OP3.SYMB", NL "@CC P3\r" NL NL "@HELP DATCL\r" NL "OUTPUT FILE: NOFILE\r" NL NL "NO SUCH FILE NAME" NL NL NL);
+    file_with("LANE2/MPA.MODE", "@HELP DATCL\r@CC P3 END\r");
+    s_n = 0;
+    check(job_line("MODE MPA,TERMINAL") == MON_COMMAND_NOT_SUPPORTED && !mon_mode_running(), "an @ in the answer stops by name");
+    file_with("LANE2/MP4.MODE", "@CC P4\r@LIST-USERS LANE2\r@CC P4 END\r");
+    job("MODE MP4,\"OP4\"", "");
+    holds("LANE2/OP4.SYMB", NL "@CC P4\r" NL NL "@LIST-USERS LANE2\r" NL "USER 9 : PACK-ONE:LANE2" NL "@CC P4 END\r" NL NL NL);
+    file_with("LANE2/MP6.MODE", "@CC P6\r@MODE MMI\rNOFILE\r");
+    job("MODE MP6,\"OP6\"", "");
+    holds("LANE2/OP6.SYMB", NL "@CC P6\r" NL NL "@MODE MMI\r" NL "OUTPUT FILE: NOFILE\r" NL NL "NO SUCH FILE NAME" NL NL
+                            " *** BATCH JOB ABORTED ***" NL NL);
+    file_with("LANE2/MP7.MODE", "@CC P7\r@CREATE-FILE PQ7:DATA\r\r@CC P7 END\r");
+    job("MODE MP7,\"OP7\"", "");
+    holds("LANE2/OP7.SYMB", NL "@CC P7\r" NL NL "@CREATE-FILE PQ7:DATA\r" NL NL "NOT DECIMAL NUMBER" NL "\r" NL "@CC P7 END\r" NL NL NL);
+    file_with("LANE2/MP9.MODE", "@DELETE-FILE\r");
+    s_n = 0;
+    check(job_line("MODE MP9,TERMINAL") == MON_COMMAND_NOT_SUPPORTED && !mon_mode_running(),
+          "DELETE-FILE's question in a job was not measured: stops by name");
+}
+
 int main(void)
 {
     setup();
@@ -574,6 +748,7 @@ int main(void)
     help();
     listing();
     output_files();
+    mode_jobs();
     sessions();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);

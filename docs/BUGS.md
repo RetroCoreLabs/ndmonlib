@@ -37,8 +37,22 @@ Stops by name:
   of another terminal, a type outside -1 to 65536.
 - A line that begins with a comma; more than 8 parameters, one longer than 95 characters.
 - COPY-FILE with a third parameter; TERMINAL-MODE as in `mon_command_terminal_mode`.
-- TIME-USED is built (M55, CPU time). MODE, RECOVER and the other commands are not in the list (MON_COMMAND_NO_ROW). MODE and TIME-USED are measured (nd-lang
-  `docs/measurements/sintran-command-lines-2026-12-02.md`, sections 3 and 4). MODE is not built: which MODE the shells take is not decided.
+- TIME-USED is built (M55, CPU time). RECOVER and the other commands are not in the list (MON_COMMAND_NO_ROW).
+- MODE is built as SINTRAN III does it (owner's decision, 2026-12-03; `mon_mode.h`, the shells run the lines; nd-lang
+  `docs/measurements/sintran-command-lines-2026-12-02.md` section 3, the bytes from output files on lane 2). By name: `MODE ,TERMINAL`
+  (the lines from the terminal); a line of spaces only; a question inside a job of a command other than CREATE-FILE, RENAME-FILE,
+  LIST-FILES, LIST-USERS (no question) and HELP, MODE (the next line); a job that ends before a question's answer; nesting deeper
+  than 10; an @ in a file name (lane 2 took `@CC P3 END` as an output file and said NO SUCH FILE NAME). Not measured, done as
+  the bytes are given: what a program reads from a MODE file (bit 7 cleared, LF kept); how a job inside a job that is aborted ends
+  the outer one's output. Texts a shell prints itself (its own commands, "not carried out") go to the terminal, not the output file.
+
+## Known differences from SINTRAN III, kept on purpose
+
+- **No idle log-out** (owner's decision, 2026-12-03). SINTRAN III logs out a terminal where nothing was typed for 30 minutes
+  (lane 2, nd-lang `docs/measurements/terminal-numbers-2026-12-02.md` section 11): 25 minutes after the last input an empty line and
+  `IF NO ACTIVITY ON THE TERMINAL, YOU WILL BE LOGGED OUT IN 5 MINUTES`, then 4, 3, 2 MINUTES and `1 MINUTE`, one a minute, each over the
+  last after a CR; at 30 minutes ` *** ABORTED BY SYSTEM ***`, the time line and `--EXIT--`. The console was not logged out. ndmonlib does
+  not do this: a modern window is never logged out for idling.
 
 ## M55 - Sessions, log-in and user calls: what is not built or not measured (open)
 
@@ -47,14 +61,11 @@ the run libraries report the instructions their CPU executed (`mon_cpu_executed`
 (`mon_cpu_rate_set`, from their own model of the machine, never a host clock). They count per user since the log-in and per
 program. TIME-USED prints them (seconds; minutes and seconds) and the time logged on; 114B gives the time of the calling program's machine
 (lane 2: 114B of an ND-500 program counted ND-500 time, of an ND-100 program ND-100 time). Before: 114B gave the host's monotonic clock
-since the session start, and TIME-USED was not built. Not built, measured (nd-lang terminal-numbers-2026-12-02.md section 11, lane 2): SINTRAN III logs out a terminal where nothing was
-typed for 30 minutes. 25 minutes after the last input it writes an empty line and `IF NO ACTIVITY ON THE TERMINAL, YOU WILL BE LOGGED OUT IN 5 MINUTES`,
-then 4, 3, 2 MINUTES and `1 MINUTE`, one a minute, each over the last after a CR. At 30 minutes it writes ` *** ABORTED BY SYSTEM ***`, the time line and `--EXIT--`.
-The console was not logged out. Not built because the 30 minutes need a clock: ndmonlib has no emulated wall time (only CPU instructions), and a host clock would log a
-user out of a modern shell. Which clock, and whether the shells do it at all, is the owner's decision. Past an hour it stays minutes (logged on "   61 MINS   54 SECS" after an hour at the console, lane 2). Open: nd500x has no model of the ND-5000's instruction times and takes `cpu-instructions-per-second` from its
-config with no default, so without it 114B and TIME-USED after an ND-500 program stop by name; 330B of a terminal with a user stops by
+since the session start, and TIME-USED was not built. Past an hour it stays minutes (logged on "   61 MINS   54 SECS" after an hour at the console, lane 2). Rates: nd100x uses its speed setting (0.5275 MHz by default). nd500x has no default: owner, 2026-12-03: the ND-500's
+microcode clock was about 40 MHz; its instructions a second are not known. Without its config key `cpu-instructions-per-second`,
+114B and TIME-USED after an ND-500 program stop by name. Open: 330B of a terminal with a user stops by
 name: its words 8 to 11 are measured (1, 1, CPU minutes, minutes logged on), the text after them is not understood; whether the ND-500
-minutes count in 330B is not measured. The YAML of 114B (both copies) still says host clock: NDInsight is not pushed now.
+minutes count in 330B is not measured.
 
 Built 2026-12-02: the session list (`mon_session_add`), the background program and scratch number by
 terminal, the log-in dialogue (`mon_login.h`), WHO-IS-ON, LOGOUT, ENTER, CHANGE-PASSWORD and
@@ -322,7 +333,7 @@ Still open:
 - A pipe or a file counts all the bytes there now, also the next lines of a script. What
   SINTRAN III gives for 313B and 66B while a program reads a MODE or batch file was not
   measured. nd500x's MODE console has no `peek_waiting`, so 313B and 66B are refused while
-  a MODE file runs there.
+  a MODE file runs there (ndmonlib's MODE console, mon_mode.c, has none either).
 
 ## M8 - made-up answers in calls the ND compiler and linker use (fixed 2026-11-30, two parts open)
 

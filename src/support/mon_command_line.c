@@ -17,6 +17,7 @@
 #include "ndmon/mon_parity.h"
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_path.h"
+#include "ndmon/mon_mode.h"
 #include "ndmon/mon_session.h"
 #include "ndmon/mon_terminal_state.h"
 
@@ -48,7 +49,15 @@ typedef struct Row {
     bool last_empty_asks;      /* "NAME," asks for the second parameter as "NAME" does */
     bool whole_text;           /* fn takes the text as it stands and asks itself, once */
     RowFn before_ask;          /* looks at what is there before a question: DONE ends the command */
+    unsigned char job;         /* a missing parameter inside a MODE job: JOB_* below */
 } Row;
+
+/* A missing parameter inside a MODE job (nd-lang docs/measurements/sintran-command-lines-2026-12-02.md section 3, mode
+ * files MP1 to MP8 on lane 2). JOB_ASKS: the question is printed and the job's next line is the answer (HELP DATCL and
+ * MODE MPI printed OUTPUT FILE: and took "@CC P3 END"). JOB_NOT_ASKED: no question, the parameter stays missing
+ * (CREATE-FILE PQ1:DATA: NOT DECIMAL NUMBER; RENAME-FILE ZZZ:DATA: nothing; LIST-FILES ZZ and LIST-USERS LANE2 listed
+ * to the terminal). 0: not measured, the command stops by name. */
+enum { JOB_NOT_MEASURED = 0, JOB_ASKS = 1, JOB_NOT_ASKED = 2 };
 
 /* The question open in a session. */
 struct MonCommandPending {
@@ -273,6 +282,9 @@ static int run_create_file(const Fields* f, const char* text, char* why, size_t 
     SintranFileName fn;
     int r;
     (void)text;
+    /* in a MODE job a page count that is not there is no number (MP1, MP5, MP8: NOT DECIMAL NUMBER, nothing made),
+     * where an empty answer at the prompt is 0 */
+    if (mon_mode_running() && f->n < 2) return refuse(MON_ERR_NOT_DECIMAL);
     /* the page count is looked at before the name (CREATE-FILE , and then a word; "" and a word) */
     for (size_t i = 0; pages[i]; i++) {
         if (pages[i] < '0' || pages[i] > '9') return refuse(MON_ERR_NOT_DECIMAL);
@@ -375,7 +387,7 @@ static int run_list_files(const Fields* f, const char* text, char* why, size_t w
     const char* out = field(f, 1);
     (void)text;
     upper(field(f, 0), name, sizeof name);   /* lower case listed as capitals */
-    if (out[0] == '\0' && !(f->answered & 2u)) {
+    if (out[0] == '\0' && !(f->answered & 2u) && !(mon_mode_running() && f->n < 2)) {   /* MP2: LIST-FILES ZZ listed */
         if (name[0]) return no(why, why_max, "LIST-FILES with an empty output file on the line");
         return mon_command_list_files(",,", why, why_max); /* LIST-FILES ,, */
     }
@@ -600,6 +612,50 @@ static int run_create_user(const Fields* f, const char* text, char* why, size_t 
     return r ? refuse((uint32_t)r) : MON_COMMAND_DONE;
 }
 
+/* MODE input-file,output-file: a batch job (mon_mode.h). The input file has the type MODE when none is given, else SYMB
+ * (M1 took M1:MODE); the output file as LIST-FILES takes it, none or spaces the terminal; a third parameter is passed
+ * over. A refused file: empty line, the text, empty line, nothing run; in a job, the job is aborted after it (MODE of a
+ * missing file inside MMB and MMD: NO SUCH FILE NAME framed, then " *** BATCH JOB ABORTED ***"). Section 3 of nd-lang
+ * docs/measurements/sintran-command-lines-2026-12-02.md. */
+static int run_mode(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* in = field(f, 0);
+    const char* out = field(f, 1);
+    int in_file, out_file = 0, r;
+    (void)text;
+    if (in[0] == '\0') return no(why, why_max, "MODE with its lines from the terminal (MODE ,TERMINAL)");
+    if (strchr(in, ':')) in_file = mon_file_open(in, "MODE", ACCESS_SEQ_READ);
+    else {
+        in_file = mon_file_open(in, "MODE", ACCESS_SEQ_READ);
+        if (in_file == -46) in_file = mon_file_open(in, "SYMB", ACCESS_SEQ_READ);
+    }
+    if (in_file < FILE_NUMBER_MIN) {
+        if (in_file == -46) r = MON_ERR_NO_SUCH_FILE_NAME;
+        else if (in_file == MON_OPEN_NO_RIGHT_BASE - MON_ERR_NOT_READ_ACCESS) r = MON_ERR_NOT_READ_ACCESS;
+        else {
+            if (why && why_max) snprintf(why, why_max, "a MODE input file whose open answers %d", in_file);
+            return MON_COMMAND_NOT_SUPPORTED;
+        }
+    } else {
+        r = 0;
+        if (out[0] && !output_is_terminal(out)) r = output_open(out, &out_file, why, why_max);
+        if (r < 0) {
+            (void)mon_file_close(in_file);
+            return MON_COMMAND_NOT_SUPPORTED;
+        }
+        if (r > 0) (void)mon_file_close(in_file);
+    }
+    if (r > 0) {
+        (void)refuse_framed((uint32_t)r);
+        if (mon_mode_running()) mon_mode_abort();
+        return MON_COMMAND_DONE;
+    }
+    if (mon_mode_begin(in_file, out_file, why, why_max) != 0) {
+        if (out_file) (void)mon_file_close(out_file);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    return MON_COMMAND_MODE;
+}
+
 static int run_help(const Fields* f, const char* text, char* why, size_t why_max) {
     const char* const* names;
     const size_t n = mon_command_names(0, &names);
@@ -641,27 +697,28 @@ static int run_help(const Fields* f, const char* text, char* why, size_t why_max
 
 static const Row rows[] = {
     {"CREATE-FILE", PROMPT | PROGRAMS, mon_command_create_file, run_create_file,
-     {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL},
+     {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED},
     {"DELETE-FILE", PROMPT | PROGRAMS, mon_command_delete_file, run_delete_file,
      {"FILE NAME: "}, false, false, NULL},
     {"TERMINAL-MODE", PROMPT | MON_DOOR_70B_ND100 | MON_DOOR_317B, mon_command_terminal_mode,
      run_terminal_mode, {"CAPITAL LETTERS? ", "DELAY AFTER CR? ", "STOP ON FULL PAGE? "}, false, false,
      NULL},
     {"CC", PROMPT | MON_DOOR_70B_ND100, cc_from_program, run_cc, {NULL}, false, false, NULL},
-    {"LIST-FILES", PROMPT, NULL, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL},
+    {"LIST-FILES", PROMPT, NULL, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED},
     {"COPY-FILE", PROMPT, NULL, run_copy_file, {"DESTINATION FILE: ", "SOURCE FILE: "}, true, false,
      NULL},
     {"RENAME-FILE", PROMPT, NULL, run_rename_file, {"FILE NAME: ", "NEW FILE NAME AND TYPE: "}, true,
-     false, NULL},
-    {"LIST-USERS", PROMPT, NULL, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL},
+     false, NULL, JOB_NOT_ASKED},
+    {"LIST-USERS", PROMPT, NULL, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED},
     {"CREATE-USER", PROMPT, NULL, run_create_user, {"USER NAME: "}, false, false, NULL},
     {"SET-TERMINAL-TYPE", PROMPT, NULL, run_set_terminal_type, {"TERMINAL NUMBER: ", "TERMINAL TYPE: "},
      false, false, check_terminal},
     {"GET-TERMINAL-TYPE", PROMPT, NULL, run_get_terminal_type, {"TERMINAL NUMBER: "}, false, false, NULL},
-    {"HELP", PROMPT, NULL, run_help, {"COMMAND: ", "OUTPUT FILE: "}, false, false, NULL},
+    {"HELP", PROMPT, NULL, run_help, {"COMMAND: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS},
     {"DATCL", PROMPT, NULL, run_datcl, {NULL}, false, false, NULL},
     {"WHO-IS-ON", PROMPT, NULL, run_who_is_on, {NULL}, false, false, NULL},
     {"TIME-USED", PROMPT, NULL, run_time_used, {NULL}, false, false, NULL},
+    {"MODE", PROMPT, NULL, run_mode, {"INPUT FILE: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS},
     {"LOGOUT", PROMPT, NULL, run_logout, {NULL}, false, true, NULL},
     {"ENTER", PROMPT, NULL, run_enter, {NULL}, false, true, NULL},
     {"CLEAR-PASSWORD", PROMPT, NULL, run_clear_password, {NULL}, false, true, NULL},
@@ -738,6 +795,11 @@ static int go_on(struct MonCommandPending* p, MonCommandStep* step) {
     if (row->before_ask) {
         const int r = row->before_ask(f, "", step->why, sizeof step->why);
         if (r != MON_COMMAND_ASK) return end(r);
+    }
+    if (f->n < want && mon_mode_running() && row->job != JOB_ASKS) {
+        if (row->job == JOB_NOT_MEASURED)
+            return end(no(step->why, sizeof step->why, "a question of this command inside a MODE job (not measured)"));
+        return end(row->fn(f, p->params, step->why, sizeof step->why));
     }
     if (f->n < want) return ask(p, row->prompts[f->n], false, step);
     return end(row->fn(f, p->params, step->why, sizeof step->why));
