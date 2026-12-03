@@ -875,6 +875,7 @@ static void user_space(void)
     {
         /* a user logged in at another terminal: not measured */
         MonSession other;
+        memset(&other, 0, sizeof other);
         mon_session_init(&other);
         other.console = &s_io;
         check(mon_session_add(&other, 0u) != 0u, "a second terminal");
@@ -882,6 +883,7 @@ static void user_space(void)
         other.logged_in = true;
         stops("DELETE-USER ZZ1", NULL);
         mon_session_end(&other);
+        mon_session_remove(&other);   /* off the list before the record goes out of scope */
     }
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
     told("GIVE-USER-SPACE ZZ3,1", NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
