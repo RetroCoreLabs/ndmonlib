@@ -290,6 +290,10 @@ void mon_session_remove(MonSession* s) {
             *at = s->next;
             s->next = NULL;
             s->listed = false;
+            /* With the terminal goes its scratch file: the console of a host at whose console nobody
+             * sits had SCRATCH01 open from mon_init, and the first terminal's open of it was refused
+             * as open by another (-2109; sintranx BUGS S43). */
+            mon_file_table_close_terminal_scratch(s);
             return;
         }
     }

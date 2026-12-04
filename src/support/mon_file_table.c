@@ -3718,6 +3718,22 @@ int mon_open_terminal_scratch_file(void) {
     return file_number;
 }
 
+void mon_file_table_close_terminal_scratch(MonSession* session) {
+    /* The terminal's scratch file belongs to the terminal (its background program BAKnn), not to the
+     * record that served it: a session taken off the list has no terminal, so it holds no scratch
+     * file (mon_session_remove). Closed, kept as it is: this is not a log-out (end_terminal_scratch). */
+    if (!session) return;
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        OpenFileEntry* e = &session->open_files[i];
+        if (e->in_use && e->is_terminal_scratch) {
+            mon_log(MON_LOG_INFO, "Terminal scratch file %d closed, kept: %s (the session has no terminal)",
+                    FILE_NUMBER_MIN + i, e->host_path);
+            close_host_file(e);
+            memset(e, 0, sizeof *e);
+        }
+    }
+}
+
 static void release_session(void);
 
 void mon_session_logout(void) {

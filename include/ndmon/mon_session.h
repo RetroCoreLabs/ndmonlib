@@ -457,6 +457,11 @@ uint16_t mon_session_add_why(MonSession* s, uint16_t terminal_no, char* why, siz
  * (mon_session_add with 0 or 1). mon_session_init of the console session puts it back. */
 void mon_session_remove(MonSession* s);
 
+/* Closes the terminal scratch file the session holds open, content and length kept (no log-out); in
+ * mon_file_table.c. For mon_session_remove: a session off the list has no terminal and holds none
+ * (sintranx BUGS S43). */
+void mon_file_table_close_terminal_scratch(MonSession* session);
+
 /* What a LOGOUT typed by the user releases in the session being served: what mon_session_end gives
  * back (files, reservations, the scratch file this log-in wrote), but the session goes on, its console
  * is still there. The log-out itself, its text and the user's log-in are the shell's. */

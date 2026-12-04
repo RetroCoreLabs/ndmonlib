@@ -770,10 +770,19 @@ static void no_console(void)
     static MonSession one;
     mon_session_init(&one);
     check(mon_session_add(&one, 1) == 0, "with a console number 1 is taken");
+    /* mon_init opens the console's scratch file (SCRATCH01, 100B); a host at whose console nobody sits
+     * takes the console off the list, and SCRATCH01 is then the first terminal's (sintranx BUGS S43). */
+    MonSession *before = mon_session_serve(&mon_system()->console);
+    check(mon_ensure_scratch_file() == 64, "the console has SCRATCH01 as 100B");
+    (void)mon_session_serve(before);
     mon_session_remove(NULL);
     check(mon_session_add(&one, 0) == 1 && one.background_no == 1 &&
           strcmp(one.scratch_file, "(SCRATCH)SCRATCH01") == 0 && mon_session_rt(&one)->address == 023337u,
           "with no console the first terminal is 1: BAK01, SCRATCH01");
+    before = mon_session_serve(&one);
+    check(mon_ensure_scratch_file() == 64, "and its program has SCRATCH01 as 100B (not refused as open)");
+    (void)mon_session_serve(before);
+    mon_session_end(&one);
     mon_session_remove(&one);
     mon_session_init(&mon_system()->console);
     check(mon_session_add(&one, 1) == 0, "the console is back on the list");
