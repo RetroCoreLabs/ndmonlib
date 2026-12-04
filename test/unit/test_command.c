@@ -99,6 +99,15 @@ static void test_matching(void) {
     expect(1, "XYZZY-QUUX", NULL);
     expect(1, "XYZZY", NULL);
     expect(1, "", NULL);
+    /* a typed * stands for any one letter or digit of the name (S3CP ABL1 035457, CLASS 035434;
+     * lane 2, sintranx tests/bak-corpus second.expected lines 10 and 11 ran LIST-FILES) */
+    expect(0, "L*ST-FILES", "LIST-FILES");
+    expect(0, "LI*-FI", "LIST-FILES");
+    expect(0, "****-FILES", "LIST-FILES"); /* the only command of that shape: exact */
+    expect(0, "L*", "?");                   /* two shortenings: ambiguous */
+    expect(0, "WHO*", NULL);                 /* * against the - of WHO-IS-ON: no letter there */
+    expect(0, "COP*", "COPY");             /* exact with *, though COPY-FILE is there */
+    expect(1, "CRE*TE-FILE", "CREATE-FILE");
 }
 
 /* mon_error_text against metadata/sintran_error_texts.txt: every code 1 to 377B as SINTRAN III

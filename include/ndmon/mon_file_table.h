@@ -338,7 +338,9 @@ int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side
                   size_t why_max);
 
 /* The file a program name typed at the @ prompt (or after RECOVER) names: path of the file to
- * load. 056B NO SUCH FILE NAME, 057B AMBIGUOUS FILE NAME, 021B for a bad character. */
+ * load. 056B NO SUCH FILE NAME, 057B AMBIGUOUS FILE NAME, 021B for a bad character. With no
+ * type: :PROG, then (a sintranx addition, owner 2026-12-04, not SINTRAN III's behaviour) :SNX in
+ * the same folders and order, where SINTRAN would answer NO SUCH FILE NAME. */
 int mon_file_find_program(const char* spec, char* path, size_t path_max, char* why,
                           size_t why_max);
 
@@ -744,6 +746,35 @@ static inline int mon_console_wait_block(const MonInputWait* w) {
     if (w->ready) return 1;
     return w->wait ? w->wait(w->context) : 0;
 }
+
+/* A program reads device 0 (the command buffer) after its command line is used up: SINTRAN
+ * refills a background program's command buffer with the next line from its command input
+ * device, the terminal. mon_feed_typed_line takes ONE line from the console of the served
+ * session, echoes it, and loads it as the new command buffer; the caller then makes the read
+ * again. It is not a fall-through inside INBT: that would take bytes from programs that mix
+ * device-0 reads with device-1 / DVINST reads (the ND linker) and from MODE streams.
+ * Each step takes what has come and never waits for a key; the caller waits between steps
+ * (mon_console_wait_begin / mon_console_wait_block, on its own thread) and keeps the line so far
+ * in a MonTypedLine that starts zeroed. A byte the terminal driver took in already (typed while
+ * the program computed) comes first; it was echoed then. ESCAPE is looked for on each byte, since
+ * the run loop's break poll does not run during the wait (71B DESCF / 72B EESCF honoured through
+ * mon_is_escape_break). `got`: the wait before this step gave input (0: none can come any more).
+ * Moved from nd500x src/mon/nd500_run.c (feed_command_line) unchanged, so the run libraries and
+ * sintranx's .snx programs share one copy. */
+typedef struct MonTypedLine {
+    char   text[256];
+    size_t n;
+    int    any;    /* a byte of the line has been taken */
+} MonTypedLine;
+
+enum {
+    MON_FEED_ESCAPE = -1, /* ESCAPE user break: the caller aborts the program */
+    MON_FEED_ENDED  = 0,  /* end of input: nothing can ever arrive */
+    MON_FEED_LINE   = 1,  /* a line was fed; the read is made again */
+    MON_FEED_MORE   = 2   /* the line has no RETURN yet: wait, then call again */
+};
+
+int mon_feed_typed_line(MonTypedLine* l, int got);
 
 void mon_file_table_set_console(ConsoleIO* console);
 

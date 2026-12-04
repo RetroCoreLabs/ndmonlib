@@ -2454,6 +2454,36 @@ void mon_console_wait_begin(MonInputWait* w) {
     if (c) w->wait = c->wait_for_input;   /* NULL: a headless or scripted console; host decides */
 }
 
+int mon_feed_typed_line(MonTypedLine* l, int got) {
+    ConsoleIO* con = mon_session()->console;
+    if (!con || !con->read_char) return MON_FEED_ENDED;
+    if (!got && !l->any) return MON_FEED_ENDED;
+    while (got) {
+        const int held = mon_tin_pop_raw();
+        const int c = (held >= 0) ? held : con->read_char(con->context);
+        if (c < 0) {                       /* EOF mid-line */
+            if (l->n == 0) return MON_FEED_ENDED;
+            break;                         /* deliver what we have */
+        }
+        /* ESCAPE user break, looked for on the byte itself: without it ESC was taken as line
+         * input and a program reading device 0 (CODE-COVERAGE, PLANC) could not be aborted. */
+        if (held < 0 && mon_is_escape_break(1, (uint8_t)c)) return MON_FEED_ESCAPE;
+        l->any = 1;
+        if (c == '\r' || c == '\n') break;
+        if (l->n < sizeof(l->text) - 1) l->text[l->n++] = (char)c;
+        if (held < 0 && con->write_char) con->write_char(con->context, c);   /* echo */
+        if (mon_tin_count() == 0 && con->char_available && !con->char_available(con->context))
+            return MON_FEED_MORE;
+    }
+    l->text[l->n] = '\0';
+    if (con->write_char) {                 /* echo the line terminator */
+        con->write_char(con->context, '\r');
+        con->write_char(con->context, '\n');
+    }
+    mon_set_command_buffer(l->text);       /* resets the read position; the retried read reads it */
+    return MON_FEED_LINE;
+}
+
 int mon_console_wait_for_input(void) {
     MonInputWait w;
     mon_console_wait_begin(&w);
@@ -4265,6 +4295,29 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
             if (program_fit(users[u], fn.name, "BPUN", q, sizeof q))
                 return delete_stop(why, why_max, "the name fits no :PROG but a :BPUN (a :BPUN "
                                    "found without its type was not measured)");
+        }
+        /* A sintranx addition, NOT SINTRAN III's own behaviour (owner, 2026-12-04): where SINTRAN
+         * says NO SUCH FILE NAME, a NAME:SNX (a .snx program, sintranx) runs, looked for in the
+         * same folders and the same order of folders as :PROG, with the same answers for a
+         * shortened name. :DOM still needs its type. */
+        hit = -1;
+        for (u = 0; u < nusers; u++) {
+            res[u] = program_fit(users[u], fn.name, "SNX", p[u], sizeof p[u]);
+            if (res[u] && hit < 0) hit = (int)u;
+        }
+        if (hit >= 0) {
+            if (nusers == 2 && res[0] && res[1])
+                return delete_stop(why, why_max, "the name fits a :SNX of the own user and of "
+                                   "SYSTEM (the same open case as for :PROG)");
+            if (res[hit] == 2) {
+                if (hit != 0 || fn.user[0])
+                    return delete_stop(why, why_max, "a shortened program name that fits more "
+                                       "than one :SNX of SYSTEM or of a named user (the same "
+                                       "open case as for :PROG)");
+                return MON_ERR_AMBIGUOUS_FILE_NAME;
+            }
+            snprintf(path, path_max, "%s", p[hit]);
+            return 0;
         }
         return MON_ERR_NO_SUCH_FILE_NAME;
     }

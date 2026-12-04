@@ -351,6 +351,34 @@ static void test_program_names(void) {
               out_len == 0, "a :BPUN found without its type stops by name (not measured)");
 }
 
+/* A bare name with no type: :PROG first, then :SNX, in the same folders and the same order of
+ * folders. A sintranx addition (owner, 2026-12-04), not SINTRAN III's own behaviour: where
+ * SINTRAN would say NO SUCH FILE NAME, an existing NAME:SNX runs. :DOM still needs its type. */
+static void test_program_snx(void) {
+    char path[512], why[300];
+    printf("== a bare name finds NAME:SNX after :PROG (sintranx addition) ==\n");
+    file("LANE2", "GAME.SNX", "x");
+    file("SYSTEM", "SYSSNX.SNX", "x");
+    file("LANE2", "MYPROG.SNX", "x");
+    check(program("GAME", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/GAME.SNX"), "GAME is the own GAME:SNX");
+    check(program("GA A,B", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/GAME.SNX"), "GA, shortened, is GAME:SNX");
+    check(program("SYSSNX", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/SYSTEM/SYSSNX.SNX"), "SYSSNX is SYSTEM's SYSSNX:SNX");
+    check(program("MYPROG", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/MYPROG.PROG"), ":PROG before :SNX");
+    check(program("HELLO", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"HELLO\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0,
+          ":DOM is still not looked at without its type");
+    file("LANE2", "GAMMA.SNX", "x");
+    check(program("GA", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"GA\"\r\nAMBIGUOUS FILE NAME\r\n\r\n") == 0,
+          "GA with GAME:SNX and GAMMA:SNX: AMBIGUOUS FILE NAME");
+    check(program("(LANE2)GAME:SNX", path, sizeof path, why, sizeof why) ==
+              MON_COMMAND_START_PROGRAM && ends_with(path, "/LANE2/GAME.SNX"), "with its type");
+}
+
 static void test_prompt_ambiguous(void) {
     printf("== AMBIGUOUS COMMAND at the prompt ==\n");
     out_len = 0;
@@ -366,6 +394,7 @@ int main(void) {
     test_list_files();
     test_copy_file();
     test_program_names();
+    test_program_snx();
     test_prompt_ambiguous();
     teardown();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);

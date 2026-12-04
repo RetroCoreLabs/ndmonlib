@@ -366,6 +366,41 @@ static void test_session_end(void) {
     check(idle.ended, "a session that has done nothing ends");
 }
 
+/*
+ * mon_feed_typed_line: a program reading device 0 after its command line is used up gets the
+ * next line typed at the terminal (moved from nd500x nd500_run.c feed_command_line, behaviour
+ * unchanged; sintranx BUGS S38). Each step takes what has come and never waits.
+ */
+static void test_feed_typed_line(void) {
+    MonTypedLine l;
+
+    printf("== a typed line refills the command buffer ==\n");
+    mon_clear_console_queue();
+    mon_queue_console_input("AB\r");
+    memset(&l, 0, sizeof l);
+    check(mon_feed_typed_line(&l, 1) == MON_FEED_LINE, "a whole line is fed");
+    check(strcmp(mon_get_command_buffer(), "AB") == 0, "the line is the command buffer, no CR");
+    check(strcmp(mon_get_console_output(), "AB\r\n") == 0, "the line is echoed with CR LF");
+
+    mon_clear_console_queue();
+    mon_queue_console_input("X");
+    memset(&l, 0, sizeof l);
+    check(mon_feed_typed_line(&l, 1) == MON_FEED_MORE, "a line without RETURN wants more");
+    mon_queue_console_input("Y\r");
+    check(mon_feed_typed_line(&l, 1) == MON_FEED_LINE, "the rest of it ends the line");
+    check(strcmp(mon_get_command_buffer(), "XY") == 0, "both parts are in the line");
+
+    mon_clear_console_queue();
+    memset(&l, 0, sizeof l);
+    check(mon_feed_typed_line(&l, 0) == MON_FEED_ENDED, "no input can come: ended");
+
+    mon_clear_console_queue();
+    mon_queue_console_input("\x1b");
+    memset(&l, 0, sizeof l);
+    check(mon_feed_typed_line(&l, 1) == MON_FEED_ESCAPE, "ESCAPE breaks the program");
+    mon_clear_console_queue();
+}
+
 int main(void) {
     printf("File table tests\n");
     setup();
@@ -380,6 +415,7 @@ int main(void) {
     test_console_pushback_is_reclaimable();
     test_reservations_of_two_sessions();
     test_session_end();
+    test_feed_typed_line();
 
     teardown();
 

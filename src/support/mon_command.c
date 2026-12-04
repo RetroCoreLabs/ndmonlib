@@ -463,6 +463,15 @@ size_t mon_command_names(int nd500, const char* const** names) {
     return sizeof sintran_commands / sizeof sintran_commands[0];
 }
 
+/* One typed character against one character of a command name: equal, or a typed '*', which
+ * stands for any one letter or digit of the name (S3CP ABL1 035457: when CLASS gives 1 for both
+ * characters, c == n or c == '*' goes on; CLASS 035434 is 1 for A-Z, 0-9 and '*'). A '*' never
+ * stands for the '-' between two parts. */
+static int char_fits(char typed, char c) {
+    if (typed == c) return 1;
+    return typed == '*' && ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '*');
+}
+
 /* 1 when the name (len characters) fits the command part by part: no more parts than the
  * command, and each part the start of the command's part at the same place. */
 int mon_command_fits(const char* name, size_t len, const char* cmd) {
@@ -470,7 +479,7 @@ int mon_command_fits(const char* name, size_t len, const char* cmd) {
     while (i < len) {
         /* one part of the name against one part of the command */
         while (i < len && name[i] != '-') {
-            if (*cmd == '\0' || *cmd == '-' || *cmd != name[i]) return 0;
+            if (*cmd == '\0' || *cmd == '-' || !char_fits(name[i], *cmd)) return 0;
             cmd++; i++;
         }
         if (i == len) return 1;
@@ -478,6 +487,20 @@ int mon_command_fits(const char* name, size_t len, const char* cmd) {
         while (*cmd && *cmd != '-') cmd++;
         if (*cmd != '-') return 0;
         cmd++; i++;
+    }
+    return 1;
+}
+
+/* 1 when the name (len characters, the length of cmd) is cmd character by character, a '*'
+ * standing for one letter or digit: ABL1's exact answer 0, which wins over shortenings
+ * (COMAB, NDInsight re/command-processor/ITEM2-NAME-COMPARE-COMAB.md section 4). */
+static int same_name(const char* name, size_t len, const char* cmd) {
+    for (size_t i = 0; i < len; i++) {
+        if (name[i] == '-' || cmd[i] == '-') {
+            if (name[i] != cmd[i]) return 0;
+        } else if (!char_fits(name[i], cmd[i])) {
+            return 0;
+        }
     }
     return 1;
 }
@@ -490,7 +513,7 @@ int mon_command_find(int nd500, const char* name, size_t len, const char** comma
 
     if (len == 0) return MON_COMMAND_NO_SUCH;
     for (k = 0; k < n; k++) {   /* a name equal to a command is that command (COPY, DUMP) */
-        if (strlen(list[k]) == len && strncmp(list[k], name, len) == 0) {
+        if (strlen(list[k]) == len && same_name(name, len, list[k])) {
             if (command) *command = list[k];
             return 0;
         }

@@ -48,6 +48,10 @@ size_t mon_command_names(int nd500, const char* const** names);
  *     of the name is the start of the same part of the command: W-I-O and WHO fit WHO-IS-ON,
  *     CR-FIL fits CREATE-FILE; CREATE-FILES (a longer part) and CRE-FI-X (one part more) fit
  *     nothing;
+ *   - a typed '*' stands for any one letter or digit of the command, never for its '-' (S3CP
+ *     ABL1 035457 and CLASS 035434, NDInsight re/command-processor/ITEM2-NAME-COMPARE-COMAB.md;
+ *     lane 2 ran L*ST-FILES and LI*-FI as LIST-FILES); a name equal to a command with its '*'
+ *     filled in is that command (an exact fit, COMAB);
  *   - one command fits: that one; none: MON_COMMAND_NO_SUCH; more: MON_COMMAND_AMBIGUOUS.
  * The ND-500 list is searched for an ND-500 program: there CRE is CREATE-FILE (case 08).
  * What SINTRAN III answered, through 70B:
@@ -182,8 +186,9 @@ int mon_command_clear_password(const char* params, char* why, size_t why_max);
 /* A line typed at the @ prompt whose first word is no command, or the text after RECOVER (which
  * answered the same): the first word is a program name. MON_COMMAND_START_PROGRAM: path is the
  * file to load and *args the rest of the line. Found: the own user, then SYSTEM; with no type
- * :PROG only (also SYSTEM's :PROG before the own :BPUN; :DOM is not looked at); with a type,
- * that type. MON_COMMAND_DONE: refused and printed, "NAME" in quotes, then NO SUCH FILE NAME or
+ * :PROG (also SYSTEM's :PROG before the own :BPUN; :DOM is not looked at), then NAME:SNX in the
+ * same folders and order - a sintranx addition (owner, 2026-12-04), not SINTRAN III's own
+ * behaviour, which answers NO SUCH FILE NAME there; with a type, that type. MON_COMMAND_DONE: refused and printed, "NAME" in quotes, then NO SUCH FILE NAME or
  * AMBIGUOUS FILE NAME, CR LF after each and an empty line after. */
 int mon_command_program(const char* line, char* path, size_t path_max, const char** args,
                         char* why, size_t why_max);
