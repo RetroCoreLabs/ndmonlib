@@ -195,9 +195,12 @@ emulation:
       verified: false
     - name: ObjectIndex (emulator choice)
       note: >-
-        The host file tree has no object file, so ndmonlib hands out the object index the
-        first time a file of a user is asked for: the lowest number from 0 that no other file
-        of the user holds, stored in USERS.JSON of the SINTRAN root under the user
+        The host file tree has no object file, so ndmonlib hands out the object index when
+        the file is made through ndmonlib (CREATE-FILE, 221B, a quoted name opened, a new
+        COPY-FILE destination), or the first time a file the host put there is asked for:
+        the lowest number from 0 that no other file of the user holds, a freed one included,
+        as lane 2 numbers its FILEs (sintranx src/docs/measurements-command-class-and-case.md
+        section 4), stored in USERS.JSON of the SINTRAN root under the user
         ("object_indexes": {"NAME:TYPE": number}), so the file keeps it across runs. A file
         deleted through ndmonlib (54B, DELETE-FILE through 70B) gives its number back. These
         numbers do not match the slots a real disk would give: an emulator choice the owner
@@ -241,3 +244,9 @@ changes:
     old: "RemoteFlag the 5th argument, 0 for a local file; inference that SINTRAN III writes a fifth word for a four-argument call"
     new: "the monitor call's 5th argument is SysId (remote files only); RemoteFlag is made by the MON-CALL-LIB-A00 library from bit 7 of DirIndex; the four-argument fault is the library's"
     why: "traced in nd500x on probe G2K and measured on lane 2 with probes G2K, G2M, G2N (nd-lang docs/measurements/moncall-217b-library-2026-11-30.md); the manual's assembly_500 example says the same"
+
+  - date: '2026-12-04'
+    field: emulation (ObjectIndex)
+    old: "handed out the first time a file of a user is asked for"
+    new: "handed out when the file is made, the lowest free number of the user (a freed one included); a file the host put there gets one at first ask, in name order"
+    why: "lane 2 gives a new file the lowest free FILE number at its create and renumbers nothing at a delete (sintranx src/docs/measurements-command-class-and-case.md section 4, BUGS S41 item 5)"
