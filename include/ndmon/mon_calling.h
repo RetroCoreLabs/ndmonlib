@@ -67,6 +67,9 @@ typedef MonResult (*MonNd500Entry)(MonContext *ctx);
 
 extern MonNd100Entry const mon_nd100_calls[MON_ND100_CALLS];
 extern MonNd500Entry const mon_nd500_calls[MON_ND500_CALLS];
+/* 1 for a call whose YAML has a calling.nd100 block but whose handler has no work part yet
+ * (generated): mon_nd100_no_form names that reason. */
+extern const unsigned char mon_nd100_form_waiting[MON_ND100_CALLS];
 
 /* Stops the call by name: a call with no ND-100 calling form is never guessed. */
 MonResult mon_nd100_no_form(MonContext *ctx, MonNd100 *cpu);

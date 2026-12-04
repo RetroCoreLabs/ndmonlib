@@ -37,11 +37,19 @@
  * The user list is USERS.JSON in the SINTRAN root (mon_config_get_user_name), the same
  * file 143B and 217B read. A name of 16 characters or more (no room for the apostrophe)
  * was not measured and stops by name.
+ *
+ * ND-100 form: the manual's MAC example (ND-860228.2 EN page 299), not measured on lane 2:
+ * A the address of the 16 bytes, X the directory index in its left byte and the user index
+ * in its right byte, the skip return on success, P+1 with the error in A. Bit 15 of X asks
+ * for a remote user (T: the remote system's name); not measured, stopped by name. The
+ * answers are the ND-500 ones above. The fetch and return are generated from the YAML
+ * calling: block (mon_calling_gen.h); this file holds the work part.
  */
 
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_config.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -56,25 +64,31 @@ static MonResult gusna_stop(MonContext* ctx, const char* why) {
     return MON_ERROR;
 }
 
+/* The ND-500 entry the registry calls: the generated one (CALLG GetUserName, 3, ...). */
 MonResult mon_214B_GetUserName(MonContext* ctx) {
+    return mon_nd500_214B(ctx);
+}
+
+/* The work part, the same for both CPUs. */
+MonResult mon_work_214B_GetUserName(MonContext* ctx, MonArgs_214B* a) {
     char name[64];
-    uint32_t dir_index, user_index, addr;
     size_t len, i;
     int r;
 
-    if (ctx->arg_count != 3) {
+    if (!ctx->caller_nd100 && ctx->arg_count != 3) {
         char why[160];
         snprintf(why, sizeof why,
                  "%u arguments: only the three-argument form is measured (five gave 21B "
                  "on SINTRAN III, not understood)", (unsigned)ctx->arg_count);
         return gusna_stop(ctx, why);
     }
-    dir_index = mon_read_param_word(ctx, 1);
-    user_index = mon_read_param_word(ctx, 2);
+    if (ctx->caller_nd100 && (a->DirectoryIndex & 0200u)) {
+        return gusna_stop(ctx, "bit 15 of X set: a remote user (COSMOS) is not measured");
+    }
     mon_log(MON_LOG_DEBUG, MON_ID_214B ": IN: DirectoryIndex=%o UserIndex=%o",
-            (unsigned)dir_index, (unsigned)user_index);
+            (unsigned)a->DirectoryIndex, (unsigned)a->UserIndex);
 
-    r = mon_config_get_user_name(dir_index, user_index, name, sizeof name);
+    r = mon_config_get_user_name(a->DirectoryIndex, a->UserIndex, name, sizeof name);
     if (r == MON_USER_NAME_NO_DIR) {
         mon_set_error(ctx, GUSNA_ERR_NO_SUCH_DIR);
         return MON_ERROR;
@@ -91,18 +105,19 @@ MonResult mon_214B_GetUserName(MonContext* ctx) {
         return gusna_stop(ctx, "a user name of 16 characters or more is not measured");
     }
 
-    /* The name in capitals as the user file holds it, the apostrophe, zero bytes to 16. */
-    /* A descriptor's address (ADA-COMPILER-A00) or the buffer itself (MON-CALL-LIB). */
-    addr = mon_text_out_address(ctx, 0);
+    /* The name in capitals as the user file holds it, the apostrophe, zero bytes to 16. The
+     * return writes them: on the ND-500 at a descriptor's address (ADA-COMPILER-A00) or the
+     * buffer itself (MON-CALL-LIB), on the ND-100 as words at A, left byte first. */
     for (i = 0; i < GUSNA_NAME_BYTES; i++) {
         uint8_t b = 0;
         if (i < len) b = (uint8_t)name[i];
         else if (i == len) b = '\'';
         if (b >= 'a' && b <= 'z') b = (uint8_t)(b - 'a' + 'A');
-        ctx->write_byte(ctx->cpu, addr + (uint32_t)i, b);
+        a->UserName[i] = b;
     }
-    mon_log(MON_LOG_INFO, MON_ID_214B ": OUT: (%o,%o) %s'", (unsigned)dir_index,
-            (unsigned)user_index, name);
+    a->UserName_len = GUSNA_NAME_BYTES;
+    mon_log(MON_LOG_INFO, MON_ID_214B ": OUT: (%o,%o) %s'", (unsigned)a->DirectoryIndex,
+            (unsigned)a->UserIndex, name);
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

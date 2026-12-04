@@ -4897,6 +4897,45 @@ static void test_gusna_214B(void) {
     check(call_214B(&ctx, 0, 0, 3) == MON_ERROR && ctx.halt_requested && untouched_214B(),
           "214B with a broken USERS.JSON: stopped by name");
     mon_config_set_domain(NULL);
+
+    /* ND-100 (manual page 299, MAC example; not measured on lane 2): A the address of 16 bytes,
+     * X the directory index in its left byte and the user index in its right byte; the skip
+     * return on success, P+1 with the error in A. S3-CONFIG-E01 stopped here (sintranx S44). */
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 9 }\n"
+                    "] }\n");
+    {
+        MonNd100 c;
+        static const char want[16] = { 'L', 'A', 'N', 'E', '2', '\'' };
+        uint8_t got[16];
+        memset(m50_mem, 0, sizeof m50_mem);
+        for (int i = 0; i < 8; i++) m50_mem[04402 + i] = 0021443u;
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 04402; c.x = 0000011; c.d = 017;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0214;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested,
+              "ND-100 214B (0,11B): the skip return");
+        for (int i = 0; i < 8; i++) { got[2 * i] = (uint8_t)(m50_mem[04402 + i] >> 8); got[2 * i + 1] = (uint8_t)m50_mem[04402 + i]; }
+        check(memcmp(got, want, 16) == 0, "ND-100 214B: LANE2' and zero bytes at A, left byte first");
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 04402; c.x = 0000377;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0214;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0250 && !ctx.halt_requested,
+              "ND-100 214B (0,377B): P+1, 250B in A");
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 04402; c.x = 0100000;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0214;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested && ctx.halt_reason &&
+                  strstr(ctx.halt_reason, "remote") != NULL,
+              "ND-100 214B with bit 15 of X (a remote user): stopped by name");
+    }
 }
 
 /* 70B with the text: carried out, nothing stopped, no error return, and printed `printed`

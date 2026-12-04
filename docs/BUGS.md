@@ -6,6 +6,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M62 - 214B GetUserName on the ND-100: the register form is the manual's, not measured (open, 2026-12-04)
+
+sintranx BUGS S44: S3-CONFIG-E01 and S3-CONFIGURATION stopped at their first 214B because the
+handler had no work part, so no ND-100 entry was generated (and the stop text said the YAML had no
+calling.nd100 block, which was wrong). Now `mon_work_214B_GetUserName` serves both CPUs and the
+ND-100 form is generated from the YAML: A the address of 16 bytes, X the directory index in its left
+byte and the user index in its right byte, the skip return on success, P+1 with the error in A
+(manual ND-860228.2 EN page 299, MAC example). Test: test_mon_handlers, four ND-100 checks.
+
+Not measured on lane 2 for the ND-100: the register form itself, the answers (taken from the ND-500
+measurements: the name, an apostrophe, zero bytes; 250B, 26B), what the registers other than A hold
+after the call, and bit 15 of X (a remote user, T the remote system name), which stops by name.
+A program that calls 214B with no ND-100 entry now stops with "no ND-100 entry (its YAML has a
+calling.nd100 block, but the handler has no work part ...)" (test_calling, 151B).
+
 ## M61 - The command class (PROTECTED COMMAND) and capitals at the @ prompt (fixed 2026-12-04; open parts below)
 
 sintranx BUGS S37 and S35; measured on lane 2 (SINTRAN III VSX/500 L on nd100x), sintranx

@@ -13,10 +13,16 @@
  * guessed. The registers and the return are left as they were. */
 MonResult mon_nd100_no_form(MonContext *ctx, MonNd100 *cpu)
 {
-    static char why[96];
+    static char why[160];
     (void)cpu;
-    snprintf(why, sizeof why, "MON %oB: no ND-100 calling form (no calling.nd100 block in its YAML)",
-             (unsigned)ctx->mon_number);
+    if (ctx->mon_number < MON_ND100_CALLS && mon_nd100_form_waiting[ctx->mon_number]) {
+        /* sintranx BUGS S44: 214B had a block and the old text said it had none */
+        snprintf(why, sizeof why, "MON %oB: no ND-100 entry (its YAML has a calling.nd100 block, but the "
+                 "handler has no work part mon_work_%oB)", (unsigned)ctx->mon_number, (unsigned)ctx->mon_number);
+    } else {
+        snprintf(why, sizeof why, "MON %oB: no ND-100 calling form (no calling.nd100 block in its YAML)",
+                 (unsigned)ctx->mon_number);
+    }
     mon_log(MON_LOG_WARN, "%s", why);
     mon_request_halt(ctx, why);
     return MON_ERROR;

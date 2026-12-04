@@ -2862,6 +2862,98 @@ static inline MonResult mon_nd500_162B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 214B GetUserName (metadata/calls/214B_GetUserName.yaml) --------------------------------------------- */
+typedef struct MonArgs_214B {
+    uint8_t  UserName[16];
+    uint32_t UserName_len;
+    uint32_t DirectoryIndex;
+    uint32_t UserIndex;
+    uint32_t RemoteFlag;
+    uint8_t  RemoteSystem[64];
+    uint32_t RemoteSystem_len;
+} MonArgs_214B;
+MonResult mon_work_214B_GetUserName(MonContext *ctx, MonArgs_214B *a);
+
+static inline int mon_fetch_nd100_214B(MonNd100 *c, MonArgs_214B *a)
+{
+    a->DirectoryIndex = (uint32_t)(c->x >> 8);   /* DirectoryIndex: left byte of X */
+    a->UserIndex = (uint32_t)(c->x & 0377u);   /* UserIndex: right byte of X */
+    return 0;
+}
+static inline void mon_return_nd100_214B(MonContext *ctx, MonNd100 *c, const MonArgs_214B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        for (uint32_t k = 0; k + 1u < a->UserName_len; k += 2u)   /* UserName: words at A, left byte first */
+            c->write_word(c->cpu, (uint16_t)(c->a + (k >> 1)), (uint16_t)((a->UserName[k] << 8) | a->UserName[k + 1u]));
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_214B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_214B a;
+    a.UserName_len = 0;
+    a.DirectoryIndex = 0;
+    a.UserIndex = 0;
+    a.RemoteFlag = 0;
+    a.RemoteSystem_len = 0;
+    const int e = mon_fetch_nd100_214B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_214B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_214B_GetUserName(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_214B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_214B(MonContext *ctx, MonArgs_214B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 3u) {
+        mon_log(MON_LOG_WARN, "MON 214B: missing parameters (need 3, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->DirectoryIndex = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
+    a->UserIndex = mon_call_ring_value(2u, ctx->read_word(ctx->cpu, ctx->arg_addresses[2]));
+    return 0;
+}
+static inline void mon_return_nd500_214B(MonContext *ctx, const MonArgs_214B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 0u) {   /* UserName: a descriptor's address or the argument's */
+        const uint32_t at = mon_text_out_address(ctx, 0);
+        for (uint32_t k = 0; k < a->UserName_len; k++) ctx->write_byte(ctx->cpu, at + k, a->UserName[k]);
+    }
+    if (r == MON_SUCCESS && ctx->arg_count > 3u) ctx->write_word(ctx->cpu, ctx->arg_addresses[3], a->RemoteFlag);
+    if (r == MON_SUCCESS && ctx->arg_count > 4u) {   /* RemoteSystem: a descriptor's address or the argument's */
+        const uint32_t at = mon_text_out_address(ctx, 4);
+        for (uint32_t k = 0; k < a->RemoteSystem_len; k++) ctx->write_byte(ctx->cpu, at + k, a->RemoteSystem[k]);
+    }
+}
+static inline MonResult mon_nd500_214B(MonContext *ctx)
+{
+    MonArgs_214B a;
+    a.UserName_len = 0;
+    a.DirectoryIndex = 0;
+    a.UserIndex = 0;
+    a.RemoteFlag = 0;
+    a.RemoteSystem_len = 0;
+    const int e = mon_fetch_nd500_214B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_214B_GetUserName(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_214B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 221B CreateFile (metadata/calls/221B_CreateFile.yaml) ---------------------------------------------- */
 typedef struct MonArgs_221B {
     uint8_t  FileName[64];

@@ -21,6 +21,7 @@ with the file and the field named, so a form is never guessed:
   nd100 params: loc reg_addr, kind buffer, io IO, when success (read as io I does, and written
                 back as io O does on success: the five-word block of 20B and 25B)
   nd100 params: loc reg, kind int16, signed: true (widened with its sign to 32 bits)
+  nd100 params: loc reg_field, kind int16, byte: left or right (one byte of one register: 214B X)
   nd100 return: form skip_on_ok (error_reg A; result: registers written on success only)
                 or form skip_on_nonzero (result: names one result, put in its register whatever
                 the answer; the call skips when it is not 0)
@@ -51,6 +52,8 @@ with the file and the field named, so a form is never guessed:
                 (when: success - written only when the call succeeds)
   nd500 params: kind int_array with io O and count: (32-bit words from the argument's address)
   nd500 params: kind buffer with io O (bytes:, written byte by byte from the argument's address)
+  nd500 params: kind text with io O and out: descriptor_or_raw (bytes:, written byte by byte where
+                mon_text_out_address points: a descriptor's address or the argument's: 214B)
                 or with no io (an input buffer: bytes: bytes read from the argument's address)
   nd500 return: form k_flag; result reg W1 when: success; error_map (a code of the work part that
                 this CPU gets as another code, both octal)
@@ -171,6 +174,16 @@ def gen_fetch_nd100(call, S):
             rr = p["regs"]
             need(len(rr) == 2 and all(r in REGS for r in rr), w, f"nd100 {n}: reg int32 takes two registers")
             lines.append(f"    a->{n} = ((uint32_t)c->{REGS[rr[0]]} << 16) | c->{REGS[rr[1]]};   /* {rr[0]} high, {rr[1]} low */")
+        elif loc == "reg_field" and kind == "int16":
+            # one byte of a register (214B: X holds the directory index in its left byte, the
+            # user index in its right byte; MAC example LDX INDEX in the manual)
+            need(len(p["regs"]) == 1 and p.get("byte") in ("left", "right"), w,
+                 f"nd100 {n}: reg_field takes one register and byte: left or right")
+            r = REGS[p["regs"][0]]
+            if p["byte"] == "left":
+                lines.append(f"    a->{n} = (uint32_t)(c->{r} >> 8);   /* {n}: left byte of {p['regs'][0]} */")
+            else:
+                lines.append(f"    a->{n} = (uint32_t)(c->{r} & 0377u);   /* {n}: right byte of {p['regs'][0]} */")
         elif loc == "reg_bytes" and kind == "bytes":
             regs = p["regs"]
             need(len(regs) * 2 == int(p["bytes"]), w, f"nd100 {n}: {len(regs)} registers for {p['bytes']} bytes")
@@ -528,6 +541,14 @@ def gen_return_nd500(call):
             elif p["kind"] == "int_array":
                 lines += [f"    if ({ok}ctx->arg_count > {i}u)   /* {p['name']}: {int(p['count'])} 32-bit words from the address of the argument */",
                           f"        for (uint32_t k = 0; k < {int(p['count'])}u; k++) ctx->write_word(ctx->cpu, ctx->arg_addresses[{i}] + 4u * k, a->{p['name']}[k]);"]
+            elif p["kind"] == "text" and p.get("out") == "descriptor_or_raw":
+                # out: descriptor_or_raw - the text goes where mon_text_out_address points: the
+                # address in a [count:4][address:4] descriptor, or the argument itself (214B:
+                # ADA-COMPILER-A00 passes a descriptor, MON-CALL-LIB the buffer)
+                lines += [f"    if ({ok}ctx->arg_count > {i}u) {{   /* {p['name']}: a descriptor's address or the argument's */",
+                          f"        const uint32_t at = mon_text_out_address(ctx, {i});",
+                          f"        for (uint32_t k = 0; k < a->{p['name']}_len; k++) ctx->write_byte(ctx->cpu, at + k, a->{p['name']}[k]);",
+                          f"    }}"]
             elif p["kind"] == "buffer":
                 lines += [f"    if ({ok}ctx->arg_count > {i}u)   /* {p['name']}: bytes from the address of the argument */",
                           f"        for (uint32_t k = 0; k < a->{p['name']}_len; k++) ctx->write_byte(ctx->cpu, ctx->arg_addresses[{i}] + k, a->{p['name']}[k]);"]
@@ -563,6 +584,9 @@ def has_work_part(tag, name):
     return False
 
 
+ND100_WAITING = []   # call numbers with a calling.nd100 block whose handler has no work part
+
+
 def load_calls():
     calls = []
     waiting = []
@@ -575,6 +599,10 @@ def load_calls():
         need(m, path, f"octal {octal}")
         if not has_work_part(m.group(1) + "B", data["name"]):
             waiting.append(octal)
+            nd100_part = data["calling"].get("nd100") or {}
+            if nd100_part.get("available"):
+                # an ND-100 form in the YAML and no work part: the stop says so (mon_nd100_no_form)
+                ND100_WAITING.append(int(m.group(1), 8))
             continue
         calls.append({"where": os.path.relpath(path, REPO), "octal": octal, "num": int(m.group(1), 8),
                       "tag": m.group(1) + "B", "name": data["name"], "calling": data["calling"]})
@@ -687,6 +715,14 @@ def generate(calls):
             c.append(f"    [0{n:o}] = {entries[n]},")
         c.append("};")
         c.append("")
+    # calls whose YAML has an ND-100 form but whose handler has no work part yet: the stop text
+    # names that reason instead of a missing block (mon_nd100_no_form; sintranx BUGS S44)
+    need(all(n < 256 for n in ND100_WAITING), "nd100", "a call above 377B has an ND-100 form")
+    c.append("const unsigned char mon_nd100_form_waiting[MON_ND100_CALLS] = {")
+    for n in sorted(ND100_WAITING):
+        c.append(f"    [0{n:o}] = 1,")
+    c.append("};")
+    c.append("")
     return "\n".join(h) + "\n", "\n".join(c)
 
 
