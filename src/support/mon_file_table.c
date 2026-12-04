@@ -2469,9 +2469,12 @@ int mon_feed_typed_line(MonTypedLine* l, int got) {
          * input and a program reading device 0 (CODE-COVERAGE, PLANC) could not be aborted. */
         if (held < 0 && mon_is_escape_break(1, (uint8_t)c)) return MON_FEED_ESCAPE;
         l->any = 1;
-        if (c == '\r' || c == '\n') break;
-        if (l->n < sizeof(l->text) - 1) l->text[l->n++] = (char)c;
-        if (held < 0 && con->write_char) con->write_char(con->context, c);   /* echo */
+        /* A console with the even-parity bit (ConsoleIO.even_parity) gives RETURN as 215B: the
+         * line is read without bit 7, and 1B INBT puts the parity bit back on each byte. */
+        const int b = con->even_parity ? (c & 0x7F) : c;
+        if (b == '\r' || b == '\n') break;
+        if (l->n < sizeof(l->text) - 1) l->text[l->n++] = (char)b;
+        if (held < 0 && con->write_char) con->write_char(con->context, b);   /* echo */
         if (mon_tin_count() == 0 && con->char_available && !con->char_available(con->context))
             return MON_FEED_MORE;
     }

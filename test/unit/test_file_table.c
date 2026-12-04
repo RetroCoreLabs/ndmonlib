@@ -394,6 +394,18 @@ static void test_feed_typed_line(void) {
     memset(&l, 0, sizeof l);
     check(mon_feed_typed_line(&l, 0) == MON_FEED_ENDED, "no input can come: ended");
 
+    /* A console whose bytes carry the even-parity bit (ConsoleIO.even_parity, sintranx's
+     * terminals): RETURN comes as 215B and still ends the line; the line holds the bytes
+     * without bit 7 (1B INBT puts the parity bit back on each byte it reads from it). */
+    mon_clear_console_queue();
+    mon_queue_console_input("\xc1" "B\x8d");
+    mon_session()->console->even_parity = true;
+    memset(&l, 0, sizeof l);
+    check(mon_feed_typed_line(&l, 1) == MON_FEED_LINE, "parity: 215B ends the line");
+    check(strcmp(mon_get_command_buffer(), "AB") == 0, "parity: the line without bit 7");
+    check(strcmp(mon_get_console_output(), "AB\r\n") == 0, "parity: echoed without bit 7");
+    mon_session()->console->even_parity = false;
+
     mon_clear_console_queue();
     mon_queue_console_input("\x1b");
     memset(&l, 0, sizeof l);
