@@ -135,8 +135,16 @@ MON 200B register door, plan step 3, waits for these):
 - the displacement after XFRCV (the core sets 0) and after XFRES.
 
 Stops by name (MON_XMSG_NOT_BUILT, for the door to halt on): a send to another system (network layer, plan
-step 7), secure messages (XFSEC), XFROU (XROUT, step 5), a reply (magic -1) before anything was received,
+step 7), secure messages (XFSEC) to a port, a reply (magic -1) before anything was received,
 a receive while the task already has a current message, XFWHD into a buffer under 6 bytes.
+
+2026-12-04, letters to XROUT (nd-lang probe MONXE on lane 2, `docs/measurements/xmsg-xroute-letter-2026-12-04.md`
+there): XFSND with XFSEC + XFROU + XFRRO and A 0 queues the letter for XROUT, a task of its own
+(`src/support/mon_xrout.c`, `MON_XMSG_XROUT_TASK`), run at once; XSLET to a name nobody holds comes back to the
+sending port as XMROU with byte 1 = XRUNN, as on lane 2. Still stopped by name: every other XROUT service, a
+held name (no XSNAM yet), the secure return when the sending port has closed, XFSND to XROUT in any other
+option form or with A not 0, and XFRCV in the door: its A is the sender's hashed magic number,
+020000B | port << 7 | random part, and the random part waits for M58.
 
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 

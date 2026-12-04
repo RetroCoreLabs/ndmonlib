@@ -147,6 +147,27 @@ int mon_xmsg_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_
  * task. 1, an XE error, or MON_XMSG_NOT_BUILT (another system, secure, to XROUT). */
 int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic, uint16_t from_port);
 
+/* XROUT is an XMSG task of its own (owner, 2026-12-03: "own task, real hooks"; docs/plan-xmsg.md
+ * section 5), not a SINTRAN program: this is its task number. It reaches the kernel only through
+ * the functions below and the ordinary ones (read, write, release) under this number. */
+#define MON_XMSG_XROUT_TASK 0xFFFF0001u
+
+/* XFSND with XFROU: the current message, a letter, to the local XROUT, from the task's port
+ * from_port (0 = default). The letter is queued for XROUT (mon_xrout_serve takes it) and leaves
+ * the task. Messages sent through XROUT are delivered secure (guide appendix A). 1 or an XE error. */
+int mon_xmsg_send_xrout(MonXmsg *k, MonXmsgTask task, uint16_t from_port);
+/* XROUT's hooks. take: the next letter queued for XROUT becomes the current message of
+ * MON_XMSG_XROUT_TASK; 1, or 0 when none waits. answer: XROUT's current message goes back to the
+ * port it was sent from as type XMROU (2), as lane 2 returned an XSLET letter (nd-lang probe MONXE);
+ * 1, or MON_XMSG_NOT_BUILT when that port is closed (a secure return, not measured). */
+int mon_xmsg_route_take(MonXmsg *k);
+int mon_xmsg_route_answer(MonXmsg *k);
+
+/* XROUT: serve every letter queued for it, one at a time, as the real XROUT does when the kernel
+ * kicks it (src/support/mon_xrout.c). 1, or MON_XMSG_NOT_BUILT with *why naming the service or
+ * case that is not built (the letter is left with XROUT). */
+int mon_xrout_serve(MonXmsg *k, const char **why);
+
 typedef struct MonXmsgReceived {
     int      type;          /* MON_XM_* */
     uint32_t sender_magic;  /* the port it was sent from */

@@ -17,6 +17,7 @@ typedef struct XmsgMessage {
     uint16_t next;          /* the next message in a port queue, NO_INDEX at the end */
     int      type;          /* MON_XM_* once sent */
     uint32_t sender_magic;
+    uint16_t from_index;    /* the port index it was sent from (a letter to XROUT goes back there) */
     uint32_t size;          /* the size asked for at XFGET */
     uint32_t length;
     uint32_t disp;          /* current displacement */
@@ -54,6 +55,7 @@ struct MonXmsg {
     XmsgPort ports[MON_XMSG_PORTS];
     XmsgMessage messages[MON_XMSG_MESSAGES];
     XmsgTask tasks[MON_XMSG_PORTS];   /* at most one task per port opened, plus buffers only */
+    uint16_t route_head, route_tail;  /* letters queued for XROUT (its routing port, XRPRT) */
 };
 
 /* ZRAND (kernel L03 131152B, carved): a zero seed is first loaded from the SINTRAN cell; then
@@ -118,6 +120,7 @@ MonXmsg *mon_xmsg_start(uint16_t system_number, uint16_t seed_cell)
     for (uint32_t i = 0; i < MON_XMSG_PORTS; i++) k->free_ports[i] = (uint16_t)(MON_XMSG_PORTS - 1u - i);
     k->free_count = MON_XMSG_PORTS;
     for (uint32_t i = 0; i < MON_XMSG_PORTS; i++) k->tasks[i].current = NO_INDEX;
+    k->route_head = k->route_tail = NO_INDEX;
     return k;
 }
 
@@ -453,4 +456,66 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     out->msg = (uint16_t)(m + 1u);
     out->length = x->length;
     return x->type;
+}
+
+/* ---- letters to XROUT (docs/plan-xmsg.md section 5) ---- */
+
+int mon_xmsg_send_xrout(MonXmsg *k, MonXmsgTask task, uint16_t from_port)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgTask *t = NULL;
+    XmsgMessage *x = current_of(k, task, &t);
+    if (!x) return MON_XE_NDM;
+    const uint16_t from = port_of(k, task, from_port);
+    if (from == NO_INDEX) return MON_XE_IPN;
+    const uint16_t m = t->current;
+    x->owner = 0u;
+    x->sender_magic = magic_of(k, from);
+    x->from_index = from;
+    x->type = MON_XM_ROU;
+    x->next = NO_INDEX;
+    if (k->route_tail == NO_INDEX) k->route_head = m;
+    else k->messages[k->route_tail].next = m;
+    k->route_tail = m;
+    t->current = NO_INDEX;
+    return 1;
+}
+
+int mon_xmsg_route_take(MonXmsg *k)
+{
+    if (!k) return MON_XE_NRU;
+    if (k->route_head == NO_INDEX) return 0;
+    XmsgTask *t = task_of(k, MON_XMSG_XROUT_TASK, 1);
+    if (!t) return MON_XE_MFL;
+    if (t->current != NO_INDEX) return MON_XMSG_NOT_BUILT;   /* XROUT holds one letter at a time */
+    const uint16_t m = k->route_head;
+    XmsgMessage *x = &k->messages[m];
+    k->route_head = x->next;
+    if (k->route_head == NO_INDEX) k->route_tail = NO_INDEX;
+    x->next = NO_INDEX;
+    x->owner = MON_XMSG_XROUT_TASK;
+    x->disp = 0u;
+    t->current = m;
+    return 1;
+}
+
+int mon_xmsg_route_answer(MonXmsg *k)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgTask *t = NULL;
+    XmsgMessage *x = current_of(k, MON_XMSG_XROUT_TASK, &t);
+    if (!x) return MON_XE_NDM;
+    XmsgPort *p = &k->ports[x->from_index];
+    /* The port it came from, still open with the same random part: else the letter would be a
+     * secure return of its own, not measured. */
+    if (!p->open || magic_of(k, x->from_index) != x->sender_magic) return MON_XMSG_NOT_BUILT;
+    const uint16_t m = t->current;
+    x->owner = 0u;
+    x->type = MON_XM_ROU;   /* lane 2: XFRCV gave T 2 (XMROU) for the returned letter (MONXE) */
+    x->next = NO_INDEX;
+    if (p->tail == NO_INDEX) p->head = m;
+    else k->messages[p->tail].next = m;
+    p->tail = m;
+    t->current = NO_INDEX;
+    return 1;
 }

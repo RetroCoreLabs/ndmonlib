@@ -211,6 +211,43 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    /* XFSND with XFSEC + XFROU + XFRRO and A 0: a letter to the local XROUT, the form NOTIS-DS-NO-D04
+     * uses (T 023014B). nd-lang probe MONXE on lane 2: T 1, A 1, D as loaded; X was 0 in one run and
+     * as loaded (the port) in the other, so it is left as loaded. XROUT has answered by the
+     * program's next call (MONXE F: a no-wait XFRCV found the answer at once), so it runs here. */
+    if (fn == 12u && options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU | MON_XF_OPT_HIP) && a->InA == 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u)
+            return stop(ctx, "the session has no background program, so no XMSG task (not measured)");
+        const int st = mon_xmsg_send_xrout(k, task, (uint16_t)a->InX);
+        if (st != 1) {
+            snprintf(text, sizeof text, "XFSND to XROUT from port %u gave XMSG error %d, whose answer is not measured",
+                     (unsigned)a->InX, st);
+            return stop(ctx, text);
+        }
+        const char *why = "";
+        if (mon_xrout_serve(k, &why) != 1) return stop(ctx, why);
+        a->RegT = 1u;
+        a->RegA = 1u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFRCV: lane 2 gave T 2 (XMROU), A 021630B, D the letter's message id, X its length for XROUT's
+     * answer (MONXE F). A is the sender's port as a hashed magic number: 020000B | port << 7 | the
+     * port's random part, and the random part changed from boot to boot (071B, 030B). Until the
+     * seed is settled (BUGS.md M58) no random part is given to a program, so the call stops here. */
+    if (fn == 13u && (options & ~(uint32_t)MON_XF_OPT_WTF) == 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        (void)k;
+        snprintf(text, sizeof text,
+                 "XFRCV on port %u (T %06oB): %s", (unsigned)a->InA, (unsigned)a->Function,
+                 task == 0u ? "the session has no XMSG task (not measured)"
+                            : "A is the sender's hashed magic number, whose random part is not settled (BUGS.md M58); "
+                              "an empty port and the wait are not measured");
+        return stop(ctx, text);
+    }
     snprintf(text, sizeof text, "function %s (T %06oB, A %06oB, D %06oB, X %06oB) is not built (BUGS.md M59)",
              fn < 48u ? xf_names[fn] : "beyond XFGSM", (unsigned)a->Function, (unsigned)a->InA,
              (unsigned)a->InD, (unsigned)a->InX);

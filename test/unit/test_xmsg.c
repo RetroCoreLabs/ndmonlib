@@ -191,8 +191,77 @@ static void test_port_order(void)
     mon_xmsg_stop(k);
 }
 
+/* The 90-byte letter NOTIS-DS-NO-D04 writes before its first XFSND (sintranx MON-LOG call 24):
+ * XSLET (101B) to the name *UEXPM, then its own parameters 8, -9, -10, -11, -12, -13. */
+static const uint16_t NOTIS_LETTER[45] = {
+    0000101, 0000126, 0177406, 0025125, 0042530, 0050115, 0004002, 0001430, 0173410, 0007400,
+    0000144, 0000000, 0023337, 0173070, 0020040, 0020040, 0020040, 0020040, 0020040, 0020040,
+    0020040, 0020040, 0020040, 0020040, 0020040, 0020040, 0020040, 0020040, 0020040, 0000003,
+    0052523, 0042522, 0047101, 0046505, 0040525, 0052110, 0047522, 0044532, 0046101, 0047107,
+    0052501, 0043505, 0172400, 0172000, 0171400
+};
+
+static void letter_bytes(uint8_t *b)
+{
+    for (int i = 0; i < 45; i++) {
+        b[2 * i] = (uint8_t)(NOTIS_LETTER[i] >> 8);
+        b[2 * i + 1] = (uint8_t)NOTIS_LETTER[i];
+    }
+}
+
+/* A letter to XROUT: XSLET to a name nobody holds comes back to the sender's port as type XMROU,
+ * the same buffer, byte 1 = 2 (XRUNN), every other byte as sent (nd-lang probe MONXE on lane 2). */
+static void test_xrout_letter(void)
+{
+    MonXmsg *k = mon_xmsg_start(100u, 5u);
+    uint8_t sent[90], back[90];
+    uint16_t port = 0, msg = 0;
+    uint32_t n = 0;
+    const char *why = NULL;
+    letter_bytes(sent);
+    CHECK(mon_xmsg_open(k, CLIENT, &port) == 1);
+    CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0u, sent, 90u, 0, &n) == 1 && n == 90u);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, port) == 1);
+    CHECK(mon_xmsg_release(k, CLIENT) == MON_XE_NDM);   /* the letter has left the task */
+    CHECK(mon_xrout_serve(k, &why) == 1);
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, port, &r) == MON_XM_ROU);
+    CHECK(r.msg == msg && r.length == 90u && r.port == port);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 90u, 0, &n) == 1 && n == 90u);
+    CHECK(back[1] == 2u);
+    back[1] = sent[1];
+    CHECK(memcmp(back, sent, 90u) == 0);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, port, &r) == 0);   /* nothing more */
+
+    /* Another service: XROUT stops by name, and the letter stays with it. */
+    CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
+    sent[1] = 0102u;   /* XSNAM */
+    CHECK(mon_xmsg_write(k, CLIENT, 0u, sent, 90u, 0, &n) == 1);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, port) == 1);
+    why = NULL;
+    CHECK(mon_xrout_serve(k, &why) == MON_XMSG_NOT_BUILT && why && strstr(why, "102B") != NULL);
+    mon_xmsg_stop(k);
+
+    /* The sender's port closed before XROUT answers: the secure return is not built. */
+    k = mon_xmsg_start(100u, 5u);
+    sent[1] = 0101u;
+    CHECK(mon_xmsg_open(k, CLIENT, &port) == 1);
+    CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0u, sent, 90u, 0, &n) == 1);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, port) == 1);
+    CHECK(mon_xmsg_close(k, CLIENT, port) == 1);
+    why = NULL;
+    CHECK(mon_xrout_serve(k, &why) == MON_XMSG_NOT_BUILT && why && strstr(why, "*UEXPM") != NULL);
+    /* No port, no letter. */
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, 0u) == MON_XE_NDM);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
+    test_xrout_letter();
     test_port_order();
     test_random();
     test_magic();

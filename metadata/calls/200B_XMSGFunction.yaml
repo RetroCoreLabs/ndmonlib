@@ -93,12 +93,21 @@ emulation:
     ndmonlib answers XFDUM on the ND-100 as lane 2 does, once the host has started XMSG
     (mon_xmsg_system_start; sintranx does at its start, as the lane-2 pack starts XMSG at boot).
     Before that the call stops by name: what SINTRAN III answers with XMSG not started is not
-    measured. Every other function, and XFDUM with an option bit, stops by name. The ND-500
+    measured. XFSND with XFSEC + XFROU + XFRRO and A 0 sends a letter to XROUT, which ndmonlib runs
+    as a task of its own (src/support/mon_xrout.c): XSLET to a name nobody holds comes back as
+    lane 2 answers it. XFRCV stops by name: its A needs the random part of a magic number (BUGS.md
+    M58). Functions not measured, and other option forms, stop by name. The ND-500
     doors are 512B and 513B; an ND-500 200B stops by name.
   verified:
     - claim: 'XFDUM returns T 1, A 010214B (password), D 006707B (configuration mask), X 1 (XMSG starts since the warm start), whatever A, D, X held'
       evidence: 'nd-lang probe MONXA cases A, B, N on lane 2, 2026-12-04'
+    - claim: 'XFSND with XFSEC + XFROU + XFRRO (T 023014B), A 0, D 132B, X the own port: T 1, A 1, D as loaded; X was 0 in one run and the port (as loaded) in another. The letter goes to the local XROUT. NOTIS-DS-NO-D04''s letter (XSLET 101B to the name *UEXPM) came back to the same port as type XMROU (XFRCV T 2) in the same buffer (D 161610B), 90 bytes (X 132B), byte 1 = 2 (XRUNN, unknown name), every other byte as sent; a no-wait XFRCV right after the XFSND found it'
+      evidence: 'nd-lang probe MONXE (two runs) on lane 2, 2026-12-04; lane 2 holds the names *XM-FIDO, *BOPCOM-CONTROL, *BOPCOM-DATA (ports 3, 4, 5; XMSG-COMMAND LIST-NAMES), no *UEXPM'
+    - claim: 'XFRCV of that answer: A is the sending port as a hashed magic number, 020000B | port << 7 | the port''s random part (021671B and 021630B for port 7 in two boots; 021666B in MONXA K)'
+      evidence: 'nd-lang probes MONXE and MONXA on lane 2, 2026-12-04'
   unverified:
+    - 'What the 020000B in the hashed magic number stands for (seen only with system number 100).'
+    - 'Why XFP2M of the sending port gave XEIPN (177752B) right after the XFSND to XROUT (MONXE run 2, case E).'
     - 'Whether 010214B and 006707B are the same on another XMSG generation: they are lane 2''s (XMSG M00 on SINTRAN III VSX/500 L).'
     - 'X after a STOP-XMSG and START-XMSG: taken as the number of starts (guide section 4.1, "restart count"); not measured past 1.'
   sources:
@@ -112,3 +121,8 @@ changes:
     old: 'none (no ND-100 calling form; the handler set error -1)'
     new: 'ND-100 calling form (T A D X in and out, P+1); XFDUM as measured; every other function stops by name'
     why: 'NOTIS-DS-NO-D04 calls XFDUM first (sintranx MON-LOG call 21, P=153431B in segment DS1D); nd-lang probe MONXA measured it on lane 2'
+  - date: '2026-12-04'
+    field: emulation
+    old: 'XFSND and XFRCV stopped by name'
+    new: 'XFSND to XROUT (T 023014B, A 0) as measured; XROUT answers XSLET to an unknown name with XRUNN; XFRCV stops by name on the hashed magic number (M58)'
+    why: 'NOTIS-DS-NO-D04 sends XSLET to *UEXPM at its fifth XMSG call (sintranx MON-LOG call 25); nd-lang probe MONXE measured the send and XROUT''s answer on lane 2'

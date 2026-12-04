@@ -547,6 +547,68 @@ static void test_200B(void)
     c.t = 0100000;                         /* XFDUM with XFWTF: an option the call was not measured with */
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested,
           "ND-100 200B XFDUM with an option bit: stopped by name");
+
+    /* NOTIS-DS-NO-D04's letter to XROUT (sintranx MON-LOG calls 22 to 26; nd-lang probe MONXE on
+     * lane 2): XSLET to *UEXPM, sent with XFSEC + XFROU + XFRRO and A 0. */
+    mon_xmsg_session_end(mon_session());
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    {
+        static const uint16_t letter[45] = {
+            0000101, 0000126, 0177406, 0025125, 0042530, 0050115, 0004002, 0001430, 0173410, 0007400,
+            0000144, 0000000, 0023337, 0173070, 0020040, 0020040, 0020040, 0020040, 0020040, 0020040,
+            0020040, 0020040, 0020040, 0020040, 0020040, 0020040, 0020040, 0020040, 0020040, 0000003,
+            0052523, 0042522, 0047101, 0046505, 0040525, 0052110, 0047522, 0044532, 0046101, 0047107,
+            0052501, 0043505, 0172400, 0172000, 0171400
+        };
+        memcpy(&nd100_mem[061770], letter, sizeof letter);
+    }
+    nd100_init(&c);
+    c.t = 02; c.a = 02000; c.d = 070672; c.x = 063170;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161610, "ND-100 200B XFGET for the letter: 161610B");
+    nd100_init(&c);
+    c.t = 012; c.a = 0161610; c.d = 070672; c.x = 063170;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a >= 1, "ND-100 200B XFOPN for the letter");
+    const uint16_t lport = (uint16_t)c.a;
+    nd100_init(&c);
+    c.t = 07; c.a = 061770; c.d = 0132; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == 0132, "ND-100 200B XFWRI the 90 bytes of the letter");
+    nd100_init(&c);
+    c.t = 014; c.a = 0; c.d = 0132; c.x = lport;   /* XFSND to a magic number: not open (BUGS.md M58) */
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "XFSND") != NULL && c.t == 014,
+          "ND-100 200B XFSND with no option: stopped by name, registers as they were");
+    nd100_init(&c);
+    c.t = 023014; c.a = 0; c.d = 0132; c.x = lport;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 1 && c.d == 0132 && c.x == lport,
+          "ND-100 200B XFSND XFSEC+XFROU+XFRRO A 0: T 1, A 1, D and X as loaded (MONXE D)");
+    nd100_init(&c);
+    c.t = 07; c.a = 061770; c.d = 2; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765,
+          "ND-100 200B XFWRI after the XFSND: XENDM, the letter has left the program");
+    nd100_init(&c);
+    c.t = 015; c.a = lport; c.d = 0; c.x = 0;   /* XROUT's answer is queued: its A needs the random part */
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "XFRCV") != NULL && strstr(ctx.halt_reason, "M58") != NULL && c.t == 015,
+          "ND-100 200B XFRCV of XROUT's answer: stopped by name on the hashed magic number (M58)");
+    {
+        MonXmsgReceived r;
+        memset(&r, 0, sizeof r);
+        check(mon_xmsg_receive(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), 0u, lport, &r) == MON_XM_ROU
+                  && r.msg == 1u && r.length == 0132u,
+              "the answer XROUT queued: type XMROU, the letter's own buffer, 90 bytes (MONXE F)");
+    }
+    nd100_init(&c);
+    c.t = 06; c.a = 062200; c.d = 4; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && nd100_mem[062200] == 0000002 && nd100_mem[062201] == 0000126,
+          "ND-100 200B XFREA of the answer: byte 1 is 2, XRUNN (MONXE I)");
+    nd100_init(&c);
+    c.t = 015; c.a = lport; c.d = 0; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "XFRCV") != NULL,
+          "ND-100 200B XFRCV of an empty port: stopped by name (the answer is not measured)");
+    nd100_init(&c);
+    c.t = 022014; c.a = 0; c.d = 0132; c.x = lport;   /* XFSND XFROU+XFRRO, not secure: not measured */
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested, "ND-100 200B XFSND XFROU not secure: stopped by name");
     mon_xmsg_system_stop();
 }
 
