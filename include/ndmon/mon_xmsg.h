@@ -88,6 +88,19 @@ void mon_xmsg_system_start(void);
 void mon_xmsg_system_stop(void);
 /* The starts since the system start; 0 when XMSG is not running. */
 uint16_t mon_xmsg_system_starts(void);
+/* The tables of the running XMSG (MonSystem.xmsg), NULL when not started. They are made with
+ * system number 0 (no local system defined) and seed cell 0 (not measured, M58): the door opens
+ * no function that makes a magic number or draws a random part until both are known. */
+struct MonXmsg *mon_xmsg_system(void);
+/* A program of session s has gone back to the command processor or ended: XMSG disconnects its
+ * task, as SINTRAN III does (guide appendix A 3.1.5, "On returning to the SINTRAN command
+ * processor ... On logout/RT program termination"): its ports closed, its messages freed. The
+ * host calls it at that moment, on the central thread. */
+struct MonSession;
+void mon_xmsg_session_end(struct MonSession *s);
+/* The XMSG task of session s: its background program BAKnn (the RT program a background
+ * program runs under, mon_session.h background_no); 0 for a session with none. */
+MonXmsgTask mon_xmsg_session_task(const struct MonSession *s);
 
 /* A program ends: its ports are closed and its messages freed. */
 void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task);
@@ -107,6 +120,9 @@ int mon_xmsg_m2p(MonXmsg *k, uint32_t magic, uint16_t *port, uint16_t *system);
 /* XFGET: a buffer of nbytes bytes, which becomes the task's current message; *msg its number in
  * this kernel (1-based). 1 or an XE error. */
 int mon_xmsg_get(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint16_t *msg);
+/* XFREL of message msg (1-based, as XFGET gave it): back to the pool. 1, MON_XE_IBP for 0 or a
+ * message not in use, MON_XMSG_NOT_BUILT for another task's message (not measured). */
+int mon_xmsg_release_msg(MonXmsg *k, MonXmsgTask task, uint16_t msg);
 /* XFREL: the current message back to the pool. 1 or an XE error. */
 int mon_xmsg_release(MonXmsg *k, MonXmsgTask task);
 /* XFWHD: the first six bytes of the current message; length and displacement become 6. */

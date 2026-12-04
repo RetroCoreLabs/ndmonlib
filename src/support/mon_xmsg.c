@@ -67,12 +67,33 @@ uint16_t mon_xmsg_next_random(uint16_t *seed, uint16_t seed_cell)
 void mon_xmsg_system_start(void)
 {
     MonSystem *sys = mon_system();
-    sys->xmsg_starts = (uint16_t)(sys->xmsg_starts + 1u);
+    mon_xmsg_stop(sys->xmsg);   /* a START-XMSG makes the tables again */
+    sys->xmsg = mon_xmsg_start(0u, 0u);
+    if (sys->xmsg) sys->xmsg_starts = (uint16_t)(sys->xmsg_starts + 1u);
 }
 
 void mon_xmsg_system_stop(void)
 {
-    mon_system()->xmsg_starts = 0u;
+    MonSystem *sys = mon_system();
+    mon_xmsg_stop(sys->xmsg);
+    sys->xmsg = NULL;
+    sys->xmsg_starts = 0u;
+}
+
+MonXmsg *mon_xmsg_system(void)
+{
+    return mon_system()->xmsg;
+}
+
+MonXmsgTask mon_xmsg_session_task(const MonSession *s)
+{
+    return s ? (MonXmsgTask)s->background_no : 0u;
+}
+
+void mon_xmsg_session_end(MonSession *s)
+{
+    const MonXmsgTask t = mon_xmsg_session_task(s);
+    if (t != 0u) mon_xmsg_task_end(mon_system()->xmsg, t);
 }
 
 uint16_t mon_xmsg_system_starts(void)
@@ -262,6 +283,17 @@ static XmsgMessage *current_of(MonXmsg *k, MonXmsgTask task, XmsgTask **out_task
     if (!t || t->current == NO_INDEX) return NULL;
     XmsgMessage *x = &k->messages[t->current];
     return (x->in_use && x->owner == task) ? x : NULL;
+}
+
+int mon_xmsg_release_msg(MonXmsg *k, MonXmsgTask task, uint16_t msg)
+{
+    if (!k) return MON_XE_NRU;
+    if (msg == 0u || msg > MON_XMSG_MESSAGES || !k->messages[msg - 1u].in_use) return MON_XE_IBP;
+    if (k->messages[msg - 1u].owner != task) return MON_XMSG_NOT_BUILT;
+    free_message(k, (uint16_t)(msg - 1u));
+    XmsgTask *t = task_of(k, task, 0);
+    if (t && t->current == (uint16_t)(msg - 1u)) t->current = NO_INDEX;
+    return 1;
 }
 
 int mon_xmsg_release(MonXmsg *k, MonXmsgTask task)

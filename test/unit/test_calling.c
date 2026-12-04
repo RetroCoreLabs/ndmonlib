@@ -448,6 +448,43 @@ static void test_200B(void)
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.skip == 0 && c.t == 1 && c.a == 010214
               && c.d == 006707 && c.x == 1,
           "ND-100 200B XFDUM with A D X 1111 2222 3333: the same answer (MONXA B)");
+    /* XFGET and XFREL as nd-lang probe MONXB measured (lane 2, no port open): the message ids
+     * are 161610B, 161613B, ... (3-word elements); a size over 4704B gives XEILM; XFREL takes the
+     * id in A, A 0 gives XEIBP; a released id is given again. */
+    nd100_init(&c);
+    c.t = 2; c.a = 02000; c.d = 070672; c.x = 063170;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.skip == 0 && c.t == 1 && c.a == 0161610
+              && c.d == 070672 && c.x == 063170,
+          "ND-100 200B XFGET 2000B with NOTIS-DS's registers: T 1, A 161610B, D X kept (MONXB A)");
+    nd100_init(&c);
+    c.t = 2; c.a = 0144;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161613,
+          "ND-100 200B a second XFGET: A 161613B (MONXB B)");
+    nd100_init(&c);
+    c.t = 3; c.a = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177772 && c.a == 0,
+          "ND-100 200B XFREL with A 0: T 177772B, XEIBP (MONXB D)");
+    nd100_init(&c);
+    c.t = 2; c.a = 04705;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177753 && c.a == 04705,
+          "ND-100 200B XFGET 4705B: T 177753B, XEILM, A kept (MONXB J)");
+    nd100_init(&c);
+    c.t = 2; c.a = 04704;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161616,
+          "ND-100 200B XFGET 4704B: T 1, the next id 161616B (MONXB I)");
+    nd100_init(&c);
+    c.t = 3; c.a = 0161613;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161613,
+          "ND-100 200B XFREL 161613B: T 1, A kept (MONXB G)");
+    nd100_init(&c);
+    c.t = 2; c.a = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161613,
+          "ND-100 200B XFGET 0 after the release: the released id 161613B again (MONXB H)");
+    mon_xmsg_session_end(mon_session());
+    nd100_init(&c);
+    c.t = 2; c.a = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161610,
+          "ND-100 200B XFGET after the program's end (the disconnect): 161610B again");
     nd100_init(&c);
     c.t = 012;
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason

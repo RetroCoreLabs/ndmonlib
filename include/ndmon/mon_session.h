@@ -406,6 +406,9 @@ typedef struct MonSystem {
     /* XMSG (mon_xmsg.h, docs/plan-xmsg.md): the starts of XMSG since the system start, as XFDUM
      * gives them in X (1 on lane 2 after its boot, nd-lang probe MONXA); 0: not started. */
     uint16_t xmsg_starts;
+    /* The XMSG tables (ports, message elements, tasks) while XMSG runs; NULL otherwise. Owned by
+     * the central SINTRAN thread, as every part of this record. */
+    struct MonXmsg *xmsg;
 } MonSystem;
 
 /* The emulated SINTRAN III. */
