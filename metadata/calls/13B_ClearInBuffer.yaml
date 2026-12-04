@@ -163,10 +163,12 @@ calling:
     measured:
       - what: 'T 1 (own terminal): the skip return, A 0, D, T and X as loaded. T 0, 777B and 100B (the scratch file): 002B Bad file number in A at P+1, D, T and X as loaded.'
         evidence: 'nd-lang tools/image/nd100-probes/MONPH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, 2026-11-30 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7), cases 01 to 04'
+      - what: 'At terminal 39 (47B): T 47B (the own number) the skip return (A 40B after it; the probe did not set A before the call); T 44B (another terminal) 005B at P+1; T 2, 11B, 777B, 0, 100B 002B at P+1.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONTW.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), console and terminal 39 (nd-lang docs/measurements/terminal-numbers-2026-12-02.md section 7)'
     available: true
     params:
-      - {name: DeviceNumber, loc: reg, regs: [T], kind: int16, range: [1, 1], range_error: '2', source: {doc: manual, example: mac, note: 'LDT DEVNO'},
-          range_source: 'Measured: T 1 skipped; T 0, 777B and 100B gave 002B at P+1 (MONPH cases 01 to 04). That every other number gives 002B is inference: only those three were measured. Other terminals were not measured'}
+      - {name: DeviceNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT DEVNO'},
+          note: 'The work part decides for an ND-100 caller: 1 and the own terminal number go on; another terminal 005B; every other number 002B (measured for 0, 2, 11B, 100B, 777B in MONPH and MONTW; the rest is inference)'}
     result: []
     return:
       form: skip_on_ok
@@ -209,3 +211,8 @@ changes:
     old: (none)
     new: 'The calling block: ND-100 measured (nd-lang probe MONPH), ND-500 from the manual and the handler'
     why: 'NDP-COMPILER-E calls 13B with T 1 in nd100x shell mode (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7)'
+  - date: '2026-12-04'
+    field: calling.nd100
+    old: 'DeviceNumber range [1, 1], range_error 2: every number but 1 gave 002B'
+    new: 'no range; the work part: 1 and the own terminal number skip, another terminal 005B, every other number 002B; measured case MONTW added'
+    why: 'nd-lang probe MONTW (terminal-numbers-2026-12-02.md section 7) measured the own number and another terminal. PED-ENG-J at sintranx terminal 36 asks 13B of 44B, the number 143B gave it, got 002B and printed MAIN - Bad file number (sintranx BUGS S49)'

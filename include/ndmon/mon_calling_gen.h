@@ -569,7 +569,6 @@ MonResult mon_work_13B_ClearInBuffer(MonContext *ctx, MonArgs_13B *a);
 static inline int mon_fetch_nd100_13B(MonNd100 *c, MonArgs_13B *a)
 {
     a->DeviceNumber = c->t;
-    if ((int32_t)a->DeviceNumber < 1 || (int32_t)a->DeviceNumber > 1) return 02;   /* DeviceNumber outside 1..1: 2B */
     return 0;
 }
 static inline void mon_return_nd100_13B(MonContext *ctx, MonNd100 *c, const MonArgs_13B *a, MonResult r)

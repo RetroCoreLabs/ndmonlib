@@ -717,6 +717,24 @@ static void terminals(void)
     io.peek_waiting = one_waiting;
     call(s, 0310, "", 0, 047);
     check(answered(1, 040400) && s_cpu.t == 0100001u, "310B of the own number reads the own terminal");
+    /* 13B on the ND-100 at terminal 39 (nd-lang probe MONTW, terminal-numbers-2026-12-02.md section 7):
+     * the own number skips (A 40B after it; the probe did not set A before the call, so whether 13B
+     * writes A is not known: A is left here, as for T 1); another terminal 5B; 2, 11B, 777B, 0, 100B 2B.
+     * PED-ENG-J at a terminal other than 1 asks 13B of the number 143B gave it (sintranx BUGS S49). */
+    call(s, 013, "", 040, 047);
+    check(answered(1, 040), "13B of the own number: the skip return (MONTW)");
+    call(s, 013, "", 0, 044);
+    check(answered(0, 5), "13B of another terminal: 5 (MONTW)");
+    call(s, 013, "", 0, 2);
+    check(answered(0, 2), "13B of 2: 2 (MONTW)");
+    call(s, 013, "", 0, 011);
+    check(answered(0, 2), "13B of 11B: 2 (MONTW)");
+    call(s, 013, "", 0, 0777);
+    check(answered(0, 2), "13B of 777B: 2 (MONTW, MONPH)");
+    call(s, 013, "", 0, 0);
+    check(answered(0, 2), "13B of 0: 2 (MONTW, MONPH)");
+    call(s, 013, "", 0, 0100);
+    check(answered(0, 2), "13B of 100B: 2 (MONTW, MONPH)");
     s->console = &s_io;
     call(s, 0330, "", 0300, 48);
     check(answered(1, 0) && s_mem[0311] == 0177777u, "330B of a terminal with no session: nobody logged in");
