@@ -155,6 +155,11 @@ typedef struct MonProgram {
                                          * typed later overwrite the buffer itself) */
     uint32_t         input_taken;     /* goes up when a call gave the program terminal input or
                                          bytes of a file (mon_program_input_taken) */
+    /* ND-100, 323B SegmentOverlay: the two areas (first page, page count) of the reentrant segment
+     * now over the program (SPLRE keeps them in the page-owner table entry, 071271B), and whether
+     * its swap copy was written (SPLRE WSEGX, 071134B: SegmentNo 0 and RSEGM 0). */
+    uint16_t         overlay_area[4];
+    bool             swap_written;
 } MonProgram;
 
 /* =========================================================================

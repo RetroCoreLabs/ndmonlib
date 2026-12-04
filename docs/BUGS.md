@@ -1291,17 +1291,21 @@ program's page-owner table entry and bitmap, moves the pages of a new reentrant 
 background segment, and stores SegmentNo in RSEGM. Back at P+1 with A T X as loaded.
 
 What ndmonlib does: SegmentNo 0, RSEGM 0, both areas inside pages 0..200B: RSEGM set to 0, P+1.
-A segment LOAD-REENTRANT-SEGMENT or DUMP-PROGRAM-REENTRANT made, RSEGM 0, its pages exactly the
-area pages: its own pages (SEGMENTS/<n>.SEG) mapped into page tables 1 and 2 at LOGPA 100B + k, the
-upper word SGSTA AND 073777B (060000B: read and run, no write; REPT), RSEGM set, P+1. The host gives
-the page tables (MonContext nd100_segment_in_memory, nd100_pit_write).
+SegmentNo 0, RSEGM 0: the program's swap copy is written (SPLRE WSEGX 071134B; host hook
+nd100_swap_write). A segment LOAD-REENTRANT-SEGMENT or DUMP-PROGRAM-REENTRANT made, RSEGM 0: the area
+pages (only those) point at the segment's own pages (SEGMENTS/<n>.SEG), call page p at LOGPA p+100B,
+the upper word SGSTA AND 073777B (060000B: read and run, no write; REPT), RSEGM set, P+1. SegmentNo 0
+with RSEGM not 0: the area pages of that overlay get the swap copy back (hook nd100_page_back).
+Measured on lane 2 with nd-lang probe MONSO2 (DS1D over pages 60B-67B: the area word reads DS1D, a
+DS1D page outside the areas keeps the program's word, and after 323B 0 the area word is the value
+from before the first 323B, not the one written after it).
 These stop by name:
-- a segment page outside both areas, or an area page the segment has no page for: which entry
-  wins (background or reentrant) and what the page fault then does are not carved;
+- an area page the segment has no page for (what the page fault then gives is not measured);
+- a reentrant segment over another one (RSEGM not 0 and SegmentNo not 0);
+- back to 0 with no swap copy written before the overlay;
 - a host without ND-100 page tables (the ND-500 has no 323B);
 - the loader buffer before the first load after a start (mon_segments.h): a load whose page tail
   needs it stops;
-- RSEGM not 0 at the call (an overlay to undo): never reached in the shells today;
 - an area whose first page plus count is above 200B: CCHLIMS compares the end with T, and where
   T comes from is not carved (0 + 101B was accepted on lane 2);
 - a first page above 200B: SINTRAN III prints "ERROR 15 AT <P>; ILLEGAL SEGMENT NUMBER" and

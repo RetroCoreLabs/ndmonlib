@@ -132,6 +132,8 @@ emulation:
       evidence: 'IP-P2-SEGADM.NPL STRSEG 035352B and 036466B; REPT 140507B (L07 symbol KSTRP), RASK listing REPK2 10644-10704 as nd100x src/cpu/cpu_instr.c nd110_enter_page_table has it'
     - what: 'A segment made by LOAD-REENTRANT-SEGMENT or DUMP-PROGRAM-REENTRANT has LOGAD 000100B (page table 1, page 0) and SGSTA 160000B, so the program sees its pages with 060000B: read and run, no write. Area 2 at page 100B is page table 2 page 0 (where a two-bank DSD has its Bank 2).'
       evidence: 'lane 2, ndtool --segments -v after the three commands (DS1D, DS2D, DSD); nd-lang docs/measurements/reentrant-segments-2026-12-04.md section 4'
+    - what: 'Only the area pages show the segment. DS1D over pages 60B-67B: word 140000B read 144151B (the DS1D word there); word 130000B (page 54B, a DS1D page outside the area) kept the 333 the program wrote, and the program code page 0 stayed. 323B 0 afterwards: word 140000B read 111, the value written before the first 323B (SegmentNo 0, RSEGM 0, which writes the swap copy: SPLRE WSEGX 071134B), not the 222 written after it; word 130000B still 333.'
+      evidence: 'nd-lang tools/image/nd100-probes/MONSO2.MAC on lane 2, pack with DS1D (nd-lang docs/measurements/reentrant-segments-2026-12-04.md section 5)'
 calling:
   nd100:
     measured:
@@ -162,3 +164,8 @@ changes:
     old: 'a SegmentNo other than 0 stopped by name (the shells load no reentrant segment)'
     new: 'SegmentNo of a segment the commands made, RSEGM 0, its pages exactly the area pages: its own pages mapped into page tables 1 and 2 (LOGPA 100B + k, upper word SGSTA AND 073777B), RSEGM set, P+1. Other cases still stop by name (ndmonlib BUGS.md M45). emulation.mechanism added.'
     why: 'NOTIS-DS-NO-D04 stops at 323B on DS1D (sintranx BUGS S50). Mechanism read in SPLRE, STRSEG and REPT; segment words measured on lane 2.'
+  - date: '2026-12-04'
+    field: emulation
+    old: 'a segment page outside the areas, and RSEGM not 0, stopped by name'
+    new: 'Only the area pages are mapped; SegmentNo 0 with RSEGM 0 writes the swap copy; SegmentNo 0 with RSEGM not 0 gives the area pages the swap copy back (probe MONSO2).'
+    why: 'NOTIS-DS-NO-D04 calls 323B 0 after working in DS1D (sintranx MON-LOG, call 13).'

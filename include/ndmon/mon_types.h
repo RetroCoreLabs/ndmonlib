@@ -169,6 +169,13 @@ typedef struct MonContext {
     int (*nd100_segment_in_memory)(void* cpu, unsigned segment, const uint16_t* words, unsigned pages,
                                    uint32_t* first_page, char* why, size_t why_max);
     void (*nd100_pit_write)(void* cpu, unsigned pit, unsigned page, uint16_t protect, uint32_t phys_page);
+    /* nd100_swap_write: the program's swap copy is written: every page of its own (page tables 1
+     * and 2) as it is now, kept by the host (SPLRE WSEGX 071134B). 0, or -1 with why.
+     * nd100_page_back: page table `pit`, entry `page` points at the program's own page again, and
+     * that page holds the swap copy's words (lane 2, nd-lang probe MONSO2: words written after
+     * the copy are gone). 0, or -1 with why (no copy). */
+    int (*nd100_swap_write)(void* cpu, char* why, size_t why_max);
+    int (*nd100_page_back)(void* cpu, unsigned pit, unsigned page, char* why, size_t why_max);
 
     /* Control flow signals (set by handler or dispatcher) */
     int halt_requested;         /* Request CPU halt (MON 0B LEAVE) */

@@ -22,13 +22,14 @@
  * AT 57; ILLEGAL SEGMENT NUMBER", the program stopped. PLANC-100-A-I01 and -B-I01 give
  * (0, 0, 100B, 104B, 23B, 1).
  *
- * In the shells: the page-owner table, the bitmap and the swap copy do not exist, so with
- * SegmentNo 0 and RSEGM 0 the only state left is RSEGM, set to 0. A SegmentNo other than 0 with
- * RSEGM 0: the segment's own pages (SEGMENTS/<n>.SEG, mon_segments.h) are put into the
- * program's page tables through the host's ND-100 page tables (overlay() below has every source).
- * Everything else stops by name (ndmonlib BUGS.md M45): RSEGM not 0, a segment page outside both
- * areas or an area page without a segment page, an area whose end is above 200B (the limit in T
- * is not carved), and the measured
+ * In the shells, through the host's ND-100 page tables (MonContext hooks): SegmentNo 0 and RSEGM
+ * 0 writes the program's swap copy and sets RSEGM 0; a SegmentNo with RSEGM 0 points the area
+ * pages at the segment's own pages (SEGMENTS/<n>.SEG, mon_segments.h; overlay() below has every
+ * source); SegmentNo 0 with RSEGM not 0 gives those pages the swap copy back (undo(), measured
+ * with probe MONSO2). The page-owner table and the bitmap are SINTRAN's bookkeeping for its
+ * swapper and are not kept. Everything else stops by name (ndmonlib BUGS.md M45): a segment over
+ * another, an area page without a segment page, back to 0 without a swap copy, an area whose
+ * end is above 200B (the limit in T is not carved), and the measured
  * ERROR 15 (the shells cannot print SINTRAN's error text and stop the program the same way).
  * D is left as it was (lane 2 gave 116B to MONSO and left 23B for PLANC-100-A; not carved).
  */
@@ -63,24 +64,25 @@ static int in_areas(unsigned p, const MonArgs_323B* a) {
     return (p >= f1 && p < f1 + n1) || (p >= f2 && p < f2 + n2);
 }
 
-/* A reentrant segment over the program, as SINTRAN III does it (every step with its source):
+/* The page table and entry of the call's page p (0-177B): LOGPA = p + 100B = page table << 6 | page.
+ * SPLRE compares the background pages' LOGPA with FP+100B..LP+100B (071276B, 071337B); the PIT
+ * entry of a LOGPA is at 174000B + 2*LOGPA (STPAGE 035505B: A SH 1 \/ 174000). */
+static unsigned pit_of(unsigned p) { return (p + 0100u) >> 6; }
+static unsigned entry_of(unsigned p) { return (p + 0100u) & 077u; }
+
+/* A reentrant segment over the program (every step with its source):
  *  - SPLRE (RP-P2-SEGADM.NPL 071066B) takes the background segment's pages inside the two areas
  *    off that segment (2REMP, 071376B) and stores the segment in RSEGM; nothing is copied.
- *  - The page numbers of the call are logical page numbers less 100B: SPLRE compares the
- *    background pages' LOGPA with FP+100B..LP+100B (071276B, 071337B); LOGPA is page table << 6 |
- *    page, the PIT entry being at 174000B + 2*LOGPA (STPAGE 035505B: A SH 1 \/ 174000; REPT below).
- *  - STRSEG (IP-P2-SEGADM.NPL 035352B) puts the reentrant segment into the page tables with REPT
- *    (140507B, ND-110): for every page of the segment's page list the PIT entry at
- *    (LOGPA | 176000B) << 1 gets the core-map protect word AND 073777B (bit 15 write permit and
+ *  - STRSEG (IP-P2-SEGADM.NPL 035352B) enters the reentrant segment with REPT (140507B, ND-110):
+ *    each page table entry gets the core-map protect word AND 073777B (bit 15 write permit and
  *    bit 11 page used cleared) and the physical page (RASK REPK2, listing 10644-10704, as nd100x
- *    cpu_instr.c nd110_enter_page_table has it). REPT does not look at the areas.
- *  - The core-map protect word of a segment's page is its SGSTA (IP-P2-SEGADM.NPL 036466B:
- *    LDASG SGSTA, STATX PROTE), 160000B for a segment the commands made (lane 2).
+ *    cpu_instr.c nd110_enter_page_table has it). The protect word of a segment's page is its SGSTA
+ *    (IP-P2-SEGADM.NPL 036466B: LDASG SGSTA, STATX PROTE), 160000B for a segment the commands made.
+ *  - Measured on lane 2 (nd-lang probe MONSO2, DS1D over pages 60B-67B): a word in the area reads
+ *    DS1D's word at that address; DS1D pages outside the areas are not seen there - the program's
+ *    own words stay (page 54B and its code page 0). So only the area pages are entered here.
  * So the program sees the segment's own pages, read and run, not written; a write is a protect
- * violation. Stopped by name, not carved: a segment page outside both areas (the order in which
- * the background and the reentrant entries are made decides that page), and an area page the
- * segment has no page for (the background page is taken off; what the program then finds there
- * goes through the page fault, not carved). */
+ * violation. Stopped by name, not measured: an area page the segment has no page for. */
 static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, char* why, size_t why_max) {
     uint16_t* words = NULL;
     const MonSegment* s = NULL;
@@ -94,19 +96,17 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, char*
         snprintf(why, why_max, "323B SegmentOverlay: reentrant segment %o: %s (BUGS.md M45)", segno, reason);
         return -1;
     }
-    const unsigned first = s->logad >= 0100u ? s->logad - 0100u : 0u;  /* the call's page of segment page 0 */
-    for (unsigned k = 0; k < s->pages; k++) {
-        if (s->logad < 0100u || !in_areas(first + k, a)) {
-            snprintf(why, why_max, "323B SegmentOverlay: page %o of segment %o lies outside both areas "
-                                   "(the order of the page-table entries is not carved; BUGS.md M45)", k, segno);
-            free(words);
-            return -1;
-        }
+    if (s->logad < 0100u) {
+        snprintf(why, why_max, "323B SegmentOverlay: segment %o has LOGAD %o (not measured; BUGS.md M45)",
+                 segno, s->logad);
+        free(words);
+        return -1;
     }
+    const unsigned first = s->logad - 0100u;  /* the call's page of segment page 0 */
     for (unsigned p = 0; p < 0200u; p++) {
         if (in_areas(p, a) && (p < first || p >= first + s->pages)) {
             snprintf(why, why_max, "323B SegmentOverlay: area page %o has no page of segment %o (what "
-                                   "the program finds there is not carved; BUGS.md M45)", p, segno);
+                                   "the program finds there is not measured; BUGS.md M45)", p, segno);
             free(words);
             return -1;
         }
@@ -118,9 +118,38 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, char*
         return -1;
     }
     free(words);
-    for (unsigned k = 0; k < s->pages; k++) {
-        const unsigned logpa = s->logad + k;
-        ctx->nd100_pit_write(ctx->cpu, logpa >> 6, logpa & 077u, (uint16_t)(s->sgsta & 073777u), phys + k);
+    for (unsigned p = 0; p < 0200u; p++) {
+        if (in_areas(p, a))
+            ctx->nd100_pit_write(ctx->cpu, pit_of(p), entry_of(p), (uint16_t)(s->sgsta & 073777u),
+                                 phys + (p - first));
+    }
+    return 0;
+}
+
+/* Back to SegmentNo 0 from a reentrant segment: the pages of the areas the segment was over get the
+ * program's swap copy. Measured on lane 2 (probe MONSO2): a word written 111 before the first
+ * 323B (SegmentNo 0, RSEGM 0: SPLRE writes the swap copy, WSEGX 071134B) and 222 after it read 111
+ * after the reentrant segment was taken off again; a word outside the areas kept its 333. The
+ * page fault that brings the page back is not carved; this is its measured result. */
+static int undo(MonContext* ctx, const MonProgram* prog, char* why, size_t why_max) {
+    char reason[160];
+    if (!ctx->nd100_page_back) {
+        snprintf(why, why_max, "323B SegmentOverlay: back from a reentrant segment; this host has no ND-100 "
+                               "page tables for monitor calls (BUGS.md M45)");
+        return -1;
+    }
+    if (!prog->swap_written) {
+        snprintf(why, why_max, "323B SegmentOverlay: back from a reentrant segment with no swap copy written "
+                               "before it (not measured; BUGS.md M45)");
+        return -1;
+    }
+    for (unsigned p = 0; p < 0200u; p++) {
+        const int in = (p >= prog->overlay_area[0] && p < prog->overlay_area[0] + prog->overlay_area[1]) ||
+                       (p >= prog->overlay_area[2] && p < prog->overlay_area[2] + prog->overlay_area[3]);
+        if (in && ctx->nd100_page_back(ctx->cpu, pit_of(p), entry_of(p), reason, sizeof reason) != 0) {
+            snprintf(why, why_max, "323B SegmentOverlay: page %o not given back: %s", p, reason);
+            return -1;
+        }
     }
     return 0;
 }
@@ -129,6 +158,7 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
     char why[200];
     const uint16_t seg = (uint16_t)a->SegmentNo;
     MonRtDescription* rt = mon_session_rt(mon_session());
+    MonProgram* prog = mon_program();
     const int r1 = spl_area((uint16_t)a->Page1A1, (uint16_t)a->NoPageA1);
     const int r2 = r1 != 0 ? 0 : spl_area((uint16_t)a->Page1A2, (uint16_t)a->NoPageA2);
     if (r1 == 1 || r2 == 1) {
@@ -143,8 +173,9 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
                               "(BUGS.md M45)");
         return MON_ERROR;
     }
-    if (rt->w[MON_RT_RSEGM] != 0u) {
-        mon_request_halt(ctx, "323B SegmentOverlay: RSEGM not 0 (an overlay to undo) is not measured "
+    const unsigned before = rt->w[MON_RT_RSEGM];
+    if (before != 0u && seg != 0u) {
+        mon_request_halt(ctx, "323B SegmentOverlay: a reentrant segment over another one is not measured "
                               "(BUGS.md M45)");
         return MON_ERROR;
     }
@@ -153,11 +184,24 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
             mon_request_halt(ctx, why);
             return MON_ERROR;
         }
-        rt->w[MON_RT_RSEGM] = seg;  /* SPLRE 071512B: D0=:RTREF.RSEGM */
-        rt->kept |= MON_RT_KEPT(MON_RT_RSEGM);
-        return MON_SUCCESS;
+        prog->overlay_area[0] = (uint16_t)a->Page1A1;  /* SPLRE L1 071271B keeps the areas */
+        prog->overlay_area[1] = (uint16_t)a->NoPageA1;
+        prog->overlay_area[2] = (uint16_t)a->Page1A2;
+        prog->overlay_area[3] = (uint16_t)a->NoPageA2;
+    } else if (before != 0u) {
+        if (undo(ctx, prog, why, sizeof why) != 0) {
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+    } else if (ctx->nd100_swap_write) {
+        /* SegmentNo 0 and RSEGM 0: SPLRE writes the program's swap copy back (WSEGX, 071134B) */
+        if (ctx->nd100_swap_write(ctx->cpu, why, sizeof why) != 0) {
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        prog->swap_written = true;
     }
-    rt->w[MON_RT_RSEGM] = 0u;  /* SPLRE 071512B: D0=:RTREF.RSEGM */
+    rt->w[MON_RT_RSEGM] = seg;  /* SPLRE 071512B: D0=:RTREF.RSEGM */
     rt->kept |= MON_RT_KEPT(MON_RT_RSEGM);
     return MON_SUCCESS;
 }

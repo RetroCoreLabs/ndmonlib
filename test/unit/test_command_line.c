@@ -1075,6 +1075,22 @@ static void fake_pit_write(void *cpu, unsigned pit, unsigned page, uint16_t prot
     s_pit[pit & 15u][page & 63u] = ((uint32_t)protect << 16) | (phys & 0xFFFFu);
 }
 
+static unsigned s_swap_writes, s_page_backs;
+static uint32_t s_back[16][64];
+static int fake_swap_write(void *cpu, char *why, size_t why_max)
+{
+    (void)cpu; (void)why; (void)why_max;
+    s_swap_writes++;
+    return 0;
+}
+static int fake_page_back(void *cpu, unsigned pit, unsigned page, char *why, size_t why_max)
+{
+    (void)cpu; (void)why; (void)why_max;
+    s_page_backs++;
+    s_back[pit & 15u][page & 63u]++;
+    return 0;
+}
+
 static MonResult overlay_call(int hooks, unsigned seg, unsigned f1, unsigned n1, unsigned f2, unsigned n2)
 {
     MonContext ctx;
@@ -1082,6 +1098,8 @@ static MonResult overlay_call(int hooks, unsigned seg, unsigned f1, unsigned n1,
     if (hooks) {
         ctx.nd100_segment_in_memory = fake_in_memory;
         ctx.nd100_pit_write = fake_pit_write;
+        ctx.nd100_swap_write = fake_swap_write;
+        ctx.nd100_page_back = fake_page_back;
     }
     MonArgs_323B a;
     memset(&a, 0, sizeof a);
@@ -1090,37 +1108,58 @@ static MonResult overlay_call(int hooks, unsigned seg, unsigned f1, unsigned n1,
     return ctx.halt_requested ? MON_ERROR : r;
 }
 
+static int pit_only(unsigned pit, unsigned from, unsigned to, unsigned phys0)
+{
+    for (unsigned t = 0; t < 16u; t++)
+        for (unsigned k = 0; k < 64u; k++) {
+            uint32_t want = (t == pit && k >= from && k < to) ? (((uint32_t)060000u << 16) | (phys0 + k)) : 0u;
+            if (s_pit[t][k] != want) return 0;
+        }
+    return 1;
+}
+
 static void segment_overlay(void)
 {
     MonRtDescription *rt = mon_session_rt(mon_session());
+    MonProgram *prog = mon_program();
     rt->w[MON_RT_RSEGM] = 0;
+    prog->swap_written = false;
     memset(s_pit, 0, sizeof s_pit);
-    /* NOTIS-DS-NO-D04 (sintranx run): 323B 132B, area 1 pages 0-67B, area 2 at 100B with 0 pages */
     check(overlay_call(0, 0132, 0, 070, 0100, 0) == MON_ERROR, "323B with a segment on a host without page tables stops");
-    check(overlay_call(1, 0132, 0, 067, 0100, 0) == MON_ERROR && s_place_calls == 0,
-          "323B: a DS1D page outside both areas stops by name (not carved)");
     check(overlay_call(1, 0132, 0, 071, 0100, 0) == MON_ERROR && s_place_calls == 0,
-          "323B: an area page DS1D has no page for stops by name (not carved)");
-    check(overlay_call(1, 0132, 0, 070, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0132,
-          "323B 132B over pages 0-67B: done, RSEGM 132B (SPLRE 071512B)");
+          "323B: an area page DS1D has no page for stops by name (not measured)");
+    /* nd-lang probe MONSO2 on lane 2: 323B (0, 0, 100B, 0, 0, 1), W 140000B := 222, then DS1D over
+     * pages 60B-67B: W reads the DS1D word; page 54B and the code page keep the program's words;
+     * then 323B 0 again: W reads 111, the value before the first call. */
+    check(overlay_call(1, 0, 0, 0100, 0, 0) == MON_SUCCESS && s_swap_writes == 1 && prog->swap_written,
+          "323B 0 with RSEGM 0: the swap copy is written (SPLRE WSEGX 071134B)");
+    check(overlay_call(1, 0132, 060, 010, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0132,
+          "323B 132B over pages 60B-67B: done, RSEGM 132B (SPLRE 071512B)");
     check(s_place_calls == 1 && s_placed_segment == 0132 && s_placed_pages == 56, "DS1D's 56 pages put in memory once");
-    int ok = 1;
-    for (unsigned k = 0; k < 64u; k++)
-        ok = ok && s_pit[1][k] == (k < 56u ? ((uint32_t)060000u << 16) | (0200u + k) : 0u);
-    check(ok, "page table 1, pages 0-67B: protect 060000B (SGSTA 160000B AND 073777B, REPT), physical 200B+k");
-    ok = 1;
-    for (unsigned k = 0; k < 64u; k++) ok = ok && s_pit[2][k] == 0u && s_pit[0][k] == 0u;
-    check(ok, "no other page table entry written");
-    check(overlay_call(1, 0134, 0, 070, 0100, 0) == MON_ERROR, "323B with RSEGM not 0 still stops (M45)");
+    check(pit_only(1, 060, 070, 0200),
+          "only page table 1 entries 60B-67B: protect 060000B (SGSTA AND 073777B, REPT), DS1D page k at physical 200B+k (MONSO2)");
+    check(overlay_call(1, 0134, 0, 070, 0100, 0) == MON_ERROR, "323B: a segment over another one stops (not measured)");
+    memset(s_back, 0, sizeof s_back);
+    check(overlay_call(1, 0, 0, 0100, 0101, 055) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0 && s_page_backs == 010
+              && s_back[1][060] == 1 && s_back[1][067] == 1 && s_back[1][057] == 0 && s_swap_writes == 1,
+          "323B 0 with RSEGM 132B: pages 60B-67B get the swap copy back, nothing written again (MONSO2 case 5)");
+    /* NOTIS-DS-NO-D04 (sintranx MON-LOG): 323B 0 (0, 100B, 101B, 55B, flag 1), 132B over 0-67B, 0 */
+    memset(s_pit, 0, sizeof s_pit);
+    check(overlay_call(1, 0132, 0, 070, 0100, 0) == MON_SUCCESS && pit_only(1, 0, 070, 0200),
+          "NOTIS-DS: DS1D over pages 0-67B");
+    prog->swap_written = false;
+    rt->w[MON_RT_RSEGM] = 0132;
+    check(overlay_call(1, 0, 0, 0100, 0101, 055) == MON_ERROR, "323B 0 back with no swap copy written stops (not measured)");
     rt->w[MON_RT_RSEGM] = 0;
     memset(s_pit, 0, sizeof s_pit);
-    /* DSD (two banks): pages 0-77B page table 1, segment page 100B on page table 2 page 0 */
+    /* DSD (two banks): segment page k at the call's page k; page 100B on is page table 2 */
     check(overlay_call(1, 0134, 0, 0100, 0100, 056) == MON_SUCCESS, "323B 134B over both banks: done");
     check(s_pit[1][077] == (((uint32_t)060000u << 16) | (0200u + 077u))
               && s_pit[2][0] == (((uint32_t)060000u << 16) | (0200u + 0100u))
               && s_pit[2][055] == (((uint32_t)060000u << 16) | (0200u + 0155u)) && s_pit[2][056] == 0u,
-          "DSD: segment page k at LOGPA 100B+k: page table 1 for k < 100B, page table 2 from 100B");
+          "DSD: call page p = LOGPA - 100B: page table 1 for p < 100B, page table 2 from 100B");
     rt->w[MON_RT_RSEGM] = 0;
+    prog->swap_written = false;
 }
 
 /* Named reentrant segments, as SINTRAN III VSX/500 L did them on lane 2 (nd-lang
