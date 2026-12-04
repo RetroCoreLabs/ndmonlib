@@ -6,19 +6,39 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M63 - 322B GetSegmentNo: ndmonlib keeps no named segments (open, 2026-12-04)
+## M64 - Named segments: which segment number LOAD-REENTRANT-SEGMENT takes (open, 2026-12-04)
 
-sintranx BUGS S45: NOTIS-DS-NO-D04 stopped at its first MON 322 (the handler was an empty stub, the
-YAML had no calling block). Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, nd-lang probe
-MONSG): back at P+1, A 177777B, T and X as loaded, for the manual form with the names EXSEG and
-SINTRAN, for A=0, A=1, and for the registers NOTIS-DS loads (A=3 D=23447 X=2). ndmonlib now gives that
-answer for every name on the ND-100 (test_calling test_322B, 2 checks failed before).
+On lane 2 (SINTRAN III VSX/500 L on nd100x, nd-lang docs/measurements/reentrant-segments-2026-12-04.md)
+RT-LOADER LIST-FREE-SEGMENTS listed 32B, 33B, 34B, 132B, 133B, 134B, ... as free; then
+LOAD-REENTRANT-SEGMENT DS1D, DS2D and DUMP-PROGRAM-REENTRANT NOTIS-DS ... DSD took 132B, 133B and 134B,
+not 32B to 34B. Why 32B to 34B were passed over is not known (ndtool --segments shows 032 as S3RTACC,
+a segment in memory). ndmonlib has no free list of a real segment file: it takes the lowest number not
+in its table from `first_free` in SEGMENTS.JSON on, 132B when the file gives none
+(MON_SEGMENT_FIRST_FREE_DEFAULT), which is the lane-2 pack's answer and not a rule. Settled by: the
+RT LOADER's choice read from the S3RTL carve, or measured on a pack whose free list is different.
 
-Open: a segment that has a name on a real SINTRAN (made by the RT LOADER or DUMP-PROGRAM-REENTRANT)
-does not exist in ndmonlib, so its number is never given; a name that would be found on lane 2 was not
-measured (the number, the registers). D after the call was not recorded (the probe stored A and D
-with STD over its T cell). The ND-500 form (CALLG GetSegmentNo, 1, SegmentName; W1) is not measured
-and stops by name.
+## M63 - Named segments: what is there and what is not (open, 2026-12-04)
+
+Fixed: 322B on the ND-100 finds a name a segment has (the skip return, A the number, D T X as loaded;
+probes MONSG2 and MONSG3 on lane 2) and gives P+1, A 177777B for a name no segment has (probe
+MONSG). The names are matched exactly ('ds1d' and 'S3CP ' found nothing). As SYSTEM,
+LOAD-REENTRANT-SEGMENT <file> <segment>, DUMP-PROGRAM-REENTRANT <subsystem> <file> <segment> and
+LIST-REENTRANT work as measured (mon_segments.h, SEGMENTS.JSON in the SINTRAN root, so the names are
+there after a new start as on lane 2). Tests: test_command_line segments (15 checks failed before),
+test_calling test_322B (1 failed before).
+
+Open, each stops by name:
+- what a segment holds: the pages of the :PROG file are not loaded anywhere, so a program that uses
+  the number (212B ReentrantSegment, 341B SegmentFunction, 337B ChangeSegment and others) cannot run
+  that segment's code yet;
+- @DELETE-REENTRANT, the RT LOADER and its CLEAR-SEGMENT, DELETE-SEGMENT-NAME, LIST-FREE-SEGMENTS,
+  NEW-SEGMENT, READ-PROGFILE, READ-BINARY (the installer's DS-LOAD mode file uses them), DUMP-REENTRANT;
+- the forms not measured: another user than SYSTEM gets PROTECTED COMMAND from the command class
+  (M61) at the prompt; a missing parameter, a file that is not there, a segment name already given,
+  LIST-REENTRANT with a name;
+- the "ND-500 STANDARD DOMAIN:" lines LIST-REENTRANT printed on lane 2 (ndmonlib keeps no standard
+  domains of the ND-500 monitor);
+- which number is taken (M64); the ND-500 form of 322B (CALLG GetSegmentNo, 1, SegmentName; W1).
 
 ## M62 - 214B GetUserName on the ND-100: the register form is the manual's, not measured (open, 2026-12-04)
 

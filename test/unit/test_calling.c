@@ -16,6 +16,7 @@
  */
 #include "mon.h"
 #include "mon_calling_gen.h"
+#include "mon_segments.h"
 #include "mon_clock.h"
 #include "mon_file_table.h"
 #include "mon_session.h"
@@ -406,6 +407,22 @@ static void test_322B(void)
     check(run_nd100(&ctx, &c, 0322) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0177777
               && c.x == 2,
           "ND-100 322B with NOTIS-DS's registers: P+1, A 177777B (MONSG 1)");
+    /* A name a segment has (probes MONSG2 and MONSG3, lane 2): the skip return, A the number, D T X
+     * as loaded; the same name in small letters: P+1, A 177777B. */
+    check(mon_segment_set("DS1D", 0132) == 0, "DS1D made segment 132B for the test");
+    nd100_init(&c);
+    nd100_mem[01000] = 01010;
+    nd100_put_text(01010, "DS1D'");
+    c.a = 01000; c.d = 01111; c.t = 02222; c.x = 03333;
+    check(run_nd100(&ctx, &c, 0322) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0132
+              && c.d == 01111 && c.t == 02222 && c.x == 03333,
+          "ND-100 322B 'DS1D': the skip return, A 132B, D T X as loaded (MONSG3 1)");
+    nd100_init(&c);
+    nd100_put_text(01010, "ds1d'");
+    c.a = 01000;
+    check(run_nd100(&ctx, &c, 0322) == MON_ERROR && c.skip == 0 && c.a == 0177777,
+          "ND-100 322B 'ds1d': P+1, A 177777B (MONSG3 4)");
+    mon_segments_forget();
 }
 
 static int error_lines;

@@ -19,6 +19,7 @@
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_mode.h"
 #include "ndmon/mon_session.h"
+#include "ndmon/mon_segments.h"
 #include "ndmon/mon_terminal_state.h"
 
 #include <ctype.h>
@@ -789,6 +790,95 @@ static int run_help(const Fields* f, const char* text, char* why, size_t why_max
     return MON_COMMAND_DONE;
 }
 
+
+/* ---- LOAD-REENTRANT-SEGMENT, DUMP-PROGRAM-REENTRANT, LIST-REENTRANT ----
+ * Measured on lane 2 as SYSTEM (nd-lang docs/measurements/reentrant-segments-2026-12-04.md, the
+ * commands the NOTIS-DS-NO-D04 installer DS-INSTALL-D:XCOM writes into its DS-LOAD mode file):
+ * LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 DS1D and DUMP-PROGRAM-REENTRANT NOTIS-DS
+ * (SYSTEM)NOTIS-DS-NO-D04 DSD printed nothing. Not measured, so stopped by name: another user than
+ * SYSTEM (the manual, ND-60.128.5: "Permitted only for user SYSTEM"; the message is not known), a
+ * missing parameter, a file that is not there, a name a segment already has. */
+
+/* The :PROG file a command names is there; 0, or -1 with why set. */
+static int prog_there(const char* file, const char* cmd, char* why, size_t why_max) {
+    const int n = mon_file_open(file, "PROG", ACCESS_SEQ_READ);
+    if (n < FILE_NUMBER_MIN) {
+        if (why && why_max) snprintf(why, why_max, "%s of a file whose open answers %d (not measured)", cmd, n);
+        return -1;
+    }
+    (void)mon_file_close(n);
+    return 0;
+}
+
+static int segment_checks(const char* cmd, const char* file, const char* seg, char* why, size_t why_max) {
+    if (strcmp(mon_session()->user, "SYSTEM") != 0) {
+        if (why && why_max) snprintf(why, why_max, "%s by another user than SYSTEM (not measured)", cmd);
+        return -1;
+    }
+    if (file[0] == '\0' || seg[0] == '\0') {
+        if (why && why_max) snprintf(why, why_max, "%s without its file or segment name (not measured)", cmd);
+        return -1;
+    }
+    if (strlen(seg) > MON_SEGMENT_NAME_MAX) {
+        if (why && why_max) snprintf(why, why_max, "%s with a segment name longer than %d (not measured)", cmd,
+                                     MON_SEGMENT_NAME_MAX);
+        return -1;
+    }
+    if (mon_segment_number(seg, strlen(seg)) >= 0) {
+        if (why && why_max) snprintf(why, why_max, "%s to segment name %s, which a segment has (not measured)",
+                                     cmd, seg);
+        return -1;
+    }
+    return prog_there(file, cmd, why, why_max);
+}
+
+static int run_load_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
+    unsigned n;
+    (void)text;
+    if (f->n > 2) return no(why, why_max, "LOAD-REENTRANT-SEGMENT with more than two parameters");
+    if (segment_checks("LOAD-REENTRANT-SEGMENT", field(f, 0), field(f, 1), why, why_max) != 0)
+        return MON_COMMAND_NOT_SUPPORTED;
+    if (mon_segment_load(field(f, 1), field(f, 0), &n, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;
+}
+
+static int run_dump_program_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
+    unsigned n;
+    (void)text;
+    if (f->n > 3) return no(why, why_max, "DUMP-PROGRAM-REENTRANT with more than three parameters");
+    if (field(f, 0)[0] == '\0') return no(why, why_max, "DUMP-PROGRAM-REENTRANT without a subsystem name");
+    for (size_t i = 0; mon_reentrant_at(i); i++) {
+        if (strcmp(mon_reentrant_at(i)->name, field(f, 0)) == 0)
+            return no(why, why_max, "DUMP-PROGRAM-REENTRANT of a subsystem name already listed (not measured)");
+    }
+    if (segment_checks("DUMP-PROGRAM-REENTRANT", field(f, 1), field(f, 2), why, why_max) != 0)
+        return MON_COMMAND_NOT_SUPPORTED;
+    if (mon_segment_dump_program(field(f, 0), field(f, 2), field(f, 1), &n, why, why_max) != 0)
+        return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;
+}
+
+/* LIST-REENTRANT, lane 2: the heading, then a line a subsystem, start, restart and segment in octal
+ * with B, right-aligned in 16, 8 and 8 columns, three blanks, the name. Lane 2 also listed two
+ * "ND-500 STANDARD DOMAIN:" lines first (CAT-CAT5-B, NC-A); ndmonlib keeps no standard domains of
+ * the ND-500 monitor, so it has none to list. */
+static int run_list_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
+    char line[96];
+    (void)text;
+    if (f->n > 0 && field(f, 0)[0]) return no(why, why_max, "LIST-REENTRANT with a subsystem name (not measured)");
+    mon_command_put_line(NULL, "           START RESTART SEGMENT   NAME\r\n");
+    for (size_t i = 0; mon_reentrant_at(i); i++) {
+        const MonReentrant* r = mon_reentrant_at(i);
+        char a[16], b[16], c[16];
+        snprintf(a, sizeof a, "%oB", r->start);
+        snprintf(b, sizeof b, "%oB", r->restart);
+        snprintf(c, sizeof c, "%oB", r->segment);
+        snprintf(line, sizeof line, "%16s%8s%8s   %s\r\n", a, b, c, r->name);
+        mon_command_put_line(NULL, line);
+    }
+    return MON_COMMAND_DONE;
+}
+
 /* ---- The list ---- */
 
 #define PROMPT MON_DOOR_PROMPT
@@ -826,6 +916,10 @@ static const Row rows[] = {
     {"ENTER", PROMPT, NULL, run_enter, {NULL}, false, true, NULL, JOB_NOT_MEASURED},
     {"CLEAR-PASSWORD", PROMPT, NULL, run_clear_password, {NULL}, false, true, NULL, JOB_NOT_MEASURED},
     {"CHANGE-PASSWORD", PROMPT, NULL, NULL, {NULL}, false, true, NULL, JOB_NOT_MEASURED},
+    {"LOAD-REENTRANT-SEGMENT", PROMPT, NULL, run_load_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
+    {"DUMP-PROGRAM-REENTRANT", PROMPT, NULL, run_dump_program_reentrant, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED},
+    {"LIST-REENTRANT", PROMPT, NULL, run_list_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
 };
 #define NROWS (sizeof rows / sizeof rows[0])
 

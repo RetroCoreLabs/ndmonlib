@@ -128,10 +128,11 @@ calling:
     result:
       - {name: SegmentNumber, reg: A}
     return:
-      form: none
-      status_reg: A
-      error_status: '177777'
-      source: {doc: manual, page: 279, example: mac, note: 'MON 322; JAN ERROR; STA SEGNO'}
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: measured, example: mac, note: 'nd-lang probes MONSG2, MONSG3 on lane 2: the skip return
+        with the number in A for a name a segment has, P+1 with A 177777B for one no segment has (the
+        manual page 279 shows MON 322; JAN ERROR; STA SEGNO, which a skip return also passes)'}
     measured:
       - what: 'Back at P+1 in every case, A 177777B, T and X as loaded (D not recorded: the probe stores
           it with STD over its T cell): the manual form with the names EXSEG and SINTRAN, A=3 D=23447 T=0
@@ -139,12 +140,20 @@ calling:
           X=3333.'
         evidence: nd-lang tools/image/nd100-probes/MONSG.MAC, run with tools/image/lane2-nd100.sh
           (SINTRAN III VSX/500 L on nd100x, 2026-12-04); sintranx src/docs/measurements-programs-ped-led-s3config.md
+      - what: 'A name a segment has: the skip return, A the segment number, D T X as loaded (D 1111B,
+          T 2222B, X 3333B kept): S3CP 3, S3FS 6, S3SAVE 52B on the lane-2 pack; DS1D 132B, DS2D 133B,
+          DSD 134B after LOAD-REENTRANT-SEGMENT and DUMP-PROGRAM-REENTRANT, also after a new start.
+          Matched exactly: S3CP with a blank before the apostrophe and ds1d in small letters gave P+1,
+          A 177777B.'
+        evidence: nd-lang tools/image/nd100-probes/MONSG2.MAC and MONSG3.MAC, run with
+          tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-04);
+          nd-lang docs/measurements/reentrant-segments-2026-12-04.md
     handler_check:
       ndmonlib: src/handlers/mon_322B_GetSegmentNo.c
       agrees: true
       checked: '2026-12-04'
-      note: 'ndmonlib keeps no named segments (no RT loader, no DUMP-PROGRAM-REENTRANT), so every name is
-        answered as no segment of that name: P+1, A 177777B (ndmonlib BUGS.md M63).'
+      note: 'ndmonlib keeps the names LOAD-REENTRANT-SEGMENT and DUMP-PROGRAM-REENTRANT give (SEGMENTS.JSON
+        in the SINTRAN root); the RT LOADER commands are not there yet (ndmonlib BUGS.md M63).'
   nd500:
     available: false
     note: 'CALLG GetSegmentNo, 1, SegmentName; W1 the number (manual page 279); not measured on lane 2.'
@@ -157,3 +166,9 @@ changes:
       A the number or 177777B; calling.nd500 available: false'
     why: 'NOTIS-DS-NO-D04 stopped at its first MON 322 in sintranx (BUGS S45): the handler was an empty
       stub and there was no calling block. Measured on lane 2 with probe MONSG (nd-lang).'
+  - date: '2026-12-04'
+    field: calling.nd100.return
+    old: 'form: none, status_reg: A, error_status: 177777'
+    new: 'form: skip_on_ok, error_reg: A; a second measured entry (names a segment has)'
+    why: 'Lane 2 (probes MONSG2, MONSG3) gave the skip return with the number in A for a name a segment
+      has; before, only names no segment has had been measured, which all came back at P+1.'

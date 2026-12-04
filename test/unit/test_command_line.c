@@ -15,6 +15,7 @@
 #include "ndmon/mon_file_rights.h"
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_password.h"
+#include "ndmon/mon_segments.h"
 #include "ndmon/mon_session.h"
 #include "ndmon/mon_terminal_input.h"
 #include "ndmon/mon_xat.h"
@@ -990,6 +991,44 @@ static void mode_program(void)
                             "@CC R1 END\r" NL NL NL);
 }
 
+/* Named reentrant segments, as SINTRAN III VSX/500 L did them on lane 2 (nd-lang
+ * docs/measurements/reentrant-segments-2026-12-04.md): as SYSTEM, LOAD-REENTRANT-SEGMENT
+ * (SYSTEM)DS-SEG1-D04 DS1D and DS2D, then DUMP-PROGRAM-REENTRANT NOTIS-DS
+ * (SYSTEM)NOTIS-DS-NO-D04 DSD printed nothing; the segments were 132B, 133B and 134B (the lowest
+ * free numbers from 132B on that pack); LIST-REENTRANT then listed NOTIS-DS with start 0B, restart
+ * 1B, segment 134B; the names were there after a new start (probe MONSG3). */
+static void segments(void)
+{
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+    /* the command class (BUGS.md M61): a SYSTEM command for another user */
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 DS1D", NULL, NULL, NL "PROTECTED COMMAND" NL NL);
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    file("SYSTEM/DS-SEG1-D04.PROG");
+    file("SYSTEM/DS-SEG2-D04.PROG");
+    file("SYSTEM/NOTIS-DS-NO-D04.PROG");
+    check(mon_segment_number("DS1D", 4) == -1, "no DS1D before the command");
+    told("LIST-REENTRANT", NULL, NULL, "           START RESTART SEGMENT   NAME" NL);
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 DS1D", NULL, NULL, "");
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG2-D04 DS2D", NULL, NULL, "");
+    told("DUMP-PROGRAM-REENTRANT NOTIS-DS (SYSTEM)NOTIS-DS-NO-D04 DSD", NULL, NULL, "");
+    check(mon_segment_number("DS1D", 4) == 0132, "DS1D is segment 132B");
+    check(mon_segment_number("DS2D", 4) == 0133, "DS2D is segment 133B");
+    check(mon_segment_number("DSD", 3) == 0134, "DSD is segment 134B");
+    check(mon_segment_number("ds1d", 4) == -1, "'ds1d' in small letters: no segment (MONSG3 case 4)");
+    check(mon_segment_number("DS1D ", 5) == -1, "a blank after the name: no segment (MONSG2 case 4)");
+    told("LIST-REENTRANT", NULL, NULL,
+         "           START RESTART SEGMENT   NAME" NL "              0B      1B    134B   NOTIS-DS" NL);
+    mon_segments_forget();
+    check(mon_segment_number("DSD", 3) == 0134, "after a new start DSD is still segment 134B (SEGMENTS.JSON)");
+    told("LIST-REENTRANT", NULL, NULL,
+         "           START RESTART SEGMENT   NAME" NL "              0B      1B    134B   NOTIS-DS" NL);
+    stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 DS1D", NULL);   /* a name already there: not measured */
+    stops("LOAD-REENTRANT-SEGMENT (SYSTEM)NO-SUCH-PROG XX1", NULL);   /* no such file: not measured */
+    stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04", NULL);        /* no segment name: not measured */
+    stops("DUMP-PROGRAM-REENTRANT NOTIS-DS2 (SYSTEM)NOTIS-DS-NO-D04", NULL);   /* no segment name: not measured */
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+}
+
 int main(void)
 {
     setup();
@@ -1009,6 +1048,7 @@ int main(void)
     mode_program();
     sessions();
     command_class();
+    segments();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

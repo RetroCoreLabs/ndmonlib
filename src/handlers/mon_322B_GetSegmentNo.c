@@ -15,8 +15,8 @@
  * loads (A=3 D=23447 X=2); T and X as loaded. The fetch and return are generated from the YAML
  * calling: block; this file holds the work part.
  *
- * ndmonlib keeps no named segments (no RT loader, no reentrant dump), so every name is answered
- * as one no segment has (BUGS.md M63). The worker in SINTRAN is GSGNO 041424B in 003-S3CP (L07
+ * The names are the ones LOAD-REENTRANT-SEGMENT and DUMP-PROGRAM-REENTRANT gave (mon_segments.h,
+ * SEGMENTS.JSON in the SINTRAN root); the RT LOADER's own commands are not there yet (BUGS.md M63). The worker in SINTRAN is GSGNO 041424B in 003-S3CP (L07
  * carve, NDInsight mon-analysis/322B-GetSegmentNo); its segment table walk is not carved in full.
  *
  * ND-500: not measured; the registry entry stops the program by name.
@@ -25,6 +25,7 @@
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_calling_gen.h"
+#include "mon_segments.h"
 
 #include <stdio.h>
 
@@ -34,15 +35,25 @@ MonResult mon_322B_GetSegmentNo(MonContext* ctx) {
     return MON_ERROR;
 }
 
-/* The work part (ND-100). */
+/* The work part (ND-100): the name matched exactly against the named segments (mon_segments.h).
+ * Lane 2 (probes MONSG2, MONSG3): a name a segment has gave the skip return with the number in A
+ * (S3CP 3, S3FS 6, S3SAVE 52B; DS1D 132B, DS2D 133B, DSD 134B after LOAD-REENTRANT-SEGMENT and
+ * DUMP-PROGRAM-REENTRANT), D T X as loaded; 'ds1d' and 'S3CP ' (a blank before the apostrophe)
+ * gave P+1 and A 177777B. */
 MonResult mon_work_322B_GetSegmentNo(MonContext* ctx, MonArgs_322B* a) {
     char name[65];
     uint32_t n = a->SegmentName_len;
     if (n > 0u && a->SegmentName[n - 1u] == '\'') n--;
-    for (uint32_t i = 0; i < n && i < 64u; i++) name[i] = (char)(a->SegmentName[i] & 0177u);
-    name[n < 64u ? n : 64u] = '\0';
-    mon_log(MON_LOG_INFO, "322B: no segment named '%s' (ndmonlib keeps no named segments): "
-            "A 177777B", name);
+    if (n > 64u) n = 64u;
+    for (uint32_t i = 0; i < n; i++) name[i] = (char)(a->SegmentName[i] & 0177u);
+    name[n] = '\0';
+    const int number = mon_segment_number(name, n);
+    if (number >= 0) {
+        mon_log(MON_LOG_INFO, "322B: segment '%s' is %oB", name, (unsigned)number);
+        a->SegmentNumber = (uint16_t)number;
+        return MON_SUCCESS;
+    }
+    mon_log(MON_LOG_INFO, "322B: no segment named '%s': A 177777B", name);
     a->SegmentNumber = 0177777u;
     mon_set_error(ctx, 0177777);
     return MON_ERROR;

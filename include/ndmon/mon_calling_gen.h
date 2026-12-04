@@ -3574,9 +3574,13 @@ static inline int mon_fetch_nd100_322B(MonNd100 *c, MonArgs_322B *a)
 }
 static inline void mon_return_nd100_322B(MonContext *ctx, MonNd100 *c, const MonArgs_322B *a, MonResult r)
 {
-    (void)ctx;
-    c->skip = 0;                           /* no skip return for this call */
-    c->a = (r == MON_SUCCESS) ? (uint16_t)a->SegmentNumber : (uint16_t)0177777u;  /* on an error: error_status, measured */
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->SegmentNumber;  /* SegmentNumber */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
 }
 static inline MonResult mon_nd100_322B(MonContext *ctx, MonNd100 *c)
 {

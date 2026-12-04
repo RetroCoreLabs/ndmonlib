@@ -42,6 +42,7 @@ add_library(mon STATIC
     src/support/mon_password.c
     src/support/mon_login.c
     src/support/mon_xmsg.c
+    src/support/mon_segments.c
     ${MON_HANDLER_SOURCES}
 )
 

@@ -35,6 +35,7 @@
 #include "mon_file_table.h"      /* OpenFileEntry, ReservationEntry, ConsoleIO */
 #include "mon_terminal_state.h"  /* TerminalState, MonTermFlags, MON_UE_DATA_WORDS */
 #include "mon_terminal_types.h"  /* MonVtmList */
+#include "mon_segments.h"     /* MonSegmentTable */
 
 /* =========================================================================
  * RT DESCRIPTION
@@ -385,6 +386,10 @@ typedef struct MonSystem {
     /* Instructions a second of each machine's CPU (MonCpuKind), as its run library's own model of
      * the machine gives it (mon_cpu_rate_set); 0: not given, and CPU time cannot be told. */
     uint64_t cpu_per_second[3];
+
+    /* The named segments and reentrant subsystems (mon_segments.h); read from SEGMENTS.JSON at the
+     * first lookup in a SINTRAN root */
+    MonSegmentTable segment_table;
 } MonSystem;
 
 /* The emulated SINTRAN III. */
