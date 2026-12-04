@@ -174,8 +174,26 @@ static void test_queue_order_and_errors(void)
     mon_xmsg_stop(k);
 }
 
+/* XFOPN takes the port closed last; at the start the lowest (nd-lang probe MONXC on lane 2: 7, 10B,
+ * 11B; close 10B, open: 10B; close 7, close 10B, open: 10B). */
+static void test_port_order(void)
+{
+    MonXmsg *k = mon_xmsg_start(100u, 5u);
+    uint16_t a = 0, b = 0, c = 0, d = 0, e = 0;
+    CHECK(mon_xmsg_open(k, CLIENT, &a) == 1 && a == 1u);
+    CHECK(mon_xmsg_open(k, CLIENT, &b) == 1 && b == 2u);
+    CHECK(mon_xmsg_open(k, CLIENT, &c) == 1 && c == 3u);
+    CHECK(mon_xmsg_close(k, CLIENT, b) == 1);
+    CHECK(mon_xmsg_open(k, CLIENT, &d) == 1 && d == 2u);
+    CHECK(mon_xmsg_close(k, CLIENT, a) == 1);
+    CHECK(mon_xmsg_close(k, CLIENT, d) == 1);
+    CHECK(mon_xmsg_open(k, CLIENT, &e) == 1 && e == 2u);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
+    test_port_order();
     test_random();
     test_magic();
     test_exchange();

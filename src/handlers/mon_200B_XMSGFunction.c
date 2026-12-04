@@ -21,6 +21,10 @@
  *   over 4704B (2500, X4MMX): T 177753B (XEILM), A as loaded (MONXB J).
  *   XFREL (T 3, A the message id): T 1, A as loaded (MONXB G); A 0: T 177772B (XEIBP; MONXB C,
  *   D, E, and MONXA L).
+ *   XFOPN (T 10): T 1, A the port number, D and X as loaded (MONXC A). Which port: the free one
+ *   closed last, at the start the lowest (MONXC; the kernel core's free stack). On lane 2 a fresh
+ *   program got 7 first: the ports below belong to lane 2's own XMSG programs, which sintranx
+ *   does not run, so here the first is 1.
  * Stopped by name: the call before the host has started XMSG (what SINTRAN III answers then is
  * not measured), XFDUM with an option bit, and every other function (the kernel core,
  * mon_xmsg.h, is not joined to the registers yet: the port numbers, MESAD and RPORT a program
@@ -87,12 +91,21 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    if (options == 0u && (fn == 2u || fn == 3u)) {
+    if (options == 0u && (fn == 2u || fn == 3u || fn == 10u)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
             return stop(ctx, "the session has no background program, so no XMSG task (not measured)");
-        if (fn == 2u) {   /* XFGET */
+        if (fn == 10u) {  /* XFOPN */
+            uint16_t port = 0;
+            const int st = mon_xmsg_open(k, task, &port);
+            if (st != 1) {
+                snprintf(text, sizeof text, "XFOPN gave XMSG error %d, whose answer is not measured", st);
+                return stop(ctx, text);
+            }
+            a->RegT = 1u;
+            a->RegA = port;
+        } else if (fn == 2u) {   /* XFGET */
             uint16_t msg = 0;
             const int st = mon_xmsg_get(k, task, a->InA, &msg);
             if (st == 1) {

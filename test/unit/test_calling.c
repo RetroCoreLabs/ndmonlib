@@ -485,11 +485,22 @@ static void test_200B(void)
     c.t = 2; c.a = 1;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161610,
           "ND-100 200B XFGET after the program's end (the disconnect): 161610B again");
+    /* XFOPN (MONXC A): T 1, A the port, D and X as loaded; the first port here is 1 (lane 2's
+     * first free one was 7, below it its own XMSG programs' ports). */
+    nd100_init(&c);
+    c.t = 012; c.a = 0161610; c.d = 070672; c.x = 063170;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.skip == 0 && c.t == 1 && c.a == 1
+              && c.d == 070672 && c.x == 063170,
+          "ND-100 200B XFOPN with NOTIS-DS's registers: T 1, A 1, D X kept (MONXC A)");
     nd100_init(&c);
     c.t = 012;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 2,
+          "ND-100 200B a second XFOPN: A 2");
+    nd100_init(&c);
+    c.t = 013; c.a = 1;
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
-              && strstr(ctx.halt_reason, "XFOPN") != NULL && c.t == 012,
-          "ND-100 200B XFOPN: stopped by name, registers as they were");
+              && strstr(ctx.halt_reason, "XFCLS") != NULL && c.t == 013,
+          "ND-100 200B XFCLS: stopped by name, registers as they were");
     nd100_init(&c);
     c.t = 0100000;                         /* XFDUM with XFWTF: an option the call was not measured with */
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested,

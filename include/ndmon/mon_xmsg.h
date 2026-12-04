@@ -105,7 +105,8 @@ MonXmsgTask mon_xmsg_session_task(const struct MonSession *s);
 /* A program ends: its ports are closed and its messages freed. */
 void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task);
 
-/* XFOPN: open a port; *port its number (1-based). 1 or an XE error. */
+/* XFOPN: open a port; *port its number (1-based): the free port closed last, or at the start the
+ * lowest (nd-lang probe MONXC on lane 2). 1 or an XE error. */
 int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port);
 /* XFCLS: port 0 the default port, negative every port of the task. 1 or an XE error. Messages
  * queued on the port are freed (a secure one gives MON_XMSG_NOT_BUILT before anything is done). */

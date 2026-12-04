@@ -46,6 +46,11 @@ struct MonXmsg {
     uint16_t seed;          /* ZRAND's seed, 0 until first used */
     uint16_t seed_cell;     /* the value of SINTRAN cell 004137B (BUGS.md M58) */
     uint32_t open_count;
+    /* The free ports, a stack: XFOPN takes the top, XFCLS puts the port back on top. Lane 2 gave
+     * 7, 10B, 11B on a fresh boot, then after closing 10B it gave 10B again, and after closing 7
+     * and then 10B it gave 10B (the last closed, not the lowest; nd-lang probe MONXC). */
+    uint16_t free_ports[MON_XMSG_PORTS];
+    uint16_t free_count;
     XmsgPort ports[MON_XMSG_PORTS];
     XmsgMessage messages[MON_XMSG_MESSAGES];
     XmsgTask tasks[MON_XMSG_PORTS];   /* at most one task per port opened, plus buffers only */
@@ -108,6 +113,10 @@ MonXmsg *mon_xmsg_start(uint16_t system_number, uint16_t seed_cell)
     k->system = system_number;
     k->seed_cell = seed_cell;
     for (uint32_t i = 0; i < MON_XMSG_PORTS; i++) k->ports[i].head = k->ports[i].tail = NO_INDEX;
+    /* The lowest port on top at the start (MONXC: 7, 10B, 11B in turn, the ports below 7 held by
+     * lane 2's own XMSG programs). */
+    for (uint32_t i = 0; i < MON_XMSG_PORTS; i++) k->free_ports[i] = (uint16_t)(MON_XMSG_PORTS - 1u - i);
+    k->free_count = MON_XMSG_PORTS;
     for (uint32_t i = 0; i < MON_XMSG_PORTS; i++) k->tasks[i].current = NO_INDEX;
     return k;
 }
@@ -165,20 +174,17 @@ static void free_message(MonXmsg *k, uint16_t m)
 int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port)
 {
     if (!k) return MON_XE_NRU;
-    /* Which free port the real kernel takes is not measured (BUGS.md M59); the lowest here. */
-    for (uint16_t i = 0; i < MON_XMSG_PORTS; i++) {
-        XmsgPort *p = &k->ports[i];
-        if (p->open) continue;
-        if (!task_of(k, task, 1)) return MON_XE_NOP;
-        p->open = 1;
-        p->owner = task;
-        p->random = mon_xmsg_next_random(&k->seed, k->seed_cell);
-        p->head = p->tail = NO_INDEX;
-        p->opened_order = ++k->open_count;
-        *port = (uint16_t)(i + 1u);
-        return 1;
-    }
-    return MON_XE_NOP;
+    if (k->free_count == 0u) return MON_XE_NOP;
+    if (!task_of(k, task, 1)) return MON_XE_NOP;
+    const uint16_t i = k->free_ports[--k->free_count];
+    XmsgPort *p = &k->ports[i];
+    p->open = 1;
+    p->owner = task;
+    p->random = mon_xmsg_next_random(&k->seed, k->seed_cell);
+    p->head = p->tail = NO_INDEX;
+    p->opened_order = ++k->open_count;
+    *port = (uint16_t)(i + 1u);
+    return 1;
 }
 
 static void close_index(MonXmsg *k, uint16_t i)
@@ -191,6 +197,7 @@ static void close_index(MonXmsg *k, uint16_t i)
     }
     memset(p, 0, sizeof *p);
     p->head = p->tail = NO_INDEX;
+    k->free_ports[k->free_count++] = i;   /* back on top of the free stack (MONXC) */
 }
 
 /* Secure messages are not built (mon_xmsg_send refuses them), so a queue holds none. */
