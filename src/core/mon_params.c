@@ -312,7 +312,9 @@ void mon_set_success(MonContext* ctx) {
     if (ctx->set_k_flag) {
         mon_log(MON_LOG_DEBUG, "mon_set_success: clearing K flag (K=0)");
         ctx->set_k_flag(ctx->cpu, 0);
-    } else {
+    } else if (!ctx->caller_nd100) {
+        /* An ND-100 call has no K flag: its answer is the return (skip or P+1) the generated
+         * return part sets (sintranx BUGS S47: this line came once for every ND-100 call). */
         mon_log(MON_LOG_ERROR, "mon_set_success: set_k_flag callback is NULL!");
     }
 }

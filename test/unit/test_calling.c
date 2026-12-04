@@ -379,10 +379,28 @@ static void test_0B(void)
 }
 
 /* 312B: the ND-100 answers of probe MONP7 cases 04 to 08 (SINTRAN III VSX/500 L, nd100x). */
+static int error_lines;
+static void count_errors(MonLogLevel level, const char *message)
+{
+    (void)message;
+    if (level == MON_LOG_ERROR) error_lines++;
+}
+
 static void test_312B(void)
 {
     MonContext ctx; MonNd100 c;
     printf("== 312B CheckMonCall ==\n");
+    /* An ND-100 call answers by its return (skip or P+1), not by a K flag: a successful call
+     * logs no error about a missing set_k_flag (sintranx BUGS S47: one per call in PED's run) */
+    error_lines = 0;
+    mon_log_set_callback(count_errors);
+    mon_log_set_level(MON_LOG_ERROR);
+    mon_log_enable(1);
+    nd100_init(&c); c.a = 0312;
+    check(run_nd100(&ctx, &c, 0312) == MON_SUCCESS && c.skip == 1, "ND-100 312B on 312B: skip");
+    mon_log_set_callback(NULL);
+    mon_log_enable(0);
+    check(error_lines == 0, "and no error line in the log (no K flag on the ND-100)");
     static const uint16_t num[5] = {0312, 0310, 0, 0400, 0177777};
     static const uint16_t ent[5] = {032600, 0, 032673, 0, 0};
     for (int k = 0; k < 5; k++) {
