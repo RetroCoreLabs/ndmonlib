@@ -20,6 +20,7 @@ add_library(mon STATIC
     src/core/mon_registry.c
     src/core/mon_params.c
     src/core/mon_log.c
+    src/core/mon_call_log.c
     src/core/mon_calling.c
     src/core/mon_calling_gen.c
     src/support/mon_file_table.c

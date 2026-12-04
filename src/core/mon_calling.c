@@ -2,6 +2,7 @@
  * mon_calling.c - the hand-written part of the per-CPU call entries (mon_calling.h).
  */
 #include "mon_calling.h"
+#include "mon_call_log.h"
 #include "mon_terminal_input.h"
 #include "mon.h"
 #include "mon_session.h"
@@ -52,6 +53,8 @@ MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
     mon_program_note_nd100_call((uint16_t)ctx->return_address, cpu->a, cpu->d, cpu->t, cpu->x,
                                 cpu->l, cpu->b);
     ctx->caller_nd100 = 1;
+    MonCallLogRecord log;
+    mon_call_log_begin(&log, ctx, cpu);
     const uint16_t before_regs[6] = { cpu->t, cpu->a, cpu->d, cpu->x, cpu->l, cpu->b };
     const uint32_t kept = mon_call_ring_begin(ctx, before_regs);
     MonResult r;
@@ -66,6 +69,7 @@ MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
     }
     const uint16_t after_regs[6] = { cpu->t, cpu->a, cpu->d, cpu->x, cpu->l, cpu->b };
     mon_call_ring_end(kept, ctx, (int)r, after_regs);
+    mon_call_log_end(&log, r);
     (void)mon_session_serve(before);
     return r;
 }

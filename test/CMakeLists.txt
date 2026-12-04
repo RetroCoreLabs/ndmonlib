@@ -40,6 +40,13 @@ add_executable(test_calling
 target_link_libraries(test_calling PRIVATE mon test_utils)
 add_test(NAME calling COMMAND test_calling)
 
+# The monitor-call log (mon_call_log.h): what it writes for ND-100 and ND-500 calls
+add_executable(test_call_log
+    unit/test_call_log.c
+)
+target_link_libraries(test_call_log PRIVATE mon test_utils)
+add_test(NAME call_log COMMAND test_call_log)
+
 # The SINTRAN III command lists (metadata/sintran_commands.txt) and the 70B name matching
 add_executable(test_command
     unit/test_command.c

@@ -4,6 +4,7 @@
  * Handles MON call registration and dispatch.
  */
 
+#include "mon_call_log.h"
 #include "mon.h"
 #include "mon_calling.h"
 #include "mon_terminal_input.h"
@@ -284,9 +285,12 @@ MonResult mon_dispatch(MonContext* ctx) {
     /* The bytes typed since the last call come in through the terminal driver now
      * (mon_terminal_input.h, BUGS.md M36). */
     mon_tin_arrive();
+    MonCallLogRecord log;
+    mon_call_log_begin(&log, ctx, NULL);
     const uint32_t kept = mon_call_ring_begin(ctx, NULL);
     MonResult r = dispatch_call(ctx);
     mon_call_ring_end(kept, ctx, (int)r, NULL);
+    mon_call_log_end(&log, r);
     (void)mon_session_serve(before);
     return r;
 }

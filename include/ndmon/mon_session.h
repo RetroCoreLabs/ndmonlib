@@ -25,6 +25,7 @@
 #ifndef MON_SESSION_H
 #define MON_SESSION_H
 
+#include "mon_call_log.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -303,6 +304,12 @@ typedef struct MonSession {
     uint32_t   program_no; /* programs loaded in this session */
     MonSessionHooks hooks; /* the host's, for this session (mon_session_set_hooks) */
     bool       ended;      /* mon_session_end: a call still made for it is refused by name */
+
+    /* The monitor-call log (mon_call_log.h): on while call_log_write is set */
+    MonCallLogWrite call_log_write;
+    void          *call_log_host;
+    char           call_log_machine[16];
+    uint32_t       call_log_count;
 
     /* For a dump (mon_dump.h): the last monitor calls, and the last bytes written to the
      * terminal */
