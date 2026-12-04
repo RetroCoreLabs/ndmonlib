@@ -15,6 +15,10 @@
 #include "mon_session.h"
 #include "mon_xat.h"   /* mon_json_load_file, mon_json_save_file */
 #include "cJSON.h"
+#include "mon_file_table.h"
+#include "mon_path.h"
+
+#include <stdlib.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -67,6 +71,9 @@ static MonSegmentTable* ready(void) {
         copy(s->name, sizeof s->name, name);
         s->number = json_number(e, "number", 0u);
         copy(s->file, sizeof s->file, json_text(e, "file"));
+        s->pages = json_number(e, "pages", 0u);
+        s->logad = json_number(e, "logad", 0u);
+        s->sgsta = json_number(e, "sgsta", 0u);
     }
     cJSON_ArrayForEach(e, cJSON_GetObjectItemCaseSensitive(doc, "reentrant")) {
         const char* name = json_text(e, "name");
@@ -95,6 +102,11 @@ static int save(const MonSegmentTable* t) {
         cJSON_AddStringToObject(e, "name", t->segments[i].name);
         cJSON_AddNumberToObject(e, "number", t->segments[i].number);
         cJSON_AddStringToObject(e, "file", t->segments[i].file);
+        if (t->segments[i].pages) {
+            cJSON_AddNumberToObject(e, "pages", t->segments[i].pages);
+            cJSON_AddNumberToObject(e, "logad", t->segments[i].logad);
+            cJSON_AddNumberToObject(e, "sgsta", t->segments[i].sgsta);
+        }
         cJSON_AddItemToArray(segs, e);
     }
     for (size_t i = 0; i < t->reentrant_count; i++) {
@@ -154,11 +166,132 @@ static int no(char* why, size_t why_max, const char* text) {
     return -1;
 }
 
+/* ---- the pages of a segment (mon_segments.h: measured on lane 2) ---- */
+
+#define PAGE MON_SEGMENT_PAGE_WORDS
+#define BUFW MON_SEGMENT_LOAD_BUFFER_WORDS
+
+static unsigned word_at(const uint8_t* p, size_t n, size_t byte) {
+    return byte + 1u < n ? (unsigned)((p[byte] << 8) | p[byte + 1u]) : 0u;
+}
+
+/* One bank through the loader's buffer: `count` file words from byte `from`, onto the segment from
+ * page `page0`. Each piece of at most BUFW words goes to buffer word 0 on; its whole pages are
+ * written, the words past the piece being what the buffer held. 0, or -1 with why. */
+static int bank_through_buffer(MonSegmentTable* t, const uint8_t* p, size_t n, size_t from, unsigned count,
+                               uint16_t* seg, unsigned page0, char* why, size_t why_max) {
+    for (unsigned done = 0; done < count; done += BUFW) {
+        const unsigned len = count - done < BUFW ? count - done : BUFW;
+        const unsigned pages = (len + PAGE - 1u) / PAGE;
+        for (unsigned i = 0; i < len; i++) {
+            t->load_buffer[i] = (uint16_t)word_at(p, n, from + 2u * (size_t)(done + i));
+            t->load_known[i / 8u] |= (uint8_t)(1u << (i % 8u));
+        }
+        for (unsigned i = 0; i < pages * PAGE; i++) {
+            if (!(t->load_known[i / 8u] & (1u << (i % 8u)))) {
+                if (why && why_max)
+                    snprintf(why, why_max, "the loader's buffer word %oB before any load since the start "
+                                           "(the words after the file's end; not known)", i);
+                return -1;
+            }
+            seg[(size_t)(page0 + done / PAGE) * PAGE + i] = t->load_buffer[i];
+        }
+    }
+    return 0;
+}
+
+/* Builds the pages of `file` (a :PROG of the logged-in user, as typed); *pages and the words in
+ * memory the caller frees. 0, or -1 with why. */
+static int build_pages(MonSegmentTable* t, const char* file, uint16_t** out, unsigned* out_pages, char* why,
+                       size_t why_max) {
+    char path[MON_ROOT_PATH_MAX + 128];
+    uint8_t* p = NULL;
+    size_t n = 0;
+    *out = NULL;
+    if (mon_file_host_path(file, "PROG", path, sizeof path, why, why_max) != 0)
+        return no(why, why_max, "the :PROG file was not found (not measured)");
+    if (mon_file_host_load(path, 8u * 1024u * 1024u, &p, &n) != 0 || n < 512u) {
+        free(p);
+        return no(why, why_max, "the :PROG file is shorter than its header (not measured)");
+    }
+    const unsigned f1 = word_at(p, n, 4), l1 = word_at(p, n, 6), f2 = word_at(p, n, 8), l2 = word_at(p, n, 10);
+    /* Bank 2 only when Last >= First and word 6 is 0 (nd100x load_prog.c, from SINTRAN's loader). */
+    const int two = l2 >= f2 && word_at(p, n, 12) == 0u;
+    const unsigned c1 = l1 >= f1 ? l1 - f1 + 1u : 0u;
+    const unsigned p1 = (c1 + PAGE - 1u) / PAGE;
+    const unsigned c2 = two ? l2 - f2 + 1u : 0u;
+    unsigned pages = p1;
+    if (f1 != 0u || c1 == 0u) {
+        free(p);
+        return no(why, why_max, "a :PROG whose Bank 1 does not start at 0 (not measured)");
+    }
+    if (two) {
+        if (p1 != 64u || f2 % PAGE != 0u) {
+            free(p);
+            return no(why, why_max, "a two-bank :PROG whose Bank 1 is not 64 pages or whose Bank 2 does not "
+                                    "start on a page (not measured)");
+        }
+        pages = 0100u + f2 / PAGE + (c2 + PAGE - 1u) / PAGE;
+    }
+    if (pages > MON_SEGMENT_PAGES_MAX || (size_t)512u + 2u * c1 > n) {
+        free(p);
+        return no(why, why_max, "the :PROG file is shorter than its banks (not measured)");
+    }
+    uint16_t* seg = calloc((size_t)pages * PAGE, sizeof *seg);  /* Bank 2's pages below its first: 0 */
+    if (!seg) {
+        free(p);
+        return no(why, why_max, "no memory for the segment's pages");
+    }
+    int r = bank_through_buffer(t, p, n, 512u, c1, seg, 0u, why, why_max);
+    /* Bank 2 from byte 0x20200 (nd100x load_prog.c, measured), onto segment page 100B + its first page */
+    if (r == 0 && two) r = bank_through_buffer(t, p, n, 0x20200u, c2, seg, 0100u + f2 / PAGE, why, why_max);
+    free(p);
+    if (r != 0) {
+        free(seg);
+        return -1;
+    }
+    *out = seg;
+    *out_pages = pages;
+    return 0;
+}
+
+static void pages_path(char* path, size_t size, unsigned number) {
+    snprintf(path, size, "%s/" MON_SEGMENTS_PAGES_DIR "/%o.SEG", mon_system()->sintran_root, number);
+}
+
+/* Writes the pages as big-endian words; 1 when written. */
+static int save_pages(unsigned number, const uint16_t* seg, unsigned pages) {
+    char dir[MON_ROOT_PATH_MAX + 32];
+    char path[MON_ROOT_PATH_MAX + 64];
+    snprintf(dir, sizeof dir, "%s/" MON_SEGMENTS_PAGES_DIR, mon_system()->sintran_root);
+    if (mon_ensure_directory(dir) != 0) return 0;
+    pages_path(path, sizeof path, number);
+    FILE* f = fopen(path, "wb");
+    if (!f) return 0;
+    int ok = 1;
+    for (size_t i = 0; i < (size_t)pages * PAGE && ok; i++) {
+        const uint8_t b[2] = {(uint8_t)(seg[i] >> 8), (uint8_t)seg[i]};
+        ok = fwrite(b, 1, 2, f) == 2;
+    }
+    return fclose(f) == 0 && ok;
+}
+
 int mon_segment_load(const char* name, const char* file, unsigned* number, char* why, size_t why_max) {
     MonSegmentTable* t = ready();
     unsigned n = t->first_free;
+    uint16_t* seg = NULL;
+    unsigned pages = 0;
     while (n < 0177777u && number_used(t, n)) n++;
+    if (t->segment_count >= MON_SEGMENTS_MAX) return no(why, why_max, "the segment table of ndmonlib is full");
+    if (build_pages(t, file, &seg, &pages, why, why_max) != 0) return -1;
+    const int written = save_pages(n, seg, pages);
+    free(seg);
+    if (!written) return no(why, why_max, "the segment's pages could not be written");
     if (add(t, name, n, file) != 0) return no(why, why_max, "the segment table of ndmonlib is full");
+    MonSegment* s = &t->segments[t->segment_count - 1u];
+    s->pages = pages;
+    s->logad = MON_SEGMENT_LOGAD_LOADED;
+    s->sgsta = MON_SEGMENT_SGSTA_LOADED;
     if (!save(t)) {
         t->segment_count--;
         return no(why, why_max, "SEGMENTS.JSON could not be written");
@@ -184,5 +317,37 @@ int mon_segment_dump_program(const char* subsystem, const char* name, const char
         return no(why, why_max, "SEGMENTS.JSON could not be written");
     }
     if (number) *number = n;
+    return 0;
+}
+
+const MonSegment* mon_segment_by_number(unsigned number) {
+    const MonSegmentTable* t = ready();
+    for (size_t i = 0; i < t->segment_count; i++)
+        if (t->segments[i].number == number) return &t->segments[i];
+    return NULL;
+}
+
+int mon_segment_pages(unsigned number, uint16_t** words, const MonSegment** seg, char* why, size_t why_max) {
+    char path[MON_ROOT_PATH_MAX + 64];
+    const MonSegment* s = mon_segment_by_number(number);
+    uint8_t* p = NULL;
+    size_t n = 0;
+    *words = NULL;
+    if (seg) *seg = s;
+    if (!s) return no(why, why_max, "no segment has that number in ndmonlib's table");
+    if (s->pages == 0u) return no(why, why_max, "ndmonlib keeps no pages for that segment");
+    pages_path(path, sizeof path, number);
+    if (mon_file_host_load(path, (size_t)s->pages * PAGE * 2u, &p, &n) != 0 || n != (size_t)s->pages * PAGE * 2u) {
+        free(p);
+        return no(why, why_max, "the segment's pages file could not be read");
+    }
+    uint16_t* w = malloc((size_t)s->pages * PAGE * sizeof *w);
+    if (!w) {
+        free(p);
+        return no(why, why_max, "no memory for the segment's pages");
+    }
+    for (size_t i = 0; i < (size_t)s->pages * PAGE; i++) w[i] = (uint16_t)((p[2u * i] << 8) | p[2u * i + 1u]);
+    free(p);
+    *words = w;
     return 0;
 }

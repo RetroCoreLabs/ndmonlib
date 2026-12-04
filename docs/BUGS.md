@@ -1291,8 +1291,16 @@ program's page-owner table entry and bitmap, moves the pages of a new reentrant 
 background segment, and stores SegmentNo in RSEGM. Back at P+1 with A T X as loaded.
 
 What ndmonlib does: SegmentNo 0, RSEGM 0, both areas inside pages 0..200B: RSEGM set to 0, P+1.
+A segment LOAD-REENTRANT-SEGMENT or DUMP-PROGRAM-REENTRANT made, RSEGM 0, its pages exactly the
+area pages: its own pages (SEGMENTS/<n>.SEG) mapped into page tables 1 and 2 at LOGPA 100B + k, the
+upper word SGSTA AND 073777B (060000B: read and run, no write; REPT), RSEGM set, P+1. The host gives
+the page tables (MonContext nd100_segment_in_memory, nd100_pit_write).
 These stop by name:
-- a SegmentNo other than 0: the shells load no reentrant segment, so there is no segment to map;
+- a segment page outside both areas, or an area page the segment has no page for: which entry
+  wins (background or reentrant) and what the page fault then does are not carved;
+- a host without ND-100 page tables (the ND-500 has no 323B);
+- the loader buffer before the first load after a start (mon_segments.h): a load whose page tail
+  needs it stops;
 - RSEGM not 0 at the call (an overlay to undo): never reached in the shells today;
 - an area whose first page plus count is above 200B: CCHLIMS compares the end with T, and where
   T comes from is not carved (0 + 101B was accepted on lane 2);

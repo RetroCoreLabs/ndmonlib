@@ -156,6 +156,20 @@ typedef struct MonContext {
         const char* host_path);
     void (*release_file_segment)(void* cpu, uint8_t domain, uint32_t segment);
 
+    /* ND-100 page tables, for 323B SegmentOverlay (a reentrant segment's pages are mapped into the
+     * program's page tables, not copied: SINTRAN III STRSEG, IP-P2-SEGADM.NPL 035352B, with the
+     * ND-110 instruction REPT).
+     * nd100_segment_in_memory: the segment's `pages` pages (1024 words each) in physical memory of
+     * the machine, once for a segment number (a second call for the same number gives the same
+     * pages, the words not written again, as SINTRAN keeps one copy of a reentrant segment's pages
+     * for every program); 0 and the first physical page in *first_page, or -1 with why.
+     * nd100_pit_write: page table `pit` (0-15), entry `page` (0-63) := protect (the upper word:
+     * WPM RPM FPM WIP PGU ring) and phys_page (the lower word).
+     * NULL on a host without ND-100 page tables: 323B with a segment stops by name. */
+    int (*nd100_segment_in_memory)(void* cpu, unsigned segment, const uint16_t* words, unsigned pages,
+                                   uint32_t* first_page, char* why, size_t why_max);
+    void (*nd100_pit_write)(void* cpu, unsigned pit, unsigned page, uint16_t protect, uint32_t phys_page);
+
     /* Control flow signals (set by handler or dispatcher) */
     int halt_requested;         /* Request CPU halt (MON 0B LEAVE) */
     int break_requested;        /* Request debugger break */

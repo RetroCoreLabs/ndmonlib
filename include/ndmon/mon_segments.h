@@ -15,8 +15,26 @@
  *   - the names were there after a new start of SINTRAN (they live in the segment file), and 322B
  *     matched them exactly: 'ds1d' and 'S3CP ' found nothing (probes MONSG2, MONSG3).
  * The table lives in MonSystem and is kept in SEGMENTS.JSON in the SINTRAN root, so it is there
- * after a new start as on the real system. What a segment holds (the pages of the program) is not
- * kept yet: a program that attaches or jumps to a named segment stops by name in that call.
+ * after a new start as on the real system.
+ *
+ * What a segment holds: its pages, as the segment file on the real disc holds them, in
+ * SEGMENTS/<number in octal>.SEG in the SINTRAN root (big-endian words, whole pages of 1024 words).
+ * Measured on lane 2 (the three commands above as SYSTEM, then ndtool --export-segment; nd-lang
+ * docs/measurements/reentrant-segments-2026-12-04.md section 4):
+ *   - Bank 1 of the :PROG (file words from byte 512 on) from segment page 0; a two-bank :PROG
+ *     (DUMP-PROGRAM-REENTRANT of NOTIS-DS-NO-D04) has its Bank 2 from segment page 100B, Bank 2's
+ *     virtual 0 there (page 100B all 0, Bank 2 starting at virtual 2000B on page 101B);
+ *   - the words after a bank's last word up to the end of its page are what the loader's buffer
+ *     held there: the bank is moved through a buffer of 140000B words (48 pages), each piece from
+ *     buffer word 0, and whole pages are written. DS1D (56333 words): its last 1011 words of page
+ *     are its own words 140000B earlier; DS2D (42678 words, loaded next): its 330 are DS1D's words
+ *     at the same addresses; DSD Bank 1 (65217): 140000B earlier; DSD Bank 2 (virtual 2000B on, 78
+ *     words): Bank 1's words at buffer address (virtual - 2000B). The buffer's place in the RT
+ *     LOADER is not carved; the rule is read from these four cases. What the buffer holds before
+ *     the first load after a start is not known: a load that needs such a word stops by name;
+ *   - the segment table entry: LOGAD 000100B (page table 1, page 0) and SGSTA 160000B for all three
+ *     (ndtool --segments -v).
+ * MON 323B SegmentOverlay maps these pages into the program's page tables (mon_323B).
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 Ronny Hansen
@@ -25,6 +43,7 @@
 #define NDMON_MON_SEGMENTS_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -44,10 +63,25 @@ extern "C" {
  * none: 132B, as on the lane-2 pack (see above and BUGS.md M64). */
 #define MON_SEGMENT_FIRST_FREE_DEFAULT 0132
 
+/* The folder in the SINTRAN root that holds the segments' pages. */
+#define MON_SEGMENTS_PAGES_DIR "SEGMENTS"
+#define MON_SEGMENT_PAGE_WORDS 1024u
+/* The most pages a segment of LOAD-REENTRANT-SEGMENT / DUMP-PROGRAM-REENTRANT has: two banks of
+ * 64 pages (page table 1 and page table 2). */
+#define MON_SEGMENT_PAGES_MAX 128u
+/* The loader's buffer (measured, see above): 140000B words, 48 pages. */
+#define MON_SEGMENT_LOAD_BUFFER_WORDS 0140000u
+/* The segment table words of a segment the two commands made (lane 2, all three segments). */
+#define MON_SEGMENT_LOGAD_LOADED 0100u
+#define MON_SEGMENT_SGSTA_LOADED 0160000u
+
 typedef struct MonSegment {
     char name[MON_SEGMENT_NAME_MAX + 1];
     unsigned number;
     char file[MON_SEGMENT_FILE_MAX];   /* the :PROG file it was loaded from, as typed */
+    unsigned pages;                    /* pages in SEGMENTS/<number>.SEG; 0: none kept */
+    unsigned logad;                    /* segment table LOGAD: page table << 6 | first page */
+    unsigned sgsta;                    /* segment table SGSTA: the protect bits of its pages */
 } MonSegment;
 
 typedef struct MonReentrant {
@@ -64,6 +98,9 @@ typedef struct MonSegmentTable {
     size_t segment_count;
     MonReentrant reentrant[MON_REENTRANT_MAX];
     size_t reentrant_count;
+    /* The loader's buffer and which of its words are known (set by a load since the start). */
+    uint16_t load_buffer[MON_SEGMENT_LOAD_BUFFER_WORDS];
+    uint8_t load_known[MON_SEGMENT_LOAD_BUFFER_WORDS / 8u];
 } MonSegmentTable;
 
 /* The number of the segment called `name` (`len` characters, not ended by NUL), matched exactly;
@@ -87,6 +124,13 @@ const MonReentrant* mon_reentrant_at(size_t index);
 int mon_segment_load(const char* name, const char* file, unsigned* number, char* why, size_t why_max);
 int mon_segment_dump_program(const char* subsystem, const char* name, const char* file, unsigned* number,
                              char* why, size_t why_max);
+
+/* The segment with that number; NULL when the table has none. */
+const MonSegment* mon_segment_by_number(unsigned number);
+
+/* The pages of segment `number` (seg->pages * 1024 words, in memory the caller frees). 0, or -1
+ * with why set (no such segment, no pages kept, the file not read). */
+int mon_segment_pages(unsigned number, uint16_t** words, const MonSegment** seg, char* why, size_t why_max);
 
 #ifdef __cplusplus
 }

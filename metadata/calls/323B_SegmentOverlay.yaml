@@ -123,6 +123,15 @@ emulation:
   observed_calls:
     - caller: 'PLANC-100-A-I01:PROG and PLANC-100-B-I01:PROG (ND/c3/1325.img), lane 2 and nd100x shell mode'
       note: 'MON 323 at 000303B with A 3: the list points at the words 0, 0, 100B, 104B, 23B and 1 (SegmentNo 0, area 1 pages 0..77B, area 2 pages 104B..126B, ClearFlag 1). On lane 2 it comes back at P+1 with A D T X as they were, then the program gives 34B, 33B, 27B and 323B again, over and over, and prints nothing (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 22).'
+    - caller: 'NOTIS-DS-NO-D04:PROG (floppy 210691D04-NO-01D), sintranx after LOAD-REENTRANT-SEGMENT DS1D and DS2D and DUMP-PROGRAM-REENTRANT DSD as SYSTEM'
+      note: '323B at 000303B with the list at A 3: words 20B-24B = 132B, 0, 70B, 100B, 0 (DS1D over pages 0..67B, area 2 at page 100B with 0 pages), after 322B gave DS1D = 132B. The instruction after the MON is the same in DSD and DS1D, so the program goes on in DS1D code (sintranx src/docs/plan-reentrant-segments.md step 3).'
+  mechanism:
+    - what: 'SPLRE takes the background segment pages inside the two areas off that segment (2REMP) and stores SegmentNo in RSEGM; it copies no page. The call page numbers are logical page numbers less 100B: SPLRE compares each background page LOGPA with first+100B..last+100B. LOGPA = page table << 6 | page; the page table entry is at 174000B + 2*LOGPA.'
+      evidence: 'NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL SPLRE 071066B (071276B, 071337B, 071376B, 071512B); IP-P2-SEGADM.NPL STPAGE 035505B'
+    - what: 'The reentrant segment pages are entered by STRSEG with the ND-110 instruction REPT: for every page in the segment page list the entry at (LOGPA | 176000B) << 1 gets the core-map protect word AND 073777B (write permit and page used cleared) and the physical page. REPT does not look at the areas. The protect word of a segment page is its SGSTA (LDASG SGSTA, STATX PROTE).'
+      evidence: 'IP-P2-SEGADM.NPL STRSEG 035352B and 036466B; REPT 140507B (L07 symbol KSTRP), RASK listing REPK2 10644-10704 as nd100x src/cpu/cpu_instr.c nd110_enter_page_table has it'
+    - what: 'A segment made by LOAD-REENTRANT-SEGMENT or DUMP-PROGRAM-REENTRANT has LOGAD 000100B (page table 1, page 0) and SGSTA 160000B, so the program sees its pages with 060000B: read and run, no write. Area 2 at page 100B is page table 2 page 0 (where a two-bank DSD has its Bank 2).'
+      evidence: 'lane 2, ndtool --segments -v after the three commands (DS1D, DS2D, DSD); nd-lang docs/measurements/reentrant-segments-2026-12-04.md section 4'
 calling:
   nd100:
     measured:
@@ -148,3 +157,8 @@ changes:
     old: (none)
     new: 'ND-100 calling form (list in A: six input words; back at P+1). SegmentNo 0 with both areas inside pages 0..200B: the RSEGM word of the own RT description set to 0. A first page above 200B: stops by name with the measured ERROR 15. Other cases stop by name (ndmonlib BUGS.md).'
     why: 'PLANC-100-A-I01 and -B-I01 stop at 323B in nd100x shell mode. What SINTRAN III does: SPLRE 071066B, NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL; measured with probe MONSO on lane 2.'
+  - date: '2026-12-04'
+    field: emulation
+    old: 'a SegmentNo other than 0 stopped by name (the shells load no reentrant segment)'
+    new: 'SegmentNo of a segment the commands made, RSEGM 0, its pages exactly the area pages: its own pages mapped into page tables 1 and 2 (LOGPA 100B + k, upper word SGSTA AND 073777B), RSEGM set, P+1. Other cases still stop by name (ndmonlib BUGS.md M45). emulation.mechanism added.'
+    why: 'NOTIS-DS-NO-D04 stops at 323B on DS1D (sintranx BUGS S50). Mechanism read in SPLRE, STRSEG and REPT; segment words measured on lane 2.'

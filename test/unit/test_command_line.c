@@ -16,6 +16,7 @@
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_segments.h"
+#include "ndmon/mon_calling_gen.h"
 #include "ndmon/mon_session.h"
 #include "ndmon/mon_terminal_input.h"
 #include "ndmon/mon_xat.h"
@@ -991,6 +992,137 @@ static void mode_program(void)
                             "@CC R1 END\r" NL NL NL);
 }
 
+
+/* A :PROG file shaped like the NOTIS-DS files of the lane-2 measurement: header words 2-5 the
+ * banks, Bank 1 from byte 512, Bank 2 from byte 0x20200; word i of a bank is i XOR tag. */
+static unsigned prog_word(unsigned i, unsigned tag) { return (i ^ tag) & 0xFFFFu; }
+static void prog_file(const char *host, unsigned last1, unsigned first2, unsigned last2, unsigned tag1,
+                      unsigned tag2)
+{
+    char path[256];
+    (void)snprintf(path, sizeof path, "%s/%s", s_root, host);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) exit(2);
+    unsigned hdr[256] = {0};
+    hdr[3] = last1; hdr[4] = first2; hdr[5] = last2;
+    for (int i = 0; i < 256; i++) { fputc((int)(hdr[i] >> 8), f); fputc((int)(hdr[i] & 0xFF), f); }
+    for (unsigned i = 0; i < 0x10000u; i++) {   /* Bank 1, then the rest of the first 64K words */
+        unsigned w = i <= last1 ? prog_word(i, tag1) : 0u;
+        fputc((int)(w >> 8), f); fputc((int)(w & 0xFF), f);
+    }
+    if (last2 >= first2) {
+        for (unsigned i = first2; i <= last2; i++) {
+            unsigned w = prog_word(i, tag2);
+            fputc((int)(w >> 8), f); fputc((int)(w & 0xFF), f);
+        }
+    }
+    (void)fclose(f);
+}
+
+/* The pages ndmonlib keeps, against the lane-2 rule (mon_segments.h): the bank's words, then up to
+ * the page end the loader's buffer. */
+static void segment_pages(void)
+{
+    uint16_t *w = NULL;
+    const MonSegment *s = NULL;
+    char why[200];
+    int ok;
+    check(mon_segment_pages(0132, &w, &s, why, sizeof why) == 0 && s->pages == 56 && s->logad == 0100
+              && s->sgsta == 0160000, "DS1D: 56 pages, LOGAD 100B, SGSTA 160000B (lane 2)");
+    ok = w != NULL;
+    for (unsigned k = 0; ok && k < 56u * 1024u; k++)
+        ok = w[k] == (k <= 0156013u ? prog_word(k, 0x1111) : prog_word(k - 0140000u, 0x1111));
+    check(ok, "DS1D: Bank 1, then each word after the end = the word 140000B earlier");
+    uint16_t *d1 = w;
+    w = NULL;
+    check(mon_segment_pages(0133, &w, &s, why, sizeof why) == 0 && s->pages == 42, "DS2D: 42 pages");
+    ok = w != NULL && d1 != NULL;
+    for (unsigned k = 0; ok && k < 42u * 1024u; k++)
+        ok = w[k] == (k <= 0123265u ? prog_word(k, 0x2222) : d1[k]);
+    check(ok, "DS2D: after the end, the DS1D words at the same addresses (the buffer of the load before)");
+    free(w); free(d1);
+    w = NULL;
+    check(mon_segment_pages(0134, &w, &s, why, sizeof why) == 0 && s->pages == 110, "DSD: 110 pages (lane 2)");
+    ok = w != NULL;
+    for (unsigned k = 0; ok && k < 64u * 1024u; k++)
+        ok = w[k] == (k <= 0177300u ? prog_word(k, 0x3333) : prog_word(k - 0140000u, 0x3333));
+    for (unsigned v = 0; ok && v < 46u * 1024u; v++) {
+        unsigned want = v < 02000u ? 0u : v <= 0133661u ? prog_word(v, 0x4444) : prog_word(v - 02000u, 0x3333);
+        ok = w[0100u * 1024u + v] == want;
+    }
+    check(ok, "DSD: Bank 1 on pages 0-77B, page 100B 0, Bank 2 from 101B, its tail Bank 1 words at buffer v-2000B");
+    free(w);
+}
+
+
+/* 323B with a reentrant segment: fake ND-100 page tables (mon_323B_SegmentOverlay.c has the
+ * sources: SPLRE, STRSEG, REPT). */
+static uint32_t s_pit[16][64];
+static unsigned s_placed_segment, s_placed_pages, s_place_calls;
+static int fake_in_memory(void *cpu, unsigned segment, const uint16_t *words, unsigned pages, uint32_t *first,
+                          char *why, size_t why_max)
+{
+    (void)cpu; (void)why; (void)why_max;
+    s_place_calls++;
+    s_placed_segment = segment;
+    s_placed_pages = pages;
+    *first = 0200u;   /* physical page 200B on */
+    return words != NULL ? 0 : -1;
+}
+static void fake_pit_write(void *cpu, unsigned pit, unsigned page, uint16_t protect, uint32_t phys)
+{
+    (void)cpu;
+    s_pit[pit & 15u][page & 63u] = ((uint32_t)protect << 16) | (phys & 0xFFFFu);
+}
+
+static MonResult overlay_call(int hooks, unsigned seg, unsigned f1, unsigned n1, unsigned f2, unsigned n2)
+{
+    MonContext ctx;
+    memset(&ctx, 0, sizeof ctx);
+    if (hooks) {
+        ctx.nd100_segment_in_memory = fake_in_memory;
+        ctx.nd100_pit_write = fake_pit_write;
+    }
+    MonArgs_323B a;
+    memset(&a, 0, sizeof a);
+    a.SegmentNo = seg; a.Page1A1 = f1; a.NoPageA1 = n1; a.Page1A2 = f2; a.NoPageA2 = n2;
+    MonResult r = mon_work_323B_SegmentOverlay(&ctx, &a);
+    return ctx.halt_requested ? MON_ERROR : r;
+}
+
+static void segment_overlay(void)
+{
+    MonRtDescription *rt = mon_session_rt(mon_session());
+    rt->w[MON_RT_RSEGM] = 0;
+    memset(s_pit, 0, sizeof s_pit);
+    /* NOTIS-DS-NO-D04 (sintranx run): 323B 132B, area 1 pages 0-67B, area 2 at 100B with 0 pages */
+    check(overlay_call(0, 0132, 0, 070, 0100, 0) == MON_ERROR, "323B with a segment on a host without page tables stops");
+    check(overlay_call(1, 0132, 0, 067, 0100, 0) == MON_ERROR && s_place_calls == 0,
+          "323B: a DS1D page outside both areas stops by name (not carved)");
+    check(overlay_call(1, 0132, 0, 071, 0100, 0) == MON_ERROR && s_place_calls == 0,
+          "323B: an area page DS1D has no page for stops by name (not carved)");
+    check(overlay_call(1, 0132, 0, 070, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0132,
+          "323B 132B over pages 0-67B: done, RSEGM 132B (SPLRE 071512B)");
+    check(s_place_calls == 1 && s_placed_segment == 0132 && s_placed_pages == 56, "DS1D's 56 pages put in memory once");
+    int ok = 1;
+    for (unsigned k = 0; k < 64u; k++)
+        ok = ok && s_pit[1][k] == (k < 56u ? ((uint32_t)060000u << 16) | (0200u + k) : 0u);
+    check(ok, "page table 1, pages 0-67B: protect 060000B (SGSTA 160000B AND 073777B, REPT), physical 200B+k");
+    ok = 1;
+    for (unsigned k = 0; k < 64u; k++) ok = ok && s_pit[2][k] == 0u && s_pit[0][k] == 0u;
+    check(ok, "no other page table entry written");
+    check(overlay_call(1, 0134, 0, 070, 0100, 0) == MON_ERROR, "323B with RSEGM not 0 still stops (M45)");
+    rt->w[MON_RT_RSEGM] = 0;
+    memset(s_pit, 0, sizeof s_pit);
+    /* DSD (two banks): pages 0-77B page table 1, segment page 100B on page table 2 page 0 */
+    check(overlay_call(1, 0134, 0, 0100, 0100, 056) == MON_SUCCESS, "323B 134B over both banks: done");
+    check(s_pit[1][077] == (((uint32_t)060000u << 16) | (0200u + 077u))
+              && s_pit[2][0] == (((uint32_t)060000u << 16) | (0200u + 0100u))
+              && s_pit[2][055] == (((uint32_t)060000u << 16) | (0200u + 0155u)) && s_pit[2][056] == 0u,
+          "DSD: segment page k at LOGPA 100B+k: page table 1 for k < 100B, page table 2 from 100B");
+    rt->w[MON_RT_RSEGM] = 0;
+}
+
 /* Named reentrant segments, as SINTRAN III VSX/500 L did them on lane 2 (nd-lang
  * docs/measurements/reentrant-segments-2026-12-04.md): as SYSTEM, LOAD-REENTRANT-SEGMENT
  * (SYSTEM)DS-SEG1-D04 DS1D and DS2D, then DUMP-PROGRAM-REENTRANT NOTIS-DS
@@ -1003,9 +1135,9 @@ static void segments(void)
     /* the command class (BUGS.md M61): a SYSTEM command for another user */
     told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 DS1D", NULL, NULL, NL "PROTECTED COMMAND" NL NL);
     check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
-    file("SYSTEM/DS-SEG1-D04.PROG");
-    file("SYSTEM/DS-SEG2-D04.PROG");
-    file("SYSTEM/NOTIS-DS-NO-D04.PROG");
+    prog_file("SYSTEM/DS-SEG1-D04.PROG", 0156013, 0177777, 0, 0x1111, 0);
+    prog_file("SYSTEM/DS-SEG2-D04.PROG", 0123265, 0177777, 0, 0x2222, 0);
+    prog_file("SYSTEM/NOTIS-DS-NO-D04.PROG", 0177300, 02000, 0133661, 0x3333, 0x4444);
     check(mon_segment_number("DS1D", 4) == -1, "no DS1D before the command");
     told("LIST-REENTRANT", NULL, NULL, "           START RESTART SEGMENT   NAME" NL);
     told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 DS1D", NULL, NULL, "");
@@ -1014,6 +1146,7 @@ static void segments(void)
     check(mon_segment_number("DS1D", 4) == 0132, "DS1D is segment 132B");
     check(mon_segment_number("DS2D", 4) == 0133, "DS2D is segment 133B");
     check(mon_segment_number("DSD", 3) == 0134, "DSD is segment 134B");
+    segment_pages();
     check(mon_segment_number("ds1d", 4) == -1, "'ds1d' in small letters: no segment (MONSG3 case 4)");
     check(mon_segment_number("DS1D ", 5) == -1, "a blank after the name: no segment (MONSG2 case 4)");
     told("LIST-REENTRANT", NULL, NULL,
@@ -1026,6 +1159,11 @@ static void segments(void)
     stops("LOAD-REENTRANT-SEGMENT (SYSTEM)NO-SUCH-PROG XX1", NULL);   /* no such file: not measured */
     stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04", NULL);        /* no segment name: not measured */
     stops("DUMP-PROGRAM-REENTRANT NOTIS-DS2 (SYSTEM)NOTIS-DS-NO-D04", NULL);   /* no segment name: not measured */
+    segment_pages();   /* the pages are there after a new start (SEGMENTS/<n>.SEG) */
+    segment_overlay();
+    /* a first load after a start that needs buffer words no load has set: not known, stops */
+    stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG2-D04 DS2X", NULL);
+    check(mon_segment_number("DS2X", 4) == -1, "the stopped load made no segment");
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }
 
