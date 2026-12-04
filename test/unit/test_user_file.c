@@ -7,6 +7,7 @@
  * and the caller then stops the monitor call by name.
  */
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,8 +42,21 @@ static int lookup(const char* user, unsigned* d, unsigned* u) {
     return mon_config_get_user_index(user, d, u);
 }
 
+/* The whole user file as text, to see that a read leaves it as it was */
+static void read_users(char* out, size_t n) {
+    FILE* f = fopen(g_path, "r");
+    size_t got = 0;
+    if (f) {
+        got = fread(out, 1, n - 1, f);
+        fclose(f);
+    }
+    out[got] = '\0';
+}
+
 int main(void) {
     unsigned d, u;
+    int64_t reserved, used;
+    char before[2048], after[2048];
 
     snprintf(g_root, sizeof g_root, "/tmp/ndmon-user-file-XXXXXX");
     if (!mkdtemp(g_root)) {
@@ -82,6 +96,54 @@ int main(void) {
     check(lookup("HALF", &d, &u) == 0, "user index 1.5: no answer");
     check(lookup("NOUSR", &d, &u) == 0, "no user index: no answer");
     check(lookup("", &d, &u) == 0 && lookup(NULL, &d, &u) == 0, "no user name: no answer");
+
+    /* Page counts (mon_config_get_user_pages): read only, both keys or "not known" */
+    write_users("{ \"users\": [\n"
+                "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0,\n"
+                "    \"ndfs.pages_reserved\": 6000, \"ndfs.pages_used\": 125 },\n"
+                "  { \"name\": \"ZERO\", \"directory_index\": 0, \"user_index\": 1,\n"
+                "    \"ndfs.pages_reserved\": 0, \"ndfs.pages_used\": 0 },\n"
+                "  { \"name\": \"NOUSED\", \"directory_index\": 0, \"user_index\": 2,\n"
+                "    \"ndfs.pages_reserved\": 40 },\n"
+                "  { \"name\": \"NORES\", \"directory_index\": 0, \"user_index\": 3,\n"
+                "    \"ndfs.pages_used\": 4 },\n"
+                "  { \"name\": \"BADUSED\", \"directory_index\": 0, \"user_index\": 4,\n"
+                "    \"ndfs.pages_reserved\": 40, \"ndfs.pages_used\": 2.5 },\n"
+                "  { \"name\": \"NEGUSED\", \"directory_index\": 0, \"user_index\": 5,\n"
+                "    \"ndfs.pages_reserved\": 40, \"ndfs.pages_used\": -1 }\n"
+                "] }\n");
+    read_users(before, sizeof before);
+    reserved = used = -7;
+    check(mon_config_get_user_pages("system", &reserved, &used) == MON_USER_PAGES_KNOWN &&
+              reserved == 6000 && used == 125,
+          "pages: SYSTEM 6000 reserved, 125 used, name without regard to case");
+    check(mon_config_get_user_pages("ZERO", &reserved, &used) == MON_USER_PAGES_KNOWN && reserved == 0 &&
+              used == 0,
+          "pages: 0 and 0 are known values");
+    reserved = used = -7;
+    check(mon_config_get_user_pages("NOUSED", &reserved, &used) == MON_USER_PAGES_NOT_KNOWN &&
+              reserved == -7 && used == -7,
+          "pages: no ndfs.pages_used: not known, nothing written to the caller");
+    check(mon_config_get_user_pages("NORES", &reserved, &used) == MON_USER_PAGES_NOT_KNOWN && used == -7,
+          "pages: no ndfs.pages_reserved: not known");
+    check(mon_config_get_user_pages("BADUSED", &reserved, &used) == MON_USER_PAGES_NOT_KNOWN,
+          "pages: used 2.5: not known");
+    check(mon_config_get_user_pages("NEGUSED", &reserved, &used) == MON_USER_PAGES_NOT_KNOWN,
+          "pages: used -1: not known");
+    check(mon_config_get_user_pages("NOBODY", &reserved, &used) == MON_USER_PAGES_NOT_KNOWN,
+          "pages: unknown user: not known");
+    check(mon_config_get_user_pages(NULL, &reserved, &used) == MON_USER_PAGES_NOT_KNOWN &&
+              mon_config_get_user_pages("SYSTEM", NULL, &used) == MON_USER_PAGES_NOT_KNOWN &&
+              mon_config_get_user_pages("SYSTEM", &reserved, NULL) == MON_USER_PAGES_NOT_KNOWN,
+          "pages: no name or no place for an answer: not known");
+    read_users(after, sizeof after);
+    check(strcmp(before, after) == 0, "pages: USERS.JSON is not written by a read");
+    write_users("{ \"users\": [ { \"name\": ");
+    check(mon_config_get_user_pages("SYSTEM", &reserved, &used) == MON_USER_PAGES_NOT_KNOWN,
+          "pages: bad JSON: not known");
+    remove(g_path);
+    check(mon_config_get_user_pages("SYSTEM", &reserved, &used) == MON_USER_PAGES_NOT_KNOWN,
+          "pages: no USERS.JSON: not known");
 
     /* Not valid JSON */
     write_users("{ \"users\": [ { \"name\": \"SYSTEM\", \"directory_index\": 0, ");

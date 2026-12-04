@@ -63,6 +63,11 @@ takes that off `ndfs.pages_used` again. A user without both keys, or with a bad 
 create with a page count by name; a create with 0 pages (an indexed file) does not read them.
 Measured on lane 2 and read from the carved code: ndmonlib `docs/BUGS.md` M23.
 
+A tool that only shows the two counts reads them with `mon_config_get_user_pages(user, &reserved,
+&used)`: it never writes the file, and a user without both keys, or with a bad value, gives
+`MON_USER_PAGES_NOT_KNOWN` and nothing in the two counts - the tool shows them as not known, never
+as 0. `mon_config_change_pages_used` writes the file and is for the file calls only.
+
 ## Passwords
 
 | Key | Where | What |

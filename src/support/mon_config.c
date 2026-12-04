@@ -530,6 +530,25 @@ int mon_config_get_pages_reserved(const char* user, int64_t* pages) {
     return ok;
 }
 
+int mon_config_get_user_pages(const char* user, int64_t* reserved, int64_t* used) {
+    cJSON* root;
+    const cJSON* entry;
+    int64_t r, u;
+    int result = MON_USER_PAGES_NOT_KNOWN;
+    if (!user || !user[0] || !reserved || !used) return MON_USER_PAGES_NOT_KNOWN;
+    root = load_user_file();
+    entry = find_user(root, user);
+    /* Only read: the tree is thrown away, the file is never saved here. */
+    if (entry && json_pages(cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_PAGES_RESERVED_KEY), &r) &&
+        json_pages(cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_PAGES_USED_KEY), &u)) {
+        *reserved = r;
+        *used = u;
+        result = MON_USER_PAGES_KNOWN;
+    }
+    cJSON_Delete(root);
+    return result;
+}
+
 int mon_config_move_user_space(const char* user, int64_t pages, char* why, size_t why_max) {
     cJSON* root = load_user_file();
     cJSON* entry = find_user(root, user);

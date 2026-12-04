@@ -153,6 +153,20 @@ int mon_config_set_unreserved_pages(int64_t pages);
 int mon_config_get_pages_reserved(const char* user, int64_t* pages);
 
 /**
+ * A user's pages reserved and pages used, read from USERS.JSON without writing it (the keys
+ * "ndfs.pages_reserved" and "ndfs.pages_used", user entry bytes 28-31 and 32-35; see
+ * mon_config_change_pages_used for their form). For a tool that only shows them.
+ *
+ * Returns MON_USER_PAGES_KNOWN (1) with both counts; MON_USER_PAGES_NOT_KNOWN (0) when
+ * USERS.JSON, the user or either key is not there, or a value is not a whole number from 0 to
+ * 2147483647. Then nothing is written to `reserved` or `used`, and the caller shows the counts as
+ * not known, never as 0.
+ */
+#define MON_USER_PAGES_KNOWN     1
+#define MON_USER_PAGES_NOT_KNOWN 0
+int mon_config_get_user_pages(const char* user, int64_t* reserved, int64_t* used);
+
+/**
  * GIVE-USER-SPACE (pages > 0 or 0) and TAKE-USER-SPACE (pages < 0): the user's reserved pages
  * grow by `pages` and the directory's unreserved pages shrink by the same, in one write. The caller
  * has checked the rules (two pages left, not more than reserved minus used). 0 when written; -1
