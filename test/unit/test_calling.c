@@ -496,6 +496,48 @@ static void test_200B(void)
     c.t = 012;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 2,
           "ND-100 200B a second XFOPN: A 2");
+    /* XFWRI, XFMST, XFREA, XFRHD, XFRES as nd-lang probe MONXD measured on lane 2: 90 bytes at 0,
+     * 3 at -1, 2 at 93 (rounded up to 94, byte 93 0): 96 bytes. */
+    mon_xmsg_session_end(mon_session());   /* MONXD ran as a fresh program */
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    {
+        static const char txt[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef";
+        for (unsigned w = 0; w < 48u; w++)
+            nd100_mem[0335 + w] = (uint16_t)(((uint8_t)txt[2 * w] << 8) | (uint8_t)txt[2 * w + 1]);
+    }
+    nd100_init(&c);
+    c.t = 02; c.a = 02000; c.d = 00; c.x = 00;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161610, "ND-100 200B XFGET 2000B after a disconnect: 161610B (MONXD A)");
+    nd100_init(&c);
+    c.t = 07; c.a = 0335; c.d = 0132; c.x = 00;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0335 && c.d == 0132 && c.x == 0, "ND-100 200B XFWRI 132B bytes at 0: T 1, D 132B, A X kept (MONXD B)");
+    nd100_init(&c);
+    c.t = 07; c.a = 0335; c.d = 03; c.x = 0177777;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == 3 && c.x == 0177777, "ND-100 200B XFWRI 3 bytes at -1 (MONXD C)");
+    nd100_init(&c);
+    c.t = 07; c.a = 0335; c.d = 02; c.x = 0135;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == 2 && c.x == 0135, "ND-100 200B XFWRI 2 bytes at 135B (MONXD D)");
+    nd100_init(&c);
+    c.t = 011; c.a = 0161610; c.d = 00; c.x = 00;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0 && c.d == 0 && c.x == 0140, "ND-100 200B XFMST: T 1, A 0, D 0, X 140B (MONXD E)");
+    nd100_init(&c);
+    c.t = 06; c.a = 0421; c.d = 0144; c.x = 00;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0421 && c.d == 0140 && c.x == 0 && nd100_mem[0421] == 040502 && nd100_mem[0422] == 041504 && nd100_mem[0421 + 055] == 040502 && nd100_mem[0421 + 056] == 041400 && nd100_mem[0421 + 057] == 040502, "ND-100 200B XFREA 144B at 0: D 140B, words 0 1 55B 56B 57B as MONXD F read them");
+    nd100_init(&c);
+    c.t = 04; c.a = 0161610; c.d = 00; c.x = 00;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 040502 && c.d == 041504 && c.x == 042506, "ND-100 200B XFRHD: bytes 0-5 in A D X (MONXD G)");
+    nd100_init(&c);
+    c.t = 010007; c.a = 0335; c.d = 02; c.x = 0177777;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == 2, "ND-100 200B XFWRI XFRES 2 at -1 (MONXD H)");
+    nd100_init(&c);
+    c.t = 011; c.a = 0161610; c.d = 00; c.x = 00;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.x == 010, "ND-100 200B XFMST after it: X 10B, written where XFRHD left the displacement (MONXD I)");
+    nd100_init(&c);
+    c.t = 03; c.a = 0161610; c.d = 00; c.x = 00;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFREL 161621B (MONXD J)");
+    nd100_init(&c);
+    c.t = 07; c.a = 0335; c.d = 02; c.x = 00;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765 && c.a == 0335 && c.d == 2, "ND-100 200B XFWRI with no current message: T 177765B, XENDM, A D kept (MONXD K)");
     nd100_init(&c);
     c.t = 013; c.a = 1;
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason

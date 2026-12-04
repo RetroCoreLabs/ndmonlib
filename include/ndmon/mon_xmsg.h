@@ -124,13 +124,17 @@ int mon_xmsg_get(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint16_t *msg);
 /* XFREL of message msg (1-based, as XFGET gave it): back to the pool. 1, MON_XE_IBP for 0 or a
  * message not in use, MON_XMSG_NOT_BUILT for another task's message (not measured). */
 int mon_xmsg_release_msg(MonXmsg *k, MonXmsgTask task, uint16_t msg);
+/* XFMST of message msg: its length, and whether it came by a send (received 1) or is a buffer of
+ * the task's own XFGET (0). 1 or an XE error. */
+int mon_xmsg_status(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint32_t *length, int *received);
 /* XFREL: the current message back to the pool. 1 or an XE error. */
 int mon_xmsg_release(MonXmsg *k, MonXmsgTask task);
 /* XFWHD: the first six bytes of the current message; length and displacement become 6. */
 int mon_xmsg_write_header(MonXmsg *k, MonXmsgTask task, const uint8_t bytes[6]);
-/* XFRHD: the first six bytes of the task's message msg. */
+/* XFRHD: the first six bytes of the task's message msg; its displacement becomes 6 (MONXD). */
 int mon_xmsg_read_header(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint8_t bytes[6]);
-/* XFWRI: n bytes at displacement disp (-1: at the end; odd: rounded up, the byte skipped is 0);
+/* XFWRI: n bytes at displacement disp (-1: at the current displacement, MONXD; odd: rounded up,
+ * the byte skipped is 0);
  * options MON_XF_OPT_RES. *written the bytes written (cut at the buffer's size). 1 or an XE error. */
 int mon_xmsg_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t *src, uint32_t n,
                    int32_t disp, uint32_t *written);

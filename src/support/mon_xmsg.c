@@ -303,6 +303,17 @@ int mon_xmsg_release_msg(MonXmsg *k, MonXmsgTask task, uint16_t msg)
     return 1;
 }
 
+int mon_xmsg_status(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint32_t *length, int *received)
+{
+    if (!k) return MON_XE_NRU;
+    if (msg == 0u || msg > MON_XMSG_MESSAGES || !k->messages[msg - 1u].in_use) return MON_XE_IBP;
+    const XmsgMessage *x = &k->messages[msg - 1u];
+    if (x->owner != task) return MON_XE_BNY;
+    *length = x->length;
+    *received = (x->type != 0);
+    return 1;
+}
+
 int mon_xmsg_release(MonXmsg *k, MonXmsgTask task)
 {
     if (!k) return MON_XE_NRU;
@@ -334,6 +345,7 @@ int mon_xmsg_read_header(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint8_t byt
     if (!x->in_use) return MON_XE_IBP;
     if (x->owner != task) return MON_XE_BNY;
     memcpy(bytes, x->data, 6u);
+    k->messages[msg - 1u].disp = 6u;   /* MONXD: the next XFWRI with -1 wrote at byte 6 */
     return 1;
 }
 
@@ -344,7 +356,9 @@ int mon_xmsg_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t
     XmsgMessage *x = current_of(k, task, NULL);
     if (!x) return MON_XE_NDM;
     if (options & MON_XF_OPT_RES) x->length = 0u;
-    uint32_t at = (disp < 0) ? x->length : (uint32_t)disp;
+    /* -1: at the current displacement (nd-lang probe MONXD: after XFRHD, an XFWRI with -1 wrote
+     * at byte 6, not at the end of the 96 bytes) */
+    uint32_t at = (disp < 0) ? x->disp : (uint32_t)disp;
     if (at & 1u) {   /* odd: rounded up, the byte passed over is filled */
         if (at < x->size) x->data[at] = 0u;
         at++;

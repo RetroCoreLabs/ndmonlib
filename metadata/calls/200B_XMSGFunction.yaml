@@ -66,6 +66,7 @@ calling:
     params:
       - {name: Function, loc: reg, regs: [T], kind: int16, source: {doc: manual, note: 'COSMOS Programmer Guide ND-60.164.3 appendix A section 2: T = the function (XF*), option bits in its high byte'}}
       - {name: InA, loc: reg, regs: [A], kind: int16, source: {doc: manual, note: 'appendix A: parameters in A, D, X, by function'}}
+      - {name: UserArea, loc: reg_addr, regs: [A], kind: area, source: {doc: manual, note: 'appendix A 3.2: A = UADD, the user buffer of XFWRI and XFREA (a word address: MONXD wrote and read its own buffers so)'}}
       - {name: InD, loc: reg, regs: [D], kind: int16, source: {doc: manual, note: 'appendix A'}}
       - {name: InX, loc: reg, regs: [X], kind: int16, source: {doc: manual, note: 'appendix A'}}
     result:
@@ -81,6 +82,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONXA.MAC cases A, B, N, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L with XMSG running on nd100x, 2026-12-04); nd-lang docs/measurements/xmsg-first-functions-2026-12-04.md'
       - what: 'XFOPN twice: T 1, A 7 then 10B (D X 0); XFP2M of port 7: T 1, A 144B, D 001666B; XFP2M with A 0: T 177752B (XEIPN); XFCLS of port 10B: T 1, A kept; again: T 177752B; XFGET 144B bytes: T 1, A 161610B; XFSND to the magic of port 7 from port 7: T 1, A 1, D 001666B, X 7; XFRCV on port 7: T 1, A 021666B, D 161610B, X 0; XFREL with A 0 after it: T 177772B (XEIBP); XFDCT: T 1, A 0'
         evidence: 'nd-lang tools/image/nd100-probes/MONXA.MAC cases C to M, same run'
+      - what: 'XFWRI 132B bytes at 0, 3 at -1, 2 at 135B: T 1, A X kept, D the bytes written; the message then 140B (96) bytes, byte 135B 0 (the odd displacement rounded up); XFMST of an XFGET message: T 1, A 0, D 0, X the length; XFREA 144B at 0: T 1, D 140B, the bytes as written; XFRHD: T 1, A D X bytes 0-5; then XFWRI with XFRES (10007B) 2 bytes at -1: XFMST X 10B (written at 6: -1 is the current displacement, XFRHD set it to 6); XFWRI after XFREL: T 177765B (XENDM), A D kept'
+        evidence: 'nd-lang tools/image/nd100-probes/MONXD.MAC, run with tools/image/lane2-nd100.sh (lane 2, 2026-12-04)'
     handler_check:
       ndmonlib: src/handlers/mon_200B_XMSGFunction.c
 emulation:

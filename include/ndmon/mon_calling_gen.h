@@ -2865,6 +2865,7 @@ static inline MonResult mon_nd500_162B(MonContext *ctx)
 typedef struct MonArgs_200B {
     uint32_t Function;
     uint32_t InA;
+    MonArea  UserArea;
     uint32_t InD;
     uint32_t InX;
     uint32_t RegT;
@@ -2878,6 +2879,7 @@ static inline int mon_fetch_nd100_200B(MonNd100 *c, MonArgs_200B *a)
 {
     a->Function = c->t;
     a->InA = c->a;
+    a->UserArea.ctx = NULL; a->UserArea.c = c; a->UserArea.addr = c->a;   /* UserArea: the area at the word address in A */
     a->InD = c->d;
     a->InX = c->x;
     return 0;

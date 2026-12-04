@@ -23,8 +23,19 @@
  *   D, E, and MONXA L).
  *   XFOPN (T 10): T 1, A the port number, D and X as loaded (MONXC A). Which port: the free one
  *   closed last, at the start the lowest (MONXC; the kernel core's free stack). On lane 2 a fresh
- *   program got 7 first: the ports below belong to lane 2's own XMSG programs, which sintranx
- *   does not run, so here the first is 1.
+ *   program got 7 first: ports 1 to 6 were taken there (which programs hold them is not listed;
+ *   on D100 LIST-NAMES showed XMSG's own servers on ports 3, 4, 8, 9, NDInsight
+ *   SINTRAN/XMSG/DOC/XMSG-COMMAND-REFERENCE.md). sintranx runs no such server, so its first is 1.
+ *   XFWRI (T 7, A the user buffer, D bytes, X displacement, -1 the current one): T 1, A and X as
+ *   loaded, D the bytes written, into the current message (the last XFGET's); an odd
+ *   displacement is rounded up and the byte passed over is 0; with XFRES (bit 12) the length is
+ *   0 first (MONXD B, C, D, F, H, I). With no current message: T 177765B (XENDM), A and D as
+ *   loaded (MONXD K).
+ *   XFREA (T 6, A the user buffer, D bytes, X displacement): T 1, A and X as loaded, D the bytes
+ *   read (MONXD F).
+ *   XFRHD (T 4, A the message id): T 1, A D X bytes 0-5; the displacement becomes 6 (MONXD G, I).
+ *   XFMST (T 9, A the message id) of a buffer of the program's own XFGET: T 1, A 0, D 0, X its
+ *   length (MONXD E, I); of a received message: not measured, stopped by name.
  * Stopped by name: the call before the host has started XMSG (what SINTRAN III answers then is
  * not measured), XFDUM with an option bit, and every other function (the kernel core,
  * mon_xmsg.h, is not joined to the registers yet: the port numbers, MESAD and RPORT a program
@@ -91,12 +102,77 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    if (options == 0u && (fn == 2u || fn == 3u || fn == 10u)) {
+    if ((options == 0u && (fn == 2u || fn == 3u || fn == 4u || fn == 6u || fn == 9u || fn == 10u))
+        || (fn == 7u && (options & ~(uint32_t)MON_XF_OPT_RES) == 0u)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
             return stop(ctx, "the session has no background program, so no XMSG task (not measured)");
-        if (fn == 10u) {  /* XFOPN */
+        uint16_t msg = 0;
+        if (fn == 4u || fn == 9u) {   /* XFRHD, XFMST: A the message id */
+            const uint32_t off = (uint32_t)a->InA - XMSG_LANE2_FIRST_MESAD;
+            if (a->InA < XMSG_LANE2_FIRST_MESAD || off % XMSG_MESAD_STEP != 0u) {
+                snprintf(text, sizeof text, "%s of %06oB, not a message id: the answer is not measured",
+                         xf_names[fn], (unsigned)a->InA);
+                return stop(ctx, text);
+            }
+            msg = (uint16_t)(off / XMSG_MESAD_STEP + 1u);
+        }
+        if (fn == 7u || fn == 6u) {   /* XFWRI, XFREA */
+            uint8_t buf[MON_XMSG_MAX_MSG + 2u];
+            const uint32_t n = a->InD;
+            uint32_t done = 0;
+            const int32_t disp = (int16_t)a->InX;
+            int st;
+            if (n > MON_XMSG_MAX_MSG) {
+                snprintf(text, sizeof text, "%s of %u bytes, more than a message holds: not measured",
+                         xf_names[fn], (unsigned)n);
+                return stop(ctx, text);
+            }
+            if (fn == 7u) {
+                mon_area_get(&a->UserArea, buf, n);
+                st = mon_xmsg_write(k, task, options, buf, n, disp, &done);
+            } else {
+                /* whole words go back into the program: an odd count keeps the program's last byte */
+                mon_area_get(&a->UserArea, buf, (n + 1u) & ~1u);
+                st = mon_xmsg_read(k, task, buf, n, disp, &done);
+                if (st == 1) mon_area_put(&a->UserArea, buf, (done + 1u) & ~1u);
+            }
+            if (st == 1) {
+                a->RegT = 1u;
+                a->RegD = (uint16_t)done;
+            } else if (st == MON_XE_NDM && fn == 7u) {
+                a->RegT = (uint16_t)st;   /* MONXD K: XENDM, A and D as loaded */
+            } else {
+                snprintf(text, sizeof text, "%s gave XMSG error %d, whose answer is not measured", xf_names[fn], st);
+                return stop(ctx, text);
+            }
+        } else if (fn == 4u) {   /* XFRHD */
+            uint8_t b[6];
+            const int st = mon_xmsg_read_header(k, task, msg, b);
+            if (st != 1) {
+                snprintf(text, sizeof text, "XFRHD of %06oB gave XMSG error %d, whose answer is not measured",
+                         (unsigned)a->InA, st);
+                return stop(ctx, text);
+            }
+            a->RegT = 1u;
+            a->RegA = (uint16_t)((b[0] << 8) | b[1]);
+            a->RegD = (uint16_t)((b[2] << 8) | b[3]);
+            a->RegX = (uint16_t)((b[4] << 8) | b[5]);
+        } else if (fn == 9u) {   /* XFMST */
+            uint32_t length = 0;
+            int received = 0;
+            const int st = mon_xmsg_status(k, task, msg, &length, &received);
+            if (st != 1 || received) {
+                snprintf(text, sizeof text, "XFMST of %06oB (%s): the answer is not measured", (unsigned)a->InA,
+                         st != 1 ? "not a message of this program" : "a received message");
+                return stop(ctx, text);
+            }
+            a->RegT = 1u;
+            a->RegA = 0u;
+            a->RegD = 0u;
+            a->RegX = (uint16_t)length;
+        } else if (fn == 10u) {  /* XFOPN */
             uint16_t port = 0;
             const int st = mon_xmsg_open(k, task, &port);
             if (st != 1) {
@@ -106,7 +182,6 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             a->RegT = 1u;
             a->RegA = port;
         } else if (fn == 2u) {   /* XFGET */
-            uint16_t msg = 0;
             const int st = mon_xmsg_get(k, task, a->InA, &msg);
             if (st == 1) {
                 a->RegT = 1u;
