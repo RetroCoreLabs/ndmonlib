@@ -379,6 +379,36 @@ static void test_program_snx(void) {
               MON_COMMAND_START_PROGRAM && ends_with(path, "/LANE2/GAME.SNX"), "with its type");
 }
 
+/* Capitals (sintranx BUGS S35), lane 2 2026-12-04 as LANE2 (sintranx
+ * src/docs/measurements-command-class-and-case.md section 2): file names in parameters and in
+ * answers are taken in capitals, a word that is no command is quoted whole in capitals with its
+ * type and directory, a missing file in a refusal likewise. The echo is the shell's, not here. */
+static void test_capitals(void) {
+    char path[512], why[300];
+    printf("== capitals in names (S35) ==\n");
+    check(program("xyzzy", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"XYZZY\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "xyzzy quoted as XYZZY");
+    check(program("Zork", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"ZORK\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "Zork quoted as ZORK");
+    check(program("abc:prog", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"ABC:PROG\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "abc:prog as ABC:PROG");
+    check(program("(lane2)abc", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"(LANE2)ABC\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0,
+          "(lane2)abc as (LANE2)ABC");
+    check(program("myprog", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/MYPROG.PROG"), "myprog finds MYPROG:PROG");
+    expect_text(mon_command_list_files, "abcdef:data,terminal", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\n", "abcdef:data,terminal");
+    expect_text(mon_command_create_file, "new1x:symb,0", MON_COMMAND_DONE, "", "cr-fi new1x:symb,0");
+    check(exists("LANE2", "NEW1X.SYMB"), "NEW1X:SYMB made");
+    expect_text(mon_command_create_file, "MixEd:Symb,0", MON_COMMAND_DONE, "", "MixEd:Symb,0");
+    check(exists("LANE2", "MIXED.SYMB"), "MIXED:SYMB made");
+    expect_text(mon_command_copy_file, "lowc:symb,abcdef:data", MON_COMMAND_DONE,
+                "\r\n\"LOWC:SYMB\"\r\nNO SUCH FILE NAME\r\n", "copy-file lowc:symb: LOWC:SYMB quoted");
+    expect_text(mon_command_delete_file, "mixed:symb", MON_COMMAND_DONE, "", "del-fi mixed:symb");
+    check(!exists("LANE2", "MIXED.SYMB"), "MIXED:SYMB gone");
+}
+
 static void test_prompt_ambiguous(void) {
     printf("== AMBIGUOUS COMMAND at the prompt ==\n");
     out_len = 0;
@@ -396,6 +426,7 @@ int main(void) {
     test_program_names();
     test_program_snx();
     test_prompt_ambiguous();
+    test_capitals();
     teardown();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);
     return failures ? 1 : 0;

@@ -6,6 +6,34 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M61 - The command class (PROTECTED COMMAND) and capitals at the @ prompt (fixed 2026-12-04; open parts below)
+
+sintranx BUGS S37 and S35; measured on lane 2 (SINTRAN III VSX/500 L on nd100x), sintranx
+`src/docs/measurements-command-class-and-case.md`.
+
+**Class.** `mon_command_begin` refuses a command above the user's class after the lookup and before any
+question: CR LF, PROTECTED COMMAND (342B), CR LF, an empty line. The command's class is column 2 of
+`metadata/sintran_commands.txt` (RT = 1, SYSTEM = 2; the 31 RT and 38 SYSTEM marks agree one for one with
+3COMT word 3 in NDInsight `re/command-processor/cmdtable-L07.generated.md`). The user's class is decided by
+the user NAME (SYSTEM 2, RT 1, others 0), so no USERS.JSON key. How that was settled (2026-12-04, behaviour
+only): the user entries of SYSTEM, RT, UTILITY and a new LANE2 differ in no field but name, index, dates,
+quotas, default access and the enter count (byte 1: 1 for SYSTEM and RT); bytes 38-39 are 0 in all, 42-46
+hold the user index. On pack copies with renamed entries: RT in slot 11B passed RT XYZ (ILLEGAL PARAMETER),
+the slot-5 entry renamed RTX was refused; SYSTEM in slot 11B passed LIST-SERVERS (OUTPUT FILE:) and RT XYZ,
+the slot-0 entry renamed SYSX was refused both. The manual says the same (ND-60.128.5,
+SET-COMMAND-PROTECTION). CREATE-USER: SYSTEM with a bare RETURN to USER NAME: now prints nothing (was a stop
+by name). Tests `command_line` (11 checks failed first).
+
+**Capitals.** File names in the parameters and answers of CREATE-FILE, DELETE-FILE, LIST-FILES and COPY-FILE,
+and the program word (`mon_command_program`, also its quoted refusal), are taken with a-z as A-Z. Test
+`command_files` (11 checks failed first).
+
+Open:
+- A quoted name in lower case (`"abc:symb"`) is left as typed: not measured.
+- A free text parameter (not a name): not measured; nothing else is changed.
+- The class check for a command given through 70B by a program: not measured, not done there.
+- SET-COMMAND-PROTECTION (a changed class) is not carried out; the classes are the pack's as HELP printed them.
+
 ## M58 - XMSG: the first seed of the magic numbers' random part is not measured (open)
 
 The XMSG kernel L03 takes the 7-bit random part of each magic number from an LCG (`ZRAND` 131152B, carved,

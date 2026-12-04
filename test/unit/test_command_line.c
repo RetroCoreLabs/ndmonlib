@@ -357,7 +357,41 @@ static void users(void)
     told("CREATE-USER Z_7", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
     told("CREATE-USER A2345678901234567890", NULL, NULL, NL "TOO LONG PARAMETER" NL);
     told("CREATE-USER PACK-ONE:ZZ3", NULL, NULL, "");
-    stops("CREATE-USER", "");
+    told("CREATE-USER", "", NULL, "USER NAME: " NL); /* SYSTEM, bare RETURN: back at @ (fourth.corpus) */
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+}
+
+/* The command class (sintranx BUGS S37), lane 2 2026-12-04 (sintranx
+ * src/docs/measurements-command-class-and-case.md section 1): a command marked RT (3COMT word 3
+ * class 1) is refused to an ordinary user, one marked SYSTEM (class 2) to every user but SYSTEM;
+ * the refusal comes after the lookup and before any question or parameter check, framed as
+ * AMBIGUOUS COMMAND. CREATE-USER is not refused by class: it asks USER NAME: first. */
+static void command_class(void)
+{
+    static const char protected_text[] = NL "PROTECTED COMMAND" NL NL;
+    told("RT XYZ", NULL, NULL, protected_text);
+    told("rt xyz", NULL, NULL, protected_text);
+    told("LIST-RT-PROGRAMS", NULL, NULL, protected_text);
+    told("LIST-RT-ACCOUNT", NULL, NULL, protected_text);
+    told("LIST-INITIAL-COMMANDS", NULL, NULL, protected_text);
+    told("GET-ERROR-DEVICE", NULL, NULL, protected_text);
+    told("LIST-SERVERS", NULL, NULL, protected_text);
+    check(type("LIST-RT-DESCRIPTION XYZ", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "a class-0 command passes");
+    told("CREATE-USER", "", NULL, "USER NAME: " NL NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
+    {
+        char why[200];
+        check(mon_config_create_user("RT", why, sizeof why) == 0, "user RT made");
+    }
+    check(mon_session_set_user(NULL, "RT") == MON_PASSWORD_OK, "RT");
+    check(type("RT XYZ", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "RT passes class 1");
+    check(type("LIST-RT-PROGRAMS", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "RT passes LIST-RT-PROGRAMS");
+    told("LIST-INITIAL-COMMANDS", NULL, NULL, protected_text);
+    told("LIST-SERVERS", NULL, NULL, protected_text);
+    told("CREATE-USER", "", NULL, "USER NAME: " NL NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    check(type("RT XYZ", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "SYSTEM passes class 1");
+    check(type("LIST-SERVERS", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "SYSTEM passes class 2");
+    told("CREATE-USER", "", NULL, "USER NAME: " NL);
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
 }
 
@@ -974,6 +1008,7 @@ int main(void)
     mode_per_session();
     mode_program();
     sessions();
+    command_class();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

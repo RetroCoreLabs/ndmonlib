@@ -53,7 +53,32 @@ static int is_upper_or_digit(char c) {
     return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
 }
 
+/* The parameter text with a-z turned into A-Z outside double quotes, in out (sintranx BUGS
+ * S35; lane 2 2026-12-04, sintranx src/docs/measurements-command-class-and-case.md section 2:
+ * file names typed in a parameter or as an answer were taken in capitals - cr-fi new1:symb,0
+ * made NEW1:SYMB, copy-file lowc:symb,... quoted "LOWC:SYMB"). Text inside quotes is left as
+ * typed: a quoted name in lower case was not measured. NULL when the text does not fit. */
+static const char* names_in_capitals(const char* in, char* out, size_t max) {
+    size_t i = 0;
+    int quoted = 0;
+    const char* p = in ? in : "";
+    for (; *p; p++) {
+        char c = *p;
+        if (c == '"') quoted = !quoted;
+        if (!quoted && c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+        if (i + 1 >= max) return NULL;
+        out[i++] = c;
+    }
+    out[i] = '\0';
+    return out;
+}
+
+#define CAPS_MAX 256u /* longest parameter text taken in capitals; longer is not measured */
+
 int mon_command_create_file(const char* params, char* why, size_t why_max) {
+    char caps[CAPS_MAX];
+    params = names_in_capitals(params, caps, sizeof caps);
+    if (!params) return not_measured(why, why_max, "a parameter text this long");
     char name[64], type[8], pages[16], path[1024], mwhy[1200];
     size_t n = 0, t = 0, k = 0;
     const char* p = params ? params : "";
@@ -127,6 +152,9 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
  * error return. The work is the file layer's delete routine, the same 54B DeleteFile uses
  * (mon_file_delete); this only reads the parameter and prints SINTRAN's text. */
 int mon_command_delete_file(const char* params, char* why, size_t why_max) {
+    char caps[CAPS_MAX];
+    params = names_in_capitals(params, caps, sizeof caps);
+    if (!params) return not_measured(why, why_max, "a parameter text this long");
     char name[80];
     const char* p = params ? params : "";
     size_t n = 0;
@@ -1020,6 +1048,9 @@ int mon_command_list_files(const char* params, char* why, size_t why_max) {
 }
 
 int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* why, size_t why_max) {
+    char caps[CAPS_MAX];
+    params = names_in_capitals(params, caps, sizeof caps);
+    if (!params) return not_measured(why, why_max, "a parameter text this long");
     char f[4][96];
     char user[64], name[64], type[16], given_user[64];
     const char* p;
@@ -1126,6 +1157,9 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
 }
 
 int mon_command_copy_file(const char* params, char* why, size_t why_max) {
+    char caps[CAPS_MAX];
+    params = names_in_capitals(params, caps, sizeof caps);
+    if (!params) return not_measured(why, why_max, "a parameter text this long");
     char f[4][96];
     char dest[96];
     int n = split_fields(params, f, 4);
@@ -1182,8 +1216,13 @@ int mon_command_program(const char* line, char* path, size_t path_max, const cha
     n = (size_t)(p - start);
     if (n == 0) return not_measured(why, why_max, "an empty program name");
     if (n >= sizeof name) return not_measured(why, why_max, "a program name this long");
+    /* the word in capitals: SINTRAN quoted xyzzy as "XYZZY" and (lane2)abc as "(LANE2)ABC"
+     * (sintranx BUGS S35, measurements-command-class-and-case.md section 2) */
     memcpy(name, start, n);
     name[n] = '\0';
+    for (size_t k = 0; k < n; k++) {
+        if (name[k] >= 'a' && name[k] <= 'z') name[k] = (char)(name[k] - 'a' + 'A');
+    }
     if (args) *args = p;
     r = mon_file_find_program(name, path, path_max, why, why_max);
     if (r == 0) return MON_COMMAND_START_PROGRAM;
@@ -1207,6 +1246,34 @@ void mon_command_prompt_ambiguous(void) {
     /* L and LI at the prompt: CR LF, AMBIGUOUS COMMAND, CR LF, an empty line, then @ (r2, r3).
      * From an ND-100 program's 70B the empty line after was not there (say()). */
     mon_command_put_text("\r\nAMBIGUOUS COMMAND\r\n\r\n");
+}
+
+int mon_command_class(const char* command) {
+    const char* const* list;
+    const size_t n = mon_command_names(0, &list);
+    if (!command) return 0;
+    for (size_t i = 0; i < n; i++) {
+        if (strcmp(list[i], command) == 0) {
+            const char mark = mon_command_mark(i);
+            return mark == 'S' ? 2 : mark == 'R' ? 1 : 0;
+        }
+    }
+    return 0;
+}
+
+int mon_command_user_class(const char* user) {
+    /* By name (see the header): the slot test on lane 2 told name and slot apart */
+    if (!user) return 0;
+    if (strcmp(user, "SYSTEM") == 0) return 2;
+    if (strcmp(user, "RT") == 0) return 1;
+    return 0;
+}
+
+void mon_command_prompt_protected(void) {
+    char text[MON_ERROR_TEXT_MAX];
+    mon_command_put_text("\r\n");
+    mon_command_put_text(mon_error_text(MON_ERR_PROTECTED_COMMAND, text, sizeof text));
+    mon_command_put_text("\r\n\r\n");
 }
 
 /* ---- The session and the password commands (nd-lang docs/measurements/log-in-out-2026-12-02.md

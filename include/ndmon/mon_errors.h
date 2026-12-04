@@ -50,6 +50,9 @@
 /* --- Users and access (ND-860228.2 EN, the error table of Appendix A) ----- */
 #define MON_ERR_NOT_AUTHORIZED        21    /* 025B You are not authorized to do this (44B,
                                              * nd-lang probe MONUS; CLEAR-PASSWORD) */
+#define MON_ERR_PROTECTED_COMMAND    226    /* 342B Protected command: a command above the
+                                             * user's class at the @ prompt (sintranx BUGS S37,
+                                             * lane 2 third..sixth.corpus) */
 #define MON_ERR_WRONG_PASSWORD        48    /* 060B Wrong password (241B, MONUS;
                                              * CHANGE-PASSWORD) */
 #define MON_ERR_NO_SUCH_USER_MAIN     39    /* 047B No such user name in main directory;

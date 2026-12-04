@@ -197,6 +197,24 @@ int mon_command_program(const char* line, char* path, size_t path_max, const cha
  * an empty line (L and LI on lane 2). */
 void mon_command_prompt_ambiguous(void);
 
+/* The class of a command (3COMT word 3; column 2 of metadata/sintran_commands.txt as HELP,,,
+ * printed it): 0 for every user, 1 marked RT, 2 marked SYSTEM. A name not in the list: 0. */
+int mon_command_class(const char* command);
+
+/* The class a user may give (sintranx BUGS S37). Measured on lane 2, 2026-12-04, by behaviour
+ * (sintranx src/docs/measurements-command-class-and-case.md section 1 and the slot test in
+ * ndmonlib docs/BUGS.md M61): the user's NAME decides, not its slot or a byte of its user entry -
+ * on pack copies with renamed user entries, a user named RT in slot 11B passed RT XYZ while the
+ * slot-5 user renamed RTX was refused, and a user named SYSTEM in slot 11B passed LIST-SERVERS
+ * while the slot-0 user renamed SYSX was refused LIST-SERVERS and RT XYZ. SYSTEM 2, RT 1, every
+ * other user 0. The manual says the same (ND-60.128.5, SET-COMMAND-PROTECTION: "RT permits the
+ * command for user RT and user SYSTEM"). */
+int mon_command_user_class(const char* user);
+
+/* A command above the user's class at the @ prompt: CR LF, PROTECTED COMMAND (error 342B), CR LF,
+ * an empty line - the framing of AMBIGUOUS COMMAND (lane 2, third..sixth.corpus). */
+void mon_command_prompt_protected(void);
+
 /* The command a 70B line names, looked up in the ND-500 list as mon_command_run does (the
  * name is the first word, up to a space or a comma). Returns 0, MON_COMMAND_NO_SUCH or
  * MON_COMMAND_AMBIGUOUS; on 0 *command is the full name, otherwise NULL. */

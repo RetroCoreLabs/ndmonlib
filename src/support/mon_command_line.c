@@ -606,7 +606,9 @@ static int run_create_user(const Fields* f, const char* text, char* why, size_t 
     if (r == USER_OTHER_DIRECTORY)
         return no(why, why_max, "CREATE-USER with another directory than PACK-ONE");
     if (r) return refuse((uint32_t)r);
-    if (name[0] == '\0') return no(why, why_max, "CREATE-USER with an empty user name");
+    /* SYSTEM, USER NAME: answered with a bare RETURN: nothing printed, back at @ (lane 2
+     * 2026-12-04, sintranx fourth.corpus) */
+    if (name[0] == '\0') return MON_COMMAND_DONE;
     if (strlen(name) > 16u) return refuse(MON_ERR_TOO_LONG_PARAMETER);
     r = mon_config_create_user(name, why, why_max);
     if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
@@ -998,6 +1000,13 @@ int mon_command_begin(const char* line, const char* const* own, size_t own_count
         return r == 0 ? MON_COMMAND_HOST : r;
     }
     step->command = command;
+    /* The class check: after the lookup, before any question or parameter check, also for a
+     * command ndmonlib does not carry out (RT XYZ was refused for LANE2 and UTILITY, got as far
+     * as ILLEGAL PARAMETER for RT and SYSTEM; sintranx BUGS S37) */
+    if (mon_command_class(command) > mon_command_user_class(mon_session()->user)) {
+        mon_command_prompt_protected();
+        return MON_COMMAND_DONE;
+    }
     const Row* row = row_of(command);
     if (!row || !(row->doors & MON_DOOR_PROMPT)) return MON_COMMAND_NO_ROW;
 
