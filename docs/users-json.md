@@ -95,17 +95,24 @@ SINTRAN III gives each file the slot of its object entry in the user's object fi
 `docs/measurements/moncall-217b-2026-11-30.md`). The host file tree has no object file, so
 ndmonlib hands the numbers out itself:
 
-- The first time a monitor call asks for a file of a user, the file gets the lowest number
-  from 0 that no other file of that user holds, and it is stored under the user:
+- A file gets its number when it is made (CREATE-FILE, 221B CreateFile, a quoted name opened
+  by 50B, a new COPY-FILE destination, `mon_file_create_private`): the lowest number from 0
+  that no other file of that user holds, a number a delete freed included. Lane 2 does the
+  same with its FILE numbers (sintranx `src/docs/measurements-command-class-and-case.md`
+  section 4: B, C, D made after A got 1, 2, 3; E made after C was deleted got 2; K made after
+  A was deleted got 0). A file the host put in the folder without a number gets one the first
+  time a monitor call or LIST-FILES asks for it, and before a new file is numbered; such files
+  are numbered in name order. The number is stored under the user:
 
   ```json
   { "name": "LANE2", "directory_index": 0, "user_index": 9,
     "object_indexes": { "G217-A:DATA": 0, "G217-B:DATA": 1 } }
   ```
 
-- After that the file keeps its number, also in the next run.
+- After that the file keeps its number, also in the next run, and no other file is
+  renumbered when one is deleted (lane 2 did not renumber). LIST-FILES lists in number order.
 - A file deleted through ndmonlib (54B DeleteFile, DELETE-FILE through 70B) is taken out,
-  so its number is free for the next new file. A file deleted on the host by hand keeps its
+  so its number is free for the next new file (measured on lane 2, above). A file deleted on the host by hand keeps its
   entry until it is taken out by hand.
 - The numbers do not match the slots a real disk would give. This is an emulator choice the
   owner accepted (2026-11-30); it is written in the 217B YAML `emulation:` block too.
@@ -143,5 +150,7 @@ SINTRAN III gives the slot of the user entry as the user index: under SINTRAN II
 slots of a pack with `ndtool -u`.
 
 Tests: `test/unit/test_user_file.c` (good file, missing file, bad JSON, unknown user, bad
-indexes), the 143B case and `test_guioi_217B` (object indexes: first sight, the same again,
-a new run, two users, a deleted file, a broken file) in `test/integration/test_mon_handlers.c`.
+indexes), the 143B case and `test_guioi_217B` (object indexes: a new file's number, the same again,
+a new run, two users, a deleted file, a broken file) in `test/integration/test_mon_handlers.c`;
+`test_file_numbers` and `test_file_numbers_seventh` in `test/unit/test_command_files.c` (the
+lane-2 numbering run and seventh.corpus).

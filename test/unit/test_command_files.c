@@ -109,13 +109,15 @@ static void setup(void) {
           " { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
           " { \"name\": \"UTILITY\", \"directory_index\": 0, \"user_index\": 2 },\n"
           " { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 },\n"
-          " { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 9 }\n"
+          " { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 9 },\n"
+          " { \"name\": \"NUMB\", \"directory_index\": 0, \"user_index\": 11 }\n"
           "] }\n", f);
     fclose(f);
     snprintf(path, sizeof path, "%s/SYSTEM", root); mkdir(path, 0700);
     snprintf(path, sizeof path, "%s/UTILITY", root); mkdir(path, 0700);
     snprintf(path, sizeof path, "%s/RONNY", root); mkdir(path, 0700);
     snprintf(path, sizeof path, "%s/LANE2", root); mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/NUMB", root); mkdir(path, 0700);
     mon_config_set_sintran_root(root);
     mon_config_set_current_user("LANE2");
     mon_init();
@@ -419,9 +421,102 @@ static void test_prompt_ambiguous(void) {
     check(strcmp(out, "\r\nAMBIGUOUS COMMAND\r\n\r\n") == 0, "CR LF, the text, CR LF, CR LF");
 }
 
+/* The FILE numbers LIST-FILES prints, measured on lane 2 (sintranx
+ * src/docs/measurements-command-class-and-case.md section 4, user LANE2 with one start file
+ * A:SYMB; here user NUMB): a new file gets the lowest free number of the user at its create (0
+ * too, and a number a delete just freed), a delete frees its number and renumbers nothing, the
+ * listing is in number order, E:SYMB and E:DATA are two files, and COPY-FILE to a name that is
+ * not there prints NO SUCH FILE NAME and makes nothing. */
+static void step(int (*fn)(const char*, char*, size_t), const char* params) {
+    char why[300];
+    int r = run(fn, params, why, sizeof why);
+    if (r != MON_COMMAND_DONE || out_len != 0) {
+        printf("     %s: got %d '%s' (%s)\n", params, r, out, why);
+        failures++;
+    }
+}
+
+static void test_file_numbers(void) {
+    printf("== FILE numbers ==\n");
+    mon_config_set_current_user("NUMB");
+    file("NUMB", "A.SYMB", "HELLO\r\n");
+    step(mon_command_create_file, "B:SYMB,0");
+    step(mon_command_create_file, "C:SYMB,0");
+    step(mon_command_create_file, "D:SYMB,0");
+    expect_text(mon_command_list_files, ",TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:NUMB)A:SYMB;1\r\nFILE 1 : (PACK-ONE:NUMB)B:SYMB;1\r\n"
+                "FILE 2 : (PACK-ONE:NUMB)C:SYMB;1\r\nFILE 3 : (PACK-ONE:NUMB)D:SYMB;1\r\n",
+                "B C D made: 0 A, 1 B, 2 C, 3 D");
+    step(mon_command_delete_file, "C:SYMB");
+    expect_text(mon_command_list_files, ",TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:NUMB)A:SYMB;1\r\nFILE 1 : (PACK-ONE:NUMB)B:SYMB;1\r\n"
+                "FILE 3 : (PACK-ONE:NUMB)D:SYMB;1\r\n",
+                "C deleted: 0 A, 1 B, 3 D (no renumbering)");
+    step(mon_command_create_file, "E:SYMB,0");
+    step(mon_command_delete_file, "B:SYMB");
+    step(mon_command_delete_file, "D:SYMB");
+    expect_text(mon_command_list_files, ",TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:NUMB)A:SYMB;1\r\nFILE 2 : (PACK-ONE:NUMB)E:SYMB;1\r\n",
+                "E took the freed 2; B and D deleted: 0 A, 2 E");
+    /* F made before anything lists it: it still gets 1, the lowest free, at its create. Made
+     * from a name that sorts after E, so a number handed out at the listing would differ. */
+    step(mon_command_create_file, "F:SYMB,0");
+    step(mon_command_create_file, "G:SYMB,0");
+    step(mon_command_delete_file, "G:SYMB");
+    step(mon_command_create_file, "H:SYMB,0");
+    expect_text(mon_command_copy_file, "I:SYMB,A:SYMB", MON_COMMAND_DONE,
+                "\r\n\"I:SYMB\"\r\nNO SUCH FILE NAME\r\n",
+                "COPY-FILE I:SYMB,A:SYMB: NO SUCH FILE NAME");
+    check(!exists("NUMB", "I.SYMB"), "COPY-FILE made no I:SYMB");
+    step(mon_command_create_file, "J:DATA,0");
+    step(mon_command_create_file, "E:DATA,0");
+    step(mon_command_delete_file, "A:SYMB");
+    step(mon_command_create_file, "K:SYMB,0");
+    expect_text(mon_command_list_files, ",TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:NUMB)K:SYMB;1\r\nFILE 1 : (PACK-ONE:NUMB)F:SYMB;1\r\n"
+                "FILE 2 : (PACK-ONE:NUMB)E:SYMB;1\r\nFILE 3 : (PACK-ONE:NUMB)H:SYMB;1\r\n"
+                "FILE 4 : (PACK-ONE:NUMB)J:DATA;1\r\nFILE 5 : (PACK-ONE:NUMB)E:DATA;1\r\n",
+                "the end of the lane-2 run: 0 K, 1 F, 2 E, 3 H, 4 J:DATA, 5 E:DATA");
+    mon_config_set_current_user("LANE2");
+}
+
+/* seventh.corpus (sintranx tests/bak-corpus) lines 10 and 18: NEW1 made, MixEd made, QANS made
+ * by the answers; listed with MIXED 2 and QANS 3 (A:SYMB 0, NEW1 1), and after QANS is deleted
+ * MIXED keeps 2. Here in a user of its own so the numbers start at 0. */
+static void test_file_numbers_seventh(void) {
+    printf("== FILE numbers, seventh.corpus ==\n");
+    char path[512];
+    snprintf(path, sizeof path, "%s/NUMB", root);
+    (void)nftw(path, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
+    mkdir(path, 0700);
+    mon_config_set_current_user("NUMB");
+    {
+        /* the numbers the first test left in USERS.JSON go with its files */
+        static const char* const gone[] = {"K:SYMB", "F:SYMB", "E:SYMB", "H:SYMB", "J:DATA",
+                                           "E:DATA"};
+        for (size_t i = 0; i < 6; i++) (void)mon_config_forget_object_index("NUMB", gone[i]);
+    }
+    file("NUMB", "A.SYMB", "HELLO\r\n");
+    step(mon_command_create_file, "NEW1:SYMB,0");
+    step(mon_command_create_file, "MIXED:SYMB,0");
+    step(mon_command_create_file, "QANS:SYMB,0");
+    expect_text(mon_command_list_files, ",TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:NUMB)A:SYMB;1\r\nFILE 1 : (PACK-ONE:NUMB)NEW1:SYMB;1\r\n"
+                "FILE 2 : (PACK-ONE:NUMB)MIXED:SYMB;1\r\nFILE 3 : (PACK-ONE:NUMB)QANS:SYMB;1\r\n",
+                "MIXED 2, QANS 3 as made");
+    step(mon_command_delete_file, "QANS:SYMB");
+    expect_text(mon_command_list_files, ",TERMINAL", MON_COMMAND_DONE,
+                "FILE 0 : (PACK-ONE:NUMB)A:SYMB;1\r\nFILE 1 : (PACK-ONE:NUMB)NEW1:SYMB;1\r\n"
+                "FILE 2 : (PACK-ONE:NUMB)MIXED:SYMB;1\r\n",
+                "QANS deleted: MIXED keeps 2");
+    mon_config_set_current_user("LANE2");
+}
+
 int main(void) {
     setup();
     test_list_files();
+    test_file_numbers();
+    test_file_numbers_seventh();
     test_copy_file();
     test_program_names();
     test_program_snx();

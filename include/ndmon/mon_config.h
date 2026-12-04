@@ -92,8 +92,10 @@ int mon_config_get_user_index(const char* user, unsigned* dir_index, unsigned* u
  * user's object file, which 217B GetAllFileIndexes gives (with the user's directory and
  * user index).
  *
- * The host tree has no object file, so the number is handed out the first time it is
- * asked for: the lowest number from 0 that no other file of the user holds, stored in
+ * The host tree has no object file, so the number is handed out when the file is made
+ * through ndmonlib (the file layer calls this right after the create; lane 2 numbers its
+ * files the same way, docs/users-json.md), or else the first time it is asked for: the
+ * lowest number from 0 that no other file of the user holds, stored in
  * USERS.JSON under the user as "object_indexes": { "NAME:TYPE": number }. Then the file
  * keeps its number across runs. The numbers do not match the slots of a real disk (an
  * emulator choice, docs/users-json.md). USERS.JSON is written in one step (a temporary
@@ -113,8 +115,8 @@ int mon_config_get_object_index(const char* user, const char* name_type,
 
 /**
  * Takes a deleted file's object index out of USERS.JSON, so the number is free for the
- * next new file of the user. That SINTRAN III reuses the slot of a deleted file is an
- * inference (a deleted file's object entry is free again); it was not measured.
+ * next new file of the user. SINTRAN III reuses a deleted file's FILE number and renumbers
+ * no other file (lane 2, sintranx src/docs/measurements-command-class-and-case.md section 4).
  * Returns 1 when there was nothing to take out or it was taken out; 0 when the file
  * could not be written.
  */

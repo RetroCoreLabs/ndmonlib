@@ -719,6 +719,7 @@ int mon_resolve_abbrev(const char* host_path, char* resolved, size_t resolved_si
  * ------------------------------------------------------------------ */
 
 static int host_name_type(const char* host_path, char* out, size_t size);
+static int object_index_at_create(const char* host_path, char* why, size_t why_max);
 
 /* Sets why and gives the "stop the program by name" answer of mon_file_delete and
  * mon_file_indexes (MON_FILE_DELETE_STOP == MON_FILE_INDEXES_STOP). */
@@ -880,7 +881,8 @@ int mon_file_create_private(const char* user, const char* name, const char* type
     }
     if (mon_rights_new_file(path, user, rwhy, sizeof rwhy) != 0 ||
         mon_rights_set(path, MON_RIGHTS_WORD(0, 0, 0x1F), rwhy, sizeof rwhy) != 0 ||
-        file_dates_new(path, rwhy, sizeof rwhy) != 0) {
+        file_dates_new(path, rwhy, sizeof rwhy) != 0 ||
+        object_index_at_create(path, rwhy, sizeof rwhy) != 0) {
         remove(path);
         (void)mon_xat_remove(path);
         snprintf(why, why_max, "%.180s", rwhy);
@@ -1107,6 +1109,82 @@ static int host_name_type(const char* host_path, char* out, size_t size) {
     }
     out[i] = '\0';
     return 1;
+}
+
+static int name_type_order(const void* a, const void* b) {
+    return strcmp((const char*)a, (const char*)b);
+}
+
+/* Every file in the user's folder dir that has no object index yet (put there by the host,
+ * not made through ndmonlib) gets one now, in name order, so the numbers do not hang on the
+ * order the host lists a folder in. skip (a NAME:TYPE, or NULL) is left out: the file being
+ * made, which gets its number after them. 0, or -1 when USERS.JSON could not be written. */
+static int number_unnumbered_files(const char* owner, const char* dir, const char* skip) {
+    typedef char NameType[100];
+    NameType* names;
+    size_t n = 0, cap = 64, i;
+    DIR* d = opendir(dir);
+    struct dirent* de;
+    int ok = 1;
+    if (!d) return 0;
+    names = malloc(sizeof *names * cap);
+    if (!names) { closedir(d); return -1; }
+    while ((de = readdir(d)) != NULL) {
+        if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name)) continue;
+        if (!strrchr(de->d_name, '.')) continue; /* a host file with no type is no SINTRAN file */
+        if (n == cap) {
+            NameType* more = realloc(names, sizeof *names * cap * 2u);
+            if (!more) { ok = 0; break; }
+            names = more;
+            cap *= 2u;
+        }
+        if (!host_name_type(de->d_name, names[n], sizeof names[n])) continue;
+        if (skip && strcmp(names[n], skip) == 0) continue;
+        n++;
+    }
+    closedir(d);
+    qsort(names, n, sizeof names[0], name_type_order);
+    for (i = 0; ok && i < n; i++) {
+        unsigned di, ui, oi;
+        if (!mon_config_get_object_index(owner, names[i], &di, &ui, &oi)) ok = 0;
+    }
+    free(names);
+    return ok ? 0 : -1;
+}
+
+/* A file just made gets its FILE number (object index) at once: the lowest free number of its
+ * user, 0 too and a number a delete freed (sintranx src/docs/measurements-command-class-and-
+ * case.md section 4, lane 2: B, C, D made after A were 1, 2, 3; E after C was deleted got 2; K
+ * after A was deleted got 0). Handing it out later, at the first listing, gave numbers in the
+ * order the host lists the folder (sintranx BUGS S41 item 5). Files the host put in the folder
+ * without a number get theirs first (number_unnumbered_files). A folder whose user is not in
+ * USERS.JSON has no numbers to give (mon_file_list stops on such a user's files by name): 0
+ * then, nothing written. 0, or -1 with why. */
+static int object_index_at_create(const char* host_path, char* why, size_t why_max) {
+    char owner[SINTRAN_MAX_USER + 1];
+    char name_type[100];
+    char dir[512];
+    const char* sep;
+    unsigned di, ui, oi;
+    size_t k;
+    if (mon_path_owner(host_path, owner, sizeof owner) == 0) return 0;
+    for (k = 0; owner[k]; k++) owner[k] = (char)toupper((unsigned char)owner[k]);
+    if (!mon_config_get_user_index(owner, NULL, NULL)) return 0;
+    if (!host_name_type(host_path, name_type, sizeof name_type)) return 0;
+    sep = host_last_separator(host_path);
+    if (!sep || (size_t)(sep - host_path) >= sizeof dir) {
+        snprintf(why, why_max, "CreateFile: the folder of %s does not fit", host_path);
+        return -1;
+    }
+    memcpy(dir, host_path, (size_t)(sep - host_path));
+    dir[sep - host_path] = '\0';
+    if (number_unnumbered_files(owner, dir, name_type) != 0 ||
+        !mon_config_get_object_index(owner, name_type, &di, &ui, &oi)) {
+        snprintf(why, why_max, "CreateFile: no FILE number for (%s)%s: " MON_CONFIG_USER_FILE
+                 " could not be read or written", owner, name_type);
+        return -1;
+    }
+    return 0;
 }
 
 int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
@@ -1647,10 +1725,12 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
              * SINTRAN III (nd-lang probe G50R case 18, read back with ndtool --stat). */
             char why[1200];
             if (mon_rights_new_file(host_path, mon_config_get_current_user(), why, sizeof why) != 0 ||
-                file_dates_new(host_path, why, sizeof why) != 0) {
+                file_dates_new(host_path, why, sizeof why) != 0 ||
+                object_index_at_create(host_path, why, sizeof why) != 0) {
                 mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
                 fclose(fp);
                 remove(host_path);
+                (void)mon_xat_remove(host_path);
                 return MON_OPEN_SIDE_FILE_BAD;
             }
         }
@@ -2030,6 +2110,11 @@ int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why
         file_dates_new(host_path, rwhy, sizeof rwhy) != 0) {
         remove(host_path);
         snprintf(why, why_max, "CreateFile: %s", rwhy);
+        return MON_FILE_CREATE_STOP;
+    }
+    if (object_index_at_create(host_path, why, why_max) != 0) {
+        remove(host_path);
+        (void)mon_xat_remove(host_path);
         return MON_FILE_CREATE_STOP;
     }
     return 0;
@@ -4010,6 +4095,14 @@ int mon_file_list(const char* user, const char* name, const char* type, MonFileL
     dir[sep - host] = '\0';
     d = opendir(dir);
     if (!d) return 0; /* a user with no folder has no files */
+    /* Files the host put there with no number get theirs in name order, not in the order the
+     * host lists the folder (object_index_at_create gives a made file its number at once). */
+    if (number_unnumbered_files(user, dir, NULL) != 0) {
+        closedir(d);
+        snprintf(text, sizeof text, "no object index for a file of %s: " MON_CONFIG_USER_FILE
+                 " could not be read or written", user);
+        return delete_stop(why, why_max, text);
+    }
     while ((de = readdir(d)) != NULL) {
         char hname[64], htype[32], name_type[100];
         const char* dot;

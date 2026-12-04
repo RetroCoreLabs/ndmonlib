@@ -35,7 +35,8 @@
  * The probe's six arguments reached the monitor as five, through the library (above).
  *
  * The object index: the host tree has no object file, so ndmonlib hands out the number
- * the first time a file is asked for and keeps it in USERS.JSON (mon_file_indexes,
+ * when the file is made (the lowest free one of the user, as lane 2 does), or the first
+ * time a file the host put there is asked for, and keeps it in USERS.JSON (mon_file_indexes,
  * mon_config_get_object_index). The numbers do not match a real disk (emulator choice,
  * owner 2026-11-30). The file is found through the file layer; this handler does no
  * host I/O.

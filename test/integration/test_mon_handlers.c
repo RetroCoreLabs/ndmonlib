@@ -4632,6 +4632,14 @@ static int users_json_has(const char* text) {
     buf[n] = '\0';
     return strstr(buf, text) != NULL;
 }
+/* USERS.JSON gives the user ndfs.pages_used n, as written by hand (": n") or by cJSON (":\tn",
+ * the form after ndmonlib writes the file, e.g. for a new file's object index). */
+static int users_json_pages_used(long n) {
+    char a[64], b[64];
+    snprintf(a, sizeof a, "\"ndfs.pages_used\": %ld", n);
+    snprintf(b, sizeof b, "\"ndfs.pages_used\":\t%ld", n);
+    return users_json_has(a) || users_json_has(b);
+}
 
 /* 217B GetAllFileIndexes: the error numbers SINTRAN III gave (nd-lang probe G217, lane 2),
  * and the object indexes ndmonlib hands out and keeps in USERS.JSON: first sight, the same
@@ -4644,9 +4652,17 @@ static void test_guioi_217B(void) {
     printf("== 217B GetAllFileIndexes ==\n");
     write_user_list("{ \"comment\": \"kept\",\n  \"users\": [\n"
                     "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
-                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 9 }\n"
+                    "  { \"name\": \"G217U\", \"directory_index\": 0, \"user_index\": 9 }\n"
                     "] }\n");
-    mon_config_set_current_user("TESTUSER");
+    /* A user of its own with an empty folder: a new file gets the lowest free number of all
+     * the files in its user's folder (object_index_at_create), so the other tests' files in
+     * TESTUSER's folder would take the low numbers. */
+    {
+        char dir[1024];
+        snprintf(dir, sizeof dir, "%s/G217U", root);
+        mkdir(dir, 0700);
+    }
+    mon_config_set_current_user("G217U");
 
     /* not an open file: -1 127B; 0 132B; 1, 77B, 200B 133B; outputs not written */
     check(call_217B(&ctx, 0xFFFFFFFFu) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NUMBER_RANGE &&
@@ -4700,17 +4716,18 @@ static void test_guioi_217B(void) {
     }
 
     /* a broken USERS.JSON: stopped by name, the file not rewritten */
-    write_user_list("{ \"users\": [ { \"name\": \"TESTUSER\", ");
+    write_user_list("{ \"users\": [ { \"name\": \"G217U\", ");
     b = open_217("G217-B", ACCESS_SEQ_READ);
     check(call_217B(&ctx, b) == MON_ERROR && ctx.halt_requested && ctx.halt_reason &&
           strstr(ctx.halt_reason, "217B") != NULL, "217B with a broken USERS.JSON: stopped by name");
-    check(users_json_has("{ \"users\": [ { \"name\": \"TESTUSER\", ") && !users_json_has("G217"),
+    check(users_json_has("{ \"users\": [ { \"name\": \"G217U\", ") && !users_json_has("G217-"),
           "the broken USERS.JSON is left as it was");
     /* a bad object_indexes list: no number is guessed */
-    write_user_list("{ \"users\": [ { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 9,"
+    write_user_list("{ \"users\": [ { \"name\": \"G217U\", \"directory_index\": 0, \"user_index\": 9,"
                     " \"object_indexes\": { \"X:DATA\": -1 } } ] }");
     check(call_217B(&ctx, b) == MON_ERROR && ctx.halt_requested, "217B with a bad object index: stopped");
     mon_file_table_reset();
+    mon_config_set_current_user("TESTUSER");
 }
 
 /* 214B GetUserName, three arguments: UserName at 0x300 (16 bytes, set to 43B first),
@@ -5052,10 +5069,10 @@ static void test_221B_pages_as_sintran(void) {
 
     check(call_m23_221(&ctx, "P221-A", 0u, 0xFFFFFFFFu) == MON_ERROR &&
               ctx.error_code == 067 && size_of("P221-A.DATA") == -1 &&
-              users_json_has("\"ndfs.pages_used\": 100"),
+              users_json_pages_used(100),
           "221B -1 pages: 067B, no file, nothing charged (ALC1 01, M221 05)");
     check(call_m23_221(&ctx, "P221-A", 0u, 0u) == MON_SUCCESS && size_of("P221-A.DATA") == 0 &&
-              users_json_has("\"ndfs.pages_used\": 100"),
+              users_json_pages_used(100),
           "221B the same name, 0 pages: made, nothing charged (ALC1 02)");
     check(call_m23_221(&ctx, "P221-A", 0u, 0xFFFFFFFFu) == MON_ERROR &&
               ctx.error_code == MON_ERR_FILE_ALREADY_EXISTS,
@@ -5068,7 +5085,7 @@ static void test_221B_pages_as_sintran(void) {
           "221B 20000000000B pages (high bit set): 067B (ALC1 10)");
     check(call_m23_221(&ctx, "P221-B", 0u, 07777777u) == MON_ERROR &&
               ctx.error_code == 075 && size_of("P221-B.DATA") == -1 &&
-              users_json_has("\"ndfs.pages_used\": 100"),
+              users_json_pages_used(100),
           "221B 7777777B pages over the quota: 075B, no file, nothing charged (ALC1 05, M221 06)");
     check(call_m23_221(&ctx, "P221-C", 0u, 10u) == MON_SUCCESS && size_of("P221-C.DATA") == 0 &&
               users_json_has("\"ndfs.pages_used\":\t110"),
