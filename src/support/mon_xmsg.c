@@ -4,6 +4,7 @@
  * Only the central SINTRAN thread calls this; it holds no locks and never waits.
  */
 #include "mon_xmsg.h"
+#include "mon_session.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -61,6 +62,22 @@ uint16_t mon_xmsg_next_random(uint16_t *seed, uint16_t seed_cell)
         const uint16_t r = (uint16_t)(*seed & 0x7Fu);
         if (r != 0u && r != 0x7Fu) return r;
     }
+}
+
+void mon_xmsg_system_start(void)
+{
+    MonSystem *sys = mon_system();
+    sys->xmsg_starts = (uint16_t)(sys->xmsg_starts + 1u);
+}
+
+void mon_xmsg_system_stop(void)
+{
+    mon_system()->xmsg_starts = 0u;
+}
+
+uint16_t mon_xmsg_system_starts(void)
+{
+    return mon_system()->xmsg_starts;
 }
 
 MonXmsg *mon_xmsg_start(uint16_t system_number, uint16_t seed_cell)

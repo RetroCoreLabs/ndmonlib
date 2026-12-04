@@ -1,6 +1,6 @@
 /*
  * test_calling.c - the generated per-CPU entries (mon_calling_gen.h) for 2B, 22B, 162B, 0B,
- * 312B, 262B and the 16B errors (0B to 16B below main's list: nd-lang probe MONP7 and M16),
+ * 312B, 262B, 200B XFDUM and the 16B errors (0B to 16B below main's list: nd-lang probe MONP7 and M16),
  * end to end: the generated fetch, the shared work part and the generated return, on a fake
  * ND-100 and on the ND-500 path (the mock memory of test_utils).
  *
@@ -21,6 +21,7 @@
 #include "mon_file_table.h"
 #include "mon_session.h"
 #include "mon_terminal_state.h"
+#include "mon_xmsg.h"
 #include "test_utils.h"
 #include <stdio.h>
 #include <string.h>
@@ -423,6 +424,40 @@ static void test_322B(void)
     check(run_nd100(&ctx, &c, 0322) == MON_ERROR && c.skip == 0 && c.a == 0177777,
           "ND-100 322B 'ds1d': P+1, A 177777B (MONSG3 4)");
     mon_segments_forget();
+}
+
+/* 200B XMSGFunction on the ND-100 as lane 2 answered (nd-lang probe MONXA, SINTRAN III VSX/500 L
+ * with XMSG running, 2026-12-04, nd-lang docs/measurements/xmsg-first-functions-2026-12-04.md):
+ * XFDUM (T=0) back at P+1 with T 1, A 010214B (the password), D 006707B (the configuration mask),
+ * X 1 (starts of XMSG), whatever A, D and X held. Every other function stops by name. */
+static void test_200B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XMSGFunction ==\n");
+    nd100_init(&c);
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "XMSG is not started") != NULL,
+          "ND-100 200B before START-XMSG: stopped by name");
+    mon_xmsg_system_start();
+    nd100_init(&c);
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 1
+              && c.a == 010214 && c.d == 006707 && c.x == 1,
+          "ND-100 200B XFDUM with NOTIS-DS's registers: P+1, T 1, A 010214B, D 006707B, X 1 (MONXA A)");
+    nd100_init(&c);
+    c.a = 01111; c.d = 02222; c.x = 03333;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.skip == 0 && c.t == 1 && c.a == 010214
+              && c.d == 006707 && c.x == 1,
+          "ND-100 200B XFDUM with A D X 1111 2222 3333: the same answer (MONXA B)");
+    nd100_init(&c);
+    c.t = 012;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "XFOPN") != NULL && c.t == 012,
+          "ND-100 200B XFOPN: stopped by name, registers as they were");
+    nd100_init(&c);
+    c.t = 0100000;                         /* XFDUM with XFWTF: an option the call was not measured with */
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested,
+          "ND-100 200B XFDUM with an option bit: stopped by name");
+    mon_xmsg_system_stop();
 }
 
 static int error_lines;
@@ -1029,6 +1064,7 @@ int main(void)
     test_36B_307B();
     test_66B();
     test_322B();
+    test_200B();
     test_no_form();
     test_host_call();
     return test_finish("calling");

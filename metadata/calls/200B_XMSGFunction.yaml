@@ -60,3 +60,52 @@ extraction:
   validated: true
   ocr_corrected: true
   ocr_notes: Extracted from source - note that parameters vary by function and examples are not available in the source document. See COSMOS Programmer Guide (ND-860164) for details.
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: Function, loc: reg, regs: [T], kind: int16, source: {doc: manual, note: 'COSMOS Programmer Guide ND-60.164.3 appendix A section 2: T = the function (XF*), option bits in its high byte'}}
+      - {name: InA, loc: reg, regs: [A], kind: int16, source: {doc: manual, note: 'appendix A: parameters in A, D, X, by function'}}
+      - {name: InD, loc: reg, regs: [D], kind: int16, source: {doc: manual, note: 'appendix A'}}
+      - {name: InX, loc: reg, regs: [X], kind: int16, source: {doc: manual, note: 'appendix A'}}
+    result:
+      - {name: RegT, reg: T, source: {doc: manual, note: 'appendix A section 2: the status in T, >0 done, 0 not finished, <0 an XE error'}}
+      - {name: RegA, reg: A}
+      - {name: RegD, reg: D}
+      - {name: RegX, reg: X}
+    return:
+      form: no_skip
+      source: {doc: measured, example: mac, note: 'nd-lang probe MONXA on lane 2: back at P+1 for every function tried (XFDUM, XFOPN, XFP2M, XFCLS, XFGET, XFSND, XFRCV, XFREL, XFDCT), errors too (T 177752B, 177772B)'}
+    measured:
+      - what: 'XFDUM (T 0): T 1, A 010214B, D 006707B, X 1, both with A D X 0 (the registers NOTIS-DS-NO-D04 loads) and with A D X 1111 2222 3333; the same after XFDCT'
+        evidence: 'nd-lang tools/image/nd100-probes/MONXA.MAC cases A, B, N, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L with XMSG running on nd100x, 2026-12-04); nd-lang docs/measurements/xmsg-first-functions-2026-12-04.md'
+      - what: 'XFOPN twice: T 1, A 7 then 10B (D X 0); XFP2M of port 7: T 1, A 144B, D 001666B; XFP2M with A 0: T 177752B (XEIPN); XFCLS of port 10B: T 1, A kept; again: T 177752B; XFGET 144B bytes: T 1, A 161610B; XFSND to the magic of port 7 from port 7: T 1, A 1, D 001666B, X 7; XFRCV on port 7: T 1, A 021666B, D 161610B, X 0; XFREL with A 0 after it: T 177772B (XEIBP); XFDCT: T 1, A 0'
+        evidence: 'nd-lang tools/image/nd100-probes/MONXA.MAC cases C to M, same run'
+    handler_check:
+      ndmonlib: src/handlers/mon_200B_XMSGFunction.c
+emulation:
+  status: in_progress
+  last_updated: '2026-12-04'
+  note: >-
+    ndmonlib answers XFDUM on the ND-100 as lane 2 does, once the host has started XMSG
+    (mon_xmsg_system_start; sintranx does at its start, as the lane-2 pack starts XMSG at boot).
+    Before that the call stops by name: what SINTRAN III answers with XMSG not started is not
+    measured. Every other function, and XFDUM with an option bit, stops by name. The ND-500
+    doors are 512B and 513B; an ND-500 200B stops by name.
+  verified:
+    - claim: 'XFDUM returns T 1, A 010214B (password), D 006707B (configuration mask), X 1 (XMSG starts since the warm start), whatever A, D, X held'
+      evidence: 'nd-lang probe MONXA cases A, B, N on lane 2, 2026-12-04'
+  unverified:
+    - 'Whether 010214B and 006707B are the same on another XMSG generation: they are lane 2''s (XMSG M00 on SINTRAN III VSX/500 L).'
+    - 'X after a STOP-XMSG and START-XMSG: taken as the number of starts (guide section 4.1, "restart count"); not measured past 1.'
+  sources:
+    - doc: 'NDInsight/Operations/Cosmos/ND-60164-3-EN  COSMOS Programmer Guide.md'
+      note: 'appendix A sections 2 and 4.1 (XFDUM: A password, D configuration mask, X restart count)'
+    - doc: 'NDInsight/SINTRAN/XMSG/XMSG-VALUES-L.SYMB'
+      note: 'function numbers XFDUM 0 to XFGSM 47, option bits, XE errors'
+changes:
+  - date: '2026-12-04'
+    field: calling, emulation, changes
+    old: 'none (no ND-100 calling form; the handler set error -1)'
+    new: 'ND-100 calling form (T A D X in and out, P+1); XFDUM as measured; every other function stops by name'
+    why: 'NOTIS-DS-NO-D04 calls XFDUM first (sintranx MON-LOG call 21, P=153431B in segment DS1D); nd-lang probe MONXA measured it on lane 2'

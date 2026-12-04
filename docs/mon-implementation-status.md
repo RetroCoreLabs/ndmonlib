@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 51 | 21.4% |
-| In progress | 40 | 16.8% |
-| Stub | 147 | 61.8% |
+| In progress | 41 | 17.2% |
+| Stub | 146 | 61.3% |
 | **Total** | **238** | 100% |
 
 Status values:
@@ -44,7 +44,7 @@ Table columns:
 | `4B` | SetBreak (BRKM) | Validated | 38 | `mon_4B_SetBreak` |  |
 | `11B` | GetBasicTime (TIME) | Validated | 16 | `mon_11B_GetBasicTime` |  |
 | `12B` | SetCommandBuffer (SETCM) | Validated | 37 | `mon_12B_SetCommandBuffer` |  |
-| `13B` | ClearInBuffer (CIBUF) | Validated | 34 | `mon_13B_ClearInBuffer` |  |
+| `13B` | ClearInBuffer (CIBUF) | Validated | 42 | `mon_13B_ClearInBuffer` |  |
 | `16B` | GetTerminalType (MGTTY) | Validated | 48 | `mon_16B_GetTerminalType` |  |
 | `17B` | SetTerminalType (MSTTY) | Validated | 65 | `mon_17B_SetTerminalType` |  |
 | `30B` | GetOwnRTAddress (GETRT) | Validated | 27 | `mon_30B_GetOwnRTAddress` |  |
@@ -89,7 +89,7 @@ Table columns:
 | `503B` | InputString (DVINST) | Validated | 314 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 149 | `mon_504B_OutputString` |  |
 
-## In progress - 40
+## In progress - 41
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -114,6 +114,7 @@ Table columns:
 | `104B` | SuspendProgram (HOLD) | In progress | 35 | `mon_104B_SuspendProgram` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
 | `162B` | OutString (OUTST) | In progress | 94 | `mon_162B_OutString` |  |
+| `200B` | XMSGFunction (XMSG) | In progress | 49 | `mon_200B_XMSGFunction` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 16 | `mon_220B_DirectOpen` |  |
@@ -127,14 +128,14 @@ Table columns:
 | `310B` | In8AndFlag (TBIN8) | In progress | 109 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 48 | `mon_313B_InBufferState` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
-| `323B` | SegmentOverlay (SPLRE) | In progress | 49 | `mon_323B_SegmentOverlay` |  |
+| `323B` | SegmentOverlay (SPLRE) | In progress | 139 | `mon_323B_SegmentOverlay` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |
 | `336B` | Terminal (IOMTY) | In progress | 111 | `mon_336B_Terminal` |  |
 | `405B` | SwitchUserBreak (USTRK) | In progress | 14 | `mon_405B_SwitchUserBreak` |  |
 | `421B` | GetActiveSegment (GASGM) | In progress | 135 | `mon_421B_GetActiveSegment` |  |
 | `511B` | DeviceInputOutput (DVIO) | In progress | 67 | `mon_511B_DVIO` |  |
 
-## Stub - 147
+## Stub - 146
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -203,7 +204,6 @@ Table columns:
 | `175B` | UserDef5 (US5) | Stub | 5 | `mon_175B_UserDef5` |  |
 | `176B` | UserDef6 (US6) | Stub | 5 | `mon_176B_UserDef6` |  |
 | `177B` | UserDef7 (US7) | Stub | 5 | `mon_177B_UserDef7` |  |
-| `200B` | XMSGFunction (XMSG) | Stub | 5 | `mon_200B_XMSGFunction` |  |
 | `201B` | HDLCfunction (MHDLC) | Stub | 10 | `mon_201B_HDLCfunction` |  |
 | `206B` | TerminationHandling (EDTRM) | Stub | 7 | `mon_206B_TerminationHandling` |  |
 | `207B` | GetErrorInfo (RERRP) | Stub | 5 | `mon_207B_GetErrorInfo` |  |

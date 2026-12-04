@@ -81,6 +81,14 @@ MonXmsg *mon_xmsg_start(uint16_t system_number, uint16_t seed_cell);
 /* STOP-XMSG: every port, message and task goes. NULL is allowed. */
 void mon_xmsg_stop(MonXmsg *k);
 
+/* XMSG on the one emulated SINTRAN III (MonSystem.xmsg_starts). The host starts it as the SINTRAN
+ * it stands for does (the lane-2 pack starts XMSG at boot; sintranx at its start); a MON 200B
+ * before that stops by name. mon_init forgets it. */
+void mon_xmsg_system_start(void);
+void mon_xmsg_system_stop(void);
+/* The starts since the system start; 0 when XMSG is not running. */
+uint16_t mon_xmsg_system_starts(void);
+
 /* A program ends: its ports are closed and its messages freed. */
 void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task);
 

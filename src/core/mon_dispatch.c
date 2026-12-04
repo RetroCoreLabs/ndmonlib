@@ -4,6 +4,7 @@
  * Handles MON call registration and dispatch.
  */
 
+#include "mon_xmsg.h"
 #include "mon_call_log.h"
 #include "mon.h"
 #include "mon_calling.h"
@@ -91,6 +92,7 @@ void mon_shutdown(void) {
     }
     g_registry_count = 0;
     mon_nd100_clear_host_calls();
+    mon_xmsg_system_stop();   /* a new SINTRAN III: XMSG not started until the host starts it */
 }
 
 /* =========================================================================

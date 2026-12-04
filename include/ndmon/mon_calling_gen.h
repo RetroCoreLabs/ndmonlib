@@ -2861,6 +2861,61 @@ static inline MonResult mon_nd500_162B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 200B XMSGFunction (metadata/calls/200B_XMSGFunction.yaml) -------------------------------------------- */
+typedef struct MonArgs_200B {
+    uint32_t Function;
+    uint32_t InA;
+    uint32_t InD;
+    uint32_t InX;
+    uint32_t RegT;
+    uint32_t RegA;
+    uint32_t RegD;
+    uint32_t RegX;
+} MonArgs_200B;
+MonResult mon_work_200B_XMSGFunction(MonContext *ctx, MonArgs_200B *a);
+
+static inline int mon_fetch_nd100_200B(MonNd100 *c, MonArgs_200B *a)
+{
+    a->Function = c->t;
+    a->InA = c->a;
+    a->InD = c->d;
+    a->InX = c->x;
+    return 0;
+}
+static inline void mon_return_nd100_200B(MonContext *ctx, MonNd100 *c, const MonArgs_200B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->t = (uint16_t)a->RegT;  /* RegT */
+        c->a = (uint16_t)a->RegA;  /* RegA */
+        c->d = (uint16_t)a->RegD;  /* RegD */
+        c->x = (uint16_t)a->RegX;  /* RegX */
+    }
+}
+static inline MonResult mon_nd100_200B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_200B a;
+    a.Function = 0;
+    a.InA = 0;
+    a.InD = 0;
+    a.InX = 0;
+    a.RegT = 0;
+    a.RegA = 0;
+    a.RegD = 0;
+    a.RegX = 0;
+    const int e = mon_fetch_nd100_200B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_200B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_200B_XMSGFunction(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_200B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 214B GetUserName (metadata/calls/214B_GetUserName.yaml) --------------------------------------------- */
 typedef struct MonArgs_214B {
     uint8_t  UserName[16];

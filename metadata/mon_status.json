@@ -5,8 +5,8 @@
   "total": 238,
   "counts": {
     "VALIDATED": 51,
-    "IN_PROGRESS": 40,
-    "NOT_IMPLEMENTED": 147
+    "IN_PROGRESS": 41,
+    "NOT_IMPLEMENTED": 146
   },
   "mismatch_count": 0,
   "handlers": [
@@ -211,7 +211,7 @@
       "param_count": null,
       "handler": "mon_13B_ClearInBuffer",
       "source_file": "src/handlers/mon_13B_ClearInBuffer.c",
-      "loc": 34,
+      "loc": 42,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
@@ -2059,14 +2059,14 @@
       "decimal": 128,
       "short_name": "XMSG",
       "long_name": "XMSGFunction",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_200B_XMSGFunction",
       "source_file": "src/handlers/mon_200B_XMSGFunction.c",
-      "loc": 5,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 49,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
       "description": "Performs various data communication functions. All types of programs may communicate through this mo"
@@ -3188,7 +3188,7 @@
       "param_count": null,
       "handler": "mon_323B_SegmentOverlay",
       "source_file": "src/handlers/mon_323B_SegmentOverlay.c",
-      "loc": 49,
+      "loc": 139,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,

@@ -1051,7 +1051,7 @@ void mon_register_all_handlers(void) {
         "XMSGFunction",          /* Long name */
         "Performs various data communication functions. All types of programs may communicate through this mo",  /* Description */
         mon_200B_XMSGFunction,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 XFDUM as measured (nd-lang probe MONXA) */
         0             /* Param count */
     );
     mon_register_ex(
