@@ -13,7 +13,8 @@ Writes:
 Only the forms below are known to the generator; anything else in a calling block stops it
 with the file and the field named, so a form is never guessed:
   nd100 params: loc reg (kind int16), loc reg_bytes (kind bytes, regs in byte order),
-                loc list (kind int16, or kind text with count: and bytes:)
+                loc list (kind int16, or kind text with bytes: and count:, or with bytes: alone:
+                the text then ends at its apostrophe or at bytes:)
   nd100 params: loc reg_addr, kind buffer, io O, when success (an output buffer at the word
                 address in one register, written as words, left byte first, on success)
   nd100 params: loc reg_addr, kind buffer, io I (an input buffer of bytes: bytes, read as words
@@ -258,13 +259,17 @@ def gen_fetch_nd100(call, S):
             raise GenError(f"{w}: nd100 {n}: loc {loc} with kind {kind} is not known to the generator")
     for p in part["params"]:
         if p["loc"] == "list" and p["kind"] == "text":
-            n, cnt, mx = p["name"], p["count"], int(p["bytes"])
-            need(any(q["name"] == cnt for q in part["params"]), w, f"nd100 {n}: count {cnt} is not a parameter")
+            # count: names the parameter that bounds the text; with no count: the text ends at its
+            # apostrophe or at bytes: (322B: the segment name, 'EXSEG' in the manual's MAC example)
+            n, cnt, mx = p["name"], p.get("count"), int(p["bytes"])
+            if cnt is not None:
+                need(any(q["name"] == cnt for q in part["params"]), w, f"nd100 {n}: count {cnt} is not a parameter")
+            lim = f"a->{cnt} < {mx}u ? a->{cnt} : {mx}u" if cnt is not None else f"{mx}u"
             lines += [
-                f"    {{   /* {n}: bytes from a word address, left byte first; at most {cnt} and {mx};",
+                f"    {{   /* {n}: bytes from a word address, left byte first; at most {cnt or 'bytes:'} and {mx};",
                 f"         * the copy ends after an apostrophe (047B), which the work part reads as the end */",
                 f"        const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u));",
-                f"        const uint32_t lim = a->{cnt} < {mx}u ? a->{cnt} : {mx}u;",
+                f"        const uint32_t lim = {lim};",
                 f"        uint32_t i = 0;",
                 f"        while (i < lim) {{",
                 f"            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));",

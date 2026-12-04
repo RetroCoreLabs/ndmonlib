@@ -385,6 +385,29 @@ static void test_0B(void)
 }
 
 /* 312B: the ND-100 answers of probe MONP7 cases 04 to 08 (SINTRAN III VSX/500 L, nd100x). */
+/* 322B GetSegmentNo on the ND-100 as lane 2 answered (nd-lang probe MONSG, 2026-12-04): back at
+ * P+1, A 177777B, T and X as loaded, for the manual form with 'EXSEG' and for the registers
+ * NOTIS-DS-NO-D04 loads (A=3 D=23447 X=2; sintranx BUGS S45). */
+static void test_322B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 322B GetSegmentNo ==\n");
+    nd100_init(&c);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_mem[01000] = 01010;              /* PAR, SEGNAM */
+    nd100_put_text(01010, "EXSEG'");
+    c.a = 01000; c.t = 02222; c.x = 03333;
+    check(run_nd100(&ctx, &c, 0322) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0177777
+              && c.t == 02222 && c.x == 03333,
+          "ND-100 322B 'EXSEG': P+1, A 177777B, T and X as loaded (MONSG 2)");
+    nd100_init(&c);
+    nd100_mem[3] = 0;
+    c.a = 3; c.d = 023447; c.x = 2;
+    check(run_nd100(&ctx, &c, 0322) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0177777
+              && c.x == 2,
+          "ND-100 322B with NOTIS-DS's registers: P+1, A 177777B (MONSG 1)");
+}
+
 static int error_lines;
 static void count_errors(MonLogLevel level, const char *message)
 {
@@ -988,6 +1011,7 @@ int main(void)
     test_32B();
     test_36B_307B();
     test_66B();
+    test_322B();
     test_no_form();
     test_host_call();
     return test_finish("calling");

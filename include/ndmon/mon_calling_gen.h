@@ -3545,6 +3545,56 @@ static inline MonResult mon_nd100_321B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 322B GetSegmentNo (metadata/calls/322B_GetSegmentNo.yaml) -------------------------------------------- */
+typedef struct MonArgs_322B {
+    uint8_t  SegmentName[64];
+    uint32_t SegmentName_len;
+    uint32_t SegmentNumber;
+} MonArgs_322B;
+MonResult mon_work_322B_GetSegmentNo(MonContext *ctx, MonArgs_322B *a);
+
+static inline int mon_fetch_nd100_322B(MonNd100 *c, MonArgs_322B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    {   /* SegmentName: bytes from a word address, left byte first; at most bytes: and 64;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + 0u));
+        const uint32_t lim = 64u;
+        uint32_t i = 0;
+        while (i < lim) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->SegmentName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->SegmentName_len = i;
+    }
+    return 0;
+}
+static inline void mon_return_nd100_322B(MonContext *ctx, MonNd100 *c, const MonArgs_322B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* no skip return for this call */
+    c->a = (r == MON_SUCCESS) ? (uint16_t)a->SegmentNumber : (uint16_t)0177777u;  /* on an error: error_status, measured */
+}
+static inline MonResult mon_nd100_322B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_322B a;
+    a.SegmentName_len = 0;
+    a.SegmentNumber = 0;
+    const int e = mon_fetch_nd100_322B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_322B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_322B_GetSegmentNo(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_322B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 323B SegmentOverlay (metadata/calls/323B_SegmentOverlay.yaml) ------------------------------------------ */
 typedef struct MonArgs_323B {
     uint32_t SegmentNo;

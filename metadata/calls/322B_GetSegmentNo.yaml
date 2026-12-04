@@ -119,3 +119,41 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    available: true
+    list_reg: A
+    params:
+      - {name: SegmentName, loc: list, index: 0, kind: text, bytes: 64, source: {doc: manual, page: 279, example: mac, note: 'LDA (PAR; PAR, SEGNAM; SEGNAM, ''EXSEG'''}}
+    result:
+      - {name: SegmentNumber, reg: A}
+    return:
+      form: none
+      status_reg: A
+      error_status: '177777'
+      source: {doc: manual, page: 279, example: mac, note: 'MON 322; JAN ERROR; STA SEGNO'}
+    measured:
+      - what: 'Back at P+1 in every case, A 177777B, T and X as loaded (D not recorded: the probe stores
+          it with STD over its T cell): the manual form with the names EXSEG and SINTRAN, A=3 D=23447 T=0
+          X=2 (the registers NOTIS-DS-NO-D04 loads before its first MON 322), A=0, and A=1 D=1111 T=2222
+          X=3333.'
+        evidence: nd-lang tools/image/nd100-probes/MONSG.MAC, run with tools/image/lane2-nd100.sh
+          (SINTRAN III VSX/500 L on nd100x, 2026-12-04); sintranx src/docs/measurements-programs-ped-led-s3config.md
+    handler_check:
+      ndmonlib: src/handlers/mon_322B_GetSegmentNo.c
+      agrees: true
+      checked: '2026-12-04'
+      note: 'ndmonlib keeps no named segments (no RT loader, no DUMP-PROGRAM-REENTRANT), so every name is
+        answered as no segment of that name: P+1, A 177777B (ndmonlib BUGS.md M63).'
+  nd500:
+    available: false
+    note: 'CALLG GetSegmentNo, 1, SegmentName; W1 the number (manual page 279); not measured on lane 2.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-04'
+    field: calling
+    old: (none)
+    new: 'calling.nd100: A the address of a list whose word 0 is the address of the name; back at P+1,
+      A the number or 177777B; calling.nd500 available: false'
+    why: 'NOTIS-DS-NO-D04 stopped at its first MON 322 in sintranx (BUGS S45): the handler was an empty
+      stub and there was no calling block. Measured on lane 2 with probe MONSG (nd-lang).'

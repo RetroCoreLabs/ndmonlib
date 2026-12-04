@@ -1851,7 +1851,7 @@ void mon_register_all_handlers(void) {
         "Gets the number of a segment in the ND-100. You specify the segment name. Segment names are created ",  /* Description */
         "[I] SegmentName (STRING): Segment name (6 characters).",  /* Parameter details */
         mon_322B_GetSegmentNo,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(

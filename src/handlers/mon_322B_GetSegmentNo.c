@@ -1,26 +1,49 @@
 /*
  * MON 322B (210 decimal): GetSegmentNo (GSGNO)
  *
- * Gets the number of a segment in the ND-100. You specify the segment name. Segment names are created with the RT LOADER or when a program is dumped reentrant. See @DUMP-PROGRAM-REENTRANT.
+ * Gets the number of a segment in the ND-100. You specify the segment name. Segment names are
+ * created with the RT LOADER or when a program is dumped reentrant. See @DUMP-PROGRAM-REENTRANT.
+ * (ND-860228.2 EN page 279.)
  *
  * Parameters:
  *   [I] SegmentName (STRING): input
  *
- * AUTO-GENERATED STUB - Implementation required
+ * ND-100 form (manual MAC example, measured on lane 2): A the address of a list whose word 0 is
+ * the address of the name; back at P+1, A the segment number, negative when no segment has that
+ * name (JAN ERROR). Lane 2 (SINTRAN III VSX/500 L on nd100x, nd-lang probe MONSG, 2026-12-04):
+ * P+1 and A 177777B for 'EXSEG', 'SINTRAN', A=0, A=1, and for the registers NOTIS-DS-NO-D04
+ * loads (A=3 D=23447 X=2); T and X as loaded. The fetch and return are generated from the YAML
+ * calling: block; this file holds the work part.
+ *
+ * ndmonlib keeps no named segments (no RT loader, no reentrant dump), so every name is answered
+ * as one no segment has (BUGS.md M63). The worker in SINTRAN is GSGNO 041424B in 003-S3CP (L07
+ * carve, NDInsight mon-analysis/322B-GetSegmentNo); its segment table walk is not carved in full.
+ *
+ * ND-500: not measured; the registry entry stops the program by name.
  */
 
 #include "mon.h"
+#include "mon_log.h"
+#include "mon_calling_gen.h"
 
+#include <stdio.h>
+
+/* The ND-500 entry the registry calls: not measured, stopped by name. */
 MonResult mon_322B_GetSegmentNo(MonContext* ctx) {
-    /* TODO: Implement GetSegmentNo (GSGNO) */
+    mon_request_halt(ctx, "GetSegmentNo (322B) from an ND-500 program was not measured on SINTRAN III");
+    return MON_ERROR;
+}
 
-    /* Log input parameters */
-    MON_LOG_IN_WORD(ctx, 0, "SegmentName");
-
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
+/* The work part (ND-100). */
+MonResult mon_work_322B_GetSegmentNo(MonContext* ctx, MonArgs_322B* a) {
+    char name[65];
+    uint32_t n = a->SegmentName_len;
+    if (n > 0u && a->SegmentName[n - 1u] == '\'') n--;
+    for (uint32_t i = 0; i < n && i < 64u; i++) name[i] = (char)(a->SegmentName[i] & 0177u);
+    name[n < 64u ? n : 64u] = '\0';
+    mon_log(MON_LOG_INFO, "322B: no segment named '%s' (ndmonlib keeps no named segments): "
+            "A 177777B", name);
+    a->SegmentNumber = 0177777u;
+    mon_set_error(ctx, 0177777);
     return MON_ERROR;
 }

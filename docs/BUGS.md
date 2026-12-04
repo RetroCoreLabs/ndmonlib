@@ -6,6 +6,20 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M63 - 322B GetSegmentNo: ndmonlib keeps no named segments (open, 2026-12-04)
+
+sintranx BUGS S45: NOTIS-DS-NO-D04 stopped at its first MON 322 (the handler was an empty stub, the
+YAML had no calling block). Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, nd-lang probe
+MONSG): back at P+1, A 177777B, T and X as loaded, for the manual form with the names EXSEG and
+SINTRAN, for A=0, A=1, and for the registers NOTIS-DS loads (A=3 D=23447 X=2). ndmonlib now gives that
+answer for every name on the ND-100 (test_calling test_322B, 2 checks failed before).
+
+Open: a segment that has a name on a real SINTRAN (made by the RT LOADER or DUMP-PROGRAM-REENTRANT)
+does not exist in ndmonlib, so its number is never given; a name that would be found on lane 2 was not
+measured (the number, the registers). D after the call was not recorded (the probe stored A and D
+with STD over its T cell). The ND-500 form (CALLG GetSegmentNo, 1, SegmentName; W1) is not measured
+and stops by name.
+
 ## M62 - 214B GetUserName on the ND-100: the register form is the manual's, not measured (open, 2026-12-04)
 
 sintranx BUGS S44: S3-CONFIG-E01 and S3-CONFIGURATION stopped at their first 214B because the
