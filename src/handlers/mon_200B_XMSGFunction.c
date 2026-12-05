@@ -274,11 +274,11 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      *     they loaded A 0 (port 0): MONXM is MONXE with P1 moved and gives A 7;
      *   - a message from another port of the same program is received like any other, with or
      *     without XFWAK (MONXK H, MONXL H; MONXG's case L had received on port 0).
-     * The hashed magic number of a local sender was 020000B | port << 7 | random part each time,
-     * the low word of its XFP2M answer with 020000B added (MONXA E/K, MONXE E/F). Measured on one
-     * system (number 100) with ports below 100B only: a sender port of 100B or more, where
-     * port << 7 reaches bit 13, stops by name (BUGS.md M59). The random part comes from ZRAND,
-     * seeded from ATIM2 (BUGS.md M58, settled).
+     * A is the hashed magic number of the sender (mon_xmsg_hashed_magic): the XMSG kernel L03,
+     * MFRCV 126217B-126221B, carved 2026-12-05: the system number shifted left 11, XOR the low
+     * word. On lane 2 (system 100, 100 << 11 = 020000B in 16 bits) it was 020000B | port << 7 |
+     * random part each time, the low word of the sender's XFP2M answer with 020000B added
+     * (MONXA E/K, MONXE E/F). The random part comes from ZRAND, seeded from ATIM2 (BUGS.md M58).
      * XFWTF alone (T 100015B): with a message queued answered as with no option (nd-lang probe
      * MONXI E on lane 2); with nothing queued the program is "suspended until the next message
      * arrives" (Communication Guide ND-60.134.2 4.3.2.10; MONXI G did not come back in 40 s). The
@@ -317,16 +317,68 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
                      (unsigned)a->InA, st);
             return stop(ctx, text);
         }
-        const uint16_t low = (uint16_t)(r.sender_magic & 0xFFFFu);
-        if ((low >> 7) >= 0100u) {
-            snprintf(text, sizeof text, "XFRCV: the sender's port %o is 100B or more; its hashed magic number "
-                     "is not measured (BUGS.md M59)", (unsigned)(low >> 7));
-            return stop(ctx, text);
-        }
         a->RegT = (uint16_t)st;
-        a->RegA = (uint16_t)(020000u | low);
+        a->RegA = mon_xmsg_hashed_magic(r.sender_magic);
         a->RegD = (uint16_t)(XMSG_LANE2_FIRST_MESAD + XMSG_MESAD_STEP * (r.msg - 1u));
         a->RegX = (uint16_t)r.length;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFP2M (T 27B, A the port; COSMOS Programmer Guide ND-60.164.3 appendix A 4.5): T 1, A the
+     * system number, D port << 7 | the random part (ZCRMG), X as loaded - nd-lang probes MONXA E
+     * and MONXC I, J on lane 2 (system 100: A 144B). A 0: T 177752B (XEIPN), A as loaded (MONXA F,
+     * MONXM C). The system number is the host's (MonSystem.xmsg_system_number); with none given
+     * no magic number can be made and the call stops by name. A port the program does not hold is
+     * not measured and stops by name. */
+    if (fn == 23u && options == 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (mon_system()->xmsg_system_number == 0u)
+            return stop(ctx, "XFP2M: the host has given no XMSG system number (mon_xmsg_system_set_number)");
+        if (task == 0u)
+            return stop(ctx, "XFP2M: the session has no background program, so no XMSG task (not measured)");
+        const uint16_t port = (uint16_t)a->InA;
+        if (port == 0u) {
+            a->RegT = (uint16_t)MON_XE_IPN;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        uint32_t magic = 0;
+        if (mon_xmsg_p2m(k, task, port, &magic) != 1) {
+            snprintf(text, sizeof text, "XFP2M of port %06oB, which the program does not hold: the answer is not measured",
+                     (unsigned)port);
+            return stop(ctx, text);
+        }
+        a->RegT = 1u;
+        a->RegA = (uint16_t)(magic >> 16);
+        a->RegD = (uint16_t)(magic & 0xFFFFu);
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFSND with no option (T 14B, A D the magic number, X the port sent from; Communication
+     * Guide ND-60.134.2 4.3.2.8): the current message to that port. nd-lang probes MONXA J,
+     * MONXK and MONXL on lane 2: T 1, A 1, D X as loaded, the message queued on the port of a
+     * local magic number. A magic number of another system (the network is not built), a stale or
+     * closed one, -1 (reply) and no current message are not measured and stop by name. */
+    if (fn == 12u && options == 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u)
+            return stop(ctx, "XFSND: the session has no background program, so no XMSG task (not measured)");
+        const uint32_t magic = ((uint32_t)(a->InA & 0xFFFFu) << 16) | (a->InD & 0xFFFFu);
+        if ((magic >> 16) != mon_system()->xmsg_system_number || magic == 0xFFFFFFFFu) {
+            snprintf(text, sizeof text, "XFSND to magic number %06o %06o, not a port of this system %u: not built",
+                     (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu), (unsigned)mon_system()->xmsg_system_number);
+            return stop(ctx, text);
+        }
+        const int st = mon_xmsg_send(k, task, 0u, magic, (uint16_t)a->InX);
+        if (st != 1) {
+            snprintf(text, sizeof text, "XFSND to %06o %06o from port %u gave XMSG error %d, whose answer is not measured",
+                     (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu), (unsigned)a->InX, st);
+            return stop(ctx, text);
+        }
+        a->RegT = 1u;
+        a->RegA = 1u;
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

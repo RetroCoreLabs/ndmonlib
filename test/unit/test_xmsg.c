@@ -353,8 +353,24 @@ static void test_wait(void)
     mon_xmsg_stop(k);
 }
 
+/* The hashed magic number XFRCV gives in A (RPORT): the XMSG kernel L03, MFRCV 126217B-126221B
+ * (NDInsight XMSG-KERNEL-L03.BPUN, carved 2026-12-05): LDD 140,B (A the system, D the low word),
+ * SHA ZIN 13 (A shifted left 11), REXO SD DA (A := A XOR D). Lane 2 (system 100) gave 021666B
+ * for the low word 001666B (nd-lang probe MONXA K): 100 << 11 is 020000B in 16 bits. */
+static void test_hashed_magic(void)
+{
+    CHECK(mon_xmsg_hashed_magic((100u << 16) | 001666u) == 021666u);   /* MONXA E, K */
+    CHECK(mon_xmsg_hashed_magic((100u << 16) | 002050u) == 022050u);
+    CHECK(mon_xmsg_hashed_magic((900u << 16) | 001666u) == 021666u);   /* 900 << 11 = 020000B too */
+    CHECK(mon_xmsg_hashed_magic((102u << 16) | 001666u) == (uint16_t)(030000u ^ 001666u));
+    /* a port of 100B or more: bit 13 of the low word meets the system's bits - XOR, not OR */
+    CHECK(mon_xmsg_hashed_magic((100u << 16) | (0100u << 7) | 5u) == (uint16_t)(020000u ^ 020005u));
+    CHECK(mon_xmsg_hashed_magic((100u << 16) | (0100u << 7) | 5u) == 000005u);
+}
+
 int main(void)
 {
+    test_hashed_magic();
     test_wait();
     test_xrout_letter();
     test_port_order();

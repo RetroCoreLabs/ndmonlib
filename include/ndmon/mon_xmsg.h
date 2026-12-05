@@ -96,6 +96,18 @@ MonXmsg *mon_xmsg_start(uint16_t system_number, MonXmsgAtim2 atim2);
 /* STOP-XMSG: every port, message and task goes. NULL is allowed. */
 void mon_xmsg_stop(MonXmsg *k);
 
+/* The system number of the emulated SINTRAN III (MonSystem.xmsg_system_number), the high word of
+ * every local magic number (ZCRMG: XSYID). The host gives it: sintranx from its setting, before it
+ * starts XMSG; lane 2 is system 100. 0 = not given: no function that makes a magic number runs.
+ * When XMSG is running its tables take the number at once. */
+void mon_xmsg_system_set_number(uint16_t system_number);
+
+/* The hashed magic number (RPORT) XFRCV gives in A for a sender: the XMSG kernel L03, MFRCV
+ * 126217B-126221B (carved 2026-12-05): LDD 140,B; SHA ZIN 13; REXO SD DA - the system number
+ * shifted left 11, XOR the low word, 16 bits. Lane 2, system 100: 020000B XOR the low word
+ * (nd-lang probes MONXA K, MONXE F, MONXK H). */
+uint16_t mon_xmsg_hashed_magic(uint32_t magic);
+
 /* XMSG on the one emulated SINTRAN III (MonSystem.xmsg_starts). The host starts it as the SINTRAN
  * it stands for does (the lane-2 pack starts XMSG at boot; sintranx at its start); a MON 200B
  * before that stops by name. mon_init forgets it. */
@@ -104,8 +116,8 @@ void mon_xmsg_system_stop(void);
 /* The starts since the system start; 0 when XMSG is not running. */
 uint16_t mon_xmsg_system_starts(void);
 /* The tables of the running XMSG (MonSystem.xmsg), NULL when not started. They are made with
- * system number 0 (no local system defined) and the system's ATIM2 (mon_xmsg_system_atim2): the
- * door opens no function that gives a program a magic number until the system number is known. */
+ * MonSystem.xmsg_system_number (0 when the host gave none: the door then makes no magic number)
+ * and the system's ATIM2 (mon_xmsg_system_atim2). */
 struct MonXmsg *mon_xmsg_system(void);
 /* A program of session s has gone back to the command processor or ended: XMSG disconnects its
  * task, as SINTRAN III does (guide appendix A 3.1.5, "On returning to the SINTRAN command

@@ -208,6 +208,16 @@ stops by name). Settled: a send from a program's second port to its first arrive
 received with or without XFWAK (MONXK H, MONXL H: T 1, A 020000B | 10B << 7 | random, D the id, X 4); MONXF
 and MONXG had received on port 0 (M65).
 
+2026-12-05, the system number, XFP2M and XFSND to a magic number: the system number is the host's
+(`MonSystem.xmsg_system_number`, `mon_xmsg_system_set_number`; owner decision: a named sintranx setting, default
+900; lane 2 is 100); with none given XFP2M stops by name. XFP2M: T 1, A the system, D port << 7 | random, A 0
+XEIPN (MONXA E, F; MONXC I, J). XFSND with no option to a local magic number: T 1, A 1, D X as loaded (MONXA J,
+MONXK, MONXL). The 020000B is settled: XFRCV's A is (system << 11) XOR the low word, carved from the XMSG
+kernel L03 MFRCV 126217B-126221B (LDD 140,B; SHA ZIN 13; REXO SD DA); 100 << 11 = 020000B, and a sender port
+of 100B or more no longer stops. Still open: XFP2M of a port the program does not hold, XFSND to another
+system, to a stale magic number and the reply form (-1); that lane 2's M00 kernel hashes as L03 does (one
+system number measured); MFRCV's other path (word 67B AND 107B = 56B gives word 143B), not decoded.
+
 2026-12-05, XFRHD of -1 and XFRCV with XFWTF (nd-lang probes MONXH, MONXI on lane 2,
 `docs/measurements/xmsg-xfrhd-current-2026-12-05.md` there): XFRHD with A 177777B reads the current message,
 T 177765B (XENDM) with A D X as loaded when there is none. XFRCV with XFWTF alone answers a queued message at

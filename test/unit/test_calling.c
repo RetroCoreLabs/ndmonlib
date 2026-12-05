@@ -546,7 +546,18 @@ static void test_200B(void)
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
               && strstr(ctx.halt_reason, "XMSG is not started") != NULL,
           "ND-100 200B before START-XMSG: stopped by name");
+    mon_xmsg_system_set_number(0u);
     mon_xmsg_system_start();
+    /* No system number given by the host (MonSystem.xmsg_system_number 0): no magic number can be
+     * made, so XFP2M stops by name. */
+    nd100_init(&c);
+    c.t = 027; c.a = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "system number") != NULL && c.t == 027,
+          "ND-100 200B XFP2M with no system number set: stopped by name");
+    /* The host's system number (sintranx: its setting; lane 2 is system 100) */
+    mon_xmsg_system_set_number(100u);
+    check(mon_system()->xmsg_system_number == 100u, "the XMSG system number is kept in MonSystem");
     nd100_init(&c);
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 1
               && c.a == 010214 && c.d == 006707 && c.x == 1,
@@ -604,6 +615,48 @@ static void test_200B(void)
     c.t = 012;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 2,
           "ND-100 200B a second XFOPN: A 2");
+    /* XFP2M (T 27B, A the port) as nd-lang probes MONXA E, F and MONXC I, J measured on lane 2
+     * (system 100): T 1, A the system number, D port << 7 | the random part; A 0: T 177752B (XEIPN). */
+    uint16_t p2m_low1 = 0, p2m_low2 = 0;
+    nd100_init(&c);
+    c.t = 027; c.a = 1; c.d = 02222; c.x = 03333;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.skip == 0 && c.t == 1 && c.a == 0144
+              && (c.d >> 7) == 1 && (c.d & 0177) >= 1 && (c.d & 0177) <= 126 && c.x == 03333,
+          "ND-100 200B XFP2M of port 1: T 1, A 144B (system 100), D 1 << 7 | random, X as loaded (MONXA E)");
+    p2m_low1 = (uint16_t)c.d;
+    nd100_init(&c);
+    c.t = 027; c.a = 2;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0144 && (c.d >> 7) == 2,
+          "ND-100 200B XFP2M of port 2: T 1, A 144B, D 2 << 7 | random (MONXC J)");
+    p2m_low2 = (uint16_t)c.d;
+    nd100_init(&c);
+    c.t = 027; c.a = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.skip == 0 && c.t == 0177752 && c.a == 0,
+          "ND-100 200B XFP2M of port 0: T 177752B XEIPN, A as loaded (MONXA F)");
+    nd100_init(&c);
+    c.t = 027; c.a = 5;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "XFP2M") != NULL && c.t == 027,
+          "ND-100 200B XFP2M of a port the program does not hold: stopped by name (not measured)");
+    /* XFSND with no option (T 14B, A D the magic number, X the port sent from), as MONXA J and
+     * MONXK/MONXL measured: T 1, A 1, D X as loaded; the receive on the other port gives in A the
+     * hashed magic number of the sender (MFRCV: system << 11 XOR the low word). */
+    nd100_init(&c);
+    c.t = 014; c.a = 0144; c.d = p2m_low1; c.x = 2;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.skip == 0 && c.t == 1 && c.a == 1 && c.d == p2m_low1
+              && c.x == 2,
+          "ND-100 200B XFSND from port 2 to the magic number of port 1: T 1, A 1, D X as loaded (MONXK)");
+    nd100_init(&c);
+    c.t = 015; c.a = 1; c.d = 01777; c.x = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1
+              && c.a == (uint16_t)((0144u << 11) ^ p2m_low2) && c.a == (uint16_t)(020000u | p2m_low2)
+              && c.d == 0161610 && c.x == 0,
+          "ND-100 200B XFRCV on port 1: T 1, A 020000B XOR port 2's low word, D the id, X 0 (MONXK H)");
+    nd100_init(&c);
+    c.t = 014; c.a = 0145; c.d = p2m_low1; c.x = 2;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "XFSND") != NULL && c.t == 014,
+          "ND-100 200B XFSND to another system: stopped by name (the network is not built)");
     /* XFWRI, XFMST, XFREA, XFRHD, XFRES as nd-lang probe MONXD measured on lane 2: 90 bytes at 0,
      * 3 at -1, 2 at 93 (rounded up to 94, byte 93 0): 96 bytes. */
     mon_xmsg_session_end(mon_session());   /* MONXD ran as a fresh program */
@@ -696,10 +749,10 @@ static void test_200B(void)
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0000101 && c.d == 0000126 && c.x == 0177406,
           "ND-100 200B XFRHD of -1 after the write: the letter's bytes 0-5 (MONXH F)");
     nd100_init(&c);
-    c.t = 014; c.a = 0; c.d = 0132; c.x = lport;   /* XFSND to a magic number: not open (BUGS.md M58) */
+    c.t = 014; c.a = 0; c.d = 0132; c.x = lport;   /* XFSND to system 0: not this system, the network is not built */
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
               && strstr(ctx.halt_reason, "XFSND") != NULL && c.t == 014,
-          "ND-100 200B XFSND with no option: stopped by name, registers as they were");
+          "ND-100 200B XFSND with no option to system 0: stopped by name, registers as they were");
     nd100_init(&c);
     c.t = 023014; c.a = 0; c.d = 0132; c.x = lport;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 1 && c.d == 0132 && c.x == lport,

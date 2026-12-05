@@ -113,6 +113,13 @@ emulation:
     closed port XEIPN); messages queued on the port go with it. XFOPN takes no XFPRM, so no port is
     permanent and -1 closes what -2 does; a port held by another program, port 0 and other values
     stop by name.
+    XFP2M gives the system number in A and port << 7 | the random part in D, as lane 2 does; the
+    system number is the host's (ndmonlib MonSystem.xmsg_system_number, set with
+    mon_xmsg_system_set_number; sintranx from a named setting, default 900); with none given XFP2M
+    stops by name. XFSND with no option to the magic number of a local port is answered as lane 2
+    answers it (T 1, A 1, D X as loaded); to another system it stops by name. XFRCV gives in A the
+    sender's hashed magic number, the system number shifted left 11 XOR the low word (XMSG kernel
+    L03 MFRCV, carved).
     Functions not measured, and other option forms, stop by name. The ND-500
     doors are 512B and 513B; an ND-500 200B stops by name.
   verified:
@@ -138,6 +145,8 @@ emulation:
       evidence: 'nd-lang probe MONXO on lane 2, 2026-12-05 (docs/measurements/xmsg-second-port-2026-12-05.md section 6); XEBFC in XMSG-VALUES-L.SYMB'
     - claim: 'XFCLS gives T 1 and leaves A, D and X as loaded (also for -1 and -2); a closed port gives XEIPN; a message queued on the closed port is released; a message the program received stays its current message after the close of its port'
       evidence: 'nd-lang probe MONXJ on lane 2, 2026-12-05 (docs/measurements/xmsg-close-2026-12-05.md); Communication Guide ND-60.134.2 4.3.1.2 ("If A=-1, all non-permanent ports will be closed. If A=-2, all ports ...")'
+    - claim: 'The hashed magic number XFRCV gives in A (RPORT) is (system number << 11) XOR the low word of the sender''s magic number, in 16 bits. With system 100 that is 020000B XOR the low word, which equals 020000B | the low word while the port is below 100B; from port 100B on, bit 13 of the low word is flipped, not set'
+      evidence: 'XMSG kernel L03 (SINTRAN/XMSG/DOC/COSMOS-RE/ENNS0-Startup-RE-2026-07-23/xmsg-L-binaries/XMSG-KERNEL-L03.BPUN), inside MFRCV (126062B): 126217B 024540 LDD 140,B (A the system word, D the low word), 126220B 156413 SHA ZIN 13 (A shifted left 11), 126221B 145015 REXO SD DA (A := A XOR D), 126223B 006013 STA 13,X (the A given back). Carved 2026-12-05 with nd100-tools nd100-dis. It agrees with every lane-2 value: 021666B for 001666B (MONXA K), 021671B and 021630B for port 7 (MONXE)'
   unverified:
     - 'What XFCLS does with a secure message queued on the port, or a port current message, being "returned to the sender" (guide 4.3.1.2): XROUT''s answer was released, which taken alone does not show whether it was returned first.'
     - 'XFCLS of a permanent port (XFOPN with XFPRM) by -1, and XFCLS of a port held by another program or of port 0: not measured.'
@@ -146,7 +155,7 @@ emulation:
     - 'Whether XFRHD of -1 can find a port default message that is not also the task''s current message (appendix B names both; every case measured had them the same).'
     - 'What a transmission to a port with the wake-up bit set does to a program that is not waiting.'
     - 'The XMSG M00 kernel of lane 2 is taken to have the L03 ZRAND (the M06 symbol list has the same names); the M kernel binary was not read.'
-    - 'What the 020000B in the hashed magic number stands for (seen only with system number 100).'
+    - 'That lane 2''s XMSG M00 kernel hashes as the L03 MFRCV does: only system 100 was measured, and 100 << 11 = 020000B; a lane-2 boot with another system number was not made. MFRCV also has another path (126210B-126216B: when word 67B of its block AND 107B is 56B, A is word 143B instead of the hash); which receives take it is not decoded.'
     - 'Why XFP2M of the sending port gave XEIPN (177752B) right after the XFSND to XROUT (MONXE run 2, case E).'
     - 'Whether 010214B and 006707B are the same on another XMSG generation: they are lane 2''s (XMSG M00 on SINTRAN III VSX/500 L).'
     - 'X after a STOP-XMSG and START-XMSG: taken as the number of starts (guide section 4.1, "restart count"); not measured past 1.'
@@ -196,3 +205,8 @@ changes:
     old: 'XFDCT stopped by name; XFREL of a freed message id stopped by name'
     new: 'XFDCT: T 1, A D X as loaded, the task disconnected; XFREL of a freed id: T 177763B (XEBFC), A as loaded'
     why: 'nd-lang probe MONXO on lane 2 measured both'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XFP2M and XFSND with no option stopped by name; XFRCV gave A 020000B | the low word and stopped for a sender port of 100B or more; the system number was 0'
+    new: 'XFP2M: T 1, A the system number, D the low word, A 0 XEIPN; XFSND with no option to a local magic number: T 1, A 1, D X as loaded; XFRCV A: system << 11 XOR the low word; the system number is the host''s (MonSystem.xmsg_system_number)'
+    why: 'Owner decision 2026-12-05: the system number is a named sintranx setting, default 900. The hash carved from the XMSG kernel L03 MFRCV 126217B-126221B; XFP2M and XFSND as nd-lang probes MONXA, MONXC, MONXK, MONXL measured on lane 2'

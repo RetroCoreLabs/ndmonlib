@@ -88,9 +88,24 @@ void mon_xmsg_system_start(void)
 {
     MonSystem *sys = mon_system();
     mon_xmsg_stop(sys->xmsg);   /* a START-XMSG makes the tables again */
-    sys->xmsg = mon_xmsg_start(0u, mon_xmsg_system_atim2);
+    sys->xmsg = mon_xmsg_start(sys->xmsg_system_number, mon_xmsg_system_atim2);
     mon_xmsg_set_events(sys->xmsg, &sys->xmsg_events);
     if (sys->xmsg) sys->xmsg_starts = (uint16_t)(sys->xmsg_starts + 1u);
+}
+
+void mon_xmsg_system_set_number(uint16_t system_number)
+{
+    MonSystem *sys = mon_system();
+    sys->xmsg_system_number = system_number;
+    if (sys->xmsg) sys->xmsg->system = system_number;
+}
+
+uint16_t mon_xmsg_hashed_magic(uint32_t magic)
+{
+    /* MFRCV 126217B LDD 140,B: A the system (high word), D the low word; 126220B SHA ZIN 13:
+     * A := A << 11; 126221B REXO SD DA: A := A XOR D. */
+    const uint16_t system = (uint16_t)(magic >> 16);
+    return (uint16_t)(((uint32_t)system << 11) ^ (magic & 0xFFFFu));
 }
 
 void mon_xmsg_system_stop(void)
