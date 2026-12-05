@@ -562,9 +562,20 @@ static void test_200B(void)
         };
         memcpy(&nd100_mem[061770], letter, sizeof letter);
     }
+    /* XFRHD with A 177777B (-1): the current message (Communication Guide ND-60.134.2 4.3.2.7 and
+     * appendix B), as nd-lang probe MONXH measured on lane 2; every case back at P+1 */
+    nd100_init(&c);
+    c.t = 04; c.a = 0177777; c.d = 1; c.x = 2;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765 && c.a == 0177777 && c.d == 1 && c.x == 2
+              && c.skip == 0,
+          "ND-100 200B XFRHD of -1 with no message: T 177765B XENDM, A D X as loaded, P+1 (MONXH B)");
     nd100_init(&c);
     c.t = 02; c.a = 02000; c.d = 070672; c.x = 063170;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161610, "ND-100 200B XFGET for the letter: 161610B");
+    nd100_init(&c);
+    c.t = 04; c.a = 0177777; c.d = 1; c.x = 2;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0 && c.d == 0 && c.x == 0 && c.skip == 0,
+          "ND-100 200B XFRHD of -1 after XFGET: T 1, the empty message's bytes 0-5 (MONXH D)");
     nd100_init(&c);
     c.t = 012; c.a = 0161610; c.d = 070672; c.x = 063170;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a >= 1, "ND-100 200B XFOPN for the letter");
@@ -572,6 +583,10 @@ static void test_200B(void)
     nd100_init(&c);
     c.t = 07; c.a = 061770; c.d = 0132; c.x = 0;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == 0132, "ND-100 200B XFWRI the 90 bytes of the letter");
+    nd100_init(&c);
+    c.t = 04; c.a = 0177777; c.d = 1; c.x = 2;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0000101 && c.d == 0000126 && c.x == 0177406,
+          "ND-100 200B XFRHD of -1 after the write: the letter's bytes 0-5 (MONXH F)");
     nd100_init(&c);
     c.t = 014; c.a = 0; c.d = 0132; c.x = lport;   /* XFSND to a magic number: not open (BUGS.md M58) */
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
@@ -585,6 +600,10 @@ static void test_200B(void)
     c.t = 07; c.a = 061770; c.d = 2; c.x = 0;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765,
           "ND-100 200B XFWRI after the XFSND: XENDM, the letter has left the program");
+    nd100_init(&c);
+    c.t = 04; c.a = 0177777; c.d = 1; c.x = 2;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765 && c.a == 0177777 && c.d == 1 && c.x == 2,
+          "ND-100 200B XFRHD of -1 after the send: XENDM, A D X as loaded (MONXH H)");
     {
         uint32_t own = 0;
         check(mon_xmsg_p2m(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), lport, &own) == 1,
@@ -597,6 +616,12 @@ static void test_200B(void)
               "D the letter's id, X 90 bytes (MONXE F)");
         check(mon_xmsg_port_wake(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), lport) == 0,
               "a message received: no wake-up bit on the port");
+        const uint16_t from = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 04; c.a = 0177777; c.d = from; c.x = 0161610;   /* NOTIS-DS-NO-D04's call 27 */
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0000002 && c.d == 0000126
+                  && c.x == 0177406 && c.skip == 0,
+              "ND-100 200B XFRHD of -1 after the receive: the answer's bytes 0-5, byte 1 2 XRUNN (MONXH J)");
     }
     nd100_init(&c);
     c.t = 06; c.a = 062200; c.d = 4; c.x = 0;
@@ -613,9 +638,57 @@ static void test_200B(void)
               && mon_xmsg_port_wake(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), lport) == 1,
           "ND-100 200B XFRCV with XFWAK of an empty port: T 0, A 0, D and X kept, the wake-up bit set (MONXF C)");
     nd100_init(&c);
-    c.t = 0100015; c.a = lport; c.d = 0; c.x = 0;
-    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && c.t == 0100015,
-          "ND-100 200B XFRCV with XFWTF: stopped by name (the wait is not built)");
+    c.t = 0100015; c.a = lport; c.d = 01777; c.x = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "XFWTF") != NULL && c.t == 0100015,
+          "ND-100 200B XFRCV with XFWTF, nothing queued, no run library to wait: stopped by name");
+    {
+        /* Under a run library (sintranx): the call asks for a wait of its own, made on the
+         * program's thread, and sets no register; a message queued on the port moves the counter
+         * the wait looks at; made again, the call receives it (nd-lang probe MONXI E: with a
+         * message queued XFWTF answers as a receive with no option does). */
+        volatile int stop = 0;
+        nd100_init(&c);
+        c.t = 0100015; c.a = lport; c.d = 01777; c.x = 1;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0200;
+        ctx.waits_made = 1;
+        ctx.run_stop = &stop;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && ctx.wait_requested && ctx.call_wait.wait != NULL
+                  && ctx.call_wait.timeout_ms == -1 && !ctx.halt_requested && c.t == 0100015 && c.a == lport
+                  && c.d == 01777 && c.x == 1,
+              "ND-100 200B XFRCV with XFWTF, nothing queued: a wait of its own, no limit, registers untouched");
+        const MonCallWait w = ctx.call_wait;
+        check(w.wait && w.wait(w.context, w.ticket, 0) == MON_WAIT_TIMEOUT, "the XFWTF wait: nothing came yet");
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        uint16_t p2 = 0, mid = 0;
+        uint32_t to = 0;
+        check(mon_xmsg_open(mon_xmsg_system(), task, &p2) == 1 && mon_xmsg_p2m(mon_xmsg_system(), task, lport, &to) == 1
+                  && mon_xmsg_get(mon_xmsg_system(), task, 16u, &mid) == 1
+                  && mon_xmsg_send(mon_xmsg_system(), task, 0, to, p2) == 1,
+              "a message sent to the waiting port from a second port");
+        check(w.wait && w.wait(w.context, w.ticket, -1) == MON_WAIT_WOKEN, "the XFWTF wait: woken by the message");
+        nd100_init(&c);
+        c.t = 0100015; c.a = lport; c.d = 01777; c.x = 1;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0200;
+        ctx.waits_made = 1;
+        ctx.run_stop = &stop;
+        ctx.wait_retry = 1;
+        ctx.wait_result = MON_WAIT_WOKEN;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && !ctx.wait_requested && c.t == 1 && c.x == 0
+                  && c.skip == 0,
+              "ND-100 200B XFRCV with XFWTF made again: the message received, T 1 (normal), X 0 bytes");
+        check(mon_xmsg_release(mon_xmsg_system(), task) == 1 && mon_xmsg_close(mon_xmsg_system(), task, p2) == 1,
+              "the message released, the second port closed");
+    }
+    nd100_init(&c);
+    c.t = 03; c.a = 0161610; c.d = 0; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFREL of the answer (MONXH L)");
+    nd100_init(&c);
+    c.t = 04; c.a = 0177777; c.d = 1; c.x = 2;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765 && c.a == 0177777 && c.d == 1 && c.x == 2,
+          "ND-100 200B XFRHD of -1 after the release: XENDM, A D X as loaded (MONXH M)");
     nd100_init(&c);
     c.t = 022014; c.a = 0; c.d = 0132; c.x = lport;   /* XFSND XFROU+XFRRO, not secure: not measured */
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested, "ND-100 200B XFSND XFROU not secure: stopped by name");

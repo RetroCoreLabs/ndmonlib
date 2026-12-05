@@ -84,6 +84,10 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONXA.MAC cases C to M, same run'
       - what: 'XFWRI 132B bytes at 0, 3 at -1, 2 at 135B: T 1, A X kept, D the bytes written; the message then 140B (96) bytes, byte 135B 0 (the odd displacement rounded up); XFMST of an XFGET message: T 1, A 0, D 0, X the length; XFREA 144B at 0: T 1, D 140B, the bytes as written; XFRHD: T 1, A D X bytes 0-5; then XFWRI with XFRES (10007B) 2 bytes at -1: XFMST X 10B (written at 6: -1 is the current displacement, XFRHD set it to 6); XFWRI after XFREL: T 177765B (XENDM), A D kept'
         evidence: 'nd-lang tools/image/nd100-probes/MONXD.MAC, run with tools/image/lane2-nd100.sh (lane 2, 2026-12-04)'
+      - what: 'XFRHD with A 177777B (-1), D 1, X 2: with no message T 177765B (XENDM), A D X as loaded; after XFGET T 1, A D X 0 (the empty message); after an XFWRI the written bytes 0-5; right after the XFSND of that message XENDM again; after an XFRCV the received message''s bytes 0-5 (NOTIS-DS-NO-D04''s call 27, T 4 A 177777B D 021666B X 161610B: T 1, A 000002B, D 000126B, X 177406B), the same again; after XFREL of it XENDM. Every case back at P+1'
+        evidence: 'nd-lang tools/image/nd100-probes/MONXH.MAC, run with tools/image/lane2-nd100.sh (lane 2, 2026-12-05); nd-lang docs/measurements/xmsg-xfrhd-current-2026-12-05.md'
+      - what: 'XFRCV with XFWTF (T 100015B), D 1777B, X 1: with XROUT''s answer queued T 2, A 021666B, D 161610B, X 132B at once, as with no option; on an empty port the call did not come back in 40 s (the program waits)'
+        evidence: 'nd-lang tools/image/nd100-probes/MONXI.MAC cases E and G, run with tools/image/lane2-nd100.sh (lane 2, 2026-12-05); nd-lang docs/measurements/xmsg-xfrhd-current-2026-12-05.md'
     handler_check:
       ndmonlib: src/handlers/mon_200B_XMSGFunction.c
 emulation:
@@ -97,7 +101,12 @@ emulation:
     as a task of its own (src/support/mon_xrout.c): XSLET to a name nobody holds comes back as
     lane 2 answers it. XFRCV with no option or with XFWAK is answered as lane 2 answers it; the
     random part of the magic numbers comes from ZRAND seeded from SINTRAN's clock cell ATIM2
-    (004137B, BUGS.md M58). XFRCV with XFWTF (wait) stops by name: the wait is not built.
+    (004137B, BUGS.md M58). XFRHD with A -1 reads the current message, XENDM when there is none,
+    as lane 2 answers it. XFRCV with XFWTF alone: a queued message is received at once; with
+    none the program waits on its own thread (never the central SINTRAN thread) until a message is
+    queued on any port, then the call is made again (ndmonlib mon_xmsg_wait, through the run
+    libraries' call wait, as 104B waits). Without a run library to make that wait it stops by name;
+    XFWTF with XFWAK stops by name.
     Functions not measured, and other option forms, stop by name. The ND-500
     doors are 512B and 513B; an ND-500 200B stops by name.
   verified:
@@ -113,7 +122,14 @@ emulation:
       evidence: 'nd-lang probes MONXF cases B, C, J, K, L and MONXG on lane 2, 2026-12-05'
     - claim: 'The random part of a magic number: ZRAND (XMSG kernel L03 131152B) loads its seed, whenever it is 0, from SINTRAN resident cell 004137B, which is ATIM2, the low word of ATIME (004136B), the 20 ms basic time units counted since the system start. Two ports opened one after the other got 071B then 146B on one boot and 066B then 107B on two others: consecutive ZRAND outputs, (53r + 25) mod 128'
       evidence: 'L07 SYMBOL-1-LIST (tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/011-S3ERRL/011-S3ERRL.symbols.txt: 4136B ATIME/ATIM1, 4137B ATIM2); XMSG kernel L03 symbols (SINTRAN/XMSG/DOC/COSMOS-RE/xmsg-kernel-l03-symbols-decoded.txt: 004137 ATIM2); NPL MP-P2-2.NPL 070777 ENT13 "ATIME; D+1; A:=A+C; AD=:ATIME"; ND-820023-1 (time counts zero at start-up); nd-lang probes MONXF, MONXG (XFP2M cases E, F)'
+    - claim: 'A message pointer of -1 in XFRHD is the current message: the last one the task got, wrote or received; none after it was sent or released (XENDM, 177765B, A D X as loaded)'
+      evidence: 'nd-lang probe MONXH on lane 2, 2026-12-05; Communication Guide ND-60.134.2 section 4.3.2.7 and appendix B ("If a message pointer of -1 is used, the default port message will be used if possible ..., otherwise the task default will apply")'
+    - claim: 'XFRCV with XFWTF answers a queued message as a receive with no option does; with nothing queued the program does not come back from the call'
+      evidence: 'nd-lang probe MONXI cases E and G on lane 2, 2026-12-05; Communication Guide ND-60.134.2 4.3.2.10 ("if XFWTF is set, the task is suspended until the next message arrives")'
   unverified:
+    - 'What a waiting XFRCV with XFWTF gives when another program''s message wakes it: taken as a receive of that message (guide 4.3.2.10), not measured; lane 2 runs one program per probe.'
+    - 'What ESCAPE does to a program waiting in XFRCV with XFWTF (MONXI G: ESCAPE was typed after 40 s; no @ was seen before the run was stopped).'
+    - 'Whether XFRHD of -1 can find a port default message that is not also the task''s current message (appendix B names both; every case measured had them the same).'
     - 'Why a message sent with XFSND from a second port of the same program (X = P2) to the magic number of P1 was not seen by XFRCV on P1 (T 0), with or without a wake-up armed before (MONXF, MONXG case L), while a send from port 7 to its own magic arrived (MONXA J, K).'
     - 'What a transmission to a port with the wake-up bit set does to a program that is not waiting.'
     - 'The XMSG M00 kernel of lane 2 is taken to have the L03 ZRAND (the M06 symbol list has the same names); the M kernel binary was not read.'
@@ -142,3 +158,13 @@ changes:
     old: 'XFRCV stops by name on the hashed magic number (M58)'
     new: 'XFRCV with no option and with XFWAK as measured; the random part seeded from ATIM2 (M58 settled); XFRCV with XFWTF stops by name'
     why: 'NOTIS-DS-NO-D04 calls XFRCV with XFWAK at its sixth XMSG call (sintranx MON-LOG call 26); nd-lang probes MONXE, MONXF, MONXG measured it on lane 2; the seed cell 004137B is ATIM2 in ND''s own symbol lists'
+  - date: '2026-12-05'
+    field: calling, emulation
+    old: 'XFRHD of 177777B stopped by name (XMSG error -6, not a message id)'
+    new: 'XFRHD of -1 reads the current message; with none T 177765B (XENDM), A D X as loaded, P+1'
+    why: 'NOTIS-DS-NO-D04 calls XFRHD with A 177777B at its seventh XMSG call (sintranx MON-LOG call 27); nd-lang probe MONXH measured it on lane 2'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XFRCV with XFWTF stopped by name (the wait not built)'
+    new: 'XFRCV with XFWTF alone: a queued message at once; with none the program waits on its own thread until a message is queued on a port, then the call is made again'
+    why: 'sintranx plan-xmsg step 2; nd-lang probe MONXI measured the queued case and the wait on lane 2'

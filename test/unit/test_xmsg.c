@@ -306,8 +306,56 @@ static void test_xrout_letter(void)
     mon_xmsg_stop(k);
 }
 
+/* XFWTF: the program waits on its own thread (mon_xmsg_wait) for the event counter the kernel
+ * moves whenever a message is queued on a port (plan-xmsg section 7). */
+static void test_wait(void)
+{
+    uint64_t events = 0;
+    volatile int stop = 0;
+    MonXmsg *k = mon_xmsg_start(102u, test_atim2);
+    mon_xmsg_set_events(k, &events);
+    uint16_t cport = 0, sport = 0, msg = 0;
+    CHECK(mon_xmsg_open(k, SERVER, &sport) == 1);
+    CHECK(mon_xmsg_open(k, CLIENT, &cport) == 1);
+    uint32_t smagic = 0;
+    CHECK(mon_xmsg_p2m(k, SERVER, sport, &smagic) == 1);
+    MonXmsgReceived rx;
+    CHECK(mon_xmsg_receive(k, SERVER, MON_XF_OPT_WTF, sport, &rx) == MON_XMSG_WAIT);
+    uint64_t ticket = mon_xmsg_events(k);
+    const MonXmsgWait w = { &stop, &events };
+    CHECK(mon_xmsg_wait((void *)&w, ticket, 0) == MON_WAIT_TIMEOUT);   /* nothing came */
+    CHECK(mon_xmsg_get(k, CLIENT, 16u, &msg) == 1);
+    CHECK(mon_xmsg_events(k) == ticket);                              /* a buffer is no message on a port */
+    CHECK(mon_xmsg_send(k, CLIENT, 0, smagic, cport) == 1);
+    CHECK(mon_xmsg_events(k) != ticket);
+    CHECK(mon_xmsg_wait((void *)&w, ticket, -1) == MON_WAIT_WOKEN);   /* the send wakes the wait */
+    CHECK(mon_xmsg_receive(k, SERVER, MON_XF_OPT_WTF, sport, &rx) == MON_XM_TNO);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    /* XROUT's answer to a letter is a message queued on the sender's port too. */
+    ticket = mon_xmsg_events(k);
+    CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
+    {
+        uint8_t letter[90];
+        uint32_t n = 0;
+        letter_bytes(letter);   /* NOTIS-DS-NO-D04's XSLET to *UEXPM, which nobody holds */
+        CHECK(mon_xmsg_write(k, CLIENT, 0, letter, sizeof letter, 0, &n) == 1);
+    }
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, cport) == 1);
+    CHECK(mon_xmsg_events(k) == ticket);   /* a letter queued for XROUT is not on a port yet */
+    const char *why = NULL;
+    const int served = mon_xrout_serve(k, &why);
+    CHECK(served == 1);
+    CHECK(mon_xmsg_events(k) != ticket);
+    /* The run ends: the wait is given up at once. */
+    ticket = mon_xmsg_events(k);
+    stop = 1;
+    CHECK(mon_xmsg_wait((void *)&w, ticket, -1) == MON_WAIT_ABORTED);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
+    test_wait();
     test_xrout_letter();
     test_port_order();
     test_random();

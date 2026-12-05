@@ -1,7 +1,8 @@
 /*
  * mon_xmsg.c - the XMSG kernel core of one emulated SINTRAN III (mon_xmsg.h, docs/plan-xmsg.md).
  *
- * Only the central SINTRAN thread calls this; it holds no locks and never waits.
+ * Only the central SINTRAN thread calls this; it holds no locks and never waits. mon_xmsg_wait is
+ * the one function run on a program's thread, and it reads only the event counter and a stop flag.
  */
 #include "mon_xmsg.h"
 #include "mon_session.h"
@@ -58,7 +59,14 @@ struct MonXmsg {
     XmsgMessage messages[MON_XMSG_MESSAGES];
     XmsgTask tasks[MON_XMSG_PORTS];   /* at most one task per port opened, plus buffers only */
     uint16_t route_head, route_tail;  /* letters queued for XROUT (its routing port, XRPRT) */
+    uint64_t *events;       /* the host's event counter (mon_xmsg_set_events), or NULL */
 };
+
+/* A message was queued on a port: the counter a waiting XFRCV with XFWTF looks at moves. */
+static void queued(MonXmsg *k)
+{
+    if (k->events) (void)__atomic_add_fetch(k->events, 1u, __ATOMIC_RELEASE);
+}
 
 /* ZRAND (kernel L03 131152B, carved): a zero seed is first loaded from SINTRAN's ATIM2; then
  * seed := seed * 012465B + 033031B (16 bits) and the low 7 bits are taken; 0 and 127 are drawn
@@ -81,6 +89,7 @@ void mon_xmsg_system_start(void)
     MonSystem *sys = mon_system();
     mon_xmsg_stop(sys->xmsg);   /* a START-XMSG makes the tables again */
     sys->xmsg = mon_xmsg_start(0u, mon_xmsg_system_atim2);
+    mon_xmsg_set_events(sys->xmsg, &sys->xmsg_events);
     if (sys->xmsg) sys->xmsg_starts = (uint16_t)(sys->xmsg_starts + 1u);
 }
 
@@ -307,6 +316,42 @@ static XmsgMessage *current_of(MonXmsg *k, MonXmsgTask task, XmsgTask **out_task
     return (x->in_use && x->owner == task) ? x : NULL;
 }
 
+void mon_xmsg_set_events(MonXmsg *k, uint64_t *events)
+{
+    if (k) k->events = events;
+}
+
+uint64_t mon_xmsg_events(const MonXmsg *k)
+{
+    return (k && k->events) ? __atomic_load_n(k->events, __ATOMIC_ACQUIRE) : 0u;
+}
+
+MonWaitResult mon_xmsg_wait(void *context, uint64_t ticket, int64_t timeout_ms)
+{
+    const MonXmsgWait *w = (const MonXmsgWait *)context;
+    struct timespec t0, t1;
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (;;) {
+        if (w->stop && __atomic_load_n(w->stop, __ATOMIC_ACQUIRE)) return MON_WAIT_ABORTED;
+        if (w->events && __atomic_load_n(w->events, __ATOMIC_ACQUIRE) != ticket) return MON_WAIT_WOKEN;
+        if (timeout_ms >= 0) {
+            (void)clock_gettime(CLOCK_MONOTONIC, &t1);
+            const int64_t gone = (int64_t)(t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
+            if (gone >= timeout_ms) return MON_WAIT_TIMEOUT;
+        }
+        mon_clock_hold(2);
+    }
+}
+
+int mon_xmsg_current(MonXmsg *k, MonXmsgTask task, uint16_t *msg)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgTask *t = NULL;
+    if (!current_of(k, task, &t)) return MON_XE_NDM;
+    *msg = (uint16_t)(t->current + 1u);
+    return 1;
+}
+
 int mon_xmsg_release_msg(MonXmsg *k, MonXmsgTask task, uint16_t msg)
 {
     if (!k) return MON_XE_NRU;
@@ -437,6 +482,7 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
         p->tail = m;
     }
     t->current = NO_INDEX;
+    queued(k);
     return 1;
 }
 
@@ -541,5 +587,6 @@ int mon_xmsg_route_answer(MonXmsg *k)
     else k->messages[p->tail].next = m;
     p->tail = m;
     t->current = NO_INDEX;
+    queued(k);
     return 1;
 }

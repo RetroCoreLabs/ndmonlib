@@ -34,6 +34,7 @@
  *   XFREA (T 6, A the user buffer, D bytes, X displacement): T 1, A and X as loaded, D the bytes
  *   read (MONXD F).
  *   XFRHD (T 4, A the message id): T 1, A D X bytes 0-5; the displacement becomes 6 (MONXD G, I).
+ *   XFRHD with A 177777B (-1): the current message; with none T 177765B (XENDM), A D X as loaded (MONXH).
  *   XFMST (T 9, A the message id) of a buffer of the program's own XFGET: T 1, A 0, D 0, X its
  *   length (MONXD E, I); of a received message: not measured, stopped by name.
  * Stopped by name: the call before the host has started XMSG (what SINTRAN III answers then is
@@ -47,6 +48,7 @@
 #include "mon_calling_gen.h"
 #include "mon_session.h"
 #include "mon_xmsg.h"
+#include "mon_wait.h"
 
 #include <stdio.h>
 
@@ -109,7 +111,15 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         if (task == 0u)
             return stop(ctx, "the session has no background program, so no XMSG task (not measured)");
         uint16_t msg = 0;
-        if (fn == 4u || fn == 9u) {   /* XFRHD, XFMST: A the message id */
+        if (fn == 4u && (a->InA & 0xFFFFu) == 0xFFFFu) {
+            /* XFRHD of -1: the current message (Communication Guide ND-60.134.2 4.3.2.7, appendix B);
+             * none gives XENDM, A D X as loaded, at P+1 (nd-lang probe MONXH B, H, M on lane 2) */
+            if (mon_xmsg_current(k, task, &msg) != 1) {
+                a->RegT = (uint16_t)MON_XE_NDM;
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
+        } else if (fn == 4u || fn == 9u) {   /* XFRHD, XFMST: A the message id */
             const uint32_t off = (uint32_t)a->InA - XMSG_LANE2_FIRST_MESAD;
             if (a->InA < XMSG_LANE2_FIRST_MESAD || off % XMSG_MESAD_STEP != 0u) {
                 snprintf(text, sizeof text, "%s of %06oB, not a message id: the answer is not measured",
@@ -244,15 +254,32 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * the low word of its XFP2M answer with 020000B added (MONXA E/K, MONXE E/F). Measured on one
      * system (number 100) with ports below 100B only: a sender port of 100B or more, where
      * port << 7 reaches bit 13, stops by name (BUGS.md M59). The random part comes from ZRAND,
-     * seeded from ATIM2 (BUGS.md M58, settled). XFWTF (wait) is not built here: the wait must be
-     * made on the program's thread, never the kernel thread (sintranx plan-xmsg section 7). */
-    if (fn == 13u && (options & ~(uint32_t)MON_XF_OPT_WAK) == 0u) {
+     * seeded from ATIM2 (BUGS.md M58, settled).
+     * XFWTF alone (T 100015B): with a message queued answered as with no option (nd-lang probe
+     * MONXI E on lane 2); with nothing queued the program is "suspended until the next message
+     * arrives" (Communication Guide ND-60.134.2 4.3.2.10; MONXI G did not come back in 40 s). The
+     * wait is made on the program's thread, never the central one (sintranx plan-xmsg section 7):
+     * the call asks for a wait of its own (mon_request_wait, as 104B does) on the XMSG event
+     * counter, which moves whenever a message is queued on a port, and is made again from its
+     * start after it. XFWTF with XFWAK is not measured and stops by name. */
+    if (fn == 13u && ((options & ~(uint32_t)MON_XF_OPT_WAK) == 0u || options == MON_XF_OPT_WTF)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
             return stop(ctx, "XFRCV: the session has no background program, so no XMSG task (not measured)");
         MonXmsgReceived r;
         const int st = mon_xmsg_receive(k, task, options, (uint16_t)a->InA, &r);
+        if (st == MON_XMSG_WAIT) {
+            if (!ctx->waits_made)
+                return stop(ctx, "XFRCV with XFWTF: nothing is queued, and no run library makes the program's wait");
+            MonSession *s = mon_session();
+            s->xmsg_wait.stop = ctx->run_stop;
+            s->xmsg_wait.events = &mon_system()->xmsg_events;
+            const MonCallWait w = {mon_xmsg_wait, (void *)&s->xmsg_wait, mon_xmsg_events(k),
+                                   "200B XFRCV XFWTF", -1};
+            mon_request_wait(ctx, &w);
+            return MON_SUCCESS;
+        }
         if (st == 0) {
             a->RegT = 0u;
             a->RegA = 0u;

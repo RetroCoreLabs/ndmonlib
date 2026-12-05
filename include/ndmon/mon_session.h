@@ -334,6 +334,11 @@ typedef struct MonSession {
 
     /* The MODE jobs running in this session, or NULL (mon_mode.c; freed by mon_session_end) */
     struct MonModeState* mode;
+
+    /* What the program's XFRCV with XFWTF waits on (mon_xmsg.h MonXmsgWait: the run's stop flag
+     * and MonSystem.xmsg_events), set by the 200B door before it asks for the wait; read on the
+     * program's thread until the wait returns. */
+    struct { const volatile int* stop; const uint64_t* events; } xmsg_wait;
 } MonSession;
 
 /* =========================================================================
@@ -409,6 +414,10 @@ typedef struct MonSystem {
     /* The XMSG tables (ports, message elements, tasks) while XMSG runs; NULL otherwise. Owned by
      * the central SINTRAN thread, as every part of this record. */
     struct MonXmsg *xmsg;
+    /* Messages queued on ports since the system start (mon_xmsg_set_events): written by the
+     * central thread only, atomically; read by a program's thread while it waits in XFRCV with
+     * XFWTF (mon_xmsg_wait). Outlives the tables, so a wait never reads freed memory. */
+    uint64_t xmsg_events;
 } MonSystem;
 
 /* The emulated SINTRAN III. */

@@ -4,7 +4,9 @@
  * Ports, magic numbers, message buffers, send and receive between the tasks of one system. The
  * MON 200B register door (ND-100) and the 512B/513B doors (ND-500) are built on top of this; the
  * network layer joins it later. Only the central SINTRAN thread calls it: no locks, no threads,
- * and it never waits - a call that would wait gives MON_XMSG_WAIT back to the door.
+ * and it never waits - a call that would wait gives MON_XMSG_WAIT back to the door. The door then
+ * has the program wait on its own thread (mon_xmsg_wait, below) for the event counter that this
+ * core moves whenever a message is queued on a port: the one value read by another thread.
  *
  * Sources and proof levels (plan section 2):
  *  - Function numbers, option bits, message types, error numbers: ND's own constants, version M
@@ -21,6 +23,7 @@
 #define MON_XMSG_H
 
 #include <stdint.h>
+#include "mon_types.h"   /* MonWaitResult */
 
 #ifdef __cplusplus
 extern "C" {
@@ -144,6 +147,30 @@ int mon_xmsg_release(MonXmsg *k, MonXmsgTask task);
 int mon_xmsg_write_header(MonXmsg *k, MonXmsgTask task, const uint8_t bytes[6]);
 /* XFRHD: the first six bytes of the task's message msg; its displacement becomes 6 (MONXD). */
 int mon_xmsg_read_header(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint8_t bytes[6]);
+/* The task's current message (a message pointer of -1, Communication Guide ND-60.134.2 appendix B):
+ * 1 and *msg its number, or MON_XE_NDM when the task has none (nd-lang probe MONXH on lane 2: XFRHD
+ * of -1 with no message, after the message was sent, after it was released). */
+int mon_xmsg_current(MonXmsg *k, MonXmsgTask task, uint16_t *msg);
+
+/* The event counter (XFWTF, sintranx plan-xmsg section 7): the core adds 1 to *events, atomically,
+ * whenever a message is queued on a port (XFSND, XROUT's answer). The counter belongs to the host
+ * and outlives the tables (MonSystem.xmsg_events for the system's XMSG); NULL: none is kept. */
+void mon_xmsg_set_events(MonXmsg *k, uint64_t *events);
+/* The counter now (0 with none): read on the central thread, in the same look that found nothing
+ * queued, and given to the wait as its ticket, so no message is missed. */
+uint64_t mon_xmsg_events(const MonXmsg *k);
+
+/* What the wait of an XFRCV with XFWTF looks at; the door keeps it in the program's MonSession
+ * (MonSession.xmsg_wait) for the length of the wait. */
+typedef struct MonXmsgWait {
+    const volatile int *stop;     /* the run's stop flag, or NULL */
+    const uint64_t *events;       /* the system's event counter */
+} MonXmsgWait;
+/* MonCallWait.wait for XFWTF (mon_types.h), on the program's thread: MON_WAIT_WOKEN as soon as the
+ * counter is not the ticket (a message was queued on some port: the call looks again),
+ * MON_WAIT_ABORTED when the stop flag is set, MON_WAIT_TIMEOUT after timeout_ms (-1: none). Looks
+ * every 2 ms; touches nothing but the two cells it is given. */
+MonWaitResult mon_xmsg_wait(void *context, uint64_t ticket, int64_t timeout_ms);
 /* XFWRI: n bytes at displacement disp (-1: at the current displacement, MONXD; odd: rounded up,
  * the byte skipped is 0);
  * options MON_XF_OPT_RES. *written the bytes written (cut at the buffer's size). 1 or an XE error. */

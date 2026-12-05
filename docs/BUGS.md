@@ -171,6 +171,16 @@ stands for (seen only on system 100; a sender port of 100B or more, where port <
 stops by name), and why a send from a program's second port to its first was not seen on the first
 (MONXF, MONXG case L).
 
+2026-12-05, XFRHD of -1 and XFRCV with XFWTF (nd-lang probes MONXH, MONXI on lane 2,
+`docs/measurements/xmsg-xfrhd-current-2026-12-05.md` there): XFRHD with A 177777B reads the current message,
+T 177765B (XENDM) with A D X as loaded when there is none. XFRCV with XFWTF alone answers a queued message at
+once; with none the program waits on its own thread (`mon_xmsg_wait`, through the run libraries' call wait)
+until a message is queued on any port, and the call is made again. Still open: what the waiting receive gives
+when another program's message wakes it (taken as a receive of that message, guide 4.3.2.10; lane 2 runs one
+program per probe, so not measured); XFWTF with XFWAK (stops by name); what ESCAPE does to a program waiting
+there; the RT wake-up a send to a port with the wake-up bit set gives its program (no call waits for it:
+135B WaitForRestart is not built); a port default message that is not also the task's current message.
+
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 
 A host file that is a FIFO, a socket or a device was opened with `fopen`, which waits for the other end of a FIFO
