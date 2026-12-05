@@ -161,9 +161,13 @@ int mon_xmsg_release_msg(MonXmsg *k, MonXmsgTask task, uint16_t msg);
  * table), MON_XE_BFC (not in use), MON_XE_IPN (a port the task does not hold), or
  * MON_XMSG_NOT_BUILT (another task's message, or port 0 with no port open: not measured). */
 int mon_xmsg_set_current(MonXmsg *k, MonXmsgTask task, uint16_t msg, int32_t port);
-/* XFMST of message msg: its length, and whether it came by a send (received 1) or is a buffer of
- * the task's own XFGET (0). 1 or an XE error. */
-int mon_xmsg_status(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint32_t *length, int *received);
+/* XFMST of message msg: its length, its type (MON_XM_* for a received message, 0 for a buffer of
+ * the task's own XFGET) and the magic number of the port it was sent from (0 for an own buffer).
+ * 1, MON_XE_BFC for a free element (nd-lang probe MONXZ T on lane 2: XFMST of a released message),
+ * MON_XE_IBP for 0 or past the table, MON_XE_BNY for another task's message. For a letter XROUT
+ * delivered by name the magic is the letter's SENDER (MONXZ O: XFP2M of the sending port, H). */
+int mon_xmsg_status(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint32_t *length, int *type,
+                    uint32_t *sender_magic);
 /* XFREL: the current message back to the pool. 1 or an XE error. */
 int mon_xmsg_release(MonXmsg *k, MonXmsgTask task);
 /* XFWHD: the first six bytes of the current message; length and displacement become 6. */

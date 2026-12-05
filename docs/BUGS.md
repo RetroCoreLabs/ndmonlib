@@ -286,6 +286,12 @@ XFREL of -1 (nd-lang probe MONXY): the current message released, T 1, A D X as l
 with none current: XENDM, A D X as loaded (MONXY S). Still stopped by name: XFREA with none current through the
 ND-500 doors (not measured).
 
+2026-12-05, XFMST of a received message (nd-lang probe MONXZ on lane 2, nd-lang
+docs/measurements/xmsg-xfmst-received-2026-12-05.md there): T the type (2 XMROU for an XSLET letter XROUT
+delivered by name, 1 XMTNO for a message sent straight to the port), A D the sender's magic number (for the
+routed letter the sending port's, not XROUT's), X the length; the same by -1 and after XFREA; of a released
+element XEBFC, A D X as loaded. Still stopped by name: XFMST of another program's message (not measured).
+
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 
 A host file that is a FIFO, a socket or a device was opened with `fopen`, which waits for the other end of a FIFO

@@ -159,6 +159,8 @@ emulation:
       evidence: 'nd-lang probes MONXW and MONXX on lane 2, 2026-12-05, docs/measurements/xmsg-xfrea-bit15-2026-12-05.md'
     - claim: 'XFREL of -1 (T 100003B or T 3, A 177777B) releases the current message, a received one or one of the program''s own XFGET: T 1, A D X as loaded (D 2 X 104B as the real XMP-100-1-B02 XMPOPNM loads them); again with none current: T 177765B (XENDM), A D X as loaded; the id released is free (XFREL of it XEBFC). XFREA T 6 with no current message: XENDM, A D X as loaded'
       evidence: 'nd-lang probe MONXY on lane 2, 2026-12-05, docs/measurements/xmsg-xfrea-bit15-2026-12-05.md'
+    - claim: 'XFMST (T 11B) of a received message, by its id, by -1 (the current message) and after XFREA: T the type (2 XMROU for an XSLET letter XROUT delivered to a named port, 1 XMTNO for a message sent straight to the port), A D the magic number of the port it was sent from (for the routed letter the SENDER''s, the same A D as XFP2M of the sending port gave, not XROUT''s), X the length in bytes (22B for the 18-byte XPING letter, 4 for a 4-byte message). XFMST of a released element: T 177763B (XEBFC), A D X as loaded'
+      evidence: 'nd-lang probe MONXZ on lane 2, 2026-12-05 (rows O, P, R, T, Y, Z; H the XFP2M of the sender), docs/measurements/xmsg-xfmst-received-2026-12-05.md; Communication Guide ND-60.134.2 4.3.2.12 (T type, AD MAGNO, X NBYTES)'
   unverified:
     - 'XFREA with X -1 at the end of a message the program wrote itself: not measured. XFREA with no current message from an ND-500 program (512B/513B): not measured.'
     - 'What XFCLS does with a secure message queued on the port, or a port current message, being "returned to the sender" (guide 4.3.1.2): XROUT''s answer was released, which taken alone does not show whether it was returned first.'
@@ -248,3 +250,8 @@ changes:
     old: 'XFREL of -1 stopped by name (not a message id); XFREA T 6 with no current message stopped by name'
     new: 'XFREL of -1 releases the current message, T 1, A D X as loaded, XENDM with none; XFREA T 6 with none current XENDM, A D X as loaded'
     why: 'The real PLANC-100 XECHO (XMP-100-1-B02 XMPOPNM) stopped in sintranx at XFREL T 100003B A 177777B; nd-lang probe MONXY measured it on lane 2'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XFMST of a received message stopped by name'
+    new: 'XFMST of a received message: T the type, A D the sender''s magic number, X the length; of a released element XEBFC, A D X as loaded'
+    why: 'The real PLANC-100 XECHO (XMP-100-1-B02 XMPFMST) stopped in sintranx at XFMST T 11B A 161610B after it received RXPING''s letter; nd-lang probe MONXZ measured it on lane 2'

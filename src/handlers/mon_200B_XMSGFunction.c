@@ -42,7 +42,11 @@
  *   XFCLS (T 11, A the port, -1 or -2 every port): T 1, A D X as loaded; a closed port T 177752B
  *   (XEIPN); queued messages go with the port, a received one stays current (MONXJ).
  *   XFMST (T 9, A the message id) of a buffer of the program's own XFGET: T 1, A 0, D 0, X its
- *   length (MONXD E, I); of a received message: not measured, stopped by name.
+ *   length (MONXD E, I); of a received message (also by -1, and after XFREA): T the type (2 XMROU
+ *   for a letter XROUT delivered by name, 1 XMTNO for one sent straight to the port), A D the
+ *   magic number of the port it was sent from (for a routed letter its sender's, not XROUT's), X
+ *   the length; of a released element T 177763B (XEBFC), A D X as loaded (nd-lang probe MONXZ O,
+ *   P, R, T, Y, Z; Communication Guide ND-60.134.2 4.3.2.12).
  * Stopped by name: the call before the host has started XMSG (what SINTRAN III answers then is
  * not measured), XFDUM with an option bit, and every other function (the kernel core,
  * mon_xmsg.h, is not joined to the registers yet: the port numbers, MESAD and RPORT a program
@@ -236,17 +240,24 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             a->RegD = (uint16_t)((b[2] << 8) | b[3]);
             a->RegX = (uint16_t)((b[4] << 8) | b[5]);
         } else if (fn == 9u) {   /* XFMST */
-            uint32_t length = 0;
-            int received = 0;
-            const int st = mon_xmsg_status(k, task, msg, &length, &received);
-            if (st != 1 || received) {
-                snprintf(text, sizeof text, "XFMST of %06oB (%s): the answer is not measured", (unsigned)a->InA,
-                         st != 1 ? "not a message of this program" : "a received message");
+            uint32_t length = 0, magic = 0;
+            int type = 0;
+            const int st = mon_xmsg_status(k, task, msg, &length, &type, &magic);
+            if (st == MON_XE_BFC) {
+                a->RegT = (uint16_t)st;   /* a released element: XEBFC, A D X as loaded (MONXZ T) */
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
+            if (st != 1) {
+                snprintf(text, sizeof text, "XFMST of %06oB (not a message of this program): the answer is not measured",
+                         (unsigned)a->InA);
                 return stop(ctx, text);
             }
-            a->RegT = 1u;
-            a->RegA = 0u;
-            a->RegD = 0u;
+            /* own XFGET buffer: T 1, A 0, D 0 (MONXD E, I); received: T the type, A D the sender's
+             * magic number (MONXZ O, Y) */
+            a->RegT = type != 0 ? (uint16_t)type : 1u;
+            a->RegA = (uint16_t)(magic >> 16);
+            a->RegD = (uint16_t)(magic & 0xFFFFu);
             a->RegX = (uint16_t)length;
         } else if (fn == 10u) {  /* XFOPN */
             uint16_t port = 0;

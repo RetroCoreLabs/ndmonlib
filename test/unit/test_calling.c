@@ -1395,6 +1395,40 @@ static void test_200B(void)
         check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0177765 && c.a == 063100
                   && c.d == 2 && c.x == 0,
               "MONXY S: XFREA 6 with none current: XENDM, A D X as loaded");
+        /* XFMST of a received message (nd-lang probe MONXZ on lane 2): T the type (1 XMTNO for a
+         * message sent straight to the port), A D the sender's magic number, X the length; the same
+         * for -1, the current message (Y, Z); of a released element XEBFC, A D X as loaded (T). */
+        nd100_init(&c);
+        c.t = 02; c.a = 4;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXZ U: XFGET 4");
+        nd100_init(&c);
+        c.t = 07; c.a = 063000; c.d = 4; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXZ V: XFWRI 4 bytes");
+        nd100_init(&c);
+        c.t = 014; c.a = ma; c.d = md; c.x = p1;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXZ W: XFSND to P1");
+        nd100_init(&c);
+        c.t = 015; c.a = p1; c.d = 01777; c.x = 1;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.x == 4, "MONXZ X: XFRCV P1");
+        const uint16_t sid = c.d;
+        nd100_init(&c);
+        c.t = 011; c.a = sid; c.d = 0; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == ma
+                  && c.d == md && c.x == 4,
+              "MONXZ Y: XFMST of a received message: T 1 (XMTNO), A D the sender's magic, X 4");
+        nd100_init(&c);
+        c.t = 011; c.a = 0177777;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == ma
+                  && c.d == md && c.x == 4,
+              "MONXZ Z: XFMST of -1 after XFRCV: the same");
+        nd100_init(&c);
+        c.t = 03; c.a = sid;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXZ [: XFREL of it");
+        nd100_init(&c);
+        c.t = 011; c.a = sid; c.d = 0; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0177763 && c.a == sid
+                  && c.d == 0 && c.x == 0,
+              "MONXZ T: XFMST of a released element: XEBFC, A D X as loaded");
         nd100_init(&c);
         c.t = 01;
         check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXW R: XFDCT");

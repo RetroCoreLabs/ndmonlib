@@ -428,14 +428,18 @@ int mon_xmsg_set_current(MonXmsg *k, MonXmsgTask task, uint16_t msg, int32_t por
     return 1;
 }
 
-int mon_xmsg_status(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint32_t *length, int *received)
+int mon_xmsg_status(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint32_t *length, int *type,
+                    uint32_t *sender_magic)
 {
     if (!k) return MON_XE_NRU;
-    if (msg == 0u || msg > MON_XMSG_MESSAGES || !k->messages[msg - 1u].in_use) return MON_XE_IBP;
+    if (msg == 0u || msg > MON_XMSG_MESSAGES) return MON_XE_IBP;
+    /* a free element: XEBFC, as XFREL of one (nd-lang probe MONXZ T on lane 2) */
+    if (!k->messages[msg - 1u].in_use) return MON_XE_BFC;
     const XmsgMessage *x = &k->messages[msg - 1u];
     if (x->owner != task) return MON_XE_BNY;
     *length = x->length;
-    *received = (x->type != 0);
+    *type = x->type;
+    *sender_magic = x->type != 0 ? x->sender_magic : 0u;
     return 1;
 }
 

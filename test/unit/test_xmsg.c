@@ -452,7 +452,17 @@ static void test_xrout_names(void)
     CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU);
     CHECK(r.msg == msg && r.length == 18u && r.sender_magic == cmagic);
     CHECK(mon_xmsg_read(k, SERVER, back, 18u, 0, &n) == 1 && n == 18u && memcmp(back, XSLET_XECHO, 18u) == 0);
-    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    /* XFMST of the letter (nd-lang probe MONXZ O, R on lane 2): type XMROU, the SENDER's magic
+     * number (the client's, not XROUT's), the length; the same after the read. */
+    {
+        uint32_t len = 0, magic = 0;
+        int type = -1;
+        CHECK(mon_xmsg_status(k, SERVER, msg, &len, &type, &magic) == 1);
+        CHECK(type == MON_XM_ROU && magic == cmagic && len == 18u);
+        CHECK(mon_xmsg_release(k, SERVER) == 1);
+        /* a released element: XEBFC (MONXZ T) */
+        CHECK(mon_xmsg_status(k, SERVER, msg, &len, &type, &magic) == MON_XE_BFC);
+    }
 
     /* The holder closes its port: the name is gone, a secure letter comes back XRUNN. */
     CHECK(mon_xmsg_close(k, SERVER, sp) == 1);
