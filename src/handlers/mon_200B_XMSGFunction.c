@@ -106,6 +106,19 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    /* XFDCT (Communication Guide ND-60.134.2 4.3.1.5): the task's ports closed and its messages
+     * freed, as at the return to the command processor. nd-lang probe MONXO on lane 2: T 1, A D X
+     * as loaded (C, H: 1111B 2222B 3333B); after it XFCLS of the port gives XEIPN, XFREL of its
+     * message XEBFC, XFRHD of -1 XENDM, and XFOPN works (MONXA M, MONXK J: the same with 0). */
+    if (fn == 1u && options == 0u) {
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u)
+            return stop(ctx, "XFDCT: the session has no background program, so no XMSG task (not measured)");
+        mon_xmsg_task_end(mon_xmsg_system(), task);
+        a->RegT = 1u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if ((options == 0u && (fn == 2u || fn == 3u || fn == 4u || fn == 6u || fn == 9u || fn == 10u))
         || (fn == 7u && (options & ~(uint32_t)MON_XF_OPT_RES) == 0u)) {
         MonXmsg *k = mon_xmsg_system();
@@ -212,6 +225,11 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
                 const uint32_t off = (uint32_t)a->InA - XMSG_LANE2_FIRST_MESAD;
                 const int on_grid = a->InA >= XMSG_LANE2_FIRST_MESAD && off % XMSG_MESAD_STEP == 0u;
                 const int st = on_grid ? mon_xmsg_release_msg(k, task, (uint16_t)(off / XMSG_MESAD_STEP + 1u)) : 0;
+                if (st == MON_XE_BFC) {
+                    a->RegT = (uint16_t)MON_XE_BFC;   /* a freed id: XEBFC, A as loaded (MONXO E) */
+                    mon_set_success(ctx);
+                    return MON_SUCCESS;
+                }
                 if (st != 1) {
                     snprintf(text, sizeof text, "XFREL of %06oB, not a message of this program: the answer is not measured",
                              (unsigned)a->InA);

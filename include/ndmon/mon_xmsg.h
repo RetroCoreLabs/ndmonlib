@@ -55,6 +55,7 @@ enum {
     MON_XE_BNY = -7,   /* message buffer not yours */
     MON_XE_NOP = -9,   /* no more ports available */
     MON_XE_NDM = -11,  /* no default message (no current message) */
+    MON_XE_BFC = -13,  /* message is in a queue (XFREL of a freed id: nd-lang probe MONXO E) */
     MON_XE_IMA = -19,  /* invalid magic number */
     MON_XE_MFL = -20,  /* message space full */
     MON_XE_ILM = -21,  /* illegal message size */

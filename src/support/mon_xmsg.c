@@ -365,7 +365,10 @@ int mon_xmsg_current(MonXmsg *k, MonXmsgTask task, uint16_t *msg)
 int mon_xmsg_release_msg(MonXmsg *k, MonXmsgTask task, uint16_t msg)
 {
     if (!k) return MON_XE_NRU;
-    if (msg == 0u || msg > MON_XMSG_MESSAGES || !k->messages[msg - 1u].in_use) return MON_XE_IBP;
+    if (msg == 0u || msg > MON_XMSG_MESSAGES) return MON_XE_IBP;
+    /* A free element: XEBFC, "message is in a queue" (the free chain). nd-lang probe MONXO E on
+     * lane 2: the id of a message freed by XFDCT; measured for that way of freeing only. */
+    if (!k->messages[msg - 1u].in_use) return MON_XE_BFC;
     if (k->messages[msg - 1u].owner != task) return MON_XMSG_NOT_BUILT;
     free_message(k, (uint16_t)(msg - 1u));
     XmsgTask *t = task_of(k, task, 0);

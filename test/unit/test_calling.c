@@ -903,6 +903,39 @@ static void test_200B(void)
         check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0177777,
               "ND-100 200B XFCLS of -1 with no port open: T 1 (MONXJ ])");
     }
+    {
+        /* XFDCT with A D X not 0 (nd-lang probe MONXO on lane 2): T 1, A D X as loaded; the port
+         * is closed (XFCLS: XEIPN), the message id refused by XFREL with XEBFC (-13), A as
+         * loaded; XFOPN works again; no current message (XFRHD of -1: XENDM). */
+        uint16_t po = 0, mo = 0;
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFOPN (MONXO A)");
+        po = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 02; c.a = 020;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFGET 20B (MONXO B)");
+        mo = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 01; c.a = 01111; c.d = 02222; c.x = 03333;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 01111 && c.d == 02222 && c.x == 03333,
+              "ND-100 200B XFDCT: T 1, A D X as loaded (MONXO C)");
+        nd100_init(&c);
+        c.t = 013; c.a = po;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177752 && c.a == po,
+              "ND-100 200B XFCLS of the port after XFDCT: XEIPN (MONXO D)");
+        nd100_init(&c);
+        c.t = 03; c.a = mo;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177763 && c.a == mo,
+              "ND-100 200B XFREL of the message after XFDCT: T 177763B XEBFC, A as loaded (MONXO E)");
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFOPN after XFDCT (MONXO F)");
+        nd100_init(&c);
+        c.t = 04; c.a = 0177777;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765 && c.a == 0177777,
+              "ND-100 200B XFRHD of -1 after XFDCT: XENDM (MONXO G)");
+    }
     mon_xmsg_system_stop();
 }
 

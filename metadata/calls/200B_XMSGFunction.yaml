@@ -134,6 +134,8 @@ emulation:
       evidence: 'nd-lang probe MONXH on lane 2, 2026-12-05; Communication Guide ND-60.134.2 section 4.3.2.7 and appendix B ("If a message pointer of -1 is used, the default port message will be used if possible ..., otherwise the task default will apply")'
     - claim: 'XFRCV with XFWTF answers a queued message as a receive with no option does; with nothing queued the program does not come back from the call'
       evidence: 'nd-lang probe MONXI cases E and G on lane 2, 2026-12-05; Communication Guide ND-60.134.2 4.3.2.10 ("if XFWTF is set, the task is suspended until the next message arrives")'
+    - claim: 'XFDCT gives T 1 and leaves A, D and X as loaded (1111B 2222B 3333B loaded, the same given back); after it XFCLS of the port it had open gives XEIPN, XFREL of the message it held gives T 177763B (XEBFC, -13, message is in a queue) with A as loaded, XFRHD of -1 gives XENDM, and XFOPN gives the same port number again'
+      evidence: 'nd-lang probe MONXO on lane 2, 2026-12-05 (docs/measurements/xmsg-second-port-2026-12-05.md section 6); XEBFC in XMSG-VALUES-L.SYMB'
     - claim: 'XFCLS gives T 1 and leaves A, D and X as loaded (also for -1 and -2); a closed port gives XEIPN; a message queued on the closed port is released; a message the program received stays its current message after the close of its port'
       evidence: 'nd-lang probe MONXJ on lane 2, 2026-12-05 (docs/measurements/xmsg-close-2026-12-05.md); Communication Guide ND-60.134.2 4.3.1.2 ("If A=-1, all non-permanent ports will be closed. If A=-2, all ports ...")'
   unverified:
@@ -189,3 +191,8 @@ changes:
     old: 'XFRCV on an empty port: T 0, A 0, D and X as loaded'
     new: 'XFRCV on an empty port, with no option or with XFWAK: T 0, A D X as loaded'
     why: 'nd-lang probes MONXK, MONXL, MONXM, MONXN on lane 2: the A 0 of MONXE G, MONXF and MONXG came from those probes loading A 0 (their cell P1 out of reach); ndmonlib BUGS M65'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XFDCT stopped by name; XFREL of a freed message id stopped by name'
+    new: 'XFDCT: T 1, A D X as loaded, the task disconnected; XFREL of a freed id: T 177763B (XEBFC), A as loaded'
+    why: 'nd-lang probe MONXO on lane 2 measured both'
