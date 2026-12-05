@@ -37,6 +37,7 @@
 #include "mon_terminal_state.h"  /* TerminalState, MonTermFlags, MON_UE_DATA_WORDS */
 #include "mon_terminal_types.h"  /* MonVtmList */
 #include "mon_segments.h"     /* MonSegmentTable */
+#include "mon_rt.h"           /* MonRtTable */
 
 /* =========================================================================
  * RT DESCRIPTION
@@ -415,6 +416,9 @@ typedef struct MonSystem {
     /* The named segments and reentrant subsystems (mon_segments.h); read from SEGMENTS.JSON at the
      * first lookup in a SINTRAN root */
     MonSegmentTable segment_table;
+
+    /* The RT LOADER's segments and the RT descriptions of RT programs (mon_rt.h); memory only */
+    MonRtTable rt;
 
     /* XMSG (mon_xmsg.h, docs/plan-xmsg.md): the starts of XMSG since the system start, as XFDUM
      * gives them in X (1 on lane 2 after its boot, nd-lang probe MONXA); 0: not started. */

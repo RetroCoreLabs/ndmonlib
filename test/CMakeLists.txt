@@ -193,3 +193,10 @@ add_executable(test_xmsg
 )
 target_link_libraries(test_xmsg PRIVATE mon)
 add_test(NAME xmsg COMMAND test_xmsg)
+
+# The RT LOADER's segments and the RT descriptions (mon_rt.h)
+add_executable(test_rt
+    unit/test_rt.c
+)
+target_link_libraries(test_rt PRIVATE mon)
+add_test(NAME rt COMMAND test_rt)

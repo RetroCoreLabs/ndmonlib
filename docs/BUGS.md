@@ -6,6 +6,15 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M71 - RT descriptions and RT LOADER segments after a new start of SINTRAN III: not measured (open, 2026-12-06)
+
+The RT LOADER (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md) makes RT descriptions
+and segments; on the real machine they live in SINTRAN III's memory image and segment file.
+Whether they are there after a new start of SINTRAN III was not measured. ndmonlib keeps them in
+MonSystem.rt in memory only (mon_rt.h), so they are gone when the process ends. Also not
+measured: what NEW-SEGMENT does with its first parameter (2529 gave segment 132B; 132 gave no
+answer line and 132B was used), so the dialogue that sets it stops by name until it is.
+
 ## M70 - XROUT after a named port closed while its letter was still held: out of order (open, 2026-12-05)
 
 nd-lang probe MONXT on lane 2, two runs on two boots: port P1 named XECHO received an XSLET

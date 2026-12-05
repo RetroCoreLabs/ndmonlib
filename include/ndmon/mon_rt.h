@@ -1,0 +1,141 @@
+/*
+ * mon_rt.h - the segments the RT LOADER builds and the RT descriptions of RT programs, kept in
+ * MonSystem (MonSystem.rt).
+ *
+ * What the records hold comes from the RT LOADER commands and the LIST-RT-DESCRIPTION screen as
+ * measured on lane 2 (SINTRAN III VSX/500 L on nd100x, nd-lang
+ * docs/measurements/rt-loading-lane2-2026-12-05.md) and from the manual SINTRAN III Real Time
+ * Loader ND-60.051.8 (NDInsight Reference-Manuals):
+ *   - NEW-SEGMENT (<segment>) (<ring>) (<segment type>) (<protection bits>) (<WP/NP>) (manual
+ *     line 1487); NEW-SEGMENT 2529,2,,, gave "NEW SEGMENT NO:   132" on lane 2 (run 1), the
+ *     lowest free number from 132B on, as LOAD-REENTRANT-SEGMENT takes (mon_segments.h), so the
+ *     loader's segments and the named segments share one set of numbers here;
+ *   - LOAD <file>,<segment> puts a BRF on a segment; the BRF files loaded are kept in order
+ *     (CHATSV, CHATLIB, XMP-100-1-B02, MON-CALL-1B-A00, PLANC-1BANK-I01 on segment 134B, run 3);
+ *   - RELEASE-SEGMENT of a number no segment has: SEGMENT NOT USED (run 1);
+ *   - CHANGE-RT-DESCRIPTION asks, in this order: RT-PROGRAM, PRIORITY, SEGMENT ONE, SEGMENT TWO,
+ *     START ADDRESS, RING, INITIAL PAGE TABLE, ALTERNATIVE PAGE TABLE (run 1);
+ *   - LIST-RT-DESCRIPTION shows an INITIAL line and an ACTUAL line, each with segments 1 and 2,
+ *     NPIT, APIT, RING and PRIORITY; START ADDRESS; LAST STARTED; ND-100 CPU TIME USED; the
+ *     registers P X T A D L S B; the state (PASSIVE, IN TIME QUEUE) (runs 1 and 3). A PASSIVE
+ *     program never started showed ACTUAL 0B 0B 0B 0B 0 and its priority (run 1);
+ *   - DECLARE-PROGRAM <rt program> (<rt description address>) allocates an RT description (manual
+ *     line 607); a blank address on lane 2 took the next one (run 3);
+ *   - WRITE-PROGRAMS listed DEV1A 15123, DEV1B 15151, CHATSER 15177: the RT description
+ *     addresses of SINTRAN III's table in its memory, 26B (5RTSI) apart. ndmonlib has no SINTRAN
+ *     memory, so its table is its own: the addresses are MON_RT_TABLE_BASE + 26B * place, a
+ *     sintranx/ndmonlib choice, NOT the real numbers (plan-xmsg 5b step 1: only the forms are
+ *     copied).
+ * Not measured, so not here: whether RT descriptions and loader segments are there after a new
+ * start of SINTRAN III (they are kept in memory only; BUGS.md M71), what NEW-SEGMENT does with its
+ * first parameter (2529 gave 132B; 132 typed gave no answer line and segment 132B was used).
+ *
+ * New XMSG-era code: self-contained, uses only mon_system() and the segment numbers of
+ * mon_segments.h.
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Ronny Hansen
+ */
+#ifndef NDMON_MON_RT_H
+#define NDMON_MON_RT_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Longest RT program name kept: CHATSER is 7. The loader's own limit was not measured. */
+#define MON_RT_NAME_MAX 16
+#define MON_RT_PROGRAMS_MAX 64
+#define MON_RT_SEGMENTS_MAX 32
+#define MON_RT_BRF_MAX 16
+#define MON_RT_FILE_MAX 64
+
+/* The address of place 0 in ndmonlib's own RT description table (see above: not SINTRAN's). */
+#define MON_RT_TABLE_BASE 0100000u
+#define MON_RT_DESCRIPTION_WORDS 026u   /* 5RTSI, as MON_RT_WORDS in mon_session.h */
+
+/* The state LIST-RT-DESCRIPTION shows (lane 2: PASSIVE before RT and after ABORT or the end,
+ * IN TIME QUEUE while CHATSER waited). */
+typedef enum MonRtState {
+    MON_RT_PASSIVE = 0,
+    MON_RT_IN_TIME_QUEUE = 1,
+} MonRtState;
+
+/* One line of LIST-RT-DESCRIPTION: segments 1 and 2, NPIT, APIT, RING, PRIORITY. */
+typedef struct MonRtLine {
+    unsigned segment1, segment2;
+    unsigned npit, apit, ring;
+    unsigned priority;
+} MonRtLine;
+
+typedef struct MonRtProgram {
+    char name[MON_RT_NAME_MAX + 1];
+    unsigned address;          /* in ndmonlib's own table (MON_RT_TABLE_BASE + 26B * place) */
+    MonRtLine initial;         /* what CHANGE-RT-DESCRIPTION set */
+    MonRtLine actual;          /* what the last start used; zero but priority before any start */
+    unsigned start_address;
+    MonRtState state;
+    int started;               /* 1 once RT has started it (LAST STARTED is shown) */
+    uint64_t cpu_units;        /* ND-100 CPU time used, in basic time units */
+    uint16_t regs[8];          /* P X T A D L S B as LIST-RT-DESCRIPTION shows them */
+} MonRtProgram;
+
+/* A segment the loader is building or has built. */
+typedef struct MonRtSegment {
+    unsigned number;
+    unsigned ring;
+    unsigned pages;            /* pages loaded; 0 until a LOAD put words on it */
+    char brf[MON_RT_BRF_MAX][MON_RT_FILE_MAX];   /* the BRF files loaded, in order */
+    size_t brf_count;
+} MonRtSegment;
+
+typedef struct MonRtTable {
+    MonRtProgram programs[MON_RT_PROGRAMS_MAX];
+    unsigned char used[MON_RT_PROGRAMS_MAX];   /* 1: the place holds a program */
+    MonRtSegment segments[MON_RT_SEGMENTS_MAX];
+    size_t segment_count;
+} MonRtTable;
+
+/* ---- RT descriptions ---- */
+
+/* Allocates an RT description for `name` (DECLARE-PROGRAM with a blank address, or the program
+ * record of a LOAD): the lowest free place. Initial and actual lines zero, PASSIVE. 0 and the
+ * program in *out; -1 with why when the name is too long, already there or the table full. */
+int mon_rt_declare(const char* name, MonRtProgram** out, char* why, size_t why_max);
+
+/* The RT program called `name` (exact match); NULL when there is none. */
+MonRtProgram* mon_rt_find(const char* name);
+
+/* The program at `index` counting only used places, in place order; NULL past the end. */
+MonRtProgram* mon_rt_at(size_t index);
+
+/* Frees the RT description of `name`; 0, or -1 when there is none. */
+int mon_rt_free(const char* name);
+
+/* ---- loader segments ---- */
+
+/* A new segment of ring `ring`. number 0: the lowest number free in both this table and the
+ * named segments (mon_segments.h) from their first free number on; else that number, which must
+ * be free. 0 and the number in *number; -1 with why. */
+int mon_rt_segment_new(unsigned number, unsigned ring, unsigned* out_number, char* why, size_t why_max);
+
+/* The loader segment with that number; NULL when none. */
+MonRtSegment* mon_rt_segment(unsigned number);
+
+/* Adds a BRF file name to segment `number`'s list. 0, or -1 with why. */
+int mon_rt_segment_add_brf(unsigned number, const char* file, char* why, size_t why_max);
+
+/* RELEASE-SEGMENT: 0 when freed, -1 when no loader segment has that number (SEGMENT NOT USED). */
+int mon_rt_segment_release(unsigned number);
+
+/* Forgets every RT description and loader segment (a new start). */
+void mon_rt_forget(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
