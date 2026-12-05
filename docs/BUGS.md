@@ -292,6 +292,14 @@ delivered by name, 1 XMTNO for a message sent straight to the port), A D the sen
 routed letter the sending port's, not XROUT's), X the length; the same by -1 and after XFREA; of a released
 element XEBFC, A D X as loaded. Still stopped by name: XFMST of another program's message (not measured).
 
+2026-12-05, XFSND with XFSEC alone (T 001014B; nd-lang probe MONYA on lane 2, nd-lang
+docs/measurements/xmsg-secure-send-2026-12-05.md there): to a held port T 1, A 1, received as XMTNO; to the magic
+number of a closed port T 1, A 0, and the message comes back to the sending port as XMTRE (XFRCV X XEIMA, XFMST X
+the length, A D the destination's magic). Still open: XFSEC to a magic number never given or whose port is open
+again (stopped by name), XFSEC with other option bits (stopped by name), and the return of a secure message whose
+receiver ends while it is current (guide 4.3.2.8; not built: nothing returns it). Through the ND-500 doors the
+secure XFSND runs the same work part; its door form was not measured with XFSEC.
+
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 
 A host file that is a FIFO, a socket or a device was opened with `fopen`, which waits for the other end of a FIFO

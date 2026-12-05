@@ -161,7 +161,10 @@ emulation:
       evidence: 'nd-lang probe MONXY on lane 2, 2026-12-05, docs/measurements/xmsg-xfrea-bit15-2026-12-05.md'
     - claim: 'XFMST (T 11B) of a received message, by its id, by -1 (the current message) and after XFREA: T the type (2 XMROU for an XSLET letter XROUT delivered to a named port, 1 XMTNO for a message sent straight to the port), A D the magic number of the port it was sent from (for the routed letter the SENDER''s, the same A D as XFP2M of the sending port gave, not XROUT''s), X the length in bytes (22B for the 18-byte XPING letter, 4 for a 4-byte message). XFMST of a released element: T 177763B (XEBFC), A D X as loaded'
       evidence: 'nd-lang probe MONXZ on lane 2, 2026-12-05 (rows O, P, R, T, Y, Z; H the XFP2M of the sender), docs/measurements/xmsg-xfmst-received-2026-12-05.md; Communication Guide ND-60.134.2 4.3.2.12 (T type, AD MAGNO, X NBYTES)'
+    - claim: 'XFSND with XFSEC alone (T 001014B, A D a magic number, X the own port; the real XMP-100-1-B02 XMPSEND sends the answer of a server so): to a held port T 1, A 1, D X as loaded, and the receiver gets it as an ordinary message (XFRCV T 1 XMTNO, A the sender''s hashed magic); nothing comes back to the sender. To the magic number of a port that has been closed: T 1, A 0, D X as loaded, and the message comes back to the sending port: XFRCV T 4 (XMTRE), A the DESTINATION''s hashed magic, D the same element, X 177755B (XEIMA, not the length); XFMST of it T 4, A D the destination''s magic, X the length'
+      evidence: 'nd-lang probe MONYA on lane 2, 2026-12-05 (rows G, H, L, Q, R, S), docs/measurements/xmsg-secure-send-2026-12-05.md; XMTRE = 4 and XEIMA = -19 from XMSG-PL-VALUES-L.INCL lines 111 and 139'
   unverified:
+    - 'XFSND with XFSEC to a magic number never given, or to one whose port is open again under another random part; XFSEC with other option bits; a secure message whose receiver ends while it is current (guide 4.3.2.8): not measured, stopped by name or not built.'
     - 'XFREA with X -1 at the end of a message the program wrote itself: not measured. XFREA with no current message from an ND-500 program (512B/513B): not measured.'
     - 'What XFCLS does with a secure message queued on the port, or a port current message, being "returned to the sender" (guide 4.3.1.2): XROUT''s answer was released, which taken alone does not show whether it was returned first.'
     - 'XFCLS of a permanent port (XFOPN with XFPRM) by -1, and XFCLS of a port held by another program or of port 0: not measured.'
@@ -255,3 +258,8 @@ changes:
     old: 'XFMST of a received message stopped by name'
     new: 'XFMST of a received message: T the type, A D the sender''s magic number, X the length; of a released element XEBFC, A D X as loaded'
     why: 'The real PLANC-100 XECHO (XMP-100-1-B02 XMPFMST) stopped in sintranx at XFMST T 11B A 161610B after it received RXPING''s letter; nd-lang probe MONXZ measured it on lane 2'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XFSND with XFSEC (T 001014B) stopped by name'
+    new: 'XFSND with XFSEC alone: T 1, A 1 delivered (as XMTNO); to a closed port T 1, A 0 and the message comes back as XMTRE with X XEIMA'
+    why: 'The real PLANC-100 XECHO (XMP-100-1-B02 XMPSEND) stopped in sintranx at XFSND T 001014B with its answer PONG 1; nd-lang probe MONYA measured it on lane 2'
