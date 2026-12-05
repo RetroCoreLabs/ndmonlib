@@ -211,6 +211,9 @@ int mon_xmsg_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_
  * from the task's port from_port (0 = default); options MON_XF_OPT_HIP. The message leaves the
  * task. 1, an XE error, or MON_XMSG_NOT_BUILT (another system, secure, to XROUT). */
 int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic, uint16_t from_port);
+/* (mon_xmsg_send gives 2 for a secure message (MON_XF_OPT_SEC alone) to the magic number of a port
+ * that has been closed: it is queued back on from_port as XMTRE with status XEIMA - nd-lang probe
+ * MONYA on lane 2.) */
 
 /* XROUT is an XMSG task of its own (owner, 2026-12-03: "own task, real hooks"; docs/plan-xmsg.md
  * section 5), not a SINTRAN program: this is its task number. It reaches the kernel only through
@@ -272,6 +275,7 @@ typedef struct MonXmsgReceived {
     uint16_t port;          /* the port it arrived on */
     uint16_t msg;           /* now the task's current message */
     uint32_t length;        /* bytes in it */
+    int      status;        /* an XMTRE (returned) message: why, an XE error (MONYA R: XEIMA) */
 } MonXmsgReceived;
 
 /* XFRCV on the task's port (0 = default); options MON_XF_OPT_WTF, MON_XF_OPT_WAK. The message's

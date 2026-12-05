@@ -1429,6 +1429,65 @@ static void test_200B(void)
         check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0177763 && c.a == sid
                   && c.d == 0 && c.x == 0,
               "MONXZ T: XFMST of a released element: XEBFC, A D X as loaded");
+        /* XFSND with XFSEC (T 001014B), as XMP-100-1-B02 XMPSEND sends RXECHO's answer (nd-lang
+         * probe MONYA on lane 2): to a held port T 1, A 1, D X as loaded, received there as XMTNO;
+         * to the magic number of a port that has been closed T 1, A 0, D X as loaded, and the
+         * message comes back to the sending port: XFRCV T 4 (XMTRE), A the destination's hashed
+         * magic, X 177755B (XEIMA); XFMST of it T 4, A D the destination's magic, X the length. */
+        {
+            nd100_init(&c);
+            c.t = 012;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYA B: XFOPN P2");
+            const uint16_t p2 = c.a;
+            for (int round = 0; round < 2; round++) {
+                nd100_init(&c);
+                c.t = 02; c.a = 6;
+                check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYA D/N: XFGET 6");
+                const uint16_t mid = c.a;
+                nd100_init(&c);
+                c.t = 07; c.a = 063000; c.d = 6; c.x = 0;
+                check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYA E/O: XFWRI 6 bytes");
+                nd100_init(&c);
+                c.t = 010; c.a = mid; c.d = p2;
+                check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYA F/P: XFSCM of it, D P2");
+                nd100_init(&c);
+                c.t = 01014; c.a = ma; c.d = md; c.x = p2;
+                check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1
+                          && c.a == (round == 0 ? 1u : 0u) && c.d == md && c.x == p2,
+                      round == 0 ? "MONYA G: XFSND 1014B to a held port: T 1, A 1, D X as loaded"
+                                 : "MONYA Q: XFSND 1014B to a closed port: T 1, A 0, D X as loaded");
+                if (round == 0) {
+                    nd100_init(&c);
+                    c.t = 015; c.a = p1;
+                    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == mid && c.x == 6,
+                          "MONYA H: received as XMTNO, the element sent, X 6");
+                    nd100_init(&c);
+                    c.t = 03; c.a = 0177777;
+                    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYA K: XFREL -1");
+                    nd100_init(&c);
+                    c.t = 015; c.a = p2;
+                    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0, "MONYA L: nothing back to P2");
+                    nd100_init(&c);
+                    c.t = 013; c.a = p1;
+                    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYA M: XFCLS P1");
+                } else {
+                    nd100_init(&c);
+                    c.t = 015; c.a = p2;
+                    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 4
+                              && c.a == mon_xmsg_hashed_magic(((uint32_t)ma << 16) | md) && c.d == mid
+                              && c.x == 0177755,
+                          "MONYA R: back on P2: T 4 (XMTRE), A the destination hashed, X 177755B (XEIMA)");
+                    nd100_init(&c);
+                    c.t = 011; c.a = 0177777;
+                    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 4 && c.a == ma
+                              && c.d == md && c.x == 6,
+                          "MONYA S: XFMST of it: T 4, A D the destination's magic, X 6");
+                    nd100_init(&c);
+                    c.t = 03; c.a = 0177777;
+                    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYA U: XFREL -1");
+                }
+            }
+        }
         nd100_init(&c);
         c.t = 01;
         check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXW R: XFDCT");

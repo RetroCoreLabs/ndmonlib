@@ -392,7 +392,8 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         a->RegT = (uint16_t)st;
         a->RegA = mon_xmsg_hashed_magic(r.sender_magic);
         a->RegD = (uint16_t)(XMSG_LANE2_FIRST_MESAD + XMSG_MESAD_STEP * (r.msg - 1u));
-        a->RegX = (uint16_t)r.length;
+        /* a returned message (XMTRE): X the status, XEIMA for a closed port (nd-lang probe MONYA R) */
+        a->RegX = st == MON_XM_TRE ? (uint16_t)r.status : (uint16_t)r.length;
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
@@ -432,7 +433,13 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * MONXK and MONXL on lane 2: T 1, A 1, D X as loaded, the message queued on the port of a
      * local magic number. A magic number of another system (the network is not built), a stale or
      * closed one, -1 (reply) and no current message are not measured and stop by name. */
-    if (fn == 12u && options == 0u) {
+    /* XFSND with XFSEC alone (T 001014B), as XMP-100-1-B02 XMPSEND sends RXECHO's answer: nd-lang
+     * probe MONYA on lane 2 (docs/measurements/xmsg-secure-send-2026-12-05.md there). To a held
+     * port: T 1, A 1, D X as loaded, received there as XMTNO (G, H). To the magic number of a port
+     * that has been closed: T 1, A 0, D X as loaded, and the message comes back to the sending
+     * port as XMTRE (XFRCV T 4, A the destination's hashed magic, X 177755B XEIMA; XFMST T 4,
+     * A D the destination's magic, X the length) (Q, R, S). */
+    if (fn == 12u && (options == 0u || options == MON_XF_OPT_SEC)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
@@ -443,7 +450,13 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
                      (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu), (unsigned)mon_system()->xmsg_system_number);
             return stop(ctx, text);
         }
-        const int st = mon_xmsg_send(k, task, 0u, magic, (uint16_t)a->InX);
+        const int st = mon_xmsg_send(k, task, options, magic, (uint16_t)a->InX);
+        if (st == 2) {
+            a->RegT = 1u;
+            a->RegA = 0u;   /* MONYA Q */
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
         if (st != 1) {
             snprintf(text, sizeof text, "XFSND to %06o %06o from port %u gave XMSG error %d, whose answer is not measured",
                      (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu), (unsigned)a->InX, st);

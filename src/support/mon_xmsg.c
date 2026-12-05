@@ -22,6 +22,7 @@ typedef struct XmsgMessage {
     uint16_t from_index;    /* the port index it was sent from (a letter to XROUT goes back there) */
     int      secure;        /* a letter sent with XFSEC: returned to the sender if not delivered */
     uint16_t routed_to;     /* the port index XROUT delivered it to by name, NO_INDEX otherwise */
+    int      return_status; /* an XMTRE message: the XE error XFRCV gives in X (MONYA R: XEIMA) */
     uint32_t size;          /* the size asked for at XFGET */
     uint32_t length;
     uint32_t disp;          /* current displacement */
@@ -530,7 +531,9 @@ int mon_xmsg_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_
 int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic, uint16_t from_port)
 {
     if (!k) return MON_XE_NRU;
-    if (options & (MON_XF_OPT_SEC | MON_XF_OPT_ROU)) return MON_XMSG_NOT_BUILT;
+    if (options & MON_XF_OPT_ROU) return MON_XMSG_NOT_BUILT;
+    /* XFSEC with another option bit is not measured */
+    if ((options & MON_XF_OPT_SEC) && options != MON_XF_OPT_SEC) return MON_XMSG_NOT_BUILT;
     XmsgTask *t = NULL;
     XmsgMessage *x = current_of(k, task, &t);
     if (!x) return MON_XE_NDM;
@@ -542,13 +545,38 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
     }
     if ((magic >> 16) != k->system) return MON_XMSG_NOT_BUILT;   /* network layer: plan step 7 */
     const uint16_t to = local_port_of_magic(k, magic);
+    if (to == NO_INDEX && (options & MON_XF_OPT_SEC)) {
+        /* A secure message to the magic number of a port that has been closed comes back to the
+         * sending port: type XMTRE, the destination's magic number as its sender, the status
+         * XEIMA that XFRCV gives in X, the length kept for XFMST (nd-lang probe MONYA Q to S on
+         * lane 2). A magic number whose port is open again under another random part, or one
+         * never given, is not measured. */
+        const uint32_t pn = (magic & 0xFFFFu) >> 7;
+        if (pn == 0u || pn > MON_XMSG_PORTS || k->ports[pn - 1u].open) return MON_XMSG_NOT_BUILT;
+        const uint16_t m = t->current;
+        XmsgPort *back = &k->ports[from];
+        x->owner = 0u;
+        x->routed_to = NO_INDEX;
+        x->sender_magic = magic;
+        x->type = MON_XM_TRE;
+        x->return_status = MON_XE_IMA;
+        x->next = NO_INDEX;
+        if (back->tail == NO_INDEX) back->head = m;
+        else k->messages[back->tail].next = m;
+        back->tail = m;
+        t->current = NO_INDEX;
+        queued(k);
+        return 2;
+    }
     if (to == NO_INDEX) return MON_XE_IMA;
 
     const uint16_t m = t->current;
     x->owner = 0u;
     x->routed_to = NO_INDEX;   /* sent on: no longer the letter delivered by name */
     x->sender_magic = magic_of(k, from);
+    /* a secure message delivered is received as XMTNO (MONYA H) */
     x->type = (options & MON_XF_OPT_HIP) ? MON_XM_THI : MON_XM_TNO;
+    x->return_status = 0;
     XmsgPort *p = &k->ports[to];
     if (x->type == MON_XM_THI) {
         x->next = p->head;
@@ -596,6 +624,7 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     out->port = (uint16_t)(i + 1u);
     out->msg = (uint16_t)(m + 1u);
     out->length = x->length;
+    out->status = x->type == MON_XM_TRE ? x->return_status : 0;
     return x->type;
 }
 
