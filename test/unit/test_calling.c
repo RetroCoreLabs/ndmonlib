@@ -426,6 +426,55 @@ static void test_322B(void)
     mon_segments_forget();
 }
 
+/* 336B IOMTY on the ND-100 as lane 2 answered (nd-lang probes MONIB, MONIC, MONID, SINTRAN III
+ * VSX/500 L on nd100x, 2026-12-05, nd-lang docs/measurements/moncall-336b-nd100-2026-12-05.md):
+ * A = a list of three addresses (function code, array length, array), D T X not read and kept.
+ * Function 301B/303B: the skip return, A 0, the array's words 2-4 the device's definition; a device
+ * not in the manual's list P+1 A 174B; length 0 P+1 A 354B; function 77B P+1 A 201B. */
+static void iomty_case(MonNd100 *c, uint16_t func, uint16_t len, uint16_t device)
+{
+    nd100_init(c);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_mem[04440] = 04421; nd100_mem[04441] = 04422; nd100_mem[04442] = 04434;
+    nd100_mem[04421] = func; nd100_mem[04422] = len;
+    nd100_mem[04434] = device; nd100_mem[04435] = 0; nd100_mem[04436] = 5; nd100_mem[04437] = 044;
+    c->a = 04440; c->d = 1; c->t = 0113; c->x = 3;   /* S3-CONFIG-E01's call 5 (sintranx S48) */
+}
+
+static void test_336B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 336B IOMTY ==\n");
+    iomty_case(&c, 0301, 1, 02210);
+    check(run_nd100(&ctx, &c, 0336) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0
+              && c.d == 1 && c.t == 0113 && c.x == 3 && nd100_mem[04434] == 02210
+              && nd100_mem[04435] == 1 && nd100_mem[04436] == 02202 && nd100_mem[04437] == 0,
+          "ND-100 336B 301B device 2210B, S3-CONFIG's call: skip, A 0, 2210B 1 2202B 0 (MONIC K)");
+    iomty_case(&c, 0303, 4, 02211);
+    check(run_nd100(&ctx, &c, 0336) == MON_SUCCESS && c.skip == 1 && c.a == 0
+              && nd100_mem[04435] == 1 && nd100_mem[04436] == 0 && nd100_mem[04437] == 0,
+          "ND-100 336B 303B device 2211B: skip, A 0, 2211B 1 0 0 (MONID Z)");
+    iomty_case(&c, 0301, 4, 02220);
+    check(run_nd100(&ctx, &c, 0336) == MON_SUCCESS && c.skip == 1 && nd100_mem[04435] == 0
+              && nd100_mem[04436] == 0 && nd100_mem[04437] == 0,
+          "ND-100 336B 301B device 2220B: skip, 2220B 0 0 0 (MONID M)");
+    iomty_case(&c, 0301, 4, 07);
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0174
+              && c.d == 1 && c.t == 0113 && c.x == 3 && nd100_mem[04435] == 0 && nd100_mem[04436] == 5,
+          "ND-100 336B 301B device 7: P+1, A 174B, array kept (MONID W)");
+    iomty_case(&c, 0301, 0, 02210);
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0354
+              && nd100_mem[04436] == 5,
+          "ND-100 336B 301B length 0: P+1, A 354B, array kept (MONIB E)");
+    iomty_case(&c, 077, 4, 02210);
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0201,
+          "ND-100 336B function 77B: P+1, A 201B (MONIA 6)");
+    iomty_case(&c, 0300, 4, 02210);
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "336B") != NULL,
+          "ND-100 336B function 300B (not measured): stopped by name");
+}
+
 /* 200B XMSGFunction on the ND-100 as lane 2 answered (nd-lang probe MONXA, SINTRAN III VSX/500 L
  * with XMSG running, 2026-12-04, nd-lang docs/measurements/xmsg-first-functions-2026-12-04.md):
  * XFDUM (T=0) back at P+1 with T 1, A 010214B (the password), D 006707B (the configuration mask),
@@ -1400,6 +1449,7 @@ int main(void)
     test_36B_307B();
     test_66B();
     test_322B();
+    test_336B();
     test_200B();
     test_no_form();
     test_host_call();

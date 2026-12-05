@@ -3827,6 +3827,52 @@ static inline MonResult mon_nd500_334B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 336B Terminal (metadata/calls/336B_TERMINAL.yaml) ------------------------------------------------ */
+typedef struct MonArgs_336B {
+    uint32_t FunctionCode;
+    uint32_t ArrayLength;
+    MonArea  ParameterArray;
+    uint32_t Status;
+} MonArgs_336B;
+MonResult mon_work_336B_Terminal(MonContext *ctx, MonArgs_336B *a);
+
+static inline int mon_fetch_nd100_336B(MonNd100 *c, MonArgs_336B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->FunctionCode = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->ArrayLength = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->ParameterArray.ctx = NULL; a->ParameterArray.c = c; a->ParameterArray.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* ParameterArray: the area at the address in list entry 2 */
+    return 0;
+}
+static inline void mon_return_nd100_336B(MonContext *ctx, MonNd100 *c, const MonArgs_336B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->Status;  /* Status */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_336B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_336B a;
+    a.FunctionCode = 0;
+    a.ArrayLength = 0;
+    a.Status = 0;
+    const int e = mon_fetch_nd100_336B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_336B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_336B_Terminal(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_336B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 400B ErrorReturn (metadata/calls/400B_ErrorReturn.yaml) --------------------------------------------- */
 typedef struct MonArgs_400B {
     uint32_t no_parameters;  /* the call has none; C has no empty struct */

@@ -63,6 +63,7 @@
 #include "mon.h"
 #include "mon_errors.h"
 #include "mon_terminal_state.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 #include "mon_log.h"
 
@@ -242,4 +243,87 @@ MonResult mon_336B_Terminal(MonContext* ctx) {
         ctx->set_error_code(ctx->cpu, 0);
 
     return r;
+}
+
+/*
+ * The ND-100 form (the generated entry calls this; the ND-500 entry is mon_336B_Terminal above).
+ * A = the address of a list of three addresses: the function code, the array length, the array.
+ * D T X are not read and are kept. Measured on SINTRAN III VSX/500 L on nd100x (lane 2) with
+ * nd-lang probes MONIB, MONIC and MONID, 2026-12-05 (nd-lang
+ * docs/measurements/moncall-336b-nd100-2026-12-05.md), from S3-CONFIG-E01's first call (sintranx
+ * BUGS S48: function 301B, length 1, array 2210B 0 5 44B):
+ *   functions 301B and 303B   the skip return, A 0, array words 2-4 the device's definition
+ *   length 0                  P+1, A 354B, array kept (301B)
+ *   a device not in the list  P+1, A 174B, array kept (7, 2226B)
+ *   function 77B              P+1, A 201B (MONIA case 6)
+ * Length 1 is enough for 301B, though the manual's table says 4 (MONIC K). Every other function
+ * and case stops by name.
+ */
+
+/* The SCSI device definitions of 301B/303B: device, word 2 (logical unit number), word 3 (SCSI
+ * adapter), word 4 (SCSI ID). These are the definitions of the lane-2 pack (ND5000.IMG, SINTRAN
+ * III VSX/500 L), read with probe MONID for every device number the manual lists for function
+ * 301B (ND-860228.2 EN page 528). Functions 300B and 302B, which change them, are not carried out,
+ * so the table does not change. */
+typedef struct IomtyScsiDefinition {
+    uint16_t device;
+    uint16_t lun;
+    uint16_t adapter;
+    uint16_t scsi_id;
+} IomtyScsiDefinition;
+
+static const IomtyScsiDefinition iomty_scsi_definitions[] = {
+    {0560, 1, 0, 0},  {01111, 1, 0, 0}, {01224, 0, 0, 0}, {01231, 0, 0, 0},
+    {02210, 1, 02202, 0}, {02211, 1, 0, 0}, {02212, 1, 0, 0}, {02213, 1, 0, 0},
+    {02214, 1, 0, 0}, {02215, 1, 0, 0}, {02216, 1, 0, 0}, {02217, 1, 0, 0},
+    {02220, 0, 0, 0}, {02221, 0, 0, 0}, {02222, 0, 0, 0}, {02223, 0, 0, 0},
+    {02224, 0, 0, 0}, {02225, 0, 0, 0}, {02232, 1, 0, 0}, {02233, 1, 0, 0},
+    {02234, 0, 0, 0}, {02235, 0, 0, 0},
+};
+
+#define IOMTY_SCSI_COUNT (sizeof iomty_scsi_definitions / sizeof iomty_scsi_definitions[0])
+
+MonResult mon_work_336B_Terminal(MonContext* ctx, MonArgs_336B* a) {
+    char reason[160];
+    const uint32_t func = a->FunctionCode & 0177777u;
+    const uint32_t len = a->ArrayLength & 0177777u;
+    if (func == 077u) {
+        mon_set_error(ctx, 0201);   /* illegal function code (MONIA 6) */
+        return MON_ERROR;
+    }
+    if (func != 0301u && func != 0303u) {
+        snprintf(reason, sizeof reason,
+                 "TerminalFunction (336B) from an ND-100 program: function %oB (array length %u) "
+                 "was not measured", (unsigned)func, (unsigned)len);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    if (len == 0u) {
+        mon_set_error(ctx, 0354);   /* function parameter array too small (MONIB E) */
+        return MON_ERROR;
+    }
+    uint8_t word1[2];
+    mon_area_get(&a->ParameterArray, word1, 2u);
+    const uint16_t device = (uint16_t)((word1[0] << 8) | word1[1]);
+    for (size_t i = 0; i < IOMTY_SCSI_COUNT; i++) {
+        const IomtyScsiDefinition* d = &iomty_scsi_definitions[i];
+        if (d->device != device) continue;
+        /* words 1-4: word 1 unchanged, then the definition (MONID; also with length 1, MONIC K) */
+        const uint8_t out[8] = {word1[0], word1[1], (uint8_t)(d->lun >> 8), (uint8_t)d->lun,
+                                (uint8_t)(d->adapter >> 8), (uint8_t)d->adapter,
+                                (uint8_t)(d->scsi_id >> 8), (uint8_t)d->scsi_id};
+        mon_area_put(&a->ParameterArray, out, 8u);
+        a->Status = 0;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (device == 07u || device == 02226u) {
+        mon_set_error(ctx, 0174);   /* illegal parameter (MONID W, X, [) */
+        return MON_ERROR;
+    }
+    snprintf(reason, sizeof reason,
+             "TerminalFunction (336B) from an ND-100 program: function %oB with device %oB was "
+             "not measured", (unsigned)func, (unsigned)device);
+    mon_request_halt(ctx, reason);
+    return MON_ERROR;
 }

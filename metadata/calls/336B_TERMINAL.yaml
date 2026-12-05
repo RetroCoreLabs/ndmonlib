@@ -270,3 +270,52 @@ emulation:
         by name for any other array; before, it set 8-bit mode, and every later program in the same
         nd500x shell sent its bytes with bit 7 (COBOL-85-K01 CIO1 after LINKER-B01, nd-lang BUGS.md
         P15). What [1, 1] answered was not printed.
+  updates_2026_12_05:
+    - topic: The ND-100 form, and functions 301B and 303B, measured on lane 2
+      status: verified
+      detail: >-
+        S3-CONFIG-E01 (sintranx BUGS S48) stopped at its first MON 336 (P=000653, MON-LOG call 5:
+        A=004440B D=1 T=113B X=3). Its code (file words 1216B-1276B) fills a three-word list with the
+        addresses of the function code, the array length and the array, loads A with the list's
+        address, and after the call compares A with 201B (P-relative constant at 1303B); when not
+        equal it copies four array words back. The dump showed function 301B, length 1, array 2210B
+        0 5 44B. nd-lang probes MONIB, MONIC and MONID (SINTRAN III VSX/500 L on nd100x, lane 2,
+        2026-12-05, nd-lang docs/measurements/moncall-336b-nd100-2026-12-05.md) made that call:
+        the skip return, A 0, D T X as loaded (they are not read: D 0-3, T 0 or 113B, X 0-7 gave the
+        same answer), the array words 2-4 the definition. Length 1 is enough for function 301B
+        (the manual's table says 4); length 0 gives 354B at P+1. Device numbers outside the
+        manual's list (7, 2226B) give 174B at P+1, array kept. Function 77B gave 201B (probe MONIA,
+        whose cases 1-4 were spoiled by the probe itself and are not used). Function 303B answered
+        as 301B for 2210B and 2211B. The definitions of the lane-2 pack, device: word 2, word 3,
+        word 4: 560B 1 0 0, 1111B 1 0 0, 1224B 0 0 0, 1231B 0 0 0, 2210B 1 2202B 0, 2211B-2217B
+        1 0 0, 2220B-2225B 0 0 0, 2232B 1 0 0, 2233B 1 0 0, 2234B 0 0 0, 2235B 0 0 0.
+calling:
+  nd100:
+    available: true
+    list_reg: A
+    params:
+      - {name: FunctionCode, loc: list, index: 0, kind: int16, source: {doc: probe, note: 'S3-CONFIG-E01 file words 1216B-1253B; nd-lang probes MONIB, MONIC, MONID'}}
+      - {name: ArrayLength, loc: list, index: 1, kind: int16, source: {doc: probe, note: 'MONIB E: 0 gives 354B; MONIC K: 1 is enough for 301B'}}
+      - {name: ParameterArray, loc: list, index: 2, kind: area, source: {doc: probe, note: 'MONID: words 2-4 written by 301B and 303B'}}
+    result:
+      - {name: Status, reg: A}
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: probe, note: 'MONIB, MONIC, MONID: the skip return with A 0; P+1 with 174B, 201B or 354B in A; D T X kept in every case'}
+    measured:
+      - what: 'S3-CONFIG-E01 call 5 (function 301B, length 1, array 2210B 0 5 44B, D=1 T=113B X=3): the skip return, A 0, D T X kept, array 2210B 1 2202B 0. The same with D T X changed (MONIB A-D, MONIC K-T).'
+        evidence: nd-lang tools/image/nd100-probes/MONIB.MAC, MONIC.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-05)
+      - what: 'Function 301B for every device number of the manual''s list, 7 and 2226B, and 303B for 2210B, 2211B and 7: the definitions listed in emulation.updates_2026_12_05; 7 and 2226B P+1 A 174B, array kept.'
+        evidence: nd-lang tools/image/nd100-probes/MONID.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-05)
+    handler_check:
+      ndmonlib: src/handlers/mon_336B_Terminal.c (mon_work_336B_Terminal)
+  nd500:
+    available: false
+    note: 'The ND-500 entry is the hand-written mon_336B_Terminal (functions 0, 1 and 12B, probes G336, G336P).'
+changes:
+  - date: '2026-12-05'
+    field: calling
+    old: (none)
+    new: 'calling.nd100: A the address of a list of the addresses of the function code, the array length and the array; skip return with A 0, P+1 with the error in A; functions 301B and 303B carried out with the lane-2 pack''s definitions'
+    why: 'S3-CONFIG-E01 and S3-CONFIGURATION stopped at their first MON 336 in sintranx (BUGS S48): no ND-100 form. Measured on lane 2 with probes MONIB, MONIC, MONID (nd-lang).'
