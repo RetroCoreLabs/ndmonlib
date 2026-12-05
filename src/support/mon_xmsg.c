@@ -509,6 +509,11 @@ int mon_xmsg_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_
     XmsgMessage *x = current_of(k, task, NULL);
     if (!x) return MON_XE_NDM;
     uint32_t at = (disp < 0) ? x->disp : (uint32_t)disp;
+    /* X -1 (the current displacement) at the end of the message starts again at byte 0: nd-lang
+     * probes MONXW I and MONXX I to K on lane 2 read bytes 0-1 of a 4-byte received message after
+     * reading all 4, then 2-3, then 0-1. An explicit displacement past the end reads 0 bytes
+     * (G513C 11). */
+    if (disp < 0 && at >= x->length) at = 0u;
     if (at > x->length) at = x->length;
     const uint32_t left = x->length - at;
     const uint32_t count = (n < left) ? n : left;

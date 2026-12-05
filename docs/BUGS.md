@@ -278,6 +278,12 @@ docs/measurements/xmsg-nd500-door-2026-12-05.md): they run the 200B work part
 only, not measured: the parameters of every other function. Stopped by name: the buffer functions
 (XFREA, XFWRI, XFRRE, XFWRT), option bits above 16 bits, XFWTF, illegal functions.
 
+2026-12-05, XFREA and XFREL with bit 15 (nd-lang probes MONXW, MONXX on lane 2, nd-lang
+docs/measurements/xmsg-xfrea-bit15-2026-12-05.md there): T 100006B and 100003B, as the real XMP-100-1-B02 XMPOPNM
+calls them after its XFRCV, are answered as with no option (MONXX gave the same rows with T 6); XFREA 100006B with
+no current message XENDM, A D X as loaded; XFREA with X -1 at the end of the message starts again at byte 0.
+Still stopped by name: XFREA T 6 with no current message (not measured).
+
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 
 A host file that is a FIFO, a socket or a device was opened with `fopen`, which waits for the other end of a FIFO

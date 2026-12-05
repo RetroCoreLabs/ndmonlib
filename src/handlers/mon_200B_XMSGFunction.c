@@ -32,7 +32,10 @@
  *   0 first (MONXD B, C, D, F, H, I). With no current message: T 177765B (XENDM), A and D as
  *   loaded (MONXD K).
  *   XFREA (T 6, A the user buffer, D bytes, X displacement): T 1, A and X as loaded, D the bytes
- *   read (MONXD F).
+ *   read (MONXD F). With X -1 at the end of the message the read starts again at byte 0 (MONXW I,
+ *   MONXX I to K). With bit 15 (T 100006B, as XMP-100-1-B02 XMPOPNM calls it): the same answers;
+ *   with no current message T 177765B (XENDM), A D X as loaded (MONXW K, MONXX M). XFREL 100003B:
+ *   as XFREL 3 (MONXW J).
  *   XFRHD (T 4, A the message id): T 1, A D X bytes 0-5; the displacement becomes 6 (MONXD G, I).
  *   XFRHD with A 177777B (-1): the current message; with none T 177765B (XENDM), A D X as loaded (MONXH).
  *   XFCLS (T 11, A the port, -1 or -2 every port): T 1, A D X as loaded; a closed port T 177752B
@@ -123,7 +126,13 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    /* XFREA and XFREL with bit 15 (XFWTF; T 100006B, 100003B), as the real XMP-100-1-B02 XMPOPNM
+     * makes them after its XFRCV: answered as with no option. nd-lang probes MONXW and MONXX on
+     * lane 2 (docs/measurements/xmsg-xfrea-bit15-2026-12-05.md there): a read of a received message,
+     * one at its end, one with none current (XENDM) and one of a length-0 message gave the same
+     * registers and bytes with T 100006B as with T 6; XFREL 100003B T 1, A as loaded as XFREL 3. */
     if ((options == 0u && (fn == 2u || fn == 3u || fn == 4u || fn == 6u || fn == 8u || fn == 9u || fn == 10u))
+        || (options == MON_XF_OPT_WTF && (fn == 3u || fn == 6u))
         || (fn == 7u && (options & ~(uint32_t)MON_XF_OPT_RES) == 0u)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
@@ -200,8 +209,11 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             if (st == 1) {
                 a->RegT = 1u;
                 a->RegD = (uint16_t)done;
-            } else if (st == MON_XE_NDM && fn == 7u) {
-                a->RegT = (uint16_t)st;   /* MONXD K: XENDM, A and D as loaded */
+            } else if (st == MON_XE_NDM && (fn == 7u || (fn == 6u && options == MON_XF_OPT_WTF))) {
+                /* MONXD K (XFWRI): XENDM, A and D as loaded; MONXW K and MONXX M (XFREA 100006B
+                 * after XFREL of the received message): XENDM, A D X as loaded. XFREA T 6 with none
+                 * current is not measured and stops by name below. */
+                a->RegT = (uint16_t)st;
             } else if ((st == MON_XE_ILM || st == MON_XE_IDP) && fn == 7u && a->UserArea.ctx != NULL) {
                 /* From the ND-500 door: T < 0 is the function value and nothing is written back
                  * (G513C 10, 12). What the ND-100 registers hold after it is not measured. */

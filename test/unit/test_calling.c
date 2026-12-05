@@ -1279,6 +1279,79 @@ static void test_200B(void)
         c.t = 01;
         check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFDCT after the XFSCM cases");
     }
+    {
+        /* XFREA and XFREL with bit 15 of T (100006B, 100003B), as the real XMP-100-1-B02 XMPOPNM
+         * makes them after its XFRCV: nd-lang probes MONXW and MONXX on lane 2 (MONXX the same rows
+         * with T 6) gave the same answers with and without the bit. XFREA with X -1 at the end
+         * of a received message starts again at byte 0 (MONXW I, MONXX I to K). */
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXW A: XFOPN");
+        const uint16_t p1 = c.a;
+        nd100_init(&c);
+        c.t = 027; c.a = p1;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0144, "MONXW B: XFP2M of P1");
+        const uint16_t ma = c.a, md = c.d;
+        nd100_init(&c);
+        c.t = 02; c.a = 020;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXW C: XFGET 20B");
+        nd100_mem[063000] = 041102; nd100_mem[063001] = 041504;
+        nd100_init(&c);
+        c.t = 07; c.a = 063000; c.d = 4; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == 4, "MONXW D: XFWRI ABCD at 0");
+        nd100_init(&c);
+        c.t = 014; c.a = ma; c.d = md; c.x = p1;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXW E: XFSND to P1 from P1");
+        nd100_init(&c);
+        c.t = 015; c.a = p1; c.d = 01777; c.x = 1;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.x == 4, "MONXW F: XFRCV P1, X 4");
+        const uint16_t id = c.d;
+        static const struct { uint16_t x; uint16_t word; const char *what; } rd[] = {
+            {0, 041102, "MONXW G: XFREA 100006B 2 at 0: T 1, A X as loaded, D 2, AB"},
+            {0177777, 041504, "MONXW H: XFREA 100006B 2 at -1: CD"},
+            {0177777, 041102, "MONXW I: XFREA 100006B 2 at -1 at the end: AB again, from byte 0"},
+            {0177777, 041504, "MONXX J: the next -1 goes on: CD"},
+        };
+        for (size_t i = 0; i < sizeof rd / sizeof rd[0]; i++) {
+            nd100_mem[063100] = 052525; nd100_mem[063101] = 052525;
+            nd100_init(&c);
+            c.t = 0100006; c.a = 063100; c.d = 2; c.x = rd[i].x;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 063100
+                      && c.d == 2 && c.x == rd[i].x && nd100_mem[063100] == rd[i].word && nd100_mem[063101] == 052525,
+                  rd[i].what);
+        }
+        nd100_init(&c);
+        c.t = 0100003; c.a = id;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == id,
+              "MONXW J: XFREL 100003B of the received message: T 1, A as loaded");
+        nd100_init(&c);
+        c.t = 0100006; c.a = 063100; c.d = 2; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0177765 && c.a == 063100
+                  && c.d == 2 && c.x == 0,
+              "MONXW K: XFREA 100006B with none current: XENDM, A D X as loaded");
+        nd100_init(&c);
+        c.t = 02; c.a = 020;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXW L: XFGET 20B");
+        nd100_init(&c);
+        c.t = 014; c.a = ma; c.d = md; c.x = p1;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXW M: XFSND of length 0");
+        nd100_init(&c);
+        c.t = 015; c.a = p1; c.d = 01777; c.x = 1;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.x == 0, "MONXW N: XFRCV, X 0");
+        const uint16_t id2 = c.d;
+        nd100_mem[063100] = 052525;
+        nd100_init(&c);
+        c.t = 0100006; c.a = 063100; c.d = 2; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.d == 0
+                  && nd100_mem[063100] == 052525,
+              "MONXW O: XFREA 100006B of a length-0 message: T 1, D 0, nothing written");
+        nd100_init(&c);
+        c.t = 03; c.a = id2;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == id2, "MONXW Q: XFREL 3");
+        nd100_init(&c);
+        c.t = 01;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXW R: XFDCT");
+    }
     mon_xmsg_system_stop();
 }
 
