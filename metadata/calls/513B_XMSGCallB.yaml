@@ -133,7 +133,16 @@ emulation:
       evidence: 'probe G513B on lane 2, 2026-12-05 (sintranx src/docs/measurements-xmsg-513b-three-2026-12-05.md), direct calls XMB XMC XMD linked with DEFINE-ENTRY ... 37000000513B P; OCHAT (nd-lang) makes XFGET with three'
     - claim: 'XFWRI (7) and XFREA (6), four parameters (the real XMP-500-B02 form) or six: p2 the byte count, the bytes at the address of p3, p4 the displacement. Value 1; XFWRI writes p5 the count when there is a p5 (p4, p6 untouched); XFREA writes exactly the bytes read into the buffer (an odd count leaves the next byte) and p5 their number, cut at the message length (20 asked of 12: 12; at 196 of 12: 0). XFWRI at an odd displacement rounds it up and puts 0 in the byte passed over. XFWRI past the end of the 200-byte buffer: value -21 (XEILM); at its end (200): -31 (XEIDP); of 4001B bytes: -30 (XEITL); each with nothing written and the message as it was'
       evidence: 'nd-lang probes G513C and G513D on lane 2, 2026-12-05 (tools/image/nd500-probes/G513C.PLNC, G513D.PLNC; docs/measurements/xmsg-nd500-buffer-2026-12-05.md), DEFINE-ENTRY XMB/XMB4 37000000513B P, XMA/XMA4 37000000512B P'
+    - claim: 'XFSCM (8) with three parameters (the function, the message, the port), the real XMP-500-B02 XMPFSCM form: as with six - value 1, nothing written, the message current (XFMST -1 then 1); a released message -13 (XEBFC); message 0 -6 (XEIBP)'
+      evidence: 'nd-lang probe G513E on lane 2, 2026-12-05 (cases 3, 4, 7, 9 to 13), docs/measurements/xmsg-nd500-forms-2026-12-05.md'
+    - claim: 'XFRCV with XFWTF (function word 100015B), six parameters, a message queued: as with no option - value the type, p3 A the sender hashed, p4 the message, p5 X the length, p6 T. Made straight after a letter to XROUT it gave XROUT''s answer the same way (value 2, p5 4)'
+      evidence: 'nd-lang probes G513F (case 6 = case 11) and G513G (case 13) on lane 2, 2026-12-05'
+    - claim: 'XFRCV with XFWTF on an empty port waits as the ND-100 call: A5XMSG loads the whole function word N5XFU into T and makes the same MON 2XMSG (142417-142422); its P+1 return goes to X5LEAVE, which sets the process to N5XMWAIT (142464); X5RET writes the results back when XMSG restarts level 12 (142502)'
+      evidence: 'carved from NDInsight SINTRAN/NPL-SOURCE/NPL/MP-P2-N500.NPL at the octal addresses given; the wait itself not measured on lane 2 (one program per run), G513G 13 in step'
+    - claim: 'XFREA with bit 15 (function word 100006B), four parameters: as XFREA 6 - 2 bytes at 0, 2 at -1 (the next ones), 4 bytes of XROUT''s answer'
+      evidence: 'nd-lang probe G513G cases 7, 8, 14 on lane 2, 2026-12-05'
   unverified:
+    - 'XFREL, XFSCM and every other function with two parameters (G513B 6 left it unsettled); XFRCV with XFWTF together with XFWAK; XFSND with XFSEC through the door (the ND-100 form is measured, MONYA).'
     - 'The input classes and result groups of the functions G513A did not call (XFSCM, XFSND, XFRCV, XFMST, XFRHD and the rest) are read from MP-P2-N500.NPL, not measured'
 changes:
   - date: '2026-12-05'
@@ -151,3 +160,8 @@ changes:
     old: 'the buffer functions XFREA and XFWRI stopped by name'
     new: 'XFREA and XFWRI through the door: p2 count, the bytes at the address of p3, p4 displacement; p5 the count done; XEILM, XEIDP, XEITL as measured'
     why: 'the ND-500 chat programs and nd-lang XECHO.SNX stop at XFWRI through 512B; probes G513C and G513D measured it on lane 2'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XFSCM with three parameters, XFRCV with XFWTF and XFREA with bit 15 stopped by name'
+    new: 'XFSCM with three parameters as with six; XFRCV 100015B as with no option when a message is queued, and on an empty port the wait of the ND-100 call; XFREA 100006B as XFREA 6'
+    why: 'XPING.SNX, the ND-500 chat builds, XECHO.SNX and XECHO.DOM stopped at them in sintranx; nd-lang probes G513E, G513F, G513G on lane 2 and the A5XMSG carve'

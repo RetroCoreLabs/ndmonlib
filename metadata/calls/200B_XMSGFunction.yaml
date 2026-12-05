@@ -163,7 +163,10 @@ emulation:
       evidence: 'nd-lang probe MONXZ on lane 2, 2026-12-05 (rows O, P, R, T, Y, Z; H the XFP2M of the sender), docs/measurements/xmsg-xfmst-received-2026-12-05.md; Communication Guide ND-60.134.2 4.3.2.12 (T type, AD MAGNO, X NBYTES)'
     - claim: 'XFSND with XFSEC alone (T 001014B, A D a magic number, X the own port; the real XMP-100-1-B02 XMPSEND sends the answer of a server so): to a held port T 1, A 1, D X as loaded, and the receiver gets it as an ordinary message (XFRCV T 1 XMTNO, A the sender''s hashed magic); nothing comes back to the sender. To the magic number of a port that has been closed: T 1, A 0, D X as loaded, and the message comes back to the sending port: XFRCV T 4 (XMTRE), A the DESTINATION''s hashed magic, D the same element, X 177755B (XEIMA, not the length); XFMST of it T 4, A D the destination''s magic, X the length'
       evidence: 'nd-lang probe MONYA on lane 2, 2026-12-05 (rows G, H, L, Q, R, S), docs/measurements/xmsg-secure-send-2026-12-05.md; XMTRE = 4 and XEIMA = -19 from XMSG-PL-VALUES-L.INCL lines 111 and 139'
+    - claim: 'XROUT service 120B is XSCRS (80 decimal, "Create service (name, init no of SP''s)", XMSG-PL-VALUES-L.INCL line 188). The letter of the real XMP-500-B02 XMPOPCN (S, 120B, length 20B, -1 the name, parameter 2 the seats, parameter 3 1), sent with XFROU alone: answered as XSNAM, back on the sending port in the same element, XMROU, 4 bytes, XRSOK 0; the same name from another port XRDDF 3. An XSLET to the name goes to the holder''s port as sent, XMROU, the sender''s magic; nothing back to the sender. That XROUT takes one seat per letter it forwards is the COSMOS Programmer Guide''s (ND-60.164.3 section 3.3), not measured here'
+      evidence: 'nd-lang probe MONYB on lane 2, 2026-12-05 (rows E, F, L, M, S, T, V), docs/measurements/xmsg-xscrs-2026-12-05.md; the letter from the sintranx MON-LOG of OCHATSV'
   unverified:
+    - 'XSCRS: a letter to a connection port with no seat left, the free count as LIST-NAMES shows it, XSCRS without parameter 2 or 3 or with parameter 3 other than 1, and XSNSP (121B): not measured (stopped by name).'
     - 'XFSND with XFSEC to a magic number never given, or to one whose port is open again under another random part; XFSEC with other option bits; a secure message whose receiver ends while it is current (guide 4.3.2.8): not measured, stopped by name or not built.'
     - 'XFREA with X -1 at the end of a message the program wrote itself: not measured. XFREA with no current message from an ND-500 program (512B/513B): not measured.'
     - 'What XFCLS does with a secure message queued on the port, or a port current message, being "returned to the sender" (guide 4.3.1.2): XROUT''s answer was released, which taken alone does not show whether it was returned first.'
@@ -263,3 +266,8 @@ changes:
     old: 'XFSND with XFSEC (T 001014B) stopped by name'
     new: 'XFSND with XFSEC alone: T 1, A 1 delivered (as XMTNO); to a closed port T 1, A 0 and the message comes back as XMTRE with X XEIMA'
     why: 'The real PLANC-100 XECHO (XMP-100-1-B02 XMPSEND) stopped in sintranx at XFSND T 001014B with its answer PONG 1; nd-lang probe MONYA measured it on lane 2'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XROUT service 120B stopped by name'
+    new: 'XSCRS (120B): answered as XSNAM, XRSOK or XRDDF; letters to the name delivered to the holder; one seat per letter forwarded (guide), none left stopped by name'
+    why: 'nd-lang OCHATSV (XMP-500-B02 XMPOPCN) stopped in sintranx at XROUT service 120B; nd-lang probe MONYB measured it on lane 2'
