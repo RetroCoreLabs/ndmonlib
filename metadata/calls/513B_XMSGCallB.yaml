@@ -129,6 +129,8 @@ emulation:
       evidence: 'nd-lang probe G513A on lane 2, 2026-12-05 (tools/image/nd500-probes/G513A.PLNC, docs/measurements/xmsg-nd500-door-2026-12-05.md), linked with DEFINE-ENTRY XMB 37000000513B P and XMA 37000000512B P; each written parameter matches XMRETMASK (016B, 02B, 04B, 04B for XFDUM, XFOPN, XFGET, XFP2M)'
     - claim: '512B answers as 513B (XFOPN: value 1, p2 the next port)'
       evidence: 'nd-lang probe G513A case 5 on lane 2, 2026-12-05; MP-P2-N500.NPL A5XMSG: B5XMSG: one body'
+    - claim: 'Fewer parameters than A5XMSG reads: with three (no p4, so no X) XFGET of 310B and of 20B, XFREL and XFP2M answer as with six (value 1; XFGET p3 the message id, XFREL nothing, XFP2M p3 the magic number). With two, XFGET answered 1 and the caller''s local third parameter, which was not passed, came back holding the message id; why is not settled, so ndmonlib stops that case by name'
+      evidence: 'probe G513B on lane 2, 2026-12-05 (sintranx src/docs/measurements-xmsg-513b-three-2026-12-05.md), direct calls XMB XMC XMD linked with DEFINE-ENTRY ... 37000000513B P; OCHAT (nd-lang) makes XFGET with three'
   unverified:
     - 'The input classes and result groups of the functions G513A did not call (XFSCM, XFSND, XFRCV, XFMST, XFRHD and the rest) are read from MP-P2-N500.NPL, not measured'
     - 'Where B5XMSG takes the ND-500 buffer for XFREA/XFWRI (LBUFA) is not measured'
@@ -138,3 +140,8 @@ changes:
     old: 'not in ndmonlib (an ND-500 program stopped as an unknown MON call)'
     new: 'the ND-500 door to the 200B XMSG work part, as nd-lang probe G513A measured on lane 2'
     why: 'nd-lang''s ND-500 chat builds stop at their first 513B (sintranx plan-xmsg 5a, C6); owner 2026-12-05: one XMSG implementation, two calling forms'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'a call with fewer parameters than the function reads stopped by name'
+    new: 'XFGET, XFREL and XFP2M with three parameters answered as with six; fewer still stops by name'
+    why: 'nd-lang''s OCHAT makes XFGET through 513B with three parameters; probe G513B measured it on lane 2'

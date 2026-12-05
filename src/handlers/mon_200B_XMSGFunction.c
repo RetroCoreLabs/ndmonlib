@@ -549,6 +549,10 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
     case IN_ADX:
         a.InA = xm_param(ctx, 1, &missing) & 0xFFFFu;
         a.InD = xm_param(ctx, 2, &missing) & 0xFFFFu;
+        /* XFGET, XFREL and XFP2M with three parameters (no p4, so no X): probe G513B on lane 2
+         * answered them as with six (sintranx src/docs/measurements-xmsg-513b-three-2026-12-05.md);
+         * their work parts above do not read X. Every other function without p4 stops below. */
+        if (ctx->arg_count == 3u && (fn == 2u || fn == 3u || fn == 23u)) break;
         a.InX = xm_param(ctx, 3, &missing) & 0xFFFFu;
         break;
     case IN_AD_X: {

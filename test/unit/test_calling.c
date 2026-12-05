@@ -585,6 +585,26 @@ static void test_513B(void)
     check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1 && (p500(2) >> 16) == 100u
               && ((p500(2) & 0xFFFFu) >> 7) == port1 && p500(3) == 0336u,
           "ND-500 513B XFP2M: value 1, p3 system << 16 | the low word, p4 kept (G513A 4)");
+    /* Three parameters, fewer than A5XMSG reads (X from p4), as OCHAT makes XFGET: probe G513B on
+     * lane 2 (sintranx src/docs/measurements-xmsg-513b-three-2026-12-05.md) answered XFGET, XFREL and
+     * XFP2M as with six. With two, the answer came from what the caller had left in its argument
+     * list (G513B 6), so it stops by name. */
+    {
+        uint32_t three[3] = {2, 0310, 0157};
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1 && p500(1) == 0310u
+                  && p500(2) != 0157u && p500(2) != msg1,
+              "ND-500 513B XFGET 310B with three parameters: value 1, p3 the message id (G513B 2)");
+        const uint32_t msg3 = p500(2);
+        three[0] = 3; three[1] = msg3; three[2] = 0157;
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1 && p500(1) == msg3 && p500(2) == 0157u,
+              "ND-500 513B XFREL with three parameters: value 1, nothing written (G513B 4)");
+        three[0] = 027; three[1] = port1; three[2] = 0157;
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1 && (p500(2) >> 16) == 100u,
+              "ND-500 513B XFP2M with three parameters: value 1, p3 the magic number (G513B 5)");
+        const uint32_t two2[2] = {2, 020};
+        check(xm500(&ctx, 0513, 2, two2) == MON_ERROR && ctx.halt_requested,
+              "ND-500 513B XFGET with two parameters: stopped by name (G513B 6 wrote a parameter not passed)");
+    }
     memcpy(p, keep, sizeof p);
     p[0] = 012;
     check(xm500(&ctx, 0512, 6, p) == MON_SUCCESS && last_i1 == 1 && p500(1) != 0u && p500(1) != port1,
