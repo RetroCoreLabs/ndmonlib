@@ -651,6 +651,28 @@ static void test_513B(void)
         three[0] = 2; three[1] = 0310; three[2] = 0157;
         check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFGET 310B, three");
         msge = p500(2);
+        /* XFREL with two parameters (the function, the message), as XMP-500-B02 XMPOPNM makes it in
+         * XECHO.DOM: as with three (nd-lang probe G513I on lane 2: 100003B -1 1 then XENDM, 3 of an id
+         * 1 then XEBFC) */
+        {
+            three[0] = 010; three[1] = msge; three[2] = port1;
+            check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFSCM (G513I 3)");
+            const uint32_t rel2[2] = {0100003, 0xFFFFFFFFu};
+            check(xm500(&ctx, 0513, 2, rel2) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1,
+                  "ND-500 513B XFREL 100003B of -1 with two parameters: value 1 (G513I 4)");
+            check(xm500(&ctx, 0513, 2, rel2) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 0xFFFFFFF5u,
+                  "ND-500 513B XFREL 100003B of -1 with two parameters again: value -11 (XENDM) (G513I 5)");
+            three[0] = 2; three[1] = 0310; three[2] = 0157;
+            check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFGET (G513I 6)");
+            const uint32_t id2[2] = {3, p500(2)};
+            check(xm500(&ctx, 0513, 2, id2) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1,
+                  "ND-500 513B XFREL 3 of an id with two parameters: value 1 (G513I 7)");
+            check(xm500(&ctx, 0513, 2, id2) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 0xFFFFFFF3u,
+                  "ND-500 513B XFREL 3 of the same id again: value -13 (XEBFC) (G513I 8)");
+            three[0] = 2; three[1] = 0310; three[2] = 0157;
+            check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFGET");
+            msge = p500(2);
+        }
         three[0] = 3; three[1] = msge; three[2] = 0157;
         check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFREL of it, three");
         three[0] = 010; three[1] = msge; three[2] = port1;
