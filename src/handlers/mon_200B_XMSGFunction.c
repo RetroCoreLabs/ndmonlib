@@ -119,14 +119,44 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    if ((options == 0u && (fn == 2u || fn == 3u || fn == 4u || fn == 6u || fn == 9u || fn == 10u))
+    if ((options == 0u && (fn == 2u || fn == 3u || fn == 4u || fn == 6u || fn == 8u || fn == 9u || fn == 10u))
         || (fn == 7u && (options & ~(uint32_t)MON_XF_OPT_RES) == 0u)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
             return stop(ctx, "the session has no background program, so no XMSG task (not measured)");
         uint16_t msg = 0;
-        if (fn == 4u && (a->InA & 0xFFFFu) == 0xFFFFu) {
+        if (fn == 8u) {
+            /* XFSCM (Communication Guide ND-60.134.2 4.3.2.13): A the message, D the port (>= 0:
+             * the port's current message too; 0 the default port). XMSG kernel L03 MFSCM 124530B
+             * (carved). nd-lang probes MONXP and MONXR on lane 2: T 1 and A D X as loaded (MONXP
+             * D, G, K, P; MONXR G, I; the message is then current, MONXR H); A 0 or off the id
+             * grid XEIBP (MONXP I, L), a released message XEBFC (N), a port not held XEIPN (J),
+             * each with A D X as loaded. */
+            const uint32_t off = (uint32_t)a->InA - XMSG_LANE2_FIRST_MESAD;
+            const int on_grid = a->InA >= XMSG_LANE2_FIRST_MESAD && off % XMSG_MESAD_STEP == 0u;
+            const int st = on_grid ? mon_xmsg_set_current(k, task, (uint16_t)(off / XMSG_MESAD_STEP + 1u),
+                                                          (int16_t)a->InD)
+                                   : MON_XE_IBP;
+            if (st == 1 || st == MON_XE_IBP || st == MON_XE_BFC || st == MON_XE_IPN) {
+                a->RegT = (uint16_t)st;
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
+            snprintf(text, sizeof text, "XFSCM of %06oB, port %d: %s", (unsigned)a->InA, (int)(int16_t)a->InD,
+                     "another program's message, or the default port with none open: not measured");
+            return stop(ctx, text);
+        }
+        if (fn == 9u && (a->InA & 0xFFFFu) == 0xFFFFu) {
+            /* XFMST of -1, the current message: nd-lang probes MONXP E, H, O and MONXR D, F, H, J,
+             * L on lane 2 - none gives XENDM with A as loaded; an own XFGET buffer is answered as
+             * by its id below. */
+            if (mon_xmsg_current(k, task, &msg) != 1) {
+                a->RegT = (uint16_t)MON_XE_NDM;
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
+        } else if (fn == 4u && (a->InA & 0xFFFFu) == 0xFFFFu) {
             /* XFRHD of -1: the current message (Communication Guide ND-60.134.2 4.3.2.7, appendix B);
              * none gives XENDM, A D X as loaded, at P+1 (nd-lang probe MONXH B, H, M on lane 2) */
             if (mon_xmsg_current(k, task, &msg) != 1) {

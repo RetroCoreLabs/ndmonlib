@@ -33,6 +33,8 @@ typedef struct XmsgPort {
     MonXmsgTask owner;
     uint16_t random;        /* RNMAG, 1..126 */
     uint16_t head, tail;    /* message queue */
+    uint16_t current;       /* the port's current message index (XFSCM with a port), NO_INDEX when none;
+                             * nothing reads it yet (XMSG kernel L03 YSCMS 131174B keeps it) */
     int      wake;          /* the 'wake up' bit, set by XFRCV with XFWAK on an empty port */
     uint32_t opened_order;  /* to find the task's default port (the last opened) */
 } XmsgPort;
@@ -221,6 +223,7 @@ int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port)
     p->random = mon_xmsg_next_random(&k->seed, k->atim2);
     p->wake = 0;
     p->head = p->tail = NO_INDEX;
+    p->current = NO_INDEX;
     p->opened_order = ++k->open_count;
     *port = (uint16_t)(i + 1u);
     return 1;
@@ -236,6 +239,7 @@ static void close_index(MonXmsg *k, uint16_t i)
     }
     memset(p, 0, sizeof *p);
     p->head = p->tail = NO_INDEX;
+    p->current = NO_INDEX;
     k->free_ports[k->free_count++] = i;   /* back on top of the free stack (MONXC) */
 }
 
@@ -386,8 +390,28 @@ int mon_xmsg_release_msg(MonXmsg *k, MonXmsgTask task, uint16_t msg)
     if (!k->messages[msg - 1u].in_use) return MON_XE_BFC;
     if (k->messages[msg - 1u].owner != task) return MON_XMSG_NOT_BUILT;
     free_message(k, (uint16_t)(msg - 1u));
+    /* The kernel's YCHBA (L03 130162B, carved) makes the message current before MFREL frees it,
+     * so the task has no current message after any XFREL: nd-lang probe MONXR K, L on lane 2
+     * (XFREL of a message that was not current, then XFMST of -1: XENDM). */
     XmsgTask *t = task_of(k, task, 0);
-    if (t && t->current == (uint16_t)(msg - 1u)) t->current = NO_INDEX;
+    if (t) t->current = NO_INDEX;
+    return 1;
+}
+
+int mon_xmsg_set_current(MonXmsg *k, MonXmsgTask task, uint16_t msg, int32_t port)
+{
+    if (!k) return MON_XE_NRU;
+    if (msg == 0u || msg > MON_XMSG_MESSAGES) return MON_XE_IBP;
+    const XmsgMessage *x = &k->messages[msg - 1u];
+    if (!x->in_use) return MON_XE_BFC;                 /* MONXP N: a released message */
+    if (x->owner != task) return MON_XMSG_NOT_BUILT;   /* another task's, or queued: not measured */
+    XmsgTask *t = task_of(k, task, 0);
+    if (!t) return MON_XMSG_NOT_BUILT;
+    t->current = (uint16_t)(msg - 1u);
+    if (port < 0) return 1;
+    const uint16_t pi = port_of(k, task, (uint32_t)port);
+    if (pi == NO_INDEX) return port == 0 ? MON_XMSG_NOT_BUILT : MON_XE_IPN;   /* MONXP J: XEIPN */
+    k->ports[pi].current = (uint16_t)(msg - 1u);
     return 1;
 }
 

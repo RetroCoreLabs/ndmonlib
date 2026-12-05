@@ -153,6 +153,12 @@ int mon_xmsg_get(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint16_t *msg);
 /* XFREL of message msg (1-based, as XFGET gave it): back to the pool. 1, MON_XE_IBP for 0 or a
  * message not in use, MON_XMSG_NOT_BUILT for another task's message (not measured). */
 int mon_xmsg_release_msg(MonXmsg *k, MonXmsgTask task, uint16_t msg);
+/* XFSCM: message msg (1-based) becomes the task's current message; with port >= 0 (0 = the
+ * default port) also the port's. As the XMSG kernel L03 MFSCM 124530B (carved): YCHBA checks the
+ * message and makes it current first, then YCHPT checks the port. 1, MON_XE_IBP (0 or past the
+ * table), MON_XE_BFC (not in use), MON_XE_IPN (a port the task does not hold), or
+ * MON_XMSG_NOT_BUILT (another task's message, or port 0 with no port open: not measured). */
+int mon_xmsg_set_current(MonXmsg *k, MonXmsgTask task, uint16_t msg, int32_t port);
 /* XFMST of message msg: its length, and whether it came by a send (received 1) or is a buffer of
  * the task's own XFGET (0). 1 or an XE error. */
 int mon_xmsg_status(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint32_t *length, int *received);

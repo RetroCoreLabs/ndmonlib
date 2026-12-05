@@ -228,6 +228,12 @@ program per probe, so not measured); XFWTF with XFWAK (stops by name); what ESCA
 there; the RT wake-up a send to a port with the wake-up bit set gives its program (no call waits for it:
 135B WaitForRestart is not built); a port default message that is not also the task's current message.
 
+2026-12-05, XFSCM (nd-lang probes MONXP, MONXQ, MONXR on lane 2, nd-lang docs/measurements/xmsg-set-current-2026-12-05.md
+there): built - T 1, A D X as loaded, the message current, and the port's with D >= 0; XEIBP, XEBFC, XEIPN as
+measured; XFMST of -1 built; any XFREL now leaves no current message, as lane 2 does. Still stopped by name:
+XFSCM of another program's message (XEBNY by the carve) and D 0 with no port open (XENDP by the carve). The
+port's current message is kept but nothing reads it yet.
+
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 
 A host file that is a FIFO, a socket or a device was opened with `fopen`, which waits for the other end of a FIFO

@@ -989,6 +989,85 @@ static void test_200B(void)
         check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765 && c.a == 0177777,
               "ND-100 200B XFRHD of -1 after XFDCT: XENDM (MONXO G)");
     }
+    {
+        /* XFSCM (T 10B), set current message, in the shape the real CHAT:PROG makes it (T 10B,
+         * A the message, D the port, X 0), and its errors: nd-lang probes MONXP and MONXR on
+         * lane 2. Every answer: A D X as loaded, at P+1. XFMST of -1 (the current message):
+         * T 1, A 0, D 0, X its length; none: XENDM, A as loaded (MONXR D, F, L). */
+        uint16_t ps = 0, m1 = 0, m2 = 0;
+        static const uint8_t four[4] = {0x42, 0x42, 0x43, 0x44};
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFOPN (MONXR A)");
+        ps = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 02; c.a = 020;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFGET 20B (MONXR B)");
+        m1 = (uint16_t)c.a;
+        nd100_init(&c);
+        nd100_mem[04000] = (uint16_t)((four[0] << 8) | four[1]);
+        nd100_mem[04001] = (uint16_t)((four[2] << 8) | four[3]);
+        c.t = 07; c.a = 04000; c.d = 4; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFWRI 4 bytes (MONXR C)");
+        nd100_init(&c);
+        c.t = 011; c.a = 0177777;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0 && c.d == 0 && c.x == 4,
+              "ND-100 200B XFMST of -1: T 1, A 0, D 0, X 4 (MONXR D)");
+        nd100_init(&c);
+        c.t = 02; c.a = 040;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFGET 40B (MONXR E)");
+        m2 = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 011; c.a = 0177777;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.x == 0,
+              "ND-100 200B XFMST of -1 after the second XFGET: X 0 (MONXR F)");
+        nd100_init(&c);
+        c.t = 010; c.a = m1; c.d = 0177777; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == m1 && c.d == 0177777 && c.x == 0,
+              "ND-100 200B XFSCM A M1 D -1: T 1, A D X as loaded (MONXR G)");
+        nd100_init(&c);
+        c.t = 011; c.a = 0177777;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.x == 4,
+              "ND-100 200B XFMST of -1 after XFSCM: M1 is current, X 4 (MONXR H)");
+        nd100_init(&c);
+        c.t = 010; c.a = m1; c.d = ps; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == m1 && c.d == ps && c.x == 0,
+              "ND-100 200B XFSCM A M1 D the port X 0, the CHAT:PROG shape: T 1, A D X as loaded (MONXR I, MONXP D)");
+        nd100_init(&c);
+        c.t = 010; c.a = m1; c.d = ps; c.x = 01111;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.x == 01111,
+              "ND-100 200B XFSCM with X 1111B: X as loaded (MONXP P)");
+        nd100_init(&c);
+        c.t = 010; c.a = m1; c.d = 0; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == 0,
+              "ND-100 200B XFSCM with D 0 (the default port): T 1 (MONXP K)");
+        nd100_init(&c);
+        c.t = 010; c.a = 0; c.d = 0177777; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177772 && c.a == 0 && c.d == 0177777,
+              "ND-100 200B XFSCM of A 0: XEIBP, A D as loaded (MONXP I)");
+        nd100_init(&c);
+        c.t = 010; c.a = (uint16_t)(m1 + 1u); c.d = 0177777; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177772 && c.a == (uint16_t)(m1 + 1u),
+              "ND-100 200B XFSCM of a message id + 1: XEIBP (MONXP L)");
+        nd100_init(&c);
+        c.t = 010; c.a = m1; c.d = 077; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177752 && c.a == m1 && c.d == 077,
+              "ND-100 200B XFSCM with a port the program does not hold: XEIPN, A D as loaded (MONXP J)");
+        nd100_init(&c);
+        c.t = 03; c.a = m2;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFREL of M2, not current (MONXR K)");
+        nd100_init(&c);
+        c.t = 011; c.a = 0177777;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765 && c.a == 0177777,
+              "ND-100 200B XFMST of -1 after XFREL of another message: XENDM, the release took the current message (MONXR L)");
+        nd100_init(&c);
+        c.t = 010; c.a = m2; c.d = 0177777; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177763 && c.a == m2,
+              "ND-100 200B XFSCM of a released message: XEBFC, A as loaded (MONXP N)");
+        nd100_init(&c);
+        c.t = 01;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFDCT after the XFSCM cases");
+    }
     mon_xmsg_system_stop();
 }
 
