@@ -124,9 +124,75 @@ calling:
   nd500:
     available: false
     note: 'Not measured; the ND-500 entry stops by name.'
+variants:
+  - id: nd100_f1
+    cpu: nd100
+    what: 'Function 1, subindex 0, user SYSTEM: the value from the table, or P+1 with 201B where SINTRAN gave it'
+    built: 'mon_work_343B_Configuration, confg_answers column 0'
+    measured: 'nd-lang probe MONIE on lane 2, indexes 0-77B (tools/image/nd100-probes/MONIE.MAC; docs/measurements/moncall-336b-nd100-2026-12-05.md)'
+  - id: nd100_f2
+    cpu: nd100
+    what: 'Function 2, subindex 0, user SYSTEM; index 7B (BAKS IN USE) computed from index 6B as PH-P2-OPPSTART.NPL does'
+    built: 'mon_work_343B_Configuration, confg_answers column 1 and CFG_BAKS'
+    measured: 'nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)'
+  - id: nd100_f4
+    cpu: nd100
+    what: 'Function 4, subindex 0, user SYSTEM'
+    built: 'mon_work_343B_Configuration, confg_answers column 2'
+    measured: 'nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)'
+  - id: nd100_f5
+    cpu: nd100
+    what: 'Function 5, subindex 0, user SYSTEM'
+    built: 'mon_work_343B_Configuration, confg_answers column 3'
+    measured: 'nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)'
+  - id: nd100_index_56b_up
+    cpu: nd100
+    what: 'Index 56B and above, functions 1, 2, 4, 5: P+1 with 3201B, the value word kept'
+    built: 'mon_work_343B_Configuration, CFG_INDEXES'
+    measured: 'nd-lang probe MONIE on lane 2 (indexes 56B-77B gave 3201B for every function)'
+  - id: nd100_live_count
+    cpu: nd100
+    what: 'The counts MNCFG makes from SINTRAN tables: function 2 index 22B, function 5 indexes 20B and 21B'
+    stops: 'no model of the timer table or free RT programs and segments (BUGS.md M67)'
+  - id: nd100_f3
+    cpu: nd100
+    what: 'Function 3 (write the save area)'
+    stops: 'not measured (BUGS.md M67)'
+  - id: nd100_f6
+    cpu: nd100
+    what: 'Function 6 (special)'
+    stops: 'not measured (BUGS.md M67)'
+  - id: nd100_f0_above_6
+    cpu: nd100
+    what: 'Function 0 or above 6 (201B by RP-P2-CONFG.NPL)'
+    stops: 'not measured (BUGS.md M67)'
+  - id: nd100_subindex
+    cpu: nd100
+    what: 'A subindex other than 0 (the array and descriptor entries)'
+    stops: 'not measured (BUGS.md M67)'
+  - id: nd100_other_user
+    cpu: nd100
+    what: 'A user other than SYSTEM (MNCFG gives 25 unless the function is a user function)'
+    stops: 'not measured (BUGS.md M67)'
+  - id: nd500_all
+    cpu: nd500
+    what: 'Every call from an ND-500 program'
+    stops: 'no ND-500 form measured (calling.nd500 available: false)'
+limits:
+  shell_mode_only: true
+  ndmonlib:
+    - what: 'The answers are the generation of the lane-2 SINTRAN III; ndmonlib has no generation of its own'
+      source: 'src/handlers/mon_343B_Configuration.c confg_answers; BUGS.md M67'
+    - what: 'Only user SYSTEM is answered'
+      source: 'BUGS.md M67'
 changes:
   - date: '2026-12-05'
     field: emulation, calling
     old: (none)
     new: 'calling.nd100 from the NPL source and probe MONIE; functions 1, 2, 4 and 5 with subindex 0 carried out from the lane-2 values; writes, special, live counts, other subindexes and other users stop by name'
     why: 'S3-CONFIG-E01 stopped at MON 343 in sintranx once 336B was built (BUGS S48): no handler.'
+  - date: '2026-12-05'
+    field: variants, limits
+    old: (none)
+    new: 'variants: one row per case and CPU form with its evidence; limits: ndmonlib''s own limits'
+    why: 'The MON catalogue and book of ndmonlib (tools/generate_mon_catalogue.py) list the variants and limits per call'

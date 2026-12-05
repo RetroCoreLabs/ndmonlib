@@ -94,6 +94,7 @@ static MonResult stop(MonContext *ctx, const char *text)
 
 /* The ND-500 entry the registry calls: ND-500 programs use 512B and 513B. */
 MonResult mon_200B_XMSGFunction(MonContext* ctx) {
+    /* V:200B.nd500_door */
     return stop(ctx, "called from an ND-500 program (its doors are 512B and 513B; not measured)");
 }
 
@@ -107,7 +108,9 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
     a->RegD = a->InD;
     a->RegX = a->InX;
     if (mon_xmsg_system_starts() == 0u)
+        /* V:200B.nd100_not_started */
         return stop(ctx, "XMSG is not started in this host (the answer of SINTRAN III without XMSG is not measured)");
+    /* V:200B.nd100_xfdum */
     if (fn == 0u && options == 0u) {
         a->RegT = 1u;
         a->RegA = XMSG_LANE2_PASSWORD;
@@ -122,6 +125,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * freed, as at the return to the command processor. nd-lang probe MONXO on lane 2: T 1, A D X
      * as loaded (C, H: 1111B 2222B 3333B); after it XFCLS of the port gives XEIPN, XFREL of its
      * message XEBFC, XFRHD of -1 XENDM, and XFOPN works (MONXA M, MONXK J: the same with 0). */
+    /* V:200B.nd100_xfdct */
     if (fn == 1u && options == 0u) {
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
@@ -136,6 +140,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * lane 2 (docs/measurements/xmsg-xfrea-bit15-2026-12-05.md there): a read of a received message,
      * one at its end, one with none current (XENDM) and one of a length-0 message gave the same
      * registers and bytes with T 100006B as with T 6; XFREL 100003B T 1, A as loaded as XFREL 3. */
+    /* V:200B.nd100_xfrel */
     if ((options == 0u && (fn == 2u || fn == 3u || fn == 4u || fn == 6u || fn == 8u || fn == 9u || fn == 10u))
         || (options == MON_XF_OPT_WTF && (fn == 3u || fn == 6u))
         || (fn == 7u && (options & ~(uint32_t)MON_XF_OPT_RES) == 0u)) {
@@ -144,6 +149,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         if (task == 0u)
             return stop(ctx, "the session has no background program, so no XMSG task (not measured)");
         uint16_t msg = 0;
+        /* V:200B.nd100_xfscm */
         if (fn == 8u) {
             /* XFSCM (Communication Guide ND-60.134.2 4.3.2.13): A the message, D the port (>= 0:
              * the port's current message too; 0 the default port). XMSG kernel L03 MFSCM 124530B
@@ -165,6 +171,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
                      "another program's message, or the default port with none open: not measured");
             return stop(ctx, text);
         }
+        /* V:200B.nd100_xfmst */
         if (fn == 9u && (a->InA & 0xFFFFu) == 0xFFFFu) {
             /* XFMST of -1, the current message: nd-lang probes MONXP E, H, O and MONXR D, F, H, J,
              * L on lane 2 - none gives XENDM with A as loaded; an own XFGET buffer is answered as
@@ -174,6 +181,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
                 mon_set_success(ctx);
                 return MON_SUCCESS;
             }
+        /* V:200B.nd100_xfrhd */
         } else if (fn == 4u && (a->InA & 0xFFFFu) == 0xFFFFu) {
             /* XFRHD of -1: the current message (Communication Guide ND-60.134.2 4.3.2.7, appendix B);
              * none gives XENDM, A D X as loaded, at P+1 (nd-lang probe MONXH B, H, M on lane 2) */
@@ -191,6 +199,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             }
             msg = (uint16_t)(off / XMSG_MESAD_STEP + 1u);
         }
+        /* V:200B.nd100_xfwri */ /* V:200B.nd100_xfrea */
         if (fn == 7u || fn == 6u) {   /* XFWRI, XFREA */
             uint8_t buf[MON_XMSG_MAX_MSG + 2u];
             const uint32_t n = a->InD;
@@ -259,6 +268,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             a->RegA = (uint16_t)(magic >> 16);
             a->RegD = (uint16_t)(magic & 0xFFFFu);
             a->RegX = (uint16_t)length;
+        /* V:200B.nd100_xfopn */
         } else if (fn == 10u) {  /* XFOPN */
             uint16_t port = 0;
             const int st = mon_xmsg_open(k, task, &port);
@@ -268,6 +278,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             }
             a->RegT = 1u;
             a->RegA = port;
+        /* V:200B.nd100_xfget */
         } else if (fn == 2u) {   /* XFGET */
             const int st = mon_xmsg_get(k, task, a->InA, &msg);
             if (st == 1) {
@@ -315,6 +326,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
     /* XFSND with XFROU alone and A 0 (T 002014B), CHAT:PROG's form: nd-lang probe MONXS on lane 2
      * (docs/measurements/xmsg-letter-xfrou-2026-12-05.md there): T 1, A 1, D X as loaded, no current
      * message after it; the letter is not secure, so one to a name nobody holds does not come back. */
+    /* V:200B.nd100_xfsnd_xfrou */
     if (fn == 12u
         && (options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU | MON_XF_OPT_HIP) || options == MON_XF_OPT_ROU)
         && a->InA == 0u) {
@@ -358,6 +370,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * the call asks for a wait of its own (mon_request_wait, as 104B does) on the XMSG event
      * counter, which moves whenever a message is queued on a port, and is made again from its
      * start after it. XFWTF with XFWAK is not measured and stops by name. */
+    /* V:200B.nd100_xfrcv */
     if (fn == 13u && ((options & ~(uint32_t)MON_XF_OPT_WAK) == 0u || options == MON_XF_OPT_WTF)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
@@ -403,6 +416,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * MONXM C). The system number is the host's (MonSystem.xmsg_system_number); with none given
      * no magic number can be made and the call stops by name. A port the program does not hold is
      * not measured and stops by name. */
+    /* V:200B.nd100_xfp2m */
     if (fn == 23u && options == 0u) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
@@ -436,6 +450,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * (G513K 5). Not measured, so stopped by name: another system with system number 0 but a low
      * word, and on the ND-100 door the A D X left after XEIMA (the ND-500 door writes nothing back
      * for T < 0, so G513K cannot show them). */
+    /* V:200B.nd100_xfm2p */
     if (fn == 22u && options == 0u) {
         MonXmsg *k = mon_xmsg_system();
         if (mon_system()->xmsg_system_number == 0u)
@@ -485,6 +500,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * that has been closed: T 1, A 0, D X as loaded, and the message comes back to the sending
      * port as XMTRE (XFRCV T 4, A the destination's hashed magic, X 177755B XEIMA; XFMST T 4,
      * A D the destination's magic, X the length) (Q, R, S). */
+    /* V:200B.nd100_xfsnd */
     if (fn == 12u && (options == 0u || options == MON_XF_OPT_SEC)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
@@ -520,6 +536,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * received answer kept (T), and for -1 and -2 with ports open and with none (X, [, ]); a
      * port the program has closed: T 177752B (XEIPN), A D X as loaded (H, Y, \). Every case at
      * P+1. XFOPN takes no XFPRM here, so no port is permanent and -1 closes what -2 does. */
+    /* V:200B.nd100_xfcls */
     if (fn == 11u && options == 0u) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
@@ -550,6 +567,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    /* V:200B.nd100_other_functions */
     snprintf(text, sizeof text, "function %s (T %06oB, A %06oB, D %06oB, X %06oB) is not built (BUGS.md M59)",
              fn < 48u ? xf_names[fn] : "beyond XFGSM", (unsigned)a->Function, (unsigned)a->InA,
              (unsigned)a->InD, (unsigned)a->InX);

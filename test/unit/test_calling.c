@@ -489,48 +489,91 @@ static void confg_case(MonNd100 *c, uint16_t func, uint16_t index)
     c->a = 04462; c->x = 04470;   /* S3-CONFIG-E01's call 16 (sintranx S48) */
 }
 
-static void test_343B(void)
+/* Each test_343B_<variant> is one row of variants: in 343B_Configuration.yaml. */
+static void test_343B_nd100_other_user(void)
 {
     MonContext ctx; MonNd100 c;
-    printf("== 343B CONFG ==\n");
     MonSession *ses = mon_session();
-    char saved_user[sizeof ses->user];
-    memcpy(saved_user, ses->user, sizeof saved_user);
     (void)snprintf(ses->user, sizeof ses->user, "%s", "GUEST");
     confg_case(&c, 2, 1);
     check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
           "ND-100 343B from user GUEST (not measured): stopped by name");
     (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");   /* MONIE ran as SYSTEM */
+}
+
+static void test_343B_nd100_f2(void)
+{
+    MonContext ctx; MonNd100 c;
     confg_case(&c, 2, 1);
     check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 04462
               && nd100_mem[04461] == 0100,
           "ND-100 343B function 2 index 1, S3-CONFIG's call: skip, A kept, value 100B (MONIE)");
-    confg_case(&c, 4, 021);
-    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && c.skip == 1 && nd100_mem[04461] == 01625,
-          "ND-100 343B function 4 index 21B: value 1625B (MONIE)");
-    confg_case(&c, 1, 0);
-    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0201
-              && nd100_mem[04461] == 0123456,
-          "ND-100 343B function 1 index 0: P+1, A 201B, value kept (MONIE)");
     confg_case(&c, 2, 036);
     check(run_nd100(&ctx, &c, 0343) == MON_ERROR && c.skip == 0 && c.a == 03201,
           "ND-100 343B function 2 index 36B subindex 0: P+1, A 3201B (MONIE)");
-    confg_case(&c, 2, 056);
-    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && c.skip == 0 && c.a == 03201,
-          "ND-100 343B index 56B: P+1, A 3201B (MONIE)");
-    confg_case(&c, 3, 1);
-    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
-              && strstr(ctx.halt_reason, "343B") != NULL,
-          "ND-100 343B function 3 (write, not measured): stopped by name");
-    confg_case(&c, 2, 022);
-    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
-          "ND-100 343B function 2 index 22B (terminals, counted live): stopped by name");
     confg_case(&c, 2, 7);
     check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && c.skip == 1 && nd100_mem[04461] == 042,
           "ND-100 343B function 2 index 7 (baks in use, MXTBPROGS): 42B (MONIE)");
     confg_case(&c, 2, 030);
     check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && c.skip == 1 && nd100_mem[04461] == 060,
           "ND-100 343B function 2 index 30B (open files, VOPFI): 60B (MONIE)");
+}
+
+static void test_343B_nd100_f4(void)
+{
+    MonContext ctx; MonNd100 c;
+    confg_case(&c, 4, 021);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && c.skip == 1 && nd100_mem[04461] == 01625,
+          "ND-100 343B function 4 index 21B: value 1625B (MONIE)");
+}
+
+static void test_343B_nd100_f1(void)
+{
+    MonContext ctx; MonNd100 c;
+    confg_case(&c, 1, 0);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0201
+              && nd100_mem[04461] == 0123456,
+          "ND-100 343B function 1 index 0: P+1, A 201B, value kept (MONIE)");
+}
+
+static void test_343B_nd100_index_56b_up(void)
+{
+    MonContext ctx; MonNd100 c;
+    confg_case(&c, 2, 056);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && c.skip == 0 && c.a == 03201,
+          "ND-100 343B index 56B: P+1, A 3201B (MONIE)");
+}
+
+static void test_343B_nd100_f3(void)
+{
+    MonContext ctx; MonNd100 c;
+    confg_case(&c, 3, 1);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "343B") != NULL,
+          "ND-100 343B function 3 (write, not measured): stopped by name");
+}
+
+static void test_343B_nd100_live_count(void)
+{
+    MonContext ctx; MonNd100 c;
+    confg_case(&c, 2, 022);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
+          "ND-100 343B function 2 index 22B (terminals, counted live): stopped by name");
+}
+
+static void test_343B(void)
+{
+    printf("== 343B CONFG ==\n");
+    MonSession *ses = mon_session();
+    char saved_user[sizeof ses->user];
+    memcpy(saved_user, ses->user, sizeof saved_user);
+    test_343B_nd100_other_user();   /* leaves the user SYSTEM */
+    test_343B_nd100_f2();
+    test_343B_nd100_f4();
+    test_343B_nd100_f1();
+    test_343B_nd100_index_56b_up();
+    test_343B_nd100_f3();
+    test_343B_nd100_live_count();
     memcpy(ses->user, saved_user, sizeof saved_user);
 }
 

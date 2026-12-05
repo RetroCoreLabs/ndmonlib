@@ -11,34 +11,34 @@
    "stub": 145,
    "not started": 27
   },
-  "with_variants": 0,
+  "with_variants": 3,
   "validated_mismatches": 0,
   "open_bugs": 30,
   "cpu": {
    "nd100": {
     "calls_with_form": 68,
     "calls_running": 67,
-    "variant_rows": 0,
-    "built": 0,
-    "stops": 0,
-    "measured": 0,
-    "tested": 0
+    "variant_rows": 39,
+    "built": 31,
+    "stops": 8,
+    "measured": 21,
+    "tested": 7
    },
    "nd500": {
     "calls_with_form": 241,
     "calls_running": 96,
-    "variant_rows": 0,
-    "built": 0,
-    "stops": 0,
-    "measured": 0,
+    "variant_rows": 12,
+    "built": 10,
+    "stops": 2,
+    "measured": 7,
     "tested": 0
    },
    "snx": {
     "calls_with_form": 241,
     "calls_running": 96,
-    "variant_rows": 0,
-    "built": 0,
-    "stops": 0,
+    "variant_rows": 12,
+    "built": 10,
+    "stops": 2,
     "measured": 0,
     "tested": 0
    }
@@ -47,7 +47,12 @@
    {
     "octal": "200B",
     "name": "XMSGFunction",
-    "score": 45
+    "score": 64
+   },
+   {
+    "octal": "1B",
+    "name": "InByte",
+    "score": 29
    },
    {
     "octal": "50B",
@@ -57,6 +62,11 @@
    {
     "octal": "321B",
     "name": "UEAdministrator",
+    "score": 19
+   },
+   {
+    "octal": "343B",
+    "name": "Configuration",
     "score": 19
    },
    {
@@ -83,16 +93,6 @@
     "octal": "2B",
     "name": "OutByte",
     "score": 13
-   },
-   {
-    "octal": "117B",
-    "name": "ReadFromFile",
-    "score": 12
-   },
-   {
-    "octal": "214B",
-    "name": "GetUserName",
-    "score": 12
    }
   ]
  },
@@ -265,8 +265,13 @@
       "programs": "All programs"
      }
     },
-    "ndmonlib": [],
-    "shell_mode_only": null
+    "ndmonlib": [
+     {
+      "what": "With no console handler set by the host, a terminal read gives end of file (error 3) at once",
+      "source": "src/handlers/mon_1B_InByte.c (No console handler)"
+     }
+    ],
+    "shell_mode_only": true
    },
    "bugs": [
     {
@@ -287,7 +292,268 @@
     "test_nd100_1B_device0",
     "test_nd500_1B_device0"
    ],
-   "variants": null,
+   "variants": [
+    {
+     "id": "nd100_dev0",
+     "cpu": "nd100",
+     "what": "Device 0 from an ND-100 program: the rest of the command line, CR, then the own terminal",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": "nd-lang probe MONPN on lane 2, two runs (docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:63"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd500_dev0",
+     "cpu": "nd500",
+     "what": "Device 0 from an ND-500 program: the command buffer, CR-ended, with even parity",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": "nd-lang probe G0CB on lane 2 (calling.nd500 measured entry of this file)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:77"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_terminal",
+     "cpu": "nd100",
+     "what": "Device 1, the own terminal: one typed byte with the parity bit",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:120"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd500_terminal",
+     "cpu": "nd500",
+     "what": "Device 1, the own terminal: one typed byte with the parity bit",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": "nd-lang probe MC27 on lane 2 (docs/measurements/moncalls-lane2-break-2026-11-30.md)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:120"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_nowait_empty",
+     "cpu": "nd100",
+     "what": "No Wait on (36B, 307B) and nothing typed: error 3",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:150"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd500_nowait_empty",
+     "cpu": "nd500",
+     "what": "No Wait on (36B, 307B) and nothing typed: error 3, the value left alone",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": "nd-lang probe MC27 on lane 2",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:150"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_escape",
+     "cpu": "nd100",
+     "what": "ESC typed: a user break; after 71B DisableEscape an ordinary byte 33B",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:207"
+     ],
+     "note": "The break ends the program as at ESCAPE (mon_request_halt \"User break (ESCAPE)\")"
+    },
+    {
+     "id": "nd500_escape",
+     "cpu": "nd500",
+     "what": "ESC typed: a user break; after 71B DisableEscape an ordinary byte 33B",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": "nd-lang probe MC27 on lane 2 (the DisableEscape case)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:207"
+     ],
+     "note": "The break ends the program as at ESCAPE (mon_request_halt \"User break (ESCAPE)\")"
+    },
+    {
+     "id": "nd100_other_terminal",
+     "cpu": "nd100",
+     "what": "Another terminal not reserved: error 5",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:110"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd500_other_terminal",
+     "cpu": "nd500",
+     "what": "Another terminal not reserved: error 5",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:110"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_line_gone",
+     "cpu": "nd100",
+     "what": "The terminal line is lost: error 316B",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:142"
+     ],
+     "note": "nd-lang BUGS.md P14"
+    },
+    {
+     "id": "nd500_line_gone",
+     "cpu": "nd500",
+     "what": "The terminal line is lost: error 316B",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:142"
+     ],
+     "note": "nd-lang BUGS.md P14"
+    },
+    {
+     "id": "nd100_file",
+     "cpu": "nd100",
+     "what": "An open file, sequential read: the next byte; past the end error 3",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:239"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd500_file",
+     "cpu": "nd500",
+     "what": "An open file, sequential read: the next byte; past the end error 3",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:239"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_file_not_open",
+     "cpu": "nd100",
+     "what": "A file number not open, or open for random access: error 124B",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:251"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd500_file_not_open",
+     "cpu": "nd500",
+     "what": "A file number not open, or open for random access: error 124B",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 02 and 03 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:251"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_file_number_range",
+     "cpu": "nd100",
+     "what": "A number above 177777B: error 127B",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:282"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd500_file_number_range",
+     "cpu": "nd500",
+     "what": "A number above 177777B: error 127B",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 04 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:282"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_no_such_device",
+     "cpu": "nd100",
+     "what": "Any other number: error 124B",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:289"
+     ],
+     "note": "Only 777B was measured (ND-500); other numbers get 124B by inference from it"
+    },
+    {
+     "id": "nd500_no_such_device",
+     "cpu": "nd500",
+     "what": "777B: error 124B, not 030B",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 01 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:289"
+     ],
+     "note": "Other numbers outside the device classes get 124B by inference from 777B, not measured"
+    }
+   ],
    "changes": [
     {
      "date": "2026-11-30",
@@ -323,11 +589,22 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-05",
+     "what": null,
+     "by": null
     }
    ],
-   "variant_summary": null,
+   "variant_summary": {
+    "rows": 20,
+    "built": 20,
+    "stops": 0,
+    "measured": 8,
+    "tested": 0
+   },
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 29
   },
   {
    "octal": "2B",
@@ -11027,14 +11304,267 @@
       "programs": null
      }
     },
-    "ndmonlib": [],
-    "shell_mode_only": null
+    "ndmonlib": [
+     {
+      "what": "Only the functions listed in variants are carried out; XMSG must be started by the host (mon_xmsg_system_starts)",
+      "source": "src/handlers/mon_200B_XMSGFunction.c; BUGS.md M59"
+     }
+    ],
+    "shell_mode_only": true
    },
    "bugs": [],
    "tests": [
     "test_200B"
    ],
-   "variants": null,
+   "variants": [
+    {
+     "id": "nd100_xfdum",
+     "cpu": "nd100",
+     "what": "XFDUM (T 0): T 1, A the password, D the configuration mask, X the XMSG starts",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXA A, B, N on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:113"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfdct",
+     "cpu": "nd100",
+     "what": "XFDCT (T 1): the task's ports closed and messages freed",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXO on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:128"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfget",
+     "cpu": "nd100",
+     "what": "XFGET (T 2): a message id; a size over 4704B gives XEILM",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXB on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:281"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfrel",
+     "cpu": "nd100",
+     "what": "XFREL (T 3, also with bit 15 and of -1): the message released; A 0 gives XEIBP",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXB, MONXA L, MONXW J, MONXY on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:143"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfrhd",
+     "cpu": "nd100",
+     "what": "XFRHD (T 4, also of -1): bytes 0-5 in A D X; none current gives XENDM",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXD G, I; MONXH on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:184"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfrea",
+     "cpu": "nd100",
+     "what": "XFREA (T 6, also with bit 15): bytes read into the user buffer; none current gives XENDM",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXD F, MONXW, MONXX, MONXY S on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:202"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfwri",
+     "cpu": "nd100",
+     "what": "XFWRI (T 7, also with XFRES): bytes written into the current message; none current gives XENDM",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXD B, C, D, F, H, I, K on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:202"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfscm",
+     "cpu": "nd100",
+     "what": "XFSCM (T 10B): set the current message; XEIBP, XEBFC, XEIPN as measured",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXP, MONXR on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:152"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfmst",
+     "cpu": "nd100",
+     "what": "XFMST (T 11B, also of -1): the message status",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXD E, I; MONXP; MONXR; MONXZ on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:174"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfopn",
+     "cpu": "nd100",
+     "what": "XFOPN (T 12B): a port number, the free one closed last",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXC A on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:271"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfcls",
+     "cpu": "nd100",
+     "what": "XFCLS (T 13B, -1 or -2 every port); a closed port gives XEIPN",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXJ on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:539"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfsnd",
+     "cpu": "nd100",
+     "what": "XFSND (T 14B, also secure): the current message queued on a port",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXA J, MONXK, MONXL, MONYA on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:503"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfsnd_xfrou",
+     "cpu": "nd100",
+     "what": "XFSND with XFROU (T 2014B, 23014B): a letter to XROUT",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXE, MONXS on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:329"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfrcv",
+     "cpu": "nd100",
+     "what": "XFRCV (T 15B, with XFWAK or XFWTF): a queued message, or T 0 for an empty port",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXA K, MONXE F, MONXI E, MONXK G, MONXL, MONXM G, MONXN on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:373"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfp2m",
+     "cpu": "nd100",
+     "what": "XFP2M (T 27B): the magic number of a port; A 0 gives XEIPN",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONXA E, F; MONXC I, J; MONXM C on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:419"
+     ],
+     "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
+    },
+    {
+     "id": "nd100_xfm2p",
+     "cpu": "nd100",
+     "what": "XFM2P (T 26B): the port of a magic number",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:453"
+     ],
+     "note": "Measured on lane 2 only through the ND-500 door 513B (nd-lang probe G513K); the ND-100 form is not checked, and A D X after XEIMA stop by name"
+    },
+    {
+     "id": "nd100_not_started",
+     "cpu": "nd100",
+     "what": "Any function before the host has started XMSG",
+     "built": null,
+     "stops": "the answer of SINTRAN III without XMSG is not measured",
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:111"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_other_functions",
+     "cpu": "nd100",
+     "what": "Every other function (XFWHD, XFPST, XFGST and the rest), and XFDUM with an option bit",
+     "built": null,
+     "stops": "not built (BUGS.md M59)",
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:570"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd500_door",
+     "cpu": "nd500",
+     "what": "A 200B from an ND-500 program (its doors are 512B and 513B)",
+     "built": null,
+     "stops": "not measured",
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:97"
+     ],
+     "note": null
+    }
+   ],
    "changes": [
     {
      "date": "2026-12-04",
@@ -11125,11 +11655,22 @@
      "date": "2026-12-05",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-05",
+     "what": null,
+     "by": null
     }
    ],
-   "variant_summary": null,
+   "variant_summary": {
+    "rows": 19,
+    "built": 16,
+    "stops": 3,
+    "measured": 15,
+    "tested": 0
+   },
    "validated_problems": [],
-   "complexity": 45
+   "complexity": 64
   },
   {
    "octal": "201B",
@@ -18463,8 +19004,17 @@
       "programs": null
      }
     },
-    "ndmonlib": [],
-    "shell_mode_only": null
+    "ndmonlib": [
+     {
+      "what": "The answers are the generation of the lane-2 SINTRAN III; ndmonlib has no generation of its own",
+      "source": "src/handlers/mon_343B_Configuration.c confg_answers; BUGS.md M67"
+     },
+     {
+      "what": "Only user SYSTEM is answered",
+      "source": "BUGS.md M67"
+     }
+    ],
+    "shell_mode_only": true
    },
    "bugs": [
     {
@@ -18474,19 +19024,194 @@
     }
    ],
    "tests": [
-    "test_343B"
+    "test_343B",
+    "test_343B_nd100_f1",
+    "test_343B_nd100_f2",
+    "test_343B_nd100_f3",
+    "test_343B_nd100_f4",
+    "test_343B_nd100_index_56b_up",
+    "test_343B_nd100_live_count",
+    "test_343B_nd100_other_user"
    ],
-   "variants": null,
+   "variants": [
+    {
+     "id": "nd100_f1",
+     "cpu": "nd100",
+     "what": "Function 1, subindex 0, user SYSTEM: the value from the table, or P+1 with 201B where SINTRAN gave it",
+     "built": "mon_work_343B_Configuration, confg_answers column 0",
+     "stops": null,
+     "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (tools/image/nd100-probes/MONIE.MAC; docs/measurements/moncall-336b-nd100-2026-12-05.md)",
+     "tested": "test_343B_nd100_f1",
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:120"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_f2",
+     "cpu": "nd100",
+     "what": "Function 2, subindex 0, user SYSTEM; index 7B (BAKS IN USE) computed from index 6B as PH-P2-OPPSTART.NPL does",
+     "built": "mon_work_343B_Configuration, confg_answers column 1 and CFG_BAKS",
+     "stops": null,
+     "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)",
+     "tested": "test_343B_nd100_f2",
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:121"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_f4",
+     "cpu": "nd100",
+     "what": "Function 4, subindex 0, user SYSTEM",
+     "built": "mon_work_343B_Configuration, confg_answers column 2",
+     "stops": null,
+     "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)",
+     "tested": "test_343B_nd100_f4",
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:122"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_f5",
+     "cpu": "nd100",
+     "what": "Function 5, subindex 0, user SYSTEM",
+     "built": "mon_work_343B_Configuration, confg_answers column 3",
+     "stops": null,
+     "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:123"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_index_56b_up",
+     "cpu": "nd100",
+     "what": "Index 56B and above, functions 1, 2, 4, 5: P+1 with 3201B, the value word kept",
+     "built": "mon_work_343B_Configuration, CFG_INDEXES",
+     "stops": null,
+     "measured": "nd-lang probe MONIE on lane 2 (indexes 56B-77B gave 3201B for every function)",
+     "tested": "test_343B_nd100_index_56b_up",
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:134"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_live_count",
+     "cpu": "nd100",
+     "what": "The counts MNCFG makes from SINTRAN tables: function 2 index 22B, function 5 indexes 20B and 21B",
+     "built": null,
+     "stops": "no model of the timer table or free RT programs and segments (BUGS.md M67)",
+     "measured": null,
+     "tested": "test_343B_nd100_live_count",
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:145"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_f3",
+     "cpu": "nd100",
+     "what": "Function 3 (write the save area)",
+     "built": null,
+     "stops": "not measured (BUGS.md M67)",
+     "measured": null,
+     "tested": "test_343B_nd100_f3",
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:126"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_f6",
+     "cpu": "nd100",
+     "what": "Function 6 (special)",
+     "built": null,
+     "stops": "not measured (BUGS.md M67)",
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:126"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_f0_above_6",
+     "cpu": "nd100",
+     "what": "Function 0 or above 6 (201B by RP-P2-CONFG.NPL)",
+     "built": null,
+     "stops": "not measured (BUGS.md M67)",
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:126"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_subindex",
+     "cpu": "nd100",
+     "what": "A subindex other than 0 (the array and descriptor entries)",
+     "built": null,
+     "stops": "not measured (BUGS.md M67)",
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:126"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_other_user",
+     "cpu": "nd100",
+     "what": "A user other than SYSTEM (MNCFG gives 25 unless the function is a user function)",
+     "built": null,
+     "stops": "not measured (BUGS.md M67)",
+     "measured": null,
+     "tested": "test_343B_nd100_other_user",
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:114"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd500_all",
+     "cpu": "nd500",
+     "what": "Every call from an ND-500 program",
+     "built": null,
+     "stops": "no ND-500 form measured (calling.nd500 available: false)",
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_343B_Configuration.c:48"
+     ],
+     "note": null
+    }
+   ],
    "changes": [
+    {
+     "date": "2026-12-05",
+     "what": null,
+     "by": null
+    },
     {
      "date": "2026-12-05",
      "what": null,
      "by": null
     }
    ],
-   "variant_summary": null,
+   "variant_summary": {
+    "rows": 12,
+    "built": 5,
+    "stops": 7,
+    "measured": 5,
+    "tested": 7
+   },
    "validated_problems": [],
-   "complexity": 7
+   "complexity": 19
   },
   {
    "octal": "344B",

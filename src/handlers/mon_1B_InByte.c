@@ -60,6 +60,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
      * So after the command line, device 0 reads the program's own terminal, here device 1.
      * From an ND-500 program this was not measured; that path is below and unchanged. */
     int nd100_dev0 = 0;
+    /* V:1B.nd100_dev0 */
     if (device_no == 0 && ctx->caller_nd100) {
         byte_read = mon_read_command_buffer_char();
         if (byte_read >= 0) {
@@ -73,6 +74,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
     }
 
     /* Special case: Device 0 = Command buffer (program arguments) */
+    /* V:1B.nd500_dev0 */
     if (device_no == 0) {
         byte_read = mon_read_command_buffer_char();
         if (byte_read == -1) {
@@ -105,6 +107,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
     }
     /* Another terminal: 5 Device not reserved (44B... from terminals 1 and 47B); a number below 100B with no
      * device: 124B (11B). Nd-lang probes MONTN (ND-100 programs) and GTNA (ND-500 programs) on lane 2. */
+    /* V:1B.nd100_other_terminal */ /* V:1B.nd500_other_terminal */
     else if (mon_is_other_terminal(device_no)) {
         mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);  /* 005B */
         return MON_ERROR;
@@ -114,6 +117,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         return MON_ERROR;
     }
     /* Route by device class */
+    /* V:1B.nd100_terminal */ /* V:1B.nd500_terminal */
     else if (is_character_device(device_no) || is_terminal(device_no)) {
         /* Character device or terminal: use console I/O */
         ConsoleIO* console = mon_file_table_get_console();
@@ -135,6 +139,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         /* The line is gone (a hang-up): 316B, before the No Wait test and the wait, and
          * before bytes already typed (TTGET tests FLAGB bit 5LSTA first, 13-MRES-SINI
          * 110606B..110614B). A terminal has no end of file (nd-lang BUGS.md P14). */
+        /* V:1B.nd100_line_gone */ /* V:1B.nd500_line_gone */
         if (mon_tin_line_dead()) {
             mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
             return MON_ERROR;
@@ -142,6 +147,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         if (!mon_tin_available()) {
             /* No Wait on (36B/307B): error 3 in place of waiting, the value left alone.
              * Measured under SINTRAN III, nd-lang probe MC27. */
+            /* V:1B.nd100_nowait_empty */ /* V:1B.nd500_nowait_empty */
             if (device_no <= 1u && mon_is_input_no_wait(1u)) {
                 mon_session()->tmout_arm = 1u;   /* a 267B now ends at a typed byte (MONTO 5, M68) */
                 mon_set_error(ctx, MON_ERR_END_OF_FILE);   /* 003B */
@@ -198,6 +204,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
          * character AND escape is ENABLED (DFLAG.5IESC clear), it is a user
          * break, not input data. If escape is DISABLED (e.g. the linker called
          * 71B DESCF), the character passes through as ordinary data. */
+        /* V:1B.nd100_escape */ /* V:1B.nd500_escape */
         if (got == MON_TIN_ESCAPE) {
             mon_log(MON_LOG_DEBUG, MON_ID_1B ": ESCAPE (user break) on device %o", device_no);
             mon_last_error_user_break();
@@ -229,6 +236,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         mon_log(MON_LOG_DEBUG, MON_ID_1B ": Read byte 0x%02X ('%c') from console",
                 byte_read & 0xFF, (byte_read >= 32 && byte_read < 127) ? byte_read : '.');
     }
+    /* V:1B.nd100_file */ /* V:1B.nd500_file */
     else if (is_mass_storage_file(device_no)) {
         /* Mass storage file: read from open file table */
         OpenFileEntry* entry = mon_file_table_get((int)device_no);
@@ -240,6 +248,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
          * 2B's 123B. Only access 2 (random read or write, the scratch file) was measured,
          * so only it is refused here; what the other random modes answer is not known
          * (BUGS.md M18). */
+        /* V:1B.nd100_file_not_open */ /* V:1B.nd500_file_not_open */
         if (!entry || !entry->in_use) {
             mon_log(MON_LOG_WARN, MON_ID_1B ": File %o not open", device_no);
             mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_READ);  /* 124B Not open for sequential read */
@@ -270,12 +279,14 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
             return MON_ERROR;
         }
     }
+    /* V:1B.nd100_file_number_range */ /* V:1B.nd500_file_number_range */
     else if (device_no > 0177777u) {
         /* -1 (37777777777B) gave 127B "File number out of range" under SINTRAN III from a
          * PLANC-500 program (nd-lang tests/moncall M1 case 04, BUGS.md M18). */
         mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);  /* 127B */
         return MON_ERROR;
     }
+    /* V:1B.nd100_no_such_device */ /* V:1B.nd500_no_such_device */
     else {
         /* 777B (no such device) gave 124B under SINTRAN III from a PLANC-500 program, not
          * 030B (nd-lang tests/moncall M1 case 01, BUGS.md M18); other numbers outside the

@@ -372,6 +372,106 @@ calling:
       note: Fewer than 2 arguments is 157B; the device is read as a 32-bit word at the first address and the byte
         is written as a 32-bit word (0 to 255) at the second, as here.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+variants:
+  - id: nd100_dev0
+    cpu: nd100
+    what: 'Device 0 from an ND-100 program: the rest of the command line, CR, then the own terminal'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    measured: 'nd-lang probe MONPN on lane 2, two runs (docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)'
+  - id: nd500_dev0
+    cpu: nd500
+    what: 'Device 0 from an ND-500 program: the command buffer, CR-ended, with even parity'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    measured: 'nd-lang probe G0CB on lane 2 (calling.nd500 measured entry of this file)'
+  - id: nd100_terminal
+    cpu: nd100
+    what: 'Device 1, the own terminal: one typed byte with the parity bit'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+  - id: nd500_terminal
+    cpu: nd500
+    what: 'Device 1, the own terminal: one typed byte with the parity bit'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    measured: 'nd-lang probe MC27 on lane 2 (docs/measurements/moncalls-lane2-break-2026-11-30.md)'
+  - id: nd100_nowait_empty
+    cpu: nd100
+    what: 'No Wait on (36B, 307B) and nothing typed: error 3'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+  - id: nd500_nowait_empty
+    cpu: nd500
+    what: 'No Wait on (36B, 307B) and nothing typed: error 3, the value left alone'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    measured: 'nd-lang probe MC27 on lane 2'
+  - id: nd100_escape
+    cpu: nd100
+    what: 'ESC typed: a user break; after 71B DisableEscape an ordinary byte 33B'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    note: 'The break ends the program as at ESCAPE (mon_request_halt "User break (ESCAPE)")'
+  - id: nd500_escape
+    cpu: nd500
+    what: 'ESC typed: a user break; after 71B DisableEscape an ordinary byte 33B'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    measured: 'nd-lang probe MC27 on lane 2 (the DisableEscape case)'
+    note: 'The break ends the program as at ESCAPE (mon_request_halt "User break (ESCAPE)")'
+  - id: nd100_other_terminal
+    cpu: nd100
+    what: 'Another terminal not reserved: error 5'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+  - id: nd500_other_terminal
+    cpu: nd500
+    what: 'Another terminal not reserved: error 5'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+  - id: nd100_line_gone
+    cpu: nd100
+    what: 'The terminal line is lost: error 316B'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    note: 'nd-lang BUGS.md P14'
+  - id: nd500_line_gone
+    cpu: nd500
+    what: 'The terminal line is lost: error 316B'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    note: 'nd-lang BUGS.md P14'
+  - id: nd100_file
+    cpu: nd100
+    what: 'An open file, sequential read: the next byte; past the end error 3'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+  - id: nd500_file
+    cpu: nd500
+    what: 'An open file, sequential read: the next byte; past the end error 3'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+  - id: nd100_file_not_open
+    cpu: nd100
+    what: 'A file number not open, or open for random access: error 124B'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+  - id: nd500_file_not_open
+    cpu: nd500
+    what: 'A file number not open, or open for random access: error 124B'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    measured: 'nd-lang tests/moncall/golden/nd500/M1.out case 02 and 03 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)'
+  - id: nd100_file_number_range
+    cpu: nd100
+    what: 'A number above 177777B: error 127B'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+  - id: nd500_file_number_range
+    cpu: nd500
+    what: 'A number above 177777B: error 127B'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    measured: 'nd-lang tests/moncall/golden/nd500/M1.out case 04 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)'
+  - id: nd100_no_such_device
+    cpu: nd100
+    what: 'Any other number: error 124B'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    note: 'Only 777B was measured (ND-500); other numbers get 124B by inference from it'
+  - id: nd500_no_such_device
+    cpu: nd500
+    what: '777B: error 124B, not 030B'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    measured: 'nd-lang tests/moncall/golden/nd500/M1.out case 01 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)'
+    note: 'Other numbers outside the device classes get 124B by inference from 777B, not measured'
+limits:
+  shell_mode_only: true
+  ndmonlib:
+    - what: 'With no console handler set by the host, a terminal read gives end of file (error 3) at once'
+      source: 'src/handlers/mon_1B_InByte.c (No console handler)'
 changes:
   - date: '2026-11-30'
     field: notes
@@ -425,3 +525,8 @@ changes:
     old: (no device 0 entry)
     new: Device 0 from an ND-500 program gives every command-buffer byte with even parity (G0CB).
     why: 'Measured on lane 2 with nd-lang probe G0CB; ndmonlib gave the bytes without parity, so FORTRAN-500-K02 printed its FTN: prompt twice in the nd500x shell.'
+  - date: '2026-12-05'
+    field: variants, limits
+    old: (none)
+    new: 'variants: one row per case and CPU form with its evidence; limits: ndmonlib''s own limits'
+    why: 'The MON catalogue and book of ndmonlib (tools/generate_mon_catalogue.py) list the variants and limits per call'

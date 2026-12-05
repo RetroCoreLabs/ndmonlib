@@ -187,6 +187,119 @@ emulation:
       note: 'appendix A sections 2 and 4.1 (XFDUM: A password, D configuration mask, X restart count)'
     - doc: 'NDInsight/SINTRAN/XMSG/XMSG-VALUES-L.SYMB'
       note: 'function numbers XFDUM 0 to XFGSM 47, option bits, XE errors'
+variants:
+  - id: nd100_xfdum
+    cpu: nd100
+    what: 'XFDUM (T 0): T 1, A the password, D the configuration mask, X the XMSG starts'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXA A, B, N on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfdct
+    cpu: nd100
+    what: 'XFDCT (T 1): the task''s ports closed and messages freed'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXO on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfget
+    cpu: nd100
+    what: 'XFGET (T 2): a message id; a size over 4704B gives XEILM'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXB on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfrel
+    cpu: nd100
+    what: 'XFREL (T 3, also with bit 15 and of -1): the message released; A 0 gives XEIBP'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXB, MONXA L, MONXW J, MONXY on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfrhd
+    cpu: nd100
+    what: 'XFRHD (T 4, also of -1): bytes 0-5 in A D X; none current gives XENDM'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXD G, I; MONXH on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfrea
+    cpu: nd100
+    what: 'XFREA (T 6, also with bit 15): bytes read into the user buffer; none current gives XENDM'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXD F, MONXW, MONXX, MONXY S on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfwri
+    cpu: nd100
+    what: 'XFWRI (T 7, also with XFRES): bytes written into the current message; none current gives XENDM'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXD B, C, D, F, H, I, K on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfscm
+    cpu: nd100
+    what: 'XFSCM (T 10B): set the current message; XEIBP, XEBFC, XEIPN as measured'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXP, MONXR on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfmst
+    cpu: nd100
+    what: 'XFMST (T 11B, also of -1): the message status'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXD E, I; MONXP; MONXR; MONXZ on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfopn
+    cpu: nd100
+    what: 'XFOPN (T 12B): a port number, the free one closed last'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXC A on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfcls
+    cpu: nd100
+    what: 'XFCLS (T 13B, -1 or -2 every port); a closed port gives XEIPN'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXJ on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfsnd
+    cpu: nd100
+    what: 'XFSND (T 14B, also secure): the current message queued on a port'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXA J, MONXK, MONXL, MONYA on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfsnd_xfrou
+    cpu: nd100
+    what: 'XFSND with XFROU (T 2014B, 23014B): a letter to XROUT'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXE, MONXS on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfrcv
+    cpu: nd100
+    what: 'XFRCV (T 15B, with XFWAK or XFWTF): a queued message, or T 0 for an empty port'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXA K, MONXE F, MONXI E, MONXK G, MONXL, MONXM G, MONXN on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfp2m
+    cpu: nd100
+    what: 'XFP2M (T 27B): the magic number of a port; A 0 gives XEIPN'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONXA E, F; MONXC I, J; MONXM C on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfm2p
+    cpu: nd100
+    what: 'XFM2P (T 26B): the port of a magic number'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    note: 'Measured on lane 2 only through the ND-500 door 513B (nd-lang probe G513K); the ND-100 form is not checked, and A D X after XEIMA stop by name'
+  - id: nd100_not_started
+    cpu: nd100
+    what: 'Any function before the host has started XMSG'
+    stops: 'the answer of SINTRAN III without XMSG is not measured'
+  - id: nd100_other_functions
+    cpu: nd100
+    what: 'Every other function (XFWHD, XFPST, XFGST and the rest), and XFDUM with an option bit'
+    stops: 'not built (BUGS.md M59)'
+  - id: nd500_door
+    cpu: nd500
+    what: 'A 200B from an ND-500 program (its doors are 512B and 513B)'
+    stops: 'not measured'
+limits:
+  shell_mode_only: true
+  ndmonlib:
+    - what: 'Only the functions listed in variants are carried out; XMSG must be started by the host (mon_xmsg_system_starts)'
+      source: 'src/handlers/mon_200B_XMSGFunction.c; BUGS.md M59'
 changes:
   - date: '2026-12-04'
     field: calling, emulation, changes
@@ -278,3 +391,8 @@ changes:
     old: 'XSNSP (121B) and a letter to a connection port with no seat left stopped by name'
     new: 'XSNSP answered XRSOK and adds its count to the sending connection port; XRMMP without parameter 1; a letter with no seat left comes back XRBUS (not secure)'
     why: 'nd-lang OCHATSV (XMP-500-B02 XMPINFC) stopped in sintranx at XROUT service 121B; nd-lang probe MONYC measured it on lane 2'
+  - date: '2026-12-05'
+    field: variants, limits
+    old: (none)
+    new: 'variants: one row per case and CPU form with its evidence; limits: ndmonlib''s own limits'
+    why: 'The MON catalogue and book of ndmonlib (tools/generate_mon_catalogue.py) list the variants and limits per call'

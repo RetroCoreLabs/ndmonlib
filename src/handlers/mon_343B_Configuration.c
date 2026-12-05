@@ -45,6 +45,7 @@
 
 /* The ND-500 entry the registry calls: not measured, stopped by name. */
 MonResult mon_343B_Configuration(MonContext* ctx) {
+    /* V:343B.nd500_all */
     mon_request_halt(ctx, "Configuration (343B) from an ND-500 program was not measured on SINTRAN III");
     return MON_ERROR;
 }
@@ -110,18 +111,19 @@ MonResult mon_work_343B_Configuration(MonContext* ctx, MonArgs_343B* a) {
     const uint32_t index = a->ParameterIndex & 0177777u;
     const uint32_t sub = a->SubIndex & 0177777u;
     const MonSession* s = mon_session();
-    if (s == NULL || strcmp(s->user, "SYSTEM") != 0) {
+    if (s == NULL || strcmp(s->user, "SYSTEM") != 0) {   /* V:343B.nd100_other_user */
         mon_request_halt(ctx, "Configuration (343B) from a user other than SYSTEM was not measured");
         return MON_ERROR;
     }
     int col;
     switch (func) {
-    case 1u: col = 0; break;
-    case 2u: col = 1; break;
-    case 4u: col = 2; break;
-    case 5u: col = 3; break;
+    case 1u: col = 0; break;   /* V:343B.nd100_f1 */
+    case 2u: col = 1; break;   /* V:343B.nd100_f2 */
+    case 4u: col = 2; break;   /* V:343B.nd100_f4 */
+    case 5u: col = 3; break;   /* V:343B.nd100_f5 */
     default: col = -1; break;
     }
+    /* V:343B.nd100_f3 */ /* V:343B.nd100_f6 */ /* V:343B.nd100_f0_above_6 */ /* V:343B.nd100_subindex */
     if (col < 0 || sub != 0u) {
         snprintf(reason, sizeof reason,
                  "Configuration (343B): function %oB, index %oB, subindex %oB was not measured",
@@ -129,7 +131,7 @@ MonResult mon_work_343B_Configuration(MonContext* ctx, MonArgs_343B* a) {
         mon_request_halt(ctx, reason);
         return MON_ERROR;
     }
-    if (index >= CFG_INDEXES) {
+    if (index >= CFG_INDEXES) {   /* V:343B.nd100_index_56b_up */
         mon_set_error(ctx, 03201);   /* illegal index */
         return MON_ERROR;
     }
@@ -140,7 +142,7 @@ MonResult mon_work_343B_Configuration(MonContext* ctx, MonArgs_343B* a) {
         const int32_t mxbprogs = confg_answers[6][1];
         v = (generated > mxbprogs) ? mxbprogs : generated;
     }
-    if (v == CFG_LIVE) {
+    if (v == CFG_LIVE) {   /* V:343B.nd100_live_count */
         snprintf(reason, sizeof reason,
                  "Configuration (343B): function %oB, index %oB is a live count in SINTRAN, not "
                  "carried out", (unsigned)func, (unsigned)index);
