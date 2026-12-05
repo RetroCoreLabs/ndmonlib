@@ -269,7 +269,7 @@ static void test_xrout_letter(void)
     CHECK(mon_xmsg_open(k, CLIENT, &port) == 1);
     CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
     CHECK(mon_xmsg_write(k, CLIENT, 0u, sent, 90u, 0, &n) == 1 && n == 90u);
-    CHECK(mon_xmsg_send_xrout(k, CLIENT, port) == 1);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, port) == 1);
     CHECK(mon_xmsg_release(k, CLIENT) == MON_XE_NDM);   /* the letter has left the task */
     CHECK(mon_xrout_serve(k, &why) == 1);
     MonXmsgReceived r;
@@ -286,7 +286,7 @@ static void test_xrout_letter(void)
     CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
     sent[1] = 0102u;   /* XSNAM */
     CHECK(mon_xmsg_write(k, CLIENT, 0u, sent, 90u, 0, &n) == 1);
-    CHECK(mon_xmsg_send_xrout(k, CLIENT, port) == 1);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, port) == 1);
     why = NULL;
     CHECK(mon_xrout_serve(k, &why) == MON_XMSG_NOT_BUILT && why && strstr(why, "102B") != NULL);
     mon_xmsg_stop(k);
@@ -297,12 +297,33 @@ static void test_xrout_letter(void)
     CHECK(mon_xmsg_open(k, CLIENT, &port) == 1);
     CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
     CHECK(mon_xmsg_write(k, CLIENT, 0u, sent, 90u, 0, &n) == 1);
-    CHECK(mon_xmsg_send_xrout(k, CLIENT, port) == 1);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, port) == 1);
     CHECK(mon_xmsg_close(k, CLIENT, port) == 1);
     why = NULL;
     CHECK(mon_xrout_serve(k, &why) == MON_XMSG_NOT_BUILT && why && strstr(why, "*UEXPM") != NULL);
     /* No port, no letter. */
-    CHECK(mon_xmsg_send_xrout(k, CLIENT, 0u) == MON_XE_NDM);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, 0u) == MON_XE_NDM);
+    mon_xmsg_stop(k);
+
+    /* Not secure (XFROU alone, CHAT:PROG's form): a letter to a name nobody holds does not come
+     * back (nd-lang probe MONXS F, I on lane 2); XMSG discards and releases it (COSMOS Programmer
+     * Guide ND-60.164.3, XFSEC: "Non-secure messages are discarded and released by XMSG if they
+     * cannot be delivered"), so its id is a free element afterwards. Also with the sender's port
+     * closed: nothing is returned, so nothing stops. */
+    k = mon_xmsg_start(100u, test_atim2);
+    CHECK(mon_xmsg_open(k, CLIENT, &port) == 1);
+    CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0u, sent, 90u, 0, &n) == 1);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, 0u, port) == 1);
+    CHECK(mon_xrout_serve(k, &why) == 1);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, port, &r) == 0);
+    CHECK(mon_xmsg_release_msg(k, CLIENT, msg) == MON_XE_BFC);
+    CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0u, sent, 90u, 0, &n) == 1);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, 0u, port) == 1);
+    CHECK(mon_xmsg_close(k, CLIENT, port) == 1);
+    CHECK(mon_xrout_serve(k, &why) == 1);
+    CHECK(mon_xmsg_release_msg(k, CLIENT, msg) == MON_XE_BFC);
     mon_xmsg_stop(k);
 }
 
@@ -340,7 +361,7 @@ static void test_wait(void)
         letter_bytes(letter);   /* NOTIS-DS-NO-D04's XSLET to *UEXPM, which nobody holds */
         CHECK(mon_xmsg_write(k, CLIENT, 0, letter, sizeof letter, 0, &n) == 1);
     }
-    CHECK(mon_xmsg_send_xrout(k, CLIENT, cport) == 1);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, cport) == 1);
     CHECK(mon_xmsg_events(k) == ticket);   /* a letter queued for XROUT is not on a port yet */
     const char *why = NULL;
     const int served = mon_xrout_serve(k, &why);

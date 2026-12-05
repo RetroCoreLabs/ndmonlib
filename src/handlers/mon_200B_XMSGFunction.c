@@ -279,12 +279,17 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * uses (T 023014B). nd-lang probe MONXE on lane 2: T 1, A 1, D as loaded; X was 0 in one run and
      * as loaded (the port) in the other, so it is left as loaded. XROUT has answered by the
      * program's next call (MONXE F: a no-wait XFRCV found the answer at once), so it runs here. */
-    if (fn == 12u && options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU | MON_XF_OPT_HIP) && a->InA == 0u) {
+    /* XFSND with XFROU alone and A 0 (T 002014B), CHAT:PROG's form: nd-lang probe MONXS on lane 2
+     * (docs/measurements/xmsg-letter-xfrou-2026-12-05.md there): T 1, A 1, D X as loaded, no current
+     * message after it; the letter is not secure, so one to a name nobody holds does not come back. */
+    if (fn == 12u
+        && (options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU | MON_XF_OPT_HIP) || options == MON_XF_OPT_ROU)
+        && a->InA == 0u) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
             return stop(ctx, "the session has no background program, so no XMSG task (not measured)");
-        const int st = mon_xmsg_send_xrout(k, task, (uint16_t)a->InX);
+        const int st = mon_xmsg_send_xrout(k, task, options & MON_XF_OPT_SEC, (uint16_t)a->InX);
         if (st != 1) {
             snprintf(text, sizeof text, "XFSND to XROUT from port %u gave XMSG error %d, whose answer is not measured",
                      (unsigned)a->InX, st);

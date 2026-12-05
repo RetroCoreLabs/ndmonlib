@@ -20,6 +20,7 @@ typedef struct XmsgMessage {
     int      type;          /* MON_XM_* once sent */
     uint32_t sender_magic;
     uint16_t from_index;    /* the port index it was sent from (a letter to XROUT goes back there) */
+    int      secure;        /* a letter sent with XFSEC: returned to the sender if not delivered */
     uint32_t size;          /* the size asked for at XFGET */
     uint32_t length;
     uint32_t disp;          /* current displacement */
@@ -582,7 +583,7 @@ int mon_xmsg_port_wake(const MonXmsg *k, MonXmsgTask task, uint16_t port)
 
 /* ---- letters to XROUT (docs/plan-xmsg.md section 5) ---- */
 
-int mon_xmsg_send_xrout(MonXmsg *k, MonXmsgTask task, uint16_t from_port)
+int mon_xmsg_send_xrout(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t from_port)
 {
     if (!k) return MON_XE_NRU;
     XmsgTask *t = NULL;
@@ -594,6 +595,7 @@ int mon_xmsg_send_xrout(MonXmsg *k, MonXmsgTask task, uint16_t from_port)
     x->owner = 0u;
     x->sender_magic = magic_of(k, from);
     x->from_index = from;
+    x->secure = (options & MON_XF_OPT_SEC) != 0u;
     x->type = MON_XM_ROU;
     x->next = NO_INDEX;
     if (k->route_tail == NO_INDEX) k->route_head = m;
@@ -618,6 +620,26 @@ int mon_xmsg_route_take(MonXmsg *k)
     x->owner = MON_XMSG_XROUT_TASK;
     x->disp = 0u;
     t->current = m;
+    return 1;
+}
+
+int mon_xmsg_route_secure(MonXmsg *k)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgTask *t = NULL;
+    const XmsgMessage *x = current_of(k, MON_XMSG_XROUT_TASK, &t);
+    if (!x) return MON_XE_NDM;
+    return x->secure ? 1 : 0;
+}
+
+int mon_xmsg_route_discard(MonXmsg *k)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgTask *t = NULL;
+    const XmsgMessage *x = current_of(k, MON_XMSG_XROUT_TASK, &t);
+    if (!x) return MON_XE_NDM;
+    free_message(k, t->current);
+    t->current = NO_INDEX;
     return 1;
 }
 

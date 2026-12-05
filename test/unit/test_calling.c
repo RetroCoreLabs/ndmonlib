@@ -942,6 +942,28 @@ static void test_200B(void)
     nd100_init(&c);
     c.t = 022014; c.a = 0; c.d = 0132; c.x = lport;   /* XFSND XFROU+XFRRO, not secure: not measured */
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested, "ND-100 200B XFSND XFROU not secure: stopped by name");
+    /* XFSND with XFROU alone (T 002014B), CHAT:PROG's letter form, as nd-lang probe MONXS measured on
+     * lane 2 (docs/measurements/xmsg-letter-xfrou-2026-12-05.md there): T 1, A 1, D X as loaded; the
+     * letter to a name nobody holds does not come back (F, I) and the task has no current message
+     * (G). The letter at 061770B is still the XSLET to *UEXPM, which nobody holds. */
+    nd100_init(&c);
+    c.t = 02; c.a = 02000; c.d = 070672; c.x = 063170;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFGET for the XFROU letter");
+    nd100_init(&c);
+    c.t = 07; c.a = 061770; c.d = 0132; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFWRI the XFROU letter");
+    nd100_init(&c);
+    c.t = 002014; c.a = 0; c.d = 0; c.x = lport;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 1 && c.d == 0 && c.x == lport && c.skip == 0,
+          "ND-100 200B XFSND XFROU alone A 0: T 1, A 1, D and X as loaded (MONXS E)");
+    nd100_init(&c);
+    c.t = 015; c.a = lport; c.d = 0; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0,
+          "ND-100 200B XFRCV after the XFROU letter: T 0, it does not come back (MONXS F)");
+    nd100_init(&c);
+    c.t = 04; c.a = 0177777; c.d = 0; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765 && c.a == 0177777,
+          "ND-100 200B XFRHD of -1 after the XFROU letter: XENDM, no current message (MONXS G)");
     /* XFCLS (T 13B) as nd-lang probe MONXJ measured on lane 2: T 1, A D X as loaded, for a port
      * that has held messages, for -1 and -2 and with no port open; a port not open: T 177752B
      * (XEIPN), A D X as loaded; every case at P+1. */

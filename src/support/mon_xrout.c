@@ -18,7 +18,7 @@
  * 2 (XRUNN, "Unknown name (of server or system)") and every other byte as sent; it was there at the
  * sender's next call.
  *
- * Built: XSLET to a name nobody holds. Everything else stops by name (MON_XMSG_NOT_BUILT): the
+ * Built: XSLET to a name nobody holds, secure (returned as XRUNN) or not (released, MONXS). Everything else stops by name (MON_XMSG_NOT_BUILT): the
  * other services, and a letter to a name that is held - there is none yet, since no service that
  * gives a name (XSNAM) is built.
  */
@@ -82,7 +82,10 @@ static int serve_one(MonXmsg *k, const char **why)
         return MON_XMSG_NOT_BUILT;
     }
     /* XROUT's name table: no service that gives a name (XSNAM) is built, so it holds none and every
-     * name is unknown, as *UEXPM was on lane 2. */
+     * name is unknown, as *UEXPM was on lane 2. A letter sent without XFSEC (XFROU alone, CHAT:PROG's
+     * form) does not come back (nd-lang probe MONXS F, I on lane 2): XMSG discards and releases a
+     * non-secure message it cannot deliver (COSMOS Programmer Guide ND-60.164.3, XFSEC). */
+    if (mon_xmsg_route_secure(k) == 0) return mon_xmsg_route_discard(k);
     uint8_t head[2] = {b[0], (uint8_t)XR_UNN};
     uint32_t written = 0;
     st = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, 0u, head, 2u, 0, &written);

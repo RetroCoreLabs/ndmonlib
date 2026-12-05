@@ -129,6 +129,8 @@ emulation:
       evidence: 'nd-lang probe MONXE (two runs) on lane 2, 2026-12-04; lane 2 holds the names *XM-FIDO, *BOPCOM-CONTROL, *BOPCOM-DATA (ports 3, 4, 5; XMSG-COMMAND LIST-NAMES), no *UEXPM'
     - claim: 'XFRCV of that answer: A is the sending port as a hashed magic number, 020000B | port << 7 | the port''s random part (021671B and 021630B for port 7 in two boots; 021666B in MONXA K)'
       evidence: 'nd-lang probes MONXE and MONXA on lane 2, 2026-12-04'
+    - claim: 'XFSND with XFROU alone (T 002014B, no XFSEC, no XFRRO), A 0, D 0, X the own port, the letter CHAT:PROG sends (XSLET to *CHAT, 36 bytes): T 1, A 1, D and X as loaded, as the secure form. The task has no current message after it (XFRHD and XFMST of -1: XENDM). A letter to a name nobody holds does NOT come back: two XFRCV on the sending port found it empty, where the secure form''s came back as XRUNN. ndmonlib releases it, as the COSMOS Programmer Guide ND-60.164.3 says of XFSEC (non-secure messages are discarded and released by XMSG if they cannot be delivered); the buffer count was not read on lane 2'
+      evidence: 'nd-lang probe MONXS cases A-J on lane 2, 2026-12-05, docs/measurements/xmsg-letter-xfrou-2026-12-05.md'
     - claim: 'XFRCV with XFWAK (T 040015B, D 1777B, X 1, NOTIS-DS-NO-D04''s sixth XMSG call) with XROUT''s answer waiting: received as with no option, T 2 (XMROU), A 021666B, D 161610B, X 132B; a no-option XFRCV after it: T 0, A D X as loaded (MONXM G, A 7; MONXE G printed A 0 because that probe loaded A 0)'
       evidence: 'nd-lang probe MONXE cases F and G on lane 2, 2026-12-05, docs/measurements/xmsg-receive-wake-2026-12-05.md'
     - claim: 'XFRCV on an empty port, with no option or with XFWAK: T 0, A D X as loaded, back at P+1 (the program does not wait); a fresh port, a port after a receive and a port that has sent alike'
@@ -217,3 +219,8 @@ changes:
     old: 'XFSCM stopped by name; XFMST of -1 stopped by name; XFREL of a message that was not current kept the current message'
     new: 'XFSCM: T 1, A D X as loaded, the message current (and the port''s with D >= 0); XEIBP, XEBFC, XEIPN as measured; XFMST of -1 answered; any XFREL leaves no current message'
     why: 'The real CHAT:PROG (NDCHAT-INSTALL-2026-09-02.img) stops at XFSCM in sintranx; nd-lang probes MONXP and MONXR measured it on lane 2'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XFSND with XFROU alone (not secure) stopped by name'
+    new: 'XFSND with XFROU alone, A 0: T 1, A 1, D X as loaded; a letter to a name nobody holds is released, not returned'
+    why: 'The real CHAT:PROG stops at this call in sintranx; nd-lang probe MONXS measured it on lane 2'

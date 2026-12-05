@@ -212,15 +212,21 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
 #define MON_XMSG_XROUT_TASK 0xFFFF0001u
 
 /* XFSND with XFROU: the current message, a letter, to the local XROUT, from the task's port
- * from_port (0 = default). The letter is queued for XROUT (mon_xrout_serve takes it) and leaves
- * the task. Messages sent through XROUT are delivered secure (guide appendix A). 1 or an XE error. */
-int mon_xmsg_send_xrout(MonXmsg *k, MonXmsgTask task, uint16_t from_port);
+ * from_port (0 = default); options MON_XF_OPT_SEC (secure: returned to the sender if not
+ * delivered). The letter is queued for XROUT (mon_xrout_serve takes it) and leaves the task.
+ * 1 or an XE error. */
+int mon_xmsg_send_xrout(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t from_port);
 /* XROUT's hooks. take: the next letter queued for XROUT becomes the current message of
  * MON_XMSG_XROUT_TASK; 1, or 0 when none waits. answer: XROUT's current message goes back to the
  * port it was sent from as type XMROU (2), as lane 2 returned an XSLET letter (nd-lang probe MONXE);
  * 1, or MON_XMSG_NOT_BUILT when that port is closed (a secure return, not measured). */
 int mon_xmsg_route_take(MonXmsg *k);
 int mon_xmsg_route_answer(MonXmsg *k);
+/* secure: 1 when XROUT's current letter was sent with XFSEC, 0 when not, or an XE error.
+ * discard: XROUT's current letter is released, as XMSG does with a non-secure message it cannot
+ * deliver (COSMOS Programmer Guide ND-60.164.3, XFSEC). 1 or an XE error. */
+int mon_xmsg_route_secure(MonXmsg *k);
+int mon_xmsg_route_discard(MonXmsg *k);
 
 /* XROUT: serve every letter queued for it, one at a time, as the real XROUT does when the kernel
  * kicks it (src/support/mon_xrout.c). 1, or MON_XMSG_NOT_BUILT with *why naming the service or
