@@ -25,9 +25,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install MkDocs
-        run: pip install "mkdocs-material==9.6.21" pyyaml
+        run: pip install -r tools/requirements-docs.txt
       - name: Check registry status against handler sources
         run: python3 tools/generate_mon_status.py --check
+      - name: Check the MON catalogue (fresh JSON, variant rows against code tags and tests, the validated rule)
+        run: python3 tools/generate_mon_catalogue.py --check
       - name: Generate pages
         run: python3 tools/generate_mon_site.py
       - name: Build site

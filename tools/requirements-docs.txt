@@ -1,0 +1,4 @@
+# Pinned Python packages of the docs tools (catalogue, site, MON book).
+pyyaml==6.0.3
+mkdocs-material==9.6.21
+weasyprint==68.1
