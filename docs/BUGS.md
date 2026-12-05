@@ -326,6 +326,13 @@ back to the sender (MONYB E, L, S; `src/support/mon_xrout.c`). Still stopped by 
 port with no seat left. Not measured: the seat count itself - a letter forwarded there takes one off, from the
 COSMOS Programmer Guide ND-60.164.3 section 3.3, not from lane 2.
 
+2026-12-05, XROUT XSNSP (service 121B; nd-lang probe MONYC on lane 2, a connection port of one seat): the
+seat count is now measured - the second letter came back to its sender, not secure and still returned, whole,
+byte 1 = 30 (XRBUS). The XMPINFC letter of XMP-500-B02 (parameter 1 = 1, XFROU alone, from the connection port)
+is answered XRSOK on that port (4 bytes) and gives one seat back; with parameter 2 and no parameter 1 it is
+answered XRMMP and gives none (`src/support/mon_xrout.c`, test `xmsg`). Still stopped by name: a SECURE letter
+with no seat left, XSNSP with a count of 0 or less, XSNSP from a port that is not a connection port.
+
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 
 A host file that is a FIFO, a socket or a device was opened with `fopen`, which waits for the other end of a FIFO

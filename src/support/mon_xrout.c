@@ -30,7 +30,8 @@
  *    came back XRUNN, and the name could be given again).
  *
  * Built: XSNAM as above, XSLET to a held name, XSLET to a name nobody holds, secure (returned as
- * XRUNN) or not (released, MONXS). Everything else stops by name (MON_XMSG_NOT_BUILT): the other
+ * XRUNN) or not (released, MONXS); XSCRS (MONYB) and XSNSP (MONYC), and a non-secure XSLET to a
+ * connection port with no seat left (returned XRBUS, MONYC). Everything else stops by name (MON_XMSG_NOT_BUILT): the other
  * services; a second name for a port, or the same name again from its holder; a name longer than
  * MON_XROUT_NAME_MAX or a full table; a holder whose port is gone; and every letter after a named
  * port was closed while its program still held a letter delivered to it (BUGS.md M70).
@@ -43,9 +44,12 @@
 #define XS_LET 0101u   /* XSLET: send a letter to a named port */
 #define XS_NAM 0102u   /* XSNAM: give name to this port */
 #define XS_CRS 0120u   /* XSCRS: create service (name, init no of SP's); XMSG-PL-VALUES-L.INCL line 188, 80 */
+#define XS_NSP 0121u   /* XSNSP: new service point(s); XMSG-PL-VALUES-L.INCL line 189, 81 */
 #define XR_SOK 0u      /* XRSOK: OK */
 #define XR_UNN 2u      /* XRUNN: unknown name (of server or system) */
 #define XR_DDF 3u      /* XRDDF: another port already has this name */
+#define XR_MMP 6u      /* XRMMP: missing mandatory parameter; XMSG-PL-VALUES-L.INCL line 252 */
+#define XR_BUS 30u     /* XRBUS: service points busy; XMSG-PL-VALUES-L.INCL line 276 (decimal there) */
 
 /* The longest name kept in a stop text. */
 #define NAME_MAX_TEXT 32u
@@ -174,6 +178,51 @@ static int serve_name(MonXmsg *k, const uint8_t *b, const char *name, uint32_t l
     return answer(k, b, (uint8_t)XR_SOK, 1);   /* MONXT E G; XSCRS MONYB E */
 }
 
+/* XSNSP: more free connections (seats) for the connection port the letter came from.
+ * Measured on lane 2 (nd-lang probe MONYC, docs/measurements/xmsg-xsnsp-2026-12-05.md there) with
+ * the letter of the real XMP-500-B02 XMPINFC (serial, 121B, length 4, parameter 1 = 1), sent with
+ * XFROU alone from a connection port of one seat whose seat was taken: answered on that port in the
+ * same element, type XMROU, 4 bytes (serial, XRSOK, length 0), and the next XSLET reached the port
+ * again. With parameter 2 and no parameter 1: answered XRMMP the same way, and the next XSLET came
+ * back XRBUS (no seat given). Communication Guide ND-60.134.2 4.4.2.3: parameter 1 is "No of new
+ * free connections"; a count other than 1 adds that many by the guide, a count of 0 or less (the
+ * COSMOS Programmer Guide's "or decrements") was not measured and stops by name. */
+static int serve_nsp(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
+{
+    static char text[160];
+    uint16_t from = 0, random = 0, count = 0;
+    if (mon_xmsg_route_from(k, &from, &random) != 1) {
+        *why = "XROUT: XSNSP from a port that is closed: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    MonXroutName *t = mon_xmsg_xrout_names(k);
+    MonXroutName *held = NULL;
+    for (uint32_t e = 0; e < MON_XROUT_NAMES; e++)
+        if (t[e].used && t[e].port_index == from) held = &t[e];
+    if (!held || !held->connection) {
+        *why = "XROUT: XSNSP from a port that is not a connection port (XSCRS): not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (!letter_int(b, n, 1, &count)) {
+        uint16_t other = 0;
+        if (letter_int(b, n, 2, &other)) return answer(k, b, (uint8_t)XR_MMP, 1);   /* MONYC first run */
+        *why = "XROUT: XSNSP without a 2-byte parameter 1 (and not the parameter-2 form measured): not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    if ((int16_t)count <= 0) {
+        snprintf(text, sizeof text, "XROUT: XSNSP with a count of %d: only a count above 0 is measured",
+                 (int)(int16_t)count);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    if ((uint32_t)held->seats + count > 0xFFFFu) {
+        *why = "XROUT: XSNSP past 65535 seats: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    held->seats = (uint16_t)(held->seats + count);
+    return answer(k, b, (uint8_t)XR_SOK, 1);   /* MONYC \ */
+}
+
 /* One letter, XROUT's current message. 1 answered, or MON_XMSG_NOT_BUILT and *why. */
 static int serve_one(MonXmsg *k, const char **why)
 {
@@ -193,6 +242,7 @@ static int serve_one(MonXmsg *k, const char **why)
                "delivered to it; lane 2 then answered out of order (BUGS.md M70)";
         return MON_XMSG_NOT_BUILT;
     }
+    if (b[1] == XS_NSP) return serve_nsp(k, b, n, why);
     if (b[1] != XS_LET && b[1] != XS_NAM && b[1] != XS_CRS) {
         snprintf(text, sizeof text, "XROUT: service %03oB is not built", (unsigned)b[1]);
         *why = text;
@@ -226,12 +276,24 @@ static int serve_one(MonXmsg *k, const char **why)
     MonXroutName *held = find_name(k, name, len);
     if (held && held->connection) {
         /* a letter to a connection port takes a seat (COSMOS Programmer Guide ND-60.164.3 section
-         * 3.3: XROUT counts one off for each letter it forwards there; the count itself is not
-         * measured on lane 2); with none left the answer is not measured */
+         * 3.3; nd-lang probe MONYC L, M, S on lane 2 with one seat: the first letter reached the
+         * port, the second did not). With none left the letter comes back to the sender, not
+         * secure and still returned, in the same element, type XMROU, whole, byte 1 = XRBUS
+         * (MONYC S, b). A secure one with no seat left was not measured. */
         if (held->seats == 0u) {
-            snprintf(text, sizeof text, "XROUT: XSLET to the connection port %s with no seat left: not measured", name);
-            *why = text;
-            return MON_XMSG_NOT_BUILT;
+            if (mon_xmsg_route_secure(k) != 0) {
+                snprintf(text, sizeof text,
+                         "XROUT: a secure XSLET to the connection port %s with no seat left: not measured", name);
+                *why = text;
+                return MON_XMSG_NOT_BUILT;
+            }
+            st = answer(k, b, (uint8_t)XR_BUS, 0);
+            if (st == MON_XMSG_NOT_BUILT) {
+                snprintf(text, sizeof text,
+                         "XROUT: the port that sent the XSLET letter to %s (no seat left) is closed: not measured", name);
+                *why = text;
+            }
+            return st;
         }
     }
     if (held) {   /* MONXT T: on the holder's port as sent, nothing back to the sender (XSCRS: MONYB S) */

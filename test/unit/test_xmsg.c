@@ -546,7 +546,18 @@ static void test_xrout_xscrs(void)
         CHECK(mon_xmsg_read(k, SERVER, back, 14u, 0, &n) == 1 && n == 14u && memcmp(back, XSLET_CHAT, 14u) == 0);
         CHECK(mon_xmsg_release(k, SERVER) == 1);
     }
-    CHECK(letter(k, CLIENT, cp, XSLET_CHAT, 14u, 0u, &msg, &why) == MON_XMSG_NOT_BUILT);
+    /* The 17th: no seat left. It comes back to the sender, not secure and still returned, in the
+     * same element, type XMROU, the whole letter with byte 1 = 30 (XRBUS, "Service points busy",
+     * XMSG-PL-VALUES-L.INCL); nothing on the holder's port (nd-lang probe MONYC S, b on lane 2). */
+    CHECK(letter(k, CLIENT, cp, XSLET_CHAT, 14u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == 0);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU && r.msg == msg && r.length == 14u
+          && r.sender_magic == cmagic);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 14u, 0, &n) == 1 && n == 14u && back[0] == 0173u && back[1] == 30u
+          && memcmp(back + 2, XSLET_CHAT + 2, 12u) == 0);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+    /* the same with XFSEC: not measured, stopped by name */
+    CHECK(letter(k, CLIENT, cp, XSLET_CHAT, 14u, MON_XF_OPT_SEC, &msg, &why) == MON_XMSG_NOT_BUILT);
     CHECK(why && strstr(why, "seat") != NULL);
     mon_xmsg_stop(k);
 
@@ -558,8 +569,83 @@ static void test_xrout_xscrs(void)
     mon_xmsg_stop(k);
 }
 
+/* XSNSP (121B), nd-lang probe MONYC on lane 2 (docs/measurements/xmsg-xsnsp-2026-12-05.md there),
+ * with a connection port of ONE seat (XSCRS parameter 2 = 1): the first XSLET reaches the holder,
+ * the second comes back XRBUS; the letter of the real XMP-500-B02 XMPINFC (nd-lang's OCHATSV,
+ * sintranx MON-LOG: serial 0, service 121B, length 4, parameter 1 = 1), sent with XFROU alone from
+ * the connection port, is answered there in the same element, type XMROU, 4 bytes: serial, XRSOK,
+ * length 0; the next XSLET reaches the holder again. An XSNSP with parameter 2 and no parameter 1
+ * (the first MONYC run) is answered XRMMP (6) in the same way and gives no seat. */
+static const uint8_t XSCRS_CHAT1[20] = {0123, 0120, 0, 020, 0377, 5, '*', 'C', 'H', 'A', 'T', 0,
+                                        2, 2, 0, 1, 3, 2, 0, 1};
+static const uint8_t XSNSP_ONE[8] = {0, 0121, 0, 4, 1, 2, 0, 1};
+static const uint8_t XSNSP_P2[8] = {0, 0121, 0, 4, 2, 2, 0, 1};
+static void test_xrout_xsnsp(void)
+{
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t sp = 0, cp = 0, op = 0, msg = 0;
+    uint32_t n = 0, smagic = 0, cmagic = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(mon_xmsg_p2m(k, SERVER, sp, &smagic) == 1);
+    CHECK(letter(k, SERVER, sp, XSCRS_CHAT1, 20u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.length == 4u);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    CHECK(mon_xmsg_p2m(k, CLIENT, cp, &cmagic) == 1);
+    CHECK(letter(k, CLIENT, cp, XSLET_CHAT, 14u, 0u, &msg, &why) == 1);           /* L: the seat */
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.msg == msg); /* M */
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(letter(k, CLIENT, cp, XSLET_CHAT, 14u, 0u, &msg, &why) == 1);           /* S: none left */
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU && r.msg == msg); /* b */
+    CHECK(mon_xmsg_read(k, CLIENT, back, 14u, 0, &n) == 1 && back[1] == 30u);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+
+    /* W: XSNSP 1, answered on the server's port (\) */
+    CHECK(letter(k, SERVER, sp, XSNSP_ONE, 8u, 0u, &msg, &why) == 1);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU);
+    CHECK(r.msg == msg && r.length == 4u && r.sender_magic == smagic);
+    CHECK(mon_xmsg_read(k, SERVER, back, 8u, 0, &n) == 1 && n == 4u);
+    CHECK(back[0] == 0u && back[1] == 0u && back[2] == 0u && back[3] == 0u);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    /* [ and _: a seat again */
+    CHECK(letter(k, CLIENT, cp, XSLET_CHAT, 14u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == 0);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.msg == msg && r.sender_magic == cmagic);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+
+    /* parameter 2 and no parameter 1: XRMMP, no seat */
+    CHECK(letter(k, SERVER, sp, XSNSP_P2, 8u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.msg == msg && r.length == 4u);
+    CHECK(mon_xmsg_read(k, SERVER, back, 8u, 0, &n) == 1 && n == 4u && back[1] == 6u && back[3] == 0u);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(letter(k, CLIENT, cp, XSLET_CHAT, 14u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == 0);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU && r.msg == msg);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+
+    /* not measured, stopped by name: XSNSP from a port with no connection name, a count of 0 */
+    CHECK(mon_xmsg_open(k, OTHER, &op) == 1);
+    CHECK(letter(k, OTHER, op, XSNSP_ONE, 8u, 0u, &msg, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(why && strstr(why, "XSNSP") != NULL);
+    mon_xmsg_stop(k);
+    k = mon_xmsg_start(100u, test_atim2);
+    static const uint8_t zero[8] = {0, 0121, 0, 4, 1, 2, 0, 0};
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(letter(k, SERVER, sp, XSCRS_CHAT1, 20u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(letter(k, SERVER, sp, zero, 8u, 0u, &msg, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(why && strstr(why, "XSNSP") != NULL);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
+    test_xrout_xsnsp();
     test_xrout_xscrs();
     test_xrout_names();
     test_hashed_magic();
