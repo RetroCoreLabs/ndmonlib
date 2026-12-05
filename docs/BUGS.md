@@ -31,18 +31,18 @@ reads from the start gets the bytes back here and none on lane 2. Also not measu
 with a displacement beyond the buffer or an odd one that would pass its end (stopped by name),
 and the ND-100 registers after XEILM and XEIDP (stopped by name on the ND-100).
 
-## M68 - 267B TimeOut with No Wait on: the early end at a typed byte is not built (open, 2026-12-05)
+## M68 - 267B TimeOut with No Wait on: what is left after the early end (open, 2026-12-05)
 
 SINTRAN III (nd-lang probe MONTO on lane 2, ND-100 program, 307B TerminalNoWait on for the input
 of device 1): when a 1B of device 1 has found no byte under No Wait before the 267B, the 267B
 comes back at the first byte typed, with RestartReason 1 (break restarted) in A, after 243B units
-of a (764B,1) wait. With No Wait on and no such 1B, the same call ran its whole time although a
-line was typed. ndmonlib waits for time only (mon_clock_hold_call, the 104B wait, which ends on
-time or on the run being stopped); a wait that also ends on a typed byte is not there. So a 267B
-made while No Wait is on for the own terminal stops the program by name. Not known: whether a
-break character is needed when the terminal's break table is not the default, what 135B
-WaitForRestart and 104B do in the same state, and RestartReason -1 (scheduled for repeated
-execution).
+of a (764B,1) wait; with nothing typed it runs its time, A 0. With No Wait on and no such 1B, the
+same call ran its whole time although a line was typed. Built: MonSession.tmout_arm, set by that
+1B, and the 104B wait made in slices that end early at a byte waiting (mon_clock_hold_call_until).
+Not measured, and stopped by name: a 267B after the miss when a byte read or an earlier 267B came
+between; such a 267B with bytes already waiting at its start; 104B after the miss (does a typed
+byte end it?). Also not known: whether a break character is needed when the terminal's break
+table is not the default, 135B WaitForRestart in the same state, and RestartReason -1.
 
 ## M67 - 343B CONFG on the ND-100: only reads with subindex 0, by user SYSTEM (open, 2026-12-05)
 

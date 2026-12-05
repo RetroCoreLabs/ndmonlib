@@ -177,3 +177,8 @@ changes:
     old: 'the host thread sleeps the time'
     new: 'a wait on the thread of the program; a sleep only where no run library makes the waits'
     why: 'ndmonlib BUGS.md M52'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'the time, whatever the No Wait state'
+    new: 'after a 1B miss under No Wait on the own terminal: stops by name (whether a typed byte ends it, as it ends 267B, is not measured; M68); the wait itself is the one 267B uses'
+    why: 'nd-lang probe MONTO shows 267B ending at a typed byte in that state; 104B not measured'

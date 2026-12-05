@@ -246,6 +246,14 @@ typedef struct MonSession {
      * session has its own; a read of one terminal must not end the wait of another. */
     bool          read_wait_on;
     uint32_t      read_wait_at;
+    /* 267B TimeOut and the No Wait input of the own terminal (BUGS.md M68; nd-lang probe MONTO on
+     * lane 2): 0 no 1B of device 1 has found the buffer empty under No Wait in this program; 1 the
+     * last such 1B did, and no 267B and no byte read since (a 267B then ends at the first byte
+     * typed, RestartReason 1); 2 something came after that miss whose effect is not measured. */
+    uint8_t       tmout_arm;
+    /* The end of the time a 104B or 267B waits for, made again in slices (mon_clock_hold_call_until):
+     * monotonic milliseconds. Valid while the same call is made again (MonContext.wait_retry). */
+    int64_t       hold_deadline_ms;
     /* The host's program thread does the input waits (mon_console_wait_begin), so that the
      * thread that owns the SINTRAN state never waits for a key: a read of a whole line from a
      * typed console (503B, 511B) then waits, not committed, until the line is there, in place

@@ -208,3 +208,8 @@ changes:
     old: 'nd100 return form none with status_reg A, from the manual example; nd500 handler_check agrees false (not implemented)'
     new: 'nd100 measured (probe MONTO), return form no_skip with RestartReason in A, NoTimeUnits one word, signed; nd500 RestartReason written on success; handler_check agrees true'
     why: 'nd-lang probe MONTO on lane 2 (docs/measurements/moncall-267b-nd100-2026-12-05.md); CHAT:PROG stopped at 267B in sintranx'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'with No Wait on for the own terminal the call stopped by name (M68)'
+    new: 'No Wait on, no 1B miss before: the time, RestartReason 0; after a 1B of device 1 that found no byte: ends at the first byte waiting with RestartReason 1, or runs its time with 0; later 267B without a new miss, bytes waiting at the start: stop by name (M68)'
+    why: 'nd-lang probe MONTO on lane 2 (runs 1 and 2, and again with nothing typed: 765B units, A 0); CHAT idle loop needs it'

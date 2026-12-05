@@ -275,6 +275,7 @@ static void close_all_files(MonContext* ctx, bool keep_scratch);
 void mon_file_table_close_all_for_exit(MonContext* ctx) {
     close_all_files(ctx, false);
     mon_console_read_wait_clear();   /* a read that waited belonged to the program that ended */
+    mon_session()->tmout_arm = 0u;   /* the 1B miss belonged to it too */
 }
 
 /* 43B CloseFile -1: "close all files not permanently open" (ND-860228.2 EN, 43B); the scratch

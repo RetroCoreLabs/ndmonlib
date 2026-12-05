@@ -143,6 +143,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
             /* No Wait on (36B/307B): error 3 in place of waiting, the value left alone.
              * Measured under SINTRAN III, nd-lang probe MC27. */
             if (device_no <= 1u && mon_is_input_no_wait(1u)) {
+                mon_session()->tmout_arm = 1u;   /* a 267B now ends at a typed byte (MONTO 5, M68) */
                 mon_set_error(ctx, MON_ERR_END_OF_FILE);   /* 003B */
                 return MON_ERROR;
             }
@@ -224,6 +225,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         }
 
 
+        if (mon_session()->tmout_arm == 1u) mon_session()->tmout_arm = 2u;   /* not measured after a byte */
         mon_log(MON_LOG_DEBUG, MON_ID_1B ": Read byte 0x%02X ('%c') from console",
                 byte_read & 0xFF, (byte_read >= 32 && byte_read < 127) ? byte_read : '.');
     }

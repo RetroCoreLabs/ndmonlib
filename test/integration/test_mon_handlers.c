@@ -2668,9 +2668,8 @@ static void test_nd100_50B(void) {
         }
 
         /* 267B from an ND-100 program (nd-lang probe MONTO on lane 2): A the address of a list of
-         * two addresses; (0,2) back at P+1 with A 0 (time elapsed) and D T X as loaded; with No
-         * Wait on for the own terminal's input it stops by name (the early end on a typed byte,
-         * MONTO 5, is not built: BUGS.md M68) */
+         * two addresses; (0,2) back at P+1 with A 0 (time elapsed) and D T X as loaded, also with
+         * No Wait on for the own terminal's input when no 1B has missed before it (MONTO run 1) */
         {
             for (int k = 0; k < 2; k++) {
                 memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
@@ -2688,7 +2687,67 @@ static void test_nd100_50B(void) {
                               c.t == 3u && c.x == 4u,
                           "ND-100 267B (0,2): P+1, A 0, D T X kept (MONTO 3)");
                 else
-                    check(r == MON_ERROR && ctx.halt_requested, "ND-100 267B with No Wait on: stops by name (M68)");
+                    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0u,
+                          "ND-100 267B with No Wait on and no 1B before: the time, A 0 (MONTO run 1, 5)");
+            }
+            /* No Wait on, then a 1B of device 1 that finds no byte: the 267B ends at the first byte
+             * typed with A 1 (MONTO run 2, 5); with nothing typed it runs its time, A 0 (MONTO with no
+             * input); a further 267B with no new miss, and bytes waiting at the start, stop by name. */
+            for (int k = 0; k < 4; k++) {
+                mon_clear_console_queue();
+                mon_queue_console_input("");
+                mon_set_input_no_wait(1u, true);
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                memset(m50_mem, 0, sizeof m50_mem);
+                c.t = 1u;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 01;
+                (void)mon_nd100_dispatch(&ctx, &c);
+                check(mon_session()->tmout_arm == 1u, "ND-100 1B under No Wait with no byte: arms the 267B early end");
+                m50_mem[0416] = (k == 1) ? 1u : 764u;   /* (764B,1) as MONTO 5; (1,1) for the time case */
+                m50_mem[0417] = 1u;
+                m50_mem[0420] = 0416u; m50_mem[0421] = 0417u;
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 0420u; c.d = 2u; c.t = 3u; c.x = 4u;
+                if (k == 3) mon_queue_console_input("X");
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267; ctx.waits_made = 1; ctx.instruction_address = 0500;
+                MonResult r = mon_nd100_dispatch(&ctx, &c);
+                if (k == 3) {
+                    check(r == MON_ERROR && ctx.halt_requested, "ND-100 267B armed with a byte already waiting: stops by name (M68)");
+                } else if (k == 1) {
+                    /* (1,1): the first slice; made again after it, the time is up */
+                    check(r == MON_SUCCESS && ctx.wait_requested && !ctx.halt_requested, "ND-100 267B armed: waits in slices");
+                    while (ctx.wait_requested) {
+                        mon_clock_hold(MON_CLOCK_SLICE_MS);
+                        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267; ctx.waits_made = 1;
+                        ctx.instruction_address = 0500; ctx.wait_retry = 1;
+                        r = mon_nd100_dispatch(&ctx, &c);
+                    }
+                    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0u && c.d == 2u,
+                          "ND-100 267B armed, nothing typed: the time, A 0 (MONTO with no input)");
+                } else {
+                    check(r == MON_SUCCESS && ctx.wait_requested && !ctx.halt_requested,
+                          "ND-100 267B armed (764B,1): not answered yet, waits");
+                    mon_queue_console_input("X");   /* typed during the wait */
+                    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267; ctx.waits_made = 1;
+                    ctx.instruction_address = 0500; ctx.wait_retry = 1;
+                    r = mon_nd100_dispatch(&ctx, &c);
+                    check(r == MON_SUCCESS && !ctx.wait_requested && !ctx.halt_requested && c.skip == 0 &&
+                              c.a == 1u && c.d == 2u && c.t == 3u && c.x == 4u,
+                          "ND-100 267B armed: ends at the typed byte, A 1, D T X kept (MONTO run 2, 5)");
+                    if (k == 2) {
+                        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                        c.a = 0420u;
+                        mon_clear_console_queue();
+                        mon_queue_console_input("");
+                        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267; ctx.waits_made = 1; ctx.instruction_address = 0502;
+                        r = mon_nd100_dispatch(&ctx, &c);
+                        check(r == MON_ERROR && ctx.halt_requested,
+                              "ND-100 267B again with no new 1B miss: not measured, stops by name (M68)");
+                    }
+                }
+                mon_set_input_no_wait(1u, false);
+                mon_session()->tmout_arm = 0u;
+                mon_clear_console_queue();
             }
         }
 

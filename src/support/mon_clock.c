@@ -210,6 +210,34 @@ void mon_clock_hold(int64_t ms) {
     host_sleep(ms);
 }
 
+static int64_t monotonic_ms(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
+
+int mon_clock_hold_call_until(MonContext* ctx, int64_t ms, const char* reason, int (*early)(void)) {
+    if (!early) return mon_clock_hold_call(ctx, ms, reason);
+    if (!ctx->waits_made) {   /* no run library: the slices are slept here */
+        const int64_t end = monotonic_ms() + ms;
+        for (;;) {
+            if (early()) return 2;
+            const int64_t left = end - monotonic_ms();
+            if (left <= 0) return 0;
+            mon_clock_hold(left < MON_CLOCK_SLICE_MS ? left : MON_CLOCK_SLICE_MS);
+        }
+    }
+    MonSession* s = mon_session();
+    if (!ctx->wait_retry) s->hold_deadline_ms = monotonic_ms() + ms;
+    if (early()) return 2;
+    const int64_t left = s->hold_deadline_ms - monotonic_ms();
+    if (left <= 0) return 0;
+    const MonCallWait w = {mon_wait_time, (void*)ctx->run_stop, 0, reason,
+                           left < MON_CLOCK_SLICE_MS ? left : MON_CLOCK_SLICE_MS};
+    mon_request_wait(ctx, &w);
+    return 1;
+}
+
 int mon_clock_hold_call(MonContext* ctx, int64_t ms, const char* reason) {
     if (!ctx->waits_made) {
         mon_clock_hold(ms);

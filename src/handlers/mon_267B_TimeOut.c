@@ -18,17 +18,27 @@
  *   after 1, 62B, 1 and 62B basic time units. With 307B TerminalNoWait on for the input of
  *   device 1 and nothing read: (764B,1) ran its whole time (765B units) although a line was typed
  *   3 s into it, A 0. After 307B on and one 1B of device 1 (no byte there), the same call came
- *   back at the first byte typed, after 243B units, with A 1 (break restarted).
- * The time is waited for by the one wait of mon_clock_hold_call, as 104B. Not built, and stopped
- * by name: a call made while No Wait is on for the input of the own terminal (the early end on a
- * typed byte, measured above, needs a wait that ends on typed input as well as on time; BUGS.md
- * M68), unit type 0, a negative count and unit types above 4 (not measured).
+ *   back at the first byte typed, after 243B units, with A 1 (break restarted). The same with
+ *   nothing typed: the whole time (765B units), A 0 (MONTO run again 2026-12-05, no input).
+ * The time is waited for by the one wait of 104B (mon_clock_hold_call_until); after a 1B miss under
+ * No Wait it also ends at the first byte waiting on the own terminal (MonSession.tmout_arm).
+ * Not built, and stopped by name: a call with No Wait on after a 1B miss that a byte read or an
+ * earlier 267B has followed; such a call with bytes already waiting when it starts (BUGS.md M68);
+ * unit type 0, a negative count and unit types above 4 (not measured).
  */
 
 #include "mon.h"
 #include "mon_clock.h"
 #include "mon_terminal_state.h"
 #include "mon_calling_gen.h"
+#include "mon_session.h"
+#include "mon_file_table.h"
+
+/* A byte waiting on the own terminal ends the wait (MONTO run 2, case 5). */
+static int typed_byte_waiting(void) {
+    size_t in_buffer = 0, until_break = 0;
+    return mon_console_count_input(&in_buffer, &until_break) && in_buffer > 0u;
+}
 
 /* The ND-500 entry the registry calls: the generated one (CALLG TimeOut, 3, NoTimeUnits,
  * UnitType, RestartReason). The ND-100 entry (A the list; back at P+1, RestartReason in A) is
@@ -42,11 +52,26 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
     const int32_t count = (int32_t)a->NoTimeUnits;
     const int32_t unit = (int32_t)a->UnitType;
 
-    if (mon_is_input_no_wait(1u)) {
-        mon_request_halt(ctx, "267B TimeOut: No Wait is on for the input of the own terminal; SINTRAN III "
-                              "then ends the call at a typed byte with RestartReason 1 (nd-lang probe MONTO), "
-                              "and a wait that ends on typed input as well as on time is not built (BUGS.md M68)");
+    MonSession* s = mon_session();
+    const int armed = mon_is_input_no_wait(1u) && s->tmout_arm != 0u;
+    if (armed && s->tmout_arm != 1u) {
+        mon_request_halt(ctx, "267B TimeOut: No Wait is on for the own terminal and a byte read or an earlier "
+                              "267B has come after the 1B that found no byte; whether a typed byte still ends "
+                              "the call is not measured (BUGS.md M68)");
         return MON_ERROR;
+    }
+    if (armed && !ctx->wait_retry) {
+        size_t in_buffer = 0, until_break = 0;
+        if (!mon_console_count_input(&in_buffer, &until_break)) {
+            mon_request_halt(ctx, "267B TimeOut after a 1B miss under No Wait: the console cannot show its "
+                                  "bytes waiting, so a typed byte cannot end the call (BUGS.md M68)");
+            return MON_ERROR;
+        }
+        if (in_buffer > 0u) {
+            mon_request_halt(ctx, "267B TimeOut after a 1B miss under No Wait, with bytes already waiting "
+                                  "when it starts: not measured (BUGS.md M68)");
+            return MON_ERROR;
+        }
     }
     if (unit == 0) {
         mon_request_halt(ctx, "267B TimeOut: unit type 0 is not measured");
@@ -57,8 +82,12 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
         mon_request_halt(ctx, "267B TimeOut: a negative count or a unit type above 4 is not measured");
         return MON_ERROR;
     }
-    if (mon_clock_hold_call(ctx, ms, "267B TimeOut")) return MON_SUCCESS;   /* waits, made again */
-    a->RestartReason = 0;   /* time elapsed: lane 2 MC27, MC29 (ND-500), MONTO 1 to 4 (ND-100) */
+    const int held = mon_clock_hold_call_until(ctx, ms, "267B TimeOut", armed ? typed_byte_waiting : NULL);
+    if (held == 1) return MON_SUCCESS;   /* waits, made again */
+    if (armed) s->tmout_arm = 2u;   /* what a further 267B does is not measured */
+    /* 1 break restarted: ended at a typed byte (MONTO run 2, 5); 0 time elapsed: lane 2 MC27, MC29
+     * (ND-500), MONTO 1 to 4 and 5 with No Wait and nothing typed (ND-100) */
+    a->RestartReason = (held == 2) ? 1 : 0;
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

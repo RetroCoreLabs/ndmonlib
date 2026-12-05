@@ -95,4 +95,12 @@ struct MonContext;
  * with nothing set), 0 when the time has gone by and the call is to be answered. */
 int mon_clock_hold_call(struct MonContext* ctx, int64_t ms, const char* reason);
 
+/* The same wait, ended early as soon as early() answers 1. early is looked at on the thread that
+ * makes the calls (it may look at SINTRAN state and the console), before the wait and between
+ * slices of at most MON_CLOCK_SLICE_MS; under a run library each slice is a wait of the program's
+ * thread and the call is made again after it. 0 the time is up, 1 waiting (return MON_SUCCESS, the
+ * call is made again), 2 ended early. early NULL: mon_clock_hold_call. */
+#define MON_CLOCK_SLICE_MS 20
+int mon_clock_hold_call_until(struct MonContext* ctx, int64_t ms, const char* reason, int (*early)(void));
+
 #endif /* MON_CLOCK_H */
