@@ -18,9 +18,22 @@
  * 2 (XRUNN, "Unknown name (of server or system)") and every other byte as sent; it was there at the
  * sender's next call.
  *
- * Built: XSLET to a name nobody holds, secure (returned as XRUNN) or not (released, MONXS). Everything else stops by name (MON_XMSG_NOT_BUILT): the
- * other services, and a letter to a name that is held - there is none yet, since no service that
- * gives a name (XSNAM) is built.
+ * Names, measured on lane 2 (nd-lang probes MONXT, MONXV; docs/measurements/xmsg-names-2026-12-05.md),
+ * with the XSNAM letter of the real XMP-100-1-B02 XMPOPNM (serial S, service 102B, length 8,
+ * parameter -1 the name), sent with XFROU alone:
+ *  - XSNAM: the answer comes back to the sending port in the same element, type XMROU, 4 bytes
+ *    long: the serial, the status (XRSOK 0; XRDDF 3 when another port has the name), length 0.
+ *    The sender's magic number stays the sending port's. Not secure, and still answered.
+ *  - XSLET to a held name: the letter goes to the holder's port as it was sent, type XMROU, with
+ *    the sender's magic number; nothing goes back to the sender.
+ *  - The name goes when its port is closed by XFCLS and when its program ends (a secure XSLET then
+ *    came back XRUNN, and the name could be given again).
+ *
+ * Built: XSNAM as above, XSLET to a held name, XSLET to a name nobody holds, secure (returned as
+ * XRUNN) or not (released, MONXS). Everything else stops by name (MON_XMSG_NOT_BUILT): the other
+ * services; a second name for a port, or the same name again from its holder; a name longer than
+ * MON_XROUT_NAME_MAX or a full table; a holder whose port is gone; and every letter after a named
+ * port was closed while its program still held a letter delivered to it (BUGS.md M70).
  */
 #include "mon_xmsg.h"
 #include <stdio.h>
@@ -28,13 +41,17 @@
 
 /* Services and statuses, ND's XMSG-VALUES-L.SYMB (NDInsight SINTRAN/XMSG/), octal there. */
 #define XS_LET 0101u   /* XSLET: send a letter to a named port */
+#define XS_NAM 0102u   /* XSNAM: give name to this port */
+#define XR_SOK 0u      /* XRSOK: OK */
 #define XR_UNN 2u      /* XRUNN: unknown name (of server or system) */
+#define XR_DDF 3u      /* XRDDF: another port already has this name */
 
 /* The longest name kept in a stop text. */
 #define NAME_MAX_TEXT 32u
 
-/* Find parameter 1 as a string; 1 and the name, or 0 when the letter does not hold it. */
-static int letter_name(const uint8_t *b, uint32_t n, char *name, uint32_t room)
+/* Find parameter 1 as a string; 1 and the name, or 0 when the letter does not hold it. *len is
+ * its whole length (the copy in name is cut to room - 1 and ended with a 0). */
+static int letter_name(const uint8_t *b, uint32_t n, char *name, uint32_t room, uint32_t *full)
 {
     uint32_t at = 4u;
     while (at + 2u <= n) {
@@ -49,12 +66,83 @@ static int letter_name(const uint8_t *b, uint32_t n, char *name, uint32_t room)
             const uint32_t c = (len < room - 1u) ? len : room - 1u;
             memcpy(name, b + at + 2u, c);
             name[c] = '\0';
+            *full = len;
             return 1;
         }
         at += 2u + len;
         at += at & 1u;   /* every block starts on an even byte */
     }
     return 0;
+}
+
+/* The entry holding name (len bytes), or NULL. */
+static MonXroutName *find_name(MonXmsg *k, const char *name, uint32_t len)
+{
+    MonXroutName *t = mon_xmsg_xrout_names(k);
+    for (uint32_t i = 0; i < MON_XROUT_NAMES; i++)
+        if (t[i].used && t[i].len == len && memcmp(t[i].name, name, len) == 0) return &t[i];
+    return NULL;
+}
+
+void mon_xrout_port_closed(MonXmsg *k, uint16_t i)
+{
+    MonXroutName *t = mon_xmsg_xrout_names(k);
+    if (!t) return;
+    for (uint32_t e = 0; e < MON_XROUT_NAMES; e++)
+        if (t[e].used && t[e].port_index == i) memset(&t[e], 0, sizeof t[e]);
+}
+
+/* XROUT's answer to its current letter: byte 1 the status; with cut, the letter cut to its first
+ * four bytes and length 0 (the XSNAM answer, MONXT G N); then back to the sending port. */
+static int answer(MonXmsg *k, const uint8_t *b, uint8_t status, int cut)
+{
+    uint8_t head[4] = {b[0], status, 0u, 0u};
+    uint32_t written = 0;
+    const int st = cut ? mon_xmsg_write(k, MON_XMSG_XROUT_TASK, MON_XF_OPT_RES, head, 4u, 0, &written)
+                       : mon_xmsg_write(k, MON_XMSG_XROUT_TASK, 0u, head, 2u, 0, &written);
+    if (st != 1) return st;
+    return mon_xmsg_route_answer(k);
+}
+
+/* XSNAM: give the name to the port the letter came from. */
+static int serve_name(MonXmsg *k, const uint8_t *b, const char *name, uint32_t len, const char **why)
+{
+    static char text[160];
+    uint16_t from = 0, random = 0;
+    const int open = mon_xmsg_route_from(k, &from, &random);
+    if (open != 1) {
+        snprintf(text, sizeof text, "XROUT: XSNAM %s from a port that is closed: not measured", name);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    MonXroutName *held = find_name(k, name, len);
+    if (held && held->port_index == from) {
+        snprintf(text, sizeof text, "XROUT: XSNAM %s again from the port that has it: not measured", name);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (held) return answer(k, b, (uint8_t)XR_DDF, 1);   /* MONXT M N */
+    MonXroutName *t = mon_xmsg_xrout_names(k);
+    MonXroutName *room = NULL;
+    for (uint32_t e = 0; e < MON_XROUT_NAMES; e++) {
+        if (t[e].used && t[e].port_index == from) {
+            snprintf(text, sizeof text, "XROUT: XSNAM %s for a port that has a name already: not measured", name);
+            *why = text;
+            return MON_XMSG_NOT_BUILT;
+        }
+        if (!t[e].used && !room) room = &t[e];
+    }
+    if (!room) {
+        snprintf(text, sizeof text, "XROUT: XSNAM %s with the name table full: XRNSP is not measured", name);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    room->used = 1u;
+    room->len = (uint8_t)len;
+    room->port_index = from;
+    room->random = random;
+    memcpy(room->name, name, len);
+    return answer(k, b, (uint8_t)XR_SOK, 1);   /* MONXT E G */
 }
 
 /* One letter, XROUT's current message. 1 answered, or MON_XMSG_NOT_BUILT and *why. */
@@ -71,26 +159,44 @@ static int serve_one(MonXmsg *k, const char **why)
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }
-    if (b[1] != XS_LET) {
+    if (mon_xmsg_route_out_of_order(k)) {
+        *why = "XROUT: a letter after a named port was closed while its program still held a letter "
+               "delivered to it; lane 2 then answered out of order (BUGS.md M70)";
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (b[1] != XS_LET && b[1] != XS_NAM) {
         snprintf(text, sizeof text, "XROUT: service %03oB is not built", (unsigned)b[1]);
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }
     char name[NAME_MAX_TEXT + 1u];
-    if (!letter_name(b, n, name, sizeof name)) {
-        *why = "XROUT: XSLET with no name (parameter 1): XRMMP is not measured";
+    uint32_t len = 0;
+    if (!letter_name(b, n, name, sizeof name, &len)) {
+        *why = (b[1] == XS_NAM) ? "XROUT: XSNAM with no name (parameter 1): XRMMP is not measured"
+                                : "XROUT: XSLET with no name (parameter 1): XRMMP is not measured";
         return MON_XMSG_NOT_BUILT;
     }
-    /* XROUT's name table: no service that gives a name (XSNAM) is built, so it holds none and every
-     * name is unknown, as *UEXPM was on lane 2. A letter sent without XFSEC (XFROU alone, CHAT:PROG's
-     * form) does not come back (nd-lang probe MONXS F, I on lane 2): XMSG discards and releases a
-     * non-secure message it cannot deliver (COSMOS Programmer Guide ND-60.164.3, XFSEC). */
+    if (len == 0u || len > MON_XROUT_NAME_MAX || len > NAME_MAX_TEXT) {
+        snprintf(text, sizeof text, "XROUT: a name of %u bytes: not measured", (unsigned)len);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (b[1] == XS_NAM) return serve_name(k, b, name, len, why);
+    const MonXroutName *held = find_name(k, name, len);
+    if (held) {   /* MONXT T: on the holder's port as sent, nothing back to the sender */
+        const int st = mon_xmsg_route_deliver(k, held->port_index, held->random);
+        if (st == 0) {
+            snprintf(text, sizeof text, "XROUT: XSLET to %s, whose holder's port is gone: not measured", name);
+            *why = text;
+            return MON_XMSG_NOT_BUILT;
+        }
+        return st;
+    }
+    /* A name nobody holds, as *UEXPM was on lane 2. A letter sent without XFSEC (XFROU alone,
+     * CHAT:PROG's form) does not come back (nd-lang probe MONXS F, I on lane 2): XMSG discards and
+     * releases a non-secure message it cannot deliver (COSMOS Programmer Guide ND-60.164.3, XFSEC). */
     if (mon_xmsg_route_secure(k) == 0) return mon_xmsg_route_discard(k);
-    uint8_t head[2] = {b[0], (uint8_t)XR_UNN};
-    uint32_t written = 0;
-    st = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, 0u, head, 2u, 0, &written);
-    if (st != 1) return st;
-    st = mon_xmsg_route_answer(k);
+    st = answer(k, b, (uint8_t)XR_UNN, 0);
     if (st == MON_XMSG_NOT_BUILT) {
         snprintf(text, sizeof text, "XROUT: the port that sent the XSLET letter to %s is closed: the secure return is not measured",
                  name);

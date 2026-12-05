@@ -6,6 +6,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M70 - XROUT after a named port closed while its letter was still held: out of order (open, 2026-12-05)
+
+nd-lang probe MONXT on lane 2, two runs on two boots: port P1 named XECHO received an XSLET
+delivered to it by name (element 161616B) and the program kept it (never released); P1 was then
+closed. The next secure XSLET to XECHO (sent in 161621B) came back XRUNN, but in element 161616B,
+the letter still held; the XSNAM after it (sent in 161624B) was answered by an 18-byte XMROU
+message in 161621B with the returned XSLET's bytes, where a 4-byte XSNAM answer was due. When the
+program that held such a letter ENDED instead (MONXV after MONXT), the next answers came in order,
+in the elements sent. Why the elements move is not known (XROUT may keep a reference to the
+letter it delivered). ndmonlib stops every XROUT letter by name once such a close has happened
+(mon_xmsg_route_out_of_order). A program that releases the letter before closing its port is not
+affected.
+
 ## M69 - XFREA through 513B: what made a 12-byte message read 0 bytes in G513C (open, 2026-12-05)
 
 nd-lang probe G513C on lane 2: after 12 bytes were written, the calls XFREA 20 at 0 (12 bytes),

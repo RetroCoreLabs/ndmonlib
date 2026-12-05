@@ -290,11 +290,11 @@ static void test_xrout_letter(void)
 
     /* Another service: XROUT stops by name, and the letter stays with it. */
     CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
-    sent[1] = 0102u;   /* XSNAM */
+    sent[1] = 0103u;   /* XSRNA, not built */
     CHECK(mon_xmsg_write(k, CLIENT, 0u, sent, 90u, 0, &n) == 1);
     CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, port) == 1);
     why = NULL;
-    CHECK(mon_xrout_serve(k, &why) == MON_XMSG_NOT_BUILT && why && strstr(why, "102B") != NULL);
+    CHECK(mon_xrout_serve(k, &why) == MON_XMSG_NOT_BUILT && why && strstr(why, "103B") != NULL);
     mon_xmsg_stop(k);
 
     /* The sender's port closed before XROUT answers: the secure return is not built. */
@@ -395,8 +395,110 @@ static void test_hashed_magic(void)
     CHECK(mon_xmsg_hashed_magic((100u << 16) | (0100u << 7) | 5u) == 000005u);
 }
 
+/* The XSNAM letter of the real XMP-100-1-B02 XMPOPNM (sintranx MON-LOG of RXECHO): serial S,
+ * service B (102B), length 8, parameter -1 of 5 bytes XECHO; 12 bytes. And XPING's XSLET letter
+ * to XECHO with PING 1 after the parameters; 18 bytes. */
+static const uint8_t XSNAM_XECHO[12] = {0123, 0102, 0, 010, 0377, 5, 'X', 'E', 'C', 'H', 'O', 0};
+static const uint8_t XSLET_XECHO[18] = {0173, 0101, 0, 010, 0377, 5, 'X', 'E', 'C', 'H', 'O', 0,
+                                        'P', 'I', 'N', 'G', ' ', '1'};
+
+/* One letter from task's port to XROUT, served. Returns what mon_xrout_serve gave. */
+static int letter(MonXmsg *k, MonXmsgTask task, uint16_t port, const uint8_t *b, uint32_t n,
+                  uint32_t options, uint16_t *msg, const char **why)
+{
+    uint32_t w = 0;
+    CHECK(mon_xmsg_get(k, task, n, msg) == 1);
+    CHECK(mon_xmsg_write(k, task, 0u, b, n, 0, &w) == 1 && w == n);
+    CHECK(mon_xmsg_send_xrout(k, task, options, port) == 1);
+    *why = NULL;
+    return mon_xrout_serve(k, why);
+}
+
+/* XROUT's names, nd-lang probes MONXT and MONXV on lane 2 (docs/measurements/xmsg-names-2026-12-05.md):
+ * XSNAM answered in the same element, type XMROU, 4 bytes long: serial, status, length 0 (XRSOK 0,
+ * XRDDF 3 when another port has the name); an XSLET to a held name goes to the holder's port as it
+ * was sent, type XMROU, the sender's magic, nothing back to the sender; the name goes when its
+ * port is closed (XFCLS, and the end of the program). */
+static void test_xrout_names(void)
+{
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t sp = 0, op = 0, cp = 0, msg = 0, msg2 = 0;
+    uint32_t n = 0, smagic = 0, cmagic = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(mon_xmsg_p2m(k, SERVER, sp, &smagic) == 1);
+    CHECK(letter(k, SERVER, sp, XSNAM_XECHO, 12u, 0u, &msg, &why) == 1);   /* XFROU alone, as XMPOPNM */
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU);
+    CHECK(r.msg == msg && r.length == 4u && r.sender_magic == smagic);
+    CHECK(mon_xmsg_read(k, SERVER, back, 12u, 0, &n) == 1 && n == 4u);
+    CHECK(back[0] == 0123u && back[1] == 0u && back[2] == 0u && back[3] == 0u);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+
+    /* The same name from another port: XRDDF. */
+    CHECK(mon_xmsg_open(k, OTHER, &op) == 1);
+    CHECK(letter(k, OTHER, op, XSNAM_XECHO, 12u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, OTHER, 0u, op, &r) == MON_XM_ROU && r.msg == msg && r.length == 4u);
+    CHECK(mon_xmsg_read(k, OTHER, back, 12u, 0, &n) == 1 && n == 4u && back[1] == 3u && back[2] == 0u);
+    CHECK(mon_xmsg_release(k, OTHER) == 1);
+
+    /* XPING's letter to the held name: on the holder's port, as sent. */
+    CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    CHECK(mon_xmsg_p2m(k, CLIENT, cp, &cmagic) == 1);
+    CHECK(letter(k, CLIENT, cp, XSLET_XECHO, 18u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == 0);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU);
+    CHECK(r.msg == msg && r.length == 18u && r.sender_magic == cmagic);
+    CHECK(mon_xmsg_read(k, SERVER, back, 18u, 0, &n) == 1 && n == 18u && memcmp(back, XSLET_XECHO, 18u) == 0);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+
+    /* The holder closes its port: the name is gone, a secure letter comes back XRUNN. */
+    CHECK(mon_xmsg_close(k, SERVER, sp) == 1);
+    CHECK(letter(k, CLIENT, cp, XSLET_XECHO, 18u, MON_XF_OPT_SEC, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU && r.msg == msg && r.length == 18u);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 18u, 0, &n) == 1 && back[1] == 2u);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+
+    /* Now OTHER may have it; its program ends and the name goes with it (MONXV). */
+    CHECK(letter(k, OTHER, op, XSNAM_XECHO, 12u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, OTHER, 0u, op, &r) == MON_XM_ROU);
+    CHECK(mon_xmsg_read(k, OTHER, back, 12u, 0, &n) == 1 && n == 4u && back[1] == 0u);
+    mon_xmsg_task_end(k, OTHER);
+    CHECK(letter(k, CLIENT, cp, XSLET_XECHO, 18u, MON_XF_OPT_SEC, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 18u, 0, &n) == 1 && back[1] == 2u);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+
+    /* The holder's port closed while its program still holds a letter delivered by the name:
+     * lane 2 then answered the next letters out of order (MONXT ] c); stopped by name. */
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(letter(k, SERVER, sp, XSNAM_XECHO, 12u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(letter(k, CLIENT, cp, XSLET_XECHO, 18u, 0u, &msg2, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.msg == msg2);
+    CHECK(mon_xmsg_close(k, SERVER, sp) == 1);
+    CHECK(letter(k, CLIENT, cp, XSLET_XECHO, 18u, MON_XF_OPT_SEC, &msg, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(why && strstr(why, "M70") != NULL);
+    mon_xmsg_stop(k);
+
+    /* A second name for a port that has one, and the same name again from its holder: not
+     * measured, stopped by name. */
+    k = mon_xmsg_start(100u, test_atim2);
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(letter(k, SERVER, sp, XSNAM_XECHO, 12u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(letter(k, SERVER, sp, XSNAM_XECHO, 12u, 0u, &msg, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(why && strstr(why, "XECHO") != NULL);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
+    test_xrout_names();
     test_hashed_magic();
     test_wait();
     test_xrout_letter();

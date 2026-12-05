@@ -230,6 +230,33 @@ int mon_xmsg_route_answer(MonXmsg *k);
 int mon_xmsg_route_secure(MonXmsg *k);
 int mon_xmsg_route_discard(MonXmsg *k);
 
+/* XROUT's name table (XSNAM, 102B). It belongs to XROUT; the kernel only keeps the room for it in
+ * the system's XMSG record and kicks XROUT when a port closes (mon_xrout_port_closed), as SINTRAN's
+ * port close kicks XROUT (5PKOC; docs/plan-xmsg.md section 5). A name is the bytes of the letter's
+ * parameter -1, compared byte for byte (case folding not measured). */
+#define MON_XROUT_NAMES    64u
+#define MON_XROUT_NAME_MAX 32u
+typedef struct MonXroutName {
+    uint8_t  used;
+    uint8_t  len;
+    uint16_t port_index;    /* the holder: a port index of the kernel, and its random part */
+    uint16_t random;
+    uint8_t  name[MON_XROUT_NAME_MAX];
+} MonXroutName;
+MonXroutName *mon_xmsg_xrout_names(MonXmsg *k);   /* MON_XROUT_NAMES entries */
+/* from: the port XROUT's current letter was sent from (index and random part); 1 when that port
+ * is still open with that random part, 0 when not, or an XE error. */
+int mon_xmsg_route_from(MonXmsg *k, uint16_t *port_index, uint16_t *random);
+/* deliver: XROUT's current letter goes, as it was sent, to the port port_index (with the random
+ * part random) as type XMROU with the sender's magic number (nd-lang probe MONXT T on lane 2).
+ * 1, 0 when that port is no longer open with that random part, or an XE error. */
+int mon_xmsg_route_deliver(MonXmsg *k, uint16_t port_index, uint16_t random);
+/* 1 once a port that a letter was delivered to by name was closed while a program still held that
+ * letter: lane 2 then answered the next XROUT letters out of order (MONXT ] c; BUGS.md M70). */
+int mon_xmsg_route_out_of_order(const MonXmsg *k);
+/* XROUT: the port index i was closed; its names go (MONXT X then ], MONXV F). */
+void mon_xrout_port_closed(MonXmsg *k, uint16_t i);
+
 /* XROUT: serve every letter queued for it, one at a time, as the real XROUT does when the kernel
  * kicks it (src/support/mon_xrout.c). 1, or MON_XMSG_NOT_BUILT with *why naming the service or
  * case that is not built (the letter is left with XROUT). */

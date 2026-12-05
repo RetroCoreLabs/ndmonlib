@@ -21,6 +21,7 @@ typedef struct XmsgMessage {
     uint32_t sender_magic;
     uint16_t from_index;    /* the port index it was sent from (a letter to XROUT goes back there) */
     int      secure;        /* a letter sent with XFSEC: returned to the sender if not delivered */
+    uint16_t routed_to;     /* the port index XROUT delivered it to by name, NO_INDEX otherwise */
     uint32_t size;          /* the size asked for at XFGET */
     uint32_t length;
     uint32_t disp;          /* current displacement */
@@ -62,6 +63,8 @@ struct MonXmsg {
     XmsgMessage messages[MON_XMSG_MESSAGES];
     XmsgTask tasks[MON_XMSG_PORTS];   /* at most one task per port opened, plus buffers only */
     uint16_t route_head, route_tail;  /* letters queued for XROUT (its routing port, XRPRT) */
+    MonXroutName names[MON_XROUT_NAMES];   /* XROUT's (mon_xrout.c); kept here for room only */
+    int      route_out_of_order;          /* mon_xmsg_route_out_of_order */
     uint64_t *events;       /* the host's event counter (mon_xmsg_set_events), or NULL */
 };
 
@@ -233,6 +236,11 @@ int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port)
 static void close_index(MonXmsg *k, uint16_t i)
 {
     XmsgPort *p = &k->ports[i];
+    /* A letter delivered by name to this port and still held by a program (MONXT T, X). */
+    for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++)
+        if (k->messages[m].in_use && k->messages[m].owner != 0u && k->messages[m].routed_to == i)
+            k->route_out_of_order = 1;
+    mon_xrout_port_closed(k, i);   /* the port close kicks XROUT (5PKOC) */
     for (uint16_t m = p->head; m != NO_INDEX;) {
         const uint16_t next = k->messages[m].next;
         free_message(k, m);
@@ -265,9 +273,12 @@ int mon_xmsg_close(MonXmsg *k, MonXmsgTask task, int32_t port)
 void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task)
 {
     if (!k) return;
-    (void)mon_xmsg_close(k, task, -1);
+    /* The program's own messages first, then its ports: what it held goes with it, so no letter is
+     * left in a program's hands when its named port closes (MONXV answered in order after MONXT
+     * ended holding such a letter). */
     for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++)
         if (k->messages[m].in_use && k->messages[m].owner == task) free_message(k, m);
+    (void)mon_xmsg_close(k, task, -1);
     XmsgTask *t = task_of(k, task, 0);
     if (t) memset(t, 0, sizeof *t);
 }
@@ -327,6 +338,7 @@ int mon_xmsg_get(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint16_t *msg)
         x->in_use = 1;
         x->owner = task;
         x->next = NO_INDEX;
+        x->routed_to = NO_INDEX;
         x->size = nbytes;
         memset(x->data, 0, nbytes);
         t->current = m;
@@ -525,6 +537,7 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
 
     const uint16_t m = t->current;
     x->owner = 0u;
+    x->routed_to = NO_INDEX;   /* sent on: no longer the letter delivered by name */
     x->sender_magic = magic_of(k, from);
     x->type = (options & MON_XF_OPT_HIP) ? MON_XM_THI : MON_XM_TNO;
     XmsgPort *p = &k->ports[to];
@@ -597,6 +610,7 @@ int mon_xmsg_send_xrout(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t
     if (from == NO_INDEX) return MON_XE_IPN;
     const uint16_t m = t->current;
     x->owner = 0u;
+    x->routed_to = NO_INDEX;   /* sent on: no longer the letter delivered by name */
     x->sender_magic = magic_of(k, from);
     x->from_index = from;
     x->secure = (options & MON_XF_OPT_SEC) != 0u;
@@ -667,4 +681,49 @@ int mon_xmsg_route_answer(MonXmsg *k)
     t->current = NO_INDEX;
     queued(k);
     return 1;
+}
+
+MonXroutName *mon_xmsg_xrout_names(MonXmsg *k)
+{
+    return k ? k->names : NULL;
+}
+
+int mon_xmsg_route_from(MonXmsg *k, uint16_t *port_index, uint16_t *random)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgTask *t = NULL;
+    const XmsgMessage *x = current_of(k, MON_XMSG_XROUT_TASK, &t);
+    if (!x) return MON_XE_NDM;
+    *port_index = x->from_index;
+    *random = (uint16_t)(x->sender_magic & 0x7Fu);
+    const XmsgPort *p = &k->ports[x->from_index];
+    return (p->open && magic_of(k, x->from_index) == x->sender_magic) ? 1 : 0;
+}
+
+int mon_xmsg_route_deliver(MonXmsg *k, uint16_t port_index, uint16_t random)
+{
+    if (!k) return MON_XE_NRU;
+    if (port_index >= MON_XMSG_PORTS) return 0;
+    XmsgTask *t = NULL;
+    XmsgMessage *x = current_of(k, MON_XMSG_XROUT_TASK, &t);
+    if (!x) return MON_XE_NDM;
+    XmsgPort *p = &k->ports[port_index];
+    if (!p->open || p->random != random) return 0;
+    const uint16_t m = t->current;
+    x->owner = 0u;
+    x->type = MON_XM_ROU;   /* MONXT T: XFRCV on the holder's port gave T 2 */
+    x->routed_to = port_index;
+    x->disp = 0u;
+    x->next = NO_INDEX;
+    if (p->tail == NO_INDEX) p->head = m;
+    else k->messages[p->tail].next = m;
+    p->tail = m;
+    t->current = NO_INDEX;
+    queued(k);
+    return 1;
+}
+
+int mon_xmsg_route_out_of_order(const MonXmsg *k)
+{
+    return k ? k->route_out_of_order : 0;
 }
