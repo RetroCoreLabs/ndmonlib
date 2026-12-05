@@ -88,6 +88,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONXH.MAC, run with tools/image/lane2-nd100.sh (lane 2, 2026-12-05); nd-lang docs/measurements/xmsg-xfrhd-current-2026-12-05.md'
       - what: 'XFRCV with XFWTF (T 100015B), D 1777B, X 1: with XROUT''s answer queued T 2, A 021666B, D 161610B, X 132B at once, as with no option; on an empty port the call did not come back in 40 s (the program waits)'
         evidence: 'nd-lang tools/image/nd100-probes/MONXI.MAC cases E and G, run with tools/image/lane2-nd100.sh (lane 2, 2026-12-05); nd-lang docs/measurements/xmsg-xfrhd-current-2026-12-05.md'
+      - what: 'XFCLS (T 13B): T 1, A D X as loaded (D 072114B X 063170B, NOTIS-DS-NO-D04''s call 29), for a port whose letter''s answer from XROUT was received and released, for a port with the answer still queued (the answer goes with the port: its element is the first free one at the next XFGET, the port opened again is empty), for a port whose received answer is kept (XFRHD of -1 still reads it after the close), and for A 177777B (-1) and A 177776B (-2) with ports open and with none; a port already closed: T 177752B (XEIPN), A D X as loaded; after -1 or -2 every port of the program is closed. Every case back at P+1'
+        evidence: 'nd-lang tools/image/nd100-probes/MONXJ.MAC, run with tools/image/lane2-nd100.sh (lane 2, 2026-12-05); nd-lang docs/measurements/xmsg-close-2026-12-05.md'
     handler_check:
       ndmonlib: src/handlers/mon_200B_XMSGFunction.c
 emulation:
@@ -107,6 +109,10 @@ emulation:
     queued on any port, then the call is made again (ndmonlib mon_xmsg_wait, through the run
     libraries' call wait, as 104B waits). Without a run library to make that wait it stops by name;
     XFWTF with XFWAK stops by name.
+    XFCLS of a port, of -1 and of -2 is answered as lane 2 answers it (T 1, A D X as loaded; a
+    closed port XEIPN); messages queued on the port go with it. XFOPN takes no XFPRM, so no port is
+    permanent and -1 closes what -2 does; a port held by another program, port 0 and other values
+    stop by name.
     Functions not measured, and other option forms, stop by name. The ND-500
     doors are 512B and 513B; an ND-500 200B stops by name.
   verified:
@@ -126,7 +132,12 @@ emulation:
       evidence: 'nd-lang probe MONXH on lane 2, 2026-12-05; Communication Guide ND-60.134.2 section 4.3.2.7 and appendix B ("If a message pointer of -1 is used, the default port message will be used if possible ..., otherwise the task default will apply")'
     - claim: 'XFRCV with XFWTF answers a queued message as a receive with no option does; with nothing queued the program does not come back from the call'
       evidence: 'nd-lang probe MONXI cases E and G on lane 2, 2026-12-05; Communication Guide ND-60.134.2 4.3.2.10 ("if XFWTF is set, the task is suspended until the next message arrives")'
+    - claim: 'XFCLS gives T 1 and leaves A, D and X as loaded (also for -1 and -2); a closed port gives XEIPN; a message queued on the closed port is released; a message the program received stays its current message after the close of its port'
+      evidence: 'nd-lang probe MONXJ on lane 2, 2026-12-05 (docs/measurements/xmsg-close-2026-12-05.md); Communication Guide ND-60.134.2 4.3.1.2 ("If A=-1, all non-permanent ports will be closed. If A=-2, all ports ...")'
   unverified:
+    - 'XFRCV on an empty port gave A 0 in MONXF (B, C) but A as loaded (7, the port) in MONXJ O, a port opened again after a close that released a queued message; what decides A there is not known. ndmonlib gives A 0.'
+    - 'What XFCLS does with a secure message queued on the port, or a port current message, being "returned to the sender" (guide 4.3.1.2): XROUT''s answer was released, which taken alone does not show whether it was returned first.'
+    - 'XFCLS of a permanent port (XFOPN with XFPRM) by -1, and XFCLS of a port held by another program or of port 0: not measured.'
     - 'What a waiting XFRCV with XFWTF gives when another program''s message wakes it: taken as a receive of that message (guide 4.3.2.10), not measured; lane 2 runs one program per probe.'
     - 'What ESCAPE does to a program waiting in XFRCV with XFWTF (MONXI G: ESCAPE was typed after 40 s; no @ was seen before the run was stopped).'
     - 'Whether XFRHD of -1 can find a port default message that is not also the task''s current message (appendix B names both; every case measured had them the same).'
@@ -168,3 +179,8 @@ changes:
     old: 'XFRCV with XFWTF stopped by name (the wait not built)'
     new: 'XFRCV with XFWTF alone: a queued message at once; with none the program waits on its own thread until a message is queued on a port, then the call is made again'
     why: 'sintranx plan-xmsg step 2; nd-lang probe MONXI measured the queued case and the wait on lane 2'
+  - date: '2026-12-05'
+    field: calling, emulation
+    old: 'XFCLS stopped by name except the close of an empty port (MONXC)'
+    new: 'XFCLS of a port that has held messages, of -1 and of -2 as measured: T 1, A D X as loaded; a closed port XEIPN; queued messages go with the port'
+    why: 'NOTIS-DS-NO-D04 calls XFCLS of port 1 with D 072114B X 063170B at its ninth XMSG call (sintranx MON-LOG call 29); nd-lang probe MONXJ measured it on lane 2'

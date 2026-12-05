@@ -125,6 +125,8 @@ int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port);
 /* XFCLS: port 0 the default port, negative every port of the task. 1 or an XE error. Messages
  * queued on the port are freed (a secure one gives MON_XMSG_NOT_BUILT before anything is done). */
 int mon_xmsg_close(MonXmsg *k, MonXmsgTask task, int32_t port);
+/* The task that holds port (1-based) open; 0 when it is closed or out of range. */
+MonXmsgTask mon_xmsg_port_owner(const MonXmsg *k, uint16_t port);
 /* XFP2M: the magic number of one of the task's ports (0 = default). 1 or an XE error. */
 int mon_xmsg_p2m(MonXmsg *k, MonXmsgTask task, uint16_t port, uint32_t *magic);
 /* XFM2P: port and system of a magic number. 1 (remote), 2 (a local port) or an XE error. The

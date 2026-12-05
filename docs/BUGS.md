@@ -6,6 +6,15 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M65 - XMSG XFRCV of an empty port: A 0 or A as loaded (open, 2026-12-05)
+
+On lane 2 XFRCV on an empty port gave T 0, A 0, D and X as loaded in nd-lang probe MONXF (cases B,
+C: port 7, never closed before), but T 0, A 7 (as loaded), D and X as loaded in probe MONXJ case O:
+port 7 opened again after an XFCLS that released XROUT's queued answer (nd-lang
+docs/measurements/xmsg-close-2026-12-05.md). ndmonlib gives A 0 in both. What decides A is not
+known; settled by a probe that varies what the port held before, or by the XMSG kernel's XFRCV read
+from the L03 carve. test_calling's MONXJ O check does not test A.
+
 ## M64 - Named segments: which segment number LOAD-REENTRANT-SEGMENT takes (open, 2026-12-04)
 
 On lane 2 (SINTRAN III VSX/500 L on nd100x, nd-lang docs/measurements/reentrant-segments-2026-12-04.md)

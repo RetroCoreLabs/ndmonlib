@@ -539,10 +539,10 @@ static void test_200B(void)
     c.t = 07; c.a = 0335; c.d = 02; c.x = 00;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765 && c.a == 0335 && c.d == 2, "ND-100 200B XFWRI with no current message: T 177765B, XENDM, A D kept (MONXD K)");
     nd100_init(&c);
-    c.t = 013; c.a = 1;
+    c.t = 013; c.a = 0177775;              /* XFCLS of -3: only -1 and -2 are in the guide */
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
               && strstr(ctx.halt_reason, "XFCLS") != NULL && c.t == 013,
-          "ND-100 200B XFCLS: stopped by name, registers as they were");
+          "ND-100 200B XFCLS of -3: stopped by name, registers as they were");
     nd100_init(&c);
     c.t = 0100000;                         /* XFDUM with XFWTF: an option the call was not measured with */
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested,
@@ -692,6 +692,107 @@ static void test_200B(void)
     nd100_init(&c);
     c.t = 022014; c.a = 0; c.d = 0132; c.x = lport;   /* XFSND XFROU+XFRRO, not secure: not measured */
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested, "ND-100 200B XFSND XFROU not secure: stopped by name");
+    /* XFCLS (T 13B) as nd-lang probe MONXJ measured on lane 2: T 1, A D X as loaded, for a port
+     * that has held messages, for -1 and -2 and with no port open; a port not open: T 177752B
+     * (XEIPN), A D X as loaded; every case at P+1. */
+    nd100_init(&c);
+    c.t = 013; c.a = lport; c.d = 072114; c.x = 063170;   /* NOTIS-DS-NO-D04's call 29 */
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == lport && c.d == 072114 && c.x == 063170
+              && c.skip == 0,
+          "ND-100 200B XFCLS of the letter's port after its answer was released: T 1, A D X as loaded (MONXJ G)");
+    nd100_init(&c);
+    c.t = 013; c.a = lport; c.d = 072114; c.x = 063170;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177752 && c.a == lport && c.d == 072114
+              && c.x == 063170 && c.skip == 0,
+          "ND-100 200B XFCLS of it again: T 177752B XEIPN, A D X as loaded (MONXJ H)");
+    {
+        /* XFOPN, XFGET, XFWRI, XFSND to XROUT: the letter from a port; gives the port */
+        uint16_t pq = 0;
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == lport,
+              "ND-100 200B XFOPN after the close: the port closed last (MONXJ I)");
+        pq = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 02; c.a = 02000;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161610, "ND-100 200B XFGET: 161610B (MONXJ J)");
+        nd100_init(&c);
+        c.t = 07; c.a = 061770; c.d = 0132; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFWRI the letter (MONXJ K)");
+        nd100_init(&c);
+        c.t = 023014; c.a = 0; c.d = 0132; c.x = pq;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFSND to XROUT (MONXJ L)");
+        nd100_init(&c);
+        c.t = 013; c.a = pq; c.d = 072114; c.x = 063170;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == pq && c.d == 072114 && c.x == 063170,
+              "ND-100 200B XFCLS with XROUT's answer queued: T 1, A D X as loaded (MONXJ M)");
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == pq, "ND-100 200B XFOPN: the same port (MONXJ N)");
+        nd100_init(&c);
+        c.t = 015; c.a = pq; c.d = 01777; c.x = 1;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0 && c.d == 01777 && c.x == 1,
+              "ND-100 200B XFRCV on the port opened again: T 0, the queued answer went with the close (MONXJ O)");
+        nd100_init(&c);
+        c.t = 02; c.a = 02000;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161610,
+              "ND-100 200B XFGET: 161610B, the answer's element was released by the close (MONXJ P)");
+        nd100_init(&c);
+        c.t = 07; c.a = 061770; c.d = 0132; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFWRI the letter (MONXJ Q)");
+        nd100_init(&c);
+        c.t = 023014; c.a = 0; c.d = 0132; c.x = pq;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFSND to XROUT (MONXJ R)");
+        nd100_init(&c);
+        c.t = 040015; c.a = pq; c.d = 01777; c.x = 1;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 2 && c.d == 0161610 && c.x == 0132,
+              "ND-100 200B XFRCV with XFWAK: the answer (MONXJ S)");
+        nd100_init(&c);
+        c.t = 013; c.a = pq; c.d = 072114; c.x = 063170;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == pq,
+              "ND-100 200B XFCLS with the received answer kept: T 1 (MONXJ T)");
+        nd100_init(&c);
+        c.t = 04; c.a = 0177777; c.d = 1; c.x = 2;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0000002 && c.d == 0000126 && c.x == 0177406,
+              "ND-100 200B XFRHD of -1 after that close: still the answer's bytes 0-5 (MONXJ U)");
+    }
+    {
+        uint16_t p4 = 0, p5 = 0, p6 = 0;
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFOPN (MONXJ V)");
+        p4 = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a != p4, "ND-100 200B XFOPN (MONXJ W)");
+        p5 = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 013; c.a = 0177777; c.d = 072114; c.x = 063170;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0177777 && c.d == 072114 && c.x == 063170,
+              "ND-100 200B XFCLS of -1: T 1, A D X as loaded (MONXJ X)");
+        nd100_init(&c);
+        c.t = 013; c.a = p4; c.d = 072114; c.x = 063170;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177752 && c.a == p4,
+              "ND-100 200B XFCLS of a port the -1 closed: XEIPN (MONXJ Y)");
+        nd100_init(&c);
+        c.t = 013; c.a = p5;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177752, "ND-100 200B the second port is closed too");
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "ND-100 200B XFOPN (MONXJ Z)");
+        p6 = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 013; c.a = 0177776; c.d = 072114; c.x = 063170;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0177776 && c.d == 072114 && c.x == 063170,
+              "ND-100 200B XFCLS of -2: T 1, A D X as loaded (MONXJ [)");
+        nd100_init(&c);
+        c.t = 013; c.a = p6; c.d = 072114; c.x = 063170;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177752, "ND-100 200B XFCLS of a port the -2 closed: XEIPN (MONXJ \\)");
+        nd100_init(&c);
+        c.t = 013; c.a = 0177777; c.d = 072114; c.x = 063170;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0177777,
+              "ND-100 200B XFCLS of -1 with no port open: T 1 (MONXJ ])");
+    }
     mon_xmsg_system_stop();
 }
 

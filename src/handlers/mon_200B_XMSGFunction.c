@@ -35,6 +35,8 @@
  *   read (MONXD F).
  *   XFRHD (T 4, A the message id): T 1, A D X bytes 0-5; the displacement becomes 6 (MONXD G, I).
  *   XFRHD with A 177777B (-1): the current message; with none T 177765B (XENDM), A D X as loaded (MONXH).
+ *   XFCLS (T 11, A the port, -1 or -2 every port): T 1, A D X as loaded; a closed port T 177752B
+ *   (XEIPN); queued messages go with the port, a received one stays current (MONXJ).
  *   XFMST (T 9, A the message id) of a buffer of the program's own XFGET: T 1, A 0, D 0, X its
  *   length (MONXD E, I); of a received message: not measured, stopped by name.
  * Stopped by name: the call before the host has started XMSG (what SINTRAN III answers then is
@@ -301,6 +303,43 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         a->RegA = (uint16_t)(020000u | low);
         a->RegD = (uint16_t)(XMSG_LANE2_FIRST_MESAD + XMSG_MESAD_STEP * (r.msg - 1u));
         a->RegX = (uint16_t)r.length;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFCLS (Communication Guide ND-60.134.2 4.3.1.2: A the port, -1 every port that is not
+     * permanent, -2 every port). nd-lang probe MONXJ on lane 2: T 1, A D X as loaded (D and X
+     * are not read; NOTIS-DS-NO-D04's call 29 loads D 072114B X 063170B), for a port whose
+     * letter's answer was received and released (G), with the answer still queued (M), with the
+     * received answer kept (T), and for -1 and -2 with ports open and with none (X, [, ]); a
+     * port the program has closed: T 177752B (XEIPN), A D X as loaded (H, Y, \). Every case at
+     * P+1. XFOPN takes no XFPRM here, so no port is permanent and -1 closes what -2 does. */
+    if (fn == 11u && options == 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u)
+            return stop(ctx, "XFCLS: the session has no background program, so no XMSG task (not measured)");
+        const uint16_t port = (uint16_t)a->InA;
+        int st;
+        if (port == 0177777u || port == 0177776u) {
+            st = mon_xmsg_close(k, task, -1);
+        } else if (port == 0u || port > MON_XMSG_PORTS) {
+            snprintf(text, sizeof text, "XFCLS of port %06oB: the answer is not measured", (unsigned)port);
+            return stop(ctx, text);
+        } else {
+            const MonXmsgTask owner = mon_xmsg_port_owner(k, port);
+            if (owner != 0u && owner != task) {
+                snprintf(text, sizeof text, "XFCLS of port %u, held by another program: the answer is not measured",
+                         (unsigned)port);
+                return stop(ctx, text);
+            }
+            st = mon_xmsg_close(k, task, port);
+        }
+        if (st != 1 && st != MON_XE_IPN) {
+            snprintf(text, sizeof text, "XFCLS of port %06oB gave XMSG error %d, whose answer is not measured",
+                     (unsigned)port, st);
+            return stop(ctx, text);
+        }
+        a->RegT = (uint16_t)st;
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

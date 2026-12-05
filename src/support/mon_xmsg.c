@@ -224,7 +224,10 @@ static void close_index(MonXmsg *k, uint16_t i)
     k->free_ports[k->free_count++] = i;   /* back on top of the free stack (MONXC) */
 }
 
-/* Secure messages are not built (mon_xmsg_send refuses them), so a queue holds none. */
+/* Every message queued on the port is freed. nd-lang probe MONXJ on lane 2 (case M, then P):
+ * XROUT's answer queued on a port that was closed was gone when the port was opened again, and
+ * its element was the first free one at the next XFGET. A message the task has received stays
+ * its current message after the close (MONXJ U). */
 int mon_xmsg_close(MonXmsg *k, MonXmsgTask task, int32_t port)
 {
     if (!k) return MON_XE_NRU;
@@ -247,6 +250,13 @@ void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task)
         if (k->messages[m].in_use && k->messages[m].owner == task) free_message(k, m);
     XmsgTask *t = task_of(k, task, 0);
     if (t) memset(t, 0, sizeof *t);
+}
+
+MonXmsgTask mon_xmsg_port_owner(const MonXmsg *k, uint16_t port)
+{
+    if (!k || port == 0u || port > MON_XMSG_PORTS) return 0u;
+    const XmsgPort *p = &k->ports[port - 1u];
+    return p->open ? p->owner : 0u;
 }
 
 int mon_xmsg_p2m(MonXmsg *k, MonXmsgTask task, uint16_t port, uint32_t *magic)
