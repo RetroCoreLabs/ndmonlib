@@ -143,6 +143,8 @@ emulation:
       evidence: 'nd-lang probe G513G cases 7, 8, 14 on lane 2, 2026-12-05'
     - claim: 'XFCLS (11) with two parameters (the function, the port), the real XMP-500-B02 XMPFCLS form as XPING.DOM makes it: as with three and six - an open port value 1, the same again -22 (XEIPN), -1 value 1 and a port it closed -22 afterwards, a port never opened (77B) -22, port 0 -35; p2 never written; the normal return every time'
       evidence: 'nd-lang probe G513J on lane 2, 2026-12-05 (tools/image/nd500-probes/G513J.PLNC, docs/measurements/xmsg-nd500-forms-2026-12-05.md), DEFINE-ENTRY XMB, XMB3, XMB2 37000000513B P'
+    - claim: 'XFM2P (22) with five or six parameters (nd-lang OCHATSV''s form, p2 and p3 the magic number): a local open port value 1, p3 the port, p4 the system, p5 X 37777777776B (-2); a magic number of another system (101 on system 100) value 1, p3 its low word >> 7, p4 that system, p5 -1; magic 0 value 3, p3 0, p4 0, p5 -1; the magic of a closed port -19 (XEIMA), nothing written; p6 never written; X (p3) not read. p5 is sign-extended where p3 and p4 are not (X5RET RFM2P group, MP-P2-N500.NPL 142711B-142726B: AD SH -20 for p5)'
+      evidence: 'nd-lang probe G513K on lane 2, 2026-12-05 (tools/image/nd500-probes/G513K.PLNC, docs/measurements/xmsg-nd500-forms-2026-12-05.md), DEFINE-ENTRY XMB, XMB5, XMB3, XMB2 37000000513B P'
   unverified:
     - 'XFSCM and every other function with two parameters but XFREL (G513I) and XFCLS (G513J) (G513B 6 left it unsettled); XFCLS of port 0 (-35 on lane 2, G513J 10) is still stopped by name in ndmonlib; XFRCV with XFWTF together with XFWAK; XFSND with XFSEC through the door (the ND-100 form is measured, MONYA).'
     - 'The input classes and result groups of the functions G513A did not call (XFSCM, XFSND, XFRCV, XFMST, XFRHD and the rest) are read from MP-P2-N500.NPL, not measured'
@@ -172,3 +174,8 @@ changes:
     old: 'XFCLS with two parameters stopped by name'
     new: 'XFCLS with two parameters answered as with three and six'
     why: 'XPING.DOM and XPING.SNX stopped at XMPFCLS (513B 13B, the port) in sintranx; nd-lang probe G513J measured it on lane 2'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XFM2P stopped by name (not built)'
+    new: 'XFM2P through the door as measured: T 1 with A the port, D the system, X -2 for a local port and -1 for another system; magic 0 T 3, X -1; a closed port XEIMA; p5 sign-extended'
+    why: 'nd-lang OCHATSV stopped at 513B XFM2P with five parameters in sintranx; nd-lang probe G513K measured it on lane 2'

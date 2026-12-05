@@ -310,6 +310,14 @@ stopped by name: every other function with two parameters (XFGET with two wrote 
 passed, G513B 6, unexplained); XFCLS of port 0 (lane 2: -35B, G513J 10; not built); XFREA with none current
 through the doors; XFRCV with XFWTF together with XFWAK.
 
+2026-12-05, XFM2P (nd-lang probe G513K on lane 2 through 513B, as nd-lang's OCHATSV makes it): built - a
+local open port T 1, A the port, D the system, X 177776B; another system T 1, A the low word >> 7, D that
+system, X 177777B; magic 0 T 3, A 0, D 0, X 177777B; a closed port XEIMA. This replaces the core's own
+guess of status 2 or 3 in T (the list at the top): lane 2 gives T 1 and tells local from remote in X. The
+ND-500 door now writes p5 sign-extended in the XFRCV group, as X5RET does (MP-P2-N500.NPL 142720B). Still
+stopped by name: a magic number with system 0 and a low word; on the ND-100 door, the A D X after XEIMA (the
+ND-500 door writes nothing back for T < 0); what X is for a privileged owner's port (not seen).
+
 2026-12-05, XROUT XSCRS (service 120B, create service; nd-lang probe MONYB on lane 2): the letter of
 XMP-500-B02 XMPOPCN (parameter -1 the name, 2 the number of connection seats, 3 = 1) is answered as XSNAM -
 XRSOK, or XRDDF when the name is held - and a letter to the name goes to the holder's port as sent, nothing

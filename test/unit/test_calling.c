@@ -690,6 +690,45 @@ static void test_513B(void)
             check(xm500(&ctx, 0513, 2, never2) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 0xFFFFFFEAu,
                   "ND-500 513B XFCLS of port 77B, never opened, two parameters: value -22 (XEIPN) (G513J 11)");
         }
+        /* XFM2P (26B) with five and six parameters, as nd-lang's OCHATSV makes it after XFP2M (nd-lang
+         * probe G513K on lane 2, system 100): a local open port value 1, p3 A the port, p4 D the system,
+         * p5 X -2 (sign-extended: X5RET RFM2P 142720B, AD SH -20); another system value 1, A the low
+         * word >> 7, D that system, X -1; magic 0 value 3, A 0, D 0, X -1; p6 never written; the
+         * magic of a closed port -19 (XEIMA), nothing written */
+        {
+            uint32_t op[6] = {012, 0, 0157, 0336, 0515, 0674};
+            check(xm500(&ctx, 0513, 6, op) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFOPN (G513K 1)");
+            const uint32_t mport = p500(1);
+            const uint32_t p2m3[3] = {027, mport, 0};
+            check(xm500(&ctx, 0513, 3, p2m3) == MON_SUCCESS && last_i1 == 1 && (p500(2) >> 16) == 0144u,
+                  "ND-500 513B XFP2M, three: value 1, p3 the magic (G513K 2)");
+            const uint32_t mg = p500(2);
+            const uint32_t m2p5[5] = {026, mg, mg, 0333, 0444};
+            check(xm500(&ctx, 0513, 5, m2p5) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1
+                      && p500(1) == mg && p500(2) == mport && p500(3) == 0144u && p500(4) == 0xFFFFFFFEu,
+                  "ND-500 513B XFM2P of a local port, five: value 1, p3 the port, p4 100, p5 -2 (G513K 3)");
+            const uint32_t m2p6[6] = {026, mg, mg, 0333, 0444, 0555};
+            check(xm500(&ctx, 0513, 6, m2p6) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1
+                      && p500(2) == mport && p500(3) == 0144u && p500(4) == 0xFFFFFFFEu && p500(5) == 0555u,
+                  "ND-500 513B XFM2P, six: as five, p6 not written (G513K 4)");
+            const uint32_t m2p0x[5] = {026, mg, 0, 0333, 0444};
+            check(xm500(&ctx, 0513, 5, m2p0x) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1
+                      && p500(2) == mport && p500(4) == 0xFFFFFFFEu,
+                  "ND-500 513B XFM2P with p3 0: the same, X is not read (G513K 5)");
+            const uint32_t m2pr[5] = {026, mg + 0x10000u, mg + 0x10000u, 0333, 0444};
+            check(xm500(&ctx, 0513, 5, m2pr) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1
+                      && p500(2) == ((mg & 0xFFFFu) >> 7) && p500(3) == 0145u && p500(4) == 0xFFFFFFFFu,
+                  "ND-500 513B XFM2P of system 101: value 1, A low >> 7, D 101, X -1 (G513K 6)");
+            const uint32_t m2pz[5] = {026, 0, 0, 0333, 0444};
+            check(xm500(&ctx, 0513, 5, m2pz) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 3
+                      && p500(2) == 0u && p500(3) == 0u && p500(4) == 0xFFFFFFFFu,
+                  "ND-500 513B XFM2P of 0: value 3, A 0, D 0, X -1 (G513K 7)");
+            const uint32_t cls[2] = {013, mport};
+            check(xm500(&ctx, 0513, 2, cls) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFCLS (G513K 8)");
+            check(xm500(&ctx, 0513, 5, m2p5) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 0xFFFFFFEDu
+                      && p500(2) == mg && p500(3) == 0333u && p500(4) == 0444u,
+                  "ND-500 513B XFM2P of a closed port: value -19 (XEIMA), nothing written (G513K 9)");
+        }
         three[0] = 3; three[1] = msge; three[2] = 0157;
         check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFREL of it, three");
         three[0] = 010; three[1] = msge; three[2] = port1;

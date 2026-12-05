@@ -428,6 +428,52 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    /* XFM2P (T 26B, A D the magic number; Communication Guide ND-60.134.2): nd-lang probe G513K on
+     * lane 2 through the ND-500 door 513B, system 100, as nd-lang's OCHATSV makes it after XFP2M:
+     * a local open port T 1, A the port, D the system, X 177776B; a magic number of another system
+     * (101) T 1, A its low word >> 7, D that system, X 177777B; magic 0 T 3, A 0, D 0, X 177777B;
+     * the magic of a closed port T 177755B (XEIMA), nothing written by the door. X is not read
+     * (G513K 5). Not measured, so stopped by name: another system with system number 0 but a low
+     * word, and on the ND-100 door the A D X left after XEIMA (the ND-500 door writes nothing back
+     * for T < 0, so G513K cannot show them). */
+    if (fn == 22u && options == 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        if (mon_system()->xmsg_system_number == 0u)
+            return stop(ctx, "XFM2P: the host has given no XMSG system number (mon_xmsg_system_set_number)");
+        const uint32_t magic = ((a->InA & 0xFFFFu) << 16) | (a->InD & 0xFFFFu);
+        if (magic == 0u) {                               /* G513K 7 */
+            a->RegT = 3u;
+            a->RegA = 0u;
+            a->RegD = 0u;
+            a->RegX = 0177777u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if ((magic >> 16) == 0u) {
+            snprintf(text, sizeof text, "XFM2P of %06o%06oB (system 0, not magic 0): the answer is not measured",
+                     (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu));
+            return stop(ctx, text);
+        }
+        uint16_t port = 0, system = 0;
+        const int st = mon_xmsg_m2p(k, magic, &port, &system);
+        if (st == MON_XE_IMA) {                          /* G513K 9 */
+            if (ctx->mon_number == 0200u)
+                return stop(ctx, "XFM2P of the magic number of a closed port: A D X after XEIMA on the ND-100 are not measured");
+            a->RegT = (uint16_t)MON_XE_IMA;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if (st != 1 && st != 2) {
+            snprintf(text, sizeof text, "XFM2P gave XMSG error %d, whose answer is not measured", st);
+            return stop(ctx, text);
+        }
+        a->RegT = 1u;                                    /* G513K 3, 4, 5 (local), 6 (another system) */
+        a->RegA = port;
+        a->RegD = system;
+        a->RegX = st == 2 ? 0177776u : 0177777u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     /* XFSND with no option (T 14B, A D the magic number, X the port sent from; Communication
      * Guide ND-60.134.2 4.3.2.8): the current message to that port. nd-lang probes MONXA J,
      * MONXK and MONXL on lane 2: T 1, A 1, D X as loaded, the message queued on the port of a
@@ -690,9 +736,11 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
             xm_put(ctx, fn, 3, a.RegX & 0xFFFFu);
             break;
         case OUT_RCV:
+            /* X5RET RFRCV..RFM2P (MP-P2-N500.NPL 142711B-142726B): p3 0:A, p4 0:D, but p5 is
+             * X:D shifted right 16 (A:=B; AD SH -20), so X is sign-extended (G513K 3: 37777777776B) */
             xm_put(ctx, fn, 2, a.RegA & 0xFFFFu);
             xm_put(ctx, fn, 3, a.RegD & 0xFFFFu);
-            xm_put(ctx, fn, 4, a.RegX & 0xFFFFu);
+            xm_put(ctx, fn, 4, (uint32_t)(int32_t)(int16_t)(a.RegX & 0xFFFFu));
             xm_put(ctx, fn, 5, value);
             break;
         case OUT_WRI:
