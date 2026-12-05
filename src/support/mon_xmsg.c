@@ -628,16 +628,6 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     return x->type;
 }
 
-int mon_xmsg_queued(const MonXmsg *k, MonXmsgTask task, uint16_t port)
-{
-    if (!k) return MON_XE_NRU;
-    const uint16_t i = port_of(k, task, port);
-    if (i == NO_INDEX) return MON_XE_IPN;
-    int n = 0;
-    for (uint16_t m = k->ports[i].head; m != NO_INDEX && n <= (int)MON_XMSG_MESSAGES; m = k->messages[m].next) n++;
-    return n;
-}
-
 int mon_xmsg_port_wake(const MonXmsg *k, MonXmsgTask task, uint16_t port)
 {
     if (!k) return MON_XE_NRU;

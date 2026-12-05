@@ -580,13 +580,20 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
     const uint32_t word = mon_read_param_word(ctx, 0);
     const uint32_t fn = word & 077u;                     /* A5XMSG masks it with X5MASK, 77B */
     const int in = xm_in_class(fn);
-    const int buffer_ok = in == IN_BUFFER && (fn == 6u || fn == 7u) && (word & ~(uint32_t)077u) == 0u;
+    /* XFREA with bit 15 alone (100006B), as XMP-500-B02 XMPOPNM reads XROUT's answer: the same as
+     * XFREA 6 (nd-lang probe G513G 7, 8, 14 on lane 2) */
+    const int buffer_ok = in == IN_BUFFER && (fn == 6u || fn == 7u)
+                          && ((word & ~(uint32_t)077u) == 0u || (fn == 6u && (word & ~(uint32_t)077u) == MON_XF_OPT_WTF));
     /* XFRCV with XFWTF alone (100015B), as XMP-500-B02 XMPFRCV makes it for XECHO.SNX: with a
-     * message queued answered as with no option (nd-lang probe G513F 6 = 11 on lane 2); the wait
-     * on an empty port through this door is not measured and stops by name below. */
+     * message queued answered as with no option (nd-lang probe G513F 6 = 11 on lane 2). On an empty
+     * port it waits as the ND-100 call does: A5XMSG (MP-P2-N500.NPL 142417-142422) makes the same
+     * MON 2XMSG with the whole function word, the process waits in N5XMWAIT (X5LEAVE, 142464) and
+     * the results are written back at X5RET (142502) when XMSG restarts it - carved, and in step with
+     * G513G 13 (XFRCV 100015B straight after a letter to XROUT: its answer, written back). The wait
+     * is the work part's (mon_request_wait), made by the host's run library. */
     const int rcv_wtf = fn == 13u && (word & ~(uint32_t)077u) == MON_XF_OPT_WTF;
     if (in == IN_ILLEGAL || (in == IN_BUFFER && !buffer_ok) || (word & 0xFFFF0000u) != 0u
-        || ((word & MON_XF_OPT_WTF) != 0u && !rcv_wtf)) {
+        || ((word & MON_XF_OPT_WTF) != 0u && !rcv_wtf && !buffer_ok)) {
         snprintf(text, sizeof text, "function word %011oB (%s): %s", (unsigned)word,
                  fn < 48u ? xf_names[fn] : "beyond XFGSM",
                  in == IN_BUFFER ? "this buffer function, or XFREA/XFWRI with an option bit, is not measured"
@@ -658,14 +665,6 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
         snprintf(text, sizeof text, "%s with %u parameters, fewer than it reads: not measured", xf_names[fn],
                  (unsigned)ctx->arg_count);
         return stop(ctx, text);
-    }
-    if (rcv_wtf) {
-        /* the wait itself through this door is not measured: only a queued message is answered */
-        MonXmsg *k = mon_xmsg_system();
-        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
-        if (k && task != 0u && mon_xmsg_queued(k, task, (uint16_t)a.InA) == 0)
-            return stop(ctx, "XFRCV with XFWTF (100015B) on an empty port from an ND-500 program: the wait through "
-                             "the ND-500 door is not measured (BUGS.md M59)");
     }
     const MonResult r = mon_work_200B_XMSGFunction(ctx, &a);
     if (r != MON_SUCCESS || ctx->halt_requested || ctx->wait_requested) return r;

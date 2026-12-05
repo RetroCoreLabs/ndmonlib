@@ -293,10 +293,6 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
  * transmission to the port then does to the task (the wake-up) is not built (BUGS.md M59). */
 int mon_xmsg_port_wake(const MonXmsg *k, MonXmsgTask task, uint16_t port);
 
-/* How many messages are queued on the task's port (0 = default): >= 0, or an XE error. Asks only;
- * nothing changes. */
-int mon_xmsg_queued(const MonXmsg *k, MonXmsgTask task, uint16_t port);
-
 /* The next 7-bit random part after seed (ZRAND, carved), for tests: *seed is updated; atim2 is
  * read each time the seed is 0. */
 uint16_t mon_xmsg_next_random(uint16_t *seed, MonXmsgAtim2 atim2);

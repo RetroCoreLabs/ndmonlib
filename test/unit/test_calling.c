@@ -624,8 +624,14 @@ static void test_513B(void)
               "ND-500 513B XFRCV 100015B, a message queued: value 1, p3 A, p4 the message, p5 X, p6 T (G513F 6)");
         memcpy(p, keep, sizeof p);
         p[0] = 0100015; p[1] = port1;
-        check(xm500(&ctx, 0513, 6, p) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "ND-500") != NULL,
-              "ND-500 513B XFRCV 100015B on an empty port: stopped by name (the wait through the door is not measured)");
+        check(xm500(&ctx, 0513, 6, p) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "run library") != NULL,
+              "ND-500 513B XFRCV 100015B on an empty port with no run library to make the wait: stopped by name");
+        /* XFREA with bit 15 (100006B), four parameters: as XFREA 6 (nd-lang probe G513G 7) */
+        {
+            uint32_t four[4] = {0100006, 2, 0, 0};
+            check(xm500(&ctx, 0513, 4, four) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1,
+                  "ND-500 513B XFREA 100006B, four parameters: value 1 (G513G 7)");
+        }
         three[0] = 3; three[1] = msge; three[2] = 0157;
         check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFREL of it, three");
         three[0] = 010; three[1] = msge; three[2] = port1;
