@@ -157,8 +157,10 @@ emulation:
       evidence: 'nd-lang probes MONXP and MONXR on lane 2, 2026-12-05 (docs/measurements/xmsg-set-current-2026-12-05.md); XMSG kernel L03 MFSCM 124530B (carved: YCHBA 130162B checks the message and makes it current, error exits -6 -13 -7; with D >= 0 YCHPT 131011B checks the port, -29 -22, and YSCMS 131174B sets the port''s current message); Communication Guide ND-60.134.2 4.3.2.13'
     - claim: 'XFREA and XFREL with bit 15 of T (100006B, 100003B), as the real XMP-100-1-B02 XMPOPNM makes them after its XFRCV, are answered as with no option: XFREA of a received 4-byte message 2 bytes at 0, at -1, at -1 again: T 1, A X as loaded, D 2, AB, CD; XFREL 100003B of the received message: T 1, A as loaded; XFREA 100006B then: T 177765B (XENDM), A D X as loaded; XFREA of a length-0 message: T 1, D 0, nothing written; the same rows with T 6 gave the same. XFREA with X -1 at the end of the message starts again at byte 0 (AB after CD, with and without bit 15)'
       evidence: 'nd-lang probes MONXW and MONXX on lane 2, 2026-12-05, docs/measurements/xmsg-xfrea-bit15-2026-12-05.md'
+    - claim: 'XFREL of -1 (T 100003B or T 3, A 177777B) releases the current message, a received one or one of the program''s own XFGET: T 1, A D X as loaded (D 2 X 104B as the real XMP-100-1-B02 XMPOPNM loads them); again with none current: T 177765B (XENDM), A D X as loaded; the id released is free (XFREL of it XEBFC). XFREA T 6 with no current message: XENDM, A D X as loaded'
+      evidence: 'nd-lang probe MONXY on lane 2, 2026-12-05, docs/measurements/xmsg-xfrea-bit15-2026-12-05.md'
   unverified:
-    - 'XFREA with T 6 (no option) and no current message: not measured (only T 100006B gave XENDM); XFREA with X -1 at the end of a message the program wrote itself: not measured.'
+    - 'XFREA with X -1 at the end of a message the program wrote itself: not measured. XFREA with no current message from an ND-500 program (512B/513B): not measured.'
     - 'What XFCLS does with a secure message queued on the port, or a port current message, being "returned to the sender" (guide 4.3.1.2): XROUT''s answer was released, which taken alone does not show whether it was returned first.'
     - 'XFCLS of a permanent port (XFOPN with XFPRM) by -1, and XFCLS of a port held by another program or of port 0: not measured.'
     - 'What a waiting XFRCV with XFWTF gives when another program''s message wakes it: taken as a receive of that message (guide 4.3.2.10), not measured; lane 2 runs one program per probe.'
@@ -241,3 +243,8 @@ changes:
     old: 'XFREA and XFREL with bit 15 of T stopped by name (function not built); XFREA with X -1 at the end read 0 bytes'
     new: 'XFREA and XFREL with bit 15 answered as with no option; XFREA 100006B with none current XENDM, A D X as loaded; XFREA with X -1 at the end starts again at byte 0'
     why: 'The real PLANC-100 XECHO with the real XMP-100-1-B02 stopped in sintranx at XFREA T 100006B (M59); nd-lang probes MONXW and MONXX measured it on lane 2'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XFREL of -1 stopped by name (not a message id); XFREA T 6 with no current message stopped by name'
+    new: 'XFREL of -1 releases the current message, T 1, A D X as loaded, XENDM with none; XFREA T 6 with none current XENDM, A D X as loaded'
+    why: 'The real PLANC-100 XECHO (XMP-100-1-B02 XMPOPNM) stopped in sintranx at XFREL T 100003B A 177777B; nd-lang probe MONXY measured it on lane 2'

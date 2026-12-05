@@ -35,7 +35,8 @@
  *   read (MONXD F). With X -1 at the end of the message the read starts again at byte 0 (MONXW I,
  *   MONXX I to K). With bit 15 (T 100006B, as XMP-100-1-B02 XMPOPNM calls it): the same answers;
  *   with no current message T 177765B (XENDM), A D X as loaded (MONXW K, MONXX M). XFREL 100003B:
- *   as XFREL 3 (MONXW J).
+ *   as XFREL 3 (MONXW J). XFREL of -1 (T 3 or 100003B): the current message released, T 1, A D X
+ *   as loaded; with none XENDM (MONXY). XFREA T 6 with none current: XENDM (MONXY S).
  *   XFRHD (T 4, A the message id): T 1, A D X bytes 0-5; the displacement becomes 6 (MONXD G, I).
  *   XFRHD with A 177777B (-1): the current message; with none T 177765B (XENDM), A D X as loaded (MONXH).
  *   XFCLS (T 11, A the port, -1 or -2 every port): T 1, A D X as loaded; a closed port T 177752B
@@ -209,10 +210,10 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             if (st == 1) {
                 a->RegT = 1u;
                 a->RegD = (uint16_t)done;
-            } else if (st == MON_XE_NDM && (fn == 7u || (fn == 6u && options == MON_XF_OPT_WTF))) {
+            } else if (st == MON_XE_NDM && (fn == 7u || (fn == 6u && a->UserArea.ctx == NULL))) {
                 /* MONXD K (XFWRI): XENDM, A and D as loaded; MONXW K and MONXX M (XFREA 100006B
-                 * after XFREL of the received message): XENDM, A D X as loaded. XFREA T 6 with none
-                 * current is not measured and stops by name below. */
+                 * after XFREL of the received message) and MONXY S (XFREA 6 after XFREL of -1):
+                 * XENDM, A D X as loaded. */
                 a->RegT = (uint16_t)st;
             } else if ((st == MON_XE_ILM || st == MON_XE_IDP) && fn == 7u && a->UserArea.ctx != NULL) {
                 /* From the ND-500 door: T < 0 is the function value and nothing is written back
@@ -271,6 +272,11 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         } else {          /* XFREL */
             if (a->InA == 0u) {
                 a->RegT = (uint16_t)MON_XE_IBP;   /* MONXB C, D, E */
+            } else if (a->InA == 0177777u) {
+                /* XFREL of -1, the current message (nd-lang probe MONXY on lane 2, with T 100003B and
+                 * T 3): a received message or one of the program's own XFGET is released, T 1, A D X
+                 * as loaded (H, O, R); with none current XENDM, A D X as loaded (I, P). */
+                a->RegT = (uint16_t)mon_xmsg_release(k, task);
             } else {
                 const uint32_t off = (uint32_t)a->InA - XMSG_LANE2_FIRST_MESAD;
                 const int on_grid = a->InA >= XMSG_LANE2_FIRST_MESAD && off % XMSG_MESAD_STEP == 0u;

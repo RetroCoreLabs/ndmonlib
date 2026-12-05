@@ -282,7 +282,9 @@ only, not measured: the parameters of every other function. Stopped by name: the
 docs/measurements/xmsg-xfrea-bit15-2026-12-05.md there): T 100006B and 100003B, as the real XMP-100-1-B02 XMPOPNM
 calls them after its XFRCV, are answered as with no option (MONXX gave the same rows with T 6); XFREA 100006B with
 no current message XENDM, A D X as loaded; XFREA with X -1 at the end of the message starts again at byte 0.
-Still stopped by name: XFREA T 6 with no current message (not measured).
+XFREL of -1 (nd-lang probe MONXY): the current message released, T 1, A D X as loaded; with none XENDM. XFREA T 6
+with none current: XENDM, A D X as loaded (MONXY S). Still stopped by name: XFREA with none current through the
+ND-500 doors (not measured).
 
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 

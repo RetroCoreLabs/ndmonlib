@@ -1348,6 +1348,53 @@ static void test_200B(void)
         nd100_init(&c);
         c.t = 03; c.a = id2;
         check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == id2, "MONXW Q: XFREL 3");
+        /* XFREL of -1, the current message (nd-lang probe MONXY on lane 2): released, T 1, A D X as
+         * loaded; again XENDM, A D X as loaded; the same with T 3, and for an own XFGET message.
+         * XFREA T 6 with none current: XENDM, A D X as loaded (MONXY S). */
+        static const uint16_t rel_t[] = {0100003, 03};
+        for (size_t i = 0; i < 2; i++) {
+            nd100_init(&c);
+            c.t = 02; c.a = 020;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXY C/K: XFGET 20B");
+            nd100_init(&c);
+            c.t = 07; c.a = 063000; c.d = 4; c.x = 0;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXY D/L: XFWRI ABCD");
+            nd100_init(&c);
+            c.t = 014; c.a = ma; c.d = md; c.x = p1;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXY E/M: XFSND to P1");
+            nd100_init(&c);
+            c.t = 015; c.a = p1; c.d = 01777; c.x = 1;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.x == 4, "MONXY F/N: XFRCV P1");
+            const uint16_t rid = c.d;
+            nd100_init(&c);
+            c.t = rel_t[i]; c.a = 0177777; c.d = 2; c.x = 0104;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 0177777
+                      && c.d == 2 && c.x == 0104,
+                  i == 0 ? "MONXY H: XFREL 100003B of -1 after XFRCV: T 1, A D X as loaded"
+                         : "MONXY O: XFREL 3 of -1 after XFRCV: T 1, A D X as loaded");
+            nd100_init(&c);
+            c.t = rel_t[i]; c.a = 0177777; c.d = 2; c.x = 0104;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0177765
+                      && c.a == 0177777 && c.d == 2 && c.x == 0104,
+                  i == 0 ? "MONXY I: XFREL 100003B of -1 again: XENDM, A D X as loaded"
+                         : "MONXY P: XFREL 3 of -1 again: XENDM, A D X as loaded");
+            nd100_init(&c);
+            c.t = 03; c.a = rid;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177763,
+                  "MONXY: the message XFREL -1 released is free (XFREL of its id: XEBFC)");
+        }
+        nd100_init(&c);
+        c.t = 02; c.a = 020;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXY Q: XFGET 20B");
+        nd100_init(&c);
+        c.t = 0100003; c.a = 0177777;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 0177777,
+              "MONXY R: XFREL 100003B of -1 of an own XFGET message: T 1, A as loaded");
+        nd100_init(&c);
+        c.t = 06; c.a = 063100; c.d = 2; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0177765 && c.a == 063100
+                  && c.d == 2 && c.x == 0,
+              "MONXY S: XFREA 6 with none current: XENDM, A D X as loaded");
         nd100_init(&c);
         c.t = 01;
         check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONXW R: XFDCT");
