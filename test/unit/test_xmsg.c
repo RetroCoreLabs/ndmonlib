@@ -506,8 +506,61 @@ static void test_xrout_names(void)
     mon_xmsg_stop(k);
 }
 
+/* The XSCRS letter nd-lang's OCHATSV sends through XMP-500-B02 XMPOPCN (sintranx MON-LOG): serial
+ * S, service 120B, length 20B, parameter -1 *CHAT, parameter 2 16 (seats), parameter 3 1; and an
+ * XSLET to *CHAT with HI. */
+static const uint8_t XSCRS_CHAT[20] = {0123, 0120, 0, 020, 0377, 5, '*', 'C', 'H', 'A', 'T', 0,
+                                       2, 2, 0, 020, 3, 2, 0, 1};
+static const uint8_t XSLET_CHAT[14] = {0173, 0101, 0, 010, 0377, 5, '*', 'C', 'H', 'A', 'T', 0, 'H', 'I'};
+
+/* XSCRS (120B), nd-lang probe MONYB on lane 2 (docs/measurements/xmsg-xscrs-2026-12-05.md there):
+ * answered as XSNAM - the same element, XMROU, 4 bytes, XRSOK (E), XRDDF from another port (L); an
+ * XSLET to the name reaches the holder as sent with the sender's magic, nothing back (S, V). A letter
+ * past the seats given (COSMOS Programmer Guide ND-60.164.3 3.3: XROUT takes one per letter it
+ * forwards; not measured on lane 2) and an XSCRS without parameter 3 stop by name. */
+static void test_xrout_xscrs(void)
+{
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t sp = 0, op = 0, cp = 0, msg = 0;
+    uint32_t n = 0, cmagic = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(letter(k, SERVER, sp, XSCRS_CHAT, 20u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.msg == msg && r.length == 4u);
+    CHECK(mon_xmsg_read(k, SERVER, back, 20u, 0, &n) == 1 && n == 4u && back[0] == 0123u && back[1] == 0u);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(mon_xmsg_open(k, OTHER, &op) == 1);
+    CHECK(letter(k, OTHER, op, XSCRS_CHAT, 20u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, OTHER, 0u, op, &r) == MON_XM_ROU && r.length == 4u);
+    CHECK(mon_xmsg_read(k, OTHER, back, 20u, 0, &n) == 1 && back[1] == 3u);
+    CHECK(mon_xmsg_release(k, OTHER) == 1);
+    CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    CHECK(mon_xmsg_p2m(k, CLIENT, cp, &cmagic) == 1);
+    for (int i = 0; i < 16; i++) {
+        CHECK(letter(k, CLIENT, cp, XSLET_CHAT, 14u, 0u, &msg, &why) == 1);
+        CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == 0);
+        CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.msg == msg && r.length == 14u
+              && r.sender_magic == cmagic);
+        CHECK(mon_xmsg_read(k, SERVER, back, 14u, 0, &n) == 1 && n == 14u && memcmp(back, XSLET_CHAT, 14u) == 0);
+        CHECK(mon_xmsg_release(k, SERVER) == 1);
+    }
+    CHECK(letter(k, CLIENT, cp, XSLET_CHAT, 14u, 0u, &msg, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(why && strstr(why, "seat") != NULL);
+    mon_xmsg_stop(k);
+
+    k = mon_xmsg_start(100u, test_atim2);
+    static const uint8_t no_p3[16] = {0123, 0120, 0, 014, 0377, 5, '*', 'C', 'H', 'A', 'T', 0, 2, 2, 0, 020};
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(letter(k, SERVER, sp, no_p3, 16u, 0u, &msg, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(why && strstr(why, "XSCRS") != NULL);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
+    test_xrout_xscrs();
     test_xrout_names();
     test_hashed_magic();
     test_wait();

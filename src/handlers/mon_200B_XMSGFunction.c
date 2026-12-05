@@ -581,8 +581,12 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
     const uint32_t fn = word & 077u;                     /* A5XMSG masks it with X5MASK, 77B */
     const int in = xm_in_class(fn);
     const int buffer_ok = in == IN_BUFFER && (fn == 6u || fn == 7u) && (word & ~(uint32_t)077u) == 0u;
+    /* XFRCV with XFWTF alone (100015B), as XMP-500-B02 XMPFRCV makes it for XECHO.SNX: with a
+     * message queued answered as with no option (nd-lang probe G513F 6 = 11 on lane 2); the wait
+     * on an empty port through this door is not measured and stops by name below. */
+    const int rcv_wtf = fn == 13u && (word & ~(uint32_t)077u) == MON_XF_OPT_WTF;
     if (in == IN_ILLEGAL || (in == IN_BUFFER && !buffer_ok) || (word & 0xFFFF0000u) != 0u
-        || (word & MON_XF_OPT_WTF) != 0u) {
+        || ((word & MON_XF_OPT_WTF) != 0u && !rcv_wtf)) {
         snprintf(text, sizeof text, "function word %011oB (%s): %s", (unsigned)word,
                  fn < 48u ? xf_names[fn] : "beyond XFGSM",
                  in == IN_BUFFER ? "this buffer function, or XFREA/XFWRI with an option bit, is not measured"
@@ -601,7 +605,10 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
         /* XFGET, XFREL and XFP2M with three parameters (no p4, so no X): probe G513B on lane 2
          * answered them as with six (sintranx src/docs/measurements-xmsg-513b-three-2026-12-05.md);
          * their work parts above do not read X. Every other function without p4 stops below. */
-        if (ctx->arg_count == 3u && (fn == 2u || fn == 3u || fn == 23u)) break;
+        /* XFSCM with three parameters (the function, the message, the port), as XMP-500-B02 XMPFSCM
+         * makes it: nd-lang probe G513E on lane 2 answered it as with six (value 1, nothing written,
+         * the message current; XEBFC, XEIBP as with six); its work part does not read X. */
+        if (ctx->arg_count == 3u && (fn == 2u || fn == 3u || fn == 8u || fn == 23u)) break;
         a.InX = xm_param(ctx, 3, &missing) & 0xFFFFu;
         break;
     case IN_AD_X: {
@@ -651,6 +658,14 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
         snprintf(text, sizeof text, "%s with %u parameters, fewer than it reads: not measured", xf_names[fn],
                  (unsigned)ctx->arg_count);
         return stop(ctx, text);
+    }
+    if (rcv_wtf) {
+        /* the wait itself through this door is not measured: only a queued message is answered */
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (k && task != 0u && mon_xmsg_queued(k, task, (uint16_t)a.InA) == 0)
+            return stop(ctx, "XFRCV with XFWTF (100015B) on an empty port from an ND-500 program: the wait through "
+                             "the ND-500 door is not measured (BUGS.md M59)");
     }
     const MonResult r = mon_work_200B_XMSGFunction(ctx, &a);
     if (r != MON_SUCCESS || ctx->halt_requested || ctx->wait_requested) return r;

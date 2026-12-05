@@ -601,6 +601,40 @@ static void test_513B(void)
         three[0] = 027; three[1] = port1; three[2] = 0157;
         check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1 && (p500(2) >> 16) == 100u,
               "ND-500 513B XFP2M with three parameters: value 1, p3 the magic number (G513B 5)");
+        const uint32_t magic1 = p500(2);
+        /* XFSCM with three parameters (the function, the message, the port), as XMP-500-B02 XMPFSCM
+         * makes it: nd-lang probe G513E on lane 2 answered it as with six - value 1, nothing written,
+         * the message current (3, 4); a released message -13 XEBFC (7); message 0 -6 XEIBP (11). */
+        three[0] = 2; three[1] = 0310; three[2] = 0157;
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFGET 310B, three (G513E 2)");
+        const uint32_t msge = p500(2);
+        three[0] = 010; three[1] = msge; three[2] = port1;
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1
+                  && p500(1) == msge && p500(2) == port1,
+              "ND-500 513B XFSCM with three parameters: value 1, nothing written (G513E 3)");
+        /* XFRCV with XFWTF (function word 100015B), six parameters, a message queued: as with no
+         * option (nd-lang probe G513F 6 = 11): value the type, p3 A, p4 the message, p5 X, p6 T. */
+        memcpy(p, keep, sizeof p);
+        p[0] = 014; p[1] = magic1; p[2] = port1;
+        check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFSND to the own port (G513F 5)");
+        memcpy(p, keep, sizeof p);
+        p[0] = 0100015; p[1] = port1;
+        check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1
+                  && p500(2) == mon_xmsg_hashed_magic(magic1) && p500(3) == msge && p500(4) == 0u && p500(5) == 1u,
+              "ND-500 513B XFRCV 100015B, a message queued: value 1, p3 A, p4 the message, p5 X, p6 T (G513F 6)");
+        memcpy(p, keep, sizeof p);
+        p[0] = 0100015; p[1] = port1;
+        check(xm500(&ctx, 0513, 6, p) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "ND-500") != NULL,
+              "ND-500 513B XFRCV 100015B on an empty port: stopped by name (the wait through the door is not measured)");
+        three[0] = 3; three[1] = msge; three[2] = 0157;
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFREL of it, three");
+        three[0] = 010; three[1] = msge; three[2] = port1;
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 0xFFFFFFF3u
+                  && p500(1) == msge && p500(2) == port1,
+              "ND-500 513B XFSCM of a released message, three: value -13 (XEBFC), nothing written (G513E 7)");
+        three[0] = 010; three[1] = 0; three[2] = port1;
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 0xFFFFFFFAu,
+              "ND-500 513B XFSCM of message 0, three: value -6 (XEIBP) (G513E 11)");
         const uint32_t two2[2] = {2, 020};
         check(xm500(&ctx, 0513, 2, two2) == MON_ERROR && ctx.halt_requested,
               "ND-500 513B XFGET with two parameters: stopped by name (G513B 6 wrote a parameter not passed)");

@@ -249,6 +249,8 @@ typedef struct MonXroutName {
     uint16_t port_index;    /* the holder: a port index of the kernel, and its random part */
     uint16_t random;
     uint8_t  name[MON_XROUT_NAME_MAX];
+    uint8_t  connection;    /* given by XSCRS (a connection port), not XSNAM */
+    uint16_t seats;         /* XSCRS: the seats left (parameter 2, one taken per letter forwarded) */
 } MonXroutName;
 MonXroutName *mon_xmsg_xrout_names(MonXmsg *k);   /* MON_XROUT_NAMES entries */
 /* from: the port XROUT's current letter was sent from (index and random part); 1 when that port
@@ -290,6 +292,10 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
 /* The wake-up bit of the task's port (0 = default): 1 set, 0 clear, or an XE error. What a
  * transmission to the port then does to the task (the wake-up) is not built (BUGS.md M59). */
 int mon_xmsg_port_wake(const MonXmsg *k, MonXmsgTask task, uint16_t port);
+
+/* How many messages are queued on the task's port (0 = default): >= 0, or an XE error. Asks only;
+ * nothing changes. */
+int mon_xmsg_queued(const MonXmsg *k, MonXmsgTask task, uint16_t port);
 
 /* The next 7-bit random part after seed (ZRAND, carved), for tests: *seed is updated; atim2 is
  * read each time the seed is 0. */

@@ -42,6 +42,7 @@
 /* Services and statuses, ND's XMSG-VALUES-L.SYMB (NDInsight SINTRAN/XMSG/), octal there. */
 #define XS_LET 0101u   /* XSLET: send a letter to a named port */
 #define XS_NAM 0102u   /* XSNAM: give name to this port */
+#define XS_CRS 0120u   /* XSCRS: create service (name, init no of SP's); XMSG-PL-VALUES-L.INCL line 188, 80 */
 #define XR_SOK 0u      /* XRSOK: OK */
 #define XR_UNN 2u      /* XRUNN: unknown name (of server or system) */
 #define XR_DDF 3u      /* XRDDF: another port already has this name */
@@ -71,6 +72,30 @@ static int letter_name(const uint8_t *b, uint32_t n, char *name, uint32_t room, 
         }
         at += 2u + len;
         at += at & 1u;   /* every block starts on an even byte */
+    }
+    return 0;
+}
+
+/* Find parameter number (> 0) as a 2-byte integer; 1 and *value, or 0 when the letter does not
+ * hold it in that form. */
+static int letter_int(const uint8_t *b, uint32_t n, int number, uint16_t *value)
+{
+    uint32_t at = 4u;
+    while (at + 2u <= n) {
+        const int8_t num = (int8_t)b[at];
+        const uint32_t len = b[at + 1u];
+        if (num == 0) {
+            at++;
+            continue;
+        }
+        if (at + 2u + len > n) return 0;
+        if (num == number) {
+            if (len != 2u) return 0;
+            *value = (uint16_t)((b[at + 2u] << 8) | b[at + 3u]);
+            return 1;
+        }
+        at += 2u + len;
+        at += at & 1u;
     }
     return 0;
 }
@@ -105,19 +130,21 @@ static int answer(MonXmsg *k, const uint8_t *b, uint8_t status, int cut)
 }
 
 /* XSNAM: give the name to the port the letter came from. */
-static int serve_name(MonXmsg *k, const uint8_t *b, const char *name, uint32_t len, const char **why)
+static int serve_name(MonXmsg *k, const uint8_t *b, const char *name, uint32_t len, int connection,
+                      uint16_t seats, const char **why)
 {
     static char text[160];
+    const char *svc = connection ? "XSCRS" : "XSNAM";
     uint16_t from = 0, random = 0;
     const int open = mon_xmsg_route_from(k, &from, &random);
     if (open != 1) {
-        snprintf(text, sizeof text, "XROUT: XSNAM %s from a port that is closed: not measured", name);
+        snprintf(text, sizeof text, "XROUT: %s %s from a port that is closed: not measured", svc, name);
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }
     MonXroutName *held = find_name(k, name, len);
     if (held && held->port_index == from) {
-        snprintf(text, sizeof text, "XROUT: XSNAM %s again from the port that has it: not measured", name);
+        snprintf(text, sizeof text, "XROUT: %s %s again from the port that has it: not measured", svc, name);
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }
@@ -126,14 +153,14 @@ static int serve_name(MonXmsg *k, const uint8_t *b, const char *name, uint32_t l
     MonXroutName *room = NULL;
     for (uint32_t e = 0; e < MON_XROUT_NAMES; e++) {
         if (t[e].used && t[e].port_index == from) {
-            snprintf(text, sizeof text, "XROUT: XSNAM %s for a port that has a name already: not measured", name);
+            snprintf(text, sizeof text, "XROUT: %s %s for a port that has a name already: not measured", svc, name);
             *why = text;
             return MON_XMSG_NOT_BUILT;
         }
         if (!t[e].used && !room) room = &t[e];
     }
     if (!room) {
-        snprintf(text, sizeof text, "XROUT: XSNAM %s with the name table full: XRNSP is not measured", name);
+        snprintf(text, sizeof text, "XROUT: %s %s with the name table full: XRNSP is not measured", svc, name);
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }
@@ -141,8 +168,10 @@ static int serve_name(MonXmsg *k, const uint8_t *b, const char *name, uint32_t l
     room->len = (uint8_t)len;
     room->port_index = from;
     room->random = random;
+    room->connection = (uint8_t)connection;
+    room->seats = seats;
     memcpy(room->name, name, len);
-    return answer(k, b, (uint8_t)XR_SOK, 1);   /* MONXT E G */
+    return answer(k, b, (uint8_t)XR_SOK, 1);   /* MONXT E G; XSCRS MONYB E */
 }
 
 /* One letter, XROUT's current message. 1 answered, or MON_XMSG_NOT_BUILT and *why. */
@@ -164,7 +193,7 @@ static int serve_one(MonXmsg *k, const char **why)
                "delivered to it; lane 2 then answered out of order (BUGS.md M70)";
         return MON_XMSG_NOT_BUILT;
     }
-    if (b[1] != XS_LET && b[1] != XS_NAM) {
+    if (b[1] != XS_LET && b[1] != XS_NAM && b[1] != XS_CRS) {
         snprintf(text, sizeof text, "XROUT: service %03oB is not built", (unsigned)b[1]);
         *why = text;
         return MON_XMSG_NOT_BUILT;
@@ -181,15 +210,38 @@ static int serve_one(MonXmsg *k, const char **why)
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }
-    if (b[1] == XS_NAM) return serve_name(k, b, name, len, why);
-    const MonXroutName *held = find_name(k, name, len);
-    if (held) {   /* MONXT T: on the holder's port as sent, nothing back to the sender */
+    if (b[1] == XS_NAM) return serve_name(k, b, name, len, 0, 0u, why);
+    if (b[1] == XS_CRS) {
+        /* XSCRS, the letter of XMP-500-B02 XMPOPCN (nd-lang OCHATSV: -1 *CHAT, 2: 16, 3: 1):
+         * answered as XSNAM, XRSOK or XRDDF (nd-lang probe MONYB E, L on lane 2). Only that form
+         * was measured: without parameter 2 or 3, or parameter 3 other than 1, it stops by name. */
+        uint16_t seats = 0, p3 = 0;
+        if (!letter_int(b, n, 2, &seats) || !letter_int(b, n, 3, &p3) || p3 != 1u) {
+            snprintf(text, sizeof text, "XROUT: XSCRS %s without parameter 2 and parameter 3 = 1: not measured", name);
+            *why = text;
+            return MON_XMSG_NOT_BUILT;
+        }
+        return serve_name(k, b, name, len, 1, seats, why);
+    }
+    MonXroutName *held = find_name(k, name, len);
+    if (held && held->connection) {
+        /* a letter to a connection port takes a seat (COSMOS Programmer Guide ND-60.164.3 section
+         * 3.3: XROUT counts one off for each letter it forwards there; the count itself is not
+         * measured on lane 2); with none left the answer is not measured */
+        if (held->seats == 0u) {
+            snprintf(text, sizeof text, "XROUT: XSLET to the connection port %s with no seat left: not measured", name);
+            *why = text;
+            return MON_XMSG_NOT_BUILT;
+        }
+    }
+    if (held) {   /* MONXT T: on the holder's port as sent, nothing back to the sender (XSCRS: MONYB S) */
         const int st = mon_xmsg_route_deliver(k, held->port_index, held->random);
         if (st == 0) {
             snprintf(text, sizeof text, "XROUT: XSLET to %s, whose holder's port is gone: not measured", name);
             *why = text;
             return MON_XMSG_NOT_BUILT;
         }
+        if (st == 1 && held->connection) held->seats--;
         return st;
     }
     /* A name nobody holds, as *UEXPM was on lane 2. A letter sent without XFSEC (XFROU alone,
