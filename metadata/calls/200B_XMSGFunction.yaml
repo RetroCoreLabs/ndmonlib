@@ -88,15 +88,17 @@ calling:
       ndmonlib: src/handlers/mon_200B_XMSGFunction.c
 emulation:
   status: in_progress
-  last_updated: '2026-12-04'
+  last_updated: '2026-12-05'
   note: >-
     ndmonlib answers XFDUM on the ND-100 as lane 2 does, once the host has started XMSG
     (mon_xmsg_system_start; sintranx does at its start, as the lane-2 pack starts XMSG at boot).
     Before that the call stops by name: what SINTRAN III answers with XMSG not started is not
     measured. XFSND with XFSEC + XFROU + XFRRO and A 0 sends a letter to XROUT, which ndmonlib runs
     as a task of its own (src/support/mon_xrout.c): XSLET to a name nobody holds comes back as
-    lane 2 answers it. XFRCV stops by name: its A needs the random part of a magic number (BUGS.md
-    M58). Functions not measured, and other option forms, stop by name. The ND-500
+    lane 2 answers it. XFRCV with no option or with XFWAK is answered as lane 2 answers it; the
+    random part of the magic numbers comes from ZRAND seeded from SINTRAN's clock cell ATIM2
+    (004137B, BUGS.md M58). XFRCV with XFWTF (wait) stops by name: the wait is not built.
+    Functions not measured, and other option forms, stop by name. The ND-500
     doors are 512B and 513B; an ND-500 200B stops by name.
   verified:
     - claim: 'XFDUM returns T 1, A 010214B (password), D 006707B (configuration mask), X 1 (XMSG starts since the warm start), whatever A, D, X held'
@@ -105,7 +107,16 @@ emulation:
       evidence: 'nd-lang probe MONXE (two runs) on lane 2, 2026-12-04; lane 2 holds the names *XM-FIDO, *BOPCOM-CONTROL, *BOPCOM-DATA (ports 3, 4, 5; XMSG-COMMAND LIST-NAMES), no *UEXPM'
     - claim: 'XFRCV of that answer: A is the sending port as a hashed magic number, 020000B | port << 7 | the port''s random part (021671B and 021630B for port 7 in two boots; 021666B in MONXA K)'
       evidence: 'nd-lang probes MONXE and MONXA on lane 2, 2026-12-04'
+    - claim: 'XFRCV with XFWAK (T 040015B, D 1777B, X 1, NOTIS-DS-NO-D04''s sixth XMSG call) with XROUT''s answer waiting: received as with no option, T 2 (XMROU), A 021666B, D 161610B, X 132B; a no-option XFRCV after it: T 0, A 0, D and X as loaded'
+      evidence: 'nd-lang probe MONXE cases F and G on lane 2, 2026-12-05, docs/measurements/xmsg-receive-wake-2026-12-05.md'
+    - claim: 'XFRCV on an empty port, with no option or with XFWAK: T 0, A 0, D and X as loaded, back at P+1 (the program does not wait)'
+      evidence: 'nd-lang probes MONXF cases B, C, J, K, L and MONXG on lane 2, 2026-12-05'
+    - claim: 'The random part of a magic number: ZRAND (XMSG kernel L03 131152B) loads its seed, whenever it is 0, from SINTRAN resident cell 004137B, which is ATIM2, the low word of ATIME (004136B), the 20 ms basic time units counted since the system start. Two ports opened one after the other got 071B then 146B on one boot and 066B then 107B on two others: consecutive ZRAND outputs, (53r + 25) mod 128'
+      evidence: 'L07 SYMBOL-1-LIST (tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/011-S3ERRL/011-S3ERRL.symbols.txt: 4136B ATIME/ATIM1, 4137B ATIM2); XMSG kernel L03 symbols (SINTRAN/XMSG/DOC/COSMOS-RE/xmsg-kernel-l03-symbols-decoded.txt: 004137 ATIM2); NPL MP-P2-2.NPL 070777 ENT13 "ATIME; D+1; A:=A+C; AD=:ATIME"; ND-820023-1 (time counts zero at start-up); nd-lang probes MONXF, MONXG (XFP2M cases E, F)'
   unverified:
+    - 'Why a message sent with XFSND from a second port of the same program (X = P2) to the magic number of P1 was not seen by XFRCV on P1 (T 0), with or without a wake-up armed before (MONXF, MONXG case L), while a send from port 7 to its own magic arrived (MONXA J, K).'
+    - 'What a transmission to a port with the wake-up bit set does to a program that is not waiting.'
+    - 'The XMSG M00 kernel of lane 2 is taken to have the L03 ZRAND (the M06 symbol list has the same names); the M kernel binary was not read.'
     - 'What the 020000B in the hashed magic number stands for (seen only with system number 100).'
     - 'Why XFP2M of the sending port gave XEIPN (177752B) right after the XFSND to XROUT (MONXE run 2, case E).'
     - 'Whether 010214B and 006707B are the same on another XMSG generation: they are lane 2''s (XMSG M00 on SINTRAN III VSX/500 L).'
@@ -126,3 +137,8 @@ changes:
     old: 'XFSND and XFRCV stopped by name'
     new: 'XFSND to XROUT (T 023014B, A 0) as measured; XROUT answers XSLET to an unknown name with XRUNN; XFRCV stops by name on the hashed magic number (M58)'
     why: 'NOTIS-DS-NO-D04 sends XSLET to *UEXPM at its fifth XMSG call (sintranx MON-LOG call 25); nd-lang probe MONXE measured the send and XROUT''s answer on lane 2'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XFRCV stops by name on the hashed magic number (M58)'
+    new: 'XFRCV with no option and with XFWAK as measured; the random part seeded from ATIM2 (M58 settled); XFRCV with XFWTF stops by name'
+    why: 'NOTIS-DS-NO-D04 calls XFRCV with XFWAK at its sixth XMSG call (sintranx MON-LOG call 26); nd-lang probes MONXE, MONXF, MONXG measured it on lane 2; the seed cell 004137B is ATIM2 in ND''s own symbol lists'

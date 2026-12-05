@@ -5,6 +5,7 @@
  */
 #include "mon_xmsg.h"
 #include "mon_session.h"
+#include "mon_clock.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -31,6 +32,7 @@ typedef struct XmsgPort {
     MonXmsgTask owner;
     uint16_t random;        /* RNMAG, 1..126 */
     uint16_t head, tail;    /* message queue */
+    int      wake;          /* the 'wake up' bit, set by XFRCV with XFWAK on an empty port */
     uint32_t opened_order;  /* to find the task's default port (the last opened) */
 } XmsgPort;
 
@@ -45,7 +47,7 @@ typedef struct XmsgTask {
 struct MonXmsg {
     uint16_t system;        /* XSYID */
     uint16_t seed;          /* ZRAND's seed, 0 until first used */
-    uint16_t seed_cell;     /* the value of SINTRAN cell 004137B (BUGS.md M58) */
+    MonXmsgAtim2 atim2;     /* reads SINTRAN cell 004137B, ATIM2 (BUGS.md M58) */
     uint32_t open_count;
     /* The free ports, a stack: XFOPN takes the top, XFCLS puts the port back on top. Lane 2 gave
      * 7, 10B, 11B on a fresh boot, then after closing 10B it gave 10B again, and after closing 7
@@ -58,13 +60,16 @@ struct MonXmsg {
     uint16_t route_head, route_tail;  /* letters queued for XROUT (its routing port, XRPRT) */
 };
 
-/* ZRAND (kernel L03 131152B, carved): a zero seed is first loaded from the SINTRAN cell; then
+/* ZRAND (kernel L03 131152B, carved): a zero seed is first loaded from SINTRAN's ATIM2; then
  * seed := seed * 012465B + 033031B (16 bits) and the low 7 bits are taken; 0 and 127 are drawn
  * again. */
-uint16_t mon_xmsg_next_random(uint16_t *seed, uint16_t seed_cell)
+uint16_t mon_xmsg_next_random(uint16_t *seed, MonXmsgAtim2 atim2)
 {
     for (;;) {
-        if (*seed == 0u) *seed = seed_cell;
+        /* 131152B LDA seed; JAF: only a zero seed is loaded, LDA I *13 = mem[004137B] (ATIM2),
+         * read at this moment. A seed that steps to 0 gives the random part 0, which is drawn
+         * again, so the clock is read again then too. */
+        if (*seed == 0u) *seed = atim2();
         *seed = (uint16_t)((uint32_t)*seed * 012465u + 033031u);
         const uint16_t r = (uint16_t)(*seed & 0x7Fu);
         if (r != 0u && r != 0x7Fu) return r;
@@ -75,7 +80,7 @@ void mon_xmsg_system_start(void)
 {
     MonSystem *sys = mon_system();
     mon_xmsg_stop(sys->xmsg);   /* a START-XMSG makes the tables again */
-    sys->xmsg = mon_xmsg_start(0u, 0u);
+    sys->xmsg = mon_xmsg_start(0u, mon_xmsg_system_atim2);
     if (sys->xmsg) sys->xmsg_starts = (uint16_t)(sys->xmsg_starts + 1u);
 }
 
@@ -108,12 +113,18 @@ uint16_t mon_xmsg_system_starts(void)
     return mon_system()->xmsg_starts;
 }
 
-MonXmsg *mon_xmsg_start(uint16_t system_number, uint16_t seed_cell)
+uint16_t mon_xmsg_system_atim2(void)
 {
+    return (uint16_t)(mon_clock_system_basic_units() & 0xFFFFu);
+}
+
+MonXmsg *mon_xmsg_start(uint16_t system_number, MonXmsgAtim2 atim2)
+{
+    if (!atim2) return NULL;
     MonXmsg *k = calloc(1u, sizeof *k);
     if (!k) return NULL;
     k->system = system_number;
-    k->seed_cell = seed_cell;
+    k->atim2 = atim2;
     for (uint32_t i = 0; i < MON_XMSG_PORTS; i++) k->ports[i].head = k->ports[i].tail = NO_INDEX;
     /* The lowest port on top at the start (MONXC: 7, 10B, 11B in turn, the ports below 7 held by
      * lane 2's own XMSG programs). */
@@ -183,7 +194,8 @@ int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port)
     XmsgPort *p = &k->ports[i];
     p->open = 1;
     p->owner = task;
-    p->random = mon_xmsg_next_random(&k->seed, k->seed_cell);
+    p->random = mon_xmsg_next_random(&k->seed, k->atim2);
+    p->wake = 0;
     p->head = p->tail = NO_INDEX;
     p->opened_order = ++k->open_count;
     *port = (uint16_t)(i + 1u);
@@ -435,7 +447,11 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     const uint16_t i = port_of(k, task, port);
     if (i == NO_INDEX) return MON_XE_IPN;
     XmsgPort *p = &k->ports[i];
-    if (p->head == NO_INDEX) return (options & MON_XF_OPT_WTF) ? MON_XMSG_WAIT : 0;
+    if (p->head == NO_INDEX) {
+        if (options & MON_XF_OPT_WAK) p->wake = 1;
+        return (options & MON_XF_OPT_WTF) ? MON_XMSG_WAIT : 0;
+    }
+    p->wake = 0;
     XmsgTask *t = task_of(k, task, 0);
     if (!t) return MON_XE_IPN;
     if (t->current != NO_INDEX) return MON_XMSG_NOT_BUILT;   /* a current message already: not known */
@@ -456,6 +472,14 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     out->msg = (uint16_t)(m + 1u);
     out->length = x->length;
     return x->type;
+}
+
+int mon_xmsg_port_wake(const MonXmsg *k, MonXmsgTask task, uint16_t port)
+{
+    if (!k) return MON_XE_NRU;
+    const uint16_t i = port_of(k, task, port);
+    if (i == NO_INDEX) return MON_XE_IPN;
+    return k->ports[i].wake ? 1 : 0;
 }
 
 /* ---- letters to XROUT (docs/plan-xmsg.md section 5) ---- */

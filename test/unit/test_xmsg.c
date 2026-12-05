@@ -19,27 +19,74 @@ static int checks;
 
 enum { CLIENT = 11, SERVER = 22, OTHER = 33 };
 
+/* A stand-in for SINTRAN's ATIM2 (cell 004137B, the low word of the 20 ms clock ATIME): the
+ * test sets the clock and counts the reads. */
+static uint16_t clock_atim2;
+static int clock_reads;
+static uint16_t test_atim2(void)
+{
+    clock_reads++;
+    return clock_atim2;
+}
+
+static uint16_t zrand_step(uint16_t s)
+{
+    return (uint16_t)((uint32_t)s * 012465u + 033031u);
+}
+
 /* ZRAND as carved: seed * 012465B + 033031B (16 bits), low 7 bits, 0 and 127 drawn again; a
- * zero seed is first loaded from the SINTRAN cell. */
+ * zero seed is loaded from ATIM2 at that moment (BUGS.md M58). */
 static void test_random(void)
 {
     uint16_t seed = 0;
-    uint16_t want_seed = (uint16_t)(5u * 012465u + 033031u);
-    uint16_t r = mon_xmsg_next_random(&seed, 5u);
-    CHECK(seed == want_seed);
-    CHECK(r == (uint16_t)(want_seed & 0x7Fu));
+    clock_atim2 = 5u;
+    clock_reads = 0;
+    uint16_t r = mon_xmsg_next_random(&seed, test_atim2);
+    CHECK(seed == zrand_step(5u));
+    CHECK(r == (uint16_t)(zrand_step(5u) & 0x7Fu));
+    CHECK(clock_reads == 1);
+    (void)mon_xmsg_next_random(&seed, test_atim2);
+    CHECK(clock_reads == 1);                 /* a seed not 0 is not loaded again */
+
+    /* The seed that steps to 0: its random part 0 is drawn again, from the clock read then. */
+    uint16_t before_zero = 0;
+    for (uint32_t s = 0; s < 0x10000u; s++)
+        if (zrand_step((uint16_t)s) == 0u) before_zero = (uint16_t)s;
+    seed = before_zero;
+    clock_atim2 = 1234u;
+    clock_reads = 0;
+    r = mon_xmsg_next_random(&seed, test_atim2);
+    CHECK(clock_reads == 1);
+    CHECK(seed == zrand_step(1234u));
+    CHECK(r == (uint16_t)(zrand_step(1234u) & 0x7Fu));
 
     /* Every value 1..126, never 0 or 127, over a full period of the low 7 bits. */
     int seen[128] = { 0 };
     seed = 1;
-    for (int i = 0; i < 128; i++) seen[mon_xmsg_next_random(&seed, 1u)]++;
+    for (int i = 0; i < 128; i++) seen[mon_xmsg_next_random(&seed, test_atim2)]++;
     CHECK(seen[0] == 0);
     CHECK(seen[127] == 0);
+
+    /* Lane 2 (nd-lang probes MONXF, MONXG, docs/measurements/xmsg-receive-wake-2026-12-05.md):
+     * two ports opened one after the other got the random parts 071B then 146B on one boot, 066B
+     * then 107B on two others; for every seed whose draw gives the first, the next draw gives
+     * the second. */
+    int pairs_ok = 1, pairs_seen = 0;
+    for (uint32_t s = 1; s < 0x10000u; s++) {
+        uint16_t sd = (uint16_t)s;
+        uint16_t a = mon_xmsg_next_random(&sd, test_atim2);
+        if (a != 071u && a != 066u) continue;
+        uint16_t b = mon_xmsg_next_random(&sd, test_atim2);
+        pairs_seen++;
+        if ((a == 071u && b != 0146u) || (a == 066u && b != 0107u)) pairs_ok = 0;
+    }
+    CHECK(pairs_seen > 0);
+    CHECK(pairs_ok);
 }
 
 static void test_magic(void)
 {
-    MonXmsg *k = mon_xmsg_start(102u, 7u);
+    MonXmsg *k = mon_xmsg_start(102u, test_atim2);
     CHECK(k != NULL);
     uint16_t p1 = 0, p2 = 0;
     CHECK(mon_xmsg_open(k, CLIENT, &p1) == 1);
@@ -67,7 +114,7 @@ static void test_magic(void)
 
 static void test_exchange(void)
 {
-    MonXmsg *k = mon_xmsg_start(102u, 3u);
+    MonXmsg *k = mon_xmsg_start(102u, test_atim2);
     uint16_t cport = 0, sport = 0, msg = 0;
     CHECK(mon_xmsg_open(k, SERVER, &sport) == 1);
     CHECK(mon_xmsg_open(k, CLIENT, &cport) == 1);
@@ -117,7 +164,7 @@ static void test_exchange(void)
 
 static void test_queue_order_and_errors(void)
 {
-    MonXmsg *k = mon_xmsg_start(102u, 9u);
+    MonXmsg *k = mon_xmsg_start(102u, test_atim2);
     uint16_t sport = 0, cport = 0, msg = 0;
     uint32_t smagic = 0, n = 0;
     CHECK(mon_xmsg_open(k, SERVER, &sport) == 1);
@@ -178,7 +225,7 @@ static void test_queue_order_and_errors(void)
  * 11B; close 10B, open: 10B; close 7, close 10B, open: 10B). */
 static void test_port_order(void)
 {
-    MonXmsg *k = mon_xmsg_start(100u, 5u);
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
     uint16_t a = 0, b = 0, c = 0, d = 0, e = 0;
     CHECK(mon_xmsg_open(k, CLIENT, &a) == 1 && a == 1u);
     CHECK(mon_xmsg_open(k, CLIENT, &b) == 1 && b == 2u);
@@ -213,7 +260,7 @@ static void letter_bytes(uint8_t *b)
  * the same buffer, byte 1 = 2 (XRUNN), every other byte as sent (nd-lang probe MONXE on lane 2). */
 static void test_xrout_letter(void)
 {
-    MonXmsg *k = mon_xmsg_start(100u, 5u);
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
     uint8_t sent[90], back[90];
     uint16_t port = 0, msg = 0;
     uint32_t n = 0;
@@ -245,7 +292,7 @@ static void test_xrout_letter(void)
     mon_xmsg_stop(k);
 
     /* The sender's port closed before XROUT answers: the secure return is not built. */
-    k = mon_xmsg_start(100u, 5u);
+    k = mon_xmsg_start(100u, test_atim2);
     sent[1] = 0101u;
     CHECK(mon_xmsg_open(k, CLIENT, &port) == 1);
     CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);

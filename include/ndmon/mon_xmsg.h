@@ -40,6 +40,7 @@ enum {
 #define MON_XF_OPT_ROU  (1u << 10)  /* XFROU on XFSND: addressed to XROUT */
 #define MON_XF_OPT_RES  (1u << 12)  /* XFRES on XFWRI: length to 0 before writing */
 #define MON_XF_OPT_HIP  (1u << 13)  /* XFHIP on XFSND: high priority, head of the queue */
+#define MON_XF_OPT_WAK  (1u << 14)  /* XFWAK on XFRCV: wake-up bit on the port when nothing is queued */
 #define MON_XF_OPT_WTF  (1u << 15)  /* XFWTF: wait if the operation is not finished */
 
 /* Message types (XM*), returned by receive. */
@@ -74,10 +75,20 @@ typedef struct MonXmsg MonXmsg;
  * the host chooses, the same for every call of one program. */
 typedef uint32_t MonXmsgTask;
 
-/* XMSG started on one system (START-XMSG). seed_cell is the value the kernel reads from SINTRAN
- * resident cell 004137B the first time it needs a random part (ZRAND); its lane 2 value is not
- * measured (BUGS.md M58), so the host must give it. NULL when out of memory. */
-MonXmsg *mon_xmsg_start(uint16_t system_number, uint16_t seed_cell);
+/* SINTRAN III's ATIM2: resident cell 004137B, the low word of the double word ATIME (004136B),
+ * the basic time units (20 ms) counted on the clock level since the system start (L07
+ * SYMBOL-1-LIST: ATIME = ATIM1 = 4136B, ATIM2 = 4137B; NPL MP-P2-2 ENT13 "ATIME; D+1; A:=A+C;
+ * AD=:ATIME"; ND-820023-1 section on time counts: initialised to zero at start-up). ZRAND loads
+ * its seed from this cell whenever the seed is 0 (BUGS.md M58), so the kernel reads it at that
+ * moment, never once at the start. */
+typedef uint16_t (*MonXmsgAtim2)(void);
+
+/* ATIM2 of the emulated system: the low 16 bits of mon_clock_system_basic_units (11B). */
+uint16_t mon_xmsg_system_atim2(void);
+
+/* XMSG started on one system (START-XMSG). atim2 reads SINTRAN's ATIM2 (above); NULL when out of
+ * memory or atim2 is NULL. */
+MonXmsg *mon_xmsg_start(uint16_t system_number, MonXmsgAtim2 atim2);
 /* STOP-XMSG: every port, message and task goes. NULL is allowed. */
 void mon_xmsg_stop(MonXmsg *k);
 
@@ -89,8 +100,8 @@ void mon_xmsg_system_stop(void);
 /* The starts since the system start; 0 when XMSG is not running. */
 uint16_t mon_xmsg_system_starts(void);
 /* The tables of the running XMSG (MonSystem.xmsg), NULL when not started. They are made with
- * system number 0 (no local system defined) and seed cell 0 (not measured, M58): the door opens
- * no function that makes a magic number or draws a random part until both are known. */
+ * system number 0 (no local system defined) and the system's ATIM2 (mon_xmsg_system_atim2): the
+ * door opens no function that gives a program a magic number until the system number is known. */
 struct MonXmsg *mon_xmsg_system(void);
 /* A program of session s has gone back to the command processor or ended: XMSG disconnects its
  * task, as SINTRAN III does (guide appendix A 3.1.5, "On returning to the SINTRAN command
@@ -176,14 +187,22 @@ typedef struct MonXmsgReceived {
     uint32_t length;        /* bytes in it */
 } MonXmsgReceived;
 
-/* XFRCV on the task's port (0 = default); options MON_XF_OPT_WTF. The message's type (> 0), 0 when
- * nothing is queued and no wait was asked, MON_XMSG_WAIT when the caller must wait, or an XE
- * error. */
+/* XFRCV on the task's port (0 = default); options MON_XF_OPT_WTF, MON_XF_OPT_WAK. The message's
+ * type (> 0), 0 when nothing is queued and no wait was asked, MON_XMSG_WAIT when the caller must
+ * wait, or an XE error. A queued message is received with or without XFWAK (guide appendix A,
+ * XMPFRCV: "Unless a message is already waiting on localPort, a 'wake up' bit will be set";
+ * nd-lang probe MONXE F on lane 2) and clears the port's wake-up bit; with nothing queued XFWAK
+ * sets it (MONXF C, J, K: T 0). */
 int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t port,
                      MonXmsgReceived *out);
 
-/* The next 7-bit random part after seed (ZRAND, carved), for tests: *seed is updated. */
-uint16_t mon_xmsg_next_random(uint16_t *seed, uint16_t seed_cell);
+/* The wake-up bit of the task's port (0 = default): 1 set, 0 clear, or an XE error. What a
+ * transmission to the port then does to the task (the wake-up) is not built (BUGS.md M59). */
+int mon_xmsg_port_wake(const MonXmsg *k, MonXmsgTask task, uint16_t port);
+
+/* The next 7-bit random part after seed (ZRAND, carved), for tests: *seed is updated; atim2 is
+ * read each time the seed is 0. */
+uint16_t mon_xmsg_next_random(uint16_t *seed, MonXmsgAtim2 atim2);
 
 #ifdef __cplusplus
 }

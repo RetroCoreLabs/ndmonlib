@@ -233,20 +233,49 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    /* XFRCV: lane 2 gave T 2 (XMROU), A 021630B, D the letter's message id, X its length for XROUT's
-     * answer (MONXE F). A is the sender's port as a hashed magic number: 020000B | port << 7 | the
-     * port's random part, and the random part changed from boot to boot (071B, 030B). Until the
-     * seed is settled (BUGS.md M58) no random part is given to a program, so the call stops here. */
-    if (fn == 13u && (options & ~(uint32_t)MON_XF_OPT_WTF) == 0u) {
+    /* XFRCV with no option or with XFWAK, as nd-lang probes MONXA, MONXE, MONXF and MONXG
+     * measured on lane 2 (docs/measurements/xmsg-receive-wake-2026-12-05.md there):
+     *   - a message queued: received, with or without XFWAK: T its type (1 XMTNO, 2 XMROU), A the
+     *     sender's hashed magic number, D its message id, X its length (MONXA K: T 1 A 021666B;
+     *     MONXE F with T 040015B D 1777B X 1, NOTIS-DS-NO-D04's call: T 2 A 021666B D 161610B X 132B);
+     *   - nothing queued: T 0, A 0, D and X as loaded (MONXF B, C, J, K, L; MONXE G); XFWAK then
+     *     sets the port's wake-up bit (guide appendix A, XMPFRCV).
+     * The hashed magic number of a local sender was 020000B | port << 7 | random part each time,
+     * the low word of its XFP2M answer with 020000B added (MONXA E/K, MONXE E/F). Measured on one
+     * system (number 100) with ports below 100B only: a sender port of 100B or more, where
+     * port << 7 reaches bit 13, stops by name (BUGS.md M59). The random part comes from ZRAND,
+     * seeded from ATIM2 (BUGS.md M58, settled). XFWTF (wait) is not built here: the wait must be
+     * made on the program's thread, never the kernel thread (sintranx plan-xmsg section 7). */
+    if (fn == 13u && (options & ~(uint32_t)MON_XF_OPT_WAK) == 0u) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
-        (void)k;
-        snprintf(text, sizeof text,
-                 "XFRCV on port %u (T %06oB): %s", (unsigned)a->InA, (unsigned)a->Function,
-                 task == 0u ? "the session has no XMSG task (not measured)"
-                            : "A is the sender's hashed magic number, whose random part is not settled (BUGS.md M58); "
-                              "an empty port and the wait are not measured");
-        return stop(ctx, text);
+        if (task == 0u)
+            return stop(ctx, "XFRCV: the session has no background program, so no XMSG task (not measured)");
+        MonXmsgReceived r;
+        const int st = mon_xmsg_receive(k, task, options, (uint16_t)a->InA, &r);
+        if (st == 0) {
+            a->RegT = 0u;
+            a->RegA = 0u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if (st < 0) {
+            snprintf(text, sizeof text, "XFRCV on port %u gave XMSG error %d, whose answer is not measured",
+                     (unsigned)a->InA, st);
+            return stop(ctx, text);
+        }
+        const uint16_t low = (uint16_t)(r.sender_magic & 0xFFFFu);
+        if ((low >> 7) >= 0100u) {
+            snprintf(text, sizeof text, "XFRCV: the sender's port %o is 100B or more; its hashed magic number "
+                     "is not measured (BUGS.md M59)", (unsigned)(low >> 7));
+            return stop(ctx, text);
+        }
+        a->RegT = (uint16_t)st;
+        a->RegA = (uint16_t)(020000u | low);
+        a->RegD = (uint16_t)(XMSG_LANE2_FIRST_MESAD + XMSG_MESAD_STEP * (r.msg - 1u));
+        a->RegX = (uint16_t)r.length;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
     snprintf(text, sizeof text, "function %s (T %06oB, A %06oB, D %06oB, X %06oB) is not built (BUGS.md M59)",
              fn < 48u ? xf_names[fn] : "beyond XFGSM", (unsigned)a->Function, (unsigned)a->InA,

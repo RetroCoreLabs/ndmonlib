@@ -83,13 +83,29 @@ Open:
 - The class check for a command given through 70B by a program: not measured, not done there.
 - SET-COMMAND-PROTECTION (a changed class) is not carried out; the classes are the pack's as HELP printed them.
 
-## M58 - XMSG: the first seed of the magic numbers' random part is not measured (open)
+## M58 - XMSG: the first seed of the magic numbers' random part (fixed 2026-12-05)
 
 The XMSG kernel L03 takes the 7-bit random part of each magic number from an LCG (`ZRAND` 131152B, carved,
-NDInsight `SINTRAN/XMSG/DOC/XMSG-MAGIC-NUMBER-LAYOUT-CARVED-2026-07-26.md`). Its seed starts at 0 and is
-then loaded from SINTRAN resident cell 004137B, which is below the XMSG load base and not in that image.
-`mon_xmsg_start` (`mon_xmsg.h`) takes that cell's value from the host and has no default. To measure: read
-004137B on lane 2 after START-XMSG (docs/plan-xmsg.md section 10, item 3), and say what the cell is.
+NDInsight `SINTRAN/XMSG/DOC/XMSG-MAGIC-NUMBER-LAYOUT-CARVED-2026-07-26.md`). Whenever its seed is 0 it
+loads it from SINTRAN resident cell 004137B (`LDA I *13`). That cell is **ATIM2**, the low word of the
+double word **ATIME** (004136B), the basic time units (20 ms) counted on the clock level since the system
+start:
+
+- ND's L07 SYMBOL-1-LIST: `4136B ATIM1 / ATIME`, `4137B ATIM2` (NDInsight
+  `tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/011-S3ERRL/011-S3ERRL.symbols.txt`);
+  the XMSG kernel L03 symbol list has `004137 ATIM2` (`SINTRAN/XMSG/DOC/COSMOS-RE/xmsg-kernel-l03-symbols-decoded.txt`).
+- NPL `MP-P2-2.NPL` 070777B, the clock driver ENT13: `ATIME; D+1; A:=A+C; AD=:ATIME` (D, the low word, +1
+  each tick); ND-820023-1 (SINTRAN III-VSX System Documentation): both time counts are zero at start-up.
+- Lane 2 (nd-lang probes MONXF, MONXG, `docs/measurements/xmsg-receive-wake-2026-12-05.md`): two ports
+  opened one after the other got 071B then 146B on one boot and 066B then 107B on two others - each pair
+  two consecutive ZRAND outputs; the values differ from boot to boot as the boot's timing does.
+
+The fix: `mon_xmsg_start` takes a reader of ATIM2 (`MonXmsgAtim2`), called each time the seed is 0, never
+once at the start; the system's reader is `mon_xmsg_system_atim2` = the low 16 bits of
+`mon_clock_system_basic_units` (11B's count; 0 with the clock pinned, so pinned runs repeat). Test `xmsg`
+(random: the clock read at the draw, again when the seed steps to 0, the lane-2 pairs); it did not build
+against the old interface. Taken as the same in XMSG M00 (lane 2) as in L03: the M06 symbol list has the
+same names; the M kernel binary was not read.
 
 ## M60 - User commands: GIVE-USER-SPACE, TAKE-USER-SPACE, DELETE-USER; what is not measured (open)
 
@@ -145,6 +161,15 @@ sending port as XMROU with byte 1 = XRUNN, as on lane 2. Still stopped by name: 
 held name (no XSNAM yet), the secure return when the sending port has closed, XFSND to XROUT in any other
 option form or with A not 0, and XFRCV in the door: its A is the sender's hashed magic number,
 020000B | port << 7 | random part, and the random part waits for M58.
+
+2026-12-05, XFRCV (nd-lang probes MONXE, MONXF, MONXG on lane 2): with no option or with XFWAK, a queued
+message is received (T its type, A 020000B | the sender's low magic word, D the message id, X the length),
+and an empty port gives T 0, A 0, D and X as loaded; XFWAK on an empty port sets the port's wake-up bit
+(`mon_xmsg_port_wake`). Still open: XFRCV with XFWTF (the wait, on the program's thread - sintranx
+plan-xmsg section 7), what a send to a port with the wake-up bit does to its program, what the 020000B
+stands for (seen only on system 100; a sender port of 100B or more, where port << 7 reaches bit 13,
+stops by name), and why a send from a program's second port to its first was not seen on the first
+(MONXF, MONXG case L).
 
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 

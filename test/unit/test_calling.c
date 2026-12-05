@@ -585,27 +585,37 @@ static void test_200B(void)
     c.t = 07; c.a = 061770; c.d = 2; c.x = 0;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177765,
           "ND-100 200B XFWRI after the XFSND: XENDM, the letter has left the program");
-    nd100_init(&c);
-    c.t = 015; c.a = lport; c.d = 0; c.x = 0;   /* XROUT's answer is queued: its A needs the random part */
-    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
-              && strstr(ctx.halt_reason, "XFRCV") != NULL && strstr(ctx.halt_reason, "M58") != NULL && c.t == 015,
-          "ND-100 200B XFRCV of XROUT's answer: stopped by name on the hashed magic number (M58)");
     {
-        MonXmsgReceived r;
-        memset(&r, 0, sizeof r);
-        check(mon_xmsg_receive(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), 0u, lport, &r) == MON_XM_ROU
-                  && r.msg == 1u && r.length == 0132u,
-              "the answer XROUT queued: type XMROU, the letter's own buffer, 90 bytes (MONXE F)");
+        uint32_t own = 0;
+        check(mon_xmsg_p2m(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), lport, &own) == 1,
+              "the magic number of the letter's port");
+        nd100_init(&c);
+        c.t = 040015; c.a = lport; c.d = 01777; c.x = 1;   /* NOTIS-DS-NO-D04's call 26 */
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 2 && c.a == (uint16_t)(020000u | (own & 0xFFFFu))
+                  && c.d == 0161610 && c.x == 0132,
+              "ND-100 200B XFRCV with XFWAK of XROUT's answer: T 2 XMROU, A 020000B | port << 7 | random, "
+              "D the letter's id, X 90 bytes (MONXE F)");
+        check(mon_xmsg_port_wake(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), lport) == 0,
+              "a message received: no wake-up bit on the port");
     }
     nd100_init(&c);
     c.t = 06; c.a = 062200; c.d = 4; c.x = 0;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && nd100_mem[062200] == 0000002 && nd100_mem[062201] == 0000126,
           "ND-100 200B XFREA of the answer: byte 1 is 2, XRUNN (MONXE I)");
     nd100_init(&c);
-    c.t = 015; c.a = lport; c.d = 0; c.x = 0;
-    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
-              && strstr(ctx.halt_reason, "XFRCV") != NULL,
-          "ND-100 200B XFRCV of an empty port: stopped by name (the answer is not measured)");
+    c.t = 015; c.a = lport; c.d = 01777; c.x = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0 && c.a == 0 && c.d == 01777 && c.x == 1
+              && mon_xmsg_port_wake(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), lport) == 0,
+          "ND-100 200B XFRCV of an empty port: T 0, A 0, D and X as loaded, no wake-up bit (MONXF B)");
+    nd100_init(&c);
+    c.t = 040015; c.a = lport; c.d = 01777; c.x = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0 && c.a == 0 && c.d == 01777 && c.x == 1
+              && mon_xmsg_port_wake(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), lport) == 1,
+          "ND-100 200B XFRCV with XFWAK of an empty port: T 0, A 0, D and X kept, the wake-up bit set (MONXF C)");
+    nd100_init(&c);
+    c.t = 0100015; c.a = lport; c.d = 0; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && c.t == 0100015,
+          "ND-100 200B XFRCV with XFWTF: stopped by name (the wait is not built)");
     nd100_init(&c);
     c.t = 022014; c.a = 0; c.d = 0132; c.x = lport;   /* XFSND XFROU+XFRRO, not secure: not measured */
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested, "ND-100 200B XFSND XFROU not secure: stopped by name");
