@@ -121,9 +121,9 @@ emulation:
     below 0.
   note: >-
     ndmonlib runs the same XMSG work part as the ND-100's 200B (src/handlers/mon_200B_XMSGFunction.c,
-    mon_xmsg_nd500_door): one XMSG, two calling forms. The buffer functions (XFREA, XFWRI, XFRRE,
-    XFWRT: a buffer in ND-500 memory), option bits above 16 bits, XFWTF, illegal functions and a
-    call with fewer parameters than the function reads stop by name.
+    mon_xmsg_nd500_door): one XMSG, two calling forms. XFREA and XFWRI carry their bytes at the address of p3 (G513C,
+    G513D). XFRRE and XFWRT, option bits on the buffer functions, option bits above 16 bits,
+    XFWTF, illegal functions and a call with fewer parameters than the function reads stop by name.
   verified:
     - claim: 'Direct calls with six INTEGER parameters, all preset: XFDUM: value 1, p2 010214B, p3 006707B, p4 1; XFOPN: value 1, p2 the port (11B on lane 2), p3 to p6 untouched; XFGET of 20B bytes: value 1, p3 the message id (161616B), p2 untouched; XFP2M of the port: value 1, p3 31002227B (system 144B in the high half, 002227B the low word); XFREL, XFCLS and XFDCT: value 1, nothing written; XFCLS of the closed port: value 37777777752B (XEIPN, -22), nothing written; the normal return every time (no ERRCODE)'
       evidence: 'nd-lang probe G513A on lane 2, 2026-12-05 (tools/image/nd500-probes/G513A.PLNC, docs/measurements/xmsg-nd500-door-2026-12-05.md), linked with DEFINE-ENTRY XMB 37000000513B P and XMA 37000000512B P; each written parameter matches XMRETMASK (016B, 02B, 04B, 04B for XFDUM, XFOPN, XFGET, XFP2M)'
@@ -131,9 +131,10 @@ emulation:
       evidence: 'nd-lang probe G513A case 5 on lane 2, 2026-12-05; MP-P2-N500.NPL A5XMSG: B5XMSG: one body'
     - claim: 'Fewer parameters than A5XMSG reads: with three (no p4, so no X) XFGET of 310B and of 20B, XFREL and XFP2M answer as with six (value 1; XFGET p3 the message id, XFREL nothing, XFP2M p3 the magic number). With two, XFGET answered 1 and the caller''s local third parameter, which was not passed, came back holding the message id; why is not settled, so ndmonlib stops that case by name'
       evidence: 'probe G513B on lane 2, 2026-12-05 (sintranx src/docs/measurements-xmsg-513b-three-2026-12-05.md), direct calls XMB XMC XMD linked with DEFINE-ENTRY ... 37000000513B P; OCHAT (nd-lang) makes XFGET with three'
+    - claim: 'XFWRI (7) and XFREA (6), four parameters (the real XMP-500-B02 form) or six: p2 the byte count, the bytes at the address of p3, p4 the displacement. Value 1; XFWRI writes p5 the count when there is a p5 (p4, p6 untouched); XFREA writes exactly the bytes read into the buffer (an odd count leaves the next byte) and p5 their number, cut at the message length (20 asked of 12: 12; at 196 of 12: 0). XFWRI at an odd displacement rounds it up and puts 0 in the byte passed over. XFWRI past the end of the 200-byte buffer: value -21 (XEILM); at its end (200): -31 (XEIDP); of 4001B bytes: -30 (XEITL); each with nothing written and the message as it was'
+      evidence: 'nd-lang probes G513C and G513D on lane 2, 2026-12-05 (tools/image/nd500-probes/G513C.PLNC, G513D.PLNC; docs/measurements/xmsg-nd500-buffer-2026-12-05.md), DEFINE-ENTRY XMB/XMB4 37000000513B P, XMA/XMA4 37000000512B P'
   unverified:
     - 'The input classes and result groups of the functions G513A did not call (XFSCM, XFSND, XFRCV, XFMST, XFRHD and the rest) are read from MP-P2-N500.NPL, not measured'
-    - 'Where B5XMSG takes the ND-500 buffer for XFREA/XFWRI (LBUFA) is not measured'
 changes:
   - date: '2026-12-05'
     field: emulation
@@ -145,3 +146,8 @@ changes:
     old: 'a call with fewer parameters than the function reads stopped by name'
     new: 'XFGET, XFREL and XFP2M with three parameters answered as with six; fewer still stops by name'
     why: 'nd-lang''s OCHAT makes XFGET through 513B with three parameters; probe G513B measured it on lane 2'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'the buffer functions XFREA and XFWRI stopped by name'
+    new: 'XFREA and XFWRI through the door: p2 count, the bytes at the address of p3, p4 displacement; p5 the count done; XEILM, XEIDP, XEITL as measured'
+    why: 'the ND-500 chat programs and nd-lang XECHO.SNX stop at XFWRI through 512B; probes G513C and G513D measured it on lane 2'

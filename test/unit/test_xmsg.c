@@ -187,13 +187,19 @@ static void test_queue_order_and_errors(void)
     CHECK(mon_xmsg_read(k, SERVER, &b, 1u, 0, &n) == 1 && b == 'A');
     CHECK(mon_xmsg_release(k, SERVER) == 1);
 
-    /* Odd displacement rounded up, the skipped byte 0; a write is cut at the buffer's end. */
-    CHECK(mon_xmsg_get(k, CLIENT, 4u, &msg) == 1);
+    /* Odd displacement rounded up, the skipped byte 0 (MONXD; G513D 14). A write past the
+     * buffer's end is XEILM and one at its end XEIDP, the message as it was (nd-lang probes G513C
+     * 10 and 12, G513D 5, 6, 8, 9); an odd one that would pass the end is not measured. */
+    CHECK(mon_xmsg_get(k, CLIENT, 6u, &msg) == 1);
     CHECK(mon_xmsg_write(k, CLIENT, 0, (const uint8_t *)"XYZ", 3u, 1, &n) == 1);
-    CHECK(n == 2u);
+    CHECK(n == 3u);
     uint8_t four[4] = { 9, 9, 9, 9 };
     CHECK(mon_xmsg_read(k, CLIENT, four, 4u, 0, &n) == 1 && n == 4u);
     CHECK(four[1] == 0 && four[2] == 'X' && four[3] == 'Y');
+    CHECK(mon_xmsg_write(k, CLIENT, 0, (const uint8_t *)"PQRS", 4u, 4, &n) == MON_XE_ILM);
+    CHECK(mon_xmsg_write(k, CLIENT, 0, (const uint8_t *)"PQ", 2u, 6, &n) == MON_XE_IDP);
+    CHECK(mon_xmsg_write(k, CLIENT, 0, (const uint8_t *)"PQ", 2u, 5, &n) == MON_XMSG_NOT_BUILT);
+    CHECK(mon_xmsg_read(k, CLIENT, four, 4u, 2, &n) == 1 && n == 3u && four[0] == 'X' && four[2] == 'Z');
     CHECK(mon_xmsg_release(k, CLIENT) == 1);
 
     /* Sizes and ports. */

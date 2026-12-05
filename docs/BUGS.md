@@ -6,6 +6,18 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M69 - XFREA through 513B: what made a 12-byte message read 0 bytes in G513C (open, 2026-12-05)
+
+nd-lang probe G513C on lane 2: after 12 bytes were written, the calls XFREA 20 at 0 (12 bytes),
+XFWRI 8 at 196 (XEILM), XFREA 8 at 196 (0 bytes), XFWRI 8 at 200 (XEIDP), XFREA 0 at 0, XFWRI of
+4001B bytes (XEITL) left a message that then read 0 bytes at 0, and XFMST gave length 0. Probe
+G513D showed that none of the three refused writes alone does it (each followed by a read of 12).
+What is left is a read past the length (XFREA at 196) or a read of 0 bytes; which one, if either,
+and how, is not measured. ndmonlib keeps the length: a program that reads past the end and then
+reads from the start gets the bytes back here and none on lane 2. Also not measured: an XFWRI
+with a displacement beyond the buffer or an odd one that would pass its end (stopped by name),
+and the ND-100 registers after XEILM and XEIDP (stopped by name on the ND-100).
+
 ## M68 - 267B TimeOut with No Wait on: the early end at a typed byte is not built (open, 2026-12-05)
 
 SINTRAN III (nd-lang probe MONTO on lane 2, ND-100 program, 307B TerminalNoWait on for the input

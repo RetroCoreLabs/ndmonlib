@@ -472,13 +472,17 @@ int mon_xmsg_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t
     /* -1: at the current displacement (nd-lang probe MONXD: after XFRHD, an XFWRI with -1 wrote
      * at byte 6, not at the end of the 96 bytes) */
     uint32_t at = (disp < 0) ? x->disp : (uint32_t)disp;
-    if (at & 1u) {   /* odd: rounded up, the byte passed over is filled */
-        if (at < x->size) x->data[at] = 0u;
+    /* nd-lang probes G513C and G513D on lane 2 (through 512B, the same XMSG kernel): at the end of
+     * the buffer XEIDP, past its end XEILM, each with the message as it was. Not measured: a
+     * displacement beyond the end, and an odd one near it. */
+    if (at == x->size) return MON_XE_IDP;
+    if (at > x->size || ((at & 1u) && at + 1u + n > x->size)) return MON_XMSG_NOT_BUILT;
+    if (at + n > x->size) return MON_XE_ILM;
+    if (at & 1u) {   /* odd: rounded up, the byte passed over is filled (MONXD; G513D 14) */
+        x->data[at] = 0u;
         at++;
     }
-    if (at > x->size) at = x->size;
-    const uint32_t room = x->size - at;
-    const uint32_t count = (n < room) ? n : room;
+    const uint32_t count = n;
     memcpy(x->data + at, src, count);
     if (at + count > x->length) x->length = at + count;
     x->disp = at + count;

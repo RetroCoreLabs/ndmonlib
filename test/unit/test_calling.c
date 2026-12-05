@@ -633,11 +633,93 @@ static void test_513B(void)
     p[0] = 1;
     check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1 && p500(1) == 0u && p500(2) == 0157u,
           "ND-500 513B XFDCT: value 1, nothing written (G513A 9)");
-    memcpy(p, keep, sizeof p);
-    p[0] = 7; p[1] = 4;
-    check(xm500(&ctx, 0513, 6, p) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
-              && strstr(ctx.halt_reason, "513B") != NULL,
-          "ND-500 513B XFWRI (a buffer from the ND-500, not measured): stopped by name");
+    /* XFWRI and XFREA, the buffer functions, as nd-lang probes G513C and G513D measured on lane 2:
+     * p2 the byte count, the bytes at the address of p3, p4 the displacement; value 1 and p5 the
+     * count done (when there is a p5), nothing else written; a read stops at the message length;
+     * XEILM past the end of the buffer, XEIDP at its end, XEITL over 4000B bytes, each with
+     * nothing written and the message as it was. */
+    {
+        static const uint8_t abc[16] = {'A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P'};
+        const uint32_t wb = 0x700u, rb = 0x780u;
+        for (uint32_t i = 0; i < 16u; i++) mock_write_byte(NULL, wb + i, abc[i]);
+        memcpy(p, keep, sizeof p);
+        p[0] = 012;
+        (void)xm500(&ctx, 0513, 6, p);
+        const uint32_t bport = p500(1);
+        memcpy(p, keep, sizeof p);
+        p[0] = 2; p[1] = 200;
+        (void)xm500(&ctx, 0513, 6, p);
+        const uint32_t bmsg = p500(2);
+        memcpy(p, keep, sizeof p);
+        p[0] = 010; p[1] = bmsg; p[2] = bport;
+        check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFSCM of a 200-byte message");
+        /* the buffer parameter's address is the buffer: p3's address is wb or rb */
+        mock_init_ctx(&ctx);
+        ctx.mon_number = 0512; ctx.arg_count = 4; ctx.set_i1 = mock_set_i1; last_i1 = 0xDEADBEEFu;
+        ctx.arg_addresses[0] = 0x600u; ctx.arg_addresses[1] = 0x604u; ctx.arg_addresses[2] = wb;
+        ctx.arg_addresses[3] = 0x60Cu;
+        mock_write_word(NULL, 0x600u, 7); mock_write_word(NULL, 0x604u, 12); mock_write_word(NULL, 0x60Cu, 0);
+        check(run_nd500(&ctx) == MON_SUCCESS && last_i1 == 1 && mock_read_word(NULL, 0x604u) == 12u
+                  && mock_read_word(NULL, 0x60Cu) == 0u,
+              "ND-500 512B XFWRI 4 parameters, 12 bytes at 0: value 1, nothing written (G513C 4, G513D 4)");
+        /* six parameters: p5 the count, p6 kept */
+        uint32_t six[6] = {7, 4, 0, 8, 0515, 0674};
+        mock_init_ctx(&ctx);
+        ctx.mon_number = 0512; ctx.arg_count = 6; ctx.set_i1 = mock_set_i1; last_i1 = 0xDEADBEEFu;
+        for (uint32_t i = 0; i < 6u; i++) { ctx.arg_addresses[i] = 0x600u + 4u * i; mock_write_word(NULL, 0x600u + 4u * i, six[i]); }
+        ctx.arg_addresses[2] = wb + 8u;
+        check(run_nd500(&ctx) == MON_SUCCESS && last_i1 == 1 && p500(4) == 4u && p500(5) == 0674u && p500(3) == 8u,
+              "ND-500 512B XFWRI 6 parameters, 4 bytes at 8: value 1, p5 4, p4 p6 kept (G513C 5)");
+        /* reads into rb, preset to 5AH */
+        struct { uint32_t n, d, want, value; const char *what; } rd[] = {
+            {12, 0, 12, 1, "ND-500 513B XFREA 12 at 0: ABCDEFGHIJKL, p5 12 (G513C 6)"},
+            {3, 1, 3, 1, "ND-500 513B XFREA 3 at 1: BCD and the 4th byte kept, p5 3 (G513C 8)"},
+            {20, 0, 12, 1, "ND-500 513B XFREA 20 at 0 of a 12-byte message: 12 bytes, p5 12 (G513C 9)"},
+            {8, 196, 0, 1, "ND-500 513B XFREA 8 at 196: 0 bytes, p5 0 (G513C 11)"},
+        };
+        for (size_t r = 0; r < sizeof rd / sizeof rd[0]; r++) {
+            for (uint32_t i = 0; i < 16u; i++) mock_write_byte(NULL, rb + i, 0x5Au);
+            const uint32_t q[6] = {6, rd[r].n, 0, rd[r].d, 0515, 0674};
+            mock_init_ctx(&ctx);
+            ctx.mon_number = 0513; ctx.arg_count = 6; ctx.set_i1 = mock_set_i1; last_i1 = 0xDEADBEEFu;
+            for (uint32_t i = 0; i < 6u; i++) { ctx.arg_addresses[i] = 0x600u + 4u * i; mock_write_word(NULL, 0x600u + 4u * i, q[i]); }
+            ctx.arg_addresses[2] = rb;
+            const MonResult res = run_nd500(&ctx);
+            int same = 1;
+            for (uint32_t i = 0; i < 16u; i++) {
+                const uint8_t want = i < rd[r].want ? abc[rd[r].d + i] : 0x5Au;
+                if (mock_read_byte(NULL, rb + i) != want) same = 0;
+            }
+            check(res == MON_SUCCESS && last_i1 == rd[r].value && p500(4) == rd[r].want && p500(5) == 0674u && same,
+                  rd[r].what);
+        }
+        /* refused writes: value XEILM / XEIDP / XEITL, nothing written, the message kept (G513D) */
+        struct { uint32_t n, d, value; const char *what; } bad[] = {
+            {8, 196, 0xFFFFFFEBu, "ND-500 512B XFWRI 8 at 196 of 200: value -21 (XEILM), nothing written (G513C 10)"},
+            {8, 200, 0xFFFFFFE1u, "ND-500 512B XFWRI 8 at 200 of 200: value -31 (XEIDP), nothing written (G513C 12)"},
+            {04001, 0, 0xFFFFFFE2u, "ND-500 512B XFWRI of 4001B bytes: value -30 (XEITL), nothing written (G513C 14)"},
+        };
+        for (size_t r = 0; r < sizeof bad / sizeof bad[0]; r++) {
+            const uint32_t q[6] = {7, bad[r].n, 0, bad[r].d, 0515, 0674};
+            mock_init_ctx(&ctx);
+            ctx.mon_number = 0512; ctx.arg_count = 6; ctx.set_i1 = mock_set_i1; last_i1 = 0xDEADBEEFu;
+            for (uint32_t i = 0; i < 6u; i++) { ctx.arg_addresses[i] = 0x600u + 4u * i; mock_write_word(NULL, 0x600u + 4u * i, q[i]); }
+            ctx.arg_addresses[2] = wb;
+            check(run_nd500(&ctx) == MON_SUCCESS && !ctx.halt_requested && last_i1 == bad[r].value
+                      && p500(1) == bad[r].n && p500(3) == bad[r].d && p500(4) == 0515u && p500(5) == 0674u,
+                  bad[r].what);
+        }
+        /* after them the message still reads 12 bytes (G513D 6, 9, 12) */
+        {
+            const uint32_t q[6] = {6, 16, 0, 0, 0515, 0674};
+            mock_init_ctx(&ctx);
+            ctx.mon_number = 0513; ctx.arg_count = 6; ctx.set_i1 = mock_set_i1; last_i1 = 0xDEADBEEFu;
+            for (uint32_t i = 0; i < 6u; i++) { ctx.arg_addresses[i] = 0x600u + 4u * i; mock_write_word(NULL, 0x600u + 4u * i, q[i]); }
+            ctx.arg_addresses[2] = rb;
+            check(run_nd500(&ctx) == MON_SUCCESS && last_i1 == 1 && p500(4) == 12u,
+                  "ND-500 513B XFREA 16 at 0 after the refused writes: 12 bytes (G513D 6, 9, 12)");
+        }
+    }
     mon_xmsg_system_stop();
 }
 

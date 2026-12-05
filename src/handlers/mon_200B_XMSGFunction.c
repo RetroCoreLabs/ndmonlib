@@ -202,6 +202,10 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
                 a->RegD = (uint16_t)done;
             } else if (st == MON_XE_NDM && fn == 7u) {
                 a->RegT = (uint16_t)st;   /* MONXD K: XENDM, A and D as loaded */
+            } else if ((st == MON_XE_ILM || st == MON_XE_IDP) && fn == 7u && a->UserArea.ctx != NULL) {
+                /* From the ND-500 door: T < 0 is the function value and nothing is written back
+                 * (G513C 10, 12). What the ND-100 registers hold after it is not measured. */
+                a->RegT = (uint16_t)st;
             } else {
                 snprintf(text, sizeof text, "%s gave XMSG error %d, whose answer is not measured", xf_names[fn], st);
                 return stop(ctx, text);
@@ -484,7 +488,7 @@ static const uint16_t xm_ret_mask[48] = {
 
 /* A5XMSG's input classes (MP-P2-N500.NPL :2240-2410) and X5RET's result groups (:2673-2745) */
 enum { IN_NONE, IN_ADX, IN_AD_X, IN_A_X, IN_X_A, IN_BUFFER, IN_ILLEGAL };
-enum { OUT_NONE, OUT_DUM, OUT_P2M, OUT_RCV, OUT_WRI };
+enum { OUT_NONE, OUT_DUM, OUT_P2M, OUT_RCV, OUT_WRI, OUT_REA };
 
 static int xm_in_class(uint32_t fn)
 {
@@ -508,6 +512,7 @@ static int xm_out_group(uint32_t fn)
     case 13: case 32: case 4: case 14: case 22: case 42: case 2: case 15: case 39:
         return OUT_RCV;                                  /* p3 A, p4 D, p5 X, p6 T */
     case 7: case 40: return OUT_WRI;                     /* RFWRI RFLMP: p4 A, p5 D, p6 X */
+    case 6: return OUT_REA;                              /* RFREA: p5 D, the bytes read */
     default: return OUT_NONE;
     }
 }
@@ -533,10 +538,12 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
     const uint32_t word = mon_read_param_word(ctx, 0);
     const uint32_t fn = word & 077u;                     /* A5XMSG masks it with X5MASK, 77B */
     const int in = xm_in_class(fn);
-    if (in == IN_ILLEGAL || in == IN_BUFFER || (word & 0xFFFF0000u) != 0u || (word & MON_XF_OPT_WTF) != 0u) {
+    const int buffer_ok = in == IN_BUFFER && (fn == 6u || fn == 7u) && (word & ~(uint32_t)077u) == 0u;
+    if (in == IN_ILLEGAL || (in == IN_BUFFER && !buffer_ok) || (word & 0xFFFF0000u) != 0u
+        || (word & MON_XF_OPT_WTF) != 0u) {
         snprintf(text, sizeof text, "function word %011oB (%s): %s", (unsigned)word,
                  fn < 48u ? xf_names[fn] : "beyond XFGSM",
-                 in == IN_BUFFER ? "a buffer from the ND-500 is not measured"
+                 in == IN_BUFFER ? "this buffer function, or XFREA/XFWRI with an option bit, is not measured"
                  : in == IN_ILLEGAL ? "an illegal function (X5EILF): its answer is not measured"
                  : "these option bits through the ND-500 door are not measured");
         return stop(ctx, text);
@@ -570,6 +577,31 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
         a.InX = xm_param(ctx, 1, &missing) & 0xFFFFu;
         a.InA = xm_param(ctx, 2, &missing) & 0xFFFFu;
         break;
+    case IN_BUFFER: {
+        /* XFREA, XFWRI (A5XMSG LFREA/LFWRI): p2 the byte count as a double word, p3 the buffer -
+         * the bytes at its address, which SINTRAN III moves between the ND-500 and its
+         * communication buffer (X5BUF, 3RMED/3WMED) - and X from p4, the displacement. nd-lang
+         * probes G513C and G513D on lane 2, the real XMP-500-B02's form (4 parameters) and 6. */
+        const uint32_t count = xm_param(ctx, 1, &missing);
+        a.InX = xm_param(ctx, 3, &missing) & 0xFFFFu;
+        if (missing) break;
+        if ((count >> 16) != 0u) {
+            snprintf(text, sizeof text, "%s of %011oB bytes (a high half): not measured", xf_names[fn], (unsigned)count);
+            return stop(ctx, text);
+        }
+        if (count > 04000u) {
+            /* IF A><0 OR 4000<<D THEN XEITL; GO X5ILP (MP-P2-N500.NPL LFREA): the value XEITL, no
+             * XMSG call and nothing written. Measured with 4001B bytes (G513C 14, G513D 11). */
+            if (ctx->set_i1) ctx->set_i1(ctx->cpu, (uint32_t)(int32_t)MON_XE_ITL);
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        a.InD = count;
+        a.UserArea.ctx = ctx;
+        a.UserArea.c = NULL;
+        a.UserArea.addr = ctx->arg_addresses[2];
+        break;
+    }
     default:
         break;
     }
@@ -602,6 +634,9 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
             xm_put(ctx, fn, 3, a.RegA & 0xFFFFu);
             xm_put(ctx, fn, 4, a.RegD & 0xFFFFu);
             xm_put(ctx, fn, 5, a.RegX & 0xFFFFu);
+            break;
+        case OUT_REA:   /* G513C 6 to 9: p5 the bytes read, when there is a p5 */
+            xm_put(ctx, fn, 4, a.RegD & 0xFFFFu);
             break;
         default:
             if (xm_ret_mask[fn] != 0u) {
