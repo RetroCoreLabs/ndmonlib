@@ -737,14 +737,16 @@ static void test_200B(void)
           "ND-100 200B XFREA of the answer: byte 1 is 2, XRUNN (MONXE I)");
     nd100_init(&c);
     c.t = 015; c.a = lport; c.d = 01777; c.x = 1;
-    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0 && c.a == 0 && c.d == 01777 && c.x == 1
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0 && c.a == lport && c.d == 01777 && c.x == 1
               && mon_xmsg_port_wake(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), lport) == 0,
-          "ND-100 200B XFRCV of an empty port: T 0, A 0, D and X as loaded, no wake-up bit (MONXF B)");
+          "ND-100 200B XFRCV of an empty port: T 0, A D X as loaded, no wake-up bit (MONXL C, I, J; MONXM G)");
+    /* XFWAK on an empty port: the same registers (MONXN C, D, F); the wake-up bit is the guide's
+     * (Communication Guide appendix A, XMPFRCV), registers cannot show it. */
     nd100_init(&c);
     c.t = 040015; c.a = lport; c.d = 01777; c.x = 1;
-    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0 && c.a == 0 && c.d == 01777 && c.x == 1
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0 && c.a == lport && c.d == 01777 && c.x == 1
               && mon_xmsg_port_wake(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), lport) == 1,
-          "ND-100 200B XFRCV with XFWAK of an empty port: T 0, A 0, D and X kept, the wake-up bit set (MONXF C)");
+          "ND-100 200B XFRCV with XFWAK of an empty port: T 0, A D X as loaded, the wake-up bit set (MONXN C)");
     nd100_init(&c);
     c.t = 0100015; c.a = lport; c.d = 01777; c.x = 1;
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason

@@ -33,14 +33,14 @@ function 77B 201B. Every other function from an ND-100 program stops by name unt
 Not known: whether 303B ("current", SINTRAN memory) differs from 301B (image) after a 300B; what
 "logical unit number generated" (word 2) is for a device that has no definition.
 
-## M65 - XMSG XFRCV of an empty port: A 0 or A as loaded (open, 2026-12-05)
+## M65 - XMSG XFRCV of an empty port gave A 0; lane 2 leaves A as loaded (fixed 2026-12-05)
 
-On lane 2 XFRCV on an empty port gave T 0, A 0, D and X as loaded in nd-lang probe MONXF (cases B,
-C: port 7, never closed before), but T 0, A 7 (as loaded), D and X as loaded in probe MONXJ case O:
-port 7 opened again after an XFCLS that released XROUT's queued answer (nd-lang
-docs/measurements/xmsg-close-2026-12-05.md). ndmonlib gives A 0 in both. What decides A is not
-known; settled by a probe that varies what the port held before, or by the XMSG kernel's XFRCV read
-from the L03 carve. test_calling's MONXJ O check does not test A.
+On lane 2 XFRCV on an empty port gives T 0, A D X as loaded, with no option or with XFWAK: nd-lang
+probes MONXL (C: a fresh port, I: after a receive, J: a port that has sent), MONXK G, MONXM G and
+MONXN (C, D, F: XFWAK) (nd-lang `docs/measurements/xmsg-second-port-2026-12-05.md`). The A 0 of MONXE G,
+MONXF and MONXG was the probes' own fault: their cell P1 lay out of reach of some loads, so those
+receives were made with A 0 (port 0); MONXM is MONXE with only P1 moved and gives A 7 where MONXE gave
+0. ndmonlib gave A 0; it leaves A as loaded since 2026-12-05 (test_calling: 2 checks failed before).
 
 ## M64 - Named segments: which segment number LOAD-REENTRANT-SEGMENT takes (open, 2026-12-04)
 
@@ -200,12 +200,13 @@ option form or with A not 0, and XFRCV in the door: its A is the sender's hashed
 
 2026-12-05, XFRCV (nd-lang probes MONXE, MONXF, MONXG on lane 2): with no option or with XFWAK, a queued
 message is received (T its type, A 020000B | the sender's low magic word, D the message id, X the length),
-and an empty port gives T 0, A 0, D and X as loaded; XFWAK on an empty port sets the port's wake-up bit
-(`mon_xmsg_port_wake`). Still open: XFRCV with XFWTF (the wait, on the program's thread - sintranx
-plan-xmsg section 7), what a send to a port with the wake-up bit does to its program, what the 020000B
-stands for (seen only on system 100; a sender port of 100B or more, where port << 7 reaches bit 13,
-stops by name), and why a send from a program's second port to its first was not seen on the first
-(MONXF, MONXG case L).
+and an empty port gives T 0, A D X as loaded (M65, corrected the same day); XFWAK on an empty port sets the
+port's wake-up bit (`mon_xmsg_port_wake`). Still open: XFRCV with XFWTF (the wait, on the program's thread -
+sintranx plan-xmsg section 7), what a send to a port with the wake-up bit does to its program, and what the
+020000B stands for (seen only on system 100; a sender port of 100B or more, where port << 7 reaches bit 13,
+stops by name). Settled: a send from a program's second port to its first arrives on the first and is
+received with or without XFWAK (MONXK H, MONXL H: T 1, A 020000B | 10B << 7 | random, D the id, X 4); MONXF
+and MONXG had received on port 0 (M65).
 
 2026-12-05, XFRHD of -1 and XFRCV with XFWTF (nd-lang probes MONXH, MONXI on lane 2,
 `docs/measurements/xmsg-xfrhd-current-2026-12-05.md` there): XFRHD with A 177777B reads the current message,

@@ -250,8 +250,12 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      *   - a message queued: received, with or without XFWAK: T its type (1 XMTNO, 2 XMROU), A the
      *     sender's hashed magic number, D its message id, X its length (MONXA K: T 1 A 021666B;
      *     MONXE F with T 040015B D 1777B X 1, NOTIS-DS-NO-D04's call: T 2 A 021666B D 161610B X 132B);
-     *   - nothing queued: T 0, A 0, D and X as loaded (MONXF B, C, J, K, L; MONXE G); XFWAK then
-     *     sets the port's wake-up bit (guide appendix A, XMPFRCV).
+     *   - nothing queued: T 0, A D X as loaded, with or without XFWAK (MONXL C, I, J; MONXK G;
+     *     MONXM G; MONXN C, D, F); XFWAK then sets the port's wake-up bit (guide appendix A,
+     *     XMPFRCV). MONXE G, MONXF and MONXG gave A 0 because their cell P1 was out of reach and
+     *     they loaded A 0 (port 0): MONXM is MONXE with P1 moved and gives A 7;
+     *   - a message from another port of the same program is received like any other, with or
+     *     without XFWAK (MONXK H, MONXL H; MONXG's case L had received on port 0).
      * The hashed magic number of a local sender was 020000B | port << 7 | random part each time,
      * the low word of its XFP2M answer with 020000B added (MONXA E/K, MONXE E/F). Measured on one
      * system (number 100) with ports below 100B only: a sender port of 100B or more, where
@@ -283,8 +287,10 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             return MON_SUCCESS;
         }
         if (st == 0) {
+            /* An empty port: T 0, A D X as loaded, with no option or with XFWAK (nd-lang probes MONXL
+             * C, I, J, MONXK G, MONXM G, MONXN C, D, F on lane 2, docs/measurements/
+             * xmsg-second-port-2026-12-05.md there). */
             a->RegT = 0u;
-            a->RegA = 0u;
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
