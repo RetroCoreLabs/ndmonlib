@@ -106,3 +106,35 @@ extraction:
   validated: false
   ocr_corrected: false
   method: NPL source reverse-engineering (verified handler body)
+emulation:
+  status: in_progress
+  last_updated: '2026-12-05'
+  calling: >-
+    CALLG with the XMSG function in the first parameter (INTEGER, masked with 77B; option bits
+    kept as T) and the rest by function, all INTEGER: XFDUM XFDCT XFOPN read nothing more; XFGET
+    XFREL XFRHD XFSCM XFMST XFCLS XFRCV XFP2M (and the other A5XMSG class-one functions) take A
+    from p2, D from p3, X from p4; XFSND and XFM2P take the magic number AD from p2 and X from p3
+    (MP-P2-N500.NPL :2240-2410). The function value is T widened to 32 bits. Written back by
+    X5RET's groups, each write let through by the function's XMRETMASK bit (bit n = parameter
+    n+1): XFDUM/XFOPN p2 A, p3 D, p4 X; XFP2M/XFMST p3 = A << 16 | D, p4 X; XFRCV/XFRHD/XFGET and
+    the rest of that group p3 A, p4 D, p5 X, p6 T; XFWRI p4 A, p5 D, p6 X. Nothing on a status
+    below 0.
+  note: >-
+    ndmonlib runs the same XMSG work part as the ND-100's 200B (src/handlers/mon_200B_XMSGFunction.c,
+    mon_xmsg_nd500_door): one XMSG, two calling forms. The buffer functions (XFREA, XFWRI, XFRRE,
+    XFWRT: a buffer in ND-500 memory), option bits above 16 bits, XFWTF, illegal functions and a
+    call with fewer parameters than the function reads stop by name.
+  verified:
+    - claim: 'Direct calls with six INTEGER parameters, all preset: XFDUM: value 1, p2 010214B, p3 006707B, p4 1; XFOPN: value 1, p2 the port (11B on lane 2), p3 to p6 untouched; XFGET of 20B bytes: value 1, p3 the message id (161616B), p2 untouched; XFP2M of the port: value 1, p3 31002227B (system 144B in the high half, 002227B the low word); XFREL, XFCLS and XFDCT: value 1, nothing written; XFCLS of the closed port: value 37777777752B (XEIPN, -22), nothing written; the normal return every time (no ERRCODE)'
+      evidence: 'nd-lang probe G513A on lane 2, 2026-12-05 (tools/image/nd500-probes/G513A.PLNC, docs/measurements/xmsg-nd500-door-2026-12-05.md), linked with DEFINE-ENTRY XMB 37000000513B P and XMA 37000000512B P; each written parameter matches XMRETMASK (016B, 02B, 04B, 04B for XFDUM, XFOPN, XFGET, XFP2M)'
+    - claim: '512B answers as 513B (XFOPN: value 1, p2 the next port)'
+      evidence: 'nd-lang probe G513A case 5 on lane 2, 2026-12-05; MP-P2-N500.NPL A5XMSG: B5XMSG: one body'
+  unverified:
+    - 'The input classes and result groups of the functions G513A did not call (XFSCM, XFSND, XFRCV, XFMST, XFRHD and the rest) are read from MP-P2-N500.NPL, not measured'
+    - 'Where B5XMSG takes the ND-500 buffer for XFREA/XFWRI (LBUFA) is not measured'
+changes:
+  - date: '2026-12-05'
+    field: emulation
+    old: 'not in ndmonlib (an ND-500 program stopped as an unknown MON call)'
+    new: 'the ND-500 door to the 200B XMSG work part, as nd-lang probe G513A measured on lane 2'
+    why: 'nd-lang''s ND-500 chat builds stop at their first 513B (sintranx plan-xmsg 5a, C6); owner 2026-12-05: one XMSG implementation, two calling forms'

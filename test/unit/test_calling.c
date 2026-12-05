@@ -534,6 +534,93 @@ static void test_343B(void)
     memcpy(ses->user, saved_user, sizeof saved_user);
 }
 
+/* One ND-500 call of 513B or 512B with n INTEGER parameters at 0x600, 0x604, ...: p[0] the XMSG
+ * function, the others preset by the caller; the function value comes back in last_i1. */
+static MonResult xm500(MonContext *ctx, uint32_t mon, uint32_t n, const uint32_t *p)
+{
+    mock_init_ctx(ctx);
+    ctx->mon_number = mon;
+    ctx->arg_count = n;
+    ctx->set_i1 = mock_set_i1;
+    last_i1 = 0xDEADBEEFu;
+    for (uint32_t i = 0; i < n; i++) {
+        ctx->arg_addresses[i] = 0x600u + 4u * i;
+        mock_write_word(NULL, 0x600u + 4u * i, p[i]);
+    }
+    return run_nd500(ctx);
+}
+static uint32_t p500(uint32_t i) { return mock_read_word(NULL, 0x600u + 4u * i); }
+
+/* 513B and 512B, the ND-500 doors to XMSG, as nd-lang probe G513A measured on lane 2 (direct
+ * monitor calls, six INTEGER parameters, nd-lang docs/measurements/xmsg-nd500-door-2026-12-05.md):
+ * the function value is T widened to 32 bits; what is written back is X5RET's (MP-P2-N500.NPL)
+ * through XMRETMASK, bit n = parameter n+1; 512B answers as 513B. */
+static void test_513B(void)
+{
+    MonContext ctx;
+    printf("== 513B XMSGCallB, 512B XMSGCallA ==\n");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    const uint32_t keep[6] = {0, 0, 0157, 0336, 0515, 0674};
+    uint32_t p[6];
+    memcpy(p, keep, sizeof p);
+    p[0] = 0;
+    check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1 && p500(1) == 010214u && p500(2) == 006707u
+              && p500(3) == mon_xmsg_system_starts() && p500(4) == 0515u && p500(5) == 0674u,
+          "ND-500 513B XFDUM: value 1, p2 A 10214B, p3 D 6707B, p4 X, p5 p6 kept (G513A 1)");
+    memcpy(p, keep, sizeof p);
+    p[0] = 012;
+    check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1 && p500(1) != 0u && p500(2) == 0157u
+              && p500(3) == 0336u,
+          "ND-500 513B XFOPN: value 1, p2 the port, p3 p4 kept (G513A 2)");
+    const uint32_t port1 = p500(1);
+    memcpy(p, keep, sizeof p);
+    p[0] = 2; p[1] = 020;
+    check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1 && p500(1) == 020u && p500(2) == 0161610u
+              && p500(3) == 0336u && p500(5) == 0674u,
+          "ND-500 513B XFGET 20B: value 1, p3 the message id, p2 p4 p6 kept (G513A 3)");
+    const uint32_t msg1 = p500(2);
+    memcpy(p, keep, sizeof p);
+    p[0] = 027; p[1] = port1;
+    check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1 && (p500(2) >> 16) == 100u
+              && ((p500(2) & 0xFFFFu) >> 7) == port1 && p500(3) == 0336u,
+          "ND-500 513B XFP2M: value 1, p3 system << 16 | the low word, p4 kept (G513A 4)");
+    memcpy(p, keep, sizeof p);
+    p[0] = 012;
+    check(xm500(&ctx, 0512, 6, p) == MON_SUCCESS && last_i1 == 1 && p500(1) != 0u && p500(1) != port1,
+          "ND-500 512B XFOPN: as 513B, another port (G513A 5)");
+    const uint32_t port2 = p500(1);
+    memcpy(p, keep, sizeof p);
+    p[0] = 010; p[1] = msg1; p[2] = port1;
+    check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1 && p500(1) == msg1 && p500(2) == port1
+              && p500(3) == 0336u,
+          "ND-500 513B XFSCM: value 1, nothing written (XMRETMASK 0)");
+    memcpy(p, keep, sizeof p);
+    p[0] = 3; p[1] = msg1;
+    check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1 && p500(1) == msg1 && p500(2) == 0157u,
+          "ND-500 513B XFREL: value 1, nothing written (G513A 6)");
+    memcpy(p, keep, sizeof p);
+    p[0] = 013; p[1] = port1;
+    check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1 && p500(1) == port1,
+          "ND-500 513B XFCLS: value 1 (G513A 7)");
+    check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 0xFFFFFFEAu && p500(1) == port1 && p500(2) == 0157u,
+          "ND-500 513B XFCLS of the closed port: value -22 (XEIPN), nothing written (G513A 8)");
+    /* The chat client's first call (nd-lang OCHAT on nd500x): two parameters, function 10 decimal */
+    const uint32_t two[2] = {012, 0};
+    check(xm500(&ctx, 0513, 2, two) == MON_SUCCESS && last_i1 == 1 && p500(1) != 0u && p500(1) != port2,
+          "ND-500 513B XFOPN with two parameters: p2 the port");
+    memcpy(p, keep, sizeof p);
+    p[0] = 1;
+    check(xm500(&ctx, 0513, 6, p) == MON_SUCCESS && last_i1 == 1 && p500(1) == 0u && p500(2) == 0157u,
+          "ND-500 513B XFDCT: value 1, nothing written (G513A 9)");
+    memcpy(p, keep, sizeof p);
+    p[0] = 7; p[1] = 4;
+    check(xm500(&ctx, 0513, 6, p) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "513B") != NULL,
+          "ND-500 513B XFWRI (a buffer from the ND-500, not measured): stopped by name");
+    mon_xmsg_system_stop();
+}
+
 /* 200B XMSGFunction on the ND-100 as lane 2 answered (nd-lang probe MONXA, SINTRAN III VSX/500 L
  * with XMSG running, 2026-12-04, nd-lang docs/measurements/xmsg-first-functions-2026-12-04.md):
  * XFDUM (T=0) back at P+1 with T 1, A 010214B (the password), D 006707B (the configuration mask),
@@ -1678,6 +1765,7 @@ int main(void)
     test_336B();
     test_343B();
     test_200B();
+    test_513B();
     test_no_form();
     test_host_call();
     return test_finish("calling");

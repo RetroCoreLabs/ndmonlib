@@ -53,6 +53,7 @@
 #include "mon_wait.h"
 
 #include <stdio.h>
+#include <string.h>
 
 /* The first message id a program got on lane 2 (MONXB A, MONXA I), and the element size. */
 #define XMSG_LANE2_FIRST_MESAD 0161610u
@@ -73,8 +74,11 @@ static const char *const xf_names[48] = {
 
 static MonResult stop(MonContext *ctx, const char *text)
 {
-    static char why[200];
-    snprintf(why, sizeof why, "200B XMSGFunction: %s", text);
+    static char why[220];
+    /* the door the program came through: 200B (ND-100), 512B or 513B (ND-500) */
+    const char *door = ctx->mon_number == 0512u ? "512B XMSGCallA" :
+                       ctx->mon_number == 0513u ? "513B XMSGCallB" : "200B XMSGFunction";
+    snprintf(why, sizeof why, "%s: %s", door, text);
     mon_log(MON_LOG_WARN, "%s", why);
     mon_request_halt(ctx, why);
     return MON_ERROR;
@@ -453,4 +457,152 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
              fn < 48u ? xf_names[fn] : "beyond XFGSM", (unsigned)a->Function, (unsigned)a->InA,
              (unsigned)a->InD, (unsigned)a->InX);
     return stop(ctx, text);
+}
+
+/* ---- the ND-500 doors, 512B and 513B ---------------------------------------------------------
+ * SINTRAN III's A5XMSG/B5XMSG (NDInsight SINTRAN/NPL-SOURCE/NPL/MP-P2-N500.NPL, SUBR A5XMSG,B5XMSG:
+ * one body for both numbers) takes the XMSG function from the first parameter, loads A, D and X
+ * from the others by function class, makes the same MON 2XMSG as the ND-100's 200B, and at X5RET
+ * writes the registers back into parameters by result group, each write let through by the
+ * function's bit in XMRETMASK (bit n = parameter n+1). So the ND-500 call runs the 200B work part
+ * above: one XMSG, two calling forms. nd-lang probe G513A on lane 2 (direct calls, six INTEGER
+ * parameters; docs/measurements/xmsg-nd500-door-2026-12-05.md there) measured XFDUM, XFOPN, XFGET,
+ * XFP2M, XFREL, XFCLS (and its XEIPN), XFDCT, and XFOPN through 512B: the function value is T
+ * widened to 32 bits, the error exit is never taken, the writes are the ones below. */
+
+/* XMRETMASK of MP-P2-N500.NPL, octal, index = the function */
+static const uint16_t xm_ret_mask[48] = {
+    016, 0, 04, 0, 034, 0, 020, 020, 0, 014, 02, 0, 0, 074, 034, 04,
+    0, 0, 0, 0, 0, 0, 034, 04, 0, 0, 0, 0, 0, 0, 0, 0,
+    034, 0, 0, 0, 0, 0, 0, 04, 070, 0360, 014, 0, 0, 0, 0, 016
+};
+
+/* A5XMSG's input classes (MP-P2-N500.NPL :2240-2410) and X5RET's result groups (:2673-2745) */
+enum { IN_NONE, IN_ADX, IN_AD_X, IN_A_X, IN_X_A, IN_BUFFER, IN_ILLEGAL };
+enum { OUT_NONE, OUT_DUM, OUT_P2M, OUT_RCV, OUT_WRI };
+
+static int xm_in_class(uint32_t fn)
+{
+    switch (fn) {
+    case 0: case 1: case 10: case 47: return IN_NONE;                       /* LFDUM LFDCT LFOPN LFGSM */
+    case 2: case 3: case 4: case 5: case 8: case 9: case 11: case 13: case 14: case 15:
+    case 23: case 30: case 31: case 32: case 37: case 42: return IN_ADX;    /* A p2, D p3, X p4 */
+    case 12: case 22: return IN_AD_X;                                       /* AD p2, X p3 (LFSND LFM2P) */
+    case 38: case 40: return IN_A_X;                                        /* A p2, X p3 (LFALM LFLMP) */
+    case 39: return IN_X_A;                                                 /* X p2, A p3 (LFFRM) */
+    case 6: case 7: case 41: case 43: return IN_BUFFER;                     /* LFREA LFWRI LFRRE LFWRT */
+    default: return IN_ILLEGAL;                                             /* X5EILF */
+    }
+}
+
+static int xm_out_group(uint32_t fn)
+{
+    switch (fn) {
+    case 0: case 10: case 47: return OUT_DUM;            /* RFDUM RFOPN RFGSM: p2 A, p3 D, p4 X */
+    case 23: case 9: return OUT_P2M;                     /* RFP2M RFMST: p3 AD, p4 X */
+    case 13: case 32: case 4: case 14: case 22: case 42: case 2: case 15: case 39:
+        return OUT_RCV;                                  /* p3 A, p4 D, p5 X, p6 T */
+    case 7: case 40: return OUT_WRI;                     /* RFWRI RFLMP: p4 A, p5 D, p6 X */
+    default: return OUT_NONE;
+    }
+}
+
+static uint32_t xm_param(MonContext *ctx, uint32_t i, int *missing)
+{
+    if (i >= ctx->arg_count) {
+        *missing = 1;
+        return 0u;
+    }
+    return mon_read_param_word(ctx, (int)i);
+}
+
+static void xm_put(MonContext *ctx, uint32_t fn, uint32_t i, uint32_t value)
+{
+    if (i < ctx->arg_count && ((xm_ret_mask[fn] >> (i)) & 1u)) mon_write_param_word(ctx, (int)i, value);
+}
+
+MonResult mon_xmsg_nd500_door(MonContext *ctx)
+{
+    static char text[160];
+    if (ctx->arg_count < 1u) return stop(ctx, "called with no parameter (the function): not measured");
+    const uint32_t word = mon_read_param_word(ctx, 0);
+    const uint32_t fn = word & 077u;                     /* A5XMSG masks it with X5MASK, 77B */
+    const int in = xm_in_class(fn);
+    if (in == IN_ILLEGAL || in == IN_BUFFER || (word & 0xFFFF0000u) != 0u || (word & MON_XF_OPT_WTF) != 0u) {
+        snprintf(text, sizeof text, "function word %011oB (%s): %s", (unsigned)word,
+                 fn < 48u ? xf_names[fn] : "beyond XFGSM",
+                 in == IN_BUFFER ? "a buffer from the ND-500 is not measured"
+                 : in == IN_ILLEGAL ? "an illegal function (X5EILF): its answer is not measured"
+                 : "these option bits through the ND-500 door are not measured");
+        return stop(ctx, text);
+    }
+    MonArgs_200B a;
+    memset(&a, 0, sizeof a);
+    int missing = 0;
+    a.Function = word & 0xFFFFu;                         /* MONXM gives N5XFU, options and all, as T */
+    switch (in) {
+    case IN_ADX:
+        a.InA = xm_param(ctx, 1, &missing) & 0xFFFFu;
+        a.InD = xm_param(ctx, 2, &missing) & 0xFFFFu;
+        a.InX = xm_param(ctx, 3, &missing) & 0xFFFFu;
+        break;
+    case IN_AD_X: {
+        const uint32_t ad = xm_param(ctx, 1, &missing);
+        a.InA = ad >> 16;
+        a.InD = ad & 0xFFFFu;
+        a.InX = xm_param(ctx, 2, &missing) & 0xFFFFu;
+        break;
+    }
+    case IN_A_X:
+        a.InA = xm_param(ctx, 1, &missing) & 0xFFFFu;
+        a.InX = xm_param(ctx, 2, &missing) & 0xFFFFu;
+        break;
+    case IN_X_A:
+        a.InX = xm_param(ctx, 1, &missing) & 0xFFFFu;
+        a.InA = xm_param(ctx, 2, &missing) & 0xFFFFu;
+        break;
+    default:
+        break;
+    }
+    if (missing) {
+        snprintf(text, sizeof text, "%s with %u parameters, fewer than it reads: not measured", xf_names[fn],
+                 (unsigned)ctx->arg_count);
+        return stop(ctx, text);
+    }
+    const MonResult r = mon_work_200B_XMSGFunction(ctx, &a);
+    if (r != MON_SUCCESS || ctx->halt_requested || ctx->wait_requested) return r;
+    const uint32_t value = (uint32_t)(int32_t)(int16_t)(a.RegT & 0xFFFFu);
+    if ((int32_t)value > 0) {                            /* X5RET: T < 0 goes to X5ERET, no write-back */
+        switch (xm_out_group(fn)) {
+        case OUT_DUM:
+            xm_put(ctx, fn, 1, a.RegA & 0xFFFFu);
+            xm_put(ctx, fn, 2, a.RegD & 0xFFFFu);
+            xm_put(ctx, fn, 3, a.RegX & 0xFFFFu);
+            break;
+        case OUT_P2M:
+            xm_put(ctx, fn, 2, ((a.RegA & 0xFFFFu) << 16) | (a.RegD & 0xFFFFu));
+            xm_put(ctx, fn, 3, a.RegX & 0xFFFFu);
+            break;
+        case OUT_RCV:
+            xm_put(ctx, fn, 2, a.RegA & 0xFFFFu);
+            xm_put(ctx, fn, 3, a.RegD & 0xFFFFu);
+            xm_put(ctx, fn, 4, a.RegX & 0xFFFFu);
+            xm_put(ctx, fn, 5, value);
+            break;
+        case OUT_WRI:
+            xm_put(ctx, fn, 3, a.RegA & 0xFFFFu);
+            xm_put(ctx, fn, 4, a.RegD & 0xFFFFu);
+            xm_put(ctx, fn, 5, a.RegX & 0xFFFFu);
+            break;
+        default:
+            if (xm_ret_mask[fn] != 0u) {
+                snprintf(text, sizeof text, "%s: its write-back group is not read from X5RET", xf_names[fn]);
+                return stop(ctx, text);
+            }
+            break;
+        }
+    }
+    if (ctx->set_i1) ctx->set_i1(ctx->cpu, value);
+    mon_set_success(ctx);
+    return MON_SUCCESS;
 }

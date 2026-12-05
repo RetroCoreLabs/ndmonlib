@@ -85,6 +85,8 @@ extern MonResult mon_177B_UserDef7(MonContext* ctx);
 extern MonResult mon_17B_SetTerminalType(MonContext* ctx);
 extern MonResult mon_1B_InByte(MonContext* ctx);
 extern MonResult mon_200B_XMSGFunction(MonContext* ctx);
+extern MonResult mon_512B_XMSGCallA(MonContext* ctx);
+extern MonResult mon_513B_XMSGCallB(MonContext* ctx);
 extern MonResult mon_201B_HDLCfunction(MonContext* ctx);
 extern MonResult mon_206B_TerminationHandling(MonContext* ctx);
 extern MonResult mon_207B_GetErrorInfo(MonContext* ctx);
@@ -1054,6 +1056,26 @@ void mon_register_all_handlers(void) {
         mon_200B_XMSGFunction,  /* Handler */
         MON_STATUS_IN_PROGRESS,    /* Status: ND-100 XFDUM as measured (nd-lang probe MONXA) */
         0             /* Param count */
+    );
+    mon_register(
+        330,           /* MON number (decimal) */
+        "512B",         /* Octal string */
+        "A5XMSG",    /* Short name */
+        "XMSGCallA",          /* Long name */
+        "The ND-500's door to XMSG; one body with 513B (MP-P2-N500.NPL A5XMSG,B5XMSG).",  /* Description */
+        mon_512B_XMSGCallA,  /* Handler */
+        MON_STATUS_IN_PROGRESS,    /* Status: XFOPN as 513B (nd-lang probe G513A case 5) */
+        0             /* Param count: the first is the XMSG function, the rest by function */
+    );
+    mon_register(
+        331,           /* MON number (decimal) */
+        "513B",         /* Octal string */
+        "B5XMSG",    /* Short name */
+        "XMSGCallB",          /* Long name */
+        "The ND-500's door to XMSG: the 200B functions with CALLG parameters (MP-P2-N500.NPL B5XMSG).",  /* Description */
+        mon_513B_XMSGCallB,  /* Handler */
+        MON_STATUS_IN_PROGRESS,    /* Status: XFDUM XFOPN XFGET XFP2M XFREL XFCLS XFDCT measured (nd-lang probe G513A) */
+        0             /* Param count: the first is the XMSG function, the rest by function */
     );
     mon_register_ex(
         129,           /* MON number (decimal) */

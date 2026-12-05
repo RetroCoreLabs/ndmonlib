@@ -234,6 +234,12 @@ measured; XFMST of -1 built; any XFREL now leaves no current message, as lane 2 
 XFSCM of another program's message (XEBNY by the carve) and D 0 with no port open (XENDP by the carve). The
 port's current message is kept but nothing reads it yet.
 
+2026-12-05, the ND-500 doors 512B and 513B (nd-lang probe G513A on lane 2, nd-lang
+docs/measurements/xmsg-nd500-door-2026-12-05.md): they run the 200B work part
+(mon_xmsg_nd500_door). Measured: XFDUM, XFOPN, XFGET, XFP2M, XFREL, XFCLS, XFDCT. Read from the NPL
+only, not measured: the parameters of every other function. Stopped by name: the buffer functions
+(XFREA, XFWRI, XFRRE, XFWRT), option bits above 16 bits, XFWTF, illegal functions.
+
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 
 A host file that is a FIFO, a socket or a device was opened with `fopen`, which waits for the other end of a FIFO
