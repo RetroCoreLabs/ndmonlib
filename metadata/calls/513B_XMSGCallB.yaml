@@ -141,8 +141,10 @@ emulation:
       evidence: 'carved from NDInsight SINTRAN/NPL-SOURCE/NPL/MP-P2-N500.NPL at the octal addresses given; the wait itself not measured on lane 2 (one program per run), G513G 13 in step'
     - claim: 'XFREA with bit 15 (function word 100006B), four parameters: as XFREA 6 - 2 bytes at 0, 2 at -1 (the next ones), 4 bytes of XROUT''s answer'
       evidence: 'nd-lang probe G513G cases 7, 8, 14 on lane 2, 2026-12-05'
+    - claim: 'XFCLS (11) with two parameters (the function, the port), the real XMP-500-B02 XMPFCLS form as XPING.DOM makes it: as with three and six - an open port value 1, the same again -22 (XEIPN), -1 value 1 and a port it closed -22 afterwards, a port never opened (77B) -22, port 0 -35; p2 never written; the normal return every time'
+      evidence: 'nd-lang probe G513J on lane 2, 2026-12-05 (tools/image/nd500-probes/G513J.PLNC, docs/measurements/xmsg-nd500-forms-2026-12-05.md), DEFINE-ENTRY XMB, XMB3, XMB2 37000000513B P'
   unverified:
-    - 'XFREL, XFSCM and every other function with two parameters (G513B 6 left it unsettled); XFRCV with XFWTF together with XFWAK; XFSND with XFSEC through the door (the ND-100 form is measured, MONYA).'
+    - 'XFSCM and every other function with two parameters but XFREL (G513I) and XFCLS (G513J) (G513B 6 left it unsettled); XFCLS of port 0 (-35 on lane 2, G513J 10) is still stopped by name in ndmonlib; XFRCV with XFWTF together with XFWAK; XFSND with XFSEC through the door (the ND-100 form is measured, MONYA).'
     - 'The input classes and result groups of the functions G513A did not call (XFSCM, XFSND, XFRCV, XFMST, XFRHD and the rest) are read from MP-P2-N500.NPL, not measured'
 changes:
   - date: '2026-12-05'
@@ -165,3 +167,8 @@ changes:
     old: 'XFSCM with three parameters, XFRCV with XFWTF and XFREA with bit 15 stopped by name'
     new: 'XFSCM with three parameters as with six; XFRCV 100015B as with no option when a message is queued, and on an empty port the wait of the ND-100 call; XFREA 100006B as XFREA 6'
     why: 'XPING.SNX, the ND-500 chat builds, XECHO.SNX and XECHO.DOM stopped at them in sintranx; nd-lang probes G513E, G513F, G513G on lane 2 and the A5XMSG carve'
+  - date: '2026-12-05'
+    field: emulation
+    old: 'XFCLS with two parameters stopped by name'
+    new: 'XFCLS with two parameters answered as with three and six'
+    why: 'XPING.DOM and XPING.SNX stopped at XMPFCLS (513B 13B, the port) in sintranx; nd-lang probe G513J measured it on lane 2'

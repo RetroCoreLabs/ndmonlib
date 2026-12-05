@@ -300,6 +300,24 @@ again (stopped by name), XFSEC with other option bits (stopped by name), and the
 receiver ends while it is current (guide 4.3.2.8; not built: nothing returns it). Through the ND-500 doors the
 secure XFSND runs the same work part; its door form was not measured with XFSEC.
 
+2026-12-05, the call forms of the real XMP-500-B02 through 513B (nd-lang probes G513E to G513J on lane 2, nd-lang
+docs/measurements/xmsg-nd500-forms-2026-12-05.md there): built - XFSCM with three parameters as with six
+(G513E); XFRCV with XFWTF (100015B) as with no option when a message is queued, and on an empty port the wait
+of the ND-100 call (G513F, G513G 13; the A5XMSG carve, MP-P2-N500.NPL 142417B-142502B); XFREA 100006B as
+XFREA 6 (G513G); XFREL 100003B as XFREL 3 (G513H); XFREL with two parameters (G513I); XFCLS with two
+parameters (G513J: an open port 1, again XEIPN, -1 1, a port never opened XEIPN, p2 never written). Still
+stopped by name: every other function with two parameters (XFGET with two wrote a parameter that was not
+passed, G513B 6, unexplained); XFCLS of port 0 (lane 2: -35B, G513J 10; not built); XFREA with none current
+through the doors; XFRCV with XFWTF together with XFWAK.
+
+2026-12-05, XROUT XSCRS (service 120B, create service; nd-lang probe MONYB on lane 2): the letter of
+XMP-500-B02 XMPOPCN (parameter -1 the name, 2 the number of connection seats, 3 = 1) is answered as XSNAM -
+XRSOK, or XRDDF when the name is held - and a letter to the name goes to the holder's port as sent, nothing
+back to the sender (MONYB E, L, S; `src/support/mon_xrout.c`). Still stopped by name: XSCRS without parameter
+2 or with parameter 3 other than 1, XSCRS again from the port that holds the name, and a letter to a connection
+port with no seat left. Not measured: the seat count itself - a letter forwarded there takes one off, from the
+COSMOS Programmer Guide ND-60.164.3 section 3.3, not from lane 2.
+
 ## M56 - An open of a FIFO held the thread for ever (fixed 2026-12-02)
 
 A host file that is a FIFO, a socket or a device was opened with `fopen`, which waits for the other end of a FIFO

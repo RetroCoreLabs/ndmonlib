@@ -612,8 +612,11 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
         a.InA = xm_param(ctx, 1, &missing) & 0xFFFFu;
         /* XFREL with two parameters (the function, the message), as XMP-500-B02 XMPOPNM makes it in
          * XECHO.DOM: answered as with three (nd-lang probe G513I on lane 2); XFREL reads A only and
-         * writes nothing back (XMRETMASK 0). Every other function with two stops below. */
-        if (ctx->arg_count == 2u && fn == 3u) break;
+         * writes nothing back (XMRETMASK 0). XFCLS with two parameters (the function, the port), as
+         * XMP-500-B02 XMPFCLS makes it in XPING.DOM: answered as with three and six (nd-lang probe
+         * G513J on lane 2: an open port 1, again -22 XEIPN, -1 1, a port never opened -22, p2 never
+         * written); its work part reads A only. Every other function with two stops below. */
+        if (ctx->arg_count == 2u && (fn == 3u || fn == 11u)) break;
         a.InD = xm_param(ctx, 2, &missing) & 0xFFFFu;
         /* XFGET, XFREL and XFP2M with three parameters (no p4, so no X): probe G513B on lane 2
          * answered them as with six (sintranx src/docs/measurements-xmsg-513b-three-2026-12-05.md);

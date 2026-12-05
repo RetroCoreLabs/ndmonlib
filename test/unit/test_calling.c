@@ -673,6 +673,23 @@ static void test_513B(void)
             check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFGET");
             msge = p500(2);
         }
+        /* XFCLS with two parameters (the function, the port), as XMP-500-B02 XMPFCLS makes it in
+         * XPING.DOM: as with three and six (nd-lang probe G513J on lane 2: of an open port value 1,
+         * again -22 (XEIPN), p2 not written; a port never opened -22) */
+        {
+            uint32_t op[6] = {012, 0, 0157, 0336, 0515, 0674};
+            check(xm500(&ctx, 0513, 6, op) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFOPN (G513J 1)");
+            const uint32_t cls2[2] = {013, p500(1)};
+            check(xm500(&ctx, 0513, 2, cls2) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1
+                      && p500(1) == cls2[1],
+                  "ND-500 513B XFCLS of an open port with two parameters: value 1, p2 kept (G513J 2)");
+            check(xm500(&ctx, 0513, 2, cls2) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 0xFFFFFFEAu
+                      && p500(1) == cls2[1],
+                  "ND-500 513B XFCLS of the same port again: value -22 (XEIPN) (G513J 3)");
+            const uint32_t never2[2] = {013, 077};
+            check(xm500(&ctx, 0513, 2, never2) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 0xFFFFFFEAu,
+                  "ND-500 513B XFCLS of port 77B, never opened, two parameters: value -22 (XEIPN) (G513J 11)");
+        }
         three[0] = 3; three[1] = msge; three[2] = 0157;
         check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFREL of it, three");
         three[0] = 010; three[1] = msge; three[2] = port1;
