@@ -591,7 +591,9 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
      * the results are written back at X5RET (142502) when XMSG restarts it - carved, and in step with
      * G513G 13 (XFRCV 100015B straight after a letter to XROUT: its answer, written back). The wait
      * is the work part's (mon_request_wait), made by the host's run library. */
-    const int rcv_wtf = fn == 13u && (word & ~(uint32_t)077u) == MON_XF_OPT_WTF;
+    /* XFREL with bit 15 alone (100003B), as XMP-500-B02 XMPOPNM releases XROUT's answer: as XFREL 3
+     * (nd-lang probe G513H on lane 2: of -1 1, again XENDM, of an id 1, again XEBFC, nothing written) */
+    const int rcv_wtf = (fn == 13u || fn == 3u) && (word & ~(uint32_t)077u) == MON_XF_OPT_WTF;
     if (in == IN_ILLEGAL || (in == IN_BUFFER && !buffer_ok) || (word & 0xFFFF0000u) != 0u
         || ((word & MON_XF_OPT_WTF) != 0u && !rcv_wtf && !buffer_ok)) {
         snprintf(text, sizeof text, "function word %011oB (%s): %s", (unsigned)word,

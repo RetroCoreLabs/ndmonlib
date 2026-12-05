@@ -607,7 +607,7 @@ static void test_513B(void)
          * the message current (3, 4); a released message -13 XEBFC (7); message 0 -6 XEIBP (11). */
         three[0] = 2; three[1] = 0310; three[2] = 0157;
         check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFGET 310B, three (G513E 2)");
-        const uint32_t msge = p500(2);
+        uint32_t msge = p500(2);
         three[0] = 010; three[1] = msge; three[2] = port1;
         check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1
                   && p500(1) == msge && p500(2) == port1,
@@ -632,6 +632,25 @@ static void test_513B(void)
             check(xm500(&ctx, 0513, 4, four) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1,
                   "ND-500 513B XFREA 100006B, four parameters: value 1 (G513G 7)");
         }
+        /* XFREL with bit 15 (100003B), three parameters, as XMP-500-B02 XMPOPNM: as XFREL 3 (nd-lang
+         * probe G513H on lane 2) - of -1 value 1, again -11 (XENDM), nothing written (4, 5) */
+        three[0] = 0100003; three[1] = 0xFFFFFFFFu; three[2] = 0157;
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1
+                  && p500(1) == 0xFFFFFFFFu && p500(2) == 0157u,
+              "ND-500 513B XFREL 100003B of -1, three: value 1, nothing written (G513H 4)");
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 0xFFFFFFF5u,
+              "ND-500 513B XFREL 100003B of -1 again: value -11 (XENDM) (G513H 5)");
+        three[0] = 2; three[1] = 0310; three[2] = 0157;
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFGET 310B, three (G513H 6)");
+        const uint32_t msgh = p500(2);
+        three[0] = 0100003; three[1] = msgh; three[2] = 0157;
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 1,
+              "ND-500 513B XFREL 100003B of an id, three: value 1 (G513H 7)");
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && !ctx.halt_requested && last_i1 == 0xFFFFFFF3u,
+              "ND-500 513B XFREL 100003B of the same id again: value -13 (XEBFC) (G513H 8)");
+        three[0] = 2; three[1] = 0310; three[2] = 0157;
+        check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFGET 310B, three");
+        msge = p500(2);
         three[0] = 3; three[1] = msge; three[2] = 0157;
         check(xm500(&ctx, 0513, 3, three) == MON_SUCCESS && last_i1 == 1, "ND-500 513B XFREL of it, three");
         three[0] = 010; three[1] = msge; three[2] = port1;
