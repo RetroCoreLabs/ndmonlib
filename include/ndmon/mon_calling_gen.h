@@ -3359,6 +3359,81 @@ static inline MonResult mon_nd100_263B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 267B TimeOut (metadata/calls/267B_TimeOut.yaml) ------------------------------------------------- */
+typedef struct MonArgs_267B {
+    uint32_t NoTimeUnits;
+    uint32_t UnitType;
+    uint32_t RestartReason;
+} MonArgs_267B;
+MonResult mon_work_267B_TimeOut(MonContext *ctx, MonArgs_267B *a);
+
+static inline int mon_fetch_nd100_267B(MonNd100 *c, MonArgs_267B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->NoTimeUnits = (uint32_t)(int32_t)(int16_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));   /* signed */
+    a->UnitType = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    return 0;
+}
+static inline void mon_return_nd100_267B(MonContext *ctx, MonNd100 *c, const MonArgs_267B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)a->RestartReason;  /* RestartReason */
+    }
+}
+static inline MonResult mon_nd100_267B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_267B a;
+    a.NoTimeUnits = 0;
+    a.UnitType = 0;
+    a.RestartReason = 0;
+    const int e = mon_fetch_nd100_267B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_267B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_267B_TimeOut(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_267B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_267B(MonContext *ctx, MonArgs_267B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 3u) {
+        mon_log(MON_LOG_WARN, "MON 267B: missing parameters (need 3, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->NoTimeUnits = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->UnitType = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
+    return 0;
+}
+static inline void mon_return_nd500_267B(MonContext *ctx, const MonArgs_267B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 2u) ctx->write_word(ctx->cpu, ctx->arg_addresses[2], a->RestartReason);
+}
+static inline MonResult mon_nd500_267B(MonContext *ctx)
+{
+    MonArgs_267B a;
+    a.NoTimeUnits = 0;
+    a.UnitType = 0;
+    a.RestartReason = 0;
+    const int e = mon_fetch_nd500_267B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_267B_TimeOut(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_267B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 307B TerminalNoWait (metadata/calls/307B_TerminalNoWait.yaml) ------------------------------------------ */
 typedef struct MonArgs_307B {
     uint32_t DeviceNumber;

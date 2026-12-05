@@ -86,4 +86,13 @@ int64_t mon_clock_hold_ms(int32_t count, int32_t unit);
  * probe G104 on lane 2). Only for a host with no run library to make the wait (mon_wait.h). */
 void mon_clock_hold(int64_t ms);
 
+struct MonContext;
+/* The one wait for time to pass, for every call that suspends a program for a time (104B
+ * SuspendProgram, 267B TimeOut): under a run library the wait is asked for (mon_wait_time, made
+ * on the program's thread) and the call is made again after it, waiting for what is left when it
+ * was woken early; with no run library the host thread sleeps (mon_clock_hold). reason names the
+ * call (a text that stays). Returns 1 when a wait was asked for (the handler returns MON_SUCCESS
+ * with nothing set), 0 when the time has gone by and the call is to be answered. */
+int mon_clock_hold_call(struct MonContext* ctx, int64_t ms, const char* reason);
+
 #endif /* MON_CLOCK_H */

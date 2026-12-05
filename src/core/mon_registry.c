@@ -1559,7 +1559,7 @@ void mon_register_all_handlers(void) {
         "Suspends the execution of your program for a given time. The execution then continues after the moni",  /* Description */
         "[I] NoTimeUnits (INTEGER): Number of time units to suspend the program.\\n[I] UnitType (INTEGER): The type of time units: 1=basic time units (1/50th sec), 2=seconds, 3=minutes, 4=hours.\\n[O] RestartReason (INTEGER): Restart cause: 0=time elapsed, 1=break restarted, -1=scheduled for repeated execution.",  /* Parameter details */
         mon_267B_TimeOut,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(

@@ -6,6 +6,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M68 - 267B TimeOut with No Wait on: the early end at a typed byte is not built (open, 2026-12-05)
+
+SINTRAN III (nd-lang probe MONTO on lane 2, ND-100 program, 307B TerminalNoWait on for the input
+of device 1): when a 1B of device 1 has found no byte under No Wait before the 267B, the 267B
+comes back at the first byte typed, with RestartReason 1 (break restarted) in A, after 243B units
+of a (764B,1) wait. With No Wait on and no such 1B, the same call ran its whole time although a
+line was typed. ndmonlib waits for time only (mon_clock_hold_call, the 104B wait, which ends on
+time or on the run being stopped); a wait that also ends on a typed byte is not there. So a 267B
+made while No Wait is on for the own terminal stops the program by name. Not known: whether a
+break character is needed when the terminal's break table is not the default, what 135B
+WaitForRestart and 104B do in the same state, and RestartReason -1 (scheduled for repeated
+execution).
+
 ## M67 - 343B CONFG on the ND-100: only reads with subindex 0, by user SYSTEM (open, 2026-12-05)
 
 Built from the NPL source (RP-P2-CONFG.NPL, MNCFG) and nd-lang probe MONIE on lane 2 (nd-lang
@@ -672,7 +685,7 @@ handler and the example differ (the YAML was not changed to fit the handler):
 | 3B SetEcho | 3 arguments always | needs only 2 (reads the table only for strategy 7) |
 | 71B DisableEscape, 72B EnableEscape | 1 argument | 0 arguments are taken as device 1, not 157B |
 | 221B CreateFile | 3 arguments | needs only 1; a missing StartAddress is 0, a missing NoOfPages 1 |
-| 44B GetUserEntry, 151B GetRTAddress, 267B TimeOut, 330B TerminalStatus | (the call) | not implemented: the registry marks them so and the dispatcher refuses them before the handler runs |
+| 44B GetUserEntry, 151B GetRTAddress, 330B TerminalStatus | (the call) | not implemented: the registry marks them so and the dispatcher refuses them before the handler runs |
 
 Agree: 0B, 1B, 16B, 32B, 36B, 43B, 50B, 70B, 100B, 143B, 214B, 307B (and 2B, 22B, 162B, whose
 blocks are generated).
@@ -681,7 +694,7 @@ Not known from the manual, marked in the blocks: whether the ND-100 forms of 3B,
 72B and 100B skip on success (their examples show nothing after the MON); how the ND-500
 string parameters of 32B, 44B, 50B, 70B, 151B and 221B are passed (the examples say
 STRINGDATA; the handlers read a [length:4][address:4] descriptor or the text itself, marked
-`inferred: true`); whether 267B's NoTimeUnits is one word or two on the ND-100; the size of
+`inferred: true`); the size of
 330B's buffer (the example's H BLOCK 25B is 42 bytes, the parameter text says 44). None of the
 ND-100 forms of these 19 calls has been run under SINTRAN III except 43B and 50B (MONP5) and
 143B (MONP1).

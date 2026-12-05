@@ -28,7 +28,6 @@
 
 #include "mon.h"
 #include "mon_clock.h"
-#include "mon_wait.h"
 #include "mon_calling_gen.h"
 
 /* The ND-500 entry the registry calls: the generated one (CALLG SuspendProgram, 2, TimeUnits,
@@ -54,19 +53,7 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
         mon_request_halt(ctx, "104B SuspendProgram: a negative count or a unit type above 4 is not measured");
         return MON_ERROR;
     }
-    if (!ctx->waits_made) {
-        mon_clock_hold(ms);
-    } else {
-        /* The wait is made on the program's thread: this one serves every program. Made again
-         * after it; woken before the time is up, it waits for what is left. */
-        const int64_t left = !ctx->wait_retry ? ms
-                             : ctx->wait_result == MON_WAIT_TIMEOUT ? 0 : ctx->wait_left_ms;
-        if (left > 0) {
-            const MonCallWait w = {mon_wait_time, (void*)ctx->run_stop, 0, "104B SuspendProgram", left};
-            mon_request_wait(ctx, &w);
-            return MON_SUCCESS;
-        }
-    }
+    if (mon_clock_hold_call(ctx, ms, "104B SuspendProgram")) return MON_SUCCESS;   /* waits, made again */
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

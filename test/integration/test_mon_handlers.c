@@ -2667,6 +2667,31 @@ static void test_nd100_50B(void) {
             }
         }
 
+        /* 267B from an ND-100 program (nd-lang probe MONTO on lane 2): A the address of a list of
+         * two addresses; (0,2) back at P+1 with A 0 (time elapsed) and D T X as loaded; with No
+         * Wait on for the own terminal's input it stops by name (the early end on a typed byte,
+         * MONTO 5, is not built: BUGS.md M68) */
+        {
+            for (int k = 0; k < 2; k++) {
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                memset(m50_mem, 0, sizeof m50_mem);
+                m50_mem[0416] = 0u;   /* NoTimeUnits */
+                m50_mem[0417] = 2u;   /* UnitType */
+                m50_mem[0420] = 0416u; m50_mem[0421] = 0417u;
+                c.a = 0420u; c.d = 2u; c.t = 3u; c.x = 4u;
+                mon_set_input_no_wait(1u, k == 1);
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267;
+                const MonResult r = mon_nd100_dispatch(&ctx, &c);
+                mon_set_input_no_wait(1u, false);
+                if (k == 0)
+                    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0u && c.d == 2u &&
+                              c.t == 3u && c.x == 4u,
+                          "ND-100 267B (0,2): P+1, A 0, D T X kept (MONTO 3)");
+                else
+                    check(r == MON_ERROR && ctx.halt_requested, "ND-100 267B with No Wait on: stops by name (M68)");
+            }
+        }
+
         /* 71B and 72B from an ND-100 program (nd-lang tests/moncall/golden/nd100/M71.out and
          * M72.out, lane 2): T the device; every case back at P+1 with A D T X as loaded */
         {

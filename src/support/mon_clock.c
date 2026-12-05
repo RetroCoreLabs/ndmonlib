@@ -210,6 +210,20 @@ void mon_clock_hold(int64_t ms) {
     host_sleep(ms);
 }
 
+int mon_clock_hold_call(MonContext* ctx, int64_t ms, const char* reason) {
+    if (!ctx->waits_made) {
+        mon_clock_hold(ms);
+        return 0;
+    }
+    /* The wait is made on the program's thread: this one serves every program. Made again after
+     * it; woken before the time is up, it waits for what is left. */
+    const int64_t left = !ctx->wait_retry ? ms : ctx->wait_result == MON_WAIT_TIMEOUT ? 0 : ctx->wait_left_ms;
+    if (left <= 0) return 0;
+    const MonCallWait w = {mon_wait_time, (void*)ctx->run_stop, 0, reason, left};
+    mon_request_wait(ctx, &w);
+    return 1;
+}
+
 MonWaitResult mon_wait_time(void* context, uint64_t ticket, int64_t timeout_ms) {
     const volatile int* stop = (const volatile int*)context;
     struct timespec t0, t1;

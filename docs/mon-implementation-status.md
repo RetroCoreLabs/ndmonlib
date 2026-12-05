@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-04
+Generated: 2026-12-05
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -13,10 +13,10 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 51 | 21.4% |
-| In progress | 41 | 17.2% |
-| Stub | 146 | 61.3% |
-| **Total** | **238** | 100% |
+| Validated | 51 | 21.2% |
+| In progress | 45 | 18.7% |
+| Stub | 145 | 60.2% |
+| **Total** | **241** | 100% |
 
 Status values:
 
@@ -89,7 +89,7 @@ Table columns:
 | `503B` | InputString (DVINST) | Validated | 314 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 149 | `mon_504B_OutputString` |  |
 
-## In progress - 41
+## In progress - 45
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -111,10 +111,10 @@ Table columns:
 | `71B` | DisableEscape (DESCF) | In progress | 21 | `mon_71B_DisableEscape` |  |
 | `72B` | EnableEscape (EESCF) | In progress | 21 | `mon_72B_EnableEscape` |  |
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
-| `104B` | SuspendProgram (HOLD) | In progress | 35 | `mon_104B_SuspendProgram` |  |
+| `104B` | SuspendProgram (HOLD) | In progress | 24 | `mon_104B_SuspendProgram` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
 | `162B` | OutString (OUTST) | In progress | 94 | `mon_162B_OutString` |  |
-| `200B` | XMSGFunction (XMSG) | In progress | 49 | `mon_200B_XMSGFunction` |  |
+| `200B` | XMSGFunction (XMSG) | In progress | 465 | `mon_200B_XMSGFunction` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 16 | `mon_220B_DirectOpen` |  |
@@ -122,6 +122,7 @@ Table columns:
 | `241B` | NewUser (SUSCN) | In progress | 66 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
+| `267B` | TimeOut (TMOUT) | In progress | 30 | `mon_267B_TimeOut` |  |
 | `300B` | SetEscapeHandling (EUSEL) | In progress | 11 | `mon_300B_SetEscapeHandling` |  |
 | `301B` | StopEscapeHandling (DUSEL) | In progress | 9 | `mon_301B_StopEscapeHandling` |  |
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
@@ -130,12 +131,15 @@ Table columns:
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 139 | `mon_323B_SegmentOverlay` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |
-| `336B` | Terminal (IOMTY) | In progress | 111 | `mon_336B_Terminal` |  |
+| `336B` | Terminal (IOMTY) | In progress | 170 | `mon_336B_Terminal` |  |
+| `343B` | Configuration (CONFG) | In progress | 112 | `mon_343B_Configuration` |  |
 | `405B` | SwitchUserBreak (USTRK) | In progress | 14 | `mon_405B_SwitchUserBreak` |  |
 | `421B` | GetActiveSegment (GASGM) | In progress | 135 | `mon_421B_GetActiveSegment` |  |
 | `511B` | DeviceInputOutput (DVIO) | In progress | 67 | `mon_511B_DVIO` |  |
+| `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
+| `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 146
+## Stub - 145
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -232,7 +236,6 @@ Table columns:
 | `253B` | NewFileVersion (CRALN) | Stub | 8 | `mon_253B_NewFileVersion` |  |
 | `254B` | GetErrorDevice (GERDV) | Stub | 5 | `mon_254B_GetErrorDevice` |  |
 | `255B` | PIOCFunction (PIOCM) | Stub | 11 | `mon_255B_PIOCFunction` |  |
-| `267B` | TimeOut (TMOUT) | Stub | 7 | `mon_267B_TimeOut` |  |
 | `270B` | ReadDiskPage (RDPAG) | Stub | 8 | `mon_270B_ReadDiskPage` |  |
 | `271B` | WriteDiskPage (WDPAG) | Stub | 9 | `mon_271B_WriteDiskPage` |  |
 | `272B` | DeletePage (DELPG) | Stub | 8 | `mon_272B_DeletePage` |  |
