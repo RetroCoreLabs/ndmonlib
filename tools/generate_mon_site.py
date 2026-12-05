@@ -585,7 +585,8 @@ def index_page(calls, counts, groups):
 
 def nav_yaml(calls, groups):
     lines = ["INHERIT: ../mkdocs.yml", "docs_dir: docs", "site_dir: site", "nav:",
-             "  - Home: index.md", "  - All calls: calls/index.md"]
+             "  - Home: index.md", "  - All calls: calls/index.md",
+             "  - MON catalogue and book: mon-catalogue.md"]
     for g in groups:
         if not g["calls"]:
             continue
@@ -605,6 +606,8 @@ def main():
         shutil.rmtree(OUT)
     os.makedirs(os.path.join(DOCS, "calls"))
     shutil.copytree(ASSETS_DIR, os.path.join(DOCS, "assets"))
+    # the how-to of the catalogue JSON and the MON book (docs/mon-catalogue.md)
+    shutil.copy(os.path.join(REPO, "docs", "mon-catalogue.md"), os.path.join(DOCS, "mon-catalogue.md"))
 
     for o, c in calls.items():
         with open(os.path.join(DOCS, "calls", o + ".md"), "w", encoding="utf-8") as f:

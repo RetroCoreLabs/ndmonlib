@@ -1,0 +1,40 @@
+# Build the MON book (a PDF made from metadata/mon_catalogue.json by tools/make_mon_book.py).
+# Every push keeps it as an artifact; a published release gets it attached. The PDF is not
+# kept in git.
+name: MON book
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  book:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the fonts and Pango that WeasyPrint draws with
+        run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core libpango-1.0-0 libpangoft2-1.0-0
+      - name: Install the pinned Python packages
+        run: pip install -r tools/requirements-docs.txt
+      - name: Check the catalogue
+        run: python3 tools/generate_mon_catalogue.py --check
+      - name: Build the book
+        run: python3 tools/make_mon_book.py -o mon-book.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mon-book
+          path: mon-book.pdf
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" mon-book.pdf --clobber
