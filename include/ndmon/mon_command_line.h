@@ -42,6 +42,8 @@ enum {
                              * the host carries it out or says by name that it does not        */
     MON_COMMAND_EMPTY = 6,  /* a line with no name on it: nothing done                         */
     MON_COMMAND_MODE = 7,   /* MODE: a job has begun (mon_mode.h): the host runs its lines      */
+    MON_COMMAND_RT_LOADER = 8, /* RT-LOADER: the loader has begun (mon_rt_loader.h): the host
+                                * gives it each line until it exits or stops            */
 };
 
 /* Where a command line comes from. A form measured at one door is not measured at another. */

@@ -340,6 +340,8 @@ typedef struct MonSession {
 
     /* The question a command at the @ prompt has open (mon_command_line.h), or NULL */
     struct MonCommandPending* pending_command;
+    /* The RT LOADER running in this session (mon_rt_loader.h); NULL: none */
+    struct MonRtLoader* rt_loader;
 
     /* The MODE jobs running in this session, or NULL (mon_mode.c; freed by mon_session_end) */
     struct MonModeState* mode;

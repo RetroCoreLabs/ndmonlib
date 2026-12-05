@@ -46,6 +46,7 @@ add_library(mon STATIC
     src/support/mon_xrout.c
     src/support/mon_segments.c
     src/support/mon_rt.c
+    src/support/mon_rt_loader.c
     ${MON_HANDLER_SOURCES}
 )
 

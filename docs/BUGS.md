@@ -6,6 +6,22 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M72 - RT LOADER: what is read from one case, and what stops (open, 2026-12-06)
+
+nd-lang docs/measurements/rt-loader-dialogue-2026-12-06.md (run 4, lane 2). Rules mon_rt_loader.c
+takes from single cases, so not proven general: a NEW-SEGMENT number with an 8 or 9 in it gets
+the lowest free number and "NEW SEGMENT NO:" (2529 only; 132, 150, 2530 were silent); the third
+NEW-SEGMENT of a load operation gives THIS COMMAND IS NOT ALLOWED NOW (one case, "NEW-SEGMENT,2,,,").
+Stops by name, not measured: LOAD (plan-xmsg 5b step 3, not built), a shortened loader command,
+NEW-SEGMENT with no number or with type/protection/WP-NP, DECLARE-PROGRAM with an address,
+CHANGE-RT-DESCRIPTION of a missing program or inside a load operation (the texts NO SUCH
+RT-PROGRAM NAME and THIS COMMAND IS NOT ALLOWED NOW were seen in runs 1-2 but their framing was not
+kept), RELEASE-SEGMENT of a used segment, END-LOAD with no load operation, WRITE-PROGRAMS to a file,
+HELP and every other loader command. WRITE-PROGRAMS on lane 2 also lists SINTRAN III's own RT
+programs (DUMMY, XROUT, BAK01, ...) in an order not known; ndmonlib lists only its own, in place
+order. Why segment 150B (made by NEW-SEGMENT, nothing loaded) was PARAMETER NO.  3 IS ILLEGAL for
+CHANGE-RT-DESCRIPTION is not known; ndmonlib refuses a segment with nothing loaded the same way.
+
 ## M71 - RT descriptions and RT LOADER segments after a new start of SINTRAN III: not measured (open, 2026-12-06)
 
 The RT LOADER (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md) makes RT descriptions

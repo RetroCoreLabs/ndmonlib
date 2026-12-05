@@ -18,6 +18,7 @@
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_mode.h"
+#include "mon_rt_loader.h"
 #include "ndmon/mon_session.h"
 #include "ndmon/mon_segments.h"
 #include "ndmon/mon_terminal_state.h"
@@ -862,6 +863,15 @@ static int run_dump_program_reentrant(const Fields* f, const char* text, char* w
  * with B, right-aligned in 16, 8 and 8 columns, three blanks, the name. Lane 2 also listed two
  * "ND-500 STANDARD DOMAIN:" lines first (CAT-CAT5-B, NC-A); ndmonlib keeps no standard domains of
  * the ND-500 monitor, so it has none to list. */
+/* RT-LOADER: the RT LOADER dialogue begins (mon_rt_loader.h; its start text after the echo, nd-lang
+ * docs/measurements/rt-loader-dialogue-2026-12-06.md). Parameters were not measured. */
+static int run_rt_loader(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    if (text[0]) return no(why, why_max, "RT-LOADER with parameters (not measured)");
+    if (mon_rt_loader_begin(why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_RT_LOADER;
+}
+
 static int run_list_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
     char line[96];
     (void)text;
@@ -920,6 +930,7 @@ static const Row rows[] = {
     {"DUMP-PROGRAM-REENTRANT", PROMPT, NULL, run_dump_program_reentrant, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED},
     {"LIST-REENTRANT", PROMPT, NULL, run_list_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
+    {"RT-LOADER", PROMPT, NULL, run_rt_loader, {NULL}, false, true, NULL, JOB_NOT_MEASURED},
 };
 #define NROWS (sizeof rows / sizeof rows[0])
 

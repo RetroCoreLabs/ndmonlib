@@ -200,3 +200,10 @@ add_executable(test_rt
 )
 target_link_libraries(test_rt PRIVATE mon)
 add_test(NAME rt COMMAND test_rt)
+
+# The RT LOADER dialogue (mon_rt_loader.h), byte for byte against lane 2
+add_executable(test_rt_loader
+    unit/test_rt_loader.c
+)
+target_link_libraries(test_rt_loader PRIVATE mon)
+add_test(NAME rt_loader COMMAND test_rt_loader)
