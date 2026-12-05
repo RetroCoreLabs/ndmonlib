@@ -525,6 +525,12 @@ static void test_343B(void)
     confg_case(&c, 2, 022);
     check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
           "ND-100 343B function 2 index 22B (terminals, counted live): stopped by name");
+    confg_case(&c, 2, 7);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && c.skip == 1 && nd100_mem[04461] == 042,
+          "ND-100 343B function 2 index 7 (baks in use, MXTBPROGS): 42B (MONIE)");
+    confg_case(&c, 2, 030);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && c.skip == 1 && nd100_mem[04461] == 060,
+          "ND-100 343B function 2 index 30B (open files, VOPFI): 60B (MONIE)");
     memcpy(ses->user, saved_user, sizeof saved_user);
 }
 

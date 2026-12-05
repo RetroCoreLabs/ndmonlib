@@ -14,9 +14,11 @@ functions 1, 2, 4 and 5 with subindex 0 from the values the lane-2 SINTRAN gave 
 of 56B or more gives 3201B. Open, each stops by name: function 3 (write save area) and 6 (special);
 a subindex other than 0 (the array and descriptor entries 36B, 37B, 41B, 42B, 46B, 47B, 52B-55B);
 another user (MNCFG gives 25 unless the function is one of the entry's user functions); function 0
-or above 6 (201 by the source); and the five live counts (function 2 of 7B baks in use, 22B
-terminals, 30B open files; function 5 of 20B free RT programs and 21B free user segments), which
-SINTRAN computes from its own tables and ndmonlib has no model of yet. The table is the lane-2
+or above 6 (201 by the source); and the three counts MNCFG makes from SINTRAN's tables (function 2
+of 22B, TERCNT, the terminals in the timer table; function 5 of 20B, RTFREE, free user RT programs,
+and 21B, SGFREE, free user segments), which ndmonlib has no model of yet. Function 2 of 7B (BAKS IN
+USE, MXTBPROGS) is computed from index 6 as the system start does (PH-P2-OPPSTART.NPL); 30B (OPEN
+FILES, VOPFI) is fixed at generation and taken from the table. The table is the lane-2
 system's generation; ndmonlib has no generation of its own.
 
 ## M66 - 336B IOMTY on the ND-100: only functions 301B and 303B are carried out (open, 2026-12-05)

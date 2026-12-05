@@ -19,10 +19,15 @@
  * and the value written, or P+1 with A 201B or 3201B and the value word kept. S3-CONFIG-E01 makes
  * this call after its MON 336 (sintranx BUGS S48: function 2, index 1).
  *
- * The values below are that system's (they describe how the lane-2 SINTRAN was generated). Five
- * of them count something live in SINTRAN (baks in use, terminals, open files, free RT programs,
- * free user segments: routines and live cells in MNCFG); those stop by name rather than give the
- * lane-2 count. Functions 3 (write) and 6 (special), a subindex other than 0, a user other than
+ * The values below are that system's (they describe how the lane-2 SINTRAN was generated). Three
+ * of them are counted by a routine in MNCFG from SINTRAN's own tables (TERCNT the terminals in the
+ * timer table, RTFREE the free user RT programs, SGFREE the free user segments); those stop by name
+ * rather than give the lane-2 count. Function 2 of index 7 (BAKS IN USE) reads MXTBPROGS, which the
+ * system start sets once (PH-P2-OPPSTART.NPL): the generated number of terminal/TAD background
+ * programs, or MXBPROGS (index 6) when that is smaller; it is computed here from the two values of
+ * index 6 in the same way (lane 2: generated 171B, MXBPROGS 42B, MONIE gave 42B). Function 2 of
+ * index 30B (OPEN FILES) is VOPFI, the smaller of the open file table and the number of buffers,
+ * also fixed at generation. Functions 3 (write) and 6 (special), a subindex other than 0, a user other than
  * SYSTEM (MNCFG answers 25 for a background program of another user unless the function is in
  * the entry's user bits, not measured), and function 0 or above 6 (201 by the source, not
  * measured) stop by name (BUGS M67).
@@ -45,7 +50,8 @@ MonResult mon_343B_Configuration(MonContext* ctx) {
 }
 
 #define CFG_ERR(code) (-(int32_t)(code))   /* P+1 with this code in A */
-#define CFG_LIVE      INT32_MIN            /* a live count: stopped by name */
+#define CFG_LIVE      INT32_MIN            /* a count made from SINTRAN's tables: stopped by name */
+#define CFG_BAKS      (INT32_MIN + 1)      /* MXTBPROGS: computed from index 6 */
 #define CFG_INDEXES   056                  /* 3201 for this index and above (MONIE: 56B-77B) */
 
 /* MONIE (lane 2, user SYSTEM, subindex 0): per index the answer of function 1, 2, 4 and 5. */
@@ -57,7 +63,7 @@ static const int32_t confg_answers[CFG_INDEXES][4] = {
     {05, 05, 012, CFG_ERR(0201)},   /* 4B BATCHES */
     {010, 010, 020, CFG_ERR(0201)},   /* 5B SPOOLERS */
     {042, 042, 0171, CFG_ERR(0201)},   /* 6B BAKS */
-    {CFG_ERR(0201), CFG_LIVE, CFG_ERR(0201), CFG_ERR(0201)},   /* 7B BAKS IN USE */
+    {CFG_ERR(0201), CFG_BAKS, CFG_ERR(0201), CFG_ERR(0201)},   /* 7B BAKS IN USE */
     {010, 010, 010, CFG_ERR(0201)},   /* 10B DEBUGGERS */
     {060, 060, 0201, CFG_ERR(0201)},   /* 11B ND500 PROCS */
     {020, 020, 040, CFG_ERR(0201)},   /* 12B RFA SEGMENTS */
@@ -74,7 +80,7 @@ static const int32_t confg_answers[CFG_INDEXES][4] = {
     {CFG_ERR(0201), CFG_ERR(0201), 036, CFG_ERR(0201)},   /* 25B INT. DEV. (TOTAL) */
     {CFG_ERR(0201), CFG_ERR(0201), 02, CFG_ERR(0201)},   /* 26B INT. DEV. (BLOCK) */
     {CFG_ERR(0201), CFG_ERR(0201), 014, CFG_ERR(0201)},   /* 27B SIBAS */
-    {CFG_ERR(0201), CFG_LIVE, CFG_ERR(0201), CFG_ERR(0201)},   /* 30B OPEN FILES */
+    {CFG_ERR(0201), 060, CFG_ERR(0201), CFG_ERR(0201)},   /* 30B OPEN FILES */
     {0160, 0160, CFG_ERR(0201), CFG_ERR(0201)},   /* 31B ALLOCATED MEMORY */
     {CFG_ERR(0201), CFG_ERR(0201), 01, CFG_ERR(0201)},   /* 32B MON LAMU (PRESENT) */
     {040, 040, CFG_ERR(0201), CFG_ERR(0201)},   /* 33B MAX NUMBER OF LAMUS */
@@ -127,7 +133,13 @@ MonResult mon_work_343B_Configuration(MonContext* ctx, MonArgs_343B* a) {
         mon_set_error(ctx, 03201);   /* illegal index */
         return MON_ERROR;
     }
-    const int32_t v = confg_answers[index][col];
+    int32_t v = confg_answers[index][col];
+    if (v == CFG_BAKS) {
+        /* PH-P2-OPPSTART.NPL: IF generated > MXBPROGS THEN MXBPROGS ELSE generated; =: MXTBPROGS */
+        const int32_t generated = confg_answers[6][2];
+        const int32_t mxbprogs = confg_answers[6][1];
+        v = (generated > mxbprogs) ? mxbprogs : generated;
+    }
     if (v == CFG_LIVE) {
         snprintf(reason, sizeof reason,
                  "Configuration (343B): function %oB, index %oB is a live count in SINTRAN, not "
