@@ -6,6 +6,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M67 - 343B CONFG on the ND-100: only reads with subindex 0, by user SYSTEM (open, 2026-12-05)
+
+Built from the NPL source (RP-P2-CONFG.NPL, MNCFG) and nd-lang probe MONIE on lane 2 (nd-lang
+`docs/measurements/moncall-336b-nd100-2026-12-05.md`). `mon_work_343B_Configuration` answers
+functions 1, 2, 4 and 5 with subindex 0 from the values the lane-2 SINTRAN gave user SYSTEM; an index
+of 56B or more gives 3201B. Open, each stops by name: function 3 (write save area) and 6 (special);
+a subindex other than 0 (the array and descriptor entries 36B, 37B, 41B, 42B, 46B, 47B, 52B-55B);
+another user (MNCFG gives 25 unless the function is one of the entry's user functions); function 0
+or above 6 (201 by the source); and the five live counts (function 2 of 7B baks in use, 22B
+terminals, 30B open files; function 5 of 20B free RT programs and 21B free user segments), which
+SINTRAN computes from its own tables and ndmonlib has no model of yet. The table is the lane-2
+system's generation; ndmonlib has no generation of its own.
+
 ## M66 - 336B IOMTY on the ND-100: only functions 301B and 303B are carried out (open, 2026-12-05)
 
 The ND-100 form was measured on lane 2 with nd-lang probes MONIB, MONIC and MONID (nd-lang

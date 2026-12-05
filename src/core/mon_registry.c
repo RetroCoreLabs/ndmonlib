@@ -173,6 +173,7 @@ extern MonResult mon_337B_ChangeSegment(MonContext* ctx);
 extern MonResult mon_33B_AltPageTable(MonContext* ctx);
 extern MonResult mon_340B_ReadSystemRecord(MonContext* ctx);
 extern MonResult mon_341B_SegmentFunction(MonContext* ctx);
+extern MonResult mon_343B_Configuration(MonContext* ctx);
 extern MonResult mon_34B_NormalPageTable(MonContext* ctx);
 extern MonResult mon_35B_OutNumber(MonContext* ctx);
 extern MonResult mon_36B_NoWaitSwitch(MonContext* ctx);
@@ -2017,6 +2018,17 @@ void mon_register_all_handlers(void) {
         mon_341B_SegmentFunction,  /* Handler */
         MON_STATUS_NOT_IMPLEMENTED,    /* Status */
         5             /* Param count */
+    );
+    mon_register_ex(
+        227,           /* MON number (decimal) */
+        "343B",         /* Octal string */
+        "CONFG",    /* Short name */
+        "Configuration",          /* Long name */
+        "System configuration read/write by index (VSX); internal use. ND-100 form from RP-P2-CONFG.NPL and",  /* Description */
+        "[I] FunctionCode (INTEGER): 1-6.\n[I] ParameterIndex (INTEGER): the FUNARR entry.\n[I] SubIndex (INTEGER).\n[IO] Value (INTEGER).",  /* Parameter details */
+        mon_343B_Configuration,  /* Handler */
+        MON_STATUS_IN_PROGRESS,    /* Status */
+        4             /* Param count */
     );
     mon_register(
         28,           /* MON number (decimal) */

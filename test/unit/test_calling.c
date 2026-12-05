@@ -475,6 +475,59 @@ static void test_336B(void)
           "ND-100 336B function 300B (not measured): stopped by name");
 }
 
+/* 343B CONFG on the ND-100 as lane 2 answered user SYSTEM (nd-lang probe MONIE, SINTRAN III
+ * VSX/500 L on nd100x, 2026-12-05, nd-lang docs/measurements/moncall-336b-nd100-2026-12-05.md):
+ * A = a list of the addresses of the function, the index, the subindex and the value. A known value:
+ * the skip return, A as loaded, the value written. Function 1 index 0: P+1 A 201B; index 56B and
+ * above: P+1 A 3201B; the value word kept on an error. */
+static void confg_case(MonNd100 *c, uint16_t func, uint16_t index)
+{
+    nd100_init(c);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_mem[04462] = 04456; nd100_mem[04463] = 04457; nd100_mem[04464] = 04460; nd100_mem[04465] = 04461;
+    nd100_mem[04456] = func; nd100_mem[04457] = index; nd100_mem[04460] = 0; nd100_mem[04461] = 0123456;
+    c->a = 04462; c->x = 04470;   /* S3-CONFIG-E01's call 16 (sintranx S48) */
+}
+
+static void test_343B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 343B CONFG ==\n");
+    MonSession *ses = mon_session();
+    char saved_user[sizeof ses->user];
+    memcpy(saved_user, ses->user, sizeof saved_user);
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "GUEST");
+    confg_case(&c, 2, 1);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
+          "ND-100 343B from user GUEST (not measured): stopped by name");
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");   /* MONIE ran as SYSTEM */
+    confg_case(&c, 2, 1);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 04462
+              && nd100_mem[04461] == 0100,
+          "ND-100 343B function 2 index 1, S3-CONFIG's call: skip, A kept, value 100B (MONIE)");
+    confg_case(&c, 4, 021);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && c.skip == 1 && nd100_mem[04461] == 01625,
+          "ND-100 343B function 4 index 21B: value 1625B (MONIE)");
+    confg_case(&c, 1, 0);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0201
+              && nd100_mem[04461] == 0123456,
+          "ND-100 343B function 1 index 0: P+1, A 201B, value kept (MONIE)");
+    confg_case(&c, 2, 036);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && c.skip == 0 && c.a == 03201,
+          "ND-100 343B function 2 index 36B subindex 0: P+1, A 3201B (MONIE)");
+    confg_case(&c, 2, 056);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && c.skip == 0 && c.a == 03201,
+          "ND-100 343B index 56B: P+1, A 3201B (MONIE)");
+    confg_case(&c, 3, 1);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "343B") != NULL,
+          "ND-100 343B function 3 (write, not measured): stopped by name");
+    confg_case(&c, 2, 022);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
+          "ND-100 343B function 2 index 22B (terminals, counted live): stopped by name");
+    memcpy(ses->user, saved_user, sizeof saved_user);
+}
+
 /* 200B XMSGFunction on the ND-100 as lane 2 answered (nd-lang probe MONXA, SINTRAN III VSX/500 L
  * with XMSG running, 2026-12-04, nd-lang docs/measurements/xmsg-first-functions-2026-12-04.md):
  * XFDUM (T=0) back at P+1 with T 1, A 010214B (the password), D 006707B (the configuration mask),
@@ -1450,6 +1503,7 @@ int main(void)
     test_66B();
     test_322B();
     test_336B();
+    test_343B();
     test_200B();
     test_no_form();
     test_host_call();

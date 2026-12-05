@@ -83,3 +83,50 @@ extraction:
   validated: false
   ocr_corrected: false
   method: NPL source reverse-engineering (verified handler body)
+emulation:
+  status: in_progress
+  ndmonlib_handler: ndmonlib/src/handlers/mon_343B_Configuration.c
+  updates_2026_12_05:
+    - topic: The ND-100 form and the read functions 1, 2, 4 and 5 measured on lane 2
+      status: verified
+      detail: >-
+        S3-CONFIG-E01 (sintranx BUGS S48) makes MON 343 after its MON 336 (MON-LOG call 16, P=043426:
+        A=004462B, the list 004456B 004457B 004460B 004461B, function 2, index 1, subindex 0; X=004470B).
+        The NPL source (RP-P2-CONFG.NPL, MNCFG) gives the entry: A a parameter list FUNCTION,
+        PARAMETER INDEX, PARAMETER SUBINDEX, VALUE (in/out); skip return OK, else A the error code
+        (25, 33, 174, 201, 3201). nd-lang probe MONIE (SINTRAN III VSX/500 L on nd100x, lane 2,
+        2026-12-05, user SYSTEM, nd-lang docs/measurements/moncall-336b-nd100-2026-12-05.md) read
+        functions 1, 2, 4 and 5 for the indexes 0-77B with subindex 0: a known value gives the skip
+        return with A as loaded and the value written; otherwise P+1 with A 201B (function not legal
+        for that index) or 3201B (index 56B and above, and the descriptor and array entries with
+        subindex 0), the value word kept. The order of the entries is the source's with the VSX parts
+        in (0 STANDARD SYSTEM ... 55B NUCLEUS CONFIGURATION); every answer matches the legal functions
+        of its FUNARR entry. Function 2 index 1 (DEVICE BUFFERS) is 100B.
+calling:
+  nd100:
+    available: true
+    list_reg: A
+    params:
+      - {name: FunctionCode, loc: list, index: 0, kind: int16, source: {doc: npl, note: 'RP-P2-CONFG.NPL MNCFG: FUNCTION; nd-lang probe MONIE'}}
+      - {name: ParameterIndex, loc: list, index: 1, kind: int16, source: {doc: npl, note: 'PARAMETER INDEX (the FUNARR entry)'}}
+      - {name: SubIndex, loc: list, index: 2, kind: int16, source: {doc: npl, note: 'PARAMETER SUBINDEX'}}
+      - {name: Value, loc: list, index: 3, kind: int_array, count: 1, io: O, when: success, source: {doc: npl, note: 'VALUE (in/out), written by PUTVAL; MONIE: kept on an error'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: probe, note: 'MONIE: the skip return with A as loaded; P+1 with 201B or 3201B in A'}
+    measured:
+      - what: 'Functions 1, 2, 4 and 5, indexes 0-77B, subindex 0, user SYSTEM: the table in ndmonlib src/handlers/mon_343B_Configuration.c (confg_answers); index 56B and above 3201B for every function.'
+        evidence: nd-lang tools/image/nd100-probes/MONIE.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-05)
+    handler_check:
+      ndmonlib: src/handlers/mon_343B_Configuration.c (mon_work_343B_Configuration)
+  nd500:
+    available: false
+    note: 'Not measured; the ND-500 entry stops by name.'
+changes:
+  - date: '2026-12-05'
+    field: emulation, calling
+    old: (none)
+    new: 'calling.nd100 from the NPL source and probe MONIE; functions 1, 2, 4 and 5 with subindex 0 carried out from the lane-2 values; writes, special, live counts, other subindexes and other users stop by name'
+    why: 'S3-CONFIG-E01 stopped at MON 343 in sintranx once 336B was built (BUGS S48): no handler.'

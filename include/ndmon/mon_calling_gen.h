@@ -3873,6 +3873,55 @@ static inline MonResult mon_nd100_336B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 343B Configuration (metadata/calls/343B_Configuration.yaml) ------------------------------------------- */
+typedef struct MonArgs_343B {
+    uint32_t FunctionCode;
+    uint32_t ParameterIndex;
+    uint32_t SubIndex;
+    uint32_t Value[1];
+} MonArgs_343B;
+MonResult mon_work_343B_Configuration(MonContext *ctx, MonArgs_343B *a);
+
+static inline int mon_fetch_nd100_343B(MonNd100 *c, MonArgs_343B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->FunctionCode = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->ParameterIndex = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->SubIndex = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    return 0;
+}
+static inline void mon_return_nd100_343B(MonContext *ctx, MonNd100 *c, const MonArgs_343B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        {   /* Value: 1 words at the address in list entry 3 */
+            const uint16_t at = c->read_word(c->cpu, (uint16_t)(c->a + 3u));
+            for (uint32_t k = 0; k < 1u; k++) c->write_word(c->cpu, (uint16_t)(at + k), (uint16_t)a->Value[k]);
+        }
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_343B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_343B a;
+    a.FunctionCode = 0;
+    a.ParameterIndex = 0;
+    a.SubIndex = 0;
+    const int e = mon_fetch_nd100_343B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_343B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_343B_Configuration(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_343B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 400B ErrorReturn (metadata/calls/400B_ErrorReturn.yaml) --------------------------------------------- */
 typedef struct MonArgs_400B {
     uint32_t no_parameters;  /* the call has none; C has no empty struct */
