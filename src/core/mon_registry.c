@@ -449,7 +449,7 @@ void mon_register_all_handlers(void) {
         "Reads any number of bytes from a file. The read operation must start at the beginning of a block. Th",  /* Description */
         "[I] FileNo (INTEGER2): File number. See OpenFile.\\n[I] WaitFlag (INTEGER2): Wait flag. 0=suspend until complete, non-zero=continue (use AwaitFileTransfer to check).\\n[O] Buff (BYTES): Buffer to receive transferred data (output). Must start on even byte address.\\n[I] BlockNo (INTEGER2): Block number to start reading from. Use -1 to read the next block.\\n[I] NoOfBytes (LONGINT): Number of bytes to read.",  /* Parameter details */
         mon_117B_ReadFromFile,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         5             /* Param count */
     );
     mon_register_ex(
@@ -471,7 +471,7 @@ void mon_register_all_handlers(void) {
         "Writes any number of bytes to a file. The read operation must start at the beginning of a block. The",  /* Description */
         "[I] FileNo (INTEGER2): File number. See OpenFile.\\n[I] ReturnFlag (INTEGER2): Wait flag. 0=suspend until complete, non-zero=continue (use AwaitFileTransfer to check).\\n[I] Buff (BYTES): Buffer containing data to be transferred.\\n[I] BlockNo (INTEGER2): Block number to start writing from. Use -1 to write to the next block.\\n[I] NoOfBytes (LONGINT): Number of bytes to be written.",  /* Parameter details */
         mon_120B_WriteToFile,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         5             /* Param count */
     );
     mon_register_ex(
@@ -504,7 +504,7 @@ void mon_register_all_handlers(void) {
         "Releases a reserved device or file. The resource can then be used by another program. You reserve a ",  /* Description */
         "[I] DeviceNumber (INTEGER): Logical device number. See appendix B.\\n[I] IOFlag (INTEGER): Input or output flag. Use 0 for the input part and 1 for the output part.",  /* Parameter details */
         mon_123B_ReleaseResource,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -667,7 +667,7 @@ void mon_register_all_handlers(void) {
         "Checks that a device is not reserved. If it is reserved, you will receive information about which RT",  /* Description */
         "[I] DeviceNumber (INTEGER2): Logical device number. See appendix B.\\n[I] IOFlag (INTEGER2): Input/output flag. 0=input part, 1=output part.\\n[O] ReturnValue (INTEGER2): RT description address of reserving RT program (output). 0=not reserved, -1=error.",  /* Parameter details */
         mon_140B_ReservationInfo,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(
@@ -689,7 +689,7 @@ void mon_register_all_handlers(void) {
         "Outputs a user-defined, real-time error. The error message is output on the error device, i.e. norma",  /* Description */
         "[I] ErrorNumber (INTEGER): Error number (50-69). This number is output following ERROR.\\n[I] SubErrorNumber (INTEGER): Suberror number.",  /* Parameter details */
         mon_142B_ToErrorDevice,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -942,7 +942,7 @@ void mon_register_all_handlers(void) {
         "Gets the terminal type. The terminal type tells SINTRAN III how to handle a particular terminal. A w",  /* Description */
         "[I] DeviceNumber (INTEGER2): The logical device number of the terminal. Use 1 for your own terminal in background programs. You may specify TADs.\\n[O] TerminalType (INTEGER2): The terminal type (output). See appendix H for terminal types.",  /* Parameter details */
         mon_16B_GetTerminalType,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register(
@@ -1033,7 +1033,7 @@ void mon_register_all_handlers(void) {
         "Sets the type of a terminal. The terminal type tells SINTRAN III how to handle a particular terminal",  /* Description */
         "[I] DeviceNumber (INTEGER2): The logical device number of the terminal. Use 1 for your own terminal in background programs.\\n[I] TerminalType (INTEGER2): The terminal type. See appendix H for terminal types.",  /* Parameter details */
         mon_17B_SetTerminalType,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -1044,7 +1044,7 @@ void mon_register_all_handlers(void) {
         "Reads one byte from a character device, e.g. a terminal or an opened file. If the device is a word-o",  /* Description */
         "[I] DeviceNumber (INTEGER): Logical device number. Use 1 for your own terminal.\\n[O] ReturnValue (INTEGER): The read byte.",  /* Parameter details */
         mon_1B_InByte,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register(
@@ -1208,7 +1208,7 @@ void mon_register_all_handlers(void) {
         "Creates a file. The file may be indexed, contiguous, or allocated. Most files are indexed. The size ",  /* Description */
         "[I] FileName (STRING): File name. Default file type is :DATA.\\n[I] StartAddress (INTEGER2): Start address in the directory. Use 0 if you want to create a contiguous or indexed file.\\n[I] NoOfPages (INTEGER2): Length of the file in pages. Use 0 if you want to create an indexed file.",  /* Parameter details */
         mon_221B_CreateFile,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(
@@ -1679,7 +1679,7 @@ void mon_register_all_handlers(void) {
         "Writes one byte to a character device, e.g. a terminal or an opened file. If the device is a word-or",  /* Description */
         "[I] DeviceNumber (INTEGER): Logical device number. See appendix B. Use 1 for your own terminal.\\n[I] OutputValue (INTEGER): The byte to write.",  /* Parameter details */
         mon_2B_OutByte,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -1852,7 +1852,7 @@ void mon_register_all_handlers(void) {
         "User Environment administrator. Sub-function selector in arg[0], range [1..8].",  /* Description */
         "[IO] Selector (INTEGER): sub-function 1..8; set to 124B on range error.",  /* Parameter details */
         mon_321B_UEAdministrator,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Live carved worker (003-S3CP); 312B still hard-codes presence */
+        MON_STATUS_IN_PROGRESS,    /* Live carved worker (003-S3CP); 312B still hard-codes presence */
         0             /* Param count */
     );
     mon_register_ex(
@@ -1973,7 +1973,7 @@ void mon_register_all_handlers(void) {
         "Gets a SINTRAN III error message text. Appendix A shows the messages connected to each error number.",  /* Description */
         "[I] ErrorNo (INTEGER): Error number (octal) of message to retrieve. Do not use 0.\\n[O] Buffer (STRING): Buffer to receive error message text (128 chars).",  /* Parameter details */
         mon_334B_GetErrorMessage,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -2103,7 +2103,7 @@ void mon_register_all_handlers(void) {
         "When you press a key on the terminal, a character is normally displayed. This is called echo. You mo",  /* Description */
         "[I] DeviceNumber (INTEGER2): The terminal's logical device number. See appendix B. Only needed for RT programs. Background programs ignore this parameter. The user's terminal is assumed.\\n[I] EchoStrategy (INTEGER2): Echo strategy: <0=No echo, 0=Echo all, 1=Echo except control chars, 2=MAC echo, 3-6=System defined, 7=User-defined table.\\n[I] Table (INTEGER2[8]): User-defined echo table (128 bits for ASCII chars). Only used when EchoStrategy=7. Bit 0 means echo that character.",  /* Parameter details */
         mon_3B_SetEcho,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register(
@@ -2113,7 +2113,7 @@ void mon_register_all_handlers(void) {
         "ErrorReturn",          /* Long name */
         "Terminates the program and sets an error code. The error code can be tested by the commands IF-ERROR",  /* Description */
         mon_400B_ErrorReturn,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         0             /* Param count */
     );
     mon_register_ex(
@@ -2223,7 +2223,7 @@ void mon_register_all_handlers(void) {
         "Connects a file as a segment to your domain. You can then access the file as a logical segment. This",  /* Description */
         "[I] FileNo (INTEGER2): File number. See OpenFile.\\n[I] LogSegmentNo (INTEGER2): Logical segment number in the domain. The segment number must be free. Use 0 to select the first free segment.\\n[I] AccessType (INTEGER2): Access type: 0=file contains initial data, 1=uninitialized empty file, 2=primarily sequential access, 3=combination of 1 and 2.\\n[O] SegmentNo (INTEGER2): Logical segment number selected (returned if LogSegmentNo was 0).",  /* Parameter details */
         mon_412B_FileAsSegment,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         4             /* Param count */
     );
     mon_register_ex(
@@ -2234,7 +2234,7 @@ void mon_register_all_handlers(void) {
         "Disconnects a file as a segment in your domain. FileAsSegment allows files to be accessed as segment",  /* Description */
         "[I] FileNumber (INTEGER2): File number. See OpenFile.\\n[I] LogSegmentNumber (INTEGER2): Segment number (optional parameter).",  /* Parameter details */
         mon_413B_FileNotAsSegment,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -2267,7 +2267,7 @@ void mon_register_all_handlers(void) {
         "Writes all modified pages of a segment back to the disk.\n\n- Not allowed when fixed in memory.",  /* Description */
         "[I] LogSegmentNo (INTEGER2): Logical segment number in the domain. If 0, the segment number is retrieved from the parameter address.\\n[I] FirstPage (INTEGER2): First logical page in the segment.\\n[I] LastPage (INTEGER2): Last logical page in the segment.",  /* Parameter details */
         mon_416B_SaveND500Segment,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(
@@ -2289,7 +2289,7 @@ void mon_register_all_handlers(void) {
         "Gets information about an opened file. An object entry describes each file. It contains the file nam",  /* Description */
         "[I] FileNumber (WORD): The file number. See OpenFile.\\n[O] Buff (BYTES[64]): The 64 byte object entry buffer. See appendix C.\\n[O] W1: Standard Error Code on error.",  /* Parameter details */
         mon_41B_ReadObjectEntry,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -2322,7 +2322,7 @@ void mon_register_all_handlers(void) {
         "Connects an empty data segment to the user's domain and reserves space for it on the swap file. The ",  /* Description */
         "[I] SizeInBytes (INTEGER): Segment size in bytes.\\n[I] LogSegmentNo (INTEGER): Logical segment number to use. Use 0 for system to select first available free segment.\\n[O] RetLogSegmentNo (INTEGER): Returns the logical segment number actually selected.",  /* Parameter details */
         mon_422B_GetScratchSegment,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(
@@ -2443,7 +2443,7 @@ void mon_register_all_handlers(void) {
         "Closes one or more files. Files must be opened before they are accessed. Afterwards they should be c",  /* Description */
         "[I] FileNumber (INTEGER): File number returned when the file was opened.\n-1 = close all files not permanently open\n-2 = close all files including scratch and permanently open files",  /* Parameter details */
         mon_43B_CloseFile,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(
@@ -2565,7 +2565,7 @@ void mon_register_all_handlers(void) {
         "Writes a string to a device, e.g. a terminal or an opened file.\n\n- This is the most efficient way to",  /* Description */
         "[I] DeviceNo (INTEGER2): Logical device number, e.g. a file number. See appendix B. You may use 1 for your own terminal. Use the SINTRAN III open file number if output to a file.\\n[I] NoOfBytes (INTEGER2): Number of bytes to write (max 2048).\\n[I] Buffer (STRING): String to be output.",  /* Parameter details */
         mon_504B_OutputString,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(
@@ -2609,7 +2609,7 @@ void mon_register_all_handlers(void) {
         "Opens a file. You cannot access a file before you open it. Specify what kind of access you want, e.g",  /* Description */
         "[IO] FileNo (INTEGER): If 0 on input, returns the ND-500 open file number. Otherwise specifies the file number to use.\\n[I] AccessCode (INTEGER): Access code specifying type of file access:\n0 = Sequential write\n1 = Sequential read\n2 = Random read or write\n3 = Random read only\n4 = Sequential read or write\n5 = Sequential write append\n6 = Random read or write common on contiguous files\n7 = Random read common on contiguous files\n8 = Random read or write on contiguous files (direct transfer for RT programs)\n9 = Random read, write append for WriteToFile\\n[I] FileName (STRING): File name string (up to 64 characters). If empty, name is read from terminal.\\n[I] FileType (STRING): Default file type string (up to 4 characters), e.g. 'SYMB'.",  /* Parameter details */
         mon_50B_OpenFile,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         4             /* Param count */
     );
     mon_register_ex(
@@ -2631,7 +2631,7 @@ void mon_register_all_handlers(void) {
         "Selects various terminal functions. You may stop output on full page. Input may be converted to uppe",  /* Description */
         "[I] DeviceNumber (INTEGER): Logical device number of the terminal. See appendix B. Use 1 for your own terminal.\\n[I] Mode (INTEGER): Terminal mode (0-15):\nBit 0: Capital letters (1=yes)\nBit 1: Delay after return (1=yes)\nBit 2: Stop on full page (1=yes)\nBit 3: Auto-logout on line break (1=yes for modes 8-15)",  /* Parameter details */
         mon_52B_TerminalMode,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -2719,7 +2719,7 @@ void mon_register_all_handlers(void) {
         "Gets the number of bytes in a file. Only the bytes containing data are counted.",  /* Description */
         "[I] FileNumber (INTEGER): File number. See OpenFile.\\n[O] NoOfBytes (INTEGER4): Number of bytes in the file (32-bit value).",  /* Parameter details */
         mon_62B_GetBytesInFile,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -2831,7 +2831,7 @@ void mon_register_all_handlers(void) {
         "Sets the value of the maximum byte pointer in an opened file (i.e. the number of bytes minus 1). The",  /* Description */
         "[I] FileNumber (INTEGER): File number. See OpenFile.\\n[I] MaxBytePointer (INTEGER4): Maximum file size in bytes (32-bit value).",  /* Parameter details */
         mon_73B_SetMaxBytes,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -2842,7 +2842,7 @@ void mon_register_all_handlers(void) {
         "Sets the next byte to be read or written in an opened mass-storage file.\n\n- The bytes in a file are ",  /* Description */
         "[I] FileNumber (INTEGER): File number. See OpenFile.\\n[I] BytePointer (INTEGER4): Start byte in the file (32-bit value). First byte is 0.",  /* Parameter details */
         mon_74B_SetStartByte,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -2864,7 +2864,7 @@ void mon_register_all_handlers(void) {
         "Sets the block size of an opened file. Monitor calls which read randomly from, or write randomly to ",  /* Description */
         "[I] FileNumber (INTEGER2): File number. See OpenFile.\\n[I] BlockSize (LONGINT): Block size in bytes. Must be an even number. Factors of 2048 are most efficient.",  /* Parameter details */
         mon_76B_SetBlockSize,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

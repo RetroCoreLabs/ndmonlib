@@ -13,8 +13,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 51 | 21.2% |
-| In progress | 45 | 18.7% |
+| Validated | 24 | 10.0% |
+| In progress | 72 | 29.9% |
 | Stub | 145 | 60.2% |
 | **Total** | **241** | 100% |
 
@@ -33,69 +33,47 @@ Table columns:
 - **Handler** - the C function; its source is `src/handlers/<Handler>.c`.
 - **Notes** - problems the generator found by comparing the registered status with the handler source.
 
-## Validated - 51
+## Validated - 24
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
 | `0B` | ExitFromProgram (LEAVE) | Validated | 17 | `mon_0B_ExitFromProgram` |  |
-| `1B` | InByte (INBT) | Validated | 159 | `mon_1B_InByte` |  |
-| `2B` | OutByte (OUTBT) | Validated | 96 | `mon_2B_OutByte` |  |
-| `3B` | SetEcho (ECHOM) | Validated | 43 | `mon_3B_SetEcho` |  |
 | `4B` | SetBreak (BRKM) | Validated | 38 | `mon_4B_SetBreak` |  |
 | `11B` | GetBasicTime (TIME) | Validated | 16 | `mon_11B_GetBasicTime` |  |
 | `12B` | SetCommandBuffer (SETCM) | Validated | 37 | `mon_12B_SetCommandBuffer` |  |
 | `13B` | ClearInBuffer (CIBUF) | Validated | 42 | `mon_13B_ClearInBuffer` |  |
-| `16B` | GetTerminalType (MGTTY) | Validated | 48 | `mon_16B_GetTerminalType` |  |
-| `17B` | SetTerminalType (MSTTY) | Validated | 65 | `mon_17B_SetTerminalType` |  |
 | `30B` | GetOwnRTAddress (GETRT) | Validated | 27 | `mon_30B_GetOwnRTAddress` |  |
 | `32B` | OutMessage (MSG) | Validated | 48 | `mon_32B_OutMessage` |  |
-| `41B` | ReadObjectEntry (ROBJE) | Validated | 89 | `mon_41B_ReadObjectEntry` |  |
-| `43B` | CloseFile (CLOSE) | Validated | 59 | `mon_43B_CloseFile` |  |
 | `45B` | GetTypeRing (GTYPR) | Validated | 61 | `mon_45B_GetTypeRing` |  |
-| `50B` | OpenFile (OPEN) | Validated | 164 | `mon_50B_OpenFile` |  |
-| `52B` | TerminalMode (TERMO) | Validated | 41 | `mon_52B_TerminalMode` |  |
 | `54B` | DeleteFile (MDLFI) | Validated | 41 | `mon_54B_DeleteFile` |  |
-| `62B` | GetBytesInFile (RMAX) | Validated | 30 | `mon_62B_GetBytesInFile` |  |
 | `64B` | WarningMessage (ERMSG) | Validated | 14 | `mon_64B_WarningMessage` |  |
 | `70B` | CallCommand (COMMND) | Validated | 82 | `mon_70B_CallCommand` |  |
-| `73B` | SetMaxBytes (SMAX) | Validated | 47 | `mon_73B_SetMaxBytes` |  |
-| `74B` | SetStartByte (SETBT) | Validated | 63 | `mon_74B_SetStartByte` |  |
-| `76B` | SetBlockSize (SETBS) | Validated | 44 | `mon_76B_SetBlockSize` |  |
 | `100B` | StartRTProgram (RT) | Validated | 7 | `mon_100B_StartRTProgram` |  |
 | `113B` | GetCurrentTime (CLOCK) | Validated | 31 | `mon_113B_GetCurrentTime` |  |
 | `114B` | GetTimeUsed (TUSED) | Validated | 24 | `mon_114B_GetTimeUsed` |  |
-| `117B` | ReadFromFile (RFILE) | Validated | 197 | `mon_117B_ReadFromFile` |  |
-| `120B` | WriteToFile (WFILE) | Validated | 145 | `mon_120B_WriteToFile` |  |
 | `122B` | ReserveResource (RESRV) | Validated | 123 | `mon_122B_ReserveResource` |  |
-| `123B` | ReleaseResource (RELES) | Validated | 40 | `mon_123B_ReleaseResource` |  |
-| `140B` | ReservationInfo (WHDEV) | Validated | 59 | `mon_140B_ReservationInfo` |  |
-| `142B` | ToErrorDevice (ERMON) | Validated | 8 | `mon_142B_ToErrorDevice` |  |
 | `143B` | ExecutionInfo (RSIO) | Validated | 35 | `mon_143B_ExecutionInfo` |  |
-| `221B` | CreateFile (CRALF) | Validated | 78 | `mon_221B_CreateFile` |  |
 | `256B` | FullFileName (DEABF) | Validated | 159 | `mon_256B_FullFileName` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 26 | `mon_262B_GetSystemInfo` |  |
 | `263B` | GetDeviceType (GDEVT) | Validated | 80 | `mon_263B_GetDeviceType` |  |
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
 | `317B` | ExecuteCommand (UECOM) | Validated | 86 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
-| `321B` | UEAdministrator (UEADM) | Validated | 113 | `mon_321B_UEAdministrator` | registered VALIDATED but the source says 'NOT YET' - check whether the call is complete |
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
-| `334B` | GetErrorMessage (GETXM) | Validated | 43 | `mon_334B_GetErrorMessage` |  |
-| `400B` | ErrorReturn (MACROE) | Validated | 14 | `mon_400B_ErrorReturn` |  |
-| `412B` | FileAsSegment (FSCNT) | Validated | 78 | `mon_412B_FileAsSegment` |  |
-| `413B` | FileNotAsSegment (FSCDNT) | Validated | 68 | `mon_413B_FileNotAsSegment` |  |
-| `416B` | SaveND500Segment (WSEGN) | Validated | 30 | `mon_416B_SaveND500Segment` |  |
-| `422B` | GetScratchSegment (GSWSP) | Validated | 35 | `mon_422B_GetScratchSegment` |  |
 | `503B` | InputString (DVINST) | Validated | 314 | `mon_503B_InputString` |  |
-| `504B` | OutputString (DVOUTS) | Validated | 149 | `mon_504B_OutputString` |  |
 
-## In progress - 45
+## In progress - 72
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
+| `1B` | InByte (INBT) | In progress | 161 | `mon_1B_InByte` |  |
+| `2B` | OutByte (OUTBT) | In progress | 96 | `mon_2B_OutByte` |  |
+| `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `7B` | ReadBlock (RPAGE) | In progress | 32 | `mon_7B_ReadBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `10B` | WriteBlock (WPAGE) | In progress | 32 | `mon_10B_WriteBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `15B` | SETUP (SETUP) | In progress | 25 | `mon_15B_SETUP` |  |
+| `16B` | GetTerminalType (MGTTY) | In progress | 48 | `mon_16B_GetTerminalType` |  |
+| `17B` | SetTerminalType (MSTTY) | In progress | 65 | `mon_17B_SetTerminalType` |  |
 | `20B` | WCI (WCI) | In progress | 43 | `mon_20B_WCI` |  |
 | `21B` | InUpTo8Bytes (M8INB) | In progress | 69 | `mon_21B_InUpTo8Bytes` |  |
 | `22B` | OutUpTo8Bytes (M8OUT) | In progress | 60 | `mon_22B_OutUpTo8Bytes` |  |
@@ -104,37 +82,59 @@ Table columns:
 | `27B` | GetRTDescr (RTDSC) | In progress | 112 | `mon_27B_GetRTDescr` |  |
 | `35B` | OutNumber (IOUT) | In progress | 74 | `mon_35B_OutNumber` |  |
 | `36B` | NoWaitSwitch (NOWT) | In progress | 38 | `mon_36B_NoWaitSwitch` |  |
+| `41B` | ReadObjectEntry (ROBJE) | In progress | 89 | `mon_41B_ReadObjectEntry` |  |
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
+| `43B` | CloseFile (CLOSE) | In progress | 59 | `mon_43B_CloseFile` |  |
 | `44B` | GetUserEntry (RUSER) | In progress | 39 | `mon_44B_GetUserEntry` |  |
+| `50B` | OpenFile (OPEN) | In progress | 164 | `mon_50B_OpenFile` |  |
+| `52B` | TerminalMode (TERMO) | In progress | 41 | `mon_52B_TerminalMode` |  |
+| `62B` | GetBytesInFile (RMAX) | In progress | 30 | `mon_62B_GetBytesInFile` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 32 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 40 | `mon_66B_InBufferSpace` |  |
 | `71B` | DisableEscape (DESCF) | In progress | 21 | `mon_71B_DisableEscape` |  |
 | `72B` | EnableEscape (EESCF) | In progress | 21 | `mon_72B_EnableEscape` |  |
+| `73B` | SetMaxBytes (SMAX) | In progress | 47 | `mon_73B_SetMaxBytes` |  |
+| `74B` | SetStartByte (SETBT) | In progress | 63 | `mon_74B_SetStartByte` |  |
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
-| `104B` | SuspendProgram (HOLD) | In progress | 24 | `mon_104B_SuspendProgram` |  |
+| `76B` | SetBlockSize (SETBS) | In progress | 44 | `mon_76B_SetBlockSize` |  |
+| `104B` | SuspendProgram (HOLD) | In progress | 31 | `mon_104B_SuspendProgram` |  |
+| `117B` | ReadFromFile (RFILE) | In progress | 197 | `mon_117B_ReadFromFile` |  |
+| `120B` | WriteToFile (WFILE) | In progress | 145 | `mon_120B_WriteToFile` |  |
+| `123B` | ReleaseResource (RELES) | In progress | 40 | `mon_123B_ReleaseResource` |  |
+| `140B` | ReservationInfo (WHDEV) | In progress | 59 | `mon_140B_ReservationInfo` |  |
+| `142B` | ToErrorDevice (ERMON) | In progress | 8 | `mon_142B_ToErrorDevice` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
 | `162B` | OutString (OUTST) | In progress | 94 | `mon_162B_OutString` |  |
-| `200B` | XMSGFunction (XMSG) | In progress | 492 | `mon_200B_XMSGFunction` |  |
+| `200B` | XMSGFunction (XMSG) | In progress | 547 | `mon_200B_XMSGFunction` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 16 | `mon_220B_DirectOpen` |  |
+| `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
 | `237B` | SetFileAccess (SFACC) | In progress | 45 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 66 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
-| `267B` | TimeOut (TMOUT) | In progress | 30 | `mon_267B_TimeOut` |  |
+| `267B` | TimeOut (TMOUT) | In progress | 53 | `mon_267B_TimeOut` |  |
 | `300B` | SetEscapeHandling (EUSEL) | In progress | 11 | `mon_300B_SetEscapeHandling` |  |
 | `301B` | StopEscapeHandling (DUSEL) | In progress | 9 | `mon_301B_StopEscapeHandling` |  |
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
 | `310B` | In8AndFlag (TBIN8) | In progress | 109 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 48 | `mon_313B_InBufferState` |  |
+| `321B` | UEAdministrator (UEADM) | In progress | 113 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 139 | `mon_323B_SegmentOverlay` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |
+| `334B` | GetErrorMessage (GETXM) | In progress | 43 | `mon_334B_GetErrorMessage` |  |
 | `336B` | Terminal (IOMTY) | In progress | 170 | `mon_336B_Terminal` |  |
 | `343B` | Configuration (CONFG) | In progress | 112 | `mon_343B_Configuration` |  |
+| `400B` | ErrorReturn (MACROE) | In progress | 14 | `mon_400B_ErrorReturn` |  |
 | `405B` | SwitchUserBreak (USTRK) | In progress | 14 | `mon_405B_SwitchUserBreak` |  |
+| `412B` | FileAsSegment (FSCNT) | In progress | 78 | `mon_412B_FileAsSegment` |  |
+| `413B` | FileNotAsSegment (FSCDNT) | In progress | 68 | `mon_413B_FileNotAsSegment` |  |
+| `416B` | SaveND500Segment (WSEGN) | In progress | 30 | `mon_416B_SaveND500Segment` |  |
 | `421B` | GetActiveSegment (GASGM) | In progress | 135 | `mon_421B_GetActiveSegment` |  |
+| `422B` | GetScratchSegment (GSWSP) | In progress | 35 | `mon_422B_GetScratchSegment` |  |
+| `504B` | OutputString (DVOUTS) | In progress | 149 | `mon_504B_OutputString` |  |
 | `511B` | DeviceInputOutput (DVIO) | In progress | 67 | `mon_511B_DVIO` |  |
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
