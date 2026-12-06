@@ -221,6 +221,23 @@ static int number(const char* s, unsigned* v) {
     return 1;
 }
 
+/* A segment field: an octal number, or the text a NEW-SEGMENT with an 8 or 9 in its number was given
+ * (run RTL3: NEW-SEGMENT 2529,2,,, made segment 132B, and 2529 then stood for it in LOAD and at
+ * SEGMENT ONE; RELEASE-SEGMENT 2529 before that: SEGMENT NAME NOT DEFINED). 1: *seg is the number;
+ * 2: the text names the segment *seg; 3: a number with an 8 or 9 that names none; 0: anything else. */
+static int segment_field(const char* s, unsigned* seg) {
+    const int kind = number(s, seg);
+    if (kind != 2) return kind;
+    const MonRtTable* t = &mon_system()->rt;
+    for (size_t i = 0; i < t->segment_count; i++) {
+        if (strcmp(t->segments[i].name, s) == 0) {
+            *seg = t->segments[i].number;
+            return 2;
+        }
+    }
+    return 3;
+}
+
 /* A segment of the open load operation nothing was loaded on. */
 static bool empty_segment(unsigned n) {
     const MonRtSegment* s = mon_rt_segment(n);
@@ -255,6 +272,7 @@ static MonRtLoaderNext new_segment(MonRtLoader* l, const char* params, char* why
     l->load_segments[l->load_count++] = got;
     l->new_segment_count++;
     if (kind == 2) {
+        snprintf(mon_rt_segment(got)->name, sizeof mon_rt_segment(got)->name, "%s", f[0]);
         snprintf(msg, sizeof msg, "NEW SEGMENT NO:%6o\r\n", got);
         out_text(msg);
     }
@@ -293,12 +311,13 @@ static MonRtLoaderNext change_done(MonRtLoader* l, char* why, size_t why_max) {
     unsigned seg1 = 0, prio = 0, ring = 2, npit = 1;
     MonRtProgram* p;
     l->question = Q_NONE;
-    if (number(f[2], &seg1) == 1 && empty_segment(seg1)) return refuse("PARAMETER NO.  3 IS ILLEGAL");
+    const int seg_kind = segment_field(f[2], &seg1);
+    if ((seg_kind == 1 || seg_kind == 2) && empty_segment(seg1)) return refuse("PARAMETER NO.  3 IS ILLEGAL");
     p = mon_rt_find(f[0]);
     if (!p) return stop(why, why_max, "CHANGE-RT-DESCRIPTION of an RT program that is not there (NO SUCH RT-PROGRAM NAME, its framing not kept)");
     if (l->load_open) return stop(why, why_max, "CHANGE-RT-DESCRIPTION inside a load operation (THIS COMMAND IS NOT ALLOWED NOW, its framing not kept)");
     if (number(f[1], &prio) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a priority that is no octal number");
-    if (number(f[2], &seg1) != 1 || !mon_rt_segment(seg1)) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with segment one not a loader segment");
+    if ((seg_kind != 1 && seg_kind != 2) || !mon_rt_segment(seg1)) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with segment one not a loader segment");
     if (f[3][0] || f[4][0] || f[7][0]) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with segment two, a start address or an alternative page table");
     if (f[5][0] && number(f[5], &ring) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a ring that is no octal number");
     if (f[6][0] && number(f[6], &npit) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with an initial page table that is no octal number");
@@ -328,7 +347,10 @@ static MonRtLoaderNext change_rt(MonRtLoader* l, const char* params, char* why, 
 
 static MonRtLoaderNext release_segment(const char* params, char* why, size_t why_max) {
     unsigned seg = 0;
-    if (number(params, &seg) != 1) return stop(why, why_max, "RELEASE-SEGMENT with no octal number");
+    const int kind = segment_field(params, &seg);
+    if (kind == 3) return refuse("SEGMENT NAME NOT DEFINED");   /* run RTL3, RELEASE-SEGMENT 2529 */
+    if (kind == 2) return stop(why, why_max, "RELEASE-SEGMENT of a segment by the text it was made with");
+    if (kind != 1) return stop(why, why_max, "RELEASE-SEGMENT with no octal number");
     if (!mon_rt_segment(seg)) return refuse("SEGMENT NOT USED");
     return stop(why, why_max, "RELEASE-SEGMENT of a segment in use");
 }
@@ -372,7 +394,8 @@ static MonRtLoaderNext load(MonRtLoader* l, const char* params, char* why, size_
     size_t len = 0;
     MonRtBrfResult res;
     if (count < 1 || !f[0][0] || count > 3) return stop(why, why_max, "LOAD with no file or more than three parameters");
-    if (count < 2 || number(f[1], &seg) != 1) return stop(why, why_max, "LOAD with no load segment or one that is no octal number");
+    const int seg_kind = count < 2 ? 0 : segment_field(f[1], &seg);
+    if (seg_kind != 1 && seg_kind != 2) return stop(why, why_max, "LOAD with no load segment, or one that is no octal number nor the text of a NEW-SEGMENT");
     if (count == 3 && f[2][0]) return stop(why, why_max, "LOAD with a link segment");
     if (!l->load_open || !in_load(l, seg)) return stop(why, why_max, "LOAD to a segment not made by NEW-SEGMENT in this load operation");
     MonRtSegment* s = mon_rt_segment(seg);

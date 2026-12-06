@@ -39,7 +39,9 @@ ndmonlib puts 0. Linking to another segment (the RTFIL table, ND-60.072.02 2.3) 
 
 nd-lang docs/measurements/rt-loader-dialogue-2026-12-06.md (run 4, lane 2). Rules mon_rt_loader.c
 takes from single cases, so not proven general: a NEW-SEGMENT number with an 8 or 9 in it gets
-the lowest free number and "NEW SEGMENT NO:" (2529 only; 132, 150, 2530 were silent); the third
+the lowest free number and "NEW SEGMENT NO:" (2529 only; 132, 150, 2530 were silent), and that text
+then stands for the segment in LOAD, at SEGMENT ONE, and (not made yet) RELEASE-SEGMENT; RELEASE-SEGMENT
+of such a text no segment has gives SEGMENT NAME NOT DEFINED (run RTL3, 2529 only); the third
 NEW-SEGMENT of a load operation gives THIS COMMAND IS NOT ALLOWED NOW (one case, "NEW-SEGMENT,2,,,").
 Stops by name, not measured: the LOAD cases of M73, a shortened loader command,
 NEW-SEGMENT with no number or with type/protection/WP-NP, DECLARE-PROGRAM with an address,

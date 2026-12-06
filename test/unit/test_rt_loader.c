@@ -195,6 +195,45 @@ static void load_dialogue(void) {
         const MonRtSegment* s = mon_rt_segment(0134);
         check(s && s->brf_count == 1u && s->image.words && s->image.words[2] == 3u, "segment 134 holds the words");
     }
+    {
+        /* Run RTL3 (nd-lang docs/measurements/rt-commands-lane2-2026-12-06.md section 4): RELEASE-SEGMENT
+         * 2529 with no such segment: CR LF "SEGMENT NAME NOT DEFINED" CR LF; NEW-SEGMENT 2529,2,,, made
+         * a segment, and 2529 then stood for it in LOAD and at SEGMENT ONE. T2: one word, no MAIN. */
+        uint8_t t2[] = {017, 001, 0000, 0007, 021, 0, 0, 023};
+        const unsigned c = (0u - (017u + 001u + 7u + 021u)) & 0xffffu;
+        unsigned got = 0;
+        char want[64];
+        t2[5] = (uint8_t)(c >> 8);
+        t2[6] = (uint8_t)c;
+        snprintf(path, sizeof path, "%s/SYSTEM/T2.BRF", root);
+        f = fopen(path, "wb");
+        if (f) {
+            fwrite(t2, 1, sizeof t2, f);
+            fclose(f);
+        }
+        check(mon_rt_segment(0132) && strcmp(mon_rt_segment(0132)->name, "2529") == 0, "run4 named 132B 2529");
+        (void)mon_rt_segment_release(0132);   /* as on a fresh lane 2: no segment named 2529 */
+        check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for segment names");
+        n = 0;
+        out[0] = '\0';
+        type("RELEASE-SEGMENT 2529", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+        {
+            char why2[200];
+            /* the number NEW-SEGMENT will take: the lowest free one, found as the loader finds it */
+            check(mon_rt_segment_new(0u, 2u, &got, why2, sizeof why2) == 0, "a free number");
+            (void)mon_rt_segment_release(got);
+        }
+        snprintf(want, sizeof want, "NEW SEGMENT NO:%6o" NL "*", got);
+        type("NEW-SEGMENT 2529,2,,,", MON_RT_LOADER_MORE, want);
+        type("LOAD T2,2529,", MON_RT_LOADER_MORE, "*");
+        check(mon_rt_segment(got) && mon_rt_segment(got)->brf_count == 1u && mon_rt_segment(got)->image.words &&
+                  mon_rt_segment(got)->image.words[0] == 7u,
+              "LOAD T2,2529 put its word on the segment NEW-SEGMENT 2529 made");
+        type("END-LOAD", MON_RT_LOADER_MORE, "*");
+        type("CHANGE-RT-DESCRIPTION TPROG,75,2529,,,2,,", MON_RT_LOADER_MORE, "*");
+        check(mon_rt_find("TPROG") && mon_rt_find("TPROG")->initial.segment1 == got, "SEGMENT ONE 2529 is that segment");
+        type("EXIT-LOADER", MON_RT_LOADER_EXIT, NL);
+    }
     snprintf(path, sizeof path, "rm -rf '%s'", root);
     if (system(path) != 0) printf("could not remove %s\n", root);
 }
