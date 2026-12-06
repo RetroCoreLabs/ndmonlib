@@ -42,6 +42,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "mon_rt_brf.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -90,6 +92,7 @@ typedef struct MonRtSegment {
     unsigned pages;            /* pages loaded; 0 until a LOAD put words on it */
     char brf[MON_RT_BRF_MAX][MON_RT_FILE_MAX];   /* the BRF files loaded, in order */
     size_t brf_count;
+    MonRtImage image;          /* the words LOAD put on it (mon_rt_brf.h) */
 } MonRtSegment;
 
 typedef struct MonRtTable {

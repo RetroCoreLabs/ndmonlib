@@ -207,3 +207,19 @@ add_executable(test_rt_loader
 )
 target_link_libraries(test_rt_loader PRIVATE mon)
 add_test(NAME rt_loader COMMAND test_rt_loader)
+
+# The RT LOADER's LOAD of a BRF file (mon_rt_brf.h), on hand-made units
+add_executable(test_rt_brf
+    unit/test_rt_brf.c
+)
+target_link_libraries(test_rt_brf PRIVATE mon)
+add_test(NAME rt_brf COMMAND test_rt_brf)
+
+# The same against the real load of CHATSER's five files on lane 2 (word for word); the files
+# are not in the repository: NDMON_RT_BRF_DIR names them, without it the test is skipped (77)
+add_executable(test_rt_brf_real
+    unit/test_rt_brf_real.c
+)
+target_link_libraries(test_rt_brf_real PRIVATE mon)
+add_test(NAME rt_brf_real COMMAND test_rt_brf_real)
+set_tests_properties(rt_brf_real PROPERTIES SKIP_RETURN_CODE 77)

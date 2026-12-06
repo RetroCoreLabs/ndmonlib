@@ -34,6 +34,18 @@
  *                  ndmonlib has none of them, so only the programs of mon_rt.h are listed, in
  *                  place order (SINTRAN III's order not known: RTXB came before RTXA)
  *   EXIT-LOADER    CR LF, back at the @ prompt
+ *
+ * From run RTL2 (nd-lang docs/measurements/rt-brf-load-lane2-2026-12-06.md, raw bytes):
+ *   LOAD file,seg,  the BRF file (default type :BRF) onto a segment of the load operation
+ *                  (mon_rt_brf.h); nothing printed, or for a MAIN that makes a new RT program
+ *                  CR LF "NO PRIORITY IN:  CHATSER" CR LF; the RT program's start address is the
+ *                  MAIN's address (START ADDRESS 41102B for CHATSER)
+ *   WRITE-LOAD-ADDRESS seg   CR LF "L.ADR:%7o  U.ADR:%7o  C.LADR:%7o" CR LF while the segment is
+ *                  being built (0 0 0 before a LOAD); after END-LOAD CR LF "ILLEGAL SEGMENT
+ *                  NUMBER" CR LF
+ *   WRITE-REFERENCES asks "OUTPUT FILE: "; TERMINAL with nothing undefined: CR LF CR LF
+ *   END-LOAD       after LOADs with nothing undefined: nothing printed
+ * The LOAD cases RTL2 did not reach stop by name (BUGS.md M73).
  */
 #ifndef NDMON_MON_RT_LOADER_H
 #define NDMON_MON_RT_LOADER_H

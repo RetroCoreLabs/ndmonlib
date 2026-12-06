@@ -114,6 +114,7 @@ int mon_rt_segment_release(unsigned number) {
     MonRtTable* t = rt();
     for (size_t i = 0; i < t->segment_count; i++) {
         if (t->segments[i].number != number) continue;
+        mon_rt_image_free(&t->segments[i].image);
         memmove(&t->segments[i], &t->segments[i + 1u], (t->segment_count - i - 1u) * sizeof t->segments[0]);
         t->segment_count--;
         return 0;
@@ -122,5 +123,6 @@ int mon_rt_segment_release(unsigned number) {
 }
 
 void mon_rt_forget(void) {
+    for (size_t i = 0; i < rt()->segment_count; i++) mon_rt_image_free(&rt()->segments[i].image);
     memset(rt(), 0, sizeof *rt());
 }

@@ -13,6 +13,8 @@
 #include "mon_session.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <sys/stat.h>
 #include <string.h>
 
 static int failures;
@@ -130,6 +132,73 @@ static void unmeasured(void) {
     type("NEW-SEG 132,2", MON_RT_LOADER_STOP, "");      /* a shortened command name */
 }
 
+/* LOAD, WRITE-LOAD-ADDRESS and WRITE-REFERENCES with run RTL2's bytes (nd-lang
+ * docs/measurements/rt-brf-load-lane2-2026-12-06.md): a new RT program's LOAD prints
+ * CR LF "NO PRIORITY IN:  CHATSER" CR LF, another LOAD nothing; WRITE-LOAD-ADDRESS prints
+ * CR LF "L.ADR:%7o  U.ADR:%7o  C.LADR:%7o" CR LF while the segment is being built and
+ * CR LF "ILLEGAL SEGMENT NUMBER" CR LF after END-LOAD; WRITE-REFERENCES to TERMINAL with nothing
+ * undefined: CR LF CR LF. The BRF file here is a hand-made one (MAIN TPROG at its third word). */
+static void load_dialogue(void) {
+    static const uint8_t t1[] = {
+        017,                          /* BEG */
+        001, 0000, 0001,              /* LF 1   -> 0 */
+        001, 0000, 0002,              /* LF 2   -> 1 */
+        014, 0x14, 0x41, 0x23, 0xC7,  /* MAIN TPROG (4-byte six-bit symbol) at 2 */
+        001, 0000, 0003,              /* LF 3   -> 2 */
+        021, 0000, 0000,              /* END, checksum filled in below */
+        023,                          /* EOF */
+    };
+    uint8_t file[sizeof t1];
+    char root[] = "/tmp/ndmon-rtl-XXXXXX", path[256], why[300];
+    memcpy(file, t1, sizeof t1);
+    {
+        /* the sum from BEG to END: control bytes as 8 bits, words as 16 */
+        unsigned sum = 017u + 001u + 1u + 001u + 2u + 014u + 0x1441u + 0x23C7u + 001u + 3u + 021u;
+        const unsigned c = (0u - sum) & 0xffffu;
+        file[sizeof file - 3u] = (uint8_t)(c >> 8);
+        file[sizeof file - 2u] = (uint8_t)c;
+    }
+    check(mkdtemp(root) != NULL, "a test root");
+    snprintf(path, sizeof path, "%s/SYSTEM", root);
+    (void)mkdir(path, 0755);
+    snprintf(path, sizeof path, "%s/USERS.JSON", root);
+    FILE* f = fopen(path, "w");
+    if (f) {
+        fputs("{\"users\": [{\"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0}]}", f);
+        fclose(f);
+    }
+    snprintf(path, sizeof path, "%s/SYSTEM/T1.BRF", root);
+    f = fopen(path, "wb");
+    if (f) {
+        fwrite(file, 1, sizeof file, f);
+        fclose(f);
+    }
+    mon_config_set_sintran_root(root);
+    mon_config_set_current_user("SYSTEM");
+    snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for LOAD");
+    n = 0;
+    out[0] = '\0';
+    type("NEW-SEGMENT 134,2,,,", MON_RT_LOADER_MORE, "*");
+    type("WRITE-LOAD-ADDRESS 134", MON_RT_LOADER_MORE, NL "L.ADR:      0  U.ADR:      0  C.LADR:      0" NL "*");
+    type("LOAD T1,134,", MON_RT_LOADER_MORE, NL "NO PRIORITY IN:  TPROG" NL "*");
+    type("WRITE-LOAD-ADDRESS 134", MON_RT_LOADER_MORE, NL "L.ADR:      0  U.ADR:      2  C.LADR:      3" NL "*");
+    type("WRITE-REFERENCES", MON_RT_LOADER_MORE, "OUTPUT FILE: ");
+    type("TERMINAL", MON_RT_LOADER_MORE, NL NL "*");
+    type("END-LOAD", MON_RT_LOADER_MORE, "*");
+    type("WRITE-LOAD-ADDRESS 134", MON_RT_LOADER_MORE, NL "ILLEGAL SEGMENT NUMBER" NL "*");
+    type("EXIT-LOADER", MON_RT_LOADER_EXIT, NL);
+    {
+        const MonRtProgram* p = mon_rt_find("TPROG");
+        check(p != NULL && p->start_address == 2u, "LOAD made the RT program TPROG, start address 2");
+        const MonRtSegment* s = mon_rt_segment(0134);
+        check(s && s->brf_count == 1u && s->image.words && s->image.words[2] == 3u, "segment 134 holds the words");
+    }
+    snprintf(path, sizeof path, "rm -rf '%s'", root);
+    if (system(path) != 0) printf("could not remove %s\n", root);
+}
+
 int main(void) {
     mon_init();   /* the console session is the one served */
     snprintf(mon_system()->sintran_root, sizeof mon_system()->sintran_root, "%s", "/nonexistent-ndmonlib-rt-test");
@@ -139,6 +208,7 @@ int main(void) {
     run4();
     at_prompt();
     unmeasured();
+    load_dialogue();
     mon_file_table_set_console(NULL);
     printf("rt_loader: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

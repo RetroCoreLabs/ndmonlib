@@ -9,6 +9,7 @@
 #include "mon_rt_loader.h"
 #include "mon_file_table.h"
 #include "mon_rt.h"
+#include "mon_rt_brf.h"
 #include "mon_session.h"
 
 #include <stdbool.h>
@@ -104,7 +105,7 @@ static const char* const change_prompts[8] = {
     "START ADDRESS: ", "RING: ", "INITIAL PAGE TABLE: ", "ALTERNATIVE PAGE TABLE: ",
 };
 
-enum { Q_NONE = 0, Q_DECLARE_ADDRESS, Q_CHANGE, Q_WRITE_PROGRAMS_OUTPUT };
+enum { Q_NONE = 0, Q_DECLARE_ADDRESS, Q_CHANGE, Q_WRITE_PROGRAMS_OUTPUT, Q_WRITE_REFERENCES_OUTPUT };
 
 #define FIELD_MAX 64
 #define LOAD_SEGMENTS_MAX 8
@@ -117,6 +118,7 @@ typedef struct MonRtLoader {
     unsigned load_segments[LOAD_SEGMENTS_MAX];
     size_t load_count;
     size_t new_segment_count;
+    MonRtLink* link;                      /* the linking table of the open load operation */
 } MonRtLoader;
 
 static MonRtLoader** slot(void) {
@@ -143,6 +145,7 @@ static MonRtLoaderNext refuse(const char* text) {
 }
 
 static void end_loader(void) {
+    if (*slot()) mon_rt_link_free((*slot())->link);
     free(*slot());
     *slot() = NULL;
 }
@@ -172,6 +175,7 @@ int mon_rt_loader_begin(char* why, size_t why_max) {
 
 void mon_rt_loader_session_gone(struct MonSession* s) {
     if (!s) return;
+    if (s->rt_loader) mon_rt_link_free(s->rt_loader->link);
     free(s->rt_loader);
     s->rt_loader = NULL;
 }
@@ -332,12 +336,88 @@ static MonRtLoaderNext release_segment(const char* params, char* why, size_t why
 static MonRtLoaderNext end_load(MonRtLoader* l, const char* params, char* why, size_t why_max) {
     if (params[0]) return stop(why, why_max, "END-LOAD with parameters");
     if (!l->load_open) return stop(why, why_max, "END-LOAD with no load operation open");
+    /* Run RTL2 ended with nothing undefined; what END-LOAD says and leaves in the reference words
+     * otherwise is not measured (BUGS.md M73). */
+    if (mon_rt_link_undefined_count(l->link) != 0u) return stop(why, why_max, "END-LOAD with undefined symbols");
     for (size_t i = 0; i < l->load_count; i++) {
         if (empty_segment(l->load_segments[i])) out_text("\r\nWARNING;  ALLOCATING AN EMPTY SEGMENT!\r\n");
     }
     l->load_open = false;
     l->load_count = 0;
     l->new_segment_count = 0;
+    mon_rt_link_free(l->link);
+    l->link = NULL;
+    prompt();
+    return MON_RT_LOADER_MORE;
+}
+
+/* A segment of the open load operation. */
+static bool in_load(const MonRtLoader* l, unsigned seg) {
+    for (size_t i = 0; i < l->load_count; i++)
+        if (l->load_segments[i] == seg) return true;
+    return false;
+}
+
+/* LOAD <file>,<load segment>,<link segment> (ND-60.051.8 LOAD). Measured (run RTL2, nd-lang
+ * docs/measurements/rt-brf-load-lane2-2026-12-06.md): the file's default type :BRF; nothing
+ * printed, or for a MAIN that makes a new RT program CR LF "NO PRIORITY IN:  <name>" CR LF. The
+ * words and the linking table: mon_rt_brf.c. A link segment, no load segment, a file not found
+ * and a MAIN of an RT program already there were not measured and stop by name. */
+static MonRtLoaderNext load(MonRtLoader* l, const char* params, char* why, size_t why_max) {
+    char f[3][FIELD_MAX] = {{0}};
+    const int count = cut(params, f, 3);
+    unsigned seg = 0;
+    char path[1024], text[300], m[400];
+    uint8_t* data = NULL;
+    size_t len = 0;
+    MonRtBrfResult res;
+    if (count < 1 || !f[0][0] || count > 3) return stop(why, why_max, "LOAD with no file or more than three parameters");
+    if (count < 2 || number(f[1], &seg) != 1) return stop(why, why_max, "LOAD with no load segment or one that is no octal number");
+    if (count == 3 && f[2][0]) return stop(why, why_max, "LOAD with a link segment");
+    if (!l->load_open || !in_load(l, seg)) return stop(why, why_max, "LOAD to a segment not made by NEW-SEGMENT in this load operation");
+    MonRtSegment* s = mon_rt_segment(seg);
+    if (!s) return stop(why, why_max, "LOAD to a segment the loader does not have");
+    text[0] = '\0';
+    if (mon_file_host_path(f[0], "BRF", path, sizeof path, text, sizeof text) != 0) {
+        snprintf(m, sizeof m, "LOAD of a file that cannot be found (%s): the loader's answer", text[0] ? text : f[0]);
+        return stop(why, why_max, m);
+    }
+    if (mon_file_host_load(path, 4u * 1024u * 1024u, &data, &len) != 0) return stop(why, why_max, "LOAD of a file that cannot be read");
+    if (!l->link && !(l->link = mon_rt_link_new())) {
+        free(data);
+        return stop(why, why_max, "no memory for the linking table");
+    }
+    text[0] = '\0';
+    const int r = mon_rt_brf_load(l->link, &s->image, data, len, &res, text, sizeof text);
+    free(data);
+    if (r != 0) return stop(why, why_max, text);
+    if (mon_rt_segment_add_brf(seg, f[0], text, sizeof text) != 0) return stop(why, why_max, text);
+    s->pages = (s->image.next + 01777u) / 02000u;   /* 1K-word pages */
+    if (res.has_main) {
+        MonRtProgram* p = NULL;
+        if (mon_rt_find(res.main_name)) return stop(why, why_max, "LOAD of a MAIN whose RT program is there already (REPLACING?)");
+        if (mon_rt_declare(res.main_name, &p, text, sizeof text) != 0) return stop(why, why_max, text);
+        p->start_address = res.main_address;
+        snprintf(m, sizeof m, "\r\nNO PRIORITY IN:  %s\r\n", res.main_name);
+        out_text(m);
+    }
+    prompt();
+    return MON_RT_LOADER_MORE;
+}
+
+/* WRITE-LOAD-ADDRESS <segment> (run RTL2): for a segment of the open load operation
+ * CR LF "L.ADR:%7o  U.ADR:%7o  C.LADR:%7o" CR LF (0 0 0 before any LOAD); for that segment after
+ * END-LOAD CR LF "ILLEGAL SEGMENT NUMBER" CR LF. Without a segment it asks (manual): not
+ * measured. */
+static MonRtLoaderNext write_load_address(MonRtLoader* l, const char* params, char* why, size_t why_max) {
+    unsigned seg = 0;
+    char line[96];
+    if (number(params, &seg) != 1) return stop(why, why_max, "WRITE-LOAD-ADDRESS with no octal segment number");
+    const MonRtSegment* s = mon_rt_segment(seg);
+    if (!s) return stop(why, why_max, "WRITE-LOAD-ADDRESS of a number no loader segment has");
+    if (!l->load_open || !in_load(l, seg)) return refuse("ILLEGAL SEGMENT NUMBER");
+    snprintf(line, sizeof line, "\r\nL.ADR:%7o  U.ADR:%7o  C.LADR:%7o\r\n", s->image.low, s->image.high, s->image.next);
+    out_text(line);
     prompt();
     return MON_RT_LOADER_MORE;
 }
@@ -383,6 +463,15 @@ static MonRtLoaderNext answer(MonRtLoader* l, const char* line, char* why, size_
         l->question = Q_NONE;
         if (strcmp(line, "TERMINAL") != 0) return stop(why, why_max, "WRITE-PROGRAMS to an output file other than TERMINAL");
         write_programs();
+        prompt();
+        return MON_RT_LOADER_MORE;
+    case Q_WRITE_REFERENCES_OUTPUT:
+        /* Run RTL2: TERMINAL with nothing undefined gives CR LF CR LF. The line of an undefined
+         * symbol was not seen, so that case stops by name. */
+        l->question = Q_NONE;
+        if (strcmp(line, "TERMINAL") != 0) return stop(why, why_max, "WRITE-REFERENCES to an output file other than TERMINAL");
+        if (mon_rt_link_undefined_count(l->link) != 0u) return stop(why, why_max, "WRITE-REFERENCES with undefined symbols (their line form)");
+        out_text("\r\n\r\n");
         prompt();
         return MON_RT_LOADER_MORE;
     default:
@@ -437,8 +526,15 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
         end_loader();
         return MON_RT_LOADER_EXIT;
     }
-    if (strcmp(word, "LOAD") == 0)
-        return stop(why, why_max, "LOAD of a BRF file (sintranx plan-xmsg 5b step 3, not built)");
+    if (strcmp(word, "LOAD") == 0) return load(l, params, why, why_max);
+    if (strcmp(word, "WRITE-LOAD-ADDRESS") == 0) return write_load_address(l, params, why, why_max);
+    if (strcmp(word, "WRITE-REFERENCES") == 0) {
+        if (params[0]) return stop(why, why_max, "WRITE-REFERENCES with its output file on the line");
+        if (!l->load_open) return stop(why, why_max, "WRITE-REFERENCES with no load operation open");
+        l->question = Q_WRITE_REFERENCES_OUTPUT;
+        out_text("OUTPUT FILE: ");
+        return MON_RT_LOADER_MORE;
+    }
     if (why && why_max) snprintf(why, why_max, "RT-LOADER: the command %s is not built", word);
     end_loader();
     return MON_RT_LOADER_STOP;

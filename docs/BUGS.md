@@ -6,13 +6,31 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M73 - RT LOADER LOAD: the cases run RTL2 did not reach stop by name (open, 2026-12-06)
+
+nd-lang docs/measurements/rt-brf-load-lane2-2026-12-06.md (run RTL2, lane 2): CHATSV, CHATLIB,
+XMP-100-1-B02, MON-CALL-1B-A00 and PLANC-1BANK-I01 loaded onto a new segment give, in mon_rt_brf.c,
+the same 24644 words as lane 2's OCTAL-DUMP and the same 124 symbols in the same order as its
+WRITE-SYMBOLS (test rt_brf_real; the files are not in the repository, NDMON_RT_BRF_DIR names them).
+Not reached by that run, so they stop the loader by name: LOAD with a link segment or with no load
+segment; a file that is not found (the loader's answer); a MAIN whose RT program is there already
+(the manual's REPLACING? question); an AFR onto a reference whose symbol is not yet defined (the
+BRF-LINKER keeps such references in the loaded words, the RT loader in its linking table,
+ND-60.072.02 2.1.3, so the two may differ); a REF to an RT program name (the manual gives it the RT
+description address); a symbol defined twice; a bad checksum (the message); the groups LC, ASF, ADS,
+the two-bank groups and every group not in the five files, in a loaded unit; WRITE-REFERENCES with
+undefined symbols (their line form) or to a file; WRITE-LOAD-ADDRESS with no segment; WRITE-SYMBOLS
+and OCTAL-DUMP (run but written to files, their terminal form not kept). What the RT loader puts in a
+reference word before its symbol is defined is not shown (no such word was left in the run's dump);
+ndmonlib puts 0. Linking to another segment (the RTFIL table, ND-60.072.02 2.3) is not built.
+
 ## M72 - RT LOADER: what is read from one case, and what stops (open, 2026-12-06)
 
 nd-lang docs/measurements/rt-loader-dialogue-2026-12-06.md (run 4, lane 2). Rules mon_rt_loader.c
 takes from single cases, so not proven general: a NEW-SEGMENT number with an 8 or 9 in it gets
 the lowest free number and "NEW SEGMENT NO:" (2529 only; 132, 150, 2530 were silent); the third
 NEW-SEGMENT of a load operation gives THIS COMMAND IS NOT ALLOWED NOW (one case, "NEW-SEGMENT,2,,,").
-Stops by name, not measured: LOAD (plan-xmsg 5b step 3, not built), a shortened loader command,
+Stops by name, not measured: the LOAD cases of M73, a shortened loader command,
 NEW-SEGMENT with no number or with type/protection/WP-NP, DECLARE-PROGRAM with an address,
 CHANGE-RT-DESCRIPTION of a missing program or inside a load operation (the texts NO SUCH
 RT-PROGRAM NAME and THIS COMMAND IS NOT ALLOWED NOW were seen in runs 1-2 but their framing was not
