@@ -127,7 +127,8 @@ struct MonXmsg *mon_xmsg_system(void);
  * host calls it at that moment, on the central thread. */
 struct MonSession;
 void mon_xmsg_session_end(struct MonSession *s);
-/* The XMSG task of session s: its background program BAKnn (the RT program a background
+/* The XMSG task of session s: for a session that runs an RT program (rt_program) that RT
+ * program, by its RT description address; else its background program BAKnn (the RT program a background
  * program runs under, mon_session.h background_no); 0 for a session with none. */
 MonXmsgTask mon_xmsg_session_task(const struct MonSession *s);
 

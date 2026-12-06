@@ -417,3 +417,8 @@ changes:
     old: 'an XSLET with parameter -2 went to the holder of the name as if local'
     new: 'a non-secure XSLET with parameter -2 comes back whole, byte 1 = XRUKS (33); a secure one stops by name'
     why: 'the chat server CHATSV, run by RT in sintranx, then stopped at XROUT service 000B after CHAT-MON START-TRUNK 102; lane 2 measured with the nd100x guest XMSG trace'
+  - date: '2026-12-06'
+    field: emulation
+    old: 'the XMSG task of an RT program''s session was its terminal''s background program, so the console program''s end closed the RT program''s ports'
+    new: 'an RT program is a task of its own (its RT description); the console program''s end leaves its ports open'
+    why: 'the chat server CHATSER, run by RT in sintranx, got XEIPN on its own port 1 after CHAT-MON ended; on lane 2 it kept its ports (nd-lang xmsg-chat-chain-lane2-2026-12-06.md); COSMOS Programmer Guide ND-60.164.3 chapter 1: an RT program is a user task'

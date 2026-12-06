@@ -2,6 +2,8 @@
  * test_xmsg.c - the XMSG kernel core (mon_xmsg.h): two tasks on one system exchange a message.
  */
 #include "mon_xmsg.h"
+#include "mon_rt.h"
+#include "mon_session.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -762,8 +764,46 @@ static void test_receive_with_current(void)
     mon_xmsg_stop(k);
 }
 
+/* An RT program is an XMSG task of its own: "RT-programs that call XMSG operate as ... a user task"
+ * (COSMOS Programmer Guide ND-60.164.3, chapter 1, task), and XFM2P names a local port's owner by
+ * the RT-index of its RT program (same guide, XFM2P). A session that runs an RT program
+ * (MonSession.rt_program) is set up on terminal 1 (mon_session_init), so it has terminal 1's
+ * background program too; its task must still not be that background program's. On lane 2 the
+ * chat server CHATSER, RT-started, went on sending on its own ports after CHAT-MON, a program on
+ * the console, had ended (nd-lang docs/measurements/xmsg-chat-chain-lane2-2026-12-06.md, steps 4
+ * and 5). */
+static void test_rt_program_task(void)
+{
+    printf("== an RT program is a task of its own ==\n");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    MonSession term;
+    MonSession rt;
+    mon_session_init(&term);
+    mon_session_init(&rt);
+    MonRtProgram prog;
+    memset(&prog, 0, sizeof prog);
+    prog.address = MON_RT_TABLE_BASE;
+    rt.rt_program = &prog;
+    const MonXmsgTask term_task = mon_xmsg_session_task(&term);
+    const MonXmsgTask rt_task = mon_xmsg_session_task(&rt);
+    CHECK(term_task != 0u);
+    CHECK(rt_task != 0u);
+    CHECK(rt_task != term_task);
+
+    /* The console program ends: the RT program's port stays its own. */
+    uint16_t port = 0;
+    CHECK(mon_xmsg_open(mon_xmsg_system(), rt_task, &port) == 1);
+    mon_xmsg_session_end(&term);
+    CHECK(mon_xmsg_port_owner(mon_xmsg_system(), port) == rt_task);
+    mon_xmsg_session_end(&rt);
+    CHECK(mon_xmsg_port_owner(mon_xmsg_system(), port) == 0u);
+    mon_xmsg_system_stop();
+}
+
 int main(void)
 {
+    test_rt_program_task();
     test_receive_with_current();
     test_xrout_xsnsp_not_service();
     test_xrout_remote_system();

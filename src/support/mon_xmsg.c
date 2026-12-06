@@ -6,6 +6,7 @@
  */
 #include "mon_xmsg.h"
 #include "mon_session.h"
+#include "mon_rt.h"   /* MonRtProgram.address: an RT program's task */
 #include "mon_clock.h"
 #include <stdlib.h>
 #include <string.h>
@@ -130,7 +131,16 @@ MonXmsg *mon_xmsg_system(void)
 
 MonXmsgTask mon_xmsg_session_task(const MonSession *s)
 {
-    return s ? (MonXmsgTask)s->background_no : 0u;
+    if (!s) return 0u;
+    /* An RT program is a task of its own (COSMOS Programmer Guide ND-60.164.3 chapter 1, task: "RT-
+     * programs that call XMSG operate as ... a user task"; XFM2P names a port's owner by its RT
+     * program's RT-index). Its session is set up on terminal 1 (mon_session_init), so background_no
+     * is terminal 1's and cannot tell it from the console's program: the RT description address
+     * (MON_RT_TABLE_BASE and up, never a background number 1..MON_BACKGROUND_MAX) does. Lane 2: the
+     * RT-started CHATSER kept its ports after CHAT-MON on the console ended (nd-lang
+     * docs/measurements/xmsg-chat-chain-lane2-2026-12-06.md). */
+    if (s->rt_program) return (MonXmsgTask)s->rt_program->address;
+    return (MonXmsgTask)s->background_no;
 }
 
 void mon_xmsg_session_end(MonSession *s)
