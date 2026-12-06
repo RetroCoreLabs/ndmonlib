@@ -109,6 +109,13 @@ bool mon_is_no_device(uint32_t dev) {
     return dev == 0777u || (dev <= 077u && !mon_logical_device_defined(dev) && mon_file_number_resolve((int)dev) == (int)dev);
 }
 
+bool mon_console_user_on(void) {
+    for (const MonSession* o = mon_system()->sessions; o; o = o->next) {
+        if (o->terminal_no == 1u && (o->logged_in || o->logging_in)) return true;
+    }
+    return false;
+}
+
 int mon_system_set_terminals(const uint16_t* numbers, size_t count, char* why, size_t why_max) {
     MonSystem* sys = mon_system();
     if (!numbers) {

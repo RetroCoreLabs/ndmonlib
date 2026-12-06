@@ -65,6 +65,18 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
         return MON_SUCCESS;
     }
 
+    /* An RT program (MonSession.rt_program): OUTBT to device 1 wrote the byte on the console, skip
+     * return, A kept, with the console logged in (nd-lang probes DEV1A and DEV1B, lane 2 run 3,
+     * rt-loading-lane2-2026-12-05.md section 4); the host's ConsoleIO of the RT session carries it to
+     * the console, through the path below. With nobody logged in on the console, and device 2 from
+     * an RT program, were not measured. */
+    if (mon_session()->rt_program != NULL && (device_no == 2u || (device_no == 1u && !mon_console_user_on()))) {
+        mon_request_halt(ctx, device_no == 2u ? "OutByte (2B) of device 2 from an RT program: not measured"
+                                              : "OutByte (2B) of device 1 from an RT program with nobody logged in on "
+                                                "the console: not measured");
+        return MON_ERROR;
+    }
+
     /* Character devices 3-77B (appendix B): a device the program has not reserved is
      * error 5 "Device not reserved"; one it reserved (122B) would take the byte, and no
      * such device exists here, so the program is stopped by name. Measured under

@@ -886,6 +886,10 @@ static void rt_programs(void)
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "RT program") != NULL,
           "122B of device 1 from an RT program with nobody on the console stops by name (not measured)");
     s_keep_mem = 0;
+    s_n = 0;
+    call(&r, 2, "", 0101, 1);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "RT program") != NULL && s_n == 0,
+          "2B to device 1 from an RT program with nobody on the console stops by name (not measured)");
     con->logged_in = true;
     call(&r, 1, "", 0, 0);
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "RT program") != NULL,

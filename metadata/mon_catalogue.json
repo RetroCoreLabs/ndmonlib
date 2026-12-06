@@ -92,7 +92,7 @@
    {
     "octal": "2B",
     "name": "OutByte",
-    "score": 13
+    "score": 14
    }
   ]
  },
@@ -667,7 +667,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_2B_OutByte.c",
-   "stop_sites": 1,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -791,11 +791,16 @@
      "date": "2026-12-01",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-06",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 13
+   "complexity": 14
   },
   {
    "octal": "3B",
@@ -7867,7 +7872,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_122B_ReserveResource.c",
-   "stop_sites": 5,
+   "stop_sites": 6,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -7970,11 +7975,16 @@
      "date": "2026-12-06",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-06",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 12
+   "complexity": 13
   },
   {
    "octal": "123B",

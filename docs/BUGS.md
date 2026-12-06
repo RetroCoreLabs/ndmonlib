@@ -13,9 +13,10 @@ own. nd-lang probes DEV1A and DEV1B on lane 2 (docs/measurements/rt-loading-lane
 section 4, run 3, the console logged in as SYSTEM) gave: OUTBT (2B) to device 1 writes on the
 console, skip return, A kept; INBT (1B) from device 1 error 5; RESRV (122B) of device 1, both parts,
 -1; RELES (123B) of device 1, both parts, back at P+1. Built that way (test sessions, rt_programs).
-Not measured, so stopped by name: 122B of device 1 (or 2) from an RT program with nobody logged in on
-the console (does it then give 0, and does INBT still give 5?); INBT of device 0 from an RT program
-(an RT program has no command line). A probe run with the console logged out would settle the first.
+Not measured, so stopped by name: 122B and 2B of device 1 from an RT program with nobody logged in on
+the console (does 122B then give 0, does OUTBT still write, does INBT still give 5?); 122B and 2B of
+device 2 from an RT program; INBT of device 0 from an RT program (an RT program has no command line).
+A probe run with the console logged out would settle the first.
 
 ## M74 - RT, ABORT, LIST-RT-DESCRIPTION: what a running RT program shows is not built (open, 2026-12-06)
 

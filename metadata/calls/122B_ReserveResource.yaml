@@ -489,3 +489,8 @@ changes:
     old: '(not there)'
     new: 'an RT program asking for device 1, both parts, console logged in: -1'
     why: 'DEV1B on lane 2 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4); with nobody logged in on the console not measured, stopped by name'
+  - date: '2026-12-06'
+    field: emulation (an RT program)
+    old: '(not there)'
+    new: 'device 2 from an RT program stops by name'
+    why: 'not measured (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4 measured device 1 only); ndmonlib BUGS M75'

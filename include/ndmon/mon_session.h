@@ -500,6 +500,10 @@ bool mon_terminal_other_session(uint32_t dev, MonSession** other);
  * file. */
 bool mon_is_no_device(uint32_t dev);
 
+/* A user is logged in, or logging in, at the console (terminal 1): the case in which device 1 of an
+ * RT program was measured (MonSession.rt_program; nd-lang rt-loading-lane2-2026-12-05.md section 4). */
+bool mon_console_user_on(void);
+
 /* Puts s on the list of sessions with a terminal, as terminal_no, the logical device number; 0: the first
  * terminal of the system's list that no session has, a TAD never. Gives the number (mon_session_set_terminal),
  * or 0 and does nothing: the number is not on the system's list, is taken, or none is free, or no background
