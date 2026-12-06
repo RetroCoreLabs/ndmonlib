@@ -14,15 +14,26 @@ background program of user SYSTEM) measured XFPRV, XFWHD, XFPST, XFRRH, XFALM, X
 LIST-NAMES capture (NDInsight SINTRAN/XMSG/DOC/XMSG-PROTOCOL.md 9.1.2) and the lane-2 answer for
 LANE2. Not measured, so stopped by name:
 
-- XFPRV from an RT program (TADADM is one: its first call is XFPRV with A = -1) or from a user
-  other than SYSTEM. The TADADM lane-2 trace (sintranx src/docs/analysis-tadadm-connect-to.md)
-  did not record the registers after its XFPRV. A probe run as an RT program would settle it.
-- XFPST with XFWAK or XFWTF (CONNECT-TO's main loop uses XFPST+XFWAK), and XFRRH with XFWAK.
+- XFPRV from a background program of a user other than SYSTEM.
+- XFPST with XFWTF.
 - XFSND 121014B (XFSEC+XFHIP+XFWTF) to the magic number of a closed port.
 - XFALM with XFEXC, of another size than the task's allocated one, or with too few free messages
   (the guide gives no error code); XFWHD with no current message.
 - XSGNI over the local system row when the host has given no XMSG system name
   (mon_xmsg_system_set_name), and with a 16-bit parameter 1 that is not 0.
+
+Measured 2026-12-06 (nd-lang probes MONYH, MONYI, MONYJ, each run as an RT program of SYSTEM,
+docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md there) and built (test_calling,
+test_200B_tadadm_rt): XFPRV from an RT program (T 1, A D X as loaded), XFPST+XFWAK (as XFPST, no
+wake-up bit), XFRRH+XFWAK (as XFRRH, the wake-up bit set on an empty port).
+
+Measured and NOT built, so it stays open: a message sent to a port whose wake-up bit an RT program
+set (XFRRH+XFWAK, MONYJ; XFRCV+XFWAK sets the same bit) makes SINTRAN start that RT program again:
+the program, running when its own message arrived, was started again after each MON 0 until
+ABORT, and LIST-RT-DESCRIPTION showed it ACTIVE with REPEAT. ndmonlib sets the bit
+(mon_xmsg_port_wake) but nothing starts the program; that needs the host's RT scheduler. Not
+measured: the same for a background program (CONNECT-TO is one), and for an RT program that is
+not running when the message arrives.
 
 Not measured and NOT stopped (no MON call to stop at): what the end of a task does with its
 allocated messages. Built: those on its AAML are freed, one another task holds becomes a normal

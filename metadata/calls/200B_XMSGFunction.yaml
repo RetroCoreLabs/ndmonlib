@@ -300,19 +300,19 @@ variants:
     what: 'XFPST (T 16B): the first queued message left queued: T its type, A the sender hashed, D its id, X the queue length; an empty port T 0, A D as loaded, X 0'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
     measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases F, M'
-    note: 'XFPST with XFWTF or XFWAK (CONNECT-TO uses XFPST+XFWAK) and of a returned message stop by name (BUGS.md M77)'
+    note: 'XFPST+XFWAK (T 40016B, CONNECT-TO''s form) gives the same answers and does not set the wake-up bit (nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases E, J, N; MONYI: a later message did not start the program again). XFPST with XFWTF and of a returned message stop by name (BUGS.md M77)'
   - id: nd100_xfrrh
     cpu: nd100
     what: 'XFRRH (T 40B, also with XFWTF): XFRCV that gives bytes 0 and 1 in X instead of the length; an empty port T 0, A D X as loaded; XFWTF on an empty port waits as XFRCV does'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
     measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases G, N, O, [; the wait from Communication Guide ND-60.134.2 4.3.1.3 and 4.3.2.11 (as XFRCV)'
-    note: 'XFWAK, a returned message and a message under 2 bytes stop by name'
+    note: 'XFRRH+XFWAK (T 40040B) gives the same answers; on an empty port it sets the wake-up bit (nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases F, K; MONYJ: a later message made SINTRAN start the RT program again after its MON 0, LIST-RT-DESCRIPTION showed REPEAT - that start is not built, BUGS.md M77). A returned message and a message under 2 bytes stop by name'
   - id: nd100_xfprv
     cpu: nd100
-    what: 'XFPRV (T 36B, A the password, -1 or 0): T 1, A D X as loaded, from a background program of user SYSTEM'
+    what: 'XFPRV (T 36B, A the password, -1 or 0): T 1, A D X as loaded, from a background program of user SYSTEM and from an RT program'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
-    measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases C, D, E'
-    note: 'Another user, and an RT program (TADADM is one), stop by name (BUGS.md M77)'
+    measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases C, D, E; from an RT program nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases C, D'
+    note: 'A background program of another user stops by name (BUGS.md M77)'
   - id: nd100_xfalm
     cpu: nd100
     what: 'XFALM (T 46B, A the size, X how many): T 1, A D X as loaded; the messages go on the task''s AAML, an XFGET of that size takes the last put there first'
@@ -457,3 +457,8 @@ changes:
     old: 'XFPRV, XFRRH, XFWHD, XFPST and XFALM stopped by name; XFSND 121014B and 003014B stopped by name; XROUT service XSGNI (105B) not built'
     new: 'XFPRV (SYSTEM background), XFWHD, XFPST, XFRRH (also with XFWTF), XFALM, XFSND XFSEC+XFHIP+XFWTF to a local port, XFSND XFROU+XFSEC, and XROUT XSGNI as measured or documented'
     why: 'TADADM and CONNECT-TO use them (sintranx src/docs/analysis-tadadm-connect-to.md); nd-lang probe MONYG measured them on lane 2; XSGNI from the LIST-NAMES capture (NDInsight SINTRAN/XMSG/DOC/XMSG-PROTOCOL.md 9.1.2) and the lane-2 answer for LANE2'
+  - date: '2026-12-06'
+    field: emulation, variants
+    old: 'XFPRV from an RT program, XFPST with XFWAK and XFRRH with XFWAK stopped by name'
+    new: 'XFPRV from an RT program T 1, A D X as loaded; XFPST+XFWAK as XFPST, no wake-up bit; XFRRH+XFWAK as XFRRH, the wake-up bit set on an empty port'
+    why: 'TADADM is an RT program whose first call is XFPRV with A -1, and CONNECT-TO''s main loop uses XFPST+XFWAK; measured with nd-lang probes MONYH, MONYI, MONYJ run as RT programs on lane 2'

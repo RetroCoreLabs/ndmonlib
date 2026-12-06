@@ -578,15 +578,15 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
     }
     /* XFPRV (Communication Guide ND-60.134.2 4.5.1: A the XMSG password, 0 to stop being
      * privileged). nd-lang probe MONYG C, D, E on lane 2, a background program of user SYSTEM:
-     * A -1 (TADADM's form), the password 010214B and 0 each gave T 1, A D X as loaded. What
-     * privilege then allows is not used by any function built here, so nothing is kept. Another
-     * user, or an RT program (TADADM is one), is not measured and stops by name (BUGS.md M77). */
+     * A -1 (TADADM's form), the password 010214B and 0 each gave T 1, A D X as loaded. An RT
+     * program (TADADM is one), RT-loaded and started with RT from SYSTEM: A -1 and 0 the same
+     * (nd-lang probes MONYH, MONYI, MONYJ C, D). What privilege then allows is not used by any
+     * function built here, so nothing is kept. A background program of another user is not
+     * measured and stops by name (BUGS.md M77). */
     /* V:200B.nd100_xfprv */
     if (fn == 30u && options == 0u) {
         const MonSession *s = mon_session();
-        if (s->rt_program != NULL)
-            return stop(ctx, "XFPRV from an RT program: the answer is not measured (lane 2 measured a SYSTEM background program)");
-        if (strcmp(s->user, "SYSTEM") != 0) {
+        if (s->rt_program == NULL && strcmp(s->user, "SYSTEM") != 0) {
             snprintf(text, sizeof text, "XFPRV from user %s: the answer is not measured (lane 2 measured SYSTEM)", s->user);
             return stop(ctx, text);
         }
@@ -617,9 +617,12 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
     /* XFPST (Communication Guide ND-60.134.2 4.3.1.3): the first message on the port, left there.
      * nd-lang probe MONYG on lane 2: an empty port T 0, A D as loaded, X 0 (F); one message, sent
      * XFSEC + XFHIP: T 3 (XMTHI), A the sender's hashed magic number as XFRCV gives it, D its id,
-     * X 1, the queue length (M). XFPST with XFWTF or XFWAK (CONNECT-TO's form) is not measured. */
+     * X 1, the queue length (M). With XFWAK (CONNECT-TO's form; nd-lang probes MONYH E, J, N and
+     * MONYI, an RT program): the same answers, empty and with one queued, and the port's wake-up
+     * bit is not set - in MONYI a message sent after it did not start the program again, where
+     * after XFRRH+XFWAK (MONYJ) it did. XFPST with XFWTF is not measured. */
     /* V:200B.nd100_xfpst */
-    if (fn == 14u && options == 0u) {
+    if (fn == 14u && (options == 0u || options == MON_XF_OPT_WAK)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
@@ -646,10 +649,13 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * as loaded (G); a message T its type, A the sender's hashed magic number, D its id, X bytes 0
      * and 1 (N: T 3 for one sent XFHIP; [: T 1 with XFWTF, T 100040B); it is then current and read
      * from 0 (O). XFWTF on an empty port waits as XFRCV with XFWTF does ("The message types and
-     * wait options are as for the receive function", 4.3.1.3). XFWAK, and a returned message
-     * (XMTRE), are not measured. */
+     * wait options are as for the receive function", 4.3.1.3). With XFWAK (nd-lang probes MONYH
+     * F, K and MONYJ, an RT program): the same answers, and on an empty port the wake-up bit is
+     * set - a message sent to the port later made SINTRAN start the program again after its
+     * MON 0, and LIST-RT-DESCRIPTION showed REPEAT (that start is not built: BUGS.md M77). A
+     * returned message (XMTRE) is not measured. */
     /* V:200B.nd100_xfrrh */
-    if (fn == 32u && (options == 0u || options == MON_XF_OPT_WTF)) {
+    if (fn == 32u && (options == 0u || options == MON_XF_OPT_WTF || options == MON_XF_OPT_WAK)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)

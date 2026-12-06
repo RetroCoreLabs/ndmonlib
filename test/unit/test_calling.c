@@ -1881,6 +1881,95 @@ static void test_200B_tadadm(void)
     mon_xmsg_system_stop();
 }
 
+/* XFPRV from an RT program, and XFPST and XFRRH with XFWAK (CONNECT-TO's main loop), as nd-lang
+ * probes MONYH, MONYI and MONYJ measured them on lane 2, each run as an RT program of user SYSTEM
+ * (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md there). */
+static void test_200B_tadadm_rt(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFPRV from an RT program, XFPST and XFRRH with XFWAK (MONYH, MONYI, MONYJ) ==\n");
+    MonSession *ses = mon_session();
+    MonRtProgram prog;
+    memset(&prog, 0, sizeof prog);
+    prog.address = MON_RT_TABLE_BASE;
+    MonRtProgram *const old_rt = ses->rt_program;
+    ses->rt_program = &prog;
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    const MonXmsgTask task = mon_xmsg_session_task(ses);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_init(&c);
+    c.t = 012;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYH A: XFOPN");
+    const uint16_t p1 = (uint16_t)c.a;
+    nd100_init(&c);
+    c.t = 027; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0144, "MONYH B: XFP2M");
+    const uint16_t low = (uint16_t)c.d;
+    static const uint16_t prv[2] = {0177777u, 0u};
+    for (unsigned i = 0; i < 2u; i++) {
+        nd100_init(&c);
+        c.t = 036; c.a = prv[i]; c.d = 0; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 1
+                  && c.a == prv[i] && c.d == 0 && c.x == 0,
+              "MONYH C, D: XFPRV with A -1 and 0 from an RT program: T 1, A D X as loaded");
+    }
+    nd100_init(&c);
+    c.t = 040016; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0 && c.a == p1 && c.d == 0
+              && c.x == 0,
+          "MONYH E: XFPST+XFWAK of an empty port: T 0, A D as loaded, X 0");
+    check(mon_xmsg_port_wake(mon_xmsg_system(), task, p1) == 0,
+          "MONYI: XFPST+XFWAK of an empty port leaves the wake-up bit clear (a message then did not start the program again)");
+    nd100_init(&c);
+    c.t = 040040; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0 && c.a == p1 && c.d == 0
+              && c.x == 0,
+          "MONYH F: XFRRH+XFWAK of an empty port: T 0, A D X as loaded");
+    check(mon_xmsg_port_wake(mon_xmsg_system(), task, p1) == 1,
+          "MONYJ: XFRRH+XFWAK of an empty port sets the wake-up bit (a message then started the program again)");
+    nd100_init(&c);
+    c.t = 2; c.a = 010;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYH G: XFGET 10B");
+    const uint16_t id = (uint16_t)c.a;
+    nd100_init(&c);
+    c.t = 5; c.a = 040502; c.d = 041504; c.x = 042506;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYH H: XFWHD ABCDEF");
+    nd100_init(&c);
+    c.t = 014; c.a = 0144; c.d = low; c.x = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 1,
+          "MONYH I: XFSND 14B to the open port: T 1, A 1");
+    const uint16_t hashed = (uint16_t)(020000u ^ low);
+    nd100_init(&c);
+    c.t = 040016; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == hashed
+              && c.d == id && c.x == 1,
+          "MONYH J: XFPST+XFWAK with one queued: T 1, A the sender hashed, D the id, X 1");
+    nd100_init(&c);
+    c.t = 040040; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == hashed
+              && c.d == id && c.x == 040502,
+          "MONYH K: XFRRH+XFWAK with one queued: T 1, A the sender hashed, D the id, X bytes 0 and 1");
+    nd100_init(&c);
+    c.t = 6; c.a = 0300; c.d = 6; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && nd100_mem[0300] == 040502
+              && nd100_mem[0302] == 042506,
+          "MONYH L: XFREA 6 at 0: the six bytes");
+    nd100_init(&c);
+    c.t = 3; c.a = 0177777;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYH M: XFREL -1");
+    nd100_init(&c);
+    c.t = 040016; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0 && c.a == p1 && c.x == 0,
+          "MONYH N: XFPST+XFWAK of the port emptied again: T 0, A as loaded, X 0");
+    nd100_init(&c);
+    c.t = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYH O: XFDCT");
+    mon_xmsg_system_stop();
+    ses->rt_program = old_rt;
+}
+
 static void test_312B(void)
 {
     MonContext ctx; MonNd100 c;
@@ -2482,6 +2571,7 @@ int main(void)
     test_343B();
     test_200B();
     test_200B_tadadm();
+    test_200B_tadadm_rt();
     test_513B();
     test_no_form();
     test_host_call();
