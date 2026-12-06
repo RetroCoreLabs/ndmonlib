@@ -101,7 +101,7 @@ Table columns:
 | `105B` | StopRTProgram (ABORT) | In progress | 37 | `mon_105B_StopRTProgram` |  |
 | `117B` | ReadFromFile (RFILE) | In progress | 197 | `mon_117B_ReadFromFile` |  |
 | `120B` | WriteToFile (WFILE) | In progress | 145 | `mon_120B_WriteToFile` |  |
-| `123B` | ReleaseResource (RELES) | In progress | 51 | `mon_123B_ReleaseResource` |  |
+| `123B` | ReleaseResource (RELES) | In progress | 62 | `mon_123B_ReleaseResource` |  |
 | `124B` | ForceReserve (PRSRV) | In progress | 53 | `mon_124B_ForceReserve` |  |
 | `140B` | ReservationInfo (WHDEV) | In progress | 64 | `mon_140B_ReservationInfo` |  |
 | `142B` | ToErrorDevice (ERMON) | In progress | 8 | `mon_142B_ToErrorDevice` |  |

@@ -24,21 +24,34 @@
 #include "mon_calling_gen.h"
 
 /* The ND-100 work part (the generated entry mon_nd100_123B: A the address of the list of the two
- * parameters' addresses, back at P+1 with the registers as they were). Measured from an ND-100
- * program (nd-lang probe DEV1B, lane 2 run 3, rt-loading-lane2-2026-12-05.md section 4): an RT
- * program that 122B had refused device 1 (-1, both parts) released both parts and went on to its
- * MON 0. A release of a part nobody holds is the carve's success no-op (BRELE 010610B, see
- * mon_release_device); a release of a part this session holds frees it. Anything else - a part
- * another session holds, a bad number or IOFlag - was not measured from an ND-100 program, and
- * the call has no error return there: stopped by name. */
+ * parameters' addresses, back at P+1, the answer in A). Measured from ND-100 RT programs on lane 2:
+ * - nd-lang probe MONYK (run RTY3, rt-152b-124b-105b-lane2-2026-12-06.md, lines J and L): the
+ *   release of a part the caller holds gives A 0 and frees it; the release of a part another
+ *   program holds (a 124B had reserved it for the passive RT program REGSA) gives A 177777B and
+ *   the part stays reserved (as probe MONLO saw for another terminal's part).
+ * - nd-lang probe DEV1B (rt-loading-lane2-2026-12-05.md section 4): the release of a part the
+ *   caller does not hold came back at P+1; what A held was not seen, so A is given back as loaded
+ *   (BUGS M78). The carve's no-op is BRELE 010610B (see mon_release_device).
+ * A bad device number or IOFlag was not measured from an ND-100 program: stopped by name. */
 MonResult mon_work_123B_ReleaseResource(MonContext* ctx, MonArgs_123B* a) {
     const int result = mon_release_device(a->DeviceNumber, (uint8_t)a->IOFlag);
-    if (result == 0 || result == -2) {
+    if (result == 0) {
+        a->Status = 0u;                       /* MONYK J */
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    mon_request_halt(ctx, "ReleaseResource (123B) from an ND-100 program: a part another session holds, "
-                          "or a bad device number or IOFlag, was not measured");
+    if (result == -2) {
+        a->Status = a->ListAddress;           /* DEV1B: A not seen, given back as loaded */
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (result == -1 && mon_is_device_reserved(a->DeviceNumber, (uint8_t)a->IOFlag)) {
+        a->Status = 0177777u;                 /* MONYK L: another program holds it, it stays so */
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    mon_request_halt(ctx, "ReleaseResource (123B) from an ND-100 program: a bad device number or IOFlag "
+                          "was not measured");
     return MON_ERROR;
 }
 

@@ -2664,6 +2664,8 @@ static inline MonResult mon_nd100_122B(MonContext *ctx, MonNd100 *c)
 typedef struct MonArgs_123B {
     uint32_t DeviceNumber;
     uint32_t IOFlag;
+    uint32_t ListAddress;
+    uint32_t Status;
 } MonArgs_123B;
 MonResult mon_work_123B_ReleaseResource(MonContext *ctx, MonArgs_123B *a);
 
@@ -2673,18 +2675,24 @@ static inline int mon_fetch_nd100_123B(MonNd100 *c, MonArgs_123B *a)
     (void)list;                            /* a list of outputs only is read by the return */
     a->DeviceNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
     a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->ListAddress = c->a;
     return 0;
 }
 static inline void mon_return_nd100_123B(MonContext *ctx, MonNd100 *c, const MonArgs_123B *a, MonResult r)
 {
-    (void)ctx; (void)a; (void)r;
-    c->skip = 0;                           /* P+1, the registers as they were */
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)a->Status;  /* Status */
+    }
 }
 static inline MonResult mon_nd100_123B(MonContext *ctx, MonNd100 *c)
 {
     MonArgs_123B a;
     a.DeviceNumber = 0;
     a.IOFlag = 0;
+    a.ListAddress = 0;
+    a.Status = 0;
     const int e = mon_fetch_nd100_123B(c, &a);
     if (e != 0) {
         mon_set_error(ctx, e);

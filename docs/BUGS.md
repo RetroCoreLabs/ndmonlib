@@ -20,6 +20,9 @@ Built 2026-12-06 (ND-100 calling forms in the YAML, both copies; test_calling te
   (ReservationEntry.input_rt, mon_reserve_device_for_rt), A 0, P+1.
 - 105B from an RT program: of a passive program P+1, A as loaded; of its own address the program
   ends at once (mon_end_program, as 0B).
+- 123B after 124B (MONYK J and L): the release of a part the caller holds A 0, the part free; the
+  release of a part another program holds (here REGSA, by 124B) A 177777B, the part stays reserved.
+  Both P+1 (YAML 123B result Status in A, both copies; test_calling test_105B_124B).
 
 Not measured, so stopped by name:
 
@@ -33,10 +36,8 @@ Not measured, so stopped by name:
 - 105B: RT program 0, a running program other than the caller, an address that is no RT
   description, a caller that is not an RT program, any ND-500 call.
 - 140B of a part 124B reserved for another RT program (it would name that program; not measured).
-- 123B after 124B: MONYK gave A 0 for the caller's own release and A 177777B for a part REGSA held.
-  123B's ND-100 form leaves A as loaded (DEV1B did not see A) and stops by name on a part another
-  holds, so these two answers are not built; what A holds after a release of a part nobody holds
-  is not measured.
+- 123B: what A holds after the release of a part nobody holds is not measured (DEV1B did not see
+  A); it is given back as loaded, P+1. A bad device number or IOFlag stops by name.
 - The values TADADM's lists hold at run time (105B's word 110410B).
 
 ## M77 - XMSG functions of TADADM and CONNECT-TO: cases not measured (open, 2026-12-06)

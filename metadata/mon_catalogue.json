@@ -8052,6 +8052,14 @@
       {
        "what": "A the address of a list of two addresses, device 1, output part then input part, from an RT program that had been refused both parts by 122B (-1), the console logged in: back at P+1 both times (the program went on to its MON 0 right after the second call and ended there; a skip return would have jumped over that MON 0). What the call leaves in A was not seen.",
        "evidence": "nd-lang tools/image/nd100-probes/DEV1B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), run 3 2026-12-05 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4)"
+      },
+      {
+       "what": "A the address of a list (601B, 0), from an RT program, after its own 124B (601B, 0, 0) had reserved the input part for itself: A 0, back at P+1, the part free.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)"
+      },
+      {
+       "what": "The same list after a 124B (601B, 0, REGSA's RT description address) had reserved the part for the passive RT program REGSA: A 177777B, back at P+1.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)"
       }
      ],
      "note": null
@@ -8100,11 +8108,16 @@
      "date": "2026-12-06",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-06",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 8
   },
   {
    "octal": "124B",

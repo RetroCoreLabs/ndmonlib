@@ -2055,8 +2055,9 @@ static void test_105B_124B(void)
     const uint16_t rel[2] = {0601, 0};
     nd100_list(0300, rel, 2);
     nd100_init(&c); c.a = 0300;
-    check(run_nd100(&ctx, &c, 0123) == MON_SUCCESS && !ctx.halt_requested && !mon_is_device_reserved(0601, 0),
-          "MONYK J: its 123B releases it");
+    check(run_nd100(&ctx, &c, 0123) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0
+              && !mon_is_device_reserved(0601, 0),
+          "MONYK J: its 123B releases it, A 0 at P+1");
 
     const uint16_t other[3] = {0601, 0, (uint16_t)regsa->address};
     nd100_list(0300, other, 3);
@@ -2064,6 +2065,12 @@ static void test_105B_124B(void)
     check(run_nd100(&ctx, &c, 0124) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0
               && mon_device_rt_holder(0601, 0) == regsa && mon_device_holder(0601, 0) == NULL,
           "MONYK K: 124B (601B, 0, REGSA) gives A 0 at P+1, the part is REGSA's");
+    nd100_list(0300, rel, 2);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0123) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0177777
+              && mon_device_rt_holder(0601, 0) == regsa,
+          "MONYK L: 123B of a part REGSA holds gives A 177777B at P+1, the part stays REGSA's");
+    nd100_list(0300, other, 3);
     nd100_init(&c); c.a = 0300;
     check(run_nd100(&ctx, &c, 0124) != MON_SUCCESS && ctx.halt_requested,
           "124B of a part reserved already stops by name (not measured)");
