@@ -378,20 +378,23 @@ static void command_class(void)
     told("LIST-INITIAL-COMMANDS", NULL, NULL, protected_text);
     told("GET-ERROR-DEVICE", NULL, NULL, protected_text);
     told("LIST-SERVERS", NULL, NULL, protected_text);
-    check(type("LIST-RT-DESCRIPTION XYZ", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "a class-0 command passes");
+    /* a class-0 command passes: an unknown RT program name, ILLEGAL PARAMETER (bak corpus, lane 2) */
+    told("LIST-RT-DESCRIPTION XYZ", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
     told("CREATE-USER", "", NULL, "USER NAME: " NL NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
     {
         char why[200];
         check(mon_config_create_user("RT", why, sizeof why) == 0, "user RT made");
     }
     check(mon_session_set_user(NULL, "RT") == MON_PASSWORD_OK, "RT");
-    check(type("RT XYZ", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "RT passes class 1");
+    /* RT passes class 1: RT XYZ, ILLEGAL PARAMETER (bak corpus fourth, lane 2) */
+    told("RT XYZ", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
     check(type("LIST-RT-PROGRAMS", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "RT passes LIST-RT-PROGRAMS");
     told("LIST-INITIAL-COMMANDS", NULL, NULL, protected_text);
     told("LIST-SERVERS", NULL, NULL, protected_text);
     told("CREATE-USER", "", NULL, "USER NAME: " NL NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
     check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
-    check(type("RT XYZ", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "SYSTEM passes class 1");
+    /* SYSTEM passes class 1 */
+    told("RT XYZ", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
     check(type("LIST-SERVERS", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "SYSTEM passes class 2");
     told("CREATE-USER", "", NULL, "USER NAME: " NL);
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");

@@ -199,6 +199,59 @@ static void load_dialogue(void) {
     if (system(path) != 0) printf("could not remove %s\n", root);
 }
 
+/* A command at the @ prompt: the result `want_r`, the console text after the echo `want`. */
+static void at(const char* line, int want_r, const char* want) {
+    MonCommandStep step;
+    memset(&step, 0, sizeof step);
+    const int r = mon_command_begin(line, NULL, 0, &step);
+    if (r != want_r) printf("  \"%s\": result %d (%s)\n", line, r, step.why);
+    check(r == want_r, line);
+    expect(want, line);
+}
+
+/* RT, ABORT and LIST-RT-DESCRIPTION at the @ prompt, with the bytes of nd-lang runs RTL3 and RTL4
+ * (docs/measurements/rt-commands-lane2-2026-12-06.md): an unknown name gives CR LF "ILLEGAL
+ * PARAMETER" CR LF CR LF; LIST-RT-DESCRIPTION of a program never started (RTL4, CHATSER after
+ * EXIT-LOADER) prints the screen below. Programs that RT has started, and ABORT, need a running
+ * RT program; they stop by name here. */
+static void rt_commands(void) {
+    char why[300];
+    snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+    at("RT NOSUCHRT", MON_COMMAND_DONE, NL "ILLEGAL PARAMETER" NL NL);
+    at("ABORT CHATSER", MON_COMMAND_DONE, NL "ILLEGAL PARAMETER" NL NL);
+    at("LIST-RT-DESCRIPTION XYZ", MON_COMMAND_DONE, NL "ILLEGAL PARAMETER" NL NL);
+
+    /* TPROG from load_dialogue, described as CHATSER was in RTL4: 75, segment 134, ring 2 */
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for the description");
+    n = 0;
+    out[0] = '\0';
+    type("CHANGE-RT-DESCRIPTION", MON_RT_LOADER_MORE, "RT-PROGRAM: ");
+    type("TPROG", MON_RT_LOADER_MORE, "PRIORITY: ");
+    type("75", MON_RT_LOADER_MORE, "SEGMENT ONE: ");
+    type("134", MON_RT_LOADER_MORE, "SEGMENT TWO: ");
+    type("", MON_RT_LOADER_MORE, "START ADDRESS: ");
+    type("", MON_RT_LOADER_MORE, "RING: ");
+    type("2", MON_RT_LOADER_MORE, "INITIAL PAGE TABLE: ");
+    type("", MON_RT_LOADER_MORE, "ALTERNATIVE PAGE TABLE: ");
+    type("", MON_RT_LOADER_MORE, "*");
+    type("EXIT-LOADER", MON_RT_LOADER_EXIT, NL);
+    at("LIST-RT-DESCRIPTION TPROG", MON_COMMAND_DONE,
+       NL "PASSIVE    ........  ......  ....  ....  .....  .....  .....  ....." NL
+       NL "       SEGMENTS 1  AND  2    REENT  NPIT APIT RING PRIORITY " NL
+       "INITIAL  :    134B      0B            1B   1B   2      75B" NL
+       "ACTUAL   :      0B      0B            0B   0B   0      75B" NL
+       NL "START ADDRESS:      2B" NL
+       "ND-100 CPU TIME USED:    0 BASIC TIME UNITS" NL
+       NL "   P      X      T      A      D      L      S      B      " NL
+       " 000000 000000 000000 000000 000000 000000 000000 000000" NL NL);
+    /* not measured: a shortened name, no name, RT of a loaded program (needs step 5), ABORT of a
+     * program that is not running */
+    at("LIST-RT-DESCRIPTION TPRO", MON_COMMAND_NOT_SUPPORTED, "");
+    at("LIST-RT-DESCRIPTION", MON_COMMAND_NOT_SUPPORTED, "");
+    at("RT TPROG", MON_COMMAND_NOT_SUPPORTED, "");
+    at("ABORT TPROG", MON_COMMAND_NOT_SUPPORTED, "");
+}
+
 int main(void) {
     mon_init();   /* the console session is the one served */
     snprintf(mon_system()->sintran_root, sizeof mon_system()->sintran_root, "%s", "/nonexistent-ndmonlib-rt-test");
@@ -209,6 +262,7 @@ int main(void) {
     at_prompt();
     unmeasured();
     load_dialogue();
+    rt_commands();
     mon_file_table_set_console(NULL);
     printf("rt_loader: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

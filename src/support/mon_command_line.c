@@ -18,6 +18,7 @@
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_mode.h"
+#include "mon_rt.h"
 #include "mon_rt_loader.h"
 #include "ndmon/mon_session.h"
 #include "ndmon/mon_segments.h"
@@ -872,6 +873,97 @@ static int run_rt_loader(const Fields* f, const char* text, char* why, size_t wh
     return MON_COMMAND_RT_LOADER;
 }
 
+/* The RT program an RT, ABORT or LIST-RT-DESCRIPTION names (mon_rt.h). Measured on lane 2 (nd-lang
+ * docs/measurements/rt-commands-lane2-2026-12-06.md, runs RTL3 and RTL4, and the bak corpus):
+ * a name no RT program has gives CR LF "ILLEGAL PARAMETER" CR LF CR LF (RT NOSUCHRT, ABORT CHATSER
+ * before CHATSER was loaded, LIST-RT-DESCRIPTION XYZ). Not measured, so stopped by name: no name,
+ * more than one parameter, and a name that is the start of a known one (whether SINTRAN III takes
+ * it as that program). Returns the program; NULL with *r set to what the command returns. */
+static MonRtProgram* rt_named(const char* command, const Fields* f, int* r, char* why, size_t why_max) {
+    char name[FIELD_MAX];
+    if (f->n > 1) {
+        snprintf(why, why_max, "%s with more than one parameter (not measured)", command);
+        *r = MON_COMMAND_NOT_SUPPORTED;
+        return NULL;
+    }
+    upper(field(f, 0), name, sizeof name);
+    if (name[0] == '\0') {
+        snprintf(why, why_max, "%s without an RT program name (not measured)", command);
+        *r = MON_COMMAND_NOT_SUPPORTED;
+        return NULL;
+    }
+    MonRtProgram* p = mon_rt_find(name);
+    if (p) return p;
+    for (size_t i = 0; mon_rt_at(i); i++) {
+        if (strncmp(mon_rt_at(i)->name, name, strlen(name)) == 0) {
+            snprintf(why, why_max, "%s of %s, the start of the RT program name %s (not measured)", command, name,
+                     mon_rt_at(i)->name);
+            *r = MON_COMMAND_NOT_SUPPORTED;
+            return NULL;
+        }
+    }
+    *r = refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    return NULL;
+}
+
+/* RT <program>: starts an RT program. Running an RT program is not in ndmonlib (the host runs it:
+ * sintranx plan-xmsg 5b step 5), so a known program stops by name. Lane 2 printed CR LF after
+ * RT CHATSER (RTL4). */
+static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) {
+    int r = MON_COMMAND_DONE;
+    (void)text;
+    MonRtProgram* p = rt_named("RT", f, &r, why, why_max);
+    if (!p) return r;
+    return no(why, why_max, "RT of a loaded RT program: running RT programs is not in ndmonlib yet "
+                            "(sintranx plan-xmsg 5b step 5)");
+}
+
+/* ABORT <program>: lane 2 printed CR LF after ABORT CHATSER while CHATSER waited in the time queue
+ * (RTL3, RTL4). No RT program runs in ndmonlib, and ABORT of a passive one was not measured. */
+static int run_abort(const Fields* f, const char* text, char* why, size_t why_max) {
+    int r = MON_COMMAND_DONE;
+    (void)text;
+    MonRtProgram* p = rt_named("ABORT", f, &r, why, why_max);
+    if (!p) return r;
+    return no(why, why_max, "ABORT of an RT program that is not running (not measured)");
+}
+
+/* LIST-RT-DESCRIPTION <program>. The screen of a program RT has never started, as RTL4 showed it
+ * for CHATSER after EXIT-LOADER: the state line, the heading, INITIAL and ACTUAL (segments 1 and 2
+ * as %7oB, REENT blank, NPIT %13oB, APIT %4oB, RING %4o, PRIORITY %8oB), START ADDRESS %7oB,
+ * the CPU time in basic time units (%5u; "UNIT" for 1, "UNITS" for 0 and 2, RTL3), the register
+ * heading and eight registers %06o, then an empty line. A started program shows its wait state,
+ * LAST STARTED, its registers and more (RTL3, RTL4); none runs in ndmonlib, so that stops by name. */
+static int run_list_rt_description(const Fields* f, const char* text, char* why, size_t why_max) {
+    int r = MON_COMMAND_DONE;
+    char line[128];
+    (void)text;
+    const MonRtProgram* p = rt_named("LIST-RT-DESCRIPTION", f, &r, why, why_max);
+    if (!p) return r;
+    if (p->started || p->state != MON_RT_PASSIVE)
+        return no(why, why_max, "LIST-RT-DESCRIPTION of an RT program that RT has started (not in ndmonlib yet)");
+    mon_command_put_text("\r\nPASSIVE    ........  ......  ....  ....  .....  .....  .....  .....\r\n");
+    mon_command_put_text("\r\n       SEGMENTS 1  AND  2    REENT  NPIT APIT RING PRIORITY \r\n");
+    for (int i = 0; i < 2; i++) {
+        const MonRtLine* l = i == 0 ? &p->initial : &p->actual;
+        snprintf(line, sizeof line, "%s:%7oB%7oB%13oB%4oB%4o%8oB\r\n", i == 0 ? "INITIAL  " : "ACTUAL   ",
+                 l->segment1, l->segment2, l->npit, l->apit, l->ring, l->priority);
+        mon_command_put_text(line);
+    }
+    snprintf(line, sizeof line, "\r\nSTART ADDRESS:%7oB\r\n", p->start_address);
+    mon_command_put_text(line);
+    snprintf(line, sizeof line, "ND-100 CPU TIME USED:%5llu BASIC TIME %s\r\n", (unsigned long long)p->cpu_units,
+             p->cpu_units == 1u ? "UNIT" : "UNITS");
+    mon_command_put_text(line);
+    mon_command_put_text("\r\n   P      X      T      A      D      L      S      B      \r\n");
+    for (int i = 0; i < 8; i++) {
+        snprintf(line, sizeof line, " %06o", p->regs[i]);
+        mon_command_put_text(line);
+    }
+    mon_command_put_text("\r\n\r\n");
+    return MON_COMMAND_DONE;
+}
+
 static int run_list_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
     char line[96];
     (void)text;
@@ -931,6 +1023,9 @@ static const Row rows[] = {
      JOB_NOT_MEASURED},
     {"LIST-REENTRANT", PROMPT, NULL, run_list_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
     {"RT-LOADER", PROMPT, NULL, run_rt_loader, {NULL}, false, true, NULL, JOB_NOT_MEASURED},
+    {"RT", PROMPT, NULL, run_rt, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
+    {"ABORT", PROMPT, NULL, run_abort, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
+    {"LIST-RT-DESCRIPTION", PROMPT, NULL, run_list_rt_description, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
 };
 #define NROWS (sizeof rows / sizeof rows[0])
 
