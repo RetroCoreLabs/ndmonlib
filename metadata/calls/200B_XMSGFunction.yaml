@@ -169,6 +169,8 @@ emulation:
       evidence: 'nd-lang probe MONYC on lane 2, 2026-12-05, two runs (rows L, M, S, W, backslash, underscore, b; the first run sent parameter 2 by a probe fault and gave the XRMMP row), docs/measurements/xmsg-xsnsp-2026-12-05.md; the XMPINFC letter from the sintranx MON-LOG of OCHATSV'
     - claim: 'XSNSP (the same XMPINFC letter, XFROU alone) from a port that is not a connection port: from a port named with XSNAM it is answered on that port in the same element, XMROU, 4 bytes (serial, XRNSE 31 "This is not a service port", length 0); from a port with no name the same with XRUNM 7 ("Unknown magic number")'
       evidence: 'nd-lang probe MONYD on lane 2, 2026-12-06 (rows L, M for the named port, T, U for the port with no name), docs/measurements/xmsg-xsnsp-2026-12-05.md section MONYD; XRUNM and XRNSE from XMSG-PL-VALUES-L.INCL lines 253 and 277. Reached by the 2026-09-02 chat server CHATSV (RT program in sintranx) during CHAT-MON START-TRUNK'
+    - claim: 'XFRCV (also with XFWAK, T 040015B) while the task already has a current message: answered as without one, the next queued message is received and becomes current; the old one is not queued again and is still the task''s (XFSCM to it is taken, XFREA reads it). With a message of the task''s own XFGET current the received one becomes current the same way; whether that own message is still the task''s afterwards was not checked'
+      evidence: 'nd-lang probes MONYE (rows I, J, K, O, U, V, W) and MONYF (rows K, L, P) on lane 2, 2026-12-06, docs/measurements/xmsg-receive-with-current-2026-12-06.md. Reached by the 2026-09-02 chat server CHATSV (RT program in sintranx) after CHAT-MON START-TRUNK'
   unverified:
     - 'XSCRS: the free count as LIST-NAMES shows it, XSCRS without parameter 2 or 3 or with parameter 3 other than 1, a SECURE letter to a connection port with no seat left, XSNSP with a count of 0 or less (the COSMOS Programmer Guide says it may decrement): not measured (stopped by name). XSNSP with a count above 1 adds that many by the Communication Guide ND-60.134.2 4.4.2.3; only 1 was measured.'
     - 'XFSND with XFSEC to a magic number never given, or to one whose port is open again under another random part; XFSEC with other option bits; a secure message whose receiver ends while it is current (guide 4.3.2.8): not measured, stopped by name or not built.'
@@ -398,6 +400,11 @@ changes:
     old: 'XSNSP from a port that is not a connection port stopped by name'
     new: 'answered XRNSE (31) from a port named with XSNAM, XRUNM (7) from a port with no name'
     why: 'the chat server CHATSV, run by RT in sintranx, stopped there during CHAT-MON START-TRUNK; nd-lang probe MONYD measured it on lane 2'
+  - date: '2026-12-06'
+    field: emulation
+    old: 'XFRCV with a current message stopped by name'
+    new: 'the received message becomes current, the old one stays the task''s, not queued again'
+    why: 'the chat server CHATSV, run by RT in sintranx, stopped there after CHAT-MON START-TRUNK; nd-lang probes MONYE and MONYF measured it on lane 2'
   - date: '2026-12-05'
     field: variants, limits
     old: (none)

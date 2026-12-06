@@ -681,8 +681,51 @@ static void test_xrout_xsnsp_not_service(void)
     mon_xmsg_stop(k);
 }
 
+/* XFRCV while the task already has a current message, nd-lang probes MONYE and MONYF on lane 2
+ * (docs/measurements/xmsg-receive-with-current-2026-12-06.md there): two messages AA and BB sent to
+ * the own port; XFRCV 040015B takes AA, XFRCV 040015B again (AA still current) takes BB and makes it
+ * current (MONYE J, K); AA is not queued again (MONYE O) and is still the task's: XFSCM to it is
+ * taken and XFREA reads AA (MONYF K, L). The same with a message of the task's own XFGET current:
+ * the received one becomes current (MONYE V, W). */
+static void test_receive_with_current(void)
+{
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t sp = 0, msg = 0, own = 0;
+    uint32_t smagic = 0, n = 0;
+    uint8_t buf[8];
+    MonXmsgReceived r1, r2, r3;
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(mon_xmsg_p2m(k, SERVER, sp, &smagic) == 1);
+    CHECK(mon_xmsg_get(k, SERVER, 8u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, SERVER, 0, (const uint8_t *)"AA", 2u, -1, &n) == 1);
+    CHECK(mon_xmsg_send(k, SERVER, 0, smagic, sp) == 1);
+    CHECK(mon_xmsg_get(k, SERVER, 8u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, SERVER, 0, (const uint8_t *)"BB", 2u, -1, &n) == 1);
+    CHECK(mon_xmsg_send(k, SERVER, 0, smagic, sp) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, MON_XF_OPT_WAK, sp, &r1) == MON_XM_TNO);
+    CHECK(mon_xmsg_receive(k, SERVER, MON_XF_OPT_WAK, sp, &r2) == MON_XM_TNO);
+    CHECK(r2.msg != r1.msg && r2.length == 2u);
+    CHECK(mon_xmsg_read(k, SERVER, buf, 2u, 0, &n) == 1 && n == 2u && memcmp(buf, "BB", 2) == 0);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0, sp, &r3) == 0);   /* AA is not queued again */
+    CHECK(mon_xmsg_set_current(k, SERVER, r1.msg, sp) == 1);
+    CHECK(mon_xmsg_read(k, SERVER, buf, 2u, 0, &n) == 1 && n == 2u && memcmp(buf, "AA", 2) == 0);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+
+    CHECK(mon_xmsg_get(k, SERVER, 8u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, SERVER, 0, (const uint8_t *)"AA", 2u, -1, &n) == 1);
+    CHECK(mon_xmsg_send(k, SERVER, 0, smagic, sp) == 1);
+    CHECK(mon_xmsg_get(k, SERVER, 8u, &own) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, MON_XF_OPT_WAK, sp, &r3) == MON_XM_TNO);
+    CHECK(r3.msg != own);
+    CHECK(mon_xmsg_read(k, SERVER, buf, 2u, 0, &n) == 1 && n == 2u && memcmp(buf, "AA", 2) == 0);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
+    test_receive_with_current();
     test_xrout_xsnsp_not_service();
     test_xrout_xsnsp();
     test_xrout_xscrs();

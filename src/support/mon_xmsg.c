@@ -607,7 +607,10 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     p->wake = 0;
     XmsgTask *t = task_of(k, task, 0);
     if (!t) return MON_XE_IPN;
-    if (t->current != NO_INDEX) return MON_XMSG_NOT_BUILT;   /* a current message already: not known */
+    /* A current message already: the received one becomes current and the old one stays the task's,
+     * not current and not queued again (nd-lang probes MONYE J, K, O and MONYF K, L on lane 2:
+     * XFSCM back to it was taken); with a message of the task's own XFGET current the received one
+     * becomes current too (MONYE V, W). */
 
     const uint16_t m = p->head;
     XmsgMessage *x = &k->messages[m];
