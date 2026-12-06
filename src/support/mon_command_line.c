@@ -906,26 +906,60 @@ static MonRtProgram* rt_named(const char* command, const Fields* f, int* r, char
     return NULL;
 }
 
-/* RT <program>: starts an RT program. Running an RT program is not in ndmonlib (the host runs it:
- * sintranx plan-xmsg 5b step 5), so a known program stops by name. Lane 2 printed CR LF after
- * RT CHATSER (RTL4). */
+/* RT <program>: starts an RT program; the host runs its words (mon_rt.h MonRtHost; sintranx
+ * plan-xmsg 5b step 5). What RT does to the description is RTENTRY's, carved (RTENT 011647B,
+ * L07 resident common code, RT description offsets from SYMBOL-1-LIST: STADR 10B, SEGM1 11B,
+ * ACT1S 14B, INIPR 16B, ACTPR 17B, RTDLG 25B): at 011676B-011701B the register block's P (DPREG,
+ * offset 0 of the block X.RTDLG points at) gets STADR; at 011706B-011711B ACT1S/ACT2S get SEGM1/
+ * SEGM2 (LDD ,X 11; STD ,X 14) and ACTPR gets INIPR (LDA ,X 16; STA ,X 17). The other registers
+ * are not touched: nd-lang run RTL6 (docs/measurements/rt-start-lane2-2026-12-06.md) started REGSA
+ * with X T A D L B all 0 the first time and, the second time, with the values it had set before its
+ * MON 0. Lane 2 printed CR LF after RT CHATSER (RTL3, RTL4). Not measured, so stopped by name: RT
+ * of a program that runs, a segment two, NPIT other than APIT, a ring other than 2. */
 static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) {
     int r = MON_COMMAND_DONE;
     (void)text;
     MonRtProgram* p = rt_named("RT", f, &r, why, why_max);
     if (!p) return r;
-    return no(why, why_max, "RT of a loaded RT program: running RT programs is not in ndmonlib yet "
-                            "(sintranx plan-xmsg 5b step 5)");
+    const MonRtHost* h = &mon_system()->rt.host;
+    if (!h->start)
+        return no(why, why_max, "RT of a loaded RT program: no host runs RT programs here "
+                                "(sintranx plan-xmsg 5b step 5)");
+    if (p->running) return no(why, why_max, "RT of an RT program that runs (not measured)");
+    if (p->initial.segment2 != 0u) return no(why, why_max, "RT of a program with a segment two (not measured)");
+    if (p->initial.npit != p->initial.apit)
+        return no(why, why_max, "RT of a program whose NPIT and APIT differ (not measured)");
+    if (p->initial.ring != 2u) return no(why, why_max, "RT of a program of a ring other than 2 (not measured)");
+    const MonRtSegment* s = mon_rt_segment(p->initial.segment1);
+    if (!s || !s->image.loaded) return no(why, why_max, "RT of a program whose segment one holds no loaded words (not measured)");
+    const MonRtLine actual_before = p->actual;
+    const uint16_t p_before = p->regs[0];
+    p->actual = p->initial;
+    p->regs[0] = (uint16_t)p->start_address;
+    if (h->start(h->context, p, why, why_max) != 0) {
+        p->actual = actual_before;
+        p->regs[0] = p_before;
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    p->running = 1;
+    p->started = 1;
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
 }
 
 /* ABORT <program>: lane 2 printed CR LF after ABORT CHATSER while CHATSER waited in the time queue
- * (RTL3, RTL4). No RT program runs in ndmonlib, and ABORT of a passive one was not measured. */
+ * (RTL3, RTL4); the host ends the program and calls mon_rt_ended. ABORT of a passive one was not
+ * measured. */
 static int run_abort(const Fields* f, const char* text, char* why, size_t why_max) {
     int r = MON_COMMAND_DONE;
     (void)text;
     MonRtProgram* p = rt_named("ABORT", f, &r, why, why_max);
     if (!p) return r;
-    return no(why, why_max, "ABORT of an RT program that is not running (not measured)");
+    const MonRtHost* h = &mon_system()->rt.host;
+    if (!p->running || !h->abort) return no(why, why_max, "ABORT of an RT program that is not running (not measured)");
+    h->abort(h->context, p);
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
 }
 
 /* LIST-RT-DESCRIPTION <program>. The screen of a program RT has never started, as RTL4 showed it

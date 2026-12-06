@@ -315,6 +315,60 @@ static void rt_commands(void) {
     at("ABORT TPROG", MON_COMMAND_NOT_SUPPORTED, "");
 }
 
+
+/* A host that runs RT programs (sintranx plan-xmsg 5b step 5), faked: it records what RT and ABORT
+ * hand it. */
+static int host_starts, host_aborts;
+static uint16_t host_regs[8];
+static unsigned host_seg1;
+static int fake_start(void* context, MonRtProgram* p, char* why, size_t why_max) {
+    (void)context;
+    (void)why;
+    (void)why_max;
+    host_starts++;
+    memcpy(host_regs, p->regs, sizeof host_regs);
+    host_seg1 = p->actual.segment1;
+    return 0;
+}
+static void fake_abort(void* context, MonRtProgram* p) {
+    (void)context;
+    (void)p;
+    host_aborts++;
+}
+
+/* RT and ABORT with a host, from nd-lang run RTL6 (docs/measurements/rt-start-lane2-2026-12-06.md) and
+ * the carve of RTENT 011647B: RT copies INITIAL to ACTUAL and puts the start address into P; the other
+ * registers are those the program left (REGSA's first start: all 0; its second: X 11, T 22, A 44,
+ * D 33, L 64, B 55 as it had set them before its MON 0). RT CHATSER and ABORT CHATSER printed CR LF
+ * (RTL3, RTL4). */
+static void rt_host(void) {
+    MonRtHost h = {fake_start, fake_abort, NULL};
+    MonRtProgram* p = mon_rt_find("TPROG");
+    check(p != NULL, "TPROG is there for RT");
+    if (!p) return;
+    mon_rt_set_host(&h);
+    n = 0;
+    out[0] = '\0';
+    at("RT TPROG", MON_COMMAND_DONE, NL);
+    check(host_starts == 1 && host_regs[0] == p->start_address && host_regs[1] == 0u, "RT hands P = START ADDRESS, X 0");
+    check(host_seg1 == p->initial.segment1 && p->actual.ring == p->initial.ring && p->actual.npit == p->initial.npit,
+          "RT copies INITIAL to ACTUAL");
+    check(p->running == 1, "TPROG runs");
+    at("RT TPROG", MON_COMMAND_NOT_SUPPORTED, "");   /* RT of a running program: not measured */
+    at("ABORT TPROG", MON_COMMAND_DONE, NL);
+    check(host_aborts == 1, "ABORT asks the host to end it");
+    {
+        const uint16_t left[8] = {045, 011, 022, 044, 033, 064, 0, 055};
+        mon_rt_ended(p, left);
+    }
+    check(p->running == 0 && p->state == MON_RT_PASSIVE && p->regs[1] == 011u, "the end keeps the registers");
+    at("RT TPROG", MON_COMMAND_DONE, NL);
+    check(host_starts == 2 && host_regs[0] == p->start_address && host_regs[1] == 011u && host_regs[2] == 022u &&
+              host_regs[3] == 044u && host_regs[4] == 033u && host_regs[5] == 064u && host_regs[7] == 055u,
+          "the second RT: P = START ADDRESS, the other registers as left (RTL6)");
+    mon_rt_set_host(NULL);
+}
+
 int main(void) {
     mon_init();   /* the console session is the one served */
     snprintf(mon_system()->sintran_root, sizeof mon_system()->sintran_root, "%s", "/nonexistent-ndmonlib-rt-test");
@@ -326,6 +380,7 @@ int main(void) {
     unmeasured();
     load_dialogue();
     rt_commands();
+    rt_host();
     names_rtl5();
     mon_file_table_set_console(NULL);
     printf("rt_loader: %d checks, %d failed\n", checks, failures);

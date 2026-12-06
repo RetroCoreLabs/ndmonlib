@@ -82,8 +82,21 @@ typedef struct MonRtProgram {
     MonRtState state;
     int started;               /* 1 once RT has started it (LAST STARTED is shown) */
     uint64_t cpu_units;        /* ND-100 CPU time used, in basic time units */
-    uint16_t regs[8];          /* P X T A D L S B as LIST-RT-DESCRIPTION shows them */
+    uint16_t regs[8];          /* P X T A D L S B as LIST-RT-DESCRIPTION shows them: the register
+                                * block RT starts the program with and its end leaves (run RTL6) */
+    int running;               /* 1 from RT until the host says it ended (mon_rt_ended) */
 } MonRtProgram;
+
+/* The host that runs RT programs. ndmonlib keeps the descriptions and the loader's segments;
+ * running a program's words is the host's work (sintranx plan-xmsg 5b step 5). */
+typedef struct MonRtHost {
+    /* Starts p: its words are loader segment p->actual.segment1's image, its registers p->regs
+     * (P is the start address). 0 when it runs; -1 with why when not (nothing started). */
+    int (*start)(void* context, MonRtProgram* p, char* why, size_t why_max);
+    /* Ends p (ABORT); it need not have ended on return: the host calls mon_rt_ended when it has. */
+    void (*abort)(void* context, MonRtProgram* p);
+    void* context;
+} MonRtHost;
 
 /* A segment the loader is building or has built. */
 typedef struct MonRtSegment {
@@ -101,6 +114,7 @@ typedef struct MonRtTable {
     unsigned char used[MON_RT_PROGRAMS_MAX];   /* 1: the place holds a program */
     MonRtSegment segments[MON_RT_SEGMENTS_MAX];
     size_t segment_count;
+    MonRtHost host;            /* kept by mon_rt_forget */
 } MonRtTable;
 
 /* ---- RT descriptions ---- */
@@ -137,6 +151,16 @@ int mon_rt_segment_release(unsigned number);
 
 /* Forgets every RT description and loader segment (a new start). */
 void mon_rt_forget(void);
+
+/* ---- running RT programs (the host) ---- */
+
+/* Sets the host that runs RT programs; NULL: none (RT of a loaded program then stops by name). */
+void mon_rt_set_host(const MonRtHost* host);
+
+/* The host says p has ended (its own end, a fault, ABORT): regs (P X T A D L S B) as it left them
+ * become its register block, the next RT starts from them with P = start address (run RTL6), and
+ * it is PASSIVE. On the thread that owns the SINTRAN records. */
+void mon_rt_ended(MonRtProgram* p, const uint16_t regs[8]);
 
 #ifdef __cplusplus
 }

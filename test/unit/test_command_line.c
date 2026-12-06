@@ -20,6 +20,7 @@
 #include "ndmon/mon_session.h"
 #include "ndmon/mon_terminal_input.h"
 #include "ndmon/mon_xat.h"
+#include "ndmon/mon_rt_loader.h"
 #include "support/mon_command_priv.h"
 
 #include <ftw.h>
@@ -647,6 +648,17 @@ static int job_line(const char *line)
         r = mon_command_answer(answer, &s_step);
         free(answer);
     }
+    if (r == MON_COMMAND_RT_LOADER && mon_mode_running())
+    {
+        /* the RT LOADER reads its lines from the job, as sintranx's shell hands them */
+        char pl[256];
+        MonRtLoaderNext n = MON_RT_LOADER_MORE;
+        while (n == MON_RT_LOADER_MORE && mon_mode_program_line(pl, sizeof pl, s_step.why, sizeof s_step.why) == 1)
+        {
+            n = mon_rt_loader_line(pl, s_step.why, sizeof s_step.why);
+        }
+        return n == MON_RT_LOADER_STOP ? MON_COMMAND_NOT_SUPPORTED : MON_COMMAND_DONE;
+    }
     if (r != MON_COMMAND_MODE)
     {
         return r;
@@ -703,6 +715,25 @@ static void mode_program_lines(void)
     check(mon_mode_program_line(line, sizeof line, why, sizeof why) == -1 && why[0] != '\0',
           "a program reading a job that writes to a file: not measured, stops by name");
     mon_mode_end();
+}
+
+
+/* A loader error inside a job, nd-lang run RTL6 (docs/measurements/rt-start-lane2-2026-12-06.md,
+ * RTERRA:MODE, output to the terminal): LOAD of a file that is not there answers CR LF
+ * "NO SUCH FILE NAME" CR LF CR LF "PARAMETER NO.  1 IS ILLEGAL" CR LF CR LF and the loader ends; the
+ * job's next line goes to the command processor (echo LINE CR CR LF), where XYZZY gave ILLEGAL
+ * COMMAND and the job was aborted. */
+static void mode_loader_error(void)
+{
+    file_with("LANE2/RTE.MODE", "@RT-LOADER\r\nLOAD NOSUCHF,2540,\r\nXYZZY\r\nWRITE-LOAD-ADDRESS\r\nEXIT-LOADER\r\n");
+    char was[sizeof mon_session()->user];
+    (void)snprintf(was, sizeof was, "%s", mon_session()->user);
+    (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");   /* RT-LOADER: RT or SYSTEM */
+    job("MODE (LANE2)RTE,,",
+        NL "@RT-LOADER\r" NL NL NL "REAL TIME LOADER,  SINTRAN III VSX - L" NL NL "*LOAD NOSUCHF,2540," NL NL
+           "NO SUCH FILE NAME" NL NL "PARAMETER NO.  1 IS ILLEGAL" NL NL "XYZZY\r" NL NL "ILLEGAL COMMAND" NL
+           " *** BATCH JOB ABORTED ***" NL NL);
+    (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", was);
 }
 
 /* The bytes of nd-lang docs/measurements/sintran-command-lines-2026-12-02.md section 3 (mode files MMA to MML, each
@@ -803,6 +834,7 @@ static void mode_jobs(void)
     check(job_line("MODE MP9,TERMINAL") == MON_COMMAND_NOT_SUPPORTED && !mon_mode_running(),
           "DELETE-FILE's question in a job was not measured: stops by name");
     mode_program_lines();
+    mode_loader_error();
 }
 
 /* A MODE job belongs to the session that started it: sintranx serves many sessions in one

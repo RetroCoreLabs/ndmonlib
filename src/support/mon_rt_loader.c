@@ -8,6 +8,7 @@
  */
 #include "mon_rt_loader.h"
 #include "mon_file_table.h"
+#include "mon_mode.h"   /* mon_mode_running: a LOAD error inside a job ends the loader */
 #include "mon_rt.h"
 #include "mon_rt_brf.h"
 #include "mon_session.h"
@@ -394,17 +395,28 @@ static MonRtLoaderNext load(MonRtLoader* l, const char* params, char* why, size_
     size_t len = 0;
     MonRtBrfResult res;
     if (count < 1 || !f[0][0] || count > 3) return stop(why, why_max, "LOAD with no file or more than three parameters");
+    text[0] = '\0';
+    if (mon_file_host_path(f[0], "BRF", path, sizeof path, text, sizeof text) != 0) {
+        /* Run RTL6 (nd-lang docs/measurements/rt-start-lane2-2026-12-06.md, RTERRA:MODE): LOAD
+         * NOSUCHF,2540, inside a job, with no NEW-SEGMENT 2540 made, answered with the file's error
+         * before any segment check, and the loader ended: the job's next line went to the command
+         * processor. Outside a job, and whether every "file cannot be found" reason gives that
+         * text, was not measured. */
+        if (!mon_mode_running()) {
+            snprintf(m, sizeof m, "LOAD of a file that cannot be found (%s) outside a job: the loader's answer",
+                     text[0] ? text : f[0]);
+            return stop(why, why_max, m);
+        }
+        out_text("\r\nNO SUCH FILE NAME\r\n\r\nPARAMETER NO.  1 IS ILLEGAL\r\n\r\n");
+        end_loader();
+        return MON_RT_LOADER_EXIT;
+    }
     const int seg_kind = count < 2 ? 0 : segment_field(f[1], &seg);
     if (seg_kind != 1 && seg_kind != 2) return stop(why, why_max, "LOAD with no load segment, or one that is no octal number nor the text of a NEW-SEGMENT");
     if (count == 3 && f[2][0]) return stop(why, why_max, "LOAD with a link segment");
     if (!l->load_open || !in_load(l, seg)) return stop(why, why_max, "LOAD to a segment not made by NEW-SEGMENT in this load operation");
     MonRtSegment* s = mon_rt_segment(seg);
     if (!s) return stop(why, why_max, "LOAD to a segment the loader does not have");
-    text[0] = '\0';
-    if (mon_file_host_path(f[0], "BRF", path, sizeof path, text, sizeof text) != 0) {
-        snprintf(m, sizeof m, "LOAD of a file that cannot be found (%s): the loader's answer", text[0] ? text : f[0]);
-        return stop(why, why_max, m);
-    }
     if (mon_file_host_load(path, 4u * 1024u * 1024u, &data, &len) != 0) return stop(why, why_max, "LOAD of a file that cannot be read");
     if (!l->link && !(l->link = mon_rt_link_new())) {
         free(data);

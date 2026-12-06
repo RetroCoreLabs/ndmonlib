@@ -6,16 +6,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M74 - RT, ABORT, LIST-RT-DESCRIPTION: no RT program runs in ndmonlib (open, 2026-12-06)
+## M74 - RT, ABORT, LIST-RT-DESCRIPTION: what a running RT program shows is not built (open, 2026-12-06)
 
-nd-lang docs/measurements/rt-commands-lane2-2026-12-06.md (runs RTL3 and RTL4, lane 2). Built from
-them: an unknown name gives CR LF "ILLEGAL PARAMETER" CR LF CR LF for all three, and
-LIST-RT-DESCRIPTION of a program RT never started prints the PASSIVE screen (test rt_loader). Not
-built, so stopped by name: RT of a loaded program (running it is the host's work, sintranx plan-xmsg 5b
-step 5; lane 2 printed CR LF), ABORT (lane 2 printed CR LF for a program in the time queue; a passive
-one was not tried), LIST-RT-DESCRIPTION of a started program (its wait-state words, IN TIME QUEUE,
-LAST STARTED, the CPU time, the live registers and the RESERVED/DATAFIELDS lines all come from a
-running program), no name, more than one parameter, and a name that is only the start of a known one.
+nd-lang docs/measurements/rt-commands-lane2-2026-12-06.md (runs RTL3 and RTL4) and
+rt-start-lane2-2026-12-06.md (run RTL6, the carve of RTENT 011647B). Built: an unknown name gives CR LF
+"ILLEGAL PARAMETER" CR LF CR LF for all three; LIST-RT-DESCRIPTION of a program never started prints
+the PASSIVE screen; RT hands a loaded program to the host (MonRtHost, mon_rt.h) with ACTUAL := INITIAL
+and P := START ADDRESS, the other registers as the last run left them (mon_rt_ended), and prints CR LF;
+ABORT of a running program asks the host to end it and prints CR LF (test rt_loader). Not built, so
+stopped by name: LIST-RT-DESCRIPTION of a program RT has started. Run RTL6 gave the form after the end
+(`START ADDRESS:      0B   LAST STARTED:     3 SECS`, ACTUAL = INITIAL, the registers left at the MON 0
+with P after it), but LAST STARTED was seen only as 1 and 3 SECS and 22 BASIC TIME UNITS: when SINTRAN
+III changes from units to seconds, and to what for long times, is not measured; a running program's
+wait-state words, IN TIME QUEUE and RESERVED/DATAFIELDS lines depend on what it waits for. Also
+stopped: RT of a program that runs, with a segment two, NPIT other than APIT, a ring other than 2;
+ABORT of a passive program; no name, more than one parameter, a name that is only the start of a known one.
 
 ## M73 - RT LOADER LOAD: the cases run RTL2 did not reach stop by name (open, 2026-12-06)
 

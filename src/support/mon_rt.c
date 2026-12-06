@@ -123,6 +123,24 @@ int mon_rt_segment_release(unsigned number) {
 }
 
 void mon_rt_forget(void) {
+    const MonRtHost host = rt()->host;
     for (size_t i = 0; i < rt()->segment_count; i++) mon_rt_image_free(&rt()->segments[i].image);
     memset(rt(), 0, sizeof *rt());
+    rt()->host = host;
+}
+
+/* ---- running RT programs ---- */
+
+void mon_rt_set_host(const MonRtHost* host) {
+    if (host)
+        rt()->host = *host;
+    else
+        memset(&rt()->host, 0, sizeof rt()->host);
+}
+
+void mon_rt_ended(MonRtProgram* p, const uint16_t regs[8]) {
+    if (!p) return;
+    memcpy(p->regs, regs, sizeof p->regs);
+    p->running = 0;
+    p->state = MON_RT_PASSIVE;
 }
