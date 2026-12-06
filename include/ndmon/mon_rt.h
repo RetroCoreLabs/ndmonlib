@@ -177,6 +177,12 @@ void mon_rt_set_host(const MonRtHost* host);
  * measured), or the host takes no wake-up. On the thread that owns the SINTRAN records. */
 int mon_rt_woken(unsigned address);
 
+/* The end of one run of p, also one after which it starts again (REPEAT): its XMSG ports are
+ * closed and its messages freed (nd-lang probe MONYN on lane 2: its second start's XFSND from the
+ * port the first start opened gave XEIPN). mon_rt_ended calls it. On the thread that owns the
+ * SINTRAN records. */
+void mon_rt_run_ended(MonRtProgram* p);
+
 /* The host says p has ended (its own end, a fault, ABORT): regs (P X T A D L S B) as it left them
  * become its register block, the next RT starts from them with P = start address (run RTL6), and
  * it is PASSIVE. On the thread that owns the SINTRAN records. */

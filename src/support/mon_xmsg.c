@@ -43,7 +43,8 @@ typedef struct XmsgPort {
     uint16_t head, tail;    /* message queue */
     uint16_t current;       /* the port's current message index (XFSCM with a port), NO_INDEX when none;
                              * nothing reads it yet (XMSG kernel L03 YSCMS 131174B keeps it) */
-    int      wake;          /* the 'wake up' bit, set by XFRCV with XFWAK on an empty port */
+    int      wake;          /* the 'wake up' bit, set by XFRCV, XFRRH or XFPST with XFWAK on an empty port */
+    uint8_t  wake_by;       /* the function (decimal, 13 XFRCV, 32 XFRRH, 14 XFPST) that set it */
     uint32_t opened_order;  /* to find the task's default port (the last opened) */
 } XmsgPort;
 
@@ -159,6 +160,11 @@ void mon_xmsg_session_end(MonSession *s)
 {
     const MonXmsgTask t = mon_xmsg_session_task(s);
     if (t != 0u) mon_xmsg_task_end(mon_system()->xmsg, t);
+    /* A background program's restart flag still set at its end (nd-lang probe MONYO on lane 2: the
+     * program was not started again): marked, so a later program's 104B stops by name. */
+    if (s && !s->rt_program && t >= 1u && t <= MON_BACKGROUND_MAX
+        && mon_system()->background_restart[t - 1u] == 1u)
+        mon_system()->background_restart[t - 1u] = 2u;
 }
 
 uint16_t mon_xmsg_system_starts(void)
@@ -660,6 +666,12 @@ static int rt_woken_port(const XmsgPort *p)
         && p->owner < MON_RT_TABLE_BASE + MON_RT_PROGRAMS_MAX * MON_RT_DESCRIPTION_WORDS;
 }
 
+/* A port whose wake-up bit a background program set (its task is its number nn of BAKnn). */
+static int background_woken_port(const XmsgPort *p)
+{
+    return p->wake && p->owner >= 1u && p->owner <= MON_BACKGROUND_MAX;
+}
+
 int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic, uint16_t from_port)
 {
     if (!k) return MON_XE_NRU;
@@ -690,7 +702,8 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
         const uint32_t pn = (magic & 0xFFFFu) >> 7;
         if (pn == 0u || pn > MON_XMSG_PORTS || k->ports[pn - 1u].open) return MON_XMSG_NOT_BUILT;
         XmsgPort *back = &k->ports[from];
-        if (rt_woken_port(back)) return MON_XMSG_NOT_BUILT;   /* a wake-up by a returned message: not measured */
+        if (rt_woken_port(back) || background_woken_port(back))
+            return MON_XMSG_NOT_BUILT;   /* a wake-up by a returned message: not measured */
         const uint16_t m = t->current;
         x->owner = 0u;
         x->routed_to = NO_INDEX;
@@ -711,6 +724,14 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
      * mon_rt_woken). Not running, or no host to do it: not built. */
     if (rt_woken_port(&k->ports[to]) && mon_rt_woken((unsigned)k->ports[to].owner) != 0)
         return MON_XMSG_NOT_BUILT;
+    /* A message to a port whose wake-up bit a background program set: its restart flag is set, and
+     * its next 104B comes back at once (nd-lang probes MONYL H, U, \ and MONYP H on lane 2: 0 basic
+     * time units of 250). One wake-up for each setting of the bit: a second message, the bit not set
+     * again, gave no flag (MONYM K, MONYL N); two messages before one 104B gave one (MONYP b, c). */
+    if (background_woken_port(&k->ports[to])) {
+        k->ports[to].wake = 0;
+        mon_system()->background_restart[k->ports[to].owner - 1u] = 1u;
+    }
 
     const uint16_t m = t->current;
     x->owner = 0u;
@@ -743,7 +764,10 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     if (i == NO_INDEX) return MON_XE_IPN;
     XmsgPort *p = &k->ports[i];
     if (p->head == NO_INDEX) {
-        if (options & MON_XF_OPT_WAK) p->wake = 1;
+        if (options & MON_XF_OPT_WAK) {
+            p->wake = 1;
+            p->wake_by = MON_XF_RCV;   /* XFRRH says so itself (mon_xmsg_empty_port_wake) */
+        }
         return (options & MON_XF_OPT_WTF) ? MON_XMSG_WAIT : 0;
     }
     p->wake = 0;
@@ -772,6 +796,30 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     out->data0 = (uint16_t)((x->data[0] << 8) | x->data[1]);
     out->status = x->type == MON_XM_TRE ? x->return_status : 0;
     return x->type;
+}
+
+int mon_xmsg_empty_port_wake(MonXmsg *k, MonXmsgTask task, uint16_t port, unsigned fn, uint32_t options)
+{
+    if (!k) return MON_XE_NRU;
+    const uint16_t i = port_of(k, task, port);
+    if (i == NO_INDEX) return MON_XE_IPN;
+    XmsgPort *p = &k->ports[i];
+    if (p->head != NO_INDEX) return 0;
+    if (options & MON_XF_OPT_WAK) {
+        p->wake = 1;
+        p->wake_by = (uint8_t)fn;
+        return 0;
+    }
+    if (!p->wake) return 0;
+    if (options != 0u) return MON_XMSG_NOT_BUILT;   /* XFWTF on an armed port: not measured */
+    /* The pairs measured on lane 2 (a background program; nd-lang docs/measurements/xmsg-background-wake-2026-12-06.md there). */
+    if (fn == MON_XF_RCV && p->wake_by == 32u) return 0;   /* MONYP D: left (H woken) */
+    if ((fn == 32u && (p->wake_by == MON_XF_RCV || p->wake_by == 14u))   /* MONYP L, MONYM Q */
+        || (fn == 14u && p->wake_by == 14u)) {                           /* MONYP T */
+        p->wake = 0;
+        return 0;
+    }
+    return MON_XMSG_NOT_BUILT;
 }
 
 int mon_xmsg_port_wake(const MonXmsg *k, MonXmsgTask task, uint16_t port)

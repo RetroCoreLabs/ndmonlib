@@ -26,6 +26,7 @@
 #include "test_utils.h"
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 /* ---- a fake ND-100: 64K words, the registers in MonNd100 ---------------------------------- */
 static uint16_t nd100_mem[65536];
@@ -1170,6 +1171,13 @@ static void test_200B(void)
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0 && c.a == lport && c.d == 01777 && c.x == 1
               && mon_xmsg_port_wake(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), lport) == 1,
           "ND-100 200B XFRCV with XFWAK of an empty port: T 0, A D X as loaded, the wake-up bit set (MONXN C)");
+    /* XFWTF on a port whose wake-up bit is set is not measured: an XFRRH with no option clears it
+     * first (nd-lang probe MONYP K, L on lane 2) */
+    nd100_init(&c);
+    c.t = 040; c.a = lport;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0
+              && mon_xmsg_port_wake(mon_xmsg_system(), mon_xmsg_session_task(mon_session()), lport) == 0,
+          "ND-100 200B XFRRH with no option of the empty port clears the bit XFRCV+XFWAK set (MONYP L)");
     nd100_init(&c);
     c.t = 0100015; c.a = lport; c.d = 01777; c.x = 1;
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
@@ -1931,8 +1939,8 @@ static void test_200B_tadadm_rt(void)
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0 && c.a == p1 && c.d == 0
               && c.x == 0,
           "MONYH E: XFPST+XFWAK of an empty port: T 0, A D as loaded, X 0");
-    check(mon_xmsg_port_wake(mon_xmsg_system(), task, p1) == 0,
-          "MONYI: XFPST+XFWAK of an empty port leaves the wake-up bit clear (a message then did not start the program again)");
+    check(mon_xmsg_port_wake(mon_xmsg_system(), task, p1) == 1,
+          "MONYL X, MONYM X: XFPST+XFWAK of an empty port sets the wake-up bit (in MONYI the XFRRH with no option after it cleared it, as in MONYM Q)");
     nd100_init(&c);
     c.t = 040040; c.a = p1;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0 && c.a == p1 && c.d == 0
@@ -2016,6 +2024,183 @@ static void test_200B_tadadm_rt(void)
     }
     mon_xmsg_system_stop();
     mon_rt_set_host(NULL);
+    mon_rt_forget();
+    ses->rt_program = old_rt;
+}
+
+/* The wake-up of a background program, as nd-lang probes MONYL, MONYM, MONYO and MONYP measured it
+ * on lane 2 (a background program of SYSTEM; docs/measurements/xmsg-background-wake-2026-12-06.md
+ * there). WTCS there is MON 104B for 5 seconds between two 11B: 0 basic time units when woken. */
+static uint16_t bw_p1, bw_low;
+
+static void bw_call(MonContext *ctx, MonNd100 *c, uint16_t t, uint16_t a, uint16_t d, uint16_t x)
+{
+    nd100_init(c);
+    c->t = t; c->a = a; c->d = d; c->x = x;
+    (void)run_nd100(ctx, c, 0200);
+}
+
+/* XFGET 10B, XFWHD ABCDEF, XFSND 14B to the program's own port: T of the send */
+static uint16_t bw_send(MonContext *ctx, MonNd100 *c)
+{
+    bw_call(ctx, c, 2, 010, 0, 0);
+    bw_call(ctx, c, 5, 040502, 041504, 042506);
+    bw_call(ctx, c, 014, 0144, bw_low, bw_p1);
+    return (uint16_t)c->t;
+}
+
+/* XFRRH with no option, then XFREL -1: the message read and freed */
+static void bw_take(MonContext *ctx, MonNd100 *c)
+{
+    bw_call(ctx, c, 040, bw_p1, 0, 0);
+    bw_call(ctx, c, 3, 0177777, 0, 0);
+}
+
+/* MON 104B (3, 2): 3 seconds; 1 when it came back within half a second, 0 when later, -1 stopped */
+static int bw_wait(MonContext *ctx, MonNd100 *c)
+{
+    nd100_mem[0500] = 0502; nd100_mem[0501] = 0503; nd100_mem[0502] = 3; nd100_mem[0503] = 2;
+    nd100_init(c);
+    c->a = 0500;
+    struct timespec t0, t1;
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    const MonResult r = run_nd100(ctx, c, 0104);
+    (void)clock_gettime(CLOCK_MONOTONIC, &t1);
+    if (r != MON_SUCCESS || ctx->halt_requested) return -1;
+    const long ms = (long)(t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L;
+    return ms < 500L ? 1 : 0;
+}
+
+static void test_200B_background_wake(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFWAK of a background program, and 104B after the wake-up (MONYL, MONYM, MONYO, MONYP) ==\n");
+    MonSession *ses = mon_session();
+    MonRtProgram *const old_rt = ses->rt_program;
+    ses->rt_program = NULL;
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    const MonXmsgTask task = mon_xmsg_session_task(ses);
+    check(task >= 1u && task <= MON_BACKGROUND_MAX, "the session's task is its background program");
+    uint8_t *const flag = &mon_system()->background_restart[task - 1u];
+    *flag = 0u;
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    bw_call(&ctx, &c, 012, 0, 0, 0);
+    bw_p1 = (uint16_t)c.a;
+    bw_call(&ctx, &c, 027, bw_p1, 0, 0);
+    bw_low = (uint16_t)c.d;
+
+    /* MONYL D to J: XFRRH+XFWAK of the empty port, a message to it, then 104B comes back at once */
+    bw_call(&ctx, &c, 040040, bw_p1, 0, 0);
+    check(c.t == 0 && mon_xmsg_port_wake(mon_xmsg_system(), task, bw_p1) == 1, "MONYL D: XFRRH+XFWAK of the empty port sets the wake-up bit");
+    check(bw_send(&ctx, &c) == 1 && !ctx.halt_requested, "MONYL G: the message to the woken port is sent (T 1), no stop");
+    check(*flag == 1u && mon_xmsg_port_wake(mon_xmsg_system(), task, bw_p1) == 0,
+          "MONYL G: the background program's restart flag is set, the port's wake-up bit is clear");
+    check(bw_wait(&ctx, &c) == 1 && *flag == 0u, "MONYL H: 104B comes back at once (0 units) and takes the flag");
+    bw_take(&ctx, &c);
+    /* MONYM H to K: a second message with the bit not set again: 104B waits its time */
+    check(bw_send(&ctx, &c) == 1 && *flag == 0u, "MONYL M, MONYM J: a message with no wake-up bit set sets no flag");
+    bw_take(&ctx, &c);
+
+    /* MONYL Q to U: XFRCV+XFWAK does the same */
+    bw_call(&ctx, &c, 040015, bw_p1, 01777, 1);
+    check(c.t == 0 && c.a == bw_p1 && c.d == 01777 && c.x == 1, "MONYL Q: XFRCV+XFWAK of the empty port: T 0, A D X as loaded");
+    check(bw_send(&ctx, &c) == 1 && *flag == 1u, "MONYL T: the message sets the restart flag");
+    check(bw_wait(&ctx, &c) == 1, "MONYL U: 104B at once");
+    bw_take(&ctx, &c);
+
+    /* MONYL X to \, MONYM X to \: XFPST+XFWAK of the empty port sets the bit too */
+    bw_call(&ctx, &c, 040016, bw_p1, 0, 0);
+    check(c.t == 0 && mon_xmsg_port_wake(mon_xmsg_system(), task, bw_p1) == 1, "MONYL X: XFPST+XFWAK of the empty port sets the wake-up bit");
+    check(bw_send(&ctx, &c) == 1 && *flag == 1u, "MONYL [: the message sets the restart flag");
+    check(bw_wait(&ctx, &c) == 1, "MONYL \\: 104B at once");
+    bw_take(&ctx, &c);
+
+    /* MONYP C, D: a receive with no option (XFRCV) of the empty port leaves an XFRRH+XFWAK bit */
+    bw_call(&ctx, &c, 040040, bw_p1, 0, 0);
+    bw_call(&ctx, &c, 015, bw_p1, 01777, 1);
+    check(!ctx.halt_requested && c.t == 0 && mon_xmsg_port_wake(mon_xmsg_system(), task, bw_p1) == 1,
+          "MONYP D: XFRCV with no option after XFRRH+XFWAK leaves the bit (H: woken)");
+    check(bw_send(&ctx, &c) == 1 && bw_wait(&ctx, &c) == 1, "MONYP G, H: woken");
+    bw_take(&ctx, &c);
+    /* MONYP K, L: XFRRH with no option clears an XFRCV+XFWAK bit */
+    bw_call(&ctx, &c, 040015, bw_p1, 01777, 1);
+    bw_call(&ctx, &c, 040, bw_p1, 0, 0);
+    check(!ctx.halt_requested && c.t == 0 && mon_xmsg_port_wake(mon_xmsg_system(), task, bw_p1) == 0,
+          "MONYP L: XFRRH with no option after XFRCV+XFWAK clears the bit (P: 250 units)");
+    check(bw_send(&ctx, &c) == 1 && *flag == 0u, "MONYP O: no flag");
+    bw_take(&ctx, &c);
+    /* MONYM P, Q: XFRRH with no option clears an XFPST+XFWAK bit; MONYP S, T: so does XFPST */
+    bw_call(&ctx, &c, 040016, bw_p1, 0, 0);
+    bw_call(&ctx, &c, 040, bw_p1, 0, 0);
+    check(!ctx.halt_requested && mon_xmsg_port_wake(mon_xmsg_system(), task, bw_p1) == 0,
+          "MONYM Q: XFRRH with no option after XFPST+XFWAK clears the bit");
+    bw_call(&ctx, &c, 040016, bw_p1, 0, 0);
+    bw_call(&ctx, &c, 016, bw_p1, 0, 0);
+    check(!ctx.halt_requested && c.t == 0 && mon_xmsg_port_wake(mon_xmsg_system(), task, bw_p1) == 0,
+          "MONYP T: XFPST with no option after XFPST+XFWAK clears the bit");
+    /* Not measured: XFPST with no option after XFRRH+XFWAK */
+    bw_call(&ctx, &c, 040040, bw_p1, 0, 0);
+    bw_call(&ctx, &c, 016, bw_p1, 0, 0);
+    check(ctx.halt_requested, "XFPST with no option on a port XFRRH+XFWAK armed stops by name (not measured)");
+    bw_call(&ctx, &c, 040016, bw_p1, 0, 0);
+    bw_call(&ctx, &c, 016, bw_p1, 0, 0);   /* cleared again (MONYP T) */
+
+    /* MONYP [ to c: two messages after one XFRRH+XFWAK, then two 104B: at once, then the full time */
+    bw_call(&ctx, &c, 040040, bw_p1, 0, 0);
+    check(bw_send(&ctx, &c) == 1 && bw_send(&ctx, &c) == 1, "MONYP ^, a: two messages");
+    check(bw_wait(&ctx, &c) == 1 && *flag == 0u, "MONYP b: the first 104B at once; c (the second) waits its time");
+    bw_take(&ctx, &c);
+    bw_take(&ctx, &c);
+
+    /* MONYO: armed, the message sent, the program ends: it is not started again; what a later
+     * program's 104B does with the flag left set is not measured and stops by name */
+    bw_call(&ctx, &c, 040040, bw_p1, 0, 0);
+    check(bw_send(&ctx, &c) == 1 && *flag == 1u, "MONYO F: the message sets the flag");
+    mon_xmsg_session_end(ses);
+    check(*flag == 2u, "MONYO: the program's end leaves the flag marked as an ended program's");
+    check(bw_wait(&ctx, &c) == -1, "104B of a later program with that flag left stops by name (not measured)");
+    *flag = 0u;
+    mon_xmsg_system_stop();
+    ses->rt_program = old_rt;
+}
+
+/* The end of a run of an RT program closes its XMSG ports: nd-lang probe MONYN on lane 2 (run RTY4,
+ * docs/measurements/xmsg-background-wake-2026-12-06.md there): started again by its own message to
+ * the port its first start armed, its second start's XFSND from that port gave T 177752B (XEIPN). */
+static void test_rt_run_end_xmsg(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== the end of an RT program's run closes its XMSG ports (MONYN) ==\n");
+    MonSession *ses = mon_session();
+    MonRtProgram *const old_rt = ses->rt_program;
+    mon_rt_forget();
+    MonRtProgram *rtp = NULL;
+    char why[128];
+    check(mon_rt_declare("MONYN", &rtp, why, sizeof why) == 0, "MONYN: declared");
+    rtp->running = 1;
+    ses->rt_program = rtp;
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_init(&c);
+    c.t = 012;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYN A: XFOPN");
+    const uint16_t p1 = (uint16_t)c.a;
+    nd100_init(&c);
+    c.t = 027; c.a = p1;
+    (void)run_nd100(&ctx, &c, 0200);
+    const uint16_t low = (uint16_t)c.d;
+    mon_rt_run_ended(rtp);
+    nd100_init(&c);
+    c.t = 2; c.a = 010;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYN G: XFGET 10B on the next start");
+    nd100_init(&c);
+    c.t = 014; c.a = 0144; c.d = low; c.x = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0177752u,
+          "MONYN I: XFSND from the port of the run before gives T 177752B (XEIPN)");
+    mon_xmsg_system_stop();
     mon_rt_forget();
     ses->rt_program = old_rt;
 }
@@ -2724,6 +2909,8 @@ int main(void)
     test_200B();
     test_200B_tadadm();
     test_200B_tadadm_rt();
+    test_200B_background_wake();
+    test_rt_run_end_xmsg();
     test_105B_124B();
     test_513B();
     test_no_form();

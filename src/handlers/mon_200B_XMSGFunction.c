@@ -382,6 +382,14 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             return stop(ctx, "XFRCV: the session has no background program, so no XMSG task (not measured)");
         MonXmsgReceived r;
         const int st = mon_xmsg_receive(k, task, options, (uint16_t)a->InA, &r);
+        if ((st == 0 || st == MON_XMSG_WAIT)
+            && mon_xmsg_empty_port_wake(k, task, (uint16_t)a->InA, 13u, options) == MON_XMSG_NOT_BUILT) {
+            /* the wake-up bit of an empty port: the pairs measured on lane 2 (nd-lang probes MONYM,
+             * MONYP, docs/measurements/xmsg-background-wake-2026-12-06.md there) */
+            snprintf(text, sizeof text, "XFRCV (T %06o) on port %u, whose wake-up bit an XMSG call with XFWAK set: "
+                     "this pair was not measured", (unsigned)a->Function, (unsigned)a->InA);
+            return stop(ctx, text);
+        }
         if (st == MON_XMSG_WAIT) {
             if (!ctx->waits_made)
                 return stop(ctx, "XFRCV with XFWTF: nothing is queued, and no run library makes the program's wait");
@@ -528,6 +536,13 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
+        if (st == MON_XE_IPN) {
+            /* From a port that is not the program's: T 177752B (XEIPN), A D X as loaded - nd-lang
+             * probe MONYN I on lane 2 (an RT program's second start, the port its first start opened). */
+            a->RegT = (uint16_t)(int16_t)MON_XE_IPN;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
         if (st != 1) {
             snprintf(text, sizeof text, "XFSND to %06o %06o from port %u gave XMSG error %d, whose answer is not measured",
                      (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu), (unsigned)a->InX, st);
@@ -618,9 +633,10 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * nd-lang probe MONYG on lane 2: an empty port T 0, A D as loaded, X 0 (F); one message, sent
      * XFSEC + XFHIP: T 3 (XMTHI), A the sender's hashed magic number as XFRCV gives it, D its id,
      * X 1, the queue length (M). With XFWAK (CONNECT-TO's form; nd-lang probes MONYH E, J, N and
-     * MONYI, an RT program): the same answers, empty and with one queued, and the port's wake-up
-     * bit is not set - in MONYI a message sent after it did not start the program again, where
-     * after XFRRH+XFWAK (MONYJ) it did. XFPST with XFWTF is not measured. */
+     * MONYI, an RT program): the same answers, empty and with one queued. On an empty port XFWAK
+     * sets the wake-up bit (MONYL X to \ and MONYM X to \, a background program: the next 104B came
+     * back at once); in MONYI the XFRRH with no option after it cleared it again (as MONYM Q).
+     * XFPST with XFWTF is not measured. */
     /* V:200B.nd100_xfpst */
     if (fn == 14u && (options == 0u || options == MON_XF_OPT_WAK)) {
         MonXmsg *k = mon_xmsg_system();
@@ -630,6 +646,11 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         MonXmsgReceived r;
         uint32_t qlen = 0;
         const int st = mon_xmsg_port_status(k, task, (uint16_t)a->InA, &r, &qlen);
+        if (st == 0 && mon_xmsg_empty_port_wake(k, task, (uint16_t)a->InA, 14u, options) == MON_XMSG_NOT_BUILT) {
+            snprintf(text, sizeof text, "XFPST (T %06o) on port %u, whose wake-up bit an XMSG call with XFWAK set: "
+                     "this pair was not measured", (unsigned)a->Function, (unsigned)a->InA);
+            return stop(ctx, text);
+        }
         if (st < 0 || st == MON_XM_TRE) {
             snprintf(text, sizeof text, "XFPST on port %u gave %d (an XMSG error or a returned message): not measured",
                      (unsigned)a->InA, st);
@@ -662,6 +683,14 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             return stop(ctx, "XFRRH: the session has no background program, so no XMSG task (not measured)");
         MonXmsgReceived r;
         const int st = mon_xmsg_receive(k, task, options, (uint16_t)a->InA, &r);
+        if ((st == 0 || st == MON_XMSG_WAIT)
+            && mon_xmsg_empty_port_wake(k, task, (uint16_t)a->InA, 32u, options) == MON_XMSG_NOT_BUILT) {
+            /* the wake-up bit of an empty port: the pairs measured on lane 2 (nd-lang probes MONYM,
+             * MONYP, docs/measurements/xmsg-background-wake-2026-12-06.md there) */
+            snprintf(text, sizeof text, "XFRRH (T %06o) on port %u, whose wake-up bit an XMSG call with XFWAK set: "
+                     "this pair was not measured", (unsigned)a->Function, (unsigned)a->InA);
+            return stop(ctx, text);
+        }
         if (st == MON_XMSG_WAIT) {
             if (!ctx->waits_made)
                 return stop(ctx, "XFRRH with XFWTF: nothing is queued, and no run library makes the program's wait");

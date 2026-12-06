@@ -8,6 +8,7 @@
 #include "mon_rt.h"
 #include "mon_segments.h"
 #include "mon_session.h"
+#include "mon_xmsg.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -157,8 +158,14 @@ int mon_rt_woken(unsigned address) {
     return 0;
 }
 
+void mon_rt_run_ended(MonRtProgram* p) {
+    if (!p) return;
+    mon_xmsg_task_end(mon_xmsg_system(), (MonXmsgTask)p->address);
+}
+
 void mon_rt_ended(MonRtProgram* p, const uint16_t regs[8]) {
     if (!p) return;
+    mon_rt_run_ended(p);
     memcpy(p->regs, regs, sizeof p->regs);
     p->running = 0;
     p->repeat = 0;

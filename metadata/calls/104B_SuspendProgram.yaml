@@ -137,6 +137,8 @@ calling:
     measured:
       - what: 'A the address of a list of two addresses (TimeUnits, UnitType); D T X loaded 2 3 4. (1,1), (62B,1), (0,2) and (1,2): back at P+1 with A D T X as loaded, after 1, 62B, 0 and 62B basic time units by 11B before and after; (1,0): the call did not come back within 150 seconds and nothing was printed'
         evidence: 'nd-lang tools/image/nd100-probes/MONQV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, ND100X_GUEST_MON_TRACE (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 14)'
+      - what: 'From a background program whose restart flag is set (an XMSG message reached a port whose wake-up bit it set with XFRRH, XFRCV or XFPST and XFWAK), (5, 2): back at P+1 at once, 0 basic time units by 11B before and after (250 without the flag); the flag is then clear (a second 104B waits its time)'
+        evidence: 'nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md'
     available: true
     list_reg: A
     params:
@@ -182,3 +184,8 @@ changes:
     old: 'the time, whatever the No Wait state'
     new: 'after a 1B miss under No Wait on the own terminal: stops by name (whether a typed byte ends it, as it ends 267B, is not measured; M68); the wait itself is the one 267B uses'
     why: 'nd-lang probe MONTO shows 267B ending at a typed byte in that state; 104B not measured'
+  - date: '2026-12-06'
+    field: calling.nd100, emulation
+    old: 'the time, whatever the restart flag'
+    new: 'a background program''s restart flag set by an XMSG wake-up: back at once, the flag cleared; a flag that comes while it waits, or one left by an ended program, stops by name'
+    why: 'nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md; the manual: The execution continues immediately if the program has the restart flag set; ndmonlib BUGS M77'

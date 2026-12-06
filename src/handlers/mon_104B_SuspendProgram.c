@@ -40,6 +40,14 @@ MonResult mon_104B_SuspendProgram(MonContext* ctx) {
 }
 
 /* The work part, the same for both CPUs. */
+/* The restart flag of the served session's background program (MonSystem.background_restart), or
+ * NULL for an RT program or a session with none. */
+static uint8_t* restart_flag(void) {
+    const MonSession* s = mon_session();
+    if (!s || s->rt_program || s->background_no < 1u || s->background_no > MON_BACKGROUND_MAX) return NULL;
+    return &mon_system()->background_restart[s->background_no - 1u];
+}
+
 MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
     int32_t count = (int32_t)a->TimeUnits;
     int32_t unit = (int32_t)a->UnitType;
@@ -62,7 +70,37 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
         mon_request_halt(ctx, "104B SuspendProgram: a negative count or a unit type above 4 is not measured");
         return MON_ERROR;
     }
+    uint8_t* const flag = restart_flag();
+    if (flag && !ctx->wait_retry) {
+        if (*flag == 2u) {
+            mon_request_halt(ctx, "104B SuspendProgram: the restart flag was left set by an earlier program "
+                                  "(a message reached its woken port before it ended): not measured");
+            return MON_ERROR;
+        }
+        if (*flag == 1u) {
+            /* The program's restart flag (an XMSG message reached a port whose wake-up bit it set):
+             * back at once, P+1, the registers as loaded (nd-lang probes MONYL H, U, \ and MONYP H, b
+             * on lane 2: 0 basic time units of 250; docs/measurements/xmsg-background-wake-2026-12-06.md
+             * there). The manual (ND-860228.2, 104B): "The execution continues immediately if the
+             * program has the restart flag set." */
+            *flag = 0u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+    }
+    /* A message to the woken port while the program waited: not measured (stopped when the wait
+     * is over, before the normal return). */
+    if (flag && ctx->wait_retry && *flag != 0u) {
+        mon_request_halt(ctx, "104B SuspendProgram: an XMSG message reached the program's woken port while "
+                              "it waited: not measured");
+        return MON_ERROR;
+    }
     if (mon_clock_hold_call(ctx, ms, "104B SuspendProgram")) return MON_SUCCESS;   /* waits, made again */
+    if (flag && *flag != 0u) {
+        mon_request_halt(ctx, "104B SuspendProgram: an XMSG message reached the program's woken port while "
+                              "it waited: not measured");
+        return MON_ERROR;
+    }
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

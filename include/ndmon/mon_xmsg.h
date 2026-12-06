@@ -309,8 +309,16 @@ int mon_xmsg_allocate(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint32_t co
 int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t port,
                      MonXmsgReceived *out);
 
-/* The wake-up bit of the task's port (0 = default): 1 set, 0 clear, or an XE error. What a
- * transmission to the port then does to the task (the wake-up) is not built (BUGS.md M59). */
+/* What XFRCV (fn 13), XFRRH (32) or XFPST (14) with options does to the wake-up bit of the task's
+ * port (0 = default) when the port is empty; called after the call itself. With XFWAK the bit is
+ * set; with no option it is left or cleared as measured on lane 2 (XFRCV after XFRRH+XFWAK left;
+ * XFRRH after XFRCV+XFWAK or XFPST+XFWAK, and XFPST after XFPST+XFWAK, cleared); any other pair, and
+ * XFWTF on an armed port, gives MON_XMSG_NOT_BUILT. 0, MON_XMSG_NOT_BUILT or an XE error. */
+int mon_xmsg_empty_port_wake(MonXmsg *k, MonXmsgTask task, uint16_t port, unsigned fn, uint32_t options);
+
+/* The wake-up bit of the task's port (0 = default): 1 set, 0 clear, or an XE error. A message to a
+ * port whose bit an RT program set marks it REPEAT (mon_rt_woken); one whose bit a background
+ * program set clears the bit and sets that program's restart flag (MonSystem.background_restart). */
 int mon_xmsg_port_wake(const MonXmsg *k, MonXmsgTask task, uint16_t port);
 
 /* The next 7-bit random part after seed (ZRAND, carved), for tests: *seed is updated; atim2 is

@@ -396,6 +396,13 @@ typedef struct MonSystem {
      * its program, also after the log-out (measured; mon_session_set_terminal). */
     uint16_t background_terminal[MON_BACKGROUND_MAX];
 
+    /* The restart flag of each background program BAKnn, by nn - 1: 1 when an XMSG message reached
+     * a port whose wake-up bit it set (mon_xmsg_send); its next 104B SuspendProgram then comes back
+     * at once and clears it (nd-lang probes MONYL, MONYM, MONYP on lane 2, nd-lang docs/measurements/xmsg-background-wake-2026-12-06.md
+     * there). 2: left set when the program ended (MONYO: it was not started again); what a later
+     * program's 104B does then is not measured and stops by name. 0: clear. */
+    uint8_t  background_restart[MON_BACKGROUND_MAX];
+
     /* The logical device numbers of the terminals this SINTRAN has, in terminal order, TADs last
      * (mon_system_set_terminals) */
     uint16_t terminals[MON_TERMINALS_MAX];

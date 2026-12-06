@@ -69,9 +69,33 @@ REPEAT. ndmonlib: XFSND to such a port sets MonRtProgram.repeat and calls MonRtH
 (mon_rt_woken; test_calling test_200B_tadadm_rt); the host starts the program again after its end
 (sintranx subsys/nd100). Not measured, so stopped by name (the sending call): the same for an RT
 program that is not running when the message arrives, a host with no wake-up hook, and a message
-that reaches such a port as a returned secure message or through XROUT. Not measured and NOT
-stopped: the same for a background program (CONNECT-TO is one) - the bit is set and nothing
-happens; whether the wake-up bit stays set after the wake-up (here it stays).
+that reaches such a port as a returned secure message or through XROUT.
+
+Measured and built 2026-12-06 (nd-lang probes MONYL, MONYM, MONYO, MONYP, background programs of
+SYSTEM, and MONYN, an RT program, run RTY4; docs/measurements/xmsg-background-wake-2026-12-06.md
+there; test_calling test_200B_background_wake, test_rt_run_end_xmsg):
+
+- The wake-up of a background program (CONNECT-TO is one): XFRCV, XFRRH or XFPST with XFWAK on an
+  empty port sets the wake-up bit (XFPST+XFWAK too: MONYL X to \; in MONYI the XFRRH with no option
+  after it cleared it). A message to the port clears the bit and sets the program's restart flag
+  (MonSystem.background_restart); its next 104B comes back at once, P+1, and clears the flag (0
+  basic time units of 250). One wake-up for each setting of the bit (MONYM K; MONYP b, c). The
+  program is not started again after its MON 0 (MONYO).
+- Calls with no option on the empty port: XFRCV leaves a bit XFRRH+XFWAK set (MONYP D); XFRRH clears
+  one XFRCV+XFWAK or XFPST+XFWAK set (MONYP L, MONYM Q); XFPST clears one XFPST+XFWAK set (MONYP T).
+- The end of an RT program's run closes its ports (mon_rt_run_ended, also from mon_rt_ended): its
+  second start's XFSND from the port the first start opened gave T 177752B (XEIPN), A D X as loaded,
+  and no third start came (MONYN). So the wake-up bit does not outlive the run; the host calls
+  mon_rt_run_ended before a REPEAT start.
+
+Not measured, so stopped by name: any other no-option pair on an armed empty port (XFPST after
+XFRRH/XFRCV+XFWAK, XFRCV after XFRCV/XFPST+XFWAK, XFRRH after XFRRH+XFWAK), and XFWTF on an armed
+port; a message reaching the woken port while the program waits in 104B (stopped when the wait is
+over); a 104B of a later program when a program ended with the flag set; a returned or routed
+message to a background program's woken port. Not measured and NOT stopped (no MON call to stop
+at): what the restart flag does to any call but 104B (XFRCV with XFWTF, 135B, terminal input
+waits); a message to an RT program's woken port when the bit is cleared (here it stays until the
+run ends).
 
 Not measured and NOT stopped (no MON call to stop at): what the end of a task does with its
 allocated messages. Built: those on its AAML are freed, one another task holds becomes a normal
