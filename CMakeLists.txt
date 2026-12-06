@@ -100,8 +100,11 @@ endif()
 # git submodule external/libxmsg (RetroCoreLabs/libxmsg, MIT). ndmonlib docs/plan-xmsg.md step 7:
 # datagrams to and from a remote system go through it. Built only when the submodule is there, so
 # a host that does not fetch it (nd100x initialises ndmonlib without --recursive) builds as before.
-# Nothing in the mon library uses it yet; the wire tests do.
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/libxmsg/src/CMakeLists.txt")
+# Nothing in the mon library uses it yet; the wire tests do. So it is on by default only when
+# ndmonlib is the top-level project: a host (nd100x, nd500x and its WebAssembly build, sintranx)
+# does not build it until the mon library needs it.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR
+   AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/libxmsg/src/CMakeLists.txt")
     set(NDMONLIB_WITH_LIBXMSG_DEFAULT ON)
 else()
     set(NDMONLIB_WITH_LIBXMSG_DEFAULT OFF)
