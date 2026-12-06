@@ -474,6 +474,7 @@ static void put_word(void *cpu, uint16_t at, uint16_t v) { (void)cpu; s_mem[at] 
 
 static MonContext s_ctx;
 static MonNd100 s_cpu;
+static int s_keep_mem; /* 1: call() leaves s_mem as the test set it */
 
 /* The name with its apostrophe at 100B, the project password (empty) at 200B, 22 or 32 words at 300B. */
 static void call(MonSession *s, uint32_t no, const char *name, uint16_t a, uint16_t t)
@@ -481,6 +482,19 @@ static void call(MonSession *s, uint32_t no, const char *name, uint16_t a, uint1
     size_t i;
     memset(&s_ctx, 0, sizeof s_ctx);
     memset(&s_cpu, 0, sizeof s_cpu);
+    if (s_keep_mem)
+    {
+        s_cpu.read_word = get_word;
+        s_cpu.write_word = put_word;
+        s_cpu.skip = -1;
+        s_cpu.a = a;
+        s_cpu.t = t;
+        s_ctx.mon_number = no;
+        s_ctx.session = s;
+        (void)mon_session_serve(s);
+        (void)mon_nd100_dispatch(&s_ctx, &s_cpu);
+        return;
+    }
     memset(s_mem, 0, sizeof s_mem);
     for (i = 0; i <= strlen(name); i++)
     {
@@ -822,6 +836,66 @@ static void background_programs(void)
     check(sys->background_rt_count == MON_BACKGROUND_MAX, "as many as there are numbers");
 }
 
+/* Device 1 in an RT program (a session with rt_program set: no terminal of its own). nd-lang
+ * docs/measurements/rt-loading-lane2-2026-12-05.md section 4, probes DEV1A and DEV1B, lane 2 run 3,
+ * the console logged in as SYSTEM: OUTBT (2B) to device 1 wrote the byte on the console, skip
+ * return, A kept (101B); INBT (1B) from device 1 took the error return with A 5; RESRV (122B) of
+ * device 1, output part and input part, wait flag 1, gave -1 both times; both then released it
+ * (123B) and ended at their MON 0. Not measured: the same with nobody logged in on the console;
+ * device 0 from an RT program. */
+static void rt_programs(void)
+{
+    static MonSession r;
+    static MonRtProgram prog;
+    MonSession *before = mon_session();
+    MonSession *con = &mon_system()->console;
+    const bool con_logged_in = con->logged_in;
+    mon_session_init(&r);
+    memset(&prog, 0, sizeof prog);
+    (void)snprintf(prog.name, sizeof prog.name, "DEV1A");
+    r.rt_program = &prog;
+    r.console = &s_io;
+    check(con->terminal_no == 1u, "the console is terminal 1");
+    con->logged_in = true;
+
+    s_n = 0;
+    call(&r, 2, "", 0101, 1);
+    check(answered(1, 0101) && s_n == 1 && told("A"), "2B to device 1 from an RT program: the byte, skip, A kept (DEV1A)");
+    call(&r, 1, "", 0, 1);
+    check(answered(0, 5), "1B from device 1 in an RT program: 5 Device not reserved (DEV1A)");
+
+    /* 122B: A the address of the list of the parameters' addresses (DEV1B's PARO and PARI) */
+    s_keep_mem = 1;
+    memset(s_mem, 0, sizeof s_mem);
+    s_mem[0500] = 1u; /* KD1 */
+    s_mem[0501] = 0u; /* KM0 */
+    s_mem[0400] = 0500; s_mem[0401] = 0500; s_mem[0402] = 0500;   /* PARO: 1, 1, 1 */
+    s_mem[0410] = 0500; s_mem[0411] = 0501; s_mem[0412] = 0500;   /* PARI: 1, 0, 1 */
+    s_mem[0420] = 0500; s_mem[0421] = 0500;                       /* PARU: 1, 1 */
+    s_mem[0430] = 0500; s_mem[0431] = 0501;                       /* PARV: 1, 0 */
+    call(&r, 0122, "", 0400, 0);
+    check(answered(0, 0177777u), "122B of device 1 output part from an RT program, console logged in: -1 (DEV1B)");
+    call(&r, 0122, "", 0410, 0);
+    check(answered(0, 0177777u), "122B of device 1 input part: -1 (DEV1B)");
+    call(&r, 0123, "", 0420, 0);
+    check(!s_ctx.halt_requested, "123B of device 1 output part: the program goes on (DEV1B)");
+    call(&r, 0123, "", 0430, 0);
+    check(!s_ctx.halt_requested, "123B of device 1 input part: the program goes on (DEV1B)");
+    con->logged_in = false;
+    call(&r, 0122, "", 0400, 0);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "RT program") != NULL,
+          "122B of device 1 from an RT program with nobody on the console stops by name (not measured)");
+    s_keep_mem = 0;
+    con->logged_in = true;
+    call(&r, 1, "", 0, 0);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "RT program") != NULL,
+          "1B of device 0 from an RT program stops by name (not measured)");
+
+    con->logged_in = con_logged_in;
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -846,6 +920,7 @@ int main(void)
     terminals();
     no_console();
     background_programs();
+    rt_programs();
     char cmd[128];
     (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);
     if (system(cmd) != 0)

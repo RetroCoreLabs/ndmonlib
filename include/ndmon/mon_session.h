@@ -305,6 +305,13 @@ typedef struct MonSession {
     bool     logging_in;      /* at ENTER or PASSWORD (mon_login.h) */
     char     old_user[MON_USER_NAME_MAX]; /* the user logged in, while 241B NewUser has set another */
 
+    /* The RT program this session runs (mon_rt.h; the host sets it, MonRtHost): a session of an RT
+     * program has no terminal of its own. Device 1 to it, measured on lane 2 with the console
+     * logged in (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4, DEV1A, DEV1B):
+     * OUTBT writes on the console (the host's ConsoleIO of this session takes the bytes), INBT gives
+     * error 5, RESRV gives -1. NULL: a terminal's session. */
+    MonRtProgram* rt_program;
+
     /* Programs: a number that goes up with each domain set (mon_config_get_run_number) */
     unsigned   run_number;
     MonProgram program;    /* the program running now */

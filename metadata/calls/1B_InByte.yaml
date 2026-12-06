@@ -467,6 +467,16 @@ variants:
     built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
     measured: 'nd-lang tests/moncall/golden/nd500/M1.out case 01 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)'
     note: 'Other numbers outside the device classes get 124B by inference from 777B, not measured'
+  - id: rt_dev1
+    cpu: nd100
+    what: 'An RT program (a session with no terminal of its own), device 1: error 5 at once'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    measured: 'nd-lang probes DEV1A and DEV1B on lane 2, run 3, the console logged in (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4)'
+  - id: rt_dev0
+    cpu: nd100
+    what: 'An RT program, device 0'
+    stops: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
+    note: 'Not measured'
 limits:
   shell_mode_only: true
   ndmonlib:
@@ -530,3 +540,8 @@ changes:
     old: (none)
     new: 'variants: one row per case and CPU form with its evidence; limits: ndmonlib''s own limits'
     why: 'The MON catalogue and book of ndmonlib (tools/generate_mon_catalogue.py) list the variants and limits per call'
+  - date: '2026-12-06'
+    field: variants
+    old: '(not there)'
+    new: 'rt_dev1, rt_dev0'
+    why: 'DEV1A and DEV1B on lane 2 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4): INBT of device 1 from an RT program gave error 5; sintranx runs RT programs (MonSession.rt_program)'

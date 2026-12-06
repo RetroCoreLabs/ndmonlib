@@ -50,6 +50,23 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
 
     int byte_read = -1;
 
+    /* An RT program (MonSession.rt_program): INBT from device 1 took the error return at once with
+     * A 5, "Device not reserved", with and without a 122B before it (nd-lang probes DEV1A and
+     * DEV1B, lane 2 run 3, the console logged in; rt-loading-lane2-2026-12-05.md section 4).
+     * Device 0 from an RT program was not measured. */
+    if (mon_session()->rt_program != NULL) {
+        /* V:1B.rt_dev0 */
+        if (device_no == 0u) {
+            mon_request_halt(ctx, "InByte (1B) of device 0 from an RT program: not measured");
+            return MON_ERROR;
+        }
+        /* V:1B.rt_dev1 */
+        if (device_no == 1u) {
+            mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);  /* 005B */
+            return MON_ERROR;
+        }
+    }
+
     /* Device 0 from an ND-100 program, as SINTRAN III VSX/500 L gave it (nd-lang probe MONPN,
      * two runs on lane 2, docs/measurements/nd100-compilers-shell-2026-11-30.md section 9):
      *   - started as "PMONPN HELLO:C": the rest of the command line from the space after the

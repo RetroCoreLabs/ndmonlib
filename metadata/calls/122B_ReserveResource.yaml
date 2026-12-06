@@ -123,6 +123,8 @@ calling:
     measured:
       - what: 'A the address of a list of three addresses, wait flag 1, output part: device 60B (connected, nobody logged in) A 0; device 1 (the console, a user logged in there) A 177777B. Back at P+1 both times.'
         evidence: 'nd-lang tools/image/nd100-probes/MONOV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), at terminal 47B by LANE2, one run 2026-12-03 (nd-lang docs/measurements/terminal-numbers-2026-12-02.md section 9)'
+      - what: 'From an RT program (no terminal of its own), device 1, output part then input part, wait flag 1, the console logged in: A 177777B both times. With nobody logged in on the console: not measured, stopped by name.'
+        evidence: 'nd-lang tools/image/nd100-probes/DEV1B.MAC, lane 2 run 3 2026-12-05 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4)'
     available: true
     list_reg: A
     params:
@@ -482,3 +484,8 @@ changes:
     old: '(not there)'
     new: 'how long a reservation lasts, and what another terminal gets'
     why: 'nd-lang docs/measurements/log-in-out-2026-12-02.md sections 4 and 5, many-cpus-2026-12-02.md section 4 (lane 2); ndmonlib BUGS.md M53'
+  - date: '2026-12-06'
+    field: calling.nd100.measured
+    old: '(not there)'
+    new: 'an RT program asking for device 1, both parts, console logged in: -1'
+    why: 'DEV1B on lane 2 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4); with nobody logged in on the console not measured, stopped by name'

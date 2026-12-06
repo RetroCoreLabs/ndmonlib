@@ -21,6 +21,26 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
+
+/* The ND-100 work part (the generated entry mon_nd100_123B: A the address of the list of the two
+ * parameters' addresses, back at P+1 with the registers as they were). Measured from an ND-100
+ * program (nd-lang probe DEV1B, lane 2 run 3, rt-loading-lane2-2026-12-05.md section 4): an RT
+ * program that 122B had refused device 1 (-1, both parts) released both parts and went on to its
+ * MON 0. A release of a part nobody holds is the carve's success no-op (BRELE 010610B, see
+ * mon_release_device); a release of a part this session holds frees it. Anything else - a part
+ * another session holds, a bad number or IOFlag - was not measured from an ND-100 program, and
+ * the call has no error return there: stopped by name. */
+MonResult mon_work_123B_ReleaseResource(MonContext* ctx, MonArgs_123B* a) {
+    const int result = mon_release_device(a->DeviceNumber, (uint8_t)a->IOFlag);
+    if (result == 0 || result == -2) {
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    mon_request_halt(ctx, "ReleaseResource (123B) from an ND-100 program: a part another session holds, "
+                          "or a bad device number or IOFlag, was not measured");
+    return MON_ERROR;
+}
 
 MonResult mon_123B_ReleaseResource(MonContext* ctx) {
     /* Defensive check for argument count */

@@ -2626,6 +2626,43 @@ static inline MonResult mon_nd100_122B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 123B ReleaseResource (metadata/calls/123B_ReleaseResource.yaml) ----------------------------------------- */
+typedef struct MonArgs_123B {
+    uint32_t DeviceNumber;
+    uint32_t IOFlag;
+} MonArgs_123B;
+MonResult mon_work_123B_ReleaseResource(MonContext *ctx, MonArgs_123B *a);
+
+static inline int mon_fetch_nd100_123B(MonNd100 *c, MonArgs_123B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->DeviceNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    return 0;
+}
+static inline void mon_return_nd100_123B(MonContext *ctx, MonNd100 *c, const MonArgs_123B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_123B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_123B a;
+    a.DeviceNumber = 0;
+    a.IOFlag = 0;
+    const int e = mon_fetch_nd100_123B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_123B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_123B_ReleaseResource(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_123B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 143B ExecutionInfo (metadata/calls/143B_ExecutionInfo.yaml) ------------------------------------------- */
 typedef struct MonArgs_143B {
     uint32_t ExecutionMode;

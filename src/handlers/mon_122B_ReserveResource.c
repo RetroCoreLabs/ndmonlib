@@ -23,6 +23,7 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_calling_gen.h"
+#include "mon_session.h"   /* rt_program, the session list */
 #include <stddef.h>
 
 
@@ -187,6 +188,21 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
         mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program: this device, part or wait "
                               "flag was not measured");
         return MON_ERROR;
+    }
+    /* An RT program (MonSession.rt_program) asking for device 1 got -1 in both parts with the console
+     * logged in (nd-lang probe DEV1B, lane 2 run 3, rt-loading-lane2-2026-12-05.md section 4): the
+     * console's user holds it, as mon_reserve_device answers. With nobody logged in on the console it
+     * was not measured. */
+    if (mon_session()->rt_program != NULL && (device_no == 1u || device_no == 2u)) {
+        bool held = false;
+        for (const MonSession* o = mon_system()->sessions; o; o = o->next) {
+            if (o->terminal_no == 1u && (o->logged_in || o->logging_in)) held = true;
+        }
+        if (!held) {
+            mon_request_halt(ctx, "ReserveResource (122B) of the console's device from an RT program with "
+                                  "nobody logged in on the console: not measured");
+            return MON_ERROR;
+        }
     }
     const int status = measured_device(device_no, io_flag) == 0 ? -1
                      : mon_reserve_device(device_no, (uint8_t)io_flag, false);

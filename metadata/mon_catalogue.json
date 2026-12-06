@@ -16,12 +16,12 @@
   "open_bugs": 30,
   "cpu": {
    "nd100": {
-    "calls_with_form": 68,
-    "calls_running": 67,
-    "variant_rows": 39,
-    "built": 31,
-    "stops": 8,
-    "measured": 21,
+    "calls_with_form": 69,
+    "calls_running": 68,
+    "variant_rows": 41,
+    "built": 32,
+    "stops": 9,
+    "measured": 22,
     "tested": 7
    },
    "nd500": {
@@ -52,7 +52,7 @@
    {
     "octal": "1B",
     "name": "InByte",
-    "score": 29
+    "score": 32
    },
    {
     "octal": "50B",
@@ -217,7 +217,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_1B_InByte.c",
-   "stop_sites": 1,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -302,7 +302,7 @@
      "measured": "nd-lang probe MONPN on lane 2, two runs (docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:63"
+      "src/handlers/mon_1B_InByte.c:80"
      ],
      "note": null
     },
@@ -315,7 +315,7 @@
      "measured": "nd-lang probe G0CB on lane 2 (calling.nd500 measured entry of this file)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:77"
+      "src/handlers/mon_1B_InByte.c:94"
      ],
      "note": null
     },
@@ -328,7 +328,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:120"
+      "src/handlers/mon_1B_InByte.c:137"
      ],
      "note": null
     },
@@ -341,7 +341,7 @@
      "measured": "nd-lang probe MC27 on lane 2 (docs/measurements/moncalls-lane2-break-2026-11-30.md)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:120"
+      "src/handlers/mon_1B_InByte.c:137"
      ],
      "note": null
     },
@@ -354,7 +354,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:150"
+      "src/handlers/mon_1B_InByte.c:167"
      ],
      "note": null
     },
@@ -367,7 +367,7 @@
      "measured": "nd-lang probe MC27 on lane 2",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:150"
+      "src/handlers/mon_1B_InByte.c:167"
      ],
      "note": null
     },
@@ -380,7 +380,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:207"
+      "src/handlers/mon_1B_InByte.c:224"
      ],
      "note": "The break ends the program as at ESCAPE (mon_request_halt \"User break (ESCAPE)\")"
     },
@@ -393,7 +393,7 @@
      "measured": "nd-lang probe MC27 on lane 2 (the DisableEscape case)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:207"
+      "src/handlers/mon_1B_InByte.c:224"
      ],
      "note": "The break ends the program as at ESCAPE (mon_request_halt \"User break (ESCAPE)\")"
     },
@@ -406,7 +406,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:110"
+      "src/handlers/mon_1B_InByte.c:127"
      ],
      "note": null
     },
@@ -419,7 +419,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:110"
+      "src/handlers/mon_1B_InByte.c:127"
      ],
      "note": null
     },
@@ -432,7 +432,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:142"
+      "src/handlers/mon_1B_InByte.c:159"
      ],
      "note": "nd-lang BUGS.md P14"
     },
@@ -445,7 +445,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:142"
+      "src/handlers/mon_1B_InByte.c:159"
      ],
      "note": "nd-lang BUGS.md P14"
     },
@@ -458,7 +458,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:239"
+      "src/handlers/mon_1B_InByte.c:256"
      ],
      "note": null
     },
@@ -471,7 +471,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:239"
+      "src/handlers/mon_1B_InByte.c:256"
      ],
      "note": null
     },
@@ -484,7 +484,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:251"
+      "src/handlers/mon_1B_InByte.c:268"
      ],
      "note": null
     },
@@ -497,7 +497,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 02 and 03 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:251"
+      "src/handlers/mon_1B_InByte.c:268"
      ],
      "note": null
     },
@@ -510,7 +510,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:282"
+      "src/handlers/mon_1B_InByte.c:299"
      ],
      "note": null
     },
@@ -523,7 +523,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 04 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:282"
+      "src/handlers/mon_1B_InByte.c:299"
      ],
      "note": null
     },
@@ -536,7 +536,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:289"
+      "src/handlers/mon_1B_InByte.c:306"
      ],
      "note": "Only 777B was measured (ND-500); other numbers get 124B by inference from it"
     },
@@ -549,9 +549,35 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 01 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:289"
+      "src/handlers/mon_1B_InByte.c:306"
      ],
      "note": "Other numbers outside the device classes get 124B by inference from 777B, not measured"
+    },
+    {
+     "id": "rt_dev1",
+     "cpu": "nd100",
+     "what": "An RT program (a session with no terminal of its own), device 1: error 5 at once",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "stops": null,
+     "measured": "nd-lang probes DEV1A and DEV1B on lane 2, run 3, the console logged in (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:63"
+     ],
+     "note": null
+    },
+    {
+     "id": "rt_dev0",
+     "cpu": "nd100",
+     "what": "An RT program, device 0",
+     "built": null,
+     "stops": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte",
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_1B_InByte.c:58"
+     ],
+     "note": "Not measured"
     }
    ],
    "changes": [
@@ -594,17 +620,22 @@
      "date": "2026-12-05",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-06",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": {
-    "rows": 20,
-    "built": 20,
-    "stops": 0,
-    "measured": 8,
+    "rows": 22,
+    "built": 21,
+    "stops": 1,
+    "measured": 9,
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 29
+   "complexity": 32
   },
   {
    "octal": "2B",
@@ -7836,7 +7867,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_122B_ReserveResource.c",
-   "stop_sites": 4,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -7845,6 +7876,10 @@
       {
        "what": "A the address of a list of three addresses, wait flag 1, output part: device 60B (connected, nobody logged in) A 0; device 1 (the console, a user logged in there) A 177777B. Back at P+1 both times.",
        "evidence": "nd-lang tools/image/nd100-probes/MONOV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), at terminal 47B by LANE2, one run 2026-12-03 (nd-lang docs/measurements/terminal-numbers-2026-12-02.md section 9)"
+      },
+      {
+       "what": "From an RT program (no terminal of its own), device 1, output part then input part, wait flag 1, the console logged in: A 177777B both times. With nobody logged in on the console: not measured, stopped by name.",
+       "evidence": "nd-lang tools/image/nd100-probes/DEV1B.MAC, lane 2 run 3 2026-12-05 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4)"
       }
      ],
      "note": null
@@ -7930,11 +7965,16 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-06",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 10
+   "complexity": 12
   },
   {
    "octal": "123B",
@@ -7966,12 +8006,17 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_123B_ReleaseResource.c",
-   "stop_sites": 1,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "A the address of a list of two addresses, device 1, output part then input part, from an RT program that had been refused both parts by 122B (-1), the console logged in: back at P+1 both times (the program went on to its MON 0 right after the second call and ended there; a skip return would have jumped over that MON 0). What the call leaves in A was not seen.",
+       "evidence": "nd-lang tools/image/nd100-probes/DEV1B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), run 3 2026-12-05 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4)"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -7982,7 +8027,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -8013,11 +8058,16 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-06",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 6
   },
   {
    "octal": "124B",

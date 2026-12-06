@@ -6,6 +6,17 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M75 - Device 1 and 0 in an RT program: two cases not measured (open, 2026-12-06)
+
+An RT program's session (MonSession.rt_program, set by the host that runs it) has no terminal of its
+own. nd-lang probes DEV1A and DEV1B on lane 2 (docs/measurements/rt-loading-lane2-2026-12-05.md
+section 4, run 3, the console logged in as SYSTEM) gave: OUTBT (2B) to device 1 writes on the
+console, skip return, A kept; INBT (1B) from device 1 error 5; RESRV (122B) of device 1, both parts,
+-1; RELES (123B) of device 1, both parts, back at P+1. Built that way (test sessions, rt_programs).
+Not measured, so stopped by name: 122B of device 1 (or 2) from an RT program with nobody logged in on
+the console (does it then give 0, and does INBT still give 5?); INBT of device 0 from an RT program
+(an RT program has no command line). A probe run with the console logged out would settle the first.
+
 ## M74 - RT, ABORT, LIST-RT-DESCRIPTION: what a running RT program shows is not built (open, 2026-12-06)
 
 nd-lang docs/measurements/rt-commands-lane2-2026-12-06.md (runs RTL3 and RTL4) and
