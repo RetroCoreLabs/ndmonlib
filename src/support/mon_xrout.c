@@ -32,7 +32,9 @@
  * Built: XSNAM as above, XSLET to a held name, XSLET to a name nobody holds, secure (returned as
  * XRUNN) or not (released, MONXS); XSCRS (MONYB) and XSNSP (MONYC), and a non-secure XSLET to a
  * connection port with no seat left (returned XRBUS, MONYC); XSNSP from a port that is not a
- * connection port (XRNSE from a named port, XRUNM from a port with no name, MONYD). Everything else stops by name (MON_XMSG_NOT_BUILT): the other
+ * connection port (XRNSE from a named port, XRUNM from a port with no name, MONYD); a non-secure
+ * XSLET with parameter -2, a remote system (returned whole, XRUKS: the real CHATSV's trunk letters
+ * on lane 2, nd-lang xmsg-chat-chain-lane2-2026-12-06.md). Everything else stops by name (MON_XMSG_NOT_BUILT): the other
  * services; a second name for a port, or the same name again from its holder; a name longer than
  * MON_XROUT_NAME_MAX or a full table; a holder whose port is gone; and every letter after a named
  * port was closed while its program still held a letter delivered to it (BUGS.md M70).
@@ -53,6 +55,7 @@
 #define XR_UNM 7u      /* XRUNM: unknown magic number; XMSG-PL-VALUES-L.INCL line 253 */
 #define XR_BUS 30u     /* XRBUS: service points busy; XMSG-PL-VALUES-L.INCL line 276 (decimal there) */
 #define XR_NSE 31u     /* XRNSE: this is not a service port; XMSG-PL-VALUES-L.INCL line 277 */
+#define XR_UKS 33u     /* XRUKS: unknown remote system name or number; XMSG-PL-VALUES-L.INCL line 279 */
 
 /* The longest name kept in a stop text. */
 #define NAME_MAX_TEXT 32u
@@ -101,6 +104,25 @@ static int letter_int(const uint8_t *b, uint32_t n, int number, uint16_t *value)
             *value = (uint16_t)((b[at + 2u] << 8) | b[at + 3u]);
             return 1;
         }
+        at += 2u + len;
+        at += at & 1u;
+    }
+    return 0;
+}
+
+/* 1 when the letter holds parameter number (any length), 0 when not. */
+static int letter_has(const uint8_t *b, uint32_t n, int number)
+{
+    uint32_t at = 4u;
+    while (at + 2u <= n) {
+        const int8_t num = (int8_t)b[at];
+        const uint32_t len = b[at + 1u];
+        if (num == 0) {
+            at++;
+            continue;
+        }
+        if (at + 2u + len > n) return 0;
+        if (num == number) return 1;
         at += 2u + len;
         at += at & 1u;
     }
@@ -262,6 +284,26 @@ static int serve_one(MonXmsg *k, const char **why)
         snprintf(text, sizeof text, "XROUT: a name of %u bytes: not measured", (unsigned)len);
         *why = text;
         return MON_XMSG_NOT_BUILT;
+    }
+    if (b[1] == XS_LET && letter_has(b, n, -2)) {
+        /* Parameter -2, a remote system name. sintranx has no remote systems. Measured on lane 2
+         * (nd-lang docs/measurements/xmsg-chat-chain-lane2-2026-12-06.md, the real CHATSV after
+         * CHAT-MON START-TRUNK 102 and 103): letters to -1 CHAT-TRUNK, -2 D102, D100 and D103, sent
+         * with XFROU alone, came back to the sending port whole, type XMROU, byte 1 = XRUKS, also
+         * when the sender held the name. Lane 2 is system 100, so D100 names the local number and
+         * was refused all the same. A secure one was not measured. */
+        if (mon_xmsg_route_secure(k) != 0) {
+            snprintf(text, sizeof text, "XROUT: a secure XSLET to %s on a remote system: not measured", name);
+            *why = text;
+            return MON_XMSG_NOT_BUILT;
+        }
+        st = answer(k, b, (uint8_t)XR_UKS, 0);
+        if (st == MON_XMSG_NOT_BUILT) {
+            snprintf(text, sizeof text,
+                     "XROUT: the port that sent the XSLET letter to %s on a remote system is closed: not measured", name);
+            *why = text;
+        }
+        return st;
     }
     if (b[1] == XS_NAM) return serve_name(k, b, name, len, 0, 0u, why);
     if (b[1] == XS_CRS) {

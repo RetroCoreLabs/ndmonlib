@@ -169,6 +169,8 @@ emulation:
       evidence: 'nd-lang probe MONYC on lane 2, 2026-12-05, two runs (rows L, M, S, W, backslash, underscore, b; the first run sent parameter 2 by a probe fault and gave the XRMMP row), docs/measurements/xmsg-xsnsp-2026-12-05.md; the XMPINFC letter from the sintranx MON-LOG of OCHATSV'
     - claim: 'XSNSP (the same XMPINFC letter, XFROU alone) from a port that is not a connection port: from a port named with XSNAM it is answered on that port in the same element, XMROU, 4 bytes (serial, XRNSE 31 "This is not a service port", length 0); from a port with no name the same with XRUNM 7 ("Unknown magic number")'
       evidence: 'nd-lang probe MONYD on lane 2, 2026-12-06 (rows L, M for the named port, T, U for the port with no name), docs/measurements/xmsg-xsnsp-2026-12-05.md section MONYD; XRUNM and XRNSE from XMSG-PL-VALUES-L.INCL lines 253 and 277. Reached by the 2026-09-02 chat server CHATSV (RT program in sintranx) during CHAT-MON START-TRUNK'
+    - claim: 'XSLET with parameter -2 (a remote system name) to a remote system: the real CHATSV trunk port, named CHAT-TRUNK with XSNAM, sent with XFROU alone (XFSND T 002014B) letters of 26 and 32 bytes (serial 173B, XSLET, length 18, -1 CHAT-TRUNK, -2 D102, D100 or D103, then bytes past the declared length); each came back whole to the sending port as an XROUT message (type 2) with byte 1 = 33 (XRUKS, "Unknown remote system name or number"), every other byte as sent, also though the sender held the name. Lane 2 is system 100, so D100 was refused too. A secure one was not measured and stops by name'
+      evidence: 'nd-lang docs/measurements/xmsg-chat-chain-lane2-2026-12-06.md: lane 2 with ndchat CHATRT:MODE, CHAT-MON START-TRUNK 102 and 103, nd100x ND100X_GUEST_MON_TRACE (XFWRI and XFREA bytes of every level-1 program, XROUT included); XRUKS from XMSG-PL-VALUES-L.INCL line 279. In sintranx the same letter was delivered to the holder and the next XSNSP stopped at XROUT service 000B'
     - claim: 'XFRCV (also with XFWAK, T 040015B) while the task already has a current message: answered as without one, the next queued message is received and becomes current; the old one is not queued again and is still the task''s (XFSCM to it is taken, XFREA reads it). With a message of the task''s own XFGET current the received one becomes current the same way; whether that own message is still the task''s afterwards was not checked'
       evidence: 'nd-lang probes MONYE (rows I, J, K, O, U, V, W) and MONYF (rows K, L, P) on lane 2, 2026-12-06, docs/measurements/xmsg-receive-with-current-2026-12-06.md. Reached by the 2026-09-02 chat server CHATSV (RT program in sintranx) after CHAT-MON START-TRUNK'
   unverified:
@@ -410,3 +412,8 @@ changes:
     old: (none)
     new: 'variants: one row per case and CPU form with its evidence; limits: ndmonlib''s own limits'
     why: 'The MON catalogue and book of ndmonlib (tools/generate_mon_catalogue.py) list the variants and limits per call'
+  - date: '2026-12-06'
+    field: emulation
+    old: 'an XSLET with parameter -2 went to the holder of the name as if local'
+    new: 'a non-secure XSLET with parameter -2 comes back whole, byte 1 = XRUKS (33); a secure one stops by name'
+    why: 'the chat server CHATSV, run by RT in sintranx, then stopped at XROUT service 000B after CHAT-MON START-TRUNK 102; lane 2 measured with the nd100x guest XMSG trace'

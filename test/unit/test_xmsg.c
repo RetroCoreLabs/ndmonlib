@@ -646,6 +646,45 @@ static void test_xrout_xsnsp(void)
  * same element, type XMROU, 4 bytes: serial, XRNSE (31, "This is not a service port"), length 0
  * (MONYD L, M); from a port with no name the same with XRUNM (7, "Unknown magic number") (T, U).
  * XMSG-PL-VALUES-L.INCL lines 253, 277. */
+static void test_xrout_xsnsp_not_service(void);
+
+/* XSLET with parameter -2, a remote system name, measured on lane 2 with the real CHATSV RT-started
+ * by ndchat's CHATRT:MODE and CHAT-MON START-TRUNK 102 / 103 (nd-lang
+ * docs/measurements/xmsg-chat-chain-lane2-2026-12-06.md; nd100x ND100X_GUEST_MON_TRACE): the trunk
+ * port, named CHAT-TRUNK with XSNAM, sends with XFROU alone (XFSND T 002014B) the 32-byte letter
+ * below (serial 173B, XSLET, length 18, -1 CHAT-TRUNK, -2 "D102", then 10 bytes past the declared
+ * length). XROUT gave the whole 32 bytes back to the sending port, byte 1 = 33 (XRUKS, "Unknown
+ * remote system name or number", XMSG-PL-VALUES-L.INCL line 279), every other byte as sent; CHATSV
+ * read it there as an XROUT message of 32 bytes. Nothing reached the holder of CHAT-TRUNK as a
+ * letter. The same for D100 and D103 (nine letters). */
+static const uint8_t XSNAM_TRUNK[16] = {0123, 0102, 0, 014, 0377, 012, 'C', 'H', 'A', 'T', '-', 'T', 'R', 'U', 'N', 'K'};
+static const uint8_t XSLET_D102[32] = {0173, 0101, 0, 022, 0377, 012, 'C', 'H', 'A', 'T', '-', 'T', 'R', 'U',
+                                       'N', 'K', 0376, 4, 'D', '1', '0', '2', '0', 0, 0, 6, 0, 'F', 'J', 'E', 'L', 'L'};
+static void test_xrout_remote_system(void)
+{
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t tp = 0, msg = 0;
+    uint32_t n = 0, tmagic = 0;
+    uint8_t back[40];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    CHECK(mon_xmsg_open(k, SERVER, &tp) == 1);
+    CHECK(mon_xmsg_p2m(k, SERVER, tp, &tmagic) == 1);
+    CHECK(letter(k, SERVER, tp, XSNAM_TRUNK, 16u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, tp, &r) == MON_XM_ROU && r.length == 4u);
+    CHECK(mon_xmsg_read(k, SERVER, back, 4u, 0, &n) == 1 && back[1] == 0u);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    const int st = letter(k, SERVER, tp, XSLET_D102, 32u, 0u, &msg, &why);
+    CHECK(st == 1);
+    if (st != 1) printf("  why: %s\n", why ? why : "(none)");
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, tp, &r) == MON_XM_ROU && r.msg == msg && r.length == 32u);
+    CHECK(mon_xmsg_read(k, SERVER, back, 32u, 0, &n) == 1 && n == 32u && back[0] == 0173u && back[1] == 33u
+          && memcmp(back + 2, XSLET_D102 + 2, 30u) == 0);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, tp, &r) == 0);   /* nothing else: not delivered to the holder */
+    mon_xmsg_stop(k);
+}
+
 static void test_xrout_xsnsp_not_service(void)
 {
     MonXmsg *k = mon_xmsg_start(100u, test_atim2);
@@ -727,6 +766,7 @@ int main(void)
 {
     test_receive_with_current();
     test_xrout_xsnsp_not_service();
+    test_xrout_remote_system();
     test_xrout_xsnsp();
     test_xrout_xscrs();
     test_xrout_names();
