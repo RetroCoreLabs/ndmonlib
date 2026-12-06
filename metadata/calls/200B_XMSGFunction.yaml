@@ -167,8 +167,10 @@ emulation:
       evidence: 'nd-lang probe MONYB on lane 2, 2026-12-05 (rows E, F, L, M, S, T, V), docs/measurements/xmsg-xscrs-2026-12-05.md; the letter from the sintranx MON-LOG of OCHATSV'
     - claim: 'XROUT service 121B is XSNSP (81 decimal, "New service point(s)", XMSG-PL-VALUES-L.INCL line 189). With a connection port of ONE seat (XSCRS parameter 2 = 1): the first XSLET to the name reached the port, the second came back to the sender, not secure and still returned, in the same element, type XMROU, the whole letter with byte 1 = 30 (XRBUS, "Service points busy"), A the sender''s own hashed magic; nothing reached the port. The letter of the real XMP-500-B02 XMPINFC (serial 0, 121B, length 4, parameter 1 of 2 bytes = 1), sent with XFROU alone from the connection port: answered on that port in the same element, XMROU, 4 bytes (serial, XRSOK 0, length 0), A the port''s own hashed magic; the next XSLET reached the port again. An XSNSP with parameter 2 and no parameter 1: answered XRMMP (6) the same way, and no seat was given'
       evidence: 'nd-lang probe MONYC on lane 2, 2026-12-05, two runs (rows L, M, S, W, backslash, underscore, b; the first run sent parameter 2 by a probe fault and gave the XRMMP row), docs/measurements/xmsg-xsnsp-2026-12-05.md; the XMPINFC letter from the sintranx MON-LOG of OCHATSV'
+    - claim: 'XSNSP (the same XMPINFC letter, XFROU alone) from a port that is not a connection port: from a port named with XSNAM it is answered on that port in the same element, XMROU, 4 bytes (serial, XRNSE 31 "This is not a service port", length 0); from a port with no name the same with XRUNM 7 ("Unknown magic number")'
+      evidence: 'nd-lang probe MONYD on lane 2, 2026-12-06 (rows L, M for the named port, T, U for the port with no name), docs/measurements/xmsg-xsnsp-2026-12-05.md section MONYD; XRUNM and XRNSE from XMSG-PL-VALUES-L.INCL lines 253 and 277. Reached by the 2026-09-02 chat server CHATSV (RT program in sintranx) during CHAT-MON START-TRUNK'
   unverified:
-    - 'XSCRS: the free count as LIST-NAMES shows it, XSCRS without parameter 2 or 3 or with parameter 3 other than 1, a SECURE letter to a connection port with no seat left, XSNSP with a count of 0 or less (the COSMOS Programmer Guide says it may decrement) or from a port that is not a connection port: not measured (stopped by name). XSNSP with a count above 1 adds that many by the Communication Guide ND-60.134.2 4.4.2.3; only 1 was measured.'
+    - 'XSCRS: the free count as LIST-NAMES shows it, XSCRS without parameter 2 or 3 or with parameter 3 other than 1, a SECURE letter to a connection port with no seat left, XSNSP with a count of 0 or less (the COSMOS Programmer Guide says it may decrement): not measured (stopped by name). XSNSP with a count above 1 adds that many by the Communication Guide ND-60.134.2 4.4.2.3; only 1 was measured.'
     - 'XFSND with XFSEC to a magic number never given, or to one whose port is open again under another random part; XFSEC with other option bits; a secure message whose receiver ends while it is current (guide 4.3.2.8): not measured, stopped by name or not built.'
     - 'XFREA with X -1 at the end of a message the program wrote itself: not measured. XFREA with no current message from an ND-500 program (512B/513B): not measured.'
     - 'What XFCLS does with a secure message queued on the port, or a port current message, being "returned to the sender" (guide 4.3.1.2): XROUT''s answer was released, which taken alone does not show whether it was returned first.'
@@ -391,6 +393,11 @@ changes:
     old: 'XSNSP (121B) and a letter to a connection port with no seat left stopped by name'
     new: 'XSNSP answered XRSOK and adds its count to the sending connection port; XRMMP without parameter 1; a letter with no seat left comes back XRBUS (not secure)'
     why: 'nd-lang OCHATSV (XMP-500-B02 XMPINFC) stopped in sintranx at XROUT service 121B; nd-lang probe MONYC measured it on lane 2'
+  - date: '2026-12-06'
+    field: emulation
+    old: 'XSNSP from a port that is not a connection port stopped by name'
+    new: 'answered XRNSE (31) from a port named with XSNAM, XRUNM (7) from a port with no name'
+    why: 'the chat server CHATSV, run by RT in sintranx, stopped there during CHAT-MON START-TRUNK; nd-lang probe MONYD measured it on lane 2'
   - date: '2026-12-05'
     field: variants, limits
     old: (none)

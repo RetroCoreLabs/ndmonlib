@@ -627,10 +627,7 @@ static void test_xrout_xsnsp(void)
     CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU && r.msg == msg);
     CHECK(mon_xmsg_release(k, CLIENT) == 1);
 
-    /* not measured, stopped by name: XSNSP from a port with no connection name, a count of 0 */
-    CHECK(mon_xmsg_open(k, OTHER, &op) == 1);
-    CHECK(letter(k, OTHER, op, XSNSP_ONE, 8u, 0u, &msg, &why) == MON_XMSG_NOT_BUILT);
-    CHECK(why && strstr(why, "XSNSP") != NULL);
+    /* not measured, stopped by name: a count of 0 */
     mon_xmsg_stop(k);
     k = mon_xmsg_start(100u, test_atim2);
     static const uint8_t zero[8] = {0, 0121, 0, 4, 1, 2, 0, 0};
@@ -643,8 +640,50 @@ static void test_xrout_xsnsp(void)
     mon_xmsg_stop(k);
 }
 
+/* XSNSP from a port that is not a connection port, nd-lang probe MONYD on lane 2
+ * (docs/measurements/xmsg-xsnsp-2026-12-05.md there, section MONYD): from a port named with XSNAM
+ * (as the chat server's CHAT-ADMIN and trunk ports, XMPOPNM) it is answered on that port in the
+ * same element, type XMROU, 4 bytes: serial, XRNSE (31, "This is not a service port"), length 0
+ * (MONYD L, M); from a port with no name the same with XRUNM (7, "Unknown magic number") (T, U).
+ * XMSG-PL-VALUES-L.INCL lines 253, 277. */
+static void test_xrout_xsnsp_not_service(void)
+{
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t sp = 0, op = 0, msg = 0;
+    uint32_t n = 0, smagic = 0, omagic = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(mon_xmsg_p2m(k, SERVER, sp, &smagic) == 1);
+    CHECK(letter(k, SERVER, sp, XSNAM_XECHO, 12u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    why = NULL;
+    CHECK(letter(k, SERVER, sp, XSNSP_ONE, 8u, 0u, &msg, &why) == 1);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU);
+    CHECK(r.msg == msg && r.length == 4u && r.sender_magic == smagic);
+    CHECK(mon_xmsg_read(k, SERVER, back, 8u, 0, &n) == 1 && n == 4u);
+    CHECK(back[0] == 0u && back[1] == 31u && back[2] == 0u && back[3] == 0u);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+
+    CHECK(mon_xmsg_open(k, OTHER, &op) == 1);
+    CHECK(mon_xmsg_p2m(k, OTHER, op, &omagic) == 1);
+    why = NULL;
+    CHECK(letter(k, OTHER, op, XSNSP_ONE, 8u, 0u, &msg, &why) == 1);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(k, OTHER, 0u, op, &r) == MON_XM_ROU);
+    CHECK(r.msg == msg && r.length == 4u && r.sender_magic == omagic);
+    CHECK(mon_xmsg_read(k, OTHER, back, 8u, 0, &n) == 1 && n == 4u);
+    CHECK(back[0] == 0u && back[1] == 7u && back[2] == 0u && back[3] == 0u);
+    CHECK(mon_xmsg_release(k, OTHER) == 1);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
+    test_xrout_xsnsp_not_service();
     test_xrout_xsnsp();
     test_xrout_xscrs();
     test_xrout_names();

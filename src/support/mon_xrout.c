@@ -31,7 +31,8 @@
  *
  * Built: XSNAM as above, XSLET to a held name, XSLET to a name nobody holds, secure (returned as
  * XRUNN) or not (released, MONXS); XSCRS (MONYB) and XSNSP (MONYC), and a non-secure XSLET to a
- * connection port with no seat left (returned XRBUS, MONYC). Everything else stops by name (MON_XMSG_NOT_BUILT): the other
+ * connection port with no seat left (returned XRBUS, MONYC); XSNSP from a port that is not a
+ * connection port (XRNSE from a named port, XRUNM from a port with no name, MONYD). Everything else stops by name (MON_XMSG_NOT_BUILT): the other
  * services; a second name for a port, or the same name again from its holder; a name longer than
  * MON_XROUT_NAME_MAX or a full table; a holder whose port is gone; and every letter after a named
  * port was closed while its program still held a letter delivered to it (BUGS.md M70).
@@ -49,7 +50,9 @@
 #define XR_UNN 2u      /* XRUNN: unknown name (of server or system) */
 #define XR_DDF 3u      /* XRDDF: another port already has this name */
 #define XR_MMP 6u      /* XRMMP: missing mandatory parameter; XMSG-PL-VALUES-L.INCL line 252 */
+#define XR_UNM 7u      /* XRUNM: unknown magic number; XMSG-PL-VALUES-L.INCL line 253 */
 #define XR_BUS 30u     /* XRBUS: service points busy; XMSG-PL-VALUES-L.INCL line 276 (decimal there) */
+#define XR_NSE 31u     /* XRNSE: this is not a service port; XMSG-PL-VALUES-L.INCL line 277 */
 
 /* The longest name kept in a stop text. */
 #define NAME_MAX_TEXT 32u
@@ -186,7 +189,9 @@ static int serve_name(MonXmsg *k, const uint8_t *b, const char *name, uint32_t l
  * again. With parameter 2 and no parameter 1: answered XRMMP the same way, and the next XSLET came
  * back XRBUS (no seat given). Communication Guide ND-60.134.2 4.4.2.3: parameter 1 is "No of new
  * free connections"; a count other than 1 adds that many by the guide, a count of 0 or less (the
- * COSMOS Programmer Guide's "or decrements") was not measured and stops by name. */
+ * COSMOS Programmer Guide's "or decrements") was not measured and stops by name.
+ * From a port that is not a connection port (nd-lang probe MONYD, same measurement file): a port
+ * named with XSNAM is answered the same way with XRNSE (31), a port with no name with XRUNM (7). */
 static int serve_nsp(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
 {
     static char text[160];
@@ -199,10 +204,8 @@ static int serve_nsp(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     MonXroutName *held = NULL;
     for (uint32_t e = 0; e < MON_XROUT_NAMES; e++)
         if (t[e].used && t[e].port_index == from) held = &t[e];
-    if (!held || !held->connection) {
-        *why = "XROUT: XSNSP from a port that is not a connection port (XSCRS): not measured";
-        return MON_XMSG_NOT_BUILT;
-    }
+    if (!held) return answer(k, b, (uint8_t)XR_UNM, 1);   /* MONYD T, U */
+    if (!held->connection) return answer(k, b, (uint8_t)XR_NSE, 1);   /* MONYD L, M */
     if (!letter_int(b, n, 1, &count)) {
         uint16_t other = 0;
         if (letter_int(b, n, 2, &other)) return answer(k, b, (uint8_t)XR_MMP, 1);   /* MONYC first run */
