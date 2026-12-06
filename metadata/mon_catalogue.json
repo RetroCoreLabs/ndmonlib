@@ -13,7 +13,7 @@
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 30,
+  "open_bugs": 33,
   "cpu": {
    "nd100": {
     "calls_with_form": 69,
@@ -6842,13 +6842,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M78",
+     "title": "MON 105B, 124B, 152B of TADADM: measured, not built (open, 2026-12-06)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 2
   },
   {
    "octal": "106B",
@@ -8148,13 +8154,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M78",
+     "title": "MON 105B, 124B, 152B of TADADM: measured, not built (open, 2026-12-06)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 4
   },
   {
    "octal": "125B",
@@ -9805,13 +9817,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M78",
+     "title": "MON 105B, 124B, 152B of TADADM: measured, not built (open, 2026-12-06)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 3
   },
   {
    "octal": "153B",
