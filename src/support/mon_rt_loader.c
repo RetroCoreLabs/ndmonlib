@@ -502,6 +502,22 @@ static MonRtLoaderNext answer(MonRtLoader* l, const char* line, char* why, size_
     }
 }
 
+/* Each hyphen part of w is the start of the same part of the command c (WR-LO and WRITE-LOAD-ADDRESS). */
+static bool part_start(const char* w, const char* c) {
+    for (;;) {
+        while (*w && *w != '-') {
+            if (*w != *c) return false;
+            w++;
+            c++;
+        }
+        if (!*w) return true;
+        while (*c && *c != '-') c++;   /* the rest of c's part */
+        if (!*c) return false;         /* w has more parts than c */
+        w++;
+        c++;
+    }
+}
+
 MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) {
     MonRtLoader* l = mon_session() ? *slot() : NULL;
     char word[64];
@@ -521,14 +537,42 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
     params = line + len;
     if (*params == ' ' || *params == ',') params++;   /* one separator */
     if (len == 0u) return stop(why, why_max, "an empty line at the * prompt");
-    bool known = false;
+    /* The name (run RTL5, nd-lang docs/measurements/rt-commands-lane2-2026-12-06.md section 5): a
+     * whole name is that command; a start of one name only is that command (WRITE-L asked SEGMENT:,
+     * as WRITE-LOAD-ADDRESS does); a start of several (N, W, E, L): AMBIGUOUS COMMAND; of none (Q, Z,
+     * XYZ-NOCOMMAND, LIST-RT-DESCRIPTION): NO SUCH COMMAND. Whether a name with a hyphen is matched
+     * as one start or part by part (WR-LO) was not measured: where the two ways differ, it stops. */
+    const char* hit = NULL;
+    size_t plain = 0, parts = 0;
     for (size_t i = 0; i < NCOMMANDS; i++) {
-        if (strcmp(word, commands[i]) == 0) known = true;
-        else if (strncmp(word, commands[i], len) == 0)
-            return stop(why, why_max, "a shortened command name (how the loader matches names)");
+        if (strcmp(word, commands[i]) == 0) {
+            hit = commands[i];
+            plain = parts = 1;
+            break;
+        }
+        if (strncmp(word, commands[i], len) == 0) {
+            plain++;
+            hit = commands[i];
+        }
+        if (part_start(word, commands[i])) parts++;
     }
-    if (!known) {
+    if (strchr(word, '-') && (plain != parts || (plain == 1u && !part_start(word, hit))))
+        return stop(why, why_max, "a shortened command name with a hyphen that fits by its parts otherwise than as one start");
+    if (plain == 0u) {
         out_text("NO SUCH COMMAND\r\n");
+        prompt();
+        return MON_RT_LOADER_MORE;
+    }
+    if (plain > 1u) {
+        out_text("AMBIGUOUS COMMAND\r\n");
+        prompt();
+        return MON_RT_LOADER_MORE;
+    }
+    snprintf(word, sizeof word, "%s", hit);
+    if (strcmp(word, "YES") == 0) {
+        /* No question is open here (an open one takes the line in answer() above): ignored, as Y and
+         * YES were in RTL3 and RTL5 (and ND-60.051.8 YES). Text after YES was not measured. */
+        if (params[0]) return stop(why, why_max, "YES with text after it");
         prompt();
         return MON_RT_LOADER_MORE;
     }

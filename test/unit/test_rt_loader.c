@@ -238,6 +238,30 @@ static void load_dialogue(void) {
     if (system(path) != 0) printf("could not remove %s\n", root);
 }
 
+/* How the loader matches a command name, run RTL5 (nd-lang docs/measurements/rt-commands-lane2-2026-12-06.md
+ * section 5): Y and YES print nothing (YES with no question open is ignored, ND-60.051.8 YES); a start
+ * that fits several commands (N, W, E, L): AMBIGUOUS COMMAND; none (Q, Z): NO SUCH COMMAND; a start
+ * that fits one (WRITE-L) is that command. */
+static void names_rtl5(void) {
+    char why[300];
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for RTL5");
+    n = 0;
+    out[0] = '\0';
+    type("Y", MON_RT_LOADER_MORE, "*");
+    type("N", MON_RT_LOADER_MORE, "AMBIGUOUS COMMAND" NL "*");
+    type("YES", MON_RT_LOADER_MORE, "*");
+    type("W", MON_RT_LOADER_MORE, "AMBIGUOUS COMMAND" NL "*");
+    type("E", MON_RT_LOADER_MORE, "AMBIGUOUS COMMAND" NL "*");
+    type("L", MON_RT_LOADER_MORE, "AMBIGUOUS COMMAND" NL "*");
+    type("Q", MON_RT_LOADER_MORE, "NO SUCH COMMAND" NL "*");
+    type("Z", MON_RT_LOADER_MORE, "NO SUCH COMMAND" NL "*");
+    type("YES A COMMENT", MON_RT_LOADER_STOP, "");   /* YES with text: not measured */
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins again");
+    n = 0;
+    out[0] = '\0';
+    type("EXIT-L", MON_RT_LOADER_EXIT, NL);          /* one command starts so: EXIT-LOADER */
+}
+
 /* A command at the @ prompt: the result `want_r`, the console text after the echo `want`. */
 static void at(const char* line, int want_r, const char* want) {
     MonCommandStep step;
@@ -302,6 +326,7 @@ int main(void) {
     unmeasured();
     load_dialogue();
     rt_commands();
+    names_rtl5();
     mon_file_table_set_console(NULL);
     printf("rt_loader: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

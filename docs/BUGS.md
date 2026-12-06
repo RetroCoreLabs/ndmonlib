@@ -43,7 +43,7 @@ the lowest free number and "NEW SEGMENT NO:" (2529 only; 132, 150, 2530 were sil
 then stands for the segment in LOAD, at SEGMENT ONE, and (not made yet) RELEASE-SEGMENT; RELEASE-SEGMENT
 of such a text no segment has gives SEGMENT NAME NOT DEFINED (run RTL3, 2529 only); the third
 NEW-SEGMENT of a load operation gives THIS COMMAND IS NOT ALLOWED NOW (one case, "NEW-SEGMENT,2,,,").
-Stops by name, not measured: the LOAD cases of M73, a shortened loader command,
+Stops by name, not measured: the LOAD cases of M73, a shortened loader command with a hyphen where matching it as one start and part by part differ (run RTL5 measured only starts without a hyphen and WRITE-L), YES with text after it,
 NEW-SEGMENT with no number or with type/protection/WP-NP, DECLARE-PROGRAM with an address,
 CHANGE-RT-DESCRIPTION of a missing program or inside a load operation (the texts NO SUCH
 RT-PROGRAM NAME and THIS COMMAND IS NOT ALLOWED NOW were seen in runs 1-2 but their framing was not
