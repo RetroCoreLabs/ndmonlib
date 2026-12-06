@@ -48,6 +48,14 @@ MonModeNext mon_mode_next(char* line, size_t max, char* why, size_t why_max);
  * NULL when the file has no whole line left (not measured). */
 char* mon_mode_question(const char* prompt);
 
+/* A line for a program the job runs that reads its lines itself (the RT LOADER): the job's next
+ * line, echoed as it stands with CR LF (lane 2, run RTL3: "*RELEASE-SEGMENT 2529\r\n" after the
+ * loader's prompt; nd-lang docs/measurements/rt-commands-lane2-2026-12-06.md section 4). The line
+ * ends at CR; an LF is left out. 1: a line in `line`; 0: the file has no whole line left (what
+ * SINTRAN III does then was not measured); -1: not measured, why[] says what (a job that writes to
+ * an output file, a line longer than `max`). */
+int mon_mode_program_line(char* line, size_t max, char* why, size_t why_max);
+
 /* Ends the innermost job: writes the empty line it ends with, writes and closes the output file. */
 void mon_mode_end(void);
 

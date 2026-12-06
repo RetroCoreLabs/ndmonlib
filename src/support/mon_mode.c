@@ -271,6 +271,34 @@ char* mon_mode_question(const char* prompt) {
     return NULL;
 }
 
+int mon_mode_program_line(char* line, size_t max, char* why, size_t why_max) {
+    MonModeState* m = mon_session()->mode;
+    if (!m || m->depth == 0 || max == 0u) return 0;
+    ModeJob* j = &m->jobs[m->depth - 1];
+    if (j->out_file != 0) {
+        snprintf(why, why_max, "a program reading the lines of a job with an output file (not measured)");
+        return -1;
+    }
+    size_t n = 0, at = j->pos;
+    while (at < j->len) {
+        const uint8_t c = j->text[at++];
+        if (c == '\r') {
+            line[n] = '\0';
+            j->pos = at;
+            put_text(m, line);
+            put_text(m, "\r\n");
+            return 1;
+        }
+        if (c == '\n') continue;
+        if (n + 1u >= max) {
+            snprintf(why, why_max, "a job line longer than %zu characters for a program", max - 1u);
+            return -1;
+        }
+        line[n++] = (char)c;
+    }
+    return 0;
+}
+
 void mon_mode_abort(void) {
     MonModeState* m = mon_session()->mode;
     if (!m) return;

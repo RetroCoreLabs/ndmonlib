@@ -677,6 +677,34 @@ static void job(const char *line, const char *text)
     check(ok, line);
 }
 
+/* The lines a program takes from the job while the job runs it (mon_mode_program_line): the RT
+ * LOADER inside CHATRT:MODE on lane 2 (nd-lang docs/measurements/rt-commands-lane2-2026-12-06.md
+ * section 4, run RTL3, output to the terminal) echoed each line as it stands with CR LF, after the
+ * loader's own prompt. A job with an output file was not measured with a program reading it. */
+static void mode_program_lines(void)
+{
+    char line[64], why[200];
+    file_with("LANE2/RTJ.MODE", "RELEASE-SEGMENT 2529\r\nCHATSER\r\n\r\n");
+    check(type("MODE RTJ,TERMINAL", NULL, NULL, NULL) == MON_COMMAND_MODE && mon_mode_running(), "MODE RTJ");
+    ConsoleIO *prev = mon_file_table_get_console();
+    mon_file_table_set_console(mon_mode_console());
+    s_n = 0;
+    s_out[0] = '\0';
+    check(mon_mode_program_line(line, sizeof line, why, sizeof why) == 1 && strcmp(line, "RELEASE-SEGMENT 2529") == 0,
+          "the job's first line to the program");
+    check(strcmp(s_out, "RELEASE-SEGMENT 2529" NL) == 0, "echoed with CR LF");
+    check(mon_mode_program_line(line, sizeof line, why, sizeof why) == 1 && strcmp(line, "CHATSER") == 0, "second line");
+    check(mon_mode_program_line(line, sizeof line, why, sizeof why) == 1 && line[0] == '\0', "an empty line");
+    check(strcmp(s_out, "RELEASE-SEGMENT 2529" NL "CHATSER" NL NL) == 0, "all three echoed");
+    check(mon_mode_program_line(line, sizeof line, why, sizeof why) == 0, "no line left");
+    mon_mode_end();
+    mon_file_table_set_console(prev);
+    check(type("MODE RTJ,\"ORTJ\"", NULL, NULL, NULL) == MON_COMMAND_MODE, "MODE RTJ to a file");
+    check(mon_mode_program_line(line, sizeof line, why, sizeof why) == -1 && why[0] != '\0',
+          "a program reading a job that writes to a file: not measured, stops by name");
+    mon_mode_end();
+}
+
 /* The bytes of nd-lang docs/measurements/sintran-command-lines-2026-12-02.md section 3 (mode files MMA to MML, each
  * job written to an output file on lane 2); the date is DATCL's here. */
 static void mode_jobs(void)
@@ -774,6 +802,7 @@ static void mode_jobs(void)
     s_n = 0;
     check(job_line("MODE MP9,TERMINAL") == MON_COMMAND_NOT_SUPPORTED && !mon_mode_running(),
           "DELETE-FILE's question in a job was not measured: stops by name");
+    mode_program_lines();
 }
 
 /* A MODE job belongs to the session that started it: sintranx serves many sessions in one
