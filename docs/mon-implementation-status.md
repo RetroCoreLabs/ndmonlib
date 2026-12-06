@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-05
+Generated: 2026-12-06
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 24 | 10.0% |
-| In progress | 72 | 29.9% |
-| Stub | 145 | 60.2% |
+| In progress | 74 | 30.7% |
+| Stub | 143 | 59.3% |
 | **Total** | **241** | 100% |
 
 Status values:
@@ -51,7 +51,7 @@ Table columns:
 | `100B` | StartRTProgram (RT) | Validated | 7 | `mon_100B_StartRTProgram` |  |
 | `113B` | GetCurrentTime (CLOCK) | Validated | 31 | `mon_113B_GetCurrentTime` |  |
 | `114B` | GetTimeUsed (TUSED) | Validated | 24 | `mon_114B_GetTimeUsed` |  |
-| `122B` | ReserveResource (RESRV) | Validated | 123 | `mon_122B_ReserveResource` |  |
+| `122B` | ReserveResource (RESRV) | Validated | 133 | `mon_122B_ReserveResource` |  |
 | `143B` | ExecutionInfo (RSIO) | Validated | 35 | `mon_143B_ExecutionInfo` |  |
 | `256B` | FullFileName (DEABF) | Validated | 159 | `mon_256B_FullFileName` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 26 | `mon_262B_GetSystemInfo` |  |
@@ -62,12 +62,12 @@ Table columns:
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
 | `503B` | InputString (DVINST) | Validated | 314 | `mon_503B_InputString` |  |
 
-## In progress - 72
+## In progress - 74
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `1B` | InByte (INBT) | In progress | 161 | `mon_1B_InByte` |  |
-| `2B` | OutByte (OUTBT) | In progress | 96 | `mon_2B_OutByte` |  |
+| `1B` | InByte (INBT) | In progress | 171 | `mon_1B_InByte` |  |
+| `2B` | OutByte (OUTBT) | In progress | 102 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `7B` | ReadBlock (RPAGE) | In progress | 32 | `mon_7B_ReadBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `10B` | WriteBlock (WPAGE) | In progress | 32 | `mon_10B_WriteBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
@@ -98,14 +98,16 @@ Table columns:
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
 | `76B` | SetBlockSize (SETBS) | In progress | 44 | `mon_76B_SetBlockSize` |  |
 | `104B` | SuspendProgram (HOLD) | In progress | 31 | `mon_104B_SuspendProgram` |  |
+| `105B` | StopRTProgram (ABORT) | In progress | 37 | `mon_105B_StopRTProgram` |  |
 | `117B` | ReadFromFile (RFILE) | In progress | 197 | `mon_117B_ReadFromFile` |  |
 | `120B` | WriteToFile (WFILE) | In progress | 145 | `mon_120B_WriteToFile` |  |
-| `123B` | ReleaseResource (RELES) | In progress | 40 | `mon_123B_ReleaseResource` |  |
-| `140B` | ReservationInfo (WHDEV) | In progress | 59 | `mon_140B_ReservationInfo` |  |
+| `123B` | ReleaseResource (RELES) | In progress | 51 | `mon_123B_ReleaseResource` |  |
+| `124B` | ForceReserve (PRSRV) | In progress | 53 | `mon_124B_ForceReserve` |  |
+| `140B` | ReservationInfo (WHDEV) | In progress | 64 | `mon_140B_ReservationInfo` |  |
 | `142B` | ToErrorDevice (ERMON) | In progress | 8 | `mon_142B_ToErrorDevice` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
 | `162B` | OutString (OUTST) | In progress | 94 | `mon_162B_OutString` |  |
-| `200B` | XMSGFunction (XMSG) | In progress | 547 | `mon_200B_XMSGFunction` |  |
+| `200B` | XMSGFunction (XMSG) | In progress | 647 | `mon_200B_XMSGFunction` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 16 | `mon_220B_DirectOpen` |  |
@@ -139,7 +141,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 145
+## Stub - 143
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -164,7 +166,6 @@ Table columns:
 | `101B` | DelayStart (SET) | Stub | 8 | `mon_101B_DelayStart` |  |
 | `102B` | StartupTime (ABSET) | Stub | 9 | `mon_102B_StartupTime` |  |
 | `103B` | StartupInterval (INTV) | Stub | 8 | `mon_103B_StartupInterval` |  |
-| `105B` | StopRTProgram (ABORT) | Stub | 6 | `mon_105B_StopRTProgram` |  |
 | `106B` | StartOnInterrupt (CONCT) | Stub | 7 | `mon_106B_StartOnInterrupt` |  |
 | `107B` | NoInterruptStart (DSCNT) | Stub | 6 | `mon_107B_NoInterruptStart` |  |
 | `110B` | SetRTPriority (PRIOR) | Stub | 7 | `mon_110B_SetRTPriority` |  |
@@ -173,7 +174,6 @@ Table columns:
 | `115B` | FixScattered (FIX) | Stub | 6 | `mon_115B_FixScattered` |  |
 | `116B` | UnfixSegment (UNFIX) | Stub | 6 | `mon_116B_UnfixSegment` |  |
 | `121B` | AwaitFileTransfer (WAITF) | Stub | 7 | `mon_121B_AwaitFileTransfer` |  |
-| `124B` | ForceReserve (PRSRV) | Stub | 8 | `mon_124B_ForceReserve` |  |
 | `125B` | ForceRelease (PRLRS) | Stub | 7 | `mon_125B_ForceRelease` |  |
 | `126B` | ExactDelayStart (DSET) | Stub | 7 | `mon_126B_ExactDelayStart` |  |
 | `127B` | ExactStartup (DABST) | Stub | 7 | `mon_127B_ExactStartup` |  |

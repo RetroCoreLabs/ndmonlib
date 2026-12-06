@@ -58,6 +58,11 @@ MonResult mon_140B_ReservationInfo(MonContext* ctx)
     {
         const MonSession* holder = mon_device_holder(device_no, (uint8_t)part);
         status = rt_of(holder);
+        if (holder == NULL && mon_device_rt_holder(device_no, (uint8_t)part) != NULL)
+        {
+            mon_request_halt(ctx, "ReservationInfo (140B) of a part 124B reserved for another RT program: not measured");
+            return MON_ERROR;
+        }
         if (holder == NULL && part > 1u)
         {
             mon_request_halt(ctx, "ReservationInfo (140B) of device 1 with nobody there, this part: not measured");

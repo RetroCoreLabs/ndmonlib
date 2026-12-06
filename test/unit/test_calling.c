@@ -22,6 +22,7 @@
 #include "mon_session.h"
 #include "mon_terminal_state.h"
 #include "mon_xmsg.h"
+#include "mon_rt.h"
 #include "test_utils.h"
 #include <stdio.h>
 #include <string.h>
@@ -1884,16 +1885,26 @@ static void test_200B_tadadm(void)
 /* XFPRV from an RT program, and XFPST and XFRRH with XFWAK (CONNECT-TO's main loop), as nd-lang
  * probes MONYH, MONYI and MONYJ measured them on lane 2, each run as an RT program of user SYSTEM
  * (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md there). */
+/* The RT host's wake-up hook (MonRtHost.woken): counts the calls. */
+static int woken_calls;
+static MonRtProgram *woken_prog;
+static void count_woken(void *context, MonRtProgram *p) { (void)context; woken_calls++; woken_prog = p; }
+
 static void test_200B_tadadm_rt(void)
 {
     MonContext ctx; MonNd100 c;
     printf("== 200B XFPRV from an RT program, XFPST and XFRRH with XFWAK (MONYH, MONYI, MONYJ) ==\n");
     MonSession *ses = mon_session();
-    MonRtProgram prog;
-    memset(&prog, 0, sizeof prog);
-    prog.address = MON_RT_TABLE_BASE;
+    mon_rt_forget();
+    MonRtProgram *rtp = NULL;
+    char why[128];
+    check(mon_rt_declare("MONYJ", &rtp, why, sizeof why) == 0, "MONYJ: declared");
+    rtp->running = 1;                      /* RT started it */
+    const MonRtHost host = {.woken = count_woken};
+    mon_rt_set_host(&host);
+    woken_calls = 0; woken_prog = NULL;
     MonRtProgram *const old_rt = ses->rt_program;
-    ses->rt_program = &prog;
+    ses->rt_program = rtp;
     (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
     mon_xmsg_system_set_number(100u);
     mon_xmsg_system_start();
@@ -1940,6 +1951,8 @@ static void test_200B_tadadm_rt(void)
     c.t = 014; c.a = 0144; c.d = low; c.x = p1;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 1,
           "MONYH I: XFSND 14B to the open port: T 1, A 1");
+    check(woken_calls == 1 && woken_prog == rtp && rtp->repeat == 1,
+          "MONYJ I: the message to the port whose wake-up bit the running RT program set tells the host once, REPEAT set");
     const uint16_t hashed = (uint16_t)(020000u ^ low);
     nd100_init(&c);
     c.t = 040016; c.a = p1;
@@ -1966,7 +1979,139 @@ static void test_200B_tadadm_rt(void)
     nd100_init(&c);
     c.t = 1;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYH O: XFDCT");
+    check(woken_calls == 1, "MONYH: no other message woke the program");
+    {
+        const uint16_t regs[8] = {0};
+        mon_rt_ended(rtp, regs);
+        check(rtp->repeat == 0 && !rtp->running, "mon_rt_ended clears REPEAT");
+    }
+
+    /* Not measured: a message to the woken port of an RT program that is not running, and a host
+     * that takes no wake-up. Both stop the sender's call by name. */
+    for (int k = 0; k < 2; k++) {
+        rtp->running = (k == 0) ? 0 : 1;
+        if (k == 1) mon_rt_set_host(NULL);
+        nd100_init(&c);
+        c.t = 012;
+        (void)run_nd100(&ctx, &c, 0200);
+        const uint16_t port = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 027; c.a = port;
+        (void)run_nd100(&ctx, &c, 0200);
+        const uint16_t lo = (uint16_t)c.d;
+        nd100_init(&c);
+        c.t = 040040; c.a = port;
+        (void)run_nd100(&ctx, &c, 0200);
+        nd100_init(&c);
+        c.t = 2; c.a = 010;
+        (void)run_nd100(&ctx, &c, 0200);
+        nd100_init(&c);
+        c.t = 014; c.a = 0144; c.d = lo; c.x = port;
+        check(run_nd100(&ctx, &c, 0200) != MON_SUCCESS || ctx.halt_requested,
+              k == 0 ? "XFSND to the woken port of an RT program that is not running stops by name"
+                     : "XFSND to a woken RT port with no host wake-up hook stops by name");
+        nd100_init(&c);
+        c.t = 1;
+        (void)run_nd100(&ctx, &c, 0200);
+    }
     mon_xmsg_system_stop();
+    mon_rt_set_host(NULL);
+    mon_rt_forget();
+    ses->rt_program = old_rt;
+}
+
+/* 124B and 105B from an RT program on the ND-100, as nd-lang probe MONYK measured them on lane 2
+ * (run RTY3, docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md). A: the list address. */
+static void nd100_list(uint16_t list, const uint16_t *values, unsigned n)
+{
+    for (unsigned i = 0; i < n; i++) {
+        nd100_mem[list + i] = (uint16_t)(0400u + i);
+        nd100_mem[0400u + i] = values[i];
+    }
+}
+
+static void test_105B_124B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 124B ForceReserve and 105B StopRTProgram from an RT program (MONYK) ==\n");
+    MonSession *ses = mon_session();
+    MonRtProgram *const old_rt = ses->rt_program;
+    mon_rt_forget();
+    MonRtProgram *self = NULL, *regsa = NULL;
+    char why[128];
+    check(mon_rt_declare("REGSA", &regsa, why, sizeof why) == 0 && mon_rt_declare("MONYK", &self, why, sizeof why) == 0,
+          "MONYK, REGSA declared");
+    self->running = 1;
+    ses->rt_program = self;
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    memset(&mon_system()->reservations[0601], 0, sizeof mon_system()->reservations[0601]);
+
+    const uint16_t own[3] = {0601, 0, 0};
+    nd100_list(0300, own, 3);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0124) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0
+              && mon_device_holder(0601, 0) == ses,
+          "MONYK I: 124B (601B, 0, 0) gives A 0 at P+1, the part is the calling program's");
+    const uint16_t rel[2] = {0601, 0};
+    nd100_list(0300, rel, 2);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0123) == MON_SUCCESS && !ctx.halt_requested && !mon_is_device_reserved(0601, 0),
+          "MONYK J: its 123B releases it");
+
+    const uint16_t other[3] = {0601, 0, (uint16_t)regsa->address};
+    nd100_list(0300, other, 3);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0124) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0
+              && mon_device_rt_holder(0601, 0) == regsa && mon_device_holder(0601, 0) == NULL,
+          "MONYK K: 124B (601B, 0, REGSA) gives A 0 at P+1, the part is REGSA's");
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0124) != MON_SUCCESS && ctx.halt_requested,
+          "124B of a part reserved already stops by name (not measured)");
+    memset(&mon_system()->reservations[0601], 0, sizeof mon_system()->reservations[0601]);
+
+    const uint16_t bad[3] = {0601, 0, 012345};
+    nd100_list(0300, bad, 3);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0124) != MON_SUCCESS && ctx.halt_requested && !mon_is_device_reserved(0601, 0),
+          "124B for an address that is no RT description stops by name");
+    const uint16_t dev[3] = {0600, 0, 0};
+    nd100_list(0300, dev, 3);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0124) != MON_SUCCESS && ctx.halt_requested,
+          "124B of another device stops by name (not measured)");
+
+    const uint16_t stop_regsa[1] = {(uint16_t)regsa->address};
+    nd100_list(0300, stop_regsa, 1);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0105) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0300
+              && c.d == 0 && c.t == 0 && c.x == 0,
+          "MONYK M: 105B of a passive RT program, P+1, A D T X as loaded");
+    regsa->running = 1;
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0105) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended,
+          "105B of another running RT program stops by name (not measured)");
+    regsa->running = 0;
+    const uint16_t zero[1] = {0};
+    nd100_list(0300, zero, 1);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0105) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended,
+          "105B with RTProgram 0 stops by name (not measured)");
+    const uint16_t stop_self[1] = {(uint16_t)self->address};
+    nd100_list(0300, stop_self, 1);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0105) == MON_SUCCESS && ctx.halt_requested && ctx.program_ended,
+          "MONYK: 105B of its own address ends the program at once");
+
+    ses->rt_program = NULL;
+    nd100_list(0300, stop_regsa, 1);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0105) != MON_SUCCESS && ctx.halt_requested,
+          "105B from a program that is not an RT program stops by name");
+    nd100_list(0300, own, 3);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0124) != MON_SUCCESS && ctx.halt_requested && !mon_is_device_reserved(0601, 0),
+          "124B from a program that is not an RT program stops by name");
+    mon_rt_forget();
     ses->rt_program = old_rt;
 }
 
@@ -2572,6 +2717,7 @@ int main(void)
     test_200B();
     test_200B_tadadm();
     test_200B_tadadm_rt();
+    test_105B_124B();
     test_513B();
     test_no_form();
     test_host_call();

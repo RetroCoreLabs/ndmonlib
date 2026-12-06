@@ -49,6 +49,14 @@ int mon_rt_declare(const char* name, MonRtProgram** out, char* why, size_t why_m
     return no(why, why_max, "the RT description table is full");
 }
 
+MonRtProgram* mon_rt_by_address(unsigned address) {
+    MonRtTable* t = rt();
+    if (address == 0u) return NULL;
+    for (size_t i = 0; i < MON_RT_PROGRAMS_MAX; i++)
+        if (t->used[i] && t->programs[i].address == address) return &t->programs[i];
+    return NULL;
+}
+
 MonRtProgram* mon_rt_at(size_t index) {
     MonRtTable* t = rt();
     for (size_t i = 0; i < MON_RT_PROGRAMS_MAX; i++) {
@@ -138,9 +146,21 @@ void mon_rt_set_host(const MonRtHost* host) {
         memset(&rt()->host, 0, sizeof rt()->host);
 }
 
+int mon_rt_woken(unsigned address) {
+    MonRtProgram* p = mon_rt_by_address(address);
+    const MonRtHost* h = &rt()->host;
+    /* MONYJ measured a program running when its own message arrived; one not running, and a host
+     * that cannot start a program again, are not built */
+    if (!p || !p->running || !h->woken) return -1;
+    p->repeat = 1;
+    h->woken(h->context, p);
+    return 0;
+}
+
 void mon_rt_ended(MonRtProgram* p, const uint16_t regs[8]) {
     if (!p) return;
     memcpy(p->regs, regs, sizeof p->regs);
     p->running = 0;
+    p->repeat = 0;
     p->state = MON_RT_PASSIVE;
 }

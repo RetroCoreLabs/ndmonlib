@@ -109,6 +109,29 @@ examples:
 
       '
     mon_number: 124
+calling:
+  nd100:
+    measured:
+      - what: 'A the address of a list of three addresses (device 601B, IOFlag 0, RTProgram 0: TADADM''s list), from an RT program: A 0, back at P+1; a 123B of 601B input part after it A 0.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)'
+      - what: 'The same list with RTProgram = the RT description address of a passive RT program (REGSA): A 0, P+1; a 123B of 601B input part by the calling program after it A 177777B (the part was REGSA''s).'
+        evidence: 'nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)'
+      - what: 'With an RT program word that was not an RT description address the program stopped at the 124B with the console error Illegal RT-program address and ended (two earlier runs of MONYK with broken lists; the console text around it was not kept).'
+        evidence: 'nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)'
+      - what: 'TADADM calls it with A = 110631B, a list 110637B, 110640B, 110640B: device 601B, IOFlag 0, RTProgram 0.'
+        evidence: 'NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/036-S3TAD/036-S3TAD.asm (read, not run): the lists TADADM uses'
+    available: true
+    list_reg: A
+    params:
+      - {name: DeviceNo, loc: list, index: 0, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR'}}
+      - {name: IOFlag, loc: list, index: 1, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR'}}
+      - {name: RTProgram, loc: list, index: 2, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR'}}
+    result:
+      - {name: Status, reg: A, source: {doc: measured, note: 'MONYK I and K: A 0'}}
+    return:
+      form: none
+      status_reg: A
+      source: {doc: measured, note: 'MONYK I and K: A 0, back at P+1'}
 compatibility:
   manual_box:     # the manual's compatibility box, exact words
     machines: ND-100 and ND-500
@@ -130,3 +153,19 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: in_progress
+  ndmonlib_handler: ndmonlib/src/handlers/mon_124B_ForceReserve.c
+  last_updated: '2026-12-06'
+  verified:
+    - claim: 'From an RT program on the ND-100, device 601B input part, free: RTProgram 0 reserves it for the calling program (A 0; its own 123B then gives A 0); RTProgram = a passive RT program''s RT description address reserves it for that program (A 0; the caller''s 123B then gives A 177777B).'
+      evidence: 'nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)'
+  unverified:
+    - 'Not measured, so stopped by name (ndmonlib BUGS.md M78): a part already reserved, another device or the output part, RTProgram = the caller''s own address or a running program, an address that is no RT description (SINTRAN wrote Illegal RT-program address on the console and ended the program; the exact console text was not kept), a caller that is not an RT program, and every ND-500 call.'
+    - 'The A 0 and A 177777B of the 123B after it are not built in 123B (it still leaves A as loaded after a release; BUGS.md M78).'
+changes:
+  - date: '2026-12-06'
+    field: calling.nd100, emulation
+    old: ''
+    new: 'ND-100 calling form and emulation block from nd-lang probe MONYK (lane 2 run RTY3) and TADADM''s list in the 036-S3TAD carve'
+    why: 'nd-lang probe MONYK, lane 2 run RTY3; ndmonlib BUGS.md M78'

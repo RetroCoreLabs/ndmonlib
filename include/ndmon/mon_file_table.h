@@ -103,6 +103,10 @@ typedef struct {
     uint16_t owner_process;
     struct MonSession* input_session;   /* the session that holds it, NULL when not reserved */
     struct MonSession* output_session;
+    /* A part reserved by 124B (ForceReserve) for an RT program that is not the caller: that program,
+     * input_session/output_session NULL (nd-lang probe MONYK K, lane 2). NULL otherwise. */
+    const struct MonRtProgram* input_rt;
+    const struct MonRtProgram* output_rt;
 } ReservationEntry;
 
 /* The terminals of SINTRAN III have one datafield for a file that is open: here one record for
@@ -195,6 +199,11 @@ void mon_file_table_close_terminal(void);
 /* Reservation API (MON 122/123) */
 int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait);
 int mon_release_device(uint32_t device_no, uint8_t io_flag);
+/* 124B for another RT program: reserves a free part of a device for RT program p (no session of its
+ * own). 0 reserved; -1 the part is held, or the device is a terminal somebody uses; -52 bad io_flag. */
+int mon_reserve_device_for_rt(uint32_t device_no, uint8_t io_flag, const struct MonRtProgram* p);
+/* The RT program a part was reserved for by 124B (mon_reserve_device_for_rt); NULL when none. */
+const struct MonRtProgram* mon_device_rt_holder(uint32_t device_no, uint8_t io_flag);
 bool mon_is_device_reserved(uint32_t device_no, uint8_t io_flag);
 
 /* Whether a part (0 input, 1 output) of a device number is one SINTRAN III can reserve: 1 yes, 0 no (no such device or

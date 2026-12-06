@@ -7,8 +7,8 @@
   "not_started": 27,
   "state": {
    "validated": 24,
-   "in progress": 72,
-   "stub": 145,
+   "in progress": 74,
+   "stub": 143,
    "not started": 27
   },
   "with_variants": 3,
@@ -16,8 +16,8 @@
   "open_bugs": 33,
   "cpu": {
    "nd100": {
-    "calls_with_form": 69,
-    "calls_running": 68,
+    "calls_with_form": 71,
+    "calls_running": 70,
     "variant_rows": 46,
     "built": 37,
     "stops": 9,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 241,
-    "calls_running": 96,
+    "calls_running": 98,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 241,
-    "calls_running": 96,
+    "calls_running": 98,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -80,6 +80,11 @@
     "score": 17
    },
    {
+    "octal": "124B",
+    "name": "ForceReserve",
+    "score": 16
+   },
+   {
     "octal": "144B",
     "name": "DeviceFunction",
     "score": 15
@@ -88,11 +93,6 @@
     "octal": "323B",
     "name": "SegmentOverlay",
     "score": 15
-   },
-   {
-    "octal": "2B",
-    "name": "OutByte",
-    "score": 14
    }
   ]
  },
@@ -6804,17 +6804,30 @@
    "yaml": "metadata/calls/105B_StopRTProgram.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_105B_StopRTProgram"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_105B_StopRTProgram.c",
-   "stop_sites": 0,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "A the address of a list of one address, the RT description address of a passive RT program (REGSA, never started): back at P+1, A as loaded (the list address), D T X 0 as loaded.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)"
+      },
+      {
+       "what": "The same with the calling program's own RT description address: the program ended at once (no line after it), LIST-RT-DESCRIPTION then PASSIVE.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)"
+      },
+      {
+       "what": "TADADM calls it with A = 110634B, a list of one address (word 110410B, set at run time).",
+       "evidence": "NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/036-S3TAD/036-S3TAD.asm (read, not run): the lists TADADM uses"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -6825,7 +6838,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -6849,12 +6862,20 @@
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_105B_124B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-06",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 10
   },
   {
    "octal": "106B",
@@ -8116,17 +8137,34 @@
    "yaml": "metadata/calls/124B_ForceReserve.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_124B_ForceReserve"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_124B_ForceReserve.c",
-   "stop_sites": 0,
+   "stop_sites": 8,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "A the address of a list of three addresses (device 601B, IOFlag 0, RTProgram 0: TADADM's list), from an RT program: A 0, back at P+1; a 123B of 601B input part after it A 0.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)"
+      },
+      {
+       "what": "The same list with RTProgram = the RT description address of a passive RT program (REGSA): A 0, P+1; a 123B of 601B input part by the calling program after it A 177777B (the part was REGSA's).",
+       "evidence": "nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)"
+      },
+      {
+       "what": "With an RT program word that was not an RT description address the program stopped at the 124B with the console error Illegal RT-program address and ended (two earlier runs of MONYK with broken lists; the console text around it was not kept).",
+       "evidence": "nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)"
+      },
+      {
+       "what": "TADADM calls it with A = 110631B, a list 110637B, 110640B, 110640B: device 601B, IOFlag 0, RTProgram 0.",
+       "evidence": "NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/036-S3TAD/036-S3TAD.asm (read, not run): the lists TADADM uses"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -8137,7 +8175,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -8161,12 +8199,20 @@
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_105B_124B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-06",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 16
   },
   {
    "octal": "125B",
@@ -8965,7 +9011,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_140B_ReservationInfo.c",
-   "stop_sites": 3,
+   "stop_sites": 4,
    "forms": {
     "nd100": {
      "has_form": false,
@@ -9004,7 +9050,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "141B",

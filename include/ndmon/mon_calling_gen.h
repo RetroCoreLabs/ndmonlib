@@ -2355,6 +2355,40 @@ static inline MonResult mon_nd500_104B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 105B StopRTProgram (metadata/calls/105B_StopRTProgram.yaml) ------------------------------------------- */
+typedef struct MonArgs_105B {
+    uint32_t RTProgram;
+} MonArgs_105B;
+MonResult mon_work_105B_StopRTProgram(MonContext *ctx, MonArgs_105B *a);
+
+static inline int mon_fetch_nd100_105B(MonNd100 *c, MonArgs_105B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->RTProgram = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    return 0;
+}
+static inline void mon_return_nd100_105B(MonContext *ctx, MonNd100 *c, const MonArgs_105B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_105B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_105B a;
+    a.RTProgram = 0;
+    const int e = mon_fetch_nd100_105B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_105B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_105B_StopRTProgram(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_105B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 113B GetCurrentTime (metadata/calls/113B_GetCurrentTime.yaml) ------------------------------------------ */
 typedef struct MonArgs_113B {
     uint32_t TimeBuffer[7];
@@ -2660,6 +2694,49 @@ static inline MonResult mon_nd100_123B(MonContext *ctx, MonNd100 *c)
     const MonResult r = mon_work_123B_ReleaseResource(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_123B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 124B ForceReserve (metadata/calls/124B_ForceReserve.yaml) -------------------------------------------- */
+typedef struct MonArgs_124B {
+    uint32_t DeviceNo;
+    uint32_t IOFlag;
+    uint32_t RTProgram;
+    uint32_t Status;
+} MonArgs_124B;
+MonResult mon_work_124B_ForceReserve(MonContext *ctx, MonArgs_124B *a);
+
+static inline int mon_fetch_nd100_124B(MonNd100 *c, MonArgs_124B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->DeviceNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->RTProgram = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    return 0;
+}
+static inline void mon_return_nd100_124B(MonContext *ctx, MonNd100 *c, const MonArgs_124B *a, MonResult r)
+{
+    (void)ctx; (void)r;
+    c->skip = 0;                           /* no skip return for this call */
+    c->a = (uint16_t)a->Status;
+}
+static inline MonResult mon_nd100_124B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_124B a;
+    a.DeviceNo = 0;
+    a.IOFlag = 0;
+    a.RTProgram = 0;
+    a.Status = 0;
+    const int e = mon_fetch_nd100_124B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_124B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_124B_ForceReserve(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_124B(ctx, c, &a, r);
     return r;
 }
 

@@ -6,26 +6,38 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M78 - MON 105B, 124B, 152B of TADADM: measured, not built (open, 2026-12-06)
+## M78 - MON 105B, 124B, 152B of TADADM: 105B and 124B built in the measured forms, 152B not (open, 2026-12-06)
 
-TADADM (an RT program) calls 105B, 124B and 152B; their handlers are still the generated stubs
-(no ND-100 calling form, so an ND-100 call stops in mon_nd100_no_form). nd-lang probe MONYK, run as
-an RT program on lane 2 (docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md there), with
-TADADM's lists read from the NDInsight carve 036-S3TAD (124B A 110631B = device 601B, IOFlag 0,
-RT program 0; 105B A 110634B = one address; 152B A 116050B = one address):
+TADADM (an RT program) calls 105B, 124B and 152B. nd-lang probe MONYK, run as an RT program on lane 2
+(docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md there), with TADADM's lists read from the
+NDInsight carve 036-S3TAD (124B A 110631B = device 601B, IOFlag 0, RT program 0; 105B A 110634B =
+one address; 152B A 116050B = one address).
+
+Built 2026-12-06 (ND-100 calling forms in the YAML, both copies; test_calling test_105B_124B):
+
+- 124B from an RT program, device 601B input part, free: RT program 0 reserves it for the caller,
+  A 0, P+1; RT program = a passive RT program's description address reserves it for that program
+  (ReservationEntry.input_rt, mon_reserve_device_for_rt), A 0, P+1.
+- 105B from an RT program: of a passive program P+1, A as loaded; of its own address the program
+  ends at once (mon_end_program, as 0B).
+
+Not measured, so stopped by name:
 
 - 152B: P+1, A and D set, T 0, the same for 0 and the own RT description address; a second list
   address is not written. How A D code the name is not known (MONYK 006474B 163113B, REGSA
-  011024B 072301B), so 152B cannot be built yet.
-- 124B (601B, 0, 0) A 0, the 123B after it A 0; 124B for a passive program A 0, the caller's 123B
-  after it 177777B.
-- 105B of a passive program: P+1, A as loaded; of itself: the program ends.
-- A 124B whose RT program word is not an RT description address: console error
-  `Illegal RT-program address`, the program ends.
-
-To build: the three ND-100 calling forms and handlers with tests that fail first, the YAML in both
-copies. Not measured: 152B's name coding, what 124B with RT program 0 reserves for, 105B of a
-running program other than itself, the values TADADM's lists hold at run time.
+  011024B 072301B), so 152B is not built (no ND-100 calling form: mon_nd100_no_form).
+- 124B: a part already reserved, another device or the output part, RT program = the caller's own
+  address or a running program, a caller that is not an RT program, any ND-500 call; and an RT
+  program word that is no RT description address (lane 2: console error `Illegal RT-program
+  address`, the program ended; the console text around it was not kept).
+- 105B: RT program 0, a running program other than the caller, an address that is no RT
+  description, a caller that is not an RT program, any ND-500 call.
+- 140B of a part 124B reserved for another RT program (it would name that program; not measured).
+- 123B after 124B: MONYK gave A 0 for the caller's own release and A 177777B for a part REGSA held.
+  123B's ND-100 form leaves A as loaded (DEV1B did not see A) and stops by name on a part another
+  holds, so these two answers are not built; what A holds after a release of a part nobody holds
+  is not measured.
+- The values TADADM's lists hold at run time (105B's word 110410B).
 
 ## M77 - XMSG functions of TADADM and CONNECT-TO: cases not measured (open, 2026-12-06)
 
@@ -48,13 +60,17 @@ docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md there) and built (test_calli
 test_200B_tadadm_rt): XFPRV from an RT program (T 1, A D X as loaded), XFPST+XFWAK (as XFPST, no
 wake-up bit), XFRRH+XFWAK (as XFRRH, the wake-up bit set on an empty port).
 
-Measured and NOT built, so it stays open: a message sent to a port whose wake-up bit an RT program
-set (XFRRH+XFWAK, MONYJ; XFRCV+XFWAK sets the same bit) makes SINTRAN start that RT program again:
-the program, running when its own message arrived, was started again after each MON 0 until
-ABORT, and LIST-RT-DESCRIPTION showed it ACTIVE with REPEAT. ndmonlib sets the bit
-(mon_xmsg_port_wake) but nothing starts the program; that needs the host's RT scheduler. Not
-measured: the same for a background program (CONNECT-TO is one), and for an RT program that is
-not running when the message arrives.
+Measured and built 2026-12-06: a message sent to a port whose wake-up bit an RT program set
+(XFRRH+XFWAK, MONYJ; XFRCV+XFWAK sets the same bit) makes SINTRAN start that RT program again: the
+program, running when its own message arrived, was started again after each MON 0 until ABORT, its
+memory as the run left it (the letters went on), and LIST-RT-DESCRIPTION showed it ACTIVE with
+REPEAT. ndmonlib: XFSND to such a port sets MonRtProgram.repeat and calls MonRtHost.woken
+(mon_rt_woken; test_calling test_200B_tadadm_rt); the host starts the program again after its end
+(sintranx subsys/nd100). Not measured, so stopped by name (the sending call): the same for an RT
+program that is not running when the message arrives, a host with no wake-up hook, and a message
+that reaches such a port as a returned secure message or through XROUT. Not measured and NOT
+stopped: the same for a background program (CONNECT-TO is one) - the bit is set and nothing
+happens; whether the wake-up bit stays set after the wake-up (here it stays).
 
 Not measured and NOT stopped (no MON call to stop at): what the end of a task does with its
 allocated messages. Built: those on its AAML are freed, one another task holds becomes a normal

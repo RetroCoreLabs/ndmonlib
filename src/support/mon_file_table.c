@@ -443,6 +443,7 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
         }
         entry->reserved_input = true;
         entry->input_session = mon_session();
+        entry->input_rt = NULL;
     } else {
         /* a program of the session that has it may reserve it again (MONLO) */
         if (entry->reserved_output && entry->output_session != mon_session()) {
@@ -454,11 +455,38 @@ int mon_reserve_device(uint32_t device_no, uint8_t io_flag, bool wait) {
         }
         entry->reserved_output = true;
         entry->output_session = mon_session();
+        entry->output_rt = NULL;
     }
 
     mon_log(MON_LOG_DEBUG, "MON RESRV: Reserved device %u (%s)",
               device_no, io_flag == IO_FLAG_INPUT ? "input" : "output");
     return 0;
+}
+
+int mon_reserve_device_for_rt(uint32_t device_no, uint8_t io_flag, const struct MonRtProgram* p) {
+    if (device_no >= MAX_DEVICES || p == NULL) return -1;
+    if (io_flag > 1) return -52;
+    if (terminal_user(device_no == 2u ? 1u : device_no)) return -1;
+    ReservationEntry* entry = &mon_system()->reservations[device_no];
+    if (io_flag == IO_FLAG_INPUT) {
+        if (entry->reserved_input) return -1;
+        entry->reserved_input = true;
+        entry->input_session = NULL;
+        entry->input_rt = p;
+    } else {
+        if (entry->reserved_output) return -1;
+        entry->reserved_output = true;
+        entry->output_session = NULL;
+        entry->output_rt = p;
+    }
+    return 0;
+}
+
+const struct MonRtProgram* mon_device_rt_holder(uint32_t device_no, uint8_t io_flag) {
+    if (device_no >= MAX_DEVICES || io_flag > 1) return NULL;
+    const ReservationEntry* entry = &mon_system()->reservations[device_no];
+    if (io_flag == IO_FLAG_INPUT) return entry->reserved_input ? entry->input_rt : NULL;
+    return entry->reserved_output ? entry->output_rt : NULL;
 }
 
 int mon_release_device(uint32_t device_no, uint8_t io_flag) {

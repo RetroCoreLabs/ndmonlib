@@ -65,6 +65,22 @@ examples:
 
       '
     mon_number: 105
+calling:
+  nd100:
+    measured:
+      - what: 'A the address of a list of one address, the RT description address of a passive RT program (REGSA, never started): back at P+1, A as loaded (the list address), D T X 0 as loaded.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)'
+      - what: 'The same with the calling program''s own RT description address: the program ended at once (no line after it), LIST-RT-DESCRIPTION then PASSIVE.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)'
+      - what: 'TADADM calls it with A = 110634B, a list of one address (word 110410B, set at run time).'
+        evidence: 'NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/036-S3TAD/036-S3TAD.asm (read, not run): the lists TADADM uses'
+    available: true
+    list_reg: A
+    params:
+      - {name: RTProgram, loc: list, index: 0, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR'}}
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'MONYK M: back at P+1, A as loaded'}
 compatibility:
   manual_box:     # the manual's compatibility box, exact words
     machines: ND-100 and ND-500
@@ -86,3 +102,18 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: in_progress
+  ndmonlib_handler: ndmonlib/src/handlers/mon_105B_StopRTProgram.c
+  last_updated: '2026-12-06'
+  verified:
+    - claim: 'From an RT program on the ND-100: 105B of a passive RT program comes back at P+1 with A as loaded; 105B of the calling program itself ends it at once (PASSIVE after).'
+      evidence: 'nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)'
+  unverified:
+    - 'Not measured, so stopped by name (ndmonlib BUGS.md M78): RTProgram 0, a running RT program other than the caller, an address that is no RT description, a caller that is not an RT program, and every ND-500 call.'
+changes:
+  - date: '2026-12-06'
+    field: calling.nd100, emulation
+    old: ''
+    new: 'ND-100 calling form and emulation block from nd-lang probe MONYK (lane 2 run RTY3) and TADADM''s list in the 036-S3TAD carve'
+    why: 'nd-lang probe MONYK, lane 2 run RTY3; ndmonlib BUGS.md M78'

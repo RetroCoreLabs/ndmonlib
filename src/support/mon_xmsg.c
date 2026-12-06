@@ -653,6 +653,13 @@ int mon_xmsg_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_
     return 1;
 }
 
+/* A port whose wake-up bit an RT program set (its task is its RT description address). */
+static int rt_woken_port(const XmsgPort *p)
+{
+    return p->wake && p->owner >= MON_RT_TABLE_BASE
+        && p->owner < MON_RT_TABLE_BASE + MON_RT_PROGRAMS_MAX * MON_RT_DESCRIPTION_WORDS;
+}
+
 int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic, uint16_t from_port)
 {
     if (!k) return MON_XE_NRU;
@@ -682,8 +689,9 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
          * never given, is not measured. */
         const uint32_t pn = (magic & 0xFFFFu) >> 7;
         if (pn == 0u || pn > MON_XMSG_PORTS || k->ports[pn - 1u].open) return MON_XMSG_NOT_BUILT;
-        const uint16_t m = t->current;
         XmsgPort *back = &k->ports[from];
+        if (rt_woken_port(back)) return MON_XMSG_NOT_BUILT;   /* a wake-up by a returned message: not measured */
+        const uint16_t m = t->current;
         x->owner = 0u;
         x->routed_to = NO_INDEX;
         x->sender_magic = magic;
@@ -698,6 +706,11 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
         return 2;
     }
     if (to == NO_INDEX) return MON_XE_IMA;
+    /* A message to a port whose wake-up bit a running RT program set: SINTRAN starts that program
+     * again after its end (nd-lang probe MONYJ on lane 2, the program's own message XFSND 14B;
+     * mon_rt_woken). Not running, or no host to do it: not built. */
+    if (rt_woken_port(&k->ports[to]) && mon_rt_woken((unsigned)k->ports[to].owner) != 0)
+        return MON_XMSG_NOT_BUILT;
 
     const uint16_t m = t->current;
     x->owner = 0u;
@@ -842,6 +855,7 @@ int mon_xmsg_route_answer(MonXmsg *k)
     /* The port it came from, still open with the same random part: else the letter would be a
      * secure return of its own, not measured. */
     if (!p->open || magic_of(k, x->from_index) != x->sender_magic) return MON_XMSG_NOT_BUILT;
+    if (rt_woken_port(p)) return MON_XMSG_NOT_BUILT;   /* a wake-up by a routed answer: not measured */
     const uint16_t m = t->current;
     x->owner = 0u;
     x->type = MON_XM_ROU;   /* lane 2: XFRCV gave T 2 (XMROU) for the returned letter (MONXE) */
@@ -880,6 +894,7 @@ int mon_xmsg_route_deliver(MonXmsg *k, uint16_t port_index, uint16_t random)
     if (!x) return MON_XE_NDM;
     XmsgPort *p = &k->ports[port_index];
     if (!p->open || p->random != random) return 0;
+    if (rt_woken_port(p)) return MON_XMSG_NOT_BUILT;   /* a wake-up by a routed letter: not measured */
     const uint16_t m = t->current;
     x->owner = 0u;
     x->type = MON_XM_ROU;   /* MONXT T: XFRCV on the holder's port gave T 2 */

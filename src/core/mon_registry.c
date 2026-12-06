@@ -328,7 +328,7 @@ void mon_register_all_handlers(void) {
         "Stops an RT program. It is removed from the time or execution queue. All reserved devices and files ",  /* Description */
         "[I] RTProgram (INTEGER): Address of RT description. 0 means calling program.",  /* Parameter details */
         mon_105B_StopRTProgram,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(
@@ -515,7 +515,7 @@ void mon_register_all_handlers(void) {
         "Reserves a device for an RT program other than that which is calling. Use ForceRelease if the device",  /* Description */
         "[I] DeviceNo (INTEGER2): Logical device number. See appendix B.\\n[I] IOFlag (INTEGER2): Input/output flag. 0=input part, 1=output part.\\n[I] RTProgram (INTEGER2): RT description address of the RT program to reserve the device. Use 0 for your own program.",  /* Parameter details */
         mon_124B_ForceReserve,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(

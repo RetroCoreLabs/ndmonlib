@@ -85,6 +85,9 @@ typedef struct MonRtProgram {
     uint16_t regs[8];          /* P X T A D L S B as LIST-RT-DESCRIPTION shows them: the register
                                 * block RT starts the program with and its end leaves (run RTL6) */
     int running;               /* 1 from RT until the host says it ended (mon_rt_ended) */
+    int repeat;                /* REPEAT on LIST-RT-DESCRIPTION: a message reached a port whose
+                                * wake-up bit it set while it ran; SINTRAN starts it again after its
+                                * end (nd-lang probe MONYJ, xmsg-rt-xfprv-xfwak-2026-12-06.md) */
 } MonRtProgram;
 
 /* The host that runs RT programs. ndmonlib keeps the descriptions and the loader's segments;
@@ -95,6 +98,13 @@ typedef struct MonRtHost {
     int (*start)(void* context, MonRtProgram* p, char* why, size_t why_max);
     /* Ends p (ABORT); it need not have ended on return: the host calls mon_rt_ended when it has. */
     void (*abort)(void* context, MonRtProgram* p);
+    /* A message reached a port whose wake-up bit running program p set (XFRRH or XFRCV with XFWAK
+     * on an empty port): p->repeat is set; the host starts p again at START ADDRESS after its own
+     * end, with its memory as that run left it and the other registers as they were (MONYJ: started
+     * again after each MON 0 until ABORT, its letters went on, ACTIVE with REPEAT), and clears
+     * p->repeat when it does. On the thread that owns the SINTRAN records. NULL: such a message
+     * stops the sender's call by name. */
+    void (*woken)(void* context, MonRtProgram* p);
     void* context;
 } MonRtHost;
 
@@ -127,6 +137,10 @@ int mon_rt_declare(const char* name, MonRtProgram** out, char* why, size_t why_m
 /* The RT program called `name` (exact match); NULL when there is none. */
 MonRtProgram* mon_rt_find(const char* name);
 
+/* The RT program whose RT description address is `address` (MonRtProgram.address); NULL when
+ * none. 0 is not looked up (the calls take 0 as "the calling program"). */
+MonRtProgram* mon_rt_by_address(unsigned address);
+
 /* The program at `index` counting only used places, in place order; NULL past the end. */
 MonRtProgram* mon_rt_at(size_t index);
 
@@ -156,6 +170,12 @@ void mon_rt_forget(void);
 
 /* Sets the host that runs RT programs; NULL: none (RT of a loaded program then stops by name). */
 void mon_rt_set_host(const MonRtHost* host);
+
+/* An XMSG message is about to be queued on a port whose wake-up bit task `address` (an RT
+ * description address, MON_RT_TABLE_BASE and up) set. 0: the program runs, p->repeat is set and
+ * the host told (MonRtHost.woken); -1: not built - no RT program there, it is not running (not
+ * measured), or the host takes no wake-up. On the thread that owns the SINTRAN records. */
+int mon_rt_woken(unsigned address);
 
 /* The host says p has ended (its own end, a fault, ABORT): regs (P X T A D L S B) as it left them
  * become its register block, the next RT starts from them with P = start address (run RTL6), and
