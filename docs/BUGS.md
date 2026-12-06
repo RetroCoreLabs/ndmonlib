@@ -6,6 +6,27 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M78 - MON 105B, 124B, 152B of TADADM: measured, not built (open, 2026-12-06)
+
+TADADM (an RT program) calls 105B, 124B and 152B; their handlers are still the generated stubs
+(no ND-100 calling form, so an ND-100 call stops in mon_nd100_no_form). nd-lang probe MONYK, run as
+an RT program on lane 2 (docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md there), with
+TADADM's lists read from the NDInsight carve 036-S3TAD (124B A 110631B = device 601B, IOFlag 0,
+RT program 0; 105B A 110634B = one address; 152B A 116050B = one address):
+
+- 152B: P+1, A and D set, T 0, the same for 0 and the own RT description address; a second list
+  address is not written. How A D code the name is not known (MONYK 006474B 163113B, REGSA
+  011024B 072301B), so 152B cannot be built yet.
+- 124B (601B, 0, 0) A 0, the 123B after it A 0; 124B for a passive program A 0, the caller's 123B
+  after it 177777B.
+- 105B of a passive program: P+1, A as loaded; of itself: the program ends.
+- A 124B whose RT program word is not an RT description address: console error
+  `Illegal RT-program address`, the program ends.
+
+To build: the three ND-100 calling forms and handlers with tests that fail first, the YAML in both
+copies. Not measured: 152B's name coding, what 124B with RT program 0 reserves for, 105B of a
+running program other than itself, the values TADADM's lists hold at run time.
+
 ## M77 - XMSG functions of TADADM and CONNECT-TO: cases not measured (open, 2026-12-06)
 
 nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md there; a
