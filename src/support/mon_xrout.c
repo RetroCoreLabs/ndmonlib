@@ -40,12 +40,14 @@
  * port was closed while its program still held a letter delivered to it (BUGS.md M70).
  */
 #include "mon_xmsg.h"
+#include "mon_session.h"
 #include <stdio.h>
 #include <string.h>
 
 /* Services and statuses, ND's XMSG-VALUES-L.SYMB (NDInsight SINTRAN/XMSG/), octal there. */
 #define XS_LET 0101u   /* XSLET: send a letter to a named port */
 #define XS_NAM 0102u   /* XSNAM: give name to this port */
+#define XS_GNI 0105u   /* XSGNI: get name (param: MC/PORTNO); XMSG-VALUES-L.SYMB XSGNI=69 */
 #define XS_CRS 0120u   /* XSCRS: create service (name, init no of SP's); XMSG-PL-VALUES-L.INCL line 188, 80 */
 #define XS_NSP 0121u   /* XSNSP: new service point(s); XMSG-PL-VALUES-L.INCL line 189, 81 */
 #define XR_SOK 0u      /* XRSOK: OK */
@@ -155,6 +157,93 @@ static int answer(MonXmsg *k, const uint8_t *b, uint8_t status, int cut)
     const int st = cut ? mon_xmsg_write(k, MON_XMSG_XROUT_TASK, MON_XF_OPT_RES, head, 4u, 0, &written)
                        : mon_xmsg_write(k, MON_XMSG_XROUT_TASK, 0u, head, 2u, 0, &written);
     if (st != 1) return st;
+    return mon_xmsg_route_answer(k);
+}
+
+/* XSGNI (105B): the name of the port with the least system/port number at or above parameter 1
+ * (Communication Guide ND-60.134.2 4.4.2.7). The answer, as D100's XROUT gave it to LIST-NAMES
+ * (NDInsight SINTRAN/XMSG/DOC/XMSG-PROTOCOL.md 9.1.2, captures/LIST-NAMES-2026-11-10, every frame
+ * decoded): serial, 00, the length, 01 04 <magic32>, FE <n> <name> [00 when n is odd]
+ * [03 02 <free seats> for a connection port]; past the last row serial 00 00 04 01 02 00 00. A
+ * system name is the row with port word 1; lane 2, LANE2 defined as 100, answered 100/0 with
+ * 00 00 00 0E 01 04 00 64 00 01 FE 05 "LANE2" (sintranx src/docs/analysis-tadadm-connect-to.md).
+ * The rows here: the local system name (MonSystem.xmsg_system_name) and XROUT's named ports; no
+ * remote system names are kept. Not measured, so stopped by name: a walk that reaches the place of
+ * the local system row when no name is given, a 16-bit parameter that is not 0, and an answer that
+ * does not fit the letter's buffer. */
+static int serve_gni(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
+{
+    static char text[160];
+    uint32_t q = 0;
+    if (n >= 8u && b[4] == 1u && b[5] == 2u && b[6] == 0u && b[7] == 0u) {
+        q = 0u;
+    } else if (n >= 10u && b[4] == 1u && b[5] == 4u) {
+        q = ((uint32_t)b[6] << 24) | ((uint32_t)b[7] << 16) | ((uint32_t)b[8] << 8) | b[9];
+    } else {
+        *why = "XROUT: XSGNI whose parameter 1 is not a 16-bit 0 or a 32-bit number: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    const MonSystem *sys = mon_system();
+    const uint32_t sys_row = ((uint32_t)sys->xmsg_system_number << 16) | 1u;
+    const char *best_name = NULL;
+    uint32_t best = 0, best_len = 0;
+    int best_conn = 0;
+    uint16_t best_seats = 0;
+    if (sys->xmsg_system_name[0] != '\0') {
+        if (sys_row >= q) {
+            best = sys_row;
+            best_name = sys->xmsg_system_name;
+            best_len = (uint32_t)strlen(sys->xmsg_system_name);
+        }
+    } else if (q <= sys_row) {
+        *why = "XROUT: XSGNI over the local system row, and the host gave no XMSG system name "
+               "(mon_xmsg_system_set_name): what XROUT answers then is not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    MonXroutName *names = mon_xmsg_xrout_names(k);
+    for (uint32_t i = 0; i < MON_XROUT_NAMES; i++) {
+        const MonXroutName *e = &names[i];
+        if (!e->used) continue;
+        const uint32_t m = ((uint32_t)sys->xmsg_system_number << 16)
+                         | ((((uint32_t)e->port_index + 1u) << 7 | e->random) & 0xFFFFu);
+        if (m < q || (best_name != NULL && m >= best)) continue;
+        best = m;
+        best_name = (const char *)e->name;
+        best_len = e->len;
+        best_conn = e->connection;
+        best_seats = e->seats;
+    }
+    uint8_t out[4u + 6u + 2u + MON_XROUT_NAME_MAX + 1u + 4u];
+    uint32_t len;
+    out[0] = b[0];
+    out[1] = (uint8_t)XR_SOK;
+    if (best_name == NULL) {
+        out[4] = 1u; out[5] = 2u; out[6] = 0u; out[7] = 0u;
+        len = 8u;
+    } else {
+        out[4] = 1u; out[5] = 4u;
+        out[6] = (uint8_t)(best >> 24); out[7] = (uint8_t)(best >> 16);
+        out[8] = (uint8_t)(best >> 8);  out[9] = (uint8_t)best;
+        out[10] = 0376u; out[11] = (uint8_t)best_len;
+        memcpy(&out[12], best_name, best_len);
+        len = 12u + best_len;
+        if (best_len & 1u) out[len++] = 0u;
+        if (best_conn) {
+            out[len++] = 3u; out[len++] = 2u;
+            out[len++] = (uint8_t)(best_seats >> 8); out[len++] = (uint8_t)best_seats;
+        }
+    }
+    out[2] = (uint8_t)((len - 4u) >> 8);
+    out[3] = (uint8_t)(len - 4u);
+    uint32_t written = 0;
+    int st = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, MON_XF_OPT_RES, out, len, 0, &written);
+    if (st != 1) return st;
+    if (written != len) {
+        snprintf(text, sizeof text, "XROUT: an XSGNI answer of %u bytes in a buffer that holds %u: not measured",
+                 (unsigned)len, (unsigned)written);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
     return mon_xmsg_route_answer(k);
 }
 
@@ -268,6 +357,7 @@ static int serve_one(MonXmsg *k, const char **why)
         return MON_XMSG_NOT_BUILT;
     }
     if (b[1] == XS_NSP) return serve_nsp(k, b, n, why);
+    if (b[1] == XS_GNI) return serve_gni(k, b, n, why);
     if (b[1] != XS_LET && b[1] != XS_NAM && b[1] != XS_CRS) {
         snprintf(text, sizeof text, "XROUT: service %03oB is not built", (unsigned)b[1]);
         *why = text;

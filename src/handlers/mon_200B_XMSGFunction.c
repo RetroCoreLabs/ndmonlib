@@ -326,9 +326,13 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
     /* XFSND with XFROU alone and A 0 (T 002014B), CHAT:PROG's form: nd-lang probe MONXS on lane 2
      * (docs/measurements/xmsg-letter-xfrou-2026-12-05.md there): T 1, A 1, D X as loaded, no current
      * message after it; the letter is not secure, so one to a name nobody holds does not come back. */
+    /* XFSND with XFROU + XFSEC and A 0 (T 003014B), the form TADADM and CONNECT-TO send their XROUT
+     * letters with: nd-lang probe MONYG T on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md
+     * there), an XSNAM letter: T 1, A 1, D X as loaded; XROUT's answer was then queued (U). */
     /* V:200B.nd100_xfsnd_xfrou */
     if (fn == 12u
-        && (options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU | MON_XF_OPT_HIP) || options == MON_XF_OPT_ROU)
+        && (options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU | MON_XF_OPT_HIP) || options == MON_XF_OPT_ROU
+            || options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU))
         && a->InA == 0u) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
@@ -500,8 +504,13 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * that has been closed: T 1, A 0, D X as loaded, and the message comes back to the sending
      * port as XMTRE (XFRCV T 4, A the destination's hashed magic, X 177755B XEIMA; XFMST T 4,
      * A D the destination's magic, X the length) (Q, R, S). */
+    /* XFSND with XFSEC + XFHIP + XFWTF (T 121014B), TADADM's form at a disconnect: nd-lang probe
+     * MONYG L on lane 2, to an open port of the program: T 1, A 1, D X as loaded, at once (no wait);
+     * received there as XMTHI, type 3 (M, N). The kernel is given XFSEC + XFHIP; XFWTF on a send
+     * that was delivered has nothing to wait for. To a closed port it is not measured. */
     /* V:200B.nd100_xfsnd */
-    if (fn == 12u && (options == 0u || options == MON_XF_OPT_SEC)) {
+    if (fn == 12u && (options == 0u || options == MON_XF_OPT_SEC
+                      || options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP | MON_XF_OPT_WTF))) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
@@ -512,7 +521,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
                      (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu), (unsigned)mon_system()->xmsg_system_number);
             return stop(ctx, text);
         }
-        const int st = mon_xmsg_send(k, task, options, magic, (uint16_t)a->InX);
+        const int st = mon_xmsg_send(k, task, options & ~(uint32_t)MON_XF_OPT_WTF, magic, (uint16_t)a->InX);
         if (st == 2) {
             a->RegT = 1u;
             a->RegA = 0u;   /* MONYA Q */
@@ -564,6 +573,134 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             return stop(ctx, text);
         }
         a->RegT = (uint16_t)st;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFPRV (Communication Guide ND-60.134.2 4.5.1: A the XMSG password, 0 to stop being
+     * privileged). nd-lang probe MONYG C, D, E on lane 2, a background program of user SYSTEM:
+     * A -1 (TADADM's form), the password 010214B and 0 each gave T 1, A D X as loaded. What
+     * privilege then allows is not used by any function built here, so nothing is kept. Another
+     * user, or an RT program (TADADM is one), is not measured and stops by name (BUGS.md M77). */
+    /* V:200B.nd100_xfprv */
+    if (fn == 30u && options == 0u) {
+        const MonSession *s = mon_session();
+        if (s->rt_program != NULL)
+            return stop(ctx, "XFPRV from an RT program: the answer is not measured (lane 2 measured a SYSTEM background program)");
+        if (strcmp(s->user, "SYSTEM") != 0) {
+            snprintf(text, sizeof text, "XFPRV from user %s: the answer is not measured (lane 2 measured SYSTEM)", s->user);
+            return stop(ctx, text);
+        }
+        a->RegT = 1u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFWHD (Communication Guide ND-60.134.2 4.3.2.5: A D X the first six bytes of the current
+     * message). nd-lang probe MONYG I, Y on lane 2: T 1, A D X as loaded; the message's length
+     * then 6 (J) and XFRHD gives the bytes (K). No current message is not measured. */
+    /* V:200B.nd100_xfwhd */
+    if (fn == 5u && options == 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u)
+            return stop(ctx, "XFWHD: the session has no background program, so no XMSG task (not measured)");
+        const uint8_t b[6] = {(uint8_t)(a->InA >> 8), (uint8_t)a->InA, (uint8_t)(a->InD >> 8),
+                              (uint8_t)a->InD, (uint8_t)(a->InX >> 8), (uint8_t)a->InX};
+        const int st = mon_xmsg_write_header(k, task, b);
+        if (st != 1) {
+            snprintf(text, sizeof text, "XFWHD gave XMSG error %d (no current message, or a buffer under 6 bytes): not measured", st);
+            return stop(ctx, text);
+        }
+        a->RegT = 1u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFPST (Communication Guide ND-60.134.2 4.3.1.3): the first message on the port, left there.
+     * nd-lang probe MONYG on lane 2: an empty port T 0, A D as loaded, X 0 (F); one message, sent
+     * XFSEC + XFHIP: T 3 (XMTHI), A the sender's hashed magic number as XFRCV gives it, D its id,
+     * X 1, the queue length (M). XFPST with XFWTF or XFWAK (CONNECT-TO's form) is not measured. */
+    /* V:200B.nd100_xfpst */
+    if (fn == 14u && options == 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u)
+            return stop(ctx, "XFPST: the session has no background program, so no XMSG task (not measured)");
+        MonXmsgReceived r;
+        uint32_t qlen = 0;
+        const int st = mon_xmsg_port_status(k, task, (uint16_t)a->InA, &r, &qlen);
+        if (st < 0 || st == MON_XM_TRE) {
+            snprintf(text, sizeof text, "XFPST on port %u gave %d (an XMSG error or a returned message): not measured",
+                     (unsigned)a->InA, st);
+            return stop(ctx, text);
+        }
+        a->RegT = (uint16_t)st;
+        a->RegX = (uint16_t)qlen;
+        if (st > 0) {
+            a->RegA = mon_xmsg_hashed_magic(r.sender_magic);
+            a->RegD = (uint16_t)(XMSG_LANE2_FIRST_MESAD + XMSG_MESAD_STEP * (r.msg - 1u));
+        }
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFRRH (Communication Guide ND-60.134.2 4.3.2.11): XFRCV that gives bytes 0 and 1 of the
+     * message in X instead of its length. nd-lang probe MONYG on lane 2: an empty port T 0, A D X
+     * as loaded (G); a message T its type, A the sender's hashed magic number, D its id, X bytes 0
+     * and 1 (N: T 3 for one sent XFHIP; [: T 1 with XFWTF, T 100040B); it is then current and read
+     * from 0 (O). XFWTF on an empty port waits as XFRCV with XFWTF does ("The message types and
+     * wait options are as for the receive function", 4.3.1.3). XFWAK, and a returned message
+     * (XMTRE), are not measured. */
+    /* V:200B.nd100_xfrrh */
+    if (fn == 32u && (options == 0u || options == MON_XF_OPT_WTF)) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u)
+            return stop(ctx, "XFRRH: the session has no background program, so no XMSG task (not measured)");
+        MonXmsgReceived r;
+        const int st = mon_xmsg_receive(k, task, options, (uint16_t)a->InA, &r);
+        if (st == MON_XMSG_WAIT) {
+            if (!ctx->waits_made)
+                return stop(ctx, "XFRRH with XFWTF: nothing is queued, and no run library makes the program's wait");
+            MonSession *s = mon_session();
+            s->xmsg_wait.stop = ctx->run_stop;
+            s->xmsg_wait.events = &mon_system()->xmsg_events;
+            const MonCallWait w = {mon_xmsg_wait, (void *)&s->xmsg_wait, mon_xmsg_events(k),
+                                   "200B XFRRH XFWTF", -1};
+            mon_request_wait(ctx, &w);
+            return MON_SUCCESS;
+        }
+        if (st == 0) {
+            a->RegT = 0u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if (st < 0 || st == MON_XM_TRE || r.length < 2u) {
+            snprintf(text, sizeof text, "XFRRH on port %u gave %d, length %u (an XMSG error, a returned message "
+                     "or one under 2 bytes): not measured", (unsigned)a->InA, st, (unsigned)r.length);
+            return stop(ctx, text);
+        }
+        a->RegT = (uint16_t)st;
+        a->RegA = mon_xmsg_hashed_magic(r.sender_magic);
+        a->RegD = (uint16_t)(XMSG_LANE2_FIRST_MESAD + XMSG_MESAD_STEP * (r.msg - 1u));
+        a->RegX = r.data0;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFALM (COSMOS Programmer Guide ND-60.164.3 3.2.4: A the size in bytes, X how many). nd-lang
+     * probe MONYG Q on lane 2: 2 of 10B, T 1, A D X as loaded; the two were then not free (R: an
+     * XFGET 20B got the next element) and an XFGET 10B took the second first (X). XFEXC, and the
+     * cases whose error is not given (another size, too little space), stop by name. */
+    /* V:200B.nd100_xfalm */
+    if (fn == 38u && options == 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u)
+            return stop(ctx, "XFALM: the session has no background program, so no XMSG task (not measured)");
+        const int st = mon_xmsg_allocate(k, task, a->InA, a->InX);
+        if (st != 1) {
+            snprintf(text, sizeof text, "XFALM of %u messages of %u bytes gave %d: not measured",
+                     (unsigned)a->InX, (unsigned)a->InA, st);
+            return stop(ctx, text);
+        }
+        a->RegT = 1u;
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

@@ -8,6 +8,7 @@
 #include "mon_session.h"
 #include "mon_rt.h"   /* MonRtProgram.address: an RT program's task */
 #include "mon_clock.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -24,6 +25,9 @@ typedef struct XmsgMessage {
     int      secure;        /* a letter sent with XFSEC: returned to the sender if not delivered */
     uint16_t routed_to;     /* the port index XROUT delivered it to by name, NO_INDEX otherwise */
     int      return_status; /* an XMTRE message: the XE error XFRCV gives in X (MONYA R: XEIMA) */
+    MonXmsgTask allocated_to; /* XFALM: the task it is allocated to, 0 for a normal message */
+    int      in_aaml;       /* on that task's Available Allocated Message List: in_use, no owner */
+    uint32_t aaml_order;    /* when it was put there: XFGET takes the last one put first */
     uint32_t size;          /* the size asked for at XFGET */
     uint32_t length;
     uint32_t disp;          /* current displacement */
@@ -49,6 +53,7 @@ typedef struct XmsgTask {
     uint16_t current;       /* current message index, NO_INDEX when none */
     uint32_t last_sender;   /* magic of the last message received, for XFSND with AD = -1 */
     int      has_sender;
+    uint32_t alloc_size;    /* XFALM: the size of its allocated messages, 0 when none */
 } XmsgTask;
 
 struct MonXmsg {
@@ -68,6 +73,7 @@ struct MonXmsg {
     MonXroutName names[MON_XROUT_NAMES];   /* XROUT's (mon_xrout.c); kept here for room only */
     int      route_out_of_order;          /* mon_xmsg_route_out_of_order */
     uint64_t *events;       /* the host's event counter (mon_xmsg_set_events), or NULL */
+    uint32_t aaml_clock;    /* the order messages are put on an AAML */
 };
 
 /* A message was queued on a port: the counter a waiting XFRCV with XFWTF looks at moves. */
@@ -106,6 +112,12 @@ void mon_xmsg_system_set_number(uint16_t system_number)
     MonSystem *sys = mon_system();
     sys->xmsg_system_number = system_number;
     if (sys->xmsg) sys->xmsg->system = system_number;
+}
+
+void mon_xmsg_system_set_name(const char *name)
+{
+    MonSystem *sys = mon_system();
+    (void)snprintf(sys->xmsg_system_name, sizeof sys->xmsg_system_name, "%s", name ? name : "");
 }
 
 uint16_t mon_xmsg_hashed_magic(uint32_t magic)
@@ -222,8 +234,17 @@ static uint32_t magic_of(const MonXmsg *k, uint16_t index)
 
 static void free_message(MonXmsg *k, uint16_t m)
 {
-    k->messages[m].in_use = 0;
-    k->messages[m].owner = 0u;
+    XmsgMessage *x = &k->messages[m];
+    x->owner = 0u;
+    if (x->allocated_to != 0u) {
+        /* An allocated message released goes back on its task's AAML (COSMOS Programmer Guide
+         * ND-60.164.3 3.2.4, XFALM; and XFREL: "put back on the original task's AAML"). */
+        x->in_aaml = 1;
+        x->next = NO_INDEX;
+        x->aaml_order = ++k->aaml_clock;
+        return;
+    }
+    x->in_use = 0;
 }
 
 int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port)
@@ -290,6 +311,17 @@ void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task)
     for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++)
         if (k->messages[m].in_use && k->messages[m].owner == task) free_message(k, m);
     (void)mon_xmsg_close(k, task, -1);
+    /* Its allocated messages: what XMSG does with them at the task's end is not measured
+     * (BUGS.md M77). Those on its AAML are freed; one another task holds becomes a normal one. */
+    for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++) {
+        XmsgMessage *x = &k->messages[m];
+        if (!x->in_use || x->allocated_to != task) continue;
+        x->allocated_to = 0u;
+        if (x->in_aaml) {
+            x->in_aaml = 0;
+            x->in_use = 0;
+        }
+    }
     XmsgTask *t = task_of(k, task, 0);
     if (t) memset(t, 0, sizeof *t);
 }
@@ -342,6 +374,32 @@ int mon_xmsg_get(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint16_t *msg)
     if (nbytes > MON_XMSG_MAX_MSG) return MON_XE_ILM;
     XmsgTask *t = task_of(k, task, 1);
     if (!t) return MON_XE_MFL;
+    if (t->alloc_size != 0u && nbytes == t->alloc_size) {
+        /* XFALM: "When an XFGET is executed by that task for a buffer of that size, XMSG will first
+         * look at the task's AAML" (COSMOS Programmer Guide ND-60.164.3 3.2.4). Which one: nd-lang
+         * probe MONYG X on lane 2 - after two were allocated, the second (161613B) came first. */
+        uint16_t best = NO_INDEX;
+        for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++) {
+            const XmsgMessage *x = &k->messages[m];
+            if (x->in_use && x->in_aaml && x->allocated_to == task
+                && (best == NO_INDEX || x->aaml_order > k->messages[best].aaml_order)) best = m;
+        }
+        if (best != NO_INDEX) {
+            XmsgMessage *x = &k->messages[best];
+            const MonXmsgTask keep = x->allocated_to;
+            memset(x, 0, sizeof *x - sizeof x->data);
+            x->in_use = 1;
+            x->allocated_to = keep;
+            x->owner = task;
+            x->next = NO_INDEX;
+            x->routed_to = NO_INDEX;
+            x->size = nbytes;
+            memset(x->data, 0, nbytes);
+            t->current = best;
+            *msg = (uint16_t)(best + 1u);
+            return 1;
+        }
+    }
     for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++) {
         XmsgMessage *x = &k->messages[m];
         if (x->in_use) continue;
@@ -357,6 +415,61 @@ int mon_xmsg_get(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint16_t *msg)
         return 1;
     }
     return MON_XE_MFL;
+}
+
+int mon_xmsg_allocate(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint32_t count)
+{
+    if (!k) return MON_XE_NRU;
+    if (nbytes > MON_XMSG_MAX_MSG) return MON_XMSG_NOT_BUILT;   /* the error is not measured */
+    XmsgTask *t = task_of(k, task, 1);
+    if (!t) return MON_XMSG_NOT_BUILT;
+    /* "All allocated messages for a given task must be of the same size": the answer to another
+     * size is not in the guide and not measured. */
+    if (t->alloc_size != 0u && t->alloc_size != nbytes) return MON_XMSG_NOT_BUILT;
+    uint32_t free_count = 0;
+    for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++)
+        if (!k->messages[m].in_use) free_count++;
+    /* "if the function fails, due to lack of buffer space, no messages are allocated"; its error
+     * code is not given, so that case stops by name. */
+    if (count > free_count) return MON_XMSG_NOT_BUILT;
+    uint32_t done = 0;
+    for (uint16_t m = 0; m < MON_XMSG_MESSAGES && done < count; m++) {
+        XmsgMessage *x = &k->messages[m];
+        if (x->in_use) continue;
+        memset(x, 0, sizeof *x - sizeof x->data);
+        x->in_use = 1;
+        x->next = NO_INDEX;
+        x->routed_to = NO_INDEX;
+        x->allocated_to = task;
+        x->in_aaml = 1;
+        x->aaml_order = ++k->aaml_clock;
+        x->size = nbytes;
+        done++;
+    }
+    if (count != 0u) t->alloc_size = nbytes;
+    return 1;
+}
+
+int mon_xmsg_port_status(MonXmsg *k, MonXmsgTask task, uint16_t port, MonXmsgReceived *out,
+                         uint32_t *queued_count)
+{
+    if (!k) return MON_XE_NRU;
+    const uint16_t i = port_of(k, task, port);
+    if (i == NO_INDEX) return MON_XE_IPN;
+    const XmsgPort *p = &k->ports[i];
+    uint32_t n = 0;
+    for (uint16_t m = p->head; m != NO_INDEX; m = k->messages[m].next) n++;
+    *queued_count = n;
+    if (p->head == NO_INDEX) return 0;
+    const XmsgMessage *x = &k->messages[p->head];
+    out->type = x->type;
+    out->sender_magic = x->sender_magic;
+    out->port = (uint16_t)(i + 1u);
+    out->msg = (uint16_t)(p->head + 1u);
+    out->length = x->length;
+    out->data0 = (uint16_t)((x->data[0] << 8) | x->data[1]);
+    out->status = x->type == MON_XM_TRE ? x->return_status : 0;
+    return x->type;
 }
 
 /* The task's current message, or NULL. */
@@ -472,7 +585,9 @@ int mon_xmsg_write_header(MonXmsg *k, MonXmsgTask task, const uint8_t bytes[6])
     if (!x) return MON_XE_NDM;
     if (x->size < 6u) return MON_XMSG_NOT_BUILT;   /* a header in a smaller buffer: not known */
     memcpy(x->data, bytes, 6u);
-    x->length = 6u;
+    /* Communication Guide ND-60.134.2 4.3.2.5: "increments the length parameter if necessary";
+     * a new 10B buffer then had length 6 (nd-lang probe MONYG J on lane 2). */
+    if (x->length < 6u) x->length = 6u;
     x->disp = 6u;
     return 1;
 }
@@ -542,8 +657,10 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
 {
     if (!k) return MON_XE_NRU;
     if (options & MON_XF_OPT_ROU) return MON_XMSG_NOT_BUILT;
-    /* XFSEC with another option bit is not measured */
-    if ((options & MON_XF_OPT_SEC) && options != MON_XF_OPT_SEC) return MON_XMSG_NOT_BUILT;
+    /* XFSEC with another option bit is not measured, but for XFHIP (XFSND 121014B, nd-lang probe
+     * MONYG L on lane 2: delivered to an open port and received as XMTHI) */
+    if ((options & MON_XF_OPT_SEC) && options != MON_XF_OPT_SEC
+        && options != (MON_XF_OPT_SEC | MON_XF_OPT_HIP)) return MON_XMSG_NOT_BUILT;
     XmsgTask *t = NULL;
     XmsgMessage *x = current_of(k, task, &t);
     if (!x) return MON_XE_NDM;
@@ -555,6 +672,8 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
     }
     if ((magic >> 16) != k->system) return MON_XMSG_NOT_BUILT;   /* network layer: plan step 7 */
     const uint16_t to = local_port_of_magic(k, magic);
+    if (to == NO_INDEX && options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP))
+        return MON_XMSG_NOT_BUILT;   /* a secure high-priority message to a closed port: not measured */
     if (to == NO_INDEX && (options & MON_XF_OPT_SEC)) {
         /* A secure message to the magic number of a port that has been closed comes back to the
          * sending port: type XMTRE, the destination's magic number as its sender, the status
@@ -637,6 +756,7 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     out->port = (uint16_t)(i + 1u);
     out->msg = (uint16_t)(m + 1u);
     out->length = x->length;
+    out->data0 = (uint16_t)((x->data[0] << 8) | x->data[1]);
     out->status = x->type == MON_XM_TRE ? x->return_status : 0;
     return x->type;
 }

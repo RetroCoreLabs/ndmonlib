@@ -262,13 +262,13 @@ variants:
     note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
   - id: nd100_xfsnd
     cpu: nd100
-    what: 'XFSND (T 14B, also secure): the current message queued on a port'
+    what: 'XFSND (T 14B, also secure, and 121014B secure + high priority + wait): the current message queued on a port'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
     measured: 'nd-lang probes MONXA J, MONXK, MONXL, MONYA on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
     note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
   - id: nd100_xfsnd_xfrou
     cpu: nd100
-    what: 'XFSND with XFROU (T 2014B, 23014B): a letter to XROUT'
+    what: 'XFSND with XFROU (T 2014B, 3014B, 23014B): a letter to XROUT'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
     measured: 'nd-lang probes MONXE, MONXS on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
     note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
@@ -289,13 +289,43 @@ variants:
     what: 'XFM2P (T 26B): the port of a magic number'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
     note: 'Measured on lane 2 only through the ND-500 door 513B (nd-lang probe G513K); the ND-100 form is not checked, and A D X after XEIMA stop by name'
+  - id: nd100_xfwhd
+    cpu: nd100
+    what: 'XFWHD (T 5): A D X written as bytes 0-5 of the current message; T 1, A D X as loaded; the length grows to 6 if less'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases I, J, K, Y'
+    note: 'No current message, or a buffer under 6 bytes, stops by name'
+  - id: nd100_xfpst
+    cpu: nd100
+    what: 'XFPST (T 16B): the first queued message left queued: T its type, A the sender hashed, D its id, X the queue length; an empty port T 0, A D as loaded, X 0'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases F, M'
+    note: 'XFPST with XFWTF or XFWAK (CONNECT-TO uses XFPST+XFWAK) and of a returned message stop by name (BUGS.md M77)'
+  - id: nd100_xfrrh
+    cpu: nd100
+    what: 'XFRRH (T 40B, also with XFWTF): XFRCV that gives bytes 0 and 1 in X instead of the length; an empty port T 0, A D X as loaded; XFWTF on an empty port waits as XFRCV does'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases G, N, O, [; the wait from Communication Guide ND-60.134.2 4.3.1.3 and 4.3.2.11 (as XFRCV)'
+    note: 'XFWAK, a returned message and a message under 2 bytes stop by name'
+  - id: nd100_xfprv
+    cpu: nd100
+    what: 'XFPRV (T 36B, A the password, -1 or 0): T 1, A D X as loaded, from a background program of user SYSTEM'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases C, D, E'
+    note: 'Another user, and an RT program (TADADM is one), stop by name (BUGS.md M77)'
+  - id: nd100_xfalm
+    cpu: nd100
+    what: 'XFALM (T 46B, A the size, X how many): T 1, A D X as loaded; the messages go on the task''s AAML, an XFGET of that size takes the last put there first'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; src/support/mon_xmsg.c mon_xmsg_allocate'
+    measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases Q, R, X'
+    note: 'XFEXC, another size, too little space, and what the task end does with allocated messages are not measured (BUGS.md M77)'
   - id: nd100_not_started
     cpu: nd100
     what: 'Any function before the host has started XMSG'
     stops: 'the answer of SINTRAN III without XMSG is not measured'
   - id: nd100_other_functions
     cpu: nd100
-    what: 'Every other function (XFWHD, XFPST, XFGST and the rest), and XFDUM with an option bit'
+    what: 'Every other function (XFGST and the rest), XFDUM with an option bit, and option bits not listed above'
     stops: 'not built (BUGS.md M59)'
   - id: nd500_door
     cpu: nd500
@@ -422,3 +452,8 @@ changes:
     old: 'the XMSG task of an RT program''s session was its terminal''s background program, so the console program''s end closed the RT program''s ports'
     new: 'an RT program is a task of its own (its RT description); the console program''s end leaves its ports open'
     why: 'the chat server CHATSER, run by RT in sintranx, got XEIPN on its own port 1 after CHAT-MON ended; on lane 2 it kept its ports (nd-lang xmsg-chat-chain-lane2-2026-12-06.md); COSMOS Programmer Guide ND-60.164.3 chapter 1: an RT program is a user task'
+  - date: '2026-12-06'
+    field: emulation, variants
+    old: 'XFPRV, XFRRH, XFWHD, XFPST and XFALM stopped by name; XFSND 121014B and 003014B stopped by name; XROUT service XSGNI (105B) not built'
+    new: 'XFPRV (SYSTEM background), XFWHD, XFPST, XFRRH (also with XFWTF), XFALM, XFSND XFSEC+XFHIP+XFWTF to a local port, XFSND XFROU+XFSEC, and XROUT XSGNI as measured or documented'
+    why: 'TADADM and CONNECT-TO use them (sintranx src/docs/analysis-tadadm-connect-to.md); nd-lang probe MONYG measured them on lane 2; XSGNI from the LIST-NAMES capture (NDInsight SINTRAN/XMSG/DOC/XMSG-PROTOCOL.md 9.1.2) and the lane-2 answer for LANE2'

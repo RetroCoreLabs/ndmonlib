@@ -18,10 +18,10 @@
    "nd100": {
     "calls_with_form": 69,
     "calls_running": 68,
-    "variant_rows": 41,
-    "built": 32,
+    "variant_rows": 46,
+    "built": 37,
     "stops": 9,
-    "measured": 22,
+    "measured": 27,
     "tested": 7
    },
    "nd500": {
@@ -47,7 +47,7 @@
    {
     "octal": "200B",
     "name": "XMSGFunction",
-    "score": 64
+    "score": 80
    },
    {
     "octal": "1B",
@@ -11309,7 +11309,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_200B_XMSGFunction.c",
-   "stop_sites": 39,
+   "stop_sites": 50,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -11374,7 +11374,8 @@
    },
    "bugs": [],
    "tests": [
-    "test_200B"
+    "test_200B",
+    "test_200B_tadadm"
    ],
    "variants": [
     {
@@ -11516,33 +11517,33 @@
      "measured": "nd-lang probes MONXJ on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:539"
+      "src/handlers/mon_200B_XMSGFunction.c:548"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
     {
      "id": "nd100_xfsnd",
      "cpu": "nd100",
-     "what": "XFSND (T 14B, also secure): the current message queued on a port",
+     "what": "XFSND (T 14B, also secure, and 121014B secure + high priority + wait): the current message queued on a port",
      "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
      "stops": null,
      "measured": "nd-lang probes MONXA J, MONXK, MONXL, MONYA on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:503"
+      "src/handlers/mon_200B_XMSGFunction.c:511"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
     {
      "id": "nd100_xfsnd_xfrou",
      "cpu": "nd100",
-     "what": "XFSND with XFROU (T 2014B, 23014B): a letter to XROUT",
+     "what": "XFSND with XFROU (T 2014B, 3014B, 23014B): a letter to XROUT",
      "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
      "stops": null,
      "measured": "nd-lang probes MONXE, MONXS on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:329"
+      "src/handlers/mon_200B_XMSGFunction.c:332"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -11555,7 +11556,7 @@
      "measured": "nd-lang probes MONXA K, MONXE F, MONXI E, MONXK G, MONXL, MONXM G, MONXN on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:373"
+      "src/handlers/mon_200B_XMSGFunction.c:377"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -11568,7 +11569,7 @@
      "measured": "nd-lang probes MONXA E, F; MONXC I, J; MONXM C on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:419"
+      "src/handlers/mon_200B_XMSGFunction.c:423"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -11581,9 +11582,74 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:453"
+      "src/handlers/mon_200B_XMSGFunction.c:457"
      ],
      "note": "Measured on lane 2 only through the ND-500 door 513B (nd-lang probe G513K); the ND-100 form is not checked, and A D X after XEIMA stop by name"
+    },
+    {
+     "id": "nd100_xfwhd",
+     "cpu": "nd100",
+     "what": "XFWHD (T 5): A D X written as bytes 0-5 of the current message; T 1, A D X as loaded; the length grows to 6 if less",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases I, J, K, Y",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:600"
+     ],
+     "note": "No current message, or a buffer under 6 bytes, stops by name"
+    },
+    {
+     "id": "nd100_xfpst",
+     "cpu": "nd100",
+     "what": "XFPST (T 16B): the first queued message left queued: T its type, A the sender hashed, D its id, X the queue length; an empty port T 0, A D as loaded, X 0",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases F, M",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:621"
+     ],
+     "note": "XFPST with XFWTF or XFWAK (CONNECT-TO uses XFPST+XFWAK) and of a returned message stop by name (BUGS.md M77)"
+    },
+    {
+     "id": "nd100_xfrrh",
+     "cpu": "nd100",
+     "what": "XFRRH (T 40B, also with XFWTF): XFRCV that gives bytes 0 and 1 in X instead of the length; an empty port T 0, A D X as loaded; XFWTF on an empty port waits as XFRCV does",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases G, N, O, [; the wait from Communication Guide ND-60.134.2 4.3.1.3 and 4.3.2.11 (as XFRCV)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:651"
+     ],
+     "note": "XFWAK, a returned message and a message under 2 bytes stop by name"
+    },
+    {
+     "id": "nd100_xfprv",
+     "cpu": "nd100",
+     "what": "XFPRV (T 36B, A the password, -1 or 0): T 1, A D X as loaded, from a background program of user SYSTEM",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases C, D, E",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:584"
+     ],
+     "note": "Another user, and an RT program (TADADM is one), stop by name (BUGS.md M77)"
+    },
+    {
+     "id": "nd100_xfalm",
+     "cpu": "nd100",
+     "what": "XFALM (T 46B, A the size, X how many): T 1, A D X as loaded; the messages go on the task's AAML, an XFGET of that size takes the last put there first",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; src/support/mon_xmsg.c mon_xmsg_allocate",
+     "stops": null,
+     "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases Q, R, X",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:691"
+     ],
+     "note": "XFEXC, another size, too little space, and what the task end does with allocated messages are not measured (BUGS.md M77)"
     },
     {
      "id": "nd100_not_started",
@@ -11601,13 +11667,13 @@
     {
      "id": "nd100_other_functions",
      "cpu": "nd100",
-     "what": "Every other function (XFWHD, XFPST, XFGST and the rest), and XFDUM with an option bit",
+     "what": "Every other function (XFGST and the rest), XFDUM with an option bit, and option bits not listed above",
      "built": null,
      "stops": "not built (BUGS.md M59)",
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:570"
+      "src/handlers/mon_200B_XMSGFunction.c:707"
      ],
      "note": null
     },
@@ -11740,17 +11806,22 @@
      "date": "2026-12-06",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-06",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": {
-    "rows": 19,
-    "built": 16,
+    "rows": 24,
+    "built": 21,
     "stops": 3,
-    "measured": 15,
+    "measured": 20,
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 64
+   "complexity": 80
   },
   {
    "octal": "201B",

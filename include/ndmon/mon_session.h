@@ -436,6 +436,10 @@ typedef struct MonSystem {
      * number. Given by the host (sintranx: a named setting, default 900; lane 2: 100); 0 = not
      * given, and XFP2M stops by name. */
     uint16_t xmsg_system_number;
+    /* The local XMSG system name (mon_xmsg_system_set_name), as XMSG-COMMAND DEFINE-LOCAL-SYSTEM
+     * and DEFINE-REMOTE-NAME give it on SINTRAN III: XROUT's XSGNI shows it as the system row
+     * (port word 1). Empty = none given. */
+    char     xmsg_system_name[16];
     /* The XMSG tables (ports, message elements, tasks) while XMSG runs; NULL otherwise. Owned by
      * the central SINTRAN thread, as every part of this record. */
     struct MonXmsg *xmsg;

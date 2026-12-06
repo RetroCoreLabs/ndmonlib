@@ -6,6 +6,28 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M77 - XMSG functions of TADADM and CONNECT-TO: cases not measured (open, 2026-12-06)
+
+nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md there; a
+background program of user SYSTEM) measured XFPRV, XFWHD, XFPST, XFRRH, XFALM, XFSND 121014B and
+003014B; built that way (test_calling, test_200B_tadadm). XROUT XSGNI (105B) is built from the
+LIST-NAMES capture (NDInsight SINTRAN/XMSG/DOC/XMSG-PROTOCOL.md 9.1.2) and the lane-2 answer for
+LANE2. Not measured, so stopped by name:
+
+- XFPRV from an RT program (TADADM is one: its first call is XFPRV with A = -1) or from a user
+  other than SYSTEM. The TADADM lane-2 trace (sintranx src/docs/analysis-tadadm-connect-to.md)
+  did not record the registers after its XFPRV. A probe run as an RT program would settle it.
+- XFPST with XFWAK or XFWTF (CONNECT-TO's main loop uses XFPST+XFWAK), and XFRRH with XFWAK.
+- XFSND 121014B (XFSEC+XFHIP+XFWTF) to the magic number of a closed port.
+- XFALM with XFEXC, of another size than the task's allocated one, or with too few free messages
+  (the guide gives no error code); XFWHD with no current message.
+- XSGNI over the local system row when the host has given no XMSG system name
+  (mon_xmsg_system_set_name), and with a 16-bit parameter 1 that is not 0.
+
+Not measured and NOT stopped (no MON call to stop at): what the end of a task does with its
+allocated messages. Built: those on its AAML are freed, one another task holds becomes a normal
+message (mon_xmsg_task_end).
+
 ## M75 - Device 1 and 0 in an RT program: two cases not measured (open, 2026-12-06)
 
 An RT program's session (MonSession.rt_program, set by the host that runs it) has no terminal of its

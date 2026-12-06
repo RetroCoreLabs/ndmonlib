@@ -1682,6 +1682,205 @@ static void count_errors(MonLogLevel level, const char *message)
     if (level == MON_LOG_ERROR) error_lines++;
 }
 
+/* XFPRV, XFPST, XFRRH, XFWHD, XFSND 121014B and 003014B, XFALM: the XMSG functions TADADM and
+ * CONNECT-TO use, as nd-lang probe MONYG measured them on lane 2 (user SYSTEM, background;
+ * docs/measurements/xmsg-tadadm-functions-2026-12-06.md there). Lane 2 gave port 7; here the
+ * first port is 1, so A and D are compared by their parts. */
+static void test_200B_tadadm(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XMSG functions of TADADM and CONNECT-TO (MONYG) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_init(&c);
+    c.t = 012;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYG A: XFOPN");
+    const uint16_t p1 = (uint16_t)c.a;
+    nd100_init(&c);
+    c.t = 027; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0144, "MONYG B: XFP2M");
+    const uint16_t low = (uint16_t)c.d;
+    static const uint16_t prv[3] = {0177777u, 010214u, 0u};
+    for (unsigned i = 0; i < 3u; i++) {
+        nd100_init(&c);
+        c.t = 036; c.a = prv[i]; c.d = 0; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 1
+                  && c.a == prv[i] && c.d == 0 && c.x == 0,
+              "MONYG C, D, E: XFPRV with A -1, 010214B, 0 from SYSTEM: T 1, A D X as loaded");
+    }
+    nd100_init(&c);
+    c.t = 016; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0 && c.a == p1 && c.d == 0
+              && c.x == 0,
+          "MONYG F: XFPST of an empty port: T 0, A D as loaded, X 0");
+    nd100_init(&c);
+    c.t = 040; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0 && c.a == p1 && c.d == 0
+              && c.x == 0,
+          "MONYG G: XFRRH of an empty port: T 0, A D X as loaded");
+    nd100_init(&c);
+    c.t = 2; c.a = 010;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161610, "MONYG H: XFGET 10B");
+    nd100_init(&c);
+    c.t = 5; c.a = 040502; c.d = 041504; c.x = 042506;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 040502
+              && c.d == 041504 && c.x == 042506,
+          "MONYG I: XFWHD ABCDEF: T 1, A D X as loaded");
+    nd100_init(&c);
+    c.t = 011; c.a = 0177777;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.x == 6, "MONYG J: XFMST -1: length 6");
+    nd100_init(&c);
+    c.t = 4; c.a = 0177777;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 040502 && c.d == 041504 && c.x == 042506,
+          "MONYG K: XFRHD -1: the six bytes");
+    nd100_init(&c);
+    c.t = 0121014; c.a = 0144; c.d = low; c.x = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 1 && c.d == low
+              && c.x == p1,
+          "MONYG L: XFSND 121014B (XFSEC XFHIP XFWTF) to an open port: T 1, A 1, D X as loaded, no wait");
+    const uint16_t hashed = (uint16_t)(020000u ^ low);
+    nd100_init(&c);
+    c.t = 016; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 3 && c.a == hashed
+              && c.d == 0161610 && c.x == 1,
+          "MONYG M: XFPST with one queued: T 3 (XMTHI), A the sender hashed, D the id, X 1");
+    nd100_init(&c);
+    c.t = 040; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 3 && c.a == hashed
+              && c.d == 0161610 && c.x == 040502,
+          "MONYG N: XFRRH: T 3, A the sender hashed, D the id, X bytes 0 and 1");
+    nd100_init(&c);
+    c.t = 6; c.a = 0300; c.d = 6; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == 6 && nd100_mem[0300] == 040502
+              && nd100_mem[0302] == 042506,
+          "MONYG O: XFREA 6 at 0: the six bytes (XFRRH left them readable from 0)");
+    nd100_init(&c);
+    c.t = 3; c.a = 0177777;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYG P: XFREL -1");
+    nd100_init(&c);
+    c.t = 046; c.a = 010; c.x = 2;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 010 && c.x == 2,
+          "MONYG Q: XFALM 2 of 10B: T 1, A D X as loaded");
+    nd100_init(&c);
+    c.t = 2; c.a = 020;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161616,
+          "MONYG R: XFGET 20B after XFALM: 161616B (the two allocated are not free)");
+    /* the XSNAM letter of TADADM: 00 42 00 08 FF 07 *TADADM */
+    nd100_mem[0400] = 0000102; nd100_mem[0401] = 0000010; nd100_mem[0402] = 0177407;
+    nd100_mem[0403] = 0025124; nd100_mem[0404] = 0040504; nd100_mem[0405] = 0040504; nd100_mem[0406] = 0046400;
+    nd100_init(&c);
+    c.t = 7; c.a = 0400; c.d = 015; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == 015, "MONYG S: XFWRI the letter");
+    nd100_init(&c);
+    c.t = 03014; c.a = 0; c.d = 0; c.x = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 1 && c.d == 0
+              && c.x == p1,
+          "MONYG T: XFSND 003014B (XFROU XFSEC) of the letter: T 1, A 1, D X as loaded");
+    nd100_init(&c);
+    c.t = 015; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 2 && c.d == 0161616 && c.x == 4,
+          "MONYG U: XFRCV of the answer of XROUT: T 2, the letter's id, X 4");
+    {
+        /* XSNAM answer: 4 bytes, serial 0, XRSOK, length 0 */
+        nd100_init(&c);
+        c.t = 6; c.a = 0300; c.d = 010; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == 4 && nd100_mem[0300] == 0
+                  && nd100_mem[0301] == 0,
+              "MONYG V: the answer is 00 00 00 00");
+    }
+    nd100_init(&c);
+    c.t = 3; c.a = 0177777;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYG W: XFREL -1");
+    nd100_init(&c);
+    c.t = 2; c.a = 010;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0161613,
+          "MONYG X: XFGET 10B takes the last allocated message first: 161613B");
+    nd100_init(&c);
+    c.t = 5; c.a = 040502; c.d = 041504; c.x = 042506;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYG Y: XFWHD");
+    nd100_init(&c);
+    c.t = 014; c.a = 0144; c.d = low; c.x = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 1, "MONYG Z: XFSND 14B");
+    nd100_init(&c);
+    c.t = 0100040; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == hashed
+              && c.d == 0161613 && c.x == 040502,
+          "MONYG [: XFRRH 100040B with a message queued: T 1, A hashed, D the id, X bytes 0 and 1");
+    nd100_init(&c);
+    c.t = 3; c.a = 0177777;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYG ]: XFREL -1");
+    /* XFRRH with XFWTF on an empty port and no run library to make the wait: stopped by name, as
+     * XFRCV does (the wait itself is the XFRCV one, mon_xmsg_wait). */
+    nd100_init(&c);
+    c.t = 0100040; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "XFRRH") != NULL,
+          "XFRRH 100040B on an empty port with no wait made: stopped by name");
+    /* XSGNI (service 105B): the walk of XROUT's name table. The system row of the local name
+     * (port word 1), as lane 2 answered with LANE2 defined (sintranx
+     * src/docs/analysis-tadadm-connect-to.md); then the named port *TADADM (MONYG S gave it
+     * the name); then the end, parameter 1 a 16-bit 0 (NDInsight XMSG-PROTOCOL.md 9.1.2). */
+    mon_xmsg_system_set_name("LANE2");
+    {
+        static const uint16_t q0[5] = {0000105, 0000006, 0000404, 0000144, 0000000};
+        static const uint16_t a0[7] = {0000000, 0000016, 0000404, 0000144, 0000001, 0177005, 0046101};
+        for (unsigned step = 0; step < 3u; step++) {
+            nd100_init(&c);
+            c.t = 2; c.a = 040;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XSGNI: XFGET 40B");
+            for (unsigned w = 0; w < 5u; w++) nd100_mem[0400 + w] = q0[w];
+            if (step == 1u) nd100_mem[0404] = 2;
+            if (step == 2u) { nd100_mem[0403] = 0144; nd100_mem[0404] = (uint16_t)(low + 1u); }
+            nd100_init(&c);
+            c.t = 7; c.a = 0400; c.d = 012; c.x = 0;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XSGNI: XFWRI the letter");
+            nd100_init(&c);
+            c.t = 03014; c.a = 0; c.x = p1;
+            check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1,
+                  "XSGNI: XFSND 003014B");
+            nd100_init(&c);
+            c.t = 015; c.a = p1;
+            const int got = run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 2;
+            const uint16_t len = (uint16_t)c.x;
+            memset(&nd100_mem[0500], 0, 40);
+            nd100_init(&c);
+            c.t = 6; c.a = 0500; c.d = 040; c.x = 0;
+            (void)run_nd100(&ctx, &c, 0200);
+            if (step == 0u) {
+                int same = got && len == 022;
+                for (unsigned w = 0; w < 7u; w++) same = same && nd100_mem[0500 + w] == a0[w];
+                same = same && nd100_mem[0507] == 047105 && nd100_mem[0510] == 031000;
+                check(same, "XSGNI 100/0: 00 00 00 0E 01 04 00 64 00 01 FE 05 LANE2 00");
+            } else if (step == 1u) {
+                check(got && len == 024 && nd100_mem[0501] == 020 && nd100_mem[0503] == 0144
+                          && nd100_mem[0504] == low && nd100_mem[0505] == 0177007 && nd100_mem[0506] == 025124,
+                      "XSGNI 100/2: the port named *TADADM, its magic, FE 07 *TADADM 00");
+            } else {
+                check(got && len == 010 && nd100_mem[0500] == 0 && nd100_mem[0501] == 4 && nd100_mem[0502] == 0402
+                          && nd100_mem[0503] == 0,
+                      "XSGNI past the last: 00 00 00 04 01 02 00 00");
+            }
+            nd100_init(&c);
+            c.t = 3; c.a = 0177777;
+            (void)run_nd100(&ctx, &c, 0200);
+        }
+    }
+    mon_xmsg_system_set_name("");
+    /* XFPRV from a user other than SYSTEM: not measured */
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "GUEST");
+    nd100_init(&c);
+    c.t = 036; c.a = 010214;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "XFPRV") != NULL,
+          "XFPRV from user GUEST: stopped by name (not measured)");
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    nd100_init(&c);
+    c.t = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYG ^: XFDCT");
+    mon_xmsg_system_stop();
+}
+
 static void test_312B(void)
 {
     MonContext ctx; MonNd100 c;
@@ -2282,6 +2481,7 @@ int main(void)
     test_336B();
     test_343B();
     test_200B();
+    test_200B_tadadm();
     test_513B();
     test_no_form();
     test_host_call();

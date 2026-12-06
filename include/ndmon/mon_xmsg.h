@@ -110,6 +110,11 @@ void mon_xmsg_system_set_number(uint16_t system_number);
  * (nd-lang probes MONXA K, MONXE F, MONXK H). */
 uint16_t mon_xmsg_hashed_magic(uint32_t magic);
 
+/* The local XMSG system name (MonSystem.xmsg_system_name), given by the host as SINTRAN III's
+ * XMSG-COMMAND DEFINE-LOCAL-SYSTEM and DEFINE-REMOTE-NAME give it (lane 2: LANE2 = 100, sintranx
+ * src/docs/analysis-tadadm-connect-to.md). "" = none. Cut at 15 characters. */
+void mon_xmsg_system_set_name(const char *name);
+
 /* XMSG on the one emulated SINTRAN III (MonSystem.xmsg_starts). The host starts it as the SINTRAN
  * it stands for does (the lane-2 pack starts XMSG at boot; sintranx at its start); a MON 200B
  * before that stops by name. mon_init forgets it. */
@@ -279,7 +284,21 @@ typedef struct MonXmsgReceived {
     uint16_t msg;           /* now the task's current message */
     uint32_t length;        /* bytes in it */
     int      status;        /* an XMTRE (returned) message: why, an XE error (MONYA R: XEIMA) */
+    uint16_t data0;         /* its bytes 0 and 1, byte 0 high (XFRRH's X, MONYG N) */
 } MonXmsgReceived;
+
+/* XFPST: the first message queued on the task's port (0 = default), left queued; *queued_count
+ * the queue length. Its type (> 0) and *out filled (msg, sender_magic, data0), 0 when nothing is
+ * queued, or an XE error. Communication Guide ND-60.134.2 4.3.1.3; nd-lang probe MONYG F, M. */
+int mon_xmsg_port_status(MonXmsg *k, MonXmsgTask task, uint16_t port, MonXmsgReceived *out,
+                         uint32_t *queued_count);
+
+/* XFALM (COSMOS Programmer Guide ND-60.164.3 3.2.4): count messages of nbytes bytes taken from
+ * the free space and put on the task's Available Allocated Message List (AAML); an XFGET of that
+ * size takes the last one put there first (nd-lang probe MONYG X), an XFREL puts it back. 1, or
+ * MON_XMSG_NOT_BUILT for a case whose answer is not known (another size than the task's
+ * allocated one, too few free messages, more than a message holds). */
+int mon_xmsg_allocate(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint32_t count);
 
 /* XFRCV on the task's port (0 = default); options MON_XF_OPT_WTF, MON_XF_OPT_WAK. The message's
  * type (> 0), 0 when nothing is queued and no wait was asked, MON_XMSG_WAIT when the caller must
