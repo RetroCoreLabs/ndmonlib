@@ -223,3 +223,12 @@ add_executable(test_rt_brf_real
 target_link_libraries(test_rt_brf_real PRIVATE mon)
 add_test(NAME rt_brf_real COMMAND test_rt_brf_real)
 set_tests_properties(rt_brf_real PROPERTIES SKIP_RETURN_CODE 77)
+
+# The XMSG wire layer against frames real SINTRAN III machines sent (needs external/libxmsg).
+if(NDMONLIB_WITH_LIBXMSG)
+    add_executable(test_xmsg_wire
+        unit/test_xmsg_wire.c
+    )
+    target_link_libraries(test_xmsg_wire PRIVATE xmsg::xmsg hdlc::hdlc)
+    add_test(NAME xmsg_wire COMMAND test_xmsg_wire)
+endif()

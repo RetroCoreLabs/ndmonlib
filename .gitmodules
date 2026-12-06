@@ -2,3 +2,6 @@
 	path = external/cJSON
 	url = https://github.com/DaveGamble/cJSON.git
 	branch = master
+[submodule "external/libxmsg"]
+	path = external/libxmsg
+	url = https://github.com/RetroCoreLabs/libxmsg.git

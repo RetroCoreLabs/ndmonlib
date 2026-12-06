@@ -96,6 +96,25 @@ if(WIN32)
     target_link_libraries(mon PUBLIC bcrypt) # BCryptGenRandom (mon_password.c)
 endif()
 
+# libxmsg: the XMSG wire layer (HDLC byte framing, LAPB, datagrams, Flags1, XROUT letters), the
+# git submodule external/libxmsg (RetroCoreLabs/libxmsg, MIT). ndmonlib docs/plan-xmsg.md step 7:
+# datagrams to and from a remote system go through it. Built only when the submodule is there, so
+# a host that does not fetch it (nd100x initialises ndmonlib without --recursive) builds as before.
+# Nothing in the mon library uses it yet; the wire tests do.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/libxmsg/src/CMakeLists.txt")
+    set(NDMONLIB_WITH_LIBXMSG_DEFAULT ON)
+else()
+    set(NDMONLIB_WITH_LIBXMSG_DEFAULT OFF)
+endif()
+option(NDMONLIB_WITH_LIBXMSG "Build the XMSG wire layer from external/libxmsg"
+       ${NDMONLIB_WITH_LIBXMSG_DEFAULT})
+if(NDMONLIB_WITH_LIBXMSG AND NOT TARGET xmsg::xmsg)
+    set(XMSG_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(XMSG_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/external/libxmsg/src
+                     ${CMAKE_CURRENT_BINARY_DIR}/external/libxmsg)
+endif()
+
 # Compile options
 target_compile_options(mon PRIVATE
     -Wall

@@ -201,7 +201,7 @@ Pins: none of the three needs a new pin until step 3 is in; then all three move 
 | 4. XFWTF waiting through the central thread (sintranx) | a server that waits for a message |
 | 5. XROUT services XSNAM, XSCNM, XSLET, XSGIN, XSCRS, XSNSP in the kernel | named ports, letters, connection seats |
 | 6. MON 512B/513B for ND-500 programs | ND-500 programs (PLANC XMP library) |
-| 7. libxmsg submodule: datagrams to and from a remote system over a byte pipe | two ndmonlib systems exchange a message |
+| 7. Datagrams to and from a remote system through libxmsg (submodule `external/libxmsg`, framing tested against real frames); waits for the measurements in BUGS M79 | two ndmonlib systems exchange a message |
 | 8. Transports: TCP listen/connect and serial, in the hosts | sintranx talks to nd100x `--hdlc` and to a real machine |
 | 9. What CONNECT-TO and TADADM need (from measurement 1) | CONNECT-TO from sintranx to TADADM on lane 2 and back |
 | 10. XMSG-COMMAND and SINTRAN-SERVICE-PROGRAM functions | the operator programs run against it |

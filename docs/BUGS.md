@@ -6,6 +6,48 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M79 - XMSG to a port on another system: what a message looks like on the link is not measured (open, 2026-12-06)
+
+A message sent with XFSND to a magic number of another system stops with MON_XMSG_NOT_BUILT
+(`src/support/mon_xmsg.c`, the test `(magic >> 16) != k->system`). It stays stopped until the
+pieces below are measured; nothing is made up for them.
+
+Built 2026-12-06: libxmsg (RetroCoreLabs/libxmsg) is the submodule `external/libxmsg`, as the owner
+decided for the wire layer (2026-12-05). Its HDLC byte framing is checked against frames real SINTRAN
+III machines sent each other (test `xmsg_wire`, frames from NDInsight
+`SINTRAN/XMSG/DOC/captures/TRIO-SEQUENCE-2026-08-11/hdlc-trio.pcapng`): each decodes with a good
+FCS-16, encodes back to the captured bytes with only 7E/7D escaped, and its SINTRAN header checksum
+is good. The link start (SABM/UA carrying the system number, the reachability exchange, Flags1 per
+peer) is in libxmsg's LAPB and node code, measured there against real machines.
+
+Not measured, so not built:
+
+1. **The 14-byte sub-header of a program's message.** For a message a program sends with XFSND
+   (options none, XFSEC, XFHIP, XFSEC+XFHIP; a letter with XSLET), which frame-flag byte (offset 16:
+   0x86, 0x82, 0x96, 0x92 are the captured ones), which role byte (offset 17) and which XMCSM word
+   (offset 26) the sending kernel puts on the link. libxmsg copies captured combinations from
+   TADADM, FA-SERVER and XROUT frames, and its own header says the rule for flag bit 0x04 is not
+   known.
+2. **The receiving side.** What XFRCV gives the receiving program for a message from another
+   system: the message type, the sender's magic number (is it the source system and port word as
+   they stand in the sub-header?) and the X status.
+3. **A secure message to a closed port on the other system.** The real machine answers XEIMA on the
+   link (libxmsg `reject_closed_ports`); what the sending program then gets back (type XMTRE as for a
+   local closed port, MONYA Q to S?) is not measured.
+4. **XROUT's table of other systems.** XSLKI (start a link on a logical unit), XSDSY (reach a system
+   through a link), XSDRN (DEF-REMOTE, a name for a system) and XSDAT (friend systems) are not built
+   in ndmonlib's XROUT; their letters and replies as XMSG-COMMAND sends them are not measured.
+
+What to measure, on lane 2 (nd100x `--hdlc 1:127.0.0.1:<port>` running SINTRAN III, the link's other
+end a capture point that answers the link start, for example a libxmsg node):
+
+- XMSG-COMMAND `DEF-REMOTE`, `START-LINK,1360,,,-1,,` and `DEFINE-FRIEND-SYSTEM` under the MON 200B
+  trace: each XROUT letter and its reply;
+- a probe program that opens a port and sends one XFSND to a magic number of the other system with
+  each option set above, and one XSLET to `-1 <name> -2 <system name>`; the TCP bytes of each frame;
+- the other way: frames sent to a port of the probe, with each captured frame-flag combination, and
+  what the probe's XFRCV returns.
+
 ## M78 - MON 105B, 124B, 152B of TADADM: 105B and 124B built in the measured forms, 152B not (open, 2026-12-06)
 
 TADADM (an RT program) calls 105B, 124B and 152B. nd-lang probe MONYK, run as an RT program on lane 2
