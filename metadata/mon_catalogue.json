@@ -6858,7 +6858,7 @@
    "bugs": [
     {
      "id": "M78",
-     "title": "MON 105B, 124B, 152B of TADADM: measured, not built (open, 2026-12-06)",
+     "title": "MON 105B, 124B, 152B of TADADM: 105B and 124B built in the measured forms, 152B not (open, 2026-12-06)",
      "state": "open"
     }
    ],
@@ -8195,7 +8195,7 @@
    "bugs": [
     {
      "id": "M78",
-     "title": "MON 105B, 124B, 152B of TADADM: measured, not built (open, 2026-12-06)",
+     "title": "MON 105B, 124B, 152B of TADADM: 105B and 124B built in the measured forms, 152B not (open, 2026-12-06)",
      "state": "open"
     }
    ],
@@ -9866,7 +9866,7 @@
    "bugs": [
     {
      "id": "M78",
-     "title": "MON 105B, 124B, 152B of TADADM: measured, not built (open, 2026-12-06)",
+     "title": "MON 105B, 124B, 152B of TADADM: 105B and 124B built in the measured forms, 152B not (open, 2026-12-06)",
      "state": "open"
     }
    ],
