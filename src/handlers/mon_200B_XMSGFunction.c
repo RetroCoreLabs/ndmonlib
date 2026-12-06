@@ -517,18 +517,27 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * received there as XMTHI, type 3 (M, N). The kernel is given XFSEC + XFHIP; XFWTF on a send
      * that was delivered has nothing to wait for. To a closed port it is not measured. */
     /* V:200B.nd100_xfsnd */
+    /* To a port of another system (nd-lang probe MONYQ on lane 2,
+     * docs/measurements/xmsg-remote-hdlc-2026-12-06.md there): XFSND 14B, 1014B, 20014B and 21014B
+     * each answered T 1, A 1, D X as loaded - also to a closed port over there, whose refusal came
+     * back later as XMTRE. The kernel hands the message to the network (BUGS.md M79). */
     if (fn == 12u && (options == 0u || options == MON_XF_OPT_SEC
-                      || options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP | MON_XF_OPT_WTF))) {
+                      || options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP | MON_XF_OPT_WTF)
+                      || options == MON_XF_OPT_HIP || options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP))) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
             return stop(ctx, "XFSND: the session has no background program, so no XMSG task (not measured)");
         const uint32_t magic = ((uint32_t)(a->InA & 0xFFFFu) << 16) | (a->InD & 0xFFFFu);
-        if ((magic >> 16) != mon_system()->xmsg_system_number || magic == 0xFFFFFFFFu) {
-            snprintf(text, sizeof text, "XFSND to magic number %06o %06o, not a port of this system %u: not built",
-                     (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu), (unsigned)mon_system()->xmsg_system_number);
+        const int remote = (magic >> 16) != mon_system()->xmsg_system_number;
+        if (magic == 0xFFFFFFFFu) {
+            snprintf(text, sizeof text, "XFSND to magic number -1 (the last sender) through the door: not measured");
             return stop(ctx, text);
         }
+        if (!remote && (options == MON_XF_OPT_HIP || options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP)))
+            return stop(ctx, "XFSND with XFHIP (no XFWTF) to a port of this system: not measured");
+        if (remote && (options & MON_XF_OPT_WTF))
+            return stop(ctx, "XFSND with XFWTF to a port of another system: not measured");
         const int st = mon_xmsg_send(k, task, options & ~(uint32_t)MON_XF_OPT_WTF, magic, (uint16_t)a->InX);
         if (st == 2) {
             a->RegT = 1u;
@@ -543,6 +552,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
+        if (st == MON_XMSG_NOT_BUILT && mon_xmsg_why(k)[0] != '\0') return stop(ctx, mon_xmsg_why(k));
         if (st != 1) {
             snprintf(text, sizeof text, "XFSND to %06o %06o from port %u gave XMSG error %d, whose answer is not measured",
                      (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu), (unsigned)a->InX, st);

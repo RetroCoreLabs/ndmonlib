@@ -325,6 +325,80 @@ int mon_xmsg_port_wake(const MonXmsg *k, MonXmsgTask task, uint16_t port);
  * read each time the seed is 0. */
 uint16_t mon_xmsg_next_random(uint16_t *seed, MonXmsgAtim2 atim2);
 
+/* The system number this kernel was made with (XSYID). 0 for NULL. */
+uint16_t mon_xmsg_system_number_of(const MonXmsg *k);
+
+/* The text of the last MON_XMSG_NOT_BUILT the kernel gave from mon_xmsg_send or the network
+ * functions below, naming the case; "" when there is none. */
+const char *mon_xmsg_why(const MonXmsg *k);
+
+/* ---- the network (docs/plan-xmsg.md step 7; BUGS.md M79) ----
+ *
+ * The kernel knows nothing of links, LAPB or sockets. A network module (mon_xmsg_net.h, built on
+ * libxmsg) gives it this table; with none, a message to another system stops by name as before.
+ * What crosses, measured on lane 2 (nd-lang docs/measurements/xmsg-remote-hdlc-2026-12-06.md,
+ * probe MONYQ, SINTRAN III system 100 to a libxmsg node as system 901):
+ *  - XFSND to a remote magic: sub-header frame flags 82h, role 00h (no option), 84h (XFSEC), 10h
+ *    (XFHIP), 94h (XFSEC + XFHIP); XMCSM = the body length; source = the program's port.
+ *  - XSLET with parameter -2, forwarded by XROUT to the remote XROUT (port word 0): frame flags 86h,
+ *    role E4h, XMCSM = the body length, source = the port that sent the letter, the body unchanged. */
+typedef struct MonXmsgNetSend {
+    uint16_t dst_system, dst_port;   /* the port word (port << 7 | random); 0 = XROUT */
+    uint16_t src_system, src_port;
+    uint8_t  frame_flags, role;
+    uint16_t xmcsm;
+    int      secure;                 /* returned to the sender if not delivered */
+    int      forwarded;              /* a letter XROUT sent on (XFFWD) */
+    const uint8_t *body;
+    uint32_t length;
+} MonXmsgNetSend;
+
+typedef struct MonXmsgNetOps {
+    void *ctx;
+    /* Put one message on the link to dst_system. 1, or MON_XMSG_NOT_BUILT and *why. */
+    int (*send)(void *ctx, const MonXmsgNetSend *s, const char **why);
+    /* XROUT's XSLKI (START-LINK) on logical unit lu. 1, or MON_XMSG_NOT_BUILT and *why. */
+    int (*link_start)(void *ctx, uint16_t lu, const char **why);
+    /* 1 when a link to system is up and its reachability request has come, 0 when not. */
+    int (*reachable)(void *ctx, uint16_t system);
+} MonXmsgNetOps;
+
+/* The network table (copied); NULL takes it away. */
+void mon_xmsg_set_net(MonXmsg *k, const MonXmsgNetOps *ops);
+/* The table now, or NULL when none is given. */
+const MonXmsgNetOps *mon_xmsg_net(const MonXmsg *k);
+
+/* A message from another system for one of our ports (in->dst_port). It is queued there as XFRCV
+ * T 1 (XMTNO) with the sender's magic = in->src_system and in->src_port as they stood in the
+ * sub-header, whatever its frame flags and role (MONYQ section 5: 82/00, 82/84, 86/00, 96/00,
+ * 92/00 all gave T 1). 1, or MON_XMSG_NOT_BUILT (mon_xmsg_why) for a case not measured: a closed
+ * port or a stale random part, a port with its wake-up bit set, no free message. */
+int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in);
+/* The other side refused a message this kernel sent (sent: what went out). A secure message
+ * refused XEIMA comes back to its port as XMTRE with status XEIMA and the destination's magic as
+ * its sender (MONYQ section 4: XFRCV T 4 X 177755B, XFMST the destination, the bytes as sent).
+ * 1, or MON_XMSG_NOT_BUILT for anything else (not measured). */
+int mon_xmsg_net_returned(MonXmsg *k, const MonXmsgNetSend *sent, int status);
+
+/* XROUT's remote systems (XSDRN, DEF-REMOTE) and links (XSLKI). Kept in the kernel record for
+ * room only, like the name table; they belong to XROUT (mon_xrout.c). */
+#define MON_XROUT_REMOTES 16u
+typedef struct MonXroutRemote {
+    uint8_t  used;
+    uint8_t  len;
+    uint8_t  is_friend;     /* XSDAT sub-service 1 (DEFINE-FRIEND-SYSTEM) */
+    uint16_t number;
+    uint8_t  name[MON_XROUT_NAME_MAX];
+} MonXroutRemote;
+typedef struct MonXroutNet {
+    MonXroutRemote remotes[MON_XROUT_REMOTES];
+    uint16_t links;         /* XSLKI letters answered */
+} MonXroutNet;
+MonXroutNet *mon_xmsg_xrout_net(MonXmsg *k);
+/* The letter XROUT holds now (its current message) goes to another system as s describes (body
+ * and length are filled here from the letter), then is released. 1, or MON_XMSG_NOT_BUILT. */
+int mon_xmsg_route_forward(MonXmsg *k, MonXmsgNetSend *s, const char **why);
+
 #ifdef __cplusplus
 }
 #endif

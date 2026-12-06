@@ -231,4 +231,11 @@ if(NDMONLIB_WITH_LIBXMSG)
     )
     target_link_libraries(test_xmsg_wire PRIVATE xmsg::xmsg hdlc::hdlc)
     add_test(NAME xmsg_wire COMMAND test_xmsg_wire)
+    # Two XMSG kernels joined by an in-memory byte pipe, and one kernel against a bare libxmsg
+    # node standing in for the capture node of nd-lang probe MONYQ (BUGS.md M79).
+    add_executable(test_xmsg_net
+        unit/test_xmsg_net.c
+    )
+    target_link_libraries(test_xmsg_net PRIVATE mon_xmsg_net)
+    add_test(NAME xmsg_net COMMAND test_xmsg_net)
 endif()

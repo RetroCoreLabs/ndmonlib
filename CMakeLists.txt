@@ -117,6 +117,14 @@ if(NDMONLIB_WITH_LIBXMSG AND NOT TARGET xmsg::xmsg)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/external/libxmsg/src
                      ${CMAKE_CURRENT_BINARY_DIR}/external/libxmsg)
 endif()
+# The network side of the XMSG kernel (include/ndmon/mon_xmsg_net.h): links to other systems over
+# libxmsg. A library of its own, so a host that does not build libxmsg links the mon library as
+# before; without it a message to another system stops by name.
+if(NDMONLIB_WITH_LIBXMSG)
+    add_library(mon_xmsg_net STATIC src/net/mon_xmsg_net.c)
+    target_link_libraries(mon_xmsg_net PUBLIC mon xmsg::xmsg hdlc::hdlc)
+    target_compile_options(mon_xmsg_net PRIVATE -Wall -Wextra -Wno-unused-parameter)
+endif()
 
 # Compile options
 target_compile_options(mon PRIVATE

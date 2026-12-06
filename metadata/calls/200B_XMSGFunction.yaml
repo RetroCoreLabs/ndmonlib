@@ -471,3 +471,8 @@ changes:
     old: 'XFPST+XFWAK sets no wake-up bit; a message to a port a background program woke does nothing; an RT program''s ports stay open between runs; XFSND from a port not the program''s stops by name'
     new: 'XFPST+XFWAK sets the wake-up bit; calls with no option clear or leave it as measured, other pairs stop by name; a message to a background program''s woken port sets its restart flag (104B comes back at once); the end of an RT program''s run closes its ports; XFSND from a port not the program''s T 177752B'
     why: 'CONNECT-TO is a background program whose main loop is XFPST+XFWAK; nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md; ndmonlib BUGS M77'
+  - date: '2026-12-06'
+    field: emulation, changes
+    old: 'XFSND to a magic number of another system stopped by name; XROUT services XSDRN, XSLKI, XSGIN, XSDAT stopped by name'
+    new: 'XFSND 14B, 1014B, 20014B, 21014B to another system go out through the network module (sub-header 82h, role 00h/84h/10h/94h, XMCSM the body length), T 1, A 1; an XSLET with -2 naming a defined remote system is forwarded by XROUT (86h/E4h to port word 0); a message from another system is received T 1, A the hashed sender magic, X the length; a secure message refused XEIMA comes back as XMTRE, X 177755B; XROUT answers the XSDRN, XSLKI, XSGIN and XSDAT letters of DEF-REMOTE, START-LINK and DEFINE-FRIEND-SYSTEM byte for byte; XSDSY and every other case stop by name'
+    why: 'nd-lang probe MONYQ on lane 2 to a libxmsg node as system 901, docs/measurements/xmsg-remote-hdlc-2026-12-06.md; ndmonlib BUGS M79'

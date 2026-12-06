@@ -48,6 +48,11 @@
 #define XS_LET 0101u   /* XSLET: send a letter to a named port */
 #define XS_NAM 0102u   /* XSNAM: give name to this port */
 #define XS_GNI 0105u   /* XSGNI: get name (param: MC/PORTNO); XMSG-VALUES-L.SYMB XSGNI=69 */
+#define XS_DRN 0111u   /* XSDRN 73: define remote system name (DEF-REMOTE); XMSG-PL-VALUES-L.INCL */
+#define XS_DSY 0112u   /* XSDSY 74: define system (route); not measured */
+#define XS_LKI 0114u   /* XSLKI 76: START-LINK sends it (lane 2, MONYQ run) */
+#define XS_GIN 0122u   /* XSGIN 82: get information about name */
+#define XS_DAT 0130u   /* XSDAT 88: DEFINE-FRIEND-SYSTEM sends it, sub-service 1 */
 #define XS_CRS 0120u   /* XSCRS: create service (name, init no of SP's); XMSG-PL-VALUES-L.INCL line 188, 80 */
 #define XS_NSP 0121u   /* XSNSP: new service point(s); XMSG-PL-VALUES-L.INCL line 189, 81 */
 #define XR_SOK 0u      /* XRSOK: OK */
@@ -64,7 +69,7 @@
 
 /* Find parameter 1 as a string; 1 and the name, or 0 when the letter does not hold it. *len is
  * its whole length (the copy in name is cut to room - 1 and ended with a 0). */
-static int letter_name(const uint8_t *b, uint32_t n, char *name, uint32_t room, uint32_t *full)
+static int letter_string(const uint8_t *b, uint32_t n, int want, char *name, uint32_t room, uint32_t *full)
 {
     uint32_t at = 4u;
     while (at + 2u <= n) {
@@ -75,7 +80,7 @@ static int letter_name(const uint8_t *b, uint32_t n, char *name, uint32_t room, 
             continue;
         }
         if (at + 2u + len > n) return 0;
-        if (number == -1) {
+        if (number == want) {
             const uint32_t c = (len < room - 1u) ? len : room - 1u;
             memcpy(name, b + at + 2u, c);
             name[c] = '\0';
@@ -86,6 +91,11 @@ static int letter_name(const uint8_t *b, uint32_t n, char *name, uint32_t room, 
         at += at & 1u;   /* every block starts on an even byte */
     }
     return 0;
+}
+
+static int letter_name(const uint8_t *b, uint32_t n, char *name, uint32_t room, uint32_t *full)
+{
+    return letter_string(b, n, -1, name, room, full);
 }
 
 /* Find parameter number (> 0) as a 2-byte integer; 1 and *value, or 0 when the letter does not
@@ -337,6 +347,229 @@ static int serve_nsp(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     return answer(k, b, (uint8_t)XR_SOK, 1);   /* MONYC \ */
 }
 
+/* ---- other systems: XSDRN, XSLKI, XSGIN, XSDAT (BUGS.md M79) ----
+ *
+ * Measured on lane 2 (nd-lang docs/measurements/xmsg-remote-hdlc-2026-12-06.md section 1): the
+ * letters XMSG-COMMAND 210373M sends to the local XROUT for DEF-REMOTE, START-LINK and
+ * DEFINE-FRIEND-SYSTEM, and XROUT's replies, byte for byte. None of them crossed the line. Only
+ * those letter shapes are answered; any other shape of the same service stops by name. */
+
+/* The number of parameter blocks in the letter, or -1 when one runs past its end. */
+static int letter_count(const uint8_t *b, uint32_t n)
+{
+    uint32_t at = 4u;
+    int count = 0;
+    while (at + 2u <= n) {
+        const int8_t num = (int8_t)b[at];
+        const uint32_t len = b[at + 1u];
+        if (num == 0) {
+            at++;
+            continue;
+        }
+        if (at + 2u + len > n) return -1;
+        count++;
+        at += 2u + len;
+        at += at & 1u;
+    }
+    return count;
+}
+
+/* The remote system named name, or NULL. */
+static MonXroutRemote *find_remote(MonXmsg *k, const char *name, uint32_t len)
+{
+    MonXroutNet *net = mon_xmsg_xrout_net(k);
+    for (uint32_t i = 0; i < MON_XROUT_REMOTES; i++) {
+        MonXroutRemote *r = &net->remotes[i];
+        if (r->used && r->len == len && memcmp(r->name, name, len) == 0) return r;
+    }
+    return NULL;
+}
+
+/* XSDRN (73): DEF-REMOTE,,D901 901 sent 01 49 00 0A FF 04 "D901" 02 02 03 85 (-1 the name, 2 the
+ * number); XROUT answered 01 00 00 00. LIST-SYSTEMS then showed 901. */
+static int serve_drn(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
+{
+    static char text[160];
+    char name[NAME_MAX_TEXT + 1u];
+    uint32_t len = 0;
+    uint16_t number = 0;
+    if (letter_count(b, n) != 2 || !letter_name(b, n, name, sizeof name, &len) || !letter_int(b, n, 2, &number)) {
+        *why = "XROUT: XSDRN not of the form -1 name, 2 number (DEF-REMOTE's): not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (len == 0u || len > MON_XROUT_NAME_MAX || len > NAME_MAX_TEXT || number == 0u) {
+        *why = "XROUT: XSDRN with an empty or long name, or system 0: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (find_remote(k, name, len)) {
+        snprintf(text, sizeof text, "XROUT: XSDRN %s again: not measured", name);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    MonXroutNet *net = mon_xmsg_xrout_net(k);
+    MonXroutRemote *room = NULL;
+    for (uint32_t i = 0; i < MON_XROUT_REMOTES; i++) {
+        if (net->remotes[i].used && net->remotes[i].number == number) {
+            snprintf(text, sizeof text, "XROUT: XSDRN %s for system %u, which has a name already: not measured",
+                     name, (unsigned)number);
+            *why = text;
+            return MON_XMSG_NOT_BUILT;
+        }
+        if (!net->remotes[i].used && !room) room = &net->remotes[i];
+    }
+    if (number == mon_xmsg_system_number_of(k)) {
+        *why = "XROUT: XSDRN for the local system number: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (!room) {
+        *why = "XROUT: XSDRN with the table of remote systems full: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    memset(room, 0, sizeof *room);
+    room->used = 1u;
+    room->len = (uint8_t)len;
+    room->number = number;
+    memcpy(room->name, name, len);
+    return answer(k, b, (uint8_t)XR_SOK, 1);
+}
+
+/* XSLKI (76): START-LINK,1360,,,-1,, sent 01 4C 00 0A 01 02 02 F0 04 04 00 00 FF FF (1 the logical
+ * unit 1360B; 4 two words 0, -1); XROUT answered 01 00 00 08 01 02 00 02 02 02 00 01 and SINTRAN
+ * sent SABM on the line. What the answer's two values (parameter 1 = 2, parameter 2 = 1) mean is
+ * not known, so only that letter, as the first link of the system, is answered. */
+static int serve_lki(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
+{
+    static char text[160];
+    uint16_t lu = 0;
+    const uint8_t want4[6] = {4u, 4u, 0u, 0u, 0xFFu, 0xFFu};
+    if (n != 14u || letter_count(b, n) != 2 || !letter_int(b, n, 1, &lu) || memcmp(b + 8, want4, 6u) != 0) {
+        *why = "XROUT: XSLKI other than START-LINK <lu>,,,-1,, (parameter 1 the unit, 4 = 0, -1): not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    MonXroutNet *net = mon_xmsg_xrout_net(k);
+    if (net->links != 0u) {
+        snprintf(text, sizeof text, "XROUT: a second XSLKI (unit %06oB): its answer is not measured", (unsigned)lu);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    const MonXmsgNetOps *ops = mon_xmsg_net(k);
+    if (!ops || !ops->link_start) {
+        snprintf(text, sizeof text, "XROUT: XSLKI on unit %06oB, and no network is attached (mon_xmsg_set_net)", (unsigned)lu);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    const int st = ops->link_start(ops->ctx, lu, why);
+    if (st != 1) return MON_XMSG_NOT_BUILT;
+    net->links++;
+    const uint8_t out[12] = {b[0], (uint8_t)XR_SOK, 0u, 8u, 1u, 2u, 0u, 2u, 2u, 2u, 0u, 1u};
+    uint32_t written = 0;
+    const int w = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, MON_XF_OPT_RES, out, sizeof out, 0, &written);
+    if (w != 1) return w;
+    if (written != sizeof out) {
+        *why = "XROUT: the XSLKI answer does not fit the letter's buffer: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    return mon_xmsg_route_answer(k);
+}
+
+/* XSGIN (82): DEFINE-FRIEND-SYSTEM's first letter 01 52 00 06 FF 04 "D901" (-1 the name); XROUT
+ * answered 01 00 00 04 02 02 03 85 (parameter 2 = 901), for a name XSDRN had given. A name that is
+ * not a remote system's (a port name, an unknown name) was not measured. */
+static int serve_gin(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
+{
+    static char text[160];
+    char name[NAME_MAX_TEXT + 1u];
+    uint32_t len = 0;
+    if (letter_count(b, n) != 1 || !letter_name(b, n, name, sizeof name, &len)) {
+        *why = "XROUT: XSGIN not of the form -1 name: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    const MonXroutRemote *r = find_remote(k, name, len);
+    if (!r) {
+        snprintf(text, sizeof text, "XROUT: XSGIN %s, not a remote system's name: not measured", name);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    const uint8_t out[8] = {b[0], (uint8_t)XR_SOK, 0u, 4u, 2u, 2u, (uint8_t)(r->number >> 8), (uint8_t)r->number};
+    uint32_t written = 0;
+    const int w = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, MON_XF_OPT_RES, out, sizeof out, 0, &written);
+    if (w != 1) return w;
+    if (written != sizeof out) {
+        *why = "XROUT: the XSGIN answer does not fit the letter's buffer: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    return mon_xmsg_route_answer(k);
+}
+
+/* XSDAT (88): DEFINE-FRIEND-SYSTEM's second letter 01 58 00 08 01 02 00 01 02 02 03 85 (1 the
+ * sub-service 1, 2 the system 901); XROUT answered with the letter as sent, byte 1 = 0. LIST-SYSTEMS
+ * then showed access *----F for 901. Other sub-services, and a system XSDRN did not name, are not
+ * measured. */
+static int serve_dat(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
+{
+    static char text[160];
+    uint16_t sub = 0, number = 0;
+    if (letter_count(b, n) != 2 || !letter_int(b, n, 1, &sub) || !letter_int(b, n, 2, &number) || sub != 1u) {
+        *why = "XROUT: XSDAT not of the form 1 = 1, 2 system (DEFINE-FRIEND-SYSTEM's): not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    MonXroutNet *net = mon_xmsg_xrout_net(k);
+    MonXroutRemote *r = NULL;
+    for (uint32_t i = 0; i < MON_XROUT_REMOTES; i++)
+        if (net->remotes[i].used && net->remotes[i].number == number) r = &net->remotes[i];
+    if (!r) {
+        snprintf(text, sizeof text, "XROUT: XSDAT for system %u, which XSDRN did not name: not measured", (unsigned)number);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (r->is_friend) {
+        snprintf(text, sizeof text, "XROUT: XSDAT for system %u again: not measured", (unsigned)number);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    r->is_friend = 1u;
+    return answer(k, b, (uint8_t)XR_SOK, 0);
+}
+
+/* XSLET with parameter -2 naming a system XSDRN gave: nd-lang probe MONYQ (section 3) sent
+ * 01 41 00 0E FF 05 "*PRBQ" 00 FE 04 "D901" "HI" with XFSND 2014B (XFROU alone); the local XROUT
+ * read it and sent it on with XFSND 5014B (XFFWD + XFSEC) to system 901, port word 0: one data
+ * frame, frame flags 86h, role E4h, XMCSM the body length, source the program's port, the body
+ * unchanged. The program got no answer from the local XROUT. */
+static int forward_remote(MonXmsg *k, const MonXroutRemote *r, const char *name, const char **why)
+{
+    static char text[200];
+    if (mon_xmsg_route_secure(k) != 0) {
+        snprintf(text, sizeof text, "XROUT: a secure XSLET to %s on system %u: not measured", name, (unsigned)r->number);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    const MonXmsgNetOps *ops = mon_xmsg_net(k);
+    if (!ops || !ops->reachable || ops->reachable(ops->ctx, r->number) != 1) {
+        snprintf(text, sizeof text,
+                 "XROUT: XSLET to %s on system %u, which no link reaches (with its reachability request): not measured",
+                 name, (unsigned)r->number);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    uint16_t from = 0, random = 0;
+    if (mon_xmsg_route_from(k, &from, &random) != 1) {
+        *why = "XROUT: XSLET to another system from a port that is closed: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    MonXmsgNetSend s;
+    memset(&s, 0, sizeof s);
+    s.dst_system = r->number;
+    s.dst_port = 0u;
+    s.src_system = mon_xmsg_system_number_of(k);
+    s.src_port = (uint16_t)(((uint32_t)(from + 1u) << 7) | random);
+    s.frame_flags = 0x86u;
+    s.role = 0xE4u;
+    s.secure = 1;      /* XFFWD + XFSEC */
+    s.forwarded = 1;
+    return mon_xmsg_route_forward(k, &s, why);
+}
+
 /* One letter, XROUT's current message. 1 answered, or MON_XMSG_NOT_BUILT and *why. */
 static int serve_one(MonXmsg *k, const char **why)
 {
@@ -357,6 +590,15 @@ static int serve_one(MonXmsg *k, const char **why)
         return MON_XMSG_NOT_BUILT;
     }
     if (b[1] == XS_NSP) return serve_nsp(k, b, n, why);
+    if (b[1] == XS_DRN) return serve_drn(k, b, n, why);
+    if (b[1] == XS_LKI) return serve_lki(k, b, n, why);
+    if (b[1] == XS_GIN) return serve_gin(k, b, n, why);
+    if (b[1] == XS_DAT) return serve_dat(k, b, n, why);
+    if (b[1] == XS_DSY) {
+        *why = "XROUT: XSDSY (74, define how a system is reached) is not measured: DEF-REMOTE, "
+               "START-LINK and DEFINE-FRIEND-SYSTEM do not send it (BUGS.md M79)";
+        return MON_XMSG_NOT_BUILT;
+    }
     if (b[1] == XS_GNI) return serve_gni(k, b, n, why);
     if (b[1] != XS_LET && b[1] != XS_NAM && b[1] != XS_CRS) {
         snprintf(text, sizeof text, "XROUT: service %03oB is not built", (unsigned)b[1]);
@@ -382,6 +624,12 @@ static int serve_one(MonXmsg *k, const char **why)
          * with XFROU alone, came back to the sending port whole, type XMROU, byte 1 = XRUKS, also
          * when the sender held the name. Lane 2 is system 100, so D100 names the local number and
          * was refused all the same. A secure one was not measured. */
+        char sys_name[NAME_MAX_TEXT + 1u];
+        uint32_t sys_len = 0;
+        if (letter_string(b, n, -2, sys_name, sizeof sys_name, &sys_len) && sys_len <= NAME_MAX_TEXT) {
+            const MonXroutRemote *r = find_remote(k, sys_name, sys_len);
+            if (r) return forward_remote(k, r, name, why);
+        }
         if (mon_xmsg_route_secure(k) != 0) {
             snprintf(text, sizeof text, "XROUT: a secure XSLET to %s on a remote system: not measured", name);
             *why = text;

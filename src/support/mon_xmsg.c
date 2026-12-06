@@ -75,6 +75,9 @@ struct MonXmsg {
     int      route_out_of_order;          /* mon_xmsg_route_out_of_order */
     uint64_t *events;       /* the host's event counter (mon_xmsg_set_events), or NULL */
     uint32_t aaml_clock;    /* the order messages are put on an AAML */
+    MonXmsgNetOps net;      /* the network table (mon_xmsg_set_net); net.send NULL: none */
+    MonXroutNet xrout_net;  /* XROUT's remote systems and links (mon_xrout.c) */
+    char why[200];          /* mon_xmsg_why */
 };
 
 /* A message was queued on a port: the counter a waiting XFRCV with XFWTF looks at moves. */
@@ -672,14 +675,217 @@ static int background_woken_port(const XmsgPort *p)
     return p->wake && p->owner >= 1u && p->owner <= MON_BACKGROUND_MAX;
 }
 
+/* ---- the network (mon_xmsg.h MonXmsgNetOps; docs/plan-xmsg.md step 7; BUGS.md M79) ---- */
+
+static int not_built(MonXmsg *k, const char *text)
+{
+    (void)snprintf(k->why, sizeof k->why, "%s", text);
+    return MON_XMSG_NOT_BUILT;
+}
+
+/* XFSND of the task's current message x to magic, a port of another system, from port index from.
+ * nd-lang probe MONYQ on lane 2 (docs/measurements/xmsg-remote-hdlc-2026-12-06.md section 3): the
+ * four option forms below each went out as one data frame, frame flags 82h, the role byte per
+ * option, XMCSM the body length, source the program's port; the call answered T 1, A 1 (also to a
+ * closed port on the other side: the refusal comes later, mon_xmsg_net_returned). */
+static int send_remote(MonXmsg *k, XmsgTask *t, XmsgMessage *x, uint32_t options, uint32_t magic,
+                       uint16_t from)
+{
+    char text[200];
+    const uint16_t system = (uint16_t)(magic >> 16);
+    if (!k->net.send) {
+        (void)snprintf(text, sizeof text,
+                       "XFSND to a port of system %u: no network is attached to this XMSG (mon_xmsg_set_net)",
+                       (unsigned)system);
+        return not_built(k, text);
+    }
+    uint8_t role;
+    if (options == 0u) role = 0x00u;
+    else if (options == MON_XF_OPT_SEC) role = 0x84u;
+    else if (options == MON_XF_OPT_HIP) role = 0x10u;
+    else if (options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP)) role = 0x94u;
+    else {
+        (void)snprintf(text, sizeof text, "XFSND to system %u with options %06oB: the frame is not measured",
+                       (unsigned)system, (unsigned)options);
+        return not_built(k, text);
+    }
+    if (!k->net.reachable || k->net.reachable(k->net.ctx, system) != 1) {
+        /* MONYQ first boot: with the link up but no reachability request from the other side,
+         * nothing went on the line; the secure messages came back XEIMA, the others were lost.
+         * That run's bodies were empty, so it is one run of one case: not built. */
+        (void)snprintf(text, sizeof text,
+                       "XFSND to system %u: no link to it is up with its reachability request received "
+                       "(what SINTRAN does then was seen once, with empty bodies only: BUGS.md M79)",
+                       (unsigned)system);
+        return not_built(k, text);
+    }
+    if (x->length == 0u) {
+        (void)snprintf(text, sizeof text, "XFSND of an empty message to system %u: not measured", (unsigned)system);
+        return not_built(k, text);
+    }
+    const uint32_t low = ((uint32_t)(from + 1u) << 7) | k->ports[from].random;
+    MonXmsgNetSend s;
+    memset(&s, 0, sizeof s);
+    s.dst_system = system;
+    s.dst_port = (uint16_t)(magic & 0xFFFFu);
+    s.src_system = k->system;
+    s.src_port = (uint16_t)low;
+    s.frame_flags = 0x82u;
+    s.role = role;
+    s.xmcsm = (uint16_t)x->length;
+    s.secure = (options & MON_XF_OPT_SEC) != 0u;
+    s.body = x->data;
+    s.length = x->length;
+    const char *why = "";
+    const int st = k->net.send(k->net.ctx, &s, &why);
+    if (st != 1) return not_built(k, why);
+    free_message(k, t->current);   /* the message has left this system */
+    t->current = NO_INDEX;
+    return 1;
+}
+
+uint16_t mon_xmsg_system_number_of(const MonXmsg *k)
+{
+    return k ? k->system : 0u;
+}
+
+const char *mon_xmsg_why(const MonXmsg *k)
+{
+    return k ? k->why : "";
+}
+
+void mon_xmsg_set_net(MonXmsg *k, const MonXmsgNetOps *ops)
+{
+    if (!k) return;
+    if (ops) k->net = *ops;
+    else memset(&k->net, 0, sizeof k->net);
+}
+
+const MonXmsgNetOps *mon_xmsg_net(const MonXmsg *k)
+{
+    return (k && k->net.send) ? &k->net : NULL;
+}
+
+MonXroutNet *mon_xmsg_xrout_net(MonXmsg *k)
+{
+    return k ? &k->xrout_net : NULL;
+}
+
+/* A free message element, set up as queued (no owner); NO_INDEX when the space is full. */
+static uint16_t take_free_message(MonXmsg *k, const uint8_t *body, uint32_t length)
+{
+    for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++) {
+        XmsgMessage *x = &k->messages[m];
+        if (x->in_use) continue;
+        memset(x, 0, sizeof *x - sizeof x->data);
+        x->in_use = 1;
+        x->next = NO_INDEX;
+        x->routed_to = NO_INDEX;
+        x->from_index = NO_INDEX;
+        x->size = length;
+        x->length = length;
+        memcpy(x->data, body, length);
+        return m;
+    }
+    return NO_INDEX;
+}
+
+static void queue_tail(MonXmsg *k, XmsgPort *p, uint16_t m)
+{
+    k->messages[m].next = NO_INDEX;
+    if (p->tail == NO_INDEX) p->head = m;
+    else k->messages[p->tail].next = m;
+    p->tail = m;
+    queued(k);
+}
+
+int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
+{
+    char text[200];
+    if (!k) return MON_XE_NRU;
+    k->why[0] = '\0';
+    const uint32_t pn = (uint32_t)in->dst_port >> 7;
+    if (in->dst_system != k->system) {
+        (void)snprintf(text, sizeof text, "a message from system %u for system %u, not this one (%u): routing on is not built",
+                       (unsigned)in->src_system, (unsigned)in->dst_system, (unsigned)k->system);
+        return not_built(k, text);
+    }
+    if (pn == 0u || pn > MON_XMSG_PORTS || !k->ports[pn - 1u].open
+        || k->ports[pn - 1u].random != (in->dst_port & 0x7Fu)) {
+        (void)snprintf(text, sizeof text,
+                       "a message from %u:%04X for port word %04X, which is not open here: what SINTRAN sends back is not measured",
+                       (unsigned)in->src_system, (unsigned)in->src_port, (unsigned)in->dst_port);
+        return not_built(k, text);
+    }
+    XmsgPort *p = &k->ports[pn - 1u];
+    if (p->wake) {
+        (void)snprintf(text, sizeof text, "a message from system %u for port %u, whose wake-up bit is set: not measured",
+                       (unsigned)in->src_system, (unsigned)pn);
+        return not_built(k, text);
+    }
+    if (in->length > MON_XMSG_MAX_MSG) return not_built(k, "a message from another system longer than a message buffer: not measured");
+    const uint16_t m = take_free_message(k, in->body, in->length);
+    if (m == NO_INDEX) return not_built(k, "a message from another system with the message space full: not measured");
+    XmsgMessage *x = &k->messages[m];
+    x->type = MON_XM_TNO;   /* MONYQ section 5: T 1 for every frame flag and role sent */
+    x->sender_magic = ((uint32_t)in->src_system << 16) | in->src_port;
+    queue_tail(k, p, m);
+    return 1;
+}
+
+int mon_xmsg_net_returned(MonXmsg *k, const MonXmsgNetSend *sent, int status)
+{
+    char text[200];
+    if (!k) return MON_XE_NRU;
+    k->why[0] = '\0';
+    if (status != MON_XE_IMA || !sent->secure || sent->forwarded) {
+        (void)snprintf(text, sizeof text,
+                       "system %u refused a %s%s message from port word %04X with XMSG error %d: what the sender gets is not measured",
+                       (unsigned)sent->dst_system, sent->secure ? "secure" : "non-secure",
+                       sent->forwarded ? " forwarded" : "", (unsigned)sent->src_port, status);
+        return not_built(k, text);
+    }
+    const uint32_t pn = (uint32_t)sent->src_port >> 7;
+    if (pn == 0u || pn > MON_XMSG_PORTS || !k->ports[pn - 1u].open
+        || k->ports[pn - 1u].random != (sent->src_port & 0x7Fu))
+        return not_built(k, "a secure message refused by another system, whose sending port is closed: not measured");
+    XmsgPort *p = &k->ports[pn - 1u];
+    if (p->wake) return not_built(k, "a message returned by another system to a port whose wake-up bit is set: not measured");
+    const uint16_t m = take_free_message(k, sent->body, sent->length);
+    if (m == NO_INDEX) return not_built(k, "a message returned by another system with the message space full: not measured");
+    XmsgMessage *x = &k->messages[m];
+    x->type = MON_XM_TRE;              /* MONYQ section 4: XFRCV T 4 */
+    x->return_status = MON_XE_IMA;     /* X 177755B */
+    x->sender_magic = ((uint32_t)sent->dst_system << 16) | sent->dst_port;   /* XFMST: where it was sent */
+    queue_tail(k, p, m);
+    return 1;
+}
+
+int mon_xmsg_route_forward(MonXmsg *k, MonXmsgNetSend *s, const char **why)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgTask *t = NULL;
+    XmsgMessage *x = current_of(k, MON_XMSG_XROUT_TASK, &t);
+    if (!x) return MON_XE_NDM;
+    if (!k->net.send) {
+        *why = "XROUT: a letter for another system, and no network is attached (mon_xmsg_set_net)";
+        return MON_XMSG_NOT_BUILT;
+    }
+    s->body = x->data;
+    s->length = x->length;
+    s->xmcsm = (uint16_t)x->length;   /* MONYQ: 0014h, the body length, on the forwarded letter too */
+    const int st = k->net.send(k->net.ctx, s, why);
+    if (st != 1) return st;
+    free_message(k, t->current);
+    t->current = NO_INDEX;
+    return 1;
+}
+
 int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic, uint16_t from_port)
 {
     if (!k) return MON_XE_NRU;
+    k->why[0] = '\0';
     if (options & MON_XF_OPT_ROU) return MON_XMSG_NOT_BUILT;
-    /* XFSEC with another option bit is not measured, but for XFHIP (XFSND 121014B, nd-lang probe
-     * MONYG L on lane 2: delivered to an open port and received as XMTHI) */
-    if ((options & MON_XF_OPT_SEC) && options != MON_XF_OPT_SEC
-        && options != (MON_XF_OPT_SEC | MON_XF_OPT_HIP)) return MON_XMSG_NOT_BUILT;
     XmsgTask *t = NULL;
     XmsgMessage *x = current_of(k, task, &t);
     if (!x) return MON_XE_NDM;
@@ -689,7 +895,11 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
         if (!t->has_sender) return MON_XMSG_NOT_BUILT;   /* reply with no sender: not known */
         magic = t->last_sender;
     }
-    if ((magic >> 16) != k->system) return MON_XMSG_NOT_BUILT;   /* network layer: plan step 7 */
+    if ((magic >> 16) != k->system) return send_remote(k, t, x, options, magic, from);
+    /* XFSEC with another option bit is not measured, but for XFHIP (XFSND 121014B, nd-lang probe
+     * MONYG L on lane 2: delivered to an open port and received as XMTHI) */
+    if ((options & MON_XF_OPT_SEC) && options != MON_XF_OPT_SEC
+        && options != (MON_XF_OPT_SEC | MON_XF_OPT_HIP)) return MON_XMSG_NOT_BUILT;
     const uint16_t to = local_port_of_magic(k, magic);
     if (to == NO_INDEX && options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP))
         return MON_XMSG_NOT_BUILT;   /* a secure high-priority message to a closed port: not measured */
