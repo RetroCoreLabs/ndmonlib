@@ -95,8 +95,12 @@ emulation:
   verified:
     - claim: 'ND-100 background program on terminal 1, A the handler''s address (44B): the skip return with A 0. ESCAPE typed while the program waited in 1B on terminal 1 then went to the handler with A 4, D 3777B, T 4214B, X the handler''s address, L 177777B (one run); the 1B did not come back and the ESCAPE was not echoed.'
       evidence: 'nd-lang docs/measurements/user-escape-nd100-2026-12-07.md, probe EUSLA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+    - claim: 'ESCAPE typed while the program waited in 267B TimeOut (A the list address, D 6, T 5, X 7 loaded): the program went on at the handler with A 4, D 6 (its own D), T 4214B, X the handler''s address, L 177777B; the 267B did not come back. ESCAPE typed twice while the program waited in 200B XFRCV with XFWTF (T 100015B) on an empty port: nothing happened for 80 s, the handler was not entered and the XFRCV did not come back.'
+      evidence: 'nd-lang docs/measurements/user-escape-nd100-2026-12-07.md section 2, probes EUSLB and EUSLC (SINTRAN III VSX/500 L on nd100x, lane 2)'
+    - claim: 'ndmonlib and the nd100x run library continue the program at the handler with those registers for an ESCAPE in 1B and in 267B (MonContext.escape_to_handler); 310B and 503B with a handler on stop by name.'
+      evidence: 'ndmonlib test_sessions escape_to_handler; nd100x tests/test_run_console.c'
   unverified:
-    - 'Registers at the handler in other states (the program computing, in another call); the ESCAPE delivery in ndmonlib and the run libraries (ndmonlib BUGS.md M84); the ND-500 form.'
+    - 'Registers at the handler while the program computes; D in the 1B case (3777B was seen, the program''s D at the MON 1 was not recorded); what an ESCAPE typed during an XFRCV wait does once a message comes; 310B and 503B; the ND-500 form (ndmonlib BUGS.md M84).'
 calling:
   nd100:
     available: true
@@ -112,3 +116,8 @@ changes:
     old: '(none)'
     new: 'the answers as measured; calling.nd100 from the manual example'
     why: 'COS-CONN-TO-E02 calls it with A 5177B (P 131107B); nd-lang docs/measurements/user-escape-nd100-2026-12-07.md, probe EUSLA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+  - date: '2026-12-07'
+    field: emulation.verified, emulation.unverified
+    old: 'unverified: registers at the handler in other states; the ESCAPE delivery (M84); the ND-500 form'
+    new: 'ESCAPE in 267B and in an XFRCV XFWTF wait as measured; the delivery built for 1B and 267B'
+    why: 'nd-lang probes EUSLB, EUSLC (lane 2); ndmonlib BUGS.md M84'

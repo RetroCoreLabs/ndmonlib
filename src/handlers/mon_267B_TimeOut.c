@@ -52,6 +52,11 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
     const int32_t count = (int32_t)a->NoTimeUnits;
     const int32_t unit = (int32_t)a->UnitType;
 
+    /* ESCAPE while it waits, with a handler set by 300B: the program goes on at the handler and the
+     * 267B does not come back (BUGS.md M84; nd-lang user-escape-nd100-2026-12-07.md, probe EUSLB).
+     * Looked at on every entry, so in every slice of the wait. */
+    if (mon_console_escape_to_handler(ctx)) return MON_SUCCESS;
+
     MonSession* s = mon_session();
     const int armed = mon_is_input_no_wait(1u) && s->tmout_arm != 0u;
     if (armed && s->tmout_arm != 1u) {

@@ -1207,6 +1207,49 @@ static void user_escape_calls(void)
     (void)mon_session_serve(before);
 }
 
+/* ESCAPE into the handler 300B set (BUGS.md M84; nd-lang docs/measurements/user-escape-nd100-2026-12-07.md):
+ * EUSLA, ESCAPE in 1B, and EUSLB, ESCAPE in 267B TimeOut, both went on at the handler with A 4, T 4214B,
+ * X the handler, L 177777B, D the program's D; neither call came back. With no handler, 1B still ends
+ * the program with a user break (escape_break above). */
+static int escape_at_handler(uint16_t at)
+{
+    return s_ctx.escape_to_handler && s_ctx.escape_p == at && s_ctx.escape_a == 4u &&
+           s_ctx.escape_t == 04214u && s_ctx.escape_x == at && s_ctx.escape_l == 0177777u &&
+           !s_ctx.halt_requested && !s_ctx.user_break;   /* the run library gives no answer and no skip */
+}
+
+static void escape_to_handler(void)
+{
+    static ConsoleIO keys = {.write_char = out_put, .read_char = keys_read, .peek_char = keys_peek,
+                             .char_available = keys_there, .peek_waiting = keys_waiting};
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    s.console = &keys;
+    call(&s, 0300, "", 031, 1);
+    s_keys = "\033";
+    call(&s, 1, "", 0, 1);
+    check(escape_at_handler(031), "1B and ESCAPE with a handler: on at the handler, A 4 T 4214B X 31B L 177777B");
+    /* 267B: A the address of a list (NoTimeUnits, UnitType) = (5670B, 1), as EUSLB */
+    s_mem[0400] = 0410u;
+    s_mem[0401] = 0411u;
+    s_mem[0410] = 05670u;
+    s_mem[0411] = 1u;
+    s_keys = "\033";
+    s_keep_mem = 1;
+    call(&s, 0267, "", 0400, 5);
+    s_keep_mem = 0;
+    check(escape_at_handler(031) && *s_keys == '\0', "267B and ESCAPE with a handler: on at the handler, ESCAPE taken");
+    call(&s, 0301, "", 0, 1);
+    s_keys = "\033";
+    call(&s, 1, "", 0, 1);
+    check(s_ctx.halt_requested && s_ctx.user_break && !s_ctx.escape_to_handler,
+          "1B and ESCAPE after 301B: a user break again");
+    (void)mon_session_serve(before);
+    s_keys = "";
+    s_n = 0;
+}
+
 /* 277B DisableLocal and 276B EnableLocal from an ND-100 background program on terminal 1: the skip
  * return with A 0 each time, twice in a row too (nd-lang docs/measurements/local-function-2026-12-07.md,
  * probe LOCFA, lane 2). 276B takes the local handler's address in A. */
@@ -1320,6 +1363,7 @@ int main(void)
     escape_local_chars();
     terminal_line_info();
     user_escape_calls();
+    escape_to_handler();
     local_function_calls();
     get_terminal_mode();
     user_control();

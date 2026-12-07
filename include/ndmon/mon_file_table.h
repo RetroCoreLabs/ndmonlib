@@ -712,6 +712,16 @@ size_t mon_console_give_back_readahead(const char* in, size_t n);
  * console to implement peek_char; returns 0 otherwise. */
 int mon_console_poll_user_break(void);
 
+/* ESCAPE into the program's own escape handler (300B SetEscapeHandling; BUGS.md M84).
+ * mon_escape_handler_take: an ESCAPE was taken from the own terminal; when 300B has set a handler
+ * on it, ctx is marked to continue there (MonContext.escape_to_handler) and 1 is given; 0 when no
+ * handler is on (the caller makes its user break). mon_console_escape_to_handler: the same for an
+ * ESCAPE waiting in the console while the call waits (267B): taken only when a handler is on,
+ * else left for the reads and the ESCAPE poll. */
+struct MonContext;
+int mon_escape_handler_take(struct MonContext* ctx);
+int mon_console_escape_to_handler(struct MonContext* ctx);
+
 /* Reclaim a byte that the ESCAPE poll above peeked and nobody read: returns it
  * (already LF->CR translated) and clears it, or -1 if there is none. A host that
  * reads its own command lines directly from stdin - rather than through this

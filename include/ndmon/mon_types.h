@@ -187,6 +187,14 @@ typedef struct MonContext {
                                  * 1B, 310B or 503B, a user break (SINTRAN III prints USER BREAK AT
                                  * and the address of the MON; nd-lang docs/measurements/
                                  * terminal-settings-program-end-2026-12-07.md), not a stop */
+    /* ESCAPE went to the program's own escape handler (300B), not a user break (BUGS.md M84). The
+     * call is not committed and gives no answer: the run library continues the program at
+     * escape_p with A, T, X and L set to escape_a, escape_t, escape_x, escape_l; D and B stay as
+     * they were at the call. ND-100 values, measured on lane 2 (nd-lang docs/measurements/
+     * user-escape-nd100-2026-12-07.md, probes EUSLA in 1B and EUSLB in 267B): A 4, T 4214B, X the
+     * handler's address, L 177777B, D the program's D (EUSLB); the call did not come back. */
+    int escape_to_handler;
+    uint16_t escape_p, escape_a, escape_t, escape_x, escape_l;
 
     /* Blocking-read suspend: a handler sets wait_requested when a terminal/INBT
      * read finds no input. The MON call is NOT committed - the CPU rewinds PC to

@@ -223,6 +223,9 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
          * 71B DESCF), the character passes through as ordinary data. */
         /* V:1B.nd100_escape */ /* V:1B.nd500_escape */
         if (got == MON_TIN_ESCAPE) {
+            /* With a handler set by 300B the program goes on there (BUGS.md M84; nd-lang
+             * user-escape-nd100-2026-12-07.md, probe EUSLA): the 1B is not committed. */
+            if (mon_escape_handler_take(ctx)) return MON_SUCCESS;
             mon_log(MON_LOG_DEBUG, MON_ID_1B ": ESCAPE (user break) on device %o", device_no);
             mon_last_error_user_break();
             if (console->user_break) {

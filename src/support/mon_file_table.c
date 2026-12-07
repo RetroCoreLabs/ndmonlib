@@ -2625,6 +2625,29 @@ int mon_console_poll_user_break(void) {
     return 0;  /* not a break (or escape disabled) - leave the byte for the program */
 }
 
+int mon_escape_handler_take(MonContext* ctx) {
+    if (!mon_get_user_escape_enabled(1)) return 0;
+    const uint16_t at = (uint16_t)(mon_get_user_escape_address(1) & 0xFFFFu);
+    ctx->escape_to_handler = 1;
+    ctx->escape_p = at;
+    ctx->escape_a = 4u;          /* EUSLA (1B) and EUSLB (267B) */
+    ctx->escape_t = 04214u;      /* EUSLA and EUSLB */
+    ctx->escape_x = at;          /* the handler's address: EUSLA and EUSLB */
+    ctx->escape_l = 0177777u;    /* EUSLA and EUSLB */
+    return 1;
+}
+
+int mon_console_escape_to_handler(MonContext* ctx) {
+    if (!mon_get_user_escape_enabled(1)) return 0;
+    mon_tin_arrive();
+    ConsoleIO* con = mon_session()->console;
+    if (!con || !con->peek_char) return 0;
+    const int c = con->peek_char(con->context);
+    if (c < 0 || !mon_is_escape_break(1, (uint8_t)c)) return 0;
+    if (con->read_char) con->read_char(con->context);   /* the ESCAPE is taken */
+    return mon_escape_handler_take(ctx);
+}
+
 /* ============================================================
  * Queued Console I/O Support
  *

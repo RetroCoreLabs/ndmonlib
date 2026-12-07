@@ -128,6 +128,11 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
             return MON_ERROR;
         }
         if (got == MON_TIN_ESCAPE) {
+            if (mon_get_user_escape_enabled(1)) {
+                mon_request_halt(ctx, "In8AndFlag (310B): ESCAPE with a user escape handler (300B) on: not "
+                                      "measured (BUGS.md M84)");
+                return MON_ERROR;
+            }
             mon_last_error_user_break();
             mon_request_halt(ctx, "User break (ESCAPE)");
             ctx->user_break = 1;
