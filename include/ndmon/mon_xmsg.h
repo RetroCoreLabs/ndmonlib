@@ -226,8 +226,8 @@ int mon_xmsg_user_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const ui
                         int32_t disp, uint32_t *written);
 
 /* XFSND to magic number -1: the magic number of the current message's own last sender. 1, MON_XE_NDM
- * with no current message, MON_XMSG_NOT_BUILT for a message that is not a received XMTNO (why in
- * mon_xmsg_why). nd-lang probe MONZA. */
+ * with no current message, MON_XMSG_NOT_BUILT for a message that is not a received XMTNO or XMTHI (why
+ * in mon_xmsg_why). nd-lang probes MONZA, MONZD. */
 int mon_xmsg_reply_magic(MonXmsg *k, MonXmsgTask task, uint32_t *magic);
 /* XFSND: the current message to magic (0xFFFFFFFF: to the current message's own last sender, as
  * mon_xmsg_reply_magic),

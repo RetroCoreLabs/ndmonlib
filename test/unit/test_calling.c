@@ -2106,6 +2106,49 @@ static void test_200B_xfsnd_last_sender(void)
     c.t = 1;
     (void)run_nd100(&ctx, &c, 0200);
     mon_xmsg_system_stop();
+
+    /* MONZD: a received XMTHI message (P2 sent it with 021014B) sent to -1 with 001014B, COS-CONN-TO-E02's
+     * form after the log-in: T 1, A 1, D X as loaded; it reached P2 as XMTNO, P1 stayed empty. */
+    printf("== 200B XFSND to -1 of a received XMTHI message (MONZD) ==\n");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    for (int i = 0; i < 2; i++) {
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZD A, B: XFOPN");
+        port[i] = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 027; c.a = port[i];
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZD C, D: XFP2M");
+        low[i] = (uint16_t)c.d;
+    }
+    nd100_init(&c);
+    c.t = 2; c.a = 010;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZD E: XFGET 10B");
+    nd100_init(&c);
+    c.t = 021014; c.a = 0144; c.d = low[0]; c.x = port[1];
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZD G: XFSND 021014B to P1 from P2");
+    nd100_init(&c);
+    c.t = 015; c.a = port[0];
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 3, "MONZD H: XFRCV P1: T 3 (XMTHI)");
+    const uint16_t hi = (uint16_t)c.d;
+    nd100_init(&c);
+    c.t = 01014; c.a = 0177777; c.d = 0177777; c.x = port[0];
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 1 && c.d == 0177777
+              && c.x == port[0],
+          "MONZD I: XFSND 001014B to -1 of the XMTHI message: T 1, A 1, D X as loaded");
+    nd100_init(&c);
+    c.t = 016; c.a = port[1];
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == (uint16_t)(020000u ^ low[0]) && c.d == hi
+              && c.x == 1,
+          "MONZD J: XFPST P2: T 1 (XMTNO), A P1 hashed, the message, X 1");
+    nd100_init(&c);
+    c.t = 016; c.a = port[0];
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0 && c.x == 0, "MONZD K: XFPST P1: empty");
+    nd100_init(&c);
+    c.t = 1;
+    (void)run_nd100(&ctx, &c, 0200);
+    mon_xmsg_system_stop();
 }
 
 /* XFPRV from an RT program, and XFPST and XFRRH with XFWAK (CONNECT-TO's main loop), as nd-lang

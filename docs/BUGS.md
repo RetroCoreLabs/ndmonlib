@@ -35,8 +35,8 @@ for a received XMTNO message; the kernel's -1 and the 200B door use it.
 
 Open:
 - A message from XFGET that was never received, sent to -1: lane 2 put it on the sending port itself as type 2
-  (XMROU) (MONZA U to W). Not understood; stops by name. So does -1 for a message of any other type (XMTHI,
-  XMROU, XMTRE), and -1 with no current message.
+  (XMROU) (MONZA U to W). Not understood; stops by name. So does -1 for a received XMROU or XMTRE message, and
+  -1 with no current message. A received XMTHI message to -1 is built (probe MONZD: to its sender, as XMTNO).
 - The second of two XFSND 14B to the same port (MONZA L, with the first message still queued there) answered
   A 2, the first A 1; ndmonlib always gives A 1. Whether A is the queue length at the receiver is not shown by
   one case.
