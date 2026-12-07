@@ -191,6 +191,8 @@ emulation:
       evidence: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'
     - claim: 'A non-secure XFSND to a closed port on 901, refused there with XEIMA: the call answered T 1 and the sender never saw anything of it'
       evidence: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'
+    - claim: 'XSLET with parameter -2 naming this system by its XMSG system name: CONNECT-TO sent 00 41 00 11 FF 07 "*TADADM" 00 FE 05 "LANE2" with XFSND 003014B (XFROU + XFSEC), LANE2 the local name (DEFINE-LOCAL-SYSTEM 100, DEFINE-REMOTE-NAME 100,LANE2,100); XROUT gave it to the holder of *TADADM with XFSND 105014B, the bytes as sent, as a letter without -2. The number form D100 is refused XRUKS (above)'
+      evidence: 'nd-lang docs/measurements/tad-login-lane2-2026-12-07.md section 6 steps 2 and 3 (lane 2, nd100x guest MON trace, nd-lang 0692f651); ndmonlib BUGS M80'
   unverified:
     - 'XSCRS: the free count as LIST-NAMES shows it, XSCRS without parameter 2 or 3 or with parameter 3 other than 1, a SECURE letter to a connection port with no seat left, XSNSP with a count of 0 or less (the COSMOS Programmer Guide says it may decrement): not measured (stopped by name). XSNSP with a count above 1 adds that many by the Communication Guide ND-60.134.2 4.4.2.3; only 1 was measured.'
     - 'XFSND with XFSEC to a magic number never given, or to one whose port is open again under another random part; XFSEC with other option bits; a secure message whose receiver ends while it is current (guide 4.3.2.8): not measured, stopped by name or not built.'
@@ -501,3 +503,8 @@ changes:
     old: 'XSDSY stopped by name; this side sent no reachability request; XFSND options other than none, XFSEC, XFHIP stopped to another system; a letter from another system and any role byte but 00h/84h received stopped by name; a non-secure refusal stopped by name'
     new: 'XSDSY to the local XROUT answered and kept; the first datagram for a system sends a reachability request first; XFTCM, XFWTF, XFWAK (role 00h), XFBNC (08h), XFFWD alone (XENIM) and 022014B to another system built; received role bytes give T 1, 2 or 3 as measured; an XSLET from another system to a held name reaches the holder; a non-secure message refused XEIMA is dropped; 023014B to another system and to this system by number stop by name'
     why: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'
+  - date: '2026-12-07'
+    field: emulation, verified
+    old: 'an XSLET with parameter -2 that names no defined remote system came back XRUKS (non-secure) or stopped by name (secure), also when -2 was the local system name'
+    new: 'an XSLET whose -2 is the local XMSG system name is routed to the holder of the name like a letter without -2, secure or not'
+    why: 'CONNECT-TO''s connect letter to *TADADM on lane 2, nd-lang docs/measurements/tad-login-lane2-2026-12-07.md section 6 (nd-lang 0692f651); TADADM as a service on the kernel, ndmonlib BUGS M80'

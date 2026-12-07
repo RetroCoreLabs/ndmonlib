@@ -246,4 +246,11 @@ if(NDMONLIB_WITH_LIBXMSG)
     )
     target_link_libraries(test_xmsg_net PRIVATE mon_xmsg_net)
     add_test(NAME xmsg_net COMMAND test_xmsg_net)
+    # TADADM as a service on the XMSG kernel: one system as on lane 2, and two systems over the
+    # in-memory link (src/tadadm/mon_tadadm_service.h; BUGS.md M80).
+    add_executable(test_tadadm_service
+        unit/test_tadadm_service.c
+    )
+    target_link_libraries(test_tadadm_service PRIVATE mon_tadadm mon_xmsg_net test_utils)
+    add_test(NAME tadadm_service COMMAND test_tadadm_service)
 endif()

@@ -9,7 +9,7 @@
  *
  * This part makes and reads TADADM's messages and changes the TAD records (mon_tad.h). Running it
  * on the XMSG kernel - opening and naming the *TADADM port, receiving through XROUT, XFP2M and XFM2P
- * - is the host's: BUGS.md M80. Every case that was not measured returns MON_TADADM_STOP with a
+ * - is mon_tadadm_service.h's (BUGS.md M80). Every case that was not measured returns MON_TADADM_STOP with a
  * text naming it; nothing is guessed.
  */
 #ifndef MON_TADADM_H
@@ -46,7 +46,7 @@ typedef struct MonTadadm {
 } MonTadadm;
 
 /** @brief START-TADADM: running. The start-up's XMSG calls (XFPRV, XFOPN, naming *TADADM) and the
- *         TAD table it builds through LOGPH are the host's (M80); the table is MonSystem's TADs. */
+ *         TAD table it builds through LOGPH: mon_tadadm_service_start; the table is MonSystem's TADs. */
 void mon_tadadm_start(MonTadadm *t);
 /** @brief STOP-TADADM: running cleared (110424 back to 0). On lane 2 TADADM then closed its port
  *         and went on looping without ending; the host closes the port. */

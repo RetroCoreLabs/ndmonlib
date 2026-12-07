@@ -756,7 +756,22 @@ static int serve_one(MonXmsg *k, const char **why)
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }
+    /* Parameter -2 naming this system by its XMSG system name (MonSystem.xmsg_system_name): the letter
+     * is routed here like one without it. Measured on lane 2 (nd-lang
+     * docs/measurements/tad-login-lane2-2026-12-07.md section 6 steps 2 and 3): CONNECT-TO sent
+     * 00 41 00 11 FF 07 "*TADADM" 00 FE 05 "LANE2" with XFSND 003014B (XFROU + XFSEC), LANE2 being the
+     * local system's name (DEFINE-LOCAL-SYSTEM 100, DEFINE-REMOTE-NAME 100,LANE2,100), and XROUT gave
+     * it to the holder of *TADADM with XFSND 105014B, the bytes as sent. The number form D100 is not
+     * this case: it was refused XRUKS (below). */
+    int own_system = 0;
     if (b[1] == XS_LET && letter_has(b, n, -2)) {
+        char own_name[NAME_MAX_TEXT + 1u];
+        uint32_t own_len = 0;
+        const char *local = mon_system()->xmsg_system_name;
+        own_system = local[0] != '\0' && letter_string(b, n, -2, own_name, sizeof own_name, &own_len)
+                     && own_len == strlen(local) && memcmp(own_name, local, own_len) == 0;
+    }
+    if (b[1] == XS_LET && !own_system && letter_has(b, n, -2)) {
         /* Parameter -2, a remote system name. sintranx has no remote systems. Measured on lane 2
          * (nd-lang docs/measurements/xmsg-chat-chain-lane2-2026-12-06.md, the real CHATSV after
          * CHAT-MON START-TRUNK 102 and 103): letters to -1 CHAT-TRUNK, -2 D102, D100 and D103, sent

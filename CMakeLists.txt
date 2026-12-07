@@ -119,8 +119,8 @@ if(NDMONLIB_WITH_LIBXMSG AND NOT TARGET xmsg::xmsg)
                      ${CMAKE_CURRENT_BINARY_DIR}/external/libxmsg)
 endif()
 # TADADM, SINTRAN III's TAD administrator (src/tadadm/mon_tadadm.h): its messages and the TAD
-# records it changes, as measured on lane 2.
-add_library(mon_tadadm STATIC src/tadadm/mon_tadadm.c)
+# records it changes, as measured on lane 2; mon_tadadm_service.h runs it on the XMSG kernel.
+add_library(mon_tadadm STATIC src/tadadm/mon_tadadm.c src/tadadm/mon_tadadm_service.c)
 target_include_directories(mon_tadadm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/tadadm)
 target_link_libraries(mon_tadadm PUBLIC mon)
 

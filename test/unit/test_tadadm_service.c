@@ -1,0 +1,397 @@
+/*
+ * test_tadadm_service.c - TADADM as a service on ndmonlib's XMSG kernel (src/tadadm/mon_tadadm_service.h;
+ * BUGS.md M80), against nd-lang docs/measurements/tad-login-lane2-2026-12-07.md.
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Ronny Hansen
+ *
+ * Part 1: one system, 100 named LANE2, as on lane 2: TADADM's start-up through XROUT, then
+ * CONNECT-TO's messages of section 6 from a task of the same system - every byte TADADM sends compared
+ * with the trace. Eight ports are opened first by another task so the port numbers come out as on lane 2
+ * (TADADM 11B, CONNECT-TO 12B = 10, the TAD 13B, TADADM's second port 14B): then the @TADADM line can be
+ * compared as printed. The random part of a magic number cannot be: it comes from ATIM2.
+ * Part 2: two systems over mon_xmsg_net and an in-memory byte pipe: CONNECT-TO on system 100, TADADM on
+ * system 901.
+ */
+#include "mon_session.h"
+#include "mon_tad.h"
+#include "mon_tadadm.h"
+#include "mon_tadadm_service.h"
+#include "mon_xmsg.h"
+#include "mon_xmsg_net.h"
+#include "test_utils.h"
+
+#include <stdio.h>
+#include <string.h>
+
+enum { CONN = 21, FILLER = 22, LU = 01360 };
+
+static uint16_t test_atim2(void) {
+    return 4711u;
+}
+
+/* CONNECT-TO's messages (section 6). */
+static const uint8_t k_letter_lane2[] = {0x00, 0x41, 0x00, 0x11, 0xFF, 0x07, '*', 'T', 'A', 'D', 'A',
+                                         'D',  'M',  0x00, 0xFE, 0x05, 'L', 'A', 'N', 'E', '2'};
+static const uint8_t k_count0[] = {0x00, 0x41, 0x00, 0x08, 0x01, 0x02, 0x00, 0x00, 0x02, 0x02, 0x00, 0x0A};
+static const uint8_t k_request[] = {0x00, 0x00, 0x00, 0x09, 0x06, 0x00, 0x1B, 0x00, 0x1C, 0x01, 0x00, 0xFF, 0x00};
+static const uint8_t k_answer769[] = {0x00, 0x00, 0x00, 0x18, 0x00, 0x07, 0x05, 0x00, 0x00, 0x64,
+                                      0x05, 0xE2, 0x1F, 0x03, 0x4C, 0x00, 0x00, 0x00, 0x0B, 0x02,
+                                      0x03, 0x01, 0x15, 0x02, 0x01, 0x08, 0xFF, 0x00};
+static const uint8_t k_first[] = {0x00, 0x00, 0x00, 0x02, 0x18, 0x00};
+static const uint8_t k_disconn[] = {0x00, 0x00, 0x00, 0x02, 0x09, 0x00};
+static const uint8_t k_fc[] = {0x00, 0x00, 0x00, 0x02, 0xFC, 0x00};
+static const uint8_t k_fd[] = {0x00, 0x00, 0x00, 0x02, 0xFD, 0x00};
+
+/* A message from the task's port to magic (options), or to XROUT (to_xrout). */
+static int put(MonXmsg *k, MonXmsgTask task, uint16_t port, const uint8_t *b, uint32_t n, uint32_t magic,
+               uint32_t options, int to_xrout) {
+    uint16_t msg = 0;
+    uint32_t written = 0;
+    if (mon_xmsg_get(k, task, 128u, &msg) != 1) return -100;
+    if (mon_xmsg_write(k, task, 0u, b, n, 0, &written) != 1 || written != n) return -101;
+    return to_xrout ? mon_xmsg_send_xrout(k, task, options, port) : mon_xmsg_send(k, task, options, magic, port);
+}
+
+/* The next message on the port: its bytes, type and sender; then released. */
+static int take(MonXmsg *k, MonXmsgTask task, uint16_t port, uint8_t *b, uint32_t *n, uint32_t *sender) {
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    const int type = mon_xmsg_receive(k, task, 0u, port, &r);
+    if (type <= 0) return type;
+    if (mon_xmsg_read(k, task, b, 128u, 0, n) != 1) return -102;
+    (void)mon_xmsg_release(k, task);
+    if (sender) *sender = r.sender_magic;
+    return type;
+}
+
+/* XROUT, then TADADM, until neither has anything left. */
+static int settle(MonXmsg *k, MonTadadmService *s, const char **why) {
+    for (int i = 0; i < 8; i++) {
+        if (mon_xrout_serve(k, why) != 1) {
+            printf("  XROUT: %s\n", *why);
+            return -1;
+        }
+        if (mon_tadadm_service_run(s, why) != MON_TADADM_OK) {
+            printf("  TADADM: %s\n", *why);
+            return -2;
+        }
+    }
+    return 0;
+}
+
+/* The 28-byte answer equals the trace but for the random part of the TAD's port magic (byte 11), whose
+ * port number must still be 13B. */
+static int answer_like_trace(const uint8_t *got, uint32_t n, const uint8_t *want) {
+    if (n != 28u) return 0;
+    for (uint32_t i = 0; i < 28u; i++) {
+        if (i == 11u) continue;
+        if (i == 10u) {
+            if ((((uint32_t)got[10] << 8 | got[11]) >> 7) != 013u) return 0;
+            continue;
+        }
+        if (got[i] != want[i]) return 0;
+    }
+    return 1;
+}
+
+static void part_one_system(void) {
+    char why_buf[128];
+    const char *why = "";
+    check(mon_system_set_terminals(NULL, 0u, why_buf, sizeof why_buf) == 0, "the lane-2 terminal list");
+    mon_xmsg_system_set_number(0144u);
+    mon_xmsg_system_set_name("LANE2");
+    MonXmsg *k = mon_xmsg_start(0144u, test_atim2);
+    check(k != NULL, "XMSG started, system 100");
+    for (int i = 0; i < 8; i++) {
+        uint16_t p = 0;
+        (void)mon_xmsg_open(k, FILLER, &p);
+    }
+
+    static MonTadadmService s;
+    memset(&s, 0, sizeof s);
+    char line[128];
+    check(mon_tadadm_service_list(&s, 01401u, line, sizeof line, &why) == MON_TADADM_OK &&
+              strcmp(line, mon_tadadm_not_started[0]) == 0,
+          "@TADADM before START-TADADM: NOT POSSIBLE");
+    check(mon_tadadm_service_start(&s, k, &why) == MON_TADADM_OK, "START-TADADM: the start-up runs");
+    check(s.port == 011u, "TADADM's port is 11B, as on lane 2");
+    check(s.phase == MON_TADADM_SVC_WAIT_GNI, "the XSGNI letter is with XROUT");
+    check(settle(k, &s, &why) == 0, "XROUT and TADADM settle");
+    if (s.phase != MON_TADADM_SVC_SERVING) printf("  stop: %s\n", why);
+    check(s.phase == MON_TADADM_SVC_SERVING, "*TADADM is named");
+
+    uint16_t cport = 0;
+    check(mon_xmsg_open(k, CONN, &cport) == 1 && cport == 10u, "CONNECT-TO's port 12B (10)");
+    uint32_t cmagic = 0;
+    check(mon_xmsg_p2m(k, CONN, cport, &cmagic) == 1, "CONNECT-TO's magic");
+
+    mon_system_set_unavailable(true);
+    uint8_t b[128];
+    uint32_t n = 0, from = 0;
+    MonTad *t768 = mon_tad_find(01400u);
+    MonTad *t769 = mon_tad_find(01401u);
+
+    /* Connection 1: the letter, XFSND 003014B (XFROU + XFSEC), routed by its -2 LANE2 = this system. */
+    check(put(k, CONN, cport, k_letter_lane2, sizeof k_letter_lane2, 0u, MON_XF_OPT_SEC, 1) == 1, "XSLET sent");
+    check(settle(k, &s, &why) == 0, "XROUT routes it to *TADADM, TADADM answers");
+    check(take(k, CONN, cport, b, &n, &from) > 0 && n == sizeof k_count0 && memcmp(b, k_count0, n) == 0,
+          "the free/busy answer, the 12 measured bytes (busy 0, free 10)");
+    check(from == s.magic, "from TADADM's port");
+    check(put(k, CONN, cport, k_request, sizeof k_request, from, MON_XF_OPT_SEC, 0) == 1,
+          "the connect request, XFSND 001014B");
+    check(settle(k, &s, &why) == 0, "TADADM binds a TAD");
+    check(t768->portno == 013u && (t768->flagb & MON_TAD_FLAGB_BOUND), "768 bound to port 13B (column B)");
+    check(take(k, CONN, cport, b, &n, &from) > 0 && n == 28u && b[21] == 0x00 && b[20] == 0x03,
+          "the 28-byte answer names 768");
+    uint32_t tad_magic = ((uint32_t)b[8] << 24) | ((uint32_t)b[9] << 16) | ((uint32_t)b[10] << 8) | b[11];
+    check(take(k, CONN, cport, b, &n, &from) > 0 && n == 6u && memcmp(b, k_first, 6u) == 0 && from == tad_magic,
+          "the driver's first letter 18h, from the TAD's port");
+    MonSession sess;
+    mon_session_init(&sess);
+    MonLogIn login;
+    check(mon_tadadm_service_escape(&s, t768, &sess, &login, &why) == MON_TAD_UNAVAILABLE,
+          "ESCAPE with UNAFL set: SYSTEM UNAVAILABLE");
+    check(put(k, CONN, cport, k_disconn, sizeof k_disconn, tad_magic, 0u, 0) == 1, "DISCONN sent");
+    check(settle(k, &s, &why) == 0, "the driver takes DISCONN");
+    check(t768->portno == 0u && t768->flagb == 0100040u && t768->dbprog == 023365u, "768 column C");
+
+    /* Connection 2, after SET-AVAILABLE: 769. */
+    mon_system_set_unavailable(false);
+    check(put(k, CONN, cport, k_letter_lane2, sizeof k_letter_lane2, 0u, MON_XF_OPT_SEC, 1) == 1, "XSLET again");
+    check(settle(k, &s, &why) == 0, "routed again");
+    check(take(k, CONN, cport, b, &n, &from) > 0 && n == sizeof k_count0 && memcmp(b, k_count0, n) == 0,
+          "free/busy again: busy 0, free 10");
+    check(put(k, CONN, cport, k_request, sizeof k_request, from, MON_XF_OPT_SEC, 0) == 1, "connect request");
+    check(settle(k, &s, &why) == 0, "TADADM binds 769");
+    check(t769->portno == 013u, "769 on port 13B again, as both lane-2 connections");
+    check(take(k, CONN, cport, b, &n, &from) > 0 && answer_like_trace(b, n, k_answer769),
+          "the 28-byte answer, as in the trace (the random part aside)");
+    tad_magic = ((uint32_t)b[8] << 24) | ((uint32_t)b[9] << 16) | ((uint32_t)b[10] << 8) | b[11];
+    check(take(k, CONN, cport, b, &n, &from) > 0 && memcmp(b, k_first, 6u) == 0, "the driver's first letter");
+
+    /* ESCAPE: ENTER and a session on 769, FDh to CONNECT-TO. */
+    check(mon_tadadm_service_escape(&s, t769, &sess, &login, &why) == MON_TAD_ENTER, "ESCAPE: ENTER");
+    if (sess.terminal_no != 01401u) printf("  terminal %u: %s\n", (unsigned)sess.terminal_no, why);
+    check(sess.terminal_no == 01401u, "the log-in session is terminal 769");
+    check(t769->dflag == 040u && t769->bstate == 011u && t769->dbprog == 023413u, "769 column D (BAK03)");
+    check(take(k, CONN, cport, b, &n, &from) > 0 && n == 6u && memcmp(b, k_fd, 6u) == 0, "FDh after ESCAPE");
+    check(mon_tadadm_service_logged_in(&s, t769, &why) == MON_TADADM_OK, "logged in");
+    check(s.port2 == 014u, "TADADM's second port 14B");
+    check(take(k, CONN, cport, b, &n, &from) > 0 && n == 6u && memcmp(b, k_fc, 6u) == 0 && from == s.magic2,
+          "FCh after the log-in, from the second port");
+    uint8_t rec[67] = {0x00, 0x00, 0x00, 0x3F, 0x28, 0x00, 0x0A, 0x21, 'L', 'A', 'N', 'E', '2', '\''};
+    size_t i = 8u + 0x21u;
+    rec[i++] = 0x00;
+    rec[i++] = 0x0B;
+    rec[i++] = 0x02;
+    rec[i++] = 0x00;
+    rec[i++] = 0x01;
+    rec[i++] = 0x10;
+    rec[i++] = 0x11;
+    memcpy(&rec[i], "SYSTEM'", 7);
+    i += 0x11u;
+    rec[i++] = 0xFF;
+    rec[i++] = 0x00;
+    check(i == sizeof rec, "the record is 67 bytes");
+    check(put(k, CONN, cport, rec, sizeof rec, from, 0u, 0) == 1, "the 28h record to the second port");
+    check(settle(k, &s, &why) == 0, "TADADM reads it");
+    check(mon_tadadm_service_list(&s, 01401u, line, sizeof line, &why) == MON_TADADM_OK &&
+              strcmp(line, "769/  0  BAK03 Enab      11 -     10      1 SYSTEM           <local>") == 0,
+          "@TADADM: the measured line");
+    check(mon_tadadm_service_logged_out(&s, t769, &why) == MON_TADADM_OK, "LOGOUT");
+    check(take(k, CONN, cport, b, &n, &from) > 0 && memcmp(b, k_fd, 6u) == 0, "FDh after the log-out");
+    check(put(k, CONN, cport, k_disconn, sizeof k_disconn, tad_magic, 0u, 0) == 1, "DISCONN");
+    check(settle(k, &s, &why) == 0, "the driver takes it");
+    check(t769->portno == 0u && t769->flagb == 0100040u, "769 column G");
+
+    /* Characters from the partner stop by name (M80 item 2). */
+    check(put(k, CONN, cport, k_letter_lane2, sizeof k_letter_lane2, 0u, MON_XF_OPT_SEC, 1) == 1, "XSLET");
+    check(settle(k, &s, &why) == 0, "routed");
+    check(take(k, CONN, cport, b, &n, &from) > 0, "free/busy");
+    check(put(k, CONN, cport, k_request, sizeof k_request, from, MON_XF_OPT_SEC, 0) == 1, "request");
+    check(settle(k, &s, &why) == 0, "bound");
+    check(take(k, CONN, cport, b, &n, &from) > 0, "answer");
+    tad_magic = ((uint32_t)b[8] << 24) | ((uint32_t)b[9] << 16) | ((uint32_t)b[10] << 8) | b[11];
+    check(take(k, CONN, cport, b, &n, &from) > 0, "first letter");
+    static const uint8_t k_input[] = {0x01, 0x07, 0x53, 0x59, 0x53, 0xD4, 0xC5, 0x4D, 0x8D};
+    check(put(k, CONN, cport, k_input, sizeof k_input, tad_magic, 0u, 0) == 1, "typed input");
+    check(settle(k, &s, &why) == -2 && strstr(why, "M80") != NULL, "typed input on the TAD's port stops by name");
+
+    mon_tadadm_service_stop(&s);
+    check(mon_tadadm_service_list(&s, 01401u, line, sizeof line, &why) == MON_TADADM_OK &&
+              strcmp(line, mon_tadadm_not_started[0]) == 0,
+          "@TADADM after STOP-TADADM: NOT POSSIBLE");
+    mon_session_end(&sess);
+    mon_xmsg_stop(k);
+}
+
+/* ---- part 2: two systems ---- */
+typedef struct Pipe {
+    uint8_t buf[1u << 16];
+    size_t len;
+} Pipe;
+
+static Pipe ab, ba;
+
+static int pipe_write(void *ctx, const uint8_t *bytes, size_t len) {
+    Pipe *p = ctx;
+    if (p->len + len > sizeof p->buf) return 0;
+    memcpy(p->buf + p->len, bytes, len);
+    p->len += len;
+    return (int)len;
+}
+
+static uint8_t tmp[1u << 16];
+
+static void pump(MonXmsgNet *na, MonXmsgNet *nb, uint32_t t, int *bad) {
+    const char *why = "";
+    for (int round = 0; round < 50 && (ab.len || ba.len); round++) {
+        if (ab.len) {
+            const size_t n = ab.len;
+            memcpy(tmp, ab.buf, n);
+            ab.len = 0;
+            if (mon_xmsg_net_input(nb, LU, tmp, n, t, &why) != 1) *bad = 1;
+        }
+        if (ba.len) {
+            const size_t n = ba.len;
+            memcpy(tmp, ba.buf, n);
+            ba.len = 0;
+            if (mon_xmsg_net_input(na, LU, tmp, n, t, &why) != 1) *bad = 1;
+        }
+    }
+    if (*bad) printf("  net stop: %s\n", why);
+}
+
+static void pass(MonXmsgNet *na, MonXmsgNet *nb, uint32_t *t, uint32_t ms, int *bad) {
+    const char *why = "";
+    const uint32_t end = *t + ms;
+    while (*t < end) {
+        *t += 50u;
+        if (mon_xmsg_net_tick(na, *t, &why) != 1 || mon_xmsg_net_tick(nb, *t, &why) != 1) *bad = 1;
+        pump(na, nb, *t, bad);
+    }
+}
+
+/* The magic number of CONNECT-TO's port on system 100. */
+static uint32_t from_request_port(MonXmsg *ka, uint16_t cport) {
+    uint32_t m = 0;
+    (void)mon_xmsg_p2m(ka, CONN, cport, &m);
+    return m;
+}
+
+/* System 100's XROUT. MonSystem is the one record of system 901 in this process, and XROUT reads the
+ * local system name from it: while 100's XROUT serves, the name is taken away, so 100 has no name
+ * (as the lane-2 pack before DEFINE-LOCAL-SYSTEM). */
+static int serve_a(MonXmsg *ka, const char **why) {
+    mon_xmsg_system_set_name("");
+    const int st = mon_xrout_serve(ka, why);
+    mon_xmsg_system_set_name("D901");
+    return st;
+}
+
+static void part_two_systems(void) {
+    char why_buf[128];
+    const char *why = "";
+    int bad = 0;
+    uint32_t t = 0;
+    /* MonSystem is the record of system 901, where TADADM runs; 100 only runs CONNECT-TO. */
+    check(mon_system_set_terminals(NULL, 0u, why_buf, sizeof why_buf) == 0, "901's terminal list");
+    mon_xmsg_system_set_number(901u);
+    mon_xmsg_system_set_name("D901");
+    mon_system_set_unavailable(false);
+    MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
+    MonXmsg *kb = mon_xmsg_start(901u, test_atim2);
+    MonXmsgNet *na = mon_xmsg_net_create(ka);
+    MonXmsgNet *nb = mon_xmsg_net_create(kb);
+    const MonXmsgLinkIo ioa = {&ab, pipe_write};
+    const MonXmsgLinkIo iob = {&ba, pipe_write};
+    check(mon_xmsg_net_link_add(na, LU, &ioa) == 1 && mon_xmsg_net_link_add(nb, LU, &iob) == 1, "links");
+
+    uint16_t cport = 0;
+    check(mon_xmsg_open(ka, CONN, &cport) == 1, "CONNECT-TO's port on 100");
+    uint8_t b[128];
+    uint32_t n = 0, from = 0;
+    /* DEF-REMOTE,,D901 901 and START-LINK on 100, the letters of nd-lang probe MONYQ. */
+    static const uint8_t drn[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '9', '0', '1', 0x02, 0x02, 0x03, 0x85};
+    check(put(ka, CONN, cport, drn, sizeof drn, 0u, MON_XF_OPT_SEC, 1) == 1 && serve_a(ka, &why) == 1,
+          "XSDRN D901");
+    check(take(ka, CONN, cport, b, &n, NULL) == MON_XM_ROU, "XSDRN answered");
+    static const uint8_t lki[] = {0x01, 0x4C, 0x00, 0x0A, 0x01, 0x02, 0x02, 0xF0, 0x04, 0x04, 0x00, 0x00, 0xFF, 0xFF};
+    check(put(ka, CONN, cport, lki, sizeof lki, 0u, MON_XF_OPT_SEC, 1) == 1 && serve_a(ka, &why) == 1,
+          "XSLKI");
+    check(take(ka, CONN, cport, b, &n, NULL) == MON_XM_ROU, "XSLKI answered");
+    pump(na, nb, t, &bad);
+    pass(na, nb, &t, 1000u, &bad);
+    check(mon_xmsg_net_link_ready(na, LU) == 1 && mon_xmsg_net_link_ready(nb, LU) == 1, "the link is up");
+
+    static MonTadadmService s;
+    memset(&s, 0, sizeof s);
+    check(mon_tadadm_service_start(&s, kb, &why) == MON_TADADM_OK && settle(kb, &s, &why) == 0 &&
+              s.phase == MON_TADADM_SVC_SERVING,
+          "TADADM started on 901");
+
+    /* The letter with -2 D901 sent XFROU alone: the form nd-lang probe MONYQ measured going to another
+     * system. CONNECT-TO's own form, XFROU + XFSEC, to another system stops by name (below). */
+    static const uint8_t letter901[] = {0x00, 0x41, 0x00, 0x10, 0xFF, 0x07, '*', 'T', 'A', 'D', 'A',
+                                        'D',  'M',  0x00, 0xFE, 0x04, 'D', '9', '0', '1'};
+    MonTad *t768 = mon_tad_find(01400u);
+    MonTad *t769 = mon_tad_find(01401u);
+    for (int conn = 0; conn < 2; conn++) {
+        MonTad *want = conn ? t769 : t768;
+        check(put(ka, CONN, cport, letter901, sizeof letter901, 0u, 0u, 1) == 1 && serve_a(ka, &why) == 1,
+              "XSLET to *TADADM on D901 goes on the link");
+        pump(na, nb, t, &bad);
+        pass(na, nb, &t, 1000u, &bad);
+        check(settle(kb, &s, &why) == 0, "901's XROUT gives it to *TADADM; TADADM answers");
+        pump(na, nb, t, &bad);
+        pass(na, nb, &t, 1000u, &bad);
+        check(take(ka, CONN, cport, b, &n, &from) == MON_XM_TNO && n == sizeof k_count0 &&
+                  memcmp(b, k_count0, n) == 0 && from == s.magic,
+              "100 gets the free/busy answer from 901's TADADM: busy 0, free 10");
+        check(put(ka, CONN, cport, k_request, sizeof k_request, from, MON_XF_OPT_SEC, 0) == 1,
+              "the connect request to 901");
+        pump(na, nb, t, &bad);
+        pass(na, nb, &t, 1000u, &bad);
+        /* TADADM binds the TAD, then writes its 28-byte answer over the request (XFWRI, no XFGET, as on
+         * lane 2). A request that came from another system sits in a buffer of its own length here,
+         * and how large that buffer is in SINTRAN III was not measured: the answer stops by name. */
+        check(settle(kb, &s, &why) == -2 && strstr(why, "another system") != NULL,
+              "the 28-byte answer over a request from another system stops by name");
+        check(want->portno != 0u && want->partner_system == 100u && want->partner_magic == from_request_port(ka, cport),
+              conn ? "901 binds 769 to CONNECT-TO on 100" : "901 binds 768 to CONNECT-TO on 100");
+        /* So system 100 never hears the TAD's magic number; the test takes it from 901's kernel. */
+        uint32_t tad_magic = 0;
+        check(mon_xmsg_p2m(kb, MON_TAD_DRIVER_TASK, want->portno, &tad_magic) == 1, "the TAD's port magic on 901");
+        (void)mon_xmsg_release(kb, MON_TADADM_TASK);
+        if (conn) {
+            char line[128];
+            check(mon_tadadm_service_list(&s, 01401u, line, sizeof line, &why) == MON_TADADM_STOP &&
+                      strstr(why, "M80") != NULL,
+                  "@TADADM on 901: 769's line (no user yet, a partner on another system) stops by name");
+        }
+        check(put(ka, CONN, cport, k_disconn, sizeof k_disconn, tad_magic, 0u, 0) == 1, "DISCONN from 100");
+        pump(na, nb, t, &bad);
+        pass(na, nb, &t, 1000u, &bad);
+        check(settle(kb, &s, &why) == 0 && want->portno == 0u && want->flagb == 0100040u,
+              "DISCONN over the link frees the TAD (column G)");
+    }
+    check(bad == 0, "the link stayed clean");
+
+    /* CONNECT-TO's own letter form, XFSND 003014B, to another system: not measured, stops by name. */
+    check(put(ka, CONN, cport, letter901, sizeof letter901, 0u, MON_XF_OPT_SEC, 1) == 1 &&
+              serve_a(ka, &why) == MON_XMSG_NOT_BUILT && strstr(why, "secure XSLET") != NULL,
+          "a secure XSLET to another system stops by name");
+
+    mon_tadadm_service_stop(&s);
+    mon_xmsg_net_destroy(na);
+    mon_xmsg_net_destroy(nb);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
+}
+
+int main(void) {
+    part_one_system();
+    part_two_systems();
+    return test_finish("tadadm_service");
+}

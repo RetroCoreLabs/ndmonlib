@@ -6,7 +6,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M80 - TADs and TADADM: first slice built as measured, the rest stops by name (open, 2026-12-07)
+## M80 - TADs and TADADM: built as measured in two slices, the rest stops by name (open, 2026-12-07)
 
 Source: nd-lang `docs/measurements/tad-login-lane2-2026-12-07.md` (lane 2, SINTRAN III VSX/500 L on
 nd100x, CONNECT-TO from the same system; nd-lang commit 0692f651). Built:
@@ -22,23 +22,65 @@ nd100x, CONNECT-TO from the same system; nd-lang commit 0692f651). Built:
 - Test `tadadm`: both connections of the measurement, the TADADM bytes compared with the trace (33
   checks; did not build before, then 1 failed - the FBSIZ written over element 15h - now all pass).
 
+Second slice (2026-12-07): `src/tadadm/mon_tadadm_service.h` (library mon_tadadm) runs TADADM as an
+XMSG task of its own on ndmonlib's kernel (`MON_TADADM_TASK`), and the TAD driver's ports as a second task
+(`MON_TAD_DRIVER_TASK`). The host hook is `mon_tadadm_service_run`, called on the thread that owns the
+SINTRAN state after `mon_xrout_serve` and whenever the kernel's event counter moved. Built as measured:
+the start-up (XFPRV, XFOPN, XFP2M, XFGET, the XSGNI letter sent XFSEC+XFROU, XSNAM `*TADADM` sent XFROU, the
+answer read), the routed connect letter (free/busy written over it with XFWRI+XFRES, sent plain), the
+connect request (XFREA, the TAD's port, XFP2M, XFM2P, the bind, the 28-byte answer written over the
+request), the driver's first letter 18h, ESCAPE on a bound TAD into `mon_session_add` and `mon_login_begin`
+with FDh to the partner, FCh after the log-in from TADADM's second port and the 28h record read there, FDh
+after the log-out, DISCONN on the TAD's port, STOP-TADADM closing port 11B. XROUT now routes an XSLET whose
+-2 is the local XMSG system name like one without it (section 6 steps 2-3). Test `tadadm_service` (87
+checks; did not build before): one system with the lane-2 port numbers (11B, 12B, 13B, 14B), every
+TADADM byte compared with the trace and the @TADADM line as printed; and two systems over mon_xmsg_net.
+
 Still stops by name, or is not built:
 
-1. **Not wired to the XMSG kernel.** Opening and naming `*TADADM` (XFPRV, XFOPN), receiving through
-   XROUT (message type 2), XFP2M/XFM2P, the TAD's own port (13B on lane 2, both connections; who opens
-   it is open) and TADADM's second port 14B for the 28h record are the host's next slice. The two-system
-   test over the in-memory link is not written yet.
-2. **The TAD driver's traffic** (data letters `00 04 03 01 ..`/`01 <len> <text>`, types 0Ch, 16h,
+1. **Choices in the second slice that were not measured** (each written at its place in the code):
+   - the XFGET size TADADM and the driver use (128 bytes here);
+   - how TADADM reads the XSGNI answer (the trace says only that it reads it); only an XRSOK answer is
+     taken, anything else stops;
+   - the XFSND form of the 28-byte answer (plain here; TADADM has four forms and the trace does not tell
+     them apart);
+   - the TAD's port is opened by the driver task at the connect request and closed at DISCONN: lane 2
+     shows only that both connections got 13B and that PORTNO went back to 0 (INIBDR opening one when
+     PORTNO is 0 is from the J source);
+   - the send options of the driver's first letter 18h (the driver's own calls are not traced);
+   - TADADM's second port (14B) is opened the first time FCh or FDh is sent; when lane 2 opened it was
+     not seen; FDh after ESCAPE is sent from it too;
+   - XFWTF of XFSND 121014B has nothing to wait for on a local port and is not given to the kernel.
+2. **Two systems:** CONNECT-TO's letter form, XFSND 003014B (XFROU + XFSEC), to another system stops by
+   name at the sending XROUT (only XFROU alone was measured going to another system, MONYQ); the test sends
+   the letter that way. TADADM's 28-byte answer is written over the request, and a request from another
+   system sits in a buffer of its own length here: the answer stops by name, because the size of that
+   buffer in SINTRAN III was not measured. FCh/FDh (XFSND 121014B) to a partner on another system stop by
+   name. The free/busy answer, the bind and DISCONN over the link are built and tested. ndmonlib has one
+   MonSystem per process, and XROUT and TADADM read the system number, name and TADs from it: two
+   systems in one process share it (the test takes the name away while the other system's XROUT serves).
+3. **The TAD driver's traffic** (data letters `00 04 03 01 ..`/`01 <len> <text>`, types 0Ch, 16h,
    17h, 18h, 20h, 21h, 26h, 08h, 01h): level 10, not in the guest trace; `mon_tad_partner_message` stops on
-   all but DISCONN. Characters in and out over the port are therefore not built.
-3. **SYSTEM UNAVAILABLE**: the text's line ends, and what SET-AVAILABLE / SET-UNAVAILABLE print, were not
+   all but DISCONN. Characters in and out over the port are therefore not built, and the partner's 08h
+   (ESCAPE) letter does not start the log-in: the host calls `mon_tadadm_service_escape`. The log-in's
+   text goes to the session's console, not over the TAD's port.
+4. **SYSTEM UNAVAILABLE**: the text's line ends, and what SET-AVAILABLE / SET-UNAVAILABLE print, were not
    measured; the commands are not in mon_command_run. Which command sets UNAFL at boot on the lane-2 pack:
    not measured; ndmonlib starts with UNAFL 0.
-4. **TADADM cases read in the carve, not measured**: the full connect request (22B, 7LUN and 7PASS), a
+5. **TADADM cases read in the carve, not measured**: the full connect request (22B, 7LUN and 7PASS), a
    direct message that is not a 7CORQ, refusal codes 2 to 6, a routed letter not starting 0041h.
-5. **@TADADM**: the heading, a free or disabled TAD's line, a partner on another system, and the line ends.
-6. **ESCAPE** on an unbound TAD, a second ESCAPE at ENTER or logged in, no background program left.
-7. FLAGB bit 15 is cleared at the bind here; whether the bind or the next ESCAPE clears it was not told
+   Checked 2026-12-07 against NDInsight `SINTRAN/TAD/TADADM-CARVE.md` (a peer's summary, also RetroIO
+   `TadOp.cs`): the full form `06 00 1B 00 1C 01 type 00 0B 02 tadno 11 02 pass FF 00`, the refusal
+   `00 07 01 code` (6 wrong 7PASS, 4 no such TAD, 2 no free TAD, 3 the TAD did not stay taken) and the 7PASS
+   value from SINTRAN's SINADD word 0 are READ in Ghidra in TADADM version K, not measured on lane 2's
+   version L (whose addresses differ, measurement section 4). Code 5 and what clears the word behind code
+   3 are NOT VALIDATED there, and what SINADD word 0 is on lane 2 is open. So all of it stays stopped by
+   name until a caller sends the full form on lane 2 (or a refusal is provoked there) and it is measured.
+   The success answer measured on L is 28 bytes: the 4-byte head and a 24-byte block (7CORS five bytes,
+   then 1F, 7LUN, 15h elements), which is the 24-byte accept of RetroIO's notes.
+6. **@TADADM**: the heading, a free or disabled TAD's line, a partner on another system, and the line ends.
+7. **ESCAPE** on an unbound TAD, a second ESCAPE at ENTER or logged in, no background program left.
+8. FLAGB bit 15 is cleared at the bind here; whether the bind or the next ESCAPE clears it was not told
    apart. The 28h record's exact bytes are not in the measurement file (elements only); the parser takes
    a 00 between elements as fill (the 67-byte length needs one) - an inference.
 

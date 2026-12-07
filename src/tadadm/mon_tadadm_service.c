@@ -1,0 +1,352 @@
+/*
+ * mon_tadadm_service.c - TADADM as a service on ndmonlib's XMSG kernel (mon_tadadm_service.h).
+ *
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Ronny Hansen
+ *
+ * Sources: nd-lang docs/measurements/tad-login-lane2-2026-12-07.md (section 6, the guest MON trace of
+ * TADADM and CONNECT-TO on lane 2), nd-lang docs/measurements/xmsg-tadadm-functions-2026-12-06.md, and
+ * sintranx src/docs/analysis-tadadm-connect-to.md "Measured on lane 2" (TADADM's start-up in order).
+ * Where a choice below was not measured, the comment says so and BUGS.md M80 lists it.
+ */
+#include "mon_tadadm_service.h"
+
+#include <stdio.h>
+#include <string.h>
+
+/* The size of the buffers TADADM and the driver take with XFGET: NOT MEASURED (the trace gives the
+ * calls, not A). Large enough for every message measured (the XSGNI answer, the 28-byte answer). */
+#define SVC_BUFFER 128u
+
+static int stop_text(const char **why, char *buf, size_t max, const char *what, int st) {
+    snprintf(buf, max, "%s gave %d: not measured (BUGS.md M80)", what, st);
+    *why = buf;
+    return MON_TADADM_STOP;
+}
+
+int mon_tadadm_service_start(MonTadadmService *s, MonXmsg *k, const char **why) {
+    static char text[256];
+    if (!k) {
+        *why = "START-TADADM: XMSG is not running (TADADM's XFDUM check; the answer then is not measured)";
+        return MON_TADADM_STOP;
+    }
+    if (s->phase != MON_TADADM_SVC_STOPPED || s->port != 0u || s->port2 != 0u) {
+        *why = "START-TADADM while TADADM runs, or again after STOP-TADADM: not measured (BUGS.md M80)";
+        return MON_TADADM_STOP;
+    }
+    s->k = k;
+    mon_tadadm_start(&s->adm);
+    /* 1. XFPRV with A = -1: T 1 on lane 2; what privilege allows is used by no function built here, so
+     *    nothing is kept (as the MON 200B door). 2. XFOPN, XFP2M. */
+    int st = mon_xmsg_open(k, MON_TADADM_TASK, &s->port);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFOPN", st);
+    st = mon_xmsg_p2m(k, MON_TADADM_TASK, s->port, &s->magic);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFP2M", st);
+    /* 3. XFGET and the XSGNI letter `00 45 00 06 01 04 00 64 00 00` (parameter 1 = the system, port
+     *    word 0), sent XFSND+XFSEC+XFROU. */
+    uint16_t msg = 0;
+    st = mon_xmsg_get(k, MON_TADADM_TASK, SVC_BUFFER, &msg);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFGET", st);
+    const uint16_t sys = mon_xmsg_system_number_of(k);
+    const uint8_t gni[10] = {0x00, 0x45, 0x00, 0x06, 0x01, 0x04, (uint8_t)(sys >> 8), (uint8_t)sys, 0x00, 0x00};
+    uint32_t written = 0;
+    st = mon_xmsg_write(k, MON_TADADM_TASK, 0u, gni, sizeof gni, 0, &written);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFWRI of the XSGNI letter", st);
+    st = mon_xmsg_send_xrout(k, MON_TADADM_TASK, MON_XF_OPT_SEC, s->port);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XSGNI letter to XROUT", st);
+    s->phase = MON_TADADM_SVC_WAIT_GNI;
+    return MON_TADADM_OK;
+}
+
+void mon_tadadm_service_stop(MonTadadmService *s) {
+    mon_tadadm_stop(&s->adm);
+    /* XFCLS on port 11B (measured). The second port: what STOP-TADADM does with it was not seen. */
+    if (s->k && s->port != 0u) (void)mon_xmsg_close(s->k, MON_TADADM_TASK, (int32_t)s->port);
+    s->port = 0u;
+    s->phase = MON_TADADM_SVC_STOPPED;
+}
+
+/* XROUT's answer to one of the start-up letters, on TADADM's port: 1 taken (bytes in b, *n), 0 none
+ * yet, or MON_TADADM_STOP. */
+static int startup_answer(MonTadadmService *s, uint8_t *b, uint32_t *n, const char **why) {
+    static char text[256];
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    /* The XSGNI answer: how TADADM reads it is not in the measurement ("it reads the answer"); the
+     * XSNAM answer: XFRRH+XFWTF. Inside ndmonlib both are the same kernel receive. */
+    const int type = mon_xmsg_receive(s->k, MON_TADADM_TASK, 0u, s->port, &r);
+    if (type == 0) return 0;
+    if (type != MON_XM_ROU) return stop_text(why, text, sizeof text, "TADADM's start-up: XROUT's answer (type)", type);
+    const int st = mon_xmsg_read(s->k, MON_TADADM_TASK, b, SVC_BUFFER, 0, n);
+    (void)mon_xmsg_release(s->k, MON_TADADM_TASK);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's start-up: XFREA of XROUT's answer", st);
+    return 1;
+}
+
+/* A header-only message `00 00 00 02 <type> 00` to the TAD's partner from TADADM's second port, as
+ * section 6 steps 8 and 9: XFM2P, XFGET, XFSCM, XFWHD, XFSND 121014B (XFSEC + XFHIP + XFWTF). The
+ * second port is opened the first time it is needed: when TADADM opened 14B on lane 2 was not seen. */
+static int to_partner(MonTadadmService *s, const MonTad *tad, uint8_t type, const char **why) {
+    static char text[256];
+    if (tad->partner_system != mon_xmsg_system_number_of(s->k)) {
+        *why = "TADADM: FCh/FDh (XFSND 121014B) to a partner on another system: not measured (BUGS.md M80)";
+        return MON_TADADM_STOP;
+    }
+    MonXmsg *k = s->k;
+    int st;
+    if (s->port2 == 0u) {
+        st = mon_xmsg_open(k, MON_TADADM_TASK, &s->port2);
+        if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFOPN of its second port", st);
+        st = mon_xmsg_p2m(k, MON_TADADM_TASK, s->port2, &s->magic2);
+        if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFP2M of its second port", st);
+    }
+    uint16_t port = 0, system = 0;
+    st = mon_xmsg_m2p(k, tad->partner_magic, &port, &system);
+    if (st < 1) return stop_text(why, text, sizeof text, "TADADM's XFM2P of the partner", st);
+    uint16_t msg = 0;
+    st = mon_xmsg_get(k, MON_TADADM_TASK, SVC_BUFFER, &msg);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFGET", st);
+    st = mon_xmsg_set_current(k, MON_TADADM_TASK, msg, -1);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFSCM", st);
+    uint8_t h[MON_TADADM_HEADER];
+    mon_tadadm_header(type, h);
+    st = mon_xmsg_write_header(k, MON_TADADM_TASK, h);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFWHD", st);
+    /* XFWTF has nothing to wait for on a local port (as the door, mon_200B XFSND) */
+    st = mon_xmsg_send(k, MON_TADADM_TASK, MON_XF_OPT_SEC | MON_XF_OPT_HIP, tad->partner_magic, s->port2);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFSND 121014B to the partner", st);
+    return MON_TADADM_OK;
+}
+
+/* The routed connect letter (type XMROU): the free/busy count, written over the letter with XFWRI+XFRES
+ * and sent plain to the sender (section 6 step 4). */
+static int serve_letter(MonTadadmService *s, uint32_t sender, const char **why) {
+    static char text[256];
+    MonXmsg *k = s->k;
+    uint8_t b[SVC_BUFFER];
+    uint32_t n = 0;
+    int st = mon_xmsg_read(k, MON_TADADM_TASK, b, sizeof b, 0, &n);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFREA of the routed letter", st);
+    uint8_t out[MON_TADADM_COUNT_ANSWER];
+    if (mon_tadadm_connect_letter(&s->adm, b, n, out, why) != MON_TADADM_OK) return MON_TADADM_STOP;
+    uint32_t written = 0;
+    st = mon_xmsg_write(k, MON_TADADM_TASK, MON_XF_OPT_RES, out, sizeof out, 0, &written);
+    if (st != 1 || written != sizeof out)
+        return stop_text(why, text, sizeof text, "TADADM's XFWRI+XFRES of the free/busy answer", st);
+    st = mon_xmsg_send(k, MON_TADADM_TASK, 0u, sender, s->port);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFSND of the free/busy answer", st);
+    return MON_TADADM_OK;
+}
+
+/* The connect request (type XMTNO): section 6 steps 6 and 7. */
+static int serve_request(MonTadadmService *s, uint32_t sender, const char **why) {
+    static char text[256];
+    MonXmsg *k = s->k;
+    uint8_t b[SVC_BUFFER];
+    uint32_t n = 0;
+    int st = mon_xmsg_read(k, MON_TADADM_TASK, b, sizeof b, 0, &n);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFREA of the connect request", st);
+    /* The TAD's port. On lane 2 TADADM's XFP2M named port 13B, which no level-1 program had opened:
+     * the driver's (INIBDR opens one when PORTNO is 0, NPL source J; on L not traced). Here the driver
+     * task opens it. Both lane-2 connections got 13B, so the port is closed again at DISCONN. */
+    uint16_t tport = 0;
+    st = mon_xmsg_open(k, MON_TAD_DRIVER_TASK, &tport);
+    if (st != 1) return stop_text(why, text, sizeof text, "the TAD driver's XFOPN", st);
+    MonTadadmPorts p;
+    memset(&p, 0, sizeof p);
+    p.tad_port = tport;
+    st = mon_xmsg_p2m(k, MON_TAD_DRIVER_TASK, tport, &p.tad_magic);
+    if (st == 1) {
+        uint16_t pport = 0, psys = 0;
+        st = mon_xmsg_m2p(k, sender, &pport, &psys);
+        p.partner_system = psys;
+        p.partner_magic = sender;
+        p.partner_port = pport;
+    }
+    if (st < 1) {
+        (void)mon_xmsg_close(k, MON_TAD_DRIVER_TASK, (int32_t)tport);
+        return stop_text(why, text, sizeof text, "XFP2M/XFM2P for the connect", st);
+    }
+    uint8_t out[MON_TADADM_CONNECT_ANSWER];
+    MonTad *tad = NULL;
+    if (mon_tadadm_connect_request(&s->adm, b, n, &p, out, &tad, why) != MON_TADADM_OK) {
+        (void)mon_xmsg_close(k, MON_TAD_DRIVER_TASK, (int32_t)tport);
+        return MON_TADADM_STOP;
+    }
+    /* XFWRI and XFSND of the answer, no XFGET between: written over the request. Which XFSND form
+     * (TADADM has plain, XFROU+XFSEC, XFSEC+XFHIP+XFWTF, XFROU+XFHIP) was not told apart in the trace;
+     * plain, as its free/busy answer. */
+    uint32_t written = 0;
+    st = mon_xmsg_write(k, MON_TADADM_TASK, MON_XF_OPT_RES, out, sizeof out, 0, &written);
+    if ((st != 1 || written != sizeof out) && (sender >> 16) != mon_xmsg_system_number_of(k)) {
+        /* The request came from another system: the kernel keeps such a message in a buffer of its own
+         * length (mon_xmsg_net_deliver), and what size SINTRAN III gives it was not measured. */
+        snprintf(text, sizeof text,
+                 "TADADM: the 28-byte answer written over a %u-byte connect request from another system "
+                 "(system %u) does not fit: the size of that buffer in SINTRAN III is not measured (BUGS.md M80)",
+                 (unsigned)n, (unsigned)(sender >> 16));
+        *why = text;
+        return MON_TADADM_STOP;
+    }
+    if (st != 1 || written != sizeof out)
+        return stop_text(why, text, sizeof text, "TADADM's XFWRI of the 28-byte answer (over the request)", st);
+    st = mon_xmsg_send(k, MON_TADADM_TASK, 0u, sender, s->port);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFSND of the 28-byte answer", st);
+    /* The driver's first letter `00 00 00 02 18 00` from the TAD's port (section 6 step 7, as CONNECT-TO
+     * read it). The driver's own XMSG calls are not traced: its send options are not known; plain. */
+    uint16_t msg = 0;
+    static const uint8_t first[6] = {0x00, 0x00, 0x00, 0x02, 0x18, 0x00};
+    st = mon_xmsg_get(k, MON_TAD_DRIVER_TASK, SVC_BUFFER, &msg);
+    if (st == 1) st = mon_xmsg_write(k, MON_TAD_DRIVER_TASK, 0u, first, sizeof first, 0, &written);
+    if (st == 1) st = mon_xmsg_send(k, MON_TAD_DRIVER_TASK, 0u, sender, tport);
+    if (st != 1) return stop_text(why, text, sizeof text, "the TAD driver's first letter (18h)", st);
+    return MON_TADADM_OK;
+}
+
+/* The 28h record on the second port: XFRCV+XFWTF, XFREA, XFREL, XFM2P (section 6 step 8). The TAD is
+ * the one whose partner sent it. */
+static int serve_record(MonTadadmService *s, uint32_t sender, const char **why) {
+    static char text[256];
+    MonXmsg *k = s->k;
+    uint8_t b[SVC_BUFFER];
+    uint32_t n = 0;
+    int st = mon_xmsg_read(k, MON_TADADM_TASK, b, sizeof b, 0, &n);
+    (void)mon_xmsg_release(k, MON_TADADM_TASK);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFREA of the 28h record", st);
+    MonSystem *sys = mon_system();
+    for (size_t i = 0; i < sys->tad_count; i++) {
+        MonTad *tad = &sys->tads[i];
+        if (tad->portno != 0u && tad->partner_magic == sender) return mon_tadadm_user_record(tad, b, n, why);
+    }
+    *why = "TADADM: a message on its second port from a port that is no TAD's partner: not measured (BUGS.md M80)";
+    return MON_TADADM_STOP;
+}
+
+int mon_tadadm_service_run(MonTadadmService *s, const char **why) {
+    static char text[256];
+    if (s->phase == MON_TADADM_SVC_STOPPED || !s->k) return MON_TADADM_OK;
+    MonXmsg *k = s->k;
+    uint8_t b[SVC_BUFFER];
+    uint32_t n = 0;
+    if (s->phase == MON_TADADM_SVC_WAIT_GNI) {
+        const int got = startup_answer(s, b, &n, why);
+        if (got <= 0) return got == 0 ? MON_TADADM_OK : MON_TADADM_STOP;
+        /* Lane 2: system 100, *XM-FIDO. What TADADM does with the name is not known; only the XRSOK
+         * status (byte 1 = 0) was seen. */
+        if (n < 4u || b[1] != 0u) {
+            *why = "TADADM: an XSGNI answer that is not XRSOK: not measured (BUGS.md M80)";
+            return MON_TADADM_STOP;
+        }
+        /* 4. XSNAM *TADADM: the letter `00 42 00 08 FF 07 "*TADADM"`, sent XFSND+XFROU. */
+        static const uint8_t nam[13] = {0x00, 0x42, 0x00, 0x08, 0xFF, 0x07, '*', 'T', 'A', 'D', 'A', 'D', 'M'};
+        uint16_t msg = 0;
+        uint32_t written = 0;
+        int st = mon_xmsg_get(k, MON_TADADM_TASK, SVC_BUFFER, &msg);
+        if (st == 1) st = mon_xmsg_write(k, MON_TADADM_TASK, 0u, nam, sizeof nam, 0, &written);
+        if (st == 1) st = mon_xmsg_send_xrout(k, MON_TADADM_TASK, 0u, s->port);
+        if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XSNAM letter", st);
+        s->phase = MON_TADADM_SVC_WAIT_NAME;
+        return MON_TADADM_OK;
+    }
+    if (s->phase == MON_TADADM_SVC_WAIT_NAME) {
+        const int got = startup_answer(s, b, &n, why);
+        if (got <= 0) return got == 0 ? MON_TADADM_OK : MON_TADADM_STOP;
+        static const uint8_t ok[4] = {0x00, 0x00, 0x00, 0x00}; /* MONYG V: four bytes of 0 */
+        if (n != 4u || memcmp(b, ok, 4u) != 0) {
+            *why = "TADADM: an XSNAM answer other than XRSOK: not measured (BUGS.md M80)";
+            return MON_TADADM_STOP;
+        }
+        /* 5. XFREL (done), XFDUM, MON 123B: nothing for the kernel. */
+        s->phase = MON_TADADM_SVC_SERVING;
+        return MON_TADADM_OK;
+    }
+    /* Serving. TADADM's port: routed letters and connect requests. */
+    for (;;) {
+        MonXmsgReceived r;
+        memset(&r, 0, sizeof r);
+        const int type = mon_xmsg_receive(k, MON_TADADM_TASK, 0u, s->port, &r);
+        if (type == 0) break;
+        if (type < 0) return stop_text(why, text, sizeof text, "TADADM's XFRCV", type);
+        int st;
+        if (type == MON_XM_ROU) st = serve_letter(s, r.sender_magic, why);
+        else if (type == MON_XM_TNO) st = serve_request(s, r.sender_magic, why);
+        else {
+            snprintf(text, sizeof text, "TADADM: a message of type %d on its port: not measured (BUGS.md M80)", type);
+            *why = text;
+            st = MON_TADADM_STOP;
+        }
+        if (st != MON_TADADM_OK) return st;
+    }
+    if (s->port2 != 0u) {
+        for (;;) {
+            MonXmsgReceived r;
+            memset(&r, 0, sizeof r);
+            const int type = mon_xmsg_receive(k, MON_TADADM_TASK, 0u, s->port2, &r);
+            if (type == 0) break;
+            if (type < 0) return stop_text(why, text, sizeof text, "TADADM's XFRCV on its second port", type);
+            if (serve_record(s, r.sender_magic, why) != MON_TADADM_OK) return MON_TADADM_STOP;
+        }
+    }
+    /* The TAD driver's ports: only DISCONN is built (mon_tad_partner_message). */
+    MonSystem *sys = mon_system();
+    for (size_t i = 0; i < sys->tad_count; i++) {
+        MonTad *tad = &sys->tads[i];
+        const uint16_t port = tad->portno;
+        if (port == 0u || mon_xmsg_port_owner(k, port) != MON_TAD_DRIVER_TASK) continue;
+        MonXmsgReceived r;
+        memset(&r, 0, sizeof r);
+        const int type = mon_xmsg_receive(k, MON_TAD_DRIVER_TASK, 0u, port, &r);
+        if (type == 0) continue;
+        if (type < 0) return stop_text(why, text, sizeof text, "the TAD driver's receive", type);
+        const int st = mon_xmsg_read(k, MON_TAD_DRIVER_TASK, b, sizeof b, 0, &n);
+        if (st != 1) return stop_text(why, text, sizeof text, "the TAD driver's read", st);
+        if (mon_tad_partner_message(tad, b, n, why) != MON_TADADM_OK) return MON_TADADM_STOP;
+        (void)mon_xmsg_release(k, MON_TAD_DRIVER_TASK);
+        (void)mon_xmsg_close(k, MON_TAD_DRIVER_TASK, (int32_t)port);
+    }
+    return MON_TADADM_OK;
+}
+
+int mon_tadadm_service_escape(MonTadadmService *s, MonTad *tad, MonSession *session, MonLogIn *login,
+                              const char **why) {
+    static char text[256];
+    if (s->phase != MON_TADADM_SVC_SERVING) {
+        *why = "ESCAPE on a TAD while TADADM does not serve: not measured (BUGS.md M80)";
+        return MON_TAD_STOP;
+    }
+    const int e = mon_tad_escape(tad, why);
+    if (e != MON_TAD_ENTER) return e;
+    char add_why[120];
+    if (mon_session_add_why(session, tad->lu, add_why, sizeof add_why) != tad->lu) {
+        snprintf(text, sizeof text, "ESCAPE on TAD %u: its session could not be put on the list: %s", (unsigned)tad->lu,
+                 add_why);
+        *why = text;
+        return MON_TAD_STOP;
+    }
+    mon_login_begin(login, session);
+    if (to_partner(s, tad, MON_TADADM_TYPE_ESCAPE, why) != MON_TADADM_OK) return MON_TAD_STOP;
+    return MON_TAD_ENTER;
+}
+
+int mon_tadadm_service_logged_in(MonTadadmService *s, MonTad *tad, const char **why) {
+    mon_tad_logged_in(tad);
+    return to_partner(s, tad, MON_TADADM_TYPE_LOGGED_IN, why);
+}
+
+int mon_tadadm_service_logged_out(MonTadadmService *s, MonTad *tad, const char **why) {
+    mon_tad_logged_out(tad);
+    return to_partner(s, tad, MON_TADADM_TYPE_ESCAPE, why);
+}
+
+int mon_tadadm_service_list(const MonTadadmService *s, uint16_t lu, char *line, size_t max, const char **why) {
+    if (!s->adm.running) {
+        snprintf(line, max, "%s", mon_tadadm_not_started[0]);
+        return MON_TADADM_OK;
+    }
+    const MonTad *tad = mon_tad_find(lu);
+    if (!tad) {
+        *why = "@TADADM: no such TAD";
+        return MON_TADADM_STOP;
+    }
+    return mon_tadadm_list_line(tad, line, max, why);
+}
