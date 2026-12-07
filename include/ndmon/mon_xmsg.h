@@ -218,7 +218,12 @@ int mon_xmsg_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t
 int mon_xmsg_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_t disp,
                   uint32_t *nread);
 
-/* XFSND: the current message to magic (0xFFFFFFFF: to the last sender this task received from),
+/* XFSND to magic number -1: the magic number of the current message's own last sender. 1, MON_XE_NDM
+ * with no current message, MON_XMSG_NOT_BUILT for a message that is not a received XMTNO (why in
+ * mon_xmsg_why). nd-lang probe MONZA. */
+int mon_xmsg_reply_magic(MonXmsg *k, MonXmsgTask task, uint32_t *magic);
+/* XFSND: the current message to magic (0xFFFFFFFF: to the current message's own last sender, as
+ * mon_xmsg_reply_magic),
  * from the task's port from_port (0 = default); options MON_XF_OPT_HIP. The message leaves the
  * task. 1, an XE error, or MON_XMSG_NOT_BUILT (another system, secure, to XROUT). */
 int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic, uint16_t from_port);

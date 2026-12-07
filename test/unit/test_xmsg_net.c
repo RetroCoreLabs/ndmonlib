@@ -581,8 +581,9 @@ static void test_two_kernels(void)
     CHECK(mon_xmsg_read(kb, SERVER, got, sizeof got, 0, &nread) == 1 && nread == 5u && memcmp(got, "HELLO", 5u) == 0);
     CHECK(mon_xmsg_release(kb, SERVER) == 1);
 
-    /* The answer, to the last sender (A D = -1). */
-    CHECK(send_bytes(kb, SERVER, pb, 0xFFFFFFFFu, 0u, "WORLD!") == 1);
+    /* The answer, a new message to the sender by its magic number (-1 would be the new message's own
+     * sender, not the client: nd-lang probe MONZA V on lane 2). */
+    CHECK(send_bytes(kb, SERVER, pb, ma, 0u, "WORLD!") == 1);
     pump_two(na, nb, t, &bad);
     pass_two(na, nb, &t, 100u, &bad);
     memset(&r, 0, sizeof r);

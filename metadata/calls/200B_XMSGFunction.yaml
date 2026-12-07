@@ -195,6 +195,8 @@ emulation:
       evidence: 'nd-lang docs/measurements/tad-login-lane2-2026-12-07.md section 6 steps 2 and 3 (lane 2, nd100x guest MON trace, nd-lang 0692f651); ndmonlib BUGS M80'
     - claim: 'XFSND 021014B (XFSEC + XFHIP, no XFWTF) to an open port of this system, from a background program of SYSTEM: T 1, A 1, D X as loaded, at once; the port then holds it as XMTHI, type 3 (XFPST T 3, A the sender hashed) - the same as 121014B. COS-CONN-TO-E02 sends this form from its ESCAPE handler (sintranx, P 120455B)'
       evidence: 'nd-lang probe MONYT (MONYG with case L 021014B), lane 2, docs/measurements/xmsg-tadadm-functions-2026-12-06.md section MONYT'
+    - claim: 'XFSND to magic number -1 (A D 177777B) sends the current message to its own last sender, not to the port the task received from last: P2 and P3 each sent a message to P1, P1 received both, set the FIRST one current again with XFSCM (D = P1) and sent it with T 021014B, A D -1, X P1: T 1, A 1, D X as loaded (D stays 177777B); the message was then on P2 (XFPST T 3 XMTHI, A P1 hashed, D the first message, X 1), and P3 was empty. A message from XFGET that was never received, sent the same way: T 1, A 1, D X as loaded, and it was on P1, the sending port itself, as type 2 (XMROU). Also seen: the second of two XFSND 14B to the same port (P3 to P1, with P2''s message still queued) answered A 2, the first A 1. COS-CONN-TO-E02''s ESCAPE handler sends this form (XFSCM of a message the TAD port sent it, XFWRI, XFSND 021014B to -1)'
+      evidence: 'nd-lang probe MONZA, lane 2, docs/measurements/xmsg-tadadm-functions-2026-12-06.md section MONZA'
   unverified:
     - 'XSCRS: the free count as LIST-NAMES shows it, XSCRS without parameter 2 or 3 or with parameter 3 other than 1, a SECURE letter to a connection port with no seat left, XSNSP with a count of 0 or less (the COSMOS Programmer Guide says it may decrement): not measured (stopped by name). XSNSP with a count above 1 adds that many by the Communication Guide ND-60.134.2 4.4.2.3; only 1 was measured.'
     - 'XFSND with XFSEC to a magic number never given, or to one whose port is open again under another random part; XFSEC with other option bits; a secure message whose receiver ends while it is current (guide 4.3.2.8): not measured, stopped by name or not built.'
@@ -520,3 +522,8 @@ changes:
     old: 'XFSND with XFSEC + XFHIP and no XFWTF to a port of this system stopped by name'
     new: 'XFSND 021014B to a port of this system answered as 121014B, as measured; XFHIP alone still stops by name'
     why: 'COS-CONN-TO-E02 sends it from its ESCAPE handler; nd-lang probe MONYT on lane 2'
+  - date: '2026-12-07'
+    field: emulation (XFSND)
+    old: 'XFSND to magic number -1 went to the port the task received from last, and through the ND-100 door it stopped by name'
+    new: 'XFSND to -1 goes to the current message''s own sender for a received XMTNO message; any other message to -1 stops by name'
+    why: 'COS-CONN-TO-E02 stopped in its ESCAPE handler at XFSND 021014B to -1; nd-lang probe MONZA on lane 2'

@@ -574,12 +574,22 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
             return stop(ctx, "XFSND: the session has no background program, so no XMSG task (not measured)");
-        const uint32_t magic = ((uint32_t)(a->InA & 0xFFFFu) << 16) | (a->InD & 0xFFFFu);
-        const int remote = (magic >> 16) != mon_system()->xmsg_system_number;
+        uint32_t magic = ((uint32_t)(a->InA & 0xFFFFu) << 16) | (a->InD & 0xFFFFu);
+        /* -1: the current message's own last sender (nd-lang probe MONZA on lane 2: COS-CONN-TO-E02's
+         * ESCAPE handler sets a message it received current with XFSCM and sends it so); A D stay as
+         * loaded, -1 (MONZA P) */
         if (magic == 0xFFFFFFFFu) {
-            snprintf(text, sizeof text, "XFSND to magic number -1 (the last sender) through the door: not measured");
-            return stop(ctx, text);
+            const int r = mon_xmsg_reply_magic(k, task, &magic);
+            if (r == MON_XMSG_NOT_BUILT) {
+                snprintf(text, sizeof text, "%s: not measured", mon_xmsg_why(k));
+                return stop(ctx, text);
+            }
+            if (r != 1) {
+                snprintf(text, sizeof text, "XFSND to magic number -1 gave %d: not measured", r);
+                return stop(ctx, text);
+            }
         }
+        const int remote = (magic >> 16) != mon_system()->xmsg_system_number;
         /* XFSEC + XFHIP (T 021014B), COS-CONN-TO-E02's form in its ESCAPE handler: nd-lang probe MONYT
          * on lane 2 answered it as 121014B above (T 1, A 1, D X as loaded; XMTHI, type 3). XFHIP
          * alone to this system is not measured. */

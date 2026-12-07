@@ -6,6 +6,26 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M85 - 200B XFSND to magic number -1: built for a received message, two answers open (2026-12-07)
+
+Measured on lane 2 (nd-lang `docs/measurements/xmsg-tadadm-functions-2026-12-06.md` section MONZA, probe MONZA):
+P2 and P3 each sent a message to P1; P1 received both, set the FIRST one current again with XFSCM and sent it
+with XFSND 021014B, A D -1: T 1, A 1, D X as loaded, and it reached P2 - the message's own sender, kept in the
+message (the Communication Guide's FROM-PORT), not the port the task received from last. ndmonlib kept "the
+last sender" per task and the ND-100 door stopped every -1 by name; COS-CONN-TO-E02's ESCAPE handler (XFSCM of
+the message its TAD port sent, XFWRI, XFSND 021014B to -1) stopped there.
+
+Built (`test_calling` MONZA, 2 checks failed first): `mon_xmsg_reply_magic` gives the current message's sender
+for a received XMTNO message; the kernel's -1 and the 200B door use it.
+
+Open:
+- A message from XFGET that was never received, sent to -1: lane 2 put it on the sending port itself as type 2
+  (XMROU) (MONZA U to W). Not understood; stops by name. So does -1 for a message of any other type (XMTHI,
+  XMROU, XMTRE), and -1 with no current message.
+- The second of two XFSND 14B to the same port (MONZA L, with the first message still queued there) answered
+  A 2, the first A 1; ndmonlib always gives A 1. Whether A is the queue length at the receiver is not shown by
+  one case.
+
 ## M84 - ESCAPE into a user escape handler (300B) of an ND-100 program (built for 1B and 267B 2026-12-07; open parts)
 
 Measured on lane 2 (nd-lang `docs/measurements/user-escape-nd100-2026-12-07.md`, probes EUSLA, EUSLB, EUSLC):

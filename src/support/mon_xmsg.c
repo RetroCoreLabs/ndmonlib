@@ -53,8 +53,6 @@ typedef struct XmsgPort {
 typedef struct XmsgTask {
     MonXmsgTask id;
     uint16_t current;       /* current message index, NO_INDEX when none */
-    uint32_t last_sender;   /* magic of the last message received, for XFSND with AD = -1 */
-    int      has_sender;
     uint32_t alloc_size;    /* XFALM: the size of its allocated messages, 0 when none */
 } XmsgTask;
 
@@ -1006,6 +1004,27 @@ int mon_xmsg_route_forward(MonXmsg *k, MonXmsgNetSend *s, const char **why)
     return 1;
 }
 
+/* XFSND to magic number -1 goes to the current message's own last sender, the FROM-PORT XMSG keeps in
+ * the message descriptor (Communication Guide ND-60.134.2 4.6.2.3), not to the port the task received
+ * from last: nd-lang probe MONZA on lane 2 received a message from P2, then one from P3, set the first
+ * current again with XFSCM and sent it to -1; it reached P2 (rows P, Q, R). Measured for a received
+ * XMTNO message only. A message from XFGET that was never received reached the sending port itself as
+ * type 2 (rows U to W), which is not understood: not built, like every other type. */
+int mon_xmsg_reply_magic(MonXmsg *k, MonXmsgTask task, uint32_t *magic)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgTask *t = NULL;
+    const XmsgMessage *x = current_of(k, task, &t);
+    if (!x) return MON_XE_NDM;
+    if (x->type != MON_XM_TNO) {
+        (void)snprintf(k->why, sizeof k->why, "XFSND to -1 of a message of type %d (only a received XMTNO is measured)",
+                       x->type);
+        return MON_XMSG_NOT_BUILT;
+    }
+    *magic = x->sender_magic;
+    return 1;
+}
+
 int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic, uint16_t from_port)
 {
     if (!k) return MON_XE_NRU;
@@ -1017,8 +1036,8 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
     const uint16_t from = port_of(k, task, from_port);
     if (from == NO_INDEX) return MON_XE_IPN;
     if (magic == 0xFFFFFFFFu) {
-        if (!t->has_sender) return MON_XMSG_NOT_BUILT;   /* reply with no sender: not known */
-        magic = t->last_sender;
+        const int r = mon_xmsg_reply_magic(k, task, &magic);
+        if (r != 1) return r;
     }
     if ((magic >> 16) != k->system) return send_remote(k, t, x, options, magic, from);
     /* XFSEC with another option bit is not measured, but for XFHIP (XFSND 121014B, nd-lang probe
@@ -1121,8 +1140,6 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     x->owner = task;
     x->disp = 0u;
     t->current = m;
-    t->last_sender = x->sender_magic;
-    t->has_sender = 1;
     out->type = x->type;
     out->sender_magic = x->sender_magic;
     out->port = (uint16_t)(i + 1u);

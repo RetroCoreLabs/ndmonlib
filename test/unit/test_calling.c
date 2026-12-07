@@ -2032,6 +2032,82 @@ static void test_200B_xfsnd_hip_local(void)
     mon_xmsg_system_stop();
 }
 
+/* XFSND to magic number -1, the form COS-CONN-TO-E02 sends from its ESCAPE handler (XFSCM of a message
+ * it received, XFWRI, XFSND 021014B with A D = -1): nd-lang probe MONZA on lane 2
+ * (docs/measurements/xmsg-tadadm-functions-2026-12-06.md there, section MONZA). P2 and P3 each sent one
+ * message to P1; P1 received both, set the first current again and sent it to -1: T 1, A 1, D X as
+ * loaded, and it reached P2, the first message's own sender, not P3, the last one received (Q, R). A
+ * message from XFGET, never received, sent to -1 reached P1 itself as type 2: not built, stops by name. */
+static void test_200B_xfsnd_last_sender(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFSND to -1, the message's own sender (MONZA) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    uint16_t port[3], low[3];
+    for (int i = 0; i < 3; i++) {
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZA A-C: XFOPN");
+        port[i] = (uint16_t)c.a;
+    }
+    for (int i = 0; i < 3; i++) {
+        nd100_init(&c);
+        c.t = 027; c.a = port[i];
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0144, "MONZA D-F: XFP2M");
+        low[i] = (uint16_t)c.d;
+    }
+    for (int i = 1; i < 3; i++) {
+        nd100_init(&c);
+        c.t = 2; c.a = 010;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZA G, J: XFGET 10B");
+        nd100_init(&c);
+        c.t = 5; c.a = 040502; c.d = 041504; c.x = 042506;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZA H, K: XFWHD");
+        nd100_init(&c);
+        c.t = 014; c.a = 0144; c.d = low[0]; c.x = port[i];
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZA I, L: XFSND 14B to P1");
+    }
+    uint16_t first = 0;
+    for (int i = 1; i < 3; i++) {
+        nd100_init(&c);
+        c.t = 015; c.a = port[0];
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == (uint16_t)(020000u ^ low[i]),
+              "MONZA M, N: XFRCV P1: T 1, A the sender hashed (P2, then P3)");
+        if (i == 1) first = (uint16_t)c.d;
+    }
+    nd100_init(&c);
+    c.t = 010; c.a = first; c.d = port[0];
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZA O: XFSCM the first message, port P1");
+    nd100_init(&c);
+    c.t = 021014; c.a = 0177777; c.d = 0177777; c.x = port[0];
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 1 && c.d == 0177777
+              && c.x == port[0],
+          "MONZA P: XFSND 021014B to -1: T 1, A 1, D X as loaded");
+    nd100_init(&c);
+    c.t = 016; c.a = port[1];
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 3 && c.a == (uint16_t)(020000u ^ low[0])
+              && c.d == first && c.x == 1,
+          "MONZA Q: XFPST P2: the first message is there, T 3 (XMTHI), A P1 hashed, X 1");
+    nd100_init(&c);
+    c.t = 016; c.a = port[2];
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0 && c.x == 0, "MONZA R: XFPST P3: empty");
+    nd100_init(&c);
+    c.t = 2; c.a = 010;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZA U: XFGET 10B");
+    nd100_init(&c);
+    c.t = 021014; c.a = 0177777; c.d = 0177777; c.x = port[0];
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested,
+          "MONZA V: XFSND to -1 of a message never received: stopped by name (lane 2: to P1 as type 2, not built)");
+    nd100_init(&c);
+    c.t = 1;
+    (void)run_nd100(&ctx, &c, 0200);
+    mon_xmsg_system_stop();
+}
+
 /* XFPRV from an RT program, and XFPST and XFRRH with XFWAK (CONNECT-TO's main loop), as nd-lang
  * probes MONYH, MONYI and MONYJ measured them on lane 2, each run as an RT program of user SYSTEM
  * (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md there). */
@@ -3051,6 +3127,7 @@ int main(void)
     test_200B();
     test_200B_tadadm();
     test_200B_xfsnd_hip_local();
+    test_200B_xfsnd_last_sender();
     test_200B_remote_door();
     test_200B_tadadm_rt();
     test_200B_background_wake();
