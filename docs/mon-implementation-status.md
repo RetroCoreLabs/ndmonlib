@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 24 | 10.0% |
-| In progress | 78 | 32.4% |
-| Stub | 139 | 57.7% |
+| In progress | 80 | 33.2% |
+| Stub | 137 | 56.8% |
 | **Total** | **241** | 100% |
 
 Status values:
@@ -62,7 +62,7 @@ Table columns:
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
 | `503B` | InputString (DVINST) | Validated | 315 | `mon_503B_InputString` |  |
 
-## In progress - 78
+## In progress - 80
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -118,6 +118,8 @@ Table columns:
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 53 | `mon_267B_TimeOut` |  |
+| `276B` | EnableLocal (ELOFU) | In progress | 19 | `mon_276B_EnableLocal` |  |
+| `277B` | DisableLocal (DLOFU) | In progress | 19 | `mon_277B_DisableLocal` |  |
 | `300B` | SetEscapeHandling (EUSEL) | In progress | 18 | `mon_300B_SetEscapeHandling` |  |
 | `301B` | StopEscapeHandling (DUSEL) | In progress | 16 | `mon_301B_StopEscapeHandling` |  |
 | `302B` | OnEscLocalFunction (ELON) | In progress | 19 | `mon_302B_OnEscLocalFunction` |  |
@@ -145,7 +147,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 139
+## Stub - 137
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -245,8 +247,6 @@ Table columns:
 | `273B` | GetFileName (MGFIL) | Stub | 10 | `mon_273B_GetFileName` |  |
 | `274B` | GetFileIndexes (FOBJN) | Stub | 7 | `mon_274B_GetFileIndexes` |  |
 | `275B` | SetTerminalName (STRFI) | Stub | 6 | `mon_275B_SetTerminalName` |  |
-| `276B` | EnableLocal (ELOFU) | Stub | 6 | `mon_276B_EnableLocal` |  |
-| `277B` | DisableLocal (DLOFU) | Stub | 5 | `mon_277B_DisableLocal` |  |
 | `306B` | GetTerminalMode (GTMOD) | Stub | 6 | `mon_306B_GetTerminalMode` |  |
 | `311B` | WriteDirEntry (WDIEN) | Stub | 7 | `mon_311B_WriteDirEntry` |  |
 | `314B` | DefaultRemoteSystem (SRUSI) | Stub | 9 | `mon_314B_DefaultRemoteSystem` |  |

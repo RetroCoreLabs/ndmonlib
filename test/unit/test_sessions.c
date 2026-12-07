@@ -1207,6 +1207,29 @@ static void user_escape_calls(void)
     (void)mon_session_serve(before);
 }
 
+/* 277B DisableLocal and 276B EnableLocal from an ND-100 background program on terminal 1: the skip
+ * return with A 0 each time, twice in a row too (nd-lang docs/measurements/local-function-2026-12-07.md,
+ * probe LOCFA, lane 2). 276B takes the local handler's address in A. */
+static void local_function_calls(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    call(&s, 0277, "", 012345, 1);
+    check(answered(1, 0) && !mon_get_local_handler_enabled(1), "277B: skip, A 0, local function off");
+    call(&s, 0276, "", 0123, 1);
+    check(answered(1, 0) && mon_get_local_handler_enabled(1) && mon_get_local_handler_address(1) == 0123u,
+          "276B: skip, A 0, local handler 123B");
+    call(&s, 0276, "", 0123, 1);
+    check(answered(1, 0), "276B again: skip, A 0");
+    call(&s, 0277, "", 012345, 1);
+    check(answered(1, 0) && !mon_get_local_handler_enabled(1), "277B after 276B: skip, A 0, off");
+    s.terminal_no = 0u;
+    call(&s, 0277, "", 012345, 1);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "277B") != NULL, "277B with no terminal: stops by name");
+    (void)mon_session_serve(before);
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -1235,6 +1258,7 @@ int main(void)
     escape_local_chars();
     terminal_line_info();
     user_escape_calls();
+    local_function_calls();
     terminals();
     no_console();
     background_programs();

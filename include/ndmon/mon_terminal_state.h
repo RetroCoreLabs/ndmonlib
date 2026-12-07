@@ -133,6 +133,12 @@ typedef struct {
      * the terminal line. Kept only; what it changes was not measured. Default off (memset). */
     bool continue_after_errors;
 
+    /* FLAGB 5LCHAR and LUSADD: a user handler for the LOCAL key, set by MON 276B ELOFU (A the address)
+     * and cleared by 277B DLOFU (NPL RP-P2-MONCALLS.NPL, ELOFU/DLOFU). Kept only: no LOCAL key is
+     * delivered (terminal 1 on lane 2 has local character 0, 230B). Default off (memset). */
+    bool local_handler_enabled;
+    uint16_t local_handler_address;
+
     /* The two datafield words the terminal driver keeps from one typed character to the next
      * (SINTRAN III VSX/500 L, L07 SYMBOL-1-LIST: BRECH = -22B, DFLAG = -12B from the datafield
      * address). Only the bits below are modelled; see mon_terminal_char_step. */
@@ -389,6 +395,10 @@ bool mon_get_escape_local_off(uint32_t device_no);
 /* 332B functions 1 and 0: continue after errors on the terminal line, on or off. */
 void mon_set_continue_after_errors(uint32_t device_no, bool on);
 bool mon_get_continue_after_errors(uint32_t device_no);
+/* 276B (on, with the handler's address) and 277B (off): the user handler of the LOCAL key. */
+void mon_set_local_handler(uint32_t device_no, bool enabled, uint16_t address);
+bool mon_get_local_handler_enabled(uint32_t device_no);
+uint16_t mon_get_local_handler_address(uint32_t device_no);
 
 /* USER-DEFINED escape handler - MON 405B USTRK, 300B EUSEL / 301B DUSEL.
  * Records whether ESCAPE transfers to a program address (and which). The

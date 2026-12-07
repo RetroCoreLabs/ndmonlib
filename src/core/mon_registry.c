@@ -1647,7 +1647,7 @@ void mon_register_all_handlers(void) {
         "You may log in on remote computers through the COSMOS data network. A key on the terminal returns yo",  /* Description */
         "[I] ProgramAddress (INTEGER): Program address of local handling.",  /* Parameter details */
         mon_276B_EnableLocal,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on terminal 1 measured; no LOCAL key delivered */
         1             /* Param count */
     );
     mon_register(
@@ -1657,7 +1657,7 @@ void mon_register_all_handlers(void) {
         "DisableLocal",          /* Long name */
         "You may log in on remote computers through the COSMOS data network. A key on the terminal returns yo",  /* Description */
         mon_277B_DisableLocal,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on terminal 1 measured; no LOCAL key delivered */
         0             /* Param count */
     );
     mon_register_ex(

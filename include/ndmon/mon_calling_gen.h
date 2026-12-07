@@ -3593,6 +3593,82 @@ static inline MonResult mon_nd500_267B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 276B EnableLocal (metadata/calls/276B_EnableLocal.yaml) --------------------------------------------- */
+typedef struct MonArgs_276B {
+    uint32_t ProgramAddress;
+    uint32_t ReturnStatus;
+} MonArgs_276B;
+MonResult mon_work_276B_EnableLocal(MonContext *ctx, MonArgs_276B *a);
+
+static inline int mon_fetch_nd100_276B(MonNd100 *c, MonArgs_276B *a)
+{
+    a->ProgramAddress = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_276B(MonContext *ctx, MonNd100 *c, const MonArgs_276B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->ReturnStatus;  /* ReturnStatus */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_276B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_276B a;
+    a.ProgramAddress = 0;
+    a.ReturnStatus = 0;
+    const int e = mon_fetch_nd100_276B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_276B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_276B_EnableLocal(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_276B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 277B DisableLocal (metadata/calls/277B_DISABLELOCAL.yaml) -------------------------------------------- */
+typedef struct MonArgs_277B {
+    uint32_t ReturnStatus;
+} MonArgs_277B;
+MonResult mon_work_277B_DisableLocal(MonContext *ctx, MonArgs_277B *a);
+
+static inline int mon_fetch_nd100_277B(MonNd100 *c, MonArgs_277B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_277B(MonContext *ctx, MonNd100 *c, const MonArgs_277B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->ReturnStatus;  /* ReturnStatus */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_277B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_277B a;
+    a.ReturnStatus = 0;
+    const int e = mon_fetch_nd100_277B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_277B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_277B_DisableLocal(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_277B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 300B SetEscapeHandling (metadata/calls/300B_SetEscapeHandling.yaml) --------------------------------------- */
 typedef struct MonArgs_300B {
     uint32_t EscapeHandler;

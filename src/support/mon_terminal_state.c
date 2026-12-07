@@ -936,6 +936,32 @@ bool mon_get_continue_after_errors(uint32_t device_no) {
     return mon_session()->terminals[device_no].continue_after_errors;
 }
 
+void mon_set_local_handler(uint32_t device_no, bool enabled, uint16_t address) {
+    if (device_no >= MAX_TERMINAL_DEVICES) {
+        return;
+    }
+    TerminalState* state = &mon_session()->terminals[device_no];
+    state->initialized = true;
+    state->local_handler_enabled = enabled;
+    if (enabled) {
+        state->local_handler_address = address; /* NPL ELOFU: ZAREG=:X.LUSADD; DLOFU leaves LUSADD */
+    }
+}
+
+bool mon_get_local_handler_enabled(uint32_t device_no) {
+    if (device_no >= MAX_TERMINAL_DEVICES) {
+        return false;
+    }
+    return mon_session()->terminals[device_no].local_handler_enabled;
+}
+
+uint16_t mon_get_local_handler_address(uint32_t device_no) {
+    if (device_no >= MAX_TERMINAL_DEVICES) {
+        return 0u;
+    }
+    return mon_session()->terminals[device_no].local_handler_address;
+}
+
 /* USER-DEFINED escape handler (MON 405B USTRK / 300B EUSEL / 301B DUSEL).
  * enabled + address are recorded; the async ESCAPE->transfer is not delivered. */
 void mon_set_user_escape_handler(uint32_t device_no, bool enabled, uint32_t address) {
