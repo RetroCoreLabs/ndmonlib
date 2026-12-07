@@ -13,7 +13,7 @@
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 37,
+  "open_bugs": 39,
   "cpu": {
    "nd100": {
     "calls_with_form": 83,
@@ -3074,13 +3074,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M87",
+     "title": "227B SetEscLocalChars on the ND-100: built for terminal 1 and the escape character 33B (open, 2026-12-08)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 2
   },
   {
    "octal": "34B",
@@ -13196,7 +13202,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M87",
+     "title": "227B SetEscLocalChars on the ND-100: built for terminal 1 and the escape character 33B (open, 2026-12-08)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -13208,7 +13220,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "230B",
