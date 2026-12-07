@@ -41,8 +41,19 @@
  */
 
 #include "mon.h"
+#include "mon_calling_gen.h"
 #include "mon_log.h"
 #include "mon_terminal_state.h"
+
+/* ND-100 (the generated entry fetches A as EscapeHandler): the skip return with A 0, measured from a
+ * background program on terminal 1 (nd-lang docs/measurements/user-escape-nd100-2026-12-07.md, probe
+ * EUSLA, lane 2). The ESCAPE that reaches the handler is measured there too; its delivery is BUGS.md M84. */
+MonResult mon_work_300B_SetEscapeHandling(MonContext* ctx, MonArgs_300B* a) {
+    mon_set_user_escape_handler(1, true, a->EscapeHandler & 0xFFFFu);
+    a->ReturnStatus = 0u;
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
 
 MonResult mon_300B_SetEscapeHandling(MonContext* ctx) {
     uint32_t address = (ctx->arg_count >= 1) ? mon_read_param_word(ctx, 0) : 0;

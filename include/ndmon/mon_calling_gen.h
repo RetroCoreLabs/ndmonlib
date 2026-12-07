@@ -3593,6 +3593,82 @@ static inline MonResult mon_nd500_267B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 300B SetEscapeHandling (metadata/calls/300B_SetEscapeHandling.yaml) --------------------------------------- */
+typedef struct MonArgs_300B {
+    uint32_t EscapeHandler;
+    uint32_t ReturnStatus;
+} MonArgs_300B;
+MonResult mon_work_300B_SetEscapeHandling(MonContext *ctx, MonArgs_300B *a);
+
+static inline int mon_fetch_nd100_300B(MonNd100 *c, MonArgs_300B *a)
+{
+    a->EscapeHandler = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_300B(MonContext *ctx, MonNd100 *c, const MonArgs_300B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->ReturnStatus;  /* ReturnStatus */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_300B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_300B a;
+    a.EscapeHandler = 0;
+    a.ReturnStatus = 0;
+    const int e = mon_fetch_nd100_300B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_300B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_300B_SetEscapeHandling(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_300B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 301B StopEscapeHandling (metadata/calls/301B_StopEscapeHandling.yaml) -------------------------------------- */
+typedef struct MonArgs_301B {
+    uint32_t ReturnStatus;
+} MonArgs_301B;
+MonResult mon_work_301B_StopEscapeHandling(MonContext *ctx, MonArgs_301B *a);
+
+static inline int mon_fetch_nd100_301B(MonNd100 *c, MonArgs_301B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_301B(MonContext *ctx, MonNd100 *c, const MonArgs_301B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->ReturnStatus;  /* ReturnStatus */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_301B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_301B a;
+    a.ReturnStatus = 0;
+    const int e = mon_fetch_nd100_301B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_301B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_301B_StopEscapeHandling(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_301B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 302B OnEscLocalFunction (metadata/calls/302B_ONESCLOCALFUNCTION.yaml) -------------------------------------- */
 typedef struct MonArgs_302B {
     uint32_t ReturnStatus;

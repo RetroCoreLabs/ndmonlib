@@ -78,3 +78,24 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  last_updated: '2026-12-07'
+  verified:
+    - claim: 'ND-100 background program on terminal 1, in its escape handler after 300B: the skip return with A 0.'
+      evidence: 'nd-lang docs/measurements/user-escape-nd100-2026-12-07.md, probe EUSLA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+  unverified:
+    - '301B outside the handler, or with no 300B before; the ND-500 form.'
+calling:
+  nd100:
+    available: true
+    params: []
+    result:
+      - {name: ReturnStatus, reg: A}
+    return: {form: skip_on_ok, error_reg: A, source: {doc: measured, note: 'nd-lang docs/measurements/user-escape-nd100-2026-12-07.md'}}
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-07'
+    field: emulation, calling
+    old: '(none)'
+    new: 'the answers as measured; calling.nd100 from the manual example'
+    why: 'CONNECT-TO''s escape handling (300B) is undone by 301B; nd-lang docs/measurements/user-escape-nd100-2026-12-07.md, probe EUSLA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'

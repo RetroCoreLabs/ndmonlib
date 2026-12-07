@@ -6,6 +6,18 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M84 - ESCAPE into a user escape handler (300B) of an ND-100 program is not delivered (open, 2026-12-07)
+
+Measured on lane 2 (nd-lang `docs/measurements/user-escape-nd100-2026-12-07.md`, probe EUSLA): 300B and 301B
+from an ND-100 background program give the skip return with A 0 (built, `test_sessions`, 2 checks failed
+first). An ESCAPE typed while the program waited in 1B went to the handler with A 4, D 3777B, T 4214B, X the
+handler's address, L 177777B; the 1B did not come back.
+
+Open: ndmonlib records the handler (`mon_set_user_escape_handler`) but an ESCAPE still ends the program as a
+user break; nothing moves the program's P to the handler. That needs ndmonlib to tell the run library and the
+run library (nd100x) to set P and the registers. The registers were seen in one state only (a 1B wait).
+COS-CONN-TO-E02 sets its handler at 5177B, so CONNECT-TO's ESCAPE path waits on this.
+
 ## M83 - 303B ELOFF and 302B ELON: the flag is built, the delayed ESCAPE is not (open, 2026-12-07)
 
 Measured on lane 2 (nd-lang `docs/measurements/escape-local-off-2026-12-07.md`, probe ELOFA): from an ND-100

@@ -118,8 +118,8 @@ Table columns:
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 53 | `mon_267B_TimeOut` |  |
-| `300B` | SetEscapeHandling (EUSEL) | In progress | 11 | `mon_300B_SetEscapeHandling` |  |
-| `301B` | StopEscapeHandling (DUSEL) | In progress | 9 | `mon_301B_StopEscapeHandling` |  |
+| `300B` | SetEscapeHandling (EUSEL) | In progress | 18 | `mon_300B_SetEscapeHandling` |  |
+| `301B` | StopEscapeHandling (DUSEL) | In progress | 16 | `mon_301B_StopEscapeHandling` |  |
 | `302B` | OnEscLocalFunction (ELON) | In progress | 19 | `mon_302B_OnEscLocalFunction` |  |
 | `303B` | OffEscLocalFunction (ELOFF) | In progress | 19 | `mon_303B_OffEscLocalFunction` |  |
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |

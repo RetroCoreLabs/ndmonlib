@@ -23,8 +23,18 @@
  */
 
 #include "mon.h"
+#include "mon_calling_gen.h"
 #include "mon_log.h"
 #include "mon_terminal_state.h"
+
+/* ND-100: the skip return with A 0, measured from a background program on terminal 1 in its escape
+ * handler (nd-lang docs/measurements/user-escape-nd100-2026-12-07.md, probe EUSLA, lane 2). */
+MonResult mon_work_301B_StopEscapeHandling(MonContext* ctx, MonArgs_301B* a) {
+    mon_set_user_escape_handler(1, false, 0);
+    a->ReturnStatus = 0u;
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
 
 MonResult mon_301B_StopEscapeHandling(MonContext* ctx) {
     /* No input parameters. Device 1 == "own terminal", as 300B and 405B use. */

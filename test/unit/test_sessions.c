@@ -1191,6 +1191,22 @@ static void terminal_line_info(void)
     (void)mon_session_serve(before);
 }
 
+/* 300B SetEscapeHandling and 301B StopEscapeHandling from an ND-100 background program on terminal 1:
+ * both the skip return with A 0 (nd-lang docs/measurements/user-escape-nd100-2026-12-07.md, probe EUSLA,
+ * lane 2). 300B takes the handler's address in A. */
+static void user_escape_calls(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    call(&s, 0300, "", 044, 1);
+    check(answered(1, 0) && mon_get_user_escape_enabled(1) && mon_get_user_escape_address(1) == 044u,
+          "300B: skip, A 0, handler 44B on");
+    call(&s, 0301, "", 012345, 1);
+    check(answered(1, 0) && !mon_get_user_escape_enabled(1), "301B: skip, A 0, handler off");
+    (void)mon_session_serve(before);
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -1218,6 +1234,7 @@ int main(void)
     escape_local_function();
     escape_local_chars();
     terminal_line_info();
+    user_escape_calls();
     terminals();
     no_console();
     background_programs();
