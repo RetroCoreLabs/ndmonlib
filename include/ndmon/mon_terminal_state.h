@@ -129,6 +129,10 @@ typedef struct {
      * ndmonlib BUGS.md M83. */
     bool escape_local_off;
 
+    /* MON 332B TerminalLineInfo functions 1 (on) and 0 (off): a program may continue after errors on
+     * the terminal line. Kept only; what it changes was not measured. Default off (memset). */
+    bool continue_after_errors;
+
     /* The two datafield words the terminal driver keeps from one typed character to the next
      * (SINTRAN III VSX/500 L, L07 SYMBOL-1-LIST: BRECH = -22B, DFLAG = -12B from the datafield
      * address). Only the bits below are modelled; see mon_terminal_char_step. */
@@ -382,6 +386,9 @@ bool mon_is_escape_break(uint32_t device_no, uint8_t ch);
 /* FLAGB 5ESCLOFF of the device (MON 303B sets it, 302B clears it). */
 void mon_set_escape_local_off(uint32_t device_no, bool off);
 bool mon_get_escape_local_off(uint32_t device_no);
+/* 332B functions 1 and 0: continue after errors on the terminal line, on or off. */
+void mon_set_continue_after_errors(uint32_t device_no, bool on);
+bool mon_get_continue_after_errors(uint32_t device_no);
 
 /* USER-DEFINED escape handler - MON 405B USTRK, 300B EUSEL / 301B DUSEL.
  * Records whether ESCAPE transfers to a program address (and which). The

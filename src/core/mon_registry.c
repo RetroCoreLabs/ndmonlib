@@ -1951,7 +1951,7 @@ void mon_register_all_handlers(void) {
         "Gets information about a terminal line. You may also enable programs to continue in spite of errors ",  /* Description */
         "[I] FunctionCode (INTEGER): Function code: 0=disable continue after errors, 1=enable continue, 2=get line info.\\n[I] DeviceNo (INTEGER): Logical device number of a terminal. Use 1 for your own terminal.\\n[O] ReturnInfo (INTEGER): Terminal line information (returned for function code 2).",  /* Parameter details */
         mon_332B_TerminalLineInfo,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on terminal 1, functions 0 to 3 measured */
         3             /* Param count */
     );
     mon_register_ex(

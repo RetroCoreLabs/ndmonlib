@@ -1162,6 +1162,35 @@ static void escape_local_chars(void)
     (void)mon_session_serve(before);
 }
 
+/* 332B TerminalLineInfo from an ND-100 background program on terminal 1, T 1: functions 1, 2, 0, 2
+ * the skip return with A 0; function 3 back at P+1 with 201B; T as it was (nd-lang
+ * docs/measurements/terminal-line-info-2026-12-07.md, probe TLINA, lane 2). */
+static void terminal_line_info(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    call(&s, 0332, "", 1, 1);
+    check(answered(1, 0) && s_cpu.t == 1 && mon_get_continue_after_errors(1), "332B 1: skip, A 0, continue on");
+    call(&s, 0332, "", 2, 1);
+    check(answered(1, 0), "332B 2: skip, A 0");
+    call(&s, 0332, "", 0, 1);
+    check(answered(1, 0) && !mon_get_continue_after_errors(1), "332B 0: skip, A 0, continue off");
+    call(&s, 0332, "", 2, 1);
+    check(answered(1, 0), "332B 2 again: skip, A 0");
+    call(&s, 0332, "", 3, 1);
+    check(answered(0, 0201) && s_cpu.t == 1, "332B 3: P+1, A 201B");
+    call(&s, 0332, "", 4, 1);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "332B") != NULL, "332B 4: not measured, stops by name");
+    call(&s, 0332, "", 1, 2);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "332B") != NULL, "332B device 2: stops by name");
+    s.terminal_no = 2u;
+    call(&s, 0332, "", 1, 1);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "332B") != NULL,
+          "332B on a terminal other than 1: stops by name");
+    (void)mon_session_serve(before);
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -1188,6 +1217,7 @@ int main(void)
     escape_break();
     escape_local_function();
     escape_local_chars();
+    terminal_line_info();
     terminals();
     no_console();
     background_programs();

@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 24 | 10.0% |
-| In progress | 77 | 32.0% |
-| Stub | 140 | 58.1% |
+| In progress | 78 | 32.4% |
+| Stub | 139 | 57.7% |
 | **Total** | **241** | 100% |
 
 Status values:
@@ -62,7 +62,7 @@ Table columns:
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
 | `503B` | InputString (DVINST) | Validated | 315 | `mon_503B_InputString` |  |
 
-## In progress - 77
+## In progress - 78
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -129,6 +129,7 @@ Table columns:
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 139 | `mon_323B_SegmentOverlay` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |
+| `332B` | TerminalLineInfo (TREPP) | In progress | 37 | `mon_332B_TerminalLineInfo` |  |
 | `334B` | GetErrorMessage (GETXM) | In progress | 43 | `mon_334B_GetErrorMessage` |  |
 | `336B` | Terminal (IOMTY) | In progress | 170 | `mon_336B_Terminal` |  |
 | `343B` | Configuration (CONFG) | In progress | 112 | `mon_343B_Configuration` |  |
@@ -144,7 +145,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 140
+## Stub - 139
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -254,7 +255,6 @@ Table columns:
 | `324B` | OctobusFunction (OCTIO) | Stub | 8 | `mon_324B_OctobusFunction` |  |
 | `325B` | BatchModeEcho (MBECH) | Stub | 5 | `mon_325B_BatchModeEcho` |  |
 | `326B` | LogInStart (MLOGI) | Stub | 11 | `mon_326B_LogInStart` |  |
-| `332B` | TerminalLineInfo (TREPP) | Stub | 7 | `mon_332B_TerminalLineInfo` |  |
 | `333B` | DMAFunction (UDMA) | Stub | 9 | `mon_333B_DMAFunction` |  |
 | `335B` | TransferData (EXABS) | Stub | 10 | `mon_335B_TransferData` |  |
 | `337B` | ChangeSegment (SPCHG) | Stub | 5 | `mon_337B_ChangeSegment` |  |

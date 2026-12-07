@@ -5,8 +5,8 @@
   "total": 241,
   "counts": {
     "VALIDATED": 24,
-    "IN_PROGRESS": 77,
-    "NOT_IMPLEMENTED": 140
+    "IN_PROGRESS": 78,
+    "NOT_IMPLEMENTED": 139
   },
   "mismatch_count": 0,
   "handlers": [
@@ -3283,14 +3283,14 @@
       "decimal": 218,
       "short_name": "TREPP",
       "long_name": "TerminalLineInfo",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_332B_TerminalLineInfo",
       "source_file": "src/handlers/mon_332B_TerminalLineInfo.c",
-      "loc": 7,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 37,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
       "description": "Gets information about a terminal line. You may also enable programs to continue in spite of errors"

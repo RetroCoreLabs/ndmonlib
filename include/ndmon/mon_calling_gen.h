@@ -4094,6 +4094,48 @@ static inline MonResult mon_nd500_330B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 332B TerminalLineInfo (metadata/calls/332B_TerminalLineInfo.yaml) ---------------------------------------- */
+typedef struct MonArgs_332B {
+    uint32_t FunctionCode;
+    uint32_t DeviceNo;
+    uint32_t ReturnInfo;
+} MonArgs_332B;
+MonResult mon_work_332B_TerminalLineInfo(MonContext *ctx, MonArgs_332B *a);
+
+static inline int mon_fetch_nd100_332B(MonNd100 *c, MonArgs_332B *a)
+{
+    a->FunctionCode = c->a;
+    a->DeviceNo = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_332B(MonContext *ctx, MonNd100 *c, const MonArgs_332B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->ReturnInfo;  /* ReturnInfo */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_332B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_332B a;
+    a.FunctionCode = 0;
+    a.DeviceNo = 0;
+    a.ReturnInfo = 0;
+    const int e = mon_fetch_nd100_332B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_332B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_332B_TerminalLineInfo(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_332B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 334B GetErrorMessage (metadata/calls/334B_GetErrorMessage.yaml) ----------------------------------------- */
 typedef struct MonArgs_334B {
     uint32_t ErrorNo;
