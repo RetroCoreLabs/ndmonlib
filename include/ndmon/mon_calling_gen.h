@@ -4098,6 +4098,48 @@ static inline MonResult mon_nd500_312B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 313B InBufferState (metadata/calls/313B_InBufferState.yaml) ------------------------------------------- */
+typedef struct MonArgs_313B {
+    uint32_t DeviceNumber;
+    uint32_t NoInBuffer;
+    uint32_t NoUntilBreak;
+} MonArgs_313B;
+MonResult mon_work_313B_InBufferState(MonContext *ctx, MonArgs_313B *a);
+
+static inline int mon_fetch_nd100_313B(MonNd100 *c, MonArgs_313B *a)
+{
+    a->DeviceNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_313B(MonContext *ctx, MonNd100 *c, const MonArgs_313B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->NoInBuffer;  /* NoInBuffer */
+        c->x = (uint16_t)a->NoUntilBreak;  /* NoUntilBreak */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_313B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_313B a;
+    a.DeviceNumber = 0;
+    a.NoInBuffer = 0;
+    a.NoUntilBreak = 0;
+    const int e = mon_fetch_nd100_313B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_313B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_313B_InBufferState(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_313B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 321B UEAdministrator (metadata/calls/321B_UEAdministrator.yaml) ----------------------------------------- */
 typedef struct MonArgs_321B {
     uint32_t Function;

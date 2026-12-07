@@ -174,6 +174,8 @@ emulation:
     errors: []
 
   verified:
+    - claim: 'ND-100 background program on terminal 1, nothing typed ahead: T 1 the skip return with A 0 and X 0; T 0 back at P+1 with A 240B (A was 12345B before each call).'
+      evidence: 'nd-lang docs/measurements/in-buffer-state-nd100-2026-12-07.md, probe IBSTA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
     - claim: >-
         The carved contract: arg0 is the logical device number; the call returns
         NoInBuffer = characters currently held in the TERMINAL INPUT RING, and
@@ -223,6 +225,15 @@ emulation:
       note: 'The manual body of this YAML.'
     - doc: NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/313B-InBufferState/README.md
       note: 'Dispatch + IBRSIZ worker carve, including its own honest caveats section.'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: DeviceNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT DEVNO'}}
+    result:
+      - {name: NoInBuffer, reg: A}
+      - {name: NoUntilBreak, reg: X}
+    return: {form: skip_on_ok, error_reg: A, source: {doc: measured, note: 'IBSTA: T 1 skip, A 0, X 0; T 0 P+1 with 240B'}}
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -354,3 +365,8 @@ changes:
     new:
     - notes[0] -> emulation.verified
     why: moved from notes into emulation per SCHEMA-EMULATION-BLOCK.md, owner 2026-11-30
+  - date: '2026-12-07'
+    field: emulation.verified, calling
+    old: '(no ND-100 form)'
+    new: 'the ND-100 answers as measured; calling.nd100 from the manual example (LDT DEVNO; MON 313; JMP ERROR; STA COUNT; STX NOBRK)'
+    why: 'COS-CONN-TO-E02 calls it with T 1 in its main loop (P 130707B); nd-lang docs/measurements/in-buffer-state-nd100-2026-12-07.md, probe IBSTA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'

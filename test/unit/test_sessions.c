@@ -1270,6 +1270,28 @@ static void user_control(void)
     (void)mon_session_serve(before);
 }
 
+/* 313B InBufferState from an ND-100 background program on terminal 1, nothing typed ahead (nd-lang
+ * docs/measurements/in-buffer-state-nd100-2026-12-07.md, probe IBSTA, lane 2): T 1 the skip return with
+ * A 0 and X 0; T 0 back at P+1 with 240B. */
+static void in_buffer_state(void)
+{
+    static ConsoleIO keys = {.write_char = out_put, .read_char = keys_read, .peek_char = keys_peek,
+                             .char_available = keys_there, .peek_waiting = keys_waiting};
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    s.console = &keys;
+    s_keys = "";
+    call(&s, 0313, "", 012345, 1);
+    check(answered(1, 0) && s_cpu.x == 0, "313B T 1, nothing typed: skip, A 0, X 0");
+    call(&s, 0313, "", 012345, 0);
+    check(answered(0, 0240), "313B T 0: P+1, 240B");
+    call(&s, 0313, "", 012345, 2);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "313B") != NULL, "313B T 2: stops by name");
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -1301,6 +1323,7 @@ int main(void)
     local_function_calls();
     get_terminal_mode();
     user_control();
+    in_buffer_state();
     terminals();
     no_console();
     background_programs();

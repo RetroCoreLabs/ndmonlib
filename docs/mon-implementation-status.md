@@ -128,7 +128,7 @@ Table columns:
 | `306B` | GetTerminalMode (GTMOD) | In progress | 31 | `mon_306B_GetTerminalMode` |  |
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
 | `310B` | In8AndFlag (TBIN8) | In progress | 110 | `mon_310B_In8AndFlag` |  |
-| `313B` | InBufferState (IBRISZ) | In progress | 48 | `mon_313B_InBufferState` |  |
+| `313B` | InBufferState (IBRISZ) | In progress | 74 | `mon_313B_InBufferState` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 113 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 139 | `mon_323B_SegmentOverlay` |  |

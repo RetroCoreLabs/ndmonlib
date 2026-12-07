@@ -13,6 +13,7 @@
 
 #include "mon_session.h"
 #include "mon.h"
+#include "mon_calling_gen.h"
 #include "mon_log.h"
 #include "mon_file_table.h"
 #include "mon_errors.h"
@@ -28,6 +29,38 @@
  *
  * Only the own terminal (0 or 1) was measured; any other device is refused by name.
  */
+/* ND-100 (LDT DEVNO; MON 313; JMP ERROR; STA COUNT; STX NOBRK). From a background program on terminal 1,
+ * nothing typed ahead (nd-lang docs/measurements/in-buffer-state-nd100-2026-12-07.md, probe IBSTA, lane 2):
+ * T 1 the skip return with A 0 and X 0; T 0 back at P+1 with 240B (the ND-500 form takes 0 as the own
+ * terminal; the ND-100 one does not). The counts for T 1 are the waiting bytes of the console, as the
+ * ND-500 form gives them (probe MC23): SINTRAN keeps one input buffer for the terminal whichever CPU asks.
+ * Not measured, stopped by name: any other T, another terminal, an RT program. */
+MonResult mon_work_313B_InBufferState(MonContext* ctx, MonArgs_313B* a) {
+    const MonSession* s = mon_session();
+    if (s->rt_program != NULL || s->terminal_no != 1u) {
+        mon_request_halt(ctx, "InBufferState (313B) from an ND-100 RT program or on a terminal other than 1 was not measured");
+        return MON_ERROR;
+    }
+    if (a->DeviceNumber == 0u) {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE); /* 240B, measured */
+        return MON_ERROR;
+    }
+    if (a->DeviceNumber != 1u) {
+        mon_request_halt(ctx, "InBufferState (313B) from an ND-100 program of a device other than 0 and 1 was not measured");
+        return MON_ERROR;
+    }
+    size_t in_buffer = 0, until_break = 0;
+    if (!mon_console_count_input(&in_buffer, &until_break)) {
+        mon_request_halt(ctx, "InBufferState (313B): the console in use cannot show the bytes "
+                              "waiting without reading them (no peek_waiting)");
+        return MON_ERROR;
+    }
+    a->NoInBuffer = (uint32_t)in_buffer;
+    a->NoUntilBreak = (uint32_t)until_break;
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
 MonResult mon_313B_InBufferState(MonContext* ctx) {
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
     uint32_t device_no = ctx->arg_count >= 1 ? mon_file_terminal_device(mon_read_param_word(ctx, 0)) : 1u;

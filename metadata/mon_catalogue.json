@@ -16,8 +16,8 @@
   "open_bugs": 36,
   "cpu": {
    "nd100": {
-    "calls_with_form": 81,
-    "calls_running": 80,
+    "calls_with_form": 82,
+    "calls_running": 81,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -17225,11 +17225,11 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_313B_InBufferState.c",
-   "stop_sites": 2,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": true,
      "measured": [],
      "note": null
     },
@@ -17241,7 +17241,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -17309,11 +17309,16 @@
      "date": "2026-11-30",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-07",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 9
   },
   {
    "octal": "314B",
