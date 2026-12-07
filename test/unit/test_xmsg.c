@@ -801,8 +801,53 @@ static void test_rt_program_task(void)
     mon_xmsg_system_stop();
 }
 
+/* XFWRI after a read of the last byte sets the length to 0 first (the whole-message-read flag of the
+ * Communication Guide ND-60.134.2 4.3.2.4): nd-lang probe MONZC on lane 2. A part read: a write of 2 at 0
+ * left the length 12 (G); after a whole read the same write gave 2 (J), and a write of 2 at -1 gave 2
+ * (M: at 0); a received 2-byte message read whole, then 13 bytes written at 0: 13 (R). */
+static uint32_t current_length(MonXmsg *k, MonXmsgTask task)
+{
+    uint16_t msg = 0;
+    uint32_t length = 0, magic = 0;
+    int type = 0;
+    CHECK(mon_xmsg_current(k, task, &msg) == 1);
+    CHECK(mon_xmsg_status(k, task, msg, &length, &type, &magic) == 1);
+    return length;
+}
+
+static void test_write_after_whole_read(void)
+{
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t p1 = 0, msg = 0;
+    uint32_t m1 = 0, n = 0;
+    uint8_t buf[16];
+    MonXmsgReceived r;
+    const uint8_t text[14] = { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N' };
+    CHECK(mon_xmsg_open(k, SERVER, &p1) == 1);
+    CHECK(mon_xmsg_p2m(k, SERVER, p1, &m1) == 1);
+    CHECK(mon_xmsg_get(k, SERVER, 16u, &msg) == 1);
+    CHECK(mon_xmsg_user_write(k, SERVER, 0, text, 10u, 0, &n) == 1);
+    CHECK(mon_xmsg_user_read(k, SERVER, buf, 4u, 0, &n) == 1 && n == 4u);
+    CHECK(mon_xmsg_user_write(k, SERVER, 0, text, 2u, 0, &n) == 1);
+    CHECK(current_length(k, SERVER) == 10u);                         /* MONZC G */
+    CHECK(mon_xmsg_user_read(k, SERVER, buf, 16u, 0, &n) == 1 && n == 10u);
+    CHECK(mon_xmsg_user_write(k, SERVER, 0, text, 2u, 0, &n) == 1);
+    CHECK(current_length(k, SERVER) == 2u);                          /* MONZC J */
+    CHECK(mon_xmsg_user_read(k, SERVER, buf, 16u, 0, &n) == 1 && n == 2u);
+    CHECK(mon_xmsg_user_write(k, SERVER, 0, text, 2u, -1, &n) == 1);
+    CHECK(current_length(k, SERVER) == 2u);                          /* MONZC M */
+    CHECK(mon_xmsg_send(k, SERVER, 0, m1, p1) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0, p1, &r) == MON_XM_TNO && r.length == 2u);
+    CHECK(mon_xmsg_user_read(k, SERVER, buf, 16u, 0, &n) == 1 && n == 2u);
+    CHECK(mon_xmsg_user_write(k, SERVER, 0, text, 13u, 0, &n) == 1 && n == 13u);
+    CHECK(current_length(k, SERVER) == 13u);                         /* MONZC R */
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
+    test_write_after_whole_read();
     test_rt_program_task();
     test_receive_with_current();
     test_xrout_xsnsp_not_service();

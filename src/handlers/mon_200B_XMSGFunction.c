@@ -213,11 +213,11 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             }
             if (fn == 7u) {
                 mon_area_get(&a->UserArea, buf, n);
-                st = mon_xmsg_write(k, task, options, buf, n, disp, &done);
+                st = mon_xmsg_user_write(k, task, options, buf, n, disp, &done);
             } else {
                 /* whole words go back into the program: an odd count keeps the program's last byte */
                 mon_area_get(&a->UserArea, buf, (n + 1u) & ~1u);
-                st = mon_xmsg_read(k, task, buf, n, disp, &done);
+                st = mon_xmsg_user_read(k, task, buf, n, disp, &done);
                 if (st == 1) mon_area_put(&a->UserArea, buf, (done + 1u) & ~1u);
             }
             if (st == 1) {

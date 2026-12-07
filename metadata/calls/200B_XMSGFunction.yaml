@@ -197,6 +197,8 @@ emulation:
       evidence: 'nd-lang probe MONYT (MONYG with case L 021014B), lane 2, docs/measurements/xmsg-tadadm-functions-2026-12-06.md section MONYT'
     - claim: 'XFSND to magic number -1 (A D 177777B) sends the current message to its own last sender, not to the port the task received from last: P2 and P3 each sent a message to P1, P1 received both, set the FIRST one current again with XFSCM (D = P1) and sent it with T 021014B, A D -1, X P1: T 1, A 1, D X as loaded (D stays 177777B); the message was then on P2 (XFPST T 3 XMTHI, A P1 hashed, D the first message, X 1), and P3 was empty. A message from XFGET that was never received, sent the same way: T 1, A 1, D X as loaded, and it was on P1, the sending port itself, as type 2 (XMROU). Also seen: the second of two XFSND 14B to the same port (P3 to P1, with P2''s message still queued) answered A 2, the first A 1. COS-CONN-TO-E02''s ESCAPE handler sends this form (XFSCM of a message the TAD port sent it, XFWRI, XFSND 021014B to -1)'
       evidence: 'nd-lang probe MONZA, lane 2, docs/measurements/xmsg-tadadm-functions-2026-12-06.md section MONZA'
+    - claim: 'XFWRI after an XFREA that read the last byte sets the length to 0 first (the whole-message-read flag of the Communication Guide 4.3.2.4): an XFGET message of 12 bytes, XFREA 4 at 0, XFWRI 2 at 0: XFMST X 12; then XFREA 20B at 0 (all 12), XFWRI 2 at 0: X 2; XFREA 20B at 0, XFWRI 2 at -1: X 2 (written at 0); a received 2-byte message read whole, then XFWRI 13 bytes at 0: X 15B (13, not rounded up). COS-CONN-TO-E02 reads each message from its TAD port whole, sets it current with XFSCM and writes its next letter into it at 0'
+      evidence: 'nd-lang probe MONZC, lane 2, docs/measurements/xmsg-tadadm-functions-2026-12-06.md section MONZC'
   unverified:
     - 'XSCRS: the free count as LIST-NAMES shows it, XSCRS without parameter 2 or 3 or with parameter 3 other than 1, a SECURE letter to a connection port with no seat left, XSNSP with a count of 0 or less (the COSMOS Programmer Guide says it may decrement): not measured (stopped by name). XSNSP with a count above 1 adds that many by the Communication Guide ND-60.134.2 4.4.2.3; only 1 was measured.'
     - 'XFSND with XFSEC to a magic number never given, or to one whose port is open again under another random part; XFSEC with other option bits; a secure message whose receiver ends while it is current (guide 4.3.2.8): not measured, stopped by name or not built.'
@@ -527,3 +529,8 @@ changes:
     old: 'XFSND to magic number -1 went to the port the task received from last, and through the ND-100 door it stopped by name'
     new: 'XFSND to -1 goes to the current message''s own sender for a received XMTNO message; any other message to -1 stops by name'
     why: 'COS-CONN-TO-E02 stopped in its ESCAPE handler at XFSND 021014B to -1; nd-lang probe MONZA on lane 2'
+  - date: '2026-12-07'
+    field: emulation (XFWRI, XFREA)
+    old: 'XFWRI kept the length a message had, also after XFREA had read it whole'
+    new: 'a program''s XFREA of the last byte sets the whole-message-read flag and puts the displacement at 0; its next XFWRI sets the length to 0 first'
+    why: 'COS-CONN-TO-E02 wrote a 13-byte TAD letter into a 94-byte message it had read whole and the TAD driver refused the length; nd-lang probe MONZC on lane 2'

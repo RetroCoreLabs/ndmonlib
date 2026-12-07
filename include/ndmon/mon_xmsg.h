@@ -217,6 +217,13 @@ int mon_xmsg_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t
 /* XFREA: up to n bytes from displacement disp (-1: from the current displacement). */
 int mon_xmsg_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_t disp,
                   uint32_t *nread);
+/* XFREA and XFWRI as a program makes them (the 200B, 512B and 513B door): as mon_xmsg_read and
+ * mon_xmsg_write, with the whole-message-read flag - a read of the last byte sets it and puts the
+ * displacement back at 0; the next write sets the length to 0 first (nd-lang probe MONZC). */
+int mon_xmsg_user_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_t disp,
+                       uint32_t *nread);
+int mon_xmsg_user_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t *src, uint32_t n,
+                        int32_t disp, uint32_t *written);
 
 /* XFSND to magic number -1: the magic number of the current message's own last sender. 1, MON_XE_NDM
  * with no current message, MON_XMSG_NOT_BUILT for a message that is not a received XMTNO (why in

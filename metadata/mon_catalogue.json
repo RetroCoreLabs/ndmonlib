@@ -13,7 +13,7 @@
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 36,
+  "open_bugs": 37,
   "cpu": {
    "nd100": {
     "calls_with_form": 82,
@@ -47,7 +47,7 @@
    {
     "octal": "200B",
     "name": "XMSGFunction",
-    "score": 94
+    "score": 95
    },
    {
     "octal": "1B",
@@ -11486,6 +11486,11 @@
    },
    "bugs": [
     {
+     "id": "M86",
+     "title": "200B XFWRI after a whole XFREA: the whole-message-read flag, built for programs (open parts, 2026-12-07)",
+     "state": "open"
+    },
+    {
      "id": "M85",
      "title": "200B XFSND to magic number -1: built for a received message, two answers open (2026-12-07)",
      "state": "not stated"
@@ -11987,6 +11992,11 @@
      "date": "2026-12-07",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-07",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": {
@@ -11997,7 +12007,7 @@
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 94
+   "complexity": 95
   },
   {
    "octal": "201B",

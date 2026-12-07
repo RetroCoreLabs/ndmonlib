@@ -32,6 +32,7 @@ typedef struct XmsgMessage {
     uint32_t size;          /* the size asked for at XFGET */
     uint32_t length;
     uint32_t disp;          /* current displacement */
+    int      whole_read;    /* a program's XFREA read the last byte: its next XFWRI sets the length to 0 */
     uint8_t  data[MON_XMSG_MAX_MSG];
 } XmsgMessage;
 
@@ -612,8 +613,23 @@ int mon_xmsg_read_header(MonXmsg *k, MonXmsgTask task, uint16_t msg, uint8_t byt
     return 1;
 }
 
+static int write_message(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t *src, uint32_t n,
+                         int32_t disp, uint32_t *written, int user);
+
 int mon_xmsg_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t *src, uint32_t n,
                    int32_t disp, uint32_t *written)
+{
+    return write_message(k, task, options, src, n, disp, written, 0);
+}
+
+int mon_xmsg_user_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t *src, uint32_t n,
+                        int32_t disp, uint32_t *written)
+{
+    return write_message(k, task, options, src, n, disp, written, 1);
+}
+
+static int write_message(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t *src, uint32_t n,
+                         int32_t disp, uint32_t *written, int user)
 {
     if (!k) return MON_XE_NRU;
     XmsgMessage *x = current_of(k, task, NULL);
@@ -628,6 +644,15 @@ int mon_xmsg_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t
     if (at == x->size) return MON_XE_IDP;
     if (at > x->size || ((at & 1u) && at + 1u + n > x->size)) return MON_XMSG_NOT_BUILT;
     if (at + n > x->size) return MON_XE_ILM;
+    /* A program's XFWRI after its XFREA read the last byte sets the length to 0 first (Communication
+     * Guide ND-60.134.2 4.3.2.4, the whole-message-read flag): nd-lang probe MONZC on lane 2 - a write of
+     * 2 at 0 after a whole read left the length 2, after a part read 12 (J, G). A refused write leaves
+     * the message as it was (G513D). XROUT, TADADM and the TAD driver work on the buffer itself, as a
+     * program with direct access does, and neither set nor use the flag. */
+    if (user && x->whole_read) {
+        x->whole_read = 0;
+        x->length = 0u;
+    }
     if (at & 1u) {   /* odd: rounded up, the byte passed over is filled (MONXD; G513D 14) */
         x->data[at] = 0u;
         at++;
@@ -638,6 +663,21 @@ int mon_xmsg_write(MonXmsg *k, MonXmsgTask task, uint32_t options, const uint8_t
     x->disp = at + count;
     *written = count;
     return 1;
+}
+
+int mon_xmsg_user_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_t disp,
+                       uint32_t *nread)
+{
+    const int st = mon_xmsg_read(k, task, dst, n, disp, nread);
+    if (st != 1 || *nread == 0u) return st;   /* a read of 0 bytes: not measured, the flag as it was */
+    XmsgMessage *x = current_of(k, task, NULL);
+    if (x->disp != x->length) return st;
+    /* The last byte read: the whole-message-read flag, and the displacement back at 0 - a write at
+     * -1 then went to byte 0 (nd-lang probe MONZC K to M on lane 2), a read at -1 starts again at 0
+     * (MONXW I, MONXX I to K), and XFRHD still moves it to 6 for a write at -1 (MONXD I). */
+    x->whole_read = 1;
+    x->disp = 0u;
+    return st;
 }
 
 int mon_xmsg_read(MonXmsg *k, MonXmsgTask task, uint8_t *dst, uint32_t n, int32_t disp,

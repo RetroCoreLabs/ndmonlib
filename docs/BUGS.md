@@ -6,6 +6,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M86 - 200B XFWRI after a whole XFREA: the whole-message-read flag, built for programs (open parts, 2026-12-07)
+
+Measured on lane 2 (nd-lang `docs/measurements/xmsg-tadadm-functions-2026-12-06.md` section MONZC, probe MONZC):
+after an XFREA that read the last byte, the next XFWRI sets the length to 0 first (Communication Guide
+ND-60.134.2 4.3.2.4); after a part read it does not; an XFWRI at -1 after a whole read went to byte 0. ndmonlib
+kept the old length, so COS-CONN-TO-E02's 13-byte TAD letter, written into the 94-byte banner message it had read
+whole, went out 94 bytes long and the TAD driver refused it.
+
+Built (`test_xmsg`, 5 checks failed first): `mon_xmsg_user_read` / `mon_xmsg_user_write`, used by the 200B door
+(and so 512B, 513B). XROUT, TADADM and the TAD driver keep the plain calls: they work on the buffer as a program
+with direct access does, and their answers were measured with the old length kept (MONXE, MONXJ, G513D).
+
+Open (not measured): a read of 0 bytes; whether the flag goes with the message when it is sent and received
+elsewhere; whether a later part read clears it.
+
 ## M85 - 200B XFSND to magic number -1: built for a received message, two answers open (2026-12-07)
 
 Measured on lane 2 (nd-lang `docs/measurements/xmsg-tadadm-functions-2026-12-06.md` section MONZA, probe MONZA):
