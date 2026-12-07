@@ -132,12 +132,20 @@ int mon_password_clear(const char *user, const MonPasswordValues *was, char *why
 void mon_password_wipe(void *p, size_t size);
 
 /** @brief Checks that USERS.JSON names the user and makes it the user of the session, in
- *         capitals, logged in. Checks no password. SINTRAN thread.
+ *         capitals, logged in. Checks no password. A log-in of the user entry: the enter count
+ *         goes up by 1 and the last-entered time is written (mon_config_user_entered); NULL, or
+ *         another user, gives the count of the user this session counted back. SINTRAN thread.
  *  @param s The session; NULL is the console session.
  *  @param user The user name, case does not count. NULL: nobody (after a log-out); the user is then
  *              the empty text and the session is not logged in. Always MON_PASSWORD_OK.
  *  @return MON_PASSWORD_OK, or _NO_FILE, _BAD_FILE, _NO_USER and the session is as it was. */
 int mon_session_set_user(MonSession *s, const char *user);
+
+/** @brief As mon_session_set_user, but no log-in and no log-out of the user entry: the enter
+ *         count and the last-entered time stay as they are (241B NewUser; not measured there).
+ *  @param s The session; NULL is the console session. @param user The user name, or NULL.
+ *  @return As mon_session_set_user. */
+int mon_session_switch_user(MonSession *s, const char *user);
 
 #ifdef __cplusplus
 }

@@ -654,6 +654,159 @@ void mon_config_get_domain(MonDomainInfo* info) {
     if (info) *info = mon_program()->domain;
 }
 
+/* ============================================================
+ * The user entry (MON 44B) and the log-in count (mon_config.h)
+ * ============================================================ */
+
+/* A whole JSON number from 0 to max, or no answer. */
+static int json_u32(const cJSON* item, double max, uint32_t* out) {
+    double v;
+    if (!cJSON_IsNumber(item)) return 0;
+    v = item->valuedouble;
+    if (v < 0.0 || v > max || v != (double)(uint32_t)v) return 0;
+    *out = (uint32_t)v;
+    return 1;
+}
+
+static void put_be16(uint8_t* p, uint32_t v) {
+    p[0] = (uint8_t)(v >> 8);
+    p[1] = (uint8_t)v;
+}
+
+static void put_be32(uint8_t* p, uint32_t v) {
+    put_be16(p, v >> 16);
+    put_be16(p + 2, v);
+}
+
+/* The value of `key` in the entry of `user`, from 0 to max; -1 with why naming the key. */
+static int entry_u32(const cJSON* entry, const char* user, const char* key, double max, uint32_t* out,
+                     char* why, size_t why_max) {
+    const cJSON* item = cJSON_GetObjectItemCaseSensitive(entry, key);
+    if (json_u32(item, max, out)) return 0;
+    snprintf(why, why_max, MON_CONFIG_USER_FILE ": %s of user %s is %s", key, user,
+             item ? "not a whole number in its range" : "not there");
+    return -1;
+}
+
+/* Bytes 48-63: "NAME=LETTERS,..." as eight words, filled from the first; the rest 0. */
+static int entry_friends(cJSON* root, const cJSON* entry, const char* user, uint8_t* out, char* why,
+                         size_t why_max) {
+    const cJSON* item = cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_FRIENDS_KEY);
+    char list[512];
+    unsigned slot = 0;
+    memset(out, 0, 16);
+    if (!item) return 0; /* no friends, as the file rights read it (mon_file_rights.c friend_mask) */
+    if (!cJSON_IsString(item) || strlen(item->valuestring) >= sizeof list) {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE ": %s of user %s is not text", MON_CONFIG_FRIENDS_KEY, user);
+        return -1;
+    }
+    memcpy(list, item->valuestring, strlen(item->valuestring) + 1u);
+    for (char* save = NULL, *one = strtok_r(list, ",", &save); one; one = strtok_r(NULL, ",", &save)) {
+        char* eq = strchr(one, '=');
+        unsigned bits = 0, index;
+        const cJSON* friend_entry;
+        while (*one == ' ') one++;
+        if (!eq) {
+            snprintf(why, why_max, MON_CONFIG_USER_FILE ": %s of user %s: an item has no '='",
+                     MON_CONFIG_FRIENDS_KEY, user);
+            return -1;
+        }
+        *eq = '\0';
+        for (char* end = eq; end > one && end[-1] == ' ';) *--end = '\0';
+        friend_entry = find_user(root, one);
+        if (!friend_entry || !entry_indexes(friend_entry, NULL, &index) || mon_rights_letters(eq + 1, &bits) != 0 ||
+            slot == 8u) {
+            snprintf(why, why_max, MON_CONFIG_USER_FILE ": %s of user %s: a friend that is no user with an index, "
+                     "letters that are not R W A C D N, or more than eight", MON_CONFIG_FRIENDS_KEY, user);
+            return -1;
+        }
+        /* SYSTEM's friend RT (5) with R W A C: 107405B (lane-2 pack, 44B case A) */
+        put_be16(out + 2u * slot, 0x8000u | ((bits & 0x1Fu) << 8) | index);
+        slot++;
+    }
+    return 0;
+}
+
+int mon_config_user_entry(const char* user, uint8_t e[64], char* why, size_t why_max) {
+    cJSON* root = load_user_file();
+    const cJSON* entry = find_user(root, user);
+    const cJSON* name = entry ? cJSON_GetObjectItemCaseSensitive(entry, "name") : NULL;
+    const cJSON* word = entry ? cJSON_GetObjectItemCaseSensitive(entry, "ndfs.password") : NULL;
+    uint32_t count, created, entered, reserved, used, access, pw = 0;
+    unsigned dir, idx;
+    int rc = -1;
+    memset(e, 0, 64);
+    if (!entry || !cJSON_IsString(name)) {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE " does not name user %s", user);
+        goto done;
+    }
+    if (strlen(name->valuestring) >= 16u) {
+        snprintf(why, why_max, "a user name of 16 characters or more was not measured");
+        goto done;
+    }
+    if (!entry_indexes(entry, &dir, &idx)) {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE ": directory_index or user_index of user %s is not 0 to 255", user);
+        goto done;
+    }
+    /* ndfs.password not there: no password, word 0 (docs/users-json.md, Passwords) */
+    if (word && !json_u32(word, 65535.0, &pw)) {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE ": ndfs.password of user %s is not 0 to 65535", user);
+        goto done;
+    }
+    if (entry_u32(entry, user, MON_CONFIG_ENTER_COUNT_KEY, 255.0, &count, why, why_max) ||
+        entry_u32(entry, user, MON_CONFIG_DATE_CREATED_KEY, 4294967295.0, &created, why, why_max) ||
+        entry_u32(entry, user, MON_CONFIG_LAST_ENTERED_KEY, 4294967295.0, &entered, why, why_max) ||
+        entry_u32(entry, user, MON_CONFIG_PAGES_RESERVED_KEY, 2147483647.0, &reserved, why, why_max) ||
+        entry_u32(entry, user, MON_CONFIG_PAGES_USED_KEY, 2147483647.0, &used, why, why_max) ||
+        entry_u32(entry, user, MON_CONFIG_DEFAULT_ACCESS_KEY, 32767.0, &access, why, why_max) ||
+        entry_friends(root, entry, user, e + 48, why, why_max))
+        goto done;
+    e[0] = 0x81u; /* 100401B, 100402B, 100400B: every entry read with 44B */
+    e[1] = (uint8_t)count;
+    size_t i;
+    for (i = 0; name->valuestring[i]; i++) e[2u + i] = (uint8_t)toupper((unsigned char)name->valuestring[i]);
+    e[2u + i] = 047u;
+    put_be16(e + 18, pw);
+    put_be32(e + 20, created);
+    put_be32(e + 24, entered);
+    put_be32(e + 28, reserved);
+    put_be32(e + 32, used);
+    e[36] = (uint8_t)dir;
+    e[37] = (uint8_t)idx;
+    put_be16(e + 40, access);
+    /* bytes 42-45 hold the user index after the user's log-in (LANE2 000011B twice, SYSTEM 0) */
+    put_be16(e + 42, idx);
+    put_be16(e + 44, idx);
+    rc = 0;
+done:
+    cJSON_Delete(root);
+    return rc;
+}
+
+int mon_config_user_entered(const char* user, int step) {
+    cJSON* root = load_user_file();
+    cJSON* entry = find_user(root, user);
+    cJSON* count = entry ? cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_ENTER_COUNT_KEY) : NULL;
+    uint32_t n;
+    int ok = 0;
+    if (!entry) goto done;
+    if (json_u32(count, 255.0, &n)) {
+        if (step > 0 && n < 255u) cJSON_SetNumberValue(count, (double)(n + 1u));
+        if (step < 0 && n > 0u) cJSON_SetNumberValue(count, (double)(n - 1u));
+    }
+    if (step > 0) {
+        const double now = (double)mon_nd_date_of(mon_clock_now());
+        cJSON* at = cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_LAST_ENTERED_KEY);
+        if (at && cJSON_IsNumber(at)) cJSON_SetNumberValue(at, now);
+        else if (at) goto done; /* a value of the wrong form is left for 44B to name */
+        else if (!cJSON_AddNumberToObject(entry, MON_CONFIG_LAST_ENTERED_KEY, now)) goto done;
+    }
+    ok = save_user_file(root);
+done:
+    cJSON_Delete(root);
+    return ok;
+}
+
 void mon_config_reset(void) {
     strcpy(mon_system()->sintran_root, DEFAULT_SINTRAN_ROOT);
     strcpy(mon_session()->user, DEFAULT_CURRENT_USER);

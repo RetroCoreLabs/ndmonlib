@@ -128,6 +128,34 @@ Functions: `mon_config_get_object_index(user, "NAME:TYPE", &dir, &usr, &obj)` an
 layer calls them (`mon_file_indexes` and `mon_file_delete` in `src/support/mon_file_table.c`);
 the user is the folder the file lies in.
 
+## The user entry (44B GetUserEntry) and the enter count
+
+MON 44B gives the whole 64-byte user entry (nd-lang `docs/measurements/user-entry-enter-count-2026-12-07.md`).
+`mon_config_user_entry` builds it from these keys of the user; a key that is not there, or out of its
+range, stops 44B by name:
+
+| Bytes | Key | What |
+|-------|-----|------|
+| 0 | - | 201B: a used user entry |
+| 1 | `ndfs.enter_count` | Log-ins of the user that have not logged out, 0 to 255. Written by ndmonlib. |
+| 2-17 | `name` | In capitals, then 047B, then 0 |
+| 18-19 | `ndfs.password` | The password word; not there: 0 |
+| 20-23 | `ndfs.user_date_created` | ND date word (`mon_nd_date_of`); CREATE-USER writes it |
+| 24-27 | `ndfs.last_entered` | ND date word of the last log-in. Written by ndmonlib. |
+| 28-35 | `ndfs.pages_reserved`, `ndfs.pages_used` | As above |
+| 36, 37 | `directory_index`, `user_index` | As above |
+| 38-39, 46-47 | - | 0 (every entry read on lane 2) |
+| 40-41 | `ndfs.default_file_access` | The access word of a new file |
+| 42-45 | - | The user index, twice |
+| 48-63 | `ndfs.friends` | Eight words from `NAME=LETTERS`: bit 15 in use, bits 12-8 D C A W R, bits 7-0 the friend's user index; not there: no friends |
+
+A log-in (`mon_session_set_user`: the ENTER dialogue, a TAD log-in, a host that logs a terminal in)
+adds 1 to `ndfs.enter_count` and writes the clock's time into `ndfs.last_entered`; the LOGOUT takes
+the 1 off. SINTRAN III keeps the count in the entry on the pack, so a count left by a log-in that never
+logged out stays: the lane-2 pack holds 1 for SYSTEM and RT with nobody logged in. A user with no
+`ndfs.enter_count` key is not counted; give the key its value from the pack (`ndtool` byte 1 of the entry).
+Key names are RetroIO's (`NdfsPropertyBagKeys.EnterCount`, `UserDateCreated`, `LastDateEntered`).
+
 ## What a caller gets
 
 `mon_config_get_user_index(user, &dir, &usr)` returns 1 and both indexes when the file names

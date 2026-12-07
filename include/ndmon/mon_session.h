@@ -320,6 +320,8 @@ typedef struct MonSession {
     uint32_t log_in_failures; /* wrong attempts since the last log-in (mon_login.h) */
     bool     logging_in;      /* at ENTER or PASSWORD (mon_login.h) */
     char     old_user[MON_USER_NAME_MAX]; /* the user logged in, while 241B NewUser has set another */
+    char     entered_user[MON_USER_NAME_MAX]; /* whose enter count this session's log-in raised
+                                                 (mon_config_user_entered); empty: none */
 
     /* The RT program this session runs (mon_rt.h; the host sets it, MonRtHost): a session of an RT
      * program has no terminal of its own. Device 1 to it, measured on lane 2 with the console

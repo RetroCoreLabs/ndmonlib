@@ -118,7 +118,7 @@ extraction:
   validated: false
   ocr_corrected: false
 emulation:
-  last_updated: '2026-12-02'
+  last_updated: '2026-12-07'
   observed_calls:
     - caller: PLANC-500 probe MC29 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane
         2)
@@ -131,9 +131,14 @@ emulation:
       evidence: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'
     - claim: 'The first words of the entry of LANE2: 100401, the name from word 1, eight words 0, 115440 114267 0 1130 0 0 11 0 2377 11 11 0 0. What each one means was not measured.'
       evidence: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'
+    - claim: 'The 32 words are the 64-byte user entry: byte 0 201B; byte 1 the number of log-ins of the user that have not logged out; 2-17 the name, 047B, 0; 18-19 the password word; 20-23 date created; 24-27 last entered, written at each log-in; 28-31 pages reserved; 32-35 pages used; 36 directory index; 37 user index; 38-39 0; 40-41 default file access; 42-45 the user index twice; 46-47 0; 48-63 eight friend words (bit 15 in use, bits 12-8 D C A W R, bits 7-0 user index). Byte 1: LANE2 0 logged out, 1 logged in, 0 after LOGOUT; SYSTEM 2 on the console, 1 on the pack with nobody logged in as SYSTEM; RT 1.'
+      evidence: 'nd-lang docs/measurements/user-entry-enter-count-2026-12-07.md, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program), and the user file read off the pack with ndtool'
+    - claim: 'COS-CONN-TO-E02 calls 44B for the user logged in at its start, before any XMSG call (MON 44 at 135140B, buffer 4073B).'
+      evidence: 'sintranx headless run 2026-12-07 with the ndmonlib call log; ndmonlib docs/BUGS.md M81'
   unverified:
     - A shortened name of one user, user RT, and the ND-500 form (MC29, 21 as the PLANC program printed it, is 025B, LANE2 reading the entry of SYSTEM).
     - The password word given to RT and SYSTEM only (the manual); LANE2 got its own entry the same as SYSTEM got it, so this was not seen.
+    - 'Not measured: 241B NewUser and the enter count; a count at 255 or a log-out at 0; bytes 42-45 of a user that never logged in (ndtool --useradd left 0); two terminals logged in as one user at once; a terminal switched off while logged in.'
 calling:
   nd100:
     available: true
@@ -157,10 +162,9 @@ calling:
     source: {doc: manual, page: 297, example: assembly_500, note: 'CALLG GetUserEntry, 2, UserName, Buff; IF K GO ERROR'}
     handler_check:
       ndmonlib: src/handlers/mon_44B_GetUserEntry.c
-      agrees: false
-      checked: '2026-11-30'
-      note: Not implemented - the registry marks the call so, and the dispatcher refuses it before the handler
-        runs (stop, break or K set, as the front end chooses), so nothing is read (ndmonlib BUGS.md M12).
+      agrees: true
+      checked: '2026-12-07'
+      note: 'ND-100: the entry from USERS.JSON (ndmonlib mon_config_user_entry, docs/users-json.md); a key not there stops by name (BUGS.md M81). ND-500: stops by name, not measured.'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -194,3 +198,8 @@ changes:
     old: 'no io on Buff; which name form it wants not found'
     new: 'io: O; the answers as measured'
     why: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'
+  - date: '2026-12-07'
+    field: emulation.verified, emulation.unverified, calling.nd500.handler_check
+    old: 'the entry words: what each one means was not measured; handler: not implemented'
+    new: 'the 64-byte user entry, byte by byte, and the enter count as measured; the ND-100 handler builds it'
+    why: 'nd-lang docs/measurements/user-entry-enter-count-2026-12-07.md (lane 2, probe MONUS); ndmonlib BUGS.md M81'

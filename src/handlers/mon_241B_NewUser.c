@@ -64,7 +64,7 @@ MonResult mon_work_241B_NewUser(MonContext* ctx, MonArgs_241B* a) {
         return MON_ERROR;
     }
     snprintf(old, sizeof old, "%s", s->user);
-    if (mon_session_set_user(s, name) != MON_PASSWORD_OK) {
+    if (mon_session_switch_user(s, name) != MON_PASSWORD_OK) {
         mon_request_halt(ctx, "NewUser (241B): USERS.JSON could not be read again");
         return MON_ERROR;
     }

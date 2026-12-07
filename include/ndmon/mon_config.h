@@ -323,6 +323,37 @@ void mon_config_set_domain(const MonDomainInfo* info);
 void mon_config_get_domain(MonDomainInfo* info);
 
 /**
+ * The 64-byte user entry of `user` as MON 44B GetUserEntry gives it, built from USERS.JSON
+ * (docs/users-json.md, "The user entry"). Measured on lane 2 (nd-lang docs/measurements/
+ * user-entry-enter-count-2026-12-07.md and sessions-2026-12-02.md section 4):
+ *
+ *   0      201B (used, a user entry)       1      ndfs.enter_count
+ *   2-17   the name in capitals, 047B, 0   18-19  ndfs.password (0 when there is none)
+ *   20-23  ndfs.user_date_created          24-27  ndfs.last_entered
+ *   28-31  ndfs.pages_reserved             32-35  ndfs.pages_used
+ *   36     directory_index                 37     user_index
+ *   38-39  0                               40-41  ndfs.default_file_access
+ *   42-45  user_index, twice               46-47  0
+ *   48-63  ndfs.friends: eight words, bit 15 in use, bits 12-8 D C A W R, bits 7-0 user index
+ *
+ * Returns 0 and the entry; -1 with why naming the key when a value is not there or has the
+ * wrong form, or the name has 16 characters or more (not measured). The caller stops by name.
+ */
+#define MON_CONFIG_ENTER_COUNT_KEY  "ndfs.enter_count"
+#define MON_CONFIG_DATE_CREATED_KEY "ndfs.user_date_created"
+#define MON_CONFIG_LAST_ENTERED_KEY "ndfs.last_entered"
+int mon_config_user_entry(const char* user, uint8_t entry[64], char* why, size_t why_max);
+
+/**
+ * A log-in (step +1) or a log-out (step -1) of `user`, as SINTRAN III keeps it in the user entry:
+ * the log-in adds 1 to byte 1 (ndfs.enter_count) and writes the clock's time into bytes 24-27
+ * (ndfs.last_entered); the LOGOUT takes the 1 off. A count that is not there or not 0 to 255 is
+ * left as it is (44B then stops by name); 255 at a log-in and 0 at a log-out are left as they are
+ * (not measured, BUGS.md M81). Returns 1 when USERS.JSON was written.
+ */
+int mon_config_user_entered(const char* user, int step);
+
+/**
  * Reset all configuration to defaults.
  */
 void mon_config_reset(void);

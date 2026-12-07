@@ -6,6 +6,28 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M81 - 44B GetUserEntry and the enter count: built as measured, five cases not measured (open, 2026-12-07)
+
+Measured on lane 2 (nd-lang `docs/measurements/user-entry-enter-count-2026-12-07.md`, probe MONUS): 44B gives
+the 64-byte user entry. Byte 1, the enter count, is the number of log-ins of the user that have not logged out,
+kept in the entry on the pack: SYSTEM 1 with nobody logged in as SYSTEM (and 1 on the stored pack), 2 with SYSTEM
+on the console; LANE2 0 logged out, 1 logged in, 0 again after LOGOUT, and 0 after three log-ins and log-outs one
+after the other; RT 1. The log-in writes its time into bytes 24-27.
+
+Built (`test_sessions`, 7 checks failed first): `mon_config_user_entry` builds the entry from USERS.JSON
+(docs/users-json.md, "The user entry"); `mon_session_set_user` adds 1 to `ndfs.enter_count` and writes
+`ndfs.last_entered`, and its log-out takes the 1 off. A key that is not there stops 44B by name. COS-CONN-TO-E02
+reads the entry of the user logged in at its start (sintranx headless run: 44B at P 135140B, buffer 4073B).
+
+Not measured, left as named:
+- 241B NewUser: whether it changes the enter count. It does not here (`mon_session_switch_user`).
+- A count at 255 at a log-in, or at 0 at a log-out: left as it is.
+- Bytes 42-45 of a user that has never logged in: the pack's LANE2 made by `ndtool --useradd` held 0 there, and the
+  user index after its first log-in. Here always the user index.
+- A user name of 16 characters: stops by name.
+- A session that ends without LOGOUT (a window closed): the count stays, as a terminal that is switched off keeps its
+  user logged in; not measured.
+
 ## M80 - TADs and TADADM: built as measured in three slices, the rest stops by name (open, 2026-12-07)
 
 Source: nd-lang `docs/measurements/tad-login-lane2-2026-12-07.md` (lane 2, SINTRAN III VSX/500 L on
@@ -862,8 +884,8 @@ Open:
 - Built 2026-12-02 from an ND-100 program (`test_sessions`, 16 checks failed first): 241B NewUser, 242B OldUser, the error
   returns of 44B, and 330B of a terminal with nobody logged in or at ENTER. The ND-500 forms, user RT as the caller,
   and a project password stop by name; not measured. The manual has the 1 and 2 of 241B the other way round (RT 1, SYSTEM 2).
-- 44B GetUserEntry: the entry itself stops by name. Measured, but USERS.JSON has no enter count, no dates created and
-  entered and not bytes 38, 39, 42 to 47. Probe MC29's 21 was 025B. 241B: a password kept as a hash without a word stops by name.
+- 44B GetUserEntry: the entry is built from USERS.JSON since 2026-12-07 (M81). Probe MC29's 21 was 025B. 241B: a
+  password kept as a hash without a word stops by name.
 - 241B with a shortened user name or a directory name: not measured, stops by name.
 - 326B LogInStart stops by name: it starts a program on another terminal, and no calling block. Measured from an
   ND-100 program by SYSTEM and by LANE2 (probe MONLI): back at P+1 with A as loaded; the status word 0, or 177777B for a wrong

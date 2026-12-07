@@ -465,7 +465,18 @@ int mon_password_clear(const char *user, const MonPasswordValues *was, char *why
     return mon_password_store(user, was, &none, why, why_max);
 }
 
-int mon_session_set_user(MonSession *s, const char *user)
+/* The log-in count of the user entry: the user this session's log-in counted gives it back
+ * (nd-lang docs/measurements/user-entry-enter-count-2026-12-07.md). */
+static void entered_off(MonSession *s)
+{
+    if (s->entered_user[0] != '\0')
+    {
+        (void)mon_config_user_entered(s->entered_user, -1);
+        s->entered_user[0] = '\0';
+    }
+}
+
+static int set_user(MonSession *s, const char *user, bool enter)
 {
     cJSON *root;
     cJSON *entry;
@@ -478,6 +489,10 @@ int mon_session_set_user(MonSession *s, const char *user)
     }
     if (user == NULL)
     {
+        if (enter)
+        {
+            entered_off(s);
+        }
         s->user[0] = '\0';
         s->logged_in = false;
         return MON_PASSWORD_OK;
@@ -488,6 +503,12 @@ int mon_session_set_user(MonSession *s, const char *user)
         return rc;
     }
     cJSON_Delete(root);
+    if (enter)
+    {
+        entered_off(s);
+        (void)mon_config_user_entered(user, 1);
+        (void)snprintf(s->entered_user, sizeof s->entered_user, "%s", user);
+    }
     /* Fits: mon_users_find finds no name of MON_USER_NAME_MAX characters or more. */
     for (i = 0; user[i] != '\0' && i < sizeof s->user - 1u; i++)
     {
@@ -506,4 +527,14 @@ int mon_session_set_user(MonSession *s, const char *user)
     clock_gettime(CLOCK_MONOTONIC, &s->clock_start);
     s->clock_started = true;
     return MON_PASSWORD_OK;
+}
+
+int mon_session_set_user(MonSession *s, const char *user)
+{
+    return set_user(s, user, true);
+}
+
+int mon_session_switch_user(MonSession *s, const char *user)
+{
+    return set_user(s, user, false);
 }

@@ -571,7 +571,9 @@ static void user_calls(void)
     call(&s, 044, "NOSUCH", 0300, 0);
     check(answered(0, 047) && untouched(-1), "44B, no such user: 047B");
     call(&s, 044, "LANE2", 0300, 0);
-    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "44B") != NULL, "44B, the entry stops by name");
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "44B") != NULL &&
+              strstr(s_ctx.halt_reason, "directory_index") != NULL && untouched(-1),
+          "44B, a user with no indexes in USERS.JSON stops by name, the key named");
 
     call(&s, 0241, "LANE2", 0, 0200);
     check(answered(0, 025), "241B by LANE2: 025B");
@@ -900,6 +902,139 @@ static void rt_programs(void)
     s_n = 0;
 }
 
+/* ---- 44B GetUserEntry, the entry itself: nd-lang docs/measurements/user-entry-enter-count-2026-12-07.md,
+ * probe MONUS on lane 2. Byte 1 is the number of terminals logged in as the user now, kept in the entry:
+ * SYSTEM 1 on the pack with nobody logged in as SYSTEM, 2 with SYSTEM on the console; LANE2 0 logged out,
+ * 1 logged in, 0 again after LOGOUT. The log-in writes the time into bytes 24-27. */
+
+/* The 32 words at 300B are `want`, but words 12 and 13 (last entered) are `entered`. */
+static int entry_is(const uint16_t want[32], uint32_t entered)
+{
+    int i;
+    int ok = 1;
+    for (i = 0; i < 32; i++)
+    {
+        uint16_t w = want[i];
+        if (i == 12)
+        {
+            w = (uint16_t)(entered >> 16);
+        }
+        if (i == 13)
+        {
+            w = (uint16_t)entered;
+        }
+        if (s_mem[0300 + i] != w)
+        {
+            printf("word %d: %06o, want %06o\n", i, s_mem[0300 + i], w);
+            ok = 0;
+        }
+    }
+    return ok;
+}
+
+/* The whole number `key` of `user` in USERS.JSON, -1 when not there. */
+static long user_key(const char *user, const char *key)
+{
+    char text[4096];
+    char find[64];
+    FILE *f = fopen(s_path, "r");
+    size_t n;
+    const char *at;
+    if (f == NULL)
+    {
+        return -1;
+    }
+    n = fread(text, 1, sizeof text - 1u, f);
+    (void)fclose(f);
+    text[n] = '\0';
+    (void)snprintf(find, sizeof find, "\"%s\"", user);
+    at = strstr(text, find);
+    if (at == NULL)
+    {
+        return -1;
+    }
+    const char *end = strchr(at, '}');
+    (void)snprintf(find, sizeof find, "\"%s\":", key);
+    at = strstr(at, find);
+    if (at == NULL || (end != NULL && at > end))
+    {
+        return -1;
+    }
+    return strtol(at + strlen(find), NULL, 10);
+}
+
+static void user_entry(void)
+{
+    /* SYSTEM as the lane-2 pack held it (case A): 1 in byte 1, friend RT (5) R W A C */
+    static const uint16_t system_entry[32] = {0100402, 051531, 051524, 042515, 023400, 0, 0, 0, 0, 0,
+                                              0140714, 0151105, 0115440, 0114215, 0, 060256, 0, 041315,
+                                              0, 0, 002367, 0, 0, 0, 0107405, 0, 0, 0, 0, 0, 0, 0};
+    /* LANE2 logged in (case B) */
+    static const uint16_t lane2_in[32] = {0100401, 046101, 047105, 031047, 0, 0, 0, 0, 0, 0, 0, 0,
+                                          0115440, 0114227, 0, 013560, 0, 0, 011, 0, 002377, 011, 011, 0,
+                                          0, 0, 0, 0, 0, 0, 0, 0};
+    uint16_t lane2_out[32];
+    MonSession a, b;
+    MonSession *before = mon_session();
+    const uint32_t now = mon_nd_date_of(mon_clock_now());
+    FILE *f = fopen(s_path, "w");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    (void)fputs("{\"users\":["
+                "{\"name\":\"SYSTEM\",\"directory_index\":0,\"user_index\":0,\"ndfs.enter_count\":1,"
+                "\"ndfs.user_date_created\":3251425861,\"ndfs.last_entered\":2602604685,"
+                "\"ndfs.pages_reserved\":24750,\"ndfs.pages_used\":17101,\"ndfs.default_file_access\":1271,"
+                "\"ndfs.friends\":\"RT=RWAC\"},"
+                "{\"name\":\"RT\",\"directory_index\":0,\"user_index\":5,\"ndfs.enter_count\":1},"
+                "{\"name\":\"LANE2\",\"directory_index\":0,\"user_index\":9,\"ndfs.enter_count\":0,"
+                "\"ndfs.user_date_created\":0,\"ndfs.last_entered\":2602604699,"
+                "\"ndfs.pages_reserved\":6000,\"ndfs.pages_used\":0,\"ndfs.default_file_access\":1279},"
+                "{\"name\":\"NODATE\",\"directory_index\":0,\"user_index\":10,\"ndfs.enter_count\":0,"
+                "\"ndfs.pages_reserved\":0,\"ndfs.pages_used\":0,\"ndfs.default_file_access\":1279}"
+                "]}",
+                f);
+    (void)fclose(f);
+    mon_session_init(&a);
+    mon_session_init(&b);
+    a.console = b.console = &s_io;
+    check(mon_session_add(&a, 60) == 60 && mon_session_add(&b, 61) == 61, "44B: two terminals");
+
+    check(mon_session_set_user(&a, "LANE2") == MON_PASSWORD_OK, "44B: LANE2 logs in");
+    check(user_key("LANE2", "ndfs.enter_count") == 1 && user_key("LANE2", "ndfs.last_entered") == (long)now,
+          "the log-in counts 1 in ndfs.enter_count and writes the time into ndfs.last_entered");
+    call(&a, 044, "LANE2", 0300, 0);
+    check(answered(1, 0300) && entry_is(lane2_in, now), "44B LANE2 by LANE2, logged in: byte 1 is 1 (case B)");
+
+    check(mon_session_set_user(&b, "SYSTEM") == MON_PASSWORD_OK, "44B: SYSTEM logs in");
+    call(&b, 044, "SYSTEM", 0300, 0);
+    check(answered(1, 0300) && entry_is(system_entry, now), "44B SYSTEM by SYSTEM: byte 1 is 2 (case A)");
+
+    check(mon_session_set_user(&a, NULL) == MON_PASSWORD_OK && user_key("LANE2", "ndfs.enter_count") == 0,
+          "LOGOUT takes the 1 off again");
+    memcpy(lane2_out, lane2_in, sizeof lane2_out);
+    lane2_out[0] = 0100400u;
+    call(&b, 044, "lane2", 0300, 0);
+    check(answered(1, 0300) && entry_is(lane2_out, now), "44B LANE2 by SYSTEM, LANE2 logged out: byte 1 is 0 (case E)");
+
+    call(&b, 0241, "LANE2", 0, 0200);
+    check(answered(1, 0) && user_key("LANE2", "ndfs.enter_count") == 0 && user_key("SYSTEM", "ndfs.enter_count") == 2,
+          "241B NewUser counts no log-in (not measured)");
+    call(&b, 0242, "", 5, 0);
+
+    call(&b, 044, "NODATE", 0300, 0);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "ndfs.user_date_created") != NULL && untouched(-1),
+          "44B of a user with no date created stops by name, the key named");
+
+    check(mon_session_set_user(&b, NULL) == MON_PASSWORD_OK && user_key("SYSTEM", "ndfs.enter_count") == 1,
+          "SYSTEM logs out: 1 again");
+    mon_session_remove(&a);
+    mon_session_remove(&b);
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -921,6 +1056,7 @@ int main(void)
 #endif
     passwords();
     user_calls();
+    user_entry();
     terminals();
     no_console();
     background_programs();
