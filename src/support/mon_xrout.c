@@ -178,14 +178,20 @@ static int answer(MonXmsg *k, const uint8_t *b, uint8_t status, int cut)
  * system name is the row with port word 1; lane 2, LANE2 defined as 100, answered 100/0 with
  * 00 00 00 0E 01 04 00 64 00 01 FE 05 "LANE2" (sintranx src/docs/analysis-tadadm-connect-to.md).
  * The rows here: the local system name (MonSystem.xmsg_system_name) and XROUT's named ports; no
- * remote system names are kept. Not measured, so stopped by name: a walk that reaches the place of
+ * remote system names are kept. A letter with no parameter (00 45 00 00, CONNECT-TO's) is taken as
+ * parameter 0: lane 2 answered it with the local system row. Not measured, so stopped by name: a walk that reaches the place of
  * the local system row when no name is given, a 16-bit parameter that is not 0, and an answer that
  * does not fit the letter's buffer. */
 static int serve_gni(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
 {
     static char text[160];
     uint32_t q = 0;
-    if (n >= 8u && b[4] == 1u && b[5] == 2u && b[6] == 0u && b[7] == 0u) {
+    if (n == 4u && b[2] == 0u && b[3] == 0u) {
+        /* No parameter: COS-CONN-TO-E02 writes 00 45 00 00, and lane 2 answered the local system
+         * row, the same as for parameter 0 (nd-lang docs/measurements/tad-login-lane2-2026-12-07.md
+         * section 6 item 1). */
+        q = 0u;
+    } else if (n >= 8u && b[4] == 1u && b[5] == 2u && b[6] == 0u && b[7] == 0u) {
         q = 0u;
     } else if (n >= 10u && b[4] == 1u && b[5] == 4u) {
         q = ((uint32_t)b[6] << 24) | ((uint32_t)b[7] << 16) | ((uint32_t)b[8] << 8) | b[9];

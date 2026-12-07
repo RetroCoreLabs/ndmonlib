@@ -508,3 +508,8 @@ changes:
     old: 'an XSLET with parameter -2 that names no defined remote system came back XRUKS (non-secure) or stopped by name (secure), also when -2 was the local system name'
     new: 'an XSLET whose -2 is the local XMSG system name is routed to the holder of the name like a letter without -2, secure or not'
     why: 'CONNECT-TO''s connect letter to *TADADM on lane 2, nd-lang docs/measurements/tad-login-lane2-2026-12-07.md section 6 (nd-lang 0692f651); TADADM as a service on the kernel, ndmonlib BUGS M80'
+  - date: '2026-12-07'
+    field: emulation (XROUT XSGNI)
+    old: 'an XSGNI letter with no parameter stopped by name'
+    new: 'an XSGNI letter with no parameter (00 45 00 00) is answered as parameter 0: the local system row'
+    why: 'COS-CONN-TO-E02 writes 00 45 00 00 and lane 2 answered 00 00 00 0E 01 04 00 64 00 01 FE 05 "LANE2" 00, nd-lang docs/measurements/tad-login-lane2-2026-12-07.md section 6 item 1'

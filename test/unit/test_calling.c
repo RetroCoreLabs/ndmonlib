@@ -1930,7 +1930,7 @@ static void test_200B_tadadm(void)
     {
         static const uint16_t q0[5] = {0000105, 0000006, 0000404, 0000144, 0000000};
         static const uint16_t a0[7] = {0000000, 0000016, 0000404, 0000144, 0000001, 0177005, 0046101};
-        for (unsigned step = 0; step < 3u; step++) {
+        for (unsigned step = 0; step < 4u; step++) {
             nd100_init(&c);
             c.t = 2; c.a = 040;
             check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XSGNI: XFGET 40B");
@@ -1938,7 +1938,10 @@ static void test_200B_tadadm(void)
             if (step == 1u) nd100_mem[0404] = 2;
             if (step == 2u) { nd100_mem[0403] = 0144; nd100_mem[0404] = (uint16_t)(low + 1u); }
             nd100_init(&c);
-            c.t = 7; c.a = 0400; c.d = 012; c.x = 0;
+            /* step 3: CONNECT-TO's letter with no parameter, 00 45 00 00 (nd-lang
+             * docs/measurements/tad-login-lane2-2026-12-07.md section 6 item 1) */
+            if (step == 3u) nd100_mem[0401] = 0;
+            c.t = 7; c.a = 0400; c.d = step == 3u ? 4 : 012; c.x = 0;
             check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XSGNI: XFWRI the letter");
             nd100_init(&c);
             c.t = 03014; c.a = 0; c.x = p1;
@@ -1952,11 +1955,12 @@ static void test_200B_tadadm(void)
             nd100_init(&c);
             c.t = 6; c.a = 0500; c.d = 040; c.x = 0;
             (void)run_nd100(&ctx, &c, 0200);
-            if (step == 0u) {
+            if (step == 0u || step == 3u) {
                 int same = got && len == 022;
                 for (unsigned w = 0; w < 7u; w++) same = same && nd100_mem[0500 + w] == a0[w];
                 same = same && nd100_mem[0507] == 047105 && nd100_mem[0510] == 031000;
-                check(same, "XSGNI 100/0: 00 00 00 0E 01 04 00 64 00 01 FE 05 LANE2 00");
+                check(same, step == 0u ? "XSGNI 100/0: 00 00 00 0E 01 04 00 64 00 01 FE 05 LANE2 00"
+                                       : "XSGNI with no parameter (00 45 00 00): the local system row, as lane 2");
             } else if (step == 1u) {
                 check(got && len == 024 && nd100_mem[0501] == 020 && nd100_mem[0503] == 0144
                           && nd100_mem[0504] == low && nd100_mem[0505] == 0177007 && nd100_mem[0506] == 025124,
