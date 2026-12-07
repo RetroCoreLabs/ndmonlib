@@ -49,7 +49,8 @@ the session's read. The partner's 7ESCA replaces the host call `mon_tadadm_servi
 MON_TAD_EV_ENTER) and the banner letter goes (7BMMX 01 0000, 7ECKM 01, banner, 7SYCN 0002, CR LF ENTER,
 7RFI); in a program one 7RESE and MON_TAD_EV_ESCAPE_PROGRAM; with 7CESC 00 in force 7EDRS only. The log-in
 (`mon_login.c`) and LOGOUT (`mon_command_logout`) call the link at the measured places (7SYCN 0003, 7CESC 00,
-7ECKM FFh at the password; 7ECKM 01, 7SYCN 0006, 7CESC 01 after OK; at LOGOUT the date, 7CESC 00, 7BMMX 00
+7ECKM FFh at the password; 7ECKM 01, 7SYCN 0006, 7CESC 01 after OK; at LOGOUT the date (worked out from a
+34-byte length, its bytes NOT MEASURED, item 3 below), 7CESC 00, 7BMMX 00
 0000, 7ECKM 00, 7CESC 00, CR LF --EXIT-- CR LF, 7SYCN 000Bh, end of letter, 7CESC 01) and print the same bytes
 as before on a terminal without a link. With the link the log-in does not echo the name (the partner echoes
 after 7ECKM 01). `mon_tadadm_service_logged_in` became `mon_tadadm_service_login_done`; new
@@ -101,7 +102,15 @@ Still stops by name, or is not built:
    - ESCAPE at the command prompt with no program running (only in a program and at ENTER were measured):
      the driver treats every ESCAPE after the log-in as in a program;
    - the prompt text: lane 2 sent `R@` after 7SYCN 000Ah; where the `R` comes from is not known - the host
-     passes its prompt text to `mon_tadadm_service_prompt`.
+     passes its prompt text to `mon_tadadm_service_prompt`;
+   - LOGOUT's first letter: the measurement (section 5) gives its length, 34 bytes, but not its bytes. That
+     it holds CR LF and the date line (32 bytes with DECEMBER), then 7CESC 00, is WORKED OUT from the 34-byte
+     length, not measured; the real bytes are NOT MEASURED (`mon_command_logout`, the "at LOGOUT the date"
+     in the third slice above);
+   - the order of FCh/FDh on one system: they are sent XFSEC+XFHIP, so ndmonlib's kernel puts them first on
+     the partner's port, ahead of the banner letter (FDh) and the OK letter (FCh); that order on lane 2 is
+     NOT MEASURED - the trace shows they were sent, not where the partner found them among the driver's
+     letters (`mon_tadadm_service.c`, test `tad_driver`).
    Not done in ndmonlib, for sintranx to wire: `host_fn` (session and log-in record at ENTER, the password
    check at MON_TAD_EV_CHECK then `mon_tadadm_service_login_done`, the command line at MON_TAD_EV_INPUT read
    from the session's console with its CR LF after the line, the program stop and prompt at

@@ -211,7 +211,8 @@ static void enter(const char **why) {
     check(partner(k_reco, sizeof k_reco, why) == 0 && next_is(k_rese, sizeof k_rese), "7RECO: the second 7RESE");
     check(partner(k_reco, sizeof k_reco, why) == 0, "the second 7RECO");
     check(s_event == MON_TAD_EV_ENTER, "the host is asked for the session at ENTER");
-    /* FDh is sent XFSEC+XFHIP: the kernel puts a high-priority message first on the partner's port. */
+    /* FDh is sent XFSEC+XFHIP: the kernel puts a high-priority message first on the partner's port.
+     * This checks ndmonlib's kernel; the order on lane 2 is NOT MEASURED (BUGS.md M80). */
     check(tadadm_next(0xFD), "FDh from TADADM's second port (partner on this system)");
     /* The banner: head, fill, 7BMMX 01 0000, fill, 7ECKM 01, 7BDAT 92 bytes, 7SYCN 0002, 7BDAT CR LF
      * "ENTER ", 7RFI: byte for byte with this run's date in its place. */

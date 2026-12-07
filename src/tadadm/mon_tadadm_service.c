@@ -252,7 +252,11 @@ static int driver_event(MonTadadmService *s, MonTadLink *l, uint16_t port, const
     const int ok = mon_tad_link_enter(l, session, login, why);
     (void)mon_session_serve(before);
     if (!ok) return MON_TADADM_STOP;
-    /* FDh to a partner on this system after the ESCAPE (tad-login-lane2-2026-12-07.md section 6). */
+    /* FDh to a partner on this system after the ESCAPE (tad-login-lane2-2026-12-07.md section 6). It is
+     * sent XFSEC+XFHIP, so the kernel puts it first on the partner's port, ahead of the banner letter
+     * sent above. That order on one system is NOT MEASURED: the lane-2 trace shows FDh was sent, not
+     * where the partner found it among the driver's letters (BUGS.md M80). The same holds for FCh after
+     * the log-in. */
     return to_partner(s, l->tad, MON_TADADM_TYPE_ESCAPE, why);
 }
 
