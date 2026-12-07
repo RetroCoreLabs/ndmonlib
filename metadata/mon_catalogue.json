@@ -52,7 +52,7 @@
    {
     "octal": "1B",
     "name": "InByte",
-    "score": 32
+    "score": 33
    },
    {
     "octal": "50B",
@@ -275,6 +275,11 @@
    },
    "bugs": [
     {
+     "id": "M84",
+     "title": "ESCAPE into a user escape handler (300B) of an ND-100 program (built for 1B and 267B 2026-12-07; open parts)",
+     "state": "open"
+    },
+    {
      "id": "M18",
      "title": "66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part open)",
      "state": "open"
@@ -458,7 +463,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:257"
+      "src/handlers/mon_1B_InByte.c:260"
      ],
      "note": null
     },
@@ -471,7 +476,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:257"
+      "src/handlers/mon_1B_InByte.c:260"
      ],
      "note": null
     },
@@ -484,7 +489,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:269"
+      "src/handlers/mon_1B_InByte.c:272"
      ],
      "note": null
     },
@@ -497,7 +502,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 02 and 03 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:269"
+      "src/handlers/mon_1B_InByte.c:272"
      ],
      "note": null
     },
@@ -510,7 +515,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:300"
+      "src/handlers/mon_1B_InByte.c:303"
      ],
      "note": null
     },
@@ -523,7 +528,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 04 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:300"
+      "src/handlers/mon_1B_InByte.c:303"
      ],
      "note": null
     },
@@ -536,7 +541,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:307"
+      "src/handlers/mon_1B_InByte.c:310"
      ],
      "note": "Only 777B was measured (ND-500); other numbers get 124B by inference from it"
     },
@@ -549,7 +554,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 01 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:307"
+      "src/handlers/mon_1B_InByte.c:310"
      ],
      "note": "Other numbers outside the device classes get 124B by inference from 777B, not measured"
     },
@@ -635,7 +640,7 @@
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 32
+   "complexity": 33
   },
   {
    "octal": "2B",
@@ -15638,6 +15643,11 @@
    },
    "bugs": [
     {
+     "id": "M84",
+     "title": "ESCAPE into a user escape handler (300B) of an ND-100 program (built for 1B and 267B 2026-12-07; open parts)",
+     "state": "open"
+    },
+    {
      "id": "M68",
      "title": "267B TimeOut with No Wait on: what is left after the early end (open, 2026-12-05)",
      "state": "open"
@@ -15679,7 +15689,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 10
+   "complexity": 11
   },
   {
    "octal": "270B",
@@ -16380,13 +16390,18 @@
    "bugs": [
     {
      "id": "M84",
-     "title": "ESCAPE into a user escape handler (300B) of an ND-100 program is not delivered (open, 2026-12-07)",
+     "title": "ESCAPE into a user escape handler (300B) of an ND-100 program (built for 1B and 267B 2026-12-07; open parts)",
      "state": "open"
     }
    ],
    "tests": [],
    "variants": null,
    "changes": [
+    {
+     "date": "2026-12-07",
+     "what": null,
+     "by": null
+    },
     {
      "date": "2026-12-07",
      "what": null,
@@ -16965,7 +16980,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_310B_In8AndFlag.c",
-   "stop_sites": 6,
+   "stop_sites": 7,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -17032,7 +17047,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 11
+   "complexity": 12
   },
   {
    "octal": "311B",
