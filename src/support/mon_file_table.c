@@ -2637,6 +2637,35 @@ int mon_escape_handler_take(MonContext* ctx) {
     return 1;
 }
 
+/* The LOCAL character into the handler 276B set (nd-lang probe LOCFB on lane 2, local-function-2026-12-07.md):
+ * typed in a 267B wait, the program went on at the handler with the registers of an ESCAPE into a 300B
+ * handler (EUSLB). Terminal 1's local character is 0 (230B, probe ELOCA); another terminal's is not
+ * known, so only terminal 1 is looked at. */
+int mon_local_char_of_terminal(uint8_t* ch) {
+    if (mon_session()->terminal_no != 1u) return 0;
+    *ch = 0u;
+    return 1;
+}
+
+int mon_console_local_to_handler(MonContext* ctx) {
+    uint8_t local = 0u;
+    if (!mon_get_local_handler_enabled(1) || !mon_local_char_of_terminal(&local)) return 0;
+    mon_tin_arrive();
+    ConsoleIO* con = mon_session()->console;
+    if (!con || !con->peek_char) return 0;
+    const int c = con->peek_char(con->context);
+    if (c < 0 || (uint8_t)(c & 0x7F) != local) return 0;
+    if (con->read_char) con->read_char(con->context);   /* the LOCAL character is taken */
+    const uint16_t at = mon_get_local_handler_address(1);
+    ctx->escape_to_handler = 1;
+    ctx->escape_p = at;
+    ctx->escape_a = 4u;          /* LOCFB, as EUSLB */
+    ctx->escape_t = 04214u;
+    ctx->escape_x = at;
+    ctx->escape_l = 0177777u;
+    return 1;
+}
+
 int mon_console_escape_to_handler(MonContext* ctx) {
     if (!mon_get_user_escape_enabled(1)) return 0;
     mon_tin_arrive();

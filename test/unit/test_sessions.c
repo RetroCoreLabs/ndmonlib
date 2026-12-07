@@ -1273,6 +1273,65 @@ static void local_function_calls(void)
     (void)mon_session_serve(before);
 }
 
+/* The LOCAL character into the handler 276B set: nd-lang probe LOCFB on lane 2 (docs/measurements/
+ * local-function-2026-12-07.md there): terminal 1's local character 0 typed while the program waited in
+ * 267B TimeOut went on at the handler with A 4, T 4214B, X the handler, L 177777B, D the program's D - the
+ * same as ESCAPE into a 300B handler (EUSLB); the 267B did not come back. A NUL read by 1B while the
+ * handler is on is not measured and stops by name. */
+static int s_nul;   /* NUL bytes waiting (a C text cannot hold them) */
+static int nul_read(void *c)
+{
+    (void)c;
+    if (s_nul == 0) return -1;
+    s_nul--;
+    return 0;
+}
+static int nul_peek(void *c)
+{
+    (void)c;
+    return s_nul > 0 ? 0 : -1;
+}
+static bool nul_there(void *c)
+{
+    (void)c;
+    return s_nul > 0;
+}
+static size_t nul_waiting(void *c, uint8_t *out, size_t max)
+{
+    (void)c;
+    size_t n = 0;
+    while (n < (size_t)s_nul && n < max) out[n++] = 0u;
+    return (size_t)s_nul;
+}
+
+static void local_to_handler(void)
+{
+    static ConsoleIO keys = {.write_char = out_put, .read_char = nul_read, .peek_char = nul_peek,
+                             .char_available = nul_there, .peek_waiting = nul_waiting};
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    s.console = &keys;
+    call(&s, 0276, "", 031, 1);
+    s_mem[0400] = 0410u;
+    s_mem[0401] = 0411u;
+    s_mem[0410] = 05670u;
+    s_mem[0411] = 1u;
+    s_nul = 1;
+    s_keep_mem = 1;
+    call(&s, 0267, "", 0400, 5);
+    s_keep_mem = 0;
+    check(escape_at_handler(031) && s_nul == 0,
+          "267B and the LOCAL character with a 276B handler: on at the handler, A 4 T 4214B X 31B L 177777B (LOCFB)");
+    s_nul = 1;
+    call(&s, 1, "", 0, 1);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "LOCAL") != NULL,
+          "1B reading the LOCAL character with a 276B handler: not measured, stops by name");
+    s_nul = 0;
+    call(&s, 0277, "", 0, 1);
+    (void)mon_session_serve(before);
+}
+
 /* 306B GetTerminalMode from an ND-100 background program on terminal 1 (nd-lang
  * docs/measurements/get-terminal-mode-2026-12-07.md, probe GTMOA, lane 2): T 1 the skip return with the
  * terminal's mode bits (10B there); T 0 and 777B back at P+1 with 33B, T 200B with 240B; T kept. */
@@ -1365,6 +1424,7 @@ int main(void)
     user_escape_calls();
     escape_to_handler();
     local_function_calls();
+    local_to_handler();
     get_terminal_mode();
     user_control();
     in_buffer_state();

@@ -721,6 +721,12 @@ int mon_console_poll_user_break(void);
 struct MonContext;
 int mon_escape_handler_take(struct MonContext* ctx);
 int mon_console_escape_to_handler(struct MonContext* ctx);
+/* The LOCAL character into the handler 276B EnableLocal set (nd-lang probe LOCFB): when one is on and the
+ * terminal's local character waits in the console, it is taken and ctx is marked as for an ESCAPE into a
+ * 300B handler; 1 then, else 0. mon_local_char_of_terminal: 1 and the session terminal's local character
+ * when it is known (terminal 1: 0, probe ELOCA), else 0. */
+int mon_console_local_to_handler(struct MonContext* ctx);
+int mon_local_char_of_terminal(uint8_t* ch);
 
 /* Reclaim a byte that the ESCAPE poll above peeked and nobody read: returns it
  * (already LF->CR translated) and clears it, or -1 if there is none. A host that

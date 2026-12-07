@@ -56,6 +56,8 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
      * 267B does not come back (BUGS.md M84; nd-lang user-escape-nd100-2026-12-07.md, probe EUSLB).
      * Looked at on every entry, so in every slice of the wait. */
     if (mon_console_escape_to_handler(ctx)) return MON_SUCCESS;
+    /* The LOCAL character with a 276B handler on: the same (nd-lang probe LOCFB on lane 2). */
+    if (mon_console_local_to_handler(ctx)) return MON_SUCCESS;
 
     MonSession* s = mon_session();
     /* After the early end and a byte read (4): the whole time, A 0, a byte typed during it or waiting

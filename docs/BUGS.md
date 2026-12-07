@@ -61,6 +61,12 @@ Open:
   once a message comes; a second ESCAPE in the handler.
 - The ND-500 form (nd500x run library): not built.
 
+The LOCAL character (2026-12-08): nd-lang probe LOCFB on lane 2 typed terminal 1's local character 0 into a
+267B wait with a 276B EnableLocal handler on; the program went on at that handler with the same registers
+(A 4, T 4214B, X the handler, L 177777B, D its own). Built (`test_sessions` local_to_handler, 2 checks failed
+first): `mon_console_local_to_handler` in 267B. Open: the LOCAL character read by 1B with the handler on
+(stops by name), in any other wait, and on a terminal other than 1 (its local character is not known).
+
 ## M83 - 303B ELOFF and 302B ELON: the flag is built, the delayed ESCAPE is not (open, 2026-12-07)
 
 Measured on lane 2 (nd-lang `docs/measurements/escape-local-off-2026-12-07.md`, probe ELOFA): from an ND-100

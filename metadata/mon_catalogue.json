@@ -52,7 +52,7 @@
    {
     "octal": "1B",
     "name": "InByte",
-    "score": 33
+    "score": 34
    },
    {
     "octal": "50B",
@@ -217,7 +217,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_1B_InByte.c",
-   "stop_sites": 2,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -463,7 +463,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:264"
+      "src/handlers/mon_1B_InByte.c:274"
      ],
      "note": null
     },
@@ -476,7 +476,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:264"
+      "src/handlers/mon_1B_InByte.c:274"
      ],
      "note": null
     },
@@ -489,7 +489,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:276"
+      "src/handlers/mon_1B_InByte.c:286"
      ],
      "note": null
     },
@@ -502,7 +502,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 02 and 03 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:276"
+      "src/handlers/mon_1B_InByte.c:286"
      ],
      "note": null
     },
@@ -515,7 +515,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:307"
+      "src/handlers/mon_1B_InByte.c:317"
      ],
      "note": null
     },
@@ -528,7 +528,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 04 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:307"
+      "src/handlers/mon_1B_InByte.c:317"
      ],
      "note": null
     },
@@ -541,7 +541,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:314"
+      "src/handlers/mon_1B_InByte.c:324"
      ],
      "note": "Only 777B was measured (ND-500); other numbers get 124B by inference from it"
     },
@@ -554,7 +554,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 01 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:314"
+      "src/handlers/mon_1B_InByte.c:324"
      ],
      "note": "Other numbers outside the device classes get 124B by inference from 777B, not measured"
     },
@@ -640,7 +640,7 @@
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 33
+   "complexity": 34
   },
   {
    "octal": "2B",
@@ -16300,6 +16300,11 @@
    "changes": [
     {
      "date": "2026-12-07",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-08",
      "what": null,
      "by": null
     }

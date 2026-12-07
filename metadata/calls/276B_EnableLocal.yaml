@@ -85,12 +85,14 @@ extraction:
   validated: true
   ocr_corrected: false
 emulation:
-  last_updated: '2026-12-07'
+  last_updated: '2026-12-08'
   verified:
     - claim: 'ND-100 background program on terminal 1, A the local handler''s address: the skip return with A 0, also the second time in a row.'
       evidence: 'nd-lang docs/measurements/local-function-2026-12-07.md, probe LOCFA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+    - claim: 'The LOCAL character (0 on terminal 1) typed while the program waited in 267B TimeOut, with a 276B handler on: the program went on at the handler with A 4, D its own D, T 4214B, X the handler''s address, L 177777B - the registers of an ESCAPE into a 300B handler; the 267B did not come back.'
+      evidence: 'nd-lang docs/measurements/local-function-2026-12-07.md, probe LOCFB (lane 2, RUN_KEYS a NUL)'
   unverified:
-    - 'A LOCAL key reaching the handler (terminal 1 has local character 0, 230B); a program with no terminal (NPL: 33B); an RT program; the ND-500 form.'
+    - 'The LOCAL key read by 1B or in any wait other than 267B with the handler on; a terminal other than 1 (its local character is not known); a program with no terminal (NPL: 33B); an RT program; the ND-500 form.'
 calling:
   nd100:
     available: true
@@ -106,3 +108,8 @@ changes:
     old: '(none)'
     new: 'the answers as measured; calling.nd100 from the manual example'
     why: 'CONNECT-TO''s LOCAL handling; nd-lang docs/measurements/local-function-2026-12-07.md, probe LOCFA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+  - date: '2026-12-08'
+    field: emulation
+    old: 'no LOCAL key was delivered to the handler'
+    new: 'the LOCAL character in a 267B wait goes to the handler with the registers measured; read by 1B with the handler on it stops by name'
+    why: 'COS-CONN-TO-E02 disconnects on the local character; nd-lang probe LOCFB on lane 2'

@@ -256,6 +256,16 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         /* a byte read after the miss: what a 267B then does is not measured (2); after the 267B that
          * ended early at a typed byte, a byte read makes the next 267B wait its whole time (4,
          * nd-lang probe MONZB B and C on lane 2) */
+        {
+            /* The LOCAL character read while a 276B handler is on: not measured (LOCFB measured it in a
+             * 267B wait only, where it went to the handler). */
+            uint8_t local = 0u;
+            if (device_no <= 1u && mon_get_local_handler_enabled(1) && mon_local_char_of_terminal(&local) &&
+                (uint8_t)(byte_read & 0x7F) == local) {
+                mon_request_halt(ctx, "1B InByte: the LOCAL character read while a 276B handler is on: not measured");
+                return MON_ERROR;
+            }
+        }
         if (mon_session()->tmout_arm == 1u) mon_session()->tmout_arm = 2u;
         else if (mon_session()->tmout_arm == 3u) mon_session()->tmout_arm = 4u;
         mon_log(MON_LOG_DEBUG, MON_ID_1B ": Read byte 0x%02X ('%c') from console",
