@@ -1230,6 +1230,29 @@ static void local_function_calls(void)
     (void)mon_session_serve(before);
 }
 
+/* 306B GetTerminalMode from an ND-100 background program on terminal 1 (nd-lang
+ * docs/measurements/get-terminal-mode-2026-12-07.md, probe GTMOA, lane 2): T 1 the skip return with the
+ * terminal's mode bits (10B there); T 0 and 777B back at P+1 with 33B, T 200B with 240B; T kept. */
+static void get_terminal_mode(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    (void)mon_session_serve(&s);
+    mon_set_terminal_mode(1, 010);
+    call(&s, 0306, "", 012345, 1);
+    check(answered(1, 010) && s_cpu.t == 1, "306B T 1: skip, the mode 10B");
+    call(&s, 0306, "", 012345, 0);
+    check(answered(0, 033) && s_cpu.t == 0, "306B T 0: P+1, 33B");
+    call(&s, 0306, "", 012345, 0200);
+    check(answered(0, 0240) && s_cpu.t == 0200, "306B T 200B: P+1, 240B");
+    call(&s, 0306, "", 012345, 0777);
+    check(answered(0, 033), "306B T 777B: P+1, 33B");
+    call(&s, 0306, "", 012345, 5);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "306B") != NULL, "306B T 5: not measured, stops by name");
+    (void)mon_session_serve(before);
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -1259,6 +1282,7 @@ int main(void)
     terminal_line_info();
     user_escape_calls();
     local_function_calls();
+    get_terminal_mode();
     terminals();
     no_console();
     background_programs();

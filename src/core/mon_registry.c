@@ -1731,7 +1731,7 @@ void mon_register_all_handlers(void) {
         "Gets the terminal mode. The terminal mode tells how the terminal function, i.e. if all letters are c",  /* Description */
         "[I] DeviceNumber (INTEGER2): The logical device number of the terminal. See appendix B.\\n[O] TerminalMode (INTEGER2): The terminal mode. Bit 0: Capital letters. Bit 1: Delay after return. Bit 2: Stop on full page. Bit 3: (modes 8-15).",  /* Parameter details */
         mon_306B_GetTerminalMode,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on terminal 1, T 0/1/200B/777B measured */
         2             /* Param count */
     );
     mon_register_ex(

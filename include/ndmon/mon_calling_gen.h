@@ -3819,6 +3819,45 @@ static inline MonResult mon_nd100_303B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 306B GetTerminalMode (metadata/calls/306B_GetTerminalMode.yaml) ----------------------------------------- */
+typedef struct MonArgs_306B {
+    uint32_t DeviceNumber;
+    uint32_t TerminalMode;
+} MonArgs_306B;
+MonResult mon_work_306B_GetTerminalMode(MonContext *ctx, MonArgs_306B *a);
+
+static inline int mon_fetch_nd100_306B(MonNd100 *c, MonArgs_306B *a)
+{
+    a->DeviceNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_306B(MonContext *ctx, MonNd100 *c, const MonArgs_306B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->TerminalMode;  /* TerminalMode */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_306B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_306B a;
+    a.DeviceNumber = 0;
+    a.TerminalMode = 0;
+    const int e = mon_fetch_nd100_306B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_306B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_306B_GetTerminalMode(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_306B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 307B TerminalNoWait (metadata/calls/307B_TerminalNoWait.yaml) ------------------------------------------ */
 typedef struct MonArgs_307B {
     uint32_t DeviceNumber;

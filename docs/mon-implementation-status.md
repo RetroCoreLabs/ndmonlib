@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 24 | 10.0% |
-| In progress | 80 | 33.2% |
-| Stub | 137 | 56.8% |
+| In progress | 81 | 33.6% |
+| Stub | 136 | 56.4% |
 | **Total** | **241** | 100% |
 
 Status values:
@@ -62,7 +62,7 @@ Table columns:
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
 | `503B` | InputString (DVINST) | Validated | 315 | `mon_503B_InputString` |  |
 
-## In progress - 80
+## In progress - 81
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -124,6 +124,7 @@ Table columns:
 | `301B` | StopEscapeHandling (DUSEL) | In progress | 16 | `mon_301B_StopEscapeHandling` |  |
 | `302B` | OnEscLocalFunction (ELON) | In progress | 19 | `mon_302B_OnEscLocalFunction` |  |
 | `303B` | OffEscLocalFunction (ELOFF) | In progress | 19 | `mon_303B_OffEscLocalFunction` |  |
+| `306B` | GetTerminalMode (GTMOD) | In progress | 31 | `mon_306B_GetTerminalMode` |  |
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
 | `310B` | In8AndFlag (TBIN8) | In progress | 110 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 48 | `mon_313B_InBufferState` |  |
@@ -147,7 +148,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 137
+## Stub - 136
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -247,7 +248,6 @@ Table columns:
 | `273B` | GetFileName (MGFIL) | Stub | 10 | `mon_273B_GetFileName` |  |
 | `274B` | GetFileIndexes (FOBJN) | Stub | 7 | `mon_274B_GetFileIndexes` |  |
 | `275B` | SetTerminalName (STRFI) | Stub | 6 | `mon_275B_SetTerminalName` |  |
-| `306B` | GetTerminalMode (GTMOD) | Stub | 6 | `mon_306B_GetTerminalMode` |  |
 | `311B` | WriteDirEntry (WDIEN) | Stub | 7 | `mon_311B_WriteDirEntry` |  |
 | `314B` | DefaultRemoteSystem (SRUSI) | Stub | 9 | `mon_314B_DefaultRemoteSystem` |  |
 | `315B` | LAMUFunction (MLAMU) | Stub | 9 | `mon_315B_LAMUFunction` |  |
