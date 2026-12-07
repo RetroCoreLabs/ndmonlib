@@ -1,28 +1,47 @@
 /*
  * MON 230B (152 decimal): GetEscLocalChars (MGDAE)
  *
- * Gets ESCAPE and LOCAL characters. You can terminate most programs with the ESCAPE key. A LOCAL key has a similar function. It terminates a connection to a remote computer in a COSMOS network. The system supervisor may select other keys for these functions. This monitor call tells you which keys to use.
+ * Gets the ESCAPE and LOCAL characters of the terminal: A gets the local character in the left byte
+ * and the escape character in the right one (manual ND-860228.2 EN, MAC example "MON 230; STA CHAR",
+ * no error return).
  *
- * Parameters:
- *   [I] DeviceNo (INTEGER): input
- *   [O] DisconnectChar (INTEGER): output
- *   [O] EscapeChar (INTEGER): output
- *
- * AUTO-GENERATED STUB - Implementation required
+ * From an ND-100 background program on terminal 1: back at P+1 with A 000033B (local 0, ESCAPE 33B)
+ * for T 1, 0 and 200B alike, T as it was (nd-lang docs/measurements/escape-local-chars-2026-12-07.md,
+ * probe ELOCA, lane 2). The escape character here is the device's (mon_get_escape_char). The local
+ * character 0 is the measured one of terminal 1; ndmonlib keeps no local character.
+ * Not measured, stopped by name: another terminal, an RT program, a changed escape character, and the
+ * ND-500 form.
  */
 
 #include "mon.h"
+#include "mon_calling_gen.h"
+#include "mon_session.h"
+#include "mon_terminal_state.h"
 
+MonResult mon_work_230B_GetEscLocalChars(MonContext* ctx, MonArgs_230B* a) {
+    const MonSession* s = mon_session();
+    if (s->rt_program != NULL) {
+        mon_request_halt(ctx, "GetEscLocalChars (230B) from an RT program was not measured");
+        return MON_ERROR;
+    }
+    if (s->terminal_no != 1u) {
+        mon_request_halt(ctx, "GetEscLocalChars (230B) on a terminal other than 1 was not measured "
+                              "(its local character is not known)");
+        return MON_ERROR;
+    }
+    const uint8_t esc = mon_get_escape_char(1u);
+    if (esc != TERM_DEFAULT_ESCAPE_CHAR) {
+        mon_request_halt(ctx, "GetEscLocalChars (230B) with an escape character other than 33B was not measured");
+        return MON_ERROR;
+    }
+    (void)a->DeviceNo; /* a background program always gets its own terminal (manual; measured T 1, 0, 200B) */
+    a->Chars = (uint32_t)esc; /* local character 0 in the left byte, as measured */
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
+/* ND-500: not measured. */
 MonResult mon_230B_GetEscLocalChars(MonContext* ctx) {
-    /* TODO: Implement GetEscLocalChars (MGDAE) */
-
-    /* Log input parameters */
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNo");
-
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
+    mon_request_halt(ctx, "GetEscLocalChars (230B) from an ND-500 program was not measured on SINTRAN III");
     return MON_ERROR;
 }

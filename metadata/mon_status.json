@@ -5,8 +5,8 @@
   "total": 241,
   "counts": {
     "VALIDATED": 24,
-    "IN_PROGRESS": 76,
-    "NOT_IMPLEMENTED": 141
+    "IN_PROGRESS": 77,
+    "NOT_IMPLEMENTED": 140
   },
   "mismatch_count": 0,
   "handlers": [
@@ -2297,14 +2297,14 @@
       "decimal": 152,
       "short_name": "MGDAE",
       "long_name": "GetEscLocalChars",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_230B_GetEscLocalChars",
       "source_file": "src/handlers/mon_230B_GetEscLocalChars.c",
-      "loc": 6,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 29,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
       "description": "Gets ESCAPE and LOCAL characters. You can terminate most programs with the ESCAPE key. A LOCAL key h"

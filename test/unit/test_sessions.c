@@ -1139,6 +1139,29 @@ static void escape_local_function(void)
     (void)mon_session_serve(before);
 }
 
+/* 230B GetEscLocalChars from an ND-100 background program on terminal 1: back at P+1 (the manual's
+ * form has no error return) with A 000033B, local character 0 in the left byte and ESCAPE 33B in the
+ * right one, for T 1, 0 and 200B alike; T as it was (nd-lang
+ * docs/measurements/escape-local-chars-2026-12-07.md, probe ELOCA, lane 2). */
+static void escape_local_chars(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    call(&s, 0230, "", 012345, 1);
+    check(answered(0, 033) && s_cpu.t == 1, "230B T 1: P+1, A 33B (local 0, ESCAPE 33B)");
+    call(&s, 0230, "", 012345, 0);
+    check(answered(0, 033) && s_cpu.t == 0, "230B T 0: the same");
+    call(&s, 0230, "", 012345, 0200);
+    check(answered(0, 033) && s_cpu.t == 0200, "230B T 200B: the same");
+    s.terminal_no = 2u;
+    call(&s, 0230, "", 012345, 1);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "230B") != NULL &&
+              strstr(s_ctx.halt_reason, "terminal") != NULL,
+          "230B on a terminal other than 1 is not measured: stops by name");
+    (void)mon_session_serve(before);
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -1164,6 +1187,7 @@ int main(void)
     program_end_terminal();
     escape_break();
     escape_local_function();
+    escape_local_chars();
     terminals();
     no_console();
     background_programs();

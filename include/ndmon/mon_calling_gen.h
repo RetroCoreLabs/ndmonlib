@@ -3187,6 +3187,43 @@ static inline MonResult mon_nd100_221B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 230B GetEscLocalChars (metadata/calls/230B_GEtEscLocalChars.yaml) ---------------------------------------- */
+typedef struct MonArgs_230B {
+    uint32_t DeviceNo;
+    uint32_t Chars;
+} MonArgs_230B;
+MonResult mon_work_230B_GetEscLocalChars(MonContext *ctx, MonArgs_230B *a);
+
+static inline int mon_fetch_nd100_230B(MonNd100 *c, MonArgs_230B *a)
+{
+    a->DeviceNo = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_230B(MonContext *ctx, MonNd100 *c, const MonArgs_230B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)a->Chars;  /* Chars */
+    }
+}
+static inline MonResult mon_nd100_230B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_230B a;
+    a.DeviceNo = 0;
+    a.Chars = 0;
+    const int e = mon_fetch_nd100_230B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_230B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_230B_GetEscLocalChars(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_230B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 241B NewUser (metadata/calls/241B_NewUser.yaml) ------------------------------------------------- */
 typedef struct MonArgs_241B {
     uint8_t  UserName[64];

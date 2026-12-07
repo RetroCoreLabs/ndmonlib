@@ -1252,7 +1252,7 @@ void mon_register_all_handlers(void) {
         "Gets ESCAPE and LOCAL characters. You can terminate most programs with the ESCAPE key. A LOCAL key h",  /* Description */
         "[I] DeviceNo (INTEGER): Logical device number. Only used by RT programs. Your own terminal is always used in background program. See appendix B.\\n[O] DisconnectChar (INTEGER): The local character.\\n[O] EscapeChar (INTEGER): The escape character.",  /* Parameter details */
         mon_230B_GetEscLocalChars,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on terminal 1 measured; other terminals stop by name */
         3             /* Param count */
     );
     mon_register_ex(

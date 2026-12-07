@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 24 | 10.0% |
-| In progress | 76 | 31.5% |
-| Stub | 141 | 58.5% |
+| In progress | 77 | 32.0% |
+| Stub | 140 | 58.1% |
 | **Total** | **241** | 100% |
 
 Status values:
@@ -62,7 +62,7 @@ Table columns:
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
 | `503B` | InputString (DVINST) | Validated | 315 | `mon_503B_InputString` |  |
 
-## In progress - 76
+## In progress - 77
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -112,6 +112,7 @@ Table columns:
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 16 | `mon_220B_DirectOpen` |  |
 | `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
+| `230B` | GetEscLocalChars (MGDAE) | In progress | 29 | `mon_230B_GetEscLocalChars` |  |
 | `237B` | SetFileAccess (SFACC) | In progress | 45 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 66 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
@@ -143,7 +144,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 141
+## Stub - 140
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -219,7 +220,6 @@ Table columns:
 | `216B` | SetObjectEntry (DWOBJ) | Stub | 10 | `mon_216B_SetObjectEntry` |  |
 | `222B` | GetAddressArea (GBSIZ) | Stub | 5 | `mon_222B_GetAddressArea` |  |
 | `227B` | SetEscLocalChars (MSDAE) | Stub | 8 | `mon_227B_SetEscLocalChars` |  |
-| `230B` | GetEscLocalChars (MGDAE) | Stub | 6 | `mon_230B_GetEscLocalChars` |  |
 | `231B` | ExpandFile (EXPFI) | Stub | 7 | `mon_231B_ExpandFile` |  |
 | `232B` | RenameFile (MRNFI) | Stub | 7 | `mon_232B_RenameFile` |  |
 | `233B` | SetTemporaryFile (STEFI) | Stub | 6 | `mon_233B_SetTemporaryFile` |  |
