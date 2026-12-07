@@ -128,6 +128,7 @@ extern MonResult mon_254B_GetErrorDevice(MonContext* ctx);
 extern MonResult mon_255B_PIOCFunction(MonContext* ctx);
 extern MonResult mon_256B_FullFileName(MonContext* ctx);
 extern MonResult mon_257B_OpenFileInfo(MonContext* ctx);
+extern MonResult mon_260B_UserControl(MonContext* ctx);
 extern MonResult mon_262B_GetSystemInfo(MonContext* ctx);
 extern MonResult mon_263B_GetDeviceType(MonContext* ctx);
 extern MonResult mon_267B_TimeOut(MonContext* ctx);
@@ -1528,6 +1529,16 @@ void mon_register_all_handlers(void) {
         mon_257B_OpenFileInfo,  /* Handler */
         MON_STATUS_IN_PROGRESS,    /* Status */
         6             /* Param count */
+    );
+    mon_register(
+        176,           /* MON number (decimal) */
+        "260B",         /* Octal string */
+        "USCNT",    /* Short name */
+        "UserControl",          /* Long name */
+        "Set user control of a device (manual name only). ND-100 on terminal 1 with T 1 measured: 240B.",  /* Description */
+        mon_260B_UserControl,  /* Handler */
+        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on terminal 1, T 1 measured; the rest stops by name */
+        2             /* Param count */
     );
     mon_register_ex(
         178,           /* MON number (decimal) */

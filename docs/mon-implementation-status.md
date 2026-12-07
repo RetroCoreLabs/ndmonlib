@@ -13,10 +13,10 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 24 | 10.0% |
-| In progress | 81 | 33.6% |
-| Stub | 136 | 56.4% |
-| **Total** | **241** | 100% |
+| Validated | 24 | 9.9% |
+| In progress | 82 | 33.9% |
+| Stub | 136 | 56.2% |
+| **Total** | **242** | 100% |
 
 Status values:
 
@@ -62,7 +62,7 @@ Table columns:
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
 | `503B` | InputString (DVINST) | Validated | 315 | `mon_503B_InputString` |  |
 
-## In progress - 81
+## In progress - 82
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -117,6 +117,7 @@ Table columns:
 | `241B` | NewUser (SUSCN) | In progress | 66 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
+| `260B` | UserControl (USCNT) | In progress | 18 | `mon_260B_UserControl` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 53 | `mon_267B_TimeOut` |  |
 | `276B` | EnableLocal (ELOFU) | In progress | 19 | `mon_276B_EnableLocal` |  |
 | `277B` | DisableLocal (DLOFU) | In progress | 19 | `mon_277B_DisableLocal` |  |

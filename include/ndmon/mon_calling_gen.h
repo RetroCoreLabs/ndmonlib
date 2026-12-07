@@ -3399,6 +3399,46 @@ static inline MonResult mon_nd100_257B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 260B UserControl (metadata/calls/260B_UserControl.yaml) --------------------------------------------- */
+typedef struct MonArgs_260B {
+    uint32_t DeviceNo;
+    uint32_t Value;
+} MonArgs_260B;
+MonResult mon_work_260B_UserControl(MonContext *ctx, MonArgs_260B *a);
+
+static inline int mon_fetch_nd100_260B(MonNd100 *c, MonArgs_260B *a)
+{
+    a->DeviceNo = c->t;
+    a->Value = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_260B(MonContext *ctx, MonNd100 *c, const MonArgs_260B *a, MonResult r)
+{
+    (void)a;
+    c->skip = 0;                           /* P+1, success or not */
+    if (r == MON_SUCCESS) {
+        c->a = 0u;                  /* success: 0 in A */
+    } else {
+        c->a = (uint16_t)ctx->error_code;   /* the code in A */
+    }
+}
+static inline MonResult mon_nd100_260B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_260B a;
+    a.DeviceNo = 0;
+    a.Value = 0;
+    const int e = mon_fetch_nd100_260B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_260B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_260B_UserControl(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_260B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 262B GetSystemInfo (metadata/calls/262B_GetSystemInfo.yaml) ------------------------------------------- */
 typedef struct MonArgs_262B {
     uint32_t Number;

@@ -69,3 +69,27 @@ extraction:
   validated: false
   ocr_corrected: false
   method: NPL source reverse-engineering
+emulation:
+  last_updated: '2026-12-07'
+  verified:
+    - claim: 'ND-100 background program on terminal 1, T 1: back at P+1 with A 240B (ILLEGAL DEVICE TYPE) for A 156B and for A 0; T as it was.'
+      evidence: 'nd-lang docs/measurements/user-control-2026-12-07.md, probe USCNA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+    - claim: 'COS-CONN-TO-E02 calls it at 131256B: LDT (a device, 1 there), LDA (156B there), MON 260, then the same path at P+1 and P+2.'
+      evidence: 'the disassembly of NDInsight SINTRAN/XMSG/COS-CONN-TO-E02.PROG, 131251B-131262B, and a headless sintranx run (T 1, A 156B)'
+  unverified:
+    - 'What the call does on a device where it does not fail, any other T, an RT program, the ND-500 form. ndmonlib stops them by name.'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: DeviceNo, loc: reg, regs: [T], kind: int16, source: {doc: measured, note: 'COS-CONN-TO-E02 131254B LDT'}}
+      - {name: Value, loc: reg, regs: [A], kind: int16, source: {doc: measured, note: 'COS-CONN-TO-E02 131255B LDA'}}
+    result: []
+    return: {form: code_or_zero, error_reg: A, source: {doc: measured, note: 'USCNA: P+1 with 240B'}}
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-07'
+    field: emulation, calling
+    old: '(none)'
+    new: 'the answer as measured; calling.nd100 from CONNECT-TO''s call'
+    why: 'COS-CONN-TO-E02 calls it (P 131256B); nd-lang docs/measurements/user-control-2026-12-07.md, probe USCNA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'

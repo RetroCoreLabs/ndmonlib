@@ -1253,6 +1253,23 @@ static void get_terminal_mode(void)
     (void)mon_session_serve(before);
 }
 
+/* 260B UserControl from an ND-100 background program on terminal 1 with T 1, as COS-CONN-TO-E02 calls it
+ * (A 156B): back at P+1 with A 240B, for A 156B and 0 alike; T kept (nd-lang
+ * docs/measurements/user-control-2026-12-07.md, probe USCNA, lane 2). */
+static void user_control(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    call(&s, 0260, "", 0156, 1);
+    check(answered(0, 0240) && s_cpu.t == 1, "260B T 1, A 156B: P+1, A 240B");
+    call(&s, 0260, "", 0, 1);
+    check(answered(0, 0240) && s_cpu.t == 1, "260B T 1, A 0: P+1, A 240B");
+    call(&s, 0260, "", 0156, 2);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "260B") != NULL, "260B T 2: not measured, stops by name");
+    (void)mon_session_serve(before);
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -1283,6 +1300,7 @@ int main(void)
     user_escape_calls();
     local_function_calls();
     get_terminal_mode();
+    user_control();
     terminals();
     no_console();
     background_programs();
