@@ -251,6 +251,61 @@ static void logged_in(MonTad *tad, const char **why) {
           "section 3: 7CERS; CR LF; 7SYCN 000Ah; R@; 7RFI");
 }
 
+/* The session reads one line; the host answers with CR LF and the prompt (section 4's letter). */
+static const uint8_t k_after_line[] = {0x00, 0x00, 0x00, 0x0E, 0x01, 0x02, 0x0D, 0x0A, 0x13,
+                                       0x02, 0x00, 0x0A, 0x01, 0x02, 'R',  '@',  0x02, 0x00};
+static int line_then_prompt(MonTad *tad, const char *want) {
+    char line[64];
+    const char *why = "";
+    MonSession *before = mon_session_serve(&s_sess);
+    const int ok = host_line(line, sizeof line) && strcmp(line, want) == 0;
+    (void)mon_session_serve(before);
+    if (!ok) printf("  line: \"%s\", want \"%s\"\n", line, want);
+    return ok && mon_tadadm_service_prompt(&s_svc, tad, "R@", &why) == MON_TADADM_OK &&
+           next_is(k_after_line, sizeof k_after_line);
+}
+
+/* The input editing keys over a TAD session at @, replayed letter by letter from nd-lang
+ * docs/measurements/tad-del-keys-2026-12-07.md (lane 2; the partner's bytes with even parity in bit 7,
+ * as libxmsg sent them). The previous line is WHO-IS-ON (session_one typed it just before). */
+static void edit_keys(MonTad *tad) {
+    const char *why = "";
+    static const uint8_t k_a[] = {0x00, 0x00, 0x00, 0x03, 0x01, 0x01, 0xE1};
+    static const uint8_t k_b[] = {0x00, 0x00, 0x00, 0x03, 0x01, 0x01, 0xE2};
+    static const uint8_t k_c[] = {0x00, 0x00, 0x00, 0x03, 0x01, 0x01, 0x63};
+    static const uint8_t k_bs[] = {0x00, 0x00, 0x00, 0x03, 0x01, 0x01, 0x88};
+    static const uint8_t k_ctla[] = {0x00, 0x00, 0x00, 0x03, 0x01, 0x01, 0x81};
+    static const uint8_t k_cr[] = {0x00, 0x00, 0x00, 0x03, 0x01, 0x01, 0x8D};
+    static const uint8_t k_rfi[] = {0x00, 0x00, 0x00, 0x02, 0x02, 0x00};
+    static const uint8_t k_hat[] = {0x00, 0x00, 0x00, 0x06, 0x01, 0x01, 0x5E, 0x00, 0x02, 0x00};
+    static const uint8_t k_copied[] = {0x00, 0x00, 0x00, 0x0C, 0x01, 0x07, 'O', '-', 'I', 'S',
+                                       '-',  'O',  'N',  0x00, 0x02, 0x00};
+
+    /* Section 6 case 1: a, b, BS, c, CR one key a letter: RFI, RFI, "O-IS-ON" + RFI, RFI; the line read */
+    check(partner(k_a, sizeof k_a, &why) == 0 && next_is(k_rfi, sizeof k_rfi), "6.1: a: 7RFI, no data");
+    check(partner(k_b, sizeof k_b, &why) == 0 && next_is(k_rfi, sizeof k_rfi), "6.1: b: 7RFI, no data");
+    check(partner(k_bs, sizeof k_bs, &why) == 0 && next_is(k_copied, sizeof k_copied),
+          "6.1: BS: 7BDAT O-IS-ON (the previous line from column 3), fill, 7RFI");
+    check(partner(k_c, sizeof k_c, &why) == 0 && next_is(k_rfi, sizeof k_rfi), "6.1: c: 7RFI, no data");
+    check(partner(k_cr, sizeof k_cr, &why) == 0 && s_event == MON_TAD_EV_INPUT && line_then_prompt(tad, "abO-IS-ONc"),
+          "6.1: CR: the line read is ab, O-IS-ON, c");
+
+    /* Section 6 case 2: a, b, CTRL-A, c, CR: CTRL-A gives 7BDAT ^ + 7RFI and removes b */
+    check(partner(k_a, sizeof k_a, &why) == 0 && next_is(k_rfi, sizeof k_rfi), "6.2: a: 7RFI");
+    check(partner(k_b, sizeof k_b, &why) == 0 && next_is(k_rfi, sizeof k_rfi), "6.2: b: 7RFI");
+    check(partner(k_ctla, sizeof k_ctla, &why) == 0 && next_is(k_hat, sizeof k_hat), "6.2: CTRL-A: 7BDAT ^, fill, 7RFI");
+    check(partner(k_c, sizeof k_c, &why) == 0 && next_is(k_rfi, sizeof k_rfi), "6.2: c: 7RFI");
+    check(partner(k_cr, sizeof k_cr, &why) == 0 && s_event == MON_TAD_EV_INPUT && line_then_prompt(tad, "ac"),
+          "6.2: CR: the line read is ac");
+
+    /* Section 2 (case B): a b DEL in one letter: 7BDAT ^ + 7RFI; then c CR: the line is ac */
+    static const uint8_t k_abdel[] = {0x00, 0x00, 0x00, 0x05, 0x01, 0x03, 0xE1, 0xE2, 0xFF};
+    static const uint8_t k_ccr[] = {0x00, 0x00, 0x00, 0x04, 0x01, 0x02, 0x63, 0x8D};
+    check(partner(k_abdel, sizeof k_abdel, &why) == 0 && next_is(k_hat, sizeof k_hat), "2: a b DEL: 7BDAT ^, fill, 7RFI");
+    check(partner(k_ccr, sizeof k_ccr, &why) == 0 && s_event == MON_TAD_EV_INPUT && line_then_prompt(tad, "ac"),
+          "2: c CR: the line read is ac");
+}
+
 static void session_one(void) {
     const char *why = "";
     MonTad *tad = connect(&why);
@@ -288,6 +343,8 @@ static void session_one(void) {
         want[3] = (uint8_t)(i - 4u);
         check(next_is(want, (uint32_t)i), "section 3: the WHO-IS-ON letter, fill before 7SYCN");
     }
+
+    edit_keys(tad);
 
     /* ESCAPE in a program (section 4): 7ESRS, one 7RESE, then the host's CR LF and prompt */
     check(partner(k_esca, sizeof k_esca, &why) == 0 && next_is(k_esrs, sizeof k_esrs) && next_is(k_rese, sizeof k_rese),
@@ -345,9 +402,9 @@ static void session_escape_off(void) {
     logged_in(tad, &why);
 
     /* What was not measured stops by name. */
-    static const uint8_t k_del[] = {0x00, 0x00, 0x00, 0x05, 0x01, 0x03, 0xE1, 0xE2, 0xFF};
+    static const uint8_t k_del[] = {0x00, 0x00, 0x00, 0x03, 0x01, 0x01, 0xFF};
     check(partner(k_del, sizeof k_del, &why) == -2 && strstr(why, "DEL") != NULL && strstr(why, "M80") != NULL,
-          "DEL in a 7BDAT stops by name (libxmsg B2)");
+          "DEL on an empty line stops by name (not measured)");
 }
 
 static void stops(void) {

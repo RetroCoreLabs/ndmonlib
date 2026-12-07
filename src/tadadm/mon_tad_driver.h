@@ -100,6 +100,13 @@ typedef struct MonTadLink {
     /* The partner's line, read by the session (console read_char). */
     uint8_t in[MON_TAD_LETTER_MAX];
     size_t in_n, in_at;
+    /* The line being typed (keys without CR yet, after DEL, CTRL-A and BS) and the last line read,
+     * which BS copies from; 7-bit (nd-lang tad-del-keys-2026-12-07.md section 6). */
+    uint8_t part[MON_TAD_LETTER_MAX];
+    size_t part_n;
+    uint8_t prev[MON_TAD_LETTER_MAX];
+    size_t prev_n;
+    bool prev_set;
     /* The partner's terminal set-up chain (section 1): kept; their meaning is NOT VALIDATED. */
     uint8_t tmod, desc;
     uint16_t ttyp;

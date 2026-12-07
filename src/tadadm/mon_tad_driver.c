@@ -178,8 +178,10 @@ int mon_tad_link_want_input(MonTadLink *l, const char **why) {
         return 0;
     }
     if (l->rfi_out) return 1;
-    /* SNDRFI (RP 1120-1195): 7RFI ends the letter (section 2, 3: always the last message). */
-    if (open_message(l, MON_TAD_RFI, 0u, AT_EVEN_SEEN) && end_letter(l)) {
+    /* SNDRFI (RP 1120-1195): 7RFI ends the letter (section 2, 3: always the last message). After a
+     * 7BDAT that ends at an odd place a 00 comes first: `01 01 5E 00 02 00` and `01 07 "O-IS-ON" 00 02
+     * 00` (nd-lang tad-del-keys-2026-12-07.md sections 2 and 6). */
+    if (open_message(l, MON_TAD_RFI, 0u, l->bdat != 0u ? AT_EVEN : AT_EVEN_SEEN) && end_letter(l)) {
         l->rfi_out = true;
         return 1;
     }
@@ -252,27 +254,37 @@ int mon_tad_link_enter(MonTadLink *l, MonSession *session, MonLogIn *login, cons
     return mon_tad_link_want_input(l, why);
 }
 
-/* The partner's 7BDAT: one line (section 3). */
+/* The partner's 7BDAT (section 3). While logging in: one whole line ending in CR. Logged in: the keys
+ * of a line, edited as SINTRAN III's terminal driver edits them over a TAD session at @ (nd-lang
+ * docs/measurements/tad-del-keys-2026-12-07.md, lane 2):
+ * - DEL and CTRL-A remove the last key of the line and get 7BDAT "^" (sections 2 and 6, case 2);
+ * - BS copies the rest of the previous line, from the column the line has reached, and gets 7BDAT with
+ *   that text (section 6, cases 1 and 3);
+ * - other keys get no echo;
+ * then 7RFI in the same letter; at CR the line goes to the session's read. Not measured, so stopped by
+ * name: DEL or CTRL-A on an empty line, BS with nothing to copy, edit keys while logging in, and readers
+ * other than @ for BS and CTRL-A (the driver cannot tell the reader; DEL was the same at @, X-C: and
+ * TERMINAL-STATUS, section 2). */
 static int partner_text(MonTadLink *l, const uint8_t *b, size_t count) {
     if (!l->rfi_out) return fail(l, "7BDAT from the partner with no 7RFI out: not measured");
     if (!l->session) return fail(l, "7BDAT before the ESCAPE at ENTER: not measured");
     /* Input was measured under 7ECKM 01 (the name, commands) and FFh (the password). */
     if (l->echo != 0x01u && l->echo != 0xFFu)
         return fail(l, "7BDAT under an echo strategy other than 01 or FFh: not measured");
-    /* Section 7: `a b DEL c CR` went as `01 03 E1 E2 FF` and the rest never came. */
-    for (size_t i = 0; i < count; i++) {
-        if ((b[i] & 0x7Fu) == 0x7Fu)
-            return fail(l, "DEL in the partner's 7BDAT: the input stuck after it on lane 2, whose behaviour that "
-                           "is was not measured (libxmsg BUGS B2)");
-    }
-    if (count == 0u || (b[count - 1u] & 0x7Fu) != 0x0Du)
-        return fail(l, "a 7BDAT that does not end with CR: input longer than a line or another break "
-                       "character is not measured");
+    if (count == 0u) return fail(l, "an empty 7BDAT: not measured");
     for (size_t i = 0; i + 1u < count; i++) {
         if ((b[i] & 0x7Fu) == 0x0Du) return fail(l, "bytes after CR in one 7BDAT: not measured");
     }
-    l->rfi_out = false;
+    const bool line_end = (b[count - 1u] & 0x7Fu) == 0x0Du;
     if (l->session->logging_in && l->login) {
+        if (!line_end || l->part_n != 0u)
+            return fail(l, "keys without CR while logging in (the name or the password): not measured");
+        for (size_t i = 0; i < count; i++) {
+            const uint8_t c = (uint8_t)(b[i] & 0x7Fu);
+            if (c == 0x7Fu || c == 0x01u || c == 0x08u)
+                return fail(l, "DEL, CTRL-A or BS while logging in: not measured");
+        }
+        l->rfi_out = false;
         int r = MON_LOGIN_MORE;
         for (size_t i = 0; i < count; i++) r = mon_login_byte(l->login, b[i]);
         if (l->stop) return 0;
@@ -283,11 +295,42 @@ static int partner_text(MonTadLink *l, const uint8_t *b, size_t count) {
         const char *why = "";
         return mon_tad_link_want_input(l, &why);
     }
-    /* Logged in: the line is for the session's read. Parity bit 7 as the partner sent it (libxmsg:
-     * even parity); the session's console strips it as any terminal's. */
-    memcpy(l->in, b, count);
-    l->in_n = count;
+    l->rfi_out = false;
+    for (size_t i = 0; i < count && (b[i] & 0x7Fu) != 0x0Du; i++) {
+        const uint8_t c = (uint8_t)(b[i] & 0x7Fu);
+        if (c == 0x7Fu || c == 0x01u) {
+            if (l->part_n == 0u)
+                return fail(l, c == 0x7Fu ? "DEL on an empty line: not measured" : "CTRL-A on an empty line: not measured");
+            l->part_n--;
+            text_byte(l, '^');
+        } else if (c == 0x08u) {
+            if (!l->prev_set || l->part_n >= l->prev_n)
+                return fail(l, "BS with nothing left to copy from the previous line: not measured (BEL on the console)");
+            while (l->part_n < l->prev_n) {
+                const uint8_t k = l->prev[l->part_n];
+                l->part[l->part_n++] = k;
+                text_byte(l, k);
+            }
+        } else {
+            if (l->part_n + 1u >= sizeof l->part) return fail(l, "a line longer than one letter: not measured");
+            /* Parity bit 7 as the partner sent it (libxmsg: even parity); the session's console strips it. */
+            l->part[l->part_n++] = b[i];
+        }
+        if (l->stop) return 0;
+    }
+    if (!line_end) {
+        const char *why = "";
+        return mon_tad_link_want_input(l, &why);
+    }
+    /* Logged in: the line is for the session's read; it is also the line the next BS copies from. */
+    memcpy(l->in, l->part, l->part_n);
+    l->in[l->part_n] = b[count - 1u];
+    l->in_n = l->part_n + 1u;
     l->in_at = 0u;
+    for (size_t i = 0; i < l->part_n; i++) l->prev[i] = (uint8_t)(l->part[i] & 0x7Fu);
+    l->prev_n = l->part_n;
+    l->prev_set = true;
+    l->part_n = 0u;
     l->event = MON_TAD_EV_INPUT;
     return 1;
 }

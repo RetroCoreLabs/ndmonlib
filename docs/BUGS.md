@@ -164,10 +164,14 @@ Still stops by name, or is not built:
 3. **The TAD driver, what the wire measurement did not show** (`mon_tad_driver.c`, each stops by name):
    - 7NWRE (26h) from the partner (libxmsg never sent it; CONNECT-TO does);
    - a 7SYCN value other than 0002, 0003, 0006, 000Ah, 000Bh, 000Ch; what the values mean is NOT VALIDATED;
-   - DEL in the partner's 7BDAT (on lane 2 the input stuck after `01 03 E1 E2 FF`, libxmsg BUGS B2; a
-     lane-2 re-measurement is running), a 7BDAT not ending in CR, bytes after CR, input before a 7RFI, input
-     under an echo strategy other than 01/FFh;
-   - 7BDAT, 7CESC or 7RFI at an odd place in a letter (only even was seen), a letter longer than 7FBSI (264;
+   - input editing keys (built 2026-12-07, nd-lang `docs/measurements/tad-del-keys-2026-12-07.md` sections 2
+     and 6, `test_tad_driver` edit_keys, 12 checks failed first): logged in, keys without CR get 7RFI only,
+     DEL and CTRL-A remove the last key and get 7BDAT "^", BS copies the rest of the previous line and gets
+     it as 7BDAT, each then 7RFI (a 00 before the 7RFI when the 7BDAT ends at an odd place). Still stopped:
+     DEL or CTRL-A on an empty line, BS with nothing to copy, keys without CR or edit keys while logging
+     in, bytes after CR, input before a 7RFI, input under an echo strategy other than 01/FFh; BS and CTRL-A
+     were measured at @ only (the driver applies them in every reader);
+   - 7CESC or 7RFI at an odd place in a letter other than 7RFI after a 7BDAT, a letter longer than 7FBSI (264;
      that 7FBSI bounds it is NOT VALIDATED), more than four letters waiting for 7CERS;
    - 7ESCA with UNAFL set (the datafield step runs, the wire answer is not measured), 7ESCA while 7RECO is
      awaited or while logging in after ENTER, 7RECO or 7CERS with nothing out, any other partner type;
