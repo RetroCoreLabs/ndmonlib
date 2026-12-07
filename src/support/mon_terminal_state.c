@@ -904,6 +904,22 @@ bool mon_is_escape_break(uint32_t device_no, uint8_t ch) {
            ch == mon_get_escape_char(device_no);
 }
 
+void mon_set_escape_local_off(uint32_t device_no, bool off) {
+    if (device_no >= MAX_TERMINAL_DEVICES) {
+        return;
+    }
+    TerminalState* state = &mon_session()->terminals[device_no];
+    state->initialized = true;
+    state->escape_local_off = off;
+}
+
+bool mon_get_escape_local_off(uint32_t device_no) {
+    if (device_no >= MAX_TERMINAL_DEVICES) {
+        return false;
+    }
+    return mon_session()->terminals[device_no].escape_local_off;
+}
+
 /* USER-DEFINED escape handler (MON 405B USTRK / 300B EUSEL / 301B DUSEL).
  * enabled + address are recorded; the async ESCAPE->transfer is not delivered. */
 void mon_set_user_escape_handler(uint32_t device_no, bool enabled, uint32_t address) {

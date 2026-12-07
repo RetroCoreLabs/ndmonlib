@@ -79,3 +79,26 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  last_updated: '2026-12-07'
+  verified:
+    - claim: 'ND-100 on its terminal: skip return, A 0 (A was 12345B before the call), after a 303B and again when already on.'
+      evidence: 'nd-lang docs/measurements/escape-local-off-2026-12-07.md, probe ELOFA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program on terminal 1)'
+  unverified:
+    - 'The ND-500 form, a program with no terminal (NPL RP-P2-MONCALLS.NPL ELON/ELOFF gives 33B), a device that is not a terminal (NPL: 240B), and an ESCAPE or LOCAL typed while they are off (NPL: kept as 5WESC/5WLOC and carried out at 302B). ndmonlib stops the first two by name; the delay is not built (ndmonlib BUGS.md M83).'
+  notes:
+    - 'NPL RP-P2-MONCALLS.NPL, ELON/ELOFF: 302B clears FLAGB 5ESCLOFF of the terminal datafield.'
+calling:
+  nd100:
+    available: true
+    params: []
+    result:
+      - {name: ReturnStatus, reg: A}
+    return: {form: skip_on_ok, error_reg: A, source: {doc: measured, note: 'nd-lang docs/measurements/escape-local-off-2026-12-07.md'}}
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-07'
+    field: emulation, calling
+    old: '(none)'
+    new: 'the answers as measured; calling.nd100 from the manual example (MON 302, JMP ERROR, normal return)'
+    why: 'nd-lang docs/measurements/escape-local-off-2026-12-07.md, probe ELOFA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program on terminal 1)'

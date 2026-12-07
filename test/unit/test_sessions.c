@@ -1107,6 +1107,38 @@ static void escape_break(void)
     s_n = 0;
 }
 
+/* 303B ELOFF and 302B ELON from an ND-100 background program on its terminal: the skip return with A 0
+ * each time, twice in a row too (nd-lang docs/measurements/escape-local-off-2026-12-07.md, probe ELOFA,
+ * lane 2). 303B sets FLAGB 5ESCLOFF, 302B clears it (NPL RP-P2-MONCALLS.NPL ELON/ELOFF). */
+static void escape_local_function(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    mon_session_set_terminal(&s, 1);
+    call(&s, 0303, "", 012345, 0);
+    check(answered(1, 0) && mon_get_escape_local_off(1), "303B: skip, A 0, escape/local delayed");
+    call(&s, 0303, "", 012345, 0);
+    check(answered(1, 0) && mon_get_escape_local_off(1), "303B again: skip, A 0");
+    call(&s, 0302, "", 012345, 0);
+    check(answered(1, 0) && !mon_get_escape_local_off(1), "302B: skip, A 0, escape/local normal");
+    call(&s, 0302, "", 012345, 0);
+    check(answered(1, 0) && !mon_get_escape_local_off(1), "302B again: skip, A 0");
+
+    MonSession n;
+    mon_session_init(&n);
+    n.terminal_no = 0u; /* a session with no terminal (mon_session_init gives terminal 1) */
+    call(&n, 0303, "", 012345, 0);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "303B") != NULL &&
+              strstr(s_ctx.halt_reason, "no terminal") != NULL,
+          "303B with no terminal (NPL: 33B) is not measured: stops by name");
+    call(&n, 0302, "", 012345, 0);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "302B") != NULL &&
+              strstr(s_ctx.halt_reason, "no terminal") != NULL,
+          "302B with no terminal (NPL: 33B) is not measured: stops by name");
+    (void)mon_session_serve(before);
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -1131,6 +1163,7 @@ int main(void)
     user_entry();
     program_end_terminal();
     escape_break();
+    escape_local_function();
     terminals();
     no_console();
     background_programs();

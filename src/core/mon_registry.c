@@ -1710,7 +1710,7 @@ void mon_register_all_handlers(void) {
         "OnEscLocalFunction",          /* Long name */
         "Enables delayed escape and local functions for your terminal. The ESCAPE key then terminates a progr",  /* Description */
         mon_302B_OnEscLocalFunction,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on a terminal measured; the delayed ESCAPE not built (M83) */
         0             /* Param count */
     );
     mon_register(
@@ -1720,7 +1720,7 @@ void mon_register_all_handlers(void) {
         "OffEscLocalFunction",          /* Long name */
         "Delays the escape and local functions for your terminal. Then the ESCAPE key or LOCAL key does not t",  /* Description */
         mon_303B_OffEscLocalFunction,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on a terminal measured; the delayed ESCAPE not built (M83) */
         0             /* Param count */
     );
     mon_register_ex(

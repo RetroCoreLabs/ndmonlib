@@ -6,6 +6,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M83 - 303B ELOFF and 302B ELON: the flag is built, the delayed ESCAPE is not (open, 2026-12-07)
+
+Measured on lane 2 (nd-lang `docs/measurements/escape-local-off-2026-12-07.md`, probe ELOFA): from an ND-100
+background program on its terminal, 303B and 302B give the skip return with A 0, twice in a row too. Built
+(`test_sessions`, 4 checks failed first): 303B sets and 302B clears the terminal's FLAGB 5ESCLOFF
+(`mon_set_escape_local_off`). COS-CONN-TO-E02 calls 303B at its start (P 131041B).
+
+Open:
+- The delay itself. In SINTRAN (NPL RP-P2-MONCALLS.NPL, ELON/ELOFF) an ESCAPE or LOCAL typed while 5ESCLOFF
+  is set is kept (5WESC/5WLOC) and carried out at the next 302B. Here ESCAPE still breaks at once: no
+  ESCAPE typed while it is off has been measured.
+- Error 314B "INPUT WHILE ESCAPE/LOCAL OFF IS ILLEGAL" (error text table): when SINTRAN gives it is not
+  known; not given here.
+- A program with no terminal (NPL: 33B) and the ND-500 form: stop by name.
+
 ## M82 - The end of a program: terminal strategies and the user break (built 2026-12-07; open parts)
 
 Measured on lane 2 (nd-lang `docs/measurements/terminal-settings-program-end-2026-12-07.md`): 3B -1 and 4B 1 do not

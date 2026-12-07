@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-06
+Generated: 2026-12-07
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 24 | 10.0% |
-| In progress | 74 | 30.7% |
-| Stub | 143 | 59.3% |
+| In progress | 76 | 31.5% |
+| Stub | 141 | 58.5% |
 | **Total** | **241** | 100% |
 
 Status values:
@@ -60,13 +60,13 @@ Table columns:
 | `317B` | ExecuteCommand (UECOM) | Validated | 86 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
-| `503B` | InputString (DVINST) | Validated | 314 | `mon_503B_InputString` |  |
+| `503B` | InputString (DVINST) | Validated | 315 | `mon_503B_InputString` |  |
 
-## In progress - 74
+## In progress - 76
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `1B` | InByte (INBT) | In progress | 171 | `mon_1B_InByte` |  |
+| `1B` | InByte (INBT) | In progress | 172 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | In progress | 102 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `7B` | ReadBlock (RPAGE) | In progress | 32 | `mon_7B_ReadBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
@@ -85,7 +85,7 @@ Table columns:
 | `41B` | ReadObjectEntry (ROBJE) | In progress | 89 | `mon_41B_ReadObjectEntry` |  |
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
 | `43B` | CloseFile (CLOSE) | In progress | 59 | `mon_43B_CloseFile` |  |
-| `44B` | GetUserEntry (RUSER) | In progress | 39 | `mon_44B_GetUserEntry` |  |
+| `44B` | GetUserEntry (RUSER) | In progress | 44 | `mon_44B_GetUserEntry` |  |
 | `50B` | OpenFile (OPEN) | In progress | 164 | `mon_50B_OpenFile` |  |
 | `52B` | TerminalMode (TERMO) | In progress | 41 | `mon_52B_TerminalMode` |  |
 | `62B` | GetBytesInFile (RMAX) | In progress | 30 | `mon_62B_GetBytesInFile` |  |
@@ -107,7 +107,7 @@ Table columns:
 | `142B` | ToErrorDevice (ERMON) | In progress | 8 | `mon_142B_ToErrorDevice` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
 | `162B` | OutString (OUTST) | In progress | 94 | `mon_162B_OutString` |  |
-| `200B` | XMSGFunction (XMSG) | In progress | 669 | `mon_200B_XMSGFunction` |  |
+| `200B` | XMSGFunction (XMSG) | In progress | 717 | `mon_200B_XMSGFunction` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 16 | `mon_220B_DirectOpen` |  |
@@ -119,8 +119,10 @@ Table columns:
 | `267B` | TimeOut (TMOUT) | In progress | 53 | `mon_267B_TimeOut` |  |
 | `300B` | SetEscapeHandling (EUSEL) | In progress | 11 | `mon_300B_SetEscapeHandling` |  |
 | `301B` | StopEscapeHandling (DUSEL) | In progress | 9 | `mon_301B_StopEscapeHandling` |  |
+| `302B` | OnEscLocalFunction (ELON) | In progress | 19 | `mon_302B_OnEscLocalFunction` |  |
+| `303B` | OffEscLocalFunction (ELOFF) | In progress | 19 | `mon_303B_OffEscLocalFunction` |  |
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
-| `310B` | In8AndFlag (TBIN8) | In progress | 109 | `mon_310B_In8AndFlag` |  |
+| `310B` | In8AndFlag (TBIN8) | In progress | 110 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 48 | `mon_313B_InBufferState` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 113 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
@@ -141,7 +143,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 143
+## Stub - 141
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -244,8 +246,6 @@ Table columns:
 | `275B` | SetTerminalName (STRFI) | Stub | 6 | `mon_275B_SetTerminalName` |  |
 | `276B` | EnableLocal (ELOFU) | Stub | 6 | `mon_276B_EnableLocal` |  |
 | `277B` | DisableLocal (DLOFU) | Stub | 5 | `mon_277B_DisableLocal` |  |
-| `302B` | OnEscLocalFunction (ELON) | Stub | 5 | `mon_302B_OnEscLocalFunction` |  |
-| `303B` | OffEscLocalFunction (ELOFF) | Stub | 5 | `mon_303B_OffEscLocalFunction` |  |
 | `306B` | GetTerminalMode (GTMOD) | Stub | 6 | `mon_306B_GetTerminalMode` |  |
 | `311B` | WriteDirEntry (WDIEN) | Stub | 7 | `mon_311B_WriteDirEntry` |  |
 | `314B` | DefaultRemoteSystem (SRUSI) | Stub | 9 | `mon_314B_DefaultRemoteSystem` |  |

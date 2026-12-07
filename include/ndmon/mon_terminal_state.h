@@ -123,6 +123,12 @@ typedef struct {
     uint32_t user_escape_address; /* program address to continue at on ESCAPE */
     bool user_escape_set;         /* a handler address has been configured */
 
+    /* FLAGB 5ESCLOFF: escape and local functions delayed, set by MON 303B ELOFF and cleared by
+     * 302B ELON (NPL RP-P2-MONCALLS.NPL, ELON/ELOFF). Default off (memset). The delay itself -
+     * an ESCAPE typed while this is set kept as 5WESC and carried out at 302B - is not built:
+     * ndmonlib BUGS.md M83. */
+    bool escape_local_off;
+
     /* The two datafield words the terminal driver keeps from one typed character to the next
      * (SINTRAN III VSX/500 L, L07 SYMBOL-1-LIST: BRECH = -22B, DFLAG = -12B from the datafield
      * address). Only the bits below are modelled; see mon_terminal_char_step. */
@@ -373,6 +379,9 @@ uint8_t mon_get_escape_char(uint32_t device_no);
 /* True if ch is the device's escape char AND escape is currently enabled
  * (i.e. this character should trigger a user break on that terminal). */
 bool mon_is_escape_break(uint32_t device_no, uint8_t ch);
+/* FLAGB 5ESCLOFF of the device (MON 303B sets it, 302B clears it). */
+void mon_set_escape_local_off(uint32_t device_no, bool off);
+bool mon_get_escape_local_off(uint32_t device_no);
 
 /* USER-DEFINED escape handler - MON 405B USTRK, 300B EUSEL / 301B DUSEL.
  * Records whether ESCAPE transfers to a program address (and which). The

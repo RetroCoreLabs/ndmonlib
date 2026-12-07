@@ -3556,6 +3556,80 @@ static inline MonResult mon_nd500_267B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 302B OnEscLocalFunction (metadata/calls/302B_ONESCLOCALFUNCTION.yaml) -------------------------------------- */
+typedef struct MonArgs_302B {
+    uint32_t ReturnStatus;
+} MonArgs_302B;
+MonResult mon_work_302B_OnEscLocalFunction(MonContext *ctx, MonArgs_302B *a);
+
+static inline int mon_fetch_nd100_302B(MonNd100 *c, MonArgs_302B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_302B(MonContext *ctx, MonNd100 *c, const MonArgs_302B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->ReturnStatus;  /* ReturnStatus */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_302B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_302B a;
+    a.ReturnStatus = 0;
+    const int e = mon_fetch_nd100_302B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_302B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_302B_OnEscLocalFunction(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_302B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 303B OffEscLocalFunction (metadata/calls/303B_OffEscLocalFunction.yaml) ------------------------------------- */
+typedef struct MonArgs_303B {
+    uint32_t ReturnStatus;
+} MonArgs_303B;
+MonResult mon_work_303B_OffEscLocalFunction(MonContext *ctx, MonArgs_303B *a);
+
+static inline int mon_fetch_nd100_303B(MonNd100 *c, MonArgs_303B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_303B(MonContext *ctx, MonNd100 *c, const MonArgs_303B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->ReturnStatus;  /* ReturnStatus */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_303B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_303B a;
+    a.ReturnStatus = 0;
+    const int e = mon_fetch_nd100_303B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_303B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_303B_OffEscLocalFunction(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_303B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 307B TerminalNoWait (metadata/calls/307B_TerminalNoWait.yaml) ------------------------------------------ */
 typedef struct MonArgs_307B {
     uint32_t DeviceNumber;
