@@ -235,6 +235,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
              * key call 71B DESCF first, so mon_is_escape_break is false and we
              * never reach here - they are unaffected.) */
             mon_request_halt(ctx, "User break (ESCAPE)");
+            ctx->user_break = 1;
             mon_set_error(ctx, MON_ERR_END_OF_FILE);  /* signal break/EOF to caller */
             return MON_ERROR;
         }

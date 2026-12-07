@@ -6,6 +6,26 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M82 - The end of a program: terminal strategies and the user break (built 2026-12-07; open parts)
+
+Measured on lane 2 (nd-lang `docs/measurements/terminal-settings-program-end-2026-12-07.md`): 3B -1 and 4B 1 do not
+outlive the program, ended by 0B or by ESCAPE; ESCAPE while the program waits in 1B prints
+`USER BREAK AT` and the address of the MON 1, right-aligned in 8 characters, then `B`.
+
+Built (`test_sessions`): `mon_terminal_program_end` puts the echo and break strategies of the session's terminals
+back (2 checks failed first); nd100x's run library calls it at every end of an ND-100 program (nd500x does not: not measured). MonContext.user_break is set when ESCAPE ends
+a program waiting in 1B, 310B or 503B (1 check failed first, 1B; 310B and 503B set it the same way, not tested
+here); the run library ends the run as a user break, with no dump.
+
+Open, not measured:
+- Whether SINTRAN III puts the strategies back at the program's end or when the command processor reads its next
+  line. Here: at the end, so a program started by another (70B, 317B) starts with the defaults too.
+- An ND-500 program, an RT program, a device other than 1, strategies other than -1 (3B) and 0 and 1 (4B); the
+  tables of strategy 7 (kept here).
+- An end by a fault or a stop by name: the strategies are put back too here.
+- ESCAPE outside a MON call (the program computes): its text.
+- ESCAPE in 310B and 503B: the text is taken to be the 1B one (USER BREAK AT the MON's address); only 1B was measured.
+
 ## M81 - 44B GetUserEntry and the enter count: built as measured, five cases not measured (open, 2026-12-07)
 
 Measured on lane 2 (nd-lang `docs/measurements/user-entry-enter-count-2026-12-07.md`, probe MONUS): 44B gives

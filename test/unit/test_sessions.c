@@ -23,6 +23,7 @@
 #include "mon_file_table.h"
 #include "mon_login.h"
 #include "mon_session.h"
+#include "mon_terminal_state.h"
 
 static int s_failed = 0;
 
@@ -1035,6 +1036,77 @@ static void user_entry(void)
     s_n = 0;
 }
 
+/* ---- The end of a program puts the terminal's echo (3B) and break (4B) strategies back
+ * (nd-lang docs/measurements/terminal-settings-program-end-2026-12-07.md, probes ECHA ECHB BRKB BRKC). */
+static void program_end_terminal(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    s.console = &s_io;
+    call(&s, 3, "", 0177777u, 1);
+    check(answered(1, 0177777u) || (!s_ctx.halt_requested && s_cpu.skip == 0), "3B -1 on device 1");
+    (void)mon_session_serve(&s);
+    check(!mon_should_echo_char(1, 'Q'), "3B -1: Q is not echoed in the program (ECHC)");
+    call(&s, 4, "", 1, 1);
+    (void)mon_session_serve(&s);
+    check(!mon_is_break_char(1, 'Q'), "4B 1: Q does not break in the program (BRKC)");
+    mon_terminal_program_end();
+    check(mon_should_echo_char(1, 'Q'), "after the end: Q is echoed again (ECHB after ECHA)");
+    check(mon_is_break_char(1, 'Q'), "after the end: Q breaks again (ECHB after BRKB)");
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
+/* ---- ESCAPE while 1B waits: a user break, not a stop (terminal-settings-program-end-2026-12-07.md
+ * case 4: USER BREAK AT and the address of the MON 1) ---- */
+static const char *s_keys;
+static int keys_read(void *c)
+{
+    (void)c;
+    return *s_keys != '\0' ? (unsigned char)*s_keys++ : -1;
+}
+static int keys_peek(void *c)
+{
+    (void)c;
+    return *s_keys != '\0' ? (unsigned char)*s_keys : -1;
+}
+static bool keys_there(void *c)
+{
+    (void)c;
+    return *s_keys != '\0';
+}
+static size_t keys_waiting(void *c, uint8_t *out, size_t max)
+{
+    size_t n = 0;
+    (void)c;
+    while (s_keys[n] != '\0' && n < max)
+    {
+        out[n] = (uint8_t)s_keys[n];
+        n++;
+    }
+    return strlen(s_keys);
+}
+
+static void escape_break(void)
+{
+    static ConsoleIO keys = {.write_char = out_put, .read_char = keys_read, .peek_char = keys_peek,
+                             .char_available = keys_there, .peek_waiting = keys_waiting};
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    s.console = &keys;
+    s_keys = "\033";
+    call(&s, 1, "", 0, 1);
+    check(s_ctx.halt_requested && s_ctx.user_break && !s_ctx.program_ended,
+          "1B and ESCAPE: the program ends with a user break");
+    s_keys = "Q";
+    call(&s, 1, "", 0, 1);
+    check(!s_ctx.halt_requested && !s_ctx.user_break, "1B and Q: no user break");
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -1057,6 +1129,8 @@ int main(void)
     passwords();
     user_calls();
     user_entry();
+    program_end_terminal();
+    escape_break();
     terminals();
     no_console();
     background_programs();

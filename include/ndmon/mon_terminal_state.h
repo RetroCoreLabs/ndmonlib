@@ -172,6 +172,15 @@ typedef struct {
 void mon_terminal_state_init(void);
 void mon_terminal_state_reset(void);
 
+/* The end of a program, whether by 0B or by ESCAPE: the echo strategy (3B) and the break
+ * strategy (4B) of every terminal of the session go back to what they are before any 3B or 4B
+ * (nd-lang docs/measurements/terminal-settings-program-end-2026-12-07.md: 3B -1 and 4B 1 did not
+ * outlive the program). The tables set with strategy 7 are kept (not measured). Whether SINTRAN
+ * III does this at the end or when the command processor reads its next line is NOT MEASURED;
+ * here it is the end, called by nd100x's run library (ND-100 programs only), so that a program started by another (70B,
+ * 317B, no command line between them) is covered too: also not measured. */
+void mon_terminal_program_end(void);
+
 /* Get/create terminal state for a device */
 TerminalState* mon_terminal_state_get(uint32_t device_no);
 

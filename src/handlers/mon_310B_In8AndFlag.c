@@ -130,6 +130,7 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
         if (got == MON_TIN_ESCAPE) {
             mon_last_error_user_break();
             mon_request_halt(ctx, "User break (ESCAPE)");
+            ctx->user_break = 1;
             return MON_ERROR;
         }
         /* TECHO, TBREAK and the terminal driver on the terminal's own strategies, tables and

@@ -183,6 +183,10 @@ typedef struct MonContext {
     const char* halt_reason;    /* Human-readable halt reason */
     int program_ended;          /* with halt_requested: the program ended as SINTRAN III ends
                                  * it (MON 0B, or 317B starting another program), not a stop */
+    int user_break;             /* with halt_requested: ESCAPE ended the program while it waited in
+                                 * 1B, 310B or 503B, a user break (SINTRAN III prints USER BREAK AT
+                                 * and the address of the MON; nd-lang docs/measurements/
+                                 * terminal-settings-program-end-2026-12-07.md), not a stop */
 
     /* Blocking-read suspend: a handler sets wait_requested when a terminal/INBT
      * read finds no input. The MON call is NOT committed - the CPU rewinds PC to

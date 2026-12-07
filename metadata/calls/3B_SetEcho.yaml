@@ -117,7 +117,7 @@ extraction:
 emulation:
   status: implemented
   nd500x_handler: nd500x/src/libmon/handlers/mon_3B_SetEcho.c
-  last_updated: '2026-11-30'
+  last_updated: '2026-12-07'
 
   echo_strategies:
     radix: decimal
@@ -158,6 +158,8 @@ emulation:
       verified: true
 
   verified:
+    - claim: 'The echo strategy does not outlive the program: after 3B -1 on device 1 and then 0B, or ESCAPE while the program waited in 1B, a key is echoed at @ and by the next program''s 1B. Whether it is put back at the end or when the command processor reads its next line is not measured (ndmonlib: at the end, mon_terminal_program_end).'
+      evidence: 'nd-lang docs/measurements/terminal-settings-program-end-2026-12-07.md, probes ECHA ECHB ECHC BRKB BRKC (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 programs)'
     - claim: "From a PLANC-500 program the device number is not looked at (777B and 0 give the normal return) and strategy 8 gives 174B Illegal parameter; ndmonlib answers so since BUGS.md M21 (it gave 64B for 777B and the normal return for 8). Strategies above 8 were not measured and stop the program by name."
       evidence: "nd-lang tests/moncall/golden/nd500/M3.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots; ndmonlib test_m21_3B_as_sintran"
     - claim: >-
@@ -260,3 +262,8 @@ changes:
       MAC and assembly_500 examples, and the check against the ndmonlib handler.
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
       with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.
+  - date: '2026-12-07'
+    field: emulation.verified
+    old: (not there)
+    new: 'the echo strategy at the end of the program, as measured'
+    why: 'nd-lang docs/measurements/terminal-settings-program-end-2026-12-07.md; sintranx BUGS S60'

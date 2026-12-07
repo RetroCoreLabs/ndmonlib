@@ -115,7 +115,7 @@ extraction:
 emulation:
   status: implemented
   nd500x_handler: nd500x/src/libmon/handlers/mon_4B_SetBreak.c
-  last_updated: '2026-07-17'
+  last_updated: '2026-12-07'
 
   break_strategies:
     radix: decimal
@@ -165,6 +165,8 @@ emulation:
       verified: true
 
   verified:
+    - claim: 'The break strategy does not outlive the program: after 4B 1 on device 1 and then 0B the next program''s 1B returned at the first key (inside the program 4B 1 held 1B back until RETURN). 4B 0 cannot be told from the default this way. Whether it is put back at the end or at the next command line is not measured (ndmonlib: at the end, mon_terminal_program_end).'
+      evidence: 'nd-lang docs/measurements/terminal-settings-program-end-2026-12-07.md, probes ECHA ECHB ECHC BRKB BRKC (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 programs)'
     - claim: >-
         The break table is the NATURAL way round - bit = 1 means BREAK - unlike the
         echo table, where bit = 0 means echo. Do not share code between them.
@@ -286,3 +288,8 @@ changes:
     old: (none)
     new: calling.nd100 (T the device, A the strategy, X the table address, D the count; back at P+1 with the registers as they were) and calling.nd500
     why: 'GPM-2365B, BASIC and MAC-1415C stop at 4B in nd100x shell mode (nd-lang docs/plan-monitor-calls.md M6); the ND-100 form measured with probe MONPA'
+  - date: '2026-12-07'
+    field: emulation.verified
+    old: (not there)
+    new: 'the break strategy at the end of the program, as measured'
+    why: 'nd-lang docs/measurements/terminal-settings-program-end-2026-12-07.md; sintranx BUGS S60'

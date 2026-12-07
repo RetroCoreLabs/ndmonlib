@@ -170,6 +170,18 @@ void mon_terminal_state_reset(void) {
     mon_terminal_state_init();
 }
 
+void mon_terminal_program_end(void) {
+    /* initialized false: every reader of the two strategies takes its default again, as
+     * before the program's first 3B or 4B (mon_should_echo_char, mon_terminal_flags_get) */
+    for (uint32_t d = 0; d < MAX_TERMINAL_DEVICES; d++) {
+        TerminalState* t = &mon_session()->terminals[d];
+        t->initialized = false;
+        t->echo_strategy = 0;
+        t->break_strategy = 0;
+        t->max_chars = 0;
+    }
+}
+
 /* ============================================================
  * Terminal State Access
  * ============================================================ */
