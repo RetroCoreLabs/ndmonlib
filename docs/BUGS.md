@@ -6,6 +6,42 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M80 - TADs and TADADM: first slice built as measured, the rest stops by name (open, 2026-12-07)
+
+Source: nd-lang `docs/measurements/tad-login-lane2-2026-12-07.md` (lane 2, SINTRAN III VSX/500 L on
+nd100x, CONNECT-TO from the same system; nd-lang commit 0692f651). Built:
+
+- `mon_tad.h` / `src/support/mon_tad.c` (library mon): one TAD record per TAD number of the terminal
+  list (lane 2: 768-777) with PORTNO, DFLAG, FLAGB, BSTATE, DBPROG, TINFO, TADTYP, FBSIZ and the
+  partner; UNAFL with `mon_system_set_unavailable` and `mon_escape_refused` (terminal 1 never refused);
+  the driver steps bind, ESCAPE (background program given, then refused or ENTER), logged in, logged
+  out, DISCONN - each leaving the datafield words of columns A to G of section 3.
+- `src/tadadm/` (library mon_tadadm): START/STOP (word 110424), the free/busy answer to the routed
+  connect letter, the short connect request with round-robin choice and the 28-byte answer, the FCh /
+  FDh headers, the 28h user record, the @TADADM line of a bound TAD and the NOT POSSIBLE text.
+- Test `tadadm`: both connections of the measurement, the TADADM bytes compared with the trace (33
+  checks; did not build before, then 1 failed - the FBSIZ written over element 15h - now all pass).
+
+Still stops by name, or is not built:
+
+1. **Not wired to the XMSG kernel.** Opening and naming `*TADADM` (XFPRV, XFOPN), receiving through
+   XROUT (message type 2), XFP2M/XFM2P, the TAD's own port (13B on lane 2, both connections; who opens
+   it is open) and TADADM's second port 14B for the 28h record are the host's next slice. The two-system
+   test over the in-memory link is not written yet.
+2. **The TAD driver's traffic** (data letters `00 04 03 01 ..`/`01 <len> <text>`, types 0Ch, 16h,
+   17h, 18h, 20h, 21h, 26h, 08h, 01h): level 10, not in the guest trace; `mon_tad_partner_message` stops on
+   all but DISCONN. Characters in and out over the port are therefore not built.
+3. **SYSTEM UNAVAILABLE**: the text's line ends, and what SET-AVAILABLE / SET-UNAVAILABLE print, were not
+   measured; the commands are not in mon_command_run. Which command sets UNAFL at boot on the lane-2 pack:
+   not measured; ndmonlib starts with UNAFL 0.
+4. **TADADM cases read in the carve, not measured**: the full connect request (22B, 7LUN and 7PASS), a
+   direct message that is not a 7CORQ, refusal codes 2 to 6, a routed letter not starting 0041h.
+5. **@TADADM**: the heading, a free or disabled TAD's line, a partner on another system, and the line ends.
+6. **ESCAPE** on an unbound TAD, a second ESCAPE at ENTER or logged in, no background program left.
+7. FLAGB bit 15 is cleared at the bind here; whether the bind or the next ESCAPE clears it was not told
+   apart. The 28h record's exact bytes are not in the measurement file (elements only); the parser takes
+   a 00 between elements as fill (the 67-byte length needs one) - an inference.
+
 ## M79 - XMSG to and from another system: built as measured, the rest stops by name (open, 2026-12-06, second slice 2026-12-07)
 
 Measured on lane 2 by nd-lang probe MONYQ (first slice, nd-lang

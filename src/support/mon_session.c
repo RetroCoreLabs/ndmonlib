@@ -2,6 +2,7 @@
  * mon_session.c - the system, session and program records (mon_session.h).
  */
 #include "mon_session.h"
+#include "mon_tad.h"
 #include "mon.h"
 #include "mon_clock.h"
 
@@ -141,6 +142,7 @@ int mon_system_set_terminals(const uint16_t* numbers, size_t count, char* why, s
     }
     memcpy(sys->terminals, numbers, count * sizeof numbers[0]);
     sys->terminal_count = count;
+    mon_tad_table_build();
     return 0;
 }
 
@@ -153,6 +155,7 @@ static void system_init(MonSystem* sys) {
     sys->background_terminal[0] = 1u;
     memcpy(sys->terminals, k_terminals, sizeof k_terminals);
     sys->terminal_count = sizeof k_terminals / sizeof k_terminals[0];
+    mon_tad_table_build_in(sys);
     for (size_t i = 0; i < sizeof k_background_rt / sizeof k_background_rt[0]; i++) {
         MonRtDescription* rt = &sys->background_rt[sys->background_rt_count++];
         rt->background_no = (uint16_t)(i + 1u);
@@ -232,6 +235,10 @@ static uint16_t background_of(uint16_t terminal_no, bool give) {
     }
     if (give && unused != 0u) sys->background_terminal[unused - 1u] = terminal_no;
     return unused;
+}
+
+uint16_t mon_background_give(uint16_t terminal_no) {
+    return background_of(terminal_no, true);
 }
 
 void mon_session_set_terminal(MonSession* s, uint16_t terminal_no) {

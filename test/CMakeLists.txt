@@ -194,6 +194,14 @@ add_executable(test_xmsg
 target_link_libraries(test_xmsg PRIVATE mon)
 add_test(NAME xmsg COMMAND test_xmsg)
 
+# The TAD records, UNAFL, the TAD driver steps and TADADM (mon_tad.h, src/tadadm/mon_tadadm.h)
+# against nd-lang docs/measurements/tad-login-lane2-2026-12-07.md
+add_executable(test_tadadm
+    unit/test_tadadm.c
+)
+target_link_libraries(test_tadadm PRIVATE mon_tadadm test_utils)
+add_test(NAME tadadm COMMAND test_tadadm)
+
 # The RT LOADER's segments and the RT descriptions (mon_rt.h)
 add_executable(test_rt
     unit/test_rt.c

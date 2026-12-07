@@ -367,6 +367,45 @@ typedef struct MonSession {
 #define MON_TERMINALS_MAX 256u
 #define MON_BACKGROUND_MAX 99u      /* two digits in SCRATCHnn; the pack's own count not measured */
 
+/* =========================================================================
+ * TAD RECORDS (mon_tad.h)
+ *
+ * One record per TAD (a terminal reached over XMSG), logical device numbers 1400B (768) and up.
+ * SINTRAN III has as many as its generation built (one generated entry each, NDInsight
+ * SINTRAN/NPL-SOURCE-2/NPL-CLEAN/03-SIN3-GEN.NPL lines 444-491); here they are the TAD numbers of
+ * the terminal list (mon_system_set_terminals; lane 2 has ten, 768-777). TADADM looks up 768 to
+ * 863 (L image 113276-113277), so 96 at most.
+ *
+ * The fields are the datafield words measured on lane 2 (nd-lang docs/measurements/
+ * tad-login-lane2-2026-12-07.md section 3), names from the M release information ND-860230-7A
+ * pages 87-89. Only words measured to change in a step, and the ones TADADM reads, are kept.
+ * ========================================================================= */
+
+#define MON_TAD_FIRST 01400u /* 768 */
+#define MON_TAD_MAX 96u
+
+typedef struct MonTad {
+    uint16_t lu;     /* logical device number, 768 and up */
+    uint16_t portno; /* input -3B PORTNO: the TAD's XMSG port, 0 = free */
+    uint16_t dflag;  /* input -12B DFLAG: 40B from ESCAPE to log-out */
+    uint16_t flagb;  /* input 42B FLAGB: 40B bound, 2B logged in, 100000B disconnected */
+    uint16_t bstate; /* input 22B BSTATE: 11B at ENTER, 1B logged in, 0 after log-out */
+    uint16_t dbprog; /* input 24B DBPROG: RT description of the background program; kept after
+                        log-out and disconnect */
+    uint16_t tinfo;  /* input -45B TINFO: 0 in every measured step */
+    uint16_t tadtyp; /* input -21B TADTYP: 0 on lane 2 (@TADADM TYP 0) */
+    uint16_t fbsiz;  /* input -13B FBSIZ: 410B on lane 2 */
+    /* The partner: output -2B/-1B PRTN1/PRTN2 = its system and port magic number; and the port
+       number XFM2P gives for that magic number (the partner PORTNO column of @TADADM). */
+    uint16_t partner_system;
+    uint32_t partner_magic;
+    uint16_t partner_port;
+    /* From the 28h record after the log-in: @TADADM's USER, SYSTEM and TERMNO. */
+    char user[17];
+    char system[33];
+    uint16_t termno;
+} MonTad;
+
 typedef struct MonSystem {
     /* Configuration */
     char sintran_root[MON_ROOT_PATH_MAX];
@@ -454,6 +493,15 @@ typedef struct MonSystem {
      * central thread only, atomically; read by a program's thread while it waits in XFRCV with
      * XFWTF (mon_xmsg_wait). Outlives the tables, so a wait never reads freed memory. */
     uint64_t xmsg_events;
+
+    /* The TADs (mon_tad.h), made from the terminal list. */
+    MonTad tads[MON_TAD_MAX];
+    size_t tad_count;
+    /* TADADM's round-robin place: the TAD index its next free-TAD search starts at. */
+    uint16_t tad_next;
+    /* UNAFL (segment 23 word 004107B on lane 2): non-zero = the system is unavailable, and ESCAPE on
+     * any terminal but 1 is refused (SET-UNAVAILABLE / SET-AVAILABLE, mon_tad.h). */
+    uint16_t unafl;
 } MonSystem;
 
 /* The emulated SINTRAN III. */
@@ -498,6 +546,10 @@ int mon_system_set_terminals(const uint16_t* numbers, size_t count, char* why, s
 /* A terminal access device (1400B to 1537B, appendix B): for log-ins over XMSG, never given by
  * mon_session_add(s, 0). */
 bool mon_terminal_is_tad(uint32_t dev);
+
+/* The background program BAKnn of a terminal: the one it has, else the lowest free one, given to it
+ * from now on (as at a log-in); 0: none left. */
+uint16_t mon_background_give(uint16_t terminal_no);
 
 /* dev is another terminal of the list than the own one of the session served. */
 bool mon_is_other_terminal(uint32_t dev);

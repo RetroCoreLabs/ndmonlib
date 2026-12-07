@@ -44,6 +44,7 @@ add_library(mon STATIC
     src/support/mon_login.c
     src/support/mon_xmsg.c
     src/support/mon_xrout.c
+    src/support/mon_tad.c
     src/support/mon_segments.c
     src/support/mon_rt.c
     src/support/mon_rt_loader.c
@@ -117,6 +118,12 @@ if(NDMONLIB_WITH_LIBXMSG AND NOT TARGET xmsg::xmsg)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/external/libxmsg/src
                      ${CMAKE_CURRENT_BINARY_DIR}/external/libxmsg)
 endif()
+# TADADM, SINTRAN III's TAD administrator (src/tadadm/mon_tadadm.h): its messages and the TAD
+# records it changes, as measured on lane 2.
+add_library(mon_tadadm STATIC src/tadadm/mon_tadadm.c)
+target_include_directories(mon_tadadm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/tadadm)
+target_link_libraries(mon_tadadm PUBLIC mon)
+
 # The network side of the XMSG kernel (include/ndmon/mon_xmsg_net.h): links to other systems over
 # libxmsg. A library of its own, so a host that does not build libxmsg links the mon library as
 # before; without it a message to another system stops by name.
