@@ -580,8 +580,11 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             snprintf(text, sizeof text, "XFSND to magic number -1 (the last sender) through the door: not measured");
             return stop(ctx, text);
         }
-        if (!remote && (options == MON_XF_OPT_HIP || options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP)))
-            return stop(ctx, "XFSND with XFHIP (no XFWTF) to a port of this system: not measured");
+        /* XFSEC + XFHIP (T 021014B), COS-CONN-TO-E02's form in its ESCAPE handler: nd-lang probe MONYT
+         * on lane 2 answered it as 121014B above (T 1, A 1, D X as loaded; XMTHI, type 3). XFHIP
+         * alone to this system is not measured. */
+        if (!remote && options == MON_XF_OPT_HIP)
+            return stop(ctx, "XFSND with XFHIP alone to a port of this system: not measured");
         if (!remote && remote_only) {
             snprintf(text, sizeof text, "XFSND %06oB to a port of this system: not measured", (unsigned)a->Function);
             return stop(ctx, text);

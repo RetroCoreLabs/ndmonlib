@@ -11490,7 +11490,8 @@
     "test_200B_background_wake",
     "test_200B_remote_door",
     "test_200B_tadadm",
-    "test_200B_tadadm_rt"
+    "test_200B_tadadm_rt",
+    "test_200B_xfsnd_hip_local"
    ],
    "variants": [
     {
@@ -11632,17 +11633,17 @@
      "measured": "nd-lang probes MONXJ on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:631"
+      "src/handlers/mon_200B_XMSGFunction.c:634"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
     {
      "id": "nd100_xfsnd",
      "cpu": "nd100",
-     "what": "XFSND (T 14B, also secure, and 121014B secure + high priority + wait): the current message queued on a port",
+     "what": "XFSND (T 14B, also secure, 121014B secure + high priority + wait, and 021014B secure + high priority): the current message queued on a port",
      "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
      "stops": null,
-     "measured": "nd-lang probes MONXA J, MONXK, MONXL, MONYA on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
+     "measured": "nd-lang probes MONXA J, MONXK, MONXL, MONYA, MONYT on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
       "src/handlers/mon_200B_XMSGFunction.c:559"
@@ -11723,7 +11724,7 @@
      "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases I, J, K, Y",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:683"
+      "src/handlers/mon_200B_XMSGFunction.c:686"
      ],
      "note": "No current message, or a buffer under 6 bytes, stops by name"
     },
@@ -11736,7 +11737,7 @@
      "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases F, M",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:708"
+      "src/handlers/mon_200B_XMSGFunction.c:711"
      ],
      "note": "XFPST+XFWAK (T 40016B, CONNECT-TO's form) gives the same answers; on an empty port it sets the wake-up bit (MONYL X to \\, MONYM X to \\, background programs: the next 104B came back at once; nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md). In MONYI the XFRRH with no option after it cleared the bit again (MONYM Q), so a later message did not start the program again (nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases E, J, N). XFPST with no option on an empty port clears a bit XFPST+XFWAK set (MONYP T); after a bit XFRCV or XFRRH set it stops by name. XFPST with XFWTF and of a returned message stop by name (BUGS.md M77)"
     },
@@ -11749,7 +11750,7 @@
      "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases G, N, O, [; the wait from Communication Guide ND-60.134.2 4.3.1.3 and 4.3.2.11 (as XFRCV)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:746"
+      "src/handlers/mon_200B_XMSGFunction.c:749"
      ],
      "note": "XFRRH+XFWAK (T 40040B) gives the same answers; on an empty port it sets the wake-up bit (nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases F, K; MONYJ: a later message made SINTRAN start the RT program again after its MON 0, LIST-RT-DESCRIPTION showed REPEAT). XFRRH with no option on an empty port clears a bit XFRCV+XFWAK or XFPST+XFWAK set (MONYP L, MONYM Q); after one XFRRH+XFWAK set it stops by name. A message to a port whose wake-up bit a background program set clears the bit and sets the program's restart flag: its next 104B comes back at once (MONYL H, U, \\; MONYP H, b: 0 basic time units of 250); a second message with the bit not set again sets nothing (MONYM K); the program is not started again after its MON 0 (MONYO) (nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md). A returned message and a message under 2 bytes stop by name"
     },
@@ -11762,7 +11763,7 @@
      "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases C, D, E; from an RT program nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases C, D",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:669"
+      "src/handlers/mon_200B_XMSGFunction.c:672"
      ],
      "note": "A background program of another user stops by name (BUGS.md M77)"
     },
@@ -11775,7 +11776,7 @@
      "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases Q, R, X",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:794"
+      "src/handlers/mon_200B_XMSGFunction.c:797"
      ],
      "note": "XFEXC, another size, too little space, and what the task end does with allocated messages are not measured (BUGS.md M77)"
     },
@@ -11801,7 +11802,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:810"
+      "src/handlers/mon_200B_XMSGFunction.c:813"
      ],
      "note": null
     },
@@ -11952,6 +11953,11 @@
     },
     {
      "date": "2026-12-06",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-07",
      "what": null,
      "by": null
     },

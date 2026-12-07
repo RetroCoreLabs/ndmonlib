@@ -1989,6 +1989,49 @@ static void test_200B_tadadm(void)
     mon_xmsg_system_stop();
 }
 
+/* XFSND 021014B (XFSEC + XFHIP, no XFWTF) to an open port of this system, the form COS-CONN-TO-E02
+ * sends from its ESCAPE handler: nd-lang probe MONYT (MONYG with that case L) on lane 2 answered as
+ * 121014B - T 1, A 1, D X as loaded - and the message was queued as XMTHI, type 3 (M, N)
+ * (docs/measurements/xmsg-tadadm-functions-2026-12-06.md there, section MONYT). */
+static void test_200B_xfsnd_hip_local(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFSND 021014B to a port of this system (MONYT) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_init(&c);
+    c.t = 012;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYT A: XFOPN");
+    const uint16_t p1 = (uint16_t)c.a;
+    nd100_init(&c);
+    c.t = 027; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0144, "MONYT B: XFP2M");
+    const uint16_t low = (uint16_t)c.d;
+    nd100_init(&c);
+    c.t = 2; c.a = 010;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYT H: XFGET 10B");
+    nd100_init(&c);
+    c.t = 5; c.a = 040502; c.d = 041504; c.x = 042506;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYT I: XFWHD ABCDEF");
+    nd100_init(&c);
+    c.t = 021014; c.a = 0144; c.d = low; c.x = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 1 && c.d == low
+              && c.x == p1,
+          "MONYT L: XFSND 021014B (XFSEC XFHIP) to an open port: T 1, A 1, D X as loaded");
+    nd100_init(&c);
+    c.t = 016; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 3
+              && c.a == (uint16_t)(020000u ^ low) && c.x == 1,
+          "MONYT M: XFPST with one queued: T 3 (XMTHI), A the sender hashed, X 1");
+    nd100_init(&c);
+    c.t = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYT ^: XFDCT");
+    mon_xmsg_system_stop();
+}
+
 /* XFPRV from an RT program, and XFPST and XFRRH with XFWAK (CONNECT-TO's main loop), as nd-lang
  * probes MONYH, MONYI and MONYJ measured them on lane 2, each run as an RT program of user SYSTEM
  * (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md there). */
@@ -3007,6 +3050,7 @@ int main(void)
     test_343B();
     test_200B();
     test_200B_tadadm();
+    test_200B_xfsnd_hip_local();
     test_200B_remote_door();
     test_200B_tadadm_rt();
     test_200B_background_wake();

@@ -193,6 +193,8 @@ emulation:
       evidence: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'
     - claim: 'XSLET with parameter -2 naming this system by its XMSG system name: CONNECT-TO sent 00 41 00 11 FF 07 "*TADADM" 00 FE 05 "LANE2" with XFSND 003014B (XFROU + XFSEC), LANE2 the local name (DEFINE-LOCAL-SYSTEM 100, DEFINE-REMOTE-NAME 100,LANE2,100); XROUT gave it to the holder of *TADADM with XFSND 105014B, the bytes as sent, as a letter without -2. The number form D100 is refused XRUKS (above)'
       evidence: 'nd-lang docs/measurements/tad-login-lane2-2026-12-07.md section 6 steps 2 and 3 (lane 2, nd100x guest MON trace, nd-lang 0692f651); ndmonlib BUGS M80'
+    - claim: 'XFSND 021014B (XFSEC + XFHIP, no XFWTF) to an open port of this system, from a background program of SYSTEM: T 1, A 1, D X as loaded, at once; the port then holds it as XMTHI, type 3 (XFPST T 3, A the sender hashed) - the same as 121014B. COS-CONN-TO-E02 sends this form from its ESCAPE handler (sintranx, P 120455B)'
+      evidence: 'nd-lang probe MONYT (MONYG with case L 021014B), lane 2, docs/measurements/xmsg-tadadm-functions-2026-12-06.md section MONYT'
   unverified:
     - 'XSCRS: the free count as LIST-NAMES shows it, XSCRS without parameter 2 or 3 or with parameter 3 other than 1, a SECURE letter to a connection port with no seat left, XSNSP with a count of 0 or less (the COSMOS Programmer Guide says it may decrement): not measured (stopped by name). XSNSP with a count above 1 adds that many by the Communication Guide ND-60.134.2 4.4.2.3; only 1 was measured.'
     - 'XFSND with XFSEC to a magic number never given, or to one whose port is open again under another random part; XFSEC with other option bits; a secure message whose receiver ends while it is current (guide 4.3.2.8): not measured, stopped by name or not built.'
@@ -282,9 +284,9 @@ variants:
     note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
   - id: nd100_xfsnd
     cpu: nd100
-    what: 'XFSND (T 14B, also secure, and 121014B secure + high priority + wait): the current message queued on a port'
+    what: 'XFSND (T 14B, also secure, 121014B secure + high priority + wait, and 021014B secure + high priority): the current message queued on a port'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
-    measured: 'nd-lang probes MONXA J, MONXK, MONXL, MONYA on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    measured: 'nd-lang probes MONXA J, MONXK, MONXL, MONYA, MONYT on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
     note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
   - id: nd100_xfsnd_xfrou
     cpu: nd100
@@ -513,3 +515,8 @@ changes:
     old: 'an XSGNI letter with no parameter stopped by name'
     new: 'an XSGNI letter with no parameter (00 45 00 00) is answered as parameter 0: the local system row'
     why: 'COS-CONN-TO-E02 writes 00 45 00 00 and lane 2 answered 00 00 00 0E 01 04 00 64 00 01 FE 05 "LANE2" 00, nd-lang docs/measurements/tad-login-lane2-2026-12-07.md section 6 item 1'
+  - date: '2026-12-07'
+    field: emulation (XFSND)
+    old: 'XFSND with XFSEC + XFHIP and no XFWTF to a port of this system stopped by name'
+    new: 'XFSND 021014B to a port of this system answered as 121014B, as measured; XFHIP alone still stops by name'
+    why: 'COS-CONN-TO-E02 sends it from its ESCAPE handler; nd-lang probe MONYT on lane 2'
