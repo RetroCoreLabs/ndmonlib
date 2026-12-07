@@ -13,7 +13,7 @@
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 33,
+  "open_bugs": 34,
   "cpu": {
    "nd100": {
     "calls_with_form": 71,
@@ -3848,7 +3848,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M81",
+     "title": "44B GetUserEntry and the enter count: built as measured, five cases not measured (open, 2026-12-07)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -3871,11 +3877,16 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-07",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "45B",
