@@ -216,6 +216,21 @@ typedef struct MonCallRecord {
     int32_t  error;
 } MonCallRecord;
 
+/* A terminal reached over XMSG (a TAD) has a driver that sends, beside the text, messages of its own
+ * to the partner: 7SYCN, 7CESC, 7ECKM and 7BMMX (nd-lang docs/measurements/tad-driver-wire-2026-12-07.md
+ * section 6; RP-P2-TAD.NPL CTOBAD, CCESC, BDECHO, BDBREA). The code that changes what they carry (the
+ * log-in, the commands) calls these at the places the measurement shows; NULL on every other terminal,
+ * which then prints exactly what it printed before. All on the thread that owns the SINTRAN state. */
+typedef struct MonTerminalLink {
+    void *ctx;
+    void (*sync)(void *ctx, uint16_t word);                    /* 7SYCN with this data word */
+    void (*escape_enable)(void *ctx, bool on);                 /* 7CESC 01 (on) or 00 (off) */
+    void (*echo)(void *ctx, uint8_t strategy);                 /* 7ECKM with this echo strategy */
+    void (*brk)(void *ctx, uint8_t strategy, uint16_t brkmax); /* 7BMMX */
+    void (*flush)(void *ctx); /* what is written so far goes to the partner now (the log-out's end) */
+    bool partner_echoes; /* the partner echoes what is typed (after 7ECKM 01): SINTRAN does not */
+} MonTerminalLink;
+
 typedef struct MonSession {
     /* The user (LOGIN in the shell, mon_config_set_current_user) */
     char user[MON_USER_NAME_MAX];
@@ -242,6 +257,7 @@ typedef struct MonSession {
 
     /* Console: the transport of the terminal bytes and the type-ahead of the standard input */
     ConsoleIO*    console;
+    MonTerminalLink* link;             /* NULL but on a TAD (mon_tad_driver.h) */
     int           console_wait_new;
     /* The read that found nothing typed and waits (BUGS.md M35): the address of its MON. Each
      * session has its own; a read of one terminal must not end the wait of another. */

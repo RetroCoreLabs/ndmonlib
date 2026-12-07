@@ -88,10 +88,11 @@ static int startup_answer(MonTadadmService *s, uint8_t *b, uint32_t *n, const ch
  * second port is opened the first time it is needed: when TADADM opened 14B on lane 2 was not seen. */
 static int to_partner(MonTadadmService *s, const MonTad *tad, uint8_t type, const char **why) {
     static char text[256];
-    if (tad->partner_system != mon_xmsg_system_number_of(s->k)) {
-        *why = "TADADM: FCh/FDh (XFSND 121014B) to a partner on another system: not measured (BUGS.md M80)";
-        return MON_TADADM_STOP;
-    }
+    /* A partner on another system: nd-lang docs/measurements/tad-driver-wire-2026-12-07.md sections 1-5
+     * show every frame of the session after ESCAPE, after the log-in and after the log-out, and TADADM
+     * sent no FCh or FDh at those places (7POLL came from its port at other times, section 5: when is
+     * not measured and is not built). */
+    if (tad->partner_system != mon_xmsg_system_number_of(s->k)) return MON_TADADM_OK;
     MonXmsg *k = s->k;
     int st;
     if (s->port2 == 0u) {
@@ -173,6 +174,11 @@ static int serve_request(MonTadadmService *s, uint32_t sender, const char **why)
         (void)mon_xmsg_close(k, MON_TAD_DRIVER_TASK, (int32_t)tport);
         return MON_TADADM_STOP;
     }
+    /* The driver's side of the bound TAD (mon_tad_driver.h), from the bind on. */
+    if (!mon_tad_link_open(s->links, MON_TAD_LINKS, tad, k, MON_TAD_DRIVER_TASK)) {
+        *why = "the TAD driver: more TADs bound at once than links (MON_TAD_LINKS)";
+        return MON_TADADM_STOP;
+    }
     /* XFWRI and XFSND of the answer, no XFGET between: written over the request. Which XFSND form
      * (TADADM has plain, XFROU+XFSEC, XFSEC+XFHIP+XFWTF, XFROU+XFHIP) was not told apart in the trace;
      * plain, as its free/busy answer. */
@@ -201,6 +207,53 @@ static int serve_request(MonTadadmService *s, uint32_t sender, const char **why)
     if (st == 1) st = mon_xmsg_send(k, MON_TAD_DRIVER_TASK, 0u, sender, tport);
     if (st != 1) return stop_text(why, text, sizeof text, "the TAD driver's first letter (18h)", st);
     return MON_TADADM_OK;
+}
+
+/* What the host and the service do after one partner letter (MonTadLink.event). */
+static int driver_event(MonTadadmService *s, MonTadLink *l, uint16_t port, const char **why) {
+    static char text[256];
+    const int ev = l->event;
+    if (ev == MON_TAD_EV_NONE) return MON_TADADM_OK;
+    MonSession *session = NULL;
+    MonLogIn *login = NULL;
+    if (!s->host_fn) {
+        *why = "the TAD driver: an event with no host function (MonTadadmService.host_fn)";
+        return MON_TADADM_STOP;
+    }
+    if (ev == MON_TAD_EV_DISCONNECTED) {
+        /* The TAD is free: the port is closed (both lane-2 connections got 13B again). */
+        (void)mon_xmsg_close(s->k, MON_TAD_DRIVER_TASK, (int32_t)port);
+        const int ok = s->host_fn(s->host, l, ev, &session, &login);
+        mon_tad_link_close(l);
+        if (!ok) {
+            *why = "the host refused the TAD's disconnect";
+            return MON_TADADM_STOP;
+        }
+        return MON_TADADM_OK;
+    }
+    if (!s->host_fn(s->host, l, ev, &session, &login)) {
+        snprintf(text, sizeof text, "the host stopped at TAD event %d", ev);
+        *why = text;
+        return MON_TADADM_STOP;
+    }
+    if (ev != MON_TAD_EV_ENTER) return MON_TADADM_OK;
+    if (!session || !login) {
+        *why = "ESCAPE at ENTER on a TAD: the host gave no session or log-in record";
+        return MON_TADADM_STOP;
+    }
+    char add_why[120];
+    if (mon_session_add_why(session, l->tad->lu, add_why, sizeof add_why) != l->tad->lu) {
+        snprintf(text, sizeof text, "ESCAPE on TAD %u: its session could not be put on the list: %s",
+                 (unsigned)l->tad->lu, add_why);
+        *why = text;
+        return MON_TADADM_STOP;
+    }
+    MonSession *before = mon_session_serve(session);
+    const int ok = mon_tad_link_enter(l, session, login, why);
+    (void)mon_session_serve(before);
+    if (!ok) return MON_TADADM_STOP;
+    /* FDh to a partner on this system after the ESCAPE (tad-login-lane2-2026-12-07.md section 6). */
+    return to_partner(s, l->tad, MON_TADADM_TYPE_ESCAPE, why);
 }
 
 /* The 28h record on the second port: XFRCV+XFWTF, XFREA, XFREL, XFM2P (section 6 step 8). The TAD is
@@ -287,50 +340,69 @@ int mon_tadadm_service_run(MonTadadmService *s, const char **why) {
             if (serve_record(s, r.sender_magic, why) != MON_TADADM_OK) return MON_TADADM_STOP;
         }
     }
-    /* The TAD driver's ports: only DISCONN is built (mon_tad_partner_message). */
+    /* The TAD driver's ports: the partner's letters (mon_tad_driver.h), one at a time. */
     MonSystem *sys = mon_system();
     for (size_t i = 0; i < sys->tad_count; i++) {
         MonTad *tad = &sys->tads[i];
-        const uint16_t port = tad->portno;
-        if (port == 0u || mon_xmsg_port_owner(k, port) != MON_TAD_DRIVER_TASK) continue;
-        MonXmsgReceived r;
-        memset(&r, 0, sizeof r);
-        const int type = mon_xmsg_receive(k, MON_TAD_DRIVER_TASK, 0u, port, &r);
-        if (type == 0) continue;
-        if (type < 0) return stop_text(why, text, sizeof text, "the TAD driver's receive", type);
-        const int st = mon_xmsg_read(k, MON_TAD_DRIVER_TASK, b, sizeof b, 0, &n);
-        if (st != 1) return stop_text(why, text, sizeof text, "the TAD driver's read", st);
-        if (mon_tad_partner_message(tad, b, n, why) != MON_TADADM_OK) return MON_TADADM_STOP;
-        (void)mon_xmsg_release(k, MON_TAD_DRIVER_TASK);
-        (void)mon_xmsg_close(k, MON_TAD_DRIVER_TASK, (int32_t)port);
+        for (;;) {
+            const uint16_t port = tad->portno;
+            if (port == 0u || mon_xmsg_port_owner(k, port) != MON_TAD_DRIVER_TASK) break;
+            MonXmsgReceived r;
+            memset(&r, 0, sizeof r);
+            const int type = mon_xmsg_receive(k, MON_TAD_DRIVER_TASK, 0u, port, &r);
+            if (type == 0) break;
+            if (type < 0) return stop_text(why, text, sizeof text, "the TAD driver's receive", type);
+            uint8_t lb[MON_TAD_LETTER_MAX];
+            const int st = mon_xmsg_read(k, MON_TAD_DRIVER_TASK, lb, sizeof lb, 0, &n);
+            (void)mon_xmsg_release(k, MON_TAD_DRIVER_TASK);
+            if (st != 1) return stop_text(why, text, sizeof text, "the TAD driver's read", st);
+            MonTadLink *l = mon_tad_link_find(s->links, MON_TAD_LINKS, tad);
+            if (!l) {
+                *why = "the TAD driver: a letter on a TAD port with no link";
+                return MON_TADADM_STOP;
+            }
+            if (!mon_tad_link_partner(l, lb, n, why)) return MON_TADADM_STOP;
+            if (driver_event(s, l, port, why) != MON_TADADM_OK) return MON_TADADM_STOP;
+        }
     }
     return MON_TADADM_OK;
 }
 
-int mon_tadadm_service_escape(MonTadadmService *s, MonTad *tad, MonSession *session, MonLogIn *login,
-                              const char **why) {
-    static char text[256];
-    if (s->phase != MON_TADADM_SVC_SERVING) {
-        *why = "ESCAPE on a TAD while TADADM does not serve: not measured (BUGS.md M80)";
-        return MON_TAD_STOP;
+int mon_tadadm_service_login_done(MonTadadmService *s, MonTad *tad, bool right, const char **why) {
+    MonTadLink *l = mon_tad_link_find(s->links, MON_TAD_LINKS, tad);
+    if (!l || !l->session || !l->login) {
+        *why = "the log-in's answer on a TAD with no log-in";
+        return MON_TADADM_STOP;
     }
-    const int e = mon_tad_escape(tad, why);
-    if (e != MON_TAD_ENTER) return e;
-    char add_why[120];
-    if (mon_session_add_why(session, tad->lu, add_why, sizeof add_why) != tad->lu) {
-        snprintf(text, sizeof text, "ESCAPE on TAD %u: its session could not be put on the list: %s", (unsigned)tad->lu,
-                 add_why);
-        *why = text;
-        return MON_TAD_STOP;
+    if (!right) {
+        *why = "a wrong name or password on a TAD: what the driver sends then is not measured on the wire "
+               "(BUGS.md M80)";
+        return MON_TADADM_STOP;
     }
-    mon_login_begin(login, session);
-    if (to_partner(s, tad, MON_TADADM_TYPE_ESCAPE, why) != MON_TADADM_OK) return MON_TAD_STOP;
-    return MON_TAD_ENTER;
-}
-
-int mon_tadadm_service_logged_in(MonTadadmService *s, MonTad *tad, const char **why) {
+    MonSession *before = mon_session_serve(l->session);
+    const int r = mon_login_done(l->login, true);
+    (void)mon_session_serve(before);
+    if (l->stop) {
+        *why = l->stop;
+        return MON_TADADM_STOP;
+    }
+    if (r != MON_LOGIN_IN) {
+        *why = "the log-in on a TAD did not go through (the user could not be set)";
+        return MON_TADADM_STOP;
+    }
     mon_tad_logged_in(tad);
     return to_partner(s, tad, MON_TADADM_TYPE_LOGGED_IN, why);
+}
+
+int mon_tadadm_service_prompt(MonTadadmService *s, MonTad *tad, const char *prompt, const char **why) {
+    MonTadLink *l = mon_tad_link_find(s->links, MON_TAD_LINKS, tad);
+    if (!l || !l->session) {
+        *why = "a prompt on a TAD with no session";
+        return MON_TADADM_STOP;
+    }
+    l->term.sync(l, 0x000Au);
+    for (; *prompt != '\0'; prompt++) l->console.write_char(l, (unsigned char)*prompt);
+    return mon_tad_link_want_input(l, why) ? MON_TADADM_OK : MON_TADADM_STOP;
 }
 
 int mon_tadadm_service_logged_out(MonTadadmService *s, MonTad *tad, const char **why) {

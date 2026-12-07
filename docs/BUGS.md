@@ -6,7 +6,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M80 - TADs and TADADM: built as measured in two slices, the rest stops by name (open, 2026-12-07)
+## M80 - TADs and TADADM: built as measured in three slices, the rest stops by name (open, 2026-12-07)
 
 Source: nd-lang `docs/measurements/tad-login-lane2-2026-12-07.md` (lane 2, SINTRAN III VSX/500 L on
 nd100x, CONNECT-TO from the same system; nd-lang commit 0692f651). Built:
@@ -36,6 +36,30 @@ after the log-out, DISCONN on the TAD's port, STOP-TADADM closing port 11B. XROU
 checks; did not build before): one system with the lane-2 port numbers (11B, 12B, 13B, 14B), every
 TADADM byte compared with the trace and the @TADADM line as printed; and two systems over mon_xmsg_net.
 
+Third slice (2026-12-07): the TAD driver's messages on the TAD's port, from nd-lang
+`docs/measurements/tad-driver-wire-2026-12-07.md` (lane 2 over an HDLC link, libxmsg as the caller; nd-lang
+commit 2b13fd37). `src/tadadm/mon_tad_driver.h` (library mon_tadadm): one link per bound TAD (opened at the
+bind) with a ConsoleIO and a `MonTerminalLink` (new in `mon_session.h`, `MonSession.link`, NULL on every
+other terminal). What the TAD's session writes goes out as data letters (`00 00 <length>`, then
+`type count bytes`), with the placement measured: 7ECKM/7BMMX at an odd offset (00 fill when even), 7SYCN at
+an even one (00 fill when odd); a 7CESC or 7RFI ends a letter, and the letters after a 7CESC wait for 7CERS.
+A read that finds nothing sends 7RFI (SNDRFI); the partner's 7BDAT (one line, ending CR) feeds the log-in or
+the session's read. The partner's 7ESCA replaces the host call `mon_tadadm_service_escape` (removed): 7ESRS,
+7RESE, 7RECO, 7RESE, 7RECO at ENTER, then the host gives the session (`MonTadadmService.host_fn`,
+MON_TAD_EV_ENTER) and the banner letter goes (7BMMX 01 0000, 7ECKM 01, banner, 7SYCN 0002, CR LF ENTER,
+7RFI); in a program one 7RESE and MON_TAD_EV_ESCAPE_PROGRAM; with 7CESC 00 in force 7EDRS only. The log-in
+(`mon_login.c`) and LOGOUT (`mon_command_logout`) call the link at the measured places (7SYCN 0003, 7CESC 00,
+7ECKM FFh at the password; 7ECKM 01, 7SYCN 0006, 7CESC 01 after OK; at LOGOUT the date, 7CESC 00, 7BMMX 00
+0000, 7ECKM 00, 7CESC 00, CR LF --EXIT-- CR LF, 7SYCN 000Bh, end of letter, 7CESC 01) and print the same bytes
+as before on a terminal without a link. With the link the log-in does not echo the name (the partner echoes
+after 7ECKM 01). `mon_tadadm_service_logged_in` became `mon_tadadm_service_login_done`; new
+`mon_tadadm_service_prompt` (7SYCN 000Ah, prompt, 7RFI). The partner's 7DUMM is taken with no answer; 7DCON
+frees the TAD and closes its port (MON_TAD_EV_DISCONNECTED). FCh/FDh to a partner on another system are no
+longer sent (sections 1-5 show none there). Test `tad_driver` (92 checks; did not build before): session 3 of
+the measurement replayed on one system - every letter compared byte for byte, the host's date and
+WHO-IS-ON lines in place of lane 2's; ESCAPE at PASSWORD; ESCAPE in a program; the stops below. Test
+`tadadm_service` changed to drive ESCAPE and the log-in through the partner's letters (94 checks).
+
 Still stops by name, or is not built:
 
 1. **Choices in the second slice that were not measured** (each written at its place in the code):
@@ -55,15 +79,37 @@ Still stops by name, or is not built:
    name at the sending XROUT (only XFROU alone was measured going to another system, MONYQ); the test sends
    the letter that way. TADADM's 28-byte answer is written over the request, and a request from another
    system sits in a buffer of its own length here: the answer stops by name, because the size of that
-   buffer in SINTRAN III was not measured. FCh/FDh (XFSND 121014B) to a partner on another system stop by
+   buffer in SINTRAN III was not measured (the wire measurement, section 1, shows that it holds the 28 bytes; its size is still not measured). FCh/FDh to a partner on another system are not sent (third slice) - formerly they stopped by
    name. The free/busy answer, the bind and DISCONN over the link are built and tested. ndmonlib has one
    MonSystem per process, and XROUT and TADADM read the system number, name and TADs from it: two
    systems in one process share it (the test takes the name away while the other system's XROUT serves).
-3. **The TAD driver's traffic** (data letters `00 04 03 01 ..`/`01 <len> <text>`, types 0Ch, 16h,
-   17h, 18h, 20h, 21h, 26h, 08h, 01h): level 10, not in the guest trace; `mon_tad_partner_message` stops on
-   all but DISCONN. Characters in and out over the port are therefore not built, and the partner's 08h
-   (ESCAPE) letter does not start the log-in: the host calls `mon_tadadm_service_escape`. The log-in's
-   text goes to the session's console, not over the TAD's port.
+3. **The TAD driver, what the wire measurement did not show** (`mon_tad_driver.c`, each stops by name):
+   - 7NWRE (26h) from the partner (libxmsg never sent it; CONNECT-TO does);
+   - a 7SYCN value other than 0002, 0003, 0006, 000Ah, 000Bh, 000Ch; what the values mean is NOT VALIDATED;
+   - DEL in the partner's 7BDAT (on lane 2 the input stuck after `01 03 E1 E2 FF`, libxmsg BUGS B2; a
+     lane-2 re-measurement is running), a 7BDAT not ending in CR, bytes after CR, input before a 7RFI, input
+     under an echo strategy other than 01/FFh;
+   - 7BDAT, 7CESC or 7RFI at an odd place in a letter (only even was seen), a letter longer than 7FBSI (264;
+     that 7FBSI bounds it is NOT VALIDATED), more than four letters waiting for 7CERS;
+   - 7ESCA with UNAFL set (the datafield step runs, the wire answer is not measured), 7ESCA while 7RECO is
+     awaited or while logging in after ENTER, 7RECO or 7CERS with nothing out, any other partner type;
+   - a wrong name or password on a TAD (`mon_tadadm_service_login_done` with right false);
+   - the partner's set-up chain (7TMOD, 7TTYP, 7DESC, 7OPSV) is kept but not acted on: their meaning is NOT
+     VALIDATED;
+   - choices not measured: the driver's XMSG send options (plain; the frame flags 86h/92h/96h on the wire
+     are not explained), the frame word at offset 12 (0108h), when TADADM sends 7POLL;
+   - ESCAPE at the command prompt with no program running (only in a program and at ENTER were measured):
+     the driver treats every ESCAPE after the log-in as in a program;
+   - the prompt text: lane 2 sent `R@` after 7SYCN 000Ah; where the `R` comes from is not known - the host
+     passes its prompt text to `mon_tadadm_service_prompt`.
+   Not done in ndmonlib, for sintranx to wire: `host_fn` (session and log-in record at ENTER, the password
+   check at MON_TAD_EV_CHECK then `mon_tadadm_service_login_done`, the command line at MON_TAD_EV_INPUT read
+   from the session's console with its CR LF after the line, the program stop and prompt at
+   MON_TAD_EV_ESCAPE_PROGRAM, the session's end at MON_TAD_EV_DISCONNECTED), the prompt before each command
+   (`mon_tadadm_service_prompt`), `mon_tadadm_service_logged_out` after LOGOUT, and calling
+   `mon_tadadm_service_run` whenever the kernel's event counter moved. Over mon_xmsg_net the replay stops at
+   TADADM's 28-byte answer (item 2): the wire measurement shows that answer fitting over a 13-byte request
+   from another system, but not the size of the buffer, so the stop stays.
 4. **SYSTEM UNAVAILABLE**: the text's line ends, and what SET-AVAILABLE / SET-UNAVAILABLE print, were not
    measured; the commands are not in mon_command_run. Which command sets UNAFL at boot on the lane-2 pack:
    not measured; ndmonlib starts with UNAFL 0.

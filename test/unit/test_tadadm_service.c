@@ -13,6 +13,8 @@
  * Part 2: two systems over mon_xmsg_net and an in-memory byte pipe: CONNECT-TO on system 100, TADADM on
  * system 901.
  */
+#include "mon_command.h"
+#include "mon_config.h"
 #include "mon_session.h"
 #include "mon_tad.h"
 #include "mon_tadadm.h"
@@ -22,6 +24,7 @@
 #include "test_utils.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { CONN = 21, FILLER = 22, LU = 01360 };
@@ -76,6 +79,34 @@ static int settle(MonXmsg *k, MonTadadmService *s, const char **why) {
             printf("  TADADM: %s\n", *why);
             return -2;
         }
+    }
+    return 0;
+}
+
+static const uint8_t k_esca[] = {0x00, 0x00, 0x00, 0x02, 0x08, 0x00};
+static const uint8_t k_reco[] = {0x00, 0x00, 0x00, 0x02, 0x17, 0x00};
+static const uint8_t k_cers[] = {0x00, 0x00, 0x00, 0x02, 0x21, 0x00};
+
+/* The host's part: one session at ENTER (ctx), the log-in record, the last event. */
+static MonLogIn *host_login;
+static int host_event;
+
+static int host_fn(void *ctx, MonTadLink *l, int event, MonSession **session, MonLogIn **login) {
+    (void)l;
+    host_event = event;
+    if (event == MON_TAD_EV_ENTER) {
+        *session = ctx;
+        *login = host_login;
+    }
+    return 1;
+}
+
+/* The next message on CONNECT-TO's port that is not from the TAD's port (the driver's letters are
+ * passed over). */
+static int next_tadadm(MonXmsg *k, uint16_t cport, uint32_t tad_magic, uint8_t *b, uint32_t *n, uint32_t *from) {
+    for (int i = 0; i < 32; i++) {
+        if (take(k, CONN, cport, b, n, from) <= 0) return 0;
+        if (*from != tad_magic) return 1;
     }
     return 0;
 }
@@ -147,11 +178,16 @@ static void part_one_system(void) {
     uint32_t tad_magic = ((uint32_t)b[8] << 24) | ((uint32_t)b[9] << 16) | ((uint32_t)b[10] << 8) | b[11];
     check(take(k, CONN, cport, b, &n, &from) > 0 && n == 6u && memcmp(b, k_first, 6u) == 0 && from == tad_magic,
           "the driver's first letter 18h, from the TAD's port");
-    MonSession sess;
+    /* The host's part (mon_tadadm_service.h MonTadHostFn): the session and log-in records at ENTER. */
+    static MonSession sess;
+    static MonLogIn login;
     mon_session_init(&sess);
-    MonLogIn login;
-    check(mon_tadadm_service_escape(&s, t768, &sess, &login, &why) == MON_TAD_UNAVAILABLE,
-          "ESCAPE with UNAFL set: SYSTEM UNAVAILABLE");
+    s.host_fn = host_fn;
+    s.host = &sess;
+    host_login = &login;
+    /* ESCAPE with UNAFL set, as in the measured sequence: the datafield step the driver makes on 7ESCA
+     * (column C). What the driver then sends the partner was not measured: that stops (below). */
+    check(mon_tad_escape(t768, &why) == MON_TAD_UNAVAILABLE, "ESCAPE with UNAFL set: SYSTEM UNAVAILABLE");
     check(put(k, CONN, cport, k_disconn, sizeof k_disconn, tad_magic, 0u, 0) == 1, "DISCONN sent");
     check(settle(k, &s, &why) == 0, "the driver takes DISCONN");
     check(t768->portno == 0u && t768->flagb == 0100040u && t768->dbprog == 023365u, "768 column C");
@@ -170,15 +206,26 @@ static void part_one_system(void) {
     tad_magic = ((uint32_t)b[8] << 24) | ((uint32_t)b[9] << 16) | ((uint32_t)b[10] << 8) | b[11];
     check(take(k, CONN, cport, b, &n, &from) > 0 && memcmp(b, k_first, 6u) == 0, "the driver's first letter");
 
-    /* ESCAPE: ENTER and a session on 769, FDh to CONNECT-TO. */
-    check(mon_tadadm_service_escape(&s, t769, &sess, &login, &why) == MON_TAD_ENTER, "ESCAPE: ENTER");
+    /* ESCAPE from the partner (7ESCA, two 7RECO; mon_tad_driver.h): ENTER and a session on 769, FDh to
+     * CONNECT-TO. The driver's own letters are tested in tad_driver; here they are passed over. */
+    check(put(k, CONN, cport, k_esca, sizeof k_esca, tad_magic, 0u, 0) == 1 && settle(k, &s, &why) == 0, "7ESCA");
+    check(put(k, CONN, cport, k_reco, sizeof k_reco, tad_magic, 0u, 0) == 1 && settle(k, &s, &why) == 0, "7RECO");
+    check(put(k, CONN, cport, k_reco, sizeof k_reco, tad_magic, 0u, 0) == 1 && settle(k, &s, &why) == 0,
+          "7RECO: ENTER");
     if (sess.terminal_no != 01401u) printf("  terminal %u: %s\n", (unsigned)sess.terminal_no, why);
     check(sess.terminal_no == 01401u, "the log-in session is terminal 769");
     check(t769->dflag == 040u && t769->bstate == 011u && t769->dbprog == 023413u, "769 column D (BAK03)");
-    check(take(k, CONN, cport, b, &n, &from) > 0 && n == 6u && memcmp(b, k_fd, 6u) == 0, "FDh after ESCAPE");
-    check(mon_tadadm_service_logged_in(&s, t769, &why) == MON_TADADM_OK, "logged in");
+    check(next_tadadm(k, cport, tad_magic, b, &n, &from) && n == 6u && memcmp(b, k_fd, 6u) == 0, "FDh after ESCAPE");
+    static const uint8_t k_name[] = {0x00, 0x00, 0x00, 0x09, 0x01, 0x07, 0x53, 0x59, 0x53, 0xD4, 0xC5, 0x4D, 0x8D};
+    static const uint8_t k_cr[] = {0x00, 0x00, 0x00, 0x03, 0x01, 0x01, 0x8D};
+    check(put(k, CONN, cport, k_name, sizeof k_name, tad_magic, 0u, 0) == 1 && settle(k, &s, &why) == 0, "SYSTEM CR");
+    check(put(k, CONN, cport, k_cers, sizeof k_cers, tad_magic, 0u, 0) == 1 && settle(k, &s, &why) == 0, "7CERS");
+    check(put(k, CONN, cport, k_cr, sizeof k_cr, tad_magic, 0u, 0) == 1 && settle(k, &s, &why) == 0 &&
+              host_event == MON_TAD_EV_CHECK,
+          "CR: the host checks");
+    check(mon_tadadm_service_login_done(&s, t769, true, &why) == MON_TADADM_OK, "logged in");
     check(s.port2 == 014u, "TADADM's second port 14B");
-    check(take(k, CONN, cport, b, &n, &from) > 0 && n == 6u && memcmp(b, k_fc, 6u) == 0 && from == s.magic2,
+    check(next_tadadm(k, cport, tad_magic, b, &n, &from) && n == 6u && memcmp(b, k_fc, 6u) == 0 && from == s.magic2,
           "FCh after the log-in, from the second port");
     uint8_t rec[67] = {0x00, 0x00, 0x00, 0x3F, 0x28, 0x00, 0x0A, 0x21, 'L', 'A', 'N', 'E', '2', '\''};
     size_t i = 8u + 0x21u;
@@ -199,13 +246,21 @@ static void part_one_system(void) {
     check(mon_tadadm_service_list(&s, 01401u, line, sizeof line, &why) == MON_TADADM_OK &&
               strcmp(line, "769/  0  BAK03 Enab      11 -     10      1 SYSTEM           <local>") == 0,
           "@TADADM: the measured line");
+    char cwhy[120];
+    MonSession *before = mon_session_serve(&sess);
+    check(mon_command_logout("", cwhy, sizeof cwhy) == MON_COMMAND_DONE, "LOGOUT on the TAD's session");
+    (void)mon_session_serve(before);
     check(mon_tadadm_service_logged_out(&s, t769, &why) == MON_TADADM_OK, "LOGOUT");
-    check(take(k, CONN, cport, b, &n, &from) > 0 && memcmp(b, k_fd, 6u) == 0, "FDh after the log-out");
+    check(next_tadadm(k, cport, tad_magic, b, &n, &from) && memcmp(b, k_fd, 6u) == 0, "FDh after the log-out");
     check(put(k, CONN, cport, k_disconn, sizeof k_disconn, tad_magic, 0u, 0) == 1, "DISCONN");
     check(settle(k, &s, &why) == 0, "the driver takes it");
     check(t769->portno == 0u && t769->flagb == 0100040u, "769 column G");
+    while (take(k, CONN, cport, b, &n, &from) > 0) {
+    }
 
-    /* Characters from the partner stop by name (M80 item 2). */
+    /* ESCAPE with UNAFL set: the TAD gets its background program (column C), and what the driver sends
+     * the partner then was not measured on the wire: stops by name. */
+    mon_system_set_unavailable(true);
     check(put(k, CONN, cport, k_letter_lane2, sizeof k_letter_lane2, 0u, MON_XF_OPT_SEC, 1) == 1, "XSLET");
     check(settle(k, &s, &why) == 0, "routed");
     check(take(k, CONN, cport, b, &n, &from) > 0, "free/busy");
@@ -213,10 +268,14 @@ static void part_one_system(void) {
     check(settle(k, &s, &why) == 0, "bound");
     check(take(k, CONN, cport, b, &n, &from) > 0, "answer");
     tad_magic = ((uint32_t)b[8] << 24) | ((uint32_t)b[9] << 16) | ((uint32_t)b[10] << 8) | b[11];
+    const uint16_t lu = (uint16_t)((b[20] << 8) | b[21]);
     check(take(k, CONN, cport, b, &n, &from) > 0, "first letter");
-    static const uint8_t k_input[] = {0x01, 0x07, 0x53, 0x59, 0x53, 0xD4, 0xC5, 0x4D, 0x8D};
-    check(put(k, CONN, cport, k_input, sizeof k_input, tad_magic, 0u, 0) == 1, "typed input");
-    check(settle(k, &s, &why) == -2 && strstr(why, "M80") != NULL, "typed input on the TAD's port stops by name");
+    check(put(k, CONN, cport, k_esca, sizeof k_esca, tad_magic, 0u, 0) == 1, "7ESCA with UNAFL set");
+    check(settle(k, &s, &why) == -2 && strstr(why, "UNAFL") != NULL && strstr(why, "M80") != NULL,
+          "7ESCA with UNAFL set stops by name");
+    const MonTad *tu = mon_tad_find(lu);
+    check(tu != NULL && tu->dbprog != 0u && tu->dflag == 0u, "the background program was given, nothing else");
+    mon_system_set_unavailable(false);
 
     mon_tadadm_service_stop(&s);
     check(mon_tadadm_service_list(&s, 01401u, line, sizeof line, &why) == MON_TADADM_OK &&
@@ -327,6 +386,7 @@ static void part_two_systems(void) {
 
     static MonTadadmService s;
     memset(&s, 0, sizeof s);
+    s.host_fn = host_fn; /* only the disconnect reaches the host here */
     check(mon_tadadm_service_start(&s, kb, &why) == MON_TADADM_OK && settle(kb, &s, &why) == 0 &&
               s.phase == MON_TADADM_SVC_SERVING,
           "TADADM started on 901");
@@ -391,7 +451,21 @@ static void part_two_systems(void) {
 }
 
 int main(void) {
+    /* A SINTRAN root with the user SYSTEM, for the log-in on the TAD. */
+    char root[64];
+    (void)snprintf(root, sizeof root, "/tmp/ndmon_tadsvc_XXXXXX");
+    if (mkdtemp(root) == NULL) return 2;
+    char path[128];
+    (void)snprintf(path, sizeof path, "%s/USERS.JSON", root);
+    FILE *f = fopen(path, "w");
+    if (!f) return 2;
+    (void)fputs("{\"users\":[{\"name\":\"SYSTEM\"}]}", f);
+    (void)fclose(f);
+    mon_config_set_sintran_root(root);
     part_one_system();
     part_two_systems();
+    char cmd[128];
+    (void)snprintf(cmd, sizeof cmd, "rm -rf %s", root);
+    if (system(cmd) != 0) printf("  could not remove %s\n", root);
     return test_finish("tadadm_service");
 }

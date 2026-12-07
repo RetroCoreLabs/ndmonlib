@@ -191,8 +191,8 @@ int mon_tad_partner_message(MonTad *tad, const uint8_t *msg, size_t n, const cha
         mon_tad_disconnected(tad);
         return MON_TADADM_OK;
     }
-    *why = "TAD driver: a partner message other than DISCONN (data letters, 0Ch, 26h, 08h, 01h, 21h, 17h): "
-           "not built, the driver's own XMSG calls are not in the trace (BUGS.md M80)";
+    *why = "TAD driver: a partner message other than DISCONN: this record-level step takes DISCONN only; the "
+           "driver's letters are mon_tad_driver.h (BUGS.md M80)";
     return MON_TADADM_STOP;
 }
 

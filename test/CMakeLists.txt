@@ -253,4 +253,11 @@ if(NDMONLIB_WITH_LIBXMSG)
     )
     target_link_libraries(test_tadadm_service PRIVATE mon_tadadm mon_xmsg_net test_utils)
     add_test(NAME tadadm_service COMMAND test_tadadm_service)
+    # The TAD driver's messages to and from the partner, replayed from nd-lang
+    # docs/measurements/tad-driver-wire-2026-12-07.md (src/tadadm/mon_tad_driver.h; BUGS.md M80).
+    add_executable(test_tad_driver
+        unit/test_tad_driver.c
+    )
+    target_link_libraries(test_tad_driver PRIVATE mon_tadadm test_utils)
+    add_test(NAME tad_driver COMMAND test_tad_driver)
 endif()

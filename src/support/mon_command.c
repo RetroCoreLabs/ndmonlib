@@ -1279,7 +1279,8 @@ void mon_command_prompt_protected(void) {
 /* ---- The session and the password commands (nd-lang docs/measurements/log-in-out-2026-12-02.md
  * and sessions-2026-12-02.md, lane 2) ---- */
 
-void mon_command_print_date(void) {
+/* The date line, with or without its CR LF. */
+static void print_date_line(bool line_end) {
     static const char* const months[12] = {
         "JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST",
         "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"};
@@ -1287,9 +1288,13 @@ void mon_command_print_date(void) {
     char line[64];
     if (!mon_date_host_to_sintran(mon_clock_now(), &t)) return;
     /* " 08.07.01      5 MAY   1987", " 08.07.01     25 SEPTEMBER   1987" */
-    snprintf(line, sizeof line, " %02d.%02d.%02d     %2d %s   %d\r\n", t.tm_hour, t.tm_min, t.tm_sec,
-             t.tm_mday, months[t.tm_mon % 12], t.tm_year + 1900);
+    snprintf(line, sizeof line, " %02d.%02d.%02d     %2d %s   %d%s", t.tm_hour, t.tm_min, t.tm_sec,
+             t.tm_mday, months[t.tm_mon % 12], t.tm_year + 1900, line_end ? "\r\n" : "");
     mon_command_put_text(line);
+}
+
+void mon_command_print_date(void) {
+    print_date_line(true);
 }
 
 int mon_command_who_is_on(const char* params, char* why, size_t why_max) {
@@ -1358,8 +1363,26 @@ int mon_command_logout(const char* params, char* why, size_t why_max) {
     (void)why_max;
     mon_session_logout();
     (void)mon_session_set_user(mon_session(), NULL);
-    mon_command_print_date();
-    mon_command_put_text("--EXIT--\r\n");
+    const MonTerminalLink* link = mon_session()->link;
+    if (link == NULL) {
+        mon_command_print_date();
+        mon_command_put_text("--EXIT--\r\n");
+        return MON_COMMAND_DONE;
+    }
+    /* A TAD (nd-lang docs/measurements/tad-driver-wire-2026-12-07.md section 5): the first letter is
+     * 34 bytes, CR LF and the date - with DECEMBER the date line is 32 bytes without its CR LF - then
+     * 7CESC 00; the next 7BMMX 00 0000, 7ECKM 00, 7CESC 00; the next starts with CR LF, "--EXIT--" CR LF,
+     * 7SYCN 000Bh, and ends there; the last is 7CESC 01 alone. On the console the bytes are the same as
+     * above. */
+    print_date_line(false);
+    link->escape_enable(link->ctx, false);
+    link->brk(link->ctx, 0u, 0u);
+    link->echo(link->ctx, 0u);
+    link->escape_enable(link->ctx, false);
+    mon_command_put_text("\r\n--EXIT--\r\n");
+    link->sync(link->ctx, 0x000Bu);
+    link->flush(link->ctx);
+    link->escape_enable(link->ctx, true);
     return MON_COMMAND_DONE;
 }
 

@@ -9,7 +9,7 @@
  * The TAD driver itself runs on level 10 in SINTRAN III (NPL MP-P2-TAD.NPL: INIBDR, INISND, BDRINP,
  * STOTAD, BDDSCN). Its own XMSG calls are not in the guest trace, so only the datafield words it
  * leaves behind are copied here, step by step (section 3 of the measurement). What it sends between
- * the steps is not built: BUGS.md M80.
+ * the steps, measured on the wire, is src/tadadm/mon_tad_driver.h: BUGS.md M80.
  *
  * All calls on the thread that owns the SINTRAN state.
  */

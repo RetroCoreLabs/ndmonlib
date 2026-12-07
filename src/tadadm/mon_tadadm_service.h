@@ -24,6 +24,7 @@
 #include <stdint.h>
 
 #include "mon_login.h"
+#include "mon_tad_driver.h"
 #include "mon_tadadm.h"
 #include "mon_xmsg.h"
 
@@ -44,6 +45,16 @@ enum {
     MON_TADADM_SVC_SERVING = 3    /* *TADADM named: connect letters and requests are served */
 };
 
+/* The host's part, called from mon_tadadm_service_run (never re-enter the service from it; act on the
+ * event afterwards): event is a MON_TAD_EV_ value of mon_tad_driver.h. At MON_TAD_EV_ENTER the host gives
+ * the session record the TAD's log-in runs in (made with mon_session_init) and a log-in record; the
+ * service puts the session on the list as the TAD's terminal and starts the log-in. At
+ * MON_TAD_EV_CHECK it checks the name and password (l->login) and calls mon_tadadm_service_login_done;
+ * at MON_TAD_EV_INPUT the session reads the line from its console; at MON_TAD_EV_ESCAPE_PROGRAM it stops
+ * the program and prints its prompt (mon_tadadm_service_prompt); at MON_TAD_EV_DISCONNECTED it ends the
+ * session. Return 1, or 0 to stop (the service then stops by name). */
+typedef int (*MonTadHostFn)(void *host, MonTadLink *l, int event, MonSession **session, MonLogIn **login);
+
 typedef struct MonTadadmService {
     MonTadadm adm;
     MonXmsg *k;
@@ -52,6 +63,9 @@ typedef struct MonTadadmService {
     uint32_t magic;    /* its magic number (XFP2M) */
     uint16_t port2;    /* the second port the 28h record is sent to (14B on lane 2); 0 = not open */
     uint32_t magic2;
+    MonTadHostFn host_fn; /* set by the host before START-TADADM */
+    void *host;
+    MonTadLink links[MON_TAD_LINKS]; /* the TAD driver's side of each bound TAD */
 } MonTadadmService;
 
 /** @brief START-TADADM: TADADM's start-up, in the measured order - XFPRV (A -1; nothing is kept, as
@@ -69,27 +83,28 @@ void mon_tadadm_service_stop(MonTadadmService *s);
 /** @brief The host hook: everything queued for TADADM and the TAD driver's ports, one message at a
  *         time - XROUT's answers in the start-up, the routed connect letter (free/busy answer), the
  *         connect request (the TAD's port, XFP2M, XFM2P, the bind, the 28-byte answer, the driver's
- *         first letter 18h), the 28h record on the second port, and DISCONN on a TAD's port. Any
- *         other message stops by name and is left with its holder.
+ *         first letter 18h), the 28h record on the second port, and the partner's letters on each
+ *         TAD's port (mon_tad_driver.h; the host hears of them through host_fn). Any other message
+ *         stops by name.
  *  @return MON_TADADM_OK or MON_TADADM_STOP. */
 int mon_tadadm_service_run(MonTadadmService *s, const char **why);
 
-/** @brief ESCAPE typed on a bound TAD (the partner's type 08h letter is not built, M80: the host
- *         calls this). mon_tad_escape; for MON_TAD_ENTER the session is put on the list as the TAD's
- *         terminal (mon_session_add), the log-in starts (mon_login_begin: the header and ENTER into
- *         the session's console) and TADADM sends the partner FDh (section 5). For a partner on another
- *         system FDh stops by name (XFSND 121014B to another system: not measured).
- *  @param session The session the TAD's log-in runs in (a record the host made, mon_session_init).
- *  @param login The log-in record. @return MON_TAD_ENTER, MON_TAD_UNAVAILABLE or MON_TAD_STOP. */
-int mon_tadadm_service_escape(MonTadadmService *s, MonTad *tad, MonSession *session, MonLogIn *login,
-                              const char **why);
-
-/** @brief The log-in on the TAD went through (MON_LOGIN_IN): mon_tad_logged_in, then FCh to the partner
- *         from TADADM's second port, which the partner answers with the 28h record (section 6 step 8).
+/** @brief The answer to MON_TAD_EV_CHECK. Right: mon_login_done (the driver sends CR LF, 7ECKM 01, "OK",
+ *         7SYCN 0006, 7CESC 01: nd-lang docs/measurements/tad-driver-wire-2026-12-07.md section 3), then
+ *         mon_tad_logged_in and, for a partner on this system, FCh from TADADM's second port, which the
+ *         partner answers with the 28h record (tad-login-lane2-2026-12-07.md section 6 step 8). To a
+ *         partner on another system no FCh was sent (tad-driver-wire section 5). A wrong password on a
+ *         TAD: not measured on the wire, stops.
  *  @return MON_TADADM_OK or MON_TADADM_STOP. */
-int mon_tadadm_service_logged_in(MonTadadmService *s, MonTad *tad, const char **why);
+int mon_tadadm_service_login_done(MonTadadmService *s, MonTad *tad, bool right, const char **why);
 
-/** @brief LOGOUT on the TAD: mon_tad_logged_out, then FDh to the partner (section 6 step 9).
+/** @brief The host's prompt on the TAD: 7SYCN 000Ah, the prompt text, 7RFI (section 3 and 4).
+ *  @return MON_TADADM_OK or MON_TADADM_STOP. */
+int mon_tadadm_service_prompt(MonTadadmService *s, MonTad *tad, const char *prompt, const char **why);
+
+/** @brief After LOGOUT ran on the TAD's session (mon_command_logout sends the driver's letters of
+ *         tad-driver-wire section 5): mon_tad_logged_out, then FDh to a partner on this system
+ *         (tad-login-lane2 section 6 step 9; none was sent to a partner on another system).
  *  @return MON_TADADM_OK or MON_TADADM_STOP. */
 int mon_tadadm_service_logged_out(MonTadadmService *s, MonTad *tad, const char **why);
 

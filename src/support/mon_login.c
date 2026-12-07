@@ -29,6 +29,32 @@ static void put(const MonSession *s, const char *text)
     }
 }
 
+/* The TAD driver's messages at the places nd-lang docs/measurements/tad-driver-wire-2026-12-07.md
+ * section 3 shows them; nothing on a terminal without a link. */
+static void link_sync(const MonSession *s, uint16_t word)
+{
+    if (s->link != NULL)
+    {
+        s->link->sync(s->link->ctx, word);
+    }
+}
+
+static void link_escape(const MonSession *s, bool on)
+{
+    if (s->link != NULL)
+    {
+        s->link->escape_enable(s->link->ctx, on);
+    }
+}
+
+static void link_echo(const MonSession *s, uint8_t strategy)
+{
+    if (s->link != NULL)
+    {
+        s->link->echo(s->link->ctx, strategy);
+    }
+}
+
 static void date_line(MonSession *s)
 {
     MonSession *before = mon_session_serve(s);
@@ -56,6 +82,8 @@ void mon_login_begin(MonLogIn *l, MonSession *session)
         put(session, mon_system()->system_name);
         put(session, "\r\n");
     }
+    /* A TAD: 7SYCN 0002 between the banner and "CR LF ENTER " (section 2) */
+    link_sync(session, 0x0002u);
     put(session, "\r\n");
     ask_name(l);
 }
@@ -86,11 +114,20 @@ static void name_byte(MonLogIn *l, uint8_t c)
         l->user[l->user_len] = '\0';
         l->password_len = 0;
         l->state = AT_PASSWORD;
-        put(l->session, "\r\nPASSWORD: ");
+        /* A TAD: CR LF; 7SYCN 0003; 7CESC 00 | "PASSWORD: "; 7ECKM FFh (section 3) */
+        put(l->session, "\r\n");
+        link_sync(l->session, 0x0003u);
+        link_escape(l->session, false);
+        put(l->session, "PASSWORD: ");
+        link_echo(l->session, 0xFFu);
     }
     else if (c != 0u)
     {
-        put(l->session, echo);
+        /* A TAD after 7ECKM 01: the partner echoes, SINTRAN sends nothing (section 3) */
+        if (l->session->link == NULL || !l->session->link->partner_echoes)
+        {
+            put(l->session, echo);
+        }
         if (l->user_len < sizeof l->user - 1u)
         {
             l->user[l->user_len++] = (char)c;
@@ -140,7 +177,13 @@ int mon_login_done(MonLogIn *l, bool right)
     if (right && mon_session_set_user(l->session, l->user) == MON_PASSWORD_OK)
     {
         l->state = AT_END;
-        put(l->session, "\r\nOK\r\n");
+        /* A TAD: CR LF; 7ECKM 01; "OK"; 7SYCN 0006; 7CESC 01 | CR LF (section 3) */
+        put(l->session, "\r\n");
+        link_echo(l->session, 0x01u);
+        put(l->session, "OK");
+        link_sync(l->session, 0x0006u);
+        link_escape(l->session, true);
+        put(l->session, "\r\n");
         l->session->logging_in = false;
         return MON_LOGIN_IN;
     }
