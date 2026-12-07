@@ -106,3 +106,27 @@ extraction:
   version: '1.0'
   validated: true
   ocr_corrected: true
+emulation:
+  last_updated: '2026-12-08'
+  verified:
+    - claim: 'ND-100 background program on terminal 1, T 1, A the two characters (left byte the local character, right byte the escape character): back at P+1 with A and T as loaded, for A 000033B, 000433B and 000033B again; 230B after each gave what was set (000033B, 000433B, 000033B). COS-CONN-TO-E02 calls it at its end with T 1, A 000033B'
+      evidence: 'nd-lang docs/measurements/escape-local-chars-2026-12-07.md, probe ELOCB (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+  unverified:
+    - 'An escape character other than 33B (stops by name); whether the new local character then works as the LOCAL key; a terminal other than 1; an RT program; the ND-500 form.'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: DeviceNo, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT DEVNO'}}
+      - {name: Chars, loc: reg, regs: [A], kind: int16, source: {doc: manual, example: mac, note: 'LDA CHAR: left byte the local (disconnect) character, right byte the escape character'}}
+    result: []
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'ELOCB: back at P+1, A and T as loaded'}
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-08'
+    field: emulation, calling
+    old: '(none)'
+    new: 'the answers as measured; calling.nd100 from the manual example (LDT DEVNO; LDA CHAR; MON 227)'
+    why: 'COS-CONN-TO-E02 calls it at its end (P 131223B); nd-lang probe ELOCB on lane 2'

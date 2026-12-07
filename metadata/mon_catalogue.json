@@ -7,8 +7,8 @@
   "not_started": 26,
   "state": {
    "validated": 24,
-   "in progress": 82,
-   "stub": 136,
+   "in progress": 83,
+   "stub": 135,
    "not started": 26
   },
   "with_variants": 3,
@@ -16,8 +16,8 @@
   "open_bugs": 37,
   "cpu": {
    "nd100": {
-    "calls_with_form": 82,
-    "calls_running": 81,
+    "calls_with_form": 83,
+    "calls_running": 82,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 242,
-    "calls_running": 106,
+    "calls_running": 107,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 242,
-    "calls_running": 106,
+    "calls_running": 107,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -13158,16 +13158,16 @@
    "yaml": "metadata/calls/227B_SetEscLocalChars.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_227B_SetEscLocalChars"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_227B_SetEscLocalChars.c",
-   "stop_sites": 0,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": true,
      "measured": [],
      "note": null
     },
@@ -13179,7 +13179,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -13199,10 +13199,16 @@
    "bugs": [],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-08",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 6
   },
   {
    "octal": "230B",

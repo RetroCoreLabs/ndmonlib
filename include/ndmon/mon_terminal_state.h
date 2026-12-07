@@ -110,6 +110,8 @@ typedef struct {
     bool escape_inhibited;      /* 5IESC: true => ESCAPE key does NOT user-break */
     bool escape_set;            /* escape_char has been explicitly configured */
     uint8_t escape_char;        /* VESCAPE: escape character (SINTRAN default 033B = 0x1B) */
+    bool local_set;             /* local_char has been set by 227B */
+    uint8_t local_char;         /* the LOCAL (disconnect) character 227B set; until then the terminal's own */
 
     /* USER-DEFINED escape handling - MON 405B USTRK, 300B EUSEL (on), 301B DUSEL
      * (off). When enabled, pressing ESCAPE is meant to transfer control to
@@ -386,6 +388,10 @@ bool mon_get_escape_enabled(uint32_t device_no);
  * (0x1B) unless explicitly changed. */
 void mon_set_escape_char(uint32_t device_no, uint8_t ch);
 uint8_t mon_get_escape_char(uint32_t device_no);
+/* The LOCAL character 227B SetEscLocalChars set for the device (nd-lang probe ELOCB); mon_get_local_char gives
+ * 1 and it when one was set, else 0. */
+void mon_set_local_char(uint32_t device_no, uint8_t ch);
+int mon_get_local_char(uint32_t device_no, uint8_t* ch);
 /* True if ch is the device's escape char AND escape is currently enabled
  * (i.e. this character should trigger a user break on that terminal). */
 bool mon_is_escape_break(uint32_t device_no, uint8_t ch);

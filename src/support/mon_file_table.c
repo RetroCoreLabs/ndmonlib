@@ -2643,6 +2643,7 @@ int mon_escape_handler_take(MonContext* ctx) {
  * known, so only terminal 1 is looked at. */
 int mon_local_char_of_terminal(uint8_t* ch) {
     if (mon_session()->terminal_no != 1u) return 0;
+    if (mon_get_local_char(1u, ch)) return 1;   /* set by 227B (probe ELOCB) */
     *ch = 0u;
     return 1;
 }

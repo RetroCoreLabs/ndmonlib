@@ -6,6 +6,15 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M87 - 227B SetEscLocalChars on the ND-100: built for terminal 1 and the escape character 33B (open, 2026-12-08)
+
+Measured on lane 2 (nd-lang `docs/measurements/escape-local-chars-2026-12-07.md` section ELOCB, probe ELOCB): T 1,
+A the two characters (left the local, right the escape character): back at P+1 with A and T as loaded; 230B then
+gives what was set. Built (`test_sessions` set_escape_local_chars, 3 checks failed first): the local character is
+kept per terminal (`mon_set_local_char`) and 230B and the LOCAL key use it. Open, each stops by name: an escape
+character other than 33B, a terminal other than 1, an RT program, the ND-500 form. Not measured: whether a new
+local character then works as the LOCAL key (ndmonlib takes it so).
+
 ## M86 - 200B XFWRI after a whole XFREA: the whole-message-read flag, built for programs (open parts, 2026-12-07)
 
 Measured on lane 2 (nd-lang `docs/measurements/xmsg-tadadm-functions-2026-12-06.md` section MONZC, probe MONZC):

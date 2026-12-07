@@ -3187,6 +3187,41 @@ static inline MonResult mon_nd100_221B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 227B SetEscLocalChars (metadata/calls/227B_SetEscLocalChars.yaml) ---------------------------------------- */
+typedef struct MonArgs_227B {
+    uint32_t DeviceNo;
+    uint32_t Chars;
+} MonArgs_227B;
+MonResult mon_work_227B_SetEscLocalChars(MonContext *ctx, MonArgs_227B *a);
+
+static inline int mon_fetch_nd100_227B(MonNd100 *c, MonArgs_227B *a)
+{
+    a->DeviceNo = c->t;
+    a->Chars = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_227B(MonContext *ctx, MonNd100 *c, const MonArgs_227B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_227B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_227B a;
+    a.DeviceNo = 0;
+    a.Chars = 0;
+    const int e = mon_fetch_nd100_227B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_227B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_227B_SetEscLocalChars(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_227B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 230B GetEscLocalChars (metadata/calls/230B_GEtEscLocalChars.yaml) ---------------------------------------- */
 typedef struct MonArgs_230B {
     uint32_t DeviceNo;

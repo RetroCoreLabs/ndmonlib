@@ -17,6 +17,7 @@
 #include "mon_calling_gen.h"
 #include "mon_session.h"
 #include "mon_terminal_state.h"
+#include "mon_file_table.h"
 
 MonResult mon_work_230B_GetEscLocalChars(MonContext* ctx, MonArgs_230B* a) {
     const MonSession* s = mon_session();
@@ -35,7 +36,10 @@ MonResult mon_work_230B_GetEscLocalChars(MonContext* ctx, MonArgs_230B* a) {
         return MON_ERROR;
     }
     (void)a->DeviceNo; /* a background program always gets its own terminal (manual; measured T 1, 0, 200B) */
-    a->Chars = (uint32_t)esc; /* local character 0 in the left byte, as measured */
+    /* the local character in the left byte: 0 as measured (ELOCA), or what 227B set (ELOCB) */
+    uint8_t local = 0u;
+    (void)mon_local_char_of_terminal(&local);
+    a->Chars = ((uint32_t)local << 8) | (uint32_t)esc;
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

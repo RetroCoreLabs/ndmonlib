@@ -1332,6 +1332,29 @@ static void local_to_handler(void)
     (void)mon_session_serve(before);
 }
 
+/* 227B SetEscLocalChars from an ND-100 background program on terminal 1, COS-CONN-TO-E02's form at its end
+ * (T 1, A 000033B): nd-lang probe ELOCB on lane 2 (docs/measurements/escape-local-chars-2026-12-07.md there):
+ * back at P+1 with A and T as loaded; 230B then gives what was set - 433B after A 433B (local character 1),
+ * 33B again after A 33B. An escape character other than 33B is not measured and stops by name. */
+static void set_escape_local_chars(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    call(&s, 0227, "", 0433, 1);
+    check(answered(0, 0433) && s_cpu.t == 1u, "227B A 433B: P+1, A T as loaded (ELOCB)");
+    call(&s, 0230, "", 012345, 1);
+    check(answered(0, 0433), "230B after it: 433B, local character 1 (ELOCB)");
+    call(&s, 0227, "", 033, 1);
+    check(answered(0, 033), "227B A 33B: P+1, A as loaded (ELOCB)");
+    call(&s, 0230, "", 012345, 1);
+    check(answered(0, 033), "230B after it: 33B (ELOCB)");
+    call(&s, 0227, "", 034, 1);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "227B") != NULL,
+          "227B with an escape character other than 33B: not measured, stops by name");
+    (void)mon_session_serve(before);
+}
+
 /* 306B GetTerminalMode from an ND-100 background program on terminal 1 (nd-lang
  * docs/measurements/get-terminal-mode-2026-12-07.md, probe GTMOA, lane 2): T 1 the skip return with the
  * terminal's mode bits (10B there); T 0 and 777B back at P+1 with 33B, T 200B with 240B; T kept. */
@@ -1425,6 +1448,7 @@ int main(void)
     escape_to_handler();
     local_function_calls();
     local_to_handler();
+    set_escape_local_chars();
     get_terminal_mode();
     user_control();
     in_buffer_state();

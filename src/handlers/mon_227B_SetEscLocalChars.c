@@ -1,30 +1,41 @@
 /*
  * MON 227B (151 decimal): SetEscLocalChars (MSDAE)
  *
- * You can terminate most programs with the ESCAPE key. A LOCAL key has a similar function. It terminates a connection to a remote computer in a network. This monitor call allows you to select other keys for these functions.
- *
- * Parameters:
- *   [I] DeviceNo (INTEGER): input
- *   [I] DisconnectChar (INTEGER): input
- *   [I] EscapeChar (INTEGER): input
- *
- * AUTO-GENERATED STUB - Implementation required
+ * Sets the terminal's LOCAL (disconnect) and ESCAPE characters. ND-100 form, from the manual's MAC example:
+ * T the logical device number, A the two characters (left byte the local character, right byte the escape
+ * character). From an ND-100 background program on terminal 1: back at P+1 with A and T as loaded, for A
+ * 000033B, 000433B and 000033B again; 230B after each gave what was set (nd-lang
+ * docs/measurements/escape-local-chars-2026-12-07.md, probe ELOCB, lane 2). COS-CONN-TO-E02 calls it at its
+ * end with T 1, A 000033B. A background program always sets its own terminal (manual).
+ * Not measured, stopped by name: an escape character other than 33B, a terminal other than 1, an RT
+ * program, the ND-500 form.
  */
 
 #include "mon.h"
+#include "mon_calling_gen.h"
+#include "mon_session.h"
+#include "mon_terminal_state.h"
 
+MonResult mon_work_227B_SetEscLocalChars(MonContext* ctx, MonArgs_227B* a) {
+    const MonSession* s = mon_session();
+    if (s->rt_program != NULL || s->terminal_no != 1u) {
+        mon_request_halt(ctx, "SetEscLocalChars (227B) from an RT program or on a terminal other than 1 was not measured");
+        return MON_ERROR;
+    }
+    const uint8_t local = (uint8_t)((a->Chars >> 8) & 0xFFu);
+    const uint8_t esc = (uint8_t)(a->Chars & 0xFFu);
+    if (esc != TERM_DEFAULT_ESCAPE_CHAR) {
+        mon_request_halt(ctx, "SetEscLocalChars (227B) with an escape character other than 33B was not measured");
+        return MON_ERROR;
+    }
+    (void)a->DeviceNo; /* a background program sets its own terminal (manual; measured T 1) */
+    mon_set_local_char(1u, local);
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
+/* ND-500: not measured. */
 MonResult mon_227B_SetEscLocalChars(MonContext* ctx) {
-    /* TODO: Implement SetEscLocalChars (MSDAE) */
-
-    /* Log input parameters */
-    MON_LOG_IN_WORD(ctx, 0, "DeviceNo");
-    MON_LOG_IN_WORD(ctx, 1, "DisconnectChar");
-    MON_LOG_IN_WORD(ctx, 2, "EscapeChar");
-
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
+    mon_request_halt(ctx, "SetEscLocalChars (227B) from an ND-500 program was not measured on SINTRAN III");
     return MON_ERROR;
 }

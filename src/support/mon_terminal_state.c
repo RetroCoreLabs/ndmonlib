@@ -899,6 +899,24 @@ uint8_t mon_get_escape_char(uint32_t device_no) {
     return state->escape_set ? state->escape_char : TERM_DEFAULT_ESCAPE_CHAR;
 }
 
+void mon_set_local_char(uint32_t device_no, uint8_t ch) {
+    if (device_no >= MAX_TERMINAL_DEVICES) {
+        return;
+    }
+    TerminalState* state = &mon_session()->terminals[device_no];
+    state->initialized = true;
+    state->local_set = true;
+    state->local_char = ch;
+}
+
+int mon_get_local_char(uint32_t device_no, uint8_t* ch) {
+    if (device_no >= MAX_TERMINAL_DEVICES || !mon_session()->terminals[device_no].local_set) {
+        return 0;
+    }
+    *ch = mon_session()->terminals[device_no].local_char;
+    return 1;
+}
+
 bool mon_is_escape_break(uint32_t device_no, uint8_t ch) {
     return mon_get_escape_enabled(device_no) &&
            ch == mon_get_escape_char(device_no);
