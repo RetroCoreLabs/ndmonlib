@@ -253,7 +253,11 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         }
 
 
-        if (mon_session()->tmout_arm == 1u) mon_session()->tmout_arm = 2u;   /* not measured after a byte */
+        /* a byte read after the miss: what a 267B then does is not measured (2); after the 267B that
+         * ended early at a typed byte, a byte read makes the next 267B wait its whole time (4,
+         * nd-lang probe MONZB B and C on lane 2) */
+        if (mon_session()->tmout_arm == 1u) mon_session()->tmout_arm = 2u;
+        else if (mon_session()->tmout_arm == 3u) mon_session()->tmout_arm = 4u;
         mon_log(MON_LOG_DEBUG, MON_ID_1B ": Read byte 0x%02X ('%c') from console",
                 byte_read & 0xFF, (byte_read >= 32 && byte_read < 127) ? byte_read : '.');
     }

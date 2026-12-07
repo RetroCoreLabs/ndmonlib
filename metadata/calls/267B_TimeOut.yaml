@@ -139,6 +139,8 @@ calling:
     measured:
       - what: 'A the address of a list of two addresses (NoTimeUnits, UnitType), one word each; D T X loaded 2 3 4. (1,1), (62B,1), (0,2) and (1,2): back at P+1 with A 0 (time elapsed) and D T X as loaded, after 1, 62B, 1 and 62B basic time units by 11B before and after. With 307B TerminalNoWait on for the input of device 1 and nothing read: (764B,1) ran its whole time (765B units), A 0, although a line was typed 3 s into it. With 307B on and then one 1B of device 1 that found no byte: (764B,1) came back at the first byte typed, after 243B units, with A 1 (break restarted); that 1B came back at P+1 with A 0'
         evidence: 'nd-lang tools/image/nd100-probes/MONTO.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), two runs on two boots 2026-12-05 (nd-lang docs/measurements/moncall-267b-nd100-2026-12-05.md)'
+      - what: '307B on for the input of device 1, one 1B of device 1 that found no byte (P+1, A 3), then (764B,1): came back at the line typed 3 s into it, A 1, after 232B units. Then three 1B read the three bytes typed (skip returns). Then (764B,1) again with a line typed 3 s into it: the whole time, 765B units, A 0 - the typed bytes did not end it. Then (62B,1) at once with those bytes waiting: the whole time, 62B units, A 0; the three bytes were still there to read after it. COS-CONN-TO-E02''s main loop makes 267B in this state (sintranx, P 130676B)'
+        evidence: 'nd-lang tools/image/nd100-probes/MONZB.MAC, lane 2, 2026-12-07 (nd-lang docs/measurements/moncall-267b-nd100-2026-12-05.md section MONZB)'
     available: true
     list_reg: A
     params:
@@ -213,3 +215,8 @@ changes:
     old: 'with No Wait on for the own terminal the call stopped by name (M68)'
     new: 'No Wait on, no 1B miss before: the time, RestartReason 0; after a 1B of device 1 that found no byte: ends at the first byte waiting with RestartReason 1, or runs its time with 0; later 267B without a new miss, bytes waiting at the start: stop by name (M68)'
     why: 'nd-lang probe MONTO on lane 2 (runs 1 and 2, and again with nothing typed: 765B units, A 0); CHAT idle loop needs it'
+  - date: '2026-12-07'
+    field: emulation
+    old: 'a 267B after the early end at a typed byte stopped by name, whatever came between (M68)'
+    new: 'after the early end and a byte read, every 267B runs its whole time with RestartReason 0, bytes typed or waiting do not end it; a 267B right after the early end with no byte read still stops by name'
+    why: 'COS-CONN-TO-E02 stopped at 267B in its main loop after the log-in name was typed; nd-lang probe MONZB on lane 2'

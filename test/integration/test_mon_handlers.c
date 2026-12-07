@@ -2742,7 +2742,32 @@ static void test_nd100_50B(void) {
                         memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267; ctx.waits_made = 1; ctx.instruction_address = 0502;
                         r = mon_nd100_dispatch(&ctx, &c);
                         check(r == MON_ERROR && ctx.halt_requested,
-                              "ND-100 267B again with no new 1B miss: not measured, stops by name (M68)");
+                              "ND-100 267B again with no new 1B miss and no byte read: not measured, stops by name (M68)");
+                        /* A byte read after that early end, then 267B with bytes waiting: the whole time,
+                         * A 0, not ended by the bytes (nd-lang probe MONZB B and C on lane 2) */
+                        mon_queue_console_input("X");
+                        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                        c.t = 1u;
+                        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 01;
+                        (void)mon_nd100_dispatch(&ctx, &c);
+                        check(c.skip == 1 && c.a == 'X', "ND-100 1B after the early end: the byte");
+                        mon_queue_console_input("AB");
+                        m50_mem[0416] = 1u;
+                        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                        c.a = 0420u; c.d = 2u; c.t = 3u; c.x = 4u;
+                        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267; ctx.waits_made = 1; ctx.instruction_address = 0504;
+                        r = mon_nd100_dispatch(&ctx, &c);
+                        int slices = 0;
+                        while (r == MON_SUCCESS && ctx.wait_requested && !ctx.halt_requested) {
+                            slices++;
+                            mon_clock_hold(MON_CLOCK_SLICE_MS);
+                            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267; ctx.waits_made = 1;
+                            ctx.instruction_address = 0504; ctx.wait_retry = 1;
+                            r = mon_nd100_dispatch(&ctx, &c);
+                        }
+                        check(r == MON_SUCCESS && !ctx.halt_requested && slices > 0 && c.skip == 0 && c.a == 0u &&
+                                  c.d == 2u && c.t == 3u && c.x == 4u,
+                              "ND-100 267B after the early end and a byte read, bytes waiting: the time, A 0 (MONZB B, C)");
                     }
                 }
                 mon_set_input_no_wait(1u, false);

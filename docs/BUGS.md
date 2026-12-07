@@ -536,6 +536,14 @@ between; such a 267B with bytes already waiting at its start; 104B after the mis
 byte end it?). Also not known: whether a break character is needed when the terminal's break
 table is not the default, 135B WaitForRestart in the same state, and RestartReason -1.
 
+nd-lang probe MONZB on lane 2 (2026-12-07): after that early end and the typed bytes read with 1B, a 267B
+(764B,1) ran its whole time with A 0 though a line was typed during it, and a (62B,1) at once after it, with
+those bytes waiting, ran its time too. Built (`test_mon_handlers`, 1 check failed first):
+MonSession.tmout_arm 3 (the early end) and 4 (a byte read after it); in 4 the call waits its whole time.
+COS-CONN-TO-E02's main loop makes that call after the log-in name. Still open: a 267B right after the early
+end with no byte read, a byte read after the miss with no 267B between, and a 267B after an armed one that
+ran its time.
+
 ## M67 - 343B CONFG on the ND-100: only reads with subindex 0, by user SYSTEM (open, 2026-12-05)
 
 Built from the NPL source (RP-P2-CONFG.NPL, MNCFG) and nd-lang probe MONIE on lane 2 (nd-lang

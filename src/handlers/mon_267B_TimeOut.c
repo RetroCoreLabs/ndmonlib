@@ -58,11 +58,14 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
     if (mon_console_escape_to_handler(ctx)) return MON_SUCCESS;
 
     MonSession* s = mon_session();
-    const int armed = mon_is_input_no_wait(1u) && s->tmout_arm != 0u;
+    /* After the early end and a byte read (4): the whole time, A 0, a byte typed during it or waiting
+     * at its start does not end it (nd-lang probe MONZB B and C on lane 2,
+     * docs/measurements/moncall-267b-nd100-2026-12-05.md there, section MONZB). */
+    const int armed = mon_is_input_no_wait(1u) && s->tmout_arm != 0u && s->tmout_arm != 4u;
     if (armed && s->tmout_arm != 1u) {
         mon_request_halt(ctx, "267B TimeOut: No Wait is on for the own terminal and a byte read or an earlier "
-                              "267B has come after the 1B that found no byte; whether a typed byte still ends "
-                              "the call is not measured (BUGS.md M68)");
+                              "267B has come after the 1B that found no byte, not the measured early end and "
+                              "byte read; whether a typed byte still ends the call is not measured (BUGS.md M68)");
         return MON_ERROR;
     }
     if (armed && !ctx->wait_retry) {
@@ -89,7 +92,9 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
     }
     const int held = mon_clock_hold_call_until(ctx, ms, "267B TimeOut", armed ? typed_byte_waiting : NULL);
     if (held == 1) return MON_SUCCESS;   /* waits, made again */
-    if (armed) s->tmout_arm = 2u;   /* what a further 267B does is not measured */
+    /* ended at a typed byte: 3 (a byte read next gives 4); ran its time: 2, what a further 267B does
+     * is not measured */
+    if (armed) s->tmout_arm = (held == 2) ? 3u : 2u;
     /* 1 break restarted: ended at a typed byte (MONTO run 2, 5); 0 time elapsed: lane 2 MC27, MC29
      * (ND-500), MONTO 1 to 4 and 5 with No Wait and nothing typed (ND-100) */
     a->RestartReason = (held == 2) ? 1 : 0;

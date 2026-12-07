@@ -47,7 +47,7 @@
    {
     "octal": "200B",
     "name": "XMSGFunction",
-    "score": 93
+    "score": 94
    },
    {
     "octal": "1B",
@@ -463,7 +463,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:260"
+      "src/handlers/mon_1B_InByte.c:264"
      ],
      "note": null
     },
@@ -476,7 +476,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:260"
+      "src/handlers/mon_1B_InByte.c:264"
      ],
      "note": null
     },
@@ -489,7 +489,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:272"
+      "src/handlers/mon_1B_InByte.c:276"
      ],
      "note": null
     },
@@ -502,7 +502,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 02 and 03 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:272"
+      "src/handlers/mon_1B_InByte.c:276"
      ],
      "note": null
     },
@@ -515,7 +515,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:303"
+      "src/handlers/mon_1B_InByte.c:307"
      ],
      "note": null
     },
@@ -528,7 +528,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 04 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:303"
+      "src/handlers/mon_1B_InByte.c:307"
      ],
      "note": null
     },
@@ -541,7 +541,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:310"
+      "src/handlers/mon_1B_InByte.c:314"
      ],
      "note": "Only 777B was measured (ND-500); other numbers get 124B by inference from it"
     },
@@ -554,7 +554,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 01 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:310"
+      "src/handlers/mon_1B_InByte.c:314"
      ],
      "note": "Other numbers outside the device classes get 124B by inference from 777B, not measured"
     },
@@ -11484,7 +11484,13 @@
     ],
     "shell_mode_only": true
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M85",
+     "title": "200B XFSND to magic number -1: built for a received message, two answers open (2026-12-07)",
+     "state": "not stated"
+    }
+   ],
    "tests": [
     "test_200B",
     "test_200B_background_wake",
@@ -11991,7 +11997,7 @@
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 93
+   "complexity": 94
   },
   {
    "octal": "201B",
@@ -15624,6 +15630,10 @@
       {
        "what": "A the address of a list of two addresses (NoTimeUnits, UnitType), one word each; D T X loaded 2 3 4. (1,1), (62B,1), (0,2) and (1,2): back at P+1 with A 0 (time elapsed) and D T X as loaded, after 1, 62B, 1 and 62B basic time units by 11B before and after. With 307B TerminalNoWait on for the input of device 1 and nothing read: (764B,1) ran its whole time (765B units), A 0, although a line was typed 3 s into it. With 307B on and then one 1B of device 1 that found no byte: (764B,1) came back at the first byte typed, after 243B units, with A 1 (break restarted); that 1B came back at P+1 with A 0",
        "evidence": "nd-lang tools/image/nd100-probes/MONTO.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), two runs on two boots 2026-12-05 (nd-lang docs/measurements/moncall-267b-nd100-2026-12-05.md)"
+      },
+      {
+       "what": "307B on for the input of device 1, one 1B of device 1 that found no byte (P+1, A 3), then (764B,1): came back at the line typed 3 s into it, A 1, after 232B units. Then three 1B read the three bytes typed (skip returns). Then (764B,1) again with a line typed 3 s into it: the whole time, 765B units, A 0 - the typed bytes did not end it. Then (62B,1) at once with those bytes waiting: the whole time, 62B units, A 0; the three bytes were still there to read after it. COS-CONN-TO-E02's main loop makes 267B in this state (sintranx, P 130676B)",
+       "evidence": "nd-lang tools/image/nd100-probes/MONZB.MAC, lane 2, 2026-12-07 (nd-lang docs/measurements/moncall-267b-nd100-2026-12-05.md section MONZB)"
       }
      ],
      "note": null
@@ -15697,11 +15707,16 @@
      "date": "2026-12-05",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-07",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 11
+   "complexity": 12
   },
   {
    "octal": "270B",

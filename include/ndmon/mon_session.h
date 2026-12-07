@@ -266,7 +266,9 @@ typedef struct MonSession {
     /* 267B TimeOut and the No Wait input of the own terminal (BUGS.md M68; nd-lang probe MONTO on
      * lane 2): 0 no 1B of device 1 has found the buffer empty under No Wait in this program; 1 the
      * last such 1B did, and no 267B and no byte read since (a 267B then ends at the first byte
-     * typed, RestartReason 1); 2 something came after that miss whose effect is not measured. */
+     * typed, RestartReason 1); 2 something came after that miss whose effect is not measured; 3 a 267B
+     * after the miss ended at a typed byte; 4 then a byte was read: a 267B waits its whole time and a
+     * typed byte does not end it (nd-lang probe MONZB). */
     uint8_t       tmout_arm;
     /* The end of the time a 104B or 267B waits for, made again in slices (mon_clock_hold_call_until):
      * monotonic milliseconds. Valid while the same call is made again (MonContext.wait_retry). */
