@@ -49,7 +49,7 @@
 #define XS_NAM 0102u   /* XSNAM: give name to this port */
 #define XS_GNI 0105u   /* XSGNI: get name (param: MC/PORTNO); XMSG-VALUES-L.SYMB XSGNI=69 */
 #define XS_DRN 0111u   /* XSDRN 73: define remote system name (DEF-REMOTE); XMSG-PL-VALUES-L.INCL */
-#define XS_DSY 0112u   /* XSDSY 74: define system (route); not measured */
+#define XS_DSY 0112u   /* XSDSY 74: define system route (DEFINE-SYSTEM-ROUTE sends it) */
 #define XS_LKI 0114u   /* XSLKI 76: START-LINK sends it (lane 2, MONYQ run) */
 #define XS_GIN 0122u   /* XSGIN 82: get information about name */
 #define XS_DAT 0130u   /* XSDAT 88: DEFINE-FRIEND-SYSTEM sends it, sub-service 1 */
@@ -570,6 +570,148 @@ static int forward_remote(MonXmsg *k, const MonXroutRemote *r, const char *name,
     return mon_xmsg_route_forward(k, &s, why);
 }
 
+/* XSDSY (74): XMSG-COMMAND's DEFINE-SYSTEM-ROUTE, answers 100 (XROUT system), 902, 901, sent
+ * 01 4A 00 08 01 02 03 86 02 02 03 85 (1 = system 902, 2 = via 901) to the local XROUT; it answered
+ * 01 00 00 00 and nothing went on the line (nd-lang xmsg-remote-hdlc-2-2026-12-06.md section 1).
+ * 901 was a system XSDRN had named, with its link up; 902 was not named. Only that case is built:
+ * a system XSDRN named, a via system with no name or no link, a second route for a system, and
+ * what the route then does for a message to that system are not measured. */
+static int serve_dsy(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
+{
+    static char text[200];
+    uint16_t system = 0, via = 0;
+    if (letter_count(b, n) != 2 || !letter_int(b, n, 1, &system) || !letter_int(b, n, 2, &via)) {
+        *why = "XROUT: XSDSY not of the form 1 system, 2 via system (DEFINE-SYSTEM-ROUTE's): not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    MonXroutNet *net = mon_xmsg_xrout_net(k);
+    const MonXroutRemote *via_r = NULL;
+    for (uint32_t i = 0; i < MON_XROUT_REMOTES; i++) {
+        if (!net->remotes[i].used) continue;
+        if (net->remotes[i].number == system) {
+            snprintf(text, sizeof text, "XROUT: XSDSY for system %u, which XSDRN named: not measured", (unsigned)system);
+            *why = text;
+            return MON_XMSG_NOT_BUILT;
+        }
+        if (net->remotes[i].number == via) via_r = &net->remotes[i];
+    }
+    const MonXmsgNetOps *ops = mon_xmsg_net(k);
+    if (system == mon_xmsg_system_number_of(k) || !via_r || !ops || !ops->reachable
+        || ops->reachable(ops->ctx, via) != 1) {
+        snprintf(text, sizeof text,
+                 "XROUT: XSDSY system %u via %u: only a system that is not this one, via a system XSDRN named with "
+                 "its link up, is measured",
+                 (unsigned)system, (unsigned)via);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    MonXroutRoute *room = NULL;
+    for (uint32_t i = 0; i < MON_XROUT_ROUTES; i++) {
+        if (net->routes[i].used && net->routes[i].system == system) {
+            snprintf(text, sizeof text, "XROUT: a second XSDSY for system %u: not measured", (unsigned)system);
+            *why = text;
+            return MON_XMSG_NOT_BUILT;
+        }
+        if (!net->routes[i].used && !room) room = &net->routes[i];
+    }
+    if (!room) {
+        *why = "XROUT: XSDSY with the route table full: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    room->used = 1u;
+    room->system = system;
+    room->via = via;
+    return answer(k, b, (uint8_t)XR_SOK, 1);
+}
+
+/* A letter from another system (port word 0 there pointed at us). Measured on lane 2 (nd-lang
+ * xmsg-remote-hdlc-2-2026-12-06.md section 2, probe MONYR holding *PRBQ):
+ *  - XSLET -1 *PRBQ "HI" (frame 82/00) and XSLET -1 *PRBQ -2 D100 "HI" (86/E4, D100 the local
+ *    system's number in name form): the local XROUT read it and sent it on to the holder with
+ *    XFSND 105014B; the holder's XFRCV gave T 2 (XMROU), A the hashed magic of the SENDER on the
+ *    other system, X the length, and the bytes as sent, -2 D100 still in them.
+ *  - an XSLET whose parameter block ran past the letter's end (01 41 00 08 0F F0 ...) came back to
+ *    the sender: frame flags 86h, role 60h, BOTH address fields the sender's, XMCSM the body
+ *    length, the body as sent with byte 1 = 06. ND's XMSG-PL-VALUES-L.INCL names status 6 XRMMP
+ *    (missing mandatory parameter); that lane 2 meant that is not measured.
+ * Everything else stops by name. */
+static int serve_remote_letter(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
+{
+    static char text[240];
+    /* the sender's magic on the other system, as mon_xmsg_net_letter put it in */
+    const uint32_t sender = mon_xmsg_route_sender(k);
+    const uint16_t ssys = (uint16_t)(sender >> 16);
+    const uint16_t sport = (uint16_t)(sender & 0xFFFFu);
+    if (b[1] != XS_LET) {
+        snprintf(text, sizeof text, "XROUT: service %03oB in a letter from %u:%04X: not measured", (unsigned)b[1],
+                 (unsigned)ssys, (unsigned)sport);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    /* The parameters end where the length field (bytes 2-3) says; what follows is the letter's
+     * data ("HI" in MONYR's letters). serve_one has checked the field is within the letter. */
+    n = 4u + (((uint32_t)b[2] << 8) | b[3]);
+    if (letter_count(b, n) < 0) {
+        const MonXmsgNetOps *ops = mon_xmsg_net(k);
+        if (!ops || !ops->reachable || ops->reachable(ops->ctx, ssys) != 1) {
+            snprintf(text, sizeof text, "XROUT: a broken XSLET from system %u, which no link reaches now: not measured",
+                     (unsigned)ssys);
+            *why = text;
+            return MON_XMSG_NOT_BUILT;
+        }
+        const uint8_t head[2] = {b[0], (uint8_t)XR_MMP};
+        uint32_t written = 0;
+        const int w = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, 0u, head, 2u, 0, &written);
+        if (w != 1) return w;
+        MonXmsgNetSend s;
+        memset(&s, 0, sizeof s);
+        s.dst_system = ssys;
+        s.dst_port = sport;
+        s.src_system = ssys;   /* both address fields the sender's, as lane 2 sent it */
+        s.src_port = sport;
+        s.frame_flags = 0x86u;
+        s.role = 0x60u;
+        s.forwarded = 1;       /* a refusal of it is not measured: stops by name */
+        return mon_xmsg_route_forward(k, &s, why);
+    }
+    char name[NAME_MAX_TEXT + 1u];
+    uint32_t len = 0;
+    if (!letter_name(b, n, name, sizeof name, &len) || len == 0u || len > MON_XROUT_NAME_MAX || len > NAME_MAX_TEXT) {
+        snprintf(text, sizeof text, "XROUT: an XSLET from %u:%04X with no name or a long one: not measured",
+                 (unsigned)ssys, (unsigned)sport);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (letter_has(b, n, -2)) {
+        char sys_name[NAME_MAX_TEXT + 1u];
+        char own[16];
+        uint32_t sys_len = 0;
+        snprintf(own, sizeof own, "D%u", (unsigned)mon_xmsg_system_number_of(k));
+        if (!letter_string(b, n, -2, sys_name, sizeof sys_name, &sys_len) || sys_len != strlen(own)
+            || memcmp(sys_name, own, sys_len) != 0) {
+            snprintf(text, sizeof text, "XROUT: an XSLET to %s from system %u whose -2 is not %s: not measured", name,
+                     (unsigned)ssys, own);
+            *why = text;
+            return MON_XMSG_NOT_BUILT;
+        }
+    }
+    MonXroutName *held = find_name(k, name, len);
+    if (!held || held->connection) {
+        snprintf(text, sizeof text, "XROUT: an XSLET from system %u to %s, %s: not measured", (unsigned)ssys, name,
+                 held ? "a connection port" : "which no port here holds");
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    const int st = mon_xmsg_route_deliver(k, held->port_index, held->random);
+    if (st == 0) {
+        snprintf(text, sizeof text, "XROUT: an XSLET from system %u to %s, whose holder's port is gone: not measured",
+                 (unsigned)ssys, name);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    return st;
+}
+
 /* One letter, XROUT's current message. 1 answered, or MON_XMSG_NOT_BUILT and *why. */
 static int serve_one(MonXmsg *k, const char **why)
 {
@@ -589,16 +731,13 @@ static int serve_one(MonXmsg *k, const char **why)
                "delivered to it; lane 2 then answered out of order (BUGS.md M70)";
         return MON_XMSG_NOT_BUILT;
     }
+    if (mon_xmsg_route_remote(k) == 1) return serve_remote_letter(k, b, n, why);
     if (b[1] == XS_NSP) return serve_nsp(k, b, n, why);
     if (b[1] == XS_DRN) return serve_drn(k, b, n, why);
     if (b[1] == XS_LKI) return serve_lki(k, b, n, why);
     if (b[1] == XS_GIN) return serve_gin(k, b, n, why);
     if (b[1] == XS_DAT) return serve_dat(k, b, n, why);
-    if (b[1] == XS_DSY) {
-        *why = "XROUT: XSDSY (74, define how a system is reached) is not measured: DEF-REMOTE, "
-               "START-LINK and DEFINE-FRIEND-SYSTEM do not send it (BUGS.md M79)";
-        return MON_XMSG_NOT_BUILT;
-    }
+    if (b[1] == XS_DSY) return serve_dsy(k, b, n, why);
     if (b[1] == XS_GNI) return serve_gni(k, b, n, why);
     if (b[1] != XS_LET && b[1] != XS_NAM && b[1] != XS_CRS) {
         snprintf(text, sizeof text, "XROUT: service %03oB is not built", (unsigned)b[1]);

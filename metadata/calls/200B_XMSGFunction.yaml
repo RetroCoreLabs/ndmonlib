@@ -117,7 +117,7 @@ emulation:
     system number is the host's (ndmonlib MonSystem.xmsg_system_number, set with
     mon_xmsg_system_set_number; sintranx from a named setting, default 900); with none given XFP2M
     stops by name. XFSND with no option to the magic number of a local port is answered as lane 2
-    answers it (T 1, A 1, D X as loaded); to another system it stops by name. XFRCV gives in A the
+    answers it (T 1, A 1, D X as loaded); to another system see BUGS M79. XFRCV gives in A the
     sender's hashed magic number, the system number shifted left 11 XOR the low word (XMSG kernel
     L03 MFRCV, carved).
     Functions not measured, and other option forms, stop by name. The ND-500
@@ -177,6 +177,20 @@ emulation:
       evidence: 'nd-lang docs/measurements/xmsg-chat-chain-lane2-2026-12-06.md: lane 2 with ndchat CHATRT:MODE, CHAT-MON START-TRUNK 102 and 103, nd100x ND100X_GUEST_MON_TRACE (XFWRI and XFREA bytes of every level-1 program, XROUT included); XRUKS from XMSG-PL-VALUES-L.INCL line 279. In sintranx the same letter was delivered to the holder and the next XSNSP stopped at XROUT service 000B'
     - claim: 'XFRCV (also with XFWAK, T 040015B) while the task already has a current message: answered as without one, the next queued message is received and becomes current; the old one is not queued again and is still the task''s (XFSCM to it is taken, XFREA reads it). With a message of the task''s own XFGET current the received one becomes current the same way; whether that own message is still the task''s afterwards was not checked'
       evidence: 'nd-lang probes MONYE (rows I, J, K, O, U, V, W) and MONYF (rows K, L, P) on lane 2, 2026-12-06, docs/measurements/xmsg-receive-with-current-2026-12-06.md. Reached by the 2026-09-02 chat server CHATSV (RT program in sintranx) after CHAT-MON START-TRUNK'
+    - claim: 'XFSND to a port of another system with XFTCM (000414B), XFWTF (100014B) or XFWAK (040014B): T 1, A 1, D X as loaded, one data frame 82h, role 00h, XMCSM the body length; XFBNC (010014B): the same with role 08h; XFFWD alone (004014B): T 177773B (XENIM), A D X as loaded, nothing on the line'
+      evidence: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'
+    - claim: 'XFSND 022014B (XFROU + XFRRO), A 1605B (901), D 0: T 1, A 1, D X as loaded; the letter went straight to 901''s XROUT (port word 0) as 82h/00h, XMCSM the body length, source the program''s port; the local XROUT took no part. With XFSEC as well (023014B) the probe''s XSLET went out 82h/80h, XMCSM the body length, but XMSG-COMMAND''s XSDSY went out 82h/C4h with XMCSM and the header length word 0100h: what decides it is not measured, so 023014B to another system stops by name'
+      evidence: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'
+    - claim: 'XSDSY (74) from DEFINE-SYSTEM-ROUTE to the local XROUT (XFSND 023014B, A 144B = this system): letter 01 4A 00 08 01 02 03 86 02 02 03 85 (system 902 via 901), answered 01 00 00 00 (XRSOK), nothing on the line. The guest MON trace has no return line for that XFSND, so its T A D X are not known and the door stops by name; XROUT''s part is built (mon_xrout.c serve_dsy)'
+      evidence: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'
+    - claim: 'The first time SINTRAN has a datagram for 901 it sends a reachability request of its own (subtype 19h, Flags1 FFFF), and the data follows the reply at Flags1 0000; an idle link sends nothing (634 s in boot 2)'
+      evidence: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'
+    - claim: 'A message from 901 to a port: the role byte decides the type XFRCV gives: E4h and 60h T 2 (XMROU), 10h and 94h T 3 (XMTHI), 00h T 1; X is the body length also with XMCSM 0400h or 0100h; XFMST gives the sender as in the sub-header'
+      evidence: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'
+    - claim: 'A letter from 901 for a name a lane-2 port holds (XSLET -1 *PRBQ, with or without -2 D100): the local XROUT sends it on to the holder (its XFSND 105014B); the holder''s XFRCV gives T 2, A the hashed magic of the sender on 901, X the length, the bytes as sent'
+      evidence: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'
+    - claim: 'A non-secure XFSND to a closed port on 901, refused there with XEIMA: the call answered T 1 and the sender never saw anything of it'
+      evidence: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'
   unverified:
     - 'XSCRS: the free count as LIST-NAMES shows it, XSCRS without parameter 2 or 3 or with parameter 3 other than 1, a SECURE letter to a connection port with no seat left, XSNSP with a count of 0 or less (the COSMOS Programmer Guide says it may decrement): not measured (stopped by name). XSNSP with a count above 1 adds that many by the Communication Guide ND-60.134.2 4.4.2.3; only 1 was measured.'
     - 'XFSND with XFSEC to a magic number never given, or to one whose port is open again under another random part; XFSEC with other option bits; a secure message whose receiver ends while it is current (guide 4.3.2.8): not measured, stopped by name or not built.'
@@ -276,6 +290,12 @@ variants:
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
     measured: 'nd-lang probes MONXE, MONXS on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
     note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
+  - id: nd100_xfsnd_xfrro
+    cpu: nd100
+    what: 'XFSND with XFROU + XFRRO and A a system (T 22014B, 23014B): a letter to the XROUT of another system'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probe MONYR and XMSG-COMMAND on lane 2, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (named in the handler comments)'
+    note: '23014B to another system and A = this system stop by name (BUGS.md M79)'
   - id: nd100_xfrcv
     cpu: nd100
     what: 'XFRCV (T 15B, with XFWAK or XFWTF): a queued message, or T 0 for an empty port'
@@ -476,3 +496,8 @@ changes:
     old: 'XFSND to a magic number of another system stopped by name; XROUT services XSDRN, XSLKI, XSGIN, XSDAT stopped by name'
     new: 'XFSND 14B, 1014B, 20014B, 21014B to another system go out through the network module (sub-header 82h, role 00h/84h/10h/94h, XMCSM the body length), T 1, A 1; an XSLET with -2 naming a defined remote system is forwarded by XROUT (86h/E4h to port word 0); a message from another system is received T 1, A the hashed sender magic, X the length; a secure message refused XEIMA comes back as XMTRE, X 177755B; XROUT answers the XSDRN, XSLKI, XSGIN and XSDAT letters of DEF-REMOTE, START-LINK and DEFINE-FRIEND-SYSTEM byte for byte; XSDSY and every other case stop by name'
     why: 'nd-lang probe MONYQ on lane 2 to a libxmsg node as system 901, docs/measurements/xmsg-remote-hdlc-2026-12-06.md; ndmonlib BUGS M79'
+  - date: '2026-12-07'
+    field: emulation, verified, variants, changes
+    old: 'XSDSY stopped by name; this side sent no reachability request; XFSND options other than none, XFSEC, XFHIP stopped to another system; a letter from another system and any role byte but 00h/84h received stopped by name; a non-secure refusal stopped by name'
+    new: 'XSDSY to the local XROUT answered and kept; the first datagram for a system sends a reachability request first; XFTCM, XFWTF, XFWAK (role 00h), XFBNC (08h), XFFWD alone (XENIM) and 022014B to another system built; received role bytes give T 1, 2 or 3 as measured; an XSLET from another system to a held name reaches the holder; a non-secure message refused XEIMA is dropped; 023014B to another system and to this system by number stop by name'
+    why: 'nd-lang probes MONYR, MONYS and XMSG-COMMAND DEFINE-SYSTEM-ROUTE on lane 2 to a libxmsg node as system 901, 2026-12-06, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (nd-lang 56ced044), with the guest MON trace of that run; ndmonlib BUGS M79'

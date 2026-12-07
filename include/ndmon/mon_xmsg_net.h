@@ -15,10 +15,13 @@
  * What is built is what nd-lang probe MONYQ measured on lane 2
  * (docs/measurements/xmsg-remote-hdlc-2026-12-06.md there):
  *  - the link start: SABM from the side that ran START-LINK, UA and RR back (libxmsg LAPB);
- *  - SINTRAN sent no reachability request itself and answered the other side's with a reply; only
- *    after that did messages go out. So this module answers a request (libxmsg does) and sends
- *    nothing before one came. mon_xmsg_net_send_reach is the HOST's action, as the capture node's
- *    was in that run - not something SINTRAN was seen to do;
+ *  - the reachability exchange (second slice, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md
+ *    section 5): an idle link sends nothing; the first time a message waits for a system, SINTRAN
+ *    sent a reachability request of its own (Flags1 FFFF), and the data followed the reply at
+ *    Flags1 0000. This module does the same: the message is held until the reply (or the other
+ *    side's own request, which libxmsg answers). No reply in 5 s stops by name (not measured).
+ *    mon_xmsg_net_send_reach stays for a host that wants to send one itself;
+ *  - letters from the other system to XROUT (port word 0) go to ndmonlib's XROUT;
  *  - data frames out (mon_xmsg.h MonXmsgNetSend), data frames in (to the kernel), a secure message
  *    refused XEIMA (back to the sender as XMTRE).
  * Everything else stops by name: mon_xmsg_net_input and mon_xmsg_net_tick give MON_XMSG_NOT_BUILT

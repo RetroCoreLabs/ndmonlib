@@ -39,10 +39,14 @@ enum {
 
 /* Option bits in T (bit numbers in the constants file; masks here). One bit has several names;
  * the function decides which one it is. */
+#define MON_XF_OPT_TCM  (1u << 8)   /* XFTCM on XFSND (000414B in nd-lang probe MONYR) */
 #define MON_XF_OPT_SEC  (1u << 9)   /* XFSEC: secure, returned to the sender if not delivered */
 #define MON_XF_OPT_ROU  (1u << 10)  /* XFROU on XFSND: addressed to XROUT */
+#define MON_XF_OPT_FWD  (1u << 11)  /* XFFWD on XFSND: forward (XROUT's own sends; 004014B) */
 #define MON_XF_OPT_RES  (1u << 12)  /* XFRES on XFWRI: length to 0 before writing */
+#define MON_XF_OPT_BNC  (1u << 12)  /* XFBNC on XFSND (010014B in MONYR): the same bit as XFRES */
 #define MON_XF_OPT_HIP  (1u << 13)  /* XFHIP on XFSND: high priority, head of the queue */
+#define MON_XF_OPT_RRO  (1u << 13)  /* XFRRO on XFSND with XFROU: A names the XROUT system (022014B) */
 #define MON_XF_OPT_WAK  (1u << 14)  /* XFWAK on XFRCV: wake-up bit on the port when nothing is queued */
 #define MON_XF_OPT_WTF  (1u << 15)  /* XFWTF: wait if the operation is not finished */
 
@@ -51,7 +55,8 @@ enum { MON_XM_TNO = 1, MON_XM_ROU = 2, MON_XM_THI = 3, MON_XM_TRE = 4, MON_XM_KI
 
 /* User errors (XE*), version M constants; returned negative. */
 enum {
-    MON_XE_IBP = -6,   /* illegal message buffer pointer */
+    MON_XE_NIM = -5,   /* facility not yet implemented (XENIM; XFSND 004014B to another system, MONYR) */
+    MON_XE_IBP = -6,  /* illegal message buffer pointer */
     MON_XE_BNY = -7,   /* message buffer not yours */
     MON_XE_NOP = -9,   /* no more ports available */
     MON_XE_NDM = -11,  /* no default message (no current message) */
@@ -359,7 +364,9 @@ typedef struct MonXmsgNetOps {
     int (*send)(void *ctx, const MonXmsgNetSend *s, const char **why);
     /* XROUT's XSLKI (START-LINK) on logical unit lu. 1, or MON_XMSG_NOT_BUILT and *why. */
     int (*link_start)(void *ctx, uint16_t lu, const char **why);
-    /* 1 when a link to system is up and its reachability request has come, 0 when not. */
+    /* 1 when a link to system is up and settled, 0 when not. Whether the reachability exchange
+     * has been made is the network's business: a message sent before it waits there for it
+     * (nd-lang docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md section 5). */
     int (*reachable)(void *ctx, uint16_t system);
 } MonXmsgNetOps;
 
@@ -379,6 +386,27 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in);
  * its sender (MONYQ section 4: XFRCV T 4 X 177755B, XFMST the destination, the bytes as sent).
  * 1, or MON_XMSG_NOT_BUILT for anything else (not measured). */
 int mon_xmsg_net_returned(MonXmsg *k, const MonXmsgNetSend *sent, int status);
+/* A datagram from another system for XROUT (port word 0): a letter. It is queued for the local
+ * XROUT with the sender's magic = in->src_system and in->src_port; the caller then runs
+ * mon_xrout_serve. 1, or MON_XMSG_NOT_BUILT (mon_xmsg_why). */
+int mon_xmsg_net_letter(MonXmsg *k, const MonXmsgNetSend *in);
+/* 1 when XROUT's current letter came from another system (mon_xmsg_net_letter), 0 when from a
+ * local port, or an XE error. */
+int mon_xmsg_route_remote(MonXmsg *k);
+/* The sender's magic number of XROUT's current letter, 0 when XROUT holds none. */
+uint32_t mon_xmsg_route_sender(MonXmsg *k);
+/* The XMSG message type a message from another system is received as, by its role byte, as
+ * measured on lane 2 (nd-lang xmsg-remote-hdlc-2026-12-06.md section 5 and
+ * xmsg-remote-hdlc-2-2026-12-06.md sections 1 and 3): 00h, 84h -> XMTNO (1); 10h, 94h -> XMTHI
+ * (3); E4h, 60h -> XMROU (2). 0 for any other role byte (not measured). */
+int mon_xmsg_net_type_of_role(uint8_t role);
+/* XFSND with XFROU + XFRRO (T 022014B) and A = another system: the current letter goes straight to
+ * that system's XROUT (port word 0) from the task's port, not through the local XROUT (MONYR,
+ * xmsg-remote-hdlc-2 section 6): frame flags 82h, role 00h, XMCSM the body length. options: 0,
+ * or MON_XF_OPT_SEC, which stops by name (role 80h from the probe, C4h with XMCSM 0100h from
+ * XMSG-COMMAND: what decides it is not measured). 1, an XE error or MON_XMSG_NOT_BUILT. */
+int mon_xmsg_send_remote_xrout(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t system,
+                               uint16_t from_port);
 
 /* XROUT's remote systems (XSDRN, DEF-REMOTE) and links (XSLKI). Kept in the kernel record for
  * room only, like the name table; they belong to XROUT (mon_xrout.c). */
@@ -390,8 +418,16 @@ typedef struct MonXroutRemote {
     uint16_t number;
     uint8_t  name[MON_XROUT_NAME_MAX];
 } MonXroutRemote;
+/* XSDSY (74, DEFINE-SYSTEM-ROUTE): system is reached via the system via. */
+#define MON_XROUT_ROUTES 16u
+typedef struct MonXroutRoute {
+    uint8_t  used;
+    uint16_t system;
+    uint16_t via;
+} MonXroutRoute;
 typedef struct MonXroutNet {
     MonXroutRemote remotes[MON_XROUT_REMOTES];
+    MonXroutRoute routes[MON_XROUT_ROUTES];
     uint16_t links;         /* XSLKI letters answered */
 } MonXroutNet;
 MonXroutNet *mon_xmsg_xrout_net(MonXmsg *k);

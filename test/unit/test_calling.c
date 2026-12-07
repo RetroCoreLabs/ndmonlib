@@ -1691,6 +1691,101 @@ static void count_errors(MonLogLevel level, const char *message)
     if (level == MON_LOG_ERROR) error_lines++;
 }
 
+/* A network table that takes every message (mon_xmsg.h MonXmsgNetOps) and keeps the last one. */
+static MonXmsgNetSend door_sent;
+static int door_sends;
+static int door_send(void *ctx, const MonXmsgNetSend *s, const char **why)
+{
+    (void)ctx;
+    (void)why;
+    door_sent = *s;
+    door_sends++;
+    return 1;
+}
+static int door_reachable(void *ctx, uint16_t system)
+{
+    (void)ctx;
+    return system == 901u;
+}
+
+/* XFSND to another system through the door, as nd-lang probes MONYR and MONYS and XMSG-COMMAND
+ * gave it on lane 2 (docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md section 6 and the guest
+ * MON trace of that run): T, A, D, X and the role byte per option. */
+static void test_200B_remote_door(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFSND to another system (MONYR, MONYS) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    MonXmsgNetOps ops;
+    memset(&ops, 0, sizeof ops);
+    ops.send = door_send;
+    ops.reachable = door_reachable;
+    mon_xmsg_set_net(mon_xmsg_system(), &ops);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_init(&c);
+    c.t = 012;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XFOPN");
+    const uint16_t p1 = (uint16_t)c.a;
+    nd100_mem[0400] = 0051103u; nd100_mem[0401] = 0053105u; nd100_mem[0402] = 0032060u;   /* "RCVE40" */
+    static const uint16_t ts[4] = {000414u, 010014u, 0100014u, 040014u};
+    static const uint8_t roles[4] = {0x00u, 0x08u, 0x00u, 0x00u};
+    for (unsigned i = 0; i < 4u; i++) {
+        nd100_init(&c);
+        c.t = 2; c.a = 6;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XFGET 6");
+        nd100_init(&c);
+        c.t = 7; c.a = 0400; c.d = 6; c.x = 0;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XFWRI 6 bytes");
+        const int before = door_sends;
+        nd100_init(&c);
+        c.t = ts[i]; c.a = 01605; c.d = 0273; c.x = p1;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 1 && c.d == 0273
+                  && c.x == p1,
+              "XFSND 000414B, 010014B, 100014B, 040014B to 901:00BB: T 1, A 1, D X as loaded");
+        check(door_sends == before + 1 && door_sent.frame_flags == 0x82u && door_sent.role == roles[i]
+                  && door_sent.dst_system == 901u && door_sent.dst_port == 0x00BBu && door_sent.xmcsm == 6u,
+              "  the frame: 82, role 00h (08h for XFBNC), XMCSM the length");
+    }
+    nd100_init(&c);
+    c.t = 2; c.a = 6;
+    (void)run_nd100(&ctx, &c, 0200);
+    nd100_init(&c);
+    c.t = 7; c.a = 0400; c.d = 6; c.x = 0;
+    (void)run_nd100(&ctx, &c, 0200);
+    int before = door_sends;
+    nd100_init(&c);
+    c.t = 004014u; c.a = 01605; c.d = 0273; c.x = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0177773u && c.a == 01605
+              && c.d == 0273 && c.x == p1 && door_sends == before,
+          "XFSND 004014B (XFFWD alone) to 901: T 177773B (XENIM), A D X as loaded, nothing sent");
+    before = door_sends;
+    nd100_init(&c);
+    c.t = 022014u; c.a = 01605; c.d = 0; c.x = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 1 && c.d == 0
+              && c.x == p1 && door_sends == before + 1 && door_sent.dst_port == 0u && door_sent.role == 0x00u
+              && door_sent.frame_flags == 0x82u,
+          "XFSND 022014B (XFROU XFRRO) A 1605B: T 1, A 1, D X as loaded; straight to 901's XROUT, 82/00");
+    nd100_init(&c);
+    c.t = 2; c.a = 6;
+    (void)run_nd100(&ctx, &c, 0200);
+    nd100_init(&c);
+    c.t = 023014u; c.a = 01605; c.d = 0; c.x = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested,
+          "XFSND 023014B A 1605B: role 80h or C4h, not decided: stops by name");
+    nd100_init(&c);
+    c.t = 023014u; c.a = 0144; c.d = 0; c.x = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested,
+          "XFSND 023014B A 144B (this system): the registers are not measured: stops by name");
+    nd100_init(&c);
+    c.t = 010014u; c.a = 0144; c.d = 01; c.x = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested,
+          "XFSND 010014B to a port of this system: not measured, stops by name");
+    mon_xmsg_set_net(mon_xmsg_system(), NULL);
+}
+
 /* XFPRV, XFPST, XFRRH, XFWHD, XFSND 121014B and 003014B, XFALM: the XMSG functions TADADM and
  * CONNECT-TO use, as nd-lang probe MONYG measured them on lane 2 (user SYSTEM, background;
  * docs/measurements/xmsg-tadadm-functions-2026-12-06.md there). Lane 2 gave port 7; here the
@@ -2908,6 +3003,7 @@ int main(void)
     test_343B();
     test_200B();
     test_200B_tadadm();
+    test_200B_remote_door();
     test_200B_tadadm_rt();
     test_200B_background_wake();
     test_rt_run_end_xmsg();

@@ -7,13 +7,20 @@
  *    acknowledged); the kernel says whether the port is open. A frame for a port that is not open
  *    stops by name: what a real SINTRAN III sends back for one was not seen in the MONYQ run (the
  *    XEIMA frame there came from libxmsg).
- *  - answer_routing and answer_names off: XSGSY and XSGNI questions to port 0 come to on_letter,
- *    which stops by name - ndmonlib's XROUT has no remote side yet.
+ *  - answer_routing and answer_names off: every datagram for port 0 (letters, XSGSY and XSGNI
+ *    questions) comes to on_letter and goes to ndmonlib's XROUT (mon_xmsg_net_letter), which serves
+ *    the measured letters and stops by name on the rest.
+ *  - the reachability exchange: the first time a message waits for a system, this side sends a
+ *    reachability request itself and holds the message until the reply (or the other side's own
+ *    request) came; then it goes at Flags1 0000. Measured on lane 2 in two boots
+ *    (nd-lang docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md section 5). An idle link sends
+ *    nothing (634 s idle in boot 2).
  * One session per link (attached once the link is ready) only hears the acknowledgements and the
  * error frames of that peer; a data frame that happens to match its minted port word is given to
  * the kernel like any other.
  *
- * Measured on lane 2, nd-lang docs/measurements/xmsg-remote-hdlc-2026-12-06.md (probe MONYQ).
+ * Measured on lane 2, nd-lang docs/measurements/xmsg-remote-hdlc-2026-12-06.md (probe MONYQ) and
+ * xmsg-remote-hdlc-2-2026-12-06.md (probes MONYR, MONYS, XMSG-COMMAND's DEFINE-SYSTEM-ROUTE).
  */
 #include "mon_xmsg_net.h"
 #include "libxmsg/xmsg.h"
@@ -23,6 +30,11 @@
 
 /* Messages sent and not yet acknowledged, per link: a refusal names one by its Flags1. */
 #define PENDING_MAX 16u
+/* Messages waiting for the reachability exchange, per link. */
+#define WAITING_MAX 16u
+/* libxmsg asks again when no reachability reply came in this time (xmsg_node_resync); what
+ * SINTRAN does when no reply comes was not measured, so this side stops by name then. */
+#define REACH_WAIT_MS 5000u
 
 typedef struct NetPending {
     int      used;
@@ -45,8 +57,12 @@ struct NetLink {
     MonXmsgLinkIo io;
     XmsgNode node;
     NetSession session;
-    int      reached;               /* the peer's reachability request came */
+    int      reached;               /* the reachability exchange was made (either side asked) */
+    int      asking;                /* our reachability request is out, no reply yet */
+    uint32_t asked_ms;
     NetPending pending[PENDING_MAX];
+    NetPending waiting[WAITING_MAX]; /* in the order sent; used ones first */
+    uint32_t waiting_count;
 };
 
 struct MonXmsgNet {
@@ -91,6 +107,7 @@ static void on_link_state(void *ctx, LapbState state, bool up, bool ready, const
     (void)reason;
     if (!up) {
         l->reached = 0;
+        l->asking = 0;
         if (l->session.s.attached) (void)xmsg_node_detach(&l->node, &l->session.s);
         return;
     }
@@ -105,50 +122,68 @@ static void on_peer_reach(void *ctx, uint16_t peer_node)
     NetLink *l = ctx;
     (void)peer_node;
     l->reached = 1;   /* the node has queued the reply (MONYQ section 2) */
+    l->asking = 0;
 }
 
+/* XMCSM values seen with X = the body length (xmsg-remote-hdlc-2 section 3: 0400h with a 6-byte
+ * body gave X 6; section 1: XROUT's answer from 901 carried 0100h with a 4-byte body, X 4). */
+static int xmcsm_measured(uint16_t xmcsm, uint32_t length)
+{
+    return xmcsm == length || xmcsm == 0x0100u || xmcsm == 0x0400u;
+}
+
+static int sub_in(NetLink *l, const XmsgDatagram *dg, MonXmsgNetSend *in)
+{
+    char text[200];
+    if (!dg->has_subhdr) {
+        stop_by_name(l->net, "XMSG: a data frame without a sub-header came in: not measured");
+        return 0;
+    }
+    memset(in, 0, sizeof *in);
+    in->dst_system = dg->sub.dst_system;
+    in->dst_port = dg->sub.dst_port;
+    in->src_system = dg->sub.src_system;
+    in->src_port = dg->sub.src_port;
+    in->frame_flags = dg->sub.frame_flags;
+    in->role = dg->sub.role;
+    in->xmcsm = dg->sub.xmcsm;
+    in->body = dg->body;
+    in->length = (uint32_t)dg->body_len;
+    if (!xmcsm_measured(in->xmcsm, in->length)) {
+        (void)snprintf(text, sizeof text,
+                       "XMSG: a message from %u:%04X with XMCSM %04X and %u body bytes: only XMCSM = the length, 0100h "
+                       "and 0400h are measured",
+                       (unsigned)in->src_system, (unsigned)in->src_port, (unsigned)in->xmcsm, (unsigned)in->length);
+        stop_by_name(l->net, text);
+        return 0;
+    }
+    return 1;
+}
+
+/* A datagram for port word 0: a letter for the local XROUT (xmsg-remote-hdlc-2 section 2). A
+ * repeat was acknowledged by the node and is not given twice. */
 static void on_letter(void *ctx, const XmsgDatagram *dg, uint32_t now_ms)
 {
     NetLink *l = ctx;
-    char text[200];
+    MonXmsgNetSend in;
+    const char *why = "";
     (void)now_ms;
-    if (dg->repeat) return;
-    (void)snprintf(text, sizeof text,
-                   "XMSG: a datagram for XROUT (port word 0) from system %u came in on unit %06oB: receiving "
-                   "letters and routing questions from another system is not measured (BUGS.md M79)",
-                   dg->has_subhdr ? (unsigned)dg->sub.src_system : 0u, (unsigned)l->lu);
-    stop_by_name(l->net, text);
+    if (dg->repeat || l->net->stopped) return;
+    if (!sub_in(l, dg, &in)) return;
+    if (mon_xmsg_net_letter(l->net->k, &in) != 1) {
+        stop_by_name(l->net, mon_xmsg_why(l->net->k));
+        return;
+    }
+    if (mon_xrout_serve(l->net->k, &why) != 1) stop_by_name(l->net, why);
 }
 
 /* A data frame for one of our ports: to the kernel. A repeat (the same Flags1 again: the other
  * side did not see our acknowledgement) was acknowledged by the node and is not given twice. */
 static void to_kernel(NetLink *l, const XmsgDatagram *dg)
 {
-    char text[200];
-    if (dg->repeat) return;
-    if (!dg->has_subhdr) {
-        stop_by_name(l->net, "XMSG: a data frame without a sub-header came in: not measured");
-        return;
-    }
     MonXmsgNetSend in;
-    memset(&in, 0, sizeof in);
-    in.dst_system = dg->sub.dst_system;
-    in.dst_port = dg->sub.dst_port;
-    in.src_system = dg->sub.src_system;
-    in.src_port = dg->sub.src_port;
-    in.frame_flags = dg->sub.frame_flags;
-    in.role = dg->sub.role;
-    in.xmcsm = dg->sub.xmcsm;
-    in.body = dg->body;
-    in.length = (uint32_t)dg->body_len;
-    if (in.xmcsm != in.length) {
-        /* MONYQ section 5: every frame sent to the probe carried XMCSM = the body length */
-        (void)snprintf(text, sizeof text,
-                       "XMSG: a message from %u:%04X with XMCSM %04X and %u body bytes: only XMCSM = the length is measured",
-                       (unsigned)in.src_system, (unsigned)in.src_port, (unsigned)in.xmcsm, (unsigned)in.length);
-        stop_by_name(l->net, text);
-        return;
-    }
+    if (dg->repeat || l->net->stopped) return;
+    if (!sub_in(l, dg, &in)) return;
     if (mon_xmsg_net_deliver(l->net->k, &in) != 1) stop_by_name(l->net, mon_xmsg_why(l->net->k));
 }
 
@@ -191,8 +226,17 @@ static void session_error(XmsgSession *s, int16_t code, uint16_t flags1)
     if (mon_xmsg_net_returned(l->net->k, &p->sent, (int)code) != 1) stop_by_name(l->net, mon_xmsg_why(l->net->k));
 }
 
+/* The reachability exchange was made: our request's reply came (libxmsg reset our count to 0), or
+ * the peer's own request came (answered by the node). */
+static void session_restart(XmsgSession *s)
+{
+    NetLink *l = ((NetSession *)s)->link;
+    l->reached = 1;
+    l->asking = 0;
+}
+
 static const XmsgSessionOps session_ops = {
-    session_datagram, NULL, NULL, session_delivered, session_error, NULL
+    session_datagram, NULL, NULL, session_delivered, session_error, session_restart
 };
 
 /* ---- the kernel's network table ---- */
@@ -201,7 +245,7 @@ static NetLink *link_to(MonXmsgNet *n, uint16_t system)
 {
     for (uint32_t i = 0; i < MON_XMSG_NET_LINKS; i++) {
         NetLink *l = &n->links[i];
-        if (l->used && l->reached && xmsg_node_is_ready(&l->node) && link_peer(l) == (int)system) return l;
+        if (l->used && xmsg_node_is_ready(&l->node) && l->session.s.attached && link_peer(l) == (int)system) return l;
     }
     return NULL;
 }
@@ -211,24 +255,10 @@ static int net_reachable(void *ctx, uint16_t system)
     return link_to(ctx, system) ? 1 : 0;
 }
 
-static int net_send(void *ctx, const MonXmsgNetSend *s, const char **why)
+/* One message on the link now (the reachability exchange has been made). */
+static int put_on_link(MonXmsgNet *n, NetLink *l, const MonXmsgNetSend *s, const char **why)
 {
-    MonXmsgNet *n = ctx;
     static char text[200];
-    NetLink *l = link_to(n, s->dst_system);
-    if (!l) {
-        (void)snprintf(text, sizeof text, "XMSG: no ready link to system %u with its reachability request received",
-                       (unsigned)s->dst_system);
-        *why = text;
-        return MON_XMSG_NOT_BUILT;
-    }
-    if (s->length == 0u || s->length > XMSG_DG_FIRST_FRAG_BODY) {
-        /* one data frame is what was measured; two fragments (a longer message) were not */
-        (void)snprintf(text, sizeof text, "XMSG: a message of %u bytes to system %u: only one data frame (1..%u bytes) is measured",
-                       (unsigned)s->length, (unsigned)s->dst_system, (unsigned)XMSG_DG_FIRST_FRAG_BODY);
-        *why = text;
-        return MON_XMSG_NOT_BUILT;
-    }
     NetPending *slot = NULL;
     for (uint32_t i = 0; i < PENDING_MAX && !slot; i++)
         if (!l->pending[i].used) slot = &l->pending[i];
@@ -265,6 +295,82 @@ static int net_send(void *ctx, const MonXmsgNetSend *s, const char **why)
     slot->sent = *s;
     memcpy(slot->data, s->body, s->length);
     slot->sent.body = slot->data;
+    return 1;
+}
+
+/* The messages that waited for the reachability exchange go now, in the order sent. */
+static void flush_waiting(MonXmsgNet *n)
+{
+    for (uint32_t i = 0; i < MON_XMSG_NET_LINKS && !n->stopped; i++) {
+        NetLink *l = &n->links[i];
+        if (!l->used || !l->reached || l->waiting_count == 0u) continue;
+        uint32_t done = 0;
+        while (done < l->waiting_count && !n->stopped) {
+            const char *why = "";
+            if (put_on_link(n, l, &l->waiting[done].sent, &why) != 1) {
+                stop_by_name(n, why);
+                break;
+            }
+            done++;
+        }
+        for (uint32_t j = done; j < l->waiting_count; j++) {
+            l->waiting[j - done] = l->waiting[j];
+            l->waiting[j - done].sent.body = l->waiting[j - done].data;
+        }
+        l->waiting_count -= done;
+    }
+}
+
+static int net_send(void *ctx, const MonXmsgNetSend *s, const char **why)
+{
+    MonXmsgNet *n = ctx;
+    static char text[200];
+    NetLink *l = link_to(n, s->dst_system);
+    if (!l) {
+        (void)snprintf(text, sizeof text, "XMSG: no ready link to system %u", (unsigned)s->dst_system);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (s->length == 0u || s->length > XMSG_DG_FIRST_FRAG_BODY) {
+        /* one data frame is what was measured; two fragments (a longer message) were not */
+        (void)snprintf(text, sizeof text, "XMSG: a message of %u bytes to system %u: only one data frame (1..%u bytes) is measured",
+                       (unsigned)s->length, (unsigned)s->dst_system, (unsigned)XMSG_DG_FIRST_FRAG_BODY);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (s->src_system != mon_xmsg_system_number_of(n->k)) {
+        /* Lane 2 returned a broken letter with BOTH address fields the sender's (xmsg-remote-hdlc-2
+         * section 2), but libxmsg 1db3a8b writes its own system into the source field of every
+         * frame it sends (commit_at): such a frame cannot be sent as measured. Change request to
+         * the libxmsg owner in BUGS.md M79. */
+        (void)snprintf(text, sizeof text,
+                       "XMSG: a frame to system %u with source system %u, not this one: libxmsg sends only its own system "
+                       "as source (BUGS.md M79, libxmsg request)",
+                       (unsigned)s->dst_system, (unsigned)s->src_system);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (l->reached && l->waiting_count == 0u) return put_on_link(n, l, s, why);
+    /* Before the reachability exchange: SINTRAN sent a request of its own first and the data only
+     * after the reply (xmsg-remote-hdlc-2 section 5); the call itself answered at once (T 1). */
+    if (l->waiting_count >= WAITING_MAX) {
+        *why = "XMSG: more messages waiting for the reachability exchange than this side keeps: not built";
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (!l->reached && !l->asking) {
+        if (xmsg_node_resync(&l->node, (uint16_t)link_peer(l), n->now_ms) != XMSG_OK) {
+            *why = "XMSG: libxmsg could not send the reachability request";
+            return MON_XMSG_NOT_BUILT;
+        }
+        l->asking = 1;
+        l->asked_ms = n->now_ms;
+    }
+    NetPending *w = &l->waiting[l->waiting_count++];
+    memset(w, 0, sizeof *w);
+    w->used = 1;
+    w->sent = *s;
+    memcpy(w->data, s->body, s->length);
+    w->sent.body = w->data;
     return 1;
 }
 
@@ -366,6 +472,7 @@ int mon_xmsg_net_input(MonXmsgNet *n, uint16_t lu, const uint8_t *bytes, size_t 
     if (!l) return 0;
     n->now_ms = now_ms;
     if (!n->stopped) (void)xmsg_node_feed(&l->node, bytes, len, now_ms);
+    flush_waiting(n);
     return result(n, why);
 }
 
@@ -373,8 +480,19 @@ int mon_xmsg_net_tick(MonXmsgNet *n, uint32_t now_ms, const char **why)
 {
     if (!n) return 0;
     n->now_ms = now_ms;
-    for (uint32_t i = 0; i < MON_XMSG_NET_LINKS && !n->stopped; i++)
-        if (n->links[i].used) (void)xmsg_node_tick(&n->links[i].node, now_ms);
+    for (uint32_t i = 0; i < MON_XMSG_NET_LINKS && !n->stopped; i++) {
+        NetLink *l = &n->links[i];
+        if (!l->used) continue;
+        (void)xmsg_node_tick(&l->node, now_ms);
+        if (l->asking && now_ms - l->asked_ms >= REACH_WAIT_MS) {
+            char text[160];
+            (void)snprintf(text, sizeof text,
+                           "XMSG: no reachability reply from system %u in %u ms: what SINTRAN does then is not measured",
+                           (unsigned)link_peer(l), (unsigned)REACH_WAIT_MS);
+            stop_by_name(n, text);
+        }
+    }
+    flush_waiting(n);
     return result(n, why);
 }
 

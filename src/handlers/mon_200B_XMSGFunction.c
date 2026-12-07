@@ -351,6 +351,46 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    /* XFSND with XFROU + XFRRO and A a system number (nd-lang docs/measurements/
+     * xmsg-remote-hdlc-2-2026-12-06.md sections 1 and 6, lane 2 system 100):
+     *  - T 022014B, A 1605B (901), D 0 (probe MONYR): T 1, A 1, D X as loaded; the letter went
+     *    straight to 901's XROUT (mon_xmsg_send_remote_xrout);
+     *  - T 023014B, A 1605B, D 0 (XMSG-COMMAND, probe MONYR): T 1, A 1, D X as loaded, but the frame's
+     *    role differed (C4h / 80h) for a reason not measured: the kernel stops by name;
+     *  - T 023014B, A 144B (this system), D 0 (XMSG-COMMAND's DEFINE-SYSTEM-ROUTE): the local XROUT
+     *    answered the XSDSY letter, but the registers the call returned are not in the trace (the
+     *    guest MON trace shows no GRET for it), so it stops by name. */
+    /* V:200B.nd100_xfsnd_xfrro */
+    if (fn == 12u
+        && (options == (MON_XF_OPT_ROU | MON_XF_OPT_RRO) || options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU | MON_XF_OPT_RRO))
+        && a->InA != 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u)
+            return stop(ctx, "the session has no background program, so no XMSG task (not measured)");
+        if (a->InA == mon_system()->xmsg_system_number) {
+            snprintf(text, sizeof text,
+                     "XFSND %06oB to the XROUT of this system named by number (A %06oB): the registers it returns are not "
+                     "measured (BUGS.md M79)",
+                     (unsigned)a->Function, (unsigned)a->InA);
+            return stop(ctx, text);
+        }
+        if (a->InD != 0u) {
+            snprintf(text, sizeof text, "XFSND with XFROU + XFRRO and D %06oB, not 0: not measured", (unsigned)a->InD);
+            return stop(ctx, text);
+        }
+        const int st = mon_xmsg_send_remote_xrout(k, task, options & MON_XF_OPT_SEC, (uint16_t)a->InA, (uint16_t)a->InX);
+        if (st == MON_XMSG_NOT_BUILT && mon_xmsg_why(k)[0] != '\0') return stop(ctx, mon_xmsg_why(k));
+        if (st != 1) {
+            snprintf(text, sizeof text, "XFSND with XFROU + XFRRO to system %u gave XMSG error %d, whose answer is not measured",
+                     (unsigned)a->InA, st);
+            return stop(ctx, text);
+        }
+        a->RegT = 1u;
+        a->RegA = 1u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     /* XFRCV with no option or with XFWAK, as nd-lang probes MONXA, MONXE, MONXF and MONXG
      * measured on lane 2 (docs/measurements/xmsg-receive-wake-2026-12-05.md there):
      *   - a message queued: received, with or without XFWAK: T its type (1 XMTNO, 2 XMROU), A the
@@ -521,9 +561,15 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * docs/measurements/xmsg-remote-hdlc-2026-12-06.md there): XFSND 14B, 1014B, 20014B and 21014B
      * each answered T 1, A 1, D X as loaded - also to a closed port over there, whose refusal came
      * back later as XMTRE. The kernel hands the message to the network (BUGS.md M79). */
+    /* Also to another system (nd-lang probes MONYR and MONYS, xmsg-remote-hdlc-2-2026-12-06.md
+     * section 6, the guest MON trace): XFSND 000414B (XFTCM), 010014B (XFBNC), 100014B (XFWTF) and
+     * 040014B (XFWAK) answered T 1, A 1, D X as loaded; 004014B (XFFWD alone) T 177773B (XENIM),
+     * A D X as loaded, nothing sent. To a port of this system those options are not measured. */
+    const int remote_only = options == MON_XF_OPT_TCM || options == MON_XF_OPT_BNC || options == MON_XF_OPT_WTF
+                            || options == MON_XF_OPT_WAK || options == MON_XF_OPT_FWD;
     if (fn == 12u && (options == 0u || options == MON_XF_OPT_SEC
                       || options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP | MON_XF_OPT_WTF)
-                      || options == MON_XF_OPT_HIP || options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP))) {
+                      || options == MON_XF_OPT_HIP || options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP) || remote_only)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
@@ -536,9 +582,21 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         }
         if (!remote && (options == MON_XF_OPT_HIP || options == (MON_XF_OPT_SEC | MON_XF_OPT_HIP)))
             return stop(ctx, "XFSND with XFHIP (no XFWTF) to a port of this system: not measured");
-        if (remote && (options & MON_XF_OPT_WTF))
-            return stop(ctx, "XFSND with XFWTF to a port of another system: not measured");
-        const int st = mon_xmsg_send(k, task, options & ~(uint32_t)MON_XF_OPT_WTF, magic, (uint16_t)a->InX);
+        if (!remote && remote_only) {
+            snprintf(text, sizeof text, "XFSND %06oB to a port of this system: not measured", (unsigned)a->Function);
+            return stop(ctx, text);
+        }
+        if (remote && (options & MON_XF_OPT_WTF) && options != MON_XF_OPT_WTF)
+            return stop(ctx, "XFSND with XFWTF and other options to a port of another system: not measured");
+        /* XFWTF alone goes to the kernel as it is (role 00h); with XFSEC + XFHIP to this system it
+         * has nothing to wait for (above) */
+        const uint32_t kopt = (options == MON_XF_OPT_WTF) ? options : (options & ~(uint32_t)MON_XF_OPT_WTF);
+        const int st = mon_xmsg_send(k, task, kopt, magic, (uint16_t)a->InX);
+        if (st == MON_XE_NIM) {
+            a->RegT = (uint16_t)(int16_t)MON_XE_NIM;   /* 177773B, A D X as loaded (MONYR) */
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
         if (st == 2) {
             a->RegT = 1u;
             a->RegA = 0u;   /* MONYA Q */

@@ -6,53 +6,95 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M79 - XMSG to and from another system: built as measured, the rest stops by name (open, 2026-12-06)
+## M79 - XMSG to and from another system: built as measured, the rest stops by name (open, 2026-12-06, second slice 2026-12-07)
 
-Measured on lane 2 by nd-lang probe MONYQ (nd-lang `docs/measurements/xmsg-remote-hdlc-2026-12-06.md`,
-SINTRAN III system 100 to a libxmsg capture node as system 901). Built from it:
+Measured on lane 2 by nd-lang probe MONYQ (first slice, nd-lang
+`docs/measurements/xmsg-remote-hdlc-2026-12-06.md`) and by probes MONYR, MONYS and XMSG-COMMAND's
+DEFINE-SYSTEM-ROUTE (second slice, `docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md`, nd-lang
+56ced044), SINTRAN III system 100 to a libxmsg capture node as system 901. Built from them:
 
 - XROUT services XSDRN (DEF-REMOTE), XSLKI (START-LINK), XSGIN and XSDAT (DEFINE-FRIEND-SYSTEM), for
   exactly the letters XMSG-COMMAND sent, with the replies byte for byte (`src/support/mon_xrout.c`).
+- XSDSY (74, DEFINE-SYSTEM-ROUTE) to the local XROUT: `01 4A 00 08 01 02 <system> 02 02 <via>` for a
+  system XSDRN did not name, via a system XSDRN named with its link up, is answered `01 00 00 00` and
+  kept (`MonXroutNet.routes`); nothing goes on the line.
 - The network table in the kernel (`MonXmsgNetOps`, `mon_xmsg.h`) and the network module
   `src/net/mon_xmsg_net.c` (library `mon_xmsg_net`, built only with libxmsg): one libxmsg node per
   link, bytes in and out through the host (no sockets in ndmonlib).
-- XFSND to a remote magic with no option, XFSEC, XFHIP, XFSEC+XFHIP: frame flags 82h, role
-  00/84/10/94h, XMCSM = the body length. An XSLET with -2 naming a system XSDRN gave is forwarded by
-  XROUT: 86h/E4h, destination port word 0, source the program's port, the body unchanged.
-- Receive: XFRCV T 1, A the hashed sender magic, X the length; XFMST the sub-header source.
-- A secure message refused XEIMA comes back as XMTRE, X 177755B.
-- The MON 200B door passes XFSND 14B, 1014B, 20014B, 21014B to a remote magic to the kernel (T 1, A 1,
-  D X as loaded); a kernel stop names its case.
-- Test `xmsg_net`: the measured letters, replies and sub-headers against a bare libxmsg node, and two
-  ndmonlib kernels joined by an in-memory byte pipe.
+- The reachability exchange: an idle link sends nothing; the first message for a system makes this side
+  send a reachability request itself (Flags1 FFFF) and hold the message until the reply (or the other
+  side's own request), then send it at Flags1 0000. The call answers at once (T 1).
+- XFSND to a remote magic: frame flags 82h; role 00h for no option, XFTCM (000414B), XFWTF (100014B),
+  XFWAK (040014B); 84h XFSEC; 10h XFHIP; 94h XFSEC+XFHIP; 08h XFBNC (010014B); XMCSM = the body
+  length; through the door T 1, A 1, D X as loaded. XFFWD alone (004014B): T 177773B (XENIM), A D X as
+  loaded, nothing sent.
+- XFSND 022014B (XFROU + XFRRO), A another system, D 0: the letter goes straight to that system's XROUT
+  (port word 0), 82h/00h, XMCSM the body, source the program's port; T 1, A 1, D X as loaded.
+- An XSLET with -2 naming a system XSDRN gave, sent with XFROU alone, is forwarded by XROUT: 86h/E4h,
+  destination port word 0, source the program's port, the body unchanged.
+- Receive: the role byte decides T: 00h, 84h -> 1 (XMTNO); 10h, 94h -> 3 (XMTHI); E4h, 60h -> 2
+  (XMROU). A the hashed sender magic, X the body length also when XMCSM is 0100h or 0400h; XFMST the
+  sub-header source.
+- Letters from another system to XROUT (port word 0): an XSLET to a name a local port holds (with no -2,
+  or with -2 = "D" + this system's number) goes to the holder as XMROU with the remote sender's magic,
+  the bytes as sent.
+- A secure message refused XEIMA comes back as XMTRE, X 177755B; a non-secure one refused XEIMA is
+  dropped and the sender sees nothing.
+- Tests: `xmsg_net` (the measured letters, replies, the reachability exchange and sub-headers against a
+  bare libxmsg node, and two ndmonlib kernels joined by an in-memory byte pipe); `calling`
+  (`test_200B_remote_door`: the door's T A D X per option with a network table that keeps the frame).
 
 Still stopped by name (not measured):
 
-1. XSDSY (74): no command sent it. Other letter shapes of XSDRN, XSLKI, XSGIN, XSDAT; a second
-   START-LINK (what the reply values 2 and 1 mean is not known); XSGIN of a name that is not a remote
-   system's.
-2. Sending before the other side's reachability request. SINTRAN sent none itself; one run without it
-   returned secure messages XEIMA and lost the others, with empty bodies only. The emulated side
-   therefore sends no request; the host may send one (`mon_xmsg_net_send_reach`), as the capture node
-   did.
-3. Other XFSND options (XFTCM, XFBNC, XFFWD alone, XFROU without forward), a second forwarded message,
-   a secure XSLET to another system, an empty message, a message longer than one data frame.
-4. Receiving: a frame for a port that is not open here (what a real SINTRAN sends back was not seen:
-   the XEIMA in the run came from libxmsg), a port with its wake-up bit set, XMCSM other than the
-   body length, any datagram for port 0 (letters, XSGSY, XSGNI from another system).
-5. A refusal of a non-secure or a forwarded message, and any error code but XEIMA.
-6. A full send window (waiting for room is not built).
+1. XSDSY to a system XSDRN named, via a system with no name or no link, a second route for a system;
+   what a route then does for a message to that system (no link to it: stops). Other letter shapes of
+   XSDRN, XSLKI, XSGIN, XSDAT; a second START-LINK (what the reply values 2 and 1 mean is not known);
+   XSGIN of a name that is not a remote system's.
+2. XFSND 023014B (XFROU + XFRRO + XFSEC) to another system: the probe's XSLET gave role 80h and XMCSM
+   the body length, XMSG-COMMAND's XSDSY gave C4h and XMCSM 0100h. The visible differences are the
+   service in the letter and that the probe did XFSCM first; which one decides is not measured.
+3. XFSND 023014B with A = this system's number (XMSG-COMMAND's local DEFINE-SYSTEM-ROUTE): XROUT's work
+   is built, but the guest MON trace shows no return line for the call, so its T A D X are not known.
+4. No reachability reply within 5 s; a link not up at all; why the first slice's first boot sent nothing
+   and no request.
+5. Other XFSND options or pairs (XFFWD with others, XFBNC with others), what XFFWD alone leaves as the
+   current message, a second forwarded message, a secure XSLET to another system, an empty message, a
+   message longer than one data frame.
+6. Receiving: a frame for a port that is not open here (the XEIMA in the runs came from libxmsg), a port
+   with its wake-up bit set, an XMTHI message for a port with messages queued (its place), any other
+   role byte (08h, 80h, C4h were sent but not received), XMCSM other than the length, 0100h, 0400h.
+7. Letters from another system: any service but XSLET, a name nobody here holds, a connection port, a
+   -2 other than this system's name. An XSLET whose parameter block runs past its length field: lane 2
+   sent it back to the sender 86h/60h with BOTH address fields the sender's, XMCSM the body length,
+   byte 1 = 06 (ND's constants name 6 XRMMP; that this is what lane 2 meant is not measured). libxmsg
+   writes its own system into the source field of every frame, so that frame cannot be sent: stops by
+   name until libxmsg can send it (request to the libxmsg owner, below).
+8. A refusal of a forwarded message, and any error code but XEIMA.
+9. A full send window (waiting for room is not built).
+
+Requests to the libxmsg owner (hdlcgw session):
+
+- `xmsg_node.c` `commit_at` sets `sub.src_system = n->cfg.own_system` for every frame. Lane 2 returned
+  a broken letter as `21 00 86 60 03 85 00 BB 03 85 00 BB 00 0E` (source system 901 = the destination,
+  not the sender's own 100; xmsg-remote-hdlc-2 section 2). Needed: a way to send a frame with the
+  caller's source system (a flag in the sub-header call, or a separate commit). Test that should pass:
+  ndmonlib `xmsg_net`, part 2's broken letter, changed to expect the returned frame on system 901.
+- `xmsg_subhdr.h` says XMCSM is the class word 0400h on a letter. Lane 2's letters from programs and
+  XROUT's forward carried the body length; XMSG-COMMAND's XSDSY letter carried 0100h. The comment
+  should say XMCSM is set by the sender, not fixed.
+- The node's reachability: lane 2 sends its own request before the first datagram for a peer (second
+  slice section 5), not at link-up and not on an idle link. `xmsg_node_resync` does what ndmonlib needs;
+  the hdlcgw advice to resync at every link-up does not match lane 2.
 
 Differences with other code (lane 2 decides; for the RetroIO and libxmsg sessions):
 
-- RetroIO `src/RetroIO.Protocols.Xmsg/src/Enums/XmsgOptionConversion.cs` line 38 (commit 422d854)
-  makes the role byte the high byte of T (XFSEC 1014B gives 02h, XFHIP 20014B gives 20h;
-  `XmsgSendOptions.cs` lines 70 and 104). Lane 2 sent 84h for XFSEC, 10h for XFHIP, 94h for both, and
-  E4h for XROUT's forward (XFSND 5014B, high byte 0Ah).
-- libxmsg `src/libxmsg/xmsg/xmsg_subhdr.h` says XMCSM is the class word 0400h on a letter. Lane 2's
-  forwarded letter carried 0014h, the body length.
-- hdlcgw advice (libxmsg `xmsg_node_resync` at every link-up): lane 2's SINTRAN sent no reachability
-  request on HDLC, so ndmonlib does not send one either.
+- RetroIO `src/RetroIO.Protocols.Xmsg/src/Enums/XmsgOptionConversion.cs` (commit 5ff1679) now has the
+  first slice's five role bytes. Not there yet: XFBNC 08h and XFTCM, XFWTF, XFWAK 00h (second slice
+  section 6). RetroIO maps a received role byte to send options (secure or not,
+  `XmsgKernelServer.cs` line 504); lane 2 gives the receiver a message type by it (E4h and 60h XMROU,
+  10h and 94h XMTHI).
+- RetroIO's `XmsgKernelServer.cs` was searched for a reachability request before the first datagram
+  and none was found (a search, not a read of every path).
 
 ## M78 - MON 105B, 124B, 152B of TADADM: 105B and 124B built in the measured forms, 152B not (open, 2026-12-06)
 

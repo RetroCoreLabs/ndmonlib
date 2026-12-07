@@ -50,6 +50,9 @@ static int pipe_write(void *ctx, const uint8_t *bytes, size_t len)
 
 /* ---- frames system 100 sent, decoded ---- */
 typedef struct Seen {
+    int hdr_count;               /* every I frame: its SINTRAN subtype and Flags1, in order */
+    uint8_t hdr_subtype[64];
+    uint16_t hdr_flags1[64];
     int count;
     XmsgSubhdr sub[16];
     uint8_t body[16][64];
@@ -72,7 +75,13 @@ static void note_frames(Seen *s, const uint8_t *bytes, size_t len)
         const uint8_t *f = byte_frame_rx_frame(&seen_rx, &flen);
         if (!f || flen < 2u + SINTRAN_HDR_SIZE || (f[1] & 1u) != 0u) continue;   /* I frames only */
         XmsgDatagram dg;
-        if (xmsg_dg_parse(f + 2, flen - 2u, &dg) != XMSG_OK || !dg.has_subhdr || s->count >= 16) continue;
+        if (xmsg_dg_parse(f + 2, flen - 2u, &dg) != XMSG_OK) continue;
+        if (s->hdr_count < 64) {
+            s->hdr_subtype[s->hdr_count] = dg.hdr.subtype;
+            s->hdr_flags1[s->hdr_count] = dg.hdr.flags1;
+            s->hdr_count++;
+        }
+        if (!dg.has_subhdr || s->count >= 16) continue;
         s->sub[s->count] = dg.sub;
         s->body_len[s->count] = dg.body_len < 64u ? dg.body_len : 64u;
         memcpy(s->body[s->count], dg.body, s->body_len[s->count]);
@@ -88,11 +97,13 @@ static XmsgSession peer_session;
 static uint8_t peer_got[64];
 static size_t peer_got_len;
 static int peer_got_count;
+static XmsgSubhdr peer_got_sub;
 
 static void peer_datagram(XmsgSession *s, const XmsgDatagram *dg, uint32_t now_ms)
 {
     (void)s;
     (void)now_ms;
+    peer_got_sub = dg->sub;
     peer_got_len = dg->body_len < sizeof peer_got ? dg->body_len : sizeof peer_got;
     memcpy(peer_got, dg->body, peer_got_len);
     peer_got_count++;
@@ -233,32 +244,43 @@ static void test_against_capture_node(void)
     const uint8_t dat_reply[] = {0x01, 0x00, 0x00, 0x08, 0x01, 0x02, 0x00, 0x01, 0x02, 0x02, 0x03, 0x85};
     CHECK(answer_is(k_a, CLIENT, port, dat_reply, sizeof dat_reply));
 
-    /* XSDSY is not measured: stops by name. */
-    const uint8_t dsy[] = {0x01, 0x4A, 0x00, 0x00};
+    /* DEFINE-SYSTEM-ROUTE 100, 902, 901 (xmsg-remote-hdlc-2 section 1): XSDSY to the local XROUT,
+     * answered 01 00 00 00, nothing on the line. */
+    const size_t line_before = to_peer.len;
+    const uint8_t dsy[] = {0x01, 0x4A, 0x00, 0x08, 0x01, 0x02, 0x03, 0x86, 0x02, 0x02, 0x03, 0x85};
+    CHECK(letter(k_a, CLIENT, port, dsy, sizeof dsy, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(answer_is(k_a, CLIENT, port, drn_reply, sizeof drn_reply));
+    CHECK(to_peer.len == line_before);
+    const MonXroutNet *xn = mon_xmsg_xrout_net(k_a);
+    CHECK(xn->routes[0].used && xn->routes[0].system == 902u && xn->routes[0].via == 901u);
+    /* a second route for 902, and a via system XSDRN did not name: not measured */
     CHECK(letter(k_a, CLIENT, port, dsy, sizeof dsy, MON_XF_OPT_SEC, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(strstr(why, "second XSDSY") != NULL);
+    CHECK(mon_xmsg_route_discard(k_a) == 1);
+    const uint8_t dsy2[] = {0x01, 0x4A, 0x00, 0x08, 0x01, 0x02, 0x03, 0x87, 0x02, 0x02, 0x03, 0x88};
+    CHECK(letter(k_a, CLIENT, port, dsy2, sizeof dsy2, MON_XF_OPT_SEC, &why) == MON_XMSG_NOT_BUILT);
     CHECK(strstr(why, "XSDSY") != NULL);
-    {   /* take the letter back out of XROUT's hands for the rest of the test */
-        CHECK(mon_xmsg_route_discard(k_a) == 1);
-    }
+    CHECK(mon_xmsg_route_discard(k_a) == 1);
 
     /* The far end's session, its port word minted by libxmsg (00DDh in the MONYQ run). */
     memset(&peer_session, 0, sizeof peer_session);
     peer_session.ops = &peer_ops;
     peer_session.peer_node = 100u;
+    peer_session.any_peer_port = true;   /* the returned letter comes from its own port word */
     CHECK(xmsg_node_attach(&peer, &peer_session) == XMSG_OK);
     const uint16_t far_port = peer_session.local_port;
     const uint32_t far = (901u << 16) | far_port;
 
-    /* Before the other side's reachability request: stops by name. */
-    CHECK(send_bytes(k_a, CLIENT, port, far, 0u, "SND000") == MON_XMSG_NOT_BUILT);
-    CHECK(strstr(mon_xmsg_why(k_a), "reachability") != NULL);
-    CHECK(mon_xmsg_release(k_a, CLIENT) == 1);
+    /* An idle link sends nothing (xmsg-remote-hdlc-2 section 5: 634 s idle in boot 2). */
+    const int hdrs_idle = seen_a.hdr_count;
+    pass_time_peer(10000u);
+    CHECK(seen_a.hdr_count == hdrs_idle);
+    CHECK(net_status == 0);
 
-    CHECK(xmsg_node_send_reach(&peer, 100u, now_ms) == XMSG_OK);
-    pump_peer();
-    pass_time_peer(200u);
-
-    /* The four XFSND forms (MONYQ section 3): 82 and the role per option, XMCSM the length. */
+    /* The first message for 901: SINTRAN sends a reachability request of its own first
+     * (subtype 19h, Flags1 FFFF), then after the reply the data at Flags1 0000 (section 5). The
+     * call answers at once. The four XFSND forms (MONYQ section 3) follow: 82 and the role per
+     * option, XMCSM the length. */
     const uint32_t opts[4] = {0u, MON_XF_OPT_SEC, MON_XF_OPT_HIP, MON_XF_OPT_SEC | MON_XF_OPT_HIP};
     const uint8_t roles[4] = {0x00, 0x84, 0x10, 0x94};
     const char *texts[4] = {"SND000", "SND010", "SND200", "SND210"};
@@ -278,8 +300,76 @@ static void test_against_capture_node(void)
         CHECK(seen_a.length_word[before] == 6u);
         CHECK(seen_a.body_len[before] == 6u && memcmp(seen_a.body[before], texts[i], 6u) == 0);
         CHECK(peer_got_count == i + 1 && peer_got_len == 6u && memcmp(peer_got, texts[i], 6u) == 0);
+        if (i == 0) {
+            CHECK(seen_a.hdr_count == hdrs_idle + 2);
+            CHECK(seen_a.hdr_subtype[hdrs_idle] == 0x19u && seen_a.hdr_flags1[hdrs_idle] == 0xFFFFu);
+            CHECK(seen_a.hdr_subtype[hdrs_idle + 1] == 0x0Eu && seen_a.hdr_flags1[hdrs_idle + 1] == 0x0000u);
+        }
     }
     CHECK(net_status == 0);
+
+    /* The other XFSND options of section 6, to 901:far: XFTCM, XFWTF and XFWAK give role 00h,
+     * XFBNC 08h; XFFWD alone gives XENIM (-5) and sends nothing. */
+    const uint32_t opts2[4] = {MON_XF_OPT_TCM, MON_XF_OPT_BNC, MON_XF_OPT_WTF, MON_XF_OPT_WAK};
+    const uint8_t roles2[4] = {0x00, 0x08, 0x00, 0x00};
+    for (int i = 0; i < 4; i++) {
+        const int before = seen_a.count;
+        CHECK(send_bytes(k_a, CLIENT, port, far, opts2[i], "OPTION") == 1);
+        pump_peer();
+        pass_time_peer(100u);
+        CHECK(seen_a.count == before + 1);
+        if (seen_a.count == before + 1) {
+            CHECK(seen_a.sub[before].frame_flags == 0x82u && seen_a.sub[before].role == roles2[i]);
+            CHECK(seen_a.sub[before].xmcsm == 6u && seen_a.sub[before].dst_port == far_port);
+        }
+    }
+    {
+        const int before = seen_a.count;
+        CHECK(send_bytes(k_a, CLIENT, port, far, MON_XF_OPT_FWD, "FWDONE") == MON_XE_NIM);
+        pump_peer();
+        pass_time_peer(100u);
+        CHECK(seen_a.count == before);
+        CHECK(mon_xmsg_release(k_a, CLIENT) == 1);   /* left as it was */
+    }
+
+    /* A non-secure message to a closed port on 901: refused XEIMA over there, the sender sees
+     * nothing (section 4). */
+    {
+        const int before = seen_a.count;
+        CHECK(send_bytes(k_a, CLIENT, port, (901u << 16) | 0x0123u, 0u, "NSCLOS") == 1);
+        pump_peer();
+        pass_time_peer(100u);
+        CHECK(seen_a.count == before + 1);
+        CHECK(net_status == 0);
+        MonXmsgReceived r0;
+        memset(&r0, 0, sizeof r0);
+        CHECK(mon_xmsg_receive(k_a, CLIENT, 0u, port, &r0) == 0);
+    }
+
+    /* XFSND 022014B (XFROU + XFRRO, A 901): the letter goes straight to 901's XROUT, 82/00,
+     * XMCSM the body, source the program (section 6). With XFSEC (023014B): stops by name. */
+    {
+        const uint8_t let0[] = {0x01, 0x41, 0x00, 0x0A, 0xFF, 0x05, '*', 'P', 'R', 'B', 'Q', 0x00, 'H', 'I'};
+        const int before = seen_a.count;
+        uint16_t msg = 0;
+        uint32_t written = 0;
+        CHECK(mon_xmsg_get(k_a, CLIENT, 64u, &msg) == 1);
+        CHECK(mon_xmsg_write(k_a, CLIENT, 0u, let0, sizeof let0, 0, &written) == 1);
+        CHECK(mon_xmsg_send_remote_xrout(k_a, CLIENT, MON_XF_OPT_SEC, 901u, port) == MON_XMSG_NOT_BUILT);
+        CHECK(strstr(mon_xmsg_why(k_a), "C4h") != NULL);
+        CHECK(mon_xmsg_send_remote_xrout(k_a, CLIENT, 0u, 901u, port) == 1);
+        pump_peer();
+        pass_time_peer(100u);
+        CHECK(seen_a.count == before + 1);
+        if (seen_a.count == before + 1) {
+            const XmsgSubhdr *s = &seen_a.sub[before];
+            CHECK(s->frame_flags == 0x82u && s->role == 0x00u);
+            CHECK(s->dst_system == 901u && s->dst_port == 0u);
+            CHECK(s->src_system == 100u && s->src_port == (uint16_t)my_magic);
+            CHECK(s->xmcsm == sizeof let0);
+        }
+        CHECK(net_status == 0);
+    }
 
     /* A secure message to a closed port on the other side: refused XEIMA, back as XMTRE. */
     const uint32_t closed = (901u << 16) | 0x0123u;
@@ -337,6 +427,62 @@ static void test_against_capture_node(void)
     CHECK(mon_xmsg_hashed_magic((901u << 16) | 0x00DDu) == 024335u);   /* MONYQ: XFRCV A for 901:00DD */
     CHECK(mon_xmsg_read(k_a, CLIENT, got, sizeof got, 0, &nread) == 1 && nread == 6u && memcmp(got, "RCV082", 6u) == 0);
     CHECK(mon_xmsg_release(k_a, CLIENT) == 1);
+
+    /* The role byte decides T (section 3; section 1 for 60h with XMCSM 0100h): X is the body
+     * length whatever XMCSM says. */
+    {
+        const uint8_t rroles[5] = {0xE4, 0x10, 0x94, 0x00, 0x60};
+        const uint16_t rxmcsm[5] = {6u, 6u, 6u, 0x0400u, 0x0100u};
+        const int rtype[5] = {MON_XM_ROU, MON_XM_THI, MON_XM_THI, MON_XM_TNO, MON_XM_ROU};
+        for (int i = 0; i < 5; i++) {
+            CHECK(xmsg_node_send_begin(&peer, &body, &cap) == XMSG_OK);
+            memcpy(body, "RCVROL", 6u);
+            XmsgSubhdr sr = {0x82u, rroles[i], 100u, (uint16_t)my_magic, 901u, far_port, rxmcsm[i]};
+            CHECK(xmsg_node_send_commit(&peer, 100u, &sr, 6u, now_ms, NULL) == XMSG_OK);
+            pump_peer();
+            pass_time_peer(100u);
+            CHECK(net_status == 0);
+            memset(&r, 0, sizeof r);
+            CHECK(mon_xmsg_receive(k_a, CLIENT, 0u, port, &r) == rtype[i]);
+            CHECK(r.length == 6u && r.sender_magic == far);
+            CHECK(mon_xmsg_release(k_a, CLIENT) == 1);
+        }
+    }
+
+    /* Letters from 901 for *PRBQ, which a program here holds (section 2): the local XROUT sends
+     * them on to the holder, T 2, the sender the program on 901, the bytes as sent. */
+    {
+        uint16_t holder = 0;
+        CHECK(mon_xmsg_open(k_a, SERVER, &holder) == 1);
+        const uint8_t nam[] = {0x53, 0x42, 0x00, 0x08, 0xFF, 0x05, '*', 'P', 'R', 'B', 'Q', 0x00};
+        CHECK(letter(k_a, SERVER, holder, nam, sizeof nam, 0u, &why) == 1);
+        const uint8_t nam_reply[] = {0x53, 0x00, 0x00, 0x00};
+        CHECK(answer_is(k_a, SERVER, holder, nam_reply, sizeof nam_reply));
+        const uint8_t l1[] = {0x01, 0x41, 0x00, 0x08, 0xFF, 0x05, '*', 'P', 'R', 'B', 'Q', 0x00, 'H', 'I'};
+        const uint8_t l2[] = {0x01, 0x41, 0x00, 0x0E, 0xFF, 0x05, '*', 'P', 'R', 'B', 'Q', 0x00,
+                              0xFE, 0x04, 'D', '1', '0', '0', 'H', 'I'};
+        const uint8_t *ls[2] = {l1, l2};
+        const size_t lens[2] = {sizeof l1, sizeof l2};
+        const uint8_t lflags[2] = {0x82u, 0x86u};
+        const uint8_t lroles[2] = {0x00u, 0xE4u};
+        for (int i = 0; i < 2; i++) {
+            CHECK(xmsg_node_send_begin(&peer, &body, &cap) == XMSG_OK);
+            memcpy(body, ls[i], lens[i]);
+            XmsgSubhdr sl = {lflags[i], lroles[i], 100u, 0u, 901u, far_port, (uint16_t)lens[i]};
+            CHECK(xmsg_node_send_commit(&peer, 100u, &sl, lens[i], now_ms, NULL) == XMSG_OK);
+            pump_peer();
+            pass_time_peer(100u);
+            CHECK(net_status == 0);
+            memset(&r, 0, sizeof r);
+            CHECK(mon_xmsg_receive(k_a, SERVER, 0u, holder, &r) == MON_XM_ROU);
+            CHECK(r.length == lens[i] && r.sender_magic == far);
+            CHECK(mon_xmsg_hashed_magic((901u << 16) | 0x00BBu) == 024273u);   /* MONYR ^: A for 901:00BB */
+            uint8_t lgot[32];
+            CHECK(mon_xmsg_read(k_a, SERVER, lgot, sizeof lgot, 0, &nread) == 1 && nread == lens[i]
+                  && memcmp(lgot, ls[i], lens[i]) == 0);
+            CHECK(mon_xmsg_release(k_a, SERVER) == 1);
+        }
+    }
 
     /* A frame to a port that is not open here: stops by name. */
     CHECK(xmsg_node_send_begin(&peer, &body, &cap) == XMSG_OK);
@@ -415,12 +561,8 @@ static void test_two_kernels(void)
     CHECK(mon_xmsg_net_link_ready(na, LU) == 1);
     CHECK(mon_xmsg_net_link_ready(nb, LU) == 1);
 
-    /* Each host sends the reachability request the other side needs (the capture node's part in
-     * the MONYQ run). */
-    CHECK(mon_xmsg_net_send_reach(na, LU, t) == 1);
-    CHECK(mon_xmsg_net_send_reach(nb, LU, t) == 1);
-    pump_two(na, nb, t, &bad);
-    pass_two(na, nb, &t, 200u, &bad);
+    /* No host action: the first message makes the reachability exchange itself
+     * (xmsg-remote-hdlc-2-2026-12-06.md section 5). */
 
     uint16_t pb = 0;
     CHECK(mon_xmsg_open(kb, SERVER, &pb) == 1);
@@ -448,6 +590,40 @@ static void test_two_kernels(void)
     CHECK(r.sender_magic == mb && r.length == 6u);
     CHECK(mon_xmsg_read(ka, CLIENT, got, sizeof got, 0, &nread) == 1 && nread == 6u && memcmp(got, "WORLD!", 6u) == 0);
     CHECK(bad == 0);
+
+    /* A broken letter (its parameter block runs past the length field) from a program on 901 to
+     * the XROUT of 100 with XFSND 022014B: lane 2 sent it back 86/60 with both address fields the
+     * sender's (xmsg-remote-hdlc-2 section 2). libxmsg cannot send another system as source, so
+     * system 100 stops by name. */
+    {
+        const uint8_t broken[] = {0x01, 0x41, 0x00, 0x08, 0x0F, 0xF0, 0x52, 0xA5, 0x51, 0x00, 0x48, 0x49};
+        uint16_t msg = 0;
+        uint32_t written = 0;
+        CHECK(mon_xmsg_get(kb, SERVER, 64u, &msg) == 1);
+        CHECK(mon_xmsg_write(kb, SERVER, 0u, broken, sizeof broken, 0, &written) == 1);
+        CHECK(mon_xmsg_send_remote_xrout(kb, SERVER, 0u, 100u, pb) == 1);
+        int st_a = 1;
+        const char *why_a = "";
+        for (int round = 0; round < 50 && (ab.len || ba.len); round++) {
+            if (ab.len) {
+                uint8_t tmp[sizeof ab.buf];
+                const size_t n = ab.len;
+                memcpy(tmp, ab.buf, n);
+                ab.len = 0;
+                (void)mon_xmsg_net_input(nb, LU, tmp, n, t, &why);
+            }
+            if (ba.len) {
+                uint8_t tmp[sizeof ba.buf];
+                const size_t n = ba.len;
+                memcpy(tmp, ba.buf, n);
+                ba.len = 0;
+                const int st = mon_xmsg_net_input(na, LU, tmp, n, t, &why_a);
+                if (st != 1) st_a = st;
+            }
+        }
+        CHECK(st_a == MON_XMSG_NOT_BUILT);
+        CHECK(why_a != NULL && strstr(why_a, "libxmsg") != NULL);
+    }
 
     mon_xmsg_net_destroy(na);
     mon_xmsg_net_destroy(nb);
