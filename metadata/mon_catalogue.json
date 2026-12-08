@@ -15722,6 +15722,11 @@
    },
    "bugs": [
     {
+     "id": "M89",
+     "title": "267B TimeOut is not ended by an XMSG message to the program's port (open, 2026-12-08)",
+     "state": "open"
+    },
+    {
      "id": "M84",
      "title": "ESCAPE into a user escape handler (300B) of an ND-100 program (built for 1B and 267B 2026-12-07; open parts)",
      "state": "open"
@@ -15773,7 +15778,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 12
+   "complexity": 13
   },
   {
    "octal": "270B",
