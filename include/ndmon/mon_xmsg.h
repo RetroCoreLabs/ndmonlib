@@ -387,6 +387,12 @@ typedef struct MonXmsgNetOps {
      * has been made is the network's business: a message sent before it waits there for it
      * (nd-lang docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md section 5). */
     int (*reachable)(void *ctx, uint16_t system);
+    /* How many messages sent to system are not yet acknowledged by it (on the link or waiting for
+     * the reachability exchange); *acked_ms is the host time the last acknowledgement from it came
+     * (0 before any). Used for XFSND with XFWTF to another system: on lane 2 that send returned
+     * when the other system's acknowledgement of the message arrived (nd-lang
+     * docs/measurements/tadadm-fd-xfwtf-lane2-2026-12-08.md). */
+    int (*unacknowledged)(void *ctx, uint16_t system, uint32_t *acked_ms);
 } MonXmsgNetOps;
 
 /* The network table (copied); NULL takes it away. */

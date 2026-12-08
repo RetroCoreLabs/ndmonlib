@@ -441,12 +441,15 @@ static void part_two_systems(void) {
             /* TADADM's FD poll (nd-lang docs/measurements/tadadm-fd-step-lane2-2026-12-08.md): HOLDs of
              * 3 s; with a partner on another system the FD walk comes every 19 HOLDs (57 s), from
              * TADADM's own port, a 6-byte buffer. The first tick starts the first HOLD. */
-            const uint32_t t0 = 1000000u;
+            /* The service runs on the link's clock t, as the host gives both the same milliseconds. */
+            const uint32_t t0 = t;
             check(mon_tadadm_service_tick(&s, t0, &why) == MON_TADADM_OK, "the first tick starts the HOLD loop");
             int fds = 0;
-            uint32_t first = 0, second = 0;
-            for (uint32_t ms = t0; ms <= t0 + 120000u; ms += 100u) {
+            uint32_t first = 0, second = 0, hold_after_ack = 0;
+            while (t <= t0 + 120000u) {
+                const uint32_t ms = t;
                 check(mon_tadadm_service_tick(&s, ms, &why) == MON_TADADM_OK, "tick");
+                if (fds == 1 && hold_after_ack == 0u && s.fd_wait_system == 0u) hold_after_ack = s.hold_end_ms;
                 pass(na, nb, &t, 100u, &bad);
                 int type;
                 while ((type = take(ka, CONN, cport, b, &n, &from)) > 0) {
@@ -458,9 +461,13 @@ static void part_two_systems(void) {
                     fds++;
                 }
             }
-            /* 20th tick of the 3 s loop is the rebuild: 19 HOLDs from start, then every 19. */
-            check(fds == 2 && first == t0 + 57000u && second == t0 + 114000u,
-                  "FD at 57 s and 114 s: 19 HOLDs of 3 s each, the rebuild call walks at once");
+            /* 20th tick of the 3 s loop is the rebuild: 19 HOLDs from start, then the walk. The FD's XFSND
+             * (XFWTF) returns when 100's acknowledgement arrives (lane 2: tadadm-fd-xfwtf-lane2-2026-12-08.md),
+             * here at t0 + 57050 (the first 50 ms step of the link after the FD), and the next HOLD starts then:
+             * it ends at t0 + 60050, and the second FD is due at t0 + 114050, sent by the tick at t0 + 114100. */
+            check(fds == 2 && first == t0 + 57000u, "the first FD at 57 s: 19 HOLDs of 3 s, the rebuild call walks at once");
+            check(hold_after_ack == t0 + 60050u, "the HOLD after the FD starts when the acknowledgement came");
+            check(second == t0 + 114100u, "the second FD 19 HOLDs after the acknowledgement, not 19 x 3 s after the first");
         }
         check(put(ka, CONN, cport, k_disconn, sizeof k_disconn, tad_magic, 0u, 0) == 1, "DISCONN from 100");
         pump(na, nb, t, &bad);

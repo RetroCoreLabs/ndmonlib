@@ -63,6 +63,7 @@ struct NetLink {
     NetPending pending[PENDING_MAX];
     NetPending waiting[WAITING_MAX]; /* in the order sent; used ones first */
     uint32_t waiting_count;
+    uint32_t acked_ms;              /* the host time of the last acknowledgement from the peer */
 };
 
 struct MonXmsgNet {
@@ -208,8 +209,10 @@ static NetPending *pending_of(NetLink *l, uint16_t flags1)
 
 static void session_delivered(XmsgSession *s, uint16_t flags1)
 {
-    NetPending *p = pending_of(((NetSession *)s)->link, flags1);
+    NetLink *l = ((NetSession *)s)->link;
+    NetPending *p = pending_of(l, flags1);
     if (p) p->used = 0;
+    l->acked_ms = l->net->now_ms;
 }
 
 static void session_error(XmsgSession *s, int16_t code, uint16_t flags1)
@@ -254,6 +257,23 @@ static NetLink *link_to(MonXmsgNet *n, uint16_t system)
 static int net_reachable(void *ctx, uint16_t system)
 {
     return link_to(ctx, system) ? 1 : 0;
+}
+
+/* Messages to system not yet acknowledged: on its link, or waiting there for the reachability exchange. */
+static int net_unacknowledged(void *ctx, uint16_t system, uint32_t *acked_ms)
+{
+    MonXmsgNet *n = ctx;
+    int count = 0;
+    *acked_ms = 0u;
+    for (uint32_t i = 0; i < MON_XMSG_NET_LINKS; i++) {
+        NetLink *l = &n->links[i];
+        if (!l->used || link_peer(l) != (int)system) continue;
+        for (uint32_t j = 0; j < PENDING_MAX; j++)
+            if (l->pending[j].used) count++;
+        count += (int)l->waiting_count;
+        *acked_ms = l->acked_ms;
+    }
+    return count;
 }
 
 /* One message on the link now (the reachability exchange has been made). */
@@ -411,6 +431,7 @@ MonXmsgNet *mon_xmsg_net_create(MonXmsg *k)
     ops.send = net_send;
     ops.link_start = net_link_start;
     ops.reachable = net_reachable;
+    ops.unacknowledged = net_unacknowledged;
     mon_xmsg_set_net(k, &ops);
     return n;
 }

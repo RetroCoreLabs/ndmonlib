@@ -71,6 +71,14 @@ typedef struct MonTadadmService {
     int poll_counter;
     uint32_t hold_end_ms;
     bool poll_started;
+    /* The FD walk: the links it takes (made at the rebuild, 115005B), the next one, whether a walk is
+     * running, the host time the walk has reached, and the system whose acknowledgement of the last
+     * FD (XFSND 121014B, XFWTF) is awaited (0: none). */
+    uint8_t walk[MON_TAD_LINKS];
+    uint32_t walk_len, walk_pos;
+    bool walking;
+    uint32_t step_ms;
+    uint16_t fd_wait_system;
 } MonTadadmService;
 
 /** @brief START-TADADM: TADADM's start-up, in the measured order - XFPRV (A -1; nothing is kept, as

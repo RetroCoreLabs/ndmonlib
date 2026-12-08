@@ -393,9 +393,20 @@ Still stops by name, each named:
     `mon_tadadm_service_tick` (`src/tadadm/mon_tadadm_service.c`; the host calls it with its milliseconds):
     the counter from -20, FD with a 6-byte buffer from TADADM's port for every bound TAD whose partner is on
     another system; test `tadadm_service` (FD at 57 s and 114 s after the first tick, received as T 3),
-    failed first. Not built: a poll FD to a partner on this system (which TADs the walk takes, the check at
-    110006B, not read; not measured), and XFWTF's wait (0.1-0.2 s on lane 2) is not modelled - the next HOLD
-    starts when the last one would end. sintranx must call the tick (not wired yet).
+    failed first.
+  - **XFWTF's wait measured and BUILT, 2026-12-08** (nd-lang `docs/measurements/tadadm-fd-xfwtf-lane2-2026-12-08.md`,
+    three FDs): the FD's XFSND 121014B returned 1 ms after the other system's acknowledgement datagram of
+    that message, 0.19-0.20 s after the call, and the next round's 19 HOLDs count from that return (56.988 s,
+    57.000 s send to send-return). Built: the network table has `unacknowledged` (messages to a system not
+    yet acknowledged, and the time of the last acknowledgement); the tick walks one FD at a time and starts
+    the next HOLD at the acknowledgement's time. Test `tadadm_service` (HOLD after the FD ends 3 s after the
+    acknowledgement, second FD 19 HOLDs after it), failed first. Not measured: what happens when no
+    acknowledgement comes (the walk waits).
+  - **Which TADs the walk takes, read in the carve** (same file, section 2): 115005B lists every TAD whose
+    table word (110425B+X) and 110006B value are non-zero and whose partner's XFM2P returns T >= 0, grouped by
+    the partner's system; no system-number test anywhere. So a partner on this system would get the poll FD
+    too. NOT MEASURED on lane 2 (no local CONNECT-TO run), so not built: the tick still skips a partner on
+    this system. Settled by: lane 2, CONNECT-TO to the same system, the guest trace of TADADM's walk.
 - Where the receiving SINTRAN puts a message from another system, and how large it makes its buffer:
   this kernel keeps XMCSM as the size. Measured only that TADADM wrote 28 bytes over a 13-byte
   request that came with XMCSM 0400h, which a larger receive buffer would also allow.

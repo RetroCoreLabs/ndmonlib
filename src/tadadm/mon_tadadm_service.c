@@ -131,7 +131,8 @@ static int to_partner(MonTadadmService *s, const MonTad *tad, uint8_t type, cons
 #define POLL_BUFFER 6u
 
 /* One FD of the walk (115144B): XFGET 6 bytes, XFSCM, XFWHD, XFSND 121014B from TADADM's port (X 11B on lane
- * 2; on the wire its source port 04EBh). XFWTF has nothing to wait for here (as to_partner). */
+ * 2; on the wire its source port 04EBh). XFWTF's wait (the other system's acknowledgement) is made by
+ * mon_tadadm_service_tick. */
 static int poll_fd(MonTadadmService *s, const MonTad *tad, const char **why) {
     static char text[256];
     MonXmsg *k = s->k;
@@ -158,26 +159,65 @@ int mon_tadadm_service_tick(MonTadadmService *s, uint32_t now_ms, const char **w
         s->hold_end_ms = now_ms + POLL_HOLD_MS;
         return MON_TADADM_OK;
     }
-    while ((int32_t)(now_ms - s->hold_end_ms) >= 0) {
+    for (;;) {
+        if (s->fd_wait_system != 0u) {
+            /* The FD's XFSND 121014B (XFWTF) to another system returns when that system's acknowledgement
+             * of the message arrives: on lane 2 the return came 1 ms after the acknowledgement frame, 0.19 s
+             * after the call (nd-lang docs/measurements/tadadm-fd-xfwtf-lane2-2026-12-08.md). The walk goes
+             * on from that moment. */
+            static char text[200];
+            const MonXmsgNetOps *ops = mon_xmsg_net(s->k);
+            if (!ops || !ops->unacknowledged) {
+                (void)snprintf(text, sizeof text,
+                               "TADADM's FD XFSND 121014B (XFWTF) to system %u: the network cannot say when it is acknowledged",
+                               (unsigned)s->fd_wait_system);
+                *why = text;
+                return MON_TADADM_STOP;
+            }
+            uint32_t acked_ms = 0;
+            if (ops->unacknowledged(ops->ctx, s->fd_wait_system, &acked_ms) > 0) return MON_TADADM_OK;
+            s->fd_wait_system = 0u;
+            s->step_ms = acked_ms;
+        }
+        if (s->walking && s->walk_pos < s->walk_len) {
+            /* One step call of the walk (114735B): one FD. */
+            const MonTadLink *l = &s->links[s->walk[s->walk_pos++]];
+            if (!l->used || !l->tad || l->tad->portno == 0u) continue;
+            if (poll_fd(s, l->tad, why) != MON_TADADM_OK) return MON_TADADM_STOP;
+            s->fd_wait_system = l->tad->partner_system;
+            continue;
+        }
+        if (s->walking) {
+            /* The call after the walk (index = limit) counts the counter again and HOLDs. */
+            s->walking = false;
+            s->poll_counter++;
+            s->hold_end_ms = s->step_ms + POLL_HOLD_MS;
+        }
+        if ((int32_t)(now_ms - s->hold_end_ms) < 0) return MON_TADADM_OK;
         /* The HOLD ended: the next step call. MIN the counter; at 0 the list is made again. */
+        s->step_ms = s->hold_end_ms;
         s->poll_counter++;
         if (s->poll_counter == 0) {
             s->poll_counter = POLL_ROUND;
             const uint16_t local = mon_xmsg_system_number_of(s->k);
-            int walked = 0;
+            s->walk_len = 0u;
+            s->walk_pos = 0u;
             for (size_t i = 0; i < MON_TAD_LINKS; i++) {
                 const MonTadLink *l = &s->links[i];
+                /* A partner on this system: not built (the carve's list has no system test, but the poll
+                 * to a local partner is not measured; BUGS.md M79). */
                 if (!l->used || !l->tad || l->tad->portno == 0u || l->tad->partner_system == local) continue;
-                if (poll_fd(s, l->tad, why) != MON_TADADM_OK) return MON_TADADM_STOP;
-                walked = 1;
+                s->walk[s->walk_len++] = (uint8_t)i;
             }
-            /* With TADs in the list the rebuild call returned into the walk and did not HOLD; the call after
-             * the walk counts the counter again and HOLDs. */
-            if (walked) s->poll_counter++;
+            /* With TADs in the list the rebuild call returns into the walk and does not HOLD (115005B's
+             * MIN of its return address). */
+            if (s->walk_len > 0u) {
+                s->walking = true;
+                continue;
+            }
         }
         s->hold_end_ms += POLL_HOLD_MS;
     }
-    return MON_TADADM_OK;
 }
 
 /* The routed connect letter (type XMROU): the free/busy count, written over the letter with XFWRI+XFRES
