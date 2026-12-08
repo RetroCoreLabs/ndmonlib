@@ -76,6 +76,23 @@ examples:
 
 
     mon_number: 14
+calling:
+  nd100:
+    measured:
+      - what: 'T 1 (own terminal), A 1, D 27B, X 4153B as the real COSMOS CONNECT-TO loads them before it prints "-- CONNECTION TIMEOUT --": the skip return, A D T X as loaded. Whether output still waiting for the terminal is thrown away was not seen. Every other T: not measured.'
+        evidence: 'Guest MON trace of SINTRAN III VSX/500 L on nd100x (lane 2), (SYSTEM)COS-CONN-TO-E02:PROG at P=135066B: [GMON 14B] A=000001 D=000027 T=000001 X=004153, [GRET 14B] skip A=000001 D=000027 T=000001 X=004153 (nd-lang docs/measurements/connect-to-sintranx-lane2-2026-12-08.md section 2)'
+    available: true
+    params:
+      - {name: DeviceNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT DEVNO'},
+          note: 'The work part takes T 1 only (the measured case); every other number stops by name'}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: measured, example: mac, note: 'JMP ERROR straight after MON 14; COS-CONN-TO-E02: the skip return for T 1'}
+  nd500:
+    available: false
+    note: 'Not measured from an ND-500 program; the ND-500 entry stops by name.'
 compatibility:
   manual_box:     # the manual's compatibility box, exact words
     machines: ND-100 and ND-500
@@ -97,3 +114,13 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: implemented
+  last_updated: '2026-12-08'
+  note: 'ND-100 form for T 1 on a plain console only (mon_work_14B_ClearOutBuffer): the skip return, nothing else done; such a console gets every byte as it is written, so ndmonlib holds none to clear. Whether SINTRAN III drops output still in its ring buffer is not measured. T 1 on a TAD (whose driver holds text until 7RFI) stops by name. Other device numbers and the ND-500 entry stop by name (ndmonlib BUGS M88).'
+changes:
+  - date: '2026-12-08'
+    field: calling
+    old: (none)
+    new: 'The calling block: ND-100 T 1 measured (the skip return, A D T X as loaded); ND-500 not available'
+    why: 'COS-CONN-TO-E02 run on sintranx calls 14B with T 1 after TADADM sends FD and stopped there (nd-lang docs/measurements/connect-to-sintranx-lane2-2026-12-08.md section 3); the real one on lane 2 gets the skip return (section 2)'

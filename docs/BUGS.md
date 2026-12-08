@@ -6,6 +6,17 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M88 - 14B ClearOutBuffer: built for an ND-100 caller with T 1 on a plain console; the rest stops by name (open, 2026-12-08)
+
+Measured on lane 2 (nd-lang `docs/measurements/connect-to-sintranx-lane2-2026-12-08.md` section 2, guest MON
+trace): the real `COS-CONN-TO-E02` calls 14B at P=135066B with T 1 before it prints `-- CONNECTION TIMEOUT --`;
+SINTRAN III gives the skip return with A 1, D 27B, T 1, X 4153B as loaded. Built (`test_calling` test_14B, failed
+first): T 1 gives the skip return and changes nothing. On a plain console ndmonlib holds no output (every byte goes to
+write_char as it is written). Open, each stops by name: any T but 1; T 1 on a TAD, whose driver
+(`mon_tad_driver.c`) holds the text of the letter being made until 7RFI, so what COBUF does to that text is not
+known; the ND-500 entry. Not measured: whether SINTRAN III throws away bytes still in its own output ring buffer
+(the carve `014B-ClearOutBuffer` puts COBUF in one body with CIBUF, but the MON 14 -> COBUF link is not followed).
+
 ## M87 - 227B SetEscLocalChars on the ND-100: built for terminal 1 and the escape character 33B (open, 2026-12-08)
 
 Measured on lane 2 (nd-lang `docs/measurements/escape-local-chars-2026-12-07.md` section ELOCB, probe ELOCB): T 1,

@@ -626,6 +626,43 @@ static inline MonResult mon_nd500_13B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 14B ClearOutBuffer (metadata/calls/14B_CLEAROUTBUFFER.yaml) ------------------------------------------- */
+typedef struct MonArgs_14B {
+    uint32_t DeviceNumber;
+} MonArgs_14B;
+MonResult mon_work_14B_ClearOutBuffer(MonContext *ctx, MonArgs_14B *a);
+
+static inline int mon_fetch_nd100_14B(MonNd100 *c, MonArgs_14B *a)
+{
+    a->DeviceNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_14B(MonContext *ctx, MonNd100 *c, const MonArgs_14B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_14B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_14B a;
+    a.DeviceNumber = 0;
+    const int e = mon_fetch_nd100_14B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_14B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_14B_ClearOutBuffer(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_14B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 15B SETUP (metadata/calls/15B_SETUP.yaml) ---------------------------------------------------- */
 typedef struct MonArgs_15B {
     uint32_t ByteCount;

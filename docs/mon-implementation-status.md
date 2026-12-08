@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 24 | 9.9% |
-| In progress | 83 | 34.3% |
-| Stub | 135 | 55.8% |
+| In progress | 84 | 34.7% |
+| Stub | 134 | 55.4% |
 | **Total** | **242** | 100% |
 
 Status values:
@@ -62,15 +62,16 @@ Table columns:
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 
-## In progress - 83
+## In progress - 84
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `1B` | InByte (INBT) | In progress | 182 | `mon_1B_InByte` |  |
+| `1B` | InByte (INBT) | In progress | 180 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | In progress | 102 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `7B` | ReadBlock (RPAGE) | In progress | 32 | `mon_7B_ReadBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `10B` | WriteBlock (WPAGE) | In progress | 32 | `mon_10B_WriteBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
+| `14B` | ClearOutBuffer (COBUF) | In progress | 19 | `mon_14B_ClearOutBuffer` |  |
 | `15B` | SETUP (SETUP) | In progress | 25 | `mon_15B_SETUP` |  |
 | `16B` | GetTerminalType (MGTTY) | In progress | 48 | `mon_16B_GetTerminalType` |  |
 | `17B` | SetTerminalType (MSTTY) | In progress | 65 | `mon_17B_SetTerminalType` |  |
@@ -120,7 +121,7 @@ Table columns:
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | In progress | 18 | `mon_260B_UserControl` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 55 | `mon_267B_TimeOut` |  |
-| `276B` | EnableLocal (ELOFU) | In progress | 19 | `mon_276B_EnableLocal` |  |
+| `276B` | EnableLocal (ELOFU) | In progress | 24 | `mon_276B_EnableLocal` |  |
 | `277B` | DisableLocal (DLOFU) | In progress | 19 | `mon_277B_DisableLocal` |  |
 | `300B` | SetEscapeHandling (EUSEL) | In progress | 18 | `mon_300B_SetEscapeHandling` |  |
 | `301B` | StopEscapeHandling (DUSEL) | In progress | 16 | `mon_301B_StopEscapeHandling` |  |
@@ -128,7 +129,7 @@ Table columns:
 | `303B` | OffEscLocalFunction (ELOFF) | In progress | 19 | `mon_303B_OffEscLocalFunction` |  |
 | `306B` | GetTerminalMode (GTMOD) | In progress | 31 | `mon_306B_GetTerminalMode` |  |
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
-| `310B` | In8AndFlag (TBIN8) | In progress | 115 | `mon_310B_In8AndFlag` |  |
+| `310B` | In8AndFlag (TBIN8) | In progress | 118 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 74 | `mon_313B_InBufferState` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 113 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
@@ -150,13 +151,12 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 135
+## Stub - 134
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
 | `5B` | ReadScratchFile (RDISK) | Stub | 6 | `mon_5B_ReadScratchFile` |  |
 | `6B` | WriteScratchFile (WDISK) | Stub | 7 | `mon_6B_WriteScratchFile` |  |
-| `14B` | ClearOutBuffer (COBUF) | Stub | 6 | `mon_14B_ClearOutBuffer` |  |
 | `23B` | In8Bytes (B8INB) | Stub | 6 | `mon_23B_In8Bytes` |  |
 | `26B` | GetLastByte (LASTC) | Stub | 6 | `mon_26B_GetLastByte` |  |
 | `31B` | IOInstruction (EXIOX) | Stub | 7 | `mon_31B_IOInstruction` |  |

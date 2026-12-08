@@ -3090,6 +3090,25 @@ static size_t in_peek(void *c, uint8_t *out, size_t max)
     for (size_t i = 0; i < n && i < max; i++) out[i] = (uint8_t)in_text[in_pos + i];
     return n;
 }
+/* 14B ClearOutBuffer on the ND-100, as the real COS-CONN-TO-E02 calls it before it prints
+ * "-- CONNECTION TIMEOUT --": T 1, the skip return, A D T X as loaded (lane 2 guest MON trace,
+ * P=135066B: [GMON 14B] A=000001 D=000027 T=000001 X=004153, [GRET 14B] skip with the same; nd-lang
+ * docs/measurements/connect-to-sintranx-lane2-2026-12-08.md section 2). Any other T was not
+ * measured and stops by name. */
+static void test_14B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 14B ClearOutBuffer ==\n");
+    nd100_init(&c); c.t = 1; c.a = 1; c.d = 027; c.x = 04153;
+    run_nd100(&ctx, &c, 014);
+    check(!ctx.halt_requested && c.skip == 1 && c.a == 1 && c.d == 027 && c.t == 1 && c.x == 04153,
+          "ND-100 14B T 1: the skip return, A D T X as loaded (lane 2, COS-CONN-TO-E02 P=135066B)");
+    check(out_len == 0, "ND-100 14B T 1 prints nothing");
+    nd100_init(&c); c.t = 2; c.a = 1;
+    run_nd100(&ctx, &c, 014);
+    check(ctx.halt_requested, "ND-100 14B T 2: not measured, stopped by name");
+}
+
 static void test_66B(void)
 {
     MonContext ctx; MonNd100 c;
@@ -3164,6 +3183,7 @@ int main(void)
     test_32B();
     test_36B_307B();
     test_66B();
+    test_14B();
     test_322B();
     test_336B();
     test_343B();

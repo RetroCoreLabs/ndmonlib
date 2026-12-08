@@ -745,7 +745,7 @@ void mon_register_all_handlers(void) {
         "Clears a device output buffer. Output to character devices, e.g. terminals, are temporarily stored i",  /* Description */
         "[I] DeviceNumber (INTEGER): Logical device number. See appendix B. Use 1 for your own terminal.",  /* Parameter details */
         mon_14B_ClearOutBuffer,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 T 1 measured and built; the rest stops by name */
         1             /* Param count */
     );
     mon_register_ex(
