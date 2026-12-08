@@ -437,6 +437,31 @@ static void part_two_systems(void) {
                       strstr(why, "M80") != NULL,
                   "@TADADM on 901: 769's line (no user yet, a partner on another system) stops by name");
         }
+        if (!conn) {
+            /* TADADM's FD poll (nd-lang docs/measurements/tadadm-fd-step-lane2-2026-12-08.md): HOLDs of
+             * 3 s; with a partner on another system the FD walk comes every 19 HOLDs (57 s), from
+             * TADADM's own port, a 6-byte buffer. The first tick starts the first HOLD. */
+            const uint32_t t0 = 1000000u;
+            check(mon_tadadm_service_tick(&s, t0, &why) == MON_TADADM_OK, "the first tick starts the HOLD loop");
+            int fds = 0;
+            uint32_t first = 0, second = 0;
+            for (uint32_t ms = t0; ms <= t0 + 120000u; ms += 100u) {
+                check(mon_tadadm_service_tick(&s, ms, &why) == MON_TADADM_OK, "tick");
+                pass(na, nb, &t, 100u, &bad);
+                int type;
+                while ((type = take(ka, CONN, cport, b, &n, &from)) > 0) {
+                    /* XFSEC + XFHIP: received as high priority (T 3, as role 54h on lane 2). */
+                    static const uint8_t k_fd[] = {0x00, 0x00, 0x00, 0x02, 0xFD, 0x00};
+                    check(type == MON_XM_THI && n == sizeof k_fd && memcmp(b, k_fd, n) == 0 && from == s.magic,
+                          "FD from TADADM's port to CONNECT-TO on 100");
+                    if (fds == 0) first = ms; else if (fds == 1) second = ms;
+                    fds++;
+                }
+            }
+            /* 20th tick of the 3 s loop is the rebuild: 19 HOLDs from start, then every 19. */
+            check(fds == 2 && first == t0 + 57000u && second == t0 + 114000u,
+                  "FD at 57 s and 114 s: 19 HOLDs of 3 s each, the rebuild call walks at once");
+        }
         check(put(ka, CONN, cport, k_disconn, sizeof k_disconn, tad_magic, 0u, 0) == 1, "DISCONN from 100");
         pump(na, nb, t, &bad);
         pass(na, nb, &t, 1000u, &bad);

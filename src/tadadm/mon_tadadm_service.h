@@ -66,6 +66,11 @@ typedef struct MonTadadmService {
     MonTadHostFn host_fn; /* set by the host before START-TADADM */
     void *host;
     MonTadLink links[MON_TAD_LINKS]; /* the TAD driver's side of each bound TAD */
+    /* TADADM's HOLD loop (mon_tadadm_service_tick): the counter at 111147B of segment 036, -20 at start;
+     * the host time the current 3 s HOLD ends; whether the loop has started (the first tick). */
+    int poll_counter;
+    uint32_t hold_end_ms;
+    bool poll_started;
 } MonTadadmService;
 
 /** @brief START-TADADM: TADADM's start-up, in the measured order - XFPRV (A -1; nothing is kept, as
@@ -107,6 +112,20 @@ int mon_tadadm_service_prompt(MonTadadmService *s, MonTad *tad, const char *prom
  *         (tad-login-lane2 section 6 step 9; none was sent to a partner on another system).
  *  @return MON_TADADM_OK or MON_TADADM_STOP. */
 int mon_tadadm_service_logged_out(MonTadadmService *s, MonTad *tad, const char **why);
+
+/** @brief TADADM's HOLD loop and its FD poll (nd-lang docs/measurements/tadadm-fd-step-lane2-2026-12-08.md;
+ *         segment 036 S3TAD 114715B-115123B). TADADM HOLDs 3 s (MON 104B) again and again; each HOLD's end
+ *         counts the counter at 111147B up from -20. When it reaches 0 the list of TADs is made again and the
+ *         counter set to -20: with no TAD in the list the call HOLDs (20 HOLDs per round); with TADs in it the
+ *         call returns past its HOLD into the walk, one FD (`00 00 00 02 FD 00`, a 6-byte buffer, XFSND
+ *         121014B from TADADM's own port) per TAD, then HOLDs - 19 HOLDs per round, an FD every 57 s plus
+ *         the sends' time (57.10-57.20 s on lane 2). Built for TADs whose partner is on another system only:
+ *         that is the case measured; which TADs the walk takes (the check at 110006B) was not read, so a
+ *         partner on this system gets no poll FD here (BUGS.md M79).
+ *         The host calls this on the service's thread with any monotonic milliseconds, often enough (the
+ *         loop runs on whole 3 s HOLDs); the first call after START-TADADM starts the first HOLD.
+ *  @return MON_TADADM_OK or MON_TADADM_STOP. */
+int mon_tadadm_service_tick(MonTadadmService *s, uint32_t now_ms, const char **why);
 
 /** @brief @TADADM: the line of the TAD with this number (mon_tadadm_list_line), or the NOT POSSIBLE
  *         text's first line when TADADM is not running.

@@ -123,6 +123,63 @@ static int to_partner(MonTadadmService *s, const MonTad *tad, uint8_t type, cons
     return MON_TADADM_OK;
 }
 
+/* The HOLD loop's constants (segment 036 S3TAD): the HOLD at 111151B-111154B is 3 units of type 2
+ * (seconds); the counter's start value at 111150B is 177754B (-20). */
+#define POLL_HOLD_MS 3000u
+#define POLL_ROUND (-20)
+/* TADADM's FD in the walk: XFGET with A 6 (lane 2, the host-timed trace, 105.655 s), so a 6-byte buffer. */
+#define POLL_BUFFER 6u
+
+/* One FD of the walk (115144B): XFGET 6 bytes, XFSCM, XFWHD, XFSND 121014B from TADADM's port (X 11B on lane
+ * 2; on the wire its source port 04EBh). XFWTF has nothing to wait for here (as to_partner). */
+static int poll_fd(MonTadadmService *s, const MonTad *tad, const char **why) {
+    static char text[256];
+    MonXmsg *k = s->k;
+    uint16_t msg = 0;
+    int st = mon_xmsg_get(k, MON_TADADM_TASK, POLL_BUFFER, &msg);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFGET for the FD poll", st);
+    st = mon_xmsg_set_current(k, MON_TADADM_TASK, msg, -1);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFSCM for the FD poll", st);
+    uint8_t h[MON_TADADM_HEADER];
+    mon_tadadm_header(MON_TADADM_TYPE_ESCAPE, h);
+    st = mon_xmsg_write_header(k, MON_TADADM_TASK, h);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFWHD for the FD poll", st);
+    st = mon_xmsg_send(k, MON_TADADM_TASK, MON_XF_OPT_SEC | MON_XF_OPT_HIP, tad->partner_magic, s->port);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFSND 121014B of the FD poll", st);
+    return MON_TADADM_OK;
+}
+
+int mon_tadadm_service_tick(MonTadadmService *s, uint32_t now_ms, const char **why) {
+    if (s->phase != MON_TADADM_SVC_SERVING || !s->k) return MON_TADADM_OK;
+    if (!s->poll_started) {
+        /* The first step call: the counter -20 goes to -19 and the first HOLD starts. */
+        s->poll_started = true;
+        s->poll_counter = POLL_ROUND + 1;
+        s->hold_end_ms = now_ms + POLL_HOLD_MS;
+        return MON_TADADM_OK;
+    }
+    while ((int32_t)(now_ms - s->hold_end_ms) >= 0) {
+        /* The HOLD ended: the next step call. MIN the counter; at 0 the list is made again. */
+        s->poll_counter++;
+        if (s->poll_counter == 0) {
+            s->poll_counter = POLL_ROUND;
+            const uint16_t local = mon_xmsg_system_number_of(s->k);
+            int walked = 0;
+            for (size_t i = 0; i < MON_TAD_LINKS; i++) {
+                const MonTadLink *l = &s->links[i];
+                if (!l->used || !l->tad || l->tad->portno == 0u || l->tad->partner_system == local) continue;
+                if (poll_fd(s, l->tad, why) != MON_TADADM_OK) return MON_TADADM_STOP;
+                walked = 1;
+            }
+            /* With TADs in the list the rebuild call returned into the walk and did not HOLD; the call after
+             * the walk counts the counter again and HOLDs. */
+            if (walked) s->poll_counter++;
+        }
+        s->hold_end_ms += POLL_HOLD_MS;
+    }
+    return MON_TADADM_OK;
+}
+
 /* The routed connect letter (type XMROU): the free/busy count, written over the letter with XFWRI+XFRES
  * and sent plain to the sender (section 6 step 4). */
 static int serve_letter(MonTadadmService *s, uint32_t sender, const char **why) {

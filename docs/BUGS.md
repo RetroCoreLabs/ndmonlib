@@ -383,8 +383,19 @@ Still stops by name, each named:
     one lane-2 machine, START-TADADM, no link, host-timed guest MON trace): TADADM's 104B at P=114762B came
     every 2.992-3.001 s (102 calls over 303 s), and every 20th call (T 000137B) was 59.999 s from the next:
     20 x 3 s = 60.0 s exactly as the carve. So the 2.81 s is neither the HOLD's rounding nor the emulated
-    clock; it appears only with a partner on another system. Still NOT MEASURED: which HOLD ends early in
-    that run and why; settled by the same host-timed trace on B of the two-machine run.
+    clock; it appears only with a partner on another system. 
+  - **Measured with a partner and BUILT, 2026-12-08** (nd-lang `docs/measurements/tadadm-fd-step-lane2-2026-12-08.md`,
+    two linked lane-2 machines, host-timed trace on B): no HOLD ends early (every 104B 3.000 s); between two FDs
+    there are 19 HOLDs, and the walk starts as soon as a HOLD ends (XFGET A 6, XFSCM, XFWHD, XFSND 121014B from
+    port 11B; 0.1-0.2 s to the next HOLD). The carve says why: 115005B ends with `MIN` on its own return
+    address when the list is not empty, so the call that makes the list returns into the walk (114735B) and
+    does not HOLD. A round is 19 x 3 s + the walk with TADs, 20 x 3 s without. Built as
+    `mon_tadadm_service_tick` (`src/tadadm/mon_tadadm_service.c`; the host calls it with its milliseconds):
+    the counter from -20, FD with a 6-byte buffer from TADADM's port for every bound TAD whose partner is on
+    another system; test `tadadm_service` (FD at 57 s and 114 s after the first tick, received as T 3),
+    failed first. Not built: a poll FD to a partner on this system (which TADs the walk takes, the check at
+    110006B, not read; not measured), and XFWTF's wait (0.1-0.2 s on lane 2) is not modelled - the next HOLD
+    starts when the last one would end. sintranx must call the tick (not wired yet).
 - Where the receiving SINTRAN puts a message from another system, and how large it makes its buffer:
   this kernel keeps XMCSM as the size. Measured only that TADADM wrote 28 bytes over a 13-byte
   request that came with XMCSM 0400h, which a larger receive buffer would also allow.
