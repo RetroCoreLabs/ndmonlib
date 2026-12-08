@@ -829,7 +829,11 @@ static void test_connect_to_remote(void)
           && memcmp(got, k_answer, sizeof k_answer) == 0);
     CHECK(mon_xmsg_release(ka, CLIENT) == 1);
 
-    /* 7DCON from an 8-byte buffer (frame 77: XMCSM 0008h, body 6) crosses and is taken. */
+    /* 7DCON from an 8-byte buffer (frame 77: XMCSM 0008h, body 6) crosses and is taken. A plain
+     * message is queued there first: the high-priority one goes ahead of it (XMSG-API.md, XFHIP). */
+    CHECK(send_bytes(ka, CLIENT, pa, mb, 0u, "AB") == 1);
+    pump_ab(na, nb, t, &st_a, &why_a, &st_b, &why_b);
+    pass_two(na, nb, &t, 200u, &bad);
     static const uint8_t k_dcon[6] = {0x00, 0x00, 0x00, 0x02, 0x09, 0x00};
     CHECK(mon_xmsg_get(ka, CLIENT, 8u, &msg) == 1);
     CHECK(mon_xmsg_write(ka, CLIENT, 0u, k_dcon, sizeof k_dcon, 0, &written) == 1);
@@ -839,6 +843,9 @@ static void test_connect_to_remote(void)
     CHECK(st_a == 1 && st_b == 1);
     memset(&r, 0, sizeof r);
     CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_THI && r.length == sizeof k_dcon);
+    CHECK(mon_xmsg_release(kb, SERVER) == 1);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_TNO && r.length == 2u);
     CHECK(mon_xmsg_release(kb, SERVER) == 1);
     CHECK(bad == 0);
 

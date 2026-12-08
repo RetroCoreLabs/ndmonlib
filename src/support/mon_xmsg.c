@@ -883,12 +883,6 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
                        (unsigned)in->src_system, (unsigned)in->src_port, (unsigned)in->role);
         return not_built(k, text);
     }
-    if (type == MON_XM_THI && p->head != NO_INDEX) {
-        (void)snprintf(text, sizeof text,
-                       "a message from system %u with role %02Xh (XMTHI) for port %u, which has messages queued: its place is not measured",
-                       (unsigned)in->src_system, (unsigned)in->role, (unsigned)pn);
-        return not_built(k, text);
-    }
     if (in->xmcsm < in->length || in->xmcsm > MON_XMSG_MAX_MSG) {
         (void)snprintf(text, sizeof text, "a message from %u:%04X of %u bytes with XMCSM %u: a buffer smaller than its body "
                        "or larger than MON_XMSG_MAX_MSG is not measured",
@@ -900,7 +894,18 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
     XmsgMessage *x = &k->messages[m];
     x->type = type;
     x->sender_magic = ((uint32_t)in->src_system << 16) | in->src_port;
-    queue_tail(k, p, m);
+    if (type == MON_XM_THI) {
+        /* A high-priority message is queued at the head (NDInsight SINTRAN/XMSG/DOC/XMSG-API.md, XFHIP:
+         * "queued at head -> type XMTHI"), the rule mon_xmsg_send follows for one from this system.
+         * Where lane 2 put one that came from another system among messages already queued was not
+         * seen on the line (it is inside the receiving SINTRAN). */
+        x->next = p->head;
+        p->head = m;
+        if (p->tail == NO_INDEX) p->tail = m;
+        queued(k);
+    } else {
+        queue_tail(k, p, m);
+    }
     if (background) {
         p->wake = 0;
         mon_system()->background_restart[p->owner - 1u] = 1u;
