@@ -176,8 +176,8 @@ the session's read. The partner's 7ESCA replaces the host call `mon_tadadm_servi
 MON_TAD_EV_ENTER) and the banner letter goes (7BMMX 01 0000, 7ECKM 01, banner, 7SYCN 0002, CR LF ENTER,
 7RFI); in a program one 7RESE and MON_TAD_EV_ESCAPE_PROGRAM; with 7CESC 00 in force 7EDRS only. The log-in
 (`mon_login.c`) and LOGOUT (`mon_command_logout`) call the link at the measured places (7SYCN 0003, 7CESC 00,
-7ECKM FFh at the password; 7ECKM 01, 7SYCN 0006, 7CESC 01 after OK; at LOGOUT the date (worked out from a
-34-byte length, its bytes NOT MEASURED, item 3 below), 7CESC 00, 7BMMX 00
+7ECKM FFh at the password; 7ECKM 01, 7SYCN 0006, 7CESC 01 after OK; at LOGOUT CR LF and the date line with
+no CR LF of its own (measured byte for byte 2026-12-08, see below), 7CESC 00, 7BMMX 00
 0000, 7ECKM 00, 7CESC 00, CR LF --EXIT-- CR LF, 7SYCN 000Bh, end of letter, 7CESC 01) and print the same bytes
 as before on a terminal without a link. With the link the log-in does not echo the name (the partner echoes
 after 7ECKM 01). `mon_tadadm_service_logged_in` became `mon_tadadm_service_login_done`; new
@@ -187,6 +187,14 @@ longer sent (sections 1-5 show none there). Test `tad_driver` (92 checks; did no
 the measurement replayed on one system - every letter compared byte for byte, the host's date and
 WHO-IS-ON lines in place of lane 2's; ESCAPE at PASSWORD; ESCAPE in a program; the stops below. Test
 `tadadm_service` changed to drive ESCAPE and the log-in through the partner's letters (94 checks).
+
+LOGOUT's first letter, measured 2026-12-08 (nd-lang `docs/measurements/tad-logout-lane2-2026-12-08.md`, lane 2,
+libxmsg over HDLC and SINTRAN's CONNECT-TO on one system): 7BDAT of 34 bytes, CR LF and
+` 09.34.47     16 DECEMBER   1988` with no CR LF after it, then 7CESC 00 - the bytes ndmonlib already sent.
+CONNECT-TO on lane 2 shows `LOGOUT`, the date line and `--EXIT--`; the earlier note that only `--EXIT--`
+shows came from a transcript that left the date line out. Test `tad_driver` now compares the whole
+letter with the captured bytes at the measured clock (104 checks; that check fails when the date line is
+taken out of `mon_command_logout`). Not measured: the date line in another month, LOGOUT with a parameter.
 
 Still stops by name, or is not built:
 
@@ -234,10 +242,6 @@ Still stops by name, or is not built:
      the driver treats every ESCAPE after the log-in as in a program;
    - the prompt text: lane 2 sent `R@` after 7SYCN 000Ah; where the `R` comes from is not known - the host
      passes its prompt text to `mon_tadadm_service_prompt`;
-   - LOGOUT's first letter: the measurement (section 5) gives its length, 34 bytes, but not its bytes. That
-     it holds CR LF and the date line (32 bytes with DECEMBER), then 7CESC 00, is WORKED OUT from the 34-byte
-     length, not measured; the real bytes are NOT MEASURED (`mon_command_logout`, the "at LOGOUT the date"
-     in the third slice above);
    - the order of FCh/FDh on one system: they are sent XFSEC+XFHIP, so ndmonlib's kernel puts them first on
      the partner's port, ahead of the banner letter (FDh) and the OK letter (FCh); that order on lane 2 is
      NOT MEASURED - the trace shows they were sent, not where the partner found them among the driver's

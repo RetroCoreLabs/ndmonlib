@@ -363,16 +363,20 @@ static void session_one(void) {
     check(partner(k_in_logout, sizeof k_in_logout, &why) == 0 && s_event == MON_TAD_EV_INPUT, "7BDAT LOGOUT CR");
     before = mon_session_serve(&s_sess);
     check(host_line(line, sizeof line) && strcmp(line, "LOGOUT") == 0, "the session reads LOGOUT");
+    /* The clock at the instant of the measured letter, 1988-12-16 09:34:47 (SINTRAN's own clock on
+     * lane 2), so the whole letter is compared with the captured bytes. */
+    mon_clock_set_deterministic((time_t)598268087);
     check(mon_command_logout("", cwhy, sizeof cwhy) == MON_COMMAND_DONE, "LOGOUT runs");
+    mon_clock_set_deterministic(DECEMBER_EPOCH);
     (void)mon_session_serve(before);
     {
-        static const char text[] = "\r\n" DATE;
-        uint8_t want[48] = {0x00, 0x00, 0x00, 0x27, 0x01, 0x22};
-        memcpy(&want[6], text, 34u);
-        want[40] = 0x0E;
-        want[41] = 0x01;
-        want[42] = 0x00;
-        check(sizeof text - 1u == 34u && next_is(want, 43u), "section 5: CR LF and the date; 7CESC 00");
+        /* nd-lang docs/measurements/tad-logout-lane2-2026-12-08.md section 2, letter 1, byte for byte:
+         * 7BDAT of 34 bytes = CR LF and the date line with no CR LF of its own, then 7CESC 00. */
+        static const uint8_t want[] = {0x00, 0x00, 0x00, 0x27, 0x01, 0x22, 0x0D, 0x0A, 0x20, 0x30, 0x39,
+                                       0x2E, 0x33, 0x34, 0x2E, 0x34, 0x37, 0x20, 0x20, 0x20, 0x20, 0x20,
+                                       0x31, 0x36, 0x20, 0x44, 0x45, 0x43, 0x45, 0x4D, 0x42, 0x45, 0x52,
+                                       0x20, 0x20, 0x20, 0x31, 0x39, 0x38, 0x38, 0x0E, 0x01, 0x00};
+        check(next_is(want, (uint32_t)sizeof want), "section 5: the measured letter, CR LF and the date; 7CESC 00");
     }
     check(nothing_more(), "the rest waits for 7CERS");
     check(partner(k_cers, sizeof k_cers, &why) == 0 && next_is(k_out_reset, sizeof k_out_reset),

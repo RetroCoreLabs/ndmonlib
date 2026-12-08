@@ -1369,12 +1369,12 @@ int mon_command_logout(const char* params, char* why, size_t why_max) {
         mon_command_put_text("--EXIT--\r\n");
         return MON_COMMAND_DONE;
     }
-    /* A TAD (nd-lang docs/measurements/tad-driver-wire-2026-12-07.md section 5): the measurement gives
-     * the first letter's length, 34 bytes, but not its bytes. That it holds CR LF and the date (with
-     * DECEMBER the date line is 32 bytes without its CR LF), then 7CESC 00, is WORKED OUT from the
-     * 34-byte length; the real bytes of that letter are NOT MEASURED (BUGS.md M80). The next 7BMMX 00 0000, 7ECKM 00, 7CESC 00; the next starts with CR LF, "--EXIT--" CR LF,
-     * 7SYCN 000Bh, and ends there; the last is 7CESC 01 alone. On the console the bytes are the same as
-     * above. */
+    /* A TAD (nd-lang docs/measurements/tad-logout-lane2-2026-12-08.md section 2, every byte read on
+     * lane 2): the first letter is 7BDAT of CR LF (not written here; test_tad_driver shows
+     * it in the letter) and the date line with no CR LF of its own (32 bytes with DECEMBER), then 7CESC 00. The next 7BMMX 00
+     * 0000, 7ECKM 00, 7CESC 00; the next starts with CR LF, "--EXIT--" CR LF, 7SYCN 000Bh, and ends
+     * there; the last is 7CESC 01 alone. SINTRAN's CONNECT-TO shows the date line and --EXIT-- (same
+     * file, section 3). On the console the bytes are the same as above. */
     print_date_line(false);
     link->escape_enable(link->ctx, false);
     link->brk(link->ctx, 0u, 0u);
