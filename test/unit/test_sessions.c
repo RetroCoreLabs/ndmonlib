@@ -1240,6 +1240,15 @@ static void escape_to_handler(void)
     call(&s, 0267, "", 0400, 5);
     s_keep_mem = 0;
     check(escape_at_handler(031) && *s_keys == '\0', "267B and ESCAPE with a handler: on at the handler, ESCAPE taken");
+    /* 310B In8AndFlag (EUSLD) and the program computing (EUSLE): the same registers */
+    s_keys = "\033";
+    call(&s, 0310, "", 0, 1);
+    check(escape_at_handler(031) && *s_keys == '\0', "310B and ESCAPE with a handler: on at the handler (EUSLD)");
+    s_keys = "\033";
+    memset(&s_ctx, 0, sizeof s_ctx);
+    (void)mon_session_serve(&s);
+    check(mon_console_computing_to_handler(&s_ctx) == 1 && escape_at_handler(031) && *s_keys == '\0',
+          "computing and ESCAPE with a handler: on at the handler (EUSLE)");
     call(&s, 0301, "", 0, 1);
     s_keys = "\033";
     call(&s, 1, "", 0, 1);
@@ -1304,10 +1313,18 @@ static size_t nul_waiting(void *c, uint8_t *out, size_t max)
     return (size_t)s_nul;
 }
 
+static bool nul_typed(void *c)
+{
+    (void)c;
+    return true;
+}
+
 static void local_to_handler(void)
 {
     static ConsoleIO keys = {.write_char = out_put, .read_char = nul_read, .peek_char = nul_peek,
                              .char_available = nul_there, .peek_waiting = nul_waiting};
+    static ConsoleIO typed = {.write_char = out_put, .read_char = nul_read, .peek_char = nul_peek,
+                              .char_available = nul_there, .peek_waiting = nul_waiting, .is_typed = nul_typed};
     MonSession s;
     MonSession *before = mon_session();
     mon_session_init(&s);
@@ -1325,10 +1342,42 @@ static void local_to_handler(void)
           "267B and the LOCAL character with a 276B handler: on at the handler, A 4 T 4214B X 31B L 177777B (LOCFB)");
     s_nul = 1;
     call(&s, 1, "", 0, 1);
-    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "LOCAL") != NULL,
-          "1B reading the LOCAL character with a 276B handler: not measured, stops by name");
+    check(escape_at_handler(031) && s_nul == 0,
+          "1B and the LOCAL character with a 276B handler: on at the handler (LOCFC)");
+    /* 310B In8AndFlag, T 1: the same (LOCFD); on a typed console too, whose driver takes the bytes in
+     * as they come (mon_tin_arrive): the LOCAL character is left for the handler, not put in the buffer */
+    s_nul = 1;
+    call(&s, 0310, "", 0, 1);
+    check(escape_at_handler(031) && s_nul == 0,
+          "310B and the LOCAL character with a 276B handler: on at the handler (LOCFD)");
+    s.console = &typed;
+    s_nul = 1;
+    call(&s, 0310, "", 0, 1);
+    check(escape_at_handler(031) && s_nul == 0 && s.tin_count == 0u,
+          "310B on a typed console and the LOCAL character: on at the handler, nothing in the buffer (LOCFD)");
+    /* The program computes, in no call (LOCFF): the run library asks between slices */
+    s_nul = 1;
+    memset(&s_ctx, 0, sizeof s_ctx);
+    (void)mon_session_serve(&s);
+    check(mon_console_computing_to_handler(&s_ctx) == 1 && escape_at_handler(031) && s_nul == 0,
+          "computing and the LOCAL character with a 276B handler: on at the handler (LOCFF)");
+    memset(&s_ctx, 0, sizeof s_ctx);
+    check(mon_console_computing_to_handler(&s_ctx) == 0 && !s_ctx.escape_to_handler,
+          "computing, nothing typed: nothing");
+    s.console = &keys;
     s_nul = 0;
     call(&s, 0277, "", 0, 1);
+    s_nul = 1;
+    memset(&s_ctx, 0, sizeof s_ctx);
+    (void)mon_session_serve(&s);
+    check(mon_console_computing_to_handler(&s_ctx) == 0 && s_nul == 1,
+          "computing and a NUL with no 276B handler: left for the program");
+    s_nul = 0;
+    /* BUGS.md M87: the local character of a terminal other than 1 is not known */
+    s.terminal_no = 2u;
+    call(&s, 0276, "", 031, 1);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "276B") != NULL,
+          "276B on a terminal other than 1: stops by name");
     (void)mon_session_serve(before);
 }
 

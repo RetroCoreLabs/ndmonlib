@@ -66,6 +66,10 @@ void mon_tin_arrive(void) {
         const int next = c->peek_char(c->context);
         if (next < 0) return;                                   /* nothing typed now */
         if (mon_is_escape_break(TIN_DEVICE, (uint8_t)next)) return;   /* a user break: left */
+        /* the LOCAL character with a 276B handler on: left for the handler, never put in the buffer
+         * (nd-lang probe LOCFG: typed while the program asked 313B in a loop, 313B never counted it and
+         * the program went on at the handler) */
+        if (mon_local_goes_to_handler((uint8_t)next)) return;
         const int ch = c->read_char(c->context);
         if (ch < 0) return;
         (void)tin_step_in((uint8_t)ch);

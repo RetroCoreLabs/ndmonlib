@@ -15,6 +15,10 @@ kept per terminal (`mon_set_local_char`) and 230B and the LOCAL key use it. Open
 character other than 33B, a terminal other than 1, an RT program, the ND-500 form. Not measured: whether a new
 local character then works as the LOCAL key (ndmonlib takes it so).
 
+A terminal other than 1 (2026-12-08): 276B EnableLocal there now stops by name too, so its LOCAL key is never
+silently missed. Lane 2's scripts (nd-lang tools/image/lane2-nd100.sh, nd-session.sh) type on the console, terminal 1,
+only; no measurement of another terminal's local character or LOCAL key is possible with them.
+
 ## M86 - 200B XFWRI after a whole XFREA: the whole-message-read flag, built for programs (open parts, 2026-12-07)
 
 Measured on lane 2 (nd-lang `docs/measurements/xmsg-tadadm-functions-2026-12-06.md` section MONZC, probe MONZC):
@@ -64,17 +68,35 @@ does it for the ESCAPE it reads, 267B on every entry (so in every slice of its w
 committed. nd100x's run library sets P, A, T, X, L from them and leaves D and B.
 
 Open:
-- 310B and 503B with a handler on: stop by name (not measured).
-- D in the 1B case: 3777B was seen and the program's D at the MON 1 was not recorded.
-- The program computing (not in a call) when ESCAPE comes; what an ESCAPE typed in an XFRCV wait does
-  once a message comes; a second ESCAPE in the handler.
+- 503B with a handler on: stops by name. 503B is an ND-500 call (lane-2 probes of it are PLANC-500 programs)
+  and the ND-500 form of 300B and the handler entry are not built.
+- 310B: an ESCAPE after bytes already read in the same call stops by name (only an ESCAPE first in the wait
+  was measured).
+- What an ESCAPE typed in an XFRCV wait does once a message comes; a second ESCAPE in the handler; ESCAPE
+  while computing with no handler on (its text, M82).
 - The ND-500 form (nd500x run library): not built.
+
+Built 2026-12-08 (nd-lang `docs/measurements/user-escape-nd100-2026-12-07.md` section 3, probes EUSLD and
+EUSLE on lane 2): ESCAPE in a 310B wait and while the program computes went to the handler with the same
+registers (A 4, T 4214B, X the handler, L 177777B, D the program's own D 6). D in the 1B case is the
+program's own: probes LOCFC and LOCFG, which never load D, show the same 3777B. `test_sessions`
+escape_to_handler (1 check failed first, 310B); `mon_console_computing_to_handler`, which nd100x's run
+library calls between slices.
 
 The LOCAL character (2026-12-08): nd-lang probe LOCFB on lane 2 typed terminal 1's local character 0 into a
 267B wait with a 276B EnableLocal handler on; the program went on at that handler with the same registers
 (A 4, T 4214B, X the handler, L 177777B, D its own). Built (`test_sessions` local_to_handler, 2 checks failed
-first): `mon_console_local_to_handler` in 267B. Open: the LOCAL character read by 1B with the handler on
-(stops by name), in any other wait, and on a terminal other than 1 (its local character is not known).
+first): `mon_console_local_to_handler` in 267B.
+
+2026-12-08, probes LOCFC to LOCFG on lane 2 (nd-lang `docs/measurements/local-function-2026-12-07.md`): the
+LOCAL character with a 276B handler on went to the handler with the same registers in a 1B wait (LOCFC), a
+310B wait (LOCFD), a loop of 313B calls (LOCFG: 313B never counted the character) and while the program
+computed (LOCFF); in an XFRCV XFWTF wait on an empty port nothing happened in 60 s (LOCFE). Built
+(`test_sessions` local_to_handler, 4 checks failed first): 1B and 310B take the handler, the terminal
+driver (`mon_tin_arrive`) leaves the character in the console for it as it does ESCAPE, and
+`mon_console_computing_to_handler` serves the computing program. Open: a terminal other than 1 (M87, 276B
+stops by name there); 503B (ND-500 only); what the character typed in an XFRCV wait does once a message
+comes.
 
 ## M83 - 303B ELOFF and 302B ELON: the flag is built, the delayed ESCAPE is not (open, 2026-12-07)
 

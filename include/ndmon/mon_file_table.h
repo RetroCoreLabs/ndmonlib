@@ -727,6 +727,17 @@ int mon_console_escape_to_handler(struct MonContext* ctx);
  * when it is known (terminal 1: 0, probe ELOCA), else 0. */
 int mon_console_local_to_handler(struct MonContext* ctx);
 int mon_local_char_of_terminal(uint8_t* ch);
+/* mon_local_handler_take: the LOCAL character was taken from the own terminal; when 276B has set a handler,
+ * ctx is marked to continue there as for an ESCAPE into a 300B handler and 1 is given, else 0.
+ * mon_local_goes_to_handler: true when c is the own terminal's local character and a 276B handler is on;
+ * the terminal driver then leaves it in the console for the handler (mon_tin_arrive), as it does ESCAPE.
+ * mon_console_computing_to_handler: the program computes, in no MON call; the run library asks between
+ * slices. ESCAPE with a 300B handler on, or the LOCAL character with a 276B handler on, waiting in the
+ * console is taken and ctx marked to continue at the handler, with the registers measured in a wait
+ * (nd-lang probes EUSLE and LOCFF on lane 2); 1 then, else 0 and nothing is taken. */
+int mon_local_handler_take(struct MonContext* ctx);
+bool mon_local_goes_to_handler(uint8_t c);
+int mon_console_computing_to_handler(struct MonContext* ctx);
 
 /* Reclaim a byte that the ESCAPE poll above peeked and nobody read: returns it
  * (already LF->CR translated) and clears it, or -1 if there is none. A host that

@@ -2648,23 +2648,42 @@ int mon_local_char_of_terminal(uint8_t* ch) {
     return 1;
 }
 
-int mon_console_local_to_handler(MonContext* ctx) {
+bool mon_local_goes_to_handler(uint8_t c) {
     uint8_t local = 0u;
-    if (!mon_get_local_handler_enabled(1) || !mon_local_char_of_terminal(&local)) return 0;
-    mon_tin_arrive();
-    ConsoleIO* con = mon_session()->console;
-    if (!con || !con->peek_char) return 0;
-    const int c = con->peek_char(con->context);
-    if (c < 0 || (uint8_t)(c & 0x7F) != local) return 0;
-    if (con->read_char) con->read_char(con->context);   /* the LOCAL character is taken */
+    return mon_get_local_handler_enabled(1) && mon_local_char_of_terminal(&local) && (uint8_t)(c & 0x7F) == local;
+}
+
+/* The registers at the handler are those of an ESCAPE into a 300B handler, in every state measured: LOCFB
+ * (267B), LOCFC (1B), LOCFD (310B), LOCFF (computing); D and B stay the program's. */
+int mon_local_handler_take(MonContext* ctx) {
+    if (!mon_get_local_handler_enabled(1)) return 0;
     const uint16_t at = mon_get_local_handler_address(1);
     ctx->escape_to_handler = 1;
     ctx->escape_p = at;
-    ctx->escape_a = 4u;          /* LOCFB, as EUSLB */
+    ctx->escape_a = 4u;
     ctx->escape_t = 04214u;
     ctx->escape_x = at;
     ctx->escape_l = 0177777u;
     return 1;
+}
+
+int mon_console_local_to_handler(MonContext* ctx) {
+    if (!mon_get_local_handler_enabled(1)) return 0;
+    mon_tin_arrive();
+    ConsoleIO* con = mon_session()->console;
+    if (!con || !con->peek_char) return 0;
+    const int c = con->peek_char(con->context);
+    if (c < 0 || !mon_local_goes_to_handler((uint8_t)c)) return 0;
+    if (con->read_char) con->read_char(con->context);   /* the LOCAL character is taken */
+    return mon_local_handler_take(ctx);
+}
+
+/* ESCAPE and LOCAL while the program computes (nd-lang probes EUSLE and LOCFF, lane 2): the program went on
+ * at the handler with A 4, T 4214B, X the handler, L 177777B, D its own - as in a wait. With no handler
+ * on, nothing is taken here: what an ESCAPE then does to a computing ND-100 program is BUGS.md M82. */
+int mon_console_computing_to_handler(MonContext* ctx) {
+    if (mon_console_escape_to_handler(ctx)) return 1;
+    return mon_console_local_to_handler(ctx);
 }
 
 int mon_console_escape_to_handler(MonContext* ctx) {

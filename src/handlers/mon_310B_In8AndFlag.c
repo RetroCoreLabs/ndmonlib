@@ -90,6 +90,12 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
         mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
         return MON_ERROR;
     }
+    /* ESCAPE with a 300B handler on, or the LOCAL character with a 276B handler on, typed in the wait: the
+     * program goes on at the handler and the 310B does not come back (nd-lang probes EUSLD and LOCFD on
+     * lane 2: A 4, T 4214B, X the handler, L 177777B, D the program's own). Looked at on every entry, so
+     * in every slice of the wait. */
+    if (mon_console_escape_to_handler(ctx)) return MON_SUCCESS;
+    if (mon_console_local_to_handler(ctx)) return MON_SUCCESS;
     if (!mon_tin_available()) {
         ctx->wait_requested = 1; /* nothing typed yet: wait, as 1B and 21B do */
         ctx->wait_device = device_no;
@@ -129,8 +135,11 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
         }
         if (got == MON_TIN_ESCAPE) {
             if (mon_get_user_escape_enabled(1)) {
-                mon_request_halt(ctx, "In8AndFlag (310B): ESCAPE with a user escape handler (300B) on: not "
-                                      "measured (BUGS.md M84)");
+                /* only an ESCAPE first in the wait was measured (EUSLD; taken above); one after bytes
+                 * already read in this call is not */
+                if (n == 0u && mon_escape_handler_take(ctx)) return MON_SUCCESS;
+                mon_request_halt(ctx, "In8AndFlag (310B): ESCAPE after bytes read with a user escape handler "
+                                      "(300B) on: not measured (BUGS.md M84)");
                 return MON_ERROR;
             }
             mon_last_error_user_break();

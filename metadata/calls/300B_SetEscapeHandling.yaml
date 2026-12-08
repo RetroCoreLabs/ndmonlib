@@ -91,16 +91,18 @@ extraction:
   validated: true
   ocr_corrected: false
 emulation:
-  last_updated: '2026-12-07'
+  last_updated: '2026-12-08'
   verified:
     - claim: 'ND-100 background program on terminal 1, A the handler''s address (44B): the skip return with A 0. ESCAPE typed while the program waited in 1B on terminal 1 then went to the handler with A 4, D 3777B, T 4214B, X the handler''s address, L 177777B (one run); the 1B did not come back and the ESCAPE was not echoed.'
       evidence: 'nd-lang docs/measurements/user-escape-nd100-2026-12-07.md, probe EUSLA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
     - claim: 'ESCAPE typed while the program waited in 267B TimeOut (A the list address, D 6, T 5, X 7 loaded): the program went on at the handler with A 4, D 6 (its own D), T 4214B, X the handler''s address, L 177777B; the 267B did not come back. ESCAPE typed twice while the program waited in 200B XFRCV with XFWTF (T 100015B) on an empty port: nothing happened for 80 s, the handler was not entered and the XFRCV did not come back.'
       evidence: 'nd-lang docs/measurements/user-escape-nd100-2026-12-07.md section 2, probes EUSLB and EUSLC (SINTRAN III VSX/500 L on nd100x, lane 2)'
-    - claim: 'ndmonlib and the nd100x run library continue the program at the handler with those registers for an ESCAPE in 1B and in 267B (MonContext.escape_to_handler); 310B and 503B with a handler on stop by name.'
+    - claim: 'ESCAPE typed while the program waited in 310B In8AndFlag (T 1, D 6, X 7 loaded; EUSLD) and while it computed in a jump to itself (A 3, D 6, T 5, X 7 loaded; EUSLE): the program went on at the handler with A 4, D 6 (its own), T 4214B, X the handler''s address, L 177777B; the 310B did not come back. D in the 1B case is the program''s own: 3777B is the D of a program that has not loaded D (probes LOCFC and LOCFG show the same 3777B at the LOCAL handler).'
+      evidence: 'nd-lang docs/measurements/user-escape-nd100-2026-12-07.md section 3, probes EUSLD and EUSLE (SINTRAN III VSX/500 L on nd100x, lane 2, RUN_KEYS ESCAPE)'
+    - claim: 'ndmonlib and the nd100x run library continue the program at the handler with those registers for an ESCAPE in 1B, 267B and 310B and while the program computes (mon_console_computing_to_handler between slices); 503B with a handler on stops by name.'
       evidence: 'ndmonlib test_sessions escape_to_handler; nd100x tests/test_run_console.c'
   unverified:
-    - 'Registers at the handler while the program computes; D in the 1B case (3777B was seen, the program''s D at the MON 1 was not recorded); what an ESCAPE typed during an XFRCV wait does once a message comes; 310B and 503B; the ND-500 form (ndmonlib BUGS.md M84).'
+    - 'What an ESCAPE typed during an XFRCV wait does once a message comes; an ESCAPE in 310B after bytes were read in the same call (stops by name); 503B (an ND-500 call); a second ESCAPE in the handler; the ND-500 form (ndmonlib BUGS.md M84).'
 calling:
   nd100:
     available: true
@@ -121,3 +123,8 @@ changes:
     old: 'unverified: registers at the handler in other states; the ESCAPE delivery (M84); the ND-500 form'
     new: 'ESCAPE in 267B and in an XFRCV XFWTF wait as measured; the delivery built for 1B and 267B'
     why: 'nd-lang probes EUSLB, EUSLC (lane 2); ndmonlib BUGS.md M84'
+  - date: '2026-12-08'
+    field: emulation.verified, emulation.unverified
+    old: 'registers while computing, D in the 1B case and 310B not measured; 310B with a handler stops by name'
+    new: 'ESCAPE in 310B and while computing as measured and built; D is the program''s own'
+    why: 'nd-lang probes EUSLD, EUSLE, LOCFC, LOCFG (lane 2); ndmonlib BUGS.md M84'

@@ -91,8 +91,12 @@ emulation:
       evidence: 'nd-lang docs/measurements/local-function-2026-12-07.md, probe LOCFA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
     - claim: 'The LOCAL character (0 on terminal 1) typed while the program waited in 267B TimeOut, with a 276B handler on: the program went on at the handler with A 4, D its own D, T 4214B, X the handler''s address, L 177777B - the registers of an ESCAPE into a 300B handler; the 267B did not come back.'
       evidence: 'nd-lang docs/measurements/local-function-2026-12-07.md, probe LOCFB (lane 2, RUN_KEYS a NUL)'
+    - claim: 'The LOCAL character typed with a 276B handler on while the program waited in 1B on terminal 1 (LOCFC), in 310B In8AndFlag (LOCFD, D 6 X 7 loaded), while it asked 313B InBufferState in a loop (LOCFG; 313B never counted it) and while it computed in a jump to itself (LOCFF, A 3 D 6 T 5 X 7 loaded): each time the program went on at the handler with A 4, D its own (3777B where it had not loaded D), T 4214B, X the handler''s address, L 177777B; the call did not come back. Typed while the program waited in 200B XFRCV with XFWTF on an empty port (LOCFE): nothing happened in 60 s, nor after an ESCAPE then.'
+      evidence: 'nd-lang docs/measurements/local-function-2026-12-07.md section LOCFC to LOCFG (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1, RUN_KEYS a NUL)'
+    - claim: 'ndmonlib and the nd100x run library go to the handler in 1B, 267B, 310B and while the program computes (mon_console_computing_to_handler between slices); the terminal driver leaves the character in the console for it (mon_tin_arrive).'
+      evidence: 'ndmonlib test_sessions local_to_handler'
   unverified:
-    - 'The LOCAL key read by 1B or in any wait other than 267B with the handler on; a terminal other than 1 (its local character is not known); a program with no terminal (NPL: 33B); an RT program; the ND-500 form.'
+    - 'A terminal other than 1 (its local character is not known; 276B there stops by name, lane 2 drives the console only); what the LOCAL character typed in an XFRCV wait does once a message comes; 503B (an ND-500 call); a program with no terminal (NPL: 33B); an RT program; the ND-500 form.'
 calling:
   nd100:
     available: true
@@ -113,3 +117,8 @@ changes:
     old: 'no LOCAL key was delivered to the handler'
     new: 'the LOCAL character in a 267B wait goes to the handler with the registers measured; read by 1B with the handler on it stops by name'
     why: 'COS-CONN-TO-E02 disconnects on the local character; nd-lang probe LOCFB on lane 2'
+  - date: '2026-12-08'
+    field: emulation
+    old: 'the LOCAL character read by 1B with the handler on stops by name; other waits not measured'
+    new: 'to the handler in 1B, 310B, a 313B loop and while computing; nothing in an XFRCV wait; 276B on a terminal other than 1 stops by name'
+    why: 'nd-lang probes LOCFC, LOCFD, LOCFE, LOCFF, LOCFG on lane 2; ndmonlib BUGS.md M84, M87'
