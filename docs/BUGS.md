@@ -6,6 +6,17 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M89 - 267B TimeOut is not ended by an XMSG message to the program's port (open, 2026-12-08)
+
+Measured (nd-lang `docs/measurements/connect-to-sintranx-lane2-run2-2026-12-08.md` section 3): COS-CONN-TO-E02
+waits in MON 267B with the list (454B, 1), 6.0 s, between no-wait XFRCV calls. On lane 2 the TimeOut at
+P=130677B gets no `[GRET 267B]` in the guest MON trace and the program answers each message within 0.1 s; under
+ndmonlib the TimeOut runs its whole 6 s, so every answer CONNECT-TO sends to a TAD on another system comes on a
+6-second tick (1-6 s late). What ends the TimeOut on SINTRAN III (the XMSG kernel restarting the program, or
+something else) and with which registers the program goes on after it: not measured. Not built. Settled by: a
+lane-2 probe that waits in 267B with an XMSG port open and gets a message from another program, printing its
+registers after the call and the time it took.
+
 ## M88 - 14B ClearOutBuffer: built for an ND-100 caller with T 1 on a plain console; the rest stops by name (open, 2026-12-08)
 
 Measured on lane 2 (nd-lang `docs/measurements/connect-to-sintranx-lane2-2026-12-08.md` section 2, guest MON
@@ -332,6 +343,12 @@ Still stops by name, each named:
   into it on lane 2 (this kernel's current-message state differs), or the rule does not hold for it.
   Not resolved; TADADM keeps its 128-byte buffer (`SVC_BUFFER`, not measured). Settled by: lane 2,
   CONNECT-TO on one system, the guest MON trace of its calls after reading FC/FD.
+- TADADM's FCh/FDh and other systems (nd-lang `connect-to-sintranx-lane2-run2-2026-12-08.md` sections 5 and 6):
+  FD to a TAD partner on another system comes about every 57 s while the TAD stays connected (57.19 s and
+  57.05 s measured, the first 11.9 s to 51.1 s after the TAD opened; none after 7DCON); `to_partner` sends none
+  there, which the real CONNECT-TO did not mind (it logs out and comes back to @ either way). After FD,
+  CONNECT-TO only reads it (XFRCV, XFREA 6 bytes, release) on lane 2 and on ndmonlib: the -21 above came from
+  the XFWRI of the 28h record into FCh, whose buffer size is not measured; FD's 6 is.
 - Where the receiving SINTRAN puts a message from another system, and how large it makes its buffer:
   this kernel keeps XMCSM as the size. Measured only that TADADM wrote 28 bytes over a 13-byte
   request that came with XMCSM 0400h, which a larger receive buffer would also allow.
