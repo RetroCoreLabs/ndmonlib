@@ -246,6 +246,32 @@ static void part_one_system(void) {
     check(mon_tadadm_service_list(&s, 01401u, line, sizeof line, &why) == MON_TADADM_OK &&
               strcmp(line, "769/  0  BAK03 Enab      11 -     10      1 SYSTEM           <local>") == 0,
           "@TADADM: the measured line");
+    /* TADADM's FD poll to a TAD whose partner is on THIS system (nd-lang
+     * docs/measurements/tadadm-fd-local-lane2-2026-12-08.md): lane 2 sent it too, every 57.000 s, from
+     * TADADM's port (X 11B), XFSND 121014B returning in the same millisecond (nothing to wait for on this
+     * system), CONNECT-TO receiving it as high priority (XFRCV T 3). */
+    {
+        const uint32_t t0 = 5000u;
+        check(mon_tadadm_service_tick(&s, t0, &why) == MON_TADADM_OK, "local: the first tick starts the HOLD loop");
+        int fds = 0, other = 0;
+        uint32_t at[3] = {0u, 0u, 0u};
+        for (uint32_t ms = t0; ms <= t0 + 120000u; ms += 100u) {
+            check(mon_tadadm_service_tick(&s, ms, &why) == MON_TADADM_OK, "local: tick");
+            int type;
+            while ((type = take(k, CONN, cport, b, &n, &from)) > 0) {
+                if (type == MON_XM_THI && n == 6u && memcmp(b, k_fd, 6u) == 0 && from == s.magic) {
+                    if (fds < 3) at[fds] = ms;
+                    fds++;
+                } else if (from == s.magic || from == s.magic2) {
+                    other++;
+                }
+            }
+        }
+        check(other == 0, "local: nothing from TADADM's ports but the FD poll");
+        check(fds == 2 && at[0] == t0 + 57000u && at[1] == t0 + 114000u,
+              "local: FD at 57 s and 114 s (19 HOLDs of 3 s, no wait for an acknowledgement)");
+        if (fds != 2) printf("  local FDs: %d (%u %u)\n", fds, (unsigned)at[0], (unsigned)at[1]);
+    }
     char cwhy[120];
     MonSession *before = mon_session_serve(&sess);
     check(mon_command_logout("", cwhy, sizeof cwhy) == MON_COMMAND_DONE, "LOGOUT on the TAD's session");

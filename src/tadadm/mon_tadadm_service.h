@@ -127,9 +127,9 @@ int mon_tadadm_service_logged_out(MonTadadmService *s, MonTad *tad, const char *
  *         counter set to -20: with no TAD in the list the call HOLDs (20 HOLDs per round); with TADs in it the
  *         call returns past its HOLD into the walk, one FD (`00 00 00 02 FD 00`, a 6-byte buffer, XFSND
  *         121014B from TADADM's own port) per TAD, then HOLDs - 19 HOLDs per round, an FD every 57 s plus
- *         the sends' time (57.10-57.20 s on lane 2). Built for TADs whose partner is on another system only:
- *         that is the case measured; which TADs the walk takes (the check at 110006B) was not read, so a
- *         partner on this system gets no poll FD here (BUGS.md M79).
+ *         the sends' time (57.10-57.20 s on lane 2 to another system, whose acknowledgement the send waits
+ *         for; 57.000 s to a partner on this system, nd-lang docs/measurements/tadadm-fd-local-lane2-2026-12-08.md).
+ *         Every bound TAD is in the walk; the check at 110006B was not read (BUGS.md M79).
  *         The host calls this on the service's thread with any monotonic milliseconds, often enough (the
  *         loop runs on whole 3 s HOLDs); the first call after START-TADADM starts the first HOLD.
  *  @return MON_TADADM_OK or MON_TADADM_STOP. */

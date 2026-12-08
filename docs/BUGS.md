@@ -344,6 +344,19 @@ CONNECT-TO between two linked lane-2 SINTRANs, every frame). Built:
 
 Still stops by name, each named:
 
+- **The role byte (40h/54h/94h) and frame flags (82h/86h/92h/96h), read in the carve 2026-12-08, not built.**
+  Segment 076 S3XMK (NDInsight `tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/076-S3XMK/`).
+  Read: MFSND 125472B-125514B builds the word at B+135B from the old word AND 177000B (bits 9-15 kept), then
+  the word at B+67B (taken to be the caller's T; where B+67B is stored was NOT read): T bit 9 (XFSEC) sets
+  04h, T bit 13 (XFHIP) sets 10h, T bit 12 (XFBNC) sets 08h; bit 6 of word 1 of the block B+65B points to sets
+  40h (that block is not decoded); 125547B-125555B set 20h when word 11 of that block equals B+62B. YSEND
+  131571B-131725B always sets bit 10, and sets 80h when 04h is set and T bit 15 (XFWTF) is clear. That gives
+  94h for XFSEC+XFHIP without XFWTF (measured 94h) and 14h for 121014B, measured 54h: the 40h needs the B+65B
+  block's bit, not read. The code that puts this word into the frame bytes and the flag byte was NOT found
+  (the best lead: XHNRR 134612B passes B+135B through the pointer at 134635B = 121613B). Nothing built from
+  this. Settled by: following 121613B to the frame build, or a lane-2 probe set varying each XFSND option
+  with the wire logged.
+
 - TADADM's FCh/FDh buffer: lane 2 sent FD to another system with XMCSM 0006h, a 6-byte buffer by the
   rule above, but with a 6-byte buffer the real CONNECT-TO on the same system then does an XFWRI into
   that message and gets XMSG error -21 (sintranx connect_to_app). So either CONNECT-TO does not write
@@ -405,8 +418,12 @@ Still stops by name, each named:
   - **Which TADs the walk takes, read in the carve** (same file, section 2): 115005B lists every TAD whose
     table word (110425B+X) and 110006B value are non-zero and whose partner's XFM2P returns T >= 0, grouped by
     the partner's system; no system-number test anywhere. So a partner on this system would get the poll FD
-    too. NOT MEASURED on lane 2 (no local CONNECT-TO run), so not built: the tick still skips a partner on
-    this system. Settled by: lane 2, CONNECT-TO to the same system, the guest trace of TADADM's walk.
+    too. MEASURED and BUILT 2026-12-08 (nd-lang `docs/measurements/tadadm-fd-local-lane2-2026-12-08.md`): with
+    CONNECT-TO to its own system, lane 2's TADADM sent the FD to that TAD every 57.000 s (four sends, from its
+    port 11B, XFSND 121014B returning in the same millisecond, CONNECT-TO reading it as T 3); the fourth came after the
+    LOGOUT on the TAD and another program read it (not followed). The tick now walks every bound TAD and waits for an acknowledgement only
+    when the partner is on another system (test `tadadm_service` "local: ...", failed first). Not built: the
+    list's grouping by system (one entry per link here) and the 110006B check.
 - Where the receiving SINTRAN puts a message from another system, and how large it makes its buffer:
   this kernel keeps XMCSM as the size. Measured only that TADADM wrote 28 bytes over a 13-byte
   request that came with XMCSM 0400h, which a larger receive buffer would also allow.

@@ -184,7 +184,9 @@ int mon_tadadm_service_tick(MonTadadmService *s, uint32_t now_ms, const char **w
             const MonTadLink *l = &s->links[s->walk[s->walk_pos++]];
             if (!l->used || !l->tad || l->tad->portno == 0u) continue;
             if (poll_fd(s, l->tad, why) != MON_TADADM_OK) return MON_TADADM_STOP;
-            s->fd_wait_system = l->tad->partner_system;
+            /* To a partner on this system the XFSND 121014B returned in the same millisecond on lane 2
+             * (nd-lang docs/measurements/tadadm-fd-local-lane2-2026-12-08.md): nothing to wait for. */
+            if (l->tad->partner_system != mon_xmsg_system_number_of(s->k)) s->fd_wait_system = l->tad->partner_system;
             continue;
         }
         if (s->walking) {
@@ -199,14 +201,15 @@ int mon_tadadm_service_tick(MonTadadmService *s, uint32_t now_ms, const char **w
         s->poll_counter++;
         if (s->poll_counter == 0) {
             s->poll_counter = POLL_ROUND;
-            const uint16_t local = mon_xmsg_system_number_of(s->k);
             s->walk_len = 0u;
             s->walk_pos = 0u;
             for (size_t i = 0; i < MON_TAD_LINKS; i++) {
                 const MonTadLink *l = &s->links[i];
-                /* A partner on this system: not built (the carve's list has no system test, but the poll
-                 * to a local partner is not measured; BUGS.md M79). */
-                if (!l->used || !l->tad || l->tad->portno == 0u || l->tad->partner_system == local) continue;
+                /* Every bound TAD, whatever system its partner is on: the carve's list has no system test,
+                 * and lane 2 polled a partner on this system too, every 57.000 s
+                 * (nd-lang docs/measurements/tadadm-fd-local-lane2-2026-12-08.md). The list's order (grouped
+                 * by the partner's system, 115005B) is not built: one entry per link, in link order. */
+                if (!l->used || !l->tad || l->tad->portno == 0u) continue;
                 s->walk[s->walk_len++] = (uint8_t)i;
             }
             /* With TADs in the list the rebuild call returns into the walk and does not HOLD (115005B's
