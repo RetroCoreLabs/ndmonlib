@@ -286,7 +286,13 @@ static int put_on_link(MonXmsgNet *n, NetLink *l, const MonXmsgNetSend *s, const
     sub.src_port = s->src_port;
     sub.xmcsm = s->xmcsm;
     uint16_t flags1 = 0;
-    if (xmsg_node_send_commit(&l->node, s->dst_system, &sub, s->length, n->now_ms, &flags1) != XMSG_OK) {
+    /* A letter sent back or forwarded keeps its first sender as source (forward variant, libxmsg
+     * ca85f9e); every other frame names this system (net_send refuses another source for those). */
+    const int foreign_source = s->src_system != mon_xmsg_system_number_of(n->k);
+    const int sent = foreign_source
+                         ? xmsg_node_send_commit_forward(&l->node, s->dst_system, &sub, s->length, n->now_ms, &flags1)
+                         : xmsg_node_send_commit(&l->node, s->dst_system, &sub, s->length, n->now_ms, &flags1);
+    if (sent != XMSG_OK) {
         xmsg_node_send_cancel(&l->node);
         *why = "XMSG: libxmsg did not take the message (send_commit): not built";
         return MON_XMSG_NOT_BUILT;
@@ -339,14 +345,14 @@ static int net_send(void *ctx, const MonXmsgNetSend *s, const char **why)
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }
-    if (s->src_system != mon_xmsg_system_number_of(n->k)) {
-        /* Lane 2 returned a broken letter with BOTH address fields the sender's (xmsg-remote-hdlc-2
-         * section 2), but libxmsg 1db3a8b writes its own system into the source field of every
-         * frame it sends (commit_at): such a frame cannot be sent as measured. Change request to
-         * the libxmsg owner in BUGS.md M79. */
+    if (s->src_system != mon_xmsg_system_number_of(n->k) && !s->forwarded) {
+        /* Another system as source is measured only for a letter XROUT sends back or forwards: lane 2
+         * returned a letter for a name nobody held with BOTH sub-header addresses the sender's
+         * (nd-lang connect-to-remote-lane2-2026-12-08.md section 6, frame 1094.141; earlier a broken
+         * letter, xmsg-remote-hdlc-2 section 2). Any other frame with a foreign source: not measured. */
         (void)snprintf(text, sizeof text,
-                       "XMSG: a frame to system %u with source system %u, not this one: libxmsg sends only its own system "
-                       "as source (BUGS.md M79, libxmsg request)",
+                       "XMSG: a frame to system %u with source system %u, not this one, that is not a returned or "
+                       "forwarded letter: not measured",
                        (unsigned)s->dst_system, (unsigned)s->src_system);
         *why = text;
         return MON_XMSG_NOT_BUILT;

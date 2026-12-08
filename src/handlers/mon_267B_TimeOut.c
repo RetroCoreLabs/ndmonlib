@@ -24,6 +24,8 @@
  * No Wait it also ends at the first byte waiting on the own terminal (MonSession.tmout_arm).
  * With the program's restart flag set when it starts (an XMSG message reached a port it armed with
  * XFWAK): back at once, RestartReason -1, D T X as loaded (nd-lang probe MONZF, BUGS.md M89).
+ * With the flag set while it waits (a message reached the armed port during the wait): back at once,
+ * RestartReason 1, D T X as loaded, the flag taken (nd-lang probe MONZG 1, BUGS.md M89).
  * Not built, and stopped by name: a call with No Wait on after a 1B miss that a byte read or an
  * earlier 267B has followed; such a call with bytes already waiting when it starts (BUGS.md M68);
  * unit type 0, a negative count and unit types above 4 (not measured).
@@ -48,6 +50,17 @@ static uint8_t* restart_flag(void) {
     const MonSession* s = mon_session();
     if (!s || s->rt_program || s->background_no < 1u || s->background_no > MON_BACKGROUND_MAX) return NULL;
     return &mon_system()->background_restart[s->background_no - 1u];
+}
+
+/* The restart flag of a background program set while it waits ends the wait (MONZG 1). */
+static int restart_flag_set(void) {
+    const uint8_t* const flag = restart_flag();
+    return flag && __atomic_load_n(flag, __ATOMIC_ACQUIRE) == 1u;
+}
+
+/* The same, or a byte waiting on the own terminal after a 1B miss under No Wait. */
+static int restart_flag_or_typed_byte(void) {
+    return restart_flag_set() || typed_byte_waiting();
 }
 
 /* The ND-500 entry the registry calls: the generated one (CALLG TimeOut, 3, NoTimeUnits,
@@ -107,7 +120,7 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
      * probe MONZF 1 on lane 2: 0 basic time units of 5670B; the next 267B ran its whole time, MONZF 2;
      * docs/measurements/timeout-restart-flag-2026-12-08.md there). A message with no wake-up bit set
      * does not end it (MONZE 1 and 2). BUGS.md M89: a flag left by an earlier program stops by name, as
-     * in 104B; a message to the woken port while the call already waits is not measured (open). */
+     * in 104B. A message to the woken port while the call already waits: see the wait below. */
     uint8_t* const flag = restart_flag();
     if (flag && !ctx->wait_retry) {
         if (*flag == 2u) {
@@ -122,8 +135,27 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
             return MON_SUCCESS;
         }
     }
-    const int held = mon_clock_hold_call_until(ctx, ms, "267B TimeOut", armed ? typed_byte_waiting : NULL);
+    /* A message reaching the port the program armed with XFWAK while the call waits sets the flag, and
+     * that ends the wait at once: back at P+1, RestartReason 1 (A 1 on the ND-100), D T X as loaded, the
+     * flag gone (nd-lang probe MONZG 1 on lane 2: back after 1573B units, at the 11B time of the send;
+     * the next 267B ran its whole time, MONZG 2; timeout-restart-flag-2026-12-08.md there). Checked in
+     * every slice of the wait, as the typed byte. An RT program has no restart flag here (restart_flag
+     * gives NULL): what its 267B does with a message to an armed port is not measured. */
+    int (*const early)(void) = armed ? restart_flag_or_typed_byte : flag ? restart_flag_set : NULL;
+    const int held = mon_clock_hold_call_until(ctx, ms, "267B TimeOut", early);
     if (held == 1) return MON_SUCCESS;   /* waits, made again */
+    if (held == 2 && restart_flag_set()) {
+        if (armed) {
+            mon_request_halt(ctx, "267B TimeOut after a 1B miss under No Wait, ended by an XMSG message to the "
+                                  "program's woken port: the state of the No Wait early end afterwards is not "
+                                  "measured (BUGS.md M89)");
+            return MON_ERROR;
+        }
+        *flag = 0u;
+        a->RestartReason = 1;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     /* ended at a typed byte: 3 (a byte read next gives 4); ran its time: 2, what a further 267B does
      * is not measured */
     if (armed) s->tmout_arm = (held == 2) ? 3u : 2u;

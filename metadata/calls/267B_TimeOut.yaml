@@ -143,6 +143,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONZB.MAC, lane 2, 2026-12-07 (nd-lang docs/measurements/moncall-267b-nd100-2026-12-05.md section MONZB)'
       - what: 'A background program armed its XMSG port with XFRCV 040015B (XFWAK) on the empty port, then sent a letter to XROUT, whose answer came to that port; then (5670B,1), D T X loaded 6 5 7: back at P+1 at once (0 units) with A 177777B (RestartReason -1) and D T X as loaded. The next (764B,1), with the answer still queued and not received, ran its whole time (765B units), A 0. With the port not armed (the same letter, no XFWAK) both ran their whole time (5670B and 764B units), A 0: a message queued at the port does not end 267B, the restart flag does. A message reaching the armed port while 267B already waits was not measured'
         evidence: 'nd-lang tools/image/nd100-probes/MONZF.MAC and MONZE.MAC, lane 2, 2026-12-08 (nd-lang docs/measurements/timeout-restart-flag-2026-12-08.md)'
+      - what: 'A background program armed its port with XFRCV 040015B (XFWAK) and waited in (5670B,1), D T X loaded 6 5 7; an RT program sent a message to that port 1573B units into the wait: back at P+1 at that moment with A 1 (RestartReason 1, break restarted) and D T X as loaded. The next (5670B,1), with the port not armed, ran its whole time although a second message came to the port during it, A 0. An RT program''s 267B with a message to its armed port was not measured'
+        evidence: 'nd-lang tools/image/nd100-probes/MONZG.MAC and MONZH.MAC, lane-2 run RTZ1, 2026-12-08 (nd-lang docs/measurements/timeout-restart-flag-2026-12-08.md section MONZG, MONZH)'
     available: true
     list_reg: A
     params:
@@ -167,7 +169,7 @@ calling:
       ndmonlib: src/handlers/mon_267B_TimeOut.c
       agrees: true
       checked: '2026-12-05'
-      note: 'Generated entries and one work part; the time is waited for as 104B (mon_clock_hold_call), RestartReason 0. A call made with No Wait on for the own terminal input stops by name (ndmonlib BUGS.md M68). With the background program''s restart flag set when it starts (an XMSG message reached a port it armed with XFWAK): back at once, RestartReason -1 (MONZF); a message to the armed port while it already waits is not measured (BUGS.md M89).'
+      note: 'Generated entries and one work part; the time is waited for as 104B (mon_clock_hold_call), RestartReason 0. A call made with No Wait on for the own terminal input stops by name (ndmonlib BUGS.md M68). With the background program''s restart flag set when it starts (an XMSG message reached a port it armed with XFWAK): back at once, RestartReason -1 (MONZF); a message to the armed port while it already waits ends the wait at once with RestartReason 1 (MONZG). Stopped by name: such an end after a 1B miss under No Wait; an RT program has no restart flag in ndmonlib (BUGS.md M89).'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -227,3 +229,8 @@ changes:
     old: 'no measurement of 267B and XMSG'
     new: 'the restart flag set by a message to an XFWAK-armed port ends 267B at once with RestartReason -1; a message to a port not armed does not'
     why: 'COS-CONN-TO-E02 answers within 0.1 s on lane 2 and on a 6 s tick under ndmonlib (BUGS.md M89); nd-lang probes MONZE and MONZF on lane 2'
+  - date: '2026-12-08'
+    field: calling.nd100.measured, handler_check.note
+    old: 'a message to the armed port while 267B already waits was not measured; ndmonlib waited the whole time'
+    new: 'a message reaching the XFWAK-armed port while 267B waits ends it at once at P+1 with RestartReason 1 (A 1), D T X as loaded, the restart flag taken'
+    why: 'the cause of the 6 s answer tick of COS-CONN-TO-E02 under sintranx (BUGS.md M89); nd-lang probes MONZG and MONZH on lane 2'

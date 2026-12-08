@@ -729,8 +729,8 @@ static int serve_remote_letter(MonXmsg *k, const uint8_t *b, uint32_t n, const c
          * (connect-to-remote-lane2-2026-12-08.md section 6): B's XROUT read the 21 bytes, put 02
          * (XRUNN) over byte 1 and sent them back with XFSND 004014B (XFFWD), A -1, D -1: frame
          * flags 86h, role 60h, XMCSM 0400h, destination AND source the sender; the program got
-         * T 2 (XMROU) with its own address from XFMST. The frame is built as measured; libxmsg
-         * writes its own system as source, so the network stops it by name (BUGS.md M79). */
+         * T 2 (XMROU) with its own address from XFMST. The network sends it with the sender as
+         * source (libxmsg xmsg_node_send_commit_forward; BUGS.md M79). */
         const MonXmsgNetOps *ops = mon_xmsg_net(k);
         if (!ops || !ops->reachable || ops->reachable(ops->ctx, ssys) != 1) {
             snprintf(text, sizeof text, "XROUT: an XSLET to %s from system %u, which no link reaches now: not measured",

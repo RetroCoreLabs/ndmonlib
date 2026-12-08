@@ -6,35 +6,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M89 - 267B TimeOut and an XMSG message: built when the restart flag is set at the start; a message during the wait is open (2026-12-08)
+## M89 - 267B TimeOut and an XMSG message: built for a background program; an RT program and the No Wait case open (2026-12-08)
 
-Measured (nd-lang `docs/measurements/connect-to-sintranx-lane2-run2-2026-12-08.md` section 3): COS-CONN-TO-E02
-waits in MON 267B with the list (454B, 1), 6.0 s, between no-wait XFRCV calls. On lane 2 the TimeOut at
-P=130677B gets no `[GRET 267B]` in the guest MON trace and the program answers each message within 0.1 s; under
-ndmonlib the TimeOut runs its whole 6 s, so every answer CONNECT-TO sends to a TAD on another system comes on a
-6-second tick (1-6 s late). What ends the TimeOut on SINTRAN III (the XMSG kernel restarting the program, or
-something else) and with which registers the program goes on after it: not measured. Not built. Settled by: a
-lane-2 probe that waits in 267B with an XMSG port open and gets a message from another program, printing its
-registers after the call and the time it took.
+Measured on lane 2 (nd-lang `docs/measurements/timeout-restart-flag-2026-12-08.md`, probes MONZE, MONZF, MONZG,
+MONZH): a background program's restart flag (set by a message to a port it armed with XFWAK) ends 267B. Set when
+the call starts: back at once, RestartReason -1 (MONZF 1). Set while the call waits: back at once, RestartReason 1
+(MONZG 1, the message sent by an RT program 1573B units into the wait). D T X as loaded, the flag gone; a message
+to a port not armed does not end it (MONZE, MONZG 2). Built (`test_calling` MONZF 1 and MONZG 1, each failed
+first); this was the 6-second answer tick of COS-CONN-TO-E02 under sintranx.
 
-Measured 2026-12-08 on lane 2 (nd-lang `docs/measurements/timeout-restart-flag-2026-12-08.md`, probes MONZE and
-MONZF, a background program; the message is XROUT's answer to a letter the program sent):
-
-- Port not armed (MONZE): 267B (5670B,1) right after the send ran its whole time, A 0; a second (764B,1) with the
-  answer queued and not received ran its whole time too. A message at the port does not end 267B.
-- Port armed with XFRCV 040015B (XFWAK) on the empty port before the send (MONZF): 267B (5670B,1) came back at
-  once (0 units) at P+1 with A 177777B (RestartReason -1), D T X as loaded (6 5 7); the next (764B,1) ran its whole
-  time, A 0. This is the restart flag that already ends 104B (xmsg-background-wake-2026-12-06.md).
-
-Built (`test_calling` MONZF 1, failed first): 267B with the background program's restart flag set when it starts
-gives RestartReason -1 at once and takes the flag; a flag left by an earlier program stops by name, as in 104B.
-
-Still open, and the cause of the CONNECT-TO delay on sintranx: a message reaching the armed port while 267B
-already waits. COS-CONN-TO-E02 arms with XFRCV 40016B and then waits, so its messages come during the wait; lane 2
-answers within 0.1 s, so the wait ends there too, but with which registers is not measured (the lane-2 trace shows
-no `[GRET 267B]`). ndmonlib still waits the whole time in that case (unchanged from before this entry). Settled
-by: a lane-2 probe where a second program (an RT program, RT-loaded as nd-lang `tools/image/lane2-commands/RTY4.cmds`)
-sends to the background program's armed port some seconds into its 267B.
+Open, each stops by name or is not modelled:
+- A flag left set by an earlier program: stops by name, as in 104B.
+- A 267B after a 1B miss under No Wait (M68) ended by the flag: stops by name (what the No Wait early end does
+  afterwards is not measured).
+- An RT program: ndmonlib keeps no restart flag for RT programs, so a message to an RT program's armed port does
+  not end its 267B. Not measured on lane 2. Settled by: a probe like MONZG with the waiting program RT-loaded.
 
 ## M88 - 14B ClearOutBuffer: built for an ND-100 caller with T 1 on a plain console; the rest stops by name (open, 2026-12-08)
 
@@ -350,12 +336,14 @@ CONNECT-TO between two linked lane-2 SINTRANs, every frame). Built:
 - TADADM answers a connect letter from another system without reading it (M80), and its 28-byte
   answer now fits over a request from another system.
 
+- A letter from another system to a name nobody holds goes back as measured (frame 1094.141: byte 1 =
+  02, 86h/60h, both sub-header addresses the sender), sent with libxmsg's
+  `xmsg_node_send_commit_forward` (pin ca85f9e); the sender's program gets T 2 (XMROU) with its own
+  address (`xmsg_net` section 6, failed first). A frame with another system as source that is not a
+  returned or forwarded letter stops by name.
+
 Still stops by name, each named:
 
-- A letter from another system to a name nobody holds: XROUT builds the measured return (byte 1 =
-  02, 86h/60h, both addresses the sender), and the network module stops it because libxmsg writes its
-  own system as the source of every frame (libxmsg `xmsg_node.c` `commit_at`, `sub.src_system =
-  n->cfg.own_system`, pin 874f379). A libxmsg change, for its owner.
 - TADADM's FCh/FDh buffer: lane 2 sent FD to another system with XMCSM 0006h, a 6-byte buffer by the
   rule above, but with a 6-byte buffer the real CONNECT-TO on the same system then does an XFWRI into
   that message and gets XMSG error -21 (sintranx connect_to_app). So either CONNECT-TO does not write
@@ -433,19 +421,13 @@ Still stopped by name (not measured):
 7. Letters from another system: any service but XSLET, a name nobody here holds, a connection port, a
    -2 other than this system's name. An XSLET whose parameter block runs past its length field: lane 2
    sent it back to the sender 86h/60h with BOTH address fields the sender's, XMCSM the body length,
-   byte 1 = 06 (ND's constants name 6 XRMMP; that this is what lane 2 meant is not measured). libxmsg
-   writes its own system into the source field of every frame, so that frame cannot be sent: stops by
-   name until libxmsg can send it (request to the libxmsg owner, below).
+   byte 1 = 06 (ND's constants name 6 XRMMP; that this is what lane 2 meant is not measured). Built
+   with `xmsg_node_send_commit_forward` (`xmsg_net` part 2, the frame back on 901 as T 2, byte 1 06).
 8. A refusal of a forwarded message, and any error code but XEIMA.
 9. A full send window (waiting for room is not built).
 
 Requests to the libxmsg owner (hdlcgw session):
 
-- `xmsg_node.c` `commit_at` sets `sub.src_system = n->cfg.own_system` for every frame. Lane 2 returned
-  a broken letter as `21 00 86 60 03 85 00 BB 03 85 00 BB 00 0E` (source system 901 = the destination,
-  not the sender's own 100; xmsg-remote-hdlc-2 section 2). Needed: a way to send a frame with the
-  caller's source system (a flag in the sub-header call, or a separate commit). Test that should pass:
-  ndmonlib `xmsg_net`, part 2's broken letter, changed to expect the returned frame on system 901.
 - `xmsg_subhdr.h` says XMCSM is the class word 0400h on a letter. Lane 2's letters from programs and
   XROUT's forward carried the body length; XMSG-COMMAND's XSDSY letter carried 0100h. The comment
   should say XMCSM is set by the sender, not fixed.

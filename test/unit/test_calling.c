@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include <pthread.h>
 
 /* ---- a fake ND-100: 64K words, the registers in MonNd100 ---------------------------------- */
 static uint16_t nd100_mem[65536];
@@ -2332,6 +2333,16 @@ static int bw_wait(MonContext *ctx, MonNd100 *c)
     return ms < 500L ? 1 : 0;
 }
 
+/* nd-lang probe MONZG 1 (lane 2): a message reaches the armed port while 267B already waits. The
+ * restart flag is set from a second thread, as mon_xmsg sets it on delivery, 300 ms into the wait. */
+static void *bw_flag_later(void *arg)
+{
+    const struct timespec d = {0, 300000000L};
+    (void)nanosleep(&d, NULL);
+    __atomic_store_n((uint8_t *)arg, (uint8_t)1u, __ATOMIC_RELEASE);
+    return NULL;
+}
+
 /* MON 267B TimeOut (3, 2), D 6 T 5 X 7 loaded as nd-lang probe MONZF: 1 when it came back within half a
  * second, 0 when later, -1 stopped */
 static int bw_tmout(MonContext *ctx, MonNd100 *c)
@@ -2395,6 +2406,28 @@ static void test_200B_background_wake(void)
     check(bw_tmout(&ctx, &c) == 1 && c.a == 0177777u && c.d == 6 && c.t == 5 && c.x == 7 && *flag == 0u,
           "MONZF 1: 267B comes back at once with A 177777B, D T X as loaded, and takes the flag");
     bw_take(&ctx, &c);
+
+    /* nd-lang probe MONZG 1 (lane 2, docs/measurements/timeout-restart-flag-2026-12-08.md there, section
+     * MONZG/MONZH): the message reaches the armed port while 267B already waits: back at P+1 at once, A 1
+     * (RestartReason 1), D T X as loaded, the flag taken. The wait of 3 s must end well before its time. */
+    {
+        *flag = 0u;
+        pthread_t th;
+        check(pthread_create(&th, NULL, bw_flag_later, flag) == 0, "MONZG: the second thread starts");
+        nd100_mem[0500] = 0502; nd100_mem[0501] = 0503; nd100_mem[0502] = 3; nd100_mem[0503] = 2;
+        nd100_init(&c);
+        c.a = 0500; c.d = 6; c.t = 5; c.x = 7;
+        struct timespec t0, t1;
+        (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+        const MonResult r = run_nd100(&ctx, &c, 0267);
+        (void)clock_gettime(CLOCK_MONOTONIC, &t1);
+        (void)pthread_join(th, NULL);
+        const long ms = (long)(t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L;
+        check(r == MON_SUCCESS && !ctx.halt_requested && ms < 2000L && c.a == 1u && c.d == 6 && c.t == 5
+                  && c.x == 7 && *flag == 0u,
+              "MONZG 1: a message to the armed port during 267B ends it at once with A 1, D T X as loaded, "
+              "and takes the flag");
+    }
 
     /* MONYL X to \, MONYM X to \: XFPST+XFWAK of the empty port sets the bit too */
     bw_call(&ctx, &c, 040016, bw_p1, 0, 0);

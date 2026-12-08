@@ -75,6 +75,11 @@
     "score": 18
    },
    {
+    "octal": "267B",
+    "name": "TimeOut",
+    "score": 17
+   },
+   {
     "octal": "503B",
     "name": "InputString",
     "score": 17
@@ -87,11 +92,6 @@
    {
     "octal": "144B",
     "name": "DeviceFunction",
-    "score": 15
-   },
-   {
-    "octal": "267B",
-    "name": "TimeOut",
     "score": 15
    }
   ]
@@ -15678,7 +15678,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_267B_TimeOut.c",
-   "stop_sites": 6,
+   "stop_sites": 7,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -15695,6 +15695,10 @@
       {
        "what": "A background program armed its XMSG port with XFRCV 040015B (XFWAK) on the empty port, then sent a letter to XROUT, whose answer came to that port; then (5670B,1), D T X loaded 6 5 7: back at P+1 at once (0 units) with A 177777B (RestartReason -1) and D T X as loaded. The next (764B,1), with the answer still queued and not received, ran its whole time (765B units), A 0. With the port not armed (the same letter, no XFWAK) both ran their whole time (5670B and 764B units), A 0: a message queued at the port does not end 267B, the restart flag does. A message reaching the armed port while 267B already waits was not measured",
        "evidence": "nd-lang tools/image/nd100-probes/MONZF.MAC and MONZE.MAC, lane 2, 2026-12-08 (nd-lang docs/measurements/timeout-restart-flag-2026-12-08.md)"
+      },
+      {
+       "what": "A background program armed its port with XFRCV 040015B (XFWAK) and waited in (5670B,1), D T X loaded 6 5 7; an RT program sent a message to that port 1573B units into the wait: back at P+1 at that moment with A 1 (RestartReason 1, break restarted) and D T X as loaded. The next (5670B,1), with the port not armed, ran its whole time although a second message came to the port during it, A 0. An RT program's 267B with a message to its armed port was not measured",
+       "evidence": "nd-lang tools/image/nd100-probes/MONZG.MAC and MONZH.MAC, lane-2 run RTZ1, 2026-12-08 (nd-lang docs/measurements/timeout-restart-flag-2026-12-08.md section MONZG, MONZH)"
       }
      ],
      "note": null
@@ -15727,7 +15731,7 @@
    "bugs": [
     {
      "id": "M89",
-     "title": "267B TimeOut and an XMSG message: built when the restart flag is set at the start; a message during the wait is open (2026-12-08)",
+     "title": "267B TimeOut and an XMSG message: built for a background program; an RT program and the No Wait case open (2026-12-08)",
      "state": "not stated"
     },
     {
@@ -15783,11 +15787,16 @@
      "date": "2026-12-08",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-08",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 15
+   "complexity": 17
   },
   {
    "octal": "270B",

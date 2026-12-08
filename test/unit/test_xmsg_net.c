@@ -601,8 +601,9 @@ static void test_two_kernels(void)
 
     /* A broken letter (its parameter block runs past the length field) from a program on 901 to
      * the XROUT of 100 with XFSND 022014B: lane 2 sent it back 86/60 with both address fields the
-     * sender's (xmsg-remote-hdlc-2 section 2). libxmsg cannot send another system as source, so
-     * system 100 stops by name. */
+     * sender's and byte 1 replaced by 06 (xmsg-remote-hdlc-2 section 2), sent with
+     * xmsg_node_send_commit_forward. 901's program gets it back as T 2 (XMROU, role 60h) with its own
+     * address as sender. */
     {
         const uint8_t broken[] = {0x01, 0x41, 0x00, 0x08, 0x0F, 0xF0, 0x52, 0xA5, 0x51, 0x00, 0x48, 0x49};
         uint16_t msg = 0;
@@ -629,8 +630,19 @@ static void test_two_kernels(void)
                 if (st != 1) st_a = st;
             }
         }
-        CHECK(st_a == MON_XMSG_NOT_BUILT);
-        CHECK(why_a != NULL && strstr(why_a, "libxmsg") != NULL);
+        CHECK(st_a == 1);
+        if (st_a != 1) printf("A stopped: %s\n", why_a);
+        pass_two(na, nb, &t, 200u, &bad);
+        memset(&r, 0, sizeof r);
+        CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_ROU);
+        CHECK(r.sender_magic == mb && r.length == sizeof broken);
+        uint8_t back[sizeof broken];
+        memcpy(back, broken, sizeof back);
+        back[1] = 0x06u;
+        CHECK(mon_xmsg_read(kb, SERVER, got, sizeof got, 0, &nread) == 1 && nread == sizeof broken
+              && memcmp(got, back, sizeof back) == 0);
+        CHECK(mon_xmsg_release(kb, SERVER) == 1);
+        CHECK(bad == 0);
     }
 
     mon_xmsg_net_destroy(na);
@@ -849,16 +861,32 @@ static void test_connect_to_remote(void)
     CHECK(mon_xmsg_release(kb, SERVER) == 1);
     CHECK(bad == 0);
 
-    /* Section 6: the same letter while nobody on B holds *TADADM. B's XROUT sends it back with byte
-     * 1 = 02, frame 86/60, both addresses the sender. libxmsg writes its own system as the source of
-     * every frame, so B stops by name there (BUGS.md M79). */
+    /* Section 6 (frame 1094.141): the same letter while nobody on B holds *TADADM. B's XROUT sends it
+     * back with byte 1 = 02, frame 86/60, both sub-header addresses the sender (100:port), sent with
+     * xmsg_node_send_commit_forward. A's program gets T 2 (XMROU), XFMST its own address, the 21 bytes
+     * with byte 1 02 (CONNECT-TO then printed "Remote terminal access not running on LANEB"). */
     CHECK(mon_xmsg_close(kb, SERVER, (int32_t)pb) == 1);
     system_name("LANEA");
     CHECK(letter(ka, CLIENT, pa, k_letter, sizeof k_letter, MON_XF_OPT_SEC, &why) == 1);
     st_a = 1;
     st_b = 1;
     pump_ab(na, nb, t, &st_a, &why_a, &st_b, &why_b);
-    CHECK(st_b == MON_XMSG_NOT_BUILT && why_b != NULL && strstr(why_b, "libxmsg") != NULL);
+    pass_two(na, nb, &t, 200u, &bad);
+    CHECK(st_a == 1 && st_b == 1);
+    if (st_a != 1) printf("A stopped: %s\n", why_a);
+    if (st_b != 1) printf("B stopped: %s\n", why_b);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_ROU);
+    CHECK(r.sender_magic == ma && r.length == sizeof k_letter);
+    {
+        uint8_t back[sizeof k_letter];
+        memcpy(back, k_letter, sizeof back);
+        back[1] = 0x02u;
+        CHECK(mon_xmsg_read(ka, CLIENT, got, sizeof got, 0, &nread) == 1 && nread == sizeof k_letter
+              && memcmp(got, back, sizeof back) == 0);
+    }
+    CHECK(mon_xmsg_release(ka, CLIENT) == 1);
+    CHECK(bad == 0);
 
     system_name("");
     mon_xmsg_net_destroy(na);
