@@ -90,8 +90,8 @@
     "score": 15
    },
    {
-    "octal": "323B",
-    "name": "SegmentOverlay",
+    "octal": "267B",
+    "name": "TimeOut",
     "score": 15
    }
   ]
@@ -15678,7 +15678,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_267B_TimeOut.c",
-   "stop_sites": 5,
+   "stop_sites": 6,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -15691,6 +15691,10 @@
       {
        "what": "307B on for the input of device 1, one 1B of device 1 that found no byte (P+1, A 3), then (764B,1): came back at the line typed 3 s into it, A 1, after 232B units. Then three 1B read the three bytes typed (skip returns). Then (764B,1) again with a line typed 3 s into it: the whole time, 765B units, A 0 - the typed bytes did not end it. Then (62B,1) at once with those bytes waiting: the whole time, 62B units, A 0; the three bytes were still there to read after it. COS-CONN-TO-E02's main loop makes 267B in this state (sintranx, P 130676B)",
        "evidence": "nd-lang tools/image/nd100-probes/MONZB.MAC, lane 2, 2026-12-07 (nd-lang docs/measurements/moncall-267b-nd100-2026-12-05.md section MONZB)"
+      },
+      {
+       "what": "A background program armed its XMSG port with XFRCV 040015B (XFWAK) on the empty port, then sent a letter to XROUT, whose answer came to that port; then (5670B,1), D T X loaded 6 5 7: back at P+1 at once (0 units) with A 177777B (RestartReason -1) and D T X as loaded. The next (764B,1), with the answer still queued and not received, ran its whole time (765B units), A 0. With the port not armed (the same letter, no XFWAK) both ran their whole time (5670B and 764B units), A 0: a message queued at the port does not end 267B, the restart flag does. A message reaching the armed port while 267B already waits was not measured",
+       "evidence": "nd-lang tools/image/nd100-probes/MONZF.MAC and MONZE.MAC, lane 2, 2026-12-08 (nd-lang docs/measurements/timeout-restart-flag-2026-12-08.md)"
       }
      ],
      "note": null
@@ -15723,8 +15727,8 @@
    "bugs": [
     {
      "id": "M89",
-     "title": "267B TimeOut is not ended by an XMSG message to the program's port (open, 2026-12-08)",
-     "state": "open"
+     "title": "267B TimeOut and an XMSG message: built when the restart flag is set at the start; a message during the wait is open (2026-12-08)",
+     "state": "not stated"
     },
     {
      "id": "M84",
@@ -15774,11 +15778,16 @@
      "date": "2026-12-07",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-08",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 13
+   "complexity": 15
   },
   {
    "octal": "270B",

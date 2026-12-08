@@ -141,6 +141,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONTO.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), two runs on two boots 2026-12-05 (nd-lang docs/measurements/moncall-267b-nd100-2026-12-05.md)'
       - what: '307B on for the input of device 1, one 1B of device 1 that found no byte (P+1, A 3), then (764B,1): came back at the line typed 3 s into it, A 1, after 232B units. Then three 1B read the three bytes typed (skip returns). Then (764B,1) again with a line typed 3 s into it: the whole time, 765B units, A 0 - the typed bytes did not end it. Then (62B,1) at once with those bytes waiting: the whole time, 62B units, A 0; the three bytes were still there to read after it. COS-CONN-TO-E02''s main loop makes 267B in this state (sintranx, P 130676B)'
         evidence: 'nd-lang tools/image/nd100-probes/MONZB.MAC, lane 2, 2026-12-07 (nd-lang docs/measurements/moncall-267b-nd100-2026-12-05.md section MONZB)'
+      - what: 'A background program armed its XMSG port with XFRCV 040015B (XFWAK) on the empty port, then sent a letter to XROUT, whose answer came to that port; then (5670B,1), D T X loaded 6 5 7: back at P+1 at once (0 units) with A 177777B (RestartReason -1) and D T X as loaded. The next (764B,1), with the answer still queued and not received, ran its whole time (765B units), A 0. With the port not armed (the same letter, no XFWAK) both ran their whole time (5670B and 764B units), A 0: a message queued at the port does not end 267B, the restart flag does. A message reaching the armed port while 267B already waits was not measured'
+        evidence: 'nd-lang tools/image/nd100-probes/MONZF.MAC and MONZE.MAC, lane 2, 2026-12-08 (nd-lang docs/measurements/timeout-restart-flag-2026-12-08.md)'
     available: true
     list_reg: A
     params:
@@ -165,7 +167,7 @@ calling:
       ndmonlib: src/handlers/mon_267B_TimeOut.c
       agrees: true
       checked: '2026-12-05'
-      note: 'Generated entries and one work part; the time is waited for as 104B (mon_clock_hold_call), RestartReason 0. A call made with No Wait on for the own terminal input stops by name (ndmonlib BUGS.md M68).'
+      note: 'Generated entries and one work part; the time is waited for as 104B (mon_clock_hold_call), RestartReason 0. A call made with No Wait on for the own terminal input stops by name (ndmonlib BUGS.md M68). With the background program''s restart flag set when it starts (an XMSG message reached a port it armed with XFWAK): back at once, RestartReason -1 (MONZF); a message to the armed port while it already waits is not measured (BUGS.md M89).'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -220,3 +222,8 @@ changes:
     old: 'a 267B after the early end at a typed byte stopped by name, whatever came between (M68)'
     new: 'after the early end and a byte read, every 267B runs its whole time with RestartReason 0, bytes typed or waiting do not end it; a 267B right after the early end with no byte read still stops by name'
     why: 'COS-CONN-TO-E02 stopped at 267B in its main loop after the log-in name was typed; nd-lang probe MONZB on lane 2'
+  - date: '2026-12-08'
+    field: calling.nd100.measured, handler_check.note
+    old: 'no measurement of 267B and XMSG'
+    new: 'the restart flag set by a message to an XFWAK-armed port ends 267B at once with RestartReason -1; a message to a port not armed does not'
+    why: 'COS-CONN-TO-E02 answers within 0.1 s on lane 2 and on a 6 s tick under ndmonlib (BUGS.md M89); nd-lang probes MONZE and MONZF on lane 2'

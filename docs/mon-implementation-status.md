@@ -120,7 +120,7 @@ Table columns:
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | In progress | 18 | `mon_260B_UserControl` |  |
-| `267B` | TimeOut (TMOUT) | In progress | 55 | `mon_267B_TimeOut` |  |
+| `267B` | TimeOut (TMOUT) | In progress | 73 | `mon_267B_TimeOut` |  |
 | `276B` | EnableLocal (ELOFU) | In progress | 24 | `mon_276B_EnableLocal` |  |
 | `277B` | DisableLocal (DLOFU) | In progress | 19 | `mon_277B_DisableLocal` |  |
 | `300B` | SetEscapeHandling (EUSEL) | In progress | 18 | `mon_300B_SetEscapeHandling` |  |

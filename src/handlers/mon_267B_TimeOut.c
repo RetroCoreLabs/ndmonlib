@@ -22,6 +22,8 @@
  *   nothing typed: the whole time (765B units), A 0 (MONTO run again 2026-12-05, no input).
  * The time is waited for by the one wait of 104B (mon_clock_hold_call_until); after a 1B miss under
  * No Wait it also ends at the first byte waiting on the own terminal (MonSession.tmout_arm).
+ * With the program's restart flag set when it starts (an XMSG message reached a port it armed with
+ * XFWAK): back at once, RestartReason -1, D T X as loaded (nd-lang probe MONZF, BUGS.md M89).
  * Not built, and stopped by name: a call with No Wait on after a 1B miss that a byte read or an
  * earlier 267B has followed; such a call with bytes already waiting when it starts (BUGS.md M68);
  * unit type 0, a negative count and unit types above 4 (not measured).
@@ -38,6 +40,14 @@
 static int typed_byte_waiting(void) {
     size_t in_buffer = 0, until_break = 0;
     return mon_console_count_input(&in_buffer, &until_break) && in_buffer > 0u;
+}
+
+/* The restart flag of the served session's background program (MonSystem.background_restart), or
+ * NULL for an RT program or a session with none (as 104B SuspendProgram). */
+static uint8_t* restart_flag(void) {
+    const MonSession* s = mon_session();
+    if (!s || s->rt_program || s->background_no < 1u || s->background_no > MON_BACKGROUND_MAX) return NULL;
+    return &mon_system()->background_restart[s->background_no - 1u];
 }
 
 /* The ND-500 entry the registry calls: the generated one (CALLG TimeOut, 3, NoTimeUnits,
@@ -91,6 +101,26 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
     if (ms < 0) {
         mon_request_halt(ctx, "267B TimeOut: a negative count or a unit type above 4 is not measured");
         return MON_ERROR;
+    }
+    /* The program's restart flag (an XMSG message reached a port whose wake-up bit it set) when the call
+     * starts: back at once at P+1, RestartReason -1 (A 177777B on the ND-100), D T X as loaded (nd-lang
+     * probe MONZF 1 on lane 2: 0 basic time units of 5670B; the next 267B ran its whole time, MONZF 2;
+     * docs/measurements/timeout-restart-flag-2026-12-08.md there). A message with no wake-up bit set
+     * does not end it (MONZE 1 and 2). BUGS.md M89: a flag left by an earlier program stops by name, as
+     * in 104B; a message to the woken port while the call already waits is not measured (open). */
+    uint8_t* const flag = restart_flag();
+    if (flag && !ctx->wait_retry) {
+        if (*flag == 2u) {
+            mon_request_halt(ctx, "267B TimeOut: the restart flag was left set by an earlier program "
+                                  "(a message reached its woken port before it ended): not measured (BUGS.md M89)");
+            return MON_ERROR;
+        }
+        if (*flag == 1u) {
+            *flag = 0u;
+            a->RestartReason = -1;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
     }
     const int held = mon_clock_hold_call_until(ctx, ms, "267B TimeOut", armed ? typed_byte_waiting : NULL);
     if (held == 1) return MON_SUCCESS;   /* waits, made again */

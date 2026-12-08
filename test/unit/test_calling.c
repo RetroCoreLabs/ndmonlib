@@ -2332,6 +2332,22 @@ static int bw_wait(MonContext *ctx, MonNd100 *c)
     return ms < 500L ? 1 : 0;
 }
 
+/* MON 267B TimeOut (3, 2), D 6 T 5 X 7 loaded as nd-lang probe MONZF: 1 when it came back within half a
+ * second, 0 when later, -1 stopped */
+static int bw_tmout(MonContext *ctx, MonNd100 *c)
+{
+    nd100_mem[0500] = 0502; nd100_mem[0501] = 0503; nd100_mem[0502] = 3; nd100_mem[0503] = 2;
+    nd100_init(c);
+    c->a = 0500; c->d = 6; c->t = 5; c->x = 7;
+    struct timespec t0, t1;
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    const MonResult r = run_nd100(ctx, c, 0267);
+    (void)clock_gettime(CLOCK_MONOTONIC, &t1);
+    if (r != MON_SUCCESS || ctx->halt_requested) return -1;
+    const long ms = (long)(t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L;
+    return ms < 500L ? 1 : 0;
+}
+
 static void test_200B_background_wake(void)
 {
     MonContext ctx; MonNd100 c;
@@ -2369,6 +2385,15 @@ static void test_200B_background_wake(void)
     check(c.t == 0 && c.a == bw_p1 && c.d == 01777 && c.x == 1, "MONYL Q: XFRCV+XFWAK of the empty port: T 0, A D X as loaded");
     check(bw_send(&ctx, &c) == 1 && *flag == 1u, "MONYL T: the message sets the restart flag");
     check(bw_wait(&ctx, &c) == 1, "MONYL U: 104B at once");
+    bw_take(&ctx, &c);
+
+    /* nd-lang probe MONZF 1 (lane 2, docs/measurements/timeout-restart-flag-2026-12-08.md there, ndmonlib
+     * BUGS M89): XFRCV+XFWAK of the empty port, a message to it, then 267B TimeOut: back at once at P+1,
+     * A 177777B (RestartReason -1), D T X as loaded, the flag taken */
+    bw_call(&ctx, &c, 040015, bw_p1, 01777, 1);
+    check(bw_send(&ctx, &c) == 1 && *flag == 1u, "MONZF E: the message to the woken port sets the restart flag");
+    check(bw_tmout(&ctx, &c) == 1 && c.a == 0177777u && c.d == 6 && c.t == 5 && c.x == 7 && *flag == 0u,
+          "MONZF 1: 267B comes back at once with A 177777B, D T X as loaded, and takes the flag");
     bw_take(&ctx, &c);
 
     /* MONYL X to \, MONYM X to \: XFPST+XFWAK of the empty port sets the bit too */

@@ -6,7 +6,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M89 - 267B TimeOut is not ended by an XMSG message to the program's port (open, 2026-12-08)
+## M89 - 267B TimeOut and an XMSG message: built when the restart flag is set at the start; a message during the wait is open (2026-12-08)
 
 Measured (nd-lang `docs/measurements/connect-to-sintranx-lane2-run2-2026-12-08.md` section 3): COS-CONN-TO-E02
 waits in MON 267B with the list (454B, 1), 6.0 s, between no-wait XFRCV calls. On lane 2 the TimeOut at
@@ -16,6 +16,25 @@ ndmonlib the TimeOut runs its whole 6 s, so every answer CONNECT-TO sends to a T
 something else) and with which registers the program goes on after it: not measured. Not built. Settled by: a
 lane-2 probe that waits in 267B with an XMSG port open and gets a message from another program, printing its
 registers after the call and the time it took.
+
+Measured 2026-12-08 on lane 2 (nd-lang `docs/measurements/timeout-restart-flag-2026-12-08.md`, probes MONZE and
+MONZF, a background program; the message is XROUT's answer to a letter the program sent):
+
+- Port not armed (MONZE): 267B (5670B,1) right after the send ran its whole time, A 0; a second (764B,1) with the
+  answer queued and not received ran its whole time too. A message at the port does not end 267B.
+- Port armed with XFRCV 040015B (XFWAK) on the empty port before the send (MONZF): 267B (5670B,1) came back at
+  once (0 units) at P+1 with A 177777B (RestartReason -1), D T X as loaded (6 5 7); the next (764B,1) ran its whole
+  time, A 0. This is the restart flag that already ends 104B (xmsg-background-wake-2026-12-06.md).
+
+Built (`test_calling` MONZF 1, failed first): 267B with the background program's restart flag set when it starts
+gives RestartReason -1 at once and takes the flag; a flag left by an earlier program stops by name, as in 104B.
+
+Still open, and the cause of the CONNECT-TO delay on sintranx: a message reaching the armed port while 267B
+already waits. COS-CONN-TO-E02 arms with XFRCV 40016B and then waits, so its messages come during the wait; lane 2
+answers within 0.1 s, so the wait ends there too, but with which registers is not measured (the lane-2 trace shows
+no `[GRET 267B]`). ndmonlib still waits the whole time in that case (unchanged from before this entry). Settled
+by: a lane-2 probe where a second program (an RT program, RT-loaded as nd-lang `tools/image/lane2-commands/RTY4.cmds`)
+sends to the background program's armed port some seconds into its 267B.
 
 ## M88 - 14B ClearOutBuffer: built for an ND-100 caller with T 1 on a plain console; the rest stops by name (open, 2026-12-08)
 
