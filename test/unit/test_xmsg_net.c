@@ -632,10 +632,50 @@ static void test_two_kernels(void)
     mon_xmsg_stop(kb);
 }
 
+/* The host starts the link and names the other system itself (mon_xrout_start_link,
+ * mon_xrout_define_remote), as SINTRAN's start-up commands do with XMSG-COMMAND START-LINK and
+ * DEF-REMOTE: the same XROUT code as the letters, so the same refusals. */
+static void test_host_start(void)
+{
+    const char *why = "";
+    int bad = 0;
+    uint32_t t = 0;
+    ab.len = 0;
+    ba.len = 0;
+    MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
+    MonXmsg *kb = mon_xmsg_start(901u, test_atim2);
+    MonXmsgNet *na = mon_xmsg_net_create(ka);
+    MonXmsgNet *nb = mon_xmsg_net_create(kb);
+    const MonXmsgLinkIo ioa = {&ab, pipe_write};
+    const MonXmsgLinkIo iob = {&ba, pipe_write};
+    CHECK(mon_xmsg_net_link_add(na, LU, &ioa) == 1);
+    CHECK(mon_xmsg_net_link_add(nb, LU, &iob) == 1);
+    CHECK(mon_xrout_define_remote(ka, "B901", 901u, &why) == 1);
+    const MonXroutNet *xn = mon_xmsg_xrout_net(ka);
+    CHECK(xn->remotes[0].used && xn->remotes[0].number == 901u && xn->remotes[0].len == 4u &&
+          memcmp(xn->remotes[0].name, "B901", 4u) == 0);
+    CHECK(mon_xrout_define_remote(ka, "B901", 902u, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(mon_xrout_define_remote(ka, "OTHER", 901u, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(mon_xrout_define_remote(ka, "SELF", 100u, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(mon_xrout_start_link(ka, 0777u, &why) == MON_XMSG_NOT_BUILT); /* no transport there */
+    CHECK(mon_xrout_start_link(ka, LU, &why) == 1);
+    CHECK(mon_xrout_start_link(ka, LU, &why) == MON_XMSG_NOT_BUILT);    /* a second: not measured */
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 1000u, &bad);
+    CHECK(bad == 0);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1);
+    CHECK(mon_xmsg_net_link_ready(nb, LU) == 1);
+    mon_xmsg_net_destroy(na);
+    mon_xmsg_net_destroy(nb);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
+}
+
 int main(void)
 {
     test_against_capture_node();
     test_two_kernels();
+    test_host_start();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

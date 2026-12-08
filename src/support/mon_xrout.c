@@ -395,7 +395,6 @@ static MonXroutRemote *find_remote(MonXmsg *k, const char *name, uint32_t len)
  * number); XROUT answered 01 00 00 00. LIST-SYSTEMS then showed 901. */
 static int serve_drn(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
 {
-    static char text[160];
     char name[NAME_MAX_TEXT + 1u];
     uint32_t len = 0;
     uint16_t number = 0;
@@ -403,6 +402,15 @@ static int serve_drn(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
         *why = "XROUT: XSDRN not of the form -1 name, 2 number (DEF-REMOTE's): not measured";
         return MON_XMSG_NOT_BUILT;
     }
+    const int st = mon_xrout_define_remote(k, name, number, why);
+    if (st != 1) return st;
+    return answer(k, b, (uint8_t)XR_SOK, 1);
+}
+
+int mon_xrout_define_remote(MonXmsg *k, const char *name, uint16_t number, const char **why)
+{
+    static char text[160];
+    const uint32_t len = name ? (uint32_t)strlen(name) : 0u;
     if (len == 0u || len > MON_XROUT_NAME_MAX || len > NAME_MAX_TEXT || number == 0u) {
         *why = "XROUT: XSDRN with an empty or long name, or system 0: not measured";
         return MON_XMSG_NOT_BUILT;
@@ -436,7 +444,7 @@ static int serve_drn(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     room->len = (uint8_t)len;
     room->number = number;
     memcpy(room->name, name, len);
-    return answer(k, b, (uint8_t)XR_SOK, 1);
+    return 1;
 }
 
 /* XSLKI (76): START-LINK,1360,,,-1,, sent 01 4C 00 0A 01 02 02 F0 04 04 00 00 FF FF (1 the logical
@@ -445,13 +453,28 @@ static int serve_drn(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
  * not known, so only that letter, as the first link of the system, is answered. */
 static int serve_lki(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
 {
-    static char text[160];
     uint16_t lu = 0;
     const uint8_t want4[6] = {4u, 4u, 0u, 0u, 0xFFu, 0xFFu};
     if (n != 14u || letter_count(b, n) != 2 || !letter_int(b, n, 1, &lu) || memcmp(b + 8, want4, 6u) != 0) {
         *why = "XROUT: XSLKI other than START-LINK <lu>,,,-1,, (parameter 1 the unit, 4 = 0, -1): not measured";
         return MON_XMSG_NOT_BUILT;
     }
+    const int st = mon_xrout_start_link(k, lu, why);
+    if (st != 1) return st;
+    const uint8_t out[12] = {b[0], (uint8_t)XR_SOK, 0u, 8u, 1u, 2u, 0u, 2u, 2u, 2u, 0u, 1u};
+    uint32_t written = 0;
+    const int w = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, MON_XF_OPT_RES, out, sizeof out, 0, &written);
+    if (w != 1) return w;
+    if (written != sizeof out) {
+        *why = "XROUT: the XSLKI answer does not fit the letter's buffer: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    return mon_xmsg_route_answer(k);
+}
+
+int mon_xrout_start_link(MonXmsg *k, uint16_t lu, const char **why)
+{
+    static char text[160];
     MonXroutNet *net = mon_xmsg_xrout_net(k);
     if (net->links != 0u) {
         snprintf(text, sizeof text, "XROUT: a second XSLKI (unit %06oB): its answer is not measured", (unsigned)lu);
@@ -467,15 +490,7 @@ static int serve_lki(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     const int st = ops->link_start(ops->ctx, lu, why);
     if (st != 1) return MON_XMSG_NOT_BUILT;
     net->links++;
-    const uint8_t out[12] = {b[0], (uint8_t)XR_SOK, 0u, 8u, 1u, 2u, 0u, 2u, 2u, 2u, 0u, 1u};
-    uint32_t written = 0;
-    const int w = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, MON_XF_OPT_RES, out, sizeof out, 0, &written);
-    if (w != 1) return w;
-    if (written != sizeof out) {
-        *why = "XROUT: the XSLKI answer does not fit the letter's buffer: not measured";
-        return MON_XMSG_NOT_BUILT;
-    }
-    return mon_xmsg_route_answer(k);
+    return 1;
 }
 
 /* XSGIN (82): DEFINE-FRIEND-SYSTEM's first letter 01 52 00 06 FF 04 "D901" (-1 the name); XROUT

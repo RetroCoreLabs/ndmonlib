@@ -443,6 +443,16 @@ typedef struct MonXroutNet {
     uint16_t links;         /* XSLKI letters answered */
 } MonXroutNet;
 MonXroutNet *mon_xmsg_xrout_net(MonXmsg *k);
+/* What XROUT does for DEF-REMOTE (XSDRN) once the letter is read: the remote system name (1 to
+ * MON_XROUT_NAME_MAX characters) is system number. Also the host's way in, for a link it was told
+ * about in its own settings, as SINTRAN's start-up commands run XMSG-COMMAND DEF-REMOTE. 1, or
+ * MON_XMSG_NOT_BUILT and *why (a name or number already defined, the local number, a full table:
+ * not measured). */
+int mon_xrout_define_remote(MonXmsg *k, const char *name, uint16_t number, const char **why);
+/* What XROUT does for START-LINK (XSLKI) once the letter is read: the network starts link lu
+ * (SABM). Also the host's way in, as SINTRAN's start-up commands run XMSG-COMMAND START-LINK. 1, or
+ * MON_XMSG_NOT_BUILT and *why (a second link: its answer is not measured; no network attached). */
+int mon_xrout_start_link(MonXmsg *k, uint16_t lu, const char **why);
 /* The letter XROUT holds now (its current message) goes to another system as s describes (body
  * and length are filled here from the letter), then is released. 1, or MON_XMSG_NOT_BUILT. */
 int mon_xmsg_route_forward(MonXmsg *k, MonXmsgNetSend *s, const char **why);
