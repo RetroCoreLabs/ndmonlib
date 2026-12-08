@@ -776,6 +776,11 @@ static void test_connect_to_remote(void)
     /* TADADM's answer, written over the letter without reading it (XFWRI 010007B) and sent plain
      * (XFSND 000014B) to the program: A's CONNECT-TO got T 1, X 12, XFMST TADADM's port. */
     static const uint8_t k_count[12] = {0x00, 0x41, 0x00, 0x08, 0x01, 0x02, 0x00, 0x00, 0x02, 0x02, 0x00, 0x0A};
+    /* CONNECT-TO is a background program waiting with XFPST+XFWAK on its empty port: the answer from
+     * the other system clears the wake-up bit and sets its restart flag, as a local message does. */
+    CHECK(mon_xmsg_empty_port_wake(ka, CLIENT, pa, 14u, MON_XF_OPT_WAK) == 0);
+    CHECK(mon_xmsg_port_wake(ka, CLIENT, pa) == 1);
+    mon_system()->background_restart[CLIENT - 1] = 0u;
     uint32_t written = 0;
     CHECK(mon_xmsg_write(kb, SERVER, MON_XF_OPT_RES, k_count, sizeof k_count, 0, &written) == 1);
     CHECK(mon_xmsg_send(kb, SERVER, 0u, ma, pb) == 1);
@@ -783,6 +788,8 @@ static void test_connect_to_remote(void)
     pass_two(na, nb, &t, 200u, &bad);
     CHECK(st_a == 1 && st_b == 1);
     memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_port_wake(ka, CLIENT, pa) == 0 && mon_system()->background_restart[CLIENT - 1] == 1u);
+    mon_system()->background_restart[CLIENT - 1] = 0u;
     CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_TNO);
     CHECK(r.sender_magic == mb && r.length == sizeof k_count);
     uint8_t got[64];

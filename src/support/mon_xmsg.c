@@ -864,8 +864,16 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
         return not_built(k, text);
     }
     XmsgPort *p = &k->ports[pn - 1u];
-    if (p->wake) {
-        (void)snprintf(text, sizeof text, "a message from system %u for port %u, whose wake-up bit is set: not measured",
+    /* A port whose wake-up bit a background program set: as for a message from this system (mon_xmsg_send,
+     * MONYL, MONYP), the bit is cleared and the program's restart flag set. Lane 2: the real CONNECT-TO,
+     * a background program waiting with XFPST+XFWAK, took TADADM's answer from the other system with
+     * XFRCV T 1 (nd-lang docs/measurements/connect-to-remote-lane2-2026-12-08.md section 5 frame 3).
+     * A port an RT program woke, or one with no owner that is either, is not measured. */
+    const int background = background_woken_port(p);
+    if (p->wake && !background) {
+        (void)snprintf(text, sizeof text,
+                       "a message from system %u for port %u, whose wake-up bit a program that is not a background "
+                       "program set: not measured",
                        (unsigned)in->src_system, (unsigned)pn);
         return not_built(k, text);
     }
@@ -893,6 +901,10 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
     x->type = type;
     x->sender_magic = ((uint32_t)in->src_system << 16) | in->src_port;
     queue_tail(k, p, m);
+    if (background) {
+        p->wake = 0;
+        mon_system()->background_restart[p->owner - 1u] = 1u;
+    }
     return 1;
 }
 
