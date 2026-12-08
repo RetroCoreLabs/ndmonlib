@@ -315,6 +315,15 @@ Still stops by name, each named:
   02, 86h/60h, both addresses the sender), and the network module stops it because libxmsg writes its
   own system as the source of every frame (libxmsg `xmsg_node.c` `commit_at`, `sub.src_system =
   n->cfg.own_system`, pin 874f379). A libxmsg change, for its owner.
+- TADADM's FCh/FDh buffer: lane 2 sent FD to another system with XMCSM 0006h, a 6-byte buffer by the
+  rule above, but with a 6-byte buffer the real CONNECT-TO on the same system then does an XFWRI into
+  that message and gets XMSG error -21 (sintranx connect_to_app). So either CONNECT-TO does not write
+  into it on lane 2 (this kernel's current-message state differs), or the rule does not hold for it.
+  Not resolved; TADADM keeps its 128-byte buffer (`SVC_BUFFER`, not measured). Settled by: lane 2,
+  CONNECT-TO on one system, the guest MON trace of its calls after reading FC/FD.
+- Where the receiving SINTRAN puts a message from another system, and how large it makes its buffer:
+  this kernel keeps XMCSM as the size. Measured only that TADADM wrote 28 bytes over a 13-byte
+  request that came with XMCSM 0400h, which a larger receive buffer would also allow.
 - What sets role 40h on TADADM's answers and 54h on its FD message, and frame flags 92h/96h on TAD
   data, is not measured: this side sends those as role 00h / 94h and frame flags 82h. The receiving
   side gives the same message types either way.

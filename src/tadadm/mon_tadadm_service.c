@@ -105,9 +105,11 @@ static int to_partner(MonTadadmService *s, const MonTad *tad, uint8_t type, cons
     st = mon_xmsg_m2p(k, tad->partner_magic, &port, &system);
     if (st < 1) return stop_text(why, text, sizeof text, "TADADM's XFM2P of the partner", st);
     uint16_t msg = 0;
-    /* 6 bytes: the FDh message from TADADM's port crossed to another system with XMCSM 0006h, the
-     * buffer size (connect-to-remote-lane2-2026-12-08.md section 5 frame 47; mon_xmsg.h). */
-    st = mon_xmsg_get(k, MON_TADADM_TASK, MON_TADADM_HEADER, &msg);
+    /* SVC_BUFFER, not measured. The FDh message crossed to another system on lane 2 with XMCSM 0006h
+     * (connect-to-remote-lane2-2026-12-08.md section 5 frame 47), which by the rule in mon_xmsg.h is a
+     * 6-byte buffer; with 6 here the real CONNECT-TO's next XFWRI into it gave XMSG error -21 after
+     * the log-in on this system (sintranx ctest connect_to_app, 2026-12-08). Unresolved: BUGS.md M80. */
+    st = mon_xmsg_get(k, MON_TADADM_TASK, SVC_BUFFER, &msg);
     if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFGET", st);
     st = mon_xmsg_set_current(k, MON_TADADM_TASK, msg, -1);
     if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFSCM", st);
