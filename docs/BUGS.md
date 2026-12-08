@@ -379,6 +379,12 @@ Still stops by name, each named:
     (a HOLD that ends early when a message reaches the XFWAK-armed port, the HOLD's own rounding, or something
     else) is NOT MEASURED, so the timer is not built: building 20 x 3 s would not give the measured step.
     Settled by: lane 2, the guest MON trace with host times of every 104B call and its return between two FDs.
+  - **Measured with no partner, 2026-12-08** (nd-lang `docs/measurements/tadadm-hold-loop-lane2-2026-12-08.md`,
+    one lane-2 machine, START-TADADM, no link, host-timed guest MON trace): TADADM's 104B at P=114762B came
+    every 2.992-3.001 s (102 calls over 303 s), and every 20th call (T 000137B) was 59.999 s from the next:
+    20 x 3 s = 60.0 s exactly as the carve. So the 2.81 s is neither the HOLD's rounding nor the emulated
+    clock; it appears only with a partner on another system. Still NOT MEASURED: which HOLD ends early in
+    that run and why; settled by the same host-timed trace on B of the two-machine run.
 - Where the receiving SINTRAN puts a message from another system, and how large it makes its buffer:
   this kernel keeps XMCSM as the size. Measured only that TADADM wrote 28 bytes over a 13-byte
   request that came with XMCSM 0400h, which a larger receive buffer would also allow.
