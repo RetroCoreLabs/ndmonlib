@@ -223,6 +223,19 @@ int mon_tadadm_service_tick(MonTadadmService *s, uint32_t now_ms, const char **w
     }
 }
 
+int mon_tadadm_service_wake(const MonTadadmService *s, uint32_t now_ms, uint32_t *due_ms) {
+    *due_ms = now_ms;
+    if (s->phase != MON_TADADM_SVC_SERVING || !s->k) return MON_TADADM_WAKE_NONE;
+    /* The first tick starts the first HOLD: due at once. */
+    if (!s->poll_started) return MON_TADADM_WAKE_AT;
+    /* The FD's XFSND 121014B (XFWTF) to another system returns at the acknowledgement: no time is due. */
+    if (s->fd_wait_system != 0u) return MON_TADADM_WAKE_ON_ACK;
+    /* A walk not ended yet: the next step is due at once. */
+    if (s->walking) return MON_TADADM_WAKE_AT;
+    *due_ms = s->hold_end_ms;
+    return MON_TADADM_WAKE_AT;
+}
+
 /* The routed connect letter (type XMROU): the free/busy count, written over the letter with XFWRI+XFRES
  * and sent plain to the sender (section 6 step 4). */
 static int serve_letter(MonTadadmService *s, uint32_t sender, const char **why) {

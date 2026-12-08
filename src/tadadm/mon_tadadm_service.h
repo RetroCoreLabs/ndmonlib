@@ -135,6 +135,23 @@ int mon_tadadm_service_logged_out(MonTadadmService *s, MonTad *tad, const char *
  *  @return MON_TADADM_OK or MON_TADADM_STOP. */
 int mon_tadadm_service_tick(MonTadadmService *s, uint32_t now_ms, const char **why);
 
+/** What the HOLD loop waits for next (mon_tadadm_service_wake). */
+typedef enum {
+    MON_TADADM_WAKE_NONE = 0,  /* not serving: no tick is needed */
+    MON_TADADM_WAKE_AT = 1,    /* the next tick is due at *due_ms (a HOLD ends then, or the loop starts) */
+    MON_TADADM_WAKE_ON_ACK = 2 /* the FD's XFSND (XFWTF) waits for the other system's acknowledgement:
+                                * tick again when input has come on the link; no time is due */
+} MonTadadmWake;
+
+/** @brief When the host must call mon_tadadm_service_tick next, so that each HOLD ends at its own
+ *         millisecond and not at the host's next poll (lane 2: the next FD 56.988-57.000 s after the
+ *         previous FD's return, nd-lang docs/measurements/tadadm-fd-xfwtf-lane2-2026-12-08.md). Read it
+ *         after each tick, on the service's thread.
+ *  @param now_ms The host time now. @param due_ms Set at MON_TADADM_WAKE_AT: the host time the next tick
+ *         is due (now_ms when it is due at once).
+ *  @return A MonTadadmWake. */
+int mon_tadadm_service_wake(const MonTadadmService *s, uint32_t now_ms, uint32_t *due_ms);
+
 /** @brief @TADADM: the line of the TAD with this number (mon_tadadm_list_line), or the NOT POSSIBLE
  *         text's first line when TADADM is not running.
  *  @return MON_TADADM_OK or MON_TADADM_STOP. */

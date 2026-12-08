@@ -272,6 +272,32 @@ static void part_one_system(void) {
               "local: FD at 57 s and 114 s (19 HOLDs of 3 s, no wait for an acknowledgement)");
         if (fds != 2) printf("  local FDs: %d (%u %u)\n", fds, (unsigned)at[0], (unsigned)at[1]);
     }
+    /* The host wakes the service at the time the next HOLD ends (mon_tadadm_service_wake), not on a
+     * fixed poll: every tick lands on a whole 3 s from the last FD (114000 + 5000 above), and the FDs come
+     * exactly 57.000 s apart, as lane 2 (tadadm-fd-local-lane2-2026-12-08.md). */
+    {
+        uint32_t now = 125000u, due = 0u;
+        int fds = 0, ticks = 0, off_grid = 0;
+        uint32_t at[3] = {0u, 0u, 0u};
+        while (fds < 3 && ticks < 200) {
+            check(mon_tadadm_service_wake(&s, now, &due) == MON_TADADM_WAKE_AT, "local: the next wake is a time");
+            if ((int32_t)(due - now) > 0) now = due;
+            if ((now - 119000u) % 3000u != 0u) off_grid++;
+            check(mon_tadadm_service_tick(&s, now, &why) == MON_TADADM_OK, "local: tick at the wake time");
+            ticks++;
+            int type;
+            while ((type = take(k, CONN, cport, b, &n, &from)) > 0) {
+                if (type == MON_XM_THI && n == 6u && memcmp(b, k_fd, 6u) == 0 && from == s.magic && fds < 3)
+                    at[fds++] = now;
+            }
+        }
+        check(off_grid == 0, "local: every wake on a whole 3 s HOLD end");
+        check(fds == 3 && at[0] == 176000u && at[1] == 233000u && at[2] == 290000u,
+              "local: woken at the HOLD ends, the FDs exactly 57.000 s apart");
+        check(ticks == 55, "local: one wake per HOLD end (17 to the first FD, then 19 per round)");
+        if (fds != 3 || ticks != 55)
+            printf("  wake FDs: %d (%u %u %u) ticks %d\n", fds, (unsigned)at[0], (unsigned)at[1], (unsigned)at[2], ticks);
+    }
     char cwhy[120];
     MonSession *before = mon_session_serve(&sess);
     check(mon_command_logout("", cwhy, sizeof cwhy) == MON_COMMAND_DONE, "LOGOUT on the TAD's session");
@@ -472,10 +498,21 @@ static void part_two_systems(void) {
             check(mon_tadadm_service_tick(&s, t0, &why) == MON_TADADM_OK, "the first tick starts the HOLD loop");
             int fds = 0;
             uint32_t first = 0, second = 0, hold_after_ack = 0;
+            int wake_bad = 0, wake_ack = 0;
             while (t <= t0 + 120000u) {
                 const uint32_t ms = t;
                 check(mon_tadadm_service_tick(&s, ms, &why) == MON_TADADM_OK, "tick");
                 if (fds == 1 && hold_after_ack == 0u && s.fd_wait_system == 0u) hold_after_ack = s.hold_end_ms;
+                {
+                    uint32_t due = 0u;
+                    const int w = mon_tadadm_service_wake(&s, ms, &due);
+                    if (s.fd_wait_system != 0u) {
+                        if (w != MON_TADADM_WAKE_ON_ACK) wake_bad++;
+                        else wake_ack++;
+                    } else if (w != MON_TADADM_WAKE_AT || due != s.hold_end_ms) {
+                        wake_bad++;
+                    }
+                }
                 pass(na, nb, &t, 100u, &bad);
                 int type;
                 while ((type = take(ka, CONN, cport, b, &n, &from)) > 0) {
@@ -494,6 +531,8 @@ static void part_two_systems(void) {
             check(fds == 2 && first == t0 + 57000u, "the first FD at 57 s: 19 HOLDs of 3 s, the rebuild call walks at once");
             check(hold_after_ack == t0 + 60050u, "the HOLD after the FD starts when the acknowledgement came");
             check(second == t0 + 114100u, "the second FD 19 HOLDs after the acknowledgement, not 19 x 3 s after the first");
+            check(wake_bad == 0 && wake_ack > 0,
+                  "the wake: the acknowledgement while the FD waits for it, else the HOLD's end");
         }
         check(put(ka, CONN, cport, k_disconn, sizeof k_disconn, tad_magic, 0u, 0) == 1, "DISCONN from 100");
         pump(na, nb, t, &bad);
