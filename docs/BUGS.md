@@ -356,6 +356,29 @@ Still stops by name, each named:
   there, which the real CONNECT-TO did not mind (it logs out and comes back to @ either way). After FD,
   CONNECT-TO only reads it (XFRCV, XFREA 6 bytes, release) on lane 2 and on ndmonlib: the -21 above came from
   the XFWRI of the 28h record into FCh, whose buffer size is not measured; FD's 6 is.
+  **Read in the carve** (NDInsight `tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/036-S3TAD/036-S3TAD.asm`,
+  segment 036, SINTRAN III VSX/500 L; read, not run):
+  - TADADM's FD words are its own data at 110641B-110644B (`000000 000002 176400 000006`), sent by the routine
+    at 115144B (XFGET, XFSCM, XFWHD, XFSND). Its XFSND T is built at 115173B-115176B: `SAT 14`, then BSET bits
+    15, 9 and 13, so T = 121014B = XFWTF + XFSEC + XFHIP (`mon_xmsg.h` bit names). The role 54h and frame flags
+    82h seen on the wire are set by the XMSG kernel, not in this segment; how T 121014B becomes 54h (a probe's
+    XFSEC + XFHIP without XFWTF gave 94h) is not read.
+  - The step routine is entered at 114715B (return word 114714B); the caller runs it again and again. Each call:
+    the walk index is 111146B, its limit 111145B (both -1 at start, 113244B-113246B). If index = limit, index
+    becomes -1. If index is not -1: X = the list word at 110645B + index, index + 1, A = the table word at
+    110425B + X; A = 0 returns at once, else after the check at 110006B the call goes through the pointer at
+    114773B to 115144B (one FD) and returns, with no wait. If index is -1: `MIN` the counter 111147B; when it
+    reaches 0 the routine at 115005B runs (counter = word 111150B = 177754B = -20, then the list at 110645B is
+    rebuilt from the 137B-entry table at 110425B and the limit set to its length, index 0); then, both ways,
+    110210B and `MON 104B` with A = 111151B, a parameter list `111153B, 111154B` holding 3 and 2: HOLD 3
+    seconds (104B YAML: unit type 2 = seconds). The counter starts at -20 at 113247B-113250B as well, and
+    nothing else in the segment writes 111150B.
+  - So the code gives one FD walk per 20 HOLDs of 3 s, 60 s nominal; the measured step is 57.19 s
+    (57.19 / 3 = 19.06). Lane 2's trace agrees with a 3 s HOLD loop (162 calls of 104B at P=114762B in the
+    run of `tadadm-fd-poll-lane2-2026-12-08.md`, about 475 s). What makes the step 2.81 s shorter than 60 s
+    (a HOLD that ends early when a message reaches the XFWAK-armed port, the HOLD's own rounding, or something
+    else) is NOT MEASURED, so the timer is not built: building 20 x 3 s would not give the measured step.
+    Settled by: lane 2, the guest MON trace with host times of every 104B call and its return between two FDs.
 - Where the receiving SINTRAN puts a message from another system, and how large it makes its buffer:
   this kernel keeps XMCSM as the size. Measured only that TADADM wrote 28 bytes over a 13-byte
   request that came with XMCSM 0400h, which a larger receive buffer would also allow.
