@@ -391,6 +391,20 @@ Still stops by name, each named:
 - What sets role 40h on TADADM's answers and 54h on its FD message, and frame flags 92h/96h on TAD
   data, is not measured: this side sends those as role 00h / 94h and frame flags 82h. The receiving
   side gives the same message types either way.
+  **Read in the carve, 2026-12-08** (NDInsight `tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/076-S3XMK/076-S3XMK.asm`,
+  segment 076 S3XMK, the XMSG kernel, load base 120000B; read, not run). In XFSND's entry MFSND (125374B), at
+  125472B-125514B a word in the kernel's record at B+135B is rebuilt from the word at B+67B (the option bits
+  the caller's T carried; that B+67B holds the caller's T is read from the code's use of it, not traced):
+  `LDA ,B 135` / `AND 161` (keeps bits 0, 4, 5, 6), then T bit 9 (XFSEC) -> bit 2 (04h), T bit 13 (XFHIP) ->
+  bit 4 (10h), T bit 12 (XFBNC) -> bit 3 (08h), and bit 6 of word 1 of the record X points at (B+65B) -> bit 6
+  (40h); `STA ,B 135`. Bit numbers read from the instruction words (bits 6-3 of BSET/BSKP), e.g. 174225B =
+  BSET ONE bit 2 of A. These three low bits agree with the probe measurements above (XFSEC 04h of 84h, XFHIP
+  10h, XFBNC 08h). NOT FOUND in MFSND: anything that sets bit 7 (80h) or ties 40h to XFWTF (bit 15). The
+  segment stores to B+135B at 29 places (`STA`/`STT ,B 135`); only MFSND's was followed, and whether B points
+  at the same record in all of them was not checked. NOT PROVEN: that the low byte of B+135B is the role byte on the wire (the frame is built in the
+  network path, not followed), and where the frame flags (82h/86h/92h/96h) come from. So nothing is built;
+  settled by following B+135B from MFSND to the network gateway's frame build, or a lane-2 probe XFSND with
+  XFWTF+XFSEC+XFHIP to another system and the frame read.
 
 Measured on lane 2 by nd-lang probe MONYQ (first slice, nd-lang
 `docs/measurements/xmsg-remote-hdlc-2026-12-06.md`) and by probes MONYR, MONYS and XMSG-COMMAND's
