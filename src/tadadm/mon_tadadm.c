@@ -47,6 +47,14 @@ int mon_tadadm_connect_letter(const MonTadadm *t, const uint8_t *letter, size_t 
         *why = "TADADM: a routed letter whose first word is not 0041h: not measured (BUGS.md M80)";
         return MON_TADADM_STOP;
     }
+    return mon_tadadm_remote_letter(t, out, why);
+}
+
+int mon_tadadm_remote_letter(const MonTadadm *t, uint8_t out[MON_TADADM_COUNT_ANSWER], const char **why) {
+    if (!t->running) {
+        *why = "TADADM: a connect letter while TADADM is stopped: not measured (BUGS.md M80)";
+        return MON_TADADM_STOP;
+    }
     const MonSystem *sys = mon_system();
     uint32_t busy = 0u;
     uint32_t free_n = 0u;

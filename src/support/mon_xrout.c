@@ -556,15 +556,14 @@ static int serve_dat(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
  * 01 41 00 0E FF 05 "*PRBQ" 00 FE 04 "D901" "HI" with XFSND 2014B (XFROU alone); the local XROUT
  * read it and sent it on with XFSND 5014B (XFFWD + XFSEC) to system 901, port word 0: one data
  * frame, frame flags 86h, role E4h, XMCSM the body length, source the program's port, the body
- * unchanged. The program got no answer from the local XROUT. */
+ * unchanged. The program got no answer from the local XROUT.
+ * The secure letter (XFROU + XFSEC, XFSND 003014B) goes the same way: the real CONNECT-TO on lane 2
+ * sent 00 41 00 11 FF 07 "*TADADM" 00 FE 05 "LANEB" so, and the local XROUT read it and sent it on
+ * with XFSND 005014B, A = the remote system, D 0: frame 86/E4, source the program's port, the body
+ * unchanged (nd-lang docs/measurements/connect-to-remote-lane2-2026-12-08.md section 5 frame 1). */
 static int forward_remote(MonXmsg *k, const MonXroutRemote *r, const char *name, const char **why)
 {
     static char text[200];
-    if (mon_xmsg_route_secure(k) != 0) {
-        snprintf(text, sizeof text, "XROUT: a secure XSLET to %s on system %u: not measured", name, (unsigned)r->number);
-        *why = text;
-        return MON_XMSG_NOT_BUILT;
-    }
     const MonXmsgNetOps *ops = mon_xmsg_net(k);
     if (!ops || !ops->reachable || ops->reachable(ops->ctx, r->number) != 1) {
         snprintf(text, sizeof text,
@@ -704,22 +703,59 @@ static int serve_remote_letter(MonXmsg *k, const uint8_t *b, uint32_t n, const c
         return MON_XMSG_NOT_BUILT;
     }
     if (letter_has(b, n, -2)) {
+        /* -2 the number form D<n> of this system (MONYR, above), or this system's XMSG name: B's
+         * XROUT on lane 2 took CONNECT-TO's letter with -2 LANEB, LANEB being B's own name
+         * (DEFINE-REMOTE-NAME 200,LANEB,200), and gave it to the holder of *TADADM with
+         * XFSND 105014B, the bytes as sent (connect-to-remote-lane2-2026-12-08.md section 5
+         * frame 3). */
         char sys_name[NAME_MAX_TEXT + 1u];
         char own[16];
         uint32_t sys_len = 0;
         snprintf(own, sizeof own, "D%u", (unsigned)mon_xmsg_system_number_of(k));
-        if (!letter_string(b, n, -2, sys_name, sizeof sys_name, &sys_len) || sys_len != strlen(own)
-            || memcmp(sys_name, own, sys_len) != 0) {
-            snprintf(text, sizeof text, "XROUT: an XSLET to %s from system %u whose -2 is not %s: not measured", name,
-                     (unsigned)ssys, own);
+        const char *local = mon_system()->xmsg_system_name;
+        const int got = letter_string(b, n, -2, sys_name, sizeof sys_name, &sys_len);
+        const int by_number = got && sys_len == strlen(own) && memcmp(sys_name, own, sys_len) == 0;
+        const int by_name = got && local[0] != '\0' && sys_len == strlen(local) && memcmp(sys_name, local, sys_len) == 0;
+        if (!by_number && !by_name) {
+            snprintf(text, sizeof text, "XROUT: an XSLET to %s from system %u whose -2 is not %s or %s: not measured",
+                     name, (unsigned)ssys, own, local);
             *why = text;
             return MON_XMSG_NOT_BUILT;
         }
     }
     MonXroutName *held = find_name(k, name, len);
-    if (!held || held->connection) {
-        snprintf(text, sizeof text, "XROUT: an XSLET from system %u to %s, %s: not measured", (unsigned)ssys, name,
-                 held ? "a connection port" : "which no port here holds");
+    if (!held) {
+        /* Nobody here holds the name. Measured on lane 2 with TADADM stopped on B
+         * (connect-to-remote-lane2-2026-12-08.md section 6): B's XROUT read the 21 bytes, put 02
+         * (XRUNN) over byte 1 and sent them back with XFSND 004014B (XFFWD), A -1, D -1: frame
+         * flags 86h, role 60h, XMCSM 0400h, destination AND source the sender; the program got
+         * T 2 (XMROU) with its own address from XFMST. The frame is built as measured; libxmsg
+         * writes its own system as source, so the network stops it by name (BUGS.md M79). */
+        const MonXmsgNetOps *ops = mon_xmsg_net(k);
+        if (!ops || !ops->reachable || ops->reachable(ops->ctx, ssys) != 1) {
+            snprintf(text, sizeof text, "XROUT: an XSLET to %s from system %u, which no link reaches now: not measured",
+                     name, (unsigned)ssys);
+            *why = text;
+            return MON_XMSG_NOT_BUILT;
+        }
+        const uint8_t head[2] = {b[0], (uint8_t)XR_UNN};
+        uint32_t written = 0;
+        const int w = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, 0u, head, 2u, 0, &written);
+        if (w != 1) return w;
+        MonXmsgNetSend s;
+        memset(&s, 0, sizeof s);
+        s.dst_system = ssys;
+        s.dst_port = sport;
+        s.src_system = ssys;   /* both address fields the sender's, as lane 2 sent it */
+        s.src_port = sport;
+        s.frame_flags = 0x86u;
+        s.role = 0x60u;
+        s.forwarded = 1;
+        return mon_xmsg_route_forward(k, &s, why);
+    }
+    if (held->connection) {
+        snprintf(text, sizeof text, "XROUT: an XSLET from system %u to %s, a connection port: not measured",
+                 (unsigned)ssys, name);
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }

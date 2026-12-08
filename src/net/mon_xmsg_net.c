@@ -125,11 +125,12 @@ static void on_peer_reach(void *ctx, uint16_t peer_node)
     l->asking = 0;
 }
 
-/* XMCSM values seen with X = the body length (xmsg-remote-hdlc-2 section 3: 0400h with a 6-byte
- * body gave X 6; section 1: XROUT's answer from 901 carried 0100h with a 4-byte body, X 4). */
+/* XMCSM is the buffer size of the message (mon_xmsg.h, the network); X stays the body length
+ * (xmsg-remote-hdlc-2 section 3: 0400h with a 6-byte body gave X 6; section 1: XROUT's answer from
+ * 901 carried 0100h with a 4-byte body, X 4). A buffer smaller than its body was never seen. */
 static int xmcsm_measured(uint16_t xmcsm, uint32_t length)
 {
-    return xmcsm == length || xmcsm == 0x0100u || xmcsm == 0x0400u;
+    return xmcsm >= length;
 }
 
 static int sub_in(NetLink *l, const XmsgDatagram *dg, MonXmsgNetSend *in)
@@ -151,8 +152,8 @@ static int sub_in(NetLink *l, const XmsgDatagram *dg, MonXmsgNetSend *in)
     in->length = (uint32_t)dg->body_len;
     if (!xmcsm_measured(in->xmcsm, in->length)) {
         (void)snprintf(text, sizeof text,
-                       "XMSG: a message from %u:%04X with XMCSM %04X and %u body bytes: only XMCSM = the length, 0100h "
-                       "and 0400h are measured",
+                       "XMSG: a message from %u:%04X with XMCSM %04X and %u body bytes: a buffer smaller than its body "
+                       "is not measured",
                        (unsigned)in->src_system, (unsigned)in->src_port, (unsigned)in->xmcsm, (unsigned)in->length);
         stop_by_name(l->net, text);
         return 0;

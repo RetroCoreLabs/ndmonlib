@@ -105,7 +105,9 @@ static int to_partner(MonTadadmService *s, const MonTad *tad, uint8_t type, cons
     st = mon_xmsg_m2p(k, tad->partner_magic, &port, &system);
     if (st < 1) return stop_text(why, text, sizeof text, "TADADM's XFM2P of the partner", st);
     uint16_t msg = 0;
-    st = mon_xmsg_get(k, MON_TADADM_TASK, SVC_BUFFER, &msg);
+    /* 6 bytes: the FDh message from TADADM's port crossed to another system with XMCSM 0006h, the
+     * buffer size (connect-to-remote-lane2-2026-12-08.md section 5 frame 47; mon_xmsg.h). */
+    st = mon_xmsg_get(k, MON_TADADM_TASK, MON_TADADM_HEADER, &msg);
     if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFGET", st);
     st = mon_xmsg_set_current(k, MON_TADADM_TASK, msg, -1);
     if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFSCM", st);
@@ -124,12 +126,18 @@ static int to_partner(MonTadadmService *s, const MonTad *tad, uint8_t type, cons
 static int serve_letter(MonTadadmService *s, uint32_t sender, const char **why) {
     static char text[256];
     MonXmsg *k = s->k;
-    uint8_t b[SVC_BUFFER];
-    uint32_t n = 0;
-    int st = mon_xmsg_read(k, MON_TADADM_TASK, b, sizeof b, 0, &n);
-    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFREA of the routed letter", st);
     uint8_t out[MON_TADADM_COUNT_ANSWER];
-    if (mon_tadadm_connect_letter(&s->adm, b, n, out, why) != MON_TADADM_OK) return MON_TADADM_STOP;
+    int st = 1;
+    if ((sender >> 16) != mon_xmsg_system_number_of(k)) {
+        /* From another system: not read (mon_tadadm_remote_letter). */
+        if (mon_tadadm_remote_letter(&s->adm, out, why) != MON_TADADM_OK) return MON_TADADM_STOP;
+    } else {
+        uint8_t b[SVC_BUFFER];
+        uint32_t n = 0;
+        st = mon_xmsg_read(k, MON_TADADM_TASK, b, sizeof b, 0, &n);
+        if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFREA of the routed letter", st);
+        if (mon_tadadm_connect_letter(&s->adm, b, n, out, why) != MON_TADADM_OK) return MON_TADADM_STOP;
+    }
     uint32_t written = 0;
     st = mon_xmsg_write(k, MON_TADADM_TASK, MON_XF_OPT_RES, out, sizeof out, 0, &written);
     if (st != 1 || written != sizeof out)
@@ -202,7 +210,9 @@ static int serve_request(MonTadadmService *s, uint32_t sender, const char **why)
      * read it). The driver's own XMSG calls are not traced: its send options are not known; plain. */
     uint16_t msg = 0;
     static const uint8_t first[6] = {0x00, 0x00, 0x00, 0x02, 0x18, 0x00};
-    st = mon_xmsg_get(k, MON_TAD_DRIVER_TASK, SVC_BUFFER, &msg);
+    /* 264 bytes: this letter crossed to another system with XMCSM 0108h, the buffer size
+     * (connect-to-remote-lane2-2026-12-08.md section 5 frame 8; mon_xmsg.h). */
+    st = mon_xmsg_get(k, MON_TAD_DRIVER_TASK, MON_TAD_LETTER_MAX, &msg);
     if (st == 1) st = mon_xmsg_write(k, MON_TAD_DRIVER_TASK, 0u, first, sizeof first, 0, &written);
     if (st == 1) st = mon_xmsg_send(k, MON_TAD_DRIVER_TASK, 0u, sender, tport);
     if (st != 1) return stop_text(why, text, sizeof text, "the TAD driver's first letter (18h)", st);

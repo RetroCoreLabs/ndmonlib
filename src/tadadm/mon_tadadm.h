@@ -60,6 +60,16 @@ void mon_tadadm_stop(MonTadadm *t);
 int mon_tadadm_connect_letter(const MonTadadm *t, const uint8_t *letter, size_t n,
                               uint8_t out[MON_TADADM_COUNT_ANSWER], const char **why);
 
+/** @brief The connect letter from a program on another system: the same 12-byte free/busy answer,
+ *         but the letter is not read. Measured on lane 2 (nd-lang
+ *         docs/measurements/connect-to-remote-lane2-2026-12-08.md section 5 frame 3): TADADM on B got
+ *         XFRCV T 2 X 21, XFMST named 100:0571 (the program on A), and with no XFREA it wrote
+ *         `00 41 00 08 01 02 00 00 02 02 00 0A` (XFWRI 010007B) and sent it with XFSND 000014B to
+ *         the program. That TADADM tells the two cases apart by the sender's system is how this
+ *         code does it; TADADM's own test was not read.
+ *  @param out The answer, 12 bytes. @param why Set at MON_TADADM_STOP. */
+int mon_tadadm_remote_letter(const MonTadadm *t, uint8_t out[MON_TADADM_COUNT_ANSWER], const char **why);
+
 /** The ports and magic numbers TADADM's connect needs from the XMSG kernel. */
 typedef struct MonTadadmPorts {
     uint16_t tad_port;       /* the TAD's port (13B on lane 2, both connections) */

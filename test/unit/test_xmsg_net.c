@@ -8,8 +8,12 @@
  * refused XEIMA coming back as XMTRE, and a frame from the other side received as XMTNO.
  * Part 2: two ndmonlib kernels joined by an in-memory byte pipe: a message from a port on system
  * 100 reaches a port on system 901, and the answer comes back.
+ * Part 3: the real CONNECT-TO's letter to *TADADM on another system and TADADM's answers, with the
+ * bytes of nd-lang docs/measurements/connect-to-remote-lane2-2026-12-08.md (two linked lane-2
+ * SINTRANs, A = 100 LANEA, B = 200 LANEB).
  */
 #include "mon_xmsg_net.h"
+#include "mon_session.h"
 #include "libxmsg/xmsg.h"
 #include <stdio.h>
 #include <string.h>
@@ -153,13 +157,15 @@ static void pass_time_peer(uint32_t ms)
     }
 }
 
-/* A letter from the task's port to XROUT; XROUT serves it. Returns mon_xrout_serve's answer. */
+/* A letter from the task's port to XROUT; XROUT serves it. Returns mon_xrout_serve's answer. The
+ * buffer is the letter's own size, as probes MONYQ and MONYR reserved it (XFGET 20, 14): XMCSM, the
+ * buffer size, then equals the length, as measured there. */
 static int letter(MonXmsg *k, MonXmsgTask task, uint16_t port, const uint8_t *b, uint32_t n, uint32_t options,
                   const char **why)
 {
     uint16_t msg = 0;
     uint32_t written = 0;
-    CHECK(mon_xmsg_get(k, task, 64u, &msg) == 1);
+    CHECK(mon_xmsg_get(k, task, n, &msg) == 1);
     CHECK(mon_xmsg_write(k, task, 0u, b, n, 0, &written) == 1);
     CHECK(mon_xmsg_send_xrout(k, task, options, port) == 1);
     return mon_xrout_serve(k, why);
@@ -178,13 +184,14 @@ static int answer_is(MonXmsg *k, MonXmsgTask task, uint16_t port, const uint8_t 
     return ok;
 }
 
-/* A message of n bytes from the task's port to magic with options. */
+/* A message of the text's bytes from the task's port to magic with options, in a buffer of that
+ * size (MONYQ: XFGET 6 for its 6-byte messages). */
 static int send_bytes(MonXmsg *k, MonXmsgTask task, uint16_t port, uint32_t magic, uint32_t options,
                       const char *text)
 {
     uint16_t msg = 0;
     uint32_t written = 0;
-    CHECK(mon_xmsg_get(k, task, 64u, &msg) == 1);
+    CHECK(mon_xmsg_get(k, task, (uint32_t)strlen(text), &msg) == 1);
     CHECK(mon_xmsg_write(k, task, 0u, (const uint8_t *)text, (uint32_t)strlen(text), 0, &written) == 1);
     return mon_xmsg_send(k, task, options, magic, port);
 }
@@ -347,13 +354,13 @@ static void test_against_capture_node(void)
     }
 
     /* XFSND 022014B (XFROU + XFRRO, A 901): the letter goes straight to 901's XROUT, 82/00,
-     * XMCSM the body, source the program (section 6). With XFSEC (023014B): stops by name. */
+     * XMCSM the buffer (= the body here), source the program (section 6). With XFSEC (023014B): stops by name. */
     {
         const uint8_t let0[] = {0x01, 0x41, 0x00, 0x0A, 0xFF, 0x05, '*', 'P', 'R', 'B', 'Q', 0x00, 'H', 'I'};
         const int before = seen_a.count;
         uint16_t msg = 0;
         uint32_t written = 0;
-        CHECK(mon_xmsg_get(k_a, CLIENT, 64u, &msg) == 1);
+        CHECK(mon_xmsg_get(k_a, CLIENT, sizeof let0, &msg) == 1);   /* MONYR W: XFGET 14 */
         CHECK(mon_xmsg_write(k_a, CLIENT, 0u, let0, sizeof let0, 0, &written) == 1);
         CHECK(mon_xmsg_send_remote_xrout(k_a, CLIENT, MON_XF_OPT_SEC, 901u, port) == MON_XMSG_NOT_BUILT);
         CHECK(strstr(mon_xmsg_why(k_a), "C4h") != NULL);
@@ -671,11 +678,187 @@ static void test_host_start(void)
     mon_xmsg_stop(kb);
 }
 
+/* The XMSG system name both kernels read (MonSystem.xmsg_system_name is one per process): set to
+ * the name of the system whose XROUT serves next. */
+static void system_name(const char *name)
+{
+    (void)snprintf(mon_system()->xmsg_system_name, sizeof mon_system()->xmsg_system_name, "%s", name);
+}
+
+/* Bytes on both pipes, given to the other side; *st_b and *st_a keep the first stop of each. */
+static void pump_ab(MonXmsgNet *na, MonXmsgNet *nb, uint32_t t, int *st_a, const char **why_a, int *st_b,
+                    const char **why_b)
+{
+    for (int round = 0; round < 50 && (ab.len || ba.len); round++) {
+        if (ab.len) {
+            uint8_t tmp[sizeof ab.buf];
+            const size_t n = ab.len;
+            memcpy(tmp, ab.buf, n);
+            ab.len = 0;
+            system_name("LANEB");
+            const char *w = "";
+            const int st = mon_xmsg_net_input(nb, LU, tmp, n, t, &w);
+            if (st != 1 && *st_b == 1) {
+                *st_b = st;
+                *why_b = w;
+            }
+        }
+        if (ba.len) {
+            uint8_t tmp[sizeof ba.buf];
+            const size_t n = ba.len;
+            memcpy(tmp, ba.buf, n);
+            ba.len = 0;
+            system_name("LANEA");
+            const char *w = "";
+            const int st = mon_xmsg_net_input(na, LU, tmp, n, t, &w);
+            if (st != 1 && *st_a == 1) {
+                *st_a = st;
+                *why_a = w;
+            }
+        }
+    }
+}
+
+static void test_connect_to_remote(void)
+{
+    const char *why = "";
+    int bad = 0;
+    uint32_t t = 0;
+    ab.len = 0;
+    ba.len = 0;
+    MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
+    MonXmsg *kb = mon_xmsg_start(200u, test_atim2);
+    MonXmsgNet *na = mon_xmsg_net_create(ka);
+    MonXmsgNet *nb = mon_xmsg_net_create(kb);
+    const MonXmsgLinkIo ioa = {&ab, pipe_write};
+    const MonXmsgLinkIo iob = {&ba, pipe_write};
+    CHECK(mon_xmsg_net_link_add(na, LU, &ioa) == 1);
+    CHECK(mon_xmsg_net_link_add(nb, LU, &iob) == 1);
+    CHECK(mon_xrout_define_remote(ka, "LANEB", 200u, &why) == 1);
+    CHECK(mon_xrout_define_remote(kb, "LANEA", 100u, &why) == 1);
+    CHECK(mon_xrout_start_link(ka, LU, &why) == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 1000u, &bad);
+    CHECK(bad == 0);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1 && mon_xmsg_net_link_ready(nb, LU) == 1);
+
+    /* B: TADADM's port holds *TADADM (XSNAM, as START-TADADM gives it). */
+    uint16_t pb = 0, pa = 0;
+    CHECK(mon_xmsg_open(kb, SERVER, &pb) == 1);
+    CHECK(mon_xmsg_open(ka, CLIENT, &pa) == 1);
+    system_name("LANEB");
+    const uint8_t nam[] = {0x00, 0x42, 0x00, 0x0A, 0xFF, 0x07, '*', 'T', 'A', 'D', 'A', 'D', 'M', 0x00};
+    CHECK(letter(kb, SERVER, pb, nam, sizeof nam, 0u, &why) == 1);
+    const uint8_t nam_ok[] = {0x00, 0x00, 0x00, 0x00};
+    CHECK(answer_is(kb, SERVER, pb, nam_ok, sizeof nam_ok));
+    uint32_t ma = 0, mb = 0;
+    CHECK(mon_xmsg_p2m(ka, CLIENT, pa, &ma) == 1);
+    CHECK(mon_xmsg_p2m(kb, SERVER, pb, &mb) == 1);
+
+    /* Frame 1: CONNECT-TO's letter, XFSND 003014B (XFROU + XFSEC). A's XROUT sends it on to B's
+     * XROUT; B's XROUT gives it to the holder of *TADADM: XFRCV T 2, X 21, XFMST the program on A,
+     * the bytes as sent (frame 3, B's trace). */
+    static const uint8_t k_letter[21] = {0x00, 0x41, 0x00, 0x11, 0xFF, 0x07, '*', 'T', 'A', 'D', 'A',
+                                         'D',  'M',  0x00, 0xFE, 0x05, 'L',  'A', 'N', 'E', 'B'};
+    system_name("LANEA");
+    CHECK(letter(ka, CLIENT, pa, k_letter, sizeof k_letter, MON_XF_OPT_SEC, &why) == 1);
+    int st_a = 1, st_b = 1;
+    const char *why_a = "", *why_b = "";
+    pump_ab(na, nb, t, &st_a, &why_a, &st_b, &why_b);
+    pass_two(na, nb, &t, 200u, &bad);
+    CHECK(st_a == 1 && st_b == 1);
+    if (st_b != 1) printf("B stopped: %s\n", why_b);
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_ROU);
+    CHECK(r.sender_magic == ma && r.length == sizeof k_letter);
+
+    /* TADADM's answer, written over the letter without reading it (XFWRI 010007B) and sent plain
+     * (XFSND 000014B) to the program: A's CONNECT-TO got T 1, X 12, XFMST TADADM's port. */
+    static const uint8_t k_count[12] = {0x00, 0x41, 0x00, 0x08, 0x01, 0x02, 0x00, 0x00, 0x02, 0x02, 0x00, 0x0A};
+    uint32_t written = 0;
+    CHECK(mon_xmsg_write(kb, SERVER, MON_XF_OPT_RES, k_count, sizeof k_count, 0, &written) == 1);
+    CHECK(mon_xmsg_send(kb, SERVER, 0u, ma, pb) == 1);
+    pump_ab(na, nb, t, &st_a, &why_a, &st_b, &why_b);
+    pass_two(na, nb, &t, 200u, &bad);
+    CHECK(st_a == 1 && st_b == 1);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_TNO);
+    CHECK(r.sender_magic == mb && r.length == sizeof k_count);
+    uint8_t got[64];
+    uint32_t nread = 0;
+    CHECK(mon_xmsg_read(ka, CLIENT, got, sizeof got, 0, &nread) == 1 && nread == sizeof k_count
+          && memcmp(got, k_count, sizeof k_count) == 0);
+    CHECK(mon_xmsg_release(ka, CLIENT) == 1);
+
+    /* Frames 5 and 7: the 13-byte TAD open from a 1024-byte buffer (XMCSM 0400h) to TADADM's port,
+     * and TADADM's 28-byte answer written over it with XFWRI+XFRES: the received message keeps the
+     * buffer XMCSM names, so 28 bytes fit. */
+    static const uint8_t k_open[13] = {0x00, 0x00, 0x00, 0x09, 0x06, 0x00, 0x1B, 0x00, 0x1C, 0x01, 0x00, 0xFF, 0x00};
+    static const uint8_t k_answer[28] = {0x00, 0x00, 0x00, 0x18, 0x00, 0x07, 0x05, 0x00, 0x00, 0xC8,
+                                         0x05, 0x68, 0x1F, 0x03, 0x4C, 0x00, 0x00, 0x00, 0x0B, 0x02,
+                                         0x03, 0x00, 0x15, 0x02, 0x01, 0x08, 0xFF, 0x00};
+    uint16_t msg = 0;
+    CHECK(mon_xmsg_get(ka, CLIENT, 1024u, &msg) == 1);
+    CHECK(mon_xmsg_write(ka, CLIENT, 0u, k_open, sizeof k_open, 0, &written) == 1);
+    CHECK(mon_xmsg_send(ka, CLIENT, MON_XF_OPT_SEC, mb, pa) == 1);
+    pump_ab(na, nb, t, &st_a, &why_a, &st_b, &why_b);
+    pass_two(na, nb, &t, 200u, &bad);
+    CHECK(st_a == 1 && st_b == 1);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_TNO);
+    CHECK(r.sender_magic == ma && r.length == sizeof k_open);
+    CHECK(mon_xmsg_read(kb, SERVER, got, sizeof got, 0, &nread) == 1 && nread == sizeof k_open
+          && memcmp(got, k_open, sizeof k_open) == 0);
+    CHECK(mon_xmsg_write(kb, SERVER, MON_XF_OPT_RES, k_answer, sizeof k_answer, 0, &written) == 1
+          && written == sizeof k_answer);
+    CHECK(mon_xmsg_send(kb, SERVER, 0u, ma, pb) == 1);
+    pump_ab(na, nb, t, &st_a, &why_a, &st_b, &why_b);
+    pass_two(na, nb, &t, 200u, &bad);
+    CHECK(st_a == 1 && st_b == 1);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_TNO);
+    CHECK(mon_xmsg_read(ka, CLIENT, got, sizeof got, 0, &nread) == 1 && nread == sizeof k_answer
+          && memcmp(got, k_answer, sizeof k_answer) == 0);
+    CHECK(mon_xmsg_release(ka, CLIENT) == 1);
+
+    /* 7DCON from an 8-byte buffer (frame 77: XMCSM 0008h, body 6) crosses and is taken. */
+    static const uint8_t k_dcon[6] = {0x00, 0x00, 0x00, 0x02, 0x09, 0x00};
+    CHECK(mon_xmsg_get(ka, CLIENT, 8u, &msg) == 1);
+    CHECK(mon_xmsg_write(ka, CLIENT, 0u, k_dcon, sizeof k_dcon, 0, &written) == 1);
+    CHECK(mon_xmsg_send(ka, CLIENT, MON_XF_OPT_SEC | MON_XF_OPT_HIP, mb, pa) == 1);
+    pump_ab(na, nb, t, &st_a, &why_a, &st_b, &why_b);
+    pass_two(na, nb, &t, 200u, &bad);
+    CHECK(st_a == 1 && st_b == 1);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_THI && r.length == sizeof k_dcon);
+    CHECK(mon_xmsg_release(kb, SERVER) == 1);
+    CHECK(bad == 0);
+
+    /* Section 6: the same letter while nobody on B holds *TADADM. B's XROUT sends it back with byte
+     * 1 = 02, frame 86/60, both addresses the sender. libxmsg writes its own system as the source of
+     * every frame, so B stops by name there (BUGS.md M79). */
+    CHECK(mon_xmsg_close(kb, SERVER, (int32_t)pb) == 1);
+    system_name("LANEA");
+    CHECK(letter(ka, CLIENT, pa, k_letter, sizeof k_letter, MON_XF_OPT_SEC, &why) == 1);
+    st_a = 1;
+    st_b = 1;
+    pump_ab(na, nb, t, &st_a, &why_a, &st_b, &why_b);
+    CHECK(st_b == MON_XMSG_NOT_BUILT && why_b != NULL && strstr(why_b, "libxmsg") != NULL);
+
+    system_name("");
+    mon_xmsg_net_destroy(na);
+    mon_xmsg_net_destroy(nb);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
+}
+
 int main(void)
 {
     test_against_capture_node();
     test_two_kernels();
     test_host_start();
+    test_connect_to_remote();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

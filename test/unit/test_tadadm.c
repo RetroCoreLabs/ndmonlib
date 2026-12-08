@@ -60,6 +60,9 @@ int main(void) {
     check(mon_tadadm_connect_letter(&adm, k_letter, sizeof k_letter, out, &stop) == MON_TADADM_OK &&
               memcmp(out, k_count, sizeof k_count) == 0,
           "connect letter: busy 0, free 10, the 12 measured bytes");
+    memset(out, 0, sizeof out);
+    check(mon_tadadm_remote_letter(&adm, out, &stop) == MON_TADADM_OK && memcmp(out, k_count, sizeof k_count) == 0,
+          "connect letter from another system, not read: the same 12 bytes (lane 2 frame 3)");
     static const uint8_t k_request[] = {0x00, 0x00, 0x00, 0x09, 0x06, 0x00, 0x1B,
                                         0x00, 0x1C, 0x01, 0x00, 0xFF, 0x00};
     MonTad *bound = NULL;

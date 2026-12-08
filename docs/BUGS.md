@@ -298,6 +298,27 @@ Still stops by name, or is not built:
 
 ## M79 - XMSG to and from another system: built as measured, the rest stops by name (open, 2026-12-06, second slice 2026-12-07)
 
+**Third slice, 2026-12-08** (nd-lang `docs/measurements/connect-to-remote-lane2-2026-12-08.md`: the real
+CONNECT-TO between two linked lane-2 SINTRANs, every frame). Built:
+
+- XMCSM is the size of the message's buffer, sent from `x->size` and kept as the size of a received
+  message; it was the body length only because the probes reserved exactly the body. Measured: 0400h
+  (CONNECT-TO reserved 1024), 0108h (264), 0008h for a 6-byte 7DCON (8).
+- A secure XSLET to another system is forwarded as the non-secure one (86h/E4h). The remote XROUT
+  takes -2 naming its own XMSG name. Received role 40h gives T 1, 54h T 3.
+- TADADM answers a connect letter from another system without reading it (M80), and its 28-byte
+  answer now fits over a request from another system.
+
+Still stops by name, each named:
+
+- A letter from another system to a name nobody holds: XROUT builds the measured return (byte 1 =
+  02, 86h/60h, both addresses the sender), and the network module stops it because libxmsg writes its
+  own system as the source of every frame (libxmsg `xmsg_node.c` `commit_at`, `sub.src_system =
+  n->cfg.own_system`, pin 874f379). A libxmsg change, for its owner.
+- What sets role 40h on TADADM's answers and 54h on its FD message, and frame flags 92h/96h on TAD
+  data, is not measured: this side sends those as role 00h / 94h and frame flags 82h. The receiving
+  side gives the same message types either way.
+
 Measured on lane 2 by nd-lang probe MONYQ (first slice, nd-lang
 `docs/measurements/xmsg-remote-hdlc-2026-12-06.md`) and by probes MONYR, MONYS and XMSG-COMMAND's
 DEFINE-SYSTEM-ROUTE (second slice, `docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md`, nd-lang

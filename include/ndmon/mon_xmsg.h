@@ -356,9 +356,16 @@ const char *mon_xmsg_why(const MonXmsg *k);
  * What crosses, measured on lane 2 (nd-lang docs/measurements/xmsg-remote-hdlc-2026-12-06.md,
  * probe MONYQ, SINTRAN III system 100 to a libxmsg node as system 901):
  *  - XFSND to a remote magic: sub-header frame flags 82h, role 00h (no option), 84h (XFSEC), 10h
- *    (XFHIP), 94h (XFSEC + XFHIP); XMCSM = the body length; source = the program's port.
+ *    (XFHIP), 94h (XFSEC + XFHIP); XMCSM = the message's buffer size; source = the program's port.
  *  - XSLET with parameter -2, forwarded by XROUT to the remote XROUT (port word 0): frame flags 86h,
- *    role E4h, XMCSM = the body length, source = the port that sent the letter, the body unchanged. */
+ *    role E4h, XMCSM = the buffer size, source = the port that sent the letter, the body unchanged.
+ * XMCSM is the size of the message's buffer (the
+ * XFGET size, which a received message keeps), not the body length. Lane 2 (nd-lang
+ * docs/measurements/connect-to-remote-lane2-2026-12-08.md section 4): 0400h on the real CONNECT-TO's
+ * letter and TAD open, 0108h on TAD data, 0008h on its 7DCON (a 6-byte body); the same program in
+ * sintranx reserved 1024, 264 and 8 bytes for those messages (XFGET, measured 2026-12-08). Probes
+ * MONYQ and MONYR reserved exactly their body (XFGET 6, 14, 20), which is why XMCSM looked like the
+ * length there. */
 typedef struct MonXmsgNetSend {
     uint16_t dst_system, dst_port;   /* the port word (port << 7 | random); 0 = XROUT */
     uint16_t src_system, src_port;
@@ -390,7 +397,8 @@ const MonXmsgNetOps *mon_xmsg_net(const MonXmsg *k);
 /* A message from another system for one of our ports (in->dst_port). It is queued there as XFRCV
  * T 1 (XMTNO) with the sender's magic = in->src_system and in->src_port as they stood in the
  * sub-header, whatever its frame flags and role (MONYQ section 5: 82/00, 82/84, 86/00, 96/00,
- * 92/00 all gave T 1). 1, or MON_XMSG_NOT_BUILT (mon_xmsg_why) for a case not measured: a closed
+ * 92/00 all gave T 1). Its buffer is in->xmcsm bytes (TADADM on lane 2 wrote its 28-byte answer
+ * over the 13-byte TAD open that came with XMCSM 0400h). 1, or MON_XMSG_NOT_BUILT (mon_xmsg_why) for a case not measured: a closed
  * port or a stale random part, a port with its wake-up bit set, no free message. */
 int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in);
 /* The other side refused a message this kernel sent (sent: what went out). A secure message

@@ -777,7 +777,7 @@ static int send_remote(MonXmsg *k, XmsgTask *t, XmsgMessage *x, uint32_t options
     s.src_port = (uint16_t)low;
     s.frame_flags = 0x82u;
     s.role = role;
-    s.xmcsm = (uint16_t)x->length;
+    s.xmcsm = (uint16_t)x->size;   /* the buffer size (mon_xmsg.h, the network) */
     s.secure = (options & MON_XF_OPT_SEC) != 0u;
     s.body = x->data;
     s.length = x->length;
@@ -816,8 +816,9 @@ MonXroutNet *mon_xmsg_xrout_net(MonXmsg *k)
     return k ? &k->xrout_net : NULL;
 }
 
-/* A free message element, set up as queued (no owner); NO_INDEX when the space is full. */
-static uint16_t take_free_message(MonXmsg *k, const uint8_t *body, uint32_t length)
+/* A free message element, set up as queued (no owner), its buffer size bytes; NO_INDEX when the
+ * space is full. */
+static uint16_t take_free_message(MonXmsg *k, const uint8_t *body, uint32_t length, uint32_t size)
 {
     for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++) {
         XmsgMessage *x = &k->messages[m];
@@ -827,7 +828,7 @@ static uint16_t take_free_message(MonXmsg *k, const uint8_t *body, uint32_t leng
         x->next = NO_INDEX;
         x->routed_to = NO_INDEX;
         x->from_index = NO_INDEX;
-        x->size = length;
+        x->size = size;
         x->length = length;
         memcpy(x->data, body, length);
         return m;
@@ -880,8 +881,13 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
                        (unsigned)in->src_system, (unsigned)in->role, (unsigned)pn);
         return not_built(k, text);
     }
-    if (in->length > MON_XMSG_MAX_MSG) return not_built(k, "a message from another system longer than a message buffer: not measured");
-    const uint16_t m = take_free_message(k, in->body, in->length);
+    if (in->xmcsm < in->length || in->xmcsm > MON_XMSG_MAX_MSG) {
+        (void)snprintf(text, sizeof text, "a message from %u:%04X of %u bytes with XMCSM %u: a buffer smaller than its body "
+                       "or larger than MON_XMSG_MAX_MSG is not measured",
+                       (unsigned)in->src_system, (unsigned)in->src_port, (unsigned)in->length, (unsigned)in->xmcsm);
+        return not_built(k, text);
+    }
+    const uint16_t m = take_free_message(k, in->body, in->length, in->xmcsm);
     if (m == NO_INDEX) return not_built(k, "a message from another system with the message space full: not measured");
     XmsgMessage *x = &k->messages[m];
     x->type = type;
@@ -893,11 +899,15 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
 int mon_xmsg_net_type_of_role(uint8_t role)
 {
     /* first slice section 5: 00 and 84 (frame flags 82, 86, 92, 96) gave T 1; second slice
-     * section 3: E4 T 2, 10 and 94 T 3, 00 T 1; section 1: XROUT's answer from 901 with 60 gave T 2 */
+     * section 3: E4 T 2, 10 and 94 T 3, 00 T 1; section 1: XROUT's answer from 901 with 60 gave T 2;
+     * connect-to-remote-lane2-2026-12-08.md section 7: 40 (TADADM's answers) T 1, 54 (FD 00 from
+     * TADADM's port) T 3, 60 (a letter handed back) T 2 */
     switch (role) {
     case 0x00u:
+    case 0x40u:
     case 0x84u: return MON_XM_TNO;
     case 0x10u:
+    case 0x54u:
     case 0x94u: return MON_XM_THI;
     case 0xE4u:
     case 0x60u: return MON_XM_ROU;
@@ -915,8 +925,13 @@ int mon_xmsg_net_letter(MonXmsg *k, const MonXmsgNetSend *in)
                        (unsigned)in->src_system, (unsigned)in->dst_system, (unsigned)k->system);
         return not_built(k, text);
     }
-    if (in->length > MON_XMSG_MAX_MSG) return not_built(k, "a letter from another system longer than a message buffer: not measured");
-    const uint16_t m = take_free_message(k, in->body, in->length);
+    if (in->xmcsm < in->length || in->xmcsm > MON_XMSG_MAX_MSG) {
+        (void)snprintf(text, sizeof text, "a letter from %u:%04X of %u bytes with XMCSM %u: a buffer smaller than its body "
+                       "or larger than MON_XMSG_MAX_MSG is not measured",
+                       (unsigned)in->src_system, (unsigned)in->src_port, (unsigned)in->length, (unsigned)in->xmcsm);
+        return not_built(k, text);
+    }
+    const uint16_t m = take_free_message(k, in->body, in->length, in->xmcsm);
     if (m == NO_INDEX) return not_built(k, "a letter from another system with the message space full: not measured");
     XmsgMessage *x = &k->messages[m];
     x->type = MON_XM_ROU;
@@ -980,9 +995,9 @@ int mon_xmsg_send_remote_xrout(MonXmsg *k, MonXmsgTask task, uint32_t options, u
     s.dst_port = 0u;
     s.src_system = k->system;
     s.src_port = (uint16_t)(((uint32_t)(from + 1u) << 7) | k->ports[from].random);
-    s.frame_flags = 0x82u;   /* MONYR: 82/00, XMCSM 000Eh = the body, source the program */
+    s.frame_flags = 0x82u;   /* MONYR: 82/00, XMCSM 000Eh = its XFGET 14, source the program */
     s.role = 0x00u;
-    s.xmcsm = (uint16_t)x->length;
+    s.xmcsm = (uint16_t)x->size;
     s.body = x->data;
     s.length = x->length;
     const char *why = "";
@@ -1014,7 +1029,7 @@ int mon_xmsg_net_returned(MonXmsg *k, const MonXmsgNetSend *sent, int status)
         return not_built(k, "a secure message refused by another system, whose sending port is closed: not measured");
     XmsgPort *p = &k->ports[pn - 1u];
     if (p->wake) return not_built(k, "a message returned by another system to a port whose wake-up bit is set: not measured");
-    const uint16_t m = take_free_message(k, sent->body, sent->length);
+    const uint16_t m = take_free_message(k, sent->body, sent->length, sent->xmcsm);
     if (m == NO_INDEX) return not_built(k, "a message returned by another system with the message space full: not measured");
     XmsgMessage *x = &k->messages[m];
     x->type = MON_XM_TRE;              /* MONYQ section 4: XFRCV T 4 */
@@ -1036,7 +1051,7 @@ int mon_xmsg_route_forward(MonXmsg *k, MonXmsgNetSend *s, const char **why)
     }
     s->body = x->data;
     s->length = x->length;
-    s->xmcsm = (uint16_t)x->length;   /* MONYQ: 0014h, the body length, on the forwarded letter too */
+    s->xmcsm = (uint16_t)x->size;   /* the buffer: MONYQ 0014h (its XFGET 20), CONNECT-TO 0400h (1024) */
     const int st = k->net.send(k->net.ctx, s, why);
     if (st != 1) return st;
     free_message(k, t->current);

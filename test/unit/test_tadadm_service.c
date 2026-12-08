@@ -392,7 +392,8 @@ static void part_two_systems(void) {
           "TADADM started on 901");
 
     /* The letter with -2 D901 sent XFROU alone: the form nd-lang probe MONYQ measured going to another
-     * system. CONNECT-TO's own form, XFROU + XFSEC, to another system stops by name (below). */
+     * system. CONNECT-TO's own form, XFROU + XFSEC, goes the same way (below; nd-lang
+     * docs/measurements/connect-to-remote-lane2-2026-12-08.md section 5). */
     static const uint8_t letter901[] = {0x00, 0x41, 0x00, 0x10, 0xFF, 0x07, '*', 'T', 'A', 'D', 'A',
                                         'D',  'M',  0x00, 0xFE, 0x04, 'D', '9', '0', '1'};
     MonTad *t768 = mon_tad_find(01400u);
@@ -414,16 +415,22 @@ static void part_two_systems(void) {
         pump(na, nb, t, &bad);
         pass(na, nb, &t, 1000u, &bad);
         /* TADADM binds the TAD, then writes its 28-byte answer over the request (XFWRI, no XFGET, as on
-         * lane 2). A request that came from another system sits in a buffer of its own length here,
-         * and how large that buffer is in SINTRAN III was not measured: the answer stops by name. */
-        check(settle(kb, &s, &why) == -2 && strstr(why, "another system") != NULL,
-              "the 28-byte answer over a request from another system stops by name");
+         * lane 2). The request came in a buffer of the size its XMCSM named (put: 128 bytes), so the
+         * answer fits, as it did on lane 2 (frame 7, over a 13-byte request with XMCSM 0400h). */
+        check(settle(kb, &s, &why) == 0, "TADADM answers a request from another system");
+        pump(na, nb, t, &bad);
+        pass(na, nb, &t, 1000u, &bad);
         check(want->portno != 0u && want->partner_system == 100u && want->partner_magic == from_request_port(ka, cport),
               conn ? "901 binds 769 to CONNECT-TO on 100" : "901 binds 768 to CONNECT-TO on 100");
-        /* So system 100 never hears the TAD's magic number; the test takes it from 901's kernel. */
         uint32_t tad_magic = 0;
         check(mon_xmsg_p2m(kb, MON_TAD_DRIVER_TASK, want->portno, &tad_magic) == 1, "the TAD's port magic on 901");
-        (void)mon_xmsg_release(kb, MON_TADADM_TASK);
+        check(take(ka, CONN, cport, b, &n, &from) == MON_XM_TNO && n == 28u && from == s.magic &&
+                  (((uint32_t)b[8] << 24) | ((uint32_t)b[9] << 16) | ((uint32_t)b[10] << 8) | b[11]) == tad_magic,
+              "100 gets the 28-byte answer naming the TAD's port");
+        static const uint8_t k_dumm[] = {0x00, 0x00, 0x00, 0x02, 0x18, 0x00};
+        check(take(ka, CONN, cport, b, &n, &from) == MON_XM_TNO && n == sizeof k_dumm && memcmp(b, k_dumm, n) == 0 &&
+                  from == tad_magic,
+              "100 gets the TAD's first letter (18h) from the TAD's port");
         if (conn) {
             char line[128];
             check(mon_tadadm_service_list(&s, 01401u, line, sizeof line, &why) == MON_TADADM_STOP &&
@@ -438,10 +445,19 @@ static void part_two_systems(void) {
     }
     check(bad == 0, "the link stayed clean");
 
-    /* CONNECT-TO's own letter form, XFSND 003014B, to another system: not measured, stops by name. */
-    check(put(ka, CONN, cport, letter901, sizeof letter901, 0u, MON_XF_OPT_SEC, 1) == 1 &&
-              serve_a(ka, &why) == MON_XMSG_NOT_BUILT && strstr(why, "secure XSLET") != NULL,
-          "a secure XSLET to another system stops by name");
+    /* CONNECT-TO's own letter form, XFSND 003014B (XFROU + XFSEC), to another system: forwarded as
+     * the non-secure one, and TADADM answers it (connect-to-remote-lane2-2026-12-08.md frames 1, 3). */
+    check(put(ka, CONN, cport, letter901, sizeof letter901, 0u, MON_XF_OPT_SEC, 1) == 1 && serve_a(ka, &why) == 1,
+          "a secure XSLET to another system goes on the link");
+    pump(na, nb, t, &bad);
+    pass(na, nb, &t, 1000u, &bad);
+    check(settle(kb, &s, &why) == 0, "901's TADADM answers the secure letter");
+    pump(na, nb, t, &bad);
+    pass(na, nb, &t, 1000u, &bad);
+    check(take(ka, CONN, cport, b, &n, &from) == MON_XM_TNO && n == sizeof k_count0 && memcmp(b, k_count0, n) == 0 &&
+              from == s.magic,
+          "100 gets the free/busy answer to the secure letter");
+    check(bad == 0, "the link stayed clean after the secure letter");
 
     mon_tadadm_service_stop(&s);
     mon_xmsg_net_destroy(na);
