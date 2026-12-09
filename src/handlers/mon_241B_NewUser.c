@@ -5,6 +5,8 @@
  *   called by SYSTEM: the password word right: A 0, 1 for user RT, 2 for SYSTEM (the manual has
  *   1 and 2 the other way round); wrong: 060B; no such user: 047B;
  *   called by another user, also after a NewUser to one: 025B.
+ * A project password in T changes none of these while background accounting is not started
+ * (nd-lang docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP).
  * The new user stays after the end of the program, until 242B OldUser.
  */
 
@@ -15,6 +17,8 @@
 #include "mon_password.h"
 #include "mon_session.h"
 
+#include <ctype.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -24,7 +28,11 @@ MonResult mon_work_241B_NewUser(MonContext* ctx, MonArgs_241B* a) {
     char why[200], old[MON_USER_NAME_MAX], name[sizeof a->UserName + 1u];
     size_t len = a->UserName_len;
     int r;
-    if (strcmp(s->user, "SYSTEM") != 0) {
+    /* User RT after a NewUser from SYSTEM to RT: NewUser to RONNY with the right word gave skip,
+     * A 0 (nd-lang docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP,
+     * case G). A program logged in as RT, and this caller asking for SYSTEM, were not measured. */
+    const bool rt_by_newuser = strcmp(s->user, "RT") == 0 && strcmp(s->old_user, "SYSTEM") == 0;
+    if (strcmp(s->user, "SYSTEM") != 0 && !rt_by_newuser) {
         if (strcmp(s->user, "RT") == 0) {
             mon_request_halt(ctx, "NewUser (241B) by user RT was not measured on SINTRAN III");
             return MON_ERROR;
@@ -32,13 +40,28 @@ MonResult mon_work_241B_NewUser(MonContext* ctx, MonArgs_241B* a) {
         mon_set_error(ctx, MON_ERR_NOT_AUTHORIZED);  /* 025B */
         return MON_ERROR;
     }
-    if (a->ProjectPassword_len != 0u && a->ProjectPassword[0] != 047u) {
-        mon_request_halt(ctx, "NewUser (241B) with a project password was not measured on SINTRAN III");
-        return MON_ERROR;
-    }
+    /* The project password (T) is not checked. Measured on lane 2 with no background accounting
+     * (the pack has no PROJNAM:DATA, INIT-ACCOUNTING never given; nd-lang
+     * docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP): XYZ, 40 letters,
+     * an empty text and the user name's own text (T = X) gave the same answers as no project
+     * password. Project passwords are the background accounting's (PROJNAM:DATA, System Supervisor
+     * ND-30.003.7 chapter 9), not the user's; ndmonlib has no background accounting
+     * (INIT-ACCOUNTING and START-ACCOUNTING are not built), so this is the only state there is.
+     * 241B with accounting started was not measured (BUGS M105). */
+    (void)a->ProjectPassword;
     if (len > 0u && a->UserName[len - 1u] == 047u) len--;
     memcpy(name, a->UserName, len);
     name[len] = '\0';
+    if (rt_by_newuser) {
+        size_t i = 0;
+        static const char system_name[] = "SYSTEM";
+        while (i < sizeof system_name && toupper((unsigned char)name[i]) == system_name[i]) i++;
+        if (i == sizeof system_name) {
+            mon_request_halt(ctx, "NewUser (241B) to SYSTEM by user RT after a NewUser to RT was not "
+                                  "measured on SINTRAN III");
+            return MON_ERROR;
+        }
+    }
     r = mon_password_read(name, &v, why, sizeof why);
     if (r == MON_PASSWORD_NO_USER && name[0] != '\0') {
         char full[MON_USER_NAME_MAX], match_why[120];

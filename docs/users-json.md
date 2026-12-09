@@ -88,6 +88,12 @@ The word is as good as the password, so `USERS.JSON` and `USERS.JSON.TMP` are ma
 (on Windows: the folder's access list) whenever ndmonlib writes the file, and no SINTRAN file name
 reaches them (BUGS.md M54). A file made by hand keeps its mode until that first write.
 
+There is no project-password key. A project password is not a user's: SINTRAN III keeps background
+projects and their passwords in `PROJNAM:DATA`, made by the accounting system (System Supervisor
+ND-30.003.7 chapter 9). With no background accounting, 241B NewUser does not check it (measured on lane 2,
+nd-lang `docs/measurements/moncall-241b-project-password-2026-12-09.md`), and ndmonlib has no background
+accounting (BUGS.md M105).
+
 ## Object indexes (217B GetAllFileIndexes)
 
 SINTRAN III gives each file the slot of its object entry in the user's object file

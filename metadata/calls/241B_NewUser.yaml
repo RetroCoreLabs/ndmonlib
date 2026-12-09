@@ -162,16 +162,21 @@ extraction:
   validated: false
   ocr_corrected: false
 emulation:
-  last_updated: '2026-12-02'
+  last_updated: '2026-12-09'
   verified:
     - claim: 'ND-100, called by SYSTEM: the right password word gives the skip return and A 0 for LANE3 (also in lower case) and LANE2, 1 for RT, 2 for SYSTEM; a wrong word 060B; no such user 047B. Called by LANE2, or by SYSTEM after a NewUser to LANE3: 025B. The new user stays after the end of the program (WHO-IS-ON showed it) until 242B.'
       evidence: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'
+    - claim: 'ND-100, called by SYSTEM, background accounting not initialised (no PROJNAM:DATA): the project password in T is not checked. XYZ, 40 letters, an empty text, and T the same address as X (the name SYSTEM, as 17 installation programs call it) gave the answers of no project password: SYSTEM with 0 skip A 2, RONNY with 0 skip A 0, RONNY with 1 060B, NOSUCH 047B, RT with 0 skip A 1.'
+      evidence: 'nd-lang docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program, no background accounting)'
+    - claim: 'ND-100: after a NewUser from SYSTEM to RT, NewUser to RONNY with 0 gave skip, A 0 (the caller is then user RT).'
+      evidence: 'nd-lang docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program, no background accounting)'
   discrepancies:
     - was: 'parameters.UserType: User SYSTEM returns 1. User RT returns 2.'
       is: '1 = RT, 2 = SYSTEM'
       evidence: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'
   unverified:
-    - A project password, a caller that logged in as RT, and the ND-500 form.
+    - A project password with background accounting initialised and started (PROJNAM:DATA, ACCOUNTING); the error it gives for a wrong one (the manual lists 321B Wrong project password, not measured for this call).
+    - A caller that logged in as RT, and the ND-500 form.
 calling:
   nd100:
     available: true
@@ -189,3 +194,8 @@ changes:
     old: '(none)'
     new: 'the answers as measured; calling.nd100 from the manual example'
     why: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'
+  - date: '2026-12-09'
+    field: emulation.verified, emulation.unverified, emulation.last_updated
+    old: 'unverified: A project password, a caller that logged in as RT, and the ND-500 form.'
+    new: 'verified: the project password is not checked with no background accounting; a NewUser by RT after a NewUser to RT. unverified: a project password with accounting started; a caller logged in as RT; the ND-500 form.'
+    why: 'nd-lang docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program, no background accounting)'

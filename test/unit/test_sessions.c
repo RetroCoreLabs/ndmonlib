@@ -559,6 +559,36 @@ static int untouched(int but)
     return 1;
 }
 
+/* 241B with a project password: the name at 100B, the project password (text, an apostrophe added)
+ * at 200B, or t 100B for the same text as the name (as 17 installation programs call it). */
+static void call_241_project(MonSession *s, const char *name, uint16_t a, const char *project, uint16_t t)
+{
+    size_t i;
+    memset(s_mem, 0, sizeof s_mem);
+    for (i = 0; i <= strlen(name); i++)
+    {
+        const uint16_t ch = name[i] != '\0' ? (uint16_t)(uint8_t)name[i] : 047u;
+        s_mem[0100u + i / 2u] |= (i & 1u) != 0u ? ch : (uint16_t)(ch << 8u);
+    }
+    for (i = 0; i <= strlen(project); i++)
+    {
+        const uint16_t ch = project[i] != '\0' ? (uint16_t)(uint8_t)project[i] : 047u;
+        s_mem[0200u + i / 2u] |= (i & 1u) != 0u ? ch : (uint16_t)(ch << 8u);
+    }
+    memset(&s_ctx, 0, sizeof s_ctx);
+    memset(&s_cpu, 0, sizeof s_cpu);
+    s_cpu.read_word = get_word;
+    s_cpu.write_word = put_word;
+    s_cpu.skip = -1;
+    s_cpu.x = 0100u;
+    s_cpu.a = a;
+    s_cpu.t = t;
+    s_ctx.mon_number = 0241;
+    s_ctx.session = s;
+    (void)mon_session_serve(s);
+    (void)mon_nd100_dispatch(&s_ctx, &s_cpu);
+}
+
 static void user_calls(void)
 {
     MonSession s, at_enter, idle;
@@ -615,6 +645,38 @@ static void user_calls(void)
     check(answered(0, 025), "241B after a NewUser to LANE2: 025B");
     call(&s, 0242, "", 5, 0);
     check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B after two 241B: the user logged in");
+
+    /* A project password, no background accounting: nd-lang
+     * docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP */
+    call_241_project(&s, "SYSTEM", 0, "", 0100);
+    check(answered(1, 2) && strcmp(s.user, "SYSTEM") == 0, "241B SYSTEM, T the name's own text: 2");
+    call(&s, 0242, "", 5, 0);
+    call_241_project(&s, "SYSTEM", 0, "XYZ", 0200);
+    check(answered(1, 2), "241B SYSTEM, project password XYZ: 2");
+    call(&s, 0242, "", 5, 0);
+    call_241_project(&s, "LANE2", 0, "XYZ", 0200);
+    check(answered(1, 0) && strcmp(s.user, "LANE2") == 0, "241B LANE2, project password XYZ: 0, the user is LANE2");
+    call(&s, 0242, "", 5, 0);
+    call_241_project(&s, "LANE2", 1, "XYZ", 0200);
+    check(answered(0, 060) && strcmp(s.user, "SYSTEM") == 0, "241B LANE2, wrong word, project password XYZ: 060B");
+    call_241_project(&s, "NOSUCH", 0, "XYZ", 0200);
+    check(answered(0, 047), "241B NOSUCH, project password XYZ: 047B");
+    call_241_project(&s, "RT", 0, "XYZ", 0200);
+    check(answered(1, 1) && strcmp(s.user, "RT") == 0, "241B RT, project password XYZ: 1");
+    call(&s, 0242, "", 5, 0);
+    call_241_project(&s, "LANE2", 0, "ABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJ", 0200);
+    check(answered(1, 0) && strcmp(s.user, "LANE2") == 0, "241B LANE2, a project password of 40 letters: 0");
+    call(&s, 0242, "", 5, 0);
+    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B after the project-password calls");
+    call_241_project(&s, "RT", 0, "XYZ", 0200);
+    call_241_project(&s, "LANE2", 0, "XYZ", 0200);
+    check(answered(1, 0) && strcmp(s.user, "LANE2") == 0, "241B by RT after a NewUser to RT: 0, the user is LANE2");
+    call(&s, 0242, "", 5, 0);
+    call_241_project(&s, "RT", 0, "XYZ", 0200);
+    call_241_project(&s, "system", 0, "XYZ", 0200);
+    check(s_ctx.halt_requested && strcmp(s.user, "RT") == 0, "241B to SYSTEM by RT after a NewUser to RT stops by name");
+    call(&s, 0242, "", 5, 0);
+    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B: SYSTEM again");
 
     call(&s, 0330, "", 0300, 62);
     check(answered(1, 0) && s_mem[0311] == 0177777u && untouched(9), "330B, nobody logged in: word 9 only");

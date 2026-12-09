@@ -6,6 +6,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M105 - 241B NewUser with a project password: built with no background accounting; accounting started not measured (open, 2026-12-09)
+
+Measured on lane 2 with nd-lang probe MONNP, nd-lang `docs/measurements/moncall-241b-project-password-2026-12-09.md`:
+with no background accounting (no `PROJNAM:DATA` on the pack) the project password in T is not checked; XYZ,
+40 letters, an empty text and T the same address as X (17 installation programs call SYSTEM to SYSTEM so) gave
+the answers of no project password. Built: the project password is read and not checked. After a NewUser from
+SYSTEM to RT, a NewUser to RONNY was taken (skip, A 0); built for a caller that is RT by a NewUser from SYSTEM.
+
+Open:
+- Background accounting started (INIT-ACCOUNTING, START-ACCOUNTING, `PROJNAM:DATA`): a right and a wrong project
+  password and the error code (the manual's error list has 321B Wrong project password). ndmonlib has no
+  background accounting, so the case cannot happen here yet; when accounting is built, 241B must be measured
+  with it first.
+- A caller that is RT by a NewUser asking for SYSTEM: stops by name. A program logged in as RT: stops by name.
+
 ## M104 - ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)
 
 Measured on lane 2 with nd-lang probe MONWD from terminal 1 and from telnet terminal 39, nd-lang
