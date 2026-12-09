@@ -147,6 +147,13 @@ add_executable(test_sessions
 target_link_libraries(test_sessions PRIVATE mon)
 add_test(NAME sessions COMMAND test_sessions)
 
+# RTSLI, the ND-100 time slicer (mon_slicer.h)
+add_executable(test_slicer
+    unit/test_slicer.c
+)
+target_link_libraries(test_slicer PRIVATE mon)
+add_test(NAME slicer COMMAND test_slicer)
+
 # The terminal of the standard console closed, Ctrl-C (a real pseudo-terminal)
 if(UNIX)
     add_executable(test_console_end

@@ -165,6 +165,11 @@ static void system_init(MonSystem* sys) {
         /* w[] is zero from the memset; only RSEGM is kept (mon_session.h). */
         rt->kept = MON_RT_KEPT(MON_RT_RSEGM);
         rt->connected_devices = 0u;
+        /* words 2 and 3 as generated: 100B (044-S3IDPIT, BAK01 023337B and BAK02 023365B); a BAKnn
+         * never logged in is listed with 64 on lane 2 (mon_slicer.h) */
+        rt->slicer.inpri = 0100u;
+        rt->slicer.prity = 0100u;
+        rt->slicer.state = MON_SLICER_PASSIVE;
     }
 }
 

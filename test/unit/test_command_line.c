@@ -2407,10 +2407,26 @@ static void list_rt_commands(void)
     MonSystem *sys = mon_system();
     const size_t background = sys->background_rt_count;
     check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM for the RT lists");
-    /* the background programs' priority, state, P register and actual segments are not kept */
+    /* the background programs from their time-slicer records (mon_slicer.h): BAK01 is SYSTEM's, it runs the command
+     * (READY) at the priority its log-in's start gave (100B = 64; the slicer has not run), no ND-100 program runs so
+     * P and the segments are 0; every other BAKnn was never logged in: 64 PASSIVE 0B 0B 0B, as lane 2 printed them
+     * (bak corpus fourth 03.out lines 76-99) */
     check(background > 0u, "the background programs are there");
-    stops("LIST-RT-PROGRAMS TERMINAL", NULL);
-    check(strstr(s_step.why, "BAK01") != NULL, "LIST-RT-PROGRAMS names BAK01");
+    {
+        static char want[160u * (MON_BACKGROUND_MAX + 4u)];
+        size_t at = (size_t)snprintf(want, sizeof want, "%s", LRT_HEAD);
+        for (size_t i = 0; i < background; i++) {
+            const MonRtDescription *rt = &sys->background_rt[i];
+            at += (size_t)snprintf(want + at, sizeof want - at, "%8s%7oB     64 %s      0B                    0B      0B" NL,
+                                   rt->name, (unsigned)rt->address, i == 0u ? "READY  " : "PASSIVE");
+        }
+        (void)snprintf(want + at, sizeof want - at, NL);
+        told("LIST-RT-PROGRAMS TERMINAL", NULL, NULL, want);
+        check(strstr(s_out, "   BAK01  23337B     64 READY        0B                    0B      0B" NL) != NULL,
+              "BAK01's line");
+        check(strstr(s_out, "   BAK02  23365B     64 PASSIVE      0B                    0B      0B" NL) != NULL,
+              "BAK02's line, as lane 2's");
+    }
     /* the RT-LOADER's programs alone: the background programs taken away for the test, put back below */
     sys->background_rt_count = 0u;
     told("LIST-RT-PROGRAMS TERMINAL", NULL, NULL, LRT_HEAD NL);

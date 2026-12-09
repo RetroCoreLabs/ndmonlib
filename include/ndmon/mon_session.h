@@ -38,6 +38,7 @@
 #include "mon_terminal_types.h"  /* MonVtmList */
 #include "mon_segments.h"     /* MonSegmentTable */
 #include "mon_rt.h"           /* MonRtTable */
+#include "mon_slicer.h"       /* MonSlicerRecord */
 
 /* =========================================================================
  * RT DESCRIPTION
@@ -124,6 +125,10 @@ typedef struct MonRtDescription {
      * failing ND-500 stub in ndmonlib, so nothing connects a device and the count stays 0. */
     uint16_t           connected_devices;
     MonRtRegisterBlock registers; /* the block RTDLG points at */
+    /* The time slicer RTSLI's words of this program: status bits 2-5, words 2 and 3 (own priority,
+     * priority), its slicer record and what LIST-RT-PROGRAMS prints (mon_slicer.h). Kept apart from
+     * w[], which 27B copies: what 27B gives for these words is not measured. */
+    MonSlicerRecord    slicer;
 } MonRtDescription;
 
 #define MON_RT_KEPT(n) (1u << (n))
@@ -328,6 +333,10 @@ typedef struct MonSession {
      * MP-P2-N500 141402B). Starts off: inference - the line before the program (the command
      * that started it) ended at its break, which turned 5ECHO off. */
     bool          tin_driver_echo;
+    /* A program waits for input on the own terminal (the input datafield's word 4, ISTAT, not 0):
+     * set when a read found the buffer empty and goes to wait, cleared when a read takes a byte.
+     * TSTBA gives the time slicer's break bit only while it is set (mon_slicer.h). */
+    bool          tin_reader_waits;
     /* DFLAG bit 5ALEC of the own terminal, "whole buffer is echoed by driver": set by the driver
      * at a break that leaves the buffer full (FYLLE = HENTE after the byte is put), cleared at
      * any other break by the driver (13-MRES-SINI.NPL lines 89-95) and by a read that finds the

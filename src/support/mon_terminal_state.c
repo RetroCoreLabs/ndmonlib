@@ -149,6 +149,9 @@ void mon_last_error_user_break(void) {
     e->unknown = false;
     e->user_break = true;
     e->program_running = false;
+    /* ESCAPE: S5ESC 005223B sets status bit 3 of the terminal's program when it is time-sliced, so
+     * the slicer's next run gives escape priority (mon_slicer.h) */
+    if (mon_session()->logged_in) mon_slicer_escape(mon_session_rt(mon_session()));
 }
 
 /* The worker at 065747B in 003-S3CP (carve): word 0 is RERNU; a UEFLG bit gives word 1 (5 for

@@ -492,6 +492,10 @@ static int set_user(MonSession *s, const char *user, bool enter)
         if (enter)
         {
             entered_off(s);
+            if (s->logged_in && mon_session_rt(s) != NULL)
+            {
+                mon_slicer_log_out(mon_session_rt(s)); /* PASSIVE, the priority stays (mon_slicer.h) */
+            }
         }
         s->user[0] = '\0';
         s->logged_in = false;
@@ -530,6 +534,7 @@ static int set_user(MonSession *s, const char *user, bool enter)
         if (rt != NULL)
         {
             rt->registers.left = false;
+            mon_slicer_log_in(rt); /* into RTSLI's list, escape wanted, started (mon_slicer.h) */
         }
     }
     /* TIME-USED counts from the log-in: the CPU of each machine and the time logged on */

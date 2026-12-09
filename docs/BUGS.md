@@ -3211,6 +3211,23 @@ machine's. A value ndmonlib does not keep stops the command by name before anyth
   carved segment) and for which characters; the escape bit's ND-100 setter (S5ESC/XS5ES) likewise; (3) what log-out
   does to the record, the list and the priority (not in the NPL read, not measured: needs a second terminal on
   lane 2); (4) whether the 500 ms period runs on the clock or on CPU time when the machine is idle.
+  **Built 2026-12-09 (mon_slicer.h, mon_slicer.c; tests `slicer` and `command_line` `list_rt_commands`, the latter 3
+  checks failing on the code before).** RTSLI's tables and run as carved (re-read in 025-S3IRPIT 042107B-042332B and
+  044-S3IDPIT 006635B-007153B); `mon_slicer_tick` is one 20 ms basic time unit (CPUTI + 1 for each program that runs
+  ND-100 code, RTSLI every 25th, idle or not); RTENT's start at log-in (priority := 100B, CPUTI := 0); log-in sets
+  status bits 2 and 3; log-out leaves the priority (PASSIVE); ESCAPE sets bit 3 (S5ESC, in mon_last_error_user_break).
+  The break bit: TSTBA 005177B sets bit 4 only when the input datafield's word 4 (ISTAT) is not 0, i.e. a program waits
+  for input (005200B LDA ,X 4 ; JAZ), and the driver tests for break only while DFLAG bit 0 is set (026-S3IMPIT
+  055204B-055206B; TECHO 026031B and TBREAK 026106B called only then), set again by TTGET (025-S3IRPIT 045725B-045732B)
+  when a read finds BHOLD 0. That is why the RETURN typed into a computing PSLBRK on lane 2 gave no break priority:
+  nobody waited. Built in mon_terminal_input.c (`tin_reader_waits`) and `mon_slicer_line_typed` for the @ prompt's
+  line. LIST-RT-PROGRAMS now lists BAK01-BAK99 from these records in address order with the RT-LOADER's programs:
+  PRITY, the state (READY, IO-WAIT, PASSIVE), and P/ACT2S/ACT1S from the host (`mon_slicer_set_host`): the running
+  ND-100 program's own P, else 0 - sintranx's @ prompt is host code with no P or segment (owner's rule of 2026-12-09,
+  real layout, own contents). Not the same as SINTRAN III, by design: every program executing ND-100 code during a
+  tick gets it (sintranx gives each terminal a CPU of its own; SINTRAN III gives the tick to CURPR only); a command at
+  the @ prompt takes no tick (host code); the execution-queue reordering (FRWQU/TOWQU) has no queue to act on.
+  Still stops: an RT-LOADER program that runs or waits; LIST-RT-ACCOUNT with entries.
 - LIST-RT-PROGRAMS of an RT-LOADER program that runs, waits in the time queue or has REPEAT set: the state texts
   READY, W-QUEUE, RTWAIT, IO-WAIT and the time left need WLINK, TLINK and DTIM, which are not kept. A passive one
   is printed (PRITY = the ACTUAL line's priority, P = register 0, ACT2S then ACT1S, RTOFF).

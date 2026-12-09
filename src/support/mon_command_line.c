@@ -1400,19 +1400,49 @@ static int lrt_loader_line(const MonRtProgram* p, char* line, size_t size, char*
  * a new file, with the same text as the terminal (LRTX:SYMB taken off the pack). The heading, then one line for each
  * RT description whose name the RT loader knows, in the order of their addresses (the walk 072754B-073101B steps 26B
  * from the first description to M[004323B]). */
+/* One LIST-RT-PROGRAMS line of a terminal's background program BAKnn, in the layout of lrt_loader_line, from its
+ * time-slicer record (mon_slicer.h): PRITY (word 3) in decimal; the state ( READY  while it runs, IO-WAIT while it
+ * waits for input, PASSIVE never logged in or logged out); the P register and ACT2S, ACT1S (0 when no ND-100 program of
+ * the terminal runs: sintranx's @ prompt is host code, mon_slicer_refresh). A background program is never in the time
+ * queue, so T.LEFT and INTERV are blank, as lane 2 printed every BAKnn line (LRT1, bak corpus fourth 03.out). */
+static void lrt_background_line(MonRtDescription* rt, char* line, size_t size) {
+    static const char* const k_state[] = {" PASSIVE", " READY  ", " IO-WAIT"};
+    mon_slicer_refresh(rt);
+    const MonSlicerRecord* r = &rt->slicer;
+    snprintf(line, size, "%8s%7oB%7u%s%7oB              %7oB%7oB\r\n", rt->name, rt->address & 0177777u,
+             (unsigned)r->prity, k_state[r->state], r->p, r->act2s, r->act1s);
+}
+
+/* The next description in address order after `after` (0: the first): an RT-LOADER program or a BAKnn. */
+static const void* lrt_next(uint32_t after, bool* background) {
+    const MonSystem* sys = mon_system();
+    const void* best = NULL;
+    uint32_t best_at = 0x10000u;
+    for (size_t i = 0; mon_rt_at(i); i++) {
+        const uint32_t a = mon_rt_at(i)->address & 0177777u;
+        if (a > after && a < best_at) {
+            best = mon_rt_at(i);
+            best_at = a;
+            *background = false;
+        }
+    }
+    for (size_t i = 0; i < sys->background_rt_count; i++) {
+        const uint32_t a = sys->background_rt[i].address;
+        if (a > after && a < best_at) {
+            best = &sys->background_rt[i];
+            best_at = a;
+            *background = true;
+        }
+    }
+    return best;
+}
+
 static int run_list_rt_programs(const Fields* f, const char* text, char* why, size_t why_max) {
     const char* out = field(f, 0);
-    const MonSystem* sys = mon_system();
     char line[160];
     int r;
+    bool bg = false;
     (void)text;
-    if (sys->background_rt_count > 0u) {
-        /* PRITY, STATU, WLINK, the register block and ACT1S/ACT2S of BAKnn are SINTRAN III's own state, not kept here
-         * (mon_session.h MonRtDescription.kept; BUGS.md M43, M106) */
-        snprintf(why, why_max, "LIST-RT-PROGRAMS: the priority, state, P register and actual segments of the background "
-                               "program %s are not kept (BUGS.md M106)", sys->background_rt[0].name);
-        return MON_COMMAND_NOT_SUPPORTED;
-    }
     /* every line is checked before anything is printed, so a stop leaves the terminal as it was */
     for (size_t i = 0; mon_rt_at(i); i++) {
         if (lrt_loader_line(mon_rt_at(i), line, sizeof line, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
@@ -1421,8 +1451,18 @@ static int run_list_rt_programs(const Fields* f, const char* text, char* why, si
     MonCommandLines lines = {0};
     MonCommandLines* to = to_file ? &lines : NULL;
     mon_command_put_line(to, LRT_HEADING);
-    for (size_t i = 0; mon_rt_at(i); i++) {
-        (void)lrt_loader_line(mon_rt_at(i), line, sizeof line, why, why_max);
+    /* in the order of their addresses (the walk 072754B-073101B steps 26B through the descriptions) */
+    uint32_t at = 0;
+    for (const void* d = lrt_next(0, &bg); d; d = lrt_next(at, &bg)) {
+        if (bg) {
+            MonRtDescription* rt = (MonRtDescription*)d;
+            at = rt->address;
+            lrt_background_line(rt, line, sizeof line);
+        } else {
+            const MonRtProgram* p = d;
+            at = p->address & 0177777u;
+            (void)lrt_loader_line(p, line, sizeof line, why, why_max);
+        }
         mon_command_put_line(to, line);
     }
     if (to_file) {

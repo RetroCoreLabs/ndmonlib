@@ -57,6 +57,12 @@ static bool tin_step_in(uint8_t byte) {
     if (tc.brk && driver) {
         s->tin_driver_echo = false;
         s->tin_all_echoed = (s->tin_count == MON_TERM_INPUT_MAX);
+        /* BFULL: TSTBA 005177B (026-S3IMPIT 055276B), which sets the time slicer's break bit only
+         * when datafield word 4 (ISTAT) is not 0, i.e. a program waits for this input (005200B:
+         * LDA ,X 4 ; JAZ exit). A program that computes while the byte comes in gets no break
+         * priority: lane 2, a RETURN typed into PSLBRK while it counted (nd-lang
+         * rtsli-time-slicer-2026-12-09.md section 6). */
+        if (s->tin_reader_waits && s->logged_in) mon_slicer_break(mon_session_rt(s));
     }
     return true;
 }
@@ -70,6 +76,9 @@ static void tin_read_found_empty(const ConsoleIO* c) {
     if (c && c->peek_char && c->peek_char(c->context) >= 0) return;
     s->tin_driver_echo = true;
     s->tin_all_echoed = false;   /* DFLAG BZERO 5ALEC (13-MRES-SINI.NPL line 247) */
+    /* the reader goes to wait for the byte: ISTAT set (025-S3IRPIT TTGET 045725B-045735B gives the
+     * driver echo control when BHOLD is 0 and goes to the wait) */
+    s->tin_reader_waits = true;
 }
 
 void mon_tin_arrive(void) {
@@ -98,6 +107,7 @@ static int tin_pop(uint8_t* byte, bool* brk) {
     *brk = s->tin_brk[s->tin_head] != 0u;
     s->tin_head = (s->tin_head + 1u) % MON_TERM_INPUT_MAX;
     s->tin_count--;
+    s->tin_reader_waits = false;   /* the reader has its byte: no longer waiting */
     return MON_TIN_BYTE;
 }
 

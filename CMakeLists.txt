@@ -40,6 +40,7 @@ add_library(mon STATIC
     src/support/mon_xat.c
     src/support/mon_file_rights.c
     src/support/mon_session.c
+    src/support/mon_slicer.c
     src/support/mon_dump.c
     src/support/mon_auth_hash.c
     src/support/mon_password.c
