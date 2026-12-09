@@ -638,6 +638,55 @@ static int run_get_terminal_type(const Fields* f, const char* text, char* why, s
     return MON_COMMAND_DONE;
 }
 
+/* ---- STOP-TERMINAL ---- */
+
+/* STOP-TERMINAL <terminal number>, as SINTRAN III VSX/500 L answered on lane 2 (nd-lang
+ * docs/measurements/stop-terminal-2026-12-09.md, command file STT1, as LANE2, RT and SYSTEM on the console,
+ * terminal 1; and nd-lang docs/measurements/log-in-out-2026-12-02.md section 5, LANE3 and RT with the other
+ * terminal logged in):
+ *   a number that is no terminal (5, 4000) and the empty field (",")   CR LF "NO TERMINAL" CR LF, every user;
+ *   a word (X)                                                         CR LF "ILLEGAL PARAMETER" CR LF CR LF;
+ *   a terminal nobody is logged in on (36, 39)                         CR LF, every user;
+ *   the own terminal, a user other than SYSTEM (LANE2 and RT on 1)     CR LF and nothing happens;
+ *   another terminal with a user logged in, a user other than SYSTEM   CR LF "YOU ARE NOT AUTHORIZED TO DO THIS"
+ *                                                                      CR LF CR LF (RT too, where the manual
+ *                                                                      ND-60.128.5 rule 1 says RT may).
+ * Stopped by name: SYSTEM stopping a terminal with a user on it (SINTRAN logs that user out, " *** ABORTED BY
+ * SYSTEM ***" there; not built), SYSTEM on its own terminal (the ...WAIT and ESCOFF question; not built), a
+ * terminal at ENTER, a negative number and an empty answer to the question (not measured). */
+static int run_stop_terminal(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* t = field(f, 0);
+    const bool system = strcmp(mon_session()->user, "SYSTEM") == 0;
+    long n = 0;
+    (void)text;
+    if (t[0] == '\0') {
+        if (f->answered & 1u)
+            return no(why, why_max, "STOP-TERMINAL with an empty answer to TERMINAL NUMBER: (not measured)");
+        mon_command_put_text("\r\nNO TERMINAL\r\n");   /* STOP-TERMINAL , */
+        return MON_COMMAND_DONE;
+    }
+    if (!decimal(t, &n)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    if (n < 0) return no(why, why_max, "STOP-TERMINAL with a negative number (not measured)");
+    if (n == (long)mon_session()->terminal_no) {
+        if (system)
+            return no(why, why_max, "STOP-TERMINAL of its own terminal by SYSTEM (the ESCOFF question): not built");
+        mon_command_put_text("\r\n");
+        return MON_COMMAND_DONE;
+    }
+    for (MonSession* o = mon_system()->sessions; o; o = o->next) {
+        if ((long)o->terminal_no != n) continue;
+        if (o->logging_in) return no(why, why_max, "STOP-TERMINAL of a terminal at ENTER (not measured)");
+        if (!system) return refuse_framed(MON_ERR_NOT_AUTHORIZED);
+        return no(why, why_max, "STOP-TERMINAL of a terminal with a user logged in, by SYSTEM: not built");
+    }
+    if (n > 0 && n <= 03777 && is_terminal((uint32_t)n)) {
+        mon_command_put_text("\r\n");   /* nobody logged in there: nothing to stop */
+        return MON_COMMAND_DONE;
+    }
+    mon_command_put_text("\r\nNO TERMINAL\r\n");
+    return MON_COMMAND_DONE;
+}
+
 /* ---- LIST-USERS, CREATE-USER, HELP ---- */
 
 /* A user name parameter: the PACK-ONE: before it taken off. 0; 021B for a quote, a bracket or
@@ -2114,6 +2163,8 @@ static const Row rows[] = {
     {"SET-TERMINAL-TYPE", PROMPT, NULL, run_set_terminal_type, {"TERMINAL NUMBER: ", "TERMINAL TYPE: "},
      false, false, check_terminal, JOB_NOT_MEASURED, false},
     {"GET-TERMINAL-TYPE", PROMPT, NULL, run_get_terminal_type, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"STOP-TERMINAL", PROMPT, NULL, run_stop_terminal, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED,
+     false},
     {"HELP", PROMPT, NULL, run_help, {"COMMAND: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS, false},
     {"DATCL", PROMPT, NULL, run_datcl, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"WHO-IS-ON", PROMPT, NULL, run_who_is_on, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},

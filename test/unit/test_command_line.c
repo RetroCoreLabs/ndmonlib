@@ -2535,6 +2535,48 @@ static void list_rt_commands(void)
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 after the RT lists");
 }
 
+/* STOP-TERMINAL, each case as SINTRAN III VSX/500 L answered on lane 2 (nd-lang
+ * docs/measurements/stop-terminal-2026-12-09.md, command file STT1, as LANE2, RT and SYSTEM on terminal 1; the
+ * refusal for a terminal with a user on it: nd-lang docs/measurements/log-in-out-2026-12-02.md section 5, LANE3 and
+ * RT). Terminal 36 is a terminal of this test system nobody uses; 5 and 4000 are no terminal. */
+static void stop_terminal(void)
+{
+    static const char *const users[] = {"LANE2", "RT", "SYSTEM"};
+    char was[sizeof mon_session()->user];
+    char why[200];
+    MonSession other;
+    (void)snprintf(was, sizeof was, "%s", mon_session()->user);
+    for (size_t i = 0; i < sizeof users / sizeof users[0]; i++)
+    {
+        (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", users[i]);
+        told("STOP-TERMINAL 36", NULL, NULL, NL);
+        told("STOP-TERMINAL 5", NULL, NULL, NL "NO TERMINAL" NL);
+        told("STOP-TERMINAL 4000", NULL, NULL, NL "NO TERMINAL" NL);
+        told("STOP-TERMINAL X", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+        told("STOP-TERMINAL ,", NULL, NULL, NL "NO TERMINAL" NL);
+        told("STOP-TERMINAL", "36", NULL, "TERMINAL NUMBER: 36" NL NL);
+    }
+    asked("STOP-TERMINAL", NULL, NULL, "TERMINAL NUMBER: ");
+    stops("STOP-TERMINAL 1", NULL);   /* SYSTEM on its own terminal: the ESCOFF question, not built */
+    stops("STOP-TERMINAL -1", NULL);
+    (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "RT");
+    told("STOP-TERMINAL 1", NULL, NULL, NL);   /* the own terminal: nothing happens */
+    (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "LANE2");
+    told("STOP-TERMINAL 1", NULL, NULL, NL);
+    /* a user logged in on terminal 36 */
+    mon_session_init(&other);
+    other.console = &s_io;
+    check(mon_session_add_why(&other, 36u, why, sizeof why) == 36u, "a session on terminal 36");
+    told("STOP-TERMINAL 36", NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL NL);
+    (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "RT");
+    told("STOP-TERMINAL 36", NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL NL);
+    (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+    stops("STOP-TERMINAL 36", NULL);   /* SYSTEM logs the user there out: not built */
+    mon_session_remove(&other);
+    mon_session_end(&other);
+    (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", was);
+}
+
 /* A name on another system in CREATE-FILE and DELETE-FILE (COSMOS User Guide ND-60.163.4 pages 30 and 117, items RF7
  * and RF11 of nd-lang docs/cosmos-coverage.md). On lane 2 every file command took SYSTEM(USER).NAME as a name on
  * another system: with the file-access segments not loaded, CREATE-FILE NOSUCH(SYSTEM)."ABC:SYMB",0 and DELETE-FILE
@@ -2563,6 +2605,7 @@ int main(void)
     the_list();
     create_delete();
     remote_names();
+    stop_terminal();
     rename_file();
     set_file_access();
     users();

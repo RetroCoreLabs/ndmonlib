@@ -3144,7 +3144,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 294,
@@ -3185,10 +3185,82 @@
      "Terminal 28 will be logged out."
     ]
    },
-   "questions": [],
-   "refusals": [],
+   "questions": [
+    {
+     "prompt": "TERMINAL NUMBER: ",
+     "for": "<terminal number>",
+     "source": "nd-lang docs/measurements/stop-terminal-2026-12-09.md (lane 2, LANE2, command file STT1)"
+    }
+   ],
+   "refusals": [
+    {
+     "text": "YOU ARE NOT AUTHORIZED TO DO THIS",
+     "when": "another terminal with a user logged in, by a user other than SYSTEM (RT too, where the manual says RT may)",
+     "source": "nd-lang docs/measurements/log-in-out-2026-12-02.md section 5 (lane 2, LANE3 and RT)"
+    },
+    {
+     "text": "NO TERMINAL",
+     "when": "a number that is no terminal (5, 4000) or the empty field",
+     "source": "nd-lang docs/measurements/stop-terminal-2026-12-09.md (lane 2, LANE2, RT and SYSTEM, command file STT1)"
+    }
+   ],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "STOP-TERMINAL",
+     "result": "asked",
+     "output": "TERMINAL NUMBER: ",
+     "source": "nd-lang docs/measurements/stop-terminal-2026-12-09.md (lane 2, LANE2, command file STT1)"
+    },
+    {
+     "line": "STOP-TERMINAL",
+     "answers": [
+      "36"
+     ],
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "TERMINAL NUMBER: 36\r\n\r\n",
+     "source": "nd-lang docs/measurements/stop-terminal-2026-12-09.md (lane 2, SYSTEM, command file STT1)"
+    },
+    {
+     "line": "STOP-TERMINAL 36",
+     "result": "done",
+     "output": "\r\n",
+     "source": "nd-lang docs/measurements/stop-terminal-2026-12-09.md (lane 2, LANE2; nobody on 36, command file STT1)"
+    },
+    {
+     "line": "STOP-TERMINAL 36",
+     "user": "RT",
+     "result": "done",
+     "output": "\r\n",
+     "source": "nd-lang docs/measurements/stop-terminal-2026-12-09.md (lane 2, RT; nobody on 36, command file STT1)"
+    },
+    {
+     "line": "STOP-TERMINAL 5",
+     "result": "done",
+     "output": "\r\nNO TERMINAL\r\n",
+     "source": "nd-lang docs/measurements/stop-terminal-2026-12-09.md (lane 2, LANE2, command file STT1)"
+    },
+    {
+     "line": "STOP-TERMINAL 4000",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "\r\nNO TERMINAL\r\n",
+     "source": "nd-lang docs/measurements/stop-terminal-2026-12-09.md (lane 2, SYSTEM, command file STT1)"
+    },
+    {
+     "line": "STOP-TERMINAL ,",
+     "result": "done",
+     "output": "\r\nNO TERMINAL\r\n",
+     "source": "nd-lang docs/measurements/stop-terminal-2026-12-09.md (lane 2, LANE2, command file STT1)"
+    },
+    {
+     "line": "STOP-TERMINAL X",
+     "result": "done",
+     "output": "\r\nILLEGAL PARAMETER\r\n\r\n",
+     "source": "nd-lang docs/measurements/stop-terminal-2026-12-09.md (lane 2, LANE2, command file STT1)"
+    }
+   ],
    "differences": [],
    "notes": []
   },
@@ -6045,7 +6117,7 @@
      "Transfer an area of the user's virtual memory to one or more random blocks in a file.",
      "",
      "Related commands:",
-     "Related SINTRAN III commands: RFILК",
+     "Related SINTRAN III commands: RFILE",
      "                                SET-BLOCK-SIZE",
      "Related SINTRAN III Monitor calls: WFILE (MON 120)",
      "",
@@ -11645,7 +11717,26 @@
    "questions": [],
    "refusals": [],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "CREATE-FRIEND RT",
+     "result": "done",
+     "output": "",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 2 (lane 2, LANE2, command file FRA1)"
+    },
+    {
+     "line": "LIST-FRIENDS RT,,",
+     "result": "done",
+     "output": "\r\nFRIEND 0 : RT\r\n              ACCESS : READ\r\n",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 2 and section 8: READ after a boot with no SET-INITIAL-FRIEND-ACCESS, the manual says RWA (lane 2, LANE2, FRA1)"
+    },
+    {
+     "line": "CREATE-FRIEND NOSUCH",
+     "result": "done",
+     "output": "\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 2 (lane 2, LANE2, FRA1)"
+    }
+   ],
    "differences": [],
    "notes": []
   },
@@ -11704,7 +11795,14 @@
    "questions": [],
    "refusals": [],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "DELETE-FRIEND NOSUCH",
+     "result": "done",
+     "output": "\r\nNO SUCH USER NAME\r\n",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 3 (lane 2, LANE2, FRA1)"
+    }
+   ],
    "differences": [],
    "notes": []
   },
@@ -11779,7 +11877,41 @@
    "questions": [],
    "refusals": [],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "CREATE-FRIEND SYSTEM",
+     "result": "done",
+     "output": "",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 2 (lane 2, LANE2, FRA1)"
+    },
+    {
+     "line": "SET-FRIEND-ACCESS SYSTEM,RW",
+     "result": "done",
+     "output": "",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 5 (lane 2, LANE2, FRA1)"
+    },
+    {
+     "line": "SET-FRIEND-ACCESS SYSTEM,",
+     "answers": [
+      ""
+     ],
+     "result": "done",
+     "output": "ACCESS (R,W,A,C,D IN COMBINATIONS OR N): \r\n",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 5 (lane 2, LANE2, FRA1)"
+    },
+    {
+     "line": "LIST-FRIENDS SYSTEM,,",
+     "result": "done",
+     "output": "\r\nFRIEND 1 : SYSTEM\r\n              ACCESS : NONE\r\n",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 5 and section 8: an empty answer gave NONE, the manual says no change (lane 2, LANE2, FRA1)"
+    },
+    {
+     "line": "SET-FRIEND-ACCESS NOSUCH,R",
+     "result": "done",
+     "output": "\r\nNO SUCH USER NAME\r\n",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 3 (lane 2, LANE2, FRA1)"
+    }
+   ],
    "differences": [],
    "notes": []
   },
@@ -17812,7 +17944,39 @@
    "questions": [],
    "refusals": [],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "SET-INITIAL-FRIEND-ACCESS",
+     "answers": [
+      ""
+     ],
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "ACCESS (R,W,A,C,D IN COMBINATIONS OR N): \r\n",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 6 (lane 2, SYSTEM, FRA2)"
+    },
+    {
+     "line": "CREATE-FRIEND LANE2",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 6 (lane 2, SYSTEM, FRA2)"
+    },
+    {
+     "line": "LIST-FRIENDS LANE2,,",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "\r\nFRIEND 0 : LANE2\r\n              ACCESS : NONE\r\n",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 6 and section 8: an empty answer gave NONE, the manual says no change (lane 2, SYSTEM, FRA2)"
+    },
+    {
+     "line": "SET-INITIAL-FRIEND-ACCESS R",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "",
+     "source": "nd-lang docs/measurements/friends-2026-12-09.md section 6 (lane 2, SYSTEM, FRA2)"
+    }
+   ],
    "differences": [],
    "notes": []
   },
