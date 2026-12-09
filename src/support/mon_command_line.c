@@ -1797,11 +1797,13 @@ static int run_append_batch(const Fields* f, const char* text, char* why, size_t
     if (mon_file_host_path(out, "SYMB", path, sizeof path, err, sizeof err) != 0)
         return no(why, why_max, "APPEND-BATCH with an output file that does not exist (not measured)");
     /* LIST-BATCH-QUEUE shows the input as (SYSTEM)BJ2:BATC: the owner, then the name as typed, in capitals */
-    if (in[0] == '(') snprintf(shown, sizeof shown, "%s", in);
-    else snprintf(shown, sizeof shown, "(%s)%s", mon_session()->user, in);
-    for (char* c = shown; *c; c++) *c = (char)toupper((unsigned char)*c);
+    int len = (in[0] == '(') ? snprintf(shown, sizeof shown, "%s", in)
+                             : snprintf(shown, sizeof shown, "(%s)%s", mon_session()->user, in);
     char shown_out[MON_BATCH_NAME_MAX];
-    snprintf(shown_out, sizeof shown_out, "%s", out);
+    int len_out = snprintf(shown_out, sizeof shown_out, "%s", out);
+    if (len < 0 || (size_t)len >= sizeof shown || len_out < 0 || (size_t)len_out >= sizeof shown_out)
+        return no(why, why_max, "APPEND-BATCH with a file name longer than the batch queue holds (not measured)");
+    for (char* c = shown; *c; c++) *c = (char)toupper((unsigned char)*c);
     for (char* c = shown_out; *c; c++) *c = (char)toupper((unsigned char)*c);
     if (mon_batch_append((unsigned)n, shown, shown_out, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
     mon_command_put_text("\r\n");
