@@ -311,4 +311,18 @@ void mon_register_ex(
 /* Register all handlers (called by mon_init, defined in mon_registry.c) */
 void mon_register_all_handlers(void);
 
+/*
+ * A protect violation of an ND-100 program, as SINTRAN III's level 14 routine takes it
+ * (IIC02, MP-P2-2.NPL 072140B; mon_323B_SegmentOverlay.c has every step and its source).
+ * pgs is the page status register as the CPU set it (bit 14 permit violation, bit 15 fetch, bits
+ * 9-0 page table << 6 | page). ctx->session is served for the length of the call; the page-table
+ * hooks nd100_pit_read and nd100_page_own_copy are used.
+ * 1: a write into a page of the program's reentrant segment that the segment lets be written; the
+ *    program now has its own copy of the page, and the host restarts the instruction.
+ * 0: not that case; SINTRAN III ends the program (9ERR #31 PERMIT VIOLATION, then ABOR).
+ * -1: that case, and the host could not do it; why says what.
+ */
+int mon_nd100_protect_violation(MonContext* ctx, uint16_t pgs, char* why, size_t why_max);
+
+
 #endif /* MON_H */

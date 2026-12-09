@@ -169,3 +169,8 @@ changes:
     old: 'a segment page outside the areas, and RSEGM not 0, stopped by name'
     new: 'Only the area pages are mapped; SegmentNo 0 with RSEGM 0 writes the swap copy; SegmentNo 0 with RSEGM not 0 gives the area pages the swap copy back (probe MONSO2).'
     why: 'NOTIS-DS-NO-D04 calls 323B 0 after working in DS1D (sintranx MON-LOG, call 13).'
+  - date: '2026-12-09'
+    field: emulation
+    old: 'a write into a page of the reentrant segment after 323B was a protect violation that stopped the program'
+    new: 'SINTRAN III level 14 IIC02 (MP-P2-2.NPL 072140B) ported as mon_nd100_protect_violation: a permit violation in page table 1 or 2, RSEGM not 0, the entry without WPM, the segment SGSTA with WPM and the page inside LOGAD..LOGAD+length gives the program its own copy of the whole page (WREENT) and the instruction runs again. Every other case still stops.'
+    why: 'Ten ND-100 product programs (OEB-FIRE1-A00, TLX-RP0-B00, PG-MAIN-NO-K66, PG-BATCH-1-K66, WP-MAIN-*, DS-BACKUP-NO-D04, UE-MEMAIN-NO-B01) stopped with a protect violation at the first address of their segment Bank 2. WREENT is not in the NPL sources; its effect measured on lane 2 with nd-lang probes MONSO3 and MONSO4 (write kept, rest of the page the segment words, the segment unchanged for the next program).'

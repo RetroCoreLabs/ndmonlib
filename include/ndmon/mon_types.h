@@ -176,6 +176,17 @@ typedef struct MonContext {
      * the copy are gone). 0, or -1 with why (no copy). */
     int (*nd100_swap_write)(void* cpu, char* why, size_t why_max);
     int (*nd100_page_back)(void* cpu, unsigned pit, unsigned page, char* why, size_t why_max);
+    /* For a write into a reentrant segment's page (mon_nd100_protect_violation, mon_323B):
+     * nd100_pit_read: page table `pit`, entry `page` as it is now (protect << 16 | physical page).
+     * nd100_page_own_copy: the program gets its own copy of the page entry `page` of table `pit`
+     * points at now: all its words, in the program's own page that the overlay took that entry
+     * from (SPLRE took the area pages off the background segment); the entry then points there with
+     * protect `protect`. 0, or -1 with why. Lane 2 (nd-lang probes MONSO3 and MONSO4): the write
+     * is kept, the rest of the page reads the segment's words, and the segment itself is not
+     * changed for the next program. NULL on a host without ND-100 page tables. */
+    uint32_t (*nd100_pit_read)(void* cpu, unsigned pit, unsigned page);
+    int (*nd100_page_own_copy)(void* cpu, unsigned pit, unsigned page, uint16_t protect, char* why,
+                               size_t why_max);
 
     /* Control flow signals (set by handler or dispatcher) */
     int halt_requested;         /* Request CPU halt (MON 0B LEAVE) */

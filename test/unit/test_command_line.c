@@ -1495,6 +1495,76 @@ static void segment_overlay(void)
     prog->swap_written = false;
 }
 
+/* A write into a reentrant segment's page (mon_nd100_protect_violation; IIC02 MP-P2-2.NPL 072140B,
+ * then WREENT). Lane 2, nd-lang probes MONSO3 and MONSO4: DS1D over pages 60B-67B, 140000B := 222
+ * goes through and reads 222, 140001B still reads DS1D's 050077B, and the next program reads DS1D's
+ * own 144151B at 140000B: the program got its own copy of the page. */
+static unsigned s_copies, s_copy_pit, s_copy_page, s_copy_protect;
+static int s_copy_fails;
+static uint32_t fake_pit_read(void *cpu, unsigned pit, unsigned page)
+{
+    (void)cpu;
+    return s_pit[pit & 15u][page & 63u];
+}
+static int fake_own_copy(void *cpu, unsigned pit, unsigned page, uint16_t protect, char *why, size_t why_max)
+{
+    (void)cpu;
+    if (s_copy_fails) {
+        snprintf(why, why_max, "no own page");
+        return -1;
+    }
+    s_copies++;
+    s_copy_pit = pit; s_copy_page = page; s_copy_protect = protect;
+    s_pit[pit & 15u][page & 63u] = ((uint32_t)protect << 16) | (0100u + page);
+    return 0;
+}
+static int violation(uint16_t pgs)
+{
+    MonContext ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.nd100_pit_read = fake_pit_read;
+    ctx.nd100_page_own_copy = fake_own_copy;
+    char why[200] = "";
+    return mon_nd100_protect_violation(&ctx, pgs, why, sizeof why);
+}
+
+static void reentrant_write(void)
+{
+    MonRtDescription *rt = mon_session_rt(mon_session());
+    MonProgram *prog = mon_program();
+    rt->w[MON_RT_RSEGM] = 0;
+    prog->swap_written = false;
+    /* the program's own pages, as the :PROG loader enters them: WPM RPM FPM, ring 0 */
+    for (unsigned k = 0; k < 64u; k++) {
+        s_pit[1][k] = ((uint32_t)0160000u << 16) | k;
+        s_pit[2][k] = ((uint32_t)0160000u << 16) | (0100u + k);
+    }
+    check(overlay_call(1, 0, 0, 0100, 0, 0) == MON_SUCCESS && overlay_call(1, 0132, 060, 010, 0100, 0) == MON_SUCCESS,
+          "MONSO3: 323B 0, then DS1D over pages 60B-67B");
+    s_copies = 0;
+    s_copy_fails = 0;
+    check(violation(0040000u | 0100u | 060u) == 1 && s_copies == 1 && s_copy_pit == 1 && s_copy_page == 060,
+          "MONSO3: a write to 140000B (page table 1 page 60B, no WPM, DS1D's SGSTA has WPM): the program gets its own "
+          "copy of the page (WREENT) and the instruction is done again");
+    check(s_copy_protect == 0160000u, "the copy's entry: the REPT entry 060000B with WPM set again");
+    check(violation(0040000u | 0100u | 060u) == 0 && s_copies == 1,
+          "the copy has WPM: a violation there is not WREENT's (9ERR #31, ABOR)");
+    check(violation(0100u | 061u) == 0 && s_copies == 1, "PGS bit 14 not set: not a permit violation (T NBIT 16)");
+    check(violation(0040000u | 0100u | 057u) == 0 && s_copies == 1,
+          "page 57B is the program's own page with WPM: not WREENT's");
+    s_pit[2][0] = (uint32_t)060000u << 16;
+    check(violation(0040000u | 0200u) == 0 && s_copies == 1,
+          "page table 2 page 0 (LOGPA 200B) is past DS1D (LOGAD 100B + 70B pages): not WREENT's");
+    check(violation(0040000u | 0300u | 061u) == 0 && s_copies == 1, "page table 3 is not the program's: not WREENT's");
+    s_copy_fails = 1;
+    check(violation(0040000u | 0100u | 061u) == -1 && s_copies == 1, "WREENT's case and the host cannot copy: -1");
+    s_copy_fails = 0;
+    rt->w[MON_RT_RSEGM] = 0;
+    check(violation(0040000u | 0100u | 061u) == 0 && s_copies == 1, "no reentrant segment (SEGMC 0): not WREENT's");
+    prog->swap_written = false;
+    memset(s_pit, 0, sizeof s_pit);
+}
+
 /* Named reentrant segments, as SINTRAN III VSX/500 L did them on lane 2 (nd-lang
  * docs/measurements/reentrant-segments-2026-12-04.md): as SYSTEM, LOAD-REENTRANT-SEGMENT
  * (SYSTEM)DS-SEG1-D04 DS1D and DS2D, then DUMP-PROGRAM-REENTRANT NOTIS-DS
@@ -1534,6 +1604,7 @@ static void segments(void)
     stops("DUMP-PROGRAM-REENTRANT NOTIS-DS2 (SYSTEM)NOTIS-DS-NO-D04", NULL);   /* no segment name: not measured */
     segment_pages();   /* the pages are there after a new start (SEGMENTS/<n>.SEG) */
     segment_overlay();
+    reentrant_write();
     /* a first load after a start that needs buffer words no load has set: not known, stops */
     stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG2-D04 DS2X", NULL);
     check(mon_segment_number("DS2X", 4) == -1, "the stopped load made no segment");

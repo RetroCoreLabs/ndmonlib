@@ -82,7 +82,9 @@ static unsigned entry_of(unsigned p) { return (p + 0100u) & 077u; }
  *    DS1D's word at that address; DS1D pages outside the areas are not seen there - the program's
  *    own words stay (page 54B and its code page 0). So only the area pages are entered here.
  * So the program sees the segment's own pages, read and run, not written; a write is a protect
- * violation. Stopped by name, not measured: an area page the segment has no page for. */
+ * violation, which SINTRAN takes in IIC02 and WREENT: the program gets its own copy of that page
+ * (mon_nd100_protect_violation below). Stopped by name, not measured: an area page the segment has
+ * no page for. */
 static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, char* why, size_t why_max) {
     uint16_t* words = NULL;
     const MonSegment* s = NULL;
@@ -204,4 +206,63 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
     rt->w[MON_RT_RSEGM] = seg;  /* SPLRE 071512B: D0=:RTREF.RSEGM */
     rt->kept |= MON_RT_KEPT(MON_RT_RSEGM);
     return MON_SUCCESS;
+}
+
+/* A protect violation of the program (mon.h). SINTRAN III's level 14 routine, IIC02 (MP-P2-2.NPL
+ * 072140B), step by step:
+ *  - *TRA PGS: PVPAGE = PGS AND 1777B (page table << 6 | page), PVPIT = PVPAGE SH -6;
+ *  - T BIT 16 (PGS bit 14, permit violation), PVPIT = UPITN or UPITA (the program's page tables; in
+ *    the shells tables 1 and 2, as 323B's pit_of has them), SEGMC not 0 (the program has a
+ *    reentrant segment: RSEGM here, which SPLRE sets);
+ *  - the PIT entry of the page (PVPAGE SH 1 + 174000B, *LDDTX) without 5WPM (bit 15 of its protect
+ *    word): a page REPT entered with WPM cleared;
+ *  - the segment's SGSTA (*SGSTA@3 LDATX) with 5WPM, and LOGAD <= PVPAGE < LOGAD + SEGLENGTH
+ *    (*LOGAD@3 LDDTX);
+ *  - then "WREENT" on monitor level (GO FAR ACTMON). Every other case: 9ERR #31 and ABOR.
+ * WREENT itself (WREEN 034621B in the L07 symbols) is not in the NPL sources. What it does was
+ * measured on lane 2 (nd-lang probes MONSO3 and MONSO4, docs/measurements/
+ * reentrant-segments-write-2026-12-09.md): after DS1D was put over pages 60B-67B, a write of 222 to
+ * 140000B went through and read back 222, the next word of the page still read DS1D's word
+ * (050077B), and the next program to put DS1D over the same pages read DS1D's own 144151B at
+ * 140000B. So the program gets its own copy of the whole page, and the segment's pages are not
+ * changed. The protect word of the copy is not carved: the entry REPT made, with WPM set again
+ * (the copy reads, writes and runs as the program's own page; MONSO3). */
+int mon_nd100_protect_violation(MonContext* ctx, uint16_t pgs, char* why, size_t why_max) {
+    if ((pgs & 040000u) == 0u) {
+        return 0;   /* T NBIT 16: not a permit violation */
+    }
+    const unsigned pvpage = pgs & 01777u;
+    const unsigned pvpit = pvpage >> 6;
+    const unsigned page = pvpage & 077u;
+    if (pvpit != 1u && pvpit != 2u) {
+        return 0;
+    }
+    if (ctx->nd100_pit_read == NULL || ctx->nd100_page_own_copy == NULL) {
+        return 0;   /* a host without ND-100 page tables never put a reentrant segment over a page */
+    }
+    MonSession* before = mon_session_serve(ctx->session);
+    int r = 0;
+    const unsigned segmc = mon_session_rt(mon_session())->w[MON_RT_RSEGM];
+    const uint32_t entry = ctx->nd100_pit_read(ctx->cpu, pvpit, page);
+    const uint16_t protect = (uint16_t)(entry >> 16);
+    if (segmc != 0u && (protect & 0100000u) == 0u) {
+        const MonSegment* s = mon_segment_by_number(segmc);
+        if (s == NULL) {
+            snprintf(why, why_max, "protect violation in reentrant segment %o, which the segment table no "
+                                   "longer has", segmc);
+            r = -1;
+        } else if ((s->sgsta & 0100000u) != 0u && pvpage >= s->logad && pvpage < s->logad + s->pages) {
+            char reason[160];
+            if (ctx->nd100_page_own_copy(ctx->cpu, pvpit, page, (uint16_t)(protect | 0100000u), reason,
+                                         sizeof reason) != 0) {
+                snprintf(why, why_max, "write into page %o of reentrant segment %o: no copy of its own: %s",
+                         pvpage, segmc, reason);
+                r = -1;
+            } else {
+                r = 1;
+            }
+        }
+    }
+    (void)mon_session_serve(before);
+    return r;
 }
