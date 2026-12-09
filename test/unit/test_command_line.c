@@ -1595,6 +1595,28 @@ static void operator_available(void)
     told("SET-AVAILABLE", NULL, NULL, NL "PROTECTED COMMAND" NL NL);
 }
 
+/* SCHEDULE typed by SYSTEM on terminal 1 of lane 2 (nd-lang docs/measurements/operator-available-schedule-2026-12-09.md
+ * sections 5 and 10, runs OPA2 and OPA3) */
+static void schedule(void)
+{
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    told("SCHEDULE", NULL, NULL, NL);
+    told("SCHEDULE 503", NULL, NULL, NL);
+    told("SCHEDULE 503", NULL, NULL, NL);
+    told("SCHEDULE 503B", NULL, NULL, NL);
+    told("SCHEDULE 503b", NULL, NULL, NL);
+    told("SCHEDULE 77", NULL, NULL, NL);
+    told("SCHEDULE 1205", NULL, NULL, NL);
+    told("SCHEDULE 767B", NULL, NULL, NL "DEVICE NUMBER OUT OF RANGE" NL);
+    told("SCHEDULE 5", NULL, NULL, NL "DEVICE NUMBER OUT OF RANGE" NL);
+    told("SCHEDULE 5,503", NULL, NULL, NL "DEVICE NUMBER OUT OF RANGE" NL);
+    told("SCHEDULE 503,5", NULL, NULL, NL "DEVICES MUST BE SCHEDULED IN ASCENDING ORDER" NL);
+    /* LIST-DEVICE 1205,0 after SCHEDULE 1205: NOT RESERVED */
+    check(!mon_system()->reservations[01205].reserved_input, "SCHEDULE 1205 leaves 1205B not reserved");
+    stops("SCHEDULE 9999", NULL);   /* not an octal number: ANOTHER DEVICE ALREADY RESERVED once, not understood */
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+}
+
 /* RTON, RTOFF, ABORT of a passive program (COSPO on lane 2, operator-available-schedule-2026-12-09.md) */
 static void rt_on_off(void)
 {
@@ -1652,6 +1674,7 @@ int main(void)
     escape_function();
     hold_files_batch();
     operator_available();
+    schedule();
     rt_on_off();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
