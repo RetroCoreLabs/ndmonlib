@@ -253,6 +253,17 @@ if(NDMONLIB_WITH_LIBXMSG)
     )
     target_link_libraries(test_tadadm_service PRIVATE mon_tadadm mon_xmsg_net test_utils)
     add_test(NAME tadadm_service COMMAND test_tadadm_service)
+    # The COSMOS file server on the XMSG kernel against the five captures of libxmsg
+    # extras/tests/vectors (src/cosmos/mon_fa_service.h; BUGS.md M90).
+    if(TARGET mon_fa_service)
+        add_executable(test_fa_service
+            unit/test_fa_service.c
+        )
+        target_include_directories(test_fa_service PRIVATE
+            ${CMAKE_SOURCE_DIR}/external/libxmsg/extras/tests)
+        target_link_libraries(test_fa_service PRIVATE mon_fa_service test_utils)
+        add_test(NAME fa_service COMMAND test_fa_service)
+    endif()
     # The TAD driver's messages to and from the partner, replayed from nd-lang
     # docs/measurements/tad-driver-wire-2026-12-07.md (src/tadadm/mon_tad_driver.h; BUGS.md M80).
     add_executable(test_tad_driver

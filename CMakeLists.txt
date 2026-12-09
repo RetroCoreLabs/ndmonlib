@@ -116,6 +116,9 @@ option(NDMONLIB_WITH_LIBXMSG "Build the XMSG wire layer from external/libxmsg"
 if(NDMONLIB_WITH_LIBXMSG AND NOT TARGET xmsg::xmsg)
     set(XMSG_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(XMSG_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    # cosmos::server, the COSMOS file server that src/cosmos/mon_fa_service.c hosts (libxmsg
+    # extras/docs/cosmos/file-server-design.md section 4.1).
+    set(XMSG_WITH_COSMOS_SERVER ON CACHE BOOL "" FORCE)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/external/libxmsg/src
                      ${CMAKE_CURRENT_BINARY_DIR}/external/libxmsg)
 endif()
@@ -133,6 +136,15 @@ if(NDMONLIB_WITH_LIBXMSG)
     add_library(mon_xmsg_net STATIC src/net/mon_xmsg_net.c)
     target_link_libraries(mon_xmsg_net PUBLIC mon xmsg::xmsg hdlc::hdlc)
     target_compile_options(mon_xmsg_net PRIVATE -Wall -Wextra -Wno-unused-parameter)
+endif()
+
+# The COSMOS file server *FA-SERVER (libxmsg cosmos::server) on the XMSG kernel, its storage on the
+# file layer (src/cosmos/mon_fa_service.h; BUGS.md M90). Built when libxmsg is, with its server.
+if(NDMONLIB_WITH_LIBXMSG AND TARGET cosmos::server)
+    add_library(mon_fa_service STATIC src/cosmos/mon_fa_service.c)
+    target_include_directories(mon_fa_service PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/cosmos)
+    target_link_libraries(mon_fa_service PUBLIC mon cosmos::server)
+    target_compile_options(mon_fa_service PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
 
 # Compile options

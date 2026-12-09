@@ -6,6 +6,49 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M90 - The COSMOS file server *FA-SERVER on the XMSG kernel: read, write and a refused open built; the rest stops by name (open, 2026-12-09)
+
+`src/cosmos/mon_fa_service.h` hosts libxmsg's `cosmos::server` (`src/libcosmos/fa/fa_server.h`, external/libxmsg at
+bc03cff) on the XMSG kernel as task `MON_FA_TASK`, with its storage on the file layer. Switched off (the default)
+it names nothing. On: the port is named `*FA-SERVER` through XROUT (XSNAM); each connect letter gets a session port
+of its own, from which the confirm and every later message go, XFSND with XFSEC from a buffer of the message's
+length (on the wire 82/84, XMCSM the length, as D102's frames in RetroIO
+`DOC/captures/FA-READ-WRITE-2026-08-04/capture-open-error.txt`, e.g. the confirm from port 06B6h). After the close
+(07C0) the session port is closed. Files are opened as the reserved user (a session record per seat, the user
+name read as in a file spec, so `SYS` is SYSTEM as D102 accepted it), the password checked against the user's
+SINTRAN word (`ndfs.password`).
+
+Built and proven (`test_fa_service`, 6 checks failed first): the read (PATCH-FILE:OUT, 17905 bytes, nine blocks),
+the write (WRTEST1:OUT created, 17905 bytes set at the end, the bytes in the root equal the client's), and the
+refused open (056B, answered 002Eh) of libxmsg `extras/tests/vectors/fa_*.h`, fed through the kernel
+(`mon_xmsg_net_letter`, XROUT, `mon_xmsg_net_deliver`): every message equal to the real server's, in order, but the
+named bytes below.
+
+Open, each stops by name (no answer goes to the client):
+- **The object entry of file information is the file layer's, not the real one.** The read capture's entry of
+  PATCH-FILE:OUT has header 9303h, versions 0017h, access 04F7h, file type 0008h, device 0240h, object 0017h, opens
+  1 and 2, three dates, 9 pages, `000045F0` where the bytes in the file (45F1h) stand, and `40008F82` last; ours
+  comes from `mon_file_object_entry` (M48). The test compares only the name and type in it. Settled by: a
+  measurement of what each word is on a file whose facts are known.
+- **The directory walk** (LIST-FILES, FILE-STATISTICS: the next entry, the 42-byte directory entry, a user name by
+  number) is not built: the listing and statistics captures stop there (`test_fa_service` checks the stop).
+- **Messages over one frame cannot cross the network**: `mon_xmsg_net.c` sends one data frame only
+  (`XMSG_DG_FIRST_FRAG_BODY`), and a 1032-byte data message needs two fragments. So a real SINTRAN cannot yet read or
+  write a file through sintranx; the test feeds whole messages to the kernel. Whether the receiving side joins two
+  fragments was not checked.
+- **The token** on replies and first data messages: D102 used 90BBh (four captures), D100 9081h (one); how a real
+  server chooses it is not known. It is a setting (`MonFaServiceConfig.token`), as is the first conversation number
+  (`first_conversation`; real ones are small, 0004h to 0046h).
+- **The file layer's access code** for an open is this emulator's choice (random read for `'T'` and `'U'`, random
+  read or write for a `'W'` create with field 3 = 1); what the access characters mean is libxmsg BUGS C1. Any other
+  access character, field 3 or quote form stops.
+- Not in the captures, each stops: a reserve for an unknown user, a wrong password, a user with a hash and no
+  SINTRAN word; an open while a file is open, of an existing file in quotes refused by the file layer, or refused
+  with anything but 056B or an access-word error; a read past the end; session finished with a file open; a
+  repeated letter; every seat taken; any message on the named port that is not a connect letter.
+- How the real server names itself (its XSNAM letter) and whether it counts a log-in of the reserved user (enter
+  count) were not traced: neither is done here.
+
 ## M89 - 267B TimeOut and an XMSG message: built for a background program; an RT program and the No Wait case open (2026-12-08)
 
 Measured on lane 2 (nd-lang `docs/measurements/timeout-restart-flag-2026-12-08.md`, probes MONZE, MONZF, MONZG,
