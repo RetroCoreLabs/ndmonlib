@@ -295,7 +295,7 @@ MonResult mon_work_336B_Terminal(MonContext* ctx, MonArgs_336B* a) {
     }
     if (func == IOMTY_FUNC_SET_8BIT_UNMODIFIED) {
         /* Function 12B, measured on lane 2 with nd-lang probe MONIF (nd-lang
-         * docs/measurements/moncall-336b-nd100-2026-12-05.md, section "Function 12B"; the call
+         * docs/measurements/d100-copy-connect-to-2026-12-09.md section "Results"; the call
          * COS-CONN-TO-E02 makes: length 2, array word 1 = 0, D=1), on the console, whose line has
          * 7-bit characters: length 0 or 1 gave P+1 with 354B; length 2 gave P+1 with 356B NOT 8 BITS
          * CHARACTER LENGTH for arrays [0, 0] [0, 1] [1, 0] [1, 1] [0, 2] [7, 0], the array and D T X

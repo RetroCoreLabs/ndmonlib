@@ -474,7 +474,7 @@ static void test_336B(void)
           "ND-100 336B function 77B: P+1, A 201B (MONIA 6)");
     /* Function 12B (set/reset 8-bit unmodified I/O), the call COS-CONN-TO-E02 makes (its words
      * 130542B-130623B: length 2, array 0 and the routine's argument, D=1). Lane 2, probe MONIF
-     * (nd-lang docs/measurements/moncall-336b-nd100-2026-12-05.md section "Function 12B"), on the
+     * (nd-lang docs/measurements/d100-copy-connect-to-2026-12-09.md section "Results"), on the
      * console, a line with 7-bit characters: every case P+1 with 356B NOT 8 BITS CHARACTER LENGTH,
      * D T X and the array kept; length 0 or 1 gave 354B. */
     iomty_case(&c, 012, 2, 0);
