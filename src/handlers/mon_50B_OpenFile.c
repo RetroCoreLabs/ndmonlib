@@ -205,6 +205,7 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             case -54: mon_set_error(ctx, MON_ERR_FILE_ALREADY_OPEN); break;     /* 105B File already open */
             case -55: mon_set_error(ctx, MON_ERR_TOO_MANY_MASS_STORAGE); break; /* 121B Attempt to open too many mass storage files */
             case -62: mon_set_error(ctx, MON_ERR_FILE_ALREADY_EXISTS); break;   /* 076B File already exists */
+            case MON_OPEN_NO_SUCH_USER: mon_set_error(ctx, MON_ERR_NO_SUCH_USER_MAIN); break; /* 047B (probe MONUN) */
             case -100:                                                          /* access code 11 on a file open for write, and other pairs (BUGS.md M23) */
                 mon_request_halt(ctx, "OpenFile (50B): a file opened again with this pair of access codes was not measured on SINTRAN III");
                 return MON_ERROR;

@@ -492,6 +492,9 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
 /* mon_translate_path refused the name (a '/' or '\', a user of dots only, a host path that does not
  * fit): nothing was opened, the name is never taken as a host path. 50B stops by name. */
 #define MON_OPEN_NAME_REFUSED (-106)
+/* The name's user is not in the root's user list (mon_user_match): 50B answers 047B NO SUCH USER
+ * NAME IN MAIN DIRECTORY (nd-lang probe MONUN, lane 2, access codes 0 to 3). */
+#define MON_OPEN_NO_SUCH_USER (-107)
 /* A new empty file at host_path, with its access word and creator in its side file (the
  * creator's default file access, mon_file_rights.h). A scratch file (replace_scratch) that is
  * there is made again empty and gets no side file. 0; MON_FILE_CREATE_EXISTS when the file is

@@ -1301,7 +1301,11 @@ int mon_command_copy_file_given(const char* dest_text, const char* src_text, cha
         dest[len - 2] = '\0';
         dest_new = 1;
     } else {
-        snprintf(dest, sizeof dest, "%s", f[0]);
+        /* f[0] is one row of f[2][96] and dest is 96 bytes, so len < sizeof dest; a copy of
+         * len + 1 bytes takes the name and its NUL. snprintf here made gcc -O3 -Werror stop
+         * (format-truncation: it took f[0] as up to the whole 192-byte array). */
+        _Static_assert(sizeof f[0] == sizeof dest, "dest holds one field");
+        memcpy(dest, f[0], len + 1);
     }
     if (strchr(dest, '"') || strchr(f[1], '"'))
         return not_measured(why, why_max, "COPY-FILE with a quote in the source or inside the "

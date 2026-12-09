@@ -426,6 +426,34 @@ static void test_feed_typed_line(void) {
     mon_clear_console_queue();
 }
 
+/* A name whose user is not in the root's user list: 047B NO SUCH USER NAME IN MAIN DIRECTORY, not
+ * 056B. Lane 2 (nd-lang tools/image/nd100-probes/MONUN.MAC, docs/measurements/
+ * reentrant-subsystem-start-2026-12-09.md section 9): (NOTIS)BG-148-EN-C:NDPF and (NOSUCH)X:DATA
+ * gave 047B with access code 3, (NOSUCH)X:DATA also with 0, 1 and 2; (SYSTEM)NOSUCHFILE:DATA,
+ * a user that is there, gave 056B. BG-UI0-EN-C04 prints SINTRAN's text for the answer. */
+static void test_unknown_user_is_047(void) {
+    char path[600];
+    FILE* f;
+    snprintf(path, sizeof path, "%s/USERS.JSON", root);
+    f = fopen(path, "w");
+    if (!f) {
+        printf("FAIL: could not write %s\n", path);
+        test_failures++;
+        return;
+    }
+    fputs("{\"users\": [{\"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0},"
+          " {\"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 1}]}", f);
+    fclose(f);
+    check(mon_file_open_ex("(NOTIS)BG-148-EN-C", "NDPF", 3, 0) == MON_OPEN_NO_SUCH_USER,
+          "(NOTIS)BG-148-EN-C:NDPF, access 3: no such user (047B)");
+    for (uint8_t code = 0; code <= 3; code++)
+        check(mon_file_open_ex("(NOSUCH)X", "DATA", code, 0) == MON_OPEN_NO_SUCH_USER,
+              "(NOSUCH)X:DATA, access 0 to 3: no such user (047B)");
+    check(mon_file_open_ex("(TESTUSER)NOSUCHFILE", "DATA", 3, 0) == -46,
+          "a user that is there, a file that is not: 056B as before");
+    unlink(path);
+}
+
 int main(void) {
     printf("File table tests\n");
     setup();
@@ -441,6 +469,7 @@ int main(void) {
     test_reservations_of_two_sessions();
     test_session_end();
     test_feed_typed_line();
+    test_unknown_user_is_047();
 
     teardown();
 

@@ -1691,6 +1691,25 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         return MON_OPEN_NAME_REFUSED;
     }
 
+    /* A user that is not in the root's user list: 047B NO SUCH USER NAME IN MAIN DIRECTORY under
+     * SINTRAN III VSX/500 L on lane 2, with access codes 0 to 3, where a user that is there and a
+     * file that is not gives 056B (nd-lang probe MONUN, docs/measurements/
+     * reentrant-subsystem-start-2026-12-09.md section 9; BG-UI0-EN-C04 opens
+     * (NOTIS)BG-148-EN-C:NDPF and prints SINTRAN's text for it). A name in quotes (a new file)
+     * and a scratch name were not measured and are left to the lookup below. Made after the
+     * name check above, so a user of dots only is still refused by name. mon_user_match answers
+     * -1 when the user list cannot be read or the user part is a form not handled; then this
+     * test is not made. */
+    if (!quoted_create && !is_scratch && parsed_user[0] != '\0') {
+        char who[64];
+        char user_why[160];
+        if (mon_user_match(parsed_user, strlen(parsed_user), who, sizeof who, user_why,
+                           sizeof user_why) == 047) {
+            mon_log(MON_LOG_WARN, "MON OPEN: no user '%s' -> 047B", parsed_user);
+            return MON_OPEN_NO_SUCH_USER;
+        }
+    }
+
     /* Ensure parent directory exists for scratch files */
     if (is_scratch) {
         char dir_path[256];
