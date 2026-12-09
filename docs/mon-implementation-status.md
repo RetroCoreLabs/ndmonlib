@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 24 | 9.9% |
-| In progress | 84 | 34.7% |
-| Stub | 134 | 55.4% |
+| In progress | 86 | 35.5% |
+| Stub | 132 | 54.5% |
 | **Total** | **242** | 100% |
 
 Status values:
@@ -47,7 +47,7 @@ Table columns:
 | `45B` | GetTypeRing (GTYPR) | Validated | 61 | `mon_45B_GetTypeRing` |  |
 | `54B` | DeleteFile (MDLFI) | Validated | 41 | `mon_54B_DeleteFile` |  |
 | `64B` | WarningMessage (ERMSG) | Validated | 14 | `mon_64B_WarningMessage` |  |
-| `70B` | CallCommand (COMMND) | Validated | 82 | `mon_70B_CallCommand` |  |
+| `70B` | CallCommand (COMMND) | Validated | 86 | `mon_70B_CallCommand` |  |
 | `100B` | StartRTProgram (RT) | Validated | 7 | `mon_100B_StartRTProgram` |  |
 | `113B` | GetCurrentTime (CLOCK) | Validated | 31 | `mon_113B_GetCurrentTime` |  |
 | `114B` | GetTimeUsed (TUSED) | Validated | 24 | `mon_114B_GetTimeUsed` |  |
@@ -57,12 +57,12 @@ Table columns:
 | `262B` | GetSystemInfo (CPUST) | Validated | 26 | `mon_262B_GetSystemInfo` |  |
 | `263B` | GetDeviceType (GDEVT) | Validated | 80 | `mon_263B_GetDeviceType` |  |
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
-| `317B` | ExecuteCommand (UECOM) | Validated | 86 | `mon_317B_ExecuteCommand` |  |
+| `317B` | ExecuteCommand (UECOM) | Validated | 94 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 84
+## In progress - 86
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -89,6 +89,8 @@ Table columns:
 | `44B` | GetUserEntry (RUSER) | In progress | 44 | `mon_44B_GetUserEntry` |  |
 | `50B` | OpenFile (OPEN) | In progress | 164 | `mon_50B_OpenFile` |  |
 | `52B` | TerminalMode (TERMO) | In progress | 41 | `mon_52B_TerminalMode` |  |
+| `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
+| `57B` | GetUserParam (PAGET) | In progress | 13 | `mon_57B_GetUserParam` |  |
 | `62B` | GetBytesInFile (RMAX) | In progress | 30 | `mon_62B_GetBytesInFile` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 32 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 40 | `mon_66B_InBufferSpace` |  |
@@ -111,7 +113,7 @@ Table columns:
 | `200B` | XMSGFunction (XMSG) | In progress | 724 | `mon_200B_XMSGFunction` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
-| `220B` | DirectOpen (DOPEN) | In progress | 16 | `mon_220B_DirectOpen` |  |
+| `220B` | DirectOpen (DOPEN) | In progress | 47 | `mon_220B_DirectOpen` |  |
 | `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
 | `227B` | SetEscLocalChars (MSDAE) | In progress | 25 | `mon_227B_SetEscLocalChars` |  |
 | `230B` | GetEscLocalChars (MGDAE) | In progress | 32 | `mon_230B_GetEscLocalChars` |  |
@@ -151,7 +153,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 134
+## Stub - 132
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -166,8 +168,6 @@ Table columns:
 | `40B` | CloseSpoolingFile (SPCLO) | Stub | 9 | `mon_40B_CloseSpoolingFile` |  |
 | `53B` | GetSegmentEntry (RSEGM) | Stub | 6 | `mon_53B_GetSegmentEntry` |  |
 | `55B` | GetSpoolingEntry (RSQPE) | Stub | 6 | `mon_55B_GetSpoolingEntry` |  |
-| `56B` | SetUserParam (PASET) | Stub | 6 | `mon_56B_SetUserParam` |  |
-| `57B` | GetUserParam (PAGET) | Stub | 5 | `mon_57B_GetUserParam` |  |
 | `61B` | MemoryAllocation (FIXC5) | Stub | 6 | `mon_61B_MemoryAllocation` |  |
 | `63B` | In4x2Bytes (B41NW) | Stub | 6 | `mon_63B_In4x2Bytes` |  |
 | `67B` | OutBufferSpace (OSIZE) | Stub | 8 | `mon_67B_OutBufferSpace` |  |

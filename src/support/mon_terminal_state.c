@@ -162,6 +162,7 @@ void mon_terminal_state_init(void) {
     memset(mon_session()->terminals, 0, sizeof(mon_session()->terminals));
     memset(mon_session()->input_no_wait, 0, sizeof(mon_session()->input_no_wait));
     memset(mon_session()->ue_data, 0, sizeof(mon_session()->ue_data));
+    memset(mon_session()->user_param, 0, sizeof(mon_session()->user_param));
     memset(&mon_session()->last_error, 0, sizeof(mon_session()->last_error));
     mon_log(MON_LOG_INFO, "Terminal state table initialized");
 }

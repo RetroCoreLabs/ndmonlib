@@ -2686,7 +2686,7 @@ void mon_register_all_handlers(void) {
         "Sets information about a background program. Use GetUserParam to read the 5 parameters when a progra",  /* Description */
         "[I] The five user parameters. (ARRAY): This is an array of 16-bit integers on the ND-100. ND-500 uses an array of 32-bit integers. SINTRAN III's termination handling returns the following: Parameter 1: The last byte contains the user index. The byte in front of it contains the directory index. 2: Logical device number of the terminal. 3: Fatal error or the monitor call ErrorMessage returns the error number. If ESCAPE was pressed, -1 is returned. 4: Set by SetUserParam. 5: Set by SetUserParam.",  /* Parameter details */
         mon_56B_SetUserParam,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(
@@ -2697,7 +2697,7 @@ void mon_register_all_handlers(void) {
         "Gets information about why the last program terminated. There are 5 parameters for each background u",  /* Description */
         "[O] Buff (INTEGER2[5]): 5-word buffer for user parameters. [0]=dir/user index, [1]=terminal LDN, [2]=error number (-1 if escape), [3-4]=user defined.",  /* Parameter details */
         mon_57B_GetUserParam,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(

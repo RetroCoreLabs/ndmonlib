@@ -6,6 +6,25 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M95 - ND-100 forms of 56B, 57B and 220B: built; the cases below are open (open, 2026-12-09)
+
+The sintranx console sweep (nd-lang `docs/measurements/sintranx-user-sweep-2026-12-09.md`) stopped 97
+ND-100 programs at 23 calls with no ND-100 calling form. 57B and 220B, and 56B, which sets what 57B
+reads, now have one (so has 317B: A the text, as 70B, measured, nothing open):
+
+- **56B SetUserParam, 57B GetUserParam**: A the list, entry 0 the five words; P+1, A 0 (nd-lang probes
+  MONUP, MONUQ on lane 2). The words are kept in `MonSession.user_param`, zero after log-in. Open:
+  what a log-out does to them (not measured; a new session starts at zero, a log-out does not clear
+  them); the words SINTRAN III writes after `@ENABLE-TERMINATION-HANDLING` (not modelled); both calls
+  from an ND-500 program (stop by name).
+- **220B DirectOpen**: the register form of 50B (manual example; one OPEN body in the L07 carve), not
+  measured from an ND-100 program. Open, stopped by name: SYSTEM or RT on a file whose name holds
+  another user in brackets (the owner's rights), and X = 0 (the name from the terminal).
+
+The other 20 calls of the sweep still have no ND-100 form and stop in `mon_nd100_no_form`: 60B, 254B,
+347B, 327B, 152B, 250B, 274B, 134B, 140B, 237B, 315B, 217B, 205B, 331B, 325B, 54B, 342B, 334B, 67B,
+212B.
+
 ## M94 - The commands DISABLE- and ENABLE-ESCAPE-FUNCTION: built at the @ prompt as measured, the rest stops by name (open, 2026-12-09)
 
 Measured on lane 2 (nd-lang `docs/measurements/create-user-entry-and-escape-function-2026-12-09.md` sections 3

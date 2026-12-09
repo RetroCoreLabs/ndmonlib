@@ -109,3 +109,23 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'A = address of a list whose entry 0 is the address of five words. After log-in as SYSTEM (and MAC and BRF-LINKER run before the probe): five zeros. After 56B with 1 2 3 4 5: 1 2 3 4 5, also in the next program of the same log-in. Every call back at P+1 with A 0.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONUP.MAC and MONUQ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-09 (nd-lang docs/measurements/nd100-user-param-2026-12-09.md)'
+    available: true
+    list_reg: A
+    params:
+      - {name: Buff, loc: list, index: 0, kind: int_array, count: 5, io: O, when: success, source: {doc: manual, page: 301, example: mac, note: 'LDA (PAR; MON 57; PAR BUFF, five words'}}
+    result: []
+    return:
+      form: code_or_zero
+      error_reg: A
+      source: {doc: measured, note: 'MONUP rows a and c, MONUQ row a: P+1, A 0. NPL RP-P2-MONCALLS.NPL 34.37 MPAGET: 0=:ZAREG; GO RET, no error path'}
+  nd500:
+    available: false
+    note: 'Not measured from an ND-500 program (the manual has H BLOCK 5, the description 32-bit words); the ndmonlib ND-500 entry stops the program by name.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - {date: '2026-12-09', field: calling, old: '(none)', new: 'calling.nd100: list in A, entry 0 the five words; P+1, A 0', why: 'measured on lane 2 (MONUP, MONUQ); 28 programs of the sintranx sweep stopped for want of it'}

@@ -197,6 +197,23 @@ emulation:
       note: 'Part A - why BOUT.NRF was 0 bytes; the VDM front-end/back-end architecture.'
     - doc: 'ND-60.050.06 SINTRAN III Users Guide'
       note: 'Line 1563 - command abbreviation: "-" separates parts, each abbreviated if unambiguous.'
+calling:
+  nd100:
+    measured:
+      - what: 'D T X loaded 1 2 3, A the text: WHO-IS-ON: the user list; ZZNOSUCHX: "ZZNOSUCHX" and NO SUCH FILE NAME; TERMINAL-MODE,,N,N,,: nothing printed; CC HELLO: nothing printed; each at P+1 with A D T X as loaded (A the address of the text) - what 70B gave for the same texts (MONQJ, MONQW)'
+        evidence: 'nd-lang tools/image/nd100-probes/MONUR.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-09 (nd-lang docs/measurements/nd100-user-param-2026-12-09.md)'
+      - what: 'CREATE-FILE QQUT1:DATA,0: made, nothing printed; the same again: an empty line and FILE ALREADY EXISTS; DELETE-FILE QQUT1:DATA: nothing printed; WHO-IS-ON with T 500B (UECOM takes mode 4 for T in 422B..1022B, else mode 2): the user list as with T 2; each at P+1 with A D T X as loaded. PMONUQ: the program ran and the caller did not come back. The same answers as 70B.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONUT.MAC, lane 2, one run, 2026-12-09 (same document)'
+    available: true
+    params:
+      - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, example: mac, note: 'LDA (CMND; CMND, ''CLOSE-FILE 102'''}}
+    result: []
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'every case of MONUR and MONUT came back at P+1 with A D T X as loaded, except the program name (the caller ended)'}
+  nd500:
+    available: false
+    note: 'Not generated from this block: the ND-500 entry is the hand-written mon_317B_ExecuteCommand (a [length][address] descriptor, measured: emulation and nd-lang moncall-317b-2026-11-30.md).'
 changes:
   - date: '2026-11-30'
     field: emulation
@@ -208,3 +225,8 @@ changes:
     old: "every SINTRAN III command stops by name"
     new: "TERMINAL-MODE with empty or N answers is carried out (nothing printed, normal return), as SINTRAN III did for TERMINAL-MODE,,N,N,, (probe G31T)"
     why: "LED-FORTRAN-A01 stopped at 317B TERMINAL-MODE,,N,N,, in nd500x"
+  - date: '2026-12-09'
+    field: calling
+    old: (none)
+    new: 'calling.nd100: A the text, P+1, A D T X as loaded; the answers of 70B (MONUR, MONUT)'
+    why: '9 ND-100 programs of the sintranx sweep stopped for want of it; measured on lane 2. The L07 carve: COMSB (70B) and UECOM (317B) are one body with a mode code'

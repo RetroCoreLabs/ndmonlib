@@ -240,6 +240,9 @@ typedef struct MonSession {
     bool          input_no_wait[MAX_TERMINAL_DEVICES];
     MonTermFlags  no_terminal_flags;   /* the two words of a device with no terminal state */
     uint16_t      ue_data[MON_UE_DATA_WORDS];  /* UEDAT, 321B */
+    /* The five user parameters (USPAR in SINTRAN III; 56B sets them, 57B gets them). Zero after
+     * log-in and kept between the programs of a log-in: nd-lang probes MONUP, MONUQ on lane 2. */
+    uint16_t      user_param[5];
     MonLastError  last_error;          /* what 321B function 7 gives (mon_terminal_state.h) */
     uint16_t      terminal_no;         /* the terminal's number in SINTRAN III (1: the console) */
     uint16_t      background_no;       /* nn of its background program BAKnn (mon_session_set_terminal) */

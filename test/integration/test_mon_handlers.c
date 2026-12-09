@@ -1538,6 +1538,49 @@ static MonResult nd100_rtdsc(MonContext* ctx, MonNd100* c, uint16_t rt_address) 
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* 220B DirectOpen from an ND-100 program: the register form of 50B (X the name, A the default
+ * type, T the access code; the number in A on the skip return). SINTRAN III enters one shared
+ * OPEN body from DOPEN and from OPFIL (50B) (NDInsight L07 carve mon-analysis/220B-DirectOpen),
+ * and on lane 2 220B answered as 50B (nd-lang probe G220). For SYSTEM and RT the manual gives
+ * the owner's rights: on SYSTEM's own file those are its own; another user's file was not
+ * measured and stops by name. */
+static void test_nd100_220B(void) {
+    MonContext ctx; MonNd100 c;
+    char sysdir[600];
+    printf("== 220B DirectOpen, ND-100 form ==\n");
+    snprintf(sysdir, sizeof sysdir, "%s/SYSTEM", root);
+    mkdir(sysdir, 0700);
+    mon_config_set_current_user("SYSTEM");
+    nd100_open(&ctx, &c, "\"M220-A\"'", "DATA'", 0);
+    const uint16_t fa = c.a;
+    check(c.skip == 1 && fa >= 0100, "ND-100 50B makes M220-A:DATA for SYSTEM");
+    mon_file_close((int)fa);
+    memset(&ctx, 0, sizeof ctx);
+    nd100_open(&ctx, &c, "M220-A'", "DATA'", 1);
+    mon_file_close((int)c.a);
+    c.skip = -1; c.t = 1; c.d = 0123456; c.a = 0200; c.x = 0100;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0220;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1
+              && c.a >= 0100 && c.d == 0123456 && c.t == 1,
+          "ND-100 220B SYSTEM's own file, access 1: skip, the file number in A (as 50B)");
+    mon_file_close((int)c.a);
+    c.skip = -1; c.t = 1; c.a = 0200; c.x = 0100;
+    m50_text(0100, "M220-NONE'");
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0220;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 056,
+          "ND-100 220B a file that does not exist: P+1, 056B in A (as 50B)");
+    c.skip = -1; c.t = 1; c.a = 0200; c.x = 0100;
+    m50_text(0100, "(TESTUSER)M220-A'");
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0220;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "220B") != NULL,
+          "ND-100 220B SYSTEM on another user's file (the owner's rights): stopped by name");
+    mon_config_set_current_user("TESTUSER");
+}
+
 static void test_nd100_27B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 27B GetRTDescr, ND-100 form (probe MONRA, PLANC-100-A/B) ==\n");
@@ -2227,6 +2270,34 @@ static void test_nd100_50B(void) {
         c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
               "ND-100 70B a comma after a name that is no command: not measured, stops by name");
+        /* 317B from an ND-100 program (nd-lang probes MONUR and MONUT on lane 2, 2026-12-09): A the
+         * text, D T X loaded 1 2 3. TERMINAL-MODE,,N,N,, and CC HELLO printed nothing; a program
+         * name started the program and the caller did not come back; each other case came back at
+         * P+1 with A D T X as loaded - the answers 70B gave (MONQJ, MONQW, MONPU). With T 500B
+         * (UECOM's other mode, T in 422B..1022B) WHO-IS-ON gave the same as with T 2. */
+        {
+            static const char* const ok317[] = {"TERMINAL-MODE,,N,N,,'", "CC HELLO'"};
+            static const uint16_t t317[] = {2, 0500};
+            for (size_t k = 0; k < 2u; k++) {
+                m50_text(03200, ok317[k]);
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 03200; c.d = 1; c.t = t317[k]; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0317;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                MonResult r317 = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                check(r317 == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && c.a == 03200 &&
+                          c.d == 1 && c.t == t317[k] && c.x == 3 && out_text[0] == '\0',
+                      "ND-100 317B a command: carried out, nothing printed, P+1, A D T X as loaded (MONUR c, d)");
+            }
+            m70_answer = 0;
+            m50_text(03200, "PMONUQ'");
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 03200; c.t = 2; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0317;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && ctx.program_ended &&
+                      strcmp(m70_name, "PMONUQ") == 0,
+                  "ND-100 317B a program name: the program starts, the caller ends (MONUT e)");
+        }
         mon_set_start_program(NULL);
 
         /* 17B from an ND-100 program (nd-lang probe MONPZ on lane 2): T 1, A the type; the skip;
@@ -6634,6 +6705,7 @@ int main(void) {
     test_400B_ends_program();
     test_close_all_keeps_scratch_43B();
     test_nd100_50B();
+    test_nd100_220B();
     test_nd100_27B();
     test_nd100_323B();
     test_nd100_1B_device0();

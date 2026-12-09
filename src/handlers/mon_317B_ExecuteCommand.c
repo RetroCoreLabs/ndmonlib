@@ -27,6 +27,7 @@
 #include "ndmon/mon_command.h"
 #include "mon_file_table.h"
 #include "mon_session.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -135,4 +136,19 @@ MonResult mon_317B_ExecuteCommand(MonContext* ctx) {
     snprintf(reason, sizeof reason, "ExecuteCommand (317B): '%.60s': %.100s", command, why);
     mon_request_halt(ctx, reason);
     return MON_ERROR;
+}
+
+/* The ND-100 entry mon_nd100_317B (generated from the calling: block of 317B_ExecuteCommand.yaml):
+ * A the text ending in an apostrophe, back at P+1 with A D T X as loaded. On lane 2 (nd-lang probes
+ * MONUR and MONUT, 2026-12-09) every text gave what 70B gave for it from an ND-100 program:
+ * WHO-IS-ON, a name that is no program, TERMINAL-MODE, CC, CREATE-FILE (twice), DELETE-FILE, a
+ * program name (started, the caller did not come back), and T 500B as T 2. The L07 carve has the
+ * reason: COMSB (70B) and UECOM (317B) are one body entered with a different mode code (NDInsight
+ * mon-analysis/317B-ExecuteCommand). So the line goes to the ND-100 work part of 70B; a stop names 70B. */
+MonResult mon_work_317B_ExecuteCommand(MonContext* ctx, MonArgs_317B* a) {
+    MonArgs_70B c;
+    memset(&c, 0, sizeof c);
+    memcpy(c.Command, a->Command, sizeof c.Command);
+    c.Command_len = a->Command_len;
+    return mon_work_70B_CallCommand(ctx, &c);
 }

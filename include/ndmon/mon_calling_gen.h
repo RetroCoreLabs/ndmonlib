@@ -1667,6 +1667,87 @@ static inline MonResult mon_nd100_52B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 56B SetUserParam (metadata/calls/56B_SetUserParam.yaml) --------------------------------------------- */
+typedef struct MonArgs_56B {
+    uint32_t Params[5];
+} MonArgs_56B;
+MonResult mon_work_56B_SetUserParam(MonContext *ctx, MonArgs_56B *a);
+
+static inline int mon_fetch_nd100_56B(MonNd100 *c, MonArgs_56B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    {   /* Params: 5 words at the address in list entry 0 */
+        const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + 0u));
+        for (uint32_t k = 0; k < 5u; k++) a->Params[k] = c->read_word(c->cpu, (uint16_t)(at + k));
+    }
+    return 0;
+}
+static inline void mon_return_nd100_56B(MonContext *ctx, MonNd100 *c, const MonArgs_56B *a, MonResult r)
+{
+    (void)a;
+    c->skip = 0;                           /* P+1, success or not */
+    if (r == MON_SUCCESS) {
+        c->a = 0u;                  /* success: 0 in A */
+    } else {
+        c->a = (uint16_t)ctx->error_code;   /* the code in A */
+    }
+}
+static inline MonResult mon_nd100_56B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_56B a;
+    const int e = mon_fetch_nd100_56B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_56B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_56B_SetUserParam(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_56B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 57B GetUserParam (metadata/calls/57B_GetUserParam.yaml) --------------------------------------------- */
+typedef struct MonArgs_57B {
+    uint32_t Buff[5];
+} MonArgs_57B;
+MonResult mon_work_57B_GetUserParam(MonContext *ctx, MonArgs_57B *a);
+
+static inline int mon_fetch_nd100_57B(MonNd100 *c, MonArgs_57B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    return 0;
+}
+static inline void mon_return_nd100_57B(MonContext *ctx, MonNd100 *c, const MonArgs_57B *a, MonResult r)
+{
+    c->skip = 0;                           /* P+1, success or not */
+    if (r == MON_SUCCESS) {
+        {   /* Buff: 5 words at the address in list entry 0 */
+            const uint16_t at = c->read_word(c->cpu, (uint16_t)(c->a + 0u));
+            for (uint32_t k = 0; k < 5u; k++) c->write_word(c->cpu, (uint16_t)(at + k), (uint16_t)a->Buff[k]);
+        }
+        c->a = 0u;                  /* success: 0 in A */
+    } else {
+        c->a = (uint16_t)ctx->error_code;   /* the code in A */
+    }
+}
+static inline MonResult mon_nd100_57B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_57B a;
+    const int e = mon_fetch_nd100_57B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_57B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_57B_GetUserParam(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_57B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 62B GetBytesInFile (metadata/calls/62B_GETBYTESINFILE.yaml) ------------------------------------------- */
 typedef struct MonArgs_62B {
     uint32_t FileNumber;
@@ -3169,6 +3250,143 @@ static inline MonResult mon_nd500_214B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 220B DirectOpen (metadata/calls/220B_DirectOpen.yaml) ---------------------------------------------- */
+typedef struct MonArgs_220B {
+    uint8_t  FileName[64];
+    uint32_t FileName_len;
+    uint32_t FileName_from_terminal;
+    uint8_t  FileType[4];
+    uint32_t FileType_len;
+    uint32_t AccessCode;
+    uint32_t FileNo;
+} MonArgs_220B;
+MonResult mon_work_220B_DirectOpen(MonContext *ctx, MonArgs_220B *a);
+
+static inline int mon_fetch_nd100_220B(MonNd100 *c, MonArgs_220B *a)
+{
+    a->FileName_len = 0;
+    a->FileName_from_terminal = (c->x == 0u);   /* X = 0: the text is read from the terminal */
+    if (!a->FileName_from_terminal)
+    {   /* FileName: bytes from the word address in X, left byte first; at most 64;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->x;
+        uint32_t i = 0;
+        while (i < 64u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->FileName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->FileName_len = i;
+    }
+    {   /* FileType: bytes from the word address in A, left byte first; at most 4;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->a;
+        uint32_t i = 0;
+        while (i < 4u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->FileType[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->FileType_len = i;
+    }
+    a->AccessCode = c->t;
+    if ((int32_t)a->AccessCode < 0 || (int32_t)a->AccessCode > 9) return 0104;   /* AccessCode outside 0..9: 104B */
+    return 0;
+}
+static inline void mon_return_nd100_220B(MonContext *ctx, MonNd100 *c, const MonArgs_220B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->FileNo;  /* FileNo */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_220B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_220B a;
+    a.FileName_len = 0;
+    a.FileName_from_terminal = 0;
+    a.FileType_len = 0;
+    a.AccessCode = 0;
+    a.FileNo = 0;
+    const int e = mon_fetch_nd100_220B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_220B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_220B_DirectOpen(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_220B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_220B(MonContext *ctx, MonArgs_220B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 4u) {
+        mon_log(MON_LOG_WARN, "MON 220B: missing parameters (need 4, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->FileNo = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->AccessCode = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
+    {   /* FileName: [count:4][address:4]; min(count, 64) bytes; the copy ends after a 0 byte */
+        const uint32_t desc = ctx->arg_addresses[2];
+        const uint32_t count = ctx->read_word(ctx->cpu, desc);
+        const uint32_t at = ctx->read_word(ctx->cpu, desc + 4u);
+        const uint32_t lim = count < 64u ? count : 64u;
+        uint32_t k = 0;
+        while (k < lim) {
+            const uint8_t ch = ctx->read_byte(ctx->cpu, at + k);
+            a->FileName[k++] = ch;
+            if (ch == 0u) break;
+        }
+        a->FileName_len = k;
+    }
+    {   /* FileType: [count:4][address:4]; min(count, 4) bytes; the copy ends after a 0 byte */
+        const uint32_t desc = ctx->arg_addresses[3];
+        const uint32_t count = ctx->read_word(ctx->cpu, desc);
+        const uint32_t at = ctx->read_word(ctx->cpu, desc + 4u);
+        const uint32_t lim = count < 4u ? count : 4u;
+        uint32_t k = 0;
+        while (k < lim) {
+            const uint8_t ch = ctx->read_byte(ctx->cpu, at + k);
+            a->FileType[k++] = ch;
+            if (ch == 0u) break;
+        }
+        a->FileType_len = k;
+    }
+    return 0;
+}
+static inline void mon_return_nd500_220B(MonContext *ctx, const MonArgs_220B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 0u) ctx->write_word(ctx->cpu, ctx->arg_addresses[0], a->FileNo);
+    if (r == MON_SUCCESS && ctx->set_i1) ctx->set_i1(ctx->cpu, a->FileNo);
+}
+static inline MonResult mon_nd500_220B(MonContext *ctx)
+{
+    MonArgs_220B a;
+    a.FileName_len = 0;
+    a.FileName_from_terminal = 0;
+    a.FileType_len = 0;
+    a.AccessCode = 0;
+    a.FileNo = 0;
+    const int e = mon_fetch_nd500_220B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_220B_DirectOpen(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_220B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 221B CreateFile (metadata/calls/221B_CreateFile.yaml) ---------------------------------------------- */
 typedef struct MonArgs_221B {
     uint8_t  FileName[64];
@@ -4209,6 +4427,50 @@ static inline MonResult mon_nd100_313B(MonContext *ctx, MonNd100 *c)
     const MonResult r = mon_work_313B_InBufferState(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_313B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 317B ExecuteCommand (metadata/calls/317B_ExecuteCommand.yaml) ------------------------------------------ */
+typedef struct MonArgs_317B {
+    uint8_t  Command[80];
+    uint32_t Command_len;
+} MonArgs_317B;
+MonResult mon_work_317B_ExecuteCommand(MonContext *ctx, MonArgs_317B *a);
+
+static inline int mon_fetch_nd100_317B(MonNd100 *c, MonArgs_317B *a)
+{
+    {   /* Command: bytes from the word address in A, left byte first; at most 80;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->a;
+        uint32_t i = 0;
+        while (i < 80u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->Command[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->Command_len = i;
+    }
+    return 0;
+}
+static inline void mon_return_nd100_317B(MonContext *ctx, MonNd100 *c, const MonArgs_317B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_317B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_317B a;
+    a.Command_len = 0;
+    const int e = mon_fetch_nd100_317B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_317B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_317B_ExecuteCommand(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_317B(ctx, c, &a, r);
     return r;
 }
 

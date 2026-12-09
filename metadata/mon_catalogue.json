@@ -7,17 +7,17 @@
   "not_started": 26,
   "state": {
    "validated": 24,
-   "in progress": 84,
-   "stub": 134,
+   "in progress": 86,
+   "stub": 132,
    "not started": 26
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 40,
+  "open_bugs": 43,
   "cpu": {
    "nd100": {
-    "calls_with_form": 84,
-    "calls_running": 83,
+    "calls_with_form": 88,
+    "calls_running": 87,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 242,
-    "calls_running": 108,
+    "calls_running": 110,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 242,
-    "calls_running": 108,
+    "calls_running": 110,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -4734,28 +4734,33 @@
    "yaml": "metadata/calls/56B_SetUserParam.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_56B_SetUserParam"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_56B_SetUserParam.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "A = address of a list whose entry 0 is the address of five words 1 2 3 4 5: back at P+1 with A 0; 57B then gave 1 2 3 4 5, also in the next program of the same log-in.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONUP.MAC and MONUQ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-09 (nd-lang docs/measurements/nd100-user-param-2026-12-09.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not measured from an ND-500 program; the ndmonlib ND-500 entry stops the program by name."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -4772,13 +4777,27 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
-   "tests": [],
+   "bugs": [
+    {
+     "id": "M95",
+     "title": "ND-100 forms of 56B, 57B and 220B: built; the cases below are open (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
+   "tests": [
+    "test_56B_57B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 4
   },
   {
    "octal": "57B",
@@ -4799,28 +4818,33 @@
    "yaml": "metadata/calls/57B_GetUserParam.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_57B_GetUserParam"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_57B_GetUserParam.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "A = address of a list whose entry 0 is the address of five words. After log-in as SYSTEM (and MAC and BRF-LINKER run before the probe): five zeros. After 56B with 1 2 3 4 5: 1 2 3 4 5, also in the next program of the same log-in. Every call back at P+1 with A 0.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONUP.MAC and MONUQ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-09 (nd-lang docs/measurements/nd100-user-param-2026-12-09.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not measured from an ND-500 program (the manual has H BLOCK 5, the description 32-bit words); the ndmonlib ND-500 entry stops the program by name."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": false,
@@ -4837,13 +4861,27 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
-   "tests": [],
+   "bugs": [
+    {
+     "id": "M95",
+     "title": "ND-100 forms of 56B, 57B and 220B: built; the cases below are open (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
+   "tests": [
+    "test_56B_57B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 4
   },
   {
    "octal": "60B",
@@ -12922,20 +12960,30 @@
    "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "Not measured from an ND-100 program. The form is the one of 50B: the manual example (X the name, A the default type, T the access code, JMP ERROR then STA FILNO), and SINTRAN III enters one shared OPEN body from DOPEN (220B) and OPFIL (50B), which differ only in two flag bits.",
+       "evidence": "manual ND-860228.2 EN 220B MAC example; NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/220B-DirectOpen (DOPEN 103026B BSET ONE SSM, BSET ONE SSK, JMP into the OPEN body 103041B that OPFIL enters too)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "For a public user (LANE2) from a PLANC-500 program 220B answered exactly as 50B (see emulation)",
+       "evidence": "nd-lang probes G220 and G327 on lane 2, 2026-12-01"
+      }
+     ],
      "note": null
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -12952,19 +13000,32 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
-   "tests": [],
+   "bugs": [
+    {
+     "id": "M95",
+     "title": "ND-100 forms of 56B, 57B and 220B: built; the cases below are open (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
+   "tests": [
+    "test_nd100_220B"
+   ],
    "variants": null,
    "changes": [
     {
      "date": "2026-12-01",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 9
   },
   {
    "octal": "221B",
@@ -17728,20 +17789,29 @@
    "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "D T X loaded 1 2 3, A the text: WHO-IS-ON: the user list; ZZNOSUCHX: \"ZZNOSUCHX\" and NO SUCH FILE NAME; TERMINAL-MODE,,N,N,,: nothing printed; CC HELLO: nothing printed; each at P+1 with A D T X as loaded (A the address of the text) - what 70B gave for the same texts (MONQJ, MONQW)",
+       "evidence": "nd-lang tools/image/nd100-probes/MONUR.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-09 (nd-lang docs/measurements/nd100-user-param-2026-12-09.md)"
+      },
+      {
+       "what": "CREATE-FILE QQUT1:DATA,0: made, nothing printed; the same again: an empty line and FILE ALREADY EXISTS; DELETE-FILE QQUT1:DATA: nothing printed; WHO-IS-ON with T 500B (UECOM takes mode 4 for T in 422B..1022B, else mode 2): the user list as with T 2; each at P+1 with A D T X as loaded. PMONUQ: the program ran and the caller did not come back. The same answers as 70B.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONUT.MAC, lane 2, one run, 2026-12-09 (same document)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: the ND-500 entry is the hand-written mon_317B_ExecuteCommand (a [length][address] descriptor, measured: emulation and nd-lang moncall-317b-2026-11-30.md)."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -17779,11 +17849,16 @@
      "date": "2026-12-01",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 6
   },
   {
    "octal": "320B",

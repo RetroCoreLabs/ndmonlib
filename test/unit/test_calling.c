@@ -3246,6 +3246,39 @@ static void test_32B(void)
     }
 }
 
+/* 56B SetUserParam and 57B GetUserParam on the ND-100: A the parameter list, its entry 0 the
+ * address of five words. Measured on SINTRAN III VSX/500 L on nd100x (lane 2), nd-lang probes
+ * MONUP and MONUQ (docs/measurements/nd100-user-param-2026-12-09.md): after log-in 57B gave five
+ * zeros; 56B with 1 2 3 4 5; 57B then gave 1 2 3 4 5, and so did 57B in the next program of the
+ * same log-in. Each call came back at P+1 with A = 0. */
+static void test_56B_57B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 56B SetUserParam, 57B GetUserParam ==\n");
+    mon_terminal_state_init();
+    for (int k = 0; k < 5; k++) nd100_mem[02000 + k] = 0177777;
+    nd100_mem[01770] = 02000;
+    nd100_init(&c); c.a = 01770; c.d = 4; c.t = 5; c.x = 6;
+    run_nd100(&ctx, &c, 057);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0 && c.d == 4 && c.t == 5 && c.x == 6,
+          "ND-100 57B: P+1, A 0, D T X as loaded (MONUP row a)");
+    check(nd100_mem[02000] == 0 && nd100_mem[02001] == 0 && nd100_mem[02002] == 0
+              && nd100_mem[02003] == 0 && nd100_mem[02004] == 0,
+          "ND-100 57B after log-in: five zeros (MONUP row a)");
+    for (int k = 0; k < 5; k++) nd100_mem[02100 + k] = (uint16_t)(k + 1);
+    nd100_mem[01771] = 02100;
+    nd100_init(&c); c.a = 01771;
+    run_nd100(&ctx, &c, 056);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0, "ND-100 56B: P+1, A 0 (MONUP row b)");
+    nd100_init(&c); c.a = 01770;
+    run_nd100(&ctx, &c, 057);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0 && nd100_mem[02000] == 1
+              && nd100_mem[02001] == 2 && nd100_mem[02002] == 3 && nd100_mem[02003] == 4
+              && nd100_mem[02004] == 5,
+          "ND-100 57B after 56B: the five words set (MONUP row c, MONUQ row a)");
+    mon_terminal_state_init();
+}
+
 int main(void)
 {
     mon_init();
@@ -3283,6 +3316,7 @@ int main(void)
     test_rt_run_end_xmsg();
     test_105B_124B();
     test_513B();
+    test_56B_57B();
     test_no_form();
     test_host_call();
     return test_finish("calling");
