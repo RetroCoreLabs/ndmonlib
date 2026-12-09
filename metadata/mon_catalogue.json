@@ -16,7 +16,7 @@
   "open_bugs": 60,
   "cpu": {
    "nd100": {
-    "calls_with_form": 101,
+    "calls_with_form": 103,
     "calls_running": 100,
     "variant_rows": 47,
     "built": 38,
@@ -12584,23 +12584,28 @@
    },
    "state": "stub",
    "handler_file": "src/handlers/mon_213B_GetDirUserIndexes.c",
-   "stop_sites": 0,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "X the name, A 11B D 22B T 33B loaded. SYSTEM: skip, T 0; RONNY, PACK-ONE:RONNY and RON (the start of RONNY only): T 000007B; UTIL: T 000002B (UTILITY); A D X as loaded. NOUSER 047B; an empty text 045B; R (RONNY and RT) 045B; NODIR:RONNY 026B; (RONNY) 021B; at P+1, D T X as loaded.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONFH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), as SYSTEM (tools/image/lane2-nd100.sh); nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md section 5"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: no ND-500 form was measured; the ND-500 entry stops by name."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -12618,12 +12623,20 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_243B_213B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 9
   },
   {
    "octal": "214B",
@@ -14406,23 +14419,28 @@
    },
    "state": "stub",
    "handler_file": "src/handlers/mon_243B_GetDirNameIndex.c",
-   "stop_sites": 0,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "X the name, A 11B D 22B T 33B loaded. PACK-ONE, PACK, pack-one and an empty text (an apostrophe alone): skip, A 0 (name index), T 0 (directory index), D X as loaded. NODIR and PACK-ONE: (with a colon): 026B at P+1, D T X as loaded. P-O, PACK- and P-ONE: skip, A 0, T 0; PACK-ONE-X and ND-10624A (INSTALL-GAMES-NO's call): 026B. All eleven as the carved comparator COMPS matches the name against PACK-ONE.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONFH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), and MONFI.MAC, as SYSTEM (tools/image/lane2-nd100.sh); nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md section 5"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: no ND-500 form was measured; the ND-500 entry stops by name."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -14440,12 +14458,20 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_243B_213B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 6
   },
   {
    "octal": "244B",

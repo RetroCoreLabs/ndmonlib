@@ -235,6 +235,12 @@ struct MonSession* mon_device_holder(uint32_t device_no, uint8_t io_flag);
  * resolved[] on a unique hit, -46 (no such file), or -47 (ambiguous). */
 int mon_resolve_abbrev(const char* host_path, char* resolved, size_t resolved_size);
 
+/* The carved name comparator COMPS (006-S3FS @041552) on two names in capitals with no
+ * apostrophe: 2 the same name, 1 given is an abbreviation of stored (a start, or part by part
+ * at each '-': P-O of PACK-ONE; an empty name too), 0 no match. 243B GetDirNameIndex matches the
+ * directory name with it (nd-lang probes MONFH and MONFI on lane 2). */
+int mon_sintran_comps(const char* given, const char* stored);
+
 /* Delete a SINTRAN file: the one routine of 54B DeleteFile and of DELETE-FILE through 70B.
  * The name is checked with mon_check_sintran_name (mon_path.h), the user with the root's
  * user list (mon_config_get_user_index), the file found with the name code of 50B (the

@@ -3361,6 +3361,57 @@ static inline MonResult mon_nd100_200B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 213B GetDirUserIndexes (metadata/calls/213B_GetDirUserIndexes.yaml) --------------------------------------- */
+typedef struct MonArgs_213B {
+    uint8_t  UserName[34];
+    uint32_t UserName_len;
+    uint32_t DirUserIndexes;
+} MonArgs_213B;
+MonResult mon_work_213B_GetDirUserIndexes(MonContext *ctx, MonArgs_213B *a);
+
+static inline int mon_fetch_nd100_213B(MonNd100 *c, MonArgs_213B *a)
+{
+    {   /* UserName: bytes from the word address in X, left byte first; at most 34;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->x;
+        uint32_t i = 0;
+        while (i < 34u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->UserName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->UserName_len = i;
+    }
+    return 0;
+}
+static inline void mon_return_nd100_213B(MonContext *ctx, MonNd100 *c, const MonArgs_213B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->t = (uint16_t)a->DirUserIndexes;  /* DirUserIndexes */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_213B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_213B a;
+    a.UserName_len = 0;
+    a.DirUserIndexes = 0;
+    const int e = mon_fetch_nd100_213B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_213B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_213B_GetDirUserIndexes(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_213B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 214B GetUserName (metadata/calls/214B_GetUserName.yaml) --------------------------------------------- */
 typedef struct MonArgs_214B {
     uint8_t  UserName[16];
@@ -3958,6 +4009,60 @@ static inline MonResult mon_nd100_242B(MonContext *ctx, MonNd100 *c)
     const MonResult r = mon_work_242B_OldUser(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_242B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 243B GetDirNameIndex (metadata/calls/243B_GetDirNameIndex.yaml) ----------------------------------------- */
+typedef struct MonArgs_243B {
+    uint8_t  DirName[16];
+    uint32_t DirName_len;
+    uint32_t NameIndex;
+    uint32_t DirIndex;
+} MonArgs_243B;
+MonResult mon_work_243B_GetDirNameIndex(MonContext *ctx, MonArgs_243B *a);
+
+static inline int mon_fetch_nd100_243B(MonNd100 *c, MonArgs_243B *a)
+{
+    {   /* DirName: bytes from the word address in X, left byte first; at most 16;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->x;
+        uint32_t i = 0;
+        while (i < 16u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->DirName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->DirName_len = i;
+    }
+    return 0;
+}
+static inline void mon_return_nd100_243B(MonContext *ctx, MonNd100 *c, const MonArgs_243B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->NameIndex;  /* NameIndex */
+        c->t = (uint16_t)a->DirIndex;  /* DirIndex */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_243B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_243B a;
+    a.DirName_len = 0;
+    a.NameIndex = 0;
+    a.DirIndex = 0;
+    const int e = mon_fetch_nd100_243B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_243B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_243B_GetDirNameIndex(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_243B(ctx, c, &a, r);
     return r;
 }
 

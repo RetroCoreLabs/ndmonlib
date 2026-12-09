@@ -305,6 +305,12 @@ int mon_config_get_user_at(size_t index, char* name, size_t size);
  */
 int mon_user_match(const char* text, size_t len, char* name, size_t size, char* why, size_t why_max);
 
+/** As mon_user_match, and a name that is the start of one user only is that user, as SINTRAN III
+ * answered 213B GetDirUserIndexes on lane 2 (nd-lang probe MONFH: RON gave RONNY, UTIL gave UTILITY;
+ * docs/measurements/moncall-256b-nd100-2026-12-09.md section 5). */
+int mon_user_match_shortened(const char* text, size_t len, char* name, size_t size, char* why,
+                             size_t why_max);
+
 /**
  * A number that goes up by one each time the front end sets a running domain
  * (mon_config_set_domain with a known domain). A handler that must tell the first call

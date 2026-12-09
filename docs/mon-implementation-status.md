@@ -33,6 +33,15 @@ Table columns:
 - **Handler** - the C function; its source is `src/handlers/<Handler>.c`.
 - **Notes** - problems the generator found by comparing the registered status with the handler source.
 
+## Mismatches (need attention)
+
+Handlers whose registered status disagrees with their source (e.g. real code still registered as a stub, so the dispatcher never runs it):
+
+| MON | Name | Status | Code lines | Handler | Notes |
+|-----|------|--------|------------|---------|-------|
+| `213B` | GetDirUserIndexes (MUIDI) | Stub | 66 | `mon_213B_GetDirUserIndexes` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (66 code lines) - dispatcher skips it, so the code never runs |
+| `243B` | GetDirNameIndex (FDINA) | Stub | 35 | `mon_243B_GetDirNameIndex` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (35 code lines) - dispatcher skips it, so the code never runs |
+
 ## Validated - 22
 
 | MON | Name | Status | Code lines | Handler | Notes |
@@ -226,7 +235,7 @@ Table columns:
 | `206B` | TerminationHandling (EDTRM) | Stub | 7 | `mon_206B_TerminationHandling` |  |
 | `207B` | GetErrorInfo (RERRP) | Stub | 5 | `mon_207B_GetErrorInfo` |  |
 | `212B` | ReentrantSegment (SREEN) | Stub | 6 | `mon_212B_ReentrantSegment` |  |
-| `213B` | GetDirUserIndexes (MUIDI) | Stub | 6 | `mon_213B_GetDirUserIndexes` |  |
+| `213B` | GetDirUserIndexes (MUIDI) | Stub | 66 | `mon_213B_GetDirUserIndexes` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (66 code lines) - dispatcher skips it, so the code never runs |
 | `216B` | SetObjectEntry (DWOBJ) | Stub | 10 | `mon_216B_SetObjectEntry` |  |
 | `222B` | GetAddressArea (GBSIZ) | Stub | 5 | `mon_222B_GetAddressArea` |  |
 | `231B` | ExpandFile (EXPFI) | Stub | 7 | `mon_231B_ExpandFile` |  |
@@ -236,7 +245,7 @@ Table columns:
 | `235B` | ScratchOpen (SCROP) | Stub | 8 | `mon_235B_ScratchOpen` |  |
 | `236B` | SetPermanentOpen (SPERD) | Stub | 6 | `mon_236B_SetPermanentOpen` |  |
 | `240B` | AppendSpooling (APSPE) | Stub | 9 | `mon_240B_AppendSpooling` |  |
-| `243B` | GetDirNameIndex (FDINA) | Stub | 6 | `mon_243B_GetDirNameIndex` |  |
+| `243B` | GetDirNameIndex (FDINA) | Stub | 35 | `mon_243B_GetDirNameIndex` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (35 code lines) - dispatcher skips it, so the code never runs |
 | `245B` | GetNameEntry (GNAEN) | Stub | 6 | `mon_245B_GetNameEntry` |  |
 | `246B` | ReserveDir (REDIR) | Stub | 6 | `mon_246B_ReserveDir` |  |
 | `247B` | ReleaseDir (RLDIR) | Stub | 6 | `mon_247B_ReleaseDir` |  |

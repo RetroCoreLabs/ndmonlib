@@ -6113,6 +6113,87 @@ static void test_nd100_256B(void) {
     unlink(hp);
 }
 
+/* 243B GetDirNameIndex and 213B GetDirUserIndexes from an ND-100 program: X the name; the skip
+ * return with the results in A and T (243B) or T (213B), or P+1 with the error in A and D T X as
+ * loaded (nd-lang probe MONFH on lane 2, as SYSTEM;
+ * docs/measurements/moncall-256b-nd100-2026-12-09.md section 5). */
+static MonResult nd100_x(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_t x) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = 011; c->d = 022; c->t = 033; c->x = x;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = mon;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_243B_213B(void) {
+    MonContext ctx; MonNd100 c;
+    char hp[1024];
+    printf("== 243B GetDirNameIndex, 213B GetDirUserIndexes, ND-100 forms (nd-lang MONFH) ==\n");
+    MonSession* console = mon_session();
+    const bool console_in = console->logged_in;
+    console->logged_in = true;
+    write_user_list("{ \"users\": ["
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },"
+                    "  { \"name\": \"UTILITY\", \"directory_index\": 0, \"user_index\": 2 },"
+                    "  { \"name\": \"RT\", \"directory_index\": 0, \"user_index\": 5 },"
+                    "  { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 }"
+                    "] }");
+    mon_config_set_current_user("SYSTEM");
+    memset(m50_mem, 0, sizeof m50_mem);
+    static const char* const dirs_ok[] = { "PACK-ONE'", "PACK'", "'", "pack-one'" };
+    for (unsigned i = 0; i < 4u; i++) {
+        m50_text(0100, dirs_ok[i]);
+        check(nd100_x(&ctx, &c, 0243, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0 &&
+                  c.t == 0 && c.d == 022 && c.x == 0100, "ND-100 243B PACK-ONE, PACK, empty, pack-one: skip, A 0, T 0 (MONFH a b c e)");
+    }
+    m50_text(0100, "NODIR'");
+    check(nd100_x(&ctx, &c, 0243, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 026 &&
+              c.d == 022 && c.t == 033 && c.x == 0100, "ND-100 243B NODIR: 026B, D T X as loaded (MONFH d)");
+    m50_text(0100, "PACK-ONE:'");
+    check(nd100_x(&ctx, &c, 0243, 0100) == MON_ERROR && c.skip == 0 && c.a == 026, "ND-100 243B PACK-ONE: 026B (MONFH f)");
+
+    static const char* const dirs_abbrev[] = { "P-O'", "PACK-'", "P-ONE'" };
+    for (unsigned i = 0; i < 3u; i++) {
+        m50_text(0100, dirs_abbrev[i]);
+        check(nd100_x(&ctx, &c, 0243, 0100) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.t == 0,
+              "ND-100 243B P-O, PACK-, P-ONE: skip, A 0, T 0 (MONFI b c e)");
+    }
+    static const char* const dirs_no[] = { "PACK-ONE-X'", "ND-10624A'" };
+    for (unsigned i = 0; i < 2u; i++) {
+        m50_text(0100, dirs_no[i]);
+        check(nd100_x(&ctx, &c, 0243, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 026,
+              "ND-100 243B PACK-ONE-X, ND-10624A: 026B (MONFI d a)");
+    }
+
+    m50_text(0100, "SYSTEM'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.t == 0 &&
+              c.a == 011 && c.d == 022 && c.x == 0100, "ND-100 213B SYSTEM: skip, T 0, A D X as loaded (MONFH g)");
+    static const char* const ronny[] = { "RONNY'", "PACK-ONE:RONNY'", "RON'" };
+    for (unsigned i = 0; i < 3u; i++) {
+        m50_text(0100, ronny[i]);
+        check(nd100_x(&ctx, &c, 0213, 0100) == MON_SUCCESS && c.skip == 1 && c.t == 07 && c.a == 011,
+              "ND-100 213B RONNY, PACK-ONE:RONNY, RON: T 000007B (MONFH h i l)");
+    }
+    m50_text(0100, "UTIL'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_SUCCESS && c.skip == 1 && c.t == 02, "ND-100 213B UTIL: T 000002B (MONFH n)");
+    m50_text(0100, "NOUSER'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && c.skip == 0 && c.a == 047 && c.t == 033, "ND-100 213B NOUSER: 047B (MONFH j)");
+    m50_text(0100, "'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && c.skip == 0 && c.a == 045, "ND-100 213B empty: 045B (MONFH k)");
+    m50_text(0100, "R'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && c.skip == 0 && c.a == 045, "ND-100 213B R (RONNY, RT): 045B (MONFH o)");
+    m50_text(0100, "NODIR:RONNY'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && c.skip == 0 && c.a == 026, "ND-100 213B NODIR:RONNY: 026B (MONFH m)");
+    m50_text(0100, "(RONNY)'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 021,
+          "ND-100 213B (RONNY): 021B (MONFH p)");
+
+    console->logged_in = console_in;
+    snprintf(hp, sizeof hp, "%s/%s", root, MON_CONFIG_USER_FILE);
+    unlink(hp);
+}
+
 /* 221B CreateFile with a page count, as SINTRAN III VSX/500 L gave it on lane 2 (nd-lang probes
  * ALC1 and ALC2, docs/measurements/moncall-221b-pages-2026-12-02.md; tests/moncall M221 cases
  * 05 and 06) and as the carved MCRFI and CUSED code orders it: 021B and 076B before the count,
@@ -7505,6 +7586,7 @@ int main(void) {
     test_delete_file_70B_54B_as_sintran();
     test_nd100_54B();
     test_nd100_256B();
+    test_nd100_243B_213B();
     test_221B_pages_as_sintran();
     test_executecommand_317B();
     test_m15_43B_16B_71B_72B_as_sintran();

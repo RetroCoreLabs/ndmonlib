@@ -8,7 +8,7 @@
     "IN_PROGRESS": 97,
     "NOT_IMPLEMENTED": 123
   },
-  "mismatch_count": 0,
+  "mismatch_count": 2,
   "handlers": [
     {
       "octal": "0B",
@@ -2149,11 +2149,13 @@
       "param_count": null,
       "handler": "mon_213B_GetDirUserIndexes",
       "source_file": "src/handlers/mon_213B_GetDirUserIndexes.c",
-      "loc": 6,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 66,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
-      "notes": [],
+      "notes": [
+        "MISMATCH: registered NOT_IMPLEMENTED but handler has real code (66 code lines) - dispatcher skips it, so the code never runs"
+      ],
       "description": "Gets a directory index and a user index. You have to specify a directory name and a user name.  - Us"
     },
     {
@@ -2489,11 +2491,13 @@
       "param_count": null,
       "handler": "mon_243B_GetDirNameIndex",
       "source_file": "src/handlers/mon_243B_GetDirNameIndex.c",
-      "loc": 6,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 35,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
-      "notes": [],
+      "notes": [
+        "MISMATCH: registered NOT_IMPLEMENTED but handler has real code (35 code lines) - dispatcher skips it, so the code never runs"
+      ],
       "description": "Gets directory index and name index. The name index identifies the device description of the disk. Y"
     },
     {

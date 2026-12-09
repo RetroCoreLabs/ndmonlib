@@ -148,3 +148,26 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: UserName, loc: reg_addr, regs: [X], kind: text, bytes: 34, source: {doc: manual, example: mac, note: 'LDX (USER: [directory:]user, ending with an apostrophe'}}
+    result:
+      - {name: DirUserIndexes, reg: T, source: {doc: manual, example: mac, note: 'STT INDEX: left byte the directory index, right byte the user index; MONFH: RONNY 000007B'}}
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 213; the error number in A'}
+    measured:
+      - what: "X the name, A 11B D 22B T 33B loaded. SYSTEM: skip, T 0; RONNY, PACK-ONE:RONNY and RON (the start of RONNY only): T 000007B; UTIL: T 000002B (UTILITY); A D X as loaded. NOUSER 047B; an empty text 045B; R (RONNY and RT) 045B; NODIR:RONNY 026B; (RONNY) 021B; at P+1, D T X as loaded."
+        evidence: "nd-lang tools/image/nd100-probes/MONFH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), as SYSTEM (tools/image/lane2-nd100.sh); nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md section 5"
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured; the ND-500 entry stops by name.'
+changes:
+  - date: '2026-12-09'
+    field: calling
+    old: "no calling block"
+    new: "calling.nd100: X [directory:]user; skip with the directory index in the left byte of T and the user index in the right, the error in A at P+1"
+    why: "DOC-IN-S5-C05 and UE-INSTALL-C stopped at 213B from an ND-100 program (nd-lang docs/not-implemented-stops.md row 3); measured on lane 2 with probe MONFH"

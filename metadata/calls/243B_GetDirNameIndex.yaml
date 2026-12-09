@@ -110,3 +110,27 @@ extraction:
   version: '1.0'
   validated: true
   ocr_corrected: false
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: DirName, loc: reg_addr, regs: [X], kind: text, bytes: 16, source: {doc: manual, example: mac, note: 'LDX (DIRNAM: the directory name, ending with an apostrophe'}}
+    result:
+      - {name: NameIndex, reg: A, source: {doc: manual, example: mac, note: 'STA NAMIX; MONFH: 0 for PACK-ONE'}}
+      - {name: DirIndex, reg: T, source: {doc: manual, example: mac, note: 'STT DIRIX; MONFH: 0 for PACK-ONE'}}
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 243; the error number in A'}
+    measured:
+      - what: "X the name, A 11B D 22B T 33B loaded. PACK-ONE, PACK, pack-one and an empty text (an apostrophe alone): skip, A 0 (name index), T 0 (directory index), D X as loaded. NODIR and PACK-ONE: (with a colon): 026B at P+1, D T X as loaded. P-O, PACK- and P-ONE: skip, A 0, T 0; PACK-ONE-X and ND-10624A (INSTALL-GAMES-NO's call): 026B. All eleven as the carved comparator COMPS matches the name against PACK-ONE."
+        evidence: "nd-lang tools/image/nd100-probes/MONFH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), and MONFI.MAC, as SYSTEM (tools/image/lane2-nd100.sh); nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md section 5"
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured; the ND-500 entry stops by name.'
+changes:
+  - date: '2026-12-09'
+    field: calling
+    old: "no calling block"
+    new: "calling.nd100: X the directory name; skip with the name index in A and the directory index in T, the error in A at P+1"
+    why: "WP-INST-100-N08 and INSTALL-GAMES-NO stopped at 243B from an ND-100 program (nd-lang docs/not-implemented-stops.md row 20); measured on lane 2 with probes MONFH and MONFI"

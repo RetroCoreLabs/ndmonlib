@@ -651,6 +651,10 @@ static int sintran_comps(const char* a, const char* b) {
     }
 }
 
+int mon_sintran_comps(const char* given, const char* stored) {
+    return sintran_comps(given, stored);
+}
+
 /* Scanner decision (GOBJI @056326): exact wins outright; otherwise count
  * prefix matches - 0 -> 056 no-such, >1 -> 057 ambiguous, 1 -> unique.
  * Returns 0 and fills resolved[] on a unique/exact hit; else -46 (no such

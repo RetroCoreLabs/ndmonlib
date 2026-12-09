@@ -975,7 +975,10 @@ done:
     return result;
 }
 
-int mon_user_match(const char* text, size_t len, char* name, size_t size, char* why, size_t why_max) {
+/* shortened: a name that is the start of one user only is that user (213B, nd-lang probe MONFH:
+ * RON gave RONNY, UTIL gave UTILITY); without it that case is -1 (not measured for 44B). */
+static int user_match(const char* text, size_t len, char* name, size_t size, char* why, size_t why_max,
+                      int shortened) {
     static const char dir[] = "PACK-ONE:";
     char at[128];
     char fit[128] = "";
@@ -1005,15 +1008,26 @@ int mon_user_match(const char* text, size_t len, char* name, size_t size, char* 
     }
     if (len == 0 || fits > 1) return 045;
     if (fits == 0) return 047;
-    if (strlen(fit) != len) {
+    if (strlen(fit) != len && !shortened) {
         snprintf(why, why_max, "a shortened user name that fits one user");
         return -1;
     }
-    if (len >= size) {
+    /* the whole name of the user found: longer than the text when it was shortened */
+    const size_t flen = strlen(fit);
+    if (flen >= size) {
         snprintf(why, why_max, "a user name this long");
         return -1;
     }
-    for (i = 0; i <= len; i++)
+    for (i = 0; i <= flen; i++)
         name[i] = (fit[i] >= 'a' && fit[i] <= 'z') ? (char)(fit[i] - 'a' + 'A') : fit[i];
     return 0;
+}
+
+int mon_user_match(const char* text, size_t len, char* name, size_t size, char* why, size_t why_max) {
+    return user_match(text, len, name, size, why, why_max, 0);
+}
+
+int mon_user_match_shortened(const char* text, size_t len, char* name, size_t size, char* why,
+                             size_t why_max) {
+    return user_match(text, len, name, size, why, why_max, 1);
 }
