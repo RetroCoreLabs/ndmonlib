@@ -188,6 +188,8 @@ int mon_command_delete_file(const char* params, char* why, size_t why_max) {
         case MON_ERR_NO_SUCH_FILE_NAME:      /* 15, 20 */
         case MON_ERR_AMBIGUOUS_FILE_NAME:    /* 18 */
         case MON_ERR_NO_SUCH_FILE_VERSION:   /* 25 */
+        case MON_ERR_FILE_ALREADY_OPEN:      /* FILE ALREADY OPEN, lane 2 at the @ prompt (nd-lang
+                                              * docs/measurements/moncall-54b-nd100-2026-12-09.md) */
             mon_print_error_text((uint32_t)r);
             return MON_COMMAND_DONE;
         default:

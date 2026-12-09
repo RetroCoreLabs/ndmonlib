@@ -5757,10 +5757,12 @@ static void test_delete_file_70B_54B_as_sintran(void) {
     expect_70B_stopped("DELETE-FILE'", "70B DELETE-FILE without a name: stopped");
     expect_70B_stopped("DELETE-FILE M70-K:DATA,X'", "70B DELETE-FILE with a second parameter: stopped");
     check(file_there("M70-K.DATA"), "after the stops M70-K:DATA is still there");
-    /* an open file: not measured, stopped, the file stays */
+    /* an open file: FILE ALREADY OPEN, the file stays (lane 2: DELETE-FILE of a file connected
+     * as 102; nd-lang docs/measurements/moncall-54b-nd100-2026-12-09.md) */
     if (call_open(&ctx, 0, ACCESS_SEQ_READ, "M70-K", "DATA") == MON_SUCCESS) {
         int fno = (int)mock_read_word(NULL, 0x100);
-        expect_70B_stopped("DELETE-FILE M70-K:DATA'", "70B DELETE-FILE of an open file: stopped");
+        expect_70B_delete("DELETE-FILE M70-K:DATA'", "\r\nFILE ALREADY OPEN\r\n",
+                          "70B DELETE-FILE of an open file: FILE ALREADY OPEN");
         check(file_there("M70-K.DATA"), "the open file stays");
         mon_file_close(fno);
     } else {
@@ -5788,6 +5790,89 @@ static void test_delete_file_70B_54B_as_sintran(void) {
     mon_set_call_command(NULL);
     snprintf(outside, sizeof outside, "%s/%s", root, MON_CONFIG_USER_FILE);
     unlink(outside);
+}
+
+/* 54B DeleteFile from an ND-100 program: X the name; the skip return with A D T X as loaded, or
+ * P+1 with the error in A and D T X as loaded (nd-lang probe MOND5 on lane 2, as SYSTEM and as
+ * LANE2; docs/measurements/moncall-54b-nd100-2026-12-09.md). Also DELETE-FILE of an own file
+ * without D access (lane 2 commands D54C). */
+static void test_nd100_54B(void) {
+    MonContext ctx; MonNd100 c;
+    char why[300], hp[1024];
+    printf("== 54B DeleteFile, ND-100 form (nd-lang MOND5) ==\n");
+    MonSession* console = mon_session();
+    const bool console_in = console->logged_in;
+    console->logged_in = true;
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11 },\n"
+                    "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 7 }\n"
+                    "] }\n");
+    mon_config_set_current_user("TESTUSER");
+    mon_set_call_command(run_cmd);
+    memset(m50_mem, 0, sizeof m50_mem);
+
+    make_file("D54A.DATA", 0);
+    m50_text(0100, "D54A:DATA'");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+              c.a == 011 && c.d == 022 && c.t == 033 && c.x == 0100 && !file_there("D54A.DATA"),
+          "ND-100 54B D54A:DATA: deleted, skip, A D T X as loaded (MOND5 c)");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 056 && c.d == 022 &&
+              c.t == 033 && c.x == 0100, "ND-100 54B D54A:DATA again: 056B at P+1, D T X as loaded (MOND5 d)");
+
+    make_file("D54B.DATA", 0);
+    if (call_open(&ctx, 0, ACCESS_SEQ_READ, "D54B", "DATA") == MON_SUCCESS) {
+        int fno = (int)mock_read_word(NULL, 0x100);
+        m50_text(0100, "D54B:DATA'");
+        check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+                  c.a == 0105 && file_there("D54B.DATA"), "ND-100 54B an open file: 105B, the file stays (MOND5 f)");
+        mon_file_close(fno);
+    } else {
+        check(0, "50B opens D54B:DATA for the open-file case");
+    }
+    m50_text(0100, "D54B'");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 056 && file_there("D54B.DATA"),
+          "ND-100 54B D54B (no type): 056B (MOND5 h)");
+    m50_text(0100, "D5#4:DATA'");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 021,
+          "ND-100 54B D5#4:DATA: 021B (MOND5 j)");
+    make_user_file("OTHER", "TEST.SYMB");
+    m50_text(0100, "(OTHER)TEST:SYMB'");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 070 &&
+              user_file_there("OTHER", "TEST.SYMB"), "ND-100 54B another user's file: 070B, it stays (MOND5 k)");
+    m50_text(0100, "(NOUSR)X:DATA'");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 047,
+          "ND-100 54B (NOUSR)X:DATA: 047B (MOND5 l)");
+    make_file("D54C.DATA", 0);
+    make_file("D54D.DATA", 0);
+    m50_text(0100, "D54'");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 056 &&
+              file_there("D54C.DATA") && file_there("D54D.DATA"), "ND-100 54B D54 (no type): 056B (MOND5 q)");
+    m50_text(0100, "D54C:DATA;1'");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_SUCCESS && c.skip == 1 && !file_there("D54C.DATA"),
+          "ND-100 54B D54C:DATA;1: deleted, skip (MOND5 s)");
+
+    /* an own file without D access: 070B, the file stays (MOND5 c as LANE2; DELETE-FILE the same) */
+    make_file("D54E.DATA", 0);
+    host_path_of(hp, sizeof hp, "D54E.DATA");
+    check(mon_rights_set(hp, MON_RIGHTS_WORD(MON_RIGHT_R, MON_RIGHT_R, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A),
+                         why, sizeof why) == 0, "D54E:DATA own access RWA");
+    m50_text(0100, "D54E:DATA'");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 070 && file_there("D54E.DATA"), "ND-100 54B an own file without D: 070B, it stays (MOND5 c, LANE2)");
+    expect_70B_delete("DELETE-FILE D54E:DATA'", "\r\nNOT DIRECTORY ACCESS\r\n",
+                      "70B DELETE-FILE of an own file without D: NOT DIRECTORY ACCESS (D54C)");
+    check(file_there("D54E.DATA"), "D54E:DATA stays");
+
+    /* an empty name: 057B as SYSTEM, 056B as LANE2 on lane 2; the rule is not known: stops */
+    m50_text(0100, "'");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && ctx.halt_requested,
+          "ND-100 54B an empty name: stops by name (MOND5 i, BUGS M111)");
+
+    mon_set_call_command(NULL);
+    console->logged_in = console_in;
+    snprintf(hp, sizeof hp, "%s/%s", root, MON_CONFIG_USER_FILE);
+    unlink(hp);
 }
 
 /* 221B CreateFile with a page count, as SINTRAN III VSX/500 L gave it on lane 2 (nd-lang probes
@@ -7180,6 +7265,7 @@ int main(void) {
     test_callcommand_70B_create_file_M10();
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
+    test_nd100_54B();
     test_221B_pages_as_sintran();
     test_executecommand_317B();
     test_m15_43B_16B_71B_72B_as_sintran();

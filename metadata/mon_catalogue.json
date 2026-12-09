@@ -6,18 +6,18 @@
   "registered": 242,
   "not_started": 26,
   "state": {
-   "validated": 23,
-   "in progress": 96,
+   "validated": 22,
+   "in progress": 97,
    "stub": 123,
    "not started": 26
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 59,
+  "open_bugs": 60,
   "cpu": {
    "nd100": {
-    "calls_with_form": 99,
-    "calls_running": 98,
+    "calls_with_form": 100,
+    "calls_running": 99,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -4596,17 +4596,22 @@
    "yaml": "metadata/calls/54B_DeleteFile.yaml",
    "registry": {
     "registered": true,
-    "status": "VALIDATED",
+    "status": "IN_PROGRESS",
     "handler": "mon_54B_DeleteFile"
    },
-   "state": "validated",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_54B_DeleteFile.c",
-   "stop_sites": 1,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "X the name, A 11B D 22B T 33B loaded. As SYSTEM: D54A:DATA (closed) deleted, skip, A D T X as loaded; the same again 056B at P+1, D T X as loaded; D54B:DATA open (50B) 105B, the file stays; D54B (no type, D54B:DATA there) 056B; an empty text (') 057B; D5#4:DATA 021B; (RONNY)TEST:SYMB (another user) 070B; (NOUSER)X:DATA 047B; D54 (fits D54C:DATA and D54D:DATA) 056B; (SYSTEM)D54S:DATA (not there) 056B; D54C:DATA;1 deleted, skip; X = 0 021B. As LANE2 the same, except: D54A:DATA made before with own access RWA (no D) 070B, the file stays; the empty text 056B, not 057B.",
+       "evidence": "nd-lang tools/image/nd100-probes/MOND5.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), as SYSTEM (tools/image/lane2-nd100.sh) and as LANE2 (tools/image/lane2-commands.sh); nd-lang docs/measurements/moncall-54b-nd100-2026-12-09.md"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -4617,7 +4622,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -4636,13 +4641,19 @@
    },
    "bugs": [
     {
+     "id": "M111",
+     "title": "54B DeleteFile with an empty name: SINTRAN III gave 057B as SYSTEM and 056B as LANE2 (open, 2026-12-09)",
+     "state": "open"
+    },
+    {
      "id": "M28",
      "title": "54B DeleteFile looked outside the SINTRAN root, and DELETE-FILE through 70B stopped (fixed 2026-11-30)",
      "state": "fixed"
     }
    ],
    "tests": [
-    "test_delete_file_70B_54B_as_sintran"
+    "test_delete_file_70B_54B_as_sintran",
+    "test_nd100_54B"
    ],
    "variants": null,
    "changes": [
@@ -4650,11 +4661,16 @@
      "date": "2026-11-30",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 6
   },
   {
    "octal": "55B",

@@ -13,8 +13,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 23 | 9.5% |
-| In progress | 96 | 39.7% |
+| Validated | 22 | 9.1% |
+| In progress | 97 | 40.1% |
 | Stub | 123 | 50.8% |
 | **Total** | **242** | 100% |
 
@@ -33,7 +33,7 @@ Table columns:
 - **Handler** - the C function; its source is `src/handlers/<Handler>.c`.
 - **Notes** - problems the generator found by comparing the registered status with the handler source.
 
-## Validated - 23
+## Validated - 22
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -45,7 +45,6 @@ Table columns:
 | `30B` | GetOwnRTAddress (GETRT) | Validated | 27 | `mon_30B_GetOwnRTAddress` |  |
 | `32B` | OutMessage (MSG) | Validated | 48 | `mon_32B_OutMessage` |  |
 | `45B` | GetTypeRing (GTYPR) | Validated | 61 | `mon_45B_GetTypeRing` |  |
-| `54B` | DeleteFile (MDLFI) | Validated | 41 | `mon_54B_DeleteFile` |  |
 | `64B` | WarningMessage (ERMSG) | Validated | 14 | `mon_64B_WarningMessage` |  |
 | `70B` | CallCommand (COMMND) | Validated | 86 | `mon_70B_CallCommand` |  |
 | `100B` | StartRTProgram (RT) | Validated | 7 | `mon_100B_StartRTProgram` |  |
@@ -61,7 +60,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 96
+## In progress - 97
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -88,6 +87,7 @@ Table columns:
 | `44B` | GetUserEntry (RUSER) | In progress | 44 | `mon_44B_GetUserEntry` |  |
 | `50B` | OpenFile (OPEN) | In progress | 164 | `mon_50B_OpenFile` |  |
 | `52B` | TerminalMode (TERMO) | In progress | 41 | `mon_52B_TerminalMode` |  |
+| `54B` | DeleteFile (MDLFI) | In progress | 55 | `mon_54B_DeleteFile` |  |
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
 | `57B` | GetUserParam (PAGET) | In progress | 13 | `mon_57B_GetUserParam` |  |
 | `62B` | GetBytesInFile (RMAX) | In progress | 30 | `mon_62B_GetBytesInFile` |  |

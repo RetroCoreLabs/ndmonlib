@@ -2664,7 +2664,7 @@ void mon_register_all_handlers(void) {
         "Deletes a file. The pages of the file are released.\n\n- You must have directory access to the file in",  /* Description */
         "[I] FileName (STRING): File name to delete. Include version number to delete specific version, otherwise all versions deleted.",  /* Parameter details */
         mon_54B_DeleteFile,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,  /* Status: an empty name stops by name (BUGS.md M111) */
         1             /* Param count */
     );
     mon_register_ex(

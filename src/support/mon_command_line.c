@@ -354,7 +354,10 @@ static int print_measured(int r, const int* seen, const char* what, char* why, s
 static int run_delete_file(const Fields* f, const char* text, char* why, size_t why_max) {
     static const int seen[] = {MON_ERR_ILLEGAL_CHARACTER, MON_ERR_NO_SUCH_USER_MAIN,
                                MON_ERR_NOT_DIRECTORY_ACCESS, MON_ERR_NO_SUCH_FILE_NAME,
-                               MON_ERR_AMBIGUOUS_FILE_NAME, MON_ERR_NO_SUCH_FILE_VERSION, 0};
+                               MON_ERR_AMBIGUOUS_FILE_NAME, MON_ERR_NO_SUCH_FILE_VERSION,
+                               /* FILE ALREADY OPEN: a file connected as 102 (nd-lang
+                                * docs/measurements/moncall-54b-nd100-2026-12-09.md) */
+                               MON_ERR_FILE_ALREADY_OPEN, 0};
     const char* name = field(f, 0);
     int r;
     (void)text;

@@ -11,20 +11,29 @@
  *   [I] FileName (STRING): File name to delete
  *
  * Returns:
- *   K flag set on error, error code in W1:
- *     46 = File not found
- *     52 = Invalid parameter
+ *   ND-500: K flag set on error, error code in W1.
+ *   ND-100: the skip return on success; P+1 with the error number in A (mon_nd100_54B,
+ *   generated from the calling.nd100 block of 54B_DeleteFile.yaml: X the word address of
+ *   the name, left byte first, ending with an apostrophe).
  *
- * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
+ * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN), page 137. The ND-100 form and its
+ * answers were measured on lane 2 (nd-lang probe MOND5, as SYSTEM and as LANE2;
+ * nd-lang docs/measurements/moncall-54b-nd100-2026-12-09.md).
  */
 
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 #include <string.h>
 
+/* The ND-500 entry. ND-500 passes the file name as a DESCRIPTOR ([len, ptr]) - the same shape
+ * MON 50B OPEN reads via mon_read_descriptor_string. The old raw-inline mon_read_sintran_string
+ * read the descriptor words as characters and got an empty string, so NC's scratch
+ * cleanup/finalization (its 54B deletes) all failed silently. Read as a descriptor first; fall
+ * back to the raw reader only if the descriptor is not usable. */
 MonResult mon_54B_DeleteFile(MonContext* ctx) {
     /* Defensive check for argument count */
     if (ctx->arg_count < 1) {
@@ -33,38 +42,43 @@ MonResult mon_54B_DeleteFile(MonContext* ctx) {
         mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
         return MON_ERROR;
     }
-
-    /* Read filename string.
-     * ND-500 passes filename args as DESCRIPTORS ([len, ptr]) - the same shape
-     * MON 50B OPEN reads via mon_read_descriptor_string. The old raw-inline
-     * mon_read_sintran_string read the descriptor words as characters and got an
-     * empty string, so NC's scratch cleanup/finalization (its 54B deletes) all
-     * failed silently. Read as a descriptor first; fall back to the raw reader
-     * only if the descriptor is not usable. */
-    char filename[65];
-    int dn = mon_read_descriptor_string(ctx, 0, filename, 65);
+    char filename[sizeof(((MonArgs_54B*)0)->FileName) + 1u];
+    int dn = mon_read_descriptor_string(ctx, 0, filename, sizeof filename);
     if (dn <= 0 || filename[0] == '\0') {
-        mon_read_sintran_string(ctx, 0, filename, 65);
+        mon_read_sintran_string(ctx, 0, filename, sizeof filename);
     }
+    MonArgs_54B a;
+    a.FileName_len = (uint32_t)strnlen(filename, sizeof filename - 1u);
+    memcpy(a.FileName, filename, a.FileName_len);
+    return mon_work_54B_DeleteFile(ctx, &a);
+}
 
+/* The work part, the same for both CPUs: the name up to an apostrophe (047B), a 0 byte or its
+ * length, then the one delete routine of the file layer, also used by DELETE-FILE through 70B
+ * (mon_file_delete, mon_file_table.h). On lane 2 54B gave the numbers DELETE-FILE printed:
+ * 056B no such file (also a name with no type), 021B an illegal character, 047B no such user,
+ * 070B another user's file (also as SYSTEM) and an own file without D access, 105B an open
+ * file (probe MOND5). */
+MonResult mon_work_54B_DeleteFile(MonContext* ctx, MonArgs_54B* a) {
+    static char reason[200]; /* halt_reason is kept as a pointer */
+    char filename[sizeof a->FileName + 1u];
+    char why[160];
+    uint32_t n = 0;
+    while (n < a->FileName_len && n < sizeof a->FileName && a->FileName[n] != 047u && a->FileName[n] != 0u) {
+        filename[n] = (char)a->FileName[n];
+        n++;
+    }
+    filename[n] = '\0';
     mon_log(MON_LOG_DEBUG, MON_ID_54B ": IN: FileName='%s'", filename);
 
-    /* Validate filename */
+    /* An empty name: lane 2 gave 057B as SYSTEM and 056B as LANE2 (MOND5 i). What makes the
+     * two differ is not known, so it stops by name (BUGS.md M111). */
     if (filename[0] == '\0') {
-        mon_log(MON_LOG_WARN, MON_ID_54B ": Empty filename");
-        mon_set_error(ctx, MON_ERR_NO_SUCH_FILE_NAME);  /* 056B No such file name */
+        mon_request_halt(ctx, "DeleteFile (54B) with an empty name: SINTRAN III gave 057B as SYSTEM and "
+                         "056B as LANE2, the rule is not known");
         return MON_ERROR;
     }
 
-    /* The one delete routine of the file layer, also used by DELETE-FILE through 70B
-     * (mon_file_delete, mon_file_table.h). Before it, 54B built the path with
-     * mon_build_host_path, which puts no SINTRAN root and no user folder in front of the
-     * name, so it looked in the working folder of the emulator. The error numbers are the
-     * answers SINTRAN III printed for DELETE-FILE (nd-lang tests/moncall M70 cases 13 to
-     * 28); that 54B gives the same numbers as its error return is an inference (the manual
-     * names MDLFI as the call of the command), not measured for 54B. */
-    static char reason[200]; /* halt_reason is kept as a pointer */
-    char why[160];
     int r = mon_file_delete(filename, why, sizeof why);
     if (r == MON_FILE_DELETE_STOP) {
         snprintf(reason, sizeof reason, "DeleteFile (54B) '%.40s': %.120s", filename, why);

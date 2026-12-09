@@ -6,6 +6,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M111 - 54B DeleteFile with an empty name: SINTRAN III gave 057B as SYSTEM and 056B as LANE2 (open, 2026-12-09)
+
+Built 2026-12-09: the ND-100 form of 54B (X the name, the skip return, the error in A at P+1)
+and, in the shared delete routine mon_file_delete (54B and DELETE-FILE), 105B for an open file,
+070B for an own file without D access, 021B for '#' in a name. Measured on lane 2 with nd-lang
+probe MOND5 as SYSTEM and as LANE2 and with DELETE-FILE at the @ prompt
+(nd-lang docs/measurements/moncall-54b-nd100-2026-12-09.md).
+
+Open, and stopped by name:
+- An empty name (the text `'` alone): 057B (AMBIGUOUS FILE NAME) as SYSTEM, 056B (NO SUCH FILE
+  NAME) as LANE2. What makes the two differ is not known; both CPUs stop by name.
+- A file that is open and has no D access for the user: which error comes first was not measured.
+- Not measured, so not known: an RT program's delete (the manual: user RT's directory access),
+  a friend's file, the pages of a file with pages (only 0-page files were deleted on lane 2).
+
 ## M110 - 200B XFM2P of a local open port on the ND-100: X 177776B here, 000331B on SINTRAN III (open, 2026-12-09)
 
 nd-lang probes MONMP and MONMQ on lane 2 (SINTRAN III VSX/500 L on nd100x, ND-100 background program of SYSTEM;

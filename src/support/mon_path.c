@@ -442,6 +442,9 @@ static int name_part(const char** pp, const char* end, const char* ends, char* o
     while (p < end && !strchr(ends, *p)) {
         char c = *p;
         if (c == '.' || c == '/' || c == '\\') return 17; /* M70 cases 27, 28 */
+        /* '#' in a name: 021B from 54B (nd-lang probe MOND5 j, D5#4:DATA, as SYSTEM and LANE2;
+         * docs/measurements/moncall-54b-nd100-2026-12-09.md) */
+        if (c == '#') return 17;
         if (!name_char(c)) {
             snprintf(text, sizeof text, "the character '%c' in a %s (not measured)", c, what);
             return stop(why, why_max, text);

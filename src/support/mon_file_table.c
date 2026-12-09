@@ -1008,8 +1008,23 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
     int r = find_existing(spec, MON_ERR_NOT_DIRECTORY_ACCESS, NULL, &fn, me_upper, found,
                           sizeof found, why, why_max);
     if (r) return r;
-    if (file_is_open(path)) return delete_stop(why, why_max, "the file is open (deleting an "
-                                               "open file was not measured)");
+    /* The own file without D access in the own tier: 070B, and the file stays (DELETE-FILE and
+     * 54B both, as LANE2 after SET-FILE-ACCESS ...,R,R,RWA; nd-lang
+     * docs/measurements/moncall-54b-nd100-2026-12-09.md). An open file: 105B, and the file
+     * stays (DELETE-FILE of a file connected as 102, 54B of a file opened by 50B; same
+     * document). A file both open and without D was not measured: which answer comes first
+     * is not known, so it stops by name. */
+    {
+        unsigned tier = 0;
+        char rwhy[300];
+        if (mon_rights_for_user(path, me_upper, &tier, rwhy, sizeof rwhy) != 0)
+            return delete_stop(why, why_max, rwhy);
+        if (!(tier & MON_RIGHT_D) && file_is_open(path))
+            return delete_stop(why, why_max, "the file is open and the user has no D access to "
+                               "it (which error comes first was not measured)");
+        if (!(tier & MON_RIGHT_D)) return MON_ERR_NOT_DIRECTORY_ACCESS;
+        if (file_is_open(path)) return MON_ERR_FILE_ALREADY_OPEN;
+    }
     if (remove(path) != 0) {
         snprintf(text, sizeof text, "the host could not delete the file (errno %d)", errno);
         return delete_stop(why, why_max, text);

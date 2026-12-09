@@ -193,9 +193,27 @@ emulation:
       note: 'The manual page this YAML was extracted from.'
     - doc: nd500x/docs/MON_COMPLETENESS_MATRIX.md
       note: 'Row 54B MDLFI/DeleteFile - MATCH.'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, page: 137, example: mac, note: 'LDX (FILE; the text ends with an apostrophe. X = 0 is read as an address like any other: lane 2 gave 021B at once with no terminal read (MOND5 t; word 0 held program code)'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, page: 137, example: mac, note: 'JMP ERROR straight after MON 54; the error number in A'}
+    measured:
+      - what: "X the name, A 11B D 22B T 33B loaded. As SYSTEM: D54A:DATA (closed) deleted, skip, A D T X as loaded; the same again 056B at P+1, D T X as loaded; D54B:DATA open (50B) 105B, the file stays; D54B (no type, D54B:DATA there) 056B; an empty text (') 057B; D5#4:DATA 021B; (RONNY)TEST:SYMB (another user) 070B; (NOUSER)X:DATA 047B; D54 (fits D54C:DATA and D54D:DATA) 056B; (SYSTEM)D54S:DATA (not there) 056B; D54C:DATA;1 deleted, skip; X = 0 021B. As LANE2 the same, except: D54A:DATA made before with own access RWA (no D) 070B, the file stays; the empty text 056B, not 057B."
+        evidence: "nd-lang tools/image/nd100-probes/MOND5.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), as SYSTEM (tools/image/lane2-nd100.sh) and as LANE2 (tools/image/lane2-commands.sh); nd-lang docs/measurements/moncall-54b-nd100-2026-12-09.md"
 changes:
   - date: '2026-11-30'
     field: emulation.nd500x_handler, emulation.last_updated, emulation.note
     old: "nd500x/src/libmon/handlers/mon_54B_DeleteFile.c, 2026-07-17, no note"
     new: "the shared delete routine mon_file_delete, and what it does"
     why: "54B and DELETE-FILE through 70B now use one delete routine (owner's rule: one shared routine); DELETE-FILE measured on lane 2, nd-lang tests/moncall M70 cases 13 to 28"
+  - date: '2026-12-09'
+    field: calling
+    old: "no calling block"
+    new: "calling.nd100: X the name, skip on success, the error in A at P+1; measured as SYSTEM and LANE2"
+    why: "18 programs stopped at 54B from an ND-100 program (nd-lang docs/not-implemented-stops.md row 20); measured on lane 2 with probe MOND5 (nd-lang docs/measurements/moncall-54b-nd100-2026-12-09.md)"
