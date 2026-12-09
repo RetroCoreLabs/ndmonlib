@@ -859,7 +859,8 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
     if (pn == 0u || pn > MON_XMSG_PORTS || !k->ports[pn - 1u].open
         || k->ports[pn - 1u].random != (in->dst_port & 0x7Fu)) {
         (void)snprintf(text, sizeof text,
-                       "a message from %u:%04X for port word %04X, which is not open here: what SINTRAN sends back is not measured",
+                       "a message from %u:%04X for port word %04X, which is not open here: SINTRAN answers it with an XEIMA "
+                       "error frame and no acknowledgement, which this link cannot send yet (BUGS.md M79 item 6)",
                        (unsigned)in->src_system, (unsigned)in->src_port, (unsigned)in->dst_port);
         return not_built(k, text);
     }

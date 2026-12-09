@@ -565,7 +565,19 @@ Still stopped by name (not measured):
    current message, a second forwarded message, a secure XSLET to another system, an empty message, a
    message longer than one data frame from a buffer larger than the message (stops: a long message's XMCSM
    is the total length in the one capture, sent from a buffer of that length), one longer than two frames.
-6. Receiving: a frame for a port that is not open here (the XEIMA in the runs came from libxmsg), a port
+6. Receiving: a frame for a port that is not open here. What a real SINTRAN III sends back is now known
+   from captures between real systems, not from lane 2: a 14-byte subtype-07 error frame, Flags1 the
+   refused frame's own, Flags2 FFEDh (XEIMA, -19), and no acknowledgement (NDInsight
+   `SINTRAN/XMSG/DOC/captures/TRIO-SEQUENCE-2026-08-11/FINDINGS.md` and its `seq.txt`/`allpairs.txt`
+   decodes, e.g. `100 102 NetErr 0091 FFED` right after 102's `Data 0091`, with no Ack from 100 in
+   between; read in the decoded lists, the pcap bytes not decoded again here). ndmonlib cannot send it:
+   the link's libxmsg node is run with `reject_closed_ports` off (the kernel, not libxmsg, knows which
+   ports are open), so the node has ALREADY acknowledged the frame when the kernel sees it, and libxmsg
+   has no call for the host to send a subtype-07 frame (request below). So the kernel still stops the
+   link by name. Seen 2026-12-09 with a private copy of D100 (nd-lang
+   `docs/measurements/d100-copy-connect-to-2026-12-09.md`): D100's TADADM polled the dead CONNECT-TO's
+   TAD port every ~60 s with the 6-byte FD message (`00 00 00 02 fd 00`, role 54h, from 100:0353) and
+   the second poll ended the link. A port
    with its wake-up bit set, an XMTHI message for a port with messages queued (its place), any other
    role byte (08h, 80h, C4h were sent but not received), XMCSM other than the length, 0100h, 0400h.
 7. Letters from another system: any service but XSLET, a name nobody here holds, a connection port, a
@@ -577,6 +589,13 @@ Still stopped by name (not measured):
 9. A full send window (waiting for room is not built).
 
 Requests to the libxmsg owner (hdlcgw session):
+
+- (2026-12-09) A way for the host to say which port words are open, so that `reject_closed_ports`
+  answers a frame for a closed kernel port with the XEIMA error frame and no acknowledgement, as real
+  SINTRAN does (item 6 above): for example a config callback `bool (*port_open)(void *ctx, uint16_t
+  port)` asked where `port_is_open` is asked today, or a public call that sends a subtype-07 frame
+  for a given peer and Flags1 before the frame is acknowledged. Today `port_is_open` only knows the
+  node's own sessions (at most XMSG_MAX_SESSIONS = 4), and the kernel has 128 ports.
 
 - `xmsg_subhdr.h` says XMCSM is the class word 0400h on a letter. Lane 2's letters from programs and
   XROUT's forward carried the body length; XMSG-COMMAND's XSDSY letter carried 0100h. The comment
