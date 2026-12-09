@@ -151,6 +151,7 @@ static void system_init(MonSystem* sys) {
     strcpy(sys->sintran_root, ".");
     sys->auto_scratch_64 = 1;
     sys->clock_pinned_epoch = MON_CLOCK_PINNED_EPOCH_DEFAULT;
+    sys->initial_friend_access = MON_INITIAL_FRIEND_ACCESS_DEFAULT;
     sys->serving = &sys->console;
     sys->background_terminal[0] = 1u;
     memcpy(sys->terminals, k_terminals, sizeof k_terminals);

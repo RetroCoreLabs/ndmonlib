@@ -473,6 +473,9 @@ typedef struct MonTad {
     uint16_t termno;
 } MonTad;
 
+/* MonSystem.initial_friend_access after a start: READ */
+#define MON_INITIAL_FRIEND_ACCESS_DEFAULT 0x01u
+
 typedef struct MonSystem {
     /* Configuration */
     char sintran_root[MON_ROOT_PATH_MAX];
@@ -520,6 +523,12 @@ typedef struct MonSystem {
      * gave it back; a user who then logged in there got 0 from 16B of his own terminal (nd-lang probe
      * GTPA, GTPB, lane 2). */
     int32_t  terminal_type_free[MON_TERMINALS_MAX];
+    /* SET-INITIAL-FRIEND-ACCESS: the access the next CREATE-FRIEND of any user gives, R=1 W=2 A=4 C=8 D=16. One
+     * value for every user (lane 2: a friend made by FRX got what SYSTEM had set). Kept in memory only, as
+     * SINTRAN III does: after a new start of the lane-2 pack a new friend got READ again (nd-lang
+     * docs/measurements/per-user-settings-2026-12-09.md). READ at start, what CREATE-FRIEND gave after a boot
+     * with no SET-INITIAL-FRIEND-ACCESS (friends-2026-12-09.md section 2; the manual says RWA). */
+    unsigned initial_friend_access;
 
     /* What the line after the version line says at a log-in (mon_login.h); empty: no such line. The
      * lane-2 pack has "--- RETROCORE EMULATED L ---": it is the system's own text. */

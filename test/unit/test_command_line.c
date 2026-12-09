@@ -2413,6 +2413,22 @@ static void friends(void)
     told("CREATE-FRIEND RONNY", NULL, NULL, "");
     told("LIST-FRIENDS RONNY,,", NULL, NULL, NL "FRIEND 0 : RONNY" NL "              ACCESS : READ, WRITE" NL);
     told("SET-INITIAL-FRIEND-ACCESS RWACD", NULL, NULL, "");
+    {
+        /* SINTRAN III keeps the value in memory only: after SET-INITIAL-FRIEND-ACCESS RWACD and a new start of the
+         * lane-2 pack, CREATE-FRIEND gave READ again, while the friends, the file access and the default file
+         * access were still there (nd-lang docs/measurements/per-user-settings-2026-12-09.md). So it is kept in
+         * the system record, which a new start makes again, and never in USERS.JSON. */
+        char upath[256], text[8192];
+        size_t n;
+        FILE* uf;
+        (void)snprintf(upath, sizeof upath, "%s/USERS.JSON", s_root);
+        uf = fopen(upath, "r");
+        n = uf ? fread(text, 1, sizeof text - 1, uf) : 0;
+        if (uf) (void)fclose(uf);
+        text[n] = 0;
+        check(n > 0 && strstr(text, "initial_friend_access") == NULL, "initial friend access not written to USERS.JSON");
+        check(mon_system()->initial_friend_access == 31u, "initial friend access RWACD in the system record");
+    }
     told("CREATE-FRIEND UTILITY", NULL, NULL, "");
     told("SET-INITIAL-FRIEND-ACCESS", "", NULL, "ACCESS (R,W,A,C,D IN COMBINATIONS OR N): " NL);
     told("CREATE-FRIEND SCRATCH", NULL, NULL, "");
@@ -2433,7 +2449,7 @@ static void friends(void)
     told("DELETE-FRIEND UTILITY", NULL, NULL, "");
     told("DELETE-FRIEND SCRATCH", NULL, NULL, "");
     told("DELETE-FRIEND BPUN-FILES", NULL, NULL, "");
-    check(mon_config_set_initial_friend_access(MON_INITIAL_FRIEND_ACCESS_DEFAULT) == 1, "initial friend access back");
+    mon_system()->initial_friend_access = MON_INITIAL_FRIEND_ACCESS_DEFAULT;   /* as a new start leaves it */
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 after the friends");
 }
 

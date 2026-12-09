@@ -331,38 +331,6 @@ done:
     return result;
 }
 
-int mon_config_get_initial_friend_access(unsigned* bits) {
-    cJSON* root = load_user_file();
-    const cJSON* item = cJSON_GetObjectItemCaseSensitive(root, MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY);
-    int rc = 0;
-    *bits = MON_INITIAL_FRIEND_ACCESS_DEFAULT;
-    if (item) {
-        const double v = cJSON_IsNumber(item) ? item->valuedouble : -1.0;
-        if (v < 0.0 || v > 31.0 || v != (double)(unsigned)v) {
-            rc = -1;
-        } else {
-            *bits = (unsigned)v;
-            rc = 1;
-        }
-    }
-    cJSON_Delete(root);
-    return rc;
-}
-
-int mon_config_set_initial_friend_access(unsigned bits) {
-    cJSON* root = load_user_file();
-    cJSON* item;
-    int ok = 0;
-    if (!root || bits > 31u) goto done;
-    item = cJSON_GetObjectItemCaseSensitive(root, MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY);
-    if (item) cJSON_SetNumberValue(item, (double)bits);
-    else if (!cJSON_AddNumberToObject(root, MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY, (double)bits)) goto done;
-    ok = save_user_file(root);
-done:
-    cJSON_Delete(root);
-    return ok;
-}
-
 /* A page count of the user entry: a whole JSON number 0 to 2147483647, or no answer. */
 static int json_pages(const cJSON* item, int64_t* out) {
     double v;

@@ -241,9 +241,12 @@ measured:
 - SET-FRIEND-ACCESS with both a bad name and bad letters: SFRIA reads the letters before the lookup (147327B before
   147344B), so the letters are checked first; the order was read, not measured.
 
-Not known: where SINTRAN III keeps the initial friend access (CRFRI loads it through an indirect word, 147070B
-LDA I 60), so whether it lasts past a new start. ndmonlib keeps it in USERS.JSON `ndfs.initial_friend_access`
-(`docs/users-json.md`); a missing key is READ, what the lane-2 pack gave after a boot. The manual's RWA default and
+The initial friend access does not last past a new start on lane 2: SET-INITIAL-FRIEND-ACCESS RWACD, LOGOUT, the
+machine stopped, the same pack booted again, and the next CREATE-FRIEND gave READ (nd-lang
+`docs/measurements/per-user-settings-2026-12-09.md`; where in memory CRFRI reads it, 147070B LDA I 60, is not
+carved). ndmonlib wrote it to USERS.JSON `ndfs.initial_friend_access` and so kept it past a restart of sintranx
+(RWACD after the restart). Now it is kept in the system record (`MonSystem.initial_friend_access`), READ at each
+start, and USERS.JSON is not written. The manual's RWA default and
 its "default = no change" for an empty answer are not what SINTRAN III did (an empty answer gave NONE).
 
 ## M101 - SET-TERMINAL-TYPE through the shell helper `mon_shell_set_terminal_type` does not read the line as SINTRAN III (closed, 2026-12-09)

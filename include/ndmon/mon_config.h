@@ -227,23 +227,6 @@ int mon_config_read_friend_slots(const char* user, MonFriendSlot slots[MON_FRIEN
 int mon_config_write_friend_slots(const char* user, const MonFriendSlot slots[MON_FRIEND_SLOTS], char* why,
                                   size_t why_max);
 
-/**
- * The access a new friend gets (SET-INITIAL-FRIEND-ACCESS, CREATE-FRIEND): R=1 W=2 A=4 C=8 D=16,
- * kept as a top-level key of USERS.JSON:
- *
- *   "ndfs.initial_friend_access": a whole number 0 to 31
- *
- * Where SINTRAN III keeps the value is not carved (CRFRI 146763B loads it through an indirect
- * word, 147070B LDA I 60), so whether it lasts past a new start is not known (BUGS M102); RetroIO
- * has no key for it. Not there: READ, what CREATE-FRIEND gave on the lane-2 pack after a boot
- * with no SET-INITIAL-FRIEND-ACCESS (friends-2026-12-09.md section 2; the manual says RWA).
- * Get: 1 and the bits, 0 when the key is not there (bits = the default); -1 for a value of the
- * wrong form. Set: 1 when written.
- */
-#define MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY "ndfs.initial_friend_access"
-#define MON_INITIAL_FRIEND_ACCESS_DEFAULT    0x01u
-int mon_config_get_initial_friend_access(unsigned* bits);
-int mon_config_set_initial_friend_access(unsigned bits);
 
 /**
  * Changes the pages a user occupies, as SINTRAN III's CUSED (006-S3FS 55206B, NDInsight

@@ -963,8 +963,7 @@ static int run_create_friend(const Fields* f, const char* text, char* why, size_
         if (!slots[i].used) free_slot = i;
     }
     if (free_slot < 0) return refuse(065);   /* a ninth: ATTEMPT TO CREATE TOO MANY FRIENDS */
-    if (mon_config_get_initial_friend_access(&bits) < 0)
-        return no(why, why_max, "USERS.JSON: " MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY " is not a whole number 0 to 31");
+    bits = mon_system()->initial_friend_access;   /* SET-INITIAL-FRIEND-ACCESS; READ after a start */
     /* the first free slot: after DELETE-FRIEND RONNY (slot 0), SYSTEM went to slot 0, then TEST to slot 1 */
     slots[free_slot].used = true;
     snprintf(slots[free_slot].name, sizeof slots[free_slot].name, "%s", name);
@@ -1066,8 +1065,9 @@ static int run_set_initial_friend_access(const Fields* f, const char* text, char
     r = friend_access(field(f, 0), &bits, why, why_max);
     if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
     if (r) return refuse((uint32_t)r);
-    if (!mon_config_set_initial_friend_access(bits))
-        return no(why, why_max, "USERS.JSON could not be written (" MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY ")");
+    /* in memory only: a new start of the lane-2 pack gave READ again (nd-lang
+     * docs/measurements/per-user-settings-2026-12-09.md) */
+    mon_system()->initial_friend_access = bits;
     return MON_COMMAND_DONE;
 }
 

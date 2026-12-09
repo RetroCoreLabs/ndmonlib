@@ -210,6 +210,21 @@ lane-2 numbering run and seventh.corpus).
 | Key | Where | What |
 |-----|-------|------|
 | `ndfs.friends` | user | The eight friend slots in order, `NAME=LETTERS` for a slot in use, an empty item for a free one. SINTRAN III leaves a deleted friend's slot free, the next CREATE-FRIEND takes the first free slot, and LIST-FRIENDS prints the slot number, so the free slots are kept. Free slots after the last used one are not written; no friend at all removes the key. RetroIO and the file rights pass empty items over. |
-| `ndfs.initial_friend_access` | top | The access a new friend gets, R=1 W=2 A=4 C=8 D=16, set by SET-INITIAL-FRIEND-ACCESS. Not there: READ, what CREATE-FRIEND gave after a boot of the lane-2 pack (the manual says RWA). Where SINTRAN III keeps it is not carved; RetroIO has no key for it (BUGS.md M102). |
+| - | - | The access a new friend gets (SET-INITIAL-FRIEND-ACCESS) is **not** in this file. SINTRAN III keeps it in memory: set to RWACD, then a new start of the lane-2 pack, and the next CREATE-FRIEND gave READ again. ndmonlib keeps it in the system record (`MonSystem.initial_friend_access`), READ at every start. A key `ndfs.initial_friend_access` left in an older file is not read. |
 
 Measured on lane 2: nd-lang `docs/measurements/friends-2026-12-09.md`.
+
+## What lasts past a new start
+
+Measured on lane 2 by setting each value, stopping the machine after LOGOUT and booting the same pack again
+(nd-lang `docs/measurements/per-user-settings-2026-12-09.md`). What SINTRAN III keeps on the pack is kept in this
+file or in the file's `.xat` side file; what it keeps in memory is kept in memory here too.
+
+| Set by | Lasts on lane 2 | Kept by ndmonlib in |
+|--------|-----------------|---------------------|
+| CREATE-FRIEND, DELETE-FRIEND, SET-FRIEND-ACCESS | yes | `ndfs.friends` |
+| SET-INITIAL-FRIEND-ACCESS | no (READ again) | memory only |
+| SET-FILE-ACCESS | yes | the file's `.xat` (`rights`) |
+| SET-DEFAULT-FILE-ACCESS | yes | `ndfs.default_file_access` (read by every new file; the command itself is not built) |
+| GIVE-USER-SPACE, TAKE-USER-SPACE | yes | `ndfs.pages_reserved` |
+| SET-TERMINAL-TYPE of another terminal | no (0 again) | memory only |
