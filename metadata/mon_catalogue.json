@@ -60,6 +60,11 @@
     "score": 23
    },
    {
+    "octal": "70B",
+    "name": "CallCommand",
+    "score": 19
+   },
+   {
     "octal": "321B",
     "name": "UEAdministrator",
     "score": 19
@@ -68,11 +73,6 @@
     "octal": "343B",
     "name": "Configuration",
     "score": 19
-   },
-   {
-    "octal": "70B",
-    "name": "CallCommand",
-    "score": 18
    },
    {
     "octal": "267B",
@@ -5783,7 +5783,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 18
+   "complexity": 19
   },
   {
    "octal": "71B",
