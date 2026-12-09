@@ -42,7 +42,8 @@ What field 3 held in those live opens is not written down in libxmsg's notes: `V
 
 A private D100 copy against sintranx (nd-lang `docs/measurements/d100-copy-cosmos-fa-2026-12-09.md`, every frame
 listed there) changed three things on 2026-12-09 (`test_fa_service`, the D100-copy part, from those frames; 24 checks
-failed first; the L and C open checks then changed from a reply to an ended conversation):
+failed first; the L and C open checks then changed from a reply to an ended conversation, and back to a reply
+by the item on field 3 below):
 - **A case not built now ends that one conversation, not the server.** What a real `*FA-SERVER` answers to such a
   request is not known: RetroIO's server answers an error of its own choosing, which libxmsg's design doc section 7
   lists as not to be copied as fact. So no reply is made up: the conversation's open file and session port are
@@ -52,10 +53,18 @@ failed first; the L and C open checks then changed from a reply to an ended conv
   gets no answer for it; a message from another system to a port word not open in the XMSG kernel is refused with XEIMA by the
   network layer (M79 item 6); that the closed session port is such a port word was not checked here.
   The send faults and the session-port checks still stop the whole server.
-- **The access characters L, C, H** (read opens of the same COPY-FILE form; `V` against libxmsg's server, `T`, `U`,
-  `.` in the captures) have no known meaning: RetroIO's server reads the byte after the apostrophe as an unused
-  tail (`FaOpenFileCodec`) and takes read or write from field 3, but gives no meaning either. They end the
-  conversation by name. The request token (D77E, D79B, D761 on the read opens of one command) is not read.
+- **Read or write comes from field 3 and the create quotes, not from the access character** (2026-12-09, after
+  the L/C/H stops above). The character after the apostrophe varied L, L, C, H on read opens of one COPY-FILE form
+  (`V` against libxmsg's server, `T`, `U` in the captures), so it does not choose the access. RetroIO's file
+  server reads it the same way: `src/RetroIO.Protocols.Xmsg/src/Fa/FaOpenFileCodec.cs:87-92` discards the byte
+  after the apostrophe as an unused tail, `:125-130` opens for write only when field 3 = 0001; its tests
+  (`tests/FaOpenFileCodecTests.cs:37-46`, `:61-69`) use the captured read open (`'T'`, no field 3) and write open
+  (field 3 = 0001); a real D100 read a 12690-byte file off that server and wrote it back byte for byte on
+  2026-08-06 (`FaServer.cs:49-53`, `FaOperation.cs:184-188`; imported into RetroIO in 209c02c4, the earlier
+  history squashed in NDInsight 9966e765). Now: no quotes and no field 3 is a read, quotes and field 3 = 0001 a
+  create and write, any other mix ends the conversation by name (not seen). What the character means to SINTRAN
+  is still not known (libxmsg BUGS.md C1). `test_fa_service` from the L, C and H frames: L is served (file number,
+  45 bytes), C and H are refused with 46; 6 checks failed first. The request token (D77E, D79B, D761) is not read.
 - **Conversation numbers go on across a restart of the service** (the same `MonFaService` record): two
   conversations both had 0042 after a restart. A real server counts up across conversations (0042..0045 on
   different days, RetroIO `FaServer.NextConnectionNumber`); what it does across its own restart was not measured.

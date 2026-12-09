@@ -138,29 +138,31 @@ static int job_open(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
     uint8_t access;
     /* The token on the request (D761 in fa_envelope.h; D77E, D79B, D761 on read opens of one command in
      * d100-copy-cosmos-fa-2026-12-09.md) is not read here: nothing found gives it a meaning.
-     * The access character after the apostrophe: 'T' (read capture) and 'U' (refused open) on a read,
-     * 'W' with the name in quotes and field 3 = 1 on the write capture. What they mean to SINTRAN is
-     * not known (libxmsg BUGS.md C1); the file layer's access code is this emulator's choice: random
-     * read for 'T' and 'U', random read or write for the write, as the client moves whole 2048-byte
-     * blocks by number. */
-    /* A private D100 copy's COPY-FILE sent 'L', 'L', 'C', 'H' on four read opens of the same form
-     * (nd-lang d100-copy-cosmos-fa-2026-12-09.md); RetroIO's server reads past the apostrophe as an
-     * unused tail (FaOpenFileCodec: 'T', 'U', 'W' in three captures) and takes read or write from field
-     * 3, but gives no meaning for the character either. Not known, so those end the one conversation
-     * by name (conversation_end), not the server. */
-    /* D100's COPY-FILE against libxmsg's server read with 'V' and wrote with 'E' or '2' (libxmsg
-     * extras/docs/cosmos/file-server-design.md section 5.4, live 2026-12-09); what field 3 held there is
-     * not written down, so 'V' is taken with field 3 = 0 as the captured reads, 'E' and '2' with the name
-     * in quotes and field 3 = 1 as the captured write, and anything else stops by name. */
-    if ((job->access == 'T' || job->access == 'U' || job->access == 'V') && !job->create && job->open_option == 0u)
+     * Read or write comes from field 3 and the quotes around the name, never from the character after
+     * the apostrophe. That character was 'T' and 'U' on captured reads, 'W' on the captured write
+     * (libxmsg extras/tests/vectors/fa_*.h), 'V', 'E' and '2' against libxmsg's server
+     * (file-server-design.md section 5.4) and 'L', 'L', 'C', 'H' on four read opens of one command form
+     * from a private D100 copy (nd-lang d100-copy-cosmos-fa-2026-12-09.md): it varies on opens of the
+     * same kind, so it does not choose the access. RetroIO's file server reads it the same way
+     * (RetroIO src/RetroIO.Protocols.Xmsg/src/Fa/FaOpenFileCodec.cs:87-92: the byte after the
+     * apostrophe is an unused tail, discarded; :125-130: write only when field 3 = 0001), its tests use
+     * the captured read open with 'T' and no field 3 as a read and the write open with field 3 = 0001
+     * as a write (tests/FaOpenFileCodecTests.cs:37-46, :61-69), and a real D100 read a 12690-byte file
+     * off that server and wrote it back byte for byte on 2026-08-06 (FaServer.cs:49-53,
+     * FaOperation.cs:184-188; imported into RetroIO in 209c02c4). What the character means to SINTRAN
+     * is still not known (libxmsg BUGS.md C1).
+     * The two forms seen: no quotes and no field 3 is a read, quotes and field 3 = 0001 is a create and
+     * write. The file layer's access code is this emulator's choice: random read for the read, random
+     * read or write for the write, as the client moves whole 2048-byte blocks by number. Any other
+     * mix was not seen and ends that one conversation by name. */
+    if (!job->create && job->open_option == 0u)
         access = ACCESS_RAND_READ;
-    else if ((job->access == 'W' || job->access == 'E' || job->access == '2') && job->create && job->open_option == 1u)
+    else if (job->create && job->open_option == 1u)
         access = ACCESS_RAND_RDWR;
     else {
         char t[200];
-        (void)snprintf(t, sizeof t, "an open with access '%c', %s, field 3 %u: not in the captures",
-                       job->access ? job->access : '?', job->create ? "in quotes" : "no quotes",
-                       (unsigned)job->open_option);
+        (void)snprintf(t, sizeof t, "an open %s with field 3 %u: not in the captures",
+                       job->create ? "in quotes" : "with no quotes", (unsigned)job->open_option);
         return conversation_end(c, t);
     }
     /* The user in front of the name, "(SYSTEM)RCLIVE:TXT" (libxmsg 6845ac2 splits it into job->user;

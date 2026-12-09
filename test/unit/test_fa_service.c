@@ -361,6 +361,9 @@ static const char k_d_open_l[] =
 /* The read open, 2d (1350.306): (SYSTEM)NOSUCH:TXT'C, token D761. */
 static const char k_d_open_c[] =
     "07F0004281 00D761920005920002F20002B014" "2853595354454D29" "4E4F535543483A545854" "2743F200FF";
+/* The read open, 2d' (1655.760): (SYSTEM)NOSUCH2:TXT'H, token D77E, and a pad byte. */
+static const char k_d_open_h[] =
+    "07F0004281 00D77E920005920002F20002B015" "2853595354454D29" "4E4F5355434832 3A545854" "2748F200FF00";
 /* The LIST-FILES request, 2c (1625.500): SPECIAL 0078, the walk, cursor FFFF. */
 static const char k_d_walk[] =
     "07F0004281 00D7B892000C920002F20001920078F200028C8046B03E"
@@ -506,33 +509,48 @@ static void d100_copy_cases(void) {
     check(mon_fa_service_seat_port(&s_svc, 0) == 0u, "its session port is closed");
     check(s_head == s_tail, "nothing is sent for the ended conversation");
 
-    /* 2b: a read open with 'L' after the apostrophe (token D77E). What 'L' means is not known
-     * (RetroIO's server ignores the character, gives it no meaning): it ends that conversation by name,
-     * after the short ack, and nothing else is sent. Conversation 0043: the counter goes on past the
-     * ended one. */
+    /* 2b: a read open with 'L' after the apostrophe (token D77E), no quotes, no field 3. The character
+     * does not choose the access (mon_fa_service.c job_open: it varied L, L, C, H on reads of one
+     * command form; RetroIO's server discards it and served real D100 reads): it is a read, and the
+     * reply carries the file number and the 45 bytes of SXFILE.TXT, in the form of the read capture's
+     * open reply (07F0 0002 8100 90BB 920005 920002 F20002 A2 0040 F20003 A4 000045F1 F200FF).
+     * Conversation 0043: the counter goes on past the ended one. */
     d_reserve(k_d_letter_0004, 0x0004u, 0x0043u);
     const int open = d_feed(k_d_open_l, 0, &why);
     check(open == 0, "the read open with 'L' does not stop the server");
     if (open != 0) printf("  stopped: %s\n", why);
     check(d_next("07A200040200922A", 0, 0), "short ack 2");
+    /* bytes 18-19: the file number, the file layer's own */
+    check(d_next("07F0000481 0090BB920005920002F20002A20000F20003A40000002DF200FF", 18, 2),
+          "the 'L' open is served: file number and 45 bytes");
     ended = mon_fa_service_ended(&s_svc, &ended_text);
-    check(ended == 2u && strstr(ended_text, "conversation 0043") != NULL && strstr(ended_text, "'L'") != NULL,
-          "the 'L' open's conversation ended by name");
-    check(s_head == s_tail, "no reply is made up for it");
+    check(ended == 1u, "the 'L' open's conversation goes on");
 
-    /* 2d: the same with 'C' (token D761), on a second conversation at once. */
+    /* 2d: the same with 'C' (token D761) for a file that is not there, on a second conversation at
+     * once: refused with SINTRAN error 46 (056B), as the refused-open capture (F20001 A2002E). */
     d_reserve("1B410014FF0A2A46412D534552564552FE06443139393939" "07E20000000264 00A200FF00", 0x0002u, 0x0044u);
     const int nosuch = d_feed(k_d_open_c, 0, &why);
     check(nosuch == 0, "the read open with 'C' does not stop the server");
     if (nosuch != 0) printf("  stopped: %s\n", why);
     check(d_next("07A200020200922A", 0, 0), "short ack 2");
+    check(d_next("07F0000281 0090BB920005920002F20001A2002EF200FF", 0, 0), "the 'C' open is refused with 46");
     ended = mon_fa_service_ended(&s_svc, &ended_text);
-    check(ended == 3u && strstr(ended_text, "'C'") != NULL, "the 'C' open's conversation ended by name");
+    check(ended == 1u, "the 'C' open's conversation goes on");
+
+    /* 2d': the same with 'H' (token D77E) for NOSUCH2:TXT: refused with 46 as well. */
+    d_reserve("1B410014FF0A2A46412D534552564552FE06443139393939" "07E20000000A64 00A200FF00", 0x000Au, 0x0045u);
+    const int nosuch2 = d_feed(k_d_open_h, 0, &why);
+    check(nosuch2 == 0, "the read open with 'H' does not stop the server");
+    if (nosuch2 != 0) printf("  stopped: %s\n", why);
+    check(d_next("07A2000A0200922A", 0, 0), "short ack 2");
+    check(d_next("07F0000A81 0090BB920005920002F20001A2002EF200FF", 0, 0), "the 'H' open is refused with 46");
+    ended = mon_fa_service_ended(&s_svc, &ended_text);
+    check(ended == 1u, "the 'H' open's conversation goes on");
 
     /* A restart of the service does not give out 0042 again (fault 5: two conversations had 0042). */
     mon_fa_service_stop(&s_svc);
     d_start(0x0042u);
-    d_reserve("1B410014FF0A2A46412D534552564552FE06443139393939" "07E20000000664 00A200FF00", 0x0006u, 0x0045u);
+    d_reserve("1B410014FF0A2A46412D534552564552FE06443139393939" "07E20000000664 00A200FF00", 0x0006u, 0x0046u);
     check(!s_overflow, "no message was lost");
 
     mon_fa_service_stop(&s_svc);
