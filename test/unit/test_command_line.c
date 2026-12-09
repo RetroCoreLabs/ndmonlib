@@ -1617,8 +1617,14 @@ static void segment_overlay(void)
     prog->swap_written = false;
     memset(s_pit, 0, sizeof s_pit);
     check(overlay_call(0, 0132, 0, 070, 0100, 0) == MON_ERROR, "323B with a segment on a host without page tables stops");
-    check(overlay_call(1, 0132, 0, 071, 0100, 0) == MON_ERROR && s_place_calls == 0,
-          "323B: an area page DS1D has no page for stops by name (not measured)");
+    /* nd-lang probe MONST run as the file PMONST (docs/measurements/reentrant-subsystem-start-2026-12-09.md
+     * section 6): its one-page segment over pages 0-77B left 140000B and 100000B reading what they read before. */
+    check(overlay_call(1, 0132, 0, 071, 0100, 0) == MON_SUCCESS && pit_only(1, 0, 070, 0200),
+          "323B: area page 70B, past DS1D's 70B pages, stays the program's page (MONST as a file)");
+    rt->w[MON_RT_RSEGM] = 0;
+    s_place_calls = 0;
+    memset(s_pit, 0, sizeof s_pit);
+    memset(prog->overlay_area, 0, sizeof prog->overlay_area);
     /* nd-lang probe MONSO2 on lane 2: 323B (0, 0, 100B, 0, 0, 1), W 140000B := 222, then DS1D over
      * pages 60B-67B: W reads the DS1D word; page 54B and the code page keep the program's words;
      * then 323B 0 again: W reads 111, the value before the first call. */
@@ -1769,6 +1775,62 @@ static void reentrant_write(void)
     memset(s_pit, 0, sizeof s_pit);
 }
 
+/* 323B from a program started as a reentrant subsystem (DSD, segment 134B, 110 pages from LOGAD 100B), and the
+ * same segment again over the same areas. Lane 2, nd-lang probes MONST and MONSU
+ * (docs/measurements/reentrant-subsystem-start-2026-12-09.md section 6). */
+static int subsystem_start(void)
+{
+    MonContext ctx;
+    char why[300];
+    memset(&ctx, 0, sizeof ctx);
+    ctx.nd100_segment_in_memory = fake_in_memory;
+    ctx.nd100_pit_write = fake_pit_write;
+    memset(s_pit, 0, sizeof s_pit);
+    memset(mon_program()->overlay_area, 0, sizeof mon_program()->overlay_area);
+    mon_session_rt(mon_session())->w[MON_RT_RSEGM] = 0;
+    return mon_nd100_reentrant_enter(&ctx, 0134u, why, sizeof why);
+}
+
+static void subsystem_overlay(void)
+{
+    MonRtDescription *rt = mon_session_rt(mon_session());
+    MonProgram *prog = mon_program();
+    const uint32_t own0 = ((uint32_t)0160000u << 16) | 07u;  /* page 0: the program's own copy (WREENT) */
+    const uint32_t seg0 = ((uint32_t)060000u << 16) | 0200u; /* page 0: the segment's own page */
+    prog->swap_written = false;
+    check(subsystem_start() == 0 && s_pit[1][0] == seg0 && s_pit[2][055] == (((uint32_t)060000u << 16) | 0355u),
+          "NOTIS-DS started as subsystem: DSD's 110 pages entered");
+    s_pit[1][0] = own0;
+    check(overlay_call(1, 0134, 0, 0100, 0100, 056) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0134,
+          "MONST case 3: its own segment over all its pages: P+1, RSEGM 134B");
+    check(s_pit[1][0] == seg0, "MONST case 3: page 0, written before the call, is the segment's page again (111 -> 0)");
+    s_pit[1][0] = own0;
+    check(overlay_call(1, 0134, 0, 0100, 0100, 056) == MON_SUCCESS && s_pit[1][0] == own0,
+          "MONST case 5: the same segment over the same areas again: page 0 keeps the copy written after (333)");
+    check(overlay_call(1, 0134, 0, 0100, 0100, 055) == MON_ERROR,
+          "the same segment over other areas than before: stopped by name (not measured)");
+    check(subsystem_start() == 0, "started again");
+    for (unsigned k = 0; k < 64u; k++)
+        s_pit[1][k] = ((uint32_t)0160000u << 16) | k;
+    for (unsigned k = 0; k < 056u; k++)
+        s_pit[2][k] = ((uint32_t)0160000u << 16) | (0100u + k);
+    check(overlay_call(1, 0134, 1, 1, 0, 0) == MON_SUCCESS && s_pit[1][0] == (((uint32_t)0160000u << 16) | 0u) &&
+              s_pit[1][1] == (((uint32_t)060000u << 16) | 0201u),
+          "MONSU: its own segment over page 1 only: page 0, the program's own copy, kept; page 1 the segment's");
+    check(subsystem_start() == 0 && overlay_call(1, 0134, 0, 0100, 0101, 055) == MON_ERROR,
+          "the products' call (0, 100B), (101B, 55B) with page 100B still the segment's: stopped by name");
+    check(subsystem_start() == 0 && overlay_call(1, 0132, 0, 0100, 0100, 056) == MON_ERROR,
+          "another segment than the subsystem's own: stopped by name");
+    check(subsystem_start() == 0 && overlay_call(1, 0134, 0, 0100, 0100, 060) == MON_ERROR,
+          "an area page past the segment's 110 pages: stopped by name (lane 2 gave words no one wrote)");
+    rt->w[MON_RT_RSEGM] = 0;
+    prog->subsystem_segment = 0;
+    prog->subsystem_whole = false;
+    prog->swap_written = false;
+    memset(prog->overlay_area, 0, sizeof prog->overlay_area);
+    memset(s_pit, 0, sizeof s_pit);
+}
+
 /* Named reentrant segments, as SINTRAN III VSX/500 L did them on lane 2 (nd-lang
  * docs/measurements/reentrant-segments-2026-12-04.md): as SYSTEM, LOAD-REENTRANT-SEGMENT
  * (SYSTEM)DS-SEG1-D04 DS1D and DS2D, then DUMP-PROGRAM-REENTRANT NOTIS-DS
@@ -1809,6 +1871,7 @@ static void segments(void)
     segment_pages();   /* the pages are there after a new start (SEGMENTS/<n>.SEG) */
     segment_overlay();
     reentrant_write();
+    subsystem_overlay();
     /* a first load after a start: the buffer words no load has set are 0 (lane 2, WPPRMM and WPNOM first after the
      * boot: nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 4) */
     mon_segments_forget();

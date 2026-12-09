@@ -86,13 +86,13 @@ static unsigned entry_of(unsigned p) { return (p + 0100u) & 077u; }
  *    own words stay (page 54B and its code page 0). So only the area pages are entered here.
  * So the program sees the segment's own pages, read and run, not written; a write is a protect
  * violation, which SINTRAN takes in IIC02 and WREENT: the program gets its own copy of that page
- * (mon_nd100_protect_violation below). Stopped by name, not measured: an area page the segment has
- * no page for. */
-static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, char* why, size_t why_max) {
+ * (mon_nd100_protect_violation below). keep_own: the same segment again over the same areas (see the loop). */
+static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, bool keep_own, char* why,
+                   size_t why_max) {
     uint16_t* words = NULL;
     const MonSegment* s = NULL;
     char reason[160];
-    if (!ctx->nd100_segment_in_memory || !ctx->nd100_pit_write) {
+    if (!ctx->nd100_segment_in_memory || !ctx->nd100_pit_write || (keep_own && !ctx->nd100_pit_read)) {
         snprintf(why, why_max, "323B SegmentOverlay: reentrant segment %o; this host has no ND-100 page "
                                "tables for monitor calls (BUGS.md M45)", segno);
         return -1;
@@ -108,14 +108,6 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, char*
         return -1;
     }
     const unsigned first = s->logad - 0100u;  /* the call's page of segment page 0 */
-    for (unsigned p = 0; p < 0200u; p++) {
-        if (in_areas(p, a) && (p < first || p >= first + s->pages)) {
-            snprintf(why, why_max, "323B SegmentOverlay: area page %o has no page of segment %o (what "
-                                   "the program finds there is not measured; BUGS.md M45)", p, segno);
-            free(words);
-            return -1;
-        }
-    }
     uint32_t phys = 0;
     if (ctx->nd100_segment_in_memory(ctx->cpu, segno, words, s->pages, &phys, reason, sizeof reason) != 0) {
         snprintf(why, why_max, "323B SegmentOverlay: segment %o not put in memory: %s", segno, reason);
@@ -124,9 +116,17 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, char*
     }
     free(words);
     for (unsigned p = 0; p < 0200u; p++) {
-        if (in_areas(p, a))
-            ctx->nd100_pit_write(ctx->cpu, pit_of(p), entry_of(p), (uint16_t)(s->sgsta & 073777u),
-                                 phys + (p - first));
+        /* An area page past the segment's pages stays the program's own page: on lane 2 (nd-lang probe MONST run
+         * as the file PMONST, docs/measurements/reentrant-subsystem-start-2026-12-09.md section 6) the one-page
+         * segment STG over pages 0-77B left 140000B and 100000B reading what they read before the call. */
+        if (!in_areas(p, a) || p < first || p >= first + s->pages)
+            continue;
+        /* The same segment again over the same areas: a page the program has its own copy of (WREENT; WPM in its
+         * entry, which a segment page never has) keeps it (probe MONST case 5, as subsystem and as file: 333
+         * written after the first 323B still read 333 after the second). */
+        if (keep_own && ((ctx->nd100_pit_read(ctx->cpu, pit_of(p), entry_of(p)) >> 16) & 0100000u) != 0u)
+            continue;
+        ctx->nd100_pit_write(ctx->cpu, pit_of(p), entry_of(p), (uint16_t)(s->sgsta & 073777u), phys + (p - first));
     }
     return 0;
 }
@@ -173,6 +173,60 @@ static int undo(MonContext* ctx, const MonProgram* prog, const MonArgs_323B* kee
     return 0;
 }
 
+/* The first 323B of a program started as a reentrant subsystem, its segment then over every page of it
+ * (mon_nd100_reentrant_enter). Measured on lane 2 (nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md
+ * section 6; a one-page probe made a subsystem with DUMP-PROGRAM-REENTRANT, and the same :PROG run as a file):
+ *  - MONST: its own segment over (0, 100B) and (101B, 55B), clear flag 1, the products' call: P+1; the words of
+ *    page 0 the program had written before (its own copy, WREENT) read the segment's words again (111 -> 0);
+ *  - MONSU: its own segment over (1, 1): page 0, outside the areas, kept the program's own copy (111 and the
+ *    segment number written before the call still read so) and the program ran on in it;
+ *  - MONST: area pages past the segment's pages read 0 before the call and 167224B, 054161B after it, words no
+ *    one in the run wrote (the file run read them before any 323B): that content is not modelled here.
+ * So: area pages get the segment's own pages (overlay()); a page outside the areas that the program has its own
+ * copy of keeps it. Stopped by name, not measured: another segment than the subsystem's own, a page outside the
+ * areas that is still the segment's page, an area page past the segment's pages. */
+static int subsystem_first(MonContext* ctx, const MonProgram* prog, unsigned seg, const MonArgs_323B* a, char* why,
+                           size_t why_max) {
+    if (seg != prog->subsystem_segment) {
+        snprintf(why, why_max, "323B SegmentOverlay %o from a program started as reentrant subsystem segment %o: "
+                               "another segment than its own is not measured (BUGS.md M99)",
+                 seg, (unsigned)prog->subsystem_segment);
+        return -1;
+    }
+    const MonSegment* s = mon_segment_by_number(seg);
+    if (s == NULL || s->logad < 0100u || !ctx->nd100_pit_read) {
+        snprintf(why, why_max, "323B SegmentOverlay %o from a reentrant subsystem: the segment or this host's ND-100 "
+                               "page tables are missing", seg);
+        return -1;
+    }
+    const unsigned first = s->logad - 0100u;
+    for (unsigned p = first; p < first + s->pages && p < 0200u; p++) {
+        if (in_areas(p, a))
+            continue;
+        if (((ctx->nd100_pit_read(ctx->cpu, pit_of(p), entry_of(p)) >> 16) & 0100000u) == 0u) {
+            snprintf(why, why_max, "323B SegmentOverlay %o from a reentrant subsystem: page %o of the segment, outside "
+                                   "the areas and not written by the program, is not measured (BUGS.md M99)", seg, p);
+            return -1;
+        }
+    }
+    for (unsigned p = 0; p < 0200u; p++) {
+        if (in_areas(p, a) && (p < first || p >= first + s->pages)) {
+            snprintf(why, why_max, "323B SegmentOverlay %o from a reentrant subsystem: area page %o is past the "
+                                   "segment's pages; lane 2 gave words no one wrote there, not modelled (BUGS.md M99)",
+                     seg, p);
+            return -1;
+        }
+    }
+    if (overlay(ctx, seg, a, false, why, why_max) != 0)
+        return -1;
+    MonProgram* w = mon_program();
+    w->overlay_area[0] = (uint16_t)a->Page1A1;
+    w->overlay_area[1] = (uint16_t)a->NoPageA1;
+    w->overlay_area[2] = (uint16_t)a->Page1A2;
+    w->overlay_area[3] = (uint16_t)a->NoPageA2;
+    return 0;
+}
+
 MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
     char why[200];
     const uint16_t seg = (uint16_t)a->SegmentNo;
@@ -192,16 +246,30 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
                               "(BUGS.md M45)");
         return MON_ERROR;
     }
-    if (prog->subsystem_segment != 0u) {
-        /* The program runs from a reentrant subsystem's segment (mon_nd100_reentrant_enter): what SPLRE does then
-         * with the subsystem's own pages was not measured (BUGS.md M99). */
-        snprintf(why, sizeof why, "323B SegmentOverlay %o from a program started as reentrant subsystem segment %o: "
-                                  "not measured (BUGS.md M99)", (unsigned)seg, (unsigned)prog->subsystem_segment);
+    if (prog->subsystem_whole) {
+        /* The first 323B of a program started as a reentrant subsystem (mon_nd100_reentrant_enter). The products
+         * started so (NOTIS-DS, FILE-RESTORE-A, BATCH-PG) give their own segment over areas (0, 100B) and
+         * (101B, 55B), clear flag 1. Measured on lane 2 (nd-lang probes MONST and MONSU, docs/measurements/
+         * reentrant-subsystem-start-2026-12-09.md section 6): */
+        if (subsystem_first(ctx, prog, seg, a, why, sizeof why) != 0) {
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        prog->subsystem_whole = false;
+        rt->w[MON_RT_RSEGM] = seg;  /* SPLRE 071512B: D0=:RTREF.RSEGM, the whole word */
+        rt->kept |= MON_RT_KEPT(MON_RT_RSEGM);
+        return MON_SUCCESS;
+    }
+    const unsigned before = rt->w[MON_RT_RSEGM];
+    const bool same = seg != 0u && seg == before;
+    if (same && ((uint16_t)a->Page1A1 != prog->overlay_area[0] || (uint16_t)a->NoPageA1 != prog->overlay_area[1] ||
+                 (uint16_t)a->Page1A2 != prog->overlay_area[2] || (uint16_t)a->NoPageA2 != prog->overlay_area[3])) {
+        snprintf(why, sizeof why, "323B SegmentOverlay: segment %o again over other areas than before is not "
+                                  "measured (BUGS.md M45)", (unsigned)seg);
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }
-    const unsigned before = rt->w[MON_RT_RSEGM];
-    if (seg != 0u && before != 0u) {
+    if (seg != 0u && before != 0u && !same) {
         /* A segment over another one. SPLRE (071066B) runs the same steps as over no segment: XCSEGS
          * first, the page-owner table and bitmap of the old areas (STPOTTABLE, 071231B), the
          * background pages of the new areas taken off (COVERLAP, 071361B), RSEGM := the new segment;
@@ -220,7 +288,7 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
         }
     }
     if (seg != 0u) {
-        if (overlay(ctx, seg, a, why, sizeof why) != 0) {
+        if (overlay(ctx, seg, a, same, why, sizeof why) != 0) {
             mon_request_halt(ctx, why);
             return MON_ERROR;
         }
@@ -299,6 +367,7 @@ int mon_nd100_reentrant_enter(MonContext* ctx, unsigned segment, char* why, size
         rt->kept |= MON_RT_KEPT(MON_RT_RSEGM);
     }
     prog->subsystem_segment = (uint16_t)segment;
+    prog->subsystem_whole = true;
     return 0;
 }
 

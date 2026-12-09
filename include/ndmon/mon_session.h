@@ -171,6 +171,9 @@ typedef struct MonProgram {
     /* ND-100: the segment of the reentrant subsystem the program was started as from @
      * (mon_nd100_reentrant_enter); 0 for a program started from a file. */
     uint16_t         subsystem_segment;
+    /* ND-100: true from mon_nd100_reentrant_enter (the subsystem's segment over every page of it)
+     * until the program's first 323B SegmentOverlay. */
+    bool             subsystem_whole;
 } MonProgram;
 
 /* =========================================================================

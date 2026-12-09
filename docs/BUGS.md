@@ -299,8 +299,14 @@ Open (kept as before the port, each named):
     by MON 0 leaves the block as it was (not measured).
   - The parameter list at 144047B that 014164B gives MON 167 is S3CP data set at run time (0 in the carved
     image): not read.
-  - 323B SegmentOverlay from a program started as a subsystem stops by name: what SPLRE does with the
-    subsystem's own pages was not measured.
+  - 323B SegmentOverlay from a program started as a subsystem (lane 2, nd-lang probes MONST and MONSU,
+    docs/measurements/reentrant-subsystem-start-2026-12-09.md section 6): built for the subsystem's own segment
+    (the products' call): area pages get the segment's pages and lose a copy the program wrote (WREENT); a page
+    outside the areas the program has its own copy of keeps it; the same segment again over the same areas keeps
+    the copies (also for a file). Still stopped by name: another segment than the subsystem's own; a segment page
+    outside the areas the program has not written (FILE-RESTORE-A page 51B, BATCH-PG page 11B in sintranx); an
+    area page past the segment's pages (lane 2 gave words no one wrote there, not modelled). For a program from
+    a file, an area page past the segment's pages now stays the program's page (MONST as a file).
   - The class word 045503B of a subsystem not made by DUMP-PROGRAM-REENTRANT (BACKUP-SYSTEM-I on the pack), and
     070002B (record word 1 177777B, the ND-500 standard domains): ndmonlib's table has neither.
 - **3COMT class bit 15** (COMAB skips such records) is not read; the host's list holds each name once.
