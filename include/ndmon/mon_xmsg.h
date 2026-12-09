@@ -291,7 +291,8 @@ void mon_xrout_port_closed(MonXmsg *k, uint16_t i);
 
 /* XROUT: serve every letter queued for it, one at a time, as the real XROUT does when the kernel
  * kicks it (src/support/mon_xrout.c). 1, or MON_XMSG_NOT_BUILT with *why naming the service or
- * case that is not built (the letter is left with XROUT). */
+ * case that is not built (the letter is left with XROUT until the program that sent it ends:
+ * mon_xmsg_task_end frees it then, BUGS M107). */
 int mon_xrout_serve(MonXmsg *k, const char **why);
 
 typedef struct MonXmsgReceived {

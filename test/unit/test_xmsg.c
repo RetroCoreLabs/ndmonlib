@@ -554,6 +554,56 @@ static void test_xrout_xsgin(void)
     mon_xmsg_stop(k);
 }
 
+/* A program's XMSG at its end, nd-lang probes MONZJ then MONZI on lane 2 (docs/measurements/
+ * xmsg-release-at-program-end-2026-12-09.md): MONZJ opened a port, took a buffer, sent the XSGNI
+ * letter to XROUT secure and ended (MON 0, and ESCAPE) without reading the answer; the next program
+ * got the same port (11B) and the same element (XFGET A 161616B), and XROUT answered it as usual.
+ * In ndmonlib a letter XROUT stops on by name stays XROUT's current one; the stop ends the program,
+ * and at that end the letter goes as the unread answer went on lane 2 (BUGS M107). */
+static void test_xrout_program_end(void)
+{
+    static const uint8_t gni[4] = {0, 0105, 0, 0};
+    static const uint8_t other[14] = {0, 0122, 0, 012, 0377, 8, 'S', 'I', 'N', 'T', 'R', 'A', 'N', 'X'};
+    static const uint8_t port_name[12] = {0, 0122, 0, 010, 0377, 5, 'X', 'E', 'C', 'H', 'O', 0};
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t cp = 0, cp2 = 0, sp = 0, msg = 0, msg2 = 0;
+    uint32_t w = 0;
+    const char *why = NULL;
+    MonXmsgReceived r;
+    mon_xmsg_system_set_name("LANEA");   /* MONZI run B's local name */
+
+    /* MONZJ: answered, never read, the program ends. */
+    CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    /* As MONZJ: XFGET 2000B, the 4-byte letter written into it, XFSND 023014B. */
+    CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0u, gni, 4u, 0, &w) == 1 && w == 4u);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, cp) == 1);
+    CHECK(mon_xrout_serve(k, &why) == 1);
+    mon_xmsg_task_end(k, CLIENT);
+    CHECK(mon_xmsg_open(k, OTHER, &cp2) == 1 && cp2 == cp);
+    CHECK(letter(k, OTHER, cp2, other, 14u, MON_XF_OPT_SEC, &msg2, &why) == 1 && msg2 == msg);
+    CHECK(mon_xmsg_receive(k, OTHER, 0u, cp2, &r) == MON_XM_ROU && r.length == 4u);
+    CHECK(mon_xmsg_release(k, OTHER) == 1);
+    mon_xmsg_task_end(k, OTHER);
+
+    /* A letter XROUT stops on by name: the stop ends the program; the next program's letter is
+     * answered, not refused with "still holds a letter". */
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(letter(k, SERVER, sp, XSNAM_XECHO, 12u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    CHECK(letter(k, CLIENT, cp, port_name, 12u, MON_XF_OPT_SEC, &msg, &why) == MON_XMSG_NOT_BUILT);
+    mon_xmsg_task_end(k, CLIENT);
+    CHECK(mon_xmsg_open(k, OTHER, &cp2) == 1 && cp2 == cp);
+    CHECK(letter(k, OTHER, cp2, other, 14u, MON_XF_OPT_SEC, &msg2, &why) == 1);
+    CHECK(why == NULL || strstr(why, "still holds") == NULL);
+    CHECK(msg2 == msg);   /* the held letter's element is free again */
+    CHECK(mon_xmsg_receive(k, OTHER, 0u, cp2, &r) == MON_XM_ROU && r.length == 4u);
+    mon_xmsg_system_set_name("");
+    mon_xmsg_stop(k);
+}
+
 /* The XSCRS letter nd-lang's OCHATSV sends through XMP-500-B02 XMPOPCN (sintranx MON-LOG): serial
  * S, service 120B, length 20B, parameter -1 *CHAT, parameter 2 16 (seats), parameter 3 1; and an
  * XSLET to *CHAT with HI. */
@@ -902,6 +952,7 @@ int main(void)
     test_xrout_xscrs();
     test_xrout_names();
     test_xrout_xsgin();
+    test_xrout_program_end();
     test_hashed_magic();
     test_wait();
     test_xrout_letter();

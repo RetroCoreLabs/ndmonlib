@@ -311,9 +311,48 @@ int mon_xmsg_close(MonXmsg *k, MonXmsgTask task, int32_t port)
     return 1;
 }
 
+/* 1 when message x was sent to XROUT from a port the task owns, open with the random part it was
+ * sent with. */
+static int routed_from_task(const MonXmsg *k, const XmsgMessage *x, MonXmsgTask task)
+{
+    if (x->from_remote || x->from_index >= MON_XMSG_PORTS) return 0;
+    const XmsgPort *p = &k->ports[x->from_index];
+    return p->open && p->owner == task && magic_of(k, x->from_index) == x->sender_magic;
+}
+
+/* The letters the task sent to XROUT that XROUT has not answered: the one it holds after a stop by
+ * name, and those queued behind it. On lane 2 XROUT's answer was on the sender's port at its next
+ * call (MONXE), and an answer never read was gone when the program ended, by MON 0 and by ESCAPE:
+ * the next program got the same port and the same element, and XROUT answered it (nd-lang probes
+ * MONZJ, MONZI; docs/measurements/xmsg-release-at-program-end-2026-12-09.md). So at the program's
+ * end these letters go as that answer went. What the service would have done besides answering
+ * is not done; the stop by name said which service it was (BUGS M107). */
+static void route_task_end(MonXmsg *k, MonXmsgTask task)
+{
+    XmsgTask *xt = task_of(k, MON_XMSG_XROUT_TASK, 0);
+    if (xt && xt->current != NO_INDEX && routed_from_task(k, &k->messages[xt->current], task)) {
+        free_message(k, xt->current);
+        xt->current = NO_INDEX;
+    }
+    uint16_t prev = NO_INDEX;
+    for (uint16_t m = k->route_head; m != NO_INDEX;) {
+        const uint16_t next = k->messages[m].next;
+        if (routed_from_task(k, &k->messages[m], task)) {
+            if (prev == NO_INDEX) k->route_head = next;
+            else k->messages[prev].next = next;
+            if (k->route_tail == m) k->route_tail = prev;
+            free_message(k, m);
+        } else {
+            prev = m;
+        }
+        m = next;
+    }
+}
+
 void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task)
 {
     if (!k) return;
+    route_task_end(k, task);   /* before its ports close: the letters name them */
     /* The program's own messages first, then its ports: what it held goes with it, so no letter is
      * left in a program's hands when its named port closes (MONXV answered in order after MONXT
      * ended holding such a letter). */
