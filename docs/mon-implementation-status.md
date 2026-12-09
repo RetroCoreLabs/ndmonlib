@@ -37,7 +37,7 @@ Table columns:
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `0B` | ExitFromProgram (LEAVE) | Validated | 17 | `mon_0B_ExitFromProgram` |  |
+| `0B` | ExitFromProgram (LEAVE) | Validated | 38 | `mon_0B_ExitFromProgram` |  |
 | `4B` | SetBreak (BRKM) | Validated | 38 | `mon_4B_SetBreak` |  |
 | `11B` | GetBasicTime (TIME) | Validated | 16 | `mon_11B_GetBasicTime` |  |
 | `12B` | SetCommandBuffer (SETCM) | Validated | 37 | `mon_12B_SetCommandBuffer` |  |
@@ -121,8 +121,8 @@ Table columns:
 | `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
 | `227B` | SetEscLocalChars (MSDAE) | In progress | 25 | `mon_227B_SetEscLocalChars` |  |
 | `230B` | GetEscLocalChars (MGDAE) | In progress | 32 | `mon_230B_GetEscLocalChars` |  |
-| `237B` | SetFileAccess (SFACC) | In progress | 71 | `mon_237B_SetFileAccess` |  |
-| `241B` | NewUser (SUSCN) | In progress | 66 | `mon_241B_NewUser` |  |
+| `237B` | SetFileAccess (SFACC) | In progress | 57 | `mon_237B_SetFileAccess` |  |
+| `241B` | NewUser (SUSCN) | In progress | 76 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `244B` | GetDirEntry (GDIEN) | In progress | 22 | `mon_244B_GetDirEntry` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
