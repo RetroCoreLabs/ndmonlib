@@ -18,6 +18,13 @@ length (on the wire 82/84, XMCSM the length, as D102's frames in RetroIO
 name read as in a file spec, so `SYS` is SYSTEM as D102 accepted it), the password checked against the user's
 SINTRAN word (`ndfs.password`).
 
+Messages longer than one frame (a 1032-byte file data message) cross the network both ways since 2026-12-09:
+`mon_xmsg_net.c` takes up to two frames (`XMSG_DG_MAX_BODY`) and libxmsg's node splits them into a first fragment
+(0Ah, Flags2 and XMCSM the total length) and a continuation (0Ch, Flags2 594) and joins them on the way in.
+`test_xmsg_net` part 4 (4 checks failed first): the two frames sent equal RetroIO
+`DOC/captures/FA-READ-WRITE-2026-08-04/capture-read.txt` lines 88 and 89 byte for byte but Flags1, the port words
+and the checksum, which are per run; the same message from the other side reaches the program whole.
+
 Built and proven (`test_fa_service`, 6 checks failed first): the read (PATCH-FILE:OUT, 17905 bytes, nine blocks),
 the write (WRTEST1:OUT created, 17905 bytes set at the end, the bytes in the root equal the client's), and the
 refused open (056B, answered 002Eh) of libxmsg `extras/tests/vectors/fa_*.h`, fed through the kernel
@@ -30,12 +37,29 @@ Open, each stops by name (no answer goes to the client):
   1 and 2, three dates, 9 pages, `000045F0` where the bytes in the file (45F1h) stand, and `40008F82` last; ours
   comes from `mon_file_object_entry` (M48). The test compares only the name and type in it. Settled by: a
   measurement of what each word is on a file whose facts are known.
-- **The directory walk** (LIST-FILES, FILE-STATISTICS: the next entry, the 42-byte directory entry, a user name by
-  number) is not built: the listing and statistics captures stop there (`test_fa_service` checks the stop).
-- **Messages over one frame cannot cross the network**: `mon_xmsg_net.c` sends one data frame only
-  (`XMSG_DG_FIRST_FRAG_BODY`), and a 1032-byte data message needs two fragments. So a real SINTRAN cannot yet read or
-  write a file through sintranx; the test feeds whole messages to the kernel. Whether the receiving side joins two
-  fragments was not checked.
+- **The directory walk** (LIST-FILES, FILE-STATISTICS) is not built: the listing and statistics captures stop at
+  its first job (`test_fa_service` checks the stop). Read off libxmsg `extras/tests/vectors/fa_list_d100_d102.h`
+  (D102 server, 49 files) and `fa_stat_d102_d100.h` (D100 server), the job order is: next entry, 42-byte directory
+  entry, user name, then next entry again until the reply A2 00C5. What each job needs, and what stops it:
+  - *Next entry* (`FA_JOB_NEXT_ENTRY`). Sourced: the request's index is the first object index to look at, and the
+    reply names the next file at or after it (requests 0001..0029 answered 0001..0029, 0029 answered 002A, 002E
+    answered 0030; the first request is FFFF and was answered 0000); after the last match the server answers the
+    error A2 00C5 (both captures; 1.3 s and 12 s after the request). The 64-byte entry is the object entry of a
+    closed file, in 41B's layout: PATCH-FILE:OUT walked is the read capture's file-information entry of the same
+    file but for the header word 9000h (9303h open), device 0000h (0240h), current opens 0000h (0001h), total
+    opens 0001h (0002h, the read counted), last-read date 0 (C20812A3h) and the last word 400078DAh (40008F82h).
+    Not sourced, so it stops: the header word of a closed file (9000h; 8000h on the files with no written date;
+    A000h on COSMOS-SPOOLING, bit 13 not known), the last word (400078DAh or 000078DAh on every closed file of
+    both servers, 40008F82h on the open one: not decoded), the object entry words already open above, and the
+    order of files when the host folder gives no object index (M48).
+  - *Directory entry* (`FA_JOB_DIRECTORY`): D102 and D100 both answered D0 01 02 40 00 00 05 40 00 00, the pack
+    name `PACK-ONE'` in 16 bytes, then 400048FCh, 400048FEh, 00004824h and a last word (0000347Eh on D102,
+    00003FD2h on D100). The file layer keeps no pack: the pack name, those words and the last word have no source
+    here. Stops.
+  - *User name* (`FA_JOB_USER`): user 0 answered `SYSTEM'` on both; the request names a user number only, no
+    directory. `mon_config_get_user_name` gives a name by directory and user number; which directory a lone user
+    number names is not in the captures. Stops. (The bytes after the name in the real slot equal bytes 7..15 of the
+    directory entry sent just before, on both machines; why is not known. Those bytes are libxmsg's part.)
 - **The token** on replies and first data messages: D102 used 90BBh (four captures), D100 9081h (one); how a real
   server chooses it is not known. It is a setting (`MonFaServiceConfig.token`), as is the first conversation number
   (`first_conversation`; real ones are small, 0004h to 0046h).
@@ -539,7 +563,8 @@ Still stopped by name (not measured):
    and no request.
 5. Other XFSND options or pairs (XFFWD with others, XFBNC with others), what XFFWD alone leaves as the
    current message, a second forwarded message, a secure XSLET to another system, an empty message, a
-   message longer than one data frame.
+   message longer than one data frame from a buffer larger than the message (stops: a long message's XMCSM
+   is the total length in the one capture, sent from a buffer of that length), one longer than two frames.
 6. Receiving: a frame for a port that is not open here (the XEIMA in the runs came from libxmsg), a port
    with its wake-up bit set, an XMTHI message for a port with messages queued (its place), any other
    role byte (08h, 80h, C4h were sent but not received), XMCSM other than the length, 0100h, 0400h.

@@ -358,10 +358,24 @@ static int net_send(void *ctx, const MonXmsgNetSend *s, const char **why)
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }
-    if (s->length == 0u || s->length > XMSG_DG_FIRST_FRAG_BODY) {
-        /* one data frame is what was measured; two fragments (a longer message) were not */
-        (void)snprintf(text, sizeof text, "XMSG: a message of %u bytes to system %u: only one data frame (1..%u bytes) is measured",
-                       (unsigned)s->length, (unsigned)s->dst_system, (unsigned)XMSG_DG_FIRST_FRAG_BODY);
+    if (s->length == 0u || s->length > XMSG_DG_MAX_BODY) {
+        /* One data frame, or a first fragment and a continuation (libxmsg commit_at), is what was
+         * measured; no capture shows a third frame. */
+        (void)snprintf(text, sizeof text, "XMSG: a message of %u bytes to system %u: one or two frames (1..%u bytes) are measured",
+                       (unsigned)s->length, (unsigned)s->dst_system, (unsigned)XMSG_DG_MAX_BODY);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    if (s->length > XMSG_DG_FIRST_FRAG_BODY && s->xmcsm != s->length) {
+        /* A message longer than one frame goes as a first fragment (0Ah) and a continuation (0Ch).
+         * The first fragment's XMCSM and Flags2 are the total length (D102's file server, RetroIO
+         * DOC/captures/FA-READ-WRITE-2026-08-04/capture-read.txt lines 88-89: 0408h for 1032 bytes,
+         * sent from a buffer of that length); libxmsg writes the length there. What SINTRAN puts in
+         * XMCSM for a long message in a larger buffer was not captured. */
+        (void)snprintf(text, sizeof text,
+                       "XMSG: a message of %u bytes to system %u from a buffer of %u: XMCSM of a two-frame message "
+                       "from a larger buffer is not measured",
+                       (unsigned)s->length, (unsigned)s->dst_system, (unsigned)s->xmcsm);
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }

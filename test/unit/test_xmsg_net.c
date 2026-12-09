@@ -11,10 +11,13 @@
  * Part 3: the real CONNECT-TO's letter to *TADADM on another system and TADADM's answers, with the
  * bytes of nd-lang docs/measurements/connect-to-remote-lane2-2026-12-08.md (two linked lane-2
  * SINTRANs, A = 100 LANEA, B = 200 LANEB).
+ * Part 4: a 1032-byte message to and from another system, sent as a first fragment and a
+ * continuation; what goes out equals the real file server's two frames (xmsg_long_message_capture.h).
  */
 #include "mon_xmsg_net.h"
 #include "mon_session.h"
 #include "libxmsg/xmsg.h"
+#include "xmsg_long_message_capture.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -62,6 +65,9 @@ typedef struct Seen {
     uint8_t body[16][64];
     size_t body_len[16];
     uint16_t length_word[16];
+    int raw_count;               /* every I frame's datagram as sent, in order (the first 8) */
+    uint8_t raw[8][640];
+    size_t raw_len[8];
 } Seen;
 
 static byte_frame_rx seen_rx;
@@ -80,6 +86,11 @@ static void note_frames(Seen *s, const uint8_t *bytes, size_t len)
         if (!f || flen < 2u + SINTRAN_HDR_SIZE || (f[1] & 1u) != 0u) continue;   /* I frames only */
         XmsgDatagram dg;
         if (xmsg_dg_parse(f + 2, flen - 2u, &dg) != XMSG_OK) continue;
+        if (s->raw_count < 8 && flen - 2u <= sizeof s->raw[0]) {
+            memcpy(s->raw[s->raw_count], f + 2, flen - 2u);
+            s->raw_len[s->raw_count] = flen - 2u;
+            s->raw_count++;
+        }
         if (s->hdr_count < 64) {
             s->hdr_subtype[s->hdr_count] = dg.hdr.subtype;
             s->hdr_flags1[s->hdr_count] = dg.hdr.flags1;
@@ -98,7 +109,7 @@ static void note_frames(Seen *s, const uint8_t *bytes, size_t len)
 static XmsgNode peer;
 static Pipe to_a, to_peer;
 static XmsgSession peer_session;
-static uint8_t peer_got[64];
+static uint8_t peer_got[1200];
 static size_t peer_got_len;
 static int peer_got_count;
 static XmsgSubhdr peer_got_sub;
@@ -895,12 +906,168 @@ static void test_connect_to_remote(void)
     mon_xmsg_stop(kb);
 }
 
+
+/* ---- part 4: a message longer than one frame, against the real file server's two frames ---- */
+
+/* The capture's datagram with the words that are per run put to what this run used: Flags1 (word 4)
+ * and, on the first fragment, the two port words of the sub-header; then the checksum (word 6) made
+ * again over words 0..5 (sintran_hdr.h). Every other byte stays the capture's. */
+static void expected_frame(uint8_t *out, const uint8_t *cap, size_t len, uint16_t flags1, int first, uint16_t dst_port,
+                           uint16_t src_port)
+{
+    memcpy(out, cap, len);
+    out[8] = (uint8_t)(flags1 >> 8);
+    out[9] = (uint8_t)flags1;
+    if (first) {
+        out[20] = (uint8_t)(dst_port >> 8);
+        out[21] = (uint8_t)dst_port;
+        out[24] = (uint8_t)(src_port >> 8);
+        out[25] = (uint8_t)src_port;
+    }
+    const uint16_t sum = sintran_hdr_checksum(out);
+    out[12] = (uint8_t)(sum >> 8);
+    out[13] = (uint8_t)sum;
+}
+
+/* XROUT's answer on the port taken and dropped: 1 when it was an XMROU. */
+static int drop_answer(MonXmsg *k, MonXmsgTask task, uint16_t port)
+{
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    const int t = mon_xmsg_receive(k, task, 0u, port, &r);
+    (void)mon_xmsg_release(k, task);
+    return t == MON_XM_ROU;
+}
+
+static void test_long_message(void)
+{
+    const char *why = "";
+    enum { LONG = 1032, FIRST_BODY = 594 };
+    memset(&to_a, 0, sizeof to_a);
+    memset(&to_peer, 0, sizeof to_peer);
+    memset(&seen_a, 0, sizeof seen_a);
+    net_status = 0;
+    peer_got_count = 0;
+    k_a = mon_xmsg_start(102u, test_atim2);
+    CHECK(k_a != NULL);
+    net_a = mon_xmsg_net_create(k_a);
+    CHECK(net_a != NULL);
+    const MonXmsgLinkIo io = {&to_peer, pipe_write};
+    CHECK(mon_xmsg_net_link_add(net_a, LU, &io) == 1);
+    CHECK(byte_frame_rx_init(&seen_rx, seen_rx_buf, sizeof seen_rx_buf, true) == 0);
+
+    XmsgNodeConfig cfg;
+    xmsg_node_config_default(&cfg, 100u);
+    cfg.own_system = 100u;
+    XmsgPorts ports;
+    memset(&ports, 0, sizeof ports);
+    ports.transport.ctx = &to_a;
+    ports.transport.write = pipe_write;
+    XmsgNodeCallbacks cb;
+    memset(&cb, 0, sizeof cb);
+    CHECK(xmsg_node_init(&peer, &cfg, &ports, &cb) == XMSG_OK);
+
+    uint16_t port = 0;
+    CHECK(mon_xmsg_open(k_a, CLIENT, &port) == 1);
+    uint32_t my_magic = 0;
+    CHECK(mon_xmsg_p2m(k_a, CLIENT, port, &my_magic) == 1);
+
+    /* The letters of part 1 with system 100 (D100) for 901: DEF-REMOTE, START-LINK,
+     * DEFINE-FRIEND-SYSTEM. */
+    const uint8_t drn[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '1', '0', '0', 0x02, 0x02, 0x00, 0x64};
+    CHECK(letter(k_a, CLIENT, port, drn, sizeof drn, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(drop_answer(k_a, CLIENT, port));
+    const uint8_t lki[] = {0x01, 0x4C, 0x00, 0x0A, 0x01, 0x02, 0x02, 0xF0, 0x04, 0x04, 0x00, 0x00, 0xFF, 0xFF};
+    CHECK(letter(k_a, CLIENT, port, lki, sizeof lki, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(drop_answer(k_a, CLIENT, port));
+    pump_peer();
+    pass_time_peer(1000u);
+    CHECK(mon_xmsg_net_link_ready(net_a, LU) == 1);
+    const uint8_t gin[] = {0x01, 0x52, 0x00, 0x06, 0xFF, 0x04, 'D', '1', '0', '0'};
+    CHECK(letter(k_a, CLIENT, port, gin, sizeof gin, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(drop_answer(k_a, CLIENT, port));
+    const uint8_t dat[] = {0x01, 0x58, 0x00, 0x08, 0x01, 0x02, 0x00, 0x01, 0x02, 0x02, 0x00, 0x64};
+    CHECK(letter(k_a, CLIENT, port, dat, sizeof dat, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(drop_answer(k_a, CLIENT, port));
+
+    memset(&peer_session, 0, sizeof peer_session);
+    peer_session.ops = &peer_ops;
+    peer_session.peer_node = 102u;
+    peer_session.any_peer_port = true;
+    CHECK(xmsg_node_attach(&peer, &peer_session) == XMSG_OK);
+    const uint16_t far_port = peer_session.local_port;
+    const uint32_t far = (100u << 16) | far_port;
+
+    /* The body: the first fragment's after its header and sub-header, the continuation's after its
+     * header. */
+    uint8_t body[LONG];
+    memcpy(body, k_long_first + 28, FIRST_BODY);
+    memcpy(body + FIRST_BODY, k_long_cont + 14, LONG - FIRST_BODY);
+
+    /* Sending: XFSND with XFSEC from a buffer of the message's length (the file server's way) goes
+     * out as the capture's two frames. */
+    uint16_t msg = 0;
+    uint32_t written = 0;
+    CHECK(mon_xmsg_get(k_a, CLIENT, LONG, &msg) == 1);
+    CHECK(mon_xmsg_write(k_a, CLIENT, 0u, body, LONG, 0, &written) == 1);
+    const int raw_before = seen_a.raw_count;
+    CHECK(mon_xmsg_send(k_a, CLIENT, MON_XF_OPT_SEC, far, port) == 1);
+    pump_peer();
+    pass_time_peer(200u);
+    CHECK(net_status == 0);
+    /* the reachability request first (part 1), then the two fragments */
+    CHECK(seen_a.raw_count == raw_before + 3);
+    if (seen_a.raw_count == raw_before + 3) {
+        const int f = raw_before + 1;
+        uint8_t want[sizeof k_long_first];
+        const uint16_t flags1 = (uint16_t)((seen_a.raw[f][8] << 8) | seen_a.raw[f][9]);
+        expected_frame(want, k_long_first, sizeof k_long_first, flags1, 1, far_port, (uint16_t)my_magic);
+        CHECK(seen_a.raw_len[f] == sizeof k_long_first && memcmp(seen_a.raw[f], want, sizeof want) == 0);
+        uint8_t want2[sizeof k_long_cont];
+        expected_frame(want2, k_long_cont, sizeof k_long_cont, flags1, 0, 0, 0);
+        CHECK(seen_a.raw_len[f + 1] == sizeof k_long_cont && memcmp(seen_a.raw[f + 1], want2, sizeof want2) == 0);
+    }
+    CHECK(peer_got_count == 1 && peer_got_len == LONG && memcmp(peer_got, body, LONG) == 0);
+
+    /* Receiving: the same message from 100 to our port arrives as two fragments, joined; the
+     * program reads all 1032 bytes. */
+    uint8_t *stage = NULL;
+    size_t cap = 0;
+    CHECK(xmsg_node_send_begin(&peer, &stage, &cap) == XMSG_OK);
+    CHECK(cap >= LONG);
+    if (stage && cap >= LONG) memcpy(stage, body, LONG);
+    const XmsgSubhdr sub = {0x82, 0x84, 102u, (uint16_t)my_magic, 100u, far_port, LONG};
+    CHECK(xmsg_node_send_commit(&peer, 102u, &sub, LONG, now_ms, NULL) == XMSG_OK);
+    pump_peer();
+    pass_time_peer(200u);
+    CHECK(net_status == 0);
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(k_a, CLIENT, 0u, port, &r) > 0);
+    static uint8_t got[LONG + 8];
+    uint32_t len = 0;
+    CHECK(mon_xmsg_read(k_a, CLIENT, got, sizeof got, 0, &len) == 1);
+    CHECK(len == LONG && memcmp(got, body, LONG) == 0);
+    (void)mon_xmsg_release(k_a, CLIENT);
+
+    /* A long message from a buffer larger than its body: the first fragment carries the total
+     * length as XMCSM (the capture above), so what a larger buffer gives is not measured. */
+    CHECK(mon_xmsg_get(k_a, CLIENT, LONG + 2u, &msg) == 1);
+    CHECK(mon_xmsg_write(k_a, CLIENT, 0u, body, LONG, 0, &written) == 1);
+    CHECK(mon_xmsg_send(k_a, CLIENT, MON_XF_OPT_SEC, far, port) == MON_XMSG_NOT_BUILT);
+    CHECK(strstr(mon_xmsg_why(k_a), "XMCSM") != NULL);
+
+    mon_xmsg_net_destroy(net_a);
+    mon_xmsg_stop(k_a);
+}
+
 int main(void)
 {
     test_against_capture_node();
     test_two_kernels();
     test_host_start();
     test_connect_to_remote();
+    test_long_message();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

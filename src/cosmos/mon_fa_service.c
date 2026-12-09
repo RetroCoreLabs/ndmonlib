@@ -246,14 +246,14 @@ static int storage_run(void *ctx, FaServerJob *job) {
         c->session_ready = false;
         break;
     case FA_JOB_NEXT_ENTRY:
-        r = storage_stop(s, "the directory walk (LIST-FILES, FILE-STATISTICS): the walk entry from the file "
-                            "layer is not built");
+        r = storage_stop(s, "the directory walk (LIST-FILES, FILE-STATISTICS): a closed file's header word and "
+                            "last word in the walk entry are not known");
         break;
     case FA_JOB_DIRECTORY:
-        r = storage_stop(s, "the 42-byte directory entry: the file layer keeps no directory entry");
+        r = storage_stop(s, "the 42-byte directory entry: the file layer keeps no pack name or page words");
         break;
     case FA_JOB_USER:
-        r = storage_stop(s, "a user name by number: not built");
+        r = storage_stop(s, "a user name by number: which directory a lone user number names is not known");
         break;
     case FA_JOB_NONE:
     default: r = storage_stop(s, "a job kind not known"); break;
