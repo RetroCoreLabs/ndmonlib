@@ -439,14 +439,14 @@ static void command_class(void)
     check(mon_session_set_user(NULL, "RT") == MON_PASSWORD_OK, "RT");
     /* RT passes class 1: RT XYZ, ILLEGAL PARAMETER (bak corpus fourth, lane 2) */
     told("RT XYZ", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
-    check(type("LIST-RT-PROGRAMS", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "RT passes LIST-RT-PROGRAMS");
+    asked("LIST-RT-PROGRAMS", NULL, NULL, "OUTPUT FILE: ");   /* RT passes class 1: the question (bak corpus fifth) */
     told("LIST-INITIAL-COMMANDS", NULL, NULL, protected_text);
     told("LIST-SERVERS", NULL, NULL, protected_text);
     told("CREATE-USER", "", NULL, "USER NAME: " NL NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
     check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
     /* SYSTEM passes class 1 */
     told("RT XYZ", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
-    check(type("LIST-SERVERS", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "SYSTEM passes class 2");
+    asked("LIST-SERVERS", NULL, NULL, "OUTPUT FILE: ");   /* SYSTEM passes class 2: the question (bak corpus fourth) */
     told("CREATE-USER", "", NULL, "USER NAME: " NL);
     batch_and_start();
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
@@ -2140,6 +2140,64 @@ static void friends(void)
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 after the friends");
 }
 
+/* LIST-RT-PROGRAMS, LIST-SERVERS and LIST-RT-ACCOUNT as SYSTEM: the layout of SINTRAN III VSX/500 L (nd-lang
+ * docs/measurements/list-rt-commands-2026-12-09.md, command file LRT1 on lane 2), the contents this system's own
+ * (owner 2026-12-09); what ndmonlib does not keep stops by name (BUGS.md M106). */
+#define LRT_HEAD "  NAME  RT-DESC  PRIOR STATUS    P-REG  T.LEFT  INTERV   ACTUAL SEGM" NL NL
+#define LSV_HEAD "    INDEX   START-CODE    PROGRAM    VERSION" NL
+static void list_rt_commands(void)
+{
+    char why[200];
+    MonRtProgram *p = NULL;
+    MonSystem *sys = mon_system();
+    const size_t background = sys->background_rt_count;
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM for the RT lists");
+    /* the background programs' priority, state, P register and actual segments are not kept */
+    check(background > 0u, "the background programs are there");
+    stops("LIST-RT-PROGRAMS TERMINAL", NULL);
+    check(strstr(s_step.why, "BAK01") != NULL, "LIST-RT-PROGRAMS names BAK01");
+    /* the RT-LOADER's programs alone: the background programs taken away for the test, put back below */
+    sys->background_rt_count = 0u;
+    told("LIST-RT-PROGRAMS TERMINAL", NULL, NULL, LRT_HEAD);
+    check(mon_rt_declare("LRTP1", &p, why, sizeof why) == 0, "LRTP1 declared");
+    p->actual.priority = 36u;
+    p->actual.segment1 = 03u;
+    p->actual.segment2 = 01072u;
+    p->regs[0] = 042022u;
+    p->rt_off = 1;
+    told("LIST-RT-PROGRAMS TERMINAL", NULL, NULL,
+         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B RTOFF" NL);
+    p->rt_off = 0;
+    told("LIST-RT-PROGRAMS TERMINAL", NULL, NULL,
+         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL);
+    told("LIST-RT-PROGRAMS TERMINAL,X", NULL, NULL,
+         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL);
+    told("LIST-RT-PRO TERMINAL", NULL, NULL,
+         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL);
+    asked("LIST-RT-PROGRAMS", NULL, NULL, "OUTPUT FILE: ");
+    told("LIST-RT-PROGRAMS", "", NULL,
+         "OUTPUT FILE: " NL LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL);
+    told("LIST-RT-PROGRAMS NOSUCHFILE", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
+    told("LIST-RT-PROGRAMS \"LRTX\"", NULL, NULL, "");
+    p->running = 1;
+    stops("LIST-RT-PROGRAMS TERMINAL", NULL);   /* READY or W-QUEUE: the queues are not kept */
+    check(s_n == 0u, "LIST-RT-PROGRAMS: nothing printed before the stop");
+    p->running = 0;
+    check(mon_rt_free("LRTP1") == 0, "LRTP1 freed");
+    sys->background_rt_count = background;
+    /* LIST-SERVERS: no XMSG name registered here, so the heading and the line end */
+    told("LIST-SERVERS TERMINAL", NULL, NULL, LSV_HEAD);
+    told("LIST-SERVERS TERMINAL,X", NULL, NULL, LSV_HEAD);
+    told("LIST-SERV TERMINAL", NULL, NULL, LSV_HEAD);
+    asked("LIST-SERVERS", NULL, NULL, "OUTPUT FILE: ");
+    told("LIST-SERVERS", "", NULL, "OUTPUT FILE: " NL LSV_HEAD);
+    told("LIST-SERVERS NOSUCHFILE", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
+    told("LIST-SERVERS \"LSVX\"", NULL, NULL, "");
+    /* LIST-RT-ACCOUNT: the accounting state and its file are not carved */
+    stops("LIST-RT-ACCOUNT", NULL);
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 after the RT lists");
+}
+
 int main(void)
 {
     setup();
@@ -2169,6 +2227,7 @@ int main(void)
     schedule();
     rt_on_off();
     friends();
+    list_rt_commands();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

@@ -2996,3 +2996,29 @@ makes is byte-equal to lane 2. Tests: test_mon_handlers (50B abbreviated name, 2
 descriptor, 162B to device 0), each watched failing first. Open: what SINTRAN does with text sent
 to device 0; that a text in place never starts with words that pass the descriptor test
 (inference).
+
+## M106 - LIST-RT-PROGRAMS, LIST-SERVERS, LIST-RT-ACCOUNT: layout built as SINTRAN III's, the values below are not kept and stop by name (open, 2026-12-09)
+
+Built at the @ prompt (`mon_command_line.c`, test `command_line` `list_rt_commands`) from the carve of S3CP LRTPR
+072744B, LSSRV 107053B and 122403B (NDInsight `tools/sintran-segment-carver/versions/L-VSX-500/re/command-processor/LIST-RT/`)
+and lane 2 (nd-lang `docs/measurements/list-rt-commands-2026-12-09.md`, command file LRT1 as SYSTEM): the question
+OUTPUT FILE:, an answer on the line, a second parameter passed over, NO SUCH FILE NAME framed for a file that is not
+there, a new file in quotes, the abbreviations, the headings and the column widths. By the owner's decision of
+2026-12-09 the contents are this system's own (its RT descriptions and its registered XMSG names), never the real
+machine's. A value ndmonlib does not keep stops the command by name before anything is printed:
+
+- LIST-RT-PROGRAMS of a terminal's background program BAKnn: PRITY (word 3), STATU (word 1), WLINK (word 13B), the
+  register block (word 25B) and ACT1S/ACT2S (words 14B, 15B) are SINTRAN III's own state and not kept (M43;
+  `MonRtDescription.kept`). Every system has BAK01 to BAK99 here, so LIST-RT-PROGRAMS always stops on BAK01 today.
+  Lane 2 showed the idle BAKnn at priority 64 and BAK01 between 36 and 48 while it ran the command; where those
+  come from is not carved.
+- LIST-RT-PROGRAMS of an RT-LOADER program that runs, waits in the time queue or has REPEAT set: the state texts
+  READY, W-QUEUE, RTWAIT, IO-WAIT and the time left need WLINK, TLINK and DTIM, which are not kept. A passive one
+  is printed (PRITY = the ACTUAL line's priority, P = register 0, ACT2S then ACT1S, RTOFF).
+- LIST-SERVERS with any XMSG name registered with XROUT: the start code, the RT program and the version text the
+  real table holds are not kept. What table LSSRV walks (106660B read through the other page table, filled at run
+  time) is not carved. With no name registered the heading and the line end are printed.
+- LIST-RT-ACCOUNT: 122403B tests the resident word 007247B (177777B: "NOT IMPLEMENTED") and opens a file whose
+  name is in a buffer filled at run time (146206B); neither is carved, and no RT accounting is kept. Lane 2 gave
+  ACCOUNTING ERROR: FILE SYSTEM ERROR: / NO SUCH FILE NAME for every form. Stops by name.
+- The three commands inside a MODE job with a parameter missing (not measured).

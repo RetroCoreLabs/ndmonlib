@@ -27,6 +27,7 @@
 #include "ndmon/mon_session.h"
 #include "ndmon/mon_segments.h"
 #include "ndmon/mon_terminal_state.h"
+#include "ndmon/mon_xmsg.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -1276,6 +1277,123 @@ static int run_list_rt_description(const Fields* f, const char* text, char* why,
     return MON_COMMAND_DONE;
 }
 
+/* ---- LIST-RT-PROGRAMS, LIST-SERVERS, LIST-RT-ACCOUNT ----
+ * S3CP routines LRTPR 072744B, LSSRV 107053B and 122403B (L07 command table records 052643B, 053557B, 053713B), carved
+ * in NDInsight .../versions/L-VSX-500/re/command-processor/LIST-RT/README.md and measured on lane 2 (nd-lang
+ * docs/measurements/list-rt-commands-2026-12-09.md, command file LRT1 as SYSTEM on terminal 1). By the owner's
+ * decision of 2026-12-09 the layout is SINTRAN III's and the contents are this system's own: the RT descriptions
+ * ndmonlib holds (the terminals' background programs, the RT-LOADER's programs) and the XMSG names registered with
+ * XROUT here. A value ndmonlib does not keep stops the command by name before anything is printed (BUGS.md M106). */
+
+/* The heading of LIST-RT-PROGRAMS: the text at 072657B, "$$" two line ends [byte]. */
+#define LRT_HEADING "  NAME  RT-DESC  PRIOR STATUS    P-REG  T.LEFT  INTERV   ACTUAL SEGM\r\n\r\n"
+
+/* One LIST-RT-PROGRAMS line of an RT-LOADER program (MonRtProgram), as LRTPR prints a description (072754B-073075B):
+ * the name in 8 characters, blanks in front (036530B: a 0 character becomes a space); the address %7oB (040325B);
+ * PRITY, word 3, in decimal in 7 (040413B); the state text of 8 characters (031522B: " RTWAIT ", " PASSIVE",
+ * " IO-WAIT", " READY  ", " W-QUEUE"); the P register, word 0 of the register block RTDLG points at, %7oB; the time
+ * left and the interval, 7 spaces each (031553B) when the program is not in the time queue (TLINK 0) and not
+ * periodic (STATU bit 12); ACT2S (word 15B) then ACT1S (word 14B), %7oB each; " RTOFF" when STATU bit 9 is set;
+ * the line end (026750B). Column widths measured on lane 2 (LRT1). 0, or -1 with why. */
+static int lrt_loader_line(const MonRtProgram* p, char* line, size_t size, char* why, size_t why_max) {
+    if (strlen(p->name) > 8u) {
+        snprintf(why, why_max, "LIST-RT-PROGRAMS of %s, a name of more than 8 characters (SINTRAN III keeps 8)", p->name);
+        return -1;
+    }
+    if (p->running || p->repeat || p->state != MON_RT_PASSIVE) {
+        /* READY, W-QUEUE, RTWAIT and the time left need the queues SINTRAN III keeps (WLINK, TLINK, DTIM);
+         * ndmonlib keeps none of them (BUGS.md M106) */
+        snprintf(why, why_max, "LIST-RT-PROGRAMS while the RT program %s runs or waits (its queue and time left are not "
+                               "kept; BUGS.md M106)", p->name);
+        return -1;
+    }
+    snprintf(line, size, "%8s%7oB%7u PASSIVE%7oB              %7oB%7oB%s\r\n", p->name, p->address & 0177777u,
+             p->actual.priority, p->regs[0], p->actual.segment2, p->actual.segment1, p->rt_off ? " RTOFF" : "");
+    return 0;
+}
+
+/* LIST-RT-PROGRAMS <output file>: OUTPUT FILE: when missing; an empty answer and TERMINAL the terminal; a second
+ * parameter is passed over (TERMINAL,X listed the same); a file that is not there: NO SUCH FILE NAME framed; "NAME"
+ * a new file, with the same text as the terminal (LRTX:SYMB taken off the pack). The heading, then one line for each
+ * RT description whose name the RT loader knows, in the order of their addresses (the walk 072754B-073101B steps 26B
+ * from the first description to M[004323B]). */
+static int run_list_rt_programs(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* out = field(f, 0);
+    const MonSystem* sys = mon_system();
+    char line[160];
+    int r;
+    (void)text;
+    if (sys->background_rt_count > 0u) {
+        /* PRITY, STATU, WLINK, the register block and ACT1S/ACT2S of BAKnn are SINTRAN III's own state, not kept here
+         * (mon_session.h MonRtDescription.kept; BUGS.md M43, M106) */
+        snprintf(why, why_max, "LIST-RT-PROGRAMS: the priority, state, P register and actual segments of the background "
+                               "program %s are not kept (BUGS.md M106)", sys->background_rt[0].name);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    /* every line is checked before anything is printed, so a stop leaves the terminal as it was */
+    for (size_t i = 0; mon_rt_at(i); i++) {
+        if (lrt_loader_line(mon_rt_at(i), line, sizeof line, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    }
+    const bool to_file = out[0] && !output_is_terminal(out);
+    MonCommandLines lines = {0};
+    MonCommandLines* to = to_file ? &lines : NULL;
+    mon_command_put_line(to, LRT_HEADING);
+    for (size_t i = 0; mon_rt_at(i); i++) {
+        (void)lrt_loader_line(mon_rt_at(i), line, sizeof line, why, why_max);
+        mon_command_put_line(to, line);
+    }
+    if (to_file) {
+        r = output_write(out, &lines, why, why_max);   /* LIST-RT-PROGRAMS NOSUCHFILE: NO SUCH FILE NAME */
+        free(lines.buf);
+        if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+        if (r > 0) return refuse_framed((uint32_t)r);
+    }
+    return MON_COMMAND_DONE;
+}
+
+/* LIST-SERVERS <output file>: the question and the file as LIST-RT-PROGRAMS (LRT1). LSSRV prints 4 spaces (026736B)
+ * and "INDEX   START-CODE    PROGRAM    VERSION" (107026B); for each server a line end first, then INDEX and
+ * START-CODE %7oB with a space between, 9 spaces, the RT program's name with no blanks (036475B skips 0 characters),
+ * 5 spaces and the version text from the server's segment; after the last one a line end (107161B). The servers
+ * are the XMSG names registered with XROUT here (owner 2026-12-09); with none, the heading and the line end. A
+ * registered name stops by name: its start code, its RT program and its version text are not kept (BUGS.md M106). */
+static int run_list_servers(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* out = field(f, 0);
+    struct MonXmsg* k = mon_system()->xmsg;
+    int r;
+    (void)text;
+    if (k) {
+        const MonXroutName* names = mon_xmsg_xrout_names(k);
+        for (unsigned i = 0; i < MON_XROUT_NAMES; i++) {
+            if (names[i].used)
+                return no(why, why_max, "LIST-SERVERS with an XMSG name registered: its start code, RT program and "
+                                        "version text are not kept (BUGS.md M106)");
+        }
+    }
+    const bool to_file = out[0] && !output_is_terminal(out);
+    MonCommandLines lines = {0};
+    mon_command_put_line(to_file ? &lines : NULL, "    INDEX   START-CODE    PROGRAM    VERSION\r\n");
+    if (to_file) {
+        r = output_write(out, &lines, why, why_max);   /* LIST-SERVERS NOSUCHFILE: NO SUCH FILE NAME */
+        free(lines.buf);
+        if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+        if (r > 0) return refuse_framed((uint32_t)r);
+    }
+    return MON_COMMAND_DONE;
+}
+
+/* LIST-RT-ACCOUNT: 122403B prints "$NOT IMPLEMENTED" (122135B) when the resident word 007247B is 177777B, else
+ * reserves, opens a file whose name is in a buffer filled at run time (146206B) and reads it; on lane 2 every form
+ * (no parameter, DUMMY, TERMINAL, X,Y) gave an empty line, "ACCOUNTING ERROR: FILE SYSTEM ERROR:", NO SUCH FILE
+ * NAME and an empty line, with no question. What 007247B holds and which file is opened are not carved, and
+ * ndmonlib keeps no RT accounting, so the command stops by name (BUGS.md M106). */
+static int run_list_rt_account(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    (void)text;
+    return no(why, why_max, "LIST-RT-ACCOUNT: the RT accounting state (resident 007247B) and the file it opens are not "
+                            "carved, and no RT accounting is kept (BUGS.md M106)");
+}
+
 /* RTON <program>, RTOFF <program>: the commands are MON 136B and 137B (L07 command table 052273B, 052277B), so the
  * flag is the one those calls set (mon_136B_EnableRTStart.c). Lane 2 (nd-lang
  * operator-available-schedule-2026-12-09.md): RTON COSPO and RTOFF COSPO printed an empty line, also when the flag
@@ -1828,6 +1946,10 @@ static const Row rows[] = {
     {"RT", PROMPT, NULL, run_rt, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"ABORT", PROMPT, NULL, run_abort, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-RT-DESCRIPTION", PROMPT, NULL, run_list_rt_description, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-RT-PROGRAMS", PROMPT, NULL, run_list_rt_programs, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED,
+     false},
+    {"LIST-SERVERS", PROMPT, NULL, run_list_servers, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-RT-ACCOUNT", PROMPT, NULL, run_list_rt_account, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"BATCH", PROMPT, NULL, run_batch, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"SET-ERROR-DEVICE", PROMPT, NULL, run_set_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"GET-ERROR-DEVICE", PROMPT, NULL, run_get_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
