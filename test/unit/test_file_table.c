@@ -21,6 +21,7 @@
 #include "mon_path.h"
 #include "mon_session.h"
 #include "mon_terminal_state.h"
+#include "mon_terminal_input.h"
 #include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -454,6 +455,60 @@ static void test_unknown_user_is_047(void) {
     unlink(path);
 }
 
+/* Bytes typed while a program computes (the driver has no echo control): nd-lang
+ * docs/measurements/type-ahead-2026-12-09.md, lane 2 terminal 1 (BUGS.md P43). */
+static void test_type_ahead(void) {
+    uint8_t seen[MON_TERM_INPUT_MAX];
+
+    printf("== type-ahead: ESCAPE behind typed bytes, and the 72-byte buffer ==\n");
+
+    /* case f: WHO-IS-ON RETURN, then ESCAPE, typed during the program's wait. On lane 2 the
+     * program broke (USER BREAK) and WHO-IS-ON was never echoed or run. */
+    mon_terminal_state_init();
+    mon_clear_console_queue();
+    mon_session()->tin_driver_echo = false;
+    mon_queue_console_input("WHO-IS-ON\r\x1b");
+    check(mon_console_poll_user_break() == 1, "ESCAPE behind typed-ahead bytes breaks at once");
+    check(mon_tin_count() == 0, "the bytes typed before the ESCAPE are thrown away");
+    {
+        size_t waiting = 99;
+        check(mon_console_count_input(&waiting, NULL) == 1 && waiting == 0, "no byte waits after the break");
+    }
+    check(mon_console_take_pushback() == -1, "nothing is left for the next @");
+    check(strcmp(mon_get_console_output(), "") == 0, "the thrown-away line was never echoed");
+
+    /* case e: 100 bytes typed ahead, then RETURN: 72 kept, the rest and the RETURN thrown away,
+     * with no BEL. */
+    mon_terminal_state_init();
+    mon_clear_console_queue();
+    mon_session()->tin_driver_echo = false;
+    {
+        char line[102];
+        memset(line, 'Z', 100);
+        line[100] = '\r';
+        line[101] = '\0';
+        mon_queue_console_input(line);
+    }
+    check(mon_console_poll_user_break() == 0, "no break in plain bytes");
+    check(mon_tin_count() == 72u, "the buffer keeps 72 bytes");
+    check(mon_tin_peek(seen, NULL, sizeof seen) == 72u && seen[71] == 'Z', "72 Z, the RETURN not kept");
+    check(strchr(mon_get_console_output(), 7) == NULL, "no BEL for the bytes thrown away");
+    check(mon_console_poll_user_break() == 0 && mon_tin_count() == 72u,
+          "the thrown-away bytes are gone from the console");
+
+    /* case e: 40 X RETURN 40 Y RETURN: the X line whole, then 31 Y, no RETURN (40 + 1 + 31 = 72). */
+    mon_terminal_state_init();
+    mon_clear_console_queue();
+    mon_session()->tin_driver_echo = false;
+    mon_queue_console_input("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\r"
+                            "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY\r");
+    (void)mon_console_poll_user_break();
+    check(mon_tin_peek(seen, NULL, sizeof seen) == 72u && seen[40] == '\r' && seen[41] == 'Y' && seen[71] == 'Y',
+          "40 X, RETURN, 31 Y: 72 bytes");
+    mon_terminal_state_init();
+    mon_clear_console_queue();
+}
+
 int main(void) {
     printf("File table tests\n");
     setup();
@@ -469,6 +524,7 @@ int main(void) {
     test_reservations_of_two_sessions();
     test_session_end();
     test_feed_typed_line();
+    test_type_ahead();
     test_unknown_user_is_047();
 
     teardown();

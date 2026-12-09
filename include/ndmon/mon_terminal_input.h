@@ -2,11 +2,12 @@
  * The terminal input buffer of a session (BUGS.md M36).
  *
  * SINTRAN III runs every byte typed at a terminal through its input driver when the byte
- * comes in (017-S3SMPIT 055227B..055276B), whether or not a program is reading: the echo
- * test, the drop of a byte the echo strategy refuses (BEL echoed in its place) and the
- * break test are done then, with the tables in force at that moment, and the byte is
- * stored in the terminal's input buffer with its break bit. The read calls take the
- * stored bytes later.
+ * comes in (017-S3SMPIT 055227B..055276B), whether or not a program is reading: the escape
+ * test always; while the driver has echo control (DFLAG 5ECHO) also the echo test, the drop
+ * of a byte the echo strategy refuses (BEL echoed in its place) and the break test, with the
+ * tables in force at that moment; without it the byte is stored untested and the read that
+ * takes it tests it. A byte that comes in when the buffer is full (MON_TERM_INPUT_TERMINAL
+ * bytes) is thrown away with no BEL. The read calls take the stored bytes later.
  *
  * ndmonlib does the same here. A console whose bytes are typed (ConsoleIO is_typed) has
  * every byte it holds moved through the driver step into the buffer each time
@@ -35,8 +36,9 @@
                              * enabled: a user break, taken from the console, not data */
 
 /* Move every byte a typed console holds now through the driver step into the buffer. Stops
- * before an escape character (left in the console for the ESCAPE poll and the reads) and
- * when the buffer is full. Does nothing for a script console. Never waits. */
+ * before an escape character (left in the console for the ESCAPE poll and the reads); a byte
+ * that finds the buffer full is taken from the console and thrown away. Does nothing for a
+ * script console. Never waits. */
 void mon_tin_arrive(void);
 
 /* Take the oldest byte. When the buffer is empty a byte is taken from the console and put

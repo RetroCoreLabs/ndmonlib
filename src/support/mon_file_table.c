@@ -2727,8 +2727,9 @@ int mon_console_wait_for_input(void) {
 }
 
 int mon_console_poll_user_break(void) {
-    /* The bytes typed while the program computes come in now: echoed as they are typed
-     * (BUGS.md M36). An escape character is left in the console for the test below. */
+    /* The bytes typed while the program computes come in now, in order, up to the first escape
+     * character, which is left in the console for the test below (BUGS.md M36): so an ESCAPE typed
+     * behind bytes typed ahead is seen at once. */
     mon_tin_arrive();
     if (!mon_session()->console || !mon_session()->console->peek_char) return 0;
     int c = mon_session()->console->peek_char(mon_session()->console->context);
@@ -2738,6 +2739,11 @@ int mon_console_poll_user_break(void) {
     if (mon_is_escape_break(1, (uint8_t)c)) {
         (void)mon_terminal_page_input((uint8_t)c);   /* page count starts again (13-MRES-SINI 110073B) */
         if (mon_session()->console->read_char) mon_session()->console->read_char(mon_session()->console->context);  /* consume ESC */
+        /* The bytes typed before the ESCAPE are thrown away: lane 2, WHO-IS-ON RETURN typed during a
+         * program's wait and then ESCAPE gave USER BREAK, and WHO-IS-ON was never echoed or run
+         * (nd-lang docs/measurements/type-ahead-2026-12-09.md section 2 case f). Which routine empties
+         * the buffer in SINTRAN III (ESCAPE, or the abort after it) is not read. */
+        mon_tin_discard();
         mon_last_error_user_break();
         return 1;
     }

@@ -1309,8 +1309,11 @@ static void count_break(void)
     mon_terminal_set_brkmax(1u, 1u);
     s_keys = "ab";
     mon_tin_arrive();
-    check(mon_tin_count() == 1u && !s.tin_driver_echo && strcmp(s_echo, "a") == 0,
-          "count break: a typed with BRKMAX 1 breaks, the driver's echo goes off, b waits untested");
+    /* b comes in after the break: stored without the echo and break tests (MP-P2-TERM-DRIV
+     * 055036B..055063B), which the read that takes it does */
+    check(mon_tin_count() == 2u && !s.tin_driver_echo && strcmp(s_echo, "a") == 0 &&
+              s.tin_untested[s.tin_head] == 0u && s.tin_untested[s.tin_head + 1u] == 1u,
+          "count break: a typed with BRKMAX 1 breaks, the driver's echo goes off, b is stored untested");
     mon_terminal_state_reset();
     (void)mon_session_serve(before);
     s_n = 0;
@@ -1319,9 +1322,9 @@ static void count_break(void)
 /* DFLAG 5ALEC (13-MRES-SINI.NPL lines 89-95): at a break the driver sets it when the buffer is
  * full after the byte is put (FYLLE = HENTE, "whole buffer is echoed by driver"), and TTGET then
  * gives no echo to the bytes that came after (lines 260-263); a read that finds the buffer empty
- * clears it (line 247). ndmonlib's buffer holds MON_TERM_INPUT_MAX bytes; SINTRAN III's own size
- * is not measured (BUGS.md M7). */
-static char s_full[MON_TERM_INPUT_MAX + 4u];
+ * clears it (line 247). The buffer holds MON_TERM_INPUT_TERMINAL bytes (72, measured on lane 2); a
+ * byte that comes in when it is full is thrown away, so Q is typed after the buffer is emptied. */
+static char s_full[MON_TERM_INPUT_TERMINAL + 4u];
 static void all_echoed(void)
 {
     MonSession s;
@@ -1329,16 +1332,16 @@ static void all_echoed(void)
     uint8_t b = 0;
     bool brk = false;
     typed_session(&s, 5, 0);
-    memset(s_full, 'x', MON_TERM_INPUT_MAX - 1u);
-    s_full[MON_TERM_INPUT_MAX - 1u] = '\r';
-    s_full[MON_TERM_INPUT_MAX] = 'Q';
-    s_full[MON_TERM_INPUT_MAX + 1u] = '\0';
+    memset(s_full, 'x', MON_TERM_INPUT_TERMINAL - 1u);
+    s_full[MON_TERM_INPUT_TERMINAL - 1u] = '\r';
+    s_full[MON_TERM_INPUT_TERMINAL] = '\0';
     s_keys = s_full;
     mon_tin_arrive();
-    check(mon_tin_count() == MON_TERM_INPUT_MAX && !s.tin_driver_echo,
+    check(mon_tin_count() == MON_TERM_INPUT_TERMINAL && !s.tin_driver_echo && s.tin_all_echoed,
           "5ALEC: the buffer is full at the break of CR, the driver's echo is off");
     mon_tin_discard();
     echo_clear();
+    s_keys = "Q";
     check(mon_tin_take(false, &b, &brk) == MON_TIN_BYTE && b == 'Q' && s_echo_n == 0u,
           "5ALEC: Q typed after the full buffer is read with no echo");
     s_keys = "R";
@@ -1351,10 +1354,11 @@ static void all_echoed(void)
 
     /* a break with room left: no 5ALEC, the bytes after it are echoed by the reader (line 94) */
     typed_session(&s, 5, 0);
-    s_keys = "x\rQ";
+    s_keys = "x\r";
     mon_tin_arrive();
     mon_tin_discard();
     echo_clear();
+    s_keys = "Q";
     check(mon_tin_take(false, &b, &brk) == MON_TIN_BYTE && b == 'Q' && strcmp(s_echo, "Q") == 0,
           "5ALEC not set: Q typed after the break is echoed when it is read");
     mon_terminal_state_reset();

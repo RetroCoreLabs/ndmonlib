@@ -193,7 +193,12 @@ typedef struct MonProgram {
 
 #define MON_STDIO_AHEAD_MAX  4096u  /* bytes 313B and 66B can see waiting (BUGS.md M7) */
 #define MON_PROGRAM_DEPTH    8u     /* programs one session keeps under the running one */
-#define MON_TERM_INPUT_MAX   4096u  /* SINTRAN III's own buffer size not measured (BUGS.md M7) */
+#define MON_TERM_INPUT_MAX   4096u  /* room in the session record; the buffer takes MON_TERM_INPUT_TERMINAL */
+/* The bytes the own terminal's input buffer takes: the input datafield's MAX, set per terminal at
+ * generation (ND-60.112.01 appendix A, words 15B MAX and 20B CFREE). A typed byte that comes in when
+ * CFREE is 0 is thrown away, with no BEL (MP-P2-TERM-DRIV.NPL 055000B: TINFO BONE 5BFUL; GO BFULL).
+ * 72 is measured on lane 2, terminal 1 (nd-lang docs/measurements/type-ahead-2026-12-09.md). */
+#define MON_TERM_INPUT_TERMINAL 72u
 #define MON_COMMAND_BUFFER   256u
 #define MON_USER_NAME_MAX    32u
 #define MON_COMMAND_RECORDS  128u
@@ -322,6 +327,10 @@ typedef struct MonSession {
      * stored), each with its break bit, oldest first. Every terminal read takes from here. */
     uint8_t       tin_byte[MON_TERM_INPUT_MAX];
     uint8_t       tin_brk[MON_TERM_INPUT_MAX];
+    /* 1: the byte came in while the driver did not have echo control (DFLAG 5ECHO off): stored
+     * without the echo and break tests (MP-P2-TERM-DRIV 055026B..055050B), which the read that
+     * takes it does, with the tables then in force (TTGET). Its tin_brk is not set yet. */
+    uint8_t       tin_untested[MON_TERM_INPUT_MAX];
     size_t        tin_head;
     size_t        tin_count;
     /* The line to the own terminal is gone (SINTRAN III's FLAGB bit 5LSTA, "line dead",
@@ -330,8 +339,8 @@ typedef struct MonSession {
     bool          tin_line_dead;
     /* DFLAG bit 5ECHO of the own terminal: while on, a typed byte goes through the driver
      * step (echo, drop, break) when it comes in; the driver turns it off at the first break
-     * (MP-P2-TERM-DRIV 055025B..055100B) and the bytes after it wait untested in the console,
-     * to get the same step from the read that takes them, with the reader's tables (TTGET,
+     * (MP-P2-TERM-DRIV 055025B..055100B) and the bytes after it are stored untested
+     * (tin_untested), to get the same step from the read that takes them, with the reader's tables (TTGET,
      * 13-MRES-SINI 110652B..110671B). On when a read finds nothing waiting (TTGET 110616B,
      * MP-P2-N500 141402B). Starts off: inference - the line before the program (the command
      * that started it) ended at its break, which turned 5ECHO off. */
