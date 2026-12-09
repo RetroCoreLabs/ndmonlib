@@ -407,6 +407,10 @@ const MonXmsgNetOps *mon_xmsg_net(const MonXmsg *k);
  * over the 13-byte TAD open that came with XMCSM 0400h). 1, or MON_XMSG_NOT_BUILT (mon_xmsg_why) for a case not measured: a closed
  * port or a stale random part, a port with its wake-up bit set, no free message. */
 int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in);
+/* 1 when port_word (the 16-bit port word of a sub-header) names a port open here with that random
+ * part, else 0. The link asks it before it acknowledges a data frame: a frame for a port that is not
+ * open is refused with XEIMA and not acknowledged (BUGS.md M79 item 6). */
+int mon_xmsg_net_port_open(const MonXmsg *k, uint16_t port_word);
 /* The other side refused a message this kernel sent (sent: what went out). A secure message
  * refused XEIMA comes back to its port as XMTRE with status XEIMA and the destination's magic as
  * its sender (MONYQ section 4: XFRCV T 4 X 177755B, XFMST the destination, the bytes as sent).

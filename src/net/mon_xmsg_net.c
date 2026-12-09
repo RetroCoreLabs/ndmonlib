@@ -3,10 +3,14 @@
  *
  * Each link is one libxmsg node (framing, LAPB, datagram numbers, acknowledgements). The node is
  * set up so that ndmonlib's kernel, not libxmsg, decides about every datagram:
- *  - reject_closed_ports off: every data frame comes to the unhandled callback (and is
- *    acknowledged); the kernel says whether the port is open. A frame for a port that is not open
- *    stops by name: what a real SINTRAN III sends back for one was not seen in the MONYQ run (the
- *    XEIMA frame there came from libxmsg).
+ *  - reject_closed_ports on, with the port_open callback: before a data frame is acknowledged,
+ *    the node asks the kernel (mon_xmsg_net_port_open) whether its port word is open here. Open:
+ *    acknowledged and given to the kernel. Not open: refused with a 14-byte error frame (subtype
+ *    07, Flags1 the refused frame's own, Flags2 FFEDh XEIMA) and no acknowledgement, as real
+ *    SINTRAN III systems answer it (NDInsight SINTRAN/XMSG/DOC/captures/TRIO-SEQUENCE-2026-08-11,
+ *    four NetErr FFED at the refused frame's Flags1, none acknowledged); the kernel never sees it
+ *    (BUGS.md M79 item 6; the frame: D100's TADADM FD poll to a dead TAD port, nd-lang
+ *    docs/measurements/d100-copy-connect-to-2026-12-09.md fault 2).
  *  - answer_routing and answer_names off: every datagram for port 0 (letters, XSGSY and XSGNI
  *    questions) comes to on_letter and goes to ndmonlib's XROUT (mon_xmsg_net_letter), which serves
  *    the measured letters and stops by name on the rest.
@@ -189,9 +193,21 @@ static void to_kernel(NetLink *l, const XmsgDatagram *dg)
     if (mon_xmsg_net_deliver(l->net->k, &in) != 1) stop_by_name(l->net, mon_xmsg_why(l->net->k));
 }
 
+/* The node asks, inside its receive path, before it acknowledges a data frame for a port word no
+ * session of it owns. Answered from the kernel's port table at once; nothing calls the node back. */
+static bool on_port_open(void *ctx, uint16_t port)
+{
+    const NetLink *l = ctx;
+    return mon_xmsg_net_port_open(l->net->k, port) == 1;
+}
+
 static void on_unhandled(void *ctx, const XmsgDatagram *dg)
 {
-    to_kernel(ctx, dg);
+    NetLink *l = ctx;
+    /* The node also gives a frame it refused with XEIMA (port not open: on_port_open said no) to
+     * this callback after the refusal went out. It is not for the kernel: SINTRAN drops it. */
+    if (dg->has_subhdr && dg->sub.dst_port != 0u && !mon_xmsg_net_port_open(l->net->k, dg->sub.dst_port)) return;
+    to_kernel(l, dg);
 }
 
 static void session_datagram(XmsgSession *s, const XmsgDatagram *dg, uint32_t now_ms)
@@ -474,7 +490,7 @@ int mon_xmsg_net_link_add(MonXmsgNet *n, uint16_t lu, const MonXmsgLinkIo *io)
     XmsgNodeConfig cfg;
     xmsg_node_config_default(&cfg, system);
     cfg.own_system = system;
-    cfg.reject_closed_ports = false;
+    cfg.reject_closed_ports = true;
     cfg.answer_routing = false;
     cfg.answer_names = false;
     XmsgPorts ports;
@@ -488,6 +504,7 @@ int mon_xmsg_net_link_add(MonXmsgNet *n, uint16_t lu, const MonXmsgLinkIo *io)
     cb.peer_reach = on_peer_reach;
     cb.on_letter = on_letter;
     cb.unhandled = on_unhandled;
+    cb.port_open = on_port_open;
     if (xmsg_node_init(&l->node, &cfg, &ports, &cb) != XMSG_OK) {
         l->used = 0;
         return 0;

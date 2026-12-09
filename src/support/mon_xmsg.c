@@ -845,9 +845,17 @@ static void queue_tail(MonXmsg *k, XmsgPort *p, uint16_t m)
     queued(k);
 }
 
+int mon_xmsg_net_port_open(const MonXmsg *k, uint16_t port_word)
+{
+    if (!k) return 0;
+    const uint32_t pn = (uint32_t)port_word >> 7;
+    return pn != 0u && pn <= MON_XMSG_PORTS && k->ports[pn - 1u].open
+           && k->ports[pn - 1u].random == (port_word & 0x7Fu);
+}
+
 int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
 {
-    char text[200];
+    char text[240];
     if (!k) return MON_XE_NRU;
     k->why[0] = '\0';
     const uint32_t pn = (uint32_t)in->dst_port >> 7;
@@ -856,11 +864,12 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
                        (unsigned)in->src_system, (unsigned)in->dst_system, (unsigned)k->system);
         return not_built(k, text);
     }
-    if (pn == 0u || pn > MON_XMSG_PORTS || !k->ports[pn - 1u].open
-        || k->ports[pn - 1u].random != (in->dst_port & 0x7Fu)) {
+    if (!mon_xmsg_net_port_open(k, in->dst_port)) {
+        /* The link refuses such a frame with XEIMA before it is acknowledged (mon_xmsg_net.c asks
+         * mon_xmsg_net_port_open); a frame that gets here was acknowledged for a port that is not open. */
         (void)snprintf(text, sizeof text,
-                       "a message from %u:%04X for port word %04X, which is not open here: SINTRAN answers it with an XEIMA "
-                       "error frame and no acknowledgement, which this link cannot send yet (BUGS.md M79 item 6)",
+                       "a message from %u:%04X for port word %04X, which is not open here, came past the link's XEIMA "
+                       "check: an acknowledged message for a closed port is not measured",
                        (unsigned)in->src_system, (unsigned)in->src_port, (unsigned)in->dst_port);
         return not_built(k, text);
     }

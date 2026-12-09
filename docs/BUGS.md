@@ -49,7 +49,8 @@ failed first; the L and C open checks then changed from a reply to an ended conv
   closed, its seat is given back (`fa_server_forget`), the reason goes to the log (warning) and to
   `mon_fa_service_ended`, and the other conversations are served. Before, one open stopped the whole server, and
   every client waited 5 minutes for "NO ANSWER FROM REMOTE SYSTEM". The client of the ended conversation still
-  gets no answer for it; a later message of its to the closed port stops by name in the network layer (M79 item 6).
+  gets no answer for it; a message from another system to a port word not open in the XMSG kernel is refused with XEIMA by the
+  network layer (M79 item 6); that the closed session port is such a port word was not checked here.
   The send faults and the session-port checks still stop the whole server.
 - **The access characters L, C, H** (read opens of the same COPY-FILE form; `V` against libxmsg's server, `T`, `U`,
   `.` in the captures) have no known meaning: RetroIO's server reads the byte after the apostrophe as an unused
@@ -595,19 +596,18 @@ Still stopped by name (not measured):
    current message, a second forwarded message, a secure XSLET to another system, an empty message, a
    message longer than one data frame from a buffer larger than the message (stops: a long message's XMCSM
    is the total length in the one capture, sent from a buffer of that length), one longer than two frames.
-6. Receiving: a frame for a port that is not open here. What a real SINTRAN III sends back is now known
-   from captures between real systems, not from lane 2: a 14-byte subtype-07 error frame, Flags1 the
-   refused frame's own, Flags2 FFEDh (XEIMA, -19), and no acknowledgement (NDInsight
-   `SINTRAN/XMSG/DOC/captures/TRIO-SEQUENCE-2026-08-11/FINDINGS.md` and its `seq.txt`/`allpairs.txt`
-   decodes, e.g. `100 102 NetErr 0091 FFED` right after 102's `Data 0091`, with no Ack from 100 in
-   between; read in the decoded lists, the pcap bytes not decoded again here). ndmonlib cannot send it:
-   the link's libxmsg node is run with `reject_closed_ports` off (the kernel, not libxmsg, knows which
-   ports are open), so the node has ALREADY acknowledged the frame when the kernel sees it, and libxmsg
-   has no call for the host to send a subtype-07 frame (request below). So the kernel still stops the
-   link by name. Seen 2026-12-09 with a private copy of D100 (nd-lang
-   `docs/measurements/d100-copy-connect-to-2026-12-09.md`): D100's TADADM polled the dead CONNECT-TO's
-   TAD port every ~60 s with the 6-byte FD message (`00 00 00 02 fd 00`, role 54h, from 100:0353) and
-   the second poll ended the link. A port
+6. Receiving. BUILT 2026-12-09: a frame for a port that is not open here gets real SINTRAN III's answer,
+   a 14-byte subtype-07 error frame, Flags1 the refused frame's own, Flags2 FFEDh (XEIMA, -19), and no
+   acknowledgement (NDInsight `SINTRAN/XMSG/DOC/captures/TRIO-SEQUENCE-2026-08-11/FINDINGS.md`, `seq.txt`:
+   `100 102 NetErr 0091 FFED` right after 102's `Data 0091`, no Ack between; read in the decoded lists).
+   The link's node runs with `reject_closed_ports` on and libxmsg's `port_open` callback (pin 6c47e5a,
+   callback from 3fc6ec8) answered by `mon_xmsg_net_port_open` from the kernel's port table; the kernel
+   never sees the refused frame and the link goes on. Test `test_xmsg_net` part 6 (failed first, 11
+   checks): D100's TADADM FD poll to a dead TAD port (nd-lang `docs/measurements/d100-copy-connect-to-2026-12-09.md`
+   fault 2: `00 00 00 02 fd 00`, 82h/54h, 100:0353 -> 19999:0175) sent twice, each answered by exactly
+   `21 13 00 07 00 64 4e 1f <Flags1> ff ed <checksum>` and no Ack; the same poll to an open port is
+   acknowledged and received T 3. Not measured on lane 2 (no lane-2 capture of a refusal exists). Still
+   stops by name: a port
    with its wake-up bit set, an XMTHI message for a port with messages queued (its place), any other
    role byte (08h, 80h, C4h were sent but not received), XMCSM other than the length, 0100h, 0400h.
 7. XSGSY (113B) from another system about THIS system is answered (2026-12-09): D100's own answer to the
@@ -625,14 +625,6 @@ Still stopped by name (not measured):
 8. A refusal of a forwarded message, and any error code but XEIMA.
 9. A full send window (waiting for room is not built).
 
-Requests to the libxmsg owner (hdlcgw session):
-
-- (2026-12-09) A way for the host to say which port words are open, so that `reject_closed_ports`
-  answers a frame for a closed kernel port with the XEIMA error frame and no acknowledgement, as real
-  SINTRAN does (item 6 above): for example a config callback `bool (*port_open)(void *ctx, uint16_t
-  port)` asked where `port_is_open` is asked today, or a public call that sends a subtype-07 frame
-  for a given peer and Flags1 before the frame is acknowledged. Today `port_is_open` only knows the
-  node's own sessions (at most XMSG_MAX_SESSIONS = 4), and the kernel has 128 ports.
 
 - `xmsg_subhdr.h` says XMCSM is the class word 0400h on a letter. Lane 2's letters from programs and
   XROUT's forward carried the body length; XMSG-COMMAND's XSDSY letter carried 0100h. The comment

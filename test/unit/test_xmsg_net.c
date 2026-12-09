@@ -73,16 +73,16 @@ typedef struct Seen {
 static byte_frame_rx seen_rx;
 static uint8_t seen_rx_buf[XMSG_LAPB_N1 + 4];
 
-static void note_frames(Seen *s, const uint8_t *bytes, size_t len)
+static void note_frames_rx(byte_frame_rx *rx, Seen *s, const uint8_t *bytes, size_t len)
 {
     size_t off = 0;
     while (off < len) {
         size_t used = 0;
-        const byte_frame_rx_status st = byte_frame_rx_feed(&seen_rx, bytes + off, len - off, &used);
+        const byte_frame_rx_status st = byte_frame_rx_feed(rx, bytes + off, len - off, &used);
         off += used;
         if (st != BYTE_FRAME_RX_FRAME) continue;
         size_t flen = 0;
-        const uint8_t *f = byte_frame_rx_frame(&seen_rx, &flen);
+        const uint8_t *f = byte_frame_rx_frame(rx, &flen);
         if (!f || flen < 2u + SINTRAN_HDR_SIZE || (f[1] & 1u) != 0u) continue;   /* I frames only */
         XmsgDatagram dg;
         if (xmsg_dg_parse(f + 2, flen - 2u, &dg) != XMSG_OK) continue;
@@ -103,6 +103,11 @@ static void note_frames(Seen *s, const uint8_t *bytes, size_t len)
         s->length_word[s->count] = (uint16_t)((f[12] << 8) | f[13]);   /* the header length word, frame offset 12 */
         s->count++;
     }
+}
+
+static void note_frames(Seen *s, const uint8_t *bytes, size_t len)
+{
+    note_frames_rx(&seen_rx, s, bytes, len);
 }
 
 /* ---- the far end of part 1: a bare libxmsg node, system 901, one session ---- */
@@ -502,14 +507,14 @@ static void test_against_capture_node(void)
         }
     }
 
-    /* A frame to a port that is not open here: stops by name. */
+    /* A frame to a port that is not open here: refused with XEIMA, the link goes on (test_closed_port). */
     CHECK(xmsg_node_send_begin(&peer, &body, &cap) == XMSG_OK);
     memcpy(body, "NOPORT", 6u);
     XmsgSubhdr sub2 = {0x82u, 0x00u, 100u, 0x7F01u, 901u, far_port, 6u};
     CHECK(xmsg_node_send_commit(&peer, 100u, &sub2, 6u, now_ms, NULL) == XMSG_OK);
     pump_peer();
-    CHECK(net_status == MON_XMSG_NOT_BUILT);
-    CHECK(net_why != NULL && strstr(net_why, "not open") != NULL);
+    CHECK(net_status == 0);
+    CHECK(mon_xmsg_receive(k_a, CLIENT, 0u, port, &r) == 0);
 
     mon_xmsg_net_destroy(net_a);
     mon_xmsg_stop(k_a);
@@ -1156,6 +1161,166 @@ static void test_xsgsy_about_this_system(void)
     mon_xmsg_stop(k_a);
 }
 
+/* ---- part 6: a message for a port that is not open here (BUGS.md M79 item 6) ----
+ * nd-lang docs/measurements/d100-copy-connect-to-2026-12-09.md fault 2, run 3: a private D100 copy
+ * (system 100) sends TADADM's FD poll to the TAD port of a CONNECT-TO that had ended on sintranx
+ * (system 19999 = 4E1Fh). The I frame at 390.082, after its two LAPB bytes:
+ *   21 13 00 0e 4e 1f 00 64 00 15 00 06 90 40  21 00 82 54 4e 1f 01 75 00 64 03 53 00 06  00 00 00 02 fd 00
+ * Sub-header: frame flags 82h, role 54h, to 19999:0175, from 100:0353, XMCSM 0006. Real SINTRAN III
+ * answers data for a closed port with a 14-byte error frame, subtype 07, Flags1 the refused frame's
+ * own, Flags2 FFEDh (XEIMA), and no acknowledgement (NDInsight SINTRAN/XMSG/DOC/captures/
+ * TRIO-SEQUENCE-2026-08-11, seq.txt: "NetErr 0091 FFED step +0 from 0091" and three more). */
+static byte_frame_rx peer_rx;
+static uint8_t peer_rx_buf[XMSG_LAPB_N1 + 4];
+static Seen seen_p;   /* what the D100 side sent */
+
+static void pump_closed(void)
+{
+    for (int round = 0; round < 50 && (to_a.len || to_peer.len); round++) {
+        if (to_peer.len) {
+            uint8_t tmp[sizeof to_peer.buf];
+            const size_t n = to_peer.len;
+            memcpy(tmp, to_peer.buf, n);
+            to_peer.len = 0;
+            note_frames(&seen_a, tmp, n);
+            (void)xmsg_node_feed(&peer, tmp, n, now_ms);
+        }
+        if (to_a.len) {
+            uint8_t tmp[sizeof to_a.buf];
+            const size_t n = to_a.len;
+            memcpy(tmp, to_a.buf, n);
+            to_a.len = 0;
+            note_frames_rx(&peer_rx, &seen_p, tmp, n);
+            const int st = mon_xmsg_net_input(net_a, LU, tmp, n, now_ms, &net_why);
+            if (st != 1) net_status = st;
+        }
+    }
+}
+
+static void pass_time_closed(uint32_t ms)
+{
+    const uint32_t end = now_ms + ms;
+    while (now_ms < end) {
+        now_ms += 50u;
+        (void)xmsg_node_tick(&peer, now_ms);
+        const int st = mon_xmsg_net_tick(net_a, now_ms, &net_why);
+        if (st != 1) net_status = st;
+        pump_closed();
+    }
+}
+
+/* The FD poll from 100:0353 to port word dst on 19999; returns its Flags1 as sent (or -1). */
+static int send_fd_poll(uint16_t dst)
+{
+    static const uint8_t fd_poll[6] = {0x00, 0x00, 0x00, 0x02, 0xFD, 0x00};
+    uint8_t *body = NULL;
+    size_t cap = 0;
+    memset(&seen_p, 0, sizeof seen_p);
+    memset(&seen_a, 0, sizeof seen_a);
+    if (xmsg_node_send_begin(&peer, &body, &cap) != XMSG_OK) return -1;
+    memcpy(body, fd_poll, sizeof fd_poll);
+    XmsgSubhdr sub = {0x82u, 0x54u, 19999u, dst, 100u, 0x0353u, 6u};
+    if (xmsg_node_send_commit(&peer, 19999u, &sub, sizeof fd_poll, now_ms, NULL) != XMSG_OK) return -1;
+    pump_closed();
+    pass_time_closed(200u);
+    for (int i = 0; i < seen_p.raw_count; i++) {
+        /* the D100 side's data frame: its sub-header and body as in the capture */
+        if (seen_p.raw_len[i] == 34u && seen_p.raw[i][3] == 0x0Eu) {
+            const uint8_t want_tail[20] = {0x21, 0x00, 0x82, 0x54, 0x4E, 0x1F, (uint8_t)(dst >> 8), (uint8_t)dst,
+                                           0x00, 0x64, 0x03, 0x53, 0x00, 0x06, 0x00, 0x00, 0x00, 0x02, 0xFD, 0x00};
+            CHECK(memcmp(seen_p.raw[i] + 14, want_tail, sizeof want_tail) == 0);
+            return (int)seen_p.hdr_flags1[i];
+        }
+    }
+    return -1;
+}
+
+static void test_closed_port(void)
+{
+    const char *why = "";
+    net_status = 0;
+    net_why = NULL;
+    to_a.len = 0;
+    to_peer.len = 0;
+    now_ms = 0;
+    memset(&seen_a, 0, sizeof seen_a);
+    memset(&seen_p, 0, sizeof seen_p);
+    CHECK(byte_frame_rx_init(&seen_rx, seen_rx_buf, sizeof seen_rx_buf, true) == 0);
+    CHECK(byte_frame_rx_init(&peer_rx, peer_rx_buf, sizeof peer_rx_buf, true) == 0);
+
+    /* The header checksum libxmsg writes, against the capture's own short frame on this link
+     * (329.795 SX>D100, the acknowledgement of the first poll): 21 13 00 03 00 64 4e 1f 00 14 00 01 90 51. */
+    const uint8_t cap_ack[14] = {0x21, 0x13, 0x00, 0x03, 0x00, 0x64, 0x4E, 0x1F, 0x00, 0x14, 0x00, 0x01, 0x90, 0x51};
+    CHECK(sintran_hdr_checksum(cap_ack) == 0x9051u);
+
+    k_a = mon_xmsg_start(19999u, test_atim2);
+    CHECK(k_a != NULL);
+    net_a = mon_xmsg_net_create(k_a);
+    CHECK(net_a != NULL);
+    const MonXmsgLinkIo io = {&to_peer, pipe_write};
+    CHECK(mon_xmsg_net_link_add(net_a, LU, &io) == 1);
+    XmsgNodeConfig cfg;
+    xmsg_node_config_default(&cfg, 100u);
+    cfg.own_system = 100u;
+    XmsgPorts ports;
+    memset(&ports, 0, sizeof ports);
+    ports.transport.ctx = &to_a;
+    ports.transport.write = pipe_write;
+    XmsgNodeCallbacks cb;
+    memset(&cb, 0, sizeof cb);
+    CHECK(xmsg_node_init(&peer, &cfg, &ports, &cb) == XMSG_OK);
+    CHECK(mon_xrout_define_remote(k_a, "D100", 100u, &why) == 1);
+    CHECK(mon_xrout_start_link(k_a, LU, &why) == 1);
+    pump_closed();
+    pass_time_closed(1000u);
+    CHECK(mon_xmsg_net_link_ready(net_a, LU) == 1);
+    CHECK(net_status == 0);
+
+    /* Twice, as D100 sent it (390.082 and the resends): each refused, the link goes on. */
+    for (int round = 0; round < 2; round++) {
+        const int f1 = send_fd_poll(0x0175u);
+        CHECK(f1 >= 0);
+        CHECK(net_status == 0);
+        int errors = 0, acks = 0;
+        for (int i = 0; i < seen_a.raw_count; i++) {
+            const uint8_t *e = seen_a.raw[i];
+            if (seen_a.raw_len[i] == 14u && e[3] == 0x03u && seen_a.hdr_flags1[i] == (uint16_t)f1) acks++;
+            if (seen_a.raw_len[i] != 14u || e[3] != 0x07u) continue;
+            errors++;
+            /* 21 13 00 07 | to 0064 | from 4E1F | Flags1 the poll's | FFED | checksum */
+            const uint8_t want[12] = {0x21, 0x13, 0x00, 0x07, 0x00, 0x64, 0x4E, 0x1F,
+                                      (uint8_t)(f1 >> 8), (uint8_t)f1, 0xFF, 0xED};
+            CHECK(memcmp(e, want, sizeof want) == 0);
+            CHECK(((uint16_t)((e[12] << 8) | e[13])) == sintran_hdr_checksum(e));
+        }
+        CHECK(errors == 1);
+        CHECK(acks == 0);
+    }
+
+    /* The same poll to a port that is open here: acknowledged and queued, T 3 (role 54h). */
+    uint16_t port = 0;
+    CHECK(mon_xmsg_open(k_a, CLIENT, &port) == 1);
+    uint32_t magic = 0;
+    CHECK(mon_xmsg_p2m(k_a, CLIENT, port, &magic) == 1);
+    const int f1 = send_fd_poll((uint16_t)magic);
+    CHECK(f1 >= 0);
+    CHECK(net_status == 0);
+    int acks = 0, errors = 0;
+    for (int i = 0; i < seen_a.raw_count; i++) {
+        if (seen_a.raw_len[i] == 14u && seen_a.raw[i][3] == 0x03u && seen_a.hdr_flags1[i] == (uint16_t)f1) acks++;
+        if (seen_a.raw_len[i] == 14u && seen_a.raw[i][3] == 0x07u) errors++;
+    }
+    CHECK(acks == 1 && errors == 0);
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(k_a, CLIENT, 0u, port, &r) == MON_XM_THI);
+    CHECK(r.length == 6u && r.sender_magic == ((100u << 16) | 0x0353u));
+    CHECK(mon_xmsg_release(k_a, CLIENT) == 1);
+
+    mon_xmsg_net_destroy(net_a);
+    mon_xmsg_stop(k_a);
+}
+
 int main(void)
 {
     test_against_capture_node();
@@ -1164,6 +1329,7 @@ int main(void)
     test_connect_to_remote();
     test_long_message();
     test_xsgsy_about_this_system();
+    test_closed_port();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }
