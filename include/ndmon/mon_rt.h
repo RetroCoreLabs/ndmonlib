@@ -88,6 +88,9 @@ typedef struct MonRtProgram {
     int repeat;                /* REPEAT on LIST-RT-DESCRIPTION: a message reached a port whose
                                 * wake-up bit it set while it ran; SINTRAN starts it again after its
                                 * end (nd-lang probe MONYJ, xmsg-rt-xfprv-xfwak-2026-12-06.md) */
+    int rt_off;                /* 1 after RTOFF (MON 137B) until RTON (MON 136B): its start is not allowed
+                                * (ND-60.128.5 @RTOFF). LIST-RT-DESCRIPTION shows RTOFF in the seventh column of
+                                * the state line (lane 2, COSPO; nd-lang operator-available-schedule-2026-12-09.md) */
 } MonRtProgram;
 
 /* The host that runs RT programs. ndmonlib keeps the descriptions and the loader's segments;

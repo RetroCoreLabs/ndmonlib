@@ -7,13 +7,13 @@
   "not_started": 26,
   "state": {
    "validated": 24,
-   "in progress": 86,
-   "stub": 132,
+   "in progress": 88,
+   "stub": 130,
    "not started": 26
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 44,
+  "open_bugs": 45,
   "cpu": {
    "nd100": {
     "calls_with_form": 88,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 242,
-    "calls_running": 110,
+    "calls_running": 112,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 242,
-    "calls_running": 110,
+    "calls_running": 112,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -8992,12 +8992,12 @@
    "yaml": "metadata/calls/136B_EnableRTStart.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_136B_EnableRTStart"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_136B_EnableRTStart.c",
-   "stop_sites": 0,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
      "has_form": false,
@@ -9030,13 +9030,25 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M98",
+     "title": "OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program: built as measured; SCHEDULE, SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 4
   },
   {
    "octal": "137B",
@@ -9057,12 +9069,12 @@
    "yaml": "metadata/calls/137B_DisableRTStart.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_137B_DisableRTStart"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_137B_DisableRTStart.c",
-   "stop_sites": 0,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
      "has_form": false,
@@ -9095,13 +9107,25 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M98",
+     "title": "OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program: built as measured; SCHEDULE, SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 4
   },
   {
    "octal": "140B",

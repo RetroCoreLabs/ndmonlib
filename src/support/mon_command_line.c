@@ -12,6 +12,7 @@
 
 #include "mon_command_priv.h"
 #include "ndmon/mon.h"
+#include "ndmon/mon_clock.h"
 #include "ndmon/mon_config.h"
 #include "ndmon/mon_error_text.h"
 #include "ndmon/mon_errors.h"
@@ -955,6 +956,7 @@ static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) 
         return no(why, why_max, "RT of a loaded RT program: no host runs RT programs here "
                                 "(sintranx plan-xmsg 5b step 5)");
     if (p->running) return no(why, why_max, "RT of an RT program that runs (not measured)");
+    if (p->rt_off) return no(why, why_max, "RT of an RT program after RTOFF (not measured)");
     if (p->initial.segment2 != 0u) return no(why, why_max, "RT of a program with a segment two (not measured)");
     if (p->initial.npit != p->initial.apit)
         return no(why, why_max, "RT of a program whose NPIT and APIT differ (not measured)");
@@ -977,15 +979,20 @@ static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) 
 }
 
 /* ABORT <program>: lane 2 printed CR LF after ABORT CHATSER while CHATSER waited in the time queue
- * (RTL3, RTL4); the host ends the program and calls mon_rt_ended. ABORT of a passive one was not
- * measured. */
+ * (RTL3, RTL4); the host ends the program and calls mon_rt_ended. ABORT COSPO of a passive program that
+ * was never started printed CR LF too (nd-lang operator-available-schedule-2026-12-09.md). */
 static int run_abort(const Fields* f, const char* text, char* why, size_t why_max) {
     int r = MON_COMMAND_DONE;
     (void)text;
     MonRtProgram* p = rt_named("ABORT", f, &r, why, why_max);
     if (!p) return r;
     const MonRtHost* h = &mon_system()->rt.host;
-    if (!p->running || !h->abort) return no(why, why_max, "ABORT of an RT program that is not running (not measured)");
+    if (!p->running && !p->started) {
+        mon_command_put_text("\r\n");
+        return MON_COMMAND_DONE;
+    }
+    if (!p->running || !h->abort)
+        return no(why, why_max, "ABORT of an RT program that ran and is not running (not measured)");
     h->abort(h->context, p);
     mon_command_put_text("\r\n");
     return MON_COMMAND_DONE;
@@ -1005,7 +1012,9 @@ static int run_list_rt_description(const Fields* f, const char* text, char* why,
     if (!p) return r;
     if (p->started || p->state != MON_RT_PASSIVE)
         return no(why, why_max, "LIST-RT-DESCRIPTION of an RT program that RT has started (not in ndmonlib yet)");
-    mon_command_put_text("\r\nPASSIVE    ........  ......  ....  ....  .....  .....  .....  .....\r\n");
+    /* the seventh column says RTOFF after RTOFF (COSPO on lane 2, operator-available-schedule-2026-12-09.md) */
+    mon_command_put_text(p->rt_off ? "\r\nPASSIVE    ........  ......  ....  ....  .....  .....  RTOFF  .....\r\n"
+                                   : "\r\nPASSIVE    ........  ......  ....  ....  .....  .....  .....  .....\r\n");
     mon_command_put_text("\r\n       SEGMENTS 1  AND  2    REENT  NPIT APIT RING PRIORITY \r\n");
     for (int i = 0; i < 2; i++) {
         const MonRtLine* l = i == 0 ? &p->initial : &p->actual;
@@ -1025,6 +1034,32 @@ static int run_list_rt_description(const Fields* f, const char* text, char* why,
     }
     mon_command_put_text("\r\n\r\n");
     return MON_COMMAND_DONE;
+}
+
+/* RTON <program>, RTOFF <program>: the commands are MON 136B and 137B (L07 command table 052273B, 052277B), so the
+ * flag is the one those calls set (mon_136B_EnableRTStart.c). Lane 2 (nd-lang
+ * operator-available-schedule-2026-12-09.md): RTON COSPO and RTOFF COSPO printed an empty line, also when the flag
+ * was already so; a name no RT program has, ILLEGAL PARAMETER (rt_named); RTON alone asked
+ * "RT-PROGRAM (NAME OR ADDRESS (OCT)): ". An octal address is not measured and stops by name. */
+static int rt_on_off(const char* command, const Fields* f, int off, char* why, size_t why_max) {
+    int r = MON_COMMAND_DONE;
+    if (f->n > 0 && isdigit((unsigned char)field(f, 0)[0]))
+        return no(why, why_max, "RTON/RTOFF with an RT description address (not measured)");
+    MonRtProgram* p = rt_named(command, f, &r, why, why_max);
+    if (!p) return r;
+    p->rt_off = off;
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+static int run_rton(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    return rt_on_off("RTON", f, 0, why, why_max);
+}
+
+static int run_rtoff(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    return rt_on_off("RTOFF", f, 1, why, why_max);
 }
 
 static int run_list_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -1375,6 +1410,84 @@ static int disable_escape_from_program(const char* params, char* why, size_t why
 static int enable_escape_from_program(const char* params, char* why, size_t why_max) {
     return escape_from_program(params, true, why, why_max);
 }
+/* ---- OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE (typed by SYSTEM on terminal 1 of lane 2, nd-lang
+ * docs/measurements/operator-available-schedule-2026-12-09.md) ---- */
+
+/* The text after the command name: the spaces before it are not part of it ("OPERATOR  two  spaces " printed
+ * "TWO  SPACES ", lane 2); the spaces inside and after it are. */
+static const char* own_text(const char* text) {
+    while (*text == ' ') text++;
+    return text;
+}
+
+/* OPERATOR <text> (L07 OPERA 074752B): to the error device an empty line, "***hh.mm.ss TERMINAL nnnnnnn:", the
+ * text, an empty line. Lane 2: OPERATOR HELLO THERE on terminal 1, error device not set, printed it on terminal 1.
+ * OPERATOR alone asks "MESSAGE: " and prints the answer the same way. Not measured, so stopped by name: another
+ * terminal or an error device other than 1 (where the lines go), no text inside a MODE job, an empty answer. */
+static int run_operator(const Fields* f, const char* text, char* why, size_t why_max) {
+    char line[96];
+    struct tm t;
+    uint16_t dev = 1u;
+    (void)f;
+    text = own_text(text);
+    if (text[0] == '\0') {
+        if (mon_mode_running()) return no(why, why_max, "OPERATOR without a text inside a MODE job (not measured)");
+        snprintf(why, why_max, "MESSAGE: ");
+        return MON_COMMAND_ASK;
+    }
+    if (mon_session()->terminal_no != 1u) return no(why, why_max, "OPERATOR on another terminal than 1 (not measured)");
+    if (mon_error_device_get(&dev) && dev != 1u)
+        return no(why, why_max, "OPERATOR with an error device other than 1 (not measured)");
+    if (!mon_date_host_to_sintran(mon_clock_now(), &t)) return no(why, why_max, "OPERATOR: no time of day");
+    snprintf(line, sizeof line, "\r\n***%02d.%02d.%02d TERMINAL%7u:\r\n", t.tm_hour, t.tm_min, t.tm_sec,
+             (unsigned)mon_session()->terminal_no);
+    mon_command_put_text(line);
+    /* the text in capitals, spaces as typed: "OPERATOR  two  spaces " printed "TWO  SPACES " (lane 2) */
+    for (const char* p = text; *p; p++) {
+        const char one[2] = {(char)toupper((unsigned char)*p), '\0'};
+        mon_command_put_text(one);
+    }
+    mon_command_put_text("\r\n\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* SET-AVAILABLE (L07 SETAV 073654B): an empty line; the log-in is open on every terminal again. SET-AVAILABLE X
+ * printed the same (the parameter is not looked at). Only SYSTEM may (class 2: PROTECTED COMMAND before this). */
+static int run_set_available(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f; (void)text; (void)why; (void)why_max;
+    mon_system()->unavailable = false;
+    mon_system()->unavailable_text[0] = '\0';
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* SET-UNAVAILABLE <text> (L07 SETUN 073616B): an empty line. SET-UNAVAILABLE alone asks "EXTRA TEXT: " (lane 2;
+ * the answer TEMPORARILY CLOSED printed an empty line). What a log-in then gets: mon_login_begin. Only a text that
+ * ends in '$' was seen at a log-in (DOWN FOR MAINT.$AT 11:30$); one that does not, and no text inside a MODE job,
+ * stop by name. */
+static int run_set_unavailable(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    text = own_text(text);
+    const size_t n = strlen(text);
+    if (n == 0u) {
+        if (mon_mode_running())
+            return no(why, why_max, "SET-UNAVAILABLE without a text inside a MODE job (not measured)");
+        snprintf(why, why_max, "EXTRA TEXT: ");
+        return MON_COMMAND_ASK;
+    }
+    if (text[n - 1u] != '$')
+        return no(why, why_max, "SET-UNAVAILABLE with a text that does not end in $ (the log-in's text not measured)");
+    for (const char* p = text; *p; p++) {
+        if (*p >= 'a' && *p <= 'z')
+            return no(why, why_max, "SET-UNAVAILABLE with small letters (the log-in's text not measured)");
+    }
+    if (n >= sizeof mon_system()->unavailable_text) return no(why, why_max, "SET-UNAVAILABLE with a text this long");
+    snprintf(mon_system()->unavailable_text, sizeof mon_system()->unavailable_text, "%s", text);
+    mon_system()->unavailable = true;
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
 static const Row rows[] = {
     {"CREATE-FILE", PROMPT | PROGRAMS, mon_command_create_file, run_create_file,
      {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED, false},
@@ -1435,6 +1548,13 @@ static const Row rows[] = {
     {"CLOSE-FILE", PROMPT, NULL, run_close_file, {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"HOLD", PROMPT, NULL, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"OPERATOR", PROMPT, NULL, run_operator, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
+    {"SET-AVAILABLE", PROMPT, NULL, run_set_available, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
+    {"SET-UNAVAILABLE", PROMPT, NULL, run_set_unavailable, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
+    {"RTON", PROMPT, NULL, run_rton, {"RT-PROGRAM (NAME OR ADDRESS (OCT)): "}, false, false, NULL, JOB_NOT_MEASURED,
+     false},
+    /* RTOFF alone: not measured, stops in rt_named */
+    {"RTOFF", PROMPT, NULL, run_rtoff, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
 };
 #define NROWS (sizeof rows / sizeof rows[0])
 

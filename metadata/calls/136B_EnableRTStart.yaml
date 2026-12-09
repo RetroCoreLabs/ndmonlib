@@ -81,3 +81,18 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: in_progress
+  ndmonlib_handler: ndmonlib/src/handlers/mon_136B_EnableRTStart.c
+  last_updated: '2026-12-09'
+  verified:
+    - claim: 'The command RTON is this call (L07 command table). RTON COSPO printed an empty line and set rt_off to 0 (LIST-RT-DESCRIPTION COSPO showed RTOFF in the seventh column of the state line while it was set); twice, the same; a name with no RT program, ILLEGAL PARAMETER.'
+      evidence: 'nd-lang tools/image/lane2-commands/OPA2.cmds, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-09 (nd-lang docs/measurements/operator-available-schedule-2026-12-09.md section 3)'
+  unverified:
+    - 'From a program: not measured; ndmonlib sets the flag of the RT description at the given address and gives the normal return. RTProgram 0 (the calling program) and an address that is no RT description stop by name. RT of a program after RTOFF stops by name.'
+changes:
+  - date: '2026-12-09'
+    field: emulation
+    old: ''
+    new: 'emulation block: the flag MonRtProgram.rt_off, the command RTON'
+    why: 'nd-lang docs/measurements/operator-available-schedule-2026-12-09.md'

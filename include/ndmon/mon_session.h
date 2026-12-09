@@ -487,6 +487,15 @@ typedef struct MonSystem {
      * lane-2 pack has "--- RETROCORE EMULATED L ---": it is the system's own text. */
     char system_name[64];
 
+    /* SET-UNAVAILABLE and SET-AVAILABLE (SINTRAN III's UNAFL, word 004107B of segment 23 on lane 2; nd-lang
+     * docs/measurements/tad-login-lane2-2026-12-07.md section 1 and log-in-out-2026-12-02.md): while set, ESCAPE on
+     * every terminal but terminal 1 answers "SYSTEM UNAVAILABLE" and unavailable_text instead of the log-in
+     * (mon_login_begin). A booted lane-2 pack starts with UNAFL set until a SET-AVAILABLE; ndmonlib starts with it
+     * clear, as the host gives no start-up MODE file that would give SET-AVAILABLE. unavailable_text is the text as
+     * typed, each '$' a line end. */
+    bool unavailable;
+    char unavailable_text[128];
+
     /* The session whose monitor call is being handled; the console session, on the list from the start
      * (mon_session_remove); the list. */
     MonSession* serving;

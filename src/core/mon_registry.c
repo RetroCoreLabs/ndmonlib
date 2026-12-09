@@ -635,7 +635,7 @@ void mon_register_all_handlers(void) {
         "RTON RT programs cannot be started after DisableRTStart has been executed. Use EnableRTStart to do t",  /* Description */
         "[I] RTProgram (INTEGER): Address of the RT description. 0 means calling program.",  /* Parameter details */
         mon_136B_EnableRTStart,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(
@@ -646,7 +646,7 @@ void mon_register_all_handlers(void) {
         "Disables start of RT programs. No RT program can be started before EnableRTStart is executed.\n\n- RT ",  /* Description */
         "[I] RTProgram (INTEGER2): Address of the RT description. 0 means calling program.",  /* Parameter details */
         mon_137B_DisableRTStart,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(

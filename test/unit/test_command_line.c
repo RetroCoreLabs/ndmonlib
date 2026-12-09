@@ -22,6 +22,7 @@
 #include "ndmon/mon_terminal_input.h"
 #include "ndmon/mon_xat.h"
 #include "ndmon/mon_rt_loader.h"
+#include "ndmon/mon_rt.h"
 #include "support/mon_command_priv.h"
 
 #include <ftw.h>
@@ -1448,6 +1449,63 @@ static void hold_files_batch(void)
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }
 
+/* OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, typed by SYSTEM on terminal 1 of lane 2 (nd-lang
+ * docs/measurements/operator-available-schedule-2026-12-09.md); the clock is pinned at 12.00.00 */
+static void operator_available(void)
+{
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    told("OPERATOR HELLO THERE", NULL, NULL, NL "***12.00.00 TERMINAL      1:" NL "HELLO THERE" NL NL);
+    told("OPERATOR  two  spaces ", NULL, NULL, NL "***12.00.00 TERMINAL      1:" NL "TWO  SPACES " NL NL);
+    asked("OPERATOR", NULL, NULL, "MESSAGE: ");
+    told("OPERATOR", "SET-AVAILABLE", NULL,
+         "MESSAGE: SET-AVAILABLE" NL NL "***12.00.00 TERMINAL      1:" NL "SET-AVAILABLE" NL NL);
+    told("SET-AVAILABLE", NULL, NULL, NL);
+    told("SET-AVAILABLE X", NULL, NULL, NL);
+    check(!mon_system()->unavailable, "available");
+    asked("SET-UNAVAILABLE", NULL, NULL, "EXTRA TEXT: ");
+    told("SET-UNAVAILABLE DOWN FOR MAINT.$AT 11:30$", NULL, NULL, NL);
+    check(mon_system()->unavailable && strcmp(mon_system()->unavailable_text, "DOWN FOR MAINT.$AT 11:30$") == 0,
+          "SET-UNAVAILABLE: unavailable, the text kept");
+    stops("SET-UNAVAILABLE TEMPORARILY CLOSED", NULL);   /* the log-in's text for it: not measured */
+    told("SET-AVAILABLE", NULL, NULL, NL);
+    check(!mon_system()->unavailable, "SET-AVAILABLE: available again");
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+    told("SET-AVAILABLE", NULL, NULL, NL "PROTECTED COMMAND" NL NL);
+}
+
+/* RTON, RTOFF, ABORT of a passive program (COSPO on lane 2, operator-available-schedule-2026-12-09.md) */
+static void rt_on_off(void)
+{
+    MonRtProgram *p = NULL;
+    char why[256] = "";
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    check(mon_rt_declare("COSPO", &p, why, sizeof why) == 0 && p != NULL, "COSPO declared");
+    if (p == NULL)
+    {
+        return;
+    }
+    told("RTOFF COSPO", NULL, NULL, NL);
+    check(p->rt_off, "RTOFF: off");
+    told("RTOFF COSPO", NULL, NULL, NL);
+    (void)type("LIST-RT-DESCRIPTION COSPO", NULL, NULL, NULL);
+    check(strstr(s_out, NL "PASSIVE    ........  ......  ....  ....  .....  .....  RTOFF  ....." NL) == s_out,
+          "LIST-RT-DESCRIPTION shows RTOFF");
+    told("RTON COSPO", NULL, NULL, NL);
+    check(!p->rt_off, "RTON: on");
+    told("RTON COSPO", NULL, NULL, NL);
+    (void)type("LIST-RT-DESCRIPTION COSPO", NULL, NULL, NULL);
+    check(strstr(s_out, NL "PASSIVE    ........  ......  ....  ....  .....  .....  .....  ....." NL) == s_out,
+          "LIST-RT-DESCRIPTION without RTOFF");
+    asked("RTON", NULL, NULL, "RT-PROGRAM (NAME OR ADDRESS (OCT)): ");
+    told("RTON XYZZY", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    told("RTOFF XYZZY", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    stops("RTON 23365", NULL);   /* an address: not measured */
+    stops("RTOFF", NULL);        /* RTOFF alone: not measured */
+    told("ABORT COSPO", NULL, NULL, NL);
+    (void)mon_rt_free("COSPO");
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+}
+
 int main(void)
 {
     setup();
@@ -1470,6 +1528,8 @@ int main(void)
     segments();
     escape_function();
     hold_files_batch();
+    operator_available();
+    rt_on_off();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

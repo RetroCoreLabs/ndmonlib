@@ -157,6 +157,21 @@ static void log_in(void)
     }
     check(mon_login_tick(&l) == MON_LOGIN_ABORTED &&
           told("\r\n *** ABORTED BY SYSTEM ***\r\n" DATE "--EXIT--\r\n"), "the eighth: aborted");
+
+    /* SET-UNAVAILABLE DOWN FOR MAINT.$AT 11:30$: ESCAPE on terminal 39 answers the text, no header
+     * (nd-lang docs/measurements/log-in-out-2026-12-02.md); terminal 1 logs in as before */
+    mon_system()->unavailable = true;
+    (void)snprintf(mon_system()->unavailable_text, sizeof mon_system()->unavailable_text, "DOWN FOR MAINT.$AT 11:30$");
+    mon_login_begin(&l, &s_b);
+    check(told("SYSTEM UNAVAILABLE\r\nDOWN FOR MAINT.\r\nAT 11:30\r\n") && !s_b.logging_in, "unavailable: the text");
+    typed(&l, "LANE2\r\033");
+    check(told("SYSTEM UNAVAILABLE\r\nDOWN FOR MAINT.\r\nAT 11:30\r\n"), "unavailable: ESCAPE again, no echo");
+    check(mon_login_tick(&l) == MON_LOGIN_ABORTED && told(""), "unavailable: the tick frees the terminal");
+    mon_login_begin(&l, &mon_system()->console);
+    check(told(HEADER), "unavailable: terminal 1 gets the log-in");
+    mon_system()->console.logging_in = false;
+    mon_system()->unavailable = false;
+    mon_system()->unavailable_text[0] = '\0';
 }
 
 static void commands(void)

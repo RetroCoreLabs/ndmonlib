@@ -308,12 +308,13 @@ static void rt_commands(void) {
        "ND-100 CPU TIME USED:    0 BASIC TIME UNITS" NL
        NL "   P      X      T      A      D      L      S      B      " NL
        " 000000 000000 000000 000000 000000 000000 000000 000000" NL NL);
-    /* not measured: a shortened name, no name, RT of a loaded program (needs step 5), ABORT of a
-     * program that is not running */
+    /* not measured: a shortened name, no name, RT of a loaded program (needs step 5) */
     at("LIST-RT-DESCRIPTION TPRO", MON_COMMAND_NOT_SUPPORTED, "");
     at("LIST-RT-DESCRIPTION", MON_COMMAND_NOT_SUPPORTED, "");
     at("RT TPROG", MON_COMMAND_NOT_SUPPORTED, "");
-    at("ABORT TPROG", MON_COMMAND_NOT_SUPPORTED, "");
+    /* ABORT of a passive program never started: an empty line (ABORT COSPO on lane 2, nd-lang
+     * operator-available-schedule-2026-12-09.md) */
+    at("ABORT TPROG", MON_COMMAND_DONE, NL);
 }
 
 

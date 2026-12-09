@@ -46,6 +46,9 @@ typedef struct MonLogIn
 } MonLogIn;
 
 /** @brief ESCAPE on a free terminal: the header and "ENTER ". Also after a LOGOUT on the same session.
+ *         While the system is unavailable (MonSystem.unavailable) a terminal other than 1 gets "SYSTEM UNAVAILABLE"
+ *         and the SET-UNAVAILABLE text instead; each ESCAPE then gets it again and the next mon_login_tick answers
+ *         MON_LOGIN_ABORTED with nothing printed (the terminal is free).
  *  @param l The log-in. @param session Its session. */
 void mon_login_begin(MonLogIn *l, MonSession *session);
 

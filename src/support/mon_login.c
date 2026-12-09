@@ -12,7 +12,7 @@
 #include "mon_command.h"
 #include "mon_file_table.h"
 
-enum { AT_NAME, AT_PASSWORD, AT_CHECK, AT_END };
+enum { AT_NAME, AT_PASSWORD, AT_CHECK, AT_END, AT_REFUSED };
 
 #define CTRL_A 001u
 #define BEL    007u
@@ -69,10 +69,33 @@ static void ask_name(MonLogIn *l)
     put(l->session, "ENTER ");
 }
 
+/* The system is unavailable (SET-UNAVAILABLE): "SYSTEM UNAVAILABLE" CR LF with no CR LF before it, then the text
+ * with each '$' a CR LF, and nothing more; no header, no ENTER (nd-lang docs/measurements/log-in-out-2026-12-02.md:
+ * after a boot every terminal but the console answered ESCAPE so; SET-UNAVAILABLE DOWN FOR MAINT.$AT 11:30$ gave
+ * the two text lines under it). SET-UNAVAILABLE takes only a text that ends in '$' (mon_command_line.c). */
+static void refusal(const MonSession *s)
+{
+    char one[2] = {0, 0};
+    put(s, "SYSTEM UNAVAILABLE\r\n");
+    for (const char *p = mon_system()->unavailable_text; *p != '\0'; p++)
+    {
+        one[0] = *p;
+        put(s, *p == '$' ? "\r\n" : one);
+    }
+}
+
 void mon_login_begin(MonLogIn *l, MonSession *session)
 {
     memset(l, 0, sizeof *l);
     l->session = session;
+    /* Terminal 1 logs in also while the system is unavailable (ND-60.128.5 SET-UNAVAILABLE: "available only for
+     * terminal 1"; the lane-2 console always could). */
+    if (mon_system()->unavailable && session->terminal_no != 1u)
+    {
+        l->state = AT_REFUSED;
+        refusal(session);
+        return;
+    }
     session->logging_in = true;
     put(session, "\r\n");
     date_line(session);
@@ -138,6 +161,15 @@ static void name_byte(MonLogIn *l, uint8_t c)
 int mon_login_byte(MonLogIn *l, uint8_t ch)
 {
     const uint8_t c = (uint8_t)(ch & 0177u);
+    if (l->state == AT_REFUSED)
+    {
+        /* each ESCAPE got the same answer (log-in-out-2026-12-02.md); other bytes: nothing measured, none echoed */
+        if (c == ESCAPE)
+        {
+            refusal(l->session);
+        }
+        return MON_LOGIN_MORE;
+    }
     if (l->state == AT_NAME)
     {
         name_byte(l, c);
@@ -204,6 +236,11 @@ int mon_login_tick(MonLogIn *l)
     if (l->state == AT_END)
     {
         return MON_LOGIN_MORE;
+    }
+    if (l->state == AT_REFUSED)
+    {
+        /* refused: no log-in is on its way, the terminal is free again with nothing printed */
+        return MON_LOGIN_ABORTED;
     }
     if (++l->ticks < TICKS_MAX)
     {

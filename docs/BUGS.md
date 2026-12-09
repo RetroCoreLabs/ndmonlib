@@ -28,6 +28,27 @@ Open:
 - Output to another terminal (`mon_terminal_put_other`), the log-in text (`mon_login.c put`), the RT
   loader's text, TADADM and MODE job output do not pass the counter.
 
+## M98 - OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program: built as measured; SCHEDULE, SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)
+
+Measured by SYSTEM on terminal 1 of lane 2 (nd-lang `docs/measurements/operator-available-schedule-2026-12-09.md`)
+and built in `mon_command_line.c`, `mon_login.c` (the refusal) and the 136B/137B handlers, with tests
+`command_line` (`operator_available`, `rt_on_off`) and `sessions` (the refusal in `log_in`). Open, each stops by name:
+
+- OPERATOR on another terminal than 1, with an error device other than 1, without a text inside a MODE job.
+- SET-UNAVAILABLE with a text that does not end in `$` or has small letters (what a log-in then prints is not
+  measured: lane 2 has only terminal 1 here), and without a text inside a MODE job. ndmonlib starts available;
+  a booted lane-2 pack starts unavailable (UNAFL 1) until SET-AVAILABLE. A TAD refused so is disconnected by
+  CONNECT-TO on lane 2 (`tad-login-lane2-2026-12-07.md`); the TAD driver here does not end the link: not built.
+- RTON/RTOFF with an octal address, RTOFF alone; 136B/137B from a program (not measured; built from the manual
+  for an address that is an RT description), with RTProgram 0 or an unknown address; RT of a program after RTOFF.
+- SCHEDULE: measured (503, 503B, 503b, empty, 77: an empty line; 767B: DEVICE NUMBER OUT OF RANGE; 9999:
+  ANOTHER DEVICE ALREADY RESERVED), not built: what it holds for the user is not known (503B is no device 122B
+  reserves), so carrying it out would only print the answer.
+- SET-PERIPHERAL-FILE: measured (a quoted new name makes a file of kind PERIPHERAL with the device number,
+  printing nothing; FILE ALREADY EXISTS; NO SUCH FILE NAME; DEVICE NUMBER (OCT): ), not built: the file layer
+  has no peripheral file kind.
+- SINTRAN-SERVICE-PROGRAM: an empty line and the prompt `*` measured; SEGMENT-WRITE-PROTECT not measured.
+
 ## M97 - HOLD, LIST-OPEN-FILES, CONNECT-FILE, CLOSE-FILE, LIST-BATCH-PROCESS, ABORT-BATCH, DELETE-REENTRANT at the @ prompt: built as measured; the cases below are open (open, 2026-12-09)
 
 Measured by SYSTEM on terminal 1 of lane 2 (nd-lang `docs/measurements/commands-hold-files-batch-2026-12-09.md`)
