@@ -1354,6 +1354,27 @@ static int run_enable_escape(const Fields* f, const char* text, char* why, size_
     return run_escape_function(f, true, why, why_max);
 }
 
+/* The same commands given by an ND-100 program (70B): "DISABLE-ESCAPE-FUNCTION," and "ENABLE-ESCAPE-FUNCTION,"
+ * printed nothing and came back at P+1 (nd-lang probe MONSK cases 02 and 03, lane 2, SYSTEM on terminal 1); after
+ * the first, ESCAPE was read by the program as a byte (probe MONSM; create-user-entry-and-escape-function-2026-12-09.md
+ * section 5). That ENABLE turned ESCAPE on again from a program is taken from the @ prompt, where it did. Only the
+ * form "NAME," was measured; any other form, user or terminal stops by name. */
+static int escape_from_program(const char* params, bool enable, char* why, size_t why_max) {
+    if (strcmp(params, ",") != 0)
+        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION from a program in another form than \"NAME,\"");
+    if (strcmp(mon_session()->user, "SYSTEM") != 0 || mon_session()->terminal_no != 1u)
+        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION from a program by another user than SYSTEM on terminal 1");
+    mon_set_escape_enabled(1u, enable);
+    return MON_COMMAND_DONE;
+}
+
+static int disable_escape_from_program(const char* params, char* why, size_t why_max) {
+    return escape_from_program(params, false, why, why_max);
+}
+
+static int enable_escape_from_program(const char* params, char* why, size_t why_max) {
+    return escape_from_program(params, true, why, why_max);
+}
 static const Row rows[] = {
     {"CREATE-FILE", PROMPT | PROGRAMS, mon_command_create_file, run_create_file,
      {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED, false},
@@ -1401,9 +1422,9 @@ static const Row rows[] = {
     {"GET-ERROR-DEVICE", PROMPT, NULL, run_get_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-INITIAL-COMMANDS", PROMPT, NULL, run_list_initial_commands, {"OUTPUT FILE: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
-    {"DISABLE-ESCAPE-FUNCTION", PROMPT, NULL, run_disable_escape, {"TERMINAL NUMBER: "}, false, false, NULL,
+    {"DISABLE-ESCAPE-FUNCTION", PROMPT | MON_DOOR_70B_ND100, disable_escape_from_program, run_disable_escape, {"TERMINAL NUMBER: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
-    {"ENABLE-ESCAPE-FUNCTION", PROMPT, NULL, run_enable_escape, {"TERMINAL NUMBER: "}, false, false, NULL,
+    {"ENABLE-ESCAPE-FUNCTION", PROMPT | MON_DOOR_70B_ND100, enable_escape_from_program, run_enable_escape, {"TERMINAL NUMBER: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"LIST-BATCH-PROCESS", PROMPT, NULL, run_list_batch_process, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"ABORT-BATCH", PROMPT, NULL, run_abort_batch, {"BATCH NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED, false},

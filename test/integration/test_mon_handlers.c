@@ -2265,6 +2265,35 @@ static void test_nd100_50B(void) {
                       "ESCAPE as it was (MONSK, MONSL, MONSN)");
             }
         }
+        /* nd-lang probes MONSK 02 and 03, MONSM (lane 2, SYSTEM, terminal 1): "DISABLE-ESCAPE-FUNCTION," and
+         * "ENABLE-ESCAPE-FUNCTION," printed nothing, P+1, A D T X as loaded; after the first ESCAPE was read as a
+         * byte (MONSM). Another form stops by name. */
+        {
+            static const char* const esc[] = {"DISABLE-ESCAPE-FUNCTION,'", "ENABLE-ESCAPE-FUNCTION,'"};
+            char user_was[sizeof mon_session()->user];
+            snprintf(user_was, sizeof user_was, "%s", mon_session()->user);
+            snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+            mon_set_escape_enabled(1u, true);
+            for (size_t k = 0; k < 2u; k++) {
+                m50_text(03200, esc[k]);
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                MonResult r70 = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                check(r70 == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && c.a == 03200 && c.d == 1 &&
+                          c.t == 2 && c.x == 3 && out_text[0] == '\0' && mon_get_escape_enabled(1u) == (k == 1u),
+                      k == 0u ? "ND-100 70B DISABLE-ESCAPE-FUNCTION,: ESCAPE off, nothing printed, P+1 (MONSK 02, MONSM)"
+                              : "ND-100 70B ENABLE-ESCAPE-FUNCTION,: ESCAPE on, nothing printed, P+1 (MONSK 03)");
+            }
+            m50_text(03200, "DISABLE-ESCAPE-FUNCTION 36'");
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested && mon_get_escape_enabled(1u),
+                  "ND-100 70B DISABLE-ESCAPE-FUNCTION 36: not measured, stops by name");
+            snprintf(mon_session()->user, sizeof mon_session()->user, "%s", user_was);
+        }
         m50_text(03200, "ZZNOSUCHX,1'");
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
         c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;

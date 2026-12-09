@@ -74,9 +74,10 @@ Measured on lane 2 (nd-lang `docs/measurements/create-user-entry-and-escape-func
 and 5). Built: DISABLE- and ENABLE-ESCAPE-FUNCTION at the @ prompt by SYSTEM on terminal 1 - TERMINAL NUMBER:
 asked, an empty answer, 1, `NAME,` and `NAME 1` print one empty line and set or clear the terminal's 5IESC; a
 non-number answer prints the framed ILLEGAL PARAMETER (test `command_line`, 14 checks failed first). Still open,
-stops by name: another terminal, another user, a MODE job, and the commands from a program - measured but not
-built: `DISABLE-ESCAPE-FUNCTION,` given by an ND-100 program turned ESCAPE off (probe MONSM read ESCAPE as byte
-033B); its printed text was not captured. Not known: which S3CP routine makes `NAME,` an empty parameter here (it
+stops by name: another terminal, another user, a MODE job, and from a program any form but `NAME,`. Built from an
+ND-100 program (70B): `DISABLE-ESCAPE-FUNCTION,` and `ENABLE-ESCAPE-FUNCTION,` print nothing, P+1, and turn ESCAPE
+off and on (probes MONSK 02 and 03, MONSM; test `mon_handlers`, 2 checks failed first). That ENABLE turns it on
+from a program is taken from the @ prompt; CASTLE's `ENABLE-ESC-FUNC,,` is not measured. Not known: which S3CP routine makes `NAME,` an empty parameter here (it
 is wired for these two commands only; `NAME,` alone for the other rows is not measured).
 
 ## M93 - 70B from an ND-100 program with a text that begins with spaces: built as measured (fixed, 2026-12-09)
