@@ -6,6 +6,15 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M110 - 200B XFM2P of a local open port on the ND-100: X 177776B here, 000331B on SINTRAN III (open, 2026-12-09)
+
+nd-lang probes MONMP and MONMQ on lane 2 (SINTRAN III VSX/500 L on nd100x, ND-100 background program of SYSTEM;
+nd-lang `docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md`): XFOPN, XFP2M of the port, then XFM2P (T 26B,
+A D the magic number) came back at P+1 with T 1, A the port, D 144B (the system) and X 000331B, both with X 0 and
+with X 12345B loaded. This library gives X 177776B, the value G513K measured through the ND-500 door 513B. What
+000331B is was not found. After XFCLS of the port, XFM2P of the same magic number gave T 177755B (XEIMA) with A, D
+and X as loaded; that case is built (test `calling`, MONMQ).
+
 ## M108 - 215B GetObjectEntry of a closed file: built for SYSTEM; other callers and open files not as SINTRAN (open, 2026-12-09)
 
 Measured on lane 2 as SYSTEM with nd-lang probes MONWE rows a to d and MONWH, nd-lang

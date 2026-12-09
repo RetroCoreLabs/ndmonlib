@@ -2012,6 +2012,27 @@ static void test_200B_tadadm(void)
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "XFPRV") != NULL,
           "XFPRV from user GUEST: stopped by name (not measured)");
     (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    /* XFM2P (T 26B) of the magic number of a port closed with XFCLS, on the ND-100 door: nd-lang
+     * probes MONMP and MONMQ on lane 2 (docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md):
+     * back at P+1 with T 177755B (XEIMA) and A, D and X as loaded (X 12345B in MONMQ). */
+    {
+        nd100_init(&c);
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONMQ: XFOPN");
+        const uint16_t mq_port = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 027; c.a = mq_port;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0144, "MONMQ: XFP2M of the port");
+        const uint16_t mq_hi = (uint16_t)c.a, mq_lo = (uint16_t)c.d;
+        nd100_init(&c);
+        c.t = 013; c.a = mq_port;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONMQ: XFCLS of the port");
+        nd100_init(&c);
+        c.t = 026; c.a = mq_hi; c.d = mq_lo; c.x = 012345;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 0177755
+                  && c.a == mq_hi && c.d == mq_lo && c.x == 012345,
+              "ND-100 200B XFM2P of a closed port: P+1, T 177755B (XEIMA), A D X as loaded (MONMQ)");
+    }
     nd100_init(&c);
     c.t = 1;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONYG ^: XFDCT");

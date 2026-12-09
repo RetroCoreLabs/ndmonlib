@@ -499,9 +499,12 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * a local open port T 1, A the port, D the system, X 177776B; a magic number of another system
      * (101) T 1, A its low word >> 7, D that system, X 177777B; magic 0 T 3, A 0, D 0, X 177777B;
      * the magic of a closed port T 177755B (XEIMA), nothing written by the door. X is not read
-     * (G513K 5). Not measured, so stopped by name: another system with system number 0 but a low
-     * word, and on the ND-100 door the A D X left after XEIMA (the ND-500 door writes nothing back
-     * for T < 0, so G513K cannot show them). */
+     * (G513K 5). On the ND-100 door, nd-lang probes MONMP and MONMQ on lane 2 (nd-lang
+     * docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md): the magic of a port closed with
+     * XFCLS back at P+1 with T 177755B and A, D and X as loaded (X 12345B stayed 12345B); a local
+     * open port T 1, A the port, D 144B, but X 000331B both with X 0 and X 12345B loaded, where this
+     * code gives 177776B (open, ndmonlib BUGS M110). Not measured, so stopped by name: another system
+     * with system number 0 but a low word. */
     /* V:200B.nd100_xfm2p */
     if (fn == 22u && options == 0u) {
         MonXmsg *k = mon_xmsg_system();
@@ -523,9 +526,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         }
         uint16_t port = 0, system = 0;
         const int st = mon_xmsg_m2p(k, magic, &port, &system);
-        if (st == MON_XE_IMA) {                          /* G513K 9 */
-            if (ctx->mon_number == 0200u)
-                return stop(ctx, "XFM2P of the magic number of a closed port: A D X after XEIMA on the ND-100 are not measured");
+        if (st == MON_XE_IMA) {                          /* G513K 9; ND-100 MONMQ: A D X as loaded */
             a->RegT = (uint16_t)MON_XE_IMA;
             mon_set_success(ctx);
             return MON_SUCCESS;
