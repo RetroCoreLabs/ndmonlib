@@ -143,7 +143,7 @@ Table columns:
 | `313B` | InBufferState (IBRISZ) | In progress | 74 | `mon_313B_InBufferState` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 113 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
-| `323B` | SegmentOverlay (SPLRE) | In progress | 284 | `mon_323B_SegmentOverlay` |  |
+| `323B` | SegmentOverlay (SPLRE) | In progress | 291 | `mon_323B_SegmentOverlay` |  |
 | `327B` | FileSystemFunction (FSMTY) | In progress | 156 | `mon_327B_FileSystemFunction` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |
 | `332B` | TerminalLineInfo (TREPP) | In progress | 37 | `mon_332B_TerminalLineInfo` |  |

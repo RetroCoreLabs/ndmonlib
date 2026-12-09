@@ -3203,7 +3203,7 @@
       "param_count": null,
       "handler": "mon_323B_SegmentOverlay",
       "source_file": "src/handlers/mon_323B_SegmentOverlay.c",
-      "loc": 284,
+      "loc": 291,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": true,
