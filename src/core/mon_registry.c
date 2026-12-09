@@ -1130,7 +1130,7 @@ void mon_register_all_handlers(void) {
         "Gets a directory index and a user index. You have to specify a directory name and a user name.\n\n- Us",  /* Description */
         "[I] UserName (STRING): Directory and user name string (up to 16 chars), e.g. 'A-HANSEN'.\\n[O] DirIndex (INTEGER): Directory index.\\n[O] UserIndex (INTEGER): User index.",  /* Parameter details */
         mon_213B_GetDirUserIndexes,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(
@@ -1384,7 +1384,7 @@ void mon_register_all_handlers(void) {
         "Gets directory index and name index. The name index identifies the device description of the disk. Y",  /* Description */
         "[I] DirName (STRING): Directory name string (1-16 characters).\\n[O] DirIndex (INTEGER)\\n[O] NameIndex (INTEGER)",  /* Parameter details */
         mon_243B_GetDirNameIndex,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(

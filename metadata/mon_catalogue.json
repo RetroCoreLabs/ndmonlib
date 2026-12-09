@@ -7,8 +7,8 @@
   "not_started": 26,
   "state": {
    "validated": 22,
-   "in progress": 97,
-   "stub": 123,
+   "in progress": 99,
+   "stub": 121,
    "not started": 26
   },
   "with_variants": 3,
@@ -17,7 +17,7 @@
   "cpu": {
    "nd100": {
     "calls_with_form": 103,
-    "calls_running": 100,
+    "calls_running": 102,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 242,
-    "calls_running": 119,
+    "calls_running": 121,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 242,
-    "calls_running": 119,
+    "calls_running": 121,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -12579,10 +12579,10 @@
    "yaml": "metadata/calls/213B_GetDirUserIndexes.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_213B_GetDirUserIndexes"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_213B_GetDirUserIndexes.c",
    "stop_sites": 5,
    "forms": {
@@ -14414,10 +14414,10 @@
    "yaml": "metadata/calls/243B_GetDirNameIndex.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_243B_GetDirNameIndex"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_243B_GetDirNameIndex.c",
    "stop_sites": 2,
    "forms": {

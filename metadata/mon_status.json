@@ -5,10 +5,10 @@
   "total": 242,
   "counts": {
     "VALIDATED": 22,
-    "IN_PROGRESS": 97,
-    "NOT_IMPLEMENTED": 123
+    "IN_PROGRESS": 99,
+    "NOT_IMPLEMENTED": 121
   },
-  "mismatch_count": 2,
+  "mismatch_count": 0,
   "handlers": [
     {
       "octal": "0B",
@@ -2144,8 +2144,8 @@
       "decimal": 139,
       "short_name": "MUIDI",
       "long_name": "GetDirUserIndexes",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_213B_GetDirUserIndexes",
       "source_file": "src/handlers/mon_213B_GetDirUserIndexes.c",
@@ -2153,9 +2153,7 @@
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
-      "notes": [
-        "MISMATCH: registered NOT_IMPLEMENTED but handler has real code (66 code lines) - dispatcher skips it, so the code never runs"
-      ],
+      "notes": [],
       "description": "Gets a directory index and a user index. You have to specify a directory name and a user name.  - Us"
     },
     {
@@ -2486,8 +2484,8 @@
       "decimal": 163,
       "short_name": "FDINA",
       "long_name": "GetDirNameIndex",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_243B_GetDirNameIndex",
       "source_file": "src/handlers/mon_243B_GetDirNameIndex.c",
@@ -2495,9 +2493,7 @@
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
-      "notes": [
-        "MISMATCH: registered NOT_IMPLEMENTED but handler has real code (35 code lines) - dispatcher skips it, so the code never runs"
-      ],
+      "notes": [],
       "description": "Gets directory index and name index. The name index identifies the device description of the disk. Y"
     },
     {

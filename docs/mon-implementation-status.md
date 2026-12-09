@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 22 | 9.1% |
-| In progress | 97 | 40.1% |
-| Stub | 123 | 50.8% |
+| In progress | 99 | 40.9% |
+| Stub | 121 | 50.0% |
 | **Total** | **242** | 100% |
 
 Status values:
@@ -32,15 +32,6 @@ Table columns:
 - **Code lines** - number of lines in the handler's `.c` file that are neither blank nor comment lines. It includes `#include` lines, declarations and braces, so it is only a rough size: the stubs have 5 to 15, and it says nothing about whether the code is correct.
 - **Handler** - the C function; its source is `src/handlers/<Handler>.c`.
 - **Notes** - problems the generator found by comparing the registered status with the handler source.
-
-## Mismatches (need attention)
-
-Handlers whose registered status disagrees with their source (e.g. real code still registered as a stub, so the dispatcher never runs it):
-
-| MON | Name | Status | Code lines | Handler | Notes |
-|-----|------|--------|------------|---------|-------|
-| `213B` | GetDirUserIndexes (MUIDI) | Stub | 66 | `mon_213B_GetDirUserIndexes` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (66 code lines) - dispatcher skips it, so the code never runs |
-| `243B` | GetDirNameIndex (FDINA) | Stub | 35 | `mon_243B_GetDirNameIndex` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (35 code lines) - dispatcher skips it, so the code never runs |
 
 ## Validated - 22
 
@@ -69,7 +60,7 @@ Handlers whose registered status disagrees with their source (e.g. real code sti
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 97
+## In progress - 99
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -123,6 +114,7 @@ Handlers whose registered status disagrees with their source (e.g. real code sti
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 98 | `mon_162B_OutString` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 756 | `mon_200B_XMSGFunction` |  |
+| `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
 | `215B` | GetObjectEntry (DROBJ) | In progress | 30 | `mon_215B_GetObjectEntry` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
@@ -133,6 +125,7 @@ Handlers whose registered status disagrees with their source (e.g. real code sti
 | `237B` | SetFileAccess (SFACC) | In progress | 57 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 76 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
+| `243B` | GetDirNameIndex (FDINA) | In progress | 35 | `mon_243B_GetDirNameIndex` |  |
 | `244B` | GetDirEntry (GDIEN) | In progress | 22 | `mon_244B_GetDirEntry` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
 | `254B` | GetErrorDevice (GERDV) | In progress | 34 | `mon_254B_GetErrorDevice` |  |
@@ -171,7 +164,7 @@ Handlers whose registered status disagrees with their source (e.g. real code sti
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 123
+## Stub - 121
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -235,7 +228,6 @@ Handlers whose registered status disagrees with their source (e.g. real code sti
 | `206B` | TerminationHandling (EDTRM) | Stub | 7 | `mon_206B_TerminationHandling` |  |
 | `207B` | GetErrorInfo (RERRP) | Stub | 5 | `mon_207B_GetErrorInfo` |  |
 | `212B` | ReentrantSegment (SREEN) | Stub | 6 | `mon_212B_ReentrantSegment` |  |
-| `213B` | GetDirUserIndexes (MUIDI) | Stub | 66 | `mon_213B_GetDirUserIndexes` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (66 code lines) - dispatcher skips it, so the code never runs |
 | `216B` | SetObjectEntry (DWOBJ) | Stub | 10 | `mon_216B_SetObjectEntry` |  |
 | `222B` | GetAddressArea (GBSIZ) | Stub | 5 | `mon_222B_GetAddressArea` |  |
 | `231B` | ExpandFile (EXPFI) | Stub | 7 | `mon_231B_ExpandFile` |  |
@@ -245,7 +237,6 @@ Handlers whose registered status disagrees with their source (e.g. real code sti
 | `235B` | ScratchOpen (SCROP) | Stub | 8 | `mon_235B_ScratchOpen` |  |
 | `236B` | SetPermanentOpen (SPERD) | Stub | 6 | `mon_236B_SetPermanentOpen` |  |
 | `240B` | AppendSpooling (APSPE) | Stub | 9 | `mon_240B_AppendSpooling` |  |
-| `243B` | GetDirNameIndex (FDINA) | Stub | 35 | `mon_243B_GetDirNameIndex` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (35 code lines) - dispatcher skips it, so the code never runs |
 | `245B` | GetNameEntry (GNAEN) | Stub | 6 | `mon_245B_GetNameEntry` |  |
 | `246B` | ReserveDir (REDIR) | Stub | 6 | `mon_246B_ReserveDir` |  |
 | `247B` | ReleaseDir (RLDIR) | Stub | 6 | `mon_247B_ReleaseDir` |  |
