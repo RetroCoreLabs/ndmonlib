@@ -161,12 +161,16 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
         }
         if (b == OUTST_DOLLAR) {
             /* '$' emits itself followed by a line feed (carve 41043-41052). */
+            mon_terminal_page_before();   /* stop on a full page (TERMO bit 2) */
             mon_console_ring_put('$');
+            if (console && console->write_char) console->write_char(console->context, (char)OUTST_DOLLAR);
+            else putchar('$');
+            mon_terminal_page_after('$');
+            mon_terminal_page_before();
             mon_console_ring_put('\n');
-            if (console && console->write_char) {
-                console->write_char(console->context, (char)OUTST_DOLLAR);
-                console->write_char(console->context, '\n');
-            } else { putchar('$'); putchar('\n'); }
+            if (console && console->write_char) console->write_char(console->context, '\n');
+            else putchar('\n');
+            mon_terminal_page_after('\n');
             written += 2;
             continue;
         }

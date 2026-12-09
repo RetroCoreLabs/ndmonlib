@@ -744,12 +744,119 @@ bool mon_get_eight_bit_io(uint32_t device_no) {
     return state->eight_bit_io;
 }
 
+/* ============================================================
+ * Stop on a full page: the terminal driver's SCREEN word (header)
+ * ============================================================ */
+
+/* TERMO bit 2 sets SCREEN to 1, else to 0 (MP-P2-TAD.NPL 074572B..074574B: "0=:OTAD.SCREEN;
+ * IF D BIT 2 THEN MIN X.SCREEN"; and 41OTAD.SCREEN >< 0 is read back as bit 2, RP-P2-TAD.NPL
+ * 120242B). */
+static void page_mode(TerminalState* t, int32_t mode) {
+    t->page_screen = (mode & 4) ? 1 : 0;
+}
+
+bool mon_terminal_page_input(uint8_t byte) {
+    TerminalState* t = &mon_session()->terminals[1];
+    /* 13-MRES-SINI.NPL 110065B..110105B (MP-P2-TERM-DRIV.NPL 054731B..054751B the same):
+     *   IF X><0 AND X.SCREEN><0 THEN 1=:X.SCREEN; IF LAST=0 THEN IF FLAGB NBIT 5LCHAR GO RETURN;
+     *   IF CESCP SHZ-10><0 GO RETURN FI FI
+     * The count starts again on every typed byte, the escape character too (this comes before
+     * CALL ESCAPE at 110112B). A NUL ("IGNORE TAPE-FEED?") is thrown away unless FLAGB bit 5LCHAR
+     * is set and the escape word's high byte is 0. 5LCHAR is not modelled: on lane 2's terminal 1
+     * the NUL was not echoed and not read (nd-lang page-stop-lane2-2026-12-09.md), so it is
+     * taken as clear (ndmonlib BUGS.md M96). */
+    if (t->page_screen == 0) return false;
+    t->page_screen = 1;
+    return byte == 0u;
+}
+
+/* A byte the driver sends itself (the BEL at a full page): to the console as other output. */
+static void page_send(ConsoleIO* con, uint8_t byte) {
+    mon_console_ring_put(byte);
+    if (con && con->write_char) {
+        con->write_char(con->context, byte);
+    } else {
+        putchar(byte);
+    }
+}
+
+/* Waits for a byte typed at the own terminal while the output is stopped; the input driver step
+ * of that byte (mon_terminal_page_input) sets SCREEN to 1. A NUL that is the only byte waiting is
+ * taken away, as the driver throws it away. Returns false when no byte can be waited for: no
+ * console, a console that cannot wait for a new byte, or a line that has ended. */
+static bool page_wait(ConsoleIO* con) {
+    uint8_t seen[256];
+    size_t before = 0;
+    size_t now;
+    int ok;
+    if (!con) return false;
+    if (con->peek_waiting) before = con->peek_waiting(con->context, seen, sizeof seen);
+    if (con->wait_for_new_input) {
+        ok = con->wait_for_new_input(con->context);
+    } else if (before == 0u && con->wait_for_input) {
+        ok = con->wait_for_input(con->context);
+    } else {
+        return false;
+    }
+    if (!ok) return false;
+    if (con->peek_waiting) {
+        now = con->peek_waiting(con->context, seen, sizeof seen);
+        if (now <= before || before >= sizeof seen) return true;   /* looks again */
+        if (mon_terminal_page_input(seen[before]) && before == 0u && con->read_char)
+            (void)con->read_char(con->context);
+        return true;
+    }
+    if (con->peek_char) {
+        const int ch = con->peek_char(con->context);
+        if (ch >= 0 && mon_terminal_page_input((uint8_t)ch) && con->read_char)
+            (void)con->read_char(con->context);
+    }
+    return true;
+}
+
+void mon_terminal_page_before(void) {
+    TerminalState* t = &mon_session()->terminals[1];
+    ConsoleIO* con;
+    if (t->page_screen == 0) return;
+    con = mon_file_table_get_console();
+    for (;;) {
+        /* 13-MRES-SINI.NPL 111107B..111121B: IF SCREEN><0 THEN IF A>24 THEN 207; CALL OOAPD;
+         * ...; -1=:SCREEN FI; IF A<0 GO FAR OUT FI. 24B = 20: after 20 line feeds the BEL goes
+         * out (207 is BEL with its parity bit; the terminal shows 7) and the output stops. */
+        if (t->page_screen > 024) {
+            t->page_screen = -1;
+            page_send(con, 7u);
+        }
+        if (t->page_screen > 0) return;
+        /* Stopped (OUT: the driver sends nothing until a typed byte sets SCREEN to 1). */
+        if (!page_wait(con)) {
+            /* No byte can come to this console: SINTRAN III would stay stopped. The output goes
+             * on instead of hanging the caller for ever (ndmonlib BUGS.md M96). */
+            mon_log(MON_LOG_WARN, "stop on a full page: no typed byte can come to this console; "
+                                  "the output goes on");
+            t->page_screen = 1;
+            return;
+        }
+    }
+}
+
+void mon_terminal_page_after(uint8_t byte) {
+    TerminalState* t = &mon_session()->terminals[1];
+    /* 13-MRES-SINI.NPL 111150B..111157B: IF T:=SCREEN>0 THEN IF =12 THEN MIN SCREEN FI;
+     * IF =14 THEN T+24=:SCREEN FI. A line feed counts; a form feed makes the next byte stop
+     * (T is SCREEN here, so SCREEN+20 is past 24B). Bit 7 is the parity bit, not looked at. */
+    if (t->page_screen <= 0) return;
+    if ((byte & 0x7Fu) == 012u) t->page_screen++;
+    else if ((byte & 0x7Fu) == 014u) t->page_screen = (int16_t)(t->page_screen + 024);
+}
+
 void mon_terminal_put_byte(uint32_t device_no, uint8_t byte) {
     /* Not in 8-bit unmodified mode: bit 7 is the parity bit SINTRAN III sets on output, and
      * the terminal shows bits 0-6 (see the header). */
     if (!mon_get_eight_bit_io(device_no)) {
         byte &= 0x7Fu;
     }
+    mon_terminal_page_before();
     mon_console_ring_put(byte);
     ConsoleIO* console = mon_file_table_get_console();
     if (console && console->write_char) {
@@ -757,6 +864,7 @@ void mon_terminal_put_byte(uint32_t device_no, uint8_t byte) {
     } else {
         putchar(byte);
     }
+    mon_terminal_page_after(byte);
 }
 
 void mon_terminal_echo_byte(uint32_t device_no, uint8_t byte) {
@@ -767,8 +875,12 @@ void mon_terminal_echo_byte(uint32_t device_no, uint8_t byte) {
     }
     /* the same bit 7 rule as mon_terminal_put_byte */
     if (!mon_get_eight_bit_io(device_no)) byte &= 0x7Fu;
+    /* the echo goes out through the output driver too, and counts (TFECHO, MP-P2-TERM-DRIV.NPL
+     * 060236B..060331B): the echoed line feed of RETURN is the first of the 20 lines on lane 2 */
+    mon_terminal_page_before();
     mon_console_ring_put(byte);
     console->write_echo(console->context, byte);
+    mon_terminal_page_after(byte);
 }
 
 static MonTerminalOutputFn g_terminal_output = NULL;
@@ -851,6 +963,7 @@ void mon_terminal_mode_of(uint32_t device_no, int32_t mode) {
     if (to) {
         to->terminals[1].initialized = true;
         to->terminals[1].terminal_mode = mode;
+        page_mode(&to->terminals[1], mode);
     }
     if (at >= 0 && (!to || to->listed)) mon_system()->terminal_mode[at] = mode;
 }
@@ -895,8 +1008,9 @@ int32_t mon_get_terminal_type(uint32_t device_no) {
     return mon_session()->terminals[device_no].terminal_type;
 }
 
-/* TERMO (52B) terminal mode bits: the capital letters are in force (mon_terminal_in_byte); page stop,
- * CR delay and auto-logout are kept only. */
+/* TERMO (52B) terminal mode bits: the capital letters are in force (mon_terminal_in_byte), and so is
+ * the stop on a full page (page_mode, mon_terminal_page_before); CR delay and auto-logout are kept
+ * only. */
 void mon_set_terminal_mode(uint32_t device_no, int32_t mode) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return;
@@ -904,6 +1018,7 @@ void mon_set_terminal_mode(uint32_t device_no, int32_t mode) {
     TerminalState* state = &mon_session()->terminals[device_no];
     state->initialized = true;
     state->terminal_mode = mode;
+    page_mode(state, mode);
     mon_log(MON_LOG_DEBUG, "Terminal mode set to %d for device %u", mode, device_no);
 }
 

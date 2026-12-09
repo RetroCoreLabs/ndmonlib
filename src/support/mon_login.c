@@ -177,6 +177,11 @@ int mon_login_done(MonLogIn *l, bool right)
     if (right && mon_session_set_user(l->session, l->user) == MON_PASSWORD_OK)
     {
         l->state = AT_END;
+        /* @TERMINAL-MODE rule 2, ND-60.128.5 page 299: "When logging in, all parameters are set
+         * to NO" - capital letters, delay after CR, stop on a full page, logout on missing
+         * carrier (TERMO bits 0..3). */
+        l->session->terminals[1].terminal_mode &= ~0xF;
+        l->session->terminals[1].page_screen = 0;
         /* A TAD: CR LF; 7ECKM 01; "OK"; 7SYCN 0006; 7CESC 01 | CR LF (section 3) */
         put(l->session, "\r\n");
         link_echo(l->session, 0x01u);

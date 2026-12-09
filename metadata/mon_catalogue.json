@@ -13,7 +13,7 @@
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 43,
+  "open_bugs": 44,
   "cpu": {
    "nd100": {
     "calls_with_form": 88,
@@ -4486,13 +4486,25 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M96",
+     "title": "Stop on a full page (52B bit 2, TERMINAL-MODE's third answer): built; the cases below are open (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 5
   },
   {
    "octal": "53B",

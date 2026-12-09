@@ -37,6 +37,9 @@ static bool tin_step_in(uint8_t byte) {
     MonSession* s = mon_session();
     const ConsoleIO* c = mon_file_table_get_console();
     if (!c || !c->converts_when_typed) byte = mon_terminal_in_byte(s, byte);
+    /* Stop on a full page: the count starts again, and a NUL is thrown away without an echo and
+     * without a BEL (13-MRES-SINI 110065B..110105B, after the capital letters at 110036B). */
+    if (mon_terminal_page_input(byte)) return false;
     /* With the driver's echo off this is TTGET taking a byte the driver did not test: no echo
      * test while 5ALEC is set (13-MRES-SINI.NPL lines 260-264). */
     const bool driver = s->tin_driver_echo;
@@ -132,7 +135,10 @@ static int tin_take(bool block, uint8_t* byte, bool* brk) {
             mon_session()->tin_line_dead = true;
             return MON_TIN_LINE_GONE;
         }
-        if (mon_is_escape_break(TIN_DEVICE, (uint8_t)ch)) return MON_TIN_ESCAPE;
+        if (mon_is_escape_break(TIN_DEVICE, (uint8_t)ch)) {
+            (void)mon_terminal_page_input((uint8_t)ch);   /* before CALL ESCAPE (110112B) */
+            return MON_TIN_ESCAPE;
+        }
         if (tin_step_in((uint8_t)ch)) return tin_pop(byte, brk);
         /* dropped: BEL echoed, the next byte */
     }

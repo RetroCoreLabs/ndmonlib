@@ -131,3 +131,28 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: in_progress
+  last_updated: '2026-12-09'
+  page_stop:
+    note: >-
+      Bit 2 (stop on full page) is in force in ndmonlib (src/support/mon_terminal_state.c,
+      mon_terminal_page_before/_after/_input), a port of the terminal driver's SCREEN word:
+      52B sets SCREEN to 1 for bit 2, else 0 (MP-P2-TAD.NPL 074572B..074574B); every typed byte
+      sets it to 1 (13-MRES-SINI.NPL 110065B..110073B) and a NUL is thrown away (110075B..110105B);
+      each line feed sent adds 1 and a form feed adds 24B (111150B..111157B); past 24B one BEL
+      goes out and the output stops until a byte is typed (111107B..111121B).
+    measured: >-
+      Lane 2 (SINTRAN III VSX/500 L on nd100x, terminal 1), nd-lang
+      docs/measurements/page-stop-lane2-2026-12-09.md, set with @TERMINAL-MODE,,,YES,: LIST-FILES
+      stopped after 20 line feeds counted from the RETURN (its echoed line feed the first), sent one
+      BEL and nothing else; one NUL, not echoed, gave 20 more lines and BEL again.
+    open: >-
+      ndmonlib BUGS.md M96: ESCAPE at a stop (lane 2 printed the 5 lines left in the output ring
+      buffer, then @; ndmonlib has no ring), FLAGB 5LCHAR, form feed not measured, a console that
+      cannot wait for a new byte.
+changes:
+  - date: '2026-12-09'
+    field: emulation
+    old: (not there)
+    new: 'page_stop: bit 2 built as a port of the driver''s SCREEN word, lane 2 bytes in nd-lang page-stop-lane2-2026-12-09.md, open cases in ndmonlib BUGS.md M96'

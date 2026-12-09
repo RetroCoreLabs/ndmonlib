@@ -99,8 +99,14 @@ typedef struct {
                                  * letters, bit 1 = delay after CR, bit 2 =
                                  * stop on full page, bit 3 = auto-logout on
                                  * line break. Bit 0 is in force
-                                 * (mon_terminal_in_byte); the others are kept
-                                 * and change nothing here. */
+                                 * (mon_terminal_in_byte), and so is bit 2
+                                 * (page_screen); the others are kept and
+                                 * change nothing here. */
+    int16_t page_screen;        /* The datafield word SCREEN of the terminal driver
+                                 * (MP-P2-TERM-DRIV.NPL, 13-MRES-SINI.NPL): 0 = no stop
+                                 * on a full page; > 0 = 1 + the line feeds sent since
+                                 * the last typed byte; -1 = output stopped on a full
+                                 * page. mon_terminal_page_before/_after/_input. */
     BitTable128 user_break_table;  /* User-defined break table (strategy 7 AND 8) */
     BitTable128 user_echo_table;   /* User-defined echo table (strategy 7 AND 8) */
 
@@ -325,6 +331,21 @@ void mon_terminal_put_byte(uint32_t device_no, uint8_t byte);
 /* As mon_terminal_put_byte, for the terminal driver's echo of a typed byte and its BEL for a
  * dropped byte: to the console's write_echo when it has one, else to write_char. */
 void mon_terminal_echo_byte(uint32_t device_no, uint8_t byte);
+
+/* Stop on a full page (TERMO bit 2, the third answer of @TERMINAL-MODE), a port of the terminal
+ * output driver's SCREEN counter: 13-MRES-SINI.NPL 111107B..111121B and 111150B..111157B, the same
+ * as MP-P2-TERM-DRIV.NPL W1100 056243B..056274B. Every byte to the own terminal - program output,
+ * command output and the echo - goes between the two calls:
+ *   mon_terminal_page_before: when 20 line feeds have gone out since the last typed byte (SCREEN
+ *     > 24B) it sends BEL (7) and stops (SCREEN = -1); while stopped it waits for a typed byte.
+ *   mon_terminal_page_after: a line feed counts one line (MIN SCREEN), a form feed adds 24B.
+ * mon_terminal_page_input is the input driver's part (13-MRES-SINI 110065B..110105B): every typed
+ * byte sets SCREEN to 1 (the count starts again and a stopped output goes on); it returns true for
+ * a NUL, which the driver throws away (not echoed, not given to the program). Lane 2: nd-lang
+ * docs/measurements/page-stop-lane2-2026-12-09.md. */
+void mon_terminal_page_before(void);
+void mon_terminal_page_after(uint8_t byte);
+bool mon_terminal_page_input(uint8_t byte);
 
 /* Output of the program being served to a terminal that is not its own. device_no as the call
  * gave it (mon_file_terminal_device). Measured on lane 2 (nd-lang probes GTOT, MONOT): an unreserved

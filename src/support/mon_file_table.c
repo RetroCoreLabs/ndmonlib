@@ -2588,11 +2588,13 @@ void mon_console_wait_begin(MonInputWait* w) {
 
 /* An echo byte of a typed line: to write_echo when the console has one, else to write_char. */
 static void echo_out(ConsoleIO* con, int ch) {
+    mon_terminal_page_before();   /* the echo counts for the stop on a full page (TFECHO) */
     if (con->write_echo) {
         con->write_echo(con->context, ch);
     } else if (con->write_char) {
         con->write_char(con->context, ch);
     }
+    mon_terminal_page_after((uint8_t)ch);
 }
 
 int mon_feed_typed_line(MonTypedLine* l, int got) {
@@ -2608,7 +2610,17 @@ int mon_feed_typed_line(MonTypedLine* l, int got) {
         }
         /* ESCAPE user break, looked for on the byte itself: without it ESC was taken as line
          * input and a program reading device 0 (CODE-COVERAGE, PLANC) could not be aborted. */
-        if (held < 0 && mon_is_escape_break(1, (uint8_t)c)) return MON_FEED_ESCAPE;
+        if (held < 0 && mon_is_escape_break(1, (uint8_t)c)) {
+            (void)mon_terminal_page_input((uint8_t)c);   /* before CALL ESCAPE (13-MRES-SINI 110112B) */
+            return MON_FEED_ESCAPE;
+        }
+        /* Stop on a full page: a typed byte starts the count again; a NUL is thrown away
+         * (13-MRES-SINI 110065B..110105B). */
+        if (held < 0 && mon_terminal_page_input((uint8_t)c)) {
+            if (mon_tin_count() == 0 && con->char_available && !con->char_available(con->context))
+                return MON_FEED_MORE;
+            continue;
+        }
         l->any = 1;
         /* A console with the even-parity bit (ConsoleIO.even_parity) gives RETURN as 215B: the
          * line is read without bit 7, and 1B INBT puts the parity bit back on each byte. */
@@ -2642,6 +2654,7 @@ int mon_console_poll_user_break(void) {
     /* The interactive user terminal is SINTRAN logical device 1; escape enable/
      * disable (71B DESCF / 72B EESCF) is tracked per device on that number. */
     if (mon_is_escape_break(1, (uint8_t)c)) {
+        (void)mon_terminal_page_input((uint8_t)c);   /* page count starts again (13-MRES-SINI 110073B) */
         if (mon_session()->console->read_char) mon_session()->console->read_char(mon_session()->console->context);  /* consume ESC */
         mon_last_error_user_break();
         return 1;

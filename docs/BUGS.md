@@ -6,6 +6,28 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M96 - Stop on a full page (52B bit 2, TERMINAL-MODE's third answer): built; the cases below are open (open, 2026-12-09)
+
+Built as a port of the terminal driver's SCREEN word (13-MRES-SINI.NPL 110065B..110105B input,
+111107B..111157B output; MP-P2-TERM-DRIV.NPL W1100 the same): `mon_terminal_page_before/_after/_input`
+in `src/support/mon_terminal_state.c`. After 20 line feeds since the last typed byte one BEL goes out
+and the output waits; a typed byte goes on, a NUL is thrown away. TERMINAL-MODE takes YES and NO for
+the third answer; a log-in sets the four modes to NO (ND-60.128.5 page 299, rule 2). Lane 2: nd-lang
+`docs/measurements/page-stop-lane2-2026-12-09.md`. Test: `page_stop`.
+
+Open:
+- **ESCAPE at a stop.** Lane 2 printed 5 more lines (FILE 59..63) and then `@`: the rest of the
+  driver's output ring buffer, while LIST-FILES was held because the ring was full. ndmonlib has no
+  output ring: a writer waits at the stop itself, so after ESCAPE the output goes on until the
+  program or command looks at the break. The ring's size for terminal 1 was not measured.
+- **FLAGB 5LCHAR and the escape word's high byte** decide whether a NUL is thrown away (110075B..
+  110105B). Not modelled; the NUL is always thrown away, as measured on terminal 1.
+- **A console that cannot wait for a new byte** (no `wait_for_new_input`, or bytes already waiting
+  and no way to see a new one): SINTRAN III stays stopped; ndmonlib logs a warning and goes on.
+- **Form feed**: 111157B `T+24=:SCREEN` with T = SCREEN, ported so; not measured.
+- Output to another terminal (`mon_terminal_put_other`), the log-in text (`mon_login.c put`), the RT
+  loader's text, TADADM and MODE job output do not pass the counter.
+
 ## M97 - HOLD, LIST-OPEN-FILES, CONNECT-FILE, CLOSE-FILE, LIST-BATCH-PROCESS, ABORT-BATCH, DELETE-REENTRANT at the @ prompt: built as measured; the cases below are open (open, 2026-12-09)
 
 Measured by SYSTEM on terminal 1 of lane 2 (nd-lang `docs/measurements/commands-hold-files-batch-2026-12-09.md`)

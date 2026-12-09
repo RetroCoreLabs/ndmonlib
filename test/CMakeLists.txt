@@ -93,6 +93,14 @@ target_link_libraries(test_terminal_types PRIVATE mon)
 add_test(NAME terminal_types COMMAND test_terminal_types)
 set_tests_properties(terminal_types PROPERTIES SKIP_RETURN_CODE 77)
 
+# Stop on a full page (TERMO bit 2): the terminal driver's SCREEN counter, against lane 2's bytes
+add_executable(test_page_stop
+    unit/test_page_stop.c
+)
+target_link_libraries(test_page_stop PRIVATE mon)
+add_test(NAME page_stop COMMAND test_page_stop)
+set_tests_properties(page_stop PROPERTIES TIMEOUT 60)
+
 # The user file of the SINTRAN root, USERS.JSON (src/support/mon_config.c)
 add_executable(test_user_file
     unit/test_user_file.c
