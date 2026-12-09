@@ -53,7 +53,7 @@ typedef struct Row {
     unsigned doors;
     MonCommandFn program_fn;   /* at the doors of a program */
     RowFn fn;                  /* at the prompt */
-    const char* prompts[3];    /* in the order asked; an answer fills the next field(s) */
+    const char* prompts[4];    /* in the order asked; an answer fills the next field(s) */
     bool last_empty_asks;      /* "NAME," asks for the second parameter as "NAME" does */
     bool whole_text;           /* fn takes the text as it stands and asks itself, once */
     RowFn before_ask;          /* looks at what is there before a question: DONE ends the command */
@@ -389,6 +389,57 @@ static int run_rename_file(const Fields* f, const char* text, char* why, size_t 
     if (r == 0) return MON_COMMAND_DONE;
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
     return print_measured(r, seen, "RENAME-FILE", why, why_max);
+}
+
+/* SET-FILE-ACCESS <file name>,<public>,<friend>,<own>, as SINTRAN III VSX/500 L did it on lane 2 (nd-lang
+ * docs/measurements/set-file-access-2026-12-09.md: LANE2 and SYSTEM at the @ prompt, SFA1 and SFA2, and an ND-100
+ * program through 70B, probe MONSF): nothing printed when done; an empty tier left as it was ("SFA1:DATA,R,R" and
+ * an empty answer kept the own tier); lower case and "NR" as for 237B; a name with no type is :SYMB ("SFA2
+ * R,R,RWACD" set SFA2:SYMB); a fifth parameter is not looked at ("R,R,R,R" set R/R/R; at the @ prompt the
+ * parameters of a file system command are read one by one as S3FS CLPAR reads them, as many as it has questions); the owner may set any
+ * tier, also after N,N,N; "(LANE2)SFA1:DATA" by LANE2 the same as SFA1:DATA; the own file open for write the
+ * same as closed (SFA2). Refusals after an empty line: NO SUCH FILE NAME, ILLEGAL CHARACTER IN PARAMETER (letter
+ * X), NOT DIRECTORY ACCESS ((SYSTEM)FMAC-1408D:PROG by LANE2). The work is the routine 237B SetFileAccess uses
+ * (mon_file_set_access_letters). */
+static int set_file_access(const Fields* f, char* why, size_t why_max) {
+    static const int seen[] = {MON_ERR_ILLEGAL_CHARACTER, MON_ERR_NO_SUCH_FILE_NAME, MON_ERR_NOT_DIRECTORY_ACCESS, 0};
+    const char* name = field(f, 0);
+    const char* const letters[3] = {field(f, 1), field(f, 2), field(f, 3)};
+    int r;
+    if (name[0] == '\0') return no(why, why_max, "SET-FILE-ACCESS with an empty file name (not measured)");
+    if (name[0] == '"') return no(why, why_max, "SET-FILE-ACCESS with a name in quotes (not measured)");
+    r = mon_file_set_access_letters(name, letters, why, why_max);
+    if (r == 0) return MON_COMMAND_DONE;
+    if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+    return print_measured(r, seen, "SET-FILE-ACCESS", why, why_max);
+}
+
+static int run_set_file_access(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    return set_file_access(f, why, why_max);
+}
+
+/* Through 70B from an ND-100 program (probe MONSF, lane 2, SYSTEM): the same answers as at the @ prompt, back at P+1
+ * with A D T X as loaded (mon_command_line_nd100). The 16 installation programs that reach it pass
+ * "SET-FILE-ACCESS (SYSTEM)X-COM-36:MODE RWACD,RWACD,RWACD" on their own MODE file, open for write. A parameter
+ * left out asked "OWN ACCESS (R,W,A,C,D IN COMBINATIONS OR N): " at the terminal and took the answer typed there
+ * (MONSF 12); asking from a program is not built here, so that form stops by name. */
+static int set_file_access_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    char caps[FIELD_MAX * 5];
+    size_t i = 0;
+    memset(&f, 0, sizeof f);
+    for (const char* q = params ? params : ""; *q; q++) {
+        if (i + 1u >= sizeof caps) return no(why, why_max, "SET-FILE-ACCESS with a parameter text this long");
+        caps[i++] = (char)toupper((unsigned char)*q);
+    }
+    caps[i] = '\0';
+    if (cut(caps, &f) != 0) return no(why, why_max, "SET-FILE-ACCESS with parameters that do not fit");
+    if (f.n > 1 && f.f[f.n - 1][0] == '\0') f.n--;   /* a comma at the end asks, as at the @ prompt */
+    if (f.n < 4)
+        return no(why, why_max, "SET-FILE-ACCESS from an ND-100 program with a parameter left out: SINTRAN asks at "
+                                "the terminal (MONSF 12); not built");
+    return set_file_access(&f, why, why_max);
 }
 
 static int run_list_files(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -1937,6 +1988,9 @@ static const Row rows[] = {
      true},
     {"COPY-FILE", PROMPT, NULL, run_copy_file, {"DESTINATION FILE: ", "SOURCE FILE: "}, true, false,
      NULL, JOB_NOT_MEASURED, true},
+    {"SET-FILE-ACCESS", PROMPT | MON_DOOR_70B_ND100, set_file_access_from_program, run_set_file_access,
+     {"FILE NAME: ", "PUBLIC ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ", "FRIEND ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ",
+      "OWN ACCESS (R,W,A,C,D IN COMBINATIONS OR N): "}, true, false, NULL, JOB_NOT_MEASURED, false},
     {"RENAME-FILE", PROMPT, NULL, run_rename_file, {"FILE NAME: ", "NEW FILE NAME AND TYPE: "}, true,
      false, NULL, JOB_NOT_ASKED, false},
     {"LIST-USERS", PROMPT, NULL, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
@@ -2063,7 +2117,7 @@ static int end(int r) {
 
 static int prompt_count(const Row* row) {
     int n = 0;
-    while (n < 3 && row->prompts[n]) n++;
+    while (n < 4 && row->prompts[n]) n++;
     return n;
 }
 

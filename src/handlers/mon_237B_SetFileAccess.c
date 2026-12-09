@@ -38,30 +38,13 @@
 
 /* The work of both CPUs: the letters of the three tiers (public, friend, own), then the file. */
 static MonResult set_access(MonContext* ctx, const char* name, char text[3][65]) {
-    unsigned bits[3];
-    unsigned keep = 0;
     static char why[1200];   /* mon_request_halt keeps the pointer */
+    const char* const letters[3] = {text[0], text[1], text[2]};
 
-    mon_log(MON_LOG_DEBUG, MON_ID_237B ": IN: FileName='%s' public='%s' friend='%s' own='%s'",
+    mon_log(MON_LOG_DEBUG, MON_ID_237B ": IN: FileName=%s public=%s friend=%s own=%s",
             name, text[0], text[1], text[2]);
-
-    /* The letters first: whether SINTRAN looks at the file or the letters first was not
-     * measured (021B came on a file that is there, 056B with good letters). Inference. */
-    for (int i = 0; i < 3; i++) {
-        int r = mon_rights_letters(text[i], &bits[i]);
-        if (r == MON_RIGHTS_UNCHANGED) {
-            bits[i] = 0;
-            keep |= MON_RIGHTS_WORD(i == 0 ? 0x1F : 0, i == 1 ? 0x1F : 0, i == 2 ? 0x1F : 0);
-            continue;
-        }
-        if (r != 0) {
-            mon_set_error(ctx, r); /* 021B ILLEGAL CHARACTER IN PARAMETER (G50R case 10) */
-            return MON_ERROR;
-        }
-    }
-
-    int r = mon_file_set_access(name, MON_RIGHTS_WORD(bits[0], bits[1], bits[2]), keep, why,
-                                sizeof why);
+    /* the work SET-FILE-ACCESS does too: one routine (mon_file_set_access_letters) */
+    int r = mon_file_set_access_letters(name, letters, why, sizeof why);
     if (r == MON_FILE_DELETE_STOP) {
         mon_request_halt(ctx, why);
         return MON_ERROR;

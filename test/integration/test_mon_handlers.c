@@ -22,6 +22,7 @@
 #include "mon_errors.h"
 #include "mon_path.h"
 #include "mon_file_table.h"
+#include "mon_file_rights.h"
 #include "mon_terminal_state.h"
 #include "ndmon/mon_error_text.h"
 #include "mon_calling.h"
@@ -1970,6 +1971,54 @@ static void test_nd100_batch4(void) {
     m50_text(0100, "M274:DATA'");
     check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_ERROR && ctx.halt_requested,
           "ND-100 274B an abbreviated name: not measured, stops by name (M105)");
+
+    /* 70B SET-FILE-ACCESS from an ND-100 program (nd-lang probe MONSF, lane 2, SYSTEM; the form the 16 installation
+     * programs pass on their own open MODE file): done, nothing printed, P+1, A D T X as loaded; refusals after an
+     * empty line; a parameter left out asks at the terminal on SINTRAN, not built: stops by name */
+    {
+        static const char* const ok70[] = {"SET-FILE-ACCESS M274N:DATA RWACD,RWACD,RWACD'",
+                                           "SET-FILE-ACCESS M274N:DATA,N,R,RWA'"};
+        static const unsigned word70[] = {077777u, 0u << 10 | 1u << 5 | 7u};
+        for (size_t k = 0; k < 2u; k++) {
+            char hp[1024], owner[64], rwhy[200];
+            unsigned word = 0;
+            memset(m50_mem, 0, sizeof m50_mem);
+            m50_text(03200, ok70[k]);
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+            out_len = 0; out_text[0] = '\0';
+            mon_file_table_set_console(&capture_console);
+            MonResult r70 = mon_nd100_dispatch(&ctx, &c);
+            mon_file_table_set_console(NULL);
+            snprintf(hp, sizeof hp, "%s/%s/M274N.DATA", root, mon_config_get_current_user());
+            check(r70 == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && c.a == 03200 && c.d == 1 && c.t == 2 &&
+                      c.x == 3 && out_text[0] == '\0' &&
+                      mon_rights_of_file(hp, &word, owner, sizeof owner, rwhy, sizeof rwhy) == 0 &&
+                      (word & 077777u) == word70[k],
+                  k == 0u ? "ND-100 70B SET-FILE-ACCESS name RWACD,RWACD,RWACD: set, nothing printed, P+1 (MONSF 02)"
+                          : "ND-100 70B SET-FILE-ACCESS name,N,R,RWA: set, P+1 (MONSF 03)");
+        }
+        static const char* const no70[] = {"SET-FILE-ACCESS ZZNOFIL:DATA,R,R,R'", "SET-FILE-ACCESS M274N:DATA,X,R,R'"};
+        static const char* const said70[] = {"\r\nNO SUCH FILE NAME\r\n", "\r\nILLEGAL CHARACTER IN PARAMETER\r\n"};
+        for (size_t k = 0; k < 2u; k++) {
+            m50_text(03200, no70[k]);
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+            out_len = 0; out_text[0] = '\0';
+            mon_file_table_set_console(&capture_console);
+            MonResult r70 = mon_nd100_dispatch(&ctx, &c);
+            mon_file_table_set_console(NULL);
+            check(r70 == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && c.a == 03200 && c.d == 1 &&
+                      strcmp(out_text, said70[k]) == 0,
+                  k == 0u ? "ND-100 70B SET-FILE-ACCESS no such file: NO SUCH FILE NAME, P+1 (MONSF 04)"
+                          : "ND-100 70B SET-FILE-ACCESS letter X: ILLEGAL CHARACTER IN PARAMETER, P+1 (MONSF 05)");
+        }
+        m50_text(03200, "SET-FILE-ACCESS M274N:DATA,R,,'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+              "ND-100 70B SET-FILE-ACCESS with a parameter left out: SINTRAN asks (MONSF 12), not built, stops by name");
+    }
 
     /* 237B: X the file, T D A the letters; skip, the registers as loaded; 056B for no file */
     memset(m50_mem, 0, sizeof m50_mem);

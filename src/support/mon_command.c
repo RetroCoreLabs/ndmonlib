@@ -590,7 +590,7 @@ void mon_command_put_text(const char* s) {
 
 MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_commands,
                                  const char* call) {
-    static char reason[200]; /* halt_reason is kept as a pointer */
+    static char reason[320]; /* halt_reason is kept as a pointer */
     const char* command = NULL;
     const char* rest;
     const char* p;
@@ -633,8 +633,9 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
                 return MON_SUCCESS;
             }
         }
-        snprintf(reason, sizeof reason, "%s from an ND-100 program: the command %s is not one "
-                 "ndmonlib carries out here%s%.60s", call, command, why[0] ? ": " : "", why);
+        snprintf(reason, sizeof reason, "%s from an ND-100 program: the command %s (line %.80s) "
+                 "is not one ndmonlib carries out here%s%.60s", call, command, line ? line : "",
+                 why[0] ? ": " : "", why);
         mon_request_halt(ctx, reason);
         return MON_ERROR;
     }

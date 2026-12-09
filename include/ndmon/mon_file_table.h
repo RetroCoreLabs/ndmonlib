@@ -282,6 +282,14 @@ int mon_file_indexes_of_name(const char* spec, unsigned* dir_index, unsigned* us
 int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, char* why,
                         size_t why_max);
 
+/* One SINTRAN operation, set the access of a file, as both its doors take it: MON 237B SetFileAccess
+ * and the command SET-FILE-ACCESS (@ prompt and 70B from an ND-100 program). letters: the public,
+ * friend and own texts (mon_rights_letters: an empty text leaves that tier as it was). The letters
+ * are read first, then the file (mon_file_set_access). Returns 0; 021B for a letter not taken; the
+ * codes of mon_file_set_access; or MON_FILE_DELETE_STOP with why set. */
+int mon_file_set_access_letters(const char* spec, const char* const letters[3], char* why,
+                                size_t why_max);
+
 /* LIST-FILES, COPY-FILE and a program typed by name at the @ prompt, as SINTRAN III VSX/500 L
  * did them on lane 2 (nd-lang docs/measurements/sintran-commands-2026-12-02.md). Each returns
  * 0; a SINTRAN error number (decimal, as MON_ERR_*); or MON_FILE_DELETE_STOP with why set for

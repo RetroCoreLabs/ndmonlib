@@ -19,6 +19,7 @@
 #include "ndmon/mon_config.h"
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_xat.h"
+#include "ndmon/mon_file_table.h"
 
 int mon_rights_letters(const char *text, unsigned *bits)
 {
@@ -190,4 +191,25 @@ int mon_rights_open_error(unsigned access_code, unsigned tier)
             return 0;
         return MON_RIGHTS_NOT_MEASURED;
     }
+}
+
+int mon_file_set_access_letters(const char* spec, const char* const letters[3], char* why,
+                                size_t why_max)
+{
+    unsigned bits[3];
+    unsigned keep = 0;
+    /* The letters first: whether SINTRAN looks at the file or the letters first was not measured
+     * (021B came on a file that is there, 056B with good letters; 237B G50R, and SET-FILE-ACCESS
+     * at the @ prompt and through 70B the same, nd-lang docs/measurements/
+     * set-file-access-2026-12-09.md). Inference. */
+    for (int i = 0; i < 3; i++) {
+        const int r = mon_rights_letters(letters[i], &bits[i]);
+        if (r == MON_RIGHTS_UNCHANGED) {
+            bits[i] = 0;
+            keep |= MON_RIGHTS_WORD(i == 0 ? 0x1Fu : 0u, i == 1 ? 0x1Fu : 0u, i == 2 ? 0x1Fu : 0u);
+            continue;
+        }
+        if (r != 0) return r; /* 021B ILLEGAL CHARACTER IN PARAMETER (G50R case 10, SFA1 X) */
+    }
+    return mon_file_set_access(spec, MON_RIGHTS_WORD(bits[0], bits[1], bits[2]), keep, why, why_max);
 }

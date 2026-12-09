@@ -6,6 +6,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M109 - SET-FILE-ACCESS: built at the @ prompt and through 70B from an ND-100 program; a parameter left out through 70B not built (open, 2026-12-09)
+
+Measured on lane 2 (nd-lang `docs/measurements/set-file-access-2026-12-09.md`: commands SFA1 as LANE2 and SFA2 as
+SYSTEM at the @ prompt, probe MONSF through 70B as SYSTEM). Built in `mon_command_line.c` (row SET-FILE-ACCESS); the
+file work is `mon_file_set_access_letters`, shared with 237B SetFileAccess. The 16 installation programs pass
+`SET-FILE-ACCESS (SYSTEM)X-COM-36:MODE RWACD,RWACD,RWACD` on their own MODE file, open for write.
+
+Still open, each stops by name:
+- through 70B, a parameter left out: SINTRAN asked `OWN ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ` at the terminal
+  and took the answer typed there (MONSF 12); a program door here cannot ask;
+- an empty file name, a name in quotes; SYSTEM on another user's file (the SYSTEM part of SFA1 did not log in, so
+  it was not measured); another user's file with D access.
+Not measured, inference in the code: whether the letters or the file are looked at first; a sixth parameter and
+more (the @ prompt reads as many as it has questions, as S3FS CLPAR does); the 70B door at an ND-500 program.
+
 ## M107 - XROUT kept a letter it stopped on: every later XROUT letter on the same system stopped (fixed, 2026-12-09)
 
 When `mon_xrout_serve` stops by name on a letter (a service or case not measured), the letter stays XROUT's

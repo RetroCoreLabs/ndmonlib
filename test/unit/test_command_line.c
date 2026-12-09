@@ -302,6 +302,56 @@ static void create_delete(void)
     told("DELETE-FILE CQ", NULL, NULL, NL "NO SUCH FILE NAME" NL);
 }
 
+/* The access word of a LANE2 file, or 0177777 when it cannot be read. */
+static unsigned access_of(const char *name)
+{
+    char path[256], owner[64], why[200];
+    unsigned word = 0177777u;
+    (void)snprintf(path, sizeof path, "%s/LANE2/%s", s_root, name);
+    if (mon_rights_of_file(path, &word, owner, sizeof owner, why, sizeof why) != 0) return 0177777u;
+    return word & 077777u;
+}
+
+/* SET-FILE-ACCESS at the @ prompt as LANE2 (nd-lang docs/measurements/set-file-access-2026-12-09.md, lane 2,
+ * commands SFA1 and SFA2) */
+static void set_file_access(void)
+{
+#define PROMPT_OF(t) t " ACCESS (R,W,A,C,D IN COMBINATIONS OR N): "
+    file("LANE2/SFA1.DATA");
+    file("LANE2/SFA2.SYMB");
+    file("LANE2/SFA3.DATA");
+    asked("SET-FILE-ACCESS", NULL, NULL, "FILE NAME: ");
+    asked("SET-FILE-ACCESS", "SFA1:DATA", "N", "FILE NAME: SFA1:DATA" NL PROMPT_OF("PUBLIC") "N" NL
+          PROMPT_OF("FRIEND"));
+    asked("SET-FILE-ACCESS SFA1:DATA", NULL, NULL, PROMPT_OF("PUBLIC"));
+    asked("SET-FILE-ACCESS SFA1:DATA,", NULL, NULL, PROMPT_OF("PUBLIC"));
+    asked("SET-FILE-ACCESS SFA1:DATA,R,,", NULL, NULL, PROMPT_OF("OWN"));
+    asked("SET-FILE-ACCESS SFA1:DATA", "N", "R", PROMPT_OF("PUBLIC") "N" NL PROMPT_OF("FRIEND") "R" NL PROMPT_OF("OWN"));
+    told("SET-FILE-ACCESS SFA1:DATA RWACD,RWACD,RWACD", NULL, NULL, "");
+    check(access_of("SFA1.DATA") == MON_RIGHTS_WORD(037, 037, 037), "SFA1: RWACD in all three tiers");
+    told("SET-FILE-ACCESS SFA1:DATA,R,R", "", NULL, PROMPT_OF("OWN") NL);
+    check(access_of("SFA1.DATA") == MON_RIGHTS_WORD(1, 1, 037), "an empty answer keeps the own tier");
+    told("SET-FILE-ACCESS SFA2 R,R,RWACD", NULL, NULL, "");
+    check(access_of("SFA2.SYMB") == MON_RIGHTS_WORD(1, 1, 037), "no type: :SYMB");
+    told("SET-FILE-ACCESS ZZNOFIL:DATA,R,R,R", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    told("SET-FILE-ACCESS SFA3:DATA,X,R,R", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("SET-FILE-ACCESS SFA3:DATA,NR,R,R", NULL, NULL, "");
+    check(access_of("SFA3.DATA") == MON_RIGHTS_WORD(1, 1, 1), "NR is R");
+    told("SET-FILE-ACCESS SFA3:DATA,rw,r,rwacd", NULL, NULL, "");
+    check(access_of("SFA3.DATA") == MON_RIGHTS_WORD(3, 1, 037), "lower case letters");
+    told("SET-FILE-ACCESS SFA3:DATA,N,N,N", NULL, NULL, "");
+    told("SET-FILE-ACCESS SFA3:DATA,N,N,RWACD", NULL, NULL, "");
+    check(access_of("SFA3.DATA") == MON_RIGHTS_WORD(0, 0, 037), "the owner sets the access after N,N,N");
+    told("SET-FILE-ACCESS SFA1:DATA,R,R,R,R", NULL, NULL, "");
+    check(access_of("SFA1.DATA") == MON_RIGHTS_WORD(1, 1, 1), "a fifth parameter is not looked at");
+    told("SET-FILE-ACCESS (LANE2)SFA1:DATA RWACD,RWACD,RWACD", NULL, NULL, "");
+    check(access_of("SFA1.DATA") == MON_RIGHTS_WORD(037, 037, 037), "(LANE2) on the own file");
+    file("SYSTEM/SFAX.DATA");
+    told("SET-FILE-ACCESS (SYSTEM)SFAX:DATA,R,R,RWACD", NULL, NULL, NL "NOT DIRECTORY ACCESS" NL);
+    told("SET-FILE-ACCESS SFA1:DATA,R,R,R,R,R", NULL, NULL, "");
+#undef PROMPT_OF
+}
+
 static void rename_file(void)
 {
     unsigned before = 99, after = 98;
@@ -2213,6 +2263,7 @@ int main(void)
     the_list();
     create_delete();
     rename_file();
+    set_file_access();
     users();
     list_users_more();
     user_space();
