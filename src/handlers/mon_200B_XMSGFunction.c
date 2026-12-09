@@ -361,8 +361,8 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      *  - T 023014B, A 1605B, D 0 (XMSG-COMMAND, probe MONYR): T 1, A 1, D X as loaded, but the frame's
      *    role differed (C4h / 80h) for a reason not measured: the kernel stops by name;
      *  - T 023014B, A 144B (this system), D 0 (XMSG-COMMAND's DEFINE-SYSTEM-ROUTE): the local XROUT
-     *    answered the XSDSY letter, but the registers the call returned are not in the trace (the
-     *    guest MON trace shows no GRET for it), so it stops by name. */
+     *    answered the XSDSY letter; the guest MON trace shows no GRET for it, so the registers were
+     *    measured with probe MONLA (below): as with A 0. */
     /* V:200B.nd100_xfsnd_xfrro */
     if (fn == 12u
         && (options == (MON_XF_OPT_ROU | MON_XF_OPT_RRO) || options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU | MON_XF_OPT_RRO))
@@ -371,6 +371,25 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)
             return stop(ctx, "the session has no background program, so no XMSG task (not measured)");
+        /* T 023014B with A this system's number and D 0: nd-lang probe MONLA on lane 2 (system 100,
+         * docs/measurements/xmsg-command-lane2-2026-12-09.md section 3) gave the same registers and
+         * the same answer as with A 0: T 1, A 1, D X as loaded, the letter served by the local XROUT.
+         * XMSG-COMMAND sends DEFINE-REMOTE-NAME 900,... this way. Without XFSEC it is not measured. */
+        if (a->InA == mon_system()->xmsg_system_number && a->InD == 0u
+            && options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU | MON_XF_OPT_RRO)) {
+            const int st = mon_xmsg_send_xrout(k, task, MON_XF_OPT_SEC, (uint16_t)a->InX);
+            if (st != 1) {
+                snprintf(text, sizeof text, "XFSND to XROUT from port %u gave XMSG error %d, whose answer is not measured",
+                         (unsigned)a->InX, st);
+                return stop(ctx, text);
+            }
+            const char *why = "";
+            if (mon_xrout_serve(k, &why) != 1) return stop(ctx, why);
+            a->RegT = 1u;
+            a->RegA = 1u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
         if (a->InA == mon_system()->xmsg_system_number) {
             snprintf(text, sizeof text,
                      "XFSND %06oB to the XROUT of this system named by number (A %06oB): the registers it returns are not "

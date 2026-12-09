@@ -311,7 +311,7 @@ variants:
     what: 'XFSND with XFROU + XFRRO and A a system (T 22014B, 23014B): a letter to the XROUT of another system'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
     measured: 'nd-lang probe MONYR and XMSG-COMMAND on lane 2, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (named in the handler comments)'
-    note: '23014B to another system and A = this system stop by name (BUGS.md M79)'
+    note: '23014B to another system stops by name (BUGS.md M79); 23014B with A = this system is the local XROUT (probe MONLA, nd-lang docs/measurements/xmsg-command-lane2-2026-12-09.md section 3)'
   - id: nd100_xfrcv
     cpu: nd100
     what: 'XFRCV (T 15B, with XFWAK or XFWTF): a queued message, or T 0 for an empty port'
@@ -558,3 +558,8 @@ changes:
     old: 'XSGIN of a name that is not a remote system''s stopped by name'
     new: 'XSGIN of the local XMSG system name answers 00 00 00 04 02 02 and the local number; of a name XROUT does not know 00 02 00 00 (XRUNN); of a named port still stops by name'
     why: 'DS-SERVICE-C02 asks XSGIN for the local name; nd-lang probe MONZI on lane 2, docs/measurements/xrout-held-letter-2026-12-09.md'
+  - date: '2026-12-09'
+    field: emulation (XROUT XSDLO, XSDSY, XSGNI, XSLET to an unreached system; XFSND 023014B to this system by number)
+    old: 'XSDLO stopped by name; XSDSY of a named system or via a system with no link stopped; XSGNI listed no remote names; an XSLET to a named system no link reaches stopped; XFSND 023014B with A this system stopped'
+    new: 'XSDLO of the own number answers 01 00 00 00, of another number 01 1A 00 00 (XRSYD); XSDSY of a named or unnamed system via a named one is kept and answered 01 00 00 00 with no link; XSGNI lists the XSDRN names as rows with port word 1, and with no parameter gives the first system-name row; an XSLET to a named system no link reaches comes back whole with XRNRO 0Ch, or XRNCO 2Eh when the system has a route and the letter has parameter 4; XFSND 023014B with A this system is the same as A 0'
+    why: 'the real XMSG-COMMAND configures sintranx (owner, 2026-12-09); nd-lang docs/measurements/xmsg-command-lane2-2026-12-09.md (lane 2 runs 1-3, probe MONLA)'

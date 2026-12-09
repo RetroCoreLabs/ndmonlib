@@ -53,6 +53,7 @@
 #define XS_GSY 0113u   /* XSGSY 75: get routing info for system N; XMSG-PL-VALUES-L.INCL */
 #define XS_LKI 0114u   /* XSLKI 76: START-LINK sends it (lane 2, MONYQ run) */
 #define XS_GIN 0122u   /* XSGIN 82: get information about name */
+#define XS_DLO 0123u   /* XSDLO 83: define local system (privileged); RetroIO XroutService.XSDLO */
 #define XS_DAT 0130u   /* XSDAT 88: DEFINE-FRIEND-SYSTEM sends it, sub-service 1 */
 #define XS_CRS 0120u   /* XSCRS: create service (name, init no of SP's); XMSG-PL-VALUES-L.INCL line 188, 80 */
 #define XS_NSP 0121u   /* XSNSP: new service point(s); XMSG-PL-VALUES-L.INCL line 189, 81 */
@@ -61,6 +62,9 @@
 #define XR_DDF 3u      /* XRDDF: another port already has this name */
 #define XR_MMP 6u      /* XRMMP: missing mandatory parameter; XMSG-PL-VALUES-L.INCL line 252 */
 #define XR_UNM 7u      /* XRUNM: unknown magic number; XMSG-PL-VALUES-L.INCL line 253 */
+#define XR_NRO 12u     /* XRNRO: no access to remote system (RetroIO XroutError) */
+#define XR_NCO 46u     /* XRNCO: no connection to this system, unknown status (RetroIO XroutError) */
+#define XR_SYD 26u     /* XRSYD: attempt to redefine local system no (RetroIO XroutError) */
 #define XR_BUS 30u     /* XRBUS: service points busy; XMSG-PL-VALUES-L.INCL line 276 (decimal there) */
 #define XR_NSE 31u     /* XRNSE: this is not a service port; XMSG-PL-VALUES-L.INCL line 277 */
 #define XR_UKS 33u     /* XRUKS: unknown remote system name or number; XMSG-PL-VALUES-L.INCL line 279 */
@@ -178,20 +182,24 @@ static int answer(MonXmsg *k, const uint8_t *b, uint8_t status, int cut)
  * [03 02 <free seats> for a connection port]; past the last row serial 00 00 04 01 02 00 00. A
  * system name is the row with port word 1; lane 2, LANE2 defined as 100, answered 100/0 with
  * 00 00 00 0E 01 04 00 64 00 01 FE 05 "LANE2" (sintranx src/docs/analysis-tadadm-connect-to.md).
- * The rows here: the local system name (MonSystem.xmsg_system_name) and XROUT's named ports; no
- * remote system names are kept. A letter with no parameter (00 45 00 00, CONNECT-TO's) is taken as
- * parameter 0: lane 2 answered it with the local system row. Not measured, so stopped by name: a walk that reaches the place of
+ * The rows here: the local system name (MonSystem.xmsg_system_name), XROUT's named ports and the
+ * names XSDRN gave other systems (port word 1). A letter with no parameter (00 45 00 00, CONNECT-TO's)
+ * gets the first system-name row (see below). Not measured, so stopped by name: a walk that reaches the place of
  * the local system row when no name is given, a 16-bit parameter that is not 0, and an answer that
  * does not fit the letter's buffer. */
 static int serve_gni(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
 {
     static char text[160];
     uint32_t q = 0;
+    int first_system = 0;
     if (n == 4u && b[2] == 0u && b[3] == 0u) {
-        /* No parameter: COS-CONN-TO-E02 writes 00 45 00 00, and lane 2 answered the local system
-         * row, the same as for parameter 0 (nd-lang docs/measurements/tad-login-lane2-2026-12-07.md
-         * section 6 item 1). */
+        /* No parameter: COS-CONN-TO-E02 writes 00 45 00 00. Lane 2 answered the first system-name
+         * row (port word 1), not the first row: the local row LANE2 100/1 when the local system had
+         * that name (nd-lang docs/measurements/tad-login-lane2-2026-12-07.md section 6 item 1), and
+         * LANEB 200/1 when the local system had no name and XROUT held *XM-FIDO as 100/0205
+         * (xmsg-command-lane2-2026-12-09.md section 5). */
         q = 0u;
+        first_system = 1;
     } else if (n >= 8u && b[4] == 1u && b[5] == 2u && b[6] == 0u && b[7] == 0u) {
         q = 0u;
     } else if (n >= 10u && b[4] == 1u && b[5] == 4u) {
@@ -217,8 +225,22 @@ static int serve_gni(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
                "(mon_xmsg_system_set_name): what XROUT answers then is not measured";
         return MON_XMSG_NOT_BUILT;
     }
+    /* The names XSDRN gave other systems are rows too, port word 1: lane 2's LIST-SYSTEMS walk gave
+     * 200/1 LANEB, 900/1 SINTRANX, 901/1 RETROIO after the local named ports (section 5). */
+    const MonXroutNet *net = mon_xmsg_xrout_net(k);
+    for (uint32_t i = 0; i < MON_XROUT_REMOTES; i++) {
+        const MonXroutRemote *r = &net->remotes[i];
+        if (!r->used) continue;
+        const uint32_t m = ((uint32_t)r->number << 16) | 1u;
+        if (m < q || (best_name != NULL && m >= best)) continue;
+        best = m;
+        best_name = (const char *)r->name;
+        best_len = r->len;
+        best_conn = 0;
+        best_seats = 0;
+    }
     MonXroutName *names = mon_xmsg_xrout_names(k);
-    for (uint32_t i = 0; i < MON_XROUT_NAMES; i++) {
+    for (uint32_t i = 0; i < MON_XROUT_NAMES && !first_system; i++) {
         const MonXroutName *e = &names[i];
         if (!e->used) continue;
         const uint32_t m = ((uint32_t)sys->xmsg_system_number << 16)
@@ -390,6 +412,24 @@ static MonXroutRemote *find_remote(MonXmsg *k, const char *name, uint32_t len)
         if (r->used && r->len == len && memcmp(r->name, name, len) == 0) return r;
     }
     return NULL;
+}
+
+/* XSDLO (83): DEFINE-LOCAL-SYSTEM. Lane 2, system 100 (nd-lang
+ * docs/measurements/xmsg-command-lane2-2026-12-09.md section 2): XMSG-COMMAND's DEFINE-LOCAL-SYSTEM 100
+ * sent 01 53 00 08 01 02 00 64 02 02 00 00 (1 the number, 2 zero), XROUT answered 01 00 00 00 and the
+ * program printed Ok. DEFINE-LOCAL-SYSTEM 900 on system 100 (same page, section 4): 01 53 00 08 01 02
+ * 03 84 02 02 00 00 answered 01 1A 00 00, XRSYD 26 "attempt to redefine local system no" (RetroIO
+ * XroutError.XRSYD), and the program printed "XMSG Routing/Naming error: Local system number already
+ * defined" (COSMOS Operator Guide ND-30.025.02 p.126: "It is illegal to redefine the local system"). */
+static int serve_dlo(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
+{
+    uint16_t number = 0;
+    uint16_t second = 0;
+    if (letter_count(b, n) != 2 || !letter_int(b, n, 1, &number) || !letter_int(b, n, 2, &second) || second != 0u) {
+        *why = "XROUT: XSDLO not of the form 1 number, 2 zero (DEFINE-LOCAL-SYSTEM's): not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    return answer(k, b, (uint8_t)(number == mon_xmsg_system_number_of(k) ? XR_SOK : XR_SYD), 1);
 }
 
 /* XSDRN (73): DEF-REMOTE,,D901 901 sent 01 49 00 0A FF 04 "D901" 02 02 03 85 (-1 the name, 2 the
@@ -577,16 +617,25 @@ static int serve_dat(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
  * sent 00 41 00 11 FF 07 "*TADADM" 00 FE 05 "LANEB" so, and the local XROUT read it and sent it on
  * with XFSND 005014B, A = the remote system, D 0: frame 86/E4, source the program's port, the body
  * unchanged (nd-lang docs/measurements/connect-to-remote-lane2-2026-12-08.md section 5 frame 1). */
-static int forward_remote(MonXmsg *k, const MonXroutRemote *r, const char *name, const char **why)
+static int forward_remote(MonXmsg *k, const MonXroutRemote *r, const char *name, const uint8_t *b, uint32_t n,
+                          const char **why)
 {
-    static char text[200];
     const MonXmsgNetOps *ops = mon_xmsg_net(k);
     if (!ops || !ops->reachable || ops->reachable(ops->ctx, r->number) != 1) {
-        snprintf(text, sizeof text,
-                 "XROUT: XSLET to %s on system %u, which no link reaches (with its reachability request): not measured",
-                 name, (unsigned)r->number);
-        *why = text;
-        return MON_XMSG_NOT_BUILT;
+        /* No link reaches it. Lane 2 with no link started (nd-lang
+         * docs/measurements/xmsg-command-lane2-2026-12-09.md section 5): COS-CONN-TO-E02's secure
+         * XSLET to -1 *TADADM, -2 a system XSDRN named came back whole with byte 1 = XRNRO 12
+         * (CONNECT-TO: "Remote system SINTRANX not available"; LIST-SYSTEMS: UNAVAIL.), also for
+         * LANEB, which had a route via SINTRANX. LIST-SYSTEMS' letter, with parameter 4 = 1, came back
+         * with XRNCO 46 for LANEB (status column empty) and XRNRO for the systems with no route. */
+        uint16_t p4 = 0;
+        int routed = 0;
+        const MonXroutNet *net = mon_xmsg_xrout_net(k);
+        for (uint32_t i = 0; i < MON_XROUT_ROUTES; i++) {
+            if (net->routes[i].used && net->routes[i].system == r->number) routed = 1;
+        }
+        const int has_p4 = letter_int(b, n, 4, &p4);
+        return answer(k, b, (uint8_t)((routed && has_p4) ? XR_NCO : XR_NRO), 0);
     }
     uint16_t from = 0, random = 0;
     if (mon_xmsg_route_from(k, &from, &random) != 1) {
@@ -609,9 +658,12 @@ static int forward_remote(MonXmsg *k, const MonXroutRemote *r, const char *name,
 /* XSDSY (74): XMSG-COMMAND's DEFINE-SYSTEM-ROUTE, answers 100 (XROUT system), 902, 901, sent
  * 01 4A 00 08 01 02 03 86 02 02 03 85 (1 = system 902, 2 = via 901) to the local XROUT; it answered
  * 01 00 00 00 and nothing went on the line (nd-lang xmsg-remote-hdlc-2-2026-12-06.md section 1).
- * 901 was a system XSDRN had named, with its link up; 902 was not named. Only that case is built:
- * a system XSDRN named, a via system with no name or no link, a second route for a system, and
- * what the route then does for a message to that system are not measured. */
+ * 901 was a system XSDRN had named, with its link up; 902 was not named. On lane 2 with no link at
+ * all (nd-lang xmsg-command-lane2-2026-12-09.md section 4), DEFINE-SYSTEM-ROUTE,,LANEB,SINTRANX with
+ * both named by XSDRN (200 and 900) sent 01 4A 00 08 01 02 00 C8 02 02 03 84 and was answered
+ * 01 00 00 00, Ok. So the system may be named or not, and the via system needs a name but no link.
+ * Not measured: a via system with no name, a route for this system, a second route for a system,
+ * and what the route then does for a message to that system (nothing reads the table yet). */
 static int serve_dsy(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
 {
     static char text[200];
@@ -624,19 +676,12 @@ static int serve_dsy(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     const MonXroutRemote *via_r = NULL;
     for (uint32_t i = 0; i < MON_XROUT_REMOTES; i++) {
         if (!net->remotes[i].used) continue;
-        if (net->remotes[i].number == system) {
-            snprintf(text, sizeof text, "XROUT: XSDSY for system %u, which XSDRN named: not measured", (unsigned)system);
-            *why = text;
-            return MON_XMSG_NOT_BUILT;
-        }
         if (net->remotes[i].number == via) via_r = &net->remotes[i];
     }
-    const MonXmsgNetOps *ops = mon_xmsg_net(k);
-    if (system == mon_xmsg_system_number_of(k) || !via_r || !ops || !ops->reachable
-        || ops->reachable(ops->ctx, via) != 1) {
+    if (system == mon_xmsg_system_number_of(k) || !via_r) {
         snprintf(text, sizeof text,
-                 "XROUT: XSDSY system %u via %u: only a system that is not this one, via a system XSDRN named with "
-                 "its link up, is measured",
+                 "XROUT: XSDSY system %u via %u: only a system that is not this one, via a system XSDRN named, "
+                 "is measured",
                  (unsigned)system, (unsigned)via);
         *why = text;
         return MON_XMSG_NOT_BUILT;
@@ -877,6 +922,7 @@ static int serve_one(MonXmsg *k, const char **why)
     if (b[1] == XS_DRN) return serve_drn(k, b, n, why);
     if (b[1] == XS_LKI) return serve_lki(k, b, n, why);
     if (b[1] == XS_GIN) return serve_gin(k, b, n, why);
+    if (b[1] == XS_DLO) return serve_dlo(k, b, n, why);
     if (b[1] == XS_DAT) return serve_dat(k, b, n, why);
     if (b[1] == XS_DSY) return serve_dsy(k, b, n, why);
     if (b[1] == XS_GNI) return serve_gni(k, b, n, why);
@@ -926,7 +972,7 @@ static int serve_one(MonXmsg *k, const char **why)
         uint32_t sys_len = 0;
         if (letter_string(b, n, -2, sys_name, sizeof sys_name, &sys_len) && sys_len <= NAME_MAX_TEXT) {
             const MonXroutRemote *r = find_remote(k, sys_name, sys_len);
-            if (r) return forward_remote(k, r, name, why);
+            if (r) return forward_remote(k, r, name, b, n, why);
         }
         st = answer(k, b, (uint8_t)XR_UKS, 0);
         if (st == MON_XMSG_NOT_BUILT) {

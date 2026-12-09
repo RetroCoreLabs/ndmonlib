@@ -191,6 +191,19 @@ static int letter(MonXmsg *k, MonXmsgTask task, uint16_t port, const uint8_t *b,
     return mon_xrout_serve(k, why);
 }
 
+/* letter() in a buffer of size bytes (LIST-SYSTEMS' XSGNI letters: the answer is longer than the
+ * letter, so the buffer must hold it). */
+static int letter_sized(MonXmsg *k, MonXmsgTask task, uint16_t port, const uint8_t *b, uint32_t n, uint32_t size,
+                        uint32_t options, const char **why)
+{
+    uint16_t msg = 0;
+    uint32_t written = 0;
+    CHECK(mon_xmsg_get(k, task, size, &msg) == 1);
+    CHECK(mon_xmsg_write(k, task, 0u, b, n, 0, &written) == 1);
+    CHECK(mon_xmsg_send_xrout(k, task, options, port) == 1);
+    return mon_xrout_serve(k, why);
+}
+
 /* XROUT's answer on the port: 1 when it is there, type XMROU, with exactly the bytes want. */
 static int answer_is(MonXmsg *k, MonXmsgTask task, uint16_t port, const uint8_t *want, uint32_t n)
 {
@@ -242,6 +255,61 @@ static void test_against_capture_node(void)
     CHECK(mon_xmsg_open(k_a, CLIENT, &port) == 1);
     uint32_t my_magic = 0;
     CHECK(mon_xmsg_p2m(k_a, CLIENT, port, &my_magic) == 1);
+
+    /* DEFINE-LOCAL-SYSTEM 100 on system 100 (nd-lang docs/measurements/xmsg-command-lane2-2026-12-09.md
+     * section 2): XMSG-COMMAND sent XSDLO 01 53 00 08 01 02 00 64 02 02 00 00 (parameter 1 the number,
+     * parameter 2 zero), XROUT answered 01 00 00 00 and the program printed Ok. Another number than the
+     * system's own (900, section 4) was answered 01 1A 00 00, XRSYD. */
+    const uint8_t dlo[] = {0x01, 0x53, 0x00, 0x08, 0x01, 0x02, 0x00, 0x64, 0x02, 0x02, 0x00, 0x00};
+    CHECK(letter(k_a, CLIENT, port, dlo, sizeof dlo, MON_XF_OPT_SEC, &why) == 1);
+    const uint8_t dlo_reply[] = {0x01, 0x00, 0x00, 0x00};
+    CHECK(answer_is(k_a, CLIENT, port, dlo_reply, sizeof dlo_reply));
+    const uint8_t dlo_other[] = {0x01, 0x53, 0x00, 0x08, 0x01, 0x02, 0x03, 0x84, 0x02, 0x02, 0x00, 0x00};
+    CHECK(letter(k_a, CLIENT, port, dlo_other, sizeof dlo_other, MON_XF_OPT_SEC, &why) == 1);
+    const uint8_t dlo_other_reply[] = {0x01, 0x1A, 0x00, 0x00};
+    CHECK(answer_is(k_a, CLIENT, port, dlo_other_reply, sizeof dlo_other_reply));
+
+    /* DEFINE-SYSTEM-ROUTE,,LANEB,SINTRANX with both named and no link (section 4): 200 via 900 is
+     * answered 01 00 00 00. Here 907 via 906, both named first; the routes are dropped after. */
+    const uint8_t drn906[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '9', '0', '6', 0x02, 0x02, 0x03, 0x8A};
+    CHECK(letter(k_a, CLIENT, port, drn906, sizeof drn906, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(answer_is(k_a, CLIENT, port, dlo_reply, sizeof dlo_reply));
+    const uint8_t drn907[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '9', '0', '7', 0x02, 0x02, 0x03, 0x8B};
+    CHECK(letter(k_a, CLIENT, port, drn907, sizeof drn907, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(answer_is(k_a, CLIENT, port, dlo_reply, sizeof dlo_reply));
+    const uint8_t dsy_named[] = {0x01, 0x4A, 0x00, 0x08, 0x01, 0x02, 0x03, 0x8B, 0x02, 0x02, 0x03, 0x8A};
+    CHECK(letter(k_a, CLIENT, port, dsy_named, sizeof dsy_named, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(answer_is(k_a, CLIENT, port, dlo_reply, sizeof dlo_reply));
+    {
+        MonXroutNet *xn0 = mon_xmsg_xrout_net(k_a);
+        CHECK(xn0->routes[0].used && xn0->routes[0].system == 907u && xn0->routes[0].via == 906u);
+    }
+    /* LIST-SYSTEMS' walk (section 5): the names XSDRN gave are XSGNI rows with port word 1. */
+    const uint8_t gni_a[] = {0x00, 0x45, 0x00, 0x06, 0x01, 0x04, 0x00, 0x64, 0x00, 0x02};
+    CHECK(letter_sized(k_a, CLIENT, port, gni_a, sizeof gni_a, 32u, MON_XF_OPT_SEC, &why) == 1);
+    const uint8_t gni_a_reply[] = {0x00, 0x00, 0x00, 0x0C, 0x01, 0x04, 0x03, 0x8A, 0x00, 0x01, 0xFE, 0x04, 'D', '9', '0', '6'};
+    CHECK(answer_is(k_a, CLIENT, port, gni_a_reply, sizeof gni_a_reply));
+    const uint8_t gni_b[] = {0x00, 0x45, 0x00, 0x06, 0x01, 0x04, 0x03, 0x8A, 0x00, 0x02};
+    CHECK(letter_sized(k_a, CLIENT, port, gni_b, sizeof gni_b, 32u, MON_XF_OPT_SEC, &why) == 1);
+    const uint8_t gni_b_reply[] = {0x00, 0x00, 0x00, 0x0C, 0x01, 0x04, 0x03, 0x8B, 0x00, 0x01, 0xFE, 0x04, 'D', '9', '0', '7'};
+    CHECK(answer_is(k_a, CLIENT, port, gni_b_reply, sizeof gni_b_reply));
+    /* COS-CONN-TO-E02's letter to *TADADM on a named system no link reaches (section 5): returned
+     * whole, byte 1 XRNRO 0Ch; LIST-SYSTEMS' form with parameter 4 = 1, for a system with a route:
+     * XRNCO 2Eh. */
+    uint8_t tad[] = {0x00, 0x41, 0x00, 0x14, 0xFF, 0x07, '*', 'T', 'A', 'D', 'A', 'D', 'M', 0x00,
+                     0xFE, 0x04, 'D', '9', '0', '7', 0x04, 0x02, 0x00, 0x01};
+    tad[3] = 0x10;
+    CHECK(letter(k_a, CLIENT, port, tad, 20u, MON_XF_OPT_SEC, &why) == 1);   /* no parameter 4 */
+    tad[1] = 0x0C;
+    CHECK(answer_is(k_a, CLIENT, port, tad, 20u));
+    tad[1] = 0x41; tad[3] = 0x14;
+    CHECK(letter(k_a, CLIENT, port, tad, sizeof tad, MON_XF_OPT_SEC, &why) == 1);
+    tad[1] = 0x2E;
+    CHECK(answer_is(k_a, CLIENT, port, tad, sizeof tad));
+    {
+        MonXroutNet *xn1 = mon_xmsg_xrout_net(k_a);
+        memset(xn1->routes, 0, sizeof xn1->routes);
+    }
 
     /* DEF-REMOTE,,D901 901 */
     const uint8_t drn[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '9', '0', '1', 0x02, 0x02, 0x03, 0x85};

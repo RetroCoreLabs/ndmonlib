@@ -1804,10 +1804,28 @@ static void test_200B_remote_door(void)
     c.t = 023014u; c.a = 01605; c.d = 0; c.x = p1;
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested,
           "XFSND 023014B A 1605B: role 80h or C4h, not decided: stops by name");
+    /* XFSND 023014B with A this system's number: nd-lang probe MONLA on lane 2
+     * (docs/measurements/xmsg-command-lane2-2026-12-09.md section 3) gave the same as with A 0:
+     * T 1, A 1, D X as loaded; here the letter is XMSG-COMMAND's DEFINE-LOCAL-SYSTEM 100 (XSDLO). */
+    ctx.halt_requested = false;
+    nd100_mem[0410] = 0000523u; nd100_mem[0411] = 0000010u; nd100_mem[0412] = 0000402u;
+    nd100_mem[0413] = 0000144u; nd100_mem[0414] = 0001002u; nd100_mem[0415] = 0u;
+    nd100_init(&c);
+    c.t = 2; c.a = 12;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XFGET 12");
+    nd100_init(&c);
+    c.t = 7; c.a = 0410; c.d = 12; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XFWRI 12 bytes (XSDLO 100)");
+    before = door_sends;
     nd100_init(&c);
     c.t = 023014u; c.a = 0144; c.d = 0; c.x = p1;
-    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested,
-          "XFSND 023014B A 144B (this system): the registers are not measured: stops by name");
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 1 && c.d == 0
+              && c.x == p1 && door_sends == before,
+          "XFSND 023014B A 144B (this system): T 1, A 1, D X as loaded, the local XROUT, nothing sent");
+    nd100_init(&c);
+    c.t = 015; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 2 && c.x == 4,
+          "  XFRCV: XROUT's answer, type 2, 4 bytes (lane 2: 01 00 00 00)");
     nd100_init(&c);
     c.t = 010014u; c.a = 0144; c.d = 01; c.x = p1;
     check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested,
