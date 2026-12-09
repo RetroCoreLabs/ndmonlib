@@ -1079,6 +1079,10 @@ static int is_remote_name(const char* p) {
     return p != s && (*p == '(' || *p == '.');
 }
 
+int mon_command_is_remote_name(const char* name) {
+    return name ? is_remote_name(name) : 0;
+}
+
 static int remote_files(int command, const char* name, MonCommandLines* lines, char* why, size_t why_max) {
     const char* me = mon_config_get_current_user();
     if (!s_remote_files)

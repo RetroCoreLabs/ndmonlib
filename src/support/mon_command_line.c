@@ -301,6 +301,11 @@ static int run_create_file(const Fields* f, const char* text, char* why, size_t 
     S3cpOut count;
     if (s3cp_clpar_number(pages, 'D', &count) != S3CP_OK) return refuse(count.err);
     if (name[0] == '\0') return no(why, why_max, "CREATE-FILE with an empty file name");
+    /* SYS(USER)."NAME:TYPE": a file on another system. Lane 2 took it as one (FILE-ACCESS REENTRANT SEGMENTS NOT
+     * LOADED there, nd-lang docs/measurements/cosmos-user-commands-lane2-2026-12-09.md section 2); not built here. */
+    if (mon_command_is_remote_name(name))
+        return no(why, why_max, "CREATE-FILE of a file on another system: not built (COSMOS remote file access, "
+                                "nd-lang docs/cosmos-coverage.md RF7)");
     if (name[0] == '"') {
         if (name[1] == '"') return no(why, why_max, "CREATE-FILE with an empty name in quotes");
         return refuse(MON_ERR_ILLEGAL_CHARACTER);
@@ -355,6 +360,10 @@ static int run_delete_file(const Fields* f, const char* text, char* why, size_t 
     (void)text;
     /* an empty answer, "DELETE-FILE ," */
     if (name[0] == '\0') return refuse(MON_ERR_NO_SUCH_FILE_NAME);
+    /* SYS(USER).NAME:TYPE: a file on another system, as lane 2 took it (the measurement named at run_create_file) */
+    if (mon_command_is_remote_name(name))
+        return no(why, why_max, "DELETE-FILE of a file on another system: not built (COSMOS remote file access, "
+                                "nd-lang docs/cosmos-coverage.md RF11)");
     if (name[0] == '"') return refuse(MON_ERR_ILLEGAL_CHARACTER);
     r = mon_file_delete(name, why, why_max);
     if (r == 0) return MON_COMMAND_DONE;

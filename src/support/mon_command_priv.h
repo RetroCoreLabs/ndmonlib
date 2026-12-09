@@ -32,6 +32,10 @@ void mon_command_put_line(MonCommandLines *lines, const char *s);
 /* mon_command_list_files with its lines, and its refusal, kept in lines; at the console when NULL. */
 int mon_command_list_files_to(const char *params, MonCommandLines *lines, char *why, size_t why_max);
 
+/* 1 when a file name starts with a system name: A-Z, 0-9, - and then ( or . (SYS(USER).NAME, SYS.NAME), the form
+ * of a file on another system (COSMOS User Guide ND-60.163.4 page 25). A local file name has neither there. */
+int mon_command_is_remote_name(const char* name);
+
 /* 1 when the name (len characters) fits the command part by part: no more parts than the
  * command, and each part the start of the command's part at the same place. */
 int mon_command_fits(const char* name, size_t len, const char* cmd);

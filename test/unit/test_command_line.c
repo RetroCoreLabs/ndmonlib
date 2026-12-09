@@ -2360,12 +2360,34 @@ static void list_rt_commands(void)
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 after the RT lists");
 }
 
+/* A name on another system in CREATE-FILE and DELETE-FILE (COSMOS User Guide ND-60.163.4 pages 30 and 117, items RF7
+ * and RF11 of nd-lang docs/cosmos-coverage.md). On lane 2 every file command took SYSTEM(USER).NAME as a name on
+ * another system: with the file-access segments not loaded, CREATE-FILE NOSUCH(SYSTEM)."ABC:SYMB",0 and DELETE-FILE
+ * NOSUCH(SYSTEM).ABC:SYMB both printed FILE-ACCESS REENTRANT SEGMENTS NOT LOADED (nd-lang
+ * docs/measurements/cosmos-user-commands-lane2-2026-12-09.md section 2). Neither command is built for another system
+ * here, so each stops by name; a local refusal such as ILLEGAL CHARACTER IN PARAMETER would be a wrong answer, and no
+ * local file may be made or deleted. */
+static void remote_names(void)
+{
+    char path[512];
+    struct stat st;
+    stops("CREATE-FILE NOSUCH(SYSTEM).\"ABC:SYMB\",0", NULL);
+    check(strstr(s_step.why, "another system") != NULL, "CREATE-FILE: the stop names another system");
+    (void)snprintf(path, sizeof path, "%s/LANE2/ABC.SYMB", s_root);
+    check(stat(path, &st) != 0, "CREATE-FILE of a remote name made no local file");
+    stops("CREATE-FILE NOSUCH.\"ABC:SYMB\",0", NULL);
+    check(strstr(s_step.why, "another system") != NULL, "CREATE-FILE SYS.NAME: the stop names another system");
+    stops("DELETE-FILE NOSUCH(SYSTEM).ABC:SYMB", NULL);
+    check(strstr(s_step.why, "another system") != NULL, "DELETE-FILE: the stop names another system");
+}
+
 int main(void)
 {
     setup();
     lookup();
     the_list();
     create_delete();
+    remote_names();
     rename_file();
     set_file_access();
     users();
