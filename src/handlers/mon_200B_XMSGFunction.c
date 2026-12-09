@@ -524,6 +524,16 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
                      (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu));
             return stop(ctx, text);
         }
+        /* Port field 0 (bits 7-15 of the low word) with a system number: the real COS-CONN-TO-E02 asks this
+         * at C-T: LIST-SYSTEMS (A 144B D 1, sintranx MON log 2026-12-09) and lane 2 printed the system's
+         * table row. The carved kernel routine MFM2P gives T 3 for it (RetroIO XmsgKernel.ConvertMagicToPort,
+         * DOC/XMSG-MAGIC-NUMBER-LAYOUT-CARVED-2026-07-26.md section 3); the registers were not measured on
+         * lane 2, so stopped by name instead of being taken as a closed port. */
+        if ((magic & 0xFF80u) == 0u) {
+            snprintf(text, sizeof text, "XFM2P of %06o%06oB (port field 0, a system): A D X not measured",
+                     (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu));
+            return stop(ctx, text);
+        }
         uint16_t port = 0, system = 0;
         const int st = mon_xmsg_m2p(k, magic, &port, &system);
         if (st == MON_XE_IMA) {                          /* G513K 9; ND-100 MONMQ: A D X as loaded */

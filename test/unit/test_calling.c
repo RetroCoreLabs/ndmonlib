@@ -2032,6 +2032,12 @@ static void test_200B_tadadm(void)
         check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 0177755
                   && c.a == mq_hi && c.d == mq_lo && c.x == 012345,
               "ND-100 200B XFM2P of a closed port: P+1, T 177755B (XEIMA), A D X as loaded (MONMQ)");
+        /* A 144B D 1, port field 0: what COS-CONN-TO-E02 asks at C-T: LIST-SYSTEMS; not measured */
+        nd100_init(&c);
+        c.t = 026; c.a = 0144; c.d = 1;
+        check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested
+                  && strstr(ctx.halt_reason, "port field 0") != NULL,
+              "ND-100 200B XFM2P of 000144 000001 (port field 0): stopped by name, not taken as a closed port");
     }
     nd100_init(&c);
     c.t = 1;
