@@ -470,6 +470,9 @@ static void terminal(void)
     asked("TERMINAL-MODE", "N", NULL, "CAPITAL LETTERS? N" NL "DELAY AFTER CR? ");
     told("TERMINAL-MODE N,N,N", NULL, NULL, NL);
     told("CC ANY TEXT", NULL, NULL, NL);
+    /* more than 8 words, and a word longer than a field: CC takes any text (lane-2 MODE files) */
+    told("CC ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN, ELEVEN", NULL, NULL, NL);
+    told("CC ABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJ", NULL, NULL, NL);
     told("DATCL X", NULL, NULL, " 12.00.00      1 JANUARY   1990" NL);
     told("WHO-IS-ON X", NULL, NULL, NL "===>      1  LANE2" NL);
     /* TIME-USED (nd-lang probes GTPC, MONPF, lane 2): the ND-500 line only when it was used; seconds,

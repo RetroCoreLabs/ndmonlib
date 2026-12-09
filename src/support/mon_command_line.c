@@ -1146,8 +1146,10 @@ static const Row rows[] = {
     {"TERMINAL-MODE", PROMPT | MON_DOOR_70B_ND100 | MON_DOOR_317B, mon_command_terminal_mode,
      run_terminal_mode, {"CAPITAL LETTERS? ", "DELAY AFTER CR? ", "STOP ON FULL PAGE? "}, false, false,
      NULL, JOB_NOT_MEASURED, false},
-    {"CC", PROMPT | MON_DOOR_70B_ND100, cc_from_program, run_cc, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"LIST-FILES", PROMPT, NULL, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
+    /* CC takes the line as it stands, any number of words of any length (CC lines of the lane-2 MODE files) */
+    {"CC", PROMPT | MON_DOOR_70B_ND100, cc_from_program, run_cc, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-FILES", PROMPT, NULL, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED,
+     true},
     {"COPY-FILE", PROMPT, NULL, run_copy_file, {"DESTINATION FILE: ", "SOURCE FILE: "}, true, false,
      NULL, JOB_NOT_MEASURED, true},
     {"RENAME-FILE", PROMPT, NULL, run_rename_file, {"FILE NAME: ", "NEW FILE NAME AND TYPE: "}, true,
