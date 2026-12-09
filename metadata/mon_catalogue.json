@@ -13,7 +13,7 @@
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 52,
+  "open_bugs": 59,
   "cpu": {
    "nd100": {
     "calls_with_form": 99,
@@ -8918,7 +8918,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M105",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -8930,7 +8936,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 3
   },
   {
    "octal": "135B",
@@ -9218,7 +9224,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M105",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -9230,7 +9242,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "141B",
@@ -9393,7 +9405,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M105",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -9410,7 +9428,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 5
   },
   {
    "octal": "143B",
@@ -12804,7 +12822,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M105",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -12816,7 +12840,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "216B",
@@ -14017,7 +14041,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M105",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -14039,7 +14069,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 10
   },
   {
    "octal": "240B",
@@ -14439,7 +14469,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M105",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -14451,7 +14487,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 6
   },
   {
    "octal": "245B",
@@ -16500,7 +16536,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M105",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -16512,7 +16554,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 11
+   "complexity": 12
   },
   {
    "octal": "275B",
