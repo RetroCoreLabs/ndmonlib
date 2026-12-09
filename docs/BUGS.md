@@ -1,5 +1,7 @@
 # ndmonlib - open defects
 
+A change to how a SINTRAN III command behaves also updates its section in nd-lang `docs/plan-sintran-commands.md`, in the same commit (fixed items deleted, never ticked).
+
 Each entry names the call, what SINTRAN III does, what this library does, and what is
 not known. The SINTRAN III results come from nd-lang's probes run under SINTRAN III
 VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND hardware),
