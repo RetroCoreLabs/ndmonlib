@@ -70,6 +70,16 @@ target_link_libraries(test_command_line PRIVATE mon)
 target_compile_definitions(test_command_line PRIVATE NDMON_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME command_line COMMAND test_command_line)
 
+# Every SINTRAN III command from one data file, test/commands/commands.json (README.md there): the enabled
+# field against the list, the name, and the sourced cases of each command ndmonlib carries out
+add_executable(test_sintran_commands
+    unit/test_sintran_commands.c
+)
+target_link_libraries(test_sintran_commands PRIVATE mon)
+target_include_directories(test_sintran_commands PRIVATE ${PROJECT_SOURCE_DIR}/external/cJSON)
+target_compile_definitions(test_sintran_commands PRIVATE NDMON_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_test(NAME sintran_commands COMMAND test_sintran_commands)
+
 # The typed lines of the S3CP parser test vectors (NDInsight S3CP-PARSER/TEST-VECTORS.md) at the @ prompt
 add_executable(test_s3cp_vectors
     unit/test_s3cp_vectors.c
