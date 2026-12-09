@@ -986,15 +986,14 @@ static void file_raw(const char *host, const unsigned char *bytes, size_t n)
  * 050073B; the end of a level closes its own, NWBPA 042452B). */
 static int s_files_before_jobs;
 
+/* Only the slots in use count: mon_file_table_get gives a slot whether it is open or not, so a count of
+ * non-NULL slots was always 64 and proved nothing. */
 static int mode_open_files(void)
 {
     int open = 0;
-    for (int n = FILE_NUMBER_MIN; n < FILE_NUMBER_MIN + 64; n++)
+    for (int i = 0; i < FILE_TABLE_SIZE; i++)
     {
-        if (mon_file_table_get(n) != NULL)
-        {
-            open++;
-        }
+        open += mon_session()->open_files[i].in_use ? 1 : 0;
     }
     return open;
 }
