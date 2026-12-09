@@ -230,6 +230,139 @@ int mon_config_get_friends(const char* user, char* text, size_t size) {
     return rc;
 }
 
+/* "NAME=LETTERS,,NAME=LETTERS" into the eight slots, an empty item a free slot
+ * (mon_config.h). 0; -1 with why. */
+static int friends_parse(const char* user, const char* text, MonFriendSlot slots[MON_FRIEND_SLOTS], char* why,
+                         size_t why_max) {
+    unsigned slot = 0;
+    const char* p = text;
+    memset(slots, 0, sizeof(MonFriendSlot) * MON_FRIEND_SLOTS);
+    for (;;) {
+        const char* end = strchr(p, ',');
+        size_t len = end ? (size_t)(end - p) : strlen(p);
+        while (len && *p == ' ') { p++; len--; }
+        while (len && p[len - 1u] == ' ') len--;
+        if (len) {
+            const char* eq = memchr(p, '=', len);
+            char letters[16];
+            const size_t nlen = eq ? (size_t)(eq - p) : 0u;
+            const size_t llen = eq ? len - nlen - 1u : 0u;
+            if (slot == MON_FRIEND_SLOTS || !eq || nlen == 0u || nlen >= sizeof slots[0].name ||
+                llen >= sizeof letters) {
+                snprintf(why, why_max, MON_CONFIG_USER_FILE ": %s of user %s: an item that is not NAME=LETTERS, "
+                         "or more than eight slots", MON_CONFIG_FRIENDS_KEY, user);
+                return -1;
+            }
+            memcpy(letters, eq + 1, llen);
+            letters[llen] = '\0';
+            if (mon_rights_letters(letters, &slots[slot].bits) != 0) {
+                snprintf(why, why_max, MON_CONFIG_USER_FILE ": %s of user %s: letters that are not R W A C D N",
+                         MON_CONFIG_FRIENDS_KEY, user);
+                return -1;
+            }
+            memcpy(slots[slot].name, p, nlen);
+            slots[slot].name[nlen] = '\0';
+            slots[slot].used = true;
+        }
+        slot++;
+        if (!end) break;
+        p = end + 1;
+    }
+    return 0;
+}
+
+int mon_config_read_friend_slots(const char* user, MonFriendSlot slots[MON_FRIEND_SLOTS], char* why,
+                                 size_t why_max) {
+    char list[512];
+    const int rc = mon_config_get_friends(user, list, sizeof list);
+    if (rc < 0) {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE ": %s of user %s is not text", MON_CONFIG_FRIENDS_KEY, user);
+        return -1;
+    }
+    if (rc == 0) list[0] = '\0';
+    return friends_parse(user, list, slots, why, why_max);
+}
+
+/* R W A C D in that order, or N (the letters RetroIO writes, NdfsPropertyBagKeys.Friends). */
+static void friend_letters(unsigned bits, char* out) {
+    static const char order[] = "RWACD";
+    size_t n = 0;
+    for (unsigned i = 0; i < 5u; i++) {
+        if (bits & (1u << i)) out[n++] = order[i];
+    }
+    if (n == 0u) out[n++] = 'N';
+    out[n] = '\0';
+}
+
+int mon_config_write_friend_slots(const char* user, const MonFriendSlot slots[MON_FRIEND_SLOTS], char* why,
+                                  size_t why_max) {
+    char text[MON_FRIEND_SLOTS * 32];
+    size_t n = 0;
+    int last = -1, result = -1;
+    cJSON* root = load_user_file();
+    cJSON* entry = find_user(root, user);
+    for (int i = 0; i < (int)MON_FRIEND_SLOTS; i++) {
+        if (slots[i].used) last = i;
+    }
+    for (int i = 0; i <= last; i++) {
+        char letters[8];
+        if (i) text[n++] = ',';
+        if (!slots[i].used) continue;
+        friend_letters(slots[i].bits, letters);
+        n += (size_t)snprintf(text + n, sizeof text - n, "%s=%s", slots[i].name, letters);
+    }
+    text[n] = '\0';
+    if (!entry) {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE " is not there or has no user %s", user);
+        goto done;
+    }
+    cJSON_DeleteItemFromObjectCaseSensitive(entry, MON_CONFIG_FRIENDS_KEY);
+    if (last >= 0 && !cJSON_AddStringToObject(entry, MON_CONFIG_FRIENDS_KEY, text)) {
+        snprintf(why, why_max, "no memory");
+        goto done;
+    }
+    if (!save_user_file(root)) {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE " could not be written");
+        goto done;
+    }
+    result = 0;
+done:
+    cJSON_Delete(root);
+    return result;
+}
+
+int mon_config_get_initial_friend_access(unsigned* bits) {
+    cJSON* root = load_user_file();
+    const cJSON* item = cJSON_GetObjectItemCaseSensitive(root, MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY);
+    int rc = 0;
+    *bits = MON_INITIAL_FRIEND_ACCESS_DEFAULT;
+    if (item) {
+        const double v = cJSON_IsNumber(item) ? item->valuedouble : -1.0;
+        if (v < 0.0 || v > 31.0 || v != (double)(unsigned)v) {
+            rc = -1;
+        } else {
+            *bits = (unsigned)v;
+            rc = 1;
+        }
+    }
+    cJSON_Delete(root);
+    return rc;
+}
+
+int mon_config_set_initial_friend_access(unsigned bits) {
+    cJSON* root = load_user_file();
+    cJSON* item;
+    int ok = 0;
+    if (!root || bits > 31u) goto done;
+    item = cJSON_GetObjectItemCaseSensitive(root, MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY);
+    if (item) cJSON_SetNumberValue(item, (double)bits);
+    else if (!cJSON_AddNumberToObject(root, MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY, (double)bits)) goto done;
+    ok = save_user_file(root);
+done:
+    cJSON_Delete(root);
+    return ok;
+}
+
 /* A page count of the user entry: a whole JSON number 0 to 2147483647, or no answer. */
 static int json_pages(const cJSON* item, int64_t* out) {
     double v;
@@ -705,28 +838,23 @@ static int entry_friends(cJSON* root, const cJSON* entry, const char* user, uint
         return -1;
     }
     memcpy(list, item->valuestring, strlen(item->valuestring) + 1u);
-    for (char* save = NULL, *one = strtok_r(list, ",", &save); one; one = strtok_r(NULL, ",", &save)) {
-        char* eq = strchr(one, '=');
-        unsigned bits = 0, index;
-        const cJSON* friend_entry;
-        while (*one == ' ') one++;
-        if (!eq) {
-            snprintf(why, why_max, MON_CONFIG_USER_FILE ": %s of user %s: an item has no '='",
-                     MON_CONFIG_FRIENDS_KEY, user);
-            return -1;
+    {
+        /* An empty item is a free slot, 0 (DELETE-FRIEND leaves the slot free; mon_config.h) */
+        MonFriendSlot slots[MON_FRIEND_SLOTS];
+        if (friends_parse(user, list, slots, why, why_max) != 0) return -1;
+        for (slot = 0; slot < MON_FRIEND_SLOTS; slot++) {
+            unsigned index;
+            const cJSON* friend_entry;
+            if (!slots[slot].used) continue;
+            friend_entry = find_user(root, slots[slot].name);
+            if (!friend_entry || !entry_indexes(friend_entry, NULL, &index)) {
+                snprintf(why, why_max, MON_CONFIG_USER_FILE ": %s of user %s: a friend that is no user with an index",
+                         MON_CONFIG_FRIENDS_KEY, user);
+                return -1;
+            }
+            /* SYSTEM's friend RT (5) with R W A C: 107405B (lane-2 pack, 44B case A) */
+            put_be16(out + 2u * slot, 0x8000u | ((slots[slot].bits & 0x1Fu) << 8) | index);
         }
-        *eq = '\0';
-        for (char* end = eq; end > one && end[-1] == ' ';) *--end = '\0';
-        friend_entry = find_user(root, one);
-        if (!friend_entry || !entry_indexes(friend_entry, NULL, &index) || mon_rights_letters(eq + 1, &bits) != 0 ||
-            slot == 8u) {
-            snprintf(why, why_max, MON_CONFIG_USER_FILE ": %s of user %s: a friend that is no user with an index, "
-                     "letters that are not R W A C D N, or more than eight", MON_CONFIG_FRIENDS_KEY, user);
-            return -1;
-        }
-        /* SYSTEM's friend RT (5) with R W A C: 107405B (lane-2 pack, 44B case A) */
-        put_be16(out + 2u * slot, 0x8000u | ((bits & 0x1Fu) << 8) | index);
-        slot++;
     }
     return 0;
 }

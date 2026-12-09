@@ -1883,6 +1883,176 @@ static void rt_on_off(void)
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }
 
+#define FRIEND_READ(slot, name) NL "FRIEND " #slot " : " name NL "              ACCESS : READ" NL
+
+/* CREATE-FRIEND, DELETE-FRIEND, SET-FRIEND-ACCESS, LIST-FRIENDS, SET-INITIAL-FRIEND-ACCESS, each case as SINTRAN III
+ * VSX/500 L printed it on lane 2 (nd-lang docs/measurements/friends-2026-12-09.md, command files FRA1 as LANE2 and
+ * RONNY, FRA2 as SYSTEM and FRX). */
+static void friends(void)
+{
+    static const char *const more[] = {"RONNY", "TEST", "SCRATCH", "BPUN-FILES", "RT", "DOMAIN-USER"};
+    char why[200];
+    char path[256];
+    unsigned tier = 99;
+    for (size_t i = 0; i < sizeof more / sizeof more[0]; i++)
+    {
+        (void)mon_config_create_user(more[i], why, sizeof why);   /* 051B when an earlier test made it */
+    }
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 for the friends");
+    told("LIST-FRIENDS ,,", NULL, NULL, "");   /* no friends: nothing at all */
+    told("LIST-FRIENDS", "", "", "FRIEND NAME: " NL "OUTPUT FILE: " NL);
+    asked("CREATE-FRIEND", NULL, NULL, "FRIEND NAME: ");
+    told("CREATE-FRIEND", "RONNY", NULL, "FRIEND NAME: RONNY" NL);
+    told("CREATE-FRIEND NOSUCH", NULL, NULL, NL "NO SUCH USER NAME IN MAIN DIRECTORY" NL);
+    told("CREATE-FRIEND LANE2", NULL, NULL, NL "ATTEMPT TO CREATE YOURSELF AS FRIEND" NL);
+    told("CREATE-FRIEND S", NULL, NULL, NL "AMBIGUOUS USER NAME" NL);
+    told("CREATE-FRIEND TE", NULL, NULL, "");
+    told("CREATE-FRIEND UTILITY,X", NULL, NULL, "");
+    told("CREATE-FRIEND SCRATCH", NULL, NULL, "");
+    told("CREATE-FRIEND BPUN-FILES", NULL, NULL, "");
+    told("CREATE-FRIEND RT", NULL, NULL, "");
+    told("CREATE-FRIEND DOMAIN-USER", NULL, NULL, "");
+    told("CREATE-FRIEND FLOPPY-USER", NULL, NULL, "");
+    told("CREATE-FRIEND RONNY", NULL, NULL, NL "FRIEND ALREADY EXISTS" NL);
+    told("CREATE-FRIEND rt", NULL, NULL, NL "FRIEND ALREADY EXISTS" NL);
+    told("CREATE-FRIEND SYSTEM", NULL, NULL, NL "ATTEMPT TO CREATE TOO MANY FRIENDS" NL);
+    told("LIST-FRIENDS ,,", NULL, NULL,
+         FRIEND_READ(0, "RONNY") FRIEND_READ(1, "TEST") FRIEND_READ(2, "UTILITY") FRIEND_READ(3, "SCRATCH")
+         FRIEND_READ(4, "BPUN-FILES") FRIEND_READ(5, "RT") FRIEND_READ(6, "DOMAIN-USER") FRIEND_READ(7, "FLOPPY-USER"));
+    told("LIST-FRIENDS R,,", NULL, NULL, FRIEND_READ(0, "RONNY") FRIEND_READ(5, "RT"));
+    told("LIST-FRIENDS r,TERMINAL", NULL, NULL, FRIEND_READ(0, "RONNY") FRIEND_READ(5, "RT"));
+    asked("LIST-FRIENDS R,", NULL, NULL, "OUTPUT FILE: ");
+    told("LIST-FRIENDS NOSUCH,,", NULL, NULL, "");
+    told("LIST-FRIENDS SYSTEM,,", NULL, NULL, "");
+    told("LIST-FRIENDS ,FRL:SYMB", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+
+    told("SET-FRIEND-ACCESS", "TEST", "W",
+         "FRIEND NAME: TEST" NL "ACCESS (R,W,A,C,D IN COMBINATIONS OR N): W" NL);
+    told("SET-FRIEND-ACCESS TEST,RWACD", NULL, NULL, "");
+    told("LIST-FRIENDS TEST,,", NULL, NULL,
+         NL "FRIEND 1 : TEST" NL "              ACCESS : READ, WRITE, APPEND, COMMON, DIRECTORY" NL);
+    told("SET-FRIEND-ACCESS TEST,", "", NULL, "ACCESS (R,W,A,C,D IN COMBINATIONS OR N): " NL);
+    told("LIST-FRIENDS TEST,,", NULL, NULL, NL "FRIEND 1 : TEST" NL "              ACCESS : NONE" NL);
+    told("SET-FRIEND-ACCESS TEST,DCA", NULL, NULL, "");
+    told("LIST-FRIENDS TEST,,", NULL, NULL,
+         NL "FRIEND 1 : TEST" NL "              ACCESS : APPEND, COMMON, DIRECTORY" NL);
+    told("SET-FRIEND-ACCESS TEST,X", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("SET-FRIEND-ACCESS TEST,rwa", NULL, NULL, "");
+    told("LIST-FRIENDS TEST,,", NULL, NULL,
+         NL "FRIEND 1 : TEST" NL "              ACCESS : READ, WRITE, APPEND" NL);
+    told("SET-FRIEND-ACCESS TEST,NR", NULL, NULL, "");
+    told("LIST-FRIENDS TEST,,", NULL, NULL, NL "FRIEND 1 : TEST" NL "              ACCESS : NONE" NL);
+    told("SET-FRIEND-ACCESS TEST,RWAX", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("LIST-FRIENDS TEST,,", NULL, NULL, NL "FRIEND 1 : TEST" NL "              ACCESS : NONE" NL);
+    told("SET-FRIEND-ACCESS NOSUCH,R", NULL, NULL, NL "NO SUCH USER NAME" NL);
+    told("SET-FRIEND-ACCESS SYSTEM,R", NULL, NULL, NL "NO SUCH FRIEND" NL);
+    told("SET-FRIEND-ACCESS R,R", NULL, NULL, NL "AMBIGUOUS USER NAME" NL);
+    told("SET-FRIEND-ACCESS SET-FRIEND-ACCESS,R", NULL, NULL, NL "TOO LONG PARAMETER" NL);
+    stops("SET-FRIEND-ACCESS TEST,RN", NULL);   /* N after another letter: not measured */
+
+    told("DELETE-FRIEND", "TEST", NULL, "FRIEND NAME: TEST" NL);
+    told("DELETE-FRIEND TEST", NULL, NULL, NL "NO SUCH FRIEND" NL);
+    told("DELETE-FRIEND NOSUCH", NULL, NULL, NL "NO SUCH USER NAME" NL);
+    told("DELETE-FRIEND SYSTEM", NULL, NULL, NL "NO SUCH FRIEND" NL);
+    told("DELETE-FRIEND R", NULL, NULL, NL "AMBIGUOUS USER NAME" NL);
+    /* the slot stays free; the next friend takes the first free slot */
+    told("LIST-FRIENDS ,,", NULL, NULL,
+         FRIEND_READ(0, "RONNY") FRIEND_READ(2, "UTILITY") FRIEND_READ(3, "SCRATCH") FRIEND_READ(4, "BPUN-FILES")
+         FRIEND_READ(5, "RT") FRIEND_READ(6, "DOMAIN-USER") FRIEND_READ(7, "FLOPPY-USER"));
+    told("DELETE-FRIEND RONNY", NULL, NULL, "");
+    told("CREATE-FRIEND SYSTEM", NULL, NULL, "");
+    told("LIST-FRIENDS ,,", NULL, NULL,
+         FRIEND_READ(0, "SYSTEM") FRIEND_READ(2, "UTILITY") FRIEND_READ(3, "SCRATCH") FRIEND_READ(4, "BPUN-FILES")
+         FRIEND_READ(5, "RT") FRIEND_READ(6, "DOMAIN-USER") FRIEND_READ(7, "FLOPPY-USER"));
+    told("CREATE-FRIEND TEST", NULL, NULL, "");
+    told("DELETE-FRIEND SYSTEM", NULL, NULL, "");
+    told("CREATE-FRIEND RONNY", NULL, NULL, "");
+    told("LIST-FRIENDS ,,", NULL, NULL,
+         FRIEND_READ(0, "RONNY") FRIEND_READ(1, "TEST") FRIEND_READ(2, "UTILITY") FRIEND_READ(3, "SCRATCH")
+         FRIEND_READ(4, "BPUN-FILES") FRIEND_READ(5, "RT") FRIEND_READ(6, "DOMAIN-USER") FRIEND_READ(7, "FLOPPY-USER"));
+    {
+        /* the user entry (44B) keeps the free slot as 0: RONNY (made by CREATE-USER, every key of the entry there)
+         * with TEST and UTILITY, then TEST deleted */
+        uint8_t e[64];
+        char list[128];
+        check(mon_config_get_friends("LANE2", list, sizeof list) == 1 &&
+                  strcmp(list, "RONNY=R,TEST=R,UTILITY=R,SCRATCH=R,BPUN-FILES=R,RT=R,DOMAIN-USER=R,FLOPPY-USER=R") == 0,
+              "ndfs.friends in slot order");
+        check(mon_session_set_user(NULL, "RONNY") == MON_PASSWORD_OK, "RONNY");
+        told("CREATE-FRIEND TEST", NULL, NULL, "");
+        told("CREATE-FRIEND UTILITY", NULL, NULL, "");
+        check(mon_config_user_entry("RONNY", e, why, sizeof why) == 0 && e[48] == 0201u && e[50] == 0201u &&
+                  e[52] == 0u,
+              "44B: friend slots 0 and 1 in use, READ");
+        told("DELETE-FRIEND TEST", NULL, NULL, "");
+        check(mon_config_get_friends("RONNY", list, sizeof list) == 1 && strcmp(list, ",UTILITY=R") == 0,
+              "ndfs.friends: an empty item for the free slot");
+        check(mon_config_user_entry("RONNY", e, why, sizeof why) == 0 && e[48] == 0u && e[49] == 0u &&
+                  e[50] == 0201u && e[51] == 2u,
+              "44B: a deleted friend's slot is 0, the next one keeps its place");
+        told("DELETE-FRIEND UTILITY", NULL, NULL, "");
+        check(mon_config_get_friends("RONNY", list, sizeof list) == 0, "no friends: no ndfs.friends");
+        check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+    }
+    told("SET-INITIAL-FRIEND-ACCESS", NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
+    told("SET-INITIAL-FRIEND-ACCESS RW", NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
+
+    /* RONNY opens LANE2's FA1:DATA (50B access code 1 read, 0 write) (public N, friend RW, own RWACD): friend R reads only, W writes only, N with
+     * public R reads nothing (the friend's letters replace public), not a friend public R */
+    (void)snprintf(path, sizeof path, "%s/LANE2/FA1.DATA", s_root);
+    file("LANE2/FA1.DATA");
+    check(mon_rights_set(path, MON_RIGHTS_WORD(0u, 3u, 31u), why, sizeof why) == 0, "FA1:DATA N,RW,RWACD");
+    told("SET-FRIEND-ACCESS RONNY,R", NULL, NULL, "");
+    told("LIST-FRIENDS RONNY,,", NULL, NULL, FRIEND_READ(0, "RONNY"));
+    check(mon_rights_for_user(path, "RONNY", &tier, why, sizeof why) == 0 && tier == MON_RIGHT_R &&
+              mon_rights_open_error(1u, tier) == 0 && mon_rights_open_error(0u, tier) == MON_ERR_NOT_WRITE_ACCESS,
+          "friend R: read open, write NOT WRITE ACCESS");
+    told("SET-FRIEND-ACCESS RONNY,W", NULL, NULL, "");
+    check(mon_rights_for_user(path, "RONNY", &tier, why, sizeof why) == 0 && tier == MON_RIGHT_W &&
+              mon_rights_open_error(1u, tier) == MON_ERR_NOT_READ_ACCESS && mon_rights_open_error(0u, tier) == 0,
+          "friend W: read NOT READ ACCESS, write open");
+    told("SET-FRIEND-ACCESS RONNY,N", NULL, NULL, "");
+    check(mon_rights_set(path, MON_RIGHTS_WORD(1u, 3u, 31u), why, sizeof why) == 0, "FA1:DATA R,RW,RWACD");
+    check(mon_rights_for_user(path, "RONNY", &tier, why, sizeof why) == 0 && tier == 0u &&
+              mon_rights_open_error(1u, tier) == MON_ERR_NOT_READ_ACCESS,
+          "friend N over public R: NOT READ ACCESS");
+    told("DELETE-FRIEND RONNY", NULL, NULL, "");
+    check(mon_rights_for_user(path, "RONNY", &tier, why, sizeof why) == 0 && tier == MON_RIGHT_R &&
+              mon_rights_open_error(0u, tier) == MON_ERR_NOT_WRITE_ACCESS,
+          "no longer a friend: public R");
+    (void)remove(path);
+
+    /* SYSTEM: SET-INITIAL-FRIEND-ACCESS sets what the next CREATE-FRIEND of any user gives */
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM for the friends");
+    told("CREATE-FRIEND SYSTEM", NULL, NULL, NL "ATTEMPT TO CREATE YOURSELF AS FRIEND" NL);
+    told("SET-INITIAL-FRIEND-ACCESS", "RW", NULL, "ACCESS (R,W,A,C,D IN COMBINATIONS OR N): RW" NL);
+    told("CREATE-FRIEND RONNY", NULL, NULL, "");
+    told("LIST-FRIENDS RONNY,,", NULL, NULL, NL "FRIEND 0 : RONNY" NL "              ACCESS : READ, WRITE" NL);
+    told("SET-INITIAL-FRIEND-ACCESS RWACD", NULL, NULL, "");
+    told("CREATE-FRIEND UTILITY", NULL, NULL, "");
+    told("SET-INITIAL-FRIEND-ACCESS", "", NULL, "ACCESS (R,W,A,C,D IN COMBINATIONS OR N): " NL);
+    told("CREATE-FRIEND SCRATCH", NULL, NULL, "");
+    told("SET-INITIAL-FRIEND-ACCESS X", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("SET-INITIAL-FRIEND-ACCESS rwa", NULL, NULL, "");
+    told("CREATE-FRIEND BPUN-FILES", NULL, NULL, "");
+    told("LIST-FRIENDS ,,", NULL, NULL,
+         NL "FRIEND 0 : RONNY" NL "              ACCESS : READ, WRITE" NL
+         NL "FRIEND 1 : UTILITY" NL "              ACCESS : READ, WRITE, APPEND, COMMON, DIRECTORY" NL
+         NL "FRIEND 2 : SCRATCH" NL "              ACCESS : NONE" NL
+         NL "FRIEND 3 : BPUN-FILES" NL "              ACCESS : READ, WRITE, APPEND" NL);
+    check(mon_session_set_user(NULL, "ZZ1") == MON_PASSWORD_OK, "ZZ1");
+    told("CREATE-FRIEND RONNY", NULL, NULL, "");   /* FRX after SET-INITIAL-FRIEND-ACCESS RWA */
+    told("LIST-FRIENDS ,,", NULL, NULL, NL "FRIEND 0 : RONNY" NL "              ACCESS : READ, WRITE, APPEND" NL);
+    told("DELETE-FRIEND RONNY", NULL, NULL, "");
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    told("DELETE-FRIEND RONNY", NULL, NULL, "");
+    told("DELETE-FRIEND UTILITY", NULL, NULL, "");
+    told("DELETE-FRIEND SCRATCH", NULL, NULL, "");
+    told("DELETE-FRIEND BPUN-FILES", NULL, NULL, "");
+    check(mon_config_set_initial_friend_access(MON_INITIAL_FRIEND_ACCESS_DEFAULT) == 1, "initial friend access back");
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 after the friends");
+}
+
 int main(void)
 {
     setup();
@@ -1910,6 +2080,7 @@ int main(void)
     operator_available();
     schedule();
     rt_on_off();
+    friends();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

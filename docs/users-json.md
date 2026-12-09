@@ -147,7 +147,7 @@ range, stops 44B by name:
 | 38-39, 46-47 | - | 0 (every entry read on lane 2) |
 | 40-41 | `ndfs.default_file_access` | The access word of a new file |
 | 42-45 | - | The user index, twice |
-| 48-63 | `ndfs.friends` | Eight words from `NAME=LETTERS`: bit 15 in use, bits 12-8 D C A W R, bits 7-0 the friend's user index; not there: no friends |
+| 48-63 | `ndfs.friends` | Eight words from `NAME=LETTERS` in slot order, an empty item a free slot (`,UTILITY=R`: slot 0 free): bit 15 in use, bits 12-8 D C A W R, bits 7-0 the friend's user index; not there: no friends |
 
 A log-in (`mon_session_set_user`: the ENTER dialogue, a TAD log-in, a host that logs a terminal in)
 adds 1 to `ndfs.enter_count` and writes the clock's time into `ndfs.last_entered`; the LOGOUT takes
@@ -198,3 +198,12 @@ indexes), the 143B case and `test_guioi_217B` (object indexes: a new file's numb
 a new run, two users, a deleted file, a broken file) in `test/integration/test_mon_handlers.c`;
 `test_file_numbers` and `test_file_numbers_seventh` in `test/unit/test_command_files.c` (the
 lane-2 numbering run and seventh.corpus).
+
+## Friends (CREATE-FRIEND, DELETE-FRIEND, SET-FRIEND-ACCESS, LIST-FRIENDS, SET-INITIAL-FRIEND-ACCESS)
+
+| Key | Where | What |
+|-----|-------|------|
+| `ndfs.friends` | user | The eight friend slots in order, `NAME=LETTERS` for a slot in use, an empty item for a free one. SINTRAN III leaves a deleted friend's slot free, the next CREATE-FRIEND takes the first free slot, and LIST-FRIENDS prints the slot number, so the free slots are kept. Free slots after the last used one are not written; no friend at all removes the key. RetroIO and the file rights pass empty items over. |
+| `ndfs.initial_friend_access` | top | The access a new friend gets, R=1 W=2 A=4 C=8 D=16, set by SET-INITIAL-FRIEND-ACCESS. Not there: READ, what CREATE-FRIEND gave after a boot of the lane-2 pack (the manual says RWA). Where SINTRAN III keeps it is not carved; RetroIO has no key for it (BUGS.md M102). |
+
+Measured on lane 2: nd-lang `docs/measurements/friends-2026-12-09.md`.

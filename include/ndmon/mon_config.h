@@ -205,6 +205,47 @@ int mon_config_get_default_file_access(const char* user, unsigned* word);
 int mon_config_get_friends(const char* user, char* text, size_t size);
 
 /**
+ * The eight friend slots of a user (user entry bytes 48-63), as CREATE-FRIEND, DELETE-FRIEND,
+ * SET-FRIEND-ACCESS and LIST-FRIENDS use them. "ndfs.friends" holds the slots in order: an item
+ * "NAME=LETTERS" is a slot in use, an EMPTY item a free slot ("RONNY=R,,UTILITY=R": slot 1 free).
+ * SINTRAN III keeps a deleted friend's slot free and gives it to the next CREATE-FRIEND, and
+ * LIST-FRIENDS prints the slot number (lane 2, nd-lang docs/measurements/friends-2026-12-09.md
+ * section 4), so the free slots are kept. RetroIO and the file rights pass empty items over.
+ * Free slots after the last used one are not written; a list with no friend removes the key.
+ *
+ * Read: 0 and the slots; -1 with why for a key of the wrong form or more than eight items.
+ * Write: 0; -1 with why (no USERS.JSON, no such user, a write that failed).
+ */
+#define MON_FRIEND_SLOTS 8
+typedef struct MonFriendSlot {
+    bool used;
+    char name[24];  /* the friend's user name as USERS.JSON spells it */
+    unsigned bits;  /* R=1 W=2 A=4 C=8 D=16 */
+} MonFriendSlot;
+int mon_config_read_friend_slots(const char* user, MonFriendSlot slots[MON_FRIEND_SLOTS], char* why,
+                                 size_t why_max);
+int mon_config_write_friend_slots(const char* user, const MonFriendSlot slots[MON_FRIEND_SLOTS], char* why,
+                                  size_t why_max);
+
+/**
+ * The access a new friend gets (SET-INITIAL-FRIEND-ACCESS, CREATE-FRIEND): R=1 W=2 A=4 C=8 D=16,
+ * kept as a top-level key of USERS.JSON:
+ *
+ *   "ndfs.initial_friend_access": a whole number 0 to 31
+ *
+ * Where SINTRAN III keeps the value is not carved (CRFRI 146763B loads it through an indirect
+ * word, 147070B LDA I 60), so whether it lasts past a new start is not known (BUGS M102); RetroIO
+ * has no key for it. Not there: READ, what CREATE-FRIEND gave on the lane-2 pack after a boot
+ * with no SET-INITIAL-FRIEND-ACCESS (friends-2026-12-09.md section 2; the manual says RWA).
+ * Get: 1 and the bits, 0 when the key is not there (bits = the default); -1 for a value of the
+ * wrong form. Set: 1 when written.
+ */
+#define MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY "ndfs.initial_friend_access"
+#define MON_INITIAL_FRIEND_ACCESS_DEFAULT    0x01u
+int mon_config_get_initial_friend_access(unsigned* bits);
+int mon_config_set_initial_friend_access(unsigned bits);
+
+/**
  * Changes the pages a user occupies, as SINTRAN III's CUSED (006-S3FS 55206B, NDInsight
  * SINTRAN/Filesystem/code-logic/allocation.md section 8) does: used + pages is the new
  * count; when reserved minus that is below 0 (32-bit, signed) the change is refused with

@@ -728,6 +728,216 @@ static int run_delete_user(const Fields* f, const char* text, char* why, size_t 
     return MON_COMMAND_DONE;   /* no question, nothing printed; the slot is free again */
 }
 
+/* ---- CREATE-FRIEND, DELETE-FRIEND, SET-FRIEND-ACCESS, LIST-FRIENDS, SET-INITIAL-FRIEND-ACCESS ----
+ * S3FS commands (3COMT word 1 177777B; bodies CRFRI 146763B, DLFRI 147160B, SFRIA 147311B, LIST-FRIENDS 147516B,
+ * SET-INITIAL-FRIEND-ACCESS 147457B in 006-S3FS). Every text, question and order below was printed by SINTRAN III
+ * VSX/500 L on lane 2 as LANE2, RONNY, FRX and SYSTEM (nd-lang docs/measurements/friends-2026-12-09.md, command files
+ * FRA1 and FRA2). The friends are the user entry's eight slots (mon_config_read_friend_slots). */
+
+/* The access letters of SET-FRIEND-ACCESS and SET-INITIAL-FRIEND-ACCESS: R W A C D in any order and case
+ * (DCA, rwa); an empty answer, N and NR give none; another character 021B and nothing changes (X, RWAX). This is
+ * not 237B's reading, where NR gave own READ (mon_rights_letters). 0 and the bits; 021B; -1 with why for a form
+ * with N that was not measured (RN, NW, ...). */
+static int friend_access(const char* text, unsigned* bits, char* why, size_t why_max) {
+    static const char order[] = "RWACD";
+    unsigned b = 0;
+    if (strcasecmp(text, "N") == 0 || strcasecmp(text, "NR") == 0) {
+        *bits = 0;
+        return 0;
+    }
+    for (const char* p = text; *p; p++) {
+        const char* at = strchr(order, toupper((unsigned char)*p));
+        if (*p == 'N' || *p == 'n') {
+            (void)no(why, why_max, "access letters with N other than N and NR (not measured)");
+            return -1;
+        }
+        if (!at) return MON_ERR_ILLEGAL_CHARACTER;
+        b |= 1u << (unsigned)(at - order);
+    }
+    *bits = b;
+    return 0;
+}
+
+/* The words LIST-FRIENDS prints for the bits: READ, WRITE, APPEND, COMMON, DIRECTORY, or NONE. */
+static void friend_access_words(unsigned bits, char* out, size_t size) {
+    static const char* const words[] = {"READ", "WRITE", "APPEND", "COMMON", "DIRECTORY"};
+    size_t n = 0;
+    out[0] = '\0';
+    for (unsigned i = 0; i < 5u; i++) {
+        if (!(bits & (1u << i))) continue;
+        n += (size_t)snprintf(out + n, size - n, "%s%s", n ? ", " : "", words[i]);
+    }
+    if (n == 0u) snprintf(out, size, "NONE");
+}
+
+/* The user a friend command names: 0 and the name as USERS.JSON spells it; > 0 the code of a refusal (TOO LONG
+ * PARAMETER for 17 characters or more, AMBIGUOUS USER NAME, `no_user` when none fits); -1 with why for a form not
+ * measured. A start of a name that fits one user is that user (TE was TEST), a name typed in full wins over a longer
+ * one, small letters are capitals (rt). */
+static int friend_user(const char* text, uint32_t no_user, char* name, size_t size, char* why, size_t why_max) {
+    char at[64], fit[64] = "";
+    const size_t len = strlen(text);
+    unsigned fits = 0;
+    /* SET-FRIEND-ACCESS (17 characters) and SET-INITIAL-FRIEND-ACCESS as a friend name: TOO LONG PARAMETER;
+     * CREATE-FRIEND (13) was taken as a name */
+    if (len >= 17u) return MON_ERR_TOO_LONG_PARAMETER;
+    if (len == 0u) { (void)no(why, why_max, "an empty friend name (not measured)"); return -1; }
+    if (len > 13u) { (void)no(why, why_max, "a friend name of 14 to 16 characters (not measured)"); return -1; }
+    for (const char* q = text; *q; q++) {
+        if (!isalnum((unsigned char)*q) && *q != '-')
+            { (void)no(why, why_max, "a character other than A-Z, 0-9 and - in a friend name (not measured)"); return -1; }
+    }
+    for (size_t i = 0; mon_config_get_user_at(i, at, sizeof at); i++) {
+        if (strlen(at) < len || strncasecmp(at, text, len) != 0) continue;
+        snprintf(fit, sizeof fit, "%s", at);
+        if (strlen(at) == len) {
+            fits = 1;
+            break;
+        }
+        fits++;
+    }
+    if (fits > 1u) return 045;   /* S, R: AMBIGUOUS USER NAME */
+    if (fits == 0u) return (int)no_user;
+    if (strlen(fit) >= size) { (void)no(why, why_max, "a user name this long"); return -1; }
+    snprintf(name, size, "%s", fit);
+    return 0;
+}
+
+/* The slot of a friend: 0 to 7, or -1. */
+static int friend_slot(const MonFriendSlot* slots, const char* name) {
+    for (int i = 0; i < (int)MON_FRIEND_SLOTS; i++) {
+        if (slots[i].used && strcasecmp(slots[i].name, name) == 0) return i;
+    }
+    return -1;
+}
+
+static int run_create_friend(const Fields* f, const char* text, char* why, size_t why_max) {
+    MonFriendSlot slots[MON_FRIEND_SLOTS];
+    char name[sizeof ((MonFriendSlot*)0)->name];
+    unsigned bits;
+    int r, free_slot = -1;
+    (void)text;
+    /* NOSUCH: NO SUCH USER NAME IN MAIN DIRECTORY (047B); UTILITY,X: the X passed over */
+    r = friend_user(field(f, 0), 047, name, sizeof name, why, why_max);
+    if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (r) return refuse((uint32_t)r);
+    /* CRFRI's order: the user (above), the own user (147025B, 066B), the slots in use (147046B, 063B), a free
+     * slot (147066B; none: 065B). LANE2 by LANE2 and SYSTEM by SYSTEM: ATTEMPT TO CREATE YOURSELF AS FRIEND. */
+    if (strcasecmp(name, mon_session()->user) == 0) return refuse(066);
+    if (mon_config_read_friend_slots(mon_session()->user, slots, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (friend_slot(slots, name) >= 0) return refuse(063);   /* RONNY again, rt: FRIEND ALREADY EXISTS */
+    for (int i = 0; i < (int)MON_FRIEND_SLOTS && free_slot < 0; i++) {
+        if (!slots[i].used) free_slot = i;
+    }
+    if (free_slot < 0) return refuse(065);   /* a ninth: ATTEMPT TO CREATE TOO MANY FRIENDS */
+    if (mon_config_get_initial_friend_access(&bits) < 0)
+        return no(why, why_max, "USERS.JSON: " MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY " is not a whole number 0 to 31");
+    /* the first free slot: after DELETE-FRIEND RONNY (slot 0), SYSTEM went to slot 0, then TEST to slot 1 */
+    slots[free_slot].used = true;
+    snprintf(slots[free_slot].name, sizeof slots[free_slot].name, "%s", name);
+    slots[free_slot].bits = bits;
+    if (mon_config_write_friend_slots(mon_session()->user, slots, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;   /* nothing printed */
+}
+
+static int run_delete_friend(const Fields* f, const char* text, char* why, size_t why_max) {
+    MonFriendSlot slots[MON_FRIEND_SLOTS];
+    char name[sizeof ((MonFriendSlot*)0)->name];
+    int r, slot;
+    (void)text;
+    /* NOSUCH: NO SUCH USER NAME (046B), not CREATE-FRIEND's 047B; R: AMBIGUOUS USER NAME */
+    r = friend_user(field(f, 0), 046, name, sizeof name, why, why_max);
+    if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (r) return refuse((uint32_t)r);
+    if (mon_config_read_friend_slots(mon_session()->user, slots, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    slot = friend_slot(slots, name);
+    if (slot < 0) return refuse(064);   /* TEST a second time, SYSTEM: NO SUCH FRIEND */
+    slots[slot].used = false;            /* DLFRI 147243B STZ: the slot stays free, the others keep theirs */
+    if (mon_config_write_friend_slots(mon_session()->user, slots, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;
+}
+
+static int run_set_friend_access(const Fields* f, const char* text, char* why, size_t why_max) {
+    MonFriendSlot slots[MON_FRIEND_SLOTS];
+    char name[sizeof ((MonFriendSlot*)0)->name];
+    unsigned bits;
+    int r, slot;
+    (void)text;
+    /* SFRIA reads both parameters and makes the bits (147325B-147340B) before it looks the user up (147344B):
+     * the letters are checked first */
+    r = friend_access(field(f, 1), &bits, why, why_max);
+    if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (r) return refuse((uint32_t)r);   /* TEST,X and TEST,RWAX: ILLEGAL CHARACTER IN PARAMETER, unchanged */
+    r = friend_user(field(f, 0), 046, name, sizeof name, why, why_max);
+    if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (r) return refuse((uint32_t)r);   /* NOSUCH,R: NO SUCH USER NAME; R,R: AMBIGUOUS USER NAME */
+    if (mon_config_read_friend_slots(mon_session()->user, slots, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    slot = friend_slot(slots, name);
+    if (slot < 0) return refuse(064);   /* SYSTEM,R: NO SUCH FRIEND */
+    slots[slot].bits = bits;
+    if (mon_config_write_friend_slots(mon_session()->user, slots, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;
+}
+
+/* LIST-FRIENDS name,output: each friend in a used slot whose name starts with the first parameter (R: RONNY and RT;
+ * r the same; NOSUCH and SYSTEM, no friends: nothing; empty: all) as an empty line, "FRIEND <slot> : <name>" and the
+ * access on a line of its own after 14 spaces; no friend at all prints nothing. To a file the same text with even
+ * parity (FRL:SYMB, read back off the pack). */
+static int run_list_friends(const Fields* f, const char* text, char* why, size_t why_max) {
+    MonFriendSlot slots[MON_FRIEND_SLOTS];
+    char want[FIELD_MAX], line[160], words[64];
+    const char* out = field(f, 1);
+    int r;
+    (void)text;
+    if (strlen(field(f, 0)) >= 17u) return no(why, why_max, "LIST-FRIENDS with a name of 17 characters or more");
+    for (const char* q = field(f, 0); *q; q++) {
+        if (!isalnum((unsigned char)*q) && *q != '-')
+            return no(why, why_max, "LIST-FRIENDS with a character other than A-Z, 0-9 and - in the name");
+    }
+    upper(field(f, 0), want, sizeof want);
+    if (mon_config_read_friend_slots(mon_session()->user, slots, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    const bool to_file = out[0] && !output_is_terminal(out);   /* ,, and an empty answer: the terminal */
+    MonCommandLines lines = {0};
+    for (unsigned i = 0; i < MON_FRIEND_SLOTS; i++) {
+        char name[sizeof ((MonFriendSlot*)0)->name];
+        if (!slots[i].used) continue;
+        upper(slots[i].name, name, sizeof name);
+        if (want[0] && strncmp(name, want, strlen(want)) != 0) continue;
+        friend_access_words(slots[i].bits, words, sizeof words);
+        snprintf(line, sizeof line, "\r\nFRIEND %u : %s\r\n              ACCESS : %s\r\n", i, name, words);
+        mon_command_put_line(to_file ? &lines : NULL, line);
+    }
+    if (to_file) {
+        r = output_write(out, &lines, why, why_max);   /* ,FRL:SYMB before the file was there: NO SUCH FILE NAME */
+        free(lines.buf);
+        if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+        if (r > 0) return refuse((uint32_t)r);
+    }
+    return MON_COMMAND_DONE;
+}
+
+/* Every user but SYSTEM: YOU ARE NOT AUTHORIZED TO DO THIS at once, with no question (LANE2 and FRX, the bare
+ * command and with RW or R). */
+static int system_before_ask(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f; (void)text; (void)why; (void)why_max;
+    if (strcmp(mon_session()->user, "SYSTEM") != 0) return refuse(MON_ERR_NOT_AUTHORIZED);
+    return MON_COMMAND_ASK;
+}
+
+/* SYSTEM: the access the next CREATE-FRIEND of any user gives (RW, then RONNY READ, WRITE; N, then TEST NONE; an
+ * empty answer, then SCRATCH NONE; rwa; NR; X refused). The manual's "default = no change" is not what it did. */
+static int run_set_initial_friend_access(const Fields* f, const char* text, char* why, size_t why_max) {
+    unsigned bits;
+    int r;
+    (void)text;
+    r = friend_access(field(f, 0), &bits, why, why_max);
+    if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (r) return refuse((uint32_t)r);
+    if (!mon_config_set_initial_friend_access(bits))
+        return no(why, why_max, "USERS.JSON could not be written (" MON_CONFIG_INITIAL_FRIEND_ACCESS_KEY ")");
+    return MON_COMMAND_DONE;
+}
+
 /* MODE input-file,output-file: a job of command lines (mon_mode.h), MODE 102555B of S3CP as carved in NDInsight
  * .../re/command-processor/MODE-BATCH/MODE-102555.md. The input file has the type MODE when none is given, and on
  * NO SUCH FILE NAME the type SYMB (102607B-102623B; M1 took M1:MODE); the output file as LIST-FILES takes it; a
@@ -1590,6 +1800,14 @@ static const Row rows[] = {
      system_only, JOB_NOT_MEASURED, false},
     {"TAKE-USER-SPACE", PROMPT, NULL, run_take_user_space, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"DELETE-USER", PROMPT, NULL, run_delete_user, {"USER NAME: "}, false, false, system_only, JOB_NOT_MEASURED, false},
+    {"CREATE-FRIEND", PROMPT, NULL, run_create_friend, {"FRIEND NAME: "}, true, false, NULL, JOB_NOT_MEASURED, true},
+    {"DELETE-FRIEND", PROMPT, NULL, run_delete_friend, {"FRIEND NAME: "}, true, false, NULL, JOB_NOT_MEASURED, true},
+    {"SET-FRIEND-ACCESS", PROMPT, NULL, run_set_friend_access,
+     {"FRIEND NAME: ", "ACCESS (R,W,A,C,D IN COMBINATIONS OR N): "}, true, false, NULL, JOB_NOT_MEASURED, true},
+    {"LIST-FRIENDS", PROMPT, NULL, run_list_friends, {"FRIEND NAME: ", "OUTPUT FILE: "}, true, false, NULL,
+     JOB_NOT_MEASURED, true},
+    {"SET-INITIAL-FRIEND-ACCESS", PROMPT, NULL, run_set_initial_friend_access,
+     {"ACCESS (R,W,A,C,D IN COMBINATIONS OR N): "}, true, false, system_before_ask, JOB_NOT_MEASURED, true},
     {"SET-TERMINAL-TYPE", PROMPT, NULL, run_set_terminal_type, {"TERMINAL NUMBER: ", "TERMINAL TYPE: "},
      false, false, check_terminal, JOB_NOT_MEASURED, false},
     {"GET-TERMINAL-TYPE", PROMPT, NULL, run_get_terminal_type, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED, false},

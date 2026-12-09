@@ -6,6 +6,28 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M102 - CREATE-FRIEND, DELETE-FRIEND, SET-FRIEND-ACCESS, LIST-FRIENDS, SET-INITIAL-FRIEND-ACCESS: built as measured; the cases below are open (open, 2026-12-09)
+
+Built at the @ prompt (`mon_command_line.c`, test `command_line` `friends`) from lane 2, nd-lang
+`docs/measurements/friends-2026-12-09.md`: the questions, the refusals (047B/046B no such user, 045B ambiguous,
+063B, 064B, 065B, 066B, 021B, 025B, 044B), the slot numbers with free slots kept, the LIST-FRIENDS text to the
+terminal and to a file, the access letters, and the effect on another user's open. These stop by name, as none was
+measured:
+
+- a friend name of 14 to 16 characters (13 was taken as a name, 17 gave TOO LONG PARAMETER), an empty name answered
+  to FRIEND NAME: in CREATE-, DELETE- and SET-FRIEND-ACCESS, a name with a character other than A-Z, 0-9 and -, a
+  name with a directory before it;
+- access letters with N other than N and NR (NR gave NONE; 237B's reading gave own READ for NR, so the two readers
+  differ and RN, NW are not guessed);
+- the five commands inside a MODE job with a parameter missing;
+- SET-FRIEND-ACCESS with both a bad name and bad letters: SFRIA reads the letters before the lookup (147327B before
+  147344B), so the letters are checked first; the order was read, not measured.
+
+Not known: where SINTRAN III keeps the initial friend access (CRFRI loads it through an indirect word, 147070B
+LDA I 60), so whether it lasts past a new start. ndmonlib keeps it in USERS.JSON `ndfs.initial_friend_access`
+(`docs/users-json.md`); a missing key is READ, what the lane-2 pack gave after a boot. The manual's RWA default and
+its "default = no change" for an empty answer are not what SINTRAN III did (an empty answer gave NONE).
+
 ## M101 - SET-TERMINAL-TYPE through the shell helper `mon_shell_set_terminal_type` does not read the line as SINTRAN III (open, 2026-12-09)
 
 SINTRAN III (lane 2, nd-lang `docs/measurements/set-terminal-type-forms-2026-12-09.md`; CSTTY 075302B with AGPAR

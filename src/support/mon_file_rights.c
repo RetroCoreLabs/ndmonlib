@@ -132,7 +132,9 @@ int mon_rights_for_user(const char *host_path, const char *user, unsigned *tier,
     }
     /* A friend gets the friend tier ANDed with the friend's own letters, and that replaces the
      * public tier even when smaller (ND-60.128.5 @CREATE-FRIEND rule 4, @SET-FRIEND-ACCESS
-     * rule 2). From the manual; no friend case was measured on lane 2. */
+     * rule 2). Measured on lane 2 (nd-lang docs/measurements/friends-2026-12-09.md section 5):
+     * RONNY on LANE2's file with friend tier RW: friend R read and not write, friend W write and
+     * not read, friend N with public R NOT READ ACCESS; no longer a friend, public R again. */
     int f = friend_mask(owner, user ? user : "", &mask, why, why_max);
     if (f < 0) return -1;
     if (f > 0) {
