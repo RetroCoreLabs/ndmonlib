@@ -386,6 +386,18 @@ static bool s_allowed(char t1, int c) {
     return c == '*';
 }
 
+int s3cp_clpar_string(const char* text, char t1, size_t size, S3cpOut* out) {
+    /* 045220B-045347B: each character tested for the set until the ' end mark; past T characters 44B */
+    const size_t len = strlen(text);
+    for (size_t i = 0; i < size; i++) {
+        const int c = i < len ? (unsigned char)text[i] : '\'';
+        if (c == '\'') return S3CP_OK;
+        if (!s_allowed(t1, c)) return clpar_error(S3CP_ERR_ILLEGAL_CHARACTER, out);
+    }
+    if (len == size) return S3CP_OK; /* exactly T characters, buffer full, no terminator */
+    return clpar_error(S3CP_ERR_TOO_LONG, out);
+}
+
 int s3cp_clpar(S3cpLine* l, const char* desc, size_t size, bool resume, S3cpOut* out) {
     const char t0 = desc[0], t1 = desc[1];
     char p[S3CP_PARAM_MAX + 2u];
@@ -404,20 +416,12 @@ int s3cp_clpar(S3cpLine* l, const char* desc, size_t size, bool resume, S3cpOut*
     memcpy(p, out->text, len);
     p[len] = '\''; /* 045205B: the end mark */
     switch (t0) {
-    case 'S': /* 045220B-045347B */
-        for (size_t i = 0; i < size; i++) {
-            const int c = (unsigned char)p[i];
-            if (c == '\'') {
-                out->text[i] = '\0';
-                return S3CP_OK;
-            }
-            if (!s_allowed(t1, c)) return clpar_error(S3CP_ERR_ILLEGAL_CHARACTER, out);
-        }
-        if (size <= len && p[size] == '\'') {
-            out->text[size] = '\0'; /* exactly T characters, no terminator */
-            return S3CP_OK;
-        }
-        return clpar_error(S3CP_ERR_TOO_LONG, out);
+    case 'S': { /* 045220B-045347B; a ' inside the text ends the string there */
+        const int rs = s3cp_clpar_string(out->text, t1, size, out);
+        char* q = strchr(out->text, '\'');
+        if (rs == S3CP_OK && q) *q = '\0';
+        return rs;
+    }
     case 'I': /* 045361B-045656B */
         return s3cp_clpar_number(out->text, t1, out);
     case 'A': { /* 045714B-046025B */

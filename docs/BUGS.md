@@ -28,7 +28,7 @@ Open:
 - Output to another terminal (`mon_terminal_put_other`), the log-in text (`mon_login.c put`), the RT
   loader's text, TADADM and MODE job output do not pass the counter.
 
-## M99 - The @ prompt's parsing ported from S3CP: V10 is red, the parts below are open (open, 2026-12-09)
+## M99 - The @ prompt's parsing ported from S3CP: the parts below are open (open, 2026-12-09)
 
 `src/support/mon_s3cp.c` ports SINTRAN III L07's command processor parsing routine by routine (NDInsight
 `tools/sintran-segment-carver/versions/L-VSX-500/re/command-processor/S3CP-PARSER/`): TCI/ETCI's capitals,
@@ -39,12 +39,7 @@ reading, the missing parameter at the terminal and in a job, the S?, I?, A?, X a
 and `mon_command_answer` use it for the word, the lookup, the capitals and the parameters of every S3FS row with
 question texts; `mon_command_program` reads the name with GPAR S and prints `"NAME"` and the OPEN's text for every
 OPEN error (070467B). CREATE-FILE's page count is CLPAR's I? with decimal the default. Tests `s3cp` (the routines)
-and `s3cp_vectors` (the typed lines of TEST-VECTORS.md; 13 failed on the code before the port, 1 fails now).
-
-**Red: V10.** `LIST-FILES` and 85 `A`: lane 2 printed TOO LONG PARAMETER (44B). CLPAR keeps 81 characters and
-gives 44B when they are more than the buffer size T the command passes; so LIST-FILES passes a T under 81, but
-its body (155476B, outside S3CP and S3FS as carved) was not read and T is not known. ndmonlib stops by name ("a
-file name this long"). Fix: read LIST-FILES' CLPAR call and its T.
+and `s3cp_vectors` (the typed lines of TEST-VECTORS.md; 13 failed on the code before the port). V10 (LIST-FILES and 85 A: TOO LONG PARAMETER) comes from LIST-FILES' first CLPAR call: descriptor SS at 043474B, T = 074B (155514B-155521B).
 
 Open (kept as before the port, each named):
 - **Which descriptor and T each S3FS command passes to CLPAR**, and which GPAR entry each S3CP body calls

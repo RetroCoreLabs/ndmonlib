@@ -394,6 +394,13 @@ static int run_list_files(const Fields* f, const char* text, char* why, size_t w
     char name[FIELD_MAX], params[2 * FIELD_MAX];
     const char* out = field(f, 1);
     (void)text;
+    {
+        /* The file name is CLPAR's first call with descriptor SS (043474B: 051523B "SS", FILE NAME:) and T = 074B,
+         * 60 characters (S3FS 155514B-155521B, LIST-FILES 155476B and FILE-STATISTICS 155500B): longer is TOO
+         * LONG PARAMETER (LIST-FILES and 85 A on lane 2, NDInsight S3CP-PARSER/TEST-VECTORS.md V10). */
+        S3cpOut o;
+        if (s3cp_clpar_string(field(f, 0), 'S', 074u, &o) != S3CP_OK) return refuse(o.err);
+    }
     upper(field(f, 0), name, sizeof name);   /* lower case listed as capitals */
     /* An empty file name lists all the user's files, an empty output file is the terminal, on the line or answered
      * (LIST-FILES ,, and LIST-FILES,,,, listed every file of LANE2, LIST-FILES A,, the files that start A; lane 2

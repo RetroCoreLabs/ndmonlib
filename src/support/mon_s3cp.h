@@ -110,6 +110,10 @@ int s3cp_clpar(S3cpLine* l, const char* desc, size_t size, bool resume, S3cpOut*
  * set) when it is missing in a job. */
 int s3cp_clpar_text(S3cpLine* l, char type, bool resume, S3cpOut* out, bool* missing);
 
+/* CLPAR's S? check (045220B-045347B) of a parameter text: t1 'A', 'U', 'F' or 'S', size T. 21B for a character
+ * the set does not hold, 44B when longer than T. */
+int s3cp_clpar_string(const char* text, char t1, size_t size, S3cpOut* out);
+
 /* CLPAR's I? conversion (045361B-045656B) of a parameter text: default 'D' decimal, 'B' octal. */
 int s3cp_clpar_number(const char* text, char second, S3cpOut* out);
 
