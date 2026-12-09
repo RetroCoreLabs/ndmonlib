@@ -328,9 +328,31 @@ emulation:
         mon_name_is_terminal, also used by 50B). Which wins when a real file starts the same way
         was not measured. ADA-COMPILER-A00 run-time asks it in TEXT_IO start-up.
 
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: AbbrevFileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, example: mac, note: 'LDX (ABBR: the abbreviated name, ending with an apostrophe'}}
+      - {name: FileName, loc: reg_addr, regs: [A], kind: text, bytes: 64, io: O, when: success, source: {doc: manual, example: mac, note: 'LDA (FILE: the full name is written there; measured (MONFF): byte by byte up to and with the apostrophe, the other byte of the last word kept; A and X may be the same (MONFF s)'}}
+      - {name: FileType, loc: reg_addr, regs: [T], kind: text, bytes: 8, source: {doc: manual, example: mac, note: 'LDT (TYPE: the default type, ending with an apostrophe; an empty text (an apostrophe alone) is no default type (MONFF g)'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 256; the error number in A'}
+    measured:
+      - what: "X the name, A the buffer, T the default type, D 22B. As SYSTEM: F56A with type DATA, F56A:DATA with type SYMB, F56 with type DATA (one fit), F56A with an empty type, (SYSTEM)F56A:DATA, F56A:DATA;1, (PACK-ONE:SYSTEM)F56A:DATA: skip, (PACK-ONE:SYSTEM)F56A:DATA;1 and an apostrophe written, A D T X as loaded; F56A with type SYMB 056B; NOSUCHF:DATA 056B; an empty text 057B; F56 with F56A and F56B there 057B; (RONNY)TEST:SYMB (public access none) 113B; (NOUSER)X:DATA 047B; F5#6 021B; TERMINAL with type SYMB (PACK-ONE:SYSTEM)TERMINAL:;1; BRF-L with type DATA 056B, with type PROG (PACK-ONE:SYSTEM)BRF-LINKER-C01:PROG;1; SINTRAN with type DATA (PACK-ONE:SYSTEM)SINTRAN:DATA;1. On an error D T X as loaded, the buffer not written. As LANE2 the same for its own files, and: an own file with own access R only or W only found; (SYSTEM)BRF-LINKER-C01:PROG (public R) found; (SYSTEM)SINTRAN:DATA (access word 000007B, public none) 113B, also as SINTRAN with type DATA; the empty text 057B as for SYSTEM."
+        evidence: "nd-lang tools/image/nd100-probes/MONFF.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), as SYSTEM (tools/image/lane2-nd100.sh) and as LANE2 (tools/image/lane2-commands/FFN1.cmds); access words read off the pack's object entries; nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md"
+      - what: "As SYSTEM: (211100005C--0:FLOPPY-USER)UNIQUE-- with type UTXT (TEXT-SYS-IN's call) 026B; (NODIR:SYSTEM)SINTRAN:DATA 026B; (PACK-ONE:NOUSER)X:DATA 046B (not 047B); (FLOPPY-USER)UNIQUE-- with type UTXT 073B (FLOPPY-USER has 0 pages reserved and no files; why 073B is not known, ndmonlib stops by name there)."
+        evidence: "nd-lang tools/image/nd100-probes/MONFG.MAC, lane 2 as SYSTEM; nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md section 2"
 changes:
   - date: '2026-12-02'
     field: emulation (name found as given)
     old: "the full name used the caller's spelling of the name and type (CIO1:cob)"
     new: "the stored name and type of the file found (CIO1:COB)"
     why: "COBOL-85-K01's listing named CIO1:cob;1 on lane 1 and CIO1:COB;1 under SINTRAN III (nd-lang BUGS.md P15)"
+  - date: '2026-12-09'
+    field: calling
+    old: "no calling block"
+    new: "calling.nd100: X the name, A the buffer, T the default type; skip on success, the error in A at P+1; measured as SYSTEM and LANE2"
+    why: "7 programs stopped at 256B from an ND-100 program (nd-lang docs/not-implemented-stops.md row 20); measured on lane 2 with probe MONFF (nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md)"

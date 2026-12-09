@@ -4097,6 +4097,78 @@ static inline MonResult mon_nd100_254B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 256B FullFileName (metadata/calls/256B_FULLFILENAME.yaml) -------------------------------------------- */
+typedef struct MonArgs_256B {
+    uint8_t  AbbrevFileName[64];
+    uint32_t AbbrevFileName_len;
+    uint8_t  FileName[64];
+    uint32_t FileName_len;
+    uint8_t  FileType[8];
+    uint32_t FileType_len;
+} MonArgs_256B;
+MonResult mon_work_256B_FullFileName(MonContext *ctx, MonArgs_256B *a);
+
+static inline int mon_fetch_nd100_256B(MonNd100 *c, MonArgs_256B *a)
+{
+    {   /* AbbrevFileName: bytes from the word address in X, left byte first; at most 64;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->x;
+        uint32_t i = 0;
+        while (i < 64u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->AbbrevFileName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->AbbrevFileName_len = i;
+    }
+    {   /* FileType: bytes from the word address in T, left byte first; at most 8;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->t;
+        uint32_t i = 0;
+        while (i < 8u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->FileType[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->FileType_len = i;
+    }
+    return 0;
+}
+static inline void mon_return_nd100_256B(MonContext *ctx, MonNd100 *c, const MonArgs_256B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        for (uint32_t k = 0; k < a->FileName_len && k < sizeof a->FileName; k++) {   /* FileName: bytes at A, left byte first */
+            const uint16_t at = (uint16_t)(c->a + (k >> 1));
+            const uint16_t old = c->read_word(c->cpu, at);
+            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->FileName[k])
+                                               : (uint16_t)((old & 0377u) | ((uint16_t)a->FileName[k] << 8)));
+        }
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_256B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_256B a;
+    a.AbbrevFileName_len = 0;
+    a.FileName_len = 0;
+    a.FileType_len = 0;
+    const int e = mon_fetch_nd100_256B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_256B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_256B_FullFileName(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_256B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 257B OpenFileInfo (metadata/calls/257B_OpenFileInfo.yaml) -------------------------------------------- */
 typedef struct MonArgs_257B {
     uint8_t  FileName[64];

@@ -16,8 +16,8 @@
   "open_bugs": 60,
   "cpu": {
    "nd100": {
-    "calls_with_form": 100,
-    "calls_running": 99,
+    "calls_with_form": 101,
+    "calls_running": 100,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -15328,12 +15328,21 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_256B_FullFileName.c",
-   "stop_sites": 1,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "X the name, A the buffer, T the default type, D 22B. As SYSTEM: F56A with type DATA, F56A:DATA with type SYMB, F56 with type DATA (one fit), F56A with an empty type, (SYSTEM)F56A:DATA, F56A:DATA;1, (PACK-ONE:SYSTEM)F56A:DATA: skip, (PACK-ONE:SYSTEM)F56A:DATA;1 and an apostrophe written, A D T X as loaded; F56A with type SYMB 056B; NOSUCHF:DATA 056B; an empty text 057B; F56 with F56A and F56B there 057B; (RONNY)TEST:SYMB (public access none) 113B; (NOUSER)X:DATA 047B; F5#6 021B; TERMINAL with type SYMB (PACK-ONE:SYSTEM)TERMINAL:;1; BRF-L with type DATA 056B, with type PROG (PACK-ONE:SYSTEM)BRF-LINKER-C01:PROG;1; SINTRAN with type DATA (PACK-ONE:SYSTEM)SINTRAN:DATA;1. On an error D T X as loaded, the buffer not written. As LANE2 the same for its own files, and: an own file with own access R only or W only found; (SYSTEM)BRF-LINKER-C01:PROG (public R) found; (SYSTEM)SINTRAN:DATA (access word 000007B, public none) 113B, also as SINTRAN with type DATA; the empty text 057B as for SYSTEM.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONFF.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), as SYSTEM (tools/image/lane2-nd100.sh) and as LANE2 (tools/image/lane2-commands/FFN1.cmds); access words read off the pack's object entries; nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md"
+      },
+      {
+       "what": "As SYSTEM: (211100005C--0:FLOPPY-USER)UNIQUE-- with type UTXT (TEXT-SYS-IN's call) 026B; (NODIR:SYSTEM)SINTRAN:DATA 026B; (PACK-ONE:NOUSER)X:DATA 046B (not 047B); (FLOPPY-USER)UNIQUE-- with type UTXT 073B (FLOPPY-USER has 0 pages reserved and no files; why 073B is not known, ndmonlib stops by name there).",
+       "evidence": "nd-lang tools/image/nd100-probes/MONFG.MAC, lane 2 as SYSTEM; nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md section 2"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -15344,7 +15353,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -15374,7 +15383,8 @@
     }
    ],
    "tests": [
-    "test_fullfilename_256B_abbreviation"
+    "test_fullfilename_256B_abbreviation",
+    "test_nd100_256B"
    ],
    "variants": null,
    "changes": [
@@ -15382,11 +15392,16 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 12
   },
   {
    "octal": "257B",

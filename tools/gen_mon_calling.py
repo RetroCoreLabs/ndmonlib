@@ -41,6 +41,9 @@ with the file and the field named, so a form is never guessed:
   part, nothing is written, and the front end makes the call again
   nd100 params: loc reg_addr, kind int32 (a double word at the word address in one register, high
                 word first: 221B NoOfPages)
+  nd100 params: loc reg_addr, kind text, io O, when success, bytes: (an output text at the word
+                address in one register: the work part's _len bytes written one at a time, left
+                byte first, the other byte of the last word kept: 256B A)
   nd100 params: loc reg_addr, kind text, bytes: (a text at the word address in one register,
                 left byte first, ending after an apostrophe or at bytes:); with
                 register_after: past_text the register holds, on success, the word after the
@@ -222,6 +225,9 @@ def gen_fetch_nd100(call, S):
                 f"        for (uint32_t k = 0; k < {cnt}u; k++) a->{n}[k] = c->read_word(c->cpu, (uint16_t)(at + k));",
                 f"    }}",
             ]
+        elif loc == "reg_addr" and kind == "text" and p.get("io") == "O":
+            need(len(p["regs"]) == 1 and "bytes" in p, w, f"nd100 {n}: reg_addr output text takes one register and bytes:")
+            # an output text: written by the return, byte by byte (nd100_out_buffers)
         elif loc == "reg_addr" and kind == "text":
             need(len(p["regs"]) == 1 and "bytes" in p, w, f"nd100 {n}: reg_addr text takes one register and bytes:")
             r, mx = REGS[p["regs"][0]], int(p["bytes"])
@@ -309,6 +315,21 @@ def nd100_out_buffers(part, w):
                 f"        {{   /* {n}: {cnt} words at the address in list entry {int(p['index'])} */",
                 f"            const uint16_t at = c->read_word(c->cpu, (uint16_t)(c->{lr} + {int(p['index'])}u));",
                 f"            for (uint32_t k = 0; k < {cnt}u; k++) c->write_word(c->cpu, (uint16_t)(at + k), (uint16_t)a->{n}[k]);",
+                f"        }}",
+            ]
+            continue
+        if p["loc"] == "reg_addr" and p.get("kind") == "text" and p.get("io") == "O":
+            # an output text (256B: the full file name at A): the work part's bytes, its _len of
+            # them, written one at a time, left byte first; the other byte of the last word keeps
+            # what it held (nd-lang probe MONFF: the byte after the apostrophe kept 377B)
+            need(p.get("when") == "success", w, f"nd100 {p['name']}: an output text needs when: success")
+            n, r = p["name"], REGS[p["regs"][0]]
+            out += [
+                f"        for (uint32_t k = 0; k < a->{n}_len && k < sizeof a->{n}; k++) {{   /* {n}: bytes at {p['regs'][0]}, left byte first */",
+                f"            const uint16_t at = (uint16_t)(c->{r} + (k >> 1));",
+                f"            const uint16_t old = c->read_word(c->cpu, at);",
+                f"            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->{n}[k])",
+                f"                                               : (uint16_t)((old & 0377u) | ((uint16_t)a->{n}[k] << 8)));",
                 f"        }}",
             ]
             continue

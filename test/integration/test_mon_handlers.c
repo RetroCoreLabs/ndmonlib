@@ -5924,6 +5924,144 @@ static void test_nd100_54B(void) {
     unlink(hp);
 }
 
+/* 256B FullFileName from an ND-100 program: X the name, A the buffer, T the default type; the skip
+ * return with A D T X as loaded and the full name and an apostrophe written byte by byte, or P+1
+ * with the error in A and nothing written (nd-lang probe MONFF on lane 2, as SYSTEM and as LANE2;
+ * docs/measurements/moncall-256b-nd100-2026-12-09.md). */
+static MonResult nd100_256B(MonContext* ctx, MonNd100* c, uint16_t x, uint16_t t) {
+    for (unsigned i = 0; i < 040u; i++) m50_mem[01000 + i] = 0177777u;
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = 01000; c->d = 022; c->t = t; c->x = x;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 0256;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+/* The text at word address at, up to and with the apostrophe; the byte after it in out[n+1]. */
+static bool m50_has(uint16_t at, const char* want, uint8_t after) {
+    size_t n = strlen(want);
+    for (size_t i = 0; i <= n; i++) {
+        uint16_t w = m50_mem[at + i / 2];
+        uint8_t b = (uint8_t)((i & 1u) ? w : (w >> 8));
+        if (i < n ? b != (uint8_t)want[i] : b != after) return false;
+    }
+    return true;
+}
+
+static void test_nd100_256B(void) {
+    MonContext ctx; MonNd100 c;
+    char why[300], hp[1024];
+    printf("== 256B FullFileName, ND-100 form (nd-lang MONFF) ==\n");
+    MonSession* console = mon_session();
+    const bool console_in = console->logged_in;
+    console->logged_in = true;
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11 },\n"
+                    "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 7 }\n"
+                    "] }\n");
+    mon_config_set_current_user("TESTUSER");
+    mon_set_call_command(run_cmd);
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_text(0200, "DATA'");
+    m50_text(0210, "SYMB'");
+    m50_text(0220, "'");
+    m50_text(0230, "PROG'");
+
+    make_file("F56A.DATA", 0);
+    m50_text(0100, "F56A'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+              c.a == 01000 && c.d == 022 && c.t == 0200 && c.x == 0100 &&
+              m50_has(01000, "(PACK-ONE:TESTUSER)F56A:DATA;1'", 0377),
+          "ND-100 256B F56A type DATA: skip, the full name and an apostrophe, the byte after kept, A D T X as loaded (MONFF c)");
+    m50_text(0100, "F56A:DATA'");
+    check(nd100_256B(&ctx, &c, 0100, 0210) == MON_SUCCESS && c.skip == 1 &&
+              m50_has(01000, "(PACK-ONE:TESTUSER)F56A:DATA;1'", 0377), "ND-100 256B F56A:DATA type SYMB: found (MONFF d)");
+    m50_text(0100, "F56'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_SUCCESS && c.skip == 1 &&
+              m50_has(01000, "(PACK-ONE:TESTUSER)F56A:DATA;1'", 0377), "ND-100 256B F56 type DATA: the one fit (MONFF e)");
+    m50_text(0100, "F56A'");
+    check(nd100_256B(&ctx, &c, 0100, 0210) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 056 &&
+              c.d == 022 && c.t == 0210 && c.x == 0100 && m50_mem[01000] == 0177777u,
+          "ND-100 256B F56A type SYMB: 056B at P+1, D T X as loaded, nothing written (MONFF f)");
+    check(nd100_256B(&ctx, &c, 0100, 0220) == MON_SUCCESS && c.skip == 1 &&
+              m50_has(01000, "(PACK-ONE:TESTUSER)F56A:DATA;1'", 0377), "ND-100 256B F56A, empty type: found (MONFF g)");
+    m50_text(0100, "NOSUCHF:DATA'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && c.skip == 0 && c.a == 056, "ND-100 256B NOSUCHF:DATA: 056B (MONFF h)");
+    m50_text(0100, "'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 057,
+          "ND-100 256B an empty name: 057B (MONFF i, SYSTEM and LANE2)");
+    m50_text(0100, "(TESTUSER)F56A:DATA'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_SUCCESS && c.skip == 1 &&
+              m50_has(01000, "(PACK-ONE:TESTUSER)F56A:DATA;1'", 0377), "ND-100 256B (own user)F56A:DATA: found (MONFF j)");
+    m50_text(0100, "F56A:DATA;1'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_SUCCESS && c.skip == 1 &&
+              m50_has(01000, "(PACK-ONE:TESTUSER)F56A:DATA;1'", 0377), "ND-100 256B F56A:DATA;1: found (MONFF k)");
+    m50_text(0100, "(PACK-ONE:TESTUSER)F56A:DATA'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_SUCCESS && c.skip == 1 &&
+              m50_has(01000, "(PACK-ONE:TESTUSER)F56A:DATA;1'", 0377), "ND-100 256B (PACK-ONE:own user)F56A:DATA: found (MONFF v)");
+    make_user_file("OTHER", "TEST.SYMB");
+    snprintf(hp, sizeof hp, "%s/OTHER/TEST.SYMB", root);
+    check(mon_rights_set(hp, MON_RIGHTS_WORD(0, 037, 037), why, sizeof why) == 0, "OTHER's TEST:SYMB access 001777B");
+    m50_text(0100, "(OTHER)TEST:SYMB'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0113,
+          "ND-100 256B another user's file, public access none: 113B (MONFF l)");
+    check(mon_rights_set(hp, MON_RIGHTS_WORD(MON_RIGHT_R, 037, 037), why, sizeof why) == 0, "OTHER's TEST:SYMB public R");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_SUCCESS && c.skip == 1 &&
+              m50_has(01000, "(PACK-ONE:OTHER)TEST:SYMB;1'", 0377), "ND-100 256B another user's file with public R: found (MONFF C, LANE2)");
+    m50_text(0100, "(NOUSER)X:DATA'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && c.skip == 0 && c.a == 047, "ND-100 256B (NOUSER)X:DATA: 047B (MONFF m)");
+    m50_text(0100, "TERMINAL'");
+    check(nd100_256B(&ctx, &c, 0100, 0210) == MON_SUCCESS && c.skip == 1 &&
+              m50_has(01000, "(PACK-ONE:SYSTEM)TERMINAL:;1'", 0377), "ND-100 256B TERMINAL type SYMB (MONFF n)");
+    m50_text(0100, "F5#6'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && c.skip == 0 && c.a == 021, "ND-100 256B F5#6: 021B (MONFF o)");
+    make_file("F56B.DATA", 0);
+    m50_text(0100, "F56'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && c.skip == 0 && c.a == 057, "ND-100 256B F56 with F56A and F56B: 057B (MONFF r)");
+    /* A and X the same address (MONFF s) */
+    m50_text(0100, "F56A'");
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.a = 0100; c.d = 022; c.t = 0200; c.x = 0100;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0256;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0100 && c.x == 0100 &&
+              m50_has(0100, "(PACK-ONE:TESTUSER)F56A:DATA;1'", 0), "ND-100 256B A = X: the full name over the given one (MONFF s)");
+    /* a directory part (probe MONFG): another directory than PACK-ONE 026B; after PACK-ONE a user
+     * not in the user list 046B; a user with 0 pages reserved and no such file: 073B on lane 2,
+     * not understood, stops by name */
+    m50_text(0100, "(NODIR:SYSTEM)F56A:DATA'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 026,
+          "ND-100 256B (NODIR:SYSTEM)F56A:DATA: 026B (MONFG b)");
+    m50_text(0100, "(PACK-ONE:NOUSER)X:DATA'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 046,
+          "ND-100 256B (PACK-ONE:NOUSER)X:DATA: 046B (MONFG c)");
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11 },\n"
+                    "  { \"name\": \"NOPAGES\", \"directory_index\": 0, \"user_index\": 1, \"ndfs.pages_reserved\": 0 },\n"
+                    "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 7 }\n"
+                    "] }\n");
+    m50_text(0100, "(NOPAGES)UNIQUE--'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && ctx.halt_requested,
+          "ND-100 256B no such file of a user with 0 pages reserved: stops by name (MONFG d gave 073B)");
+    /* own access READ only and WRITE only: found (MONFF A, B as LANE2) */
+    make_file("G56R.DATA", 0);
+    host_path_of(hp, sizeof hp, "G56R.DATA");
+    check(mon_rights_set(hp, MON_RIGHTS_WORD(0, 0, MON_RIGHT_R), why, sizeof why) == 0, "G56R own R");
+    m50_text(0100, "G56R:DATA'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_SUCCESS && c.skip == 1, "ND-100 256B own file with own R only: found (MONFF A)");
+    check(mon_rights_set(hp, MON_RIGHTS_WORD(0, 0, MON_RIGHT_W), why, sizeof why) == 0, "G56R own W");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_SUCCESS && c.skip == 1, "ND-100 256B own file with own W only: found (MONFF B)");
+
+    mon_set_call_command(NULL);
+    console->logged_in = console_in;
+    snprintf(hp, sizeof hp, "%s/%s", root, MON_CONFIG_USER_FILE);
+    unlink(hp);
+}
+
 /* 221B CreateFile with a page count, as SINTRAN III VSX/500 L gave it on lane 2 (nd-lang probes
  * ALC1 and ALC2, docs/measurements/moncall-221b-pages-2026-12-02.md; tests/moncall M221 cases
  * 05 and 06) and as the carved MCRFI and CUSED code orders it: 021B and 076B before the count,
@@ -7315,6 +7453,7 @@ int main(void) {
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
     test_nd100_54B();
+    test_nd100_256B();
     test_221B_pages_as_sintran();
     test_executecommand_317B();
     test_m15_43B_16B_71B_72B_as_sintran();

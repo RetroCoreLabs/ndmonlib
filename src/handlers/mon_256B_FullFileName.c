@@ -16,6 +16,13 @@
  * NAME) - the exact code NC tests to decide whether to CREATE the file. A
  * pass-through echo that always succeeds silently breaks NC's create-if-missing.
  *
+ * ND-100 form (mon_nd100_256B, generated from the calling.nd100 block of 256B_FULLFILENAME.yaml):
+ * X the word address of the abbreviated name, A the word address of the buffer for the full
+ * name, T the word address of the default type, each text ending with an apostrophe. The skip
+ * return with A D T X as loaded and the full name and its apostrophe written byte by byte; P+1
+ * with the error in A, D T X as loaded and the buffer not written. Measured on lane 2 (nd-lang
+ * probe MONFF, as SYSTEM and as LANE2; nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md).
+ *
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
 
@@ -25,6 +32,9 @@
 #include "mon_path.h"
 #include "mon_config.h"   /* mon_config_get_current_user, mon_config_get_sintran_root */
 #include "mon_file_table.h" /* mon_resolve_abbrev */
+#include "mon_file_rights.h"
+#include "mon_calling_gen.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -40,6 +50,7 @@ static const char* host_base_name(const char* path) {
     return slash ? slash + 1 : path;
 }
 
+/* The ND-500 entry: CALLG FullFileName, 2 or 3, AbbrevFileName, FileName[, FileType]. */
 MonResult mon_256B_FullFileName(MonContext* ctx) {
     /* ND-500 form takes 2 args (AbrevName, FullName). The default-file-type
      * (arg 3) is ND-100-only and ignored here; require only 2 args so NC's real
@@ -67,6 +78,147 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
     if (ctx->arg_count >= 3) {
         if (mon_read_descriptor_string(ctx, 2, file_type, sizeof(file_type)) < 0) {
             mon_read_sintran_string(ctx, 2, file_type, sizeof(file_type));
+        }
+    }
+    MonArgs_256B a;
+    memset(&a, 0, sizeof a);
+    a.AbbrevFileName_len = (uint32_t)strnlen(abbrev_name, sizeof a.AbbrevFileName);
+    memcpy(a.AbbrevFileName, abbrev_name, a.AbbrevFileName_len);
+    a.FileType_len = (uint32_t)strnlen(file_type, sizeof a.FileType);
+    memcpy(a.FileType, file_type, a.FileType_len);
+    MonResult r = mon_work_256B_FullFileName(ctx, &a);
+    if (r != MON_SUCCESS) return r;
+
+    /* Write the full name to the OUTPUT argument. On ND-500 arg 1 is also a
+     * [length:4][ptr:4] descriptor, so the bytes go to the descriptor's POINTER,
+     * not to the descriptor address itself. Writing to the descriptor address
+     * corrupted the descriptor; the linker then read its "full name" through a
+     * garbage pointer and took a page fault. The work part ends the name with 0x27
+     * (apostrophe). Fall back to writing inline at the arg address if arg 1 is not a
+     * valid descriptor (an inline caller). */
+    uint32_t write_at = mon_text_out_address(ctx, 1);
+    for (uint32_t i = 0; i < a.FileName_len; i++) {
+        ctx->write_byte(ctx->cpu, write_at + i, a.FileName[i]);
+    }
+
+    /* Success return value: W1/i1 = 0. The linker's generic MON trampoline
+     * (callg at B004DA08; B004DA11 `w1 =: b.0x44`) copies our returned I1 into
+     * the caller's result slot b.0xC, and the wrapper at B004D8DE treats a
+     * NONZERO b.0xC as an error code (b.0xC!=0 -> retk with w1=b.0xC). Neither
+     * mon_set_success nor the executor writes I1 on success, so without this I1
+     * kept the trampoline's leftover call-target value 0xF80000AE
+     * (0xF8000000 + 0xAE; 0xAE = 256B octal = DEABF's own routine number). The
+     * linker then read 0xF80000AE as an error code from LOAD's name-resolve and
+     * re-prompted the object-file field forever instead of opening the file.
+     * The DEABF contract is that the caller distinguishes success by W1/i1 == 0
+     * (see 256B_FULLFILENAME.yaml return_contract), so set it here. */
+    if (ctx->set_i1) {
+        ctx->set_i1(ctx->cpu, 0);
+    }
+    return MON_SUCCESS;
+}
+
+/* The access a found file needs, from its access word (mon_file_rights.h) and the tier that
+ * applies to the user, as lane 2 answered 256B (nd-lang probe MONFF): an own file with own
+ * access READ only or WRITE only was found; another user's file with public READ was found
+ * ((SYSTEM)BRF-LINKER-C01:PROG as LANE2); another user's file with an empty tier gave 113B
+ * ((RONNY)TEST:SYMB, access word 001777B, as SYSTEM; (SYSTEM)SINTRAN:DATA, 000007B, as LANE2).
+ * 0, 0113, or -1 with why set for a case that was not measured. */
+static int fullname_access(const char* host_path, const char* owner, char* why, size_t why_max) {
+    const char* me = mon_config_get_current_user();
+    char me_upper[SINTRAN_MAX_USER + 1];
+    unsigned tier = 0;
+    size_t k;
+    for (k = 0; me && me[k] && k < SINTRAN_MAX_USER; k++) me_upper[k] = (char)toupper((unsigned char)me[k]);
+    me_upper[k] = '\0';
+    if (mon_rights_for_user(host_path, me_upper, &tier, why, why_max) != 0) return -1;
+    const bool own = strcmp(owner, me_upper) == 0;
+    if (own) {
+        if (tier & (MON_RIGHT_R | MON_RIGHT_W)) return 0;
+        snprintf(why, why_max, "an own file with neither READ nor WRITE in the own access (not measured)");
+        return -1;
+    }
+    if (tier & MON_RIGHT_R) return 0;
+    if (tier == 0) return 0113;   /* NOT READ AND WRITE ACCESS */
+    snprintf(why, why_max, "another user's file with access %o but no READ for this user (not measured)", tier);
+    return -1;
+}
+
+/* The work part, the same for both CPUs: the abbreviated name and the default type up to an
+ * apostrophe, a 0 byte or their length; on success a->FileName holds the full name and an
+ * apostrophe, a->FileName_len bytes. */
+MonResult mon_work_256B_FullFileName(MonContext* ctx, MonArgs_256B* a) {
+    static char reason[240]; /* halt_reason is kept as a pointer */
+    char abbrev_name[sizeof a->AbbrevFileName + 1u];
+    char file_type[sizeof a->FileType + 1u];
+    uint32_t n = 0;
+    while (n < a->AbbrevFileName_len && n < sizeof a->AbbrevFileName && a->AbbrevFileName[n] != 047u &&
+           a->AbbrevFileName[n] != 0u) {
+        abbrev_name[n] = (char)a->AbbrevFileName[n];
+        n++;
+    }
+    abbrev_name[n] = '\0';
+    n = 0;
+    while (n < a->FileType_len && n < sizeof a->FileType && a->FileType[n] != 047u && a->FileType[n] != 0u) {
+        file_type[n] = (char)a->FileType[n];
+        n++;
+    }
+    file_type[n] = '\0';
+
+    /* An empty name: 057B, as SYSTEM and as LANE2 (MONFF i). */
+    if (abbrev_name[0] == '\0') {
+        mon_set_error(ctx, MON_ERR_AMBIGUOUS_FILE_NAME);
+        return MON_ERROR;
+    }
+    /* A directory part, (DIR:USER): the directory must be PACK-ONE, the one directory the root
+     * holds (mon_file_directory_entry, mon_file_table.h): any other gave 026B DIRECTORY NOT
+     * ENTERED ((NODIR:SYSTEM)SINTRAN:DATA, and TEXT-SYS-IN's (211100005C--0:FLOPPY-USER)UNIQUE--,
+     * probe MONFG a and b). A user not in the user list after a directory gave 046B NO SUCH USER
+     * NAME ((PACK-ONE:NOUSER)X:DATA, MONFG c), not the 047B of (NOUSER)X:DATA. */
+    if (abbrev_name[0] == '(') {
+        const char* close = strchr(abbrev_name, ')');
+        const char* colon = strchr(abbrev_name, ':');
+        if (close && colon && colon < close) {
+            char dir[SINTRAN_MAX_NAME + 1], du[SINTRAN_MAX_USER + 1], first[SINTRAN_MAX_USER + 1];
+            size_t dl = (size_t)(colon - abbrev_name - 1), ul = (size_t)(close - colon - 1);
+            if (dl >= sizeof dir || ul >= sizeof du) {
+                snprintf(reason, sizeof reason, "FullFileName (256B) '%.40s': a directory or user name this long (not measured)", abbrev_name);
+                mon_request_halt(ctx, reason);
+                return MON_ERROR;
+            }
+            for (size_t i = 0; i < dl; i++) dir[i] = (char)toupper((unsigned char)abbrev_name[1 + i]);
+            dir[dl] = '\0';
+            for (size_t i = 0; i < ul; i++) du[i] = (char)toupper((unsigned char)colon[1 + i]);
+            du[ul] = '\0';
+            if (strcmp(dir, "PACK-ONE") != 0) {
+                mon_set_error(ctx, 026);   /* DIRECTORY NOT ENTERED */
+                return MON_ERROR;
+            }
+            if (du[0] && mon_config_get_user_at(0, first, sizeof first) && !mon_config_get_user_index(du, NULL, NULL)) {
+                mon_set_error(ctx, 046);   /* NO SUCH USER NAME */
+                return MON_ERROR;
+            }
+        }
+    }
+    /* The name checked part by part as the file layer does (mon_check_sintran_name): '#' gives
+     * 021B (MONFF o, F5#6). The forms that check does not take (a directory part, as in
+     * (PACK-ONE:SYSTEM)F56A:DATA, MONFF v) go on to the lookup below. A named user not in the
+     * user list: 047B ((NOUSER)X:DATA, MONFF m). */
+    {
+        SintranFileName fn;
+        char cwhy[160];
+        int cr = mon_check_sintran_name(abbrev_name, &fn, cwhy, sizeof cwhy);
+        if (cr > 0) {
+            mon_set_error(ctx, (uint32_t)cr);
+            return MON_ERROR;
+        }
+        /* Only when the root has a user list (USERS.JSON): without one the name's folder
+         * decides below, as before this check was added. */
+        char first[SINTRAN_MAX_USER + 1];
+        if (cr == 0 && fn.user[0] && mon_config_get_user_at(0, first, sizeof first) &&
+            !mon_config_get_user_index(fn.user, NULL, NULL)) {
+            mon_set_error(ctx, MON_ERR_NO_SUCH_USER_MAIN);
+            return MON_ERROR;
         }
     }
 
@@ -193,6 +345,15 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
         terminal = true;
     }
 
+    /* A named user with 0 pages reserved and no such file: lane 2 gave 073B NO SPACE IN DEFAULT
+     * DIRECTORIES for (FLOPPY-USER)UNIQUE-- with type UTXT (MONFG d; FLOPPY-USER there has 0
+     * pages reserved and no files), not 056B. Why is not known, so it stops by name. */
+    if (!exists && user[0] && mon_config_user_has_no_pages(user)) {
+        snprintf(reason, sizeof reason, "FullFileName (256B) '%.40s': no such file of a user with 0 pages "
+                 "reserved; SINTRAN III gave 073B for (FLOPPY-USER)UNIQUE--, the rule is not known", abbrev_name);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
     if (!exists) {
         /* Unresolved name: this is the code NC keys on to create the file. */
         mon_log(MON_LOG_DEBUG, MON_ID_256B ": '%s' (host '%s') not found -> NO SUCH FILE NAME",
@@ -259,19 +420,30 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
         snprintf(full_name, sizeof(full_name), "%s;1", base_name);
     }
 
-    /* Write the full name to the OUTPUT argument. On ND-500 arg 1 is also a
-     * [length:4][ptr:4] descriptor, so the bytes go to the descriptor's POINTER,
-     * not to the descriptor address itself. Writing to the descriptor address
-     * corrupted the descriptor; the linker then read its "full name" through a
-     * garbage pointer and took a page fault. Terminate with 0x27 (apostrophe).
-     * Fall back to writing inline at the arg address if arg 1 is not a valid
-     * descriptor (an inline caller). */
-    uint32_t write_at = mon_text_out_address(ctx, 1);
-    size_t len = strlen(full_name);
-    for (size_t i = 0; i < len; i++) {
-        ctx->write_byte(ctx->cpu, write_at + (uint32_t)i, (uint8_t)full_name[i]);
+    /* The tier of the file's access word that applies to the user (fullname_access); the
+     * terminal has none. */
+    if (!terminal) {
+        char awhy[200];
+        int ar = fullname_access(host_path, owner, awhy, sizeof awhy);
+        if (ar < 0) {
+            snprintf(reason, sizeof reason, "FullFileName (256B) '%.40s': %.160s", abbrev_name, awhy);
+            mon_request_halt(ctx, reason);
+            return MON_ERROR;
+        }
+        if (ar > 0) {
+            mon_set_error(ctx, (uint32_t)ar);
+            return MON_ERROR;
+        }
     }
-    ctx->write_byte(ctx->cpu, write_at + (uint32_t)len, 0x27);
+    size_t len = strlen(full_name);
+    if (len + 1u > sizeof a->FileName) {
+        snprintf(reason, sizeof reason, "FullFileName (256B): the full name %.120s is longer than 63 characters (not measured)", full_name);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    memcpy(a->FileName, full_name, len);
+    a->FileName[len] = 047u;   /* the apostrophe ends it (MONFF: written, the byte after it kept) */
+    a->FileName_len = (uint32_t)len + 1u;
 
     mon_log(MON_LOG_DEBUG, MON_ID_256B ": OUT: FullName='%s'", full_name);
 
@@ -300,19 +472,5 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
      *
      * So: K clear on success, which is what mon_set_success already does. */
     mon_set_success(ctx);
-    /* Success return value: W1/i1 = 0. The linker's generic MON trampoline
-     * (callg at B004DA08; B004DA11 `w1 =: b.0x44`) copies our returned I1 into
-     * the caller's result slot b.0xC, and the wrapper at B004D8DE treats a
-     * NONZERO b.0xC as an error code (b.0xC!=0 -> retk with w1=b.0xC). Neither
-     * mon_set_success nor the executor writes I1 on success, so without this I1
-     * kept the trampoline's leftover call-target value 0xF80000AE
-     * (0xF8000000 + 0xAE; 0xAE = 256B octal = DEABF's own routine number). The
-     * linker then read 0xF80000AE as an error code from LOAD's name-resolve and
-     * re-prompted the object-file field forever instead of opening the file.
-     * The DEABF contract is that the caller distinguishes success by W1/i1 == 0
-     * (see 256B_FULLFILENAME.yaml return_contract), so set it here. */
-    if (ctx->set_i1) {
-        ctx->set_i1(ctx->cpu, 0);
-    }
     return MON_SUCCESS;
 }
