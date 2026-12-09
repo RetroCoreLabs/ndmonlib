@@ -773,7 +773,8 @@ static void job(const char *line, const char *text)
 /* The lines a program takes from the job while the job runs it (mon_mode_program_line): the RT
  * LOADER inside CHATRT:MODE on lane 2 (nd-lang docs/measurements/rt-commands-lane2-2026-12-06.md
  * section 4, run RTL3, output to the terminal) echoed each line as it stands with CR LF, after the
- * loader's own prompt. A job with an output file was not measured with a program reading it. */
+ * loader's own prompt. A program reads RIFIL whatever the job's output is (RP-P2-MONCALLS.NPL 2611-2615); the echo
+ * goes to the job's output file. */
 static void mode_program_lines(void)
 {
     char line[64], why[200];
@@ -793,9 +794,10 @@ static void mode_program_lines(void)
     mon_mode_end();
     mon_file_table_set_console(prev);
     check(type("MODE RTJ,\"ORTJ\"", NULL, NULL, NULL) == MON_COMMAND_MODE, "MODE RTJ to a file");
-    check(mon_mode_program_line(line, sizeof line, why, sizeof why) == -1 && why[0] != '\0',
-          "a program reading a job that writes to a file: not measured, stops by name");
+    check(mon_mode_program_line(line, sizeof line, why, sizeof why) == 1 && strcmp(line, "RELEASE-SEGMENT 2529") == 0,
+          "a program reads the job's line when the job writes to a file");
     mon_mode_end();
+    holds("LANE2/ORTJ.SYMB", NL "RELEASE-SEGMENT 2529" NL NL);
 }
 
 
@@ -878,7 +880,9 @@ static void mode_jobs(void)
     check(!there("LANE2/OJ.SYMB"), "a refused MODE makes no output file");
     /* a job inside a job: the outer job goes on after it */
     file_with("LANE2/MMN.MODE", "@CC N\r@MODE MMI,TERMINAL\r@CC N END\r");
-    job("MODE MMN,\"ON\"", NL NL);   /* the inner job's TERMINAL is the terminal */
+    /* the inner job's TERMINAL is the terminal: it gets the inner job's first empty line; the end of the inner job
+     * prints nothing (NWBPA 042452B, vector Q2) */
+    job("MODE MMN,\"ON\"", NL);
     holds("LANE2/ON.SYMB", NL "@CC N\r" NL NL "@MODE MMI,TERMINAL\r" NL "@CC N END\r" NL NL NL);
     stops("MODE ,TERMINAL", NULL);
     /* a missing parameter inside a job (mode files MP1 to MP8) */
@@ -892,20 +896,20 @@ static void mode_jobs(void)
     (void)snprintf(want, sizeof want, NL "@CC P2\r" NL NL "@CREATE-FILE ZZZ:DATA,0\r" NL "@RENAME-FILE ZZZ:DATA\r" NL
                    "@LIST-FILES ZZZ\r" NL "%s@CC P2 END\r" NL NL NL, s_out);   /* lane 2: FILE 11 : (PACK-ONE:LANE2)ZZZ:DATA;1 */
     holds("LANE2/OP2.SYMB", want);
-    /* lane 2 answered with "@CC P3 END" (NO SUCH FILE NAME); an @ in a file name was not measured, so the answer
-     * here is a name with no file */
-    file_with("LANE2/MP3.MODE", "@CC P3\r@HELP DATCL\rNOFILE\r");
+    /* the answer is a command line of the job without its @: "@CC P3 END" names the output file CC (lane 2: NO SUCH
+     * FILE NAME) */
+    file_with("LANE2/MP3.MODE", "@CC P3\r@HELP DATCL\r@CC P3 END\r");
     job("MODE MP3,\"OP3\"", "");
-    holds("LANE2/OP3.SYMB", NL "@CC P3\r" NL NL "@HELP DATCL\r" NL "OUTPUT FILE: NOFILE\r" NL NL "NO SUCH FILE NAME" NL NL NL);
+    holds("LANE2/OP3.SYMB", NL "@CC P3\r" NL NL "@HELP DATCL\r" NL "OUTPUT FILE: @CC P3 END\r" NL NL "NO SUCH FILE NAME" NL NL NL);
     file_with("LANE2/MPA.MODE", "@HELP DATCL\r@CC P3 END\r");
-    s_n = 0;
-    check(job_line("MODE MPA,TERMINAL") == MON_COMMAND_NOT_SUPPORTED && !mon_mode_running(), "an @ in the answer stops by name");
+    job("MODE MPA,TERMINAL", NL "@HELP DATCL\r" NL "OUTPUT FILE: @CC P3 END\r" NL NL "NO SUCH FILE NAME" NL NL NL);
     file_with("LANE2/MP4.MODE", "@CC P4\r@LIST-USERS LANE2\r@CC P4 END\r");
     job("MODE MP4,\"OP4\"", "");
     holds("LANE2/OP4.SYMB", NL "@CC P4\r" NL NL "@LIST-USERS LANE2\r" NL "USER 9 : PACK-ONE:LANE2" NL "@CC P4 END\r" NL NL NL);
-    file_with("LANE2/MP6.MODE", "@CC P6\r@MODE MMI\rNOFILE\r");
+    /* the empty inner file ends at once and the answer comes from the outer file (lane 2, MP6 with MPI empty) */
+    file_with("LANE2/MP6.MODE", "@CC P6\r@MODE MMI\r@CC P6 END\r");
     job("MODE MP6,\"OP6\"", "");
-    holds("LANE2/OP6.SYMB", NL "@CC P6\r" NL NL "@MODE MMI\r" NL "OUTPUT FILE: NOFILE\r" NL NL "NO SUCH FILE NAME" NL NL
+    holds("LANE2/OP6.SYMB", NL "@CC P6\r" NL NL "@MODE MMI\r" NL "OUTPUT FILE: @CC P6 END\r" NL NL "NO SUCH FILE NAME" NL NL
                             " *** BATCH JOB ABORTED ***" NL NL);
     file_with("LANE2/MP7.MODE", "@CC P7\r@CREATE-FILE PQ7:DATA\r\r@CC P7 END\r");
     job("MODE MP7,\"OP7\"", "");
@@ -916,6 +920,122 @@ static void mode_jobs(void)
           "DELETE-FILE's question in a job was not measured: stops by name");
     mode_program_lines();
     mode_loader_error();
+}
+
+/* A file with exactly these bytes (no parity added): vector Q4's job file. */
+static void file_raw(const char *host, const unsigned char *bytes, size_t n)
+{
+    char path[256];
+    FILE *f;
+    (void)snprintf(path, sizeof path, "%s/%s", s_root, host);
+    f = fopen(path, "wb");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    (void)fwrite(bytes, 1, n, f);
+    (void)fclose(f);
+}
+
+/* No file of the jobs is left open after a job (the abort closes every level's files, JABOR and the restart
+ * 050073B; the end of a level closes its own, NWBPA 042452B). */
+static int s_files_before_jobs;
+
+static int mode_open_files(void)
+{
+    int open = 0;
+    for (int n = FILE_NUMBER_MIN; n < FILE_NUMBER_MIN + 64; n++)
+    {
+        if (mon_file_table_get(n) != NULL)
+        {
+            open++;
+        }
+    }
+    return open;
+}
+
+static void mode_files_closed(const char *label)
+{
+    check(mode_open_files() == s_files_before_jobs, label);
+}
+
+/* The lane-2 vectors of NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/command-processor/MODE-BATCH/
+ * TEST-VECTORS.md, set Q (SINTRAN III VSX/500 L, the job's output file taken back off the pack). */
+static void mode_vectors(void)
+{
+    char want[2048];
+    s_files_before_jobs = mode_open_files();
+    /* Q1: the OUTPUT FILE question of an inner MODE reads the NEW input (MODE 102640B before 102644B); an answer
+     * without @ is ILLEGAL COMMAND and aborts the job (GCOM 035641B); the abort text goes to the outer output */
+    file_with("LANE2/MQA.MODE", "@CC QA\r@MODE MQB\r@CC QA END\r");
+    file_with("LANE2/MQB.MODE", "\"OQB\"\r@CC QB\r");
+    static const char q1[] = NL "@CC QA\r" NL NL "@MODE MQB\r" NL "OUTPUT FILE: \"OQB\"\r" NL NL "ILLEGAL COMMAND" NL
+                             " *** BATCH JOB ABORTED ***" NL NL;
+    job("MODE MQA,\"OQA\"", "");
+    holds("LANE2/OQA.SYMB", q1);
+    check(!there("LANE2/OQB.SYMB"), "Q1: no OQB made");
+    mode_files_closed("Q1: every file of the job closed");
+    job("MODE MQA,TERMINAL", q1);
+    mode_files_closed("Q1t: every file of the job closed");
+    /* Q2: an empty output parameter in a job is the job's current output (102660B-102666B); the end of the inner
+     * job prints nothing and does not close the outer output (NWBPA 042452B) */
+    file_with("LANE2/MQC.MODE", "@CC QC\r@MODE MQD,\r@CC QC END\r");
+    file_with("LANE2/MQD.MODE", "@CC QD\r");
+    job("MODE MQC,\"OQC\"", "");
+    holds("LANE2/OQC.SYMB", NL "@CC QC\r" NL NL "@MODE MQD,\r" NL NL "@CC QD\r" NL NL "@CC QC END\r" NL NL NL);
+    mode_files_closed("Q2: every file of the job closed");
+    /* Q3: a line of spaces is echoed and passed over, lower case runs, TAB inside a line is a space, TAB first is not
+     * @ (GCOM 035613B-035641B, TCI 027071B-027077B) */
+    file_with("LANE2/MQE.MODE", "@CC E1\r   \r@cc e2\r@CC\tE3\r\t@CC E4\r@CC NOTRUN\r");
+    static const char q3[] = NL "@CC E1\r" NL NL "   \r" NL "@cc e2\r" NL NL "@CC\tE3\r" NL NL "\t@CC E4\r" NL NL
+                             "ILLEGAL COMMAND" NL " *** BATCH JOB ABORTED ***" NL NL;
+    job("MODE MQE,\"OQE\"", "");
+    holds("LANE2/OQE.SYMB", q3);
+    job("MODE MQE,TERMINAL", q3);
+    /* Q4: a parity CR (215B) ends the line (TCI 027065B); the bare CR after it is passed over by GCOM but echoed as
+     * it is in the file, 015B without parity, then CR LF; the LF never reaches GCOM */
+    {
+        static const unsigned char mqf[] = {0300, 0303, 0303, 0240, 0306, 0261, 0215, 0015, 0012,
+                                            0300, 0303, 0303, 0240, 0306, 0262, 0215};
+        static const unsigned char oqf[] = {0215, 0012, 0300, 0303, 0303, 0240, 0306, 0261, 0215, 0215, 0012,
+                                            0215, 0012, 0015, 0215, 0012, 0300, 0303, 0303, 0240, 0306, 0262,
+                                            0215, 0215, 0012, 0215, 0012, 0215, 0012};
+        char path[256];
+        unsigned char got[256];
+        size_t n = 0;
+        FILE *f;
+        file_raw("LANE2/MQF.MODE", mqf, sizeof mqf);
+        job("MODE MQF,\"OQF\"", "");
+        (void)snprintf(path, sizeof path, "%s/LANE2/OQF.SYMB", s_root);
+        f = fopen(path, "rb");
+        if (f != NULL)
+        {
+            n = fread(got, 1, sizeof got, f);
+            (void)fclose(f);
+        }
+        if (n != sizeof oqf || memcmp(got, oqf, n) != 0)
+        {
+            printf("Q4 OQF: %zu bytes:", n);
+            for (size_t i = 0; i < n; i++)
+            {
+                printf(" %03o", got[i]);
+            }
+            printf("\n");
+        }
+        check(n == sizeof oqf && memcmp(got, oqf, n) == 0, "Q4: OQF byte for byte, the bare CR echoed as 015");
+        job("MODE MQF,TERMINAL", NL "@CC F1\r" NL NL "\r" NL "@CC F2\r" NL NL NL);
+    }
+    /* Q5: 11 jobs open, the 12th MODE overflows (the limit M[145444B] is 20 words, 10 saved levels; the text 102510B,
+     * then JABOR) */
+    file_with("LANE2/MQG.MODE", "@MODE MQG,TERMINAL\r");
+    (void)snprintf(want, sizeof want, NL);
+    for (int i = 0; i < 11; i++)
+    {
+        (void)strcat(want, "@MODE MQG,TERMINAL\r" NL NL);
+    }
+    (void)strcat(want, " MODE STACK OVERFLOW" NL " *** BATCH JOB ABORTED ***" NL NL);
+    job("MODE MQG,TERMINAL", want);
+    mode_files_closed("Q5: every file of the 11 jobs closed");
 }
 
 /* A MODE job belongs to the session that started it: sintranx serves many sessions in one
@@ -1523,6 +1643,7 @@ int main(void)
     listing();
     output_files();
     mode_jobs();
+    mode_vectors();
     mode_per_session();
     mode_program();
     sessions();

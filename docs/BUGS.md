@@ -28,6 +28,43 @@ Open:
 - Output to another terminal (`mon_terminal_put_other`), the log-in text (`mon_login.c put`), the RT
   loader's text, TADADM and MODE job output do not pass the counter.
 
+## M100 - MODE ported from S3CP (MODE 102555B, GCOM 035567B, TCI 027032B, NWBPA 042452B, JABOR 015772B): the parts below are open (open, 2026-12-09)
+
+`src/support/mon_mode.c` and the MODE row of `mon_command_line.c` port the job runner of SINTRAN III L07 step by
+step from NDInsight `tools/sintran-segment-carver/versions/L-VSX-500/re/command-processor/MODE-BATCH/`: B-103,
+RIFIL, ROFIL and the MODE stack (limit 20 words: 11 jobs, the 12th MODE prints MODE STACK OVERFLOW and aborts); in a
+job the input is switched before the output parameter is fetched, so OUTPUT FILE: reads the new file; an empty
+parameter in a job is the job's current file; GCOM's reading (CRs and spaces passed over across lines, the first
+other character must be @, TAB a space) and TCI's (parity bit cleared, capitals, CR LF after a CR); an answer to a
+question in a job is a command line (no @: ILLEGAL COMMAND, abort); the abort prints `*** BATCH JOB ABORTED ***` once
+and ends every level, closing all their files; the end of a level closes its own files but not those an outer
+level uses, and prints nothing. Test `command_line` (`mode_vectors`: Q1 to Q5 of TEST-VECTORS.md, 10 checks failed
+on the code before the port). Open, today's behaviour kept:
+- **The resident's MON 1 on a job file is not carved**: the echo of each byte as it is in the file (a file gets it
+  with its bit 7 as stored; the terminal without bit 7, not measured there), the LF dropped and not echoed, and the
+  end of a file: an inner level then ends (NWBPA) and the reading goes on in the outer file, as MP6 showed; the
+  outermost file gives MON_MODE_END to the shell.
+- **The last CR LF of the outermost job** (MMI) is written by `mon_mode_end`; NWBPA's depth-0 branch 042544B is not
+  decoded. The empty line a job begins with is written by `mon_mode_set_output`; which routine writes it is not
+  carved (lane 2: MMI, vector Q2).
+- **ESCAPE in a job**: not carved; the shells do what they did.
+- **AGPAR 035705B** is not walked: a question in a job reads a GCOM line and the @ is left out of the answer
+  (inferred from MP3 and MP6, where `@CC P3 END` gave NO SUCH FILE NAME).
+- **At the terminal** both questions are asked before the input is switched, as before the port: what the line
+  editor EDIT 026060B reads an answer from once RIFIL is switched is not carved.
+- **What the error exit B-40 prints**: at the terminal framed (MODE NOSUCH,"OJ"), in a job the text and the abort
+  (MMB) - taken from lane 2, the routine is not carved.
+- **FILSYS 016561B** with inline word 072465B (what it checks on the files) is not ported; the default types
+  M[145376B] and M[145370B] are taken as MODE and SYMB from lane 2.
+- **Still stopped by name**: lines from the terminal (`MODE ,X` at the terminal, `MODE TERMINAL`); an input open
+  that answers an error other than NO SUCH FILE NAME and NOT READ ACCESS; an output that the output-file reader
+  does not take (the MODE is taken back, `mon_mode_undo`, which is not SINTRAN III); a line longer than 511
+  characters (the size of GCOM's buffer 144744B is not carved); a job that ends before a question's answer.
+- A job file is read whole when its level opens it (it stays open as RIFIL); a write to that file while the job
+  runs is not seen.
+- Whether a program reading file 1 gets the bare CR of a `\r\r\n` line end: today's (it does).
+- BATCH (B-103 = 1 and -1) is not in this port; its carve is incomplete.
+
 ## M99 - The @ prompt's parsing ported from S3CP: the parts below are open (open, 2026-12-09)
 
 `src/support/mon_s3cp.c` ports SINTRAN III L07's command processor parsing routine by routine (NDInsight
@@ -1425,12 +1462,9 @@ Stops by name:
 - COPY-FILE with a third parameter; TERMINAL-MODE as in `mon_command_terminal_mode`.
 - TIME-USED is built (M55, CPU time). RECOVER and the other commands are not in the list (MON_COMMAND_NO_ROW).
 - MODE is built as SINTRAN III does it (owner's decision, 2026-12-03; `mon_mode.h`, the shells run the lines; nd-lang
-  `docs/measurements/sintran-command-lines-2026-12-02.md` section 3, the bytes from output files on lane 2). By name: `MODE ,TERMINAL`
-  (the lines from the terminal); a line of spaces only; a question inside a job of a command other than CREATE-FILE, RENAME-FILE,
-  LIST-FILES, LIST-USERS (no question) and HELP, MODE (the next line); a job that ends before a question's answer; nesting deeper
-  than 10; an @ in a file name (lane 2 took `@CC P3 END` as an output file and said NO SUCH FILE NAME). Not measured, done as
-  the bytes are given: how a job inside a job that is aborted ends
-  the outer one's output. A program reading from a job: built 2026-12-03 (LF never read, never echoed; the
+  `docs/measurements/sintran-command-lines-2026-12-02.md` section 3, the bytes from output files on lane 2); ported from
+  S3CP 2026-12-09, what is open there is M100. By name here: a question inside a job of a command other than CREATE-FILE,
+  RENAME-FILE, LIST-FILES, LIST-USERS (no question) and HELP, MODE (the next command line). A program reading from a job: built 2026-12-03 (LF never read, never echoed; the
   read bytes echoed into the job's output; test `command_line`, 1 check failed first, MR1 of
   `docs/measurements/user-commands-and-mode-crlf-2026-12-03.md` section 5); reading past the end of the file is
   not measured. Texts a shell prints itself (its own commands, "not carried out") go to the terminal, not the output file.

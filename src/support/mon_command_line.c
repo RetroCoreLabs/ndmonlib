@@ -724,47 +724,93 @@ static int run_delete_user(const Fields* f, const char* text, char* why, size_t 
     return MON_COMMAND_DONE;   /* no question, nothing printed; the slot is free again */
 }
 
-/* MODE input-file,output-file: a batch job (mon_mode.h). The input file has the type MODE when none is given, else SYMB
- * (M1 took M1:MODE); the output file as LIST-FILES takes it, none or spaces the terminal; a third parameter is passed
- * over. A refused file: empty line, the text, empty line, nothing run; in a job, the job is aborted after it (MODE of a
- * missing file inside MMB and MMD: NO SUCH FILE NAME framed, then " *** BATCH JOB ABORTED ***"). Section 3 of nd-lang
- * docs/measurements/sintran-command-lines-2026-12-02.md. */
-static int run_mode(const Fields* f, const char* text, char* why, size_t why_max) {
+/* MODE input-file,output-file: a job of command lines (mon_mode.h), MODE 102555B of S3CP as carved in NDInsight
+ * .../re/command-processor/MODE-BATCH/MODE-102555.md. The input file has the type MODE when none is given, and on
+ * NO SUCH FILE NAME the type SYMB (102607B-102623B; M1 took M1:MODE); the output file as LIST-FILES takes it; a
+ * third parameter is passed over. An empty parameter is the terminal at the terminal and the job's current file in
+ * a job (102631B, 102660B); TERMINAL is the terminal. A file that does not open: empty line, the text, empty line,
+ * nothing run; in a job the job is aborted after it (MMB, MP6: NO SUCH FILE NAME framed, then
+ * " *** BATCH JOB ABORTED ***"). Section 3 of nd-lang docs/measurements/sintran-command-lines-2026-12-02.md and the
+ * vectors Q1 to Q5 of the carve.
+ *
+ * In a job the input is switched before the output parameter is fetched (102640B before 102644B), so the question
+ * OUTPUT FILE: reads its answer from the NEW file (vector Q1): mode_input below runs from the row's before_ask as
+ * soon as the input is there. At the terminal both questions are asked first, as before the port: what the line
+ * editor reads an answer from once RIFIL is switched there is not carved (BUGS). */
+/* MODE's error exit B-40 (what it prints is not carved): at the terminal an empty line, the text, an empty line
+ * (MODE NOSUCH,"OJ"); in a job the text, then JABOR, whose "$ *** BATCH JOB ABORTED ***$" gives the line end
+ * (lane 2 MMB: "\r\nNO SUCH FILE NAME\r\n\r\n *** BATCH JOB ABORTED ***\r\n\r\n"). */
+static int mode_error_exit(uint32_t code) {
+    if (!mon_mode_running()) return refuse_framed(code);
+    mon_print_error_text(code);
+    mon_mode_abort();
+    return MON_COMMAND_DONE;
+}
+
+static int mode_input_stage(const Fields* f, char* why, size_t why_max) {
     const char* in = field(f, 0);
-    const char* out = field(f, 1);
-    int in_file, out_file = 0, r;
-    (void)text;
-    if (in[0] == '\0') return no(why, why_max, "MODE with its lines from the terminal (MODE ,TERMINAL)");
-    if (strchr(in, ':')) in_file = mon_file_open(in, "MODE", ACCESS_SEQ_READ);
-    else {
-        in_file = mon_file_open(in, "MODE", ACCESS_SEQ_READ);
-        if (in_file == -46) in_file = mon_file_open(in, "SYMB", ACCESS_SEQ_READ);
+    int in_file, r;
+    if (mon_mode_enter() != 0) return MON_COMMAND_DONE;     /* MODE STACK OVERFLOW: the job is aborted */
+    if (in[0] == '\0') {
+        if (!mon_mode_running()) return no(why, why_max, "MODE with its lines from the terminal (MODE ,TERMINAL)");
+        if (mon_mode_set_input(MON_MODE_EMPTY, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+        return MON_COMMAND_ASK;
     }
+    if (output_is_terminal(in)) return no(why, why_max, "MODE with its lines from the terminal (MODE TERMINAL)");
+    in_file = mon_file_open(in, "MODE", ACCESS_SEQ_READ);
+    if (in_file == -46) in_file = mon_file_open(in, "SYMB", ACCESS_SEQ_READ);   /* 102614B: on error 056 */
     if (in_file < FILE_NUMBER_MIN) {
         if (in_file == -46) r = MON_ERR_NO_SUCH_FILE_NAME;
         else if (in_file == MON_OPEN_NO_RIGHT_BASE - MON_ERR_NOT_READ_ACCESS) r = MON_ERR_NOT_READ_ACCESS;
-        else {
-            if (why && why_max) snprintf(why, why_max, "a MODE input file whose open answers %d", in_file);
-            return MON_COMMAND_NOT_SUPPORTED;
-        }
-    } else {
-        r = 0;
-        if (out[0] && !output_is_terminal(out)) r = output_open(out, &out_file, why, why_max);
-        if (r < 0) {
-            (void)mon_file_close(in_file);
-            return MON_COMMAND_NOT_SUPPORTED;
-        }
-        if (r > 0) (void)mon_file_close(in_file);
+        else return no(why, why_max, "a MODE input file whose open answers another error");
+        return mode_error_exit((uint32_t)r);
     }
-    if (r > 0) {
-        (void)refuse_framed((uint32_t)r);
-        if (mon_mode_running()) mon_mode_abort();
-        return MON_COMMAND_DONE;
-    }
-    if (mon_mode_begin(in_file, out_file, why, why_max) != 0) {
-        if (out_file) (void)mon_file_close(out_file);
+    if (mon_mode_set_input(in_file, why, why_max) != 0) {
+        (void)mon_file_close(in_file);
         return MON_COMMAND_NOT_SUPPORTED;
     }
+    return MON_COMMAND_ASK;
+}
+
+static int mode_input(const Fields* f, char* why, size_t why_max) {
+    const int r = mode_input_stage(f, why, why_max);
+    if (r == MON_COMMAND_NOT_SUPPORTED) mon_mode_undo();
+    return r;
+}
+
+/* The MODE row's before_ask: in a job, the input stage as soon as the input parameter is there. */
+static int mode_before_ask(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    if (!mon_mode_running() || f->n < 1 || mon_mode_input_switched()) return MON_COMMAND_ASK;
+    return mode_input(f, why, why_max);
+}
+
+static int run_mode(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* out = field(f, 1);
+    int out_file = 0, r = 0;
+    (void)text;
+    if (!mon_mode_input_switched()) {                      /* at the terminal: the input stage now */
+        r = mode_input(f, why, why_max);
+        if (r != MON_COMMAND_ASK) return r;
+    }
+    if (f->n < 2 || out[0] == '\0') {
+        mon_mode_set_output(MON_MODE_EMPTY);                /* 102645B: no name */
+        return MON_COMMAND_MODE;
+    }
+    if (output_is_terminal(out)) {
+        mon_mode_set_output(MON_MODE_TERMINAL);
+        return MON_COMMAND_MODE;
+    }
+    r = output_open(out, &out_file, why, why_max);
+    if (r != 0) {
+        if (r < 0) {
+            mon_mode_undo();
+            return MON_COMMAND_NOT_SUPPORTED;
+        }
+        mon_mode_output_failed();                          /* 102705B: the new input is closed */
+        return mode_error_exit((uint32_t)r);
+    }
+    mon_mode_set_output(out_file);
     return MON_COMMAND_MODE;
 }
 
@@ -1497,7 +1543,7 @@ static const Row rows[] = {
     {"DATCL", PROMPT, NULL, run_datcl, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"WHO-IS-ON", PROMPT, NULL, run_who_is_on, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"TIME-USED", PROMPT, NULL, run_time_used, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"MODE", PROMPT, NULL, run_mode, {"INPUT FILE: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS, false},
+    {"MODE", PROMPT, NULL, run_mode, {"INPUT FILE: ", "OUTPUT FILE: "}, false, false, mode_before_ask, JOB_ASKS, false},
     {"LOGOUT", PROMPT, NULL, run_logout, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"ENTER", PROMPT, NULL, run_enter, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"CLEAR-PASSWORD", PROMPT, NULL, run_clear_password, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
@@ -1816,6 +1862,8 @@ int mon_command_answer(const char* answer, MonCommandStep* step) {
         return end(mon_command_password_done(&p->job, step->why, sizeof step->why));
     }
     if (!answer) return end(no(step->why, sizeof step->why, "no answer"));
+    /* the answer in a job had no @: ILLEGAL COMMAND, the job aborted (vector Q1); the command ends there */
+    if (mon_mode_question_aborted()) return end(MON_COMMAND_DONE);
     if (p->password) {
         const int i = strncmp(p->prompt, "OLD", 3) == 0 ? 0 : 1;
         if (p->answers[i]) {
