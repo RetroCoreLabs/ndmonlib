@@ -1254,6 +1254,20 @@ Stops by name:
 
 ## M55 - Sessions, log-in and user calls: what is not built or not measured (open)
 
+**User entry keys** (2026-12-09; nd-lang `docs/measurements/create-user-entry-and-escape-function-2026-12-09.md`):
+CREATE-USER now writes `ndfs.enter_count` 0 and `ndfs.last_entered` 0 as well, as the entry CREATE-USER made on
+lane 2 held (test `command_line`, 1 check failed first). The lane-2 pack holds enter count 1 for SYSTEM and RT,
+0 for the rest (RONNY too); a root that gives SYSTEM 17 did not take it from that pack. A USERS.JSON written by
+hand still stops 44B by name for each key it lacks: those values are the pack's, not a new user's, and are not
+known without one. `tools/users_json_from_pack.py` fills the six keys from a named pack (docs/users-json.md).
+Open: the owner's test root (`~/sintranx-test/root`) was not filled, its sintranx was running on 5850;
+GUEST is on no pack, so 44B of GUEST stops until its keys are given.
+
+**DISABLE-ESCAPE-FUNCTION, ENABLE-ESCAPE-FUNCTION**: measured on lane 2 (same document, section 3), not built.
+SKATTEJAKT and XKATTEJAKT stop at 70B with `  SABLE-ESCAPE-FUNCTION,'`: that is the program's own text at A
+(word 022035 of its memory and byte 19002 of the :PROG), read right; what SINTRAN III answers a program for it is
+not measured (section 4).
+
 **CPU time** (built 2026-12-03; nd-lang probes GTPC, MONPF, MONPD, MONUS, `docs/measurements/terminal-numbers-2026-12-02.md` section 11):
 the run libraries report the instructions their CPU executed (`mon_cpu_executed`) and the machine's instructions a second
 (`mon_cpu_rate_set`, from their own model of the machine, never a host clock). They count per user since the log-in and per

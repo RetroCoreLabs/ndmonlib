@@ -153,7 +153,23 @@ A log-in (`mon_session_set_user`: the ENTER dialogue, a TAD log-in, a host that 
 adds 1 to `ndfs.enter_count` and writes the clock's time into `ndfs.last_entered`; the LOGOUT takes
 the 1 off. SINTRAN III keeps the count in the entry on the pack, so a count left by a log-in that never
 logged out stays: the lane-2 pack holds 1 for SYSTEM and RT with nobody logged in. A user with no
-`ndfs.enter_count` key is not counted; give the key its value from the pack (`ndtool` byte 1 of the entry).
+`ndfs.enter_count` key is not counted.
+
+What the lane-2 pack (nd100x `ND5000.IMG`) holds, read byte for byte on 2026-12-09: byte 1 is 1 for
+SYSTEM and RT and 0 for the other seven (RONNY included). A test root that gives SYSTEM another count
+did not take it from this pack.
+
+CREATE-USER writes every key of the entry: the new user's entry on lane 2 (CREATE-USER M55NEW, nd-lang
+`docs/measurements/create-user-entry-and-escape-function-2026-12-09.md`) held enter count 0, the clock's
+time as date created, last entered 0, 0 pages reserved and used, access 001777B, and the slot in bytes 37,
+42-43 and 44-45.
+
+**A USERS.JSON written by hand** (name and indexes only) stops 44B by name. Fill it from the user
+entries of a pack, by user name, with `tools/users_json_from_pack.py PACK.IMG USERS.JSON --ndfs-py
+<norskdata-ndfs>/ndfs-py/src` (prints what it would fill) and then the same with `--write`. It copies
+the six keys above from the pack's entry, never changes a key that is there, and names a user the pack
+does not have. Run it with the SINTRAN root not in use. `ndfs.pages_used` then holds the pack's count
+until ndmonlib writes it again.
 Key names are RetroIO's (`NdfsPropertyBagKeys.EnterCount`, `UserDateCreated`, `LastDateEntered`).
 
 ## What a caller gets

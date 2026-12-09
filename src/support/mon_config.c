@@ -480,6 +480,10 @@ int mon_config_create_user(const char* name, char* why, size_t why_max) {
         /* USER-STATISTICS of a new user showed CREATED with the clock's time (lane 2, 2026-12-03);
          * user entry bytes 20-23, RetroIO key UserDateCreated */
         !cJSON_AddNumberToObject(made, "ndfs.user_date_created", (double)mon_nd_date_of(mon_clock_now())) ||
+        /* CREATE-USER M55NEW on lane 2 left byte 1 (enter count) 0 and bytes 24-27 (last entered) 0
+         * (nd-lang docs/measurements/create-user-entry-and-escape-function-2026-12-09.md) */
+        !cJSON_AddNumberToObject(made, MON_CONFIG_ENTER_COUNT_KEY, 0.0) ||
+        !cJSON_AddNumberToObject(made, MON_CONFIG_LAST_ENTERED_KEY, 0.0) ||
         !cJSON_AddItemToArray(users, made)) {
         cJSON_Delete(made);
         snprintf(why, why_max, "no memory");

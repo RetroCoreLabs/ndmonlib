@@ -357,6 +357,22 @@ static void users(void)
               "public none, friend and own RWACD");
         check(mon_config_user_has_no_pages("ZZ2") && there("ZZ2"), "0 pages, the host folder");
     }
+    {
+        /* The entry CREATE-USER M55NEW made on lane 2 (slot 11B; nd-lang
+         * docs/measurements/create-user-entry-and-escape-function-2026-12-09.md): enter count 0,
+         * created = the clock, last entered 0, 0 pages, access 001777B, the slot twice in bytes 42-45. */
+        uint8_t e[64];
+        char why[200] = "";
+        const int rc = mon_config_user_entry("ZZ2", e, why, sizeof why);
+        check(rc == 0, "44B: the entry of a user CREATE-USER made can be given");
+        if (rc == 0) {
+            check(e[0] == 0201u && e[1] == 0u && e[24] == 0u && e[25] == 0u && e[26] == 0u && e[27] == 0u,
+                  "a new user: enter count 0, last entered 0 (lane 2)");
+            check(e[37] == 3u && e[42] == 0u && e[43] == 3u && e[44] == 0u && e[45] == 3u &&
+                      e[40] == 003u && e[41] == 0377u,
+                  "a new user: the slot in bytes 37, 42-45, access 001777B");
+        }
+    }
     told("CREATE-USER ZZ2", NULL, NULL, NL "USER ALREADY EXISTS" NL);
     told("CREATE-USER Z_7", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
     told("CREATE-USER A2345678901234567890", NULL, NULL, NL "TOO LONG PARAMETER" NL);
