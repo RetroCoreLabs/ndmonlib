@@ -20,6 +20,7 @@
 #include "mon_config.h"
 #include "mon_path.h"
 #include "mon_session.h"
+#include "mon_terminal_state.h"
 #include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -409,7 +410,19 @@ static void test_feed_typed_line(void) {
     mon_clear_console_queue();
     mon_queue_console_input("\x1b");
     memset(&l, 0, sizeof l);
+    mon_terminal_state_init();
+    mon_program_load(MON_CPU_ND500, "F", 0);
+    mon_program_load(MON_CPU_ND500, "F", 0);   /* the one before ended in a way not measured */
     check(mon_feed_typed_line(&l, 1) == MON_FEED_ESCAPE, "ESCAPE breaks the program");
+    /* The user break is noted as in 1B, 310B, 503B and the poll while computing, so the next
+     * program's 321B function 7 reads 0 5 (MONTA table); before, an ND-500 program reading
+     * device 0 left with ESCAPE left nothing, and function 7 stopped by name. */
+    {
+        uint16_t w[3] = {7, 7, 7};
+        check(mon_last_error_take(w) == 2u && w[0] == 0u && w[1] == 5u,
+              "ESCAPE on device 0: the next 321B function 7 reads 0 5");
+    }
+    mon_terminal_state_init();
     mon_clear_console_queue();
 }
 

@@ -2620,6 +2620,7 @@ int mon_feed_typed_line(MonTypedLine* l, int got) {
          * input and a program reading device 0 (CODE-COVERAGE, PLANC) could not be aborted. */
         if (held < 0 && mon_is_escape_break(1, (uint8_t)c)) {
             (void)mon_terminal_page_input((uint8_t)c);   /* before CALL ESCAPE (13-MRES-SINI 110112B) */
+            mon_last_error_user_break();   /* 321B function 7 then reads 0 5, as after 1B's break */
             return MON_FEED_ESCAPE;
         }
         /* Stop on a full page: a typed byte starts the count again; a NUL is thrown away
