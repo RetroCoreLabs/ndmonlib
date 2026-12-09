@@ -178,6 +178,16 @@ emulation:
         gave 56B, 46). With the name in quotes, "M8X:DATA", SINTRAN III printed ILLEGAL CHARACTER IN PARAMETER,
         took no error return and made no file (probe MC30). ndmonlib still has a stub (registered not implemented):
         the library has no SINTRAN command processor.'
+    - caller: 'ND-100 MAC probes MONSK, MONSL, MONSM, MONSN (nd-lang tools/image/nd100-probes), lane 2, 2026-12-09, one run each'
+      params:
+        Command: "'  SABLE-ESCAPE-FUNCTION,'' (the text the game SKATTEJAKT passes) / '  DISABLE-ESCAPE-FUNCTION,'' / 'DISABLE-ESCAPE-FUNCTION,'' / 'ENABLE-ESCAPE-FUNCTION,''"
+      expectation: >-
+        Every call came back at P+1 with A (the text address) D T X as loaded and printed nothing. The two
+        texts that begin with two spaces did nothing: ESCAPE still broke the program after them.
+        DISABLE-ESCAPE-FUNCTION, turned ESCAPE off (the program read ESCAPE as byte 033B). ndmonlib: a text that
+        begins with a space returns at P+1 and does nothing (BUGS.md M93; M94); DISABLE- and ENABLE-ESCAPE-FUNCTION
+        from a program stop by name. Evidence: nd-lang
+        docs/measurements/create-user-entry-and-escape-function-2026-12-09.md section 5.
   parameter_notes:
     - name: Command
       note: >-
