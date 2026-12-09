@@ -28,6 +28,48 @@ Open:
 - Output to another terminal (`mon_terminal_put_other`), the log-in text (`mon_login.c put`), the RT
   loader's text, TADADM and MODE job output do not pass the counter.
 
+## M99 - The @ prompt's parsing ported from S3CP: V10 is red, the parts below are open (open, 2026-12-09)
+
+`src/support/mon_s3cp.c` ports SINTRAN III L07's command processor parsing routine by routine (NDInsight
+`tools/sintran-segment-carver/versions/L-VSX-500/re/command-processor/S3CP-PARSER/`): TCI/ETCI's capitals,
+SINCO's word (leading spaces and a first non-word character run the empty-name record 255: nothing), ABL1/COMAB,
+the five GPAR entries (I, S, N; errors 337B, 174B, which entry prints and which ends the caller), CLPAR (the text
+reading, the missing parameter at the terminal and in a job, the S?, I?, A?, X and P? types, errors 21B, 23B, 24B,
+44B) and the 3COMT kind of each command (word 1 = 177777B: the S3FS commands, read by CLPAR). `mon_command_begin`
+and `mon_command_answer` use it for the word, the lookup, the capitals and the parameters of every S3FS row with
+question texts; `mon_command_program` reads the name with GPAR S and prints `"NAME"` and the OPEN's text for every
+OPEN error (070467B). CREATE-FILE's page count is CLPAR's I? with decimal the default. Tests `s3cp` (the routines)
+and `s3cp_vectors` (the typed lines of TEST-VECTORS.md; 13 failed on the code before the port, 1 fails now).
+
+**Red: V10.** `LIST-FILES` and 85 `A`: lane 2 printed TOO LONG PARAMETER (44B). CLPAR keeps 81 characters and
+gives 44B when they are more than the buffer size T the command passes; so LIST-FILES passes a T under 81, but
+its body (155476B, outside S3CP and S3FS as carved) was not read and T is not known. ndmonlib stops by name ("a
+file name this long"). Fix: read LIST-FILES' CLPAR call and its T.
+
+Open (kept as before the port, each named):
+- **Which descriptor and T each S3FS command passes to CLPAR**, and which GPAR entry each S3CP body calls
+  (S3CP-PARSER README "Not read yet"). Until then the S3FS rows read their parameters with CLPAR's text rules and
+  check them in their bodies (`check_name` and the rest); the kind-0 rows (HELP, MODE, SET-TERMINAL-TYPE, HOLD,
+  RT-LOADER...) keep `cut()`, `last_empty_asks` and `name_comma_empty`; the MON-type rows (RT, RTON, RTOFF) keep
+  them too, as SGPAR's descriptors at 060227B and GPAR R (037720B) are not read.
+- **TAKE-USER-SPACE** has no question texts in its row, so the number of parameters its body reads is not known
+  to CLPAR: it keeps `cut()`.
+- **The one comma after the command word** of an S3FS command (CREATE-FILE,CFC:DATA,0 made CFC:DATA on lane 2):
+  CLPAR alone would read an empty first parameter; the code that takes the comma is not read. Kept.
+- **A missing parameter in a MODE job**: CLPAR gives an empty parameter (046026B), so an empty page count would
+  be 0; lane 2 printed NOT DECIMAL NUMBER for CREATE-FILE PQ1:DATA in a MODE file (MP1). The two do not agree;
+  the JOB_* column of the rows is kept.
+- **A first `(`** (051620B calls 070130B, not read): the line goes to the program file as before.
+- **The reentrant subsystem table** (044002B) before the program file in RECOVER is not looked at.
+- **3COMT class bit 15** (COMAB skips such records) is not read; the host's list holds each name once.
+- **Lower case**: the terminal bits that keep lower case (word 3 bit 5, word -22 bit 7) are not modelled; every
+  line, parameter and answer is put in capitals. Passwords typed as answers to CHANGE-PASSWORD are not.
+- **The Row column `clpar`** is not read any more (the reader follows 3COMT word 1); it goes when the rows table is
+  next edited (other work had that table open).
+- **70B from a program** (`mon_command_line_nd100`) and the MODE reader's `@` (GCOM job path 035575B) are not
+  switched to the port.
+- **The line editor** (EDIT 026060B: vectors V2, V3, V7, V8, V40-V44) is the host's, not ndmonlib's.
+
 ## M98 - OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program: built as measured; SCHEDULE, SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)
 
 Measured by SYSTEM on terminal 1 of lane 2 (nd-lang `docs/measurements/operator-available-schedule-2026-12-09.md`)

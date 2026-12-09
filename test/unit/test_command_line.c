@@ -210,7 +210,9 @@ static void lookup(void)
     check(type("RECOVER X", NULL, NULL, NULL) == MON_COMMAND_NO_ROW && strcmp(s_step.command, "RECOVER") == 0 &&
           strcmp(s_step.params, " X") == 0, "RECOVER: no row");
     check(type("MYPROG A,B", NULL, NULL, NULL) == MON_COMMAND_NO_SUCH, "no command");
-    check(type(",X", NULL, NULL, NULL) == MON_COMMAND_NOT_SUPPORTED, "a line that begins with a comma");
+    /* a line that starts with a character that is no letter, digit, * or -: the empty-name record 255, nothing runs
+     * (S3CP 054073B; lane 2, NDInsight S3CP-PARSER/TEST-VECTORS.md V5, V20-V23) */
+    check(type(",X", NULL, NULL, NULL) == MON_COMMAND_EMPTY, "a line that begins with a comma: nothing");
     check(mon_command_own_clash(own, OWN) == 0u, "no own command is a SINTRAN III command");
     {
         static const char *const bad[] = {"EXIT", "HELP"};

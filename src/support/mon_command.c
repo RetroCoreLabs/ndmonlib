@@ -10,6 +10,7 @@
 #include "ndmon/mon_command.h"
 #include "ndmon/mon_command_line.h"
 #include "mon_command_priv.h"
+#include "mon_s3cp.h"
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_config.h"
@@ -1315,31 +1316,28 @@ int mon_command_copy_file_given(const char* dest_text, const char* src_text, cha
     return MON_COMMAND_NOT_SUPPORTED;
 }
 
+/* RECOVER 070134B (S3CP-PARSER RECOVER-AND-CC.md): the name is read by GPAR 035720B with the text 031303B (SS,
+ * SUBSYSTEM NAME:): from the line's start, after spaces, up to a space, comma or CR, any characters, in capitals as
+ * TCI/ETCI read it (mon_s3cp.c). The reentrant subsystem table (044002B) is not looked at here. Then one MON 50 OPEN
+ * (070374B); a name that does not open prints "NAME" and the OPEN's error text, whatever the error (070467B-070503B). */
 int mon_command_program(const char* line, char* path, size_t path_max, const char** args,
                         char* why, size_t why_max) {
-    const char* p = line ? line : "";
-    const char* start;
-    char name[80];
-    size_t n;
+    S3cpLine sl;
+    S3cpOut o;
+    char* name;
     int r;
-    while (*p == ' ') p++;
-    start = p;
-    while (*p && *p != ' ' && *p != ',') p++;
-    n = (size_t)(p - start);
-    if (n == 0) return not_measured(why, why_max, "an empty program name");
-    if (n >= sizeof name) return not_measured(why, why_max, "a program name this long");
-    /* the word in capitals: SINTRAN quoted xyzzy as "XYZZY" and (lane2)abc as "(LANE2)ABC"
-     * (sintranx BUGS S35, measurements-command-class-and-case.md section 2) */
-    memcpy(name, start, n);
-    name[n] = '\0';
-    for (size_t k = 0; k < n; k++) {
-        if (name[k] >= 'a' && name[k] <= 'z') name[k] = (char)(name[k] - 'a' + 'A');
-    }
-    if (args) *args = p;
+    if (!s3cp_line_set(&sl, line ? line : "", false)) return not_measured(why, why_max, "a line this long");
+    r = s3cp_gpar(&sl, S3CP_GPAR_ENTRY, "SSSUBSYSTEM NAME: ", false, &o);
+    if (r == S3CP_ASK) return not_measured(why, why_max, "an empty program name (GPAR asks SUBSYSTEM NAME:)");
+    if (r == S3CP_NOT_PORTED) return not_measured(why, why_max, o.why);
+    if (r != S3CP_OK) return not_measured(why, why_max, "a program name GPAR refuses");
+    name = o.text;
+    if (strlen(name) >= 80u) return not_measured(why, why_max, "a program name this long");
+    if (args) *args = (line ? line : "") + sl.pos;
     r = mon_file_find_program(name, path, path_max, why, why_max);
     if (r == 0) return MON_COMMAND_START_PROGRAM;
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
-    if (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_AMBIGUOUS_FILE_NAME) {
+    if (r > 0) {
         /* "ONLY" / NO SUCH FILE NAME and "MY" / AMBIGUOUS FILE NAME, CR LF after each and an
          * empty line after, nothing before (r2, r3; RECOVER ONLY the same) */
         char text[MON_ERROR_TEXT_MAX];

@@ -70,6 +70,20 @@ target_link_libraries(test_command_line PRIVATE mon)
 target_compile_definitions(test_command_line PRIVATE NDMON_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME command_line COMMAND test_command_line)
 
+# The typed lines of the S3CP parser test vectors (NDInsight S3CP-PARSER/TEST-VECTORS.md) at the @ prompt
+add_executable(test_s3cp_vectors
+    unit/test_s3cp_vectors.c
+)
+target_link_libraries(test_s3cp_vectors PRIVATE mon)
+add_test(NAME s3cp_vectors COMMAND test_s3cp_vectors)
+
+# The S3CP parsing port routine by routine (src/support/mon_s3cp.c)
+add_executable(test_s3cp
+    unit/test_s3cp.c
+)
+target_link_libraries(test_s3cp PRIVATE mon)
+add_test(NAME s3cp COMMAND test_s3cp)
+
 # The date rule: host to SINTRAN III and back
 add_executable(test_dates
     unit/test_dates.c

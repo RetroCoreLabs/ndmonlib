@@ -23,6 +23,7 @@
 #include "ndmon/mon_mode.h"
 #include "mon_rt.h"
 #include "mon_rt_loader.h"
+#include "mon_s3cp.h"
 #include "ndmon/mon_session.h"
 #include "ndmon/mon_segments.h"
 #include "ndmon/mon_terminal_state.h"
@@ -56,7 +57,7 @@ typedef struct Row {
     bool whole_text;           /* fn takes the text as it stands and asks itself, once */
     RowFn before_ask;          /* looks at what is there before a question: DONE ends the command */
     unsigned char job;         /* a missing parameter inside a MODE job: JOB_* below */
-    bool clpar;                /* the parameters are read as S3FS CLPAR reads them: clpar_cut below */
+    bool clpar;                /* not read: which reader a command has follows from 3COMT word 1, s3cp_is_s3fs */
 } Row;
 
 /* A missing parameter inside a MODE job (nd-lang docs/measurements/sintran-command-lines-2026-12-02.md section 3, mode
@@ -70,6 +71,7 @@ enum { JOB_NOT_MEASURED = 0, JOB_ASKS = 1, JOB_NOT_ASKED = 2 };
 struct MonCommandPending {
     const Row* row;
     Fields fields;
+    S3cpLine line;             /* the line or the last answer as CLPAR reads it: 144744B, B-145 */
     bool password;             /* CHANGE-PASSWORD */
     char params[512];
     char* answers[2];
@@ -148,34 +150,6 @@ static int cut(const char* p, Fields* f) {
             }
         }
     }
-}
-
-/* The parameters of a file system command as S3FS CLPAR (044777B, SINTRAN III L07 carve 006-S3FS.dis) reads them,
- * one call for each parameter the command wants, from the command line buffer (144744B) at the read position B-145:
- *  - spaces are passed over (045125B-045144B);
- *  - the end of the line there (CR) means the parameter is missing: at the terminal its question is printed and a new
- *    line read (046026B-046103B), inside a MODE or batch job (B-103 not 0) it is empty and nothing is asked
- *    (046026B-046034B);
- *  - else the characters up to a space, a comma or the end of the line are the parameter, at most 80 (045145B-045203B);
- *    the one space or comma that ends it is taken (045204B), the end of the line is not;
- *  - so a comma straight away is an empty parameter, and "A ,B" holds A, an empty one and B.
- * A command reads only the parameters it wants; what follows on the line is not read (LIST-FILES,,,, lists, lane 2
- * nd-lang docs/measurements/command-params-lane2-2026-12-09.md). want is how many fields the row may still take;
- * 0, or -1 when a parameter is longer than a field holds. */
-static int clpar_cut(const char* p, Fields* f, int want) {
-    while (want-- > 0) {
-        size_t k = 0;
-        while (*p == ' ') p++;
-        if (*p == '\0') return 0;            /* missing: asked, or empty in a job (go_on) */
-        if (f->n >= MAX_FIELDS) return -1;
-        while (*p && *p != ' ' && *p != ',') {
-            if (k + 1u >= FIELD_MAX) return -1;
-            f->f[f->n][k++] = *p++;
-        }
-        f->f[f->n++][k] = '\0';
-        if (*p == ' ' || *p == ',') p++;     /* the one separator that ended it */
-    }
-    return 0;
 }
 
 /* A SINTRAN file name with the checks CREATE-FILE and RENAME-FILE made, as far as they were
@@ -320,11 +294,11 @@ static int run_create_file(const Fields* f, const char* text, char* why, size_t 
     /* in a MODE job a page count that is not there is no number (MP1, MP5, MP8: NOT DECIMAL NUMBER, nothing made),
      * where an empty answer at the prompt is 0 */
     if (mon_mode_running() && f->n < 2) return refuse(MON_ERR_NOT_DECIMAL);
-    /* the page count is looked at before the name (CREATE-FILE , and then a word; "" and a word) */
-    for (size_t i = 0; pages[i]; i++) {
-        if (pages[i] < '0' || pages[i] > '9') return refuse(MON_ERR_NOT_DECIMAL);
-    }
-    if (strlen(pages) > 9u) return no(why, why_max, "a page count this long");
+    /* the page count is looked at before the name (CREATE-FILE , and then a word; "" and a word). It is converted as
+     * CLPAR's I? (045361B-045656B) with decimal the default: 5B octal, 9B NOT OCTAL NUMBER, 12X NOT DECIMAL NUMBER, -3
+     * a number (lane 2, NDInsight S3CP-PARSER/TEST-VECTORS.md V32-V35); empty is 0. */
+    S3cpOut count;
+    if (s3cp_clpar_number(pages, 'D', &count) != S3CP_OK) return refuse(count.err);
     if (name[0] == '\0') return no(why, why_max, "CREATE-FILE with an empty file name");
     if (name[0] == '"') {
         if (name[1] == '"') return no(why, why_max, "CREATE-FILE with an empty name in quotes");
@@ -354,12 +328,11 @@ static int run_create_file(const Fields* f, const char* text, char* why, size_t 
     if (!fn.type[0]) snprintf(fn.type, sizeof fn.type, "DATA");
     if (mon_translate_path(fn.name, fn.type, path, sizeof path) != 0)
         return no(why, why_max, "a file name ndmonlib cannot place on the host");
-    r = mon_file_create_pages(path, false, (uint32_t)strtoul(pages, NULL, 10), mwhy, sizeof mwhy);
+    r = mon_file_create_pages(path, false, (uint32_t)count.value, mwhy, sizeof mwhy);
     if (r == 0) return MON_COMMAND_DONE;
     if (r == MON_FILE_CREATE_EXISTS) return refuse(MON_ERR_FILE_ALREADY_EXISTS);
     if (r == MON_ERR_NO_MORE_PAGES) return refuse(MON_ERR_NO_MORE_PAGES); /* 99999 pages */
-    if (r == MON_ERR_NO_CONTIGUOUS_SPACE)
-        return no(why, why_max, "CREATE-FILE with more pages than the disk has room for");
+    if (r == MON_ERR_NO_CONTIGUOUS_SPACE) return refuse(MON_ERR_NO_CONTIGUOUS_SPACE); /* -3 (V35) */
     return no(why, why_max, mwhy);
 }
 
@@ -1643,18 +1616,6 @@ static int take(struct MonCommandPending* p, const char* text, bool answer) {
     Fields* f = &p->fields;
     const int before = f->n;
     int n;
-    if (p->row->clpar) {
-        /* An answer is read by CLPAR from its start, as the line was (046065B: the new line is read into the same
-         * buffer, read position 0); an empty answer is the parameter, empty (LIST-FILES: FILE NAME: answered with
-         * RETURN, then OUTPUT FILE: asked; lane 2). */
-        if (clpar_cut(text, f, prompt_count(p->row) - before) != 0) return -1;
-        if (answer && f->n == before) {
-            if (f->n >= MAX_FIELDS) return -1;
-            f->f[f->n++][0] = '\0';
-        }
-        for (int i = before; answer && i < f->n; i++) f->answered |= 1u << i;
-        return 0;
-    }
     if (cut(text, f) != 0) return -1;
     if (answer && f->n == before) {
         if (f->n >= MAX_FIELDS) return -1;
@@ -1717,37 +1678,76 @@ static bool name_comma_empty(const Row* row) {
     return row->fn == run_disable_escape || row->fn == run_enable_escape;
 }
 
+/* The parameters of a file system command (3COMT word 1 = 177777B, s3cp_is_s3fs), read one by one as S3FS CLPAR
+ * (044777B) reads them, from the line or the answer in p->line (mon_s3cp.c s3cp_clpar_text): spaces before passed
+ * over, one space or comma after taken, at most 81 characters, a CR a missing parameter. A missing parameter is asked
+ * at the terminal (046035B; go_on asks it) and the answer is read from its start (046072B), the parameters after it
+ * from the same answer line; in a job it is left missing for go_on (046026B, and the JOB_* rows: BUGS). What follows
+ * the parameters a command reads is never read. Which descriptor each command passes is not read yet
+ * (S3CP-PARSER README "Not read yet"), so the text is checked by the command's body. */
+static int clpar_fill(struct MonCommandPending* p, MonCommandStep* step, bool resume) {
+    const int want = prompt_count(p->row);
+    Fields* f = &p->fields;
+    bool first = resume; /* only the first parameter starts at 046072B */
+    while (f->n < want) {
+        S3cpOut o;
+        bool missing;
+        const int r = s3cp_clpar_text(&p->line, 'S', first, &o, &missing);
+        if (r == S3CP_NOT_PORTED) return end(no(step->why, sizeof step->why, o.why));
+        if (r == S3CP_ASK || missing) break;
+        const size_t n = strlen(o.text);
+        if (f->n >= MAX_FIELDS || n >= FIELD_MAX)
+            return end(no(step->why, sizeof step->why, "more or longer parameters than a field holds"));
+        memcpy(f->f[f->n], o.text, n + 1u);
+        if (resume) f->answered |= 1u << f->n; /* read from the answer line */
+        f->n++;
+        first = false;
+    }
+    return go_on(p, step);
+}
+
 int mon_command_begin(const char* line, const char* const* own, size_t own_count,
                       MonCommandStep* step) {
     const char* p = line ? line : "";
-    const char* verb;
     char name[64];
     const char* command = NULL;
     struct MonCommandPending* pend;
-    size_t len, k;
+    size_t len;
     int r;
+
+    S3cpLine sl;
+    const char* const* list;
+    const size_t listed = mon_command_names(0, &list);
+    size_t at = 0;
 
     memset(step, 0, sizeof *step);
     mon_command_cancel();
-    while (*p == ' ') p++;
-    verb = p;
-    while (*p && *p != ' ' && *p != ',') p++;
-    len = (size_t)(p - verb);
-    step->params = p;
-    if (len == 0) return *verb ? no(step->why, sizeof step->why, "a line that begins with a comma")
-                               : MON_COMMAND_EMPTY;
+    if (!s3cp_line_set(&sl, p, mon_mode_running()))
+        return no(step->why, sizeof step->why, "a line longer than the line buffer");
+    /* SINCO 051611B (mon_s3cp.c): an empty or all-space line runs nothing; else the word from the line's first
+     * character, up to a character that is not a letter, digit, * or - */
+    r = s3cp_sinco_word(&sl, name, sizeof name, &len);
+    if (r == S3CP_LINE_EMPTY) return MON_COMMAND_EMPTY;
+    step->params = p + sl.pos;
+    if (r == S3CP_PAREN) {
+        /* 051620B: a first '(' calls 070130B before the lookup (not read); the line goes to the program file as it
+         * did before the port ((LANE2)ABC) */
+        step->params = p;
+        return MON_COMMAND_NO_SUCH;
+    }
     if (len >= sizeof name) return MON_COMMAND_NO_SUCH; /* longer than any command */
-    for (k = 0; k < len; k++) name[k] = (char)toupper((unsigned char)verb[k]);
-    name[len] = '\0';
-    r = mon_command_find(0, name, len, &command);
-    if (r == MON_COMMAND_AMBIGUOUS) {
-        mon_command_prompt_ambiguous();
+    r = s3cp_comab(name, len, list, listed, &at);
+    /* the empty-name record 255 (054073B, EXIT): a line that starts with a space, @, comma, dot... runs nothing */
+    if (r == S3CP_RECORD_255) return MON_COMMAND_EMPTY;
+    if (r == S3CP_AMBIGUOUS) {
+        mon_command_prompt_ambiguous(); /* 051637B: MON 64 with 341B */
         return MON_COMMAND_DONE;
     }
-    if (r != 0) {
+    if (r == S3CP_NONE) {
         r = own_find(name, len, own, own_count, &step->own_index);
         return r == 0 ? MON_COMMAND_HOST : r;
     }
+    command = list[at];
     step->command = command;
     /* The class check: after the lookup, before any question or parameter check, also for a
      * command ndmonlib does not carry out (RT XYZ was refused for LANE2 and UTILITY, got as far
@@ -1765,18 +1765,29 @@ int mon_command_begin(const char* line, const char* const* own, size_t own_count
     mon_session()->pending_command = pend;
     /* Between the name and the parameters: one comma, or spaces (CREATE-FILE,CFC:DATA,0). Spaces
      * and then a comma: the first parameter is empty (CREATE-FILE , asked NUMBER OF PAGES:). */
+    p += sl.pos;
     const bool name_comma = *p == ',';
     if (name_comma) p++;
     if (strlen(p) >= sizeof pend->params) {
         (void)no(step->why, sizeof step->why, "parameters this long");
         return end(MON_COMMAND_NOT_SUPPORTED);
     }
-    snprintf(pend->params, sizeof pend->params, "%s", p);
+    {
+        /* the parameters as the command body reads them: in capitals, TCI 027071B / ETCI 027170B */
+        const char* up = sl.c + (p - line);
+        snprintf(pend->params, sizeof pend->params, "%.*s", (int)strcspn(up, "\r"), up);
+    }
     if (strcmp(command, "CHANGE-PASSWORD") == 0) {
         pend->password = true;
         return change_password(pend, step);
     }
     if (row->whole_text) return whole(pend, step);
+    if (s3cp_is_s3fs(command) && prompt_count(row) > 0) {
+        /* a row with no question texts (TAKE-USER-SPACE) does not say how many parameters its body reads: cut */
+        pend->line = sl;
+        pend->line.pos = (size_t)(p - line); /* after the word and the one comma that ends it */
+        return clpar_fill(pend, step, false);
+    }
     if (take(pend, pend->params, false) != 0) {
         (void)no(step->why, sizeof step->why, "more or longer parameters than were measured");
         return end(MON_COMMAND_NOT_SUPPORTED);
@@ -1808,10 +1819,25 @@ int mon_command_answer(const char* answer, MonCommandStep* step) {
         if (!p->answers[i]) return end(no(step->why, sizeof step->why, "no memory"));
         return change_password(p, step);
     }
+    {
+        /* an answer is a line GCOM read: in capitals as TCI/ETCI read it (027071B, 027170B) */
+        static char caps[S3CP_LINE_MAX + 1u];
+        size_t i = 0;
+        for (; answer[i] && i < S3CP_LINE_MAX; i++) caps[i] = (char)s3cp_case((unsigned char)answer[i]);
+        caps[i] = '\0';
+        if (answer[i]) return end(no(step->why, sizeof step->why, "an answer longer than the line buffer"));
+        answer = caps;
+    }
     if (p->row->whole_text) {
         if (strlen(answer) >= sizeof p->params) return end(no(step->why, sizeof step->why, "an answer this long"));
         snprintf(p->params, sizeof p->params, "%s", answer);
         return whole(p, step);
+    }
+    if (s3cp_is_s3fs(p->row->name) && prompt_count(p->row) > 0) {
+        /* 046065B: the answer is a new line in the same buffer, read from position 0 */
+        if (!s3cp_line_set(&p->line, answer, mon_mode_running()))
+            return end(no(step->why, sizeof step->why, "an answer longer than the line buffer"));
+        return clpar_fill(p, step, true);
     }
     if (take(p, answer, true) != 0)
         return end(no(step->why, sizeof step->why, "more or longer parameters than were measured"));
