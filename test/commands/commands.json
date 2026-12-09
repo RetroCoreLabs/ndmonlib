@@ -1706,14 +1706,14 @@
      },
      {
       "name": "<time unit>",
-      "text": "see ØSET.",
+      "text": "see @SET.",
       "default": ""
      }
     ],
     "rules": [
      "1. Permitted only for user RT and SYSTEM.",
      "2. The software clock and calendar are set forward if the adjustment is positive or stand still for the specified period if it is negative.",
-     "3. The time queue is checked and the schedule of all programs started by ØABSET is corrected.",
+     "3. The time queue is checked and the schedule of all programs started by @ABSET is corrected.",
      "4. The command adjusts the panel clock."
     ],
     "text": [
@@ -1735,13 +1735,13 @@
      "Parameters:",
      "",
      "<no. of time units>  time adjustment as a positive or negative number (decimal value).",
-     "<time unit>  see ØSET.",
+     "<time unit>  see @SET.",
      "",
      "Rules:",
      "",
      "1. Permitted only for user RT and SYSTEM.",
      "2. The software clock and calendar are set forward if the adjustment is positive or stand still for the specified period if it is negative.",
-     "3. The time queue is checked and the schedule of all programs started by ØABSET is corrected.",
+     "3. The time queue is checked and the schedule of all programs started by @ABSET is corrected.",
      "4. The command adjusts the panel clock.",
      "",
      "Example:",
@@ -5266,7 +5266,7 @@
      "@INITIAL-COMMAND \\<command string\\>",
      "",
      "Parameters:",
-     "\\<command string\\> the command and parameters are written on one line without Ø.",
+     "\\<command string\\> the command and parameters are written on one line without @.",
      "",
      "Rules:",
      "1. Permitted only for user SYSTEM.",
@@ -10928,7 +10928,7 @@
      "1000 .",
      "@",
      "",
-     "Change the number of unreserved pages from 33ₐ to 20ₐ."
+     "Change the number of unreserved pages from 33₈ to 20₈."
     ]
    },
    "questions": [],
@@ -13604,7 +13604,7 @@
      "",
      "Related commands:",
      "Related SINTRAN III commands: RFILE",
-     "WFÍLE",
+     "WFILE",
      "Related SINTRAN III Monitor calls: SETBS (MON 76)",
      "",
      "Format:",
