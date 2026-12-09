@@ -306,6 +306,12 @@ typedef struct MonSession {
      * MP-P2-N500 141402B). Starts off: inference - the line before the program (the command
      * that started it) ended at its break, which turned 5ECHO off. */
     bool          tin_driver_echo;
+    /* DFLAG bit 5ALEC of the own terminal, "whole buffer is echoed by driver": set by the driver
+     * at a break that leaves the buffer full (FYLLE = HENTE after the byte is put), cleared at
+     * any other break by the driver (13-MRES-SINI.NPL lines 89-95) and by a read that finds the
+     * buffer empty (line 247). While set, a byte the driver did not test gets no echo test when
+     * a read takes it (TTGET, lines 260-264). */
+    bool          tin_all_echoed;
 
     /* Command buffer (12B, the command line a program was started with) */
     char command_buffer[MON_COMMAND_BUFFER];

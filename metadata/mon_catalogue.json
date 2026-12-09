@@ -23412,7 +23412,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M92",
+     "title": "The terminal driver's count break and DFLAG 5ALEC: built; 511B DVIO's BRKMAX open (2026-12-09)",
+     "state": "not stated"
+    }
+   ],
    "tests": [
     "test_dvio_511B_sets_terminal_tables"
    ],
@@ -23420,7 +23426,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 5
   },
   {
    "octal": "512B",

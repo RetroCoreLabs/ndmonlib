@@ -23,6 +23,7 @@
 #include "mon_file_table.h"
 #include "mon_login.h"
 #include "mon_session.h"
+#include "mon_terminal_input.h"
 #include "mon_terminal_state.h"
 
 static int s_failed = 0;
@@ -1174,6 +1175,179 @@ static void echo_apart(void)
     s_n = 0;
 }
 
+/* A typed console for the driver tests below: the keys in s_keys, typed (is_typed), with the echo
+ * apart (write_echo). */
+static bool keys_typed(void *c)
+{
+    (void)c;
+    return true;
+}
+static ConsoleIO s_typed_keys = {.write_char = out_put, .read_char = keys_read, .peek_char = keys_peek,
+                                 .char_available = keys_there, .peek_waiting = keys_waiting,
+                                 .is_typed = keys_typed, .write_echo = echo_put};
+
+/* A session on the typed console with the driver's echo on (DFLAG 5ECHO, as after a read that
+ * found nothing waiting), break strategy bs and echo strategy es on the own terminal. */
+static void typed_session(MonSession *s, int32_t bs, int32_t es)
+{
+    mon_session_init(s);
+    s->console = &s_typed_keys;
+    (void)mon_session_serve(s);
+    (void)mon_set_break_strategy(1u, bs, NULL, 0u);
+    (void)mon_set_echo_strategy(1u, es, NULL);
+    s->tin_driver_echo = true;
+    s_n = 0;
+    s_out[0] = '\0';
+    echo_clear();
+}
+
+/* The count break of TBREAK (XC-P2-1.NPL lines 73-86, 026151B..026232B): with a break table, a
+ * character that does not break by the table breaks when NCBRK reaches BRKMAX; NCBRK is then 0.
+ * The driver turns its echo off at that break as at any other (13-MRES-SINI.NPL lines 89-95), so
+ * the next typed byte waits untested in the console. 503B sets BRKMAX from its byte count
+ * (MP-P2-N500.NPL lines 1887-1891). */
+static void count_break(void)
+{
+    MonTermFlags f;
+    MonTermChar r;
+    memset(&f, 0, sizeof f);
+    f.brkmax = 1u;
+    r = mon_terminal_char_step(&f, 5, NULL, 0, NULL, false, 'a');
+    check(r.brk && !r.drop && r.echo && f.ncbrk == 0u,
+          "count break: BRKMAX 1, a (no break in BRK5) breaks on the count, NCBRK back to 0");
+    memset(&f, 0, sizeof f);
+    f.brkmax = 2u;
+    r = mon_terminal_char_step(&f, 5, NULL, 0, NULL, false, 'a');
+    check(!r.brk && f.ncbrk == 1u, "count break: BRKMAX 2, the first a counts 1, no break");
+    r = mon_terminal_char_step(&f, 5, NULL, 0, NULL, false, 'b');
+    check(r.brk && f.ncbrk == 0u, "count break: BRKMAX 2, the second byte breaks");
+    memset(&f, 0, sizeof f);
+    f.brkmax = 1u;
+    r = mon_terminal_char_step(&f, -1, NULL, 0, NULL, false, 'a');
+    check(!r.brk && f.ncbrk == 0u, "count break: no break table, nothing counted (line 73)");
+
+    MonSession s;
+    MonSession *before = mon_session();
+    typed_session(&s, 5, 0);
+    mon_terminal_set_brkmax(1u, 1u);
+    s_keys = "ab";
+    mon_tin_arrive();
+    check(mon_tin_count() == 1u && !s.tin_driver_echo && strcmp(s_echo, "a") == 0,
+          "count break: a typed with BRKMAX 1 breaks, the driver's echo goes off, b waits untested");
+    mon_terminal_state_reset();
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
+/* DFLAG 5ALEC (13-MRES-SINI.NPL lines 89-95): at a break the driver sets it when the buffer is
+ * full after the byte is put (FYLLE = HENTE, "whole buffer is echoed by driver"), and TTGET then
+ * gives no echo to the bytes that came after (lines 260-263); a read that finds the buffer empty
+ * clears it (line 247). ndmonlib's buffer holds MON_TERM_INPUT_MAX bytes; SINTRAN III's own size
+ * is not measured (BUGS.md M7). */
+static char s_full[MON_TERM_INPUT_MAX + 4u];
+static void all_echoed(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    uint8_t b = 0;
+    bool brk = false;
+    typed_session(&s, 5, 0);
+    memset(s_full, 'x', MON_TERM_INPUT_MAX - 1u);
+    s_full[MON_TERM_INPUT_MAX - 1u] = '\r';
+    s_full[MON_TERM_INPUT_MAX] = 'Q';
+    s_full[MON_TERM_INPUT_MAX + 1u] = '\0';
+    s_keys = s_full;
+    mon_tin_arrive();
+    check(mon_tin_count() == MON_TERM_INPUT_MAX && !s.tin_driver_echo,
+          "5ALEC: the buffer is full at the break of CR, the driver's echo is off");
+    mon_tin_discard();
+    echo_clear();
+    check(mon_tin_take(false, &b, &brk) == MON_TIN_BYTE && b == 'Q' && s_echo_n == 0u,
+          "5ALEC: Q typed after the full buffer is read with no echo");
+    s_keys = "R";
+    check(mon_tin_take(false, &b, &brk) == MON_TIN_BYTE && b == 'R' && s_echo_n == 0u,
+          "5ALEC: R the same, while the flag stays");
+    check(mon_tin_take(false, &b, &brk) == MON_TIN_NONE, "5ALEC: nothing waiting");
+    s_keys = "S";
+    mon_tin_arrive();
+    check(strcmp(s_echo, "S") == 0, "5ALEC: cleared by the read that found nothing; S echoed by the driver");
+
+    /* a break with room left: no 5ALEC, the bytes after it are echoed by the reader (line 94) */
+    typed_session(&s, 5, 0);
+    s_keys = "x\rQ";
+    mon_tin_arrive();
+    mon_tin_discard();
+    echo_clear();
+    check(mon_tin_take(false, &b, &brk) == MON_TIN_BYTE && b == 'Q' && strcmp(s_echo, "Q") == 0,
+          "5ALEC not set: Q typed after the break is echoed when it is read");
+    mon_terminal_state_reset();
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
+/* The key timing of nd-lang BUGS P35 (SCRKEY with the real VTM in sintranx): VTINBT reads the
+ * first byte of a key with break 5 and echo 5 and each later byte with break 0 and echo -1, one
+ * byte per 503B. Driven here through the same steps 503B takes (mon_terminal_tables_from_read,
+ * BRKMAX from the count, mon_tin_take), with keys arriving between the reads. */
+static int key_read(int32_t bs, int32_t es)
+{
+    uint8_t b = 0;
+    bool brk = false;
+    mon_terminal_tables_from_read(1u, bs, NULL, es, NULL);
+    mon_terminal_set_brkmax(1u, 1u);
+    const int got = mon_tin_take(false, &b, &brk);
+    return got == MON_TIN_BYTE ? (int)b : -1;
+}
+
+static void vtm_key_timing(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+
+    /* A: a arrives while a read with break 0, echo -1 waits on an empty buffer */
+    typed_session(&s, 5, 5);
+    s.tin_driver_echo = false;
+    s_keys = "\033[42_";
+    (void)key_read(5, 5);
+    for (int i = 0; i < 4; i++) (void)key_read(0, -1);
+    s_keys = "";
+    check(key_read(0, -1) < 0 && s.tin_driver_echo, "key timing A: a read with echo -1 finds nothing");
+    echo_clear();
+    s_keys = "a";
+    mon_tin_arrive();
+    check(key_read(5, 5) == 'a', "key timing A: the next read takes a");
+    printf("key timing A: echo of a [%s]\n", s_echo);
+    check(s_echo_n == 0u, "key timing A: a is not echoed");
+
+    /* B: a typed after the key's last byte was read, while no read waits */
+    typed_session(&s, 5, 5);
+    s.tin_driver_echo = false;
+    s_keys = "\033[42_";
+    (void)key_read(5, 5);
+    for (int i = 0; i < 4; i++) (void)key_read(0, -1);
+    echo_clear();
+    s_keys = "a";
+    mon_tin_arrive();
+    check(key_read(5, 5) == 'a', "key timing B: the next read takes a");
+    printf("key timing B: echo of a [%s]\n", s_echo);
+    check(strcmp(s_echo, "a") == 0, "key timing B: a is echoed (ECH5)");
+
+    /* C: a typed while the first-byte read (break 5, echo 5) waits on an empty buffer */
+    typed_session(&s, 5, 5);
+    s.tin_driver_echo = false;
+    s_keys = "";
+    check(key_read(5, 5) < 0 && s.tin_driver_echo, "key timing C: the first-byte read finds nothing");
+    echo_clear();
+    s_keys = "a";
+    mon_tin_arrive();
+    check(key_read(5, 5) == 'a', "key timing C: the read takes a");
+    printf("key timing C: echo of a [%s]\n", s_echo);
+    check(strcmp(s_echo, "a") == 0, "key timing C: a is echoed (ECH5)");
+    mon_terminal_state_reset();
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 /* 303B ELOFF and 302B ELON from an ND-100 background program on its terminal: the skip return with A 0
  * each time, twice in a row too (nd-lang docs/measurements/escape-local-off-2026-12-07.md, probe ELOFA,
  * lane 2). 303B sets FLAGB 5ESCLOFF, 302B clears it (NPL RP-P2-MONCALLS.NPL ELON/ELOFF). */
@@ -1558,6 +1732,9 @@ int main(void)
     program_end_terminal();
     escape_break();
     echo_apart();
+    count_break();
+    all_echoed();
+    vtm_key_timing();
     escape_local_function();
     escape_local_chars();
     terminal_line_info();

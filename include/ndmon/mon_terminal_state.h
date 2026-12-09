@@ -88,6 +88,8 @@ typedef struct {
     int32_t break_strategy;     /* Current break strategy */
     int32_t echo_strategy;      /* Current echo strategy */
     uint32_t max_chars;         /* Maximum characters before auto-break */
+    uint16_t ncbrk;             /* NCBRK, characters since the last break (MonTermFlags) */
+    uint16_t brkmax;            /* BRKMAX, 0 none (mon_terminal_set_brkmax) */
     bool eight_bit_io;          /* 8-bit I/O mode (336B function 12B) */
     int32_t terminal_type;      /* SINTRAN terminal type (16B MGTTY / 17B MSTTY,
                                  * 336B function 101B). 0 = NOT SET: programs
@@ -181,6 +183,10 @@ typedef struct {
     uint16_t brechofl;
     uint16_t dflag_line;
     uint16_t tinfo;
+    /* NCBRK: the characters counted since the last break, and BRKMAX: the count that breaks,
+     * 0 for none (TBREAK, XC-P2-1.NPL lines 73-86, 026151B..026232B). */
+    uint16_t ncbrk;
+    uint16_t brkmax;
 } MonTermFlags;
 
 /* SINTRAN default escape character (VESCAPE): ASCII ESC, octal 033. */
@@ -258,6 +264,14 @@ bool mon_terminal_take_break(uint32_t device_no, uint8_t ch);
  * words, take on the terminal's own words (310B). */
 MonTermChar mon_terminal_peek_char(MonTermFlags* flags, uint32_t device_no, uint8_t ch);
 MonTermChar mon_terminal_take_own_char(uint32_t device_no, uint8_t ch);
+/* As mon_terminal_take_own_char with TECHO left out (TTGET when DFLAG 5ALEC is set: "all
+ * characters already echoed", 13-MRES-SINI.NPL lines 261-264): TBREAK and the driver's use of
+ * the result only. */
+MonTermChar mon_terminal_take_own_char_no_echo(uint32_t device_no, uint8_t ch);
+
+/* BRKMAX of the terminal: the ND-500 terminal read (503B DVINST, 511B DVIO) sets it from its
+ * byte count before it reads (MP-P2-N500.NPL lines 1887-1891, 141322B..141331B). */
+void mon_terminal_set_brkmax(uint32_t device_no, uint16_t brkmax);
 
 /* What a 503B read does to the terminal's own tables before it reads (NINST): -1 none, 0 to 8
  * a table (7 takes break_words / echo_words, four words, when given), anything else keeps the

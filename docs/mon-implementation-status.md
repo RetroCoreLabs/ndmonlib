@@ -60,7 +60,7 @@ Table columns:
 | `317B` | ExecuteCommand (UECOM) | Validated | 86 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
-| `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
+| `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
 ## In progress - 84
 

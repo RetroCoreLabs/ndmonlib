@@ -34,17 +34,27 @@ static void tin_push(uint8_t byte, bool brk) {
  * write_echo when it has one). Returns true when
  * the byte was stored. */
 static bool tin_step_in(uint8_t byte) {
+    MonSession* s = mon_session();
     const ConsoleIO* c = mon_file_table_get_console();
-    if (!c || !c->converts_when_typed) byte = mon_terminal_in_byte(mon_session(), byte);
-    const MonTermChar tc = mon_terminal_take_own_char(TIN_DEVICE, byte);
+    if (!c || !c->converts_when_typed) byte = mon_terminal_in_byte(s, byte);
+    /* With the driver's echo off this is TTGET taking a byte the driver did not test: no echo
+     * test while 5ALEC is set (13-MRES-SINI.NPL lines 260-264). */
+    const bool driver = s->tin_driver_echo;
+    const MonTermChar tc = (!driver && s->tin_all_echoed) ? mon_terminal_take_own_char_no_echo(TIN_DEVICE, byte)
+                                                          : mon_terminal_take_own_char(TIN_DEVICE, byte);
     if (tc.drop) {
         mon_terminal_echo_byte(TIN_DEVICE, 7);
         return false;
     }
     if (tc.echo) mon_terminal_echo_byte(TIN_DEVICE, byte);
     tin_push(byte, tc.brk);
-    /* A break turns the driver's echo off (DFLAG BZERO 5ECHO, MP-P2-TERM-DRIV 055100B). */
-    if (tc.brk) mon_session()->tin_driver_echo = false;
+    /* A break turns the driver's echo off (DFLAG BZERO 5ECHO, MP-P2-TERM-DRIV 055100B), and
+     * the driver sets 5ALEC when the buffer is full after the put, else clears it
+     * (13-MRES-SINI.NPL lines 89-95, 017-S3SMPIT 055256B..055270B). */
+    if (tc.brk && driver) {
+        s->tin_driver_echo = false;
+        s->tin_all_echoed = (s->tin_count == MON_TERM_INPUT_MAX);
+    }
     return true;
 }
 
@@ -56,6 +66,7 @@ static void tin_read_found_empty(const ConsoleIO* c) {
     if (s->tin_count > 0) return;
     if (c && c->peek_char && c->peek_char(c->context) >= 0) return;
     s->tin_driver_echo = true;
+    s->tin_all_echoed = false;   /* DFLAG BZERO 5ALEC (13-MRES-SINI.NPL line 247) */
 }
 
 void mon_tin_arrive(void) {

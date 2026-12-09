@@ -6,6 +6,31 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M92 - The terminal driver's count break and DFLAG 5ALEC: built; 511B DVIO's BRKMAX open (2026-12-09)
+
+Read in SINTRAN III's NPL source (NDInsight SINTRAN/NPL-SOURCE and NPL-SOURCE-2), not measured
+on lane 2:
+- TBREAK (XC-P2-1.NPL lines 73-86, 026151B..026232B) counts each character that has a break table
+  and is not refused in NCBRK, sets it to 0 at every break, and breaks a character that does not
+  break by the table when BRKMAX is not 0 and NCBRK has reached it (the count break). The driver
+  then turns its echo off as at any break (13-MRES-SINI.NPL lines 89-95).
+- At a break the driver sets DFLAG 5ALEC when the buffer is full after the byte is put (FYLLE =
+  HENTE), else clears it; TTGET clears it when a read finds the buffer empty (line 247), and while
+  it is set gives no echo test to a byte the driver did not test (lines 260-264).
+- 503B DVINST sets BRKMAX from its byte count MAXBYT, 511B DVIO from its own word 11MXBRK
+  (MP-P2-N500.NPL lines 1887-1891).
+
+Built: NCBRK and BRKMAX in the terminal words (MonTermFlags), the count break in
+mon_terminal_char_step, BRKMAX from 503B's byte count, and 5ALEC as the session's tin_all_echoed
+(mon_terminal_input.c). Tests count_break and all_echoed in test_sessions (7 checks failed first).
+
+Open:
+- 511B DVIO does not set BRKMAX: which of its arguments is 11MXBRK is not known, so it leaves the
+  value the terminal had.
+- 5ALEC needs a full buffer; ndmonlib's buffer holds MON_TERM_INPUT_MAX bytes and SINTRAN III's
+  own size is not measured (M7), so the point where it is set is not SINTRAN's.
+- The NCBRK use in RP-P2-MONCALLS.NPL lines 2961-2963 (BHOLD+NCBRK against BRKMAX) is not read.
+
 ## M91 - COSMOS file access as a client: LIST-FILES and COPY-FILE with a remote name built; FILE-STATISTICS and the rest stop by name (open, 2026-12-09)
 
 `LIST-FILES D100(SYS).` in sintranx printed `LIST-FILES with a character other than A-Z, 0-9, ...`:

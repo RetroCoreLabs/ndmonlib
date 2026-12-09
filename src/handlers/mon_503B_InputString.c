@@ -190,6 +190,11 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
                                       have_ew ? ew : NULL);
         break_strat = mon_get_break_strategy(term_dev);
         echo_strat = mon_get_echo_strategy(term_dev);
+        /* BRKMAX from the byte count, for TBREAK's count break (MP-P2-N500.NPL lines 1887-1891,
+         * 141322B..141331B: 503B DVINST gives MAXBYT). 511B DVIO gives its own word 11MXBRK
+         * there, which is not mapped to an argument here: 511B leaves BRKMAX as it is (BUGS.md
+         * M92). */
+        if (ctx->mon_number == 0503u) mon_terminal_set_brkmax(term_dev, (uint16_t)max_bytes);
     }
 
     /* Break table handling:
