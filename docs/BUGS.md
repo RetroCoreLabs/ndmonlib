@@ -6,6 +6,18 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M101 - SET-TERMINAL-TYPE through the shell helper `mon_shell_set_terminal_type` does not read the line as SINTRAN III (open, 2026-12-09)
+
+SINTRAN III (lane 2, nd-lang `docs/measurements/set-terminal-type-forms-2026-12-09.md`; CSTTY 075302B with AGPAR
+and GPAR): `SET-TERMINAL-TYPE,,103` and `SET-TERMINAL-TYPE ,103` set the own terminal to 103,
+`SET-TERMINAL-TYPE ,,103` sets 0, `SET-TERMINAL-TYPE,103` and `SET-TERMINAL-TYPE 103` take 103 as the terminal number
+and print ILLEGAL PARAMETER. The @ prompt's command layer (`mon_command_line.c`, test `command_line`) does all of
+these. The helper `mon_shell_set_terminal_type` (`mon_terminal_types.c`), which nd100x and nd500x call only when
+their shell runs without ndmonlib's commands, takes the last word it is given as the type when it starts with a
+digit. nd100x gives it the line cut at spaces (`parse_tokens`, `nd100x_shell.c`; nd500x's cut not read), so there: `SET-TERMINAL-TYPE 103` sets 103, and `SET-TERMINAL-TYPE ,103` or `,,103` lists the
+VTM types instead. The words it is given have lost whether a space or a comma followed the command name, so it
+cannot read the line as GPAR does; the fix is to hand it the whole line. Not done.
+
 ## M96 - Stop on a full page (52B bit 2, TERMINAL-MODE's third answer): built; the cases below are open (open, 2026-12-09)
 
 Built as a port of the terminal driver's SCREEN word (13-MRES-SINI.NPL 110065B..110105B input,

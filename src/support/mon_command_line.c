@@ -512,11 +512,15 @@ static int terminal_of(const char* text, MonSession** t) {
     return 1;
 }
 
+/* The terminal number is checked before TERMINAL TYPE: is asked: CSTTY 075302B reads it (AGPAR 035705B) and finds
+ * its datafield (LOGPH 010376B) before it reads the type (GPAR 035720B at 075342B). Measured on lane 2: SET-TERMINAL-TYPE
+ * LIST is refused with no question, and SET-TERMINAL-TYPE,103 and SET-TERMINAL-TYPE 103 (103 the terminal number,
+ * no such terminal) print ILLEGAL PARAMETER with no question (nd-lang
+ * docs/measurements/set-terminal-type-forms-2026-12-09.md). */
 static int check_terminal(const Fields* f, const char* text, char* why, size_t why_max) {
-    long n;
+    MonSession* t;
     (void)text; (void)why; (void)why_max;
-    /* SET-TERMINAL-TYPE LIST was refused with no question */
-    if (f->n > 0 && f->f[0][0] && !decimal(f->f[0], &n)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    if (f->n > 0 && terminal_of(f->f[0], &t) != 0) return MON_COMMAND_DONE;
     return MON_COMMAND_ASK;
 }
 

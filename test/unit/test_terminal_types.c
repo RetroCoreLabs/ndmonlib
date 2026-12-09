@@ -102,10 +102,13 @@ static void test_set_then_16b(const char *vtm)
 
     char out[512];
     FILE *f = fmemopen(out, sizeof out, "w");
+    /* This helper takes the last word it is given as the type (BUGS M101). On SINTRAN III the own terminal is set
+     * with SET-TERMINAL-TYPE,,6 or SET-TERMINAL-TYPE ,6; SET-TERMINAL-TYPE ,,6 (a space first) sets 0 (lane 2, nd-lang
+     * docs/measurements/set-terminal-type-forms-2026-12-09.md). */
     char *argv6[] = {"SET-TERMINAL-TYPE", "", "", "6"};
     mon_shell_set_terminal_type(f, 4, argv6, 1);
     fclose(f);
-    CHECK(mon_get_terminal_type(1) == 6, "SET-TERMINAL-TYPE ,,6 stores 6 for device 1");
+    CHECK(mon_get_terminal_type(1) == 6, "SET-TERMINAL-TYPE,,6 stores 6 for device 1");
     if (vtm) CHECK(strstr(out, "Terminal type set to 6 (DEC VT100 (80 columns)).") != NULL,
                    "the name from the VTM file");
 

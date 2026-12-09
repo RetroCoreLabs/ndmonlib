@@ -463,6 +463,24 @@ static void terminal(void)
     told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:  -    1" NL);
     told("SET-TERMINAL-TYPE ,65536", NULL, NULL, NL);
     told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:       0" NL);
+    /* The forms of the line, lane 2 as LANE2 on terminal 1 (nd-lang
+     * docs/measurements/set-terminal-type-forms-2026-12-09.md). CSTTY 075302B reads the number with AGPAR and the
+     * type with GPAR (GPAR.md): one space or comma after the name is the separator, spaces after it are passed
+     * over, and a comma there is the empty number and stays as the separator before the type. */
+    told("SET-TERMINAL-TYPE,,103", NULL, NULL, NL);
+    told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:     103" NL);
+    told("SET-TERMINAL-TYPE ,,7", NULL, NULL, NL);   /* the type is the empty field between the commas: 0 */
+    told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:       0" NL);
+    told("SET-TERMINAL-TYPE ,103", NULL, NULL, NL);
+    told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:     103" NL);
+    told("SET-TERMINAL-TYPE ,,103", NULL, NULL, NL);
+    told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:       0" NL);
+    told("SET-TERMINAL-TYPE,103", NULL, NULL, "ILLEGAL PARAMETER" NL);   /* 103 is the terminal number */
+    told("SET-TERMINAL-TYPE 103", NULL, NULL, "ILLEGAL PARAMETER" NL);
+    told("SET-TERMINAL-TYPE 1,103", NULL, NULL, NL);
+    told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:     103" NL);
+    told("SET-TERMINAL-TYPE", "", "103", "TERMINAL NUMBER: " NL "TERMINAL TYPE: 103" NL NL);
+    told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:     103" NL);
     told("SET-TERMINAL-TYPE LIST", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
     told("SET-TERMINAL-TYPE 999,53", NULL, NULL, "ILLEGAL PARAMETER" NL);
     told("GET-TERMINAL-TYPE -1", NULL, NULL, "ILLEGAL PARAMETER" NL);
