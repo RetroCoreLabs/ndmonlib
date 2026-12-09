@@ -1469,6 +1469,7 @@ static int fake_page_back(void *cpu, unsigned pit, unsigned page, char *why, siz
     return 0;
 }
 
+static uint32_t fake_pit_read(void *cpu, unsigned pit, unsigned page);
 static MonResult overlay_call(int hooks, unsigned seg, unsigned f1, unsigned n1, unsigned f2, unsigned n2)
 {
     MonContext ctx;
@@ -1478,6 +1479,7 @@ static MonResult overlay_call(int hooks, unsigned seg, unsigned f1, unsigned n1,
         ctx.nd100_pit_write = fake_pit_write;
         ctx.nd100_swap_write = fake_swap_write;
         ctx.nd100_page_back = fake_page_back;
+        ctx.nd100_pit_read = fake_pit_read;
     }
     MonArgs_323B a;
     memset(&a, 0, sizeof a);
@@ -1630,6 +1632,28 @@ static void reentrant_write(void)
     s_copy_fails = 0;
     rt->w[MON_RT_RSEGM] = 0;
     check(violation(0040000u | 0100u | 061u) == 0 && s_copies == 1, "no reentrant segment (SEGMC 0): not WREENT's");
+    /* Lane 2, nd-lang probe MONSO8 (docs/measurements/reentrant-segments-over-another-2026-12-09.md section 4):
+     * 323B 0, DS1D over pages 60B-67B, 140000B := 222 (the program's own copy of page 60B), then DSD over pages
+     * 40B-47B: 140000B reads 222 and 140001B DS1D's 050077B - the copy is kept, not the swap copy (111); back to 0
+     * (pages 40B-47B): 140000B still reads 222. Pages 61B-67B, never written, get the swap copy back. */
+    for (unsigned k = 0; k < 64u; k++)
+        s_pit[1][k] = ((uint32_t)0160000u << 16) | k;
+    prog->swap_written = false;
+    check(overlay_call(1, 0, 0, 0100, 0, 0) == MON_SUCCESS && overlay_call(1, 0132, 060, 010, 0100, 0) == MON_SUCCESS
+              && violation(0040000u | 0100u | 060u) == 1,
+          "MONSO8: 323B 0, DS1D over pages 60B-67B, a write to 140000B: the program's own copy of page 60B");
+    memset(s_back, 0, sizeof s_back);
+    s_page_backs = 0;
+    check(overlay_call(1, 0134, 040, 010, 0100, 0) == MON_SUCCESS && s_back[1][060] == 0 && s_back[1][061] == 1
+              && s_back[1][067] == 1 && s_page_backs == 7 && s_pit[1][060] == (((uint32_t)0160000u << 16) | 0160u),
+          "MONSO8 case 9: DSD over pages 40B-47B: page 60B keeps the program's own copy (222, 050077B), pages "
+          "61B-67B get the swap copy back");
+    memset(s_back, 0, sizeof s_back);
+    s_page_backs = 0;
+    check(overlay_call(1, 0, 040, 010, 0100, 0) == MON_SUCCESS && s_back[1][060] == 0 && s_back[1][040] == 1
+              && s_page_backs == 010 && s_pit[1][060] == (((uint32_t)0160000u << 16) | 0160u),
+          "MONSO8 case A: back to 0: pages 40B-47B get the swap copy back, page 60B still the own copy (222)");
+    rt->w[MON_RT_RSEGM] = 0;
     prog->swap_written = false;
     memset(s_pit, 0, sizeof s_pit);
 }

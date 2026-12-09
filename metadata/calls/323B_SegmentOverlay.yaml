@@ -136,6 +136,8 @@ emulation:
       evidence: 'nd-lang tools/image/nd100-probes/MONSO2.MAC on lane 2, pack with DS1D (nd-lang docs/measurements/reentrant-segments-2026-12-04.md section 5)'
     - what: 'A segment over another one (SegmentNo not 0 with RSEGM not 0). DS1D over pages 60B-67B, 140000B := 222 (the program gets its own copy of that page), then DSD over the same pages: 140000B, 140001B and 150000B read DSD''s own 135007B, 114536B, 142065B; the copy is not seen. A write of 555 there is kept (a copy of DSD''s page). DS1D over the same pages again: DS1D''s own 144151B, 050077B, 054622B, so neither copy is kept. DSD over pages 40B-47B: 100000B reads DSD''s 044762B, and 140000B (page 60B, now in no area) reads the swap copy: 111 written before the first 323B, 0 when nothing was written. Back to 0: 100000B the swap copy again (444). The next program reads DS1D''s own words. Page tables not read, only memory words.'
       evidence: 'nd-lang tools/image/nd100-probes/MONSO5.MAC and MONSO7.MAC on lane 2, pack with DS1D and DSD (lane2-commands/SEGD.cmds; nd-lang docs/measurements/reentrant-segments-over-another-2026-12-09.md)'
+    - what: 'A page the program wrote under the old segment, in the old area but not in the new one. DS1D over pages 60B-67B, 140000B := 222 (the program''s own copy of page 60B), then DSD over pages 40B-47B: 140000B reads 222 and 140001B reads DS1D''s 050077B, so the copy is kept (not the swap copy 111); 150000B (page 64B, never written) reads the swap copy 030701B. Back to 0 (pages 40B-47B): 140000B still 222.'
+      evidence: 'nd-lang tools/image/nd100-probes/MONSO8.MAC on lane 2, pack with DS1D and DSD (lane2-commands/SEGD.cmds; nd-lang docs/measurements/reentrant-segments-over-another-2026-12-09.md section 4)'
 calling:
   nd100:
     measured:
@@ -181,3 +183,8 @@ changes:
     old: 'a reentrant segment over another one stopped by name (ndmonlib BUGS.md M45)'
     new: 'SegmentNo not 0 with RSEGM not 0: the pages of the old areas that are not in the new areas get the swap copy back (as SegmentNo 0 does), the new area pages point at the new segment''s own pages, RSEGM set, P+1. A copy a write made of a segment page is not kept. Stops by name as before when there is no swap copy or an area page has no segment page.'
     why: 'OEB-FIRE1-A00, PG-MAIN-NO-K66, WP-MAIN-NO-M07/M08, BG-PR0-EN-C04, NOTIS-DS-NO-D03 and WP-MAIN-N09 stopped in sintranx at their second 323B. SPLRE runs the same steps as over no segment; the page faults after it are not carved, so the effect was measured on lane 2 with nd-lang probes MONSO5 and MONSO7.'
+  - date: '2026-12-09'
+    field: emulation
+    old: 'a segment over another one, or SegmentNo 0, gave every old area page outside the new areas the swap copy back, also a page the program had its own copy of (a write made it)'
+    new: 'a page the program has its own copy of (its entry has WPM, which a segment entry never has) keeps that copy; the other old area pages outside the new areas get the swap copy back as before'
+    why: 'Measured on lane 2 with nd-lang probe MONSO8: after a write into DS1D''s page 60B, DSD over pages 40B-47B and back to 0 both leave the written word. The old rule dropped the program''s own data.'
