@@ -526,6 +526,33 @@ static void help(void)
     }
 }
 
+/* The two lines from the test sintranx (2026-12-09): LIST-FILES VTP,, is the name VTP - the files whose names start
+ * VTP - to the terminal, LIST-FILES ,, every file of the user to the terminal. Lane 2 the same with A,, and ,,
+ * (nd-lang docs/measurements/command-params-lane2-2026-12-09.md: li-fi a,, A:SYMB and AB:DATA, li-fi ,, all
+ * three; S3FS CLPAR 044777B, COLFI 033604B-033617B). */
+static void list_files_empty_output(void)
+{
+    file("LANE2/VTPA.SYMB");
+    file("LANE2/VTPB.DATA");
+    file("LANE2/QVT.SYMB");
+    {
+        const int r = type("LIST-FILES VTP,,", NULL, NULL, NULL);
+        const int ok = r == MON_COMMAND_DONE && strstr(s_out, "(PACK-ONE:LANE2)VTPA:SYMB;1" NL) != NULL &&
+                       strstr(s_out, "(PACK-ONE:LANE2)VTPB:DATA;1" NL) != NULL && strstr(s_out, "QVT") == NULL &&
+                       strstr(s_out, "NO SUCH") == NULL;
+        if (!ok) printf("got %d [%s] %s\n", r, s_out, s_step.why);
+        check(ok, "LIST-FILES VTP,, lists VTPA and VTPB on the terminal, not QVT");
+    }
+    {
+        const int r = type("LIST-FILES ,,", NULL, NULL, NULL);
+        const int ok = r == MON_COMMAND_DONE && strstr(s_out, "(PACK-ONE:LANE2)VTPA:SYMB;1" NL) != NULL &&
+                       strstr(s_out, "(PACK-ONE:LANE2)VTPB:DATA;1" NL) != NULL &&
+                       strstr(s_out, "(PACK-ONE:LANE2)QVT:SYMB;1" NL) != NULL && strstr(s_out, "NO SUCH") == NULL;
+        if (!ok) printf("got %d [%s] %s\n", r, s_out, s_step.why);
+        check(ok, "LIST-FILES ,, lists every file on the terminal");
+    }
+}
+
 static void listing(void)
 {
     file("UTILITY/BACKUP.PROG");
@@ -1827,6 +1854,7 @@ int main(void)
     terminal();
     help();
     listing();
+    list_files_empty_output();
     output_files();
     mode_jobs();
     mode_vectors();
