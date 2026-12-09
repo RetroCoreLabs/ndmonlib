@@ -13,7 +13,7 @@
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 45,
+  "open_bugs": 46,
   "cpu": {
    "nd100": {
     "calls_with_form": 88,
