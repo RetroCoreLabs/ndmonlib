@@ -1124,6 +1124,15 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
         if (*p != ')' || k == 0) return not_measured(why, why_max, "LIST-FILES with a user part "
                                                     "other than (A-Z, 0-9, -)");
         p++;
+        if (*p == '.') {
+            /* (SYS). : a remote form with no system name in front. Lane 2, where the remote file-access
+             * programs are not loaded, asked OUTPUT FILE: and printed FILE-ACCESS REENTRANT SEGMENTS NOT LOADED
+             * (260B; nd-lang docs/measurements/command-params-lane2-2026-12-09.md). With a COSMOS file-access client
+             * in this host it was not measured, and it is not the client's SYS(USER). form (is_remote_name). */
+            if (!s_remote_files) return list_refuse(lines, 0260u /* mon_error_text.c */);
+            return not_measured(why, why_max, "LIST-FILES (USER). with no system name while a COSMOS "
+                                "file-access client is there (not measured)");
+        }
     }
     for (k = 0; is_name_char(*p); p++) {
         if (k + 1 >= sizeof name) return not_measured(why, why_max, "a file name this long");
@@ -1188,10 +1197,7 @@ int mon_command_copy_file(const char* params, char* why, size_t why_max) {
     params = names_in_capitals(params, caps, sizeof caps);
     if (!params) return not_measured(why, why_max, "a parameter text this long");
     char f[4][96];
-    char dest[96];
     int n = split_fields(params, f, 4);
-    int dest_new = 0, side = 0, r;
-    size_t len;
 
     if (n < 0 || n > 2) return not_measured(why, why_max, "COPY-FILE with more than two "
                                             "parameters or a space in one");
@@ -1200,6 +1206,58 @@ int mon_command_copy_file(const char* params, char* why, size_t why_max) {
     if (n == 0) return ask(why, why_max, "DESTINATION FILE: ");
     if (n == 1 || f[1][0] == '\0') return ask(why, why_max, "SOURCE FILE: ");
     if (f[0][0] == '\0') return not_measured(why, why_max, "COPY-FILE with an empty destination");
+    return mon_command_copy_file_given(f[0], f[1], why, why_max);
+}
+
+int mon_command_copy_file_given(const char* dest_text, const char* src_text, char* why, size_t why_max) {
+    char f[2][96];
+    char dest[96];
+    int dest_new = 0, side = 0, r;
+    size_t len;
+    if (strlen(dest_text) >= sizeof f[0] || strlen(src_text) >= sizeof f[1])
+        return not_measured(why, why_max, "a COPY-FILE parameter this long");
+    for (len = 0; dest_text[len]; len++) f[0][len] = (char)toupper((unsigned char)dest_text[len]);
+    f[0][len] = '\0';
+    for (len = 0; src_text[len]; len++) f[1][len] = (char)toupper((unsigned char)src_text[len]);
+    f[1][len] = '\0';
+    if (f[0][0] == '\0' || f[1][0] == '\0') {
+        /* An empty name is the abbreviation every file of the user fits. Lane 2, LANE2 with three files
+         * (nd-lang docs/measurements/command-params-lane2-2026-12-09.md): an empty source (C6 ,A; C7,,; ,,) printed
+         * "" and AMBIGUOUS FILE NAME before the destination was looked at; an empty destination with the source A
+         * found (,A) the same. Fewer than two files, and an empty destination with a source that is not one
+         * file's full name, were not measured. */
+        const char* me = mon_config_get_current_user();
+        char user[64];
+        MonFileListEntry* all;
+        size_t count = 0, k;
+        if (!me || !me[0]) return not_measured(why, why_max, "no logged-in user is set");
+        for (k = 0; me[k] && k + 1 < sizeof user; k++) user[k] = (char)toupper((unsigned char)me[k]);
+        user[k] = '\0';
+        all = malloc(sizeof *all * 4096u);
+        if (!all) return not_measured(why, why_max, "no memory for the file list");
+        if (mon_file_list(user, "", "", all, 4096u, &count, why, why_max) != 0) {
+            free(all);
+            return MON_COMMAND_NOT_SUPPORTED;
+        }
+        if (f[1][0] != '\0') {
+            /* the source must be one file named in full: NAME:TYPE as listed, or a NAME only one file has (A was
+             * A:SYMB beside AB:DATA on lane 2) */
+            size_t exact = 0;
+            for (k = 0; k < count; k++) {
+                const char* nt = all[k].name_type;
+                const size_t len = strlen(f[1]);
+                if (strcmp(nt, f[1]) == 0 || (!strchr(f[1], ':') && strncmp(nt, f[1], len) == 0 && nt[len] == ':'))
+                    exact++;
+            }
+            if (exact != 1) count = 0;
+        }
+        free(all);
+        if (count < 2)
+            return not_measured(why, why_max, "COPY-FILE with an empty name and fewer than two files, or an empty "
+                                "destination with a source not named in full (not measured)");
+        say_named("", (uint32_t)MON_ERR_AMBIGUOUS_FILE_NAME);
+        return MON_COMMAND_DONE;
+    }
     if (is_remote_name(f[0]) || is_remote_name(f[1])) {
         char both[2 * sizeof f[0] + 2];
         snprintf(both, sizeof both, "%s,%s", f[0], f[1]);
@@ -1224,9 +1282,12 @@ int mon_command_copy_file(const char* params, char* why, size_t why_max) {
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
     /* The refusals measured, each printed with the name as typed (r2, r3) */
     if ((side == 1 && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_FILE_ALREADY_EXISTS ||
-                       r == MON_ERR_NOT_DIRECTORY_ACCESS || r == MON_ERR_NO_SUCH_USER_MAIN)) ||
+                       r == MON_ERR_NOT_DIRECTORY_ACCESS || r == MON_ERR_NO_SUCH_USER_MAIN ||
+                       r == MON_ERR_AMBIGUOUS_FILE_NAME)) ||
         (side == 2 && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_NOT_READ_ACCESS ||
-                       r == MON_ERR_NO_SUCH_USER_MAIN))) {
+                       r == MON_ERR_NO_SUCH_USER_MAIN || r == MON_ERR_AMBIGUOUS_FILE_NAME))) {
+        /* AMBIGUOUS FILE NAME: COPY-FILE C6 ,A and C7,, printed "" (an empty source, every file fits) and COPY-FILE ,A
+         * the same for the empty destination (lane 2, nd-lang docs/measurements/command-params-lane2-2026-12-09.md) */
         say_named(side == 1 ? dest : f[1], (uint32_t)r);
         return MON_COMMAND_DONE;
     }

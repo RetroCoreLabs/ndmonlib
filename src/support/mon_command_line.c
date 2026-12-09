@@ -451,12 +451,10 @@ static int run_list_files(const Fields* f, const char* text, char* why, size_t w
 }
 
 static int run_copy_file(const Fields* f, const char* text, char* why, size_t why_max) {
-    char params[2 * FIELD_MAX];
     (void)text;
-    if (f->n != 2 || field(f, 0)[0] == '\0' || field(f, 1)[0] == '\0')
-        return no(why, why_max, "COPY-FILE with an empty or a third parameter");
-    snprintf(params, sizeof params, "%s,%s", f->f[0], f->f[1]);
-    return mon_command_copy_file(params, why, why_max);
+    if (f->n != 2) return no(why, why_max, "COPY-FILE with other than two parameters");
+    /* both read by CLPAR; an empty one is a name every file fits (lane 2: C6 ,A printed "" and AMBIGUOUS FILE NAME) */
+    return mon_command_copy_file_given(f->f[0], f->f[1], why, why_max);
 }
 
 static int run_terminal_mode(const Fields* f, const char* text, char* why, size_t why_max) {

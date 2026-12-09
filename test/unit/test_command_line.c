@@ -546,15 +546,18 @@ static void listing(void)
     asked("li-fi ,", NULL, NULL, "OUTPUT FILE: ");
     asked("li-fi zz", NULL, NULL, "OUTPUT FILE: ");
     asked("li-us,,", NULL, NULL, "OUTPUT FILE: ");
-    /* "C6 ,ZZ": C6, an empty source file and ZZ not read; lane 2 printed "" and AMBIGUOUS FILE NAME (the empty
-     * source), not built here, so it stops by name instead of copying ZZ */
-    stops("copy-file c6 ,zz", NULL);
-    check(!there("LANE2/C6.SYMB"), "copy-file c6 ,zz copied nothing");
     check(type("list-files zz,terminal", NULL, NULL, NULL) == MON_COMMAND_DONE &&
           strstr(s_out, "(PACK-ONE:LANE2)ZZ:SYMB;1" NL) != NULL, "list-files zz,terminal");
     told("LIST-FILES ZZ,NOSUCH", NULL, NULL, NL "NO SUCH FILE NAME" NL);
     asked("COPY-FILE", "\"NEW\"", NULL, "DESTINATION FILE: \"NEW\"" NL "SOURCE FILE: ");
     told("COPY-FILE \"NEW:SYMB\",ZZ:SYMB", NULL, NULL, "");
+    /* "C6 ,ZZ": C6, then an empty source file (the space ended C6, the comma ended the empty one), ZZ not read.
+     * Lane 2 with three files: "" and AMBIGUOUS FILE NAME; LANE2 holds ZZ and NEW here. ",ZZ": the empty
+     * destination the same (nd-lang docs/measurements/command-params-lane2-2026-12-09.md) */
+    told("copy-file c6 ,zz", NULL, NULL, NL "\"\"" NL "AMBIGUOUS FILE NAME" NL);
+    told("copy-file ,zz", NULL, NULL, NL "\"\"" NL "AMBIGUOUS FILE NAME" NL);
+    /* (SYS). with no system name and no file-access client here: OUTPUT FILE:, then 260B (lane 2) */
+    told("li-fi (system).,,", NULL, NULL, NL "FILE-ACCESS REENTRANT SEGMENTS NOT LOADED" NL);
     check(there("LANE2/NEW.SYMB"), "copied");
 }
 

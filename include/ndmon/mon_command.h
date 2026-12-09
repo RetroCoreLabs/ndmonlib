@@ -134,6 +134,9 @@ int mon_command_list_files(const char* params, char* why, size_t why_max);
  *                NOT DIRECTORY ACCESS (another user), NO SUCH USER NAME IN MAIN DIRECTORY;
  *   source:      NO SUCH FILE NAME, NOT READ ACCESS, NO SUCH USER NAME IN MAIN DIRECTORY. */
 int mon_command_copy_file(const char* params, char* why, size_t why_max);
+/* COPY-FILE with both parameters given as the @ prompt read them (S3FS CLPAR: either may be empty, which is the
+ * name that every file fits); asks nothing. */
+int mon_command_copy_file_given(const char* dest, const char* src, char* why, size_t why_max);
 
 /* A file name on another system (D100(SYSTEM). and the other forms of src/cosmos/mon_fa_client.h)
  * is handed to a hook that the COSMOS file-access client installs (mon_fa_client_set_host); with
