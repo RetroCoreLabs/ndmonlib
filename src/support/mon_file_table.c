@@ -4710,3 +4710,66 @@ int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, cha
     }
     return 0;
 }
+
+/* ---- COPY-FILE with the other end on another system (mon_file_table.h; BUGS.md M91) ---- */
+
+int mon_file_copy_in(const char* dest, int dest_new, const uint8_t* p, size_t n, char* why,
+                     size_t why_max) {
+    char me_upper[SINTRAN_MAX_USER + 1];
+    char dpath[512], text[200];
+    FILE* outf;
+    int r = current_user_upper(me_upper, why, why_max), bad = 0, dflag = 0;
+    if (r) return r;
+    /* The destination is found or made as the local COPY-FILE does it (mon_file_copy). */
+    r = copy_destination(dest, dest_new, me_upper, dpath, sizeof dpath, why, why_max);
+    if (r) return r;
+    if (file_is_open(dpath)) return delete_stop(why, why_max, "COPY-FILE onto an open file (not measured)");
+    if (dest_new) {
+        r = mon_file_create_empty(dpath, false, text, sizeof text);
+        if (r == MON_FILE_CREATE_EXISTS) return MON_ERR_FILE_ALREADY_EXISTS;
+        if (r) return delete_stop(why, why_max, text);
+    } else {
+        dflag = mon_xat_get_bool(dpath, MON_XAT_PARITY_KEY, text, sizeof text);
+        if (dflag < 0) return delete_stop(why, why_max, text);
+        /* A file kept 7-bit on the host (ndfs.parity) would take the remote bytes as they came,
+         * parity bits and all: what SINTRAN keeps then is not measured. */
+        if (dflag) return delete_stop(why, why_max, "COPY-FILE from another system onto a file kept "
+                                      "with its parity bit stripped (not measured)");
+    }
+    if (file_dates_sync(dpath, text, sizeof text) != 0) return delete_stop(why, why_max, text);
+    outf = mon_host_open(dpath, "wb");
+    if (!outf) return delete_stop(why, why_max, "the host could not open the destination file");
+    if (n && fwrite(p, 1, n, outf) != n) bad = 1;
+    if (fclose(outf) != 0) bad = 1;
+    if (bad) return delete_stop(why, why_max, "the host could not write the file's bytes");
+    if (mon_xat_host_kept(dpath, text, sizeof text) != 0) return delete_stop(why, why_max, text);
+    if (file_dates_opened(dpath, false, true, text, sizeof text) != 0) return delete_stop(why, why_max, text);
+    mon_log(MON_LOG_DEBUG, "COPY-FILE: '%s' <- another system, %zu bytes (%s)", dest, n, dpath);
+    return 0;
+}
+
+int mon_file_copy_out(const char* src, uint8_t** p, size_t* n, char* why, size_t why_max) {
+    char me_upper[SINTRAN_MAX_USER + 1];
+    char spath[512], text[200];
+    int sflag;
+    int r = current_user_upper(me_upper, why, why_max);
+    *p = NULL;
+    *n = 0;
+    if (r) return r;
+    r = copy_source(src, me_upper, spath, sizeof spath, why, why_max);
+    if (r) return r;
+    if (file_is_open(spath)) return delete_stop(why, why_max, "COPY-FILE of an open file (not measured)");
+    sflag = mon_xat_get_bool(spath, MON_XAT_PARITY_KEY, text, sizeof text);
+    if (sflag < 0) return delete_stop(why, why_max, text);
+    if (sflag) return delete_stop(why, why_max, "COPY-FILE to another system of a file kept with its "
+                                  "parity bit stripped (which bytes go out is not measured)");
+    if (file_dates_sync(spath, text, sizeof text) != 0) return delete_stop(why, why_max, text);
+    if (mon_file_host_load(spath, 64u * 1024u * 1024u, p, n) != 0)
+        return delete_stop(why, why_max, "the host could not read the source file (or it is over 64 MB)");
+    if (file_dates_opened(spath, true, false, text, sizeof text) != 0) {
+        free(*p);
+        *p = NULL;
+        return delete_stop(why, why_max, text);
+    }
+    return 0;
+}

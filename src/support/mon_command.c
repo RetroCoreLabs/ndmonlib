@@ -1200,8 +1200,11 @@ int mon_command_copy_file(const char* params, char* why, size_t why_max) {
     if (n == 0) return ask(why, why_max, "DESTINATION FILE: ");
     if (n == 1 || f[1][0] == '\0') return ask(why, why_max, "SOURCE FILE: ");
     if (f[0][0] == '\0') return not_measured(why, why_max, "COPY-FILE with an empty destination");
-    if (is_remote_name(f[0])) return remote_files(MON_COMMAND_REMOTE_COPY, f[0], NULL, why, why_max);
-    if (is_remote_name(f[1])) return remote_files(MON_COMMAND_REMOTE_COPY, f[1], NULL, why, why_max);
+    if (is_remote_name(f[0]) || is_remote_name(f[1])) {
+        char both[2 * sizeof f[0] + 2];
+        snprintf(both, sizeof both, "%s,%s", f[0], f[1]);
+        return remote_files(MON_COMMAND_REMOTE_COPY, both, NULL, why, why_max);
+    }
     len = strlen(f[0]);
     if (f[0][0] == '"') {
         /* "NAME" in quotes: a new file (r2, r3) */

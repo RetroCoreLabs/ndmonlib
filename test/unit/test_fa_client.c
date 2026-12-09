@@ -13,17 +13,27 @@
 #include "mon_fa_client.h"
 #include "ndmon/mon_command.h"
 #include "test_utils.h"
+#include "ndmon/mon_file_table.h"
 
 #include "libcosmos/fa/fa_client.h"
 #include "libxmsg/xmsg/xmsg_node.h"
 #include "pair/test_pair.h"
 #include "vectors/fa_list_d100_d102.h"
+#include "vectors/fa_read_d100_d102.h"
+#include "libcosmos/fa/fa_envelope.h"
+#include <sys/stat.h>
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define N_LIST (sizeof k_fa_list_events / sizeof k_fa_list_events[0])
+#define N_READ (sizeof k_fa_read_events / sizeof k_fa_read_events[0])
+
+/* The capture being played, and how many of its first client messages are compared byte for byte. */
+static const FaVectorEvent *s_ev = k_fa_list_events;
+static size_t s_n = N_LIST;
+static size_t s_compare = 4u;
 #define SERVER_PORT 0x05B9u /* the session port the server answers from (any word) */
 
 /* ---- the remote name forms ------------------------------------------------------------------ */
@@ -62,6 +72,7 @@ static void name_forms(void)
 
 /* ---- two nodes in memory: our client's (100) and the captured server's (102) ----------------- */
 
+static char s_root[64];
 static TestPair s_pair;
 static TestPairPort s_port_a, s_port_b;
 static XmsgNode s_a, s_b;
@@ -74,9 +85,9 @@ static int s_compared;
 
 static size_t nth_client_event(size_t nth)
 {
-    for (size_t i = 0; i < N_LIST; i++)
-        if (k_fa_list_events[i].who == 'C' && nth-- == 0) return i;
-    return N_LIST;
+    for (size_t i = 0; i < s_n; i++)
+        if (s_ev[i].who == 'C' && nth-- == 0) return i;
+    return s_n;
 }
 
 static int hex_to_bytes(const char *hex, uint8_t *out, size_t cap)
@@ -98,9 +109,9 @@ static void server_keep(void *ctx, const XmsgDatagram *dg)
     s_client_port = dg->sub.src_port;
     /* The letter and the reserve are compared byte for byte: they carry the system, the asker and
      * both users. */
-    if (i < N_LIST && s_c_seen < 4u) {
+    if (i < s_n && s_c_seen < s_compare) {
         uint8_t want[1100];
-        int n = hex_to_bytes(k_fa_list_events[i].hex, want, sizeof want);
+        int n = hex_to_bytes(s_ev[i].hex, want, sizeof want);
         /* Past the first apostrophe of the reserve's remote user slot (bytes 55..70) and of a
          * walk's name block (28..89) the real client left what an earlier name had there
          * ("SYS'EM'"); the client writes zeros. Those bytes are taken from ours, as libxmsg's
@@ -173,18 +184,18 @@ static uint32_t host_pump(void *ctx)
     (void)ctx;
     s_now++;
     move_bytes();
-    while (s_s_next < N_LIST) {
+    while (s_s_next < s_n) {
         uint8_t body[1100];
         int len;
-        if (k_fa_list_events[s_s_next].who == 'C') {
+        if (s_ev[s_s_next].who == 'C') {
             size_t before = 0;
             for (size_t i = 0; i <= s_s_next; i++)
-                if (k_fa_list_events[i].who == 'C') before++;
+                if (s_ev[i].who == 'C') before++;
             if (s_c_seen < before) break;
             s_s_next++;
             continue;
         }
-        len = hex_to_bytes(k_fa_list_events[s_s_next].hex, body, sizeof body);
+        len = hex_to_bytes(s_ev[s_s_next].hex, body, sizeof body);
         if (len < 0 || server_send(body, (size_t)len) != XMSG_OK) break;
         s_s_next++;
     }
@@ -282,17 +293,75 @@ static void listing_from_the_capture(void)
     }
     free(lines.buf);
 
-    /* COPY-FILE with a remote name stops by name (not built). */
-    why[0] = '\0';
-    r = mon_command_copy_file("\"NEW:TXT\",D102(SYSTEM).SXFILE:TXT", why, sizeof why);
-    check(r == MON_COMMAND_NOT_SUPPORTED && strstr(why, "M91") != NULL, "COPY-FILE from a remote name stops by name");
+    mon_fa_client_set_host(NULL);
+}
+
+/* COPY-FILE "PATCH:OUT",D102(SYSTEM).PATCH-FILE:OUT against the captured D102 server of
+ * libxmsg fa_read_d100_d102.h (a D100 client read PATCH-FILE:OUT, 17905 bytes): the new local
+ * file holds the captured data messages' bytes, cut at the length the open reply gave. The
+ * letter is compared byte for byte; the open differs from the capture in the character after
+ * the apostrophe (libxmsg BUGS.md C1), so the rest is left to libxmsg's own replay. */
+static void copy_from_the_capture(void)
+{
+    MonFaClientHost host = {NULL, host_node, host_pump};
+    char why[300] = "";
+    char path[200];
+    uint8_t *want = malloc(18u * FA_DATA_BYTES), *got = NULL;
+    uint32_t want_len = 0;
+    size_t got_len = 0;
+    int r;
+
+    s_ev = k_fa_read_events;
+    s_n = N_READ;
+    s_compare = 1u;
+    s_c_seen = s_s_next = 0;
+    s_mismatch = s_compared = 0;
+    bring_up();
+    mon_fa_client_set_host(&host);
+    r = mon_command_copy_file("\"patch:out\",d102(system).patch-file:out", why, sizeof why);
+    if (r != MON_COMMAND_DONE) printf("  why: %s\n", why);
+    check(r == MON_COMMAND_DONE, "COPY-FILE from D102 ran against the captured server");
+    check(s_compared == 1 && s_mismatch == 0, "the letter equals the capture");
+    check(s_s_next == N_READ, "every captured message was used");
+    for (size_t i = 0; want && i < N_READ; i++) {
+        uint8_t body[1100];
+        int len = hex_to_bytes(k_fa_read_events[i].hex, body, sizeof body);
+        if (k_fa_read_events[i].who == 'S' && len == (int)FA_DATA_MESSAGE_SIZE) {
+            memcpy(want + want_len, body + FA_ENVELOPE_SIZE, FA_DATA_BYTES);
+            want_len += FA_DATA_BYTES;
+        }
+    }
+    (void)snprintf(path, sizeof path, "%s/SYSTEM/PATCH.OUT", s_root);
+    check(mon_file_host_load(path, 1u << 20, &got, &got_len) == 0 && got_len == 17905u && want &&
+              memcmp(got, want, 17905u) == 0,
+          "PATCH:OUT holds the 17905 bytes the server sent");
+    free(got);
+    free(want);
+    /* Both names on other systems: not measured, stops by name. */
+    r = mon_command_copy_file("d102(system).\"a:b\",d102(system).c:d", why, sizeof why);
+    check(r == MON_COMMAND_NOT_SUPPORTED, "COPY-FILE with both names remote stops by name");
     mon_fa_client_set_host(NULL);
 }
 
 int main(void)
 {
+    char path[200];
+    FILE *f;
+    (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_faclient_XXXXXX");
+    if (mkdtemp(s_root) == NULL) return 2;
+    (void)snprintf(path, sizeof path, "%s/USERS.JSON", s_root);
+    f = fopen(path, "w");
+    if (!f) return 2;
+    (void)fputs("{\"users\":[{\"name\":\"SYSTEM\",\"directory_index\":0,\"user_index\":0}]}", f);
+    (void)fclose(f);
+    (void)snprintf(path, sizeof path, "%s/SYSTEM", s_root);
+    (void)mkdir(path, 0700);
+    mon_config_set_sintran_root(s_root);
     mon_config_set_current_user("SYSTEM");
     name_forms();
     listing_from_the_capture();
+    copy_from_the_capture();
+    (void)snprintf(path, sizeof path, "rm -rf %s", s_root);
+    if (system(path) != 0) printf("  could not remove %s\n", s_root);
     return test_finish("fa_client");
 }

@@ -6,7 +6,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M91 - COSMOS file access as a client: LIST-FILES with a remote name built; COPY-FILE and FILE-STATISTICS stop by name (open, 2026-12-09)
+## M91 - COSMOS file access as a client: LIST-FILES and COPY-FILE with a remote name built; FILE-STATISTICS and the rest stop by name (open, 2026-12-09)
 
 `LIST-FILES D100(SYS).` in sintranx printed `LIST-FILES with a character other than A-Z, 0-9, ...`:
 the command layer took every name as local. Now a name that starts with a system name (A-Z, 0-9, -
@@ -32,10 +32,15 @@ fa_list_d100_d102.h`, the D100-lists-D102 capture of RetroIO `DOC/captures/FA-RE
 
 Not measured, so each stops by name (MON_COMMAND_NOT_SUPPORTED with the reason):
 
-1. COPY-FILE with a remote source or destination: not built yet. The client calls exist
-   (`fa_client_read`, `fa_client_write`); what is missing is the local side through the file layer and
-   what real SINTRAN prints (it printed nothing for a successful write, step 2a; the abort text
-   `NO ANSWER FROM REMOTE SYSTEM; FILE-ACCESS CONNECTION ABORTED` is measured, step 2b).
+1. COPY-FILE with a remote source or destination is built (2026-12-09): the remote side through
+   `fa_client_read` / `fa_client_write` (create for a quoted remote name, overwrite for a bare one), the
+   local side through the file layer (`mon_file_copy_in`, `mon_file_copy_out`, found and made as the local
+   COPY-FILE does). Tested: `COPY-FILE "PATCH:OUT",D102(SYSTEM).PATCH-FILE:OUT` against the captured D102
+   server (libxmsg `fa_read_d100_d102.h`), the 17905 bytes equal. Not measured, so it stops: both names
+   remote, a quoted remote source, an empty file to another system (no capture writes one), a local file
+   kept with its parity bit stripped, a refused local name beside a remote one (which text and name SINTRAN
+   prints), a refused remote open. Printed after a copy that worked: nothing. MEASURED for a write to
+   another system (step 2a); for a read from another system the screen is NOT measured.
 2. FILE-STATISTICS: there is no FILE-STATISTICS command in ndmonlib yet, local or remote. The remote
    print form is measured (RetroIO `FaDirectoryListingTests.cs`, `FILE-STAT d100(system).sintran:data`
    from D102, 2026-07-29).

@@ -346,6 +346,16 @@ uint32_t mon_nd_date_of(time_t t);
 int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side, char* why,
                   size_t why_max);
 
+/* COPY-FILE with the other name on another system (the COSMOS file-access client,
+ * src/cosmos/mon_fa_client.h; BUGS.md M91). mon_file_copy_in: the destination found or made as
+ * mon_file_copy does it, then the bytes written in place of what it held. mon_file_copy_out: the
+ * source found as mon_file_copy does it, its bytes into memory the caller frees. Both: 0, a
+ * SINTRAN error number of the local name, or MON_FILE_DELETE_STOP with why (an open file, a file
+ * kept with its parity bit stripped, a host fault). */
+int mon_file_copy_in(const char* dest, int dest_new, const uint8_t* p, size_t n, char* why,
+                     size_t why_max);
+int mon_file_copy_out(const char* src, uint8_t** p, size_t* n, char* why, size_t why_max);
+
 /* The file a program name typed at the @ prompt (or after RECOVER) names: path of the file to
  * load. 056B NO SUCH FILE NAME, 057B AMBIGUOUS FILE NAME, 021B for a bad character. With no
  * type: :PROG, then (a sintranx addition, owner 2026-12-04, not SINTRAN III's behaviour) :SNX in

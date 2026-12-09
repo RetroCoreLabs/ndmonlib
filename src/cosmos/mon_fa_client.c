@@ -14,6 +14,7 @@
 #include "libcosmos/fa/fa_client.h"
 #include "libcosmos/fa/fa_text.h"
 #include "ndmon/mon_command.h"
+#include "ndmon/mon_file_table.h"
 
 /* The most files one listing keeps (the listing is printed when the directory name has come,
  * which libxmsg gives after the first file; fa_client.h). */
@@ -255,19 +256,206 @@ int mon_fa_client_list(const MonFaRemoteName *nm, const char *local_user, MonFaP
     return 0;
 }
 
+/* ---- COPY-FILE with one name on another system ---- */
+
+typedef struct CopyRun {
+    uint8_t *buf;      /* the file's bytes: what is read, or what is written */
+    size_t cap;
+    uint32_t length;   /* reading: from the open reply */
+    bool too_big;
+    bool done;
+    int result;
+    uint16_t sintran_error;
+} CopyRun;
+
+#define COPY_MAX (64u * 1024u * 1024u)
+
+static void copy_opened(void *ctx, uint32_t length)
+{
+    CopyRun *r = ctx;
+    if (length > COPY_MAX) {
+        r->too_big = true;
+        return;
+    }
+    r->buf = malloc(length ? length : 1u);
+    r->cap = r->buf ? length : 0u;
+    r->length = length;
+}
+
+static void copy_data(void *ctx, uint32_t offset, const uint8_t *bytes, size_t n)
+{
+    CopyRun *r = ctx;
+    if (!r->buf || (size_t)offset + n > r->cap) {
+        r->too_big = true;
+        return;
+    }
+    memcpy(r->buf + offset, bytes, n);
+}
+
+static void copy_done(void *ctx, int result, uint16_t sintran_error)
+{
+    CopyRun *r = ctx;
+    r->done = true;
+    r->result = result;
+    r->sintran_error = sintran_error;
+}
+
+static size_t copy_source(void *ctx, uint32_t offset, uint8_t *out, size_t n)
+{
+    CopyRun *r = ctx;
+    if ((size_t)offset + n > r->cap) return 0;
+    memcpy(out, r->buf + offset, n);
+    return n;
+}
+
+/* The client to the end, the host's links run meanwhile. 0, or -1 with why. */
+static int copy_wait(FaClient *c, CopyRun *run, const char *system, char *why, size_t why_max)
+{
+    char text[200];
+    uint32_t now = s_host.pump(s_host.ctx), start = now;
+    while (!run->done) {
+        now = s_host.pump(s_host.ctx);
+        if (now - start > LIST_LIMIT_MS) {
+            (void)fa_client_cancel(c, now);
+            return stop(why, why_max, "a remote COPY-FILE that did not end in 10 minutes");
+        }
+    }
+    if (run->result == 0 && !run->too_big) return 0;
+    if (run->too_big) return stop(why, why_max, "a remote file over 64 MB, or bytes past its length");
+    /* What SINTRAN prints for a refused remote open or a quiet link was measured once only: the
+     * abort after 5 minutes (d100-copy-cosmos-fa-2026-12-09.md 2b); a refusal is not measured. */
+    if (run->result == FA_CLIENT_EREFUSED)
+        (void)snprintf(text, sizeof text, "remote COPY-FILE refused by %s with SINTRAN error %u: what "
+                       "SINTRAN prints for it is not measured", system, (unsigned)run->sintran_error);
+    else
+        (void)snprintf(text, sizeof text, "remote COPY-FILE with %s ended with libxmsg %d: what SINTRAN "
+                       "prints for it is not measured", system, run->result);
+    return stop(why, why_max, text);
+}
+
+/* COPY-FILE <destination>,<source> with one of them on another system. Nothing is printed when it
+ * worked: a private D100 copy printed nothing after a COPY-FILE that wrote to sintranx's server
+ * (d100-copy-cosmos-fa-2026-12-09.md 2a). For a read from another system the screen after a
+ * successful copy is NOT measured (BUGS.md M91); nothing is printed, as for the write. */
+static int remote_copy(const char *params, const char *local_user, char *why, size_t why_max)
+{
+    static FaClient client; /* one command at a time: the command layer runs on one thread */
+    char d[160], s[160], local[160], text[220];
+    const char *comma = strchr(params, ',');
+    MonFaRemoteName dn, sn, *nm;
+    int rd, rs, r;
+    bool to_remote;
+    FaClientConfig cfg;
+    FaClientCallbacks cb;
+    CopyRun run;
+    XmsgNode *node;
+    uint16_t peer_node = 0, peer_system = 0;
+
+    if (!comma || (size_t)(comma - params) >= sizeof d || strlen(comma + 1) >= sizeof s)
+        return stop(why, why_max, "a remote COPY-FILE with names this long");
+    memcpy(d, params, (size_t)(comma - params));
+    d[comma - params] = '\0';
+    (void)snprintf(s, sizeof s, "%s", comma + 1);
+    rd = mon_fa_remote_name(d, &dn, why, why_max);
+    if (rd == MON_FA_NAME_STOP) return -1;
+    rs = mon_fa_remote_name(s, &sn, why, why_max);
+    if (rs == MON_FA_NAME_STOP) return -1;
+    if (rd == MON_FA_NAME_REMOTE && rs == MON_FA_NAME_REMOTE)
+        return stop(why, why_max, "COPY-FILE with both names on other systems: not measured");
+    to_remote = (rd == MON_FA_NAME_REMOTE);
+    nm = to_remote ? &dn : &sn;
+    if (!to_remote && sn.create)
+        return stop(why, why_max, "COPY-FILE with the remote source in quotes: not measured");
+    if (!s_host_set) return stop(why, why_max, "remote file access: the host has given no links");
+    node = s_host.node_for(s_host.ctx, nm->system, &peer_node, &peer_system);
+    if (!node) {
+        (void)snprintf(text, sizeof text, "remote file access to %s: no ready link to that system "
+                       "(what SINTRAN prints for it is not measured)", nm->system);
+        return stop(why, why_max, text);
+    }
+
+    memset(&run, 0, sizeof run);
+    memset(&cb, 0, sizeof cb);
+    cb.ctx = &run;
+    cb.done = copy_done;
+    fa_client_config_default(&cfg);
+    if (to_remote) {
+        uint8_t *p = NULL;
+        size_t n = 0;
+        r = mon_file_copy_out(s, &p, &n, text, sizeof text);
+        if (r) {
+            free(p);
+            if (r > 0) (void)snprintf(why, why_max, "remote COPY-FILE: the local source %s gave SINTRAN "
+                                      "error %d; the print of a refused local name beside a remote one "
+                                      "is not measured", s, r);
+            else (void)snprintf(why, why_max, "%s", text);
+            return -1;
+        }
+        /* No capture shows an empty file written (libxmsg fa_client_write refuses length 0). */
+        if (n == 0) {
+            free(p);
+            return stop(why, why_max, "COPY-FILE of an empty file to another system: not measured");
+        }
+        run.buf = p;
+        run.cap = n;
+        cb.source = copy_source;
+        r = fa_client_init(&client, &cfg, &cb);
+        if (r == XMSG_OK)
+            r = fa_client_write(&client, node, peer_node, peer_system, local_user, nm->user, "", nm->file,
+                                (uint32_t)n, nm->create ? FA_WRITE_CREATE : FA_WRITE_OVERWRITE,
+                                s_host.pump(s_host.ctx));
+    } else {
+        cb.opened = copy_opened;
+        cb.data = copy_data;
+        r = fa_client_init(&client, &cfg, &cb);
+        if (r == XMSG_OK)
+            r = fa_client_read(&client, node, peer_node, peer_system, local_user, nm->user, "", nm->file,
+                               s_host.pump(s_host.ctx));
+    }
+    if (r != XMSG_OK) {
+        free(run.buf);
+        (void)snprintf(text, sizeof text, "the file-access client did not start (libxmsg %d)", r);
+        return stop(why, why_max, text);
+    }
+    r = copy_wait(&client, &run, nm->system, why, why_max);
+    if (r == 0 && !to_remote) {
+        const char *dest = d;
+        int dest_new = 0;
+        size_t len = strlen(d);
+        if (d[0] == '"') {
+            if (len < 3 || d[len - 1] != '"') {
+                free(run.buf);
+                return stop(why, why_max, "COPY-FILE with an unclosed quote");
+            }
+            (void)snprintf(local, sizeof local, "%.*s", (int)(len - 2), d + 1);
+            dest = local;
+            dest_new = 1;
+        }
+        r = mon_file_copy_in(dest, dest_new, run.buf, run.length, text, sizeof text);
+        if (r > 0) {
+            (void)snprintf(why, why_max, "remote COPY-FILE: the local destination %s gave SINTRAN error %d; "
+                           "the print of a refused local name beside a remote one is not measured", d, r);
+            r = -1;
+        } else if (r < 0) {
+            (void)snprintf(why, why_max, "%s", text);
+            r = -1;
+        }
+    }
+    free(run.buf);
+    return r;
+}
+
 /* ---- the command layer's hook ---- */
 
 static int remote_files(int command, const char *name, const char *local_user, MonFaPut put, void *put_ctx,
                         char *why, size_t why_max)
 {
     MonFaRemoteName nm;
-    int r = mon_fa_remote_name(name, &nm, why, why_max);
+    int r;
+    if (command == MON_COMMAND_REMOTE_COPY)
+        return remote_copy(name, local_user, why, why_max) == 0 ? MON_COMMAND_DONE : MON_COMMAND_NOT_SUPPORTED;
+    r = mon_fa_remote_name(name, &nm, why, why_max);
     if (r != MON_FA_NAME_REMOTE) return MON_COMMAND_NOT_SUPPORTED;
-    if (command != MON_COMMAND_REMOTE_LIST) {
-        (void)snprintf(why, why_max, "COPY-FILE with a remote name (%s): the file-access client "
-                       "is built for LIST-FILES only (BUGS.md M91)", nm.system);
-        return MON_COMMAND_NOT_SUPPORTED;
-    }
     return mon_fa_client_list(&nm, local_user, put, put_ctx, why, why_max) == 0 ? MON_COMMAND_DONE
                                                                                : MON_COMMAND_NOT_SUPPORTED;
 }
