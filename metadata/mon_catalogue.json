@@ -19108,7 +19108,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_336B_Terminal.c",
-   "stop_sites": 5,
+   "stop_sites": 6,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -19121,6 +19121,10 @@
       {
        "what": "Function 301B for every device number of the manual's list, 7 and 2226B, and 303B for 2210B, 2211B and 7: the definitions listed in emulation.updates_2026_12_05; 7 and 2226B P+1 A 174B, array kept.",
        "evidence": "nd-lang tools/image/nd100-probes/MONID.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-05)"
+      },
+      {
+       "what": "Function 12B (set/reset 8-bit unmodified I/O), the call COS-CONN-TO-E02 makes (length 2, array 0 and its argument, D=1), on the console (a line with 7-bit characters): length 2 with arrays [0, 0] [0, 1] [1, 0] [1, 1] [0, 2] [7, 0]: P+1, A 356B NOT 8 BITS CHARACTER LENGTH, array and D T X kept; length 0 or 1: P+1, A 354B. A line with 8-bit characters was not measured and stops by name.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONIF.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-09)"
       }
      ],
      "note": null
@@ -19167,11 +19171,16 @@
      "date": "2026-12-05",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 11
+   "complexity": 13
   },
   {
    "octal": "337B",
