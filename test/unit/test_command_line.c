@@ -539,6 +539,31 @@ static void terminal(void)
     told("GET-TERMINAL-TYPE 36", NULL, NULL, NL "TERMINAL TYPE:       0" NL);
     told("GET-TERMINAL-TYPE 768", NULL, NULL, NL "TERMINAL TYPE:       0" NL);
     told("GET-TERMINAL-TYPE 5", NULL, NULL, "ILLEGAL PARAMETER" NL);
+    /* Another terminal (nd-lang docs/measurements/set-terminal-type-other-2026-12-09.md, lane 2 STA1/STA2, console):
+     * a user who is not SYSTEM is refused for a terminal of the system, ILLEGAL PARAMETER for none (5, 999) */
+    told("SET-TERMINAL-TYPE 36,53", NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL NL);
+    told("SET-TERMINAL-TYPE 5,53", NULL, NULL, "ILLEGAL PARAMETER" NL);
+    told("GET-TERMINAL-TYPE 36", NULL, NULL, NL "TERMINAL TYPE:       0" NL);
+    {
+        /* SYSTEM sets a terminal nobody uses (36, 39, 880 there), and GET of it gives it back; 65536 is 0, -1 is
+         * kept; 0, 2, 5, 999 are no terminal */
+        char was[sizeof mon_session()->user];
+        (void)snprintf(was, sizeof was, "%s", mon_session()->user);
+        (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+        told("SET-TERMINAL-TYPE 36,53", NULL, NULL, NL);
+        told("GET-TERMINAL-TYPE 36", NULL, NULL, NL "TERMINAL TYPE:      53" NL);
+        /* -1 was measured on 880; the terminals of this test system have no 880, so 768 */
+        told("SET-TERMINAL-TYPE 768,-1", NULL, NULL, NL);
+        told("GET-TERMINAL-TYPE 768", NULL, NULL, NL "TERMINAL TYPE:  -    1" NL);
+        told("SET-TERMINAL-TYPE 36,65536", NULL, NULL, NL);
+        told("GET-TERMINAL-TYPE 36", NULL, NULL, NL "TERMINAL TYPE:       0" NL);
+        told("SET-TERMINAL-TYPE 5,53", NULL, NULL, "ILLEGAL PARAMETER" NL);
+        told("SET-TERMINAL-TYPE 0,53", NULL, NULL, "ILLEGAL PARAMETER" NL);
+        told("SET-TERMINAL-TYPE 36,X", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+        told("SET-TERMINAL-TYPE 37", "103", NULL, "TERMINAL TYPE: 103" NL NL);
+        told("GET-TERMINAL-TYPE 37", NULL, NULL, NL "TERMINAL TYPE:     103" NL);
+        (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", was);
+    }
     asked("TERMINAL-MODE", "N", NULL, "CAPITAL LETTERS? N" NL "DELAY AFTER CR? ");
     told("TERMINAL-MODE N,N,N", NULL, NULL, NL);
     told("CC ANY TEXT", NULL, NULL, NL);

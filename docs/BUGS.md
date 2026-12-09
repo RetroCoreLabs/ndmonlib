@@ -184,7 +184,7 @@ LDA I 60), so whether it lasts past a new start. ndmonlib keeps it in USERS.JSON
 (`docs/users-json.md`); a missing key is READ, what the lane-2 pack gave after a boot. The manual's RWA default and
 its "default = no change" for an empty answer are not what SINTRAN III did (an empty answer gave NONE).
 
-## M101 - SET-TERMINAL-TYPE through the shell helper `mon_shell_set_terminal_type` does not read the line as SINTRAN III (open, 2026-12-09)
+## M101 - SET-TERMINAL-TYPE through the shell helper `mon_shell_set_terminal_type` does not read the line as SINTRAN III (closed, 2026-12-09)
 
 SINTRAN III (lane 2, nd-lang `docs/measurements/set-terminal-type-forms-2026-12-09.md`; CSTTY 075302B with AGPAR
 and GPAR): `SET-TERMINAL-TYPE,,103` and `SET-TERMINAL-TYPE ,103` set the own terminal to 103,
@@ -194,7 +194,14 @@ these. The helper `mon_shell_set_terminal_type` (`mon_terminal_types.c`), which 
 their shell runs without ndmonlib's commands, takes the last word it is given as the type when it starts with a
 digit. nd100x gives it the line cut at spaces (`parse_tokens`, `nd100x_shell.c`; nd500x's cut not read), so there: `SET-TERMINAL-TYPE 103` sets 103, and `SET-TERMINAL-TYPE ,103` or `,,103` lists the
 VTM types instead. The words it is given have lost whether a space or a comma followed the command name, so it
-cannot read the line as GPAR does; the fix is to hand it the whole line. Not done.
+cannot read the line as GPAR does; the fix is to hand it the whole line.
+
+Closed (nd100x 00b7149): nd100x's shell hands SET-TERMINAL-TYPE and GET-TERMINAL-TYPE the whole line as typed and
+runs it through `mon_command_begin`, the @ prompt's reading; the shell's own name ends at a space or a comma. Tests
+nd100x `shell_tests` (the comma form was an unknown command before) and `ndmon_shell_tests` (16B after
+`SET-TERMINAL-TYPE,,103` gives 103). nd500x's shell has no such path: every line goes to `mon_command_begin`
+(`run_command_line`, `nd500x_shell.c`); its test `shell_commands` types `SET-TERMINAL-TYPE,,53`. The helper
+`mon_shell_set_terminal_type` has no caller in nd100x or nd500x now; it is left in place.
 
 ## M96 - Stop on a full page (52B bit 2, TERMINAL-MODE's third answer): built; the cases below are open (open, 2026-12-09)
 

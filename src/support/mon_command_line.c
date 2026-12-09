@@ -593,8 +593,21 @@ static int run_set_terminal_type(const Fields* f, const char* text, char* why, s
     if (field(f, 1)[0] && !decimal(f->f[1], &type)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
     if (type < -1 || type > 65536) return no(why, why_max, "a terminal type outside -1 to 65536");
     if (t != mon_session()) {
+        /* Another terminal (nd-lang docs/measurements/set-terminal-type-other-2026-12-09.md, lane 2 STA1 and
+         * STA2): refused for every user but SYSTEM; SYSTEM sets it, used or not (36, 39, 880: GET gave it back),
+         * in the same records MON 17B of another device writes (mon_17B set_other). User RT: not measured. */
+        if (strcmp(mon_session()->user, "RT") == 0)
+            return no(why, why_max, "SET-TERMINAL-TYPE of another terminal by user RT");
         if (strcmp(mon_session()->user, "SYSTEM") != 0) return refuse_framed(MON_ERR_NOT_AUTHORIZED);
-        return no(why, why_max, "SET-TERMINAL-TYPE of another terminal by SYSTEM");
+        if (t) {
+            t->terminals[1].terminal_type = (int32_t)(int16_t)(uint16_t)type;
+        } else {
+            long n = 0;
+            (void)decimal(field(f, 0), &n);   /* terminal_of took it: a terminal of the system */
+            (void)mon_terminal_type_free_set((uint32_t)n, (int32_t)(int16_t)(uint16_t)type);
+        }
+        mon_command_put_text("\r\n");
+        return MON_COMMAND_DONE;
     }
     mon_set_terminal_type(1u, (int32_t)(int16_t)(uint16_t)type); /* 65536 gave 0, 65535 gave -1 */
     mon_command_put_text("\r\n");
@@ -607,7 +620,14 @@ static int run_get_terminal_type(const Fields* f, const char* text, char* why, s
     long type;
     (void)text; (void)why; (void)why_max;
     if (terminal_of(field(f, 0), &t) != 0) return MON_COMMAND_DONE;
-    type = t ? (int16_t)t->terminals[1].terminal_type : 0;   /* 0: 36, 48 and 768, nobody there (lane 2) */
+    if (t) {
+        type = (int16_t)t->terminals[1].terminal_type;
+    } else {
+        /* nobody there: 0 (36, 48, 768 on lane 2), or what SYSTEM set (SET-TERMINAL-TYPE 36,53, MON 17B) */
+        long n = 0;
+        (void)decimal(field(f, 0), &n);
+        type = (int16_t)mon_terminal_type_free((uint32_t)n);
+    }
     /* "TERMINAL TYPE:      53", "TERMINAL TYPE:  -    1" */
     snprintf(line, sizeof line, "\r\nTERMINAL TYPE:  %c%5ld\r\n", type < 0 ? '-' : ' ',
              type < 0 ? -type : type);

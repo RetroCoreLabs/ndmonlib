@@ -4310,6 +4310,53 @@
      "result": "done",
      "output": "\r\nTERMINAL TYPE:     103\r\n",
      "source": "nd-lang docs/measurements/sintran-command-lines-2026-12-02.md section 2 (lane 2, LANE2)"
+    },
+    {
+     "line": "SET-TERMINAL-TYPE 36,53",
+     "result": "done",
+     "output": "\r\nYOU ARE NOT AUTHORIZED TO DO THIS\r\n\r\n",
+     "source": "nd-lang docs/measurements/set-terminal-type-other-2026-12-09.md (lane 2, STA1 by SYSTEM and STA2 by LANE2 on terminal 1): another terminal, not SYSTEM"
+    },
+    {
+     "line": "SET-TERMINAL-TYPE 5,53",
+     "result": "done",
+     "output": "ILLEGAL PARAMETER\r\n",
+     "source": "nd-lang docs/measurements/set-terminal-type-other-2026-12-09.md (lane 2, STA1 by SYSTEM and STA2 by LANE2 on terminal 1): 5 is no terminal"
+    },
+    {
+     "line": "SET-TERMINAL-TYPE 36,53",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "\r\n",
+     "source": "nd-lang docs/measurements/set-terminal-type-other-2026-12-09.md (lane 2, STA1 by SYSTEM and STA2 by LANE2 on terminal 1): 36, a terminal nobody uses"
+    },
+    {
+     "line": "GET-TERMINAL-TYPE 36",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "\r\nTERMINAL TYPE:      53\r\n",
+     "source": "nd-lang docs/measurements/set-terminal-type-other-2026-12-09.md (lane 2, STA1 by SYSTEM and STA2 by LANE2 on terminal 1)"
+    },
+    {
+     "line": "SET-TERMINAL-TYPE 999,53",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "ILLEGAL PARAMETER\r\n",
+     "source": "nd-lang docs/measurements/set-terminal-type-other-2026-12-09.md (lane 2, STA1 by SYSTEM and STA2 by LANE2 on terminal 1): 999 is no terminal"
+    },
+    {
+     "line": "SET-TERMINAL-TYPE 36,65536",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "\r\n",
+     "source": "nd-lang docs/measurements/set-terminal-type-other-2026-12-09.md (lane 2, STA1 by SYSTEM and STA2 by LANE2 on terminal 1): 65536 sets 0"
+    },
+    {
+     "line": "GET-TERMINAL-TYPE 36",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "\r\nTERMINAL TYPE:       0\r\n",
+     "source": "nd-lang docs/measurements/set-terminal-type-other-2026-12-09.md (lane 2, STA1 by SYSTEM and STA2 by LANE2 on terminal 1)"
     }
    ],
    "differences": [
