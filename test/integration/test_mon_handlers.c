@@ -1891,6 +1891,113 @@ static void test_nd100_254B_152B_250B(void) {
     console->logged_in = console_in;
 }
 
+/* The fourth batch of ND-100 forms, as SINTRAN III VSX/500 L answered nd-lang probes MONWE, MONWF and
+ * MONWG on lane 2 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md), SYSTEM on
+ * terminal 1. */
+static MonResult nd100_end_call(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_t a, uint16_t t,
+                                uint16_t ret) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = a; c->d = 023337; c->t = t; c->x = 01434;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = mon;
+    ctx->return_address = ret;
+    out_len = 0; out_text[0] = '\0';
+    mon_file_table_set_console(&capture_console);
+    const MonResult r = mon_nd100_dispatch(ctx, c);
+    mon_file_table_set_console(NULL);
+    return r;
+}
+
+static void test_nd100_batch4(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 142B, 134B, 140B, 237B, 274B, 215B, 244B, ND-100 forms (nd-lang MONWE, MONWF, MONWG) ==\n");
+    MonSession* console = mon_session();
+    const bool console_in = console->logged_in;
+    console->logged_in = true;
+
+    /* 142B: the program ends with ERROR 00 AT (the address after the MON), ILLEGAL MONITOR CALL, 142 */
+    check(nd100_end_call(&ctx, &c, 0142, 032463, 064, 010) == MON_SUCCESS && ctx.program_ended &&
+              ctx.halt_requested &&
+              strcmp(out_text, "\r\n  ERROR 00 AT     10; ILLEGAL MONITOR CALL\r\n    142\r\n\r\n") == 0,
+          "ND-100 142B: ERROR 00 AT 10; ILLEGAL MONITOR CALL / 142, the program ends (MONWG)");
+    /* 134B: the program ends with USER BREAK AT and the address after the MON */
+    check(nd100_end_call(&ctx, &c, 0134, 020, 0343, 012) == MON_SUCCESS && ctx.program_ended &&
+              ctx.halt_requested && strcmp(out_text, "\r\nUSER BREAK AT      12B\r\n") == 0,
+          "ND-100 134B: USER BREAK AT 12B, the program ends (MONWF)");
+
+    /* 140B: A a list (device, part); P+1 with the status in A, D T X as loaded */
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_mem[0300] = 0310; m50_mem[0301] = 0311;
+    m50_mem[0310] = 1; m50_mem[0311] = 0;
+    check(nd100_regs(&ctx, &c, 0140, 0300, 044) == MON_SUCCESS && c.skip == 0 && c.a == 023337 && c.d == 022 &&
+              c.t == 033 && c.x == 044, "ND-100 140B device 1 input part: A 023337B, P+1 (MONWE j)");
+    m50_mem[0311] = 1;
+    check(nd100_regs(&ctx, &c, 0140, 0300, 044) == MON_SUCCESS && c.skip == 0 && c.a == 023337,
+          "ND-100 140B device 1 output part: A 023337B (MONWE k)");
+    m50_mem[0310] = 0777; m50_mem[0311] = 0;
+    check(nd100_regs(&ctx, &c, 0140, 0300, 044) == MON_SUCCESS && c.skip == 0 && c.a == 0177777 && c.x == 044,
+          "ND-100 140B device 777B: A 177777B (MONWE l)");
+
+    /* 274B: X the name; skip, A the object index, D the next version, T directory and user. The
+     * logged-in user must be in the root's user list: a list of its own, put back afterwards. */
+    char path[1024], saved[8192];
+    size_t saved_len = 0;
+    FILE* f;
+    snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, root);
+    f = fopen(path, "rb");
+    if (f) { saved_len = fread(saved, 1, sizeof saved, f); fclose(f); }
+    f = fopen(path, "w");
+    if (!f) { check(0, "the list can be made"); return; }
+    fprintf(f, "{ %cusers%c: [ { %cname%c: %c%s%c, %cdirectory_index%c: 0, %cuser_index%c: 3 } ] }",
+            34, 34, 34, 34, 34, mon_config_get_current_user(), 34, 34, 34, 34, 34);
+    fclose(f);
+    make_file("M274N.DATA", 10);
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_text(0100, "M274N:DATA'");
+    check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_SUCCESS && c.skip == 1 && c.d == c.a && c.x == 0100,
+          "ND-100 274B a file there: skip, D the same index as A, X as loaded (MONWE g)");
+    unsigned di = 9, ui = 9, oi = 9;
+    char why[200];
+    check(mon_file_indexes_of_name("M274N:DATA", &di, &ui, &oi, why, sizeof why) == 0 && c.a == oi &&
+              c.t == (uint16_t)((di << 8) | ui), "ND-100 274B: A the object index, T directory and user index");
+    m50_text(0100, "ZZNOFIL:DATA'");
+    check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 056 && c.d == 022 &&
+              c.t == 033 && c.x == 0100, "ND-100 274B no such file: 056B at P+1 (MONWE h)");
+    m50_text(0100, "M274N'");
+    check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 056,
+          "ND-100 274B no type, no :SYMB of the name: 056B (MONWE i)");
+    m50_text(0100, "M274:DATA'");
+    check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_ERROR && ctx.halt_requested,
+          "ND-100 274B an abbreviated name: not measured, stops by name (M105)");
+
+    /* 237B: X the file, T D A the letters; skip, the registers as loaded; 056B for no file */
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_text(0100, "M274N:DATA'");
+    m50_text(0200, "R'"); m50_text(0210, "RW'"); m50_text(0220, "RWACD'");
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.x = 0100; c.t = 0200; c.d = 0210; c.a = 0220;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0237;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0220 && c.d == 0210 &&
+              c.t == 0200 && c.x == 0100, "ND-100 237B the own file: skip, A D T X as loaded (MONWE m)");
+    m50_text(0100, "ZZNOFIL:DATA'");
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.x = 0100; c.t = 0200; c.d = 0210; c.a = 0220;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0237;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 056 && c.d == 0210 && c.t == 0200,
+          "ND-100 237B no such file: 056B at P+1 (MONWE n)");
+    f = fopen(path, "wb");
+    if (f) { if (saved_len) fwrite(saved, 1, saved_len, f); fclose(f); }
+    if (!saved_len) unlink(path);
+
+    /* 215B and 244B: measured, not built; each stops by name (M105) */
+    check(nd100_regs(&ctx, &c, 0215, 0400, 0) == MON_ERROR && ctx.halt_requested,
+          "ND-100 215B: the entry of a file not open is not built, stops by name (M105)");
+    check(nd100_regs(&ctx, &c, 0244, 0, 0400) == MON_ERROR && ctx.halt_requested,
+          "ND-100 244B: no directory entry is kept, stops by name (M105)");
+    console->logged_in = console_in;
+}
+
 static void test_nd100_50B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 50B OpenFile, ND-100 form (nd-lang tests/moncall M50, ND-100) ==\n");
@@ -6921,6 +7028,7 @@ int main(void) {
     test_nd100_50B();
     test_nd100_327B();
     test_nd100_254B_152B_250B();
+    test_nd100_batch4();
     test_nd100_220B();
     test_nd100_27B();
     test_nd100_323B();

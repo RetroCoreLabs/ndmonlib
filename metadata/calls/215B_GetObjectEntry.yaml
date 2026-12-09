@@ -140,3 +140,28 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'A the buffer, T 0 (directory 0, user 0), X 0: skip, A D T X as loaded, 40B words written: 100000 051511 047124 051101 047047 0 0 0 0 042101 052101 0 0 7 40 0 0 0 0 0 140714 151130 0 0 0 0 0 77 177777 177777 0 1 (SINTRAN:DATA). X 1: 100000, MACM-AREA, DATA, next and previous version 1, object index 1, ... 100 177777 177777 0 100. T 7 (RONNY) X 0: 110000, TEST, SYMB, next and previous 003400B, access 1777B, type 10B, object index 003400B, dates 141155 060447 / 141155 060457 / 141155 060447, pages 3, bytes 012333 040000 ... X 777B: 305B in A at P+1, the buffer not written.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONWE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md) rows a to d'
+    available: true
+    params:
+      - {name: Buffer, loc: reg_addr, regs: [A], kind: buffer, bytes: 64, io: O, when: success, source: {doc: manual, example: mac, note: 'LDA (BUFF; MONWE rows a to c: 40B words'}}
+      - {name: DirUserIndex, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT INDEX: directory index left byte, user index right; bit 15 a remote file'}}
+      - {name: ObjectIndex, loc: reg, regs: [X], kind: int16, source: {doc: manual, example: mac, note: 'LDX OBJIX'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 215; MONWE rows a to d'}
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured here; the ND-500 entry is the registered handler.'
+# Every change to this file since 2026-12-09: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-09'
+    field: calling
+    old: (none)
+    new: 'calling.nd100: A the buffer, T the directory and user index, X the object index; skip on success, the code in A at P+1'
+    why: '3 ND-100 programs of the sintranx sweep (UE-RENAME-A00, -A01, UEER-RENAME-D00) stopped for want of it; measured on lane 2 with nd-lang probe MONWE'

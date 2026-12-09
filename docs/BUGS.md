@@ -21,6 +21,34 @@ Open:
   with it first.
 - A caller that is RT by a NewUser asking for SYSTEM: stops by name. A program logged in as RT: stops by name.
 
+## M105 - ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)
+
+Measured on lane 2 with nd-lang probes MONWE, MONWF and MONWG (user SYSTEM on terminal 1), nd-lang
+`docs/measurements/nd100-calling-forms-batch4-2026-12-09.md`.
+
+- 142B ToErrorDevice from the ND-100: the program ends with CR LF, `  ERROR 00 AT     10; ILLEGAL MONITOR
+  CALL`, CR LF, `    142`, CR LF, CR LF (the address after the MON). Not built: the report SINTRAN then
+  writes on the error device (`ERROR   * 15B:0B * <date> * BAK01.10B`, `Illegal monitor call`,
+  `Monitor call number...142B`), as for 65B.
+- 134B ExitRTProgram from the ND-100: the program ends with CR LF, `USER BREAK AT      12B`, CR LF (AT,
+  then the address after the MON in 8 characters). The ND-500 entry gave -1; it now stops by name.
+- After a 142B or a 134B end, the next program's 321B function 7 stops by name (not measured).
+- 140B ReservationInfo from the ND-100: A a list (device, part), P+1 with the status in A; the same
+  code as the ND-500 entry (device 1 023337B, 777B 177777B measured from the ND-100).
+- 237B SetFileAccess from the ND-100: X file, T public, D friend, A own; skip, the code in A. Stop by
+  name: a text with no apostrophe in its bytes, or a byte with bit 7 set.
+- 274B GetFileIndexes from the ND-100: X the name; skip, A the object index, D the next version (the
+  same: one version a file), T directory and user index. Stop by name: an abbreviated name, another
+  user's file, a user or version in the name, no type when NAME:SYMB is there. The ND-500 entry gave
+  -1; it now stops by name.
+- 215B GetObjectEntry from the ND-100: form measured and generated, every case stops by name - an
+  object entry is built only for an open file (mon_file_object_entry); the entry of a closed file
+  found by its object index, and which indexes give 305B (777B did), are not built.
+- 244B GetDirEntry from the ND-100: form measured and generated, every case stops by name - a
+  sintranx root keeps no directory entry (PACK-ONE's name, pages, bit file and user file pointers);
+  where it should come from is the owner's decision.
+- Not done: 315B LAMUFunction (TELNET-SERV-B05, XBU0001R), not measured.
+
 ## M104 - ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)
 
 Measured on lane 2 with nd-lang probe MONWD from terminal 1 and from telnet terminal 39, nd-lang

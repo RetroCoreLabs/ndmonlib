@@ -33,21 +33,15 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_file_rights.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 
-MonResult mon_237B_SetFileAccess(MonContext* ctx) {
-    char name[65];
-    char text[3][65];
+/* The work of both CPUs: the letters of the three tiers (public, friend, own), then the file. */
+static MonResult set_access(MonContext* ctx, const char* name, char text[3][65]) {
     unsigned bits[3];
     unsigned keep = 0;
-    char why[1200];
+    static char why[1200];   /* mon_request_halt keeps the pointer */
 
-    if (ctx->arg_count < 4) {
-        mon_request_halt(ctx, "SetFileAccess (237B) with fewer than four arguments was not measured on SINTRAN III");
-        return MON_ERROR;
-    }
-    mon_read_descriptor_string(ctx, 0, name, (int)sizeof name);
-    for (int i = 0; i < 3; i++) mon_read_descriptor_string(ctx, i + 1, text[i], (int)sizeof text[i]);
     mon_log(MON_LOG_DEBUG, MON_ID_237B ": IN: FileName='%s' public='%s' friend='%s' own='%s'",
             name, text[0], text[1], text[2]);
 
@@ -78,4 +72,48 @@ MonResult mon_237B_SetFileAccess(MonContext* ctx) {
     }
     mon_set_success(ctx);
     return MON_SUCCESS;
+}
+
+MonResult mon_237B_SetFileAccess(MonContext* ctx) {
+    char name[65];
+    char text[3][65];
+
+    if (ctx->arg_count < 4) {
+        mon_request_halt(ctx, "SetFileAccess (237B) with fewer than four arguments was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
+    mon_read_descriptor_string(ctx, 0, name, (int)sizeof name);
+    for (int i = 0; i < 3; i++) mon_read_descriptor_string(ctx, i + 1, text[i], (int)sizeof text[i]);
+    return set_access(ctx, name, text);
+}
+
+/* An ND-100 text up to its apostrophe, as a C string; -1 when there is no apostrophe in the bytes
+ * read or a byte has bit 7 set (neither was measured). */
+static int nd100_text(const uint8_t* bytes, uint32_t len, char* out, size_t max) {
+    size_t n = 0;
+    for (uint32_t i = 0; i < len; i++) {
+        if (bytes[i] == 047u) { out[n] = '\0'; return 0; }
+        if (bytes[i] > 0177u || n + 1u >= max) return -1;
+        out[n++] = (char)bytes[i];
+    }
+    return -1;
+}
+
+/* The ND-100 form (calling.nd100 in the YAML): X the file name, T the public, D the friend and A the
+ * own letters, each text ended by an apostrophe; skip on success, the code in A at P+1, the other
+ * registers as loaded. Measured on lane 2 with nd-lang probe MONWE rows m and n (docs/measurements/
+ * nd100-calling-forms-batch4-2026-12-09.md): the probe's own MONWE:BRF with R, RW, RWACD skip;
+ * ZZNOFIL:DATA 056B. The rest is the same work as from the ND-500 (G50R, G50S, G50U). */
+MonResult mon_work_237B_SetFileAccess(MonContext* ctx, MonArgs_237B* a) {
+    char name[65];
+    char text[3][65];
+    if (nd100_text(a->FileName, a->FileName_len, name, sizeof name) != 0 ||
+        nd100_text(a->PublicAccess, a->PublicAccess_len, text[0], sizeof text[0]) != 0 ||
+        nd100_text(a->FriendAccess, a->FriendAccess_len, text[1], sizeof text[1]) != 0 ||
+        nd100_text(a->OwnAccess, a->OwnAccess_len, text[2], sizeof text[2]) != 0) {
+        mon_request_halt(ctx, "SetFileAccess (237B) from the ND-100: a text with no apostrophe in its 64 or 16 "
+                              "bytes, or a byte with bit 7 set, was not measured (BUGS M105)");
+        return MON_ERROR;
+    }
+    return set_access(ctx, name, text);
 }

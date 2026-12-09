@@ -127,3 +127,29 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'X FMAC-1408D:PROG'', A D T 11 22 33: skip, A 13B (the object index), D 13B (the next version: the same), T 0 (directory 0 in the left byte, user 0, SYSTEM, in the right), X as loaded. X ZZNOFIL:DATA'': 056B in A at P+1, D T X as loaded. X FMAC-1408'' (no type): 056B at P+1 (the manual says the type is not used on the ND-100; there is no FMAC-1408:SYMB).'
+        evidence: 'nd-lang tools/image/nd100-probes/MONWE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md) rows g to i'
+    available: true
+    params:
+      - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, example: mac, note: 'LDX (FILE'}}
+    result:
+      - {name: ObjectIndex, reg: A, source: {doc: manual, example: mac, note: 'STA OBJIX; MONWE row g: 13B'}}
+      - {name: NextObjectIndex, reg: D, source: {doc: manual, example: mac, note: 'COPY SD DA / STA NEXTO; MONWE row g: 13B'}}
+      - {name: DirUserIndex, reg: T, source: {doc: manual, example: mac, note: 'STT INDEX: directory index left byte, user index right; MONWE row g: 0'}}
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 274; MONWE rows g to i'}
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured here; the ND-500 entry is the registered handler.'
+# Every change to this file since 2026-12-09: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-09'
+    field: calling
+    old: (none)
+    new: 'calling.nd100: X the file name; skip with A the object index, D the next version, T the directory and user index; the code in A at P+1'
+    why: '2 ND-100 programs of the sintranx sweep (BACKUP-H02, BACKUP-H06) stop at it; measured on lane 2 with nd-lang probe MONWE'

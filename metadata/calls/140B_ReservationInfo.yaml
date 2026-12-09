@@ -127,3 +127,28 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'A a list (device, input/output flag), D T X 22 33 44: device 1 input part and device 1 output part: A 023337B (BAK01, the background program of terminal 1, where SYSTEM was logged in and the probe ran); device 777B input part: A 177777B. Back at P+1 every time, D T X as loaded.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONWE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md) rows j to l'
+    available: true
+    list_reg: A
+    params:
+      - {name: DeviceNumber, loc: list, index: 0, kind: int16, source: {doc: manual, example: mac, note: 'PAR, DEVNO'}}
+      - {name: IOFlag, loc: list, index: 1, kind: int16, source: {doc: manual, example: mac, note: 'IOF'}}
+    result:
+      - {name: ReturnValue, reg: A, source: {doc: manual, example: mac, note: 'STA STAT; MONWE rows j to l'}}
+    return:
+      form: no_skip
+      source: {doc: manual, example: mac, note: 'STA STAT straight after MON 140; MONWE: P+1'}
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured here; the ND-500 entry is the registered handler.'
+# Every change to this file since 2026-12-09: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-09'
+    field: calling
+    old: (none)
+    new: 'calling.nd100: A a list of the device and the input/output flag; A the RT description of the reserving program, 177777B for no such device; back at P+1'
+    why: '2 ND-100 programs of the sintranx sweep (BACKUP-SERV-H01, -H04) stopped for want of it; measured on lane 2 with nd-lang probe MONWE'

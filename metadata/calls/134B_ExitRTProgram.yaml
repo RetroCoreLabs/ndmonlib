@@ -53,3 +53,24 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'A 20B D 2425B T 343B X 3614B (the registers ZSB0001 had in sintranx), from a background program: neither return; the terminal got CR LF, "USER BREAK AT      12B", CR LF (12B the address after the MON, which was at 11B), then the @ prompt.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONWF.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md)'
+    available: true
+    params: []
+    result: []
+    return:
+      form: no_return
+      source: {doc: measured, note: 'MONWF: the program ended in the call'}
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured here; the ND-500 entry is the registered handler.'
+# Every change to this file since 2026-12-09: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-09'
+    field: calling
+    old: (none)
+    new: 'calling.nd100: no parameters; a background program is ended with USER BREAK AT and the address after the MON'
+    why: '3 ND-100 programs of the sintranx sweep (ACCRT-203074C, ACCRT-F00, ZSB0001) stopped for want of it; measured on lane 2 with nd-lang probe MONWF'

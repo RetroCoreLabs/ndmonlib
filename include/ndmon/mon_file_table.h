@@ -266,6 +266,13 @@ int mon_file_rename(const char* spec, const char* new_name, const char* new_type
  * MON_FILE_INDEXES_STOP with `why` set (a scratch file, a user not in a good USERS.JSON):
  * the caller stops the program by name. No host I/O is left to the caller. */
 #define MON_FILE_INDEXES_STOP MON_FILE_DELETE_STOP
+/* 274B GetFileIndexes: the directory, user and object index of the file named by spec (looked up as
+ * mon_file_delete does; a name with no type is looked up as NAME:SYMB). The host keeps one version
+ * of a file, so the caller gives the object index as the next version too. Returns 0 and the three
+ * numbers; a SINTRAN error number (056B no such file, 021B, 047B, 057B, 074B); or
+ * MON_FILE_INDEXES_STOP with why set (a case not measured, a bad USERS.JSON). */
+int mon_file_indexes_of_name(const char* spec, unsigned* dir_index, unsigned* user_index,
+                             unsigned* object_index, char* why, size_t why_max);
 /* 237B SetFileAccess: the file named by spec (looked up as mon_file_delete does) gets the access
  * word (mon_file_rights.h) in its side file. The owner may always change it; another user gets
  * 070B without D in the tier that applies (nd-lang probes G50R and G50S, lane 2). Returns 0; a

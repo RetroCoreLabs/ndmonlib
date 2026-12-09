@@ -119,3 +119,28 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'T 0, X the buffer, A 0: skip, A 1 (the flag: spare-track allocation), D T X as loaded, 25B words written: 150004 001100 0 002500 0 050101 041513 026517 047105 023400 0 0 0 040000 044374 040000 044376 0 044044 0 011572 (the name PACK-ONE'' in words 5 to 9). T 1: skip, A 1, 25B words of 0.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONWE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md) rows e and f'
+    available: true
+    params:
+      - {name: DirectoryIndex, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT DIRIX; bit 15 a remote system'}}
+      - {name: DirEntry, loc: reg_addr, regs: [X], kind: buffer, bytes: 42, io: O, when: success, source: {doc: manual, example: mac, note: 'LDX (BUFF; MONWE rows e and f: 25B words'}}
+    result:
+      - {name: Flag, reg: A, source: {doc: manual, example: mac, note: 'A 1 or 5 spare-track allocation, 3 none; MONWE rows e and f: 1'}}
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 244; MONWE rows e and f'}
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured here; the ND-500 entry is the registered handler.'
+# Every change to this file since 2026-12-09: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-09'
+    field: calling
+    old: (none)
+    new: 'calling.nd100: T the directory index, X the buffer; skip with the flag in A, the code in A at P+1'
+    why: 'FILE-MANAGER of the sintranx sweep stops at it; measured on lane 2 with nd-lang probe MONWE'

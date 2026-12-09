@@ -184,6 +184,25 @@ emulation:
       evidence: "nd-lang probe tools/image/nd500-probes/G50U.PLNC on lane 2 (SINTRAN III VSX/500 L on nd100x with its ND-5000), read back with ndtool --stat; G50T from the default word could not tell; nd-lang docs/measurements/file-access-2026-12-01.md"
     - claim: "Not measured, stopped by name: SYSTEM on another user's file, another user with D, fewer than four arguments. The order of the letter check and the file lookup is inference."
       evidence: "ndmonlib src/handlers/mon_237B_SetFileAccess.c, src/support/mon_file_table.c mon_file_set_access"
+calling:
+  nd100:
+    measured:
+      - what: 'X MONWE:BRF'' (the probe''s own file), T R'', D RW'', A RWACD'': skip, A D T X as loaded. X ZZNOFIL:DATA'' with the same letters: 056B in A at P+1, D T X as loaded.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONWE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md) rows m and n'
+    available: true
+    params:
+      - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, example: mac, note: 'LDX (FILE'}}
+      - {name: PublicAccess, loc: reg_addr, regs: [T], kind: text, bytes: 16, source: {doc: manual, example: mac, note: 'LDT (PUBAC'}}
+      - {name: FriendAccess, loc: reg_addr, regs: [D], kind: text, bytes: 16, source: {doc: manual, example: mac, note: 'LDA (FRIAC / COPY SA DD'}}
+      - {name: OwnAccess, loc: reg_addr, regs: [A], kind: text, bytes: 16, source: {doc: manual, example: mac, note: 'LDA (OWNAC'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 237; MONWE rows m and n'}
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured here; the ND-500 entry is the registered handler.'
 changes:
   - date: '2026-12-01'
     field: emulation
@@ -195,3 +214,8 @@ changes:
     old: an empty access text stopped by name
     new: "an empty access text leaves that tier as it was"
     why: "measured on lane 2 with nd-lang probe G50U"
+  - date: '2026-12-09'
+    field: calling
+    old: (none)
+    new: 'calling.nd100: X the file name, T D A the public, friend and own letters; skip on success, the code in A at P+1'
+    why: '2 ND-100 programs of the sintranx sweep (TLX-SERVICE-B01, SSY-SERVER-A04/A05) stopped for want of it; measured on lane 2 with nd-lang probe MONWE'

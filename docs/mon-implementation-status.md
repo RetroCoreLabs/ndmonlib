@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 23 | 9.5% |
-| In progress | 92 | 38.0% |
-| Stub | 127 | 52.5% |
+| In progress | 94 | 38.8% |
+| Stub | 125 | 51.7% |
 | **Total** | **242** | 100% |
 
 Status values:
@@ -61,7 +61,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 92
+## In progress - 94
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -105,10 +105,11 @@ Table columns:
 | `120B` | WriteToFile (WFILE) | In progress | 145 | `mon_120B_WriteToFile` |  |
 | `123B` | ReleaseResource (RELES) | In progress | 62 | `mon_123B_ReleaseResource` |  |
 | `124B` | ForceReserve (PRSRV) | In progress | 53 | `mon_124B_ForceReserve` |  |
+| `134B` | ExitRTProgram (RTEXT) | In progress | 20 | `mon_134B_ExitRTProgram` |  |
 | `136B` | EnableRTStart (RTON) | In progress | 18 | `mon_136B_EnableRTStart` |  |
 | `137B` | DisableRTStart (RTOFF) | In progress | 18 | `mon_137B_DisableRTStart` |  |
-| `140B` | ReservationInfo (WHDEV) | In progress | 64 | `mon_140B_ReservationInfo` |  |
-| `142B` | ToErrorDevice (ERMON) | In progress | 8 | `mon_142B_ToErrorDevice` |  |
+| `140B` | ReservationInfo (WHDEV) | In progress | 85 | `mon_140B_ReservationInfo` |  |
+| `142B` | ToErrorDevice (ERMON) | In progress | 26 | `mon_142B_ToErrorDevice` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 98 | `mon_162B_OutString` |  |
@@ -119,7 +120,7 @@ Table columns:
 | `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
 | `227B` | SetEscLocalChars (MSDAE) | In progress | 25 | `mon_227B_SetEscLocalChars` |  |
 | `230B` | GetEscLocalChars (MGDAE) | In progress | 32 | `mon_230B_GetEscLocalChars` |  |
-| `237B` | SetFileAccess (SFACC) | In progress | 45 | `mon_237B_SetFileAccess` |  |
+| `237B` | SetFileAccess (SFACC) | In progress | 71 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 66 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
@@ -127,6 +128,7 @@ Table columns:
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | In progress | 18 | `mon_260B_UserControl` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 92 | `mon_267B_TimeOut` |  |
+| `274B` | GetFileIndexes (FOBJN) | In progress | 48 | `mon_274B_GetFileIndexes` |  |
 | `276B` | EnableLocal (ELOFU) | In progress | 24 | `mon_276B_EnableLocal` |  |
 | `277B` | DisableLocal (DLOFU) | In progress | 19 | `mon_277B_DisableLocal` |  |
 | `300B` | SetEscapeHandling (EUSEL) | In progress | 18 | `mon_300B_SetEscapeHandling` |  |
@@ -158,7 +160,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 127
+## Stub - 125
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -195,7 +197,6 @@ Table columns:
 | `131B` | DataTransfer (ABSTR) | Stub | 10 | `mon_131B_DataTransfer` |  |
 | `132B` | JumpToSegment (MCALL) | Stub | 7 | `mon_132B_JumpToSegment` |  |
 | `133B` | ExitFromSegment (MEXIT) | Stub | 6 | `mon_133B_ExitFromSegment` |  |
-| `134B` | ExitRTProgram (RTEXT) | Stub | 5 | `mon_134B_ExitRTProgram` |  |
 | `135B` | WaitForRestart (RTWT) | Stub | 5 | `mon_135B_WaitForRestart` |  |
 | `141B` | DeviceControl (IOSET) | Stub | 9 | `mon_141B_DeviceControl` |  |
 | `146B` | PrivInstruction (IPRIV) | Stub | 6 | `mon_146B_PrivInstruction` |  |
@@ -224,7 +225,7 @@ Table columns:
 | `207B` | GetErrorInfo (RERRP) | Stub | 5 | `mon_207B_GetErrorInfo` |  |
 | `212B` | ReentrantSegment (SREEN) | Stub | 6 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | Stub | 6 | `mon_213B_GetDirUserIndexes` |  |
-| `215B` | GetObjectEntry (DROBJ) | Stub | 8 | `mon_215B_GetObjectEntry` |  |
+| `215B` | GetObjectEntry (DROBJ) | Stub | 18 | `mon_215B_GetObjectEntry` |  |
 | `216B` | SetObjectEntry (DWOBJ) | Stub | 10 | `mon_216B_SetObjectEntry` |  |
 | `222B` | GetAddressArea (GBSIZ) | Stub | 5 | `mon_222B_GetAddressArea` |  |
 | `231B` | ExpandFile (EXPFI) | Stub | 7 | `mon_231B_ExpandFile` |  |
@@ -235,7 +236,7 @@ Table columns:
 | `236B` | SetPermanentOpen (SPERD) | Stub | 6 | `mon_236B_SetPermanentOpen` |  |
 | `240B` | AppendSpooling (APSPE) | Stub | 9 | `mon_240B_AppendSpooling` |  |
 | `243B` | GetDirNameIndex (FDINA) | Stub | 6 | `mon_243B_GetDirNameIndex` |  |
-| `244B` | GetDirEntry (GDIEN) | Stub | 6 | `mon_244B_GetDirEntry` |  |
+| `244B` | GetDirEntry (GDIEN) | Stub | 15 | `mon_244B_GetDirEntry` |  |
 | `245B` | GetNameEntry (GNAEN) | Stub | 6 | `mon_245B_GetNameEntry` |  |
 | `246B` | ReserveDir (REDIR) | Stub | 6 | `mon_246B_ReserveDir` |  |
 | `247B` | ReleaseDir (RLDIR) | Stub | 6 | `mon_247B_ReleaseDir` |  |
@@ -247,7 +248,6 @@ Table columns:
 | `271B` | WriteDiskPage (WDPAG) | Stub | 9 | `mon_271B_WriteDiskPage` |  |
 | `272B` | DeletePage (DELPG) | Stub | 8 | `mon_272B_DeletePage` |  |
 | `273B` | GetFileName (MGFIL) | Stub | 10 | `mon_273B_GetFileName` |  |
-| `274B` | GetFileIndexes (FOBJN) | Stub | 7 | `mon_274B_GetFileIndexes` |  |
 | `275B` | SetTerminalName (STRFI) | Stub | 6 | `mon_275B_SetTerminalName` |  |
 | `311B` | WriteDirEntry (WDIEN) | Stub | 7 | `mon_311B_WriteDirEntry` |  |
 | `314B` | DefaultRemoteSystem (SRUSI) | Stub | 9 | `mon_314B_DefaultRemoteSystem` |  |

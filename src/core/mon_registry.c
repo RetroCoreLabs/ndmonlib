@@ -614,7 +614,7 @@ void mon_register_all_handlers(void) {
         "ExitRTProgram",          /* Long name */
         "Terminates the calling RT or background program. Releases all reserved resources. The monitor call h",  /* Description */
         mon_134B_ExitRTProgram,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         0             /* Param count */
     );
     mon_register(
@@ -1636,7 +1636,7 @@ void mon_register_all_handlers(void) {
         "Gets the directory index, the user index, and the object index of a file. These are indexes in the f",  /* Description */
         "[I] FileName (STRING): File name. Abbreviated file names are less efficient.\\n[I] FileType (STRING): File type. Not used on the ND-100. Do not include the colon.\\n[O] DirIndex (INTEGER2): Directory index.\\n[O] UserIndex (INTEGER2): User index.\\n[O] ObjectIndex (INTEGER2): Object index.\\n[O] NextObjectIndex (INTEGER2): Object index of the next file version. Equal to object index if no more versions exist.",  /* Parameter details */
         mon_274B_GetFileIndexes,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         6             /* Param count */
     );
     mon_register_ex(

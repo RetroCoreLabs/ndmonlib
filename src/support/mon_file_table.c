@@ -1274,6 +1274,41 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
     return 0;
 }
 
+/* 274B GetFileIndexes by name (mon_file_table.h). */
+int mon_file_indexes_of_name(const char* spec, unsigned* dir_index, unsigned* user_index,
+                             unsigned* object_index, char* why, size_t why_max) {
+    SintranFileName fn;
+    char me_upper[SINTRAN_MAX_USER + 1];
+    char found[512];
+    char owner[SINTRAN_MAX_USER + 1];
+    char name_type[100];
+    /* With no type: 056B for FMAC-1408 when only FMAC-1408D:PROG was there (nd-lang probe MONWE row
+     * i). Whether a NAME:SYMB would have been found (the manual's default type elsewhere) was not
+     * measured: that case stops by name. */
+    const int has_type = (strchr(spec, ':') != NULL);
+    int r = find_existing(spec, 0, "SYMB", &fn, me_upper, found, sizeof found, why, why_max);
+    if (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_FILE_DELETE_STOP) return r;
+    if (r) return r;
+    if (!has_type)
+        return delete_stop(why, why_max, "GetFileIndexes (274B): a name with no type when a :SYMB "
+                           "file of that name is there was not measured (BUGS M105)");
+    if (!mon_path_owner(found, owner, sizeof owner) || !host_name_type(found, name_type, sizeof name_type))
+        return delete_stop(why, why_max, "GetFileIndexes (274B): the file's host path has no "
+                           "USER/NAME.TYPE form");
+    /* Only a whole NAME:TYPE of the logged-in user was measured (MONWE row g): an abbreviation, a
+     * user in brackets or a version stops by name. */
+    if (strcasecmp(name_type, spec) != 0 || strcasecmp(owner, me_upper) != 0)
+        return delete_stop(why, why_max, "GetFileIndexes (274B): an abbreviated name, another user's "
+                           "file or a name with a user or a version was not measured (BUGS M105)");
+    if (!mon_config_get_object_index(owner, name_type, dir_index, user_index, object_index)) {
+        if (why && why_max)
+            snprintf(why, why_max, "user %s or its object indexes are not in a good "
+                     MON_CONFIG_USER_FILE " of the SINTRAN root, or it could not be written", owner);
+        return MON_FILE_INDEXES_STOP;
+    }
+    return 0;
+}
+
 /* Upshift in place (SINTRAN upshifts supplied file names; on-disk names are
  * already upper - do both so a lowercase pattern like ":dom" still matches). */
 static void sintran_upshift(char* s) {
