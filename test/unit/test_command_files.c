@@ -362,8 +362,10 @@ static void test_program_names(void) {
     check(program("(RONNY)TEST", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
               strcmp(out, "\"(RONNY)TEST\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "(RONNY)TEST");
     file("LANE2", "ONLYB.BPUN", "x");
-    check(program("ONLYB", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
-              out_len == 0, "a :BPUN found without its type stops by name (not measured)");
+    /* ZC with ZC:BPUN gave NO SUCH FILE NAME (nd-lang docs/measurements/bare-name-dom-2026-12-09.md) */
+    check(program("ONLYB", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"ONLYB\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0,
+          "a :BPUN is not found without its type");
 }
 
 /* A bare name with no type: :PROG first, then :SNX, in the same folders and the same order of
@@ -545,6 +547,23 @@ static void test_program_dom(void) {
     check(mon_command_begin("LI", NULL, 0, &step) != MON_COMMAND_NO_SUCH,
           "LI (an ambiguous command) is not LANE2's LI:DOM");
     mon_file_table_set_console(NULL);
+    /* :BPUN (the same owner extension, its own switch): after :PROG, before :SNX and :DOM */
+    file("LANE2", "ZCB.BPUN", "x");
+    file("LANE2", "ZCB.DOM", "x");
+    file("LANE2", "ZBOTH.BPUN", "x");
+    file("LANE2", "GAME.BPUN", "x");
+    check(program("ZCB", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/ZCB.DOM"), "bpun off: ZCB is ZCB:DOM");
+    mon_file_set_program_bpun(1);
+    check(program("ONLYB", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/ONLYB.BPUN"), "ONLYB is the own ONLYB:BPUN");
+    check(program("ZCB", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/ZCB.BPUN"), ":BPUN before :DOM");
+    check(program("ZBOTH", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/ZBOTH.PROG"), ":PROG before :BPUN");
+    check(program("GAME", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/GAME.BPUN"), ":BPUN before :SNX");
+    mon_file_set_program_bpun(0);
     mon_file_set_program_dom(0);
 }
 

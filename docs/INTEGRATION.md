@@ -320,12 +320,15 @@ or a shortened command never gets here) finds the file a name with no type names
 
 1. a reentrant subsystem of that name;
 2. `NAME:PROG`, the own user, then SYSTEM (SINTRAN III, measured on lane 2: nd-lang
-   docs/measurements/sintran-commands-2026-12-02.md section 3); a `:BPUN` found with no type stops
-   by name (not measured);
-3. `NAME:SNX`, same folders and order (the owner's extension, 2026-12-04, not SINTRAN III);
-4. `NAME:DOM`, same folders, order and shortening as `:PROG`, **only when the host called
+   docs/measurements/sintran-commands-2026-12-02.md section 3);
+3. `NAME:BPUN`, same folders, order and shortening, **only when the host called
+   `mon_file_set_program_bpun(1)`** (the owner's extension, 2026-12-09: on lane 2 `ZC`, with only
+   ZC:BPUN and ZC:DOM, gave NO SUCH FILE NAME, nd-lang docs/measurements/bare-name-dom-2026-12-09.md);
+4. `NAME:SNX`, same folders and order (the owner's extension, 2026-12-04, not SINTRAN III);
+5. `NAME:DOM`, same folders, order and shortening as `:PROG`, **only when the host called
    `mon_file_set_program_dom(1)`** (the owner's extension, 2026-12-09, not SINTRAN III: there a
-   `:DOM` runs through the ND-500 monitor, `ND NAME`, and a bare `HELLO` gave NO SUCH FILE NAME).
+   `:DOM` runs through the ND-500 monitor, `ND NAME`; a bare name with a :DOM in SYSTEM, in the own
+   folder or shortened gave NO SUCH FILE NAME, and ZB with ZB:PROG and ZB:DOM ran the :PROG).
    sintranx turns it on and runs the `.DOM` path on nd500x; nd100x's shell leaves it off, as it
    cannot run a domain.
 

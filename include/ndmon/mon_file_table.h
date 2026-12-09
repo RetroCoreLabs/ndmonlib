@@ -459,6 +459,12 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
  * program. Process-wide. */
 void mon_file_set_program_dom(int on);
 
+/* The owner's extension (2026-12-09), NOT SINTRAN III's behaviour: with on set, a program name
+ * with no type that fits no :PROG also finds a NAME:BPUN, in the same folders, order and shortening
+ * as :PROG, before :SNX and :DOM. On lane 2 a bare name with only a :BPUN gave NO SUCH FILE NAME
+ * (nd-lang docs/measurements/bare-name-dom-2026-12-09.md), which is the answer when it is off. */
+void mon_file_set_program_bpun(int on);
+
 int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
                      unsigned* object_index, char* why, size_t why_max);
 
