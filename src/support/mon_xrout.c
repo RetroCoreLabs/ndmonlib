@@ -705,6 +705,74 @@ static int serve_dsy(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     return answer(k, b, (uint8_t)XR_SOK, 1);
 }
 
+/* XSGSY (75, 113B) from a program on this system, "get routing info for system N": parameter 1 N.
+ * Measured on lane 2, nd-lang probe MONZK (docs/measurements/xmsg-xsgsy-lane2-2026-12-09.md), the
+ * letter 00 4B 00 04 01 02 HH LL sent secure (XFSND 023014B): the answer is the letter's serial, 0,
+ * length 16, then four 2-byte parameters - 1 the first system at or above N that XROUT has routing
+ * for, 2 the connection type, 3 extra information, 4 network information:
+ *   - with no set-up (local system 100): N 0 and 100 gave 100, type 4 (local), 100, 0; N 150 gave
+ *     0, 0, 0, 0 (the end);
+ *   - after DEFINE-LOCAL-SYSTEM 100, DEFINE-REMOTE-NAME LANEB 200, SINTRANX 900, RETROIO 901 and
+ *     DEFINE-SYSTEM-ROUTE LANEB via SINTRANX, no link: N 0 and 100 the local row as above; N 150 and
+ *     200 gave 200, type 2 (via a relay), 900 (the via system), 0; N 201, 900, 901, 902 the end. A
+ *     system that has only a name (900, 901) has no row.
+ * Not measured, so stopped by name: a system a link reaches (a neighbour, type 1), a network server
+ * (type 3), hops other than 0, and a letter not of the form 1 = N. The walk here: the local system
+ * and the route table (XSDSY), the lowest at or above N. */
+static int serve_gsy(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
+{
+    static char text[200];
+    uint16_t asked = 0;
+    if (letter_count(b, n) != 1 || !letter_int(b, n, 1, &asked)) {
+        *why = "XROUT: XSGSY not of the form 1 = a system: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    const uint16_t own = mon_xmsg_system_number_of(k);
+    const MonXroutNet *net = mon_xmsg_xrout_net(k);
+    const MonXmsgNetOps *ops = mon_xmsg_net(k);
+    /* A named system a link reaches now would be a neighbour row (type 1): not measured. */
+    if (ops && ops->reachable) {
+        for (uint32_t i = 0; i < MON_XROUT_REMOTES; i++) {
+            const MonXroutRemote *r = &net->remotes[i];
+            if (r->used && r->number != own && r->number >= asked && ops->reachable(ops->ctx, r->number) == 1) {
+                snprintf(text, sizeof text,
+                         "XROUT: XSGSY from %u with system %u reached by a link: the neighbour row is not measured",
+                         (unsigned)asked, (unsigned)r->number);
+                *why = text;
+                return MON_XMSG_NOT_BUILT;
+            }
+        }
+    }
+    uint32_t best = 0x10000u;
+    uint16_t type = 0u, extra = 0u;
+    if (own >= asked) {
+        best = own;
+        type = 4u;      /* local: extra = the local number (MONZK) */
+        extra = own;
+    }
+    for (uint32_t i = 0; i < MON_XROUT_ROUTES; i++) {
+        const MonXroutRoute *r = &net->routes[i];
+        if (!r->used || r->system < asked || r->system >= best) continue;
+        best = r->system;
+        type = 2u;      /* via a relay: extra = the via system (MONZK) */
+        extra = r->via;
+    }
+    const uint16_t found = (best == 0x10000u) ? 0u : (uint16_t)best;
+    const uint8_t out[20] = {b[0], (uint8_t)XR_SOK, 0u, 0x10u,
+                             1u, 2u, (uint8_t)(found >> 8), (uint8_t)found,
+                             2u, 2u, 0u, (uint8_t)type,
+                             3u, 2u, (uint8_t)(extra >> 8), (uint8_t)extra,
+                             4u, 2u, 0u, 0u};
+    uint32_t written = 0;
+    const int w = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, MON_XF_OPT_RES, out, sizeof out, 0, &written);
+    if (w != 1) return w;
+    if (written != sizeof out) {
+        *why = "XROUT: the XSGSY answer does not fit the letter's buffer: not measured";
+        return MON_XMSG_NOT_BUILT;
+    }
+    return mon_xmsg_route_answer(k);
+}
+
 /* XSGSY (75, 113B) from another system, "get routing info for system N": parameter 1 the system.
  * The answer (COSMOS Programmer Guide XSGSY; NDInsight SINTRAN/XMSG/DOC/XMSG-API.md 4.3): four
  * integer parameters, 1 the first system at or above N, 2 the connection type (0 unavailable,
@@ -925,6 +993,7 @@ static int serve_one(MonXmsg *k, const char **why)
     if (b[1] == XS_DLO) return serve_dlo(k, b, n, why);
     if (b[1] == XS_DAT) return serve_dat(k, b, n, why);
     if (b[1] == XS_DSY) return serve_dsy(k, b, n, why);
+    if (b[1] == XS_GSY) return serve_gsy(k, b, n, why);
     if (b[1] == XS_GNI) return serve_gni(k, b, n, why);
     if (b[1] != XS_LET && b[1] != XS_NAM && b[1] != XS_CRS) {
         snprintf(text, sizeof text, "XROUT: service %03oB is not built", (unsigned)b[1]);

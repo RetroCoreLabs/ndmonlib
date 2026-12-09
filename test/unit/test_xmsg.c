@@ -969,6 +969,87 @@ static void test_write_after_whole_read(void)
     mon_xmsg_stop(k);
 }
 
+/* XSGSY (75, 113B) to the local XROUT, nd-lang probe MONZK on lane 2 (docs/measurements/
+ * xmsg-xsgsy-lane2-2026-12-09.md, command file XSGY1): system 100, names LANEB 200, SINTRANX 900,
+ * RETROIO 901 (XSDRN), the route LANEB via SINTRANX (XSDSY), no link. The walk "first system at or
+ * above N": 0 and 100 the local row (type 4, extra 100), 150 and 200 the route (200, type 2, extra
+ * 900), 201 and 900 the end (all four parameters 0): a system with only a name has no row. */
+static void xsgsy_case(MonXmsg *k, uint16_t port, uint16_t asked, uint16_t sys, uint16_t type, uint16_t extra)
+{
+    const uint8_t gsy[8] = {0, 0113, 0, 4, 1, 2, (uint8_t)(asked >> 8), (uint8_t)asked};
+    const uint8_t want[20] = {0, 0, 0, 020, 1, 2, (uint8_t)(sys >> 8), (uint8_t)sys, 2, 2, 0, (uint8_t)type,
+                              3, 2, (uint8_t)(extra >> 8), (uint8_t)extra, 4, 2, 0, 0};
+    uint16_t msg = 0;
+    uint32_t n = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    uint32_t w = 0;
+    /* A buffer of 2000B bytes as MONZK takes (XFGET 2000B): the answer is longer than the letter. */
+    CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0u, gsy, 8u, 0, &w) == 1 && w == 8u);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, port) == 1);
+    const int st = mon_xrout_serve(k, &why);
+    CHECK(st == 1);
+    if (st != 1) {
+        printf("  XSGSY %u: %s\n", (unsigned)asked, why ? why : "(none)");
+        return;
+    }
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, port, &r) == MON_XM_ROU && r.msg == msg && r.length == 20u);
+    memset(back, 0, sizeof back);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 20u, 0, &n) == 1 && n == 20u && memcmp(back, want, 20u) == 0);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+}
+
+static void test_xrout_xsgsy(void)
+{
+    static const uint8_t ok[4] = {1, 0, 0, 0};
+    static const uint8_t drn_laneb[16] = {1, 0111, 0, 014, 0377, 5, 'L', 'A', 'N', 'E', 'B', 0, 2, 2, 0, 0310};
+    static const uint8_t drn_sintranx[16] = {1, 0111, 0, 014, 0377, 8, 'S', 'I', 'N', 'T', 'R', 'A', 'N', 'X', 2, 2};
+    static const uint8_t drn_retroio[16] = {1, 0111, 0, 014, 0377, 7, 'R', 'E', 'T', 'R', 'O', 'I', 'O', 0, 2, 2};
+    static const uint8_t dsy[12] = {1, 0112, 0, 010, 1, 2, 0, 0310, 2, 2, 3, 0204};
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t cp = 0, msg = 0;
+    uint32_t n = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    xsgsy_case(k, cp, 0u, 100u, 4u, 100u);     /* run A: no set-up */
+    xsgsy_case(k, cp, 150u, 0u, 0u, 0u);
+
+    /* XSDRN's letter is 4 + 12 bytes; SINTRANX and RETROIO carry the number in the 2 bytes after
+     * the 16 here, so they are built whole below. */
+    uint8_t l[20];
+    const uint8_t *drn[3] = {drn_laneb, drn_sintranx, drn_retroio};
+    for (int i = 0; i < 3; i++) {
+        uint32_t len = 16u;
+        memcpy(l, drn[i], 16u);
+        if (i > 0) {
+            l[3] = 016;
+            l[16] = 3;
+            l[17] = (i == 1) ? 0204 : 0205;   /* 900, 901 */
+            len = 18u;
+        }
+        CHECK(letter(k, CLIENT, cp, l, len, MON_XF_OPT_SEC, &msg, &why) == 1);
+        CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU);
+        CHECK(mon_xmsg_read(k, CLIENT, back, len, 0, &n) == 1 && n == 4u && memcmp(back, ok, 4u) == 0);
+        CHECK(mon_xmsg_release(k, CLIENT) == 1);
+    }
+    CHECK(letter(k, CLIENT, cp, dsy, 12u, MON_XF_OPT_SEC, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 12u, 0, &n) == 1 && n == 4u && memcmp(back, ok, 4u) == 0);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+
+    xsgsy_case(k, cp, 0u, 100u, 4u, 100u);     /* run B */
+    xsgsy_case(k, cp, 100u, 100u, 4u, 100u);
+    xsgsy_case(k, cp, 150u, 200u, 2u, 900u);
+    xsgsy_case(k, cp, 200u, 200u, 2u, 900u);
+    xsgsy_case(k, cp, 201u, 0u, 0u, 0u);
+    xsgsy_case(k, cp, 900u, 0u, 0u, 0u);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
     test_write_after_whole_read();
@@ -990,6 +1071,7 @@ int main(void)
     test_magic();
     test_exchange();
     test_queue_order_and_errors();
+    test_xrout_xsgsy();
     printf("xmsg: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }
