@@ -22,6 +22,7 @@
 #include "ndmon/mon_errors.h"
 #include "ndmon/mon_path.h"     /* SINTRAN_MAX_USER */
 #include "ndmon/mon_config.h"   /* mon_config_get_current_user */
+#include "mon_calling_gen.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -176,4 +177,62 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
                               "(not measured under SINTRAN III)");
         return MON_ERROR;
     }
+}
+
+/* The ND-100 entry mon_nd100_327B (generated from the calling: block of
+ * 327B_FileSystemFunction.yaml): T the function, A the file number; the skip return on success
+ * with RegA in A, the code in A at P+1, D T X as loaded. Measured on SINTRAN III VSX/500 L on
+ * nd100x (lane 2), nd-lang probes MONWA (twice) and MONWB, 2026-12-09
+ * (docs/measurements/nd100-calling-forms-batch2-2026-12-09.md):
+ *   function 1 on QQWA:DATA open as 101B (access 2, and access 0): skip, A as loaded;
+ *   function 2 on the same file: skip, A 400B - the block size in words, the file at its first
+ *   size (512 bytes here);
+ *   function 2 with A 0 132B, A 1 133B, A 2 133B, A 77B 133B, A 116B (not open) 132B, the
+ *   numbers the ND-500 measurement G32C gave and mon_logical_device_defined holds;
+ *   function 1 with A 0 132B.
+ * Function 3 wrote the full name and an apostrophe byte by byte at X (the byte after it kept);
+ * that byte-exact write is not built for the ND-100 and stops by name, as does every case not
+ * listed (BUGS M103). */
+MonResult mon_work_327B_FileSystemFunction(MonContext* ctx, MonArgs_327B* a) {
+    const uint32_t func = a->FuncCode;
+    const uint32_t u = a->FileNo;
+    char why[160];  /* mon_request_halt keeps its own copy */
+    OpenFileEntry* e = is_mass_storage_file(u) ? mon_file_table_get((int)u) : NULL;
+    const int open_disk = e && e->in_use && e->host_file && !e->is_terminal;
+
+    if (func == 1u || func == 2u) {
+        if (open_disk) {
+            if (func == 1u) {
+                a->RegA = u;   /* MONWA row g, MONWB row e: A as loaded */
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
+            if (e->block_size == 512u) {
+                a->RegA = e->block_size / 2u;   /* 400B words: MONWA row h, MONWB row d */
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
+            snprintf(why, sizeof why, "FileSystemFunction (327B) function 2 from the ND-100 on a file "
+                     "whose block size is %u bytes: only the first size (512 bytes) was measured", e->block_size);
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        if (u == 0u) {   /* MONWA rows j and l */
+            mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);   /* 132B */
+            return MON_ERROR;
+        }
+        if (func == 2u && u < 0100u) {   /* MONWA row k, MONWB rows h and i; G32C on the ND-500 */
+            mon_set_error(ctx, mon_logical_device_defined(u) ? MON_ERR_NOT_MASS_STORAGE   /* 133B */
+                                                             : MON_ERR_FILE_NOT_OPEN);    /* 132B */
+            return MON_ERROR;
+        }
+        if (func == 2u && is_mass_storage_file(u) && (!e || !e->in_use)) {   /* MONWB row g */
+            mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);   /* 132B */
+            return MON_ERROR;
+        }
+    }
+    snprintf(why, sizeof why, "FileSystemFunction (327B) from the ND-100: function %oB on %oB was not "
+             "measured (nd-lang MONWA, MONWB)", (unsigned)func, (unsigned)u);
+    mon_request_halt(ctx, why);
+    return MON_ERROR;
 }

@@ -2522,7 +2522,7 @@ void mon_register_all_handlers(void) {
         "File-system multifunction; function selected by the first argument. fn 1=WRBIX, 2=block size, 3=get file name, 4=file/device info (=GTYPR).",
         "[I] Function (INTEGER): function code.\\n[I] FileNo (INTEGER): open file number.\\n[I/O] Param2..: function-dependent parameters.",
         mon_327B_FileSystemFunction,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,  /* Status: the ND-100 cases of BUGS M103 are open */
         5             /* Param count */
     );
     mon_register_ex(

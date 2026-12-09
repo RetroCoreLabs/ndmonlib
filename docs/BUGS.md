@@ -6,6 +6,26 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M103 - ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)
+
+Measured on lane 2 with nd-lang probes MONWA (two runs), MONWB and MONWC, nd-lang
+`docs/measurements/nd100-calling-forms-batch2-2026-12-09.md`.
+
+- 327B from the ND-100: T the function, A the file number, skip on success, the code in A at P+1. Built:
+  functions 1 and 2 on an open disk file (2 gives the block size in words, 400B, measured only at the first
+  size of 512 bytes; another size stops by name), 132B for A 0, 132B/133B below 100B by
+  `mon_logical_device_defined` (function 2), 132B for a file number not open (function 2). Stop by name:
+  function 3 (SINTRAN writes the name and the apostrophe byte by byte at X and keeps the next byte; the
+  generated output buffer writes whole words), function 4 and up, function 1 on anything but an open file or 0.
+- 254B GetErrorDevice: from terminal 1, A 1 and D 023337B (BAK01, the same as 30B), T X as loaded, P+1. From
+  another terminal not measured, so no form was added: the 6 programs (XMSG-XROU-*, DS-SERVICE-C02, ENNS0-LNK)
+  still stop.
+- 250B GetDefaultDir, X the user name: SYSTEM skip, A 0, T 0, X and D as loaded (two string addresses);
+  ZZNOUSER, LANE2 and GUEST 047B, RT 073B, at P+1. Where the user index comes back (A or X) could not be told
+  apart: no user with an index other than 0 answered. No form added.
+- 152B GetRTName: A 0 gave A 0 D 0; A the own RT description gave A as loaded, D 0; A a list address gave
+  T 0, A 001004B, D 136061B whatever the list held. No name was seen in any register; no form added.
+
 ## M102 - CREATE-FRIEND, DELETE-FRIEND, SET-FRIEND-ACCESS, LIST-FRIENDS, SET-INITIAL-FRIEND-ACCESS: built as measured; the cases below are open (open, 2026-12-09)
 
 Built at the @ prompt (`mon_command_line.c`, test `command_line` `friends`) from lane 2, nd-lang

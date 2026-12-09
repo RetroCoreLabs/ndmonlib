@@ -4619,6 +4619,48 @@ static inline MonResult mon_nd100_323B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 327B FileSystemFunction (metadata/calls/327B_FileSystemFunction.yaml) -------------------------------------- */
+typedef struct MonArgs_327B {
+    uint32_t FuncCode;
+    uint32_t FileNo;
+    uint32_t RegA;
+} MonArgs_327B;
+MonResult mon_work_327B_FileSystemFunction(MonContext *ctx, MonArgs_327B *a);
+
+static inline int mon_fetch_nd100_327B(MonNd100 *c, MonArgs_327B *a)
+{
+    a->FuncCode = c->t;
+    a->FileNo = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_327B(MonContext *ctx, MonNd100 *c, const MonArgs_327B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->RegA;  /* RegA */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_327B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_327B a;
+    a.FuncCode = 0;
+    a.FileNo = 0;
+    a.RegA = 0;
+    const int e = mon_fetch_nd100_327B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_327B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_327B_FileSystemFunction(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_327B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 330B TerminalStatus (metadata/calls/330B_TerminalStatus.yaml) ------------------------------------------ */
 typedef struct MonArgs_330B {
     uint32_t DeviceNumber;

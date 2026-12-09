@@ -1745,6 +1745,41 @@ static void test_nd500_1B_device0(void) {
               mock_read_word(NULL, 0x304) == 0215u,
           "ND-500 1B device 0 with nothing after the name: CR with parity, 215");
 }
+/* 327B FileSystemFunction from an ND-100 program: T the function, A the file number; skip on
+ * success, the code in A at P+1, D T X as loaded. nd-lang probes MONWA (two runs) and MONWB on
+ * lane 2 (docs/measurements/nd100-calling-forms-batch2-2026-12-09.md): on QQWA:DATA open as 101B
+ * function 1 gave A as loaded and function 2 400B (the block size in words); function 2 with
+ * A 0 132B, A 1, 2 and 77B 133B, A 116B (not open) 132B; function 1 with A 0 132B. Function 3 is
+ * not built for the ND-100 and stops by name (BUGS M103). */
+static MonResult nd100_327(MonContext* ctx, MonNd100* c, uint16_t func, uint16_t fno) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = fno; c->t = func; c->d = 022; c->x = 0556;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 0327;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_327B(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 327B FileSystemFunction, ND-100 form (nd-lang MONWA, MONWB) ==\n");
+    check(nd100_open(&ctx, &c, "\"QQWA\"'", "DATA'", 2) == MON_SUCCESS && c.skip == 1, "ND-100 50B make QQWA:DATA, access 2");
+    const uint16_t f = c.a;
+    check(nd100_327(&ctx, &c, 1, f) == MON_SUCCESS && c.skip == 1 && c.a == f && c.d == 022 && c.t == 1 && c.x == 0556,
+          "ND-100 327B function 1 on an open file: skip, A D T X as loaded (MONWA g)");
+    check(nd100_327(&ctx, &c, 2, f) == MON_SUCCESS && c.skip == 1 && c.a == 0400 && c.d == 022 && c.t == 2 && c.x == 0556,
+          "ND-100 327B function 2 on an open file: skip, 400B in A (MONWA h)");
+    check(nd100_327(&ctx, &c, 2, 0) == MON_ERROR && c.skip == 0 && c.a == 0132 && c.d == 022 && c.t == 2 && c.x == 0556,
+          "ND-100 327B function 2, A 0: P+1, 132B (MONWA j)");
+    check(nd100_327(&ctx, &c, 2, 1) == MON_ERROR && c.skip == 0 && c.a == 0133, "ND-100 327B function 2, A 1: 133B (MONWA k)");
+    check(nd100_327(&ctx, &c, 2, 2) == MON_ERROR && c.skip == 0 && c.a == 0133, "ND-100 327B function 2, A 2: 133B (MONWB h)");
+    check(nd100_327(&ctx, &c, 2, 077) == MON_ERROR && c.skip == 0 && c.a == 0133, "ND-100 327B function 2, A 77B: 133B (MONWB i)");
+    check(nd100_327(&ctx, &c, 2, 0116) == MON_ERROR && c.skip == 0 && c.a == 0132, "ND-100 327B function 2, A 116B not open: 132B (MONWB g)");
+    check(nd100_327(&ctx, &c, 1, 0) == MON_ERROR && c.skip == 0 && c.a == 0132, "ND-100 327B function 1, A 0: 132B (MONWA l)");
+    check(nd100_327(&ctx, &c, 3, f) == MON_ERROR && ctx.halt_requested, "ND-100 327B function 3: stops by name (M103)");
+    mon_file_close((int)f);
+}
+
 static void test_nd100_50B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 50B OpenFile, ND-100 form (nd-lang tests/moncall M50, ND-100) ==\n");
@@ -6752,6 +6787,7 @@ int main(void) {
     test_400B_ends_program();
     test_close_all_keeps_scratch_43B();
     test_nd100_50B();
+    test_nd100_327B();
     test_nd100_220B();
     test_nd100_27B();
     test_nd100_323B();

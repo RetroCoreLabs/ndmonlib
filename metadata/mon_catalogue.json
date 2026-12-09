@@ -6,18 +6,18 @@
   "registered": 242,
   "not_started": 26,
   "state": {
-   "validated": 24,
-   "in progress": 88,
+   "validated": 23,
+   "in progress": 89,
    "stub": 130,
    "not started": 26
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 46,
+  "open_bugs": 49,
   "cpu": {
    "nd100": {
-    "calls_with_form": 88,
-    "calls_running": 87,
+    "calls_with_form": 89,
+    "calls_running": 88,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -10017,6 +10017,11 @@
    },
    "bugs": [
     {
+     "id": "M103",
+     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)",
+     "state": "open"
+    },
+    {
      "id": "M78",
      "title": "MON 105B, 124B, 152B of TADADM: 105B and 124B built in the measured forms, 152B not (open, 2026-12-06)",
      "state": "open"
@@ -10027,7 +10032,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 4
   },
   {
    "octal": "153B",
@@ -14611,13 +14616,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M103",
+     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 4
   },
   {
    "octal": "251B",
@@ -14931,13 +14942,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M103",
+     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 3
   },
   {
    "octal": "255B",
@@ -18596,28 +18613,37 @@
    "yaml": "metadata/calls/327B_FileSystemFunction.yaml",
    "registry": {
     "registered": true,
-    "status": "VALIDATED",
+    "status": "IN_PROGRESS",
     "handler": "mon_327B_FileSystemFunction"
    },
-   "state": "validated",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_327B_FileSystemFunction.c",
-   "stop_sites": 4,
+   "stop_sites": 6,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "T the function, A the file number, D T X 22 33 44 or as set: QQWA:DATA opened by 50B with access 2 as file 101B: function 1 skipped with A D T X as loaded; function 2 skipped with 400B in A (the block size in words; the file was at its first size), D T X as loaded; function 3 skipped with A D T X as loaded and wrote \"(PACK-ONE:SYSTEM)QQWA:DATA;1\" and an apostrophe into the bytes at X (the byte after the apostrophe kept); function 2 with A 0 gave 132B, A 1 133B, function 1 with A 0 132B, each at P+1 with D T X as loaded and nothing written at X. Run twice on two fresh packs, the same rows.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONWA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch2-2026-12-09.md)"
+      },
+      {
+       "what": "QQWA:DATA opened with access 0 as 101B: function 2 skipped with 400B in A, function 1 skipped with A as loaded. Function 2 with A 116B (no file open with it) 132B, A 2 133B, A 77B 133B; function 4 with A 116B 132B; each at P+1.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONWB.MAC, lane 2, one run, 2026-12-09 (same document)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: the ND-500 entry is the hand-written mon_327B_FileSystemFunction (CALLG with the function first, measured: emulation)."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -18636,6 +18662,11 @@
    },
    "bugs": [
     {
+     "id": "M103",
+     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)",
+     "state": "open"
+    },
+    {
      "id": "M20",
      "title": "256B and 327B function 3 gave the wrong user on Windows (fixed 2026-11-30)",
      "state": "fixed"
@@ -18643,7 +18674,8 @@
    ],
    "tests": [
     "test_devicefunction_144B_fsmty_327B_100B_M8",
-    "test_fsmty_327B_fn3_full_name"
+    "test_fsmty_327B_fn3_full_name",
+    "test_nd100_327B"
    ],
    "variants": null,
    "changes": [
@@ -18676,11 +18708,16 @@
      "date": "2026-12-01",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 14
   },
   {
    "octal": "330B",
