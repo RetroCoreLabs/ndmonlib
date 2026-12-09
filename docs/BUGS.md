@@ -301,25 +301,30 @@ Open, each ends its conversation by name (no answer goes to the client):
   its first job (`test_fa_service` checks the stop). Read off libxmsg `extras/tests/vectors/fa_list_d100_d102.h`
   (D102 server, 49 files) and `fa_stat_d102_d100.h` (D100 server), the job order is: next entry, 42-byte directory
   entry, user name, then next entry again until the reply A2 00C5. What each job needs, and what stops it:
-  - *Next entry* (`FA_JOB_NEXT_ENTRY`). Sourced: the request's index is the first object index to look at, and the
-    reply names the next file at or after it (requests 0001..0029 answered 0001..0029, 0029 answered 002A, 002E
-    answered 0030; the first request is FFFF and was answered 0000); after the last match the server answers the
-    error A2 00C5 (both captures; 1.3 s and 12 s after the request). The 64-byte entry is the object entry of a
-    closed file, in 41B's layout: PATCH-FILE:OUT walked is the read capture's file-information entry of the same
-    file but for the header word 9000h (9303h open), device 0000h (0240h), current opens 0000h (0001h), total
-    opens 0001h (0002h, the read counted), last-read date 0 (C20812A3h) and the last word 400078DAh (40008F82h).
-    Not sourced, so it stops: the header word of a closed file (9000h; 8000h on the files with no written date;
-    A000h on COSMOS-SPOOLING, bit 13 not known), the last word (400078DAh or 000078DAh on every closed file of
-    both servers, 40008F82h on the open one: not decoded), the object entry words already open above, and the
-    order of files when the host folder gives no object index (M48).
+  - *Next entry* (`FA_JOB_NEXT_ENTRY`): **built 2026-12-09** (`mon_file_walk_entry`). The request's index is
+    the first object index to look at (FFFF the start), the reply the next file at or after it, error 197 (C5h)
+    after the last. The 64-byte entry is the object entry as the object file holds it, but the file pointer.
+    Checked word for word: the D100 statistics capture's entry of SINTRAN:DATA against the same entry on the
+    private D100 copy's disc (BIGDISK0-K-100.IMG, ndfs-py), and the rules below against all 910 entries of that
+    disc and the 49 of the D102 listing. Header: bit 15, and bit 12 exactly when the last write date is not 0
+    (910 of 910; 9000h/8000h); bit 13 (A000h) only on COSMOS-SPOOLING, a spooling file, not built. File pointer:
+    the stored pointer's high 16 bits (4000h indexed with pages, 0000h for an empty indexed file and every file
+    that is not indexed) and the low 16 bits 78DAh, as both real servers sent on every closed file; what 78DAh
+    is, is not known. Bytes 32-33 are 0 (905 of 910 on the disc; 0004h/0005h on five, not known why).
+    `test_fa_service` statistics: our walk entry equals the real one byte for byte (3 checks failed first).
+    Still ends the conversation by name: **an indexed file with bytes** (its pages are not kept by the file
+    layer: 34 of 374 indexed files on the disc differ from their bytes rounded up), a date or open count the
+    side file does not hold, a file open now, a terminal/peripheral/spooling/tape file, a user with no index,
+    a walk name that is not empty and not a whole NAME:TYPE (only those two forms were captured).
   - *Directory entry* (`FA_JOB_DIRECTORY`): D102 and D100 both answered D0 01 02 40 00 00 05 40 00 00, the pack
     name `PACK-ONE'` in 16 bytes, then 400048FCh, 400048FEh, 00004824h and a last word (0000347Eh on D102,
     00003FD2h on D100). The file layer keeps no pack: the pack name, those words and the last word have no source
     here. Stops.
-  - *User name* (`FA_JOB_USER`): user 0 answered `SYSTEM'` on both; the request names a user number only, no
-    directory. `mon_config_get_user_name` gives a name by directory and user number; which directory a lone user
-    number names is not in the captures. Stops. (The bytes after the name in the real slot equal bytes 7..15 of the
-    directory entry sent just before, on both machines; why is not known. Those bytes are libxmsg's part.)
+  - *User name* (`FA_JOB_USER`): **built 2026-12-09**. User 0 answered `SYSTEM'` on D102 and D100; the
+    request names no directory, and the file layer has the one directory PACK-ONE, so the number is looked up
+    there, only when every user of USERS.JSON has directory index 0 (else it ends by name). A number no user
+    has ends by name (the answer was not captured). The bytes after the name in the real slot equal bytes 7..15
+    of the directory entry sent just before; libxmsg sends zeros there (libxmsg's part).
 - **The token** on replies and first data messages: D102 used 90BBh (four captures), D100 9081h (one); how a real
   server chooses it is not known. It is a setting (`MonFaServiceConfig.token`), as is the first conversation number
   (`first_conversation`; real ones are small, 0004h to 0046h).

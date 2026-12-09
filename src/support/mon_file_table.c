@@ -4611,10 +4611,38 @@ static int file_is_open_for_write(const char* path) {
     return o && o->writers != 0u;
 }
 
+/* The host path of owner's (in capitals) file name_type ("NAME:TYPE" in full), in any case of
+ * letters as mon_file_list lists them. 0; MON_ERR_NO_SUCH_FILE_NAME; -1 when it does not fit. */
+static int info_host_path(const char* owner, const char* name_type, char* path, size_t size) {
+    char sintran[64], dir[512], found[512], have[100];
+    const char* colon = strchr(name_type, ':');
+    if (!colon) return MON_ERR_NO_SUCH_FILE_NAME;
+    snprintf(sintran, sizeof sintran, "(%s)%.*s", owner, (int)(colon - name_type), name_type);
+    if (mon_translate_path(sintran, colon + 1, path, size) != 0) return -1;
+    if (access(path, F_OK) != 0) {
+        const char* sep = host_last_separator(path);
+        const size_t dlen = sep ? (size_t)(sep - path) : 0u;
+        struct dirent* de;
+        int hit = 0;
+        DIR* d;
+        snprintf(dir, sizeof dir, "%.*s", (int)dlen, path);
+        d = sep ? opendir(dir) : NULL;
+        while (d && !hit && (de = readdir(d)) != NULL) {
+            if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name)) continue;
+            if ((size_t)snprintf(found, sizeof found, "%s/%s", dir, de->d_name) >= sizeof found) continue;
+            hit = host_name_type(found, have, sizeof have) && strcasecmp(have, name_type) == 0;
+        }
+        if (d) closedir(d);
+        if (!hit) return MON_ERR_NO_SUCH_FILE_NAME;
+        if ((size_t)snprintf(path, size, "%s", found) >= size) return -1;
+    }
+    return 0;
+}
+
 int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, char* why,
                   size_t why_max) {
     char me_upper[SINTRAN_MAX_USER + 1], owner[SINTRAN_MAX_USER + 1];
-    char sintran[64], path[512], dir[512], found[512], have[100], text[1300];
+    char path[512], text[1300];
     const char* colon = name_type ? strchr(name_type, ':') : NULL;
     unsigned di, ui, oi;
     uint32_t v = 0, flags = 0;
@@ -4632,26 +4660,9 @@ int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, cha
     if (!mon_config_get_user_index(owner, NULL, NULL)) return MON_ERR_NO_SUCH_USER_MAIN;
 
     /* The host file: the name in full, in any case of letters (mon_file_list lists those). */
-    snprintf(sintran, sizeof sintran, "(%s)%.*s", owner, (int)(colon - name_type), name_type);
-    if (mon_translate_path(sintran, colon + 1, path, sizeof path) != 0)
-        return delete_stop(why, why_max, "the file name does not fit a host path");
-    if (access(path, F_OK) != 0) {
-        const char* sep = host_last_separator(path);
-        const size_t dlen = sep ? (size_t)(sep - path) : 0u;
-        struct dirent* de;
-        int hit = 0;
-        DIR* d;
-        snprintf(dir, sizeof dir, "%.*s", (int)dlen, path);
-        d = sep ? opendir(dir) : NULL;
-        while (d && !hit && (de = readdir(d)) != NULL) {
-            if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name)) continue;
-            if ((size_t)snprintf(found, sizeof found, "%s/%s", dir, de->d_name) >= sizeof found) continue;
-            hit = host_name_type(found, have, sizeof have) && strcasecmp(have, name_type) == 0;
-        }
-        if (d) closedir(d);
-        if (!hit) return MON_ERR_NO_SUCH_FILE_NAME;
-        snprintf(path, sizeof path, "%s", found);
-    }
+    r = info_host_path(owner, name_type, path, sizeof path);
+    if (r == -1) return delete_stop(why, why_max, "the file name does not fit a host path");
+    if (r) return r;
     if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) return MON_ERR_NO_SUCH_FILE_NAME;
     if (strcmp(owner, me_upper) != 0) {
         unsigned tier;
@@ -4801,5 +4812,115 @@ int mon_file_copy_out(const char* src, uint8_t** p, size_t* n, char* why, size_t
         *p = NULL;
         return delete_stop(why, why_max, text);
     }
+    return 0;
+}
+
+/* One walk entry is one 32-bit date: KNOWN its value, NEVER 0, UNKNOWN a stop. */
+static int walk_date(const MonFileFact* f, const char* what, uint32_t* out, char* why, size_t why_max) {
+    if (f->state == MON_FACT_KNOWN) {
+        *out = f->value;
+        return 0;
+    }
+    if (f->state == MON_FACT_NEVER) {
+        *out = 0u;
+        return 0;
+    }
+    snprintf(why, why_max, "the walk entry's %s: %s", what, f->why ? f->why : "not known");
+    return -1;
+}
+
+/* The 64-byte entry of a closed file as the real *FA-SERVER sends it in the directory walk
+ * (BUGS.md M90). Every word was compared with the on-disc object entry of the same file (the
+ * private D100 copy's disc against the D100 statistics capture, read with ndfs-py). The entry is the object entry as it
+ * stands in the object file, but the file pointer: its low 16 bits are 78DAh in every walk entry
+ * of both real servers (D102 49 files, D100 255 files and the statistics), its high 16 bits are
+ * the stored pointer's (4000h indexed with pages, 0000h otherwise; above 0FFFFh the pages were
+ * not seen). What 78DAh is, is not known; it is sent as the real servers sent it. */
+int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64], char* why,
+                        size_t why_max) {
+    MonFileInfo inf;
+    char owner[SINTRAN_MAX_USER + 1], path[512], text[300];
+    unsigned word = 0, di = 0, ui = 0, oi = 0;
+    uint32_t flags = 0, v = 0, created, read, written, pages, pointer;
+    uint16_t header, index;
+    const char* colon = strchr(name_type, ':');
+    size_t k;
+    int r = mon_file_info(user, name_type, &inf, why, why_max);
+    if (r == MON_FILE_DELETE_STOP) return -1;
+    if (r) {
+        snprintf(why, why_max, "the walk entry of (%s)%s: the file layer answered %o", user, name_type, (unsigned)r);
+        return -1;
+    }
+    for (k = 0; user[k] && k < SINTRAN_MAX_USER; k++) owner[k] = (char)toupper((unsigned char)user[k]);
+    owner[k] = '\0';
+    if (info_host_path(owner, name_type, path, sizeof path) != 0)
+        return delete_stop(why, why_max, "the walk entry: the host file went away");
+    /* Bits 14 (open for write) and the open counts of a file open now: the walk of an open file
+     * was not captured. */
+    if (file_is_open(path)) return delete_stop(why, why_max, "the walk entry of a file that is open: not measured");
+    if (!mon_config_get_object_index(owner, name_type, &di, &ui, &oi) || ui > 255u || oi > 255u)
+        return delete_stop(why, why_max, "the walk entry: no object index");
+    if (mon_rights_of_file(path, &word, text, sizeof text, why, why_max) != 0) return -1;
+    r = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, text, sizeof text);
+    if (r < 0) return delete_stop(why, why_max, text);
+    /* A file with no flags is indexed, as the file layer opens it (object_entry_init_file). */
+    if (r == 0) flags = FILETYPE_INDEXED;
+    if (flags & (FILETYPE_TERMINAL | FILETYPE_PERIPHERAL | FILETYPE_SPOOLING | FILETYPE_MAGTAPE))
+        return delete_stop(why, why_max, "the walk entry of a terminal, peripheral, spooling or tape file: not built");
+    if (inf.bytes.state != MON_FACT_KNOWN) {
+        snprintf(why, why_max, "the walk entry's bytes: %s", inf.bytes.why ? inf.bytes.why : "not known");
+        return -1;
+    }
+    if (inf.times_opened.state != MON_FACT_KNOWN) {
+        snprintf(why, why_max, "the walk entry's open count: %s", inf.times_opened.why);
+        return -1;
+    }
+    if (walk_date(&inf.created, "creation date", &created, why, why_max) != 0 ||
+        walk_date(&inf.last_read, "last read date", &read, why, why_max) != 0 ||
+        walk_date(&inf.last_written, "last write date", &written, why, why_max) != 0)
+        return -1;
+    /* Pages: a file that is not indexed holds the pages it was made with (the side file's
+     * pages, all 536 such entries of the D100 disc had a contiguous pointer); an empty indexed
+     * file holds none (an empty file owns no page, measured with ndtool on a SINTRAN-written
+     * pack); an indexed file with bytes holds what it was given, which the host file does not
+     * tell (34 of 374 indexed files on the D100 disc differ from their bytes rounded up). */
+    if (!(flags & FILETYPE_INDEXED)) {
+        r = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &v, text, sizeof text);
+        if (r < 0) return delete_stop(why, why_max, text);
+        if (r == 0) return delete_stop(why, why_max, "the walk entry's pages: a file that is not indexed with no pages in its side file");
+        pages = v;
+        pointer = 0x000078DAu;
+    } else if (inf.bytes.value == 0u) {
+        pages = 0u;
+        pointer = 0x000078DAu;
+    } else {
+        return delete_stop(why, why_max, "the walk entry's pages: the pages of an indexed file are not kept");
+    }
+    /* Bit 15 used, bit 12 written: on all 910 entries of the D100 disc bit 12 was set exactly
+     * when the last write date was not 0. */
+    header = (uint16_t)(HEADER_USED | (written != 0u ? HEADER_MODIFIED : 0u));
+    index = (uint16_t)((ui << 8) | oi);
+    memset(out, 0, 64);
+    write_be16(&out[0], header);
+    /* Name and type end with an apostrophe when shorter than their field (16 and 4 bytes), as
+     * SINTRAN'27 and DATA in the captured entries. */
+    for (k = 0; k < (size_t)(colon - name_type) && k < 16u; k++) out[2 + k] = (uint8_t)toupper((unsigned char)name_type[k]);
+    if (k < 16u) out[2 + k] = 0x27u;
+    for (k = 0; colon[1 + k] && k < 4u; k++) out[18 + k] = (uint8_t)toupper((unsigned char)colon[1 + k]);
+    if (k < 4u) out[18 + k] = 0x27u;
+    write_be16(&out[22], index);
+    write_be16(&out[24], index);
+    write_be16(&out[26], (uint16_t)word);
+    write_be16(&out[28], (uint16_t)flags);
+    /* device 0 (30); bytes 32-33 0 as on 905 of the 910 disc entries (0004h and 0005h on five,
+     * not known why); current opens 0 (36) */
+    write_be16(&out[34], index);
+    write_be16(&out[38], (uint16_t)inf.times_opened.value);
+    write_be32(&out[40], created);
+    write_be32(&out[44], read);
+    write_be32(&out[48], written);
+    write_be32(&out[52], pages);
+    write_be32(&out[56], inf.bytes.value - 1u);
+    write_be32(&out[60], pointer);
     return 0;
 }

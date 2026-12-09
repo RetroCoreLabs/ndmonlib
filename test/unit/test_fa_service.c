@@ -155,6 +155,7 @@ static int settle(MonXmsg *k, MonFaService *svc, const char **why) {
 }
 
 static MonFaService s_svc;
+static int s_matched_until_end; /* replay: every message before the ended conversation was equal */
 
 static void replay(const Case *c) {
     printf("%s\n", c->name);
@@ -241,6 +242,7 @@ static void replay(const Case *c) {
             break;
         }
     }
+    s_matched_until_end = matched && !stopped;
     if (c->stop_with) {
         check(!stopped && ended && strstr(ended_text, c->stop_with) != NULL,
               "that conversation ends by name where the file layer has no answer, the server goes on");
@@ -299,10 +301,13 @@ static const Case k_read = {"read PATCH-FILE:OUT", k_fa_read_events, N_OF(k_fa_r
 static const Case k_write = {"write WRTEST1:OUT", k_fa_write_events, N_OF(k_fa_write_events), 0x0044, 0x90BB, 102, 100, NULL};
 static const Case k_open_error = {"refused open NO-SUCH-FILE:OUT", k_fa_open_error_events,
                                   N_OF(k_fa_open_error_events), 0x0045, 0x90BB, 102, 100, NULL};
+/* The listing root has no user indexes and none of the capture's 49 files: the walk ends by name. */
 static const Case k_list = {"listing (SYS)", k_fa_list_events, N_OF(k_fa_list_events), 0x0008, 0x90BB, 102,
-                            100, "the directory walk"};
+                            100, "the walk"};
+/* The statistics root holds SINTRAN:DATA as D100's disc has it (put_sintran_data): the walk entry
+ * equals the real one byte for byte; the next job, the 42-byte directory entry, ends it by name. */
 static const Case k_stat = {"statistics (SYSTEM)SINTRAN:DATA", k_fa_stat_events, N_OF(k_fa_stat_events), 0x0046,
-                            0x9081, 100, 102, "the directory walk"};
+                            0x9081, 100, 102, "the 42-byte directory entry"};
 
 static const Case k_read_user = {"read (SYSTEM)PATCH-FILE:OUT'V (D100 COPY-FILE form)", s_read_user_events,
                                   N_OF(s_read_user_events), 0x0042, 0x90BB, 102, 100, NULL};
@@ -496,7 +501,7 @@ static void d100_copy_cases(void) {
     unsigned ended = 0;
     const char *ended_text = "";
 
-    /* 2c: the directory walk is not built; it ends that conversation only, by name, and the server
+    /* 2c: the walk entry of an indexed file the host put in is not known; it ends that conversation only, by name, and the server
      * goes on (fault 2 of the write-up: the whole server stopped, the client waited 5 minutes). */
     d_start(0x0042u);
     d_reserve("1B410014FF0A2A46412D534552564552FE06443139393939" "07E20000000864 00A200FF00", 0x0008u, 0x0042u);
@@ -505,7 +510,8 @@ static void d100_copy_cases(void) {
     if (walk != 0) printf("  stopped: %s\n", why);
     check(d_next("07A200080200922A", 0, 0), "the walk is short-acked");
     ended = mon_fa_service_ended(&s_svc, &ended_text);
-    check(ended == 1u && strstr(ended_text, "the directory walk") != NULL, "the walk's conversation ended by name");
+    /* The first file, PATCH-FILE:OUT, is indexed and put in by the host: its pages are not kept. */
+    check(ended == 1u && strstr(ended_text, "pages of an indexed file") != NULL, "the walk's conversation ended by name");
     check(mon_fa_service_seat_port(&s_svc, 0) == 0u, "its session port is closed");
     check(s_head == s_tail, "nothing is sent for the ended conversation");
 
@@ -576,6 +582,43 @@ static void switched_off_names_nothing(void) {
     mon_xmsg_stop(k);
 }
 
+/* (SYSTEM)SINTRAN:DATA as the D100 server's disc holds it (the private D100 copy,
+ * BIGDISK0-K-100.IMG, object entry read with ndfs-py; equal to the statistics capture's walk entry
+ * but the file pointer, 00000001 on the disc): flags 0020h, 63 pages, 1E000h bytes, access 0007h,
+ * opened 10 times, the three dates; object index 0. USERS.JSON is written with the indexes. */
+static void put_sintran_data(int on) {
+    char path[160];
+    (void)snprintf(path, sizeof path, "%s/USERS.JSON", s_root);
+    FILE *f = fopen(path, "w");
+    if (!f) return;
+    (void)fputs(on ? "{\"users\":[{\"name\":\"SYSTEM\",\"directory_index\":0,\"user_index\":0,"
+                     "\"object_indexes\":{\"SINTRAN:DATA\":0}},"
+                     "{\"name\":\"GUEST\",\"directory_index\":0,\"user_index\":9}]}"
+                   : "{\"users\":[{\"name\":\"SYSTEM\",\"directory_index\":0,\"user_index\":0},"
+                     "{\"name\":\"GUEST\",\"directory_index\":0,\"user_index\":9}]}", f);
+    (void)fclose(f);
+    (void)snprintf(path, sizeof path, "%s/SYSTEM/SINTRAN.DATA", s_root);
+    if (!on) {
+        (void)remove(path);
+        (void)snprintf(path, sizeof path, "%s/SYSTEM/SINTRAN.DATA.xat", s_root);
+        (void)remove(path);
+        return;
+    }
+    f = fopen(path, "wb");
+    if (!f) return;
+    static uint8_t zero[0x1E000];
+    (void)fwrite(zero, 1, sizeof zero, f);
+    (void)fclose(f);
+    (void)snprintf(path, sizeof path, "%s/SYSTEM/SINTRAN.DATA.xat", s_root);
+    f = fopen(path, "w");
+    if (!f) return;
+    /* the dates as unsigned words: C1CD0DE3h, C1CD0EF0h */
+    (void)fprintf(f, "{\"ndfs.file_type_flags\":32,\"ndfs.pages_in_file\":63,\"ndfs.access_bits\":7,"
+                     "\"ndfs.total_open_count\":10,\"ndfs.date_created\":%u,\"ndfs.last_read_date\":%u,"
+                     "\"ndfs.last_write_date\":%u}", 0xC1CD0DE3u, 0xC1CD0EF0u, 0xC1CD0EF0u);
+    (void)fclose(f);
+}
+
 int main(void) {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_fasvc_XXXXXX");
     if (mkdtemp(s_root) == NULL) return 2;
@@ -622,7 +665,10 @@ int main(void) {
     }
     replay(&k_open_error);
     replay(&k_list);
+    put_sintran_data(1);
     replay(&k_stat);
+    check(s_matched_until_end, "the statistics walk entry of SINTRAN:DATA equals the real server's");
+    put_sintran_data(0);
     d100_copy_cases();
 
     char cmd[128];

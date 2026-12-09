@@ -330,6 +330,12 @@ typedef struct {
 int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, char* why,
                   size_t why_max);
 
+/* The 64-byte object entry of user's closed file name_type ("NAME:TYPE" in full) as the real
+ * COSMOS file server sends it in its directory walk (BUGS.md M90). 0, or -1 with why set for a
+ * word the file layer cannot give (an indexed file's pages, an unknown date, a file open now). */
+int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64], char* why,
+                        size_t why_max);
+
 /* A packed ND date word: year - 1950 (6 bits), month (4), day (5), hour (5), minute (6), second
  * (6). The year is the low 6 bits read as 1950 to 2013, as FILE-STATISTICS printed 1996. */
 typedef struct {

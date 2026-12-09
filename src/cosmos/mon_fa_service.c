@@ -12,8 +12,12 @@
 #include "mon_fa_service.h"
 
 #include <stdio.h>
+#include <ctype.h>
+#include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
+#include "mon_config.h"
 #include "mon_file_table.h"
 #include "mon_log.h"
 #include "mon_password.h"
@@ -262,6 +266,71 @@ static int job_file_info(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job)
     return FA_STORAGE_DONE;
 }
 
+/* The directory walk, one file a request (LIST-FILES, FILE-STATISTICS; libxmsg
+ * extras/tests/vectors/fa_list_d100_d102.h and fa_stat_d102_d100.h). The request's index is the
+ * first object index to look at, FFFFh the start (answered 0000); the reply names the next file
+ * at or after it (0029 answered 002A); after the last the error 197 (C5h). The name is empty (every
+ * file, LIST-FILES) or a whole NAME:TYPE (FILE-STATISTICS) in the captures; a name that is the
+ * start of others was not captured and ends the conversation by name. */
+static int job_next_entry(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
+    (void)s;
+    char user[64], why[300];
+    size_t count = 0, i;
+    const uint32_t from = job->value == 0xFFFFu ? 0u : job->value;
+    if (job->user[0] == '\0') return conversation_end(c, "a walk with no user: not captured");
+    if (mon_file_user_resolve(job->user, user, sizeof user, why, sizeof why) != 0)
+        return conversation_end(c, "a walk for a user name that names no one user: not captured");
+    if (job->name[0] != '\0' && (strchr(job->name, ':') == NULL || strpbrk(job->name, "*;") != NULL))
+        return conversation_end(c, "a walk name that is not a whole NAME:TYPE: not captured");
+    MonFileListEntry *list = malloc(sizeof *list * 4096u);
+    if (!list) return storage_stop(s, "no memory for the walk");
+    if (mon_file_list(user, "", "", list, 4096u, &count, why, sizeof why) != 0) {
+        free(list);
+        mon_log(MON_LOG_WARN, "*FA-SERVER: %s", why);
+        return conversation_end(c, "the walk: the file layer could not list the user's files");
+    }
+    for (i = 0; i < count; i++) {
+        if (list[i].object_index < from) continue;
+        if (job->name[0] != '\0' && strcasecmp(list[i].name_type, job->name) != 0) continue;
+        break;
+    }
+    if (i == count) {
+        free(list);
+        job->error = FA_ERR_END_OF_DIRECTORY;
+        return FA_STORAGE_DONE;
+    }
+    unsigned di = 0, ui = 0;
+    const int known = mon_config_get_user_index(user, &di, &ui);
+    if (!known || mon_file_walk_entry(user, list[i].name_type, job->entry, why, sizeof why) != 0) {
+        free(list);
+        if (!known) return conversation_end(c, "the walk: the user has no user index");
+        return conversation_end(c, why);
+    }
+    job->user_index = (uint16_t)ui;
+    job->object_index = (uint16_t)list[i].object_index;
+    free(list);
+    return FA_STORAGE_DONE;
+}
+
+/* User number value by name: user 0 answered SYSTEM on D102 and D100 (fa_list and fa_stat). The
+ * request names no directory; the file layer has the one directory PACK-ONE, so the number is
+ * looked up there, and only when every user of USERS.JSON is in directory 0. */
+static int job_user(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
+    (void)s;
+    char name[64];
+    unsigned di = 0, ui = 0;
+    for (size_t at = 0; mon_config_get_user_at(at, name, sizeof name) == 1; at++)
+        if (!mon_config_get_user_index(name, &di, &ui) || di != 0u)
+            return conversation_end(c, "a user name by number: a user of USERS.JSON with no index or in "
+                                       "another directory than 0, so the lone number does not name one user");
+    if (job->value > 255u || mon_config_get_user_name(0u, job->value, name, sizeof name) != MON_USER_NAME_FOUND)
+        return conversation_end(c, "a user name by number: no user has that number (the answer was not captured)");
+    if (strlen(name) > 16u) return conversation_end(c, "a user name by number: a name over 16 characters");
+    for (size_t k = 0; name[k]; k++) name[k] = (char)toupper((unsigned char)name[k]);
+    memcpy(job->found_name, name, strlen(name) + 1u);
+    return FA_STORAGE_DONE;
+}
+
 static int storage_run(void *ctx, FaServerJob *job) {
     MonFaService *s = (MonFaService *)ctx;
     if (job->seat >= MON_FA_SEATS) return storage_stop(s, "a job for a seat out of range");
@@ -285,16 +354,11 @@ static int storage_run(void *ctx, FaServerJob *job) {
         else r = FA_STORAGE_DONE;
         c->session_ready = false;
         break;
-    case FA_JOB_NEXT_ENTRY:
-        r = conversation_end(c, "the directory walk (LIST-FILES, FILE-STATISTICS): a closed file's header word and "
-                            "last word in the walk entry are not known");
-        break;
+    case FA_JOB_NEXT_ENTRY: r = job_next_entry(s, c, job); break;
     case FA_JOB_DIRECTORY:
         r = conversation_end(c, "the 42-byte directory entry: the file layer keeps no pack name or page words");
         break;
-    case FA_JOB_USER:
-        r = conversation_end(c, "a user name by number: which directory a lone user number names is not known");
-        break;
+    case FA_JOB_USER: r = job_user(s, c, job); break;
     case FA_JOB_NONE:
     default: r = conversation_end(c, "a job kind not known"); break;
     }
