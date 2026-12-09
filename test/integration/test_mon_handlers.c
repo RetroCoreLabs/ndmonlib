@@ -3912,6 +3912,54 @@ static void test_503B_strategies_3_to_6(void) {
     mon_terminal_state_reset();
 }
 
+/* 1B on device 0 from an ND-100 program once the command line has been read: SINTRAN III's own
+ * line reader in 013-S3SCP reads the next line. MON trace of lane 2 (nd-lang
+ * docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 6): COS-CONN-TO-E02 gave 1B
+ * with T 0; then, on the same RT description, 4B A 1 T 1 (026105B), 3B A 1 (026106B), 1B T 1 for
+ * each byte of HELP,,, and RETURN (027152B), 2B of 215B and 012B (027010B); then the program's 1B
+ * calls gave H E L P , , , and 215B. On the screen: HELP,,, then CR LF. */
+static void test_nd100_device0_line_reader(void) {
+    MonContext ctx; MonNd100 c;
+    static const uint16_t want[] = { 0110, 0305, 0314, 0120, 0254, 0254, 0254, 0215 };
+    printf("== 1B device 0, ND-100 form: SINTRAN III reads the next line (COS-CONN-TO-E02, lane 2) ==\n");
+    mon_terminal_state_reset();
+    mon_set_break_strategy(1u, 0, NULL, 0u);
+    mon_set_echo_strategy(1u, 0, NULL);
+    mon_set_command_buffer("");
+    (void)mon_read_command_buffer_char();               /* the command line's CR is read */
+    out_len = 0; out_text[0] = '\0';
+    in503_text = "HELP,,,\r"; in503_pos = 0;
+    mon_file_table_set_console(&in503_console);
+    int ok = 1;
+    for (size_t k = 0; k < sizeof want / sizeof want[0]; k++) {
+        ok &= nd100_inbt0(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && !ctx.wait_requested
+              && c.skip == 1 && c.a == want[k];
+    }
+    check(ok, "ND-100 1B device 0: H E L P , , , and 215B, as lane 2 gave");
+    check(strcmp(out_text, "HELP,,,\r\n") == 0, "ND-100 1B device 0: HELP,,, then CR LF on the terminal");
+    check(mon_get_break_strategy(1u) == 1 && mon_get_echo_strategy(1u) == 1,
+          "ND-100 1B device 0: the reader leaves SetBreak 1 and SetEcho 1 (its 4B and 3B)");
+    static const uint16_t lower[] = { 0110, 0305, 0314, 0120, 0215 };
+    out_len = 0; out_text[0] = 0;
+    in503_text = "help\r"; in503_pos = 0;
+    ok = 1;
+    for (size_t k = 0; k < sizeof lower / sizeof lower[0]; k++) {
+        ok &= nd100_inbt0(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && !ctx.wait_requested
+              && c.skip == 1 && c.a == lower[k];
+    }
+    check(ok && strcmp(out_text, "help\r\n") == 0,
+          "ND-100 1B device 0: help typed is echoed as typed and given as HELP (lane 2, ETCI 027170B)");
+    in503_text = "A\002B\r"; in503_pos = 0;
+    check(nd100_inbt0(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+          "ND-100 1B device 0: a MONED control key (ctrl-B) stops by name");
+    mon_session()->moned_on = false;
+    in503_text = ""; in503_pos = 0;
+    check(nd100_inbt0(&ctx, &c) == MON_SUCCESS && ctx.wait_requested == 1,
+          "ND-100 1B device 0: nothing typed, the next line is waited for");
+    mon_file_table_set_console(NULL);
+    mon_set_command_buffer("");
+    mon_terminal_state_reset();
+}
 /* 503B with break strategy 1: TBREAK (060-S3SECOM 026157B..026206B) lets ctrl-O, ctrl-P, ctrl-V,
  * ctrl-X and ctrl-Z through without breaking and sets bit 2 of DFLAG; the next character then
  * breaks whatever it is (026135B..026150B) and is not echoed (TECHO 026065B..026071B leaves
@@ -4030,6 +4078,7 @@ static void test_503B_as_sintran(void) {
     mon_file_close((int)fno);
     test_terminal_step_bit7();
     test_503B_strategies_3_to_6();
+    test_nd100_device0_line_reader();
     test_503B_strategy_1_next_breaks();
     test_503B_keeps_the_terminal_table();
 }

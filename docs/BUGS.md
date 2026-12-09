@@ -8,6 +8,29 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M112 - 1B on device 0 from an ND-100 program after the command line: SINTRAN III's MONED reads the next line; its control keys are not built (open, 2026-12-09)
+
+SINTRAN III VSX/500 L does not hand device 0 to the terminal once the command line is read: it
+runs MONED (013-S3SCP 026056B, the @-prompt line editor EDIT entered with T 1) on the program's own
+RT description. MON trace of COS-CONN-TO-E02 at its C-T: prompt on lane 2 (nd-lang
+docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 6): the program's 1B with T 0,
+then 4B A 1 T 1, 3B A 1, 1B T 1 for each byte typed, 2B of 215B and 012B at the RETURN; the program's
+1B calls then gave the line from its first byte, upper case, with an even-parity bit. Typed in lower
+case, the echo kept lower case and the program got upper case. Carve: NDInsight
+tools/sintran-segment-carver/versions/L-VSX-500/re/command-processor/S3CP-PARSER/EDIT.md, TCI-ETCI.md.
+
+Fixed 2026-12-09 (mon_1B_InByte.c moned_read_line): before, device 0 read the terminal byte by byte
+with the program's own settings, so no CR LF was printed after the line (HELP,,, then the answer on
+the same line in sintranx) and lower case was given as typed. Test test_nd100_device0_line_reader.
+
+Open, and stopped by name:
+- MONED's control keys (EDIT.md section 3: CTRL-A/DEL, CTRL-B to CTRL-Z, TAB, ESC and 034B-037B):
+  they edit against the old line (the last @ line) or print their own answer; NUL and LF are
+  ignored as in the table and built.
+- ESCAPE while MONED reads, and a line reaching index 150B (a message not read, EDIT.md section 4).
+- The lower-case bits of the terminal record (word 3 bit 5, word -22 bit 7) that make ETCI keep
+  lower case: not modelled, as in mon_s3cp.c; upper case always.
+
 ## M111 - 54B DeleteFile with an empty name: SINTRAN III gave 057B as SYSTEM and 056B as LANE2 (open, 2026-12-09)
 
 Built 2026-12-09: the ND-100 form of 54B (X the name, the skip return, the error in A at P+1)

@@ -338,6 +338,13 @@ typedef struct MonSession {
     /* Command buffer (12B, the command line a program was started with) */
     char command_buffer[MON_COMMAND_BUFFER];
     int  command_buffer_pos;
+    /* The line SINTRAN III's MONED (013-S3SCP 026056B, EDIT with T 1) is reading for 1B on device 0
+     * from an ND-100 program once the command line is read (mon_1B_InByte.c); kept across the
+     * waits for the next byte. moned_on: 4B and 3B made and the reading begun. EDIT and OWRIT stop
+     * a line at index 150B (NDInsight S3CP-PARSER/EDIT.md section 4). */
+    char moned_line[0150];
+    int  moned_len;
+    bool moned_on;
 
     /* Clock: the logged-in time, the start of 114B GetTimeUsed */
     bool            clock_started;

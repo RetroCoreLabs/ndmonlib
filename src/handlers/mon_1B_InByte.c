@@ -24,6 +24,7 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_calling_gen.h"
+#include "../support/mon_s3cp.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -36,6 +37,80 @@
  * the front end makes the call again when input has come. */
 MonResult mon_1B_InByte(MonContext* ctx) {
     return mon_nd500_1B(ctx);
+}
+
+/* MONED (013-S3SCP 026056B: EDIT 026060B entered with T 1), as SINTRAN III VSX/500 L runs it for
+ * 1B on device 0 from an ND-100 program whose command line has been read. MON trace of lane 2
+ * (nd-lang docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 6): the program's
+ * 1B with T 0, then on its own RT description 4B A 1 T 1 and 3B A 1 (026105B, 026106B), 1B T 1 for
+ * each byte typed (ETCI 027152B), 2B of 215B and 012B at the RETURN (CRLF 026750B through TCO
+ * 027010B); the program's 1B then gave the line, upper case, from its first byte, with an
+ * even-parity bit. The carve: NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/
+ * command-processor/S3CP-PARSER/EDIT.md (start, loop 026124B, control keys) and TCI-ETCI.md.
+ *
+ * Built: the start (026103B-026107B: SetBreak 1, SetEcho 1 on the own terminal), the loop for a
+ * character from 040B up (CWRIT 026143B; GETOL in overwrite mode moves only the old-line position,
+ * which nothing here reads), ETCI's upper case (027170B, s3cp_case: the lower-case bits of the
+ * terminal record are not modelled, as in mon_s3cp.c), and RETURN (026306B: CR stored, ETCI prints
+ * CR LF). NUL and LF are ignored (table 026016B). Every other control key edits against the old
+ * line or prints its own answer (EDIT.md section 3) and stops by name; so do ESCAPE (the driver's,
+ * not EDIT's) and a line reaching index 150B (a message not read, EDIT.md section 4).
+ * Returns 1 when the line is in the command buffer, 0 when the call waits, -1 on an error or a stop. */
+static int moned_read_line(MonContext* ctx) {
+    MonSession* s = mon_session();
+    if (mon_file_table_get_console() == NULL) {
+        /* no console: 003B, as the terminal read below gives without one */
+        mon_set_error(ctx, MON_ERR_END_OF_FILE);
+        return -1;
+    }
+    if (!s->moned_on) {
+        /* 026103B-026107B: insert mode off, A := 1, MON 4 (BRKM) and MON 3 (ECHOM) on T 1 */
+        (void)mon_set_break_strategy(1u, 1, NULL, 0u);
+        (void)mon_set_echo_strategy(1u, 1, NULL);
+        s->moned_len = 0;
+        s->moned_on = true;
+    }
+    for (;;) {
+        if (mon_tin_line_dead()) {
+            mon_request_halt(ctx, "InByte (1B) device 0: the line went while MONED read it (not measured)");
+            return -1;
+        }
+        if (!mon_tin_available()) return 0;
+        uint8_t tb = 0;
+        bool tbrk = false;
+        const int got = mon_tin_take(false, &tb, &tbrk);
+        if (got == MON_TIN_NONE) return 0;
+        if (got == MON_TIN_ESCAPE) {
+            mon_request_halt(ctx, "InByte (1B) device 0: ESCAPE while MONED read the line (not measured)");
+            return -1;
+        }
+        if (got != MON_TIN_BYTE) {
+            mon_request_halt(ctx, "InByte (1B) device 0: the console's input ended while MONED read the line");
+            return -1;
+        }
+        int c = s3cp_case(tb & 0177);              /* ETCI 027157B AND 177, 027170B upper case */
+        if (c == 015) {                            /* ETCI 027200B CRLF, EDIT 026306B store CR, end */
+            mon_terminal_put_byte(1u, 0215);
+            mon_terminal_put_byte(1u, 012);
+            s->moned_line[s->moned_len] = '\r';
+            s->moned_line[s->moned_len + 1] = '\0';
+            s->moned_on = false;
+            mon_set_command_buffer(s->moned_line);
+            return 1;
+        }
+        if (c == 0 || c == 012) continue;          /* table 026016B: NUL and LF go back to the loop */
+        if (c < 040 || c == 0177) {
+            char why[96];
+            snprintf(why, sizeof why, "InByte (1B) device 0: MONED key %03o (EDIT.md section 3) not built", c);
+            mon_request_halt(ctx, why);
+            return -1;
+        }
+        if (s->moned_len + 1 >= (int)sizeof s->moned_line - 1) {
+            mon_request_halt(ctx, "InByte (1B) device 0: MONED line at index 150B, the message not read");
+            return -1;
+        }
+        s->moned_line[s->moned_len++] = (char)c;    /* CWRIT 026143B */
+    }
 }
 
 /* The work part, the same for both CPUs. */
@@ -86,8 +161,19 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
-        device_no = 1;      /* the command line has been read: the terminal */
-        nd100_dev0 = 1;
+        /* The command line has been read: SINTRAN III reads the next line with MONED (above),
+         * and device 0 gives that line. */
+        const int r = moned_read_line(ctx);
+        if (r < 0) return MON_ERROR;
+        if (r == 0) {
+            ctx->wait_requested = 1;
+            ctx->wait_device = 1;
+            return MON_SUCCESS;  /* not committed; CPU rewinds and retries */
+        }
+        byte_read = mon_read_command_buffer_char();
+        a->ReturnValue = (uint32_t)mon_even_parity((uint8_t)byte_read);
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
 
     /* Special case: Device 0 = Command buffer (program arguments) */

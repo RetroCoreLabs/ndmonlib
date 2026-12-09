@@ -375,9 +375,9 @@ calling:
 variants:
   - id: nd100_dev0
     cpu: nd100
-    what: 'Device 0 from an ND-100 program: the rest of the command line, CR, then the own terminal'
-    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte'
-    measured: 'nd-lang probe MONPN on lane 2, two runs (docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)'
+    what: 'Device 0 from an ND-100 program: the rest of the command line, CR, then each next line as SINTRAN III''s MONED (013-S3SCP 026056B) reads it: SetBreak 1, SetEcho 1, upper case, CR LF printed at RETURN; MONED''s control keys stop by name (BUGS M112)'
+    built: 'src/handlers/mon_1B_InByte.c, mon_work_1B_InByte, moned_read_line'
+    measured: 'nd-lang probe MONPN on lane 2, two runs (docs/measurements/nd100-compilers-shell-2026-11-30.md section 9); MON trace of COS-CONN-TO-E02 on lane 2 (docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 6)'
   - id: nd500_dev0
     cpu: nd500
     what: 'Device 0 from an ND-500 program: the command buffer, CR-ended, with even parity'
