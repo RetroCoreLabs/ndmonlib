@@ -222,8 +222,16 @@ static void test_list_files(void) {
                 "\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n", "(NOUSER),TERMINAL");
     expect_text(mon_command_list_files, "\"ABC\",TERMINAL", MON_COMMAND_DONE,
                 "\r\nILLEGAL CHARACTER IN PARAMETER\r\n", "\"ABC\",TERMINAL");
-    expect_text(mon_command_list_files, ",,", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
-                ",, prints NO SUCH FILE NAME");
+    {
+        /* ,, lists as ,TERMINAL: every file of the user (lane 2, nd-lang
+         * docs/measurements/command-params-lane2-2026-12-09.md) */
+        char all[8192];
+        check(run(mon_command_list_files, ",TERMINAL", why, sizeof why) == MON_COMMAND_DONE && out_len > 0 &&
+                  out_len < sizeof all, ",TERMINAL lists");
+        memcpy(all, out, out_len);
+        all[out_len < sizeof all ? out_len : sizeof all - 1u] = '\0';
+        expect_text(mon_command_list_files, ",,", MON_COMMAND_DONE, all, ",, lists every file of the user");
+    }
     check(run(mon_command_list_files, ",NOSUCHOUT", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
               out_len == 0 && why[0], "an output file other than TERMINAL stops by name");
 }

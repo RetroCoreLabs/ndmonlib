@@ -55,6 +55,7 @@ typedef struct Row {
     bool whole_text;           /* fn takes the text as it stands and asks itself, once */
     RowFn before_ask;          /* looks at what is there before a question: DONE ends the command */
     unsigned char job;         /* a missing parameter inside a MODE job: JOB_* below */
+    bool clpar;                /* the parameters are read as S3FS CLPAR reads them: clpar_cut below */
 } Row;
 
 /* A missing parameter inside a MODE job (nd-lang docs/measurements/sintran-command-lines-2026-12-02.md section 3, mode
@@ -146,6 +147,34 @@ static int cut(const char* p, Fields* f) {
             }
         }
     }
+}
+
+/* The parameters of a file system command as S3FS CLPAR (044777B, SINTRAN III L07 carve 006-S3FS.dis) reads them,
+ * one call for each parameter the command wants, from the command line buffer (144744B) at the read position B-145:
+ *  - spaces are passed over (045125B-045144B);
+ *  - the end of the line there (CR) means the parameter is missing: at the terminal its question is printed and a new
+ *    line read (046026B-046103B), inside a MODE or batch job (B-103 not 0) it is empty and nothing is asked
+ *    (046026B-046034B);
+ *  - else the characters up to a space, a comma or the end of the line are the parameter, at most 80 (045145B-045203B);
+ *    the one space or comma that ends it is taken (045204B), the end of the line is not;
+ *  - so a comma straight away is an empty parameter, and "A ,B" holds A, an empty one and B.
+ * A command reads only the parameters it wants; what follows on the line is not read (LIST-FILES,,,, lists, lane 2
+ * nd-lang docs/measurements/command-params-lane2-2026-12-09.md). want is how many fields the row may still take;
+ * 0, or -1 when a parameter is longer than a field holds. */
+static int clpar_cut(const char* p, Fields* f, int want) {
+    while (want-- > 0) {
+        size_t k = 0;
+        while (*p == ' ') p++;
+        if (*p == '\0') return 0;            /* missing: asked, or empty in a job (go_on) */
+        if (f->n >= MAX_FIELDS) return -1;
+        while (*p && *p != ' ' && *p != ',') {
+            if (k + 1u >= FIELD_MAX) return -1;
+            f->f[f->n][k++] = *p++;
+        }
+        f->f[f->n++][k] = '\0';
+        if (*p == ' ' || *p == ',') p++;     /* the one separator that ended it */
+    }
+    return 0;
 }
 
 /* A SINTRAN file name with the checks CREATE-FILE and RENAME-FILE made, as far as they were
@@ -392,10 +421,10 @@ static int run_list_files(const Fields* f, const char* text, char* why, size_t w
     const char* out = field(f, 1);
     (void)text;
     upper(field(f, 0), name, sizeof name);   /* lower case listed as capitals */
-    if (out[0] == '\0' && !(f->answered & 2u) && !(mon_mode_running() && f->n < 2)) {   /* MP2: LIST-FILES ZZ listed */
-        if (name[0]) return no(why, why_max, "LIST-FILES with an empty output file on the line");
-        return mon_command_list_files(",,", why, why_max); /* LIST-FILES ,, */
-    }
+    /* An empty file name lists all the user's files, an empty output file is the terminal, on the line or answered
+     * (LIST-FILES ,, and LIST-FILES,,,, listed every file of LANE2, LIST-FILES A,, the files that start A; lane 2
+     * nd-lang docs/measurements/command-params-lane2-2026-12-09.md). S3FS COLFI (033571B) takes the default file
+     * when the name CLPAR gave is empty (033604B-033617B). */
     const bool to_file = out[0] && !output_is_terminal(out);
     MonCommandLines lines = {0};
     int r;
@@ -1079,49 +1108,49 @@ static int run_list_initial_commands(const Fields* f, const char* text, char* wh
 
 static const Row rows[] = {
     {"CREATE-FILE", PROMPT | PROGRAMS, mon_command_create_file, run_create_file,
-     {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED},
+     {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED, false},
     {"DELETE-FILE", PROMPT | PROGRAMS, mon_command_delete_file, run_delete_file,
-     {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED},
+     {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"TERMINAL-MODE", PROMPT | MON_DOOR_70B_ND100 | MON_DOOR_317B, mon_command_terminal_mode,
      run_terminal_mode, {"CAPITAL LETTERS? ", "DELAY AFTER CR? ", "STOP ON FULL PAGE? "}, false, false,
-     NULL, JOB_NOT_MEASURED},
-    {"CC", PROMPT | MON_DOOR_70B_ND100, cc_from_program, run_cc, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
-    {"LIST-FILES", PROMPT, NULL, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED},
+     NULL, JOB_NOT_MEASURED, false},
+    {"CC", PROMPT | MON_DOOR_70B_ND100, cc_from_program, run_cc, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-FILES", PROMPT, NULL, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
     {"COPY-FILE", PROMPT, NULL, run_copy_file, {"DESTINATION FILE: ", "SOURCE FILE: "}, true, false,
-     NULL, JOB_NOT_MEASURED},
+     NULL, JOB_NOT_MEASURED, true},
     {"RENAME-FILE", PROMPT, NULL, run_rename_file, {"FILE NAME: ", "NEW FILE NAME AND TYPE: "}, true,
-     false, NULL, JOB_NOT_ASKED},
-    {"LIST-USERS", PROMPT, NULL, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED},
-    {"CREATE-USER", PROMPT, NULL, run_create_user, {"USER NAME: "}, false, false, NULL, JOB_NOT_MEASURED},
+     false, NULL, JOB_NOT_ASKED, false},
+    {"LIST-USERS", PROMPT, NULL, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
+    {"CREATE-USER", PROMPT, NULL, run_create_user, {"USER NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"GIVE-USER-SPACE", PROMPT, NULL, run_give_user_space, {"USER NAME: ", "NUMBER OF PAGES: "}, true, false,
-     system_only, JOB_NOT_MEASURED},
-    {"TAKE-USER-SPACE", PROMPT, NULL, run_take_user_space, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
-    {"DELETE-USER", PROMPT, NULL, run_delete_user, {"USER NAME: "}, false, false, system_only, JOB_NOT_MEASURED},
+     system_only, JOB_NOT_MEASURED, false},
+    {"TAKE-USER-SPACE", PROMPT, NULL, run_take_user_space, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"DELETE-USER", PROMPT, NULL, run_delete_user, {"USER NAME: "}, false, false, system_only, JOB_NOT_MEASURED, false},
     {"SET-TERMINAL-TYPE", PROMPT, NULL, run_set_terminal_type, {"TERMINAL NUMBER: ", "TERMINAL TYPE: "},
-     false, false, check_terminal, JOB_NOT_MEASURED},
-    {"GET-TERMINAL-TYPE", PROMPT, NULL, run_get_terminal_type, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED},
-    {"HELP", PROMPT, NULL, run_help, {"COMMAND: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS},
-    {"DATCL", PROMPT, NULL, run_datcl, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
-    {"WHO-IS-ON", PROMPT, NULL, run_who_is_on, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
-    {"TIME-USED", PROMPT, NULL, run_time_used, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
-    {"MODE", PROMPT, NULL, run_mode, {"INPUT FILE: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS},
-    {"LOGOUT", PROMPT, NULL, run_logout, {NULL}, false, true, NULL, JOB_NOT_MEASURED},
-    {"ENTER", PROMPT, NULL, run_enter, {NULL}, false, true, NULL, JOB_NOT_MEASURED},
-    {"CLEAR-PASSWORD", PROMPT, NULL, run_clear_password, {NULL}, false, true, NULL, JOB_NOT_MEASURED},
-    {"CHANGE-PASSWORD", PROMPT, NULL, NULL, {NULL}, false, true, NULL, JOB_NOT_MEASURED},
-    {"LOAD-REENTRANT-SEGMENT", PROMPT, NULL, run_load_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
+     false, false, check_terminal, JOB_NOT_MEASURED, false},
+    {"GET-TERMINAL-TYPE", PROMPT, NULL, run_get_terminal_type, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"HELP", PROMPT, NULL, run_help, {"COMMAND: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS, false},
+    {"DATCL", PROMPT, NULL, run_datcl, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"WHO-IS-ON", PROMPT, NULL, run_who_is_on, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"TIME-USED", PROMPT, NULL, run_time_used, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"MODE", PROMPT, NULL, run_mode, {"INPUT FILE: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS, false},
+    {"LOGOUT", PROMPT, NULL, run_logout, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
+    {"ENTER", PROMPT, NULL, run_enter, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
+    {"CLEAR-PASSWORD", PROMPT, NULL, run_clear_password, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
+    {"CHANGE-PASSWORD", PROMPT, NULL, NULL, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
+    {"LOAD-REENTRANT-SEGMENT", PROMPT, NULL, run_load_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"DUMP-PROGRAM-REENTRANT", PROMPT, NULL, run_dump_program_reentrant, {NULL}, false, false, NULL,
-     JOB_NOT_MEASURED},
-    {"LIST-REENTRANT", PROMPT, NULL, run_list_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
-    {"RT-LOADER", PROMPT, NULL, run_rt_loader, {NULL}, false, true, NULL, JOB_NOT_MEASURED},
-    {"RT", PROMPT, NULL, run_rt, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
-    {"ABORT", PROMPT, NULL, run_abort, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
-    {"LIST-RT-DESCRIPTION", PROMPT, NULL, run_list_rt_description, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
-    {"BATCH", PROMPT, NULL, run_batch, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
-    {"SET-ERROR-DEVICE", PROMPT, NULL, run_set_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
-    {"GET-ERROR-DEVICE", PROMPT, NULL, run_get_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
+     JOB_NOT_MEASURED, false},
+    {"LIST-REENTRANT", PROMPT, NULL, run_list_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"RT-LOADER", PROMPT, NULL, run_rt_loader, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
+    {"RT", PROMPT, NULL, run_rt, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"ABORT", PROMPT, NULL, run_abort, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-RT-DESCRIPTION", PROMPT, NULL, run_list_rt_description, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"BATCH", PROMPT, NULL, run_batch, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"SET-ERROR-DEVICE", PROMPT, NULL, run_set_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"GET-ERROR-DEVICE", PROMPT, NULL, run_get_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-INITIAL-COMMANDS", PROMPT, NULL, run_list_initial_commands, {"OUTPUT FILE: "}, false, false, NULL,
-     JOB_NOT_MEASURED},
+     JOB_NOT_MEASURED, false},
 };
 #define NROWS (sizeof rows / sizeof rows[0])
 
@@ -1210,6 +1239,18 @@ static int take(struct MonCommandPending* p, const char* text, bool answer) {
     Fields* f = &p->fields;
     const int before = f->n;
     int n;
+    if (p->row->clpar) {
+        /* An answer is read by CLPAR from its start, as the line was (046065B: the new line is read into the same
+         * buffer, read position 0); an empty answer is the parameter, empty (LIST-FILES: FILE NAME: answered with
+         * RETURN, then OUTPUT FILE: asked; lane 2). */
+        if (clpar_cut(text, f, prompt_count(p->row) - before) != 0) return -1;
+        if (answer && f->n == before) {
+            if (f->n >= MAX_FIELDS) return -1;
+            f->f[f->n++][0] = '\0';
+        }
+        for (int i = before; answer && i < f->n; i++) f->answered |= 1u << i;
+        return 0;
+    }
     if (cut(text, f) != 0) return -1;
     if (answer && f->n == before) {
         if (f->n >= MAX_FIELDS) return -1;

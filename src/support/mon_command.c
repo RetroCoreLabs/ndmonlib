@@ -1095,13 +1095,12 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
      * ,TERMINAL does, so it is passed as TERMINAL. */
     if (n == 0) return ask(why, why_max, "FILE NAME: ");
     if (n == 1 || (n == 2 && f[1][0] == '\0')) return ask(why, why_max, "OUTPUT FILE: ");
+    /* LIST-FILES reads two parameters (S3FS LIFIL 155521B CLPAR, then COLFI); what follows is not read, and an
+     * empty output file is the terminal (COLFI 033604B-033617B). LIST-FILES ,, and LIST-FILES,,,, listed every
+     * file of the user (lane 2, nd-lang docs/measurements/command-params-lane2-2026-12-09.md). */
     if (n == 3) {
-        /* LIST-FILES ,, printed an empty line and NO SUCH FILE NAME (r2); an output file
-         * with a parameter after it was not measured. */
-        if (f[1][0] == '\0' && f[2][0] == '\0' && f[0][0] == '\0') {
-            return list_refuse(lines, MON_ERR_NO_SUCH_FILE_NAME);
-        }
-        return not_measured(why, why_max, "LIST-FILES with a third parameter");
+        n = 2;
+        if (f[1][0] == '\0') snprintf(f[1], sizeof f[1], "TERMINAL");
     }
     if (n != 2) return not_measured(why, why_max, "LIST-FILES with more than three parameters");
     if (strcmp(f[1], "TERMINAL") != 0)

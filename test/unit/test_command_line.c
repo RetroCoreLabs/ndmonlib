@@ -525,7 +525,31 @@ static void listing(void)
     file("UTILITY/BACKUP.PROG");
     asked("LIST-FILES", NULL, NULL, "FILE NAME: ");
     asked("LIST-FILES ZZ,", NULL, NULL, "OUTPUT FILE: ");
-    told("LIST-FILES ,,", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    /* Empty parameters on the line: the file name empty lists all the user's files, the output file empty is the
+     * terminal; what follows the two parameters is not read (lane 2, nd-lang
+     * docs/measurements/command-params-lane2-2026-12-09.md; S3FS CLPAR 044777B and COLFI 033571B) */
+    {
+        static const char *const all[] = {"LIST-FILES ,,", "li-fi,,,,", "li-fi ,,terminal", "li-fi ,terminal",
+                                          "li-fi zz,,", "li-fi zz ,terminal", "li-fi zz,terminal,x"};
+        for (size_t i = 0; i < sizeof all / sizeof all[0]; i++)
+        {
+            const int r = type(all[i], NULL, NULL, NULL);
+            const int ok = r == MON_COMMAND_DONE && strstr(s_out, "(PACK-ONE:LANE2)ZZ:SYMB;1" NL) != NULL &&
+                           strstr(s_out, "NO SUCH") == NULL;
+            if (!ok)
+            {
+                printf("got %d [%s] %s\n", r, s_out, s_step.why);
+            }
+            check(ok, all[i]);
+        }
+    }
+    asked("li-fi ,", NULL, NULL, "OUTPUT FILE: ");
+    asked("li-fi zz", NULL, NULL, "OUTPUT FILE: ");
+    asked("li-us,,", NULL, NULL, "OUTPUT FILE: ");
+    /* "C6 ,ZZ": C6, an empty source file and ZZ not read; lane 2 printed "" and AMBIGUOUS FILE NAME (the empty
+     * source), not built here, so it stops by name instead of copying ZZ */
+    stops("copy-file c6 ,zz", NULL);
+    check(!there("LANE2/C6.SYMB"), "copy-file c6 ,zz copied nothing");
     check(type("list-files zz,terminal", NULL, NULL, NULL) == MON_COMMAND_DONE &&
           strstr(s_out, "(PACK-ONE:LANE2)ZZ:SYMB;1" NL) != NULL, "list-files zz,terminal");
     told("LIST-FILES ZZ,NOSUCH", NULL, NULL, NL "NO SUCH FILE NAME" NL);
