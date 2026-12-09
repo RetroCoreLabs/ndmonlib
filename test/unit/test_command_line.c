@@ -23,6 +23,7 @@
 #include "ndmon/mon_xat.h"
 #include "ndmon/mon_rt_loader.h"
 #include "ndmon/mon_rt.h"
+#include "ndmon/mon_xmsg.h"
 #include "support/mon_command_priv.h"
 
 #include <ftw.h>
@@ -2298,8 +2299,24 @@ static void list_rt_commands(void)
     p->running = 0;
     check(mon_rt_free("LRTP1") == 0, "LRTP1 freed");
     sys->background_rt_count = background;
-    /* LIST-SERVERS: no XMSG name registered here, so the heading and the line end */
+    /* LIST-SERVERS walks S3CP's server table (106660B), not XMSG's names; this system's table is empty, so the
+     * heading and the line end, with or without an XMSG name registered */
     told("LIST-SERVERS TERMINAL", NULL, NULL, LSV_HEAD NL);
+    {
+        const bool had_kernel = sys->xmsg != NULL;
+        if (!had_kernel) mon_xmsg_system_start();
+        check(sys->xmsg != NULL, "XMSG kernel for LIST-SERVERS");
+        if (sys->xmsg) {
+            MonXroutName *n = &mon_xmsg_xrout_names(sys->xmsg)[0];
+            const MonXroutName saved = *n;
+            n->used = 1u;
+            n->len = 6u;
+            memcpy(n->name, "LSVSRV", 6u);
+            told("LIST-SERVERS TERMINAL", NULL, NULL, LSV_HEAD NL);
+            *n = saved;
+        }
+        if (!had_kernel) mon_xmsg_system_stop();
+    }
     told("LIST-SERVERS TERMINAL,X", NULL, NULL, LSV_HEAD NL);
     told("LIST-SERV TERMINAL", NULL, NULL, LSV_HEAD NL);
     asked("LIST-SERVERS", NULL, NULL, "OUTPUT FILE: ");

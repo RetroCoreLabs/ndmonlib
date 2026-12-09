@@ -1408,22 +1408,17 @@ static int run_list_rt_programs(const Fields* f, const char* text, char* why, si
 /* LIST-SERVERS <output file>: the question and the file as LIST-RT-PROGRAMS (LRT1). LSSRV prints 4 spaces (026736B)
  * and "INDEX   START-CODE    PROGRAM    VERSION" (107026B); for each server a line end first, then INDEX and
  * START-CODE %7oB with a space between, 9 spaces, the RT program's name with no blanks (036475B skips 0 characters),
- * 5 spaces and the version text from the server's segment; after the last one a line end (107161B). The servers
- * are the XMSG names registered with XROUT here (owner 2026-12-09); with none, the heading and the line end. A
- * registered name stops by name: its start code, its RT program and its version text are not kept (BUGS.md M106). */
+ * 5 spaces and the version text from the server's segment; after the last one a line end (107161B).
+ * The servers LSSRV walks are S3CP's server table at 106660B, not XMSG's names: pairs { RT description, start code
+ * in bits 0-5 }, an entry of 0 passed over, ended by 177777B. In the L07 carve (003-S3CP) it holds NKSERV 014513B
+ * code 2, NKNAME 014541B 0, PROMAN 014615B 2, EVMESG 014643B 0, BOPCOM 014671B 2, MTSERV 014717B 2, the six lines
+ * lane 2 printed in that order (NDInsight .../L-VSX-500/re/command-processor/LIST-RT/README.md section 4a). The table
+ * is fixed when the system is generated. This system has no server RT programs, so its table is empty and LSSRV
+ * prints the heading and the line end, whatever XMSG names are registered (BUGS.md M106). */
 static int run_list_servers(const Fields* f, const char* text, char* why, size_t why_max) {
     const char* out = field(f, 0);
-    struct MonXmsg* k = mon_system()->xmsg;
     int r;
     (void)text;
-    if (k) {
-        const MonXroutName* names = mon_xmsg_xrout_names(k);
-        for (unsigned i = 0; i < MON_XROUT_NAMES; i++) {
-            if (names[i].used)
-                return no(why, why_max, "LIST-SERVERS with an XMSG name registered: its start code, RT program and "
-                                        "version text are not kept (BUGS.md M106)");
-        }
-    }
     const bool to_file = out[0] && !output_is_terminal(out);
     MonCommandLines lines = {0};
     mon_command_put_line(to_file ? &lines : NULL, "    INDEX   START-CODE    PROGRAM    VERSION\r\n");

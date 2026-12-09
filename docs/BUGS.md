@@ -3103,14 +3103,23 @@ machine's. A value ndmonlib does not keep stops the command by name before anyth
   by the time slicer RTSLI, which runs twice a second and lowers a program's priority as it uses CPU time (240 ms a
   slice by default), by time slice class, with a random number of extra slices against phasing; a break character
   sets break priority 55B (45) when the priority is under the break limit 44B (36); an escape sets 60B (48). 45, 36
-  and 48 are those three values; the idle 64 (100B) is not explained. So PRITY of a BAKnn is the time slicer's state, not a fixed number; ndmonlib has no
-  time slicer, and the class tables and RTSLI are not carved. Stays stopped.
+  and 48 are those three values. So PRITY of a BAKnn is the time slicer's state, not a fixed number.
+  Carved 2026-12-09 (NDInsight `tools/sintran-segment-carver/versions/L-VSX-500/re/RTSLI/README.md`): RTSLI starts at
+  STSLI 042107B in 025-S3IRPIT, the tables are in 044-S3IDPIT 006635B-007153B, one slicer unit is 12 clock ticks, the
+  break limit in the L07 bytes is 40B (not the guide's 44B), and the "random" part is the low 4 bits of the program's
+  own CPU-tick count. The idle 64 (100B) is the generated RT description's priority (BAK01 word 3 = 100B in the
+  carve): a BAKnn never logged in is not in the slicer's list. Still open there: what starts RTSLI and how often
+  (lane 2 shows it with interval 0), who sets the break and escape bits, what log-out does. ndmonlib has no time
+  slicer and no per-program CPU-tick count; stays stopped until those are found.
 - LIST-RT-PROGRAMS of an RT-LOADER program that runs, waits in the time queue or has REPEAT set: the state texts
   READY, W-QUEUE, RTWAIT, IO-WAIT and the time left need WLINK, TLINK and DTIM, which are not kept. A passive one
   is printed (PRITY = the ACTUAL line's priority, P = register 0, ACT2S then ACT1S, RTOFF).
-- LIST-SERVERS with any XMSG name registered with XROUT: the start code, the RT program and the version text the
-  real table holds are not kept. What table LSSRV walks (106660B read through the other page table, filled at run
-  time) is not carved. With no name registered the heading and the line end are printed.
+- LIST-SERVERS: closed 2026-12-09. LSSRV walks S3CP's server table at 106660B, not XMSG's names: pairs { RT
+  description, start code }, ended by 177777B, fixed at generation. The L07 carve holds NKSERV, NKNAME, PROMAN, EVMESG,
+  BOPCOM, MTSERV with codes 2 0 2 0 2 2, the six lines lane 2 printed (NDInsight
+  `.../re/command-processor/LIST-RT/README.md` section 4a). This system has no server RT programs, so its table is
+  empty: the heading and the line end, with or without XMSG names (test `command_line` `list_rt_commands`). Which
+  page table maps 106660B when LSSRV reads it with the PTM bit cleared is not found; the carved contents match lane 2.
 - LIST-RT-ACCOUNT with entries in RTPROJ:DATA (not measured). The file was found on lane 2 (command file LRA1, nd-lang
   `docs/measurements/list-rt-commands-2026-12-09.md` section 3): with no RTPROJ:DATA, ACCOUNTING ERROR: FILE SYSTEM
   ERROR: / NO SUCH FILE NAME framed; with an empty one, an empty line; ACCOUNTS:DATA and PROJNAM:DATA change nothing.
