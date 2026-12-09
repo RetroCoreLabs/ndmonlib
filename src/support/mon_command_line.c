@@ -1514,56 +1514,6 @@ static int run_set_unavailable(const Fields* f, const char* text, char* why, siz
     return MON_COMMAND_DONE;
 }
 
-/* SCHEDULE <device>,...,<device> (L07 SCEDU 105014B in S3CP; NDInsight carve L-VSX-500 re/segments-ref/003-S3CP).
- * SCEDU takes the numbers one by one (the loop 105115B-105142B): a number below the one before gives error 31
- * (105121B-105126B), checked before the number is turned into a device by LOGPH (010376B); no device gives error 14
- * (105133B, 105144B); a device is reserved with MON 122B (105141B) and return flag 0, so a device held by another
- * user waits (ND-60062-01D System Documentation, "SCHEDULE Command Routine").
- * Measured by SYSTEM on terminal 1 of lane 2 (nd-lang docs/measurements/operator-available-schedule-2026-12-09.md
- * sections 5 and 10): the numbers are octal, B or b after them or not (503, 503B, 503b); SCHEDULE alone, 77, 503 (twice)
- * and 1205 print an empty line; 5 and 767B print an empty line and DEVICE NUMBER OUT OF RANGE; 5,503 the same; 503,5
- * an empty line and DEVICES MUST BE SCHEDULED IN ASCENDING ORDER. Accepted are exactly the numbers whose input part
- * 122B reserved on the same pack (mon_reservable_device: 77B, 503B and 1205B 1; 5 and 767B 0); that is all the five
- * numbers tell, so a number 122B was not measured on stops by name. LIST-DEVICE 1205,0 after SCHEDULE 1205 said NOT
- * RESERVED, so nothing is kept reserved here. Not measured, each stops by name: a number that is not octal (9999 once
- * gave ANOTHER DEVICE ALREADY RESERVED), a device another user holds (SINTRAN III waits), what an earlier reservation of
- * the user's own does (SCEDU's check 105065B-105112B). */
-static int run_schedule(const Fields* f, const char* text, char* why, size_t why_max) {
-    uint32_t before = 0u;
-    const char* p = own_text(text);
-    (void)f;
-    while (*p) {
-        uint32_t n = 0u;
-        size_t digits = 0u;
-        while (*p >= '0' && *p <= '7') {
-            n = n * 8u + (uint32_t)(*p++ - '0');
-            if (++digits > 6u) return no(why, why_max, "SCHEDULE with a number this long (not measured)");
-        }
-        if (*p == 'B' || *p == 'b') p++;
-        while (*p == ' ') p++;
-        if (digits == 0u || (*p != ',' && *p != '\0'))
-            return no(why, why_max, "SCHEDULE with a parameter that is not an octal number (not measured)");
-        if (*p == ',') p++;
-        while (*p == ' ') p++;
-        if (n < before) {
-            mon_command_put_text("\r\nDEVICES MUST BE SCHEDULED IN ASCENDING ORDER\r\n");
-            return MON_COMMAND_DONE;
-        }
-        before = n;
-        const int known = mon_reservable_device(n, 0u);
-        if (known == 0) {
-            mon_command_put_text("\r\nDEVICE NUMBER OUT OF RANGE\r\n");
-            return MON_COMMAND_DONE;
-        }
-        if (known < 0) return no(why, why_max, "SCHEDULE of a device 122B was not measured on");
-        const ReservationEntry* e = &mon_system()->reservations[n];
-        if ((e->reserved_input && e->input_session != mon_session()) || e->input_rt != NULL)
-            return no(why, why_max, "SCHEDULE of a device another user holds (SINTRAN III waits; not built)");
-    }
-    mon_command_put_text("\r\n");
-    return MON_COMMAND_DONE;
-}
-
 static const Row rows[] = {
     {"CREATE-FILE", PROMPT | PROGRAMS, mon_command_create_file, run_create_file,
      {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED, false},
@@ -1627,7 +1577,6 @@ static const Row rows[] = {
     {"OPERATOR", PROMPT, NULL, run_operator, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SET-AVAILABLE", PROMPT, NULL, run_set_available, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SET-UNAVAILABLE", PROMPT, NULL, run_set_unavailable, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
-    {"SCHEDULE", PROMPT, NULL, run_schedule, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"RTON", PROMPT, NULL, run_rton, {"RT-PROGRAM (NAME OR ADDRESS (OCT)): "}, false, false, NULL, JOB_NOT_MEASURED,
      false},
     /* RTOFF alone: not measured, stops in rt_named */

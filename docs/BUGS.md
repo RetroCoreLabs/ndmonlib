@@ -102,7 +102,7 @@ Open (kept as before the port, each named):
   switched to the port.
 - **The line editor** (EDIT 026060B: vectors V2, V3, V7, V8, V40-V44) is the host's, not ndmonlib's.
 
-## M98 - OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program, SCHEDULE: built as measured; SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)
+## M98 - OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program: built as measured; SCHEDULE, SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)
 
 Measured by SYSTEM on terminal 1 of lane 2 (nd-lang `docs/measurements/operator-available-schedule-2026-12-09.md`)
 and built in `mon_command_line.c`, `mon_login.c` (the refusal) and the 136B/137B handlers, with tests
@@ -115,19 +115,12 @@ and built in `mon_command_line.c`, `mon_login.c` (the refusal) and the 136B/137B
   CONNECT-TO on lane 2 (`tad-login-lane2-2026-12-07.md`); the TAD driver here does not end the link: not built.
 - RTON/RTOFF with an octal address, RTOFF alone; 136B/137B from a program (not measured; built from the manual
   for an address that is an RT description), with RTProgram 0 or an unknown address; RT of a program after RTOFF.
-- SCHEDULE: built (`run_schedule`, test `command_line` `schedule`, 12 checks failed first). The earlier note
-  that 503B is no device 122B reserves was wrong: 503B = 323 is reserved in the input part (MC28 list), and the
-  numbers SCHEDULE took (77, 503, 1205) and refused (5, 767: DEVICE NUMBER OUT OF RANGE) match that list. Run OPA3:
-  LIST-DEVICE 1205,0 said NOT RESERVED after SCHEDULE 1205, so nothing is kept reserved; 503,5 gives DEVICES MUST
-  BE SCHEDULED IN ASCENDING ORDER. Open, stop by name: a number that is not octal (9999 gave ANOTHER DEVICE
-  ALREADY RESERVED once, not understood), a device 122B was not measured on, a device another user holds (SINTRAN
-  III waits), what an earlier reservation of the user's own does (SCEDU 105065B-105112B not read through).
+- SCHEDULE: measured (503, 503B, 503b, empty, 77: an empty line; 767B: DEVICE NUMBER OUT OF RANGE; 9999:
+  ANOTHER DEVICE ALREADY RESERVED), not built: what it holds for the user is not known (503B is no device 122B
+  reserves), so carrying it out would only print the answer.
 - SET-PERIPHERAL-FILE: measured (a quoted new name makes a file of kind PERIPHERAL with the device number,
-  printing nothing; FILE ALREADY EXISTS; NO SUCH FILE NAME; DEVICE NUMBER (OCT): ; run OPA3: LIST-FILES shows
-  `FILE 92 : (PACK-ONE:SYSTEM)PFX1:;1` with an empty type; OPEN-FILE of one for 1731B gave FILE NUMBER IS 001731
-  and LIST-OPEN-FILES listed it as 101B; for device 5 NO SUCH LOGICAL UNIT), not built: the file layer has no
-  peripheral file kind (the .xat keys exist: `ndfs.file_type_flags` bit 1, `ndfs.device_number`, as ndtool
-  writes them), ndmonlib has no FILE-STATISTICS, and which device numbers exist for an open is not known.
+  printing nothing; FILE ALREADY EXISTS; NO SUCH FILE NAME; DEVICE NUMBER (OCT): ), not built: the file layer
+  has no peripheral file kind.
 - SINTRAN-SERVICE-PROGRAM: an empty line and the prompt `*` measured; SEGMENT-WRITE-PROTECT not measured.
 
 ## M97 - HOLD, LIST-OPEN-FILES, CONNECT-FILE, CLOSE-FILE, LIST-BATCH-PROCESS, ABORT-BATCH, DELETE-REENTRANT at the @ prompt: built as measured; the cases below are open (open, 2026-12-09)

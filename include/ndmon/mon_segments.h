@@ -23,10 +23,15 @@
  * docs/measurements/reentrant-segments-2026-12-04.md section 4):
  *   - Bank 1 of the :PROG (file words from byte 512 on) from segment page 0; a two-bank :PROG
  *     (DUMP-PROGRAM-REENTRANT of NOTIS-DS-NO-D04) has its Bank 2 from segment page 100B, Bank 2's
- *     virtual 0 there (page 100B all 0, Bank 2 starting at virtual 2000B on page 101B);
+ *     virtual 0 there (page 100B all 0, Bank 2 starting at virtual 2000B on page 101B). The same
+ *     when Bank 1 is shorter than 64 pages: the pages after it up to 77B are all 0, and the segment
+ *     ends with Bank 2's last page (2026-12-09: WP-PRM-M08 78 pages, TF-MAIN-N09 128, WP-PRINT-N09
+ *     125, nd-lang docs/measurements/reentrant-segments-short-bank1-2026-12-09.md);
  *   - the words after a bank's last word up to the end of its page are what the loader's buffer
  *     held there: the bank is moved through a buffer of 140000B words (48 pages), each piece from
- *     buffer word 0, and whole pages are written. DS1D (56333 words): its last 1011 words of page
+ *     buffer word 0 (a bank whose first address is not on a page from buffer word first AND
+ *     1777B: TF-MAIN-N09's Bank 2 from 073000B, so segment words 272000B-272777B are buffer words
+ *     0-777B), and whole pages are written. DS1D (56333 words): its last 1011 words of page
  *     are its own words 140000B earlier; DS2D (42678 words, loaded next): its 330 are DS1D's words
  *     at the same addresses; DSD Bank 1 (65217): 140000B earlier; DSD Bank 2 (virtual 2000B on, 78
  *     words): Bank 1's words at buffer address (virtual - 2000B). The buffer's place in the RT

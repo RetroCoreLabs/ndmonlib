@@ -176,16 +176,22 @@ static unsigned word_at(const uint8_t* p, size_t n, size_t byte) {
 }
 
 /* One bank through the loader's buffer: `count` file words from byte `from`, onto the segment from
- * page `page0`. Each piece of at most BUFW words goes to buffer word 0 on; its whole pages are
- * written, the words past the piece being what the buffer held. 0, or -1 with why. */
+ * page `page0`. Each piece of at most BUFW words goes to buffer word 0 on, except that a bank whose
+ * first address is not on a page goes in from buffer word `skip` (first address AND 1777B), so the
+ * words below it in its first page are what the buffer held (lane 2, TF-MAIN-N09: Bank 2 from 073000B,
+ * nd-lang docs/measurements/reentrant-segments-short-bank1-2026-12-09.md). The piece's whole pages are
+ * written, the words past it being what the buffer held. 0, or -1 with why. */
 static int bank_through_buffer(MonSegmentTable* t, const uint8_t* p, size_t n, size_t from, unsigned count,
-                               uint16_t* seg, unsigned page0, char* why, size_t why_max) {
+                               unsigned skip, uint16_t* seg, unsigned page0, char* why, size_t why_max) {
+    if (skip != 0u && count > BUFW - skip)
+        return no(why, why_max, "a bank not on a page that needs more than one piece of the loader's buffer "
+                                "(not measured)");
     for (unsigned done = 0; done < count; done += BUFW) {
         const unsigned len = count - done < BUFW ? count - done : BUFW;
-        const unsigned pages = (len + PAGE - 1u) / PAGE;
+        const unsigned pages = (skip + len + PAGE - 1u) / PAGE;
         for (unsigned i = 0; i < len; i++) {
-            t->load_buffer[i] = (uint16_t)word_at(p, n, from + 2u * (size_t)(done + i));
-            t->load_known[i / 8u] |= (uint8_t)(1u << (i % 8u));
+            t->load_buffer[skip + i] = (uint16_t)word_at(p, n, from + 2u * (size_t)(done + i));
+            t->load_known[(skip + i) / 8u] |= (uint8_t)(1u << ((skip + i) % 8u));
         }
         for (unsigned i = 0; i < pages * PAGE; i++) {
             if (!(t->load_known[i / 8u] & (1u << (i % 8u)))) {
@@ -225,14 +231,11 @@ static int build_pages(MonSegmentTable* t, const char* file, uint16_t** out, uns
         free(p);
         return no(why, why_max, "a :PROG whose Bank 1 does not start at 0 (not measured)");
     }
-    if (two) {
-        if (p1 != 64u || f2 % PAGE != 0u) {
-            free(p);
-            return no(why, why_max, "a two-bank :PROG whose Bank 1 is not 64 pages or whose Bank 2 does not "
-                                    "start on a page (not measured)");
-        }
-        pages = 0100u + f2 / PAGE + (c2 + PAGE - 1u) / PAGE;
-    }
+    /* A two-bank :PROG: Bank 2 from segment page 100B + its first address, whatever Bank 1's length; the
+     * pages after Bank 1 up to 77B and Bank 2's pages below its first are 0 (lane 2: DSD, Bank 1 64
+     * pages; WP-PRM-M08 30, TF-MAIN-N09 61, WP-PRINT-N09 1 page: 78, 128 and 125 pages, nd-lang
+     * docs/measurements/reentrant-segments-short-bank1-2026-12-09.md). */
+    if (two) pages = 0100u + (f2 + c2 + PAGE - 1u) / PAGE;
     if (pages > MON_SEGMENT_PAGES_MAX || (size_t)512u + 2u * c1 > n) {
         free(p);
         return no(why, why_max, "the :PROG file is shorter than its banks (not measured)");
@@ -242,9 +245,10 @@ static int build_pages(MonSegmentTable* t, const char* file, uint16_t** out, uns
         free(p);
         return no(why, why_max, "no memory for the segment's pages");
     }
-    int r = bank_through_buffer(t, p, n, 512u, c1, seg, 0u, why, why_max);
+    int r = bank_through_buffer(t, p, n, 512u, c1, 0u, seg, 0u, why, why_max);
     /* Bank 2 from byte 0x20200 (nd100x load_prog.c, measured), onto segment page 100B + its first page */
-    if (r == 0 && two) r = bank_through_buffer(t, p, n, 0x20200u, c2, seg, 0100u + f2 / PAGE, why, why_max);
+    if (r == 0 && two)
+        r = bank_through_buffer(t, p, n, 0x20200u, c2, f2 % PAGE, seg, 0100u + f2 / PAGE, why, why_max);
     free(p);
     if (r != 0) {
         free(seg);

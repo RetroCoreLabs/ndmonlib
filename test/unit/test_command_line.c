@@ -1319,6 +1319,74 @@ static void segment_pages(void)
     free(w);
 }
 
+/* Two-bank :PROG files whose Bank 1 is shorter than 64 pages, shaped like the three files of the
+ * lane-2 measurement (nd-lang docs/measurements/reentrant-segments-short-bank1-2026-12-09.md):
+ * WP-PRM-M08 (Bank 1 0-073652B, Bank 2 014000B-032376B), TF-MAIN-N09 (0-170350B, 073000B-176212B,
+ * Bank 2 not on a page) and WP-PRINT-N09 (0-1760B, 170000B-170143B). On lane 2 the segments were 78,
+ * 128 and 125 pages: Bank 1 from page 0, the pages after it up to 77B all 0, Bank 2 from segment
+ * page 100B + its first address, the Bank 2 pages below that all 0; Bank 2's first piece in the
+ * loader's buffer from word (first address AND 1777B), so the words below it in its first page are
+ * what the buffer held. Loaded after the DS files, so every buffer word they need is known:
+ * DSD Bank 2 (46002 words from 2000B) left buffer word i = word 2000B+i of that bank. */
+static int seg_words(unsigned number, unsigned pages, uint16_t **w)
+{
+    const MonSegment *s = NULL;
+    char why[200];
+    *w = NULL;
+    return mon_segment_pages(number, w, &s, why, sizeof why) == 0 && s->pages == pages && *w != NULL;
+}
+static void short_bank1_segments(void)
+{
+    uint16_t *w = NULL;
+    int ok;
+    prog_file("SYSTEM/SB-PRM.PROG", 073652, 014000, 032376, 0x5151, 0x5252);
+    prog_file("SYSTEM/SB-TF.PROG", 0170350, 073000, 0176212, 0x6161, 0x6262);
+    prog_file("SYSTEM/SB-PRINT.PROG", 01760, 0170000, 0170143, 0x7171, 0x7272);
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)SB-PRM SBPRM", NULL, NULL, "");
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)SB-TF SBTF", NULL, NULL, "");
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)SB-PRINT SBPRINT", NULL, NULL, "");
+
+    check(seg_words(mon_segment_number("SBPRM", 5), 78, &w), "WP-PRM shape: 78 pages (lane 2 WPPRMM)");
+    ok = w != NULL;
+    for (unsigned k = 0; ok && k < 0100u * 1024u; k++)
+        ok = w[k] == (k <= 073652u ? prog_word(k, 0x5151) : k < 074000u ? prog_word(02000u + k, 0x4444) : 0u);
+    for (unsigned v = 0; ok && v < 016u * 1024u; v++)
+        ok = w[0100u * 1024u + v] == (v < 014000u ? 0u : v <= 032376u ? prog_word(v, 0x5252)
+                                                                       : prog_word(v - 014000u, 0x5151));
+    check(ok, "WP-PRM shape: Bank 1, buffer to its page end, 0 to page 77B; Bank 2 at 100B+6, 0 below, "
+              "its tail Bank 1 words at buffer v-14000B");
+    free(w);
+
+    check(seg_words(mon_segment_number("SBTF", 4), 128, &w), "TF-MAIN shape: 128 pages (lane 2 TFMAINN)");
+    ok = w != NULL;
+    for (unsigned k = 0; ok && k < 0100u * 1024u; k++)
+        ok = w[k] == (k <= 0170350u ? prog_word(k, 0x6161) : k < 0172000u ? prog_word(k - 0140000u, 0x6161) : 0u);
+    for (unsigned v = 0; ok && v < 0100u * 1024u; v++) {
+        unsigned want = v < 072000u    ? 0u
+                        : v < 073000u  ? prog_word(0140000u + v - 072000u, 0x6161)   /* buffer words 0-777B */
+                        : v <= 0176212u ? prog_word(v, 0x6262)
+                                        : prog_word(v - 072000u, 0x6161);
+        ok = w[0100u * 1024u + v] == want;
+    }
+    check(ok, "TF-MAIN shape: Bank 2 from buffer word 1000B, so its first page starts with buffer words 0-777B");
+    free(w);
+
+    check(seg_words(mon_segment_number("SBPRINT", 7), 125, &w), "WP-PRINT shape: 125 pages (lane 2 WPPRINN)");
+    ok = w != NULL;
+    for (unsigned k = 0; ok && k < 0100u * 1024u; k++)
+        ok = w[k] == (k <= 01760u ? prog_word(k, 0x7171) : k < 02000u ? prog_word(072000u + k, 0x6262) : 0u);
+    for (unsigned v = 0; ok && v < 075u * 1024u; v++) {
+        unsigned i = v - 0170000u;
+        unsigned want = v < 0170000u   ? 0u
+                        : v <= 0170143u ? prog_word(v, 0x7272)
+                        : i <= 01760u   ? prog_word(i, 0x7171)
+                                        : prog_word(072000u + i, 0x6262);
+        ok = w[0100u * 1024u + v] == want;
+    }
+    check(ok, "WP-PRINT shape: Bank 1 one page, 0 to 77B; Bank 2 alone on page 100B+60");
+    free(w);
+}
+
 
 /* 323B with a reentrant segment: fake ND-100 page tables (mon_323B_SegmentOverlay.c has the
  * sources: SPLRE, STRSEG, REPT). */
@@ -1451,6 +1519,7 @@ static void segments(void)
     check(mon_segment_number("DS2D", 4) == 0133, "DS2D is segment 133B");
     check(mon_segment_number("DSD", 3) == 0134, "DSD is segment 134B");
     segment_pages();
+    short_bank1_segments();
     check(mon_segment_number("ds1d", 4) == -1, "'ds1d' in small letters: no segment (MONSG3 case 4)");
     check(mon_segment_number("DS1D ", 5) == -1, "a blank after the name: no segment (MONSG2 case 4)");
     told("LIST-REENTRANT", NULL, NULL,
