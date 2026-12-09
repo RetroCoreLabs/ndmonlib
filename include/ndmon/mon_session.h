@@ -174,6 +174,12 @@ typedef struct MonProgram {
     /* ND-100: true from mon_nd100_reentrant_enter (the subsystem's segment over every page of it)
      * until the program's first 323B SegmentOverlay. */
     bool             subsystem_whole;
+    /* ND-100, 323B: for each call page (0-177B), the reentrant segment the program's own copy of
+     * that page was made from (mon_nd100_protect_violation, WREENT); 0 for none. The copy is kept
+     * when that segment comes over the page again, also after another segment, and forgotten when
+     * the program goes back to SegmentNo 0 (nd-lang docs/measurements/
+     * reentrant-subsystem-start-2026-12-09.md section 8, probes MONSY and MONSW). */
+    uint16_t         own_copy_of[0200];
 } MonProgram;
 
 /* =========================================================================

@@ -1786,6 +1786,7 @@ static void reentrant_write(void)
     for (unsigned k = 0; k < 64u; k++)
         s_pit[1][k] = ((uint32_t)0160000u << 16) | k;
     prog->swap_written = false;
+    memset(prog->own_copy_of, 0, sizeof prog->own_copy_of); /* a new program, as mon_program_load clears it */
     check(overlay_call(1, 0, 0, 0100, 0, 0) == MON_SUCCESS && overlay_call(1, 0132, 060, 010, 0100, 0) == MON_SUCCESS
               && violation(0040000u | 0100u | 060u) == 1,
           "MONSO8: 323B 0, DS1D over pages 60B-67B, a write to 140000B: the program's own copy of page 60B");
@@ -1924,6 +1925,22 @@ static void subsystem_swap_unwritten(void)
     check(overlay_call(1, 0, 2, 2, 0100, 0) == MON_SUCCESS && s_pit[1][2] == 0u && s_pit[1][3] == 0u &&
               s_pit[1][1] == (P | 1u),
           "MONSX case 5: back to 0: pages 2 and 3 not in memory (044602B, 172761B), page 1 keeps 111");
+    /* MONSY (nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 8): its own segment back after
+     * another one, FILE-RESTORE-A's order (FIRMAI, FIRSUB, FIRMAI with clear flag 0). As subsystem and as file, 111
+     * written into page 1 under its own segment still read 111 after DS1D over pages 2-3 and its own segment again. */
+    check(subsystem_start() == 0, "MONSY started as subsystem");
+    s_pit[1][0] = P | 0u;
+    s_pit[1][3] = P | 3u;
+    check(overlay_call(1, 0134, 1, 1, 4, 1) == MON_SUCCESS, "MONSY case 2");
+    check(violation(040101u) == 1 && s_pit[1][1] == (((uint32_t)0160000u << 16) | 0101u),
+          "MONSY case 3: 111 written into page 1: the program's own copy of the segment's page");
+    check(overlay_call(1, 0132, 2, 2, 0100, 0) == MON_SUCCESS && s_pit[1][1] == (((uint32_t)0160000u << 16) | 0101u) &&
+              s_pit[1][4] == 0u,
+          "MONSY case 4: DS1D over pages 2 and 3: page 1 keeps 111, page 4 not in memory (050055B)");
+    check(overlay_call(1, 0134, 1, 1, 4, 1) == MON_SUCCESS && s_pit[1][1] == (((uint32_t)0160000u << 16) | 0101u) &&
+              s_pit[1][4] == (S | 0204u) && s_pit[1][2] == 0u && s_pit[1][3] == 0u,
+          "MONSY case 5: its own segment again: page 1 keeps 111, page 4 the segment's 051004B, pages 2 and 3 not in "
+          "memory (044602B, 172761B)");
     rt->w[MON_RT_RSEGM] = 0;
     prog->subsystem_segment = 0;
     prog->subsystem_whole = false;

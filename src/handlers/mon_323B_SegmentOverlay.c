@@ -44,6 +44,7 @@
 #include "mon_segments.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 MonResult mon_323B_SegmentOverlay(MonContext* ctx) {
     mon_request_halt(ctx, "323B SegmentOverlay: no ND-500 form (the manual: ND-100 only)");
@@ -105,7 +106,7 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, bool 
     uint16_t* words = NULL;
     const MonSegment* s = NULL;
     char reason[160];
-    if (!ctx->nd100_segment_in_memory || !ctx->nd100_pit_write || (keep_own && !ctx->nd100_pit_read)) {
+    if (!ctx->nd100_segment_in_memory || !ctx->nd100_pit_write) {
         snprintf(why, why_max, "323B SegmentOverlay: reentrant segment %o; this host has no ND-100 page "
                                "tables for monitor calls (BUGS.md M45)", segno);
         return -1;
@@ -137,7 +138,14 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, bool 
         /* The same segment again over the same areas: a page the program has its own copy of (WREENT; WPM in its
          * entry, which a segment page never has) keeps it (probe MONST case 5, as subsystem and as file: 333
          * written after the first 323B still read 333 after the second). */
-        if (keep_own && ((ctx->nd100_pit_read(ctx->cpu, pit_of(p), entry_of(p)) >> 16) & 0100000u) != 0u)
+        /* A page the program has its own copy of, made from this segment, keeps it also when the segment comes
+         * back after another one (probe MONSY case 5, as subsystem and as file: 111 written into page 1 under SYG,
+         * PGBATC2 over pages 2-3, SYG again over pages 1 and 4 with clear flag 0: page 1 still read 111). A copy
+         * of another segment's page is not kept (MONSO5 and MONSO7), nor one from before a SegmentNo 0 (MONSW
+         * case 6; own_copy_of is cleared there). */
+        if (ctx->nd100_pit_read &&
+            ((ctx->nd100_pit_read(ctx->cpu, pit_of(p), entry_of(p)) >> 16) & 0100000u) != 0u &&
+            (keep_own || mon_program()->own_copy_of[p] == segno))
             continue;
         ctx->nd100_pit_write(ctx->cpu, pit_of(p), entry_of(p), (uint16_t)(s->sgsta & 073777u), phys + (p - first));
     }
@@ -328,6 +336,9 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
             mon_request_halt(ctx, why);
             return MON_ERROR;
         }
+        /* back to 0: a copy kept here is the program's own page from now on; its segment coming back over it
+         * gives the segment's words (MONSW case 6) */
+        memset(prog->own_copy_of, 0, sizeof prog->own_copy_of);
     } else if (ctx->nd100_swap_write) {
         /* SegmentNo 0 and RSEGM 0: SPLRE writes the program's swap copy back (WSEGX, 071134B) */
         if (ctx->nd100_swap_write(ctx->cpu, why, sizeof why) != 0) {
@@ -449,6 +460,10 @@ int mon_nd100_protect_violation(MonContext* ctx, uint16_t pgs, char* why, size_t
                          pvpage, segmc, reason);
                 r = -1;
             } else {
+                /* the call page of PVPIT and PAGE, as pit_of and entry_of have it */
+                const unsigned cp = ((pvpit << 6) | page) - 0100u;
+                if (cp < 0200u)
+                    mon_program()->own_copy_of[cp] = (uint16_t)segmc;
                 r = 1;
             }
         }
