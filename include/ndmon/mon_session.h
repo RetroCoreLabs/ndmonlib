@@ -264,6 +264,9 @@ typedef struct MonSession {
     bool          input_no_wait[MAX_TERMINAL_DEVICES];
     MonTermFlags  no_terminal_flags;   /* the two words of a device with no terminal state */
     uint16_t      ue_data[MON_UE_DATA_WORDS];  /* UEDAT, 321B */
+    /* Bits 0 to 3 of UEFLG: 321B function 3 sets the bits of the word at X, function 4 clears
+     * them (UEADM 065641B in 003-S3CP; nd-lang probe MONKB on lane 2). Nothing here reads them yet. */
+    uint16_t      ue_flags;
     /* The five user parameters (USPAR in SINTRAN III; 56B sets them, 57B gets them). Zero after
      * log-in and kept between the programs of a log-in: nd-lang probes MONUP, MONUQ on lane 2. */
     uint16_t      user_param[5];

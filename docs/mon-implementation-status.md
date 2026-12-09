@@ -85,7 +85,7 @@ Table columns:
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
 | `43B` | CloseFile (CLOSE) | In progress | 59 | `mon_43B_CloseFile` |  |
 | `44B` | GetUserEntry (RUSER) | In progress | 44 | `mon_44B_GetUserEntry` |  |
-| `50B` | OpenFile (OPEN) | In progress | 164 | `mon_50B_OpenFile` |  |
+| `50B` | OpenFile (OPEN) | In progress | 165 | `mon_50B_OpenFile` |  |
 | `52B` | TerminalMode (TERMO) | In progress | 41 | `mon_52B_TerminalMode` |  |
 | `54B` | DeleteFile (MDLFI) | In progress | 55 | `mon_54B_DeleteFile` |  |
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
@@ -113,7 +113,7 @@ Table columns:
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 98 | `mon_162B_OutString` |  |
-| `200B` | XMSGFunction (XMSG) | In progress | 741 | `mon_200B_XMSGFunction` |  |
+| `200B` | XMSGFunction (XMSG) | In progress | 756 | `mon_200B_XMSGFunction` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
 | `215B` | GetObjectEntry (DROBJ) | In progress | 30 | `mon_215B_GetObjectEntry` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
@@ -141,7 +141,7 @@ Table columns:
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
 | `310B` | In8AndFlag (TBIN8) | In progress | 118 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 74 | `mon_313B_InBufferState` |  |
-| `321B` | UEAdministrator (UEADM) | In progress | 113 | `mon_321B_UEAdministrator` |  |
+| `321B` | UEAdministrator (UEADM) | In progress | 146 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 291 | `mon_323B_SegmentOverlay` |  |
 | `327B` | FileSystemFunction (FSMTY) | In progress | 156 | `mon_327B_FileSystemFunction` |  |

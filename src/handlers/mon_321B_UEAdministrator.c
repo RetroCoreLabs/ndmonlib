@@ -76,6 +76,7 @@
 #include "mon_errors.h"
 #include "mon_calling_gen.h"
 #include "mon_terminal_state.h"
+#include "mon_session.h"
 
 MonResult mon_321B_UEAdministrator(MonContext* ctx) {
     /* Sub-function selector = param[12] on ND-100, arg[0] on ND-500. The linker
@@ -198,13 +199,34 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
  *   function 1       (arm 065603B -> 066455B) T 1: CPYTU (006512B) copies the 30B words of
  *                    UEDAT (145463B) to the address in the saved X.
  *   function 2       (066332B) T 1: 30B words from the address in the saved X into UEDAT.
+ *   functions 3, 4  (065641B) one word from the address in the saved X (GET1L), and 17B;
+ *                    bit 1 of it while word 0 of the UE table (065413B) is 023447B: 312B NO
+ *                    TERMINATION HANDLING DEFINED into the saved A, the return at P+1 (065647B-065663B);
+ *                    else T 1: function 3 sets the bits into UEFLG (145462B), function 4 clears them
+ *                    (065676B-065733B), the skip.
+ *   function 5       (066413B) 37B words from the saved X into UESCR (145513B), copied into the UE
+ *                    table at 065413B in the segment, then MON 164B saves the segment.
+ *   function 6       (066521B) the 37B words of the UE table through UESCR to the saved X (CPYTU).
+ *   function 8       (065511B goes straight to 066552B) saves 45B words, then 174B ILLEGAL
+ *                    PARAMETER unless a word of that area is 2 (066600B-066605B; not read which).
+ * (nd100-dis prints a BSKP/BSET bit number times 10B: "BSKP ONE 10 DA" tests bit 1.)
  * D is not read on these paths. Measured on SINTRAN III VSX/500 L by nd-lang probe MONQH
  * (lane 2): functions 1 and 2 skip, A D T X come back unchanged, exactly 30B words are moved,
  * all 0 after log in, and a write is read back (T 0 and T 1). Function 7 was measured with probes
- * MONTA to MONTC. Functions 3 to 6, 8 and a T other than 0 and 1 were not measured and stop by name. The only ND-100 program found that calls
- * functions other than 1 and 2 is User Environment's UE-MENU-C00:PROG: 153321B after SAA 10,
- * SAA 7, SAA 1 and SAA 2 (functions 8, 7, 1, 2), each with SAT 0 and SAX 110B (read from the
- * words of the file; what 7 and 8 do is not read). No program run in the shell uses it. */
+ * MONTA to MONTC. Functions 3 to 6 and 8 with probes MONKA and MONKB (nd-lang
+ * docs/measurements/moncall-321b-fn3-8-2026-12-09.md): function 6 gave 023447B and 36B words of 0,
+ * word 37B untouched, the skip, A D T X unchanged, T 0 and T 1 the same; functions 3 and 4 skipped
+ * with words 0, 1, 10B and 177775B and gave 312B at P+1 for 2 and 177777B, the word not written;
+ * function 5 with the words function 6 gave skipped and function 6 then gave the same; function 8
+ * gave 174B at P+1, the area not written. A T other than 0 and 1 was not measured and stops by
+ * name. IN-CONV-XX-A03 and IN-LINK-XX-B01 call function 3 (T 0, X 124B) after functions 7, 1, 2.
+ * UE-MENU-C00:PROG calls functions 8, 7, 1, 2 (153321B after SAA 10, SAA 7, SAA 1, SAA 2, each
+ * with SAT 0 and SAX 110B, read from the words of the file). */
+
+/* The UE table at 065413B in 003-S3CP, as function 6 gave it on lane 2 (MONKA case 1) and as the
+ * carved segment holds it: 023447B, then 36B words of 0. */
+#define UE_TABLE_WORDS 037u
+static const uint16_t ue_table[UE_TABLE_WORDS] = {023447u};
 MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
     const uint32_t fn = a->Function & 0177777u;
     if (fn < 1u || fn > 8u) {
@@ -217,16 +239,16 @@ MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
         return MON_ERROR;
     }
     uint16_t words[MON_UE_DATA_WORDS];
-    uint8_t bytes[2u * MON_UE_DATA_WORDS];
+    uint8_t bytes[2u * UE_TABLE_WORDS];   /* the larger of UEDAT (30B words) and the UE table (37B) */
     if (fn == 1u) {
         mon_ue_data_get(words);
         for (uint32_t i = 0; i < MON_UE_DATA_WORDS; i++) {
             bytes[2u * i] = (uint8_t)(words[i] >> 8);
             bytes[2u * i + 1u] = (uint8_t)words[i];
         }
-        mon_area_put(&a->Data, bytes, sizeof(bytes));
+        mon_area_put(&a->Data, bytes, 2u * MON_UE_DATA_WORDS);
     } else if (fn == 2u) {
-        mon_area_get(&a->Data, bytes, sizeof(bytes));
+        mon_area_get(&a->Data, bytes, 2u * MON_UE_DATA_WORDS);
         for (uint32_t i = 0; i < MON_UE_DATA_WORDS; i++) {
             words[i] = (uint16_t)(((uint16_t)bytes[2u * i] << 8) | bytes[2u * i + 1u]);
         }
@@ -247,9 +269,46 @@ MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
             bytes[2u * i + 1u] = (uint8_t)last[i];
         }
         mon_area_put(&a->Data, bytes, 2u * n);
+    } else if (fn == 3u || fn == 4u) {
+        /* GET1L of the word at X, and 17B (065643B-065646B); the word is not written. */
+        uint8_t w[2];
+        mon_area_get(&a->Data, w, sizeof(w));
+        const uint16_t bits = (uint16_t)((((uint16_t)w[0] << 8) | w[1]) & 017u);
+        if ((bits & 2u) != 0u && ue_table[0] == 023447u) {
+            mon_set_error(ctx, 0312);   /* 312B NO TERMINATION HANDLING DEFINED, P+1 (MONKB 11-13) */
+            return MON_ERROR;
+        }
+        if (fn == 3u) {
+            mon_session()->ue_flags |= bits;
+        } else {
+            mon_session()->ue_flags &= (uint16_t)~bits;
+        }
+    } else if (fn == 6u) {
+        for (uint32_t i = 0; i < UE_TABLE_WORDS; i++) {
+            bytes[2u * i] = (uint8_t)(ue_table[i] >> 8);
+            bytes[2u * i + 1u] = (uint8_t)ue_table[i];
+        }
+        mon_area_put(&a->Data, bytes, 2u * UE_TABLE_WORDS);
+    } else if (fn == 5u) {
+        /* Writing the words the table holds was measured (MONKA case 5). Other words change the
+         * table, and SINTRAN III saves the segment to the disc (MON 164B at 066445B): that
+         * lasting change is not built. */
+        mon_area_get(&a->Data, bytes, 2u * UE_TABLE_WORDS);
+        for (uint32_t i = 0; i < UE_TABLE_WORDS; i++) {
+            const uint16_t w = (uint16_t)(((uint16_t)bytes[2u * i] << 8) | bytes[2u * i + 1u]);
+            if (w != ue_table[i]) {
+                mon_request_halt(ctx, "UEAdministrator (321B) function 5 with words other than the "
+                                      "UE table holds (SINTRAN III changes the table and saves the "
+                                      "segment to the disc): not built");
+                return MON_ERROR;
+            }
+        }
     } else {
-        mon_request_halt(ctx, "UEAdministrator (321B) functions 3 to 6 and 8 from an ND-100 "
-                              "program were not measured");
+        /* Function 8: lane 2 gave 174B at P+1 from a program of a user logged in plainly (MONKA
+         * case 8). The worker gives 174B unless a word of the area it saves is 2 (066600B); which
+         * state that is was not read, so the call stops by name. */
+        mon_request_halt(ctx, "UEAdministrator (321B) function 8: lane 2 gave 174B, but the case "
+                              "that passes the worker's check (066600B) was not read");
         return MON_ERROR;
     }
     mon_set_success(ctx);

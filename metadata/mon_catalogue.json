@@ -55,14 +55,14 @@
     "score": 35
    },
    {
+    "octal": "321B",
+    "name": "UEAdministrator",
+    "score": 24
+   },
+   {
     "octal": "50B",
     "name": "OpenFile",
     "score": 23
-   },
-   {
-    "octal": "321B",
-    "name": "UEAdministrator",
-    "score": 20
    },
    {
     "octal": "70B",
@@ -18285,7 +18285,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_321B_UEAdministrator.c",
-   "stop_sites": 8,
+   "stop_sites": 9,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -18310,6 +18310,18 @@
       {
        "what": "The worker of function 7 (065747B in 003-S3CP, T 1): word 0 is RERNU (144104B); a UEFLG (145462B) bit gives word 1: bit 12B 7, bit 7 4, bit 11B 6, bit 10B 5; with RERNU 0 word 1 is 0; else word 1 is 2 when RERNU and 177400B, as a signed word, is above 0 and 3 when not, and word 2 is RERPR (144105B); FLQER (145453B) = 1 gives seven more words instead (not measured). Then RERNU, RERPR, FLQER and the four bits are cleared.",
        "evidence": "nd100-dis of NDInsight tools/sintran-segment-carver/versions/L-VSX-500/segments/003-S3CP.bin at base 030000B; names from the L07 symbol list (RERNU=144104, RERPR=144105, UEFLG=145462, FLQER=145453)"
+      },
+      {
+       "what": "Functions 3 to 6 and 8 (T 0 unless named, D 27B, X a 40B-word area of 7777B or one word): function 6 skipped, A D T X unchanged, and wrote 37B words at X, 023447B then 36B words of 0 (word 37B left at 7777B); T 1 the same. Function 3 and function 4 with the word 1, 10B, 0 or 177775B skipped, A D T X and the word unchanged; with 2 (T 1) or 177777B: A 312B (NO TERMINATION HANDLING DEFINED) at P+1, D T X and the word unchanged. Function 5 with the 37B words function 6 gave skipped, A D T X unchanged, the area not written; function 6 then gave the same words. Function 8 (A 10B): A 174B (ILLEGAL PARAMETER) at P+1, D T X unchanged, the area not written. Function 1 at the end gave words 4 and 5 75B 7770B (left by FMAC-1408D and BRF-LINKER-C01, as before), the others 0.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONKA.MAC and MONKB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM, 2026-12-09 (nd-lang docs/measurements/moncall-321b-fn3-8-2026-12-09.md)"
+      },
+      {
+       "what": "The worker's arms (the jump table at 065602B + function): 3 and 4 at 065641B, 5 at 066413B, 6 at 066521B, 8 straight from 065511B to 066552B. Functions 3 and 4 read one word at the saved X (GET1L 015013B) and keep bits 0 to 3 (AND 17B); bit 1 set while word 0 of the UE table at 065413B is 023447B gives 312B (the word at 065742B) into the saved A and the return at P+1; else, T 1, function 3 ORs the bits into UEFLG (145462B) and function 4 clears them, the skip. Function 6 copies the 37B words of the UE table at 065413B (read with the alternative page table) into UESCR (145513B), then UESCR to the saved X (CPYTU 006512B). Function 5 copies 37B words from the saved X into UESCR (006510B), then into the table, then MON 164B saves the segment. Function 8 copies 45B words, then gives 174B unless a word of that area is 2 (066600B-066605B; which state that is was not read). nd100-dis prints a BSKP or BSET bit number times 10B (BSKP ONE 10 DA tests bit 1).",
+       "evidence": "nd100-dis of NDInsight tools/sintran-segment-carver/versions/L-VSX-500/segments/003-S3CP.bin at base 030000B (bytes swapped: nd100-dis reads a raw file low byte first); the table words in the segment are 023447B and 36B words of 0, as measured"
+      },
+      {
+       "what": "IN-CONV-XX-A03 and IN-LINK-XX-B01 (one call site, 153321B at word 77355B of the file, A from ,B -172, T from ,B -171, X computed) call 321B with function 7 (X 104B), 1 and 2 (X 264B), 7 (X 74B), 1 and 2 (X 123B, word 4 changed to 170B), then 3 (T 0, X 124B), each after 312B for 321B.",
+       "evidence": "sintranx MON logs, each program run alone as SYSTEM in a fresh sintranx on a copy of the test root, 2026-12-09"
       },
       {
        "what": "Who calls functions other than 1 and 2: of the User Environment C02 programs only UE-MENU-C00:PROG, 153321B after SAA 10, SAA 7, SAA 1 and SAA 2 (functions 8, 7, 1, 2), each with SAT 0 and SAX 110B. The other UE programs (UE-FUNC, UE-LOGIN, UE-RUN, UE-PMAN, UE-ME, UE-PSERVER) have one 153321B each, in a routine that takes the function from its caller (LDA ,B 6). What function 8 does is not read.",
@@ -18377,7 +18389,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 20
+   "complexity": 24
   },
   {
    "octal": "322B",

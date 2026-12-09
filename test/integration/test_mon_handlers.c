@@ -2799,10 +2799,61 @@ static void test_nd100_50B(void) {
             c.a = 11; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
             check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0201,
                   "ND-100 321B function 11B: 201B in A at P+1 (UEADM 065470B LDA 124 -> 065614B = 201B)");
+            /* Functions 3 to 6 and 8: nd-lang probes MONKA and MONKB on lane 2
+             * (docs/measurements/moncall-321b-fn3-8-2026-12-09.md). */
+            for (uint16_t k = 0; k < 040u; k++) { m50_mem[03400 + k] = 07777; }
             memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
-            c.a = 3; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+            c.a = 6; c.d = 027; c.t = 0; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+            ok = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 6 && c.d == 027
+                 && c.t == 0 && c.x == 03400 && m50_mem[03400] == 023447 && m50_mem[03401] == 0
+                 && m50_mem[03400 + 036] == 0 && m50_mem[03400 + 037] == 07777;
+            check(ok, "ND-100 321B function 6: the skip, 37B words 023447B 0 ... 0, word 37B untouched (MONKA 1)");
+            {
+                /* functions 3 and 4: one word at X, its bits 0 to 3 set into or cleared from UEFLG;
+                 * bit 1 while the table's word 0 is 023447B gives 312B at P+1 */
+                static const struct { uint16_t fn, t, word; int skip; uint16_t flags; const char* what; } f34[] = {
+                    {3, 0, 1, 1, 1, "function 3 word 1: the skip, A D T X and the word kept (MONKB 1)"},
+                    {4, 0, 1, 1, 0, "function 4 word 1: the skip (MONKB 2)"},
+                    {3, 0, 010, 1, 010, "function 3 word 10B: the skip (MONKB 3)"},
+                    {3, 0, 0, 1, 010, "function 3 word 0: the skip (MONKB 5)"},
+                    {3, 0, 0177775, 1, 015, "function 3 word 177775B: the skip, bits 0 to 3 only (MONKB 7)"},
+                    {4, 0, 0177775, 1, 0, "function 4 word 177775B: the skip (MONKB 10)"},
+                    {3, 1, 2, 0, 0, "function 3 T 1 word 2: 312B at P+1 (MONKB 11)"},
+                    {4, 1, 2, 0, 0, "function 4 T 1 word 2: 312B at P+1 (MONKB 12)"},
+                    {3, 0, 0177777, 0, 0, "function 3 word 177777B: 312B at P+1 (MONKB 13, MONKA 2)"},
+                    {4, 0, 0177777, 0, 0, "function 4 word 177777B: 312B at P+1 (MONKA 3)"},
+                };
+                mon_session()->ue_flags = 0;
+                for (size_t q = 0; q < sizeof f34 / sizeof f34[0]; q++) {
+                    m50_mem[03600] = f34[q].word;
+                    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                    c.a = f34[q].fn; c.d = 027; c.t = f34[q].t; c.x = 03600;
+                    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+                    const MonResult r = mon_nd100_dispatch(&ctx, &c);
+                    ok = !ctx.halt_requested && c.skip == f34[q].skip && c.d == 027 && c.t == f34[q].t
+                         && c.x == 03600 && m50_mem[03600] == f34[q].word
+                         && (f34[q].skip ? (r == MON_SUCCESS && c.a == f34[q].fn) : (r == MON_ERROR && c.a == 0312))
+                         && (mon_session()->ue_flags & 017u) == f34[q].flags;
+                    char msg[120]; snprintf(msg, sizeof msg, "ND-100 321B %s", f34[q].what);
+                    check(ok, msg);
+                }
+                mon_session()->ue_flags = 0;
+            }
+            for (uint16_t k = 0; k < 040u; k++) { m50_mem[03400 + k] = 0; }
+            m50_mem[03400] = 023447;
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 5; c.d = 027; c.t = 0; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 5 && c.x == 03400,
+                  "ND-100 321B function 5 with the words function 6 gave: the skip, A D T X kept (MONKA 5)");
+            m50_mem[03401] = 1;
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 5; c.d = 027; c.t = 0; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
             check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-                  "ND-100 321B function 3: not measured, stops by name");
+                  "ND-100 321B function 5 with other words: not measured (SINTRAN saves the segment), stops by name");
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 8; c.d = 027; c.t = 0; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                  "ND-100 321B function 10B: the case that passes its check not read, stops by name");
             memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
             c.a = 1; c.t = 5; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
             check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
