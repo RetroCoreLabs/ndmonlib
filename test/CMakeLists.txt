@@ -94,6 +94,13 @@ add_executable(test_s3cp
 target_link_libraries(test_s3cp PRIVATE mon)
 add_test(NAME s3cp COMMAND test_s3cp)
 
+# SINTRAN III's line editor EDIT / MONED (src/support/mon_line_edit.c), moved from sintranx
+add_executable(test_line_edit
+    unit/test_line_edit.c
+)
+target_link_libraries(test_line_edit PRIVATE mon test_utils)
+add_test(NAME line_edit COMMAND test_line_edit)
+
 # The date rule: host to SINTRAN III and back
 add_executable(test_dates
     unit/test_dates.c

@@ -4000,9 +4000,40 @@ static void test_nd100_device0_line_reader(void) {
     }
     check(ok && strcmp(out_text, "help\r\n") == 0,
           "ND-100 1B device 0: help typed is echoed as typed and given as HELP (lane 2, ETCI 027170B)");
-    in503_text = "A\002B\r"; in503_pos = 0;
-    check(nd100_inbt0(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-          "ND-100 1B device 0: a MONED control key (ctrl-B) stops by name");
+    /* EDIT's control keys against the old line, the line read before ("HELP"): CTRL-B skips H
+     * and prints %, CTRL-H copies ELP (lane 2: CTRL-B CTRL-B CTRL-H after LIST-LOCAL-CHARACTER
+     * showed %%ST-LOCAL-CHARACTER, nd-lang docs/measurements/moned-keys-lane2-2026-12-09.md). */
+    static const uint16_t elp[] = { 0305, 0314, 0120, 0215 };
+    out_len = 0; out_text[0] = 0;
+    in503_text = "\002\010\r"; in503_pos = 0;
+    ok = 1;
+    for (size_t k = 0; k < sizeof elp / sizeof elp[0]; k++) {
+        ok &= nd100_inbt0(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && !ctx.wait_requested
+              && c.skip == 1 && c.a == elp[k];
+    }
+    check(ok && strcmp(out_text, "%ELP\r\n") == 0,
+          "ND-100 1B device 0: CTRL-B and CTRL-H edit against the old line, as EDIT 026434B and 026237B");
+    /* The old line is the session's one, shared with the \ prompt: CTRL-D as the first key copied
+     * the @ line that started the program (lane 2: COS-CONN-TO-E02 at C-T:). */
+    mon_edit_init(&mon_session()->line_edit);
+    strcpy(mon_session()->line_edit.text, "COS-CONN-TO-E02");
+    mon_session()->line_edit.len = strlen("COS-CONN-TO-E02");
+    out_len = 0; out_text[0] = 0;
+    in503_text = "\004"; in503_pos = 0;
+    ok = nd100_inbt0(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && c.a == 0303;
+    for (int k = 1; k < 15; k++) ok &= nd100_inbt0(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested;
+    ok &= nd100_inbt0(&ctx, &c) == MON_SUCCESS && c.a == 0215;
+    check(ok && strcmp(out_text, "COS-CONN-TO-E02\r\n") == 0,
+          "ND-100 1B device 0: CTRL-D first copies the @ prompt's line (the one old line, EDIT 026205B)");
+    /* CTRL-A: ^ and one back (026164B; lane 2 AB CTRL-A X showed AB^X) */
+    out_len = 0; out_text[0] = 0;
+    in503_text = "AB\001X\r"; in503_pos = 0;
+    static const uint16_t ax[] = { 0101, 0330, 0215 };
+    ok = 1;
+    for (size_t k = 0; k < sizeof ax / sizeof ax[0]; k++) {
+        ok &= nd100_inbt0(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && c.a == ax[k];
+    }
+    check(ok && strcmp(out_text, "AB^X\r\n") == 0, "ND-100 1B device 0: CTRL-A gives AB^X and the line AX");
     mon_session()->moned_on = false;
     in503_text = ""; in503_pos = 0;
     check(nd100_inbt0(&ctx, &c) == MON_SUCCESS && ctx.wait_requested == 1,

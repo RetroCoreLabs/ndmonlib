@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M112 - 1B on device 0 from an ND-100 program after the command line: SINTRAN III's MONED reads the next line; its control keys are not built (open, 2026-12-09)
+## M112 - 1B on device 0 from an ND-100 program after the command line: SINTRAN III's MONED reads the next line; ESCAPE and a long line are not built (open, 2026-12-09)
 
 SINTRAN III VSX/500 L does not hand device 0 to the terminal once the command line is read: it
 runs MONED (013-S3SCP 026056B, the @-prompt line editor EDIT entered with T 1) on the program's own
@@ -23,11 +23,18 @@ Fixed 2026-12-09 (mon_1B_InByte.c moned_read_line): before, device 0 read the te
 with the program's own settings, so no CR LF was printed after the line (HELP,,, then the answer on
 the same line in sintranx) and lower case was given as typed. Test test_nd100_device0_line_reader.
 
+Fixed 2026-12-09, the control keys: MONED runs EDIT's own port, src/support/mon_line_edit.c, the one
+sintranx's @ prompt uses (moved from sintranx with the owner's permission), on the session's one old
+line (MonSession.line_edit), as SINTRAN III does: on lane 2 CTRL-D as the first key at C-T: copied the @
+line that started the program. Every key of EDIT.md section 3 measured inside COS-CONN-TO-E02's
+device-0 read on lane 2 and byte-equal in sintranx (nd-lang docs/measurements/moned-keys-lane2-2026-12-09.md).
+Tests: test_line_edit (the keys, moved from sintranx), test_nd100_device0_line_reader (CTRL-B and CTRL-H
+against the old line, CTRL-D copying the @ line, CTRL-A; it checked before that CTRL-B stops by name).
+
 Open, and stopped by name:
-- MONED's control keys (EDIT.md section 3: CTRL-A/DEL, CTRL-B to CTRL-Z, TAB, ESC and 034B-037B):
-  they edit against the old line (the last @ line) or print their own answer; NUL and LF are
-  ignored as in the table and built.
-- ESCAPE while MONED reads, and a line reaching index 150B (a message not read, EDIT.md section 4).
+- ESCAPE while MONED reads: lane 2 printed the typed bytes, CR LF and the @ (the program ended).
+- A line reaching index 150B: lane 2 echoed 110 characters, then printed TOO LONG STRING after the
+  RETURN; where the text comes from and what the program got are not read (EDIT.md section 4).
 - The lower-case bits of the terminal record (word 3 bit 5, word -22 bit 7) that make ETCI keep
   lower case: not modelled, as in mon_s3cp.c; upper case always.
 

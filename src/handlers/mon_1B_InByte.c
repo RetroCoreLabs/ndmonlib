@@ -27,6 +27,7 @@
 #include "../support/mon_s3cp.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* The ND-500 entry the registry calls: the generated one (calling.nd500 of 1B_InByte.yaml:
  * CALLG InByte, 2, DeviceNumber, ReturnValue; fewer than 2 arguments is 157B; on success the
@@ -48,13 +49,15 @@ MonResult mon_1B_InByte(MonContext* ctx) {
  * even-parity bit. The carve: NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/
  * command-processor/S3CP-PARSER/EDIT.md (start, loop 026124B, control keys) and TCI-ETCI.md.
  *
- * Built: the start (026103B-026107B: SetBreak 1, SetEcho 1 on the own terminal), the loop for a
- * character from 040B up (CWRIT 026143B; GETOL in overwrite mode moves only the old-line position,
- * which nothing here reads), ETCI's upper case (027170B, s3cp_case: the lower-case bits of the
- * terminal record are not modelled, as in mon_s3cp.c), and RETURN (026306B: CR stored, ETCI prints
- * CR LF). NUL and LF are ignored (table 026016B). Every other control key edits against the old
- * line or prints its own answer (EDIT.md section 3) and stops by name; so do ESCAPE (the driver's,
- * not EDIT's) and a line reaching index 150B (a message not read, EDIT.md section 4).
+ * The editing is EDIT's own port (mon_line_edit.h), the one a front end's @ prompt uses, on the
+ * session's one old line (MonSession.line_edit). Built here: the start (026103B-026107B: SetBreak
+ * 1, SetEcho 1 on the own terminal, then mon_edit_begin), each byte through mon_edit_key with every
+ * control key of the table 026016 (EDIT.md section 3), and the line's end (CR, CTRL-D, CTRL-F,
+ * CTRL-L) put into the command buffer with its CR. The terminal driver echoes the printing
+ * characters (ndmonlib's terminal input after MON 3), so the editor leaves them out
+ * (driver_echoes); what EDIT prints itself goes out through 2B on device 1, a CR as 215B (lane 2,
+ * section 6: 2B of 215B and 012B). ESCAPE while MONED reads (the driver's break, not EDIT's) and
+ * a line reaching index 150B (a message not read, EDIT.md section 4) stop by name.
  * Returns 1 when the line is in the command buffer, 0 when the call waits, -1 on an error or a stop. */
 static int moned_read_line(MonContext* ctx) {
     MonSession* s = mon_session();
@@ -63,11 +66,14 @@ static int moned_read_line(MonContext* ctx) {
         mon_set_error(ctx, MON_ERR_END_OF_FILE);
         return -1;
     }
+    MonLineEdit* ed = &s->line_edit;
     if (!s->moned_on) {
-        /* 026103B-026107B: insert mode off, A := 1, MON 4 (BRKM) and MON 3 (ECHOM) on T 1 */
+        /* 026103B-026107B: insert mode off, A := 1, MON 4 (BRKM) and MON 3 (ECHOM) on T 1;
+         * 026107B-026120B: the last line becomes the old line */
         (void)mon_set_break_strategy(1u, 1, NULL, 0u);
         (void)mon_set_echo_strategy(1u, 1, NULL);
-        s->moned_len = 0;
+        mon_edit_begin(ed);
+        ed->driver_echoes = true;
         s->moned_on = true;
     }
     for (;;) {
@@ -88,28 +94,24 @@ static int moned_read_line(MonContext* ctx) {
             mon_request_halt(ctx, "InByte (1B) device 0: the console's input ended while MONED read the line");
             return -1;
         }
-        int c = s3cp_case(tb & 0177);              /* ETCI 027157B AND 177, 027170B upper case */
-        if (c == 015) {                            /* ETCI 027200B CRLF, EDIT 026306B store CR, end */
-            mon_terminal_put_byte(1u, 0215);
-            mon_terminal_put_byte(1u, 012);
-            s->moned_line[s->moned_len] = '\r';
-            s->moned_line[s->moned_len + 1] = '\0';
-            s->moned_on = false;
-            mon_set_command_buffer(s->moned_line);
-            return 1;
-        }
-        if (c == 0 || c == 012) continue;          /* table 026016B: NUL and LF go back to the loop */
-        if (c < 040 || c == 0177) {
-            char why[96];
-            snprintf(why, sizeof why, "InByte (1B) device 0: MONED key %03o (EDIT.md section 3) not built", c);
-            mon_request_halt(ctx, why);
-            return -1;
-        }
-        if (s->moned_len + 1 >= (int)sizeof s->moned_line - 1) {
+        if (ed->len >= MON_EDIT_MAX && (tb & 0177) >= 040 && (tb & 0177) != 0177) {
             mon_request_halt(ctx, "InByte (1B) device 0: MONED line at index 150B, the message not read");
             return -1;
         }
-        s->moned_line[s->moned_len++] = (char)c;    /* CWRIT 026143B */
+        const MonEditResult r = mon_edit_key(ed, tb);
+        for (size_t i = 0; i < ed->echo_len; i++) {
+            const uint8_t c = (uint8_t)ed->echo[i];
+            mon_terminal_put_byte(1u, c == 015 ? 0215 : c);
+        }
+        if (r == MON_EDIT_DONE) {
+            char line[MON_EDIT_MAX + 2];
+            memcpy(line, ed->text, ed->len);
+            line[ed->len] = '\r';
+            line[ed->len + 1] = '\0';
+            s->moned_on = false;
+            mon_set_command_buffer(line);
+            return 1;
+        }
     }
 }
 

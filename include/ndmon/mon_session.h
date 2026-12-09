@@ -36,6 +36,7 @@
 #include "mon_file_table.h"      /* OpenFileEntry, ReservationEntry, ConsoleIO */
 #include "mon_terminal_state.h"  /* TerminalState, MonTermFlags, MON_UE_DATA_WORDS */
 #include "mon_terminal_types.h"  /* MonVtmList */
+#include "mon_line_edit.h"     /* MonLineEdit */
 #include "mon_segments.h"     /* MonSegmentTable */
 #include "mon_rt.h"           /* MonRtTable */
 #include "mon_slicer.h"       /* MonSlicerRecord */
@@ -359,12 +360,14 @@ typedef struct MonSession {
     /* Command buffer (12B, the command line a program was started with) */
     char command_buffer[MON_COMMAND_BUFFER];
     int  command_buffer_pos;
-    /* The line SINTRAN III's MONED (013-S3SCP 026056B, EDIT with T 1) is reading for 1B on device 0
-     * from an ND-100 program once the command line is read (mon_1B_InByte.c); kept across the
-     * waits for the next byte. moned_on: 4B and 3B made and the reading begun. EDIT and OWRIT stop
-     * a line at index 150B (NDInsight S3CP-PARSER/EDIT.md section 4). */
-    char moned_line[0150];
-    int  moned_len;
+    /* The terminal's line editor, SINTRAN III's EDIT 026060 (mon_line_edit.h): the @ prompt of a
+     * front end that has one (sintranx) and MONED (013-S3SCP 026056B, EDIT with T 1), which reads
+     * the line for 1B on device 0 from an ND-100 program once its command line is read
+     * (mon_1B_InByte.c), edit against its one old line, as on lane 2 (a CTRL-D at a program's
+     * device-0 read copied the @ line). moned_on: 4B and 3B made and the reading begun; kept
+     * across the waits for the next byte. A front end touches line_edit only while no program of
+     * the session runs. */
+    MonLineEdit line_edit;
     bool moned_on;
 
     /* Clock: the logged-in time, the start of 114B GetTimeUsed */
