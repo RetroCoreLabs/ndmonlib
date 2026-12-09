@@ -291,6 +291,24 @@ int main(int argc, char **argv)
         const int in_list = cJSON_IsTrue(cJSON_GetObjectItem(hl, "listed"));
         const int on = cJSON_IsTrue(cJSON_GetObjectItem(e, "enabled"));
         const cJSON *c;
+        const cJSON *man = cJSON_GetObjectItem(e, "manual");
+        if (cJSON_IsObject(man))
+        {
+            /* the manual's page whole: its text kept, and no rule cut after its ':' (LIST-FILES rule
+             * 3 once ended "the following parameters:" with the parameters left out) */
+            const cJSON *t = cJSON_GetObjectItem(man, "text");
+            check(cJSON_GetArraySize(t) > 0, name, "the manual's text is kept");
+            cJSON_ArrayForEach(c, cJSON_GetObjectItem(man, "rules"))
+            {
+                const char *r = cJSON_IsString(c) ? c->valuestring : "";
+                size_t n = strlen(r);
+                while (n > 0 && (r[n - 1] == ' ' || r[n - 1] == '\n'))
+                {
+                    n--;
+                }
+                check(n > 0 && r[n - 1] != ':', name, "no manual rule ends with ':' and nothing after it");
+            }
+        }
         if (!in_list)
         {
             printf("SKIP: %s: not in HELP,,, (help file group %s)\n", name,

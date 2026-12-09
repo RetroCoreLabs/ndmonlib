@@ -19,6 +19,7 @@ docs/measurements, or an existing lane-2 test). See test/commands/README.md.
 
 Usage: gen_command_tests.py <ndmonlib> <nd100x SINTRAN-Commands.md> <ND-60.128.5 .md> <rows file>
 """
+import html
 import json
 import os
 import re
@@ -80,6 +81,48 @@ def help_file(path):
     return entries
 
 
+def plain_line(line):
+    """One line of the manual as plain text: the OCR's Markdown marks taken out (a heading's #,
+    **, backticks, the closing spaces), a table row's cells joined by two spaces with the row's
+    indent kept. None for a line that is only the OCR's: a table's rule row (|---|), a parameter
+    table's header row (Parameter | Description), the "Norsk Data ND-60.128.5 EN" page footer."""
+    s = line.rstrip()
+    # the footer as the OCR read it: also in *...*, with an en dash, 123 for 128, S for 5
+    if re.match(r"^\s*\*?Norsk Data ND.\d\d\.12\d\.[5S] EN\*?\s*$", s):
+        return None
+    # the OCR wrote some of the manual's spacing as HTML entities (&emsp;)
+    s = html.unescape(s).replace(" ", "  ").replace(" ", " ").replace(" ", " ")
+    s = re.sub(r"^#+ ", "", s).replace("**", "").replace("`", "")
+    if "|" in s:
+        if re.match(r"^\s*\|[\s|:-]*\|\s*$", s):
+            return None
+        indent = s[:len(s) - len(s.lstrip())]
+        cells = [c.strip() for c in s.strip().strip("|").split("|")]
+        s = indent + "  ".join(c for c in cells if c)
+    head = [w.lower() for w in s.split()]
+    if head == ["parameter", "description"]:
+        return None
+    return s.rstrip()
+
+
+def manual_text(body):
+    """The page's own text, every line in the manual's order (ND-60.128.5 as OCR'd to Markdown),
+    each line through plain_line, runs of blank lines made one."""
+    out = []
+    for l in body:
+        s = plain_line(l)
+        if s is None:
+            continue
+        if not s.strip():
+            if out and out[-1] != "":
+                out.append("")
+            continue
+        out.append(s)
+    while out and out[-1] == "":
+        out.pop()
+    return out
+
+
 def manual(path, names):
     """The command pages of ND-60.128.5: name -> dict. A page runs from its heading (level 1 to 3)
     to the next heading that is one all-capital word."""
@@ -99,14 +142,27 @@ def manual(path, names):
             word = m.group(1) + m.group(2)
             name = word if word in names else (m.group(2) if m.group(2) in names else None)
             starts.append((i, name))
+            continue
+        # the OCR also wrote the @ as "⍺" or "a\\", and a capital I as i
+        # (#### ⍺ABORT, # a\IOSET, # aLIST-INiTIAL-COMMANDS): a page of one of the names
+        m = re.match(r"#{1,4} (?:⍺|a\\|a)?([A-Za-z][A-Za-z0-9-]*)\s*$", line)
+        if m and m.group(1).upper() in names:
+            starts.append((i, m.group(1).upper()))
     out = {}
     for k, (i, name) in enumerate(starts):
         if name is None:
             continue
         end = starts[k + 1][0] if k + 1 < len(starts) else len(lines)
+        # a chapter's last page also ends at the chapter's closing furniture: the OCR'd
+        # "| Page | Reference Number |" table and the next chapter's "CHAPTER n" heading
+        for j in range(i + 1, end):
+            if re.match(r"^\|\s*Page\s*\|", lines[j]) or re.match(r"^#+ CHAPTER", lines[j]):
+                end = j
+                break
         body = [l for l in lines[i + 1:end]
                 if not re.match(r"#+ (SINTRAN III|Page )", l, re.I) and l.strip() != "---"]
-        e = {"page": pages[i], "format": "", "parameters": [], "rules": []}
+        e = {"page": pages[i], "format": "", "parameters": [], "rules": [],
+             "text": manual_text(body)}
         part = None
         for l in body:
             s = l.strip()
@@ -129,6 +185,11 @@ def manual(path, names):
                                         "default": d.group(1).strip() if d else ""})
             elif part == "rules" and re.match(r"\d+\.", s):
                 e["rules"].append(s)
+            elif part == "rules" and s and e["rules"]:
+                # a rule's list items, sub-items, tables and continuation lines belong to it
+                row = plain_line(l)
+                if row is not None:
+                    e["rules"][-1] += "\n" + row
         if name not in out:
             out[name] = e
     return out

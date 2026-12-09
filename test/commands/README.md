@@ -15,7 +15,7 @@ Both print `N of 252 enabled` and their passes, failures and skips. A disabled c
 | --- | --- | --- |
 | `name`, `help_list` | `metadata/sintran_commands.txt`: `HELP,,,` typed on lane 2 (SINTRAN III VSX/500 L on nd100x), 252 commands, with the mark HELP printed (`-`, `RT`, `SYSTEM`) | `tools/gen_command_tests.py` |
 | `help_file`, `group` | nd100x `docs/SINTRAN-Commands.md`, the help file (see below) | `tools/gen_command_tests.py` |
-| `manual` | NDInsight `Reference-Manuals/ND-60.128.5 EN SINTRAN III Reference Manual.md` (OCR): page, format, the parameter table with each `default = ...` text, rules | `tools/gen_command_tests.py` |
+| `manual` | NDInsight `Reference-Manuals/ND-60.128.5 EN SINTRAN III Reference Manual.md` (OCR): page, format, the parameter table with each `default = ...` text, rules (each with its list items, tables and continuation lines), and `text`: the whole page as plain text, line by line in the manual's order (what sintranx shows for EXPLAIN) | `tools/gen_command_tests.py` |
 | `enabled` | ndmonlib's @-prompt list (`mon_command_row_at`, rows with the prompt door; `test_sintran_commands --rows`) | `tools/gen_command_tests.py`; the test checks it against the list again |
 | `questions`, `refusals`, `cases`, `differences`, `abbreviation`, `notes` | lane-2 measurements (nd-lang `docs/measurements/*`) and the lane-2 cases already in `test/unit/test_command_line.c`; each item names its source in `source` | by hand; the generator keeps them |
 
