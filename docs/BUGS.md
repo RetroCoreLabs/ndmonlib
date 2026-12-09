@@ -6,6 +6,25 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M107 - XROUT keeps a letter it stopped on: every later XROUT letter on the same system stops (open, 2026-12-09)
+
+When `mon_xrout_serve` stops by name on a letter (a service or case not measured), the letter stays XROUT's
+current one (`mon_xmsg.h`: "the letter is left with XROUT"). The program that sent it is stopped, but XROUT is
+one task for the whole system, so from then on `mon_xmsg_route_take` refuses every new letter and each program
+that writes to XROUT stops with `XROUT: still holds a letter it could not answer`, until sintranx is started
+again. Seen on 2026-12-09 (nd-lang `docs/measurements/xrout-held-letter-2026-12-09.md`): the console sweep ran
+DS-SERVICE-C02 (stopped at XSGIN SINTRANX), and 12 programs after it in the same sintranx (DS-SERVICE-D03,
+-D04, OEA-AREAS-A00, OES-MAIN-A00, OEV-VERIF-A00, START-OSEBERG, TO-B06, UE-FUNC-C02, UE-PMAN-MAIN-C03,
+WP-N-TO-M-N05, WP-OUT-TO-S-N05, X25P-DEMO-L-C00) stopped with that text. OES-MAIN-A00 run alone shows its menu.
+The XSGIN case itself is now built (local name and unknown name), so that chain is gone; any other XROUT stop
+by name still starts one.
+
+Not decided: what to do with the letter of a refused XROUT service. It has no SINTRAN III counterpart (real
+XROUT answers every letter), so there is nothing to measure. One way is to release it when the stop is made,
+as if the refused XFSND had not happened; it was left with XROUT on purpose in c7a50f7 (2026-12-04), so the
+owner decides. Test: `test_xmsg` `test_xrout_xsgin` before the fix showed it (the XSNAM after the refused XSGIN
+failed).
+
 ## M105 - 241B NewUser with a project password: built with no background accounting; accounting started not measured (open, 2026-12-09)
 
 Measured on lane 2 with nd-lang probe MONNP, nd-lang `docs/measurements/moncall-241b-project-password-2026-12-09.md`:
@@ -1033,7 +1052,8 @@ Still stopped by name (not measured):
 1. XSDSY to a system XSDRN named, via a system with no name or no link, a second route for a system;
    what a route then does for a message to that system (no link to it: stops). Other letter shapes of
    XSDRN, XSLKI, XSGIN, XSDAT; a second START-LINK (what the reply values 2 and 1 mean is not known);
-   XSGIN of a name that is not a remote system's.
+   XSGIN of the name of a named port (the local system name and an unknown name are built, nd-lang probe
+   MONZI, 2026-12-09).
 2. XFSND 023014B (XFROU + XFRRO + XFSEC) to another system: the probe's XSLET gave role 80h and XMCSM
    the body length, XMSG-COMMAND's XSDSY gave C4h and XMCSM 0100h. The visible differences are the
    service in the letter and that the probe did XFSCM first; which one decides is not measured.

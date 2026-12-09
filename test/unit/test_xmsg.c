@@ -508,6 +508,52 @@ static void test_xrout_names(void)
     mon_xmsg_stop(k);
 }
 
+/* XSGIN (82) to the local XROUT, nd-lang probe MONZI on lane 2 (docs/measurements/
+ * xrout-held-letter-2026-12-09.md), sent secure as DS-SERVICE-C02 sends it (XFSND 023014B):
+ * the local system's own name answers 00 00 00 04 02 02 <the local number>; a name XROUT does
+ * not know answers 00 02 00 00 (XRUNN, no parameters). The name of a named port is not measured:
+ * stopped by name. */
+static void test_xrout_xsgin(void)
+{
+    static const uint8_t own[12] = {0, 0122, 0, 010, 0377, 5, 'L', 'A', 'N', 'E', 'A', 0};
+    static const uint8_t other[14] = {0, 0122, 0, 012, 0377, 8, 'S', 'I', 'N', 'T', 'R', 'A', 'N', 'X'};
+    static const uint8_t port_name[12] = {0, 0122, 0, 010, 0377, 5, 'X', 'E', 'C', 'H', 'O', 0};
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t cp = 0, sp = 0, msg = 0;
+    uint32_t n = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    mon_xmsg_system_set_name("LANEA");
+    CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+
+    CHECK(letter(k, CLIENT, cp, own, 12u, MON_XF_OPT_SEC, &msg, &why) == 1);   /* MONZI 2 */
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU && r.msg == msg && r.length == 8u);
+    memset(back, 0, sizeof back);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 12u, 0, &n) == 1 && n == 8u);
+    {
+        static const uint8_t want[8] = {0, 0, 0, 4, 2, 2, 0, 0144};
+        CHECK(memcmp(back, want, 8u) == 0);
+    }
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+
+    CHECK(letter(k, CLIENT, cp, other, 14u, MON_XF_OPT_SEC, &msg, &why) == 1);   /* MONZI 3 */
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU && r.msg == msg && r.length == 4u);
+    memset(back, 0, sizeof back);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 14u, 0, &n) == 1 && n == 4u);
+    CHECK(back[0] == 0u && back[1] == 2u && back[2] == 0u && back[3] == 0u);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(letter(k, SERVER, sp, XSNAM_XECHO, 12u, 0u, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(letter(k, CLIENT, cp, port_name, 12u, MON_XF_OPT_SEC, &msg, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(why && strstr(why, "XSGIN XECHO, the name of a port") != NULL);
+    mon_xmsg_system_set_name("");
+    mon_xmsg_stop(k);
+}
+
 /* The XSCRS letter nd-lang's OCHATSV sends through XMP-500-B02 XMPOPCN (sintranx MON-LOG): serial
  * S, service 120B, length 20B, parameter -1 *CHAT, parameter 2 16 (seats), parameter 3 1; and an
  * XSLET to *CHAT with HI. */
@@ -855,6 +901,7 @@ int main(void)
     test_xrout_xsnsp();
     test_xrout_xscrs();
     test_xrout_names();
+    test_xrout_xsgin();
     test_hashed_magic();
     test_wait();
     test_xrout_letter();

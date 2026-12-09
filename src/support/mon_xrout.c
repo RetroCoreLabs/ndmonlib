@@ -495,8 +495,15 @@ int mon_xrout_start_link(MonXmsg *k, uint16_t lu, const char **why)
 }
 
 /* XSGIN (82): DEFINE-FRIEND-SYSTEM's first letter 01 52 00 06 FF 04 "D901" (-1 the name); XROUT
- * answered 01 00 00 04 02 02 03 85 (parameter 2 = 901), for a name XSDRN had given. A name that is
- * not a remote system's (a port name, an unknown name) was not measured. */
+ * answered 01 00 00 04 02 02 03 85 (parameter 2 = 901), for a name XSDRN had given.
+ * nd-lang probe MONZI on lane 2 (docs/measurements/xrout-held-letter-2026-12-09.md), letters sent
+ * with XFSND 023014B as DS-SERVICE-C02 sends 00 52 00 0A FF 08 "SINTRANX":
+ *  - the local system's own name (LANEA after DEFINE-LOCAL-SYSTEM 100, DEFINE-REMOTE-NAME
+ *    100,LANEA,100): 00 00 00 04 02 02 00 64, the same form, parameter 2 the local number;
+ *  - a name XROUT does not know ("SINTRANX"; also "LANEA" before it was defined):
+ *    00 02 00 00, status XRUNN and no parameters.
+ * Not measured, so stopped by name: the name of a named port (RetroIO's capture answers port and
+ * system, RetroIO XroutBufferFormTests XsginForAPortName; lane 2 has not been asked). */
 static int serve_gin(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
 {
     static char text[160];
@@ -506,13 +513,21 @@ static int serve_gin(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
         *why = "XROUT: XSGIN not of the form -1 name: not measured";
         return MON_XMSG_NOT_BUILT;
     }
+    uint16_t number = 0;
     const MonXroutRemote *r = find_remote(k, name, len);
-    if (!r) {
-        snprintf(text, sizeof text, "XROUT: XSGIN %s, not a remote system's name: not measured", name);
+    const char *local = mon_system()->xmsg_system_name;
+    if (r) {
+        number = r->number;
+    } else if (local[0] != '\0' && strlen(local) == len && memcmp(local, name, len) == 0) {
+        number = mon_xmsg_system_number_of(k);   /* MONZI 2: the local name, the local number */
+    } else if (find_name(k, name, len)) {
+        snprintf(text, sizeof text, "XROUT: XSGIN %s, the name of a port: not measured", name);
         *why = text;
         return MON_XMSG_NOT_BUILT;
+    } else {
+        return answer(k, b, (uint8_t)XR_UNN, 1);   /* MONZI 3: 00 02 00 00 */
     }
-    const uint8_t out[8] = {b[0], (uint8_t)XR_SOK, 0u, 4u, 2u, 2u, (uint8_t)(r->number >> 8), (uint8_t)r->number};
+    const uint8_t out[8] = {b[0], (uint8_t)XR_SOK, 0u, 4u, 2u, 2u, (uint8_t)(number >> 8), (uint8_t)number};
     uint32_t written = 0;
     const int w = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, MON_XF_OPT_RES, out, sizeof out, 0, &written);
     if (w != 1) return w;

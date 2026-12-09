@@ -552,3 +552,8 @@ changes:
     old: 'XMCSM sent as the body length and received only as the length, 0100h or 0400h; a secure XSLET to another system stopped by name; a letter from another system with -2 the local XMSG name, or to a name nobody held, stopped by name; received role bytes 40h and 54h stopped by name; TADADM read a connect letter from another system and its 28-byte answer over a request from another system stopped by name'
     new: 'XMCSM is the buffer size both ways; a secure XSLET to another system is forwarded as the non-secure one; -2 the local XMSG name is taken; a name nobody holds sends the letter back XRUNN, 86h/60h with both addresses the sender (stops in the network module: libxmsg writes its own system as source, BUGS M79); 40h gives T 1, 54h T 3; TADADM answers a letter from another system without reading it, and its 28-byte answer fits'
     why: 'nd-lang docs/measurements/connect-to-remote-lane2-2026-12-08.md; sintranx BUGS S62'
+  - date: '2026-12-09'
+    field: emulation (XROUT XSGIN)
+    old: 'XSGIN of a name that is not a remote system''s stopped by name'
+    new: 'XSGIN of the local XMSG system name answers 00 00 00 04 02 02 and the local number; of a name XROUT does not know 00 02 00 00 (XRUNN); of a named port still stops by name'
+    why: 'DS-SERVICE-C02 asks XSGIN for the local name; nd-lang probe MONZI on lane 2, docs/measurements/xrout-held-letter-2026-12-09.md'
