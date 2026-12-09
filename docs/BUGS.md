@@ -2774,6 +2774,16 @@ Still open, each stops by name:
 Not detected: a descriptor or area address that is not mapped (153B on SINTRAN III). The
 context gives a handler no way to test an address; the same holds for every ND-500 call.
 
+**Function 7 after ERROR 24, measured 2026-12-09** (nd-lang probes MONVA to MONVD on lane 2,
+`docs/measurements/moncall-321b-fn7-2026-12-09.md`): a program ended by ERROR 24 (PRIVILEGED or ILLEGAL
+INSTRUCTION, "ERROR 24 AT 5") leaves 031064B (the text 24), 2, 5 for the next program; read again 0 0. Built
+as `mon_last_error_error24(at)`. Still open: the host (nd100x's run end, which prints the ERROR 24 line) does
+not call it yet, so in sintranx function 7 still stops by name after such a program. In a programs sweep
+of 2026-12-09 (37 stops at function 7) the program before was: stopped by name or not loaded 19 (8 of them
+this same stop), left with ESCAPE or EXIT while it waited or computed 14 (an ESCAPE end is measured, 0 5,
+but those paths do not record it), ERROR 24 1, a command or a normal end 3. After a program that ndmonlib
+or the emulator stopped by name ([STOP]), which SINTRAN III never does, there is nothing to measure.
+
 ## M41 - Typed-ahead bytes were tested for break and echo when they came in, with the wrong tables (fixed 2026-12-01)
 
 A regression from M36 (ceceaef), found by nd500x test `mon_calls`. "HELP" CR LF typed before a

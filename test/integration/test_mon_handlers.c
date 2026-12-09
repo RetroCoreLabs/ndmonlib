@@ -2414,6 +2414,24 @@ static void test_nd100_50B(void) {
                 c.a = 7; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
                 check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
                       "ND-100 321B function 7 after a program that ended in a way not measured: stops by name");
+                /* A program ended by ERROR 24 (PRIVILEGED or ILLEGAL INSTRUCTION, "ERROR 24 AT 5"): the
+                 * next program reads "24" (031064B), 2 and the printed address 5, then 0 0 (nd-lang
+                 * probes MONVA to MONVD on lane 2, docs/measurements/moncall-321b-fn7-2026-12-09.md). */
+                mon_terminal_state_init();
+                mon_program_load(MON_CPU_ND100, "F7", 0);
+                mon_last_error_error24(5);
+                mon_program_load(MON_CPU_ND100, "F7", 0);
+                for (int r = 0; r < 2; r++) {
+                    for (uint16_t k = 0; k < 010u; k++) m50_mem[03400 + k] = 07777;
+                    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                    c.a = 7; c.d = 027; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+                    const int called = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1;
+                    const int ok = called && (r == 0
+                        ? m50_mem[03400] == 031064 && m50_mem[03401] == 2 && m50_mem[03402] == 5 && m50_mem[03403] == 07777
+                        : m50_mem[03400] == 0 && m50_mem[03401] == 0 && m50_mem[03402] == 07777);
+                    check(ok, r == 0 ? "ND-100 321B function 7 after ERROR 24 AT 5: 031064B 2 5 (MONVB, MONVD)"
+                                     : "ND-100 321B function 7 read again after ERROR 24: 0 0");
+                }
                 mon_terminal_state_init();
             }
         }

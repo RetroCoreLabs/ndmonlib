@@ -130,6 +130,14 @@ void mon_last_error_program_abort(void) {
     mon_session()->last_error.program_running = false;
 }
 
+void mon_last_error_error24(uint16_t at) {
+    MonLastError* e = &mon_session()->last_error;
+    e->code = 031064u;   /* the text "24": nd-lang probes MONVB and MONVD after MONVA and MONVC */
+    e->rerpr = at;
+    e->unknown = false;
+    e->program_running = false;
+}
+
 void mon_last_error_user_break(void) {
     MonLastError* e = &mon_session()->last_error;
     e->user_break = true;
@@ -138,7 +146,8 @@ void mon_last_error_user_break(void) {
 
 /* The worker at 065747B in 003-S3CP (carve): word 0 is RERNU; a UEFLG bit gives word 1 (5 for
  * the break bit) and two words; RERNU 0 gives 0 0; else word 1 is 2 when the high byte of
- * RERNU, as a signed word, is above 0 and 3 when not, and word 2 is RERPR (0 in every run).
+ * RERNU, as a signed word, is above 0 and 3 when not, and word 2 is RERPR (the address of an
+ * ERROR 24 line, MONVA to MONVD; 0 in every other run).
  * The arm for FLQER = 1 (7 more words) is not read. */
 uint32_t mon_last_error_take(uint16_t words[3]) {
     MonLastError* e = &mon_session()->last_error;
@@ -146,7 +155,7 @@ uint32_t mon_last_error_take(uint16_t words[3]) {
     if (e->unknown) return 0u;
     words[0] = e->code;
     words[1] = 0u;
-    words[2] = 0u;
+    words[2] = e->rerpr;
     if (e->user_break) {
         words[1] = 5u;
     } else if (e->code != 0u) {
@@ -154,6 +163,7 @@ uint32_t mon_last_error_take(uint16_t words[3]) {
         count = 3u;
     }
     e->code = 0u;
+    e->rerpr = 0u;
     e->user_break = false;
     return count;
 }

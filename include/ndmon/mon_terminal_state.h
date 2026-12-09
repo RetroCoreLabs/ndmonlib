@@ -409,12 +409,18 @@ typedef struct MonLastError {
     bool     user_break;       /* UEFLG bit 10B */
     bool     program_running;  /* a program was loaded and has not ended in a measured way */
     bool     unknown;
+    uint16_t rerpr;            /* RERPR, word 2 of function 7: the address ERROR 24 printed, else 0 */
 } MonLastError;
 void mon_last_error_set(uint32_t code);
 void mon_last_error_program_start(void);
 void mon_last_error_program_exit(void);   /* 0B */
 void mon_last_error_program_abort(void);  /* 65B: the code was set with its text */
 void mon_last_error_user_break(void);
+/* The program was ended by SINTRAN III's ERROR 24 (PRIVILEGED or ILLEGAL INSTRUCTION); at is the
+ * address the line printed ("ERROR 24 AT 5"). Function 7 then gives "24" (031064B), 2, at. Measured
+ * on lane 2 by nd-lang probes MONVA to MONVD (docs/measurements/moncall-321b-fn7-2026-12-09.md);
+ * the host calls it where it ends the run with that line. */
+void mon_last_error_error24(uint16_t at);
 /* The words of function 7, at most 3, and cleared; the number of words, or 0 when unknown. */
 uint32_t mon_last_error_take(uint16_t words[3]);
 
