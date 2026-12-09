@@ -2095,10 +2095,168 @@ static void escape_function(void)
     told("DISABLE-ESCAPE-FUNCTION", "ENABLE-ESCAPE-FUNCTION", NULL,
          "TERMINAL NUMBER: ENABLE-ESCAPE-FUNCTION" NL NL "ILLEGAL PARAMETER" NL NL);
     check(mon_get_escape_enabled(1u), "ILLEGAL PARAMETER leaves ESCAPE as it was");
-    stops("DISABLE-ESCAPE-FUNCTION 36", NULL);   /* another terminal: not measured */
+    /* nd-lang docs/measurements/escape-function-2026-12-10.md (command files DEF1 and DEF2, probes DEFA to DEFE):
+     * the S3CP routine CDESC/CEESC (075671B) at the @ prompt and from an ND-100 program */
+    told("DISABLE-ESCAPE-FUNC,,,", NULL, NULL, NL);
+    check(!mon_get_escape_enabled(1u), "DISABLE-ESCAPE-FUNC,,,: ESCAPE off");
+    told("ENABLE-ESCAPE-FUNCTION 1,2", NULL, NULL, NL);
+    check(mon_get_escape_enabled(1u), "ENABLE-ESCAPE-FUNCTION 1,2: ESCAPE on, the second number not read");
+    told("DISABLE-ESCAPE-FUNCTION 0", NULL, NULL, "ILLEGAL PARAMETER" NL);
+    told("DISABLE-ESCAPE-FUNCTION 5", NULL, NULL, "ILLEGAL PARAMETER" NL);   /* no terminal (2, 670 on lane 2) */
+    told("DISABLE-ESCAPE-FUNCTION X", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    check(mon_get_escape_enabled(1u), "refusals leave ESCAPE on");
+    stops("DISABLE-ESCAPE-FUNCTION 36", NULL);   /* a terminal of the system nobody uses: not measured */
+    {
+        /* SYSTEM on terminal 39 turned terminal 1's ESCAPE off and on again; LANE2 was refused for terminal 39 */
+        MonSession other;
+        memset(&other, 0, sizeof other);
+        mon_session_init(&other);
+        other.console = &s_io;
+        const uint16_t no = mon_session_add(&other, 0u);
+        check(no != 0u, "a second terminal");
+        char line[48];
+        (void)snprintf(line, sizeof line, "DISABLE-ESCAPE-FUNCTION %u", (unsigned)no);
+        told(line, NULL, NULL, NL);
+        check(other.terminals[1].escape_inhibited && mon_get_escape_enabled(1u),
+              "SYSTEM: the other terminal's ESCAPE off, the own kept");
+        (void)snprintf(line, sizeof line, "ENABLE-ESCAPE-FUNCTION %u", (unsigned)no);
+        told(line, NULL, NULL, NL);
+        check(!other.terminals[1].escape_inhibited, "SYSTEM: the other terminal's ESCAPE on again");
+        check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+        (void)snprintf(line, sizeof line, "DISABLE-ESCAPE-FUNCTION %u", (unsigned)no);
+        told(line, NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL NL);
+        check(!other.terminals[1].escape_inhibited, "LANE2: the other terminal kept");
+        {
+            /* from a program: another terminal by another user than SYSTEM was not measured */
+            const MonCommandFn fn = mon_command_at_door("DISABLE-ESCAPE-FUNCTION", MON_DOOR_70B_ND100);
+            char why[200] = "";
+            (void)snprintf(line, sizeof line, ",%u", (unsigned)no);
+            check(fn != NULL && fn(line, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && why[0],
+                  "from a program, LANE2, another terminal: stops by name");
+        }
+        mon_session_end(&other);
+        mon_session_remove(&other);   /* off the list before the record goes out of scope */
+        check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM again");
+    }
+    {
+        /* From an ND-100 program (70B and 317B, one routine): nothing printed when carried out, ILLEGAL PARAMETER
+         * with no CR LF for no terminal, with CR LF on both sides for no number (probes DEFA, DEFC, DEFD, DEFE) */
+        static const struct { const char* name; const char* params; const char* out; int off; } prog[] = {
+            {"DISABLE-ESCAPE-FUNCTION", ",,,", "", 1},
+            {"ENABLE-ESCAPE-FUNCTION", ",,,", "", 0},
+            {"DISABLE-ESCAPE-FUNCTION", ",1", "", 1},
+            {"ENABLE-ESCAPE-FUNCTION", ",", "", 0},
+            {"DISABLE-ESCAPE-FUNCTION", ",1,2", "", 1},
+            {"ENABLE-ESCAPE-FUNCTION", ",2", "ILLEGAL PARAMETER", 1},
+            {"DISABLE-ESCAPE-FUNCTION", ",0", "ILLEGAL PARAMETER", 1},
+            {"DISABLE-ESCAPE-FUNCTION", ",X", NL "ILLEGAL PARAMETER" NL, 1},
+            {"ENABLE-ESCAPE-FUNCTION", ",", "", 0},
+        };
+        for (size_t q = 0; q < sizeof prog / sizeof prog[0]; q++) {
+            const MonCommandFn fn = mon_command_at_door(prog[q].name, MON_DOOR_70B_ND100);
+            char why[200] = "";
+            char msg[120];
+            s_n = 0;
+            s_out[0] = '\0';
+            const int r = fn ? fn(prog[q].params, why, sizeof why) : -99;
+            (void)snprintf(msg, sizeof msg, "from a program: %s%s", prog[q].name, prog[q].params);
+            if (r != MON_COMMAND_DONE || strcmp(s_out, prog[q].out) != 0) printf("got %d [%s] %s\n", r, s_out, why);
+            check(r == MON_COMMAND_DONE && strcmp(s_out, prog[q].out) == 0 &&
+                  mon_get_escape_enabled(1u) == !prog[q].off, msg);
+        }
+        const MonCommandFn fn = mon_command_at_door("DISABLE-ESCAPE-FUNCTION", MON_DOOR_70B_ND100);
+        char why[200] = "";
+        check(fn != NULL && fn(" 1", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && why[0],
+              "from a program, NAME 1: not measured, stops by name");
+    }
+    /* ESCAPE turned off lasts until the log-out (DEF1: off for the next programs, on after LOGOUT and a log-in) */
+    told("DISABLE-ESCAPE-FUNCTION,", NULL, NULL, NL);
+    mon_session_logout();
+    check(mon_get_escape_enabled(1u), "after the log-out ESCAPE is on");
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
-    stops("DISABLE-ESCAPE-FUNCTION,", NULL);      /* another user: not measured */
+    told("DISABLE-ESCAPE-FUNCTION 1", NULL, NULL, NL);   /* the own terminal: any user (DEF1) */
+    check(!mon_get_escape_enabled(1u), "LANE2, own terminal: ESCAPE off");
+    told("ENABLE-ESCAPE-FUNCTION,", NULL, NULL, NL);
     check(mon_get_escape_enabled(1u), "ESCAPE on at the end");
+}
+
+/* OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, typed by SYSTEM on terminal 1 of lane 2 (nd-lang
+ * docs/measurements/operator-available-schedule-2026-12-09.md); the clock is pinned at 12.00.00 */
+static void operator_available(void)
+{
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    told("OPERATOR HELLO THERE", NULL, NULL, NL "***12.00.00 TERMINAL      1:" NL "HELLO THERE" NL NL);
+    told("OPERATOR  two  spaces ", NULL, NULL, NL "***12.00.00 TERMINAL      1:" NL "TWO  SPACES " NL NL);
+    asked("OPERATOR", NULL, NULL, "MESSAGE: ");
+    told("OPERATOR", "SET-AVAILABLE", NULL,
+         "MESSAGE: SET-AVAILABLE" NL NL "***12.00.00 TERMINAL      1:" NL "SET-AVAILABLE" NL NL);
+    told("SET-AVAILABLE", NULL, NULL, NL);
+    told("SET-AVAILABLE X", NULL, NULL, NL);
+    check(!mon_system()->unavailable, "available");
+    asked("SET-UNAVAILABLE", NULL, NULL, "EXTRA TEXT: ");
+    told("SET-UNAVAILABLE DOWN FOR MAINT.$AT 11:30$", NULL, NULL, NL);
+    check(mon_system()->unavailable && strcmp(mon_system()->unavailable_text, "DOWN FOR MAINT.$AT 11:30$") == 0,
+          "SET-UNAVAILABLE: unavailable, the text kept");
+    stops("SET-UNAVAILABLE TEMPORARILY CLOSED", NULL);   /* the log-in's text for it: not measured */
+    told("SET-AVAILABLE", NULL, NULL, NL);
+    check(!mon_system()->unavailable, "SET-AVAILABLE: available again");
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+    told("SET-AVAILABLE", NULL, NULL, NL "PROTECTED COMMAND" NL NL);
+}
+
+/* SCHEDULE typed by SYSTEM on terminal 1 of lane 2 (nd-lang docs/measurements/operator-available-schedule-2026-12-09.md
+ * sections 5 and 10, runs OPA2 and OPA3) */
+static void schedule(void)
+{
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    told("SCHEDULE", NULL, NULL, NL);
+    told("SCHEDULE 503", NULL, NULL, NL);
+    told("SCHEDULE 503", NULL, NULL, NL);
+    told("SCHEDULE 503B", NULL, NULL, NL);
+    told("SCHEDULE 503b", NULL, NULL, NL);
+    told("SCHEDULE 77", NULL, NULL, NL);
+    told("SCHEDULE 1205", NULL, NULL, NL);
+    told("SCHEDULE 767B", NULL, NULL, NL "DEVICE NUMBER OUT OF RANGE" NL);
+    told("SCHEDULE 5", NULL, NULL, NL "DEVICE NUMBER OUT OF RANGE" NL);
+    told("SCHEDULE 5,503", NULL, NULL, NL "DEVICE NUMBER OUT OF RANGE" NL);
+    told("SCHEDULE 503,5", NULL, NULL, NL "DEVICES MUST BE SCHEDULED IN ASCENDING ORDER" NL);
+    /* LIST-DEVICE 1205,0 after SCHEDULE 1205: NOT RESERVED */
+    check(!mon_system()->reservations[01205].reserved_input, "SCHEDULE 1205 leaves 1205B not reserved");
+    stops("SCHEDULE 9999", NULL);   /* not an octal number: ANOTHER DEVICE ALREADY RESERVED once, not understood */
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+}
+
+/* RTON, RTOFF, ABORT of a passive program (COSPO on lane 2, operator-available-schedule-2026-12-09.md) */
+static void rt_on_off(void)
+{
+    MonRtProgram *p = NULL;
+    char why[256] = "";
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    check(mon_rt_declare("COSPO", &p, why, sizeof why) == 0 && p != NULL, "COSPO declared");
+    if (p == NULL)
+    {
+        return;
+    }
+    told("RTOFF COSPO", NULL, NULL, NL);
+    check(p->rt_off, "RTOFF: off");
+    told("RTOFF COSPO", NULL, NULL, NL);
+    (void)type("LIST-RT-DESCRIPTION COSPO", NULL, NULL, NULL);
+    check(strstr(s_out, NL "PASSIVE    ........  ......  ....  ....  .....  .....  RTOFF  ....." NL) == s_out,
+          "LIST-RT-DESCRIPTION shows RTOFF");
+    told("RTON COSPO", NULL, NULL, NL);
+    check(!p->rt_off, "RTON: on");
+    told("RTON COSPO", NULL, NULL, NL);
+    (void)type("LIST-RT-DESCRIPTION COSPO", NULL, NULL, NULL);
+    check(strstr(s_out, NL "PASSIVE    ........  ......  ....  ....  .....  .....  .....  ....." NL) == s_out,
+          "LIST-RT-DESCRIPTION without RTOFF");
+    asked("RTON", NULL, NULL, "RT-PROGRAM (NAME OR ADDRESS (OCT)): ");
+    told("RTON XYZZY", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    told("RTOFF XYZZY", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    stops("RTON 23365", NULL);   /* an address: not measured */
+    stops("RTOFF", NULL);        /* RTOFF alone: not measured */
+    told("ABORT COSPO", NULL, NULL, NL);
+    (void)mon_rt_free("COSPO");
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }
 
 /* LIST-BATCH-PROCESS, ABORT-BATCH, LIST-OPEN-FILES, CONNECT-FILE, CLOSE-FILE, DELETE-REENTRANT and HOLD,

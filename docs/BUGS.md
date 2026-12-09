@@ -470,17 +470,19 @@ The other 20 calls of the sweep still have no ND-100 form and stop in `mon_nd100
 347B, 327B, 152B, 250B, 274B, 134B, 140B, 237B, 315B, 217B, 205B, 331B, 325B, 54B, 342B, 334B, 67B,
 212B.
 
-## M94 - The commands DISABLE- and ENABLE-ESCAPE-FUNCTION: built at the @ prompt as measured, the rest stops by name (open, 2026-12-09)
+## M94 - The commands DISABLE- and ENABLE-ESCAPE-FUNCTION: ported from S3CP, the rest stops by name (open, 2026-12-10)
 
-Measured on lane 2 (nd-lang `docs/measurements/create-user-entry-and-escape-function-2026-12-09.md` sections 3
-and 5). Built: DISABLE- and ENABLE-ESCAPE-FUNCTION at the @ prompt by SYSTEM on terminal 1 - TERMINAL NUMBER:
-asked, an empty answer, 1, `NAME,` and `NAME 1` print one empty line and set or clear the terminal's 5IESC; a
-non-number answer prints the framed ILLEGAL PARAMETER (test `command_line`, 14 checks failed first). Still open,
-stops by name: another terminal, another user, a MODE job, and from a program any form but `NAME,`. Built from an
-ND-100 program (70B): `DISABLE-ESCAPE-FUNCTION,` and `ENABLE-ESCAPE-FUNCTION,` print nothing, P+1, and turn ESCAPE
-off and on (probes MONSK 02 and 03, MONSM; test `mon_handlers`, 2 checks failed first). That ENABLE turns it on
-from a program is taken from the @ prompt; CASTLE's `ENABLE-ESC-FUNC,,` is not measured. Not known: which S3CP routine makes `NAME,` an empty parameter here (it
-is wired for these two commands only; `NAME,` alone for the other rows is not measured).
+Ported from the S3CP routine CDESC/CEESC (075671B, L07 carve) and measured on lane 2 (nd-lang
+`docs/measurements/escape-function-2026-12-10.md`; earlier `create-user-entry-and-escape-function-2026-12-09.md`
+sections 3 and 5). Built, at the @ prompt and from an ND-100 program (70B and 317B, `NAME,` and a number up to the
+next comma; IN-CONV-XX-A03 and IN-LINK-XX-B01 pass `DISABLE-ESCAPE-FUNC,,,`): an empty number or the own terminal
+sets or clears the own 5IESC; a number that is no terminal prints ILLEGAL PARAMETER (CR LF after it at the prompt,
+nothing from a program); no number prints the framed ILLEGAL PARAMETER; another user's terminal by SYSTEM is set in
+that session, by any other user refused with YOU ARE NOT AUTHORIZED TO DO THIS at the prompt; a log-out turns ESCAPE
+on again (mon_session_logout). Tests `command_line` escape_function and `mon_handlers`. Still open, stops by name:
+user RT for another terminal, a terminal of the system nobody uses, a TAD terminal (the driver's 7CESC for this
+command not measured), another terminal from a program by another user than SYSTEM, `NAME` alone and `NAME 1` from
+a program, a MODE job.
 
 ## M93 - 70B from an ND-100 program with a text that begins with spaces: built as measured (fixed, 2026-12-09)
 

@@ -57,7 +57,7 @@
    {
     "octal": "321B",
     "name": "UEAdministrator",
-    "score": 24
+    "score": 29
    },
    {
     "octal": "50B",
@@ -18316,7 +18316,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_321B_UEAdministrator.c",
-   "stop_sites": 9,
+   "stop_sites": 12,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -18353,6 +18353,14 @@
       {
        "what": "IN-CONV-XX-A03 and IN-LINK-XX-B01 (one call site, 153321B at word 77355B of the file, A from ,B -172, T from ,B -171, X computed) call 321B with function 7 (X 104B), 1 and 2 (X 264B), 7 (X 74B), 1 and 2 (X 123B, word 4 changed to 170B), then 3 (T 0, X 124B), each after 312B for 321B.",
        "evidence": "sintranx MON logs, each program run alone as SYSTEM in a fresh sintranx on a copy of the test root, 2026-12-09"
+      },
+      {
+       "what": "Function 5 with changed words (T 0, D 27B, X a 40B-word area): function 6 gave the table (023447B, 36B words of 0); with word 36B of that area set to 1234B, function 5 skipped, A D T X unchanged, the area not written; function 6 then gave word 36B 1234B; in a new boot of the same pack function 6 gave word 36B 1234B again, so the change lasts over a restart (the worker's MON 164B saves the segment).",
+       "evidence": "nd-lang tools/image/nd100-probes/DEFF.MAC and DEFG.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM, two boots of one pack, 2026-12-10 (nd-lang docs/measurements/escape-function-2026-12-10.md section 4)"
+      },
+      {
+       "what": "Function 8's check (066552B in 003-S3CP): 066571B gives 25B unless word 11B of the area at 144401B is 0 or 1; 066600B gives 174B unless the word B-103B with B 144200B (so 144075B) is 2, then sets it 0 and closes files with MON 43B. Stores into B-103B in S3CP: 1 at 061722B, -1 at 066725B and 067010B, 0 at several places; no store of 2 was found, so the passing case is not read and function 8 stays stopped by name.",
+       "evidence": "nd100-dis of NDInsight tools/sintran-segment-carver/versions/L-VSX-500/segments/003-S3CP.bin at base 030000B, bytes swapped (nd-lang docs/measurements/escape-function-2026-12-10.md section 5)"
       },
       {
        "what": "Who calls functions other than 1 and 2: of the User Environment C02 programs only UE-MENU-C00:PROG, 153321B after SAA 10, SAA 7, SAA 1 and SAA 2 (functions 8, 7, 1, 2), each with SAT 0 and SAX 110B. The other UE programs (UE-FUNC, UE-LOGIN, UE-RUN, UE-PMAN, UE-ME, UE-PSERVER) have one 153321B each, in a routine that takes the function from its caller (LDA ,B 6). What function 8 does is not read.",
@@ -18417,10 +18425,16 @@
    ],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 24
+   "complexity": 29
   },
   {
    "octal": "322B",

@@ -2901,11 +2901,39 @@ static void test_nd100_50B(void) {
             c.a = 5; c.d = 027; c.t = 0; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
             check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 5 && c.x == 03400,
                   "ND-100 321B function 5 with the words function 6 gave: the skip, A D T X kept (MONKA 5)");
-            m50_mem[03401] = 1;
-            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
-            c.a = 5; c.d = 027; c.t = 0; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
-            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-                  "ND-100 321B function 5 with other words: not measured (SINTRAN saves the segment), stops by name");
+            {
+                /* Function 5 with other words: the table takes them and keeps them over a restart, which
+                 * here is the root's UE-TABLE.JSON (nd-lang probes DEFF and DEFG, lane 2;
+                 * docs/measurements/escape-function-2026-12-10.md section 4) */
+                m50_mem[03400 + 036] = 01234;
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 5; c.d = 027; c.t = 0; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 5 && c.x == 03400
+                      && !ctx.halt_requested,
+                      "ND-100 321B function 5 with word 36B 1234B: the skip, A D T X kept (DEFF 2)");
+                for (uint16_t k = 0; k < 040u; k++) { m50_mem[03500 + k] = 07777; }
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 6; c.d = 027; c.t = 0; c.x = 03500; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && m50_mem[03500] == 023447
+                      && m50_mem[03500 + 036] == 01234 && m50_mem[03500 + 037] == 07777,
+                      "ND-100 321B function 6 after it: word 36B 1234B (DEFF 3)");
+                char tpath[600];
+                snprintf(tpath, sizeof tpath, "%s/UE-TABLE.JSON", root);
+                struct stat tst;
+                check(stat(tpath, &tst) == 0, "ND-100 321B function 5: the table kept in UE-TABLE.JSON (DEFG, a new boot)");
+                m50_mem[03400 + 036] = 0;
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 5; c.d = 027; c.t = 0; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1,
+                      "ND-100 321B function 5: the carved table back");
+                FILE* tf = fopen(tpath, "w");
+                if (tf) { fputs("{\"words\": [1, 2]}", tf); fclose(tf); }
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 6; c.d = 027; c.t = 0; c.x = 03500; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                      "ND-100 321B function 6 with a UE-TABLE.JSON that is no table: stops by name");
+                (void)remove(tpath);
+            }
             memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
             c.a = 8; c.d = 027; c.t = 0; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
             check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,

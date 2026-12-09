@@ -4040,6 +4040,11 @@ static void release_session(void);
 void mon_session_logout(void) {
     release_session();
     mon_session()->old_user[0] = '\0';
+    /* DISABLE-ESCAPE-FUNCTION does not last past a log-out: on lane 2 ESCAPE was off for the programs
+     * after it, and on again after LOGOUT and a new log-in, also when SYSTEM on another terminal had
+     * turned it off (nd-lang docs/measurements/escape-function-2026-12-10.md section 3). Whether the
+     * log-out or the log-in turns it on is not told apart by the measurement. */
+    mon_set_escape_enabled(1u, true);
 }
 
 /* The terminal's scratch file of the session served, when the session ends. */

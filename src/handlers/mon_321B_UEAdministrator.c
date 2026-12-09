@@ -77,6 +77,10 @@
 #include "mon_calling_gen.h"
 #include "mon_terminal_state.h"
 #include "mon_session.h"
+#include "mon_xat.h"   /* mon_json_load_file, mon_json_save_file */
+#include "cJSON.h"
+
+#include <string.h>
 
 MonResult mon_321B_UEAdministrator(MonContext* ctx) {
     /* Sub-function selector = param[12] on ND-100, arg[0] on ND-500. The linker
@@ -226,7 +230,62 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
 /* The UE table at 065413B in 003-S3CP, as function 6 gave it on lane 2 (MONKA case 1) and as the
  * carved segment holds it: 023447B, then 36B words of 0. */
 #define UE_TABLE_WORDS 037u
-static const uint16_t ue_table[UE_TABLE_WORDS] = {023447u};
+static const uint16_t ue_table_carved[UE_TABLE_WORDS] = {023447u};
+
+/* Function 5 changes the table and SINTRAN III saves the segment to the disc (MON 164B at 066445B), so
+ * the change lasts over a restart: on lane 2 probe DEFF wrote word 36B as 1234B, function 6 then gave
+ * it, and probe DEFG in a new boot of the same pack gave it too (nd-lang
+ * docs/measurements/escape-function-2026-12-10.md section 4). Here the table lives in UE-TABLE.JSON in
+ * the SINTRAN root, {"words": [37B numbers]}; with no such file it is the carved one. 0 when read;
+ * -1 with why when the file is there but not a list of 37B whole numbers 0 to 177777B. */
+#define UE_TABLE_FILE "UE-TABLE.JSON"
+static int ue_table_path(char* path, size_t size) {
+    const char* root = mon_system()->sintran_root;
+    if (!root[0]) return -1;
+    snprintf(path, size, "%s/" UE_TABLE_FILE, root);
+    return 0;
+}
+
+static int ue_table_load(uint16_t table[UE_TABLE_WORDS], const char** why) {
+    char path[MON_ROOT_PATH_MAX + 32];
+    int missing = 0;
+    memcpy(table, ue_table_carved, sizeof ue_table_carved);
+    if (ue_table_path(path, sizeof path) != 0) return 0;
+    cJSON* root = mon_json_load_file(path, &missing);
+    if (!root) {
+        if (missing) return 0;
+        *why = "UE-TABLE.JSON in the SINTRAN root is not valid JSON";
+        return -1;
+    }
+    const cJSON* words = cJSON_GetObjectItemCaseSensitive(root, "words");
+    int ok = cJSON_IsArray(words) && cJSON_GetArraySize(words) == (int)UE_TABLE_WORDS;
+    for (uint32_t i = 0; ok && i < UE_TABLE_WORDS; i++) {
+        const cJSON* w = cJSON_GetArrayItem(words, (int)i);
+        ok = cJSON_IsNumber(w) && w->valuedouble >= 0 && w->valuedouble <= 0177777 &&
+             w->valuedouble == (double)(uint32_t)w->valuedouble;
+        if (ok) table[i] = (uint16_t)w->valuedouble;
+    }
+    cJSON_Delete(root);
+    if (!ok) {
+        *why = "UE-TABLE.JSON in the SINTRAN root is not a list \"words\" of 37B whole numbers 0 to 177777B";
+        return -1;
+    }
+    return 0;
+}
+
+static int ue_table_save(const uint16_t table[UE_TABLE_WORDS]) {
+    char path[MON_ROOT_PATH_MAX + 32];
+    char tmp[MON_ROOT_PATH_MAX + 40];
+    if (ue_table_path(path, sizeof path) != 0) return -1;
+    snprintf(tmp, sizeof tmp, "%s.TMP", path);
+    cJSON* root = cJSON_CreateObject();
+    cJSON* words = cJSON_AddArrayToObject(root, "words");
+    for (uint32_t i = 0; words && i < UE_TABLE_WORDS; i++)
+        cJSON_AddItemToArray(words, cJSON_CreateNumber(table[i]));
+    const int r = words ? mon_json_save_file(path, tmp, root) : 0;
+    cJSON_Delete(root);
+    return r == 1 ? 0 : -1;
+}
 MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
     const uint32_t fn = a->Function & 0177777u;
     if (fn < 1u || fn > 8u) {
@@ -274,7 +333,13 @@ MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
         uint8_t w[2];
         mon_area_get(&a->Data, w, sizeof(w));
         const uint16_t bits = (uint16_t)((((uint16_t)w[0] << 8) | w[1]) & 017u);
-        if ((bits & 2u) != 0u && ue_table[0] == 023447u) {
+        uint16_t table[UE_TABLE_WORDS];
+        const char* why = NULL;
+        if (ue_table_load(table, &why) != 0) {
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        if ((bits & 2u) != 0u && table[0] == 023447u) {
             mon_set_error(ctx, 0312);   /* 312B NO TERMINATION HANDLING DEFINED, P+1 (MONKB 11-13) */
             return MON_ERROR;
         }
@@ -284,24 +349,37 @@ MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
             mon_session()->ue_flags &= (uint16_t)~bits;
         }
     } else if (fn == 6u) {
+        uint16_t table[UE_TABLE_WORDS];
+        const char* why = NULL;
+        if (ue_table_load(table, &why) != 0) {
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
         for (uint32_t i = 0; i < UE_TABLE_WORDS; i++) {
-            bytes[2u * i] = (uint8_t)(ue_table[i] >> 8);
-            bytes[2u * i + 1u] = (uint8_t)ue_table[i];
+            bytes[2u * i] = (uint8_t)(table[i] >> 8);
+            bytes[2u * i + 1u] = (uint8_t)table[i];
         }
         mon_area_put(&a->Data, bytes, 2u * UE_TABLE_WORDS);
     } else if (fn == 5u) {
-        /* Writing the words the table holds was measured (MONKA case 5). Other words change the
-         * table, and SINTRAN III saves the segment to the disc (MON 164B at 066445B): that
-         * lasting change is not built. */
+        /* 37B words from the saved X into the table (066413B-066435B), then MON 164B saves the segment:
+         * the skip, A D T X unchanged (MONKA case 5, DEFF case 2). */
+        uint16_t table[UE_TABLE_WORDS];
+        const char* why = NULL;
+        int same = 1;
+        if (ue_table_load(table, &why) != 0) {
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
         mon_area_get(&a->Data, bytes, 2u * UE_TABLE_WORDS);
         for (uint32_t i = 0; i < UE_TABLE_WORDS; i++) {
             const uint16_t w = (uint16_t)(((uint16_t)bytes[2u * i] << 8) | bytes[2u * i + 1u]);
-            if (w != ue_table[i]) {
-                mon_request_halt(ctx, "UEAdministrator (321B) function 5 with words other than the "
-                                      "UE table holds (SINTRAN III changes the table and saves the "
-                                      "segment to the disc): not built");
-                return MON_ERROR;
-            }
+            if (w != table[i]) same = 0;
+            table[i] = w;
+        }
+        if (!same && ue_table_save(table) != 0) {
+            mon_request_halt(ctx, "UEAdministrator (321B) function 5: the UE table could not be written to "
+                                  "UE-TABLE.JSON in the SINTRAN root (no root, or the write failed)");
+            return MON_ERROR;
         }
     } else {
         /* Function 8: lane 2 gave 174B at P+1 from a program of a user logged in plainly (MONKA

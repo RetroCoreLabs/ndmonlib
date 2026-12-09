@@ -3169,7 +3169,7 @@
       "param_count": null,
       "handler": "mon_321B_UEAdministrator",
       "source_file": "src/handlers/mon_321B_UEAdministrator.c",
-      "loc": 146,
+      "loc": 213,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": true,

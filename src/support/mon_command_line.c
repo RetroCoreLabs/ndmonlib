@@ -561,12 +561,22 @@ static bool decimal(const char* s, long* value) {
  * that is not decimal is printed with an empty line on both sides, one of no terminal (0, -1, 5,
  * 999) with none. The terminals are those of the system's list
  * (mon_system_set_terminals); *t NULL: one that no session has. */
+static int terminal_of_end(const char* text, MonSession** t, const char* end);
+
 static int terminal_of(const char* text, MonSession** t) {
+    return terminal_of_end(text, t, "\r\n");
+}
+
+/* The same, the text of no terminal followed by end: CR LF at the @ prompt, nothing from a program
+ * (DISABLE-ESCAPE-FUNCTION,2 by 317B and 70B from an ND-100 program printed "ILLEGAL PARAMETER" with no
+ * CR LF on lane 2: nd-lang docs/measurements/escape-function-2026-12-10.md section 2). */
+static int terminal_of_end(const char* text, MonSession** t, const char* end) {
     long n;
     *t = mon_session();
     if (text[0] == '\0') return 0;
     if (!decimal(text, &n)) {
-        (void)refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+        mon_print_error_text(MON_ERR_ILLEGAL_PARAMETER);   /* refuse_framed at the @ prompt */
+        mon_command_put_text(end);
         return 1;
     }
     if (n == (long)mon_session()->terminal_no) return 0;
@@ -580,7 +590,8 @@ static int terminal_of(const char* text, MonSession** t) {
         *t = NULL;   /* a terminal nobody uses */
         return 0;
     }
-    mon_command_put_text("ILLEGAL PARAMETER\r\n");
+    mon_command_put_text("ILLEGAL PARAMETER");
+    mon_command_put_text(end);
     return 1;
 }
 
@@ -2090,26 +2101,55 @@ int mon_command_wait_end(bool escaped, MonCommandStep* step) {
 
 /* ---- DISABLE-ESCAPE-FUNCTION, ENABLE-ESCAPE-FUNCTION ---- */
 
-/* SINTRAN III VSX/500 L on lane 2, typed by SYSTEM on terminal 1 (nd-lang
- * create-user-entry-and-escape-function-2026-12-09.md section 3): TERMINAL NUMBER: asked; an empty answer,
- * 1, "NAME," and "NAME 1" printed one empty line; the answer ENABLE-ESCAPE-FUNCTION printed an empty line,
- * ILLEGAL PARAMETER and an empty line (the framing of SET-TERMINAL-TYPE LIST). After DIS-ESC-FUN, ESCAPE in
- * the ND-5000 monitor did nothing; after ENABLE-ESCAPE-FUNCTION, it broke again: the terminal's 5IESC, the bit
- * 71B and 72B set and clear (mon_set_escape_enabled). Another terminal, another user and other numbers were not
- * measured and stop by name. */
-static int run_escape_function(const Fields* f, bool enable, char* why, size_t why_max) {
-    const char* t = field(f, 0);
-    long n;
-    if (strcmp(mon_session()->user, "SYSTEM") != 0)
-        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION by another user than SYSTEM (not measured)");
-    if (t[0] && !decimal(t, &n)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
-    if (t[0] && (n != 1 || mon_session()->terminal_no != 1u))
-        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION of another terminal than 1 (not measured)");
-    if (!t[0] && mon_session()->terminal_no != 1u)
-        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION on another terminal than 1 (not measured)");
-    mon_set_escape_enabled(1u, enable);   /* the own terminal's datafield, device 1 here as in 71B */
-    mon_command_put_text("\r\n");
+/* Ported from S3CP (L07 carve, 003-S3CP.bin at 030000B; command table rows 100 and 101): CDESC 075671B
+ * stores 1 and CEESC 075676B stores 0 as the flag (B-200B), then both go to 075701B:
+ *   1. AGPAR 035705B reads the terminal number. Empty: the own terminal (075731B, the output datafield
+ *      or the input datafield it points to). Not a number: the reader prints ILLEGAL PARAMETER with a
+ *      CR LF on both sides.
+ *   2. LOGPH 010376B finds the number's datafield; none, or one that is no terminal (word 3 bits 5
+ *      and 4 both clear, 075706B-075714B): ILLEGAL PARAMETER (075756B), no CR LF of its own.
+ *   3. Another terminal than the own (075717B): MON 64B with 25B YOU ARE NOT AUTHORIZED TO DO THIS
+ *      unless the command processor's word B-141B is 2 (SYSTEM on lane 2, LANE2 refused).
+ *   4. DFLAG (datafield -12B) bit 13 (5IESC) set by DISABLE, cleared by ENABLE (075736B-075747B);
+ *      a terminal whose word 3 bit 4 is set also has its driver told (075753B, CCESC).
+ * At the @ prompt the command processor writes CR LF before the next @.
+ * Measured on lane 2 (nd-lang docs/measurements/escape-function-2026-12-10.md; command files DEF1 and
+ * DEF2, probes DEFA to DEFE): LANE2 and SYSTEM on terminal 1, SYSTEM on the telnet terminal 39.
+ * Empty, 1 and "1,2" (the second number not read): an empty line; X: empty line, ILLEGAL PARAMETER,
+ * empty line; 0, 2 and 670 (no terminals): ILLEGAL PARAMETER and CR LF; 39 by LANE2: empty line,
+ * YOU ARE NOT AUTHORIZED TO DO THIS, empty line; 1 by SYSTEM on 39: terminal 1's ESCAPE went off and
+ * on again. ESCAPE stays off past the program's end and the next programs, and is on again after a
+ * log-out and a new log-in (mon_session_logout). Not measured, stopped by name: user RT, a terminal
+ * of the system nobody uses. */
+static int escape_function(const char* number, bool enable, const char* end, bool at_prompt,
+                           char* why, size_t why_max) {
+    MonSession* t;
+    if (terminal_of_end(number, &t, end) != 0) return MON_COMMAND_DONE;
+    if (t && t->link)   /* CCESC sends the TAD partner 7CESC (075753B); for this command not measured */
+        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION of a terminal reached over XMSG (a TAD): "
+                                "what its driver sends was not measured for this command");
+    if (t != mon_session()) {
+        if (strcmp(mon_session()->user, "RT") == 0)
+            return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION of another terminal by user RT (not measured)");
+        if (strcmp(mon_session()->user, "SYSTEM") != 0) {
+            if (!at_prompt)
+                return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION of another terminal from a program "
+                                        "by another user than SYSTEM (not measured)");
+            return refuse_framed(MON_ERR_NOT_AUTHORIZED);
+        }
+        if (!t)
+            return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION of a terminal nobody uses (not measured)");
+        t->terminals[1].initialized = true;
+        t->terminals[1].escape_inhibited = !enable;   /* that session's own terminal, device 1 */
+    } else {
+        mon_set_escape_enabled(1u, enable);   /* the own terminal's datafield, device 1 here as in 71B */
+    }
+    mon_command_put_text(end);
     return MON_COMMAND_DONE;
+}
+
+static int run_escape_function(const Fields* f, bool enable, char* why, size_t why_max) {
+    return escape_function(field(f, 0), enable, "\r\n", true, why, why_max);
 }
 
 static int run_disable_escape(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -2122,18 +2162,28 @@ static int run_enable_escape(const Fields* f, const char* text, char* why, size_
     return run_escape_function(f, true, why, why_max);
 }
 
-/* The same commands given by an ND-100 program (70B): "DISABLE-ESCAPE-FUNCTION," and "ENABLE-ESCAPE-FUNCTION,"
- * printed nothing and came back at P+1 (nd-lang probe MONSK cases 02 and 03, lane 2, SYSTEM on terminal 1); after
- * the first, ESCAPE was read by the program as a byte (probe MONSM; create-user-entry-and-escape-function-2026-12-09.md
- * section 5). That ENABLE turned ESCAPE on again from a program is taken from the @ prompt, where it did. Only the
- * form "NAME," was measured; any other form, user or terminal stops by name. */
+/* The same commands given by an ND-100 program, through 70B and 317B (the same routine): back at P+1, A D T X
+ * as loaded, nothing printed when carried out (nd-lang probes MONSK, MONSM, DEFA to DEFE, lane 2; the text of
+ * IN-CONV-XX-A03 and IN-LINK-XX-B01 is "DISABLE-ESCAPE-FUNC,,,"). The forms measured: "NAME," then the
+ * number, its end at the next comma (",,,", ",", ",1", ",1,2", ",X", ",0", ",2"). A text that begins with
+ * spaces is no command (MONSL, MONSN) and does not reach here; "NAME" alone and "NAME 1" from a program were
+ * not measured and stop by name. */
 static int escape_from_program(const char* params, bool enable, char* why, size_t why_max) {
-    if (strcmp(params, ",") != 0)
-        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION from a program in another form than \"NAME,\"");
-    if (strcmp(mon_session()->user, "SYSTEM") != 0 || mon_session()->terminal_no != 1u)
-        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION from a program by another user than SYSTEM on terminal 1");
-    mon_set_escape_enabled(1u, enable);
-    return MON_COMMAND_DONE;
+    char number[16];
+    size_t n = 0;
+    const char* p = params;
+    if (*p != ',')
+        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION from a program in another form than \"NAME,\" "
+                                "and a number");
+    p++;
+    while (*p == ' ') p++;
+    while (p[n] && p[n] != ',') n++;
+    while (n > 0 && p[n - 1] == ' ') n--;
+    if (n >= sizeof number)
+        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION from a program with a terminal number this long");
+    memcpy(number, p, n);
+    number[n] = '\0';
+    return escape_function(number, enable, "", false, why, why_max);
 }
 
 static int disable_escape_from_program(const char* params, char* why, size_t why_max) {
