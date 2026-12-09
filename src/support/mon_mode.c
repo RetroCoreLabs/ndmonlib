@@ -388,6 +388,7 @@ int mon_mode_set_input(int file, char* why, size_t why_max) {
             slot->pos = 0;
         }
     }
+    if (in > 0) mon_file_table_mark_job_file(in);            /* the command processor's file, not a program's */
     m->rifil = in;                                          /* 102640B: the input is switched HERE */
     m->input_switched = true;
     return 0;
@@ -400,6 +401,7 @@ void mon_mode_set_output(int file) {
     if (file == MON_MODE_EMPTY) out = m->bchfl != 0 ? m->rofil : MODE_TTNO;   /* 102660B-102666B */
     else if (file == MON_MODE_TERMINAL) out = MODE_TTNO;   /* 102540B: file 1 in a MODE job is TTNO */
     else out = file;
+    if (out > 0) mon_file_table_mark_job_file(out);          /* the command processor's file, not a program's */
     m->rofil = out;                                         /* 102671B */
     m->pushed = false;
     if (m->bchfl == 0) m->bchfl = 2;                        /* 102674B-102677B */

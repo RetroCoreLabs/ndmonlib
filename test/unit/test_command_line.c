@@ -1004,6 +1004,64 @@ static void mode_files_closed(const char *label)
     check(mode_open_files() == s_files_before_jobs, label);
 }
 
+/* The open files: the slots in use (mon_file_table_get gives a slot whether it is open or not). */
+static int files_in_use(void)
+{
+    int open = 0;
+    for (int i = 0; i < FILE_TABLE_SIZE; i++)
+    {
+        open += mon_session()->open_files[i].in_use ? 1 : 0;
+    }
+    return open;
+}
+
+/* A program that ends inside a job leaves the job's files open: nd-lang
+ * docs/measurements/program-exit-open-files-2026-12-09.md, SINTRAN III VSX/500 L on lane 2. PEJ1:MODE ran
+ * the probe program PPEA (it ends at once with MON 0); after it LIST-OPEN-FILES still showed the job file 101B,
+ * and the @MODE PEI after it got 102B and read its OUTPUT FILE: answer @TERMINAL from PEI. A @CLOSE-FILE -1
+ * in the job (PEJ2) left the job file open too. A file the program opened, and a file opened with @OPEN-FILE
+ * at the prompt, were closed when the program ended. mon_end_program closes files with
+ * mon_file_table_close_all_but_scratch, which is called here where the program would end. */
+static void mode_program_end_keeps_job_file(void)
+{
+    char cmd[256], why[200] = "";
+    MonModeNext k;
+    int stopped = 0, lines = 0;
+    const int before = files_in_use();
+    file_with("LANE2/PEJ1.MODE", "@CC PEJ1\r@MODE PEI\r");
+    file_with("LANE2/PEI.MODE", "@TERMINAL\r@CC INNER LINE\r");
+    file_with("LANE2/PEP.DATA", "");
+    s_n = 0;
+    s_out[0] = '\0';
+    check(type("MODE PEJ1,TERMINAL", NULL, NULL, NULL) == MON_COMMAND_MODE && mon_mode_running(), "MODE PEJ1");
+    ConsoleIO *prev = mon_file_table_get_console();
+    mon_file_table_set_console(mon_mode_console());
+    while ((k = mon_mode_next(cmd, sizeof cmd, why, sizeof why)) == MON_MODE_RUN)
+    {
+        stopped |= job_line(cmd) == MON_COMMAND_NOT_SUPPORTED;
+        if (++lines == 1)
+        {
+            /* a program started here opens a file of its own and ends without closing it */
+            const int own_file = mon_file_open("PEP", "DATA", ACCESS_SEQ_READ);
+            check(own_file >= FILE_NUMBER_MIN, "the program opens PEP:DATA");
+            mon_file_table_close_all_but_scratch(NULL);
+            check(own_file >= FILE_NUMBER_MIN && !mon_session()->open_files[own_file - FILE_NUMBER_MIN].in_use,
+                  "the program's own file is closed at its end");
+            check(files_in_use() == before + 1, "the job file is still open after the program ended");
+        }
+    }
+    mon_mode_end();
+    mon_file_table_set_console(prev);
+    const int ok = k == MON_MODE_END && !stopped && strstr(s_out, "OUTPUT FILE: @TERMINAL") != NULL &&
+                   strstr(s_out, "@CC INNER LINE") != NULL && strstr(s_out, "not carried out") == NULL;
+    if (!ok)
+    {
+        printf("got %d stopped %d [%s] %s / %s\n", (int)k, stopped, s_out, why, s_step.why);
+    }
+    check(ok, "after a program ended, @MODE PEI reads its OUTPUT FILE: answer from PEI");
+    check(files_in_use() == before, "every file of the jobs closed at the end");
+}
+
 /* The lane-2 vectors of NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/command-processor/MODE-BATCH/
  * TEST-VECTORS.md, set Q (SINTRAN III VSX/500 L, the job's output file taken back off the pack). */
 static void mode_vectors(void)
@@ -2070,6 +2128,7 @@ int main(void)
     output_files();
     mode_jobs();
     mode_vectors();
+    mode_program_end_keeps_job_file();
     mode_per_session();
     mode_program();
     sessions();

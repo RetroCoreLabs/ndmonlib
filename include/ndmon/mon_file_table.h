@@ -165,6 +165,15 @@ typedef struct {
     bool parity_decide_at_close;  /* A new file (made by this open, or empty when opened for
                                    * writing): at close it is flagged when every byte has even
                                    * parity, else left raw (mon_file_table.c close_host_file). */
+    bool job_file;                /* The input or output file of a MODE job (RIFIL / ROFIL, or one a
+                                   * job level saved): opened by the command processor, not by a
+                                   * program. A program's end and close-all -1 leave it open; MODE
+                                   * closes it itself (mon_mode.c). SINTRAN III VSX/500 L on lane 2:
+                                   * after a program ended in a job, and after @CLOSE-FILE -1 in a
+                                   * job, LIST-OPEN-FILES still showed the job's input and output
+                                   * files, while a file the program opened, or one @OPEN-FILE opened
+                                   * at the prompt, was closed (nd-lang
+                                   * docs/measurements/program-exit-open-files-2026-12-09.md). */
     uint32_t nd500_number;        /* The number an ND-500 program gave in 50B's first argument
                                    * (2 to 77B), 0 when none. SINTRAN III VSX/500 L opened the file
                                    * under that number and the program then used it for the file
@@ -184,8 +193,13 @@ void mon_file_table_reset(void);
 struct MonContext;
 void mon_file_table_close_all_for_exit(struct MonContext* ctx);
 
-/* The same, but the scratch file stays open: 43B CloseFile -1 (mon_file_table.c). */
+/* The same, but the scratch file and the files of a MODE job (OpenFileEntry.job_file) stay open:
+ * 43B CloseFile -1 and a program's end (mon_file_table.c). */
 void mon_file_table_close_all_but_scratch(struct MonContext* ctx);
+
+/* Marks an open file as a file of a MODE job (OpenFileEntry.job_file). mon_mode.c calls it for the
+ * job's input and output files. A number that is not open is passed over. */
+void mon_file_table_mark_job_file(int file_number);
 
 /* The program ends as SINTRAN III ends it at MON 0B: its files closed with writeback, the scratch
  * file 100B left open, the CPU halted with reason, ctx->program_ended set. MON 0B, MON 400B and a
