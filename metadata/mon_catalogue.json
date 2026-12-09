@@ -13,7 +13,7 @@
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 49,
+  "open_bugs": 51,
   "cpu": {
    "nd100": {
     "calls_with_form": 92,
@@ -4965,13 +4965,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M104",
+     "title": "ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 4
   },
   {
    "octal": "61B",
@@ -10026,6 +10032,11 @@
    },
    "bugs": [
     {
+     "id": "M104",
+     "title": "ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)",
+     "state": "open"
+    },
+    {
      "id": "M103",
      "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)",
      "state": "open"
@@ -10049,7 +10060,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 10
   },
   {
    "octal": "153B",
@@ -14644,6 +14655,11 @@
    },
    "bugs": [
     {
+     "id": "M104",
+     "title": "ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)",
+     "state": "open"
+    },
+    {
      "id": "M103",
      "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)",
      "state": "open"
@@ -14662,7 +14678,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 10
   },
   {
    "octal": "251B",
@@ -14983,6 +14999,11 @@
    },
    "bugs": [
     {
+     "id": "M104",
+     "title": "ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)",
+     "state": "open"
+    },
+    {
      "id": "M103",
      "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)",
      "state": "open"
@@ -15001,7 +15022,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 7
+   "complexity": 8
   },
   {
    "octal": "255B",
@@ -20131,13 +20152,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M104",
+     "title": "ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 0
+   "complexity": 1
   },
   {
    "octal": "350B",
