@@ -2682,7 +2682,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Append a batch job to the batch queue.",
     "format": "@APPEND-BATCH <batch no.>,<input file>,<output file>",
@@ -3843,7 +3843,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Lists batch queue",
     "format": "@LIST-BATCH-QUEUE",
@@ -6865,7 +6865,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Deletes an entry from the batch queue",
     "format": "@DELETE-BATCH-QUEUE-ENTRY batch_no, input_file, output_file",

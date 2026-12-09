@@ -524,6 +524,12 @@ static int run_time_used(const Fields* f, const char* text, char* why, size_t wh
 
 static int run_logout(const Fields* f, const char* text, char* why, size_t why_max) {
     (void)f;
+    /* In a batch job LOGOUT is ILLEGAL COMMAND and the job is aborted (lane 2, BJ5: "@LOGOUT\r\r\n\r\nILLEGAL
+     * COMMAND\r\n *** BATCH JOB ABORTED ***"; nd-lang docs/measurements/batch-jobs-2026-12-09.md). */
+    if (mon_mode_in_batch()) {
+        mon_mode_illegal_command();
+        return MON_COMMAND_DONE;
+    }
     return mon_command_logout(text, why, why_max);
 }
 
@@ -1701,7 +1707,11 @@ static int run_list_batch_process(const Fields* f, const char* text, char* why, 
     (void)f; (void)text; (void)why; (void)why_max;
     mon_command_put_text("\r\n");
     for (unsigned n = 1u; n <= MON_BATCH_MAX; n++) {
-        snprintf(line, sizeof line, "%7u %s\r\n", n, mon_batch_running(n) ? "IDLE,    NO USER LOGGED IN" : "PASSIVE");
+        const char* user = NULL;
+        if (mon_batch_active(n, &user))   /* lane 2, while BJ3 ran and from inside BJ1 */
+            snprintf(line, sizeof line, "%7u ACTIVE, USER %s LOGGED IN\r\n", n, user);
+        else
+            snprintf(line, sizeof line, "%7u %s\r\n", n, mon_batch_running(n) ? "IDLE,    NO USER LOGGED IN" : "PASSIVE");
         mon_command_put_text(line);
     }
     mon_command_put_text("\r\n");
@@ -1722,11 +1732,121 @@ static int run_abort_batch(const Fields* f, const char* text, char* why, size_t 
         return MON_COMMAND_DONE;
     }
     if (n < 1 || n > MON_BATCH_MAX) return no(why, why_max, "ABORT-BATCH of this number (only 1 to 5 and 9 measured)");
+    if (mon_batch_active((unsigned)n, NULL) || mon_batch_queue_count((unsigned)n) > 0u)
+        return no(why, why_max, "ABORT-BATCH of a process with a job running or waiting (not measured)");
     if (mon_batch_abort((unsigned)n) != 0) {
         mon_command_put_text("\r\n BATCH PROCESS PASSIVE\r\n");
         return MON_COMMAND_DONE;
     }
     mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* ---- APPEND-BATCH, LIST-BATCH-QUEUE, DELETE-BATCH-QUEUE-ENTRY (SYSTEM on terminal 1 of lane 2; nd-lang
+ * docs/measurements/batch-jobs-2026-12-09.md). The S3CP bodies (103354B, 104144B, 104322B) are not carved: the
+ * forms below are the measured ones, the rest stop by name. ---- */
+
+/* The batch number of these commands: 1 to 5 running, or the measured answers for 9 and a passive process.
+ * -1 and *n set: go on; else the command's result (MON_COMMAND_DONE is 0).
+ */
+static int batch_number(const char* text, long* n, const char* command, char* why, size_t why_max) {
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(why, why_max, "a batch command given by another user than SYSTEM (not measured)");
+    if (!decimal(text, n)) return no(why, why_max, "a batch number that is no decimal number (not measured)");
+    if (*n == 9) {
+        mon_command_put_text("\r\n NO SUCH BATCH\r\n");   /* APPEND-BATCH 9,BJ5:BATC,BO5:SYMB */
+        return MON_COMMAND_DONE;
+    }
+    if (*n < 1 || *n > MON_BATCH_MAX) {
+        snprintf(why, why_max, "%s of batch number %ld (only 1 to 5 and 9 measured)", command, *n);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    if (!mon_batch_running((unsigned)*n)) {
+        if (strcmp(command, "APPEND-BATCH") == 0) {
+            mon_command_put_text("\r\nBATCH PASSIVE\r\n");   /* APPEND-BATCH 2,BJ5:BATC,BO5:SYMB */
+            return MON_COMMAND_DONE;
+        }
+        snprintf(why, why_max, "%s of a passive batch process (not measured)", command);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    return -1;
+}
+
+/* APPEND-BATCH n,input,output: an empty line; the job waits on process n's queue (mon_batch.h). The three questions
+ * BATCH NUMBER:, INPUT FILE:, OUTPUT FILE: when the parameters are missing. The input with its type (LOAD-MODE:BATC,
+ * BJ1:BATC); the output an existing file, type SYMB when none is given (the pack's SYSTEM-OUTPUT-1 is
+ * (SYSTEM)SYSTEM-OUTPUT-1:SYMB, and the boot's job was appended to it). Not built: an input file that does not exist
+ * (lane 2: "WARNING, FILE DOES NOT EXIST: (SYSTEM)BJ1:BATC", the job queued, then the batch process's "Batch input
+ * error" on the error device), TERMINAL as output (lane 2 wrote the job to the terminal), other users. */
+static int run_append_batch(const Fields* f, const char* text, char* why, size_t why_max) {
+    char path[512], err[200], shown[MON_BATCH_NAME_MAX + 40];
+    long n = 0;
+    (void)text;
+    if (f->n > 3) return no(why, why_max, "APPEND-BATCH with more than three parameters (not measured)");
+    const int r = batch_number(field(f, 0), &n, "APPEND-BATCH", why, why_max);
+    if (r != -1) return r;
+    const char* in = field(f, 1);
+    const char* out = field(f, 2);
+    if (!in[0] || !out[0]) return no(why, why_max, "APPEND-BATCH with an empty file name (not measured)");
+    if (!strchr(in, ':')) return no(why, why_max, "APPEND-BATCH with an input file without its type (the default type is not measured)");
+    if (in[0] == '"' || out[0] == '"') return no(why, why_max, "APPEND-BATCH with a name in quotes (not measured)");
+    if (mon_file_host_path(in, "SYMB", path, sizeof path, err, sizeof err) != 0)
+        return no(why, why_max, "APPEND-BATCH with an input file that does not exist: the WARNING, FILE DOES NOT EXIST "
+                                "and the batch process's error on the error device are not built");
+    if (output_is_terminal(out)) return no(why, why_max, "APPEND-BATCH with the output to TERMINAL (not built)");
+    if (mon_file_host_path(out, "SYMB", path, sizeof path, err, sizeof err) != 0)
+        return no(why, why_max, "APPEND-BATCH with an output file that does not exist (not measured)");
+    /* LIST-BATCH-QUEUE shows the input as (SYSTEM)BJ2:BATC: the owner, then the name as typed, in capitals */
+    if (in[0] == '(') snprintf(shown, sizeof shown, "%s", in);
+    else snprintf(shown, sizeof shown, "(%s)%s", mon_session()->user, in);
+    for (char* c = shown; *c; c++) *c = (char)toupper((unsigned char)*c);
+    char shown_out[MON_BATCH_NAME_MAX];
+    snprintf(shown_out, sizeof shown_out, "%s", out);
+    for (char* c = shown_out; *c; c++) *c = (char)toupper((unsigned char)*c);
+    if (mon_batch_append((unsigned)n, shown, shown_out, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* LIST-BATCH-QUEUE n: no empty line before; "EMPTY" when nothing waits; else one line an entry,
+ * "      1  (SYSTEM)BJ2:BATC BO2:SYMB", the last one with a space after the output name (lane 2, twice, two entries;
+ * why is not carved). The job running is not listed. One entry alone was not measured: which form it has is not
+ * known, so it stops by name. */
+static int run_list_batch_queue(const Fields* f, const char* text, char* why, size_t why_max) {
+    char line[2 * MON_BATCH_NAME_MAX + 32];
+    long n = 0;
+    (void)text;
+    if (f->n > 1) return no(why, why_max, "LIST-BATCH-QUEUE with more than one parameter (not measured)");
+    const int r = batch_number(field(f, 0), &n, "LIST-BATCH-QUEUE", why, why_max);
+    if (r != -1) return r;
+    const size_t count = mon_batch_queue_count((unsigned)n);
+    if (count == 0u) {
+        mon_command_put_text("EMPTY\r\n");
+        return MON_COMMAND_DONE;
+    }
+    if (count == 1u) return no(why, why_max, "LIST-BATCH-QUEUE with one job waiting (only two measured)");
+    for (size_t i = 0; i < count; i++) {
+        snprintf(line, sizeof line, "%7u  %s %s%s\r\n", (unsigned)(i + 1u), mon_batch_queue_input((unsigned)n, i),
+                 mon_batch_queue_output((unsigned)n, i), i + 1u == count ? " " : "");
+        mon_command_put_text(line);
+    }
+    return MON_COMMAND_DONE;
+}
+
+/* DELETE-BATCH-QUEUE-ENTRY n,input,output: "NO SUCH ENTRY" with no empty line before, for the names as typed in the
+ * APPEND-BATCH (lane 2: BJ4:BATC,BO4:SYMB, while the queue listed (SYSTEM)BJ4:BATC BO4:SYMB). Which spelling takes an
+ * entry off was not found: a name equal to a listed one stops by name. */
+static int run_delete_batch_queue_entry(const Fields* f, const char* text, char* why, size_t why_max) {
+    long n = 0;
+    (void)text;
+    if (f->n != 3) return no(why, why_max, "DELETE-BATCH-QUEUE-ENTRY without its three parameters (not measured)");
+    const int r = batch_number(field(f, 0), &n, "DELETE-BATCH-QUEUE-ENTRY", why, why_max);
+    if (r != -1) return r;
+    for (size_t i = 0; i < mon_batch_queue_count((unsigned)n); i++) {
+        if (strcasecmp(field(f, 1), mon_batch_queue_input((unsigned)n, i)) == 0)
+            return no(why, why_max, "DELETE-BATCH-QUEUE-ENTRY naming the input as the queue lists it (not measured)");
+    }
+    mon_command_put_text("NO SUCH ENTRY\r\n");
     return MON_COMMAND_DONE;
 }
 
@@ -2197,6 +2317,12 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"LIST-BATCH-PROCESS", PROMPT, NULL, run_list_batch_process, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"ABORT-BATCH", PROMPT, NULL, run_abort_batch, {"BATCH NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"APPEND-BATCH", PROMPT, NULL, run_append_batch, {"BATCH NUMBER: ", "INPUT FILE: ", "OUTPUT FILE: "}, false,
+     false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-BATCH-QUEUE", PROMPT, NULL, run_list_batch_queue, {"BATCH NUMBER: "}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"DELETE-BATCH-QUEUE-ENTRY", PROMPT, NULL, run_delete_batch_queue_entry, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
     {"LIST-OPEN-FILES", PROMPT, NULL, run_list_open_files, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"CONNECT-FILE", PROMPT, NULL, run_connect_file,
      {"FILE NAME: ", "FILE NUMBER (OCT): ", "ACCESS MODE (R,W,RW,RX,WX,WA,RC,WC): "}, false, false, NULL,

@@ -115,6 +115,26 @@ bool mon_mode_running(void);
  * NULL only when there is no memory for the session's job state. */
 ConsoleIO* mon_mode_console(void);
 
+/* A batch job (B-103 = 1; mon_batch.h runs it): the batch-input file's bytes from `pos` (after the @ENTER line) are
+ * the job's lines, read as a MODE job's are; two ESC end the job. The bytes and the open output file stay the
+ * caller's: nothing here frees or closes them. -1 when a job runs already, no memory or no output file. */
+int mon_mode_begin_batch(uint8_t* text, size_t len, size_t pos, int output_file);
+
+/* Where the batch job's reading has got to in its batch-input file (after its two ESC when it ended there). */
+size_t mon_mode_batch_pos(void);
+
+/* True when the batch job ended at two ESC (not at the end of the file, nor by an abort). */
+bool mon_mode_batch_esc_end(void);
+
+/* True while a batch job (B-103 = 1) runs in the session being served. */
+bool mon_mode_in_batch(void);
+
+/* ILLEGAL COMMAND in a job: the text, then the abort (066755B, then JABOR). Nothing at the terminal. */
+void mon_mode_illegal_command(void);
+
+/* After the batch job's end: the batch-input bytes and the output file are no longer the job's. */
+void mon_mode_batch_forget(void);
+
 /* The session is gone (mon_session_end): its jobs end with it, their memory freed. Their files are
  * closed with the session's files. */
 struct MonSession;

@@ -59,11 +59,21 @@ typedef struct MonModeState {
     bool question_aborted;                  /* the answer to a question had no @: the job was aborted */
     bool at_end;                            /* the outermost job's file has ended */
     ConsoleIO console;                      /* file 1 of the job, context: this state */
+    /* A batch job (B-103 = 1, mon_mode_begin_batch): its input is the batch-input file's bytes, which mon_batch.c
+     * owns (read from batch_in), and its output file is mon_batch.c's too: neither is closed here. */
+    JobInput batch_in;                      /* file MODE_BATCH_INPUT */
+    int batch_out;                          /* 0: no batch job */
+    bool batch_esc_end;                     /* the job ended at two ESC (mon_mode_batch_esc_end) */
+    bool batch_lone_esc;                    /* one ESC not followed by another: not measured */
 } MonModeState;
+
+/* The batch-input file of a batch job as RIFIL (its bytes are mon_batch.c's). */
+#define MODE_BATCH_INPUT (-5)
 
 /* ---- the files ---- */
 
 static JobInput* input_of(MonModeState* m, int file) {
+    if (file == MODE_BATCH_INPUT) return m->batch_in.text ? &m->batch_in : NULL;
     if (file <= 0) return NULL;
     for (size_t i = 0; i < sizeof m->inputs / sizeof m->inputs[0]; i++) {
         if (m->inputs[i].file == file) return &m->inputs[i];
@@ -74,6 +84,7 @@ static JobInput* input_of(MonModeState* m, int file) {
 /* MON 43 on a file of the job. The terminal is not closed. A job file's bytes go with it. */
 static void close_file(MonModeState* m, int file) {
     if (file <= 0) return;
+    if (m->batch_out > 0 && file == m->batch_out) return;   /* a batch job's output: mon_batch.c closes it */
     JobInput* in = input_of(m, file);
     if (in) {
         free(in->text);
@@ -285,6 +296,20 @@ static int tci(MonModeState* m) {
         }
         const uint8_t b = in->text[in->pos++];
         if ((b & 0177u) == '\n') continue;                  /* dropped by the monitor (not carved) */
+        if (m->bchfl == 1 && m->rifil == MODE_BATCH_INPUT && (b & 0177u) == 033u) {
+            /* Two ESC end a batch job (Batch Guide); nothing of them is written to the output, and the next @ENTER in
+             * the same file is a job of its own with the same output file (lane 2, BJ1: "@CC NOT RUN\r" ESC ESC
+             * "@ENTER SYSTEM,,,\r@CC JOB TWO\r" ESC ESC gave two jobs in BO1; nd-lang
+             * docs/measurements/batch-jobs-2026-12-09.md). One ESC alone was not measured. */
+            if (in->pos < in->len && (in->text[in->pos] & 0177u) == 033u) {
+                in->pos++;
+                m->batch_esc_end = true;
+            } else {
+                m->batch_lone_esc = true;
+            }
+            m->at_end = true;
+            return -1;
+        }
         out_byte(m, b);                                     /* the monitor's echo, as in the file */
         int c = b & 0177;                                   /* 027065B: AND 177B */
         if (c >= 0141 && c <= 0175) c -= 040;               /* 027071B-027077B: a-z { | } to A-Z [ \ ] */
@@ -472,6 +497,10 @@ MonModeNext mon_mode_next(char* line, size_t max, char* why, size_t why_max) {
     if (!m || m->at_end) return MON_MODE_END;
     for (;;) {
         const GcomResult r = gcom(m, text, sizeof text, &first);
+        if (r == GCOM_END && m->batch_lone_esc) {
+            if (why && why_max) snprintf(why, why_max, "one ESC alone in a batch job (not measured)");
+            return MON_MODE_STOP;
+        }
         if (r == GCOM_END) return MON_MODE_END;
         if (first != '@') {                                 /* 035636B-035641B */
             illegal_command(m);
@@ -558,4 +587,61 @@ void mon_mode_end(void) {
     m->rofil = MODE_TTNO;
     m->bchfl = 0;
     m->at_end = false;
+}
+
+/* ---- a batch job: B-103 = 1 (mon_batch.c) ---- */
+
+int mon_mode_begin_batch(uint8_t* text, size_t len, size_t pos, int output_file) {
+    MonModeState* m = state();
+    if (!m || m->bchfl != 0 || output_file <= 0) return -1;
+    /* A batch process has no terminal; TTNO in its job is not measured, so the session's console stands in. */
+    m->terminal = mon_file_table_get_console();
+    m->b52 = 0;
+    m->batch_in.file = MODE_BATCH_INPUT;
+    m->batch_in.text = text;
+    m->batch_in.len = len;
+    m->batch_in.pos = pos;
+    m->batch_out = output_file;
+    m->batch_esc_end = false;
+    m->batch_lone_esc = false;
+    mon_file_table_mark_job_file(output_file);
+    m->rifil = MODE_BATCH_INPUT;
+    m->rofil = output_file;
+    m->input_switched = false;
+    m->pushed = false;
+    m->question_aborted = false;
+    m->at_end = false;
+    /* B-103 := 1 (the batch log-in, 061721B; ITEM5-BATCH.md). No empty line here: after the batch heading the first
+     * line's echo follows at once (lane 2, BO1: "MINUTES\r\n\f\r\n@CC BJ1 START"). */
+    m->bchfl = 1;
+    return 0;
+}
+
+size_t mon_mode_batch_pos(void) {
+    const MonModeState* m = mon_session()->mode;
+    return m ? m->batch_in.pos : 0u;
+}
+
+bool mon_mode_batch_esc_end(void) {
+    const MonModeState* m = mon_session()->mode;
+    return m && m->batch_esc_end;
+}
+
+void mon_mode_batch_forget(void) {
+    MonModeState* m = mon_session()->mode;
+    if (!m) return;
+    memset(&m->batch_in, 0, sizeof m->batch_in);
+    m->batch_out = 0;
+    m->batch_esc_end = false;
+    m->batch_lone_esc = false;
+}
+
+bool mon_mode_in_batch(void) {
+    const MonModeState* m = running();
+    return m && m->bchfl == 1;
+}
+
+void mon_mode_illegal_command(void) {
+    MonModeState* m = running();
+    if (m) illegal_command(m);
 }

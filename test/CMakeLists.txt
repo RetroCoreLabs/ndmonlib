@@ -324,3 +324,10 @@ if(NDMONLIB_WITH_LIBXMSG)
     target_link_libraries(test_tad_driver PRIVATE mon_tadadm test_utils)
     add_test(NAME tad_driver COMMAND test_tad_driver)
 endif()
+
+# Batch jobs: APPEND-BATCH, the queue, and a job run in a session of its own (mon_batch.h)
+add_executable(test_batch
+    unit/test_batch.c
+)
+target_link_libraries(test_batch PRIVATE mon)
+add_test(NAME batch COMMAND test_batch)

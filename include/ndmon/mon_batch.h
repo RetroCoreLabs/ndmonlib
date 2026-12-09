@@ -33,6 +33,55 @@ bool mon_batch_running(unsigned n);
  * batch processes have no jobs, they are IDLE (LIST-BATCH-PROCESS). */
 int mon_batch_abort(unsigned n);
 
+/* ---- The batch queue and the batch job (nd-lang docs/measurements/batch-jobs-2026-12-09.md, lane 2) ----
+ *
+ * APPEND-BATCH puts a job on the queue of a running batch process; the process runs its queue one entry at a
+ * time, as a hidden session of its own with no terminal. The host gives that session (mon_batch_bind) and runs
+ * each job on it: mon_batch_job_begin, then the job's lines as a MODE job's (mon_mode_next, each line carried out
+ * as at the @ prompt, a program reading its file 1 from the job), then mon_batch_job_end. Every call here is made
+ * on the SINTRAN thread. */
+
+/* The queue entries a process keeps here. How many SINTRAN III keeps ("BATCH QUEUE FULL") is not measured: one
+ * more stops by name. */
+#define MON_BATCH_QUEUE_MAX 8
+#define MON_BATCH_NAME_MAX 80
+
+/* The host is told that batch process n has a job to run (APPEND-BATCH). Called on the SINTRAN thread inside the
+ * command: it may only wake the host's batch session. */
+typedef void (*MonBatchReady)(unsigned n, void* ctx);
+void mon_batch_set_ready(MonBatchReady fn, void* ctx);
+
+/* APPEND-BATCH: the entry at the end of process n's queue: `input` as LIST-BATCH-QUEUE shows it
+ * ("(SYSTEM)BJ2:BATC"), `output` as typed ("BO2:SYMB"). 0; -1 and *why when the queue is full (not measured). */
+int mon_batch_append(unsigned n, const char* input, const char* output, char* why, size_t why_max);
+
+/* The waiting entries of process n (the job running is not one of them, lane 2). */
+size_t mon_batch_queue_count(unsigned n);
+const char* mon_batch_queue_input(unsigned n, size_t i);
+const char* mon_batch_queue_output(unsigned n, size_t i);
+
+/* True while process n runs a job (LIST-BATCH-PROCESS: "ACTIVE, USER name LOGGED IN"); *user its @ENTER user. */
+bool mon_batch_active(unsigned n, const char** user);
+
+struct MonSession;
+/* The host's hidden session for process n: from now on it is the process on WHO-IS-ON (670 for process 1), in
+ * place of the record BATCH made. -1 when process n is not running. */
+int mon_batch_bind(unsigned n, struct MonSession* s);
+
+/* The host's session leaves process n (it is ending): the record BATCH made stands for the process again. */
+void mon_batch_unbind(unsigned n);
+
+/* The next job of process n, in the bound session being served: the next entry of the queue (or the next @ENTER
+ * after two ESC in the file of the job before), its @ENTER checked, the batch heading written to the output file,
+ * and the job begun (mon_mode_begin_batch). 1: a job runs; 0: nothing to run; -1: a case not built or not measured,
+ * *why says which (the entry is taken off the queue and nothing is written). */
+int mon_batch_job_begin(unsigned n, char* why, size_t why_max);
+
+/* After the job's last line (mon_mode_next gave MON_MODE_END, also after an abort): the end of the job
+ * (mon_mode_end), "BATCH USER LOGGED OUT AT", the times and the form feed written, the output file closed. 0; -1 and
+ * *why when a part was not written because it is not measured (the job is ended all the same). */
+int mon_batch_job_end(unsigned n, char* why, size_t why_max);
+
 /* The initial commands, in the order given (INITIAL-COMMAND / the host's start-up list). The host
  * sets the list before the system starts; 0 or -1 and *why when the list is full or a line too long. */
 void mon_initial_commands_clear(void);
