@@ -2200,6 +2200,28 @@ static void test_nd100_50B(void) {
                       "ND-100 70B CC: nothing done, P+1, A D T X as loaded (MONQW 01 to 03)");
             }
         }
+        /* nd-lang probes MONSK 01 and 04, MONSL, MONSN (lane 2, 2026-12-09): a text that begins with two
+         * spaces - "  SABLE-ESCAPE-FUNCTION," as the game SKATTEJAKT passes it, and "  DISABLE-ESCAPE-FUNCTION,"
+         * - printed nothing, back at P+1 with A D T X as loaded, and ESCAPE still broke the program after it:
+         * nothing was carried out */
+        {
+            static const char* const sp[] = {"  SABLE-ESCAPE-FUNCTION,'", "  DISABLE-ESCAPE-FUNCTION,'"};
+            for (size_t k = 0; k < 2u; k++) {
+                mon_set_escape_enabled(1u, true);
+                m50_text(03200, sp[k]);
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                MonResult r70 = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                check(r70 == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && !ctx.program_ended &&
+                          c.a == 03200 && c.d == 1 && c.t == 2 && c.x == 3 && out_text[0] == '\0' &&
+                          mon_get_escape_enabled(1u),
+                      "ND-100 70B a text that begins with spaces: nothing done or printed, P+1, A D T X as loaded, "
+                      "ESCAPE as it was (MONSK, MONSL, MONSN)");
+            }
+        }
         m50_text(03200, "ZZNOSUCHX,1'");
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
         c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;

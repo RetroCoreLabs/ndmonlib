@@ -1106,6 +1106,40 @@ static int run_list_initial_commands(const Fields* f, const char* text, char* wh
     return MON_COMMAND_DONE;
 }
 
+/* ---- DISABLE-ESCAPE-FUNCTION, ENABLE-ESCAPE-FUNCTION ---- */
+
+/* SINTRAN III VSX/500 L on lane 2, typed by SYSTEM on terminal 1 (nd-lang
+ * create-user-entry-and-escape-function-2026-12-09.md section 3): TERMINAL NUMBER: asked; an empty answer,
+ * 1, "NAME," and "NAME 1" printed one empty line; the answer ENABLE-ESCAPE-FUNCTION printed an empty line,
+ * ILLEGAL PARAMETER and an empty line (the framing of SET-TERMINAL-TYPE LIST). After DIS-ESC-FUN, ESCAPE in
+ * the ND-5000 monitor did nothing; after ENABLE-ESCAPE-FUNCTION, it broke again: the terminal's 5IESC, the bit
+ * 71B and 72B set and clear (mon_set_escape_enabled). Another terminal, another user and other numbers were not
+ * measured and stop by name. */
+static int run_escape_function(const Fields* f, bool enable, char* why, size_t why_max) {
+    const char* t = field(f, 0);
+    long n;
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION by another user than SYSTEM (not measured)");
+    if (t[0] && !decimal(t, &n)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    if (t[0] && (n != 1 || mon_session()->terminal_no != 1u))
+        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION of another terminal than 1 (not measured)");
+    if (!t[0] && mon_session()->terminal_no != 1u)
+        return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION on another terminal than 1 (not measured)");
+    mon_set_escape_enabled(1u, enable);   /* the own terminal's datafield, device 1 here as in 71B */
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+static int run_disable_escape(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    return run_escape_function(f, false, why, why_max);
+}
+
+static int run_enable_escape(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    return run_escape_function(f, true, why, why_max);
+}
+
 static const Row rows[] = {
     {"CREATE-FILE", PROMPT | PROGRAMS, mon_command_create_file, run_create_file,
      {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED, false},
@@ -1150,6 +1184,10 @@ static const Row rows[] = {
     {"SET-ERROR-DEVICE", PROMPT, NULL, run_set_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"GET-ERROR-DEVICE", PROMPT, NULL, run_get_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-INITIAL-COMMANDS", PROMPT, NULL, run_list_initial_commands, {"OUTPUT FILE: "}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"DISABLE-ESCAPE-FUNCTION", PROMPT, NULL, run_disable_escape, {"TERMINAL NUMBER: "}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"ENABLE-ESCAPE-FUNCTION", PROMPT, NULL, run_enable_escape, {"TERMINAL NUMBER: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
 };
 #define NROWS (sizeof rows / sizeof rows[0])
@@ -1305,6 +1343,14 @@ static int whole(struct MonCommandPending* p, MonCommandStep* step) {
     return ask(p, prompt, false, step);
 }
 
+/* Does "NAME," with nothing after the comma hold one empty parameter and ask nothing? Yes only where that was
+ * measured: DISABLE-ESCAPE-FUNCTION, and ENABLE-ESCAPE-FUNCTION, (and DIS-ESC-FUN,) printed one empty line and no
+ * TERMINAL NUMBER: on lane 2 (nd-lang create-user-entry-and-escape-function-2026-12-09.md section 3). The S3CP
+ * routine that reads it is not read yet; for the other commands "NAME," alone is not measured (BUGS M93). */
+static bool name_comma_empty(const Row* row) {
+    return row->fn == run_disable_escape || row->fn == run_enable_escape;
+}
+
 int mon_command_begin(const char* line, const char* const* own, size_t own_count,
                       MonCommandStep* step) {
     const char* p = line ? line : "";
@@ -1353,7 +1399,8 @@ int mon_command_begin(const char* line, const char* const* own, size_t own_count
     mon_session()->pending_command = pend;
     /* Between the name and the parameters: one comma, or spaces (CREATE-FILE,CFC:DATA,0). Spaces
      * and then a comma: the first parameter is empty (CREATE-FILE , asked NUMBER OF PAGES:). */
-    if (*p == ',') p++;
+    const bool name_comma = *p == ',';
+    if (name_comma) p++;
     if (strlen(p) >= sizeof pend->params) {
         (void)no(step->why, sizeof step->why, "parameters this long");
         return end(MON_COMMAND_NOT_SUPPORTED);
@@ -1367,6 +1414,10 @@ int mon_command_begin(const char* line, const char* const* own, size_t own_count
     if (take(pend, pend->params, false) != 0) {
         (void)no(step->why, sizeof step->why, "more or longer parameters than were measured");
         return end(MON_COMMAND_NOT_SUPPORTED);
+    }
+    if (name_comma && name_comma_empty(row) && pend->fields.n == 0) {
+        pend->fields.f[0][0] = '\0';   /* "NAME," : the one parameter is there and empty */
+        pend->fields.n = 1;
     }
     return go_on(pend, step);
 }

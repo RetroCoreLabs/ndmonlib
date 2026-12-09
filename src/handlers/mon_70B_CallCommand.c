@@ -124,5 +124,15 @@ MonResult mon_work_70B_CallCommand(MonContext* ctx, MonArgs_70B* a) {
         return MON_ERROR;
     }
     line[n] = 0;
+    /* A text that begins with a space: nothing carried out and nothing printed, back at P+1 with A D T X as
+     * loaded. Measured on lane 2 with two texts that begin with two spaces (nd-lang probes MONSK, MONSL, MONSN,
+     * docs/measurements/create-user-entry-and-escape-function-2026-12-09.md section 5): "  SABLE-ESCAPE-FUNCTION,",
+     * the text the game SKATTEJAKT passes, and "  DISABLE-ESCAPE-FUNCTION,"; ESCAPE still broke the program after
+     * either, where "DISABLE-ESCAPE-FUNCTION," turned it off. At the @ prompt the same text printed one empty
+     * line; from a program nothing. */
+    if (line[0] == ' ') {
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     return mon_command_line_nd100(ctx, line, 1, "CallCommand (70B)");
 }

@@ -1342,6 +1342,34 @@ static void segments(void)
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }
 
+/* DISABLE- and ENABLE-ESCAPE-FUNCTION, typed by SYSTEM on terminal 1 of lane 2 (nd-lang
+ * create-user-entry-and-escape-function-2026-12-09.md section 3) */
+static void escape_function(void)
+{
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    asked("DISABLE-ESCAPE-FUNCTION", NULL, NULL, "TERMINAL NUMBER: ");
+    told("DISABLE-ESCAPE-FUNCTION", "", NULL, "TERMINAL NUMBER: " NL NL);
+    check(!mon_get_escape_enabled(1u), "DISABLE-ESCAPE-FUNCTION: ESCAPE off");
+    check(!mon_is_escape_break(1u, 033u), "DISABLE-ESCAPE-FUNCTION: ESCAPE does not break");
+    told("ENABLE-ESCAPE-FUNCTION", "1", NULL, "TERMINAL NUMBER: 1" NL NL);
+    check(mon_get_escape_enabled(1u), "ENABLE-ESCAPE-FUNCTION 1 (answered): ESCAPE on");
+    told("DISABLE-ESCAPE-FUNCTION,", NULL, NULL, NL);
+    check(!mon_get_escape_enabled(1u), "DISABLE-ESCAPE-FUNCTION,: ESCAPE off");
+    told("ENABLE-ESCAPE-FUNCTION,", NULL, NULL, NL);
+    check(mon_get_escape_enabled(1u), "ENABLE-ESCAPE-FUNCTION,: ESCAPE on");
+    told("DIS-ESC-FUN,", NULL, NULL, NL);
+    check(!mon_get_escape_enabled(1u), "DIS-ESC-FUN,: ESCAPE off");
+    told("ENABLE-ESCAPE-FUNCTION 1", NULL, NULL, NL);
+    check(mon_get_escape_enabled(1u), "ENABLE-ESCAPE-FUNCTION 1: ESCAPE on");
+    told("DISABLE-ESCAPE-FUNCTION", "ENABLE-ESCAPE-FUNCTION", NULL,
+         "TERMINAL NUMBER: ENABLE-ESCAPE-FUNCTION" NL NL "ILLEGAL PARAMETER" NL NL);
+    check(mon_get_escape_enabled(1u), "ILLEGAL PARAMETER leaves ESCAPE as it was");
+    stops("DISABLE-ESCAPE-FUNCTION 36", NULL);   /* another terminal: not measured */
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+    stops("DISABLE-ESCAPE-FUNCTION,", NULL);      /* another user: not measured */
+    check(mon_get_escape_enabled(1u), "ESCAPE on at the end");
+}
+
 int main(void)
 {
     setup();
@@ -1362,6 +1390,7 @@ int main(void)
     sessions();
     command_class();
     segments();
+    escape_function();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

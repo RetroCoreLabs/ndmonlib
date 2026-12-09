@@ -6,6 +6,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M93 - DISABLE-/ENABLE-ESCAPE-FUNCTION and 70B with a text that begins with spaces: built as measured (open, 2026-12-09)
+
+Measured on lane 2 (nd-lang `docs/measurements/create-user-entry-and-escape-function-2026-12-09.md` sections 3
+and 5; probes MONSK, MONSL, MONSN). Built: DISABLE- and ENABLE-ESCAPE-FUNCTION at the @ prompt by SYSTEM on
+terminal 1 - TERMINAL NUMBER: asked, an empty answer, 1, `NAME,` and `NAME 1` print one empty line and set or
+clear the terminal's 5IESC; a non-number answer prints the framed ILLEGAL PARAMETER (test `command_line`, 14
+checks failed first). From an ND-100 program, 70B with a text that begins with a space does nothing and prints
+nothing, back at P+1 with A D T X as loaded (SKATTEJAKT passes `  SABLE-ESCAPE-FUNCTION,`; test `mon_handlers`,
+2 checks failed first). Still open, stops by name: another terminal, another user, a MODE job, and the commands from a
+program - measured but not built: 70B `DISABLE-ESCAPE-FUNCTION,` from an ND-100 program turned ESCAPE off (probe
+MONSM read ESCAPE as byte 033B); its printed text was not captured. Not known: which S3CP routine makes `NAME,` an empty parameter here (it is wired for these two
+commands only; `NAME,` alone for the other rows is not measured), and whether one leading space acts as two.
+
 ## M92 - The terminal driver's count break and DFLAG 5ALEC: built; 511B DVIO's BRKMAX open (2026-12-09)
 
 Read in SINTRAN III's NPL source (NDInsight SINTRAN/NPL-SOURCE and NPL-SOURCE-2), not measured
