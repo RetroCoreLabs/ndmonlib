@@ -170,10 +170,20 @@ Open (kept as before the port, each named):
 - **A first `(`** (051620B calls 070130B, not read): the line goes to the program file as before.
 - **The reentrant subsystem table** (044002B): the look-up is ported (`reentrant_lookup` in mon_command.c; lane 2,
   nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md): ABLOO's name rule, 343B AMBIGUOUS SUBSYSTEM
-  with no file opened, the file path for no match and for a name starting with `(`. Open, each stopped by name:
-  the START of a found subsystem (S3CP 070213B, resident LAMDI 021140B and 014164B, 070002B when record word 1 is
-  177777B; not carved; it also needs a way in the host to run a program from a segment's pages), and the class
-  word 045503B (a found name for a user other than SYSTEM).
+  with no file opened, the file path for no match and for a name starting with `(`. A found subsystem gives
+  MON_COMMAND_START_REENTRANT (mon_command_reentrant_found), for every user (lane 2: a subsystem
+  DUMP-PROGRAM-REENTRANT made started for RONNY, section 5 there); the host enters its pages with
+  mon_nd100_reentrant_enter (every segment page as 323B enters an area page, RSEGM := the segment). Carved as far as
+  MON 167 (NDInsight re/command-processor/REENTRANT-START). Open:
+  - DUMP-PROGRAM-REENTRANT stores START 0B and RESTART 1B always; lane 2 took both from the :PROG header (REGSUB
+    from PREGSA, header 0B 0B, listed 0B 0B; the products' headers are 0B 1B). mon_segment_dump_program is not
+    changed yet.
+  - The registers at the start: lane 2 started a subsystem and a :PROG file both with the registers the program
+    before left; the hosts start with what their loaders give (nd100x: 0).
+  - 323B SegmentOverlay from a program started as a subsystem stops by name: what SPLRE does with the
+    subsystem's own pages was not measured.
+  - The class word 045503B of a subsystem not made by DUMP-PROGRAM-REENTRANT (BACKUP-SYSTEM-I on the pack), and
+    070002B (record word 1 177777B, the ND-500 standard domains): ndmonlib's table has neither.
 - **3COMT class bit 15** (COMAB skips such records) is not read; the host's list holds each name once.
 - **Lower case**: the terminal bits that keep lower case (word 3 bit 5, word -22 bit 7) are not modelled; every
   line, parameter and answer is put in capitals. Passwords typed as answers to CHANGE-PASSWORD are not.

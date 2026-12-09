@@ -192,6 +192,14 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
                               "(BUGS.md M45)");
         return MON_ERROR;
     }
+    if (prog->subsystem_segment != 0u) {
+        /* The program runs from a reentrant subsystem's segment (mon_nd100_reentrant_enter): what SPLRE does then
+         * with the subsystem's own pages was not measured (BUGS.md M99). */
+        snprintf(why, sizeof why, "323B SegmentOverlay %o from a program started as reentrant subsystem segment %o: "
+                                  "not measured (BUGS.md M99)", (unsigned)seg, (unsigned)prog->subsystem_segment);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
     const unsigned before = rt->w[MON_RT_RSEGM];
     if (seg != 0u && before != 0u) {
         /* A segment over another one. SPLRE (071066B) runs the same steps as over no segment: XCSEGS
@@ -236,6 +244,58 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
     rt->w[MON_RT_RSEGM] = seg;  /* SPLRE 071512B: D0=:RTREF.RSEGM */
     rt->kept |= MON_RT_KEPT(MON_RT_RSEGM);
     return MON_SUCCESS;
+}
+
+/* A reentrant subsystem started from @ (mon.h). Read in the carve (NDInsight re/command-processor/REENTRANT-START):
+ * S3CP RECOVER 070274B calls resident 014164B with the segment number, which sets ACT1S and gives MON 167
+ * AttachSegment ("attaches a reentrant segment to your two current segments ... When written to, a page loses its
+ * reentrancy", ND-860228.2); where it sets the page tables is not carved. What is entered here:
+ *  - every page of the segment, as overlay() enters an area page (STRSEG): the segment holds the program's two banks
+ *    (DUMP-PROGRAM-REENTRANT, mon_segments.h), and the subsystem runs from them: on lane 2 NOTIS-DS, BATCH-PG,
+ *    FILE-RESTORE-A and NOTIS-WP-NO-M printed the same texts as their :PROG files (nd-lang
+ *    docs/measurements/reentrant-subsystem-start-2026-12-09.md section 2);
+ *  - RSEGM := the segment. IIC02 lets a write into a segment page make the program's own copy only when the program
+ *    has a reentrant segment (SEGMC, mon_nd100_protect_violation below); the subsystems above wrote their data and
+ *    went on, so on lane 2 they had one. Which word MON 167 stores it in is not carved.
+ * Pages of the program the segment does not cover stay the program's own (zero, as the host loaded them): what
+ * SINTRAN gives there was not measured. */
+int mon_nd100_reentrant_enter(MonContext* ctx, unsigned segment, char* why, size_t why_max) {
+    uint16_t* words = NULL;
+    const MonSegment* s = NULL;
+    char reason[160];
+    MonProgram* prog = mon_program();
+    MonRtDescription* rt = mon_session_rt(mon_session());
+    if (!ctx->nd100_segment_in_memory || !ctx->nd100_pit_write) {
+        snprintf(why, why_max, "reentrant subsystem segment %o: this host has no ND-100 page tables for it", segment);
+        return -1;
+    }
+    if (mon_segment_pages(segment, &words, &s, reason, sizeof reason) != 0) {
+        snprintf(why, why_max, "reentrant subsystem segment %o: %s", segment, reason);
+        return -1;
+    }
+    if (s->logad < 0100u || s->logad - 0100u + s->pages > 0200u) {
+        snprintf(why, why_max, "reentrant subsystem segment %o has LOGAD %o and %u pages (not measured)", segment,
+                 s->logad, s->pages);
+        free(words);
+        return -1;
+    }
+    uint32_t phys = 0;
+    if (ctx->nd100_segment_in_memory(ctx->cpu, segment, words, s->pages, &phys, reason, sizeof reason) != 0) {
+        snprintf(why, why_max, "reentrant subsystem segment %o not put in memory: %s", segment, reason);
+        free(words);
+        return -1;
+    }
+    free(words);
+    const unsigned first = s->logad - 0100u;
+    for (unsigned n = 0; n < s->pages; n++)
+        ctx->nd100_pit_write(ctx->cpu, pit_of(first + n), entry_of(first + n), (uint16_t)(s->sgsta & 073777u),
+                             phys + n);
+    if (rt) {
+        rt->w[MON_RT_RSEGM] = (uint16_t)segment;
+        rt->kept |= MON_RT_KEPT(MON_RT_RSEGM);
+    }
+    prog->subsystem_segment = (uint16_t)segment;
+    return 0;
 }
 
 /* A protect violation of the program (mon.h). SINTRAN III's level 14 routine, IIC02 (MP-P2-2.NPL

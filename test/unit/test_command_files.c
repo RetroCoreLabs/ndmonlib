@@ -14,6 +14,7 @@
 #include "ndmon/mon_xat.h"
 #include "ndmon/mon_file_rights.h"
 #include "ndmon/mon_segments.h"
+#include "ndmon/mon_session.h"
 
 #include <ftw.h>
 #include <stdio.h>
@@ -523,6 +524,11 @@ static void test_file_numbers_seventh(void) {
 
 /* A word at @ that names a reentrant subsystem: RECOVER looks in the reentrant table before it opens a file (S3CP
  * 070150B-070310B; nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md, lane 2). */
+static int found_is(const char* name, unsigned segment) {
+    const MonReentrant* r = mon_command_reentrant_found();
+    return r && strcmp(r->name, name) == 0 && r->segment == segment && r->start == 0u;
+}
+
 static void test_reentrant_subsystems(void) {
     char path[512], why[300];
     FILE* f;
@@ -544,21 +550,99 @@ static void test_reentrant_subsystems(void) {
     /* Two subsystems start with NOTIS: AMBIGUOUS SUBSYSTEM, no file opened */
     check(program("NOTIS", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
               strcmp(out, "\r\nAMBIGUOUS SUBSYSTEM\r\n\r\n") == 0, "NOTIS: AMBIGUOUS SUBSYSTEM");
-    check(program("N-W", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0 &&
-              strstr(why, "NOTIS-WP-NO-M") != NULL, "N-W shortens NOTIS-WP-NO-M only (as LANE2 the class stops it)");
-    /* Found as LANE2: the class word is not ported, stopped by name with the subsystem's name */
-    check(program("NOTIS-DS", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
-              out_len == 0 && strstr(why, "NOTIS-DS") != NULL, "NOTIS-DS as LANE2: stopped by name");
+    /* Found, as LANE2 too: lane 2 started a subsystem DUMP-PROGRAM-REENTRANT made for user RONNY (nd-lang
+     * docs/measurements/reentrant-subsystem-start-2026-12-09.md section 5), nothing printed, no file opened */
+    check(program("N-W", path, sizeof path, why, sizeof why) == MON_COMMAND_START_REENTRANT && out_len == 0 &&
+              found_is("NOTIS-WP-NO-M", 95), "N-W shortens NOTIS-WP-NO-M only: started as LANE2");
+    check(program("NOTIS-DS", path, sizeof path, why, sizeof why) == MON_COMMAND_START_REENTRANT &&
+              out_len == 0 && found_is("NOTIS-DS", 94) && strstr(why, "NOTIS-DS") != NULL,
+          "NOTIS-DS as LANE2: the subsystem, why names it for a caller that cannot start one");
     /* A name with a left bracket is a file name only */
     check(program("(LANE2)MYPROG", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM,
           "(LANE2)MYPROG: no table look-up");
     mon_config_set_current_user("SYSTEM");
-    check(program("NOTIS-D", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0 &&
-              strstr(why, "starting the reentrant subsystem NOTIS-DS") != NULL,
-          "NOTIS-D shortens NOTIS-DS: the start, stopped by name");
-    check(program("FILE-R", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
-              strstr(why, "subsystem FILE-RESTORE-A") != NULL, "FILE-R shortens FILE-RESTORE-A");
+    check(program("NOTIS-D", path, sizeof path, why, sizeof why) == MON_COMMAND_START_REENTRANT && out_len == 0 &&
+              found_is("NOTIS-DS", 94), "NOTIS-D shortens NOTIS-DS: the subsystem");
+    check(program("FILE-R", path, sizeof path, why, sizeof why) == MON_COMMAND_START_REENTRANT &&
+              found_is("FILE-RESTORE-A", 90), "FILE-R shortens FILE-RESTORE-A");
+    {
+        const char* args = NULL;
+        check(mon_command_program("BATCH-PG ABC,DEF", path, sizeof path, &args, why, sizeof why) ==
+                      MON_COMMAND_START_REENTRANT &&
+                  found_is("BATCH-PG", 92) && args && strcmp(args, " ABC,DEF") == 0,
+              "BATCH-PG ABC,DEF: the subsystem, the rest of the line for the program");
+    }
     mon_config_set_current_user("LANE2");
+    snprintf(path, sizeof path, "%s/SEGMENTS.JSON", root);
+    remove(path);
+    mon_segments_forget();
+}
+
+/* mon_nd100_reentrant_enter: every page of the segment into page tables 1 and 2 as 323B enters an area page. */
+static unsigned ent_count, ent_pit[256], ent_page[256], ent_prot[256], ent_phys[256], ent_mem_pages;
+static uint16_t ent_word_101;
+static int ent_in_memory(void* cpu, unsigned segment, const uint16_t* words, unsigned pages, uint32_t* first_page,
+                         char* why, size_t why_max) {
+    (void)cpu; (void)segment; (void)why; (void)why_max;
+    ent_mem_pages = pages;
+    ent_word_101 = words[0101u * 1024u];
+    *first_page = 0200u;
+    return 0;
+}
+static void ent_pit_write(void* cpu, unsigned pit, unsigned page, uint16_t protect, uint32_t phys) {
+    (void)cpu;
+    if (ent_count < 256u) {
+        ent_pit[ent_count] = pit; ent_page[ent_count] = page; ent_prot[ent_count] = protect;
+        ent_phys[ent_count] = (unsigned)phys;
+    }
+    ent_count++;
+}
+
+static void test_reentrant_enter(void) {
+    char path[512], why[300];
+    FILE* f;
+    MonContext ctx;
+    printf("== a reentrant subsystem's pages entered ==\n");
+    snprintf(path, sizeof path, "%s/SEGMENTS.JSON", root);
+    f = fopen(path, "w");
+    fputs("{\"first_free\": 90, \"segments\": [{\"name\": \"REGSG\", \"number\": 90, \"file\": \"(SYSTEM)PREGSA\","
+          " \"pages\": 66, \"logad\": 64, \"sgsta\": 57344}],"
+          " \"reentrant\": [{\"name\": \"REGSUB\", \"start\": 0, \"restart\": 0, \"segment\": 90}]}\n", f);
+    fclose(f);
+    snprintf(path, sizeof path, "%s/SEGMENTS", root);
+    mkdir(path, 0755);
+    snprintf(path, sizeof path, "%s/SEGMENTS/132.SEG", root);
+    f = fopen(path, "wb");
+    for (unsigned pg = 0; pg < 66u; pg++)
+        for (unsigned w = 0; w < 1024u; w++) {
+            const unsigned v = w == 0u ? pg : 0u;
+            fputc((int)(v >> 8), f);
+            fputc((int)(v & 0377u), f);
+        }
+    fclose(f);
+    mon_segments_forget();
+    memset(&ctx, 0, sizeof ctx);
+    ctx.nd100_segment_in_memory = ent_in_memory;
+    ctx.nd100_pit_write = ent_pit_write;
+    ent_count = 0;
+    check(mon_nd100_reentrant_enter(&ctx, 0132u, why, sizeof why) == 0, "segment 132B entered");
+    check(ent_mem_pages == 66u && ent_word_101 == 0101u, "the segment's 66 pages, as SEGMENTS/132.SEG holds them");
+    check(ent_count == 66u && ent_pit[0] == 1u && ent_page[0] == 0u && ent_phys[0] == 0200u &&
+              ent_pit[077] == 1u && ent_page[077] == 077u && ent_pit[0100] == 2u && ent_page[0100] == 0u &&
+              ent_phys[0101] == 0301u && ent_prot[0101] == 060000u,
+          "pages 0-77B in table 1, 100B on in table 2, protect SGSTA AND 073777B, the segment's own pages");
+    check(mon_session_rt(mon_session())->w[MON_RT_RSEGM] == 0132u && mon_program()->subsystem_segment == 0132u,
+          "RSEGM and the program's subsystem segment are 132B");
+    ctx.nd100_pit_write = NULL;
+    check(mon_nd100_reentrant_enter(&ctx, 0132u, why, sizeof why) == -1 && strstr(why, "no ND-100 page tables"),
+          "a host without page-table hooks: refused with why");
+    check(mon_nd100_reentrant_enter(&(MonContext){.nd100_segment_in_memory = ent_in_memory,
+                                                  .nd100_pit_write = ent_pit_write}, 0133u, why, sizeof why) == -1,
+          "no segment 133B: refused");
+    snprintf(path, sizeof path, "%s/SEGMENTS/132.SEG", root);
+    remove(path);
+    snprintf(path, sizeof path, "%s/SEGMENTS", root);
+    rmdir(path);
     snprintf(path, sizeof path, "%s/SEGMENTS.JSON", root);
     remove(path);
     mon_segments_forget();
@@ -573,6 +657,7 @@ int main(void) {
     test_program_names();
     test_program_snx();
     test_reentrant_subsystems();
+    test_reentrant_enter();
     test_prompt_ambiguous();
     test_capitals();
     teardown();

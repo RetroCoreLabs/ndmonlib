@@ -29,6 +29,9 @@ enum {
     MON_COMMAND_ASK = 2,            /* SINTRAN III asks for a parameter: why holds the prompt  */
     MON_COMMAND_CHECK = 3,          /* a password is to be worked out: mon_command_password_work,
                                      * then mon_command_password_done                          */
+    MON_COMMAND_START_REENTRANT = 4, /* mon_command_program: the word names a reentrant subsystem;
+                                     * mon_command_reentrant_found() says which, the caller starts
+                                     * it from the subsystem's segment (why says so too)       */
 };
 
 /* A list of commands, in order. nd500 = 0: every SINTRAN III command as HELP,,, listed them
@@ -206,6 +209,15 @@ int mon_command_clear_password(const char* params, char* why, size_t why_max);
  * AMBIGUOUS FILE NAME, CR LF after each and an empty line after. */
 int mon_command_program(const char* line, char* path, size_t path_max, const char** args,
                         char* why, size_t why_max);
+
+struct MonReentrant;
+
+/* The subsystem mon_command_program found when it returned MON_COMMAND_START_REENTRANT, on the same
+ * thread: its name, start, restart and segment as LIST-REENTRANT lists them. NULL before any. The
+ * start sets no register (lane 2, nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md
+ * section 5: the subsystem and the :PROG file both started with what the program before left); P is
+ * `start`, and the memory is the segment's pages (mon_nd100_reentrant_enter). */
+const struct MonReentrant* mon_command_reentrant_found(void);
 
 /* A first word at the @ prompt that fits more than one command: CR LF, AMBIGUOUS COMMAND, CR LF,
  * an empty line (L and LI on lane 2). */

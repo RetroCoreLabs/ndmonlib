@@ -324,5 +324,17 @@ void mon_register_all_handlers(void);
  */
 int mon_nd100_protect_violation(MonContext* ctx, uint16_t pgs, char* why, size_t why_max);
 
+/*
+ * The pages of a reentrant subsystem started from @ (mon_command_program gave
+ * MON_COMMAND_START_REENTRANT and mon_command_reentrant_found the segment), after the host loaded the
+ * program's own empty pages as for a two-bank :PROG (page tables 1 and 2). Every page of the segment
+ * is entered as 323B enters an area page (overlay(), STRSEG: protect SGSTA AND 073777B, the
+ * segment's own physical pages): segment page n at the call's page LOGAD - 100B + n, so with LOGAD
+ * 100B pages 0-77B in page table 1 and 100B-177B in page table 2, as DUMP-PROGRAM-REENTRANT put Bank
+ * 1 and Bank 2 there. RSEGM := the segment and MonProgram.subsystem_segment := the segment. Uses
+ * the hooks nd100_segment_in_memory and nd100_pit_write. 0, or -1 with why.
+ */
+int mon_nd100_reentrant_enter(MonContext* ctx, unsigned segment, char* why, size_t why_max);
+
 
 #endif /* MON_H */

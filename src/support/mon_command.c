@@ -1333,14 +1333,17 @@ int mon_command_copy_file_given(const char* dest_text, const char* src_text, cha
  *   - -1: the file path (070310B -> 070374B);
  *   - found: the class word of the record (045503B + index) against the user's class B-141 (070172B-070212B), 342B
  *     PROTECTED COMMAND when the user's class is lower; else the start at 070213B.
- * ndmonlib's table is MonSegmentTable.reentrant in the order made (LIST-REENTRANT's order). Not ported, so stopped by
- * name: the class words (045503B; which class DUMP-PROGRAM-REENTRANT gives is not read), so a found name for a user
- * other than SYSTEM; and the start itself (070213B: bits in 145462B and 145602B, resident LAMDI 021140B, the record's
- * words 1-3 into B-115/B-114, resident 014164B with A = word 1, or 070002B when word 1 is 177777B; none of the
- * resident routines is carved). The retry at 070264B-070267B (GNSRE 004325B changed during the walk: walk again)
+ * ndmonlib's table is MonSegmentTable.reentrant in the order made (LIST-REENTRANT's order). The start itself
+ * (070213B: bits in 145462B and 145602B, resident LAMDI 021140B, resident 014164B with A = record word 1: ACT1S :=
+ * B-117 and MON 167 AttachSegment; NDInsight re/command-processor/REENTRANT-START) is the caller's: it gets
+ * MON_COMMAND_START_REENTRANT, reads mon_command_reentrant_found() and enters the pages with mon_nd100_reentrant_enter.
+ * 070002B (record word 1 177777B, the ND-500 standard domains) has no record here. The retry at 070264B-070267B (GNSRE
+ * 004325B changed during the walk: walk again)
  * has nothing to do here: the table does not change while one call runs.
  * Returns REENTRANT_NOT_FOUND when the file path is to be taken, or a MON_COMMAND_* value. */
 #define REENTRANT_NOT_FOUND 100
+/* The subsystem found last, on this thread (mon_command_reentrant_found). */
+static _Thread_local MonReentrant s_found;
 static int reentrant_lookup(const char* name, char* why, size_t why_max) {
     const char* names[MON_REENTRANT_MAX];
     size_t n = 0, at = 0, len = 0;
@@ -1364,17 +1367,19 @@ static int reentrant_lookup(const char* name, char* why, size_t why_max) {
     default:
         return not_measured(why, why_max, "a reentrant table look-up answer not ported");
     }
-    if (strcmp(mon_session()->user, "SYSTEM") != 0) {
-        if (why && why_max)
-            snprintf(why, why_max, "the reentrant subsystem %s for user %s: its class word (045503B) is not read "
-                     "(not measured)", names[at], mon_session()->user);
-        return MON_COMMAND_NOT_SUPPORTED;
-    }
+    /* The class word (045503B + index, read through the other page table, not carved) against the user's class
+     * B-141: a subsystem DUMP-PROGRAM-REENTRANT made started for user RONNY on lane 2 (nd-lang
+     * docs/measurements/reentrant-subsystem-start-2026-12-09.md section 5), and every subsystem of ndmonlib's table
+     * is made by that command (mon_segment_dump_program). So no class stops one here. */
+    s_found = *mon_reentrant_at(at);
     if (why && why_max)
-        snprintf(why, why_max, "starting the reentrant subsystem %s (segment %oB, start %oB): S3CP 070213B and the "
-                 "resident routines 021140B and 014164B are not ported", names[at], mon_reentrant_at(at)->segment,
-                 mon_reentrant_at(at)->start);
-    return MON_COMMAND_NOT_SUPPORTED;
+        snprintf(why, why_max, "the reentrant subsystem %s (segment %oB, start %oB) is to be started from its "
+                 "segment's pages", s_found.name, s_found.segment, s_found.start);
+    return MON_COMMAND_START_REENTRANT;
+}
+
+const MonReentrant* mon_command_reentrant_found(void) {
+    return s_found.name[0] ? &s_found : NULL;
 }
 
 int mon_command_program(const char* line, char* path, size_t path_max, const char** args,

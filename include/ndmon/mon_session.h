@@ -161,6 +161,9 @@ typedef struct MonProgram {
      * its swap copy was written (SPLRE WSEGX, 071134B: SegmentNo 0 and RSEGM 0). */
     uint16_t         overlay_area[4];
     bool             swap_written;
+    /* ND-100: the segment of the reentrant subsystem the program was started as from @
+     * (mon_nd100_reentrant_enter); 0 for a program started from a file. */
+    uint16_t         subsystem_segment;
 } MonProgram;
 
 /* =========================================================================
