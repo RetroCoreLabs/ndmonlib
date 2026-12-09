@@ -26,10 +26,12 @@
  * 0 writes the program's swap copy and sets RSEGM 0; a SegmentNo with RSEGM 0 points the area
  * pages at the segment's own pages (SEGMENTS/<n>.SEG, mon_segments.h; overlay() below has every
  * source); SegmentNo 0 with RSEGM not 0 gives those pages the swap copy back (undo(), measured
- * with probe MONSO2). The page-owner table and the bitmap are SINTRAN's bookkeeping for its
- * swapper and are not kept. Everything else stops by name (ndmonlib BUGS.md M45): a segment over
- * another, an area page without a segment page, back to 0 without a swap copy, an area whose
- * end is above 200B (the limit in T is not carved), and the measured
+ * with probe MONSO2); a SegmentNo with RSEGM not 0 (a segment over another one) gives the old area
+ * pages that are not in the new areas the swap copy back and points the new area pages at the new
+ * segment's own pages (measured with probes MONSO5 and MONSO7, see the handler). The page-owner
+ * table and the bitmap are SINTRAN's bookkeeping for its swapper and are not kept. Everything else
+ * stops by name (ndmonlib BUGS.md M45): an area page without a segment page, back from a segment
+ * without a swap copy, an area whose end is above 200B (the limit in T is not carved), and the measured
  * ERROR 15 (the shells cannot print SINTRAN's error text and stop the program the same way).
  * D is left as it was (lane 2 gave 116B to MONSO and left 23B for PLANC-100-A; not carved).
  */
@@ -128,12 +130,13 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, char*
     return 0;
 }
 
-/* Back to SegmentNo 0 from a reentrant segment: the pages of the areas the segment was over get the
- * program's swap copy. Measured on lane 2 (probe MONSO2): a word written 111 before the first
+/* Back to SegmentNo 0 from a reentrant segment, or a new segment over another one: the pages of the
+ * areas the old segment was over get the program's swap copy, except the pages of keep's areas (the
+ * new segment's; NULL for SegmentNo 0). Measured on lane 2 (probe MONSO2): a word written 111 before the first
  * 323B (SegmentNo 0, RSEGM 0: SPLRE writes the swap copy, WSEGX 071134B) and 222 after it read 111
  * after the reentrant segment was taken off again; a word outside the areas kept its 333. The
  * page fault that brings the page back is not carved; this is its measured result. */
-static int undo(MonContext* ctx, const MonProgram* prog, char* why, size_t why_max) {
+static int undo(MonContext* ctx, const MonProgram* prog, const MonArgs_323B* keep, char* why, size_t why_max) {
     char reason[160];
     if (!ctx->nd100_page_back) {
         snprintf(why, why_max, "323B SegmentOverlay: back from a reentrant segment; this host has no ND-100 "
@@ -148,7 +151,8 @@ static int undo(MonContext* ctx, const MonProgram* prog, char* why, size_t why_m
     for (unsigned p = 0; p < 0200u; p++) {
         const int in = (p >= prog->overlay_area[0] && p < prog->overlay_area[0] + prog->overlay_area[1]) ||
                        (p >= prog->overlay_area[2] && p < prog->overlay_area[2] + prog->overlay_area[3]);
-        if (in && ctx->nd100_page_back(ctx->cpu, pit_of(p), entry_of(p), reason, sizeof reason) != 0) {
+        if (in && (keep == NULL || !in_areas(p, keep)) &&
+            ctx->nd100_page_back(ctx->cpu, pit_of(p), entry_of(p), reason, sizeof reason) != 0) {
             snprintf(why, why_max, "323B SegmentOverlay: page %o not given back: %s", p, reason);
             return -1;
         }
@@ -176,10 +180,22 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
         return MON_ERROR;
     }
     const unsigned before = rt->w[MON_RT_RSEGM];
-    if (before != 0u && seg != 0u) {
-        mon_request_halt(ctx, "323B SegmentOverlay: a reentrant segment over another one is not measured "
-                              "(BUGS.md M45)");
-        return MON_ERROR;
+    if (seg != 0u && before != 0u) {
+        /* A segment over another one. SPLRE (071066B) runs the same steps as over no segment: XCSEGS
+         * first, the page-owner table and bitmap of the old areas (STPOTTABLE, 071231B), the
+         * background pages of the new areas taken off (COVERLAP, 071361B), RSEGM := the new segment;
+         * the page faults after it are not carved. Measured on lane 2 (nd-lang probes MONSO5 and
+         * MONSO7, docs/measurements/reentrant-segments-over-another-2026-12-09.md): after DS1D over
+         * pages 60B-67B and a write of 222 to 140000B (the program's own copy of that page, WREENT),
+         * DSD over the same pages reads DSD's own words there (135007B, 114536B, 142065B), the copy
+         * is not seen; DS1D over them again reads DS1D's own words (144151B), so neither copy is kept;
+         * DSD over pages 40B-47B then reads DSD's 044762B at 100000B and the program's swap copy at
+         * 140000B (111 written before the first 323B; 0 when nothing was written): the old area
+         * pages outside the new areas come back from the swap copy, as with SegmentNo 0 (MONSO2). */
+        if (undo(ctx, prog, a, why, sizeof why) != 0) {
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
     }
     if (seg != 0u) {
         if (overlay(ctx, seg, a, why, sizeof why) != 0) {
@@ -191,7 +207,7 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
         prog->overlay_area[2] = (uint16_t)a->Page1A2;
         prog->overlay_area[3] = (uint16_t)a->NoPageA2;
     } else if (before != 0u) {
-        if (undo(ctx, prog, why, sizeof why) != 0) {
+        if (undo(ctx, prog, NULL, why, sizeof why) != 0) {
             mon_request_halt(ctx, why);
             return MON_ERROR;
         }

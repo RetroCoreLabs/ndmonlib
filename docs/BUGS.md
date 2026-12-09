@@ -2622,10 +2622,15 @@ with RSEGM not 0: the area pages of that overlay get the swap copy back (hook nd
 Measured on lane 2 with nd-lang probe MONSO2 (DS1D over pages 60B-67B: the area word reads DS1D, a
 DS1D page outside the areas keeps the program's word, and after 323B 0 the area word is the value
 from before the first 323B, not the one written after it).
+A segment over another one (SegmentNo not 0, RSEGM not 0): the pages of the old areas that are not in
+the new areas get the swap copy back, the new area pages point at the new segment's own pages, RSEGM
+set, P+1. Measured on lane 2 with nd-lang probes MONSO5 and MONSO7
+(`docs/measurements/reentrant-segments-over-another-2026-12-09.md`): DSD over DS1D's pages reads
+DSD's own words, the copy a write made of DS1D's page is gone, DS1D again reads DS1D's own words,
+and a page left by the new areas reads the swap copy.
 These stop by name:
 - an area page the segment has no page for (what the page fault then gives is not measured);
-- a reentrant segment over another one (RSEGM not 0 and SegmentNo not 0);
-- back to 0 with no swap copy written before the overlay;
+- back to 0, or a segment over another one, with no swap copy written before the first overlay;
 - a host without ND-100 page tables (the ND-500 has no 323B);
 - the loader buffer before the first load after a start (mon_segments.h): a load whose page tail
   needs it stops;

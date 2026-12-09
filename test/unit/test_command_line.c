@@ -1471,8 +1471,32 @@ static void segment_overlay(void)
     check(s_place_calls == 1 && s_placed_segment == 0132 && s_placed_pages == 56, "DS1D's 56 pages put in memory once");
     check(pit_only(1, 060, 070, 0200),
           "only page table 1 entries 60B-67B: protect 060000B (SGSTA AND 073777B, REPT), DS1D page k at physical 200B+k (MONSO2)");
-    check(overlay_call(1, 0134, 0, 070, 0100, 0) == MON_ERROR, "323B: a segment over another one stops (not measured)");
+    /* A segment over another one: nd-lang probes MONSO5 and MONSO7 on lane 2
+     * (docs/measurements/reentrant-segments-over-another-2026-12-09.md). DS1D over pages 60B-67B, 140000B := 222
+     * (the program's own copy, WREENT); DSD over the same pages: 140000B reads DSD's own 135007B, the copy is gone;
+     * DS1D again: DS1D's own 144151B; DSD over pages 40B-47B: page 60B reads the swap copy (111), page 40B DSD. */
     memset(s_back, 0, sizeof s_back);
+    s_page_backs = 0;
+    s_place_calls = 0;
+    memset(s_pit[1] + 060, 0, 010 * sizeof s_pit[1][0]);
+    check(overlay_call(1, 0134, 060, 010, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0134,
+          "323B DSD over DS1D's pages 60B-67B: done, RSEGM 134B (MONSO5 case 6)");
+    check(s_place_calls == 1 && s_placed_segment == 0134 && pit_only(1, 060, 070, 0200) && s_page_backs == 0,
+          "the area pages are DSD's own pages (the copy DS1D's page got is not kept); no page back from the swap copy");
+    check(overlay_call(1, 0132, 060, 010, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0132
+              && s_placed_segment == 0132 && pit_only(1, 060, 070, 0200) && s_page_backs == 0,
+          "DS1D over pages 60B-67B again: DS1D's own pages (MONSO5 case 8)");
+    memset(s_pit, 0, sizeof s_pit);
+    check(overlay_call(1, 0134, 040, 010, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0134
+              && s_placed_segment == 0134 && pit_only(1, 040, 050, 0200),
+          "DSD over pages 40B-47B: those pages are DSD's (MONSO5 case 9)");
+    check(s_page_backs == 010 && s_back[1][060] == 1 && s_back[1][067] == 1 && s_back[1][057] == 0
+              && s_back[1][040] == 0 && s_swap_writes == 1,
+          "pages 60B-67B, no longer in an area, get the swap copy back (MONSO5 case 9: 111); nothing written again");
+    check(overlay_call(1, 0132, 060, 010, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0132,
+          "DS1D over pages 60B-67B for the steps below");
+    memset(s_back, 0, sizeof s_back);
+    s_page_backs = 0;
     check(overlay_call(1, 0, 0, 0100, 0101, 055) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0 && s_page_backs == 010
               && s_back[1][060] == 1 && s_back[1][067] == 1 && s_back[1][057] == 0 && s_swap_writes == 1,
           "323B 0 with RSEGM 132B: pages 60B-67B get the swap copy back, nothing written again (MONSO2 case 5)");
