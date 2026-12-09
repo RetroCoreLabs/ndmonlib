@@ -9033,7 +9033,7 @@
    "bugs": [
     {
      "id": "M98",
-     "title": "OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program: built as measured; SCHEDULE, SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)",
+     "title": "OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program, SCHEDULE: built as measured; SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -9110,7 +9110,7 @@
    "bugs": [
     {
      "id": "M98",
-     "title": "OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program: built as measured; SCHEDULE, SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)",
+     "title": "OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program, SCHEDULE: built as measured; SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)",
      "state": "open"
     }
    ],
