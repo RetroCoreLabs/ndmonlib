@@ -28,6 +28,11 @@ unsigned mon_batch_start(char* why, size_t why_max);
 /* Is batch process n (1..MON_BATCH_MAX) running? */
 bool mon_batch_running(unsigned n);
 
+/* ABORT-BATCH n: batch process n stops and leaves WHO-IS-ON. 0, or -1 when it was not running
+ * (lane 2 printed BATCH PROCESS PASSIVE). A process with a job running is not modelled: ndmonlib's
+ * batch processes have no jobs, they are IDLE (LIST-BATCH-PROCESS). */
+int mon_batch_abort(unsigned n);
+
 /* The initial commands, in the order given (INITIAL-COMMAND / the host's start-up list). The host
  * sets the list before the system starts; 0 or -1 and *why when the list is full or a line too long. */
 void mon_initial_commands_clear(void);

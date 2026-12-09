@@ -1376,6 +1376,78 @@ static void escape_function(void)
     check(mon_get_escape_enabled(1u), "ESCAPE on at the end");
 }
 
+/* LIST-BATCH-PROCESS, ABORT-BATCH, LIST-OPEN-FILES, CONNECT-FILE, CLOSE-FILE, DELETE-REENTRANT and HOLD,
+ * typed by SYSTEM on terminal 1 of lane 2 (nd-lang docs/measurements/commands-hold-files-batch-2026-12-09.md) */
+static void hold_files_batch(void)
+{
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    (void)mon_batch_abort(1u);   /* the batch processes the tests above started */
+    (void)mon_batch_abort(2u);
+    told("LIST-BATCH-PROCESS", NULL, NULL,
+         NL "      1 PASSIVE" NL "      2 PASSIVE" NL "      3 PASSIVE" NL "      4 PASSIVE" NL "      5 PASSIVE" NL NL);
+    told("BATCH", NULL, NULL, NL "BATCH NUMBER =      1" NL);
+    told("LIST-BATCH-PROCESS X", NULL, NULL,
+         NL "      1 IDLE,    NO USER LOGGED IN" NL "      2 PASSIVE" NL "      3 PASSIVE" NL "      4 PASSIVE" NL
+         "      5 PASSIVE" NL NL);
+    told("ABORT-BATCH 3", NULL, NULL, NL " BATCH PROCESS PASSIVE" NL);
+    told("ABORT-BATCH 9", NULL, NULL, NL " NO SUCH BATCH" NL);
+    told("ABORT-BATCH X", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    asked("ABORT-BATCH", NULL, NULL, "BATCH NUMBER: ");
+    told("ABORT-BATCH", "1", NULL, "BATCH NUMBER: 1" NL NL);
+    check(!mon_batch_running(1u), "ABORT-BATCH 1: process 1 passive");
+    told("BATCH", NULL, NULL, NL "BATCH NUMBER =      1" NL);   /* process 1 again, as on lane 2 */
+    told("ABORT-BATCH 1", NULL, NULL, NL);
+    stops("ABORT-BATCH 7", NULL);
+
+    file("SYSTEM/CF1.DATA");
+    file("SYSTEM/CF2.DATA");
+    asked("LIST-OPEN-FILES", NULL, NULL, "OUTPUT FILE: ");
+    told("LIST-OPEN-FILES TERMINAL", NULL, NULL, NL NL);
+    asked("CONNECT-FILE", NULL, NULL, "FILE NAME: ");
+    asked("CONNECT-FILE CF1:DATA,104", NULL, NULL, "ACCESS MODE (R,W,RW,RX,WX,WA,RC,WC): ");
+    told("CONNECT-FILE CF1:DATA,101,W", NULL, NULL, "");
+    told("CONNECT-FILE CF2:DATA,102,R", NULL, NULL, "");
+    told("LIST-OPEN-FILES TERMINAL", NULL, NULL,
+         NL "FILE NUMBER 000101 : (PACK-ONE:SYSTEM)CF1:DATA;1" NL "FILE NUMBER 000102 : (PACK-ONE:SYSTEM)CF2:DATA;1" NL NL);
+    told("LIST-OPEN-FILES,,", NULL, NULL,
+         NL "FILE NUMBER 000101 : (PACK-ONE:SYSTEM)CF1:DATA;1" NL "FILE NUMBER 000102 : (PACK-ONE:SYSTEM)CF2:DATA;1" NL NL);
+    told("CONNECT-FILE CF1:DATA,103,R", NULL, NULL, NL "FILE ALREADY OPENED FOR WRITE BY YOU" NL);
+    told("CONNECT-FILE CF1:DATA,,R", NULL, NULL, NL "FILE ALREADY OPENED FOR WRITE BY YOU" NL);
+    told("CONNECT-FILE CF2:DATA,103,RW", NULL, NULL, NL "FILE ALREADY OPEN" NL);
+    told("CONNECT-FILE CF1:DATA,103,Q", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("CONNECT-FILE NOSUCH:DATA,103,R", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    told("CLOSE-FILE 101", NULL, NULL, "");
+    told("CLOSE-FILE 101", NULL, NULL, "");   /* not open: nothing */
+    told("CLOSE-FILE 105", NULL, NULL, "");
+    told("CLOSE-FILE X", NULL, NULL, NL "NOT OCTAL NUMBER" NL);
+    told("CONNECT-FILE CF1:DATA,102,R", NULL, NULL, NL "FILE NUMBER ALREADY USED" NL);
+    told("CONNECT-FILE CF1:DATA,,R", NULL, NULL, NL "FILE NUMBER OUT OF RANGE" NL);
+    told("CONNECT-FILE CF1:DATA,1,R", NULL, NULL, NL "FILE NUMBER OUT OF RANGE" NL);
+    told("LIST-OPEN-FILES", "", NULL, "OUTPUT FILE: " NL NL "FILE NUMBER 000102 : (PACK-ONE:SYSTEM)CF2:DATA;1" NL NL);
+    {
+        const int r = type("CONNECT-FILE", "CF1:DATA", "101", NULL);
+        check(r == MON_COMMAND_ASK && strcmp(s_out, "FILE NAME: CF1:DATA" NL "FILE NUMBER (OCT): 101" NL
+                                             "ACCESS MODE (R,W,RW,RX,WX,WA,RC,WC): ") == 0, "CONNECT-FILE: the three questions");
+        mon_command_cancel();
+    }
+    told("CLOSE-FILE -1", NULL, NULL, "");
+    told("LIST-OPEN-FILES TERMINAL", NULL, NULL, NL NL);
+
+    told("DELETE-REENTRANT NOSUCH", NULL, NULL, "NO SUCH NAME" NL);
+    asked("DELETE-REENTRANT", NULL, NULL, "NAME: ");
+    told("DELETE-REENTRANT", "NOSUCH", NULL, "NAME: NOSUCH" NL "NO SUCH NAME" NL);
+
+    told("HOLD X,2", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    told("HOLD ,2", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    asked("HOLD", NULL, NULL, "NO. OF UNITS: ");
+    asked("HOLD 2", NULL, NULL, "TIME UNIT: ");
+    told("HOLD 0,2", NULL, NULL, NL);
+    stops("HOLD 2,2", NULL);   /* the wait at the prompt is not built */
+    stops("HOLD 1,0", NULL);   /* a run-time error on lane 2 */
+    stops("HOLD -1,2", NULL);  /* did not come back on lane 2 */
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+}
+
 int main(void)
 {
     setup();
@@ -1397,6 +1469,7 @@ int main(void)
     command_class();
     segments();
     escape_function();
+    hold_files_batch();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

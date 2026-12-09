@@ -54,6 +54,17 @@ bool mon_batch_running(unsigned n) {
     return n >= 1u && n <= MON_BATCH_MAX && mon_system()->batch_running[n - 1u];
 }
 
+/* ABORT-BATCH 1 on lane 2 (nd-lang docs/measurements/batch-and-initial-commands-lane2-2026-12-09.md):
+ * 670 SYSTEM was gone from WHO-IS-ON and LIST-BATCH-PROCESS showed 1 PASSIVE; a BATCH after it
+ * started process 1 again as 670. */
+int mon_batch_abort(unsigned n) {
+    if (!mon_batch_running(n)) return -1;
+    MonSystem* sys = mon_system();
+    mon_session_remove(&sys->batch[n - 1u]);
+    sys->batch_running[n - 1u] = false;
+    return 0;
+}
+
 void mon_initial_commands_clear(void) {
     mon_system()->initial_count = 0u;
 }

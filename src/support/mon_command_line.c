@@ -1104,6 +1104,222 @@ static int run_list_initial_commands(const Fields* f, const char* text, char* wh
     return MON_COMMAND_DONE;
 }
 
+/* ---- LIST-BATCH-PROCESS, ABORT-BATCH (SYSTEM on lane 2; nd-lang
+ * docs/measurements/batch-and-initial-commands-lane2-2026-12-09.md and commands-hold-files-batch-2026-12-09.md) ---- */
+
+/* LIST-BATCH-PROCESS: an empty line, one line a process, an empty line. A parameter is passed over
+ * (LIST-BATCH-PROCESS X listed the same). No question. */
+static int run_list_batch_process(const Fields* f, const char* text, char* why, size_t why_max) {
+    char line[64];
+    (void)f; (void)text; (void)why; (void)why_max;
+    mon_command_put_text("\r\n");
+    for (unsigned n = 1u; n <= MON_BATCH_MAX; n++) {
+        snprintf(line, sizeof line, "%7u %s\r\n", n, mon_batch_running(n) ? "IDLE,    NO USER LOGGED IN" : "PASSIVE");
+        mon_command_put_text(line);
+    }
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* ABORT-BATCH n: BATCH NUMBER: asked when missing. A running (idle) process: an empty line; a passive
+ * one: an empty line and " BATCH PROCESS PASSIVE"; 9: " NO SUCH BATCH"; X: the framed ILLEGAL PARAMETER.
+ * Other numbers above 5, 0, and an empty answer were not measured and stop by name. */
+static int run_abort_batch(const Fields* f, const char* text, char* why, size_t why_max) {
+    long n;
+    (void)text;
+    if (f->n > 1) return no(why, why_max, "ABORT-BATCH with more than one parameter (not measured)");
+    if (!field(f, 0)[0]) return no(why, why_max, "ABORT-BATCH with an empty batch number (not measured)");
+    if (!decimal(field(f, 0), &n)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    if (n == 9) {
+        mon_command_put_text("\r\n NO SUCH BATCH\r\n");
+        return MON_COMMAND_DONE;
+    }
+    if (n < 1 || n > MON_BATCH_MAX) return no(why, why_max, "ABORT-BATCH of this number (only 1 to 5 and 9 measured)");
+    if (mon_batch_abort((unsigned)n) != 0) {
+        mon_command_put_text("\r\n BATCH PROCESS PASSIVE\r\n");
+        return MON_COMMAND_DONE;
+    }
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* ---- LIST-OPEN-FILES, CONNECT-FILE, CLOSE-FILE, DELETE-REENTRANT, HOLD (SYSTEM on terminal 1 of lane 2;
+ * nd-lang docs/measurements/commands-hold-files-batch-2026-12-09.md) ---- */
+
+/* The (PACK-ONE:USER)NAME:TYPE of an open file, from its host path ROOT/USER/NAME.TYPE. */
+static void open_file_name(const OpenFileEntry* e, char* out, size_t size) {
+    char user[64] = "", name[64] = "", type[16] = "";
+    const char* last = strrchr(e->host_path, '/');
+    const char* base = last ? last + 1 : e->host_path;
+    if (last) {
+        const char* u = last;
+        while (u > e->host_path && u[-1] != '/') u--;
+        snprintf(user, sizeof user, "%.*s", (int)(last - u), u);
+    }
+    const char* dot = strrchr(base, '.');
+    if (dot) {
+        snprintf(name, sizeof name, "%.*s", (int)(dot - base), base);
+        snprintf(type, sizeof type, "%s", dot + 1);
+    } else {
+        snprintf(name, sizeof name, "%s", base);
+    }
+    snprintf(out, size, "(PACK-ONE:%s)%s:%s;1", user, name, type);
+}
+
+/* LIST-OPEN-FILES: OUTPUT FILE: asked; TERMINAL, an empty answer and "LIST-OPEN-FILES,," list to the
+ * terminal: an empty line, "FILE NUMBER 000101 : (PACK-ONE:SYSTEM)CF1:DATA;1" a file in number order,
+ * an empty line; with no file open the two empty lines. Only the own terminal's files. The version is
+ * printed ;1 as LIST-FILES does (only ;1 was measured). To a file: not measured. */
+static int run_list_open_files(const Fields* f, const char* text, char* why, size_t why_max) {
+    char line[160], name[128];
+    const char* out = field(f, 0);
+    (void)text;
+    if (f->n > 1 && field(f, 1)[0]) return no(why, why_max, "LIST-OPEN-FILES with a second parameter (not measured)");
+    if (out[0] && !output_is_terminal(out)) return no(why, why_max, "LIST-OPEN-FILES to another output than TERMINAL");
+    mon_command_put_text("\r\n");
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        const OpenFileEntry* e = &mon_session()->open_files[i];
+        if (!e->in_use) continue;
+        if (e->is_terminal || e->host_path[0] == '\0')
+            return no(why, why_max, "LIST-OPEN-FILES with an open file that is not a file on the pack (not measured)");
+        open_file_name(e, name, sizeof name);
+        snprintf(line, sizeof line, "FILE NUMBER %06o : %s\r\n", FILE_NUMBER_MIN + i, name);
+        mon_command_put_text(line);
+    }
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* An octal number of up to six digits, an optional minus first. */
+static bool octal(const char* s, long* value) {
+    char* end;
+    if (!s[0]) return false;
+    for (const char* q = s[0] == '-' ? s + 1 : s; *q; q++) {
+        if (*q < '0' || *q > '7') return false;
+    }
+    *value = strtol(s, &end, 8);
+    return *end == '\0';
+}
+
+/* The access codes of CONNECT-FILE's letters, the codes of MON 50B (mon_file_table.h ACCESS_*). */
+static int access_code(const char* letters) {
+    static const struct { const char* l; int code; } t[] = {
+        {"W", ACCESS_SEQ_WRITE}, {"R", ACCESS_SEQ_READ}, {"WX", ACCESS_RAND_RDWR}, {"RX", ACCESS_RAND_READ},
+        {"RW", ACCESS_SEQ_RDWR}, {"WA", ACCESS_SEQ_APPEND}, {"WC", ACCESS_RAND_RDWR_CTG}, {"RC", ACCESS_RAND_READ_CTG},
+    };
+    for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) {
+        if (strcasecmp(letters, t[i].l) == 0) return t[i].code;
+    }
+    return -1;
+}
+
+static bool access_writes(int code) {
+    return code == ACCESS_SEQ_WRITE || code == ACCESS_RAND_RDWR || code == ACCESS_SEQ_RDWR ||
+           code == ACCESS_SEQ_APPEND || code == ACCESS_RAND_RDWR_CTG;
+}
+
+/* CONNECT-FILE name,number,mode. Questions FILE NAME:, FILE NUMBER (OCT):, ACCESS MODE (R,W,RW,RX,WX,WA,RC,WC):.
+ * Opened: nothing printed. Refusals, in the order lane 2 showed them (an empty line and the text):
+ *   a mode not in the list (Q)                  ILLEGAL CHARACTER IN PARAMETER (D and DC: the same, 2026-12-02)
+ *   the name not there                          NO SUCH FILE NAME
+ *   the own terminal has it for write, R asked  FILE ALREADY OPENED FOR WRITE BY YOU (with numbers 0, 77, 101
+ *                                               and an empty one too: before the number is looked at)
+ *   the own terminal has it R, RW asked         FILE ALREADY OPEN
+ *   number empty or 1                           FILE NUMBER OUT OF RANGE
+ *   number another open file has                FILE NUMBER ALREADY USED
+ * Other numbers outside 100B-177B, other pairs of the own opens and a name with no type stop by name. */
+static int run_connect_file(const Fields* f, const char* text, char* why, size_t why_max) {
+    char path[512], text2[200];
+    const char* spec = field(f, 0);
+    const char* num = field(f, 1);
+    long n = 0;
+    (void)text;
+    if (f->n > 3) return no(why, why_max, "CONNECT-FILE with more than three parameters (not measured)");
+    const int code = access_code(field(f, 2));
+    if (code < 0) return refuse(MON_ERR_ILLEGAL_CHARACTER);
+    if (!strchr(spec, ':') || spec[0] == '"') return no(why, why_max, "CONNECT-FILE with a name with no type or in quotes (not measured)");
+    int r = mon_file_host_path(spec, "", path, sizeof path, text2, sizeof text2);
+    if (r == MON_FILE_DELETE_STOP) return no(why, why_max, text2);
+    if (r == MON_ERR_NO_SUCH_FILE_NAME) return refuse(MON_ERR_NO_SUCH_FILE_NAME);
+    if (r != 0) return no(why, why_max, "CONNECT-FILE: a lookup refusal other than NO SUCH FILE NAME (not measured)");
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        const OpenFileEntry* e = &mon_session()->open_files[i];
+        if (!e->in_use || strcmp(e->host_path, path) != 0) continue;
+        if (access_writes(e->access_mode) && code == ACCESS_SEQ_READ) return refuse(0116);
+        if (e->access_mode == ACCESS_SEQ_READ && code == ACCESS_SEQ_RDWR) return refuse(MON_ERR_FILE_ALREADY_OPEN);
+        return no(why, why_max, "CONNECT-FILE of a file the terminal has open, with this pair of modes (not measured)");
+    }
+    if (!num[0] || strcmp(num, "1") == 0) return refuse(MON_ERR_FILE_NUMBER_RANGE);
+    if (!octal(num, &n) || n < 0100 || n > 0177)
+        return no(why, why_max, "CONNECT-FILE with this file number (only 100B-177B, 1 and empty measured)");
+    if (mon_session()->open_files[n - FILE_NUMBER_MIN].in_use) return refuse(MON_ERR_FILE_NUMBER_IN_USE);
+    r = mon_file_open_ex(spec, NULL, (uint8_t)code, (int)n);
+    if (r != (int)n) {
+        snprintf(text2, sizeof text2, "CONNECT-FILE: the open answered %d (a case not measured)", r);
+        return no(why, why_max, text2);
+    }
+    return MON_COMMAND_DONE;
+}
+
+/* CLOSE-FILE n: FILE NUMBER (OCT): asked (also for "CLOSE-FILE " with a blank). An open file: closed,
+ * nothing printed; a number not open (101 again, 105): nothing printed; -1: every file closed, nothing
+ * printed; X: an empty line and NOT OCTAL NUMBER. -1 with the scratch file 100B open, numbers outside
+ * 100B-177B and a second parameter were not measured and stop by name. */
+static int run_close_file(const Fields* f, const char* text, char* why, size_t why_max) {
+    long n;
+    (void)text;
+    if (f->n > 1) return no(why, why_max, "CLOSE-FILE with more than one parameter (not measured)");
+    if (!field(f, 0)[0]) return no(why, why_max, "CLOSE-FILE with an empty file number (not measured)");
+    if (!octal(field(f, 0), &n)) return refuse(024);   /* NOT OCTAL NUMBER */
+    if (n == -1) {
+        if (mon_session()->open_files[0].in_use)
+            return no(why, why_max, "CLOSE-FILE -1 with the scratch file 100B open (not measured)");
+        for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+            if (mon_session()->open_files[i].in_use) (void)mon_file_close(FILE_NUMBER_MIN + i);
+        }
+        return MON_COMMAND_DONE;
+    }
+    if (n < 0100 || n > 0177) return no(why, why_max, "CLOSE-FILE of a number outside 100B-177B (not measured)");
+    if (mon_session()->open_files[n - FILE_NUMBER_MIN].in_use && mon_file_close((int)n) != 0)
+        return no(why, why_max, "CLOSE-FILE: the close failed");
+    return MON_COMMAND_DONE;
+}
+
+/* DELETE-REENTRANT name: NAME: asked; a name not in the list: "NO SUCH NAME" with no empty line before
+ * it. A name in the list (lane 2 printed NO SCRATCH FILE OPENED WITH FILE NO. 100 and SEGMENT NUMBER
+ * 130B IS NOT CLEARED for BACKUP-SYSTEM-I after CLOSE-FILE 100, and kept nothing) is not modelled. */
+static int run_delete_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    if (f->n > 1) return no(why, why_max, "DELETE-REENTRANT with more than one parameter (not measured)");
+    if (!field(f, 0)[0]) return no(why, why_max, "DELETE-REENTRANT with an empty name (not measured)");
+    for (size_t i = 0; mon_reentrant_at(i); i++) {
+        if (strcasecmp(mon_reentrant_at(i)->name, field(f, 0)) == 0)
+            return no(why, why_max, "DELETE-REENTRANT of a subsystem in the list (not measured)");
+    }
+    mon_command_put_text("NO SUCH NAME\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* HOLD count,unit: NO. OF UNITS: and TIME UNIT: asked. X,2 and ,2: the framed ILLEGAL PARAMETER. 0,2:
+ * an empty line at once. 2,2 and 50,1 came back after their time with an empty line. 1,0 and 1,5: the
+ * run-time error ERROR 12 ILLEGAL TIME PARAMETER and its error-device report, and -1,2 did not come
+ * back within 20 seconds: not modelled, stop by name. A wait at the @ prompt is not built (the command
+ * line does not wait, mon_command_line.h): a count above 0 stops by name. BUGS M97. */
+static int run_hold(const Fields* f, const char* text, char* why, size_t why_max) {
+    long count, unit;
+    (void)text;
+    if (f->n > 2) return no(why, why_max, "HOLD with more than two parameters (not measured)");
+    if (!decimal(field(f, 0), &count) || !decimal(field(f, 1), &unit)) {
+        if (field(f, 0)[0] == '-') return no(why, why_max, "HOLD with a negative count (lane 2 did not come back)");
+        return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    }
+    if (count < 0) return no(why, why_max, "HOLD with a negative count (lane 2 did not come back)");
+    if (unit < 1 || unit > 4) return no(why, why_max, "HOLD with time unit 0 or above 4 (a run-time error, not modelled)");
+    if (count > 0) return no(why, why_max, "HOLD for a time: a wait at the @ prompt is not built (BUGS M97)");
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
 /* ---- DISABLE-ESCAPE-FUNCTION, ENABLE-ESCAPE-FUNCTION ---- */
 
 /* SINTRAN III VSX/500 L on lane 2, typed by SYSTEM on terminal 1 (nd-lang
@@ -1189,6 +1405,15 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"ENABLE-ESCAPE-FUNCTION", PROMPT, NULL, run_enable_escape, {"TERMINAL NUMBER: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
+    {"LIST-BATCH-PROCESS", PROMPT, NULL, run_list_batch_process, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"ABORT-BATCH", PROMPT, NULL, run_abort_batch, {"BATCH NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-OPEN-FILES", PROMPT, NULL, run_list_open_files, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"CONNECT-FILE", PROMPT, NULL, run_connect_file,
+     {"FILE NAME: ", "FILE NUMBER (OCT): ", "ACCESS MODE (R,W,RW,RX,WX,WA,RC,WC): "}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"CLOSE-FILE", PROMPT, NULL, run_close_file, {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"HOLD", PROMPT, NULL, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_NOT_MEASURED, false},
 };
 #define NROWS (sizeof rows / sizeof rows[0])
 

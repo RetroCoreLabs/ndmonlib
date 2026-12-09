@@ -6,6 +6,27 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M97 - HOLD, LIST-OPEN-FILES, CONNECT-FILE, CLOSE-FILE, LIST-BATCH-PROCESS, ABORT-BATCH, DELETE-REENTRANT at the @ prompt: built as measured; the cases below are open (open, 2026-12-09)
+
+Measured by SYSTEM on terminal 1 of lane 2 (nd-lang `docs/measurements/commands-hold-files-batch-2026-12-09.md`)
+and built in `mon_command_line.c` with test `command_line` (`hold_files_batch`, 46 checks failed on the code
+before). Open, each stops by name:
+
+- HOLD for a time above 0: the @ prompt has no way to wait (`mon_command_line.h`: nothing waits inside); a
+  new step for the host is needed. HOLD 0,u, the questions and the refusals are built. Unit 0 and 5 gave
+  ERROR 12 ILLEGAL TIME PARAMETER and an error-device report; -1,2 did not come back: not modelled.
+  HOLD 1,3 came back within 20 seconds on lane 2, not the minute unit 3 should be: not understood.
+- ESCAPE at the @ prompt closed every file CONNECT-FILE opened (LIST-OPEN-FILES empty after it): ndmonlib
+  has no ESCAPE-at-prompt entry for the host to call; not built.
+- CONNECT-FILE: numbers outside 100B-177B other than 1 and empty, a name with no type, other pairs of the own
+  terminal's opens; CLOSE-FILE -1 with the scratch file open, a second parameter, numbers outside 100B-177B.
+- LIST-OPEN-FILES to a file; the version is printed ;1 as LIST-FILES does.
+- ABORT-BATCH 0 and 6 to 8 and above 9; a process with a job running (ndmonlib's batch processes have no jobs).
+- DELETE-REENTRANT of a name in the list (lane 2 printed NO SCRATCH FILE OPENED WITH FILE NO. 100 and SEGMENT
+  NUMBER 130B IS NOT CLEARED for BACKUP-SYSTEM-I, and for an ND-500 standard domain the text USE THE
+  ND-500-MONITOR COMMAND DELETE-STANDARD-DOMAIN; ndmonlib's list has no standard domains).
+- DEFINE-REENTRANT-PROGRAM and LOOK-AT: not measured, not built.
+
 ## M95 - ND-100 forms of 56B, 57B and 220B: built; the cases below are open (open, 2026-12-09)
 
 The sintranx console sweep (nd-lang `docs/measurements/sintranx-user-sweep-2026-12-09.md`) stopped 97
