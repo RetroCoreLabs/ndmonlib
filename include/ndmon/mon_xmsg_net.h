@@ -81,6 +81,20 @@ int mon_xmsg_net_link_ready(const MonXmsgNet *n, uint16_t lu);
  * link. */
 struct XmsgNode *mon_xmsg_net_node(MonXmsgNet *n, uint16_t system);
 
+/* The node of the ready link to `system` for a session of the host's own, as mon_xmsg_net_node, but
+ * only after the reachability exchange with that system was made: SINTRAN sends a request of its own
+ * before its first data and the data only after the reply (xmsg-remote-hdlc-2-2026-12-06.md section
+ * 5), as this layer's own messages do. When the exchange was not made, this call starts it (once) and
+ * answers 0; call again while the link runs (mon_xmsg_net_input, mon_xmsg_net_tick) until it answers
+ * 1. A tick stops by name when no reply comes in 5 s. A session that sends on the node before the
+ * exchange spends Flags1 numbers the exchange then starts again at 0: the peer, which remembers the
+ * numbers it took, takes the next frames for repeats and drops them (sintranx fa_link_app, 2026-12-09:
+ * the first COPY-FILE request after the link came up went at Flags1 0000 a second time and was never
+ * answered).
+ * 1 and *node set; 0 the exchange is under way (*node NULL); -1 no ready link to that system or the
+ * request could not be sent (*node NULL). */
+int mon_xmsg_net_node_reach(MonXmsgNet *n, uint16_t system, struct XmsgNode **node);
+
 #ifdef __cplusplus
 }
 #endif

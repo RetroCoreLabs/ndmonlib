@@ -1439,6 +1439,124 @@ static void test_full_window(void)
     mon_xmsg_stop(k_a);
 }
 
+/* A session of the host's own beside the link's (the COSMOS file-access client in sintranx) sends
+ * only after the reachability exchange (mon_xmsg_net_node_reach). Live in sintranx fa_link_app
+ * 2026-12-09 it sent at once: its letter went at Flags1 0000, the server's first answer made the
+ * exchange, our count started again at 0, and the next request went at 0000 again; the server took
+ * it for a repeat of the letter and dropped it. Here: the host session sends, a task on 100 answers
+ * it, the host session sends again, and 100 must get both. */
+static int host_got;
+static void host_datagram(XmsgSession *s, const XmsgDatagram *dg, uint32_t now_ms)
+{
+    (void)s;
+    (void)now_ms;
+    if (!dg->repeat) host_got++;
+}
+static const XmsgSessionOps host_ops = {host_datagram, NULL, NULL, NULL, NULL, NULL};
+
+static int host_send(XmsgNode *node, const XmsgSession *s, uint16_t dst_port, const char *text, uint32_t t)
+{
+    uint8_t *buf;
+    size_t cap;
+    XmsgSubhdr sub;
+    const size_t len = strlen(text);
+    if (xmsg_node_send_begin(node, &buf, &cap) != XMSG_OK) return 0;
+    memcpy(buf, text, len);
+    memset(&sub, 0, sizeof sub);
+    sub.frame_flags = 0x82u; /* as the file-access client's request (sintranx fa_link_app capture) */
+    sub.role = 0x84u;
+    sub.dst_system = 100u;
+    sub.dst_port = dst_port;
+    sub.src_system = 901u;
+    sub.src_port = s->local_port;
+    sub.xmcsm = (uint16_t)len;
+    if (xmsg_node_send_commit(node, 100u, &sub, len, t, NULL) != XMSG_OK) {
+        xmsg_node_send_cancel(node);
+        return 0;
+    }
+    return 1;
+}
+
+static void test_host_session_after_reach(void)
+{
+    const char *why = "";
+    int bad = 0;
+    uint32_t t = 0;
+    ab.len = 0;
+    ba.len = 0;
+    MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
+    MonXmsg *kb = mon_xmsg_start(901u, test_atim2);
+    MonXmsgNet *na = mon_xmsg_net_create(ka);
+    MonXmsgNet *nb = mon_xmsg_net_create(kb);
+    const MonXmsgLinkIo ioa = {&ab, pipe_write};
+    const MonXmsgLinkIo iob = {&ba, pipe_write};
+    CHECK(mon_xmsg_net_link_add(na, LU, &ioa) == 1);
+    CHECK(mon_xmsg_net_link_add(nb, LU, &iob) == 1);
+    CHECK(mon_xrout_start_link(ka, LU, &why) == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 1000u, &bad);
+    CHECK(mon_xmsg_net_link_ready(nb, LU) == 1);
+
+    /* No exchange yet: the first call asks, a later one gives the node. */
+    XmsgNode *node = (XmsgNode *)&node;
+    CHECK(mon_xmsg_net_node_reach(nb, 777u, &node) == -1 && node == NULL);
+    int rc = mon_xmsg_net_node_reach(nb, 100u, &node);
+    for (int i = 0; i < 40 && rc == 0; i++) {
+        pass_two(na, nb, &t, 50u, &bad);
+        rc = mon_xmsg_net_node_reach(nb, 100u, &node);
+    }
+    CHECK(rc == 1 && node != NULL);
+    if (rc != 1) goto out;
+
+    uint16_t pa = 0;
+    CHECK(mon_xmsg_open(ka, SERVER, &pa) == 1);
+    uint32_t ma = 0;
+    CHECK(mon_xmsg_p2m(ka, SERVER, pa, &ma) == 1);
+    const uint16_t wire_port = (uint16_t)(ma & 0xFFFFu); /* the wire port field is the magic's low word */
+    XmsgSession hs;
+    memset(&hs, 0, sizeof hs);
+    hs.ops = &host_ops;
+    hs.peer_node = 100u;
+    host_got = 0;
+    CHECK(xmsg_node_attach(node, &hs) == XMSG_OK);
+
+    /* 1: the host session's first message reaches the task on 100. */
+    CHECK(host_send(node, &hs, wire_port, "ONE!", t) == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 200u, &bad);
+    MonXmsgReceived r;
+    uint8_t got[16];
+    uint32_t nread = 0;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, SERVER, 0u, pa, &r) == MON_XM_TNO);
+    CHECK(mon_xmsg_read(ka, SERVER, got, sizeof got, 0, &nread) == 1 && nread == 4u && memcmp(got, "ONE!", 4u) == 0);
+    const uint32_t asker = r.sender_magic;
+    CHECK(mon_xmsg_release(ka, SERVER) == 1);
+
+    /* 2: the task answers: 100's first message to 901. */
+    CHECK(send_bytes(ka, SERVER, pa, asker, 0u, "ANSWER") == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 200u, &bad);
+    CHECK(host_got == 1);
+
+    /* 3: the host session's second message must reach the task too, not be taken for a repeat. */
+    CHECK(host_send(node, &hs, wire_port, "TWO!", t) == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 200u, &bad);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, SERVER, 0u, pa, &r) == MON_XM_TNO);
+    nread = 0;
+    CHECK(mon_xmsg_read(ka, SERVER, got, sizeof got, 0, &nread) == 1 && nread == 4u && memcmp(got, "TWO!", 4u) == 0);
+    (void)mon_xmsg_release(ka, SERVER);
+    CHECK(bad == 0);
+    (void)xmsg_node_detach(node, &hs);
+out:
+    mon_xmsg_net_destroy(na);
+    mon_xmsg_net_destroy(nb);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
+}
+
 int main(void)
 {
     test_against_capture_node();
@@ -1449,6 +1567,7 @@ int main(void)
     test_xsgsy_about_this_system();
     test_closed_port();
     test_full_window();
+    test_host_session_after_reach();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

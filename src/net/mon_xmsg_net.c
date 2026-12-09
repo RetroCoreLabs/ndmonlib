@@ -279,6 +279,25 @@ struct XmsgNode *mon_xmsg_net_node(MonXmsgNet *n, uint16_t system)
     return l ? &l->node : NULL;
 }
 
+int mon_xmsg_net_node_reach(MonXmsgNet *n, uint16_t system, struct XmsgNode **node)
+{
+    NetLink *l = n ? link_to(n, system) : NULL;
+    if (node) *node = NULL;
+    if (!l || !node) return -1;
+    if (l->reached) {
+        *node = &l->node;
+        return 1;
+    }
+    /* The same request mon_xmsg_net's own first message makes (net_send); the tick stops by name
+     * when its reply does not come in REACH_WAIT_MS. */
+    if (!l->asking) {
+        if (xmsg_node_resync(&l->node, (uint16_t)link_peer(l), n->now_ms) != XMSG_OK) return -1;
+        l->asking = 1;
+        l->asked_ms = n->now_ms;
+    }
+    return 0;
+}
+
 static int net_reachable(void *ctx, uint16_t system)
 {
     return link_to(ctx, system) ? 1 : 0;

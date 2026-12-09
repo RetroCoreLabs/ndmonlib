@@ -273,8 +273,9 @@ static void test_not_held(void) {
     printf("== what is not held ==\n");
     file("LANE2", "HAND.DATA", 5000);
     check(info("LANE2", "HAND:DATA") == 0 && known(&fi.bytes, 5000) && unknown(&fi.created) &&
-              unknown(&fi.last_read) && unknown(&fi.last_written) && unknown(&fi.times_opened),
-          "a file put in by hand: the bytes; no host time given as a date");
+              unknown(&fi.last_read) && unknown(&fi.last_written) && known(&fi.times_opened, 0),
+          "a file put in by hand: the bytes; no host time given as a date; opened 0 times (never "
+          "opened through SINTRAN: owner's decision 2026-12-09)");
     check(unknown(&fi.pages), "an indexed file's pages are not known");
     /* copied off the pack with its properties: FMAC-1408D, created 1998-07-07 08.34.48 */
     file("SYSTEM", "FMAC-1408D.PROG", 28791);
@@ -350,7 +351,7 @@ static void test_hand_files(void) {
     file("LANE2", "H1.DATA", 10);
     host("LANE2", "H1.DATA", path, sizeof path);
     set_mtime(path, T_2026);
-    check(info("LANE2", "H1:DATA") == 0 && unknown(&fi.created) && unknown(&fi.times_opened) &&
+    check(info("LANE2", "H1:DATA") == 0 && unknown(&fi.created) && known(&fi.times_opened, 0) &&
               host_is(&fi.host_written, T_2026) && fi.host_created.state == MON_FACT_UNKNOWN && fi.host_created.why,
           "before its first open: no SINTRAN date, the host time");
     check(touch("H1", 1), "open for read");

@@ -4735,8 +4735,11 @@ int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, cha
     }
     r = mon_xat_get_u32(path, MON_XAT_OPEN_COUNT_KEY, &v, text, sizeof text);
     if (r < 0) return delete_stop(why, why_max, text);
-    out->times_opened = r ? fact_known(v)
-                          : fact_unknown("the file has no open count in its side file");
+    /* No open count in the side file: the file was never opened through SINTRAN (a host file put in
+     * and not opened yet; the first open stores the count, counted from 0), so it was opened 0
+     * times - owner's decision 2026-12-09. Before it, the COSMOS file server's directory walk ended
+     * the conversation at such a file (the walk entry needs the count, record bytes 38-39). */
+    out->times_opened = fact_known(r ? v : 0u);
     /* A program load is an open for read too (MYP:PROG, r3: 1 to 2 TIMES and OPENED FOR READ when
      * it was started by its name), but the programs are loaded by the front ends' own loaders,
      * past the open-file table (BUGS.md M48). That the same holds for the domain types is
