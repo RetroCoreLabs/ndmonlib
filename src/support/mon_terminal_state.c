@@ -138,8 +138,15 @@ void mon_last_error_error24(uint16_t at) {
     e->program_running = false;
 }
 
+/* A user break is a measured end whatever came before it: the next program reads 0 5 (MONTA
+ * table, "the program before stopped with ESCAPE"), and ESCAPE after an ERROR 24 end left RERNU 0
+ * (nd-lang MONVB after MONVA and ESCAPE on lane 2, docs/measurements/moncall-321b-fn7-2026-12-09.md
+ * section 2). So the code and RERPR are 0 and an earlier end not measured is no longer unknown. */
 void mon_last_error_user_break(void) {
     MonLastError* e = &mon_session()->last_error;
+    e->code = 0u;
+    e->rerpr = 0u;
+    e->unknown = false;
     e->user_break = true;
     e->program_running = false;
 }

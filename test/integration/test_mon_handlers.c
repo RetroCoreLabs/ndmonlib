@@ -2467,6 +2467,27 @@ static void test_nd100_50B(void) {
                     check(ok, r == 0 ? "ND-100 321B function 7 after ERROR 24 AT 5: 031064B 2 5 (MONVB, MONVD)"
                                      : "ND-100 321B function 7 read again after ERROR 24: 0 0");
                 }
+                /* A user break ends a program in the measured way whatever came before it: the next
+                 * program reads 0 5 (MONTA table, "the program before stopped with ESCAPE"); ESCAPE
+                 * after ERROR 24 left RERNU 0 too (MONVB after MONVA and ESCAPE, lane 2). Before,
+                 * the earlier unmeasured end was kept and function 7 stopped by name. */
+                static const int before_break[] = {0, 1};   /* 0: an end not measured, 1: ERROR 24 */
+                for (int b = 0; b < 2; b++) {
+                    mon_terminal_state_init();
+                    mon_program_load(MON_CPU_ND100, "F7", 0);
+                    if (before_break[b]) mon_last_error_error24(5);
+                    mon_program_load(MON_CPU_ND100, "F7", 0);   /* b 0: the first ended in a way not measured */
+                    mon_last_error_user_break();
+                    mon_program_load(MON_CPU_ND100, "F7", 0);
+                    for (uint16_t k = 0; k < 010u; k++) m50_mem[03400 + k] = 07777;
+                    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                    c.a = 7; c.d = 027; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+                    const int ok = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1
+                        && m50_mem[03400] == 0 && m50_mem[03401] == 5 && m50_mem[03402] == 07777;
+                    check(ok, before_break[b]
+                        ? "ND-100 321B function 7 after ERROR 24, then a user break in the next program: 0 5"
+                        : "ND-100 321B function 7 after an end not measured, then a user break: 0 5");
+                }
                 mon_terminal_state_init();
             }
         }
