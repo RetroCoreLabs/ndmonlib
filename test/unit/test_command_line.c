@@ -1876,7 +1876,23 @@ static void segments(void)
     /* a first load after a start: the buffer words no load has set are 0 (lane 2, WPPRMM and WPNOM first after the
      * boot: nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 4) */
     mon_segments_forget();
-    told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG2-D04 DS2X", NULL, NULL, "");
+    /* the install opens its :PROG once: open count 1 up and a last-read date (lane 2, nd-lang
+     * docs/measurements/domain-load-object-entry-2026-12-09.md: LOAD-REENTRANT-SEGMENT (SYSTEM)PRSB,XRSBG took
+     * PRSB:PROG from 0 to 1 time, DUMP-PROGRAM-REENTRANT XRSA (SYSTEM)PRSA XRSAG PRSA:PROG from 0 to 1; starting
+     * XRSA then left PRSA:PROG as it was) */
+    {
+        MonFileInfo fi;
+        char why[300];
+        uint32_t before = 0u;
+        const int ok = mon_file_info("SYSTEM", "DS-SEG2-D04:PROG", &fi, why, sizeof why) == 0 &&
+                       fi.times_opened.state == MON_FACT_KNOWN;
+        before = fi.times_opened.value;
+        told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG2-D04 DS2X", NULL, NULL, "");
+        check(ok && mon_file_info("SYSTEM", "DS-SEG2-D04:PROG", &fi, why, sizeof why) == 0 &&
+                  fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == before + 1u &&
+                  fi.last_read.state == MON_FACT_KNOWN,
+              "LOAD-REENTRANT-SEGMENT: its :PROG opened 1 time more, a last-read date");
+    }
     {
         uint16_t* w = NULL;
         const MonSegment* sg = NULL;
@@ -1893,6 +1909,14 @@ static void segments(void)
     prog_file("SYSTEM/PREGSA.PROG", 0130, 0177777, 0, 0x5555, 0);
     s_prog_restart = 1u;
     told("DUMP-PROGRAM-REENTRANT REGSUB (SYSTEM)PREGSA REGSG", NULL, NULL, "");
+    {
+        MonFileInfo fi;
+        char why[300];
+        check(mon_file_info("SYSTEM", "PREGSA:PROG", &fi, why, sizeof why) == 0 &&
+                  fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 1u &&
+                  fi.last_read.state == MON_FACT_KNOWN,
+              "DUMP-PROGRAM-REENTRANT: its :PROG opened 1 time, a last-read date");
+    }
     {
         const MonReentrant* r = NULL;
         for (size_t i = 0; mon_reentrant_at(i) != NULL; i++)

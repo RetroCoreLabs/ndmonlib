@@ -430,6 +430,21 @@ int mon_file_copy_out(const char* src, uint8_t** p, size_t* n, char* why, size_t
  * side file that cannot be read or written, a count at 65535: not measured). */
 int mon_file_program_loaded(const char* host_path, char* why, size_t why_max);
 
+struct MonDomainInfo;
+
+/* A domain placed on the ND-500 (mon_config_set_domain calls it with the domain the front end
+ * placed). Measured on lane 2 as SYSTEM (nd-lang docs/measurements/domain-load-object-entry-2026-12-09.md,
+ * probes MONWL and MONWM reading 215B before and after): a :DOM started with ND NAME, its open
+ * count 1 up, the last-read date the clock's time, and bit 0 of the entry's word 0 set; an old-format
+ * domain (DESCRIPTION-FILE:DESC with :PSEG and :DSEG) counted the DESC file and both segment files,
+ * bit 0 set on the segment files only. The bit stayed set after other domains ran. A failure is
+ * kept: mon_file_info then gives the counts of those types as not known, with why. */
+void mon_file_domain_loaded(const struct MonDomainInfo* info);
+
+/* 1 when a domain or segment file was placed on the ND-500 since this process started (the
+ * entry's word 0 bit 0 above), else 0. */
+int mon_file_held_by_nd500(const char* host_path);
+
 /* The file a program name typed at the @ prompt (or after RECOVER) names: path of the file to
  * load. 056B NO SUCH FILE NAME, 057B AMBIGUOUS FILE NAME, 021B for a bad character. With no
  * type: :PROG, then (a sintranx addition, owner 2026-12-04, not SINTRAN III's behaviour) :SNX in

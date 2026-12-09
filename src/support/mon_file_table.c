@@ -3798,6 +3798,64 @@ int mon_file_program_loaded(const char* host_path, char* why, size_t why_max) {
     return file_dates_opened(host_path, true, false, why, why_max);
 }
 
+/* The domain and segment files placed on the ND-500 since this process started (word 0 bit 0 of
+ * their entry, mon_file_held_by_nd500). On lane 2 the bit stayed set on PHELLO:DOM and HELLO:DOM
+ * after AUTOMAKE-500-C00 and LED-B03 ran in the same log-in; when SINTRAN III clears it (a log-out,
+ * a new boot, another user's domain) was not measured, so it is kept for the life of the process.
+ * It is kept apart from the open-file table, which every program end resets. */
+#define HELD_MAX 256
+static char g_held[HELD_MAX][512];
+static size_t g_held_count;
+/* Why the last domain load could not be counted ("" when it was). */
+static char g_domain_count_why[700];
+
+int mon_file_held_by_nd500(const char* host_path) {
+    for (size_t i = 0; host_path && i < g_held_count; i++)
+        if (strcmp(g_held[i], host_path) == 0) return 1;
+    return 0;
+}
+
+/* Count one file of a domain load: 0, or -1 with g_domain_count_why set. */
+static int domain_file_loaded(const char* user, const char* name, const char* type, int held) {
+    char spec[160], path[512], why[300];
+    snprintf(spec, sizeof spec, "(%s)%s", user, name);
+    if (mon_translate_path(spec, type, path, sizeof path) != 0) {
+        snprintf(g_domain_count_why, sizeof g_domain_count_why, "no host path for %s:%s", spec, type);
+        return -1;
+    }
+    if (access(path, F_OK) != 0) {
+        snprintf(g_domain_count_why, sizeof g_domain_count_why, "the placed domain's file %s:%s is not there",
+                 spec, type);
+        return -1;
+    }
+    if (mon_file_program_loaded(path, why, sizeof why) != 0) {
+        snprintf(g_domain_count_why, sizeof g_domain_count_why, "%s:%s: %s", spec, type, why);
+        return -1;
+    }
+    if (held && !mon_file_held_by_nd500(path)) {
+        if (g_held_count >= HELD_MAX) {
+            snprintf(g_domain_count_why, sizeof g_domain_count_why, "more than %d domain files placed",
+                     HELD_MAX);
+            return -1;
+        }
+        snprintf(g_held[g_held_count++], sizeof g_held[0], "%s", path);
+    }
+    return 0;
+}
+
+void mon_file_domain_loaded(const struct MonDomainInfo* info) {
+    if (!info || !info->known) return;
+    if (!info->old_format) {
+        (void)domain_file_loaded(info->owner, info->name, "DOM", 1);
+        return;
+    }
+    /* ND LED-B03 on lane 2: DESCRIPTION-FILE:DESC of the domain's directory, LED-B03:PSEG and
+     * :DSEG, each 1 up. */
+    if (domain_file_loaded(info->owner, "DESCRIPTION-FILE", "DESC", 0) != 0) return;
+    if (domain_file_loaded(info->segment_owner, info->segment_name, "PSEG", 1) != 0) return;
+    (void)domain_file_loaded(info->segment_owner, info->segment_name, "DSEG", 1);
+}
+
 /* Cleanup handler for atexit */
 static void mon_file_table_cleanup(void) {
     /* The shell ends: the console session logs out (the terminal's scratch file) */
@@ -4820,14 +4878,19 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
     /* A program load is an open for read too (MYP:PROG, r3: 1 to 2 TIMES and OPENED FOR READ when
      * it was started by its name). A :PROG or :BPUN started from @ is counted by
      * mon_command_program (mon_file_program_loaded; nd-lang
-     * docs/measurements/program-load-object-entry-2026-12-09.md). The domain and segment types
-     * are loaded by the front ends' own loaders, past the open-file table, so their loads are not
-     * counted (BUGS.md M48); that SINTRAN III counts those too is inference. */
+     * docs/measurements/program-load-object-entry-2026-12-09.md). A domain placed on the ND-500
+     * (:DOM, or DESC with :PSEG and :DSEG) is counted by mon_file_domain_loaded, which
+     * mon_config_set_domain calls (nd-lang docs/measurements/domain-load-object-entry-2026-12-09.md);
+     * when that failed, these types are not known. A :LINK file's loads were not measured (BUGS.md M48). */
     {
-        static const char* const loaded[] = {"DOM", "PSEG", "DSEG", "LINK", "DESC"};
-        for (k = 0; k < sizeof loaded / sizeof loaded[0]; k++) {
-            if (strcasecmp(colon + 1, loaded[k]) != 0) continue;
-            out->last_read = fact_unknown("loads of a program file are not counted");
+        static const char* const domain_types[] = {"DOM", "PSEG", "DSEG", "DESC"};
+        if (strcasecmp(colon + 1, "LINK") == 0) {
+            out->last_read = fact_unknown("loads of a :LINK file are not counted (not measured)");
+            out->times_opened = out->last_read;
+        }
+        for (k = 0; g_domain_count_why[0] && k < sizeof domain_types / sizeof domain_types[0]; k++) {
+            if (strcasecmp(colon + 1, domain_types[k]) != 0) continue;
+            out->last_read = fact_unknown(g_domain_count_why);
             out->times_opened = out->last_read;
         }
     }
@@ -5110,6 +5173,11 @@ static int closed_entry(const char* user, const char* name_type, int check_right
     /* Bit 15 used, bit 12 written: on all 910 entries of the D100 disc bit 12 was set exactly
      * when the last write date was not 0. */
     header = (uint16_t)(HEADER_USED | (written != 0u ? HEADER_MODIFIED : 0u));
+    /* Bit 0: a domain or segment file placed on the ND-500 (lane 2: PHELLO:DOM 110000B to 110001B,
+     * AUTOMAKE-500-C00:DOM and LED-B03:PSEG/:DSEG 100000B to 100001B; nd-lang
+     * docs/measurements/domain-load-object-entry-2026-12-09.md). What the bit means to SINTRAN III is
+     * not known. */
+    if (mon_file_held_by_nd500(path)) header |= 1u;
     index = (uint16_t)((ui << 8) | oi);
     memset(out, 0, 64);
     write_be16(&out[0], header);

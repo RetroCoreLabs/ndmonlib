@@ -2795,10 +2795,20 @@ create, a quoted open and COPY-FILE and kept by every open. Open:
   entry changed, and the count was already 1 up while the program ran. **Built 2026-12-09:**
   `mon_command_program` counts a :PROG or :BPUN it hands to the caller to load
   (`mon_file_program_loaded`, through the same side-file keys as an open), so `mon_file_info`, 41B, 215B
-  and the file server's walk entry give a program file's count and read date. Open: :DOM, :PSEG, :DSEG,
-  :LINK and :DESC are loaded by the front ends' own code past the open-file table and are still given as
-  not known (that SINTRAN counts them too is inference); a program started by a host command line, not
-  from @, is not counted; a load the caller then refuses (bad format) is counted, as what SINTRAN III does
+  and the file server's walk entry give a program file's count and read date. **Domains and reentrant
+  segments, measured and built 2026-12-09** (nd-lang probes MONWL and MONWM, command file DLE1,
+  `docs/measurements/domain-load-object-entry-2026-12-09.md`): ND PHELLO, ND HELLO and ND
+  AUTOMAKE-500-C00 each added 1 to their :DOM's count, set its last-read date and set bit 0 of entry word
+  0, which stayed set after other domains ran; the old-format ND LED-B03 did the same to LED-B03:PSEG and
+  :DSEG and counted DESCRIPTION-FILE:DESC (word 0 unchanged); DUMP-PROGRAM-REENTRANT and
+  LOAD-REENTRANT-SEGMENT each added 1 to their :PROG's count with a read date, and starting the subsystem
+  left the :PROG alone. `mon_config_set_domain` (nd500x places every domain through it) now calls
+  `mon_file_domain_loaded`, and the walk entry sets word 0 bit 0 on a file placed since the process
+  started; the two reentrant commands already counted through their open of the :PROG (tests
+  command_files domain_load_counts, command_line segments). Open: :LINK loads were not measured and stay
+  not known; when SINTRAN III clears word 0 bit 0 (log-out, a new boot) and what it means were not
+  measured, so ndmonlib keeps it for the life of the process; a domain run more than once was not
+  measured (each place counts 1). A program started by a host command line, not from @, is not counted; a load the caller then refuses (bad format) is counted, as what SINTRAN III does
   there was not measured; a file typed with another type (a :C) and a :SNX are not counted; RECOVER and
   PLACE-PROGRAM as commands of their own are not built here. Other host reads past the open-file table
   (a shell's own file commands) are not counted and not seen.

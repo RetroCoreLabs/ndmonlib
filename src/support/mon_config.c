@@ -782,6 +782,10 @@ void mon_config_set_domain(const MonDomainInfo* info) {
         mon_program()->domain = *info;
         mon_program()->domain.owner[sizeof mon_program()->domain.owner - 1] = '\0';
         mon_program()->domain.name[sizeof mon_program()->domain.name - 1] = '\0';
+        /* The front end has placed this domain: its files are counted as opened for read
+         * (mon_file_domain_loaded; nd-lang docs/measurements/domain-load-object-entry-2026-12-09.md).
+         * nd500x's nd500_run.c is the only caller with a domain, once for each program it places. */
+        mon_file_domain_loaded(info);
     }
 }
 

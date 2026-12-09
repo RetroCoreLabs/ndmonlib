@@ -407,6 +407,67 @@ static void test_program_load_counts(void) {
     }
 }
 
+
+/* A domain placed on the ND-500 counts its files as opened for read (nd-lang
+ * docs/measurements/domain-load-object-entry-2026-12-09.md, lane 2 as SYSTEM, probes MONWL and
+ * MONWM): ND PHELLO, ND HELLO and ND AUTOMAKE-500-C00 each added 1 to their :DOM's open count, set
+ * its last-read date and set bit 0 of word 0 (110000B to 110001B, 100000B to 100001B), which stayed
+ * set after other domains ran. The old-format LED-B03 added 1 to DESCRIPTION-FILE:DESC (word 0 as it
+ * was) and to LED-B03:PSEG and :DSEG (word 0 bit 0 set), each with a last-read date. */
+static void test_domain_load_counts(void) {
+    MonFileInfo fi;
+    MonDomainInfo d;
+    uint8_t w[64];
+    char why[300];
+    printf("== a domain placed on the ND-500 counts as an open for read ==\n");
+    file("LANE2", "PH.DOM", "hello\r\n");
+    file("SYSTEM", "DESCRIPTION-FILE.DESC", "hello\r\n");
+    file("SYSTEM", "LEDX.PSEG", "hello\r\n");
+    file("SYSTEM", "LEDX.DSEG", "hello\r\n");
+    check(mon_file_info("LANE2", "PH:DOM", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 0,
+          "PH:DOM before any load: its count is known, 0");
+    check(mon_file_walk_entry("LANE2", "PH:DOM", w, why, sizeof why) == 0 && (w[1] & 1u) == 0u,
+          "PH:DOM before any load: word 0 bit 0 clear");
+    memset(&d, 0, sizeof d);
+    snprintf(d.owner, sizeof d.owner, "LANE2");
+    snprintf(d.name, sizeof d.name, "PH");
+    d.known = 1;
+    mon_config_set_domain(&d);
+    check(mon_file_info("LANE2", "PH:DOM", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 1 &&
+              fi.last_read.state == MON_FACT_KNOWN && fi.last_read.value != 0u,
+          "PH placed: PH:DOM opened 1 time, a last-read date");
+    check(mon_file_walk_entry("LANE2", "PH:DOM", w, why, sizeof why) == 0 && (w[1] & 1u) == 1u,
+          "PH placed: word 0 bit 0 set");
+    mon_config_set_domain(NULL);
+    check(mon_file_walk_entry("LANE2", "PH:DOM", w, why, sizeof why) == 0 && (w[1] & 1u) == 1u,
+          "after the run: word 0 bit 0 still set");
+    memset(&d, 0, sizeof d);
+    snprintf(d.owner, sizeof d.owner, "SYSTEM");
+    snprintf(d.name, sizeof d.name, "LEDX");
+    snprintf(d.segment_owner, sizeof d.segment_owner, "SYSTEM");
+    snprintf(d.segment_name, sizeof d.segment_name, "LEDX");
+    d.old_format = 1;
+    d.known = 1;
+    mon_config_set_domain(&d);
+    mon_config_set_domain(NULL);
+    check(mon_file_info("SYSTEM", "DESCRIPTION-FILE:DESC", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 1 &&
+              fi.last_read.state == MON_FACT_KNOWN,
+          "old-format LEDX placed: DESCRIPTION-FILE:DESC opened 1 time, a last-read date");
+    check(mon_file_walk_entry("SYSTEM", "DESCRIPTION-FILE:DESC", w, why, sizeof why) == 0 && (w[1] & 1u) == 0u,
+          "DESCRIPTION-FILE:DESC: word 0 bit 0 clear");
+    check(mon_file_info("SYSTEM", "LEDX:PSEG", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 1 &&
+              mon_file_walk_entry("SYSTEM", "LEDX:PSEG", w, why, sizeof why) == 0 && (w[1] & 1u) == 1u,
+          "LEDX:PSEG opened 1 time, word 0 bit 0 set");
+    check(mon_file_info("SYSTEM", "LEDX:DSEG", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 1 &&
+              mon_file_walk_entry("SYSTEM", "LEDX:DSEG", w, why, sizeof why) == 0 && (w[1] & 1u) == 1u,
+          "LEDX:DSEG opened 1 time, word 0 bit 0 set");
+}
+
 static void test_program_snx(void) {
     char path[512], why[300];
     printf("== a bare name finds NAME:SNX after :PROG (sintranx addition) ==\n");
@@ -726,6 +787,7 @@ int main(void) {
     test_copy_file();
     test_program_names();
     test_program_load_counts();
+    test_domain_load_counts();
     test_program_snx();
     test_reentrant_subsystems();
     test_reentrant_enter();
