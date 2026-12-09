@@ -4584,6 +4584,13 @@ int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side
     return 0;
 }
 
+/* A bare program name also finds a :DOM (mon_file_set_program_dom): off until the host asks. */
+static int s_program_dom;
+
+void mon_file_set_program_dom(int on) {
+    s_program_dom = on ? 1 : 0;
+}
+
 /* One user and type for the program finder: 1 found (path), 2 more than one fits, 0 none. */
 static int program_fit(const char* user, const char* name, const char* type, char* path,
                        size_t path_max) {
@@ -4698,6 +4705,35 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
                 if (hit != 0 || fn.user[0])
                     return delete_stop(why, why_max, "a shortened program name that fits more "
                                        "than one :SNX of SYSTEM or of a named user (the same "
+                                       "open case as for :PROG)");
+                return MON_ERR_AMBIGUOUS_FILE_NAME;
+            }
+            snprintf(path, path_max, "%s", p[hit]);
+            return 0;
+        }
+        /* The owner's extension, NOT SINTRAN III's behaviour (owner, 2026-12-09: "command parser
+         * should find and execute :DOM files also"): on SINTRAN III a :DOM runs through the ND-500
+         * monitor (ND NAME), and a bare name never finds one (HELLO and PHELLO, SYSTEM's :DOM, gave
+         * NO SUCH FILE NAME on lane 2, nd-lang docs/measurements/sintran-commands-2026-12-02.md
+         * section 3). Only where the lookup above would answer NO SUCH FILE NAME, and only when the
+         * host asked for it (mon_file_set_program_dom; sintranx, which runs a :DOM on nd500x), a
+         * NAME:DOM is looked for in the same folders, the same order of folders and with the same
+         * answers for a shortened name as :PROG. So every :PROG, of the own user or of SYSTEM, and
+         * every :SNX comes first. */
+        if (!s_program_dom) return MON_ERR_NO_SUCH_FILE_NAME;
+        hit = -1;
+        for (u = 0; u < nusers; u++) {
+            res[u] = program_fit(users[u], fn.name, "DOM", p[u], sizeof p[u]);
+            if (res[u] && hit < 0) hit = (int)u;
+        }
+        if (hit >= 0) {
+            if (nusers == 2 && res[0] && res[1])
+                return delete_stop(why, why_max, "the name fits a :DOM of the own user and of "
+                                   "SYSTEM (the same open case as for :PROG)");
+            if (res[hit] == 2) {
+                if (hit != 0 || fn.user[0])
+                    return delete_stop(why, why_max, "a shortened program name that fits more "
+                                       "than one :DOM of SYSTEM or of a named user (the same "
                                        "open case as for :PROG)");
                 return MON_ERR_AMBIGUOUS_FILE_NAME;
             }

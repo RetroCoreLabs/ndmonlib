@@ -313,6 +313,26 @@ EOF
 
 ---
 
+## A program name typed at the @ prompt
+
+`mon_command_program` (called after `mon_command_begin` answered `MON_COMMAND_NO_SUCH`, so a command
+or a shortened command never gets here) finds the file a name with no type names, in this order:
+
+1. a reentrant subsystem of that name;
+2. `NAME:PROG`, the own user, then SYSTEM (SINTRAN III, measured on lane 2: nd-lang
+   docs/measurements/sintran-commands-2026-12-02.md section 3); a `:BPUN` found with no type stops
+   by name (not measured);
+3. `NAME:SNX`, same folders and order (the owner's extension, 2026-12-04, not SINTRAN III);
+4. `NAME:DOM`, same folders, order and shortening as `:PROG`, **only when the host called
+   `mon_file_set_program_dom(1)`** (the owner's extension, 2026-12-09, not SINTRAN III: there a
+   `:DOM` runs through the ND-500 monitor, `ND NAME`, and a bare `HELLO` gave NO SUCH FILE NAME).
+   sintranx turns it on and runs the `.DOM` path on nd500x; nd100x's shell leaves it off, as it
+   cannot run a domain.
+
+A name that fits a file of the same type of both the own user and SYSTEM stops by name (not measured).
+
+---
+
 ## Troubleshooting
 
 ### "mon.h: No such file or directory"

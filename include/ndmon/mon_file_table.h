@@ -452,6 +452,13 @@ int mon_file_held_by_nd500(const char* host_path);
 int mon_file_find_program(const char* spec, char* path, size_t path_max, char* why,
                           size_t why_max);
 
+/* The owner's extension (2026-12-09), NOT SINTRAN III's behaviour: with on set, a program name
+ * with no type that SINTRAN III would answer NO SUCH FILE NAME (no :PROG, no :SNX) also finds a
+ * NAME:DOM, in the same folders, order and shortening as :PROG. Off by default: only a host that
+ * runs a :DOM on the ND-500 (sintranx) turns it on; nd100x's shell would load it as an ND-100
+ * program. Process-wide. */
+void mon_file_set_program_dom(int on);
+
 int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
                      unsigned* object_index, char* why, size_t why_max);
 

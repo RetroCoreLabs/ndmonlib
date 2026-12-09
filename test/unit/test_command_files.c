@@ -9,6 +9,7 @@
 #define _XOPEN_SOURCE 700
 #include "ndmon/mon.h"
 #include "ndmon/mon_command.h"
+#include "ndmon/mon_command_line.h"
 #include "ndmon/mon_config.h"
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_xat.h"
@@ -493,6 +494,60 @@ static void test_program_snx(void) {
               MON_COMMAND_START_PROGRAM && ends_with(path, "/LANE2/GAME.SNX"), "with its type");
 }
 
+/* A bare name finds NAME:DOM where SINTRAN III would say NO SUCH FILE NAME: the owner's extension
+ * (2026-12-09), not SINTRAN III's behaviour, on only when the host asks (mon_file_set_program_dom).
+ * :PROG and :SNX come first, the folders and their order and the shortening are :PROG's, and a
+ * command name never gets that far (mon_command_begin answers it before any file is looked at). */
+static void test_program_dom(void) {
+    char path[512], why[300];
+    MonCommandStep step;
+    printf("== a bare name finds NAME:DOM after :PROG and :SNX (owner extension) ==\n");
+    file("LANE2", "DGAME.DOM", "x");
+    file("LANE2", "ZBOTH.PROG", "x");
+    file("LANE2", "ZBOTH.DOM", "x");
+    file("LANE2", "FMAC-1408D.DOM", "x");
+    file("LANE2", "WHO.DOM", "x");
+    file("LANE2", "LI.DOM", "x");
+    file("SYSTEM", "TWICE.DOM", "x");
+    file("LANE2", "TWICE.DOM", "x");
+    check(program("DGAME", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"DGAME\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0,
+          "off by default: DGAME:DOM is not looked at");
+    mon_file_set_program_dom(1);
+    check(program("HELLO", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/SYSTEM/HELLO.DOM"), "HELLO is SYSTEM's HELLO:DOM");
+    check(program("DGAME A,B", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/DGAME.DOM"), "DGAME is the own DGAME:DOM");
+    check(program("DGA", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/DGAME.DOM"), "DGA, shortened, is DGAME:DOM");
+    check(program("ZBOTH", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/ZBOTH.PROG"), ":PROG before :DOM");
+    check(program("FMAC-1408D", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/SYSTEM/FMAC-1408D.PROG"), "SYSTEM's :PROG before the own :DOM");
+    check(program("GAME", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/GAME.SNX"), ":SNX before :DOM");
+    check(program("TWICE", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+              out_len == 0, "a :DOM of the own user and of SYSTEM stops by name, as for :PROG");
+    file("LANE2", "DGAMMA.DOM", "x");
+    check(program("DGA", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"DGA\"\r\nAMBIGUOUS FILE NAME\r\n\r\n") == 0,
+          "DGA with DGAME:DOM and DGAMMA:DOM: AMBIGUOUS FILE NAME");
+    check(program("NODOMHERE", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"NODOMHERE\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0,
+          "no file at all: NO SUCH FILE NAME");
+    mon_file_table_set_console(&console);
+    out_len = 0;
+    out[0] = '\0';
+    check(mon_command_begin("WHO", NULL, 0, &step) != MON_COMMAND_NO_SUCH,
+          "WHO (WHO-IS-ON) is the command, not LANE2's WHO:DOM");
+    out_len = 0;
+    out[0] = '\0';
+    check(mon_command_begin("LI", NULL, 0, &step) != MON_COMMAND_NO_SUCH,
+          "LI (an ambiguous command) is not LANE2's LI:DOM");
+    mon_file_table_set_console(NULL);
+    mon_file_set_program_dom(0);
+}
+
 /* Capitals (sintranx BUGS S35), lane 2 2026-12-04 as LANE2 (sintranx
  * src/docs/measurements-command-class-and-case.md section 2): file names in parameters and in
  * answers are taken in capitals, a word that is no command is quoted whole in capitals with its
@@ -789,6 +844,7 @@ int main(void) {
     test_program_load_counts();
     test_domain_load_counts();
     test_program_snx();
+    test_program_dom();
     test_reentrant_subsystems();
     test_reentrant_enter();
     test_start_registers();
