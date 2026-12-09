@@ -30,7 +30,7 @@ Not as SINTRAN, or not measured:
   counts of an open file were not measured for 215B).
 - The ND-500 entry stops by name (no ND-500 form measured; it gave -1).
 
-## M109 - SET-FILE-ACCESS: built at the @ prompt and through 70B from an ND-100 program; a parameter left out through 70B not built (open, 2026-12-09)
+## M109 - SET-FILE-ACCESS: built at the @ prompt and from an ND-100 program; a parameter left out from a program not built (open, 2026-12-09)
 
 Measured on lane 2 (nd-lang `docs/measurements/set-file-access-2026-12-09.md`: commands SFA1 as LANE2 and SFA2 as
 SYSTEM at the @ prompt, probe MONSF through 70B as SYSTEM). Built in `mon_command_line.c` (row SET-FILE-ACCESS); the
