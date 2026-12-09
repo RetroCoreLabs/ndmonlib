@@ -1990,11 +1990,42 @@ static void test_nd100_batch4(void) {
     if (f) { if (saved_len) fwrite(saved, 1, saved_len, f); fclose(f); }
     if (!saved_len) unlink(path);
 
-    /* 215B and 244B: measured, not built; each stops by name (M105) */
+    /* 215B: measured, not built; stops by name (M105) */
     check(nd100_regs(&ctx, &c, 0215, 0400, 0) == MON_ERROR && ctx.halt_requested,
           "ND-100 215B: the entry of a file not open is not built, stops by name (M105)");
-    check(nd100_regs(&ctx, &c, 0244, 0, 0400) == MON_ERROR && ctx.halt_requested,
-          "ND-100 244B: no directory entry is kept, stops by name (M105)");
+
+    /* 244B: T 0, X the buffer; skip, A 1, D T X as loaded, 25B words: the file layer's entry (the same
+     * routine the COSMOS file server sends), PACK-ONE' in words 5 to 9 as lane 2 gave (MONWE row e),
+     * words 0-4 and 13-18 0, words 19-20 the free pages (1 GB ceiling less the pages the files hold) */
+    {
+        uint32_t used = 0;
+        char why[300];
+        uint8_t entry[MON_FILE_DIR_ENTRY_BYTES];
+        static const uint16_t name_words[5] = {050101, 041513, 026517, 047105, 023400};
+        const int counted = mon_file_pages_used(&used, why, sizeof why) == 0;
+        const uint32_t free_pages = MON_FILE_DIR_CEILING_PAGES - used;
+        int words_ok = counted;
+        memset(m50_mem, 0377, sizeof m50_mem);
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 0; c.d = 022; c.t = 0; c.x = 0400;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0244;
+        const MonResult r = mon_nd100_dispatch(&ctx, &c);
+        for (int w = 0; w < 5; w++) if (m50_mem[0400 + w] != 0 || m50_mem[0405 + w] != name_words[w]) words_ok = 0;
+        for (int w = 012; w <= 022; w++) if (m50_mem[0400 + w] != 0) words_ok = 0;
+        if (m50_mem[0423] != (uint16_t)(free_pages >> 16) || m50_mem[0424] != (uint16_t)free_pages) words_ok = 0;
+        if (m50_mem[0425] != 0177777) words_ok = 0;
+        check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 1 && c.d == 022 && c.t == 0 &&
+                  c.x == 0400 && words_ok,
+              "ND-100 244B directory 0: skip, A 1, PACK-ONE' in words 5-9, free pages in words 19-20 (MONWE row e)");
+        int same = mon_file_directory_entry(0, entry, why, sizeof why) == 0;
+        for (int k = 0; same && k < (int)MON_FILE_DIR_ENTRY_BYTES; k += 2)
+            if (m50_mem[0400 + k / 2] != (uint16_t)((entry[k] << 8) | entry[k + 1])) same = 0;
+        check(same, "ND-100 244B: the words are mon_file_directory_entry's, the entry the file server sends");
+        check(nd100_regs(&ctx, &c, 0244, 0, 0400) == MON_ERROR && ctx.halt_requested,
+              "ND-100 244B directory 33B (not 0): stops by name (M105)");
+    }
     console->logged_in = console_in;
 }
 

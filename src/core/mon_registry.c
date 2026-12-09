@@ -1395,7 +1395,7 @@ void mon_register_all_handlers(void) {
         "Gets information about a directory. The directory entry is returned. Appendix C describes the file s",  /* Description */
         "[I] DirectoryIndex (INTEGER2): The directory index. See GetDirUserIndexes. Set bit 7 if SysId is supplied.\\n[O] DirEntry (INTEGER2[21]): The 42-byte directory entry. See appendix C.\\n[O] Flag (INTEGER2): Flag indicating whether or not the disk has spare-track allocation.",  /* Parameter details */
         mon_244B_GetDirEntry,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(

@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 23 | 9.5% |
-| In progress | 94 | 38.8% |
-| Stub | 125 | 51.7% |
+| In progress | 95 | 39.3% |
+| Stub | 124 | 51.2% |
 | **Total** | **242** | 100% |
 
 Status values:
@@ -61,7 +61,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 94
+## In progress - 95
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -123,6 +123,7 @@ Table columns:
 | `237B` | SetFileAccess (SFACC) | In progress | 71 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 66 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
+| `244B` | GetDirEntry (GDIEN) | In progress | 22 | `mon_244B_GetDirEntry` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
 | `254B` | GetErrorDevice (GERDV) | In progress | 34 | `mon_254B_GetErrorDevice` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
@@ -160,7 +161,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 125
+## Stub - 124
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -236,7 +237,6 @@ Table columns:
 | `236B` | SetPermanentOpen (SPERD) | Stub | 6 | `mon_236B_SetPermanentOpen` |  |
 | `240B` | AppendSpooling (APSPE) | Stub | 9 | `mon_240B_AppendSpooling` |  |
 | `243B` | GetDirNameIndex (FDINA) | Stub | 6 | `mon_243B_GetDirNameIndex` |  |
-| `244B` | GetDirEntry (GDIEN) | Stub | 15 | `mon_244B_GetDirEntry` |  |
 | `245B` | GetNameEntry (GNAEN) | Stub | 6 | `mon_245B_GetNameEntry` |  |
 | `246B` | ReserveDir (REDIR) | Stub | 6 | `mon_246B_ReserveDir` |  |
 | `247B` | ReleaseDir (RLDIR) | Stub | 6 | `mon_247B_ReleaseDir` |  |

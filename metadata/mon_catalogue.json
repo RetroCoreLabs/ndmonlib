@@ -7,8 +7,8 @@
   "not_started": 26,
   "state": {
    "validated": 23,
-   "in progress": 94,
-   "stub": 125,
+   "in progress": 95,
+   "stub": 124,
    "not started": 26
   },
   "with_variants": 3,
@@ -17,7 +17,7 @@
   "cpu": {
    "nd100": {
     "calls_with_form": 99,
-    "calls_running": 96,
+    "calls_running": 97,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 242,
-    "calls_running": 117,
+    "calls_running": 118,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 242,
-    "calls_running": 117,
+    "calls_running": 118,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -8921,7 +8921,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -9227,7 +9227,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -9408,7 +9408,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -12825,7 +12825,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -14044,7 +14044,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -14426,12 +14426,12 @@
    "yaml": "metadata/calls/244B_GetDirEntry.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_244B_GetDirEntry"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_244B_GetDirEntry.c",
-   "stop_sites": 1,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -14472,7 +14472,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -14483,11 +14483,16 @@
      "date": "2026-12-09",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "245B",
@@ -16539,7 +16544,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
      "state": "open"
     }
    ],

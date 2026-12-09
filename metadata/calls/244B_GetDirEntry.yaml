@@ -119,6 +119,22 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  status: partial
+  ndmonlib_handler: src/handlers/mon_244B_GetDirEntry.c
+  last_updated: '2026-12-09'
+  note: >-
+    ND-100 entry, directory index 0: skip, A 1, and the 42-byte entry the COSMOS file server also
+    sends for a remote GetDirEntry (one routine, mon_file_directory_entry, the owner's decision
+    2026-12-09): the name PACK-ONE' in bytes 10 to 25, 0 in bytes 0 to 9 and 26 to 37, the free
+    pages (a ceiling of 524288 pages of 2048 bytes less the pages of the host files) in bytes 38
+    to 41, high word first. A directory index other than 0 stops by name. The ND-500 entry stops by name (no ND-500 form measured; it gave -1 before).
+  verified:
+    - claim: "Directory 0 on the lane-2 pack: skip, A 1, PACK-ONE' in words 5 to 9 (ndmonlib gives the same name and flag)."
+      evidence: "nd-lang tools/image/nd100-probes/MONWE.MAC row e (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md); ndmonlib test_mon_handlers test_nd100_batch4"
+  unverified:
+    - "The head words (150004 001100 0 002500 0 on lane 2), the object, user and bit file pointers and the page counts are not the real pack's: ndmonlib gives 0 and the host page count by the owner's decision (ndmonlib BUGS M105, M90)."
+    - "Directory 1 gave 25B words of 0 and A 1 on lane 2; which directory indexes give an error was not measured. ndmonlib stops by name for every index other than 0."
 calling:
   nd100:
     measured:
@@ -144,3 +160,8 @@ changes:
     old: (none)
     new: 'calling.nd100: T the directory index, X the buffer; skip with the flag in A, the code in A at P+1'
     why: 'FILE-MANAGER of the sintranx sweep stops at it; measured on lane 2 with nd-lang probe MONWE'
+  - date: '2026-12-09'
+    field: emulation
+    old: (none)
+    new: 'emulation: partial; the ND-100 entry gives the file layer directory entry for index 0, A 1'
+    why: 'the owner decided the entry is the one the COSMOS file server sends (FILE-MANAGER of the sintranx sweep stopped at 244B)'

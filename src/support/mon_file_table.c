@@ -4966,6 +4966,42 @@ int mon_file_pages_used(uint32_t* pages, char* why, size_t why_max) {
     return 0;
 }
 
+/* The 42-byte directory entry of directory index 0, the one directory of the file layer: what MON
+ * 244B GetDirEntry (ND-100 and ND-500 entries) and the COSMOS file server's remote GetDirEntry both
+ * give, so both answer the same (one SINTRAN operation, one routine). The layout is the one lane 2
+ * gave (nd-lang probe MONWE row e, docs/measurements/nd100-calling-forms-batch4-2026-12-09.md) and the
+ * real D100 sent in the FA reply (libxmsg extras/tests/vectors/fa_stat_d102_d100.h); the values are
+ * the owner's decision (2026-12-09, BUGS.md M90 and M105):
+ *  - bytes 0-9, the head (D0 01 02 40 00 00 05 40 00 00 from the real D100), 0;
+ *  - bytes 10-25 the name PACK-ONE' (the file layer's one directory), the rest of the field 0;
+ *  - bytes 26-37, the object, user and bit file pointers, 0: the host has no such files;
+ *  - bytes 38-41, the unreserved pages, a ceiling of 1 GB (524288 pages of 2048 bytes) less the
+ *    pages all files of the root hold (mon_file_pages_used), high word first.
+ * The File-User reads only the name (NDInsight SINTRAN/XMSG/DOC/CARVE-FA-GETDIRENTRY-CLIENT-USE-2026-12-09.md
+ * section 7). 0; -1 a directory index other than 0; -2 the pages the files hold are not known (why
+ * set); -3 the files hold more than the ceiling. */
+int mon_file_directory_entry(uint32_t index, uint8_t entry[MON_FILE_DIR_ENTRY_BYTES], char* why, size_t why_max) {
+    static const char name[] = "PACK-ONE'";
+    uint32_t used = 0;
+    if (index != 0u) {
+        snprintf(why, why_max, "directory index %u: the file layer has one directory, index 0", (unsigned)index);
+        return -1;
+    }
+    if (mon_file_pages_used(&used, why, why_max) != 0) return -2;
+    if (used > MON_FILE_DIR_CEILING_PAGES) {
+        snprintf(why, why_max, "the files hold %u pages, more than the 1 GB ceiling", (unsigned)used);
+        return -3;
+    }
+    const uint32_t free_pages = MON_FILE_DIR_CEILING_PAGES - used;
+    memset(entry, 0, MON_FILE_DIR_ENTRY_BYTES);
+    memcpy(&entry[10], name, sizeof name - 1u);
+    entry[38] = (uint8_t)(free_pages >> 24);
+    entry[39] = (uint8_t)(free_pages >> 16);
+    entry[40] = (uint8_t)(free_pages >> 8);
+    entry[41] = (uint8_t)free_pages;
+    return 0;
+}
+
 /* The 64-byte entry of a closed file as the real *FA-SERVER sends it in the directory walk
  * (BUGS.md M90). Every word was compared with the on-disc object entry of the same file (the
  * private D100 copy's disc against the D100 statistics capture, read with ndfs-py). The entry is the object entry as it

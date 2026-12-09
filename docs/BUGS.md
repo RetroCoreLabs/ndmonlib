@@ -21,7 +21,7 @@ Open:
   with it first.
 - A caller that is RT by a NewUser asking for SYSTEM: stops by name. A program logged in as RT: stops by name.
 
-## M105 - ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B built; 215B and 244B measured, not built (open, 2026-12-09)
+## M105 - ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)
 
 Measured on lane 2 with nd-lang probes MONWE, MONWF and MONWG (user SYSTEM on terminal 1), nd-lang
 `docs/measurements/nd100-calling-forms-batch4-2026-12-09.md`.
@@ -44,9 +44,15 @@ Measured on lane 2 with nd-lang probes MONWE, MONWF and MONWG (user SYSTEM on te
 - 215B GetObjectEntry from the ND-100: form measured and generated, every case stops by name - an
   object entry is built only for an open file (mon_file_object_entry); the entry of a closed file
   found by its object index, and which indexes give 305B (777B did), are not built.
-- 244B GetDirEntry from the ND-100: form measured and generated, every case stops by name - a
-  sintranx root keeps no directory entry (PACK-ONE's name, pages, bit file and user file pointers);
-  where it should come from is the owner's decision.
+- 244B GetDirEntry from the ND-100: built for directory index 0 as the owner decided (2026-12-09):
+  the entry is the one the COSMOS file server sends for a remote GetDirEntry (M90), made by one
+  routine for both, mon_file_directory_entry - the name PACK-ONE' in words 5 to 9 as lane 2 gave,
+  0 in the head words and in the object, user and bit file pointers, the free pages (a 1 GB ceiling
+  less the pages of the host files) in words 19 and 20; A 1 as lane 2 gave for PACK-ONE. Not as
+  the real pack: the head words (150004 001100 0 002500 0 on lane 2), the pointers and the page
+  count. Stop by name: a directory index other than 0 (lane 2 gave 25B words of 0 and A 1 for
+  directory 1; which indexes give an error not measured), and a root whose pages cannot be counted
+  or pass the ceiling. The ND-500 entry gave -1; it now stops by name (no ND-500 form measured).
 - Not done: 315B LAMUFunction (TELNET-SERV-B05, XBU0001R), not measured.
 
 ## M104 - ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)

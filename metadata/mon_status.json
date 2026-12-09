@@ -5,8 +5,8 @@
   "total": 242,
   "counts": {
     "VALIDATED": 23,
-    "IN_PROGRESS": 94,
-    "NOT_IMPLEMENTED": 125
+    "IN_PROGRESS": 95,
+    "NOT_IMPLEMENTED": 124
   },
   "mismatch_count": 0,
   "handlers": [
@@ -2501,14 +2501,14 @@
       "decimal": 164,
       "short_name": "GDIEN",
       "long_name": "GetDirEntry",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_244B_GetDirEntry",
       "source_file": "src/handlers/mon_244B_GetDirEntry.c",
-      "loc": 15,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 22,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
       "description": "Gets information about a directory. The directory entry is returned. Appendix C describes the file s"

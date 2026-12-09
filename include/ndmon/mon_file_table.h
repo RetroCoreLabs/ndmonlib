@@ -372,6 +372,14 @@ int mon_file_store_pages(const char* host_path, char* why, size_t why_max);
  * with why set. */
 int mon_file_pages_used(uint32_t* pages, char* why, size_t why_max);
 
+/* The 42-byte directory entry of directory index 0 (PACK-ONE', pointers 0, free pages = a 1 GB
+ * ceiling less mon_file_pages_used): the one routine for MON 244B GetDirEntry and the COSMOS file
+ * server's remote GetDirEntry. 0; -1 an index other than 0; -2 the pages are not known; -3 the files
+ * hold more than the ceiling (why set on each). */
+#define MON_FILE_DIR_ENTRY_BYTES 42u
+#define MON_FILE_DIR_CEILING_PAGES 524288u
+int mon_file_directory_entry(uint32_t index, uint8_t entry[MON_FILE_DIR_ENTRY_BYTES], char* why, size_t why_max);
+
 /* A packed ND date word: year - 1950 (6 bits), month (4), day (5), hour (5), minute (6), second
  * (6). The year is the low 6 bits read as 1950 to 2013, as FILE-STATISTICS printed 1996. */
 typedef struct {
