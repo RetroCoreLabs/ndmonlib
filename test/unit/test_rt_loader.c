@@ -61,7 +61,8 @@ static void type(const char* line, MonRtLoaderNext next, const char* want) {
     MonRtLoaderNext r = mon_rt_loader_line(line, why, sizeof why);
     if (r != next) printf("  line \"%s\": result %d (%s)\n", line, (int)r, why);
     check(r == next, line);
-    expect(want, line);
+    if (want) expect(want, line);
+    else n = 0, out[0] = '\0';
 }
 
 static void run4(void) {
@@ -369,6 +370,167 @@ static void rt_host(void) {
     mon_rt_set_host(NULL);
 }
 
+/* The RT LOADER lines of the COSMOS MODE files COS-COSP-VSX-E02, COS-FSART-E02 and COS-XFTRA-E02,
+ * as lane 2 answered them typed at the * prompt as SYSTEM (nd-lang
+ * docs/measurements/rt-loader-cosmos-modes-lane2-2026-12-09.md): an empty line gives the prompt
+ * again; CLEAR-SEGMENT of a name no segment has: SEGMENT NAME NOT DEFINED; DELETE-PROGRAM of a
+ * name no RT program has: NO SUCH RT-PROGRAM NAME; NEW-SEGMENT <name>,...: NEW SEGMENT NO:; READ-BINARY
+ * and READ-PROGFILE print nothing; END-LOAD with no load operation open prints nothing;
+ * parameters split by spaces as by commas; CLEAR-SEGMENT of a segment with an RT program lists it
+ * and asks DELETING THIS RT-PROGRAM(S)?; READ-BINARY of a file not there: NO SUCH FILE NAME and
+ * PARAMETER NO.  1 IS ILLEGAL, the loader goes on; READ-BINARY onto a segment built before asks
+ * CHANGING EXISTING SEGMENT? until Y. The files here are hand-made: a BPUN with three words at
+ * 100B, a one-bank :PROG with three words at 0. */
+static void cosmos_modes(void) {
+    char root[] = "/tmp/ndmonlib-rtcos-XXXXXX";
+    char path[600], why[300], want[200];
+    unsigned seg_f = 0, seg_x = 0, seg_s = 0;
+    check(mkdtemp(root) != NULL, "a test root");
+    snprintf(path, sizeof path, "%s/SYSTEM", root);
+    (void)mkdir(path, 0755);
+    snprintf(path, sizeof path, "%s/COSMOS-BASIC", root);
+    (void)mkdir(path, 0755);
+    snprintf(path, sizeof path, "%s/USERS.JSON", root);
+    FILE* f = fopen(path, "w");
+    if (f) {
+        fputs("{\"users\": [{\"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0},"
+              " {\"name\": \"COSMOS-BASIC\", \"directory_index\": 0, \"user_index\": 1}]}", f);
+        fclose(f);
+    }
+    {
+        /* BPUN: a text part ending in "!", then address, count, the words, their sum (the three COSMOS
+         * files have exactly this shape: nothing after the sum). */
+        static const uint8_t tb[] = {'\r', '\n', '1', '!', 0, 0100, 0, 3, 0, 1, 0, 2, 0, 3, 0, 6};
+        snprintf(path, sizeof path, "%s/COSMOS-BASIC/TB.BPUN", root);
+        f = fopen(path, "wb");
+        if (f) {
+            fwrite(tb, 1, sizeof tb, f);
+            fclose(f);
+        }
+    }
+    {
+        uint8_t tp[512 + 6] = {0};
+        tp[6] = 0, tp[7] = 2;                /* Bank 1: 0 to 2 */
+        tp[8] = 0377, tp[9] = 0377;          /* Bank 2: first 177777B, last 0: none */
+        tp[12] = 0377, tp[13] = 0377;
+        tp[513] = 011, tp[515] = 022, tp[517] = 033;
+        snprintf(path, sizeof path, "%s/COSMOS-BASIC/TP.PROG", root);
+        f = fopen(path, "wb");
+        if (f) {
+            fwrite(tp, 1, sizeof tp, f);
+            fclose(f);
+        }
+    }
+    mon_config_set_sintran_root(root);
+    mon_config_set_current_user("SYSTEM");
+    snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+    mon_segments_forget();
+    mon_rt_forget();
+    {
+        char hp[1024], hw[300] = "";
+        const int r = mon_file_host_path_read("(COSMOS-BASIC)TB", "BPUN", hp, sizeof hp, hw, sizeof hw);
+        if (r != 0) printf("  (COSMOS-BASIC)TB not found: %s\n", hw);
+        check(r == 0, "(COSMOS-BASIC)TB:BPUN is found in the test root");
+    }
+
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for the COSMOS lines");
+    n = 0;
+    out[0] = '\0';
+    type("", MON_RT_LOADER_MORE, "*");
+    type("CLEAR-SEGMENT COSPOOL", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+    type("DELETE-PROGRAM FSART", MON_RT_LOADER_MORE, NL "NO SUCH RT-PROGRAM NAME" NL "*");
+    type("SET-PAGE-TABLE 1", MON_RT_LOADER_MORE, "*");
+
+    /* COS-FSART-E02 */
+    check(mon_rt_segment_new(0u, 0u, &seg_f, why, sizeof why) == 0, "a free number");
+    (void)mon_rt_segment_release(seg_f);
+    snprintf(want, sizeof want, "NEW SEGMENT NO:%6o" NL "*", seg_f);
+    type("NEW-SEGMENT FSASG,,DM,,,,,", MON_RT_LOADER_MORE, want);
+    type("READ-BINARY (COSMOS-BASIC)TB FSASG,,,", MON_RT_LOADER_MORE, "*");
+    {
+        const MonRtSegment* s = mon_rt_segment(seg_f);
+        check(s && s->ring == 0u && s->image.words && s->image.words[0100] == 1u && s->image.words[0101] == 2u &&
+                  s->image.words[0102] == 3u && s->image.low == 0100u && s->image.high == 0102u &&
+                  s->image.next == 0103u,
+              "READ-BINARY put the three words at 100B on FSASG, ring 0");
+    }
+    type("END-LOAD", MON_RT_LOADER_MORE, "*");
+    type("DECLARE-PROGRAM FSART,,,", MON_RT_LOADER_MORE, "*");
+    type("CHANGE-RT-DESCRIPTION FSART 40 FSASG 0 0,,,,", MON_RT_LOADER_MORE, "*");
+    {
+        const MonRtProgram* p = mon_rt_find("FSART");
+        check(p && p->initial.priority == 040u && p->initial.segment1 == seg_f && p->initial.segment2 == 0u &&
+                  p->start_address == 0u,
+              "FSART: priority 40B, segment one FSASG, start address 0");
+    }
+    type("END-LOAD", MON_RT_LOADER_MORE, "*");
+
+    /* COS-XFTRA-E02 */
+    snprintf(want, sizeof want, "NEW SEGMENT NO:%6o" NL "*", seg_f + 1u);
+    type("NEW-SEGMENT XFTRAD,2,,,,,,,,,,,,,,,", MON_RT_LOADER_MORE, want);
+    seg_x = seg_f + 1u;
+    type("READ-PROGFILE (COSMOS-BASIC)TP,,,,,", MON_RT_LOADER_MORE, "*");
+    {
+        const MonRtSegment* s = mon_rt_segment(seg_x);
+        check(s && s->ring == 2u && s->image.words && s->image.words[0] == 011u && s->image.words[1] == 022u &&
+                  s->image.words[2] == 033u && s->image.low == 0u && s->image.high == 2u,
+              "READ-PROGFILE put Bank 1 at 0 on XFTRAD");
+    }
+    type("END-LOAD", MON_RT_LOADER_MORE, "*");
+    type("DECLARE-PROGRAM XFTRAD,,", MON_RT_LOADER_MORE, "*");
+    type("CHANGE-RT-DESCRIPTION XFTRAD 30 XFTRAD,,0,,,,,,", MON_RT_LOADER_MORE, "*");
+    check(mon_rt_find("XFTRAD") && mon_rt_find("XFTRAD")->initial.segment1 == seg_x &&
+              mon_rt_find("XFTRAD")->initial.priority == 030u,
+          "XFTRAD: priority 30B on segment XFTRAD");
+
+    /* the second run of COS-FSART-E02 and COS-XFTRA-E02 */
+    type("DELETE-PROGRAM FSART", MON_RT_LOADER_MORE, "*");
+    check(mon_rt_find("FSART") == NULL, "FSART deleted");
+    type("CLEAR-SEGMENT FSASG", MON_RT_LOADER_MORE, "*");
+    check(mon_rt_segment(seg_f) == NULL, "FSASG cleared");
+    type("CLEAR-SEGMENT XFTRAD", MON_RT_LOADER_MORE,
+         NL "RT-PROGRAMS ON SEGMENT:" NL NL " XFTRAD " NL NL "DELETING THIS RT-PROGRAM(S)? ");
+    type("NO", MON_RT_LOADER_MORE, "*");
+    check(mon_rt_find("XFTRAD") && mon_rt_segment(seg_x), "NO keeps XFTRAD and its segment");
+    type("CLEAR-SEGMENT XFTRAD", MON_RT_LOADER_MORE,
+         NL "RT-PROGRAMS ON SEGMENT:" NL NL " XFTRAD " NL NL "DELETING THIS RT-PROGRAM(S)? ");
+    type("YES", MON_RT_LOADER_MORE, "*");
+    check(!mon_rt_find("XFTRAD") && !mon_rt_segment(seg_x), "YES deletes XFTRAD and clears its segment");
+
+    /* READ-BINARY of a file not there, outside a job: the loader goes on */
+    type("READ-BINARY (COSMOS-BASIC)NOSUCHF,22", MON_RT_LOADER_MORE,
+         NL "NO SUCH FILE NAME" NL NL "PARAMETER NO.  1 IS ILLEGAL" NL "*");
+
+    /* READ-BINARY onto a segment built before: CHANGING EXISTING SEGMENT? until Y */
+    type("NEW-SEGMENT COSPOOL,2,DM,,,,,,,", MON_RT_LOADER_MORE, NULL);
+    seg_s = 0u;
+    for (size_t i = 0; i < mon_system()->rt.segment_count; i++)
+        if (strcmp(mon_system()->rt.segments[i].name, "COSPOOL") == 0) seg_s = mon_system()->rt.segments[i].number;
+    check(seg_s != 0u, "NEW-SEGMENT COSPOOL made a segment");
+    type("READ-BINARY (COSMOS-BASIC)TB,COSPOOL,,,", MON_RT_LOADER_MORE, "*");
+    type("END-LOAD", MON_RT_LOADER_MORE, "*");
+    type("READ-BINARY (COSMOS-BASIC)TB COSPOOL", MON_RT_LOADER_MORE, NL "CHANGING EXISTING SEGMENT? ");
+    type("", MON_RT_LOADER_MORE, NL "CHANGING EXISTING SEGMENT? ");
+    type("RT-LOADER", MON_RT_LOADER_MORE, NL "CHANGING EXISTING SEGMENT? ");
+    type("Y", MON_RT_LOADER_MORE, "*");
+
+    /* COS-COSP-VSX-E02's short forms on a program that is there */
+    type("DECLARE-PROGRAM COSPO,,", MON_RT_LOADER_MORE, "*");
+    type("CHANGE-RT-DESCRIPTION COSPO,54,COSPOOL,,,,,,,,", MON_RT_LOADER_MORE, "*");
+    check(mon_rt_find("COSPO") && mon_rt_find("COSPO")->initial.segment1 == seg_s, "COSPO on COSPOOL");
+    type("CHANGE-RT-DESCRIPTION COSPO,,0,,,,,,,", MON_RT_LOADER_MORE, "*");
+    check(mon_rt_find("COSPO") && mon_rt_find("COSPO")->initial.segment1 == 0u &&
+              mon_rt_find("COSPO")->initial.priority == 054u,
+          "COSPO,,0: segment one 0, the priority kept (ND-60.051.8: a blank is the old value)");
+    /* WRITE-SEGMENTS' MASS ADDR. is the segment's place in SINTRAN's segment file: not kept here */
+    type("WRITE-SEGMENT COSPOOL,,,,", MON_RT_LOADER_STOP, "");
+
+    mon_rt_forget();
+    mon_segments_forget();
+    snprintf(path, sizeof path, "rm -rf '%s'", root);
+    if (system(path) != 0) printf("could not remove %s\n", root);
+}
+
 int main(void) {
     mon_init();   /* the console session is the one served */
     snprintf(mon_system()->sintran_root, sizeof mon_system()->sintran_root, "%s", "/nonexistent-ndmonlib-rt-test");
@@ -382,6 +544,7 @@ int main(void) {
     rt_commands();
     rt_host();
     names_rtl5();
+    cosmos_modes();
     mon_file_table_set_console(NULL);
     printf("rt_loader: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

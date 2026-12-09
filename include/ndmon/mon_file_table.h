@@ -421,6 +421,13 @@ int mon_file_host_load(const char* path, size_t max, uint8_t** p, size_t* n);
 int mon_file_host_path(const char* spec, const char* default_type, char* path, size_t path_max,
                        char* why, size_t why_max);
 
+/* As mon_file_host_path, but a file of another user named in brackets is found when the file's
+ * access gives the logged-in user R (the file-rights layer, mon_rights_for_user); else
+ * MON_ERR_NOT_DIRECTORY_ACCESS. For reading another user's file: lane 2's RT LOADER as SYSTEM read
+ * (COSMOS-BASIC)COS-COSP-VSX-E02:BPUN (nd-lang rt-loader-cosmos-modes-lane2-2026-12-09.md). */
+int mon_file_host_path_read(const char* spec, const char* default_type, char* path, size_t path_max,
+                            char* why, size_t why_max);
+
 /* A new file of `pages` pages, the checks in SINTRAN III's order (CreateFile, 006-S3FS MCRFI
  * 115430B; nd-lang docs/measurements/moncall-221b-pages-2026-12-02.md):
  *   the file is there                      MON_FILE_CREATE_EXISTS (076B)

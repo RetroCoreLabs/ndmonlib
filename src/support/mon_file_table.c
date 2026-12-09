@@ -851,6 +851,23 @@ int mon_file_host_path(const char* spec, const char* default_type, char* path, s
                          path_max, why, why_max);
 }
 
+int mon_file_host_path_read(const char* spec, const char* default_type, char* path, size_t path_max,
+                            char* why, size_t why_max) {
+    SintranFileName fn;
+    char me_upper[SINTRAN_MAX_USER + 1];
+    char owner[64];
+    char rwhy[1200];
+    unsigned word, tier;
+    const int r = find_existing(spec, 0, default_type, &fn, me_upper, path, path_max, why, why_max);
+    if (r) return r;
+    if (!fn.user[0] || strcmp(fn.user, me_upper) == 0) return 0;
+    /* Another user's file: its access word decides, as for SET-FILE-ACCESS above. */
+    if (mon_rights_of_file(path, &word, owner, sizeof owner, rwhy, sizeof rwhy) != 0 ||
+        mon_rights_for_user(path, me_upper, &tier, rwhy, sizeof rwhy) != 0)
+        return delete_stop(why, why_max, rwhy);
+    return (tier & MON_RIGHT_R) ? 0 : MON_ERR_NOT_DIRECTORY_ACCESS;
+}
+
 /* A new, empty host file that only the user of this process can read, from the moment it is
  * made. 0, or an errno (EEXIST: it is there). */
 #ifdef _WIN32

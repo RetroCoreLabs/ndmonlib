@@ -106,15 +106,34 @@ static const char* const change_prompts[8] = {
     "START ADDRESS: ", "RING: ", "INITIAL PAGE TABLE: ", "ALTERNATIVE PAGE TABLE: ",
 };
 
-enum { Q_NONE = 0, Q_DECLARE_ADDRESS, Q_CHANGE, Q_WRITE_PROGRAMS_OUTPUT, Q_WRITE_REFERENCES_OUTPUT };
+enum {
+    Q_NONE = 0,
+    Q_DECLARE_ADDRESS,
+    Q_CHANGE,
+    Q_WRITE_PROGRAMS_OUTPUT,
+    Q_WRITE_REFERENCES_OUTPUT,
+    Q_CLEAR_DELETE,      /* CLEAR-SEGMENT: DELETING THIS RT-PROGRAM(S)? */
+    Q_CHANGING_EXISTING  /* READ-BINARY onto a segment built before: CHANGING EXISTING SEGMENT? */
+};
 
 #define FIELD_MAX 64
 #define LOAD_SEGMENTS_MAX 8
+/* The most parameters a line is cut into here: COS-XFTRA-E02's NEW-SEGMENT has 17, all after the
+ * second empty. */
+#define FIELDS_MAX 24
+/* The longest segment or RT program name the loader was seen to take (COSPOOL, 7 characters).
+ * CLEAR-SEGMENT NOSUCHSG and DELETE-PROGRAM NOSUCHRT, 8 characters each, answered ILLEGAL PARAMETER
+ * TYPE on lane 2 where the 7-character names not there answered SEGMENT NAME NOT DEFINED and NO
+ * SUCH RT-PROGRAM NAME; that the length is the reason is not known, so a longer name stops. */
+#define NAME_MAX_SEEN 7
 
 typedef struct MonRtLoader {
     int question;
     int change_asked;                     /* Q_CHANGE: how many answers are in */
     char fields[8][FIELD_MAX];            /* Q_CHANGE: the answers; Q_DECLARE_ADDRESS: [0] the name */
+    unsigned pending_segment;             /* Q_CLEAR_DELETE, Q_CHANGING_EXISTING: the segment */
+    char pending_path[1024];              /* Q_CHANGING_EXISTING: the host path of the BPUN */
+    char pending_file[FIELD_MAX];         /* Q_CHANGING_EXISTING: the file name as typed */
     bool load_open;                       /* a load operation is open (NEW-SEGMENT ... END-LOAD) */
     unsigned load_segments[LOAD_SEGMENTS_MAX];
     size_t load_count;
@@ -183,27 +202,58 @@ void mon_rt_loader_session_gone(struct MonSession* s) {
 
 /* ---- the line cut into the command word and its parameters ---- */
 
-/* Splits `text` at commas into at most `max` fields (spaces around a field dropped); returns the
- * count. Text after the command word starts after one separator, a space or a comma. */
+/* Splits `text` into at most `max` fields; returns the count (fields past `max` are counted, not
+ * kept). A comma ends a field, and so do spaces: lane 2 took "FSART 40 FSASG 0 0,,,," as FSART, 40,
+ * FSASG, 0, 0 and four empty ones, and "READ-BINARY (COSMOS-BASIC)COS-FSART-E02 FSASG,,," with FSASG
+ * as the segment (nd-lang docs/measurements/rt-loader-cosmos-modes-lane2-2026-12-09.md). Spaces next
+ * to a comma are taken as part of that comma (no such line was measured). Text after the command
+ * word starts after one separator, a space or a comma. */
 static int cut(const char* text, char fields[][FIELD_MAX], int max) {
     int count = 0;
     const char* p = text;
+    while (*p == ' ') p++;
     if (*p == '\0') return 0;
     for (;;) {
-        const char* e = strchr(p, ',');
-        size_t len = e ? (size_t)(e - p) : strlen(p);
-        while (len && *p == ' ') { p++; len--; }
-        while (len && p[len - 1u] == ' ') len--;
+        const char* s = p;
+        while (*p && *p != ',' && *p != ' ') p++;
+        size_t len = (size_t)(p - s);
         if (count < max) {
             if (len >= FIELD_MAX) len = FIELD_MAX - 1u;
-            memcpy(fields[count], p, len);
+            memcpy(fields[count], s, len);
             fields[count][len] = '\0';
         }
         count++;
-        if (!e) break;
-        p = e + 1;
+        const char* q = p;
+        while (*q == ' ') q++;
+        if (*q == ',') {
+            p = q + 1;
+            while (*p == ' ') p++;
+        } else if (*q == '\0') {
+            break;
+        } else {
+            p = q;   /* spaces alone end the field */
+        }
     }
     return count;
+}
+
+/* 1 when fields [from, count) are all empty (count may be past max: those were not kept and are
+ * taken as not empty unless count <= max). */
+static bool rest_empty(char fields[][FIELD_MAX], int from, int count, int max) {
+    if (count > max) return false;
+    for (int i = from; i < count; i++)
+        if (fields[i][0]) return false;
+    return true;
+}
+
+/* A segment or RT program name as the COSMOS MODE files give them: a letter, then letters, digits
+ * or hyphens, at most NAME_MAX_SEEN characters. */
+static bool name_text(const char* s) {
+    size_t len = strlen(s);
+    if (len == 0u || len > NAME_MAX_SEEN || s[0] < 'A' || s[0] > 'Z') return false;
+    for (size_t i = 1; i < len; i++)
+        if (!((s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= '0' && s[i] <= '9') || s[i] == '-')) return false;
+    return true;
 }
 
 /* An octal number of digits 0-7: 1 and *v. A number with an 8 or 9: 2. Anything else: 0. */
@@ -224,10 +274,13 @@ static int number(const char* s, unsigned* v) {
 
 /* A segment field: an octal number, or the text a NEW-SEGMENT with an 8 or 9 in its number was given
  * (run RTL3: NEW-SEGMENT 2529,2,,, made segment 132B, and 2529 then stood for it in LOAD and at
- * SEGMENT ONE; RELEASE-SEGMENT 2529 before that: SEGMENT NAME NOT DEFINED). 1: *seg is the number;
- * 2: the text names the segment *seg; 3: a number with an 8 or 9 that names none; 0: anything else. */
+ * SEGMENT ONE; RELEASE-SEGMENT 2529 before that: SEGMENT NAME NOT DEFINED), or a name a NEW-SEGMENT
+ * was given (NEW-SEGMENT COSPOOL,2,DM,,,,,,, then READ-BINARY ...,COSPOOL and CHANGE-RT-DESCRIPTION
+ * COSPO,,COSPOOL on lane 2). 1: *seg is the number; 2: the text names the segment *seg; 3: a number
+ * with an 8 or 9 that names none; 4: a name (name_text) no segment has; 0: anything else. */
 static int segment_field(const char* s, unsigned* seg) {
-    const int kind = number(s, seg);
+    int kind = number(s, seg);
+    if (kind == 0 && name_text(s)) kind = 2;
     if (kind != 2) return kind;
     const MonRtTable* t = &mon_system()->rt;
     for (size_t i = 0; i < t->segment_count; i++) {
@@ -236,20 +289,20 @@ static int segment_field(const char* s, unsigned* seg) {
             return 2;
         }
     }
-    return 3;
+    return (s[0] >= '0' && s[0] <= '9') ? 3 : 4;
 }
 
-/* A segment of the open load operation nothing was loaded on. */
+/* A loader segment nothing was loaded on (by LOAD, READ-BINARY or READ-PROGFILE). */
 static bool empty_segment(unsigned n) {
     const MonRtSegment* s = mon_rt_segment(n);
-    return s && s->brf_count == 0u;
+    return s && !s->image.loaded;
 }
 
 /* ---- the commands ---- */
 
 static MonRtLoaderNext new_segment(MonRtLoader* l, const char* params, char* why, size_t why_max) {
-    char f[5][FIELD_MAX] = {{0}};
-    const int count = cut(params, f, 5);
+    char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+    const int count = cut(params, f, FIELDS_MAX);
     unsigned seg = 0, ring = 0, got;
     char msg[64];
     /* A third NEW-SEGMENT in one load operation (run 4: "NEW-SEGMENT,2,,,", after two): THIS COMMAND
@@ -257,14 +310,24 @@ static MonRtLoaderNext new_segment(MonRtLoader* l, const char* params, char* why
      * answer came before either mattered; that it is the count that refuses is read from this one
      * case (BUGS.md M72). */
     if (l->new_segment_count >= 2u) return refuse("THIS COMMAND IS NOT ALLOWED NOW");
-    if (count != 5 || f[2][0] || f[3][0] || f[4][0])
-        return stop(why, why_max, "NEW-SEGMENT with a segment type, protection bits or WP/NP, or not five parameters");
-    if (number(f[1], &ring) != 1) return stop(why, why_max, "NEW-SEGMENT with no ring or a ring that is no octal number");
+    /* Measured forms: five parameters (run 4), and more when those after the fifth are empty
+     * (COS-COSP-VSX-E02 "COSPOOL,2,DM,,,,,,,", COS-XFTRA-E02 "XFTRAD,2,,,,,,,,,,,,,,,"); segment
+     * type DM (WRITE-SEGMENTS then showed DEMAND); an empty ring is ring 0 (COS-FSART-E02
+     * "FSASG,,DM,,,,," and WRITE-SEGMENTS FSASG showed RING 0, as ND-60.051.8 NEW-SEGMENT says). */
+    if (count < 5 || f[3][0] || f[4][0] || !rest_empty(f, 5, count, FIELDS_MAX))
+        return stop(why, why_max, "NEW-SEGMENT with protection bits or WP/NP, or fewer than five parameters");
+    if (f[2][0] && strcmp(f[2], "DM") != 0) return stop(why, why_max, "NEW-SEGMENT with a segment type other than DM");
+    if (f[1][0] && number(f[1], &ring) != 1) return stop(why, why_max, "NEW-SEGMENT with a ring that is no octal number");
     if (f[0][0] == '\0') return stop(why, why_max, "NEW-SEGMENT with no segment number");
     if (l->load_count >= LOAD_SEGMENTS_MAX) return stop(why, why_max, "too many segments in one load operation");
-    const int kind = number(f[0], &seg);
-    if (kind == 0) return stop(why, why_max, "NEW-SEGMENT with a segment that is no number");
+    int kind = number(f[0], &seg);
+    if (kind == 0 && name_text(f[0])) kind = 3;   /* a name: COSPOOL, FSASG, XFTRAD */
+    if (kind == 0) return stop(why, why_max, "NEW-SEGMENT with a segment that is no number and no name");
     if (kind == 1 && mon_rt_segment(seg)) return stop(why, why_max, "NEW-SEGMENT of a number the loader has already");
+    if (kind != 1) {
+        unsigned other;
+        if (segment_field(f[0], &other) == 2) return stop(why, why_max, "NEW-SEGMENT of a name a segment has already");
+    }
     if (mon_rt_segment_new(kind == 1 ? seg : 0u, ring, &got, why, why_max) != 0) {
         end_loader();
         return MON_RT_LOADER_STOP;
@@ -272,8 +335,9 @@ static MonRtLoaderNext new_segment(MonRtLoader* l, const char* params, char* why
     l->load_open = true;
     l->load_segments[l->load_count++] = got;
     l->new_segment_count++;
-    if (kind == 2) {
-        snprintf(mon_rt_segment(got)->name, sizeof mon_rt_segment(got)->name, "%s", f[0]);
+    mon_rt_segment(got)->demand = f[2][0] != '\0';
+    if (kind != 1) {
+        snprintf(mon_rt_segment(got)->name, sizeof mon_rt_segment(got)->name, "%.*s", MON_RT_NAME_MAX, f[0]);
         snprintf(msg, sizeof msg, "NEW SEGMENT NO:%6o\r\n", got);
         out_text(msg);
     }
@@ -293,10 +357,13 @@ static MonRtLoaderNext declare_done(const char* name, const char* address, char*
 }
 
 static MonRtLoaderNext declare_program(MonRtLoader* l, const char* params, char* why, size_t why_max) {
-    char f[2][FIELD_MAX] = {{0}};
-    const int count = cut(params, f, 2);
-    if (count == 0 || !f[0][0] || count > 2) return stop(why, why_max, "DECLARE-PROGRAM with no name or more than two parameters");
-    if (count == 2) return declare_done(f[0], f[1], why, why_max);
+    char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+    const int count = cut(params, f, FIELDS_MAX);
+    /* "FSART,,," (COS-FSART-E02) and "XFTRAD,," (COS-XFTRA-E02): the parameters after the address
+     * empty, answered with the prompt on lane 2. */
+    if (count == 0 || !f[0][0] || !rest_empty(f, 2, count, FIELDS_MAX))
+        return stop(why, why_max, "DECLARE-PROGRAM with no name or a third parameter that is not empty");
+    if (count >= 2) return declare_done(f[0], f[1], why, why_max);
     snprintf(l->fields[0], FIELD_MAX, "%s", f[0]);
     l->question = Q_DECLARE_ADDRESS;
     out_text("RT-DESCRIPTION ADDRESS: ");
@@ -305,37 +372,60 @@ static MonRtLoaderNext declare_program(MonRtLoader* l, const char* params, char*
 
 /* CHANGE-RT-DESCRIPTION with all eight answers in. Measured: SEGMENT ONE a segment nothing was
  * loaded on gives PARAMETER NO.  3 IS ILLEGAL (run 4, inside the load operation and after it).
- * The rest (run 1 and run 3): PRIORITY octal; RING blank 2; INITIAL PAGE TABLE blank 1B;
- * ALTERNATIVE PAGE TABLE blank 1B; START ADDRESS blank 0B. */
+ * The rest (run 1 and run 3), for a program just declared: PRIORITY octal; RING blank 2; INITIAL
+ * PAGE TABLE blank 1B; ALTERNATIVE PAGE TABLE blank 1B; START ADDRESS blank 0B.
+ * For a program CHANGE-RT-DESCRIPTION has set before, a blank keeps the old value (ND-60.051.8
+ * CHANGE-RT-DESCRIPTION: "The default values of the parameters are their old values"); lane 2 took
+ * COS-COSP-VSX-E02's "COSPO,,0,,,,,,," and "COSPO,,COSPOOL,,,,,,,," with the prompt, and LIST-RT-
+ * DESCRIPTION COSPO then showed its priority 54B kept. Segment one, segment two or start address 0
+ * is the value 0 ("FSART 40 FSASG 0 0", "XFTRAD 30 XFTRAD,,0"; 0 as no segment two is the
+ * manual's DEFINE-PROGRAM example). A program never set (NPIT still 0) with a blank priority or
+ * segment one was not measured and stops. */
 static MonRtLoaderNext change_done(MonRtLoader* l, char* why, size_t why_max) {
     char (*f)[FIELD_MAX] = l->fields;
-    unsigned seg1 = 0, prio = 0, ring = 2, npit = 1;
+    unsigned seg1 = 0, seg2 = 0, start = 0, prio = 0, ring = 2, npit = 1;
     MonRtProgram* p;
     l->question = Q_NONE;
-    const int seg_kind = segment_field(f[2], &seg1);
+    const int seg_kind = f[2][0] ? segment_field(f[2], &seg1) : -1;
     if ((seg_kind == 1 || seg_kind == 2) && empty_segment(seg1)) return refuse("PARAMETER NO.  3 IS ILLEGAL");
     p = mon_rt_find(f[0]);
     if (!p) return stop(why, why_max, "CHANGE-RT-DESCRIPTION of an RT program that is not there (NO SUCH RT-PROGRAM NAME, its framing not kept)");
     if (l->load_open) return stop(why, why_max, "CHANGE-RT-DESCRIPTION inside a load operation (THIS COMMAND IS NOT ALLOWED NOW, its framing not kept)");
-    if (number(f[1], &prio) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a priority that is no octal number");
-    if ((seg_kind != 1 && seg_kind != 2) || !mon_rt_segment(seg1)) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with segment one not a loader segment");
-    if (f[3][0] || f[4][0] || f[7][0]) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with segment two, a start address or an alternative page table");
+    const bool fresh = p->initial.npit == 0u;
+    if (fresh && (!f[1][0] || !f[2][0]))
+        return stop(why, why_max, "CHANGE-RT-DESCRIPTION of a program never set, with a blank priority or segment one");
+    if (f[1][0] && number(f[1], &prio) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a priority that is no octal number");
+    if (seg_kind != -1 && !(seg_kind == 1 && seg1 == 0u) && ((seg_kind != 1 && seg_kind != 2) || !mon_rt_segment(seg1)))
+        return stop(why, why_max, "CHANGE-RT-DESCRIPTION with segment one not 0 and not a loader segment");
+    if (f[3][0] && (number(f[3], &seg2) != 1 || seg2 != 0u))
+        return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a segment two other than 0");
+    if (f[4][0] && number(f[4], &start) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a start address that is no octal number");
+    if (f[7][0]) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with an alternative page table");
     if (f[5][0] && number(f[5], &ring) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a ring that is no octal number");
     if (f[6][0] && number(f[6], &npit) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with an initial page table that is no octal number");
-    p->initial.priority = prio;
-    p->initial.segment1 = seg1;
-    p->initial.segment2 = 0;
-    p->initial.ring = ring;
-    p->initial.npit = npit;
-    p->initial.apit = 1;
-    p->actual.priority = prio;
+    if (f[1][0]) {
+        p->initial.priority = prio;
+        p->actual.priority = prio;
+    }
+    if (f[2][0]) p->initial.segment1 = seg1;
+    if (f[3][0] || fresh) p->initial.segment2 = 0;
+    if (f[4][0]) p->start_address = start;
+    if (f[5][0] || fresh) p->initial.ring = ring;
+    if (f[6][0] || fresh) p->initial.npit = npit;
+    if (fresh) p->initial.apit = 1;
     prompt();
     return MON_RT_LOADER_MORE;
 }
 
 static MonRtLoaderNext change_rt(MonRtLoader* l, const char* params, char* why, size_t why_max) {
-    const int count = cut(params, l->fields, 8);
-    if (count == 8) {
+    char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+    const int count = cut(params, f, FIELDS_MAX);
+    /* Eight parameters, or more with those after the eighth empty (COS-FSART-E02 has nine,
+     * COS-COSP-VSX-E02 ten and eleven, COS-XFTRA-E02 ten; all answered with the prompt). */
+    if (count >= 8) {
+        if (!rest_empty(f, 8, count, FIELDS_MAX))
+            return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a ninth parameter that is not empty");
+        for (int i = 0; i < 8; i++) memcpy(l->fields[i], f[i], FIELD_MAX);
         l->change_asked = 8;
         return change_done(l, why, why_max);
     }
@@ -358,7 +448,12 @@ static MonRtLoaderNext release_segment(const char* params, char* why, size_t why
 
 static MonRtLoaderNext end_load(MonRtLoader* l, const char* params, char* why, size_t why_max) {
     if (params[0]) return stop(why, why_max, "END-LOAD with parameters");
-    if (!l->load_open) return stop(why, why_max, "END-LOAD with no load operation open");
+    if (!l->load_open) {
+        /* COS-FSART-E02's second END-LOAD, after DECLARE-PROGRAM and CHANGE-RT-DESCRIPTION: only the
+         * prompt on lane 2. */
+        prompt();
+        return MON_RT_LOADER_MORE;
+    }
     /* Run RTL2 ended with nothing undefined; what END-LOAD says and leaves in the reference words
      * otherwise is not measured (BUGS.md M73). */
     if (mon_rt_link_undefined_count(l->link) != 0u) return stop(why, why_max, "END-LOAD with undefined symbols");
@@ -440,6 +535,245 @@ static MonRtLoaderNext load(MonRtLoader* l, const char* params, char* why, size_
     return MON_RT_LOADER_MORE;
 }
 
+/* ---- COS-COSP-VSX-E02, COS-FSART-E02, COS-XFTRA-E02 (nd-lang
+ * docs/measurements/rt-loader-cosmos-modes-lane2-2026-12-09.md, lane 2, typed as SYSTEM) ---- */
+
+#define SEGMENT_WORDS 0200000u   /* 64K words, as mon_rt_brf.c's image */
+
+/* Puts `count` words from `from` (big-endian bytes) on the image at `address`. */
+/* A stop by name from a helper that answers 0 or -1. */
+static int fail(char* why, size_t why_max, const char* text) {
+    (void)stop(why, why_max, text);
+    return -1;
+}
+
+static int put_words(MonRtImage* im, unsigned address, const uint8_t* from, unsigned count, char* why, size_t why_max) {
+    if (count == 0u || (size_t)address + count > SEGMENT_WORDS) return fail(why, why_max, "words outside 0 to 177777B");
+    if (!im->words && !(im->words = calloc(SEGMENT_WORDS, sizeof *im->words)))
+        return fail(why, why_max, "no memory for the segment's words");
+    for (unsigned i = 0; i < count; i++)
+        im->words[address + i] = (uint16_t)((from[2u * i] << 8) | from[2u * i + 1u]);
+    const unsigned last = address + count - 1u;
+    if (!im->loaded || address < im->low) im->low = address;
+    if (!im->loaded || last > im->high) im->high = last;
+    /* READ-BINARY: "the load address on this segment will be set equal to the last address loaded
+     * into plus one" (ND-60.051.8). */
+    im->next = last + 1u;
+    im->loaded = 1;
+    return 0;
+}
+
+/* The binary block of a BPUN onto segment `seg`. The shape is that of the three COSMOS files
+ * (COS-COSP-VSX-E02, COS-FSART-E02, COS-FAU-VSX-E03, each checked byte for byte): a text part read
+ * with parity masked, up to the first '!'; then the address, the word count, the words, and their
+ * sum modulo 2^16, all big-endian, and nothing after it. WRITE-SEGMENTS after the load showed the
+ * segment's lower address 0 and upper address the block's last word rounded up to its page end
+ * (COSPOOL 0 to 43777B from address 0 count 44000B; FSASG 0 to 101777B from count 100122B): only the
+ * binary block is put, not the bootstrap the text part deposits. Another shape stops by name. */
+static int load_bpun(unsigned seg, const char* file, const char* path, char* why, size_t why_max) {
+    uint8_t* d = NULL;
+    size_t n = 0, i = 0;
+    MonRtSegment* s = mon_rt_segment(seg);
+    if (!s) return fail(why, why_max, "READ-BINARY onto a segment the loader does not have");
+    if (mon_file_host_load(path, 4u * 1024u * 1024u, &d, &n) != 0) return fail(why, why_max, "READ-BINARY of a file that cannot be read");
+    while (i < n && (d[i] & 0177u) != '!') i++;
+    if (i + 5u > n) {
+        free(d);
+        return fail(why, why_max, "READ-BINARY of a BPUN with no '!' or no block header");
+    }
+    const unsigned address = (unsigned)((d[i + 1u] << 8) | d[i + 2u]);
+    const unsigned count = (unsigned)((d[i + 3u] << 8) | d[i + 4u]);
+    const size_t body = i + 5u;
+    if (body + 2u * (size_t)count + 2u != n) {
+        free(d);
+        return fail(why, why_max, "READ-BINARY of a BPUN with more or fewer bytes than one block and its sum");
+    }
+    unsigned sum = 0;
+    for (unsigned k = 0; k < count; k++) sum += (unsigned)((d[body + 2u * k] << 8) | d[body + 2u * k + 1u]);
+    const unsigned given = (unsigned)((d[n - 2u] << 8) | d[n - 1u]);
+    if ((sum & 0177777u) != given) {
+        free(d);
+        return fail(why, why_max, "READ-BINARY of a BPUN whose sum is wrong (the loader's answer)");
+    }
+    const int r = put_words(&s->image, address, d + body, count, why, why_max);
+    free(d);
+    if (r != 0) return -1;
+    s->pages = (s->image.high + 02000u) / 02000u;   /* 1K-word pages up to the highest word */
+    char t[120];
+    (void)mon_rt_segment_add_brf(seg, file, t, sizeof t);
+    return 0;
+}
+
+/* READ-BINARY <file> <segment> (ND-60.051.8 READ-BINARY). Measured: onto a segment NEW-SEGMENT made
+ * in this load operation, nothing printed; onto a segment that was there before (22 in
+ * COS-FAU-VSX-E03) CR LF "CHANGING EXISTING SEGMENT? ", asked again for every answer but Y (an empty
+ * line, RT-LOADER and a READ-BINARY line were each answered so); a file not there, outside a job:
+ * CR LF "NO SUCH FILE NAME" CR LF CR LF "PARAMETER NO.  1 IS ILLEGAL" CR LF and the prompt, the
+ * loader going on (its next line RT-LOADER gave NO SUCH COMMAND). A segment ndmonlib has no words
+ * for (SINTRAN III's own, such as 22) stops by name. */
+static MonRtLoaderNext read_binary(MonRtLoader* l, const char* params, char* why, size_t why_max) {
+    char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+    const int count = cut(params, f, FIELDS_MAX);
+    char path[1024], text[300], m[400];
+    unsigned seg = 0;
+    if (count < 2 || !f[0][0] || !f[1][0] || !rest_empty(f, 2, count, FIELDS_MAX))
+        return stop(why, why_max, "READ-BINARY without both its file and its segment, or with a third parameter");
+    text[0] = '\0';
+    if (mon_file_host_path_read(f[0], "BPUN", path, sizeof path, text, sizeof text) != 0) {
+        if (mon_mode_running()) {
+            snprintf(m, sizeof m, "READ-BINARY of a file that cannot be found (%s) inside a job", text[0] ? text : f[0]);
+            return stop(why, why_max, m);
+        }
+        out_text("\r\nNO SUCH FILE NAME\r\n\r\nPARAMETER NO.  1 IS ILLEGAL\r\n");
+        prompt();
+        return MON_RT_LOADER_MORE;
+    }
+    const int kind = segment_field(f[1], &seg);
+    if (kind != 1 && kind != 2) return stop(why, why_max, "READ-BINARY onto a segment that is no number and no segment's name");
+    if (seg == 0u) return stop(why, why_max, "READ-BINARY onto RTCOMMON (segment 0)");
+    if (!mon_rt_segment(seg)) {
+        snprintf(m, sizeof m, "READ-BINARY onto segment %oB, which ndmonlib's RT LOADER did not build (a SINTRAN III "
+                              "segment: ndmonlib has no words for it)", seg);
+        return stop(why, why_max, m);
+    }
+    if (l->load_open && in_load(l, seg)) {
+        if (load_bpun(seg, f[0], path, why, why_max) != 0) return MON_RT_LOADER_STOP;
+        prompt();
+        return MON_RT_LOADER_MORE;
+    }
+    l->question = Q_CHANGING_EXISTING;
+    l->pending_segment = seg;
+    snprintf(l->pending_path, sizeof l->pending_path, "%s", path);
+    snprintf(l->pending_file, sizeof l->pending_file, "%s", f[0]);
+    out_text("\r\nCHANGING EXISTING SEGMENT? ");
+    return MON_RT_LOADER_MORE;
+}
+
+/* READ-PROGFILE <file> (<segment>) (<initial page table>) (ND-60.051.8 READ-PROGFILE). Measured:
+ * COS-XFTRA-E02's "READ-PROGFILE (COSMOS-BASIC)COS-XFTRA-E02,,,,," after one NEW-SEGMENT, nothing
+ * printed; END-LOAD after it, nothing. The :PROG header as mon_segments.c reads it (nd100x
+ * load_prog.c): Bank 1 first and last address in words 2 and 3, Bank 2's in words 4 and 5, Bank 1's
+ * words from byte 512. COS-XFTRA-E02 is one bank, 0 to 77000B, and its file ends with that bank's
+ * last word. Its words are put from address 0 on. A two-bank file, a Bank 1 not from 0, a segment or
+ * page table given, and a second segment in the load operation were not measured and stop. */
+static MonRtLoaderNext read_progfile(MonRtLoader* l, const char* params, char* why, size_t why_max) {
+    char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+    const int count = cut(params, f, FIELDS_MAX);
+    char path[1024], text[300];
+    uint8_t* d = NULL;
+    size_t n = 0;
+    if (count < 1 || !f[0][0] || !rest_empty(f, 1, count, FIELDS_MAX))
+        return stop(why, why_max, "READ-PROGFILE with no file, or with a segment or a page table given");
+    if (!l->load_open || l->load_count != 1u || l->new_segment_count != 1u)
+        return stop(why, why_max, "READ-PROGFILE without exactly one NEW-SEGMENT in the load operation");
+    const unsigned seg = l->load_segments[0];
+    MonRtSegment* s = mon_rt_segment(seg);
+    if (!s || s->image.loaded) return stop(why, why_max, "READ-PROGFILE onto a segment that holds words already");
+    text[0] = '\0';
+    if (mon_file_host_path_read(f[0], "PROG", path, sizeof path, text, sizeof text) != 0)
+        return stop(why, why_max, "READ-PROGFILE of a file that cannot be found (the loader's answer)");
+    if (mon_file_host_load(path, 8u * 1024u * 1024u, &d, &n) != 0 || n < 512u) {
+        free(d);
+        return stop(why, why_max, "READ-PROGFILE of a file that cannot be read or is shorter than its header");
+    }
+    const unsigned f1 = (unsigned)((d[4] << 8) | d[5]), l1 = (unsigned)((d[6] << 8) | d[7]);
+    const unsigned f2 = (unsigned)((d[8] << 8) | d[9]), l2 = (unsigned)((d[10] << 8) | d[11]);
+    const unsigned w6 = (unsigned)((d[12] << 8) | d[13]);
+    if (l2 >= f2 && w6 == 0u) {   /* Bank 2 there (mon_segments.c build_pages) */
+        free(d);
+        return stop(why, why_max, "READ-PROGFILE of a two-bank :PROG");
+    }
+    if (f1 != 0u || l1 < f1 || 512u + 2u * (size_t)(l1 - f1 + 1u) > n) {
+        free(d);
+        return stop(why, why_max, "READ-PROGFILE of a :PROG whose Bank 1 does not start at 0 or is past the file's end");
+    }
+    const int r = put_words(&s->image, 0u, d + 512, l1 + 1u, why, why_max);
+    free(d);
+    if (r != 0) return MON_RT_LOADER_STOP;
+    s->pages = (s->image.high + 02000u) / 02000u;
+    (void)mon_rt_segment_add_brf(seg, f[0], text, sizeof text);
+    prompt();
+    return MON_RT_LOADER_MORE;
+}
+
+/* DELETE-PROGRAM <rt program>. Measured: a name no RT program has: CR LF "NO SUCH RT-PROGRAM NAME"
+ * CR LF (FSART on a fresh pack); one that is there: the prompt only, and LIST-RT-DESCRIPTION of it
+ * after the loader answered ILLEGAL PARAMETER. */
+static MonRtLoaderNext delete_program(MonRtLoader* l, const char* params, char* why, size_t why_max) {
+    char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+    const int count = cut(params, f, FIELDS_MAX);
+    if (count != 1 || !f[0][0]) return stop(why, why_max, "DELETE-PROGRAM without exactly one parameter");
+    if (strlen(f[0]) > NAME_MAX_SEEN)
+        return stop(why, why_max, "DELETE-PROGRAM of a name longer than 7 characters (lane 2: ILLEGAL PARAMETER TYPE, why not known)");
+    if (l->load_open) return stop(why, why_max, "DELETE-PROGRAM inside a load operation");
+    MonRtProgram* p = mon_rt_find(f[0]);
+    if (!p) return refuse("NO SUCH RT-PROGRAM NAME");
+    if (p->running) return stop(why, why_max, "DELETE-PROGRAM of an active RT program");
+    (void)mon_rt_free(f[0]);
+    prompt();
+    return MON_RT_LOADER_MORE;
+}
+
+/* The RT programs whose segment one or two is `seg`: how many, the first in *first. */
+static size_t programs_on(unsigned seg, MonRtProgram** first, bool* running) {
+    size_t c = 0;
+    *running = false;
+    for (size_t i = 0;; i++) {
+        MonRtProgram* p = mon_rt_at(i);
+        if (!p) break;
+        if (p->initial.segment1 != seg && p->initial.segment2 != seg) continue;
+        if (c++ == 0u) *first = p;
+        if (p->running) *running = true;
+    }
+    return c;
+}
+
+/* CLEAR-SEGMENT <segment>. Measured: a name no segment has: CR LF "SEGMENT NAME NOT DEFINED" CR LF
+ * (COSPOOL, FSASG, XFTRAD on a fresh pack); a segment no RT program is on: the prompt only; one with
+ * RT program XFTRAD (or COSPO) on it: CR LF "RT-PROGRAMS ON SEGMENT:" CR LF CR LF " XFTRAD " CR LF
+ * CR LF "DELETING THIS RT-PROGRAM(S)? ", the name in seven places after a space; YES: the prompt,
+ * and LIST-RT-DESCRIPTION XFTRAD then answered ILLEGAL PARAMETER; NO: the prompt, and COSPO was
+ * still there on its segment. That NO leaves the segment as well is read from ND-60.051.8
+ * CLEAR-SEGMENT (the programs are deleted "before the segment is cleared" when the answer is YES).
+ * Two programs on one segment, a number in place of a name, and a segment of the open load
+ * operation were not measured and stop. */
+static MonRtLoaderNext clear_segment(MonRtLoader* l, const char* params, char* why, size_t why_max) {
+    char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+    const int count = cut(params, f, FIELDS_MAX);
+    unsigned seg = 0;
+    char line[128];
+    if (count != 1 || !f[0][0]) return stop(why, why_max, "CLEAR-SEGMENT without exactly one parameter");
+    if (strlen(f[0]) > NAME_MAX_SEEN)
+        return stop(why, why_max, "CLEAR-SEGMENT of a name longer than 7 characters (lane 2: ILLEGAL PARAMETER TYPE, why not known)");
+    const int kind = segment_field(f[0], &seg);
+    if (kind == 4) return refuse("SEGMENT NAME NOT DEFINED");
+    if (kind != 2) return stop(why, why_max, "CLEAR-SEGMENT of a segment number (only names were measured)");
+    if (l->load_open && in_load(l, seg)) return stop(why, why_max, "CLEAR-SEGMENT of a segment of the open load operation");
+    MonRtProgram* first = NULL;
+    bool running = false;
+    const size_t on = programs_on(seg, &first, &running);
+    if (running) return stop(why, why_max, "CLEAR-SEGMENT of a segment an active RT program is on");
+    if (on == 0u) {
+        (void)mon_rt_segment_release(seg);
+        prompt();
+        return MON_RT_LOADER_MORE;
+    }
+    if (on > 1u) return stop(why, why_max, "CLEAR-SEGMENT of a segment with more than one RT program on it (their list form)");
+    snprintf(line, sizeof line, "\r\nRT-PROGRAMS ON SEGMENT:\r\n\r\n %-7s\r\n\r\nDELETING THIS RT-PROGRAM(S)? ", first->name);
+    out_text(line);
+    l->question = Q_CLEAR_DELETE;
+    l->pending_segment = seg;
+    return MON_RT_LOADER_MORE;
+}
+
+/* SET-PAGE-TABLE 1 (COS-COSP-VSX-E02): the prompt only. Page table 1 is the default (ND-60.051.8
+ * SET-PAGE-TABLE), and the loader here keeps no other; another number stops. */
+static MonRtLoaderNext set_page_table(const char* params, char* why, size_t why_max) {
+    if (strcmp(params, "1") != 0) return stop(why, why_max, "SET-PAGE-TABLE other than SET-PAGE-TABLE 1");
+    prompt();
+    return MON_RT_LOADER_MORE;
+}
+
 /* WRITE-LOAD-ADDRESS <segment> (run RTL2): for a segment of the open load operation
  * CR LF "L.ADR:%7o  U.ADR:%7o  C.LADR:%7o" CR LF (0 0 0 before any LOAD); for that segment after
  * END-LOAD CR LF "ILLEGAL SEGMENT NUMBER" CR LF. Without a segment it asks (manual): not
@@ -509,6 +843,32 @@ static MonRtLoaderNext answer(MonRtLoader* l, const char* line, char* why, size_
         out_text("\r\n\r\n");
         prompt();
         return MON_RT_LOADER_MORE;
+    case Q_CLEAR_DELETE:
+        l->question = Q_NONE;
+        if (strcmp(line, "YES") == 0) {
+            MonRtProgram* first = NULL;
+            bool running = false;
+            while (programs_on(l->pending_segment, &first, &running) > 0u && !running) (void)mon_rt_free(first->name);
+            (void)mon_rt_segment_release(l->pending_segment);
+        } else if (strcmp(line, "NO") != 0) {
+            return stop(why, why_max, "an answer to DELETING THIS RT-PROGRAM(S)? other than YES or NO");
+        }
+        prompt();
+        return MON_RT_LOADER_MORE;
+    case Q_CHANGING_EXISTING:
+        /* Y went on; an empty line, RT-LOADER and a READ-BINARY line each got the question again
+         * (COS-FAU-VSX-E03 on lane 2). YES is the manual's answer. An answer starting with N was not
+         * measured. */
+        if (strcmp(line, "Y") == 0 || strcmp(line, "YES") == 0) {
+            l->question = Q_NONE;
+            if (load_bpun(l->pending_segment, l->pending_file, l->pending_path, why, why_max) != 0)
+                return MON_RT_LOADER_STOP;
+            prompt();
+            return MON_RT_LOADER_MORE;
+        }
+        if (line[0] == 'N') return stop(why, why_max, "an answer to CHANGING EXISTING SEGMENT? starting with N");
+        out_text("\r\nCHANGING EXISTING SEGMENT? ");
+        return MON_RT_LOADER_MORE;
     default:
         return stop(why, why_max, "an answer with no question open");
     }
@@ -548,7 +908,12 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
     word[len] = '\0';
     params = line + len;
     if (*params == ' ' || *params == ',') params++;   /* one separator */
-    if (len == 0u) return stop(why, why_max, "an empty line at the * prompt");
+    if (len == 0u && *params == '\0') {
+        /* An empty line: the prompt again (lane 2, COS-FAU-VSX-E03 and by hand). */
+        prompt();
+        return MON_RT_LOADER_MORE;
+    }
+    if (len == 0u) return stop(why, why_max, "a line at the * prompt that starts with a separator");
     /* The name (run RTL5, nd-lang docs/measurements/rt-commands-lane2-2026-12-06.md section 5): a
      * whole name is that command; a start of one name only is that command (WRITE-L asked SEGMENT:,
      * as WRITE-LOAD-ADDRESS does); a start of several (N, W, E, L): AMBIGUOUS COMMAND; of none (Q, Z,
@@ -606,6 +971,16 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
         return MON_RT_LOADER_EXIT;
     }
     if (strcmp(word, "LOAD") == 0) return load(l, params, why, why_max);
+    if (strcmp(word, "READ-BINARY") == 0) return read_binary(l, params, why, why_max);
+    if (strcmp(word, "READ-PROGFILE") == 0) return read_progfile(l, params, why, why_max);
+    if (strcmp(word, "DELETE-PROGRAM") == 0) return delete_program(l, params, why, why_max);
+    if (strcmp(word, "CLEAR-SEGMENT") == 0) return clear_segment(l, params, why, why_max);
+    if (strcmp(word, "SET-PAGE-TABLE") == 0) return set_page_table(params, why, why_max);
+    if (strcmp(word, "WRITE-SEGMENTS") == 0)
+        /* Lane 2 printed the table (COSPOOL: "   132 COSPOOL      0  43777 17763    0    2   1  RFW   DEMAND");
+         * its MASS ADDR. is the segment's page in SINTRAN III's segment file, which ndmonlib does not
+         * have, so the line cannot be printed true. */
+        return stop(why, why_max, "WRITE-SEGMENTS: its MASS ADDR. column is the segment's place in SINTRAN III's segment file, which ndmonlib does not keep");
     if (strcmp(word, "WRITE-LOAD-ADDRESS") == 0) return write_load_address(l, params, why, why_max);
     if (strcmp(word, "WRITE-REFERENCES") == 0) {
         if (params[0]) return stop(why, why_max, "WRITE-REFERENCES with its output file on the line");

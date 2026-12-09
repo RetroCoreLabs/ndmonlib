@@ -116,7 +116,9 @@ typedef struct MonRtSegment {
     char brf[MON_RT_BRF_MAX][MON_RT_FILE_MAX];   /* the BRF files loaded, in order */
     size_t brf_count;
     MonRtImage image;          /* the words LOAD put on it (mon_rt_brf.h) */
-    char name[MON_RT_NAME_MAX + 1];   /* NEW-SEGMENT 2529: the text that stands for it (run RTL3); "": none */
+    char name[MON_RT_NAME_MAX + 1];   /* NEW-SEGMENT 2529 or COSPOOL: the text that stands for it (run RTL3,
+                                       * COS-COSP-VSX-E02); "": none */
+    int demand;                /* NEW-SEGMENT with segment type DM (WRITE-SEGMENTS: DEMAND) */
 } MonRtSegment;
 
 typedef struct MonRtTable {
