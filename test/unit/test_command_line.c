@@ -2158,7 +2158,7 @@ static void list_rt_commands(void)
     check(strstr(s_step.why, "BAK01") != NULL, "LIST-RT-PROGRAMS names BAK01");
     /* the RT-LOADER's programs alone: the background programs taken away for the test, put back below */
     sys->background_rt_count = 0u;
-    told("LIST-RT-PROGRAMS TERMINAL", NULL, NULL, LRT_HEAD);
+    told("LIST-RT-PROGRAMS TERMINAL", NULL, NULL, LRT_HEAD NL);
     check(mon_rt_declare("LRTP1", &p, why, sizeof why) == 0, "LRTP1 declared");
     p->actual.priority = 36u;
     p->actual.segment1 = 03u;
@@ -2166,19 +2166,19 @@ static void list_rt_commands(void)
     p->regs[0] = 042022u;
     p->rt_off = 1;
     told("LIST-RT-PROGRAMS TERMINAL", NULL, NULL,
-         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B RTOFF" NL);
+         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B RTOFF" NL NL);
     p->rt_off = 0;
     told("LIST-RT-PROGRAMS TERMINAL", NULL, NULL,
-         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL);
+         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL NL);
     told("LIST-RT-PROGRAMS TERMINAL,X", NULL, NULL,
-         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL);
+         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL NL);
     told("LIST-RT-PRO TERMINAL", NULL, NULL,
-         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL);
+         LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL NL);
     asked("LIST-RT-PROGRAMS", NULL, NULL, "OUTPUT FILE: ");
     told("LIST-RT-PROGRAMS", "", NULL,
-         "OUTPUT FILE: " NL LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL);
+         "OUTPUT FILE: " NL LRT_HEAD "   LRTP1 100000B     36 PASSIVE  42022B                 1072B      3B" NL NL);
     told("LIST-RT-PROGRAMS NOSUCHFILE", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
-    told("LIST-RT-PROGRAMS \"LRTX\"", NULL, NULL, "");
+    told("LIST-RT-PROGRAMS \"LRTX\"", NULL, NULL, NL);
     p->running = 1;
     stops("LIST-RT-PROGRAMS TERMINAL", NULL);   /* READY or W-QUEUE: the queues are not kept */
     check(s_n == 0u, "LIST-RT-PROGRAMS: nothing printed before the stop");
@@ -2186,13 +2186,13 @@ static void list_rt_commands(void)
     check(mon_rt_free("LRTP1") == 0, "LRTP1 freed");
     sys->background_rt_count = background;
     /* LIST-SERVERS: no XMSG name registered here, so the heading and the line end */
-    told("LIST-SERVERS TERMINAL", NULL, NULL, LSV_HEAD);
-    told("LIST-SERVERS TERMINAL,X", NULL, NULL, LSV_HEAD);
-    told("LIST-SERV TERMINAL", NULL, NULL, LSV_HEAD);
+    told("LIST-SERVERS TERMINAL", NULL, NULL, LSV_HEAD NL);
+    told("LIST-SERVERS TERMINAL,X", NULL, NULL, LSV_HEAD NL);
+    told("LIST-SERV TERMINAL", NULL, NULL, LSV_HEAD NL);
     asked("LIST-SERVERS", NULL, NULL, "OUTPUT FILE: ");
-    told("LIST-SERVERS", "", NULL, "OUTPUT FILE: " NL LSV_HEAD);
+    told("LIST-SERVERS", "", NULL, "OUTPUT FILE: " NL LSV_HEAD NL);
     told("LIST-SERVERS NOSUCHFILE", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
-    told("LIST-SERVERS \"LSVX\"", NULL, NULL, "");
+    told("LIST-SERVERS \"LSVX\"", NULL, NULL, NL);
     /* LIST-RT-ACCOUNT: the accounting state and its file are not carved */
     stops("LIST-RT-ACCOUNT", NULL);
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 after the RT lists");

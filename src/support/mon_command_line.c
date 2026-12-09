@@ -1348,6 +1348,9 @@ static int run_list_rt_programs(const Fields* f, const char* text, char* why, si
         if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
         if (r > 0) return refuse_framed((uint32_t)r);
     }
+    /* lane 2 (LRT1): an empty line at the terminal after the list, to the terminal or to a file ("LRTX"); the
+     * file ends with the last line's line end. Where S3CP prints it (the exit after 073102B) is not read. */
+    mon_command_put_text("\r\n");
     return MON_COMMAND_DONE;
 }
 
@@ -1379,6 +1382,7 @@ static int run_list_servers(const Fields* f, const char* text, char* why, size_t
         if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
         if (r > 0) return refuse_framed((uint32_t)r);
     }
+    mon_command_put_text("\r\n");   /* lane 2 (LRT1): an empty line at the terminal, as LIST-RT-PROGRAMS */
     return MON_COMMAND_DONE;
 }
 
