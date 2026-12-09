@@ -189,6 +189,8 @@ calling:
     measured:
       - what: 'X MONWE:BRF'' (the probe''s own file), T R'', D RW'', A RWACD'': skip, A D T X as loaded. X ZZNOFIL:DATA'' with the same letters: 056B in A at P+1, D T X as loaded.'
         evidence: 'nd-lang tools/image/nd100-probes/MONWE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md) rows m and n'
+      - what: "A directory part, as SYSTEM, T R', D RW', A RWACD': (PACK-ONE:SYSTEM)MONGA:BRF', (PACK:SYSTEM)MONGA:BRF' (an abbreviation), (PACK-ONE:)MONGA:BRF' (an empty user), (:SYSTEM)MONGA:BRF' (an empty directory) and (PACK-ONE:RONNY)TEST:SYMB' (another user's file) skip, A D T X as loaded; (NODIR:SYSTEM)MONGA:BRF' 026B; (PACK-ONE:NOUSER)X:DATA' 047B (256B gave 046B there); (PACK-ONE:SYSTEM)ZZNOFIL:DATA' 056B; the code in A at P+1, D T X as loaded."
+        evidence: 'nd-lang tools/image/nd100-probes/MONGA.MAC rows i to p, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), user SYSTEM, 2026-12-10 (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md)'
     available: true
     params:
       - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, example: mac, note: 'LDX (FILE'}}
@@ -219,3 +221,8 @@ changes:
     old: (none)
     new: 'calling.nd100: X the file name, T D A the public, friend and own letters; skip on success, the code in A at P+1'
     why: '2 ND-100 programs of the sintranx sweep (TLX-SERVICE-B01, SSY-SERVER-A04/A05) stopped for want of it; measured on lane 2 with nd-lang probe MONWE'
+  - date: '2026-12-10'
+    field: calling (nd100 measured)
+    old: 'a name with a directory part, (DIR:USER)NAME, stopped by name in the file layer'
+    new: 'from the ND-100: the directory matched against PACK-ONE with the carved COMPS (PACK-ONE, PACK, empty), another 026B; an empty user part the caller; a user not in the user list 047B; then the name without the directory part. The ND-500 entry keeps stopping by name (not measured).'
+    why: 'DOC-IN-S5-C05 stopped at 237B on (PACK-ONE:SYSTEM)X-COM... (nd-lang docs/not-implemented-stops.md row 20); measured on lane 2 with probe MONGA'

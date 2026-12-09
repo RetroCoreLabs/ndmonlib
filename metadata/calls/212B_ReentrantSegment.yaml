@@ -80,3 +80,25 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'A the address of a word holding the segment number (5, as WP-MAIN-SWE-K:BPUN had it in sintranx; 0; 1), D 364B, T 264B, X 0, from a background program of SYSTEM: neither return; the terminal got CR LF, "  ERROR 00 AT     54; ILLEGAL MONITOR CALL", CR LF, "    212", CR LF, CR LF (54 the address after the MON), then the @ prompt. The error device got "ERROR   * 15B:0B * <date> * BAK01.54B", "SINTRAN III Runtime System", "Illegal monitor call", "Monitor call number...212B". The carved MON-CALL-INDEX of L-VSX-500 has no worker row for 212B.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONGD.MAC (segment 5), MONGG.MAC (0), MONGH.MAC (1), SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), user SYSTEM, one boot each, 2026-12-10 (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md)'
+    available: true
+    list_reg: A
+    params:
+      - {name: SegmentNumber, loc: list, index: 0, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR; MON 212; PAR, SEGNO'}}
+    result: []
+    return:
+      form: no_return
+      source: {doc: measured, note: 'MONGD, MONGG, MONGH: the program is ended with ILLEGAL MONITOR CALL / 212'}
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured; the ND-500 entry is the registered handler, which stops by name.'
+changes:
+  - date: '2026-12-10'
+    field: calling
+    old: '(none; the handler was a stub that returned error -1)'
+    new: 'calling.nd100: A the address of the segment number; SINTRAN III VSX/500 L ends the program with ERROR 00 AT n; ILLEGAL MONITOR CALL / 212 (segments 0, 1, 5); the ND-500 entry stops by name'
+    why: 'WP-MAIN-SWE-K:BPUN stopped at 212B from an ND-100 program (nd-lang docs/not-implemented-stops.md row 20); measured on lane 2 with probes MONGD, MONGG, MONGH'

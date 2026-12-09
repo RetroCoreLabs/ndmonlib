@@ -81,3 +81,26 @@ extraction:
   validated: false
   ocr_corrected: false
   method: NPL source reverse-engineering (verified handler body)
+calling:
+  nd100:
+    measured:
+      - what: 'T 3 (function 3, CONNECT MAIL BOX LAMU, as UE-ST-LAMU-C01 calls it) and T 1, A 0, D 0, X 0, from a background program of SYSTEM: neither return; the terminal got CR LF, "  ERROR 00 AT     54; ILLEGAL MONITOR CALL", CR LF, "    342", CR LF, CR LF (54 the address after the MON), then the @ prompt. The error device got "ERROR   * 15B:0B * <date> * BAK01.54B", "SINTRAN III Runtime System", "Illegal monitor call", "Monitor call number...342B". UE-ST-LAMU-C01 itself on lane 2: the same, "ERROR 00 AT     15". In the NPL source (RP-P2-MON-ADP.NPL, MNADP) the test IF "FREDS" = 0 OR SGADPSIZE = 0 GO ERRIMPL (9ERRA, illegal monitor call) comes before the function is looked at: a system generated with no extra data segments refuses every function.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONGB.MAC (T 3) and MONGI.MAC (T 1), and UE-ST-LAMU-C01:PROG put on the pack, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), user SYSTEM, 2026-12-10 (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md)'
+    available: true
+    params:
+      - {name: Function, loc: reg, regs: [T], kind: int16, source: {doc: measured, note: 'NPL MNADP: FUNKSJON=ZTREG'}}
+      - {name: Pages, loc: reg, regs: [X], kind: int16, source: {doc: measured, note: 'NPL MNADP: NOPAGES=ZXREG'}}
+      - {name: Routine, loc: reg, regs: [A], kind: int16, source: {doc: measured, note: 'NPL MNADP: ROUTINE=ZAREG'}}
+    result: []
+    return:
+      form: no_return
+      source: {doc: measured, note: 'MONGB, MONGI and UE-ST-LAMU-C01 on lane 2: the program is ended with ILLEGAL MONITOR CALL / 342'}
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured; the manual marks the call ND-100 only (compatibility nd500 false).'
+changes:
+  - date: '2026-12-10'
+    field: calling
+    old: '(none)'
+    new: 'calling.nd100: T the function, X the pages, A the routine; SINTRAN III VSX/500 L ends the program with ERROR 00 AT n; ILLEGAL MONITOR CALL / 342 (functions 1 and 3; the NPL source refuses every function when the system has no extra data segments)'
+    why: 'UE-ST-LAMU-C01 stopped at 342B from an ND-100 program (nd-lang docs/not-implemented-stops.md row 20); measured on lane 2 with probes MONGB, MONGI and the program itself'

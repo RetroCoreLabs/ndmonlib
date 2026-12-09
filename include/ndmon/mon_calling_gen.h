@@ -3361,6 +3361,40 @@ static inline MonResult mon_nd100_200B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 212B ReentrantSegment (metadata/calls/212B_ReentrantSegment.yaml) ---------------------------------------- */
+typedef struct MonArgs_212B {
+    uint32_t SegmentNumber;
+} MonArgs_212B;
+MonResult mon_work_212B_ReentrantSegment(MonContext *ctx, MonArgs_212B *a);
+
+static inline int mon_fetch_nd100_212B(MonNd100 *c, MonArgs_212B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->SegmentNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    return 0;
+}
+static inline void mon_return_nd100_212B(MonContext *ctx, MonNd100 *c, const MonArgs_212B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* does not return: the work part stops the program */
+}
+static inline MonResult mon_nd100_212B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_212B a;
+    a.SegmentNumber = 0;
+    const int e = mon_fetch_nd100_212B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_212B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_212B_ReentrantSegment(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_212B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 213B GetDirUserIndexes (metadata/calls/213B_GetDirUserIndexes.yaml) --------------------------------------- */
 typedef struct MonArgs_213B {
     uint8_t  UserName[34];
@@ -5504,6 +5538,42 @@ typedef struct MonArgs_334B {
 } MonArgs_334B;
 MonResult mon_work_334B_GetErrorMessage(MonContext *ctx, MonArgs_334B *a);
 
+static inline int mon_fetch_nd100_334B(MonNd100 *c, MonArgs_334B *a)
+{
+    a->ErrorNo = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_334B(MonContext *ctx, MonNd100 *c, const MonArgs_334B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        for (uint32_t k = 0; k < a->Buffer_len && k < sizeof a->Buffer; k++) {   /* Buffer: bytes at X, left byte first */
+            const uint16_t at = (uint16_t)(c->x + (k >> 1));
+            const uint16_t old = c->read_word(c->cpu, at);
+            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->Buffer[k])
+                                               : (uint16_t)((old & 0377u) | ((uint16_t)a->Buffer[k] << 8)));
+        }
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_334B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_334B a;
+    a.ErrorNo = 0;
+    a.Buffer_len = 0;
+    const int e = mon_fetch_nd100_334B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_334B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_334B_GetErrorMessage(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_334B(ctx, c, &a, r);
+    return r;
+}
 static inline int mon_fetch_nd500_334B(MonContext *ctx, MonArgs_334B *a)
 {
     (void)a;
@@ -5580,6 +5650,44 @@ static inline MonResult mon_nd100_336B(MonContext *ctx, MonNd100 *c)
     const MonResult r = mon_work_336B_Terminal(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_336B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 342B UELAMUFunction (metadata/calls/342B_UELAMUFunction.yaml) ------------------------------------------ */
+typedef struct MonArgs_342B {
+    uint32_t Function;
+    uint32_t Pages;
+    uint32_t Routine;
+} MonArgs_342B;
+MonResult mon_work_342B_UELAMUFunction(MonContext *ctx, MonArgs_342B *a);
+
+static inline int mon_fetch_nd100_342B(MonNd100 *c, MonArgs_342B *a)
+{
+    a->Function = c->t;
+    a->Pages = c->x;
+    a->Routine = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_342B(MonContext *ctx, MonNd100 *c, const MonArgs_342B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* does not return: the work part stops the program */
+}
+static inline MonResult mon_nd100_342B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_342B a;
+    a.Function = 0;
+    a.Pages = 0;
+    a.Routine = 0;
+    const int e = mon_fetch_nd100_342B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_342B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_342B_UELAMUFunction(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_342B(ctx, c, &a, r);
     return r;
 }
 

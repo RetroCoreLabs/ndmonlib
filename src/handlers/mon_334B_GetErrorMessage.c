@@ -25,8 +25,9 @@
 
 /* The ND-500 entry the registry calls: the generated fetch (fewer than 2 arguments is 157B), the
  * work below, the generated return (Buffer written from the address of the second argument, on
- * success only). The ND-100 form was not measured; the calling: block of
- * 334B_GetErrorMessage.yaml has no ND-100 part, so an ND-100 program stops by name. */
+ * success only). The ND-100 form (calling.nd100: A the number, X the buffer, skip, the text and an
+ * apostrophe written byte by byte, A D T X as loaded) was measured with nd-lang probes MONGA and MONGF
+ * (lane 2, 2026-12-10); it runs the same work part. */
 MonResult mon_334B_GetErrorMessage(MonContext* ctx) {
     return mon_nd500_334B(ctx);
 }
@@ -54,6 +55,7 @@ static const struct { uint32_t code; const char* text; } nd500_texts[] = {
     {07643, "ND-500(0) trap:   Instruction sequence error"},
     {07644, "ND-500(0) trap:   Protect violation"},
     {07645, "ND-500(0) trap:   Trap handler missing"},
+    {02000, "ND-500(0) error:  ND-500(0) timeout"},   /* from the ND-100, probe MONGF k (2026-12-10) */
 };
 
 MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
@@ -64,7 +66,9 @@ MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
     const char* nd500_text = NULL;
     for (size_t k = 0; k < sizeof nd500_texts / sizeof nd500_texts[0]; k++)
         if (nd500_texts[k].code == code) nd500_text = nd500_texts[k].text;
-    if (code > 0401u && code != 0177777u && code != 04000u && code != 010000u && !nd500_text) {
+    /* 402B to 777B: ERROR CODE OUTSIDE RANGE from the ND-100 (probe MONGF: 402B, 410B, 420B, 423B,
+     * 424B, 425B, 430B, 500B and 777B all gave it, 2026-12-10). */
+    if (code > 0777u && code != 0177777u && code != 04000u && code != 010000u && !nd500_text) {
         char reason[128];
         snprintf(reason, sizeof reason,
                  "GetErrorMessage (334B) for error number %oB was not measured on SINTRAN III", (unsigned)code);

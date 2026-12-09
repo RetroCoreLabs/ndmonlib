@@ -34,7 +34,10 @@
 #include "mon_file_table.h"
 #include "mon_file_rights.h"
 #include "mon_calling_gen.h"
+#include "mon_config.h"   /* mon_config_get_user_index, mon_config_get_user_at */
+#include <ctype.h>
 #include <stdio.h>
+#include <string.h>
 
 /* The work of both CPUs: the letters of the three tiers (public, friend, own), then the file. */
 static MonResult set_access(MonContext* ctx, const char* name, char text[3][65]) {
@@ -97,6 +100,45 @@ MonResult mon_work_237B_SetFileAccess(MonContext* ctx, MonArgs_237B* a) {
         mon_request_halt(ctx, "SetFileAccess (237B) from the ND-100: a text with no apostrophe in its 64 or 16 "
                               "bytes, or a byte with bit 7 set, was not measured (BUGS M105)");
         return MON_ERROR;
+    }
+    /* A directory part, (DIR:USER)NAME, measured from the ND-100 as SYSTEM (nd-lang probe MONGA rows i
+     * to p, docs/measurements/moncall-334b-237b-nd100-2026-12-10.md): PACK-ONE, PACK (an abbreviation)
+     * and an empty directory skip; NODIR gives 026B DIRECTORY NOT ENTERED; an empty user part is the
+     * caller's own; a user not in the user list 047B; then the name as without the directory part
+     * (no such file 056B, another user's file as SYSTEM skip). The directory is matched with the carved
+     * COMPS against PACK-ONE, the one directory the root holds. The ND-500 entry was not measured with
+     * a directory part and keeps stopping by name in the file layer. */
+    if (name[0] == '(') {
+        const char* close = strchr(name, ')');
+        const char* colon = strchr(name, ':');
+        if (close && colon && colon < close) {
+            char dir[65], user[65], rest[200];
+            size_t dl = (size_t)(colon - name - 1), ul = (size_t)(close - colon - 1);
+            for (size_t i = 0; i < dl; i++) dir[i] = (char)toupper((unsigned char)name[1 + i]);
+            dir[dl] = '\0';
+            for (size_t i = 0; i < ul; i++) user[i] = (char)toupper((unsigned char)colon[1 + i]);
+            user[ul] = '\0';
+            if (mon_sintran_comps(dir, "PACK-ONE") == 0) {
+                mon_set_error(ctx, 026);   /* DIRECTORY NOT ENTERED (MONGA k) */
+                return MON_ERROR;
+            }
+            if (user[0] != '\0' && !mon_config_get_user_index(user, NULL, NULL)) {
+                char first[65];
+                if (mon_config_get_user_at(0, first, sizeof first)) {
+                    mon_set_error(ctx, 047);   /* NO SUCH USER NAME IN MAIN DIRECTORY (MONGA l) */
+                    return MON_ERROR;
+                }
+            }
+            if (user[0] != '\0') snprintf(rest, sizeof rest, "(%s)%s", user, close + 1);
+            else snprintf(rest, sizeof rest, "%s", close + 1);
+            size_t rl = strlen(rest);
+            if (rl >= sizeof name) {
+                mon_request_halt(ctx, "SetFileAccess (237B) from the ND-100: a name longer than 64 characters "
+                                      "after its directory part (not measured)");
+                return MON_ERROR;
+            }
+            memcpy(name, rest, rl + 1);
+        }
     }
     return set_access(ctx, name, text);
 }

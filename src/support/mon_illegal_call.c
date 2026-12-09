@@ -1,0 +1,26 @@
+/*
+ * mon_illegal_call.c - the end SINTRAN III gives an ND-100 background program for a monitor call it
+ * refuses as illegal (include/ndmon/mon_illegal_call.h has the measurements).
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+#include "mon.h"
+#include "mon_illegal_call.h"
+#include "mon_file_table.h"       /* mon_end_program */
+#include "mon_terminal_state.h"   /* mon_terminal_put_byte */
+#include "ndmon/mon_error_text.h" /* mon_print_error_line */
+
+#include <stdio.h>
+
+void mon_nd100_illegal_monitor_call(MonContext* ctx, unsigned number, const char* reason) {
+    char line[64];
+    char num[24];
+    /* "  ERROR 00 AT     54; ILLEGAL MONITOR CALL": the address after the MON, octal, 7 wide */
+    snprintf(line, sizeof line, "  ERROR 00 AT%7o; ILLEGAL MONITOR CALL", (unsigned)(uint16_t)ctx->return_address);
+    mon_print_error_line(line);
+    /* "    342", CR LF, CR LF */
+    snprintf(num, sizeof num, "    %o\r\n\r\n", number);
+    for (const char* p = num; *p; p++) mon_terminal_put_byte(1u, (uint8_t)*p);
+    mon_end_program(ctx, reason);
+}

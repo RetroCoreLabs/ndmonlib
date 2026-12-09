@@ -1922,6 +1922,15 @@ static void test_nd100_batch4(void) {
               ctx.halt_requested &&
               strcmp(out_text, "\r\n  ERROR 00 AT     10; ILLEGAL MONITOR CALL\r\n    142\r\n\r\n") == 0,
           "ND-100 142B: ERROR 00 AT 10; ILLEGAL MONITOR CALL / 142, the program ends (MONWG)");
+    /* 342B (T the function) and 212B (A the address of the segment number): the same end, with their
+     * numbers (nd-lang MONGB, MONGI; MONGD, MONGG, MONGH; 2026-12-10) */
+    check(nd100_end_call(&ctx, &c, 0342, 0, 3, 054) == MON_SUCCESS && ctx.program_ended && ctx.halt_requested &&
+              strcmp(out_text, "\r\n  ERROR 00 AT     54; ILLEGAL MONITOR CALL\r\n    342\r\n\r\n") == 0,
+          "ND-100 342B function 3: ERROR 00 AT 54; ILLEGAL MONITOR CALL / 342, the program ends (MONGB)");
+    m50_mem[0300] = 5;
+    check(nd100_end_call(&ctx, &c, 0212, 0300, 0264, 054) == MON_SUCCESS && ctx.program_ended && ctx.halt_requested &&
+              strcmp(out_text, "\r\n  ERROR 00 AT     54; ILLEGAL MONITOR CALL\r\n    212\r\n\r\n") == 0,
+          "ND-100 212B segment 5: ERROR 00 AT 54; ILLEGAL MONITOR CALL / 212, the program ends (MONGD)");
     /* 134B: the program ends with USER BREAK AT and the address after the MON */
     check(nd100_end_call(&ctx, &c, 0134, 020, 0343, 012) == MON_SUCCESS && ctx.program_ended &&
               ctx.halt_requested && strcmp(out_text, "\r\nUSER BREAK AT      12B\r\n") == 0,
@@ -2035,6 +2044,53 @@ static void test_nd100_batch4(void) {
     memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0237;
     check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 056 && c.d == 0210 && c.t == 0200,
           "ND-100 237B no such file: 056B at P+1 (MONWE n)");
+    /* 237B with a directory part (nd-lang MONGA i to p): PACK-ONE, an abbreviation of it or an empty
+     * directory, and an empty user part, skip as the name without it; another directory 026B; no
+     * such file 056B. */
+    {
+        static const struct { const char* name; int skip; unsigned a; const char* what; } dr[] = {
+            {"(PACK-ONE:)M274N:DATA'", 1, 0220, "ND-100 237B (PACK-ONE:)NAME: skip (MONGA o)"},
+            {"(PACK:)M274N:DATA'", 1, 0220, "ND-100 237B (PACK:)NAME, an abbreviation: skip (MONGA j)"},
+            {"(NODIR:)M274N:DATA'", 0, 026, "ND-100 237B (NODIR:)NAME: 026B (MONGA k)"},
+            {"(PACK-ONE:)ZZNOFIL:DATA'", 0, 056, "ND-100 237B (PACK-ONE:) and no such file: 056B (MONGA m)"},
+        };
+        for (size_t k = 0; k < sizeof dr / sizeof dr[0]; k++) {
+            memset(m50_mem + 0100, 0, 060);
+            m50_text(0100, dr[k].name);
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.x = 0100; c.t = 0200; c.d = 0210; c.a = 0220;
+            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0237;
+            MonResult rr = mon_nd100_dispatch(&ctx, &c);
+            check(!ctx.halt_requested && c.skip == dr[k].skip && c.a == dr[k].a && c.d == 0210 && c.t == 0200 &&
+                      (rr == MON_SUCCESS) == (dr[k].skip == 1), dr[k].what);
+        }
+    }
+    /* 334B: A the error number, X the buffer; skip, the text and an apostrophe written, A D T X as
+     * loaded (nd-lang MONGA rows a, b, f) */
+    {
+        static const struct { unsigned no; const char* text; } em[] = {
+            {056, "NO SUCH FILE NAME'"},
+            {01, "ERROR CODE OUTSIDE RANGE'"},
+            {01000, "ND-500(0) error:  ND-500(0) open file table is full'"},
+        };
+        for (size_t k = 0; k < sizeof em / sizeof em[0]; k++) {
+            for (unsigned w = 0; w < 0100; w++) m50_mem[0700 + w] = 0177777u;
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = (uint16_t)em[k].no; c.d = 022; c.t = 033; c.x = 0700;
+            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0334;
+            MonResult rr = mon_nd100_dispatch(&ctx, &c);
+            size_t n = strlen(em[k].text);
+            int same = 1;
+            for (size_t i = 0; i < n; i++) {
+                uint16_t w = m50_mem[0700 + i / 2];
+                unsigned b = (i & 1u) ? (w & 0377u) : (w >> 8);
+                if (b != (unsigned char)em[k].text[i]) same = 0;
+            }
+            check(rr == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == em[k].no && c.d == 022 &&
+                      c.t == 033 && c.x == 0700 && same,
+                  "ND-100 334B: skip, the text and an apostrophe at X, A D T X as loaded (MONGA a, b, f)");
+        }
+    }
     f = fopen(path, "wb");
     if (f) { if (saved_len) fwrite(saved, 1, saved_len, f); fclose(f); }
     if (!saved_len) unlink(path);
