@@ -19,6 +19,9 @@
  *    request) came; then it goes at Flags1 0000. Measured on lane 2 in two boots
  *    (nd-lang docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md section 5). An idle link sends
  *    nothing (634 s idle in boot 2).
+ *  - a full send window: a message the link has no room for waits in the same queue and goes, in
+ *    the order sent, when the peer's acknowledgement opens the window; the sending call answers at
+ *    once (net_send, flush_waiting).
  * One session per link (attached once the link is ready) only hears the acknowledgements and the
  * error frames of that peer; a data frame that happens to match its minted port word is given to
  * the kernel like any other.
@@ -34,7 +37,7 @@
 
 /* Messages sent and not yet acknowledged, per link: a refusal names one by its Flags1. */
 #define PENDING_MAX 16u
-/* Messages waiting for the reachability exchange, per link. */
+/* Messages waiting for the reachability exchange or for room on the link (a full send window), per link. */
 #define WAITING_MAX 16u
 /* libxmsg asks again when no reachability reply came in this time (xmsg_node_resync); what
  * SINTRAN does when no reply comes was not measured, so this side stops by name then. */
@@ -298,24 +301,53 @@ static int net_unacknowledged(void *ctx, uint16_t system, uint32_t *acked_ms)
     return count;
 }
 
-/* One message on the link now (the reachability exchange has been made). */
+/* The LAPB frames a message takes: one, or a first fragment and a continuation (libxmsg commit_at). */
+static uint32_t frames_of(const MonXmsgNetSend *s)
+{
+    return s->length > XMSG_DG_FIRST_FRAG_BODY ? 2u : 1u;
+}
+
+/* The most unacknowledged I-frames the link may have out: the smaller of our window and the one the
+ * peer announces in its frame addresses (libxmsg lapb.c send_window). */
+static uint32_t send_window_of(const NetLink *l)
+{
+    const uint32_t ours = l->node.lapb.cfg.window;
+    const uint32_t peers = l->node.lapb.peer_window;
+    return peers < ours ? peers : ours;
+}
+
+/* A message that waits for room on the link can only ever go if the window can hold all its frames
+ * at once: libxmsg puts both fragments of a long message in the window together (send_commit asks
+ * for two free slots). 1 when it can; else 0 with the reason. */
+static int can_ever_fit(const NetLink *l, const MonXmsgNetSend *s, const char **why)
+{
+    static char text[220];
+    if (send_window_of(l) >= frames_of(s)) return 1;
+    (void)snprintf(text, sizeof text,
+                   "XMSG: a %u-byte message (%u frames) to system %u, whose send window is %u: libxmsg sends both "
+                   "fragments together, sending them one by one is not built",
+                   (unsigned)s->length, (unsigned)frames_of(s), (unsigned)s->dst_system, (unsigned)send_window_of(l));
+    *why = text;
+    return 0;
+}
+
+/* One message on the link now (the reachability exchange has been made). 1 when it went; 0 when
+ * the link has no room for it now - the send window is full (libxmsg XMSG_EAGAIN), the staging
+ * buffer is held by another session, or every pending slot waits for its acknowledgement - and it
+ * must wait (flush_waiting sends it when an acknowledgement opened room); MON_XMSG_NOT_BUILT with
+ * why on anything else. */
 static int put_on_link(MonXmsgNet *n, NetLink *l, const MonXmsgNetSend *s, const char **why)
 {
-    static char text[200];
     NetPending *slot = NULL;
     for (uint32_t i = 0; i < PENDING_MAX && !slot; i++)
         if (!l->pending[i].used) slot = &l->pending[i];
-    if (!slot) {
-        *why = "XMSG: more messages to another system waiting for their acknowledgement than this side keeps: not built";
-        return MON_XMSG_NOT_BUILT;
-    }
+    if (!slot) return 0;   /* a slot frees when the peer acknowledges or refuses a message */
     uint8_t *body = NULL;
     size_t cap = 0;
-    if (xmsg_node_send_begin(&l->node, &body, &cap) != XMSG_OK || cap < s->length) {
-        (void)snprintf(text, sizeof text,
-                       "XMSG: the link to system %u has no room for a message now (window full): waiting for it is not built",
-                       (unsigned)s->dst_system);
-        *why = text;
+    const int begun = xmsg_node_send_begin(&l->node, &body, &cap);
+    if (begun == XMSG_EAGAIN) return 0;
+    if (begun != XMSG_OK || cap < s->length) {
+        *why = "XMSG: libxmsg did not open a send on a ready link (send_begin): not built";
         return MON_XMSG_NOT_BUILT;
     }
     memcpy(body, s->body, s->length);
@@ -336,6 +368,9 @@ static int put_on_link(MonXmsgNet *n, NetLink *l, const MonXmsgNetSend *s, const
                          : xmsg_node_send_commit(&l->node, s->dst_system, &sub, s->length, n->now_ms, &flags1);
     if (sent != XMSG_OK) {
         xmsg_node_send_cancel(&l->node);
+        /* A long message needs two free slots and the window had one: no number was spent
+         * (libxmsg send_commit checks the slots first), so it waits like a full window. */
+        if (sent == XMSG_EAGAIN) return 0;
         *why = "XMSG: libxmsg did not take the message (send_commit): not built";
         return MON_XMSG_NOT_BUILT;
     }
@@ -347,7 +382,9 @@ static int put_on_link(MonXmsgNet *n, NetLink *l, const MonXmsgNetSend *s, const
     return 1;
 }
 
-/* The messages that waited for the reachability exchange go now, in the order sent. */
+/* The messages that waited - for the reachability exchange, or for room on the link - go now, in
+ * the order sent, as far as the link has room; the rest wait for the next acknowledgement. Called
+ * after every input (an acknowledgement opens the window) and every tick. */
 static void flush_waiting(MonXmsgNet *n)
 {
     for (uint32_t i = 0; i < MON_XMSG_NET_LINKS && !n->stopped; i++) {
@@ -356,7 +393,12 @@ static void flush_waiting(MonXmsgNet *n)
         uint32_t done = 0;
         while (done < l->waiting_count && !n->stopped) {
             const char *why = "";
-            if (put_on_link(n, l, &l->waiting[done].sent, &why) != 1) {
+            const int put = put_on_link(n, l, &l->waiting[done].sent, &why);
+            if (put == 0) {
+                if (!can_ever_fit(l, &l->waiting[done].sent, &why)) stop_by_name(n, why);
+                break;   /* no room now: the order is kept, the rest wait behind it */
+            }
+            if (put != 1) {
                 stop_by_name(n, why);
                 break;
             }
@@ -413,11 +455,23 @@ static int net_send(void *ctx, const MonXmsgNetSend *s, const char **why)
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }
-    if (l->reached && l->waiting_count == 0u) return put_on_link(n, l, s, why);
+    if (l->reached && l->waiting_count == 0u) {
+        const int put = put_on_link(n, l, s, why);
+        if (put != 0) return put;
+        /* No room on the link now: the message waits in this system and goes when the peer's
+         * acknowledgement opens the window (flush_waiting), as RetroIO's LAPB layer queues it
+         * (RetroIO.Lapb LapbLayer.cs SendInformation: "the frame waits in the pending queue and is
+         * sent as the window opens", spec 4.2). The call answers at once, as XFSND does without
+         * XFWT: only a secure message with XFWT suspends the sender until delivery (COSMOS
+         * Programmer Guide ND-60.164.3, XFSND/XFRTN options), and XFSND to another system with
+         * XFWT is not built here (mon_xmsg.c refuses the option). */
+        if (!can_ever_fit(l, s, why)) return MON_XMSG_NOT_BUILT;
+    }
     /* Before the reachability exchange: SINTRAN sent a request of its own first and the data only
      * after the reply (xmsg-remote-hdlc-2 section 5); the call itself answered at once (T 1). */
     if (l->waiting_count >= WAITING_MAX) {
-        *why = "XMSG: more messages waiting for the reachability exchange than this side keeps: not built";
+        *why = "XMSG: more messages waiting for the reachability exchange or for room on the link than this side "
+               "keeps: not built";
         return MON_XMSG_NOT_BUILT;
     }
     if (!l->reached && !l->asking) {

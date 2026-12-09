@@ -13,6 +13,7 @@
  * SINTRANs, A = 100 LANEA, B = 200 LANEB).
  * Part 4: a 1032-byte message to and from another system, sent as a first fragment and a
  * continuation; what goes out equals the real file server's two frames (xmsg_long_message_capture.h).
+ * Part 7: a full send window: messages wait and go, in order, when the peer acknowledges.
  */
 #include "mon_xmsg_net.h"
 #include "mon_session.h"
@@ -118,11 +119,14 @@ static uint8_t peer_got[1200];
 static size_t peer_got_len;
 static int peer_got_count;
 static XmsgSubhdr peer_got_sub;
+static uint8_t peer_first[32];   /* the first body byte of each message, in the order received */
+static int hold_to_peer;         /* part 7: bytes for the peer are kept back (no acknowledgement) */
 
 static void peer_datagram(XmsgSession *s, const XmsgDatagram *dg, uint32_t now_ms)
 {
     (void)s;
     (void)now_ms;
+    if (peer_got_count < (int)sizeof peer_first && dg->body_len > 0u) peer_first[peer_got_count] = dg->body[0];
     peer_got_sub = dg->sub;
     peer_got_len = dg->body_len < sizeof peer_got ? dg->body_len : sizeof peer_got;
     memcpy(peer_got, dg->body, peer_got_len);
@@ -141,8 +145,8 @@ static const char *net_why;
 /* Move bytes both ways until both pipes are empty. */
 static void pump_peer(void)
 {
-    for (int round = 0; round < 50 && (to_a.len || to_peer.len); round++) {
-        if (to_peer.len) {
+    for (int round = 0; round < 50 && (to_a.len || (to_peer.len && !hold_to_peer)); round++) {
+        if (to_peer.len && !hold_to_peer) {
             uint8_t tmp[sizeof to_peer.buf];
             const size_t n = to_peer.len;
             memcpy(tmp, to_peer.buf, n);
@@ -1321,6 +1325,120 @@ static void test_closed_port(void)
     mon_xmsg_stop(k_a);
 }
 
+/* ---- part 7: a full send window (nd-lang docs/measurements/d100-copy-cosmos-fa-2026-12-09.md, rerun) ----
+ * sintranx's file server stopped on its first 1032-byte data message with "the link to system 100
+ * has no room for a message now (window full)", and CONNECT-TO stopped at MON 200B the same way. A
+ * message the link has no room for must wait until the peer acknowledges and go then, in order; the
+ * XFSND answers at once (COSMOS Programmer Guide ND-60.164.3: only XFWT on a secure message suspends
+ * the sender). Here the peer's side of the pipe is held, so nothing is acknowledged. The send window
+ * is the peer's announced one, 4 frames (libxmsg's node sends I and RR frames at address 09h or 89h,
+ * window bits 1..3 = 4; lapb_frame.h), so two two-frame messages fill it and the next three wait;
+ * when the held bytes reach the peer its acknowledgements open the window and the three go. */
+static void test_full_window(void)
+{
+    const char *why = "";
+    enum { LONG = 1032, MESSAGES = 5 };
+    memset(&to_a, 0, sizeof to_a);
+    memset(&to_peer, 0, sizeof to_peer);
+    memset(&seen_a, 0, sizeof seen_a);
+    net_status = 0;
+    peer_got_count = 0;
+    hold_to_peer = 0;
+    k_a = mon_xmsg_start(102u, test_atim2);
+    CHECK(k_a != NULL);
+    net_a = mon_xmsg_net_create(k_a);
+    CHECK(net_a != NULL);
+    const MonXmsgLinkIo io = {&to_peer, pipe_write};
+    CHECK(mon_xmsg_net_link_add(net_a, LU, &io) == 1);
+    CHECK(byte_frame_rx_init(&seen_rx, seen_rx_buf, sizeof seen_rx_buf, true) == 0);
+
+    XmsgNodeConfig cfg;
+    xmsg_node_config_default(&cfg, 100u);
+    cfg.own_system = 100u;
+    XmsgPorts ports;
+    memset(&ports, 0, sizeof ports);
+    ports.transport.ctx = &to_a;
+    ports.transport.write = pipe_write;
+    XmsgNodeCallbacks cb;
+    memset(&cb, 0, sizeof cb);
+    CHECK(xmsg_node_init(&peer, &cfg, &ports, &cb) == XMSG_OK);
+
+    uint16_t port = 0;
+    CHECK(mon_xmsg_open(k_a, CLIENT, &port) == 1);
+    /* DEF-REMOTE, START-LINK, DEFINE-FRIEND-SYSTEM for system 100, as in part 4 */
+    const uint8_t drn[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '1', '0', '0', 0x02, 0x02, 0x00, 0x64};
+    CHECK(letter(k_a, CLIENT, port, drn, sizeof drn, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(drop_answer(k_a, CLIENT, port));
+    const uint8_t lki[] = {0x01, 0x4C, 0x00, 0x0A, 0x01, 0x02, 0x02, 0xF0, 0x04, 0x04, 0x00, 0x00, 0xFF, 0xFF};
+    CHECK(letter(k_a, CLIENT, port, lki, sizeof lki, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(drop_answer(k_a, CLIENT, port));
+    pump_peer();
+    pass_time_peer(1000u);
+    CHECK(mon_xmsg_net_link_ready(net_a, LU) == 1);
+    const uint8_t gin[] = {0x01, 0x52, 0x00, 0x06, 0xFF, 0x04, 'D', '1', '0', '0'};
+    CHECK(letter(k_a, CLIENT, port, gin, sizeof gin, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(drop_answer(k_a, CLIENT, port));
+    const uint8_t dat[] = {0x01, 0x58, 0x00, 0x08, 0x01, 0x02, 0x00, 0x01, 0x02, 0x02, 0x00, 0x64};
+    CHECK(letter(k_a, CLIENT, port, dat, sizeof dat, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(drop_answer(k_a, CLIENT, port));
+
+    memset(&peer_session, 0, sizeof peer_session);
+    peer_session.ops = &peer_ops;
+    peer_session.peer_node = 102u;
+    peer_session.any_peer_port = true;
+    CHECK(xmsg_node_attach(&peer, &peer_session) == XMSG_OK);
+    const uint32_t far = (100u << 16) | peer_session.local_port;
+
+    /* One short message first: the reachability exchange is made and acknowledged. */
+    CHECK(send_bytes(k_a, CLIENT, port, far, 0u, "HELLO") == 1);
+    pump_peer();
+    pass_time_peer(200u);
+    CHECK(net_status == 0);
+    CHECK(peer_got_count == 1);
+
+    /* The peer hears nothing now; five 1032-byte messages, body byte 0 = 1..5. Each XFSND answers 1. */
+    hold_to_peer = 1;
+    static uint8_t body[LONG];
+    for (int i = 0; i < LONG; i++) body[i] = (uint8_t)i;
+    for (int m = 1; m <= MESSAGES; m++) {
+        uint16_t msg = 0;
+        uint32_t written = 0;
+        body[0] = (uint8_t)m;
+        CHECK(mon_xmsg_get(k_a, CLIENT, LONG, &msg) == 1);
+        CHECK(mon_xmsg_write(k_a, CLIENT, 0u, body, LONG, 0, &written) == 1);
+        CHECK(mon_xmsg_send(k_a, CLIENT, MON_XF_OPT_SEC, far, port) == 1);
+    }
+    pump_peer();
+    CHECK(net_status == 0);
+    /* What went on the line while the window was full: the first two messages' four frames only (a
+     * first fragment 0Ah and a continuation 0Ch each). */
+    {
+        static byte_frame_rx held_rx;
+        static uint8_t held_buf[XMSG_LAPB_N1 + 4];
+        static Seen held;
+        memset(&held, 0, sizeof held);
+        CHECK(byte_frame_rx_init(&held_rx, held_buf, sizeof held_buf, true) == 0);
+        note_frames_rx(&held_rx, &held, to_peer.buf, to_peer.len);
+        CHECK(held.hdr_count == 4);
+        for (int q = 0; q < held.hdr_count && q < 4; q++) CHECK(held.hdr_subtype[q] == ((q % 2) ? 0x0Cu : 0x0Au));
+    }
+    uint32_t acked = 0;
+    CHECK(mon_xmsg_net(k_a)->unacknowledged(mon_xmsg_net(k_a)->ctx, 100u, &acked) == MESSAGES);
+
+    /* The held bytes reach the peer; its acknowledgements open the window and the last two go. */
+    hold_to_peer = 0;
+    pump_peer();
+    pass_time_peer(1000u);
+    CHECK(net_status == 0);
+    CHECK(peer_got_count == 1 + MESSAGES);
+    for (int m = 1; m <= MESSAGES && m < peer_got_count; m++) CHECK(peer_first[m] == (uint8_t)m);
+    CHECK(peer_got_len == LONG);
+    CHECK(mon_xmsg_net(k_a)->unacknowledged(mon_xmsg_net(k_a)->ctx, 100u, &acked) == 0);
+
+    mon_xmsg_net_destroy(net_a);
+    mon_xmsg_stop(k_a);
+}
+
 int main(void)
 {
     test_against_capture_node();
@@ -1330,6 +1448,7 @@ int main(void)
     test_long_message();
     test_xsgsy_about_this_system();
     test_closed_port();
+    test_full_window();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

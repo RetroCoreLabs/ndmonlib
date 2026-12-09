@@ -521,6 +521,23 @@ Still stops by name, or is not built:
 
 ## M79 - XMSG to and from another system: built as measured, the rest stops by name (open, 2026-12-06, second slice 2026-12-07)
 
+**A full send window, 2026-12-09** (nd-lang `docs/measurements/d100-copy-cosmos-fa-2026-12-09.md`, the rerun):
+sintranx's file server stopped on its first 1032-byte data message to a private D100 copy, and CONNECT-TO
+stopped at MON 200B, both with "the link to system 100 has no room for a message now (window full): waiting
+for it is not built". Built: a message the link has no room for (libxmsg answers XMSG_EAGAIN: the LAPB send
+window is full, a long message's two slots are not both free, or another session holds the staging buffer;
+or all 16 pending slots wait for their XMSG acknowledgement) waits in the link's queue and goes, in the order
+sent, when an acknowledgement opens room; the XFSND answers at once, as without XFWT (COSMOS Programmer Guide
+ND-60.164.3, XFSND/XFRTN options: only XFWT on a secure message suspends the sender), and as RetroIO's LAPB
+layer queues a frame for a full window (`LapbLayer.cs` SendInformation). Test `xmsg_net` part 7 (peer
+acknowledges nothing: two of five 1032-byte messages go, three wait, then all five arrive in order; 5 checks
+failed first). Still stops by name: a two-frame message on a link whose send window is under 2 frames (libxmsg
+puts both fragments in the window together; one by one is not built); more than 16 messages waiting.
+NOT VALIDATED: why the window was full at the first data message on the D100 copy (D100's announced window,
+or no acknowledgement from it), and which ndmonlib commit between 2d5bd01 and ee63222 made CONNECT-TO meet it:
+the stop text is older (88e293a); the range holds cb566ec (XEIMA refusals, each a 14-byte frame in the window)
+and the libxmsg pin 18bad97 (LAPB resends on T1, 9a9bb7e). No frame log of the run was found to settle it.
+
 **Third slice, 2026-12-08** (nd-lang `docs/measurements/connect-to-remote-lane2-2026-12-08.md`: the real
 CONNECT-TO between two linked lane-2 SINTRANs, every frame). Built:
 
