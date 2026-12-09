@@ -1344,7 +1344,7 @@ static int whole(struct MonCommandPending* p, MonCommandStep* step) {
 /* Does "NAME," with nothing after the comma hold one empty parameter and ask nothing? Yes only where that was
  * measured: DISABLE-ESCAPE-FUNCTION, and ENABLE-ESCAPE-FUNCTION, (and DIS-ESC-FUN,) printed one empty line and no
  * TERMINAL NUMBER: on lane 2 (nd-lang create-user-entry-and-escape-function-2026-12-09.md section 3). The S3CP
- * routine that reads it is not read yet; for the other commands "NAME," alone is not measured (BUGS M93). */
+ * routine that reads it is not read yet; for the other commands "NAME," alone is not measured (BUGS M94). */
 static bool name_comma_empty(const Row* row) {
     return row->fn == run_disable_escape || row->fn == run_enable_escape;
 }

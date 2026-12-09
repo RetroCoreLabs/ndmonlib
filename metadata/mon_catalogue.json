@@ -5703,6 +5703,11 @@
    },
    "bugs": [
     {
+     "id": "M93",
+     "title": "70B from an ND-100 program with a text that begins with spaces: built as measured (fixed, 2026-12-09)",
+     "state": "fixed"
+    },
+    {
      "id": "M9",
      "title": "70B CallCommand: only CREATE-FILE (2026-11-30)",
      "state": "not stated"
