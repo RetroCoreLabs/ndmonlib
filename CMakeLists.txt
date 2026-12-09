@@ -119,6 +119,9 @@ if(NDMONLIB_WITH_LIBXMSG AND NOT TARGET xmsg::xmsg)
     # cosmos::server, the COSMOS file server that src/cosmos/mon_fa_service.c hosts (libxmsg
     # extras/docs/cosmos/file-server-design.md section 4.1).
     set(XMSG_WITH_COSMOS_SERVER ON CACHE BOOL "" FORCE)
+    # cosmos::client, the COSMOS file client that src/cosmos/mon_fa_client.c drives for LIST-FILES
+    # and COPY-FILE with a name on another system (BUGS.md M91).
+    set(XMSG_WITH_COSMOS_CLIENT ON CACHE BOOL "" FORCE)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/external/libxmsg/src
                      ${CMAKE_CURRENT_BINARY_DIR}/external/libxmsg)
 endif()
@@ -145,6 +148,15 @@ if(NDMONLIB_WITH_LIBXMSG AND TARGET cosmos::server)
     target_include_directories(mon_fa_service PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/cosmos)
     target_link_libraries(mon_fa_service PUBLIC mon cosmos::server)
     target_compile_options(mon_fa_service PRIVATE -Wall -Wextra -Wno-unused-parameter)
+endif()
+
+# The COSMOS file-access client side of LIST-FILES and COPY-FILE (src/cosmos/mon_fa_client.h;
+# BUGS.md M91): libxmsg cosmos::client on the node of a link, the host gives the link.
+if(NDMONLIB_WITH_LIBXMSG AND TARGET cosmos::client)
+    add_library(mon_fa_client STATIC src/cosmos/mon_fa_client.c)
+    target_include_directories(mon_fa_client PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/cosmos)
+    target_link_libraries(mon_fa_client PUBLIC mon cosmos::client)
+    target_compile_options(mon_fa_client PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
 
 # Compile options

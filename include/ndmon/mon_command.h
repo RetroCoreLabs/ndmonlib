@@ -135,6 +135,16 @@ int mon_command_list_files(const char* params, char* why, size_t why_max);
  *   source:      NO SUCH FILE NAME, NOT READ ACCESS, NO SUCH USER NAME IN MAIN DIRECTORY. */
 int mon_command_copy_file(const char* params, char* why, size_t why_max);
 
+/* A file name on another system (D100(SYSTEM). and the other forms of src/cosmos/mon_fa_client.h)
+ * is handed to a hook that the COSMOS file-access client installs (mon_fa_client_set_host); with
+ * no hook such a name stops by name. The hook prints through put(put_ctx, line) and returns
+ * MON_COMMAND_DONE, or MON_COMMAND_NOT_SUPPORTED with why. BUGS.md M91. */
+enum { MON_COMMAND_REMOTE_LIST = 1, MON_COMMAND_REMOTE_COPY = 2 };
+typedef int (*MonCommandRemoteFiles)(int command, const char* name, const char* local_user,
+                                     void (*put)(void* ctx, const char* line), void* put_ctx,
+                                     char* why, size_t why_max);
+void mon_command_set_remote_files(MonCommandRemoteFiles hook);
+
 /* WHO-IS-ON: an empty line, then a line for each session on the list (mon_session_add) with a user
  * logged in, in number order, the number in decimal, "===>" on the own line:
  *     ===>      1  SYSTEM

@@ -1037,6 +1037,33 @@ void mon_command_put_line(MonCommandLines* lines, const char* s) {
 }
 
 /* A listing's refusal: printed, or kept until the output file is there. */
+/* The COSMOS file-access client's hook for a name on another system (mon_command.h, BUGS.md M91). */
+static MonCommandRemoteFiles s_remote_files;
+
+void mon_command_set_remote_files(MonCommandRemoteFiles hook) {
+    s_remote_files = hook;
+}
+
+static void remote_put(void* ctx, const char* line) {
+    mon_command_put_line((MonCommandLines*)ctx, line);
+}
+
+/* A name that starts with a system name: A-Z, 0-9, - then ( or . (mon_fa_client.h). A local
+ * file name has neither there. */
+static int is_remote_name(const char* p) {
+    const char* s = p;
+    while (is_name_char(*p)) p++;
+    return p != s && (*p == '(' || *p == '.');
+}
+
+static int remote_files(int command, const char* name, MonCommandLines* lines, char* why, size_t why_max) {
+    const char* me = mon_config_get_current_user();
+    if (!s_remote_files)
+        return not_measured(why, why_max, "a file name on another system: no COSMOS file-access "
+                            "client in this host (BUGS.md M91)");
+    return s_remote_files(command, name, me ? me : "", remote_put, lines, why, why_max);
+}
+
 static int list_refuse(MonCommandLines* lines, uint32_t code) {
     if (lines) lines->error = code;
     else mon_print_error_text(code);
@@ -1081,8 +1108,9 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
         return not_measured(why, why_max, "LIST-FILES to an output file other than TERMINAL "
                             "(only a name that is no file was measured: NO SUCH FILE NAME)");
 
-    /* The file name: [(USER)][NAME][:TYPE][;VERSION], each part may be empty. */
     p = f[0];
+    if (is_remote_name(p)) return remote_files(MON_COMMAND_REMOTE_LIST, p, lines, why, why_max);
+    /* The file name: [(USER)][NAME][:TYPE][;VERSION], each part may be empty. */
     if (*p == '"') {                     /* LIST-FILES "ABC",TERMINAL (r3) */
         return list_refuse(lines, MON_ERR_ILLEGAL_CHARACTER);
     }
@@ -1173,6 +1201,8 @@ int mon_command_copy_file(const char* params, char* why, size_t why_max) {
     if (n == 0) return ask(why, why_max, "DESTINATION FILE: ");
     if (n == 1 || f[1][0] == '\0') return ask(why, why_max, "SOURCE FILE: ");
     if (f[0][0] == '\0') return not_measured(why, why_max, "COPY-FILE with an empty destination");
+    if (is_remote_name(f[0])) return remote_files(MON_COMMAND_REMOTE_COPY, f[0], NULL, why, why_max);
+    if (is_remote_name(f[1])) return remote_files(MON_COMMAND_REMOTE_COPY, f[1], NULL, why, why_max);
     len = strlen(f[0]);
     if (f[0][0] == '"') {
         /* "NAME" in quotes: a new file (r2, r3) */

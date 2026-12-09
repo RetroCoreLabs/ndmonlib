@@ -6,6 +6,52 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M91 - COSMOS file access as a client: LIST-FILES with a remote name built; COPY-FILE and FILE-STATISTICS stop by name (open, 2026-12-09)
+
+`LIST-FILES D100(SYS).` in sintranx printed `LIST-FILES with a character other than A-Z, 0-9, ...`:
+the command layer took every name as local. Now a name that starts with a system name (A-Z, 0-9, -
+then `(` or `.`) goes to the hook of the COSMOS file-access client (`src/cosmos/mon_fa_client.h`,
+`mon_command_set_remote_files`). The client is libxmsg's cosmos::client, attached to the libxmsg
+node of the link to that system; the host gives the node and runs the links while the command waits
+(`MonFaClientHost`, installed with `mon_fa_client_set_host`). With no host installed a remote name
+stops by name.
+
+Built and tested (`test/unit/test_fa_client.c`, against libxmsg `extras/tests/vectors/
+fa_list_d100_d102.h`, the D100-lists-D102 capture of RetroIO `DOC/captures/FA-READ-WRITE-2026-08-04`):
+
+- The name forms: `SYS(USER).`, `SYS(USER).NAME:TYPE`, `SYS(USER)."NAME:TYPE"` (xmsg-decode skill;
+  the listing capture carries the user as typed, `SYS`), `SYS.(USER)NAME:TYPE` and
+  `SYS."(USER)NAME:TYPE"` (both taken by a private D100 copy, nd-lang
+  `docs/measurements/d100-copy-cosmos-fa-2026-12-09.md` steps 2a, 2b).
+- LIST-FILES: the letter, the reserve, its acknowledgement and the first walk request equal the
+  capture (past the apostrophe the real client left an earlier name's bytes, `SYS'EM'`, and a
+  left-over pad byte; ours are zeros, as libxmsg's own replay allows); all 49 files printed as
+  `FILE n : SYS.(DIRECTORY:USER)NAME:TYPE;VERSION` CR LF. The line form is real SINTRAN's
+  (`FILE 0 : D100.(PACK-ONE:SYSTEM)SINTRAN:DATA;1`, RetroIO `FaDirectoryListingTests.cs` 59 and 224);
+  the FILE number is the walk reply's slot (libxmsg `fa_replies.h`).
+
+Not measured, so each stops by name (MON_COMMAND_NOT_SUPPORTED with the reason):
+
+1. COPY-FILE with a remote source or destination: not built yet. The client calls exist
+   (`fa_client_read`, `fa_client_write`); what is missing is the local side through the file layer and
+   what real SINTRAN prints (it printed nothing for a successful write, step 2a; the abort text
+   `NO ANSWER FROM REMOTE SYSTEM; FILE-ACCESS CONNECTION ABORTED` is measured, step 2b).
+2. FILE-STATISTICS: there is no FILE-STATISTICS command in ndmonlib yet, local or remote. The remote
+   print form is measured (RetroIO `FaDirectoryListingTests.cs`, `FILE-STAT d100(system).sintran:data`
+   from D102, 2026-07-29).
+3. A remote user with a password: how SINTRAN asks for it (a prompt, or `USER(PASSWORD)` in the name)
+   is not measured; `SYS(USER(PW)).` stops, and the client sends the blank password's word.
+4. A system with no ready link: real SINTRAN gives UNKNOWN REMOTE SYSTEM NAME (266B) for a name not in
+   its routing table (Monitor Calls manual error list); a known system whose link is down is not
+   measured.
+5. A refused listing (any SINTRAN error), a listing with no file, a link that goes quiet: what SINTRAN
+   prints is not measured.
+6. `SYS(USER)` with no dot, `SYS.NAME` with no user, a quoted name in LIST-FILES, a version in the name.
+7. Whether the system name printed is the one typed or the remote's own name: the same in every
+   capture; the typed one (in capitals) is printed.
+8. The command waits for the listing on the host's thread (`MonFaClientHost.pump`); sintranx does not
+   install a host yet, so in sintranx a remote name stops by name until it does.
+
 ## M90 - The COSMOS file server *FA-SERVER on the XMSG kernel: read, write and a refused open built; the rest stops by name (open, 2026-12-09)
 
 `src/cosmos/mon_fa_service.h` hosts libxmsg's `cosmos::server` (`src/libcosmos/fa/fa_server.h`, external/libxmsg at

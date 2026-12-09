@@ -264,6 +264,19 @@ if(NDMONLIB_WITH_LIBXMSG)
         target_link_libraries(test_fa_service PRIVATE mon_fa_service test_utils)
         add_test(NAME fa_service COMMAND test_fa_service)
     endif()
+    # The COSMOS file-access client: LIST-FILES D102(SYS). against the captured D102 server of
+    # libxmsg extras/tests/vectors/fa_list_d100_d102.h (src/cosmos/mon_fa_client.h; BUGS.md M91).
+    if(TARGET mon_fa_client)
+        add_executable(test_fa_client
+            unit/test_fa_client.c
+            ${CMAKE_SOURCE_DIR}/external/libxmsg/extras/tests/pair/test_pair.c
+        )
+        target_include_directories(test_fa_client PRIVATE
+            ${CMAKE_SOURCE_DIR}/external/libxmsg/extras/tests
+            ${CMAKE_SOURCE_DIR}/src/support)
+        target_link_libraries(test_fa_client PRIVATE mon_fa_client test_utils)
+        add_test(NAME fa_client COMMAND test_fa_client)
+    endif()
     # The TAD driver's messages to and from the partner, replayed from nd-lang
     # docs/measurements/tad-driver-wire-2026-12-07.md (src/tadadm/mon_tad_driver.h; BUGS.md M80).
     add_executable(test_tad_driver
