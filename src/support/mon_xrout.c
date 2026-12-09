@@ -34,7 +34,7 @@
  * connection port with no seat left (returned XRBUS, MONYC); XSNSP from a port that is not a
  * connection port (XRNSE from a named port, XRUNM from a port with no name, MONYD); a non-secure
  * XSLET with parameter -2, a remote system (returned whole, XRUKS: the real CHATSV's trunk letters
- * on lane 2, nd-lang xmsg-chat-chain-lane2-2026-12-06.md). Everything else stops by name (MON_XMSG_NOT_BUILT): the other
+ * on lane 2, nd-lang xmsg-chat-chain-lane2-2026-12-06.md; secure the same, MONMS). Everything else stops by name (MON_XMSG_NOT_BUILT): the other
  * services; a second name for a port, or the same name again from its holder; a name longer than
  * MON_XROUT_NAME_MAX or a full table; a holder whose port is gone; and every letter after a named
  * port was closed while its program still held a letter delivered to it (BUGS.md M70).
@@ -918,17 +918,15 @@ static int serve_one(MonXmsg *k, const char **why)
          * CHAT-MON START-TRUNK 102 and 103): letters to -1 CHAT-TRUNK, -2 D102, D100 and D103, sent
          * with XFROU alone, came back to the sending port whole, type XMROU, byte 1 = XRUKS, also
          * when the sender held the name. Lane 2 is system 100, so D100 names the local number and
-         * was refused all the same. A secure one was not measured. */
+         * was refused all the same. A secure one (XFROU + XFSEC, T 003014B), the letter of the real
+         * COS-CONN-TO-E02 at C-T: CONNECT-TO NOSUCH, came back the same way: nd-lang probe MONMS on
+         * lane 2 (docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 4), XFRCV T 2,
+         * X 26B, the 22 bytes as sent with byte 1 = XRUKS. */
         char sys_name[NAME_MAX_TEXT + 1u];
         uint32_t sys_len = 0;
         if (letter_string(b, n, -2, sys_name, sizeof sys_name, &sys_len) && sys_len <= NAME_MAX_TEXT) {
             const MonXroutRemote *r = find_remote(k, sys_name, sys_len);
             if (r) return forward_remote(k, r, name, why);
-        }
-        if (mon_xmsg_route_secure(k) != 0) {
-            snprintf(text, sizeof text, "XROUT: a secure XSLET to %s on a remote system: not measured", name);
-            *why = text;
-            return MON_XMSG_NOT_BUILT;
         }
         st = answer(k, b, (uint8_t)XR_UKS, 0);
         if (st == MON_XMSG_NOT_BUILT) {

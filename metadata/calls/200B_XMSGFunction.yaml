@@ -326,9 +326,10 @@ variants:
     note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
   - id: nd100_xfm2p
     cpu: nd100
-    what: 'XFM2P (T 26B): the port of a magic number'
+    what: 'XFM2P (T 26B, A D the magic number): back at P+1. A closed port T 177755B (XEIMA), A D X as loaded; a local open port T 1, A the port, D the system, X the RT index of the owner''s RT description ((RT description - 012071B DUMMY) / 26B: 331B for BAK01 023337B); port field 0 (a system, any system number) T 3, A 0, D the system, X 177777B; another system T 1, A the low word >> 7, D the system, X 177777B'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
-    note: 'Measured on lane 2 only through the ND-500 door 513B (nd-lang probe G513K); the ND-100 form is not checked, and A D X after XEIMA stop by name'
+    measured: 'nd-lang probes MONMP, MONMQ and MONMR on lane 2 (nd-lang docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md sections 2 and 3; tools/image/nd100-probes/MONMR.MAC); the X of a local port read in the carved kernel routine MFM2P 126774B-127046B (NDInsight SINTRAN/XMSG/DOC/XMSG-MAGIC-NUMBER-LAYOUT-CARVED-2026-07-26.md, XMSG-KERNEL-L03); another system through the ND-500 door 513B (nd-lang probe G513K)'
+    note: 'A port opened through the ND-500 door gives X 177776B (G513K). The carve gives T 2 for a port whose owner is privileged (port block word 1 bit 6); not measured and not kept, so every local port gives T 1. Stopped by name: system 0 with a port field; a local port whose owner is not a background program with a known BAKnn address (ndmonlib BUGS M110)'
   - id: nd100_xfwhd
     cpu: nd100
     what: 'XFWHD (T 5): A D X written as bytes 0-5 of the current message; T 1, A D X as loaded; the length grows to 6 if less'

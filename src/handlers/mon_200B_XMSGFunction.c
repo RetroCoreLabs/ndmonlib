@@ -65,6 +65,9 @@
 
 /* The first message id a program got on lane 2 (MONXB A, MONXA I), and the element size. */
 #define XMSG_LANE2_FIRST_MESAD 0161610u
+/* RT index 0: DUMMY, the first RT description of SINTRAN III L07 (SYMBOL-2-LIST DUMMY=012071).
+ * XFM2P's X for a local port is (the owner's RT description - this) / 26B (MFM2P 127017B, BUGS M110). */
+#define XMSG_RT_INDEX_0 012071u
 #define XMSG_MESAD_STEP        3u
 
 /* XFDUM's answer on lane 2 (MONXA cases A, B, N). */
@@ -502,35 +505,37 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * (G513K 5). On the ND-100 door, nd-lang probes MONMP and MONMQ on lane 2 (nd-lang
      * docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md): the magic of a port closed with
      * XFCLS back at P+1 with T 177755B and A, D and X as loaded (X 12345B stayed 12345B); a local
-     * open port T 1, A the port, D 144B, but X 000331B both with X 0 and X 12345B loaded, where this
-     * code gives 177776B (open, ndmonlib BUGS M110). Not measured, so stopped by name: another system
-     * with system number 0 but a low word. */
+     * open port of the program (a background program on terminal 1) T 1, A the port, D 144B, X 000331B
+     * both with X 0 and X 12345B loaded (ndmonlib BUGS M110). nd-lang probe MONMR (section 3 of that
+     * file): a magic number with port field 0 - A 144B D 1 X 12345B, A 144B D 0, A 145B D 1, A 0 D 1 -
+     * gave T 3, A 0, D the system (the high word), X 177777B.
+     *
+     * The carved kernel routine MFM2P (XMSG-KERNEL-L03 126774B; NDInsight SINTRAN/XMSG/DOC/
+     * XMSG-MAGIC-NUMBER-LAYOUT-CARVED-2026-07-26.md) says why: port field 0 stores -1 in the X slot of
+     * the caller's registers, A 0, D the system, status 3 (126777B-127006B); a remote system gives
+     * X -1, T 1 (127035B); a local port whose block word 2 is 0 gives X -2 (127015B), otherwise X =
+     * (word 2 - the word at 004020B) / 26B (127017B-127025B), the RT index of the owner's RT
+     * description: (BAK01 023337B - DUMMY 012071B, L07 SYMBOL-2-LIST) / 26B = 331B, what lane 2 gave.
+     * T is 2 when bit 6 of the port block's word 1 is set (127027B), 1 otherwise; ndmonlib has no
+     * such bit, and every measured local port gave 1. Not measured, so stopped by name: another
+     * system with system number 0 but a port field; a local port opened by an ND-100 program that is
+     * not a background program (an RT program) or whose BAKnn address is not known. */
     /* V:200B.nd100_xfm2p */
     if (fn == 22u && options == 0u) {
         MonXmsg *k = mon_xmsg_system();
         if (mon_system()->xmsg_system_number == 0u)
             return stop(ctx, "XFM2P: the host has given no XMSG system number (mon_xmsg_system_set_number)");
         const uint32_t magic = ((a->InA & 0xFFFFu) << 16) | (a->InD & 0xFFFFu);
-        if (magic == 0u) {                               /* G513K 7 */
+        if ((magic & 0xFF80u) == 0u) {                   /* MONMR C-F, G513K 7 (magic 0); MFM2P 126777B */
             a->RegT = 3u;
             a->RegA = 0u;
-            a->RegD = 0u;
+            a->RegD = (uint16_t)(magic >> 16);
             a->RegX = 0177777u;
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
         if ((magic >> 16) == 0u) {
-            snprintf(text, sizeof text, "XFM2P of %06o%06oB (system 0, not magic 0): the answer is not measured",
-                     (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu));
-            return stop(ctx, text);
-        }
-        /* Port field 0 (bits 7-15 of the low word) with a system number: the real COS-CONN-TO-E02 asks this
-         * at C-T: LIST-SYSTEMS (A 144B D 1, sintranx MON log 2026-12-09) and lane 2 printed the system's
-         * table row. The carved kernel routine MFM2P gives T 3 for it (RetroIO XmsgKernel.ConvertMagicToPort,
-         * DOC/XMSG-MAGIC-NUMBER-LAYOUT-CARVED-2026-07-26.md section 3); the registers were not measured on
-         * lane 2, so stopped by name instead of being taken as a closed port. */
-        if ((magic & 0xFF80u) == 0u) {
-            snprintf(text, sizeof text, "XFM2P of %06o%06oB (port field 0, a system): A D X not measured",
+            snprintf(text, sizeof text, "XFM2P of %06o%06oB (system 0, a port field): the answer is not measured",
                      (unsigned)(magic >> 16), (unsigned)(magic & 0xFFFFu));
             return stop(ctx, text);
         }
@@ -545,10 +550,28 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             snprintf(text, sizeof text, "XFM2P gave XMSG error %d, whose answer is not measured", st);
             return stop(ctx, text);
         }
+        uint16_t x = 0177777u;                           /* G513K 6: another system, MFM2P 127035B */
+        if (st == 2 && mon_xmsg_port_nd500(k, port)) {
+            x = 0177776u;                                /* G513K 3, 4, 5: a port of an ND-500 program */
+        } else if (st == 2) {
+            /* MONMP, MONMQ, MONMR G: the RT index of the owner's RT description (MFM2P 127017B) */
+            const MonXmsgTask owner = mon_xmsg_port_owner(k, port);
+            const MonRtDescription *rt = NULL;
+            const MonSystem *sys = mon_system();
+            for (size_t i = 0; owner >= 1u && owner <= MON_BACKGROUND_MAX && i < sys->background_rt_count; i++)
+                if (sys->background_rt[i].background_no == owner) rt = &sys->background_rt[i];
+            if (rt == NULL || rt->address < XMSG_RT_INDEX_0 || (rt->address - XMSG_RT_INDEX_0) % MON_RT_WORDS != 0u) {
+                snprintf(text, sizeof text,
+                         "XFM2P of local port %u: its owner is not a background program with a known BAKnn "
+                         "address, X not measured", (unsigned)port);
+                return stop(ctx, text);
+            }
+            x = (uint16_t)((rt->address - XMSG_RT_INDEX_0) / MON_RT_WORDS);
+        }
         a->RegT = 1u;                                    /* G513K 3, 4, 5 (local), 6 (another system) */
         a->RegA = port;
         a->RegD = system;
-        a->RegX = st == 2 ? 0177776u : 0177777u;
+        a->RegX = x;
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
@@ -1004,6 +1027,8 @@ MonResult mon_xmsg_nd500_door(MonContext *ctx)
         return stop(ctx, text);
     }
     const MonResult r = mon_work_200B_XMSGFunction(ctx, &a);
+    /* a port opened through this door is an ND-500 program's (XFM2P gives its X as 177776B, G513K) */
+    if (r == MON_SUCCESS && fn == 10u && a.RegT == 1u) mon_xmsg_port_set_nd500(mon_xmsg_system(), (uint16_t)a.RegA);
     if (r != MON_SUCCESS || ctx->halt_requested || ctx->wait_requested) return r;
     const uint32_t value = (uint32_t)(int32_t)(int16_t)(a.RegT & 0xFFFFu);
     if ((int32_t)value > 0) {                            /* X5RET: T < 0 goes to X5ERET, no write-back */

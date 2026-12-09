@@ -21,14 +21,27 @@ Open, and stopped by name:
 - Not measured, so not known: an RT program's delete (the manual: user RT's directory access),
   a friend's file, the pages of a file with pages (only 0-page files were deleted on lane 2).
 
-## M110 - 200B XFM2P of a local open port on the ND-100: X 177776B here, 000331B on SINTRAN III (open, 2026-12-09)
+## M110 - 200B XFM2P on the ND-100: X of a local open port, and port field 0 (fixed, 2026-12-09)
 
 nd-lang probes MONMP and MONMQ on lane 2 (SINTRAN III VSX/500 L on nd100x, ND-100 background program of SYSTEM;
 nd-lang `docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md`): XFOPN, XFP2M of the port, then XFM2P (T 26B,
 A D the magic number) came back at P+1 with T 1, A the port, D 144B (the system) and X 000331B, both with X 0 and
-with X 12345B loaded. This library gives X 177776B, the value G513K measured through the ND-500 door 513B. What
-000331B is was not found. After XFCLS of the port, XFM2P of the same magic number gave T 177755B (XEIMA) with A, D
-and X as loaded; that case is built (test `calling`, MONMQ).
+with X 12345B loaded. This library gave X 177776B, the value G513K measured through the ND-500 door 513B.
+
+What 331B is, from the carved kernel routine MFM2P (XMSG-KERNEL-L03 126774B-127046B; NDInsight
+`SINTRAN/XMSG/DOC/XMSG-MAGIC-NUMBER-LAYOUT-CARVED-2026-07-26.md`): for a local port it stores in the X slot of the
+caller's registers (the word of the port block at 2 minus the word at 004020B) / 26B, the RT index of the port
+owner's RT description: (BAK01 023337B - DUMMY 012071B, L07 SYMBOL-2-LIST) / 26B = 331B. A port block word 2 of 0
+gives -2 (177776B); a remote system -1. Port field 0 stores -1 in X, A 0, D the system, status 3: nd-lang probe
+MONMR on lane 2 gave T 3, A 0, D the system, X 177777B for A 144B D 1 X 12345B, A 144B D 0, A 145B D 1 and A 0 D 1
+(section 3 of the same file), and X 331B again for the open port.
+
+Fixed: XFM2P gives X = (the owner's BAKnn RT description address - 012071B) / 26B for a port opened by an ND-100
+background program, 177776B for one opened through the ND-500 door (XmsgPort.opened_nd500, set by
+mon_xmsg_nd500_door), and T 3 A 0 D the system X 177777B for port field 0. Still stopped by name: system 0 with a
+port field, and a local port whose owner is not a background program with a known BAKnn address (an RT program).
+The carve gives T 2 when bit 6 of the port block's word 1 is set (a privileged owner); not measured and not kept,
+so every local port gives T 1. Test `calling` (MONMR): 5 checks failed on the code before, 0 now.
 
 ## M108 - 215B GetObjectEntry of a closed file: built for SYSTEM; other callers and open files not as SINTRAN (open, 2026-12-09)
 

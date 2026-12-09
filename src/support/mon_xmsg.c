@@ -48,6 +48,7 @@ typedef struct XmsgPort {
     int      wake;          /* the 'wake up' bit, set by XFRCV, XFRRH or XFPST with XFWAK on an empty port */
     uint8_t  wake_by;       /* the function (decimal, 13 XFRCV, 32 XFRRH, 14 XFPST) that set it */
     uint32_t opened_order;  /* to find the task's default port (the last opened) */
+    uint8_t  opened_nd500;  /* opened by an ND-500 program (XFOPN through the ND-500 door); XFM2P's X */
 } XmsgPort;
 
 /* A task: what XMSG keeps per user. */
@@ -270,8 +271,23 @@ int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port)
     p->head = p->tail = NO_INDEX;
     p->current = NO_INDEX;
     p->opened_order = ++k->open_count;
+    p->opened_nd500 = 0u;
     *port = (uint16_t)(i + 1u);
     return 1;
+}
+
+void mon_xmsg_port_set_nd500(MonXmsg *k, uint16_t port)
+{
+    if (!k || port == 0u || port > MON_XMSG_PORTS) return;
+    XmsgPort *p = &k->ports[port - 1u];
+    if (p->open) p->opened_nd500 = 1u;
+}
+
+int mon_xmsg_port_nd500(const MonXmsg *k, uint16_t port)
+{
+    if (!k || port == 0u || port > MON_XMSG_PORTS) return 0;
+    const XmsgPort *p = &k->ports[port - 1u];
+    return p->open && p->opened_nd500 != 0u;
 }
 
 static void close_index(MonXmsg *k, uint16_t i)

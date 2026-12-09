@@ -2032,12 +2032,39 @@ static void test_200B_tadadm(void)
         check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 0177755
                   && c.a == mq_hi && c.d == mq_lo && c.x == 012345,
               "ND-100 200B XFM2P of a closed port: P+1, T 177755B (XEIMA), A D X as loaded (MONMQ)");
-        /* A 144B D 1, port field 0: what COS-CONN-TO-E02 asks at C-T: LIST-SYSTEMS; not measured */
+        /* Port field 0 (a system), nd-lang probe MONMR on lane 2 (docs/measurements/
+         * cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 3): A 144B D 1 X 12345B (what COS-CONN-TO-E02
+         * asks at C-T: LIST-SYSTEMS), A 144B D 0, A 145B D 1 and A 0 D 1 each came back at P+1 with T 3,
+         * A 0, D the system and X 177777B (the carved MFM2P 126777B-127006B). */
+        {
+            static const uint16_t mr[4][3] = {{0144, 1, 012345}, {0144, 0, 0}, {0145, 1, 0}, {0, 1, 0}};
+            for (int i = 0; i < 4; i++) {
+                nd100_init(&c);
+                c.t = 026; c.a = mr[i][0]; c.d = mr[i][1]; c.x = mr[i][2];
+                check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 3
+                          && c.a == 0 && c.d == mr[i][0] && c.x == 0177777,
+                      "ND-100 200B XFM2P with port field 0: P+1, T 3, A 0, D the system, X 177777B (MONMR C-F)");
+            }
+        }
+        /* A local open port of this program (background, terminal 1, BAK01 023337B): MONMP, MONMQ and
+         * MONMR G gave T 1, A the port, D 144B, X 000331B = (023337B - 012071B) / 26B, the RT index of
+         * the port owner's RT description (MFM2P 127017B-127040B; DUMMY 012071B is RT index 0). */
         nd100_init(&c);
-        c.t = 026; c.a = 0144; c.d = 1;
-        check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested
-                  && strstr(ctx.halt_reason, "port field 0") != NULL,
-              "ND-100 200B XFM2P of 000144 000001 (port field 0): stopped by name, not taken as a closed port");
+        c.t = 012;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONMR A: XFOPN");
+        const uint16_t mr_port = (uint16_t)c.a;
+        nd100_init(&c);
+        c.t = 027; c.a = mr_port;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONMR B: XFP2M of the port");
+        const uint16_t mr_hi = (uint16_t)c.a, mr_lo = (uint16_t)c.d;
+        nd100_init(&c);
+        c.t = 026; c.a = mr_hi; c.d = mr_lo; c.x = 012345;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 1
+                  && c.a == mr_port && c.d == 0144 && c.x == 0331,
+              "ND-100 200B XFM2P of a local open port: T 1, A the port, D 144B, X 331B, the owner's RT index (MONMP, MONMR G)");
+        nd100_init(&c);
+        c.t = 013; c.a = mr_port;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONMR H: XFCLS of the port");
     }
     nd100_init(&c);
     c.t = 1;

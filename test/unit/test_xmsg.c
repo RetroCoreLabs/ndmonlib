@@ -783,6 +783,34 @@ static void test_xrout_remote_system(void)
     mon_xmsg_stop(k);
 }
 
+/* A secure XSLET with parameter -2 naming a system that is not defined: the letter of the real
+ * COS-CONN-TO-E02 at C-T: CONNECT-TO NOSUCH, 00 41 00 12 FF 07 "*TADADM" 00 FE 06 "NOSUCH", sent with
+ * XFROU + XFSEC (XFSND T 003014B). nd-lang probe MONMS on lane 2 (docs/measurements/
+ * cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 4): XFRCV+XFWTF on the sending port gave T 2
+ * (XMROU), X 26B, and XFREA read the 22 bytes as sent with byte 1 = 33 (XRUKS): the same as the
+ * non-secure letter above. */
+static const uint8_t XSLET_NOSUCH[22] = {0, 0101, 0, 022, 0377, 7, '*', 'T', 'A', 'D', 'A', 'D', 'M', 0,
+                                         0376, 6, 'N', 'O', 'S', 'U', 'C', 'H'};
+static void test_xrout_remote_system_secure(void)
+{
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t tp = 0, msg = 0;
+    uint32_t n = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    CHECK(mon_xmsg_open(k, SERVER, &tp) == 1);
+    const int st = letter(k, SERVER, tp, XSLET_NOSUCH, 22u, MON_XF_OPT_SEC, &msg, &why);
+    CHECK(st == 1);
+    if (st != 1) printf("  why: %s\n", why ? why : "(none)");
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, tp, &r) == MON_XM_ROU && r.msg == msg && r.length == 22u);
+    CHECK(mon_xmsg_read(k, SERVER, back, 22u, 0, &n) == 1 && n == 22u && back[0] == 0u && back[1] == 33u
+          && memcmp(back + 2, XSLET_NOSUCH + 2, 20u) == 0);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, tp, &r) == 0);
+    mon_xmsg_stop(k);
+}
+
 static void test_xrout_xsnsp_not_service(void)
 {
     MonXmsg *k = mon_xmsg_start(100u, test_atim2);
@@ -948,6 +976,7 @@ int main(void)
     test_receive_with_current();
     test_xrout_xsnsp_not_service();
     test_xrout_remote_system();
+    test_xrout_remote_system_secure();
     test_xrout_xsnsp();
     test_xrout_xscrs();
     test_xrout_names();
