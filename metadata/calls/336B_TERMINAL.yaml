@@ -308,6 +308,8 @@ calling:
         evidence: nd-lang tools/image/nd100-probes/MONIB.MAC, MONIC.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-05)
       - what: 'Function 301B for every device number of the manual''s list, 7 and 2226B, and 303B for 2210B, 2211B and 7: the definitions listed in emulation.updates_2026_12_05; 7 and 2226B P+1 A 174B, array kept.'
         evidence: nd-lang tools/image/nd100-probes/MONID.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-05)
+      - what: 'Function 12B (set/reset 8-bit unmodified I/O), the call COS-CONN-TO-E02 makes (length 2, array 0 and its argument, D=1), on the console (a line with 7-bit characters): length 2 with arrays [0, 0] [0, 1] [1, 0] [1, 1] [0, 2] [7, 0]: P+1, A 356B NOT 8 BITS CHARACTER LENGTH, array and D T X kept; length 0 or 1: P+1, A 354B. A line with 8-bit characters was not measured and stops by name.'
+        evidence: nd-lang tools/image/nd100-probes/MONIF.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-09)
     handler_check:
       ndmonlib: src/handlers/mon_336B_Terminal.c (mon_work_336B_Terminal)
   nd500:
@@ -319,3 +321,8 @@ changes:
     old: (none)
     new: 'calling.nd100: A the address of a list of the addresses of the function code, the array length and the array; skip return with A 0, P+1 with the error in A; functions 301B and 303B carried out with the lane-2 pack''s definitions'
     why: 'S3-CONFIG-E01 and S3-CONFIGURATION stopped at their first MON 336 in sintranx (BUGS S48): no ND-100 form. Measured on lane 2 with probes MONIB, MONIC, MONID (nd-lang).'
+  - date: '2026-12-09'
+    field: calling.nd100.measured
+    old: (functions 301B and 303B only; 12B stopped by name)
+    new: 'function 12B: length 2 P+1 A 356B on a 7-bit line, length 0 or 1 P+1 A 354B'
+    why: 'COS-CONN-TO-E02 stopped in sintranx at MON 336 function 12B (nd-lang docs/measurements/d100-copy-connect-to-2026-12-09.md). Measured on lane 2 with probe MONIF (nd-lang).'

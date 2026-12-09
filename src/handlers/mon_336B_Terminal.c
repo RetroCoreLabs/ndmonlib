@@ -256,6 +256,8 @@ MonResult mon_336B_Terminal(MonContext* ctx) {
  *   length 0                  P+1, A 354B, array kept (301B)
  *   a device not in the list  P+1, A 174B, array kept (7, 2226B)
  *   function 77B              P+1, A 201B (MONIA case 6)
+ *   function 12B              length 2: P+1, A 356B on a 7-bit line; length 0 or 1: P+1, A 354B
+ *                             (MONIF, 2026-12-09)
  * Length 1 is enough for 301B, though the manual's table says 4 (MONIC K). Every other function
  * and case stops by name.
  */
@@ -289,6 +291,27 @@ MonResult mon_work_336B_Terminal(MonContext* ctx, MonArgs_336B* a) {
     const uint32_t len = a->ArrayLength & 0177777u;
     if (func == 077u) {
         mon_set_error(ctx, 0201);   /* illegal function code (MONIA 6) */
+        return MON_ERROR;
+    }
+    if (func == IOMTY_FUNC_SET_8BIT_UNMODIFIED) {
+        /* Function 12B, measured on lane 2 with nd-lang probe MONIF (nd-lang
+         * docs/measurements/moncall-336b-nd100-2026-12-05.md, section "Function 12B"; the call
+         * COS-CONN-TO-E02 makes: length 2, array word 1 = 0, D=1), on the console, whose line has
+         * 7-bit characters: length 0 or 1 gave P+1 with 354B; length 2 gave P+1 with 356B NOT 8 BITS
+         * CHARACTER LENGTH for arrays [0, 0] [0, 1] [1, 0] [1, 1] [0, 2] [7, 0], the array and D T X
+         * kept. The test here is the program's own terminal (device 1): devices 0 and 7 gave the
+         * same answer there. A line with 8-bit characters (TINFO 58BIT) was not measured. */
+        if (len < 2u) {
+            mon_set_error(ctx, 0354);   /* function parameter array too small (MONIF F, G) */
+            return MON_ERROR;
+        }
+        const TerminalState* own = mon_terminal_state_get(1u);
+        if (own == NULL || (own->tinfo & TERM_TINFO_8BIT) != 0u) {
+            mon_request_halt(ctx, "TerminalFunction (336B) from an ND-100 program: function 12B on a "
+                                  "line with 8-bit characters (TINFO 58BIT) was not measured");
+            return MON_ERROR;
+        }
+        mon_set_error(ctx, MON_ERR_NOT_8BIT_CHAR_LENGTH);   /* 356B (MONIF A-E, H, I) */
         return MON_ERROR;
     }
     if (func != 0301u && func != 0303u) {

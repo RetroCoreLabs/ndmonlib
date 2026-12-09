@@ -472,6 +472,34 @@ static void test_336B(void)
     iomty_case(&c, 077, 4, 02210);
     check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0201,
           "ND-100 336B function 77B: P+1, A 201B (MONIA 6)");
+    /* Function 12B (set/reset 8-bit unmodified I/O), the call COS-CONN-TO-E02 makes (its words
+     * 130542B-130623B: length 2, array 0 and the routine's argument, D=1). Lane 2, probe MONIF
+     * (nd-lang docs/measurements/moncall-336b-nd100-2026-12-05.md section "Function 12B"), on the
+     * console, a line with 7-bit characters: every case P+1 with 356B NOT 8 BITS CHARACTER LENGTH,
+     * D T X and the array kept; length 0 or 1 gave 354B. */
+    iomty_case(&c, 012, 2, 0);
+    nd100_mem[04435] = 0;
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0356
+              && c.d == 1 && c.t == 0113 && c.x == 3 && nd100_mem[04434] == 0 && nd100_mem[04435] == 0
+              && nd100_mem[04436] == 5,
+          "ND-100 336B 12B [0, 0] on a 7-bit line: P+1, A 356B, array kept (MONIF A)");
+    iomty_case(&c, 012, 2, 1);
+    nd100_mem[04435] = 1;
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0356
+              && nd100_mem[04434] == 1 && nd100_mem[04435] == 1,
+          "ND-100 336B 12B [1, 1] on a 7-bit line: P+1, A 356B (MONIF D)");
+    iomty_case(&c, 012, 2, 07);
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.a == 0356,
+          "ND-100 336B 12B [7, 0] on a 7-bit line: P+1, A 356B (MONIF I)");
+    iomty_case(&c, 012, 1, 0);
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0354,
+          "ND-100 336B 12B length 1: P+1, A 354B (MONIF F)");
+    mon_terminal_state_get(1)->tinfo |= TERM_TINFO_8BIT;
+    iomty_case(&c, 012, 2, 0);
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "336B") != NULL,
+          "ND-100 336B 12B on a line with 8-bit characters (not measured): stopped by name");
+    mon_terminal_state_get(1)->tinfo &= (uint16_t)~TERM_TINFO_8BIT;
     iomty_case(&c, 0300, 4, 02210);
     check(run_nd100(&ctx, &c, 0336) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
               && strstr(ctx.halt_reason, "336B") != NULL,
