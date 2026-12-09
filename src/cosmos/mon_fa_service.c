@@ -236,6 +236,7 @@ static int job_write(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
     if (!e) return conversation_end(c, "a write with no file open");
     const int rc = mon_file_write_block(e, job->value, job->block, FA_BLOCK_SIZE);
     if (rc != 0) return conversation_end(c, "a write: the file layer gave an error");
+    c->wrote = true;
     return FA_STORAGE_DONE;
 }
 
@@ -250,9 +251,62 @@ static int job_set_end(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
 
 static int job_close(MonFaService *s, MonFaSeatCarrier *c) {
     if (c->file_number == 0) return conversation_end(c, "a close with no file open");
+    const OpenFileEntry *e = open_entry(c);
+    char path[sizeof e->host_path] = "";
+    if (e) memcpy(path, e->host_path, sizeof path);
+    const bool wrote = c->wrote;
     const int rc = mon_file_close(c->file_number);
     c->file_number = 0;
+    c->wrote = false;
     if (rc != 0) return conversation_end(c, "a close: the file layer gave an error");
+    /* A file the server wrote keeps its pages in its side file (the owner's rule 2026-12-09, BUGS.md
+     * M90): its bytes rounded up to whole 2048-byte pages, read back by the directory walk and the
+     * directory entry's page count (mon_file_host_pages). Taken after the close, which cuts the host
+     * file to the length the client set. */
+    if (wrote) {
+        char why[300];
+        if (path[0] == '\0') return conversation_end(c, "a close: the written file's host path was not kept");
+        if (mon_file_store_pages(path, why, sizeof why) != 0) {
+            mon_log(MON_LOG_WARN, "*FA-SERVER: %s", why);
+            return conversation_end(c, "a close: the pages of the written file could not be stored");
+        }
+    }
+    return FA_STORAGE_DONE;
+}
+
+/* The 42-byte directory entry, a remote MON 244B GetDirEntry (manual ND-860228.2 Appendix C;
+ * libxmsg extras/tests/vectors/fa_stat_d102_d100.h, the reply at 2.552 s). The client reads only the
+ * directory name, bytes 10 onwards up to the first ' or 16 bytes: NDInsight
+ * SINTRAN/XMSG/DOC/CARVE-FA-GETDIRENTRY-CLIENT-USE-2026-12-09.md section 7 (the File-User's routine
+ * 034540 and its byte loop 041145, L-VSX-500 carve). So the owner decided (2026-12-09, BUGS.md M90):
+ *  - bytes 0-9, the head (D0 01 02 40 00 00 05 40 00 00 from the real D100), 0;
+ *  - bytes 10-25 the name PACK-ONE' (the file layer's one directory), the rest of the field 0;
+ *  - bytes 26-37, the object, user and bit file pointers, 0: the host has no such files;
+ *  - bytes 38-41, the unreserved pages, a ceiling of 1 GB (524288 pages of 2048 bytes) less the
+ *    pages all files of the root hold (mon_file_pages_used), high word first as in the capture
+ *    (00003FD2).
+ * Only directory index 0 exists. */
+#define FA_DIRECTORY_CEILING_PAGES 524288u
+
+static int job_directory(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
+    (void)s;
+    static const char name[] = "PACK-ONE'";
+    char why[300];
+    uint32_t used = 0;
+    if (job->value != 0u) return conversation_end(c, "the 42-byte directory entry of a directory index other than 0: the file layer has one directory");
+    if (mon_file_pages_used(&used, why, sizeof why) != 0) {
+        mon_log(MON_LOG_WARN, "*FA-SERVER: %s", why);
+        return conversation_end(c, "the 42-byte directory entry: the pages the files hold are not known");
+    }
+    if (used > FA_DIRECTORY_CEILING_PAGES)
+        return conversation_end(c, "the 42-byte directory entry: the files hold more than the 1 GB ceiling");
+    const uint32_t free_pages = FA_DIRECTORY_CEILING_PAGES - used;
+    memset(job->entry, 0, 42u);
+    memcpy(&job->entry[10], name, sizeof name - 1u);
+    job->entry[38] = (uint8_t)(free_pages >> 24);
+    job->entry[39] = (uint8_t)(free_pages >> 16);
+    job->entry[40] = (uint8_t)(free_pages >> 8);
+    job->entry[41] = (uint8_t)free_pages;
     return FA_STORAGE_DONE;
 }
 
@@ -355,9 +409,7 @@ static int storage_run(void *ctx, FaServerJob *job) {
         c->session_ready = false;
         break;
     case FA_JOB_NEXT_ENTRY: r = job_next_entry(s, c, job); break;
-    case FA_JOB_DIRECTORY:
-        r = conversation_end(c, "the 42-byte directory entry: the file layer keeps no pack name or page words");
-        break;
+    case FA_JOB_DIRECTORY: r = job_directory(s, c, job); break;
     case FA_JOB_USER: r = job_user(s, c, job); break;
     case FA_JOB_NONE:
     default: r = conversation_end(c, "a job kind not known"); break;

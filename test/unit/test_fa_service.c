@@ -17,10 +17,17 @@
  *    there (libxmsg test_cosmos_server.c shows it); ours is 0;
  *  - in the read's file-information reply, the 64-byte object entry but its name and type: it is the
  *    file layer's own entry (mon_file_object_entry), not the real one (BUGS.md M90 lists the fields).
+ *  - in a user-name reply (8C 12 B0 10 <16 bytes>), the bytes after the name's apostrophe: the real
+ *    server's are left over from its previous reply (libxmsg fa_server.c FA_JOB_USER), ours are 0.
+ * One kind of byte is put to what the owner decided before the compare (expect_directory): the 42-byte
+ * directory entry's head, pointers and unreserved pages (NDInsight
+ * SINTRAN/XMSG/DOC/CARVE-FA-GETDIRENTRY-CLIENT-USE-2026-12-09.md section 7: the client reads only the
+ * name).
  */
 #include "mon_config.h"
 #include "mon_fa_service.h"
 #include "mon_file_table.h"
+#include "mon_xat.h"
 #include "mon_xmsg.h"
 #include "test_utils.h"
 
@@ -131,11 +138,28 @@ static long entry_at(const uint8_t *b, size_t n) {
     return -1;
 }
 
+/* The 16-byte name inside a user-name reply (8C 12 B0 10 <16>), or -1. */
+static long user_at(const uint8_t *b, size_t n) {
+    for (size_t i = 0; i + 4u + 16u <= n; i++)
+        if (b[i] == 0x8C && b[i + 1] == 0x12 && b[i + 2] == 0xB0 && b[i + 3] == 0x10) return (long)(i + 4u);
+    return -1;
+}
+
+/* Whether an apostrophe stands in b[from..at). */
+static int apostrophe_before(const uint8_t *b, size_t from, size_t at) {
+    for (size_t k = from; k < at; k++)
+        if (b[k] == 0x27) return 1;
+    return 0;
+}
+
 static int same(const uint8_t *ours, size_t on, const uint8_t *real, size_t rn) {
     if (on != rn) return 0;
     const long e = entry_at(real, rn);
+    const long u = user_at(real, rn);
     for (size_t i = 0; i < rn; i++) {
         if (i == rn - 1u && rn >= 4u && real[rn - 4] == 0xF2 && real[rn - 3] == 0x00 && real[rn - 2] == 0xFF) continue;
+        /* a user-name reply (8C 12 B0 10 <16>): the bytes after the name's apostrophe */
+        if (u >= 0 && i > (size_t)u && i < (size_t)u + 16u && apostrophe_before(real, (size_t)u, i)) continue;
         /* the entry's header word and everything past its name and type */
         if (e >= 0 && (i == (size_t)e || i == (size_t)e + 1u || (i >= (size_t)e + 22u && i < (size_t)e + 64u))) continue;
         if (ours[i] != real[i]) {
@@ -152,6 +176,26 @@ static int settle(MonXmsg *k, MonFaService *svc, const char **why) {
         if (mon_fa_service_run(svc, why) != MON_FA_OK) return -2;
     }
     return 0;
+}
+
+/* The directory entry the owner decided (BUGS.md M90): in a real reply 8C 2F B0 2A <42 bytes>, bytes
+ * 0-9 and 26-37 put to 0 and 38-41 to s_dir_free (high byte first), the name PACK-ONE' kept. Only when
+ * s_dir_free is not 0. */
+static uint32_t s_dir_free;
+
+static void expect_directory(uint8_t *b, size_t n) {
+    if (s_dir_free == 0u) return;
+    for (size_t i = 0; i + 4u + 42u <= n; i++) {
+        if (b[i] != 0x8C || b[i + 1] != 0x2F || b[i + 2] != 0xB0 || b[i + 3] != 0x2A) continue;
+        uint8_t *e = &b[i + 4u];
+        memset(e, 0, 10);
+        memset(&e[26], 0, 12);
+        e[38] = (uint8_t)(s_dir_free >> 24);
+        e[39] = (uint8_t)(s_dir_free >> 16);
+        e[40] = (uint8_t)(s_dir_free >> 8);
+        e[41] = (uint8_t)s_dir_free;
+        return;
+    }
 }
 
 static MonFaService s_svc;
@@ -227,6 +271,7 @@ static void replay(const Case *c) {
         }
         const Sent *m = &s_sent[s_head++ % QUEUE];
         if (i == 1u) session_word = m->s.src_port;
+        expect_directory(b, n);
         if (!same(m->b, m->s.length, b, n)) {
             printf("  event %u: our message differs (%u bytes, real %u)\n", (unsigned)i, (unsigned)m->s.length,
                    (unsigned)n);
@@ -305,9 +350,10 @@ static const Case k_open_error = {"refused open NO-SUCH-FILE:OUT", k_fa_open_err
 static const Case k_list = {"listing (SYS)", k_fa_list_events, N_OF(k_fa_list_events), 0x0008, 0x90BB, 102,
                             100, "the walk"};
 /* The statistics root holds SINTRAN:DATA as D100's disc has it (put_sintran_data): the walk entry
- * equals the real one byte for byte; the next job, the 42-byte directory entry, ends it by name. */
+ * equals the real one byte for byte, the 42-byte directory entry the one the owner decided
+ * (expect_directory), and the run goes to the end. */
 static const Case k_stat = {"statistics (SYSTEM)SINTRAN:DATA", k_fa_stat_events, N_OF(k_fa_stat_events), 0x0046,
-                            0x9081, 100, 102, "the 42-byte directory entry"};
+                            0x9081, 100, 102, NULL};
 
 static const Case k_read_user = {"read (SYSTEM)PATCH-FILE:OUT'V (D100 COPY-FILE form)", s_read_user_events,
                                   N_OF(s_read_user_events), 0x0042, 0x90BB, 102, 100, NULL};
@@ -328,6 +374,14 @@ static void check_written(void) {
     const size_t n = fread(got, 1, sizeof got, f);
     (void)fclose(f);
     check(n == 0x45F1u, "WRTEST1:OUT holds 17905 bytes (the length set at the end)");
+    /* The server stored the pages at the close: 17905 bytes rounded up to 2048-byte pages, 9. */
+    {
+        char xat[180], text[200];
+        uint32_t pages = 0;
+        (void)snprintf(xat, sizeof xat, "%s/SYSTEM/WRTEST1.OUT", s_root);
+        check(mon_xat_get_u32(xat, MON_XAT_PAGES_IN_FILE_KEY, &pages, text, sizeof text) == 1 && pages == 9u,
+              "WRTEST1:OUT's side file holds 9 pages");
+    }
     /* The client's data messages, in order (each block's two halves). */
     uint8_t b[MAX_BODY];
     size_t at = 0;
@@ -501,8 +555,10 @@ static void d100_copy_cases(void) {
     unsigned ended = 0;
     const char *ended_text = "";
 
-    /* 2c: the walk entry of an indexed file the host put in is not known; it ends that conversation only, by name, and the server
-     * goes on (fault 2 of the write-up: the whole server stopped, the client waited 5 minutes). */
+    /* 2c: the walk. Before the owner's page rule (2026-12-09, BUGS.md M90) the walk entry of an indexed
+     * file the host put in was not known and ended the conversation by name (fault 2 of the write-up was
+     * that it stopped the whole server). Now the host file's pages are its bytes rounded up, and the
+     * walk is served. */
     d_start(0x0042u);
     d_reserve("1B410014FF0A2A46412D534552564552FE06443139393939" "07E20000000864 00A200FF00", 0x0008u, 0x0042u);
     const int walk = d_feed(k_d_walk, 0, &why);
@@ -510,17 +566,36 @@ static void d100_copy_cases(void) {
     if (walk != 0) printf("  stopped: %s\n", why);
     check(d_next("07A200080200922A", 0, 0), "the walk is short-acked");
     ended = mon_fa_service_ended(&s_svc, &ended_text);
-    /* The first file, PATCH-FILE:OUT, is indexed and put in by the host: its pages are not kept. */
-    check(ended == 1u && strstr(ended_text, "pages of an indexed file") != NULL, "the walk's conversation ended by name");
-    check(mon_fa_service_seat_port(&s_svc, 0) == 0u, "its session port is closed");
-    check(s_head == s_tail, "nothing is sent for the ended conversation");
+    check(ended == 0u, "the walk's conversation goes on");
+    if (ended != 0u) printf("  ended: %s\n", ended_text);
+    /* The reply names the first file, PATCH-FILE:OUT, with its 64-byte entry after 8C 4B A2 0000 A2 0000
+     * A2 0001 B0 40 (the walk reply of the statistics capture, 1.519 s). It is indexed, put in by the
+     * host with 17905 bytes and no pages in a side file: 9 pages (bytes 52-55), the file pointer's high
+     * word 4000h as an indexed file with pages (60-63: 400078DA), max byte 17904 (56-59: 000045F0). */
+    {
+        int found = 0;
+        if (s_head != s_tail) {
+            const Sent *m = &s_sent[s_head++ % QUEUE];
+            long e = -1;
+            for (size_t q = 0; q + 13u + 64u <= m->s.length && e < 0; q++)
+                if (m->b[q] == 0x8C && m->b[q + 1] == 0x4B && m->b[q + 11] == 0xB0 && m->b[q + 12] == 0x40)
+                    e = (long)(q + 13u);
+            static const uint8_t pages[4] = {0x00, 0x00, 0x00, 0x09};
+            static const uint8_t last[4] = {0x00, 0x00, 0x45, 0xF0};
+            static const uint8_t ptr[4] = {0x40, 0x00, 0x78, 0xDA};
+            found = e >= 0 && memcmp(&m->b[e + 2], "PATCH-FILE", 10) == 0 && memcmp(&m->b[e + 52], pages, 4) == 0
+                    && memcmp(&m->b[e + 56], last, 4) == 0 && memcmp(&m->b[e + 60], ptr, 4) == 0;
+        }
+        check(found, "the walk reply names PATCH-FILE:OUT with 9 pages and pointer 400078DA");
+    }
+    check(s_head == s_tail, "nothing more is sent for the walk");
 
     /* 2b: a read open with 'L' after the apostrophe (token D77E), no quotes, no field 3. The character
      * does not choose the access (mon_fa_service.c job_open: it varied L, L, C, H on reads of one
      * command form; RetroIO's server discards it and served real D100 reads): it is a read, and the
      * reply carries the file number and the 45 bytes of SXFILE.TXT, in the form of the read capture's
      * open reply (07F0 0002 8100 90BB 920005 920002 F20002 A2 0040 F20003 A4 000045F1 F200FF).
-     * Conversation 0043: the counter goes on past the ended one. */
+     * Conversation 0043: the counter goes on past the walk's. */
     d_reserve(k_d_letter_0004, 0x0004u, 0x0043u);
     const int open = d_feed(k_d_open_l, 0, &why);
     check(open == 0, "the read open with 'L' does not stop the server");
@@ -530,7 +605,7 @@ static void d100_copy_cases(void) {
     check(d_next("07F0000481 0090BB920005920002F20002A20000F20003A40000002DF200FF", 18, 2),
           "the 'L' open is served: file number and 45 bytes");
     ended = mon_fa_service_ended(&s_svc, &ended_text);
-    check(ended == 1u, "the 'L' open's conversation goes on");
+    check(ended == 0u, "the 'L' open's conversation goes on");
 
     /* 2d: the same with 'C' (token D761) for a file that is not there, on a second conversation at
      * once: refused with SINTRAN error 46 (056B), as the refused-open capture (F20001 A2002E). */
@@ -541,7 +616,7 @@ static void d100_copy_cases(void) {
     check(d_next("07A200020200922A", 0, 0), "short ack 2");
     check(d_next("07F0000281 0090BB920005920002F20001A2002EF200FF", 0, 0), "the 'C' open is refused with 46");
     ended = mon_fa_service_ended(&s_svc, &ended_text);
-    check(ended == 1u, "the 'C' open's conversation goes on");
+    check(ended == 0u, "the 'C' open's conversation goes on");
 
     /* 2d': the same with 'H' (token D77E) for NOSUCH2:TXT: refused with 46 as well. */
     d_reserve("1B410014FF0A2A46412D534552564552FE06443139393939" "07E20000000A64 00A200FF00", 0x000Au, 0x0045u);
@@ -551,7 +626,7 @@ static void d100_copy_cases(void) {
     check(d_next("07A2000A0200922A", 0, 0), "short ack 2");
     check(d_next("07F0000A81 0090BB920005920002F20001A2002EF200FF", 0, 0), "the 'H' open is refused with 46");
     ended = mon_fa_service_ended(&s_svc, &ended_text);
-    check(ended == 1u, "the 'H' open's conversation goes on");
+    check(ended == 0u, "the 'H' open's conversation goes on");
 
     /* A restart of the service does not give out 0042 again (fault 5: two conversations had 0042). */
     mon_fa_service_stop(&s_svc);
@@ -666,8 +741,15 @@ int main(void) {
     replay(&k_open_error);
     replay(&k_list);
     put_sintran_data(1);
+    /* The pages the root's files hold now, counted by hand: SYSTEM's PATCH-FILE:OUT (17905 bytes, no
+     * pages in a side file: rounded up, 9), WRTEST1:OUT and WRTEST2:OUT (9 each, stored by the server
+     * at the close), SINTRAN:DATA (63 in its side file); GUEST has no folder. 90 pages, so
+     * 524288 - 90 = 524198 unreserved. */
+    s_dir_free = 524198u;
     replay(&k_stat);
-    check(s_matched_until_end, "the statistics walk entry of SINTRAN:DATA equals the real server's");
+    s_dir_free = 0u;
+    check(s_matched_until_end, "the statistics run, walk entry and directory entry, equals the real server's "
+                               "but the decided bytes");
     put_sintran_data(0);
     d100_copy_cases();
 

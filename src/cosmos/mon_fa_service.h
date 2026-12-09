@@ -89,6 +89,7 @@ typedef struct MonFaSeatCarrier {
     int file_number;        /* the open file, 0 when none */
     bool session_ready;     /* session holds the reserved user */
     MonSession session;     /* the files are opened as this user */
+    bool wrote;             /* the open file was written: its pages go to its side file at the close */
     bool ending;            /* a job of this conversation hit a case not built: end it */
     char end_text[256];     /* why, by name */
 } MonFaSeatCarrier;

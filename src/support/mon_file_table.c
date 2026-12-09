@@ -4829,6 +4829,90 @@ static int walk_date(const MonFileFact* f, const char* what, uint32_t* out, char
     return -1;
 }
 
+int mon_file_host_pages(const char* path, uint32_t* pages, char* why, size_t why_max) {
+    struct stat st;
+    uint32_t flags = 0, v = 0;
+    int r = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, why_max);
+    if (r < 0) return -1;
+    /* A file with no flags is indexed, as the file layer opens it (object_entry_init_file). */
+    if (r == 0) flags = FILETYPE_INDEXED;
+    r = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &v, why, why_max);
+    if (r < 0) return -1;
+    if (r == 1) {
+        *pages = v;
+        return 0;
+    }
+    if (!(flags & FILETYPE_INDEXED)) {
+        snprintf(why, why_max, "%s: a file that is not indexed with no pages in its side file", path);
+        return -1;
+    }
+    if (stat(path, &st) != 0 || (uint64_t)st.st_size > UINT32_MAX) {
+        snprintf(why, why_max, "%s: the host file's size is not known", path);
+        return -1;
+    }
+    *pages = (uint32_t)(((uint64_t)st.st_size + SINTRAN_PAGE_SIZE - 1u) / SINTRAN_PAGE_SIZE);
+    return 0;
+}
+
+int mon_file_store_pages(const char* path, char* why, size_t why_max) {
+    struct stat st;
+    uint32_t flags = 0;
+    long pages;
+    int r = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, why_max);
+    if (r < 0) return -1;
+    /* A file that is not indexed keeps the pages it was made with. */
+    if (r == 1 && !(flags & FILETYPE_INDEXED)) return 0;
+    if (stat(path, &st) != 0 || (uint64_t)st.st_size > UINT32_MAX) {
+        snprintf(why, why_max, "%s: the host file's size is not known", path);
+        return -1;
+    }
+    pages = (long)(((uint64_t)st.st_size + SINTRAN_PAGE_SIZE - 1u) / SINTRAN_PAGE_SIZE);
+    return mon_xat_set_number(path, MON_XAT_PAGES_IN_FILE_KEY, pages, why, why_max) != 0 ? -1 : 0;
+}
+
+int mon_file_pages_used(uint32_t* pages, char* why, size_t why_max) {
+    char name[SINTRAN_MAX_USER + 1], probe[128], host[512], dir[512], path[1024];
+    uint64_t sum = 0;
+    for (size_t at = 0; mon_config_get_user_at(at, name, sizeof name) == 1; at++) {
+        const char* sep;
+        DIR* d;
+        struct dirent* de;
+        snprintf(probe, sizeof probe, "(%s)X", name);
+        if (mon_translate_path(probe, "X", host, sizeof host) != 0) {
+            snprintf(why, why_max, "the folder of user %s does not fit a host path", name);
+            return -1;
+        }
+        sep = host_last_separator(host);
+        if (!sep || (size_t)(sep - host) >= sizeof dir) {
+            snprintf(why, why_max, "the folder of user %s does not fit a host path", name);
+            return -1;
+        }
+        memcpy(dir, host, (size_t)(sep - host));
+        dir[sep - host] = '\0';
+        d = opendir(dir);
+        if (!d) continue; /* a user with no folder has no files */
+        while ((de = readdir(d)) != NULL) {
+            uint32_t p = 0;
+            /* the host files mon_file_list takes as SINTRAN files: not hidden, not a side file,
+             * with a type */
+            if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name) || !strrchr(de->d_name, '.')) continue;
+            snprintf(path, sizeof path, "%s/%s", dir, de->d_name);
+            if (mon_file_host_pages(path, &p, why, why_max) != 0) {
+                closedir(d);
+                return -1;
+            }
+            sum += p;
+        }
+        closedir(d);
+    }
+    if (sum > UINT32_MAX) {
+        snprintf(why, why_max, "the pages of all files are more than 32 bits hold");
+        return -1;
+    }
+    *pages = (uint32_t)sum;
+    return 0;
+}
+
 /* The 64-byte entry of a closed file as the real *FA-SERVER sends it in the directory walk
  * (BUGS.md M90). Every word was compared with the on-disc object entry of the same file (the
  * private D100 copy's disc against the D100 statistics capture, read with ndfs-py). The entry is the object entry as it
@@ -4841,7 +4925,7 @@ int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64]
     MonFileInfo inf;
     char owner[SINTRAN_MAX_USER + 1], path[512], text[300];
     unsigned word = 0, di = 0, ui = 0, oi = 0;
-    uint32_t flags = 0, v = 0, created, read, written, pages, pointer;
+    uint32_t flags = 0, created, read, written, pages, pointer;
     uint16_t header, index;
     const char* colon = strchr(name_type, ':');
     size_t k;
@@ -4880,22 +4964,16 @@ int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64]
         walk_date(&inf.last_written, "last write date", &written, why, why_max) != 0)
         return -1;
     /* Pages: a file that is not indexed holds the pages it was made with (the side file's
-     * pages, all 536 such entries of the D100 disc had a contiguous pointer); an empty indexed
-     * file holds none (an empty file owns no page, measured with ndtool on a SINTRAN-written
-     * pack); an indexed file with bytes holds what it was given, which the host file does not
-     * tell (34 of 374 indexed files on the D100 disc differ from their bytes rounded up). */
-    if (!(flags & FILETYPE_INDEXED)) {
-        r = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &v, text, sizeof text);
-        if (r < 0) return delete_stop(why, why_max, text);
-        if (r == 0) return delete_stop(why, why_max, "the walk entry's pages: a file that is not indexed with no pages in its side file");
-        pages = v;
-        pointer = 0x000078DAu;
-    } else if (inf.bytes.value == 0u) {
-        pages = 0u;
-        pointer = 0x000078DAu;
-    } else {
-        return delete_stop(why, why_max, "the walk entry's pages: the pages of an indexed file are not kept");
-    }
+     * pages, all 536 such entries of the D100 disc had a contiguous pointer). An indexed file
+     * holds what it was given, which the host file does not tell (34 of 374 indexed files on the
+     * D100 disc differ from their bytes rounded up). The owner's rule for a host file
+     * (2026-12-09, BUGS.md M90): its side file's pages when it has them (the COSMOS file server
+     * stores them when it writes a file), else its bytes rounded up to whole 2048-byte pages, so
+     * an empty one holds none (an empty file owns no page, measured with ndtool on a
+     * SINTRAN-written pack). mon_file_host_pages has the rule. */
+    if (mon_file_host_pages(path, &pages, text, sizeof text) != 0) return delete_stop(why, why_max, text);
+    /* The pointer's high 16 bits: 4000h on an indexed file with pages, 0000h otherwise (above). */
+    pointer = ((flags & FILETYPE_INDEXED) && pages != 0u) ? 0x400078DAu : 0x000078DAu;
     /* Bit 15 used, bit 12 written: on all 910 entries of the D100 disc bit 12 was set exactly
      * when the last write date was not 0. */
     header = (uint16_t)(HEADER_USED | (written != 0u ? HEADER_MODIFIED : 0u));

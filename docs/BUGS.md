@@ -336,8 +336,8 @@ Open, each ends its conversation by name (no answer goes to the client):
   1 and 2, three dates, 9 pages, `000045F0` where the bytes in the file (45F1h) stand, and `40008F82` last; ours
   comes from `mon_file_object_entry` (M48). The test compares only the name and type in it. Settled by: a
   measurement of what each word is on a file whose facts are known.
-- **The directory walk** (LIST-FILES, FILE-STATISTICS) is not built: the listing and statistics captures stop at
-  its first job (`test_fa_service` checks the stop). Read off libxmsg `extras/tests/vectors/fa_list_d100_d102.h`
+- **The directory walk** (LIST-FILES, FILE-STATISTICS): next entry, directory entry and user name built (below);
+  the listing capture still stops at its first job, as its root has no user indexes. Read off libxmsg `extras/tests/vectors/fa_list_d100_d102.h`
   (D102 server, 49 files) and `fa_stat_d102_d100.h` (D100 server), the job order is: next entry, 42-byte directory
   entry, user name, then next entry again until the reply A2 00C5. What each job needs, and what stops it:
   - *Next entry* (`FA_JOB_NEXT_ENTRY`): **built 2026-12-09** (`mon_file_walk_entry`). The request's index is
@@ -351,19 +351,33 @@ Open, each ends its conversation by name (no answer goes to the client):
     that is not indexed) and the low 16 bits 78DAh, as both real servers sent on every closed file; what 78DAh
     is, is not known. Bytes 32-33 are 0 (905 of 910 on the disc; 0004h/0005h on five, not known why).
     `test_fa_service` statistics: our walk entry equals the real one byte for byte (3 checks failed first).
-    Still ends the conversation by name: **an indexed file with bytes** (its pages are not kept by the file
-    layer: 34 of 374 indexed files on the disc differ from their bytes rounded up), a date or open count the
-    side file does not hold, a file open now, a terminal/peripheral/spooling/tape file, a user with no index,
-    a walk name that is not empty and not a whole NAME:TYPE (only those two forms were captured).
-  - *Directory entry* (`FA_JOB_DIRECTORY`): D102 and D100 both answered D0 01 02 40 00 00 05 40 00 00, the pack
-    name `PACK-ONE'` in 16 bytes, then 400048FCh, 400048FEh, 00004824h and a last word (0000347Eh on D102,
-    00003FD2h on D100). The file layer keeps no pack: the pack name, those words and the last word have no source
-    here. Stops.
+    Pages of an indexed file (owner's decision 2026-12-09): a host file is taken as a SINTRAN indexed file;
+    its pages are `ndfs.pages_in_file` from its side file when there, else its bytes rounded up to whole
+    2048-byte pages (`mon_file_host_pages`). The server stores that count in the side file at the close of a
+    file it wrote (`mon_file_store_pages`). On a real disc 34 of 374 indexed files differ from their bytes
+    rounded up, so the count of a file the host put in is this rule's, not SINTRAN's. `test_fa_service` (7
+    checks failed first): WRTEST1:OUT's side file holds 9 pages after the write; the D100-copy walk names
+    PATCH-FILE:OUT with 9 pages and pointer 400078DAh and goes on. Still ends the conversation by name: a date
+    or open count the side file does not hold, a file open now, a terminal/peripheral/spooling/tape file, a
+    user with no index, a walk name that is not empty and not a whole NAME:TYPE (only those two forms were
+    captured).
+  - *Directory entry* (`FA_JOB_DIRECTORY`): **built 2026-12-09** by the owner's decision. D102 and D100 both
+    answered D0 01 02 40 00 00 05 40 00 00, the pack name `PACK-ONE'` in 16 bytes, then 400048FCh, 400048FEh,
+    00004824h (object, user and bit file pointers) and the unreserved pages (0000347Eh on D102, 00003FD2h on
+    D100). The client reads only the name: NDInsight
+    `SINTRAN/XMSG/DOC/CARVE-FA-GETDIRENTRY-CLIENT-USE-2026-12-09.md` section 7 (the File-User's routine 034540
+    and its byte loop 041145 load bytes 10 up to the first `'`; nothing else of the 42 bytes). Ours: bytes 0-9
+    are 0, the name `PACK-ONE'`, bytes 26-37 are 0, bytes 38-41 a 1 GB ceiling (524288 pages) less the pages
+    all files of the root hold (`mon_file_pages_used`). Only directory index 0; another ends the conversation by
+    name. `test_fa_service`: the statistics capture runs to its end, the entry compared with those bytes put to
+    ours (524198 for the test root's 90 pages). A user program that reads the 42 bytes itself would see the
+    zeros; none was found in the carve (section 7.7).
   - *User name* (`FA_JOB_USER`): **built 2026-12-09**. User 0 answered `SYSTEM'` on D102 and D100; the
     request names no directory, and the file layer has the one directory PACK-ONE, so the number is looked up
     there, only when every user of USERS.JSON has directory index 0 (else it ends by name). A number no user
     has ends by name (the answer was not captured). The bytes after the name in the real slot equal bytes 7..15
-    of the directory entry sent just before; libxmsg sends zeros there (libxmsg's part).
+    of the directory entry sent just before; libxmsg sends zeros there (libxmsg's part), and `test_fa_service`
+    leaves those bytes out of the compare by name.
 - **The token** on replies and first data messages: D102 used 90BBh (four captures), D100 9081h (one); how a real
   server chooses it is not known. It is a setting (`MonFaServiceConfig.token`), as is the first conversation number
   (`first_conversation`; real ones are small, 0004h to 0046h).

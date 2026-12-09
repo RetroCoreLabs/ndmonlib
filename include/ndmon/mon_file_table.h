@@ -336,6 +336,21 @@ int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, cha
 int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64], char* why,
                         size_t why_max);
 
+/* The pages a host file holds (host_path, the file itself): its side file's ndfs.pages_in_file
+ * when there; else, for an indexed file (or one with no flags), its bytes rounded up to whole
+ * 2048-byte pages (the owner's rule 2026-12-09, BUGS.md M90). 0, or -1 with why set (a file that
+ * is not indexed with no pages in its side file, a side file that cannot be read). */
+int mon_file_host_pages(const char* host_path, uint32_t* pages, char* why, size_t why_max);
+
+/* Store an indexed (or unflagged) host file's pages, its bytes rounded up to whole 2048-byte
+ * pages, in its side file as ndfs.pages_in_file; a file that is not indexed is left as it is.
+ * The COSMOS file server calls it after it wrote a file. 0, or -1 with why set. */
+int mon_file_store_pages(const char* host_path, char* why, size_t why_max);
+
+/* The pages all files of all users of USERS.JSON hold, each by mon_file_host_pages. 0, or -1
+ * with why set. */
+int mon_file_pages_used(uint32_t* pages, char* why, size_t why_max);
+
 /* A packed ND date word: year - 1950 (6 bits), month (4), day (5), hour (5), minute (6), second
  * (6). The year is the low 6 bits read as 1950 to 2013, as FILE-STATISTICS printed 1996. */
 typedef struct {
