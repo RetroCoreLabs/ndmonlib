@@ -423,6 +423,13 @@ int mon_file_copy_in(const char* dest, int dest_new, const uint8_t* p, size_t n,
                      size_t why_max);
 int mon_file_copy_out(const char* src, uint8_t** p, size_t* n, char* why, size_t why_max);
 
+/* A program file is loaded (a :PROG or :BPUN started from @; mon_command_program calls it): as
+ * SINTRAN III, the open count 1 up and the last-read date the clock's time, through the same
+ * side-file keys as an open (nd-lang docs/measurements/program-load-object-entry-2026-12-09.md).
+ * A file with none of the keys gets them first as a listing gives them. 0, or -1 with why set (a
+ * side file that cannot be read or written, a count at 65535: not measured). */
+int mon_file_program_loaded(const char* host_path, char* why, size_t why_max);
+
 /* The file a program name typed at the @ prompt (or after RECOVER) names: path of the file to
  * load. 056B NO SUCH FILE NAME, 057B AMBIGUOUS FILE NAME, 021B for a bad character. With no
  * type: :PROG, then (a sintranx addition, owner 2026-12-04, not SINTRAN III's behaviour) :SNX in

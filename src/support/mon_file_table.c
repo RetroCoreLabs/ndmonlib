@@ -3782,6 +3782,22 @@ static int file_dates_opened(const char* host_path, bool read, bool write, char*
     return mon_xat_set_u32(host_path, MON_XAT_OPEN_COUNT_KEY, count + 1u, why, why_max);
 }
 
+/* A program load (mon_file_table.h): SINTRAN III counts it as an open for read. Measured on lane 2
+ * as SYSTEM with nd-lang probe MONWI/MONWK and command files PLE1-PLE3 (nd-lang
+ * docs/measurements/program-load-object-entry-2026-12-09.md): a :PROG started by its name, by
+ * NAME:PROG, by RECOVER and by PLACE-PROGRAM, and a :BPUN started as NAME:BPUN, each added 1 to the
+ * open count and set the last-read date to the clock's time; the created and last-written dates,
+ * the header and every other word of the 215B entry stayed as they were. The count was already 1
+ * up while the program ran. */
+int mon_file_program_loaded(const char* host_path, char* why, size_t why_max) {
+    if (!host_path || !*host_path) {
+        snprintf(why, why_max, "a program load with no file");
+        return -1;
+    }
+    if (file_dates_sync(host_path, why, why_max) != 0) return -1;
+    return file_dates_opened(host_path, true, false, why, why_max);
+}
+
 /* Cleanup handler for atexit */
 static void mon_file_table_cleanup(void) {
     /* The shell ends: the console session logs out (the terminal's scratch file) */
@@ -4802,11 +4818,13 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
      * the conversation at such a file (the walk entry needs the count, record bytes 38-39). */
     out->times_opened = fact_known(r ? v : 0u);
     /* A program load is an open for read too (MYP:PROG, r3: 1 to 2 TIMES and OPENED FOR READ when
-     * it was started by its name), but the programs are loaded by the front ends' own loaders,
-     * past the open-file table (BUGS.md M48). That the same holds for the domain types is
-     * inference. */
+     * it was started by its name). A :PROG or :BPUN started from @ is counted by
+     * mon_command_program (mon_file_program_loaded; nd-lang
+     * docs/measurements/program-load-object-entry-2026-12-09.md). The domain and segment types
+     * are loaded by the front ends' own loaders, past the open-file table, so their loads are not
+     * counted (BUGS.md M48); that SINTRAN III counts those too is inference. */
     {
-        static const char* const loaded[] = {"PROG", "BPUN", "DOM", "PSEG", "DSEG", "LINK", "DESC"};
+        static const char* const loaded[] = {"DOM", "PSEG", "DSEG", "LINK", "DESC"};
         for (k = 0; k < sizeof loaded / sizeof loaded[0]; k++) {
             if (strcasecmp(colon + 1, loaded[k]) != 0) continue;
             out->last_read = fact_unknown("loads of a program file are not counted");

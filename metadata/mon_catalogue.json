@@ -12834,7 +12834,7 @@
    "bugs": [
     {
      "id": "M108",
-     "title": "215B GetObjectEntry of a closed file: built for SYSTEM; the file pointer's low word, other callers, open files not as SINTRAN (open, 2026-12-09)",
+     "title": "215B GetObjectEntry of a closed file: built for SYSTEM; other callers and open files not as SINTRAN (open, 2026-12-09)",
      "state": "open"
     },
     {

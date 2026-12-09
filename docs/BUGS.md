@@ -6,7 +6,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M108 - 215B GetObjectEntry of a closed file: built for SYSTEM; the file pointer's low word, other callers, open files not as SINTRAN (open, 2026-12-09)
+## M108 - 215B GetObjectEntry of a closed file: built for SYSTEM; other callers and open files not as SINTRAN (open, 2026-12-09)
 
 Measured on lane 2 as SYSTEM with nd-lang probes MONWE rows a to d and MONWH, nd-lang
 `docs/measurements/nd100-calling-forms-batch4-2026-12-09.md` sections 2 and 7: object 400B and 777B give 305B
@@ -22,7 +22,10 @@ word but one. Test `test_mon_handlers` `test_nd100_215B`: 9 checks failed on the
 Not as SINTRAN, or not measured:
 - The file pointer's low 16 bits (bytes 62-63): on lane 2 the file's place on the disc (000001B, 000100B,
   045570B, 043260B, 041535B); a host file has none, so 0 is given (the walk entry gives 78DAh, as the real
-  servers sent). What a program does with it is not known; the owner decides whether 0 stays.
+  servers sent). Settled, not open: the owner decided on 2026-12-09, for the COSMOS file server's directory
+  entry (M90, *Directory entry*), that SINTRAN's internal disc and table addresses are given as zeros for
+  host files; the client reads none of them (NDInsight
+  `SINTRAN/XMSG/DOC/CARVE-FA-GETDIRENTRY-CLIENT-USE-2026-12-09.md`). The same holds for this word: 0 stays.
 - An index with no file below the user's last one gives 247B by the manual's name of the code ("Object entry
   not used"); no such gap was on the pack.
 - Stops by name: a caller other than SYSTEM (only SYSTEM was measured; the manual: a user with read or write
@@ -2778,11 +2781,21 @@ create, a quoted open and COPY-FILE and kept by every open. Open:
 - The pages of an indexed file are not kept (SINTRAN III keeps 3 PAGES for a file of 5000 bytes set
   to 0 bytes by an open with W; a file with holes has fewer pages than its bytes fill). Only a
   contiguous file's pages are given.
-- A program load is an open for read in SINTRAN III (MYP:PROG started by its name: 1 to 2 TIMES,
-  a new OPENED FOR READ). The front ends load programs with their own code, so the read date and
-  the count of :PROG, :BPUN, :DOM, :PSEG, :DSEG, :LINK and :DESC are given as not known (the domain
-  types are inference). Other host reads past the open-file table (a shell's own file commands) are
-  not counted and not seen.
+- A program load is an open for read in SINTRAN III. Measured 2026-12-09 on lane 2 as SYSTEM with 215B
+  before and after each load (nd-lang probes MONWI and MONWK, command files PLE1 to PLE3,
+  `docs/measurements/program-load-object-entry-2026-12-09.md`): a :PROG started by its name, as
+  NAME:PROG, by RECOVER and by PLACE-PROGRAM, and a :BPUN started as NAME:BPUN, each added 1 to the open
+  count (entry word 19) and set the last-read date (words 22-23) to the clock's time; nothing else in the
+  entry changed, and the count was already 1 up while the program ran. **Built 2026-12-09:**
+  `mon_command_program` counts a :PROG or :BPUN it hands to the caller to load
+  (`mon_file_program_loaded`, through the same side-file keys as an open), so `mon_file_info`, 41B, 215B
+  and the file server's walk entry give a program file's count and read date. Open: :DOM, :PSEG, :DSEG,
+  :LINK and :DESC are loaded by the front ends' own code past the open-file table and are still given as
+  not known (that SINTRAN counts them too is inference); a program started by a host command line, not
+  from @, is not counted; a load the caller then refuses (bad format) is counted, as what SINTRAN III does
+  there was not measured; a file typed with another type (a :C) and a :SNX are not counted; RECOVER and
+  PLACE-PROGRAM as commands of their own are not built here. Other host reads past the open-file table
+  (a shell's own file commands) are not counted and not seen.
 - Access codes 10B and 11B (measured 2026-12-02, nd-lang probe G50V, ND-500): SINTRAN III gives error
   1001B on an indexed file, after the open was counted and dated; on a contiguous file it opens it,
   and 41B on a file open with 11B gives 132B. ndmonlib opens the file in all cases and gives 41B's

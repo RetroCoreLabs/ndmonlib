@@ -24,6 +24,7 @@
 #include <stdio.h>
 #include <stdlib.h> /* strtoul */
 #include <string.h>
+#include <strings.h> /* strcasecmp */
 #include <unistd.h>
 #include <ctype.h> /* toupper */
 
@@ -1400,7 +1401,18 @@ int mon_command_program(const char* line, char* path, size_t path_max, const cha
     r = reentrant_lookup(name, why, why_max);
     if (r != REENTRANT_NOT_FOUND) return r;
     r = mon_file_find_program(name, path, path_max, why, why_max);
-    if (r == 0) return MON_COMMAND_START_PROGRAM;
+    if (r == 0) {
+        /* The load of a :PROG or :BPUN counts as an open for read (open count 1 up, last-read date;
+         * nd-lang docs/measurements/program-load-object-entry-2026-12-09.md). It is counted here,
+         * before the caller loads it: on lane 2 the count was already 1 up while the program ran.
+         * Other types typed with their type (a :C, which SINTRAN III refused as WRONG FORMAT IN
+         * FILE) and :SNX (no SINTRAN III type) are not counted: not measured. */
+        const char* dot = strrchr(path, '.');
+        if (dot && (strcasecmp(dot, ".PROG") == 0 || strcasecmp(dot, ".BPUN") == 0) &&
+            mon_file_program_loaded(path, why, why_max) != 0)
+            return MON_COMMAND_NOT_SUPPORTED;
+        return MON_COMMAND_START_PROGRAM;
+    }
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
     if (r > 0) {
         /* "ONLY" / NO SUCH FILE NAME and "MY" / AMBIGUOUS FILE NAME, CR LF after each and an

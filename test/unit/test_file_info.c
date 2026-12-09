@@ -292,7 +292,9 @@ static void test_not_held(void) {
         check(d.year == 1998 && d.month == 7 && d.day == 7 && d.hour == 8 && d.minute == 34 &&
                   d.second == 48, "1998-07-07 08.34.48");
         check(unknown(&fi.pages), "an indexed file's old page count is not given");
-        check(unknown(&fi.last_read) && unknown(&fi.times_opened), "a :PROG: loads are not counted");
+        check(fi.last_read.state == MON_FACT_NEVER && known(&fi.times_opened, 0),
+              "a :PROG's loads are counted (nd-lang docs/measurements/program-load-object-entry-2026-12-09.md): "
+              "with no count in its side file, opened 0 times and never read, as any other file");
     }
     check(mon_xat_set_string(path, MON_XAT_LAST_READ_KEY, "yesterday", why, sizeof why) == 0 &&
               info("SYSTEM", "FMAC-1408D:PROG") == MON_FILE_DELETE_STOP && strstr(why, "ndfs.last_read_date"),

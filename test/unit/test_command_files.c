@@ -368,6 +368,45 @@ static void test_program_names(void) {
 /* A bare name with no type: :PROG first, then :SNX, in the same folders and the same order of
  * folders. A sintranx addition (owner, 2026-12-04), not SINTRAN III's own behaviour: where
  * SINTRAN would say NO SUCH FILE NAME, an existing NAME:SNX runs. :DOM still needs its type. */
+/* A program load is an open for read (nd-lang docs/measurements/program-load-object-entry-2026-12-09.md,
+ * lane 2 as SYSTEM, probes MONWI and MONWK): PMONWJ:PROG started by its name went from 0 to 1 time and
+ * got a last-read date, then 2 and 3 by PLACE-PROGRAM and PMONWJ:PROG; DMAC-1915G:BPUN from 3 to 4. The
+ * created and last-written dates stayed. */
+static void test_program_load_counts(void) {
+    MonFileInfo fi;
+    char path[512], why[300];
+    uint32_t created = 0, written = 0;
+    printf("== a program load counts as an open for read ==\n");
+    check(mon_file_info("LANE2", "MYPRO2:PROG", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 0 &&
+              fi.last_read.state == MON_FACT_NEVER,
+          "MYPRO2:PROG before any load: opened 0 times, never read");
+    created = fi.created.value;
+    written = fi.last_written.value;
+    check(program("MYPRO2", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/MYPRO2.PROG"), "MYPRO2 starts MYPRO2:PROG");
+    check(mon_file_info("LANE2", "MYPRO2:PROG", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 1,
+          "started by its name: opened 1 time");
+    check(fi.last_read.state == MON_FACT_KNOWN && fi.last_read.value != 0u, "and a last-read date");
+    check(fi.created.value == created && fi.last_written.value == written,
+          "the created and last-written dates as they were");
+    check(program("MYPRO2:PROG", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              mon_file_info("LANE2", "MYPRO2:PROG", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 2,
+          "started as MYPRO2:PROG: 2 times");
+    check(mon_file_info("LANE2", "ZZ:BPUN", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN, "a :BPUN's count is known");
+    {
+        const uint32_t before = fi.times_opened.value;
+        check(program("ZZ:BPUN", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+                  mon_file_info("LANE2", "ZZ:BPUN", &fi, why, sizeof why) == 0 &&
+                  fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == before + 1u &&
+                  fi.last_read.state == MON_FACT_KNOWN,
+              "ZZ:BPUN started: 1 time more and a last-read date");
+    }
+}
+
 static void test_program_snx(void) {
     char path[512], why[300];
     printf("== a bare name finds NAME:SNX after :PROG (sintranx addition) ==\n");
@@ -686,6 +725,7 @@ int main(void) {
     test_file_numbers_seventh();
     test_copy_file();
     test_program_names();
+    test_program_load_counts();
     test_program_snx();
     test_reentrant_subsystems();
     test_reentrant_enter();
