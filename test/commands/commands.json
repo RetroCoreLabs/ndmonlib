@@ -5394,12 +5394,100 @@
      "The second @ is prompted after 5 minutes."
     ]
    },
-   "questions": [],
-   "refusals": [],
+   "questions": [
+    {
+     "text": "NO. OF UNITS: ",
+     "when": "HOLD with no parameters",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/commands-hold-files-batch-2026-12-09.md"
+    },
+    {
+     "text": "TIME UNIT: ",
+     "when": "HOLD with one parameter",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/commands-hold-files-batch-2026-12-09.md"
+    }
+   ],
+   "refusals": [
+    {
+     "text": "ILLEGAL PARAMETER",
+     "when": "a count that is not a number (X,2, ,2, 2X,2), framed by empty lines",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/hold-2026-12-09.md"
+    }
+   ],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "HOLD",
+     "result": "asked",
+     "output": "NO. OF UNITS: ",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/commands-hold-files-batch-2026-12-09.md"
+    },
+    {
+     "line": "HOLD 2",
+     "result": "asked",
+     "output": "TIME UNIT: ",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/commands-hold-files-batch-2026-12-09.md"
+    },
+    {
+     "line": "HOLD X,2",
+     "result": "done",
+     "output": "\r\nILLEGAL PARAMETER\r\n\r\n",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/commands-hold-files-batch-2026-12-09.md"
+    },
+    {
+     "line": "HOLD 2X,2",
+     "result": "done",
+     "output": "\r\nILLEGAL PARAMETER\r\n\r\n",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/hold-2026-12-09.md"
+    },
+    {
+     "line": "HOLD 0,2",
+     "result": "done",
+     "output": "\r\n",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/commands-hold-files-batch-2026-12-09.md"
+    },
+    {
+     "line": "HOLD 0,0",
+     "result": "done",
+     "output": "\r\n",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/hold-2026-12-09.md"
+    },
+    {
+     "line": "HOLD 2,2",
+     "result": "done",
+     "wait_ms": 2000,
+     "output": "\r\n",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/commands-hold-files-batch-2026-12-09.md"
+    },
+    {
+     "line": "HOLD 100,1",
+     "result": "done",
+     "wait_ms": 2000,
+     "output": "\r\n",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/hold-2026-12-09.md"
+    },
+    {
+     "line": "HOLD 1,2,X",
+     "result": "done",
+     "wait_ms": 1000,
+     "output": "\r\n",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/hold-2026-12-09.md"
+    },
+    {
+     "line": "HOLD 40,2",
+     "result": "done",
+     "wait_ms": 40000,
+     "escape": true,
+     "output": "\r\n\r\n",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/hold-2026-12-09.md (ESCAPE typed during the wait)"
+    }
+   ],
    "differences": [],
-   "notes": []
+   "notes": [
+    {
+     "text": "1,3 waited a minute, 3,2 three seconds; the same texts and waits in a MODE job and a batch job; ESCAPE in a MODE job printed two empty lines and ended the job",
+     "source": "lane 2, SYSTEM on terminal 1: nd-lang docs/measurements/hold-2026-12-09.md"
+    }
+   ]
   },
   {
    "name": "TERMINAL-MODE",

@@ -27,6 +27,7 @@
 #include "support/mon_command_priv.h"
 
 #include <ftw.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -130,6 +131,32 @@ static void stops(const char *line, const char *a)
         printf("got %d [%s]\n", r, s_out);
     }
     check(r == MON_COMMAND_NOT_SUPPORTED && s_step.why[0] != '\0', line);
+}
+
+/* HOLD's wait (MON_COMMAND_WAIT): the line gives the wait in milliseconds and the text before it; the wait's end
+ * (an ESCAPE or the time) gives the text after it. */
+static void waits(const char *line, long long ms, const char *before, bool escaped, const char *after)
+{
+    char head[sizeof s_out];
+    const int r = type(line, NULL, NULL, NULL);
+    int ok = r == MON_COMMAND_WAIT && s_step.wait_ms == ms && strcmp(s_out, before) == 0;
+    if (!ok)
+    {
+        printf("got %d wait %lld [%s] %s\n", r, s_step.wait_ms, s_out, s_step.why);
+    }
+    (void)snprintf(head, sizeof head, "%s", s_out);
+    if (r == MON_COMMAND_WAIT)
+    {
+        const int e = mon_command_wait_end(escaped, &s_step);
+        const int ok2 = e == MON_COMMAND_DONE && strncmp(s_out, head, strlen(head)) == 0 &&
+                        strcmp(s_out + strlen(head), after) == 0;
+        if (!ok2)
+        {
+            printf("end %d [%s] %s\n", e, s_out, s_step.why);
+        }
+        ok = ok && ok2;
+    }
+    check(ok, line);
 }
 
 static int there(const char *host)
@@ -2140,9 +2167,24 @@ static void hold_files_batch(void)
     asked("HOLD", NULL, NULL, "NO. OF UNITS: ");
     asked("HOLD 2", NULL, NULL, "TIME UNIT: ");
     told("HOLD 0,2", NULL, NULL, NL);
-    stops("HOLD 2,2", NULL);   /* the wait at the prompt is not built */
-    stops("HOLD 1,0", NULL);   /* a run-time error on lane 2 */
-    stops("HOLD -1,2", NULL);  /* did not come back on lane 2 */
+    told("HOLD 0,4", NULL, NULL, NL);
+    told("HOLD 0,0", NULL, NULL, NL);             /* a count of 0: no unit check (hold-2026-12-09.md) */
+    told("HOLD 2X,2", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    waits("HOLD 2,2", 2000, NL, false, "");
+    waits("HOLD 3,2", 3000, NL, false, "");
+    waits("HOLD 100,1", 2000, NL, false, "");
+    waits("HOLD 1,3", 60000, NL, false, "");
+    waits("HOLD 1,4", 3600000, NL, true, NL);      /* ESCAPE: one more empty line */
+    waits("HOLD 40,2", 40000, NL, true, NL);
+    waits("HOLD 1,2,X", 1000, NL, false, "");      /* a third parameter is not read */
+    waits("HOLD 1,2,", 1000, NL, false, "");
+    waits("HOLD 2 2", 2000, NL, false, "");
+    waits("HOLD 1B,2", 1000, NL, false, "");
+    stops("HOLD 10B,2", NULL);  /* only 1B measured */
+    stops("HOLD 1,0", NULL);    /* a run-time error on lane 2 */
+    stops("HOLD 2,", NULL);     /* unit 0: the same run-time error */
+    stops("HOLD -1,2", NULL);   /* waited until ESCAPE on lane 2; how long it waits is not known */
+    stops("HOLD 40000,2", NULL); /* how long it waits is not known */
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }
 

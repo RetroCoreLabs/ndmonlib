@@ -98,6 +98,13 @@ void mon_mode_end(void);
  * every file of every level is closed; mon_mode_next then gives MON_MODE_END. Nothing at the terminal. */
 void mon_mode_abort(void);
 
+/* ESCAPE inside a job: the restart after an abort (CR LF, every level ended, their files closed) without the
+ * BATCH JOB ABORTED text. Nothing when no job runs. */
+void mon_mode_escape(void);
+
+/* The number of job levels open: 0 at the terminal, 1 in a MODE given at the terminal. */
+int mon_mode_depth(void);
+
 /* Every function here works on the jobs of the session being served (mon_session()): each session
  * has its own, so a job at one terminal does not take the lines or the questions of another. */
 

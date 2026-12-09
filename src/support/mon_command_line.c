@@ -1838,23 +1838,60 @@ static int run_delete_reentrant(const Fields* f, const char* text, char* why, si
     return MON_COMMAND_DONE;
 }
 
-/* HOLD count,unit: NO. OF UNITS: and TIME UNIT: asked. X,2 and ,2: the framed ILLEGAL PARAMETER. 0,2:
- * an empty line at once. 2,2 and 50,1 came back after their time with an empty line. 1,0 and 1,5: the
- * run-time error ERROR 12 ILLEGAL TIME PARAMETER and its error-device report, and -1,2 did not come
- * back within 20 seconds: not modelled, stop by name. A wait at the @ prompt is not built (the command
- * line does not wait, mon_command_line.h): a count above 0 stops by name. BUGS M97. */
+/* HOLD count,unit, measured by SYSTEM on terminal 1 of lane 2 (nd-lang docs/measurements/hold-2026-12-09.md and
+ * commands-hold-files-batch-2026-12-09.md). NO. OF UNITS: and TIME UNIT: asked. X,2, ,2 and 2X,2: the framed
+ * ILLEGAL PARAMETER. A count of 0 with any unit (0,2, 0,4, 0,0): an empty line at once. Otherwise an empty line,
+ * then the wait: 3,2 three seconds, 100,1 two, 1,3 a minute (DATCL before and after); the S3CP command body
+ * (L07 carve 052017B) calls MON 104B with the two parameters read, so the units are 104B's (mon_clock_hold_ms).
+ * A third parameter (1,2,X and 1,2,) is not read; "2 2" is 2,2; 1B was taken (a B suffix: octal, only 1B
+ * measured). An ESCAPE ends the wait (40,2, 1,4, 40000,2, 65535,1 and -1,2): mon_command_wait_end. The host makes
+ * the wait (MON_COMMAND_WAIT). Not modelled, each a stop by name: unit 0 or above 4 with a count above 0 (the
+ * run-time error ERROR 12 ILLEGAL TIME PARAMETER and its error-device report; "2," is unit 0), a negative count
+ * (-1,2 did not come back within 8 s; how long it waits is not known) and a count above 32767 (how long 40000,2
+ * and 65535,1 wait is not known). In a MODE job and a batch job: the same texts and waits (3,2 three seconds). */
+static long long s_hold_ms;   /* run_hold -> go_on: the wait of MON_COMMAND_WAIT */
+
+static bool hold_number(const char* s, long* value) {
+    const size_t n = strlen(s);
+    if (n >= 2u && s[n - 1] == 'B') {
+        char digits[FIELD_MAX];
+        snprintf(digits, sizeof digits, "%.*s", (int)(n - 1), s);
+        return digits[0] != '-' && octal(digits, value);
+    }
+    return decimal(s, value);
+}
+
 static int run_hold(const Fields* f, const char* text, char* why, size_t why_max) {
     long count, unit;
     (void)text;
-    if (f->n > 2) return no(why, why_max, "HOLD with more than two parameters (not measured)");
-    if (!decimal(field(f, 0), &count) || !decimal(field(f, 1), &unit)) {
-        if (field(f, 0)[0] == '-') return no(why, why_max, "HOLD with a negative count (lane 2 did not come back)");
-        return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    const size_t cn = strlen(field(f, 0));
+    if (cn >= 2u && field(f, 0)[cn - 1] == 'B' && hold_number(field(f, 0), &count) && count != 1)
+        return no(why, why_max, "HOLD with an octal count other than 1B (not measured)");
+    if (!hold_number(field(f, 0), &count)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    if (count == 0) {
+        mon_command_put_text("\r\n");
+        return MON_COMMAND_DONE;
     }
-    if (count < 0) return no(why, why_max, "HOLD with a negative count (lane 2 did not come back)");
+    if (count < 0) return no(why, why_max, "HOLD with a negative count (-1,2 did not come back on lane 2; how long it waits is not known)");
+    if (count > 32767) return no(why, why_max, "HOLD with a count above 32767 (how long it waits was not measured)");
+    if (!field(f, 1)[0]) unit = 0;
+    else if (!decimal(field(f, 1), &unit)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
     if (unit < 1 || unit > 4) return no(why, why_max, "HOLD with time unit 0 or above 4 (a run-time error, not modelled)");
-    if (count > 0) return no(why, why_max, "HOLD for a time: a wait at the @ prompt is not built (BUGS M97)");
     mon_command_put_text("\r\n");
+    s_hold_ms = mon_clock_hold_ms((int32_t)count, (int32_t)unit);
+    return MON_COMMAND_WAIT;
+}
+
+/* After an ESCAPE: at the @ prompt one empty line, then the prompt (HOLD 40,2 on lane 2). In a MODE job (HOLD 40,2
+ * in HLDM2:MODE) two, and the job ended: the line after the HOLD was not carried out and no BATCH JOB ABORTED was
+ * printed; the second line and the end are those of the restart after an abort (mon_mode_escape). ESCAPE in a job
+ * of more than one level and in a batch job were not measured. */
+int mon_command_wait_end(bool escaped, MonCommandStep* step) {
+    if (!escaped) return MON_COMMAND_DONE;
+    if (mon_mode_running() && mon_mode_depth() > 1)
+        return no(step->why, sizeof step->why, "ESCAPE during HOLD in a MODE job inside another (not measured)");
+    mon_command_put_text("\r\n");
+    if (mon_mode_running()) mon_mode_escape();
     return MON_COMMAND_DONE;
 }
 
@@ -2115,7 +2152,7 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"CLOSE-FILE", PROMPT, NULL, run_close_file, {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"HOLD", PROMPT, NULL, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"HOLD", PROMPT, NULL, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_ASKS, false},
     {"OPERATOR", PROMPT, NULL, run_operator, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SET-AVAILABLE", PROMPT, NULL, run_set_available, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SET-UNAVAILABLE", PROMPT, NULL, run_set_unavailable, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
@@ -2203,7 +2240,9 @@ static int go_on(struct MonCommandPending* p, MonCommandStep* step) {
         return end(row->fn(f, p->params, step->why, sizeof step->why));
     }
     if (f->n < want) return ask(p, row->prompts[f->n], false, step);
-    return end(row->fn(f, p->params, step->why, sizeof step->why));
+    const int r = row->fn(f, p->params, step->why, sizeof step->why);
+    if (r == MON_COMMAND_WAIT) step->wait_ms = s_hold_ms;
+    return end(r);
 }
 
 /* The cut of a line or an answer into the fields. An answer with nothing in it is one empty

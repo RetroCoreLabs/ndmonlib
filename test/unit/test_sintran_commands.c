@@ -27,6 +27,7 @@
 #include "cJSON.h"
 
 #include <ftw.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -103,6 +104,23 @@ static int type(const char *line, const cJSON *answers)
         r = mon_command_answer(answer, &s_step);
     }
     return r;
+}
+
+/* A case that waits (HOLD): "wait_ms" the wait the line gives, "escape" true when an ESCAPE ends it. The wait is
+ * not made here; its end is given at once. The result of the end, or -100 when the wait is not the case's. */
+static int wait_case(const cJSON *c, int r)
+{
+    const cJSON *ms = cJSON_GetObjectItem(c, "wait_ms");
+    if (!cJSON_IsNumber(ms))
+    {
+        return r;
+    }
+    if (r != MON_COMMAND_WAIT || s_step.wait_ms != (long long)ms->valuedouble)
+    {
+        return -100;
+    }
+    const bool escaped = cJSON_IsTrue(cJSON_GetObjectItem(c, "escape"));
+    return mon_command_wait_end(escaped, &s_step);
 }
 
 static void visible(const char *in, char *out, size_t max)
@@ -226,7 +244,7 @@ static void run_case(const char *command, const cJSON *c)
         check(0, command, "the case's user");
         return;
     }
-    r = type(line->valuestring, cJSON_GetObjectItem(c, "answers"));
+    r = wait_case(c, type(line->valuestring, cJSON_GetObjectItem(c, "answers")));
     if (strcmp(result->valuestring, "asked") == 0)
     {
         ok = r == MON_COMMAND_ASK;

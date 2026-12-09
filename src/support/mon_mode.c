@@ -230,6 +230,18 @@ void mon_mode_abort(void) {
     jabor(running());
 }
 
+/* ESCAPE in a job (HOLD 40,2 in a MODE job on lane 2, nd-lang docs/measurements/hold-2026-12-09.md): the job ended
+ * with the restart's CR LF and no BATCH JOB ABORTED text. */
+void mon_mode_escape(void) {
+    MonModeState* m = running();
+    if (m) restart_after_abort(m);
+}
+
+int mon_mode_depth(void) {
+    const MonModeState* m = running();
+    return m ? m->b52 / 2 : 0;
+}
+
 /* The ILLEGAL COMMAND printer 066755B: "$ILLEGAL COMMAND" (031073B), then JABOR. */
 static void illegal_command(MonModeState* m) {
     put_text(m, "\r\nILLEGAL COMMAND");

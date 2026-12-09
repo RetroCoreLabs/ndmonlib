@@ -18,6 +18,10 @@
  *             r = mon_command_answer(the line, &step);  (mon_command_cancel when there is none)
  *         }
  *     }
+ *     if (r == MON_COMMAND_WAIT) {                      (HOLD: wait on the host clock)
+ *         wait step.wait_ms, watching the terminal for ESCAPE;
+ *         r = mon_command_wait_end(escaped, &step);
+ *     }
  *
  * Nothing waits inside. The question that is open belongs to the session.
  *
@@ -44,6 +48,9 @@ enum {
     MON_COMMAND_MODE = 7,   /* MODE: a job has begun (mon_mode.h): the host runs its lines      */
     MON_COMMAND_RT_LOADER = 8, /* RT-LOADER: the loader has begun (mon_rt_loader.h): the host
                                 * gives it each line until it exits or stops            */
+    MON_COMMAND_WAIT = 9,   /* HOLD: the host waits step->wait_ms on its clock, ends the wait
+                             * early at an ESCAPE typed on the terminal, then calls
+                             * mon_command_wait_end                                         */
 };
 
 /* Where a command line comes from. A form measured at one door is not measured at another. */
@@ -62,6 +69,7 @@ typedef struct MonCommandStep {
     bool secret;            /* ASK: the answer is not echoed */
     MonPasswordJob* job;    /* CHECK */
     char why[300];          /* NOT_SUPPORTED */
+    long long wait_ms;      /* WAIT: how long, in milliseconds */
 } MonCommandStep;
 
 /* Begins a line; a question left open is dropped. own: the host's own commands (full names in
@@ -81,6 +89,11 @@ int mon_command_begin(const char* line, const char* const* own, size_t own_count
 /* The answer to the question asked: DONE, ASK, CHECK or NOT_SUPPORTED. An answer is cut like the
  * line itself, so it may hold more than one parameter ("ABC,TERMINAL" at FILE NAME:). */
 int mon_command_answer(const char* answer, MonCommandStep* step);
+
+/* The end of a MON_COMMAND_WAIT: escaped is true when an ESCAPE typed on the terminal ended the
+ * wait before its time. Prints what SINTRAN III prints after the wait and returns MON_COMMAND_DONE,
+ * or MON_COMMAND_NOT_SUPPORTED with step->why for an end that was not measured. */
+int mon_command_wait_end(bool escaped, MonCommandStep* step);
 
 /* Drops the question open in the served session, if any, and wipes what was typed. */
 void mon_command_cancel(void);

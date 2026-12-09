@@ -425,10 +425,11 @@ Measured by SYSTEM on terminal 1 of lane 2 (nd-lang `docs/measurements/commands-
 and built in `mon_command_line.c` with test `command_line` (`hold_files_batch`, 46 checks failed on the code
 before). Open, each stops by name:
 
-- HOLD for a time above 0: the @ prompt has no way to wait (`mon_command_line.h`: nothing waits inside); a
-  new step for the host is needed. HOLD 0,u, the questions and the refusals are built. Unit 0 and 5 gave
-  ERROR 12 ILLEGAL TIME PARAMETER and an error-device report; -1,2 did not come back: not modelled.
-  HOLD 1,3 came back within 20 seconds on lane 2, not the minute unit 3 should be: not understood.
+- HOLD: the wait is built (MON_COMMAND_WAIT, the host waits and an ESCAPE ends it; mon_command_wait_end; nd-lang
+  `docs/measurements/hold-2026-12-09.md`, where HOLD 1,3 waited a minute). Open, each a stop by name: unit 0 or
+  above 4 with a count above 0 (ERROR 12 ILLEGAL TIME PARAMETER and an error-device report, not modelled); a
+  negative count and a count above 32767 (they waited until ESCAPE; how long is not known); an octal count other
+  than 1B; ESCAPE in a MODE job inside another, and in a batch job.
 - ESCAPE at the @ prompt closed every file CONNECT-FILE opened (LIST-OPEN-FILES empty after it): ndmonlib
   has no ESCAPE-at-prompt entry for the host to call; not built.
 - CONNECT-FILE: numbers outside 100B-177B other than 1 and empty, a name with no type, other pairs of the own
