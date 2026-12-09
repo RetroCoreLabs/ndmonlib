@@ -145,6 +145,20 @@ static void escape_and_log_out(void)
     check(rt->slicer.prity == 060u, "the next log-in: 60B at the first run (lane 2: 48)");
 }
 
+/* A host that logs in before the session has its terminal (sintranx): the slicer's log-in step when the terminal
+ * and its background program are given. */
+static MonSession s_second;
+static void log_in_before_terminal(void)
+{
+    mon_session_init(&s_second);
+    check(mon_session_set_user(&s_second, "SYSTEM") == MON_PASSWORD_OK, "second session logged in");
+    check(mon_session_add(&s_second, 0) != 0u, "second session gets a terminal");
+    const MonRtDescription *rt = mon_session_rt(&s_second);
+    check(rt != NULL && rt->slicer.in_list && (rt->slicer.status & MON_SLICER_ESCF) != 0u,
+          "its background program is in the slicer's list, escape wanted");
+    mon_session_remove(&s_second);
+}
+
 int main(void)
 {
     char root[64], path[128];
@@ -164,6 +178,7 @@ int main(void)
     break_priority();
     break_only_when_waiting();
     escape_and_log_out();
+    log_in_before_terminal();
     printf("slicer: %d checks, %d failed\n", s_checks, s_failed);
     (void)remove(path);
     (void)rmdir(root);

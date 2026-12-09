@@ -294,6 +294,9 @@ uint16_t mon_session_add_why(MonSession* s, uint16_t terminal_no, char* why, siz
     s->listed = true;
     s->next = sys->sessions;
     sys->sessions = s;
+    /* A host that logs the user in before the session has its terminal (sintranx's session_init_call)
+     * had no background program to start then: the log-in's slicer step now (mon_slicer.h) */
+    if (s->logged_in && mon_session_rt(s) != NULL) mon_slicer_log_in(mon_session_rt(s));
     return n;
 }
 
