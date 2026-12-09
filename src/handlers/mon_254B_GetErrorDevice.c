@@ -7,10 +7,14 @@
  *   [O] ErrorDevice (INTEGER): output
  *   [O] RTProgram (INTEGER): output
  *
- * AUTO-GENERATED STUB - Implementation required
+ * The ND-100 form is built (mon_work_ below, measured on lane 2); the ND-500 entry stops by name (BUGS M104).
  */
 
 #include "mon.h"
+#include <stdio.h>
+#include "mon_batch.h"
+#include "mon_session.h"
+#include "mon_calling_gen.h"
 
 MonResult mon_254B_GetErrorDevice(MonContext* ctx) {
     /* TODO: Implement GetErrorDevice (GERDV) */
@@ -19,8 +23,41 @@ MonResult mon_254B_GetErrorDevice(MonContext* ctx) {
 
     /* Implementation goes here */
 
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
+    /* No ND-500 form was measured: stop by name, never a made-up answer (BUGS M104). */
+    mon_request_halt(ctx, "GetErrorDevice (254B) from an ND-500 program: no ND-500 form was measured (BUGS M104)");
 
     return MON_ERROR;
+}
+
+/* ND-100 form (calling.nd100 in the YAML), measured on lane 2 with nd-lang probe MONWD
+ * (docs/measurements/nd100-calling-forms-batch3-2026-12-09.md): no parameters; back at P+1 with
+ * the error device in A (1) and in D the RT description address 023337B, BAK01, the background
+ * program of terminal 1, where SYSTEM was logged in; the same from terminal 1 and from terminal 39.
+ * T and X as loaded. Answered here only in that state: the error device never set by
+ * SET-ERROR-DEVICE (or set to 1) and a user on terminal 1. Anything else was not measured and
+ * stops by name (BUGS M104). */
+MonResult mon_work_254B_GetErrorDevice(MonContext* ctx, MonArgs_254B* a) {
+    uint16_t dev = 1u;
+    if (mon_error_device_get(&dev) && dev != 1u) {
+        static char why[160];
+        snprintf(why, sizeof why, "GetErrorDevice (254B) from the ND-100: the error device is %oB; only 1 "
+                 "was measured (BUGS M104)", (unsigned)dev);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
+    const MonRtDescription* rt = NULL;
+    if (mon_console_user_on()) {
+        for (MonSession* o = mon_system()->sessions; o && !rt; o = o->next) {
+            if (o->terminal_no == 1u) rt = mon_session_rt(o);
+        }
+    }
+    if (!rt) {
+        mon_request_halt(ctx, "GetErrorDevice (254B) from the ND-100: no user on terminal 1 (or its "
+                              "background program not known); only a user on terminal 1 was measured (BUGS M104)");
+        return MON_ERROR;
+    }
+    a->ErrorDevice = 1u;
+    a->RTProgram = rt->address;
+    mon_set_success(ctx);
+    return MON_SUCCESS;
 }

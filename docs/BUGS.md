@@ -6,6 +6,28 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M104 - ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)
+
+Measured on lane 2 with nd-lang probe MONWD from terminal 1 and from telnet terminal 39, nd-lang
+`docs/measurements/nd100-calling-forms-batch3-2026-12-09.md`.
+
+- 152B GetRTName from the ND-100: A a list, word 0 the address of the cell with the RT description
+  address (0 the caller); back at P+1 with the name in T A D, six bits a character, last character
+  lowest. Built for 0 and for the address of a background program BAKnn or of an RT program in
+  ndmonlib's own table. Stop by name: an address of no program, a name of 7 characters or with a
+  character outside 041B-137B (none measured).
+- 250B GetDefaultDir from the ND-100: X the name; skip, A the user index, T the directory index; 047B
+  for no such user, 073B for RT. Stop by name: a user in a directory other than 0, a name with a
+  directory, a remote system or a colon, no apostrophe in 16 bytes, a byte with bit 7 set.
+- 254B GetErrorDevice from the ND-100: A 1, D the RT description of terminal 1's background program,
+  T X as loaded, P+1, from terminal 1 and terminal 39. Stop by name: the error device set to another
+  device, no user on terminal 1.
+- 152B, 250B and 254B from the ND-500: no form measured; each stops by name (they gave -1 before).
+- 60B N500M (8 programs: ND-500-MONITOR, ND-500-MON-J04, NFS-PLACE-*, SYSTEM-CONFIG, OEP-PERFO-A00)
+  is the ND-500 control interface, 67 functions through a parameter list; not measured, no form.
+- 347B NucleusFunction (5 programs: ECHOUD, ECHOPL, ECHOMA, FINGER, TCCOM): no contract in the manual,
+  the NPL sources or the carve; not measured, no form.
+
 ## M103 - ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)
 
 Measured on lane 2 with nd-lang probes MONWA (two runs), MONWB and MONWC, nd-lang

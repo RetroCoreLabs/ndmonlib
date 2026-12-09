@@ -2990,6 +2990,51 @@ static inline MonResult mon_nd100_144B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 152B GetRTName (metadata/calls/152B_GetRTName.yaml) ----------------------------------------------- */
+typedef struct MonArgs_152B {
+    uint32_t RTProgram;
+    uint32_t NameHigh;
+    uint32_t NameMid;
+    uint32_t NameLow;
+} MonArgs_152B;
+MonResult mon_work_152B_GetRTName(MonContext *ctx, MonArgs_152B *a);
+
+static inline int mon_fetch_nd100_152B(MonNd100 *c, MonArgs_152B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->RTProgram = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    return 0;
+}
+static inline void mon_return_nd100_152B(MonContext *ctx, MonNd100 *c, const MonArgs_152B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->t = (uint16_t)a->NameHigh;  /* NameHigh */
+        c->a = (uint16_t)a->NameMid;  /* NameMid */
+        c->d = (uint16_t)a->NameLow;  /* NameLow */
+    }
+}
+static inline MonResult mon_nd100_152B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_152B a;
+    a.RTProgram = 0;
+    a.NameHigh = 0;
+    a.NameMid = 0;
+    a.NameLow = 0;
+    const int e = mon_fetch_nd100_152B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_152B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_152B_GetRTName(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_152B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 162B OutString (metadata/calls/162B_OutString.yaml) ----------------------------------------------- */
 typedef struct MonArgs_162B {
     uint32_t DeviceNo;
@@ -3617,6 +3662,98 @@ static inline MonResult mon_nd100_242B(MonContext *ctx, MonNd100 *c)
     const MonResult r = mon_work_242B_OldUser(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_242B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 250B GetDefaultDir (metadata/calls/250B_GetDefaultDir.yaml) ------------------------------------------- */
+typedef struct MonArgs_250B {
+    uint8_t  UserName[16];
+    uint32_t UserName_len;
+    uint32_t UserIndex;
+    uint32_t DirectoryIndex;
+} MonArgs_250B;
+MonResult mon_work_250B_GetDefaultDir(MonContext *ctx, MonArgs_250B *a);
+
+static inline int mon_fetch_nd100_250B(MonNd100 *c, MonArgs_250B *a)
+{
+    {   /* UserName: bytes from the word address in X, left byte first; at most 16;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->x;
+        uint32_t i = 0;
+        while (i < 16u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->UserName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->UserName_len = i;
+    }
+    return 0;
+}
+static inline void mon_return_nd100_250B(MonContext *ctx, MonNd100 *c, const MonArgs_250B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->UserIndex;  /* UserIndex */
+        c->t = (uint16_t)a->DirectoryIndex;  /* DirectoryIndex */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_250B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_250B a;
+    a.UserName_len = 0;
+    a.UserIndex = 0;
+    a.DirectoryIndex = 0;
+    const int e = mon_fetch_nd100_250B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_250B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_250B_GetDefaultDir(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_250B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 254B GetErrorDevice (metadata/calls/254B_GetErrorDevice.yaml) ------------------------------------------ */
+typedef struct MonArgs_254B {
+    uint32_t ErrorDevice;
+    uint32_t RTProgram;
+} MonArgs_254B;
+MonResult mon_work_254B_GetErrorDevice(MonContext *ctx, MonArgs_254B *a);
+
+static inline int mon_fetch_nd100_254B(MonNd100 *c, MonArgs_254B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_254B(MonContext *ctx, MonNd100 *c, const MonArgs_254B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)a->ErrorDevice;  /* ErrorDevice */
+        c->d = (uint16_t)a->RTProgram;  /* RTProgram */
+    }
+}
+static inline MonResult mon_nd100_254B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_254B a;
+    a.ErrorDevice = 0;
+    a.RTProgram = 0;
+    const int e = mon_fetch_nd100_254B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_254B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_254B_GetErrorDevice(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_254B(ctx, c, &a, r);
     return r;
 }
 

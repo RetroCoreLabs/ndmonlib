@@ -26,6 +26,8 @@
 #include "ndmon/mon_error_text.h"
 #include "mon_calling.h"
 #include "mon_calling_gen.h"
+#include "mon_rt.h"
+#include "mon_batch.h"
 #include "ndmon/mon_clock.h"
 #include <ftw.h>
 #include <stdio.h>
@@ -1778,6 +1780,115 @@ static void test_nd100_327B(void) {
     check(nd100_327(&ctx, &c, 1, 0) == MON_ERROR && c.skip == 0 && c.a == 0132, "ND-100 327B function 1, A 0: 132B (MONWA l)");
     check(nd100_327(&ctx, &c, 3, f) == MON_ERROR && ctx.halt_requested, "ND-100 327B function 3: stops by name (M103)");
     mon_file_close((int)f);
+}
+
+/* 254B, 152B and 250B from an ND-100 program (nd-lang probe MONWD on lane 2, from terminal 1 and
+ * terminal 39; nd-lang docs/measurements/nd100-calling-forms-batch3-2026-12-09.md). */
+static MonResult nd100_regs(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_t a, uint16_t x) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = a; c->d = 022; c->t = 033; c->x = x;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = mon;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_254B_152B_250B(void) {
+    MonContext ctx; MonNd100 c;
+    char path[1024], saved[8192];
+    size_t saved_len = 0;
+    FILE* f;
+    printf("== 254B, 152B, 250B, ND-100 forms (nd-lang MONWD) ==\n");
+    MonSession* console = mon_session();
+    const bool console_in = console->logged_in;
+    console->logged_in = true;   /* MONWD: SYSTEM on terminal 1 */
+
+    /* 254B: A 1, D BAK01 (023337B), T X as loaded, P+1; the same from terminal 39 */
+    memset(m50_mem, 0, sizeof m50_mem);
+    check(nd100_regs(&ctx, &c, 0254, 011, 044) == MON_SUCCESS && c.skip == 0 && c.a == 1 && c.d == 023337 &&
+              c.t == 033 && c.x == 044, "ND-100 254B on terminal 1: A 1, D 023337B, P+1 (MONWD a)");
+    static MonSession s39;
+    mon_session_init(&s39);
+    check(mon_session_add(&s39, 39) == 39, "terminal 39");
+    s39.logged_in = true;
+    MonSession* before = mon_session_serve(&s39);
+    check(nd100_regs(&ctx, &c, 0254, 011, 044) == MON_SUCCESS && c.skip == 0 && c.a == 1 && c.d == 023337,
+          "ND-100 254B on terminal 39: A 1, D 023337B, BAK01 of terminal 1 (MONWD a, terminal 39)");
+    (void)mon_session_serve(before);
+    mon_error_device_set(5);
+    check(nd100_regs(&ctx, &c, 0254, 011, 044) == MON_ERROR && ctx.halt_requested,
+          "ND-100 254B with error device 5: not measured, stops by name (M104)");
+    mon_system()->error_device_set = false;
+    console->logged_in = false;
+    check(nd100_regs(&ctx, &c, 0254, 011, 044) == MON_ERROR && ctx.halt_requested,
+          "ND-100 254B with no user on terminal 1: not measured, stops by name (M104)");
+    console->logged_in = true;
+
+    /* 152B: A a list, word 0 the address of the cell with the RT description address */
+    m50_mem[0300] = 0310;
+    m50_mem[0310] = 0;
+    check(nd100_regs(&ctx, &c, 0152, 0300, 044) == MON_SUCCESS && c.skip == 0 && c.t == 0 && c.a == 001004 &&
+              c.d == 0136061 && c.x == 044, "ND-100 152B cell 0 on terminal 1: BAK01 in T A D, P+1 (MONWD c)");
+    m50_mem[0310] = 023365;
+    check(nd100_regs(&ctx, &c, 0152, 0300, 044) == MON_SUCCESS && c.t == 0 && c.a == 001004 && c.d == 0136062,
+          "ND-100 152B cell 023365B: BAK02 (MONWD c on terminal 39)");
+    MonRtProgram* p = NULL;
+    char why[160];
+    check(mon_rt_declare("ERS3WD", &p, why, sizeof why) == 0 && p, "declare ERS3WD");
+    if (p) {
+        m50_mem[0310] = (uint16_t)p->address;
+        check(nd100_regs(&ctx, &c, 0152, 0300, 044) == MON_SUCCESS && c.t == 1 && c.a == 051117 && c.d == 032704,
+              "ND-100 152B an RT program of six characters: ERS3WD in T A D (MONWD d)");
+        (void)mon_rt_free("ERS3WD");
+    }
+    check(mon_rt_declare("CHATSER", &p, why, sizeof why) == 0 && p, "declare CHATSER");
+    if (p) {
+        m50_mem[0310] = (uint16_t)p->address;
+        check(nd100_regs(&ctx, &c, 0152, 0300, 044) == MON_ERROR && ctx.halt_requested,
+              "ND-100 152B a name of seven characters: not measured, stops by name (M104)");
+        (void)mon_rt_free("CHATSER");
+    }
+    m50_mem[0310] = 014567;
+    check(nd100_regs(&ctx, &c, 0152, 0300, 044) == MON_ERROR && ctx.halt_requested,
+          "ND-100 152B an address of no program: not measured, stops by name (M104)");
+
+    /* 250B: X the user name; skip, A the user index, T the directory index */
+    snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, root);
+    f = fopen(path, "rb");
+    if (f) { saved_len = fread(saved, 1, sizeof saved, f); fclose(f); }
+    f = fopen(path, "w");
+    if (!f) { check(0, "the list can be made"); return; }
+    fputs("{ \"users\": [\n"
+          "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+          "  { \"name\": \"UTILITY\", \"directory_index\": 0, \"user_index\": 2 },\n"
+          "  { \"name\": \"RT\", \"directory_index\": 0, \"user_index\": 5 },\n"
+          "  { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 },\n"
+          "  { \"name\": \"TEST\", \"directory_index\": 0, \"user_index\": 8 },\n"
+          "  { \"name\": \"OTHERDIR\", \"directory_index\": 1, \"user_index\": 3 }\n"
+          "] }\n", f);
+    fclose(f);
+    m50_text(0100, "RONNY'");
+    check(nd100_regs(&ctx, &c, 0250, 011, 0100) == MON_SUCCESS && c.skip == 1 && c.a == 7 && c.t == 0 &&
+              c.d == 022 && c.x == 0100, "ND-100 250B RONNY: skip, A 7, T 0, D X as loaded (MONWD i)");
+    m50_text(0100, "TEST'");
+    check(nd100_regs(&ctx, &c, 0250, 011, 0100) == MON_SUCCESS && c.skip == 1 && c.a == 010 && c.t == 0,
+          "ND-100 250B TEST: A 10B (MONWD j)");
+    m50_text(0100, "SYSTEM'");
+    check(nd100_regs(&ctx, &c, 0250, 011, 0100) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.t == 0,
+          "ND-100 250B SYSTEM: A 0 (MONWD k)");
+    m50_text(0100, "ZZNOUSER'");
+    check(nd100_regs(&ctx, &c, 0250, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 047 && c.t == 033 && c.x == 0100,
+          "ND-100 250B a name that is no user: 047B at P+1 (MONWA d)");
+    m50_text(0100, "RT'");
+    check(nd100_regs(&ctx, &c, 0250, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 073,
+          "ND-100 250B RT: 073B at P+1 (MONWB b)");
+    m50_text(0100, "OTHERDIR'");
+    check(nd100_regs(&ctx, &c, 0250, 011, 0100) == MON_ERROR && ctx.halt_requested,
+          "ND-100 250B a user in directory 1: not measured, stops by name (M104)");
+    f = fopen(path, "wb");
+    if (f) { if (saved_len) fwrite(saved, 1, saved_len, f); fclose(f); }
+    if (!saved_len) unlink(path);
+    console->logged_in = console_in;
 }
 
 static void test_nd100_50B(void) {
@@ -6809,6 +6920,7 @@ int main(void) {
     test_close_all_keeps_scratch_43B();
     test_nd100_50B();
     test_nd100_327B();
+    test_nd100_254B_152B_250B();
     test_nd100_220B();
     test_nd100_27B();
     test_nd100_323B();

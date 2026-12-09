@@ -7,8 +7,8 @@
   "not_started": 26,
   "state": {
    "validated": 23,
-   "in progress": 89,
-   "stub": 130,
+   "in progress": 92,
+   "stub": 127,
    "not started": 26
   },
   "with_variants": 3,
@@ -16,8 +16,8 @@
   "open_bugs": 49,
   "cpu": {
    "nd100": {
-    "calls_with_form": 89,
-    "calls_running": 88,
+    "calls_with_form": 92,
+    "calls_running": 91,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 242,
-    "calls_running": 112,
+    "calls_running": 115,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 242,
-    "calls_running": 112,
+    "calls_running": 115,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -9977,28 +9977,37 @@
    "yaml": "metadata/calls/152B_GetRTName.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_152B_GetRTName"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_152B_GetRTName.c",
-   "stop_sites": 0,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "A the address of a list whose word 0 holds the address of a cell with the RT description address, D T X 22 33 44: back at P+1 every time, X as loaded, the name in T A D as one 48-bit number, six bits a character (the low six bits of its ASCII code), the last character lowest, 0 in front. Cell 0 (own program): T 0 A 001004B D 136061B on terminal 1 = BAK01, on terminal 39 D 136062B = BAK02. 14567B: T 1 A 051117B D 032704B = ERS3WD; 13575B: T 4 A 113511B D 046160B = RWRT10; 12071B: T 0 A 002124B D 151531B = DUMMY; 14437B: T 6 A 012110B D 010305B = XTRACE (the addresses and names LIST-RT-PROGRAMS listed on the same pack).",
+       "evidence": "nd-lang tools/image/nd100-probes/MONWD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, run on terminal 1 and on telnet terminal 39, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch3-2026-12-09.md)"
+      },
+      {
+       "what": "Earlier rows: A 0 gave A 0 D 0 (T 0); A 023337B (an RT description, not a list) gave A as loaded, D 0.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONWA.MAC rows n and o, lane 2, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch2-2026-12-09.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: no ND-500 form was measured; the ND-500 entry is the registered handler."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -10027,12 +10036,20 @@
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_nd100_254B_152B_250B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 9
   },
   {
    "octal": "153B",
@@ -14578,28 +14595,37 @@
    "yaml": "metadata/calls/250B_GetDefaultDir.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_250B_GetDefaultDir"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_250B_GetDefaultDir.c",
-   "stop_sites": 0,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "X the address of the user name and an apostrophe, A D T 11 22 33: UTILITY skip A 2 T 0; RONNY skip A 7 T 0; TEST skip A 10B T 0; SYSTEM skip A 0 T 0; DOMAIN-USER skip A 6 T 0 (the user indexes ndtool -u lists for the pack); D and X as loaded. The same on terminal 1 and terminal 39.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONWD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, run on terminal 1 and on telnet terminal 39, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch3-2026-12-09.md)"
+      },
+      {
+       "what": "ZZNOUSER, LANE2 and GUEST (not users on the pack): 047B at P+1; RT (user index 5 on the pack): 073B at P+1; D T X as loaded.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONWA.MAC, MONWB.MAC and MONWC.MAC, lane 2, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch2-2026-12-09.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: no ND-500 form was measured; the ND-500 entry is the registered handler."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -14623,12 +14649,20 @@
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_nd100_254B_152B_250B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 9
   },
   {
    "octal": "251B",
@@ -14904,28 +14938,33 @@
    "yaml": "metadata/calls/254B_GetErrorDevice.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_254B_GetErrorDevice"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_254B_GetErrorDevice.c",
-   "stop_sites": 0,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "A D T X 11 22 33 44, SYSTEM logged in on terminal 1, the error device never set: back at P+1 with A 1 and D 023337B (BAK01, terminal 1 background program), T X as loaded; the same from terminal 1 and from terminal 39 (whose own RT description, by 30B, was 023365B, BAK02).",
+       "evidence": "nd-lang tools/image/nd100-probes/MONWD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, run on terminal 1 and on telnet terminal 39, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch3-2026-12-09.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: no ND-500 form was measured; the ND-500 entry is the registered handler."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -14949,12 +14988,20 @@
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_nd100_254B_152B_250B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 7
   },
   {
    "octal": "255B",

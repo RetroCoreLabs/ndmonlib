@@ -822,7 +822,7 @@ void mon_register_all_handlers(void) {
         "Gets the name of an RT program. You specify the RT description address.\n\n- This monitor call is only",  /* Description */
         "[I] RTProgram (INTEGER): The address of the RT description. Use 0 for the calling program.\\n[O] RTProgramName (STRING): Name of the RT program (7 bytes). Returned with terminal apostrophe if less than 7 characters.",  /* Parameter details */
         mon_152B_GetRTName,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
@@ -1450,7 +1450,7 @@ void mon_register_all_handlers(void) {
         "Gets the user?s default directory. The directory index and the user index are returned.\n\n- Use Execu",  /* Description */
         "[I] UserName (STRING): User name string (16 chars). May identify remote user.\\n[O] DirectoryIndex (INTEGER): Directory index.\\n[O] UserIndex (INTEGER): User index in the directory.",  /* Parameter details */
         mon_250B_GetDefaultDir,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         3             /* Param count */
     );
     mon_register_ex(
@@ -1494,7 +1494,7 @@ void mon_register_all_handlers(void) {
         "Gets the logical device number of the error device. The error device may be reserved by an RT progra",  /* Description */
         "[O] ErrorDevice (INTEGER): The logical device number of the error device.\\n[O] RTProgram (INTEGER): RT description address of reserving RT program. 0 means unreserved.",  /* Parameter details */
         mon_254B_GetErrorDevice,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

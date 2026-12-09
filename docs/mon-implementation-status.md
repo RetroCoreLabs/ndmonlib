@@ -13,9 +13,9 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 24 | 9.9% |
-| In progress | 86 | 35.5% |
-| Stub | 132 | 54.5% |
+| Validated | 23 | 9.5% |
+| In progress | 92 | 38.0% |
+| Stub | 127 | 52.5% |
 | **Total** | **242** | 100% |
 
 Status values:
@@ -33,7 +33,7 @@ Table columns:
 - **Handler** - the C function; its source is `src/handlers/<Handler>.c`.
 - **Notes** - problems the generator found by comparing the registered status with the handler source.
 
-## Validated - 24
+## Validated - 23
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -59,10 +59,9 @@ Table columns:
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
 | `317B` | ExecuteCommand (UECOM) | Validated | 94 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
-| `327B` | FileSystemFunction (FSMTY) | Validated | 113 | `mon_327B_FileSystemFunction` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 86
+## In progress - 92
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -81,7 +80,7 @@ Table columns:
 | `24B` | Out8Bytes (B8OUT) | In progress | 95 | `mon_24B_Out8Bytes` |  |
 | `25B` | SetPosition (-) | In progress | 34 | `mon_25B_SetPosition` |  |
 | `27B` | GetRTDescr (RTDSC) | In progress | 112 | `mon_27B_GetRTDescr` |  |
-| `35B` | OutNumber (IOUT) | In progress | 74 | `mon_35B_OutNumber` |  |
+| `35B` | OutNumber (IOUT) | In progress | 77 | `mon_35B_OutNumber` |  |
 | `36B` | NoWaitSwitch (NOWT) | In progress | 38 | `mon_36B_NoWaitSwitch` |  |
 | `41B` | ReadObjectEntry (ROBJE) | In progress | 89 | `mon_41B_ReadObjectEntry` |  |
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
@@ -106,10 +105,13 @@ Table columns:
 | `120B` | WriteToFile (WFILE) | In progress | 145 | `mon_120B_WriteToFile` |  |
 | `123B` | ReleaseResource (RELES) | In progress | 62 | `mon_123B_ReleaseResource` |  |
 | `124B` | ForceReserve (PRSRV) | In progress | 53 | `mon_124B_ForceReserve` |  |
+| `136B` | EnableRTStart (RTON) | In progress | 18 | `mon_136B_EnableRTStart` |  |
+| `137B` | DisableRTStart (RTOFF) | In progress | 18 | `mon_137B_DisableRTStart` |  |
 | `140B` | ReservationInfo (WHDEV) | In progress | 64 | `mon_140B_ReservationInfo` |  |
 | `142B` | ToErrorDevice (ERMON) | In progress | 8 | `mon_142B_ToErrorDevice` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
-| `162B` | OutString (OUTST) | In progress | 94 | `mon_162B_OutString` |  |
+| `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
+| `162B` | OutString (OUTST) | In progress | 98 | `mon_162B_OutString` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 724 | `mon_200B_XMSGFunction` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
@@ -120,6 +122,8 @@ Table columns:
 | `237B` | SetFileAccess (SFACC) | In progress | 45 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 66 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
+| `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
+| `254B` | GetErrorDevice (GERDV) | In progress | 34 | `mon_254B_GetErrorDevice` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | In progress | 18 | `mon_260B_UserControl` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 92 | `mon_267B_TimeOut` |  |
@@ -135,7 +139,8 @@ Table columns:
 | `313B` | InBufferState (IBRISZ) | In progress | 74 | `mon_313B_InBufferState` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 113 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
-| `323B` | SegmentOverlay (SPLRE) | In progress | 139 | `mon_323B_SegmentOverlay` |  |
+| `323B` | SegmentOverlay (SPLRE) | In progress | 185 | `mon_323B_SegmentOverlay` |  |
+| `327B` | FileSystemFunction (FSMTY) | In progress | 156 | `mon_327B_FileSystemFunction` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |
 | `332B` | TerminalLineInfo (TREPP) | In progress | 37 | `mon_332B_TerminalLineInfo` |  |
 | `334B` | GetErrorMessage (GETXM) | In progress | 43 | `mon_334B_GetErrorMessage` |  |
@@ -153,7 +158,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 132
+## Stub - 127
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -192,14 +197,11 @@ Table columns:
 | `133B` | ExitFromSegment (MEXIT) | Stub | 6 | `mon_133B_ExitFromSegment` |  |
 | `134B` | ExitRTProgram (RTEXT) | Stub | 5 | `mon_134B_ExitRTProgram` |  |
 | `135B` | WaitForRestart (RTWT) | Stub | 5 | `mon_135B_WaitForRestart` |  |
-| `136B` | EnableRTStart (RTON) | Stub | 6 | `mon_136B_EnableRTStart` |  |
-| `137B` | DisableRTStart (RTOFF) | Stub | 6 | `mon_137B_DisableRTStart` |  |
 | `141B` | DeviceControl (IOSET) | Stub | 9 | `mon_141B_DeviceControl` |  |
 | `146B` | PrivInstruction (IPRIV) | Stub | 6 | `mon_146B_PrivInstruction` |  |
 | `147B` | CAMACFunction (CAMAC) | Stub | 10 | `mon_147B_CAMACFunction` |  |
 | `150B` | CAMACGLRegister (GL) | Stub | 7 | `mon_150B_CAMACGLRegister` |  |
 | `151B` | GetRTAddress (GRTDA) | Stub | 6 | `mon_151B_GetRTAddress` |  |
-| `152B` | GetRTName (GRTNA) | Stub | 6 | `mon_152B_GetRTName` |  |
 | `153B` | CAMACIOInstruction (IOXN) | Stub | 7 | `mon_153B_CAMACIOInstruction` |  |
 | `154B` | AssignCAMACLAM (ASSIG) | Stub | 8 | `mon_154B_AssignCAMACLAM` |  |
 | `155B` | GraphicFunction (GRAPH) | Stub | 10 | `mon_155B_GraphicFunction` |  |
@@ -237,11 +239,9 @@ Table columns:
 | `245B` | GetNameEntry (GNAEN) | Stub | 6 | `mon_245B_GetNameEntry` |  |
 | `246B` | ReserveDir (REDIR) | Stub | 6 | `mon_246B_ReserveDir` |  |
 | `247B` | ReleaseDir (RLDIR) | Stub | 6 | `mon_247B_ReleaseDir` |  |
-| `250B` | GetDefaultDir (FDFDI) | Stub | 6 | `mon_250B_GetDefaultDir` |  |
 | `251B` | CopyPage (COPAG) | Stub | 9 | `mon_251B_CopyPage` |  |
 | `252B` | BackupClose (BCLOS) | Stub | 7 | `mon_252B_BackupClose` |  |
 | `253B` | NewFileVersion (CRALN) | Stub | 8 | `mon_253B_NewFileVersion` |  |
-| `254B` | GetErrorDevice (GERDV) | Stub | 5 | `mon_254B_GetErrorDevice` |  |
 | `255B` | PIOCFunction (PIOCM) | Stub | 11 | `mon_255B_PIOCFunction` |  |
 | `270B` | ReadDiskPage (RDPAG) | Stub | 8 | `mon_270B_ReadDiskPage` |  |
 | `271B` | WriteDiskPage (WDPAG) | Stub | 9 | `mon_271B_WriteDiskPage` |  |
