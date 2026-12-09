@@ -31,8 +31,9 @@
  * segment's own pages (measured with probes MONSO5 and MONSO7, see the handler); in both cases a page the
  * program has its own copy of (a write made it, WREENT) keeps that copy (probe MONSO8). The page-owner
  * table and the bitmap are SINTRAN's bookkeeping for its swapper and are not kept. Everything else
- * stops by name (ndmonlib BUGS.md M45): an area page without a segment page, back from a segment
- * without a swap copy, an area whose end is above 200B (the limit in T is not carved), and the measured
+ * stops by name (ndmonlib BUGS.md M45): an area page without a segment page, the same segment over other
+ * areas with a page in both the program has its own copy of, an area whose end is above 200B (the limit in T
+ * is not carved), and the measured
  * ERROR 15 (the shells cannot print SINTRAN's error text and stop the program the same way).
  * D is left as it was (lane 2 gave 116B to MONSO and left 23B for PLANC-100-A; not carved).
  */
@@ -72,6 +73,18 @@ static int in_areas(unsigned p, const MonArgs_323B* a) {
  * entry of a LOGPA is at 174000B + 2*LOGPA (STPAGE 035505B: A SH 1 \/ 174000). */
 static unsigned pit_of(unsigned p) { return (p + 0100u) >> 6; }
 static unsigned entry_of(unsigned p) { return (p + 0100u) & 077u; }
+
+/* Page p goes back to the program and its swap copy was never written. On lane 2 such a page read words no one in
+ * the run wrote (nd-lang five-page probes MONSV, MONSW, MONSX,
+ * docs/measurements/reentrant-subsystem-start-2026-12-09.md section 7: 011546B in page 1, 044602B in page 2,
+ * 172761B in page 3, 050055B in page 4, the same word in each page across programs, run as a subsystem and as a
+ * file). Where those words come from is not measured, and no host here has them (the page faults that fill the
+ * page tables after SPLRE are not carved). Here the entry is "not in memory" (WPM, RPM and FPM 0, ND-110
+ * Functional Description chapter 3 page 89), so the program stops on a page fault if it touches the page, and runs
+ * on if it never does. */
+static void swap_never_written(MonContext* ctx, unsigned p) {
+    ctx->nd100_pit_write(ctx->cpu, pit_of(p), entry_of(p), 0u, 0u);
+}
 
 /* A reentrant segment over the program (every step with its source):
  *  - SPLRE (RP-P2-SEGADM.NPL 071066B) takes the background segment's pages inside the two areas
@@ -145,14 +158,9 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, bool 
  * back is not carved; this is its measured result. */
 static int undo(MonContext* ctx, const MonProgram* prog, const MonArgs_323B* keep, char* why, size_t why_max) {
     char reason[160];
-    if (!ctx->nd100_page_back || !ctx->nd100_pit_read) {
+    if (!ctx->nd100_page_back || !ctx->nd100_pit_read || !ctx->nd100_pit_write) {
         snprintf(why, why_max, "323B SegmentOverlay: back from a reentrant segment; this host has no ND-100 "
                                "page tables for monitor calls (BUGS.md M45)");
-        return -1;
-    }
-    if (!prog->swap_written) {
-        snprintf(why, why_max, "323B SegmentOverlay: back from a reentrant segment with no swap copy written "
-                               "before it (not measured; BUGS.md M45)");
         return -1;
     }
     for (unsigned p = 0; p < 0200u; p++) {
@@ -163,6 +171,11 @@ static int undo(MonContext* ctx, const MonProgram* prog, const MonArgs_323B* kee
         }
         /* the program's own copy of the page (WREENT, MONSO8): kept */
         if (((ctx->nd100_pit_read(ctx->cpu, pit_of(p), entry_of(p)) >> 16) & 0100000u) != 0u) {
+            continue;
+        }
+        /* no swap copy written (probes MONSV case 4, MONSW case 4, MONSX cases 4 and 5): swap_never_written */
+        if (!prog->swap_written) {
+            swap_never_written(ctx, p);
             continue;
         }
         if (ctx->nd100_page_back(ctx->cpu, pit_of(p), entry_of(p), reason, sizeof reason) != 0) {
@@ -183,8 +196,9 @@ static int undo(MonContext* ctx, const MonProgram* prog, const MonArgs_323B* kee
  *  - MONST: area pages past the segment's pages read 0 before the call and 167224B, 054161B after it, words no
  *    one in the run wrote (the file run read them before any 323B): that content is not modelled here.
  * So: area pages get the segment's own pages (overlay()); a page outside the areas that the program has its own
- * copy of keeps it. Stopped by name, not measured: another segment than the subsystem's own, a page outside the
- * areas that is still the segment's page, an area page past the segment's pages. */
+ * copy of keeps it; a segment page outside the areas the program has not written, and an area page past the
+ * segment's pages, go back to the program with no swap copy written (swap_never_written; probes MONSV case 2 and
+ * MONST). Stopped by name, not measured: another segment than the subsystem's own in this first call. */
 static int subsystem_first(MonContext* ctx, const MonProgram* prog, unsigned seg, const MonArgs_323B* a, char* why,
                            size_t why_max) {
     if (seg != prog->subsystem_segment) {
@@ -194,7 +208,7 @@ static int subsystem_first(MonContext* ctx, const MonProgram* prog, unsigned seg
         return -1;
     }
     const MonSegment* s = mon_segment_by_number(seg);
-    if (s == NULL || s->logad < 0100u || !ctx->nd100_pit_read) {
+    if (s == NULL || s->logad < 0100u || !ctx->nd100_pit_read || !ctx->nd100_pit_write) {
         snprintf(why, why_max, "323B SegmentOverlay %o from a reentrant subsystem: the segment or this host's ND-100 "
                                "page tables are missing", seg);
         return -1;
@@ -203,19 +217,16 @@ static int subsystem_first(MonContext* ctx, const MonProgram* prog, unsigned seg
     for (unsigned p = first; p < first + s->pages && p < 0200u; p++) {
         if (in_areas(p, a))
             continue;
-        if (((ctx->nd100_pit_read(ctx->cpu, pit_of(p), entry_of(p)) >> 16) & 0100000u) == 0u) {
-            snprintf(why, why_max, "323B SegmentOverlay %o from a reentrant subsystem: page %o of the segment, outside "
-                                   "the areas and not written by the program, is not measured (BUGS.md M99)", seg, p);
-            return -1;
-        }
+        /* a segment page outside the areas the program has not written goes back to the program, no swap copy
+         * written (probe MONSV case 2: page 2 read 044602B) */
+        if (((ctx->nd100_pit_read(ctx->cpu, pit_of(p), entry_of(p)) >> 16) & 0100000u) == 0u)
+            swap_never_written(ctx, p);
     }
+    /* an area page past the segment's pages: 0 before the call, words no one wrote after it (probe MONST as a
+     * subsystem, section 6) */
     for (unsigned p = 0; p < 0200u; p++) {
-        if (in_areas(p, a) && (p < first || p >= first + s->pages)) {
-            snprintf(why, why_max, "323B SegmentOverlay %o from a reentrant subsystem: area page %o is past the "
-                                   "segment's pages; lane 2 gave words no one wrote there, not modelled (BUGS.md M99)",
-                     seg, p);
-            return -1;
-        }
+        if (in_areas(p, a) && (p < first || p >= first + s->pages))
+            swap_never_written(ctx, p);
     }
     if (overlay(ctx, seg, a, false, why, why_max) != 0)
         return -1;
@@ -262,14 +273,30 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
     }
     const unsigned before = rt->w[MON_RT_RSEGM];
     const bool same = seg != 0u && seg == before;
-    if (same && ((uint16_t)a->Page1A1 != prog->overlay_area[0] || (uint16_t)a->NoPageA1 != prog->overlay_area[1] ||
-                 (uint16_t)a->Page1A2 != prog->overlay_area[2] || (uint16_t)a->NoPageA2 != prog->overlay_area[3])) {
-        snprintf(why, sizeof why, "323B SegmentOverlay: segment %o again over other areas than before is not "
-                                  "measured (BUGS.md M45)", (unsigned)seg);
-        mon_request_halt(ctx, why);
-        return MON_ERROR;
+    const bool other_areas =
+        same && ((uint16_t)a->Page1A1 != prog->overlay_area[0] || (uint16_t)a->NoPageA1 != prog->overlay_area[1] ||
+                 (uint16_t)a->Page1A2 != prog->overlay_area[2] || (uint16_t)a->NoPageA2 != prog->overlay_area[3]);
+    if (other_areas) {
+        /* The same segment over other areas: measured on lane 2 (nd-lang probe MONSV cases 4 and 5, as a subsystem
+         * and as a file, docs/measurements/reentrant-subsystem-start-2026-12-09.md section 7) as a segment over
+         * another one: the page leaving the areas went back to the program (no swap copy written: words no one
+         * wrote), the page coming in read the segment's word (222 the program wrote there gone), the page in both
+         * areas the segment's. A page in both areas that the program has its own copy of was not measured. */
+        for (unsigned p = 0; p < 0200u; p++) {
+            const bool was = (p >= prog->overlay_area[0] && p < prog->overlay_area[0] + prog->overlay_area[1]) ||
+                             (p >= prog->overlay_area[2] && p < prog->overlay_area[2] + prog->overlay_area[3]);
+            if (was && in_areas(p, a) && ctx->nd100_pit_read &&
+                ((ctx->nd100_pit_read(ctx->cpu, pit_of(p), entry_of(p)) >> 16) & 0100000u) != 0u) {
+                snprintf(why, sizeof why,
+                         "323B SegmentOverlay: segment %o again over other areas, page %o in both with the "
+                         "program's own copy, is not measured (BUGS.md M45)",
+                         (unsigned)seg, p);
+                mon_request_halt(ctx, why);
+                return MON_ERROR;
+            }
+        }
     }
-    if (seg != 0u && before != 0u && !same) {
+    if (seg != 0u && before != 0u && (!same || other_areas)) {
         /* A segment over another one. SPLRE (071066B) runs the same steps as over no segment: XCSEGS
          * first, the page-owner table and bitmap of the old areas (STPOTTABLE, 071231B), the
          * background pages of the new areas taken off (COVERLAP, 071361B), RSEGM := the new segment;
@@ -288,7 +315,7 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
         }
     }
     if (seg != 0u) {
-        if (overlay(ctx, seg, a, same, why, sizeof why) != 0) {
+        if (overlay(ctx, seg, a, same && !other_areas, why, sizeof why) != 0) {
             mon_request_halt(ctx, why);
             return MON_ERROR;
         }

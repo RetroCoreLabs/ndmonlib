@@ -303,10 +303,14 @@ Open (kept as before the port, each named):
     docs/measurements/reentrant-subsystem-start-2026-12-09.md section 6): built for the subsystem's own segment
     (the products' call): area pages get the segment's pages and lose a copy the program wrote (WREENT); a page
     outside the areas the program has its own copy of keeps it; the same segment again over the same areas keeps
-    the copies (also for a file). Still stopped by name: another segment than the subsystem's own; a segment page
-    outside the areas the program has not written (FILE-RESTORE-A page 51B, BATCH-PG page 11B in sintranx); an
-    area page past the segment's pages (lane 2 gave words no one wrote there, not modelled). For a program from
-    a file, an area page past the segment's pages now stays the program's page (MONST as a file).
+    the copies (also for a file). For a program from a file, an area page past the segment's pages stays the
+    program's page (MONST as a file). Five-page probes MONSV, MONSW and MONSX (section 7 there, as a subsystem and
+    as a file): a page that goes back to the program with no swap copy ever written read words no one in the run
+    wrote (the same word per page across programs, where from not measured); such a page's entry is now "not in memory",
+    so the program stops on a page fault if it touches it. That is a segment page outside the first call's areas
+    the program has not written (FILE-RESTORE-A page 51B, BATCH-PG page 11B), an area page past the segment's
+    pages, and the pages a later call takes off (see M45). Still stopped by name: a first 323B with another
+    segment than the subsystem's own (MONSX gave another segment only after its own).
   - The class word 045503B of a subsystem not made by DUMP-PROGRAM-REENTRANT (BACKUP-SYSTEM-I on the pack), and
     070002B (record word 1 177777B, the ND-500 standard domains): ndmonlib's table has neither.
 - **3COMT class bit 15** (COMAB skips such records) is not read; the host's list holds each name once.
@@ -2865,9 +2869,17 @@ set, P+1. Measured on lane 2 with nd-lang probes MONSO5 and MONSO7
 (`docs/measurements/reentrant-segments-over-another-2026-12-09.md`): DSD over DS1D's pages reads
 DSD's own words, the copy a write made of DS1D's page is gone, DS1D again reads DS1D's own words,
 and a page left by the new areas reads the swap copy.
+With no swap copy written (nd-lang five-page probes MONSV, MONSW, MONSX, as subsystems and as files,
+`docs/measurements/reentrant-subsystem-start-2026-12-09.md` section 7): back to 0 or a segment over
+another one, a page that leaves the areas read words no one in the run wrote (011546B, 044602B,
+172761B, 050055B in pages 1 to 4, the same in every program; where they come from is not measured); a page the
+program has its own copy of kept it. Such a page's entry is now "not in memory" (WPM, RPM, FPM 0):
+the program stops on a page fault only if it touches it. The same segment over other areas acts as a
+segment over another one (MONSV cases 4 and 5: the page coming in reads the segment's word, the copy
+written there gone).
 These stop by name:
 - an area page the segment has no page for (what the page fault then gives is not measured);
-- back to 0, or a segment over another one, with no swap copy written before the first overlay;
+- the same segment over other areas with a page in both that the program has its own copy of;
 - a host without ND-100 page tables (the ND-500 has no 323B);
 - the loader buffer before the first load after a start (mon_segments.h): a load whose page tail
   needs it stops;
