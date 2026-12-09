@@ -270,6 +270,12 @@ static NetLink *link_to(MonXmsgNet *n, uint16_t system)
     return NULL;
 }
 
+struct XmsgNode *mon_xmsg_net_node(MonXmsgNet *n, uint16_t system)
+{
+    NetLink *l = n ? link_to(n, system) : NULL;
+    return l ? &l->node : NULL;
+}
+
 static int net_reachable(void *ctx, uint16_t system)
 {
     return link_to(ctx, system) ? 1 : 0;

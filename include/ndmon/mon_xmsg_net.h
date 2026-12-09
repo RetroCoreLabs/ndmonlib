@@ -73,6 +73,14 @@ int mon_xmsg_net_send_reach(MonXmsgNet *n, uint16_t lu, uint32_t now_ms);
 /* 1 when link lu is up and settled (data may flow), 0 when not. */
 int mon_xmsg_net_link_ready(const MonXmsgNet *n, uint16_t lu);
 
+/* The libxmsg node of the ready link to `system` (its peer node number), or NULL when there is no
+ * such link or it is not ready. For a session of the host's own beside the link's, such as the
+ * COSMOS file-access client (src/cosmos/mon_fa_client.h, BUGS.md M91): the node gives that session
+ * the frames for its own port, before the kernel is asked about any port (reject_closed_ports). The
+ * node belongs to the link: valid until mon_xmsg_net_destroy; call on the thread that feeds the
+ * link. */
+struct XmsgNode *mon_xmsg_net_node(MonXmsgNet *n, uint16_t system);
+
 #ifdef __cplusplus
 }
 #endif
