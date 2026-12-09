@@ -8,6 +8,8 @@
  */
 #include "ndmon/mon_command_line.h"
 
+#include "ndmon/mon_batch.h"
+
 #include "mon_command_priv.h"
 #include "ndmon/mon.h"
 #include "ndmon/mon_config.h"
@@ -1020,6 +1022,61 @@ static int run_list_reentrant(const Fields* f, const char* text, char* why, size
 #define PROMPT MON_DOOR_PROMPT
 #define PROGRAMS (MON_DOOR_70B_ND500 | MON_DOOR_70B_ND100)
 
+
+/* ---- BATCH, SET-ERROR-DEVICE, GET-ERROR-DEVICE, LIST-INITIAL-COMMANDS (SYSTEM on lane 2; nd-lang
+ * docs/measurements/batch-and-initial-commands-lane2-2026-12-09.md). Who may give them is the command
+ * class (PROTECTED COMMAND for others), decided before these run. ---- */
+
+/* BATCH: an empty line, "BATCH NUMBER =      1", the prompt; the process shows on WHO-IS-ON. */
+static int run_batch(const Fields* f, const char* text, char* why, size_t why_max) {
+    char line[64];
+    (void)text;
+    if (f->n > 0) return no(why, why_max, "BATCH with a parameter");
+    if (strcmp(mon_session()->user, "SYSTEM") != 0) return no(why, why_max, "BATCH by another user than SYSTEM");
+    const unsigned n = mon_batch_start(why, why_max);
+    if (n == 0u) return MON_COMMAND_NOT_SUPPORTED;
+    snprintf(line, sizeof line, "\r\nBATCH NUMBER =%7u\r\n", n);
+    mon_command_put_text(line);
+    return MON_COMMAND_DONE;
+}
+
+/* SET-ERROR-DEVICE 1: an empty line, the prompt. Other devices and the bare form are not measured. */
+static int run_set_error_device(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    if (f->n != 1 || strcmp(field(f, 0), "1") != 0) return no(why, why_max, "SET-ERROR-DEVICE other than 1");
+    mon_error_device_set(1u);
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* GET-ERROR-DEVICE: "ERROR DEVICE:      1" with no empty line before it, the prompt. */
+static int run_get_error_device(const Fields* f, const char* text, char* why, size_t why_max) {
+    char line[64];
+    uint16_t dev;
+    (void)text;
+    if (f->n > 0) return no(why, why_max, "GET-ERROR-DEVICE with a parameter");
+    if (!mon_error_device_get(&dev))
+        return no(why, why_max, "GET-ERROR-DEVICE before SET-ERROR-DEVICE (SINTRAN's own value not measured)");
+    snprintf(line, sizeof line, "ERROR DEVICE:%7u\r\n", (unsigned)dev);
+    mon_command_put_text(line);
+    return MON_COMMAND_DONE;
+}
+
+/* LIST-INITIAL-COMMANDS: OUTPUT FILE: asked; to TERMINAL an empty line, the commands one a line, the
+ * prompt. To a file and an empty list are not measured. */
+static int run_list_initial_commands(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* out = field(f, 0);
+    (void)text;
+    if (!output_is_terminal(out)) return no(why, why_max, "LIST-INITIAL-COMMANDS to another output than TERMINAL");
+    if (mon_initial_commands_count() == 0u) return no(why, why_max, "LIST-INITIAL-COMMANDS with no initial commands");
+    mon_command_put_text("\r\n");
+    for (size_t i = 0; i < mon_initial_commands_count(); i++) {
+        mon_command_put_text(mon_initial_commands_at(i));
+        mon_command_put_text("\r\n");
+    }
+    return MON_COMMAND_DONE;
+}
+
 static const Row rows[] = {
     {"CREATE-FILE", PROMPT | PROGRAMS, mon_command_create_file, run_create_file,
      {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED},
@@ -1060,6 +1117,11 @@ static const Row rows[] = {
     {"RT", PROMPT, NULL, run_rt, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
     {"ABORT", PROMPT, NULL, run_abort, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
     {"LIST-RT-DESCRIPTION", PROMPT, NULL, run_list_rt_description, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
+    {"BATCH", PROMPT, NULL, run_batch, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
+    {"SET-ERROR-DEVICE", PROMPT, NULL, run_set_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
+    {"GET-ERROR-DEVICE", PROMPT, NULL, run_get_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED},
+    {"LIST-INITIAL-COMMANDS", PROMPT, NULL, run_list_initial_commands, {"OUTPUT FILE: "}, false, false, NULL,
+     JOB_NOT_MEASURED},
 };
 #define NROWS (sizeof rows / sizeof rows[0])
 

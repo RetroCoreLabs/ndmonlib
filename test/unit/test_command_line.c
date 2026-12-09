@@ -10,6 +10,7 @@
 #include "ndmon/mon_mode.h"
 #include "ndmon/mon.h"
 #include "ndmon/mon_command_line.h"
+#include "ndmon/mon_batch.h"
 #include "ndmon/mon_clock.h"
 #include "ndmon/mon_config.h"
 #include "ndmon/mon_file_rights.h"
@@ -369,6 +370,36 @@ static void users(void)
  * class 1) is refused to an ordinary user, one marked SYSTEM (class 2) to every user but SYSTEM;
  * the refusal comes after the lookup and before any question or parameter check, framed as
  * AMBIGUOUS COMMAND. CREATE-USER is not refused by class: it asks USER NAME: first. */
+/* BATCH, SET-ERROR-DEVICE, GET-ERROR-DEVICE, LIST-INITIAL-COMMANDS as SYSTEM (lane 2, nd-lang
+ * docs/measurements/batch-and-initial-commands-lane2-2026-12-09.md). */
+static void batch_and_start(void)
+{
+    char why[200];
+    stops("GET-ERROR-DEVICE", NULL);   /* SINTRAN's value before any SET-ERROR-DEVICE is not measured */
+    told("SET-ERROR-DEVICE 1", NULL, NULL, NL);
+    told("GET-ERROR-DEVICE", NULL, NULL, "ERROR DEVICE:      1" NL);
+    stops("SET-ERROR-DEVICE 2", NULL);
+    stops("LIST-INITIAL-COMMANDS", "TERMINAL");   /* an empty list: not measured */
+    mon_initial_commands_clear();
+    check(mon_initial_commands_add("ENTER-DIRECTORY PACK-ONE DISC-75MB-1 0", why, sizeof why) == 0 &&
+              mon_initial_commands_add("SET-ERROR-DEVICE 1", why, sizeof why) == 0,
+          "initial commands set");
+    asked("LIST-INITIAL-COMMANDS", NULL, NULL, "OUTPUT FILE: ");
+    told("LIST-INITIAL-COMMANDS", "TERMINAL", NULL,
+         "OUTPUT FILE: TERMINAL" NL NL "ENTER-DIRECTORY PACK-ONE DISC-75MB-1 0" NL "SET-ERROR-DEVICE 1" NL);
+    stops("LIST-INITIAL-COMMANDS", "X");
+    told("BATCH", NULL, NULL, NL "BATCH NUMBER =      1" NL);
+    s_n = 0;
+    s_out[0] = '\0';
+    check(mon_command_who_is_on("", why, sizeof why) == MON_COMMAND_DONE &&
+              strstr(s_out, "        670  SYSTEM" NL) != NULL,
+          "WHO-IS-ON lists batch process 1 as 670 SYSTEM");
+    told("BATCH", NULL, NULL, NL "BATCH NUMBER =      2" NL);
+    stops("BATCH", NULL);   /* process 3's terminal number is not measured */
+    check(mon_batch_running(1) && mon_batch_running(2) && !mon_batch_running(3), "processes 1 and 2 run");
+    mon_initial_commands_clear();
+}
+
 static void command_class(void)
 {
     static const char protected_text[] = NL "PROTECTED COMMAND" NL NL;
@@ -398,6 +429,7 @@ static void command_class(void)
     told("RT XYZ", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
     check(type("LIST-SERVERS", NULL, NULL, NULL) == MON_COMMAND_NO_ROW, "SYSTEM passes class 2");
     told("CREATE-USER", "", NULL, "USER NAME: " NL);
+    batch_and_start();
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
 }
 

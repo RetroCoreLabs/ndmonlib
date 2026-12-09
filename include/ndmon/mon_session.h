@@ -522,6 +522,15 @@ typedef struct MonSystem {
     /* UNAFL (segment 23 word 004107B on lane 2): non-zero = the system is unavailable, and ESCAPE on
      * any terminal but 1 is refused (SET-UNAVAILABLE / SET-AVAILABLE, mon_tad.h). */
     uint16_t unafl;
+
+    /* The batch processes, the initial commands and the error device (mon_batch.h). A running batch
+     * process has its own session on the session list (WHO-IS-ON); 5 processes as on lane 2. */
+    MonSession batch[5];
+    bool       batch_running[5];
+    char       initial_commands[32][120];
+    size_t     initial_count;
+    uint16_t   error_device;
+    bool       error_device_set;
 } MonSystem;
 
 /* The emulated SINTRAN III. */

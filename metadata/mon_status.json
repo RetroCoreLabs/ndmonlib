@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-08",
+  "generated": "2026-12-09",
   "generator": "tools/generate_mon_status.py",
   "source_of_truth": "src/core/mon_registry.c registration status",
   "total": 242,
