@@ -2,6 +2,8 @@
  * test_slicer.c - RTSLI, the ND-100 time slicer (mon_slicer.h), against the carved tables and run
  * (NDInsight .../re/RTSLI/README.md) and lane 2 (nd-lang docs/measurements/rtsli-time-slicer-2026-12-09.md).
  */
+#define _XOPEN_SOURCE 700 /* nftw, mkdtemp */
+#include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -159,6 +161,15 @@ static void log_in_before_terminal(void)
     mon_session_remove(&s_second);
 }
 
+/* nftw: remove one entry of the test's folder, the deepest first */
+static int rm_entry(const char *path, const struct stat *st, int flag, struct FTW *ftw)
+{
+    (void)st;
+    (void)flag;
+    (void)ftw;
+    return remove(path);
+}
+
 int main(void)
 {
     char root[64], path[128];
@@ -180,7 +191,7 @@ int main(void)
     escape_and_log_out();
     log_in_before_terminal();
     printf("slicer: %d checks, %d failed\n", s_checks, s_failed);
-    (void)remove(path);
-    (void)rmdir(root);
+    /* the whole folder: the log-ins make SCRATCH/SCRATCHnn.DATA (the terminal scratch file) */
+    (void)nftw(root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     return s_failed ? 1 : 0;
 }
