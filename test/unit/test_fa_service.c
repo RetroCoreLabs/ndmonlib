@@ -247,6 +247,45 @@ static void replay(const Case *c) {
     mon_xmsg_stop(k);
 }
 
+/* D100's COPY-FILE against libxmsg's server (libxmsg extras/docs/cosmos/file-server-design.md section
+ * 5.4, measured live 2026-12-09): the open names the user in front, "(SYSTEM)RCLIVE:TXT", with the
+ * access character 'V' on a read. The read capture again, with its open's name item (B0 10
+ * "PATCH-FILE:OUT'T") put as B0 18 "(SYSTEM)PATCH-FILE:OUT'V"; every other message as captured. */
+static FaVectorEvent s_read_user_events[N_OF(k_fa_read_events)];
+static char s_read_user_open[256];
+
+static void make_read_user_case(void) {
+    static const char from[] = "B010504154434" "82D46494C453A4F55542754F200FF";
+    static const char to[] = "B018" "2853595354454D29" "504154434" "82D46494C453A4F55542756F200FF";
+    for (size_t i = 0; i < N_OF(k_fa_read_events); i++) {
+        s_read_user_events[i] = k_fa_read_events[i];
+        const char *at = strstr(k_fa_read_events[i].hex, from);
+        if (k_fa_read_events[i].who != 'C' || at == NULL) continue;
+        (void)snprintf(s_read_user_open, sizeof s_read_user_open, "%.*s%s%s", (int)(at - k_fa_read_events[i].hex),
+                       k_fa_read_events[i].hex, to, at + strlen(from));
+        s_read_user_events[i].hex = s_read_user_open;
+    }
+}
+
+/* The write capture again, its open's name item (BF 22 "WRTEST1:OUT"'W) put in the form D100's COPY-FILE
+ * sent to libxmsg's server (file-server-design.md section 5.4): the quotes after the user and access 'E',
+ * B0 17 (SYSTEM)"WRTEST2:OUT"'E, and a pad byte at the end as the message is odd then. */
+static FaVectorEvent s_write_user_events[N_OF(k_fa_write_events)];
+static char s_write_user_open[256];
+
+static void make_write_user_case(void) {
+    static const char from[] = "BF22575254455354313A4F5554222757";
+    static const char to[] = "B0172853595354454D2922575254455354323A4F5554222745";
+    for (size_t i = 0; i < N_OF(k_fa_write_events); i++) {
+        s_write_user_events[i] = k_fa_write_events[i];
+        const char *at = strstr(k_fa_write_events[i].hex, from);
+        if (k_fa_write_events[i].who != 'C' || at == NULL) continue;
+        (void)snprintf(s_write_user_open, sizeof s_write_user_open, "%.*s%s%s00", (int)(at - k_fa_write_events[i].hex),
+                       k_fa_write_events[i].hex, to, at + strlen(from));
+        s_write_user_events[i].hex = s_write_user_open;
+    }
+}
+
 static const Case k_read = {"read PATCH-FILE:OUT", k_fa_read_events, N_OF(k_fa_read_events), 0x0042, 0x90BB, 102, 100, NULL};
 static const Case k_write = {"write WRTEST1:OUT", k_fa_write_events, N_OF(k_fa_write_events), 0x0044, 0x90BB, 102, 100, NULL};
 static const Case k_open_error = {"refused open NO-SUCH-FILE:OUT", k_fa_open_error_events,
@@ -255,6 +294,14 @@ static const Case k_list = {"listing (SYS)", k_fa_list_events, N_OF(k_fa_list_ev
                             100, "the directory walk"};
 static const Case k_stat = {"statistics (SYSTEM)SINTRAN:DATA", k_fa_stat_events, N_OF(k_fa_stat_events), 0x0046,
                             0x9081, 100, 102, "the directory walk"};
+
+static const Case k_read_user = {"read (SYSTEM)PATCH-FILE:OUT'V (D100 COPY-FILE form)", s_read_user_events,
+                                  N_OF(s_read_user_events), 0x0042, 0x90BB, 102, 100, NULL};
+static const Case k_read_other_user = {"read (GUEST)PATCH-FILE:OUT'V", s_read_user_events, N_OF(s_read_user_events),
+                                       0x0042, 0x90BB, 102, 100, "another user than the reserved one"};
+
+static const Case k_write_user = {"write (SYSTEM)\"WRTEST2:OUT\"'E (D100 COPY-FILE form)", s_write_user_events,
+                                   N_OF(s_write_user_events), 0x0044, 0x90BB, 102, 100, NULL};
 
 /* The write left the client's bytes in the root: 17905 of them, the length the client set. */
 static void check_written(void) {
@@ -307,7 +354,7 @@ int main(void) {
     (void)snprintf(path, sizeof path, "%s/USERS.JSON", s_root);
     FILE *f = fopen(path, "w");
     if (!f) return 2;
-    (void)fputs("{\"users\":[{\"name\":\"SYSTEM\"}]}", f);
+    (void)fputs("{\"users\":[{\"name\":\"SYSTEM\"},{\"name\":\"GUEST\"}]}", f);
     (void)fclose(f);
     (void)snprintf(path, sizeof path, "%s/SYSTEM", s_root);
     (void)mkdir(path, 0700);
@@ -316,8 +363,34 @@ int main(void) {
 
     switched_off_names_nothing();
     replay(&k_read);
+    make_read_user_case();
+    check(s_read_user_open[0] != '\0', "the read capture's open was found and given the user prefix");
+    replay(&k_read_user);
+    /* the same open with another user in front, (GUEST): 23 name bytes (B0 17) and a pad byte at the
+     * end, as the message is odd then */
+    {
+        static const char sys[] = "B0182853595354454D29";
+        static const char gst[] = "B01728475545535429";
+        char *at = strstr(s_read_user_open, sys);
+        if (at) {
+            char rest[256];
+            (void)snprintf(rest, sizeof rest, "%s", at + strlen(sys));
+            (void)snprintf(at, sizeof s_read_user_open - (size_t)(at - s_read_user_open), "%s%s00", gst, rest);
+        }
+        check(at != NULL, "the open was given (GUEST) in front");
+        replay(&k_read_other_user);
+    }
     replay(&k_write);
     check_written();
+    make_write_user_case();
+    check(s_write_user_open[0] != '\0', "the write capture's open was found and given the user prefix");
+    replay(&k_write_user);
+    {
+        char path[160];
+        struct stat st;
+        (void)snprintf(path, sizeof path, "%s/SYSTEM/WRTEST2.OUT", s_root);
+        check(stat(path, &st) == 0 && st.st_size == 0x45F1, "WRTEST2:OUT was made and holds 17905 bytes");
+    }
     replay(&k_open_error);
     replay(&k_list);
     replay(&k_stat);

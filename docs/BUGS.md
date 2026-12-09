@@ -9,7 +9,7 @@ written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 ## M90 - The COSMOS file server *FA-SERVER on the XMSG kernel: read, write and a refused open built; the rest stops by name (open, 2026-12-09)
 
 `src/cosmos/mon_fa_service.h` hosts libxmsg's `cosmos::server` (`src/libcosmos/fa/fa_server.h`, external/libxmsg at
-bc03cff) on the XMSG kernel as task `MON_FA_TASK`, with its storage on the file layer. Switched off (the default)
+6845ac2) on the XMSG kernel as task `MON_FA_TASK`, with its storage on the file layer. Switched off (the default)
 it names nothing. On: the port is named `*FA-SERVER` through XROUT (XSNAM); each connect letter gets a session port
 of its own, from which the confirm and every later message go, XFSND with XFSEC from a buffer of the message's
 length (on the wire 82/84, XMCSM the length, as D102's frames in RetroIO
@@ -31,7 +31,17 @@ refused open (056B, answered 002Eh) of libxmsg `extras/tests/vectors/fa_*.h`, fe
 (`mon_xmsg_net_letter`, XROUT, `mon_xmsg_net_deliver`): every message equal to the real server's, in order, but the
 named bytes below.
 
+The open forms of a real SINTRAN's COPY-FILE against libxmsg's server (libxmsg
+`extras/docs/cosmos/file-server-design.md` section 5.4, D100 live 2026-12-09) since libxmsg 6845ac2: the user in
+front of the name (`(SYSTEM)RCLIVE:TXT`, split by libxmsg into the job's user), the create quotes after it
+(`(SYSTEM)"NAME:TYPE"`), access `V` on a read and `E` or `2` on a write. The user must be the reserved one; it is
+then opened as before. `test_fa_service` (4 checks failed first): the read capture with its open made
+`(SYSTEM)PATCH-FILE:OUT'V`, the write capture with `(SYSTEM)"WRTEST2:OUT"'E`, and `(GUEST)` in front stopping.
+What field 3 held in those live opens is not written down in libxmsg's notes: `V` is taken with field 3 = 0 and
+`E`/`2` with field 3 = 1 as the captured read and write; any other pair stops by name.
+
 Open, each stops by name (no answer goes to the client):
+- **An open that names another user than the reserved one**, or a user USERS.JSON does not name.
 - **The object entry of file information is the file layer's, not the real one.** The read capture's entry of
   PATCH-FILE:OUT has header 9303h, versions 0017h, access 04F7h, file type 0008h, device 0240h, object 0017h, opens
   1 and 2, three dates, 9 pages, `000045F0` where the bytes in the file (45F1h) stand, and `40008F82` last; ours

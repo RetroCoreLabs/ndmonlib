@@ -126,9 +126,13 @@ static int job_open(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
      * not known (libxmsg BUGS.md C1); the file layer's access code is this emulator's choice: random
      * read for 'T' and 'U', random read or write for the write, as the client moves whole 2048-byte
      * blocks by number. */
-    if ((job->access == 'T' || job->access == 'U') && !job->create && job->open_option == 0u)
+    /* D100's COPY-FILE against libxmsg's server read with 'V' and wrote with 'E' or '2' (libxmsg
+     * extras/docs/cosmos/file-server-design.md section 5.4, live 2026-12-09); what field 3 held there is
+     * not written down, so 'V' is taken with field 3 = 0 as the captured reads, 'E' and '2' with the name
+     * in quotes and field 3 = 1 as the captured write, and anything else stops by name. */
+    if ((job->access == 'T' || job->access == 'U' || job->access == 'V') && !job->create && job->open_option == 0u)
         access = ACCESS_RAND_READ;
-    else if (job->access == 'W' && job->create && job->open_option == 1u)
+    else if ((job->access == 'W' || job->access == 'E' || job->access == '2') && job->create && job->open_option == 1u)
         access = ACCESS_RAND_RDWR;
     else {
         char t[200];
@@ -136,6 +140,18 @@ static int job_open(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
                        job->access ? job->access : '?', job->create ? "in quotes" : "no quotes",
                        (unsigned)job->open_option);
         return storage_stop(s, t);
+    }
+    /* The user in front of the name, "(SYSTEM)RCLIVE:TXT" (libxmsg 6845ac2 splits it into job->user;
+     * file-server-design.md section 5.4: D100's COPY-FILE named the user it had reserved). The files are
+     * opened as the reserved user, so a name with that user is opened as it is; another user's file
+     * through this seat was not seen and stops by name. */
+    if (job->user[0] != '\0') {
+        char named[FA_SERVER_NAME_MAX];
+        char why[160];
+        const int ur = mon_file_user_resolve(job->user, named, sizeof named, why, sizeof why);
+        if (ur != 0) return storage_stop(s, "an open naming a user USERS.JSON does not name, or several: not measured");
+        if (strcmp(named, c->session.user) != 0)
+            return storage_stop(s, "an open naming another user than the reserved one: not measured");
     }
     char name[FA_SERVER_NAME_MAX + 2];
     char type[FA_SERVER_NAME_MAX];
