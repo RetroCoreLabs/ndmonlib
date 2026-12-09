@@ -6,6 +6,30 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M108 - 215B GetObjectEntry of a closed file: built for SYSTEM; the file pointer's low word, other callers, open files not as SINTRAN (open, 2026-12-09)
+
+Measured on lane 2 as SYSTEM with nd-lang probes MONWE rows a to d and MONWH, nd-lang
+`docs/measurements/nd100-calling-forms-batch4-2026-12-09.md` sections 2 and 7: object 400B and 777B give 305B
+(Object index too large); an index past a user's last file, a user with no files, a user index with no user
+and directory 1 give 247B (Object entry not used); a file gives its 64-byte entry, to SYSTEM also of a file it
+has no access to (RONNY's TEST:SYMB, access 1777B). In each error case the buffer is not written and D T X are
+as loaded.
+
+Built (`mon_file_object_entry_at`, the file layer): the entry is `closed_entry`'s, the same routine that makes
+the COSMOS file server's directory walk entry (`mon_file_walk_entry`, M90), so 215B and the walk agree on every
+word but one. Test `test_mon_handlers` `test_nd100_215B`: 9 checks failed on the old handler, 0 now.
+
+Not as SINTRAN, or not measured:
+- The file pointer's low 16 bits (bytes 62-63): on lane 2 the file's place on the disc (000001B, 000100B,
+  045570B, 043260B, 041535B); a host file has none, so 0 is given (the walk entry gives 78DAh, as the real
+  servers sent). What a program does with it is not known; the owner decides whether 0 stays.
+- An index with no file below the user's last one gives 247B by the manual's name of the code ("Object entry
+  not used"); no such gap was on the pack.
+- Stops by name: a caller other than SYSTEM (only SYSTEM was measured; the manual: a user with read or write
+  access gets the entry too), a directory index above 1, a file that is open now (header bit 14 and the open
+  counts of an open file were not measured for 215B).
+- The ND-500 entry stops by name (no ND-500 form measured; it gave -1).
+
 ## M109 - SET-FILE-ACCESS: built at the @ prompt and through 70B from an ND-100 program; a parameter left out through 70B not built (open, 2026-12-09)
 
 Measured on lane 2 (nd-lang `docs/measurements/set-file-access-2026-12-09.md`: commands SFA1 as LANE2 and SFA2 as
@@ -61,7 +85,7 @@ Open:
   with it first.
 - A caller that is RT by a NewUser asking for SYSTEM: stops by name. A program logged in as RT: stops by name.
 
-## M105 - ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)
+## M105 - ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B in M108 (open, 2026-12-09)
 
 Measured on lane 2 with nd-lang probes MONWE, MONWF and MONWG (user SYSTEM on terminal 1), nd-lang
 `docs/measurements/nd100-calling-forms-batch4-2026-12-09.md`.
@@ -81,9 +105,7 @@ Measured on lane 2 with nd-lang probes MONWE, MONWF and MONWG (user SYSTEM on te
   same: one version a file), T directory and user index. Stop by name: an abbreviated name, another
   user's file, a user or version in the name, no type when NAME:SYMB is there. The ND-500 entry gave
   -1; it now stops by name.
-- 215B GetObjectEntry from the ND-100: form measured and generated, every case stops by name - an
-  object entry is built only for an open file (mon_file_object_entry); the entry of a closed file
-  found by its object index, and which indexes give 305B (777B did), are not built.
+- 215B GetObjectEntry from the ND-100: built for a closed file, 247B and 305B (M108).
 - 244B GetDirEntry from the ND-100: built for directory index 0 as the owner decided (2026-12-09):
   the entry is the one the COSMOS file server sends for a remote GetDirEntry (M90), made by one
   routine for both, mon_file_directory_entry - the name PACK-ONE' in words 5 to 9 as lane 2 gave,

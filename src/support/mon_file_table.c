@@ -4683,8 +4683,19 @@ static int info_host_path(const char* owner, const char* name_type, char* path, 
     return 0;
 }
 
+/* mon_file_info; check_rights 0 skips the read-access test for a file of another user (MON 215B
+ * from SYSTEM: lane 2 gave SYSTEM RONNY's TEST:SYMB, access 1777B with no public letter, nd-lang
+ * probe MONWE row c; the manual: only SYSTEM gets the entry of a file it has no access to). */
+static int file_info(const char* user, const char* name_type, int check_rights, MonFileInfo* out,
+                     char* why, size_t why_max);
+
 int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, char* why,
                   size_t why_max) {
+    return file_info(user, name_type, 1, out, why, why_max);
+}
+
+static int file_info(const char* user, const char* name_type, int check_rights, MonFileInfo* out,
+                     char* why, size_t why_max) {
     char me_upper[SINTRAN_MAX_USER + 1], owner[SINTRAN_MAX_USER + 1];
     char path[512], text[1300];
     const char* colon = name_type ? strchr(name_type, ':') : NULL;
@@ -4708,7 +4719,7 @@ int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, cha
     if (r == -1) return delete_stop(why, why_max, "the file name does not fit a host path");
     if (r) return r;
     if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) return MON_ERR_NO_SUCH_FILE_NAME;
-    if (strcmp(owner, me_upper) != 0) {
+    if (check_rights && strcmp(owner, me_upper) != 0) {
         unsigned tier;
         if (mon_rights_for_user(path, me_upper, &tier, text, sizeof text) != 0)
             return delete_stop(why, why_max, text);
@@ -5008,9 +5019,21 @@ int mon_file_directory_entry(uint32_t index, uint8_t entry[MON_FILE_DIR_ENTRY_BY
  * stands in the object file, but the file pointer: its low 16 bits are 78DAh in every walk entry
  * of both real servers (D102 49 files, D100 255 files and the statistics), its high 16 bits are
  * the stored pointer's (4000h indexed with pages, 0000h otherwise; above 0FFFFh the pages were
- * not seen). What 78DAh is, is not known; it is sent as the real servers sent it. */
+ * not seen). What 78DAh is, is not known; it is sent as the real servers sent it.
+ *
+ * The same entry is MON 215B GetObjectEntry's for a closed file (mon_file_object_entry_at): one
+ * routine, closed_entry, builds both. The two differ only in the file pointer's low 16 bits,
+ * which the caller gives (pointer_low). */
+static int closed_entry(const char* user, const char* name_type, int check_rights, uint16_t pointer_low,
+                        uint8_t out[64], char* why, size_t why_max);
+
 int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64], char* why,
                         size_t why_max) {
+    return closed_entry(user, name_type, 1, 0x78DAu, out, why, why_max);
+}
+
+static int closed_entry(const char* user, const char* name_type, int check_rights, uint16_t pointer_low,
+                        uint8_t out[64], char* why, size_t why_max) {
     MonFileInfo inf;
     char owner[SINTRAN_MAX_USER + 1], path[512], text[300];
     unsigned word = 0, di = 0, ui = 0, oi = 0;
@@ -5018,7 +5041,7 @@ int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64]
     uint16_t header, index;
     const char* colon = strchr(name_type, ':');
     size_t k;
-    int r = mon_file_info(user, name_type, &inf, why, why_max);
+    int r = file_info(user, name_type, check_rights, &inf, why, why_max);
     if (r == MON_FILE_DELETE_STOP) return -1;
     if (r) {
         snprintf(why, why_max, "the walk entry of (%s)%s: the file layer answered %o", user, name_type, (unsigned)r);
@@ -5061,8 +5084,11 @@ int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64]
      * an empty one holds none (an empty file owns no page, measured with ndtool on a
      * SINTRAN-written pack). mon_file_host_pages has the rule. */
     if (mon_file_host_pages(path, &pages, text, sizeof text) != 0) return delete_stop(why, why_max, text);
-    /* The pointer's high 16 bits: 4000h on an indexed file with pages, 0000h otherwise (above). */
-    pointer = ((flags & FILETYPE_INDEXED) && pages != 0u) ? 0x400078DAu : 0x000078DAu;
+    /* The pointer's high 16 bits: 4000h on an indexed file with pages, 0000h otherwise (above;
+     * 215B on lane 2 the same: 040000B on the indexed TEST:SYMB, BACKUP-SERV-I05:PROG and
+     * MONWH:MAC, 0 on the contiguous SINTRAN:DATA and MACM-AREA:DATA, probes MONWE and MONWH).
+     * The low 16 bits are the caller's. */
+    pointer = (((flags & FILETYPE_INDEXED) && pages != 0u) ? 0x40000000u : 0u) | pointer_low;
     /* Bit 15 used, bit 12 written: on all 910 entries of the D100 disc bit 12 was set exactly
      * when the last write date was not 0. */
     header = (uint16_t)(HEADER_USED | (written != 0u ? HEADER_MODIFIED : 0u));
@@ -5089,5 +5115,92 @@ int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64]
     write_be32(&out[52], pages);
     write_be32(&out[56], inf.bytes.value - 1u);
     write_be32(&out[60], pointer);
+    return 0;
+}
+
+/* MON 215B GetObjectEntry of a file found by its index, measured on lane 2 as SYSTEM (nd-lang
+ * probes MONWE rows a-d and MONWH, docs/measurements/nd100-calling-forms-batch4-2026-12-09.md):
+ *  - object 400B and 777B: 305B Object index too large (the index is one byte, as in the
+ *    entry's words 11, 12 and 17);
+ *  - directory 1, a user index with no user (11B), an index past the user's last file (SYSTEM
+ *    200B and 377B, UTILITY 3, RONNY 1) and a user with no files (TEST): 247B Object entry not
+ *    used. An index with no file below the user's last one is the same answer by the manual's
+ *    name of 247B (no such gap was on the pack);
+ *  - a file: its object entry, for SYSTEM also of a file it has no access to (RONNY's TEST:SYMB,
+ *    access 1777B). The entry is closed_entry's, the one the COSMOS file server sends in its
+ *    directory walk, but for the file pointer's low 16 bits: the real ones are the file's place on
+ *    the disc (000001B, 000100B, 045570B, 043260B, 041535B on lane 2), which a host file does not
+ *    have; 0 is given (BUGS.md M108).
+ * Not measured, so a stop by name (MON_FILE_DELETE_STOP, why set): a caller other than SYSTEM, a
+ * directory index above 1, a file that is open. */
+int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned object_index, uint8_t out[64],
+                             char* why, size_t why_max) {
+    char me_upper[SINTRAN_MAX_USER + 1], owner[SINTRAN_MAX_USER + 1], name[SINTRAN_MAX_USER + 1];
+    char probe[128], host[512], dir[512], path[1024], name_type[100], found[100], text[300];
+    const char* sep;
+    DIR* d;
+    struct dirent* de;
+    unsigned di, ui, oi;
+    size_t at;
+    int r = current_user_upper(me_upper, why, why_max);
+    if (r) return r;
+    if (strcmp(me_upper, "SYSTEM") != 0)
+        return delete_stop(why, why_max, "215B from a user other than SYSTEM: not measured");
+    if (object_index > 0377u) return MON_ERR_OBJECT_INDEX_TOO_LARGE;
+    if (dir_index == 1u) return MON_ERR_OBJECT_ENTRY_NOT_USED;
+    if (dir_index != 0u) return delete_stop(why, why_max, "215B of a directory index above 1: not measured");
+
+    /* The user of the index */
+    owner[0] = '\0';
+    for (at = 0; mon_config_get_user_at(at, name, sizeof name) == 1; at++) {
+        if (mon_config_get_user_index(name, &di, &ui) && di == 0u && ui == user_index) {
+            snprintf(owner, sizeof owner, "%s", name);
+            break;
+        }
+    }
+    if (!owner[0]) return MON_ERR_OBJECT_ENTRY_NOT_USED;
+
+    /* The user's file of the index, as mon_file_list finds the files (but every file: SYSTEM
+     * gets them all) */
+    snprintf(probe, sizeof probe, "(%s)X", owner);
+    if (mon_translate_path(probe, "X", host, sizeof host) != 0)
+        return delete_stop(why, why_max, "the user folder does not fit a host path");
+    sep = host_last_separator(host);
+    if (!sep || (size_t)(sep - host) >= sizeof dir)
+        return delete_stop(why, why_max, "the user folder does not fit a host path");
+    memcpy(dir, host, (size_t)(sep - host));
+    dir[sep - host] = '\0';
+    d = opendir(dir);
+    if (!d) return MON_ERR_OBJECT_ENTRY_NOT_USED; /* a user with no folder has no files */
+    if (number_unnumbered_files(owner, dir, NULL) != 0) {
+        closedir(d);
+        snprintf(text, sizeof text, "no object index for a file of %s: " MON_CONFIG_USER_FILE
+                 " could not be read or written", owner);
+        return delete_stop(why, why_max, text);
+    }
+    found[0] = '\0';
+    while ((de = readdir(d)) != NULL) {
+        if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name) || !strrchr(de->d_name, '.')) continue;
+        if ((size_t)snprintf(path, sizeof path, "%s/%s", dir, de->d_name) >= sizeof path) continue;
+        if (!host_name_type(path, name_type, sizeof name_type)) continue;
+        if (!mon_config_get_object_index(owner, name_type, &di, &ui, &oi)) {
+            closedir(d);
+            snprintf(text, sizeof text, "no object index for (%s)%s in " MON_CONFIG_USER_FILE, owner, name_type);
+            return delete_stop(why, why_max, text);
+        }
+        if (oi == object_index) {
+            snprintf(found, sizeof found, "%s", name_type);
+            break;
+        }
+    }
+    closedir(d);
+    if (!found[0]) return MON_ERR_OBJECT_ENTRY_NOT_USED;
+    if (info_host_path(owner, found, path, sizeof path) != 0)
+        return delete_stop(why, why_max, "215B: the host file went away");
+    if (file_is_open(path)) return delete_stop(why, why_max, "215B of a file that is open: not measured");
+    if (closed_entry(owner, found, 0, 0u, out, text, sizeof text) != 0) {
+        snprintf(why, why_max, "215B of (%s)%s: %s", owner, found, text);
+        return MON_FILE_DELETE_STOP;
+    }
     return 0;
 }

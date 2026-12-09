@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 23 | 9.5% |
-| In progress | 95 | 39.3% |
-| Stub | 124 | 51.2% |
+| In progress | 96 | 39.7% |
+| Stub | 123 | 50.8% |
 | **Total** | **242** | 100% |
 
 Status values:
@@ -61,7 +61,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 95
+## In progress - 96
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -115,6 +115,7 @@ Table columns:
 | `162B` | OutString (OUTST) | In progress | 98 | `mon_162B_OutString` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 724 | `mon_200B_XMSGFunction` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
+| `215B` | GetObjectEntry (DROBJ) | In progress | 30 | `mon_215B_GetObjectEntry` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 47 | `mon_220B_DirectOpen` |  |
 | `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
@@ -161,7 +162,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 124
+## Stub - 123
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -226,7 +227,6 @@ Table columns:
 | `207B` | GetErrorInfo (RERRP) | Stub | 5 | `mon_207B_GetErrorInfo` |  |
 | `212B` | ReentrantSegment (SREEN) | Stub | 6 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | Stub | 6 | `mon_213B_GetDirUserIndexes` |  |
-| `215B` | GetObjectEntry (DROBJ) | Stub | 18 | `mon_215B_GetObjectEntry` |  |
 | `216B` | SetObjectEntry (DWOBJ) | Stub | 10 | `mon_216B_SetObjectEntry` |  |
 | `222B` | GetAddressArea (GBSIZ) | Stub | 5 | `mon_222B_GetAddressArea` |  |
 | `231B` | ExpandFile (EXPFI) | Stub | 7 | `mon_231B_ExpandFile` |  |

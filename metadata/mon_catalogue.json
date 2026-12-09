@@ -7,8 +7,8 @@
   "not_started": 26,
   "state": {
    "validated": 23,
-   "in progress": 95,
-   "stub": 124,
+   "in progress": 96,
+   "stub": 123,
    "not started": 26
   },
   "with_variants": 3,
@@ -17,7 +17,7 @@
   "cpu": {
    "nd100": {
     "calls_with_form": 99,
-    "calls_running": 97,
+    "calls_running": 98,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 242,
-    "calls_running": 118,
+    "calls_running": 119,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 242,
-    "calls_running": 118,
+    "calls_running": 119,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -8921,7 +8921,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B in M108 (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -9227,7 +9227,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B in M108 (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -9408,7 +9408,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B in M108 (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -12784,12 +12784,12 @@
    "yaml": "metadata/calls/215B_GetObjectEntry.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_215B_GetObjectEntry"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_215B_GetObjectEntry.c",
-   "stop_sites": 1,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -12798,6 +12798,10 @@
       {
        "what": "A the buffer, T 0 (directory 0, user 0), X 0: skip, A D T X as loaded, 40B words written: 100000 051511 047124 051101 047047 0 0 0 0 042101 052101 0 0 7 40 0 0 0 0 0 140714 151130 0 0 0 0 0 77 177777 177777 0 1 (SINTRAN:DATA). X 1: 100000, MACM-AREA, DATA, next and previous version 1, object index 1, ... 100 177777 177777 0 100. T 7 (RONNY) X 0: 110000, TEST, SYMB, next and previous 003400B, access 1777B, type 10B, object index 003400B, dates 141155 060447 / 141155 060457 / 141155 060447, pages 3, bytes 012333 040000 ... X 777B: 305B in A at P+1, the buffer not written.",
        "evidence": "nd-lang tools/image/nd100-probes/MONWE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md) rows a to d"
+      },
+      {
+       "what": "A the buffer, T and X: 247B (Object entry not used) in A at P+1, D T X as loaded, the buffer not written, for SYSTEM object 200B and 377B (past its last file), UTILITY (2) object 3 (past its last), TEST (10B, no files) object 0, user index 11B (no such user) object 0, directory 1 (T 400B) object 0, RONNY (7) object 1. 305B (Object index too large) for SYSTEM object 400B. SYSTEM object 134B (the probe's own MONWH:MAC): skip, header 100000B, next, previous and object index 134B, access 2367B, type 10B, opened 1 time, pages 3, pointer 040000 043260. UTILITY object 0: skip, BACKUP-SERV-I05:PROG, header 110000B, words 11, 12 and 17 001000B, word 16 0, pointer 040000 041535.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONWH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md section 7)"
       }
      ],
      "note": null
@@ -12829,14 +12833,26 @@
    },
    "bugs": [
     {
+     "id": "M108",
+     "title": "215B GetObjectEntry of a closed file: built for SYSTEM; the file pointer's low word, other callers, open files not as SINTRAN (open, 2026-12-09)",
+     "state": "open"
+    },
+    {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B in M108 (open, 2026-12-09)",
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_nd100_215B"
+   ],
    "variants": null,
    "changes": [
+    {
+     "date": "2026-12-09",
+     "what": null,
+     "by": null
+    },
     {
      "date": "2026-12-09",
      "what": null,
@@ -12845,7 +12861,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 7
+   "complexity": 10
   },
   {
    "octal": "216B",
@@ -14049,7 +14065,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B in M108 (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -14477,7 +14493,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B in M108 (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -16549,7 +16565,7 @@
    "bugs": [
     {
      "id": "M105",
-     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B in M108 (open, 2026-12-09)",
      "state": "open"
     }
    ],

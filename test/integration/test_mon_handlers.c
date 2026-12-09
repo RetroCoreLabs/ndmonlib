@@ -2039,9 +2039,7 @@ static void test_nd100_batch4(void) {
     if (f) { if (saved_len) fwrite(saved, 1, saved_len, f); fclose(f); }
     if (!saved_len) unlink(path);
 
-    /* 215B: measured, not built; stops by name (M105) */
-    check(nd100_regs(&ctx, &c, 0215, 0400, 0) == MON_ERROR && ctx.halt_requested,
-          "ND-100 215B: the entry of a file not open is not built, stops by name (M105)");
+    /* 215B: test_nd100_215B */
 
     /* 244B: T 0, X the buffer; skip, A 1, D T X as loaded, 25B words: the file layer's entry (the same
      * routine the COSMOS file server sends), PACK-ONE' in words 5 to 9 as lane 2 gave (MONWE row e),
@@ -2075,6 +2073,104 @@ static void test_nd100_batch4(void) {
         check(nd100_regs(&ctx, &c, 0244, 0, 0400) == MON_ERROR && ctx.halt_requested,
               "ND-100 244B directory 33B (not 0): stops by name (M105)");
     }
+    console->logged_in = console_in;
+}
+
+/* 215B GetObjectEntry from the ND-100: A the buffer, T directory and user index, X the object index. */
+static MonResult nd100_215(MonContext* ctx, MonNd100* c, uint16_t t, uint16_t x) {
+    memset(m50_mem, 0377, sizeof m50_mem);
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = 0400; c->d = 022; c->t = t; c->x = x;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 0215;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+/* 215B as lane 2 gave it to SYSTEM (nd-lang probes MONWE rows a-d and MONWH,
+ * docs/measurements/nd100-calling-forms-batch4-2026-12-09.md; ndmonlib BUGS M108). */
+static void test_nd100_215B(void) {
+    MonContext ctx; MonNd100 c;
+    char path[1024], saved[8192], user_before[64], why[300];
+    size_t saved_len = 0;
+    FILE* f;
+    unsigned di = 9, ui = 9, oi_a = 9, oi_b = 9;
+    uint8_t walk[64];
+    printf("== 215B GetObjectEntry, ND-100 form (nd-lang MONWE, MONWH) ==\n");
+    MonSession* console = mon_session();
+    const bool console_in = console->logged_in;
+    console->logged_in = true;
+    snprintf(user_before, sizeof user_before, "%s", mon_config_get_current_user());
+    snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, root);
+    f = fopen(path, "rb");
+    if (f) { saved_len = fread(saved, 1, sizeof saved, f); fclose(f); }
+    f = fopen(path, "w");
+    if (!f) { check(0, "the list can be made"); return; }
+    fprintf(f, "{ \"users\": [ { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },"
+               " { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 } ] }");
+    fclose(f);
+    snprintf(path, sizeof path, "%s/SYSTEM", root); mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/RONNY", root); mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/SYSTEM/A215.DATA", root);
+    f = fopen(path, "wb"); if (f) { fputs("0123456789", f); fclose(f); }
+    snprintf(path, sizeof path, "%s/RONNY/B215.SYMB", root);
+    f = fopen(path, "wb"); if (f) { fputs("abc", f); fclose(f); }
+    mon_config_set_current_user("SYSTEM");
+    check(mon_config_get_object_index("SYSTEM", "A215:DATA", &di, &ui, &oi_a) &&
+              mon_config_get_object_index("RONNY", "B215:SYMB", &di, &ui, &oi_b) && oi_a < 0200u && oi_b < 0200u,
+          "215B: the two files have object indexes");
+
+    /* SYSTEM's own file: skip, A D T X as loaded, 40B words: walk entry's, the pointer's low word 0 */
+    MonResult r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+    int same = mon_file_walk_entry("SYSTEM", "A215:DATA", walk, why, sizeof why) == 0;
+    for (int k = 0; same && k < 62; k += 2)
+        if (m50_mem[0400 + k / 2] != (uint16_t)((walk[k] << 8) | walk[k + 1])) same = 0;
+    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0400 && c.d == 022 && c.t == 0 &&
+              c.x == oi_a && same && m50_mem[0436] == 040000 && m50_mem[0437] == 0 && m50_mem[0440] == 0177777,
+          "ND-100 215B SYSTEM's file: skip, the walk entry with the pointer's low word 0, 40B words (MONWE a)");
+    /* A file put in by hand gets the host time as its write date at its first listing (S70),
+     * so bit 12 (written) is set, as in the walk entry */
+    check(m50_mem[0400] == 0110000 && m50_mem[0401] == 040462 && m50_mem[0402] == 030465 &&
+              m50_mem[0403] == 023400 && m50_mem[0411] == 042101 && m50_mem[0412] == 052101 &&
+              m50_mem[0413] == oi_a && m50_mem[0414] == oi_a && m50_mem[0421] == oi_a,
+          "ND-100 215B: header 110000B, A215' DATA, next/previous/object index the object index (MONWE a)");
+
+    /* RONNY's file (user 7) to SYSTEM: the user index in the left byte of words 11, 12, 17 */
+    r = nd100_215(&ctx, &c, 7, (uint16_t)oi_b);
+    check(r == MON_SUCCESS && c.skip == 1 && m50_mem[0413] == (uint16_t)(03400u | oi_b) &&
+              m50_mem[0421] == (uint16_t)(03400u | oi_b) && m50_mem[0420] == 0,
+          "ND-100 215B RONNY's file to SYSTEM: skip, 003400B | index in words 11, 12, 17, word 16 0 (MONWE c)");
+
+    /* No file there, no such user, directory 1: 247B at P+1, the buffer not written */
+    r = nd100_215(&ctx, &c, 0, 0200);
+    check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0247 && c.d == 022 && c.t == 0 &&
+              c.x == 0200 && m50_mem[0400] == 0177777, "ND-100 215B SYSTEM object 200B: 247B at P+1 (MONWH a)");
+    r = nd100_215(&ctx, &c, 7, 0377);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 0247, "ND-100 215B RONNY object 377B: 247B (MONWH g, i)");
+    r = nd100_215(&ctx, &c, 011, 0);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 0247 && m50_mem[0400] == 0177777,
+          "ND-100 215B user index 11B, no such user: 247B (MONWH e)");
+    r = nd100_215(&ctx, &c, 0400, 0);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 0247, "ND-100 215B directory 1: 247B (MONWH f)");
+    /* Object index above a byte: 305B */
+    r = nd100_215(&ctx, &c, 0, 0400);
+    check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0305 && m50_mem[0400] == 0177777,
+          "ND-100 215B object 400B: 305B at P+1 (MONWH j)");
+    r = nd100_215(&ctx, &c, 0, 0777);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 0305, "ND-100 215B object 777B: 305B (MONWE d)");
+
+    /* Not measured: stop by name */
+    r = nd100_215(&ctx, &c, 01000, 0);
+    check(r == MON_ERROR && ctx.halt_requested, "ND-100 215B directory 2: not measured, stops by name (M108)");
+    mon_config_set_current_user("RONNY");
+    r = nd100_215(&ctx, &c, 7, (uint16_t)oi_b);
+    check(r == MON_ERROR && ctx.halt_requested, "ND-100 215B from a user other than SYSTEM: stops by name (M108)");
+
+    mon_config_set_current_user(user_before);
+    snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, root);
+    f = fopen(path, "wb");
+    if (f) { if (saved_len) fwrite(saved, 1, saved_len, f); fclose(f); }
+    if (!saved_len) unlink(path);
     console->logged_in = console_in;
 }
 
@@ -7109,6 +7205,7 @@ int main(void) {
     test_nd100_327B();
     test_nd100_254B_152B_250B();
     test_nd100_batch4();
+    test_nd100_215B();
     test_nd100_220B();
     test_nd100_27B();
     test_nd100_323B();

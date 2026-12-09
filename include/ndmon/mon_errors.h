@@ -107,6 +107,11 @@
                                              * 100B and 101B gave it on both CPUs (nd-lang
                                              * probes MONP1, MONP2, MONP4, MC47, MC48;
                                              * ndmonlib BUGS.md M10) */
+#define MON_ERR_OBJECT_ENTRY_NOT_USED 167   /* 247B Object entry not used; 215B of an object index
+                                             * with no file, a user index with no user and
+                                             * directory 1 gave it (nd-lang probe MONWH, lane 2) */
+#define MON_ERR_OBJECT_INDEX_TOO_LARGE 197  /* 305B Object index too large; 215B of object 400B
+                                             * and 777B gave it (nd-lang probes MONWH, MONWE) */
 #define MON_ERR_ODD_BYTE_ADDRESS     516    /* 1004B ODD BYTE ADDRESS (ND-60.136.04A ND-500 Loader
                                              * Monitor, its error table: "returned from file access
                                              * monitor calls"); 117B and 120B with the buffer at

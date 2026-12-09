@@ -365,6 +365,15 @@ int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, cha
 int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64], char* why,
                         size_t why_max);
 
+/* MON 215B GetObjectEntry: the 64-byte object entry of the file with object_index of user_index
+ * in directory dir_index, as lane 2 gave it to SYSTEM (nd-lang probes MONWE, MONWH): the entry
+ * mon_file_walk_entry builds, with the file pointer's low 16 bits 0 (BUGS.md M108). 0;
+ * MON_ERR_OBJECT_INDEX_TOO_LARGE (305B) for an index above 377B; MON_ERR_OBJECT_ENTRY_NOT_USED
+ * (247B) for no file there, no such user or directory 1; MON_FILE_DELETE_STOP with why set for
+ * what was not measured (a caller other than SYSTEM, a directory above 1, a file open now). */
+int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned object_index, uint8_t out[64],
+                             char* why, size_t why_max);
+
 /* The pages a host file holds (host_path, the file itself): its side file's ndfs.pages_in_file
  * when there; else, for an indexed file (or one with no flags), its bytes rounded up to whole
  * 2048-byte pages (the owner's rule 2026-12-09, BUGS.md M90). 0, or -1 with why set (a file that

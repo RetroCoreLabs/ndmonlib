@@ -1154,7 +1154,7 @@ void mon_register_all_handlers(void) {
         "Gets information about a file. An object entry describes each file. It contains the file name, the a",  /* Description */
         "[O] Buffer (INTEGER2[32]): The 64 byte object entry.\\n[I] DirIndex (INTEGER2): The directory index. See GetAllFileIndexes.\\n[I] UserIndex (INTEGER2): The user index. See GetAllFileIndexes.\\n[I] ObjectIndex (INTEGER2): The object index. See GetAllFileIndexes.",  /* Parameter details */
         mon_215B_GetObjectEntry,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         4             /* Param count */
     );
     mon_register_ex(
