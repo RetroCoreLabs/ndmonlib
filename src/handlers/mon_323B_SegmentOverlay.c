@@ -254,9 +254,13 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
  *    (DUMP-PROGRAM-REENTRANT, mon_segments.h), and the subsystem runs from them: on lane 2 NOTIS-DS, BATCH-PG,
  *    FILE-RESTORE-A and NOTIS-WP-NO-M printed the same texts as their :PROG files (nd-lang
  *    docs/measurements/reentrant-subsystem-start-2026-12-09.md section 2);
- *  - RSEGM := the segment. IIC02 lets a write into a segment page make the program's own copy only when the program
- *    has a reentrant segment (SEGMC, mon_nd100_protect_violation below); the subsystems above wrote their data and
- *    went on, so on lane 2 they had one. Which word MON 167 stores it in is not carved.
+ *  - RSEGM: its low byte := the segment, its high byte kept. MON 167 REENT does this at its end in the SINTRAN III
+ *    VSX J source (NDInsight SINTRAN/NPL-SOURCE-2/NPL-CLEAN/12-EX-MRES-SINA.NPL, 36.8 REENT, label OUT:
+ *    "RTREF.RSEGM/\177400+D0=:X.RSEGM", D0 the segment number GET1 took); SEGADM reads it back as
+ *    "X.RSEGM/\377" (14-MRES-SEGADM.NPL line 31). The VSX/500 L worker of 167B is not carved; L's 014164B gives
+ *    MON 167 with the segment as J's does (REENTRANT-START section 3). IIC02 lets a write into a segment page make
+ *    the program's own copy only when the program has a reentrant segment (SEGMC, mon_nd100_protect_violation
+ *    below); the subsystems above wrote their data and went on, so on lane 2 they had one.
  * Pages of the program the segment does not cover stay the program's own (zero, as the host loaded them): what
  * SINTRAN gives there was not measured. */
 int mon_nd100_reentrant_enter(MonContext* ctx, unsigned segment, char* why, size_t why_max) {
@@ -291,7 +295,7 @@ int mon_nd100_reentrant_enter(MonContext* ctx, unsigned segment, char* why, size
         ctx->nd100_pit_write(ctx->cpu, pit_of(first + n), entry_of(first + n), (uint16_t)(s->sgsta & 073777u),
                              phys + n);
     if (rt) {
-        rt->w[MON_RT_RSEGM] = (uint16_t)segment;
+        rt->w[MON_RT_RSEGM] = (uint16_t)((rt->w[MON_RT_RSEGM] & 0177400u) + segment);
         rt->kept |= MON_RT_KEPT(MON_RT_RSEGM);
     }
     prog->subsystem_segment = (uint16_t)segment;

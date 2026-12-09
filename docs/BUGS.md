@@ -188,13 +188,18 @@ Open (kept as before the port, each named):
   with no file opened, the file path for no match and for a name starting with `(`. A found subsystem gives
   MON_COMMAND_START_REENTRANT (mon_command_reentrant_found), for every user (lane 2: a subsystem
   DUMP-PROGRAM-REENTRANT made started for RONNY, section 5 there); the host enters its pages with
-  mon_nd100_reentrant_enter (every segment page as 323B enters an area page, RSEGM := the segment). Carved as far as
-  MON 167 (NDInsight re/command-processor/REENTRANT-START). Open:
-  - DUMP-PROGRAM-REENTRANT stores START 0B and RESTART 1B always; lane 2 took both from the :PROG header (REGSUB
-    from PREGSA, header 0B 0B, listed 0B 0B; the products' headers are 0B 1B). mon_segment_dump_program is not
-    changed yet.
-  - The registers at the start: lane 2 started a subsystem and a :PROG file both with the registers the program
-    before left; the hosts start with what their loaders give (nd100x: 0).
+  mon_nd100_reentrant_enter (every segment page as 323B enters an area page; RSEGM's low byte := the segment, its
+  high byte kept, as MON 167 REENT ends in the VSX J source, 12-EX-MRES-SINA.NPL OUT:). Carved as far as
+  MON 167 (NDInsight re/command-processor/REENTRANT-START). DUMP-PROGRAM-REENTRANT takes START and RESTART from the
+  :PROG header's words 0 and 1 (lane 2: REGSUB from PREGSA 0B 0B, the products 0B 1B). The registers at a start:
+  what the program before had at its MON 0 (MonRtRegisterBlock.left, mon_nd100_start_registers). Open:
+  - The registers after a log-in or a command such as DUMP-PROGRAM-REENTRANT: lane 2 gave the command
+    processor's values (000042 000001 000000 026125 027034 144200 after RONNY's log-in; 001130 000001 000001
+    000000 001133 000560 after the dump); mon_nd100_start_registers gives none after a log-in (the hosts' 0) and
+    what the last MON 0 left after a command. Neither is what SINTRAN gives. A program that ended otherwise than
+    by MON 0 leaves the block as it was (not measured).
+  - The parameter list at 144047B that 014164B gives MON 167 is S3CP data set at run time (0 in the carved
+    image): not read.
   - 323B SegmentOverlay from a program started as a subsystem stops by name: what SPLRE does with the
     subsystem's own pages was not measured.
   - The class word 045503B of a subsystem not made by DUMP-PROGRAM-REENTRANT (BACKUP-SYSTEM-I on the pack), and

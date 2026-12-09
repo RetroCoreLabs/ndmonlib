@@ -336,5 +336,13 @@ int mon_nd100_protect_violation(MonContext* ctx, uint16_t pgs, char* why, size_t
  */
 int mon_nd100_reentrant_enter(MonContext* ctx, unsigned segment, char* why, size_t why_max);
 
+/* The registers an ND-100 program of the current session starts with: X T A D L B (xtadlb[0..5]) as
+ * the program before it on the terminal had them at its MON 0. 1 and the words set when a program
+ * ended so; 0 and xtadlb untouched when none did (the host's own start values then; what SINTRAN III
+ * gives after a log-in or a command such as DUMP-PROGRAM-REENTRANT is not modelled: lane 2 showed the
+ * command processor's values there). Measured on lane 2, probe REGSA (mon_session.h,
+ * MonRtRegisterBlock). */
+int mon_nd100_start_registers(uint16_t xtadlb[6]);
+
 
 #endif /* MON_H */

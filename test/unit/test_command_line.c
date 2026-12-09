@@ -1361,7 +1361,10 @@ static void mode_program(void)
 
 
 /* A :PROG file shaped like the NOTIS-DS files of the lane-2 measurement: header words 2-5 the
- * banks, Bank 1 from byte 512, Bank 2 from byte 0x20200; word i of a bank is i XOR tag. */
+ * banks, Bank 1 from byte 512, Bank 2 from byte 0x20200; word i of a bank is i XOR tag. Header
+ * words 0 and 1 (start, restart) 0B and s_prog_restart: the products on lane 2 had 0B 1B
+ * (NOTIS-DS-NO-D04, WP-MAIN-NO-M08), probe PREGSA 0B 0B. */
+static unsigned s_prog_restart = 1u;
 static unsigned prog_word(unsigned i, unsigned tag) { return (i ^ tag) & 0xFFFFu; }
 static void prog_file(const char *host, unsigned last1, unsigned first2, unsigned last2, unsigned tag1,
                       unsigned tag2)
@@ -1371,6 +1374,7 @@ static void prog_file(const char *host, unsigned last1, unsigned first2, unsigne
     FILE *f = fopen(path, "wb");
     if (f == NULL) exit(2);
     unsigned hdr[256] = {0};
+    hdr[1] = s_prog_restart;
     hdr[3] = last1; hdr[4] = first2; hdr[5] = last2;
     for (int i = 0; i < 256; i++) { fputc((int)(hdr[i] >> 8), f); fputc((int)(hdr[i] & 0xFF), f); }
     for (unsigned i = 0; i < 0x10000u; i++) {   /* Bank 1, then the rest of the first 64K words */
@@ -1767,6 +1771,22 @@ static void segments(void)
         for (unsigned k = 0123266u; ok && k < 0124000u; k++) ok = w[k] == 0u;
         check(ok, "a first load after a start: the words after the bank to its page end are 0");
         free(w);
+    }
+    /* DUMP-PROGRAM-REENTRANT takes START and RESTART from the :PROG header (lane 2, nd-lang
+     * docs/measurements/reentrant-subsystem-start-2026-12-09.md section 5: REGSUB from PREGSA, header 0B 0B,
+     * listed 0B 0B) */
+    s_prog_restart = 0u;
+    prog_file("SYSTEM/PREGSA.PROG", 0130, 0177777, 0, 0x5555, 0);
+    s_prog_restart = 1u;
+    told("DUMP-PROGRAM-REENTRANT REGSUB (SYSTEM)PREGSA REGSG", NULL, NULL, "");
+    {
+        const MonReentrant* r = NULL;
+        for (size_t i = 0; mon_reentrant_at(i) != NULL; i++)
+            if (strcmp(mon_reentrant_at(i)->name, "REGSUB") == 0) r = mon_reentrant_at(i);
+        check(r != NULL && r->start == 0u && r->restart == 0u, "REGSUB: START 0B and RESTART 0B from PREGSA's header");
+        r = mon_reentrant_at(0);
+        check(r != NULL && strcmp(r->name, "NOTIS-DS") == 0 && r->start == 0u && r->restart == 1u,
+              "NOTIS-DS: START 0B and RESTART 1B from its header");
     }
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }

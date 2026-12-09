@@ -521,6 +521,17 @@ static int set_user(MonSession *s, const char *user, bool enter)
     s->user[i] = '\0';
     s->logged_in = true;
     s->log_in_failures = 0;
+    /* After a log-in the first program does not start with what the last one left (lane 2, probe
+     * REGSA as RONNY: 000042 000001 000000 026125 027034 144200, the command processor's values,
+     * not modelled): mon_nd100_start_registers gives none until a program ends with MON 0. */
+    if (enter)
+    {
+        MonRtDescription *rt = mon_session_rt(s);
+        if (rt != NULL)
+        {
+            rt->registers.left = false;
+        }
+    }
     /* TIME-USED counts from the log-in: the CPU of each machine and the time logged on */
     memset(s->cpu_instructions, 0, sizeof s->cpu_instructions);
     memset(s->cpu_used, 0, sizeof s->cpu_used);

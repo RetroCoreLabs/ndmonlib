@@ -15,6 +15,8 @@
 #include "ndmon/mon_file_rights.h"
 #include "ndmon/mon_segments.h"
 #include "ndmon/mon_session.h"
+#include "ndmon/mon_password.h"
+#include "ndmon/mon_calling_gen.h"
 
 #include <ftw.h>
 #include <stdio.h>
@@ -625,7 +627,13 @@ static void test_reentrant_enter(void) {
     ctx.nd100_segment_in_memory = ent_in_memory;
     ctx.nd100_pit_write = ent_pit_write;
     ent_count = 0;
+    /* REENT keeps RSEGM's high byte (J source 12-EX-MRES-SINA.NPL, OUT: RTREF.RSEGM/\177400+D0=:X.RSEGM) */
+    mon_session_rt(mon_session())->w[MON_RT_RSEGM] = 0012345u;
     check(mon_nd100_reentrant_enter(&ctx, 0132u, why, sizeof why) == 0, "segment 132B entered");
+    check(mon_session_rt(mon_session())->w[MON_RT_RSEGM] == 0012132u, "RSEGM: high byte kept, low byte 132B");
+    mon_session_rt(mon_session())->w[MON_RT_RSEGM] = 0u;
+    ent_count = 0;
+    check(mon_nd100_reentrant_enter(&ctx, 0132u, why, sizeof why) == 0, "segment 132B entered again");
     check(ent_mem_pages == 66u && ent_word_101 == 0101u, "the segment's 66 pages, as SEGMENTS/132.SEG holds them");
     check(ent_count == 66u && ent_pit[0] == 1u && ent_page[0] == 0u && ent_phys[0] == 0200u &&
               ent_pit[077] == 1u && ent_page[077] == 077u && ent_pit[0100] == 2u && ent_page[0100] == 0u &&
@@ -648,6 +656,29 @@ static void test_reentrant_enter(void) {
     mon_segments_forget();
 }
 
+/* The registers a program starts with: what the program before had at its MON 0 (lane 2, probe REGSA: nd-lang
+ * docs/measurements/reentrant-subsystem-start-2026-12-09.md section 5). */
+static void test_start_registers(void) {
+    MonContext ctx;
+    MonArgs_0B a;
+    uint16_t r[6] = {0};
+    printf("== the registers a program starts with ==\n");
+    memset(&ctx, 0, sizeof ctx);
+    memset(&a, 0, sizeof a);
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    check(mon_nd100_start_registers(r) == 0, "after a log-in: none left by a program");
+    mon_program_load(MON_CPU_ND100, "(SYSTEM)PREGSA:PROG", 0u);
+    /* REGSA's end: X 11 T 22 D 33 A 44 B 55, L 64 as lane 2 printed it in the next start */
+    mon_program_note_nd100_call(0131u, 044u, 033u, 022u, 011u, 064u, 055u);
+    (void)mon_work_0B_ExitFromProgram(&ctx, &a);
+    check(mon_nd100_start_registers(r) == 1 && r[0] == 011u && r[1] == 022u && r[2] == 044u && r[3] == 033u &&
+              r[4] == 064u && r[5] == 055u,
+          "after MON 0: X 11 T 22 A 44 D 33 L 64 B 55, as the next program and subsystem started on lane 2");
+    check(mon_session_set_user(NULL, "RONNY") == MON_PASSWORD_OK, "RONNY");
+    check(mon_nd100_start_registers(r) == 0, "a new log-in: none again");
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+}
+
 int main(void) {
     setup();
     test_list_files();
@@ -658,6 +689,7 @@ int main(void) {
     test_program_snx();
     test_reentrant_subsystems();
     test_reentrant_enter();
+    test_start_registers();
     test_prompt_ambiguous();
     test_capitals();
     teardown();

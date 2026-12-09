@@ -314,11 +314,26 @@ int mon_segment_dump_program(const char* subsystem, const char* name, const char
     unsigned n;
     if (t->reentrant_count >= MON_REENTRANT_MAX || strlen(subsystem) > MON_SEGMENT_NAME_MAX)
         return no(why, why_max, "the reentrant list of ndmonlib is full, or the name is too long");
+    /* START and RESTART are the :PROG header's words 0 and 1 (nd100x load_prog.c reads them as start and restart).
+     * Lane 2 (nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 5): REGSUB from PREGSA,
+     * header 0B 0B, was listed 0B 0B; WP-MAIN-NO-M08, OEB-FIRE1-A00, PG-BATCH-1-K66 and NOTIS-DS-NO-D04, header
+     * 0B 1B, were listed 0B 1B. Read before the load, which checks the file the same way. */
+    char path[MON_ROOT_PATH_MAX + 128];
+    uint8_t* p = NULL;
+    size_t len = 0;
+    if (mon_file_host_path(file, "PROG", path, sizeof path, why, why_max) != 0)
+        return no(why, why_max, "the :PROG file was not found (not measured)");
+    if (mon_file_host_load(path, 8u * 1024u * 1024u, &p, &len) != 0 || len < 4u) {
+        free(p);
+        return no(why, why_max, "the :PROG file is shorter than its header (not measured)");
+    }
+    const unsigned start = word_at(p, len, 0), restart = word_at(p, len, 2);
+    free(p);
     if (mon_segment_load(name, file, &n, why, why_max) != 0) return -1;
     MonReentrant* r = &t->reentrant[t->reentrant_count++];
     copy(r->name, sizeof r->name, subsystem);
-    r->start = 0u;     /* NOTIS-DS and BACKUP-SYSTEM-I: 0B and 1B on lane 2 */
-    r->restart = 1u;
+    r->start = start;
+    r->restart = restart;
     r->segment = n;
     if (!save(t)) {
         t->reentrant_count--;

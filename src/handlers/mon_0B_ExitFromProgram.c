@@ -15,6 +15,9 @@
 #include "mon_log.h"
 #include "mon_calling_gen.h"
 #include "mon_file_table.h"
+#include "mon_session.h"
+
+#include <string.h>
 
 /* The ND-500 entry the registry calls: the generated fetch and return (no parameters, K as the
  * work part sets it). The ND-100 entry (MON 0, does not come back) is mon_nd100_0B. Both are
@@ -44,10 +47,33 @@ MonResult mon_work_0B_ExitFromProgram(MonContext* ctx, MonArgs_0B* a) {
      * ND-500 program's end does the same is an inference (the scratch file is the terminal's,
      * on the ND-100 side); it was not measured. */
     mon_last_error_program_exit();
+    /* An ND-100 program's registers at its MON 0 are what the next program of the terminal starts
+     * with (mon_session.h, MonRtRegisterBlock.left; lane 2, probe REGSA). P X T A D L S B; S is not
+     * given by the front ends and is left 0. */
+    const MonProgram* prog = mon_program();
+    MonRtDescription* rt = mon_session_rt(mon_session());
+    if (rt && prog->cpu == MON_CPU_ND100 && prog->call.valid) {
+        const MonCallRegisters* c = &prog->call;
+        const uint16_t w[MON_RT_REGISTER_WORDS] = {c->p, c->x, c->t, c->a, c->d, c->l, 0u, c->b};
+        memcpy(rt->registers.w, w, sizeof w);
+        rt->registers.left = true;
+    }
     mon_end_program(ctx, "Program exit (MON 0B LEAVE)");
 
     mon_log(MON_LOG_INFO, MON_ID_0B ": Program terminated");
 
     mon_set_success(ctx);
     return MON_SUCCESS;
+}
+
+int mon_nd100_start_registers(uint16_t xtadlb[6]) {
+    const MonRtDescription* rt = mon_session_rt(mon_session());
+    if (!rt || !rt->registers.left) return 0;
+    xtadlb[0] = rt->registers.w[1];
+    xtadlb[1] = rt->registers.w[2];
+    xtadlb[2] = rt->registers.w[3];
+    xtadlb[3] = rt->registers.w[4];
+    xtadlb[4] = rt->registers.w[5];
+    xtadlb[5] = rt->registers.w[7];
+    return 1;
 }

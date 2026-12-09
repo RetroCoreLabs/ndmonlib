@@ -99,8 +99,15 @@ enum {
  * two calls with other registers loaded (MONRA, MONRB on lane 2). */
 #define MON_RT_REGISTER_WORDS 8u
 
+/* `left`: w holds the registers an ND-100 program had at its MON 0 (mon_work_0B_ExitFromProgram), which
+ * the next program of the terminal starts with (mon_nd100_start_registers). Lane 2 (nd-lang
+ * docs/measurements/reentrant-subsystem-start-2026-12-09.md section 5, probe REGSA): after a program
+ * ended with MON 0 and X 11 T 22 A 44 D 33 L 64 B 55, both the next :PROG file and the next reentrant
+ * subsystem started with exactly those. `saved` stays as it is, so 27B is not changed by this (what 27B
+ * gives for these words in the next program was not measured). */
 typedef struct MonRtRegisterBlock {
     bool     saved;
+    bool     left;
     uint16_t w[MON_RT_REGISTER_WORDS];
 } MonRtRegisterBlock;
 
