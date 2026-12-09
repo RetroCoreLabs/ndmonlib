@@ -404,6 +404,12 @@ typedef struct MonSession {
     uint32_t   program_no; /* programs loaded in this session */
     MonSessionHooks hooks; /* the host's, for this session (mon_session_set_hooks) */
     bool       ended;      /* mon_session_end: a call still made for it is refused by name */
+    /* GOTO-USER's default address: SINTRAN III's word 144330B, written by every program start
+     * (S3CP 014217B), by LOAD-BINARY's preamble (071036B) and by GOTO-USER's own number (070545B,
+     * 035705B into 144330B). goto_known false: nothing of this session wrote it. */
+    bool       goto_known;
+    uint16_t   goto_address;
+
 
     /* The monitor-call log (mon_call_log.h): on while call_log_write is set */
     MonCallLogWrite call_log_write;

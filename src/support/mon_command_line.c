@@ -35,6 +35,8 @@
 #include <string.h>
 #include <strings.h>
 
+#include "mon_binary.h"
+
 #define MAX_FIELDS 8
 #define FIELD_MAX 96
 
@@ -642,6 +644,26 @@ static int run_get_terminal_type(const Fields* f, const char* text, char* why, s
              type < 0 ? -type : type);
     mon_command_put_text(line);
     return MON_COMMAND_DONE;
+}
+
+/* ---- LOAD-BINARY, PLACE-BINARY, GOTO-USER (mon_binary.c) ---- */
+
+static int run_load_binary(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    return mon_binary_read(field(f, 0), true, why, why_max);
+}
+
+static int run_place_binary(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    return mon_binary_read(field(f, 0), false, why, why_max);
+}
+
+/* An empty field, typed or as the answer, is the default (lane 2: GOTO-USER , and an empty answer
+ * to NUMBER (OCT): both ran from 144330B). */
+static int run_goto_user(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* t = field(f, 0);
+    (void)text;
+    return mon_binary_goto(t, why, why_max);
 }
 
 /* ---- STOP-TERMINAL ---- */
@@ -2285,6 +2307,9 @@ static const Row rows[] = {
     {"SET-TERMINAL-TYPE", PROMPT, NULL, run_set_terminal_type, {"TERMINAL NUMBER: ", "TERMINAL TYPE: "},
      false, false, check_terminal, JOB_NOT_MEASURED, false},
     {"GET-TERMINAL-TYPE", PROMPT, NULL, run_get_terminal_type, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"GOTO-USER", PROMPT, NULL, run_goto_user, {"NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LOAD-BINARY", PROMPT, NULL, run_load_binary, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"PLACE-BINARY", PROMPT, NULL, run_place_binary, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"STOP-TERMINAL", PROMPT, NULL, run_stop_terminal, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED,
      false},
     {"HELP", PROMPT, NULL, run_help, {"COMMAND: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS, false},

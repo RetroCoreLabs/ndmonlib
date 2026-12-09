@@ -2614,6 +2614,115 @@ static void remote_names(void)
     check(strstr(s_step.why, "another system") != NULL, "DELETE-FILE: the stop names another system");
 }
 
+/* A :BPUN as the probes of nd-lang docs/measurements/load-place-goto-2026-12-10.md: the preamble's numbers
+ * (six digits each), '!', the block at address, the words, the checksum (the sum of the words, or cks when
+ * bad is set) and the action word 0. Its program prints the letter ch (MON 2B) and ends (MON 0B). */
+static void bpun(const char *host, const char *preamble, uint16_t address, char ch, bool bad)
+{
+    const uint16_t w[5] = {(uint16_t)(0170400u | (unsigned char)ch), 0171001u, 0153002u, 0153000u, 0153000u};
+    uint16_t sum = 0;
+    char path[256];
+    FILE *f;
+    (void)snprintf(path, sizeof path, "%s/%s", s_root, host);
+    f = fopen(path, "wb");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    (void)fputs(preamble, f);
+    (void)fputc('!', f);
+    const uint16_t head[2] = {address, 5u};
+    for (int i = 0; i < 2; i++)
+    {
+        (void)fputc(head[i] >> 8, f);
+        (void)fputc(head[i] & 0377, f);
+    }
+    for (int i = 0; i < 5; i++)
+    {
+        (void)fputc(w[i] >> 8, f);
+        (void)fputc(w[i] & 0377, f);
+        sum = (uint16_t)(sum + w[i]);
+    }
+    if (bad)
+    {
+        sum = 1u;
+    }
+    const uint16_t tail[2] = {sum, 0u};
+    for (int i = 0; i < 2; i++)
+    {
+        (void)fputc(tail[i] >> 8, f);
+        (void)fputc(tail[i] & 0377, f);
+    }
+    (void)fclose(f);
+}
+
+/* What a MON_COMMAND_BINARY left: words placed at address, and start or not at start_address. */
+static void binary(const char *line, const char *a, const char *text, bool place, uint16_t address, bool start,
+                   uint16_t start_address)
+{
+    const int r = type(line, a, NULL, NULL);
+    const MonBinary *b = mon_command_binary();
+    int ok = r == MON_COMMAND_BINARY && strcmp(s_out, text) == 0 && b != NULL && b->place == place &&
+             b->start == start;
+    if (ok && place)
+    {
+        ok = b->address == address && b->count == 5u && b->words != NULL;
+    }
+    if (ok && start)
+    {
+        ok = b->start_address == start_address;
+    }
+    if (!ok)
+    {
+        printf("got %d [%s] %s\n", r, s_out, s_step.why);
+    }
+    check(ok, line);
+}
+
+/* LOAD-BINARY, PLACE-BINARY and GOTO-USER as SINTRAN III VSX/500 L answered on lane 2, LANE2 on terminal 1
+ * (nd-lang docs/measurements/load-place-goto-2026-12-10.md, command files LBP1 and LBP2). */
+static void binary_commands(void)
+{
+#define PRE(start) NL "001000/" NL "000000" NL "125001" NL start NL "001000"
+    bpun("LANE2/LBA.BPUN", PRE("000100"), 0100u, 'A', false);
+    bpun("LANE2/LBC.BPUN", PRE("000100"), 0100u, 'C', true);
+    bpun("LANE2/LBS.BPUN", PRE("000300"), 0100u, 'S', false);
+    bpun("LANE2/LBN.BPUN", NL "001000/" NL "000000" NL "001000", 0100u, 'N', false);
+    bpun("LANE2/LB4.BPUN", NL "1000/" NL "000000" NL "125001" NL "100" NL "1000", 0100u, '4', false);
+    asked("LOAD-BINARY", NULL, NULL, "FILE NAME: ");
+    asked("PLACE-BINARY", NULL, NULL, "FILE NAME: ");
+    asked("GOTO-USER", NULL, NULL, "NUMBER (OCT): ");
+    told("LOAD-BINARY NOSUCH", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
+    told("LOAD-BINARY LBA:SYMB", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
+    told("LOAD-BINARY", "", NULL, "FILE NAME: " NL NL "AMBIGUOUS FILE NAME" NL NL);
+    told("LOAD-BINARY LBN", NULL, NULL, NL "END OF FILE" NL NL);
+    told("LOAD-BINARY LB4", NULL, NULL, NL "END OF FILE" NL NL);   /* four-digit numbers run together */
+    binary("LOAD-BINARY LBA", NULL, "", true, 0100u, true, 0100u);
+    binary("LOAD-BINARY LBA:BPUN", NULL, "", true, 0100u, true, 0100u);
+    binary("LOAD-BINARY LBA X", NULL, "", true, 0100u, true, 0100u);
+    binary("LOAD-BINARY", "LBA", "FILE NAME: LBA" NL, true, 0100u, true, 0100u);
+    binary("LOAD-BINARY LBS", NULL, "", true, 0100u, true, 0300u);
+    binary("LOAD-BINARY LBC", NULL, "CHECKSUM ERROR" NL, true, 0100u, false, 0u);
+    binary("PLACE-BINARY LBA", NULL, NL, true, 0100u, false, 0u);
+    binary("PLACE-BINARY LBA,X", NULL, NL, true, 0100u, false, 0u);
+    binary("PLACE-BINARY LBN", NULL, NL, true, 0100u, false, 0u);   /* PLACE reads no preamble */
+    binary("PLACE-BINARY LBC", NULL, "CHECKSUM ERROR" NL, true, 0100u, false, 0u);
+    binary("GOTO-USER 200", NULL, "", false, 0u, true, 0200u);
+    binary("GOTO-USER", "", "NUMBER (OCT): " NL, false, 0u, true, 0200u);   /* the last number */
+    binary("GOTO-USER ,", NULL, "", false, 0u, true, 0200u);
+    binary("GOTO-USER 300,5", NULL, "", false, 0u, true, 0300u);
+    binary("GOTO-USER 200000", NULL, "", false, 0u, true, 0u);
+    binary("GOTO-USER -1", NULL, "", false, 0u, true, 0177777u);
+    binary("LOAD-BINARY LBS", NULL, "", true, 0100u, true, 0300u);
+    binary("GOTO-USER ,", NULL, "", false, 0u, true, 0300u);   /* LOAD-BINARY wrote its start */
+    told("GOTO-USER X", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    told("GOTO-USER 8", NULL, NULL, NL "NOT OCTAL NUMBER" NL NL);
+    /* Nothing of a log-in wrote the default yet: stops by name (not measured) */
+    mon_session()->goto_known = false;
+    stops("GOTO-USER ,", NULL);
+#undef PRE
+}
+
 int main(void)
 {
     setup();
@@ -2647,6 +2756,7 @@ int main(void)
     rt_on_off();
     friends();
     list_rt_commands();
+    binary_commands();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

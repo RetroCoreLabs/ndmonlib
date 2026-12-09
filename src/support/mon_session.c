@@ -348,6 +348,11 @@ void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) 
     p->loaded = true;
     mon_session()->ended = false;
     p->start_address = start_address;
+    if (cpu == MON_CPU_ND100) {
+        /* S3CP 014217B: every start of a background program writes 144330B, GOTO-USER's default */
+        mon_session()->goto_known = true;
+        mon_session()->goto_address = (uint16_t)start_address;
+    }
     p->started = (int64_t)time(NULL);
     snprintf(p->command_line, sizeof p->command_line, "%s", mon_session()->command_buffer);
     mon_session()->program_no++;

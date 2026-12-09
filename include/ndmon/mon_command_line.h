@@ -51,7 +51,26 @@ enum {
     MON_COMMAND_WAIT = 9,   /* HOLD: the host waits step->wait_ms on its clock, ends the wait
                              * early at an ESCAPE typed on the terminal, then calls
                              * mon_command_wait_end                                         */
+    MON_COMMAND_BINARY = 10, /* LOAD-BINARY, PLACE-BINARY, GOTO-USER: the host does what
+                              * mon_command_binary() gives, in the terminal's ND-100 memory  */
 };
+
+/* What LOAD-BINARY, PLACE-BINARY and GOTO-USER leave for the host (mon_command_binary). S3CP's
+ * code: 071001B LOAD, 071003B PLACE, 070541B GOTO-USER (NDInsight L07 carve, 003-S3CP.dis);
+ * nd-lang docs/measurements/load-place-goto-2026-12-10.md. */
+typedef struct MonBinary {
+    bool      place;        /* words[0..count-1] are to be written from address on              */
+    uint16_t  address;      /* the block's first address                                        */
+    uint32_t  count;        /* words in the block                                               */
+    uint16_t* words;        /* owned by ndmonlib, valid until the next command                  */
+    bool      start;        /* start the program at start_address (LOAD-BINARY with a right
+                             * checksum, GOTO-USER) after placing the words, if any                */
+    uint16_t  start_address;
+} MonBinary;
+
+/* The last MON_COMMAND_BINARY's work, or NULL. */
+const MonBinary* mon_command_binary(void);
+
 
 /* Where a command line comes from. A form measured at one door is not measured at another. */
 enum {

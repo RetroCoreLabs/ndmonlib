@@ -134,7 +134,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Goes to a user",
     "format": "@GOTO-USER user_name",
@@ -190,10 +190,46 @@
      "Note the difference between CONTINUE and GOTO-USER: CONTINUE will restart the program at its start address, GOTO-USER at the specified address (or current value of the P-register)."
     ]
    },
-   "questions": [],
-   "refusals": [],
+   "questions": [
+    {
+     "prompt": "NUMBER (OCT): ",
+     "for": "<address>",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    }
+   ],
+   "refusals": [
+    {
+     "text": "ILLEGAL PARAMETER",
+     "when": "a word (X)",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    },
+    {
+     "text": "NOT OCTAL NUMBER",
+     "when": "a number with an 8 or 9",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP2)"
+    }
+   ],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "GOTO-USER",
+     "result": "asked",
+     "output": "NUMBER (OCT): ",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    },
+    {
+     "line": "GOTO-USER X",
+     "result": "done",
+     "output": "\r\nILLEGAL PARAMETER\r\n\r\n",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    },
+    {
+     "line": "GOTO-USER 8",
+     "result": "done",
+     "output": "\r\nNOT OCTAL NUMBER\r\n\r\n",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP2)"
+    }
+   ],
    "differences": [],
    "notes": []
   },
@@ -292,7 +328,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 191,
@@ -334,10 +370,59 @@
      "The program in the file PROG-1:BPUN is loaded and executed."
     ]
    },
-   "questions": [],
-   "refusals": [],
+   "questions": [
+    {
+     "prompt": "FILE NAME: ",
+     "for": "<file name>",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    }
+   ],
+   "refusals": [
+    {
+     "text": "NO SUCH FILE NAME",
+     "when": "no such file (the default type is :BPUN)",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    },
+    {
+     "text": "AMBIGUOUS FILE NAME",
+     "when": "an empty answer to FILE NAME:",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    },
+    {
+     "text": "END OF FILE",
+     "when": "the file ends before 125001B and the start address, or before '!'",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP2)"
+    },
+    {
+     "text": "CHECKSUM ERROR",
+     "when": "the checksum word is not the sum of the block's words: the words are placed, the program is not started",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP2)"
+    }
+   ],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "LOAD-BINARY",
+     "result": "asked",
+     "output": "FILE NAME: ",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    },
+    {
+     "line": "LOAD-BINARY NOSUCH",
+     "result": "done",
+     "output": "\r\nNO SUCH FILE NAME\r\n\r\n",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    },
+    {
+     "line": "LOAD-BINARY",
+     "answers": [
+      ""
+     ],
+     "result": "done",
+     "output": "FILE NAME: \r\n\r\nAMBIGUOUS FILE NAME\r\n\r\n",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    }
+   ],
    "differences": [],
    "notes": []
   },
@@ -348,7 +433,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 209,
@@ -386,10 +471,45 @@
      "The program USER-PROG:BPUN is loaded to the user's memory but is not started."
     ]
    },
-   "questions": [],
-   "refusals": [],
+   "questions": [
+    {
+     "prompt": "FILE NAME: ",
+     "for": "<file name>",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    }
+   ],
+   "refusals": [
+    {
+     "text": "NO SUCH FILE NAME",
+     "when": "no such file (the default type is :BPUN)",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    },
+    {
+     "text": "AMBIGUOUS FILE NAME",
+     "when": "an empty answer to FILE NAME:",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    },
+    {
+     "text": "CHECKSUM ERROR",
+     "when": "the checksum word is not the sum of the block's words: the words are placed",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    }
+   ],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "PLACE-BINARY",
+     "result": "asked",
+     "output": "FILE NAME: ",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    },
+    {
+     "line": "PLACE-BINARY NOSUCH",
+     "result": "done",
+     "output": "\r\nNO SUCH FILE NAME\r\n\r\n",
+     "source": "nd-lang docs/measurements/load-place-goto-2026-12-10.md (lane 2, LANE2, command file LBP1)"
+    }
+   ],
    "differences": [],
    "notes": []
   },

@@ -31,6 +31,7 @@ add_library(mon STATIC
     src/support/mon_path.c
     src/support/mon_command.c
     src/support/mon_command_line.c
+    src/support/mon_binary.c
     src/support/mon_s3cp.c
     src/support/mon_line_edit.c
     src/support/mon_batch.c
