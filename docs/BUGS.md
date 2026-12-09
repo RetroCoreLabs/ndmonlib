@@ -3036,15 +3036,21 @@ machine's. A value ndmonlib does not keep stops the command by name before anyth
 - LIST-RT-PROGRAMS of a terminal's background program BAKnn: PRITY (word 3), STATU (word 1), WLINK (word 13B), the
   register block (word 25B) and ACT1S/ACT2S (words 14B, 15B) are SINTRAN III's own state and not kept (M43;
   `MonRtDescription.kept`). Every system has BAK01 to BAK99 here, so LIST-RT-PROGRAMS always stops on BAK01 today.
-  Lane 2 showed the idle BAKnn at priority 64 and BAK01 between 36 and 48 while it ran the command; where those
-  come from is not carved.
+  Lane 2 showed the idle BAKnn at priority 64 and BAK01 between 36 and 48 while it ran the command. Where they come
+  from (Tuning Guide ND-30.049.1 chapter 10, checked against the lane-2 numbers): every background program is moved
+  by the time slicer RTSLI, which runs twice a second and lowers a program's priority as it uses CPU time (240 ms a
+  slice by default), by time slice class, with a random number of extra slices against phasing; a break character
+  sets break priority 55B (45) when the priority is under the break limit 44B (36); an escape sets 60B (48). 45, 36
+  and 48 are those three values; the idle 64 (100B) is not explained. So PRITY of a BAKnn is the time slicer's state, not a fixed number; ndmonlib has no
+  time slicer, and the class tables and RTSLI are not carved. Stays stopped.
 - LIST-RT-PROGRAMS of an RT-LOADER program that runs, waits in the time queue or has REPEAT set: the state texts
   READY, W-QUEUE, RTWAIT, IO-WAIT and the time left need WLINK, TLINK and DTIM, which are not kept. A passive one
   is printed (PRITY = the ACTUAL line's priority, P = register 0, ACT2S then ACT1S, RTOFF).
 - LIST-SERVERS with any XMSG name registered with XROUT: the start code, the RT program and the version text the
   real table holds are not kept. What table LSSRV walks (106660B read through the other page table, filled at run
   time) is not carved. With no name registered the heading and the line end are printed.
-- LIST-RT-ACCOUNT: 122403B tests the resident word 007247B (177777B: "NOT IMPLEMENTED") and opens a file whose
-  name is in a buffer filled at run time (146206B); neither is carved, and no RT accounting is kept. Lane 2 gave
-  ACCOUNTING ERROR: FILE SYSTEM ERROR: / NO SUCH FILE NAME for every form. Stops by name.
+- LIST-RT-ACCOUNT with entries in RTPROJ:DATA (not measured). The file was found on lane 2 (command file LRA1, nd-lang
+  `docs/measurements/list-rt-commands-2026-12-09.md` section 3): with no RTPROJ:DATA, ACCOUNTING ERROR: FILE SYSTEM
+  ERROR: / NO SUCH FILE NAME framed; with an empty one, an empty line; ACCOUNTS:DATA and PROJNAM:DATA change nothing.
+  Those two cases are built (test `command_line` `list_rt_commands`).
 - The three commands inside a MODE job with a parameter missing (not measured).

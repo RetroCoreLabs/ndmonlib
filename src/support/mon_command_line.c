@@ -1387,15 +1387,38 @@ static int run_list_servers(const Fields* f, const char* text, char* why, size_t
 }
 
 /* LIST-RT-ACCOUNT: 122403B prints "$NOT IMPLEMENTED" (122135B) when the resident word 007247B is 177777B, else
- * reserves, opens a file whose name is in a buffer filled at run time (146206B) and reads it; on lane 2 every form
- * (no parameter, DUMMY, TERMINAL, X,Y) gave an empty line, "ACCOUNTING ERROR: FILE SYSTEM ERROR:", NO SUCH FILE
- * NAME and an empty line, with no question. What 007247B holds and which file is opened are not carved, and
- * ndmonlib keeps no RT accounting, so the command stops by name (BUGS.md M106). */
+ * reserves, opens a file whose name is put in 146206B at run time and reads it entry by entry (MON 117B). On lane 2
+ * the command never printed NOT IMPLEMENTED, so this system does as lane 2 did. The file is RTPROJ:DATA, the
+ * RT-program to project file of the accounting manual ND-10315B (nd-lang
+ * docs/measurements/list-rt-commands-2026-12-09.md section 3, command file LRA1 as SYSTEM on lane 2): with no
+ * RTPROJ:DATA every form (no parameter, DUMMY, TERMINAL, X,Y) printed an empty line, "ACCOUNTING ERROR: FILE SYSTEM
+ * ERROR:" (121124B), NO SUCH FILE NAME and an empty line, with no question; an empty RTPROJ:DATA (0 pages) gave an
+ * empty line; ACCOUNTS:DATA and PROJNAM:DATA made no difference. Only RT and SYSTEM may give the command, so the
+ * file is looked up in the user's own directory (SYSTEM). Whether S3CP names (SYSTEM) itself is not measured: on
+ * lane 2 the user was SYSTEM. An RTPROJ:DATA with entries in it is not measured and stops by name (BUGS.md M106). */
 static int run_list_rt_account(const Fields* f, const char* text, char* why, size_t why_max) {
+    char path[1024], fwhy[200];
+    uint32_t pages = 0;
     (void)f;
     (void)text;
-    return no(why, why_max, "LIST-RT-ACCOUNT: the RT accounting state (resident 007247B) and the file it opens are not "
-                            "carved, and no RT accounting is kept (BUGS.md M106)");
+    const int r = mon_file_host_path("RTPROJ:DATA", "DATA", path, sizeof path, fwhy, sizeof fwhy);
+    if (r == MON_ERR_NO_SUCH_FILE_NAME) {
+        mon_command_put_text("\r\nACCOUNTING ERROR: FILE SYSTEM ERROR:");
+        return refuse_framed(MON_ERR_NO_SUCH_FILE_NAME);
+    }
+    if (r != 0) {
+        snprintf(why, why_max, "LIST-RT-ACCOUNT: RTPROJ:DATA looked up gave %d (%s); only NO SUCH FILE NAME is measured",
+                 r, fwhy);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    if (mon_file_host_pages(path, &pages, fwhy, sizeof fwhy) != 0) {
+        snprintf(why, why_max, "LIST-RT-ACCOUNT: the pages of RTPROJ:DATA: %s", fwhy);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    if (pages != 0u)
+        return no(why, why_max, "LIST-RT-ACCOUNT with entries in RTPROJ:DATA (not measured; BUGS.md M106)");
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
 }
 
 /* RTON <program>, RTOFF <program>: the commands are MON 136B and 137B (L07 command table 052273B, 052277B), so the

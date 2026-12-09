@@ -2193,8 +2193,16 @@ static void list_rt_commands(void)
     told("LIST-SERVERS", "", NULL, "OUTPUT FILE: " NL LSV_HEAD NL);
     told("LIST-SERVERS NOSUCHFILE", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
     told("LIST-SERVERS \"LSVX\"", NULL, NULL, NL);
-    /* LIST-RT-ACCOUNT: the accounting state and its file are not carved */
-    stops("LIST-RT-ACCOUNT", NULL);
+    /* LIST-RT-ACCOUNT opens RTPROJ:DATA (nd-lang list-rt-commands-2026-12-09.md section 3, LRA1 on lane 2): not there,
+     * the accounting error framed; there and empty, an empty line; ACCOUNTS:DATA and PROJNAM:DATA change nothing */
+    told("LIST-RT-ACCOUNT", NULL, NULL, NL "ACCOUNTING ERROR: FILE SYSTEM ERROR:" NL "NO SUCH FILE NAME" NL NL);
+    told("LIST-RT-ACCOUNT X,Y", NULL, NULL, NL "ACCOUNTING ERROR: FILE SYSTEM ERROR:" NL "NO SUCH FILE NAME" NL NL);
+    told("CREATE-FILE ACCOUNTS:DATA,0", NULL, NULL, "");
+    told("LIST-RT-ACCOUNT", NULL, NULL, NL "ACCOUNTING ERROR: FILE SYSTEM ERROR:" NL "NO SUCH FILE NAME" NL NL);
+    told("DELETE-FILE ACCOUNTS:DATA", NULL, NULL, "");
+    told("CREATE-FILE RTPROJ:DATA,0", NULL, NULL, "");
+    told("LIST-RT-ACCOUNT", NULL, NULL, NL);
+    told("DELETE-FILE RTPROJ:DATA", NULL, NULL, "");
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 after the RT lists");
 }
 
