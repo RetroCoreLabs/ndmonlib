@@ -24,3 +24,19 @@ jobs:
           cmake --build build -j"$(nproc)"
       - name: Run the tests
         run: ctest --test-dir build --output-on-failure < /dev/null
+
+  # The Release build (CMake gives -O3 -DNDEBUG) with every warning an error. gcc at -O3 sees
+  # more (format-truncation, stringop-truncation, array bounds) than the Debug build above,
+  # and a program that builds ndmonlib in Release must not meet a warning first.
+  release-werror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Build (Release, -Werror)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="-Werror"
+          cmake --build build -j"$(nproc)"
+      - name: Run the tests
+        run: ctest --test-dir build --output-on-failure < /dev/null
