@@ -101,7 +101,8 @@ typedef struct Case {
     uint16_t first_conversation;
     uint16_t token;
     uint16_t server, client; /* the systems: D102 serves in four captures, D100 in the statistics */
-    const char *stop_with; /* NULL: runs to the end; else the stop text must hold this */
+    const char *stop_with; /* NULL: runs to the end; else the conversation ends by name with this text
+                              and the server goes on serving */
 } Case;
 
 /* The capture's read data, joined: the file PATCH-FILE:OUT, 17905 bytes (the open's length 45F1h). */
@@ -175,7 +176,8 @@ static void replay(const Case *c) {
     check(mon_fa_service_start(&s_svc, k, &cfg, &why) == MON_FA_OK, "the server starts");
     check(settle(k, &s_svc, &why) == 0 && s_svc.phase == MON_FA_SVC_SERVING, "*FA-SERVER is named");
     uint16_t session_word = 0;
-    int stopped = 0, matched = 1;
+    int stopped = 0, matched = 1, ended = 0;
+    const char *ended_text = "";
     for (size_t i = 0; i < c->n && !stopped; i++) {
         uint8_t b[MAX_BODY];
         const size_t n = hex(c->ev[i].hex, b);
@@ -208,9 +210,12 @@ static void replay(const Case *c) {
             const int r = settle(k, &s_svc, &why);
             if (r != 0) {
                 stopped = 1;
-                if (c->stop_with && strstr(why, c->stop_with)) break;
                 printf("  event %u: stopped: %s\n", (unsigned)i, why);
                 matched = 0;
+            }
+            if (mon_fa_service_ended(&s_svc, &ended_text) != 0u) {
+                ended = 1;
+                break;
             }
             continue;
         }
@@ -237,7 +242,11 @@ static void replay(const Case *c) {
         }
     }
     if (c->stop_with) {
-        check(stopped && strstr(why, c->stop_with) != NULL, "it stops by name where the file layer has no answer");
+        check(!stopped && ended && strstr(ended_text, c->stop_with) != NULL,
+              "that conversation ends by name where the file layer has no answer, the server goes on");
+        if (!ended) printf("  not ended (stopped %d: %s)\n", stopped, why);
+        check(s_svc.phase == MON_FA_SVC_SERVING && mon_fa_service_seat_port(&s_svc, 0) == 0u,
+              "the server still serves; the ended conversation's port is closed");
     } else {
         check(matched && !stopped, "every message equals the real server's, in order");
         check(s_head == s_tail && !s_overflow, "nothing more was sent");
@@ -328,6 +337,208 @@ static void check_written(void) {
     check(same_bytes && at == n, "WRTEST1:OUT holds the bytes the client sent");
 }
 
+/* ---- a private D100 copy against sintranx's server (nd-lang docs/measurements/
+ * d100-copy-cosmos-fa-2026-12-09.md, every frame listed there) ------------------------------------
+ * The copy is system 100, the server 19999. The client bodies below are those frames' bodies as sent;
+ * bytes 2-3 of every request and short ack (the server's conversation number) are put to the number
+ * our confirm gave, since that is what the client answers with. */
+
+#define D_SERVER 19999u
+#define D_CLIENT 100u
+
+/* The connect letter, client word 0004 (step 2b, relay time 991.113). */
+static const char k_d_letter_0004[] =
+    "1B410014FF0A2A46412D534552564552FE06443139393939" "07E20000000464 00A200FF00";
+/* The reserve, as every attempt sent it (991.205; BAK03, user SYSTEM, password word 0). */
+static const char k_d_reserve[] =
+    "07F0004380000001920002920001F20001A207D0F200028C06920001920001F20003BD42414B3033202053595354454D"
+    "F200048C38B01053595354454D27000000000000000000E180B01000000000000000000000000000000000B010"
+    "00000000000000000000000000000000F200FF";
+static const char k_d_ack1[] = "07A20043010084 85";
+/* The read open, 2b (991.314): (SYSTEM)SXFILE:TXT'L, token D77E, no field 3. */
+static const char k_d_open_l[] =
+    "07F0004381 00D77E920005920002F20002B014" "2853595354454D29" "5358 46494C453A545854" "274CF200FF";
+/* The read open, 2d (1350.306): (SYSTEM)NOSUCH:TXT'C, token D761. */
+static const char k_d_open_c[] =
+    "07F0004281 00D761920005920002F20002B014" "2853595354454D29" "4E4F535543483A545854" "2743F200FF";
+/* The LIST-FILES request, 2c (1625.500): SPECIAL 0078, the walk, cursor FFFF. */
+static const char k_d_walk[] =
+    "07F0004281 00D7B892000C920002F20001920078F200028C8046B03E"
+    "2853595354454D29275354454D292E2853595354454D29274D" "00000000000000000000000000"
+    "41CFB63FB608B70686CF0000BAB60000000FBAB60000000FA20000A2FFFFF200FF39";
+
+static size_t hex_sp(const char *h, uint8_t *out) {
+    size_t n = 0;
+    while (*h && n < MAX_BODY) {
+        if (*h == ' ') {
+            h++;
+            continue;
+        }
+        unsigned v = 0;
+        (void)sscanf(h, "%2x", &v);
+        out[n++] = (uint8_t)v;
+        h += 2;
+    }
+    return n;
+}
+
+static MonXmsg *s_dk;
+static uint16_t s_dsession; /* the session port of the conversation in hand */
+static uint16_t s_dconv;    /* its conversation number, from our confirm */
+
+/* A client body to the server: the letter to port 0, the rest to the session port with the
+ * conversation number put in. settle's answer: 0, -1 XROUT stopped, -2 the server stopped. */
+static int d_feed(const char *h, int is_letter, const char **why) {
+    uint8_t b[MAX_BODY];
+    const size_t n = hex_sp(h, b);
+    if (!is_letter) {
+        b[2] = (uint8_t)(s_dconv >> 8);
+        b[3] = (uint8_t)s_dconv;
+    }
+    MonXmsgNetSend in;
+    memset(&in, 0, sizeof in);
+    in.dst_system = D_SERVER;
+    in.src_system = D_CLIENT;
+    in.src_port = CLIENT_PORT;
+    in.body = b;
+    in.length = (uint32_t)n;
+    in.xmcsm = (uint16_t)n;
+    in.dst_port = is_letter ? 0u : s_dsession;
+    in.frame_flags = is_letter ? 0x86u : 0x82u;
+    in.role = is_letter ? 0xE4u : 0x84u;
+    const int st = is_letter ? mon_xmsg_net_letter(s_dk, &in) : mon_xmsg_net_deliver(s_dk, &in);
+    if (st != 1) {
+        *why = mon_xmsg_why(s_dk);
+        return -3;
+    }
+    return settle(s_dk, &s_svc, why);
+}
+
+/* The next message the server sent, compared with want (hex), skipping the bytes from skip_from for
+ * skip_n bytes (a file number) and the pad byte after F2 00FF. */
+static int d_next(const char *want_hex, size_t skip_from, size_t skip_n) {
+    if (s_head == s_tail) {
+        printf("  the server sent nothing; wanted %s\n", want_hex);
+        return 0;
+    }
+    const Sent *m = &s_sent[s_head++ % QUEUE];
+    uint8_t want[MAX_BODY];
+    const size_t n = hex_sp(want_hex, want);
+    /* want holds no pad byte: an odd message gets one more byte, not compared */
+    if (m->s.length != n && !(n % 2u == 1u && m->s.length == n + 1u)) {
+        printf("  length %u, wanted %u (%s)\n", (unsigned)m->s.length, (unsigned)n, want_hex);
+        return 0;
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (i >= skip_from && i < skip_from + skip_n) continue;
+        if (m->b[i] != want[i]) {
+            printf("  byte %u: ours %02X, wanted %02X (%s)\n", (unsigned)i, m->b[i], want[i], want_hex);
+            return 0;
+        }
+    }
+    if (m->b[0] == 0x07 && m->b[1] == 0xD2) {
+        s_dsession = m->s.src_port;
+        s_dconv = (uint16_t)((m->b[4] << 8) | m->b[5]);
+    }
+    return 1;
+}
+
+static void d_start(uint16_t first) {
+    s_head = s_tail = 0u;
+    s_overflow = 0;
+    s_client = D_CLIENT;
+    const char *why = "";
+    MonFaServiceConfig cfg = {true, 0x90BBu, first};
+    check(mon_fa_service_start(&s_svc, s_dk, &cfg, &why) == MON_FA_OK, "the server starts");
+    check(settle(s_dk, &s_svc, &why) == 0 && s_svc.phase == MON_FA_SVC_SERVING, "*FA-SERVER is named");
+}
+
+/* Letter, reserve and the client's short ack, as every attempt of step 2 sent them; the confirm
+ * carries conv. */
+static void d_reserve(const char *letter_hex, uint16_t word, uint16_t conv) {
+    const char *why = "";
+    char want[64];
+    check(d_feed(letter_hex, 1, &why) == 0, "the letter is taken");
+    (void)snprintf(want, sizeof want, "07D2%04X%04X6400", (unsigned)word, (unsigned)conv);
+    check(d_next(want, 0, 0), "the confirm carries the next conversation number");
+    check(d_feed(k_d_reserve, 0, &why) == 0, "the reserve is taken");
+    (void)snprintf(want, sizeof want, "07A2%04X0100922A", (unsigned)word);
+    check(d_next(want, 0, 0), "short ack 1");
+    (void)snprintf(want, sizeof want, "07F0%04X800090BB920002920001F200FF", (unsigned)word);
+    check(d_next(want, 0, 0), "the reserve's reply");
+    check(d_feed(k_d_ack1, 0, &why) == 0, "the client's short ack is taken");
+}
+
+static void d100_copy_cases(void) {
+    printf("D100 copy against sintranx (d100-copy-cosmos-fa-2026-12-09.md)\n");
+    char path[160];
+    (void)snprintf(path, sizeof path, "%s/SYSTEM/SXFILE.TXT", s_root);
+    FILE *f = fopen(path, "wb");
+    if (f) {
+        (void)fputs("HELLO FROM SINTRANX, LINE ONE\nLINE TWO HERE\n", f); /* 44 bytes */
+        (void)fputc('\n', f);                                                /* 45 */
+        (void)fclose(f);
+    }
+    mon_file_table_init();
+    mon_xmsg_system_set_number(D_SERVER);
+    s_dk = mon_xmsg_start(D_SERVER, test_atim2);
+    MonXmsgNetOps ops;
+    memset(&ops, 0, sizeof ops);
+    ops.send = net_send;
+    ops.reachable = net_reachable;
+    ops.link_start = net_link_start;
+    mon_xmsg_set_net(s_dk, &ops);
+    memset(&s_svc, 0, sizeof s_svc);
+    const char *why = "";
+    unsigned ended = 0;
+    const char *ended_text = "";
+
+    /* 2c: the directory walk is not built; it ends that conversation only, by name, and the server
+     * goes on (fault 2 of the write-up: the whole server stopped, the client waited 5 minutes). */
+    d_start(0x0042u);
+    d_reserve("1B410014FF0A2A46412D534552564552FE06443139393939" "07E20000000864 00A200FF00", 0x0008u, 0x0042u);
+    const int walk = d_feed(k_d_walk, 0, &why);
+    check(walk == 0, "the walk does not stop the server");
+    if (walk != 0) printf("  stopped: %s\n", why);
+    check(d_next("07A200080200922A", 0, 0), "the walk is short-acked");
+    ended = mon_fa_service_ended(&s_svc, &ended_text);
+    check(ended == 1u && strstr(ended_text, "the directory walk") != NULL, "the walk's conversation ended by name");
+    check(mon_fa_service_seat_port(&s_svc, 0) == 0u, "its session port is closed");
+    check(s_head == s_tail, "nothing is sent for the ended conversation");
+
+    /* 2b: a read open with 'L' after the apostrophe (token D77E). What 'L' means is not known
+     * (RetroIO's server ignores the character, gives it no meaning): it ends that conversation by name,
+     * after the short ack, and nothing else is sent. Conversation 0043: the counter goes on past the
+     * ended one. */
+    d_reserve(k_d_letter_0004, 0x0004u, 0x0043u);
+    const int open = d_feed(k_d_open_l, 0, &why);
+    check(open == 0, "the read open with 'L' does not stop the server");
+    if (open != 0) printf("  stopped: %s\n", why);
+    check(d_next("07A200040200922A", 0, 0), "short ack 2");
+    ended = mon_fa_service_ended(&s_svc, &ended_text);
+    check(ended == 2u && strstr(ended_text, "conversation 0043") != NULL && strstr(ended_text, "'L'") != NULL,
+          "the 'L' open's conversation ended by name");
+    check(s_head == s_tail, "no reply is made up for it");
+
+    /* 2d: the same with 'C' (token D761), on a second conversation at once. */
+    d_reserve("1B410014FF0A2A46412D534552564552FE06443139393939" "07E20000000264 00A200FF00", 0x0002u, 0x0044u);
+    const int nosuch = d_feed(k_d_open_c, 0, &why);
+    check(nosuch == 0, "the read open with 'C' does not stop the server");
+    if (nosuch != 0) printf("  stopped: %s\n", why);
+    check(d_next("07A200020200922A", 0, 0), "short ack 2");
+    ended = mon_fa_service_ended(&s_svc, &ended_text);
+    check(ended == 3u && strstr(ended_text, "'C'") != NULL, "the 'C' open's conversation ended by name");
+
+    /* A restart of the service does not give out 0042 again (fault 5: two conversations had 0042). */
+    mon_fa_service_stop(&s_svc);
+    d_start(0x0042u);
+    d_reserve("1B410014FF0A2A46412D534552564552FE06443139393939" "07E20000000664 00A200FF00", 0x0006u, 0x0045u);
+    check(!s_overflow, "no message was lost");
+
+    mon_fa_service_stop(&s_svc);
+    mon_xmsg_stop(s_dk);
+}
+
 /* Switched off: nothing is named, so a real file server could take the name. */
 static void switched_off_names_nothing(void) {
     printf("switched off\n");
@@ -394,6 +605,7 @@ int main(void) {
     replay(&k_open_error);
     replay(&k_list);
     replay(&k_stat);
+    d100_copy_cases();
 
     char cmd[128];
     (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);

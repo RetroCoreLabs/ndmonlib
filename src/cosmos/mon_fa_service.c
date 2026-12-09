@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "mon_file_table.h"
+#include "mon_log.h"
 #include "mon_password.h"
 
 /* XROUT's answers are read into this. */
@@ -32,6 +33,20 @@ static int storage_stop(MonFaService *s, const char *text) {
     if (!s->stop) {
         (void)snprintf(s->stop_text, sizeof s->stop_text, "*FA-SERVER: %s (BUGS.md M90)", text);
         s->stop = s->stop_text;
+    }
+    return FA_STORAGE_PENDING;
+}
+
+/* A case not built inside one conversation: that conversation ends by name (after_server closes its
+ * file and session port and gives its seat back) and the server goes on serving the others. What a
+ * real *FA-SERVER answers to such a request is not known: RetroIO's server answers an error of its
+ * own choosing, which libxmsg's design doc section 7 lists as not to be copied as fact. So no answer is
+ * made up; the client gets none for that conversation, as before, but the other clients are served
+ * (nd-lang d100-copy-cosmos-fa-2026-12-09.md: one open stopped the whole server). BUGS.md M90. */
+static int conversation_end(MonFaSeatCarrier *c, const char *text) {
+    if (!c->ending) {
+        (void)snprintf(c->end_text, sizeof c->end_text, "*FA-SERVER: %s (BUGS.md M90)", text);
+        c->ending = true;
     }
     return FA_STORAGE_PENDING;
 }
@@ -87,45 +102,52 @@ static int job_check_user(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job
      * The listing capture reserves "SYS" and D102 accepted it (libxmsg test_cosmos_server.c k_list). */
     char user[FA_SERVER_NAME_MAX];
     const int ur = mon_file_user_resolve(job->user, user, sizeof user, why, sizeof why);
-    if (ur == 047) return storage_stop(s, "a reserve for a user USERS.JSON does not name: the answer is not in "
+    if (ur == 047) return conversation_end(c, "a reserve for a user USERS.JSON does not name: the answer is not in "
                                           "the captures");
-    if (ur != 0) return storage_stop(s, "a reserve for a user name that fits several users, or USERS.JSON could "
+    if (ur != 0) return conversation_end(c, "a reserve for a user name that fits several users, or USERS.JSON could "
                                         "not be read");
     MonPasswordValues v;
     memset(&v, 0, sizeof v);
     const int rc = mon_password_read(user, &v, why, sizeof why);
-    if (rc == MON_PASSWORD_NO_USER) return storage_stop(s, "a reserve for a user USERS.JSON does not name: the "
+    if (rc == MON_PASSWORD_NO_USER) return conversation_end(c, "a reserve for a user USERS.JSON does not name: the "
                                                            "answer is not in the captures");
-    if (rc != MON_PASSWORD_OK) return storage_stop(s, "a reserve: USERS.JSON could not be read");
+    if (rc != MON_PASSWORD_OK) return conversation_end(c, "a reserve: USERS.JSON could not be read");
     if (v.has_hash && !v.has_word) {
         mon_password_wipe(&v, sizeof v);
-        return storage_stop(s, "a reserve for a user with a password hash and no SINTRAN word: the folded "
+        return conversation_end(c, "a reserve for a user with a password hash and no SINTRAN word: the folded "
                                "word cannot be checked against a hash");
     }
     const uint16_t word = v.has_word ? v.word : 0u;
     mon_password_wipe(&v, sizeof v);
     if (job->password != word) {
         mon_password_wipe(&job->password, sizeof job->password);
-        return storage_stop(s, "a reserve with a wrong password: the answer is not in the captures");
+        return conversation_end(c, "a reserve with a wrong password: the answer is not in the captures");
     }
     /* The files are opened as the reserved user. A log-in of the user entry (its enter count) is not
      * made: whether the real file server counts one is not measured. */
     mon_session_init(&c->session);
     if (mon_session_switch_user(&c->session, user) != MON_PASSWORD_OK)
-        return storage_stop(s, "a reserve: the user could not be set");
+        return conversation_end(c, "a reserve: the user could not be set");
     c->session_ready = true;
     return FA_STORAGE_DONE;
 }
 
 static int job_open(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
-    if (!c->session_ready) return storage_stop(s, "an open before a reserve: not in the captures");
-    if (c->file_number != 0) return storage_stop(s, "an open while a file is open: not in the captures");
+    if (!c->session_ready) return conversation_end(c, "an open before a reserve: not in the captures");
+    if (c->file_number != 0) return conversation_end(c, "an open while a file is open: not in the captures");
     uint8_t access;
-    /* The access character after the apostrophe: 'T' (read capture) and 'U' (refused open) on a read,
+    /* The token on the request (D761 in fa_envelope.h; D77E, D79B, D761 on read opens of one command in
+     * d100-copy-cosmos-fa-2026-12-09.md) is not read here: nothing found gives it a meaning.
+     * The access character after the apostrophe: 'T' (read capture) and 'U' (refused open) on a read,
      * 'W' with the name in quotes and field 3 = 1 on the write capture. What they mean to SINTRAN is
      * not known (libxmsg BUGS.md C1); the file layer's access code is this emulator's choice: random
      * read for 'T' and 'U', random read or write for the write, as the client moves whole 2048-byte
      * blocks by number. */
+    /* A private D100 copy's COPY-FILE sent 'L', 'L', 'C', 'H' on four read opens of the same form
+     * (nd-lang d100-copy-cosmos-fa-2026-12-09.md); RetroIO's server reads past the apostrophe as an
+     * unused tail (FaOpenFileCodec: 'T', 'U', 'W' in three captures) and takes read or write from field
+     * 3, but gives no meaning for the character either. Not known, so those end the one conversation
+     * by name (conversation_end), not the server. */
     /* D100's COPY-FILE against libxmsg's server read with 'V' and wrote with 'E' or '2' (libxmsg
      * extras/docs/cosmos/file-server-design.md section 5.4, live 2026-12-09); what field 3 held there is
      * not written down, so 'V' is taken with field 3 = 0 as the captured reads, 'E' and '2' with the name
@@ -139,7 +161,7 @@ static int job_open(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
         (void)snprintf(t, sizeof t, "an open with access '%c', %s, field 3 %u: not in the captures",
                        job->access ? job->access : '?', job->create ? "in quotes" : "no quotes",
                        (unsigned)job->open_option);
-        return storage_stop(s, t);
+        return conversation_end(c, t);
     }
     /* The user in front of the name, "(SYSTEM)RCLIVE:TXT" (libxmsg 6845ac2 splits it into job->user;
      * file-server-design.md section 5.4: D100's COPY-FILE named the user it had reserved). The files are
@@ -149,14 +171,14 @@ static int job_open(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
         char named[FA_SERVER_NAME_MAX];
         char why[160];
         const int ur = mon_file_user_resolve(job->user, named, sizeof named, why, sizeof why);
-        if (ur != 0) return storage_stop(s, "an open naming a user USERS.JSON does not name, or several: not measured");
+        if (ur != 0) return conversation_end(c, "an open naming a user USERS.JSON does not name, or several: not measured");
         if (strcmp(named, c->session.user) != 0)
-            return storage_stop(s, "an open naming another user than the reserved one: not measured");
+            return conversation_end(c, "an open naming another user than the reserved one: not measured");
     }
     char name[FA_SERVER_NAME_MAX + 2];
     char type[FA_SERVER_NAME_MAX];
     const char *colon = strchr(job->name, ':');
-    if (!colon || colon == job->name || strchr(colon + 1, ':')) return storage_stop(s, "an open of a name with no single ':TYPE'");
+    if (!colon || colon == job->name || strchr(colon + 1, ':')) return conversation_end(c, "an open of a name with no single ':TYPE'");
     const size_t nl = (size_t)(colon - job->name);
     if (job->create) (void)snprintf(name, sizeof name, "\"%.*s\"", (int)nl, job->name);
     else (void)snprintf(name, sizeof name, "%.*s", (int)nl, job->name);
@@ -167,7 +189,7 @@ static int job_open(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
         uint32_t size = 0;
         if (!e || mon_file_size(e, &size) != 0) {
             (void)mon_file_close(rc);
-            return storage_stop(s, "an open: the file's length could not be read");
+            return conversation_end(c, "an open: the file's length could not be read");
         }
         c->file_number = rc;
         job->file_number = (uint16_t)rc;
@@ -187,33 +209,33 @@ static int job_open(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
     }
     char t[200];
     (void)snprintf(t, sizeof t, "an open of %s that the file layer answered %d: not in the captures", job->name, rc);
-    return storage_stop(s, t);
+    return conversation_end(c, t);
 }
 
 static int job_read(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
     OpenFileEntry *e = open_entry(c);
-    if (!e) return storage_stop(s, "a read with no file open");
+    if (!e) return conversation_end(c, "a read with no file open");
     uint32_t size = 0;
-    if (mon_file_size(e, &size) != 0) return storage_stop(s, "a read: the file's length could not be read");
+    if (mon_file_size(e, &size) != 0) return conversation_end(c, "a read: the file's length could not be read");
     /* The read capture reads blocks 0 to 8 of a 17905-byte file and nothing past its end; a block
      * past the end is not in the captures. */
-    if ((uint64_t)job->value * FA_BLOCK_SIZE >= size) return storage_stop(s, "a read of a block past the end of the file");
+    if ((uint64_t)job->value * FA_BLOCK_SIZE >= size) return conversation_end(c, "a read of a block past the end of the file");
     const int rc = mon_file_read_block(e, job->value, job->block, FA_BLOCK_SIZE);
-    if (rc != 0) return storage_stop(s, "a read: the file layer gave an error");
+    if (rc != 0) return conversation_end(c, "a read: the file layer gave an error");
     return FA_STORAGE_DONE;
 }
 
 static int job_write(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
     OpenFileEntry *e = open_entry(c);
-    if (!e) return storage_stop(s, "a write with no file open");
+    if (!e) return conversation_end(c, "a write with no file open");
     const int rc = mon_file_write_block(e, job->value, job->block, FA_BLOCK_SIZE);
-    if (rc != 0) return storage_stop(s, "a write: the file layer gave an error");
+    if (rc != 0) return conversation_end(c, "a write: the file layer gave an error");
     return FA_STORAGE_DONE;
 }
 
 static int job_set_end(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
     OpenFileEntry *e = open_entry(c);
-    if (!e) return storage_stop(s, "a set end of file with no file open");
+    if (!e) return conversation_end(c, "a set end of file with no file open");
     /* As 73B SetMaxBytes: the length is recorded and the close cuts the host file to it. */
     e->object_entry.bytes_in_file = job->value;
     e->max_bytes_set = true;
@@ -221,20 +243,20 @@ static int job_set_end(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
 }
 
 static int job_close(MonFaService *s, MonFaSeatCarrier *c) {
-    if (c->file_number == 0) return storage_stop(s, "a close with no file open");
+    if (c->file_number == 0) return conversation_end(c, "a close with no file open");
     const int rc = mon_file_close(c->file_number);
     c->file_number = 0;
-    if (rc != 0) return storage_stop(s, "a close: the file layer gave an error");
+    if (rc != 0) return conversation_end(c, "a close: the file layer gave an error");
     return FA_STORAGE_DONE;
 }
 
 static int job_file_info(MonFaService *s, MonFaSeatCarrier *c, FaServerJob *job) {
-    if (c->file_number == 0) return storage_stop(s, "file information with no file open");
+    if (c->file_number == 0) return conversation_end(c, "file information with no file open");
     char why[160];
     /* The object entry 41B gives (mon_file_object_entry): what the file layer keeps. It is not the
      * real server's entry byte for byte (BUGS.md M90, M48). */
     if (mon_file_object_entry(c->file_number, job->entry, why, sizeof why) != 0)
-        return storage_stop(s, "file information: the object entry could not be made");
+        return conversation_end(c, "file information: the object entry could not be made");
     return FA_STORAGE_DONE;
 }
 
@@ -257,22 +279,22 @@ static int storage_run(void *ctx, FaServerJob *job) {
         r = FA_STORAGE_DONE;
         break;
     case FA_JOB_SESSION_END:
-        if (c->file_number != 0) r = storage_stop(s, "session finished with a file open: not in the captures");
+        if (c->file_number != 0) r = conversation_end(c, "session finished with a file open: not in the captures");
         else r = FA_STORAGE_DONE;
         c->session_ready = false;
         break;
     case FA_JOB_NEXT_ENTRY:
-        r = storage_stop(s, "the directory walk (LIST-FILES, FILE-STATISTICS): a closed file's header word and "
+        r = conversation_end(c, "the directory walk (LIST-FILES, FILE-STATISTICS): a closed file's header word and "
                             "last word in the walk entry are not known");
         break;
     case FA_JOB_DIRECTORY:
-        r = storage_stop(s, "the 42-byte directory entry: the file layer keeps no pack name or page words");
+        r = conversation_end(c, "the 42-byte directory entry: the file layer keeps no pack name or page words");
         break;
     case FA_JOB_USER:
-        r = storage_stop(s, "a user name by number: which directory a lone user number names is not known");
+        r = conversation_end(c, "a user name by number: which directory a lone user number names is not known");
         break;
     case FA_JOB_NONE:
-    default: r = storage_stop(s, "a job kind not known"); break;
+    default: r = conversation_end(c, "a job kind not known"); break;
     }
     if (before) (void)mon_session_serve(before);
     return r;
@@ -294,6 +316,12 @@ int mon_fa_service_start(MonFaService *s, MonXmsg *k, const MonFaServiceConfig *
         *why = "*FA-SERVER: no token or first conversation number set (BUGS.md M90)";
         return MON_FA_STOP;
     }
+    /* The next conversation number of the last run (0 in a record never started). A restart goes on
+     * from it, so a number a client of the last run may still hold is not given again (two
+     * conversations both had 0042 in d100-copy-cosmos-fa-2026-12-09.md). A real server counts up across
+     * conversations (0042..0045 over sessions on different days, RetroIO FaServer
+     * NextConnectionNumber); across its own restart was not measured. */
+    const uint16_t carried = s->server.next_conversation;
     memset(s, 0, sizeof *s);
     s->cfg = *cfg;
     s->k = k;
@@ -311,6 +339,7 @@ int mon_fa_service_start(MonFaService *s, MonXmsg *k, const MonFaServiceConfig *
         *why = "*FA-SERVER: cosmos::server refused its set-up";
         return MON_FA_STOP;
     }
+    if (carried > s->server.next_conversation) s->server.next_conversation = carried;
     int st = mon_xmsg_open(k, MON_FA_TASK, &s->port);
     if (st != 1) return stop_with(s, why, "*FA-SERVER: %s gave %d", "XFOPN", st);
     /* XSNAM *FA-SERVER: serial 0, service 102B, the length of the parameters, parameter -1 the name
@@ -340,6 +369,11 @@ void mon_fa_service_stop(MonFaService *s) {
     s->phase = MON_FA_SVC_STOPPED;
 }
 
+unsigned mon_fa_service_ended(const MonFaService *s, const char **text) {
+    if (text) *text = s->ended_text;
+    return s->ended;
+}
+
 uint16_t mon_fa_service_seat_port(const MonFaService *s, unsigned seat) {
     return seat < MON_FA_SEATS ? s->carrier[seat].port : 0u;
 }
@@ -357,6 +391,20 @@ static int after_server(MonFaService *s, const char **why) {
     if (s->stop) {
         *why = s->stop;
         return MON_FA_STOP;
+    }
+    for (unsigned i = 0; i < MON_FA_SEATS; i++) {
+        MonFaSeatCarrier *c = &s->carrier[i];
+        if (!c->ending) continue;
+        const uint16_t conv = s->seats[i].conversation;
+        if (c->file_number != 0) (void)mon_file_close(c->file_number);
+        /* A later message to the closed port stops by name in the network layer (BUGS.md M79). */
+        if (c->port != 0u) (void)mon_xmsg_close(s->k, MON_FA_TASK, (int32_t)c->port);
+        fa_server_forget(&s->server, i);
+        (void)snprintf(s->ended_text, sizeof s->ended_text, "conversation %04X ended: %s", (unsigned)conv,
+                       c->end_text);
+        s->ended++;
+        mon_log(MON_LOG_WARN, "%s", s->ended_text);
+        memset(c, 0, sizeof *c);
     }
     for (unsigned i = 0; i < MON_FA_SEATS; i++) {
         MonFaSeatCarrier *c = &s->carrier[i];

@@ -1061,6 +1061,101 @@ static void test_long_message(void)
     mon_xmsg_stop(k_a);
 }
 
+/* XSGSY (XROUT service 113B, "get routing info for system N") from another system, about this system.
+ * The frame: a private D100 copy (system 100) sent it to port 0 of sintranx (19999) when the link came
+ * up during its boot (nd-lang docs/measurements/d100-copy-cosmos-fa-2026-12-09.md, run 0, relay time
+ * 27.767): sub-header 86/C4, from 100:023B to 19999:0000, XMCSM 0100h, body 01 4B 00 04 01 02 4E 1F.
+ * The answer is D100's own answer to the same question about itself (RetroIO
+ * src/RetroIO.Protocols.Xmsg/tests/ListRoutingTests.cs, the captured request 102 -> 100 for system 100
+ * and its response): frame 86/60, both address fields the asker's, XMCSM 0100h, body 01 00 00 10 and
+ * four parameters 1 = the system, 2 = 4 (Local), 3 = the system, 4 = 0. The parameter meanings: COSMOS
+ * Programmer Guide, XSGSY (NDInsight SINTRAN/XMSG/DOC/XMSG-API.md 4.3: 3 is the local system number
+ * when 2 is Local). */
+static void test_xsgsy_about_this_system(void)
+{
+    const char *why = "";
+    memset(&to_a, 0, sizeof to_a);
+    memset(&to_peer, 0, sizeof to_peer);
+    memset(&seen_a, 0, sizeof seen_a);
+    net_status = 0;
+    k_a = mon_xmsg_start(19999u, test_atim2);
+    CHECK(k_a != NULL);
+    net_a = mon_xmsg_net_create(k_a);
+    const MonXmsgLinkIo io = {&to_peer, pipe_write};
+    CHECK(mon_xmsg_net_link_add(net_a, LU, &io) == 1);
+    CHECK(byte_frame_rx_init(&seen_rx, seen_rx_buf, sizeof seen_rx_buf, true) == 0);
+    XmsgNodeConfig cfg;
+    xmsg_node_config_default(&cfg, 100u);
+    cfg.own_system = 100u;
+    XmsgPorts ports;
+    memset(&ports, 0, sizeof ports);
+    ports.transport.ctx = &to_a;
+    ports.transport.write = pipe_write;
+    XmsgNodeCallbacks cb;
+    memset(&cb, 0, sizeof cb);
+    CHECK(xmsg_node_init(&peer, &cfg, &ports, &cb) == XMSG_OK);
+
+    uint16_t port = 0;
+    CHECK(mon_xmsg_open(k_a, CLIENT, &port) == 1);
+    const uint8_t drn[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '1', '0', '0', 0x02, 0x02, 0x00, 0x64};
+    CHECK(letter(k_a, CLIENT, port, drn, sizeof drn, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(drop_answer(k_a, CLIENT, port));
+    const uint8_t lki[] = {0x01, 0x4C, 0x00, 0x0A, 0x01, 0x02, 0x02, 0xF0, 0x04, 0x04, 0x00, 0x00, 0xFF, 0xFF};
+    CHECK(letter(k_a, CLIENT, port, lki, sizeof lki, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(drop_answer(k_a, CLIENT, port));
+    pump_peer();
+    pass_time_peer(1000u);
+    CHECK(mon_xmsg_net_link_ready(net_a, LU) == 1);
+
+    /* The asker's port: 023B in the frame; here the port the test's peer has open (libxmsg mints its
+     * own port words), so that the peer takes the answer. */
+    memset(&peer_session, 0, sizeof peer_session);
+    peer_session.ops = &peer_ops;
+    peer_session.peer_node = 19999u;
+    peer_session.any_peer_port = true;
+    CHECK(xmsg_node_attach(&peer, &peer_session) == XMSG_OK);
+    const uint16_t asker = peer_session.local_port;
+    static const uint8_t ask[8] = {0x01, 0x4B, 0x00, 0x04, 0x01, 0x02, 0x4E, 0x1F};
+    memset(&seen_a, 0, sizeof seen_a);   /* only what 19999 sends from here */
+    const int before = 0;
+    uint8_t *stage = NULL;
+    size_t cap = 0;
+    CHECK(xmsg_node_send_begin(&peer, &stage, &cap) == XMSG_OK);
+    if (stage && cap >= sizeof ask) memcpy(stage, ask, sizeof ask);
+    const XmsgSubhdr sub = {0x86, 0xC4, 19999u, 0x0000u, 100u, asker, 0x0100u};
+    CHECK(xmsg_node_send_commit(&peer, 19999u, &sub, sizeof ask, now_ms, NULL) == XMSG_OK);
+    pump_peer();
+    pass_time_peer(100u);
+    CHECK(net_status == 0);
+    if (net_status != 0) printf("net: %d %s\n", net_status, net_why);
+    const int st = mon_xrout_serve(k_a, &why);
+    CHECK(st == 1);
+    if (st != 1) printf("XROUT stopped: %s\n", why);
+    pump_peer();
+    pass_time_peer(200u);
+    CHECK(net_status == 0);
+    static const uint8_t want[20] = {0x01, 0x00, 0x00, 0x10, 0x01, 0x02, 0x4E, 0x1F, 0x02, 0x02,
+                                     0x00, 0x04, 0x03, 0x02, 0x4E, 0x1F, 0x04, 0x02, 0x00, 0x00};
+    int found = 0;
+    for (int i = before; i < seen_a.count; i++) {
+        const XmsgSubhdr *s = &seen_a.sub[i];
+        if (s->frame_flags == 0x86u && s->role == 0x60u && s->dst_system == 100u && s->dst_port == asker
+            && s->src_system == 100u && s->src_port == asker && s->xmcsm == 0x0100u
+            && seen_a.body_len[i] == sizeof want && memcmp(seen_a.body[i], want, sizeof want) == 0)
+            found = 1;
+    }
+    CHECK(found);
+    if (!found)
+        for (int i = before; i < seen_a.count; i++)
+            printf("  sent %02X/%02X %u:%04X <- %u:%04X XMCSM %04X, %u bytes\n", seen_a.sub[i].frame_flags,
+                   seen_a.sub[i].role, (unsigned)seen_a.sub[i].dst_system, (unsigned)seen_a.sub[i].dst_port,
+                   (unsigned)seen_a.sub[i].src_system, (unsigned)seen_a.sub[i].src_port,
+                   (unsigned)seen_a.sub[i].xmcsm, (unsigned)seen_a.body_len[i]);
+
+    mon_xmsg_net_destroy(net_a);
+    mon_xmsg_stop(k_a);
+}
+
 int main(void)
 {
     test_against_capture_node();
@@ -1068,6 +1163,7 @@ int main(void)
     test_host_start();
     test_connect_to_remote();
     test_long_message();
+    test_xsgsy_about_this_system();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

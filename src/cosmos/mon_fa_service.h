@@ -89,6 +89,8 @@ typedef struct MonFaSeatCarrier {
     int file_number;        /* the open file, 0 when none */
     bool session_ready;     /* session holds the reserved user */
     MonSession session;     /* the files are opened as this user */
+    bool ending;            /* a job of this conversation hit a case not built: end it */
+    char end_text[256];     /* why, by name */
 } MonFaSeatCarrier;
 
 typedef struct MonFaService {
@@ -102,6 +104,10 @@ typedef struct MonFaService {
     /* A storage job or a send that stopped by name: the text, kept until mon_fa_service_run returns. */
     const char *stop;
     char stop_text[256];
+    /* Conversations ended by name (a case not built in one conversation ends that one only, the
+     * server goes on serving the others: BUGS.md M90), and the text of the last one. */
+    unsigned ended;
+    char ended_text[300];
 } MonFaService;
 
 /** @brief Start the file server when cfg->enabled: XFOPN, then the XSNAM letter
@@ -119,6 +125,10 @@ void mon_fa_service_stop(MonFaService *s);
  *         port and every message on the session ports, one at a time, through cosmos::server.
  *  @return MON_FA_OK or MON_FA_STOP with *why. */
 int mon_fa_service_run(MonFaService *s, const char **why);
+
+/** @brief Conversations ended by name since the start, and *text the last one's reason ("" when
+ *         none). Each is also written to the log (mon_log, warning). */
+unsigned mon_fa_service_ended(const MonFaService *s, const char **text);
 
 /** @brief The session port of a seat, 0 when the seat has none (for tests and a status page). */
 uint16_t mon_fa_service_seat_port(const MonFaService *s, unsigned seat);

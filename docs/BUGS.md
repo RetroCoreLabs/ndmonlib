@@ -40,7 +40,27 @@ then opened as before. `test_fa_service` (4 checks failed first): the read captu
 What field 3 held in those live opens is not written down in libxmsg's notes: `V` is taken with field 3 = 0 and
 `E`/`2` with field 3 = 1 as the captured read and write; any other pair stops by name.
 
-Open, each stops by name (no answer goes to the client):
+A private D100 copy against sintranx (nd-lang `docs/measurements/d100-copy-cosmos-fa-2026-12-09.md`, every frame
+listed there) changed three things on 2026-12-09 (`test_fa_service`, the D100-copy part, from those frames; 24 checks
+failed first; the L and C open checks then changed from a reply to an ended conversation):
+- **A case not built now ends that one conversation, not the server.** What a real `*FA-SERVER` answers to such a
+  request is not known: RetroIO's server answers an error of its own choosing, which libxmsg's design doc section 7
+  lists as not to be copied as fact. So no reply is made up: the conversation's open file and session port are
+  closed, its seat is given back (`fa_server_forget`), the reason goes to the log (warning) and to
+  `mon_fa_service_ended`, and the other conversations are served. Before, one open stopped the whole server, and
+  every client waited 5 minutes for "NO ANSWER FROM REMOTE SYSTEM". The client of the ended conversation still
+  gets no answer for it; a later message of its to the closed port stops by name in the network layer (M79 item 6).
+  The send faults and the session-port checks still stop the whole server.
+- **The access characters L, C, H** (read opens of the same COPY-FILE form; `V` against libxmsg's server, `T`, `U`,
+  `.` in the captures) have no known meaning: RetroIO's server reads the byte after the apostrophe as an unused
+  tail (`FaOpenFileCodec`) and takes read or write from field 3, but gives no meaning either. They end the
+  conversation by name. The request token (D77E, D79B, D761 on the read opens of one command) is not read.
+- **Conversation numbers go on across a restart of the service** (the same `MonFaService` record): two
+  conversations both had 0042 after a restart. A real server counts up across conversations (0042..0045 on
+  different days, RetroIO `FaServer.NextConnectionNumber`); what it does across its own restart was not measured.
+  Across a restart of the program the number still starts at the configured one.
+
+Open, each ends its conversation by name (no answer goes to the client):
 - **An open that names another user than the reserved one**, or a user USERS.JSON does not name.
 - **The object entry of file information is the file layer's, not the real one.** The read capture's entry of
   PATCH-FILE:OUT has header 9303h, versions 0017h, access 04F7h, file type 0008h, device 0240h, object 0017h, opens
@@ -590,7 +610,14 @@ Still stopped by name (not measured):
    the second poll ended the link. A port
    with its wake-up bit set, an XMTHI message for a port with messages queued (its place), any other
    role byte (08h, 80h, C4h were sent but not received), XMCSM other than the length, 0100h, 0400h.
-7. Letters from another system: any service but XSLET, a name nobody here holds, a connection port, a
+7. XSGSY (113B) from another system about THIS system is answered (2026-12-09): D100's own answer to the
+   same question about itself (RetroIO `ListRoutingTests.cs`, the captured request 102 -> 100 and its response):
+   86h/60h, both address fields the asker's, XMCSM the request's, body serial 00 0010, then 1 = the system,
+   2 = 4 (local), 3 = the system, 4 = 0 (meanings: COSMOS Programmer Guide XSGSY). A private D100 copy asked
+   this while it booted and the link stopped (nd-lang `d100-copy-cosmos-fa-2026-12-09.md` run 0);
+   `test_xmsg_net` sends that frame (failed first with the live stop text). XSGSY about any other system stops
+   by name ("the first system at or above N" over the routes is not measured, and that path has no test).
+   Letters from another system: any other service but XSLET, a name nobody here holds, a connection port, a
    -2 other than this system's name. An XSLET whose parameter block runs past its length field: lane 2
    sent it back to the sender 86h/60h with BOTH address fields the sender's, XMCSM the body length,
    byte 1 = 06 (ND's constants name 6 XRMMP; that this is what lane 2 meant is not measured). Built

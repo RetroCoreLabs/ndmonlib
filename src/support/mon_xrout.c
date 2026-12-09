@@ -50,6 +50,7 @@
 #define XS_GNI 0105u   /* XSGNI: get name (param: MC/PORTNO); XMSG-VALUES-L.SYMB XSGNI=69 */
 #define XS_DRN 0111u   /* XSDRN 73: define remote system name (DEF-REMOTE); XMSG-PL-VALUES-L.INCL */
 #define XS_DSY 0112u   /* XSDSY 74: define system route (DEFINE-SYSTEM-ROUTE sends it) */
+#define XS_GSY 0113u   /* XSGSY 75: get routing info for system N; XMSG-PL-VALUES-L.INCL */
 #define XS_LKI 0114u   /* XSLKI 76: START-LINK sends it (lane 2, MONYQ run) */
 #define XS_GIN 0122u   /* XSGIN 82: get information about name */
 #define XS_DAT 0130u   /* XSDAT 88: DEFINE-FRIEND-SYSTEM sends it, sub-service 1 */
@@ -644,6 +645,73 @@ static int serve_dsy(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     return answer(k, b, (uint8_t)XR_SOK, 1);
 }
 
+/* XSGSY (75, 113B) from another system, "get routing info for system N": parameter 1 the system.
+ * The answer (COSMOS Programmer Guide XSGSY; NDInsight SINTRAN/XMSG/DOC/XMSG-API.md 4.3): four
+ * integer parameters, 1 the first system at or above N, 2 the connection type (0 unavailable,
+ * 1 neighbour, 2 via a relay, 3 via a network server, 4 local), 3 extra information (for local the
+ * local system number), 4 network information (hops; WANs in the left byte).
+ *
+ * Measured, the question about the answering system itself: D100 asked by D102 for system 100
+ * (RetroIO src/RetroIO.Protocols.Xmsg/tests/ListRoutingTests.cs, the captured request and response)
+ * answered 01 00 00 10 01 02 00 64 02 02 00 04 03 02 00 64 04 02 00 00 in a frame 86/60 whose both
+ * address fields are the asker's, XMCSM the request's 0100h: the buffer back, as XROUT answers a
+ * letter. A private D100 copy asked sintranx this about 19999, sintranx's own number, while it booted
+ * (nd-lang docs/measurements/d100-copy-cosmos-fa-2026-12-09.md, run 0): that is the case built.
+ * A system other than this one needs the walk over the routes for "the first at or above N", whose
+ * answers for a neighbour or a relay were not measured: it stops by name. */
+static int serve_remote_gsy(MonXmsg *k, const uint8_t *b, uint32_t n, uint16_t ssys, uint16_t sport,
+                            const char **why)
+{
+    static char text[200];
+    uint16_t asked = 0;
+    n = 4u + (((uint32_t)b[2] << 8) | b[3]);
+    if (letter_count(b, n) != 1 || !letter_int(b, n, 1, &asked)) {
+        snprintf(text, sizeof text, "XROUT: XSGSY from %u:%04X not of the form 1 = a system: not measured",
+                 (unsigned)ssys, (unsigned)sport);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    const uint16_t own = mon_xmsg_system_number_of(k);
+    if (asked != own) {
+        snprintf(text, sizeof text,
+                 "XROUT: XSGSY from %u:%04X for system %u, not this system (%u): the answer from the routes is "
+                 "not measured", (unsigned)ssys, (unsigned)sport, (unsigned)asked, (unsigned)own);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    const MonXmsgNetOps *ops = mon_xmsg_net(k);
+    if (!ops || !ops->reachable || ops->reachable(ops->ctx, ssys) != 1) {
+        snprintf(text, sizeof text, "XROUT: XSGSY from system %u, which no link reaches now: not measured",
+                 (unsigned)ssys);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    const uint8_t out[20] = {b[0], (uint8_t)XR_SOK, 0u, 0x10u,
+                             1u, 2u, (uint8_t)(own >> 8), (uint8_t)own,
+                             2u, 2u, 0u, 4u,
+                             3u, 2u, (uint8_t)(own >> 8), (uint8_t)own,
+                             4u, 2u, 0u, 0u};
+    uint32_t written = 0;
+    const int w = mon_xmsg_write(k, MON_XMSG_XROUT_TASK, MON_XF_OPT_RES, out, sizeof out, 0, &written);
+    if (w != 1) return w;
+    if (written != sizeof out) {
+        snprintf(text, sizeof text, "XROUT: the XSGSY answer does not fit the letter's buffer from %u:%04X: not measured",
+                 (unsigned)ssys, (unsigned)sport);
+        *why = text;
+        return MON_XMSG_NOT_BUILT;
+    }
+    MonXmsgNetSend snd;
+    memset(&snd, 0, sizeof snd);
+    snd.dst_system = ssys;
+    snd.dst_port = sport;
+    snd.src_system = ssys;   /* both address fields the asker's, as D100 answered */
+    snd.src_port = sport;
+    snd.frame_flags = 0x86u;
+    snd.role = 0x60u;
+    snd.forwarded = 1;       /* a refusal of it is not measured: stops by name */
+    return mon_xmsg_route_forward(k, &snd, why);
+}
+
 /* A letter from another system (port word 0 there pointed at us). Measured on lane 2 (nd-lang
  * xmsg-remote-hdlc-2-2026-12-06.md section 2, probe MONYR holding *PRBQ):
  *  - XSLET -1 *PRBQ "HI" (frame 82/00) and XSLET -1 *PRBQ -2 D100 "HI" (86/E4, D100 the local
@@ -662,6 +730,7 @@ static int serve_remote_letter(MonXmsg *k, const uint8_t *b, uint32_t n, const c
     const uint32_t sender = mon_xmsg_route_sender(k);
     const uint16_t ssys = (uint16_t)(sender >> 16);
     const uint16_t sport = (uint16_t)(sender & 0xFFFFu);
+    if (b[1] == XS_GSY) return serve_remote_gsy(k, b, n, ssys, sport, why);
     if (b[1] != XS_LET) {
         snprintf(text, sizeof text, "XROUT: service %03oB in a letter from %u:%04X: not measured", (unsigned)b[1],
                  (unsigned)ssys, (unsigned)sport);
