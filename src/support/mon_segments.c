@@ -58,6 +58,10 @@ static MonSegmentTable* ready(void) {
     const cJSON* e;
     if (t->root[0] && strcmp(t->root, root) == 0) return t;
     memset(t, 0, sizeof *t);
+    /* The loader's buffer after a start holds 0 in every word: lane 2, the first load after the boot, WPPRMM (85 words
+     * after Bank 1) and WPNOM (21 words after Bank 1, 162 after Bank 2) read 0 there (nd-lang
+     * docs/measurements/reentrant-segments-short-bank1-2026-12-09.md, reentrant-subsystem-start-2026-12-09.md). */
+    memset(t->load_known, 0xFF, sizeof t->load_known);
     copy(t->root, sizeof t->root, root);
     t->first_free = MON_SEGMENT_FIRST_FREE_DEFAULT;
     file_path(path, sizeof path);

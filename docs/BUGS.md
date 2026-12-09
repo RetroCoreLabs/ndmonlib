@@ -146,7 +146,12 @@ Open (kept as before the port, each named):
   be 0; lane 2 printed NOT DECIMAL NUMBER for CREATE-FILE PQ1:DATA in a MODE file (MP1). The two do not agree;
   the JOB_* column of the rows is kept.
 - **A first `(`** (051620B calls 070130B, not read): the line goes to the program file as before.
-- **The reentrant subsystem table** (044002B) before the program file in RECOVER is not looked at.
+- **The reentrant subsystem table** (044002B): the look-up is ported (`reentrant_lookup` in mon_command.c; lane 2,
+  nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md): ABLOO's name rule, 343B AMBIGUOUS SUBSYSTEM
+  with no file opened, the file path for no match and for a name starting with `(`. Open, each stopped by name:
+  the START of a found subsystem (S3CP 070213B, resident LAMDI 021140B and 014164B, 070002B when record word 1 is
+  177777B; not carved; it also needs a way in the host to run a program from a segment's pages), and the class
+  word 045503B (a found name for a user other than SYSTEM).
 - **3COMT class bit 15** (COMAB skips such records) is not read; the host's list holds each name once.
 - **Lower case**: the terminal bits that keep lower case (word 3 bit 5, word -22 bit 7) are not modelled; every
   line, parameter and answer is put in capitals. Passwords typed as answers to CHANGE-PASSWORD are not.

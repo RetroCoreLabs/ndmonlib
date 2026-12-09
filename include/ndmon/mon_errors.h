@@ -53,6 +53,9 @@
 #define MON_ERR_PROTECTED_COMMAND    226    /* 342B Protected command: a command above the
                                              * user's class at the @ prompt (sintranx BUGS S37,
                                              * lane 2 third..sixth.corpus) */
+#define MON_ERR_AMBIGUOUS_SUBSYSTEM  227    /* 343B Ambiguous subsystem: a word at @ that shortens
+                                             * two reentrant subsystem names (S3CP RECOVER
+                                             * 070276B-070306B) */
 #define MON_ERR_WRONG_PASSWORD        48    /* 060B Wrong password (241B, MONUS;
                                              * CHANGE-PASSWORD) */
 #define MON_ERR_NO_SUCH_USER_MAIN     39    /* 047B No such user name in main directory;

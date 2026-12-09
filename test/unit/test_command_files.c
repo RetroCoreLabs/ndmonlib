@@ -13,6 +13,7 @@
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_xat.h"
 #include "ndmon/mon_file_rights.h"
+#include "ndmon/mon_segments.h"
 
 #include <ftw.h>
 #include <stdio.h>
@@ -520,6 +521,49 @@ static void test_file_numbers_seventh(void) {
     mon_config_set_current_user("LANE2");
 }
 
+/* A word at @ that names a reentrant subsystem: RECOVER looks in the reentrant table before it opens a file (S3CP
+ * 070150B-070310B; nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md, lane 2). */
+static void test_reentrant_subsystems(void) {
+    char path[512], why[300];
+    FILE* f;
+    printf("== a reentrant subsystem typed by name ==\n");
+    snprintf(path, sizeof path, "%s/SEGMENTS.JSON", root);
+    f = fopen(path, "w");
+    fputs("{\"first_free\": 90, \"segments\": [], \"reentrant\": ["
+          "{\"name\": \"FILE-RESTORE-A\", \"start\": 0, \"restart\": 1, \"segment\": 90},"
+          "{\"name\": \"BATCH-PG\", \"start\": 0, \"restart\": 1, \"segment\": 92},"
+          "{\"name\": \"NOTIS-DS\", \"start\": 0, \"restart\": 1, \"segment\": 94},"
+          "{\"name\": \"NOTIS-WP-NO-M\", \"start\": 0, \"restart\": 1, \"segment\": 95}]}\n", f);
+    fclose(f);
+    mon_segments_forget();
+    /* MYPRO-x and ZZ are files only: the file path as before */
+    check(program("MYPROG", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+              ends_with(path, "/LANE2/MYPROG.PROG"), "MYPROG, no subsystem: the file");
+    check(program("XYZZY-QQ", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"XYZZY-QQ\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "no subsystem, no file");
+    /* Two subsystems start with NOTIS: AMBIGUOUS SUBSYSTEM, no file opened */
+    check(program("NOTIS", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\r\nAMBIGUOUS SUBSYSTEM\r\n\r\n") == 0, "NOTIS: AMBIGUOUS SUBSYSTEM");
+    check(program("N-W", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0 &&
+              strstr(why, "NOTIS-WP-NO-M") != NULL, "N-W shortens NOTIS-WP-NO-M only (as LANE2 the class stops it)");
+    /* Found as LANE2: the class word is not ported, stopped by name with the subsystem's name */
+    check(program("NOTIS-DS", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+              out_len == 0 && strstr(why, "NOTIS-DS") != NULL, "NOTIS-DS as LANE2: stopped by name");
+    /* A name with a left bracket is a file name only */
+    check(program("(LANE2)MYPROG", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM,
+          "(LANE2)MYPROG: no table look-up");
+    mon_config_set_current_user("SYSTEM");
+    check(program("NOTIS-D", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0 &&
+              strstr(why, "starting the reentrant subsystem NOTIS-DS") != NULL,
+          "NOTIS-D shortens NOTIS-DS: the start, stopped by name");
+    check(program("FILE-R", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+              strstr(why, "subsystem FILE-RESTORE-A") != NULL, "FILE-R shortens FILE-RESTORE-A");
+    mon_config_set_current_user("LANE2");
+    snprintf(path, sizeof path, "%s/SEGMENTS.JSON", root);
+    remove(path);
+    mon_segments_forget();
+}
+
 int main(void) {
     setup();
     test_list_files();
@@ -528,6 +572,7 @@ int main(void) {
     test_copy_file();
     test_program_names();
     test_program_snx();
+    test_reentrant_subsystems();
     test_prompt_ambiguous();
     test_capitals();
     teardown();

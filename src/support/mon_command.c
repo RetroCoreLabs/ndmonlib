@@ -19,6 +19,7 @@
 #include "ndmon/mon_error_text.h"
 #include "ndmon/mon_clock.h"
 #include "ndmon/mon_password.h"
+#include "ndmon/mon_segments.h"
 
 #include <stdio.h>
 #include <stdlib.h> /* strtoul */
@@ -1318,8 +1319,64 @@ int mon_command_copy_file_given(const char* dest_text, const char* src_text, cha
 
 /* RECOVER 070134B (S3CP-PARSER RECOVER-AND-CC.md): the name is read by GPAR 035720B with the text 031303B (SS,
  * SUBSYSTEM NAME:): from the line's start, after spaces, up to a space, comma or CR, any characters, in capitals as
- * TCI/ETCI read it (mon_s3cp.c). The reentrant subsystem table (044002B) is not looked at here. Then one MON 50 OPEN
- * (070374B); a name that does not open prints "NAME" and the OPEN's error text, whatever the error (070467B-070503B). */
+ * TCI/ETCI read it (mon_s3cp.c). Then the reentrant subsystem table (044002B, reentrant_lookup below), and when the
+ * name is no subsystem one MON 50 OPEN (070374B); a name that does not open prints "NAME" and the OPEN's error text,
+ * whatever the error (070467B-070503B). */
+
+/* RECOVER 070150B-070310B, B-174 = 1 (a word typed at @):
+ *   - a name starting with '(' does not look at the table (070153B-070160B);
+ *   - ABLOO 035351B walks the table in its order with ABL1, the same rule as the commands (s3cp_abl1): the first exact
+ *     name wins at once, one shortening is found, two shortenings are -2 (ITEM2-NAME-COMPARE-COMAB.md section 4).
+ *     ABLOO skips no record. The typed word is ABL1's: from the name's start to the first character that is not a
+ *     letter, digit, '*' or '-';
+ *   - -2: MON 64 with 343B, AMBIGUOUS SUBSYSTEM (070276B-070306B), and RECOVER returns: no file is opened;
+ *   - -1: the file path (070310B -> 070374B);
+ *   - found: the class word of the record (045503B + index) against the user's class B-141 (070172B-070212B), 342B
+ *     PROTECTED COMMAND when the user's class is lower; else the start at 070213B.
+ * ndmonlib's table is MonSegmentTable.reentrant in the order made (LIST-REENTRANT's order). Not ported, so stopped by
+ * name: the class words (045503B; which class DUMP-PROGRAM-REENTRANT gives is not read), so a found name for a user
+ * other than SYSTEM; and the start itself (070213B: bits in 145462B and 145602B, resident LAMDI 021140B, the record's
+ * words 1-3 into B-115/B-114, resident 014164B with A = word 1, or 070002B when word 1 is 177777B; none of the
+ * resident routines is carved). The retry at 070264B-070267B (GNSRE 004325B changed during the walk: walk again)
+ * has nothing to do here: the table does not change while one call runs.
+ * Returns REENTRANT_NOT_FOUND when the file path is to be taken, or a MON_COMMAND_* value. */
+#define REENTRANT_NOT_FOUND 100
+static int reentrant_lookup(const char* name, char* why, size_t why_max) {
+    const char* names[MON_REENTRANT_MAX];
+    size_t n = 0, at = 0, len = 0;
+    char text[MON_ERROR_TEXT_MAX];
+    if (name[0] == '(') return REENTRANT_NOT_FOUND;
+    while (name[len] && (s3cp_class((unsigned char)name[len]) || name[len] == '-')) len++;
+    for (const MonReentrant* e; n < MON_REENTRANT_MAX && (e = mon_reentrant_at(n)) != NULL; n++) names[n] = e->name;
+    if (n == 0) return REENTRANT_NOT_FOUND;
+    if (len == 0) return not_measured(why, why_max, "a program name with no letter or digit first (ABL1 on an "
+                                                    "empty word against the reentrant table)");
+    switch (s3cp_comab(name, len, names, n, &at)) {
+    case S3CP_NONE:
+        return REENTRANT_NOT_FOUND;
+    case S3CP_AMBIGUOUS:
+        mon_command_put_text("\r\n");
+        mon_command_put_text(mon_error_text(MON_ERR_AMBIGUOUS_SUBSYSTEM, text, sizeof text));
+        mon_command_put_text("\r\n\r\n");
+        return MON_COMMAND_DONE;
+    case S3CP_FOUND:
+        break;
+    default:
+        return not_measured(why, why_max, "a reentrant table look-up answer not ported");
+    }
+    if (strcmp(mon_session()->user, "SYSTEM") != 0) {
+        if (why && why_max)
+            snprintf(why, why_max, "the reentrant subsystem %s for user %s: its class word (045503B) is not read "
+                     "(not measured)", names[at], mon_session()->user);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    if (why && why_max)
+        snprintf(why, why_max, "starting the reentrant subsystem %s (segment %oB, start %oB): S3CP 070213B and the "
+                 "resident routines 021140B and 014164B are not ported", names[at], mon_reentrant_at(at)->segment,
+                 mon_reentrant_at(at)->start);
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
 int mon_command_program(const char* line, char* path, size_t path_max, const char** args,
                         char* why, size_t why_max) {
     S3cpLine sl;
@@ -1334,6 +1391,8 @@ int mon_command_program(const char* line, char* path, size_t path_max, const cha
     name = o.text;
     if (strlen(name) >= 80u) return not_measured(why, why_max, "a program name this long");
     if (args) *args = (line ? line : "") + sl.pos;
+    r = reentrant_lookup(name, why, why_max);
+    if (r != REENTRANT_NOT_FOUND) return r;
     r = mon_file_find_program(name, path, path_max, why, why_max);
     if (r == 0) return MON_COMMAND_START_PROGRAM;
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;

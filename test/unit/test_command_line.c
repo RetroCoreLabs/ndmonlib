@@ -1756,9 +1756,19 @@ static void segments(void)
     segment_pages();   /* the pages are there after a new start (SEGMENTS/<n>.SEG) */
     segment_overlay();
     reentrant_write();
-    /* a first load after a start that needs buffer words no load has set: not known, stops */
-    stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG2-D04 DS2X", NULL);
-    check(mon_segment_number("DS2X", 4) == -1, "the stopped load made no segment");
+    /* a first load after a start: the buffer words no load has set are 0 (lane 2, WPPRMM and WPNOM first after the
+     * boot: nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 4) */
+    mon_segments_forget();
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG2-D04 DS2X", NULL, NULL, "");
+    {
+        uint16_t* w = NULL;
+        const MonSegment* sg = NULL;
+        const int n = mon_segment_number("DS2X", 4);
+        int ok = n >= 0 && mon_segment_pages((unsigned)n, &w, &sg, NULL, 0) == 0 && sg->pages == 052u;
+        for (unsigned k = 0123266u; ok && k < 0124000u; k++) ok = w[k] == 0u;
+        check(ok, "a first load after a start: the words after the bank to its page end are 0");
+        free(w);
+    }
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }
 
