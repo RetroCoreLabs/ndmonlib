@@ -272,10 +272,11 @@ static void test_not_held(void) {
     uint32_t v = 0;
     printf("== what is not held ==\n");
     file("LANE2", "HAND.DATA", 5000);
-    check(info("LANE2", "HAND:DATA") == 0 && known(&fi.bytes, 5000) && unknown(&fi.created) &&
-              unknown(&fi.last_read) && unknown(&fi.last_written) && known(&fi.times_opened, 0),
-          "a file put in by hand: the bytes; no host time given as a date; opened 0 times (never "
-          "opened through SINTRAN: owner's decision 2026-12-09)");
+    check(info("LANE2", "HAND:DATA") == 0 && known(&fi.bytes, 5000) && fi.created.state == MON_FACT_KNOWN &&
+              fi.last_read.state == MON_FACT_NEVER && fi.last_written.state == MON_FACT_KNOWN &&
+              known(&fi.times_opened, 0),
+          "a file put in by hand: the bytes; the dates stored by the listing as a first open stores "
+          "them (sintranx BUGS S70, owner's decision 2026-12-09); opened 0 times");
     check(unknown(&fi.pages), "an indexed file's pages are not known");
     /* copied off the pack with its properties: FMAC-1408D, created 1998-07-07 08.34.48 */
     file("SYSTEM", "FMAC-1408D.PROG", 28791);
@@ -351,9 +352,6 @@ static void test_hand_files(void) {
     file("LANE2", "H1.DATA", 10);
     host("LANE2", "H1.DATA", path, sizeof path);
     set_mtime(path, T_2026);
-    check(info("LANE2", "H1:DATA") == 0 && unknown(&fi.created) && known(&fi.times_opened, 0) &&
-              host_is(&fi.host_written, T_2026) && fi.host_created.state == MON_FACT_UNKNOWN && fi.host_created.why,
-          "before its first open: no SINTRAN date, the host time");
     check(touch("H1", 1), "open for read");
     check(key(path, MON_XAT_DATE_CREATED_KEY) == word(1996, 3, 5, 10, 11, 12), "created: the PC date 30 years back");
     check(key(path, MON_XAT_LAST_WRITE_KEY) == word(1996, 3, 5, 10, 11, 12), "written: the same");
@@ -392,6 +390,45 @@ static void test_hand_files(void) {
           "1 January 2044: 2014, held as 1950 (lane 2)");
 }
 
+/* A listing of a file no SINTRAN program has opened stores its dates as a first open would
+ * (file_dates_sync), and they stay (sintranx BUGS S70, owner's decision 2026-12-09). */
+static void test_listing_stores(void) {
+    char path[512], twin[512];
+    uint8_t w[64];
+    printf("== a listing stores the dates of a never-opened file ==\n");
+    mon_clock_clear_deterministic();
+    file("LANE2", "L1.DATA", 10);
+    host("LANE2", "L1.DATA", path, sizeof path);
+    set_mtime(path, T_2026);
+    file("LANE2", "L2.DATA", 10);
+    host("LANE2", "L2.DATA", twin, sizeof twin);
+    set_mtime(twin, T_2026);
+    check(info("LANE2", "L1:DATA") == 0 && known(&fi.created, word(1996, 3, 5, 10, 11, 12)) &&
+              known(&fi.last_written, word(1996, 3, 5, 10, 11, 12)) && fi.last_read.state == MON_FACT_NEVER &&
+              known(&fi.times_opened, 0) && host_is(&fi.host_created, T_2026),
+          "listed once: the PC date 30 years back, never read, opened 0 times, the true PC time");
+    check(key(path, MON_XAT_DATE_CREATED_KEY) == word(1996, 3, 5, 10, 11, 12) &&
+              key(path, MON_XAT_LAST_WRITE_KEY) == word(1996, 3, 5, 10, 11, 12) &&
+              key(path, MON_XAT_LAST_READ_KEY) == 0u && key(path, MON_XAT_OPEN_COUNT_KEY) == 0u &&
+              key(path, HOST_CREATED) == (uint32_t)T_2026 && key(path, HOST_WRITTEN) == (uint32_t)T_2026,
+          "stored in the side file");
+    check(touch("L2", 1) && key(twin, MON_XAT_DATE_CREATED_KEY) == key(path, MON_XAT_DATE_CREATED_KEY) &&
+              key(twin, MON_XAT_LAST_WRITE_KEY) == key(path, MON_XAT_LAST_WRITE_KEY) &&
+              key(twin, HOST_CREATED) == key(path, HOST_CREATED),
+          "the same dates as a first open of a twin file stores");
+    set_mtime(path, T_2026 + 86400LL);
+    check(info("LANE2", "L1:DATA") == 0 && known(&fi.created, word(1996, 3, 5, 10, 11, 12)) &&
+              key(path, MON_XAT_DATE_CREATED_KEY) == word(1996, 3, 5, 10, 11, 12) &&
+              key(path, HOST_CREATED) == (uint32_t)T_2026,
+          "listed again after a host edit: the created date does not change");
+    file("LANE2", "L3.DATA", 10);
+    host("LANE2", "L3.DATA", path, sizeof path);
+    set_mtime(path, T_2026);
+    why[0] = '\0';
+    check(mon_file_walk_entry("LANE2", "L3:DATA", w, why, sizeof why) == 0 &&
+              key(path, MON_XAT_DATE_CREATED_KEY) == word(1996, 3, 5, 10, 11, 12),
+          "the file server's walk entry of a never-opened file stores the dates too");
+}
 
 static void test_host_edit(void) {
     char path[512];
@@ -486,6 +523,7 @@ int main(void) {
     test_not_held();
     test_refusals();
     test_hand_files();
+    test_listing_stores();
     test_host_edit();
     teardown();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);

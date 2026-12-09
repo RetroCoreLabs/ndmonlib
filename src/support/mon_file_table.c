@@ -4716,6 +4716,12 @@ int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, cha
     else
         out->pages = fact_unknown("the pages of an indexed file are not kept");
 
+    /* A listing stores the dates of a file no SINTRAN program has opened, as its first open would
+     * (the same routine, file_dates_sync: the host time 30 years back, read never, opened 0 times,
+     * the true host time beside), and they stay from then on. Every listing counts: FILE-STATISTICS,
+     * LIST-FILES and the COSMOS file server's directory walk (mon_file_walk_entry) all come here
+     * (sintranx BUGS S70, owner's decision 2026-12-09). */
+    if (file_dates_sync(path, text, sizeof text) != 0) return delete_stop(why, why_max, text);
     if (fact_date(path, MON_XAT_DATE_CREATED_KEY, &out->created, text, sizeof text) != 0 ||
         fact_date(path, MON_XAT_LAST_READ_KEY, &out->last_read, text, sizeof text) != 0 ||
         fact_date(path, MON_XAT_LAST_WRITE_KEY, &out->last_written, text, sizeof text) != 0)
