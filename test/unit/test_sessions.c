@@ -1107,6 +1107,73 @@ static void escape_break(void)
     s_n = 0;
 }
 
+/* ConsoleIO.write_echo: the driver's echo of a typed byte and its BEL for a dropped byte go there,
+ * and the program's own output stays on write_char (nd-lang BUGS P35 needs the echo apart). Echo
+ * strategy 5 (table ECH5) echoes Q and drops DEL (177B) with BEL in its place; with no break table
+ * nothing clears the drop (mon_terminal_char_step, mon_terminal_state.c). */
+static char s_echo[64];
+static size_t s_echo_n = 0;
+static void echo_put(void *context, int ch)
+{
+    (void)context;
+    if (s_echo_n + 1u < sizeof s_echo)
+    {
+        s_echo[s_echo_n++] = (char)ch;
+        s_echo[s_echo_n] = '\0';
+    }
+}
+
+static void echo_clear(void)
+{
+    s_echo_n = 0;
+    s_echo[0] = '\0';
+}
+
+static void echo_apart(void)
+{
+    static ConsoleIO keys = {.write_char = out_put, .read_char = keys_read, .peek_char = keys_peek,
+                             .char_available = keys_there, .peek_waiting = keys_waiting,
+                             .write_echo = echo_put};
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    s.console = &keys;
+    s_n = 0;
+    s_out[0] = '\0';
+    echo_clear();
+    (void)mon_session_serve(&s);
+    (void)mon_set_echo_strategy(1u, 5, NULL);
+    (void)mon_set_break_strategy(1u, -1, NULL, 0u); /* no break table: DEL is not kept as a break */
+    s_keys = "\177Q";
+    call(&s, 1, "", 0, 1);
+    check(!s_ctx.halt_requested && (s_cpu.a & 0177u) == 'Q', "1B reads Q after the dropped DEL");
+    check(strcmp(s_echo, "\007Q") == 0, "write_echo gets BEL for DEL and the echo of Q");
+    check(s_n == 0u, "write_char gets no echo");
+    echo_clear();
+    call(&s, 2, "", 'Z', 1);
+    check(s_echo_n == 0u && told("Z"), "2B output goes to write_char, not write_echo");
+
+    /* a line typed for a program reading device 0 (mon_feed_typed_line): its echo too */
+    MonTypedLine l;
+    memset(&l, 0, sizeof l);
+    s_keys = "AB\r";
+    (void)mon_session_serve(&s);
+    check(mon_feed_typed_line(&l, 1) == MON_FEED_LINE, "a typed line is fed");
+    check(strcmp(s_echo, "AB\r\n") == 0 && s_n == 0u, "the typed line's echo goes to write_echo");
+
+    /* no write_echo: the echo goes to write_char as before */
+    keys.write_echo = NULL;
+    echo_clear();
+    s_n = 0;
+    s_out[0] = '\0';
+    s_keys = "\177Q";
+    call(&s, 1, "", 0, 1);
+    check(s_echo_n == 0u && told("\007Q"), "without write_echo BEL and echo go to write_char");
+    keys.write_echo = echo_put;
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 /* 303B ELOFF and 302B ELON from an ND-100 background program on its terminal: the skip return with A 0
  * each time, twice in a row too (nd-lang docs/measurements/escape-local-off-2026-12-07.md, probe ELOFA,
  * lane 2). 303B sets FLAGB 5ESCLOFF, 302B clears it (NPL RP-P2-MONCALLS.NPL ELON/ELOFF). */
@@ -1490,6 +1557,7 @@ int main(void)
     user_entry();
     program_end_terminal();
     escape_break();
+    echo_apart();
     escape_local_function();
     escape_local_chars();
     terminal_line_info();

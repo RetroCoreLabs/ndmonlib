@@ -650,6 +650,11 @@ typedef struct {
      * as capitals after it was cleared (nd-lang probe GTOX, lane 2). When false the
      * conversion is made when ndmonlib takes the byte from the console (BUGS.md M55). */
     bool converts_when_typed;
+    /* Optional: the terminal driver's echo of a typed byte, and the BEL (7) it sends in place of a
+     * byte it drops (mon_terminal_input.c tin_step_in; 017-S3SMPIT 055227B..055251B), and the echo
+     * of a line read by mon_feed_typed_line. A host that shows the echo apart from the program's
+     * own output gives this. NULL: the echo goes to write_char, as every other output byte. */
+    void (*write_echo)(void* ctx, int ch);
 } ConsoleIO;
 
 /* Whether a terminal read that ends at a break character or after `want` bytes

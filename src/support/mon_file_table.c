@@ -2569,6 +2569,15 @@ void mon_console_wait_begin(MonInputWait* w) {
     if (c) w->wait = c->wait_for_input;   /* NULL: a headless or scripted console; host decides */
 }
 
+/* An echo byte of a typed line: to write_echo when the console has one, else to write_char. */
+static void echo_out(ConsoleIO* con, int ch) {
+    if (con->write_echo) {
+        con->write_echo(con->context, ch);
+    } else if (con->write_char) {
+        con->write_char(con->context, ch);
+    }
+}
+
 int mon_feed_typed_line(MonTypedLine* l, int got) {
     ConsoleIO* con = mon_session()->console;
     if (!con || !con->read_char) return MON_FEED_ENDED;
@@ -2589,15 +2598,13 @@ int mon_feed_typed_line(MonTypedLine* l, int got) {
         const int b = con->even_parity ? (c & 0x7F) : c;
         if (b == '\r' || b == '\n') break;
         if (l->n < sizeof(l->text) - 1) l->text[l->n++] = (char)b;
-        if (held < 0 && con->write_char) con->write_char(con->context, b);   /* echo */
+        if (held < 0) echo_out(con, b);   /* echo */
         if (mon_tin_count() == 0 && con->char_available && !con->char_available(con->context))
             return MON_FEED_MORE;
     }
     l->text[l->n] = '\0';
-    if (con->write_char) {                 /* echo the line terminator */
-        con->write_char(con->context, '\r');
-        con->write_char(con->context, '\n');
-    }
+    echo_out(con, '\r');                  /* echo the line terminator */
+    echo_out(con, '\n');
     mon_set_command_buffer(l->text);       /* resets the read position; the retried read reads it */
     return MON_FEED_LINE;
 }

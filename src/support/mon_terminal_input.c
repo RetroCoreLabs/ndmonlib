@@ -30,17 +30,18 @@ static void tin_push(uint8_t byte, bool brk) {
 /* The driver step on a byte that comes in: echoed when the echo table says so; a byte the
  * driver drops is not stored and BEL (7) is echoed in its place (017-S3SMPIT 055227B..055251B).
  * The echo goes out as SINTRAN's output path sends a byte: bit 7 of a typed byte (the parity
- * bit nd100x's terminal card sets) is not shown (mon_terminal_put_byte). Returns true when
+ * bit nd100x's terminal card sets) is not shown (mon_terminal_echo_byte: to the console's
+ * write_echo when it has one). Returns true when
  * the byte was stored. */
 static bool tin_step_in(uint8_t byte) {
     const ConsoleIO* c = mon_file_table_get_console();
     if (!c || !c->converts_when_typed) byte = mon_terminal_in_byte(mon_session(), byte);
     const MonTermChar tc = mon_terminal_take_own_char(TIN_DEVICE, byte);
     if (tc.drop) {
-        mon_terminal_put_byte(TIN_DEVICE, 7);
+        mon_terminal_echo_byte(TIN_DEVICE, 7);
         return false;
     }
-    if (tc.echo) mon_terminal_put_byte(TIN_DEVICE, byte);
+    if (tc.echo) mon_terminal_echo_byte(TIN_DEVICE, byte);
     tin_push(byte, tc.brk);
     /* A break turns the driver's echo off (DFLAG BZERO 5ECHO, MP-P2-TERM-DRIV 055100B). */
     if (tc.brk) mon_session()->tin_driver_echo = false;

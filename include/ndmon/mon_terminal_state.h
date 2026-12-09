@@ -308,6 +308,9 @@ bool mon_get_eight_bit_io(uint32_t device_no);
  * console here. After 336B function 12B ("8-bit unmodified ... no parity on the most
  * significant bit") the byte goes out as it is. */
 void mon_terminal_put_byte(uint32_t device_no, uint8_t byte);
+/* As mon_terminal_put_byte, for the terminal driver's echo of a typed byte and its BEL for a
+ * dropped byte: to the console's write_echo when it has one, else to write_char. */
+void mon_terminal_echo_byte(uint32_t device_no, uint8_t byte);
 
 /* Output of the program being served to a terminal that is not its own. device_no as the call
  * gave it (mon_file_terminal_device). Measured on lane 2 (nd-lang probes GTOT, MONOT): an unreserved

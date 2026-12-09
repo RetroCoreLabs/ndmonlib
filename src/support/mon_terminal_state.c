@@ -717,6 +717,18 @@ void mon_terminal_put_byte(uint32_t device_no, uint8_t byte) {
     }
 }
 
+void mon_terminal_echo_byte(uint32_t device_no, uint8_t byte) {
+    ConsoleIO* console = mon_file_table_get_console();
+    if (!console || !console->write_echo) {
+        mon_terminal_put_byte(device_no, byte);
+        return;
+    }
+    /* the same bit 7 rule as mon_terminal_put_byte */
+    if (!mon_get_eight_bit_io(device_no)) byte &= 0x7Fu;
+    mon_console_ring_put(byte);
+    console->write_echo(console->context, byte);
+}
+
 static MonTerminalOutputFn g_terminal_output = NULL;
 static void* g_terminal_output_host = NULL;
 
