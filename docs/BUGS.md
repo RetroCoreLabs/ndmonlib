@@ -3118,9 +3118,18 @@ machine's. A value ndmonlib does not keep stops the command by name before anyth
   STSLI 042107B in 025-S3IRPIT, the tables are in 044-S3IDPIT 006635B-007153B, one slicer unit is 12 clock ticks, the
   break limit in the L07 bytes is 40B (not the guide's 44B), and the "random" part is the low 4 bits of the program's
   own CPU-tick count. The idle 64 (100B) is the generated RT description's priority (BAK01 word 3 = 100B in the
-  carve): a BAKnn never logged in is not in the slicer's list. Still open there: what starts RTSLI and how often
-  (lane 2 shows it with interval 0), who sets the break and escape bits, what log-out does. ndmonlib has no time
-  slicer and no per-program CPU-tick count; stays stopped until those are found.
+  carve): a BAKnn never logged in is not in the slicer's list. Found 2026-12-09 (README sections 5-6): S3CP 106260B
+  starts RTSLI with INTV on PARSL 146101B (RTSLI, 25, unit 1) and RT, so it runs every 500 ms (LIST-RT-PROGRAMS
+  prints INTERV in whole seconds, hence 0); lane-2 samples of BAK01 walk class 0's chain 55B, 44B, 40B and a RETURN
+  brings 40B (not 44B) back to 55B, confirming the break limit 40B (nd-lang
+  docs/measurements/rtsli-time-slicer-2026-12-09.md). Stays stopped; what is still missing to build it here:
+  (1) the per-program CPU-tick count - SINTRAN III adds 1 to CPUTI of the current program on each 20 ms level-13
+  tick when the interrupted level is a user level (NPL MP-P2-2 ENT13, not read in L07 bytes); sintranx runs
+  programs on nd100x/nd500x threads, and which measure of their CPU use stands for "ticks on a user level" is not
+  decided or measured; (2) who sets the break bit on the ND-100 side (TSTBA/STBAC/XSTBA, MAC, bodies not found in a
+  carved segment) and for which characters; the escape bit's ND-100 setter (S5ESC/XS5ES) likewise; (3) what log-out
+  does to the record, the list and the priority (not in the NPL read, not measured: needs a second terminal on
+  lane 2); (4) whether the 500 ms period runs on the clock or on CPU time when the machine is idle.
 - LIST-RT-PROGRAMS of an RT-LOADER program that runs, waits in the time queue or has REPEAT set: the state texts
   READY, W-QUEUE, RTWAIT, IO-WAIT and the time left need WLINK, TLINK and DTIM, which are not kept. A passive one
   is printed (PRITY = the ACTUAL line's priority, P = register 0, ACT2S then ACT1S, RTOFF).
