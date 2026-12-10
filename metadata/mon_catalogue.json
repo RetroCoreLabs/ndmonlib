@@ -7,8 +7,8 @@
   "not_started": 26,
   "state": {
    "validated": 22,
-   "in progress": 99,
-   "stub": 121,
+   "in progress": 100,
+   "stub": 120,
    "not started": 26
   },
   "with_variants": 3,
@@ -16,8 +16,8 @@
   "open_bugs": 60,
   "cpu": {
    "nd100": {
-    "calls_with_form": 103,
-    "calls_running": 102,
+    "calls_with_form": 105,
+    "calls_running": 103,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 242,
-    "calls_running": 121,
+    "calls_running": 122,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 242,
-    "calls_running": 121,
+    "calls_running": 122,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -12507,28 +12507,33 @@
    "yaml": "metadata/calls/212B_ReentrantSegment.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_212B_ReentrantSegment"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_212B_ReentrantSegment.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "A the address of a word holding the segment number (5, as WP-MAIN-SWE-K:BPUN had it in sintranx; 0; 1), D 364B, T 264B, X 0, from a background program of SYSTEM: neither return; the terminal got CR LF, \"  ERROR 00 AT     54; ILLEGAL MONITOR CALL\", CR LF, \"    212\", CR LF, CR LF (54 the address after the MON), then the @ prompt. The error device got \"ERROR   * 15B:0B * <date> * BAK01.54B\", \"SINTRAN III Runtime System\", \"Illegal monitor call\", \"Monitor call number...212B\". The carved MON-CALL-INDEX of L-VSX-500 has no worker row for 212B.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONGD.MAC (segment 5), MONGG.MAC (0), MONGH.MAC (1), SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), user SYSTEM, one boot each, 2026-12-10 (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: no ND-500 form was measured; the ND-500 entry is the registered handler, which stops by name."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -12548,10 +12553,16 @@
    "bugs": [],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 3
   },
   {
    "octal": "213B",
@@ -14073,7 +14084,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_237B_SetFileAccess.c",
-   "stop_sites": 4,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -14082,6 +14093,10 @@
       {
        "what": "X MONWE:BRF' (the probe's own file), T R', D RW', A RWACD': skip, A D T X as loaded. X ZZNOFIL:DATA' with the same letters: 056B in A at P+1, D T X as loaded.",
        "evidence": "nd-lang tools/image/nd100-probes/MONWE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md) rows m and n"
+      },
+      {
+       "what": "A directory part, as SYSTEM, T R', D RW', A RWACD': (PACK-ONE:SYSTEM)MONGA:BRF', (PACK:SYSTEM)MONGA:BRF' (an abbreviation), (PACK-ONE:)MONGA:BRF' (an empty user), (:SYSTEM)MONGA:BRF' (an empty directory) and (PACK-ONE:RONNY)TEST:SYMB' (another user's file) skip, A D T X as loaded; (NODIR:SYSTEM)MONGA:BRF' 026B; (PACK-ONE:NOUSER)X:DATA' 047B (256B gave 046B there); (PACK-ONE:SYSTEM)ZZNOFIL:DATA' 056B; the code in A at P+1, D T X as loaded.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONGA.MAC rows i to p, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), user SYSTEM, 2026-12-10 (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md)"
       }
      ],
      "note": null
@@ -14135,11 +14150,16 @@
      "date": "2026-12-09",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 10
+   "complexity": 12
   },
   {
    "octal": "240B",
@@ -19417,9 +19437,14 @@
    "forms": {
     "nd100": {
      "has_form": true,
-     "available": false,
-     "measured": [],
-     "note": "Not measured from an ND-100 program; ndmonlib has no ND-100 entry, so an ND-100 program stops by name."
+     "available": true,
+     "measured": [
+      {
+       "what": "A the error number, X the buffer (64 words of 177777B), D 22B, T 33B. 56B: NO SUCH FILE NAME then an apostrophe; 47B: NO SUCH USER NAME IN MAIN DIRECTORY then an apostrophe; 1, 0, 400B, 401B, 177777B: ERROR CODE OUTSIDE RANGE then an apostrophe; 1000B: ND-500(0) error:  ND-500(0) open file table is full then an apostrophe. Always a skip, A D T X as loaded. As from the ND-500, the bytes after the apostrophe up to a word boundary or two held bytes of earlier texts (AM after row a's apostrophe, a 0 byte after ERROR CODE OUTSIDE RANGE'); 177777B from there on.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONGA.MAC rows a to h, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), user SYSTEM, 2026-12-10 (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md)"
+      }
+     ],
+     "note": null
     },
     "nd500": {
      "has_form": true,
@@ -19472,11 +19497,16 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 6
   },
   {
    "octal": "335B",
@@ -19936,24 +19966,29 @@
     "handler": null
    },
    "state": "not started",
-   "handler_file": null,
+   "handler_file": "src/handlers/mon_342B_UELAMUFunction.c",
    "stop_sites": 0,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "T 3 (function 3, CONNECT MAIL BOX LAMU, as UE-ST-LAMU-C01 calls it) and T 1, A 0, D 0, X 0, from a background program of SYSTEM: neither return; the terminal got CR LF, \"  ERROR 00 AT     54; ILLEGAL MONITOR CALL\", CR LF, \"    342\", CR LF, CR LF (54 the address after the MON), then the @ prompt. The error device got \"ERROR   * 15B:0B * <date> * BAK01.54B\", \"SINTRAN III Runtime System\", \"Illegal monitor call\", \"Monitor call number...342B\". UE-ST-LAMU-C01 itself on lane 2: the same, \"ERROR 00 AT     15\". In the NPL source (RP-P2-MON-ADP.NPL, MNADP) the test IF \"FREDS\" = 0 OR SGADPSIZE = 0 GO ERRIMPL (9ERRA, illegal monitor call) comes before the function is looked at: a system generated with no extra data segments refuses every function.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONGB.MAC (T 3) and MONGI.MAC (T 1), and UE-ST-LAMU-C01:PROG put on the pack, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), user SYSTEM, 2026-12-10 (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: no ND-500 form was measured; the manual marks the call ND-100 only (compatibility nd500 false)."
     },
     "snx": "refused: no registry entry (the .snx door answers -1)"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -19973,10 +20008,16 @@
    "bugs": [],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 2
   },
   {
    "octal": "343B",

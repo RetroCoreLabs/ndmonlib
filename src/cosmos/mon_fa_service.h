@@ -91,7 +91,7 @@ typedef struct MonFaSeatCarrier {
     MonSession session;     /* the files are opened as this user */
     bool wrote;             /* the open file was written: its pages go to its side file at the close */
     bool ending;            /* a job of this conversation hit a case not built: end it */
-    char end_text[256];     /* why, by name */
+    char end_text[32 + 300]; /* why, by name: "*FA-SERVER: ", a why[300] and " (BUGS.md M90)" */
 } MonFaSeatCarrier;
 
 typedef struct MonFaService {

@@ -1098,7 +1098,8 @@ int mon_file_rename(const char* spec, const char* new_name, const char* new_type
         new_type = "DATA";
     }
     if (new_name[0] == '\0') new_name = old_name;       /* ":SYMB" */
-    snprintf(full, sizeof full, "(%s)%s", me_upper, new_name);
+    if (snprintf(full, sizeof full, "(%s)%s", me_upper, new_name) >= (int)sizeof full)
+        return delete_stop(why, why_max, "the new file name is too long");
     if (mon_translate_path(full, new_type, to, sizeof to) != 0)
         return delete_stop(why, why_max, "the new file name does not fit a host path");
     if (strlen(new_name) + strlen(new_type) + 2u > sizeof is)
@@ -2138,7 +2139,9 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
      * decided when it is closed (close_host_file). */
     entry->parity_decide_at_close = allows_write && !is_scratch && !parity_flag && file_size == 0;
     entry->open_gen = mon_session()->file_generation;  /* owned by the program running at this depth */
-    strncpy(entry->host_path, host_path, sizeof(entry->host_path) - 1);
+    /* host_path is terminated inside its own buffer, which is no larger than the entry's */
+    _Static_assert(sizeof entry->host_path >= sizeof host_path, "entry->host_path holds host_path");
+    memcpy(entry->host_path, host_path, strlen(host_path) + 1u);
 
     /* Initialize ObjectEntry - use parsed name if available. An abbreviated name that was
      * resolved above opened a file stored under a longer name: the object entry holds the
@@ -3660,8 +3663,11 @@ void mon_reset_command_buffer_pos(void) {
 
 void mon_set_command_buffer(const char* command) {
     if (command) {
-        strncpy(mon_session()->command_buffer, command, sizeof(mon_session()->command_buffer) - 1);
-        mon_session()->command_buffer[sizeof(mon_session()->command_buffer) - 1] = '\0';
+        /* a longer line keeps its first MON_COMMAND_BUFFER - 1 bytes */
+        char* buf = mon_session()->command_buffer;
+        const size_t n = strnlen(command, sizeof(mon_session()->command_buffer) - 1u);
+        memcpy(buf, command, n);
+        buf[n] = '\0';
     } else {
         mon_session()->command_buffer[0] = '\0';
     }
@@ -4565,7 +4571,8 @@ static int copy_source(const char* spec, const char* me_upper, char* path, size_
 int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side, char* why,
                   size_t why_max) {
     char me_upper[SINTRAN_MAX_USER + 1];
-    char dpath[512], spath[512], text[200];
+    char dpath[512], spath[512];
+    char text[sizeof dpath + 64]; /* also a message that quotes a whole host path */
     int rd, rs, sflag, dflag;
     int r = current_user_upper(me_upper, why, why_max);
     *bad_side = 0;
@@ -5015,7 +5022,8 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
 int mon_file_copy_in(const char* dest, int dest_new, const uint8_t* p, size_t n, char* why,
                      size_t why_max) {
     char me_upper[SINTRAN_MAX_USER + 1];
-    char dpath[512], text[200];
+    char dpath[512];
+    char text[sizeof dpath + 64]; /* also a message that quotes a whole host path */
     FILE* outf;
     int r = current_user_upper(me_upper, why, why_max), bad = 0, dflag = 0;
     if (r) return r;

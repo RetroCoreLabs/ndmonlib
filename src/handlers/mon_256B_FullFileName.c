@@ -82,9 +82,12 @@ MonResult mon_256B_FullFileName(MonContext* ctx) {
     }
     MonArgs_256B a;
     memset(&a, 0, sizeof a);
-    a.AbbrevFileName_len = (uint32_t)strnlen(abbrev_name, sizeof a.AbbrevFileName);
+    /* Both strings are terminated inside their buffers; the copies below fit the call's fields. */
+    _Static_assert(sizeof abbrev_name - 1u <= sizeof a.AbbrevFileName, "abbrev_name fits AbbrevFileName");
+    _Static_assert(sizeof file_type - 1u <= sizeof a.FileType, "file_type fits FileType");
+    a.AbbrevFileName_len = (uint32_t)strnlen(abbrev_name, sizeof abbrev_name - 1u);
     memcpy(a.AbbrevFileName, abbrev_name, a.AbbrevFileName_len);
-    a.FileType_len = (uint32_t)strnlen(file_type, sizeof a.FileType);
+    a.FileType_len = (uint32_t)strnlen(file_type, sizeof file_type - 1u);
     memcpy(a.FileType, file_type, a.FileType_len);
     MonResult r = mon_work_256B_FullFileName(ctx, &a);
     if (r != MON_SUCCESS) return r;

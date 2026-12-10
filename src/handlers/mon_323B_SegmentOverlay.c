@@ -247,7 +247,9 @@ static int subsystem_first(MonContext* ctx, const MonProgram* prog, unsigned seg
 }
 
 MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
-    char why[200];
+    /* Room for the longest message: a prefix of under 60 characters, an octal number and a
+     * whole reason[160] from mon_segment_pages / nd100_segment_in_memory / nd100_page_back. */
+    char why[256];
     const uint16_t seg = (uint16_t)a->SegmentNo;
     MonRtDescription* rt = mon_session_rt(mon_session());
     MonProgram* prog = mon_program();

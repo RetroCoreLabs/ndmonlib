@@ -1119,7 +1119,7 @@ void mon_register_all_handlers(void) {
         "Connects a reentrant segment to your two current segments. All modified pages of your current segmen",  /* Description */
         "[I] SegmentNumber (INTEGER): Segment number to attach.",  /* Parameter details */
         mon_212B_ReentrantSegment,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(

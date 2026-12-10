@@ -1063,7 +1063,8 @@ static void test_200B(void)
     memset(nd100_mem, 0, sizeof nd100_mem);
     {
         static const char txt[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef";
-        for (unsigned w = 0; w < 48u; w++)
+        /* txt holds 94 bytes (47 words) and the probe writes 132B = 90 of them: 48 words read past it */
+        for (unsigned w = 0; w < (sizeof txt - 1u) / 2u; w++)
             nd100_mem[0335 + w] = (uint16_t)(((uint8_t)txt[2 * w] << 8) | (uint8_t)txt[2 * w + 1]);
     }
     nd100_init(&c);

@@ -973,7 +973,7 @@ static void mode_jobs(void)
 {
     char date[64], want[1024];
     check(type("DATCL", NULL, NULL, NULL) == MON_COMMAND_DONE, "DATCL");
-    (void)snprintf(date, sizeof date, "%s", s_out);
+    check(snprintf(date, sizeof date, "%s", s_out) < (int)sizeof date, "DATCL's answer fits the date buffer");
     file_with("LANE2/MMA.MODE", "@CC A\r\r@\r@ DATCL\r   @DATCL\rDATCL\r@CC NOT RUN\r");
     (void)snprintf(want, sizeof want,
                    NL "@CC A\r" NL NL "\r" NL "@\r" NL NL "@ DATCL\r" NL NL "   @DATCL\r" NL "%sDATCL\r" NL NL
@@ -1041,8 +1041,9 @@ static void mode_jobs(void)
     file_with("LANE2/MP2.MODE", "@CC P2\r@CREATE-FILE ZZZ:DATA,0\r@RENAME-FILE ZZZ:DATA\r@LIST-FILES ZZZ\r@CC P2 END\r");
     job("MODE MP2,\"OP2\"", "");
     check(type("LIST-FILES ZZZ,TERMINAL", NULL, NULL, NULL) == MON_COMMAND_DONE, "ZZZ:DATA kept its name");
-    (void)snprintf(want, sizeof want, NL "@CC P2\r" NL NL "@CREATE-FILE ZZZ:DATA,0\r" NL "@RENAME-FILE ZZZ:DATA\r" NL
-                   "@LIST-FILES ZZZ\r" NL "%s@CC P2 END\r" NL NL NL, s_out);   /* lane 2: FILE 11 : (PACK-ONE:LANE2)ZZZ:DATA;1 */
+    check(snprintf(want, sizeof want, NL "@CC P2\r" NL NL "@CREATE-FILE ZZZ:DATA,0\r" NL "@RENAME-FILE ZZZ:DATA\r" NL
+                   "@LIST-FILES ZZZ\r" NL "%s@CC P2 END\r" NL NL NL, s_out) < (int)sizeof want,
+          "the LIST-FILES answer fits the expected text");   /* lane 2: FILE 11 : (PACK-ONE:LANE2)ZZZ:DATA;1 */
     holds("LANE2/OP2.SYMB", want);
     /* the answer is a command line of the job without its @: "@CC P3 END" names the output file CC (lane 2: NO SUCH
      * FILE NAME) */

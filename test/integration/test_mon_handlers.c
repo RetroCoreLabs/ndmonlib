@@ -5210,7 +5210,8 @@ static MonResult call_317B(MonContext* ctx, const char* text) {
 }
 static void test_executecommand_317B(void) {
     MonContext ctx;
-    char sysdir[1024], path[1024], want[1100];
+    char sysdir[1024], want[1100];
+    char path[sizeof sysdir + 32]; /* sysdir or userdir and a file name */
     MonResult r;
     FILE* f;
     printf("== 317B ExecuteCommand: the answers SINTRAN III gave ==\n");

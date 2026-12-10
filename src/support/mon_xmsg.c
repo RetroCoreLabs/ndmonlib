@@ -78,7 +78,7 @@ struct MonXmsg {
     uint32_t aaml_clock;    /* the order messages are put on an AAML */
     MonXmsgNetOps net;      /* the network table (mon_xmsg_set_net); net.send NULL: none */
     MonXroutNet xrout_net;  /* XROUT's remote systems and links (mon_xrout.c) */
-    char why[200];          /* mon_xmsg_why */
+    char why[256];          /* mon_xmsg_why; holds any text[] that not_built is given (the longest is 240) */
 };
 
 /* A message was queued on a port: the counter a waiting XFRCV with XFWTF looks at moves. */

@@ -81,7 +81,9 @@ struct MonCommandPending {
     int asked;
     MonPasswordJob job;
     bool job_open;
-    char prompt[64];
+    /* change_password and whole hand on a question taken from a step's why text, so the prompt
+     * holds as much as that text does */
+    char prompt[sizeof(((MonCommandStep*)0)->why)];
 };
 
 static void drop(struct MonCommandPending* p) {
@@ -384,7 +386,7 @@ static int run_rename_file(const Fields* f, const char* text, char* why, size_t 
     const char* old = field(f, 0);
     const char* new_name = field(f, 1);
     SintranFileName fn;
-    char given[FIELD_MAX], name[20] = "", type[8] = "";
+    char given[FIELD_MAX + 1], name[20] = "", type[8] = ""; /* +1: the X put before ":TYPE" */
     int r;
     (void)text;
     if (new_name[0]) {
@@ -505,7 +507,7 @@ static int run_copy_file(const Fields* f, const char* text, char* why, size_t wh
 }
 
 static int run_terminal_mode(const Fields* f, const char* text, char* why, size_t why_max) {
-    char params[3 * FIELD_MAX];
+    char params[3 * FIELD_MAX + 1]; /* three commas and three fields of at most FIELD_MAX - 1 */
     int r;
     (void)text;
     snprintf(params, sizeof params, ",%s,%s,%s", field(f, 0), field(f, 1), field(f, 2));
