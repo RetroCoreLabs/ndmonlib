@@ -3556,9 +3556,10 @@ int mon_console_take_pushback(void) {
 size_t mon_console_take_readahead(char* out, size_t max) {
     size_t n = 0;
     /* Bytes in the terminal input buffer (BUGS.md M36) first: they came in before the
-     * read-ahead. They were echoed when they came in. */
+     * read-ahead. They are taken unread, with no echo: the host's next reader echoes them when it
+     * reads them (mon_tin_pop_unread). A byte the driver echoed when it came in was echoed then. */
     while (n < max) {
-        const int b = mon_tin_pop_raw();
+        const int b = mon_tin_pop_unread();
         if (b < 0) break;
         out[n++] = (char)b;
     }

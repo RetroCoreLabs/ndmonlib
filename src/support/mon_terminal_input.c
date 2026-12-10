@@ -255,3 +255,12 @@ int mon_tin_pop_raw(void) {
     bool brk;
     return tin_pop(&b, &brk) == MON_TIN_BYTE ? (int)b : -1;
 }
+
+int mon_tin_pop_unread(void) {
+    MonSession* s = mon_session();
+    if (s->tin_count == 0) return -1;
+    const uint8_t b = s->tin_byte[s->tin_head];
+    s->tin_head = (s->tin_head + 1u) % MON_TERM_INPUT_MAX;
+    s->tin_count--;
+    return (int)b;
+}

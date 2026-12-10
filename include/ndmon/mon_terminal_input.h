@@ -71,4 +71,13 @@ void mon_tin_discard(void);
  * the oldest byte, or -1 when there is none. The byte was echoed when it came in. */
 int mon_tin_pop_raw(void);
 
+/* Take the oldest byte for ANOTHER reader, without the read's echo and break tests: the byte is
+ * not read here, so nothing is echoed. A byte stored untested (typed while the driver had no
+ * echo control) gets its echo from the reader that reads it next, as on SINTRAN III: lane 2,
+ * probe TECH (prints ?, reads one byte, writes it, ends) with QSET-TERMINAL-TYPE,,6 RETURN
+ * GET-TERMINAL-TYPE RETURN typed in one go gave ?QQ, then @SET-TERMINAL-TYPE,,6 and
+ * @GET-TERMINAL-TYPE, each line echoed only at the @ that read it (nd-lang
+ * docs/measurements/type-ahead-2026-12-09.md section 4). -1 when the buffer is empty. */
+int mon_tin_pop_unread(void);
+
 #endif /* MON_TERMINAL_INPUT_H */
