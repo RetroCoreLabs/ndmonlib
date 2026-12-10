@@ -8,6 +8,27 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M113 - 331B DiskMirroring and 205B from an ND-100 program: what is not measured (open, 2026-12-10)
+
+331B (MSYSU) is built for a background program of SYSTEM only (mon_331B_DiskMirroring.c): A the
+parameter list, the amount word zeroed, back at P+1 with A 106160B whatever the function (nd-lang
+probes MONHA and MONGC on lane 2, docs/measurements/moncall-331b-205b-nd100-2026-12-10.md section 1).
+In RP-P2-MSYSU.NPL a background program whose PASSTYPE is 0 gets NAUT before the function is looked
+at; that 106160B is NAUT is read from that order, not from a symbol value.
+
+Open, and stopped by name:
+- 331B from an RT program, and from a background program of a user other than SYSTEM (PASSTYPE is
+  not kept here). The 16 DIMIR functions themselves are never reached on lane 2 by such a program.
+
+205B (DEBUG, 025-S3IRPIT 105075B) has no ND-100 form and still stops in mon_nd100_no_form. Lane 2
+(same measurement, section 2): A the address of the probe word list 0, BUF+2, BUF+1, 0 (probe MONHC, DAT0) came back
+at P+1 with A D T X as loaded; A 0 (MONGE, MONHB) and A 1, D 2, T 3, X 4 (MONHD) ended the program
+with "ERROR 14 AT n; OUTSIDE SEGMENT BOUNDS", "PAGE NO.: 100" - n the address after the MON plus one
+for A 0, the address after the MON for A 1. What decides P+1 against the fault, and the n, was not
+found: the worker calls the resident parameter routine at 374B, which switches page context (TRR
+PCR) and jumps through a table (commoncode 000374B-000417B), not read further. Building it from the
+three answers would be a guess.
+
 ## M112 - 1B on device 0 from an ND-100 program after the command line: SINTRAN III's MONED reads the next line; ESCAPE and a long line are not built (open, 2026-12-09)
 
 SINTRAN III VSX/500 L does not hand device 0 to the terminal once the command line is read: it

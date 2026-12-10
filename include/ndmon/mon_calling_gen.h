@@ -5488,6 +5488,50 @@ static inline MonResult mon_nd500_330B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 331B DiskMirroring (metadata/calls/331B_DiskMirroring.yaml) ------------------------------------------- */
+typedef struct MonArgs_331B {
+    uint32_t SubFunction;
+    uint32_t ParamArray;
+    MonArea  Amount;
+} MonArgs_331B;
+MonResult mon_work_331B_DiskMirroring(MonContext *ctx, MonArgs_331B *a);
+
+static inline int mon_fetch_nd100_331B(MonNd100 *c, MonArgs_331B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->SubFunction = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->ParamArray = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->Amount.ctx = NULL; a->Amount.c = c; a->Amount.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* Amount: the area at the address in list entry 2 */
+    return 0;
+}
+static inline void mon_return_nd100_331B(MonContext *ctx, MonNd100 *c, const MonArgs_331B *a, MonResult r)
+{
+    (void)a;
+    c->skip = 0;                           /* P+1, success or not */
+    if (r == MON_SUCCESS) {
+        c->a = 0u;                  /* success: 0 in A */
+    } else {
+        c->a = (uint16_t)ctx->error_code;   /* the code in A */
+    }
+}
+static inline MonResult mon_nd100_331B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_331B a;
+    a.SubFunction = 0;
+    a.ParamArray = 0;
+    const int e = mon_fetch_nd100_331B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_331B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_331B_DiskMirroring(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_331B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 332B TerminalLineInfo (metadata/calls/332B_TerminalLineInfo.yaml) ---------------------------------------- */
 typedef struct MonArgs_332B {
     uint32_t FunctionCode;

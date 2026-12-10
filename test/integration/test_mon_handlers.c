@@ -1932,6 +1932,29 @@ static void test_nd100_batch4(void) {
     check(nd100_end_call(&ctx, &c, 0212, 0300, 0264, 054) == MON_SUCCESS && ctx.program_ended && ctx.halt_requested &&
               strcmp(out_text, "\r\n  ERROR 00 AT     54; ILLEGAL MONITOR CALL\r\n    212\r\n\r\n") == 0,
           "ND-100 212B segment 5: ERROR 00 AT 54; ILLEGAL MONITOR CALL / 212, the program ends (MONGD)");
+    /* 331B: A the parameter list, word 2 the address of the amount word. From a background program
+     * of SYSTEM the amount word is set to 0 and the call is back at P+1 with A 106160B, D T X as
+     * loaded, whatever the function (nd-lang MONHA rows a, b, d; 2026-12-10) */
+    {
+        char user_was[sizeof console->user];
+        memcpy(user_was, console->user, sizeof user_was);
+        snprintf(console->user, sizeof console->user, "SYSTEM");
+        const uint16_t functions[3] = { 0, 1, 020 };
+        for (int i = 0; i < 3; i++) {
+            memset(m50_mem, 0, sizeof m50_mem);
+            m50_mem[0300] = functions[i]; m50_mem[0301] = 0320; m50_mem[0302] = 0310;
+            m50_mem[0310] = 0177777;
+            const MonResult r = nd100_regs(&ctx, &c, 0331, 0300, 0);
+            check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0106160 && c.d == 022 &&
+                      c.t == 033 && c.x == 0 && m50_mem[0310] == 0,
+                  "ND-100 331B background of SYSTEM: amount word 0, A 106160B at P+1 (MONHA)");
+        }
+        snprintf(console->user, sizeof console->user, "RONNY");
+        m50_mem[0300] = 0; m50_mem[0302] = 0310; m50_mem[0310] = 5;
+        check(nd100_regs(&ctx, &c, 0331, 0300, 0) == MON_ERROR && ctx.halt_requested && m50_mem[0310] == 5,
+              "ND-100 331B another user: not measured, stops by name, nothing written (M113)");
+        memcpy(console->user, user_was, sizeof user_was);
+    }
     /* 134B: the program ends with USER BREAK AT and the address after the MON */
     check(nd100_end_call(&ctx, &c, 0134, 020, 0343, 012) == MON_SUCCESS && ctx.program_ended &&
               ctx.halt_requested && strcmp(out_text, "\r\nUSER BREAK AT      12B\r\n") == 0,

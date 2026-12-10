@@ -16,7 +16,7 @@
   "open_bugs": 60,
   "cpu": {
    "nd100": {
-    "calls_with_form": 105,
+    "calls_with_form": 106,
     "calls_running": 103,
     "variant_rows": 47,
     "built": 38,
@@ -19199,24 +19199,29 @@
     "handler": null
    },
    "state": "not started",
-   "handler_file": null,
-   "stop_sites": 0,
+   "handler_file": "src/handlers/mon_331B_DiskMirroring.c",
+   "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "A the address of a list (function, parameter array, address of the amount word), T 0 and X 0, or T and X the list too, from a background program of SYSTEM: functions 0, 1 and 20B all came back at P+1 with A 106160B, D T X as loaded, and the amount word set to 0. In the NPL source (RP-P2-MSYSU.NPL) MSYSU zeroes the returned amount, then gives a background program whose PASSTYPE is 0 the code NAUT and returns before the function is looked at; that 106160B is NAUT is read from that order, not from a symbol value. The registers of ER-S3WD-MANA-D01 (A 66B, D 0, T 117000B, X 66B) gave the same.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONHA.MAC (rows a to e) and MONGC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), user SYSTEM, 2026-12-10 (nd-lang docs/measurements/moncall-331b-205b-nd100-2026-12-10.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: the manual marks the call ND-100 only (compatibility nd500 false); no ND-500 form was measured."
     },
     "snx": "refused: no registry entry (the .snx door answers -1)"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -19236,10 +19241,16 @@
    "bugs": [],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 4
   },
   {
    "octal": "332B",
