@@ -65,6 +65,16 @@ MonResult mon_work_22B_OutUpTo8Bytes(MonContext* ctx, MonArgs_22B* a) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);  /* 240B Illegal device type */
         return MON_ERROR;
     }
+    /* Device 0: SINTRAN III took the bytes, printed nothing and returned normally to a PLANC-500 program, before and
+     * after 122B of 0 (nd-lang probe DEV505, BUGS.md H19), as 2B of 0 (M13). From an ND-100 program not measured. */
+    if (device_no == 0u) {
+        if (ctx->caller_nd100) {
+            mon_request_halt(ctx, "OutUpTo8Bytes (22B) to device 0 from an ND-100 program: not measured");
+            return MON_ERROR;
+        }
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     /* The error device (2) away from the console is refused as a terminal not reserved (GTOT); 162B, 504B and 2B take it. */
     if (device_no == 2u && mon_session()->terminal_no > 1u) {
         mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);

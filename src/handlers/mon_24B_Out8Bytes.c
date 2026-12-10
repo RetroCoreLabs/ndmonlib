@@ -54,6 +54,16 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
     mon_log(MON_LOG_DEBUG, MON_ID_24B ": IN: DeviceNo=%o, DataAddr=0x%08X",
             device_no, data_addr);
 
+    /* Device 0: SINTRAN III took the bytes, printed nothing and returned normally to a PLANC-500 program, before and
+     * after 122B of 0 (nd-lang probe DEV505, BUGS.md H19), as 2B of 0 (M13). From an ND-100 program not measured. */
+    if (device_no == 0u) {
+        if (ctx->caller_nd100) {
+            mon_request_halt(ctx, "Out8Bytes (24B) to device 0 from an ND-100 program: not measured");
+            return MON_ERROR;
+        }
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if (device_no == 2u && mon_session()->terminal_no > 1u) {   /* the error device away from the console (GTOT) */
         mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);
         return MON_ERROR;

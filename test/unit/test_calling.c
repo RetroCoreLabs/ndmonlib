@@ -3409,6 +3409,29 @@ static void test_plain_device(void)
     check(mon_release_device(3u, IO_FLAG_OUTPUT) == 0, "123B of device 3, output part");
 }
 
+/* Logical device 0: nd-lang probe nd500-probes/DEV505.PLNC, lane 2 2026-12-10 (SINTRAN III VSX/500 L,
+ * PLANC-500 program, user LANE2; nd-lang BUGS.md H19): 2B, 22B, 24B, 162B and 504B all returned normally and
+ * nothing was printed (162B ReturnStatus 0), before and after 122B of 0 (status -1). As 2B of 0 (M2 case 05). */
+static void test_device_0(void)
+{
+    MonContext ctx; MonNd100 c;
+    static const uint32_t calls[4] = { 022u, 024u, 0162u, 0504u };
+    static const char *const names[4] = { "22B", "24B", "162B", "504B" };
+    char what[160];
+    printf("== output calls on logical device 0 (DEV505) ==\n");
+    for (int k = 0; k < 4; k++) {
+        put_desc_call(&ctx, calls[k], 0u);
+        if (calls[k] == 0162u) { ctx.set_i1 = mock_set_i1; last_i1 = 0xF8000072u; }
+        MonResult r = run_nd500(&ctx);
+        snprintf(what, sizeof what, "ND-500 %s to device 0: normal return, nothing printed (DEV505)", names[k]);
+        check(r == MON_SUCCESS && !ctx.error_flag && out_len == 0 && !ctx.halt_requested &&
+              (calls[k] != 0162u || last_i1 == 0u), what);
+    }
+    nd100_init(&c); c.t = 0;
+    check(run_nd100(&ctx, &c, 022) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "not measured") != NULL &&
+          out_len == 0, "ND-100 22B to device 0: not measured, stops by name, nothing printed");
+}
+
 int main(void)
 {
     mon_init();
@@ -3426,6 +3449,7 @@ int main(void)
     test_22B();
     test_162B();
     test_plain_device();
+    test_device_0();
     test_0B();
     test_312B();
     test_262B();

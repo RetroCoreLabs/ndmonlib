@@ -227,3 +227,8 @@ changes:
     old: 'device 3 (paper tape punch 1) wrote the bytes on the console'
     new: 'Device 3 not reserved gives 5 Device not reserved; reserved by the program SINTRAN III takes the bytes (normal return) - there is no punch in the emulator, so the program stops by name. Reserved by another program, and DVIO (511B) to device 3: stop by name (not measured).'
     why: 'Measured 2026-12-10 under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, private pack copy), nd-lang probe tools/image/nd500-probes/DEV504.PLNC (2B, 22B, 24B, 162B, 504B on device 3 before and after 122B); nd-lang BUGS.md H19.'
+  - date: '2026-12-10'
+    field: emulation.return_contract (logical device 0)
+    old: 'device 0 wrote the bytes on the console'
+    new: 'Device 0 takes the bytes, prints nothing, normal return (as 2B of 0). DVIO (511B) keeps its own device-0 path.'
+    why: 'Measured 2026-12-10 under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, private pack copy), nd-lang probe tools/image/nd500-probes/DEV505.PLNC (2B, 22B, 24B, 162B, 504B on device 0 before and after 122B of 0, which gave status -1): all normal returns, nothing printed; nd-lang BUGS.md H19.'

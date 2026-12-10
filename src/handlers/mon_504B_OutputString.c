@@ -110,6 +110,11 @@ MonResult mon_dvouts_write(MonContext* ctx, uint32_t device_no,
         mon_log(MON_LOG_DEBUG, MON_ID_504B ":     Hex: %s", hex_buf);
     }
 
+    /* Device 0: 504B took the bytes, printed nothing and returned normally, before and after 122B of 0 (nd-lang probe
+     * DEV505, BUGS.md H19). DVIO (511B) keeps its own device-0 path below (the prompt on the terminal). */
+    if (device_no == 0u && ctx->mon_number == 0504u) {
+        return MON_SUCCESS;
+    }
     if (mon_is_other_terminal(device_no) && ctx->mon_number != 0504u) {
         mon_request_halt(ctx, "DVIO (511B) to another terminal than the own one was not measured");
         return MON_ERROR;

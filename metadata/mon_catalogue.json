@@ -2244,7 +2244,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_22B_OutUpTo8Bytes.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -2350,11 +2350,16 @@
      "date": "2026-12-10",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 10
   },
   {
    "octal": "23B",
@@ -2463,7 +2468,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_24B_Out8Bytes.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
      "has_form": false,
@@ -2531,11 +2536,16 @@
      "date": "2026-12-10",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 3
   },
   {
    "octal": "25B",
@@ -23692,6 +23702,11 @@
    "tests": [],
    "variants": null,
    "changes": [
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
+    },
     {
      "date": "2026-12-10",
      "what": null,
