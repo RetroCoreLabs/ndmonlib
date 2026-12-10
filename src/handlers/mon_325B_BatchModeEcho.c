@@ -21,7 +21,7 @@ MonResult mon_325B_BatchModeEcho(MonContext* ctx) {
 }
 
 /* ND-100 form (calling.nd100 in the YAML; the manual's MAC example: LDA CTRL, MON 325), measured on
- * lane 2 with nd-lang probe MONHA (SYSTEM on terminal 1, at no time in a MODE or batch job, nd-lang
+ * lane 2 with nd-lang probe MONLA (SYSTEM on terminal 1, at no time in a MODE or batch job, nd-lang
  * docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md): back at P+1 always, D T X as loaded.
  *   A -1 (read the mask of the previous batch or MODE job)   A 0
  *   A 5 (set)                                                 A 5, as loaded
@@ -44,10 +44,10 @@ MonResult mon_work_325B_BatchModeEcho(MonContext* ctx, MonArgs_325B* a) {
                                   "not built"); /* BUGS.md M115 */
             return MON_ERROR;
         }
-        a->OldMask = 0u;   /* MONHA l, n, p */
+        a->OldMask = 0u;   /* MONLA l, n, p */
     } else {
         s->batch_echo_mask = mask;
-        a->OldMask = mask;  /* MONHA m, o: A as loaded */
+        a->OldMask = mask;  /* MONLA m, o: A as loaded */
     }
     mon_set_success(ctx);
     return MON_SUCCESS;

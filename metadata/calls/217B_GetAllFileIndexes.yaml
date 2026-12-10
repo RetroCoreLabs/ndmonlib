@@ -230,17 +230,17 @@ calling:
   nd100:
     measured:
       - what: 'the probe''s own source opened by 50B as file 101B, A 101B, D a 40-word buffer: skip, T 0 (directory 0, user 0: SYSTEM), X 134B, A D as loaded; A 0 P+1 A 132B; A 1 P+1 A 133B; A 177B (not open) P+1 A 132B; T X as loaded on the errors.'
-        evidence: 'nd-lang tools/image/nd100-probes/MONHA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copy, SYSTEM on terminal 1, 2026-12-10 (nd-lang docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md)'
+        evidence: 'nd-lang tools/image/nd100-probes/MONLA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copy, SYSTEM on terminal 1, 2026-12-10 (nd-lang docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md)'
     available: true
     params:
       - {name: FileNo, loc: reg, regs: [A], kind: int16, source: {doc: manual, example: mac, note: 'LDA FILNO; D the remote name buffer (LDA (BUFF, COPY SA DD) is not read for a local file'}}
     result:
-      - {name: DirUserIndex, reg: T, source: {doc: manual, example: mac, note: 'STT INDEX: directory index left byte, user index right byte; MONHA b: 0'}}
-      - {name: ObjectIndex, reg: X, source: {doc: manual, example: mac, note: 'STX OBJIX; MONHA b: 134B'}}
+      - {name: DirUserIndex, reg: T, source: {doc: manual, example: mac, note: 'STT INDEX: directory index left byte, user index right byte; MONLA b: 0'}}
+      - {name: ObjectIndex, reg: X, source: {doc: manual, example: mac, note: 'STX OBJIX; MONLA b: 134B'}}
     return:
       form: skip_on_ok
       error_reg: A
-      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 217; MONHA: skip on success, the code in A at P+1'}
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 217; MONLA: skip on success, the code in A at P+1'}
   nd500:
     available: false
     note: 'Not generated from this block: the ND-500 entry is the registered handler.'
@@ -272,4 +272,4 @@ changes:
     field: calling
     old: (none)
     new: 'calling.nd100: A the file number; skip with T directory/user index (bytes) and X the object index; the code in A at P+1'
-    why: '2 ND-100 programs stopped for want of it (nd-lang docs/not-implemented-stops.md row 17); measured on lane 2 with nd-lang probe MONHA'
+    why: '2 ND-100 programs stopped for want of it (nd-lang docs/not-implemented-stops.md row 17); measured on lane 2 with nd-lang probe MONLA'

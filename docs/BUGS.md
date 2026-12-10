@@ -10,7 +10,7 @@ written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 
 ## M115 - ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B and 325B in or after a job open (open, 2026-12-10)
 
-Measured on lane 2 with nd-lang probe MONHA (SYSTEM on terminal 1, private pack copy), nd-lang
+Measured on lane 2 with nd-lang probe MONLA (SYSTEM on terminal 1, private pack copy), nd-lang
 `docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md`. Built in the work parts
 `mon_work_67B_OutBufferSpace`, `mon_work_217B_GetAllFileIndexes`, `mon_work_325B_BatchModeEcho`.
 

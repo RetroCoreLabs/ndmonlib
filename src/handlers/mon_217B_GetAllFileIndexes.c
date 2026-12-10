@@ -52,7 +52,7 @@
 #include <stdio.h>
 
 /* ND-100 form (calling.nd100 in the YAML; the manual's MAC example), measured on lane 2 with nd-lang
- * probe MONHA (SYSTEM on terminal 1, nd-lang docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md):
+ * probe MONLA (SYSTEM on terminal 1, nd-lang docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md):
  * A the file number, D the address of a buffer for the remote system name (not read or written for a
  * local file). On success the skip return with T the directory index in the left byte and the user
  * index in the right byte, X the object index, A and D as loaded: the probe's own source, opened as

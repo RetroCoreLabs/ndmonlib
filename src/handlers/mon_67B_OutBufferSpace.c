@@ -38,7 +38,7 @@ MonResult mon_67B_OutBufferSpace(MonContext* ctx) {
     return MON_ERROR;
 }
 
-/* ND-100 form (calling.nd100 in the YAML), measured on lane 2 with nd-lang probe MONHA (SYSTEM on
+/* ND-100 form (calling.nd100 in the YAML), measured on lane 2 with nd-lang probe MONLA (SYSTEM on
  * terminal 1, nd-lang docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md): T the device;
  * on success the skip return with the free bytes in A, on an error P+1 with the code in A, D T X as
  * loaded. Lane 2 gave, right after a line of output and again later:
@@ -55,11 +55,11 @@ MonResult mon_work_67B_OutBufferSpace(MonContext* ctx, MonArgs_67B* a) {
     static char why[160];
     const uint32_t dev = a->DeviceNumber & 0177777u;
     if (dev == 1u) {
-        a->NoOfBytes = 0270u;   /* MONHA f, g, q */
+        a->NoOfBytes = 0270u;   /* MONLA f, g, q */
     } else if (dev == 3u && mon_is_plain_char_device(dev)) {
-        a->NoOfBytes = 0200u;   /* MONHA j */
+        a->NoOfBytes = 0200u;   /* MONLA j */
     } else if (dev == 0u || dev == 0177776u) {
-        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B, MONHA h, i */
+        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B, MONLA h, i */
         return MON_ERROR;
     } else {
         snprintf(why, sizeof why, "OutBufferSpace (67B) from an ND-100 program for device %oB is not built",
