@@ -6847,7 +6847,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_104B_SuspendProgram.c",
-   "stop_sites": 6,
+   "stop_sites": 8,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -6898,6 +6898,7 @@
    ],
    "tests": [
     "test_hold_104B_as_sintran",
+    "test_hold_104B_typed_escape",
     "test_hold_104B_waits_outside"
    ],
    "variants": null,
@@ -6926,11 +6927,16 @@
      "date": "2026-12-06",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 11
+   "complexity": 13
   },
   {
    "octal": "105B",
