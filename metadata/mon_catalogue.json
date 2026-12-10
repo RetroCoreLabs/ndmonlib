@@ -3106,7 +3106,7 @@
    "bugs": [
     {
      "id": "M87",
-     "title": "227B SetEscLocalChars on the ND-100: built for terminal 1 and the escape character 33B (open, 2026-12-08)",
+     "title": "227B SetEscLocalChars on the ND-100: built for every terminal and the escape character 33B (open, 2026-12-10)",
      "state": "open"
     }
    ],
@@ -13537,7 +13537,7 @@
    "bugs": [
     {
      "id": "M87",
-     "title": "227B SetEscLocalChars on the ND-100: built for terminal 1 and the escape character 33B (open, 2026-12-08)",
+     "title": "227B SetEscLocalChars on the ND-100: built for every terminal and the escape character 33B (open, 2026-12-10)",
      "state": "open"
     }
    ],
@@ -13546,6 +13546,11 @@
    "changes": [
     {
      "date": "2026-12-08",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-10",
      "what": null,
      "by": null
     }
@@ -13629,6 +13634,11 @@
    "changes": [
     {
      "date": "2026-12-07",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-10",
      "what": null,
      "by": null
     }
@@ -16789,7 +16799,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_276B_EnableLocal.c",
-   "stop_sites": 3,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -16840,11 +16850,16 @@
      "date": "2026-12-08",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 3
   },
   {
    "octal": "277B",
