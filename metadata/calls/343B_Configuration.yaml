@@ -150,10 +150,15 @@ variants:
     what: 'Index 56B and above, functions 1, 2, 4, 5: P+1 with 3201B, the value word kept'
     built: 'mon_work_343B_Configuration, CFG_INDEXES'
     measured: 'nd-lang probe MONIE on lane 2 (indexes 56B-77B gave 3201B for every function)'
+  - id: nd100_terminals
+    cpu: nd100
+    what: 'Function 2 index 22B (TERCNT, the terminals in the timer table): the terminals of the system list, TADs not counted'
+    built: 'mon_work_343B_Configuration, CFG_TERCNT'
+    measured: 'nd-lang probe MONIE on lane 2 gave 50B; the lane-2 terminal list has 40 terminals and 10 TADs (docs/measurements/moncall-336b-nd100-2026-12-05.md, terminal-numbers-2026-12-02.md)'
   - id: nd100_live_count
     cpu: nd100
-    what: 'The counts MNCFG makes from SINTRAN tables: function 2 index 22B, function 5 indexes 20B and 21B'
-    stops: 'no model of the timer table or free RT programs and segments (BUGS.md M67)'
+    what: 'The counts MNCFG makes from SINTRAN tables: function 5 indexes 20B and 21B'
+    stops: 'no model of free RT programs and segments (BUGS.md M67)'
   - id: nd100_f3
     cpu: nd100
     what: 'Function 3 (write the save area)'
@@ -196,3 +201,8 @@ changes:
     old: (none)
     new: 'variants: one row per case and CPU form with its evidence; limits: ndmonlib''s own limits'
     why: 'The MON catalogue and book of ndmonlib (tools/generate_mon_catalogue.py) list the variants and limits per call'
+  - date: '2026-12-11'
+    field: variants
+    old: 'nd100_live_count: function 2 index 22B, function 5 indexes 20B and 21B'
+    new: 'nd100_terminals: function 2 index 22B, the terminals of the system list without the TADs; nd100_live_count: function 5 indexes 20B and 21B'
+    why: 'TERCNT counts the terminals of the timer table (RP-P2-CONFG.NPL); lane 2 gave 50B and its list has 40 terminals besides 10 TADs (MONIE; sintranx PLAN.md H4)'

@@ -588,9 +588,28 @@ static void test_343B_nd100_f3(void)
 static void test_343B_nd100_live_count(void)
 {
     MonContext ctx; MonNd100 c;
-    confg_case(&c, 2, 022);
+    confg_case(&c, 5, 020);
     check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
-          "ND-100 343B function 2 index 22B (terminals, counted live): stopped by name");
+          "ND-100 343B function 5 index 20B (free user RT programs, counted live): stopped by name");
+}
+
+/* Function 2 index 22B, TERCNT (RP-P2-CONFG.NPL): the terminals in the timer table, made from the
+ * system's terminal list; lane 2's list (40 terminals and 10 TADs) gave 50B (MONIE). */
+static void test_343B_nd100_terminals(void)
+{
+    MonContext ctx; MonNd100 c;
+    char why[160];
+    check(mon_system_set_terminals(NULL, 0, why, sizeof why) == 0, "the lane-2 terminal list");
+    confg_case(&c, 2, 022);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 04462 &&
+              nd100_mem[04461] == 050,
+          "ND-100 343B function 2 index 22B with the lane-2 list: skip, value 50B (MONIE)");
+    static const uint16_t three[] = { 1, 044, 045, 01400 };
+    check(mon_system_set_terminals(three, 4, why, sizeof why) == 0, "a list of three terminals and a TAD");
+    confg_case(&c, 2, 022);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && nd100_mem[04461] == 3,
+          "ND-100 343B function 2 index 22B: the terminals of the list, the TAD not counted");
+    (void)mon_system_set_terminals(NULL, 0, why, sizeof why);
 }
 
 static void test_343B(void)
@@ -606,6 +625,7 @@ static void test_343B(void)
     test_343B_nd100_index_56b_up();
     test_343B_nd100_f3();
     test_343B_nd100_live_count();
+    test_343B_nd100_terminals();
     memcpy(ses->user, saved_user, sizeof saved_user);
 }
 

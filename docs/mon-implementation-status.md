@@ -155,7 +155,7 @@ Table columns:
 | `332B` | TerminalLineInfo (TREPP) | In progress | 37 | `mon_332B_TerminalLineInfo` |  |
 | `334B` | GetErrorMessage (GETXM) | In progress | 44 | `mon_334B_GetErrorMessage` |  |
 | `336B` | Terminal (IOMTY) | In progress | 184 | `mon_336B_Terminal` |  |
-| `343B` | Configuration (CONFG) | In progress | 112 | `mon_343B_Configuration` |  |
+| `343B` | Configuration (CONFG) | In progress | 121 | `mon_343B_Configuration` |  |
 | `400B` | ErrorReturn (MACROE) | In progress | 14 | `mon_400B_ErrorReturn` |  |
 | `405B` | SwitchUserBreak (USTRK) | In progress | 14 | `mon_405B_SwitchUserBreak` |  |
 | `412B` | FileAsSegment (FSCNT) | In progress | 78 | `mon_412B_FileAsSegment` |  |

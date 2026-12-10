@@ -53,6 +53,7 @@ MonResult mon_343B_Configuration(MonContext* ctx) {
 #define CFG_ERR(code) (-(int32_t)(code))   /* P+1 with this code in A */
 #define CFG_LIVE      INT32_MIN            /* a count made from SINTRAN's tables: stopped by name */
 #define CFG_BAKS      (INT32_MIN + 1)      /* MXTBPROGS: computed from index 6 */
+#define CFG_TERCNT    (INT32_MIN + 2)      /* TERCNT: the terminals of the system's list, TADs not counted */
 #define CFG_INDEXES   056                  /* 3201 for this index and above (MONIE: 56B-77B) */
 
 /* MONIE (lane 2, user SYSTEM, subindex 0): per index the answer of function 1, 2, 4 and 5. */
@@ -75,7 +76,7 @@ static const int32_t confg_answers[CFG_INDEXES][4] = {
     {CFG_ERR(0201), CFG_ERR(0201), 01, CFG_ERR(0201)},   /* 17B COSMOS SPOOLING */
     {CFG_ERR(0201), CFG_ERR(0201), 0226, CFG_LIVE},   /* 20B USER RTP */
     {CFG_ERR(0201), CFG_ERR(0201), 01625, CFG_LIVE},   /* 21B USER SEGS */
-    {CFG_ERR(0201), CFG_LIVE, 0175, CFG_ERR(0201)},   /* 22B TERMINALS */
+    {CFG_ERR(0201), CFG_TERCNT, 0175, CFG_ERR(0201)},   /* 22B TERMINALS */
     {CFG_ERR(0201), CFG_ERR(0201), 01, CFG_ERR(0201)},   /* 23B TELEFIXES */
     {CFG_ERR(0201), CFG_ERR(0201), 062, CFG_ERR(0201)},   /* 24B SEMAPHORES */
     {CFG_ERR(0201), CFG_ERR(0201), 036, CFG_ERR(0201)},   /* 25B INT. DEV. (TOTAL) */
@@ -141,6 +142,18 @@ MonResult mon_work_343B_Configuration(MonContext* ctx, MonArgs_343B* a) {
         const int32_t generated = confg_answers[6][2];
         const int32_t mxbprogs = confg_answers[6][1];
         v = (generated > mxbprogs) ? mxbprogs : generated;
+    }
+    if (v == CFG_TERCNT) {   /* V:343B.nd100_terminals */
+        /* RP-P2-CONFG.NPL TERCNT: "COUNT NUMBER OF TERMINALS IN TIMER TABLE", one per terminal present
+         * there. The timer table is made at generation from the terminals the system has; here that is
+         * the system's terminal list (mon_system_set_terminals). On lane 2 MONIE gave 50B (40), and the
+         * lane-2 list has 40 terminals besides its ten TADs (1400B-1411B): the TADs are not counted. */
+        const MonSystem* sys = mon_system();
+        uint32_t n = 0u;
+        for (size_t i = 0; i < sys->terminal_count; i++) {
+            if (!mon_terminal_is_tad(sys->terminals[i])) n++;
+        }
+        v = (int32_t)n;
     }
     if (v == CFG_LIVE) {   /* V:343B.nd100_live_count */
         snprintf(reason, sizeof reason,
