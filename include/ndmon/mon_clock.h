@@ -95,6 +95,13 @@ struct MonContext;
  * with nothing set), 0 when the time has gone by and the call is to be answered. */
 int mon_clock_hold_call(struct MonContext* ctx, int64_t ms, const char* reason);
 
+/* The same wait, which also ends at the first byte typed on the own terminal during it
+ * (mon_wait_time_or_typed, ConsoleIO.wait_for_input_until): the call is then made again with
+ * MonContext.wait_result MON_WAIT_WOKEN and wait_left_ms the time still to wait, looks at what was
+ * typed (an ESCAPE is a user break) and otherwise waits for the rest. A console without
+ * wait_for_input_until, a console that is a script, or no run library: mon_clock_hold_call. */
+int mon_clock_hold_call_typed(struct MonContext* ctx, int64_t ms, const char* reason);
+
 /* The same wait, ended early as soon as early() answers 1. early is looked at on the thread that
  * makes the calls (it may look at SINTRAN state and the console), before the wait and between
  * slices of at most MON_CLOCK_SLICE_MS; under a run library each slice is a wait of the program's

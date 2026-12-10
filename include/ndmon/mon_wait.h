@@ -19,6 +19,13 @@
  * (looked at every 20 ms). */
 MonWaitResult mon_wait_time(void* context, uint64_t ticket, int64_t timeout_ms);
 
+/* A wait for time to pass that a typed byte ends (104B, mon_clock_hold_call_typed): context the
+ * served session's hold_wait (MonSession.hold_wait). Reads no byte and touches no other SINTRAN
+ * state. MON_WAIT_WOKEN at once when a byte is typed (ConsoleIO.wait_for_input_until),
+ * MON_WAIT_TIMEOUT after timeout_ms, MON_WAIT_ABORTED when the stop flag is set (looked at every
+ * 20 ms, as mon_wait_time). */
+MonWaitResult mon_wait_time_or_typed(void* context, uint64_t ticket, int64_t timeout_ms);
+
 /* For a handler: the call cannot be answered yet. Nothing is committed; the handler returns
  * MON_SUCCESS and has set no result, error or register. */
 static inline void mon_request_wait(MonContext* ctx, const MonCallWait* w)

@@ -252,6 +252,46 @@ int mon_clock_hold_call(MonContext* ctx, int64_t ms, const char* reason) {
     return 1;
 }
 
+int mon_clock_hold_call_typed(MonContext* ctx, int64_t ms, const char* reason) {
+    MonSession* s = mon_session();
+    const ConsoleIO* con = s ? s->console : NULL;
+    if (!ctx->waits_made || !con || !con->wait_for_input_until || !con->peek_waiting || !con->is_typed ||
+        !con->is_typed(con->context)) {
+        return mon_clock_hold_call(ctx, ms, reason);
+    }
+    const int64_t left = !ctx->wait_retry ? ms : ctx->wait_result == MON_WAIT_TIMEOUT ? 0 : ctx->wait_left_ms;
+    if (left <= 0) return 0;
+    /* The bytes waiting now are not new: the wait ends at the first byte typed after this. */
+    s->hold_wait.stop = ctx->run_stop;
+    s->hold_wait.console = con;
+    s->hold_wait.seen = con->peek_waiting(con->context, NULL, 0);
+    const MonCallWait w = {mon_wait_time_or_typed, (void*)&s->hold_wait, 0, reason, left};
+    mon_request_wait(ctx, &w);
+    return 1;
+}
+
+MonWaitResult mon_wait_time_or_typed(void* context, uint64_t ticket, int64_t timeout_ms) {
+    const struct MonHoldWait* hw = (const struct MonHoldWait*)context;
+    struct timespec t0, t1;
+    (void)ticket;
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (;;) {
+        if (hw->stop && __atomic_load_n(hw->stop, __ATOMIC_ACQUIRE)) return MON_WAIT_ABORTED;
+        (void)clock_gettime(CLOCK_MONOTONIC, &t1);
+        const int64_t gone = (int64_t)(t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
+        if (gone >= timeout_ms) return MON_WAIT_TIMEOUT;
+        /* The console's wait returns at once when a byte is typed. It is given at most 20 ms at a
+         * time only so that the stop flag is looked at as often as mon_wait_time looks at it: the
+         * host sets that flag without waking the console. */
+        const int64_t part = timeout_ms - gone < 20 ? timeout_ms - gone : 20;
+        const int got = hw->console->wait_for_input_until(hw->console->context, hw->seen, part);
+        if (got > 0) return MON_WAIT_WOKEN;   /* a byte typed: the call looks at it (an ESCAPE breaks) */
+        if (got < 0) {                        /* no byte can come: the time only */
+            return mon_wait_time((void*)hw->stop, ticket, timeout_ms - gone);
+        }
+    }
+}
+
 MonWaitResult mon_wait_time(void* context, uint64_t ticket, int64_t timeout_ms) {
     const volatile int* stop = (const volatile int*)context;
     struct timespec t0, t1;

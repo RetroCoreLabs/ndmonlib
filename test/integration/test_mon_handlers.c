@@ -30,6 +30,7 @@
 #include "mon_rt.h"
 #include "mon_batch.h"
 #include "ndmon/mon_clock.h"
+#include "mon_terminal_input.h"
 #include <ftw.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -3886,6 +3887,146 @@ static void test_hold_104B_waits_outside(void) {
     stop = 0;
 }
 
+/* The wait of mon_clock_hold_call_until with no run library (267B) lasts the whole time, measured in
+ * nanoseconds, 30 times (sintranx BUGS S74: a 104B made through it was once seen to wait under
+ * 100 ms for 5 basic time units; that code was not kept, and this path never came back short here). */
+static int never_early(void) {
+    return 0;
+}
+
+static void test_hold_until_whole_time(void) {
+    MonContext ctx;
+    int short_waits = 0;
+    printf("== mon_clock_hold_call_until: the whole time ==\n");
+    for (int round = 0; round < 30; round++) {
+        struct timespec t0, t1;
+        init_ctx(&ctx);
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        const int held = mon_clock_hold_call_until(&ctx, 20, "test", never_early);
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        const int64_t ns = (int64_t)(t1.tv_sec - t0.tv_sec) * 1000000000LL + (t1.tv_nsec - t0.tv_nsec);
+        if (held != 0 || ns < 20000000LL) short_waits++;
+    }
+    check(short_waits == 0, "mon_clock_hold_call_until 20 ms, no run library: never shorter than 20 ms (30 rounds)");
+}
+
+/* A typed console for 104B: the bytes typed are in typed_keys; wait_for_input_until returns at once
+ * when more than `seen` are there, else sleeps its time and gives 0. */
+static uint8_t typed_keys[16];
+static size_t typed_count;
+static size_t typed_waits;
+static int typed_peek(void* c) {
+    (void)c;
+    return typed_count ? typed_keys[0] : -1;
+}
+static int typed_read(void* c) {
+    (void)c;
+    if (!typed_count) return -1;
+    const int k = typed_keys[0];
+    memmove(typed_keys, typed_keys + 1, --typed_count);
+    return k;
+}
+static void typed_write(void* c, int ch) {
+    (void)c;
+    (void)ch;
+}
+static bool typed_available(void* c) {
+    (void)c;
+    return typed_count > 0;
+}
+static size_t typed_peek_waiting(void* c, uint8_t* out, size_t max) {
+    (void)c;
+    for (size_t i = 0; i < max && i < typed_count; i++) out[i] = typed_keys[i];
+    return typed_count;
+}
+static bool typed_is_typed(void* c) {
+    (void)c;
+    return true;
+}
+static int typed_wait_until(void* c, size_t seen, int64_t ms) {
+    (void)c;
+    typed_waits++;
+    if (typed_count > seen) return 1;
+    struct timespec req = {(time_t)(ms / 1000), (long)((ms % 1000) * 1000000L)};
+    nanosleep(&req, NULL);
+    return typed_count > seen ? 1 : 0;
+}
+
+static void type_keys(const char* keys, size_t n) {
+    memcpy(typed_keys + typed_count, keys, n);
+    typed_count += n;
+}
+
+/* 104B of 5 seconds under a run library on a typed terminal; keys typed after the call asked for its
+ * wait. Lane 2, probe TAH (nd-lang docs/measurements/type-ahead-2026-12-09.md section 2 case f):
+ * WHO-IS-ON RETURN and ESCAPE typed during the wait gave USER BREAK at once, and the line was never
+ * run. A byte that is not an ESCAPE: the wait goes on for what is left. */
+static void test_hold_104B_typed_escape(void) {
+    static volatile int stop;
+    ConsoleIO con;
+    memset(&con, 0, sizeof con);
+    con.read_char = typed_read;
+    con.write_char = typed_write;
+    con.char_available = typed_available;
+    con.peek_char = typed_peek;
+    con.peek_waiting = typed_peek_waiting;
+    con.is_typed = typed_is_typed;
+    con.wait_for_input_until = typed_wait_until;
+    ConsoleIO* keep = mon_file_table_get_console();
+    mon_file_table_set_console(&con);
+    printf("== 104B SuspendProgram: a key typed during the wait ==\n");
+    for (int round = 0; round < 2; round++) {   /* 0: a line and ESCAPE, 1: one letter */
+        MonContext ctx;
+        MonWaitState st;
+        struct timespec t0, t1;
+        memset(&st, 0, sizeof st);
+        st.makes_waits = 1;
+        st.stop = &stop;
+        typed_count = 0;
+        typed_waits = 0;
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        mock_write_word(NULL, 0x100, 5u);   /* 5 seconds */
+        mock_write_word(NULL, 0x104, 2u);
+        ctx.arg_count = 2;
+        ctx.arg_addresses[0] = 0x100;
+        ctx.arg_addresses[1] = 0x104;
+        ctx.mon_number = 68;
+        mon_wait_enter(&st, &ctx);
+        check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.wait_requested &&
+                  ctx.call_wait.wait == mon_wait_time_or_typed && ctx.call_wait.timeout_ms == 5000,
+              "104B on a typed terminal: the wait a typed byte ends, of the whole time");
+        check(mon_wait_note(&st, &ctx) == 1 && st.pending, "104B asks for the wait");
+        if (!st.pending) break;
+        if (round == 0) {
+            type_keys("WHO\r\033", 5);
+        } else {
+            type_keys("X", 1);
+        }
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        const MonWaitResult r = mon_wait_make(&st);
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        const long ms = (long)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000);
+        check(r == MON_WAIT_WOKEN && ms < 1000, "104B: the typed byte ends the wait at once");
+        ctx.wait_requested = 0;
+        mon_wait_enter(&st, &ctx);
+        const MonResult again = mon_dispatch(&ctx);
+        if (round == 0) {
+            check(again == MON_ERROR && ctx.halt_requested && ctx.user_break,
+                  "104B: ESCAPE behind typed bytes ends the program with a user break (TAH case f)");
+            check(typed_count == 0 && mon_session()->tin_count == 0,
+                  "104B: the bytes typed before the ESCAPE are thrown away (TAH case f)");
+        } else {
+            check(again == MON_SUCCESS && !ctx.halt_requested && ctx.wait_requested &&
+                      ctx.call_wait.timeout_ms > 4000 && ctx.call_wait.timeout_ms <= 5000,
+                  "104B: a letter typed during the wait: it waits for the rest of the time");
+        }
+        mon_tin_discard();
+    }
+    typed_count = 0;
+    mon_file_table_set_console(keep);
+}
+
 /* A program's thread makes a call after its session has ended: refused by name, nothing reached. */
 static void test_late_call_of_ended_session(void) {
     static MonSession s;
@@ -7716,6 +7857,8 @@ int main(void) {
     test_open_twice_50B_as_sintran();
     test_hold_104B_as_sintran();
     test_hold_104B_waits_outside();
+    test_hold_until_whole_time();
+    test_hold_104B_typed_escape();
     test_late_call_of_ended_session();
     test_263B_as_sintran();
     test_503B_as_sintran();

@@ -109,12 +109,16 @@ extraction:
 emulation:
   status: partial
   ndmonlib_handler: src/handlers/mon_104B_SuspendProgram.c
-  last_updated: '2026-12-01'
+  last_updated: '2026-12-10'
   note: >-
     ND-500 entry. Units 1 to 4 with a count of 0 or more: under a run library the call asks for a
     wait (mon_wait_time), made on the thread of the program, which ends with the time or the stop
     flag of the run; a host with no run library sleeps in the call (mon_clock_hold). Then the
-    normal return. Unit type 0 and the cases not measured stop the program by name.
+    normal return. Unit type 0 and the cases not measured stop the program by name. On a typed
+    terminal whose console can wait for a key (ConsoleIO.wait_for_input_until) the wait also ends
+    at the first byte typed (mon_wait_time_or_typed): the bytes go through the terminal driver, an
+    ESCAPE ends the program at once with USER BREAK at the MON's address and throws away the bytes
+    typed before it; any other byte, and the wait goes on for the time that is left.
   verified:
     - claim: >-
         2 seconds (2, 2): normal return, the clock 2 seconds later; 50 basic time units (50, 1):
@@ -125,7 +129,16 @@ emulation:
         nd-lang probe G104 (PLANC-500 G, 113B GetCurrentTime before and after each call) under
         SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2),
         nd-lang docs/measurements/moncall-104b-2026-12-01.md; ndmonlib test_hold_104B_as_sintran
+    - claim: >-
+        ESCAPE typed during the wait (behind WHO-IS-ON RETURN typed during it): USER BREAK AT 6B
+        (the 104B's address) and the @ at once, before the time was up; WHO-IS-ON was never echoed
+        or run.
+      evidence: >-
+        nd-lang probe TAH (an ND-100 :BPUN, 104B of 5 seconds at 6B) under SINTRAN III VSX/500 L on
+        nd100x (lane 2), nd-lang docs/measurements/type-ahead-2026-12-09.md section 2 case f;
+        ndmonlib test_hold_104B_typed_escape, sintranx test mcp_app type_ahead (sintranx BUGS S74)
   unverified:
+    - "ESCAPE during the wait with a user escape handler (300B) on: not measured; ndmonlib stops by name."
     - "A negative count and unit types above 4: not measured (the probe ended at unit type 0). ndmonlib stops by name."
     - "How SINTRAN III ends the program for unit type 0 is not modelled; ndmonlib stops by name."
   observed_calls:
@@ -189,3 +202,8 @@ changes:
     old: 'the time, whatever the restart flag'
     new: 'a background program''s restart flag set by an XMSG wake-up: back at once, the flag cleared; a flag that comes while it waits, or one left by an ended program, stops by name'
     why: 'nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md; the manual: The execution continues immediately if the program has the restart flag set; ndmonlib BUGS M77'
+  - date: '2026-12-10'
+    field: emulation.note, emulation.verified, emulation.unverified
+    old: 'an ESCAPE typed during the wait was seen only after the whole time'
+    new: 'a byte typed during the wait wakes the program at once (mon_wait_time_or_typed); an ESCAPE ends it with USER BREAK at the MON and the bytes before it are thrown away; with a 300B escape handler on: stops by name'
+    why: 'lane 2 probe TAH case f gave USER BREAK at once (nd-lang docs/measurements/type-ahead-2026-12-09.md); sintranx BUGS S74'

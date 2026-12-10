@@ -95,7 +95,24 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
                               "it waited: not measured");
         return MON_ERROR;
     }
-    if (mon_clock_hold_call(ctx, ms, "104B SuspendProgram")) return MON_SUCCESS;   /* waits, made again */
+    /* A byte typed during the wait wakes the program (mon_clock_hold_call_typed): the bytes go through
+     * the terminal driver as they come in, and an ESCAPE among them ends the program at once with
+     * USER BREAK at this MON's address. Lane 2: probe TAH (a 104B of 5 seconds at 6B), WHO-IS-ON
+     * RETURN and then ESCAPE typed during the wait gave "USER BREAK AT 6B" and the @ at once, and
+     * WHO-IS-ON was never echoed or run (nd-lang docs/measurements/type-ahead-2026-12-09.md section 2
+     * case f; mon_console_poll_user_break throws the bytes before the ESCAPE away). A byte that is not
+     * an ESCAPE: the wait goes on for what is left. */
+    if (ctx->wait_retry && ctx->wait_result == MON_WAIT_WOKEN && mon_console_poll_user_break()) {
+        if (mon_get_user_escape_enabled(1)) {
+            mon_request_halt(ctx, "104B SuspendProgram: ESCAPE during the wait with a user escape handler "
+                                  "(300B) on: not measured");
+            return MON_ERROR;
+        }
+        mon_request_halt(ctx, "User break (ESCAPE)");
+        ctx->user_break = 1;
+        return MON_ERROR;
+    }
+    if (mon_clock_hold_call_typed(ctx, ms, "104B SuspendProgram")) return MON_SUCCESS;   /* waits, made again */
     if (flag && *flag != 0u) {
         mon_request_halt(ctx, "104B SuspendProgram: an XMSG message reached the program's woken port while "
                               "it waited: not measured");

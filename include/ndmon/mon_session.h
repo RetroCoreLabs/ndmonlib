@@ -309,6 +309,15 @@ typedef struct MonSession {
     /* The end of the time a 104B or 267B waits for, made again in slices (mon_clock_hold_call_until):
      * monotonic milliseconds. Valid while the same call is made again (MonContext.wait_retry). */
     int64_t       hold_deadline_ms;
+    /* What the wait of a 104B looks at on the program's thread (mon_clock_hold_call,
+     * mon_wait_time_or_typed): the run's stop flag, the own terminal's console and the number of
+     * input bytes waiting when the wait was asked for. Written on the thread that makes the calls
+     * just before the wait is asked for; read only by that wait, while the program waits. */
+    struct MonHoldWait {
+        const volatile int* stop;
+        const ConsoleIO*    console;
+        size_t              seen;
+    } hold_wait;
     /* The host's program thread does the input waits (mon_console_wait_begin), so that the
      * thread that owns the SINTRAN state never waits for a key: a read of a whole line from a
      * typed console (503B, 511B) then waits, not committed, until the line is there, in place

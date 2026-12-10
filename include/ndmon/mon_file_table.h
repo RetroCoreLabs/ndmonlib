@@ -783,6 +783,16 @@ typedef struct {
      * of a line read by mon_feed_typed_line. A host that shows the echo apart from the program's
      * own output gives this. NULL: the echo goes to write_char, as every other output byte. */
     void (*write_echo)(void* ctx, int ch);
+    /* Optional: BLOCK until more than `seen` input bytes are waiting (typed and not read), or until
+     * timeout_ms has passed. 1 more bytes are waiting; 0 the time is up (or the host woke the wait);
+     * -1 no byte can come any more. Never reads a byte. Made on the program's thread, as
+     * wait_for_input. The wait of 104B (mon_clock_hold_call) waits on it, so that a byte typed during
+     * the wait wakes the program at once: SINTRAN III's terminal driver looks at every typed byte when
+     * it comes in and calls ESCAPE for an escape character (MP-P2-TERM-DRIV 054756B), and lane 2 gave
+     * USER BREAK at once for an ESCAPE typed during a 104B (nd-lang
+     * docs/measurements/type-ahead-2026-12-09.md section 2 case f). NULL: the wait is for the time
+     * only, and an ESCAPE typed during it is seen after it. */
+    int (*wait_for_input_until)(void* ctx, size_t seen, int64_t timeout_ms);
 } ConsoleIO;
 
 /* Whether a terminal read that ends at a break character or after `want` bytes
