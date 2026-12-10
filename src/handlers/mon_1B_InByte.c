@@ -63,7 +63,7 @@ MonResult mon_1B_InByte(MonContext* ctx) {
  * 2 when ESCAPE ended the program. */
 static void moned_off(MonSession* s) {
     s->moned_on = false;
-    s->line_edit.cut_long = false;   /* the @ prompt shares the editor: its cut is not measured */
+    s->line_edit.cut_long = false;   /* the @ prompt shares the editor: its front end sets the cut itself */
 }
 
 /* ESCAPE typed while MONED reads, measured on lane 2 (nd-lang
@@ -99,7 +99,10 @@ static int moned_read_line(MonContext* ctx) {
         (void)mon_set_echo_strategy(1u, 1, NULL);
         mon_edit_begin(ed);
         ed->driver_echoes = true;
-        ed->cut_long = true;   /* CWRIT's cut at index 150, measured in MONED only */
+        ed->cut_long = true;   /* CWRIT's cut at index 150, measured in MONED and at the @ prompt */
+        /* VDUTT 026655, the routine EDIT and MONED share: the own terminal's type word decides
+         * the display form of CTRL-A, -Q, -W (measured at the @ prompt, mon_edit_display_type) */
+        ed->display = mon_edit_display_type((int)mon_get_terminal_type(1u));
         s->moned_on = true;
     }
     for (;;) {

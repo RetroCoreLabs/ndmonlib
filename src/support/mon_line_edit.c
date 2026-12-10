@@ -103,18 +103,20 @@ static int getol(MonLineEdit *ed) /* GETOL 026677: OREAD; on the CR, B-144 back 
     return c;
 }
 
-/* CWRIT 027245 at the end of the line. With cut_long (MONED) the line holds MON_EDIT_CUT bytes and
- * the cut at index 150 (027257) is made by sintran_key and cut_return, the measured cases. Without
- * it a byte past MON_EDIT_MAX is refused (the @ prompt: index 150 not measured, sintranx BUGS.md S65). */
+/* CWRIT 027245 at the end of the line. With cut_long (MONED, and the @ prompt when its front end
+ * sets it) the line holds MON_EDIT_CUT bytes and the cut at index 150 (027257) is made by
+ * sintran_key and cut_return, the measured cases (MONED and the @ prompt alike on lane 2). Without
+ * it a byte past MON_EDIT_MAX is refused (sintranx's @ prompt until it sets cut_long, sintranx
+ * BUGS.md S65). */
 static void cwrit(MonLineEdit *ed, int c)
 {
     if (ed->cut_long)
     {
-        /* MONED: only a typed character (sintran_key) and RETURN reaching index 150 were measured;
+        /* Only a typed character (sintran_key) and RETURN reaching index 150 were measured;
          * a key that stores more than one byte (CTRL-C, CTRL-D, TAB, ...) reaching it was not. */
         if (ed->len >= MON_EDIT_CUT)
         {
-            ed->not_measured = "MONED: a control key stored a byte at index 150B (TOO LONG STRING), not measured";
+            ed->not_measured = "EDIT: a control key stored a byte at index 150B (TOO LONG STRING), not measured";
             return;
         }
         ed->text[ed->len] = (char)c;
@@ -163,11 +165,18 @@ static bool srcho(const MonLineEdit *ed, int x)
 }
 
 /* ETCI 027157-027204 on a key already read: 7 bits; a-} to A-] unless both lower-case bits are
- * set (027160-027176); the driver's echo; CR prints CR LF (027200). */
-static int etci(MonLineEdit *ed, int key)
+ * set (027160-027176); the driver's echo when with_echo; CR prints CR LF (027200).
+ * The character read after CTRL-O, -P, -V, -X or -Z gets no echo from the terminal driver: on lane 2
+ * at the @ prompt (old line ABCDEFG) CTRL-O D printed only ABC, CTRL-P D %%%, CTRL-X D %%%%, CTRL-Z D
+ * ABCD, CTRL-V a A and CTRL-V CTRL-B &B (nd-lang docs/measurements/at-prompt-edit-lane2-2026-12-10.md
+ * section 2). How the driver's echo is switched off for it (027127-027156) is not read. */
+static int etci(MonLineEdit *ed, int key, bool with_echo)
 {
     int c = key & 0177;
-    driver_echo(ed, c);
+    if (with_echo)
+    {
+        driver_echo(ed, c);
+    }
     if (!ed->keep_lower && c >= 0141 && c <= 0175)
     {
         c -= 040;
@@ -594,9 +603,9 @@ static const char TOO_LONG[] = "\r\nTOO LONG STRING\r\n";
 static MonEditResult cut_return(MonLineEdit *ed)
 {
     const size_t n = sizeof TOO_LONG - 1u;
-    if (ed->cut_pending && ed->len >= MON_EDIT_CUT)
+    if (ed->cut_done && ed->len >= MON_EDIT_CUT)
     {
-        ed->not_measured = "MONED: RETURN at index 150B after an earlier cut in the same line, not measured";
+        ed->not_measured = "EDIT: RETURN at index 150B after an earlier cut in the same line, not measured";
         return MON_EDIT_MORE;
     }
     if (ed->cut_pending)
@@ -631,9 +640,9 @@ static MonEditResult sintran_key(MonLineEdit *ed, int key)
     {
         const int which = ed->pending;
         ed->pending = 0;
-        return key_with_char(ed, which, etci(ed, key));
+        return key_with_char(ed, which, etci(ed, key, false));
     }
-    int c = etci(ed, key);
+    int c = etci(ed, key, true);
     if (c == KEY_DEL)
     {
         c = 001; /* 026126 */
@@ -647,9 +656,23 @@ static MonEditResult sintran_key(MonLineEdit *ed, int key)
         }
         if (ed->cut_long && ed->cut_pending)
         {
-            ed->not_measured = "MONED: a control key after the line was cut at index 150B (TOO LONG STRING "
-                               "not yet printed), not measured";
-            return MON_EDIT_MORE;
+            /* Lane 2, @ prompt (nd-lang docs/measurements/at-prompt-edit-lane2-2026-12-10.md
+             * section 1): after a cut, CTRL-A printed the waiting message first, then its own
+             * output - 105 X then CTRL-A: "\r\nTOO LONG STRING\r\n" and BELL (nothing typed since
+             * the cut); 105 X, Y, CTRL-A: the message and ^ (Y rubbed out); 105 X, Y, CTRL-Q: the
+             * message and _ CR LF. RETURN then gave the empty line. CTRL-K is CTRL-Q's entry 026360
+             * in the table 026016. Other control keys here were not measured. */
+            if (c != 001 && c != 021 && c != 013)
+            {
+                ed->not_measured = "EDIT: a control key other than CTRL-A, CTRL-Q, CTRL-K after the line was cut at index 150B "
+                                   "(TOO LONG STRING not yet printed), not measured";
+                return MON_EDIT_MORE;
+            }
+            for (size_t i = 0; i < sizeof TOO_LONG - 1u; i++)
+            {
+                put(ed, TOO_LONG[i]);
+            }
+            ed->cut_pending = false;
         }
         return control_key(ed, c);
     }
@@ -661,15 +684,16 @@ static MonEditResult sintran_key(MonLineEdit *ed, int key)
          * CR LF, and the program got YZ (COS-CONN-TO-E02 answered Illegal command). */
         if (ed->len >= MON_EDIT_CUT)
         {
-            if (ed->cut_pending)
+            if (ed->cut_done)
             {
-                ed->not_measured = "MONED: a second cut at index 150B in one line, not measured";
+                ed->not_measured = "EDIT: a second cut at index 150B in one line, not measured";
                 return MON_EDIT_MORE;
             }
             ed->len = 0;
             ed->text[0] = '\0';
             ed->pos = 0;
             ed->cut_pending = true;
+            ed->cut_done = true;
         }
         else
         {
@@ -702,6 +726,12 @@ static MonEditResult sintran_key(MonLineEdit *ed, int key)
     }
     return MON_EDIT_MORE;
 }
+bool mon_edit_display_type(int type)
+{
+    /* 026656-026663: LDA ,X -17; BSKP ONE 150 DA (bit 13); BSKP ONE 160 DA (bit 14) */
+    return (type & 060000) == 060000;
+}
+
 void mon_edit_init(MonLineEdit *ed)
 {
     if (ed == NULL)
@@ -724,6 +754,7 @@ void mon_edit_begin(MonLineEdit *ed)
     ed->insert = false; /* 026103 */
     ed->pending = 0;
     ed->cut_pending = false;
+    ed->cut_done = false;
     ed->not_measured = NULL;
     ed->text[0] = '\0';
     ed->len = 0;

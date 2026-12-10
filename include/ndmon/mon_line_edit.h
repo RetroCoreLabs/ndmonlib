@@ -61,10 +61,14 @@ typedef struct MonLineEdit
      * docs/measurements/moned-long-line-escape-lane2-2026-12-10.md): the typed character that
      * would stand at index 150 (the 105th) is not kept, the line starts again empty, and
      * "\r\nTOO LONG STRING\r\n" is printed when the line ends, before RETURN's CR LF; a RETURN
-     * that is itself the 105th byte prints CR LF, the message, and gives an empty line. Off
-     * (false) the old refusal at MON_EDIT_MAX stays (the @ prompt: not measured, sintranx S65). */
+     * that is itself the 105th byte prints CR LF, the message, and gives an empty line. The @
+     * prompt does the same (lane 2, nd-lang docs/measurements/at-prompt-edit-lane2-2026-12-10.md
+     * section 1), and there CTRL-A, CTRL-Q after a cut print the message before their own output.
+     * A front end that sets it must stop by name on not_measured. Off (false) the old refusal at
+     * MON_EDIT_MAX stays (sintranx's @ prompt until it sets this, sintranx BUGS.md S65). */
     bool   cut_long;
     bool   cut_pending;            /* a cut was made; the message waits for the line's end */
+    bool   cut_done;               /* a cut was made in this line (a second one is not measured) */
     const char *not_measured;      /* set by a key whose case was not measured (cut_long only):
                                     * the caller stops by name with this text */
 
@@ -72,6 +76,14 @@ typedef struct MonLineEdit
     size_t echo_len;
     bool   echoed;                  /* false: the front end must draw the line from text and pos */
 } MonLineEdit;
+
+/** VDUTT 026655 on a terminal type word (input datafield word -17, CTTYP, as SET-TERMINAL-TYPE
+ *  stores it): true when bits 13 (BS handled) and 14 (VDU) are both set. Lane 2 (nd-lang
+ *  docs/measurements/at-prompt-edit-lane2-2026-12-10.md section 3): after SET-TERMINAL-TYPE 166147B
+ *  (TDV 2200/9S 25 NOTIS, GET-TERMINAL-TYPE -5017) CTRL-A, CTRL-W and CTRL-Q rubbed out with BS SP
+ *  BS; after SET-TERMINAL-TYPE ,103 (the word 103, GET-TERMINAL-TYPE 103) and with type 0 they
+ *  printed ^, \ and _ CR LF. */
+bool mon_edit_display_type(int type);
 
 /** Empty editor: empty old and new line, not a display terminal, lower case made upper. */
 void mon_edit_init(MonLineEdit *ed);

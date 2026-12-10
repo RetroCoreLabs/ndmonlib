@@ -4473,11 +4473,13 @@ static void test_nd100_device0_line_reader(void) {
           "ND-100 1B device 0: RETURN as the 105th byte: CR LF, TOO LONG STRING, the empty line (lane 2)");
     /* After a cut, a control key before RETURN was not measured: stops by name. */
     memset(longline, 'X', 105);
-    strcpy(&longline[105], "\001\r");
+    /* CTRL-A and CTRL-Q after a cut were measured at the @ prompt (the same EDIT code; nd-lang
+     * docs/measurements/at-prompt-edit-lane2-2026-12-10.md); CTRL-C was not. */
+    strcpy(&longline[105], "\003\r");
     in503_text = longline; in503_pos = 0;
     check(nd100_inbt0(&ctx, &c) == MON_ERROR && ctx.halt_requested && !ctx.program_ended &&
               strstr(ctx.halt_reason, "150B") != NULL,
-          "ND-100 1B device 0: CTRL-A after the cut stops by name");
+          "ND-100 1B device 0: CTRL-C after the cut stops by name");
     check(!mon_session()->line_edit.cut_long, "ND-100 1B device 0: the cut is MONED's only, off after a stop");
     /* ESCAPE while MONED reads (lane 2: AB then ESCAPE gave AB, then the @ with its CR LF, no USER
      * BREAK AT): the program ends as at MON 0B, through the driver's ESCAPE step. */

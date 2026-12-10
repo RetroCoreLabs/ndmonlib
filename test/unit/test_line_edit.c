@@ -92,9 +92,11 @@ static void test_line_edit_sintran_search_keys(void)
     /* CTRL-O 026311 then x: copy up to, not including, x. */
     (void)edit_after("WXYZ", "", 017, false);
     check(g_ed.pending == 017 && g_ed.echo_len == 0, "CTRL-O 026311 then x: copy up to, not including, x (15)");
-    (void)mon_edit_key(&g_ed, 'y'); /* ETCI makes it Y; the driver echoes y */
+    (void)mon_edit_key(&g_ed, 'y'); /* ETCI makes it Y; the driver does not echo it */
     check(strcmp(g_ed.text, "WX") == 0 && g_ed.old_pos == 2, "CTRL-O then y: WX copied, old position on Y (16)");
-    check(g_ed.echo_len == 3 && memcmp(g_ed.echo, "yWX", 3) == 0, "CTRL-O then y: the driver echoes y, then WX printed (17)");
+    /* Lane 2, @ prompt, old line ABCDEFG: CTRL-O D printed ABC and no D (nd-lang
+     * docs/measurements/at-prompt-edit-lane2-2026-12-10.md section 2). */
+    check(g_ed.echo_len == 2 && memcmp(g_ed.echo, "WX", 2) == 0, "CTRL-O then y: no echo of y, WX printed (17)");
     /* CTRL-Z 032: up to and including x. */
     (void)edit_after("WXYZ", "", 032, false);
     (void)mon_edit_key(&g_ed, 'Y');
@@ -102,14 +104,22 @@ static void test_line_edit_sintran_search_keys(void)
     /* CTRL-P 020: skip up to, not including, x; % each. CTRL-X 030: including x. */
     (void)edit_after("WXYZ", "", 020, false);
     (void)mon_edit_key(&g_ed, 'Y');
-    check(g_ed.len == 0 && g_ed.old_pos == 2 && memcmp(g_ed.echo, "Y%%", 3) == 0, "CTRL-P 020: skip up to, not including, x; % each. CTRL-X 030: including x (19)");
+    check(g_ed.len == 0 && g_ed.old_pos == 2 && g_ed.echo_len == 2 && memcmp(g_ed.echo, "%%", 2) == 0, "CTRL-P 020: skip up to, not including, x; % each, no echo of x (lane 2: CTRL-P D gave %%%) (19)");
     (void)edit_after("WXYZ", "", 030, false);
     (void)mon_edit_key(&g_ed, 'Y');
-    check(g_ed.len == 0 && g_ed.old_pos == 3 && memcmp(g_ed.echo, "Y%%%", 4) == 0, "CTRL-P 020: skip up to, not including, x; % each. CTRL-X 030: including x (20)");
+    check(g_ed.len == 0 && g_ed.old_pos == 3 && g_ed.echo_len == 3 && memcmp(g_ed.echo, "%%%", 3) == 0, "CTRL-X 030: including x, no echo of x (lane 2: CTRL-X D gave %%%%) (20)");
+    /* CTRL-Z: lane 2 CTRL-Z D on ABCDEFG printed ABCD, no D of the driver. */
+    (void)edit_after("ABCDEFG", "", 032, false);
+    (void)mon_edit_key(&g_ed, 'D');
+    check(g_ed.echo_len == 4 && memcmp(g_ed.echo, "ABCD", 4) == 0, "CTRL-Z then D: ABCD printed, no echo of D (lane 2) (20a)");
+    /* CTRL-V a: lane 2 printed A once (EDIT's TCO of the upper-case character), no a of the driver. */
+    (void)edit_after("ABCDEFG", "", 026, false);
+    (void)mon_edit_key(&g_ed, 'a');
+    check(g_ed.echo_len == 1 && g_ed.echo[0] == 'A' && strcmp(g_ed.text, "A") == 0, "CTRL-V then a: A printed once, A stored (lane 2) (20b)");
     /* Not in the rest of the old line: BELL (SRCHO 026711). */
     (void)edit_after("WXYZ", "", 017, false);
     (void)mon_edit_key(&g_ed, 'Q');
-    check(g_ed.len == 0 && g_ed.echo_len == 2 && g_ed.echo[1] == '\a', "Not in the rest of the old line: BELL (SRCHO 026711) (21)");
+    check(g_ed.len == 0 && g_ed.echo_len == 1 && g_ed.echo[0] == '\a', "Not in the rest of the old line: BELL (SRCHO 026711) (21)");
     /* CTRL-V 026522: x stored as it is; a control character printed & and x + 100. */
     (void)edit_after("", "A", 026, false);
     (void)mon_edit_key(&g_ed, 001);
@@ -134,10 +144,70 @@ static void test_line_edit_sintran_display_terminal(void)
     /* Not a display terminal: CTRL-A on an empty line is BELL (026165). */
     check(strcmp(edit_after("", "", 001, false), "\a") == 0, "Not a display terminal: CTRL-A on an empty line is BELL (026165) (28)");
     check(strcmp(edit_after("", "X", 0177, false), "^") == 0 && g_ed.len == 0, "Not a display terminal: CTRL-A on an empty line is BELL (026165) - DEL 026126 (29)"); /* DEL 026126 */
+    /* What makes a display terminal, lane 2 (at-prompt-edit-lane2-2026-12-10.md section 3): the
+     * type word 166147B (GET-TERMINAL-TYPE -5017) gave BS SP BS; the word 103 and 0 did not. */
+    check(mon_edit_display_type(-5017) && mon_edit_display_type(0166147), "VDUTT: type word 166147B is a display terminal (29a)");
+    check(!mon_edit_display_type(103) && !mon_edit_display_type(0), "VDUTT: type words 103 and 0 are not display terminals (29b)");
+}
+
+/* The cut at index 150 at the @ prompt (cut_long set by the front end), as lane 2 printed it
+ * (nd-lang docs/measurements/at-prompt-edit-lane2-2026-12-10.md section 1). The echo holds the
+ * driver's echo of a typed character (driver_echoes false, as sintranx's @ prompt). */
+static void cut_start(int xs)
+{
+    mon_edit_init(&g_ed);
+    g_ed.cut_long = true;
+    mon_edit_begin(&g_ed);
+    for (int i = 0; i < xs; i++)
+    {
+        (void)mon_edit_key(&g_ed, 'X');
+    }
+}
+
+static void test_line_edit_at_prompt_cut(void)
+{
+    /* A1: 104 X, X, GET-TERMINAL-TYPE , RETURN: the message before RETURN's CR LF, the command ran. */
+    cut_start(105);
+    check(g_ed.len == 0 && g_ed.cut_pending && g_ed.echo_len == 1 && g_ed.echo[0] == 'X', "@ cut: the 105th X echoed, the line starts again (30)");
+    (void)type_text(&g_ed, "GET-TERMINAL-TYPE ,");
+    check(mon_edit_key(&g_ed, '\r') == MON_EDIT_DONE && strcmp(g_ed.text, "GET-TERMINAL-TYPE ,") == 0, "@ cut A1: the line after the cut is the command (31)");
+    check(g_ed.echo_len == 21 && memcmp(g_ed.echo, "\r\nTOO LONG STRING\r\n\r\n", 21) == 0, "@ cut A1: TOO LONG STRING, then RETURN's CR LF (32)");
+    /* A3: 104 X then RETURN: CR LF, the message, the empty line. */
+    cut_start(104);
+    check(mon_edit_key(&g_ed, '\r') == MON_EDIT_DONE && g_ed.len == 0, "@ cut A3: RETURN as the 105th byte gives the empty line (33)");
+    check(g_ed.echo_len == 21 && memcmp(g_ed.echo, "\r\n\r\nTOO LONG STRING\r\n", 21) == 0, "@ cut A3: CR LF, then TOO LONG STRING (34)");
+    /* A6: 105 X then CTRL-A: the message, then BELL (nothing typed since the cut). */
+    cut_start(105);
+    (void)mon_edit_key(&g_ed, 001);
+    check(g_ed.not_measured == NULL && g_ed.echo_len == 20 && memcmp(g_ed.echo, "\r\nTOO LONG STRING\r\n\a", 20) == 0, "@ cut A6: CTRL-A prints the message, then BELL (35)");
+    check(mon_edit_key(&g_ed, '\r') == MON_EDIT_DONE && g_ed.len == 0 && g_ed.echo_len == 2, "@ cut A6: RETURN then gives the empty line, only CR LF (36)");
+    /* C1-C4: 105 X, Y, CTRL-A: the message and ^. */
+    cut_start(105);
+    (void)mon_edit_key(&g_ed, 'Y');
+    (void)mon_edit_key(&g_ed, 001);
+    check(g_ed.len == 0 && g_ed.echo_len == 20 && memcmp(g_ed.echo, "\r\nTOO LONG STRING\r\n^", 20) == 0, "@ cut C3: Y, CTRL-A: the message and ^ (37)");
+    /* C5-C8: 105 X, Y, CTRL-Q: the message and _ CR LF. */
+    cut_start(105);
+    (void)mon_edit_key(&g_ed, 'Y');
+    (void)mon_edit_key(&g_ed, 021);
+    check(g_ed.len == 0 && g_ed.echo_len == 22 && memcmp(g_ed.echo, "\r\nTOO LONG STRING\r\n_\r\n", 22) == 0, "@ cut C7: Y, CTRL-Q: the message and _ CR LF (38)");
+    /* Not measured: another control key after a cut stops by name. */
+    cut_start(105);
+    (void)mon_edit_key(&g_ed, 003);
+    check(g_ed.not_measured != NULL, "@ cut: CTRL-C after a cut is not measured, the caller stops by name (39)");
+    /* Not measured: a second cut in one line, even after the message was printed. */
+    cut_start(105);
+    (void)mon_edit_key(&g_ed, 001);
+    for (int i = 0; i < 105; i++)
+    {
+        (void)mon_edit_key(&g_ed, 'X');
+    }
+    check(g_ed.not_measured != NULL, "@ cut: a second cut in one line is not measured, the caller stops by name (40)");
 }
 
 int main(void)
 {
+    test_line_edit_at_prompt_cut();
     test_line_edit_line_limit();
     test_line_edit_sintran_copy_keys();
     test_line_edit_sintran_search_keys();

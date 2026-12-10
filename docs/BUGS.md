@@ -8,6 +8,31 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M114 - The @ prompt's line editor (EDIT 026060): the 105th byte, the display form, the echo after CTRL-O, -P, -V, -X, -Z built as measured; lower case kept and the rest below open (open, 2026-12-10)
+
+Measured on lane 2 at the @ prompt (nd-lang docs/measurements/at-prompt-edit-lane2-2026-12-10.md, sintranx
+BUGS.md S65), built in src/support/mon_line_edit.c:
+- The character read after CTRL-O, -P, -V, -X, -Z gets no echo from the terminal driver (old line ABCDEFG:
+  CTRL-O D printed ABC, CTRL-P D %%%, CTRL-X D %%%%, CTRL-Z D ABCD, CTRL-V a A). The editor echoed it.
+- The cut at index 150B is as in MONED (M112); CTRL-A and CTRL-Q after a cut print TOO LONG STRING first, then
+  their own output (BELL or ^; _ CR LF); CTRL-K shares CTRL-Q's entry 026360. Built for any front end that
+  sets MonLineEdit.cut_long (MONED does). A second cut in a line is now known even after the message
+  (MonLineEdit.cut_done).
+- The display form of CTRL-A, -Q, -W comes from bits 13 and 14 of the terminal type word (CTTYP, input
+  datafield -17): 166147B gave BS SP BS, the word 103 and 0 did not. mon_edit_display_type; MONED sets
+  MonLineEdit.display from the own terminal's type (mon_get_terminal_type(1)), VDUTT being shared code.
+Tests: test_line_edit 11 checks failed before, 0 now; test_mon_handlers' MONED check of an unmeasured key
+after a cut now uses CTRL-C.
+
+Open:
+- Lower case kept (ETCI 027160, terminal word 3 bit 5 and word -22 bit 7): TERMINAL-MODE YES and NO and the
+  type word 166147B all gave upper case in the line; what sets word -22 bit 7 is not known. Upper case always.
+- MONED: ndmonlib's terminal driver echoes every printing character after MON 3, also the one read after
+  CTRL-O, -P, -V, -X, -Z; on lane 2 that echo was measured only at the @ prompt (no echo). Not changed.
+- After a cut: control keys other than CTRL-A, CTRL-Q, CTRL-K, a second cut, a control key storing the
+  byte at index 150B: not measured, stop by name (not_measured).
+- sintranx's @ prompt does not set cut_long nor display from the type word yet (sintranx S65).
+
 ## M113 - 331B DiskMirroring and 205B from an ND-100 program: what is not measured (open, 2026-12-10)
 
 331B (MSYSU) is built for a background program of SYSTEM only (mon_331B_DiskMirroring.c): A the
@@ -78,12 +103,13 @@ failed before, 0 now.
 
 Open, and stopped by name:
 - ESCAPE while MONED reads with a 300B escape handler on: not measured.
-- After a cut at index 150B: a control key before RETURN, a second cut in the same line; and a control
-  key (CTRL-C, CTRL-D, TAB, ...) storing the byte at index 150B: not measured.
+- After a cut at index 150B: a control key other than CTRL-A, CTRL-Q, CTRL-K before RETURN (the first two
+  measured at the @ prompt, CTRL-K their shared entry, M114), a second cut in the same line; and a control key (CTRL-C, CTRL-D, TAB,
+  ...) storing the byte at index 150B: not measured.
 - Not built, no stop possible here: after AB then ESCAPE at C-T:, lane 2 answered a RETURN alone at the
   next @ with AMBIGUOUS COMMAND (after ESCAPE as the first key, nothing); why is not read.
 - The lower-case bits of the terminal record (word 3 bit 5, word -22 bit 7) that make ETCI keep
-  lower case: not modelled, as in mon_s3cp.c; upper case always.
+  lower case: not modelled, as in mon_s3cp.c; upper case always (M114).
 
 ## M111 - 54B DeleteFile with an empty name: SINTRAN III gave 057B as SYSTEM and 056B as LANE2 (open, 2026-12-09)
 
