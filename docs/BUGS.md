@@ -8,6 +8,20 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M116 - ND-100 form of 315B LAMUFunction (2026-12-11): the measured answers with no LAMU defined built; creating a LAMU and the rest open (open, 2026-12-11)
+
+Measured on lane 2 with nd-lang probes MONLB and MONLC (SYSTEM on terminal 1, private pack copies), nd-lang
+`docs/measurements/moncall-315b-nd100-2026-12-11.md`; built in `mon_work_315B_LAMUFunction`. A the address of
+a list of the addresses of Func, Para2, Para3, Para4; errors at P+1 with the code in A, success the skip
+return with A 0; D T X and the cells as loaded. Function 0 or 13B and above 174B; LAMU 0, 77B, 377B, 400B
+271B; functions 2, 3, 7, 10B on LAMU 1 (10B also 2) 300B; function 4 on 1 and 2 276B, on 177777B success;
+function 4 with para3 and para4 1 274B; functions 11B and 12B with para2 0 277B. No LAMU can exist here,
+since function 1 stops by name, as none existed on the measured pack.
+
+Open, each stops by name: function 1 (create), and so any LAMU that exists or is connected; LAMU numbers 3
+to 76B and above 400B; any other para3/para4; a LAMU number not measured for its function. The ND-500 form.
+The value TELNET-SERV-B05 and XBU0001R pass as para2 to function 4 was not found.
+
 ## M115 - ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B and 325B in or after a job open (open, 2026-12-10)
 
 Measured on lane 2 with nd-lang probe MONLA (SYSTEM on terminal 1, private pack copy), nd-lang

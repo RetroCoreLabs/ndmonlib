@@ -8143,6 +8143,49 @@ static void test_nd100_217B_67B_325B(void) {
     s->mode_job_started = false;
 }
 
+/* 315B LAMUFunction from an ND-100 program (nd-lang probes MONLB and MONLC on lane 2, no LAMU defined;
+ * nd-lang docs/measurements/moncall-315b-nd100-2026-12-11.md; BUGS.md M116). A the list at 0300 of the
+ * addresses 0310-0313 of Func, Para2, Para3, Para4. */
+static MonResult lamu_call(MonContext* ctx, MonNd100* c, uint16_t fn, uint16_t p2, uint16_t p3, uint16_t p4) {
+    m50_mem[0300] = 0310; m50_mem[0301] = 0311; m50_mem[0302] = 0312; m50_mem[0303] = 0313;
+    m50_mem[0310] = fn; m50_mem[0311] = p2; m50_mem[0312] = p3; m50_mem[0313] = p4;
+    return nd100_call4(ctx, c, 0315, 0300, 022, 033, 044);
+}
+
+static void test_nd100_315B(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 315B, ND-100 form (nd-lang MONLB, MONLC) ==\n");
+    memset(m50_mem, 0, sizeof m50_mem);
+    static const struct { uint16_t fn, p2, p3, p4, code; const char* what; } rows[] = {
+        { 0, 0, 0, 0, 0174, "function 0: 174B (MONLB f)" },
+        { 013, 1, 0, 0, 0174, "function 13B: 174B (MONLC m)" },
+        { 0177777, 0, 0, 0, 0174, "function 177777B: 174B (MONLB a)" },
+        { 010, 1, 0, 0, 0300, "function 10B LAMU 1: 300B not defined (MONLC b)" },
+        { 010, 2, 0, 0, 0300, "function 10B LAMU 2: 300B (MONLC c)" },
+        { 010, 0, 0, 0, 0271, "function 10B LAMU 0: 271B (MONLC a)" },
+        { 3, 1, 0, 0, 0300, "function 3 LAMU 1: 300B (MONLC i)" },
+        { 2, 1, 0, 0, 0300, "function 2 LAMU 1: 300B (MONLC o)" },
+        { 4, 0, 0, 0, 0271, "function 4 LAMU 0: 271B (MONLB c)" },
+        { 4, 0400, 0, 0, 0271, "function 4 LAMU 400B: 271B (MONLC g)" },
+        { 4, 1, 0, 0, 0276, "function 4 LAMU 1: 276B not connected (MONLB d)" },
+        { 4, 1, 1, 1, 0274, "function 4 LAMU 1, 1, 1: 274B (MONLC p)" },
+        { 011, 0, 0, 0, 0277, "function 11B: 277B (MONLC k)" },
+    };
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        char w[160];
+        snprintf(w, sizeof w, "ND-100 315B %s, at P+1, D T X and the cells as loaded", rows[i].what);
+        check(lamu_call(&ctx, &c, rows[i].fn, rows[i].p2, rows[i].p3, rows[i].p4) == MON_ERROR && c.skip == 0 &&
+                  c.a == rows[i].code && c.d == 022 && c.t == 033 && c.x == 044 && m50_mem[0310] == rows[i].fn &&
+                  m50_mem[0311] == rows[i].p2 && !ctx.halt_requested, w);
+    }
+    check(lamu_call(&ctx, &c, 4, 0177777, 0, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 022,
+          "ND-100 315B function 4 LAMU 177777B: skip, A 0 (MONLC h)");
+    check(lamu_call(&ctx, &c, 4, 3, 0, 0) == MON_ERROR && ctx.halt_requested,
+          "ND-100 315B function 4 LAMU 3: not measured, stops by name (M116)");
+    check(lamu_call(&ctx, &c, 1, 1, 0, 0) == MON_ERROR && ctx.halt_requested,
+          "ND-100 315B function 1 (create): not built, stops by name (M116)");
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -8222,6 +8265,7 @@ int main(void) {
     test_nd100_327B();
     test_nd100_254B_152B_250B();
     test_nd100_217B_67B_325B();
+    test_nd100_315B();
     test_nd100_batch4();
     test_nd100_215B();
     test_nd100_220B();

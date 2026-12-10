@@ -9,24 +9,96 @@
  *   [IO] Para3 (INTEGER): in/out
  *   [IO] Para4 (INTEGER): in/out
  *
- * AUTO-GENERATED STUB - Implementation required
+ * The ND-500 entry stops by name: no ND-500 form was measured. The ND-100 form is
+ * mon_work_315B_LAMUFunction below.
  */
 
 #include "mon.h"
+#include "mon_calling_gen.h"
+#include "mon_errors.h"
+#include <stdio.h>
 
+/* The ND-500 form: not measured, stops by name (BUGS.md M116). */
 MonResult mon_315B_LAMUFunction(MonContext* ctx) {
-    /* TODO: Implement LAMUFunction (MLAMU) */
-
-    /* Log input parameters */
     MON_LOG_IN_WORD(ctx, 0, "Func");
-    MON_LOG_IN_WORD(ctx, 1, "Para2");
-    MON_LOG_IN_WORD(ctx, 2, "Para3");
-    MON_LOG_IN_WORD(ctx, 3, "Para4");
-
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
+    mon_request_halt(ctx, "LAMUFunction (315B) from an ND-500 program is not built");
     return MON_ERROR;
+}
+
+/* SINTRAN III's error numbers for the LAMU system (mon_error_text.c), as lane 2 gave them */
+#define LAMU_ILLEGAL_PARAMETER 0174u   /* ILLEGAL PARAMETER                 */
+#define LAMU_ILLEGAL_RANGE     0271u   /* ILLEGAL RANGE OF LAMU IDENTIFIER  */
+#define LAMU_ILLEGAL_RT        0274u   /* ILLEGAL RT-PROGRAM                */
+#define LAMU_NOT_CONNECTED     0276u   /* LAMU NOT CONNECTED                */
+#define LAMU_NO_AREA           0277u   /* NO LAMU AREA BIG ENOUGH           */
+#define LAMU_NOT_DEFINED       0300u   /* LAMU NOT DEFINED                  */
+
+/* ND-100 form (calling.nd100 in the YAML; the manual's MAC example and the library routine that
+ * TELNET-SERV-B05 and XBU0001R call): A the address of a list of four addresses, of Func, Para2,
+ * Para3 and Para4. On success the skip return with A 0; on an error P+1 with the code in A; D T X as
+ * loaded and the four cells not written, every case measured. Measured on lane 2 with nd-lang probes
+ * MONLB and MONLC (SYSTEM on terminal 1, a background program, a pack on which no LAMU is defined;
+ * nd-lang docs/measurements/moncall-315b-nd100-2026-12-11.md), all numbers octal:
+ *   Func 0, 13, 177, 177777 (any Para2)                         174B
+ *   Func 2, 3, 7, 10 with Para2 1 or 2                           300B LAMU NOT DEFINED
+ *   Func 3, 7, 10 with Para2 0                                   271B
+ *   Func 4 (disconnect), Para3 Para4 0: Para2 0, 77, 377, 400    271B
+ *                                       Para2 1, 2               276B LAMU NOT CONNECTED
+ *                                       Para2 177777             skip, A 0
+ *   Func 4, Para2 1, Para3 1, Para4 1                            274B ILLEGAL RT-PROGRAM
+ *   Func 11 and 12 with Para2 0                                  277B
+ * No LAMU can be defined here: function 1 (create) stops by name, so no LAMU exists and none is
+ * connected, as on the measured pack. Every other case (Para2 3 to 76 and above 400, function 1, other
+ * Para3/Para4, a Para2 not measured for its function) stops by name. BUGS.md M116. */
+MonResult mon_work_315B_LAMUFunction(MonContext* ctx, MonArgs_315B* a) {
+    static char why[200];
+    const uint16_t fn = (uint16_t)a->Func;
+    const uint16_t id = (uint16_t)a->Para2;
+    const uint16_t p3 = (uint16_t)a->Para3;
+    const uint16_t p4 = (uint16_t)a->Para4;
+    uint16_t code = 0u;
+    bool known = false;
+
+    if (fn == 0u || fn >= 013u) {
+        code = LAMU_ILLEGAL_PARAMETER;                /* MONLB a, b, f, h; MONLC m */
+        known = true;
+    } else if (fn == 4u && p3 == 0u && p4 == 0u) {
+        if (id == 0177777u) {
+            known = true;                              /* MONLC h: skip, A 0 */
+        } else if (id == 0u || id == 077u || id == 0377u || id == 0400u) {
+            code = LAMU_ILLEGAL_RANGE;                 /* MONLB c, MONLC e, f, g */
+            known = true;
+        } else if (id == 1u || id == 2u) {
+            code = LAMU_NOT_CONNECTED;                 /* MONLB d, MONLC d, n */
+            known = true;
+        }
+    } else if (fn == 4u && id == 1u && p3 == 1u && p4 == 1u) {
+        code = LAMU_ILLEGAL_RT;                        /* MONLC p */
+        known = true;
+    } else if ((fn == 2u || fn == 3u || fn == 7u || fn == 010u) && p3 == 0u && p4 == 0u) {
+        if (id == 1u || id == 2u) {
+            code = LAMU_NOT_DEFINED;                   /* MONLC b, c, i, j, o */
+            known = !(fn == 2u && id == 2u) && !((fn == 3u || fn == 7u) && id == 2u);
+        } else if (id == 0u && fn != 2u) {
+            code = LAMU_ILLEGAL_RANGE;                 /* MONLB e, g; MONLC a */
+            known = true;
+        }
+    } else if ((fn == 011u || fn == 012u) && id == 0u && p3 == 0u && p4 == 0u) {
+        code = LAMU_NO_AREA;                           /* MONLC k, l */
+        known = true;
+    }
+
+    if (!known) {
+        snprintf(why, sizeof why, "LAMUFunction (315B) from an ND-100 program, function %oB with %oB %oB %oB, "
+                 "is not built", (unsigned)fn, (unsigned)id, (unsigned)p3, (unsigned)p4); /* BUGS.md M116 */
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
+    if (code != 0u) {
+        mon_set_error(ctx, code);
+        return MON_ERROR;
+    }
+    a->Status = 0u;
+    mon_set_success(ctx);
+    return MON_SUCCESS;
 }

@@ -1830,7 +1830,8 @@ void mon_register_all_handlers(void) {
         "Performs various functions on the LAMU system. A LAMU is a logically addressed memory unit. The LAMU",  /* Description */
         "[I] Func (INTEGER): Function code: 1=create LAMU, 2=delete, 3=connect, 4=disconnect, 7=protect, 8=get info, 9=create system-LAMU, 10=create temp system LAMU.\\n[IO] Para2 (INTEGER): Function-dependent parameter 2.\\n[IO] Para3 (INTEGER): Function-dependent parameter 3.\\n[IO] Para4 (INTEGER): Function-dependent parameter 4.",  /* Parameter details */
         mon_315B_LAMUFunction,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        /* The ND-100 form is built (BUGS.md M116); from an ND-500 program the call stops by name. */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         4             /* Param count */
     );
     mon_register_ex(

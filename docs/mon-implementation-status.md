@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 22 | 9.1% |
-| In progress | 102 | 42.1% |
-| Stub | 118 | 48.8% |
+| In progress | 103 | 42.6% |
+| Stub | 117 | 48.3% |
 | **Total** | **242** | 100% |
 
 Status values:
@@ -60,7 +60,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 102
+## In progress - 103
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -145,6 +145,7 @@ Table columns:
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
 | `310B` | In8AndFlag (TBIN8) | In progress | 118 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 74 | `mon_313B_InBufferState` |  |
+| `315B` | LAMUFunction (MLAMU) | In progress | 65 | `mon_315B_LAMUFunction` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 211 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 290 | `mon_323B_SegmentOverlay` |  |
@@ -167,7 +168,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 118
+## Stub - 117
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -252,7 +253,6 @@ Table columns:
 | `275B` | SetTerminalName (STRFI) | Stub | 6 | `mon_275B_SetTerminalName` |  |
 | `311B` | WriteDirEntry (WDIEN) | Stub | 7 | `mon_311B_WriteDirEntry` |  |
 | `314B` | DefaultRemoteSystem (SRUSI) | Stub | 9 | `mon_314B_DefaultRemoteSystem` |  |
-| `315B` | LAMUFunction (MLAMU) | Stub | 9 | `mon_315B_LAMUFunction` |  |
 | `316B` | SetRemoteAccess (SRLMO) | Stub | 6 | `mon_316B_SetRemoteAccess` |  |
 | `324B` | OctobusFunction (OCTIO) | Stub | 8 | `mon_324B_OctobusFunction` |  |
 | `326B` | LogInStart (MLOGI) | Stub | 11 | `mon_326B_LogInStart` |  |

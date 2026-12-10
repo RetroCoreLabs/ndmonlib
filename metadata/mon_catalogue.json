@@ -7,17 +7,17 @@
   "not_started": 26,
   "state": {
    "validated": 22,
-   "in progress": 102,
-   "stub": 118,
+   "in progress": 103,
+   "stub": 117,
    "not started": 26
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 64,
+  "open_bugs": 65,
   "cpu": {
    "nd100": {
-    "calls_with_form": 109,
-    "calls_running": 106,
+    "calls_with_form": 110,
+    "calls_running": 107,
     "variant_rows": 47,
     "built": 38,
     "stops": 9,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 242,
-    "calls_running": 124,
+    "calls_running": 125,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 242,
-    "calls_running": 124,
+    "calls_running": 125,
     "variant_rows": 12,
     "built": 10,
     "stops": 2,
@@ -18140,28 +18140,33 @@
    "yaml": "metadata/calls/315B_LAMUFunction.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_315B_LAMUFunction"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_315B_LAMUFunction.c",
-   "stop_sites": 0,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "A the address of a list of the addresses of Func Para2 Para3 Para4, D T X 22 33 44, no LAMU defined on the pack (octal): Func 0, 13, 177, 177777 174B; Func 2, 3, 7, 10 with Para2 1 (10 also 2) 300B; Func 3, 7, 10 with Para2 0 271B; Func 4 with Para3 Para4 0: Para2 0, 77, 377, 400 271B, 1 and 2 276B, 177777 skip with A 0; Func 4 Para2 1 Para3 1 Para4 1 274B; Func 11 and 12 with Para2 0 277B. Errors at P+1 with the code in A; D T X as loaded and the four cells unchanged every time.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONLB.MAC and MONLC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copies, SYSTEM on terminal 1, 2026-12-11 (nd-lang docs/measurements/moncall-315b-nd100-2026-12-11.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: no ND-500 form was measured; the ND-500 entry is the registered handler."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -18178,13 +18183,27 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
-   "tests": [],
+   "bugs": [
+    {
+     "id": "M116",
+     "title": "ND-100 form of 315B LAMUFunction (2026-12-11): the measured answers with no LAMU defined built; creating a LAMU and the rest open (open, 2026-12-11)",
+     "state": "open"
+    }
+   ],
+   "tests": [
+    "test_nd100_315B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 8
   },
   {
    "octal": "316B",
