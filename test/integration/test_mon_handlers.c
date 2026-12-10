@@ -4174,6 +4174,11 @@ static ConsoleIO in503_console = { .read_char = in503_read, .write_char = captur
 static int in503_peek(void* c) { (void)c; return in503_text[in503_pos] ? (int)(uint8_t)in503_text[in503_pos] : -1; }
 static ConsoleIO peek503_console = { .read_char = in503_read, .write_char = capture_char,
                                      .char_available = in503_avail, .peek_char = in503_peek };
+/* The same bytes as a TYPED console: every byte it holds has been typed (mon_terminal_input.h). */
+static bool in503_typed(void* c) { (void)c; return true; }
+static ConsoleIO typed503_console = { .read_char = in503_read, .write_char = capture_char,
+                                      .char_available = in503_avail, .peek_char = in503_peek,
+                                      .is_typed = in503_typed };
 static MonResult call_503B(MonContext* ctx, uint32_t dev, int32_t bs, int32_t es);
 static bool read_503B(int32_t bs, int32_t es, const char* want, const char* echo) {
     MonContext ctx;
@@ -4346,6 +4351,34 @@ static void test_nd100_device0_line_reader(void) {
     in503_text = ""; in503_pos = 0;
     check(nd100_inbt0(&ctx, &c) == MON_SUCCESS && ctx.wait_requested == 1,
           "ND-100 1B device 0: nothing typed, the next line is waited for");
+    /* A line sent in one piece to a TYPED console while MONED reads (nd-lang BUGS.md P44): lane 2,
+     * 110 characters and RETURN at COS-CONN-TO-E02's C-T: echoed all 110, then TOO LONG STRING, and
+     * the program answered Illegal command (moned-keys-lane2-2026-12-09.md section 4): MONED takes
+     * each byte as it comes, so the 72-byte type-ahead buffer (type-ahead-2026-12-09.md) never
+     * fills. The 105th byte is cut (moned-long-line-escape-lane2-2026-12-10.md), so the program
+     * gets the last 5 X and the CR. */
+    static char burst[120];
+    memset(burst, 'X', 110);
+    strcpy(&burst[110], "\r");
+    memset(want_echo, 'X', 110);
+    strcpy(&want_echo[110], "\r\nTOO LONG STRING\r\n\r\n");
+    mon_session()->moned_on = false;
+    mon_tin_discard();
+    out_len = 0; out_text[0] = 0;
+    /* the program waits at C-T: (MONED begun) before the line is sent */
+    in503_text = ""; in503_pos = 0;
+    mon_file_table_set_console(&typed503_console);
+    ok = nd100_inbt0(&ctx, &c) == MON_SUCCESS && ctx.wait_requested && mon_session()->moned_on;
+    in503_text = burst; in503_pos = 0;
+    static const uint16_t five[] = { 0330, 0330, 0330, 0330, 0330, 0215 };
+    for (size_t k = 0; k < sizeof five / sizeof five[0]; k++) {
+        ok &= nd100_inbt0(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && !ctx.wait_requested &&
+              c.a == five[k];
+    }
+    check(ok && strcmp(out_text, want_echo) == 0 && in503_text[in503_pos] == 0,
+          "ND-100 1B device 0: 110 X and RETURN typed at once all reach MONED, none lost to the 72-byte buffer (lane 2, P44)");
+    mon_file_table_set_console(&in503_console);
+    mon_session()->moned_on = false;
     mon_file_table_set_console(NULL);
     mon_set_command_buffer("");
     mon_terminal_state_reset();

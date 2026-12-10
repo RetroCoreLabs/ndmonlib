@@ -64,6 +64,18 @@ src/support/mon_line_edit.c behind MonLineEdit.cut_long, which MONED sets and cl
 its refusal at 103 characters: not measured there, sintranx S65). Test test_nd100_device0_line_reader:
 4 checks failed before, 0 now.
 
+Fixed 2026-12-10, a line sent in one piece (nd-lang BUGS.md P44): lane 2 echoed all of 110 characters and
+RETURN sent at once at COS-CONN-TO-E02's C-T:, then TOO LONG STRING, and the program answered Illegal
+command (nd-lang docs/measurements/moned-keys-lane2-2026-12-09.md section 4). Here mon_tin_arrive moved
+every byte a typed console held into the terminal input buffer at the next monitor call or ESCAPE poll, so
+the 72-byte buffer (type-ahead, measured on lane 2) filled before MONED read a byte, and the rest and the
+RETURN were thrown away. MONED waits for each byte and takes it as it comes, so while it reads
+(MonSession.moned_on) mon_tin_arrive leaves the bytes in the console and MONED's read takes them one at a
+time; the 72-byte limit holds as before for bytes typed while no read waits. sintranx built with this
+ndmonlib, the same 110 characters and RETURN through the MCP terminal_send tool: 110 X, CR LF, TOO LONG
+STRING, CR LF, CR LF, then the program's CR LF and Illegal command, as on lane 2. Test test_nd100_device0_line_reader: 1 check
+failed before, 0 now.
+
 Open, and stopped by name:
 - ESCAPE while MONED reads with a 300B escape handler on: not measured.
 - After a cut at index 150B: a control key before RETURN, a second cut in the same line; and a control

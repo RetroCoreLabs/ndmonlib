@@ -306,10 +306,10 @@
     {
      "id": "nd100_dev0",
      "cpu": "nd100",
-     "what": "Device 0 from an ND-100 program: the rest of the command line, CR, then each next line as SINTRAN III's MONED (013-S3SCP 026056B, EDIT with T 1) reads it: SetBreak 1, SetEcho 1, upper case, CR LF printed at RETURN, EDIT's control keys against the terminal's one old line (shared with the @ prompt); ESCAPE while it reads ends the program as at MON 0B (no USER BREAK AT; with a 300B handler on it stops by name); a typed character at index 150B (the 105th) is cut, the line starts again empty and TOO LONG STRING is printed before the RETURN's CR LF; a RETURN as the 105th byte gives CR LF, TOO LONG STRING and an empty line; the cases not measured (a control key after a cut, a second cut, a control key storing at index 150B) stop by name (BUGS M112)",
-     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte, moned_read_line; src/support/mon_line_edit.c",
+     "what": "Device 0 from an ND-100 program: the rest of the command line, CR, then each next line as SINTRAN III's MONED (013-S3SCP 026056B, EDIT with T 1) reads it: SetBreak 1, SetEcho 1, upper case, CR LF printed at RETURN, EDIT's control keys against the terminal's one old line (shared with the @ prompt); ESCAPE while it reads ends the program as at MON 0B (no USER BREAK AT; with a 300B handler on it stops by name); a typed character at index 150B (the 105th) is cut, the line starts again empty and TOO LONG STRING is printed before the RETURN's CR LF; a RETURN as the 105th byte gives CR LF, TOO LONG STRING and an empty line; a line sent in one piece is taken byte by byte as it comes, so the 72-byte type-ahead buffer does not cut it (110 characters and RETURN: all echoed, then TOO LONG STRING); the cases not measured (a control key after a cut, a second cut, a control key storing at index 150B) stop by name (BUGS M112)",
+     "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte, moned_read_line; src/support/mon_line_edit.c; src/support/mon_terminal_input.c, mon_tin_arrive",
      "stops": null,
-     "measured": "nd-lang probe MONPN on lane 2, two runs (docs/measurements/nd100-compilers-shell-2026-11-30.md section 9); MON trace of COS-CONN-TO-E02 on lane 2 (docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 6); every EDIT key inside that read (docs/measurements/moned-keys-lane2-2026-12-09.md); the long line and ESCAPE inside that read (docs/measurements/moned-long-line-escape-lane2-2026-12-10.md)",
+     "measured": "nd-lang probe MONPN on lane 2, two runs (docs/measurements/nd100-compilers-shell-2026-11-30.md section 9); MON trace of COS-CONN-TO-E02 on lane 2 (docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 6); every EDIT key inside that read (docs/measurements/moned-keys-lane2-2026-12-09.md); the long line and ESCAPE inside that read (docs/measurements/moned-long-line-escape-lane2-2026-12-10.md); 110 characters and RETURN sent at once (docs/measurements/moned-keys-lane2-2026-12-09.md section 4)",
      "tested": null,
      "tags": [
       "src/handlers/mon_1B_InByte.c:191"
@@ -633,6 +633,11 @@
     },
     {
      "date": "2026-12-06",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-10",
      "what": null,
      "by": null
     },

@@ -124,6 +124,16 @@ void mon_tin_arrive(void) {
     ConsoleIO* c = mon_file_table_get_console();
     if (!console_is_typed(c) || !c->read_char || !c->peek_char) return;
     MonSession* s = mon_session();
+    /* MONED is reading a line (1B on device 0 from an ND-100 program, mon_1B_InByte.c): it waits
+     * for each byte and takes it as it comes, so the bytes the console holds come in one at a time,
+     * each taken by MONED's read (tin_take, from the console) before the next comes. They are not
+     * moved into the buffer here, where a line sent in one piece would fill the 72 bytes and lose
+     * the rest. Lane 2: 110 characters and RETURN sent at once at COS-CONN-TO-E02's C-T: were all
+     * echoed, then TOO LONG STRING (nd-lang docs/measurements/moned-keys-lane2-2026-12-09.md
+     * section 4, BUGS.md P44); the 72-byte limit holds for bytes typed while no read waits
+     * (type-ahead-2026-12-09.md). An escape character behind such bytes is seen when MONED reaches
+     * it, as when each byte comes in after the one before was read. */
+    if (s->moned_on) return;
     for (;;) {
         const int next = c->peek_char(c->context);
         if (next < 0) return;                                   /* nothing typed now */
