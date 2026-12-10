@@ -13,7 +13,7 @@
   },
   "with_variants": 3,
   "validated_mismatches": 0,
-  "open_bugs": 60,
+  "open_bugs": 61,
   "cpu": {
    "nd100": {
     "calls_with_form": 106,
@@ -19238,7 +19238,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M113",
+     "title": "331B DiskMirroring and 205B from an ND-100 program: what is not measured (open, 2026-12-10)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -19250,7 +19256,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 5
   },
   {
    "octal": "332B",
