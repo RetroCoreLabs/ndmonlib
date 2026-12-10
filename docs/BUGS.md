@@ -15,10 +15,10 @@ Measured on lane 2 with nd-lang probe MONHA (SYSTEM on terminal 1, private pack 
 `mon_work_67B_OutBufferSpace`, `mon_work_217B_GetAllFileIndexes`, `mon_work_325B_BatchModeEcho`.
 
 - 67B OutBufferSpace: T the device; skip with the free bytes in A: T 1 270B (184), the same right after
-  output and later; T 3 (paper tape punch 1) 200B (128). T 0 and an open file number: 240B at P+1. Here
-  output is never queued, so the buffer is always empty and those are the answers. Stop by name: every
-  other device (T 77B gave 270B on lane 2; which device it is was not found), a file number not open,
-  the own terminal by its own number. The ND-500 form stays not implemented.
+  output and later; T 3 (paper tape punch 1) 200B (128). T 0 and T 177776B: 240B at P+1. Here output is
+  never queued, so the buffer is always empty and those are the answers. Stop by name: every other device
+  (T 77B gave 270B on lane 2; which device it is was not found), a file number (open or not; the probe's
+  row for an open file was made with T 177776B), the own terminal by its own number. The ND-500 form stays not implemented.
 - 217B GetAllFileIndexes: A the file number, D a buffer for a remote name (not touched for a local
   file); skip with T the directory index (left byte) and user index (right byte), X the object index;
   132B for 0 and a closed number, 133B for 1, at P+1. Stop by name: an index above 377B.

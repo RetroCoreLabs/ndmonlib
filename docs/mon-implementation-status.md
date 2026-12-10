@@ -93,7 +93,7 @@ Table columns:
 | `62B` | GetBytesInFile (RMAX) | In progress | 30 | `mon_62B_GetBytesInFile` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 32 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 40 | `mon_66B_InBufferSpace` |  |
-| `67B` | OutBufferSpace (OSIZE) | In progress | 31 | `mon_67B_OutBufferSpace` |  |
+| `67B` | OutBufferSpace (OSIZE) | In progress | 30 | `mon_67B_OutBufferSpace` |  |
 | `71B` | DisableEscape (DESCF) | In progress | 21 | `mon_71B_DisableEscape` |  |
 | `72B` | EnableEscape (EESCF) | In progress | 21 | `mon_72B_EnableEscape` |  |
 | `73B` | SetMaxBytes (SMAX) | In progress | 47 | `mon_73B_SetMaxBytes` |  |

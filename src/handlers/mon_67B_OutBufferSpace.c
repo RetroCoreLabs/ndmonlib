@@ -25,7 +25,6 @@
 #include "mon_log.h"
 #include "mon_calling_gen.h"
 #include "mon_errors.h"
-#include "mon_file_table.h"
 #include "mon_session.h"
 #include <stdio.h>
 
@@ -46,12 +45,12 @@ MonResult mon_67B_OutBufferSpace(MonContext* ctx) {
  *   T 1 (the own terminal)     270B (184) free
  *   T 3 (paper tape punch 1)   200B (128) free, nothing ever written to it
  *   T 0                        240B
- *   T an open file number      240B
+ *   T 177776B                  240B
  * The answer is the free space of an empty buffer: here output is never queued (a byte written to
  * the terminal goes to the host at once, and output to device 3 stops by name, 2B and 162B), so the
  * buffer is always empty and nothing can be waiting in it. Every other device (77B also gave 270B,
- * what device it is was not found), a file number that is not open, and the own terminal by its own
- * number were not measured and stop by name (BUGS.md M115). */
+ * what device it is was not found), a file number (open or not), and the own terminal by its own number
+ * were not measured and stop by name (BUGS.md M115). */
 MonResult mon_work_67B_OutBufferSpace(MonContext* ctx, MonArgs_67B* a) {
     static char why[160];
     const uint32_t dev = a->DeviceNumber & 0177777u;
@@ -59,7 +58,7 @@ MonResult mon_work_67B_OutBufferSpace(MonContext* ctx, MonArgs_67B* a) {
         a->NoOfBytes = 0270u;   /* MONHA f, g, q */
     } else if (dev == 3u && mon_is_plain_char_device(dev)) {
         a->NoOfBytes = 0200u;   /* MONHA j */
-    } else if (dev == 0u || (dev >= 0100u && dev <= 0177u && mon_file_table_is_valid_file_number((int)dev))) {
+    } else if (dev == 0u || dev == 0177776u) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B, MONHA h, i */
         return MON_ERROR;
     } else {

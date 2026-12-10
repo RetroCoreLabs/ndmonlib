@@ -8113,8 +8113,10 @@ static void test_nd100_217B_67B_325B(void) {
           "ND-100 67B T 3, the paper tape punch: skip, A 200B (MONHA j)");
     check(nd100_call4(&ctx, &c, 067, 011, 022, 0, 044) == MON_ERROR && c.skip == 0 && c.a == 0240 &&
               !ctx.halt_requested, "ND-100 67B T 0: 240B at P+1 (MONHA h)");
-    check(nd100_call4(&ctx, &c, 067, 011, 022, (uint16_t)fno, 044) == MON_ERROR && c.skip == 0 && c.a == 0240,
-          "ND-100 67B T an open file number: 240B at P+1 (MONHA i)");
+    check(nd100_call4(&ctx, &c, 067, 011, 022, 0177776, 044) == MON_ERROR && c.skip == 0 && c.a == 0240,
+          "ND-100 67B T 177776B: 240B at P+1 (MONHA i)");
+    check(nd100_call4(&ctx, &c, 067, 011, 022, (uint16_t)fno, 044) == MON_ERROR && ctx.halt_requested,
+          "ND-100 67B T an open file number: not measured, stops by name (M115)");
     check(nd100_call4(&ctx, &c, 067, 011, 022, 077, 044) == MON_ERROR && ctx.halt_requested,
           "ND-100 67B T 77B: not built, stops by name (M115)");
     if (fno >= 0100) mon_file_close(fno);
