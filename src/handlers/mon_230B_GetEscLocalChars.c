@@ -8,9 +8,14 @@
  * From an ND-100 background program on terminal 1: back at P+1 with A 000033B (local 0, ESCAPE 33B)
  * for T 1, 0 and 200B alike, T as it was (nd-lang docs/measurements/escape-local-chars-2026-12-07.md,
  * probe ELOCA, lane 2). The escape character here is the device's (mon_get_escape_char). The local
- * character 0 is the measured one of terminal 1; ndmonlib keeps no local character.
- * Not measured, stopped by name: another terminal, an RT program, a changed escape character, and the
- * ND-500 form.
+ * character 0 is the measured one of terminal 1. On terminal 39 (a telnet terminal of the same machine)
+ * the same answers (nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md, ELOCA there).
+ * SINTRAN keeps both characters per terminal in the input datafield, word CESCP (-16B; left byte local,
+ * right byte escape; NPL MP-P2-TAD.NPL, MP-P2-TERM-DRIV.NPL), set from the one value ZCESCP for every
+ * terminal at start (PH-P2-OPPSTART.NPL). ndmonlib keeps them in the session record, device 1 being the
+ * own terminal.
+ * Not measured, stopped by name: a program with no terminal, an RT program, a changed escape character,
+ * and the ND-500 form.
  */
 
 #include "mon.h"
@@ -25,9 +30,8 @@ MonResult mon_work_230B_GetEscLocalChars(MonContext* ctx, MonArgs_230B* a) {
         mon_request_halt(ctx, "GetEscLocalChars (230B) from an RT program was not measured");
         return MON_ERROR;
     }
-    if (s->terminal_no != 1u) {
-        mon_request_halt(ctx, "GetEscLocalChars (230B) on a terminal other than 1 was not measured "
-                              "(its local character is not known)");
+    if (s->terminal_no == 0u) {
+        mon_request_halt(ctx, "GetEscLocalChars (230B) from a program with no terminal was not measured");
         return MON_ERROR;
     }
     const uint8_t esc = mon_get_escape_char(1u);

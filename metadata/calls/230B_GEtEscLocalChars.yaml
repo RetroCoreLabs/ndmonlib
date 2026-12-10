@@ -105,12 +105,14 @@ extraction:
   validated: true
   ocr_corrected: true
 emulation:
-  last_updated: '2026-12-07'
+  last_updated: '2026-12-10'
   verified:
     - claim: 'ND-100 background program on terminal 1: back at P+1 with A 000033B (local character 0 in the left byte, ESCAPE 33B in the right) for T 1, 0 and 200B alike; T as it was. A was 12345B before the call.'
       evidence: 'nd-lang docs/measurements/escape-local-chars-2026-12-07.md, probe ELOCA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+    - claim: 'Terminal 39 (another terminal of the same machine): the same answers as terminal 1 - back at P+1 with A 000033B for T 1, 0 and 200B, T as it was. NPL: SINTRAN keeps the two characters per terminal in the input datafield word CESCP (-16B; left byte local, right byte escape; MP-P2-TAD.NPL, MP-P2-TERM-DRIV.NPL), set at start from one value ZCESCP for every terminal (PH-P2-OPPSTART.NPL).'
+      evidence: 'nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background programs of SYSTEM on terminal 39, a telnet terminal, after SET-AVAILABLE; the same probes on terminal 1 in the same run)'
   unverified:
-    - 'Another terminal (a TAD), an RT program, a changed escape or local character, and the ND-500 form: ndmonlib stops them by name.'
+    - 'A program with no terminal, an RT program, a changed escape character, and the ND-500 form: ndmonlib stops them by name. A TAD (remote) terminal was not measured; ndmonlib answers as for a local terminal (device 1 is the own terminal in the session record).'
 calling:
   nd100:
     available: true
@@ -128,3 +130,8 @@ changes:
     old: '(none)'
     new: 'the answer as measured; calling.nd100 from the manual example (LDT DEVNO; MON 230; STA CHAR)'
     why: 'COS-CONN-TO-E02 calls it (P 131207B); nd-lang docs/measurements/escape-local-chars-2026-12-07.md, probe ELOCA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+  - date: '2026-12-10'
+    field: emulation
+    old: 'another terminal not measured, stopped by name'
+    new: 'terminal 39 measured: the same answers; built for every terminal, a program with no terminal stops by name'
+    why: 'CONNECT-TO (COS-CONN-TO-E02) stopped here on a terminal other than 1 in sintranx; nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md, ELOCA on terminal 39'

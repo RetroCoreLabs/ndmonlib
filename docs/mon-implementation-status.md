@@ -122,7 +122,7 @@ Table columns:
 | `220B` | DirectOpen (DOPEN) | In progress | 47 | `mon_220B_DirectOpen` |  |
 | `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
 | `227B` | SetEscLocalChars (MSDAE) | In progress | 25 | `mon_227B_SetEscLocalChars` |  |
-| `230B` | GetEscLocalChars (MGDAE) | In progress | 32 | `mon_230B_GetEscLocalChars` |  |
+| `230B` | GetEscLocalChars (MGDAE) | In progress | 31 | `mon_230B_GetEscLocalChars` |  |
 | `237B` | SetFileAccess (SFACC) | In progress | 92 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 76 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
@@ -134,7 +134,7 @@ Table columns:
 | `260B` | UserControl (USCNT) | In progress | 18 | `mon_260B_UserControl` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 92 | `mon_267B_TimeOut` |  |
 | `274B` | GetFileIndexes (FOBJN) | In progress | 48 | `mon_274B_GetFileIndexes` |  |
-| `276B` | EnableLocal (ELOFU) | In progress | 24 | `mon_276B_EnableLocal` |  |
+| `276B` | EnableLocal (ELOFU) | In progress | 19 | `mon_276B_EnableLocal` |  |
 | `277B` | DisableLocal (DLOFU) | In progress | 19 | `mon_277B_DisableLocal` |  |
 | `300B` | SetEscapeHandling (EUSEL) | In progress | 18 | `mon_300B_SetEscapeHandling` |  |
 | `301B` | StopEscapeHandling (DUSEL) | In progress | 16 | `mon_301B_StopEscapeHandling` |  |

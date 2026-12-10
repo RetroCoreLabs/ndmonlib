@@ -755,7 +755,7 @@ write_char as it is written). Open, each stops by name: any T but 1; T 1 on a TA
 known; the ND-500 entry. Not measured: whether SINTRAN III throws away bytes still in its own output ring buffer
 (the carve `014B-ClearOutBuffer` puts COBUF in one body with CIBUF, but the MON 14 -> COBUF link is not followed).
 
-## M87 - 227B SetEscLocalChars on the ND-100: built for terminal 1 and the escape character 33B (open, 2026-12-08)
+## M87 - 227B SetEscLocalChars on the ND-100: built for every terminal and the escape character 33B (open, 2026-12-10)
 
 Measured on lane 2 (nd-lang `docs/measurements/escape-local-chars-2026-12-07.md` section ELOCB, probe ELOCB): T 1,
 A the two characters (left the local, right the escape character): back at P+1 with A and T as loaded; 230B then
@@ -764,9 +764,15 @@ kept per terminal (`mon_set_local_char`) and 230B and the LOCAL key use it. Open
 character other than 33B, a terminal other than 1, an RT program, the ND-500 form. Not measured: whether a new
 local character then works as the LOCAL key (ndmonlib takes it so).
 
-A terminal other than 1 (2026-12-08): 276B EnableLocal there now stops by name too, so its LOCAL key is never
-silently missed. Lane 2's scripts (nd-lang tools/image/lane2-nd100.sh, nd-session.sh) type on the console, terminal 1,
-only; no measurement of another terminal's local character or LOCAL key is possible with them.
+A terminal other than 1: built 2026-12-10. Measured on lane 2 from terminal 39, a telnet terminal of the same
+machine (nd-lang `docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md`, lane2-commands.sh with
+LANE2_TELNET_PORT, after SET-AVAILABLE): ELOCA, ELOCB, LOCFA and LOCFB gave the same answers as on terminal 1 -
+230B A 000033B, 227B and 230B as set, 276B the skip return with A 0, and the NUL typed in a 267B wait went to
+the handler. SINTRAN keeps the two characters per terminal in the input datafield word CESCP (-16B), set at start
+from one value ZCESCP for every terminal (NPL PH-P2-OPPSTART.NPL, MP-P2-TERM-DRIV.NPL). 230B, 227B, 276B and the
+LOCAL key now work on any terminal, kept in the session record (device 1 is the own terminal); `test_sessions`:
+7 checks failed first. COS-CONN-TO-E02 (CONNECT-TO) stopped at 230B on a terminal other than 1 in sintranx.
+Still open, stops by name: a program with no terminal (230B, 227B, 276B). Not measured: a TAD (remote) terminal.
 
 ## M86 - 200B XFWRI after a whole XFREA: the whole-message-read flag, built for programs (open parts, 2026-12-07)
 

@@ -867,7 +867,7 @@ int mon_console_escape_to_handler(struct MonContext* ctx);
 /* The LOCAL character into the handler 276B EnableLocal set (nd-lang probe LOCFB): when one is on and the
  * terminal's local character waits in the console, it is taken and ctx is marked as for an ESCAPE into a
  * 300B handler; 1 then, else 0. mon_local_char_of_terminal: 1 and the session terminal's local character
- * when it is known (terminal 1: 0, probe ELOCA), else 0. */
+ * (0 on terminals 1 and 39, probe ELOCA, unless 227B set another), 0 for a program with no terminal. */
 int mon_console_local_to_handler(struct MonContext* ctx);
 int mon_local_char_of_terminal(uint8_t* ch);
 /* mon_local_handler_take: the LOCAL character was taken from the own terminal; when 276B has set a handler,

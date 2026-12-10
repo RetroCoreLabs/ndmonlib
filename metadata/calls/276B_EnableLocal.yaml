@@ -85,7 +85,7 @@ extraction:
   validated: true
   ocr_corrected: false
 emulation:
-  last_updated: '2026-12-08'
+  last_updated: '2026-12-10'
   verified:
     - claim: 'ND-100 background program on terminal 1, A the local handler''s address: the skip return with A 0, also the second time in a row.'
       evidence: 'nd-lang docs/measurements/local-function-2026-12-07.md, probe LOCFA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
@@ -95,8 +95,10 @@ emulation:
       evidence: 'nd-lang docs/measurements/local-function-2026-12-07.md section LOCFC to LOCFG (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1, RUN_KEYS a NUL)'
     - claim: 'ndmonlib and the nd100x run library go to the handler in 1B, 267B, 310B and while the program computes (mon_console_computing_to_handler between slices); the terminal driver leaves the character in the console for it (mon_tin_arrive).'
       evidence: 'ndmonlib test_sessions local_to_handler'
+    - claim: 'Terminal 39 (another terminal of the same machine): 276B the skip return with A 0, also twice in a row (LOCFA); its local character is 0 as on terminal 1 (230B), and the NUL typed in a 267B wait with the handler on sent the program to the handler with A 4, D 6, T 4214B, X 31B, L 177777B, as on terminal 1 (LOCFB).'
+      evidence: 'nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background programs of SYSTEM on terminal 39, a telnet terminal, after SET-AVAILABLE; the same probes on terminal 1 in the same run)'
   unverified:
-    - 'A terminal other than 1 (its local character is not known; 276B there stops by name, lane 2 drives the console only); what the LOCAL character typed in an XFRCV wait does once a message comes; 503B (an ND-500 call); a program with no terminal (NPL: 33B); an RT program; the ND-500 form.'
+    - 'What the LOCAL character typed in an XFRCV wait does once a message comes; 503B (an ND-500 call); a program with no terminal (NPL: 33B); an RT program; the ND-500 form.'
 calling:
   nd100:
     available: true
@@ -122,3 +124,8 @@ changes:
     old: 'the LOCAL character read by 1B with the handler on stops by name; other waits not measured'
     new: 'to the handler in 1B, 310B, a 313B loop and while computing; nothing in an XFRCV wait; 276B on a terminal other than 1 stops by name'
     why: 'nd-lang probes LOCFC, LOCFD, LOCFE, LOCFF, LOCFG on lane 2; ndmonlib BUGS.md M84, M87'
+  - date: '2026-12-10'
+    field: emulation
+    old: '276B on a terminal other than 1 stops by name'
+    new: 'terminal 39 measured: the same answers; built for every terminal'
+    why: 'nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md, LOCFA and LOCFB on terminal 39; ndmonlib BUGS.md M87'

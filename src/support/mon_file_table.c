@@ -2765,10 +2765,11 @@ int mon_escape_handler_take(MonContext* ctx) {
 
 /* The LOCAL character into the handler 276B set (nd-lang probe LOCFB on lane 2, local-function-2026-12-07.md):
  * typed in a 267B wait, the program went on at the handler with the registers of an ESCAPE into a 300B
- * handler (EUSLB). Terminal 1's local character is 0 (230B, probe ELOCA); another terminal's is not
- * known, so only terminal 1 is looked at. */
+ * handler (EUSLB). The local character is 0 on terminal 1 and on terminal 39 alike (230B, probe ELOCA;
+ * nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md); a program with no terminal has
+ * none. Device 1 is the own terminal in the session record. */
 int mon_local_char_of_terminal(uint8_t* ch) {
-    if (mon_session()->terminal_no != 1u) return 0;
+    if (mon_session()->terminal_no == 0u) return 0;
     if (mon_get_local_char(1u, ch)) return 1;   /* set by 227B (probe ELOCB) */
     *ch = 0u;
     return 1;

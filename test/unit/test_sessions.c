@@ -1476,11 +1476,18 @@ static void escape_local_chars(void)
     check(answered(0, 033) && s_cpu.t == 0, "230B T 0: the same");
     call(&s, 0230, "", 012345, 0200);
     check(answered(0, 033) && s_cpu.t == 0200, "230B T 200B: the same");
-    s.terminal_no = 2u;
+    /* terminal 39, a telnet terminal of the lane-2 machine (nd-lang
+     * docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md, ELOCA there): the same answers */
+    s.terminal_no = 39u;
+    call(&s, 0230, "", 012345, 1);
+    check(answered(0, 033) && s_cpu.t == 1, "230B on terminal 39, T 1: P+1, A 33B (ELOCA there)");
+    call(&s, 0230, "", 012345, 0200);
+    check(answered(0, 033) && s_cpu.t == 0200, "230B on terminal 39, T 200B: the same");
+    s.terminal_no = 0u;
     call(&s, 0230, "", 012345, 1);
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "230B") != NULL &&
-              strstr(s_ctx.halt_reason, "terminal") != NULL,
-          "230B on a terminal other than 1 is not measured: stops by name");
+              strstr(s_ctx.halt_reason, "no terminal") != NULL,
+          "230B from a program with no terminal is not measured: stops by name");
     (void)mon_session_serve(before);
 }
 
@@ -1695,11 +1702,14 @@ static void local_to_handler(void)
     check(mon_console_computing_to_handler(&s_ctx) == 0 && s_nul == 1,
           "computing and a NUL with no 276B handler: left for the program");
     s_nul = 0;
-    /* BUGS.md M87: the local character of a terminal other than 1 is not known */
-    s.terminal_no = 2u;
+    /* terminal 39 (nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md): 276B the skip
+     * return with A 0 (LOCFA there), and the NUL typed in a 267B wait goes to the handler (LOCFB there) */
+    s.terminal_no = 39u;
     call(&s, 0276, "", 031, 1);
-    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "276B") != NULL,
-          "276B on a terminal other than 1: stops by name");
+    check(answered(1, 0) && mon_get_local_handler_enabled(1) && mon_get_local_handler_address(1) == 031u &&
+              mon_local_goes_to_handler(0u),
+          "276B on terminal 39: skip, A 0, the NUL goes to the handler (LOCFA, LOCFB there)");
+    call(&s, 0277, "", 0, 1);
     (void)mon_session_serve(before);
 }
 
@@ -1723,6 +1733,15 @@ static void set_escape_local_chars(void)
     call(&s, 0227, "", 034, 1);
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "227B") != NULL,
           "227B with an escape character other than 33B: not measured, stops by name");
+    /* terminal 39 (nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md, ELOCB there) */
+    s.terminal_no = 39u;
+    call(&s, 0227, "", 0433, 1);
+    check(answered(0, 0433) && s_cpu.t == 1u, "227B on terminal 39, A 433B: P+1, A T as loaded (ELOCB there)");
+    call(&s, 0230, "", 012345, 1);
+    check(answered(0, 0433), "230B on terminal 39 after it: 433B (ELOCB there)");
+    call(&s, 0227, "", 033, 1);
+    call(&s, 0230, "", 012345, 1);
+    check(answered(0, 033), "230B on terminal 39 after 227B A 33B: 33B (ELOCB there)");
     (void)mon_session_serve(before);
 }
 

@@ -9,8 +9,10 @@
  * (mon_set_local_handler). The LOCAL character typed then sends the program to the handler in a 267B, 1B or
  * 310B wait and while it computes (probes LOCFB, LOCFC, LOCFD, LOCFF), and does nothing in an XFRCV wait
  * (LOCFE); mon_console_local_to_handler.
- * Not measured, stopped by name: a program with no terminal (NPL: 33B), a terminal other than 1, an RT
- * program, the ND-500 form.
+ * On terminal 39 the same: 276B the skip return with A 0, and the NUL (its local character, 230B) typed in
+ * a 267B wait sent the program to the handler with the same registers
+ * (nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md, LOCFA and LOCFB there).
+ * Not measured, stopped by name: a program with no terminal (NPL: 33B), an RT program, the ND-500 form.
  */
 
 #include "mon.h"
@@ -22,13 +24,6 @@ MonResult mon_work_276B_EnableLocal(MonContext* ctx, MonArgs_276B* a) {
     const MonSession* s = mon_session();
     if (s->terminal_no == 0u || s->rt_program != NULL) {
         mon_request_halt(ctx, "EnableLocal (276B) from an RT program or a program with no terminal was not measured");
-        return MON_ERROR;
-    }
-    if (s->terminal_no != 1u) {
-        /* BUGS.md M87: the local character of a terminal other than 1 is not known, so its LOCAL key could
-         * not be told; lane 2's scripts drive the console (terminal 1) only */
-        mon_request_halt(ctx, "EnableLocal (276B) on a terminal other than 1: its local character is not known "
-                              "(not measured)");
         return MON_ERROR;
     }
     mon_set_local_handler(1u, true, (uint16_t)(a->ProgramAddress & 0xFFFFu));
