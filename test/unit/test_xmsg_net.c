@@ -348,10 +348,14 @@ static void test_against_capture_node(void)
     CHECK(to_peer.len == line_before);
     const MonXroutNet *xn = mon_xmsg_xrout_net(k_a);
     CHECK(xn->routes[0].used && xn->routes[0].system == 902u && xn->routes[0].via == 901u);
-    /* a second route for 902, and a via system XSDRN did not name: not measured */
-    CHECK(letter(k_a, CLIENT, port, dsy, sizeof dsy, MON_XF_OPT_SEC, &why) == MON_XMSG_NOT_BUILT);
-    CHECK(strstr(why, "second XSDSY") != NULL);
+    /* the same route again: answered Ok (lane 2, nd-lang xmsg-command-lane2-2026-12-09.md section 8) */
+    CHECK(letter(k_a, CLIENT, port, dsy, sizeof dsy, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(answer_is(k_a, CLIENT, port, drn_reply, sizeof drn_reply));
+    /* a second route for 902 through another system: not measured */
+    const uint8_t dsy_other[] = {0x01, 0x4A, 0x00, 0x08, 0x01, 0x02, 0x03, 0x86, 0x02, 0x02, 0x03, 0x87};
+    CHECK(letter(k_a, CLIENT, port, dsy_other, sizeof dsy_other, MON_XF_OPT_SEC, &why) == MON_XMSG_NOT_BUILT);
     CHECK(mon_xmsg_route_discard(k_a) == 1);
+    /* a via system XSDRN did not name: not measured */
     const uint8_t dsy2[] = {0x01, 0x4A, 0x00, 0x08, 0x01, 0x02, 0x03, 0x87, 0x02, 0x02, 0x03, 0x88};
     CHECK(letter(k_a, CLIENT, port, dsy2, sizeof dsy2, MON_XF_OPT_SEC, &why) == MON_XMSG_NOT_BUILT);
     CHECK(strstr(why, "XSDSY") != NULL);

@@ -1050,6 +1050,56 @@ static void test_xrout_xsgsy(void)
     mon_xmsg_stop(k);
 }
 
+/* One letter to the local XROUT; its 4-byte answer must be want (byte 1 the status). */
+static void xrout_answer(MonXmsg *k, uint16_t cp, const uint8_t *l, uint32_t len, const uint8_t *want)
+{
+    uint16_t msg = 0;
+    uint32_t n = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    CHECK(letter(k, CLIENT, cp, l, len, MON_XF_OPT_SEC, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU);
+    memset(back, 0, sizeof back);
+    CHECK(mon_xmsg_read(k, CLIENT, back, len, 0, &n) == 1 && n == 4u && memcmp(back, want, 4u) == 0);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+}
+
+/* XMSG-COMMAND's refusals and REMOVE-SYSTEM, on lane 2 (nd-lang
+ * docs/measurements/xmsg-command-lane2-2026-12-09.md section 8), system 100:
+ *  - DEFINE-REMOTE-NAME,,LANEB,300 with LANEB already 200: 01 03 00 00 (XRDDF);
+ *  - the same DEFINE-SYSTEM-ROUTE twice: Ok both times;
+ *  - REMOVE-SYSTEM,,LANEB: 01 4A 00 04 01 02 00 C8, Ok, and the route walk has no row for 200;
+ *    again, and for SINTRANX (no route): 01 0B 00 00 (XRISY); the name LANEB stays. */
+static void test_xrout_remove_route(void)
+{
+    static const uint8_t ok[4] = {1, 0, 0, 0};
+    static const uint8_t ddf[4] = {1, 3, 0, 0};
+    static const uint8_t isy[4] = {1, 013, 0, 0};
+    static const uint8_t drn_laneb[16] = {1, 0111, 0, 014, 0377, 5, 'L', 'A', 'N', 'E', 'B', 0, 2, 2, 0, 0310};
+    static const uint8_t drn_laneb300[16] = {1, 0111, 0, 014, 0377, 5, 'L', 'A', 'N', 'E', 'B', 0, 2, 2, 1, 054};
+    static const uint8_t drn_sintranx[18] = {1, 0111, 0, 016, 0377, 8, 'S', 'I', 'N', 'T', 'R', 'A', 'N', 'X',
+                                             2, 2, 3, 0204};
+    static const uint8_t dsy[12] = {1, 0112, 0, 010, 1, 2, 0, 0310, 2, 2, 3, 0204};
+    static const uint8_t rm_laneb[8] = {1, 0112, 0, 4, 1, 2, 0, 0310};
+    static const uint8_t rm_sintranx[8] = {1, 0112, 0, 4, 1, 2, 3, 0204};
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t cp = 0;
+    CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    xrout_answer(k, cp, drn_laneb, 16u, ok);
+    xrout_answer(k, cp, drn_sintranx, 18u, ok);
+    xrout_answer(k, cp, drn_laneb300, 16u, ddf);
+    xrout_answer(k, cp, dsy, 12u, ok);
+    xrout_answer(k, cp, dsy, 12u, ok);
+    xsgsy_case(k, cp, 150u, 200u, 2u, 900u);
+    xrout_answer(k, cp, rm_laneb, 8u, ok);
+    xsgsy_case(k, cp, 150u, 0u, 0u, 0u);
+    xrout_answer(k, cp, rm_laneb, 8u, isy);
+    xrout_answer(k, cp, rm_sintranx, 8u, isy);
+    xrout_answer(k, cp, drn_laneb, 16u, ddf);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
     test_write_after_whole_read();
@@ -1072,6 +1122,7 @@ int main(void)
     test_exchange();
     test_queue_order_and_errors();
     test_xrout_xsgsy();
+    test_xrout_remove_route();
     printf("xmsg: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

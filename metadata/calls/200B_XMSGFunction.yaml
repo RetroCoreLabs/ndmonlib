@@ -563,3 +563,8 @@ changes:
     old: 'XSDLO stopped by name; XSDSY of a named system or via a system with no link stopped; XSGNI listed no remote names; an XSLET to a named system no link reaches stopped; XFSND 023014B with A this system stopped'
     new: 'XSDLO of the own number answers 01 00 00 00, of another number 01 1A 00 00 (XRSYD); XSDSY of a named or unnamed system via a named one is kept and answered 01 00 00 00 with no link; XSGNI lists the XSDRN names as rows with port word 1, and with no parameter gives the first system-name row; an XSLET to a named system no link reaches comes back whole with XRNRO 0Ch, or XRNCO 2Eh when the system has a route and the letter has parameter 4; XFSND 023014B with A this system is the same as A 0'
     why: 'the real XMSG-COMMAND configures sintranx (owner, 2026-12-09); nd-lang docs/measurements/xmsg-command-lane2-2026-12-09.md (lane 2 runs 1-3, probe MONLA)'
+  - date: '2026-12-10'
+    field: emulation (XROUT XSDSY with parameter 1 only, XSDSY again, XSDRN of a name given before)
+    old: 'XSDSY with parameter 1 only stopped by name; the same XSDSY a second time stopped by name; XSDRN of a name already given stopped by name'
+    new: 'XSDSY with parameter 1 only (REMOVE-SYSTEM) removes the route and answers 01 00 00 00, or 01 0B 00 00 (XRISY) when the system has no route; the same route a second time answers 01 00 00 00; XSDRN of a name already given answers 01 03 00 00 (XRDDF) and the name keeps its number'
+    why: 'the graphical XMSG-SYSTEMS:SNX adds and removes routes the way XMSG-COMMAND does; nd-lang docs/measurements/xmsg-command-lane2-2026-12-09.md section 8 (lane 2 runs of 2026-12-10)'

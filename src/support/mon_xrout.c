@@ -62,6 +62,7 @@
 #define XR_DDF 3u      /* XRDDF: another port already has this name */
 #define XR_MMP 6u      /* XRMMP: missing mandatory parameter; XMSG-PL-VALUES-L.INCL line 252 */
 #define XR_UNM 7u      /* XRUNM: unknown magic number; XMSG-PL-VALUES-L.INCL line 253 */
+#define XR_ISY 11u     /* XRISY: illegal system number parameter (RetroIO XroutError) */
 #define XR_NRO 12u     /* XRNRO: no access to remote system (RetroIO XroutError) */
 #define XR_NCO 46u     /* XRNCO: no connection to this system, unknown status (RetroIO XroutError) */
 #define XR_SYD 26u     /* XRSYD: attempt to redefine local system no (RetroIO XroutError) */
@@ -443,6 +444,11 @@ static int serve_drn(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
         *why = "XROUT: XSDRN not of the form -1 name, 2 number (DEF-REMOTE's): not measured";
         return MON_XMSG_NOT_BUILT;
     }
+    /* A name XSDRN gave already: lane 2, system 100 with LANEB defined as 200
+     * (nd-lang docs/measurements/xmsg-command-lane2-2026-12-09.md section 8), DEFINE-REMOTE-NAME,,LANEB,300
+     * sent 01 49 00 0C FF 05 "LANEB" 00 02 02 01 2C and XROUT answered 01 03 00 00, XRDDF 3; the
+     * program printed "XMSG Routing/Naming error: Another port already has this name". */
+    if (find_remote(k, name, len)) return answer(k, b, (uint8_t)XR_DDF, 1);
     const int st = mon_xrout_define_remote(k, name, number, why);
     if (st != 1) return st;
     return answer(k, b, (uint8_t)XR_SOK, 1);
@@ -655,6 +661,26 @@ static int forward_remote(MonXmsg *k, const MonXroutRemote *r, const char *name,
     return mon_xmsg_route_forward(k, &s, why);
 }
 
+/* XSDSY with parameter 1 only: XMSG-COMMAND's REMOVE-SYSTEM. Lane 2, system 100, names LANEB 200,
+ * SINTRANX 900, RETROIO 901, routes LANEB and RETROIO via SINTRANX, no link (nd-lang
+ * docs/measurements/xmsg-command-lane2-2026-12-09.md section 8): REMOVE-SYSTEM,,LANEB looked LANEB up
+ * with XSGIN, then sent 01 4A 00 04 01 02 00 C8 and XROUT answered 01 00 00 00, Ok; LIST-ROUTING-INFO
+ * then had no row for 200, and the name stayed (DEFINE-REMOTE-NAME,,LANEB,200 then: XRDDF). For a
+ * system with no route (SINTRANX, and LANEB a second time) XROUT answered 01 0B 00 00, XRISY 11
+ * (RetroIO XroutError.XRISY); the program printed "XMSG Routing/Naming error: Illegal system number
+ * parameter". */
+static int remove_route(MonXmsg *k, const uint8_t *b, uint16_t system)
+{
+    MonXroutNet *net = mon_xmsg_xrout_net(k);
+    for (uint32_t i = 0; i < MON_XROUT_ROUTES; i++) {
+        if (net->routes[i].used && net->routes[i].system == system) {
+            memset(&net->routes[i], 0, sizeof net->routes[i]);
+            return answer(k, b, (uint8_t)XR_SOK, 1);
+        }
+    }
+    return answer(k, b, (uint8_t)XR_ISY, 1);
+}
+
 /* XSDSY (74): XMSG-COMMAND's DEFINE-SYSTEM-ROUTE, answers 100 (XROUT system), 902, 901, sent
  * 01 4A 00 08 01 02 03 86 02 02 03 85 (1 = system 902, 2 = via 901) to the local XROUT; it answered
  * 01 00 00 00 and nothing went on the line (nd-lang xmsg-remote-hdlc-2-2026-12-06.md section 1).
@@ -662,12 +688,14 @@ static int forward_remote(MonXmsg *k, const MonXroutRemote *r, const char *name,
  * all (nd-lang xmsg-command-lane2-2026-12-09.md section 4), DEFINE-SYSTEM-ROUTE,,LANEB,SINTRANX with
  * both named by XSDRN (200 and 900) sent 01 4A 00 08 01 02 00 C8 02 02 03 84 and was answered
  * 01 00 00 00, Ok. So the system may be named or not, and the via system needs a name but no link.
- * Not measured: a via system with no name, a route for this system, a second route for a system,
+ * Not measured: a via system with no name, a route for this system, a second route for a system
+ * through another via system,
  * and what the route then does for a message to that system (nothing reads the table yet). */
 static int serve_dsy(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
 {
     static char text[200];
     uint16_t system = 0, via = 0;
+    if (letter_count(b, n) == 1 && letter_int(b, n, 1, &system)) return remove_route(k, b, system);
     if (letter_count(b, n) != 2 || !letter_int(b, n, 1, &system) || !letter_int(b, n, 2, &via)) {
         *why = "XROUT: XSDSY not of the form 1 system, 2 via system (DEFINE-SYSTEM-ROUTE's): not measured";
         return MON_XMSG_NOT_BUILT;
@@ -688,6 +716,10 @@ static int serve_dsy(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     }
     MonXroutRoute *room = NULL;
     for (uint32_t i = 0; i < MON_XROUT_ROUTES; i++) {
+        /* The same route again: lane 2 (section 8 of the measurement named above), a second
+         * DEFINE-SYSTEM-ROUTE,,LANEB,SINTRANX sent the same letter and was answered 01 00 00 00, Ok. */
+        if (net->routes[i].used && net->routes[i].system == system && net->routes[i].via == via)
+            return answer(k, b, (uint8_t)XR_SOK, 1);
         if (net->routes[i].used && net->routes[i].system == system) {
             snprintf(text, sizeof text, "XROUT: a second XSDSY for system %u: not measured", (unsigned)system);
             *why = text;
