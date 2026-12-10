@@ -227,12 +227,18 @@ static int serve_gni(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
         return MON_XMSG_NOT_BUILT;
     }
     /* The names XSDRN gave other systems are rows too, port word 1: lane 2's LIST-SYSTEMS walk gave
-     * 200/1 LANEB, 900/1 SINTRANX, 901/1 RETROIO after the local named ports (section 5). */
+     * 200/1 LANEB, 900/1 SINTRANX, 901/1 RETROIO after the local named ports (section 5). A second
+     * name for the same number is the next port word: LANEB then OTHER for 200 gave 200/1 LANEB and
+     * 200/2 OTHER, and LIST-SYSTEMS printed "LANEB (OTHER)" (section 9). Names are never taken out,
+     * so the table's order is the order they were given. */
     const MonXroutNet *net = mon_xmsg_xrout_net(k);
     for (uint32_t i = 0; i < MON_XROUT_REMOTES; i++) {
         const MonXroutRemote *r = &net->remotes[i];
         if (!r->used) continue;
-        const uint32_t m = ((uint32_t)r->number << 16) | 1u;
+        uint32_t word = 1u;
+        for (uint32_t j = 0; j < i; j++)
+            if (net->remotes[j].used && net->remotes[j].number == r->number) word++;
+        const uint32_t m = ((uint32_t)r->number << 16) | word;
         if (m < q || (best_name != NULL && m >= best)) continue;
         best = m;
         best_name = (const char *)r->name;
@@ -470,15 +476,13 @@ int mon_xrout_define_remote(MonXmsg *k, const char *name, uint16_t number, const
     MonXroutNet *net = mon_xmsg_xrout_net(k);
     MonXroutRemote *room = NULL;
     for (uint32_t i = 0; i < MON_XROUT_REMOTES; i++) {
-        if (net->remotes[i].used && net->remotes[i].number == number) {
-            snprintf(text, sizeof text, "XROUT: XSDRN %s for system %u, which has a name already: not measured",
-                     name, (unsigned)number);
-            *why = text;
-            return MON_XMSG_NOT_BUILT;
-        }
+        /* A second name for a number that has one: lane 2 answered Ok (nd-lang
+         * docs/measurements/xmsg-command-lane2-2026-12-09.md section 9); the XSGNI walk lists it. */
         if (!net->remotes[i].used && !room) room = &net->remotes[i];
     }
     if (number == mon_xmsg_system_number_of(k)) {
+        /* Lane 2 answered Ok for a name for its own number (section 9), and with no local name the
+         * walk then gave it as the local row 100/1; with a local name already, as here, not measured. */
         *why = "XROUT: XSDRN for the local system number: not measured";
         return MON_XMSG_NOT_BUILT;
     }

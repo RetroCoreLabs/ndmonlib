@@ -766,7 +766,7 @@ static void test_host_start(void)
     CHECK(xn->remotes[0].used && xn->remotes[0].number == 901u && xn->remotes[0].len == 4u &&
           memcmp(xn->remotes[0].name, "B901", 4u) == 0);
     CHECK(mon_xrout_define_remote(ka, "B901", 902u, &why) == MON_XMSG_NOT_BUILT);
-    CHECK(mon_xrout_define_remote(ka, "OTHER", 901u, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(mon_xrout_define_remote(ka, "OTHER", 901u, &why) == 1);   /* a second name for 901: Ok on lane 2 (nd-lang xmsg-command-lane2-2026-12-09.md section 9) */
     CHECK(mon_xrout_define_remote(ka, "SELF", 100u, &why) == MON_XMSG_NOT_BUILT);
     CHECK(mon_xrout_start_link(ka, 0777u, &why) == MON_XMSG_NOT_BUILT); /* no transport there */
     CHECK(mon_xrout_start_link(ka, LU, &why) == 1);

@@ -568,3 +568,8 @@ changes:
     old: 'XSDSY with parameter 1 only stopped by name; the same XSDSY a second time stopped by name; XSDRN of a name already given stopped by name'
     new: 'XSDSY with parameter 1 only (REMOVE-SYSTEM) removes the route and answers 01 00 00 00, or 01 0B 00 00 (XRISY) when the system has no route; the same route a second time answers 01 00 00 00; XSDRN of a name already given answers 01 03 00 00 (XRDDF) and the name keeps its number'
     why: 'the graphical XMSG-SYSTEMS:SNX adds and removes routes the way XMSG-COMMAND does; nd-lang docs/measurements/xmsg-command-lane2-2026-12-09.md section 8 (lane 2 runs of 2026-12-10)'
+  - date: '2026-12-10'
+    field: emulation (XROUT XSDRN of a second name for a number)
+    old: 'XSDRN of a name for a number that has one stopped by name'
+    new: 'XSDRN of a second name for a number answers 01 00 00 00; the XSGNI walk gives it at the next port word (200/1 the first name, 200/2 the second)'
+    why: 'nd-lang docs/measurements/xmsg-command-lane2-2026-12-09.md section 9 (lane 2, COS-CONN-TO-E02 LIST-SYSTEMS printed LANEB (OTHER))'

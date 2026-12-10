@@ -1100,6 +1100,42 @@ static void test_xrout_remove_route(void)
     mon_xmsg_stop(k);
 }
 
+/* A second name for a number (nd-lang docs/measurements/xmsg-command-lane2-2026-12-09.md section 9):
+ * DEFINE-REMOTE-NAME,,LANEB,200 then ,,OTHER,200 were both answered Ok, and COS-CONN-TO-E02's XSGNI
+ * walk from 200/2 got 00 00 00 0E 01 04 00 C8 00 02 FE 05 "OTHER" 00: the next port word. */
+static void test_xrout_second_name(void)
+{
+    static const uint8_t ok[4] = {1, 0, 0, 0};
+    static const uint8_t drn_laneb[16] = {1, 0111, 0, 014, 0377, 5, 'L', 'A', 'N', 'E', 'B', 0, 2, 2, 0, 0310};
+    static const uint8_t drn_other[16] = {1, 0111, 0, 014, 0377, 5, 'O', 'T', 'H', 'E', 'R', 0, 2, 2, 0, 0310};
+    static const uint8_t gni[10] = {0, 0105, 0, 6, 1, 4, 0, 0310, 0, 2};
+    static const uint8_t want[18] = {0, 0, 0, 016, 1, 4, 0, 0310, 0, 2, 0376, 5, 'O', 'T', 'H', 'E', 'R', 0};
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t cp = 0, msg = 0;
+    uint32_t n = 0, w = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    xrout_answer(k, cp, drn_laneb, 16u, ok);
+    xrout_answer(k, cp, drn_other, 16u, ok);
+    CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0u, gni, 10u, 0, &w) == 1 && w == 10u);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, cp) == 1);
+    const int st = mon_xrout_serve(k, &why);
+    CHECK(st == 1);
+    if (st != 1) {
+        printf("  XSGNI 200/2: %s\n", why ? why : "(none)");
+        mon_xmsg_stop(k);
+        return;
+    }
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU);
+    memset(back, 0, sizeof back);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 18u, 0, &n) == 1 && n == 18u && memcmp(back, want, 18u) == 0);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
     test_write_after_whole_read();
@@ -1123,6 +1159,7 @@ int main(void)
     test_queue_order_and_errors();
     test_xrout_xsgsy();
     test_xrout_remove_route();
+    test_xrout_second_name();
     printf("xmsg: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }
