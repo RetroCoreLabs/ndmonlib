@@ -473,6 +473,14 @@ bool mon_mode_question_aborted(void) {
 }
 
 int mon_mode_begin(int input_file, int output_file, char* why, size_t why_max) {
+    if (mon_session()->batch_echo_mask != 0u) {
+        /* 325B BatchModeEcho set echo bits before this job; what they do in it was not measured
+         * (mon_325B_BatchModeEcho.c, BUGS.md M115) */
+        (void)mon_file_close(input_file);
+        if (output_file > 0) (void)mon_file_close(output_file);
+        if (why && why_max) snprintf(why, why_max, "a MODE job after BatchModeEcho (325B) set echo bits is not built");
+        return -1;
+    }
     const int r = mon_mode_enter();
     if (r != 0) {
         (void)mon_file_close(input_file);
@@ -485,6 +493,7 @@ int mon_mode_begin(int input_file, int output_file, char* why, size_t why_max) {
         return -1;
     }
     mon_mode_set_output(output_file == 0 ? MON_MODE_TERMINAL : output_file);
+    mon_session()->mode_job_started = true;   /* 325B: -1 after a job was not measured */
     return 0;
 }
 
@@ -594,6 +603,7 @@ void mon_mode_end(void) {
 int mon_mode_begin_batch(uint8_t* text, size_t len, size_t pos, int output_file) {
     MonModeState* m = state();
     if (!m || m->bchfl != 0 || output_file <= 0) return -1;
+    mon_session()->mode_job_started = true;   /* 325B: -1 after a job was not measured */
     /* A batch process has no terminal; TTNO in its job is not measured, so the session's console stands in. */
     m->terminal = mon_file_table_get_console();
     m->b52 = 0;

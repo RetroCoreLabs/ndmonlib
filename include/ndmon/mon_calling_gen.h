@@ -2066,6 +2066,45 @@ static inline MonResult mon_nd500_66B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 67B OutBufferSpace (metadata/calls/67B_OutBufferSpace.yaml) ------------------------------------------- */
+typedef struct MonArgs_67B {
+    uint32_t DeviceNumber;
+    uint32_t NoOfBytes;
+} MonArgs_67B;
+MonResult mon_work_67B_OutBufferSpace(MonContext *ctx, MonArgs_67B *a);
+
+static inline int mon_fetch_nd100_67B(MonNd100 *c, MonArgs_67B *a)
+{
+    a->DeviceNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_67B(MonContext *ctx, MonNd100 *c, const MonArgs_67B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->NoOfBytes;  /* NoOfBytes */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_67B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_67B a;
+    a.DeviceNumber = 0;
+    a.NoOfBytes = 0;
+    const int e = mon_fetch_nd100_67B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_67B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_67B_OutBufferSpace(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_67B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 70B CallCommand (metadata/calls/70B_CallCommand.yaml) ---------------------------------------------- */
 typedef struct MonArgs_70B {
     uint8_t  Command[80];
@@ -3579,6 +3618,48 @@ static inline MonResult mon_nd100_215B(MonContext *ctx, MonNd100 *c)
     const MonResult r = mon_work_215B_GetObjectEntry(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_215B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 217B GetAllFileIndexes (metadata/calls/217B_GetAllFileIndexes.yaml) --------------------------------------- */
+typedef struct MonArgs_217B {
+    uint32_t FileNo;
+    uint32_t DirUserIndex;
+    uint32_t ObjectIndex;
+} MonArgs_217B;
+MonResult mon_work_217B_GetAllFileIndexes(MonContext *ctx, MonArgs_217B *a);
+
+static inline int mon_fetch_nd100_217B(MonNd100 *c, MonArgs_217B *a)
+{
+    a->FileNo = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_217B(MonContext *ctx, MonNd100 *c, const MonArgs_217B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->t = (uint16_t)a->DirUserIndex;  /* DirUserIndex */
+        c->x = (uint16_t)a->ObjectIndex;  /* ObjectIndex */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_217B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_217B a;
+    a.FileNo = 0;
+    a.DirUserIndex = 0;
+    a.ObjectIndex = 0;
+    const int e = mon_fetch_nd100_217B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_217B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_217B_GetAllFileIndexes(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_217B(ctx, c, &a, r);
     return r;
 }
 
@@ -5361,6 +5442,43 @@ static inline MonResult mon_nd100_323B(MonContext *ctx, MonNd100 *c)
     const MonResult r = mon_work_323B_SegmentOverlay(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd100_323B(ctx, c, &a, r);
+    return r;
+}
+
+/* ---- MON 325B BatchModeEcho (metadata/calls/325B_BATCHMODEECHO.yaml) ------------------------------------------- */
+typedef struct MonArgs_325B {
+    uint32_t ControlBitmask;
+    uint32_t OldMask;
+} MonArgs_325B;
+MonResult mon_work_325B_BatchModeEcho(MonContext *ctx, MonArgs_325B *a);
+
+static inline int mon_fetch_nd100_325B(MonNd100 *c, MonArgs_325B *a)
+{
+    a->ControlBitmask = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_325B(MonContext *ctx, MonNd100 *c, const MonArgs_325B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)a->OldMask;  /* OldMask */
+    }
+}
+static inline MonResult mon_nd100_325B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_325B a;
+    a.ControlBitmask = 0;
+    a.OldMask = 0;
+    const int e = mon_fetch_nd100_325B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_325B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_325B_BatchModeEcho(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_325B(ctx, c, &a, r);
     return r;
 }
 

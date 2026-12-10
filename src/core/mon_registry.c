@@ -1918,7 +1918,8 @@ void mon_register_all_handlers(void) {
         "Controls echo of input and output if the program is executed in a batch or mode job. The purpose is ",  /* Description */
         "[I/O] ControlBitmask (INTEGER): Bit mask to set the echo. Bit 0 set to 1 means no echo in batch and mode executions. Bit 1 set to 1 means output on terminal from mode executions. Bit 2 set to 1 means input from terminal in mode executions. If the parameter is -1, the bit mask from the previous batch or mode job is returned in the A register (ASSEMBLY-500) or via the parameter (high-level languages).",  /* Parameter details */
         mon_325B_BatchModeEcho,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        /* The ND-100 form is built (BUGS.md M115); from an ND-500 program the call stops by name. */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(
@@ -2785,9 +2786,8 @@ void mon_register_all_handlers(void) {
         "Gets the number of free bytes in the output buffer (number of bytes which can be written before the ",  /* Description */
         "[I] DeviceNumber (INTEGER2): Logical device number. See appendix B. Use 1 for your own terminal.\\n[O] NoOfBytes (INTEGER2): Number of free bytes in output buffer (output, returned in W1).",  /* Parameter details */
         mon_67B_OutBufferSpace,  /* Handler */
-        /* Not implemented: it answered 2048 free bytes always; SINTRAN III gave 184
-         * (nd-lang probe MC29) and the buffer size was not measured. */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        /* The ND-100 form is built (BUGS.md M115); from an ND-500 program the call stops by name. */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

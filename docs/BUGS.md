@@ -8,6 +8,25 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M115 - ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B and 325B in or after a job open (open, 2026-12-10)
+
+Measured on lane 2 with nd-lang probe MONHA (SYSTEM on terminal 1, private pack copy), nd-lang
+`docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md`. Built in the work parts
+`mon_work_67B_OutBufferSpace`, `mon_work_217B_GetAllFileIndexes`, `mon_work_325B_BatchModeEcho`.
+
+- 67B OutBufferSpace: T the device; skip with the free bytes in A: T 1 270B (184), the same right after
+  output and later; T 3 (paper tape punch 1) 200B (128). T 0 and an open file number: 240B at P+1. Here
+  output is never queued, so the buffer is always empty and those are the answers. Stop by name: every
+  other device (T 77B gave 270B on lane 2; which device it is was not found), a file number not open,
+  the own terminal by its own number. The ND-500 form stays not implemented.
+- 217B GetAllFileIndexes: A the file number, D a buffer for a remote name (not touched for a local
+  file); skip with T the directory index (left byte) and user index (right byte), X the object index;
+  132B for 0 and a closed number, 133B for 1, at P+1. Stop by name: an index above 377B.
+- 325B BatchModeEcho: A the mask; back at P+1 always. Outside a job -1 gave 0, also straight after a
+  mask 5 was set; a mask leaves A as loaded. Stop by name: the call inside a MODE or batch job; -1 after
+  a MODE or batch job ran in the session; a MODE job started while a mask other than 0 is kept
+  (MonSession.batch_echo_mask). What the mask does in a job was not measured. The ND-500 form is not built.
+
 ## M114 - The @ prompt's line editor (EDIT 026060): the 105th byte, the display form, the echo after CTRL-O, -P, -V, -X, -Z built as measured; lower case kept and the rest below open (open, 2026-12-10)
 
 Measured on lane 2 at the @ prompt (nd-lang docs/measurements/at-prompt-edit-lane2-2026-12-10.md, sintranx

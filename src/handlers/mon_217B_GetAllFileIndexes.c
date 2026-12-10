@@ -41,15 +41,50 @@
  * owner 2026-11-30). The file is found through the file layer; this handler does no
  * host I/O.
  *
- * The ND-100 form (A the file number; T directory and user index, X object index, D the
- * remote name when T bit 15 is set) is not here: it needs the generated ND-100 front end
- * (tools/gen_mon_calling.py), which has no form yet for results in T and X.
+ * The ND-100 form is mon_work_217B_GetAllFileIndexes below.
  */
 
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_file_table.h"
 #include "mon_errors.h"
+#include "mon_calling_gen.h"
+#include <stdio.h>
+
+/* ND-100 form (calling.nd100 in the YAML; the manual's MAC example), measured on lane 2 with nd-lang
+ * probe MONHA (SYSTEM on terminal 1, nd-lang docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md):
+ * A the file number, D the address of a buffer for the remote system name (not read or written for a
+ * local file). On success the skip return with T the directory index in the left byte and the user
+ * index in the right byte, X the object index, A and D as loaded: the probe's own source, opened as
+ * file 101B, gave T 0 (directory 0, SYSTEM user 0) and X 134B. On an error P+1 with the code in A,
+ * T and X as loaded: A 0 and a closed file number 177B gave 132B, A 1 gave 133B, the same codes as
+ * the ND-500 form (mon_file_indexes). An index above 377B does not fit its byte and was not
+ * measured: it stops by name. Every file here is local, so T bit 15 (a remote file) is never set. */
+MonResult mon_work_217B_GetAllFileIndexes(MonContext* ctx, MonArgs_217B* a) {
+    char why[200];
+    unsigned dir_idx = 0, usr_idx = 0, obj_idx = 0;
+    const int file_number = (int)(int16_t)(uint16_t)a->FileNo;
+    const int r = mon_file_indexes(file_number, &dir_idx, &usr_idx, &obj_idx, why, sizeof why);
+    if (r == MON_FILE_INDEXES_STOP) {
+        static char reason[260];
+        snprintf(reason, sizeof reason, "GetAllFileIndexes (217B): %s", why);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    if (r != 0) {
+        mon_set_error(ctx, r);
+        return MON_ERROR;
+    }
+    if (dir_idx > 0377u || usr_idx > 0377u || obj_idx > 0177777u) {
+        mon_request_halt(ctx, "GetAllFileIndexes (217B) from an ND-100 program: a directory or user index "
+                              "above 377B is not built"); /* BUGS.md M115 */
+        return MON_ERROR;
+    }
+    a->DirUserIndex = (dir_idx << 8) | usr_idx;
+    a->ObjectIndex = obj_idx;
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
 
 MonResult mon_217B_GetAllFileIndexes(MonContext* ctx) {
     char why[200];

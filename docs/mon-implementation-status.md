@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 22 | 9.1% |
-| In progress | 100 | 41.3% |
-| Stub | 120 | 49.6% |
+| In progress | 102 | 42.1% |
+| Stub | 118 | 48.8% |
 | **Total** | **242** | 100% |
 
 Status values:
@@ -60,7 +60,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 100
+## In progress - 102
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -93,6 +93,7 @@ Table columns:
 | `62B` | GetBytesInFile (RMAX) | In progress | 30 | `mon_62B_GetBytesInFile` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 32 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 40 | `mon_66B_InBufferSpace` |  |
+| `67B` | OutBufferSpace (OSIZE) | In progress | 31 | `mon_67B_OutBufferSpace` |  |
 | `71B` | DisableEscape (DESCF) | In progress | 21 | `mon_71B_DisableEscape` |  |
 | `72B` | EnableEscape (EESCF) | In progress | 21 | `mon_72B_EnableEscape` |  |
 | `73B` | SetMaxBytes (SMAX) | In progress | 47 | `mon_73B_SetMaxBytes` |  |
@@ -118,7 +119,7 @@ Table columns:
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
 | `215B` | GetObjectEntry (DROBJ) | In progress | 29 | `mon_215B_GetObjectEntry` |  |
-| `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
+| `217B` | GetAllFileIndexes (GUIOI) | In progress | 63 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 39 | `mon_220B_DirectOpen` |  |
 | `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
 | `227B` | SetEscLocalChars (MSDAE) | In progress | 25 | `mon_227B_SetEscLocalChars` |  |
@@ -147,6 +148,7 @@ Table columns:
 | `321B` | UEAdministrator (UEADM) | In progress | 211 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 290 | `mon_323B_SegmentOverlay` |  |
+| `325B` | BatchModeEcho (MBECH) | In progress | 29 | `mon_325B_BatchModeEcho` |  |
 | `327B` | FileSystemFunction (FSMTY) | In progress | 155 | `mon_327B_FileSystemFunction` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |
 | `332B` | TerminalLineInfo (TREPP) | In progress | 37 | `mon_332B_TerminalLineInfo` |  |
@@ -165,7 +167,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 120
+## Stub - 118
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -182,7 +184,6 @@ Table columns:
 | `55B` | GetSpoolingEntry (RSQPE) | Stub | 6 | `mon_55B_GetSpoolingEntry` |  |
 | `61B` | MemoryAllocation (FIXC5) | Stub | 6 | `mon_61B_MemoryAllocation` |  |
 | `63B` | In4x2Bytes (B41NW) | Stub | 6 | `mon_63B_In4x2Bytes` |  |
-| `67B` | OutBufferSpace (OSIZE) | Stub | 8 | `mon_67B_OutBufferSpace` |  |
 | `77B` | SetStartBlock (SETBL) | Stub | 7 | `mon_77B_SetStartBlock` |  |
 | `101B` | DelayStart (SET) | Stub | 8 | `mon_101B_DelayStart` |  |
 | `102B` | StartupTime (ABSET) | Stub | 9 | `mon_102B_StartupTime` |  |
@@ -254,7 +255,6 @@ Table columns:
 | `315B` | LAMUFunction (MLAMU) | Stub | 9 | `mon_315B_LAMUFunction` |  |
 | `316B` | SetRemoteAccess (SRLMO) | Stub | 6 | `mon_316B_SetRemoteAccess` |  |
 | `324B` | OctobusFunction (OCTIO) | Stub | 8 | `mon_324B_OctobusFunction` |  |
-| `325B` | BatchModeEcho (MBECH) | Stub | 5 | `mon_325B_BatchModeEcho` |  |
 | `326B` | LogInStart (MLOGI) | Stub | 11 | `mon_326B_LogInStart` |  |
 | `333B` | DMAFunction (UDMA) | Stub | 9 | `mon_333B_DMAFunction` |  |
 | `335B` | TransferData (EXABS) | Stub | 10 | `mon_335B_TransferData` |  |

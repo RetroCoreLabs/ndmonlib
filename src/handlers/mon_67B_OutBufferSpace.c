@@ -23,16 +23,51 @@
 
 #include "mon.h"
 #include "mon_log.h"
+#include "mon_calling_gen.h"
+#include "mon_errors.h"
+#include "mon_file_table.h"
+#include "mon_session.h"
+#include <stdio.h>
 
-/* Not implemented (registered MON_STATUS_NOT_IMPLEMENTED in mon_registry.c, so the
- * dispatcher stops the call by name and this body is not reached from it). This handler
- * answered 2048 free bytes for every terminal and 174B for a file number; SINTRAN III gave
- * 184 for the own terminal (nd-lang probe MC29) and the size of the buffer was not
- * measured, so there is no answer to give. The body says the same as the registry: an
- * error, no success path. */
+/* The ND-500 form: not built. This handler once answered 2048 free bytes for every terminal and
+ * 174B for a file number; SINTRAN III gave 184 for the own terminal (nd-lang probe MC29, a PLANC-500
+ * program on lane 2), and the other ND-500 cases were not measured, so the call stops by name
+ * (BUGS.md M115). The ND-100 form is mon_work_67B_OutBufferSpace below. */
 MonResult mon_67B_OutBufferSpace(MonContext* ctx) {
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
-    mon_log(MON_LOG_WARN, MON_ID_67B ": not implemented (the free space SINTRAN III gives was not measured)");
-    mon_set_error(ctx, -1);
+    mon_request_halt(ctx, "OutBufferSpace (67B) from an ND-500 program is not built");
     return MON_ERROR;
+}
+
+/* ND-100 form (calling.nd100 in the YAML), measured on lane 2 with nd-lang probe MONHA (SYSTEM on
+ * terminal 1, nd-lang docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md): T the device;
+ * on success the skip return with the free bytes in A, on an error P+1 with the code in A, D T X as
+ * loaded. Lane 2 gave, right after a line of output and again later:
+ *   T 1 (the own terminal)     270B (184) free
+ *   T 3 (paper tape punch 1)   200B (128) free, nothing ever written to it
+ *   T 0                        240B
+ *   T an open file number      240B
+ * The answer is the free space of an empty buffer: here output is never queued (a byte written to
+ * the terminal goes to the host at once, and output to device 3 stops by name, 2B and 162B), so the
+ * buffer is always empty and nothing can be waiting in it. Every other device (77B also gave 270B,
+ * what device it is was not found), a file number that is not open, and the own terminal by its own
+ * number were not measured and stop by name (BUGS.md M115). */
+MonResult mon_work_67B_OutBufferSpace(MonContext* ctx, MonArgs_67B* a) {
+    static char why[160];
+    const uint32_t dev = a->DeviceNumber & 0177777u;
+    if (dev == 1u) {
+        a->NoOfBytes = 0270u;   /* MONHA f, g, q */
+    } else if (dev == 3u && mon_is_plain_char_device(dev)) {
+        a->NoOfBytes = 0200u;   /* MONHA j */
+    } else if (dev == 0u || (dev >= 0100u && dev <= 0177u && mon_file_table_is_valid_file_number((int)dev))) {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B, MONHA h, i */
+        return MON_ERROR;
+    } else {
+        snprintf(why, sizeof why, "OutBufferSpace (67B) from an ND-100 program for device %oB is not built",
+                 (unsigned)dev); /* BUGS.md M115 */
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
+    mon_set_success(ctx);
+    return MON_SUCCESS;
 }

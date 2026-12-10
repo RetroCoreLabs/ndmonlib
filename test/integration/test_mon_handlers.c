@@ -16,6 +16,7 @@
 #include "ndmon/mon_command.h"
 #include "unit/test_utils.h"
 #include "mon.h"
+#include "mon_mode.h"
 #include "mon_wait.h"
 #include "mon_session.h"
 #include "mon_config.h"
@@ -8061,6 +8062,85 @@ static void test_terminal_numbers_nd500(void) {
     (void)mon_session_serve(before);
 }
 
+/* 217B, 67B and 325B from an ND-100 program (nd-lang probe MONHA on lane 2, SYSTEM on terminal 1;
+ * nd-lang docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md; BUGS.md M115). */
+static MonResult nd100_call4(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_t a, uint16_t d, uint16_t t,
+                             uint16_t x) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = a; c->d = d; c->t = t; c->x = x;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = mon;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_217B_67B_325B(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 217B, 67B, 325B, ND-100 forms (nd-lang MONHA) ==\n");
+    memset(m50_mem, 0, sizeof m50_mem);
+
+    /* 217B: A the file number, D a buffer; skip, T dir<<8|user, X object, A D as loaded */
+    char upath[1024], usaved[8192];
+    size_t usaved_len = 0;
+    snprintf(upath, sizeof upath, "%s/" MON_CONFIG_USER_FILE, root);
+    FILE* uf = fopen(upath, "rb");
+    if (uf) { usaved_len = fread(usaved, 1, sizeof usaved, uf); fclose(uf); }
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 3 }\n"
+                    "] }\n");
+    make_file("MONHA.MAC", 1);
+    const int fno = mon_file_open("MONHA", "MAC", 1);
+    check(fno >= 0100, "MONHA:MAC opens");
+    unsigned di = 9, ui = 9, oi = 0;
+    char why[200];
+    check(fno >= 0100 && mon_file_indexes(fno, &di, &ui, &oi, why, sizeof why) == 0 && di == 0 && ui == 3,
+          "its indexes: directory 0, user 3");
+    check(nd100_call4(&ctx, &c, 0217, (uint16_t)fno, 0376, 033, 044) == MON_SUCCESS && c.skip == 1 &&
+              c.t == 3 && c.x == (uint16_t)oi && c.a == (uint16_t)fno && c.d == 0376,
+          "ND-100 217B an open file: skip, T directory and user index, X object index, A D as loaded (MONHA b)");
+    check(nd100_call4(&ctx, &c, 0217, 0, 0376, 033, 044) == MON_ERROR && c.skip == 0 && c.a == 0132 &&
+              c.t == 033 && c.x == 044 && !ctx.halt_requested, "ND-100 217B A 0: 132B at P+1, T X as loaded (MONHA c)");
+    check(nd100_call4(&ctx, &c, 0217, 1, 0376, 033, 044) == MON_ERROR && c.skip == 0 && c.a == 0133,
+          "ND-100 217B A 1: 133B at P+1 (MONHA d)");
+    check(nd100_call4(&ctx, &c, 0217, 0177, 0376, 033, 044) == MON_ERROR && c.skip == 0 && c.a == 0132,
+          "ND-100 217B a file number not open: 132B at P+1 (MONHA e)");
+
+    /* 67B: T the device; skip with the free bytes in A, or the code in A at P+1 */
+    check(nd100_call4(&ctx, &c, 067, 011, 022, 1, 044) == MON_SUCCESS && c.skip == 1 && c.a == 0270 &&
+              c.d == 022 && c.t == 1 && c.x == 044, "ND-100 67B T 1: skip, A 270B, D T X as loaded (MONHA f, g, q)");
+    check(nd100_call4(&ctx, &c, 067, 011, 022, 3, 044) == MON_SUCCESS && c.skip == 1 && c.a == 0200,
+          "ND-100 67B T 3, the paper tape punch: skip, A 200B (MONHA j)");
+    check(nd100_call4(&ctx, &c, 067, 011, 022, 0, 044) == MON_ERROR && c.skip == 0 && c.a == 0240 &&
+              !ctx.halt_requested, "ND-100 67B T 0: 240B at P+1 (MONHA h)");
+    check(nd100_call4(&ctx, &c, 067, 011, 022, (uint16_t)fno, 044) == MON_ERROR && c.skip == 0 && c.a == 0240,
+          "ND-100 67B T an open file number: 240B at P+1 (MONHA i)");
+    check(nd100_call4(&ctx, &c, 067, 011, 022, 077, 044) == MON_ERROR && ctx.halt_requested,
+          "ND-100 67B T 77B: not built, stops by name (M115)");
+    if (fno >= 0100) mon_file_close(fno);
+    uf = fopen(upath, "wb");
+    if (uf) { if (usaved_len) fwrite(usaved, 1, usaved_len, uf); fclose(uf); }
+
+    /* 325B: A the mask; P+1, -1 gives 0 outside a job, a mask leaves A as loaded */
+    MonSession* s = mon_session();
+    s->batch_echo_mask = 0; s->mode_job_started = false;
+    check(nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_SUCCESS && c.skip == 0 && c.a == 0 &&
+              c.d == 022 && c.t == 033 && c.x == 044, "ND-100 325B A -1: A 0 at P+1 (MONHA l)");
+    check(nd100_call4(&ctx, &c, 0325, 5, 022, 033, 044) == MON_SUCCESS && c.skip == 0 && c.a == 5,
+          "ND-100 325B A 5: A 5 at P+1 (MONHA m)");
+    check(nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_SUCCESS && c.a == 0,
+          "ND-100 325B A -1 after the 5: A 0 (MONHA n)");
+    char mwhy[160] = "";
+    check(mon_mode_begin(-1, 0, mwhy, sizeof mwhy) == -1 && strstr(mwhy, "325B") != NULL,
+          "a MODE job after 325B set echo bits: not built, stops by name (M115)");
+    check(nd100_call4(&ctx, &c, 0325, 0, 022, 033, 044) == MON_SUCCESS && c.a == 0 && s->batch_echo_mask == 0,
+          "ND-100 325B A 0: A 0 (MONHA o)");
+    s->mode_job_started = true;
+    check(nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_ERROR && ctx.halt_requested,
+          "ND-100 325B A -1 after a MODE job ran: not built, stops by name (M115)");
+    s->mode_job_started = false;
+}
+
 int main(void) {
     printf("MON handler integration tests\n\n");
     setup();
@@ -8139,6 +8219,7 @@ int main(void) {
     test_nd100_50B();
     test_nd100_327B();
     test_nd100_254B_152B_250B();
+    test_nd100_217B_67B_325B();
     test_nd100_batch4();
     test_nd100_215B();
     test_nd100_220B();
