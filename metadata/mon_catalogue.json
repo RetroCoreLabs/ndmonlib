@@ -13229,14 +13229,14 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_220B_DirectOpen.c",
-   "stop_sites": 2,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
      "has_form": true,
      "available": true,
      "measured": [
       {
-       "what": "Not measured from an ND-100 program. The form is the one of 50B: the manual example (X the name, A the default type, T the access code, JMP ERROR then STA FILNO), and SINTRAN III enters one shared OPEN body from DOPEN (220B) and OPFIL (50B), which differ only in two flag bits.",
+       "what": "Measured from an ND-100 MAC program (nd-lang probe MONDA, 2026-12-10): X the name, A the default type, T the access code, P+1 with the error number in A, the skip return with the file number in A. The form is the one of 50B: the manual example (X the name, A the default type, T the access code, JMP ERROR then STA FILNO), and SINTRAN III enters one shared OPEN body from DOPEN (220B) and OPFIL (50B), which differ only in two flag bits.",
        "evidence": "manual ND-860228.2 EN 220B MAC example; NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/220B-DirectOpen (DOPEN 103026B BSET ONE SSM, BSET ONE SSK, JMP into the OPEN body 103041B that OPFIL enters too)"
       }
      ],
@@ -13293,11 +13293,16 @@
      "date": "2026-12-09",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 8
   },
   {
    "octal": "221B",

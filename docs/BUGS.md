@@ -509,9 +509,13 @@ reads, now have one (so has 317B: A the text, as 70B, measured, nothing open):
   what a log-out does to them (not measured; a new session starts at zero, a log-out does not clear
   them); the words SINTRAN III writes after `@ENABLE-TERMINATION-HANDLING` (not modelled); both calls
   from an ND-500 program (stop by name).
-- **220B DirectOpen**: the register form of 50B (manual example; one OPEN body in the L07 carve), not
-  measured from an ND-100 program. Open, stopped by name: SYSTEM or RT on a file whose name holds
-  another user in brackets (the owner's rights), and X = 0 (the name from the terminal).
+- **220B DirectOpen**: the register form of 50B, measured from an ND-100 program (nd-lang probe MONDA,
+  2026-12-10). SYSTEM and RT on another user's file are built: the file's own tier decides, measured as
+  SYSTEM, as user RT and as an RT program (nd-lang `docs/measurements/moncall-220b-other-user-2026-12-10.md`).
+  Open, stopped by name: X = 0 (the name from the terminal). Not measured, built as measured for
+  SYSTEM: an RT program started by a user other than SYSTEM (ndmonlib keys on the logged-in user,
+  SYSTEM or RT, not on the program being an RT program); access codes 3, 4 and 6 to 11 with the own
+  tier (they follow mon_rights_open_error as for any open).
 
 The other 20 calls of the sweep still have no ND-100 form and stop in `mon_nd100_no_form`: 60B, 254B,
 347B, 327B, 152B, 250B, 274B, 134B, 140B, 237B, 315B, 217B, 205B, 331B, 325B, 54B, 342B, 334B, 67B,

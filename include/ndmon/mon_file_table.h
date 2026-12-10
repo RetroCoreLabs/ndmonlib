@@ -563,6 +563,11 @@ int mon_file_open(const char* filename, const char* filetype, uint8_t access_mod
 /* mon_file_open_ex for a call of an ND-500 program: an open with 11B then holds nothing. */
 int mon_file_open_nd500(const char* filename, const char* filetype, uint8_t access_mode,
                         int requested_file_no);
+/* The open of 220B DirectOpen for user SYSTEM or RT: as mon_file_open_ex (nd500 false) or
+ * mon_file_open_nd500 (nd500 true), but the file's own (owner's) tier of its access word decides
+ * the access, not the tier the user would get (measured on lane 2, nd-lang probe MONDA). */
+int mon_file_open_owner_rights(const char* filename, const char* filetype, uint8_t access_mode,
+                               int requested_file_no, bool nd500);
 /* The session ends: an open it made last is nobody's from now on. */
 void mon_file_session_gone(const struct MonSession* s);
 int mon_file_close(int file_number);

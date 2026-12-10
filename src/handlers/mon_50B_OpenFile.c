@@ -167,7 +167,11 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
         mon_request_halt(ctx, "OpenFile (50B): an access code above 11 was not measured on SINTRAN III");
         return MON_ERROR;
     }
-    const int file_number = ctx->caller_nd100
+    /* open_owner_rights: 220B DirectOpen for SYSTEM or RT (mon_220B_DirectOpen.c). */
+    const int file_number = ctx->open_owner_rights
+        ? mon_file_open_owner_rights(filename, filetype, (uint8_t)access_code, file_no_input,
+                                     !ctx->caller_nd100)
+        : ctx->caller_nd100
         ? mon_file_open_ex(filename, filetype, (uint8_t)access_code, file_no_input)
         : mon_file_open_nd500(filename, filetype, (uint8_t)access_code, file_no_input);
 

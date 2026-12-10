@@ -1548,6 +1548,7 @@ static MonResult nd100_rtdsc(MonContext* ctx, MonNd100* c, uint16_t rt_address) 
  * and on lane 2 220B answered as 50B (nd-lang probe G220). For SYSTEM and RT the manual gives
  * the owner's rights: on SYSTEM's own file those are its own; another user's file was not
  * measured and stops by name. */
+static void make_user_file(const char* user, const char* name);
 static void test_nd100_220B(void) {
     MonContext ctx; MonNd100 c;
     char sysdir[600];
@@ -1575,13 +1576,56 @@ static void test_nd100_220B(void) {
     ctx.mon_number = 0220;
     check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 056,
           "ND-100 220B a file that does not exist: P+1, 056B in A (as 50B)");
-    c.skip = -1; c.t = 1; c.a = 0200; c.x = 0100;
-    m50_text(0100, "(TESTUSER)M220-A'");
-    memset(&ctx, 0, sizeof ctx);
-    ctx.mon_number = 0220;
-    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
-              && strstr(ctx.halt_reason, "220B") != NULL,
-          "ND-100 220B SYSTEM on another user's file (the owner's rights): stopped by name");
+    /* Another user's files, as nd-lang probe MONDA on lane 2 (SYSTEM, user RT and an RT program
+     * gave the same answers; docs/measurements/moncall-220b-other-user-2026-12-10.md): 220B takes
+     * the file's own tier, 50B the public tier. H2F own RW public N, H2G own N public R, H2N all
+     * N. Each case: MON number, file, access code, 1 opened (skip) or the error number. */
+    static const struct { uint16_t mon; const char* name; uint16_t acc; uint16_t want; } dc[] = {
+        {0220, "(OTHER)H2F'", 1, 1},     {050, "(OTHER)H2F'", 1, 0111},  /* A B */
+        {0220, "(OTHER)H2F'", 0, 1},     {050, "(OTHER)H2F'", 0, 0106},  /* C D */
+        {0220, "(OTHER)H2G'", 1, 0111},  {050, "(OTHER)H2G'", 1, 1},     /* E F */
+        {0220, "(OTHER)H2G'", 0, 0106},  {050, "(OTHER)H2G'", 0, 0106},  /* G H */
+        {0220, "(OTHER)H2N'", 1, 0111},  {050, "(OTHER)H2N'", 1, 0111},  /* I J */
+        {0220, "(OTHER)H2F'", 2, 1},     {0220, "(OTHER)H2F'", 5, 0110}, /* K L */
+    };
+    static const char* const users[2] = {"SYSTEM", "RT"};
+    char hp[700], why[256];
+    make_user_file("OTHER", "H2F.DATA");
+    make_user_file("OTHER", "H2G.DATA");
+    make_user_file("OTHER", "H2N.DATA");
+    snprintf(hp, sizeof hp, "%s/OTHER/H2F.DATA", root);
+    check(mon_rights_set(hp, MON_RIGHTS_WORD(0, 0, MON_RIGHT_R | MON_RIGHT_W), why, sizeof why) == 0,
+          "OTHER's H2F:DATA public N friend N own RW");
+    snprintf(hp, sizeof hp, "%s/OTHER/H2G.DATA", root);
+    check(mon_rights_set(hp, MON_RIGHTS_WORD(MON_RIGHT_R, 0, 0), why, sizeof why) == 0,
+          "OTHER's H2G:DATA public R friend N own N");
+    snprintf(hp, sizeof hp, "%s/OTHER/H2N.DATA", root);
+    check(mon_rights_set(hp, MON_RIGHTS_WORD(0, 0, 0), why, sizeof why) == 0,
+          "OTHER's H2N:DATA all N");
+    for (int u = 0; u < 2; u++) {
+        mon_config_set_current_user(users[u]);
+        for (size_t i = 0; i < sizeof dc / sizeof dc[0]; i++) {
+            char msg[160];
+            memset(m50_mem, 0, sizeof m50_mem);
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            m50_text(0100, dc[i].name); c.x = 0100;
+            m50_text(0200, "DATA'"); c.a = 0200;
+            c.t = dc[i].acc; c.d = 0123456;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = dc[i].mon;
+            const MonResult r = mon_nd100_dispatch(&ctx, &c);
+            snprintf(msg, sizeof msg, "ND-100 %s %03oB %s access %u: %s (MONDA %c)", users[u],
+                     (unsigned)dc[i].mon, dc[i].name, (unsigned)dc[i].acc,
+                     dc[i].want == 1 ? "opened" : "refused", (char)('A' + i));
+            if (dc[i].want == 1) {
+                check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a >= 0100, msg);
+                if (c.skip == 1) mon_file_close((int)c.a);
+            } else {
+                check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == dc[i].want, msg);
+            }
+        }
+    }
     mon_config_set_current_user("TESTUSER");
 }
 

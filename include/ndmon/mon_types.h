@@ -237,6 +237,12 @@ typedef struct MonContext {
      * differently and the calling form alone does not carry the difference (1B device 0). */
     int caller_nd100;
 
+    /* 1 while 220B DirectOpen opens through 50B's work part for user SYSTEM or RT: the file's
+     * own (owner's) tier decides the access, not the tier SYSTEM or RT would get as a public user
+     * (manual ND-860228.2 EN 220B; measured on lane 2, nd-lang probe MONDA,
+     * docs/measurements/moncall-220b-other-user-2026-12-10.md). */
+    int open_owner_rights;
+
 } MonContext;
 
 /* =========================================================================

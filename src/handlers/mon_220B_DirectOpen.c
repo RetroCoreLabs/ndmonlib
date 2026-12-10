@@ -21,9 +21,16 @@
  * and enters the OPEN body (103041B) that OPFIL (50B) enters too. Not measured from an ND-100
  * program on lane 2.
  *
- * Users SYSTEM and RT get the owner's rights (manual). On a file of their own the owner's rights
- * are their own, so the open is that of 50B. A name with another user in brackets is not
- * measured and stops by name, as does X = 0 on the ND-100 (the name from the terminal).
+ * Users SYSTEM and RT get the owner's rights (manual). Measured on lane 2 (nd-lang probe MONDA,
+ * an ND-100 MAC program, docs/measurements/moncall-220b-other-user-2026-12-10.md), run as
+ * SYSTEM, as user RT and as an RT program, on three files of user LANE2; the three runs gave the
+ * same answers:
+ *   own RW, public N: 220B access 1, 0 and 2 opened, 5 gave 110B; 50B gave 111B (1), 106B (0)
+ *   own N,  public R: 220B 111B (1), 106B (0); 50B opened with 1, 106B with 0
+ *   all N:            220B and 50B 111B (1)
+ * So 220B takes the file's own tier in place of the tier the user would get, and goes on as 50B
+ * (open_owner_rights, mon_file_open_owner_rights). X = 0 on the ND-100 (the name from the
+ * terminal) is not measured and stops by name.
  */
 
 #include "mon.h"
@@ -37,24 +44,6 @@ MonResult mon_220B_DirectOpen(MonContext* ctx) {
     return mon_nd500_220B(ctx);
 }
 
-/* 1 when the name names a user other than user in brackets: "(OTHER)NAME". */
-static int names_other_user(const uint8_t* name, uint32_t len, const char* user) {
-    uint32_t i = 0;
-    while (i < len && (name[i] & 0177u) == 040u) i++;
-    if (i >= len || (name[i] & 0177u) != 050u) return 0;   /* no ( */
-    const uint32_t from = ++i;
-    while (i < len && (name[i] & 0177u) != 051u && (name[i] & 0177u) != 047u) i++;
-    const uint32_t n = i - from;
-    if (!user || n != strlen(user)) return 1;
-    for (uint32_t k = 0; k < n; k++) {
-        const char ch = (char)(name[from + k] & 0177u);
-        const char up = (ch >= 0141 && ch <= 0172) ? (char)(ch - 040) : ch;
-        const char uu = (user[k] >= 0141 && user[k] <= 0172) ? (char)(user[k] - 040) : user[k];
-        if (up != uu) return 1;
-    }
-    return 0;
-}
-
 /* The work part, the same for both CPUs: 50B's open (mon_work_50B_OpenFile). */
 MonResult mon_work_220B_DirectOpen(MonContext* ctx, MonArgs_220B* a) {
     if (a->FileName_from_terminal) {
@@ -62,11 +51,8 @@ MonResult mon_work_220B_DirectOpen(MonContext* ctx, MonArgs_220B* a) {
         return MON_ERROR;
     }
     const char* user = mon_config_get_current_user();
-    if (user && (strcasecmp(user, "SYSTEM") == 0 || strcasecmp(user, "RT") == 0)
-        && names_other_user(a->FileName, a->FileName_len, user)) {
-        mon_request_halt(ctx, "DirectOpen (220B) for user SYSTEM or RT on another user's file (the owner's access rights) was not measured on SINTRAN III");
-        return MON_ERROR;
-    }
+    const int owner_rights =
+        user && (strcasecmp(user, "SYSTEM") == 0 || strcasecmp(user, "RT") == 0);
     MonArgs_50B o;
     memset(&o, 0, sizeof o);
     memcpy(o.FileName, a->FileName, sizeof o.FileName);
@@ -75,7 +61,10 @@ MonResult mon_work_220B_DirectOpen(MonContext* ctx, MonArgs_220B* a) {
     o.FileType_len = a->FileType_len;
     o.AccessCode = a->AccessCode;
     o.FileNo = a->FileNo;
+    const int was = ctx->open_owner_rights;
+    ctx->open_owner_rights = owner_rights;
     const MonResult r = mon_work_50B_OpenFile(ctx, &o);
+    ctx->open_owner_rights = was;
     a->FileNo = o.FileNo;
     return r;
 }

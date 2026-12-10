@@ -1515,20 +1515,25 @@ static MonShareState share_first(uint8_t access) {
 }
 
 static int file_open(const char* filename, const char* filetype, uint8_t access_mode,
-                     int requested_file_no, bool nd500);
+                     int requested_file_no, bool nd500, bool owner_rights);
 
 int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode,
                      int requested_file_no) {
-    return file_open(filename, filetype, access_mode, requested_file_no, false);
+    return file_open(filename, filetype, access_mode, requested_file_no, false, false);
 }
 
 int mon_file_open_nd500(const char* filename, const char* filetype, uint8_t access_mode,
                         int requested_file_no) {
-    return file_open(filename, filetype, access_mode, requested_file_no, true);
+    return file_open(filename, filetype, access_mode, requested_file_no, true, false);
+}
+
+int mon_file_open_owner_rights(const char* filename, const char* filetype, uint8_t access_mode,
+                               int requested_file_no, bool nd500) {
+    return file_open(filename, filetype, access_mode, requested_file_no, nd500, true);
 }
 
 static int file_open(const char* filename, const char* filetype, uint8_t access_mode,
-                     int requested_file_no, bool nd500) {
+                     int requested_file_no, bool nd500, bool owner_rights) {
     int free_slot = -1;
     bool is_scratch = false;
     char scratch_name[64] = {0};
@@ -1978,11 +1983,22 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
     if (!is_scratch && strncmp(parsed_name, "SCRATCH-", 8) != 0) {
         char why[1200];
         unsigned tier;
-        if (mon_rights_for_user(host_path, mon_config_get_current_user(), &tier, why, sizeof why) != 0) {
+        /* 220B DirectOpen for SYSTEM or RT (owner_rights): the file's own tier, whoever owns it.
+         * Lane 2 (nd-lang probe MONDA, docs/measurements/moncall-220b-other-user-2026-12-10.md),
+         * as SYSTEM, as user RT and from an RT program, on LANE2's files: own RW public N opened
+         * with 1, 0 and 2 and gave 110B with 5; own N public R gave 111B with 1 and 106B with 0;
+         * all N gave 111B. 50B on the same files gave the public tier's answers. */
+        unsigned word;
+        char owner[64];
+        const int rrc = owner_rights
+            ? mon_rights_of_file(host_path, &word, owner, sizeof owner, why, sizeof why)
+            : mon_rights_for_user(host_path, mon_config_get_current_user(), &tier, why, sizeof why);
+        if (rrc != 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
             fclose(fp);
             return MON_OPEN_SIDE_FILE_BAD;
         }
+        if (owner_rights) tier = word & 0x1Fu;
         int refused = mon_rights_open_error(access_mode, tier);
         if (refused == MON_RIGHTS_NOT_MEASURED) {
             mon_log(MON_LOG_WARN, "MON OPEN: access code %d with tier %02o on '%s' was not measured",

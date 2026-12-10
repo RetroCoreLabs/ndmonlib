@@ -140,10 +140,12 @@ emulation:
   verified:
     - claim: "For a public user (LANE2) from a PLANC-500 program 220B answered exactly as 50B: G503D:DATA access 1 and access 0 gave 101B, NOSUCHX:DATA 056B, TERMINAL:SYMB access 2 gave 1, the same file opened twice with access 1 gave 101B then 102B. ndmonlib runs the 50B path (mon_nd500_50B); an ND-100 caller and the users SYSTEM and RT (owner rights) were not measured and stop by name."
       evidence: "nd-lang probe G220 under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-220b-327b-401b-2026-12-01.md; ndmonlib test_g220_g327_as_sintran"
+    - claim: "Users SYSTEM and RT get the file's own (owner's) tier with 220B; 50B gives them the public tier. From an ND-100 MAC program, run as SYSTEM, as user RT and as an RT program (RT-LOADER, started with RT by SYSTEM), on three files of user LANE2, the three runs answered the same: own RW public N: 220B access 1, 0 and 2 opened, access 5 gave 110B; 50B gave 111B (1) and 106B (0). Own N public R: 220B gave 111B (1) and 106B (0); 50B opened with 1 and gave 106B with 0. All N: 220B and 50B gave 111B. The file number was 101B for the background program, 100B for the RT program. ndmonlib opens through the 50B path with the own tier in place of the user's (mon_file_open_owner_rights)."
+      evidence: "nd-lang probe tools/image/nd100-probes/MONDA.MAC, command file tools/image/lane2-commands/DOP1.cmds, lane 2 (SINTRAN III VSX/500 L on nd100x, private pack copy), nd-lang docs/measurements/moncall-220b-other-user-2026-12-10.md; ndmonlib test_mon_handlers test_nd100_220B"
 calling:
   nd100:
     measured:
-      - what: 'Not measured from an ND-100 program. The form is the one of 50B: the manual example (X the name, A the default type, T the access code, JMP ERROR then STA FILNO), and SINTRAN III enters one shared OPEN body from DOPEN (220B) and OPFIL (50B), which differ only in two flag bits.'
+      - what: 'Measured from an ND-100 MAC program (nd-lang probe MONDA, 2026-12-10): X the name, A the default type, T the access code, P+1 with the error number in A, the skip return with the file number in A. The form is the one of 50B: the manual example (X the name, A the default type, T the access code, JMP ERROR then STA FILNO), and SINTRAN III enters one shared OPEN body from DOPEN (220B) and OPFIL (50B), which differ only in two flag bits.'
         evidence: 'manual ND-860228.2 EN 220B MAC example; NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/220B-DirectOpen (DOPEN 103026B BSET ONE SSM, BSET ONE SSK, JMP into the OPEN body 103041B that OPFIL enters too)'
     available: true
     params:
@@ -183,3 +185,8 @@ changes:
     old: (none)
     new: 'calling.nd100 the register form of 50B; calling.nd500 the CALLG form of 50B'
     why: '11 ND-100 programs of the sintranx sweep stopped for want of it; the form from the manual example and the shared OPEN body in the L07 carve'
+  - date: '2026-12-10'
+    field: emulation (verified), calling.nd100.measured
+    old: 'users SYSTEM and RT on another user''s file stopped by name; ND-100 form not measured'
+    new: 'SYSTEM and RT get the file''s own tier (measured as SYSTEM, user RT and an RT program); the ND-100 form measured'
+    why: 'measured on lane 2 with nd-lang probe MONDA (DOP1); 11 programs stopped at this call in the sintranx sweep'
