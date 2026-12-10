@@ -407,7 +407,7 @@ static void session_escape_off(void) {
 
     /* What was not measured stops by name. */
     static const uint8_t k_del[] = {0x00, 0x00, 0x00, 0x03, 0x01, 0x01, 0xFF};
-    check(partner(k_del, sizeof k_del, &why) == -2 && strstr(why, "DEL") != NULL && strstr(why, "M80") != NULL,
+    check(partner(k_del, sizeof k_del, &why) == -2 && strstr(why, "DEL") != NULL && strstr(why, "M80") == NULL,
           "DEL on an empty line stops by name (not measured)");
 }
 

@@ -290,12 +290,12 @@ int mon_segment_load(const char* name, const char* file, unsigned* number, char*
     uint16_t* seg = NULL;
     unsigned pages = 0;
     while (n < 0177777u && number_used(t, n)) n++;
-    if (t->segment_count >= MON_SEGMENTS_MAX) return no(why, why_max, "the segment table of ndmonlib is full");
+    if (t->segment_count >= MON_SEGMENTS_MAX) return no(why, why_max, "the segment table is full");
     if (build_pages(t, file, &seg, &pages, why, why_max) != 0) return -1;
     const int written = save_pages(n, seg, pages);
     free(seg);
     if (!written) return no(why, why_max, "the segment's pages could not be written");
-    if (add(t, name, n, file) != 0) return no(why, why_max, "the segment table of ndmonlib is full");
+    if (add(t, name, n, file) != 0) return no(why, why_max, "the segment table is full");
     MonSegment* s = &t->segments[t->segment_count - 1u];
     s->pages = pages;
     s->logad = MON_SEGMENT_LOGAD_LOADED;
@@ -313,7 +313,7 @@ int mon_segment_dump_program(const char* subsystem, const char* name, const char
     MonSegmentTable* t = ready();
     unsigned n;
     if (t->reentrant_count >= MON_REENTRANT_MAX || strlen(subsystem) > MON_SEGMENT_NAME_MAX)
-        return no(why, why_max, "the reentrant list of ndmonlib is full, or the name is too long");
+        return no(why, why_max, "the reentrant list is full, or the name is too long");
     /* START and RESTART are the :PROG header's words 0 and 1 (nd100x load_prog.c reads them as start and restart).
      * Lane 2 (nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 5): REGSUB from PREGSA,
      * header 0B 0B, was listed 0B 0B; WP-MAIN-NO-M08, OEB-FIRE1-A00, PG-BATCH-1-K66 and NOTIS-DS-NO-D04, header
@@ -357,8 +357,8 @@ int mon_segment_pages(unsigned number, uint16_t** words, const MonSegment** seg,
     size_t n = 0;
     *words = NULL;
     if (seg) *seg = s;
-    if (!s) return no(why, why_max, "no segment has that number in ndmonlib's table");
-    if (s->pages == 0u) return no(why, why_max, "ndmonlib keeps no pages for that segment");
+    if (!s) return no(why, why_max, "no segment has that number");
+    if (s->pages == 0u) return no(why, why_max, "no pages are kept for that segment");
     pages_path(path, sizeof path, number);
     if (mon_file_host_load(path, (size_t)s->pages * PAGE * 2u, &p, &n) != 0 || n != (size_t)s->pages * PAGE * 2u) {
         free(p);

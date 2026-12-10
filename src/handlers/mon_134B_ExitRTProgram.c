@@ -17,7 +17,7 @@
 
 MonResult mon_134B_ExitRTProgram(MonContext* ctx) {
     /* No ND-500 form was measured: stop by name, never a made-up answer (BUGS M105). It gave -1 before. */
-    mon_request_halt(ctx, "ExitRTProgram (134B) from an ND-500 program: no ND-500 form was measured (BUGS M105)");
+    mon_request_halt(ctx, "ExitRTProgram (134B) from an ND-500 program: no ND-500 form was measured"); /* BUGS.md M105 */
     return MON_ERROR;
 }
 

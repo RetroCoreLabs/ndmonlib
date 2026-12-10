@@ -4069,6 +4069,11 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -13229,7 +13234,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_220B_DirectOpen.c",
-   "stop_sites": 1,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -13280,7 +13285,8 @@
     }
    ],
    "tests": [
-    "test_nd100_220B"
+    "test_nd100_220B",
+    "test_nd100_220B_rt_and_codes"
    ],
    "variants": null,
    "changes": [
@@ -13298,11 +13304,16 @@
      "date": "2026-12-10",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 9
   },
   {
    "octal": "221B",

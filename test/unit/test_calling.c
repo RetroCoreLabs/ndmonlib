@@ -300,12 +300,13 @@ static void test_no_form(void)
     check(run_nd100(&ctx, &c, 0111) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
               && strstr(ctx.halt_reason, "111B") != NULL,
           "ND-100 111B (no calling block) stops by name");
-    /* 151B has a calling.nd100 block and no work part: the stop names that, not a missing block
+    /* 151B has a calling.nd100 block and no work part: the screen says the call is not built from
+     * an ND-100 program (the log names the missing work part), not a missing block
      * (sintranx BUGS S44: 214B was stopped as having no block) */
     nd100_init(&c); c.a = 7;
     check(run_nd100(&ctx, &c, 0151) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
-              && strstr(ctx.halt_reason, "no work part") != NULL,
-          "ND-100 151B (a block, no work part) stops naming the missing work part");
+              && strstr(ctx.halt_reason, "MON 151B from an ND-100 program is not built") != NULL,
+          "ND-100 151B (a block, no work part) stops by name");
     check(c.a == 7 && c.skip == -1, "and leaves the registers and the return alone");
     check(run_nd100(&ctx, &c, 0400) == MON_ERROR && ctx.halt_requested,
           "a number above 377B stops by name (the MON instruction holds 8 bits)");

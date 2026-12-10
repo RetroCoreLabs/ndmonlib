@@ -98,7 +98,7 @@ MonResult mon_work_237B_SetFileAccess(MonContext* ctx, MonArgs_237B* a) {
         nd100_text(a->FriendAccess, a->FriendAccess_len, text[1], sizeof text[1]) != 0 ||
         nd100_text(a->OwnAccess, a->OwnAccess_len, text[2], sizeof text[2]) != 0) {
         mon_request_halt(ctx, "SetFileAccess (237B) from the ND-100: a text with no apostrophe in its 64 or 16 "
-                              "bytes, or a byte with bit 7 set, was not measured (BUGS M105)");
+                              "bytes, or a byte with bit 7 set, was not measured"); /* BUGS.md M105 */
         return MON_ERROR;
     }
     /* A directory part, (DIR:USER)NAME, measured from the ND-100 as SYSTEM (nd-lang probe MONGA rows i

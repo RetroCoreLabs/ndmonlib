@@ -24,7 +24,7 @@ MonResult mon_254B_GetErrorDevice(MonContext* ctx) {
     /* Implementation goes here */
 
     /* No ND-500 form was measured: stop by name, never a made-up answer (BUGS M104). */
-    mon_request_halt(ctx, "GetErrorDevice (254B) from an ND-500 program: no ND-500 form was measured (BUGS M104)");
+    mon_request_halt(ctx, "GetErrorDevice (254B) from an ND-500 program: no ND-500 form was measured"); /* BUGS.md M104 */
 
     return MON_ERROR;
 }
@@ -41,7 +41,7 @@ MonResult mon_work_254B_GetErrorDevice(MonContext* ctx, MonArgs_254B* a) {
     if (mon_error_device_get(&dev) && dev != 1u) {
         static char why[160];
         snprintf(why, sizeof why, "GetErrorDevice (254B) from the ND-100: the error device is %oB; only 1 "
-                 "was measured (BUGS M104)", (unsigned)dev);
+                 "was measured", (unsigned)dev); /* BUGS.md M104 */
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }
@@ -53,7 +53,7 @@ MonResult mon_work_254B_GetErrorDevice(MonContext* ctx, MonArgs_254B* a) {
     }
     if (!rt) {
         mon_request_halt(ctx, "GetErrorDevice (254B) from the ND-100: no user on terminal 1 (or its "
-                              "background program not known); only a user on terminal 1 was measured (BUGS M104)");
+                              "background program not known); only a user on terminal 1 was measured"); /* BUGS.md M104 */
         return MON_ERROR;
     }
     a->ErrorDevice = 1u;

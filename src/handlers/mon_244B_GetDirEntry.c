@@ -21,7 +21,7 @@
 
 MonResult mon_244B_GetDirEntry(MonContext* ctx) {
     /* No ND-500 form was measured: stop by name, never a made-up answer (BUGS M105). It gave -1 before. */
-    mon_request_halt(ctx, "GetDirEntry (244B) from an ND-500 program: no ND-500 form was measured (BUGS M105)");
+    mon_request_halt(ctx, "GetDirEntry (244B) from an ND-500 program: no ND-500 form was measured"); /* BUGS.md M105 */
     return MON_ERROR;
 }
 
@@ -44,7 +44,7 @@ MonResult mon_work_244B_GetDirEntry(MonContext* ctx, MonArgs_244B* a) {
     static char why[300];   /* mon_request_halt keeps the pointer */
     char reason[200];
     if (mon_file_directory_entry(a->DirectoryIndex, a->DirEntry, reason, sizeof reason) != 0) {
-        snprintf(why, sizeof why, "GetDirEntry (244B) from the ND-100, directory %oB: %s (BUGS M105)",
+        snprintf(why, sizeof why, "GetDirEntry (244B) from the ND-100, directory %oB: %s", /* BUGS.md M105 */
                  (unsigned)a->DirectoryIndex, reason);
         mon_request_halt(ctx, why);
         return MON_ERROR;

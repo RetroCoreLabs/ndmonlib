@@ -85,7 +85,7 @@ Table columns:
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
 | `43B` | CloseFile (CLOSE) | In progress | 59 | `mon_43B_CloseFile` |  |
 | `44B` | GetUserEntry (RUSER) | In progress | 44 | `mon_44B_GetUserEntry` |  |
-| `50B` | OpenFile (OPEN) | In progress | 168 | `mon_50B_OpenFile` |  |
+| `50B` | OpenFile (OPEN) | In progress | 171 | `mon_50B_OpenFile` |  |
 | `52B` | TerminalMode (TERMO) | In progress | 41 | `mon_52B_TerminalMode` |  |
 | `54B` | DeleteFile (MDLFI) | In progress | 55 | `mon_54B_DeleteFile` |  |
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
@@ -117,9 +117,9 @@ Table columns:
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
-| `215B` | GetObjectEntry (DROBJ) | In progress | 30 | `mon_215B_GetObjectEntry` |  |
+| `215B` | GetObjectEntry (DROBJ) | In progress | 29 | `mon_215B_GetObjectEntry` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 36 | `mon_217B_GetAllFileIndexes` |  |
-| `220B` | DirectOpen (DOPEN) | In progress | 31 | `mon_220B_DirectOpen` |  |
+| `220B` | DirectOpen (DOPEN) | In progress | 39 | `mon_220B_DirectOpen` |  |
 | `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
 | `227B` | SetEscLocalChars (MSDAE) | In progress | 25 | `mon_227B_SetEscLocalChars` |  |
 | `230B` | GetEscLocalChars (MGDAE) | In progress | 31 | `mon_230B_GetEscLocalChars` |  |
@@ -144,10 +144,10 @@ Table columns:
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
 | `310B` | In8AndFlag (TBIN8) | In progress | 118 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 74 | `mon_313B_InBufferState` |  |
-| `321B` | UEAdministrator (UEADM) | In progress | 213 | `mon_321B_UEAdministrator` |  |
+| `321B` | UEAdministrator (UEADM) | In progress | 211 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
-| `323B` | SegmentOverlay (SPLRE) | In progress | 291 | `mon_323B_SegmentOverlay` |  |
-| `327B` | FileSystemFunction (FSMTY) | In progress | 156 | `mon_327B_FileSystemFunction` |  |
+| `323B` | SegmentOverlay (SPLRE) | In progress | 290 | `mon_323B_SegmentOverlay` |  |
+| `327B` | FileSystemFunction (FSMTY) | In progress | 155 | `mon_327B_FileSystemFunction` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |
 | `332B` | TerminalLineInfo (TREPP) | In progress | 37 | `mon_332B_TerminalLineInfo` |  |
 | `334B` | GetErrorMessage (GETXM) | In progress | 44 | `mon_334B_GetErrorMessage` |  |

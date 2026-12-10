@@ -91,6 +91,10 @@ typedef struct MonRtProgram {
     int rt_off;                /* 1 after RTOFF (MON 137B) until RTON (MON 136B): its start is not allowed
                                 * (ND-60.128.5 @RTOFF). LIST-RT-DESCRIPTION shows RTOFF in the seventh column of
                                 * the state line (lane 2, COSPO; nd-lang operator-available-schedule-2026-12-09.md) */
+    char started_by[32];       /* the user who gave the RT command of the last start ("" before any).
+                                * RT is a command of user RT and SYSTEM: user LANE2 got PROTECTED
+                                * COMMAND (nd-lang probe MONDB, moncall-220b-access-rt-2026-12-10.md).
+                                * 220B DirectOpen reads it (mon_220B_DirectOpen.c). */
 } MonRtProgram;
 
 /* The host that runs RT programs. ndmonlib keeps the descriptions and the loader's segments;

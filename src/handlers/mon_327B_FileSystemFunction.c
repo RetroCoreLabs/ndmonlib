@@ -164,8 +164,7 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
          * call), for a disk file and for the own terminal. The right form was not found
          * and no traced program calls function 4 (2026-11-30): stopped by name. Until
          * 2026-11-30 this answered as 45B GetTypeRing with success. */
-        mon_request_halt(ctx, "FileSystemFunction (327B) function 4: not measured in a form "
-                              "SINTRAN III takes (five parameters gave 1015B, probe MC31)");
+        mon_request_halt(ctx, "FileSystemFunction (327B) function 4 is not built");
         return MON_ERROR;
 
     default:
@@ -231,8 +230,8 @@ MonResult mon_work_327B_FileSystemFunction(MonContext* ctx, MonArgs_327B* a) {
             return MON_ERROR;
         }
     }
-    snprintf(why, sizeof why, "FileSystemFunction (327B) from the ND-100: function %oB on %oB was not "
-             "measured (nd-lang MONWA, MONWB)", (unsigned)func, (unsigned)u);
+    snprintf(why, sizeof why, "FileSystemFunction (327B) from the ND-100: function %oB on %oB is not "
+             "built", (unsigned)func, (unsigned)u);
     mon_request_halt(ctx, why);
     return MON_ERROR;
 }

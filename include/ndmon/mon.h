@@ -259,8 +259,16 @@ void mon_set_error(MonContext* ctx, int32_t error_code);
 /* Set K=0 (success) */
 void mon_set_success(MonContext* ctx);
 
-/* Request halt (used by MON 0 LEAVE) */
-void mon_request_halt(MonContext* ctx, const char* reason);
+/* Request halt (used by MON 0 LEAVE, and by every case that stops by name).
+ *
+ * The reason is what the user sees on the screen: plain words, in the call's and the case's own
+ * terms, never a bug number, a probe name, a file or function name of this library (test
+ * user_texts, tools/check_user_texts.py). The halt also writes one log line (MON_LOG_INFO) with
+ * the source file and line that asked for it; the bug number of a case stopped by name is in a
+ * comment at that line, so the log leads to it. mon_request_halt is a macro so the line is the
+ * caller's; mon_request_halt_at is the function. */
+void mon_request_halt_at(MonContext* ctx, const char* reason, const char* file, int line);
+#define mon_request_halt(ctx, reason) mon_request_halt_at((ctx), (reason), __FILE__, __LINE__)
 
 /* =========================================================================
  * HANDLER REGISTRATION (for generated handlers)

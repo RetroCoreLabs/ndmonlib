@@ -155,7 +155,7 @@ MonResult mon_work_27B_GetRTDescr(MonContext* ctx, MonArgs_27B* a) {
     }
     a->NoOfConnDev = rt->connected_devices;
     mon_log(MON_LOG_DEBUG, "27B: %s, U20 RSEGM %06o, A %u (words of SINTRAN III state the core "
-                           "does not keep left as they were, BUGS.md M43)",
+                           "does not keep left as they were)", /* BUGS.md M43 */
             rt->name ? rt->name : "?", (unsigned)rt->w[MON_RT_RSEGM], (unsigned)rt->connected_devices);
     return MON_SUCCESS;
 }

@@ -173,8 +173,7 @@ int mon_fa_client_list(const MonFaRemoteName *nm, const char *local_user, MonFaP
     char text[200];
 
     if (nm->create) return stop(why, why_max, "LIST-FILES of a remote name in quotes: not measured");
-    if (!s_host_set) return stop(why, why_max, "remote file access: the host has given no links "
-                                 "(mon_fa_client_set_host)");
+    if (!s_host_set) return stop(why, why_max, "remote file access: no links to other systems are set");
     node = s_host.node_for(s_host.ctx, nm->system, &peer_node, &peer_system);
     if (!node) {
         /* Real SINTRAN gives UNKNOWN REMOTE SYSTEM NAME (266B) for a name not in its routing

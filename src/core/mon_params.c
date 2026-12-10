@@ -327,8 +327,15 @@ void mon_set_success(MonContext* ctx) {
  * time, so one buffer is enough. */
 static char g_halt_reason[512];
 
-void mon_request_halt(MonContext* ctx, const char* reason) {
+void mon_request_halt_at(MonContext* ctx, const char* reason, const char* file, int line) {
     if (!ctx) return;
+
+    /* The log line names the source line that stopped the call (mon.h): the screen text has no
+     * bug numbers, the comment at that line has. Only the file's last part, not the build path. */
+    const char* base = file ? strrchr(file, '/') : NULL;
+    if (file && !base) base = strrchr(file, '\\');
+    base = base ? base + 1 : (file ? file : "?");
+    mon_log(MON_LOG_INFO, "halt at %s:%d: %s", base, line, reason ? reason : "(no reason)");
 
     ctx->halt_requested = 1;
     if (reason == NULL) {

@@ -391,7 +391,7 @@ void mon_program_note_nd100_call(uint16_t p, uint16_t a, uint16_t d, uint16_t t,
 
 int mon_session_call_refused(MonContext* ctx) {
     if (!mon_session()->ended) return 0;
-    mon_request_halt(ctx, "a monitor call of a session that has ended (mon_session_end)");
+    mon_request_halt(ctx, "a monitor call of a session that has ended");
     return 1;
 }
 

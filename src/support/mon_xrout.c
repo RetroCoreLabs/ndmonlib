@@ -222,8 +222,8 @@ static int serve_gni(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
             best_len = (uint32_t)strlen(sys->xmsg_system_name);
         }
     } else if (q <= sys_row) {
-        *why = "XROUT: XSGNI over the local system row, and the host gave no XMSG system name "
-               "(mon_xmsg_system_set_name): what XROUT answers then is not measured";
+        *why = "XROUT: XSGNI over the local system row, and no XMSG system name is set: "
+               "what XROUT answers then is not measured";
         return MON_XMSG_NOT_BUILT;
     }
     /* The names XSDRN gave other systems are rows too, port word 1: lane 2's LIST-SYSTEMS walk gave
@@ -534,7 +534,7 @@ int mon_xrout_start_link(MonXmsg *k, uint16_t lu, const char **why)
     }
     const MonXmsgNetOps *ops = mon_xmsg_net(k);
     if (!ops || !ops->link_start) {
-        snprintf(text, sizeof text, "XROUT: XSLKI on unit %06oB, and no network is attached (mon_xmsg_set_net)", (unsigned)lu);
+        snprintf(text, sizeof text, "XROUT: XSLKI on unit %06oB, and no network is attached", (unsigned)lu);
         *why = text;
         return MON_XMSG_NOT_BUILT;
     }
@@ -1018,7 +1018,7 @@ static int serve_one(MonXmsg *k, const char **why)
     }
     if (mon_xmsg_route_out_of_order(k)) {
         *why = "XROUT: a letter after a named port was closed while its program still held a letter "
-               "delivered to it; lane 2 then answered out of order (BUGS.md M70)";
+               "delivered to it: not built"; /* BUGS.md M70 */
         return MON_XMSG_NOT_BUILT;
     }
     if (mon_xmsg_route_remote(k) == 1) return serve_remote_letter(k, b, n, why);

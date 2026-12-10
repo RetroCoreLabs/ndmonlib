@@ -190,3 +190,8 @@ changes:
     old: 'users SYSTEM and RT on another user''s file stopped by name; ND-100 form not measured'
     new: 'SYSTEM and RT get the file''s own tier (measured as SYSTEM, user RT and an RT program); the ND-100 form measured'
     why: 'measured on lane 2 with nd-lang probe MONDA (DOP1); 11 programs stopped at this call in the sintranx sweep'
+  - date: '2026-12-10'
+    field: emulation (verified)
+    old: 'an RT program started by a user other than SYSTEM, and access codes 3, 4, 6 to 11 with the own tier, answered without a measurement'
+    new: 'an RT program gets the own tier (started by SYSTEM or user RT; another starter stops by name, the RT command gave LANE2 PROTECTED COMMAND); codes 3, 4, 6, 7, 10B, 11B with the own tier as measured'
+    why: 'measured on lane 2 with nd-lang probe MONDB (DOB1, docs/measurements/moncall-220b-access-rt-2026-12-10.md)'

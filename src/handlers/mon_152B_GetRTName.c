@@ -28,7 +28,7 @@ MonResult mon_152B_GetRTName(MonContext* ctx) {
     /* Implementation goes here */
 
     /* No ND-500 form was measured: stop by name, never a made-up answer (BUGS M104). */
-    mon_request_halt(ctx, "GetRTName (152B) from an ND-500 program: no ND-500 form was measured (BUGS M104)");
+    mon_request_halt(ctx, "GetRTName (152B) from an ND-500 program: no ND-500 form was measured"); /* BUGS.md M104 */
 
     return MON_ERROR;
 }
@@ -75,14 +75,14 @@ MonResult mon_work_152B_GetRTName(MonContext* ctx, MonArgs_152B* a) {
     }
     if (!name) {
         snprintf(why, sizeof why, "GetRTName (152B) from the ND-100: no RT program has the RT description "
-                 "address %06oB here; what SINTRAN III gives then was not measured (BUGS M104)", (unsigned)addr);
+                 "address %06oB here; what SINTRAN III gives then was not measured", (unsigned)addr); /* BUGS.md M104 */
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }
     uint64_t v;
     if (!pack_rt_name(name, &v)) {
         snprintf(why, sizeof why, "GetRTName (152B) from the ND-100: the name %s of RT description %06oB is "
-                 "not 1 to 6 characters from 041B to 137B; only such names were measured (BUGS M104)",
+                 "not 1 to 6 characters from 041B to 137B; only such names were measured", /* BUGS.md M104 */
                  name, (unsigned)addr);
         mon_request_halt(ctx, why);
         return MON_ERROR;

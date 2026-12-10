@@ -1309,7 +1309,7 @@ int mon_file_indexes_of_name(const char* spec, unsigned* dir_index, unsigned* us
     if (r) return r;
     if (!has_type)
         return delete_stop(why, why_max, "GetFileIndexes (274B): a name with no type when a :SYMB "
-                           "file of that name is there was not measured (BUGS M105)");
+                           "file of that name is there was not measured"); /* BUGS.md M105 */
     if (!mon_path_owner(found, owner, sizeof owner) || !host_name_type(found, name_type, sizeof name_type))
         return delete_stop(why, why_max, "GetFileIndexes (274B): the file's host path has no "
                            "USER/NAME.TYPE form");
@@ -1317,7 +1317,7 @@ int mon_file_indexes_of_name(const char* spec, unsigned* dir_index, unsigned* us
      * user in brackets or a version stops by name. */
     if (strcasecmp(name_type, spec) != 0 || strcasecmp(owner, me_upper) != 0)
         return delete_stop(why, why_max, "GetFileIndexes (274B): an abbreviated name, another user's "
-                           "file or a name with a user or a version was not measured (BUGS M105)");
+                           "file or a name with a user or a version was not measured"); /* BUGS.md M105 */
     if (!mon_config_get_object_index(owner, name_type, dir_index, user_index, object_index)) {
         if (why && why_max)
             snprintf(why, why_max, "user %s or its object indexes are not in a good "
@@ -1530,6 +1530,27 @@ int mon_file_open_nd500(const char* filename, const char* filetype, uint8_t acce
 int mon_file_open_owner_rights(const char* filename, const char* filetype, uint8_t access_mode,
                                int requested_file_no, bool nd500) {
     return file_open(filename, filetype, access_mode, requested_file_no, nd500, true);
+}
+
+/* Whether the host file is a SINTRAN contiguous file, for the open check of access codes 6, 7 and
+ * 8 (mon_rights_open_error): 1 contiguous, 0 indexed, -1 not known. Only the side file's
+ * ndfs.file_type_flags says it for sure. With no flags and no page count the file layer opens the
+ * file as indexed (object_entry_init_file). With no flags and a page count it is not known: a
+ * contiguous file made with pages has one (mon_file_create_pages), and so has an indexed file
+ * whose pages were stored (mon_file_store_pages). */
+static int file_contiguous(const char* host_path) {
+    char why[256];
+    uint32_t flags = 0, pages = 0;
+    int r = mon_xat_get_u32(host_path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, sizeof why);
+    if (r < 0) return -1;
+    if (r == 1) {
+        if (flags & FILETYPE_CONTIGUOUS) return 1;
+        if (flags & FILETYPE_INDEXED) return 0;
+        return -1;
+    }
+    r = mon_xat_get_u32(host_path, MON_XAT_PAGES_IN_FILE_KEY, &pages, why, sizeof why);
+    if (r == 0) return 0;
+    return -1;
 }
 
 static int file_open(const char* filename, const char* filetype, uint8_t access_mode,
@@ -1990,16 +2011,22 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
          * all N gave 111B. 50B on the same files gave the public tier's answers. */
         unsigned word;
         char owner[64];
+        /* An RT program opens as user RT: nd-lang probes MONDA and MONDB (docs/measurements/
+         * moncall-220b-access-rt-2026-12-10.md), RT programs started by SYSTEM and by user RT gave
+         * user RT's answers in every case, also with 50B on SYSTEM's files (own RW public N and
+         * own N public R both 111B), where SYSTEM itself opened the first. */
+        const char* opener = mon_session()->rt_program != NULL ? "RT" : mon_config_get_current_user();
         const int rrc = owner_rights
             ? mon_rights_of_file(host_path, &word, owner, sizeof owner, why, sizeof why)
-            : mon_rights_for_user(host_path, mon_config_get_current_user(), &tier, why, sizeof why);
+            : mon_rights_for_user(host_path, opener, &tier, why, sizeof why);
         if (rrc != 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
             fclose(fp);
             return MON_OPEN_SIDE_FILE_BAD;
         }
         if (owner_rights) tier = word & 0x1Fu;
-        int refused = mon_rights_open_error(access_mode, tier);
+        const int contiguous = file_contiguous(host_path);
+        int refused = mon_rights_open_error(access_mode, tier, contiguous);
         if (refused == MON_RIGHTS_NOT_MEASURED) {
             mon_log(MON_LOG_WARN, "MON OPEN: access code %d with tier %02o on '%s' was not measured",
                     access_mode, tier, host_path);
@@ -4919,7 +4946,7 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
     if (!user || !user[0] || strlen(user) > SINTRAN_MAX_USER || !colon || colon == name_type ||
         !colon[1] || strchr(colon + 1, ':') || strpbrk(name_type, "();\"/\\.") ||
         colon - name_type > SINTRAN_MAX_NAME || strlen(colon + 1) > SINTRAN_MAX_TYPE)
-        return delete_stop(why, why_max, "mon_file_info takes a user name and NAME:TYPE in full");
+        return delete_stop(why, why_max, "file information needs a user name and NAME:TYPE in full");
     for (k = 0; user[k]; k++) owner[k] = (char)toupper((unsigned char)user[k]);
     owner[k] = '\0';
     if (!mon_config_get_user_index(owner, NULL, NULL)) return MON_ERR_NO_SUCH_USER_MAIN;

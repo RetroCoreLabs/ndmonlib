@@ -139,7 +139,7 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
                  * already read in this call is not */
                 if (n == 0u && mon_escape_handler_take(ctx)) return MON_SUCCESS;
                 mon_request_halt(ctx, "In8AndFlag (310B): ESCAPE after bytes read with a user escape handler "
-                                      "(300B) on: not measured (BUGS.md M84)");
+                                      "(300B) on: not measured"); /* BUGS.md M84 */
                 return MON_ERROR;
             }
             mon_last_error_user_break();

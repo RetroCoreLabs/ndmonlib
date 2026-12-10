@@ -24,7 +24,7 @@
 
 MonResult mon_274B_GetFileIndexes(MonContext* ctx) {
     /* No ND-500 form was measured: stop by name, never a made-up answer (BUGS M105). It gave -1 before. */
-    mon_request_halt(ctx, "GetFileIndexes (274B) from an ND-500 program: no ND-500 form was measured (BUGS M105)");
+    mon_request_halt(ctx, "GetFileIndexes (274B) from an ND-500 program: no ND-500 form was measured"); /* BUGS.md M105 */
     return MON_ERROR;
 }
 
@@ -49,7 +49,7 @@ MonResult mon_work_274B_GetFileIndexes(MonContext* ctx, MonArgs_274B* a) {
     }
     if (!ended) {
         mon_request_halt(ctx, "GetFileIndexes (274B) from the ND-100: a name with no apostrophe in 64 bytes, "
-                              "or a byte with bit 7 set, was not measured (BUGS M105)");
+                              "or a byte with bit 7 set, was not measured"); /* BUGS.md M105 */
         return MON_ERROR;
     }
     name[n] = '\0';
@@ -65,7 +65,7 @@ MonResult mon_work_274B_GetFileIndexes(MonContext* ctx, MonArgs_274B* a) {
     }
     if (di > 0377u || ui > 0377u || oi > 0177777u) {
         snprintf(why, sizeof why, "GetFileIndexes (274B) from the ND-100: indexes %u %u %u do not fit the "
-                 "registers; not measured (BUGS M105)", di, ui, oi);
+                 "registers; not measured", di, ui, oi); /* BUGS.md M105 */
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }

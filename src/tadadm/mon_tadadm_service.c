@@ -19,7 +19,7 @@
 #define SVC_BUFFER 128u
 
 static int stop_text(const char **why, char *buf, size_t max, const char *what, int st) {
-    snprintf(buf, max, "%s gave %d: not measured (BUGS.md M80)", what, st);
+    snprintf(buf, max, "%s gave %d: not measured", what, st); /* BUGS.md M80 */
     *why = buf;
     return MON_TADADM_STOP;
 }
@@ -31,7 +31,7 @@ int mon_tadadm_service_start(MonTadadmService *s, MonXmsg *k, const char **why) 
         return MON_TADADM_STOP;
     }
     if (s->phase != MON_TADADM_SVC_STOPPED || s->port != 0u || s->port2 != 0u) {
-        *why = "START-TADADM while TADADM runs, or again after STOP-TADADM: not measured (BUGS.md M80)";
+        *why = "START-TADADM while TADADM runs, or again after STOP-TADADM: not measured"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     s->k = k;
@@ -312,7 +312,7 @@ static int serve_request(MonTadadmService *s, uint32_t sender, const char **why)
          * length (mon_xmsg_net_deliver), and what size SINTRAN III gives it was not measured. */
         snprintf(text, sizeof text,
                  "TADADM: the 28-byte answer written over a %u-byte connect request from another system "
-                 "(system %u) does not fit: the size of that buffer in SINTRAN III is not measured (BUGS.md M80)",
+                 "(system %u) does not fit: the size of that buffer in SINTRAN III is not measured", /* BUGS.md M80 */
                  (unsigned)n, (unsigned)(sender >> 16));
         *why = text;
         return MON_TADADM_STOP;
@@ -400,7 +400,7 @@ static int serve_record(MonTadadmService *s, uint32_t sender, const char **why) 
         MonTad *tad = &sys->tads[i];
         if (tad->portno != 0u && tad->partner_magic == sender) return mon_tadadm_user_record(tad, b, n, why);
     }
-    *why = "TADADM: a message on its second port from a port that is no TAD's partner: not measured (BUGS.md M80)";
+    *why = "TADADM: a message on its second port from a port that is no TAD's partner: not measured"; /* BUGS.md M80 */
     return MON_TADADM_STOP;
 }
 
@@ -416,7 +416,7 @@ int mon_tadadm_service_run(MonTadadmService *s, const char **why) {
         /* Lane 2: system 100, *XM-FIDO. What TADADM does with the name is not known; only the XRSOK
          * status (byte 1 = 0) was seen. */
         if (n < 4u || b[1] != 0u) {
-            *why = "TADADM: an XSGNI answer that is not XRSOK: not measured (BUGS.md M80)";
+            *why = "TADADM: an XSGNI answer that is not XRSOK: not measured"; /* BUGS.md M80 */
             return MON_TADADM_STOP;
         }
         /* 4. XSNAM *TADADM: the letter `00 42 00 08 FF 07 "*TADADM"`, sent XFSND+XFROU. */
@@ -435,7 +435,7 @@ int mon_tadadm_service_run(MonTadadmService *s, const char **why) {
         if (got <= 0) return got == 0 ? MON_TADADM_OK : MON_TADADM_STOP;
         static const uint8_t ok[4] = {0x00, 0x00, 0x00, 0x00}; /* MONYG V: four bytes of 0 */
         if (n != 4u || memcmp(b, ok, 4u) != 0) {
-            *why = "TADADM: an XSNAM answer other than XRSOK: not measured (BUGS.md M80)";
+            *why = "TADADM: an XSNAM answer other than XRSOK: not measured"; /* BUGS.md M80 */
             return MON_TADADM_STOP;
         }
         /* 5. XFREL (done), XFDUM, MON 123B: nothing for the kernel. */
@@ -453,7 +453,7 @@ int mon_tadadm_service_run(MonTadadmService *s, const char **why) {
         if (type == MON_XM_ROU) st = serve_letter(s, r.sender_magic, why);
         else if (type == MON_XM_TNO) st = serve_request(s, r.sender_magic, why);
         else {
-            snprintf(text, sizeof text, "TADADM: a message of type %d on its port: not measured (BUGS.md M80)", type);
+            snprintf(text, sizeof text, "TADADM: a message of type %d on its port: not measured", type); /* BUGS.md M80 */
             *why = text;
             st = MON_TADADM_STOP;
         }
@@ -504,8 +504,7 @@ int mon_tadadm_service_login_done(MonTadadmService *s, MonTad *tad, bool right, 
         return MON_TADADM_STOP;
     }
     if (!right) {
-        *why = "a wrong name or password on a TAD: what the driver sends then is not measured on the wire "
-               "(BUGS.md M80)";
+        *why = "a wrong name or password on a TAD: what the driver sends then is not measured on the wire"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     MonSession *before = mon_session_serve(l->session);

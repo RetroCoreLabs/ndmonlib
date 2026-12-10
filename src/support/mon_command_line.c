@@ -308,8 +308,7 @@ static int run_create_file(const Fields* f, const char* text, char* why, size_t 
     /* SYS(USER)."NAME:TYPE": a file on another system. Lane 2 took it as one (FILE-ACCESS REENTRANT SEGMENTS NOT
      * LOADED there, nd-lang docs/measurements/cosmos-user-commands-lane2-2026-12-09.md section 2); not built here. */
     if (mon_command_is_remote_name(name))
-        return no(why, why_max, "CREATE-FILE of a file on another system: not built (COSMOS remote file access, "
-                                "nd-lang docs/cosmos-coverage.md RF7)");
+        return no(why, why_max, "CREATE-FILE of a file on another system: not built (COSMOS remote file access)");
     if (name[0] == '"') {
         if (name[1] == '"') return no(why, why_max, "CREATE-FILE with an empty name in quotes");
         return refuse(MON_ERR_ILLEGAL_CHARACTER);
@@ -337,7 +336,7 @@ static int run_create_file(const Fields* f, const char* text, char* why, size_t 
     }
     if (!fn.type[0]) snprintf(fn.type, sizeof fn.type, "DATA");
     if (mon_translate_path(fn.name, fn.type, path, sizeof path) != 0)
-        return no(why, why_max, "a file name ndmonlib cannot place on the host");
+        return no(why, why_max, "a file name that cannot be placed in a folder of this system");
     r = mon_file_create_pages(path, false, (uint32_t)count.value, mwhy, sizeof mwhy);
     if (r == 0) return MON_COMMAND_DONE;
     if (r == MON_FILE_CREATE_EXISTS) return refuse(MON_ERR_FILE_ALREADY_EXISTS);
@@ -369,8 +368,7 @@ static int run_delete_file(const Fields* f, const char* text, char* why, size_t 
     if (name[0] == '\0') return refuse(MON_ERR_NO_SUCH_FILE_NAME);
     /* SYS(USER).NAME:TYPE: a file on another system, as lane 2 took it (the measurement named at run_create_file) */
     if (mon_command_is_remote_name(name))
-        return no(why, why_max, "DELETE-FILE of a file on another system: not built (COSMOS remote file access, "
-                                "nd-lang docs/cosmos-coverage.md RF11)");
+        return no(why, why_max, "DELETE-FILE of a file on another system: not built (COSMOS remote file access)");
     if (name[0] == '"') return refuse(MON_ERR_ILLEGAL_CHARACTER);
     r = mon_file_delete(name, why, why_max);
     if (r == 0) return MON_COMMAND_DONE;
@@ -1367,8 +1365,7 @@ static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) 
     if (!p) return r;
     const MonRtHost* h = &mon_system()->rt.host;
     if (!h->start)
-        return no(why, why_max, "RT of a loaded RT program: no host runs RT programs here "
-                                "(sintranx plan-xmsg 5b step 5)");
+        return no(why, why_max, "RT of a loaded RT program: this system does not run RT programs");
     if (p->running) return no(why, why_max, "RT of an RT program that runs (not measured)");
     if (p->rt_off) return no(why, why_max, "RT of an RT program after RTOFF (not measured)");
     if (p->initial.segment2 != 0u) return no(why, why_max, "RT of a program with a segment two (not measured)");
@@ -1381,9 +1378,14 @@ static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) 
     const uint16_t p_before = p->regs[0];
     p->actual = p->initial;
     p->regs[0] = (uint16_t)p->start_address;
+    /* Who started it, before the host runs it (220B DirectOpen of the program reads it). */
+    char by_before[sizeof p->started_by];
+    memcpy(by_before, p->started_by, sizeof by_before);
+    snprintf(p->started_by, sizeof p->started_by, "%s", mon_session()->user);
     if (h->start(h->context, p, why, why_max) != 0) {
         p->actual = actual_before;
         p->regs[0] = p_before;
+        memcpy(p->started_by, by_before, sizeof by_before);
         return MON_COMMAND_NOT_SUPPORTED;
     }
     p->running = 1;
@@ -1425,7 +1427,7 @@ static int run_list_rt_description(const Fields* f, const char* text, char* why,
     const MonRtProgram* p = rt_named("LIST-RT-DESCRIPTION", f, &r, why, why_max);
     if (!p) return r;
     if (p->started || p->state != MON_RT_PASSIVE)
-        return no(why, why_max, "LIST-RT-DESCRIPTION of an RT program that RT has started (not in ndmonlib yet)");
+        return no(why, why_max, "LIST-RT-DESCRIPTION of an RT program that RT has started (not built)");
     /* the seventh column says RTOFF after RTOFF (COSPO on lane 2, operator-available-schedule-2026-12-09.md) */
     mon_command_put_text(p->rt_off ? "\r\nPASSIVE    ........  ......  ....  ....  .....  .....  RTOFF  .....\r\n"
                                    : "\r\nPASSIVE    ........  ......  ....  ....  .....  .....  .....  .....\r\n");
@@ -1477,7 +1479,7 @@ static int lrt_loader_line(const MonRtProgram* p, char* line, size_t size, char*
         /* READY, W-QUEUE, RTWAIT and the time left need the queues SINTRAN III keeps (WLINK, TLINK, DTIM);
          * ndmonlib keeps none of them (BUGS.md M106) */
         snprintf(why, why_max, "LIST-RT-PROGRAMS while the RT program %s runs or waits (its queue and time left are not "
-                               "kept; BUGS.md M106)", p->name);
+                               "kept)", p->name); /* BUGS.md M106 */
         return -1;
     }
     snprintf(line, size, "%8s%7oB%7u PASSIVE%7oB              %7oB%7oB%s\r\n", p->name, p->address & 0177777u,
@@ -1624,7 +1626,7 @@ static int run_list_rt_account(const Fields* f, const char* text, char* why, siz
         return MON_COMMAND_NOT_SUPPORTED;
     }
     if (pages != 0u)
-        return no(why, why_max, "LIST-RT-ACCOUNT with entries in RTPROJ:DATA (not measured; BUGS.md M106)");
+        return no(why, why_max, "LIST-RT-ACCOUNT with entries in RTPROJ:DATA (not measured)"); /* BUGS.md M106 */
     mon_command_put_text("\r\n");
     return MON_COMMAND_DONE;
 }
@@ -2078,7 +2080,7 @@ static int run_hold(const Fields* f, const char* text, char* why, size_t why_max
         mon_command_put_text("\r\n");
         return MON_COMMAND_DONE;
     }
-    if (count < 0) return no(why, why_max, "HOLD with a negative count (-1,2 did not come back on lane 2; how long it waits is not known)");
+    if (count < 0) return no(why, why_max, "HOLD with a negative count (how long it waits is not known)");
     if (count > 32767) return no(why, why_max, "HOLD with a count above 32767 (how long it waits was not measured)");
     if (!field(f, 1)[0]) unit = 0;
     else if (!decimal(field(f, 1), &unit)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);

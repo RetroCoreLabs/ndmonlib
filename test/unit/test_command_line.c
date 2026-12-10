@@ -2469,20 +2469,20 @@ static void friends(void)
     told("SET-FRIEND-ACCESS RONNY,R", NULL, NULL, "");
     told("LIST-FRIENDS RONNY,,", NULL, NULL, FRIEND_READ(0, "RONNY"));
     check(mon_rights_for_user(path, "RONNY", &tier, why, sizeof why) == 0 && tier == MON_RIGHT_R &&
-              mon_rights_open_error(1u, tier) == 0 && mon_rights_open_error(0u, tier) == MON_ERR_NOT_WRITE_ACCESS,
+              mon_rights_open_error(1u, tier, -1) == 0 && mon_rights_open_error(0u, tier, -1) == MON_ERR_NOT_WRITE_ACCESS,
           "friend R: read open, write NOT WRITE ACCESS");
     told("SET-FRIEND-ACCESS RONNY,W", NULL, NULL, "");
     check(mon_rights_for_user(path, "RONNY", &tier, why, sizeof why) == 0 && tier == MON_RIGHT_W &&
-              mon_rights_open_error(1u, tier) == MON_ERR_NOT_READ_ACCESS && mon_rights_open_error(0u, tier) == 0,
+              mon_rights_open_error(1u, tier, -1) == MON_ERR_NOT_READ_ACCESS && mon_rights_open_error(0u, tier, -1) == 0,
           "friend W: read NOT READ ACCESS, write open");
     told("SET-FRIEND-ACCESS RONNY,N", NULL, NULL, "");
     check(mon_rights_set(path, MON_RIGHTS_WORD(1u, 3u, 31u), why, sizeof why) == 0, "FA1:DATA R,RW,RWACD");
     check(mon_rights_for_user(path, "RONNY", &tier, why, sizeof why) == 0 && tier == 0u &&
-              mon_rights_open_error(1u, tier) == MON_ERR_NOT_READ_ACCESS,
+              mon_rights_open_error(1u, tier, -1) == MON_ERR_NOT_READ_ACCESS,
           "friend N over public R: NOT READ ACCESS");
     told("DELETE-FRIEND RONNY", NULL, NULL, "");
     check(mon_rights_for_user(path, "RONNY", &tier, why, sizeof why) == 0 && tier == MON_RIGHT_R &&
-              mon_rights_open_error(0u, tier) == MON_ERR_NOT_WRITE_ACCESS,
+              mon_rights_open_error(0u, tier, -1) == MON_ERR_NOT_WRITE_ACCESS,
           "no longer a friend: public R");
     (void)remove(path);
 

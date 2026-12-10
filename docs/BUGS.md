@@ -512,10 +512,15 @@ reads, now have one (so has 317B: A the text, as 70B, measured, nothing open):
 - **220B DirectOpen**: the register form of 50B, measured from an ND-100 program (nd-lang probe MONDA,
   2026-12-10). SYSTEM and RT on another user's file are built: the file's own tier decides, measured as
   SYSTEM, as user RT and as an RT program (nd-lang `docs/measurements/moncall-220b-other-user-2026-12-10.md`).
-  Open, stopped by name: X = 0 (the name from the terminal). Not measured, built as measured for
-  SYSTEM: an RT program started by a user other than SYSTEM (ndmonlib keys on the logged-in user,
-  SYSTEM or RT, not on the program being an RT program); access codes 3, 4 and 6 to 11 with the own
-  tier (they follow mon_rights_open_error as for any open).
+  Open, stopped by name: X = 0 (the name from the terminal). Measured with nd-lang probe MONDB
+  (`docs/measurements/moncall-220b-access-rt-2026-12-10.md`) and built: an RT program gets the own
+  tier with 220B and opens as user RT with 50B (MonSession.rt_program; who gave the RT command is
+  MonRtProgram.started_by); access codes 3, 4, 6, 7, 10B and 11B with the own tier
+  (mon_rights_open_error). Still stopped by name: 220B from an RT program another user than SYSTEM or
+  RT started (the RT command gave LANE2 PROTECTED COMMAND, so none was seen); codes 6 and 7 with C
+  but not all of R, W, A; code 10B on an indexed file whose tier has neither R, W, A, C nor R, W
+  without C, or on a file whose kind the side file does not say; codes 12B and 13B with a tier
+  other than R, W, A and C.
 
 The other 20 calls of the sweep still have no ND-100 form and stop in `mon_nd100_no_form`: 60B, 254B,
 347B, 327B, 152B, 250B, 274B, 134B, 140B, 237B, 315B, 217B, 205B, 331B, 325B, 54B, 342B, 334B, 67B,

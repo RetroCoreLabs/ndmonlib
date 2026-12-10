@@ -16,15 +16,16 @@ MonResult mon_nd100_no_form(MonContext *ctx, MonNd100 *cpu)
 {
     static char why[160];
     (void)cpu;
+    /* The user sees only that the call is not built from an ND-100 program; which of the two
+     * developer cases it is goes to the log. */
     if (ctx->mon_number < MON_ND100_CALLS && mon_nd100_form_waiting[ctx->mon_number]) {
         /* sintranx BUGS S44: 214B had a block and the old text said it had none */
-        snprintf(why, sizeof why, "MON %oB: no ND-100 entry (its YAML has a calling.nd100 block, but the "
-                 "handler has no work part mon_work_%oB)", (unsigned)ctx->mon_number, (unsigned)ctx->mon_number);
+        mon_log(MON_LOG_WARN, "MON %oB: its YAML has a calling.nd100 block, but the handler has no "
+                "work part mon_work_%oB", (unsigned)ctx->mon_number, (unsigned)ctx->mon_number);
     } else {
-        snprintf(why, sizeof why, "MON %oB: no ND-100 calling form (no calling.nd100 block in its YAML)",
-                 (unsigned)ctx->mon_number);
+        mon_log(MON_LOG_WARN, "MON %oB: no calling.nd100 block in its YAML", (unsigned)ctx->mon_number);
     }
-    mon_log(MON_LOG_WARN, "%s", why);
+    snprintf(why, sizeof why, "MON %oB from an ND-100 program is not built", (unsigned)ctx->mon_number);
     mon_request_halt(ctx, why);
     return MON_ERROR;
 }

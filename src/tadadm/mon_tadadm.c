@@ -40,11 +40,11 @@ void mon_tadadm_stop(MonTadadm *t) {
 int mon_tadadm_connect_letter(const MonTadadm *t, const uint8_t *letter, size_t n,
                               uint8_t out[MON_TADADM_COUNT_ANSWER], const char **why) {
     if (!t->running) {
-        *why = "TADADM: a connect letter while TADADM is stopped: not measured (BUGS.md M80)";
+        *why = "TADADM: a connect letter while TADADM is stopped: not measured"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     if (n < 2u || be16(letter) != 0x0041u) {
-        *why = "TADADM: a routed letter whose first word is not 0041h: not measured (BUGS.md M80)";
+        *why = "TADADM: a routed letter whose first word is not 0041h: not measured"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     return mon_tadadm_remote_letter(t, out, why);
@@ -52,7 +52,7 @@ int mon_tadadm_connect_letter(const MonTadadm *t, const uint8_t *letter, size_t 
 
 int mon_tadadm_remote_letter(const MonTadadm *t, uint8_t out[MON_TADADM_COUNT_ANSWER], const char **why) {
     if (!t->running) {
-        *why = "TADADM: a connect letter while TADADM is stopped: not measured (BUGS.md M80)";
+        *why = "TADADM: a connect letter while TADADM is stopped: not measured"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     const MonSystem *sys = mon_system();
@@ -91,30 +91,30 @@ static MonTad *find_free_tad(uint8_t type) {
 int mon_tadadm_connect_request(MonTadadm *t, const uint8_t *msg, size_t n, const MonTadadmPorts *p,
                                uint8_t out[MON_TADADM_CONNECT_ANSWER], MonTad **bound, const char **why) {
     if (!t->running) {
-        *why = "TADADM: a connect request while TADADM is stopped: not measured (BUGS.md M80)";
+        *why = "TADADM: a connect request while TADADM is stopped: not measured"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     if (n < 6u || (size_t)be16(&msg[2]) + 4u != n) {
-        *why = "TADADM: a connect request whose length word does not match: not measured (BUGS.md M80)";
+        *why = "TADADM: a connect request whose length word does not match: not measured"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     if (msg[4] != TAD_7CORQ || msg[5] != 0u) {
-        *why = "TADADM: a direct message that is not a 7CORQ (carve block 0x95D9): not measured (BUGS.md M80)";
+        *why = "TADADM: a direct message that is not a connect request: not built"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     if (be16(&msg[2]) == TAD_FULL_FORM) {
-        *why = "TADADM: the full connect request (7LUN, 7PASS): not measured (BUGS.md M80)";
+        *why = "TADADM: the full connect request (7LUN, 7PASS): not measured"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     /* The short form as CONNECT-TO E02 sent it: 06 00 | 1B 00 | 1C 01 type | FF 00. */
     static const uint8_t k_short[] = {0x06, 0x00, 0x1B, 0x00, TAD_7BADT, 0x01};
     if (n != 13u || memcmp(&msg[4], k_short, sizeof k_short) != 0 || msg[11] != 0xFFu || msg[12] != 0u) {
-        *why = "TADADM: a short connect request not of the measured shape: not measured (BUGS.md M80)";
+        *why = "TADADM: a short connect request not of the measured shape: not measured"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     MonTad *tad = find_free_tad(msg[10]);
     if (!tad) {
-        *why = "TADADM: no free TAD of the wanted type (refusal code 2 in the carve): not measured (BUGS.md M80)";
+        *why = "TADADM: no free TAD of the wanted type: not built"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     mon_tad_bind(tad, p->tad_port, p->partner_system, p->partner_magic, p->partner_port);
@@ -153,7 +153,7 @@ static int take_name(const uint8_t *p, size_t len, char *dst, size_t max) {
 }
 
 int mon_tadadm_user_record(MonTad *tad, const uint8_t *msg, size_t n, const char **why) {
-    *why = "TADADM: a 28h record not of the measured shape: not measured (BUGS.md M80)";
+    *why = "TADADM: a 28h record not of the measured shape: not measured"; /* BUGS.md M80 */
     if (n < 8u || (size_t)be16(&msg[2]) + 4u != n || msg[4] != 0x28u || msg[5] != 0u) return MON_TADADM_STOP;
     size_t i = 6u;
     char system[sizeof tad->system];
@@ -199,8 +199,7 @@ int mon_tad_partner_message(MonTad *tad, const uint8_t *msg, size_t n, const cha
         mon_tad_disconnected(tad);
         return MON_TADADM_OK;
     }
-    *why = "TAD driver: a partner message other than DISCONN: this record-level step takes DISCONN only; the "
-           "driver's letters are mon_tad_driver.h (BUGS.md M80)";
+    *why = "TAD driver: a partner message other than DISCONN: not built"; /* BUGS.md M80 */
     return MON_TADADM_STOP;
 }
 
@@ -216,12 +215,11 @@ static const char *background_name(uint16_t address) {
 int mon_tadadm_list_line(const MonTad *tad, char *line, size_t max, const char **why) {
     const char *bak = background_name(tad->dbprog);
     if (tad->portno == 0u || !bak || tad->user[0] == '\0') {
-        *why = "@TADADM: a line for a TAD that is free, has no background program or no user: not measured "
-               "(BUGS.md M80)";
+        *why = "@TADADM: a line for a TAD that is free, has no background program or no user: not measured"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     if (tad->partner_system != mon_system()->xmsg_system_number) {
-        *why = "@TADADM: a partner on another system (SYSTEM column): not measured (BUGS.md M80)";
+        *why = "@TADADM: a partner on another system (SYSTEM column): not measured"; /* BUGS.md M80 */
         return MON_TADADM_STOP;
     }
     /* Columns counted from the measured line; PORTNO is printed in decimal (13B as 11). */

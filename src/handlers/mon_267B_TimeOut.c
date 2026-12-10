@@ -90,19 +90,19 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
     if (armed && s->tmout_arm != 1u) {
         mon_request_halt(ctx, "267B TimeOut: No Wait is on for the own terminal and a byte read or an earlier "
                               "267B has come after the 1B that found no byte, not the measured early end and "
-                              "byte read; whether a typed byte still ends the call is not measured (BUGS.md M68)");
+                              "byte read; whether a typed byte still ends the call is not measured"); /* BUGS.md M68 */
         return MON_ERROR;
     }
     if (armed && !ctx->wait_retry) {
         size_t in_buffer = 0, until_break = 0;
         if (!mon_console_count_input(&in_buffer, &until_break)) {
             mon_request_halt(ctx, "267B TimeOut after a 1B miss under No Wait: the console cannot show its "
-                                  "bytes waiting, so a typed byte cannot end the call (BUGS.md M68)");
+                                  "bytes waiting, so a typed byte cannot end the call"); /* BUGS.md M68 */
             return MON_ERROR;
         }
         if (in_buffer > 0u) {
             mon_request_halt(ctx, "267B TimeOut after a 1B miss under No Wait, with bytes already waiting "
-                                  "when it starts: not measured (BUGS.md M68)");
+                                  "when it starts: not measured"); /* BUGS.md M68 */
             return MON_ERROR;
         }
     }
@@ -125,7 +125,7 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
     if (flag && !ctx->wait_retry) {
         if (*flag == 2u) {
             mon_request_halt(ctx, "267B TimeOut: the restart flag was left set by an earlier program "
-                                  "(a message reached its woken port before it ended): not measured (BUGS.md M89)");
+                                  "(a message reached its woken port before it ended): not measured"); /* BUGS.md M89 */
             return MON_ERROR;
         }
         if (*flag == 1u) {
@@ -148,7 +148,7 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
         if (armed) {
             mon_request_halt(ctx, "267B TimeOut after a 1B miss under No Wait, ended by an XMSG message to the "
                                   "program's woken port: the state of the No Wait early end afterwards is not "
-                                  "measured (BUGS.md M89)");
+                                  "measured"); /* BUGS.md M89 */
             return MON_ERROR;
         }
         *flag = 0u;

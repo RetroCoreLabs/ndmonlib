@@ -194,6 +194,17 @@ add_executable(test_file_rights
 target_link_libraries(test_file_rights PRIVATE mon)
 add_test(NAME file_rights COMMAND test_file_rights)
 
+# No internal words (bug numbers, probe names, this library's file and function names) in the texts
+# users see: every string literal of src/ outside log lines (tools/check_user_texts.py)
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME user_texts
+             COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/check_user_texts.py ${PROJECT_SOURCE_DIR}/src)
+else()
+    # No Python: the test fails rather than being left out unseen.
+    add_test(NAME user_texts COMMAND ${CMAKE_COMMAND} -E false)
+endif()
+
 # The dump of an ended program (src/support/mon_dump.c), and nddump on the golden file
 add_executable(test_dump unit/test_dump.c)
 target_link_libraries(test_dump PRIVATE mon)

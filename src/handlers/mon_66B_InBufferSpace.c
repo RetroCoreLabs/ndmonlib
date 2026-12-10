@@ -58,7 +58,7 @@ MonResult mon_work_66B_InBufferSpace(MonContext* ctx, MonArgs_66B* a) {
     MonSession* other = NULL;
     const bool idle = mon_terminal_other_session(device_no, &other);
     if (mon_is_other_terminal(device_no) && mon_terminal_is_tad(device_no)) {
-        mon_request_halt(ctx, "InBufferSpace (66B) of a TAD was not measured: the program on lane 2 did not come back");
+        mon_request_halt(ctx, "InBufferSpace (66B) of a TAD is not built");
         return MON_ERROR;
     }
     if (device_no != 1 && !mon_is_other_terminal(device_no)) {

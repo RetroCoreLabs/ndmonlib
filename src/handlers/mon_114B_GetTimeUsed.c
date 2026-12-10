@@ -47,7 +47,7 @@ MonResult mon_work_114B_GetTimeUsed(MonContext* ctx, MonArgs_114B* a) {
     const MonCpuKind cpu = mon_program()->cpu;
     if (mon_cpu_time_units(mon_session(), cpu, false, &units) != 0) {
         mon_request_halt(ctx, "GetTimeUsed (114B): the host gives no instructions-a-second of this "
-                              "machine's CPU (mon_cpu_rate_set)");
+                              "machine's CPU");
         return MON_ERROR;
     }
     a->TimeUsed = units > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)units;

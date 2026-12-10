@@ -161,14 +161,20 @@ int mon_rights_new_file(const char *host_path, const char *user, char *why, size
     return mon_xat_set_string(host_path, MON_XAT_RIGHTS_OWNER_KEY, user, why, why_max);
 }
 
-int mon_rights_open_error(unsigned access_code, unsigned tier)
+int mon_rights_open_error(unsigned access_code, unsigned tier, int contiguous)
 {
     const unsigned r = tier & MON_RIGHT_R, w = tier & MON_RIGHT_W, a = tier & MON_RIGHT_A;
+    const unsigned rwac = MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A | MON_RIGHT_C;
+    /* Codes 3, 4 and 6 to 9 below also: nd-lang probe MONDB (ND-100 MAC, 220B on LANE2's files,
+     * so the own tier decides; docs/measurements/moncall-220b-access-rt-2026-12-10.md), the same
+     * answers as SYSTEM, as LANE2 (the owner), as user RT and from RT programs. Files: K1 indexed
+     * own RW, K2 indexed own RWA, K3 contiguous own RW, K4 contiguous own RWAC, K5 contiguous own
+     * R, K6 contiguous own N. */
     switch (access_code) {
     case 1: /* sequential read */
     case 3: /* random read */
         /* own R: 1 and 3 opened (G50R cases 3, 6); own D, own WAD: 1 gave 111B (G50R 12, 14).
-         * That 3 gives 111B too is inference from 1. */
+         * 3 (MONDB): K1 to K5 opened, K6 (own N) 111B. */
         return r ? 0 : 0111;
     case 0: /* sequential write */
         /* own R: 106B (G50R 2); own AD: 106B (G50S 6); own WAD: opened (G50R 16). That W
@@ -181,14 +187,43 @@ int mon_rights_open_error(unsigned access_code, unsigned tier)
     case 2: /* random read or write */
     case 4: /* sequential read or write */
         /* 2 with own R, WD, AD: 113B; with RWD opened (G50R 5, G50S 3, 8, 12). 4 with WD, RD:
-         * 113B; RWD opened (G50S 4, 10, 13). */
+         * 113B; RWD opened (G50S 4, 10, 13). 4 (MONDB): K1 to K4 opened, K5 (R) and K6 (N)
+         * 113B. */
         return (r && w) ? 0 : 0113;
+    case 6: /* random read or write, common, on a contiguous file */
+    case 7: /* random read, common, on a contiguous file */
+        /* MONDB: without C 6 gave 112B and 7 gave 114B on every file, indexed or contiguous
+         * (K1, K2, K3, K5, K6: own RW, RWA, RW, R, N). With R, W, A and C both opened: K4 (a
+         * contiguous file, own RWAC) and, in the open-date run r2 (test_file_info, LANE2's own
+         * indexed files, own RWACD), CWC and CRC. C with fewer of R, W, A was not measured. The
+         * file's kind is not looked at. */
+        (void)contiguous;
+        if (!(tier & MON_RIGHT_C)) return access_code == 6 ? 0112 : 0114;
+        if ((tier & rwac) == rwac) return 0;
+        return MON_RIGHTS_NOT_MEASURED;
+    case 8: /* (10B) random read or write on a contiguous file */
+        /* MONDB: contiguous K3 (RW) and K4 (RWAC) opened, K5 (R) and K6 (N) 113B; indexed K1
+         * (RW) and K2 (RWA) 102B. Run r2 (probe G50V): LANE2's own indexed C8 (own RWACD)
+         * opened. So on an indexed file R, W, A and C opened and R and W without C gave 102B;
+         * other tiers on an indexed file, and a file whose kind is not known, were not measured. */
+        if (contiguous == 1) return (r && w) ? 0 : 0113;
+        if (contiguous == 0 && (tier & rwac) == rwac) return 0;
+        if (contiguous == 0 && r && w && !(tier & MON_RIGHT_C)) return 0102;
+        return MON_RIGHTS_NOT_MEASURED;
+    case 9: /* (11B) random read, write append */
+        /* MONDB: K2 (indexed RWA) and K4 (contiguous RWAC) opened; K1 (indexed RW), K3
+         * (contiguous RW), K5 (R) and K6 (N) 113B; r2: C9 (indexed, own RWACD) opened. So R, W
+         * and A, whatever the file. */
+        return (r && w && a) ? 0 : 0113;
+    case 10: /* 12B */
+    case 11: /* 13B */
+        /* Measured only with own RWACD (run r2 and probe G50V: EA, EB and new names in quotes
+         * opened). With R, W, A and C in the tier no refusal is left that the letters could
+         * give: inference, kept from before. Other tiers were not measured. */
+        if ((tier & rwac) == rwac) return 0;
+        return MON_RIGHTS_NOT_MEASURED;
     default:
-        /* 6 to 11 were not measured against the access word. With R, W, A and C all in the
-         * tier no refusal is left that the letters could give: inference. */
-        if ((tier & (MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A | MON_RIGHT_C)) ==
-            (MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A | MON_RIGHT_C))
-            return 0;
+        /* No other access code was measured against the access word. */
         return MON_RIGHTS_NOT_MEASURED;
     }
 }

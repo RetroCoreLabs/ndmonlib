@@ -54,15 +54,15 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
 
     if (unit == 0) {
         mon_request_halt(ctx, "104B SuspendProgram: unit type 0; SINTRAN III stopped the program with "
-                              "ERROR 12 ILLEGAL TIME PARAMETER from an ND-500 program (nd-lang probe G104) "
-                              "and did not come back from an ND-100 program (MONQV), not modelled");
+                              "ERROR 12 ILLEGAL TIME PARAMETER from an ND-500 program "
+                              "and did not come back from an ND-100 program, not built");
         return MON_ERROR;
     }
     if (mon_is_input_no_wait(1u) && mon_session()->tmout_arm == 1u) {
         /* A 267B ends at a typed byte in this state (nd-lang probe MONTO 5); whether 104B does is not
          * measured (BUGS.md M68). */
         mon_request_halt(ctx, "104B SuspendProgram after a 1B miss under No Wait: whether a typed byte ends "
-                              "it, as it ends 267B, is not measured (BUGS.md M68)");
+                              "it, as it ends 267B, is not measured"); /* BUGS.md M68 */
         return MON_ERROR;
     }
     const int64_t ms = mon_clock_hold_ms(count, unit);

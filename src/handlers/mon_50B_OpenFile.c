@@ -241,6 +241,9 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             case MON_OPEN_NO_RIGHT_BASE - 0110:
             case MON_OPEN_NO_RIGHT_BASE - 0111:
             case MON_OPEN_NO_RIGHT_BASE - 0113:                                 /* refused by the access word (nd-lang probes G50R, G50S) */
+            case MON_OPEN_NO_RIGHT_BASE - 0102:                                 /* access codes 6, 7, 10B (nd-lang probe MONDB) */
+            case MON_OPEN_NO_RIGHT_BASE - 0112:
+            case MON_OPEN_NO_RIGHT_BASE - 0114:
                 mon_set_error(ctx, MON_OPEN_NO_RIGHT_BASE - file_number);
                 break;
             default:

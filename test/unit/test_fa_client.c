@@ -258,7 +258,7 @@ static void listing_from_the_capture(void)
     mon_fa_client_set_host(NULL);
     memset(&lines, 0, sizeof lines);
     r = mon_command_list_files_to("D102(SYS).,TERMINAL", &lines, why, sizeof why);
-    check(r == MON_COMMAND_NOT_SUPPORTED && strstr(why, "M91") != NULL,
+    check(r == MON_COMMAND_NOT_SUPPORTED && strstr(why, "file-access client") != NULL && strstr(why, "M91") == NULL,
           "no file-access client: LIST-FILES D102(SYS). stops by name");
     free(lines.buf);
 

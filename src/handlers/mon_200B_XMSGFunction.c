@@ -393,7 +393,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         if (a->InA == mon_system()->xmsg_system_number) {
             snprintf(text, sizeof text,
                      "XFSND %06oB to the XROUT of this system named by number (A %06oB): the registers it returns are not "
-                     "measured (BUGS.md M79)",
+                     "measured", /* BUGS.md M79 */
                      (unsigned)a->Function, (unsigned)a->InA);
             return stop(ctx, text);
         }
@@ -495,7 +495,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (mon_system()->xmsg_system_number == 0u)
-            return stop(ctx, "XFP2M: the host has given no XMSG system number (mon_xmsg_system_set_number)");
+            return stop(ctx, "XFP2M: no XMSG system number is set");
         if (task == 0u)
             return stop(ctx, "XFP2M: the session has no background program, so no XMSG task (not measured)");
         const uint16_t port = (uint16_t)a->InA;
@@ -543,7 +543,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
     if (fn == 22u && options == 0u) {
         MonXmsg *k = mon_xmsg_system();
         if (mon_system()->xmsg_system_number == 0u)
-            return stop(ctx, "XFM2P: the host has given no XMSG system number (mon_xmsg_system_set_number)");
+            return stop(ctx, "XFM2P: no XMSG system number is set");
         const uint32_t magic = ((a->InA & 0xFFFFu) << 16) | (a->InD & 0xFFFFu);
         if ((magic & 0xFF80u) == 0u) {                   /* MONMR C-F, G513K 7 (magic 0); MFM2P 126777B */
             a->RegT = 3u;
@@ -736,7 +736,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
     if (fn == 30u && options == 0u) {
         const MonSession *s = mon_session();
         if (s->rt_program == NULL && strcmp(s->user, "SYSTEM") != 0) {
-            snprintf(text, sizeof text, "XFPRV from user %s: the answer is not measured (lane 2 measured SYSTEM)", s->user);
+            snprintf(text, sizeof text, "XFPRV from user %s: the answer is known only for user SYSTEM", s->user);
             return stop(ctx, text);
         }
         a->RegT = 1u;
@@ -874,7 +874,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         return MON_SUCCESS;
     }
     /* V:200B.nd100_other_functions */
-    snprintf(text, sizeof text, "function %s (T %06oB, A %06oB, D %06oB, X %06oB) is not built (BUGS.md M59)",
+    snprintf(text, sizeof text, "function %s (T %06oB, A %06oB, D %06oB, X %06oB) is not built", /* BUGS.md M59 */
              fn < 48u ? xf_names[fn] : "beyond XFGSM", (unsigned)a->Function, (unsigned)a->InA,
              (unsigned)a->InD, (unsigned)a->InX);
     return stop(ctx, text);

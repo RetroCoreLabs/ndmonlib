@@ -108,15 +108,15 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, bool 
     char reason[160];
     if (!ctx->nd100_segment_in_memory || !ctx->nd100_pit_write) {
         snprintf(why, why_max, "323B SegmentOverlay: reentrant segment %o; this host has no ND-100 page "
-                               "tables for monitor calls (BUGS.md M45)", segno);
+                               "tables for monitor calls", segno); /* BUGS.md M45 */
         return -1;
     }
     if (mon_segment_pages(segno, &words, &s, reason, sizeof reason) != 0) {
-        snprintf(why, why_max, "323B SegmentOverlay: reentrant segment %o: %s (BUGS.md M45)", segno, reason);
+        snprintf(why, why_max, "323B SegmentOverlay: reentrant segment %o: %s", segno, reason); /* BUGS.md M45 */
         return -1;
     }
     if (s->logad < 0100u) {
-        snprintf(why, why_max, "323B SegmentOverlay: segment %o has LOGAD %o (not measured; BUGS.md M45)",
+        snprintf(why, why_max, "323B SegmentOverlay: segment %o has LOGAD %o (not measured)", /* BUGS.md M45 */
                  segno, s->logad);
         free(words);
         return -1;
@@ -168,7 +168,7 @@ static int undo(MonContext* ctx, const MonProgram* prog, const MonArgs_323B* kee
     char reason[160];
     if (!ctx->nd100_page_back || !ctx->nd100_pit_read || !ctx->nd100_pit_write) {
         snprintf(why, why_max, "323B SegmentOverlay: back from a reentrant segment; this host has no ND-100 "
-                               "page tables for monitor calls (BUGS.md M45)");
+                               "page tables for monitor calls"); /* BUGS.md M45 */
         return -1;
     }
     for (unsigned p = 0; p < 0200u; p++) {
@@ -211,7 +211,7 @@ static int subsystem_first(MonContext* ctx, const MonProgram* prog, unsigned seg
                            size_t why_max) {
     if (seg != prog->subsystem_segment) {
         snprintf(why, why_max, "323B SegmentOverlay %o from a program started as reentrant subsystem segment %o: "
-                               "another segment than its own is not measured (BUGS.md M99)",
+                               "another segment than its own is not measured", /* BUGS.md M99 */
                  seg, (unsigned)prog->subsystem_segment);
         return -1;
     }
@@ -257,14 +257,13 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
     const int r2 = r1 != 0 ? 0 : spl_area((uint16_t)a->Page1A2, (uint16_t)a->NoPageA2);
     if (r1 == 1 || r2 == 1) {
         snprintf(why, sizeof why, "323B SegmentOverlay: first page above 200B; SINTRAN III stops the "
-                                  "program with ERROR 15 ILLEGAL SEGMENT NUMBER, SEGMENT NO. %o (probe MONSO)",
+                                  "program with ERROR 15 ILLEGAL SEGMENT NUMBER, SEGMENT NO. %o",
                  (unsigned)seg);
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }
     if (r1 == 2 || r2 == 2) {
-        mon_request_halt(ctx, "323B SegmentOverlay: an area ending above page 200B is not measured "
-                              "(BUGS.md M45)");
+        mon_request_halt(ctx, "323B SegmentOverlay: an area ending above page 200B is not measured"); /* BUGS.md M45 */
         return MON_ERROR;
     }
     if (prog->subsystem_whole) {
@@ -299,7 +298,7 @@ MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
                 ((ctx->nd100_pit_read(ctx->cpu, pit_of(p), entry_of(p)) >> 16) & 0100000u) != 0u) {
                 snprintf(why, sizeof why,
                          "323B SegmentOverlay: segment %o again over other areas, page %o in both with the "
-                         "program's own copy, is not measured (BUGS.md M45)",
+                         "program's own copy, is not measured", /* BUGS.md M45 */
                          (unsigned)seg, p);
                 mon_request_halt(ctx, why);
                 return MON_ERROR;

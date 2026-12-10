@@ -556,3 +556,8 @@ changes:
     old: 'a name that is not there gave 056B, whatever part of it was missing'
     new: 'a user that is not in the user list gives 047B with access codes 0 to 3; a missing file of a user that is there 056B'
     why: 'nd-lang probe MONUN on lane 2 (reentrant-subsystem-start-2026-12-09.md section 9); ndmonlib e8c23c8'
+  - date: '2026-12-10'
+    field: emulation (verified)
+    old: 'access code 3 refused as 1 by inference; codes 6 to 13B opened with own RWAC and stopped otherwise; an RT program opened with the tier of the logged-in user'
+    new: 'code 3 needs R (111B); 6 and 7 need C (112B, 114B), R W A C opens; 10B on a contiguous file needs R and W (113B), on an indexed file R W A C opens and R W without C gives 102B; 11B needs R W A (113B); an RT program opens as user RT'
+    why: 'measured on lane 2 with nd-lang probe MONDB (220B with the own tier, DOB1, docs/measurements/moncall-220b-access-rt-2026-12-10.md) and the open-date run r2'

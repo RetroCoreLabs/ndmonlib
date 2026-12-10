@@ -29,7 +29,7 @@ MonResult mon_250B_GetDefaultDir(MonContext* ctx) {
     /* Implementation goes here */
 
     /* No ND-500 form was measured: stop by name, never a made-up answer (BUGS M104). */
-    mon_request_halt(ctx, "GetDefaultDir (250B) from an ND-500 program: no ND-500 form was measured (BUGS M104)");
+    mon_request_halt(ctx, "GetDefaultDir (250B) from an ND-500 program: no ND-500 form was measured"); /* BUGS.md M104 */
 
     return MON_ERROR;
 }
@@ -54,7 +54,7 @@ MonResult mon_work_250B_GetDefaultDir(MonContext* ctx, MonArgs_250B* a) {
     }
     if (!ended || n == 0u || n > 16u) {
         mon_request_halt(ctx, "GetDefaultDir (250B) from the ND-100: a user name that is not 1 to 16 "
-                              "characters ended by an apostrophe was not measured (BUGS M104)");
+                              "characters ended by an apostrophe was not measured"); /* BUGS.md M104 */
         return MON_ERROR;
     }
     name[n] = 0;
@@ -69,7 +69,7 @@ MonResult mon_work_250B_GetDefaultDir(MonContext* ctx, MonArgs_250B* a) {
     }
     if (di != 0u) {
         snprintf(why, sizeof why, "GetDefaultDir (250B) from the ND-100: user %s is in directory %u; only "
-                 "directory 0 was measured (BUGS M104)", name, di);
+                 "directory 0 was measured", name, di); /* BUGS.md M104 */
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }

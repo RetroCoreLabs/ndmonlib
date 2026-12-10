@@ -403,7 +403,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
             if (got == MON_TIN_ESCAPE) {
                 if (mon_get_user_escape_enabled(1)) {
                     mon_request_halt(ctx, "InputString (503B): ESCAPE with a user escape handler (300B) on: "
-                                          "not measured (BUGS.md M84)");
+                                          "not measured"); /* BUGS.md M84 */
                     return MON_ERROR;
                 }
                 mon_log(MON_LOG_DEBUG, MON_ID_503B ": ESCAPE (user break) on device %u", device_no);

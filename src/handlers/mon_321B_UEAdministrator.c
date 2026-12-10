@@ -100,8 +100,7 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
      * name (ndmonlib BUGS.md M33, M42). */
     if (selector < 1 || selector > 8) {
         mon_request_halt(ctx, "UEAdministrator (321B) from an ND-500 program with a function outside 1 to 8 "
-                              "was not measured: the -2 of G321F came from the Monitor Call Package "
-                              "(BUGS.md M33, M42)");
+                              "is not built"); /* BUGS.md M33, M42 */
         return MON_ERROR;
     }
 
@@ -112,7 +111,7 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
      * functions 3 to 8 were not measured, and stop by name (BUGS.md M42). */
     if (selector > 2u) {
         mon_request_halt(ctx, "UEAdministrator (321B) functions 3 to 8 from an ND-500 program were "
-                              "not measured: no ND-500 program found calls them (BUGS.md M42)");
+                              "not measured: no ND-500 program found calls them"); /* BUGS.md M42 */
         return MON_ERROR;
     }
 
@@ -144,14 +143,14 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
      * Package, which refuses 321B itself; they never reached SINTRAN III.) */
     if (ctx->arg_count < 3u || !ctx->read_word || !ctx->write_byte || !ctx->read_byte) {
         mon_request_halt(ctx, "UEAdministrator (321B) from an ND-500 program without the "
-                              "descriptor argument was not measured (BUGS.md M42)");
+                              "descriptor argument was not measured"); /* BUGS.md M42 */
         return MON_ERROR;
     }
     const uint32_t user = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
     if (user > 1u) {
         mon_request_halt(ctx, "UEAdministrator (321B) from an ND-500 program for a user other than "
                               "0 and 1 (a logical device number on SINTRAN III: 2 and 3 gave 311B, "
-                              "-1 gave 127B) is not built (BUGS.md M42)");
+                              "-1 gave 127B) is not built"); /* BUGS.md M42 */
         return MON_ERROR;
     }
     const uint32_t desc = ctx->arg_addresses[2];
@@ -170,8 +169,7 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
     } else {
         if ((count & 1u) != 0u) {
             mon_request_halt(ctx, "UEAdministrator (321B) function 2 from an ND-500 program with an "
-                                  "odd byte count: count 9 kept the last low byte, count 1 put 0 "
-                                  "there (G321M), no rule found (BUGS.md M42)");
+                                  "odd byte count is not built"); /* BUGS.md M42 */
             return MON_ERROR;
         }
         for (uint32_t i = 0; i < count; i += 2u) {
@@ -320,7 +318,7 @@ MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
         const uint32_t n = mon_last_error_take(last);
         if (n == 0u) {
             mon_request_halt(ctx, "UEAdministrator (321B) function 7 after a program that ended "
-                                  "neither by 0B, 65B nor a user break: not measured (BUGS.md M42)");
+                                  "neither by 0B, 65B nor a user break: not measured"); /* BUGS.md M42 */
             return MON_ERROR;
         }
         for (uint32_t i = 0; i < n; i++) {
@@ -385,8 +383,8 @@ MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
         /* Function 8: lane 2 gave 174B at P+1 from a program of a user logged in plainly (MONKA
          * case 8). The worker gives 174B unless a word of the area it saves is 2 (066600B); which
          * state that is was not read, so the call stops by name. */
-        mon_request_halt(ctx, "UEAdministrator (321B) function 8: lane 2 gave 174B, but the case "
-                              "that passes the worker's check (066600B) was not read");
+        mon_request_halt(ctx, "UEAdministrator (321B) function 8 in the case where SINTRAN III "
+                              "does not refuse it (174B) is not built");
         return MON_ERROR;
     }
     mon_set_success(ctx);

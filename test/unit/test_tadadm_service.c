@@ -323,7 +323,7 @@ static void part_one_system(void) {
     const uint16_t lu = (uint16_t)((b[20] << 8) | b[21]);
     check(take(k, CONN, cport, b, &n, &from) > 0, "first letter");
     check(put(k, CONN, cport, k_esca, sizeof k_esca, tad_magic, 0u, 0) == 1, "7ESCA with UNAFL set");
-    check(settle(k, &s, &why) == -2 && strstr(why, "UNAFL") != NULL && strstr(why, "M80") != NULL,
+    check(settle(k, &s, &why) == -2 && strstr(why, "UNAFL") != NULL && strstr(why, "M80") == NULL,
           "7ESCA with UNAFL set stops by name");
     const MonTad *tu = mon_tad_find(lu);
     check(tu != NULL && tu->dbprog != 0u && tu->dflag == 0u, "the background program was given, nothing else");
@@ -486,7 +486,7 @@ static void part_two_systems(void) {
         if (conn) {
             char line[128];
             check(mon_tadadm_service_list(&s, 01401u, line, sizeof line, &why) == MON_TADADM_STOP &&
-                      strstr(why, "M80") != NULL,
+                      strstr(why, "M80") == NULL,
                   "@TADADM on 901: 769's line (no user yet, a partner on another system) stops by name");
         }
         if (!conn) {

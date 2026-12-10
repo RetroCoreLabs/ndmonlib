@@ -34,12 +34,12 @@
 MonResult mon_work_331B_DiskMirroring(MonContext* ctx, MonArgs_331B* a) {
     MonSession* s = mon_session();
     if (s == NULL || s->rt_program != NULL) {
-        mon_request_halt(ctx, "DiskMirroring (331B) from an RT program: not measured (M113)");
+        mon_request_halt(ctx, "DiskMirroring (331B) from an RT program: not measured"); /* BUGS.md M113 */
         return MON_ERROR;
     }
     if (strcmp(s->user, "SYSTEM") != 0) {
         mon_request_halt(ctx, "DiskMirroring (331B) from a background program of a user other than SYSTEM: "
-                              "not measured (M113)");
+                              "not measured"); /* BUGS.md M113 */
         return MON_ERROR;
     }
     /* X:=D2; CALL R1USR (read, value unused before the test), then X:=D2; "0"; CALL W1USR */

@@ -31,11 +31,20 @@
  * So 220B takes the file's own tier in place of the tier the user would get, and goes on as 50B
  * (open_owner_rights, mon_file_open_owner_rights). X = 0 on the ND-100 (the name from the
  * terminal) is not measured and stops by name.
+ *
+ * nd-lang probe MONDB (docs/measurements/moncall-220b-access-rt-2026-12-10.md), run as SYSTEM, as
+ * LANE2, as user RT and as RT programs started by SYSTEM and by user RT: access codes 3, 4, 6, 7,
+ * 10B and 11B with the own tier give the answers of mon_rights_open_error, the same in every run.
+ * An RT program gets the own tier (MonSession.rt_program, MonRtProgram.started_by); the RT command
+ * is refused to other users (LANE2: PROTECTED COMMAND), so an RT program another user started
+ * was not seen and stops by name.
  */
 
 #include "mon.h"
 #include "mon_calling_gen.h"
 #include "mon_config.h"
+#include "mon_session.h"
+#include "mon_rt.h"
 #include <string.h>
 #include <strings.h>
 
@@ -50,9 +59,19 @@ MonResult mon_work_220B_DirectOpen(MonContext* ctx, MonArgs_220B* a) {
         mon_request_halt(ctx, "DirectOpen (220B) with X = 0 (the name from the terminal) was not measured on SINTRAN III");
         return MON_ERROR;
     }
-    const char* user = mon_config_get_current_user();
+    /* An RT program: the own tier, as for SYSTEM and RT. Measured for RT programs started by
+     * SYSTEM and by user RT (probes MONDA and MONDB); RT is a command of those two only (user
+     * LANE2 got PROTECTED COMMAND, MONDB), so a program another user started was not seen and
+     * stops by name. BUGS.md M95. */
+    const MonRtProgram* rt = mon_session()->rt_program;
+    const char* user = rt ? rt->started_by : mon_config_get_current_user();
     const int owner_rights =
         user && (strcasecmp(user, "SYSTEM") == 0 || strcasecmp(user, "RT") == 0);
+    if (rt && !owner_rights) {
+        mon_request_halt(ctx, "DirectOpen (220B) from an RT program that was not started by user SYSTEM "
+                              "or RT is not built");
+        return MON_ERROR;
+    }
     MonArgs_50B o;
     memset(&o, 0, sizeof o);
     memcpy(o.FileName, a->FileName, sizeof o.FileName);

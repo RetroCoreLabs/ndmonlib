@@ -131,7 +131,7 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
     }
 
     if (mon_translate_path(name, type, path, sizeof path) != 0)
-        return not_measured(why, why_max, "a file name ndmonlib cannot place on the host");
+        return not_measured(why, why_max, "a file name that cannot be placed in a folder of this system");
     /* MC41: indexed (0 pages) and contiguous (3 pages) files both hold 0 bytes. The file is
      * made by the file layer's routine 221B CreateFile uses (mon_file_create_pages): the same
      * order of checks, the pages charged to the owner, the access word of a new file. */
@@ -637,7 +637,7 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
             }
         }
         snprintf(reason, sizeof reason, "%s from an ND-100 program: the command %s (line %.80s) "
-                 "is not one ndmonlib carries out here%s%.60s", call, command, line ? line : "",
+                 "is not built here%s%.60s", call, command, line ? line : "",
                  why[0] ? ": " : "", why);
         mon_request_halt(ctx, reason);
         return MON_ERROR;
@@ -714,7 +714,7 @@ int mon_command_run(const char* line, char* why, size_t why_max) {
         const MonCommandFn fn = mon_command_at_door(command, MON_DOOR_70B_ND500);
         if (fn) return fn(p, why, why_max);
     }
-    if (why && why_max) snprintf(why, why_max, "the command %s is not one ndmonlib carries out",
+    if (why && why_max) snprintf(why, why_max, "the command %s is not built here",
                                  command);
     return MON_COMMAND_NOT_SUPPORTED;
 }
@@ -820,8 +820,8 @@ int mon_command_execute_317(const char* line, char* dom_path, size_t dom_path_ma
         }
         /* WHO-IS-ON was carried out with its output and the normal return (probe Q31B);
          * ndmonlib carries out no other command through 317B. */
-        if (why && why_max) snprintf(why, why_max, "the command %s is not one ndmonlib carries "
-                                     "out through 317B", command);
+        if (why && why_max) snprintf(why, why_max, "the command %s is not built "
+                                     "through 317B", command);
         return MON_COMMAND_NOT_SUPPORTED;
     }
     if (r == MON_COMMAND_AMBIGUOUS)
@@ -1089,7 +1089,7 @@ static int remote_files(int command, const char* name, MonCommandLines* lines, c
     const char* me = mon_config_get_current_user();
     if (!s_remote_files)
         return not_measured(why, why_max, "a file name on another system: no COSMOS file-access "
-                            "client in this host (BUGS.md M91)");
+                            "client in this host"); /* BUGS.md M91 */
     return s_remote_files(command, name, me ? me : "", remote_put, lines, why, why_max);
 }
 
@@ -1540,7 +1540,7 @@ int mon_command_time_used(const char* params, char* why, size_t why_max) {
         if (cpu == MON_CPU_ND500 && !mon_session()->cpu_used[cpu]) continue;
         if (mon_cpu_time_units(mon_session(), (MonCpuKind)cpu, false, &units) != 0)
             return not_measured(why, why_max, "TIME-USED: the host gives no instructions-a-second of "
-                                              "this machine's CPU (mon_cpu_rate_set)");
+                                              "this machine's CPU");
         if (time_text(t, sizeof t, units / 50u) != 0)
             return not_measured(why, why_max, "TIME-USED of an hour or more");
         snprintf(lines[n++], sizeof lines[0], " %s CPU TIME USED IS%s\r\n", names[cpu], t);

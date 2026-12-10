@@ -15,7 +15,7 @@
 #include "mon_tad.h"
 
 static int fail(MonTadLink *l, const char *what) {
-    snprintf(l->stop_text, sizeof l->stop_text, "TAD %u driver: %s (BUGS.md M80)", l->tad ? (unsigned)l->tad->lu : 0u,
+    snprintf(l->stop_text, sizeof l->stop_text, "TAD %u driver: %s", l->tad ? (unsigned)l->tad->lu : 0u, /* BUGS.md M80 */
              what);
     l->stop = l->stop_text;
     return 0;

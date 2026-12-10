@@ -27,7 +27,7 @@ MonResult mon_215B_GetObjectEntry(MonContext* ctx) {
     MON_LOG_IN_WORD(ctx, 1, "DirIndex");
     MON_LOG_IN_WORD(ctx, 2, "UserIndex");
     MON_LOG_IN_WORD(ctx, 3, "ObjectIndex");
-    mon_request_halt(ctx, "GetObjectEntry (215B) from an ND-500 program: no ND-500 form was measured (BUGS M108)");
+    mon_request_halt(ctx, "GetObjectEntry (215B) from an ND-500 program: no ND-500 form was measured"); /* BUGS.md M108 */
     return MON_ERROR;
 }
 
@@ -51,8 +51,7 @@ MonResult mon_work_215B_GetObjectEntry(MonContext* ctx, MonArgs_215B* a) {
         mon_set_error(ctx, r);
         return MON_ERROR;
     }
-    snprintf(why, sizeof why, "GetObjectEntry (215B) from the ND-100, directory/user %06oB object %oB: %s "
-             "(BUGS M108)", (unsigned)a->DirUserIndex, (unsigned)a->ObjectIndex,
+    snprintf(why, sizeof why, "GetObjectEntry (215B) from the ND-100, directory/user %06oB object %oB: %s", (unsigned)a->DirUserIndex, (unsigned)a->ObjectIndex, /* BUGS.md M108 */
              r == MON_FILE_DELETE_STOP ? reason : "the file layer gave an answer 215B does not know");
     mon_request_halt(ctx, why);
     return MON_ERROR;

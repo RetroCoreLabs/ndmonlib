@@ -789,7 +789,7 @@ static int send_remote(MonXmsg *k, XmsgTask *t, XmsgMessage *x, uint32_t options
     const uint16_t system = (uint16_t)(magic >> 16);
     if (!k->net.send) {
         (void)snprintf(text, sizeof text,
-                       "XFSND to a port of system %u: no network is attached to this XMSG (mon_xmsg_set_net)",
+                       "XFSND to a port of system %u: no network is attached to this XMSG",
                        (unsigned)system);
         return not_built(k, text);
     }
@@ -815,7 +815,7 @@ static int send_remote(MonXmsg *k, XmsgTask *t, XmsgMessage *x, uint32_t options
         /* No link to that system is up and settled. With one, the network makes the reachability
          * exchange itself before the first message (xmsg-remote-hdlc-2 section 5); with none,
          * what SINTRAN does is not measured. */
-        (void)snprintf(text, sizeof text, "XFSND to system %u: no link to it is up: not measured (BUGS.md M79)",
+        (void)snprintf(text, sizeof text, "XFSND to system %u: no link to it is up: not measured", /* BUGS.md M79 */
                        (unsigned)system);
         return not_built(k, text);
     }
@@ -1061,11 +1061,11 @@ int mon_xmsg_send_remote_xrout(MonXmsg *k, MonXmsgTask task, uint32_t options, u
          * sections 1 and 6). What makes the difference is not measured. */
         (void)snprintf(text, sizeof text,
                        "XFSND XFROU+XFRRO+%06oB to XROUT of %u: role 80h or C4h (XMCSM 0100h) seen, which one is "
-                       "not measured (BUGS.md M79)",
+                       "not measured", /* BUGS.md M79 */
                        (unsigned)options, (unsigned)system);
         return not_built(k, text);
     }
-    if (!k->net.send) return not_built(k, "XFSND to the XROUT of another system: no network is attached (mon_xmsg_set_net)");
+    if (!k->net.send) return not_built(k, "XFSND to the XROUT of another system: no network is attached");
     if (!k->net.reachable || k->net.reachable(k->net.ctx, system) != 1) {
         (void)snprintf(text, sizeof text, "XFSND to the XROUT of system %u: no link to it is up: not measured", (unsigned)system);
         return not_built(k, text);
@@ -1128,7 +1128,7 @@ int mon_xmsg_route_forward(MonXmsg *k, MonXmsgNetSend *s, const char **why)
     XmsgMessage *x = current_of(k, MON_XMSG_XROUT_TASK, &t);
     if (!x) return MON_XE_NDM;
     if (!k->net.send) {
-        *why = "XROUT: a letter for another system, and no network is attached (mon_xmsg_set_net)";
+        *why = "XROUT: a letter for another system, and no network is attached";
         return MON_XMSG_NOT_BUILT;
     }
     s->body = x->data;

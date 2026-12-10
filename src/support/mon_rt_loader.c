@@ -632,8 +632,8 @@ static MonRtLoaderNext read_binary(MonRtLoader* l, const char* params, char* why
     if (kind != 1 && kind != 2) return stop(why, why_max, "READ-BINARY onto a segment that is no number and no segment's name");
     if (seg == 0u) return stop(why, why_max, "READ-BINARY onto RTCOMMON (segment 0)");
     if (!mon_rt_segment(seg)) {
-        snprintf(m, sizeof m, "READ-BINARY onto segment %oB, which ndmonlib's RT LOADER did not build (a SINTRAN III "
-                              "segment: ndmonlib has no words for it)", seg);
+        snprintf(m, sizeof m, "READ-BINARY onto segment %oB, which this RT LOADER did not build (a SINTRAN III "
+                              "segment: its words are not kept here)", seg);
         return stop(why, why_max, m);
     }
     if (l->load_open && in_load(l, seg)) {
@@ -704,7 +704,7 @@ static MonRtLoaderNext delete_program(MonRtLoader* l, const char* params, char* 
     const int count = cut(params, f, FIELDS_MAX);
     if (count != 1 || !f[0][0]) return stop(why, why_max, "DELETE-PROGRAM without exactly one parameter");
     if (strlen(f[0]) > NAME_MAX_SEEN)
-        return stop(why, why_max, "DELETE-PROGRAM of a name longer than 7 characters (lane 2: ILLEGAL PARAMETER TYPE, why not known)");
+        return stop(why, why_max, "DELETE-PROGRAM of a name longer than 7 characters");
     if (l->load_open) return stop(why, why_max, "DELETE-PROGRAM inside a load operation");
     MonRtProgram* p = mon_rt_find(f[0]);
     if (!p) return refuse("NO SUCH RT-PROGRAM NAME");
@@ -744,7 +744,7 @@ static MonRtLoaderNext clear_segment(MonRtLoader* l, const char* params, char* w
     char line[128];
     if (count != 1 || !f[0][0]) return stop(why, why_max, "CLEAR-SEGMENT without exactly one parameter");
     if (strlen(f[0]) > NAME_MAX_SEEN)
-        return stop(why, why_max, "CLEAR-SEGMENT of a name longer than 7 characters (lane 2: ILLEGAL PARAMETER TYPE, why not known)");
+        return stop(why, why_max, "CLEAR-SEGMENT of a name longer than 7 characters");
     const int kind = segment_field(f[0], &seg);
     if (kind == 4) return refuse("SEGMENT NAME NOT DEFINED");
     if (kind != 2) return stop(why, why_max, "CLEAR-SEGMENT of a segment number (only names were measured)");
@@ -980,7 +980,7 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
         /* Lane 2 printed the table (COSPOOL: "   132 COSPOOL      0  43777 17763    0    2   1  RFW   DEMAND");
          * its MASS ADDR. is the segment's page in SINTRAN III's segment file, which ndmonlib does not
          * have, so the line cannot be printed true. */
-        return stop(why, why_max, "WRITE-SEGMENTS: its MASS ADDR. column is the segment's place in SINTRAN III's segment file, which ndmonlib does not keep");
+        return stop(why, why_max, "WRITE-SEGMENTS: its MASS ADDR. column is the segment's place in SINTRAN III's segment file, which is not kept here");
     if (strcmp(word, "WRITE-LOAD-ADDRESS") == 0) return write_load_address(l, params, why, why_max);
     if (strcmp(word, "WRITE-REFERENCES") == 0) {
         if (params[0]) return stop(why, why_max, "WRITE-REFERENCES with its output file on the line");

@@ -35,7 +35,7 @@ static int stop_with(MonFaService *s, const char **why, const char *fmt, const c
  * service stops with the text. */
 static int storage_stop(MonFaService *s, const char *text) {
     if (!s->stop) {
-        (void)snprintf(s->stop_text, sizeof s->stop_text, "*FA-SERVER: %s (BUGS.md M90)", text);
+        (void)snprintf(s->stop_text, sizeof s->stop_text, "*FA-SERVER: %s", text); /* BUGS.md M90 */
         s->stop = s->stop_text;
     }
     return FA_STORAGE_PENDING;
@@ -49,7 +49,7 @@ static int storage_stop(MonFaService *s, const char *text) {
  * (nd-lang d100-copy-cosmos-fa-2026-12-09.md: one open stopped the whole server). BUGS.md M90. */
 static int conversation_end(MonFaSeatCarrier *c, const char *text) {
     if (!c->ending) {
-        (void)snprintf(c->end_text, sizeof c->end_text, "*FA-SERVER: %s (BUGS.md M90)", text);
+        (void)snprintf(c->end_text, sizeof c->end_text, "*FA-SERVER: %s", text); /* BUGS.md M90 */
         c->ending = true;
     }
     return FA_STORAGE_PENDING;
@@ -64,7 +64,7 @@ static void deliver(void *ctx, uint32_t carrier_ref, unsigned seat, const uint8_
     if (seat >= MON_FA_SEATS || s->carrier[seat].port == 0u || s->carrier[seat].client_magic != carrier_ref) {
         if (!s->stop) {
             (void)snprintf(s->stop_text, sizeof s->stop_text,
-                           "*FA-SERVER: a message for seat %u with no session port (BUGS.md M90)", seat);
+                           "*FA-SERVER: a message for seat %u with no session port", seat); /* BUGS.md M90 */
             s->stop = s->stop_text;
         }
         return;
@@ -412,7 +412,7 @@ int mon_fa_service_start(MonFaService *s, MonXmsg *k, const MonFaServiceConfig *
         return MON_FA_STOP;
     }
     if (cfg->token == 0u || cfg->first_conversation == 0u) {
-        *why = "*FA-SERVER: no token or first conversation number set (BUGS.md M90)";
+        *why = "*FA-SERVER: no token or first conversation number set"; /* BUGS.md M90 */
         return MON_FA_STOP;
     }
     /* The next conversation number of the last run (0 in a record never started). A restart goes on
@@ -519,7 +519,7 @@ static int serve_letter(MonFaService *s, uint32_t sender, const char **why) {
     uint32_t n = 0;
     if (read_current(s, b, sizeof b, &n, why) != 1) return MON_FA_STOP;
     if (!fa_server_is_letter(b, n)) {
-        *why = "*FA-SERVER: a routed letter that is not a file-access connect letter: not measured (BUGS.md M90)";
+        *why = "*FA-SERVER: a routed letter that is not a file-access connect letter: not measured"; /* BUGS.md M90 */
         return MON_FA_STOP;
     }
     /* The session port, opened before the letter is given, so the confirm goes from it. */
@@ -536,7 +536,7 @@ static int serve_letter(MonFaService *s, uint32_t sender, const char **why) {
         }
     if (chosen == MON_FA_SEATS || s->carrier[chosen].port != 0u) {
         (void)mon_xmsg_close(s->k, MON_FA_TASK, (int32_t)port);
-        *why = "*FA-SERVER: a letter with every seat taken: not measured (BUGS.md M90)";
+        *why = "*FA-SERVER: a letter with every seat taken: not measured"; /* BUGS.md M90 */
         return MON_FA_STOP;
     }
     MonFaSeatCarrier *c = &s->carrier[chosen];
@@ -549,7 +549,7 @@ static int serve_letter(MonFaService *s, uint32_t sender, const char **why) {
         (void)mon_xmsg_close(s->k, MON_FA_TASK, (int32_t)port);
         memset(c, 0, sizeof *c);
         if (seat < 0) {
-            *why = "*FA-SERVER: cosmos::server refused the letter (malformed or no seat): not measured (BUGS.md M90)";
+            *why = "*FA-SERVER: cosmos::server refused the letter (malformed or no seat): not measured"; /* BUGS.md M90 */
             return MON_FA_STOP;
         }
     }
@@ -587,7 +587,7 @@ int mon_fa_service_run(MonFaService *s, const char **why) {
         if (type == 0) break;
         if (type != MON_XM_ROU) {
             (void)mon_xmsg_release(k, MON_FA_TASK);
-            return stop_with(s, why, "*FA-SERVER: %s of type %d on the named port: not measured (BUGS.md M90)",
+            return stop_with(s, why, "*FA-SERVER: %s of type %d on the named port: not measured", /* BUGS.md M90 */
                              "a message", type);
         }
         if (serve_letter(s, r.sender_magic, why) != MON_FA_OK) return MON_FA_STOP;
@@ -603,13 +603,12 @@ int mon_fa_service_run(MonFaService *s, const char **why) {
             if (type == 0) break;
             if (type != MON_XM_TNO) {
                 (void)mon_xmsg_release(k, MON_FA_TASK);
-                return stop_with(s, why, "*FA-SERVER: %s of type %d on a session port: not measured (BUGS.md M90)",
+                return stop_with(s, why, "*FA-SERVER: %s of type %d on a session port: not measured", /* BUGS.md M90 */
                                  "a message", type);
             }
             if (r.sender_magic != s->carrier[i].client_magic) {
                 (void)mon_xmsg_release(k, MON_FA_TASK);
-                *why = "*FA-SERVER: a message on a session port from another port than the client's: not measured "
-                       "(BUGS.md M90)";
+                *why = "*FA-SERVER: a message on a session port from another port than the client's: not measured"; /* BUGS.md M90 */
                 return MON_FA_STOP;
             }
             if (read_current(s, b, sizeof b, &n, why) != 1) return MON_FA_STOP;

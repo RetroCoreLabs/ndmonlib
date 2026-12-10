@@ -76,8 +76,9 @@ int mon_rights_new_file(const char *host_path, const char *user, char *why, size
 
 /* The SINTRAN error an open with access_code gets from the tier (50B; 0 = allowed), from the
  * lane-2 table in mon_file_rights.c; MON_RIGHTS_NOT_MEASURED for a code and tier whose answer
- * was not measured. */
-int mon_rights_open_error(unsigned access_code, unsigned tier);
+ * was not measured. contiguous: 1 a contiguous file, 0 an indexed file, -1 not known (codes 6,
+ * 7 and 8 depend on it; the others do not look at it). */
+int mon_rights_open_error(unsigned access_code, unsigned tier, int contiguous);
 
 #ifdef __cplusplus
 }

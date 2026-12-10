@@ -23,6 +23,7 @@
 #include "mon_path.h"
 #include "mon_file_table.h"
 #include "mon_file_rights.h"
+#include "mon_xat.h"
 #include "mon_terminal_state.h"
 #include "ndmon/mon_error_text.h"
 #include "mon_calling.h"
@@ -1626,6 +1627,112 @@ static void test_nd100_220B(void) {
             }
         }
     }
+    mon_config_set_current_user("TESTUSER");
+}
+
+/* One ND-100 220B or 50B on name with access code acc; 1 opened (closed again), the error number
+ * in A on P+1, or 0 when the call stopped by name. */
+static unsigned nd100_open_case(uint16_t mon, const char* name, uint16_t acc) {
+    MonContext ctx; MonNd100 c;
+    memset(m50_mem, 0, sizeof m50_mem);
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    m50_text(0100, name); c.x = 0100;
+    m50_text(0200, "DATA'"); c.a = 0200;
+    c.t = acc; c.d = 0123456;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = mon;
+    const MonResult r = mon_nd100_dispatch(&ctx, &c);
+    if (ctx.halt_requested) return 0;
+    if (r == MON_SUCCESS && c.skip == 1 && c.a >= 0100) {
+        mon_file_close((int)c.a);
+        return 1;
+    }
+    return (r == MON_ERROR && c.skip == 0) ? c.a : 07777u;
+}
+
+/* The two cases of BUGS.md M95 that 2d17aec answered without a measurement, measured with nd-lang
+ * probe MONDB on lane 2 (docs/measurements/moncall-220b-access-rt-2026-12-10.md). */
+static void test_nd100_220B_rt_and_codes(void) {
+    printf("== 220B DirectOpen: RT programs, access codes 3, 4, 6 to 9 (probe MONDB) ==\n");
+    char hp[700], why[256], msg[200];
+    /* 1. RT programs. MONDA (moncall-220b-other-user-2026-12-10.md) and MONDB: an RT program
+     * started by SYSTEM or by user RT got the own tier with 220B and user RT's answers with 50B.
+     * The files of the 220B test above: H2F own RW public N, H2G own N public R. */
+    static const struct { uint16_t mon; const char* name; uint16_t acc; unsigned want; } rc[] = {
+        {0220, "(OTHER)H2F'", 1, 1},     {050, "(OTHER)H2F'", 1, 0111},
+        {0220, "(OTHER)H2G'", 1, 0111},  {050, "(OTHER)H2G'", 1, 1},
+        {0220, "(OTHER)H2F'", 5, 0110},
+    };
+    static const char* const starters[2] = {"SYSTEM", "RT"};
+    MonRtProgram rt;
+    memset(&rt, 0, sizeof rt);
+    snprintf(rt.name, sizeof rt.name, "MONDB");
+    MonSession* s = mon_session();
+    MonRtProgram* const rt_before = s->rt_program;
+    s->rt_program = &rt;
+    /* The session of an RT program has no logged-in user of its own (sintranx nd100.c). */
+    mon_config_set_current_user("TESTUSER");
+    for (int u = 0; u < 2; u++) {
+        snprintf(rt.started_by, sizeof rt.started_by, "%s", starters[u]);
+        for (size_t i = 0; i < sizeof rc / sizeof rc[0]; i++) {
+            const unsigned got = nd100_open_case(rc[i].mon, rc[i].name, rc[i].acc);
+            snprintf(msg, sizeof msg, "ND-100 RT program started by %s: %03oB %s access %u gives %o (got %o)",
+                     starters[u], (unsigned)rc[i].mon, rc[i].name, (unsigned)rc[i].acc, rc[i].want, got);
+            check(got == rc[i].want, msg);
+        }
+    }
+    /* RT is a command of SYSTEM and RT only (LANE2 got PROTECTED COMMAND): a program another user
+     * started was never seen, so 220B stops by name; 50B goes on as user RT. */
+    snprintf(rt.started_by, sizeof rt.started_by, "LANE2");
+    check(nd100_open_case(0220, "(OTHER)H2F'", 1) == 0,
+          "ND-100 220B from an RT program another user started: stops by name");
+    check(nd100_open_case(050, "(OTHER)H2G'", 1) == 1,
+          "ND-100 50B from that RT program: user RT's answer (public R opened)");
+    s->rt_program = rt_before;
+
+    /* 2. Access codes 3, 4, 6, 7, 10B, 11B with the own tier, as SYSTEM with 220B on OTHER's files.
+     * K1 indexed own RW, K2 indexed own RWA, K3 contiguous own RW, K4 contiguous own RWAC, K5
+     * contiguous own R, K6 contiguous own N public RWAC. */
+    static const struct { const char* file; unsigned own, pub; int contiguous; unsigned want[6]; } kc[] = {
+        {"K1", MON_RIGHT_R | MON_RIGHT_W, 0, 0, {1, 1, 0112, 0114, 0102, 0113}},
+        {"K2", MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A, 0, 0, {1, 1, 0112, 0114, 0102, 1}},
+        {"K3", MON_RIGHT_R | MON_RIGHT_W, 0, 1, {1, 1, 0112, 0114, 1, 0113}},
+        {"K4", MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A | MON_RIGHT_C, 0, 1, {1, 1, 1, 1, 1, 1}},
+        {"K5", MON_RIGHT_R, 0, 1, {1, 0113, 0112, 0114, 0113, 0113}},
+        {"K6", 0, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A | MON_RIGHT_C, 1, {0111, 0113, 0112, 0114, 0113, 0113}},
+    };
+    static const uint16_t codes[6] = {3, 4, 6, 7, 8, 9};
+    mon_config_set_current_user("SYSTEM");
+    for (size_t f = 0; f < sizeof kc / sizeof kc[0]; f++) {
+        char file[32], name[32];
+        snprintf(file, sizeof file, "%s.DATA", kc[f].file);
+        make_user_file("OTHER", file);
+        snprintf(hp, sizeof hp, "%s/OTHER/%s", root, file);
+        check(mon_rights_set(hp, MON_RIGHTS_WORD(kc[f].pub, 0, kc[f].own), why, sizeof why) == 0
+                  && mon_xat_set_number(hp, MON_XAT_FILE_TYPE_FLAGS_KEY,
+                                        kc[f].contiguous ? FILETYPE_CONTIGUOUS : FILETYPE_INDEXED, why,
+                                        sizeof why) == 0,
+              "OTHER's K file: access word and file kind in the side file");
+        snprintf(name, sizeof name, "(OTHER)%s'", kc[f].file);
+        for (int k = 0; k < 6; k++) {
+            const unsigned got = nd100_open_case(0220, name, codes[k]);
+            snprintf(msg, sizeof msg, "ND-100 220B %s access %u gives %o (got %o)", kc[f].file,
+                     (unsigned)codes[k], kc[f].want[k], got);
+            check(got == kc[f].want[k], msg);
+        }
+    }
+    /* A file whose kind the side file does not say (no flags, a page count): code 10B depends on it,
+     * so it stops by name. */
+    make_user_file("OTHER", "K7.DATA");
+    snprintf(hp, sizeof hp, "%s/OTHER/K7.DATA", root);
+    check(mon_rights_set(hp, MON_RIGHTS_WORD(0, 0, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A | MON_RIGHT_C), why,
+                         sizeof why) == 0
+              && mon_xat_set_number(hp, MON_XAT_PAGES_IN_FILE_KEY, 2, why, sizeof why) == 0,
+          "OTHER's K7:DATA own RWAC, a page count and no file kind");
+    check(nd100_open_case(0220, "(OTHER)K7'", 8) == 0, "ND-100 220B access 10B on a file of unknown kind: stops by name");
+    check(nd100_open_case(0220, "(OTHER)K7'", 6) == 1, "ND-100 220B access 6 with own RWAC does not look at the kind: opened");
+    check(nd100_open_case(0220, "(OTHER)K7'", 9) == 1, "ND-100 220B access 11B needs no file kind: opened");
     mon_config_set_current_user("TESTUSER");
 }
 
@@ -8033,6 +8140,7 @@ int main(void) {
     test_nd100_batch4();
     test_nd100_215B();
     test_nd100_220B();
+    test_nd100_220B_rt_and_codes();
     test_nd100_27B();
     test_nd100_323B();
     test_nd100_1B_device0();

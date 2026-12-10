@@ -493,7 +493,7 @@ static void test_xrout_names(void)
     CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.msg == msg2);
     CHECK(mon_xmsg_close(k, SERVER, sp) == 1);
     CHECK(letter(k, CLIENT, cp, XSLET_XECHO, 18u, MON_XF_OPT_SEC, &msg, &why) == MON_XMSG_NOT_BUILT);
-    CHECK(why && strstr(why, "M70") != NULL);
+    CHECK(why && strstr(why, "named port was closed") != NULL && strstr(why, "M70") == NULL);
     mon_xmsg_stop(k);
 
     /* A second name for a port that has one, and the same name again from its holder: not

@@ -63,17 +63,17 @@ void mon_tad_bind(MonTad *tad, uint16_t port, uint16_t system, uint32_t magic, u
 
 int mon_tad_escape(MonTad *tad, const char **why) {
     if (tad->portno == 0u) {
-        *why = "ESCAPE on a TAD that is not bound to a port: not measured (BUGS.md M80)";
+        *why = "ESCAPE on a TAD that is not bound to a port: not measured"; /* BUGS.md M80 */
         return MON_TAD_STOP;
     }
     if (tad->bstate != 0u) {
-        *why = "ESCAPE on a TAD at the ENTER prompt or logged in: not measured (BUGS.md M80)";
+        *why = "ESCAPE on a TAD at the ENTER prompt or logged in: not measured"; /* BUGS.md M80 */
         return MON_TAD_STOP;
     }
     const uint16_t nn = mon_background_give(tad->lu);
     MonSystem *sys = mon_system();
     if (nn == 0u || nn > sys->background_rt_count) {
-        *why = "ESCAPE on a TAD with no background program left: not measured (BUGS.md M80)";
+        *why = "ESCAPE on a TAD with no background program left: not measured"; /* BUGS.md M80 */
         return MON_TAD_STOP;
     }
     tad->dbprog = (uint16_t)sys->background_rt[nn - 1u].address;
