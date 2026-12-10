@@ -56,9 +56,34 @@ MonResult mon_1B_InByte(MonContext* ctx) {
  * CTRL-L) put into the command buffer with its CR. The terminal driver echoes the printing
  * characters (ndmonlib's terminal input after MON 3), so the editor leaves them out
  * (driver_echoes); what EDIT prints itself goes out through 2B on device 1, a CR as 215B (lane 2,
- * section 6: 2B of 215B and 012B). ESCAPE while MONED reads (the driver's break, not EDIT's) and
- * a line reaching index 150B (a message not read, EDIT.md section 4) stop by name.
- * Returns 1 when the line is in the command buffer, 0 when the call waits, -1 on an error or a stop. */
+ * section 6: 2B of 215B and 012B). ESCAPE while MONED reads (the driver's break, not EDIT's) ends
+ * the program (moned_escape); a line reaching index 150B is cut as CWRIT cuts it (cut_long in
+ * mon_line_edit.h, EDIT.md section 4); the cases of both not measured stop by name.
+ * Returns 1 when the line is in the command buffer, 0 when the call waits, -1 on an error or a stop,
+ * 2 when ESCAPE ended the program. */
+static void moned_off(MonSession* s) {
+    s->moned_on = false;
+    s->line_edit.cut_long = false;   /* the @ prompt shares the editor: its cut is not measured */
+}
+
+/* ESCAPE typed while MONED reads, measured on lane 2 (nd-lang
+ * docs/measurements/moned-long-line-escape-lane2-2026-12-10.md): AB then ESCAPE at
+ * COS-CONN-TO-E02's C-T: gave "AB", then the CR LF and @ every program end gives, and nothing
+ * else - no USER BREAK AT line (unlike an ESCAPE in 104B's wait or in a 1B on the terminal);
+ * ESCAPE as the first key the same. So the program ends as at MON 0B (mon_end_program). With a
+ * 300B escape handler on: not measured. The next @ line after it: lane 2 answered an empty
+ * RETURN there with AMBIGUOUS COMMAND (why not read), not built (BUGS.md M112). */
+static int moned_escape(MonContext* ctx, MonSession* s) {
+    moned_off(s);
+    if (mon_get_user_escape_enabled(1)) {
+        mon_request_halt(ctx, "InByte (1B) device 0: ESCAPE while MONED read the line with a user escape "
+                              "handler (300B) on: not measured");
+        return -1;
+    }
+    mon_end_program(ctx, "InByte (1B) device 0: ESCAPE while MONED read the line, the program ends");
+    return 2;
+}
+
 static int moned_read_line(MonContext* ctx) {
     MonSession* s = mon_session();
     if (mon_file_table_get_console() == NULL) {
@@ -74,41 +99,50 @@ static int moned_read_line(MonContext* ctx) {
         (void)mon_set_echo_strategy(1u, 1, NULL);
         mon_edit_begin(ed);
         ed->driver_echoes = true;
+        ed->cut_long = true;   /* CWRIT's cut at index 150, measured in MONED only */
         s->moned_on = true;
     }
     for (;;) {
         if (mon_tin_line_dead()) {
+            moned_off(s);
             mon_request_halt(ctx, "InByte (1B) device 0: the line went while MONED read it (not measured)");
             return -1;
         }
+        /* ESCAPE through the terminal driver's step, the same one 104B's wait runs
+         * (mon_console_poll_user_break: the bytes before it are thrown away, the user break noted). */
+        if (mon_console_poll_user_break()) return moned_escape(ctx, s);
         if (!mon_tin_available()) return 0;
         uint8_t tb = 0;
         bool tbrk = false;
         const int got = mon_tin_take(false, &tb, &tbrk);
         if (got == MON_TIN_NONE) return 0;
         if (got == MON_TIN_ESCAPE) {
-            mon_request_halt(ctx, "InByte (1B) device 0: ESCAPE while MONED read the line (not measured)");
-            return -1;
+            mon_last_error_user_break();   /* as mon_console_poll_user_break notes it */
+            return moned_escape(ctx, s);
         }
         if (got != MON_TIN_BYTE) {
+            moned_off(s);
             mon_request_halt(ctx, "InByte (1B) device 0: the console's input ended while MONED read the line");
             return -1;
         }
-        if (ed->len >= MON_EDIT_MAX && (tb & 0177) >= 040 && (tb & 0177) != 0177) {
-            mon_request_halt(ctx, "InByte (1B) device 0: MONED line at index 150B, the message not read");
+        const MonEditResult r = mon_edit_key(ed, tb);
+        if (ed->not_measured != NULL) {
+            char why[200];
+            snprintf(why, sizeof why, "InByte (1B) device 0: %s", ed->not_measured);
+            moned_off(s);
+            mon_request_halt(ctx, why);
             return -1;
         }
-        const MonEditResult r = mon_edit_key(ed, tb);
         for (size_t i = 0; i < ed->echo_len; i++) {
             const uint8_t c = (uint8_t)ed->echo[i];
             mon_terminal_put_byte(1u, c == 015 ? 0215 : c);
         }
         if (r == MON_EDIT_DONE) {
-            char line[MON_EDIT_MAX + 2];
+            char line[MON_EDIT_CUT + 2];
             memcpy(line, ed->text, ed->len);
             line[ed->len] = '\r';
             line[ed->len + 1] = '\0';
-            s->moned_on = false;
+            moned_off(s);
             mon_set_command_buffer(line);
             return 1;
         }
@@ -167,6 +201,10 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
          * and device 0 gives that line. */
         const int r = moned_read_line(ctx);
         if (r < 0) return MON_ERROR;
+        if (r == 2) {   /* ESCAPE ended the program (as 400B's end) */
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
         if (r == 0) {
             ctx->wait_requested = 1;
             ctx->wait_device = 1;

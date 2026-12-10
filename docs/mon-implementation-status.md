@@ -64,7 +64,7 @@ Table columns:
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `1B` | InByte (INBT) | In progress | 243 | `mon_1B_InByte` |  |
+| `1B` | InByte (INBT) | In progress | 268 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | In progress | 102 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `7B` | ReadBlock (RPAGE) | In progress | 32 | `mon_7B_ReadBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |

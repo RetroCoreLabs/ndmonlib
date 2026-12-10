@@ -29,7 +29,7 @@ found: the worker calls the resident parameter routine at 374B, which switches p
 PCR) and jumps through a table (commoncode 000374B-000417B), not read further. Building it from the
 three answers would be a guess.
 
-## M112 - 1B on device 0 from an ND-100 program after the command line: SINTRAN III's MONED reads the next line; ESCAPE and a long line are not built (open, 2026-12-09)
+## M112 - 1B on device 0 from an ND-100 program after the command line: SINTRAN III's MONED reads the next line; the unmeasured cases of ESCAPE and of a long line stop by name (open, 2026-12-09)
 
 SINTRAN III VSX/500 L does not hand device 0 to the terminal once the command line is read: it
 runs MONED (013-S3SCP 026056B, the @-prompt line editor EDIT entered with T 1) on the program's own
@@ -52,10 +52,24 @@ device-0 read on lane 2 and byte-equal in sintranx (nd-lang docs/measurements/mo
 Tests: test_line_edit (the keys, moved from sintranx), test_nd100_device0_line_reader (CTRL-B and CTRL-H
 against the old line, CTRL-D copying the @ line, CTRL-A; it checked before that CTRL-B stops by name).
 
+Fixed 2026-12-10, ESCAPE and a long line, measured on lane 2 at COS-CONN-TO-E02's C-T: (nd-lang
+docs/measurements/moned-long-line-escape-lane2-2026-12-10.md). ESCAPE while MONED reads: lane 2 printed
+the typed bytes, then the CR LF and @ of every program end, no USER BREAK AT; built in mon_1B_InByte.c
+moned_escape, through the terminal driver's ESCAPE step 104B's wait uses (mon_console_poll_user_break),
+the program ends as at MON 0B (mon_end_program). A line reaching index 150B (CWRIT 027257): the typed
+byte at index 150 (the 105th) is cut and the line starts again; the message TOO LONG STRING (CR LF before and after it) is printed at
+the line's end before RETURN's CR LF (105 X, then Y, Z, RETURN typed one by one: the program got YZ); a
+RETURN as the 105th byte prints CR LF, the message, and gives an empty line. Built in
+src/support/mon_line_edit.c behind MonLineEdit.cut_long, which MONED sets and clears (the @ prompt keeps
+its refusal at 103 characters: not measured there, sintranx S65). Test test_nd100_device0_line_reader:
+4 checks failed before, 0 now.
+
 Open, and stopped by name:
-- ESCAPE while MONED reads: lane 2 printed the typed bytes, CR LF and the @ (the program ended).
-- A line reaching index 150B: lane 2 echoed 110 characters, then printed TOO LONG STRING after the
-  RETURN; where the text comes from and what the program got are not read (EDIT.md section 4).
+- ESCAPE while MONED reads with a 300B escape handler on: not measured.
+- After a cut at index 150B: a control key before RETURN, a second cut in the same line; and a control
+  key (CTRL-C, CTRL-D, TAB, ...) storing the byte at index 150B: not measured.
+- Not built, no stop possible here: after AB then ESCAPE at C-T:, lane 2 answered a RETURN alone at the
+  next @ with AMBIGUOUS COMMAND (after ESCAPE as the first key, nothing); why is not read.
 - The lower-case bits of the terminal record (word 3 bit 5, word -22 bit 7) that make ETCI keep
   lower case: not modelled, as in mon_s3cp.c; upper case always.
 

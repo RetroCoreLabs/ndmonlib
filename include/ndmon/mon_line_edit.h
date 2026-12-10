@@ -31,6 +31,8 @@ extern "C" {
 #endif
 
 #define MON_EDIT_MAX      103 /* characters in a line; with its CR 104 (CREAD/CWRIT index 150, 027257) */
+#define MON_EDIT_CUT      104 /* CWRIT's limit (027257-027262: SAT 150, the byte just stored at index >= 150
+                               * is cut); used when cut_long is set (MONED), MON_EDIT_MAX otherwise */
 #define MON_EDIT_ECHO_MAX 512 /* bytes one key can print (CTRL-R: LF, old line, CR LF, new line) */
 
 typedef enum
@@ -41,11 +43,11 @@ typedef enum
 
 typedef struct MonLineEdit
 {
-    char   text[MON_EDIT_MAX + 1]; /* the new line (144744), NUL-terminated, no CR */
+    char   text[MON_EDIT_CUT + 1]; /* the new line (144744), NUL-terminated, no CR */
     size_t len;                    /* B-145 */
     size_t pos;                    /* a front end's cursor, 0..len; EDIT keeps it at len */
 
-    char   old[MON_EDIT_MAX + 1];  /* the old line (145116); old_len is the index of its CR */
+    char   old[MON_EDIT_CUT + 1];  /* the old line (145116); old_len is the index of its CR */
     size_t old_len;
     size_t old_pos;                /* B-144 */
     bool   insert;                 /* B-32: CTRL-E insert mode */
@@ -55,6 +57,16 @@ typedef struct MonLineEdit
     bool   driver_echoes;          /* true: the caller's terminal driver echoes a typed character
                                     * itself (ndmonlib's terminal input after MON 3), so echo leaves
                                     * it out; false: echo holds it (sintranx's @ prompt) */
+    /* CWRIT's cut at index 150 (027257-027311), as measured inside MONED on lane 2 (nd-lang
+     * docs/measurements/moned-long-line-escape-lane2-2026-12-10.md): the typed character that
+     * would stand at index 150 (the 105th) is not kept, the line starts again empty, and
+     * "\r\nTOO LONG STRING\r\n" is printed when the line ends, before RETURN's CR LF; a RETURN
+     * that is itself the 105th byte prints CR LF, the message, and gives an empty line. Off
+     * (false) the old refusal at MON_EDIT_MAX stays (the @ prompt: not measured, sintranx S65). */
+    bool   cut_long;
+    bool   cut_pending;            /* a cut was made; the message waits for the line's end */
+    const char *not_measured;      /* set by a key whose case was not measured (cut_long only):
+                                    * the caller stops by name with this text */
 
     char   echo[MON_EDIT_ECHO_MAX]; /* what the last key printed */
     size_t echo_len;

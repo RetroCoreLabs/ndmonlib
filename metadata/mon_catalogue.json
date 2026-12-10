@@ -52,7 +52,7 @@
    {
     "octal": "1B",
     "name": "InByte",
-    "score": 35
+    "score": 37
    },
    {
     "octal": "321B",
@@ -217,7 +217,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_1B_InByte.c",
-   "stop_sites": 3,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -276,7 +276,7 @@
    "bugs": [
     {
      "id": "M112",
-     "title": "1B on device 0 from an ND-100 program after the command line: SINTRAN III's MONED reads the next line; ESCAPE and a long line are not built (open, 2026-12-09)",
+     "title": "1B on device 0 from an ND-100 program after the command line: SINTRAN III's MONED reads the next line; the unmeasured cases of ESCAPE and of a long line stop by name (open, 2026-12-09)",
      "state": "open"
     },
     {
@@ -306,13 +306,13 @@
     {
      "id": "nd100_dev0",
      "cpu": "nd100",
-     "what": "Device 0 from an ND-100 program: the rest of the command line, CR, then each next line as SINTRAN III's MONED (013-S3SCP 026056B, EDIT with T 1) reads it: SetBreak 1, SetEcho 1, upper case, CR LF printed at RETURN, EDIT's control keys against the terminal's one old line (shared with the @ prompt); ESCAPE while it reads and a line at index 150B stop by name (BUGS M112)",
+     "what": "Device 0 from an ND-100 program: the rest of the command line, CR, then each next line as SINTRAN III's MONED (013-S3SCP 026056B, EDIT with T 1) reads it: SetBreak 1, SetEcho 1, upper case, CR LF printed at RETURN, EDIT's control keys against the terminal's one old line (shared with the @ prompt); ESCAPE while it reads ends the program as at MON 0B (no USER BREAK AT; with a 300B handler on it stops by name); a typed character at index 150B (the 105th) is cut, the line starts again empty and TOO LONG STRING is printed before the RETURN's CR LF; a RETURN as the 105th byte gives CR LF, TOO LONG STRING and an empty line; the cases not measured (a control key after a cut, a second cut, a control key storing at index 150B) stop by name (BUGS M112)",
      "built": "src/handlers/mon_1B_InByte.c, mon_work_1B_InByte, moned_read_line; src/support/mon_line_edit.c",
      "stops": null,
-     "measured": "nd-lang probe MONPN on lane 2, two runs (docs/measurements/nd100-compilers-shell-2026-11-30.md section 9); MON trace of COS-CONN-TO-E02 on lane 2 (docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 6); every EDIT key inside that read (docs/measurements/moned-keys-lane2-2026-12-09.md)",
+     "measured": "nd-lang probe MONPN on lane 2, two runs (docs/measurements/nd100-compilers-shell-2026-11-30.md section 9); MON trace of COS-CONN-TO-E02 on lane 2 (docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 6); every EDIT key inside that read (docs/measurements/moned-keys-lane2-2026-12-09.md); the long line and ESCAPE inside that read (docs/measurements/moned-long-line-escape-lane2-2026-12-10.md)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:157"
+      "src/handlers/mon_1B_InByte.c:191"
      ],
      "note": null
     },
@@ -325,7 +325,7 @@
      "measured": "nd-lang probe G0CB on lane 2 (calling.nd500 measured entry of this file)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:182"
+      "src/handlers/mon_1B_InByte.c:220"
      ],
      "note": null
     },
@@ -338,7 +338,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:225"
+      "src/handlers/mon_1B_InByte.c:263"
      ],
      "note": null
     },
@@ -351,7 +351,7 @@
      "measured": "nd-lang probe MC27 on lane 2 (docs/measurements/moncalls-lane2-break-2026-11-30.md)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:225"
+      "src/handlers/mon_1B_InByte.c:263"
      ],
      "note": null
     },
@@ -364,7 +364,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:255"
+      "src/handlers/mon_1B_InByte.c:293"
      ],
      "note": null
     },
@@ -377,7 +377,7 @@
      "measured": "nd-lang probe MC27 on lane 2",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:255"
+      "src/handlers/mon_1B_InByte.c:293"
      ],
      "note": null
     },
@@ -390,7 +390,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:312"
+      "src/handlers/mon_1B_InByte.c:350"
      ],
      "note": "The break ends the program as at ESCAPE (mon_request_halt \"User break (ESCAPE)\")"
     },
@@ -403,7 +403,7 @@
      "measured": "nd-lang probe MC27 on lane 2 (the DisableEscape case)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:312"
+      "src/handlers/mon_1B_InByte.c:350"
      ],
      "note": "The break ends the program as at ESCAPE (mon_request_halt \"User break (ESCAPE)\")"
     },
@@ -416,7 +416,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:215"
+      "src/handlers/mon_1B_InByte.c:253"
      ],
      "note": null
     },
@@ -429,7 +429,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:215"
+      "src/handlers/mon_1B_InByte.c:253"
      ],
      "note": null
     },
@@ -442,7 +442,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:247"
+      "src/handlers/mon_1B_InByte.c:285"
      ],
      "note": "nd-lang BUGS.md P14"
     },
@@ -455,7 +455,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:247"
+      "src/handlers/mon_1B_InByte.c:285"
      ],
      "note": "nd-lang BUGS.md P14"
     },
@@ -468,7 +468,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:361"
+      "src/handlers/mon_1B_InByte.c:399"
      ],
      "note": null
     },
@@ -481,7 +481,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:361"
+      "src/handlers/mon_1B_InByte.c:399"
      ],
      "note": null
     },
@@ -494,7 +494,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:373"
+      "src/handlers/mon_1B_InByte.c:411"
      ],
      "note": null
     },
@@ -507,7 +507,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 02 and 03 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:373"
+      "src/handlers/mon_1B_InByte.c:411"
      ],
      "note": null
     },
@@ -520,7 +520,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:404"
+      "src/handlers/mon_1B_InByte.c:442"
      ],
      "note": null
     },
@@ -533,7 +533,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 04 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:404"
+      "src/handlers/mon_1B_InByte.c:442"
      ],
      "note": null
     },
@@ -546,7 +546,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:411"
+      "src/handlers/mon_1B_InByte.c:449"
      ],
      "note": "Only 777B was measured (ND-500); other numbers get 124B by inference from it"
     },
@@ -559,7 +559,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 01 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:411"
+      "src/handlers/mon_1B_InByte.c:449"
      ],
      "note": "Other numbers outside the device classes get 124B by inference from 777B, not measured"
     },
@@ -572,7 +572,7 @@
      "measured": "nd-lang probes DEV1A and DEV1B on lane 2, run 3, the console logged in (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:140"
+      "src/handlers/mon_1B_InByte.c:174"
      ],
      "note": null
     },
@@ -585,7 +585,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:135"
+      "src/handlers/mon_1B_InByte.c:169"
      ],
      "note": "Not measured"
     }
@@ -635,6 +635,11 @@
      "date": "2026-12-06",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": {
@@ -645,7 +650,7 @@
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 35
+   "complexity": 37
   },
   {
    "octal": "2B",

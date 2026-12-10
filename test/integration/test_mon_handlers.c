@@ -353,7 +353,7 @@ static void test_outbt_to_device_5(void) {
  * stores W1 into the status parameter after the call.
  * ------------------------------------------------------------------------- */
 
-static char out_text[64];
+static char out_text[256];
 static size_t out_len;
 static void capture_char(void* c, int ch) {
     (void)c;
@@ -4170,6 +4170,10 @@ static int in503_read(void* c) { (void)c; return in503_text[in503_pos] ? (int)(u
 static bool in503_avail(void* c) { (void)c; return in503_text[in503_pos] != '\0'; }
 static ConsoleIO in503_console = { .read_char = in503_read, .write_char = capture_char,
                                    .char_available = in503_avail };
+/* The same bytes with a peek, so the terminal driver's ESCAPE step (mon_console_poll_user_break) sees them. */
+static int in503_peek(void* c) { (void)c; return in503_text[in503_pos] ? (int)(uint8_t)in503_text[in503_pos] : -1; }
+static ConsoleIO peek503_console = { .read_char = in503_read, .write_char = capture_char,
+                                     .char_available = in503_avail, .peek_char = in503_peek };
 static MonResult call_503B(MonContext* ctx, uint32_t dev, int32_t bs, int32_t es);
 static bool read_503B(int32_t bs, int32_t es, const char* want, const char* echo) {
     MonContext ctx;
@@ -4282,6 +4286,62 @@ static void test_nd100_device0_line_reader(void) {
         ok &= nd100_inbt0(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && c.a == ax[k];
     }
     check(ok && strcmp(out_text, "AB^X\r\n") == 0, "ND-100 1B device 0: CTRL-A gives AB^X and the line AX");
+    /* A line reaching index 150B (CWRIT 027257): lane 2, COS-CONN-TO-E02 at C-T: (nd-lang
+     * docs/measurements/moned-long-line-escape-lane2-2026-12-10.md). 105 X, then Y Z RETURN: the
+     * 105th X is cut, the line starts again, the message comes before RETURN's CR LF, the program
+     * gets YZ. */
+    static char longline[160];
+    memset(longline, 'X', 105);
+    strcpy(&longline[105], "YZ\r");
+    static char want_echo[200];
+    memset(want_echo, 'X', 105);
+    strcpy(&want_echo[105], "YZ\r\nTOO LONG STRING\r\n\r\n");
+    out_len = 0; out_text[0] = 0;
+    in503_text = longline; in503_pos = 0;
+    static const uint16_t yz[] = { 0131, 0132, 0215 };
+    ok = 1;
+    for (size_t k = 0; k < sizeof yz / sizeof yz[0]; k++) {
+        ok &= nd100_inbt0(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && c.a == yz[k];
+    }
+    check(ok && strcmp(out_text, want_echo) == 0,
+          "ND-100 1B device 0: the 105th character is cut, TOO LONG STRING before the CR LF, the line YZ (lane 2)");
+    /* 104 X and RETURN: the CR is the byte at index 150B: CR LF, the message, an empty line. */
+    memset(longline, 'X', 104);
+    strcpy(&longline[104], "\r");
+    memset(want_echo, 'X', 104);
+    strcpy(&want_echo[104], "\r\n\r\nTOO LONG STRING\r\n");
+    out_len = 0; out_text[0] = 0;
+    in503_text = longline; in503_pos = 0;
+    check(nd100_inbt0(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && c.a == 0215 &&
+              strcmp(out_text, want_echo) == 0,
+          "ND-100 1B device 0: RETURN as the 105th byte: CR LF, TOO LONG STRING, the empty line (lane 2)");
+    /* After a cut, a control key before RETURN was not measured: stops by name. */
+    memset(longline, 'X', 105);
+    strcpy(&longline[105], "\001\r");
+    in503_text = longline; in503_pos = 0;
+    check(nd100_inbt0(&ctx, &c) == MON_ERROR && ctx.halt_requested && !ctx.program_ended &&
+              strstr(ctx.halt_reason, "150B") != NULL,
+          "ND-100 1B device 0: CTRL-A after the cut stops by name");
+    check(!mon_session()->line_edit.cut_long, "ND-100 1B device 0: the cut is MONED's only, off after a stop");
+    /* ESCAPE while MONED reads (lane 2: AB then ESCAPE gave AB, then the @ with its CR LF, no USER
+     * BREAK AT): the program ends as at MON 0B, through the driver's ESCAPE step. */
+    mon_session()->moned_on = false;
+    out_len = 0; out_text[0] = 0;
+    in503_text = "AB\033"; in503_pos = 0;
+    mon_file_table_set_console(&peek503_console);
+    MonResult er = nd100_inbt0(&ctx, &c);
+    while (er == MON_SUCCESS && !ctx.halt_requested && ctx.wait_requested && in503_text[in503_pos] != '\0') {
+        er = nd100_inbt0(&ctx, &c);
+    }
+    check(er == MON_SUCCESS && ctx.halt_requested && ctx.program_ended && !ctx.user_break &&
+              strcmp(out_text, "AB") == 0 && !mon_session()->moned_on,
+          "ND-100 1B device 0: AB then ESCAPE ends the program, AB echoed, no USER BREAK (lane 2)");
+    in503_text = "\033"; in503_pos = 0;
+    out_len = 0; out_text[0] = 0;
+    er = nd100_inbt0(&ctx, &c);
+    check(er == MON_SUCCESS && ctx.halt_requested && ctx.program_ended && !ctx.user_break && out_len == 0,
+          "ND-100 1B device 0: ESCAPE as the first key ends the program (lane 2)");
+    mon_file_table_set_console(&in503_console);
     mon_session()->moned_on = false;
     in503_text = ""; in503_pos = 0;
     check(nd100_inbt0(&ctx, &c) == MON_SUCCESS && ctx.wait_requested == 1,

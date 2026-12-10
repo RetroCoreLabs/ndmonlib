@@ -103,10 +103,26 @@ static int getol(MonLineEdit *ed) /* GETOL 026677: OREAD; on the CR, B-144 back 
     return c;
 }
 
-/* CWRIT 027245 at the end of the line. A byte past MON_EDIT_MAX is refused (EDIT's handling at
- * index 150, 027257, is not ported: sintranx BUGS.md S65). */
+/* CWRIT 027245 at the end of the line. With cut_long (MONED) the line holds MON_EDIT_CUT bytes and
+ * the cut at index 150 (027257) is made by sintran_key and cut_return, the measured cases. Without
+ * it a byte past MON_EDIT_MAX is refused (the @ prompt: index 150 not measured, sintranx BUGS.md S65). */
 static void cwrit(MonLineEdit *ed, int c)
 {
+    if (ed->cut_long)
+    {
+        /* MONED: only a typed character (sintran_key) and RETURN reaching index 150 were measured;
+         * a key that stores more than one byte (CTRL-C, CTRL-D, TAB, ...) reaching it was not. */
+        if (ed->len >= MON_EDIT_CUT)
+        {
+            ed->not_measured = "MONED: a control key stored a byte at index 150B (TOO LONG STRING), not measured";
+            return;
+        }
+        ed->text[ed->len] = (char)c;
+        ed->len++;
+        ed->text[ed->len] = '\0';
+        ed->pos = ed->len;
+        return;
+    }
     if (ed->len >= MON_EDIT_MAX)
     {
         return;
@@ -566,6 +582,48 @@ static void insert_char(MonLineEdit *ed, char ch)
     ed->pos++;
 }
 
+/* RETURN in MONED with cut_long (026306: CWRIT of the CR; ETCI has put CR LF in echo). The message
+ * text and where it stands, measured on lane 2 (nd-lang
+ * docs/measurements/moned-long-line-escape-lane2-2026-12-10.md): after a cut, the message comes
+ * before RETURN's CR LF ("...XYZ\r\nTOO LONG STRING\r\n\r\n"); a RETURN typed as the 105th byte
+ * prints its CR LF, then the message, and the program gets the empty line (104 X then RETURN:
+ * "\r\n\r\nTOO LONG STRING\r\n", then COS-CONN-TO-E02's next prompt, nothing answered). The
+ * message's source (027263-027272, through B-35) is not read; its text is lane 2's. */
+static const char TOO_LONG[] = "\r\nTOO LONG STRING\r\n";
+
+static MonEditResult cut_return(MonLineEdit *ed)
+{
+    const size_t n = sizeof TOO_LONG - 1u;
+    if (ed->cut_pending && ed->len >= MON_EDIT_CUT)
+    {
+        ed->not_measured = "MONED: RETURN at index 150B after an earlier cut in the same line, not measured";
+        return MON_EDIT_MORE;
+    }
+    if (ed->cut_pending)
+    {
+        /* the message, then the CR LF ETCI put in echo */
+        if (ed->echo_len + n <= MON_EDIT_ECHO_MAX)
+        {
+            memmove(&ed->echo[n], ed->echo, ed->echo_len);
+            memcpy(ed->echo, TOO_LONG, n);
+            ed->echo_len += n;
+        }
+        ed->cut_pending = false;
+        return MON_EDIT_DONE;
+    }
+    if (ed->len >= MON_EDIT_CUT)
+    {
+        for (size_t i = 0; i < n; i++)
+        {
+            put(ed, TOO_LONG[i]);
+        }
+        ed->len = 0;
+        ed->text[0] = '\0';
+        ed->pos = 0;
+    }
+    return MON_EDIT_DONE;
+}
+
 /* A key for EDIT: the loop at 026124. */
 static MonEditResult sintran_key(MonLineEdit *ed, int key)
 {
@@ -583,7 +641,45 @@ static MonEditResult sintran_key(MonLineEdit *ed, int key)
     if (c < 040)
     {
         ed->pos = ed->len; /* EDIT edits at the end of the line */
+        if (ed->cut_long && c == KEY_CR)
+        {
+            return cut_return(ed);
+        }
+        if (ed->cut_long && ed->cut_pending)
+        {
+            ed->not_measured = "MONED: a control key after the line was cut at index 150B (TOO LONG STRING "
+                               "not yet printed), not measured";
+            return MON_EDIT_MORE;
+        }
         return control_key(ed, c);
+    }
+    if (ed->cut_long)
+    {
+        /* 026143 CWRIT. The byte that would stand at index 150 is cut: the line starts again empty
+         * (027276-027311: CR at index 0, B-145 := 0), the message waits for the line's end. Lane 2:
+         * 105 X then Y, Z, RETURN typed one by one gave XYZ echoed, then "\r\nTOO LONG STRING\r\n",
+         * CR LF, and the program got YZ (COS-CONN-TO-E02 answered Illegal command). */
+        if (ed->len >= MON_EDIT_CUT)
+        {
+            if (ed->cut_pending)
+            {
+                ed->not_measured = "MONED: a second cut at index 150B in one line, not measured";
+                return MON_EDIT_MORE;
+            }
+            ed->len = 0;
+            ed->text[0] = '\0';
+            ed->pos = 0;
+            ed->cut_pending = true;
+        }
+        else
+        {
+            cwrit(ed, c);
+        }
+        if (!ed->insert)
+        {
+            (void)getol(ed); /* 026144 */
+        }
+        return MON_EDIT_MORE;
     }
     /* 026143 CWRIT; at the cursor when it stands inside the line (sintranx's own). */
     if (ed->len >= MON_EDIT_MAX)
@@ -627,6 +723,8 @@ void mon_edit_begin(MonLineEdit *ed)
     ed->old_pos = 0;
     ed->insert = false; /* 026103 */
     ed->pending = 0;
+    ed->cut_pending = false;
+    ed->not_measured = NULL;
     ed->text[0] = '\0';
     ed->len = 0;
     ed->pos = 0;
