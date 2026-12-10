@@ -1098,13 +1098,11 @@ int mon_file_rename(const char* spec, const char* new_name, const char* new_type
         new_type = "DATA";
     }
     if (new_name[0] == '\0') new_name = old_name;       /* ":SYMB" */
-    if (snprintf(full, sizeof full, "(%s)%s", me_upper, new_name) >= (int)sizeof full)
-        return delete_stop(why, why_max, "the new file name is too long");
+    snprintf(full, sizeof full, "(%s)%s", me_upper, new_name);
     if (mon_translate_path(full, new_type, to, sizeof to) != 0)
         return delete_stop(why, why_max, "the new file name does not fit a host path");
-    if (strlen(new_name) + strlen(new_type) + 2u > sizeof is)
+    if (snprintf(is, sizeof is, "%s:%s", new_name, new_type) >= (int)sizeof is)
         return delete_stop(why, why_max, "the new file name is too long");
-    snprintf(is, sizeof is, "%s:%s", new_name, new_type);
     /* its own name too; a host that keeps another case of the name has one file of it */
     if (strcmp(was, is) == 0 || access(to, F_OK) == 0) return MON_ERR_FILE_ALREADY_EXISTS;
     if (file_is_open(found)) return MON_ERR_FILE_ALREADY_OPEN;
