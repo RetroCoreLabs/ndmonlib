@@ -360,6 +360,14 @@ typedef enum {
 } MonOutResult;
 MonOutResult mon_terminal_put_other(MonContext* ctx, uint32_t device_no, const uint8_t* bytes, size_t count);
 
+/* Output of an ND-500 program to a plain character device (mon_is_plain_char_device: 3, paper tape punch 1, on the
+ * lane-2 pack), as SINTRAN III VSX/500 L answered it (nd-lang probes DEV503, DEV504; BUGS.md H19): not reserved by
+ * anybody: error 5 "Device not reserved". Reserved by this program: reserved_error when it is not 0 (240B for 22B and
+ * 24B); otherwise SINTRAN takes the bytes, and as no such device exists here the program is stopped by name. Reserved
+ * by another program, and every call of an ND-100 program, were not measured: stopped by name. Always MON_ERROR;
+ * nothing is written to the console. call names the call in the stop message, e.g. "Out8Bytes (24B)". */
+MonResult mon_terminal_put_plain(MonContext* ctx, uint32_t device_no, const char* call, int reserved_error);
+
 /* 52B of any terminal of the list: kept with the terminal, and in force for its session. */
 void mon_terminal_mode_of(uint32_t device_no, int32_t mode);
 /* The type 17B by SYSTEM gave a terminal of the list that no session has (MonSystem.terminal_type_free):

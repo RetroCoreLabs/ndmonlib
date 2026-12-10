@@ -419,3 +419,8 @@ changes:
     new: device 0 - normal return, function value 0, nothing printed
     why: 'ADA-COMPILER-A00 on lane 2 (nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 3);
       the handler printed the text on the terminal, SINTRAN III did not.'
+  - date: '2026-12-10'
+    field: emulation.return_contract.errors (logical device 3)
+    old: 'device 3 (paper tape punch 1) wrote the text on the console'
+    new: 'From a PLANC-500 program: device 3 not reserved gives 5 Device not reserved; reserved by the program SINTRAN III takes the text (normal return, ReturnStatus 0) - there is no punch in the emulator, so the program stops by name. From an ND-100 program, and reserved by another program: stops by name (not measured).'
+    why: 'Measured 2026-12-10 under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, private pack copy), nd-lang probe tools/image/nd500-probes/DEV504.PLNC (2B, 22B, 24B, 162B, 504B on device 3 before and after 122B); nd-lang BUGS.md H19.'

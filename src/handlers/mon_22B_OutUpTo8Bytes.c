@@ -78,6 +78,10 @@ MonResult mon_work_22B_OutUpTo8Bytes(MonContext* ctx, MonArgs_22B* a) {
         return MON_ERROR;
     case MON_OUT_NOT_OTHER: default: break;
     }
+    /* 3, paper tape punch 1: 5 not reserved, 240B reserved (nd-lang probe DEV504, BUGS.md H19) */
+    if (mon_is_plain_char_device(device_no)) {
+        return mon_terminal_put_plain(ctx, device_no, "OutUpTo8Bytes (22B)", MON_ERR_ILLEGAL_DEVICE_TYPE);
+    }
     if ((!is_character_device(device_no) && !is_terminal(device_no)) ||   /* 240B: 11B (MONTN) */
         (device_no > 1u && mon_is_no_device(device_no))) {
         mon_log(MON_LOG_WARN, MON_ID_22B ": Unsupported device %o", device_no);

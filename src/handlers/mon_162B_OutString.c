@@ -115,6 +115,11 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
         return MON_ERROR;
     case MON_OUT_NOT_OTHER: default: break;
     }
+    /* 3, paper tape punch 1: 5 not reserved; reserved, SINTRAN III took the text (normal return, ReturnStatus 0), and
+     * there is no punch here (nd-lang probe DEV504, BUGS.md H19) */
+    if (mon_is_plain_char_device(device_no)) {
+        return mon_terminal_put_plain(ctx, device_no, "OutString (162B)", 0);
+    }
     if (device_no > 1u && mon_is_no_device(device_no)) {
         mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);   /* 123B, nd-lang probe GTNA */
         return MON_ERROR;

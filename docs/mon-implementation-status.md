@@ -75,8 +75,8 @@ Table columns:
 | `17B` | SetTerminalType (MSTTY) | In progress | 65 | `mon_17B_SetTerminalType` |  |
 | `20B` | WCI (WCI) | In progress | 43 | `mon_20B_WCI` |  |
 | `21B` | InUpTo8Bytes (M8INB) | In progress | 69 | `mon_21B_InUpTo8Bytes` |  |
-| `22B` | OutUpTo8Bytes (M8OUT) | In progress | 60 | `mon_22B_OutUpTo8Bytes` |  |
-| `24B` | Out8Bytes (B8OUT) | In progress | 95 | `mon_24B_Out8Bytes` |  |
+| `22B` | OutUpTo8Bytes (M8OUT) | In progress | 63 | `mon_22B_OutUpTo8Bytes` |  |
+| `24B` | Out8Bytes (B8OUT) | In progress | 98 | `mon_24B_Out8Bytes` |  |
 | `25B` | SetPosition (-) | In progress | 34 | `mon_25B_SetPosition` |  |
 | `27B` | GetRTDescr (RTDSC) | In progress | 112 | `mon_27B_GetRTDescr` |  |
 | `35B` | OutNumber (IOUT) | In progress | 77 | `mon_35B_OutNumber` |  |
@@ -112,7 +112,7 @@ Table columns:
 | `142B` | ToErrorDevice (ERMON) | In progress | 26 | `mon_142B_ToErrorDevice` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
-| `162B` | OutString (OUTST) | In progress | 98 | `mon_162B_OutString` |  |
+| `162B` | OutString (OUTST) | In progress | 101 | `mon_162B_OutString` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 756 | `mon_200B_XMSGFunction` |  |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
@@ -160,7 +160,7 @@ Table columns:
 | `416B` | SaveND500Segment (WSEGN) | In progress | 30 | `mon_416B_SaveND500Segment` |  |
 | `421B` | GetActiveSegment (GASGM) | In progress | 135 | `mon_421B_GetActiveSegment` |  |
 | `422B` | GetScratchSegment (GSWSP) | In progress | 35 | `mon_422B_GetScratchSegment` |  |
-| `504B` | OutputString (DVOUTS) | In progress | 149 | `mon_504B_OutputString` |  |
+| `504B` | OutputString (DVOUTS) | In progress | 156 | `mon_504B_OutputString` |  |
 | `511B` | DeviceInputOutput (DVIO) | In progress | 67 | `mon_511B_DVIO` |  |
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |

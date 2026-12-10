@@ -684,6 +684,11 @@ bool mon_terminal_other_session(uint32_t dev, MonSession** other);
  * file. */
 bool mon_is_no_device(uint32_t dev);
 
+/* dev is a character device 3 to 77B of the table of 0 to 77B that is no terminal: on the lane-2 pack only 3, paper
+ * tape punch 1. What 2B, 22B, 24B, 162B and 504B answer for it was measured on lane 2 (nd-lang probes DEV502, DEV503,
+ * DEV504; BUGS.md H19). Not a number an ND-500 program gave a file. */
+bool mon_is_plain_char_device(uint32_t dev);
+
 /* A user is logged in, or logging in, at the console (terminal 1): the case in which device 1 of an
  * RT program was measured (MonSession.rt_program; nd-lang rt-loading-lane2-2026-12-05.md section 4). */
 bool mon_console_user_on(void);

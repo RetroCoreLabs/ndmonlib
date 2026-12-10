@@ -304,3 +304,8 @@ changes:
     old: (no MONP2 or MC47 entry)
     new: MONP2 test 0 (100B, 240B), MONP4 test 0 (101B, 240B); MC47 tests 3 and 4, MC48 test 4 (ND-500 error return, 240B).
     why: Plan item M10 (ndmonlib BUGS.md), lane-2 runs of 2026-11-30.
+  - date: '2026-12-10'
+    field: emulation.return_contract.errors (logical device 3)
+    old: 'device 3 (paper tape punch 1) wrote the bytes on the console'
+    new: 'From a PLANC-500 program: device 3 not reserved gives 5 Device not reserved; reserved by the program (122B) gives 240B; nothing printed. From an ND-100 program, and reserved by another program: stops by name (not measured).'
+    why: 'Measured 2026-12-10 under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, private pack copy), nd-lang probe tools/image/nd500-probes/DEV504.PLNC (2B, 22B, 24B, 162B, 504B on device 3 before and after 122B); nd-lang BUGS.md H19.'

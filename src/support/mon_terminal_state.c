@@ -964,6 +964,35 @@ MonOutResult mon_terminal_put_other(MonContext* ctx, uint32_t device_no, const u
     return MON_OUT_DONE;
 }
 
+MonResult mon_terminal_put_plain(MonContext* ctx, uint32_t device_no, const char* call, int reserved_error) {
+    static char why[160];
+    const MonSession* holder = mon_device_holder(device_no, IO_FLAG_OUTPUT);
+    if (ctx->caller_nd100) {
+        snprintf(why, sizeof why, "%s to logical device %oB from an ND-100 program: not measured", call, device_no);
+        mon_request_halt(ctx, why);
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);
+        return MON_ERROR;
+    }
+    if (holder == NULL) {
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);   /* 005B: DEV504, all five calls */
+        return MON_ERROR;
+    }
+    if (holder != mon_session()) {
+        snprintf(why, sizeof why, "%s to logical device %oB reserved by another program: not measured", call, device_no);
+        mon_request_halt(ctx, why);
+        mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);
+        return MON_ERROR;
+    }
+    if (reserved_error != 0) {
+        mon_set_error(ctx, reserved_error);   /* 240B for 22B and 24B: DEV504 */
+        return MON_ERROR;
+    }
+    snprintf(why, sizeof why, "%s to logical device %oB: reserved, but there is no such device here", call, device_no);
+    mon_request_halt(ctx, why);
+    mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);
+    return MON_ERROR;
+}
+
 bool mon_terminal_type_free_set(uint32_t device_no, int32_t type) {
     const int at = terminal_place(device_no);
     if (at < 0) return false;

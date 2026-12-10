@@ -3352,6 +3352,63 @@ static void test_56B_57B(void)
     mon_terminal_state_init();
 }
 
+/* Logical device 3, paper tape punch 1, the one character device on the lane-2 pack that is no terminal
+ * (mon_is_plain_char_device). nd-lang probe nd500-probes/DEV504.PLNC, lane 2 2026-12-10 (SINTRAN III
+ * VSX/500 L, PLANC-500 program, user LANE2; nd-lang BUGS.md H19): with device 3 not reserved 2B, 22B, 24B,
+ * 162B and 504B all gave ERRCODE 5; after 122B (output part, WaitFlag 1, status 0) 2B, 162B and 504B
+ * returned normally and 22B and 24B gave 240B. Here no punch exists, so a call that would take the bytes
+ * stops by name; nothing may reach the console. */
+static void put_desc_call(MonContext *ctx, uint32_t mon, uint32_t dev)
+{
+    mock_init_ctx(ctx);
+    memcpy(&mock_mem[0x400], "PQPQPQPQ", 8);
+    mock_write_word(NULL, 0x300, dev);
+    mock_write_word(NULL, 0x310, 8u); mock_write_word(NULL, 0x314, 0x400u);
+    ctx->arg_count = 2; ctx->arg_addresses[0] = 0x300; ctx->arg_addresses[1] = 0x310; ctx->mon_number = mon;
+    if (mon == 0504u) {   /* 504B: DeviceNo, NoOfBytes, the bytes */
+        mock_write_word(NULL, 0x304, 8u);
+        ctx->arg_count = 3; ctx->arg_addresses[1] = 0x304; ctx->arg_addresses[2] = 0x400;
+    }
+}
+
+static void test_plain_device(void)
+{
+    MonContext ctx; MonNd100 c;
+    static const uint32_t calls[4] = { 022u, 024u, 0162u, 0504u };
+    static const char *const names[4] = { "22B", "24B", "162B", "504B" };
+    char what[160];
+    printf("== output calls on logical device 3 (DEV504) ==\n");
+    check(mon_is_plain_char_device(3u) && !mon_is_plain_char_device(1u) && !mon_is_plain_char_device(2u) &&
+          !mon_is_plain_char_device(011u) && !mon_is_plain_char_device(044u) && !mon_is_plain_char_device(0100u),
+          "3 is the one plain character device (not 1, 2, 11B, a terminal, a file number)");
+    for (int k = 0; k < 4; k++) {
+        put_desc_call(&ctx, calls[k], 3u);
+        MonResult r = run_nd500(&ctx);
+        snprintf(what, sizeof what, "ND-500 %s to device 3 not reserved: ERRCODE 5, nothing printed (DEV504)", names[k]);
+        check(r == MON_ERROR && ctx.error_flag && ctx.error_code == 5 && out_len == 0 && !ctx.halt_requested, what);
+    }
+    check(mon_reserve_device(3u, IO_FLAG_OUTPUT, false) == 0, "122B of device 3, output part: reserved");
+    for (int k = 0; k < 2; k++) {
+        put_desc_call(&ctx, calls[k], 3u);
+        MonResult r = run_nd500(&ctx);
+        snprintf(what, sizeof what, "ND-500 %s to device 3 reserved: ERRCODE 240B, nothing printed (DEV504)", names[k]);
+        check(r == MON_ERROR && ctx.error_flag && ctx.error_code == 0240 && out_len == 0 && !ctx.halt_requested, what);
+    }
+    for (int k = 2; k < 4; k++) {
+        put_desc_call(&ctx, calls[k], 3u);
+        MonResult r = run_nd500(&ctx);
+        snprintf(what, sizeof what, "ND-500 %s to device 3 reserved: SINTRAN III takes the bytes, no punch here: "
+                 "stops by name, nothing printed", names[k]);
+        check(r == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "no such device here") != NULL &&
+              out_len == 0, what);
+    }
+    nd100_init(&c); c.t = 3;
+    nd100_put_text(0, "PQ");
+    check(run_nd100(&ctx, &c, 022) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "not measured") != NULL &&
+          out_len == 0, "ND-100 22B to device 3: not measured, stops by name, nothing printed");
+    check(mon_release_device(3u, IO_FLAG_OUTPUT) == 0, "123B of device 3, output part");
+}
+
 int main(void)
 {
     mon_init();
@@ -3368,6 +3425,7 @@ int main(void)
     test_64B();
     test_22B();
     test_162B();
+    test_plain_device();
     test_0B();
     test_312B();
     test_262B();

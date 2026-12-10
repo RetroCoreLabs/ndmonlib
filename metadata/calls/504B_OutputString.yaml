@@ -220,3 +220,10 @@ emulation:
       note: 'The manual body of this YAML.'
     - doc: NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/504B-OutputString/
       note: 'Carve folder for this call - NOT mined into this block; the facts above come from the handler, the call sites and the 511B evidence chain.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-10'
+    field: emulation.return_contract.errors (logical device 3)
+    old: 'device 3 (paper tape punch 1) wrote the bytes on the console'
+    new: 'Device 3 not reserved gives 5 Device not reserved; reserved by the program SINTRAN III takes the bytes (normal return) - there is no punch in the emulator, so the program stops by name. Reserved by another program, and DVIO (511B) to device 3: stop by name (not measured).'
+    why: 'Measured 2026-12-10 under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2, private pack copy), nd-lang probe tools/image/nd500-probes/DEV504.PLNC (2B, 22B, 24B, 162B, 504B on device 3 before and after 122B); nd-lang BUGS.md H19.'

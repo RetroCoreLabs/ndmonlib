@@ -141,6 +141,15 @@ MonResult mon_dvouts_write(MonContext* ctx, uint32_t device_no,
         return MON_ERROR;
     case MON_OUT_NOT_OTHER: default: break;
     }
+    /* 3, paper tape punch 1: 504B gave 5 not reserved; reserved, SINTRAN III took the bytes (normal return), and there
+     * is no punch here (nd-lang probe DEV504, BUGS.md H19). DVIO (511B) to it was not measured. */
+    if (mon_is_plain_char_device(device_no)) {
+        if (ctx->mon_number != 0504u) {
+            mon_request_halt(ctx, "DVIO (511B) to a character device that is no terminal was not measured");
+            return MON_ERROR;
+        }
+        return mon_terminal_put_plain(ctx, device_no, "OutputString (504B)", 0);
+    }
     if (ctx->mon_number == 0504u && device_no > 1u && mon_is_no_device(device_no)) {
         mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);   /* 123B, nd-lang probe GTNA */
         return MON_ERROR;

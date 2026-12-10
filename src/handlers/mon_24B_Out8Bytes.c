@@ -70,6 +70,10 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
         case MON_OUT_NOT_OTHER: default: break;
         }
     }
+    /* 3, paper tape punch 1: 5 not reserved, 240B reserved (nd-lang probe DEV504, BUGS.md H19) */
+    if (mon_is_plain_char_device(device_no)) {
+        return mon_terminal_put_plain(ctx, device_no, "Out8Bytes (24B)", MON_ERR_ILLEGAL_DEVICE_TYPE);
+    }
     if (device_no > 1u && mon_is_no_device(device_no)) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);   /* 240B, nd-lang probe GTNA */
         return MON_ERROR;
