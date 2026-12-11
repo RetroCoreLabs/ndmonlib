@@ -124,6 +124,8 @@ calling:
     measured:
       - what: "A the error number, X the buffer (64 words of 177777B), D 22B, T 33B. 56B: NO SUCH FILE NAME then an apostrophe; 47B: NO SUCH USER NAME IN MAIN DIRECTORY then an apostrophe; 1, 0, 400B, 401B, 177777B: ERROR CODE OUTSIDE RANGE then an apostrophe; 1000B: ND-500(0) error:  ND-500(0) open file table is full then an apostrophe. Always a skip, A D T X as loaded. As from the ND-500, the bytes after the apostrophe up to a word boundary or two held bytes of earlier texts (AM after row a's apostrophe, a 0 byte after ERROR CODE OUTSIDE RANGE'); 177777B from there on."
         evidence: "nd-lang tools/image/nd100-probes/MONGA.MAC rows a to h, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), user SYSTEM, 2026-12-10 (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md)"
+      - what: "Every number above 377B that 64B was measured with (400B to 1100B, 7600B to 7777B, each 100B step to 177700B) and 1101B, 1102B, 1777B, 7577B, 77777B: always the skip, A as loaded. The bytes written: ERROR CODE OUTSIDE RANGE and an apostrophe where 64B prints an empty text, and also for 1200B to 1700B and 1100B; the 64B text with four blanks fewer after 'error:' or 'trap:' for the others (2200B gives ND-500(0) error: where 64B prints Microprogram error:); a text longer than 63 bytes is cut at 64 bytes with no apostrophe (1002B, 1600B ...); 7600B to 7604B: ND-500(0) trap: and three blanks, then bytes of SINTRAN's own memory and no apostrophe in 64 bytes. Every byte is in ndmonlib metadata/sintran_334b_texts_high.txt."
+        evidence: "nd-lang tools/image/nd100-probes/MON3H.MAC and MON3I.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, private copies of the pack), user SYSTEM, one boot each, 2026-12-11 (nd-lang docs/measurements/moncall-334b-above-377b-nd100-2026-12-11.md)"
   nd500:
     available: true
     min_args: 2
@@ -174,3 +176,8 @@ changes:
     old: 'calling.nd100 not available (an ND-100 program stopped by name)'
     new: 'calling.nd100: A the error number, X the buffer; skip, the text and an apostrophe written, A D T X as loaded'
     why: 'XCL001FD stopped at 334B from an ND-100 program (nd-lang docs/not-implemented-stops.md row 20); measured on lane 2 with probe MONGA'
+  - date: '2026-12-11'
+    field: calling.nd100.measured
+    old: 'numbers above 377B measured from the ND-100: 400B, 401B, 1000B, 2000B, 402B to 777B (some)'
+    new: 'every number above 377B that 64B was measured with, the bytes as written (metadata/sintran_334b_texts_high.txt); 7600B to 7604B stop by name'
+    why: 'ndmonlib BUGS.md M47, sintranx PLAN H14; nd-lang probes MON3H and MON3I on lane 2'

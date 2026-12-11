@@ -58,11 +58,50 @@ static const struct { uint32_t code; const char* text; } nd500_texts[] = {
     {02000, "ND-500(0) error:  ND-500(0) timeout"},   /* from the ND-100, probe MONGF k (2026-12-10) */
 };
 
+/* From an ND-100 program, every number above 377B that 64B was measured with, and 1101B, 1102B,
+ * 1777B, 7577B, 77777B (nd-lang probes MON3H and MON3I on lane 2, 2026-12-11,
+ * docs/measurements/moncall-334b-above-377b-nd100-2026-12-11.md): the bytes SINTRAN wrote into the
+ * buffer, as written - up to and with the apostrophe, or 64 bytes with no apostrophe where the text
+ * is longer (1002B, 1600B ...). Data: metadata/sintran_334b_texts_high.txt. 7600B to 7604B are not
+ * in it: after "ND-500(0) trap:   " SINTRAN wrote bytes of its own memory (ndmonlib BUGS.md M47). */
+static const struct { uint32_t code; const char* bytes; } nd100_high[] = {
+#include "../support/mon_334b_text_high.inc"
+};
+
+static const char* nd100_high_bytes(uint32_t code) {
+    size_t lo = 0, hi = sizeof nd100_high / sizeof nd100_high[0];
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        if (nd100_high[mid].code == code) return nd100_high[mid].bytes;
+        if (nd100_high[mid].code < code) lo = mid + 1;
+        else hi = mid;
+    }
+    return NULL;
+}
+
 MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
     char text[MON_ERROR_TEXT_MAX];
     const uint32_t code = a->ErrorNo;
 
     mon_log(MON_LOG_INFO, "MON 334B: IN: ErrorNo=%oB", (unsigned int)code);
+    if (ctx->caller_nd100 && code > 0377u && code != 0177777u) {
+        const char* bytes = nd100_high_bytes(code);
+        if (!bytes) {
+            char reason[160];
+            snprintf(reason, sizeof reason,
+                     "GetErrorMessage (334B) from an ND-100 program for error number %oB: %s", (unsigned)code,
+                     (code >= 07600u && code <= 07604u)
+                         ? "SINTRAN III wrote bytes of its own memory after the trap words (not modelled)"
+                         : "not measured on SINTRAN III");
+            mon_request_halt(ctx, reason);
+            return MON_ERROR;
+        }
+        const size_t n = strlen(bytes);   /* at most 64: the buffer SINTRAN writes */
+        memcpy(a->Buffer, bytes, n);
+        a->Buffer_len = (uint32_t)n;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     const char* nd500_text = NULL;
     for (size_t k = 0; k < sizeof nd500_texts / sizeof nd500_texts[0]; k++)
         if (nd500_texts[k].code == code) nd500_text = nd500_texts[k].text;

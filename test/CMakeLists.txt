@@ -240,6 +240,7 @@ add_executable(test_mon_handlers
     integration/test_mon_handlers.c
 )
 target_link_libraries(test_mon_handlers PRIVATE mon test_utils)
+target_compile_definitions(test_mon_handlers PRIVATE NDMON_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME mon_handlers COMMAND test_mon_handlers)
 
 message(STATUS "Test suite configured: ${CMAKE_CTEST_COMMAND} to run")

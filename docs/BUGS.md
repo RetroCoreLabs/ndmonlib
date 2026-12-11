@@ -3129,6 +3129,18 @@ OUTSIDE SEGMENT BOUNDS: its lookup reads past its tables, so the remaining codes
 tables read from the carve (or a sweep that starts each code in its own program) before they can be
 built. 334B is unchanged.
 
+Update 2026-12-11 (later; sintranx PLAN.md H14): 334B from an ND-100 program measured on lane 2 for every
+number of metadata/sintran_error_texts_high.txt and 1101B, 1102B, 1777B, 7577B, 77777B (nd-lang probes MON3H,
+MON3I; nd-lang docs/measurements/moncall-334b-above-377b-nd100-2026-12-11.md). The bytes SINTRAN wrote are
+in metadata/sintran_334b_texts_high.txt and the ND-100 form of 334B writes them (test
+test_334B_nd100_above_377B; 1198 of 1462 numbers were wrong before, the rest gave ERROR CODE OUTSIDE RANGE
+already). Not the 64B rule: 1100B and 1200B to 1700B give ERROR CODE OUTSIDE RANGE although 64B prints a
+text, 2200B gives ND-500(0) error: where 64B prints Microprogram error:, and a text longer than 63 bytes is
+cut at 64 with no apostrophe. Still open: 7600B to 7604B (SINTRAN wrote ND-500(0) trap:, three blanks, then
+bytes of its own memory and no apostrophe; they stop by name), every number not in the file, and 334B from
+the ND-500 above 400B (only the numbers listed in the handler; the ND-100 file is not used for it, not
+measured).
+
 
 ## M118 - 221B CreateFile with a start page and a page count: needs an ND disc image (open for images, 2026-12-11)
 

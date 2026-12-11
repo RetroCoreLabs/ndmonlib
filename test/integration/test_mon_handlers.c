@@ -1535,6 +1535,60 @@ static void test_outnumber_35B_nd100(void) {
     }
 }
 
+/* 334B from an ND-100 program for the numbers above 377B in metadata/sintran_334b_texts_high.txt
+ * (nd-lang probes MON3H and MON3I on lane 2): the skip return, A as loaded, and in the buffer the
+ * bytes SINTRAN wrote, up to and with the apostrophe, or 64 bytes with none. The byte after them
+ * keeps 177777B's half. 7600B (SINTRAN wrote bytes of its own memory) stops by name. */
+static void test_334B_nd100_above_377B(void) {
+    FILE* f = fopen(NDMON_SOURCE_DIR "/metadata/sintran_334b_texts_high.txt", "r");
+    char line[200];
+    int seen = 0, same = 0;
+    printf("== 334B from the ND-100 above 377B (probes MON3H, MON3I) ==\n");
+    check(f != NULL, "metadata/sintran_334b_texts_high.txt opens");
+    if (!f) return;
+    while (fgets(line, sizeof line, f)) {
+        MonContext ctx;
+        MonNd100 c;
+        size_t n = strlen(line);
+        if (line[0] == '#') continue;
+        while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = '\0';
+        char* tab = strchr(line, '\t');
+        if (!tab) continue;
+        *tab = '\0';
+        const char* text = tab + 1;
+        const size_t len = strlen(text);
+        const uint16_t no = (uint16_t)strtoul(line, NULL, 8);
+        seen++;
+        for (unsigned w = 0; w < 0100; w++) m50_mem[0700 + w] = 0177777u;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = no; c.d = 022; c.t = 033; c.x = 0700;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0334;
+        MonResult rr = mon_nd100_dispatch(&ctx, &c);
+        int ok = rr == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == no && c.x == 0700;
+        for (size_t i = 0; ok && i < len; i++) {
+            uint16_t w = m50_mem[0700 + i / 2];
+            unsigned b = (i & 1u) ? (w & 0377u) : (w >> 8);
+            if (b != (unsigned char)text[i]) ok = 0;
+        }
+        if (ok && (len & 1u)) ok = (m50_mem[0700 + len / 2] & 0377u) == 0377u;
+        if (ok && len < 64 && !(len & 1u)) ok = m50_mem[0700 + len / 2] == 0177777u;
+        if (ok) same++;
+        else printf("  %sB: not as measured\n", line);
+    }
+    fclose(f);
+    check(seen > 1400, "the data file holds the measured numbers");
+    check(same == seen, "every number gives the bytes SINTRAN III wrote (MON3H, MON3I)");
+    {
+        MonContext ctx;
+        MonNd100 c;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 07600; c.x = 0700;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0334;
+        (void)mon_nd100_dispatch(&ctx, &c);
+        check(ctx.halt_requested, "7600B stops by name (SINTRAN wrote bytes of its own memory)");
+    }
+}
+
 /* 1B device 0 from an ND-100 program (nd-lang probe MONPN, two runs on lane 2): the rest of
  * the command line from the space after the name, then CR, each byte with even parity in bit 7;
  * with no text after the name, CR at once. */
@@ -8728,6 +8782,7 @@ int main(void) {
     test_ensure_scratch();
     test_outnumber_35B_as_sintran();
     test_outnumber_35B_nd100();
+    test_334B_nd100_above_377B();
     test_gasgm_421B_as_sintran();
     test_gasgm_421B_scratch_and_files();
     test_open_abbrev_object_name();
