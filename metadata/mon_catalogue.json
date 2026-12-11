@@ -13505,7 +13505,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_221B_CreateFile.c",
-   "stop_sites": 4,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -13520,7 +13520,7 @@
        "evidence": "nd-lang tools/image/nd100-probes/MONPW.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
       },
       {
-       "what": "A D the start page and a page count both not 0, on the lane-2 pack: start 1, 5, 100000B (1 page), 177777B (4 pages) and A 1 D 0 came back at P+1 with A 072B SPACE ALREADY ALLOCATED; A 177777B D 177777B with A 100B OUTSIDE DEVICE LIMITS; start 60000B with 2 pages made the file and skipped (A 0); start 60000B again with 1 page 072B. So the answer depends on which pages of the pack are free; ndmonlib has no pack page map and stops by name.",
+       "what": "A D the start page and a page count both not 0, on the lane-2 pack: start 1, 5, 100000B (1 page), 177777B (4 pages) and A 1 D 0 came back at P+1 with A 072B SPACE ALREADY ALLOCATED; A 177777B D 177777B with A 100B OUTSIDE DEVICE LIMITS; start 60000B with 2 pages made the file and skipped (A 0); start 60000B again with 1 page 072B. So the answer depends on which pages of the pack are free. On a SINTRAN root that is a PC folder ndmonlib refuses the call by name on the ND-500 and the ND-100 (placing a file at a chosen page needs an ND disc image); serving it from a mounted ND disc image is not built (ndmonlib BUGS.md M118).",
        "evidence": "nd-lang tools/image/nd100-probes/MONRJ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copy, one boot, 2026-12-11 (nd-lang docs/measurements/moncall-244b-260b-221b-nd100-2026-12-11.md)"
       }
      ],
@@ -13564,7 +13564,7 @@
     },
     {
      "id": "M118",
-     "title": "221B CreateFile from the ND-100 with a start page and a page count: the answer needs the pack's page map (open, 2026-12-11)",
+     "title": "221B CreateFile with a start page and a page count: needs an ND disc image (open for images, 2026-12-11)",
      "state": "open"
     }
    ],
@@ -13613,11 +13613,16 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 13
+   "complexity": 12
   },
   {
    "octal": "222B",
