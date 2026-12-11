@@ -584,10 +584,11 @@ ND-100 programs at 23 calls with no ND-100 calling form. 57B and 220B, and 56B, 
 reads, now have one (so has 317B: A the text, as 70B, measured, nothing open):
 
 - **56B SetUserParam, 57B GetUserParam**: A the list, entry 0 the five words; P+1, A 0 (nd-lang probes
-  MONUP, MONUQ on lane 2). The words are kept in `MonSession.user_param`, zero after log-in. Open:
-  what a log-out does to them (not measured; a new session starts at zero, a log-out does not clear
-  them); the words SINTRAN III writes after `@ENABLE-TERMINATION-HANDLING` (not modelled); both calls
-  from an ND-500 program (stop by name).
+  MONUP, MONUQ on lane 2). The words are kept in `MonSession.user_param`, zero after log-in. A
+  log-out sets them to zero (built 2026-12-11: as LANE2, 1 2 3 4 5 set by 56B, after LOGOUT and a
+  new log-in 57B gave five zeros; nd-lang `docs/measurements/nd100-user-param-2026-12-09.md` section
+  4). Open: the words SINTRAN III writes after `@ENABLE-TERMINATION-HANDLING` (not modelled); both
+  calls from an ND-500 program (stop by name).
 - **220B DirectOpen**: the register form of 50B, measured from an ND-100 program (nd-lang probe MONDA,
   2026-12-10). SYSTEM and RT on another user's file are built: the file's own tier decides, measured as
   SYSTEM, as user RT and as an RT program (nd-lang `docs/measurements/moncall-220b-other-user-2026-12-10.md`).

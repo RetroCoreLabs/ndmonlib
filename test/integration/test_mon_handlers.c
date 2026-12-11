@@ -6600,6 +6600,26 @@ static void test_delete_file_70B_54B_as_sintran(void) {
  * P+1 with the error in A and D T X as loaded (nd-lang probe MOND5 on lane 2, as SYSTEM and as
  * LANE2; docs/measurements/moncall-54b-nd100-2026-12-09.md). Also DELETE-FILE of an own file
  * without D access (lane 2 commands D54C). */
+/* 56B and 57B across a log-out (nd-lang probes MONUP and MONUQ on lane 2, as LANE2, 2026-12-11;
+ * docs/measurements/nd100-user-param-2026-12-09.md section 4): 56B set 1 2 3 4 5, 57B in the
+ * next program of the same log-in gave them back; after LOGOUT and a new log-in 57B gave five zeros. */
+static void test_user_param_logout(void) {
+    MonContext ctx;
+    MonArgs_56B set = { { 1u, 2u, 3u, 4u, 5u } };
+    MonArgs_57B get;
+    printf("== 56B/57B user parameters across a log-out (MONUP, MONUQ) ==\n");
+    memset(&ctx, 0, sizeof ctx);
+    check(mon_work_56B_SetUserParam(&ctx, &set) == MON_SUCCESS, "56B sets 1 2 3 4 5");
+    memset(&get, 0, sizeof get);
+    check(mon_work_57B_GetUserParam(&ctx, &get) == MON_SUCCESS && get.Buff[0] == 1u && get.Buff[4] == 5u,
+          "57B in the same log-in: 1 2 3 4 5 (MONUQ before LOGOUT)");
+    mon_session_logout();
+    memset(&get, 0377, sizeof get);
+    check(mon_work_57B_GetUserParam(&ctx, &get) == MON_SUCCESS && get.Buff[0] == 0u && get.Buff[1] == 0u &&
+              get.Buff[2] == 0u && get.Buff[3] == 0u && get.Buff[4] == 0u,
+          "57B after LOGOUT and a new log-in: five zeros (MONUQ after LOGOUT)");
+}
+
 static void test_nd100_54B(void) {
     MonContext ctx; MonNd100 c;
     char why[300], hp[1024];
@@ -8436,6 +8456,7 @@ int main(void) {
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
     test_nd100_54B();
+    test_user_param_logout();
     test_nd100_256B();
     test_nd100_243B_213B();
     test_221B_pages_as_sintran();

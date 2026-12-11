@@ -4231,6 +4231,11 @@ void mon_session_logout(void) {
      * turned it off (nd-lang docs/measurements/escape-function-2026-12-10.md section 3). Whether the
      * log-out or the log-in turns it on is not told apart by the measurement. */
     mon_set_escape_enabled(1u, true);
+    /* The five user parameters (56B, 57B) do not last past a log-out: on lane 2 as LANE2, 56B set
+     * 1 2 3 4 5, 57B gave them back in the next program, and after LOGOUT and a new log-in 57B gave
+     * five zeros (nd-lang probes MONUP, MONUQ; docs/measurements/nd100-user-param-2026-12-09.md
+     * section 4). Whether the log-out or the log-in clears them is not told apart. */
+    memset(mon_session()->user_param, 0, sizeof mon_session()->user_param);
 }
 
 /* The terminal's scratch file of the session served, when the session ends. */

@@ -13,7 +13,8 @@
  * entry is mon_nd100_57B, generated from the calling: block of 57B_GetUserParam.yaml.
  *
  * ND-500: not measured (the manual has H BLOCK 5, its description 32-bit words); stopped by name.
- * Not modelled, stopped nowhere: what a log-out does to the five words (BUGS.md M95).
+ * A log-out sets the five words to zero (mon_session_logout; measured with MONUP and MONUQ as LANE2,
+ * 2026-12-11).
  */
 
 #include "mon.h"

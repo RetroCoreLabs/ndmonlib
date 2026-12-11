@@ -99,6 +99,8 @@ calling:
     measured:
       - what: 'A = address of a list whose entry 0 is the address of five words 1 2 3 4 5: back at P+1 with A 0; 57B then gave 1 2 3 4 5, also in the next program of the same log-in.'
         evidence: 'nd-lang tools/image/nd100-probes/MONUP.MAC and MONUQ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-09 (nd-lang docs/measurements/nd100-user-param-2026-12-09.md)'
+      - what: "Across a log-out, as LANE2 on terminal 1: 56B set 1 2 3 4 5 (MONUP), 57B in the next program gave 1 2 3 4 5 (MONUQ); after LOGOUT, ESCAPE and a new log-in as LANE2, 57B gave 0 0 0 0 0. Whether the log-out or the log-in clears them is not told apart."
+        evidence: 'nd-lang tools/image/nd100-probes/MONUP.MAC and MONUQ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-11 (nd-lang docs/measurements/nd100-user-param-2026-12-09.md section 4)'
     available: true
     list_reg: A
     params:
@@ -114,3 +116,8 @@ calling:
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - {date: '2026-12-09', field: calling, old: '(none)', new: 'calling.nd100: list in A, entry 0 the five words; P+1, A 0', why: 'measured on lane 2 (MONUP); 57B reads what it sets'}
+  - date: '2026-12-11'
+    field: calling.nd100.measured
+    old: "what a log-out does to the five words not measured"
+    new: "after LOGOUT and a new log-in 57B gives five zeros"
+    why: "measured on lane 2 with nd-lang probes MONUP and MONUQ (ndmonlib BUGS.md M95); built in ndmonlib: mon_session_logout clears MonSession.user_param"
