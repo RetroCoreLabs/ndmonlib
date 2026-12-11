@@ -115,7 +115,10 @@ MonResult mon_work_214B_GetUserName(MonContext* ctx, MonArgs_214B* a) {
         if (b >= 'a' && b <= 'z') b = (uint8_t)(b - 'a' + 'A');
         a->UserName[i] = b;
     }
-    a->UserName_len = GUSNA_NAME_BYTES;
+    /* On the ND-100 only the name and the apostrophe are written, byte by byte; the byte after
+     * the apostrophe and the words after it keep what they held (nd-lang probe MONUX on lane 2,
+     * docs/measurements/moncall-214b-nd100-2026-12-11.md: SYSTEM' then 377B of the 177777B fill). */
+    a->UserName_len = ctx->caller_nd100 ? (uint32_t)(len + 1u) : GUSNA_NAME_BYTES;
     mon_log(MON_LOG_INFO, MON_ID_214B ": OUT: (%o,%o) %s'", (unsigned)a->DirectoryIndex,
             (unsigned)a->UserIndex, name);
     mon_set_success(ctx);

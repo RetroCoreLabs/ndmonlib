@@ -3600,8 +3600,12 @@ static inline void mon_return_nd100_214B(MonContext *ctx, MonNd100 *c, const Mon
 {
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
-        for (uint32_t k = 0; k + 1u < a->UserName_len; k += 2u)   /* UserName: words at A, left byte first */
-            c->write_word(c->cpu, (uint16_t)(c->a + (k >> 1)), (uint16_t)((a->UserName[k] << 8) | a->UserName[k + 1u]));
+        for (uint32_t k = 0; k < a->UserName_len && k < sizeof a->UserName; k++) {   /* UserName: bytes at A, left byte first */
+            const uint16_t at = (uint16_t)(c->a + (k >> 1));
+            const uint16_t old = c->read_word(c->cpu, at);
+            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->UserName[k])
+                                               : (uint16_t)((old & 0377u) | ((uint16_t)a->UserName[k] << 8)));
+        }
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
         c->a = (uint16_t)ctx->error_code;

@@ -12937,7 +12937,7 @@
    "bugs": [
     {
      "id": "M62",
-     "title": "214B GetUserName on the ND-100: the register form is the manual's, not measured (open, 2026-12-04)",
+     "title": "214B GetUserName on the ND-100: register form measured and built; a remote user open (open, 2026-12-11)",
      "state": "open"
     },
     {
@@ -12993,6 +12993,11 @@
     },
     {
      "date": "2026-12-04",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-11",
      "what": null,
      "by": null
     }

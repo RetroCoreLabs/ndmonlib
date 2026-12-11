@@ -1684,7 +1684,7 @@ Open, each stops by name:
   domains of the ND-500 monitor);
 - which number is taken (M64); the ND-500 form of 322B (CALLG GetSegmentNo, 1, SegmentName; W1).
 
-## M62 - 214B GetUserName on the ND-100: the register form is the manual's, not measured (open, 2026-12-04)
+## M62 - 214B GetUserName on the ND-100: register form measured and built; a remote user open (open, 2026-12-11)
 
 sintranx BUGS S44: S3-CONFIG-E01 and S3-CONFIGURATION stopped at their first 214B because the
 handler had no work part, so no ND-100 entry was generated (and the stop text said the YAML had no
@@ -1693,11 +1693,15 @@ ND-100 form is generated from the YAML: A the address of 16 bytes, X the directo
 byte and the user index in its right byte, the skip return on success, P+1 with the error in A
 (manual ND-860228.2 EN page 299, MAC example). Test: test_mon_handlers, four ND-100 checks.
 
-Not measured on lane 2 for the ND-100: the register form itself, the answers (taken from the ND-500
-measurements: the name, an apostrophe, zero bytes; 250B, 26B), what the registers other than A hold
-after the call, and bit 15 of X (a remote user, T the remote system name), which stops by name.
-A program that calls 214B with no ND-100 entry now stops with "no ND-100 entry (its YAML has a
-calling.nd100 block, but the handler has no work part ...)" (test_calling, 151B).
+Measured on lane 2 2026-12-11 with nd-lang probe MONUX (nd-lang docs/measurements/moncall-214b-nd100-2026-12-11.md),
+A the buffer filled with 177777B, D 12345B, T 54321B: a known user (X 0, 5, 7, 10B) skips with A D T X as
+loaded and writes the name and an apostrophe byte by byte, the byte after the apostrophe and the words after it
+kept (ndmonlib wrote zero bytes to 16 before; YAML calling.nd100 UserName now kind text); X 11B, 77B, 377B give
+250B at P+1, X 400B and 3400B give 026B at P+1, the buffer untouched and D T X kept. Test test_mon_handlers:
+2 checks failed before, pass now.
+
+Still open, stopped by name: bit 15 of X (a remote user, T the remote system name), not measured; a user name
+of 16 characters or more.
 
 ## M61 - The command class (PROTECTED COMMAND) and capitals at the @ prompt (fixed 2026-12-04; open parts below)
 
