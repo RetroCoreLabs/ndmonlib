@@ -28,6 +28,9 @@
 #include "mon_calling_gen.h"
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
+#include "mon_config.h"
+#include "mon_session.h"
 
 /* The ND-500 entry. ND-500 passes the file name as a DESCRIPTOR ([len, ptr]) - the same shape
  * MON 50B OPEN reads via mon_read_descriptor_string. The old raw-inline mon_read_sintran_string
@@ -46,6 +49,11 @@ MonResult mon_54B_DeleteFile(MonContext* ctx) {
     int dn = mon_read_descriptor_string(ctx, 0, filename, sizeof filename);
     if (dn <= 0 || filename[0] == '\0') {
         mon_read_sintran_string(ctx, 0, filename, sizeof filename);
+    }
+    /* An empty name from an ND-500 program was not measured (only the ND-100 form, BUGS.md M111). */
+    if (filename[0] == '\0') {
+        mon_request_halt(ctx, "DeleteFile (54B) with an empty name from an ND-500 program was not measured");
+        return MON_ERROR;
     }
     MonArgs_54B a;
     a.FileName_len = (uint32_t)strnlen(filename, sizeof filename - 1u);
@@ -71,11 +79,21 @@ MonResult mon_work_54B_DeleteFile(MonContext* ctx, MonArgs_54B* a) {
     filename[n] = '\0';
     mon_log(MON_LOG_DEBUG, MON_ID_54B ": IN: FileName='%s'", filename);
 
-    /* An empty name: lane 2 gave 057B as SYSTEM and 056B as LANE2 (MOND5 i). What makes the
-     * two differ is not known, so it stops by name (BUGS.md M111). */
+    /* An empty name (the apostrophe alone), measured from an ND-100 program on lane 2 (nd-lang probes
+     * MOND5 row i and MONE6, docs/measurements/moncall-54b-nd100-2026-12-09.md section 5): 057B
+     * (AMBIGUOUS FILE NAME) when the logged-in user is SYSTEM (95 files); 056B (NO SUCH FILE NAME)
+     * for LANE2 with 0, 1, 2 and 3 files and SCRATCH with 41, also when LANE2 ran SYSTEM's copy of
+     * the program. So the logged-in user decides, not the number of files nor whose program it is.
+     * Which part of SINTRAN's name scan makes SYSTEM different was not carved. An RT program was not
+     * measured: it stops by name (BUGS.md M111). */
     if (filename[0] == '\0') {
-        mon_request_halt(ctx, "DeleteFile (54B) with an empty name: SINTRAN III gave 057B as SYSTEM and "
-                         "056B as LANE2, the rule is not known");
+        const char* me = mon_config_get_current_user();
+        if (mon_session()->rt_program != NULL || me == NULL || me[0] == '\0') {
+            mon_request_halt(ctx, "DeleteFile (54B) with an empty name from an RT program or with no user "
+                             "logged in was not measured");
+            return MON_ERROR;
+        }
+        mon_set_error(ctx, strcasecmp(me, "SYSTEM") == 0 ? MON_ERR_AMBIGUOUS_FILE_NAME : MON_ERR_NO_SUCH_FILE_NAME);
         return MON_ERROR;
     }
 

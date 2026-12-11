@@ -206,6 +206,8 @@ calling:
     measured:
       - what: "X the name, A 11B D 22B T 33B loaded. As SYSTEM: D54A:DATA (closed) deleted, skip, A D T X as loaded; the same again 056B at P+1, D T X as loaded; D54B:DATA open (50B) 105B, the file stays; D54B (no type, D54B:DATA there) 056B; an empty text (') 057B; D5#4:DATA 021B; (RONNY)TEST:SYMB (another user) 070B; (NOUSER)X:DATA 047B; D54 (fits D54C:DATA and D54D:DATA) 056B; (SYSTEM)D54S:DATA (not there) 056B; D54C:DATA;1 deleted, skip; X = 0 021B. As LANE2 the same, except: D54A:DATA made before with own access RWA (no D) 070B, the file stays; the empty text 056B, not 057B."
         evidence: "nd-lang tools/image/nd100-probes/MOND5.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), as SYSTEM (tools/image/lane2-nd100.sh) and as LANE2 (tools/image/lane2-commands.sh); nd-lang docs/measurements/moncall-54b-nd100-2026-12-09.md"
+      - what: "An empty name (the text ' alone), A 11B D 22B T 33B loaded: logged in as SYSTEM (95 files) 057B at P+1; as LANE2 with 1 and 2 files (nd-lang probe MONE6 run again after a file was made) and with no files (the program on SYSTEM) 056B; as SCRATCH (41 files) 056B; as LANE2 running SYSTEM's copy of the program, (SYSTEM)PMONE6, 056B. D T X as loaded each time. So the logged-in user decides, not the number of files nor whose program it is; which part of SINTRAN's name scan makes SYSTEM different was not carved."
+        evidence: "nd-lang tools/image/nd100-probes/MONE6.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack each run), nd-lang docs/measurements/moncall-54b-nd100-2026-12-09.md section 5"
 changes:
   - date: '2026-11-30'
     field: emulation.nd500x_handler, emulation.last_updated, emulation.note
@@ -217,3 +219,8 @@ changes:
     old: "no calling block"
     new: "calling.nd100: X the name, skip on success, the error in A at P+1; measured as SYSTEM and LANE2"
     why: "18 programs stopped at 54B from an ND-100 program (nd-lang docs/not-implemented-stops.md row 20); measured on lane 2 with probe MOND5 (nd-lang docs/measurements/moncall-54b-nd100-2026-12-09.md)"
+  - date: '2026-12-11'
+    field: calling.nd100.measured
+    old: "the empty text: 057B as SYSTEM, 056B as LANE2, the rule not known"
+    new: "the empty text: 057B when SYSTEM is logged in, 056B for LANE2 and SCRATCH (0 to 41 files), also with SYSTEM's copy of the program"
+    why: "measured on lane 2 with nd-lang probe MONE6 (ndmonlib BUGS.md M111); built in ndmonlib for the ND-100 form; an RT program and the ND-500 form still stop by name"

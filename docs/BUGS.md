@@ -158,7 +158,7 @@ Open, and stopped by name:
 - The lower-case bits of the terminal record (word 3 bit 5, word -22 bit 7) that make ETCI keep
   lower case: not modelled, as in mon_s3cp.c; upper case always (M114).
 
-## M111 - 54B DeleteFile with an empty name: SINTRAN III gave 057B as SYSTEM and 056B as LANE2 (open, 2026-12-09)
+## M111 - 54B DeleteFile: the open cases (open, 2026-12-09; the empty name built 2026-12-11)
 
 Built 2026-12-09: the ND-100 form of 54B (X the name, the skip return, the error in A at P+1)
 and, in the shared delete routine mon_file_delete (54B and DELETE-FILE), 105B for an open file,
@@ -167,8 +167,12 @@ probe MOND5 as SYSTEM and as LANE2 and with DELETE-FILE at the @ prompt
 (nd-lang docs/measurements/moncall-54b-nd100-2026-12-09.md).
 
 Open, and stopped by name:
-- An empty name (the text `'` alone): 057B (AMBIGUOUS FILE NAME) as SYSTEM, 056B (NO SUCH FILE
-  NAME) as LANE2. What makes the two differ is not known; both CPUs stop by name.
+- An empty name (the text `'` alone): built 2026-12-11 for the ND-100 form. nd-lang probe MONE6 on
+  lane 2 (`docs/measurements/moncall-54b-nd100-2026-12-09.md` section 5): 057B (AMBIGUOUS FILE NAME)
+  when SYSTEM is logged in; 056B (NO SUCH FILE NAME) for LANE2 with 0, 1 and 2 files and SCRATCH with
+  41, also with SYSTEM's copy of the program. The logged-in user decides; which part of SINTRAN's
+  name scan does it was not carved. Still stopped by name: an RT program, and the ND-500 form (not
+  measured).
 - A file that is open and has no D access for the user: which error comes first was not measured.
 - Not measured, so not known: an RT program's delete (the manual: user RT's directory access),
   a friend's file, the pages of a file with pages (only 0-page files were deleted on lane 2).

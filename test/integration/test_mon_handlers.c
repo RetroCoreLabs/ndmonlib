@@ -6668,10 +6668,22 @@ static void test_nd100_54B(void) {
                       "70B DELETE-FILE of an own file without D: NOT DIRECTORY ACCESS (D54C)");
     check(file_there("D54E.DATA"), "D54E:DATA stays");
 
-    /* an empty name: 057B as SYSTEM, 056B as LANE2 on lane 2; the rule is not known: stops */
+    /* an empty name: the logged-in user decides (MOND5 i, MONE6 on lane 2): 056B for a user other
+     * than SYSTEM (LANE2 with 0 to 3 files, SCRATCH with 41), 057B for SYSTEM; D T X as loaded */
     m50_text(0100, "'");
-    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && ctx.halt_requested,
-          "ND-100 54B an empty name: stops by name (MOND5 i, BUGS M111)");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 056 && c.d == 022 && c.t == 033 && c.x == 0100,
+          "ND-100 54B an empty name as a user with files: 056B (MOND5 i as LANE2, MONE6)");
+    mon_config_set_current_user("SYSTEM");
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 057 && c.d == 022 && c.t == 033 && c.x == 0100,
+          "ND-100 54B an empty name as SYSTEM: 057B (MOND5 i, MONE6)");
+    mon_config_set_current_user("OTHER");
+    snprintf(hp, sizeof hp, "%s/OTHER/TEST.SYMB", root);
+    unlink(hp);
+    check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && !ctx.halt_requested && c.a == 056,
+          "ND-100 54B an empty name by a user with no files: 056B (MONE6, LANE2 with no files)");
+    mon_config_set_current_user("TESTUSER");
 
     mon_set_call_command(NULL);
     console->logged_in = console_in;
