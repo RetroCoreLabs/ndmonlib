@@ -2419,6 +2419,10 @@ Still open:
   generation; which numbers SINTRAN has as devices is not in ndmonlib's device model, so 200B and
   1000B stay different (not fixed). A sweep of every number 200B to 3777B (probe MONTG) hung on lane 2
   with no output and was not used.
+- D after 2B, 22B and 64B, measured 2026-12-11 on lane 2 (nd-lang probes MONUA, MONUB,
+  `docs/measurements/moncall-64b-2b-22b-d-register-2026-12-11.md`): on the error return and on the
+  skip return D holds what A holds, whatever D held before; ndmonlib gives the same registers in
+  nd100x --shell. The 041504B MONTF printed is not seen with the calls made back to back. Nothing to fix.
 - 2B to a file open with access 4 to 9 was not measured.
 
 ## M12 - the calling: blocks against the handlers (2026-11-30)
