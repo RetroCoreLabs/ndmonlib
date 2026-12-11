@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 66,
+  "open_bugs": 65,
   "cpu": {
    "nd100": {
     "calls_with_form": 110,
@@ -286,7 +286,7 @@
     },
     {
      "id": "M18",
-     "title": "66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part open)",
+     "title": "66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part built; other cases open)",
      "state": "open"
     },
     {
@@ -904,8 +904,8 @@
    "bugs": [
     {
      "id": "M21",
-     "title": "3B SetEcho: the device number and strategy 8 (fixed 2026-11-30, ND-100 part open)",
-     "state": "open"
+     "title": "3B SetEcho: the device number and strategy 8 (fixed 2026-11-30, ND-100 part built)",
+     "state": "fixed"
     }
    ],
    "tests": [
@@ -1918,7 +1918,7 @@
    "bugs": [
     {
      "id": "M15",
-     "title": "43B, 16B, 71B, 72B: the answers to numbers that are no file or terminal (fixed 2026-11-30, ND-100 part open)",
+     "title": "43B, 16B, 71B, 72B: the answers to numbers that are no file or terminal (fixed 2026-11-30, ND-100 part built; other cases open)",
      "state": "open"
     },
     {
@@ -3361,7 +3361,7 @@
    "bugs": [
     {
      "id": "M17",
-     "title": "36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, ND-100 part open)",
+     "title": "36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, ND-100 part built; other cases open)",
      "state": "open"
     }
    ],
@@ -3829,7 +3829,7 @@
    "bugs": [
     {
      "id": "M15",
-     "title": "43B, 16B, 71B, 72B: the answers to numbers that are no file or terminal (fixed 2026-11-30, ND-100 part open)",
+     "title": "43B, 16B, 71B, 72B: the answers to numbers that are no file or terminal (fixed 2026-11-30, ND-100 part built; other cases open)",
      "state": "open"
     }
    ],
@@ -5247,7 +5247,7 @@
    "bugs": [
     {
      "id": "M18",
-     "title": "66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part open)",
+     "title": "66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part built; other cases open)",
      "state": "open"
     }
    ],
@@ -5640,7 +5640,7 @@
     },
     {
      "id": "M18",
-     "title": "66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part open)",
+     "title": "66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part built; other cases open)",
      "state": "open"
     }
    ],
@@ -6045,7 +6045,7 @@
    "bugs": [
     {
      "id": "M15",
-     "title": "43B, 16B, 71B, 72B: the answers to numbers that are no file or terminal (fixed 2026-11-30, ND-100 part open)",
+     "title": "43B, 16B, 71B, 72B: the answers to numbers that are no file or terminal (fixed 2026-11-30, ND-100 part built; other cases open)",
      "state": "open"
     }
    ],
@@ -6154,7 +6154,7 @@
    "bugs": [
     {
      "id": "M15",
-     "title": "43B, 16B, 71B, 72B: the answers to numbers that are no file or terminal (fixed 2026-11-30, ND-100 part open)",
+     "title": "43B, 16B, 71B, 72B: the answers to numbers that are no file or terminal (fixed 2026-11-30, ND-100 part built; other cases open)",
      "state": "open"
     }
    ],
@@ -6504,7 +6504,7 @@
    "bugs": [
     {
      "id": "M18",
-     "title": "66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part open)",
+     "title": "66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part built; other cases open)",
      "state": "open"
     }
    ],
@@ -17778,7 +17778,7 @@
    "bugs": [
     {
      "id": "M17",
-     "title": "36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, ND-100 part open)",
+     "title": "36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, ND-100 part built; other cases open)",
      "state": "open"
     }
    ],

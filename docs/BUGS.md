@@ -2400,7 +2400,7 @@ both CPUs.
 Not known: only -1 was measured. Where between 200000B and 37777777777B the 127B answer
 starts, and whether 22B or other calls answer a large number the same way, is not measured.
 
-## M15 - 43B, 16B, 71B, 72B: the answers to numbers that are no file or terminal (fixed 2026-11-30, ND-100 part open)
+## M15 - 43B, 16B, 71B, 72B: the answers to numbers that are no file or terminal (fixed 2026-11-30, ND-100 part built; other cases open)
 
 Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots, the same
 both times (nd-lang tests/moncall M43, M16, M71, M72 and M143, stage T2;
@@ -2427,8 +2427,9 @@ YAML: `calling.nd500.measured` and `calling.nd100.measured` of the five calls, a
 
 Still open:
 
-- The ND-100 answers above (127B for 43B -3, 33B and 2 for 16B) are not in a work part: the
-  ND-100 front end does not reach these handlers yet (lane 3b, nd-lang plan M6).
+- The ND-100 answers above (127B for 43B -3, 33B and 2 for 16B, P+1 with A as it was for 71B and
+  72B) are built through the generated ND-100 entries; checked 2026-12-11 by
+  `test_nd100_m15` (all rows of the table, passing when written: the entries were already there).
 - 16B to another terminal number (one that is a terminal) was not measured; ndmonlib has only
   the own terminal and answers 1003B for every other number (inference from 777B, 100B, 101B).
 - 16B's value on the ND-500 was 120002B after Linker B01 had been told terminal type 2 in the
@@ -2454,7 +2455,7 @@ first step (the calls, then a probe per call in tests/moncall, then the fix). Th
 confirmed M15 for CLOSE: a second CLOSE of a closed number and CLOSE of 77 (never opened) give
 no error (H03, H09).
 
-## M17 - 36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, ND-100 part open)
+## M17 - 36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, ND-100 part built; other cases open)
 
 Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang
 tests/moncall M36 and M307, the two calls answered alike; `docs/measurements/moncall-t2-2026-11-30.md`):
@@ -2466,12 +2467,12 @@ tests/moncall M36 and M307, the two calls answered alike; `docs/measurements/mon
 | 777B, 100B | 1003B | 177777B | stopped by name | 1003B |
 | -1 | 174B | 177777B | stopped by name | 174B |
 
-Tests: `test_m17_36B_307B_as_sintran`. Still open: the ND-100 answers (177777B in A) are not
-in a work part (lane 3b); what No Wait on output, or IOFlag 2, changes was not measured
+Tests: `test_m17_36B_307B_as_sintran`; the ND-100 answers (A 0, 177777B in A) are built and checked by
+`test_nd100_m17_m18_m21` (2026-12-11, passing when written). Still open: what No Wait on output, or IOFlag 2, changes was not measured
 (ndmonlib keeps nothing for them: host output never waits, an inference); another terminal
 number was not measured.
 
-## M18 - 66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part open)
+## M18 - 66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part built; other cases open)
 
 Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots, from both
 CPUs (nd-lang tests/moncall M66, M1, M62, M76; `docs/measurements/moncall-t2-2026-11-30.md`).
@@ -2496,9 +2497,11 @@ The scratch file 100B is open (random access) when a program starts.
 
 Tests: `test_m18_66B_as_sintran`, `test_m18_1B_62B_76B_as_sintran`. Still open:
 
-- the ND-100 answers are not in a work part (lane 3b). 66B from the ND-100 skipped with A 0 for
-  every device in A; T held 1 in every case (left there by the probe's print routine), so the
-  device may be read from T, not A as the manual's MAC example has it - not settled;
+- the ND-100 answers are built and checked by `test_nd100_m17_m18_m21` (2026-12-11, passing when
+  written): 1B 777B and -1 P+1 with 124B; 62B 777B and -1 132B, 1 133B; 76B 777B and -1 132B; 66B reads
+  the device from T (settled by probe MONP6, nd-lang moncall-t2-2026-11-30.md batch 4): 0, 777B, 100B,
+  101B and -1 P+1 with 240B. 66B device 1 from the ND-100 is not in that test (the test console cannot
+  count waiting bytes and stops it by name);
 - what size 0 leaves in force for 76B was not measured (ndmonlib leaves the size as it was, an
   inference); 1B on a file opened for random read only (access 3, 7) was not measured, only
   access 2; other terminal numbers were not measured for any of the four.
@@ -2523,7 +2526,7 @@ writes `\` between the parts, so the name came back with another folder as the u
 `host_unit_mon` failed on the Windows runner). Both now use `mon_path_owner`, which takes `\` too
 on Windows. Test `test_path_owner` (the Windows case is built on Windows only).
 
-## M21 - 3B SetEcho: the device number and strategy 8 (fixed 2026-11-30, ND-100 part open)
+## M21 - 3B SetEcho: the device number and strategy 8 (fixed 2026-11-30, ND-100 part built)
 
 Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots, from both
 CPUs (nd-lang `tests/moncall` M3, `docs/measurements/moncall-t2-2026-11-30.md` batch 4).
@@ -2537,8 +2540,9 @@ CPUs (nd-lang `tests/moncall` M3, `docs/measurements/moncall-t2-2026-11-30.md` b
 The device number is not looked at, as the manual says for a background program ("the user's
 terminal is assumed"); every program ndmonlib runs is one, so the handler sets the own terminal.
 Strategies above 8 were not measured and stop the program by name. Test `test_m21_3B_as_sintran`.
-Open: the ND-100 form (lane 3b); whether the ND-100 call refuses strategy 8 at all (it does not
-skip, and A held what was loaded).
+The ND-100 form is built (P+1, the registers as loaded); strategy 8 from the ND-100 checked by
+`test_nd100_m17_m18_m21` (2026-12-11, passing when written). Open: whether the ND-100 call refuses
+strategy 8 at all (it does not skip, and A held what was loaded).
 
 ## M22 - 70B CREATE-FILE refused a file name with a hyphen, and stopped on a command that does not exist (both fixed 2026-11-30)
 

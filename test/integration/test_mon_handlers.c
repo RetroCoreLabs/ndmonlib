@@ -6620,6 +6620,114 @@ static void test_user_param_logout(void) {
           "57B after LOGOUT and a new log-in: five zeros (MONUQ after LOGOUT)");
 }
 
+/* The ND-100 answers of M15 (43B, 16B, 71B, 72B), measured under SINTRAN III VSX/500 L on nd100x, the
+ * number in T, twice on two boots (nd-lang tests/moncall M43, M16, M71, M72; nd-lang
+ * docs/measurements/moncall-t2-2026-11-30.md batch 1). */
+static MonResult nd100_t(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_t t) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = 0123456; c->d = 0123456; c->t = t; c->x = 0123456;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = mon;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_m15(void) {
+    MonContext ctx; MonNd100 c;
+    static const uint16_t close_skip[] = { 0101, 0777, 0, 1, 0177777, 0100, 0177776, 0100 };
+    static const uint16_t esc_dev[] = { 1, 0, 0777, 0100, 0177777 };
+    printf("== M15: 43B, 16B, 71B, 72B from an ND-100 program (moncall T2 batch 1) ==\n");
+    mon_file_table_init();
+    for (size_t k = 0; k < sizeof close_skip / sizeof close_skip[0]; k++) {
+        (void)nd100_t(&ctx, &c, 043, close_skip[k]);
+        check(!ctx.halt_requested && c.skip == 1, "ND-100 43B 101B, 777B, 0, 1, -1, 100B, -2, 100B again: skip (M43 01-04, 06-09)");
+    }
+    (void)nd100_t(&ctx, &c, 043, 0177775);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0127, "ND-100 43B -3: P+1, A 127B (M43 05)");
+    (void)nd100_t(&ctx, &c, 016, 1);
+    check(!ctx.halt_requested && c.skip == 1, "ND-100 16B device 1: skip (M16 01)");
+    (void)nd100_t(&ctx, &c, 016, 0);
+    check(!ctx.halt_requested && c.skip == 1, "ND-100 16B device 0: skip (M16 02)");
+    (void)nd100_t(&ctx, &c, 016, 0777);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 033, "ND-100 16B 777B: P+1, A 33B (M16 03)");
+    (void)nd100_t(&ctx, &c, 016, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 2, "ND-100 16B 100B: P+1, A 2 (M16 04)");
+    (void)nd100_t(&ctx, &c, 016, 0101);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 2, "ND-100 16B 101B: P+1, A 2 (M16 05)");
+    (void)nd100_t(&ctx, &c, 016, 0177777);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 033, "ND-100 16B -1: P+1, A 33B (M16 06)");
+    for (size_t k = 0; k < sizeof esc_dev / sizeof esc_dev[0]; k++) {
+        (void)nd100_t(&ctx, &c, 071, esc_dev[k]);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0123456, "ND-100 71B devices 1, 0, 777B, 100B, -1: P+1, A as it was (M71)");
+        (void)nd100_t(&ctx, &c, 072, esc_dev[k]);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0123456, "ND-100 72B devices 1, 0, 777B, 100B, -1: P+1, A as it was (M72)");
+    }
+    mon_file_table_init();
+}
+
+/* The ND-100 answers of M17 (36B, 307B), M18 (66B, 1B, 62B, 76B) and M21 (3B), measured under SINTRAN III
+ * VSX/500 L on nd100x, twice on two boots (nd-lang tests/moncall; nd-lang
+ * docs/measurements/moncall-t2-2026-11-30.md batches 2 to 4). */
+static MonResult nd100_list3(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_t w0, uint16_t w1, uint16_t w2) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    m50_mem[0300] = 0310; m50_mem[0301] = 0311; m50_mem[0302] = 0312;
+    m50_mem[0310] = w0; m50_mem[0311] = w1; m50_mem[0312] = w2;
+    c->a = 0300; c->d = 0123456; c->t = 0123456; c->x = 0123456;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = mon;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_m17_m18_m21(void) {
+    MonContext ctx; MonNd100 c;
+    static const uint32_t nowait[] = { 036, 0307 };
+    static const uint16_t bad_dev[] = { 0, 0777, 0177777 };
+    static const uint16_t dev66[] = { 1, 0, 0777, 0100, 0101, 0177777 };
+    printf("== M17, M18, M21: 36B, 307B, 66B, 1B, 62B, 76B, 3B from an ND-100 program (moncall T2) ==\n");
+    memset(m50_mem, 0, sizeof m50_mem);
+    for (size_t n = 0; n < 2; n++) {
+        (void)nd100_list3(&ctx, &c, nowait[n], 1, 0, 0);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0, "ND-100 36B/307B device 1, IOFlag 0: P+1, A 0 (M36/M307)");
+        for (size_t k = 0; k < sizeof bad_dev / sizeof bad_dev[0]; k++) {
+            (void)nd100_list3(&ctx, &c, nowait[n], bad_dev[k], 0, 0);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777, "ND-100 36B/307B devices 0, 777B, -1: P+1, A 177777B (M36/M307)");
+        }
+        (void)nd100_list3(&ctx, &c, nowait[n], 1, 0, 0);
+    }
+    /* 66B: the device in T (probe MONP6): 0, 777B, 100B, 101B and -1 come back at P+1 with 240B. Device 1
+     * (skip, A 0 with nothing typed) needs a console that can count waiting bytes, which this test has
+     * not; the test console here stops it by name (no peek_waiting). */
+    for (size_t k = 1u; k < sizeof dev66 / sizeof dev66[0]; k++) {
+        (void)nd100_t(&ctx, &c, 066, dev66[k]);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0240, "ND-100 66B devices 0, 777B, 100B, 101B, -1: P+1, A 240B (M66 golden)");
+    }
+    mon_file_table_init();
+    (void)nd100_t(&ctx, &c, 01, 0777);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0124, "ND-100 1B 777B: P+1, A 124B (M1)");
+    (void)nd100_t(&ctx, &c, 01, 0177777);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0124, "ND-100 1B -1: P+1, A 124B (M1)");
+    (void)nd100_t(&ctx, &c, 062, 0777);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0132, "ND-100 62B 777B: P+1, A 132B (M62)");
+    (void)nd100_t(&ctx, &c, 062, 1);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0133, "ND-100 62B 1: P+1, A 133B (M62)");
+    (void)nd100_t(&ctx, &c, 062, 0177777);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0132, "ND-100 62B -1: P+1, A 132B (M62)");
+    (void)nd100_t(&ctx, &c, 076, 0777);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0132, "ND-100 76B 777B: P+1, A 132B (M76)");
+    (void)nd100_t(&ctx, &c, 076, 0177777);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0132, "ND-100 76B -1: P+1, A 132B (M76)");
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.a = 010; c.d = 0123456; c.t = 1; c.x = 0400;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 03;
+    (void)mon_nd100_dispatch(&ctx, &c);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 010 && c.t == 1 && c.x == 0400,
+          "ND-100 3B strategy 8: P+1, A 10B as loaded (M3 06)");
+    mon_file_table_init();
+}
+
 static void test_nd100_54B(void) {
     MonContext ctx; MonNd100 c;
     char why[300], hp[1024];
@@ -8456,6 +8564,8 @@ int main(void) {
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
     test_nd100_54B();
+    test_nd100_m15();
+    test_nd100_m17_m18_m21();
     test_user_param_logout();
     test_nd100_256B();
     test_nd100_243B_213B();
