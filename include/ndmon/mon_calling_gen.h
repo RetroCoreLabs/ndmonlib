@@ -5629,6 +5629,8 @@ static inline MonResult mon_nd100_325B(MonContext *ctx, MonNd100 *c)
 typedef struct MonArgs_327B {
     uint32_t FuncCode;
     uint32_t FileNo;
+    uint8_t  FileName[64];
+    uint32_t FileName_len;
     uint32_t RegA;
 } MonArgs_327B;
 MonResult mon_work_327B_FileSystemFunction(MonContext *ctx, MonArgs_327B *a);
@@ -5643,6 +5645,12 @@ static inline void mon_return_nd100_327B(MonContext *ctx, MonNd100 *c, const Mon
 {
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
+        for (uint32_t k = 0; k < a->FileName_len && k < sizeof a->FileName; k++) {   /* FileName: bytes at X, left byte first */
+            const uint16_t at = (uint16_t)(c->x + (k >> 1));
+            const uint16_t old = c->read_word(c->cpu, at);
+            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->FileName[k])
+                                               : (uint16_t)((old & 0377u) | ((uint16_t)a->FileName[k] << 8)));
+        }
         c->a = (uint16_t)a->RegA;  /* RegA */
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
@@ -5654,6 +5662,7 @@ static inline MonResult mon_nd100_327B(MonContext *ctx, MonNd100 *c)
     MonArgs_327B a;
     a.FuncCode = 0;
     a.FileNo = 0;
+    a.FileName_len = 0;
     a.RegA = 0;
     const int e = mon_fetch_nd100_327B(c, &a);
     if (e != 0) {

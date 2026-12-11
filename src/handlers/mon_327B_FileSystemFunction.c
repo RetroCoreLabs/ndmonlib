@@ -38,6 +38,29 @@ static int copy_sintran_field(const char* src, int max, char* dst) {
     return i;
 }
 
+/* The full name SINTRAN III gives for an open file, "(PACK-ONE:<owner>)<name>:<type>;1", without the
+ * apostrophe: the directory is PACK-ONE and the version 1, as in 256B FullFileName (host files have one
+ * directory level and one version); the user is the folder the host file lies in. Measured with 327B
+ * function 3 from the ND-500 (MC23) and the ND-100 (MONWA row i). */
+static void full_name_of(const OpenFileEntry* e, char* full, size_t full_max) {
+    char name[24];
+    char ext[8];
+    char owner[SINTRAN_MAX_USER + 1];
+    copy_sintran_field(e->object_entry.object_name, 16, name);
+    int tn = copy_sintran_field(e->object_entry.type, 4, ext);
+    /* '\' separates the parts of a host path on Windows too (mon_path_owner); looking
+     * for '/' only gave the root's folder name there (nd-lang host_unit_mon on Windows). */
+    mon_path_owner(e->host_path, owner, sizeof owner);
+    if (!owner[0]) {
+        const char* cu = mon_config_get_current_user();
+        snprintf(owner, sizeof owner, "%s", cu ? cu : "SYSTEM");
+    }
+    if (tn > 0)
+        snprintf(full, full_max, "(PACK-ONE:%s)%s:%s;1", owner, name, ext);
+    else
+        snprintf(full, full_max, "(PACK-ONE:%s)%s;1", owner, name);
+}
+
 MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
     if (ctx->arg_count < 1) {
         mon_log(MON_LOG_WARN, "MON 327B FSMTY: missing function code");
@@ -126,23 +149,8 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
          * (host files have one directory level and one version); the user is the
          * folder the host file lies in. The name is cut at the descriptor's count:
          * what SINTRAN does with a buffer too short for the name was not measured. */
-        char name[24];
-        char ext[8];
-        char owner[SINTRAN_MAX_USER + 1];
         char full[96];
-        copy_sintran_field(e->object_entry.object_name, 16, name);
-        int tn = copy_sintran_field(e->object_entry.type, 4, ext);
-        /* '\' separates the parts of a host path on Windows too (mon_path_owner); looking
-         * for '/' only gave the root's folder name there (nd-lang host_unit_mon on Windows). */
-        mon_path_owner(e->host_path, owner, sizeof owner);
-        if (!owner[0]) {
-            const char* cu = mon_config_get_current_user();
-            snprintf(owner, sizeof owner, "%s", cu ? cu : "SYSTEM");
-        }
-        if (tn > 0)
-            snprintf(full, sizeof full, "(PACK-ONE:%s)%s:%s;1", owner, name, ext);
-        else
-            snprintf(full, sizeof full, "(PACK-ONE:%s)%s;1", owner, name);
+        full_name_of(e, full, sizeof full);
         if (ctx->arg_count > 2) {
             uint32_t d = ctx->arg_addresses[2];
             uint32_t count = ctx->read_word(ctx->cpu, d);
@@ -189,9 +197,9 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
  *   function 2 with A 0 132B, A 1 133B, A 2 133B, A 77B 133B, A 116B (not open) 132B, the
  *   numbers the ND-500 measurement G32C gave and mon_logical_device_defined holds;
  *   function 1 with A 0 132B.
- * Function 3 wrote the full name and an apostrophe byte by byte at X (the byte after it kept);
- * that byte-exact write is not built for the ND-100 and stops by name, as does every case not
- * listed (BUGS M103). */
+ * Function 3 on QQWA:DATA (MONWA row i): skip, A D T X as loaded, "(PACK-ONE:SYSTEM)QQWA:DATA;1" and
+ * an apostrophe byte by byte at X, the byte after it kept. Every case not listed stops by name
+ * (BUGS M103). */
 MonResult mon_work_327B_FileSystemFunction(MonContext* ctx, MonArgs_327B* a) {
     const uint32_t func = a->FuncCode;
     const uint32_t u = a->FileNo;
@@ -229,6 +237,25 @@ MonResult mon_work_327B_FileSystemFunction(MonContext* ctx, MonArgs_327B* a) {
             mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);   /* 132B */
             return MON_ERROR;
         }
+    }
+    if (func == 3u && open_disk) {
+        /* MONWA row i: skip, A D T X as loaded, the full name and an apostrophe byte by byte at X, the
+         * byte after it kept (the generated return writes FileName so). Function 3 on anything but an
+         * open disk file was not measured from the ND-100 and stops by name below. */
+        char full[96];
+        full_name_of(e, full, sizeof full);
+        const size_t n = strlen(full);
+        if (n + 1u > sizeof a->FileName) {
+            mon_request_halt(ctx, "FileSystemFunction (327B) function 3 from the ND-100: a full name longer "
+                                  "than the buffer the call was measured with");
+            return MON_ERROR;
+        }
+        memcpy(a->FileName, full, n);
+        a->FileName[n] = 0x27;
+        a->FileName_len = (uint32_t)n + 1u;
+        a->RegA = u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
     snprintf(why, sizeof why, "FileSystemFunction (327B) from the ND-100: function %oB on %oB is not "
              "built", (unsigned)func, (unsigned)u);

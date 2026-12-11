@@ -1932,7 +1932,27 @@ static void test_nd100_327B(void) {
     check(nd100_327(&ctx, &c, 2, 077) == MON_ERROR && c.skip == 0 && c.a == 0133, "ND-100 327B function 2, A 77B: 133B (MONWB i)");
     check(nd100_327(&ctx, &c, 2, 0116) == MON_ERROR && c.skip == 0 && c.a == 0132, "ND-100 327B function 2, A 116B not open: 132B (MONWB g)");
     check(nd100_327(&ctx, &c, 1, 0) == MON_ERROR && c.skip == 0 && c.a == 0132, "ND-100 327B function 1, A 0: 132B (MONWA l)");
-    check(nd100_327(&ctx, &c, 3, f) == MON_ERROR && ctx.halt_requested, "ND-100 327B function 3: stops by name (M103)");
+    /* MONWA row i: function 3 skipped, A D T X as loaded, and the 16 words at X (all 177777B
+     * before) held "(PACK-ONE:SYSTEM)QQWA:DATA;1" and an apostrophe, the byte after it kept:
+     * 024120 040503 045455 047516 042472 051531 051524 042515 024521 050527 040472 042101
+     * 052101 035461 023777 177777. This test's file lies in the folder of user TESTUSER, so the
+     * same shape with that user: 31 bytes, the 32nd (the low byte of word 17B) kept. */
+    {
+        static const char want_text[] = "(PACK-ONE:TESTUSER)QQWA:DATA;1'";
+        uint16_t want[17];
+        for (int i = 0; i < 17; i++) {
+            const uint16_t hi = 2 * i < 31 ? (uint8_t)want_text[2 * i] : 0377u;
+            const uint16_t lo = 2 * i + 1 < 31 ? (uint8_t)want_text[2 * i + 1] : 0377u;
+            want[i] = (uint16_t)((hi << 8) | lo);
+        }
+        for (int i = 0; i < 17; i++) m50_mem[0556 + i] = 0177777u;
+        const MonResult r = nd100_327(&ctx, &c, 3, f);
+        int same = 1;
+        for (int i = 0; i < 17; i++) same &= m50_mem[0556 + i] == want[i];
+        check(r == MON_SUCCESS && c.skip == 1 && c.a == f && c.d == 022 && c.t == 3 && c.x == 0556 && same &&
+                  !ctx.halt_requested,
+              "ND-100 327B function 3: skip, the full name and an apostrophe byte by byte at X (MONWA i)");
+    }
     mon_file_close((int)f);
 }
 

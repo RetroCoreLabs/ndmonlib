@@ -206,6 +206,7 @@ calling:
     params:
       - {name: FuncCode, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT FUNC'}}
       - {name: FileNo, loc: reg, regs: [A], kind: int16, source: {doc: manual, example: mac, note: 'LDA FILNO'}}
+      - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, io: O, when: success, source: {doc: measured, note: 'function 3 only: the full name and an apostrophe, byte by byte at X, the byte after it kept (MONWA row i); functions 1 and 2 write nothing there'}}
     result:
       - {name: RegA, reg: A, source: {doc: measured, note: 'MONWA rows g to i, MONWB rows d and e: function 2 the block size in words, functions 1 and 3 the file number as loaded'}}
     return:
@@ -322,3 +323,8 @@ changes:
     old: (none)
     new: 'calling.nd100: T the function, A the file number; skip on success, the code in A at P+1; function 2 gives the block size in words in A'
     why: '8 ND-100 programs of the sintranx sweep stopped for want of it (function 1 or 2); measured on lane 2 with nd-lang probes MONWA and MONWB'
+  - date: '2026-12-11'
+    field: calling.nd100.params
+    old: "FuncCode (T), FileNo (A); function 3 from the ND-100 stopped by name"
+    new: "FileName (X, io O): function 3 writes the full name and an apostrophe byte by byte at X, the byte after it kept"
+    why: "measured on lane 2 with nd-lang probe MONWA row i (docs/measurements/nd100-calling-forms-batch2-2026-12-09.md); built in ndmonlib (BUGS M103), sintranx PLAN H14"
