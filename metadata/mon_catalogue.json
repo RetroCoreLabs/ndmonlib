@@ -18683,7 +18683,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_321B_UEAdministrator.c",
-   "stop_sites": 12,
+   "stop_sites": 11,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -18749,6 +18749,10 @@
        "evidence": "nd-lang tools/image/nd500-probes/G321N.PLNC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of ND5000.IMG), user LANE2, 2026-12-11, nd-lang docs/measurements/moncall-321b-nd500-outside-2026-12-11.md"
       },
       {
+       "what": "Direct call, function 0 with a descriptor [count:4][address:4] as the third argument (count 48, count 0): the normal return with 201B in W1, the 16-word area not written; function 1 in the same program read the record as before (the control).",
+       "evidence": "nd-lang tools/image/nd500-probes/G321P.PLNC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of ND5000.IMG), user LANE2, 2026-12-11, nd-lang docs/measurements/moncall-321b-nd500-outside-2026-12-11.md section 2"
+      },
+      {
        "what": "Who calls it: every ND-500 program found that calls 321B (NC-A06, LINKER-B01, PLANC-500-G00, WP-500-N08, FORTRAN-500-K02, LINKAGE-LOAD-H02, CAT-CAT5-B06, FILE-COMPARE, AUTOMAKE-500-C00, CONVERT-DOM-A03, LED-NEW, LED-FORTRAN-A01) has one call site, in the same library routine (args function, user, array, first and last index; it first asks 312B whether 321B exists and fills the array with 0 itself if not). Every call of that routine found passes function 1 or 2, user 0, halfwords 0 to 27B (48 bytes).",
        "evidence": "nd500-dis of the DOM and PSEG files, 2026-12-02 (NC-A06 0x08029027, LINKER-B01 0xB004D335, WP-500-N08 0x0809D697)"
       },
@@ -18761,7 +18765,7 @@
        "evidence": "nd-lang tools/image/nd500-probes/G321F.PLNC, G321G.PLNC, G321H.PLNC, lane 2, 2026-12-01 and 2026-12-02"
       }
      ],
-     "note": "The ND-500 entry is the hand-written mon_321B_UEAdministrator. Three arguments: the function, the user (0 or 1), and a descriptor [byte count:4][area address:4], the form WP-500-N08 uses (call 37000000321B, 3, function, user, descriptor at 0x0809D6DC). The count is unsigned and cut at 48. Function 1 copies count bytes of UEDAT into the area; function 2 copies count bytes from the area into UEDAT. A function above 8 (unsigned, -1 too): the normal return, W1 174B, nothing written (G321N). Stop by name: functions 3 to 8 (no ND-500 program found calls them), function 0 (153B, not understood), a user other than 0 and 1, function 2 with an odd count (ndmonlib BUGS.md M33, M42)."
+     "note": "The ND-500 entry is the hand-written mon_321B_UEAdministrator. Three arguments: the function, the user (0 or 1), and a descriptor [byte count:4][area address:4], the form WP-500-N08 uses (call 37000000321B, 3, function, user, descriptor at 0x0809D6DC). The count is unsigned and cut at 48. Function 1 copies count bytes of UEDAT into the area; function 2 copies count bytes from the area into UEDAT. A function above 8 (unsigned, -1 too): the normal return, W1 174B, nothing written (G321N); function 0 with a descriptor: W1 201B, nothing written (G321P; a plain integer there gave 153B, the bad-address answer, not detected). Stop by name: functions 3 to 8 (no ND-500 program found calls them), a user other than 0 and 1, function 2 with an odd count (ndmonlib BUGS.md M33, M42)."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
@@ -18785,8 +18789,8 @@
    "bugs": [
     {
      "id": "M33",
-     "title": "321B UEAdministrator from the ND-500 with a function outside 1 to 8 (above 8 built 2026-12-11; function 0 open)",
-     "state": "open"
+     "title": "321B UEAdministrator from the ND-500 with a function outside 1 to 8 (fixed 2026-12-11)",
+     "state": "fixed"
     },
     {
      "id": "M42",
@@ -18801,6 +18805,11 @@
    "changes": [
     {
      "date": "2026-12-10",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-11",
      "what": null,
      "by": null
     },
