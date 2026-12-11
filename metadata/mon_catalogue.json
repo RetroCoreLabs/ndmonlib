@@ -12,8 +12,8 @@
    "not started": 26
   },
   "with_variants": 4,
-  "validated_mismatches": 0,
-  "open_bugs": 64,
+  "validated_mismatches": 1,
+  "open_bugs": 65,
   "cpu": {
    "nd100": {
     "calls_with_form": 111,
@@ -72,7 +72,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 19
+    "score": 20
    },
    {
     "octal": "267B",
@@ -5910,6 +5910,11 @@
    },
    "bugs": [
     {
+     "id": "M120",
+     "title": "70B from an ND-100 program reads the command name its own way, not as SINTRAN's SINCO/COMAB (open, 2026-12-11)",
+     "state": "open"
+    },
+    {
      "id": "M93",
      "title": "70B from an ND-100 program with a text that begins with spaces: built as measured (fixed, 2026-12-09)",
      "state": "fixed"
@@ -5989,8 +5994,10 @@
     }
    ],
    "variant_summary": null,
-   "validated_problems": [],
-   "complexity": 19
+   "validated_problems": [
+    "registered VALIDATED, but BUGS.md has open M120"
+   ],
+   "complexity": 20
   },
   {
    "octal": "71B",

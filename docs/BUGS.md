@@ -8,6 +8,29 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M120 - 70B from an ND-100 program reads the command name its own way, not as SINTRAN's SINCO/COMAB (open, 2026-12-11)
+
+`mon_command_line_nd100` (70B) still cuts the name at a space or comma and looks it up with the
+two-pass `mon_command_find`; the @ prompt already reads it with `s3cp_sinco_word` and `s3cp_comab`
+(the L07 carve: SINCO 051611B, ABL1 035457B, COMAB 035344B). Measured on lane 2 with nd-lang probes
+MONNC and MONND (2026-12-11, nd-lang `docs/measurements/moncall-70b-lookup-lane2-2026-12-11.md`), the
+same PMONND:PROG then run in nd100x --shell:
+
+| Text given to 70B | SINTRAN III | ndmonlib |
+|---|---|---|
+| `CC(X)`, `CC(X) HELLO` | nothing printed (CC: the name ends at `(`) | `"CC(X)"` NO SUCH FILE NAME |
+| `CC(X)WHO-IS-ON` | nothing printed | not run (the program stopped before it) |
+| `TERMINAL-MODE-MODE,,N,N,,` | `"TERMINAL-MODE-MODE"` TOO LONG PARAMETER | stopped by name |
+| ` WHO-IS-ON`, `  WHO-IS-ON` (leading spaces) | nothing printed | nothing printed (equal) |
+| `WHO-IS-ON-ON`, `WHO-WHO-IS-ON` | the name in quotes, NO SUCH FILE NAME | equal |
+| ` CC X`, `TERM-MO,,N,N,,`, `T-M,,N,N,,`, ` TERMINAL-MODE,,N,N,,` | nothing printed | equal |
+
+Every case came back at P+1 with A D T X as loaded, on both. `W-I-O`, `WHO-IS` and `W-IS-ON` ran
+WHO-IS-ON on lane 2; ndmonlib stops by name there (WHO-IS-ON is not built through 70B). The fix is to read
+the name with `s3cp_sinco_word` and look it up with `s3cp_comab`, as the @ prompt does; not done yet.
+Not known: why TERMINAL-MODE-MODE gives TOO LONG PARAMETER (a program name longer than 16 characters is
+the first guess, NOT VALIDATED).
+
 ## M119 - A remote LIST-FILES or COPY-FILE held the SINTRAN thread until the other system answered (fixed, 2026-12-11)
 
 - **What was wrong:** `src/cosmos/mon_fa_client.c` ran the COSMOS conversation in a loop
