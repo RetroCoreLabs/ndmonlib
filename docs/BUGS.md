@@ -1664,7 +1664,9 @@ The ND-100 form was measured on lane 2 with nd-lang probes MONIB, MONIC and MONI
 the function code, the array length and the array; D T X not read. `mon_work_336B_Terminal` carries
 out 301B and 303B (get SCSI device definition) with the definitions of the lane-2 pack, a fixed
 table: functions 300B and 302B, which would change it, stop by name. Length 0 gives 354B, a device
-outside the manual's list 174B (measured for 7 and 2226B only; any other such device stops by name),
+outside the manual's list 174B (measured for 7, 2200B-2205B, 2226B-2231B, 2236B and 2237B; any other
+such device stops by name), except 2206B and 2207B, also outside the list, which are devices of the pack
+(1 0 0; probe MONNA, 2026-12-11: the call the four S3-CONFIG programs make),
 function 77B 201B. Every other function from an ND-100 program stops by name until it is measured.
 Not known: whether 303B ("current", SINTRAN memory) differs from 301B (image) after a 300B; what
 "logical unit number generated" (word 2) is for a device that has no definition.

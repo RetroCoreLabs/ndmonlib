@@ -255,6 +255,10 @@ MonResult mon_336B_Terminal(MonContext* ctx) {
  *   functions 301B and 303B   the skip return, A 0, array words 2-4 the device's definition
  *   length 0                  P+1, A 354B, array kept (301B)
  *   a device not in the list  P+1, A 174B, array kept (7, 2226B)
+ *   2206B, 2207B              as the manual's devices: 1 0 0 (MONNA, 2026-12-11; not in the
+ *                             manual's list, yet SCSI devices of the lane-2 pack)
+ *   2200B-2205B, 2226B-2231B, P+1, A 174B, array kept, for 301B and 303B alike (MONNA)
+ *   2236B, 2237B
  *   function 77B              P+1, A 201B (MONIA case 6)
  *   function 12B              length 2: P+1, A 356B on a 7-bit line; length 0 or 1: P+1, A 354B
  *                             (MONIF, 2026-12-09)
@@ -281,6 +285,9 @@ static const IomtyScsiDefinition iomty_scsi_definitions[] = {
     {02220, 0, 0, 0}, {02221, 0, 0, 0}, {02222, 0, 0, 0}, {02223, 0, 0, 0},
     {02224, 0, 0, 0}, {02225, 0, 0, 0}, {02232, 1, 0, 0}, {02233, 1, 0, 0},
     {02234, 0, 0, 0}, {02235, 0, 0, 0},
+    /* not in the manual's list; measured with nd-lang probe MONNA (2026-12-11), the device the
+     * four S3-CONFIG programs ask for with 303B, and the one after it */
+    {02206, 1, 0, 0}, {02207, 1, 0, 0},
 };
 
 #define IOMTY_SCSI_COUNT (sizeof iomty_scsi_definitions / sizeof iomty_scsi_definitions[0])
@@ -340,8 +347,11 @@ MonResult mon_work_336B_Terminal(MonContext* ctx, MonArgs_336B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    if (device == 07u || device == 02226u) {
-        mon_set_error(ctx, 0174);   /* illegal parameter (MONID W, X, [) */
+    /* illegal parameter: 7 and 2226B (MONID W, X, [), 2200B-2205B, 2226B-2231B, 2236B, 2237B
+     * (MONNA, 301B and 303B). Any other device was not measured and stops by name. */
+    if (device == 07u || (device >= 02200u && device <= 02205u) || (device >= 02226u && device <= 02231u)
+        || device == 02236u || device == 02237u) {
+        mon_set_error(ctx, 0174);
         return MON_ERROR;
     }
     snprintf(reason, sizeof reason,

@@ -462,6 +462,33 @@ static void test_336B(void)
     check(run_nd100(&ctx, &c, 0336) == MON_SUCCESS && c.skip == 1 && nd100_mem[04435] == 0
               && nd100_mem[04436] == 0 && nd100_mem[04437] == 0,
           "ND-100 336B 301B device 2220B: skip, 2220B 0 0 0 (MONID M)");
+    /* MONNA (nd-lang docs/measurements/moncall-336b-nd100-2026-12-05.md, section MONNA, 2026-12-11):
+     * 2206B and 2207B are SCSI devices of the lane-2 pack (1 0 0), with 303B as with 301B; 2200B-2205B,
+     * 2226B-2231B, 2236B and 2237B give 174B. */
+    iomty_case(&c, 0303, 4, 02206);
+    check(run_nd100(&ctx, &c, 0336) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0
+              && c.d == 1 && c.t == 0113 && c.x == 3 && nd100_mem[04434] == 02206
+              && nd100_mem[04435] == 1 && nd100_mem[04436] == 0 && nd100_mem[04437] == 0,
+          "ND-100 336B 303B device 2206B, the four S3-CONFIG programs' call: skip, A 0, 2206B 1 0 0 (MONNA G)");
+    iomty_case(&c, 0301, 4, 02207);
+    check(run_nd100(&ctx, &c, 0336) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0
+              && nd100_mem[04435] == 1 && nd100_mem[04436] == 0 && nd100_mem[04437] == 0,
+          "ND-100 336B 301B device 2207B: skip, A 0, 2207B 1 0 0 (MONNA V)");
+    {
+        static const uint16_t no_dev[] = {02200, 02201, 02202, 02203, 02204, 02205,
+                                          02226, 02227, 02230, 02231, 02236, 02237};
+        int ok = 1;
+        for (size_t i = 0; i < sizeof no_dev / sizeof no_dev[0]; i++) {
+            iomty_case(&c, 0303, 4, no_dev[i]);
+            ok &= run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0
+                  && c.a == 0174 && nd100_mem[04435] == 0 && nd100_mem[04436] == 5 && nd100_mem[04437] == 044;
+            iomty_case(&c, 0301, 4, no_dev[i]);
+            ok &= run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0
+                  && c.a == 0174 && nd100_mem[04435] == 0 && nd100_mem[04436] == 5 && nd100_mem[04437] == 044;
+        }
+        check(ok, "ND-100 336B 301B and 303B, devices 2200B-2205B, 2226B-2231B, 2236B, 2237B: P+1, A 174B, "
+                  "array kept (MONNA A-F, I-T, W and the five after it)");
+    }
     iomty_case(&c, 0301, 4, 07);
     check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0174
               && c.d == 1 && c.t == 0113 && c.x == 3 && nd100_mem[04435] == 0 && nd100_mem[04436] == 5,

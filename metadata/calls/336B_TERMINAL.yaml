@@ -310,6 +310,8 @@ calling:
         evidence: nd-lang tools/image/nd100-probes/MONID.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-05)
       - what: 'Function 12B (set/reset 8-bit unmodified I/O), the call COS-CONN-TO-E02 makes (length 2, array 0 and its argument, D=1), on the console (a line with 7-bit characters): length 2 with arrays [0, 0] [0, 1] [1, 0] [1, 1] [0, 2] [7, 0]: P+1, A 356B NOT 8 BITS CHARACTER LENGTH, array and D T X kept; length 0 or 1: P+1, A 354B. A line with 8-bit characters was not measured and stops by name.'
         evidence: nd-lang tools/image/nd100-probes/MONIF.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-09)
+      - what: 'Functions 303B and 301B for devices 2200B-2207B, 2226B-2231B, 2236B and 2237B (none in the manual''s list): 2206B and 2207B the skip return, A 0, words 2-4 1 0 0, 303B as 301B; every other one P+1 A 174B, array kept. 2206B is the device the four S3-CONFIG programs ask for with 303B.'
+        evidence: nd-lang tools/image/nd100-probes/MONNA.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-11)
     handler_check:
       ndmonlib: src/handlers/mon_336B_Terminal.c (mon_work_336B_Terminal)
   nd500:
@@ -326,3 +328,8 @@ changes:
     old: (functions 301B and 303B only; 12B stopped by name)
     new: 'function 12B: length 2 P+1 A 356B on a 7-bit line, length 0 or 1 P+1 A 354B'
     why: 'COS-CONN-TO-E02 stopped in sintranx at MON 336 function 12B (nd-lang docs/measurements/d100-copy-connect-to-2026-12-09.md). Measured on lane 2 with probe MONIF (nd-lang).'
+  - date: '2026-12-11'
+    field: calling.nd100.measured
+    old: (301B and 303B for the manual's devices, 7 and 2226B only)
+    new: '301B and 303B for 2206B and 2207B: 1 0 0; 2200B-2205B, 2226B-2231B, 2236B, 2237B: P+1 A 174B'
+    why: 'S3-CONFIG, S3-CONFIGURATION, S3-CONFIG-C00 and S3-CONFIG-D00 stopped at 336B function 303B with device 2206B in the nd100x shell (ndmonlib M66). Measured on lane 2 with probe MONNA (nd-lang).'
