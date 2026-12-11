@@ -52,6 +52,11 @@ typedef struct MonLogIn
  *  @param l The log-in. @param session Its session. */
 void mon_login_begin(MonLogIn *l, MonSession *session);
 
+/** @brief The date line and the version line (" SINTRAN III - VSX/500 L" CR LF) on the session's console, the
+ *         bytes mon_login_begin prints after its first CR LF; for a host that prints them at boot.
+ *  @param session The session whose console gets them. */
+void mon_login_print_header(MonSession *session);
+
 /** @brief One typed byte: echo, name editing (ctrl-A and DEL take a character back, ctrl-Q the line),
  *         CR, ESCAPE. The password is not echoed and not edited.
  *  @param l The log-in. @param ch The byte. @return MON_LOGIN_MORE or MON_LOGIN_CHECK. */

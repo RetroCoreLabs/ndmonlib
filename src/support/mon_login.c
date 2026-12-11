@@ -84,6 +84,14 @@ static void refusal(const MonSession *s)
     }
 }
 
+/* The date line and " SINTRAN III - VSX/500 L" CR LF, as the log-in header prints them (and as a host
+ * prints them at boot, sintranx D15). */
+void mon_login_print_header(MonSession *session)
+{
+    date_line(session);
+    put(session, " SINTRAN III - VSX/500 L\r\n");
+}
+
 void mon_login_begin(MonLogIn *l, MonSession *session)
 {
     memset(l, 0, sizeof *l);
@@ -98,8 +106,7 @@ void mon_login_begin(MonLogIn *l, MonSession *session)
     }
     session->logging_in = true;
     put(session, "\r\n");
-    date_line(session);
-    put(session, " SINTRAN III - VSX/500 L\r\n");
+    mon_login_print_header(session);
     if (mon_system()->system_name[0] != '\0')
     {
         put(session, mon_system()->system_name);

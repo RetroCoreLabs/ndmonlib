@@ -117,6 +117,14 @@ static void typed(MonLogIn *l, const char *text)
     }
 }
 
+/* The date line and the version line alone, for a host that prints them at boot (sintranx D15):
+ * the same bytes mon_login_begin prints between its first CR LF and the blank line before ENTER. */
+static void boot_header(void)
+{
+    mon_login_print_header(&s_a);
+    check(told(DATE " SINTRAN III - VSX/500 L\r\n"), "mon_login_print_header: the date line, the version line");
+}
+
 static void log_in(void)
 {
     MonLogIn l;
@@ -1829,6 +1837,7 @@ int main(void)
     mon_clock_set_deterministic(MON_CLOCK_PINNED_EPOCH_DEFAULT);
     users_file();
     list();
+    boot_header();
     log_in();
     commands();
     starts();
