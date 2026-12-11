@@ -1063,10 +1063,28 @@ void mon_command_put_line(MonCommandLines* lines, const char* s) {
 
 /* A listing's refusal: printed, or kept until the output file is there. */
 /* The COSMOS file-access client's hook for a name on another system (mon_command.h, BUGS.md M91). */
+static void remote_put(void* ctx, const char* line);
 static MonCommandRemoteFiles s_remote_files;
+static int s_remote_set;
 
-void mon_command_set_remote_files(MonCommandRemoteFiles hook) {
-    s_remote_files = hook;
+void mon_command_set_remote_files(const MonCommandRemoteFiles* hook) {
+    if (hook && hook->start && hook->poll && hook->drop) {
+        s_remote_files = *hook;
+        s_remote_set = 1;
+    } else {
+        memset(&s_remote_files, 0, sizeof s_remote_files);
+        s_remote_set = 0;
+    }
+}
+
+int mon_command_remote_poll_lines(MonCommandLines* lines, char* why, size_t why_max) {
+    if (!s_remote_set)
+        return not_measured(why, why_max, "the links to other systems were taken away while the command ran");
+    return s_remote_files.poll(remote_put, lines, why, why_max);
+}
+
+void mon_command_remote_drop(MonSession* s) {
+    if (s_remote_set && s) s_remote_files.drop(s);
 }
 
 static void remote_put(void* ctx, const char* line) {
@@ -1087,10 +1105,11 @@ int mon_command_is_remote_name(const char* name) {
 
 static int remote_files(int command, const char* name, MonCommandLines* lines, char* why, size_t why_max) {
     const char* me = mon_config_get_current_user();
-    if (!s_remote_files)
-        return not_measured(why, why_max, "a file name on another system: no COSMOS file-access "
-                            "client in this host"); /* BUGS.md M91 */
-    return s_remote_files(command, name, me ? me : "", remote_put, lines, why, why_max);
+    (void)lines; /* the lines come at the end, through mon_command_remote_poll_lines */
+    if (!s_remote_set)
+        return not_measured(why, why_max, "files on other systems cannot be reached here: this program "
+                            "has no links to other systems"); /* BUGS.md M91 */
+    return s_remote_files.start(command, name, me ? me : "", why, why_max);
 }
 
 static int list_refuse(MonCommandLines* lines, uint32_t code) {
@@ -1158,7 +1177,7 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
              * programs are not loaded, asked OUTPUT FILE: and printed FILE-ACCESS REENTRANT SEGMENTS NOT LOADED
              * (260B; nd-lang docs/measurements/command-params-lane2-2026-12-09.md). With a COSMOS file-access client
              * in this host it was not measured, and it is not the client's SYS(USER). form (is_remote_name). */
-            if (!s_remote_files) return list_refuse(lines, 0260u /* mon_error_text.c */);
+            if (!s_remote_set) return list_refuse(lines, 0260u /* mon_error_text.c */);
             return not_measured(why, why_max, "LIST-FILES (USER). with no system name while a COSMOS "
                                 "file-access client is there (not measured)");
         }

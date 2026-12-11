@@ -202,13 +202,46 @@ static uint32_t host_pump(void *ctx)
     return s_now;
 }
 
-static XmsgNode *host_node(void *ctx, const char *system, uint16_t *peer_node, uint16_t *peer_system)
+static int host_reach(void *ctx, const char *system, XmsgNode **node, uint16_t *peer_node,
+                      uint16_t *peer_system)
 {
     (void)ctx;
-    if (strcmp(system, "D102") != 0) return NULL;
+    if (strcmp(system, "D102") != 0) return -1;
+    *node = &s_a;
     *peer_node = 102;
     *peer_system = 102;
-    return &s_a;
+    return 1;
+}
+
+static uint32_t host_now(void *ctx)
+{
+    (void)ctx;
+    return s_now;
+}
+
+static int s_wakes;
+static void host_wake(void *ctx)
+{
+    (void)ctx;
+    s_wakes++;
+}
+
+/* What the SINTRAN thread does between calls: the links run one millisecond, then the jobs step. */
+static void sintran_thread_turn(void)
+{
+    (void)host_pump(NULL);
+    mon_fa_client_step();
+}
+
+/* The terminal's wait: turns until the job's end (at most limit turns). */
+static int wait_end(MonCommandLines *lines, char *why, size_t why_max, uint32_t limit)
+{
+    int r = MON_COMMAND_REMOTE;
+    for (uint32_t i = 0; i < limit && r == MON_COMMAND_REMOTE; i++) {
+        sintran_thread_turn();
+        r = mon_command_remote_poll_lines(lines, why, why_max);
+    }
+    return r;
 }
 
 static void bring_up(void)
@@ -249,7 +282,7 @@ static void bring_up(void)
 
 static void listing_from_the_capture(void)
 {
-    MonFaClientHost host = {NULL, host_node, host_pump};
+    MonFaClientHost host = {NULL, host_reach, host_now, host_wake};
     MonCommandLines lines;
     char why[300] = "";
     int r;
@@ -258,7 +291,7 @@ static void listing_from_the_capture(void)
     mon_fa_client_set_host(NULL);
     memset(&lines, 0, sizeof lines);
     r = mon_command_list_files_to("D102(SYS).,TERMINAL", &lines, why, sizeof why);
-    check(r == MON_COMMAND_NOT_SUPPORTED && strstr(why, "file-access client") != NULL && strstr(why, "M91") == NULL,
+    check(r == MON_COMMAND_NOT_SUPPORTED && strstr(why, "cannot be reached here") != NULL && strstr(why, "M91") == NULL,
           "no file-access client: LIST-FILES D102(SYS). stops by name");
     free(lines.buf);
 
@@ -266,7 +299,11 @@ static void listing_from_the_capture(void)
     mon_fa_client_set_host(&host);
     memset(&lines, 0, sizeof lines);
     why[0] = '\0';
+    s_wakes = 0;
     r = mon_command_list_files_to("d102(sys).,terminal", &lines, why, sizeof why);
+    check(r == MON_COMMAND_REMOTE && lines.n == 0, "LIST-FILES d102(sys). begins a job and returns at once");
+    if (r == MON_COMMAND_REMOTE) r = wait_end(&lines, why, sizeof why, 200000u);
+    check(s_wakes == 1 && mon_fa_client_jobs() == 0, "the job's end woke the terminal once, and the job is gone");
     if (r != MON_COMMAND_DONE) printf("  why: %s\n", why);
     check(r == MON_COMMAND_DONE, "LIST-FILES d102(sys). ran against the captured server");
     check(s_compared == 4 && s_mismatch == 0, "the letter, the reserve, its acknowledgement and the first walk request equal the capture");
@@ -303,7 +340,7 @@ static void listing_from_the_capture(void)
  * the apostrophe (libxmsg BUGS.md C1), so the rest is left to libxmsg's own replay. */
 static void copy_from_the_capture(void)
 {
-    MonFaClientHost host = {NULL, host_node, host_pump};
+    MonFaClientHost host = {NULL, host_reach, host_now, host_wake};
     char why[300] = "";
     char path[200];
     uint8_t *want = malloc(18u * FA_DATA_BYTES), *got = NULL;
@@ -319,6 +356,8 @@ static void copy_from_the_capture(void)
     bring_up();
     mon_fa_client_set_host(&host);
     r = mon_command_copy_file("\"patch:out\",d102(system).patch-file:out", why, sizeof why);
+    check(r == MON_COMMAND_REMOTE, "COPY-FILE from D102 begins a job and returns at once");
+    if (r == MON_COMMAND_REMOTE) r = wait_end(NULL, why, sizeof why, 200000u);
     if (r != MON_COMMAND_DONE) printf("  why: %s\n", why);
     check(r == MON_COMMAND_DONE, "COPY-FILE from D102 ran against the captured server");
     check(s_compared == 1 && s_mismatch == 0, "the letter equals the capture");
@@ -343,6 +382,59 @@ static void copy_from_the_capture(void)
     mon_fa_client_set_host(NULL);
 }
 
+/* BUGS.md M112: a server that never answers. The command returns at once with a job; while the job
+ * waits, another command is carried out on the same thread (before the fix the remote command held
+ * that thread until the client gave up); the job ends by the client's own timeout and says so; a
+ * job given up (the window closed) is freed when the client's teardown ends. */
+static void quiet_server(void)
+{
+    MonFaClientHost host = {NULL, host_reach, host_now, host_wake};
+    MonCommandLines lines, other;
+    char why[300] = "";
+    int r;
+
+    s_ev = k_fa_list_events;
+    s_n = 0; /* nothing comes back */
+    s_compare = 0u;
+    s_c_seen = s_s_next = 0;
+    s_mismatch = s_compared = 0;
+    bring_up();
+    mon_fa_client_set_host(&host);
+    s_wakes = 0;
+    memset(&lines, 0, sizeof lines);
+    r = mon_command_list_files_to("D102(SYSTEM).,TERMINAL", &lines, why, sizeof why);
+    check(r == MON_COMMAND_REMOTE, "LIST-FILES to a quiet server returns at once with a job");
+    for (int i = 0; i < 500; i++) sintran_thread_turn();
+    check(mon_command_remote_poll_lines(&lines, why, sizeof why) == MON_COMMAND_REMOTE,
+          "after 500 ms the job still waits, and the poll does not");
+    memset(&other, 0, sizeof other);
+    r = mon_command_list_files_to(",TERMINAL", &other, why, sizeof why);
+    check(r == MON_COMMAND_DONE, "meanwhile another command (a local LIST-FILES) is carried out");
+    free(other.buf);
+    memset(&other, 0, sizeof other);
+    check(mon_command_list_files_to("D102(SYSTEM).,TERMINAL", &other, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+              strstr(why, "already running") != NULL,
+          "a second remote command at the same terminal stops by name");
+    free(other.buf);
+    r = wait_end(&lines, why, sizeof why, 700000u);
+    check(r == MON_COMMAND_NOT_SUPPORTED && strstr(why, "D102") != NULL && s_wakes == 1 && lines.n == 0,
+          "the quiet server's job ends by the client's timeout, by name, with no line printed");
+    check(mon_fa_client_jobs() == 0, "and the job is gone");
+
+    /* given up while it waits */
+    memset(&lines, 0, sizeof lines);
+    r = mon_command_list_files_to("D102(SYSTEM).,TERMINAL", &lines, why, sizeof why);
+    check(r == MON_COMMAND_REMOTE, "a second job begins");
+    for (int i = 0; i < 100; i++) sintran_thread_turn();
+    mon_command_remote_drop(mon_session());
+    for (int i = 0; i < 100000 && mon_fa_client_jobs() > 0; i++) sintran_thread_turn();
+    check(mon_fa_client_jobs() == 0, "a job given up is freed when the client's teardown ends");
+    check(mon_command_remote_poll_lines(&lines, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+          "and the terminal has no job to collect");
+    free(lines.buf);
+    mon_fa_client_set_host(NULL);
+}
+
 int main(void)
 {
     char path[200];
@@ -361,6 +453,7 @@ int main(void)
     name_forms();
     listing_from_the_capture();
     copy_from_the_capture();
+    quiet_server();
     (void)snprintf(path, sizeof path, "rm -rf %s", s_root);
     if (system(path) != 0) printf("  could not remove %s\n", s_root);
     return test_finish("fa_client");

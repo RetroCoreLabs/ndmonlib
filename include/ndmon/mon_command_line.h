@@ -22,6 +22,10 @@
  *         wait step.wait_ms, watching the terminal for ESCAPE;
  *         r = mon_command_wait_end(escaped, &step);
  *     }
+ *     while (r == MON_COMMAND_REMOTE) {                 (another system's files: a job runs)
+ *         wait on this terminal's own thread, never on the SINTRAN thread;
+ *         r = mon_command_remote_poll(&step);
+ *     }
  *
  * Nothing waits inside. The question that is open belongs to the session.
  *
@@ -113,6 +117,15 @@ int mon_command_answer(const char* answer, MonCommandStep* step);
  * wait before its time. Prints what SINTRAN III prints after the wait and returns MON_COMMAND_DONE,
  * or MON_COMMAND_NOT_SUPPORTED with step->why for an end that was not measured. */
 int mon_command_wait_end(bool escaped, MonCommandStep* step);
+
+/* MON_COMMAND_REMOTE (mon_command.h): LIST-FILES or COPY-FILE with a name on another system has
+ * begun a job, and nothing waited for the other system. The host waits on the terminal's own
+ * thread, never on the thread that owns the SINTRAN state (every other terminal's calls run there
+ * meanwhile), and calls this on that thread, the session served, until it gives something other
+ * than MON_COMMAND_REMOTE: then the lines are printed (or written to the output file) and it is
+ * MON_COMMAND_DONE, or MON_COMMAND_NOT_SUPPORTED with step->why. mon_command_cancel gives the job
+ * up (the window closed). BUGS.md M119. */
+int mon_command_remote_poll(MonCommandStep* step);
 
 /* Drops the question open in the served session, if any, and wipes what was typed. */
 void mon_command_cancel(void);

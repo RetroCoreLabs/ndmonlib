@@ -81,6 +81,7 @@ struct MonCommandPending {
     int asked;
     MonPasswordJob job;
     bool job_open;
+    bool remote;               /* a job on another system's files runs for this line (MON_COMMAND_REMOTE) */
     /* change_password and whole hand on a question taken from a step's why text, so the prompt
      * holds as much as that text does */
     char prompt[sizeof(((MonCommandStep*)0)->why)];
@@ -99,6 +100,7 @@ static void drop(struct MonCommandPending* p) {
 }
 
 void mon_command_pending_drop(MonSession* s) {
+    if (s->pending_command && s->pending_command->remote) mon_command_remote_drop(s);
     drop(s->pending_command);
     s->pending_command = NULL;
 }
@@ -2477,6 +2479,44 @@ static int end(int r) {
     return r;
 }
 
+/* The same, except for a job on another system's files: the record stays, marked, until
+ * mon_command_remote_poll gives the end (it holds the output file's name). */
+static int end_or_remote(struct MonCommandPending* p, int r) {
+    if (r != MON_COMMAND_REMOTE) return end(r);
+    p->remote = true;
+    return r;
+}
+
+int mon_command_remote_poll(MonCommandStep* step) {
+    MonSession* s = mon_session();
+    struct MonCommandPending* p = s ? s->pending_command : NULL;
+    const bool mine = p && p->remote;
+    const char* out = "";
+    MonCommandLines lines = {0};
+    int r;
+    /* LIST-FILES <remote name>,<output file>: the lines go to the file, as run_list_files does for a
+     * local listing. With no record (mon_command_list_files called straight) the terminal. */
+    if (mine && strcmp(p->row->name, "LIST-FILES") == 0) out = field(&p->fields, 1);
+    const bool to_file = out[0] && !output_is_terminal(out);
+    r = mon_command_remote_poll_lines(to_file ? &lines : NULL, step->why, sizeof step->why);
+    if (r == MON_COMMAND_REMOTE) {
+        free(lines.buf);
+        return r;
+    }
+    if (r == MON_COMMAND_DONE && to_file) {
+        const int w = output_write(out, &lines, step->why, sizeof step->why);
+        if (w < 0) r = MON_COMMAND_NOT_SUPPORTED;
+        else if (w > 0) (void)refuse((uint32_t)w);
+        else if (lines.error) (void)refuse(lines.error);
+    }
+    free(lines.buf);
+    if (mine) {
+        p->remote = false; /* the job is gone already */
+        return end(r);
+    }
+    return r;
+}
+
 static int prompt_count(const Row* row) {
     int n = 0;
     while (n < 4 && row->prompts[n]) n++;
@@ -2495,12 +2535,12 @@ static int go_on(struct MonCommandPending* p, MonCommandStep* step) {
     if (f->n < want && mon_mode_running() && row->job != JOB_ASKS) {
         if (row->job == JOB_NOT_MEASURED)
             return end(no(step->why, sizeof step->why, "a question of this command inside a MODE job (not measured)"));
-        return end(row->fn(f, p->params, step->why, sizeof step->why));
+        return end_or_remote(p, row->fn(f, p->params, step->why, sizeof step->why));
     }
     if (f->n < want) return ask(p, row->prompts[f->n], false, step);
     const int r = row->fn(f, p->params, step->why, sizeof step->why);
     if (r == MON_COMMAND_WAIT) step->wait_ms = s_hold_ms;
-    return end(r);
+    return end_or_remote(p, r);
 }
 
 /* The cut of a line or an answer into the fields. An answer with nothing in it is one empty

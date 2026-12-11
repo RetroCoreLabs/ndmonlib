@@ -29,6 +29,13 @@ typedef struct MonCommandLines
 /* A line of a listing: to lines, or to the console when lines is NULL. */
 void mon_command_put_line(MonCommandLines *lines, const char *s);
 
+/* The served session's job on another system's files (mon_command.h MonCommandRemoteFiles): its
+ * poll, the lines to lines or the console when NULL; MON_COMMAND_REMOTE while it runs. */
+int mon_command_remote_poll_lines(MonCommandLines *lines, char *why, size_t why_max);
+
+/* Gives up session s's job on another system's files, if any. */
+void mon_command_remote_drop(MonSession *s);
+
 /* mon_command_list_files with its lines, and its refusal, kept in lines; at the console when NULL. */
 int mon_command_list_files_to(const char *params, MonCommandLines *lines, char *why, size_t why_max);
 

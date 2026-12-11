@@ -8,6 +8,23 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M119 - A remote LIST-FILES or COPY-FILE held the SINTRAN thread until the other system answered (fixed, 2026-12-11)
+
+- **What was wrong:** `src/cosmos/mon_fa_client.c` ran the COSMOS conversation in a loop
+  (`while (!done) pump()`, up to 10 minutes) inside the command. In sintranx the command runs on
+  the one kernel thread, so while a slow or silent server was asked, every other terminal's and
+  program's monitor calls waited (nd-lang `docs/analysis-cosmos-xmsg-placement.md`).
+- **Fix:** the command starts a job and returns `MON_COMMAND_REMOTE` at once. The host steps the
+  jobs after each call (`mon_fa_client_step`) and the terminal that typed the command waits on its
+  own thread, asking with `mon_command_remote_poll`. The host gives the link (`reach`, never
+  waits), the time (`now`) and a wake (`wake`) through `MonFaClientHost`. A host with no
+  `MonFaClientHost` (nd100x and nd500x in shell mode) stops a remote name with a plain text.
+- **Test:** `test/unit/test_fa_client.c` `quiet_server`: against a server that never answers, the
+  command returns at once, a local LIST-FILES runs while the job waits, the job ends by the
+  client's own timeout, and a job given up is freed. The two capture replays still match.
+- **Not measured, stays as before:** what SINTRAN prints for ESCAPE during a remote command
+  (ESCAPE is not read during the wait), and for a server that goes silent (M91).
+
 ## M117 - ND-100 form of 151B GetRTAddress (2026-12-11): built as measured; an empty or odd name open (open, 2026-12-11)
 
 Measured on lane 2 with nd-lang probe MONMC (SYSTEM on terminal 1, private pack copy), nd-lang `docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md`; built

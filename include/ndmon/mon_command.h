@@ -144,13 +144,25 @@ int mon_command_copy_file_given(const char* dest, const char* src, char* why, si
 /* A file name on another system (D100(SYSTEM). and the other forms of src/cosmos/mon_fa_client.h)
  * is handed to a hook that the COSMOS file-access client installs (mon_fa_client_set_host); with
  * no hook such a name stops by name. For LIST-FILES name is the file name; for COPY-FILE it is
- * "<destination>,<source>" as typed, one of them remote. The hook prints through put(put_ctx, line) and returns
- * MON_COMMAND_DONE, or MON_COMMAND_NOT_SUPPORTED with why. BUGS.md M91. */
+ * "<destination>,<source>" as typed, one of them remote. BUGS.md M91, M119.
+ *
+ * Nothing waits for the other system: start begins a job for the served session and returns
+ * MON_COMMAND_REMOTE (or MON_COMMAND_NOT_SUPPORTED with why); the command functions above then give
+ * MON_COMMAND_REMOTE too, and the host waits on the terminal's own thread and calls
+ * mon_command_remote_poll (mon_command_line.h) on the SINTRAN thread until it gives something else.
+ * poll: MON_COMMAND_REMOTE while the job runs; at its end the lines through put(put_ctx, line) and
+ * MON_COMMAND_DONE, or MON_COMMAND_NOT_SUPPORTED with why; the job is gone afterwards. drop: the
+ * session's job, if any, is given up (its window closed, a new line began). */
 enum { MON_COMMAND_REMOTE_LIST = 1, MON_COMMAND_REMOTE_COPY = 2 };
-typedef int (*MonCommandRemoteFiles)(int command, const char* name, const char* local_user,
-                                     void (*put)(void* ctx, const char* line), void* put_ctx,
-                                     char* why, size_t why_max);
-void mon_command_set_remote_files(MonCommandRemoteFiles hook);
+enum { MON_COMMAND_REMOTE = 11 }; /* a job on another system's files runs: mon_command_remote_poll */
+struct MonSession;
+typedef struct MonCommandRemoteFiles {
+    int (*start)(int command, const char* name, const char* local_user, char* why, size_t why_max);
+    int (*poll)(void (*put)(void* ctx, const char* line), void* put_ctx, char* why, size_t why_max);
+    void (*drop)(struct MonSession* session);
+} MonCommandRemoteFiles;
+/* hook NULL: none (a remote name stops by name). The table is copied. */
+void mon_command_set_remote_files(const MonCommandRemoteFiles* hook);
 
 /* WHO-IS-ON: an empty line, then a line for each session on the list (mon_session_add) with a user
  * logged in, in number order, the number in decimal, "===>" on the own line:

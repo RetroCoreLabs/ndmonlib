@@ -10,7 +10,8 @@
  * runs as a session on a libxmsg node. ndmonlib's links to other systems are libxmsg nodes
  * (src/net/mon_xmsg_net.c, one per link), so the client is attached to the node of the link to the
  * named system, beside the link's own session; it does not go through the XMSG kernel's port table.
- * The host gives that node and runs the links while a command waits (MonFaClientHost).
+ * The host gives that node and ticks the links (MonFaClientHost); the command is a job stepped
+ * on the SINTRAN thread and never holds that thread while the other system answers.
  *
  * The remote name forms on INPUT, each from a measurement:
  *   SYS(USER).            every file of USER on SYS. LIST-FILES D19999(SYSTEM). reached the file
@@ -57,28 +58,40 @@ typedef struct MonFaRemoteName {
  *  @return MON_FA_NAME_REMOTE, MON_FA_NAME_LOCAL (out untouched), or MON_FA_NAME_STOP with why. */
 int mon_fa_remote_name(const char *text, MonFaRemoteName *out, char *why, size_t why_max);
 
-/* What the host gives: the link to a system and a way to run the links while a command waits. */
+/* What the host gives. Nothing here waits: a command on another system's files is a job that the
+ * host steps (mon_fa_client_step) on the thread that owns the SINTRAN state, after every call it
+ * runs, while the terminal that typed the command waits on its own thread and asks for the end
+ * with mon_command_remote_poll (mon_command_line.h). A host that gives no MonFaClientHost (nd100x
+ * and nd500x in shell mode today) gets a plain stop for a remote name (mon_command.c). */
 typedef struct MonFaClientHost {
     void *ctx;
-    /* The ready node of the link to the system named `system` ("D100"), with the peer's node and
-     * system numbers; NULL when there is no such link (the command then stops by name). */
-    XmsgNode *(*node_for)(void *ctx, const char *system, uint16_t *peer_node, uint16_t *peer_system);
-    /* Run the links once: read what came in, tick. Returns the time now in milliseconds. */
-    uint32_t (*pump)(void *ctx);
+    /* The link to the system named `system` ("D100"): 1 ready, with its node and the peer's node
+     * and system numbers set; 0 not ready yet (asked again at the next step); -1 no such link, or
+     * the link stopped (the command then stops by name). Never waits. */
+    int (*reach)(void *ctx, const char *system, XmsgNode **node, uint16_t *peer_node,
+                 uint16_t *peer_system);
+    /* The time now in milliseconds. */
+    uint32_t (*now)(void *ctx);
+    /* A job has ended: wake the terminal waiting for it (it then calls mon_command_remote_poll).
+     * Called on the SINTRAN thread; may be NULL (the waiter then looks again on its own). */
+    void (*wake)(void *ctx);
 } MonFaClientHost;
 
-/** @brief Install the host, or NULL to remove it. Also installs the remote-file hook of the
- *         command layer (mon_command_set_remote_files). */
+/** @brief Install the host, or NULL to remove it. Also installs the remote-file hooks of the
+ *         command layer (mon_command_set_remote_files). Removing it ends every job at once (the
+ *         links go with it); a terminal still waiting gets a stop by name. */
 void mon_fa_client_set_host(const MonFaClientHost *host);
 
-/* Where a command's lines go. */
-typedef void (*MonFaPut)(void *ctx, const char *line);
+/** @brief Step every job once: reach the link, start the conversation, end a job past its time.
+ *         The conversation itself runs in the link's node, which the host ticks. Never waits.
+ *         The host calls it on the SINTRAN thread after every call it runs. */
+void mon_fa_client_step(void);
 
-/** @brief LIST-FILES with a remote name, listed on the terminal: one line a file,
- *         "FILE n : SYS.(DIRECTORY:USER)NAME:TYPE;VERSION" CR LF.
- *  @param local_user Who asks, in the reserve. @return 0 done; -1 stopped by name (why). */
-int mon_fa_client_list(const MonFaRemoteName *nm, const char *local_user, MonFaPut put, void *put_ctx,
-                       char *why, size_t why_max);
+/** @brief Jobs held: running, or ended and not yet collected by mon_command_remote_poll. */
+size_t mon_fa_client_jobs(void);
+
+/* The most jobs at once, one a terminal. One more stops by name. */
+#define MON_FA_CLIENT_JOBS 8u
 
 #ifdef __cplusplus
 }
