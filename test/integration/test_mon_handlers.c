@@ -34,6 +34,8 @@
 #include "ndmon/mon_clock.h"
 #include "mon_terminal_input.h"
 #include <ftw.h>
+#include <pthread.h>
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8514,7 +8516,45 @@ static void test_nd100_315B(void) {
           "ND-100 315B function 1 (create): not built, stops by name (M116)");
 }
 
+
+/* D8: mon_wait_time is one host wait for the whole time, ended early only by a wake. */
+struct wake_case { volatile int flag; int use_wake; };
+static void* wake_case_thread(void* arg) {
+    struct wake_case* w = arg;
+    struct timespec d = {0, 100 * 1000000L};
+    nanosleep(&d, NULL);
+    if (w->use_wake) mon_wait_stop(&w->flag, 1);
+    else __atomic_store_n(&w->flag, 1, __ATOMIC_RELEASE);
+    return NULL;
+}
+static int64_t wake_case_ms(struct wake_case* w, int64_t timeout_ms, MonWaitResult* r) {
+    pthread_t th;
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    pthread_create(&th, NULL, wake_case_thread, w);
+    *r = mon_wait_time((void*)&w->flag, 0, timeout_ms);
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    pthread_join(th, NULL);
+    return (int64_t)(t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
+}
+static void test_wait_time_wake(void) {
+    MonWaitResult r;
+    struct wake_case a = {0, 1};
+    int64_t ms = wake_case_ms(&a, 10000, &r);
+    check(r == MON_WAIT_ABORTED && ms >= 90 && ms < 2000, "mon_wait_stop ends a 10 s wait at once, ABORTED");
+    /* A flag set with no wake is not polled: the one wait runs to its end. */
+    struct wake_case b = {0, 0};
+    ms = wake_case_ms(&b, 600, &r);
+    /* At its end it looks at the flag first: ABORTED. */
+    check(r == MON_WAIT_ABORTED && ms >= 590,
+          "a stop flag set with no wake: the wait runs its whole time (no polling), then ABORTED");
+    struct wake_case c = {1, 0};
+    check(mon_wait_time((void*)&c.flag, 0, 10000) == MON_WAIT_ABORTED, "a flag already set: ABORTED at once");
+    check(mon_wait_time(NULL, 0, 50) == MON_WAIT_TIMEOUT, "no flag: TIMEOUT after the time");
+}
+
 int main(void) {
+    test_wait_time_wake();
     printf("MON handler integration tests\n\n");
     setup();
 

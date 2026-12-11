@@ -15,15 +15,27 @@
 #include <time.h>
 
 /* A wait for time to pass (104B): MonCallWait.wait with context the run's stop flag, or NULL. Touches no
- * SINTRAN state. MON_WAIT_TIMEOUT after timeout_ms, MON_WAIT_ABORTED when the flag is set
- * (looked at every 20 ms). */
+ * SINTRAN state. One host wait for the whole time: MON_WAIT_TIMEOUT after timeout_ms,
+ * MON_WAIT_ABORTED when the flag is set and the wait is woken (mon_wait_stop, or the flag set and
+ * then mon_wait_wake). A flag set with no wake is seen only at the end of the time. */
 MonWaitResult mon_wait_time(void* context, uint64_t ticket, int64_t timeout_ms);
+
+/* For the host: ends every mon_wait_time made at this moment early, so that each looks at its stop
+ * flag again. Any thread may call it. */
+void mon_wait_wake(void);
+
+/* For the host: sets a run's stop flag (stop may be NULL) to value and then wakes the waits
+ * (mon_wait_wake). The way to stop a run that may be in a 104B wait. A console wait of the host's
+ * own (ConsoleIO.wait_for_input_until) is the host's to end: mon_wait_time_or_typed gives it the
+ * whole time left. */
+void mon_wait_stop(volatile int* stop, int value);
 
 /* A wait for time to pass that a typed byte ends (104B, mon_clock_hold_call_typed): context the
  * served session's hold_wait (MonSession.hold_wait). Reads no byte and touches no other SINTRAN
  * state. MON_WAIT_WOKEN at once when a byte is typed (ConsoleIO.wait_for_input_until),
- * MON_WAIT_TIMEOUT after timeout_ms, MON_WAIT_ABORTED when the stop flag is set (looked at every
- * 20 ms, as mon_wait_time). */
+ * MON_WAIT_TIMEOUT after timeout_ms, MON_WAIT_ABORTED when the stop flag is set and the console's
+ * wait returns (it is given the whole time left in one call; the host ends it when it stops the
+ * run). */
 MonWaitResult mon_wait_time_or_typed(void* context, uint64_t ticket, int64_t timeout_ms);
 
 /* For a handler: the call cannot be answered yet. Nothing is committed; the handler returns

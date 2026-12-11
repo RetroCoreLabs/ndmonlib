@@ -99,6 +99,12 @@ if(NOT TARGET cjson_objects)
     )
 endif()
 target_link_libraries(mon PRIVATE cjson_objects)
+# mon_wait_time and mon_wait_wake (mon_clock.c) wait on a pthread condition; Windows uses its own
+# condition variables.
+if(NOT WIN32)
+    find_package(Threads REQUIRED)
+    target_link_libraries(mon PUBLIC Threads::Threads)
+endif()
 if(WIN32)
     target_link_libraries(mon PUBLIC bcrypt) # BCryptGenRandom (mon_password.c)
 endif()

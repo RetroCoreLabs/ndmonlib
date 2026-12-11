@@ -12,6 +12,8 @@
 #include <string.h>
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <pthread.h>
 #endif
 
 
@@ -270,6 +272,69 @@ int mon_clock_hold_call_typed(MonContext* ctx, int64_t ms, const char* reason) {
     return 1;
 }
 
+/* The wake of the waits (mon_wait_wake): one lock and one condition for the whole process. It holds
+ * no SINTRAN state, only the means to end a wait early; a wake ends every wait that is made at that
+ * moment, and each looks again at its own stop flag. */
+#ifdef _WIN32
+static SRWLOCK            s_wake_lock = SRWLOCK_INIT;
+static CONDITION_VARIABLE s_wake_cond = CONDITION_VARIABLE_INIT;
+#else
+static pthread_mutex_t s_wake_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t  s_wake_cond;
+static pthread_once_t  s_wake_once = PTHREAD_ONCE_INIT;
+
+static void wake_init(void) {
+    pthread_condattr_t a;
+    (void)pthread_condattr_init(&a);
+#ifndef __APPLE__
+    (void)pthread_condattr_setclock(&a, CLOCK_MONOTONIC);   /* macOS: a relative wait below */
+#endif
+    (void)pthread_cond_init(&s_wake_cond, &a);
+    (void)pthread_condattr_destroy(&a);
+}
+#endif
+
+void mon_wait_wake(void) {
+#ifdef _WIN32
+    AcquireSRWLockExclusive(&s_wake_lock);
+    WakeAllConditionVariable(&s_wake_cond);
+    ReleaseSRWLockExclusive(&s_wake_lock);
+#else
+    (void)pthread_once(&s_wake_once, wake_init);
+    (void)pthread_mutex_lock(&s_wake_lock);
+    (void)pthread_cond_broadcast(&s_wake_cond);
+    (void)pthread_mutex_unlock(&s_wake_lock);
+#endif
+}
+
+void mon_wait_stop(volatile int* stop, int value) {
+    if (stop) __atomic_store_n(stop, value, __ATOMIC_RELEASE);
+    mon_wait_wake();
+}
+
+/* Waits on the wake condition for at most ms, the lock held. Returns at a wake, at the end of the
+ * time or spuriously: the caller looks at its flag and the clock again. */
+static void wake_wait_locked(int64_t ms) {
+#ifdef _WIN32
+    (void)SleepConditionVariableSRW(&s_wake_cond, &s_wake_lock, ms > 0x7FFFFFFELL ? 0x7FFFFFFEu : (DWORD)ms, 0);
+#elif defined(__APPLE__)
+    struct timespec rel;
+    rel.tv_sec = (time_t)(ms / 1000);
+    rel.tv_nsec = (long)((ms % 1000) * 1000000L);
+    (void)pthread_cond_timedwait_relative_np(&s_wake_cond, &s_wake_lock, &rel);
+#else
+    struct timespec abs;
+    (void)clock_gettime(CLOCK_MONOTONIC, &abs);
+    abs.tv_sec += (time_t)(ms / 1000);
+    abs.tv_nsec += (long)((ms % 1000) * 1000000L);
+    if (abs.tv_nsec >= 1000000000L) {
+        abs.tv_sec += 1;
+        abs.tv_nsec -= 1000000000L;
+    }
+    (void)pthread_cond_timedwait(&s_wake_cond, &s_wake_lock, &abs);
+#endif
+}
+
 MonWaitResult mon_wait_time_or_typed(void* context, uint64_t ticket, int64_t timeout_ms) {
     const struct MonHoldWait* hw = (const struct MonHoldWait*)context;
     struct timespec t0, t1;
@@ -280,11 +345,11 @@ MonWaitResult mon_wait_time_or_typed(void* context, uint64_t ticket, int64_t tim
         (void)clock_gettime(CLOCK_MONOTONIC, &t1);
         const int64_t gone = (int64_t)(t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
         if (gone >= timeout_ms) return MON_WAIT_TIMEOUT;
-        /* The console's wait returns at once when a byte is typed. It is given at most 20 ms at a
-         * time only so that the stop flag is looked at as often as mon_wait_time looks at it: the
-         * host sets that flag without waking the console. */
-        const int64_t part = timeout_ms - gone < 20 ? timeout_ms - gone : 20;
-        const int got = hw->console->wait_for_input_until(hw->console->context, hw->seen, part);
+        /* The console's wait is given the whole time that is left, in one call. It returns at once
+         * when a byte is typed; the host that sets the stop flag (mon_wait_stop) makes this wait
+         * return too, as it is the host's own console. Back early with no byte: the flag and the
+         * clock are looked at again. */
+        const int got = hw->console->wait_for_input_until(hw->console->context, hw->seen, timeout_ms - gone);
         if (got > 0) return MON_WAIT_WOKEN;   /* a byte typed: the call looks at it (an ESCAPE breaks) */
         if (got < 0) {                        /* no byte can come: the time only */
             return mon_wait_time((void*)hw->stop, ticket, timeout_ms - gone);
@@ -295,15 +360,36 @@ MonWaitResult mon_wait_time_or_typed(void* context, uint64_t ticket, int64_t tim
 MonWaitResult mon_wait_time(void* context, uint64_t ticket, int64_t timeout_ms) {
     const volatile int* stop = (const volatile int*)context;
     struct timespec t0, t1;
+    MonWaitResult r;
     (void)ticket;
     (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+#ifdef _WIN32
+    AcquireSRWLockExclusive(&s_wake_lock);
+#else
+    (void)pthread_once(&s_wake_once, wake_init);
+    (void)pthread_mutex_lock(&s_wake_lock);
+#endif
+    /* The flag is looked at with the lock held: a host that sets it and then wakes (mon_wait_stop)
+     * cannot slip its wake in between the look and the wait. */
     for (;;) {
-        if (stop && __atomic_load_n(stop, __ATOMIC_ACQUIRE)) return MON_WAIT_ABORTED;
+        if (stop && __atomic_load_n(stop, __ATOMIC_ACQUIRE)) {
+            r = MON_WAIT_ABORTED;
+            break;
+        }
         (void)clock_gettime(CLOCK_MONOTONIC, &t1);
         const int64_t gone = (int64_t)(t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
-        if (gone >= timeout_ms) return MON_WAIT_TIMEOUT;
-        host_sleep(timeout_ms - gone < 20 ? timeout_ms - gone : 20);
+        if (gone >= timeout_ms) {
+            r = MON_WAIT_TIMEOUT;
+            break;
+        }
+        wake_wait_locked(timeout_ms - gone);   /* the whole time left, in one wait */
     }
+#ifdef _WIN32
+    ReleaseSRWLockExclusive(&s_wake_lock);
+#else
+    (void)pthread_mutex_unlock(&s_wake_lock);
+#endif
+    return r;
 }
 
 void mon_clock_reset_session(void) {
