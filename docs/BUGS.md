@@ -1640,7 +1640,11 @@ at generation and taken from the table.
 Open, each stops by name:
 - function 3 with a value that would be written, and 15B (on/off, which lane 2 wrote): no save area is kept here;
   a descriptor element written (DEWRITE);
-- function 6 with a subindex other than 0 (DELOGNO);
+- function 6 of 47B (LINE-PRINTER TYPE) with a subindex other than 0 (DELOGNO over LPDESC). Function 6 of 42B
+  (DELOGNO over HDDESC) is built since 2026-12-11 from nd-lang probes MONMT and MONMU on lane 2 (nd-lang
+  `docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md`): as SYSTEM the skip return with the logical
+  device number of the element (1360B-1372B for subindexes 1-6, 700B-712B for 7-14B), A D T X as loaded, 15B
+  3201B; user RT 25B for subindexes 1-15B. test_calling test_343B_nd100_f6_hdlc: 13 checks failed before;
 - function 5 of 20B (RTFREE, free user RT programs) and 21B (SGFREE, free user segments): counts from SINTRAN's
   tables that ndmonlib has no model of (lane 2 gave 222B and 1623B as SYSTEM, 2026-12-11);
 - the array entries 36B, 37B, 41B with a subindex other than 0: function 2 of 36B subindex 1 wrote more than the

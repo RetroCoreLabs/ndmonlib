@@ -241,6 +241,18 @@ MonResult mon_work_343B_Configuration(MonContext* ctx, MonArgs_343B* a) {
     }
     if (func == 6u) {   /* V:343B.nd100_f6 */
         if (sub == 0u) return confg_error(ctx, 03201);   /* MONMA: 42B and 47B, subindex 0, 3201B */
+        if (index == 042u) {   /* V:343B.nd100_f6_hdlc */
+            /* DELOGNO: DEMOVE over HDDESC ("IF SUBIDEX=0 OR >> DENUMB GO FAR ILLIDX"), then the
+             * element's logical device number (RP-P2-CONFG.NPL). Lane 2 as SYSTEM, nd-lang probes MONMT
+             * and MONMU (2026-12-11): the skip return, these numbers for subindexes 1-14B, 3201B for
+             * 15B; A, D, T, X as loaded. The table is the lane-2 system's generation. */
+            static const uint16_t hdlc_lnum[014] = {01360, 01362, 01364, 01366, 01370, 01372,
+                                                    0700,  0702,  0704,  0706,  0710,  0712};
+            if (sub > 014u) return confg_error(ctx, 03201);
+            a->Value[0] = hdlc_lnum[sub - 1u];
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
         return confg_stop(ctx, "the special function was not measured", func, index, sub);
     }
     const ConfgDescr* d = confg_descr_of(index);

@@ -586,6 +586,36 @@ static void test_343B_nd100_f6(void)
           "ND-100 343B function 6 index 47B subindex 1: not measured, stopped by name");
 }
 
+/* Function 6 of 42B (HDLC TYPE, DELOGNO over HDDESC in RP-P2-CONFG.NPL), nd-lang probes MONMT and MONMU on
+ * lane 2 (2026-12-11, nd-lang docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md): as SYSTEM the skip
+ * return with the logical device number of the element in the value word for subindexes 1-14B, A and X as
+ * loaded, D and T 0 as loaded; 15B gives P+1 A 3201B, the value kept. As user RT P+1 A 25B for every
+ * subindex 1-15B, the value kept. */
+static void test_343B_nd100_f6_hdlc(void)
+{
+    static const uint16_t lnum[014] = {01360, 01362, 01364, 01366, 01370, 01372,
+                                       0700, 0702, 0704, 0706, 0710, 0712};
+    MonContext ctx; MonNd100 c;
+    for (uint16_t sub = 1; sub <= 014; sub++) {
+        confg_case_sub(&c, 6, 042, sub, 0123456);
+        check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+                  c.a == 04462 && c.x == 04470 && nd100_mem[04461] == lnum[sub - 1],
+              "ND-100 343B function 6 index 42B subindex 1-14B: skip, the logical device number (MONMU)");
+    }
+    confg_case_sub(&c, 6, 042, 015, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201 &&
+              nd100_mem[04461] == 0123456, "ND-100 343B function 6 index 42B subindex 15B: 3201B (MONMT, MONMU)");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "RT");
+    confg_case_sub(&c, 6, 042, 1, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 025 &&
+              nd100_mem[04461] == 0123456, "ND-100 343B function 6 index 42B subindex 1 by user RT: 25B (MONMU)");
+    confg_case_sub(&c, 6, 042, 015, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 025,
+          "ND-100 343B function 6 index 42B subindex 15B by user RT: 25B before the subindex check (MONMU)");
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+}
+
 /* A subindex: the plain entries ignore it (MONMB subindex 5), the descriptor entries read an element
  * (MONMB, MONMD), the arrays stop by name. */
 static void test_343B_nd100_subindex(void)
@@ -729,6 +759,7 @@ static void test_343B(void)
     test_343B_nd100_terminals();
     test_343B_nd100_f0_above_6();
     test_343B_nd100_f6();
+    test_343B_nd100_f6_hdlc();
     test_343B_nd100_subindex();
     memcpy(ses->user, saved_user, sizeof saved_user);
 }
