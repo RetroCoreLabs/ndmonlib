@@ -304,9 +304,9 @@ Measured on lane 2 with nd-lang probes MONWE, MONWF and MONWG (user SYSTEM on te
   0 in the head words and in the object, user and bit file pointers, the free pages (a 1 GB ceiling
   less the pages of the host files) in words 19 and 20; A 1 as lane 2 gave for PACK-ONE. Not as
   the real pack: the head words (150004 001100 0 002500 0 on lane 2), the pointers and the page
-  count. Stop by name: a directory index other than 0 (lane 2 gave 25B words of 0 and A 1 for
-  directory 1; which indexes give an error not measured), and a root whose pages cannot be counted
-  or pass the ceiling. The ND-500 entry gave -1; it now stops by name (no ND-500 form measured).
+  count. Other indexes built 2026-12-11 (nd-lang probes MONRH, MONRI on lane 2): 1 to 55B skip,
+  A 1, 25B words of 0; 56B to 77777B P+1 with 174B; bit 15 set P+1 with 021B. Stop by name: a root
+  whose pages cannot be counted or pass the ceiling. The ND-500 entry gave -1; it now stops by name (no ND-500 form measured).
 - Not done: 315B LAMUFunction (TELNET-SERV-B05, XBU0001R), not measured.
 
 ## M104 - ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)
@@ -3090,6 +3090,16 @@ every code not in that file stops 64B and 65B by name. At 1101B SINTRAN stopped 
 OUTSIDE SEGMENT BOUNDS: its lookup reads past its tables, so the remaining codes need SINTRAN's message
 tables read from the carve (or a sweep that starts each code in its own program) before they can be
 built. 334B is unchanged.
+
+
+## M118 - 221B CreateFile from the ND-100 with a start page and a page count: the answer needs the pack's page map (open, 2026-12-11)
+
+Measured on lane 2 with nd-lang probe MONRJ (nd-lang docs/measurements/moncall-244b-260b-221b-nd100-2026-12-11.md):
+start pages 1, 5, 100000B, 177777B and A 1 D 0 gave 072B SPACE ALREADY ALLOCATED, A 177777B D 177777B gave
+100B OUTSIDE DEVICE LIMITS, start 60000B with 2 pages made the file, and 60000B again 072B. The answer
+depends on which pages of the pack are free; the host file layer has no pack and no page map, so the case
+stops by name (mon_221B_CreateFile.c). Building it needs a decision on what a host directory's "pages" are
+(IN-COS-BAS-F03 is the one program seen with it).
 
 ## M45 - 323B SegmentOverlay from an ND-100 program: only SegmentNo 0 is built (open)
 

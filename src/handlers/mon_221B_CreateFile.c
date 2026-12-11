@@ -68,8 +68,9 @@ MonResult mon_work_221B_CreateFile(MonContext* ctx, MonArgs_221B* a) {
     char filename[65];
     mon_text_to_cstring(a->FileName, a->FileName_len, filename, (int)sizeof filename);
     if (a->StartAddress != 0u && a->NoOfPages != 0u) {
+        /* BUGS.md M118: measured (MONRJ), the answer depends on the pack page map */
         mon_request_halt(ctx, "CreateFile (221B) from an ND-100 program with a start address "
-                              "and a page count, both not 0, was not measured");
+                              "and a page count, both not 0: SINTRAN answers by the free pages of the pack, which the host has not got");
         return MON_ERROR;
     }
     return create_file(ctx, filename, a->StartAddress, a->NoOfPages);

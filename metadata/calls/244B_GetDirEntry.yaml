@@ -128,18 +128,19 @@ emulation:
     sends for a remote GetDirEntry (one routine, mon_file_directory_entry, the owner's decision
     2026-12-09): the name PACK-ONE' in bytes 10 to 25, 0 in bytes 0 to 9 and 26 to 37, the free
     pages (a ceiling of 524288 pages of 2048 bytes less the pages of the host files) in bytes 38
-    to 41, high word first. A directory index other than 0 stops by name. The ND-500 entry stops by name (no ND-500 form measured; it gave -1 before).
+    to 41, high word first. Directory 1 to 55B: skip, A 1, 25B words of 0; 56B to 77777B: P+1 with 174B; bit 15 set: P+1 with 021B (lane 2, MONRH, MONRI). The ND-500 entry stops by name (no ND-500 form measured; it gave -1 before).
   verified:
     - claim: "Directory 0 on the lane-2 pack: skip, A 1, PACK-ONE' in words 5 to 9 (ndmonlib gives the same name and flag)."
       evidence: "nd-lang tools/image/nd100-probes/MONWE.MAC row e (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md); ndmonlib test_mon_handlers test_nd100_batch4"
   unverified:
     - "The head words (150004 001100 0 002500 0 on lane 2), the object, user and bit file pointers and the page counts are not the real pack's: ndmonlib gives 0 and the host page count by the owner's decision (ndmonlib BUGS M105, M90)."
-    - "Directory 1 gave 25B words of 0 and A 1 on lane 2; which directory indexes give an error was not measured. ndmonlib stops by name for every index other than 0."
 calling:
   nd100:
     measured:
       - what: 'T 0, X the buffer, A 0: skip, A 1 (the flag: spare-track allocation), D T X as loaded, 25B words written: 150004 001100 0 002500 0 050101 041513 026517 047105 023400 0 0 0 040000 044374 040000 044376 0 044044 0 011572 (the name PACK-ONE'' in words 5 to 9). T 1: skip, A 1, 25B words of 0.'
         evidence: 'nd-lang tools/image/nd100-probes/MONWE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md) rows e and f'
+      - what: 'Other directory indexes, X the buffer filled with 177777B: 1, 2, 3, 4, 37B, 40B and every index 41B to 55B skip with A 1 and 25B words of 0; every index 56B to 76B, and 77B, 100B, 377B, 400B, 1000B, come back at P+1 with A 174B, the buffer not written; 100000B, 140000B, 177775B, 177776B at P+1 with A 021B. D T X as loaded.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONRH.MAC and MONRI.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, private pack copies, 2026-12-11 (nd-lang docs/measurements/moncall-244b-260b-221b-nd100-2026-12-11.md)'
     available: true
     params:
       - {name: DirectoryIndex, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT DIRIX; bit 15 a remote system'}}
@@ -165,3 +166,8 @@ changes:
     old: (none)
     new: 'emulation: partial; the ND-100 entry gives the file layer directory entry for index 0, A 1'
     why: 'the owner decided the entry is the one the COSMOS file server sends (FILE-MANAGER of the sintranx sweep stopped at 244B)'
+  - date: '2026-12-11'
+    field: emulation, calling.nd100 measured
+    old: 'a directory index other than 0 stops by name'
+    new: '1 to 55B an entry of zeros and A 1, 56B to 77777B 174B, bit 15 set 021B (MONRH, MONRI)'
+    why: 'sintranx PLAN.md H11 (OEA-AREAS-A00, OEV-VERIF-A00 ask for directory 1)'

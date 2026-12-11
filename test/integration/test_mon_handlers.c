@@ -2349,8 +2349,32 @@ static void test_nd100_batch4(void) {
         for (int k = 0; same && k < (int)MON_FILE_DIR_ENTRY_BYTES; k += 2)
             if (m50_mem[0400 + k / 2] != (uint16_t)((entry[k] << 8) | entry[k + 1])) same = 0;
         check(same, "ND-100 244B: the words are mon_file_directory_entry's, the entry the file server sends");
-        check(nd100_regs(&ctx, &c, 0244, 0, 0400) == MON_ERROR && ctx.halt_requested,
-              "ND-100 244B directory 33B (not 0): stops by name (M105)");
+        /* Other directory indexes (nd-lang probes MONRH, MONRI on lane 2): 1 to 55B skip with A 1
+         * and 25B words of 0; 56B to 77777B P+1 with 174B; a negative index P+1 with 021B; the
+         * buffer is not written at P+1. */
+        static const struct { uint16_t t; int skip; uint16_t a; const char *what; } g[] = {
+            {1, 1, 1, "ND-100 244B directory 1: skip, A 1, an entry of zeros (MONRH)"},
+            {055, 1, 1, "ND-100 244B directory 55B: skip, A 1, an entry of zeros (MONRI)"},
+            {056, 0, 0174, "ND-100 244B directory 56B: P+1, 174B, the buffer not written (MONRI)"},
+            {01000, 0, 0174, "ND-100 244B directory 1000B: P+1, 174B (MONRH)"},
+            {0100000, 0, 021, "ND-100 244B directory 100000B: P+1, 021B (MONRI)"},
+            {0177776, 0, 021, "ND-100 244B directory 177776B: P+1, 021B (MONRH)"},
+        };
+        for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
+            memset(m50_mem, 0377, sizeof m50_mem);
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 0; c.d = 0; c.t = g[k].t; c.x = 0400;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 0244;
+            const MonResult r2 = mon_nd100_dispatch(&ctx, &c);
+            int buf_ok = 1;
+            for (int w = 0; w < 025; w++) if (m50_mem[0400 + w] != (g[k].skip ? 0u : 0177777u)) buf_ok = 0;
+            if (m50_mem[0425] != 0177777) buf_ok = 0;
+            check(!ctx.halt_requested && c.skip == g[k].skip && c.a == g[k].a && c.t == g[k].t && buf_ok &&
+                      (r2 == MON_SUCCESS) == (g[k].skip == 1),
+                  g[k].what);
+        }
     }
     console->logged_in = console_in;
 }

@@ -1780,8 +1780,18 @@ static void user_control(void)
     check(answered(0, 0240) && s_cpu.t == 1, "260B T 1, A 156B: P+1, A 240B");
     call(&s, 0260, "", 0, 1);
     check(answered(0, 0240) && s_cpu.t == 1, "260B T 1, A 0: P+1, A 240B");
-    call(&s, 0260, "", 0156, 2);
-    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "260B") != NULL, "260B T 2: not measured, stops by name");
+    /* Other devices (nd-lang probes USCNB with A 0, USCNC with A 156B, lane 2): the same answer */
+    static const uint16_t devs[] = {0, 2, 5, 040, 0400, 0177776};
+    for (size_t k = 0; k < sizeof devs / sizeof devs[0]; k++) {
+        call(&s, 0260, "", 0156, devs[k]);
+        check(answered(0, 0240) && s_cpu.t == devs[k] && !s_ctx.halt_requested, "260B T another device, A 156B: P+1, A 240B (USCNC)");
+        call(&s, 0260, "", 0, devs[k]);
+        check(answered(0, 0240) && s_cpu.t == devs[k] && !s_ctx.halt_requested, "260B T another device, A 0: P+1, A 240B (USCNB)");
+    }
+    mon_session_set_terminal(&s, 2);
+    call(&s, 0260, "", 0156, 1);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "260B") != NULL,
+          "260B from a program on terminal 2: not measured, stops by name");
     (void)mon_session_serve(before);
 }
 

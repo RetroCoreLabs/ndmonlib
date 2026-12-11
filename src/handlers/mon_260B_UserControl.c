@@ -7,8 +7,10 @@
  *
  * From an ND-100 background program on terminal 1 with T 1: back at P+1 with A 240B (ILLEGAL DEVICE
  * TYPE) for A 156B and A 0; T as it was (nd-lang docs/measurements/user-control-2026-12-07.md, probe
- * USCNA, lane 2). Not measured, stopped by name: any other T, another terminal, an RT program, the
- * ND-500 form.
+ * USCNA, lane 2). The same for T 0, 2, 5, 6, 7, 11B, 37B-44B, 77B, 100B, 400B and 177776B with A 0
+ * (probe USCNB) and T 0, 2, 5, 40B, 177776B with A 156B (USCNC; nd-lang
+ * docs/measurements/moncall-244b-260b-221b-nd100-2026-12-11.md). Not measured, stopped by name: another
+ * terminal, an RT program, the ND-500 form.
  */
 
 #include "mon.h"
@@ -17,13 +19,14 @@
 
 MonResult mon_work_260B_UserControl(MonContext* ctx, MonArgs_260B* a) {
     const MonSession* s = mon_session();
-    if (s->rt_program != NULL || s->terminal_no != 1u || a->DeviceNo != 1u) {
-        mon_request_halt(ctx, "UserControl (260B) other than of device 1 from a background program on "
-                              "terminal 1 was not measured");
+    if (s->rt_program != NULL || s->terminal_no != 1u) {
+        mon_request_halt(ctx, "UserControl (260B) from an RT program or from a program on another terminal "
+                              "than 1 was not measured");
         return MON_ERROR;
     }
+    (void)a->DeviceNo;
     (void)a->Value;
-    mon_set_error(ctx, 0240); /* measured: ILLEGAL DEVICE TYPE for A 156B and 0 */
+    mon_set_error(ctx, 0240); /* measured: ILLEGAL DEVICE TYPE for every T and for A 156B and 0 */
     return MON_ERROR;
 }
 

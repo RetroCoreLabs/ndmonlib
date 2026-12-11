@@ -18,6 +18,7 @@
 #include "mon_calling_gen.h"
 #include "mon_file_table.h"
 #include <stdio.h>
+#include <string.h>
 
 MonResult mon_244B_GetDirEntry(MonContext* ctx) {
     /* No ND-500 form was measured: stop by name, never a made-up answer (BUGS M105). It gave -1 before. */
@@ -35,14 +36,35 @@ MonResult mon_244B_GetDirEntry(MonContext* ctx) {
  * from the host files). The flag is 1, what lane 2 gave for PACK-ONE (the manual: 1 or 5 spare-track
  * allocation, 3 none).
  *
- * Stop by name (BUGS M105): a directory index other than 0 (lane 2 gave an entry of zeros and A 1
- * for directory 1; which indexes give an error was not measured), and a root whose pages cannot be
- * counted or pass the 1 GB ceiling. */
+ * Other directory indexes, measured on lane 2 with nd-lang probes MONRH and MONRI
+ * (docs/measurements/moncall-244b-260b-221b-nd100-2026-12-11.md): 1 to 55B skip with A 1 and an
+ * entry of 25B words of 0 (no directory entered there: the host has one directory, index 0);
+ * 56B to 77777B come back at P+1 with 174B ILLEGAL PARAMETER; an index with bit 15 set at P+1 with
+ * 021B ILLEGAL CHARACTER IN PARAMETER. At P+1 the buffer is not written. 55B is the last index of
+ * the lane-2 SINTRAN's directory table.
+ *
+ * Stop by name (BUGS M105): a root whose pages cannot be counted or pass the 1 GB ceiling. */
 #define GDIEN_FLAG_PACK_ONE 1u
+#define GDIEN_LAST_INDEX 055u   /* lane 2: 55B skipped, 56B gave 174B (MONRI) */
 
 MonResult mon_work_244B_GetDirEntry(MonContext* ctx, MonArgs_244B* a) {
     static char why[300];   /* mon_request_halt keeps the pointer */
     char reason[200];
+    const uint16_t index = (uint16_t)a->DirectoryIndex;
+    if (index & 0100000u) {          /* MONRH 177776B, MONRI 100000B 140000B 177775B */
+        mon_set_error(ctx, 021);
+        return MON_ERROR;
+    }
+    if (index > GDIEN_LAST_INDEX) {  /* MONRH 77B to 1000B, MONRI 56B to 76B */
+        mon_set_error(ctx, 0174);
+        return MON_ERROR;
+    }
+    if (index != 0u) {               /* MONRH 1 to 40B, MONRI 41B to 55B: no directory entered */
+        memset(a->DirEntry, 0, MON_FILE_DIR_ENTRY_BYTES);
+        a->DirEntry_len = MON_FILE_DIR_ENTRY_BYTES;
+        a->Flag = GDIEN_FLAG_PACK_ONE;
+        return MON_SUCCESS;
+    }
     if (mon_file_directory_entry(a->DirectoryIndex, a->DirEntry, reason, sizeof reason) != 0) {
         snprintf(why, sizeof why, "GetDirEntry (244B) from the ND-100, directory %oB: %s", /* BUGS.md M105 */
                  (unsigned)a->DirectoryIndex, reason);
