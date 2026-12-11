@@ -10297,7 +10297,7 @@
     },
     {
      "id": "M103",
-     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1, 2 and 3 built; 152B, 250B and 254B measured, not built (open, 2026-12-09)",
      "state": "open"
     },
     {
@@ -15143,7 +15143,7 @@
     },
     {
      "id": "M103",
-     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1, 2 and 3 built; 152B, 250B and 254B measured, not built (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -15487,7 +15487,7 @@
     },
     {
      "id": "M103",
-     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1, 2 and 3 built; 152B, 250B and 254B measured, not built (open, 2026-12-09)",
      "state": "open"
     }
    ],
@@ -19289,7 +19289,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_327B_FileSystemFunction.c",
-   "stop_sites": 6,
+   "stop_sites": 7,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -19334,7 +19334,7 @@
    "bugs": [
     {
      "id": "M103",
-     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1 and 2 built; 327B function 3, 152B, 250B and 254B measured, not built (open, 2026-12-09)",
+     "title": "ND-100 forms of the second batch (2026-12-09): 327B functions 1, 2 and 3 built; 152B, 250B and 254B measured, not built (open, 2026-12-09)",
      "state": "open"
     },
     {
@@ -19384,11 +19384,16 @@
      "date": "2026-12-09",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 14
+   "complexity": 15
   },
   {
    "octal": "330B",
