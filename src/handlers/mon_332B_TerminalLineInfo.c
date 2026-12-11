@@ -8,9 +8,11 @@
  * From an ND-100 background program on terminal 1 with T 1: functions 1, 2, 0 and 2 again the skip
  * return with A 0 (the line information is 0 with continue on and off); function 3 back at P+1 with
  * 201B; T as it was (nd-lang docs/measurements/terminal-line-info-2026-12-07.md, probe TLINA, lane 2).
+ * The same four answers from a background program on a telnet terminal (terminal 39 of the nd100x terminal
+ * server), T 1 (nd-lang docs/measurements/terminal-line-info-telnet-2026-12-11.md, probe TLINA, lane 2).
  * Functions 0 and 1 are kept (mon_set_continue_after_errors); what they change was not measured.
- * Not measured, stopped by name: a function code above 3 or negative, a device other than 1, a terminal
- * other than 1, an RT program, and the ND-500 form.
+ * Not measured, stopped by name: a function code above 3 or negative, a device other than 1, a program
+ * with no terminal, an RT program, and the ND-500 form.
  */
 
 #include "mon.h"
@@ -24,8 +26,12 @@ MonResult mon_work_332B_TerminalLineInfo(MonContext* ctx, MonArgs_332B* a) {
         mon_request_halt(ctx, "TerminalLineInfo (332B) from an RT program was not measured");
         return MON_ERROR;
     }
-    if (s->terminal_no != 1u || a->DeviceNo != 1u) {
-        mon_request_halt(ctx, "TerminalLineInfo (332B) of a device or on a terminal other than 1 was not measured");
+    if (s->terminal_no == 0u) {
+        mon_request_halt(ctx, "TerminalLineInfo (332B) from a program with no terminal was not measured");
+        return MON_ERROR;
+    }
+    if (a->DeviceNo != 1u) {
+        mon_request_halt(ctx, "TerminalLineInfo (332B) of a device other than 1 was not measured");
         return MON_ERROR;
     }
     switch (a->FunctionCode) {

@@ -1521,10 +1521,21 @@ static void terminal_line_info(void)
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "332B") != NULL, "332B 4: not measured, stops by name");
     call(&s, 0332, "", 1, 2);
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "332B") != NULL, "332B device 2: stops by name");
-    s.terminal_no = 2u;
+    /* On telnet terminal 39, T 1: the same answers (nd-lang
+     * docs/measurements/terminal-line-info-telnet-2026-12-11.md, probe TLINA, lane 2). */
+    s.terminal_no = 39u;
+    call(&s, 0332, "", 1, 1);
+    check(answered(1, 0) && s_cpu.t == 1 && mon_get_continue_after_errors(1), "332B 1 on terminal 39: skip, A 0");
+    call(&s, 0332, "", 2, 1);
+    check(answered(1, 0), "332B 2 on terminal 39: skip, A 0");
+    call(&s, 0332, "", 0, 1);
+    check(answered(1, 0) && !mon_get_continue_after_errors(1), "332B 0 on terminal 39: skip, A 0");
+    call(&s, 0332, "", 3, 1);
+    check(answered(0, 0201) && s_cpu.t == 1, "332B 3 on terminal 39: P+1, A 201B");
+    s.terminal_no = 0u;
     call(&s, 0332, "", 1, 1);
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "332B") != NULL,
-          "332B on a terminal other than 1: stops by name");
+          "332B from a program with no terminal: stops by name");
     (void)mon_session_serve(before);
 }
 

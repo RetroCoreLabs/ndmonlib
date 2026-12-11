@@ -130,12 +130,14 @@ extraction:
   validated: false
   ocr_corrected: false
 emulation:
-  last_updated: '2026-12-07'
+  last_updated: '2026-12-11'
   verified:
     - claim: 'ND-100 background program on terminal 1, T 1: functions 1, 2, 0 and 2 again give the skip return with A 0 (line information 0 with continue on and with it off); function 3 comes back at P+1 with A 201B; T as it was.'
       evidence: 'nd-lang docs/measurements/terminal-line-info-2026-12-07.md, probe TLINA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+    - claim: 'The same answers from an ND-100 background program of LANE2 on a telnet terminal (terminal 39 of the nd100x terminal server), T 1: functions 1, 2, 0, 2 skip with A 0; 3 back at P+1 with A 201B; T as it was.'
+      evidence: 'nd-lang docs/measurements/terminal-line-info-telnet-2026-12-11.md, probe TLINA (SINTRAN III VSX/500 L on nd100x, lane 2)'
   unverified:
-    - 'What continue-after-errors (functions 0, 1) changes; function codes above 3 or negative; a device or terminal other than 1; an RT program; the ND-500 form. ndmonlib stops the last five by name.'
+    - 'What continue-after-errors (functions 0, 1) changes; function codes above 3 or negative; a device other than 1; a program with no terminal; an RT program; the ND-500 form. ndmonlib stops the last five by name.'
 calling:
   nd100:
     available: true
@@ -152,3 +154,8 @@ changes:
     old: '(none)'
     new: 'the answers as measured; calling.nd100 from the manual example (LDT LDN; LDA FUNC; MON 332; error return; normal return)'
     why: 'COS-CONN-TO-E02 calls it with A 1, T 1 (P 130646B); nd-lang docs/measurements/terminal-line-info-2026-12-07.md, probe TLINA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+  - date: '2026-12-11'
+    field: emulation
+    old: 'verified on terminal 1 only; a terminal other than 1 unverified'
+    new: 'the same answers on a telnet terminal; unverified now a program with no terminal'
+    why: 'UTBILDNING, ERFAR-S and STOP-OSEBERG stopped at 332B on terminals other than 1 in sintranx; nd-lang docs/measurements/terminal-line-info-telnet-2026-12-11.md, probe TLINA on terminal 39 (lane 2)'
