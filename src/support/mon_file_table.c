@@ -950,6 +950,137 @@ int mon_file_create_private(const char* user, const char* name, const char* type
     return 0;
 }
 
+/* A new folder that only the user of this process can use, from the moment it is made (the
+ * dump folders). 0, or an errno (EEXIST: it is there). */
+#ifdef _WIN32
+/* The access list: this user and nobody else, given on to what is made inside, nothing taken
+ * over from the folder above. */
+static int host_mkdir_private(const char* path) {
+    BYTE user[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    BYTE acl[sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE];
+    SECURITY_DESCRIPTOR sd;
+    SECURITY_ATTRIBUTES sa;
+    HANDLE token;
+    DWORD n = 0;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return EACCES;
+    const BOOL have = GetTokenInformation(token, TokenUser, user, sizeof user, &n);
+    CloseHandle(token);
+    if (!have || !InitializeAcl((PACL)acl, sizeof acl, ACL_REVISION) ||
+        !AddAccessAllowedAceEx((PACL)acl, ACL_REVISION, OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE,
+                               FILE_ALL_ACCESS, ((TOKEN_USER*)user)->User.Sid) ||
+        !InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION) ||
+        !SetSecurityDescriptorDacl(&sd, TRUE, (PACL)acl, FALSE) ||
+        !SetSecurityDescriptorControl(&sd, SE_DACL_PROTECTED, SE_DACL_PROTECTED))
+        return EACCES;
+    sa.nLength = sizeof sa;
+    sa.lpSecurityDescriptor = &sd;
+    sa.bInheritHandle = FALSE;
+    if (CreateDirectoryA(path, &sa)) return 0;
+    const DWORD e = GetLastError();
+    return e == ERROR_ALREADY_EXISTS ? EEXIST : e == ERROR_PATH_NOT_FOUND ? ENOENT : EACCES;
+}
+#else
+static int host_mkdir_private(const char* path) {
+    return mkdir(path, 0700) == 0 ? 0 : errno;
+}
+#endif
+
+/* A folder that is there already counts when it is a folder. 0 or an errno. */
+static int dump_folder_make(const char* path) {
+    struct stat st;
+    const int e = host_mkdir_private(path);
+    if (e == 0) return 0;
+    if (e == EEXIST && stat(path, &st) == 0 && S_ISDIR(st.st_mode)) return 0;
+    return e == EEXIST ? ENOTDIR : e;
+}
+
+int mon_dump_host_folder(const char* user, bool make, char* path, size_t path_max, char* why,
+                         size_t why_max) {
+    const char* root = mon_config_get_sintran_root();
+    size_t len = root ? strlen(root) : 0;
+    int n, e;
+    while (len > 1 && (root[len - 1] == '/' || root[len - 1] == '\\')) len--;
+    if (!len) {
+        snprintf(why, why_max, "no SINTRAN root is set");
+        return -1;
+    }
+    for (const char* c = user; *c; c++) {
+        if (!(isupper((unsigned char)*c) || isdigit((unsigned char)*c) || *c == '-')) {
+            snprintf(why, why_max, "the user name %.40s does not fit a host folder", user);
+            return -1;
+        }
+    }
+    n = snprintf(path, path_max, "%.*s-DUMPS", (int)len, root);
+    if (n < 0 || (size_t)n >= path_max) {
+        snprintf(why, why_max, "the dump folder's name is too long for the host");
+        return -1;
+    }
+    if (make && (e = dump_folder_make(path)) != 0) {
+        snprintf(why, why_max, "the dump folder beside the SINTRAN root could not be made (errno %d)", e);
+        return -1;
+    }
+    n = snprintf(path, path_max, "%.*s-DUMPS/%s", (int)len, root, user);
+    if (n < 0 || (size_t)n >= path_max || !user[0]) {
+        snprintf(why, why_max, "the dump folder's name is too long for the host");
+        return -1;
+    }
+    if (make && (e = dump_folder_make(path)) != 0) {
+        snprintf(why, why_max, "the dump folder of user %s could not be made (errno %d)", user, e);
+        return -1;
+    }
+    return 0;
+}
+
+int mon_dump_host_create(const char* folder, const char* name, char* path, size_t path_max,
+                         char* why, size_t why_max) {
+    const int n = snprintf(path, path_max, "%s/%s.DUMP", folder, name);
+    int host;
+    if (n < 0 || (size_t)n >= path_max) {
+        snprintf(why, why_max, "the name does not fit a host path");
+        return MON_FILE_CREATE_STOP;
+    }
+    host = host_create_private(path);
+    if (host == EEXIST) return MON_FILE_CREATE_EXISTS;
+    if (host != 0) {
+        snprintf(why, why_max, "the dump file could not be made in the dump folder (errno %d)", host);
+        return MON_FILE_CREATE_STOP;
+    }
+    return 0;
+}
+
+int mon_dump_host_list(const char* folder, char (*names)[20], size_t max, size_t* count) {
+    DIR* d = opendir(folder);
+    struct dirent* de;
+    *count = 0;
+    if (!d) return errno == ENOENT ? 0 : -1; /* no folder yet: no dumps */
+    while ((de = readdir(d)) != NULL && *count < max) {
+        const size_t n = strlen(de->d_name);
+        if (n < 6 || n - 5u >= sizeof names[0] || strcmp(de->d_name + n - 5u, ".DUMP") != 0) continue;
+        memcpy(names[*count], de->d_name, n - 5u);
+        names[*count][n - 5u] = '\0';
+        (*count)++;
+    }
+    closedir(d);
+    return 0;
+}
+
+int mon_dump_host_ends(const char* path, uint8_t* first, size_t first_n, uint8_t* last,
+                       size_t last_n, int64_t* mtime) {
+    struct stat st;
+    FILE* f = mon_host_open(path, "rb");
+    int ok;
+    if (!f) return -1;
+    ok = fstat(fileno(f), &st) == 0 && fread(first, 1, first_n, f) == first_n &&
+         fseek(f, -(long)last_n, SEEK_END) == 0 && fread(last, 1, last_n, f) == last_n;
+    fclose(f);
+    if (ok) *mtime = (int64_t)st.st_mtime;
+    return ok ? 0 : -1;
+}
+
+int mon_dump_host_delete(const char* path) {
+    return remove(path) == 0 ? 0 : -1;
+}
+
 int mon_file_host_append(const char* path, size_t at, const uint8_t* p, size_t n, char* why,
                          size_t why_max) {
     FILE* f = mon_host_open(path, "r+b"); /* never made again when somebody deleted it */

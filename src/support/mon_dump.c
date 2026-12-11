@@ -15,6 +15,7 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h> /* strcasecmp */
 #include <time.h>
 
 #ifndef NDMONLIB_COMMIT
@@ -706,41 +707,40 @@ static int old_order(const void *a, const void *b)
 
 #define LIST_MAX 4096u
 
-/* The dumps of user that this writer made: the name form, the first line, and for a complete one
- * the END block. The newest last. Returns the count, -1 with why. *out is the caller's to free. */
+/* The dumps of user that this writer made, in the user's dump folder beside the SINTRAN root
+ * (mon_dump_host_folder): the name form, the first line, and for a complete one the END block.
+ * The newest last. Returns the count, -1 with why. *out is the caller's to free. */
 static int our_dumps(const char *user, Old **out, char *why, size_t why_max)
 {
+    char folder[480]; /* room for /NAME-001.DUMP in Old.path */
     *out = NULL;
-    MonFileListEntry *list = (MonFileListEntry *)calloc(LIST_MAX, sizeof *list);
-    if (!list) {
+    if (mon_dump_host_folder(user, false, folder, sizeof folder, why, why_max) != 0) return -1;
+    char (*names)[20] = calloc(LIST_MAX, sizeof *names);
+    if (!names) {
         (void)snprintf(why, why_max, "no memory");
         return -1;
     }
     size_t count = 0;
-    if (mon_file_list(user, "", MON_DUMP_TYPE, list, LIST_MAX, &count, why, why_max) != 0) {
-        if (!why[0]) (void)snprintf(why, why_max, "the files of user %s could not be listed", user);
-        free(list);
+    if (mon_dump_host_list(folder, names, LIST_MAX, &count) != 0) {
+        (void)snprintf(why, why_max, "the dump folder of user %s could not be listed", user);
+        free(names);
         return -1;
     }
     Old *old = (Old *)calloc(count ? count : 1u, sizeof *old);
     int n = 0;
     for (size_t i = 0; old && i < count; i++) {
-        const char *colon = strchr(list[i].name_type, ':');
-        if (!colon || strcmp(colon + 1, MON_DUMP_TYPE) != 0) continue;
-        const size_t len = (size_t)(colon - list[i].name_type);
-        if (!our_name(list[i].name_type, len)) continue;
+        const size_t len = strlen(names[i]);
+        if (!our_name(names[i], len)) continue;
         Old *o = &old[n];
-        memcpy(o->name, list[i].name_type, len);
-        o->name[len] = '\0';
+        memcpy(o->name, names[i], len + 1u);
         uint8_t first[10], last[16];
-        if (mon_file_host_ends(user, o->name, MON_DUMP_TYPE, first, sizeof first, last, sizeof last,
-                               &o->time, o->path, sizeof o->path) != 0)
-            continue;
+        (void)snprintf(o->path, sizeof o->path, "%s/%s." MON_DUMP_TYPE, folder, o->name);
+        if (mon_dump_host_ends(o->path, first, sizeof first, last, sizeof last, &o->time) != 0) continue;
         if (memcmp(first, "NDDUMP 1 ", 9) != 0) continue;
         o->complete = memcmp(last, end_block, sizeof end_block) == 0;
         n++;
     }
-    free(list);
+    free(names);
     if (!old) {
         (void)snprintf(why, why_max, "no memory");
         return -1;
@@ -774,7 +774,10 @@ int mon_dump_begin(MonDump *d, MonSession *session, MonDumpResult *res)
     if (!d->user[0] || !mon_config_get_user_index(d->user, NULL, NULL)) {
         (void)snprintf(res->why, sizeof res->why, "user %s is not in the user list of the SINTRAN root", d->user);
     } else {
-        const int n = our_dumps(d->user, &old, res->why, sizeof res->why);
+        char folder[512];
+        const int n = mon_dump_host_folder(d->user, true, folder, sizeof folder, res->why, sizeof res->why) != 0
+                          ? -1
+                          : our_dumps(d->user, &old, res->why, sizeof res->why);
         if (n >= 0) {
             char base[11];
             dump_base(s->program.name, base);
@@ -791,8 +794,8 @@ int mon_dump_begin(MonDump *d, MonSession *session, MonDumpResult *res)
             for (unsigned tries = 0; tries < 999u && !made; tries++, number++) {
                 if (number > 999u) number = 1;
                 (void)snprintf(d->name, sizeof d->name, "%s-%03u", base, number);
-                const int c = mon_file_create_private(d->user, d->name, MON_DUMP_TYPE, d->path, sizeof d->path,
-                                                      res->why, sizeof res->why);
+                const int c = mon_dump_host_create(folder, d->name, d->path, sizeof d->path, res->why,
+                                                   sizeof res->why);
                 if (c == 0) made = true;
                 else if (c != MON_FILE_CREATE_EXISTS) break;
             }
@@ -909,44 +912,28 @@ void mon_dump_end(MonDump *d, MonDumpResult *res)
 {
     if (!d || !d->path[0]) return;
     char why[200] = "";
-    char spec[64];
     const bool complete = d->file.n && d->written == d->file.n && res->why[0] == '\0';
-    MonSession *before = NULL;
-    /* the file layer works for the user whose dump it is */
-    MonSession *as = (MonSession *)calloc(1, sizeof *as);
-    if (as) {
-        mon_session_init(as);
-        (void)snprintf(as->user, sizeof as->user, "%s", d->user);
-        before = mon_session_serve(as);
-    }
     if (!complete) {
-        (void)snprintf(spec, sizeof spec, "(%s)%s:" MON_DUMP_TYPE, d->user, d->name);
-        (void)mon_file_delete(spec, why, sizeof why);
-    } else {
-        (void)mon_file_host_written(d->path);
-        (void)snprintf(res->name, sizeof res->name, "%s:" MON_DUMP_TYPE, d->name);
-        Old *old = NULL;
-        const int n = our_dumps(d->user, &old, why, sizeof why);
-        unsigned have = 0;
-        for (int i = 0; i < n; i++) have += old[i].complete ? 1u : 0u;
-        const int64_t now = (int64_t)time(NULL);
-        for (int i = 0; i < n; i++) {
-            const bool too_many = old[i].complete && have > MON_DUMP_KEEP && strcmp(old[i].name, d->name) != 0;
-            const bool cut_off = !old[i].complete && now - old[i].time > MON_DUMP_CUT_OFF_SECONDS;
-            if (!too_many && !cut_off) continue;
-            (void)snprintf(spec, sizeof spec, "(%s)%s:" MON_DUMP_TYPE, d->user, old[i].name);
-            if (mon_file_delete(spec, why, sizeof why) == 0) {
-                if (too_many) have--;
-            } else {
-                mon_log(MON_LOG_WARN, "an old dump (%s) could not be deleted: %s", spec, why);
-            }
+        (void)mon_dump_host_delete(d->path);
+        return;
+    }
+    (void)snprintf(res->name, sizeof res->name, "%s:" MON_DUMP_TYPE, d->name);
+    Old *old = NULL;
+    const int n = our_dumps(d->user, &old, why, sizeof why);
+    unsigned have = 0;
+    for (int i = 0; i < n; i++) have += old[i].complete ? 1u : 0u;
+    const int64_t now = (int64_t)time(NULL);
+    for (int i = 0; i < n; i++) {
+        const bool too_many = old[i].complete && have > MON_DUMP_KEEP && strcmp(old[i].name, d->name) != 0;
+        const bool cut_off = !old[i].complete && now - old[i].time > MON_DUMP_CUT_OFF_SECONDS;
+        if (!too_many && !cut_off) continue;
+        if (mon_dump_host_delete(old[i].path) == 0) {
+            if (too_many) have--;
+        } else {
+            mon_log(MON_LOG_WARN, "an old dump (%s of user %s) could not be deleted", old[i].name, d->user);
         }
-        free(old);
     }
-    if (as) {
-        (void)mon_session_serve(before);
-        free(as);
-    }
+    free(old);
 }
 
 /* ---- Reading --------------------------------------------------------------------------------------------- */
@@ -1098,13 +1085,24 @@ int mon_dump_command(FILE *out, int argc, char **argv)
         free(old);
         return 0;
     }
-    char path[512];
-    const int r = mon_file_host_path(argv[1], MON_DUMP_TYPE, path, sizeof path, why, sizeof why);
-    if (r != 0) {
-        char text[128];
-        fprintf(out, "%s\n", r > 0 ? mon_error_text((uint32_t)r, text, sizeof text) : why);
+    char upper[MON_USER_NAME_MAX], folder[512], path[600], name[20];
+    size_t k = 0;
+    for (; user && user[k] && k < sizeof upper - 1u; k++) upper[k] = (char)toupper((unsigned char)user[k]);
+    upper[k] = '\0';
+    /* NAME or NAME:DUMP, in the user's dump folder; nothing else is reached from here */
+    k = 0;
+    for (; argv[1][k] && argv[1][k] != ':' && k < sizeof name - 1u; k++)
+        name[k] = (char)toupper((unsigned char)argv[1][k]);
+    name[k] = '\0';
+    if (!our_name(name, k) || (argv[1][k] && strcasecmp(argv[1] + k, ":" MON_DUMP_TYPE) != 0)) {
+        fprintf(out, "%s is not the name of a dump\n", argv[1]);
         return 1;
     }
+    if (mon_dump_host_folder(upper, false, folder, sizeof folder, why, sizeof why) != 0) {
+        fprintf(out, "%s\n", why);
+        return 1;
+    }
+    (void)snprintf(path, sizeof path, "%s/%s." MON_DUMP_TYPE, folder, name);
     uint8_t *p = NULL;
     size_t size = 0;
     MonDumpFile f;

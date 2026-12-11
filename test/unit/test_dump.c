@@ -34,7 +34,8 @@ static char root[64];
 
 static void path_of(char *out, size_t size, const char *name)
 {
-    (void)snprintf(out, size, "%s/RONNY/%s", root, name);
+    /* the dump folder of RONNY: beside the SINTRAN root, outside every user's folder */
+    (void)snprintf(out, size, "%s-DUMPS/RONNY/%s", root, name);
 }
 
 static void write_file(const char *name, const void *p, size_t n)
@@ -202,11 +203,16 @@ static void test_golden(const char *golden, int rewrite)
     free(file);
     struct stat st;
     check(stat(path, &st) == 0 && (st.st_mode & 0777) == 0600, "host mode 0600");
-    unsigned word = 0;
-    char owner[64], why[256];
-    check(mon_rights_of_file(path, &word, owner, sizeof owner, why, sizeof why) == 0 &&
-              word == MON_RIGHTS_WORD(0, 0, 0x1F) && strcmp(owner, "RONNY") == 0,
-          "access word: own only");
+    char why[256], other[300];
+    (void)snprintf(other, sizeof other, "%s.xat", path);
+    check(access(other, F_OK) != 0, "no SINTRAN side file beside it");
+    (void)snprintf(other, sizeof other, "%s/RONNY/LED-NEW-LO-001.DUMP", root);
+    check(access(other, F_OK) != 0, "nothing in the user's SINTRAN folder");
+    (void)snprintf(other, sizeof other, "%s-DUMPS", root);
+    check(stat(other, &st) == 0 && S_ISDIR(st.st_mode) && (st.st_mode & 0777) == 0700, "the dump folder, mode 0700");
+    (void)snprintf(other, sizeof other, "%s-DUMPS/RONNY", root);
+    check(stat(other, &st) == 0 && S_ISDIR(st.st_mode) && (st.st_mode & 0777) == 0700,
+          "the user's dump folder, mode 0700");
     check(p[n - 16] == 'E' && memcmp(p, "NDDUMP 1 500 0", 14) == 0, "the first line and END");
 
     MonDumpFile f;
@@ -341,7 +347,7 @@ static void test_keep(void)
     check(there("MINE.DUMP") && there("KEEP-005.DUMP"), "a :DUMP file of the user's own is never deleted");
     check(there("OLDSTYLE-001.DUMP"), "one being written is not deleted, and does not count");
     check(!there("CUTOFF-001.DUMP"), "one that was cut off is deleted at the next dump");
-    check(!there("KEEP-004.DUMP.xat") && there("KEEP-015.DUMP.xat"), "the side file goes with it");
+    check(!there("KEEP-004.DUMP.xat") && !there("KEEP-015.DUMP.xat"), "no side files in the dump folder");
 }
 
 static void test_pieces(void)
@@ -465,7 +471,7 @@ int main(int argc, char **argv)
 {
     const int rewrite = argc == 3 && strcmp(argv[1], "--write") == 0;
     const char *golden = argc > 1 ? argv[argc - 1] : "";
-    char cmd[128], dir[96];
+    char cmd[200], dir[96];
     (void)setenv("TZ", "UTC", 1);
     tzset();
     (void)snprintf(root, sizeof root, "/tmp/ndmon-dump-XXXXXX");
@@ -487,7 +493,7 @@ int main(int argc, char **argv)
     test_refused();
     test_limit();
     test_command();
-    (void)snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
+    (void)snprintf(cmd, sizeof cmd, "rm -rf '%s' '%s-DUMPS'", root, root);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", root);
     printf("%s\n", failures ? "FAILURES" : "all passed");
     return failures ? 1 : 0;

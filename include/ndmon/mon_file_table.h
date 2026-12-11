@@ -525,6 +525,32 @@ int mon_file_host_written(const char* path);
 int mon_file_host_ends(const char* user, const char* name, const char* type, uint8_t* first,
                        size_t first_n, uint8_t* last, size_t last_n, int64_t* mtime, char* path,
                        size_t path_max);
+/* The dump folder (mon_dump.h, docs/dump-files.md), kept in this file layer.
+ * Dumps are no SINTRAN files: they lie in a folder of their own beside the SINTRAN root,
+ * <root>-DUMPS/<USER>/NAME.DUMP, outside every user's area, with no side file.
+ *
+ * The dump folder of user (upper case), into path. make: the folder and <root>-DUMPS are made
+ * when they are not there, only the user of this process may use them (mode 0700; on Windows an
+ * access list with that user alone). 0, or -1 with why. */
+int mon_dump_host_folder(const char* user, bool make, char* path, size_t path_max, char* why,
+                         size_t why_max);
+/* A new empty file folder/NAME.DUMP that only the user of this process may use (mode 0600 from
+ * the start; on Windows an access list with that user alone). 0 and its host path;
+ * MON_FILE_CREATE_EXISTS; MON_FILE_CREATE_STOP with why. */
+int mon_dump_host_create(const char* folder, const char* name, char* path, size_t path_max,
+                         char* why, size_t why_max);
+/* The names (without .DUMP) of the .DUMP files in folder, at most max. 0 (a folder that is not
+ * there has none), or -1. */
+int mon_dump_host_list(const char* folder, char (*names)[20], size_t max, size_t* count);
+/* The first and last bytes of a file and its modification time. 0, or -1 (not there, or
+ * shorter than either). */
+int mon_dump_host_ends(const char* path, uint8_t* first, size_t first_n, uint8_t* last,
+                       size_t last_n, int64_t* mtime);
+/* Deletes the host file. 0 or -1. */
+int mon_dump_host_delete(const char* path);
+/* Bytes at the end of a file that must hold `at` bytes now. 0, or -1 with why. */
+int mon_file_host_append(const char* path, size_t at, const uint8_t* p, size_t n, char* why,
+                         size_t why_max);
 /* A whole file, at most max bytes, into memory the caller frees. 0 or -1. */
 int mon_file_host_load(const char* path, size_t max, uint8_t** p, size_t* n);
 /* The host path of a file of the logged-in user named by spec (default_type when it names none),

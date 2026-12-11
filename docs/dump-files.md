@@ -11,18 +11,22 @@ read it too. The code is `src/support/mon_dump.c`, the interface `include/ndmon/
 - None for: ESCAPE, a normal end, a file error the program ends itself with (65B, 400B), another
   program started in its place (70B, 317B), ended input, a program that could not be loaded, a
   debugger's stop, a logout or a closed window.
-- The file is `NAME-001:DUMP` in the user's own SINTRAN folder: the first 10 characters of the
-  program's name and a number that goes up to 999.
-- Only its owner may read it: access word own RWACD and nothing else, host file mode 0600 from the
-  moment it is made (on Windows: an access list with that user alone, nothing taken over from the folder). It holds the program's memory, so whatever text
-  and file contents the program had there. It is never sent anywhere.
+- The file is `NAME-001.DUMP` in the user's dump folder `<root>-DUMPS/<USER>/`, beside the SINTRAN
+  root and outside every user's area (owner's decision, 2026-12-11; SINTRAN III itself writes no
+  dump). The name: the first 10 characters of the program's name and a number that goes up to 999.
+  It is no SINTRAN file: no side file, no object index, no entry in any SINTRAN directory, not seen by
+  LIST-FILES or any monitor call. Dumps written before 2026-12-11 into the user's own folder stay
+  there as ordinary files of the user; they are neither moved nor deleted.
+- Only the user of the emulator's process may read it: host file mode 0600 and folders 0700 from the
+  moment they are made (on Windows: an access list with that user alone, nothing taken over from the
+  folder above). It holds the program's memory, so whatever text and file contents the program had
+  there. It is never sent anywhere.
 - At most 32 MB. What does not fit is left out and the report says so.
 - The last 10 complete dumps of a user are kept; the oldest is deleted when a new one is complete.
-  Only files of ours are deleted: the name form above and the first line `NDDUMP 1`. Copy a dump to
+  Only files of ours are deleted: the name form above and the first line `NDDUMP 1`. Copy a dump on the host to
   another name to keep it.
 - No dump for a user that is not in `USERS.JSON` of the SINTRAN root; the run's result says so.
-- It is an ordinary (not contiguous) file, and those are not charged to the user's quota
-  (`users-json.md`).
+- Dumps are not charged to the user's page quota (`users-json.md`): they are outside SINTRAN.
 - It is written in pieces of 256 KB, so another user's monitor calls come in between. A dump that was
   cut off (the host ended, a full disk) has no END block: the reader says it is cut off, it does not
   count as one of the 10, and the user's next complete dump deletes it once nobody has written to it
