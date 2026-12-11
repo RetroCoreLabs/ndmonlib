@@ -1866,8 +1866,18 @@ static void subsystem_overlay(void)
     s_pit[1][0] = own0;
     check(overlay_call(1, 0134, 0, 0100, 0100, 056) == MON_SUCCESS && s_pit[1][0] == own0,
           "MONST case 5: the same segment over the same areas again: page 0 keeps the copy written after (333)");
-    check(overlay_call(1, 0134, 0, 0100, 0100, 055) == MON_ERROR,
-          "the same segment over other areas than before: stopped by name (not measured)");
+    /* nd-lang probe MONSQ case 4 (docs/measurements/reentrant-subsystem-start-2026-12-09.md section 9), as a subsystem
+     * and as a file: its own segment over pages 1-2 and 4, 222 written into page 2 (the program's own copy), then the
+     * same segment over pages 2 and 4: page 2, in both areas, read the segment's word (the copy gone); page 1, leaving
+     * the areas with no copy and no swap copy written, read a word no one wrote. */
+    check(subsystem_start() == 0 && overlay_call(1, 0134, 1, 2, 4, 1) == MON_SUCCESS, "MONSQ case 2: (1, 2), (4, 1)");
+    s_pit[1][2] = ((uint32_t)0160000u << 16) | 02u;
+    prog->own_copy_of[2] = 0134u;
+    check(overlay_call(1, 0134, 2, 1, 4, 1) == MON_SUCCESS && s_pit[1][2] == (((uint32_t)060000u << 16) | 0202u) &&
+              s_pit[1][1] == 0u && s_pit[1][4] == (((uint32_t)060000u << 16) | 0204u) && rt->w[MON_RT_RSEGM] == 0134,
+          "MONSQ case 4: the same segment over (2, 1), (4, 1): page 2 in both, the own copy dropped for the segment's "
+          "page; page 1 not in memory");
+    prog->own_copy_of[2] = 0;
     check(subsystem_start() == 0, "started again");
     for (unsigned k = 0; k < 64u; k++)
         s_pit[1][k] = ((uint32_t)0160000u << 16) | k;
@@ -1883,8 +1893,17 @@ static void subsystem_overlay(void)
     check(subsystem_start() == 0 && overlay_call(1, 0134, 0, 0100, 0101, 055) == MON_SUCCESS && s_pit[2][0] == 0u &&
               s_pit[2][1] == (((uint32_t)060000u << 16) | 0301u),
           "the products' call (0, 100B), (101B, 55B): page 100B, still the segment's and not written, not in memory");
-    check(subsystem_start() == 0 && overlay_call(1, 0132, 0, 0100, 0100, 056) == MON_ERROR,
-          "another segment than the subsystem's own: stopped by name");
+    /* nd-lang probe MONSZ case 2 (section 9): the subsystem's first 323B names DS1D (2, 2), (100B, 0): the area pages
+     * read DS1D's words (the 333 written into page 3 gone), a page of its own segment outside the areas that it had
+     * written kept its copy (page 1: 444), one it had not written read a word no one wrote (page 4: 050055B). */
+    check(subsystem_start() == 0, "MONSZ: started as subsystem 134B");
+    s_pit[1][1] = ((uint32_t)0160000u << 16) | 07u;
+    s_pit[1][3] = ((uint32_t)0160000u << 16) | 010u;
+    check(overlay_call(1, 0132, 2, 2, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0132 &&
+              s_pit[1][2] == (((uint32_t)060000u << 16) | 0202u) && s_pit[1][3] == (((uint32_t)060000u << 16) | 0203u) &&
+              s_pit[1][1] == (((uint32_t)0160000u << 16) | 07u) && s_pit[1][4] == 0u,
+          "MONSZ case 2: another segment in the first call: its area pages DS1D's, page 1 keeps the own copy, page 4 "
+          "not in memory");
     /* MONST as a subsystem: area pages past its one-page segment read 0 before the call and words no one wrote
      * after it (section 6): not in memory, as a page from a swap copy never written. */
     check(subsystem_start() == 0 && overlay_call(1, 0134, 0, 0100, 0100, 060) == MON_SUCCESS && s_pit[2][057] == 0u,
