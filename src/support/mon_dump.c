@@ -6,6 +6,7 @@
 #include "mon.h"
 #include "mon_config.h"
 #include "mon_error_text.h"
+#include "mon_errors.h"
 #include "mon_file_rights.h"
 #include "mon_file_table.h"
 #include "mon_session.h"
@@ -16,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h> /* strcasecmp */
+#include <sys/stat.h> /* stat: SHELL-DUMP of a dump that is not there */
 #include <time.h>
 
 #ifndef NDMONLIB_COMMIT
@@ -1095,7 +1097,8 @@ int mon_dump_command(FILE *out, int argc, char **argv)
         name[k] = (char)toupper((unsigned char)argv[1][k]);
     name[k] = '\0';
     if (!our_name(name, k) || (argv[1][k] && strcasecmp(argv[1] + k, ":" MON_DUMP_TYPE) != 0)) {
-        fprintf(out, "%s is not the name of a dump\n", argv[1]);
+        char text[128]; /* as before the dump folder: SINTRAN's text for a file that is not there */
+        fprintf(out, "%s\n", mon_error_text(MON_ERR_NO_SUCH_FILE_NAME, text, sizeof text));
         return 1;
     }
     if (mon_dump_host_folder(upper, false, folder, sizeof folder, why, sizeof why) != 0) {
@@ -1107,7 +1110,11 @@ int mon_dump_command(FILE *out, int argc, char **argv)
     size_t size = 0;
     MonDumpFile f;
     int rc = 1;
-    if (mon_file_host_load(path, MON_DUMP_MAX_BYTES, &p, &size) != 0) {
+    struct stat st;
+    if (stat(path, &st) != 0) {
+        char text[128];
+        fprintf(out, "%s\n", mon_error_text(MON_ERR_NO_SUCH_FILE_NAME, text, sizeof text));
+    } else if (mon_file_host_load(path, MON_DUMP_MAX_BYTES, &p, &size) != 0) {
         fprintf(out, "%s could not be read\n", argv[1]);
     } else if (mon_dump_file_open(&f, p, size, why, sizeof why) != 0) {
         fprintf(out, "%s\n", why);

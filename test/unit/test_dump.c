@@ -462,7 +462,13 @@ static void test_command(void)
     n = fread(text, 1, sizeof text - 1, out);
     text[n] = '\0';
     check(strncmp(text, "Program        BIG.DOM\n", 23) == 0 && strstr(text, "[STOP] protect violation"), "... prints the report");
+    rewind(out);
     check(mon_dump_command(out, 2, none) == 1, "a name that is not there");
+    (void)fflush(out);
+    rewind(out);
+    n = fread(text, 1, sizeof text - 1, out);
+    text[n] = '\0';
+    check(strstr(text, "NO SUCH FILE NAME") != NULL, "... says NO SUCH FILE NAME, as SINTRAN does");
     check(mon_dump_command(out, 2, other) == 1, "a file that is no dump");
     (void)fclose(out);
 }
