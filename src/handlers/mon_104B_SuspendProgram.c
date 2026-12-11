@@ -21,13 +21,22 @@
  * From an ND-100 program (nd-lang probe MONQV on lane 2, A the address of a list of two
  * addresses, D T X loaded 2 3 4): (1,1), (62B,1), (0,2) and (1,2) came back at P+1 with A D T X
  * as loaded after 1, 62B, 0 and 62B basic time units; (1,0) did not come back within 150 seconds.
- * Not measured: a negative count, unit types above 4. Those, and unit 0 (how SINTRAN III ends
- * or keeps the program is not modelled), stop the program by name.
+ * Probe MONQW on lane 2 (2026-12-11, each case first in its own program, nd-lang
+ * docs/measurements/moncall-104b-units-nd100-2026-12-11.md): (177777B,1) and (100000B,2), a
+ * negative count, came back at once at P+1 with A D T X as loaded; (1,0), (1,5) and (1,177777B)
+ * ended the program with CR LF "  ERROR 12 AT     30; ILLEGAL TIME PARAMETER" CR LF, CR LF, CR LF
+ * before the "@" (30B the address after the MON), and the error device got the report
+ * "ERROR * 15B:14B ... BAK01.30B", "SINTRAN III Runtime System", "Illegal time parameter" (not
+ * written here, as for 65B). MONQV's (1,0) "did not come back within 150 s" was not seen again.
+ * Not measured, so stopped by name: from an ND-500 program a negative count and unit types above 4
+ * (unit 0 there gave ERROR 12 AT 112504, bytes not kept); a count of 0 or below with a bad unit.
  * LINKAGE-LOAD-H02 calls 2, 2 after 50B gave 105B for its DESCRIPTION-FILE:DESC.
  */
 
 #include "mon.h"
 #include "mon_clock.h"
+#include "mon_file_table.h"       /* mon_end_program */
+#include "ndmon/mon_error_text.h" /* mon_print_error_line */
 #include "mon_calling_gen.h"
 #include "mon_session.h"
 #include "mon_terminal_state.h"
@@ -52,6 +61,31 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
     int32_t count = (int32_t)a->TimeUnits;
     int32_t unit = (int32_t)a->UnitType;
 
+    if (ctx->caller_nd100) {
+        /* ND-100 words: the count is signed (MONQW: 177777B and 100000B are negative) */
+        count = (int16_t)(uint16_t)a->TimeUnits;
+        unit = (int32_t)(uint16_t)a->UnitType;
+        if (count > 0 && (unit < 1 || unit > 4)) {
+            /* MONQW (1,0), (1,5), (1,177777B): the run-time error, the program ended */
+            char line[64];
+            snprintf(line, sizeof line, "  ERROR 12 AT%7o; ILLEGAL TIME PARAMETER",
+                     (unsigned)(uint16_t)ctx->return_address);
+            mon_print_error_line(line);
+            mon_terminal_put_byte(1u, '\r');
+            mon_terminal_put_byte(1u, '\n');
+            mon_end_program(ctx, "104B SuspendProgram: ERROR 12 ILLEGAL TIME PARAMETER");
+            return MON_SUCCESS;
+        }
+        if (count < 0 && unit >= 1 && unit <= 4) {
+            mon_set_success(ctx);   /* MONQW (177777B,1), (100000B,2): back at once, P+1 */
+            return MON_SUCCESS;
+        }
+        if (count <= 0 && (unit < 1 || unit > 4)) {
+            mon_request_halt(ctx, "104B SuspendProgram from an ND-100 program: a count of 0 or below with "
+                                  "unit type 0 or above 4 is not measured");
+            return MON_ERROR;
+        }
+    }
     if (unit == 0) {
         mon_request_halt(ctx, "104B SuspendProgram: unit type 0; SINTRAN III stopped the program with "
                               "ERROR 12 ILLEGAL TIME PARAMETER from an ND-500 program "

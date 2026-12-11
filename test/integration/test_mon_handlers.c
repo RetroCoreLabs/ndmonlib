@@ -3614,25 +3614,40 @@ static void test_nd100_50B(void) {
                   "ND-100 32B with no 047B in 512 bytes: not measured, stops by name");
         }
 
-        /* 104B from an ND-100 program (nd-lang probe MONQV on lane 2): A the address of a list of
-         * two addresses; (0,2) back at once at P+1 with A D T X as loaded; (1,0) did not come
-         * back on lane 2, so it stops by name */
+        /* 104B from an ND-100 program (nd-lang probes MONQV and MONQW on lane 2): A the address of a
+         * list of two addresses; (0,2), (177777B,1) and (100000B,2) back at once at P+1 with A D T X as
+         * loaded (a negative count is no wait); (1,0), (1,5) and (1,177777B) end the program:
+         * "  ERROR 12 AT     30; ILLEGAL TIME PARAMETER", CR LF, CR LF, CR LF before the "@", with the
+         * address after the MON (nd-lang docs/measurements/moncall-104b-units-nd100-2026-12-11.md). */
         {
-            for (int k = 0; k < 2; k++) {
+            static const struct { uint16_t count, unit; int ends; const char* what; } cases[] = {
+                {0u, 2u, 0, "ND-100 104B (0,2): P+1, A D T X kept (MONQV 3)"},
+                {0177777u, 1u, 0, "ND-100 104B (177777B,1): a negative count, back at once, A D T X kept (MONQW)"},
+                {0100000u, 2u, 0, "ND-100 104B (100000B,2): a negative count, back at once, A D T X kept (MONQW)"},
+                {1u, 0u, 1, "ND-100 104B (1,0): ERROR 12 ILLEGAL TIME PARAMETER, the program ended (MONQW)"},
+                {1u, 5u, 1, "ND-100 104B (1,5): ERROR 12 ILLEGAL TIME PARAMETER, the program ended (MONQW)"},
+                {1u, 0177777u, 1, "ND-100 104B (1,177777B): ERROR 12, the program ended (MONQW)"},
+            };
+            for (size_t k = 0; k < sizeof cases / sizeof cases[0]; k++) {
                 memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
                 memset(m50_mem, 0, sizeof m50_mem);
-                m50_mem[0416] = k == 0 ? 0u : 1u;   /* TimeUnits */
-                m50_mem[0417] = k == 0 ? 2u : 0u;   /* UnitType */
+                m50_mem[0416] = cases[k].count;
+                m50_mem[0417] = cases[k].unit;
                 m50_mem[0420] = 0416u; m50_mem[0421] = 0417u;
                 c.a = 0420u; c.d = 2u; c.t = 3u; c.x = 4u;
-                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0104;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0104; ctx.return_address = 030u;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
                 const MonResult r = mon_nd100_dispatch(&ctx, &c);
-                if (k == 0)
+                mon_file_table_set_console(NULL);
+                if (!cases[k].ends) {
                     check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0420u && c.d == 2u &&
                               c.t == 3u && c.x == 4u,
-                          "ND-100 104B (0,2): P+1, A D T X kept (MONQV 3)");
-                else
-                    check(r == MON_ERROR && ctx.halt_requested, "ND-100 104B (1,0): stops by name (MONQV 5)");
+                          cases[k].what);
+                } else {
+                    static const char want[] = "\r\n  ERROR 12 AT     30; ILLEGAL TIME PARAMETER\r\n\r\n";
+                    check(ctx.halt_requested && ctx.program_ended && strcmp(out_text, want) == 0, cases[k].what);
+                }
             }
         }
 

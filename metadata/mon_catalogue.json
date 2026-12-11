@@ -6910,7 +6910,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_104B_SuspendProgram.c",
-   "stop_sites": 8,
+   "stop_sites": 9,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -6995,11 +6995,16 @@
      "date": "2026-12-10",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 13
+   "complexity": 14
   },
   {
    "octal": "105B",
