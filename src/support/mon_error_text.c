@@ -5,7 +5,9 @@
  * Measured, not taken from the manual: nd-lang tools/image/nd100-probes/MONPB.MAC called 64B
  * for every code 1 to 377B from an ND-100 program under SINTRAN III VSX/500 L on nd100x (lane 2,
  * 2026-11-30), and MONPC called it for 0, 400B and 177777B. metadata/sintran_error_texts.txt
- * holds the texts as printed; test/unit/test_error_text.c checks this table against it.
+ * holds the texts as printed; test/unit/test_command.c checks this table against it. The codes
+ * above 377B: metadata/sintran_error_texts_high.txt (nd-lang probes MONRF, MONRG, MONRE, lane 2,
+ * 2026-12-11), compiled in from mon_error_text_high.inc.
  */
 
 #include "ndmon/mon_error_text.h"
@@ -273,12 +275,43 @@ static const char* const error_texts[0400] = {
     [0377] = "PROGRAM LAMU NOT CONNECTED",
 };
 
+/* The codes above 377B SINTRAN III was measured with (metadata/sintran_error_texts_high.txt):
+ * its ND-500, Octobus, microprogram and trap texts and the empty texts between them. */
+static const struct {
+    uint32_t code;
+    const char* text;
+} error_texts_high[] = {
+#include "mon_error_text_high.inc"
+};
+
+/* The row of a code above 377B, or NULL when that code was not measured (binary search). */
+static const char* high_text(uint32_t code) {
+    size_t lo = 0, hi = sizeof error_texts_high / sizeof error_texts_high[0];
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        if (error_texts_high[mid].code == code) return error_texts_high[mid].text;
+        if (error_texts_high[mid].code < code) lo = mid + 1;
+        else hi = mid;
+    }
+    return NULL;
+}
+
+bool mon_error_text_measured(uint32_t code) {
+    return code <= 0377u || high_text(code) != NULL;
+}
+
 const char* mon_error_text(uint32_t code, char* buf, size_t max) {
     if (!buf || max == 0) return NULL;
-    /* 0, 400B and 177777B printed an empty text (MONPC); every other code above 377B is
-     * taken to do the same (inference: only those two above 377B were measured). */
-    if (code == 0u || code > 0377u) {
+    /* 0 printed an empty text (MONPC). */
+    if (code == 0u) {
         buf[0] = '\0';
+        return buf;
+    }
+    if (code > 0377u) {
+        /* A code that was not measured gives an empty text here; callers that can be handed any
+         * code (64B, 65B) ask mon_error_text_measured first and stop by name. */
+        const char* t = high_text(code);
+        snprintf(buf, max, "%s", t ? t : "");
         return buf;
     }
     if (error_texts[code]) {

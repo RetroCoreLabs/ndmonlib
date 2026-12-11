@@ -3080,6 +3080,17 @@ why is not known. The report "ERROR * 15B:35B ..." that SINTRAN prints on the co
 not written by ndmonlib. From an ND-100 program 65B was measured for 56B, 0 and 177777B; 7644B from
 one is an inference (one SINTRAN routine).
 
+Update 2026-12-11 (sintranx PLAN.md H11): 64B from an ND-100 program measured on lane 2 for every code
+400B to 1100B and 7600B to 7777B and every 100B step to 177700B (nd-lang probes MONRF, MONRG; nd-lang
+docs/measurements/moncall-64b-65b-codes-above-377b-2026-12-11.md), and 65B for 127252B (MONRE). SINTRAN
+prints ND-500, Octobus, microprogram and trap texts for some codes and an empty text for others; the texts
+are in metadata/sintran_error_texts_high.txt and 64B and 65B print them (the same ERMSG/QERMS worker). 64B
+printed an empty text for every code above 377B before; that was wrong (1000B has a text). Still open:
+every code not in that file stops 64B and 65B by name. At 1101B SINTRAN stopped MONRG with ERROR 14
+OUTSIDE SEGMENT BOUNDS: its lookup reads past its tables, so the remaining codes need SINTRAN's message
+tables read from the carve (or a sweep that starts each code in its own program) before they can be
+built. 334B is unchanged.
+
 ## M45 - 323B SegmentOverlay from an ND-100 program: only SegmentNo 0 is built (open)
 
 What SINTRAN III does (SPLRE 071066B, NDInsight `SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL`; measured

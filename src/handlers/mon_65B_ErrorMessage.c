@@ -43,17 +43,19 @@ MonResult mon_work_65B_ErrorMessage(MonContext* ctx, MonArgs_65B* a) {
         mon_set_error(ctx, 0174);
         return MON_ERROR;
     }
-    if (a->ErrNumber == 07644u) {        /* 7600B + trap 44B: G65E */
-        mon_print_error_line("ND-500(0) trap:       Protect violation");
-    } else if (a->ErrNumber > 0377u && a->ErrNumber != 0177777u) {
+    /* Codes above 377B: SINTRAN's own ND-500, Octobus, microprogram and trap texts, or an empty
+     * text, as 64B printed them (the same ERMSG/QERMS worker; nd-lang probes MONRF, MONRG, and
+     * MONRE for 127252B through 65B itself; metadata/sintran_error_texts_high.txt). 7644B from the
+     * ND-500 (G65E) gave the text the table holds. A code not measured stops by name: SINTRAN's
+     * lookup reads past its tables for some codes (1101B stopped MONRG with OUTSIDE SEGMENT BOUNDS). */
+    if (!mon_error_text_measured(a->ErrNumber)) {
         char reason[96];
         snprintf(reason, sizeof reason, "ErrorMessage (65B) for error number %oB: not measured on SINTRAN III",
                  (unsigned)a->ErrNumber);
         mon_request_halt(ctx, reason);
         return MON_ERROR;
-    } else {
-        mon_print_error_text(a->ErrNumber);
     }
+    mon_print_error_text(a->ErrNumber);
     mon_last_error_program_abort();
     mon_end_program(ctx, "ErrorMessage (65B): the program terminates");
     mon_set_success(ctx);

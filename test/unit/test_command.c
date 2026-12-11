@@ -141,6 +141,36 @@ static void test_error_texts_are_the_data_file(void) {
           "0, 400B and 177777B give an empty text (MONPC)");
 }
 
+/* mon_error_text against metadata/sintran_error_texts_high.txt: the codes above 377B SINTRAN III
+ * printed through 64B (nd-lang probes MONRF, MONRG) and 65B (MONRE), each measured; 1101B, where
+ * SINTRAN stopped MONRG, is not measured. */
+static void test_error_texts_high_are_the_data_file(void) {
+    FILE* f = fopen(NDMON_SOURCE_DIR "/metadata/sintran_error_texts_high.txt", "r");
+    char line[200], text[MON_ERROR_TEXT_MAX];
+    int seen = 0, same = 0;
+    check(f != NULL, "metadata/sintran_error_texts_high.txt opens");
+    if (!f) return;
+    while (fgets(line, sizeof line, f)) {
+        char* tab;
+        size_t n = strlen(line);
+        if (line[0] == '#') continue;
+        while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = '\0';
+        tab = strchr(line, '\t');
+        if (!tab) continue;
+        *tab = '\0';
+        seen++;
+        const uint32_t code = (uint32_t)strtoul(line, NULL, 8);
+        mon_error_text(code, text, sizeof text);
+        if (strcmp(text, tab + 1) == 0 && mon_error_text_measured(code)) same++;
+        else printf("  code %sB: table \"%s\", measured \"%s\"\n", line, text, tab + 1);
+    }
+    fclose(f);
+    check(seen > 1000, "the data file holds the measured codes above 377B");
+    check(same == seen, "every code above 377B gives the text SINTRAN III printed (MONRF, MONRG, MONRE)");
+    check(!mon_error_text_measured(01101u) && !mon_error_text_measured(0100001u),
+          "1101B and 100001B were not measured");
+}
+
 /* TERMINAL-MODE through 317B from an ND-500 program: SINTRAN III VSX/500 L printed nothing and
  * gave the normal return for TERMINAL-MODE,,N,N,, (the line LED-FORTRAN-A01 gives; nd-lang
  * probe G31T on lane 2), and said nothing to TERMINAL-MODE,,,,,,, at the @ prompt. A YES, text
@@ -174,6 +204,7 @@ int main(void) {
     test_list_is_the_data_file();
     test_matching();
     test_error_texts_are_the_data_file();
+    test_error_texts_high_are_the_data_file();
     test_terminal_mode_317();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures ? 1 : 0;

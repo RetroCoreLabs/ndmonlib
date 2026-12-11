@@ -3530,6 +3530,9 @@ static void test_nd100_50B(void) {
                 {056, "\r\nNO SUCH FILE NAME\r\n", "ND-100 65B A 56B: the text, then the program ends (MONQR)"},
                 {0, "\r\n\r\n", "ND-100 65B A 0: an empty text, then the program ends (MONQS)"},
                 {0177777, "\r\n\r\n", "ND-100 65B A 177777B: an empty text, then the program ends (MONQT)"},
+                {0127252, "\r\n\r\n", "ND-100 65B A 127252B: an empty text, then the program ends (MONRE)"},
+                {01000, "\r\nND-500(0) error:      ND-500(0) open file table is full\r\n",
+                 "ND-100 65B A 1000B: the ND-500 text 64B printed (MONRG), then the program ends"},
             };
             for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
                 memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
@@ -3575,10 +3578,32 @@ static void test_nd100_50B(void) {
             check(r1 == MON_ERROR && x.error_flag && x.error_code == 0174 && !x.halt_requested && out_text[0] == '\0',
                   "ND-500 65B -1: 174B, nothing printed, the program goes on (G65F)");
             init_ctx(&x);
-            mock_write_word(NULL, 0x300, 0400);
+            mock_write_word(NULL, 0x300, 01101);
             x.arg_count = 1; x.arg_addresses[0] = 0x300; x.mon_number = 065;
             check(mon_dispatch(&x) == MON_ERROR && x.halt_requested && !x.program_ended,
-                  "ND-500 65B 400B: not measured, stops by name");
+                  "ND-500 65B 1101B: SINTRAN III stopped MONRG there (OUTSIDE SEGMENT BOUNDS), not built, stops by name");
+        }
+
+        /* 64B from an ND-100 program for codes above 377B (nd-lang probes MONRF, MONRG on lane 2):
+         * CR LF, the text, CR LF, back at P+1; 1101B was not measured (SINTRAN stopped the probe) */
+        {
+            static const struct { uint16_t a; const char *out; int stops; const char *what; } g[] = {
+                {0400, "\r\n\r\n", 0, "ND-100 64B A 400B: an empty text (MONRG)"},
+                {07605, "\r\nND-500(0) trap:       Zero\r\n", 0, "ND-100 64B A 7605B: the trap text (MONRF)"},
+                {0101400, "\r\nOctobus error:        Unknown\r\n", 0, "ND-100 64B A 101400B: the Octobus text (MONRF)"},
+                {01101, "", 1, "ND-100 64B A 1101B: not measured, stops by name"},
+            };
+            for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = g[k].a; c.d = 2; c.t = 3; c.x = 4;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 064;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                const MonResult r = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                if (g[k].stops) check(r == MON_ERROR && ctx.halt_requested && out_text[0] == '\0', g[k].what);
+                else check(r == MON_SUCCESS && !ctx.halt_requested && strcmp(out_text, g[k].out) == 0, g[k].what);
+            }
         }
 
         /* 32B from an ND-100 program (nd-lang probe MONQM on lane 2): X the text, A D T loaded

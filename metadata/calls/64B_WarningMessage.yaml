@@ -169,6 +169,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONPB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, 2026-11-30 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7)'
       - what: 'Codes 0, 400B and 177777B print CR LF CR LF (an empty text). After the call A, T and X are as loaded and D holds the code (D was 123456B before; codes 56B, 1, 0, 400B, 177777B). Why SINTRAN leaves the code in D is not known.'
         evidence: 'nd-lang tools/image/nd100-probes/MONPC.MAC, lane 2, one boot, 2026-11-30, cases 01 to 05'
+      - what: 'Codes above 377B: SINTRAN prints its ND-500, Octobus, microprogram and trap texts for some (1000B: "ND-500(0) error:" six blanks "ND-500(0) open file table is full"; 7605B: "ND-500(0) trap:" seven blanks "Zero"; 101400B: "Octobus error:" eight blanks "Unknown"; 3200B: NOT ALLOWED NOW) and an empty text for others (400B to 777B). Every code 400B to 1100B, every code 7600B to 7777B and every 100B step to 177700B were measured; the texts are in ndmonlib metadata/sintran_error_texts_high.txt. At 1101B SINTRAN stopped the probe with ERROR 14 OUTSIDE SEGMENT BOUNDS (its lookup reads past its tables), so codes not measured stop by name.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONRF.MAC and MONRG.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copies, one boot each, 2026-12-11 (nd-lang docs/measurements/moncall-64b-65b-codes-above-377b-2026-12-11.md)'
     available: true
     params:
       - {name: ErrCode, loc: reg, regs: [A], kind: int16, source: {doc: manual, example: mac, note: 'LDA ERRNO'}}
@@ -197,3 +199,8 @@ changes:
     old: the ND-500 print not measured
     new: 'code 76B from NC-A06 on the ND-5000 printed an empty line, FILE ALREADY EXISTS and an empty line, the text of the table'
     why: 'NC-A06 compile HW,"HW","HW" when HW:NRF was there, lane 2 (nd-lang docs/measurements/nc-hello-2026-11-30.md)'
+  - date: '2026-12-11'
+    field: calling.nd100 measured
+    old: 'codes above 377B other than 400B and 177777B not measured; ndmonlib printed an empty text for every one'
+    new: 'the codes above 377B measured with MONRF and MONRG, their texts in ndmonlib metadata/sintran_error_texts_high.txt; a code not measured stops by name'
+    why: 'sintranx PLAN.md H11 (65B 127252B, SIBINTER-F00); 64B and 65B share the ERMSG/QERMS worker'
