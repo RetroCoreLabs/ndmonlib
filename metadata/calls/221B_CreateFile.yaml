@@ -356,3 +356,8 @@ changes:
     old: (the dates and the open count were not kept)
     new: 'a new file gets its creation date, no other date and 0 opens, in NAME.TYPE.xat'
     why: 'FILE-STATISTICS on lane 2, nd-lang docs/measurements/sintran-commands-2026-12-02.md section 5'
+  - date: '2026-12-11'
+    field: emulation
+    old: 'a file made with a page count kept only its pages in the side file; its kind (indexed or contiguous) was not known, so OPEN with access code 10B right after it stopped by name in 50B'
+    new: 'a page count with start address 0 makes a contiguous file, and the side file says so (ndfs.file_type_flags contiguous)'
+    why: 'nd-lang tests/oracle/filelib H02 and M02 (PLANC-500 G, golden made on lane 2): 221B (name, 0, 1), then OPEN(f,''D'',...) succeeds. Manual: NoOfPages 0 for an indexed file; CREATE-FILE with pages gave a contiguous file on lane 2 (nd-lang docs/measurements/sintran-commands-2026-12-02.md).'

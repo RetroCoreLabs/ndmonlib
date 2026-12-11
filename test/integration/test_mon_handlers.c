@@ -3885,6 +3885,14 @@ static void test_m23_50B_221B_as_sintran(void) {
           "221B the same name again: 076B (M221 02)");
     check(call_m23_221(&ctx, "M23-B", 0u, 4u) == MON_SUCCESS && size_of("M23-B.DATA") == 0,
           "221B 4 contiguous pages: the file holds 0 bytes (M221 03)");
+    /* nd-lang tests/oracle/filelib H02 and M02 (PLANC-500 G on lane 2, golden H02.out): 221B (name, 0, 1), then at
+     * once OPEN(f,'D',...), access code 10B: the open succeeds. A page count with start address 0 makes a contiguous
+     * file (manual 221B NoOfPages; CREATE-FILE with pages gave a contiguous file on lane 2, nd-lang
+     * docs/measurements/sintran-commands-2026-12-02.md), and code 10B on a contiguous file needs R and W only. */
+    check(call_m23_221(&ctx, "H02DATA", 0u, 1u) == MON_SUCCESS &&
+              call_open(&ctx, 0, 8, "H02DATA", "DATA") == MON_SUCCESS && !ctx.halt_requested,
+          "221B 1 page, then 50B access 10B: opened (H02, M02)");
+    (void)mon_file_close((int)mock_read_word(NULL, 0x100));
     check(call_m23_221(&ctx, "M23-C:SYMB", 0u, 0u) == MON_SUCCESS && size_of("M23-C.SYMB") == 0,
           "221B a type in the name: M23-C:SYMB (M221 04)");
     check(call_m23_221(&ctx, "\"M23-F\"", 0u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_CHARACTER &&

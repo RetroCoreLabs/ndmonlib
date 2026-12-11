@@ -2367,8 +2367,14 @@ int mon_file_create_pages(const char* host_path, bool replace_scratch, uint32_t 
         return MON_ERR_NO_CONTIGUOUS_SPACE;
     }
     r = mon_file_create_empty(host_path, false, why, why_max);
-    if (r == 0 && mon_xat_set_number(host_path, MON_XAT_PAGES_IN_FILE_KEY, (long)pages, xwhy,
-                                     sizeof xwhy) != 0) {
+    /* A page count with start address 0 makes a contiguous file (manual 221B: NoOfPages 0 for an indexed
+     * file; CREATE-FILE NAME,10 gave a contiguous file on lane 2, nd-lang
+     * docs/measurements/sintran-commands-2026-12-02.md). The kind goes into the side file with the pages, so
+     * the open check of access codes 6 to 10B knows it (file_contiguous): without it a PLANC OPEN 'D' (code 10B)
+     * right after 221B stopped by name (nd-lang tests/oracle/filelib H02, M02). */
+    if (r == 0 && (mon_xat_set_number(host_path, MON_XAT_PAGES_IN_FILE_KEY, (long)pages, xwhy, sizeof xwhy) != 0 ||
+                   mon_xat_set_number(host_path, MON_XAT_FILE_TYPE_FLAGS_KEY, (long)FILETYPE_CONTIGUOUS, xwhy,
+                                      sizeof xwhy) != 0)) {
         snprintf(why, why_max, "CreateFile: %s", xwhy);
         remove(host_path);
         (void)mon_xat_remove(host_path);

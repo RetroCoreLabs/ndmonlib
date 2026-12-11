@@ -149,7 +149,7 @@ Table columns:
 | `315B` | LAMUFunction (MLAMU) | In progress | 65 | `mon_315B_LAMUFunction` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 211 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
-| `323B` | SegmentOverlay (SPLRE) | In progress | 290 | `mon_323B_SegmentOverlay` |  |
+| `323B` | SegmentOverlay (SPLRE) | In progress | 272 | `mon_323B_SegmentOverlay` |  |
 | `325B` | BatchModeEcho (MBECH) | In progress | 29 | `mon_325B_BatchModeEcho` |  |
 | `327B` | FileSystemFunction (FSMTY) | In progress | 155 | `mon_327B_FileSystemFunction` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |

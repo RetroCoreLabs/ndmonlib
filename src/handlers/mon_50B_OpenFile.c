@@ -221,7 +221,7 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
                 mon_request_halt(ctx, "OpenFile (50B): the side file NAME.TYPE.xat of the file is not a JSON object or holds a key of the wrong form (ndfs.parity, rights), USERS.JSON holds a bad default file access or friend list, or the file has been opened 65535 times; the log names it");
                 return MON_ERROR;
             case MON_OPEN_RIGHTS_NOT_MEASURED:                                  /* access codes 6 to 11 against a smaller tier */
-                mon_request_halt(ctx, "OpenFile (50B): this access code against the file's access word (a tier without all of R, W, A and C) was not measured on SINTRAN III");
+                mon_request_halt(ctx, "OpenFile (50B): this access code against the file's access word (a tier without all of R, W, A and C, or a file not known to be indexed or contiguous) was not measured on SINTRAN III");
                 return MON_ERROR;
             case MON_OPEN_PARITY_FLAG_BAD:                                      /* flagged, but not 7-bit */
                 mon_request_halt(ctx, "OpenFile (50B): the file is flagged ndfs.parity in its .xat side file but holds a byte with bit 7 set");
