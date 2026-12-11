@@ -6,13 +6,13 @@
   "registered": 242,
   "not_started": 26,
   "state": {
-   "validated": 22,
-   "in progress": 104,
+   "validated": 21,
+   "in progress": 105,
    "stub": 116,
    "not started": 26
   },
   "with_variants": 4,
-  "validated_mismatches": 1,
+  "validated_mismatches": 0,
   "open_bugs": 65,
   "cpu": {
    "nd100": {
@@ -5832,10 +5832,10 @@
    "yaml": "metadata/calls/70B_CallCommand.yaml",
    "registry": {
     "registered": true,
-    "status": "VALIDATED",
+    "status": "IN_PROGRESS",
     "handler": "mon_70B_CallCommand"
    },
-   "state": "validated",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_70B_CallCommand.c",
    "stop_sites": 5,
    "forms": {
@@ -5994,9 +5994,7 @@
     }
    ],
    "variant_summary": null,
-   "validated_problems": [
-    "registered VALIDATED, but BUGS.md has open M120"
-   ],
+   "validated_problems": [],
    "complexity": 20
   },
   {
