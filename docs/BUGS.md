@@ -1754,6 +1754,12 @@ Open, each stops by name:
   domains of the ND-500 monitor);
 - which number is taken (M64); the ND-500 form of 322B (CALLG GetSegmentNo, 1, SegmentName; W1).
 
+2026-12-11: OWS-MAIN-A01 in nd100x --shell prints NO SUCH SEGMENT NAME and ends with MON 0B. The
+monitor-call log (nd100x --mon-log, call 10 of 52) shows the answer came from 322B GetSegmentNo with
+the name OWSUTIL': P+1, A 177777B, because no segment of that name is in SEGMENTS.JSON; the next 41
+calls are the program's own 2B writes of the text. 322B answered as measured (MONSG); what is missing
+is the OWSUTIL segment itself, which the OWS installation loads (not done in the shell's root).
+
 ## M62 - 214B GetUserName on the ND-100: register form measured and built; a remote user open (open, 2026-12-11)
 
 sintranx BUGS S44: S3-CONFIG-E01 and S3-CONFIGURATION stopped at their first 214B because the
@@ -2406,8 +2412,14 @@ Still open:
   two different lists all gave it; device 2 printed and gave 0. 64B prints no text for it.
 - Whether SINTRAN III writes 162B's fourth CALLG argument on an error: PLANC-500 makes the
   two-argument form only.
-- 2B and 22B to other numbers in the range above 77B that are no terminals, and 2B to a file
-  open with access 4 to 9, were not measured.
+- 2B and 22B to numbers above 177B, measured 2026-12-11 from an ND-100 program on lane 2 (nd-lang
+  probe MONTF, `docs/measurements/moncall-2b-22b-devices-above-177b-2026-12-11.md`): 377B, 400B,
+  7777B and 77777B give 123B for 2B and 240B for 22B, as ndmonlib; 200B and 1000B give 5 (DEVICE NOT
+  RESERVED) for both, where ndmonlib gives 123B and 240B. Those numbers are devices of the lane-2
+  generation; which numbers SINTRAN has as devices is not in ndmonlib's device model, so 200B and
+  1000B stay different (not fixed). A sweep of every number 200B to 3777B (probe MONTG) hung on lane 2
+  with no output and was not used.
+- 2B to a file open with access 4 to 9 was not measured.
 
 ## M12 - the calling: blocks against the handlers (2026-11-30)
 
