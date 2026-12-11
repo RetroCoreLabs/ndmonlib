@@ -59,8 +59,10 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
      * bytes of lane 2: "PMONQY" 015B " S 000101 ..."); ctrl-A takes back the byte
      * before it (echoed as the byte 001B); lower case letters open the file as upper case do;
      * "PMONQY XYZ" gave 021B (illegal character in parameter) at P+1. The name then goes the
-     * way of a name from memory, with A the default type. Not measured, so stopped by name:
-     * other control bytes, ctrl-A on an empty line, a space with nothing after it. */
+     * way of a name from memory, with A the default type. Probe MONQZ (lane 2, 2026-12-11): a
+     * control byte in the name (ctrl-B, BACKSPACE, DEL, ctrl-X, ctrl-W) gave 021B at P+1 once RETURN
+     * came; ctrl-A on the empty line was echoed and did nothing. Not measured, so stopped by name:
+     * ctrl-A taking back a control byte, a space with nothing after it. */
     if (a->FileName_from_terminal) {
         /* The name is read with FGET on the terminal (M38), which gives 316B when the line is
          * gone, before the wait (TTGET 5LSTA; nd-lang BUGS.md P14). */
@@ -80,6 +82,7 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
         }
         uint32_t n = 0;
         bool space_inside = false;
+        bool control_inside = false; /* a control byte kept in the name: 021B at RETURN (MONQZ) */
         for (;;) {
             /* From the terminal input buffer (BUGS.md M36). */
             uint8_t tb = 0;
@@ -97,16 +100,21 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             const uint8_t b = (uint8_t)(ch & 0x7F);
             if (b == 015u) break;
             if (b == 001u) {
-                if (n == 0u) {
-                    mon_request_halt(ctx, "OpenFile (50B): ctrl-A on an empty file name line was not measured on SINTRAN III");
+                /* echoed by the terminal driver when it came in (BUGS.md M36); on the empty line
+                 * it does nothing (MONQZ case 4) */
+                if (n == 0u) continue;
+                const uint8_t back = (uint8_t)a->FileName[n - 1u];
+                if (back < 040u || back == 0177u) {
+                    mon_request_halt(ctx, "OpenFile (50B): ctrl-A taking back a control byte in a file name read from the terminal was not measured on SINTRAN III");
                     return MON_ERROR;
                 }
-                n--;     /* echoed by the terminal driver when it came in (BUGS.md M36) */
+                n--;
                 continue;
             }
             if (b < 040u || b == 0177u) {
-                mon_request_halt(ctx, "OpenFile (50B): a control byte other than RETURN and ctrl-A in a file name read from the terminal was not measured on SINTRAN III");
-                return MON_ERROR;
+                /* ctrl-B, BACKSPACE, DEL, ctrl-X, ctrl-W: kept, the line read on to RETURN, then
+                 * 021B at P+1 (MONQZ cases 1, 2, 3, 5, 6) */
+                control_inside = true;
             }
             /* echoed by the terminal driver when it came in (BUGS.md M36, M38). SINTRAN's name read
              * is STRNG (006-S3FS 041413B), each byte through SINBT -> FGET on TTNO, the terminal's
@@ -122,6 +130,11 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
                 return MON_ERROR;
             }
             space_inside = true;
+        }
+        /* a control byte stays in the name: ctrl-A taking one back stops above */
+        if (control_inside) {
+            mon_set_error(ctx, MON_ERR_ILLEGAL_CHARACTER);   /* 021B, MONQZ */
+            return MON_ERROR;
         }
         if (space_inside) {
             mon_set_error(ctx, MON_ERR_ILLEGAL_CHARACTER);   /* 021B, MONQY "PMONQY XYZ" */

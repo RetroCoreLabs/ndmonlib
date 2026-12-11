@@ -2525,6 +2525,27 @@ static void test_nd100_50B(void) {
     check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_ERROR && c.skip == 0 && c.a == 021 &&
               !ctx.halt_requested,
           "ND-100 50B X = 0, M50N-A XYZ: 021B at P+1 (MONQY)");
+    /* Control bytes in the name (nd-lang probe MONQZ, lane 2, 2026-12-11): ctrl-B, BACKSPACE, DEL,
+     * ctrl-X and ctrl-W inside the name each gave 021B at P+1 once RETURN came, D T X kept; ctrl-A
+     * on the empty line was echoed and did nothing, the name after it opened. */
+    {
+        static const char* const bad[] = {"M50N\002-A\r", "M50N\010-A\r", "M50N\177-A\r", "M50N\030-A\r",
+                                          "M50N\027-A\r"};
+        int ok = 1;
+        for (size_t k = 0; k < sizeof bad / sizeof bad[0]; k++) {
+            mon_clear_console_queue();
+            mon_queue_console_input(bad[k]);
+            const MonResult r = nd100_open(&ctx, &c, NULL, "DATA'", 1);
+            ok = ok && r == MON_ERROR && c.skip == 0 && c.a == 021 && !ctx.halt_requested &&
+                 mon_get_console_input_remaining() == 0u;
+        }
+        check(ok, "ND-100 50B X = 0, a control byte in the name: 021B at P+1 after RETURN (MONQZ 1, 2, 3, 5, 6)");
+    }
+    mon_clear_console_queue();
+    mon_queue_console_input("\001M50N-A\r");
+    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_SUCCESS && c.skip == 1 && c.a >= 0100 && !ctx.halt_requested,
+          "ND-100 50B X = 0, ctrl-A on the empty line does nothing: M50N-A opened (MONQZ 4)");
+    if (c.skip == 1) mon_file_close((int)c.a);
     mon_clear_console_queue();
     mon_terminal_state_reset();
 

@@ -67,7 +67,7 @@
    {
     "octal": "50B",
     "name": "OpenFile",
-    "score": 23
+    "score": 22
    },
    {
     "octal": "70B",
@@ -4247,7 +4247,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_50B_OpenFile.c",
-   "stop_sites": 14,
+   "stop_sites": 13,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -4392,11 +4392,16 @@
      "date": "2026-12-10",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 23
+   "complexity": 22
   },
   {
    "octal": "51B",
