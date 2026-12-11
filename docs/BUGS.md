@@ -1649,11 +1649,12 @@ Open, each stops by name:
   tables that ndmonlib has no model of (lane 2 gave 222B and 1623B as SYSTEM, 2026-12-11);
 - the array entries 36B, 37B, 41B with a subindex other than 0: function 2 of 36B subindex 1 wrote more than the
   value word into the probe, and 41B subindex 12B did not come back to the probe's next line;
-- a subindex above 13B of 42B, 46B and 53B (not reached; the source gives 3201B only above DENUMB);
 - a user other than SYSTEM in an RT program (MNCFG checks the user only for background programs).
 The value of 40B (ND110 MICROPROGRAM) was 0 on 2026-12-05 (MONIE) and 100014B on 2026-12-11 (MONMB, MONMD);
 the table has 100014B. What changed on lane 2 between the two runs was not looked into. The table is the
 lane-2 system's generation; ndmonlib has no generation of its own.
+Built 2026-12-11 (nd-lang probe MONMV on lane 2): the subindexes above 13B of 42B, 46B and 53B - 42B ends at 14B,
+46B at 20B, 53B at 30B, 3201B above (test_calling test_343B_nd100_subindex: 8 checks failed before).
 
 ## M66 - 336B IOMTY on the ND-100: only functions 301B and 303B are carried out (open, 2026-12-05)
 

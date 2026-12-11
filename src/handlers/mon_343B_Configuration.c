@@ -32,9 +32,10 @@
  * The other cases were measured on lane 2 on 2026-12-11 with nd-lang probes MONMA (functions 0-7,
  * value 123456B, as SYSTEM and as user RT), MONMB and MONMD (subindexes) (nd-lang
  * docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md); what they gave is said at each
- * case below. Still stopped by name (BUGS M67): a write that would change the save area, function
- * 6 with a subindex, the two live counts RTFREE and SGFREE, array elements, a subindex above 13B of
- * 42B, 46B, 53B, and an RT program of a user other than SYSTEM.
+ * case below; MONMT, MONMU (function 6 of 42B) and MONMV (subindexes 14B-32B of 42B, 46B, 53B) in
+ * nd-lang docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md. Still stopped by name (BUGS
+ * M67): a write that would change the save area, function 6 of 47B with a subindex, the two live
+ * counts RTFREE and SGFREE, array elements, and an RT program of a user other than SYSTEM.
  *
  * ND-500: the call is internal (no ND-500 form measured); the registry entry stops by name.
  */
@@ -163,25 +164,29 @@ static const uint16_t confg_write_max[CFG_INDEXES] = {
 };
 
 /* The descriptor entries (PRDESCR: DEREAD for function 2, DESAVE for function 1): lane 2 per
- * subindex 1-13B (MONMB, MONMD, 2026-12-11; subindex 0 gives 3201B). last: the highest subindex
- * that has an element (DENUMB; above it 3201B), 0 where it was not reached by 13B. */
+ * subindex 1-13B (MONMB, MONMD, 2026-12-11; subindex 0 gives 3201B) and 14B-32B for 42B, 46B and 53B
+ * (MONMV, 2026-12-11: 3201B from 15B, 21B and 31B). last: the highest subindex that has an element
+ * (DENUMB; above it 3201B). Every entry's last is measured now. */
+#define CONFG_DESCR_MAX 030u  /* the largest DENUMB measured (53B) */
 typedef struct ConfgDescr {
     uint8_t  index;
-    uint8_t  last;            /* DENUMB when measured, else 0 */
-    uint8_t  limit;           /* source DENUMB when known (3201B above it), else 0 */
+    uint8_t  last;            /* DENUMB, measured */
+    uint8_t  limit;           /* DENUMB: 3201B above it */
     int8_t   f1_ok, f2_ok;    /* 1 the function reads here */
-    uint16_t f1[013];         /* subindex 1-13B */
-    uint16_t f2[013];
+    uint16_t f1[CONFG_DESCR_MAX];   /* subindex 1-30B */
+    uint16_t f2[CONFG_DESCR_MAX];
 } ConfgDescr;
 
 static const ConfgDescr confg_descr[] = {
-    { 042, 0, 0, 1, 1, {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, {0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0} },
-    { 046, 0, 0, 1, 1, {5, 015, 022, 023, 01167, 01175, 0, 0, 0, 0, 0},
-                       {5, 015, 022, 023, 01167, 01175, 0, 0, 0, 0, 0} },
+    { 042, 014, 014, 1, 1, {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, {0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0} },
+    { 046, 020, 020, 1, 1, {5, 015, 022, 023, 01167, 01175, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                           {5, 015, 022, 023, 01167, 01175, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0} },
     { 047, 2, 2, 1, 1, {0, 0}, {0, 0} },
     { 052, 7, 7, 0, 1, {0}, {042, 07, 03, 076, 033, 060, 0176000} },
-    { 053, 0, 030, 1, 1, {0120, 0176, 01400, 020, 0400, 04704, 030324, 031, 010, 01000, 04},
-                         {0120, 0176, 01400, 020, 0400, 04704, 030324, 031, 010, 01000, 04} },
+    { 053, 030, 030, 1, 1, {0120, 0176, 01400, 020, 0400, 04704, 030324, 031, 010, 01000, 04,
+                            012, 0226, 0310, 0470, 0470, 017, 05, 02, 012, 05, 024, 062, 02},
+                           {0120, 0176, 01400, 020, 0400, 04704, 030324, 031, 010, 01000, 04,
+                            012, 0226, 0310, 0470, 0470, 017, 05, 02, 012, 05, 024, 062, 02} },
     { 054, 1, 1, 1, 0, {0152113}, {0} },
     { 055, 012, 012, 1, 1, {0250, 0500, 0250, 0300, 010, 010, 02, 0, 0, 0},
                            {0250, 0500, 0250, 0300, 010, 010, 02, 0, 0, 0} },
@@ -259,7 +264,6 @@ MonResult mon_work_343B_Configuration(MonContext* ctx, MonArgs_343B* a) {
     if (d != NULL) {   /* V:343B.nd100_subindex */
         /* DEREAD / DESAVE: "IF SUBIDEX=0 OR >> DENUMB GO ILLIDX" */
         if (sub == 0u || (d->limit != 0u && sub > d->limit)) return confg_error(ctx, 03201);
-        if (sub > 013u) return confg_stop(ctx, "a subindex above 13B was not measured", func, index, sub);
         a->Value[0] = func == 1u ? d->f1[sub - 1u] : d->f2[sub - 1u];
         mon_set_success(ctx);
         return MON_SUCCESS;

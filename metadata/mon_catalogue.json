@@ -20476,7 +20476,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_343B_Configuration.c",
-   "stop_sites": 8,
+   "stop_sites": 7,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -20493,6 +20493,10 @@
       {
        "what": "Function 6 of 42B with subindexes 0-15B as SYSTEM and 1-15B as user RT; A, D, T, X after the call.",
        "evidence": "nd-lang tools/image/nd100-probes/MONMT.MAC, MONMU.MAC, run with tools/image/lane2-commands.sh (MCF11.cmds, MCF12.cmds), 2026-12-11 (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)"
+      },
+      {
+       "what": "Functions 1 and 2 of 42B, 46B and 53B with subindexes 14B-32B as SYSTEM.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONMV.MAC, run with tools/image/lane2-commands.sh (MCF13.cmds), 2026-12-11 (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)"
       }
      ],
      "note": null
@@ -20563,7 +20567,7 @@
      "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (tools/image/nd100-probes/MONIE.MAC; docs/measurements/moncall-336b-nd100-2026-12-05.md)",
      "tested": "test_343B_nd100_f1",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:276"
+      "src/handlers/mon_343B_Configuration.c:280"
      ],
      "note": null
     },
@@ -20576,7 +20580,7 @@
      "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)",
      "tested": "test_343B_nd100_f2",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:277"
+      "src/handlers/mon_343B_Configuration.c:281"
      ],
      "note": null
     },
@@ -20589,7 +20593,7 @@
      "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)",
      "tested": "test_343B_nd100_f4",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:278"
+      "src/handlers/mon_343B_Configuration.c:282"
      ],
      "note": null
     },
@@ -20602,7 +20606,7 @@
      "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:279"
+      "src/handlers/mon_343B_Configuration.c:283"
      ],
      "note": null
     },
@@ -20615,7 +20619,7 @@
      "measured": "nd-lang probe MONIE on lane 2 (indexes 56B-77B gave 3201B for every function)",
      "tested": "test_343B_nd100_index_56b_up",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:215"
+      "src/handlers/mon_343B_Configuration.c:220"
      ],
      "note": null
     },
@@ -20628,7 +20632,7 @@
      "measured": "nd-lang probe MONIE on lane 2 gave 50B; the lane-2 terminal list has 40 terminals and 10 TADs (docs/measurements/moncall-336b-nd100-2026-12-05.md, terminal-numbers-2026-12-02.md)",
      "tested": "test_343B_nd100_terminals",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:288"
+      "src/handlers/mon_343B_Configuration.c:292"
      ],
      "note": null
     },
@@ -20641,7 +20645,7 @@
      "measured": null,
      "tested": "test_343B_nd100_live_count",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:300"
+      "src/handlers/mon_343B_Configuration.c:304"
      ],
      "note": null
     },
@@ -20654,8 +20658,8 @@
      "measured": "nd-lang probe MONMA as SYSTEM on lane 2, value 123456B, indexes 0-57B (tools/image/nd100-probes/MONMA.MAC; docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
      "tested": "test_343B_nd100_f3",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:233",
-      "src/handlers/mon_343B_Configuration.c:237"
+      "src/handlers/mon_343B_Configuration.c:238",
+      "src/handlers/mon_343B_Configuration.c:242"
      ],
      "note": null
     },
@@ -20668,7 +20672,7 @@
      "measured": "nd-lang probe MONMA as SYSTEM on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
      "tested": "test_343B_nd100_f6",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:242"
+      "src/handlers/mon_343B_Configuration.c:247"
      ],
      "note": null
     },
@@ -20681,7 +20685,7 @@
      "measured": "nd-lang probes MONMT and MONMU on lane 2 as SYSTEM and as user RT (tools/image/lane2-commands/MCF11.cmds, MCF12.cmds; docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)",
      "tested": "test_343B_nd100_f6_hdlc",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:244"
+      "src/handlers/mon_343B_Configuration.c:249"
      ],
      "note": null
     },
@@ -20694,21 +20698,21 @@
      "measured": "nd-lang probe MONMA as SYSTEM on lane 2, functions 0 and 7 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
      "tested": "test_343B_nd100_f0_above_6",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:218"
+      "src/handlers/mon_343B_Configuration.c:223"
      ],
      "note": null
     },
     {
      "id": "nd100_subindex",
      "cpu": "nd100",
-     "what": "A subindex: the plain entries do not read it; the descriptor entries 42B, 46B, 47B, 52B-55B give the element of that subindex (functions 1 and 2), 3201B for 0 and above the element count; the array entries 36B, 37B, 41B with a subindex other than 0, and a subindex above 13B of 42B, 46B, 53B, stop by name",
+     "what": "A subindex: the plain entries do not read it; the descriptor entries 42B, 46B, 47B, 52B-55B give the element of that subindex (functions 1 and 2), 3201B for 0 and above the element count (42B 14B, 46B 20B, 47B 2, 52B 7, 53B 30B, 54B 1, 55B 12B); the array entries 36B, 37B, 41B with a subindex other than 0 stop by name",
      "built": "mon_work_343B_Configuration, confg_descr",
      "stops": null,
-     "measured": "nd-lang probes MONMB and MONMD as SYSTEM on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
+     "measured": "nd-lang probes MONMB and MONMD as SYSTEM on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md); MONMV, subindexes 14B-32B of 42B, 46B, 53B (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)",
      "tested": "test_343B_nd100_subindex",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:259",
-      "src/handlers/mon_343B_Configuration.c:267"
+      "src/handlers/mon_343B_Configuration.c:264",
+      "src/handlers/mon_343B_Configuration.c:271"
      ],
      "note": null
     },
@@ -20721,8 +20725,8 @@
      "measured": "nd-lang probe MONMA as user RT on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
      "tested": "test_343B_nd100_other_user",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:223",
-      "src/handlers/mon_343B_Configuration.c:226"
+      "src/handlers/mon_343B_Configuration.c:228",
+      "src/handlers/mon_343B_Configuration.c:231"
      ],
      "note": null
     },
@@ -20735,7 +20739,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:53"
+      "src/handlers/mon_343B_Configuration.c:54"
      ],
      "note": null
     }
@@ -20748,6 +20752,11 @@
     },
     {
      "date": "2026-12-05",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-11",
      "what": null,
      "by": null
     },

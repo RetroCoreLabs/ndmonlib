@@ -124,6 +124,8 @@ calling:
         evidence: nd-lang tools/image/nd100-probes/MONMA.MAC, MONMB.MAC, MONMD.MAC, run with tools/image/lane2-commands.sh (MCF1.cmds, MCF3.cmds), 2026-12-11 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)
       - what: 'Function 6 of 42B with subindexes 0-15B as SYSTEM and 1-15B as user RT; A, D, T, X after the call.'
         evidence: nd-lang tools/image/nd100-probes/MONMT.MAC, MONMU.MAC, run with tools/image/lane2-commands.sh (MCF11.cmds, MCF12.cmds), 2026-12-11 (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)
+      - what: 'Functions 1 and 2 of 42B, 46B and 53B with subindexes 14B-32B as SYSTEM.'
+        evidence: nd-lang tools/image/nd100-probes/MONMV.MAC, run with tools/image/lane2-commands.sh (MCF13.cmds), 2026-12-11 (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)
     handler_check:
       ndmonlib: src/handlers/mon_343B_Configuration.c (mon_work_343B_Configuration)
   nd500:
@@ -186,9 +188,9 @@ variants:
     measured: 'nd-lang probe MONMA as SYSTEM on lane 2, functions 0 and 7 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
   - id: nd100_subindex
     cpu: nd100
-    what: 'A subindex: the plain entries do not read it; the descriptor entries 42B, 46B, 47B, 52B-55B give the element of that subindex (functions 1 and 2), 3201B for 0 and above the element count; the array entries 36B, 37B, 41B with a subindex other than 0, and a subindex above 13B of 42B, 46B, 53B, stop by name'
+    what: 'A subindex: the plain entries do not read it; the descriptor entries 42B, 46B, 47B, 52B-55B give the element of that subindex (functions 1 and 2), 3201B for 0 and above the element count (42B 14B, 46B 20B, 47B 2, 52B 7, 53B 30B, 54B 1, 55B 12B); the array entries 36B, 37B, 41B with a subindex other than 0 stop by name'
     built: 'mon_work_343B_Configuration, confg_descr'
-    measured: 'nd-lang probes MONMB and MONMD as SYSTEM on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
+    measured: 'nd-lang probes MONMB and MONMD as SYSTEM on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md); MONMV, subindexes 14B-32B of 42B, 46B, 53B (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)'
   - id: nd100_other_user
     cpu: nd100
     what: 'A user other than SYSTEM in a background program: 25B for every function the index allows but function 2 of 51B (the user function); from an RT program of such a user it stops by name'
@@ -231,3 +233,8 @@ changes:
     old: 'nd100_f6: function 6 with a subindex other than 0 stops by name'
     new: 'nd100_f6_hdlc: function 6 of 42B built as measured (the logical device numbers for subindexes 1-14B, 3201B for 15B, 25B for another user); 47B with a subindex other than 0 still stops'
     why: 'nd-lang probes MONMT and MONMU on lane 2 (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md); S3-CONFIG, S3-CONFIGURATION, S3-CONFIG-C00, S3-CONFIG-D00 stopped there (sintranx PLAN.md H18, ndmonlib BUGS M67)'
+  - date: '2026-12-11'
+    field: variants, calling.nd100.measured
+    old: 'nd100_subindex: a subindex above 13B of 42B, 46B, 53B stops by name'
+    new: 'built as measured: 42B ends at 14B (function 1: 1, function 2: 0), 46B at 20B (0 for 14B-20B), 53B at 30B (12B 226B 310B 470B 470B 17B 5 2 12B 5 24B 62B 2 for 14B-30B, both functions); 3201B above'
+    why: 'nd-lang probe MONMV on lane 2 (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md); S3-CONFIG, S3-CONFIGURATION, S3-CONFIG-C00, S3-CONFIG-D00 stopped at function 2 of 42B subindex 14B after H18 (sintranx PLAN.md H18, ndmonlib BUGS M67)'

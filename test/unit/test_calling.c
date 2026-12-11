@@ -642,9 +642,36 @@ static void test_343B_nd100_subindex(void)
     confg_case_sub(&c, 1, 047, 3, 0123456);
     check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201,
           "ND-100 343B function 1 index 47B subindex 3: 3201B (MONMB)");
+    /* Subindexes 14B-32B (MONMV as SYSTEM, 2026-12-11, nd-lang
+     * docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md section 2): 42B ends at 14B, 46B at 20B,
+     * 53B at 30B; above that 3201B. The skip return keeps A as loaded. */
     confg_case_sub(&c, 1, 046, 014, 0123456);
-    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
-          "ND-100 343B function 1 index 46B subindex 14B: not measured, stopped by name");
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+              c.a == 04462 && nd100_mem[04461] == 0, "ND-100 343B function 1 index 46B subindex 14B: 0 (MONMV)");
+    confg_case_sub(&c, 2, 046, 020, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && nd100_mem[04461] == 0,
+          "ND-100 343B function 2 index 46B subindex 20B: 0 (MONMV)");
+    confg_case_sub(&c, 1, 046, 021, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201,
+          "ND-100 343B function 1 index 46B subindex 21B: 3201B (MONMV)");
+    confg_case_sub(&c, 1, 042, 014, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && nd100_mem[04461] == 1,
+          "ND-100 343B function 1 index 42B subindex 14B: 1 (MONMV)");
+    confg_case_sub(&c, 2, 042, 014, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && nd100_mem[04461] == 0,
+          "ND-100 343B function 2 index 42B subindex 14B: 0 (MONMV; S3-CONFIG's next call)");
+    confg_case_sub(&c, 2, 042, 015, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201,
+          "ND-100 343B function 2 index 42B subindex 15B: 3201B (MONMV)");
+    confg_case_sub(&c, 1, 053, 014, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && nd100_mem[04461] == 012,
+          "ND-100 343B function 1 index 53B subindex 14B: 12B (MONMV)");
+    confg_case_sub(&c, 2, 053, 030, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && nd100_mem[04461] == 02,
+          "ND-100 343B function 2 index 53B subindex 30B: 2 (MONMV)");
+    confg_case_sub(&c, 2, 053, 031, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201,
+          "ND-100 343B function 2 index 53B subindex 31B: 3201B (MONMV)");
     confg_case_sub(&c, 2, 036, 1, 0123456);
     check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
           "ND-100 343B function 2 index 36B subindex 1 (an array): stopped by name");
