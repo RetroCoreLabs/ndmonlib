@@ -33,6 +33,7 @@ add_library(mon STATIC
     src/support/mon_command_line.c
     src/support/mon_binary.c
     src/support/mon_s3cp.c
+    src/support/mon_s3cp_cmdtable_gen.c
     src/support/mon_line_edit.c
     src/support/mon_batch.c
     src/support/mon_mode.c

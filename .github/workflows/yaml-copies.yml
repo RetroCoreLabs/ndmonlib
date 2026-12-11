@@ -21,7 +21,9 @@ jobs:
           repository: RetroCoreLabs/NDInsight
           ref: main
           path: NDInsight
-          sparse-checkout: Developer/MON/calls
+          sparse-checkout: |
+            Developer/MON/calls
+            tools/sintran-segment-carver/versions/L-VSX-500/segments/003-S3CP.bin
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v7
         with:
@@ -29,3 +31,5 @@ jobs:
       - run: pip install pyyaml
       - name: metadata/calls equals NDInsight Developer/MON/calls
         run: NDINSIGHT_DIR="$GITHUB_WORKSPACE/NDInsight" python3 tools/import_mon_calls.py --check
+      - name: the generated 3COMT equals the L07 carve of 003-S3CP
+        run: NDINSIGHT_DIR="$GITHUB_WORKSPACE/NDInsight" python3 tools/gen_s3cp_cmdtable.py --check

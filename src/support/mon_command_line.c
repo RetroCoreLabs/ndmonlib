@@ -24,6 +24,7 @@
 #include "mon_rt.h"
 #include "mon_rt_loader.h"
 #include "mon_s3cp.h"
+#include "mon_s3cp_cmdtable_gen.h"
 #include "ndmon/mon_session.h"
 #include "ndmon/mon_segments.h"
 #include "ndmon/mon_terminal_state.h"
@@ -1203,8 +1204,6 @@ static int run_mode(const Fields* f, const char* text, char* why, size_t why_max
 }
 
 static int run_help(const Fields* f, const char* text, char* why, size_t why_max) {
-    const char* const* names;
-    const size_t n = mon_command_names(0, &names);
     char want[FIELD_MAX];
     const char* out = field(f, 1);
     (void)text;
@@ -1213,17 +1212,15 @@ static int run_help(const Fields* f, const char* text, char* why, size_t why_max
     const bool to_file = out[0] && !output_is_terminal(out);
     MonCommandLines lines = {0};
     MonCommandLines* const to = to_file ? &lines : NULL;
-    for (size_t i = 0; i < n; i++) {
-        const char mark = mon_command_mark(i);
-        /* printed twice, one line after the other */
-        const int times = strcmp(names[i], "STOP-SYSTEM") == 0 || strcmp(names[i], "RESTART-SYSTEM") == 0 ||
-                          strcmp(names[i], "COLD-START") == 0 ? 2 : 1;
-        if (want[0] && !mon_command_fits(want, strlen(want), names[i])) continue;
-        for (int k = 0; k < times; k++) {
-            mon_command_put_line(to, mark == 'R' ? "RT:       " : mark == 'S' ? "SYSTEM:   " : "          ");
-            mon_command_put_line(to, names[i]);
-            mon_command_put_line(to, "\r\n");
-        }
+    /* every record of 3COMT in table order, the empty-name record 255 left out: STOP-SYSTEM, RESTART-SYSTEM and
+     * COLD-START have two records each and were printed twice, one line after the other (lane 2) */
+    for (size_t i = 0; i < S3CP_COMMAND_RECORDS; i++) {
+        const S3cpCommandRecord* rec = &s3cp_command_table[i];
+        if (rec->name[0] == '\0') continue;
+        if (want[0] && !mon_command_fits(want, strlen(want), rec->name)) continue;
+        mon_command_put_line(to, rec->cls == 1u ? "RT:       " : rec->cls == 2u ? "SYSTEM:   " : "          ");
+        mon_command_put_line(to, rec->name);
+        mon_command_put_line(to, "\r\n");
     }
     if (want[0] == '\0') mon_command_put_line(to, "          \r\n"); /* the end of the whole list */
     if (to_file) {                           /* the empty line after the list stays at the terminal */
@@ -2659,8 +2656,11 @@ int mon_command_begin(const char* line, const char* const* own, size_t own_count
     int r;
 
     S3cpLine sl;
-    const char* const* list;
-    const size_t listed = mon_command_names(0, &list);
+    /* COMAB walks all of 3COMT: the records of STOP-SYSTEM, RESTART-SYSTEM and COLD-START are there twice, so a
+     * shortening of one fits two records, AMBIGUOUS COMMAND (lane 2: COLD, STOP-SYS, RESTART-S; nd-lang
+     * docs/measurements/s3cp-command-table-lane2-2026-12-11.md) */
+    const char* const* const list = s3cp_command_record_names;
+    const size_t listed = S3CP_COMMAND_RECORDS;
     size_t at = 0;
 
     memset(step, 0, sizeof *step);
@@ -2695,7 +2695,7 @@ int mon_command_begin(const char* line, const char* const* own, size_t own_count
     /* The class check: after the lookup, before any question or parameter check, also for a
      * command ndmonlib does not carry out (RT XYZ was refused for LANE2 and UTILITY, got as far
      * as ILLEGAL PARAMETER for RT and SYSTEM; sintranx BUGS S37) */
-    if (mon_command_class(command) > mon_command_user_class(mon_session()->user)) {
+    if ((int)s3cp_command_table[at].cls > mon_command_user_class(mon_session()->user)) {   /* word 3 */
         mon_command_prompt_protected();
         return MON_COMMAND_DONE;
     }

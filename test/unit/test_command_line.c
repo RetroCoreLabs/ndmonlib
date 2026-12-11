@@ -502,6 +502,17 @@ static void batch_and_start(void)
 static void command_class(void)
 {
     static const char protected_text[] = NL "PROTECTED COMMAND" NL NL;
+    /* 3COMT holds STOP-SYSTEM, RESTART-SYSTEM and COLD-START twice each (records 13/14, 65/66, 124/125).
+     * Lane 2 as user LANE2 (nd-lang docs/measurements/s3cp-command-table-lane2-2026-12-11.md): a
+     * shortening of one of them fits two records, AMBIGUOUS COMMAND; the whole name is an exact match,
+     * found at once, PROTECTED COMMAND. */
+    told("COLD", NULL, NULL, NL "AMBIGUOUS COMMAND" NL NL);
+    told("STOP-SYS", NULL, NULL, NL "AMBIGUOUS COMMAND" NL NL);
+    told("RESTART-S", NULL, NULL, NL "AMBIGUOUS COMMAND" NL NL);
+    told("COLD-START", NULL, NULL, protected_text);
+    told("STOP-SYSTEM", NULL, NULL, protected_text);
+    told("RESTART-SYSTEM", NULL, NULL, protected_text);
+    told("SET-UNAV", NULL, NULL, protected_text);
     told("RT XYZ", NULL, NULL, protected_text);
     told("rt xyz", NULL, NULL, protected_text);
     told("LIST-RT-PROGRAMS", NULL, NULL, protected_text);

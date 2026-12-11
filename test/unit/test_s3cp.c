@@ -7,6 +7,7 @@
  * Copyright (c) 2026 Ronny Hansen
  */
 #include "support/mon_s3cp.h"
+#include "support/mon_s3cp_cmdtable_gen.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -157,6 +158,45 @@ static void clpar_tests(void)
           "3COMT word 1 = 177777B: the S3FS commands");
 }
 
+/* 3COMT as generated from the L07 carve (tools/gen_s3cp_cmdtable.py; its --check, ctest s3cp_cmdtable_check,
+ * compares the files with 003-S3CP.bin when NDINSIGHT_DIR is set). The shape of the table, as the carve gives it
+ * (NDInsight re/command-processor/COMMAND-PROCESSOR-CARVE-2026-12-03.md section 1). That the names and classes
+ * are what lane 2 printed is test_command's and test_command_line's check against metadata/sintran_commands.txt. */
+static void cmdtable(void)
+{
+    size_t mon_lists = 0, s3fs = 0, routines = 0, at_record = 0, bad_class = 0;
+    for (size_t i = 0; i < S3CP_COMMAND_RECORDS; i++) {
+        const S3cpCommandRecord *r = &s3cp_command_table[i];
+        if (r->record == 052077u + 4u * i) at_record++;
+        if (r->cls > 2u) bad_class++;
+        if (r->kind == S3CP_KIND_ROUTINE) routines++;
+        else if (r->kind == S3CP_KIND_S3FS) s3fs++;
+        else {
+            int listed = 0;
+            for (size_t k = 0; k < S3CP_PARAM_LISTS; k++) listed |= s3cp_param_lists[k].address == r->kind;
+            if (listed && r->routine < 0400u) mon_lists++;
+        }
+    }
+    check(S3CP_COMMAND_RECORDS == 256u && at_record == 256u, "3COMT: 256 records of four words from 052077B");
+    check(bad_class == 0u, "3COMT word 3: class 0, 1 or 2");
+    check(mon_lists == 16u && routines + s3fs + mon_lists == 256u,
+          "3COMT word 1: 16 one-call commands, each with a parameter list and a MON number below 400B");
+    check(strcmp(s3cp_command_table[13].name, "STOP-SYSTEM") == 0 && strcmp(s3cp_command_table[14].name, "STOP-SYSTEM") == 0 &&
+              strcmp(s3cp_command_table[65].name, "RESTART-SYSTEM") == 0 &&
+              strcmp(s3cp_command_table[66].name, "RESTART-SYSTEM") == 0 &&
+              strcmp(s3cp_command_table[124].name, "COLD-START") == 0 &&
+              strcmp(s3cp_command_table[125].name, "COLD-START") == 0,
+          "3COMT: STOP-SYSTEM 13/14, RESTART-SYSTEM 65/66, COLD-START 124/125");
+    check(s3cp_command_table[255].name[0] == '\0' && s3cp_command_table[255].record == 054073u &&
+              S3CP_COMMAND_NAMES == 252u,
+          "3COMT: record 255 has the empty name; 252 names once each");
+    check(s3cp_command_table[17].kind == 060227u && s3cp_command_table[17].routine == 0100u &&
+              strcmp(s3cp_command_table[17].name, "RT") == 0 && s3cp_param_lists[0].count == 1u &&
+              strncmp(s3cp_param_lists[0].text[0], "R RT-PROGRAM", 12) == 0,
+          "3COMT record 17: RT, MON 100B, the list at 060227B with one prompt");
+    check(s3cp_param_lists[S3CP_PARAM_LISTS - 1u].address == 060304u, "the last parameter list at 060304B");
+}
+
 int main(void)
 {
     characters();
@@ -164,6 +204,7 @@ int main(void)
     comab();
     gpar_tests();
     clpar_tests();
+    cmdtable();
     printf("s3cp: %d failed\n", s_failed);
     return s_failed == 0 ? 0 : 1;
 }

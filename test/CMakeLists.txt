@@ -93,6 +93,12 @@ add_executable(test_s3cp
 )
 target_link_libraries(test_s3cp PRIVATE mon)
 add_test(NAME s3cp COMMAND test_s3cp)
+# The generated 3COMT against the carve (NDINSIGHT_DIR): exit 2, no carve to read, is reported as skipped
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+    add_test(NAME s3cp_cmdtable_check COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_s3cp_cmdtable.py --check)
+    set_tests_properties(s3cp_cmdtable_check PROPERTIES SKIP_RETURN_CODE 2)
+endif()
 
 # SINTRAN III's line editor EDIT / MONED (src/support/mon_line_edit.c), moved from sintranx
 add_executable(test_line_edit
