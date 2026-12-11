@@ -80,11 +80,6 @@
     "score": 17
    },
    {
-    "octal": "323B",
-    "name": "SegmentOverlay",
-    "score": 17
-   },
-   {
     "octal": "503B",
     "name": "InputString",
     "score": 17
@@ -92,6 +87,11 @@
    {
     "octal": "124B",
     "name": "ForceReserve",
+    "score": 16
+   },
+   {
+    "octal": "323B",
+    "name": "SegmentOverlay",
     "score": 16
    }
   ]
@@ -18824,7 +18824,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_323B_SegmentOverlay.c",
-   "stop_sites": 9,
+   "stop_sites": 8,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -18903,11 +18903,16 @@
      "date": "2026-12-09",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 17
+   "complexity": 16
   },
   {
    "octal": "324B",
