@@ -139,9 +139,9 @@ emulation:
     - what: 'A page the program wrote under the old segment, in the old area but not in the new one. DS1D over pages 60B-67B, 140000B := 222 (the program''s own copy of page 60B), then DSD over pages 40B-47B: 140000B reads 222 and 140001B reads DS1D''s 050077B, so the copy is kept (not the swap copy 111); 150000B (page 64B, never written) reads the swap copy 030701B. Back to 0 (pages 40B-47B): 140000B still 222.'
       evidence: 'nd-lang tools/image/nd100-probes/MONSO8.MAC on lane 2, pack with DS1D and DSD (lane2-commands/SEGD.cmds; nd-lang docs/measurements/reentrant-segments-over-another-2026-12-09.md section 4)'
     - what: 'The first 323B of a program started as a reentrant subsystem with another segment than its own (MONSZSUB, its segment SZG, then DS1D over (2, 2), (100B, 0)): pages 2 and 3 read DS1D''s words (142600B, 124002B; the 333 written into page 3 before gone); page 1 of its own segment, outside the areas and written (444), kept the copy; page 4, outside the areas and not written, read 050055B, a word no one wrote. The same as the file PMONSZ except page 4, which as a file kept the file''s word. Then SZG over (1, 1), (4, 1): page 1 SZG''s word, page 2 kept the 222 written under DS1D, page 3 a word no one wrote; back to 0: pages 1 and 4 words no one wrote, page 2 still 222.'
-      evidence: 'nd-lang tools/image/nd100-probes/MONSZ.MAC on lane 2, pack with DS1D (lane2-commands/SEGD.cmds, SSZ.cmds; nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 9)'
+      evidence: 'nd-lang tools/image/nd100-probes/MONSZ.MAC on lane 2, pack with DS1D (lane2-commands/SEGD.cmds, SSZ.cmds; nd-lang docs/measurements/reentrant-subsystem-other-segment-2026-12-11.md section 1)'
     - what: 'The same segment again over other areas with a page in both that the program has its own copy of (SQG over (1, 2), (4, 1), 222 written into page 2, then SQG over (2, 1), (4, 1)): page 2 read the segment''s 051002B, the copy gone; page 1, leaving the areas, read 011546B, a word no one wrote. As a subsystem and as the file the same.'
-      evidence: 'nd-lang tools/image/nd100-probes/MONSQ.MAC on lane 2 (SSZ.cmds; nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 9)'
+      evidence: 'nd-lang tools/image/nd100-probes/MONSQ.MAC on lane 2 (SSZ.cmds; nd-lang docs/measurements/reentrant-subsystem-other-segment-2026-12-11.md section 2)'
 calling:
   nd100:
     measured:
@@ -197,3 +197,8 @@ changes:
     old: 'a subsystem''s first 323B with another segment than its own, and the same segment over other areas with a page in both that the program has its own copy of, stopped by name (ndmonlib BUGS.md M45, M99)'
     new: 'built as measured: in the first call the area pages get the segment of the call, the pages of the subsystem''s own segment outside the areas go as with its own segment; the same segment over other areas gives every area page the segment''s page, a copy the program has of it too'
     why: 'sintranx PLAN.md H7, nd-lang docs/not-implemented-stops.md row 13; measured on lane 2 with nd-lang probes MONSZ and MONSQ, as subsystems and as files.'
+  - date: '2026-12-11'
+    field: emulation.evidence
+    old: 'MONSZ and MONSQ cited as nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 9'
+    new: 'nd-lang docs/measurements/reentrant-subsystem-other-segment-2026-12-11.md sections 1 (MONSZ) and 2 (MONSQ)'
+    why: 'Section 9 of the 2026-12-09 file holds BG-UI0, WP-PRINT, NOTIS-ID, DRAW0 and MONUN; the MONSZ and MONSQ results are in the 2026-12-11 file.'

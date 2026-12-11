@@ -1866,7 +1866,7 @@ static void subsystem_overlay(void)
     s_pit[1][0] = own0;
     check(overlay_call(1, 0134, 0, 0100, 0100, 056) == MON_SUCCESS && s_pit[1][0] == own0,
           "MONST case 5: the same segment over the same areas again: page 0 keeps the copy written after (333)");
-    /* nd-lang probe MONSQ case 4 (docs/measurements/reentrant-subsystem-start-2026-12-09.md section 9), as a subsystem
+    /* nd-lang probe MONSQ case 4 (docs/measurements/reentrant-subsystem-other-segment-2026-12-11.md section 2), as a subsystem
      * and as a file: its own segment over pages 1-2 and 4, 222 written into page 2 (the program's own copy), then the
      * same segment over pages 2 and 4: page 2, in both areas, read the segment's word (the copy gone); page 1, leaving
      * the areas with no copy and no swap copy written, read a word no one wrote. */
@@ -1893,7 +1893,7 @@ static void subsystem_overlay(void)
     check(subsystem_start() == 0 && overlay_call(1, 0134, 0, 0100, 0101, 055) == MON_SUCCESS && s_pit[2][0] == 0u &&
               s_pit[2][1] == (((uint32_t)060000u << 16) | 0301u),
           "the products' call (0, 100B), (101B, 55B): page 100B, still the segment's and not written, not in memory");
-    /* nd-lang probe MONSZ case 2 (section 9): the subsystem's first 323B names DS1D (2, 2), (100B, 0): the area pages
+    /* nd-lang probe MONSZ case 2 (docs/measurements/reentrant-subsystem-other-segment-2026-12-11.md section 1): the subsystem's first 323B names DS1D (2, 2), (100B, 0): the area pages
      * read DS1D's words (the 333 written into page 3 gone), a page of its own segment outside the areas that it had
      * written kept its copy (page 1: 444), one it had not written read a word no one wrote (page 4: 050055B). */
     check(subsystem_start() == 0, "MONSZ: started as subsystem 134B");

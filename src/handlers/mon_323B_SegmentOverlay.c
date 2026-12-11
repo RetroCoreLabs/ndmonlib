@@ -102,7 +102,7 @@ static void swap_never_written(MonContext* ctx, unsigned p) {
  * violation, which SINTRAN takes in IIC02 and WREENT: the program gets its own copy of that page
  * (mon_nd100_protect_violation below). keep_own: the same segment again over the same areas (see the loop).
  * drop_own: the same segment again over other areas: every area page gets the segment's page, a copy the program
- * has of it too (nd-lang probe MONSQ case 4, docs/measurements/reentrant-subsystem-start-2026-12-09.md section 9:
+ * has of it too (nd-lang probe MONSQ case 4, docs/measurements/reentrant-subsystem-other-segment-2026-12-11.md section 2:
  * page 2, written under the segment and in both the old and the new areas, read the segment's word 051002B). */
 static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, bool keep_own, bool drop_own, char* why,
                    size_t why_max) {
@@ -212,7 +212,7 @@ static int undo(MonContext* ctx, const MonProgram* prog, const MonArgs_323B* kee
  * MONST). Another segment than its own in this first call: probe MONSZ (in the function). */
 static int subsystem_first(MonContext* ctx, const MonProgram* prog, unsigned seg, const MonArgs_323B* a, char* why,
                            size_t why_max) {
-    /* Another segment than its own (nd-lang probe MONSZ case 2, as a subsystem and as a file, section 9: DS1D over
+    /* Another segment than its own (nd-lang probe MONSZ case 2, as a subsystem and as a file, reentrant-subsystem-other-segment-2026-12-11.md section 1: DS1D over
      * (2, 2), (100B, 0)): the area pages read DS1D's words, and the pages of its own segment outside the areas went
      * as with its own segment: page 1, written, kept its copy; page 4, not written, read a word no one wrote. So the
      * pages outside the areas follow the subsystem's segment, the area pages the segment of the call. */

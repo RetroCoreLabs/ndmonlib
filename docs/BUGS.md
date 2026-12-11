@@ -509,7 +509,7 @@ Open (kept as before the port, each named):
     so the program stops on a page fault if it touches it. That is a segment page outside the first call's areas
     the program has not written (FILE-RESTORE-A page 51B, BATCH-PG page 11B), an area page past the segment's
     pages, and the pages a later call takes off (see M45). A first 323B with another segment than the subsystem's
-    own: built 2026-12-11 from probe MONSZ (section 9 there): the area pages get the call's segment, the pages of
+    own: built 2026-12-11 from probe MONSZ (nd-lang docs/measurements/reentrant-subsystem-other-segment-2026-12-11.md section 1): the area pages get the call's segment, the pages of
     the subsystem's own segment outside the areas go as with its own segment.
   - The class word 045503B of a subsystem not made by DUMP-PROGRAM-REENTRANT (BACKUP-SYSTEM-I on the pack), and
     070002B (record word 1 177777B, the ND-500 standard domains): ndmonlib's table has neither.
@@ -3113,8 +3113,8 @@ the program stops on a page fault only if it touches it. The same segment over o
 segment over another one (MONSV cases 4 and 5: the page coming in reads the segment's word, the copy
 written there gone).
 The same segment over other areas with a page in both that the program has its own copy of (nd-lang probe
-MONSQ case 4, as a subsystem and as a file, `docs/measurements/reentrant-subsystem-start-2026-12-09.md`
-section 9): the page reads the segment's word, the copy gone; built 2026-12-11.
+MONSQ case 4, as a subsystem and as a file, `docs/measurements/reentrant-subsystem-other-segment-2026-12-11.md`
+section 2): the page reads the segment's word, the copy gone; built 2026-12-11.
 These stop by name:
 - an area page the segment has no page for (what the page fault then gives is not measured);
 - a host without ND-100 page tables (the ND-500 has no 323B);
