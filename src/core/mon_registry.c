@@ -2810,7 +2810,7 @@ void mon_register_all_handlers(void) {
         "Executes a SINTRAN III command from a program. The program terminates if an error occurs in the comm",  /* Description */
         "[I] Command (STRING): SINTRAN III command string to execute (up to 80 characters).",  /* Parameter details */
         mon_70B_CallCommand,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status: CREATE-FILE as SINTRAN III (probes MC41 to MC44); other commands stop by name; the ND-100 name lookup differs from SINTRAN's (BUGS M120) */
+        MON_STATUS_IN_PROGRESS,    /* Status: CREATE-FILE as SINTRAN III (probes MC41 to MC44); other commands stop by name; the ND-100 name is read as SINCO/COMAB; TOO LONG PARAMETER open (BUGS M120) */
         1             /* Param count */
     );
     mon_register_ex(

@@ -3142,6 +3142,27 @@ static void test_nd100_50B(void) {
                       "ND-100 70B CC: nothing done, P+1, A D T X as loaded (MONQW 01 to 03)");
             }
         }
+        /* nd-lang probes MONNC and MONND on lane 2 (2026-12-11, docs/measurements/moncall-70b-lookup-lane2-2026-12-11.md):
+         * SINCO 051611B reads the name up to a character that is no letter, digit, * or -, so CC(X) is the command CC,
+         * and a text that begins with a space gives the empty name (record 255): each printed nothing, P+1, A D T X as
+         * loaded, nothing started */
+        {
+            static const char* const nm[] = {"CC(X)'", "CC(X) HELLO'", "CC(X)WHO-IS-ON'", " WHO-IS-ON'",
+                                             "  WHO-IS-ON'", " CC X'", " TERMINAL-MODE,,N,N,,'"};
+            for (size_t k = 0; k < sizeof nm / sizeof nm[0]; k++) {
+                m50_text(03200, nm[k]);
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                MonResult r70 = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                check(r70 == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && !ctx.program_ended &&
+                          c.a == 03200 && c.d == 1 && c.t == 2 && c.x == 3 && out_text[0] == '\0',
+                      "ND-100 70B the name as SINCO reads it: CC(X) is CC, a leading space the empty name; nothing "
+                      "printed, P+1, A D T X as loaded (MONNC, MONND)");
+            }
+        }
         /* nd-lang probes MONSK 01 and 04, MONSL, MONSN (lane 2, 2026-12-09): a text that begins with two
          * spaces - "  SABLE-ESCAPE-FUNCTION," as the game SKATTEJAKT passes it, and "  DISABLE-ESCAPE-FUNCTION,"
          * - printed nothing, back at P+1 with A D T X as loaded, and ESCAPE still broke the program after it:

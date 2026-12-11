@@ -366,7 +366,44 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
     }
     name[vlen] = '\0';
 
-    const int r = mon_command_find(0, verb, vlen, &command);
+    /* The command name is read and looked up as the @ prompt does (mon_command_begin): SINCO 051611B
+     * (s3cp_sinco_word) takes the word from the text's first character up to a character that is no letter,
+     * digit, * or -, and COMAB 035344B (s3cp_comab) looks it up in 3COMT. Measured from an ND-100 program on
+     * lane 2 (nd-lang probes MONNC, MONND, docs/measurements/moncall-70b-lookup-lane2-2026-12-11.md): CC(X),
+     * CC(X) HELLO and CC(X)WHO-IS-ON are the command CC; a text that begins with a space is the empty name
+     * (record 255), and nothing runs; each printed nothing, back at P+1 with A D T X as loaded. */
+    int r;
+    {
+        S3cpLine sl;
+        char word[64];
+        size_t wlen = 0, at = 0;
+        if (!s3cp_line_set(&sl, line ? line : "", false)) {
+            snprintf(reason, sizeof reason, "%s from an ND-100 program: a text longer than the line buffer "
+                     "was not measured", call);
+            mon_request_halt(ctx, reason);
+            return MON_ERROR;
+        }
+        const int w = s3cp_sinco_word(&sl, word, sizeof word, &wlen);
+        const int k = (w == S3CP_WORD && wlen < sizeof word)
+                          ? s3cp_comab(word, wlen, s3cp_command_record_names, S3CP_COMMAND_RECORDS, &at)
+                          : S3CP_NONE;
+        if (w == S3CP_LINE_EMPTY || k == S3CP_RECORD_255) {
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if (k == S3CP_FOUND) {
+            command = s3cp_command_record_names[at];
+            rest = (line ? line : "") + sl.pos;
+            r = 0;
+        } else if (k == S3CP_AMBIGUOUS) {
+            r = MON_COMMAND_AMBIGUOUS;
+        } else {
+            /* No command: the program name is still cut at a space or comma, as before (MONPU). How SINTRAN
+             * reads a program name after a failed COMAB from 70B (a ':' or '(' in it) was not measured; a
+             * first '(' (S3CP_PAREN) comes here too. */
+            r = MON_COMMAND_NO_SUCH;
+        }
+    }
     if (r == 0) {
         why[0] = '\0';
         /* Carried out as SINTRAN III VSX/500 L did from an ND-100 program, back at P+1 with

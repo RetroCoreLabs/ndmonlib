@@ -72,7 +72,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 20
+    "score": 21
    },
    {
     "octal": "267B",
@@ -5866,6 +5866,10 @@
       {
        "what": "D T X loaded 1 2 3, A the text: CC <Cob-Gen> CC, CC and CC HELLO printed nothing; COMMENT X printed \"COMMENT\" and NO SUCH FILE NAME (a program name); each at P+1 with A D T X as loaded",
        "evidence": "nd-lang tools/image/nd100-probes/MONQW.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 14)"
+      },
+      {
+       "what": "D T X loaded, A the text: CC(X), CC(X) HELLO and CC(X)WHO-IS-ON printed nothing (the name ends at the first character that is no letter, digit, * or -: the command CC); a text that begins with one or two spaces (WHO-IS-ON, CC X, TERMINAL-MODE,,N,N,,) printed nothing (the empty name); WHO-IS-ON-ON and WHO-WHO-IS-ON: the name in quotes and NO SUCH FILE NAME; TERM-MO,,N,N,, and T-M,,N,N,, printed nothing; W-I-O, WHO-IS and W-IS-ON ran WHO-IS-ON; TERMINAL-MODE-MODE,,N,N,,: \"TERMINAL-MODE-MODE\" and TOO LONG PARAMETER (why not known); each at P+1 with A D T X as loaded. ndmonlib reads the name with SINCO 051611B and looks it up with COMAB 035344B in 3COMT, as at the @ prompt.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONNC.MAC and MONND.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-11 (nd-lang docs/measurements/moncall-70b-lookup-lane2-2026-12-11.md); ndmonlib BUGS M120"
       }
      ],
      "note": null
@@ -5911,7 +5915,7 @@
    "bugs": [
     {
      "id": "M120",
-     "title": "70B from an ND-100 program reads the command name its own way, not as SINTRAN's SINCO/COMAB (open, 2026-12-11)",
+     "title": "70B from an ND-100 program: the name read with SINCO/COMAB (fixed 2026-12-11; TOO LONG PARAMETER open)",
      "state": "open"
     },
     {
@@ -5991,11 +5995,16 @@
      "date": "2026-12-01",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 20
+   "complexity": 21
   },
   {
    "octal": "71B",

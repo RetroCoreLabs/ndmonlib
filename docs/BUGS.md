@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M120 - 70B from an ND-100 program reads the command name its own way, not as SINTRAN's SINCO/COMAB (open, 2026-12-11)
+## M120 - 70B from an ND-100 program: the name read with SINCO/COMAB (fixed 2026-12-11; TOO LONG PARAMETER open)
 
 `mon_command_line_nd100` (70B) still cuts the name at a space or comma and looks it up with the
 two-pass `mon_command_find`; the @ prompt already reads it with `s3cp_sinco_word` and `s3cp_comab`
@@ -30,6 +30,16 @@ WHO-IS-ON on lane 2; ndmonlib stops by name there (WHO-IS-ON is not built throug
 the name with `s3cp_sinco_word` and look it up with `s3cp_comab`, as the @ prompt does; not done yet.
 Not known: why TERMINAL-MODE-MODE gives TOO LONG PARAMETER (a program name longer than 16 characters is
 the first guess, NOT VALIDATED).
+
+Fixed 2026-12-11: `mon_command_line_nd100` reads the name with `s3cp_sinco_word` and looks it up with
+`s3cp_comab` in 3COMT, as `mon_command_begin` does at the @ prompt. `CC(X)`, `CC(X) HELLO` and
+`CC(X)WHO-IS-ON` now run CC (nothing printed), and a text that begins with a space is the empty name
+(nothing runs). Test test_mon_handlers "the name as SINCO reads it": 3 of its 7 checks failed before.
+When COMAB finds no command, the program name is still cut at a space or comma as before (MONPU): how
+SINTRAN reads a program name after a failed lookup from 70B (a `:` or `(` in it) was not measured.
+Still open: TERMINAL-MODE-MODE,,N,N,, stops by name (the comma rule) where SINTRAN printed TOO LONG
+PARAMETER, cause not measured; W-I-O, WHO-IS and W-IS-ON now find WHO-IS-ON and stop by name because
+WHO-IS-ON is not built through 70B.
 
 ## M119 - A remote LIST-FILES or COPY-FILE held the SINTRAN thread until the other system answered (fixed, 2026-12-11)
 

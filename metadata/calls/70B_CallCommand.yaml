@@ -243,6 +243,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONQJ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 11)'
       - what: 'D T X loaded 1 2 3, A the text: CC <Cob-Gen> CC, CC and CC HELLO printed nothing; COMMENT X printed "COMMENT" and NO SUCH FILE NAME (a program name); each at P+1 with A D T X as loaded'
         evidence: 'nd-lang tools/image/nd100-probes/MONQW.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 14)'
+      - what: 'D T X loaded, A the text: CC(X), CC(X) HELLO and CC(X)WHO-IS-ON printed nothing (the name ends at the first character that is no letter, digit, * or -: the command CC); a text that begins with one or two spaces (WHO-IS-ON, CC X, TERMINAL-MODE,,N,N,,) printed nothing (the empty name); WHO-IS-ON-ON and WHO-WHO-IS-ON: the name in quotes and NO SUCH FILE NAME; TERM-MO,,N,N,, and T-M,,N,N,, printed nothing; W-I-O, WHO-IS and W-IS-ON ran WHO-IS-ON; TERMINAL-MODE-MODE,,N,N,,: "TERMINAL-MODE-MODE" and TOO LONG PARAMETER (why not known); each at P+1 with A D T X as loaded. ndmonlib reads the name with SINCO 051611B and looks it up with COMAB 035344B in 3COMT, as at the @ prompt.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONNC.MAC and MONND.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-11 (nd-lang docs/measurements/moncall-70b-lookup-lane2-2026-12-11.md); ndmonlib BUGS M120'
     available: true
     params:
       - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, page: 99, example: mac, note: 'LDA (CMND'}}
@@ -339,3 +341,8 @@ changes:
     old: (no CC case)
     new: 'CC: nothing done, P+1, registers as loaded (probe MONQW)'
     why: 'COB-GEN-C00 gives 70B the text CC <Cob-Gen> CC and stopped there in the nd100x shell; ndmonlib 7a018b1 carries CC out'
+  - date: '2026-12-11'
+    field: calling.nd100.measured
+    old: (no case with a ( or a leading space in the name)
+    new: 'MONNC, MONND: CC(X) is CC, a leading space the empty name, TERMINAL-MODE-MODE TOO LONG PARAMETER'
+    why: 'ndmonlib BUGS M120: the ND-100 70B name lookup is now SINCO and COMAB as at the @ prompt'
