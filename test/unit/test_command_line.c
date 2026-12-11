@@ -228,8 +228,10 @@ static void setup(void)
 
 static void lookup(void)
 {
-    check(type("", NULL, NULL, NULL) == MON_COMMAND_EMPTY, "an empty line");
-    check(type("  ", NULL, NULL, NULL) == MON_COMMAND_EMPTY, "spaces");
+    /* an empty line runs nothing; the prompt CR LF follows as after CC (lane 2, 2026-12-11: "@\r\n\r\n@" in the raw
+     * session log, the echo and then the prompt; nd-lang probe NINB) */
+    check(type("", NULL, NULL, NULL) == MON_COMMAND_EMPTY && strcmp(s_out, NL) == 0, "an empty line");
+    check(type("  ", NULL, NULL, NULL) == MON_COMMAND_EMPTY && strcmp(s_out, NL) == 0, "spaces");
     check(type("L", NULL, NULL, NULL) == MON_COMMAND_DONE &&
           strcmp(s_out, NL "AMBIGUOUS COMMAND" NL NL) == 0, "L: AMBIGUOUS COMMAND");
     check(type("LOGIN X", NULL, NULL, NULL) == MON_COMMAND_HOST && s_step.own_index == 0u &&
@@ -240,7 +242,7 @@ static void lookup(void)
     check(type("MYPROG A,B", NULL, NULL, NULL) == MON_COMMAND_NO_SUCH, "no command");
     /* a line that starts with a character that is no letter, digit, * or -: the empty-name record 255, nothing runs
      * (S3CP 054073B; lane 2, NDInsight S3CP-PARSER/TEST-VECTORS.md V5, V20-V23) */
-    check(type(",X", NULL, NULL, NULL) == MON_COMMAND_EMPTY, "a line that begins with a comma: nothing");
+    check(type(",X", NULL, NULL, NULL) == MON_COMMAND_EMPTY && strcmp(s_out, NL) == 0, "a line that begins with a comma: nothing");
     check(mon_command_own_clash(own, OWN) == 0u, "no own command is a SINTRAN III command");
     {
         static const char *const bad[] = {"EXIT", "HELP"};

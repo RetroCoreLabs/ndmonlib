@@ -168,12 +168,12 @@ static void command_word(void)
     vector("V1 M CC FIRST LINE: nothing", "CC FIRST LINE", NULL, MON_COMMAND_DONE, NL);
     vector("V4 M cc lower case: CC", "cc lower case", NULL, MON_COMMAND_DONE, NL);
     vector("V60 D CC with any text: nothing read", "CC ,,, 99X (A)", NULL, MON_COMMAND_DONE, NL);
-    vector("V5 M @CC: the empty-name record, nothing", "@CC", NULL, MON_COMMAND_EMPTY, "");
-    vector("V6 M @: nothing", "@", NULL, MON_COMMAND_EMPTY, "");
-    vector("V20 M two spaces LIST-FILES: nothing, no FILE NAME:", "  LIST-FILES", NULL, MON_COMMAND_EMPTY, "");
-    vector("V21 M two spaces NOSUCHPROGX: nothing", "  NOSUCHPROGX", NULL, MON_COMMAND_EMPTY, "");
-    vector("V22 M ,LIST-FILES: nothing", ",LIST-FILES", NULL, MON_COMMAND_EMPTY, "");
-    vector("V23 M .XYZ: nothing", ".XYZ", NULL, MON_COMMAND_EMPTY, "");
+    vector("V5 M @CC: the empty-name record, nothing", "@CC", NULL, MON_COMMAND_EMPTY, NL);
+    vector("V6 M @: nothing", "@", NULL, MON_COMMAND_EMPTY, NL);
+    vector("V20 M two spaces LIST-FILES: nothing, no FILE NAME:", "  LIST-FILES", NULL, MON_COMMAND_EMPTY, NL);
+    vector("V21 M two spaces NOSUCHPROGX: nothing", "  NOSUCHPROGX", NULL, MON_COMMAND_EMPTY, NL);
+    vector("V22 M ,LIST-FILES: nothing", ",LIST-FILES", NULL, MON_COMMAND_EMPTY, NL);
+    vector("V23 M .XYZ: nothing", ".XYZ", NULL, MON_COMMAND_EMPTY, NL);
     vector("V11 M LIST-FIL asks FILE NAME:", "LIST-FIL", NULL, MON_COMMAND_ASK, "FILE NAME: ");
     vector("V45 D LI*T-FILES is LIST-FILES", "LI*T-FILES", NULL, MON_COMMAND_ASK, "FILE NAME: ");
     vector("V12 M L: AMBIGUOUS COMMAND", "L", NULL, MON_COMMAND_DONE, NL "AMBIGUOUS COMMAND" NL NL);

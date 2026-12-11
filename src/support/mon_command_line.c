@@ -2599,6 +2599,16 @@ static int clpar_fill(struct MonCommandPending* p, MonCommandStep* step, bool re
     return go_on(p, step);
 }
 
+/* A line that runs nothing: at the @ prompt SINTRAN III still ends it with CR LF before the next "@", as after CC
+ * (lane 2, 2026-12-11, raw session log: "@\r\n\r\n@" for an empty line, the echo and then this CR LF;
+ * nd-lang probe NINB: "34\r\n@\r\n\r\n@", the CR the program left; NDInsight
+ * S3CP-PARSER/TEST-VECTORS.md V5, V6, V20-V23 "nothing", as V1 CC). Inside a MODE job nothing is printed, as
+ * before: not measured there. */
+static int empty_line(void) {
+    if (!mon_mode_running()) mon_command_put_text("\r\n");
+    return MON_COMMAND_EMPTY;
+}
+
 int mon_command_begin(const char* line, const char* const* own, size_t own_count,
                       MonCommandStep* step) {
     const char* p = line ? line : "";
@@ -2620,7 +2630,7 @@ int mon_command_begin(const char* line, const char* const* own, size_t own_count
     /* SINCO 051611B (mon_s3cp.c): an empty or all-space line runs nothing; else the word from the line's first
      * character, up to a character that is not a letter, digit, * or - */
     r = s3cp_sinco_word(&sl, name, sizeof name, &len);
-    if (r == S3CP_LINE_EMPTY) return MON_COMMAND_EMPTY;
+    if (r == S3CP_LINE_EMPTY) return empty_line();
     step->params = p + sl.pos;
     if (r == S3CP_PAREN) {
         /* 051620B: a first '(' calls 070130B before the lookup (not read); the line goes to the program file as it
@@ -2631,7 +2641,7 @@ int mon_command_begin(const char* line, const char* const* own, size_t own_count
     if (len >= sizeof name) return MON_COMMAND_NO_SUCH; /* longer than any command */
     r = s3cp_comab(name, len, list, listed, &at);
     /* the empty-name record 255 (054073B, EXIT): a line that starts with a space, @, comma, dot... runs nothing */
-    if (r == S3CP_RECORD_255) return MON_COMMAND_EMPTY;
+    if (r == S3CP_RECORD_255) return empty_line();
     if (r == S3CP_AMBIGUOUS) {
         mon_command_prompt_ambiguous(); /* 051637B: MON 64 with 341B */
         return MON_COMMAND_DONE;
