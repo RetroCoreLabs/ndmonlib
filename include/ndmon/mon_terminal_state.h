@@ -381,6 +381,15 @@ int32_t mon_terminal_type_free(uint32_t device_no);
  * probe GTCL; the disconnect character is not kept here). ConsoleIO.even_parity says what bit 7 becomes. The host's own reading at the @ prompt gives each typed byte to it; ndmonlib's reads do. */
 uint8_t mon_terminal_in_byte(const struct MonSession* s, uint8_t byte);
 
+/* The same rule with the mode given, for a host that turns a byte when it is typed, on a thread where
+ * no ndmonlib call may be made: on (52B bit 0), escape (the escape character in force) and even_parity
+ * (ConsoleIO.even_parity) are the host's copy from ConsoleIO.capitals_changed. Touches no state. */
+uint8_t mon_capital_when_typed(uint8_t byte, bool on, uint8_t escape, bool even_parity);
+
+/* Calls s's console's capitals_changed (if any) with the mode in force now; s NULL: the served
+ * session. For a host that puts the hook in after the session started. */
+void mon_console_capitals_now(struct MonSession* s);
+
 /* TERMO terminal mode bits (52B): stored per device so a later read-back sees
  * what was set; the emulated console applies none of the modes. */
 void mon_set_terminal_mode(uint32_t device_no, int32_t mode);

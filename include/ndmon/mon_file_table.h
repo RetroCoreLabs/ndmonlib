@@ -824,6 +824,13 @@ typedef struct {
      * docs/measurements/type-ahead-2026-12-09.md section 2 case f). NULL: the wait is for the time
      * only, and an ESCAPE typed during it is seen after it. */
     int (*wait_for_input_until)(void* ctx, size_t seen, int64_t timeout_ms);
+    /* Optional, for a console that sets converts_when_typed and takes typed keys on a thread where no
+     * ndmonlib call may be made: called on the thread that makes the calls each time the own
+     * terminal's capital-letter mode (52B bit 0) or its escape character is set for the session this
+     * console belongs to, with the values now in force. The host keeps a copy and turns each typed
+     * byte with mon_capital_when_typed (mon_terminal_state.h), which touches no SINTRAN state.
+     * Also called once when the hook is put in (mon_console_capitals_now). */
+    void (*capitals_changed)(void* ctx, bool on, uint8_t escape);
 } ConsoleIO;
 
 /* Whether a terminal read that ends at a break character or after `want` bytes

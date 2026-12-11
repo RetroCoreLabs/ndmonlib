@@ -1013,18 +1013,34 @@ void mon_terminal_mode_of(uint32_t device_no, int32_t mode) {
         to->terminals[1].initialized = true;
         to->terminals[1].terminal_mode = mode;
         page_mode(&to->terminals[1], mode);
+        mon_console_capitals_now(to);
     }
     if (at >= 0 && (!to || to->listed)) mon_system()->terminal_mode[at] = mode;
+}
+
+uint8_t mon_capital_when_typed(uint8_t byte, bool on, uint8_t escape, bool even_parity) {
+    const uint8_t c = byte & 0x7Fu;
+    if (!on || c <= 0140u || c >= 0176u || c == (escape & 0x7Fu)) return byte;
+    byte &= (uint8_t)~040u;
+    return even_parity ? (uint8_t)mon_even_parity(byte) : byte;
+}
+
+static uint8_t escape_in_force(const TerminalState* t) {
+    return t->escape_set ? (uint8_t)(t->escape_char & 0x7Fu) : 033u;
 }
 
 uint8_t mon_terminal_in_byte(const MonSession* s, uint8_t byte) {
     const MonSession* of = s ? s : &mon_system()->console;
     const TerminalState* t = &of->terminals[1];
-    const uint8_t c = byte & 0x7Fu;
-    const uint8_t escape = t->escape_set ? (uint8_t)(t->escape_char & 0x7Fu) : 033u;
-    if ((t->terminal_mode & 1) == 0 || c <= 0140u || c >= 0176u || c == escape) return byte;
-    byte &= (uint8_t)~040u;
-    return of->console && of->console->even_parity ? (uint8_t)mon_even_parity(byte) : byte;
+    return mon_capital_when_typed(byte, (t->terminal_mode & 1) != 0, escape_in_force(t),
+                                  of->console && of->console->even_parity);
+}
+
+void mon_console_capitals_now(MonSession* s) {
+    const MonSession* of = s ? s : mon_session();
+    if (!of || !of->console || !of->console->capitals_changed) return;
+    const TerminalState* t = &of->terminals[1];
+    of->console->capitals_changed(of->console->context, (t->terminal_mode & 1) != 0, escape_in_force(t));
 }
 
 /* ============================================================
@@ -1068,6 +1084,7 @@ void mon_set_terminal_mode(uint32_t device_no, int32_t mode) {
     state->initialized = true;
     state->terminal_mode = mode;
     page_mode(state, mode);
+    if (device_no == 1u) mon_console_capitals_now(mon_session());
     mon_log(MON_LOG_DEBUG, "Terminal mode set to %d for device %u", mode, device_no);
 }
 
@@ -1106,6 +1123,7 @@ void mon_set_escape_char(uint32_t device_no, uint8_t ch) {
     state->initialized = true;
     state->escape_set = true;
     state->escape_char = ch;
+    if (device_no == 1u) mon_console_capitals_now(mon_session());
 }
 
 uint8_t mon_get_escape_char(uint32_t device_no) {

@@ -8553,7 +8553,45 @@ static void test_wait_time_wake(void) {
     check(mon_wait_time(NULL, 0, 50) == MON_WAIT_TIMEOUT, "no flag: TIMEOUT after the time");
 }
 
+
+/* C5: a console that turns typed letters into capitals itself hears of each change of 52B bit 0 and
+ * of the escape character (ConsoleIO.capitals_changed), and turns bytes with mon_capital_when_typed. */
+static int  s_caps_calls;
+static bool s_caps_on;
+static uint8_t s_caps_escape;
+static void caps_changed(void* ctx, bool on, uint8_t escape) {
+    (void)ctx;
+    s_caps_calls++;
+    s_caps_on = on;
+    s_caps_escape = escape;
+}
+static void test_capitals_changed(void) {
+    MonSession* s = mon_session();
+    ConsoleIO* before = s->console;
+    const int32_t mode_before = mon_get_terminal_mode(1);
+    ConsoleIO con;
+    memset(&con, 0, sizeof con);
+    con.converts_when_typed = true;
+    con.capitals_changed = caps_changed;
+    s->console = &con;
+    s_caps_calls = 0;
+    mon_set_terminal_mode(1, 1);
+    check(s_caps_calls == 1 && s_caps_on && s_caps_escape == 033u, "52B bit 0 set: the console hears on, escape 33B");
+    mon_set_terminal_mode(1, 0);
+    check(s_caps_calls == 2 && !s_caps_on, "52B bit 0 cleared: the console hears off");
+    mon_set_terminal_mode(2, 1);
+    check(s_caps_calls == 2, "another device: not the own terminal, no call");
+    check(mon_capital_when_typed(0141u, true, 033u, false) == 0101u, "a typed a becomes A");
+    check(mon_capital_when_typed(0141u, false, 033u, false) == 0141u, "capitals off: a stays a");
+    check(mon_capital_when_typed(0176u, true, 033u, false) == 0176u, "176B is not turned");
+    check(mon_capital_when_typed(0141u, true, 0141u, false) == 0141u, "the escape character is not turned");
+    check(mon_capital_when_typed(0341u, true, 033u, true) == 0101u, "even parity: typed 341B read 101B (GTCL)");
+    s->console = before;
+    mon_set_terminal_mode(1, mode_before);
+}
+
 int main(void) {
+    test_capitals_changed();
     test_wait_time_wake();
     printf("MON handler integration tests\n\n");
     setup();
