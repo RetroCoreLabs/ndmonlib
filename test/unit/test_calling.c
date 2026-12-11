@@ -528,6 +528,60 @@ static void test_336B(void)
               && strstr(ctx.halt_reason, "336B") != NULL,
           "ND-100 336B 12B on a line with 8-bit characters (not measured): stopped by name");
     mon_terminal_state_get(1)->tinfo &= (uint16_t)~TERM_TINFO_8BIT;
+    /* Functions 100B and 2B, the calls OWS-MAIN-A01 (100B, length 24B, array 1 106B, D=24B X=2) and
+     * TCPIP-MONITOR (2B, length 2, array 0 0, D=1 T=1 X=0) stop at. Lane 2, probe MONNB (nd-lang
+     * docs/measurements/moncall-336b-nd100-2026-12-05.md, section MONNB, 2026-12-11), the console: the
+     * skip return with A as loaded (the list's address), D T X kept. 100B of 106B (character length,
+     * parity): word 3 = 2, then memory, image, save each 1 1 (7-bit, even parity), the rest kept;
+     * length 5 P+1 354B; function 3 asked for P+1 201B; device 7 P+1 240B. 2B: the array kept. */
+    iomty_case(&c, 0100, 024, 1);
+    nd100_mem[04435] = 0106;
+    for (int i = 9; i < 024; i++) nd100_mem[04434 + i] = 07777;   /* words 10-24B; words 5-7 are the test's list */
+    c.d = 024; c.t = 0; c.x = 2;
+    check(run_nd100(&ctx, &c, 0336) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 04440
+              && c.d == 024 && c.x == 2 && nd100_mem[04434] == 1 && nd100_mem[04435] == 0106
+              && nd100_mem[04436] == 2 && nd100_mem[04437] == 1 && nd100_mem[04440] == 1
+              && nd100_mem[04441] == 1 && nd100_mem[04442] == 1 && nd100_mem[04443] == 1
+              && nd100_mem[04444] == 1 && nd100_mem[04445] == 07777,
+          "ND-100 336B 100B of 106B on device 1, OWS-MAIN-A01's call: skip, A kept, 2 1 1 1 1 1 1 (MONNB A)");
+    iomty_case(&c, 0100, 024, 0);
+    nd100_mem[04435] = 0106;
+    check(run_nd100(&ctx, &c, 0336) == MON_SUCCESS && c.skip == 1 && c.a == 04440 && nd100_mem[04434] == 0
+              && nd100_mem[04436] == 2 && nd100_mem[04443] == 1,
+          "ND-100 336B 100B of 106B on device 0: as device 1 (MONNB E)");
+    iomty_case(&c, 0100, 5, 1);
+    nd100_mem[04435] = 0106;
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0354
+              && nd100_mem[04436] == 5,
+          "ND-100 336B 100B of 106B, length 5: P+1, A 354B, array kept (MONNB F)");
+    iomty_case(&c, 0100, 024, 1);
+    nd100_mem[04435] = 3;
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0201,
+          "ND-100 336B 100B of function 3: P+1, A 201B (MONNB G)");
+    iomty_case(&c, 0100, 024, 7);
+    nd100_mem[04435] = 0106;
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0240,
+          "ND-100 336B 100B on device 7: P+1, A 240B (MONNB H)");
+    iomty_case(&c, 0100, 024, 1);
+    nd100_mem[04435] = 0101;
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "336B") != NULL,
+          "ND-100 336B 100B of 101B (terminal type, not kept in ndmonlib): stopped by name");
+    iomty_case(&c, 02, 2, 0);
+    nd100_mem[04435] = 0;
+    c.d = 1; c.t = 1; c.x = 0;
+    check(run_nd100(&ctx, &c, 0336) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 04440
+              && c.d == 1 && c.t == 1 && c.x == 0 && nd100_mem[04434] == 0 && nd100_mem[04435] == 0
+              && nd100_mem[04436] == 5,
+          "ND-100 336B 2B device 0 mode 0, TCPIP-MONITOR's call: skip, A kept, array kept (MONNB I, R)");
+    iomty_case(&c, 02, 1, 0);
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0354,
+          "ND-100 336B 2B length 1: P+1, A 354B (MONNB P)");
+    iomty_case(&c, 02, 2, 0);
+    nd100_mem[04435] = 1;
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "336B") != NULL,
+          "ND-100 336B 2B mode 1 (upper case on device 0 reads, not built): stopped by name");
     iomty_case(&c, 0300, 4, 02210);
     check(run_nd100(&ctx, &c, 0336) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
               && strstr(ctx.halt_reason, "336B") != NULL,

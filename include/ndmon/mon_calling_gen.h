@@ -5996,6 +5996,7 @@ typedef struct MonArgs_336B {
     uint32_t FunctionCode;
     uint32_t ArrayLength;
     MonArea  ParameterArray;
+    uint32_t ListAddress;
     uint32_t Status;
 } MonArgs_336B;
 MonResult mon_work_336B_Terminal(MonContext *ctx, MonArgs_336B *a);
@@ -6007,6 +6008,7 @@ static inline int mon_fetch_nd100_336B(MonNd100 *c, MonArgs_336B *a)
     a->FunctionCode = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
     a->ArrayLength = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
     a->ParameterArray.ctx = NULL; a->ParameterArray.c = c; a->ParameterArray.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* ParameterArray: the area at the address in list entry 2 */
+    a->ListAddress = c->a;
     return 0;
 }
 static inline void mon_return_nd100_336B(MonContext *ctx, MonNd100 *c, const MonArgs_336B *a, MonResult r)
@@ -6024,6 +6026,7 @@ static inline MonResult mon_nd100_336B(MonContext *ctx, MonNd100 *c)
     MonArgs_336B a;
     a.FunctionCode = 0;
     a.ArrayLength = 0;
+    a.ListAddress = 0;
     a.Status = 0;
     const int e = mon_fetch_nd100_336B(c, &a);
     if (e != 0) {

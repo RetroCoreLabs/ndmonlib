@@ -297,6 +297,7 @@ calling:
       - {name: FunctionCode, loc: list, index: 0, kind: int16, source: {doc: probe, note: 'S3-CONFIG-E01 file words 1216B-1253B; nd-lang probes MONIB, MONIC, MONID'}}
       - {name: ArrayLength, loc: list, index: 1, kind: int16, source: {doc: probe, note: 'MONIB E: 0 gives 354B; MONIC K: 1 is enough for 301B'}}
       - {name: ParameterArray, loc: list, index: 2, kind: area, source: {doc: probe, note: 'MONID: words 2-4 written by 301B and 303B'}}
+      - {name: ListAddress, loc: reg, regs: [A], kind: int16, source: {doc: probe, note: 'MONNB: functions 2B and 100B give the skip return with A as loaded, the list''s address'}}
     result:
       - {name: Status, reg: A}
     return:
@@ -312,6 +313,8 @@ calling:
         evidence: nd-lang tools/image/nd100-probes/MONIF.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-09)
       - what: 'Functions 303B and 301B for devices 2200B-2207B, 2226B-2231B, 2236B and 2237B (none in the manual''s list): 2206B and 2207B the skip return, A 0, words 2-4 1 0 0, 303B as 301B; every other one P+1 A 174B, array kept. 2206B is the device the four S3-CONFIG programs ask for with 303B.'
         evidence: nd-lang tools/image/nd100-probes/MONNA.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-11)
+      - what: 'Functions 100B and 2B, the calls OWS-MAIN-A01 (100B, length 24B, array 1 106B, D=24B X=2) and TCPIP-MONITOR (2B, length 2, array 0 0, D=1 T=1 X=0) make: the skip return with A as loaded (the list''s address), D T X kept. 100B of 106B on device 1 or 0: word 3 = 2, then memory, image and save each 1 1 (7-bit characters, even parity), the rest of the array kept; of 101B: 1, 0 0 0; of 102B: 2, 33B 0 33B 0 33B 0; of 107B: 2, all 0. 100B length 5: P+1 A 354B; 100B of function 3: P+1 A 201B; 100B on device 7: P+1 A 240B. 2B: device 0 mode 0 or 1, device 1 mode 0, device 0 mode 2 and device 7 mode 0 all the skip return, the array kept; 3B read back 1 after 2B mode 1 and 0 after mode 0; 2B length 1: P+1 A 354B.'
+        evidence: nd-lang tools/image/nd100-probes/MONNB.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-11)
     handler_check:
       ndmonlib: src/handlers/mon_336B_Terminal.c (mon_work_336B_Terminal)
   nd500:
@@ -333,3 +336,8 @@ changes:
     old: (301B and 303B for the manual's devices, 7 and 2226B only)
     new: '301B and 303B for 2206B and 2207B: 1 0 0; 2200B-2205B, 2226B-2231B, 2236B, 2237B: P+1 A 174B'
     why: 'S3-CONFIG, S3-CONFIGURATION, S3-CONFIG-C00 and S3-CONFIG-D00 stopped at 336B function 303B with device 2206B in the nd100x shell (ndmonlib M66). Measured on lane 2 with probe MONNA (nd-lang).'
+  - date: '2026-12-11'
+    field: calling.nd100
+    old: (functions 2B and 100B stopped by name; A 0 on every skip return)
+    new: 'ListAddress (A) added as an input; 2B device 0 mode 0 and 100B of 106B on devices 0 and 1 carried out, A kept; 100B length 5 354B, of function 3 201B, on device 7 240B'
+    why: 'OWS-MAIN-A01 (100B of 106B) and TCPIP-MONITOR (2B, device 0, mode 0) stopped at MON 336 in sintranx (ndmonlib M66). Measured on lane 2 with probe MONNB (nd-lang).'

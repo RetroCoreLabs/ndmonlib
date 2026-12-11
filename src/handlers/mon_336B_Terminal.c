@@ -292,6 +292,88 @@ static const IomtyScsiDefinition iomty_scsi_definitions[] = {
 
 #define IOMTY_SCSI_COUNT (sizeof iomty_scsi_definitions / sizeof iomty_scsi_definitions[0])
 
+/*
+ * Function 100B, return the parameters set by one of the functions 101B-177B: array word 1 the
+ * device, word 2 the function. Measured on lane 2 with nd-lang probe MONNB (2026-12-11; the call
+ * OWS-MAIN-A01 makes: length 24B, array 1 106B), on the console:
+ *   106B on device 1 or 0, length 24B  the skip return, A as loaded, word 3 = 2 (two words per area),
+ *                                      then memory, image, save each 1 1 (7-bit, even parity);
+ *                                      the words after 9 kept
+ *   length 5                           P+1, A 354B, array kept
+ *   word 2 = 3 (not 101B-177B)         P+1, A 201B
+ *   device 7                           P+1, A 240B
+ * 101B (terminal type 0), 102B (33B 0) and 107B (0 0) were measured too, but ndmonlib does not keep
+ * those terminal words per terminal (sintranx PLAN C9), so they stop by name; so does a line with
+ * 8-bit characters, any other length, device or function.
+ */
+static MonResult iomty_nd100_get_parameters(MonContext* ctx, MonArgs_336B* a, uint32_t len) {
+    char reason[200];
+    uint8_t in[4];
+    mon_area_get(&a->ParameterArray, in, 4u);
+    const uint16_t device = (uint16_t)((in[0] << 8) | in[1]);
+    const uint16_t which = (uint16_t)((in[2] << 8) | in[3]);
+    if (len == 5u) {
+        mon_set_error(ctx, 0354);   /* function parameter array too small (MONNB F) */
+        return MON_ERROR;
+    }
+    if (device == 07u) {
+        mon_set_error(ctx, 0240);   /* illegal device type (MONNB H) */
+        return MON_ERROR;
+    }
+    if (which == 03u) {
+        mon_set_error(ctx, 0201);   /* illegal function code (MONNB G) */
+        return MON_ERROR;
+    }
+    const TerminalState* own = mon_terminal_state_get(1u);
+    if (len >= 024u && (device == 0u || device == 1u) && which == 0106u && own != NULL
+        && (own->tinfo & TERM_TINFO_8BIT) == 0u) {
+        /* words 3-9: count 2, then character length 1 (7-bit) and parity 1 (even) for the
+         * memory, image and save areas (MONNB A, E) */
+        const uint8_t out[18] = {in[0], in[1], in[2], in[3], 0, 2, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1};
+        mon_area_put(&a->ParameterArray, out, sizeof out);
+        a->Status = a->ListAddress;   /* A as loaded (MONNB A, E) */
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    snprintf(reason, sizeof reason,
+             "TerminalFunction (336B) from an ND-100 program: function 100B of function %oB on device "
+             "%oB, array length %u, was not measured or is not kept", (unsigned)which, (unsigned)device,
+             (unsigned)len);
+    mon_request_halt(ctx, reason);
+    return MON_ERROR;
+}
+
+/*
+ * Function 2B, set the character conversion mode for reads from device 0: word 1 the device, word 2
+ * the mode (0 none, 1 upper case). Measured on lane 2 with nd-lang probe MONNB (2026-12-11; the call
+ * TCPIP-MONITOR makes: length 2, array 0 0): device 0 mode 0 or 1, device 1 mode 0, device 0 mode 2
+ * and device 7 mode 0 all gave the skip return with A as loaded and the array kept; function 3B read
+ * back the mode set; length 1 gave P+1 with 354B. Device 0 with mode 0 is carried out: it is how
+ * ndmonlib reads device 0 already. Upper case is not built, and what the other accepted cases
+ * change was not measured, so they stop by name.
+ */
+static MonResult iomty_nd100_conversion_mode(MonContext* ctx, MonArgs_336B* a, uint32_t len) {
+    char reason[160];
+    if (len < 2u) {
+        mon_set_error(ctx, 0354);   /* function parameter array too small (MONNB P) */
+        return MON_ERROR;
+    }
+    uint8_t in[4];
+    mon_area_get(&a->ParameterArray, in, 4u);
+    const uint16_t device = (uint16_t)((in[0] << 8) | in[1]);
+    const uint16_t mode = (uint16_t)((in[2] << 8) | in[3]);
+    if (device == 0u && mode == 0u) {
+        a->Status = a->ListAddress;   /* A as loaded, array kept (MONNB I, R) */
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    snprintf(reason, sizeof reason,
+             "TerminalFunction (336B) from an ND-100 program: function 2B, device %oB, mode %u is "
+             "not carried out", (unsigned)device, (unsigned)mode);
+    mon_request_halt(ctx, reason);
+    return MON_ERROR;
+}
+
 MonResult mon_work_336B_Terminal(MonContext* ctx, MonArgs_336B* a) {
     char reason[160];
     const uint32_t func = a->FunctionCode & 0177777u;
@@ -321,6 +403,8 @@ MonResult mon_work_336B_Terminal(MonContext* ctx, MonArgs_336B* a) {
         mon_set_error(ctx, MON_ERR_NOT_8BIT_CHAR_LENGTH);   /* 356B (MONIF A-E, H, I) */
         return MON_ERROR;
     }
+    if (func == 0100u) return iomty_nd100_get_parameters(ctx, a, len);
+    if (func == 02u) return iomty_nd100_conversion_mode(ctx, a, len);
     if (func != 0301u && func != 0303u) {
         snprintf(reason, sizeof reason,
                  "TerminalFunction (336B) from an ND-100 program: function %oB (array length %u) "

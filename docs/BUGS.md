@@ -1667,7 +1667,14 @@ table: functions 300B and 302B, which would change it, stop by name. Length 0 gi
 outside the manual's list 174B (measured for 7, 2200B-2205B, 2226B-2231B, 2236B and 2237B; any other
 such device stops by name), except 2206B and 2207B, also outside the list, which are devices of the pack
 (1 0 0; probe MONNA, 2026-12-11: the call the four S3-CONFIG programs make),
-function 77B 201B. Every other function from an ND-100 program stops by name until it is measured.
+function 77B 201B. Functions 100B and 2B (probe MONNB, 2026-12-11; the calls of OWS-MAIN-A01 and
+TCPIP-MONITOR): the skip return keeps A (the list's address), not 0. 100B of 106B on devices 0 and 1
+returns 2, then 1 1 for memory, image and save (7-bit, even parity); length 5 354B, of function 3 201B,
+on device 7 240B. 2B device 0 mode 0 is carried out (array kept). Still stopped by name: 100B of 101B,
+102B, 107B (measured: 0; 33B 0; 0 0, but ndmonlib keeps no such terminal words, sintranx PLAN C9), 100B
+on an 8-bit line or with another length; 2B mode 1 (upper case on device-0 reads, not built), and 2B on
+device 1 or 7 or with mode 2 (all accepted on lane 2, the effect not measured). Every other function from
+an ND-100 program stops by name until it is measured.
 Not known: whether 303B ("current", SINTRAN memory) differs from 301B (image) after a 300B; what
 "logical unit number generated" (word 2) is for a device that has no definition.
 

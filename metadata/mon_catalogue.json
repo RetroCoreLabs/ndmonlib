@@ -80,6 +80,11 @@
     "score": 17
    },
    {
+    "octal": "336B",
+    "name": "Terminal",
+    "score": 17
+   },
+   {
     "octal": "503B",
     "name": "InputString",
     "score": 17
@@ -87,11 +92,6 @@
    {
     "octal": "124B",
     "name": "ForceReserve",
-    "score": 16
-   },
-   {
-    "octal": "323B",
-    "name": "SegmentOverlay",
     "score": 16
    }
   ]
@@ -20072,7 +20072,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_336B_Terminal.c",
-   "stop_sites": 6,
+   "stop_sites": 8,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -20093,6 +20093,10 @@
       {
        "what": "Functions 303B and 301B for devices 2200B-2207B, 2226B-2231B, 2236B and 2237B (none in the manual's list): 2206B and 2207B the skip return, A 0, words 2-4 1 0 0, 303B as 301B; every other one P+1 A 174B, array kept. 2206B is the device the four S3-CONFIG programs ask for with 303B.",
        "evidence": "nd-lang tools/image/nd100-probes/MONNA.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-11)"
+      },
+      {
+       "what": "Functions 100B and 2B, the calls OWS-MAIN-A01 (100B, length 24B, array 1 106B, D=24B X=2) and TCPIP-MONITOR (2B, length 2, array 0 0, D=1 T=1 X=0) make: the skip return with A as loaded (the list's address), D T X kept. 100B of 106B on device 1 or 0: word 3 = 2, then memory, image and save each 1 1 (7-bit characters, even parity), the rest of the array kept; of 101B: 1, 0 0 0; of 102B: 2, 33B 0 33B 0 33B 0; of 107B: 2, all 0. 100B length 5: P+1 A 354B; 100B of function 3: P+1 A 201B; 100B on device 7: P+1 A 240B. 2B: device 0 mode 0 or 1, device 1 mode 0, device 0 mode 2 and device 7 mode 0 all the skip return, the array kept; 3B read back 1 after 2B mode 1 and 0 after mode 0; 2B length 1: P+1 A 354B.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONNB.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-11)"
       }
      ],
      "note": null
@@ -20149,11 +20153,16 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 14
+   "complexity": 17
   },
   {
    "octal": "337B",
