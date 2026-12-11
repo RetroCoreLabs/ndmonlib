@@ -48,9 +48,9 @@
  * EMULATION CONTRACT (byte-proven parts marked):
  *   - functions 1 and 2 -> SUCCESS, K flag CLEAR, the record moved as measured
  *     below (G321J to G321M); functions 3 to 8 stop by name.  [measured]
- *   - selector out of range -> measured on lane 2: the error return with
- *     ERRCODE -2, arg[0] not written. -2 is not understood, so the handler
- *     stops by name (BUGS.md M33).                           [measured]
+ *   - function above 8 (unsigned, -1 too) -> the normal return, W1 174B,
+ *     nothing written (direct call, probe G321N); function 0 stops by name
+ *     (BUGS.md M33).                                          [measured]
  *   - w1 on success: the ND-100 worker leaves A = the param-block base and
  *     conveys its real result via the skip-return, not via A. The linker's
  *     wrapper pre-zeroes its result slot, so we return w1 = 0 ("no error").
@@ -92,15 +92,23 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
             selector, ctx->arg_count);
 
     /* A function outside 1 to 8 from an ND-500 program. nd-lang probe G321F (functions 9, 0
-     * and -1) saw the error return with ERRCODE 37777777776B (-2), but it called through
-     * PLANC's MONITOR_CALL, and the Monitor Call Package gives -2 for 321B with any
-     * function and never calls SINTRAN III (probes G321G and G321H, also function 1, lane 2,
-     * 2026-12-02). So what SINTRAN III does is not measured. The ND-100 worker puts 201B in A
-     * for the same case (065470B LDA 124, P-relative, the word 000201B). The call stops by
-     * name (ndmonlib BUGS.md M33, M42). */
-    if (selector < 1 || selector > 8) {
-        mon_request_halt(ctx, "UEAdministrator (321B) from an ND-500 program with a function outside 1 to 8 "
-                              "is not built"); /* BUGS.md M33, M42 */
+     * and -1) saw the error return with ERRCODE -2, but through PLANC's MONITOR_CALL, which
+     * gives -2 for 321B with any function and never calls SINTRAN III (probes G321G, G321H).
+     * As a direct monitor call (nd-lang probe G321N on lane 2, 2026-12-11,
+     * docs/measurements/moncall-321b-nd500-outside-2026-12-11.md; DEFINE-ENTRY UE 37000000321B P):
+     * functions 9, 10, 100, 1000 and -1 gave the normal return (no error exit) with 174B as the
+     * routine's value (W1), the arguments not written. The ND-100 worker puts 201B in A for the
+     * same case (065470B LDA 124). Function 0 gave 153B in W1 with a plain integer as the third
+     * argument: not understood (153B is also what the area in place of a descriptor gave, G321L),
+     * so it stops by name (ndmonlib BUGS.md M33). */
+    if (selector > 8u) {
+        if (ctx->set_i1) ctx->set_i1(ctx->cpu, 0174u);
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (selector < 1) {
+        mon_request_halt(ctx, "UEAdministrator (321B) function 0 from an ND-500 program is not built "
+                              "(SINTRAN III gave 153B; not understood)"); /* BUGS.md M33 */
         return MON_ERROR;
     }
 

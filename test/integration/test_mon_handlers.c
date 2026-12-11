@@ -660,6 +660,37 @@ static void test_outnumber_35B_as_sintran(void) {
           "binary 42");
 }
 
+/* 321B from an ND-500 program with a function outside 1 to 8, as a direct monitor call
+ * (nd-lang probe G321N on lane 2, DEFINE-ENTRY UE 37000000321B P): functions 9, 10, 100, 1000
+ * and -1 gave the normal return (no error exit) with 174B as the routine's value (W1), the three
+ * arguments not written. */
+static void test_321B_nd500_function_outside(void) {
+    static const uint32_t fns[] = {9u, 10u, 100u, 1000u, 0xFFFFFFFFu};
+    printf("== 321B from the ND-500, a function outside 1 to 8 (probe G321N) ==\n");
+    for (size_t k = 0; k < sizeof fns / sizeof fns[0]; k++) {
+        MonContext ctx;
+        char what[96];
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        mock_write_word(NULL, 0x300, fns[k]);
+        mock_write_word(NULL, 0x304, 0u);
+        mock_write_word(NULL, 0x308, 333u);
+        ctx.set_i1 = mock_set_i1;
+        last_i1 = 0u;
+        ctx.arg_count = 3;
+        ctx.arg_addresses[0] = 0x300;
+        ctx.arg_addresses[1] = 0x304;
+        ctx.arg_addresses[2] = 0x308;
+        ctx.mon_number = 0321u;
+        MonResult r = mon_dispatch(&ctx);
+        snprintf(what, sizeof what, "function %o: normal return, W1 174B, nothing written", (unsigned)fns[k]);
+        check(r == MON_SUCCESS && !ctx.halt_requested && ctx.error_flag == 0 && last_i1 == 0174u &&
+                  mock_read_word(NULL, 0x300) == fns[k] && mock_read_word(NULL, 0x304) == 0u &&
+                  mock_read_word(NULL, 0x308) == 333u,
+              what);
+    }
+}
+
 /* 122B ReserveResource as #MON_P makes it: (device, IOFlag, WaitFlag), status in W1.
  * SINTRAN III with WaitFlag 1 (probe MC24): own terminal 0; device 511 (no device) -1;
  * K set in neither case. */
@@ -3508,18 +3539,18 @@ static void test_nd100_50B(void) {
             check(ok, "ND-100 20B after 25B D 1 on four bytes: three bytes, then 44B (MONQP)");
         }
 
-        /* 321B from an ND-500 program with a function outside 1 to 8 (nd-lang probe G321F on
-         * lane 2: the error return, ERRCODE -2 not understood, the function word not written):
-         * stops by name and leaves the word alone (BUGS.md M33). */
+        /* 321B from an ND-500 program with function 0 (nd-lang probe G321N on lane 2, a direct
+         * call: 153B in W1 with a plain integer as the third argument, not understood): stops by
+         * name and leaves the word alone (BUGS.md M33). Functions above 8: test_321B_nd500_function_outside. */
         {
             MonContext x;
             init_ctx(&x);
-            mock_write_word(NULL, 0x300, 9u);
+            mock_write_word(NULL, 0x300, 0u);
             mock_write_word(NULL, 0x304, 0u);
             x.arg_count = 3; x.arg_addresses[0] = 0x300; x.arg_addresses[1] = 0x304; x.arg_addresses[2] = 0x400;
             x.mon_number = 0321;
-            check(mon_dispatch(&x) == MON_ERROR && x.halt_requested && mock_read_word(NULL, 0x300) == 9u,
-                  "ND-500 321B function 9: stops by name, the function word kept (G321F)");
+            check(mon_dispatch(&x) == MON_ERROR && x.halt_requested && mock_read_word(NULL, 0x300) == 0u,
+                  "ND-500 321B function 0: stops by name, the function word kept (G321N)");
         }
 
         /* 321B function 1 from an ND-500 program with a direct call 37000000321B, the form
@@ -8783,6 +8814,7 @@ int main(void) {
     test_outnumber_35B_as_sintran();
     test_outnumber_35B_nd100();
     test_334B_nd100_above_377B();
+    test_321B_nd500_function_outside();
     test_gasgm_421B_as_sintran();
     test_gasgm_421B_scratch_and_files();
     test_open_abbrev_object_name();

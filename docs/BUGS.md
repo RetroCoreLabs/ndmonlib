@@ -2861,7 +2861,7 @@ EchoStrat equal to BreakStrat, and with the strategies the ND Linker B01 uses (7
 whole lines there), to see which parameter makes the error. Until then strategies 1 and 2 on the
 terminal answer differently from SINTRAN III.
 
-## M33 - 321B UEAdministrator from the ND-500 with a function outside 1 to 8: ERRCODE -2 (open)
+## M33 - 321B UEAdministrator from the ND-500 with a function outside 1 to 8 (above 8 built 2026-12-11; function 0 open)
 
 Measured on SINTRAN III VSX/500 L (nd-lang probe `tools/image/nd500-probes/G321F.PLNC`, lane 2,
 2026-12-01): `MONITOR_CALL(321B, fn, user, buffer)` with fn 9, 0 and -1 takes the error return,
@@ -2877,6 +2877,15 @@ log-in (probes G321G, G321H); a direct `call 37000000321B` with function 1 succe
 package refuses 321B itself, as it does 432B. So what SINTRAN III does with a function outside
 1 to 8 from an ND-500 program is still not measured; it needs a direct-call probe. The handler
 still stops by name; its message now says this.
+
+Measured 2026-12-11 (sintranx PLAN.md H14): nd-lang probe G321N on lane 2, a direct call (DEFINE-ENTRY UE
+37000000321B P), three INTEGER READ WRITE arguments (function, user 0, a plain integer 333): functions 9, 10,
+100, 1000 and -1 took the normal return (no error exit) with 174B as the routine value (W1) and wrote none of
+the arguments (nd-lang docs/measurements/moncall-321b-nd500-outside-2026-12-11.md). Built: a function above 8
+answers so (test test_321B_nd500_function_outside; 5 checks failed before). Still open: function 0 gave 153B
+in W1 the same way, with a plain integer where function 1 and 2 take a descriptor; 153B is also what the area
+in place of a descriptor gave (G321L), so the third argument may decide it - not measured with a descriptor.
+Function 0 stops by name.
 
 ## M34 - Terminal break test in 8-bit mode for a byte with bit 7 set: not the carved rule (fixed)
 
