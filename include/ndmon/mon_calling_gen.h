@@ -3187,6 +3187,99 @@ static inline MonResult mon_nd100_144B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 151B GetRTAddress (metadata/calls/151B_GetRTAddress.yaml) -------------------------------------------- */
+typedef struct MonArgs_151B {
+    uint8_t  RTProgramName[7];
+    uint32_t RTProgramName_len;
+    uint32_t RTProgram;
+} MonArgs_151B;
+MonResult mon_work_151B_GetRTAddress(MonContext *ctx, MonArgs_151B *a);
+
+static inline int mon_fetch_nd100_151B(MonNd100 *c, MonArgs_151B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    {   /* RTProgramName: bytes from a word address, left byte first; at most bytes: and 7;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + 0u));
+        const uint32_t lim = 7u;
+        uint32_t i = 0;
+        while (i < lim) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->RTProgramName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->RTProgramName_len = i;
+    }
+    return 0;
+}
+static inline void mon_return_nd100_151B(MonContext *ctx, MonNd100 *c, const MonArgs_151B *a, MonResult r)
+{
+    (void)ctx; (void)r;
+    c->skip = 0;                           /* no skip return for this call */
+    c->a = (uint16_t)a->RTProgram;
+}
+static inline MonResult mon_nd100_151B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_151B a;
+    a.RTProgramName_len = 0;
+    a.RTProgram = 0;
+    const int e = mon_fetch_nd100_151B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_151B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_151B_GetRTAddress(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_151B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_151B(MonContext *ctx, MonArgs_151B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 1u) {
+        mon_log(MON_LOG_WARN, "MON 151B: missing parameters (need 1, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    {   /* RTProgramName: [count:4][address:4]; min(count, 7) bytes; the copy ends after a 0 byte */
+        const uint32_t desc = ctx->arg_addresses[0];
+        const uint32_t count = ctx->read_word(ctx->cpu, desc);
+        const uint32_t at = ctx->read_word(ctx->cpu, desc + 4u);
+        const uint32_t lim = count < 7u ? count : 7u;
+        uint32_t k = 0;
+        while (k < lim) {
+            const uint8_t ch = ctx->read_byte(ctx->cpu, at + k);
+            a->RTProgramName[k++] = ch;
+            if (ch == 0u) break;
+        }
+        a->RTProgramName_len = k;
+    }
+    return 0;
+}
+static inline void mon_return_nd500_151B(MonContext *ctx, const MonArgs_151B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->set_i1) ctx->set_i1(ctx->cpu, a->RTProgram);
+}
+static inline MonResult mon_nd500_151B(MonContext *ctx)
+{
+    MonArgs_151B a;
+    a.RTProgramName_len = 0;
+    a.RTProgram = 0;
+    const int e = mon_fetch_nd500_151B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_151B_GetRTAddress(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_151B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 152B GetRTName (metadata/calls/152B_GetRTName.yaml) ----------------------------------------------- */
 typedef struct MonArgs_152B {
     uint32_t RTProgram;
@@ -5908,6 +6001,7 @@ typedef struct MonArgs_343B {
     uint32_t FunctionCode;
     uint32_t ParameterIndex;
     uint32_t SubIndex;
+    uint32_t ValueIn;
     uint32_t Value[1];
 } MonArgs_343B;
 MonResult mon_work_343B_Configuration(MonContext *ctx, MonArgs_343B *a);
@@ -5919,6 +6013,7 @@ static inline int mon_fetch_nd100_343B(MonNd100 *c, MonArgs_343B *a)
     a->FunctionCode = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
     a->ParameterIndex = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
     a->SubIndex = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    a->ValueIn = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 3u)));
     return 0;
 }
 static inline void mon_return_nd100_343B(MonContext *ctx, MonNd100 *c, const MonArgs_343B *a, MonResult r)
@@ -5940,6 +6035,7 @@ static inline MonResult mon_nd100_343B(MonContext *ctx, MonNd100 *c)
     a.FunctionCode = 0;
     a.ParameterIndex = 0;
     a.SubIndex = 0;
+    a.ValueIn = 0;
     const int e = mon_fetch_nd100_343B(c, &a);
     if (e != 0) {
         mon_set_error(ctx, e);

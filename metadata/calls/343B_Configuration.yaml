@@ -110,6 +110,7 @@ calling:
       - {name: FunctionCode, loc: list, index: 0, kind: int16, source: {doc: npl, note: 'RP-P2-CONFG.NPL MNCFG: FUNCTION; nd-lang probe MONIE'}}
       - {name: ParameterIndex, loc: list, index: 1, kind: int16, source: {doc: npl, note: 'PARAMETER INDEX (the FUNARR entry)'}}
       - {name: SubIndex, loc: list, index: 2, kind: int16, source: {doc: npl, note: 'PARAMETER SUBINDEX'}}
+      - {name: ValueIn, loc: list, index: 3, kind: int16, source: {doc: npl, note: 'VALUE as the caller gave it: what function 3 would write (FUWRITE compares it with the maximum); nd-lang probe MONMA'}}
       - {name: Value, loc: list, index: 3, kind: int_array, count: 1, io: O, when: success, source: {doc: npl, note: 'VALUE (in/out), written by PUTVAL; MONIE: kept on an error'}}
     result: []
     return:
@@ -119,6 +120,8 @@ calling:
     measured:
       - what: 'Functions 1, 2, 4 and 5, indexes 0-77B, subindex 0, user SYSTEM: the table in ndmonlib src/handlers/mon_343B_Configuration.c (confg_answers); index 56B and above 3201B for every function.'
         evidence: nd-lang tools/image/nd100-probes/MONIE.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-05)
+      - what: 'Functions 0-7, indexes 0-57B, subindex 0, value 123456B, as SYSTEM and as user RT; functions 1, 2, 4, 5 with subindex 5; functions 1 and 2 of 40B-55B with subindexes 0-13B.'
+        evidence: nd-lang tools/image/nd100-probes/MONMA.MAC, MONMB.MAC, MONMD.MAC, run with tools/image/lane2-commands.sh (MCF1.cmds, MCF3.cmds), 2026-12-11 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)
     handler_check:
       ndmonlib: src/handlers/mon_343B_Configuration.c (mon_work_343B_Configuration)
   nd500:
@@ -161,24 +164,29 @@ variants:
     stops: 'no model of free RT programs and segments (BUGS.md M67)'
   - id: nd100_f3
     cpu: nd100
-    what: 'Function 3 (write the save area)'
-    stops: 'not measured (BUGS.md M67)'
+    what: 'Function 3 (write the save area): 201B where the index has no function 3; a value above the maximum (WRGENER or CFVAL) 174B; a descriptor entry with subindex 0 3201B. A value that would be written, 15B (on/off) and a descriptor element stop by name: no save area here'
+    built: 'mon_work_343B_Configuration, confg_legal, confg_write_max'
+    measured: 'nd-lang probe MONMA as SYSTEM on lane 2, value 123456B, indexes 0-57B (tools/image/nd100-probes/MONMA.MAC; docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
   - id: nd100_f6
     cpu: nd100
-    what: 'Function 6 (special)'
-    stops: 'not measured (BUGS.md M67)'
+    what: 'Function 6 (special): 201B but for 42B and 47B; those with subindex 0 3201B; another subindex stops by name'
+    built: 'mon_work_343B_Configuration'
+    measured: 'nd-lang probe MONMA as SYSTEM on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
   - id: nd100_f0_above_6
     cpu: nd100
-    what: 'Function 0 or above 6 (201B by RP-P2-CONFG.NPL)'
-    stops: 'not measured (BUGS.md M67)'
+    what: 'Function 0 or above 6: 201B below index 56B (RP-P2-CONFG.NPL checks the index first)'
+    built: 'mon_work_343B_Configuration'
+    measured: 'nd-lang probe MONMA as SYSTEM on lane 2, functions 0 and 7 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
   - id: nd100_subindex
     cpu: nd100
-    what: 'A subindex other than 0 (the array and descriptor entries)'
-    stops: 'not measured (BUGS.md M67)'
+    what: 'A subindex: the plain entries do not read it; the descriptor entries 42B, 46B, 47B, 52B-55B give the element of that subindex (functions 1 and 2), 3201B for 0 and above the element count; the array entries 36B, 37B, 41B with a subindex other than 0, and a subindex above 13B of 42B, 46B, 53B, stop by name'
+    built: 'mon_work_343B_Configuration, confg_descr'
+    measured: 'nd-lang probes MONMB and MONMD as SYSTEM on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
   - id: nd100_other_user
     cpu: nd100
-    what: 'A user other than SYSTEM (MNCFG gives 25 unless the function is a user function)'
-    stops: 'not measured (BUGS.md M67)'
+    what: 'A user other than SYSTEM in a background program: 25B for every function the index allows but function 2 of 51B (the user function); from an RT program of such a user it stops by name'
+    built: 'mon_work_343B_Configuration'
+    measured: 'nd-lang probe MONMA as user RT on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
   - id: nd500_all
     cpu: nd500
     what: 'Every call from an ND-500 program'
@@ -188,7 +196,7 @@ limits:
   ndmonlib:
     - what: 'The answers are the generation of the lane-2 SINTRAN III; ndmonlib has no generation of its own'
       source: 'src/handlers/mon_343B_Configuration.c confg_answers; BUGS.md M67'
-    - what: 'Only user SYSTEM is answered'
+    - what: 'Function 3 writes nothing: no save area is kept'
       source: 'BUGS.md M67'
 changes:
   - date: '2026-12-05'
@@ -206,3 +214,8 @@ changes:
     old: 'nd100_live_count: function 2 index 22B, function 5 indexes 20B and 21B'
     new: 'nd100_terminals: function 2 index 22B, the terminals of the system list without the TADs; nd100_live_count: function 5 indexes 20B and 21B'
     why: 'TERCNT counts the terminals of the timer table (RP-P2-CONFG.NPL); lane 2 gave 50B and its list has 40 terminals besides 10 TADs (MONIE; sintranx PLAN.md H4)'
+  - date: '2026-12-11'
+    field: variants, calling.nd100, limits
+    old: 'nd100_f3, nd100_f6, nd100_f0_above_6, nd100_subindex, nd100_other_user: stops, not measured'
+    new: 'built as measured: functions 0, 3, 6, 7, a subindex, another user (rows above); calling.nd100 param ValueIn (the value function 3 compares)'
+    why: 'nd-lang probes MONMA, MONMB, MONMD on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md); sintranx PLAN.md H4, ndmonlib BUGS M67'

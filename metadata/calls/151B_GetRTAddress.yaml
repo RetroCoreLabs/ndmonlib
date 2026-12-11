@@ -121,6 +121,9 @@ calling:
       form: none
       status_reg: A
       source: {doc: manual, example: mac, note: 'STA RTPRO straight after MON 151; no JMP ERROR'}
+    measured:
+      - what: 'A the address of a one-word list holding the address of the name; back at P+1 every time with A the RT description address: DUMMY'' 012071B, DMASRV'' 014773B, BAK01'' 023337B, MONMC'' (RT-loaded just before) 015123B; 177777B for PACT0'', NOSUCH'', dummy'' (small letters) and DUMMYXY (seven letters, no apostrophe).'
+        evidence: 'nd-lang tools/image/nd100-probes/MONMC.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-commands/MCF2.cmds, 2026-12-11 (nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
   nd500:
     available: true
     min_args: 1
@@ -134,9 +137,28 @@ calling:
     handler_check:
       ndmonlib: src/handlers/mon_151B_GetRTAddress.c
       agrees: false
-      checked: '2026-11-30'
-      note: Not implemented - the registry marks the call so, and the dispatcher refuses it before the handler
-        runs (stop, break or K set, as the front end chooses), so nothing is read (ndmonlib BUGS.md M12).
+      checked: '2026-12-11'
+      note: The ND-500 entry stops by name (no ND-500 form measured from this library); the ND-100 form is
+        built (mon_work_151B_GetRTAddress).
+variants:
+  - id: nd100_found
+    cpu: nd100
+    what: 'A name of an RT program of this system (a terminal background program or one the RT LOADER made): P+1, A its RT description address'
+    built: 'mon_work_151B_GetRTAddress (MonSystem.background_rt, mon_rt_find)'
+    measured: 'nd-lang probe MONMC on lane 2, BAK01 and MONMC (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
+  - id: nd100_none
+    cpu: nd100
+    what: 'A name no RT program of this system has: P+1, A 177777B (the lane-2 system''s own RT programs such as DUMMY are not programs here)'
+    built: 'mon_work_151B_GetRTAddress'
+    measured: 'nd-lang probe MONMC on lane 2, PACT0, NOSUCH, dummy, DUMMYXY (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
+  - id: nd100_odd_name
+    cpu: nd100
+    what: 'An empty name or a byte outside 041B-176B'
+    stops: 'not measured (BUGS.md M117)'
+  - id: nd500_all
+    cpu: nd500
+    what: 'Every call from an ND-500 program'
+    stops: 'no ND-500 form measured from this library'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'
@@ -165,3 +187,8 @@ changes:
       MAC and assembly_500 examples, and the check against the ndmonlib handler.
     why: Plan step M5 (nd-lang docs/design-nd100-monitor-frontend.md section 4.3, fill order); differences
       with the handler are in ndmonlib docs/BUGS.md M12, not fitted here.
+  - date: '2026-12-11'
+    field: calling.nd100.measured, handler_check, variants
+    old: 'handler_check: not implemented (BUGS M12)'
+    new: 'the ND-100 form measured with probe MONMC and built (mon_work_151B_GetRTAddress); variants'
+    why: 'nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md; 7 programs stopped at 151B (nd-lang docs/not-implemented-stops.md row 11, sintranx PLAN.md H5)'

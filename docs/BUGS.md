@@ -8,6 +8,20 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M117 - ND-100 form of 151B GetRTAddress (2026-12-11): built as measured; an empty or odd name open (open, 2026-12-11)
+
+Measured on lane 2 with nd-lang probe MONMC (SYSTEM on terminal 1, private pack copy), nd-lang `docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md`; built
+in `mon_work_151B_GetRTAddress`. A the address of a one-word list holding the address of the name (up to the
+apostrophe or seven characters); always back at P+1 with A the RT description address, 177777B for a name no
+RT program has (lane 2: DUMMY 012071B, DMASRV 014773B, BAK01 023337B, MONMC 015123B; PACT0, NOSUCH, small
+letters, DUMMYXY 177777B). Here the names are those of this system's RT programs: the terminals' background
+programs and the RT LOADER's table (ndmonlib's own addresses). SINTRAN's own RT programs of the lane-2 system
+(DUMMY, DMASRV, ...) are not programs here, so XMSG-FIDO-L03 (DUMMY) and BACKUP-SERV-H01 (DMASRV) get 177777B
+where lane 2 gave an address; X25-PTEST-C00 (PACT0) gets 177777B as on lane 2.
+
+Open, each stops by name: an empty name; a byte outside 041B-176B. The ND-500 form (the registry entry stops
+by name).
+
 ## M116 - ND-100 form of 315B LAMUFunction (2026-12-11): the measured answers with no LAMU defined built; creating a LAMU and the rest open (open, 2026-12-11)
 
 Measured on lane 2 with nd-lang probes MONLB and MONLC (SYSTEM on terminal 1, private pack copies), nd-lang
@@ -1585,21 +1599,33 @@ COS-CONN-TO-E02's main loop makes that call after the log-in name. Still open: a
 end with no byte read, a byte read after the miss with no 267B between, and a 267B after an armed one that
 ran its time.
 
-## M67 - 343B CONFG on the ND-100: only reads with subindex 0, by user SYSTEM (open, 2026-12-05)
+## M67 - 343B CONFG on the ND-100: writes, live counts and array elements open (open, 2026-12-05, 2026-12-11)
 
-Built from the NPL source (RP-P2-CONFG.NPL, MNCFG) and nd-lang probe MONIE on lane 2 (nd-lang
-`docs/measurements/moncall-336b-nd100-2026-12-05.md`). `mon_work_343B_Configuration` answers
-functions 1, 2, 4 and 5 with subindex 0 from the values the lane-2 SINTRAN gave user SYSTEM; an index
-of 56B or more gives 3201B. Open, each stops by name: function 3 (write save area) and 6 (special);
-a subindex other than 0 (the array and descriptor entries 36B, 37B, 41B, 42B, 46B, 47B, 52B-55B);
-another user (MNCFG gives 25 unless the function is one of the entry's user functions); function 0
-or above 6 (201 by the source); and the three counts MNCFG makes from SINTRAN's tables (function 2
-of 22B, TERCNT, is built since 2026-12-11 as the terminals of the system list without the TADs: lane 2
-gave 50B and its list has 40 terminals and 10 TADs; function 5 of 20B, RTFREE, free user RT programs,
-and 21B, SGFREE, free user segments), which ndmonlib has no model of yet. Function 2 of 7B (BAKS IN
-USE, MXTBPROGS) is computed from index 6 as the system start does (PH-P2-OPPSTART.NPL); 30B (OPEN
-FILES, VOPFI) is fixed at generation and taken from the table. The table is the lane-2
-system's generation; ndmonlib has no generation of its own.
+Built from the NPL source (RP-P2-CONFG.NPL, MNCFG) and nd-lang probes on lane 2: MONIE (nd-lang
+`docs/measurements/moncall-336b-nd100-2026-12-05.md`) and MONMA, MONMB, MONMD (nd-lang `docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md`).
+`mon_work_343B_Configuration` follows MNCFG's order: an index of 56B or more 3201B; function 0, above 6 or one
+the index does not allow (FUNARR CFFUN, `confg_legal`) 201B; a user other than SYSTEM in a background program
+25B, but function 2 of 51B (the one user function); then functions 1, 2, 4 and 5 from the values the lane-2
+SINTRAN gave user SYSTEM. The plain entries do not read the subindex; the descriptor entries 42B, 46B, 47B,
+52B-55B give the element of the subindex (3201B for 0 and above the element count). Function 3: a value above
+the maximum (WRGENER or CFVAL) 174B, a descriptor with subindex 0 3201B. Function 6 of 42B and 47B with
+subindex 0 3201B. Function 2 of 22B (TERCNT) is the terminals of the system list without the TADs; function 2
+of 7B (MXTBPROGS) is computed from index 6 as the system start does (PH-P2-OPPSTART.NPL); 30B (VOPFI) is fixed
+at generation and taken from the table.
+
+Open, each stops by name:
+- function 3 with a value that would be written, and 15B (on/off, which lane 2 wrote): no save area is kept here;
+  a descriptor element written (DEWRITE);
+- function 6 with a subindex other than 0 (DELOGNO);
+- function 5 of 20B (RTFREE, free user RT programs) and 21B (SGFREE, free user segments): counts from SINTRAN's
+  tables that ndmonlib has no model of (lane 2 gave 222B and 1623B as SYSTEM, 2026-12-11);
+- the array entries 36B, 37B, 41B with a subindex other than 0: function 2 of 36B subindex 1 wrote more than the
+  value word into the probe, and 41B subindex 12B did not come back to the probe's next line;
+- a subindex above 13B of 42B, 46B and 53B (not reached; the source gives 3201B only above DENUMB);
+- a user other than SYSTEM in an RT program (MNCFG checks the user only for background programs).
+The value of 40B (ND110 MICROPROGRAM) was 0 on 2026-12-05 (MONIE) and 100014B on 2026-12-11 (MONMB, MONMD);
+the table has 100014B. What changed on lane 2 between the two runs was not looked into. The table is the
+lane-2 system's generation; ndmonlib has no generation of its own.
 
 ## M66 - 336B IOMTY on the ND-100: only functions 301B and 303B are carried out (open, 2026-12-05)
 
@@ -2100,6 +2126,10 @@ a listed number is reserved (status 0), an unlisted one gives -1.
 
 Still open:
 
+- From an ND-100 program (nd-lang probe MONMC, nd-lang `docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md`): 377B and 310B, input part,
+  wait flag 0 and (377B) 1, gave A 177777B at once, though the ND-500 sweep MC28 had reserved 255 and 200
+  (input) with wait flag 1. The ND-100 entry answers those two as measured; why they differ is not known.
+  Wait flag 0 on any other device from an ND-100 program stops by name.
 - Numbers above 1789 (output part) and 1794 (input part): not known, the call stops by name.
   Which number stops SINTRAN III, and why, was not found. Probes MC37 to MC40 (nd-lang
   `docs/measurements/moncalls-m9-2026-11-30.md` section 4): 1790 and 1791 alone answer -1 and do

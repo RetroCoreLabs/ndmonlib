@@ -7,38 +7,38 @@
   "not_started": 26,
   "state": {
    "validated": 22,
-   "in progress": 103,
-   "stub": 117,
+   "in progress": 104,
+   "stub": 116,
    "not started": 26
   },
-  "with_variants": 3,
+  "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 65,
+  "open_bugs": 66,
   "cpu": {
    "nd100": {
     "calls_with_form": 110,
-    "calls_running": 107,
-    "variant_rows": 48,
-    "built": 39,
-    "stops": 9,
-    "measured": 30,
-    "tested": 8
+    "calls_running": 108,
+    "variant_rows": 51,
+    "built": 46,
+    "stops": 5,
+    "measured": 37,
+    "tested": 11
    },
    "nd500": {
     "calls_with_form": 242,
-    "calls_running": 125,
-    "variant_rows": 12,
+    "calls_running": 126,
+    "variant_rows": 13,
     "built": 10,
-    "stops": 2,
+    "stops": 3,
     "measured": 7,
     "tested": 0
    },
    "snx": {
     "calls_with_form": 242,
-    "calls_running": 125,
-    "variant_rows": 12,
+    "calls_running": 126,
+    "variant_rows": 13,
     "built": 10,
-    "stops": 2,
+    "stops": 3,
     "measured": 0,
     "tested": 0
    }
@@ -60,14 +60,14 @@
     "score": 29
    },
    {
+    "octal": "343B",
+    "name": "Configuration",
+    "score": 25
+   },
+   {
     "octal": "50B",
     "name": "OpenFile",
     "score": 23
-   },
-   {
-    "octal": "343B",
-    "name": "Configuration",
-    "score": 20
    },
    {
     "octal": "70B",
@@ -8123,6 +8123,10 @@
       {
        "what": "From an RT program (no terminal of its own), device 1, output part then input part, wait flag 1, the console logged in: A 177777B both times. With nobody logged in on the console: not measured, stopped by name.",
        "evidence": "nd-lang tools/image/nd100-probes/DEV1B.MAC, lane 2 run 3 2026-12-05 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4)"
+      },
+      {
+       "what": "Device 377B input part wait flag 0, 310B input part wait flag 0, and 377B input part wait flag 1: back at P+1 at once with A 177777B each time (the calls of BACKUP-SERV-I02, -I05, P-BACKUP-SERV-I and PICDISP-07). The ND-500 sweep MC28 had reserved 255 and 200 (input) with wait flag 1; why the ND-100 program got 177777B is not known (ndmonlib BUGS M2).",
+       "evidence": "nd-lang tools/image/nd100-probes/MONMC.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-commands/MCF2.cmds, 2026-12-11 (nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)"
       }
      ],
      "note": null
@@ -8218,11 +8222,16 @@
      "date": "2026-12-06",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 13
+   "complexity": 14
   },
   {
    "octal": "123B",
@@ -10040,17 +10049,22 @@
    "yaml": "metadata/calls/151B_GetRTAddress.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_151B_GetRTAddress"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_151B_GetRTAddress.c",
-   "stop_sites": 0,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
      "has_form": true,
      "available": true,
-     "measured": [],
+     "measured": [
+      {
+       "what": "A the address of a one-word list holding the address of the name; back at P+1 every time with A the RT description address: DUMMY' 012071B, DMASRV' 014773B, BAK01' 023337B, MONMC' (RT-loaded just before) 015123B; 177777B for PACT0', NOSUCH', dummy' (small letters) and DUMMYXY (seven letters, no apostrophe).",
+       "evidence": "nd-lang tools/image/nd100-probes/MONMC.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-commands/MCF2.cmds, 2026-12-11 (nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -10078,9 +10092,71 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
-   "tests": [],
-   "variants": null,
+   "bugs": [
+    {
+     "id": "M117",
+     "title": "ND-100 form of 151B GetRTAddress (2026-12-11): built as measured; an empty or odd name open (open, 2026-12-11)",
+     "state": "open"
+    }
+   ],
+   "tests": [
+    "test_nd100_151B"
+   ],
+   "variants": [
+    {
+     "id": "nd100_found",
+     "cpu": "nd100",
+     "what": "A name of an RT program of this system (a terminal background program or one the RT LOADER made): P+1, A its RT description address",
+     "built": "mon_work_151B_GetRTAddress (MonSystem.background_rt, mon_rt_find)",
+     "stops": null,
+     "measured": "nd-lang probe MONMC on lane 2, BAK01 and MONMC (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_151B_GetRTAddress.c:62"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_none",
+     "cpu": "nd100",
+     "what": "A name no RT program of this system has: P+1, A 177777B (the lane-2 system's own RT programs such as DUMMY are not programs here)",
+     "built": "mon_work_151B_GetRTAddress",
+     "stops": null,
+     "measured": "nd-lang probe MONMC on lane 2, PACT0, NOSUCH, dummy, DUMMYXY (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_151B_GetRTAddress.c:62"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd100_odd_name",
+     "cpu": "nd100",
+     "what": "An empty name or a byte outside 041B-176B",
+     "built": null,
+     "stops": "not measured (BUGS.md M117)",
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_151B_GetRTAddress.c:49",
+      "src/handlers/mon_151B_GetRTAddress.c:58"
+     ],
+     "note": null
+    },
+    {
+     "id": "nd500_all",
+     "cpu": "nd500",
+     "what": "Every call from an ND-500 program",
+     "built": null,
+     "stops": "no ND-500 form measured from this library",
+     "measured": null,
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_151B_GetRTAddress.c:37"
+     ],
+     "note": null
+    }
+   ],
    "changes": [
     {
      "date": "2026-11-30",
@@ -10096,11 +10172,22 @@
      "date": "2026-11-30",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
     }
    ],
-   "variant_summary": null,
+   "variant_summary": {
+    "rows": 4,
+    "built": 2,
+    "stops": 2,
+    "measured": 2,
+    "tested": 0
+   },
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 11
   },
   {
    "octal": "152B",
@@ -20219,7 +20306,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_343B_Configuration.c",
-   "stop_sites": 4,
+   "stop_sites": 8,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -20228,6 +20315,10 @@
       {
        "what": "Functions 1, 2, 4 and 5, indexes 0-77B, subindex 0, user SYSTEM: the table in ndmonlib src/handlers/mon_343B_Configuration.c (confg_answers); index 56B and above 3201B for every function.",
        "evidence": "nd-lang tools/image/nd100-probes/MONIE.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-05)"
+      },
+      {
+       "what": "Functions 0-7, indexes 0-57B, subindex 0, value 123456B, as SYSTEM and as user RT; functions 1, 2, 4, 5 with subindex 5; functions 1 and 2 of 40B-55B with subindexes 0-13B.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONMA.MAC, MONMB.MAC, MONMD.MAC, run with tools/image/lane2-commands.sh (MCF1.cmds, MCF3.cmds), 2026-12-11 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)"
       }
      ],
      "note": null
@@ -20260,7 +20351,7 @@
       "source": "src/handlers/mon_343B_Configuration.c confg_answers; BUGS.md M67"
      },
      {
-      "what": "Only user SYSTEM is answered",
+      "what": "Function 3 writes nothing: no save area is kept",
       "source": "BUGS.md M67"
      }
     ],
@@ -20269,19 +20360,22 @@
    "bugs": [
     {
      "id": "M67",
-     "title": "343B CONFG on the ND-100: only reads with subindex 0, by user SYSTEM (open, 2026-12-05)",
+     "title": "343B CONFG on the ND-100: writes, live counts and array elements open (open, 2026-12-05, 2026-12-11)",
      "state": "open"
     }
    ],
    "tests": [
     "test_343B",
+    "test_343B_nd100_f0_above_6",
     "test_343B_nd100_f1",
     "test_343B_nd100_f2",
     "test_343B_nd100_f3",
     "test_343B_nd100_f4",
+    "test_343B_nd100_f6",
     "test_343B_nd100_index_56b_up",
     "test_343B_nd100_live_count",
     "test_343B_nd100_other_user",
+    "test_343B_nd100_subindex",
     "test_343B_nd100_terminals"
    ],
    "variants": [
@@ -20294,7 +20388,7 @@
      "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (tools/image/nd100-probes/MONIE.MAC; docs/measurements/moncall-336b-nd100-2026-12-05.md)",
      "tested": "test_343B_nd100_f1",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:121"
+      "src/handlers/mon_343B_Configuration.c:264"
      ],
      "note": null
     },
@@ -20307,7 +20401,7 @@
      "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)",
      "tested": "test_343B_nd100_f2",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:122"
+      "src/handlers/mon_343B_Configuration.c:265"
      ],
      "note": null
     },
@@ -20320,7 +20414,7 @@
      "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)",
      "tested": "test_343B_nd100_f4",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:123"
+      "src/handlers/mon_343B_Configuration.c:266"
      ],
      "note": null
     },
@@ -20333,7 +20427,7 @@
      "measured": "nd-lang probe MONIE on lane 2, indexes 0-77B (docs/measurements/moncall-336b-nd100-2026-12-05.md)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:124"
+      "src/handlers/mon_343B_Configuration.c:267"
      ],
      "note": null
     },
@@ -20346,7 +20440,7 @@
      "measured": "nd-lang probe MONIE on lane 2 (indexes 56B-77B gave 3201B for every function)",
      "tested": "test_343B_nd100_index_56b_up",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:135"
+      "src/handlers/mon_343B_Configuration.c:215"
      ],
      "note": null
     },
@@ -20359,7 +20453,7 @@
      "measured": "nd-lang probe MONIE on lane 2 gave 50B; the lane-2 terminal list has 40 terminals and 10 TADs (docs/measurements/moncall-336b-nd100-2026-12-05.md, terminal-numbers-2026-12-02.md)",
      "tested": "test_343B_nd100_terminals",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:146"
+      "src/handlers/mon_343B_Configuration.c:276"
      ],
      "note": null
     },
@@ -20372,72 +20466,75 @@
      "measured": null,
      "tested": "test_343B_nd100_live_count",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:158"
+      "src/handlers/mon_343B_Configuration.c:288"
      ],
      "note": null
     },
     {
      "id": "nd100_f3",
      "cpu": "nd100",
-     "what": "Function 3 (write the save area)",
-     "built": null,
-     "stops": "not measured (BUGS.md M67)",
-     "measured": null,
+     "what": "Function 3 (write the save area): 201B where the index has no function 3; a value above the maximum (WRGENER or CFVAL) 174B; a descriptor entry with subindex 0 3201B. A value that would be written, 15B (on/off) and a descriptor element stop by name: no save area here",
+     "built": "mon_work_343B_Configuration, confg_legal, confg_write_max",
+     "stops": null,
+     "measured": "nd-lang probe MONMA as SYSTEM on lane 2, value 123456B, indexes 0-57B (tools/image/nd100-probes/MONMA.MAC; docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
      "tested": "test_343B_nd100_f3",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:127"
+      "src/handlers/mon_343B_Configuration.c:233",
+      "src/handlers/mon_343B_Configuration.c:237"
      ],
      "note": null
     },
     {
      "id": "nd100_f6",
      "cpu": "nd100",
-     "what": "Function 6 (special)",
-     "built": null,
-     "stops": "not measured (BUGS.md M67)",
-     "measured": null,
-     "tested": null,
+     "what": "Function 6 (special): 201B but for 42B and 47B; those with subindex 0 3201B; another subindex stops by name",
+     "built": "mon_work_343B_Configuration",
+     "stops": null,
+     "measured": "nd-lang probe MONMA as SYSTEM on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
+     "tested": "test_343B_nd100_f6",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:127"
+      "src/handlers/mon_343B_Configuration.c:242"
      ],
      "note": null
     },
     {
      "id": "nd100_f0_above_6",
      "cpu": "nd100",
-     "what": "Function 0 or above 6 (201B by RP-P2-CONFG.NPL)",
-     "built": null,
-     "stops": "not measured (BUGS.md M67)",
-     "measured": null,
-     "tested": null,
+     "what": "Function 0 or above 6: 201B below index 56B (RP-P2-CONFG.NPL checks the index first)",
+     "built": "mon_work_343B_Configuration",
+     "stops": null,
+     "measured": "nd-lang probe MONMA as SYSTEM on lane 2, functions 0 and 7 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
+     "tested": "test_343B_nd100_f0_above_6",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:127"
+      "src/handlers/mon_343B_Configuration.c:218"
      ],
      "note": null
     },
     {
      "id": "nd100_subindex",
      "cpu": "nd100",
-     "what": "A subindex other than 0 (the array and descriptor entries)",
-     "built": null,
-     "stops": "not measured (BUGS.md M67)",
-     "measured": null,
-     "tested": null,
+     "what": "A subindex: the plain entries do not read it; the descriptor entries 42B, 46B, 47B, 52B-55B give the element of that subindex (functions 1 and 2), 3201B for 0 and above the element count; the array entries 36B, 37B, 41B with a subindex other than 0, and a subindex above 13B of 42B, 46B, 53B, stop by name",
+     "built": "mon_work_343B_Configuration, confg_descr",
+     "stops": null,
+     "measured": "nd-lang probes MONMB and MONMD as SYSTEM on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
+     "tested": "test_343B_nd100_subindex",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:127"
+      "src/handlers/mon_343B_Configuration.c:247",
+      "src/handlers/mon_343B_Configuration.c:255"
      ],
      "note": null
     },
     {
      "id": "nd100_other_user",
      "cpu": "nd100",
-     "what": "A user other than SYSTEM (MNCFG gives 25 unless the function is a user function)",
-     "built": null,
-     "stops": "not measured (BUGS.md M67)",
-     "measured": null,
+     "what": "A user other than SYSTEM in a background program: 25B for every function the index allows but function 2 of 51B (the user function); from an RT program of such a user it stops by name",
+     "built": "mon_work_343B_Configuration",
+     "stops": null,
+     "measured": "nd-lang probe MONMA as user RT on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
      "tested": "test_343B_nd100_other_user",
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:115"
+      "src/handlers/mon_343B_Configuration.c:223",
+      "src/handlers/mon_343B_Configuration.c:226"
      ],
      "note": null
     },
@@ -20450,7 +20547,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_343B_Configuration.c:48"
+      "src/handlers/mon_343B_Configuration.c:53"
      ],
      "note": null
     }
@@ -20470,17 +20567,22 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": {
     "rows": 13,
-    "built": 6,
-    "stops": 7,
-    "measured": 6,
-    "tested": 8
+    "built": 11,
+    "stops": 2,
+    "measured": 11,
+    "tested": 11
    },
    "validated_problems": [],
-   "complexity": 20
+   "complexity": 25
   },
   {
    "octal": "344B",

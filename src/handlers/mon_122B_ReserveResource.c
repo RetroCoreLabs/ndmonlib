@@ -184,6 +184,18 @@ MonResult mon_122B_ReserveResource(MonContext* ctx) {
 MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
     const uint32_t device_no = a->DeviceNo;
     const uint32_t io_flag = a->IOFlag;
+    /* Measured from an ND-100 program (nd-lang probe MONMC, lane 2, SYSTEM on terminal 1, 2026-12-11;
+     * nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md): device 377B input part
+     * (BACKUP-SERV-I02, -I05, P-BACKUP-SERV-I) and 310B input part (PICDISP-07), wait flag 0, came back
+     * at once at P+1 with A 177777B; 377B input with wait flag 1 the same. The ND-500 sweep (MC28) had
+     * reserved 255 and 200 (input) with wait flag 1; why the ND-100 program got 177777B for them is not
+     * known (BUGS M2). These two answer as measured; wait flag 0 on any other device still stops. */
+    if (io_flag == 0u && (device_no == 0377u || device_no == 0310u) && a->WaitFlag <= 1u &&
+        mon_session()->rt_program == NULL) {
+        a->Status = 0177777u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if (a->WaitFlag != 1u || io_flag > 1u || measured_device(device_no, io_flag) < 0) {
         mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program: this device, part or wait "
                               "flag was not measured");

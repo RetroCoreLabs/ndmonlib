@@ -21,16 +21,20 @@
  *
  * The values below are that system's (they describe how the lane-2 SINTRAN was generated). Three
  * of them are counted by a routine in MNCFG from SINTRAN's own tables (TERCNT the terminals in the
- * timer table, RTFREE the free user RT programs, SGFREE the free user segments); those stop by name
+ * timer table, RTFREE the free user RT programs, SGFREE the free user segments); TERCNT is counted
+ * from the system terminal list below, RTFREE and SGFREE stop by name
  * rather than give the lane-2 count. Function 2 of index 7 (BAKS IN USE) reads MXTBPROGS, which the
  * system start sets once (PH-P2-OPPSTART.NPL): the generated number of terminal/TAD background
  * programs, or MXBPROGS (index 6) when that is smaller; it is computed here from the two values of
  * index 6 in the same way (lane 2: generated 171B, MXBPROGS 42B, MONIE gave 42B). Function 2 of
  * index 30B (OPEN FILES) is VOPFI, the smaller of the open file table and the number of buffers,
- * also fixed at generation. Functions 3 (write) and 6 (special), a subindex other than 0, a user other than
- * SYSTEM (MNCFG answers 25 for a background program of another user unless the function is in
- * the entry's user bits, not measured), and function 0 or above 6 (201 by the source, not
- * measured) stop by name (BUGS M67).
+ * also fixed at generation.
+ * The other cases were measured on lane 2 on 2026-12-11 with nd-lang probes MONMA (functions 0-7,
+ * value 123456B, as SYSTEM and as user RT), MONMB and MONMD (subindexes) (nd-lang
+ * docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md); what they gave is said at each
+ * case below. Still stopped by name (BUGS M67): a write that would change the save area, function
+ * 6 with a subindex, the two live counts RTFREE and SGFREE, array elements, a subindex above 13B of
+ * 42B, 46B, 53B, and an RT program of a user other than SYSTEM.
  *
  * ND-500: the call is internal (no ND-500 form measured); the registry entry stops by name.
  */
@@ -40,6 +44,7 @@
 #include "mon_calling_gen.h"
 #include "mon_session.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -90,7 +95,7 @@ static const int32_t confg_answers[CFG_INDEXES][4] = {
     {0100, 0100, CFG_ERR(0201), CFG_ERR(0201)},   /* 35B MAX SYSTEM LAMUS */
     {CFG_ERR(0201), CFG_ERR(03201), CFG_ERR(0201), CFG_ERR(0201)},   /* 36B ND500 SOFTWARE VERSIONS */
     {CFG_ERR(0201), CFG_ERR(03201), CFG_ERR(0201), CFG_ERR(0201)},   /* 37B ND500 MICROPROGRAM (PER CPU) */
-    {CFG_ERR(0201), 00, CFG_ERR(0201), CFG_ERR(0201)},   /* 40B ND110 MICROPROGRAM */
+    {CFG_ERR(0201), 0100014, CFG_ERR(0201), CFG_ERR(0201)},   /* 40B ND110 MICROPROGRAM (MONMB 2026-12-11; MONIE 2026-12-05 gave 0) */
     {CFG_ERR(0201), 014000, CFG_ERR(0201), CFG_ERR(0201)},   /* 41B MEMORY CONFIGURATION */
     {CFG_ERR(03201), CFG_ERR(03201), CFG_ERR(0201), CFG_ERR(0201)},   /* 42B HDLC TYPE */
     {CFG_ERR(0201), CFG_ERR(0201), 013, CFG_ERR(0201)},   /* 43B # HDLC-HDLC */
@@ -106,35 +111,160 @@ static const int32_t confg_answers[CFG_INDEXES][4] = {
     {CFG_ERR(03201), CFG_ERR(03201), CFG_ERR(0201), CFG_ERR(0201)},   /* 55B NUCLEUS CONFIGURATION */
 };
 
+/* The functions FUNARR allows per index (RP-P2-CONFG.NPL CFFUN, the VSX parts in), bit n for function
+ * n. Every bit agrees with what lane 2 gave user SYSTEM: 201B exactly where a function is not here
+ * (MONIE functions 1, 2, 4, 5; MONMA functions 0-7, 2026-12-11). */
+#define F(n) (1u << (n))
+static const uint8_t confg_legal[CFG_INDEXES] = {
+    F(2) | F(4),                      /* 0B */
+    F(1) | F(2) | F(3) | F(4),        /* 1B */
+    F(1) | F(2) | F(3),               /* 2B */
+    F(1) | F(2) | F(3) | F(4),        /* 3B */
+    F(1) | F(2) | F(3) | F(4),        /* 4B */
+    F(1) | F(2) | F(3) | F(4),        /* 5B */
+    F(1) | F(2) | F(3) | F(4),        /* 6B */
+    F(2),                             /* 7B */
+    F(1) | F(2) | F(3) | F(4),        /* 10B */
+    F(1) | F(2) | F(3) | F(4),        /* 11B */
+    F(1) | F(2) | F(3) | F(4),        /* 12B */
+    F(1) | F(2) | F(3),               /* 13B */
+    F(1) | F(2) | F(3),               /* 14B */
+    F(1) | F(2) | F(3) | F(4),        /* 15B */
+    F(4), F(4),                       /* 16B, 17B */
+    F(4) | F(5), F(4) | F(5),         /* 20B, 21B */
+    F(2) | F(4),                      /* 22B */
+    F(4), F(4), F(4), F(4), F(4),     /* 23B-27B */
+    F(2),                             /* 30B */
+    F(1) | F(2) | F(3),               /* 31B */
+    F(4),                             /* 32B */
+    F(1) | F(2) | F(3), F(1) | F(2) | F(3), F(1) | F(2) | F(3),   /* 33B-35B */
+    F(2), F(2), F(2), F(2),           /* 36B-41B */
+    F(1) | F(2) | F(3) | F(6),        /* 42B */
+    F(4), F(4),                       /* 43B, 44B */
+    F(1) | F(2) | F(3) | F(4),        /* 45B */
+    F(1) | F(2) | F(3),               /* 46B */
+    F(1) | F(2) | F(3) | F(6),        /* 47B */
+    F(1) | F(2) | F(3) | F(4),        /* 50B */
+    F(2),                             /* 51B: the one user function (1BFREAD) */
+    F(2),                             /* 52B */
+    F(1) | F(2) | F(3),               /* 53B */
+    F(1),                             /* 54B */
+    F(1) | F(2) | F(3),               /* 55B */
+};
+#undef F
+
+/* The largest value function 3 takes per index (FUWRITE: WRGENER, the routine of function 4, or
+ * CFVAL for an entry without function 4); 0 where function 3 is not allowed or not compared
+ * (15B MON ADP is on/off; the descriptor entries go through DEWRITE). */
+static const uint16_t confg_write_max[CFG_INDEXES] = {
+    [01] = 0100, [02] = 077777, [03] = 062, [04] = 012, [05] = 020, [06] = 0171, [010] = 010,
+    [011] = 0201, [012] = 040, [013] = 016, [014] = 010, [031] = 014000, [033] = 04000, [034] = 0100,
+    [035] = 04000, [045] = 02, [050] = 06,
+};
+
+/* The descriptor entries (PRDESCR: DEREAD for function 2, DESAVE for function 1): lane 2 per
+ * subindex 1-13B (MONMB, MONMD, 2026-12-11; subindex 0 gives 3201B). last: the highest subindex
+ * that has an element (DENUMB; above it 3201B), 0 where it was not reached by 13B. */
+typedef struct ConfgDescr {
+    uint8_t  index;
+    uint8_t  last;            /* DENUMB when measured, else 0 */
+    uint8_t  limit;           /* source DENUMB when known (3201B above it), else 0 */
+    int8_t   f1_ok, f2_ok;    /* 1 the function reads here */
+    uint16_t f1[013];         /* subindex 1-13B */
+    uint16_t f2[013];
+} ConfgDescr;
+
+static const ConfgDescr confg_descr[] = {
+    { 042, 0, 0, 1, 1, {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, {0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0} },
+    { 046, 0, 0, 1, 1, {5, 015, 022, 023, 01167, 01175, 0, 0, 0, 0, 0},
+                       {5, 015, 022, 023, 01167, 01175, 0, 0, 0, 0, 0} },
+    { 047, 2, 2, 1, 1, {0, 0}, {0, 0} },
+    { 052, 7, 7, 0, 1, {0}, {042, 07, 03, 076, 033, 060, 0176000} },
+    { 053, 0, 030, 1, 1, {0120, 0176, 01400, 020, 0400, 04704, 030324, 031, 010, 01000, 04},
+                         {0120, 0176, 01400, 020, 0400, 04704, 030324, 031, 010, 01000, 04} },
+    { 054, 1, 1, 1, 0, {0152113}, {0} },
+    { 055, 012, 012, 1, 1, {0250, 0500, 0250, 0300, 010, 010, 02, 0, 0, 0},
+                           {0250, 0500, 0250, 0300, 010, 010, 02, 0, 0, 0} },
+};
+
+static const ConfgDescr* confg_descr_of(uint32_t index) {
+    for (size_t i = 0; i < sizeof confg_descr / sizeof confg_descr[0]; i++)
+        if (confg_descr[i].index == index) return &confg_descr[i];
+    return NULL;
+}
+
+static MonResult confg_stop(MonContext* ctx, const char* what, uint32_t func, uint32_t index, uint32_t sub) {
+    static char reason[200];   /* mon_request_halt keeps the pointer */
+    snprintf(reason, sizeof reason, "Configuration (343B): function %oB, index %oB, subindex %oB: %s",
+             (unsigned)func, (unsigned)index, (unsigned)sub, what);
+    mon_request_halt(ctx, reason);
+    return MON_ERROR;
+}
+
+static MonResult confg_error(MonContext* ctx, int code) {
+    mon_set_error(ctx, code);
+    return MON_ERROR;
+}
+
 MonResult mon_work_343B_Configuration(MonContext* ctx, MonArgs_343B* a) {
-    char reason[200];
     const uint32_t func = a->FunctionCode & 0177777u;
     const uint32_t index = a->ParameterIndex & 0177777u;
     const uint32_t sub = a->SubIndex & 0177777u;
     const MonSession* s = mon_session();
-    if (s == NULL || strcmp(s->user, "SYSTEM") != 0) {   /* V:343B.nd100_other_user */
-        mon_request_halt(ctx, "Configuration (343B) from a user other than SYSTEM was not measured");
-        return MON_ERROR;
+    /* MNCFG's order: the index, the function, the user, then the function's own work. */
+    if (index >= CFG_INDEXES) {   /* V:343B.nd100_index_56b_up */
+        return confg_error(ctx, 03201);
     }
+    if (func == 0u || func > 6u || (confg_legal[index] & (1u << func)) == 0u) {   /* V:343B.nd100_f0_above_6 */
+        return confg_error(ctx, 0201);   /* MONMA: functions 0 and 7 gave 201B below index 56B */
+    }
+    const bool system_user = s != NULL && strcmp(s->user, "SYSTEM") == 0;
+    if (!system_user) {
+        if (s == NULL || s->rt_program != NULL) {   /* V:343B.nd100_other_user */
+            return confg_stop(ctx, "from an RT program of a user other than SYSTEM, not measured", func, index, sub);
+        }
+        /* V:343B.nd100_other_user */
+        /* "MUST BE USER SYSTEM IF BG-PROG": user RT got 25B for every allowed function but function 2
+         * of 51B, the one user function (MONMA as RT, 2026-12-11). */
+        if (!(index == 051u && func == 2u)) return confg_error(ctx, 025);
+    }
+    if (func == 3u) {
+        const ConfgDescr* d = confg_descr_of(index);
+        if (d != NULL) {   /* V:343B.nd100_f3 */
+            if (sub == 0u) return confg_error(ctx, 03201);   /* MONMA: subindex 0, 3201B */
+            return confg_stop(ctx, "writing a descriptor element was not measured", func, index, sub);
+        }
+        if (confg_write_max[index] != 0u && (a->ValueIn & 0177777u) > confg_write_max[index]) {   /* V:343B.nd100_f3 */
+            return confg_error(ctx, 0174);   /* MONMA: 123456B, above every maximum, 174B */
+        }
+        return confg_stop(ctx, "writing the save area is not built (no save area here)", func, index, sub);
+    }
+    if (func == 6u) {   /* V:343B.nd100_f6 */
+        if (sub == 0u) return confg_error(ctx, 03201);   /* MONMA: 42B and 47B, subindex 0, 3201B */
+        return confg_stop(ctx, "the special function was not measured", func, index, sub);
+    }
+    const ConfgDescr* d = confg_descr_of(index);
+    if (d != NULL) {   /* V:343B.nd100_subindex */
+        /* DEREAD / DESAVE: "IF SUBIDEX=0 OR >> DENUMB GO ILLIDX" */
+        if (sub == 0u || (d->limit != 0u && sub > d->limit)) return confg_error(ctx, 03201);
+        if (sub > 013u) return confg_stop(ctx, "a subindex above 13B was not measured", func, index, sub);
+        a->Value[0] = func == 1u ? d->f1[sub - 1u] : d->f2[sub - 1u];
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (sub != 0u && (index == 036u || index == 037u || index == 041u)) {   /* V:343B.nd100_subindex */
+        /* the arrays: function 2 of 36B subindex 1 wrote more than the value word (MONMB, lane 2) and
+         * 41B subindex 12B did not come back to the probe; what they write was not measured */
+        return confg_stop(ctx, "an element of an array entry was not measured", func, index, sub);
+    }
+    /* Every other entry reads no subindex: MONMB gave the subindex-0 answers with subindex 5 for
+     * functions 1, 2, 4 and 5 at every index, and 40B the same for subindexes 0-13B. */
     int col;
     switch (func) {
     case 1u: col = 0; break;   /* V:343B.nd100_f1 */
     case 2u: col = 1; break;   /* V:343B.nd100_f2 */
     case 4u: col = 2; break;   /* V:343B.nd100_f4 */
-    case 5u: col = 3; break;   /* V:343B.nd100_f5 */
-    default: col = -1; break;
-    }
-    /* V:343B.nd100_f3 */ /* V:343B.nd100_f6 */ /* V:343B.nd100_f0_above_6 */ /* V:343B.nd100_subindex */
-    if (col < 0 || sub != 0u) {
-        snprintf(reason, sizeof reason,
-                 "Configuration (343B): function %oB, index %oB, subindex %oB was not measured",
-                 (unsigned)func, (unsigned)index, (unsigned)sub);
-        mon_request_halt(ctx, reason);
-        return MON_ERROR;
-    }
-    if (index >= CFG_INDEXES) {   /* V:343B.nd100_index_56b_up */
-        mon_set_error(ctx, 03201);   /* illegal index */
-        return MON_ERROR;
+    default: col = 3; break;   /* V:343B.nd100_f5 */
     }
     int32_t v = confg_answers[index][col];
     if (v == CFG_BAKS) {
@@ -156,16 +286,9 @@ MonResult mon_work_343B_Configuration(MonContext* ctx, MonArgs_343B* a) {
         v = (int32_t)n;
     }
     if (v == CFG_LIVE) {   /* V:343B.nd100_live_count */
-        snprintf(reason, sizeof reason,
-                 "Configuration (343B): function %oB, index %oB is a live count in SINTRAN, not "
-                 "carried out", (unsigned)func, (unsigned)index);
-        mon_request_halt(ctx, reason);
-        return MON_ERROR;
+        return confg_stop(ctx, "a live count in SINTRAN, not carried out", func, index, sub);
     }
-    if (v < 0) {
-        mon_set_error(ctx, (int)(-v));
-        return MON_ERROR;
-    }
+    if (v < 0) return confg_error(ctx, (int)(-v));
     a->Value[0] = (uint32_t)v;
     mon_set_success(ctx);
     return MON_SUCCESS;

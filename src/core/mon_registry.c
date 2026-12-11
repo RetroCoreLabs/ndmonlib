@@ -811,7 +811,7 @@ void mon_register_all_handlers(void) {
         "Gets the address of an RT description. You specify the name of the RT program. See the SINTRAN III R",  /* Description */
         "[I] RTProgramName (STRING): RT-program name (up to 7 chars, uppercase). End with apostrophe if < 7 chars.\\n[O] RTProgram (INTEGER): RT program address. Returns -1 if RT-program doesn't exist.",  /* Parameter details */
         mon_151B_GetRTAddress,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

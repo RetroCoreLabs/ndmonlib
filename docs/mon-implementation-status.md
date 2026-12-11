@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-10
+Generated: 2026-12-11
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 22 | 9.1% |
-| In progress | 103 | 42.6% |
-| Stub | 117 | 48.3% |
+| In progress | 104 | 43.0% |
+| Stub | 116 | 47.9% |
 | **Total** | **242** | 100% |
 
 Status values:
@@ -50,7 +50,7 @@ Table columns:
 | `100B` | StartRTProgram (RT) | Validated | 7 | `mon_100B_StartRTProgram` |  |
 | `113B` | GetCurrentTime (CLOCK) | Validated | 31 | `mon_113B_GetCurrentTime` |  |
 | `114B` | GetTimeUsed (TUSED) | Validated | 24 | `mon_114B_GetTimeUsed` |  |
-| `122B` | ReserveResource (RESRV) | Validated | 133 | `mon_122B_ReserveResource` |  |
+| `122B` | ReserveResource (RESRV) | Validated | 139 | `mon_122B_ReserveResource` |  |
 | `143B` | ExecutionInfo (RSIO) | Validated | 35 | `mon_143B_ExecutionInfo` |  |
 | `256B` | FullFileName (DEABF) | Validated | 280 | `mon_256B_FullFileName` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 26 | `mon_262B_GetSystemInfo` |  |
@@ -60,11 +60,11 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 103
+## In progress - 104
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `1B` | InByte (INBT) | In progress | 268 | `mon_1B_InByte` |  |
+| `1B` | InByte (INBT) | In progress | 269 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | In progress | 102 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `7B` | ReadBlock (RPAGE) | In progress | 32 | `mon_7B_ReadBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
@@ -100,7 +100,7 @@ Table columns:
 | `74B` | SetStartByte (SETBT) | In progress | 63 | `mon_74B_SetStartByte` |  |
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
 | `76B` | SetBlockSize (SETBS) | In progress | 44 | `mon_76B_SetBlockSize` |  |
-| `104B` | SuspendProgram (HOLD) | In progress | 58 | `mon_104B_SuspendProgram` |  |
+| `104B` | SuspendProgram (HOLD) | In progress | 68 | `mon_104B_SuspendProgram` |  |
 | `105B` | StopRTProgram (ABORT) | In progress | 37 | `mon_105B_StopRTProgram` |  |
 | `117B` | ReadFromFile (RFILE) | In progress | 197 | `mon_117B_ReadFromFile` |  |
 | `120B` | WriteToFile (WFILE) | In progress | 145 | `mon_120B_WriteToFile` |  |
@@ -112,6 +112,7 @@ Table columns:
 | `140B` | ReservationInfo (WHDEV) | In progress | 85 | `mon_140B_ReservationInfo` |  |
 | `142B` | ToErrorDevice (ERMON) | In progress | 26 | `mon_142B_ToErrorDevice` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
+| `151B` | GetRTAddress (GRTDA) | In progress | 45 | `mon_151B_GetRTAddress` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 101 | `mon_162B_OutString` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 756 | `mon_200B_XMSGFunction` |  |
@@ -155,7 +156,7 @@ Table columns:
 | `332B` | TerminalLineInfo (TREPP) | In progress | 37 | `mon_332B_TerminalLineInfo` |  |
 | `334B` | GetErrorMessage (GETXM) | In progress | 44 | `mon_334B_GetErrorMessage` |  |
 | `336B` | Terminal (IOMTY) | In progress | 184 | `mon_336B_Terminal` |  |
-| `343B` | Configuration (CONFG) | In progress | 121 | `mon_343B_Configuration` |  |
+| `343B` | Configuration (CONFG) | In progress | 216 | `mon_343B_Configuration` |  |
 | `400B` | ErrorReturn (MACROE) | In progress | 14 | `mon_400B_ErrorReturn` |  |
 | `405B` | SwitchUserBreak (USTRK) | In progress | 14 | `mon_405B_SwitchUserBreak` |  |
 | `412B` | FileAsSegment (FSCNT) | In progress | 78 | `mon_412B_FileAsSegment` |  |
@@ -168,7 +169,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 117
+## Stub - 116
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -209,7 +210,6 @@ Table columns:
 | `146B` | PrivInstruction (IPRIV) | Stub | 6 | `mon_146B_PrivInstruction` |  |
 | `147B` | CAMACFunction (CAMAC) | Stub | 10 | `mon_147B_CAMACFunction` |  |
 | `150B` | CAMACGLRegister (GL) | Stub | 7 | `mon_150B_CAMACGLRegister` |  |
-| `151B` | GetRTAddress (GRTDA) | Stub | 6 | `mon_151B_GetRTAddress` |  |
 | `153B` | CAMACIOInstruction (IOXN) | Stub | 7 | `mon_153B_CAMACIOInstruction` |  |
 | `154B` | AssignCAMACLAM (ASSIG) | Stub | 8 | `mon_154B_AssignCAMACLAM` |  |
 | `155B` | GraphicFunction (GRAPH) | Stub | 10 | `mon_155B_GraphicFunction` |  |

@@ -1947,6 +1947,53 @@ static MonResult nd100_regs(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_t
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* 151B from an ND-100 program (nd-lang probe MONMC on lane 2, SYSTEM on terminal 1, 2026-12-11;
+ * nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md): A a one-word list holding
+ * the address of the name; P+1 with A the RT description address, 177777B for a name no RT program
+ * has. */
+static void put_name151(const char* text) {
+    memset(&m50_mem[0320], 0, 8u);
+    for (size_t i = 0; text[i] != '\0' && i < 8u; i++) {
+        const uint16_t ch = (uint8_t)text[i];
+        m50_mem[0320 + i / 2u] = (uint16_t)((i & 1u) ? (m50_mem[0320 + i / 2u] | ch) : (ch << 8));
+    }
+    m50_mem[0300] = 0320;
+}
+
+static void test_nd100_151B(void) {
+    MonContext ctx; MonNd100 c;
+    char why[160];
+    MonRtProgram* p = NULL;
+    printf("== 151B GetRTAddress, ND-100 form (nd-lang MONMC) ==\n");
+    MonSession* console = mon_session();
+    const bool console_in = console->logged_in;
+    console->logged_in = true;
+    memset(m50_mem, 0, sizeof m50_mem);
+    put_name151("BAK01'");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 023337, "ND-100 151B BAK01': P+1, A 023337B (MONMC E)");
+    check(mon_rt_declare("MONMC", &p, why, sizeof why) == 0 && p, "declare MONMC");
+    if (p) {
+        put_name151("MONMC'");
+        check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && c.skip == 0 && c.a == (uint16_t)p->address,
+              "ND-100 151B an RT program the RT LOADER made: its RT description address (MONMC D)");
+        (void)mon_rt_free("MONMC");
+    }
+    put_name151("NOSUCH'");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 0177777, "ND-100 151B NOSUCH': P+1, A 177777B (MONMC F)");
+    put_name151("DUMMYXY");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && c.a == 0177777,
+          "ND-100 151B seven letters, no apostrophe, no such program: A 177777B (MONMC H)");
+    put_name151("bak01'");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && c.a == 0177777,
+          "ND-100 151B small letters: A 177777B (MONMC G)");
+    put_name151("'");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_ERROR && ctx.halt_requested,
+          "ND-100 151B an empty name: not measured, stops by name (M117)");
+    console->logged_in = console_in;
+}
+
 static void test_nd100_254B_152B_250B(void) {
     MonContext ctx; MonNd100 c;
     char path[1024], saved[8192];
@@ -7488,6 +7535,17 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     m50_mem[0130] = 0;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
     check(ctx.halt_requested, "ND-100 122B with wait flag 0: stops by name");
+    /* MONMC (lane 2, SYSTEM on terminal 1, 2026-12-11): 377B and 310B input part, wait flag 0, and 377B with
+     * wait flag 1: P+1 with A 177777B, the calls BACKUP-SERV-I02 and PICDISP-07 make */
+    m50_mem[0110] = 0377; m50_mem[0120] = 0; m50_mem[0130] = 0;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 377B input, wait flag 0: A 177777B (MONMC I)");
+    m50_mem[0110] = 0310;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 310B input, wait flag 0: A 177777B (MONMC J)");
+    m50_mem[0110] = 0377; m50_mem[0130] = 1;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 377B input, wait flag 1: A 177777B (MONMC K)");
     (void)mon_session_serve(&mon_system()->console);
     (void)mt_100(&ctx, &c, 0263, 1, 1);
     check(!ctx.halt_requested && c.skip == 1 && c.d == 045, "ND-100 263B of 1 at the console, output part: 45B");
@@ -8264,6 +8322,7 @@ int main(void) {
     test_nd100_50B();
     test_nd100_327B();
     test_nd100_254B_152B_250B();
+    test_nd100_151B();
     test_nd100_217B_67B_325B();
     test_nd100_315B();
     test_nd100_batch4();

@@ -125,6 +125,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONOV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), at terminal 47B by LANE2, one run 2026-12-03 (nd-lang docs/measurements/terminal-numbers-2026-12-02.md section 9)'
       - what: 'From an RT program (no terminal of its own), device 1, output part then input part, wait flag 1, the console logged in: A 177777B both times. With nobody logged in on the console: not measured, stopped by name.'
         evidence: 'nd-lang tools/image/nd100-probes/DEV1B.MAC, lane 2 run 3 2026-12-05 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4)'
+      - what: 'Device 377B input part wait flag 0, 310B input part wait flag 0, and 377B input part wait flag 1: back at P+1 at once with A 177777B each time (the calls of BACKUP-SERV-I02, -I05, P-BACKUP-SERV-I and PICDISP-07). The ND-500 sweep MC28 had reserved 255 and 200 (input) with wait flag 1; why the ND-100 program got 177777B is not known (ndmonlib BUGS M2).'
+        evidence: 'nd-lang tools/image/nd100-probes/MONMC.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-commands/MCF2.cmds, 2026-12-11 (nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
     available: true
     list_reg: A
     params:
@@ -494,3 +496,8 @@ changes:
     old: '(not there)'
     new: 'device 2 from an RT program stops by name'
     why: 'not measured (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4 measured device 1 only); ndmonlib BUGS M75'
+  - date: '2026-12-11'
+    field: calling.nd100.measured
+    old: '(not there)'
+    new: '377B and 310B input part, wait flag 0 (and 377B wait flag 1): A 177777B'
+    why: 'nd-lang probe MONMC (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md); 4 programs stopped at 122B with wait flag 0 (nd-lang docs/not-implemented-stops.md row 12, sintranx PLAN.md H6)'

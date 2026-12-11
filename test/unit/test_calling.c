@@ -300,13 +300,13 @@ static void test_no_form(void)
     check(run_nd100(&ctx, &c, 0111) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
               && strstr(ctx.halt_reason, "111B") != NULL,
           "ND-100 111B (no calling block) stops by name");
-    /* 151B has a calling.nd100 block and no work part: the screen says the call is not built from
+    /* 100B has a calling.nd100 block and no work part: the screen says the call is not built from
      * an ND-100 program (the log names the missing work part), not a missing block
      * (sintranx BUGS S44: 214B was stopped as having no block) */
     nd100_init(&c); c.a = 7;
-    check(run_nd100(&ctx, &c, 0151) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
-              && strstr(ctx.halt_reason, "MON 151B from an ND-100 program is not built") != NULL,
-          "ND-100 151B (a block, no work part) stops by name");
+    check(run_nd100(&ctx, &c, 0100) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "MON 100B from an ND-100 program is not built") != NULL,
+          "ND-100 100B (a block, no work part) stops by name");
     check(c.a == 7 && c.skip == -1, "and leaves the registers and the return alone");
     check(run_nd100(&ctx, &c, 0400) == MON_ERROR && ctx.halt_requested,
           "a number above 377B stops by name (the MON instruction holds 8 bits)");
@@ -522,15 +522,102 @@ static void confg_case(MonNd100 *c, uint16_t func, uint16_t index)
 }
 
 /* Each test_343B_<variant> is one row of variants: in 343B_Configuration.yaml. */
+static void confg_case_sub(MonNd100 *c, uint16_t func, uint16_t index, uint16_t sub, uint16_t value)
+{
+    confg_case(c, func, index);
+    nd100_mem[04460] = sub;
+    nd100_mem[04461] = value;
+}
+
+/* MONMA as user RT on lane 2 (2026-12-11, nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md):
+ * 25B for every function the index allows, but function 2 of 51B (the one user function); 201B and
+ * 3201B as for SYSTEM before that. */
 static void test_343B_nd100_other_user(void)
 {
     MonContext ctx; MonNd100 c;
     MonSession *ses = mon_session();
-    (void)snprintf(ses->user, sizeof ses->user, "%s", "GUEST");
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "RT");
     confg_case(&c, 2, 1);
-    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
-          "ND-100 343B from user GUEST (not measured): stopped by name");
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 025 &&
+              nd100_mem[04461] == 0123456, "ND-100 343B function 2 index 1 by user RT: P+1, A 25B, value kept (MONMA)");
+    confg_case(&c, 5, 020);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 025,
+          "ND-100 343B function 5 index 20B by user RT: 25B before the live count (MONMA)");
+    confg_case(&c, 3, 015);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 025,
+          "ND-100 343B function 3 index 15B by user RT: 25B, nothing written (MONMA)");
+    confg_case(&c, 1, 0);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 0201,
+          "ND-100 343B function 1 index 0 by user RT: 201B (MONMA)");
+    confg_case(&c, 2, 051);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && c.skip == 1 && nd100_mem[04461] == 04100,
+          "ND-100 343B function 2 index 51B by user RT: the user function, 4100B (MONMA)");
+    confg_case(&c, 2, 056);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && c.a == 03201,
+          "ND-100 343B index 56B by user RT: 3201B (MONMA)");
     (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");   /* MONIE ran as SYSTEM */
+}
+
+/* Functions 0 and 7 (MONMA as SYSTEM): 201B below index 56B, 3201B from it. */
+static void test_343B_nd100_f0_above_6(void)
+{
+    MonContext ctx; MonNd100 c;
+    confg_case(&c, 0, 1);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 0201,
+          "ND-100 343B function 0 index 1: 201B (MONMA)");
+    confg_case(&c, 7, 057);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201,
+          "ND-100 343B function 7 index 57B: 3201B (MONMA)");
+}
+
+/* Function 6 (MONMA as SYSTEM): 201B where the index has no special function, 3201B for 42B and 47B
+ * with subindex 0; another subindex was not measured. */
+static void test_343B_nd100_f6(void)
+{
+    MonContext ctx; MonNd100 c;
+    confg_case(&c, 6, 1);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 0201,
+          "ND-100 343B function 6 index 1: 201B (MONMA)");
+    confg_case(&c, 6, 047);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201,
+          "ND-100 343B function 6 index 47B subindex 0: 3201B (MONMA)");
+    confg_case_sub(&c, 6, 047, 1, 0);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
+          "ND-100 343B function 6 index 47B subindex 1: not measured, stopped by name");
+}
+
+/* A subindex: the plain entries ignore it (MONMB subindex 5), the descriptor entries read an element
+ * (MONMB, MONMD), the arrays stop by name. */
+static void test_343B_nd100_subindex(void)
+{
+    MonContext ctx; MonNd100 c;
+    confg_case_sub(&c, 2, 1, 5, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && nd100_mem[04461] == 0100,
+          "ND-100 343B function 2 index 1 subindex 5: 100B as with subindex 0 (MONMB)");
+    confg_case_sub(&c, 2, 040, 013, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && nd100_mem[04461] == 0100014,
+          "ND-100 343B function 2 index 40B subindex 13B: 100014B (MONMB, MONMD)");
+    confg_case_sub(&c, 1, 053, 3, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && c.skip == 1 && nd100_mem[04461] == 01400,
+          "ND-100 343B function 1 index 53B subindex 3: 1400B (MONMB)");
+    confg_case_sub(&c, 2, 042, 7, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && nd100_mem[04461] == 1,
+          "ND-100 343B function 2 index 42B subindex 7: 1 (MONMD)");
+    confg_case_sub(&c, 2, 052, 7, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && nd100_mem[04461] == 0176000,
+          "ND-100 343B function 2 index 52B subindex 7: 176000B (MONMD)");
+    confg_case_sub(&c, 2, 052, 010, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201,
+          "ND-100 343B function 2 index 52B subindex 10B: 3201B (MONMD)");
+    confg_case_sub(&c, 1, 047, 3, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201,
+          "ND-100 343B function 1 index 47B subindex 3: 3201B (MONMB)");
+    confg_case_sub(&c, 1, 046, 014, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
+          "ND-100 343B function 1 index 46B subindex 14B: not measured, stopped by name");
+    confg_case_sub(&c, 2, 036, 1, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
+          "ND-100 343B function 2 index 36B subindex 1 (an array): stopped by name");
 }
 
 static void test_343B_nd100_f2(void)
@@ -576,13 +663,27 @@ static void test_343B_nd100_index_56b_up(void)
           "ND-100 343B index 56B: P+1, A 3201B (MONIE)");
 }
 
+/* Function 3 (MONMA as SYSTEM, value 123456B): 174B above the maximum, 3201B for a descriptor with
+ * subindex 0; a value that would be written stops by name (no save area here). */
 static void test_343B_nd100_f3(void)
 {
     MonContext ctx; MonNd100 c;
     confg_case(&c, 3, 1);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0174 &&
+              nd100_mem[04461] == 0123456, "ND-100 343B function 3 index 1 value 123456B: P+1, A 174B (MONMA)");
+    confg_case(&c, 3, 053);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201,
+          "ND-100 343B function 3 index 53B subindex 0: 3201B (MONMA)");
+    confg_case(&c, 3, 0);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 0201,
+          "ND-100 343B function 3 index 0: 201B (MONMA)");
+    confg_case_sub(&c, 3, 1, 0, 050);
     check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
               && strstr(ctx.halt_reason, "343B") != NULL,
-          "ND-100 343B function 3 (write, not measured): stopped by name");
+          "ND-100 343B function 3 index 1 value 50B (a write): stopped by name");
+    confg_case(&c, 3, 015);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
+          "ND-100 343B function 3 index 15B (on/off, a write): stopped by name");
 }
 
 static void test_343B_nd100_live_count(void)
@@ -626,6 +727,9 @@ static void test_343B(void)
     test_343B_nd100_f3();
     test_343B_nd100_live_count();
     test_343B_nd100_terminals();
+    test_343B_nd100_f0_above_6();
+    test_343B_nd100_f6();
+    test_343B_nd100_subindex();
     memcpy(ses->user, saved_user, sizeof saved_user);
 }
 
