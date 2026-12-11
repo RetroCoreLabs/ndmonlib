@@ -581,9 +581,17 @@ static void test_343B_nd100_f6(void)
     confg_case(&c, 6, 047);
     check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201,
           "ND-100 343B function 6 index 47B subindex 0: 3201B (MONMA)");
-    confg_case_sub(&c, 6, 047, 1, 0);
-    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && ctx.halt_requested,
-          "ND-100 343B function 6 index 47B subindex 1: not measured, stopped by name");
+    /* MONMW as SYSTEM (2026-12-11, nd-lang docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md
+     * section 3): DELOGNO over LPDESC gives 5 and 15B, 3201B for subindex 3. */
+    confg_case_sub(&c, 6, 047, 1, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 04462 &&
+              nd100_mem[04461] == 05, "ND-100 343B function 6 index 47B subindex 1: skip, 5 (MONMW)");
+    confg_case_sub(&c, 6, 047, 2, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_SUCCESS && nd100_mem[04461] == 015,
+          "ND-100 343B function 6 index 47B subindex 2: 15B (MONMW)");
+    confg_case_sub(&c, 6, 047, 3, 0123456);
+    check(run_nd100(&ctx, &c, 0343) == MON_ERROR && !ctx.halt_requested && c.a == 03201 &&
+              nd100_mem[04461] == 0123456, "ND-100 343B function 6 index 47B subindex 3: 3201B (MONMW)");
 }
 
 /* Function 6 of 42B (HDLC TYPE, DELOGNO over HDDESC in RP-P2-CONFG.NPL), nd-lang probes MONMT and MONMU on

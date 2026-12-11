@@ -126,6 +126,8 @@ calling:
         evidence: nd-lang tools/image/nd100-probes/MONMT.MAC, MONMU.MAC, run with tools/image/lane2-commands.sh (MCF11.cmds, MCF12.cmds), 2026-12-11 (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)
       - what: 'Functions 1 and 2 of 42B, 46B and 53B with subindexes 14B-32B as SYSTEM.'
         evidence: nd-lang tools/image/nd100-probes/MONMV.MAC, run with tools/image/lane2-commands.sh (MCF13.cmds), 2026-12-11 (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)
+      - what: 'Function 6 of 47B with subindexes 1-3 as SYSTEM.'
+        evidence: nd-lang tools/image/nd100-probes/MONMW.MAC, run with tools/image/lane2-commands.sh (MCF14.cmds), 2026-12-11 (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)
     handler_check:
       ndmonlib: src/handlers/mon_343B_Configuration.c (mon_work_343B_Configuration)
   nd500:
@@ -173,7 +175,7 @@ variants:
     measured: 'nd-lang probe MONMA as SYSTEM on lane 2, value 123456B, indexes 0-57B (tools/image/nd100-probes/MONMA.MAC; docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
   - id: nd100_f6
     cpu: nd100
-    what: 'Function 6 (special): 201B but for 42B and 47B; those with subindex 0 3201B; 47B with another subindex stops by name (42B: nd100_f6_hdlc)'
+    what: 'Function 6 (special): 201B but for 42B and 47B; those with subindex 0 3201B (42B: nd100_f6_hdlc; 47B: nd100_f6_lp)'
     built: 'mon_work_343B_Configuration'
     measured: 'nd-lang probe MONMA as SYSTEM on lane 2 (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
   - id: nd100_f6_hdlc
@@ -181,6 +183,11 @@ variants:
     what: 'Function 6 of 42B (HDLC TYPE; DELOGNO over HDDESC, RP-P2-CONFG.NPL) as SYSTEM: the skip return, the logical device number of the element in the value word (1360B-1372B for subindexes 1-6, 700B-712B for 7-14B), A D T X as loaded; 15B P+1 with 3201B, the value kept. A user other than SYSTEM in a background program: 25B for subindexes 1-15B (the user check comes first)'
     built: 'mon_work_343B_Configuration, hdlc_lnum'
     measured: 'nd-lang probes MONMT and MONMU on lane 2 as SYSTEM and as user RT (tools/image/lane2-commands/MCF11.cmds, MCF12.cmds; docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)'
+  - id: nd100_f6_lp
+    cpu: nd100
+    what: 'Function 6 of 47B (LINE-PRINTER TYPE; DELOGNO over LPDESC) as SYSTEM: the skip return, 5 for subindex 1, 15B for 2; 3 P+1 with 3201B, the value kept; A D T X as loaded'
+    built: 'mon_work_343B_Configuration, lp_lnum'
+    measured: 'nd-lang probe MONMW on lane 2 as SYSTEM (tools/image/lane2-commands/MCF14.cmds; docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md)'
   - id: nd100_f0_above_6
     cpu: nd100
     what: 'Function 0 or above 6: 201B below index 56B (RP-P2-CONFG.NPL checks the index first)'
@@ -238,3 +245,8 @@ changes:
     old: 'nd100_subindex: a subindex above 13B of 42B, 46B, 53B stops by name'
     new: 'built as measured: 42B ends at 14B (function 1: 1, function 2: 0), 46B at 20B (0 for 14B-20B), 53B at 30B (12B 226B 310B 470B 470B 17B 5 2 12B 5 24B 62B 2 for 14B-30B, both functions); 3201B above'
     why: 'nd-lang probe MONMV on lane 2 (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md); S3-CONFIG, S3-CONFIGURATION, S3-CONFIG-C00, S3-CONFIG-D00 stopped at function 2 of 42B subindex 14B after H18 (sintranx PLAN.md H18, ndmonlib BUGS M67)'
+  - date: '2026-12-11'
+    field: variants, calling.nd100.measured
+    old: 'nd100_f6: function 6 of 47B with a subindex other than 0 stops by name'
+    new: 'nd100_f6_lp: built as measured, 5 and 15B for subindexes 1 and 2, 3201B for 3'
+    why: 'nd-lang probe MONMW on lane 2 (docs/measurements/moncall-343b-f6-hdlc-nd100-2026-12-11.md); the four S3-CONFIG programs stopped there next (sintranx PLAN.md H18, ndmonlib BUGS M67)'

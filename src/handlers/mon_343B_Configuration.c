@@ -258,6 +258,15 @@ MonResult mon_work_343B_Configuration(MonContext* ctx, MonArgs_343B* a) {
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
+        if (index == 047u) {   /* V:343B.nd100_f6_lp */
+            /* DELOGNO over LPDESC (LINE-PRINTER TYPE, two elements). Lane 2 as SYSTEM, nd-lang probe
+             * MONMW (2026-12-11): the skip return, 5 for subindex 1, 15B for 2, 3201B for 3. */
+            static const uint16_t lp_lnum[2] = {05, 015};
+            if (sub > 2u) return confg_error(ctx, 03201);
+            a->Value[0] = lp_lnum[sub - 1u];
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
         return confg_stop(ctx, "the special function was not measured", func, index, sub);
     }
     const ConfgDescr* d = confg_descr_of(index);
