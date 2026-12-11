@@ -377,6 +377,24 @@ bool mon_logical_device_defined(uint32_t dev) {
     return (sintran_logical_devices_0_77[dev >> 4] >> (15u - (dev & 017u))) & 1u;
 }
 
+/* The numbers from 200B to 3777B that answered 2B with 5 DEVICE NOT RESERVED from an ND-100
+ * program on lane 2 (SINTRAN III VSX/500 L on the pack ND5000.IMG; nd-lang probes MONUE to MONUJ,
+ * docs/measurements/moncall-2b-devices-200b-3777b-2026-12-11.md): devices of that system's
+ * generation, as the table for 0 to 77B above. Pairs of first and last number. */
+static const uint16_t lane2_not_reserved[][2] = {
+    {0200u, 0235u},  {0276u, 0277u},  {0500u, 0500u},  {0540u, 0543u},  {01000u, 01005u},
+    {01040u, 01052u}, {01236u, 01247u}, {01251u, 01251u}, {01253u, 01253u}, {01255u, 01255u},
+    {01257u, 01257u}, {01261u, 01261u}, {01400u, 01411u}, {01540u, 01540u}, {01560u, 01560u},
+    {03300u, 03311u},
+};
+
+bool mon_lane2_device_not_reserved(uint32_t dev) {
+    for (size_t i = 0; i < sizeof lane2_not_reserved / sizeof lane2_not_reserved[0]; i++) {
+        if (dev >= lane2_not_reserved[i][0] && dev <= lane2_not_reserved[i][1]) return true;
+    }
+    return false;
+}
+
 bool is_mass_storage_file(uint32_t dev) {
     /* Octal 100-177 (decimal 64-127) = Open mass storage files; also a number an ND-500
      * program gave a file it opened (OpenFileEntry.nd500_number) */

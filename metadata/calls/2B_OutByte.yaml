@@ -323,3 +323,8 @@ changes:
     old: '(not there)'
     new: 'from an RT program (no terminal of its own) device 1 is written on the console, skip return, A kept, with the console logged in; with nobody logged in, and device 2, stopped by name'
     why: 'DEV1A and DEV1B on lane 2 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4); ndmonlib BUGS M75'
+  - date: '2026-12-11'
+    field: emulation (verified)
+    old: 'every number above 177B that is no terminal answered 123B'
+    new: 'from an ND-100 program, 200B to 3400B: the devices of the lane-2 system give 5 DEVICE NOT RESERVED, the rest 123B; 1206B (took the byte) and 3401B (ERROR 14 OUTSIDE SEGMENT BOUNDS) stop by name, as does 3402B to 3777B (not measured)'
+    why: 'measured on lane 2 with nd-lang probes MONUE to MONUL (docs/measurements/moncall-220b-2b-devices-nd100-2026-12-11.md), ndmonlib BUGS M10'

@@ -642,7 +642,9 @@ reads, now have one (so has 317B: A the text, as 70B, measured, nothing open):
 - **220B DirectOpen**: the register form of 50B, measured from an ND-100 program (nd-lang probe MONDA,
   2026-12-10). SYSTEM and RT on another user's file are built: the file's own tier decides, measured as
   SYSTEM, as user RT and as an RT program (nd-lang `docs/measurements/moncall-220b-other-user-2026-12-10.md`).
-  Open, stopped by name: X = 0 (the name from the terminal). Measured with nd-lang probe MONDB
+  X = 0 (the name from the terminal) built 2026-12-11: read as 50B reads it, no prompt, echoed up to
+  RETURN as a bare CR (nd-lang probe MONUC on lane 2: MONUC:MAC opened, skip, 101B; NOSUCHFILEX 056B at
+  P+1; `docs/measurements/moncall-220b-2b-devices-nd100-2026-12-11.md`). Measured with nd-lang probe MONDB
   (`docs/measurements/moncall-220b-access-rt-2026-12-10.md`) and built: an RT program gets the own
   tier with 220B and opens as user RT with 50B (MonSession.rt_program; who gave the RT command is
   MonRtProgram.started_by); access codes 3, 4, 6, 7, 10B and 11B with the own tier
@@ -2419,6 +2421,15 @@ Still open:
   generation; which numbers SINTRAN has as devices is not in ndmonlib's device model, so 200B and
   1000B stay different (not fixed). A sweep of every number 200B to 3777B (probe MONTG) hung on lane 2
   with no output and was not used.
+- 2B to every number 200B to 3777B, measured 2026-12-11 on lane 2 one by one in chunks (nd-lang probes
+  MONUE to MONUL, `docs/measurements/moncall-220b-2b-devices-nd100-2026-12-11.md`), built: 5 DEVICE NOT
+  RESERVED for 200B-235B, 276B-277B, 500B, 540B-543B, 1000B-1005B, 1040B-1052B, 1236B-1247B, 1251B,
+  1253B, 1255B, 1257B, 1261B, 1400B-1411B, 1540B, 1560B, 3300B-3311B (mon_lane2_device_not_reserved);
+  123B for every other number up to 3400B. Still open, stopped by name: 1206B took the byte with the
+  skip return (which device it is is not known); 3401B ended the program with ERROR 14 OUTSIDE
+  SEGMENT BOUNDS at 35363B (BAK01); 3402B-3777B not measured (3402B-3477B not reached, the run from
+  3500B hung with no answer). 22B on these numbers: only 200B and 1000B measured (5); ndmonlib still
+  gives 240B for the rest of the list, open.
 - D after 2B, 22B and 64B, measured 2026-12-11 on lane 2 (nd-lang probes MONUA, MONUB,
   `docs/measurements/moncall-64b-2b-22b-d-register-2026-12-11.md`): on the error return and on the
   skip return D holds what A holds, whatever D held before; ndmonlib gives the same registers in

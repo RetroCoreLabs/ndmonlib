@@ -2716,6 +2716,29 @@ static void test_nd100_50B(void) {
     check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_SUCCESS && c.skip == 1 && c.a >= 0100 && !ctx.halt_requested,
           "ND-100 50B X = 0, ctrl-A on the empty line does nothing: M50N-A opened (MONQZ 4)");
     if (c.skip == 1) mon_file_close((int)c.a);
+    /* 220B with X = 0 (nd-lang probe MONUC, lane 2, 2026-12-11): as 50B, no prompt, the name read
+     * up to RETURN and echoed with RETURN as a bare CR; a file that exists gave the skip return with
+     * 101B in A, NOSUCHFILEX 056B at P+1. */
+    mon_clear_console_queue();
+    mon_queue_console_input("M50N-A\r");
+    nd100_open(&ctx, &c, NULL, "DATA'", 1);   /* sets up the registers; a 50B, closed again */
+    if (c.skip == 1) mon_file_close((int)c.a);
+    mon_clear_console_queue();
+    mon_queue_console_input("M50N-A\r");
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    m50_text(0200, "DATA'"); c.a = 0200; c.t = 1; c.x = 0; c.d = 0123456;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0220;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a >= 0100 &&
+              mon_get_console_output_len() == 7u && memcmp(mon_get_console_output(), "M50N-A\r", 7) == 0,
+          "ND-100 220B X = 0, M50N-A RETURN: skip, the file number in A, echoed with a bare CR (MONUC A)");
+    if (c.skip == 1) mon_file_close((int)c.a);
+    mon_clear_console_queue();
+    mon_queue_console_input("NOSUCHFILEX\r");
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    m50_text(0200, "DATA'"); c.a = 0200; c.t = 0; c.x = 0; c.d = 0123456;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0220;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 056,
+          "ND-100 220B X = 0, NOSUCHFILEX RETURN: 056B at P+1 (MONUC B)");
     mon_clear_console_queue();
     mon_terminal_state_reset();
 
@@ -4082,6 +4105,33 @@ static void test_nd100_50B(void) {
             if (mon_translate_path("M221N-A", "DATA", hp, sizeof hp) == 0) unlink(hp);
             if (mon_translate_path("M221N-B", "DATA", hp, sizeof hp) == 0) unlink(hp);
         }
+    }
+
+    /* 2B to the numbers 200B to 3777B from an ND-100 program (nd-lang probes MONUE to MONUL on lane 2,
+     * docs/measurements/moncall-2b-devices-200b-3777b-2026-12-11.md): 5 for the devices of the
+     * lane-2 system, 123B for the rest up to 3400B; 1206B took the byte and 3401B ended the program
+     * with ERROR 14, both stop by name, as does 3402B and above (not measured). BUGS.md M10. */
+    {
+        static const struct { uint16_t dev; int want; } dv[] = {
+            {0200, 05}, {0235, 05}, {0236, 0123}, {0275, 0123}, {0276, 05}, {0500, 05}, {0501, 0123},
+            {0543, 05}, {01005, 05}, {01006, 0123}, {01236, 05}, {01250, 0123}, {01261, 05},
+            {01540, 05}, {01560, 05}, {02000, 0123}, {03311, 05}, {03312, 0123}, {03400, 0123},
+            {01206, -1}, {03401, -1}, {03500, -1},
+        };
+        int ok = 1;
+        char bad[200] = "";
+        for (size_t i = 0; i < sizeof dv / sizeof dv[0]; i++) {
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.t = dv[i].dev; c.a = 0102; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 02;
+            const MonResult r = mon_nd100_dispatch(&ctx, &c);
+            const int good = dv[i].want < 0 ? (ctx.halt_requested != 0)
+                                            : (r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == dv[i].want);
+            if (!good && ok) snprintf(bad, sizeof bad, " (first wrong: %oB, A %o)", (unsigned)dv[i].dev, (unsigned)c.a);
+            ok = ok && good;
+        }
+        char msg[300];
+        snprintf(msg, sizeof msg, "ND-100 2B to 200B-3777B: 5, 123B or a stop by name as lane 2 (MONUE-MONUL)%s", bad);
+        check(ok, msg);
     }
 
     /* 74B and 75B from an ND-100 program (nd-lang probe MONPS on lane 2): T the file, the pointer

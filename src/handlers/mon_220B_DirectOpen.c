@@ -30,7 +30,7 @@
  *   all N:            220B and 50B 111B (1)
  * So 220B takes the file's own tier in place of the tier the user would get, and goes on as 50B
  * (open_owner_rights, mon_file_open_owner_rights). X = 0 on the ND-100 (the name from the
- * terminal) is not measured and stops by name.
+ * terminal) reads the name as 50B does (nd-lang probe MONUC, lane 2).
  *
  * nd-lang probe MONDB (docs/measurements/moncall-220b-access-rt-2026-12-10.md), run as SYSTEM, as
  * LANE2, as user RT and as RT programs started by SYSTEM and by user RT: access codes 3, 4, 6, 7,
@@ -55,10 +55,6 @@ MonResult mon_220B_DirectOpen(MonContext* ctx) {
 
 /* The work part, the same for both CPUs: 50B's open (mon_work_50B_OpenFile). */
 MonResult mon_work_220B_DirectOpen(MonContext* ctx, MonArgs_220B* a) {
-    if (a->FileName_from_terminal) {
-        mon_request_halt(ctx, "DirectOpen (220B) with X = 0 (the name from the terminal) was not measured on SINTRAN III");
-        return MON_ERROR;
-    }
     /* An RT program: the own tier, as for SYSTEM and RT. Measured for RT programs started by
      * SYSTEM and by user RT (probes MONDA and MONDB); RT is a command of those two only (user
      * LANE2 got PROTECTED COMMAND, MONDB), so a program another user started was not seen and
@@ -76,6 +72,10 @@ MonResult mon_work_220B_DirectOpen(MonContext* ctx, MonArgs_220B* a) {
     memset(&o, 0, sizeof o);
     memcpy(o.FileName, a->FileName, sizeof o.FileName);
     o.FileName_len = a->FileName_len;
+    /* X = 0 on the ND-100: the name from the terminal, read as 50B reads it (nd-lang probe MONUC,
+     * lane 2, 2026-12-11: no prompt, the name echoed up to RETURN as a bare CR, MONUC:MAC opened
+     * with the skip return and 101B in A, NOSUCHFILEX 056B at P+1). BUGS.md M95. */
+    o.FileName_from_terminal = a->FileName_from_terminal;
     memcpy(o.FileType, a->FileType, sizeof o.FileType);
     o.FileType_len = a->FileType_len;
     o.AccessCode = a->AccessCode;

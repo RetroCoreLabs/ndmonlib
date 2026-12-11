@@ -729,6 +729,8 @@ void object_entry_init_file(ObjectEntry* entry, const char* name, const char* ty
 
 /* Device classification (based on SINTRAN Appendix B) */
 bool is_character_device(uint32_t dev);
+/* 200B to 3777B: a number that answered 2B with 5 DEVICE NOT RESERVED on lane 2 (BUGS.md M10). */
+bool mon_lane2_device_not_reserved(uint32_t dev);
 bool is_mass_storage_file(uint32_t dev);
 bool is_terminal(uint32_t dev);   /* on the system's terminal list, 1 and the TADs too (mon_session.h) */
 

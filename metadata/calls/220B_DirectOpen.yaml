@@ -195,3 +195,8 @@ changes:
     old: 'an RT program started by a user other than SYSTEM, and access codes 3, 4, 6 to 11 with the own tier, answered without a measurement'
     new: 'an RT program gets the own tier (started by SYSTEM or user RT; another starter stops by name, the RT command gave LANE2 PROTECTED COMMAND); codes 3, 4, 6, 7, 10B, 11B with the own tier as measured'
     why: 'measured on lane 2 with nd-lang probe MONDB (DOB1, docs/measurements/moncall-220b-access-rt-2026-12-10.md)'
+  - date: '2026-12-11'
+    field: emulation (verified)
+    old: 'X = 0 on the ND-100 (the name from the terminal) stopped by name'
+    new: 'X = 0 reads the name from the terminal as 50B does: no prompt, echoed up to RETURN as a bare CR, then opened as a name from memory'
+    why: 'measured on lane 2 with nd-lang probe MONUC (docs/measurements/moncall-220b-2b-devices-nd100-2026-12-11.md): MONUC:MAC gave the skip return with 101B, NOSUCHFILEX 056B at P+1'

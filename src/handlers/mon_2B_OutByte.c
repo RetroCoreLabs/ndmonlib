@@ -162,6 +162,30 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
             return MON_ERROR;
         }
     }
+    else if (device_no >= 0200u && device_no <= 03777u) {
+        /* 200B to 3777B, measured one by one from an ND-100 program on lane 2 (nd-lang probes
+         * MONUE, MONUF, MONUG, MONUH, MONUI, MONUJ, MONUK, MONUL; docs/measurements/
+         * moncall-2b-devices-200b-3777b-2026-12-11.md): the numbers of mon_lane2_device_not_reserved
+         * gave 5 DEVICE NOT RESERVED, every other number up to 3400B gave 123B. 1206B took the byte
+         * (skip return) and 3401B ended the program with ERROR 14 OUTSIDE SEGMENT BOUNDS in BAK01;
+         * what those two are, and 3402B to 3777B (the run hung there), is not known. BUGS.md M10. */
+        if (mon_lane2_device_not_reserved(device_no)) {
+            mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);  /* 005B Device not reserved */
+            return MON_ERROR;
+        }
+        if (device_no == 01206u || device_no > 03400u) {
+            static char why[192];
+            snprintf(why, sizeof why,
+                     "OutByte (2B) to device %oB: %s on SINTRAN III", device_no,
+                     device_no == 01206u ? "took the byte with the skip return, which device it is is not known,"
+                     : device_no == 03401u ? "ended the program with ERROR 14 OUTSIDE SEGMENT BOUNDS"
+                                           : "not measured (the lane-2 run hung)");
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_WRITE);  /* 123B Not open for sequential write */
+        return MON_ERROR;
+    }
     else {
         /* A number that is no character device, file or terminal: 123B "Not open for
          * sequential write", not 030B. Measured for device 777B only: ND-100 program
