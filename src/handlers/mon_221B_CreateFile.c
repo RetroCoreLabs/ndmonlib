@@ -62,17 +62,11 @@ MonResult mon_221B_CreateFile(MonContext* ctx) {
  * A D the start address, T the address of the page count; the skip return, the code in A at
  * P+1; nd-lang tests/moncall M221 on lane 2). With a page count of 0 the start address is not
  * looked at: A 47B D 155023B and A 0 D 5 both made the file and skipped (nd-lang probe MONPW on
- * lane 2; CC-COM-100 leaves A D so). A start address with a page count other than 0 puts the file
- * at that page of the pack: not measured, it stops by name. */
+ * lane 2; CC-COM-100 leaves A D so). A start address with a page count other than 0 is refused
+ * in create_file (BUGS.md M118). */
 MonResult mon_work_221B_CreateFile(MonContext* ctx, MonArgs_221B* a) {
     char filename[65];
     mon_text_to_cstring(a->FileName, a->FileName_len, filename, (int)sizeof filename);
-    if (a->StartAddress != 0u && a->NoOfPages != 0u) {
-        /* BUGS.md M118: measured (MONRJ), the answer depends on the pack page map */
-        mon_request_halt(ctx, "CreateFile (221B) from an ND-100 program with a start address "
-                              "and a page count, both not 0: SINTRAN answers by the free pages of the pack, which the host has not got");
-        return MON_ERROR;
-    }
     return create_file(ctx, filename, a->StartAddress, a->NoOfPages);
 }
 
@@ -97,6 +91,19 @@ static MonResult create_file(MonContext* ctx, const char* filename, uint32_t sta
     if (filename[0] == '"') {
         mon_log(MON_LOG_WARN, MON_ID_221B ": quoted name '%s' -> 021B", filename);
         mon_set_error(ctx, MON_ERR_ILLEGAL_CHARACTER);  /* 021B Illegal character in parameter */
+        return MON_ERROR;
+    }
+
+    /* A start page with a page count, both not 0, places the file at that page of the pack:
+     * SINTRAN III answered 072B SPACE ALREADY ALLOCATED for pages in use, 100B OUTSIDE DEVICE
+     * LIMITS for start 177777B 177777B, and made the file at free pages (nd-lang probe MONRJ on
+     * lane 2, docs/measurements/moncall-244b-260b-221b-nd100-2026-12-11.md). A SINTRAN root that
+     * is a PC folder has no pack and no page map, so the call is refused by name, on the ND-500
+     * and the ND-100 alike (owner's decision 2026-12-11; BUGS.md M118). Serving it from a
+     * mounted ND disc image is not built: ndmonlib does not read NDFS images. */
+    if (start_address != 0u && num_pages != 0u) {
+        mon_request_halt(ctx, "CreateFile (221B) with a start page and a page count: placing a file "
+                              "at a chosen page needs an ND disc image, and this SINTRAN root is a PC folder");
         return MON_ERROR;
     }
 

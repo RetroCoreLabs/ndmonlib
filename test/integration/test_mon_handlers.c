@@ -3897,8 +3897,9 @@ static void test_nd100_50B(void) {
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
         m50_mem[03301] = 1;
         c.x = 03200; c.t = 03300; c.d = 5; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0221;
-        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-              "ND-100 221B with a start address and a page count: not measured, stops by name");
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested && ctx.halt_reason &&
+                  strstr(ctx.halt_reason, "needs an ND disc image") != NULL,
+              "ND-100 221B with a start page and a page count on a PC folder: refused, an ND disc image is needed (M118)");
         m50_mem[03301] = 0;
         /* 257B from an ND-100 program (nd-lang probe MONQA on lane 2): X the name, A the type */
         m50_text(03200, "M221N-A'"); m50_text(03240, "DATA'"); m50_text(03250, "ZZNOSUCHQ'");
@@ -4003,6 +4004,11 @@ static void test_m23_50B_221B_as_sintran(void) {
     check(call_m23_221(&ctx, "\"M23-F\"", 0u, 0u) == MON_ERROR && ctx.error_code == MON_ERR_ILLEGAL_CHARACTER &&
               size_of("M23-F.DATA") == -1,
           "221B a name in quotes: 021B, nothing made (M221 07)");
+    /* A start page with a page count places the file at that page of the pack (nd-lang probe MONRJ on lane 2):
+     * a PC folder has no page map, so the call is refused by name and nothing is made (BUGS.md M118). */
+    check(call_m23_221(&ctx, "M23-S", 5u, 1u) == MON_ERROR && ctx.halt_requested && ctx.halt_reason &&
+              strstr(ctx.halt_reason, "needs an ND disc image") != NULL && size_of("M23-S.DATA") == -1,
+          "221B start page 5, 1 page on a PC folder: refused, an ND disc image is needed, nothing made (M118)");
 
     /* 50B: a file open for write is not opened again (M50 02 and 08) */
     check(call_open(&ctx, 0, ACCESS_SEQ_WRITE, "\"M23-D\"", "DATA") == MON_SUCCESS, "50B new file, access 0");

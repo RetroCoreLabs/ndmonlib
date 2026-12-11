@@ -291,7 +291,7 @@ calling:
         evidence: "nd-lang tests/moncall/golden/nd100/M221.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
       - what: "A 47B D 155023B (the registers CC-COM-100 gives it), T the address of 0 0, X MPW-A': made, the skip; A 0 D 5, pages 0 0, MPW-B': made, the skip. With a page count of 0 the start address is not looked at."
         evidence: "nd-lang tools/image/nd100-probes/MONPW.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
-      - what: "A D the start page and a page count both not 0, on the lane-2 pack: start 1, 5, 100000B (1 page), 177777B (4 pages) and A 1 D 0 came back at P+1 with A 072B SPACE ALREADY ALLOCATED; A 177777B D 177777B with A 100B OUTSIDE DEVICE LIMITS; start 60000B with 2 pages made the file and skipped (A 0); start 60000B again with 1 page 072B. So the answer depends on which pages of the pack are free; ndmonlib has no pack page map and stops by name."
+      - what: "A D the start page and a page count both not 0, on the lane-2 pack: start 1, 5, 100000B (1 page), 177777B (4 pages) and A 1 D 0 came back at P+1 with A 072B SPACE ALREADY ALLOCATED; A 177777B D 177777B with A 100B OUTSIDE DEVICE LIMITS; start 60000B with 2 pages made the file and skipped (A 0); start 60000B again with 1 page 072B. So the answer depends on which pages of the pack are free. On a SINTRAN root that is a PC folder ndmonlib refuses the call by name on the ND-500 and the ND-100 (placing a file at a chosen page needs an ND disc image); serving it from a mounted ND disc image is not built (ndmonlib BUGS.md M118)."
         evidence: "nd-lang tools/image/nd100-probes/MONRJ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copy, one boot, 2026-12-11 (nd-lang docs/measurements/moncall-244b-260b-221b-nd100-2026-12-11.md)"
     available: true
     params:
@@ -368,3 +368,8 @@ changes:
     old: 'a start address with a page count other than 0 not measured'
     new: 'measured with MONRJ: 072B, 100B or a file made, by which pack pages are free; still stops by name in ndmonlib'
     why: 'sintranx PLAN.md H11 (IN-COS-BAS-F03)'
+  - date: '2026-12-11'
+    field: calling.nd100 measured, emulation
+    old: 'a start address with a page count stopped by name on the ND-100 only; the ND-500 entry made the file and ignored the start address'
+    new: 'on a PC folder root refused by name on both CPUs, the text naming the reason: placing a file at a chosen page needs an ND disc image'
+    why: 'owner decision 2026-12-11 (sintranx PLAN.md H14); ndmonlib reads no NDFS images, so the image part is a sintranx PLAN todo (BUGS.md M118)'

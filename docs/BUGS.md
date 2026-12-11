@@ -3093,14 +3093,23 @@ tables read from the carve (or a sweep that starts each code in its own program)
 built. 334B is unchanged.
 
 
-## M118 - 221B CreateFile from the ND-100 with a start page and a page count: the answer needs the pack's page map (open, 2026-12-11)
+## M118 - 221B CreateFile with a start page and a page count: needs an ND disc image (open for images, 2026-12-11)
 
 Measured on lane 2 with nd-lang probe MONRJ (nd-lang docs/measurements/moncall-244b-260b-221b-nd100-2026-12-11.md):
 start pages 1, 5, 100000B, 177777B and A 1 D 0 gave 072B SPACE ALREADY ALLOCATED, A 177777B D 177777B gave
 100B OUTSIDE DEVICE LIMITS, start 60000B with 2 pages made the file, and 60000B again 072B. The answer
-depends on which pages of the pack are free; the host file layer has no pack and no page map, so the case
-stops by name (mon_221B_CreateFile.c). Building it needs a decision on what a host directory's "pages" are
-(IN-COS-BAS-F03 is the one program seen with it).
+depends on which pages of the pack are free.
+
+Owner's decision 2026-12-11: on a SINTRAN root that is a PC folder the call is refused by name, the text
+naming the reason (placing a file at a chosen page needs an ND disc image); on a mounted ND disc image it
+uses the image's page map through the NDFS library, with SINTRAN's answers 072B, 100B or the file made.
+
+Built: the folder refusal, in create_file (mon_221B_CreateFile.c), for the ND-500 and the ND-100 entries.
+Before it the ND-500 entry made the file and ignored the start address; the ND-100 entry stopped with a
+text that named no way out. Test: test_mon_handlers, two checks (M118) failed before, pass now.
+
+Open: ndmonlib reads no NDFS disc images at all (no norskdata-ndfs in the build, every file goes through
+the host folder layer), so the image part waits for that; it is a todo in sintranx PLAN.md.
 
 ## M45 - 323B SegmentOverlay from an ND-100 program: only SegmentNo 0 is built (open)
 
