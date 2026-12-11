@@ -6601,7 +6601,7 @@ static void test_delete_file_70B_54B_as_sintran(void) {
  * LANE2; docs/measurements/moncall-54b-nd100-2026-12-09.md). Also DELETE-FILE of an own file
  * without D access (lane 2 commands D54C). */
 /* 56B and 57B across a log-out (nd-lang probes MONUP and MONUQ on lane 2, as LANE2, 2026-12-11;
- * docs/measurements/nd100-user-param-2026-12-09.md section 4): 56B set 1 2 3 4 5, 57B in the
+ * docs/measurements/moncall-56b-57b-logout-2026-12-11.md): 56B set 1 2 3 4 5, 57B in the
  * next program of the same log-in gave them back; after LOGOUT and a new log-in 57B gave five zeros. */
 static void test_user_param_logout(void) {
     MonContext ctx;

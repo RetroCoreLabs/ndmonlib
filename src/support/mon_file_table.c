@@ -4233,8 +4233,7 @@ void mon_session_logout(void) {
     mon_set_escape_enabled(1u, true);
     /* The five user parameters (56B, 57B) do not last past a log-out: on lane 2 as LANE2, 56B set
      * 1 2 3 4 5, 57B gave them back in the next program, and after LOGOUT and a new log-in 57B gave
-     * five zeros (nd-lang probes MONUP, MONUQ; docs/measurements/nd100-user-param-2026-12-09.md
-     * section 4). Whether the log-out or the log-in clears them is not told apart. */
+     * five zeros (nd-lang probes MONUP, MONUQ; docs/measurements/moncall-56b-57b-logout-2026-12-11.md). Whether the log-out or the log-in clears them is not told apart. */
     memset(mon_session()->user_param, 0, sizeof mon_session()->user_param);
 }
 
