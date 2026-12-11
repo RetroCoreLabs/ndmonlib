@@ -1496,6 +1496,45 @@ static MonResult nd100_open(MonContext* ctx, MonNd100* c, const char* name, cons
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* 35B OutNumber from an ND-100 program: T the format, A the number (nd-lang probe ON35N on
+ * lane 2, docs/measurements/moncall-35b-nd100-2026-12-11.md). Format 8: a blank, the 16 bits
+ * without sign in 6 octal digits right-aligned with blanks, B. Format 10: a blank, a minus or
+ * a blank, the value without sign in 5 decimal digits right-aligned with blanks. Every other
+ * format measured (16, 2, 0, 1, 3, 7, 9, 17) printed nothing. Back at P+1. */
+static const char* nd100_outnumber(MonContext* ctx, MonNd100* c, uint16_t format, uint16_t number) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->t = format; c->a = number; c->d = 0123456;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 035;
+    out_len = 0; out_text[0] = '\0';
+    mon_file_table_set_console(&capture_console);
+    (void)mon_nd100_dispatch(ctx, c);
+    mon_file_table_set_console(NULL);
+    return out_text;
+}
+
+static void test_outnumber_35B_nd100(void) {
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 35B OutNumber from the ND-100 (probe ON35N) ==\n");
+    check(strcmp(nd100_outnumber(&ctx, &c, 8u, 42u), "     52B") == 0 && !ctx.halt_requested && c.skip == 0,
+          "format 8, 42: '     52B', back at P+1");
+    check(strcmp(nd100_outnumber(&ctx, &c, 10u, 42u), "     42") == 0, "format 10, 42: '     42'");
+    check(strcmp(nd100_outnumber(&ctx, &c, 8u, 0177777u), " 177777B") == 0, "format 8, -1: ' 177777B'");
+    check(strcmp(nd100_outnumber(&ctx, &c, 10u, 0177777u), " -    1") == 0, "format 10, -1: ' -    1'");
+    check(strcmp(nd100_outnumber(&ctx, &c, 10u, 0u), "      0") == 0, "format 10, 0");
+    check(strcmp(nd100_outnumber(&ctx, &c, 10u, 32767u), "  32767") == 0, "format 10, 32767");
+    check(strcmp(nd100_outnumber(&ctx, &c, 10u, 0100000u), " -32768") == 0, "format 10, -32768");
+    check(strcmp(nd100_outnumber(&ctx, &c, 8u, 0100000u), " 100000B") == 0, "format 8, -32768");
+    static const uint16_t none[] = {16u, 2u, 0u, 1u, 3u, 7u, 9u, 17u};
+    for (size_t i = 0; i < sizeof none / sizeof none[0]; i++) {
+        char what[64];
+        snprintf(what, sizeof what, "format %u prints nothing", (unsigned)none[i]);
+        check(strcmp(nd100_outnumber(&ctx, &c, none[i], 5u), "") == 0 && !ctx.halt_requested, what);
+    }
+}
+
 /* 1B device 0 from an ND-100 program (nd-lang probe MONPN, two runs on lane 2): the rest of
  * the command line from the space after the name, then CR, each byte with even parity in bit 7;
  * with no text after the name, CR at once. */
@@ -8688,6 +8727,7 @@ int main(void) {
     test_stdio_give_back_readahead();
     test_ensure_scratch();
     test_outnumber_35B_as_sintran();
+    test_outnumber_35B_nd100();
     test_gasgm_421B_as_sintran();
     test_gasgm_421B_scratch_and_files();
     test_open_abbrev_object_name();

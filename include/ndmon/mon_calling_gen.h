@@ -1154,6 +1154,72 @@ static inline MonResult mon_nd100_32B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 35B OutNumber (metadata/calls/35B_OutNumber.yaml) ------------------------------------------------ */
+typedef struct MonArgs_35B {
+    uint32_t Format;
+    uint32_t Number;
+} MonArgs_35B;
+MonResult mon_work_35B_OutNumber(MonContext *ctx, MonArgs_35B *a);
+
+static inline int mon_fetch_nd100_35B(MonNd100 *c, MonArgs_35B *a)
+{
+    a->Format = c->t;
+    a->Number = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_35B(MonContext *ctx, MonNd100 *c, const MonArgs_35B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_35B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_35B a;
+    a.Format = 0;
+    a.Number = 0;
+    const int e = mon_fetch_nd100_35B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_35B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_35B_OutNumber(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_35B(ctx, c, &a, r);
+    return r;
+}
+static inline int mon_fetch_nd500_35B(MonContext *ctx, MonArgs_35B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 2u) {
+        mon_log(MON_LOG_WARN, "MON 35B: missing parameters (need 2, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    a->Format = mon_call_ring_value(0u, ctx->read_word(ctx->cpu, ctx->arg_addresses[0]));
+    a->Number = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
+    return 0;
+}
+static inline void mon_return_nd500_35B(MonContext *ctx, const MonArgs_35B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+}
+static inline MonResult mon_nd500_35B(MonContext *ctx)
+{
+    MonArgs_35B a;
+    a.Format = 0;
+    a.Number = 0;
+    const int e = mon_fetch_nd500_35B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_35B_OutNumber(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_35B(ctx, &a, r);
+    return r;
+}
+
 /* ---- MON 36B NoWaitSwitch (metadata/calls/36B_NoWaitSwitch.yaml) --------------------------------------------- */
 typedef struct MonArgs_36B {
     uint32_t DeviceNumber;

@@ -168,3 +168,47 @@ emulation:
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: "The manual body of this YAML; the Format parameter description is the source of the four codes."
+calling:
+  nd100:
+    measured:
+    - what: 'T the format, A the number; back at P+1 every time. Format 8: a blank, the 16 bits without sign in six octal
+        digits right-aligned with blanks, B ("     52B", " 177777B", " 100000B"). Format 10: a blank, a minus or a blank,
+        the value without sign in five decimal digits right-aligned with blanks ("     42", " -    1", "      0",
+        "  32767", " -32768"). Formats 16, 2, 0, 1, 3, 7, 9 and 17 printed nothing.'
+      evidence: 'nd-lang probe ON35N (tools/image/nd100-probes/ON35N.MAC) on lane 2, SINTRAN III VSX/500 L on nd100x,
+        user SYSTEM on terminal 1; nd-lang docs/measurements/moncall-35b-nd100-2026-12-11.md'
+    available: true
+    params:
+      - {name: Format, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT FORM'}}
+      - {name: Number, loc: reg, regs: [A], kind: int16, source: {doc: manual, example: mac, note: 'LDA NUM'}}
+    result: []
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'nd-lang probe ON35N: every case came back at P+1 (the instruction after MON 35 ran)'}
+  nd500:
+    measured:
+    - what: 'The whole 32-bit word without sign: format 8 a blank, 11 octal digits, B; 16 eight hex digits, H; 2 two
+        and ten groups of three binary digits, each followed by a blank; every other format a blank, the decimal
+        digits, D (" 0D" from 3147483648 up).'
+      evidence: 'nd-lang probes ON35 to ON35D, docs/measurements/tutorial-sintran-2026-11-30.md (ndmonlib BUGS.md M19)'
+    available: true
+    min_args: 2
+    params:
+      - {name: Format, index: 0, pass: address, kind: int32}
+      - {name: Number, index: 1, pass: address, kind: int32}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, example: assembly_500, note: 'CALLG OutNumber, 2, Format, Number'}
+    handler_check:
+      ndmonlib: src/handlers/mon_35B_OutNumber.c
+      agrees: true
+      checked: '2026-12-11'
+      note: Split into the generated entries and a work part; fewer than 2 arguments give 157B, as before.
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-11'
+    field: calling
+    old: (none; the ND-100 form stopped in mon_nd100_no_form)
+    new: 'ND-100 form T format, A number, P+1; format 8 " nnnnnnB" (six octal digits), format 10 blank, sign, five
+      decimal digits; every other measured format prints nothing. ND-500 form as measured before.'
+    why: Measured on lane 2 with nd-lang probe ON35N (ndmonlib BUGS.md M19, sintranx PLAN H14).

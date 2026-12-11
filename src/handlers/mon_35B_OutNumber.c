@@ -26,6 +26,7 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_dump.h"
+#include "mon_calling_gen.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -65,7 +66,17 @@ static void write_string_to_console(const char* text) {
  *              " 0D" (measured at 3147483648, 3147483649, 3148000000, 3200000000, 3221225470,
  *              3221225471, 3221225472, ..., 4294967295, eighteen values in all).
  *
- * The manual's range (-32768 to 32767) is the ND-100 one; the ND-100 form was not measured.
+ * The manual's range (-32768 to 32767) is the ND-100 one.
+ *
+ * From an ND-100 program (T the format, A the number; nd-lang probe ON35N on lane 2,
+ * docs/measurements/moncall-35b-nd100-2026-12-11.md), back at P+1 every time:
+ *
+ *   Format 8   a blank, the 16 bits without sign in 6 octal digits right-aligned with
+ *              blanks, B:   42 -> "     52B", -1 -> " 177777B", -32768 -> " 100000B"
+ *   Format 10  a blank, a minus or a blank, the value without sign in 5 decimal digits
+ *              right-aligned with blanks:  42 -> "     42", -1 -> " -    1", 0 -> "      0",
+ *              32767 -> "  32767", -32768 -> " -32768"
+ *   otherwise  nothing printed (measured for 16, 2, 0, 1, 3, 7, 9 and 17).
  */
 #define MON_35B_DECIMAL_LIMIT 3147483648u /* 2^31 + 10^9: the first value printed as 0 */
 
@@ -91,45 +102,62 @@ static void to_decimal_string(uint32_t value, char* buf) {
     sprintf(buf, " %uD", (unsigned int)value);
 }
 
-MonResult mon_35B_OutNumber(MonContext* ctx) {
-    /* Defensive check for argument count */
-    if (ctx->arg_count < 2) {
-        mon_log(MON_LOG_WARN, MON_ID_35B ": Missing parameters (need 2, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
-        return MON_ERROR;
+/* The ND-100 forms (above). Returns 0 for a format that prints nothing. */
+static int nd100_number_string(uint16_t format, uint16_t number, char* buf, size_t size) {
+    if (format == 8u) {
+        snprintf(buf, size, " %6oB", (unsigned int)number);
+        return 1;
     }
+    if (format == 10u) {
+        const int16_t value = (int16_t)number;
+        const unsigned int magnitude = value < 0 ? (unsigned int)(-(int32_t)value) : (unsigned int)value;
+        snprintf(buf, size, " %c%5u", value < 0 ? '-' : ' ', magnitude);
+        return 1;
+    }
+    return 0;
+}
 
-    /* Read parameters */
-    uint32_t format = mon_read_param_word(ctx, 0);
-    uint32_t number = mon_read_param_word(ctx, 1);   /* all 32 bits, no sign (above) */
+/* The ND-500 entry the registry calls: the generated one (calling.nd500 of the YAML:
+ * CALLG OutNumber, 2, Format, Number; fewer arguments give 157B). The ND-100 entry (T the
+ * format, A the number, back at P+1) is mon_nd100_35B. Both run the work part below. */
+MonResult mon_35B_OutNumber(MonContext* ctx) {
+    return mon_nd500_35B(ctx);
+}
 
-    MON_LOG_IN_WORD(ctx, 0, "Format");
-    MON_LOG_IN_WORD(ctx, 1, "Number");
+/* The work part; the printed form depends on the calling CPU (both measured on lane 2). */
+MonResult mon_work_35B_OutNumber(MonContext* ctx, MonArgs_35B* a) {
+    uint32_t format = a->Format;
+    uint32_t number = a->Number;   /* ND-500: all 32 bits, no sign (above) */
 
-    mon_log(MON_LOG_DEBUG, MON_ID_35B ": IN: Format=%o, Number=%o",
-            format, number);
+    mon_log(MON_LOG_DEBUG, MON_ID_35B ": IN: Format=%o, Number=%o", format, number);
 
     /* Buffer for output string: the binary form is the longest, 32 digits + 11 blanks */
     char output[48];
 
-    switch (format) {
-        case 2:
-            to_binary_string(number, output);
-            break;
-        case 8:
-            to_octal_string(number, output);
-            break;
-        case 16:
-            to_hex_string(number, output);
-            break;
-        case 10:
-        default:
-            to_decimal_string(number, output);
-            break;
+    if (ctx->caller_nd100) {
+        if (!nd100_number_string((uint16_t)format, (uint16_t)number, output, sizeof output)) {
+            mon_log(MON_LOG_DEBUG, MON_ID_35B ": format %o prints nothing from an ND-100 program", format);
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+    } else {
+        switch (format) {
+            case 2:
+                to_binary_string(number, output);
+                break;
+            case 8:
+                to_octal_string(number, output);
+                break;
+            case 16:
+                to_hex_string(number, output);
+                break;
+            case 10:
+            default:
+                to_decimal_string(number, output);
+                break;
+        }
     }
 
-    /* Output to console */
     write_string_to_console(output);
 
     mon_log(MON_LOG_DEBUG, MON_ID_35B ": OUT: Output=\"%s\"", output);
