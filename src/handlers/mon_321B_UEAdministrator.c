@@ -49,8 +49,8 @@
  *   - functions 1 and 2 -> SUCCESS, K flag CLEAR, the record moved as measured
  *     below (G321J to G321M); functions 3 to 8 stop by name.  [measured]
  *   - function above 8 (unsigned, -1 too) -> the normal return, W1 174B,
- *     nothing written (direct call, probe G321N); function 0 stops by name
- *     (BUGS.md M33).                                          [measured]
+ *     nothing written (direct call, probe G321N); function 0 with a
+ *     descriptor: W1 201B, nothing written (probe G321P).     [measured]
  *   - w1 on success: the ND-100 worker leaves A = the param-block base and
  *     conveys its real result via the skip-return, not via A. The linker's
  *     wrapper pre-zeroes its result slot, so we return w1 = 0 ("no error").
@@ -98,20 +98,12 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
      * docs/measurements/moncall-321b-nd500-outside-2026-12-11.md; DEFINE-ENTRY UE 37000000321B P):
      * functions 9, 10, 100, 1000 and -1 gave the normal return (no error exit) with 174B as the
      * routine's value (W1), the arguments not written. The ND-100 worker puts 201B in A for the
-     * same case (065470B LDA 124). Function 0 gave 153B in W1 with a plain integer as the third
-     * argument: not understood (153B is also what the area in place of a descriptor gave, G321L),
-     * so it stops by name (ndmonlib BUGS.md M33). */
+     * same case (065470B LDA 124). Function 0: see below the descriptor. */
     if (selector > 8u) {
         if (ctx->set_i1) ctx->set_i1(ctx->cpu, 0174u);
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    if (selector < 1) {
-        mon_request_halt(ctx, "UEAdministrator (321B) function 0 from an ND-500 program is not built "
-                              "(SINTRAN III gave 153B; not understood)"); /* BUGS.md M33 */
-        return MON_ERROR;
-    }
-
     /* Functions 3 to 8 from an ND-500 program. Every ND-500 program found that calls 321B
      * (nd500-dis of NC-A06, LINKER-B01, PLANC-500-G00, WP-500-N08, FORTRAN-500-K02,
      * LINKAGE-LOAD-H02, CAT-CAT5-B06, FILE-COMPARE, AUTOMAKE-500-C00, CONVERT-DOM-A03, LED)
@@ -166,6 +158,17 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
     const uint32_t area = ctx->read_word(ctx->cpu, desc + 4u);
     if (count > 2u * MON_UE_DATA_WORDS) {
         count = 2u * MON_UE_DATA_WORDS;
+    }
+    /* Function 0 with a descriptor (count 48 and count 0; nd-lang probe G321P on lane 2,
+     * 2026-12-11): the normal return with 201B in W1, the area not written - the 201B the ND-100
+     * worker gives for a function outside 1 to 8. With a plain integer in place of the descriptor
+     * it gave 153B (G321N), the ILLEGAL ADDRESS REFERENCE answer of a bad descriptor, which is not
+     * detected here (as for functions 1 and 2 above, BUGS.md M42). */
+    if (selector == 0u) {
+        (void)area;
+        if (ctx->set_i1) ctx->set_i1(ctx->cpu, 0201u);
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
     uint16_t words[MON_UE_DATA_WORDS];
     mon_ue_data_get(words);

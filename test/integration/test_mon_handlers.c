@@ -3539,18 +3539,27 @@ static void test_nd100_50B(void) {
             check(ok, "ND-100 20B after 25B D 1 on four bytes: three bytes, then 44B (MONQP)");
         }
 
-        /* 321B from an ND-500 program with function 0 (nd-lang probe G321N on lane 2, a direct
-         * call: 153B in W1 with a plain integer as the third argument, not understood): stops by
-         * name and leaves the word alone (BUGS.md M33). Functions above 8: test_321B_nd500_function_outside. */
+        /* 321B from an ND-500 program with function 0 and a descriptor (nd-lang probe G321P on
+         * lane 2, a direct call, count 48): the normal return, W1 201B, the area not written
+         * (BUGS.md M33). Functions above 8: test_321B_nd500_function_outside. */
         {
             MonContext x;
             init_ctx(&x);
             mock_write_word(NULL, 0x300, 0u);
             mock_write_word(NULL, 0x304, 0u);
+            mock_write_word(NULL, 0x400, 48u);
+            mock_write_word(NULL, 0x404, 0x500u);
+            for (uint32_t i = 0; i < 48u; i += 4u) mock_write_word(NULL, 0x500u + i, 0x5A5A5A5Au);
+            x.set_i1 = mock_set_i1;
+            last_i1 = 0u;
             x.arg_count = 3; x.arg_addresses[0] = 0x300; x.arg_addresses[1] = 0x304; x.arg_addresses[2] = 0x400;
             x.mon_number = 0321;
-            check(mon_dispatch(&x) == MON_ERROR && x.halt_requested && mock_read_word(NULL, 0x300) == 0u,
-                  "ND-500 321B function 0: stops by name, the function word kept (G321N)");
+            int kept = 1;
+            MonResult r0 = mon_dispatch(&x);
+            for (uint32_t i = 0; i < 48u; i += 4u) if (mock_read_word(NULL, 0x500u + i) != 0x5A5A5A5Au) kept = 0;
+            check(r0 == MON_SUCCESS && !x.halt_requested && x.error_flag == 0 && last_i1 == 0201u &&
+                      mock_read_word(NULL, 0x300) == 0u && kept,
+                  "ND-500 321B function 0 with a descriptor: normal return, W1 201B, the area kept (G321P)");
         }
 
         /* 321B function 1 from an ND-500 program with a direct call 37000000321B, the form
