@@ -13,11 +13,11 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 65,
+  "open_bugs": 64,
   "cpu": {
    "nd100": {
-    "calls_with_form": 110,
-    "calls_running": 108,
+    "calls_with_form": 111,
+    "calls_running": 109,
     "variant_rows": 51,
     "built": 46,
     "stops": 5,
@@ -3233,20 +3233,30 @@
    "stop_sites": 0,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "T the format, A the number; back at P+1 every time. Format 8: a blank, the 16 bits without sign in six octal digits right-aligned with blanks, B (\"     52B\", \" 177777B\", \" 100000B\"). Format 10: a blank, a minus or a blank, the value without sign in five decimal digits right-aligned with blanks (\"     42\", \" -    1\", \"      0\", \"  32767\", \" -32768\"). Formats 16, 2, 0, 1, 3, 7, 9 and 17 printed nothing.",
+       "evidence": "nd-lang probe ON35N (tools/image/nd100-probes/ON35N.MAC) on lane 2, SINTRAN III VSX/500 L on nd100x, user SYSTEM on terminal 1; nd-lang docs/measurements/moncall-35b-nd100-2026-12-11.md"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "The whole 32-bit word without sign: format 8 a blank, 11 octal digits, B; 16 eight hex digits, H; 2 two and ten groups of three binary digits, each followed by a blank; every other format a blank, the decimal digits, D (\" 0D\" from 3147483648 up).",
+       "evidence": "nd-lang probes ON35 to ON35D, docs/measurements/tutorial-sintran-2026-11-30.md (ndmonlib BUGS.md M19)"
+      }
+     ],
      "note": null
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -3266,18 +3276,25 @@
    "bugs": [
     {
      "id": "M19",
-     "title": "35B OutNumber printed a 16-bit signed number without the SINTRAN III form (fixed 2026-11-30, ND-100 part open)",
-     "state": "open"
+     "title": "35B OutNumber printed a 16-bit signed number without the SINTRAN III form (fixed 2026-11-30, ND-100 part 2026-12-11)",
+     "state": "fixed"
     }
    ],
    "tests": [
-    "test_outnumber_35B_as_sintran"
+    "test_outnumber_35B_as_sintran",
+    "test_outnumber_35B_nd100"
    ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 5
   },
   {
    "octal": "36B",
@@ -11708,6 +11725,16 @@
     },
     {
      "date": "2026-12-02",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-03",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-10",
      "what": null,
      "by": null
     }
