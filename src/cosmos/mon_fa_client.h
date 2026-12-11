@@ -75,6 +75,10 @@ typedef struct MonFaClientHost {
     /* A job has ended: wake the terminal waiting for it (it then calls mon_command_remote_poll).
      * Called on the SINTRAN thread; may be NULL (the waiter then looks again on its own). */
     void (*wake)(void *ctx);
+    /* Whether the link to `system` still runs (1) or has stopped (0), asked at each step while a
+     * job's conversation runs: a stopped link ticks the node no more and the client would never
+     * end, so the job then stops by name at once. May be NULL (the job then ends at its time limit). */
+    int (*alive)(void *ctx, const char *system);
 } MonFaClientHost;
 
 /** @brief Install the host, or NULL to remove it. Also installs the remote-file hooks of the

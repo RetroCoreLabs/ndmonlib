@@ -335,6 +335,17 @@ static void job_step(Job *j, uint32_t now)
         if (j->state == JOB_ENDED && j->abandoned) job_free(j);
         return;
     }
+    if (j->state == JOB_RUN && s_host.alive && !s_host.alive(s_host.ctx, j->nm.system)) {
+        /* What SINTRAN prints when the line drops during a remote command is not measured. */
+        char text[200];
+        if (j->client.base.attached && j->client.base.node)
+            (void)xmsg_node_detach(j->client.base.node, &j->client.base);
+        (void)snprintf(text, sizeof text, "the link to %s stopped while the command ran (what SINTRAN "
+                       "prints for it is not measured)", j->nm.system);
+        job_fail(j, text);
+        if (j->abandoned) job_free(j);
+        return;
+    }
     if (j->state == JOB_RUN && !j->limit_hit && now - j->start_ms > JOB_LIMIT_MS) {
         /* done follows the client's teardown, with XMSG_ECANCELED */
         j->limit_hit = true;

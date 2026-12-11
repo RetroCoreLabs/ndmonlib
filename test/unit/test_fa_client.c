@@ -226,6 +226,14 @@ static void host_wake(void *ctx)
     s_wakes++;
 }
 
+static int s_link_down;
+static int host_alive(void *ctx, const char *system)
+{
+    (void)ctx;
+    (void)system;
+    return !s_link_down;
+}
+
 /* What the SINTRAN thread does between calls: the links run one millisecond, then the jobs step. */
 static void sintran_thread_turn(void)
 {
@@ -282,7 +290,7 @@ static void bring_up(void)
 
 static void listing_from_the_capture(void)
 {
-    MonFaClientHost host = {NULL, host_reach, host_now, host_wake};
+    MonFaClientHost host = {NULL, host_reach, host_now, host_wake, host_alive};
     MonCommandLines lines;
     char why[300] = "";
     int r;
@@ -340,7 +348,7 @@ static void listing_from_the_capture(void)
  * the apostrophe (libxmsg BUGS.md C1), so the rest is left to libxmsg's own replay. */
 static void copy_from_the_capture(void)
 {
-    MonFaClientHost host = {NULL, host_reach, host_now, host_wake};
+    MonFaClientHost host = {NULL, host_reach, host_now, host_wake, host_alive};
     char why[300] = "";
     char path[200];
     uint8_t *want = malloc(18u * FA_DATA_BYTES), *got = NULL;
@@ -388,7 +396,7 @@ static void copy_from_the_capture(void)
  * job given up (the window closed) is freed when the client's teardown ends. */
 static void quiet_server(void)
 {
-    MonFaClientHost host = {NULL, host_reach, host_now, host_wake};
+    MonFaClientHost host = {NULL, host_reach, host_now, host_wake, host_alive};
     MonCommandLines lines, other;
     char why[300] = "";
     int r;
@@ -420,6 +428,20 @@ static void quiet_server(void)
     check(r == MON_COMMAND_NOT_SUPPORTED && strstr(why, "D102") != NULL && s_wakes == 1 && lines.n == 0,
           "the quiet server's job ends by the client's timeout, by name, with no line printed");
     check(mon_fa_client_jobs() == 0, "and the job is gone");
+
+    /* the link stops while a job waits: the job stops by name at the next step, not at its limit */
+    memset(&lines, 0, sizeof lines);
+    s_wakes = 0;
+    r = mon_command_list_files_to("D102(SYSTEM).,TERMINAL", &lines, why, sizeof why);
+    check(r == MON_COMMAND_REMOTE, "a job begins");
+    for (int i = 0; i < 100; i++) sintran_thread_turn();
+    s_link_down = 1;
+    mon_fa_client_step();
+    r = mon_command_remote_poll_lines(&lines, why, sizeof why);
+    check(r == MON_COMMAND_NOT_SUPPORTED && strstr(why, "stopped while the command ran") != NULL && s_wakes == 1,
+          "a stopped link ends the job at once, by name");
+    s_link_down = 0;
+    free(lines.buf);
 
     /* given up while it waits */
     memset(&lines, 0, sizeof lines);

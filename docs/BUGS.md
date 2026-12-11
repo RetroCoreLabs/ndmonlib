@@ -17,7 +17,8 @@ written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 - **Fix:** the command starts a job and returns `MON_COMMAND_REMOTE` at once. The host steps the
   jobs after each call (`mon_fa_client_step`) and the terminal that typed the command waits on its
   own thread, asking with `mon_command_remote_poll`. The host gives the link (`reach`, never
-  waits), the time (`now`) and a wake (`wake`) through `MonFaClientHost`. A host with no
+  waits), the time (`now`), a wake (`wake`) and whether the link still runs (`alive`) through
+  `MonFaClientHost`; a link that stops ends the job at once instead of at the 10-minute limit. A host with no
   `MonFaClientHost` (nd100x and nd500x in shell mode) stops a remote name with a plain text.
 - **Test:** `test/unit/test_fa_client.c` `quiet_server`: against a server that never answers, the
   command returns at once, a local LIST-FILES runs while the job waits, the job ends by the
