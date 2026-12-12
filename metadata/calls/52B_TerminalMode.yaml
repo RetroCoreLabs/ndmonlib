@@ -158,6 +158,19 @@ emulation:
     13B after the next log-in, 10B stayed 10B - a log-in clears only bit 2 (4B), not every bit as the
     manual's @TERMINAL-MODE text says. Open: ndmonlib BUGS.md M125 (no carve folder for 52B MTERM 046535B and
     306B GTMOD 046716B).
+  carve: >-
+    Worker MTERM, SINTRAN III VSX/500 L07 025-S3IRPIT 046535B-046713B, MCTAB[52B] 044-S3IDPIT 005672B =
+    046535B (NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/52B-TerminalMode;
+    the words at 046535B, 046601B-046645B and 046650B-046656B re-read from the segment bytes 2026-12-12). In
+    order: device AND 177700B = 100B gives A 2 (046536B-046542B); mode negative or above 17B gives A 201B
+    (046543B-046551B); LOGPH gives the two datafields, either zero A 174B; bit 1B to DFLAG (-12B) bit 13B,
+    bit 2B to TINFO (-45B) bit 7, bit 4B to SCREEN (-10B) of the output datafield as 1 or 0; 046645B jumps
+    over the FLAGB (+42B) bit 5 write, so bit 10B is never written; a TAD terminal gets the mode sent on
+    (BMTMOD); A 0, no skip. ndmonlib's ND-100 form follows the device and mode checks and keeps bit 10B
+    (test mon_handlers, 6 checks failed before). Lane 2 agrees for the command: TERMINAL-MODE changed only
+    DFLAG bit 11 and TINFO bit 7, FLAGB 42B left (nd-lang
+    docs/measurements/change-datafield-terminal-lane2-2026-12-12.md). The ND-500 form was not traced to
+    MTERM; it is not changed (ndmonlib BUGS.md M125).
 changes:
   - date: '2026-12-09'
     field: emulation
@@ -167,3 +180,7 @@ changes:
     field: emulation
     old: (not there)
     new: 'device_record: the value is the terminal''s logical-device record (sintranx PLAN C9), lane-2 measurements TTL and TML'
+  - date: '2026-12-12'
+    field: emulation
+    old: (not there)
+    new: 'carve: MTERM 046535B read from the bytes; ND-100 form gives A 2 for devices 100B-177B, A 201B for a mode outside 0-17B, and never writes bit 10B'

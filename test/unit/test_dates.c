@@ -79,7 +79,35 @@ int main(void)
     mon_clock_set_deterministic(MON_CLOCK_PINNED_EPOCH_DEFAULT);
     check(gives(MON_CLOCK_PINNED_EPOCH_DEFAULT, 1990, 1, 1, 12, 0, 0), "pinned: the instant as it is");
     check(back(1990, 1, 1, 12, 0, 0, MON_CLOCK_PINNED_EPOCH_DEFAULT), "pinned, back");
+
+    /* mon_clock_set, the clock part of 111B SetClock (worker UPDAT, 025-S3IRPIT 041147B): limits from the
+     * tables at 041135B-041146B, seconds and units to 0 (9CLO0, 9CLO1 cleared at 041210B-041211B). */
+    check(mon_clock_set(30, 14, 5, 6, 1990) == MON_CLOCK_SET_DONE && gives(mon_clock_now(), 1990, 6, 5, 14, 30, 0),
+          "pinned: set to 5 June 1990 14.30, seconds 0");
+    check(mon_clock_set(60, 14, 5, 6, 1990) == MON_CLOCK_SET_OUT_OF_RANGE && gives(mon_clock_now(), 1990, 6, 5, 14, 30, 0),
+          "minute 60: refused, clock as it was");
+    check(mon_clock_set(0, 25, 5, 6, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "hour 25: refused");
+    check(mon_clock_set(1, 24, 5, 6, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "hour 24 with a minute: refused (041162B-041172B)");
+    check(mon_clock_set(0, 24, 5, 6, 1990) == MON_CLOCK_SET_NOT_CARVED, "hour 24 minute 0: passes the check, what the clock does then is not carved");
+    check(mon_clock_set(0, 0, 0, 6, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "day 0: refused");
+    check(mon_clock_set(0, 0, 1, 13, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "month 13: refused");
+    check(mon_clock_set(0, 0, 1, 1, 1981) == MON_CLOCK_SET_OUT_OF_RANGE, "year 1981: refused (lower limit 1982)");
+    check(mon_clock_set(0, 0, 1, 1, 2001) == MON_CLOCK_SET_OUT_OF_RANGE, "year 2001: refused (upper limit 2000)");
+    check(mon_clock_set(0, 0, 31, 4, 1990) == MON_CLOCK_SET_NOT_CARVED, "31 April: the month-length routine 027310B is not carved");
+    check(mon_clock_set(59, 23, 28, 12, 2000) == MON_CLOCK_SET_DONE && gives(mon_clock_now(), 2000, 12, 28, 23, 59, 0),
+          "pinned: the last minute the limits take");
     mon_clock_clear_deterministic();
+    {
+        /* Not pinned: the host clock goes on from the value set */
+        check(mon_clock_set(0, 12, 1, 3, 1995) == MON_CLOCK_SET_DONE, "real clock: set to 1 March 1995 12.00");
+        struct tm r;
+        const int ok = mon_date_host_to_sintran(mon_clock_now(), &r) != NULL && r.tm_year == 95 && r.tm_mon == 2 &&
+                       r.tm_mday == 1 && r.tm_hour == 12 && r.tm_min == 0 && r.tm_sec < 5;
+        check(ok, "real clock: reads 1 March 1995 12.00, a few seconds on at most");
+        mon_clock_set_offset_zero();
+        check(labs((long)(mon_clock_now() - time(NULL))) < 2,
+              "offset taken away: the host clock again");
+    }
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);
     return failures ? 1 : 0;
 }

@@ -523,6 +523,7 @@ typedef struct MonSystem {
     /* Clock base: 11B counts from the system start; a pinned clock for reproducible runs */
     bool            clock_pinned;
     time_t          clock_pinned_epoch;
+    int64_t         clock_offset;   /* seconds added to the host clock by mon_clock_set (111B) */
     bool            system_started;
     struct timespec system_start;
 

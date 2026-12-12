@@ -31,8 +31,33 @@ void mon_clock_clear_deterministic(void);
 /* True when the clock is pinned. */
 bool mon_clock_is_deterministic(void);
 
-/* Current time_t: the pinned instant when deterministic, else time(NULL). */
+/* Current time_t: the pinned instant when deterministic, else time(NULL) plus the offset that
+ * mon_clock_set gave (0 until then). */
 time_t mon_clock_now(void);
+
+/* The answers of mon_clock_set */
+#define MON_CLOCK_SET_DONE          0    /* the clock now reads the given minute, seconds 0 */
+#define MON_CLOCK_SET_OUT_OF_RANGE  (-1) /* a value outside UPDAT's limits: SINTRAN III stops the program
+                                            with a message (manual 111B); the clock is not changed */
+#define MON_CLOCK_SET_NOT_CARVED    (-2) /* passes the carved checks, but what SINTRAN III then does is not
+                                            carved (below); the clock is not changed */
+
+/* Sets SINTRAN III's clock and calendar: the clock part of MON 111B SetClock, for the call and for a
+ * host (a desktop's "set the clock"). Values are SINTRAN III's own: year 1982-2000, month 1-12.
+ * From the carve of the worker UPDAT (SINTRAN III VSX/500 L07 025-S3IRPIT 041147B; MCTAB[111B]
+ * 044-S3IDPIT 005731B = 041147B; limits read from the bytes at 041135B-041146B):
+ *   minute 0-59, hour 0-24, day 1-31, month 1-12, year 1982-2000, else OUT_OF_RANGE;
+ *   hour 24 with a minute other than 0: OUT_OF_RANGE (041162B-041172B);
+ *   the clock words 9CLO2-9CLO6 get the values, 9CLO0 and 9CLO1 (units and seconds) 0.
+ * Not carved, so NOT_CARVED: hour 24 with minute 0 (taken by the check, the clock's next reading is not
+ * carved), and a day above 28: UPDAT compares the day with the month length from MNTH1 (resident 027310B,
+ * in no carved image; the NPL source XC-P2-2.NPL is another revision). A day 1-28 is a legal day in every
+ * month, and legal values set the clock (manual 111B). The host clock runs on from the value set: the
+ * difference is kept in MonSystem.clock_offset; a pinned clock is pinned at the new instant. */
+int mon_clock_set(int minute, int hour, int day, int month, int year);
+
+/* Takes the offset of mon_clock_set away: the host's clock again (a new system, a test). */
+void mon_clock_set_offset_zero(void);
 
 /* Current time_t as mon_clock_now, and in *units the basic time units (1/50 s, 0 to 49) passed
  * within that second, the first of the seven clock words of 113B GetCurrentTime (SINTRAN III

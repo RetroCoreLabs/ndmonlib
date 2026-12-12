@@ -7996,6 +7996,33 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     m50_mem[0120] = 0;
     (void)mt_100(&ctx, &c, 052, 0, 0100);
     check(!ctx.halt_requested && c.a == 0 && s39->terminals[1].terminal_mode == 0, "ND-100 52B of 1, mode 0: A 0");
+    /* The carve of MTERM (NDInsight L-VSX-500 re/mon-analysis/52B-TerminalMode, 025-S3IRPIT 046535B):
+     * mode bit 10B (FLAGB bit 5) is jumped over at 046645B, so 52B never writes it; a mode above 17B
+     * gives 201B (046546B-046551B); a device 100B-177B gives 2 (046536B-046542B). A no skip each. */
+    s39->terminals[1].terminal_mode = 010;
+    m50_mem[0120] = 0;
+    (void)mt_100(&ctx, &c, 052, 0, 0100);
+    check(!ctx.halt_requested && c.a == 0 && s39->terminals[1].terminal_mode == 010, "ND-100 52B mode 0: bit 10B kept (MTERM 046645B)");
+    m50_mem[0120] = 017;
+    (void)mt_100(&ctx, &c, 052, 0, 0100);
+    check(!ctx.halt_requested && c.a == 0 && s39->terminals[1].terminal_mode == 017, "ND-100 52B mode 17B: 1, 2, 4 set, 10B as it was");
+    s39->terminals[1].terminal_mode = 0;
+    m50_mem[0120] = 010;
+    (void)mt_100(&ctx, &c, 052, 0, 0100);
+    check(!ctx.halt_requested && c.a == 0 && s39->terminals[1].terminal_mode == 0, "ND-100 52B mode 10B: 10B not set (MTERM)");
+    m50_mem[0120] = 020;
+    (void)mt_100(&ctx, &c, 052, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0201 && s39->terminals[1].terminal_mode == 0, "ND-100 52B mode 20B: A 201B (MTERM 046546B)");
+    m50_mem[0120] = 0177777;
+    (void)mt_100(&ctx, &c, 052, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0201, "ND-100 52B mode -1: A 201B (MTERM 046545B JAN)");
+    m50_mem[0110] = 0100; m50_mem[0120] = 1;
+    (void)mt_100(&ctx, &c, 052, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 2 && s39->terminals[1].terminal_mode == 0, "ND-100 52B of device 100B: A 2 (MTERM 046540B)");
+    m50_mem[0110] = 0177; m50_mem[0120] = 020;
+    (void)mt_100(&ctx, &c, 052, 0, 0100);
+    check(!ctx.halt_requested && c.a == 2, "ND-100 52B of device 177B, mode 20B: the device is looked at first, A 2");
+    m50_mem[0110] = 1; m50_mem[0120] = 0;
     m50_mem[0110] = 060;
     (void)mt_100(&ctx, &c, 052, 0, 0100);
     check(ctx.halt_requested, "ND-100 52B of another terminal: stops by name");
@@ -8794,11 +8821,46 @@ static void test_capitals_changed(void) {
     mon_set_terminal_mode(1, mode_before);
 }
 
+/* 111B SetClock from an ND-500 program: the worker UPDAT (025-S3IRPIT 041147B) through mon_clock_set.
+ * Minute, hour, day, month, year at 0x300 + 8 * i. */
+static MonResult set_clock_call(MonContext* ctx, uint32_t mi, uint32_t h, uint32_t d, uint32_t mo, uint32_t y) {
+    const uint32_t v[5] = {mi, h, d, mo, y};
+    init_ctx(ctx);
+    ctx->session = mon_session();
+    memset(mock_mem, 0, 0x800);
+    ctx->mon_number = 0111;
+    ctx->arg_count = 5;
+    for (uint32_t i = 0; i < 5u; i++) {
+        ctx->arg_addresses[i] = 0x300u + 8u * i;
+        mock_write_word(NULL, 0x300u + 8u * i, v[i]);
+    }
+    return mon_dispatch(ctx);
+}
+
+static void test_111B_set_clock(void) {
+    MonContext ctx;
+    struct tm r;
+    printf("== 111B SetClock (UPDAT carve) ==\n");
+    mon_clock_set_deterministic(MON_CLOCK_PINNED_EPOCH_DEFAULT);
+    MonResult res = set_clock_call(&ctx, 30, 14, 5, 6, 1990);
+    check(res == MON_SUCCESS && !ctx.halt_requested && mon_date_host_to_sintran(mon_clock_now(), &r) != NULL &&
+              r.tm_year == 90 && r.tm_mon == 5 && r.tm_mday == 5 && r.tm_hour == 14 && r.tm_min == 30 && r.tm_sec == 0,
+          "111B 14.30 5 June 1990: the clock reads it, seconds 0");
+    (void)set_clock_call(&ctx, 61, 14, 5, 6, 1990);
+    check(ctx.halt_requested && mon_date_host_to_sintran(mon_clock_now(), &r) != NULL && r.tm_min == 30,
+          "111B minute 61: the program stops (manual), the clock as it was");
+    (void)set_clock_call(&ctx, 0, 0, 30, 6, 1990);
+    check(ctx.halt_requested, "111B day 30: the month length (MNTH1) is not carved, stops by name");
+    mon_clock_clear_deterministic();
+    mon_clock_set_offset_zero();
+}
+
 int main(void) {
     test_capitals_changed();
     test_wait_time_wake();
     printf("MON handler integration tests\n\n");
     setup();
+    test_111B_set_clock();
 
     test_session_holds_files_and_user();
     test_terminal_numbers_nd500();

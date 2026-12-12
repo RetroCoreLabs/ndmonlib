@@ -384,7 +384,7 @@ void mon_register_all_handlers(void) {
         "Gives new values to the computer's clock and calendar. If the computer panel has a clock, it is upda",  /* Description */
         "[I] Minute (INTEGER): Minutes (0-59).\\n[I] Hour (INTEGER): Hours (0-23).\\n[I] Day (INTEGER): Day of month (1-31).\\n[I] Month (INTEGER): Month (1-12).\\n[I] Year (INTEGER): Year.",  /* Parameter details */
         mon_111B_SetClock,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         5             /* Param count */
     );
     mon_register_ex(

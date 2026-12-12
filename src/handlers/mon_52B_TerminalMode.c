@@ -57,12 +57,35 @@ MonResult mon_52B_TerminalMode(MonContext* ctx) {
  * device's and the mode's addresses, back at P+1 with the status in A). Measured from an ND-100
  * program at 47B (nd-lang probe MONOV, lane 2): device 1, modes 1 and 0, A 0, the capital letters
  * in force for the next byte typed. Any other device from an ND-100 program was not measured. */
+/* The worker MTERM, SINTRAN III VSX/500 L07 025-S3IRPIT 046535B-046713B (NDInsight
+ * tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/52B-TerminalMode, bytes re-read
+ * 2026-12-12), in its order:
+ *   046536B-046542B  (device AND 177700B) = 100B: A 2;
+ *   046543B-046551B  mode negative (JAN) or above 17B: A 201B;
+ *   046577B-046643B  bit 1B -> DFLAG bit 13B, 2B -> TINFO bit 7, 4B -> SCREEN (output datafield);
+ *   046645B          JMP 046660B over the FLAGB bit 5 write: bit 10B is never written;
+ *   A 0, back at P+1 (no skip) on every path.
+ * Lane 2 agrees for the command: TERMINAL-MODE changed only DFLAG bit 11 and TINFO bit 7 with FLAGB
+ * 42B (bit 5 set) left as it was (nd-lang docs/measurements/change-datafield-terminal-lane2-2026-12-12.md),
+ * and TERMINAL-MODE,N,N,N,N left 10B (terminal-mode-over-login-2026-12-12.md). */
 MonResult mon_work_52B_TerminalMode(MonContext* ctx, MonArgs_52B* a) {
+    const uint16_t mode = (uint16_t)a->Mode;
+    if ((a->DeviceNumber & 0177700u) == 0100u) {
+        a->Status = 2u;   /* MTERM 046540B-046542B */
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if ((mode & 0100000u) != 0u || mode > 017u) {
+        a->Status = 0201u;   /* MTERM 046545B JAN, 046546B-046551B */
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if (a->DeviceNumber != 1u) {
         mon_request_halt(ctx, "TerminalMode (52B) from an ND-100 program of another device than 1 was not measured");
         return MON_ERROR;
     }
-    mon_terminal_mode_of(1u, (int32_t)a->Mode);
+    /* Bits 1B, 2B and 4B from the call; 10B as it was (MTERM 046645B) */
+    mon_terminal_mode_of(1u, (mon_get_terminal_mode(1u) & 010) | (int32_t)(mode & 07u));
     a->Status = 0u;
     mon_set_success(ctx);
     return MON_SUCCESS;

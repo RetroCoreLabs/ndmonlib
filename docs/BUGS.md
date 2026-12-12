@@ -8,6 +8,22 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M126 - 111B SetClock is built for the ND-500 form only; parts of UPDAT are not carved (2026-12-12)
+
+Built from the bytes of the worker UPDAT (025-S3IRPIT 041147B, MCTAB[111B] 044-S3IDPIT 005731B): the limit
+tables 041135B-041146B (minute 0-59, hour 0-24, day 1-31, month 1-12, year 1982-2000; the years agree with the
+@UPDAT command on lane 2, nd-lang `docs/measurements/sintran-date-window-2026-12-01.md`), hour 24 only with minute
+0, seconds and units cleared. `mon_clock_set` (mon_clock.h) is the public call, also for hosts. Tests test_dates
+and mon_handlers (3 checks failed before).
+
+Open, each stops by name:
+- a day above 28: UPDAT asks MNTH1 (resident 027310B) for the month length; that code is in no carved image, and
+  the NPL source XC-P2-2.NPL is another revision;
+- hour 24 with minute 0: taken by the check, what the clock then reads is not carved (073625B not walked);
+- an illegal value: SINTRAN III stops the program with a message through 9ERRA (012201B); the text is not carved.
+Not done: the ND-100 form (no calling block), the manual's user rule (user RT and SYSTEM; the worker checks no
+user), the panel clock, RT programs started by the new time.
+
 ## M125 - the logical-device database is partly built (sintranx PLAN C9, 2026-12-12)
 
 Terminal type (CTTYP) and the 52B mode now live in one record per terminal of the list
@@ -23,7 +39,7 @@ Open:
 - DFLAG (escape bit 5IESC), BRECH, TINFO, CESCP and the other driver words are still in each session's
   TerminalState, not in the record; 71B/72B, 323B and 336B write the session copy.
 - GTPB: a type 17B by SYSTEM gave terminal 48 while nobody was on it read 0 from 16B for LANE2 after he logged
-  in there. A later run did not show it: SET-TERMINAL-TYPE 39,93 on a free terminal stayed over the connect,
+  in there (nd-lang `docs/measurements/terminal-type-gtpb-zero-2026-12-12.md`). A later run did not show it: SET-TERMINAL-TYPE 39,93 on a free terminal stayed over the connect,
   ESCAPE and the log-in, for SYSTEM and an ordinary user, read by the command and by ND-100 16B (nd-lang commands
   TTF1, TTF2, probe GTPD, `docs/measurements/terminal-type-over-login-2026-12-12.md`). ndmonlib follows that and
   keeps the type (until 2026-12-12 it cleared a type set on a free terminal when a session came; test
@@ -31,8 +47,12 @@ Open:
   program, the 17B call, terminal 48 and user LANE2, and none of these has been tried alone.
 - The start mode 10B is what terminals 1 and 39 gave after the boot; bit 10B stayed after
   TERMINAL-MODE,N,N,N,N. Not known which parameter, if any, clears it.
-- Not carved: 52B MTERM 046535B and 306B GTMOD 046716B have no carve folder, and the log-in code that clears
-  bit 4B is not found in the carve. 16B/17B (MGTTY 044630B, MSTTY 044626B) are carved, but the carve does not
+- Carved since (NDInsight L-VSX-500 `re/mon-analysis/52B-TerminalMode` and `306B-GetTerminalMode`, bytes
+  re-read 2026-12-12): MTERM jumps over its FLAGB bit 5 write (046645B), so 52B never writes bit 10B; it gives
+  A 2 for devices 100B-177B and A 201B for a mode outside 0-17B. The ND-100 form now does the same (test
+  mon_handlers, 6 checks failed before). GTMOD reads 10B from FLAGB bit 5; ndmonlib's 306B answers agree with
+  it. Open: the ND-500 52B was not traced to MTERM and still writes bit 10B; what writes FLAGB bit 5 is not
+  carved; the log-in code that clears bit 4B is not found in the carve. 16B/17B (MGTTY 044630B, MSTTY 044626B) are carved, but the carve does not
   show which datafield word their shared body reads.
 - CHANGE-DATA (SINTRAN-SERVICE) is not measured or built on the record.
 

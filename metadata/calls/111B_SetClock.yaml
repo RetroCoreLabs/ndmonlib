@@ -125,12 +125,12 @@ extraction:
   validated: false
   ocr_corrected: false
 emulation:
-  status: stub
+  status: in_progress
   nd500x_handler: ndmonlib src/handlers/mon_111B_SetClock.c
-  last_updated: '2026-12-02'
+  last_updated: '2026-12-12'
 
   note: >-
-    Not built: the handler sets no clock and takes the error return with -1.
+    See status_note below (2026-12-12).
 
   verified:
     - claim: 'SINTRAN III VSX/500 L takes a year from 1982 to 2000 when the clock is set: 1970, 1975, 1979, 1980, 1981 and 2001 gave ERROR 11, ILLEGAL PARAMETER IN UPDAT; 1982, 1985, 1990, 1998 and 2000 were taken. 29 February is refused in a year without it (1998).'
@@ -146,9 +146,33 @@ emulation:
       is: '1982 to 2000'
       evidence: 'the limit table and the runs above'
 # Every change to this file since 2026-12-02: the field, the old and the new text, and why.
+  carve: >-
+    Worker UPDAT, SINTRAN III VSX/500 L07 025-S3IRPIT 041147B; MCTAB[111B] 044-S3IDPIT 005731B = 041147B (read
+    from the bytes 2026-12-12; NDInsight MON-CALL-INDEX.md had no folder). GET5 (000362B) fetches minute, hour,
+    day, month, year. Each is checked against two tables in the code: lower 041135B-041141B = 0, 0, 1, 1, 1982;
+    upper 041142B-041146B = 59, 24, 31, 12, 2000. Hour 24 is taken only with minute 0 (041162B-041172B). Then
+    MNTH1 (resident 027310B, in no carved image) gives the month length and a longer day is refused. The values
+    go to the clock words 9CLO2-9CLO6 (004131B-004135B), the month length to MND (004650B), 9CLO0 and 9CLO1 are
+    cleared (units and seconds), 073625B is called and the call returns through RET. An illegal value goes to
+    9ERRA (012201B) and RETXI: the program stops with a message whose text is not carved.
+  status_note: >-
+    ndmonlib (mon_111B_SetClock, mon_clock_set in mon_clock.h): the ND-500 form sets the clock (the host clock
+    runs on from the new value; a pinned clock is pinned at it). Illegal values stop the program by name. Hour 24
+    and a day above 28 stop by name (MNTH1 not carved). Not done: the ND-100 form, the user check of the manual
+    box, the panel clock, RT programs started by the new time (ndmonlib BUGS.md M126). Tests test_dates and
+    mon_handlers (3 checks failed before).
 changes:
   - date: '2026-12-02'
     field: emulation
     old: (none)
     new: status stub; the years SINTRAN III takes, as measured with @UPDAT
     why: 'the date rule, nd-lang docs/analysis-sintran-dates.md section 6'
+  - date: '2026-12-12'
+    field: emulation.status, emulation.note
+    old: 'stub; Not built: the handler sets no clock and takes the error return with -1.'
+    new: 'in_progress; See status_note below'
+    why: 'the ND-500 form is built on mon_clock_set (ndmonlib)'
+  - date: '2026-12-12'
+    field: emulation
+    old: (not there)
+    new: 'carve: UPDAT 041147B read from the bytes (limits, hour 24 rule, clock words); status_note: ND-500 form built on mon_clock_set, open parts in ndmonlib BUGS.md M126'

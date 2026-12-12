@@ -40,7 +40,42 @@ bool mon_clock_is_deterministic(void) {
 }
 
 time_t mon_clock_now(void) {
-    return mon_system()->clock_pinned ? mon_system()->clock_pinned_epoch : time(NULL);
+    return mon_system()->clock_pinned ? mon_system()->clock_pinned_epoch
+                                      : (time_t)((int64_t)time(NULL) + mon_system()->clock_offset);
+}
+
+/* UPDAT's limits, 025-S3IRPIT 041135B-041141B (lower) and 041142B-041146B (upper), in the order of the
+ * parameters: minute, hour, day, month, year */
+static const int s_updat_low[5]  = {0, 0, 1, 1, 1982};
+static const int s_updat_high[5] = {59, 24, 31, 12, 2000};
+
+int mon_clock_set(int minute, int hour, int day, int month, int year) {
+    const int v[5] = {minute, hour, day, month, year};
+    for (int i = 0; i < 5; i++) {
+        if (v[i] < s_updat_low[i] || v[i] > s_updat_high[i]) return MON_CLOCK_SET_OUT_OF_RANGE;
+    }
+    if (hour == 24 && minute != 0) return MON_CLOCK_SET_OUT_OF_RANGE;   /* 041162B-041172B */
+    if (hour == 24 || day > 28) return MON_CLOCK_SET_NOT_CARVED;        /* see mon_clock.h */
+    struct tm s;
+    time_t t;
+    memset(&s, 0, sizeof s);
+    s.tm_year = year - 1900;
+    s.tm_mon = month - 1;
+    s.tm_mday = day;
+    s.tm_hour = hour;
+    s.tm_min = minute;
+    s.tm_sec = 0;   /* 9CLO1 := 0 (041211B); the units 9CLO0 too (041210B) */
+    if (mon_date_sintran_to_host(&s, &t) != 0) return MON_CLOCK_SET_OUT_OF_RANGE;
+    if (mon_system()->clock_pinned) {
+        mon_system()->clock_pinned_epoch = t;
+    } else {
+        mon_system()->clock_offset = (int64_t)t - (int64_t)time(NULL);
+    }
+    return MON_CLOCK_SET_DONE;
+}
+
+void mon_clock_set_offset_zero(void) {
+    mon_system()->clock_offset = 0;
 }
 
 time_t mon_clock_now_units(uint32_t* units) {
@@ -51,7 +86,7 @@ time_t mon_clock_now_units(uint32_t* units) {
     struct timespec now;
     clock_gettime(CLOCK_REALTIME, &now);
     if (units) *units = (uint32_t)(now.tv_nsec / 20000000L);   /* 20 ms a unit: 0..49 */
-    return (time_t)now.tv_sec;
+    return (time_t)((int64_t)now.tv_sec + mon_system()->clock_offset);
 }
 
 /* The host's calendar fields for t, as they are: UTC when the clock is pinned, else local. */
