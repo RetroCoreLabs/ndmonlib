@@ -2945,6 +2945,7 @@ int mon_console_poll_user_break(void) {
     if (mon_is_escape_break(1, (uint8_t)c)) {
         (void)mon_terminal_page_input((uint8_t)c);   /* page count starts again (13-MRES-SINI 110073B) */
         if (mon_session()->console->read_char) mon_session()->console->read_char(mon_session()->console->context);  /* consume ESC */
+        mon_session()->tin_escape_typed_on = false;
         /* The bytes typed before the ESCAPE are thrown away: lane 2, WHO-IS-ON RETURN typed during a
          * program's wait and then ESCAPE gave USER BREAK, and WHO-IS-ON was never echoed or run
          * (nd-lang docs/measurements/type-ahead-2026-12-09.md section 2 case f). Which routine empties
@@ -3026,6 +3027,7 @@ int mon_console_escape_to_handler(MonContext* ctx) {
     const int c = con->peek_char(con->context);
     if (c < 0 || !mon_is_escape_break(1, (uint8_t)c)) return 0;
     if (con->read_char) con->read_char(con->context);   /* the ESCAPE is taken */
+    mon_session()->tin_escape_typed_on = false;
     return mon_escape_handler_take(ctx);
 }
 

@@ -1308,6 +1308,16 @@ static void escape_typed_while_off(void)
     s_keys = "\033";
     check(mon_tin_take(false, &b, &brk) == MON_TIN_ESCAPE, "ESCAPE typed with escape on: a break");
     mon_terminal_state_reset();
+    /* typed while escape is on, still in the console when escape goes off (BUGS M128): a break, as
+     * on lane 2 where the driver broke the program when the byte came in */
+    typed_session(&s, 0, 0);
+    s_keys = "";
+    mon_set_escape_enabled(1u, false);
+    check(mon_console_poll_user_break() == 1,
+          "ESCAPE typed with escape on, polled after escape is off: a break");
+    check(mon_tin_take(false, &b, &brk) != MON_TIN_BYTE, "ESCAPE typed with escape on: never read as 33B");
+    mon_set_escape_enabled(1u, true);   /* the session record outlives the reset */
+    mon_terminal_state_reset();
     (void)mon_session_serve(before);
     s_n = 0;
 }

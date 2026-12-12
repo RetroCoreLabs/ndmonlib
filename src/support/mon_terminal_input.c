@@ -214,6 +214,7 @@ static int tin_take(bool block, uint8_t* byte, bool* brk) {
         }
         if (mon_is_escape_break(TIN_DEVICE, (uint8_t)ch)) {
             (void)mon_terminal_page_input((uint8_t)ch);   /* before CALL ESCAPE (110112B) */
+            mon_session()->tin_escape_typed_on = false;
             return MON_TIN_ESCAPE;
         }
         if (tin_step_in((uint8_t)ch)) return tin_pop(byte, brk);

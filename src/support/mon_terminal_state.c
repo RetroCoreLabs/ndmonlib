@@ -1156,6 +1156,15 @@ void mon_escape_enabled_of(MonSession* s, uint32_t device_no, bool enabled) {
      * escape was off are moved into the buffer, by the rule of that time, before escape goes on again.
      * Only for the served session's own terminal, whose console this is. */
     if (enabled && device_no == 1u && s == mon_session() && !mon_escape_enabled_in(s, device_no)) mon_tin_arrive();
+    /* The other way: bytes typed while escape was on, still in the console when it goes off, are moved
+     * in by the rule of that time; mon_tin_arrive stops at an escape character, which was a break when
+     * it was typed and stays one (tin_escape_typed_on; lane 2 broke the program when it was typed). */
+    if (!enabled && device_no == 1u && s == mon_session() && mon_escape_enabled_in(s, device_no)) {
+        mon_tin_arrive();
+        ConsoleIO* c = mon_file_table_get_console();
+        const int next = (c && c->peek_char) ? c->peek_char(c->context) : -1;
+        if (next >= 0 && mon_is_escape_break(device_no, (uint8_t)next)) s->tin_escape_typed_on = true;
+    }
     if (r) {
         r->dflag = (uint16_t)(enabled ? (r->dflag & ~MON_DFLAG_5IESC) : (r->dflag | MON_DFLAG_5IESC));
     } else {
@@ -1227,7 +1236,8 @@ int mon_get_local_char(uint32_t device_no, uint8_t* ch) {
 }
 
 bool mon_is_escape_break(uint32_t device_no, uint8_t ch) {
-    return mon_get_escape_enabled(device_no) &&
+    const bool typed_on = device_no == 1u && mon_session()->tin_escape_typed_on;
+    return (mon_get_escape_enabled(device_no) || typed_on) &&
            ch == mon_get_escape_char(device_no);
 }
 

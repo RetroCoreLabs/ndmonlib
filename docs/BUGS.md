@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12; one case open)
+## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12)
 
 SINTRAN III decides break or byte when the ESCAPE is TYPED, from 5IESC at that moment: an ESCAPE typed while 323B
 has escape off is stored as 33B and the next 1B gives 33B even after escape is on again (nd-lang
@@ -17,9 +17,13 @@ left typed bytes in the console until a read or poll moved them, so the choice w
 `mon_escape_enabled_of`: before 5IESC is cleared on the served session's own terminal, the bytes typed while it
 was set are moved into the buffer (mon_tin_arrive) by the rule of that time. Test test_sessions
 escape_typed_while_off (1 check failed before).
-Open: an ESCAPE typed while escape was ON but still in the console when 5IESC is SET (nothing polled between)
-is later moved in as a byte; on lane 2 it would have broken the program at once. Needs the time a byte was
-typed, which the console does not give.
+The other way, fixed 2026-12-12: an ESCAPE typed while escape was ON but still in the console when 5IESC is
+SET (nothing polled between) was later taken as a byte; on lane 2 an ESCAPE typed with escape on broke the loop (the same
+measurement). `mon_escape_enabled_of` now moves the bytes before it in and, when an escape character is next in the
+console, marks it as typed with escape on (session tin_escape_typed_on); `mon_is_escape_break` takes it as a
+break whatever 5IESC is, until it is taken. Test test_sessions escape_typed_while_off (2 checks failed before).
+The console gives no typing time, so the moment of the change of 5IESC stands for it: a byte still in the
+console then was typed before it.
 
 ## M126 - 111B SetClock is built for the ND-500 form only; parts of UPDAT are not carved (2026-12-12)
 
@@ -94,6 +98,8 @@ The ND-500 form now answers as the ND-100 form: 356B from the program's own line
 whatever the two words say. Test mon_handlers (4 checks failed before). Open: a line with 8-bit characters (TINFO
 58BIT) still stops by name; the device words were measured from an ND-100 program only (the same IOMTY worker).
 LINKER-B01 run in a sintranx window after the pins move: sintranx PLAN.
+Not verified when written: the nd500x ae0183e and nd100x 6594016 commit messages say "LINKER-B01 runs in a
+sintranx window"; nobody had run it then. The sintranx core agent is checking it.
 
 ## M123 - 260B UserControl and 313B InBufferState stopped on every terminal other than 1 (fixed 2026-12-12)
 

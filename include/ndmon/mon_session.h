@@ -360,6 +360,11 @@ typedef struct MonSession {
      * set when a read found the buffer empty and goes to wait, cleared when a read takes a byte.
      * TSTBA gives the time slicer's break bit only while it is set (mon_slicer.h). */
     bool          tin_reader_waits;
+    /* An escape character typed while 5IESC was clear (escape on) that is still in the console when
+     * 5IESC is set: SINTRAN III decided break when it was typed (CALL ESCAPE, MP-P2-TERM-DRIV 054756B,
+     * on every byte as it comes in), so it stays a break whatever 5IESC is when it is taken (BUGS M128).
+     * Set by mon_escape_enabled_of, cleared when the escape character is taken. */
+    bool          tin_escape_typed_on;
     /* DFLAG bit 5ALEC of the own terminal, "whole buffer is echoed by driver": set by the driver
      * at a break that leaves the buffer full (FYLLE = HENTE after the byte is put), cleared at
      * any other break by the driver (13-MRES-SINI.NPL lines 89-95) and by a read that finds the
