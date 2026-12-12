@@ -15952,7 +15952,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M123",
+     "title": "260B UserControl and 313B InBufferState stopped on every terminal other than 1 (fixed 2026-12-12)",
+     "state": "fixed"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -15965,11 +15971,16 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 4
   },
   {
    "octal": "261B",
@@ -18202,6 +18213,11 @@
    },
    "bugs": [
     {
+     "id": "M123",
+     "title": "260B UserControl and 313B InBufferState stopped on every terminal other than 1 (fixed 2026-12-12)",
+     "state": "fixed"
+    },
+    {
      "id": "M7",
      "title": "313B and 66B: the bytes waiting on the console in use (fixed 2026-11-30)",
      "state": "fixed"
@@ -18256,11 +18272,16 @@
      "date": "2026-12-07",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 10
   },
   {
    "octal": "314B",
