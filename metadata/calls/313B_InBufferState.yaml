@@ -176,6 +176,8 @@ emulation:
   verified:
     - claim: 'ND-100 background program on terminal 1, nothing typed ahead: T 1 the skip return with A 0 and X 0; T 0 back at P+1 with A 240B (A was 12345B before each call).'
       evidence: 'nd-lang docs/measurements/in-buffer-state-nd100-2026-12-07.md, probe IBSTA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+    - claim: 'The same from a background program on the telnet terminal 39 (47B), nothing typed ahead: T 1 the skip return with A 0 and X 0; T 0 back at P+1 with A 240B.'
+      evidence: 'nd-lang docs/measurements/user-control-other-terminal-2026-12-12.md, probe IBSTA, commands USC2 (lane 2)'
     - claim: >-
         The carved contract: arg0 is the logical device number; the call returns
         NoInBuffer = characters currently held in the TERMINAL INPUT RING, and
@@ -370,3 +372,8 @@ changes:
     old: '(no ND-100 form)'
     new: 'the ND-100 answers as measured; calling.nd100 from the manual example (LDT DEVNO; MON 313; JMP ERROR; STA COUNT; STX NOBRK)'
     why: 'COS-CONN-TO-E02 calls it with T 1 in its main loop (P 130707B); nd-lang docs/measurements/in-buffer-state-nd100-2026-12-07.md, probe IBSTA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'a program on another terminal than 1 stops by name'
+    new: 'the same answers on the telnet terminal 39 as on terminal 1'
+    why: 'COS-CONN-TO-E02 stopped at it in sintranx, where terminals are other than 1; nd-lang probes USCNA and IBSTA with commands USC2 on lane 2 (docs/measurements/user-control-other-terminal-2026-12-12.md)'

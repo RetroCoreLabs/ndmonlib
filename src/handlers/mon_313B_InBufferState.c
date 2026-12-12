@@ -37,8 +37,10 @@
  * Not measured, stopped by name: any other T, another terminal, an RT program. */
 MonResult mon_work_313B_InBufferState(MonContext* ctx, MonArgs_313B* a) {
     const MonSession* s = mon_session();
-    if (s->rt_program != NULL || s->terminal_no != 1u) {
-        mon_request_halt(ctx, "InBufferState (313B) from an ND-100 RT program or on a terminal other than 1 was not measured");
+    /* From the telnet terminal 39, nothing typed, the same answers as on terminal 1 (nd-lang
+     * docs/measurements/user-control-other-terminal-2026-12-12.md, probe IBSTA, commands USC2, lane 2). */
+    if (s->rt_program != NULL) {
+        mon_request_halt(ctx, "InBufferState (313B) from an ND-100 RT program was not measured");
         return MON_ERROR;
     }
     if (a->DeviceNumber == 0u) {

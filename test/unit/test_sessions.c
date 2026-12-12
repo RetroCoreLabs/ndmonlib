@@ -1838,10 +1838,13 @@ static void user_control(void)
         call(&s, 0260, "", 0, devs[k]);
         check(answered(0, 0240) && s_cpu.t == devs[k] && !s_ctx.halt_requested, "260B T another device, A 0: P+1, A 240B (USCNB)");
     }
-    mon_session_set_terminal(&s, 2);
+    /* From the telnet terminal 39 (nd-lang docs/measurements/user-control-other-terminal-2026-12-12.md, probe USCNA,
+     * commands USC2, lane 2): the same answers as on terminal 1 */
+    mon_session_set_terminal(&s, 047);
     call(&s, 0260, "", 0156, 1);
-    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "260B") != NULL,
-          "260B from a program on terminal 2: not measured, stops by name");
+    check(answered(0, 0240) && s_cpu.t == 1 && !s_ctx.halt_requested, "260B on terminal 39, T 1, A 156B: P+1, A 240B (USC2)");
+    call(&s, 0260, "", 0, 1);
+    check(answered(0, 0240) && s_cpu.t == 1 && !s_ctx.halt_requested, "260B on terminal 39, T 1, A 0: P+1, A 240B (USC2)");
     (void)mon_session_serve(before);
 }
 
@@ -1863,6 +1866,13 @@ static void in_buffer_state(void)
     check(answered(0, 0240), "313B T 0: P+1, 240B");
     call(&s, 0313, "", 012345, 2);
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "313B") != NULL, "313B T 2: stops by name");
+    /* From the telnet terminal 39, nothing typed (probe IBSTA, commands USC2, lane 2): as on terminal 1 */
+    mon_session_set_terminal(&s, 047);
+    s_keys = "";
+    call(&s, 0313, "", 012345, 1);
+    check(answered(1, 0) && s_cpu.x == 0 && !s_ctx.halt_requested, "313B on terminal 39, T 1, nothing typed: skip, A 0, X 0 (USC2)");
+    call(&s, 0313, "", 012345, 0);
+    check(answered(0, 0240), "313B on terminal 39, T 0: P+1, 240B (USC2)");
     (void)mon_session_serve(before);
     s_n = 0;
 }

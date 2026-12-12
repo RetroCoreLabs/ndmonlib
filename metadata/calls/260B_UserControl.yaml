@@ -74,10 +74,12 @@ emulation:
   verified:
     - claim: 'ND-100 background program on terminal 1, T 1: back at P+1 with A 240B (ILLEGAL DEVICE TYPE) for A 156B and for A 0; T as it was.'
       evidence: 'nd-lang docs/measurements/user-control-2026-12-07.md, probe USCNA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+    - claim: 'The same from a background program on the telnet terminal 39 (47B): T 1 with A 156B and A 0 back at P+1 with A 240B, T as it was.'
+      evidence: 'nd-lang docs/measurements/user-control-other-terminal-2026-12-12.md, probe USCNA, commands USC2 (lane 2)'
     - claim: 'COS-CONN-TO-E02 calls it at 131256B: LDT (a device, 1 there), LDA (156B there), MON 260, then the same path at P+1 and P+2.'
       evidence: 'the disassembly of NDInsight SINTRAN/XMSG/COS-CONN-TO-E02.PROG, 131251B-131262B, and a headless sintranx run (T 1, A 156B)'
   unverified:
-    - 'What the call does on a device where it does not fail, an RT program, a program on another terminal, the ND-500 form. ndmonlib stops them by name.'
+    - 'What the call does on a device where it does not fail, an RT program, the ND-500 form. ndmonlib stops them by name.'
 calling:
   nd100:
     measured:
@@ -101,3 +103,8 @@ changes:
     old: 'any T other than 1 stops by name'
     new: 'every T measured gave 240B at P+1 (USCNB, USCNC); only an RT program, another terminal and the ND-500 form stop by name'
     why: 'sintranx PLAN.md H11 (UE-RUN-C02)'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'a program on another terminal than 1 stops by name'
+    new: 'the same answers on the telnet terminal 39 as on terminal 1'
+    why: 'COS-CONN-TO-E02 stopped at it in sintranx, where terminals are other than 1; nd-lang probes USCNA and IBSTA with commands USC2 on lane 2 (docs/measurements/user-control-other-terminal-2026-12-12.md)'

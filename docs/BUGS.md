@@ -8,6 +8,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M123 - 260B UserControl and 313B InBufferState stopped on every terminal other than 1 (fixed 2026-12-12)
+
+Both handlers stopped by name for a session not on terminal 1, the same guard as 306B (M122). In sintranx every
+terminal window is another terminal, and COS-CONN-TO-E02 stopped at 260B after the 306B fix. Measured on lane 2
+(nd-lang probes USCNA and IBSTA, commands USC2, `docs/measurements/user-control-other-terminal-2026-12-12.md`):
+terminal 39 gives the same answers as terminal 1. Fixed: only an RT program still stops by name. Test
+test_sessions (user_control, in_buffer_state), 4 checks failed before.
+
+Every handler was searched for a terminal-1-only stop (`terminal_no != 1` and the like). Left: the OPERATOR
+command through 70B (`mon_command_line.c`, "OPERATOR on another terminal than 1 (not measured)"). The other
+matches are measured answers, not stops (2 as the error device on another terminal in 22B, 24B, 162B, 504B,
+36B, 307B, 263B; 254B; the log-in and TAD rules).
+
 ## M122 - 306B GetTerminalMode stopped on every terminal other than 1 (fixed 2026-12-12; free terminal open)
 
 `src/handlers/mon_306B_GetTerminalMode.c` stopped by name for any session not on terminal 1, so

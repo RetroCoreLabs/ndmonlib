@@ -19,9 +19,10 @@
 
 MonResult mon_work_260B_UserControl(MonContext* ctx, MonArgs_260B* a) {
     const MonSession* s = mon_session();
-    if (s->rt_program != NULL || s->terminal_no != 1u) {
-        mon_request_halt(ctx, "UserControl (260B) from an RT program or from a program on another terminal "
-                              "than 1 was not measured");
+    /* From the telnet terminal 39 the same answers as on terminal 1 (nd-lang
+     * docs/measurements/user-control-other-terminal-2026-12-12.md, probe USCNA, commands USC2, lane 2). */
+    if (s->rt_program != NULL) {
+        mon_request_halt(ctx, "UserControl (260B) from an RT program was not measured");
         return MON_ERROR;
     }
     (void)a->DeviceNo;
