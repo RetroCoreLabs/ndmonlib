@@ -1643,7 +1643,25 @@ static int rtproj_load(uint8_t** p, size_t* n, uint32_t* pages, char* why, size_
  * The range: on lane 2 the descriptions from 14773B (DMASRV) up to below 23337B (BAK01) - the RT programs loaded
  * after the system's own. Here those are the RT LOADER's programs (mon_rt.h), so a name in mon_rt is in the range
  * and every other name (BAKnn, no such program) is ILLEGAL RT REFERENCE, as BAK01 and NOSUCH were on lane 2.
- * Not measured, so stopped by name: a file shorter than its count and a name over 8 letters. */
+ * A name over 8 letters: 122226B-122243B take the name from GRPAR (146006B) with OREAD (027227B) for at most 8
+ * bytes (X from -10B, JNC), stop at the ' that ends it, and fill the rest with spaces with OWRIT (027252B); the
+ * block search (122256B-122270B) compares 4 words. So only the first 8 letters are compared; GRTDA (151B) before it
+ * had the whole name.
+ * A file shorter than its count: each block is read with RFILE (MON 117B, 122253B), and an error goes to 122363B,
+ * the path the 0-page file takes (ACC3: NO SUCH PAGE framed after ACCOUNTING ERROR: FILE SYSTEM ERROR:). What 117B
+ * gives past the end is ndmonlib's 117B rule, measured on lane 2 (mon_117B_ReadFromFile.c, probes MONPO, MONPT): a
+ * block inside the last page reads 0 after the file's bytes, one at or after the end of the last page gives NO
+ * SUCH PAGE, one running past the end of the last page is not measured and stops by name. */
+static int rtproj_block(const uint8_t* bytes, size_t n, unsigned b, uint8_t out[RTPROJ_BLOCK_BYTES]) {
+    const uint64_t at = (uint64_t)b * RTPROJ_BLOCK_BYTES;
+    const uint64_t pages_end = ((uint64_t)n + 2047u) / 2048u * 2048u;
+    if (at >= pages_end) return MON_ERR_NO_SUCH_PAGE;
+    if (at + RTPROJ_BLOCK_BYTES > pages_end) return -1;
+    memset(out, 0, RTPROJ_BLOCK_BYTES);
+    if (at < n) memcpy(out, bytes + at, (size_t)((n - at) < RTPROJ_BLOCK_BYTES ? (n - at) : RTPROJ_BLOCK_BYTES));
+    return 0;
+}
+
 static int rt_account(int start, const Fields* f, char* why, size_t why_max) {
     const char* command = start ? "START-RT-ACCOUNT" : "STOP-RT-ACCOUNT";
     char name[FIELD_MAX];
@@ -1673,26 +1691,31 @@ static int rt_account(int start, const Fields* f, char* why, size_t why_max) {
         snprintf(why, why_max, "%s: RTPROJ:DATA's count %o is negative (not measured)", command, count);
         return MON_COMMAND_NOT_SUPPORTED;
     }
-    if (n < (size_t)(count + 1u) * RTPROJ_BLOCK_BYTES) {
-        free(bytes);
-        snprintf(why, why_max, "%s: RTPROJ:DATA shorter than its %u blocks (not measured)", command, count);
-        return MON_COMMAND_NOT_SUPPORTED;
-    }
     MonRtProgram* p = name[0] ? mon_rt_find(name) : NULL;
     const char* message = NULL;
     unsigned block = 0u;
     if (!p) {
         message = "ILLEGAL RT REFERENCE";
-    } else if (strlen(name) > RTPROJ_NAME_BYTES) {
-        free(bytes);
-        snprintf(why, why_max, "%s of %s, a name over 8 letters (not measured)", command, name);
-        return MON_COMMAND_NOT_SUPPORTED;
     } else {
         char padded[RTPROJ_NAME_BYTES];
+        const size_t len = strlen(name) < RTPROJ_NAME_BYTES ? strlen(name) : RTPROJ_NAME_BYTES;
         memset(padded, ' ', sizeof padded);
-        memcpy(padded, name, strlen(name));
+        memcpy(padded, name, len);   /* the first 8 letters (122226B-122243B) */
         for (unsigned b = 1u; b <= count && block == 0u; b++) {
-            if (memcmp(bytes + (size_t)b * RTPROJ_BLOCK_BYTES, padded, RTPROJ_NAME_BYTES) == 0) block = b;
+            uint8_t blk[RTPROJ_BLOCK_BYTES];
+            const int e = rtproj_block(bytes, n, b, blk);
+            if (e < 0) {
+                free(bytes);
+                snprintf(why, why_max, "%s: block %u of RTPROJ:DATA runs past the end of the last page (117B not "
+                         "measured there)", command, b);
+                return MON_COMMAND_NOT_SUPPORTED;
+            }
+            if (e != 0) {
+                free(bytes);
+                mon_command_put_text("\r\nACCOUNTING ERROR: FILE SYSTEM ERROR:");
+                return refuse_framed(e);
+            }
+            if (memcmp(blk, padded, RTPROJ_NAME_BYTES) == 0) block = b;
         }
         if (block == 0u) message = "RT PROG NOT IN FILE";
     }

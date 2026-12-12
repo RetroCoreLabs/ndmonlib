@@ -3747,9 +3747,14 @@ machine's. A value ndmonlib does not keep stops the command by name before anyth
   system keeps no RT accounting (no CPU time per program, no accounting clock, no dump to ACCRT).
   Built 2026-12-12 (ACC3, section 5 of that file): START and STOP with no RTPROJ:DATA (the accounting error framed
   with NO SUCH FILE NAME), with one of 0 pages (the same with NO SUCH PAGE), with a count of 0 (NO RT PROJECTS
-  DEFINED); STOP's messages are START's; a second parameter is not read. Still stop by name: a file shorter than its
-  count, names over 8 letters (START/STOP) or 11 (the list), and which order rules when the file order and the
-  description order differ (mon_rt's order is used).
+  DEFINED); STOP's messages are START's; a second parameter is not read. Built 2026-12-12 from the S3CP carve: a name over 8 letters
+  (START/STOP) has only its first 8 compared (122226B-122243B: at most 8 bytes taken with OREAD, the rest
+  filled with spaces with OWRIT; the search compares 4 words); a file shorter than its count reads each block with
+  117B (122253B), so a block inside the last page reads 0 and one at the end of the last page gives NO SUCH PAGE on
+  the 0-page path (122363B). Test command_line list_rt_commands, 7 checks failed before. Still stop by name: a
+  block that runs past the end of the last page (117B not measured there), names over 11 letters in the list, and
+  which order rules when the file order and the description order differ (mon_rt's order is used). Neither case is
+  measured on lane 2 yet; both rules are the carve's and 117B's.
 - The three commands inside a MODE job with a parameter missing (not measured).
 
 ## M124 - XSGNI with no parameter gave the lowest system-name row, not the local one (fixed 2026-12-12); the XROUT handler carved, its row list not (open)

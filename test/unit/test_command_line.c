@@ -2719,11 +2719,12 @@ static void list_rt_commands(void)
      * ACC2 on lane 2): RTPROJ:DATA in the layout of ND-10315B table II, blocks of 12 words, block 0 word 1 the
      * number of the last block */
     {
-        static const char blocks[] = "\0\004                      "
+        static const char blocks[] = "\0\005                      "
                                      "DMASRV  PROJA           "
                                      "DMAFR   PROJECTBBBBBBBBB"
                                      "DMATO   PC              "
-                                     "XMFIDO  SYSP            ";
+                                     "XMFIDO  SYSP            "
+                                     "DMALONGNPROJL           ";
         char path[1024], fwhy[200];
         FILE *rf;
         check(mon_file_host_path("RTPROJ:DATA", "DATA", path, sizeof path, fwhy, sizeof fwhy) == 0,
@@ -2731,10 +2732,10 @@ static void list_rt_commands(void)
         rf = fopen(path, "wb");
         check(rf != NULL, "RTPROJ:DATA written");
         if (rf != NULL) {
-            (void)fwrite(blocks, 1, 5u * 24u, rf);
+            (void)fwrite(blocks, 1, 6u * 24u, rf);
             (void)fclose(rf);
         }
-        check(sizeof blocks - 1u == 5u * 24u, "five blocks of 24 bytes");
+        check(sizeof blocks - 1u == 6u * 24u, "six blocks of 24 bytes");
     }
     {
         MonRtProgram *a1 = NULL;
@@ -2742,7 +2743,13 @@ static void list_rt_commands(void)
         check(mon_rt_declare("DMAFR", &a1, why, sizeof why) == 0, "DMAFR declared");
         check(mon_rt_declare("DMATO", &a1, why, sizeof why) == 0, "DMATO declared");
         check(mon_rt_declare("DMASL", &a1, why, sizeof why) == 0, "DMASL declared");
+        check(mon_rt_declare("DMALONGNAME", &a1, why, sizeof why) == 0, "DMALONGNAME declared");
+        check(mon_rt_declare("DMASRVXYZ", &a1, why, sizeof why) == 0, "DMASRVXYZ declared");
     }
+    /* a name over 8 letters: its first 8 are compared (S3CP 122226B-122243B, 4 words at 122256B) */
+    told("START-RT-ACCOUNT DMALONGNAME", NULL, NULL, NL);
+    told("STOP-RT-ACCOUNT DMALONGNAME", NULL, NULL, NL);
+    told("START-RT-ACCOUNT DMASRVXYZ", NULL, NULL, NL "RT PROG NOT IN FILE" NL);
     told("LIST-RT-ACCOUNT", NULL, NULL, NL);   /* nothing started: only the empty line */
     told("START-RT-ACCOUNT DMASRV", NULL, NULL, NL);
     told("START-RT-ACCOUNT DMASRV", NULL, NULL, NL);   /* a second time: the same */
@@ -2774,8 +2781,42 @@ static void list_rt_commands(void)
     told("START-RT-ACCOUNT DMASRV,DMAFR", NULL, NULL, NL);
     told("LIST-RT-ACCOUNT", NULL, NULL, NL "DMASRV     PROJA                DMASRV      0 SECS" NL);
     told("STOP-RT-ACCOUNT DMASRV", NULL, NULL, NL);
+    /* a file shorter than its count: RFILE of a block inside the last page reads 0 (no name), one past the last
+     * page NO SUCH PAGE on the path of a 0-page file (122363B; 117B as measured with MONPO) */
+    {
+        static const char shortf[] = "\0\120                      "
+                                     "DMASRV  PROJA           ";
+        char path[1024], fwhy[200];
+        FILE *rf;
+        check(mon_file_host_path("RTPROJ:DATA", "DATA", path, sizeof path, fwhy, sizeof fwhy) == 0, "path again");
+        rf = fopen(path, "wb");
+        if (rf != NULL) {
+            (void)fwrite(shortf, 1, 2u * 24u, rf);
+            (void)fclose(rf);
+        }
+    }
+    told("START-RT-ACCOUNT DMASRV", NULL, NULL, NL);   /* block 1, found before the end */
+    told("STOP-RT-ACCOUNT DMASRV", NULL, NULL, NL);
+    told("START-RT-ACCOUNT DMAFR", NULL, NULL, NL "RT PROG NOT IN FILE" NL);   /* blocks 2-80 in page 0: zeros */
+    {
+        /* 4200 bytes, 3 pages, count 300: blocks of 0 up to block 255; block 256 starts at byte 6144, the end of
+         * the last page */
+        static uint8_t big[4200];
+        char path[1024], fwhy[200];
+        FILE *rf;
+        memset(big, 0, sizeof big);
+        big[0] = 1u;
+        big[1] = 054u;
+        check(mon_file_host_path("RTPROJ:DATA", "DATA", path, sizeof path, fwhy, sizeof fwhy) == 0, "path again");
+        rf = fopen(path, "wb");
+        if (rf != NULL) {
+            (void)fwrite(big, 1, sizeof big, rf);
+            (void)fclose(rf);
+        }
+    }
+    told("START-RT-ACCOUNT DMAFR", NULL, NULL, NL "ACCOUNTING ERROR: FILE SYSTEM ERROR:" NL "NO SUCH PAGE" NL NL);
     check(mon_rt_free("DMASRV") == 0 && mon_rt_free("DMAFR") == 0 && mon_rt_free("DMATO") == 0 &&
-              mon_rt_free("DMASL") == 0,
+              mon_rt_free("DMASL") == 0 && mon_rt_free("DMALONGNAME") == 0 && mon_rt_free("DMASRVXYZ") == 0,
           "the accounted programs freed");
     told("DELETE-FILE RTPROJ:DATA", NULL, NULL, "");
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 after the RT lists");
