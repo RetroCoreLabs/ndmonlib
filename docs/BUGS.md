@@ -8,6 +8,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12; one case open)
+
+SINTRAN III decides break or byte when the ESCAPE is TYPED, from 5IESC at that moment: an ESCAPE typed while 323B
+has escape off is stored as 33B and the next 1B gives 33B even after escape is on again (nd-lang
+`docs/measurements/escape-during-323b-loop-lane2-2026-12-12.md`, PESS traced: `SE000033`; sintranx S79). ndmonlib
+left typed bytes in the console until a read or poll moved them, so the choice was made at the read. Fixed in
+`mon_escape_enabled_of`: before 5IESC is cleared on the served session's own terminal, the bytes typed while it
+was set are moved into the buffer (mon_tin_arrive) by the rule of that time. Test test_sessions
+escape_typed_while_off (1 check failed before).
+Open: an ESCAPE typed while escape was ON but still in the console when 5IESC is SET (nothing polled between)
+is later moved in as a byte; on lane 2 it would have broken the program at once. Needs the time a byte was
+typed, which the console does not give.
+
 ## M126 - 111B SetClock is built for the ND-500 form only; parts of UPDAT are not carved (2026-12-12)
 
 Built from the bytes of the worker UPDAT (025-S3IRPIT 041147B, MCTAB[111B] 044-S3IDPIT 005731B): the limit

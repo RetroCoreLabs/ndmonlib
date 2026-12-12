@@ -1287,6 +1287,31 @@ static void typed_session(MonSession *s, int32_t bs, int32_t es)
     echo_clear();
 }
 
+/* An ESCAPE typed while 5IESC is set (escape off, as inside 323B) is an ordinary byte 33B, and the read after
+ * escape is on again takes it as that byte, not as a break: the choice is made when the byte is typed (nd-lang
+ * docs/measurements/escape-during-323b-loop-lane2-2026-12-12.md, probe PESS traced: SE000033). An ESCAPE typed
+ * with escape on stays a break. */
+static void escape_typed_while_off(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    uint8_t b = 0;
+    bool brk = false;
+    typed_session(&s, 0, 0);
+    mon_set_escape_enabled(1u, false);
+    s_keys = "\033";
+    mon_set_escape_enabled(1u, true);
+    check(mon_tin_take(false, &b, &brk) == MON_TIN_BYTE && b == 033u,
+          "ESCAPE typed with escape off, read after escape is on: the byte 33B, no break");
+    mon_terminal_state_reset();
+    typed_session(&s, 0, 0);
+    s_keys = "\033";
+    check(mon_tin_take(false, &b, &brk) == MON_TIN_ESCAPE, "ESCAPE typed with escape on: a break");
+    mon_terminal_state_reset();
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 /* The count break of TBREAK (XC-P2-1.NPL lines 73-86, 026151B..026232B): with a break table, a
  * character that does not break by the table breaks when NCBRK reaches BRKMAX; NCBRK is then 0.
  * The driver turns its echo off at that break as at any other (13-MRES-SINI.NPL lines 89-95), so
@@ -1974,6 +1999,7 @@ int main(void)
     escape_break();
     echo_apart();
     count_break();
+    escape_typed_while_off();
     all_echoed();
     vtm_key_timing();
     escape_local_function();

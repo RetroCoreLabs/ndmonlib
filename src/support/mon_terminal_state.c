@@ -8,6 +8,7 @@
 
 #include "mon_host_services.h"
 #include "mon_terminal_state.h"
+#include "mon_terminal_input.h"
 #include "mon_device_records.h"
 #include "mon_session.h"
 #include "mon_errors.h"
@@ -1147,6 +1148,14 @@ void mon_escape_enabled_of(MonSession* s, uint32_t device_no, bool enabled) {
     TerminalState* state = &s->terminals[device_no];
     MonDeviceRecord* r = record_of(s, device_no);
     state->initialized = true;
+    /* SINTRAN III's driver looks at 5IESC when a byte is TYPED (CALL ESCAPE, MP-P2-TERM-DRIV 054756B, on
+     * every byte as it comes in): an ESCAPE typed while the bit is set is stored as an ordinary 33B and a
+     * later read gives that byte even after the bit is cleared (lane 2, nd-lang
+     * docs/measurements/escape-during-323b-loop-lane2-2026-12-12.md, PESS traced: SE000033). Here typed
+     * bytes wait in the console until something moves them in (mon_tin_arrive), so the bytes typed while
+     * escape was off are moved into the buffer, by the rule of that time, before escape goes on again.
+     * Only for the served session's own terminal, whose console this is. */
+    if (enabled && device_no == 1u && s == mon_session() && !mon_escape_enabled_in(s, device_no)) mon_tin_arrive();
     if (r) {
         r->dflag = (uint16_t)(enabled ? (r->dflag & ~MON_DFLAG_5IESC) : (r->dflag | MON_DFLAG_5IESC));
     } else {
