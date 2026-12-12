@@ -17,6 +17,7 @@
 #define NDMON_MON_HOST_FILES_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -69,6 +70,13 @@ int  mon_hf_make_dir(const char* path);
 int  mon_hf_remove_dir(const char* path);
 int  mon_hf_remove(const char* path);
 int  mon_hf_rename(const char* from, const char* to);
+
+/* The names in folder dir, from the host's list, in the order it gives them (never "." or ".."):
+ * 0 and *names (free with mon_hf_names_free), 1 no such folder (*names NULL, *count 0), -1 cannot
+ * read or out of memory. Names longer than 255 bytes are skipped (no SINTRAN file has one). */
+typedef char MonHostName[256];
+int  mon_hf_names(const char* dir, MonHostName** names, size_t* count);
+void mon_hf_names_free(MonHostName* names);
 
 #ifdef __cplusplus
 }

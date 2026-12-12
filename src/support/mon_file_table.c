@@ -713,35 +713,36 @@ static int sintran_resolve_abbrev(const char* host_path, char* resolved, size_t 
         want_type[0] = '\0';
     }
 
-    DIR* d = opendir(dir);
-    if (!d) return -46;
+    MonHostName* hn = NULL;
+    size_t hn_n = 0, hi;
+    if (mon_hf_names(dir, &hn, &hn_n) != 0) return -46;
 
     int matches = 0;
     /* The directory (under 256 bytes, above), '/', and a directory entry (at most 255). */
     char found[sizeof(dir) + 1u + 256u];
     found[0] = '\0';
-    struct dirent* de;
-    while ((de = readdir(d)) != NULL) {
-        if (de->d_name[0] == '.') continue;
+    for (hi = 0; hi < hn_n; hi++) {
+        const char* const dname = hn[hi];
+        if (dname[0] == '.') continue;
         /* NAME.TYPE.xat (and .xat.bad, .xat.tmp) is the side file of NAME.TYPE, never a
          * SINTRAN file: split at the last dot it would be a file NAME.TYPE of type xat and
          * make an abbreviation ambiguous (mon_xat.h). */
-        if (mon_xat_is_side_file(de->d_name)) continue;
+        if (mon_xat_is_side_file(dname)) continue;
 
         char have_name[128], have_type[32];
-        const char* hdot = strrchr(de->d_name, '.');
+        const char* hdot = strrchr(dname, '.');
         if (hdot) {
-            size_t nlen = (size_t)(hdot - de->d_name);
+            size_t nlen = (size_t)(hdot - dname);
             if (nlen >= sizeof(have_name)) continue;
-            memcpy(have_name, de->d_name, nlen);
+            memcpy(have_name, dname, nlen);
             have_name[nlen] = '\0';
             /* A host file whose name or type does not fit is skipped, not cut: a cut type
              * matched a wanted type it was not. */
             if (strlen(hdot + 1) >= sizeof(have_type)) continue;
             memcpy(have_type, hdot + 1, strlen(hdot + 1) + 1u);
         } else {
-            if (strlen(de->d_name) >= sizeof(have_name)) continue;
-            memcpy(have_name, de->d_name, strlen(de->d_name) + 1u);
+            if (strlen(dname) >= sizeof(have_name)) continue;
+            memcpy(have_name, dname, strlen(dname) + 1u);
             have_type[0] = '\0';
         }
 
@@ -750,14 +751,14 @@ static int sintran_resolve_abbrev(const char* host_path, char* resolved, size_t 
         int tres = sintran_comps(want_type, have_type);
         if (tres == SINTRAN_NO_MATCH) continue;
 
-        snprintf(found, sizeof(found), "%s/%s", dir, de->d_name);
+        snprintf(found, sizeof(found), "%s/%s", dir, dname);
         if (nres == SINTRAN_EXACT_MATCH && tres == SINTRAN_EXACT_MATCH) {
             matches = 1;
             break;                       /* exact wins outright, scan stops */
         }
         matches++;                       /* 056535 MIN ,B41 */
     }
-    closedir(d);
+    mon_hf_names_free(hn);
 
     if (matches == 0) return -46;        /* 056 No such file name */
     if (matches > 1) return -47;         /* 057 Ambiguous file name */
@@ -1068,18 +1069,22 @@ int mon_dump_host_create(const char* folder, const char* name, char* path, size_
 }
 
 int mon_dump_host_list(const char* folder, char (*names)[20], size_t max, size_t* count) {
-    DIR* d = opendir(folder);
-    struct dirent* de;
+    MonHostName* hn = NULL;
+    size_t hn_n = 0, hi;
+    int r;
     *count = 0;
-    if (!d) return errno == ENOENT ? 0 : -1; /* no folder yet: no dumps */
-    while ((de = readdir(d)) != NULL && *count < max) {
-        const size_t n = strlen(de->d_name);
-        if (n < 6 || n - 5u >= sizeof names[0] || strcmp(de->d_name + n - 5u, ".DUMP") != 0) continue;
-        memcpy(names[*count], de->d_name, n - 5u);
+    r = mon_hf_names(folder, &hn, &hn_n);
+    if (r == 1) return 0; /* no folder yet: no dumps */
+    if (r != 0) return -1;
+    for (hi = 0; hi < hn_n && *count < max; hi++) {
+        const char* const dname = hn[hi];
+        const size_t n = strlen(dname);
+        if (n < 6 || n - 5u >= sizeof names[0] || strcmp(dname + n - 5u, ".DUMP") != 0) continue;
+        memcpy(names[*count], dname, n - 5u);
         names[*count][n - 5u] = '\0';
         (*count)++;
     }
-    closedir(d);
+    mon_hf_names_free(hn);
     return 0;
 }
 
@@ -1346,26 +1351,27 @@ static int number_unnumbered_files(const char* owner, const char* dir, const cha
     typedef char NameType[100];
     NameType* names;
     size_t n = 0, cap = 64, i;
-    DIR* d = opendir(dir);
-    struct dirent* de;
+    MonHostName* hn = NULL;
+    size_t hn_n = 0, hi;
     int ok = 1;
-    if (!d) return 0;
+    if (mon_hf_names(dir, &hn, &hn_n) != 0) return 0;
     names = malloc(sizeof *names * cap);
-    if (!names) { closedir(d); return -1; }
-    while ((de = readdir(d)) != NULL) {
-        if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name)) continue;
-        if (!strrchr(de->d_name, '.')) continue; /* a host file with no type is no SINTRAN file */
+    if (!names) { mon_hf_names_free(hn); return -1; }
+    for (hi = 0; hi < hn_n; hi++) {
+        const char* const dname = hn[hi];
+        if (dname[0] == '.' || mon_xat_is_side_file(dname)) continue;
+        if (!strrchr(dname, '.')) continue; /* a host file with no type is no SINTRAN file */
         if (n == cap) {
             NameType* more = realloc(names, sizeof *names * cap * 2u);
             if (!more) { ok = 0; break; }
             names = more;
             cap *= 2u;
         }
-        if (!host_name_type(de->d_name, names[n], sizeof names[n])) continue;
+        if (!host_name_type(dname, names[n], sizeof names[n])) continue;
         if (skip && strcmp(names[n], skip) == 0) continue;
         n++;
     }
-    closedir(d);
+    mon_hf_names_free(hn);
     qsort(names, n, sizeof names[0], name_type_order);
     for (i = 0; ok && i < n; i++) {
         unsigned di, ui, oi;
@@ -4612,8 +4618,8 @@ int mon_file_list(const char* user, const char* name, const char* type, MonFileL
     char me_upper[SINTRAN_MAX_USER + 1];
     char probe[128], host[512], dir[512], path[1024], text[200];
     const char* sep;
-    DIR* d;
-    struct dirent* de;
+    MonHostName* hn = NULL;
+    size_t hn_n = 0, hi;
     size_t n = 0;
     int r = current_user_upper(me_upper, why, why_max);
     if (r) return r;
@@ -4625,27 +4631,27 @@ int mon_file_list(const char* user, const char* name, const char* type, MonFileL
     if (!sep || (size_t)(sep - host) >= sizeof dir) return delete_stop(why, why_max, "the user folder does not fit a host path");
     memcpy(dir, host, (size_t)(sep - host));
     dir[sep - host] = '\0';
-    d = opendir(dir);
-    if (!d) return 0; /* a user with no folder has no files */
+    if (mon_hf_names(dir, &hn, &hn_n) != 0) return 0; /* a user with no folder has no files */
     /* Files the host put there with no number get theirs in name order, not in the order the
      * host lists the folder (object_index_at_create gives a made file its number at once). */
     if (number_unnumbered_files(user, dir, NULL) != 0) {
-        closedir(d);
+        mon_hf_names_free(hn);
         snprintf(text, sizeof text, "no object index for a file of %s: " MON_CONFIG_USER_FILE
                  " could not be read or written", user);
         return delete_stop(why, why_max, text);
     }
-    while ((de = readdir(d)) != NULL) {
+    for (hi = 0; hi < hn_n; hi++) {
+        const char* const dname = hn[hi];
         char hname[64], htype[32], name_type[100];
         const char* dot;
         unsigned di, ui, oi;
         size_t k, nlen;
-        if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name)) continue;
-        dot = strrchr(de->d_name, '.');
+        if (dname[0] == '.' || mon_xat_is_side_file(dname)) continue;
+        dot = strrchr(dname, '.');
         if (!dot) continue; /* a host file with no type is no SINTRAN file */
-        nlen = (size_t)(dot - de->d_name);
+        nlen = (size_t)(dot - dname);
         if (nlen == 0 || nlen >= sizeof hname || strlen(dot + 1) >= sizeof htype) continue;
-        for (k = 0; k < nlen; k++) hname[k] = (char)toupper((unsigned char)de->d_name[k]);
+        for (k = 0; k < nlen; k++) hname[k] = (char)toupper((unsigned char)dname[k]);
         hname[nlen] = '\0';
         for (k = 0; dot[1 + k]; k++) htype[k] = (char)toupper((unsigned char)dot[1 + k]);
         htype[k] = '\0';
@@ -4654,7 +4660,7 @@ int mon_file_list(const char* user, const char* name, const char* type, MonFileL
          * FMAC-1408D:BPUN and F1 to F4, HELLO:C both HELLO:C and HELLO:CAT (r3). */
         if (sintran_comps(name, hname) == SINTRAN_NO_MATCH) continue;
         if (sintran_comps(type, htype) == SINTRAN_NO_MATCH) continue;
-        snprintf(path, sizeof path, "%s/%s", dir, de->d_name);
+        snprintf(path, sizeof path, "%s/%s", dir, dname);
         if (strcmp(user, me_upper) != 0) {
             unsigned tier;
             char rwhy[200];
@@ -4663,27 +4669,27 @@ int mon_file_list(const char* user, const char* name, const char* type, MonFileL
              * were listed (r3). That a file is left out because the user may not read it is an
              * inference from that one case. */
             if (mon_rights_for_user(path, me_upper, &tier, rwhy, sizeof rwhy) != 0) {
-                closedir(d);
+                mon_hf_names_free(hn);
                 return delete_stop(why, why_max, rwhy);
             }
             if (!(tier & MON_RIGHT_R)) continue;
         }
         snprintf(name_type, sizeof name_type, "%s:%s", hname, htype);
         if (!mon_config_get_object_index(user, name_type, &di, &ui, &oi)) {
-            closedir(d);
+            mon_hf_names_free(hn);
             snprintf(text, sizeof text, "no object index for (%s)%s in " MON_CONFIG_USER_FILE,
                      user, name_type);
             return delete_stop(why, why_max, text);
         }
         if (n >= max) {
-            closedir(d);
+            mon_hf_names_free(hn);
             return delete_stop(why, why_max, "more files than the listing holds");
         }
         snprintf(out[n].name_type, sizeof out[n].name_type, "%s", name_type);
         out[n].object_index = oi;
         n++;
     }
-    closedir(d);
+    mon_hf_names_free(hn);
     /* In the order of the object index: FILE 0, 1, 2 ... as the files were put on the pack,
      * SYSTEM's HELLO files as FILE 28, 55, 56, 62, 82 (ndtool's octal slots 34, 67, 70, 76,
      * 122; r3). */
@@ -5063,17 +5069,18 @@ static int info_host_path(const char* owner, const char* name_type, char* path, 
     if (!mon_hf_exists(path)) {
         const char* sep = host_last_separator(path);
         const size_t dlen = sep ? (size_t)(sep - path) : 0u;
-        struct dirent* de;
+        MonHostName* hn = NULL;
+        size_t hn_n = 0, hi;
         int hit = 0;
-        DIR* d;
         snprintf(dir, sizeof dir, "%.*s", (int)dlen, path);
-        d = sep ? opendir(dir) : NULL;
-        while (d && !hit && (de = readdir(d)) != NULL) {
-            if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name)) continue;
-            if ((size_t)snprintf(found, sizeof found, "%s/%s", dir, de->d_name) >= sizeof found) continue;
+        if (sep) (void)mon_hf_names(dir, &hn, &hn_n); /* none: no file found */
+        for (hi = 0; !hit && hi < hn_n; hi++) {
+            const char* const dname = hn[hi];
+            if (dname[0] == '.' || mon_xat_is_side_file(dname)) continue;
+            if ((size_t)snprintf(found, sizeof found, "%s/%s", dir, dname) >= sizeof found) continue;
             hit = host_name_type(found, have, sizeof have) && strcasecmp(have, name_type) == 0;
         }
-        if (d) closedir(d);
+        mon_hf_names_free(hn);
         if (!hit) return MON_ERR_NO_SUCH_FILE_NAME;
         if ((size_t)snprintf(path, size, "%s", found) >= size) return -1;
     }
@@ -5344,8 +5351,8 @@ int mon_file_pages_used(uint32_t* pages, char* why, size_t why_max) {
     uint64_t sum = 0;
     for (size_t at = 0; mon_config_get_user_at(at, name, sizeof name) == 1; at++) {
         const char* sep;
-        DIR* d;
-        struct dirent* de;
+        MonHostName* hn = NULL;
+        size_t hn_n = 0, hi;
         snprintf(probe, sizeof probe, "(%s)X", name);
         if (mon_translate_path(probe, "X", host, sizeof host) != 0) {
             snprintf(why, why_max, "the folder of user %s does not fit a host path", name);
@@ -5358,21 +5365,21 @@ int mon_file_pages_used(uint32_t* pages, char* why, size_t why_max) {
         }
         memcpy(dir, host, (size_t)(sep - host));
         dir[sep - host] = '\0';
-        d = opendir(dir);
-        if (!d) continue; /* a user with no folder has no files */
-        while ((de = readdir(d)) != NULL) {
+        if (mon_hf_names(dir, &hn, &hn_n) != 0) continue; /* a user with no folder has no files */
+        for (hi = 0; hi < hn_n; hi++) {
+            const char* const dname = hn[hi];
             uint32_t p = 0;
             /* the host files mon_file_list takes as SINTRAN files: not hidden, not a side file,
              * with a type */
-            if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name) || !strrchr(de->d_name, '.')) continue;
-            snprintf(path, sizeof path, "%s/%s", dir, de->d_name);
+            if (dname[0] == '.' || mon_xat_is_side_file(dname) || !strrchr(dname, '.')) continue;
+            snprintf(path, sizeof path, "%s/%s", dir, dname);
             if (mon_file_host_pages(path, &p, why, why_max) != 0) {
-                closedir(d);
+                mon_hf_names_free(hn);
                 return -1;
             }
             sum += p;
         }
-        closedir(d);
+        mon_hf_names_free(hn);
     }
     if (sum > UINT32_MAX) {
         snprintf(why, why_max, "the pages of all files are more than 32 bits hold");
@@ -5548,8 +5555,8 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
     char me_upper[SINTRAN_MAX_USER + 1], owner[SINTRAN_MAX_USER + 1], name[SINTRAN_MAX_USER + 1];
     char probe[128], host[512], dir[512], path[1024], name_type[100], found[100], text[300];
     const char* sep;
-    DIR* d;
-    struct dirent* de;
+    MonHostName* hn = NULL;
+    size_t hn_n = 0, hi;
     unsigned di, ui, oi;
     size_t at;
     int r = current_user_upper(me_upper, why, why_max);
@@ -5580,21 +5587,21 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
         return delete_stop(why, why_max, "the user folder does not fit a host path");
     memcpy(dir, host, (size_t)(sep - host));
     dir[sep - host] = '\0';
-    d = opendir(dir);
-    if (!d) return MON_ERR_OBJECT_ENTRY_NOT_USED; /* a user with no folder has no files */
+    if (mon_hf_names(dir, &hn, &hn_n) != 0) return MON_ERR_OBJECT_ENTRY_NOT_USED; /* a user with no folder has no files */
     if (number_unnumbered_files(owner, dir, NULL) != 0) {
-        closedir(d);
+        mon_hf_names_free(hn);
         snprintf(text, sizeof text, "no object index for a file of %s: " MON_CONFIG_USER_FILE
                  " could not be read or written", owner);
         return delete_stop(why, why_max, text);
     }
     found[0] = '\0';
-    while ((de = readdir(d)) != NULL) {
-        if (de->d_name[0] == '.' || mon_xat_is_side_file(de->d_name) || !strrchr(de->d_name, '.')) continue;
-        if ((size_t)snprintf(path, sizeof path, "%s/%s", dir, de->d_name) >= sizeof path) continue;
+    for (hi = 0; hi < hn_n; hi++) {
+        const char* const dname = hn[hi];
+        if (dname[0] == '.' || mon_xat_is_side_file(dname) || !strrchr(dname, '.')) continue;
+        if ((size_t)snprintf(path, sizeof path, "%s/%s", dir, dname) >= sizeof path) continue;
         if (!host_name_type(path, name_type, sizeof name_type)) continue;
         if (!mon_config_get_object_index(owner, name_type, &di, &ui, &oi)) {
-            closedir(d);
+            mon_hf_names_free(hn);
             snprintf(text, sizeof text, "no object index for (%s)%s in " MON_CONFIG_USER_FILE, owner, name_type);
             return delete_stop(why, why_max, text);
         }
@@ -5603,7 +5610,7 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
             break;
         }
     }
-    closedir(d);
+    mon_hf_names_free(hn);
     if (!found[0]) return MON_ERR_OBJECT_ENTRY_NOT_USED;
     if (info_host_path(owner, found, path, sizeof path) != 0)
         return delete_stop(why, why_max, "215B: the host file went away");

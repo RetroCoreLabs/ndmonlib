@@ -9,6 +9,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -150,3 +151,51 @@ int mon_hf_rename(const char* from, const char* to)
     if (!from || !to) return -1;
     return h->rename ? h->rename(h->ctx, from, to) : missing("rename", from);
 }
+
+typedef struct NameList {
+    MonHostName* names;
+    size_t       count;
+    size_t       cap;
+    int          failed;
+} NameList;
+
+static int add_name(void* user, const char* name)
+{
+    NameList* l = (NameList*)user;
+    const size_t n = strlen(name);
+    if (n >= sizeof l->names[0]) return 0; /* skipped: no SINTRAN file has a name this long */
+    if (l->count == l->cap) {
+        const size_t cap = l->cap ? l->cap * 2u : 64u;
+        MonHostName* more = (MonHostName*)realloc(l->names, cap * sizeof *more);
+        if (!more) {
+            l->failed = 1;
+            return 1;
+        }
+        l->names = more;
+        l->cap = cap;
+    }
+    memcpy(l->names[l->count++], name, n + 1u);
+    return 0;
+}
+
+int mon_hf_names(const char* dir, MonHostName** names, size_t* count)
+{
+    NameList l = {NULL, 0u, 0u, 0};
+    int r;
+    *names = NULL;
+    *count = 0;
+    r = mon_hf_list(dir, add_name, &l);
+    if (r != 0 || l.failed) {
+        free(l.names);
+        return l.failed ? -1 : r;
+    }
+    *names = l.names;
+    *count = l.count;
+    return 0;
+}
+
+void mon_hf_names_free(MonHostName* names)
+{
+    free(names);
+}
+

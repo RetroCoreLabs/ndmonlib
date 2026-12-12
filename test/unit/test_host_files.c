@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "mon_config.h"
+#include "mon_file_table.h"
 #include "mon_host_files.h"
 #include "mon_host_services.h"
 #include "mon_path.h"
@@ -46,6 +47,10 @@ static int fake_stat(void* ctx, const char* path, MonHostStat* out)
 static int fake_list(void* ctx, const char* dir, MonHostListFn fn, void* user)
 {
     (void)ctx;
+    if (strcmp(dir, ROOT "/DUMPS") == 0) {
+        if (fn(user, "README.TXT") == 0 && fn(user, "CRASH-1.DUMP") == 0) (void)fn(user, "CRASH-2.DUMP");
+        return 0;
+    }
     if (strcmp(dir, ROOT "/GUEST") != 0) return 1;
     (void)fn(user, "LETTER.SYMB");
     return 0;
@@ -113,6 +118,15 @@ int main(void)
     check(mon_remove_empty_directory(ROOT "/GUEST") == 0 && strcmp(s_removed_dir, ROOT "/GUEST") == 0,
           "the folder is removed by the host");
     check(!mon_host_not_plain(ROOT "/SYSTEM/PROG.DATA"), "a plain file by the host's stat");
+
+    {
+        char dumps[4][20];
+        size_t n = 0;
+        check(mon_dump_host_list(ROOT "/DUMPS", dumps, 4, &n) == 0 && n == 2 &&
+                  strcmp(dumps[0], "CRASH-1") == 0 && strcmp(dumps[1], "CRASH-2") == 0,
+              "a folder listing of the file layer (the dumps) comes from the host");
+        check(mon_dump_host_list(ROOT "/NOBODY", dumps, 4, &n) == 0 && n == 0, "no folder: no dumps");
+    }
 
     mon_host_services_set(NULL);
     check(mon_host_files() == mon_host_files_builtin(), "table taken away: the built-in again");

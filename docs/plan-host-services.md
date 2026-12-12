@@ -1,9 +1,14 @@
 # Plan: one host-services table, and SINTRAN directories from the host
 
-Next: step 3 (nd100x, nd500x, sintranx set the table at start). Outstanding work only. Built: the table
-(`include/ndmon/mon_host_services.h`, test `host_services`) with entries rt, slicer, fa_client and
-directories; `mon_host_services_set` hands rt and slicer to the old setters, and
-`mon_fa_client_set_host_from_services` hands the fa_client entry on. The old setters stay as they are.
+Next: step 3 (bytes of open files through the host). Outstanding work only. Built so far:
+
+- the table, `include/ndmon/mon_host_services.h` (test `host_services`): entries session (the default hooks of
+  a session that set none of its own), rt, slicer, fa_client, directories. `mon_host_services_set` hands rt
+  and slicer to the old setters; `mon_fa_client_set_host_from_services` hands fa_client on. The old setters
+  stay and work.
+- the directories entry, `include/ndmon/mon_host_files.h` (test `host_files`, a fake host for a root that is
+  not on the disc): what is done to a PATH. `mon_path.c` and the path work of `mon_file_table.c` and
+  `mon_xat.c` go through it; with no entry the built-in answers from host folders as before.
 
 Owner's order (2026-12-12, passed on by the coordinating session): one host-services table in ndmonlib; the
 five host hooks of today become its entries; the callers in nd100x, nd500x and sintranx move through it in the
@@ -55,31 +60,49 @@ const MonHostServices *mon_host_services(void);
 
 ## 3. The directory entry
 
-What it must answer (SINTRAN rules: sintranx `src/docs/plan-directories.md` section 1):
+### 3.1 Built: what is done to a path (`mon_host_files.h`)
+
+A path is the one `mon_translate_path` makes (the SINTRAN root, the user, `NAME.TYPE`). The host decides what
+it is. This is the API sintranx fills in (sintranx PLAN I1):
 
 ```c
-typedef struct MonDirectoryInfo {
-    char     name[17];     /* as SINTRAN prints it (alias or the disc's own) */
-    uint16_t index;        /* directory index */
-    bool     main, is_default, read_only;
-} MonDirectoryInfo;
-
+typedef struct MonHostStat {
+    bool exists, is_dir, is_plain;   /* is_plain: not a folder, device, FIFO or socket */
+    uint64_t size;
+    int64_t mtime, atime, ctime;      /* seconds since 1970 UTC; ctime is used as the SINTRAN created date */
+} MonHostStat;
+typedef int (*MonHostListFn)(void *user, const char *name);       /* nonzero: stop */
 typedef struct MonDirectoryHost {
     void *ctx;
-    /* The entered directories, by index order. */
-    size_t (*count)(void *ctx);
-    int    (*entry)(void *ctx, size_t i, MonDirectoryInfo *out);
-    /* A directory name as typed (whole or short) to its index: 0, or the SINTRAN error
-     * 026B DIRECTORY NOT ENTERED / 027B AMBIGUOUS DIRECTORY NAME. */
-    int    (*find)(void *ctx, const char *name, uint16_t *index);
-    /* Where the files of user on directory index live, for the file layer. */
-    int    (*user_folder)(void *ctx, uint16_t index, const char *user, char *path, size_t max);
+    int (*stat)(void *ctx, const char *path, MonHostStat *out);      /* 0 (exists may be false), -1 */
+    int (*list)(void *ctx, const char *dir, MonHostListFn fn, void *user); /* 0, 1 no folder, -1 */
+    int (*make_dir)(void *ctx, const char *path);    /* 0 made or already a folder */
+    int (*remove_dir)(void *ctx, const char *path);  /* 0 removed or not there */
+    int (*remove)(void *ctx, const char *path);      /* 0 removed */
+    int (*rename)(void *ctx, const char *from, const char *to);
 } MonDirectoryHost;
+/* set: MonHostServices.directories = &ops; mon_host_services_set(&services); */
 ```
 
-- Shell mode (no host entry): one directory, PACK-ONE, index 0, main and default, the SINTRAN root as today;
-  `mon_translate_path_lookup` keeps its own-directory-then-SYSTEM order.
-- sintranx: answers from its directory mounts; under each mount the users are the only first level.
+Every function is needed when the entry is set; a NULL one fails (-1) with a log line naming it.
+`mon_host_files_builtin()` gives the host-folder answers, for a host that keeps some paths in folders.
+
+Still on the host directly, each to move:
+
+- the bytes of open files: `mon_host_open` gives a `FILE*` that `mon_file_table.c` reads, writes, seeks and
+  truncates (about 40 places), and `mon_xat.c` writes its side file through a temp file and a rename;
+- the private folder (`host_mkdir_private`, mode 0700), the same-file test by device and inode
+  (`mon_file_table.c` near line 127), the delete check that reads nanosecond times (`mon_file_delete`);
+- outside the file table: `mon_parity.c`, `mon_dump.c` (one stat each), `mon_command.c` and the 256B/257B
+  handlers (one exists test each), `mon_terminal_types.c` (reads its own data folder), `mon_config.c`
+  (`USERS.JSON`), `mon_segments.c`.
+
+### 3.2 Not built: the list of directories
+
+What SINTRAN asks about directories (sintranx `src/docs/plan-directories.md` section 1): the entered
+directories, a name as typed (whole or short) to its index, 026B DIRECTORY NOT ENTERED, 027B AMBIGUOUS
+DIRECTORY NAME. To add to the entry: `count`, `entry` (name, index, main, default, read-only) and `find`.
+Shell mode: one directory, PACK-ONE, index 0, main and default.
 
 **Decided (owner rule 2026-12-11, applied 2026-12-12): ndmonlib always talks to the sintranx kernel, and
 the kernel talks to servers.** So to ndmonlib a directory is not a host folder. The directory entry gives
@@ -96,8 +119,11 @@ local-folder lookup of today (and may later use norskdata-ndfs). No ndfs code in
 
 ## 4. Steps
 
-1. The table type, `mon_host_services_set`, a test that sets and reads every entry. Nothing moves.
-2. Each of the five hooks reads its entry; its `*_set_host` writes the entry. Existing tests unchanged.
-3. nd100x, nd500x, sintranx: one `mon_host_services_set` at start in place of the separate calls; pins moved.
-4. The directory entry, shell-mode implementation, a test with a fake host of two directories (find by whole
-   and short name, 026B, 027B, user folder); `mon_translate_path*` ask it. API reported to sintranx (PLAN I1).
+3. The bytes of open files through the entry: an open-file handle with read, write, seek, size, truncate,
+   flush, close in place of `FILE*` in `mon_file_table.c` and the handlers that seek (62B, 74B); the side file
+   of `mon_xat.c`. The built-in keeps the `mon_host_open` checks (no device, never waits).
+4. The rest of section 3.1's list.
+5. The list of directories (3.2), with a fake host of two directories: find by whole and short name, 026B,
+   027B.
+6. nd100x, nd500x, sintranx set the table at start (one `mon_host_services_set`) in place of the separate
+   calls; pins moved. The old setters stay until Ronny says otherwise.
