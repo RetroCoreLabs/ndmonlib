@@ -7,8 +7,8 @@
   "not_started": 26,
   "state": {
    "validated": 21,
-   "in progress": 105,
-   "stub": 116,
+   "in progress": 106,
+   "stub": 115,
    "not started": 26
   },
   "with_variants": 4,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 242,
-    "calls_running": 126,
+    "calls_running": 127,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 242,
-    "calls_running": 126,
+    "calls_running": 127,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -4613,6 +4613,11 @@
      "date": "2026-12-12",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -7501,12 +7506,12 @@
    "yaml": "metadata/calls/111B_SetClock.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_111B_SetClock"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_111B_SetClock.c",
-   "stop_sites": 0,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
      "has_form": false,
@@ -7539,19 +7544,37 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
-   "tests": [],
+   "bugs": [
+    {
+     "id": "M126",
+     "title": "111B SetClock is built for the ND-500 form only; parts of UPDAT are not carved (2026-12-12)",
+     "state": "not stated"
+    }
+   ],
+   "tests": [
+    "test_111B_set_clock"
+   ],
    "variants": null,
    "changes": [
     {
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 8
   },
   {
    "octal": "112B",
