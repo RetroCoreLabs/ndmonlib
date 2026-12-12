@@ -10,7 +10,7 @@
  *
  * Reference: SINTRAN III Monitor Calls (ND-60.228.2 EN), Appendix A,
  *            "Error Returns from SINTRAN III Background Programs".
- *            /mnt/e/Dev/Ronny/NDInsight/Developer/MON/Monitor Calls.md
+ *            NDInsight repository: Developer/MON/Monitor Calls.md
  *
  * Do NOT invent error numbers. Every value here is quoted from that table.
  */

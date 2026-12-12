@@ -374,7 +374,7 @@ MonResult mon_work_256B_FullFileName(MonContext* ctx, MonArgs_256B* a) {
      * the canonical name it hands back carries that ;VERSION field. Byte-verified in
      * the S3FS carve: FLPAR/MDEAB resolver + GFILI @057173 version chain
      * (057276 "no version requested -> pick default", framing NAME:TYPE;VERSION) --
-     *   /mnt/e/Dev/Ronny/NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/
+     *   NDInsight repository: tools/sintran-segment-carver/versions/L-VSX-500/re/
      *     segments-ref/006-S3FS/{CARVE-ANSWER-FLPAR-MDEAB-FOR-IMPLEMENTER,
      *                            GFILI-COMPLETE-CARVE}.md
      * The ND Linker relies on this: `LOAD B:NRF` resolved to version-less "B:NRF" was
@@ -453,7 +453,7 @@ MonResult mon_work_256B_FullFileName(MonContext* ctx, MonArgs_256B* a) {
     /* K=CLEAR on success. An earlier revision set K=1 here, justified by reading
      * `callg ...; if k go <target>` at B004DA08/B004DA13 as a jump-if-success.
      * That reading was wrong on two counts, both byte-verified in
-     * /mnt/d/ND/500/nd-linker/linker-b01.dom.asm:
+     * the ND Linker disassembly linker-b01.dom.asm (kept outside the repositories):
      *
      *   1. B004D9E6-B004DA5B is the linker's GENERIC indirect MON trampoline
      *      (one `callg b.0x40,$N,...` per arity 1..6). It is not DEABF-specific,

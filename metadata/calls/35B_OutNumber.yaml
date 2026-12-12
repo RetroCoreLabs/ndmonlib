@@ -99,71 +99,54 @@ extraction:
 emulation:
   status: implemented
   nd500x_handler: nd500x/src/libmon/handlers/mon_35B_OutNumber.c
-  last_updated: '2026-07-17'
+  last_updated: '2026-12-12'
 
   format_codes:
     radix: decimal
     note: >-
-      These are DECIMAL radix selectors, and the value IS the radix (8 = octal,
-      10 = decimal, 16 = hex) - with 2 meaning "16-bit bit pattern", not "binary
-      number". Taken from this YAML's own Format parameter description.
+      The Format value is the radix (8 = octal, 10 = decimal, 16 = hex, 2 = binary digits).
+      The printed forms below were measured on lane 2 (SINTRAN III VSX/500 L on nd100x)
+      and differ between an ND-500 and an ND-100 caller; see calling.nd500.measured and
+      calling.nd100.measured.
     codes:
       - code: 2
         name: BitPattern
-        description: 'Emits exactly 16 binary digits, MSB first, zero-padded, no sign.'
+        description: 'ND-500: the 32 bits as 2 binary digits, then ten groups of 3, each group followed by a blank. ND-100: prints nothing.'
         status: implemented
       - code: 8
         name: Octal
-        description: 'Octal digits, with a leading "-" for negative values.'
+        description: 'ND-500: a blank, the 32 bits without sign in 11 octal digits, B. ND-100: a blank, the 16 bits without sign in 6 octal digits right-aligned with blanks, B.'
         status: implemented
       - code: 10
         name: Decimal
-        description: 'Signed decimal. Also the fall-through for any unrecognised Format.'
+        description: 'ND-500: a blank, the 32 bits without sign in decimal, D (" 0D" from 3147483648 up); every other format prints this form too. ND-100: a blank, a minus or a blank, the value without sign in 5 decimal digits right-aligned with blanks.'
         status: implemented
       - code: 16
         name: Hexadecimal
-        description: 'Uppercase hex digits, with a leading "-" for negative values.'
+        description: 'ND-500: the 32 bits in 8 hex digits (capitals), H. ND-100: prints nothing.'
         status: implemented
 
   parameter_notes:
     - name: Number
       note: >-
-        Read as a 32-bit word then TRUNCATED to int16_t - deliberate, because the
-        manual bounds the value to -32768..32767. A caller passing a wider value
-        silently loses the high half.
+        ND-500: the whole 32-bit word, taken without sign. ND-100: the 16 bits of the
+        A register. The manual's range (-32768 to 32767) is the ND-100 one.
       verified: true
 
   verified:
-    - claim: >-
-        Octal and hex are printed SIGN-MAGNITUDE ("-" then the magnitude), not as a
-        two's-complement bit pattern. Only Format 2 shows the raw 16-bit pattern.
-      evidence: >-
-        mon_35B_OutNumber.c to_octal_string()/to_hex_string(): if (value < 0) {
-        buf[0] = '-'; sprintf(buf + 1, "%o", (unsigned int)(-value)); }
     - claim: 'No newline is emitted - the number is written bare.'
-      evidence: 'mon_35B_OutNumber.c write_string_to_console(output) with no terminator appended.'
+      evidence: 'nd-lang probe ON35N (ND-100) printed a | straight after every number (nd-lang docs/measurements/moncall-35b-nd100-2026-12-11.md); ND-500: probes ON35 to ON35D (nd-lang docs/measurements/tutorial-sintran-2026-11-30.md).'
+    - claim: 'Negative numbers in octal and hex are printed as the bit pattern without sign (ND-500 -1 in format 16 gives FFFFFFFFH, ND-100 -1 in format 8 gives " 177777B").'
+      evidence: 'The same two measurements; ndmonlib BUGS.md M19.'
+    - claim: 'An unrecognised Format prints the decimal form from an ND-500 program and nothing from an ND-100 program.'
+      evidence: 'ND-500 formats 0, 1, 3, 7 measured with probes ON35 to ON35D; ND-100 formats 0, 1, 3, 7, 9, 17 measured with probe ON35N.'
 
   unverified:
     - >-
-      NO OBSERVED CALLER. No traced program issues 35B. Implemented but NOT proven
-      end to end, and NONE of the formatting details below is confirmed against real
-      SINTRAN output.
-    - >-
-      THE EXACT OUTPUT FORMATTING IS INFERRED, NOT READ. Field width, zero/space
-      padding, any trailing separator, whether octal carries a "B" suffix, and
-      whether hex is upper or lower case are NOT specified in the scanned manual
-      pages. nd500x prints a bare unpadded C-style conversion. Real SINTRAN IOUT may
-      differ in every one of these.
-    - >-
-      Sign-magnitude vs two's-complement for octal/hex of a negative number is a
-      CHOICE made by the handler, not a documented behaviour.
-    - >-
-      Behaviour for an unrecognised Format is a CHOICE: nd500x falls through to
-      decimal. Real SINTRAN may reject it.
-    - >-
       This YAML's manual body says "The number can be output as an octal or a decimal
-      value" while its own Format parameter lists four codes including 16 and 2. The
-      wider list is used. Which is authoritative is not resolved here.
+      value" while its own Format parameter lists four codes including 16 and 2. From an
+      ND-100 program only 8 and 10 print anything (measured), which fits the manual body;
+      from an ND-500 program 16 and 2 print as listed.
 
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
@@ -212,3 +195,8 @@ changes:
     new: 'ND-100 form T format, A number, P+1; format 8 " nnnnnnB" (six octal digits), format 10 blank, sign, five
       decimal digits; every other measured format prints nothing. ND-500 form as measured before.'
     why: Measured on lane 2 with nd-lang probe ON35N (ndmonlib BUGS.md M19, sintranx PLAN H14).
+  - date: '2026-12-12'
+    field: emulation
+    old: 'format_codes, parameter_notes, verified and unverified as written 2026-07-17 before any measurement (sign-magnitude octal and hex, no observed caller, formatting inferred)'
+    new: the measured ND-500 and ND-100 forms; only the manual-body question stays open
+    why: the 2026-11-30 (ND-500) and 2026-12-11 (ND-100) lane-2 measurements answer the old notes (ndmonlib BUGS.md M19)

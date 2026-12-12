@@ -79,7 +79,7 @@ typedef struct {
 /* Terminal state for a single device.
  *
  * This models SINTRAN III's per-terminal INPUT DATAFIELD (NPL `5TTIFIELD`, see
- * /mnt/e/Dev/Ronny/NDInsight/SINTRAN/NPL-SOURCE/NPL/5P-P2-MON60.NPL and
+ * NDInsight repository: SINTRAN/NPL-SOURCE/NPL/5P-P2-MON60.NPL and
  * MP-P2-TERM-DRIV.NPL). The break/echo strategy, tables and 8-bit flag already
  * mirror the datafield; the escape fields below add the rest of the DFLAG-level
  * terminal control so the terminal actually works (not a no-op). */

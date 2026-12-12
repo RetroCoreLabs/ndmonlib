@@ -24,7 +24,7 @@
  * value and fails far away from the real cause.
  *
  * FUNCTION CODES ARE OCTAL. Primary source: ND-860228.2 EN pages 504-505
- * (`/mnt/e/Dev/Ronny/NDInsight/Reference-Manuals/ND-860228-2-EN SINTRAN III Monitor Calls.md`).
+ * (`NDInsight repository: Reference-Manuals/ND-860228-2-EN SINTRAN III Monitor Calls.md`).
  * The ranges are 0-77, 100-177, 200-277, 300-377; the list runs 7 -> 10, and
  * later entries are written 112B/113B, both confirming octal.
  *

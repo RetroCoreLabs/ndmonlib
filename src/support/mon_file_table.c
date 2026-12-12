@@ -620,7 +620,7 @@ OpenFileEntry* mon_file_table_get(int file_number) {
  * Carved from L-VSX-500 segment 006-S3FS: comparator COMPS @041552,
  * scanner decision GOBJI @056326 (terminal codes at 056576-056607).
  * See CARVE-ANSWER-FLPAR-MDEAB-FOR-IMPLEMENTER.md at
- * /mnt/e/Dev/Ronny/NDInsight/tools/sintran-segment-carver/versions/
+ * NDInsight repository: tools/sintran-segment-carver/versions/
  *   L-VSX-500/re/segments-ref/006-S3FS/
  *
  * COMPS compares a whole supplied name against a whole stored name in

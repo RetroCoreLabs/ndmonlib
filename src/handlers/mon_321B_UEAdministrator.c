@@ -7,7 +7,7 @@
  * match the carved bytes, and the ND Linker depends on the call succeeding.
  *
  * WHAT THE WORKER DOES (byte-anchored from
- *   /mnt/e/Dev/Ronny/NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/
+ *   NDInsight repository: tools/sintran-segment-carver/versions/L-VSX-500/
  *   re/mon-analysis/321B-UEAdministrator/321B-UEAdministrator.ASM
  * and segment 003-S3CP, all addresses octal):
  *
@@ -66,7 +66,7 @@
  * param-block payload write). We do NOT invent that payload here. So this
  * handler is the byte-proven DISPOSITION only; the crash stays open pending a
  * carve of what UEADM writes back, or a live trace of the buffer the linker
- * walks. See /home/ronny/repos/nd500x/docs/CARVE-QUESTION-321B-UEADM.md.
+ * walks. See the nd500x repository, docs/CARVE-QUESTION-321B-UEADM.md.
  *
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN); carve L-VSX-500.
  */

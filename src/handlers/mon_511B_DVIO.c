@@ -11,7 +11,7 @@
  * ARGUMENT MAPPING - ESTABLISHED FROM EVIDENCE (2026-07-16), NOT GUESSED
  * =========================================================================
  *
- * The ND LINKER (/mnt/d/ND/500/nd-linker/linker-b01.dom.asm) has exactly ONE
+ * The ND LINKER (the ND Linker disassembly linker-b01.dom.asm (kept outside the repositories)) has exactly ONE
  * call site for each of 503B/504B/511B, and each is a bare pass-through thunk:
  *
  *   B004AC8A: ents $0x4C
