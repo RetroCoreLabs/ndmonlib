@@ -372,8 +372,16 @@ int mon_ensure_directory(const char* path) {
         len--;
     }
 
-    /* Create each directory component */
-    for (char* p = tmp + 1; *p; p++) {
+    /* Create each directory component. The first character is skipped: a leading / is the root,
+     * not a folder to make. On Windows a drive (C:/ or C:\) is skipped too: _mkdir("C:") and
+     * stat("C:") both fail there, so a walk that asked for it could make no folder at all. */
+    char* start = tmp + 1;
+#ifdef _WIN32
+    if (isalpha((unsigned char)tmp[0]) && tmp[1] == ':' && (tmp[2] == '/' || tmp[2] == '\\')) {
+        start = tmp + 3;
+    }
+#endif
+    for (char* p = start; *p; p++) {
         if (*p == '/' || *p == '\\') {
             *p = '\0';
 

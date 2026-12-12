@@ -105,7 +105,7 @@ endif()
 target_link_libraries(mon PRIVATE cjson_objects)
 # mon_wait_time and mon_wait_wake (mon_clock.c) wait on a pthread condition; Windows uses its own
 # condition variables.
-if(NOT WIN32)
+if(NOT WIN32 AND NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
     find_package(Threads REQUIRED)
     target_link_libraries(mon PUBLIC Threads::Threads)
 endif()
