@@ -308,8 +308,8 @@ typedef struct MonSession {
      * typed byte does not end it (nd-lang probe MONZB). */
     uint8_t       tmout_arm;
     /* The end of the time a 104B or 267B waits for, made again in slices (mon_clock_hold_call_until):
-     * monotonic milliseconds. Valid while the same call is made again (MonContext.wait_retry). */
-    int64_t       hold_deadline_ms;
+     * monotonic nanoseconds (mon_clock.c monotonic_ns). Valid while the same call is made again (MonContext.wait_retry). */
+    int64_t       hold_deadline_ns;
     /* What the wait of a 104B looks at on the program's thread (mon_clock_hold_call,
      * mon_wait_time_or_typed): the run's stop flag, the own terminal's console and the number of
      * input bytes waiting when the wait was asked for. Written on the thread that makes the calls

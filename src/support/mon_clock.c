@@ -247,27 +247,36 @@ void mon_clock_hold(int64_t ms) {
     host_sleep(ms);
 }
 
-static int64_t monotonic_ms(void) {
+/* The monotonic clock in nanoseconds. A deadline kept in whole milliseconds came back short: the start
+ * read as x ms at x.999 ms ended the wait at x + ms, up to 1 ms early (CI run 49022861432, test
+ * mon_handlers "never shorter than 20 ms"). */
+static int64_t monotonic_ns(void) {
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
-    return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+    return (int64_t)now.tv_sec * 1000000000LL + now.tv_nsec;
+}
+
+/* What is left until deadline_ns, in whole milliseconds rounded up; 0 when it has passed */
+static int64_t left_ms(int64_t deadline_ns) {
+    const int64_t left = deadline_ns - monotonic_ns();
+    return left <= 0 ? 0 : (left + 999999LL) / 1000000LL;
 }
 
 int mon_clock_hold_call_until(MonContext* ctx, int64_t ms, const char* reason, int (*early)(void)) {
     if (!early) return mon_clock_hold_call(ctx, ms, reason);
     if (!ctx->waits_made) {   /* no run library: the slices are slept here */
-        const int64_t end = monotonic_ms() + ms;
+        const int64_t end = monotonic_ns() + ms * 1000000LL;
         for (;;) {
             if (early()) return 2;
-            const int64_t left = end - monotonic_ms();
+            const int64_t left = left_ms(end);
             if (left <= 0) return 0;
             mon_clock_hold(left < MON_CLOCK_SLICE_MS ? left : MON_CLOCK_SLICE_MS);
         }
     }
     MonSession* s = mon_session();
-    if (!ctx->wait_retry) s->hold_deadline_ms = monotonic_ms() + ms;
+    if (!ctx->wait_retry) s->hold_deadline_ns = monotonic_ns() + ms * 1000000LL;
     if (early()) return 2;
-    const int64_t left = s->hold_deadline_ms - monotonic_ms();
+    const int64_t left = left_ms(s->hold_deadline_ns);
     if (left <= 0) return 0;
     const MonCallWait w = {mon_wait_time, (void*)ctx->run_stop, 0, reason,
                            left < MON_CLOCK_SLICE_MS ? left : MON_CLOCK_SLICE_MS};
