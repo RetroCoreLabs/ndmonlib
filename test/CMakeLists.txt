@@ -172,6 +172,12 @@ add_executable(test_host_services
 )
 target_link_libraries(test_host_services PRIVATE mon)
 add_test(NAME host_services COMMAND test_host_services)
+# The file layer through the host's directories entry, against a fake host (mon_host_files.h).
+add_executable(test_host_files
+    unit/test_host_files.c
+)
+target_link_libraries(test_host_files PRIVATE mon)
+add_test(NAME host_files COMMAND test_host_files)
 
 # The terminal of the standard console closed, Ctrl-C (a real pseudo-terminal)
 if(UNIX)

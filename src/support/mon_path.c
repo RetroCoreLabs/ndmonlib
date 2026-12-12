@@ -9,6 +9,7 @@
 #include "mon_path.h"
 #include "mon_config.h"
 #include "mon_log.h"
+#include "mon_host_files.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -300,7 +301,7 @@ int mon_translate_path_lookup(const char* sintran_name, const char* sintran_type
     if (mon_translate_path(sintran_name, sintran_type, host_path, max_len) != 0) {
         return -1;
     }
-    if (access(host_path, F_OK) == 0) {
+    if (mon_hf_exists(host_path)) {
         return 0;  /* found in own/named directory - no fallback needed */
     }
 
@@ -336,7 +337,7 @@ int mon_translate_path_lookup(const char* sintran_name, const char* sintran_type
     const char* type_for_sys = ext[0] ? ext : sintran_type;
     char sys_path[SINTRAN_MAX_PATH];
     if (mon_translate_path(system_spec, type_for_sys, sys_path, sizeof(sys_path)) == 0
-        && access(sys_path, F_OK) == 0) {
+        && mon_hf_exists(sys_path)) {
         mon_strcpy_sintran(host_path, sys_path, max_len);
         mon_log(MON_LOG_DEBUG,
                 "SINTRAN SYSTEM fallback: '%s' not in own dir -> '%s'",
@@ -376,15 +377,10 @@ int mon_ensure_directory(const char* path) {
         if (*p == '/' || *p == '\\') {
             *p = '\0';
 
-            /* Try to create directory (ignore if exists) */
-            if (mkdir(tmp, 0755) != 0 && errno != EEXIST) {
-                /* Check if it already exists as a directory */
-                struct stat st;
-                if (stat(tmp, &st) != 0 || !S_ISDIR(st.st_mode)) {
-                    mon_log(MON_LOG_ERROR, "Failed to create directory '%s': %s",
-                            tmp, strerror(errno));
-                    return -1;
-                }
+            /* Made by the host, or already a folder (mon_host_files.h) */
+            if (mon_hf_make_dir(tmp) != 0) {
+                mon_log(MON_LOG_ERROR, "Failed to create directory '%s'", tmp);
+                return -1;
             }
 
             *p = PATH_SEP;
@@ -392,13 +388,9 @@ int mon_ensure_directory(const char* path) {
     }
 
     /* Create final directory */
-    if (mkdir(tmp, 0755) != 0 && errno != EEXIST) {
-        struct stat st;
-        if (stat(tmp, &st) != 0 || !S_ISDIR(st.st_mode)) {
-            mon_log(MON_LOG_ERROR, "Failed to create directory '%s': %s",
-                    tmp, strerror(errno));
-            return -1;
-        }
+    if (mon_hf_make_dir(tmp) != 0) {
+        mon_log(MON_LOG_ERROR, "Failed to create directory '%s'", tmp);
+        return -1;
     }
 
     return 0;
@@ -528,9 +520,9 @@ size_t mon_path_owner(const char* host_path, char* owner, size_t size) {
 }
 
 bool mon_host_not_plain(const char* path) {
-    struct stat st;
-    if (stat(path, &st) != 0) return false;
-    return (st.st_mode & S_IFMT) != S_IFREG && (st.st_mode & S_IFMT) != S_IFDIR;
+    MonHostStat st;
+    if (mon_hf_stat(path, &st) != 0 || !st.exists) return false;
+    return !st.is_plain && !st.is_dir;
 }
 
 FILE* mon_host_open(const char* path, const char* mode) {
@@ -562,22 +554,23 @@ FILE* mon_host_open(const char* path, const char* mode) {
 #endif
 }
 
+static int found_one(void* user, const char* name) {
+    (void)name;
+    *(int*)user = 1;
+    return 1; /* one is enough */
+}
+
 int mon_directory_has_entries(const char* path) {
-    DIR* d;
-    const struct dirent* de;
     int found = 0;
+    int r;
     if (!path) return -1;
-    d = opendir(path);
-    if (!d) return errno == ENOENT ? 0 : -1;
-    while (!found && (de = readdir(d)) != NULL) {
-        if (strcmp(de->d_name, ".") != 0 && strcmp(de->d_name, "..") != 0) found = 1;
-    }
-    (void)closedir(d);
+    r = mon_hf_list(path, found_one, &found);
+    if (r == 1) return 0;  /* not there */
+    if (r != 0) return -1;
     return found;
 }
 
 int mon_remove_empty_directory(const char* path) {
     if (!path) return -1;
-    if (rmdir(path) == 0 || errno == ENOENT) return 0;
-    return -1;
+    return mon_hf_remove_dir(path);
 }

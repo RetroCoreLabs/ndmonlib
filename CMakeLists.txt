@@ -30,6 +30,7 @@ add_library(mon STATIC
     src/support/mon_config.c
     src/support/mon_path.c
     src/support/mon_host_services.c
+    src/support/mon_host_files.c
     src/support/mon_command.c
     src/support/mon_command_line.c
     src/support/mon_binary.c
