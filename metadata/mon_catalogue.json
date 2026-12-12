@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 65,
+  "open_bugs": 66,
   "cpu": {
    "nd100": {
     "calls_with_form": 111,
@@ -11746,6 +11746,16 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-03",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -17690,7 +17700,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_306B_GetTerminalMode.c",
-   "stop_sites": 3,
+   "stop_sites": 4,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -17723,7 +17733,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M122",
+     "title": "306B GetTerminalMode stopped on every terminal other than 1 (fixed 2026-12-12; free terminal open)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -17731,11 +17747,16 @@
      "date": "2026-12-07",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 7
   },
   {
    "octal": "307B",
@@ -18988,7 +19009,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_323B_SegmentOverlay.c",
-   "stop_sites": 8,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -19027,6 +19048,11 @@
     "shell_mode_only": null
    },
    "bugs": [
+    {
+     "id": "M121",
+     "title": "323B SegmentOverlay did not disable ESCAPE while it runs (fixed 2026-12-12; timing open)",
+     "state": "open"
+    },
     {
      "id": "M45",
      "title": "323B SegmentOverlay from an ND-100 program: only SegmentNo 0 is built (open)",
@@ -19077,11 +19103,16 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 16
+   "complexity": 12
   },
   {
    "octal": "324B",
