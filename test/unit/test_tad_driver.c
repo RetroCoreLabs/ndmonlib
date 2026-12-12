@@ -22,6 +22,7 @@
 #include "mon_xmsg.h"
 #include "test_utils.h"
 
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -306,6 +307,42 @@ static void edit_keys(MonTad *tad) {
           "2: c CR: the line read is ac");
 }
 
+/* A program reading its terminal on a TAD waits on the TAD console (sintranx PLAN G14): as a terminal
+ * console, wait_for_input_until gives 0 when the time is up with nothing typed and 1 as soon as the
+ * partner's line has come (woken from the thread that serves the link), and wait_for_input returns
+ * 1 when a line is waiting. */
+static ConsoleIO *s_wait_console;
+static int s_wait_got;
+static void *waiter(void *arg) {
+    (void)arg;
+    s_wait_got = s_wait_console->wait_for_input_until(s_wait_console->context, 0u, 5000);
+    return NULL;
+}
+
+static void console_waits(MonTad *tad) {
+    const char *why = "";
+    static const uint8_t k_ccr[] = {0x00, 0x00, 0x00, 0x04, 0x01, 0x02, 0x63, 0x8D};
+    ConsoleIO *c = s_sess.console;
+    check(c->wait_for_input_until != NULL && c->wait_for_input != NULL, "G14: the TAD console has its waits");
+    if (c->wait_for_input_until == NULL || c->wait_for_input == NULL) return;
+    check(c->wait_for_input_until(c->context, 0u, 30) == 0, "G14: nothing typed: the time is up, 0");
+    s_wait_console = c;
+    s_wait_got = 99;
+    pthread_t th;
+    check(pthread_create(&th, NULL, waiter, NULL) == 0, "G14: the program thread waits");
+    struct timespec pause = {0, 50 * 1000000L};
+    (void)nanosleep(&pause, NULL);
+    struct timespec t0, t1;
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+    check(partner(k_ccr, sizeof k_ccr, &why) == 0 && s_event == MON_TAD_EV_INPUT, "G14: the partner types c CR");
+    (void)pthread_join(th, NULL);
+    (void)clock_gettime(CLOCK_MONOTONIC, &t1);
+    const long ms = (long)(t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L;
+    check(s_wait_got == 1 && ms < 1000L, "G14: the wait ends at once when the line comes, 1");
+    check(c->wait_for_input(c->context) == 1, "G14: wait_for_input with a line waiting: 1 at once");
+    check(line_then_prompt(tad, "c"), "G14: the line read is c");
+}
+
 static void session_one(void) {
     const char *why = "";
     MonTad *tad = connect(&why);
@@ -345,6 +382,7 @@ static void session_one(void) {
     }
 
     edit_keys(tad);
+    console_waits(tad);
 
     /* ESCAPE in a program (section 4): 7ESRS, one 7RESE, then the host's CR LF and prompt */
     check(partner(k_esca, sizeof k_esca, &why) == 0 && next_is(k_esrs, sizeof k_esrs) && next_is(k_rese, sizeof k_rese),

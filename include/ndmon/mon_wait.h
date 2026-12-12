@@ -30,6 +30,13 @@ void mon_wait_wake(void);
  * whole time left. */
 void mon_wait_stop(volatile int* stop, int value);
 
+/* For a console of ndmonlib's own whose bytes come from another thread (the TAD console,
+ * mon_tad_driver.c): waits until state(ctx) is not 0 or timeout_ms has passed (timeout_ms < 0: no
+ * end), on the same wake as mon_wait_time. state is looked at with the wake's lock held, so a writer
+ * that changes what it looks at and then calls mon_wait_wake cannot slip in between. Returns what
+ * state gave (not 0), or 0 when the time is up. */
+int mon_wait_for(int (*state)(void* ctx), void* ctx, int64_t timeout_ms);
+
 /* A wait for time to pass that a typed byte ends (104B, mon_clock_hold_call_typed): context the
  * served session's hold_wait (MonSession.hold_wait). Reads no byte and touches no other SINTRAN
  * state. MON_WAIT_WOKEN at once when a byte is typed (ConsoleIO.wait_for_input_until),

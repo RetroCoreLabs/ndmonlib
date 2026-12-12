@@ -406,6 +406,36 @@ static void wake_wait_locked(int64_t ms) {
 #endif
 }
 
+int mon_wait_for(int (*state)(void* ctx), void* ctx, int64_t timeout_ms) {
+    struct timespec t0, t1;
+    int r;
+    (void)clock_gettime(CLOCK_MONOTONIC, &t0);
+#ifdef _WIN32
+    AcquireSRWLockExclusive(&s_wake_lock);
+#else
+    (void)pthread_once(&s_wake_once, wake_init);
+    (void)pthread_mutex_lock(&s_wake_lock);
+#endif
+    for (;;) {
+        r = state(ctx);
+        if (r != 0) break;
+        int64_t left = 0x7FFFFFFELL;
+        if (timeout_ms >= 0) {
+            (void)clock_gettime(CLOCK_MONOTONIC, &t1);
+            const int64_t gone = (int64_t)(t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
+            if (gone >= timeout_ms) break;
+            left = timeout_ms - gone;
+        }
+        wake_wait_locked(left);
+    }
+#ifdef _WIN32
+    ReleaseSRWLockExclusive(&s_wake_lock);
+#else
+    (void)pthread_mutex_unlock(&s_wake_lock);
+#endif
+    return r;
+}
+
 MonWaitResult mon_wait_time_or_typed(void* context, uint64_t ticket, int64_t timeout_ms) {
     const struct MonHoldWait* hw = (const struct MonHoldWait*)context;
     struct timespec t0, t1;

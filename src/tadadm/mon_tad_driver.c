@@ -13,11 +13,13 @@
 #include <string.h>
 
 #include "mon_tad.h"
+#include "mon_wait.h"
 
 static int fail(MonTadLink *l, const char *what) {
     snprintf(l->stop_text, sizeof l->stop_text, "TAD %u driver: %s", l->tad ? (unsigned)l->tad->lu : 0u, /* BUGS.md M80 */
              what);
     l->stop = l->stop_text;
+    mon_wait_wake(); /* a program waiting on the console sees that no byte can come */
     return 0;
 }
 
@@ -202,6 +204,48 @@ static bool byte_available(void *ctx) {
     return l->in_at < l->in_n;
 }
 
+/* The console's waits (sintranx PLAN G14): a program reading its terminal on a TAD waits on the
+ * program's thread while the link is served on another, which takes the partner's line
+ * (mon_tad_link_partner) and wakes it. What the waits look at: the bytes of the line not read yet,
+ * and whether any can still come (the link closed by 7DCON, or stopped by name). */
+static size_t bytes_waiting(const MonTadLink *l) {
+    const size_t n = __atomic_load_n(&l->in_n, __ATOMIC_ACQUIRE);
+    const size_t at = __atomic_load_n(&l->in_at, __ATOMIC_ACQUIRE);
+    return n > at ? n - at : 0u;
+}
+
+static bool link_gone(const MonTadLink *l) {
+    return !__atomic_load_n(&l->used, __ATOMIC_ACQUIRE) || l->stop != NULL;
+}
+
+static int any_waiting(void *ctx) {
+    const MonTadLink *l = ctx;
+    if (bytes_waiting(l) > 0u) return 1;
+    return link_gone(l) ? -1 : 0;
+}
+
+/* ConsoleIO.wait_for_input: 1 once a byte of the partner's line is waiting, 0 when none can come. */
+static int wait_any(void *ctx) {
+    return mon_wait_for(any_waiting, ctx, -1) == 1 ? 1 : 0;
+}
+
+typedef struct MoreThan {
+    const MonTadLink *l;
+    size_t seen;
+} MoreThan;
+
+static int more_than(void *ctx) {
+    const MoreThan *m = ctx;
+    if (bytes_waiting(m->l) > m->seen) return 1;
+    return link_gone(m->l) ? -1 : 0;
+}
+
+/* ConsoleIO.wait_for_input_until: 1 more than seen bytes waiting, 0 the time is up, -1 none can come. */
+static int wait_more_until(void *ctx, size_t seen, int64_t timeout_ms) {
+    MoreThan m = {ctx, seen};
+    return mon_wait_for(more_than, &m, timeout_ms < 0 ? 0 : timeout_ms);
+}
+
 MonTadLink *mon_tad_link_open(MonTadLink *pool, size_t n, MonTad *tad, MonXmsg *k, uint32_t task) {
     for (size_t i = 0; i < n; i++) {
         MonTadLink *l = &pool[i];
@@ -221,6 +265,8 @@ MonTadLink *mon_tad_link_open(MonTadLink *pool, size_t n, MonTad *tad, MonXmsg *
         l->console.write_char = text_byte;
         l->console.read_char = read_byte;
         l->console.char_available = byte_available;
+        l->console.wait_for_input = wait_any;
+        l->console.wait_for_input_until = wait_more_until;
         return l;
     }
     return NULL;
@@ -238,7 +284,8 @@ void mon_tad_link_close(MonTadLink *l) {
         if (l->session->console == &l->console) l->session->console = NULL;
         if (l->session->link == &l->term) l->session->link = NULL;
     }
-    l->used = false;
+    __atomic_store_n(&l->used, false, __ATOMIC_RELEASE);
+    mon_wait_wake(); /* a program waiting on the console sees that no byte can come */
 }
 
 int mon_tad_link_enter(MonTadLink *l, MonSession *session, MonLogIn *login, const char **why) {
@@ -325,8 +372,9 @@ static int partner_text(MonTadLink *l, const uint8_t *b, size_t count) {
     /* Logged in: the line is for the session's read; it is also the line the next BS copies from. */
     memcpy(l->in, l->part, l->part_n);
     l->in[l->part_n] = b[count - 1u];
-    l->in_n = l->part_n + 1u;
-    l->in_at = 0u;
+    __atomic_store_n(&l->in_at, 0u, __ATOMIC_RELEASE);
+    __atomic_store_n(&l->in_n, l->part_n + 1u, __ATOMIC_RELEASE);
+    mon_wait_wake(); /* the program waiting on the console (wait_any, wait_more_until) */
     for (size_t i = 0; i < l->part_n; i++) l->prev[i] = (uint8_t)(l->part[i] & 0x7Fu);
     l->prev_n = l->part_n;
     l->prev_set = true;
