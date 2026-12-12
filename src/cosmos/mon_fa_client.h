@@ -66,8 +66,10 @@ int mon_fa_remote_name(const char *text, MonFaRemoteName *out, char *why, size_t
 typedef struct MonFaClientHost {
     void *ctx;
     /* The link to the system named `system` ("D100"): 1 ready, with its node and the peer's node
-     * and system numbers set; 0 not ready yet (asked again at the next step); -1 no such link, or
-     * the link stopped (the command then stops by name). Never waits. */
+     * and system numbers set; 0 not ready yet (asked again at the next step); -1 a known system
+     * with no ready link, or the link stopped (the command then stops by name); -2 no such system
+     * name in the routing table (LIST-FILES then prints UNKNOWN REMOTE SYSTEM NAME as SINTRAN K did;
+     * COPY-FILE stops by name, not measured). Never waits. */
     int (*reach)(void *ctx, const char *system, XmsgNode **node, uint16_t *peer_node,
                  uint16_t *peer_system);
     /* The time now in milliseconds. */

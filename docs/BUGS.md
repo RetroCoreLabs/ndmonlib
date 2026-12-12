@@ -744,9 +744,12 @@ Not measured, so each stops by name (MON_COMMAND_NOT_SUPPORTED with the reason):
    from D102, 2026-07-29).
 3. A remote user with a password: how SINTRAN asks for it (a prompt, or `USER(PASSWORD)` in the name)
    is not measured; `SYS(USER(PW)).` stops, and the client sends the blank password's word.
-4. A system with no ready link: real SINTRAN gives UNKNOWN REMOTE SYSTEM NAME (266B) for a name not in
-   its routing table (Monitor Calls manual error list); a known system whose link is down is not
-   measured.
+4. A system with no ready link. BUILT (2026-12-12) for a name not in the routing table: the host's
+   `reach` answers -2 and LIST-FILES prints CR LF CR LF `UNKNOWN REMOTE SYSTEM NAME` CR LF, as SINTRAN K
+   did for `LIST-FILES NOSUCH(SYSTEM).,,` (nd-lang `docs/measurements/cosmos-file-access-errors-d100-copy-
+   2026-12-10.md`; test_fa_client `unknown_system`, failed before). Still stopping by name: COPY-FILE to
+   an unknown system, and a known system whose link is down (neither measured). Whether this text is a
+   command error to a mode or batch file is not measured.
 5. A refused listing (any SINTRAN error), a listing with no file, a link that goes quiet: what SINTRAN
    prints is not measured.
 6. `SYS(USER)` with no dot, `SYS.NAME` with no user, a quoted name in LIST-FILES, a version in the name.

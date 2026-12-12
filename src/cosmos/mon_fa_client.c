@@ -14,6 +14,7 @@
 #include "libcosmos/fa/fa_client.h"
 #include "libcosmos/fa/fa_text.h"
 #include "ndmon/mon_command.h"
+#include "ndmon/mon_error_text.h"
 #include "ndmon/mon_file_table.h"
 #include "mon_session.h"
 
@@ -155,6 +156,7 @@ typedef struct Job {
     uint32_t start_ms;
     char why[300];         /* ended before or without the client: the stop text */
     bool failed;
+    bool unknown_system;   /* LIST: the host has no such system name (reach -2) */
     FaClient client;
     /* the conversation's results, filled by the callbacks */
     int result;
@@ -321,10 +323,16 @@ static void job_step(Job *j, uint32_t now)
         const int r = s_host.reach(s_host.ctx, j->nm.system, &node, &peer_node, &peer_system);
         if (r == 1 && node) {
             job_begin(j, node, peer_node, peer_system, now);
+        } else if (r == -2 && j->kind == KIND_LIST) {
+            /* A name not in the routing table: SINTRAN K printed CR LF CR LF, UNKNOWN REMOTE
+             * SYSTEM NAME (266B), CR LF for LIST-FILES NOSUCH(SYSTEM).,, (nd-lang docs/measurements/
+             * cosmos-file-access-errors-d100-copy-2026-12-10.md); hook_poll prints it. */
+            j->unknown_system = true;
+            j->state = JOB_ENDED;
+            job_wake();
         } else if (r < 0) {
-            /* Real SINTRAN gives UNKNOWN REMOTE SYSTEM NAME (266B) for a name not in its routing
-             * table (Monitor Calls manual, error list); a known system with its link down is not
-             * measured. Neither is told apart here, so both stop. */
+            /* A known system with its link down is not measured, nor is COPY-FILE to an unknown
+             * system name: both stop by name. */
             char text[200];
             (void)snprintf(text, sizeof text, "remote file access to %s: no ready link to that system "
                            "(what SINTRAN prints for it is not measured)", j->nm.system);
@@ -554,6 +562,12 @@ static int hook_poll(MonFaPut put, void *put_ctx, char *why, size_t why_max)
     }
     if (j->state != JOB_ENDED) return MON_COMMAND_REMOTE;
     if (j->failed) r = stop(why, why_max, j->why);
+    else if (j->unknown_system) {
+        char text[MON_ERROR_TEXT_MAX], line[MON_ERROR_TEXT_MAX + 8];
+        (void)snprintf(line, sizeof line, "\r\n\r\n%s\r\n", mon_error_text(0266u, text, sizeof text));
+        put(put_ctx, line);
+        r = 0;
+    }
     else if (j->limit_hit)
         r = stop(why, why_max, j->kind == KIND_LIST ? "a remote listing that did not end in 10 minutes"
                                                     : "a remote COPY-FILE that did not end in 10 minutes");

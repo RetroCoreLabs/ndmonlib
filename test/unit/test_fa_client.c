@@ -206,6 +206,7 @@ static int host_reach(void *ctx, const char *system, XmsgNode **node, uint16_t *
                       uint16_t *peer_system)
 {
     (void)ctx;
+    if (strcmp(system, "NOSUCH") == 0) return -2;   /* not in the routing table */
     if (strcmp(system, "D102") != 0) return -1;
     *node = &s_a;
     *peer_node = 102;
@@ -338,6 +339,33 @@ static void listing_from_the_capture(void)
     }
     free(lines.buf);
 
+    mon_fa_client_set_host(NULL);
+}
+
+/* LIST-FILES NOSUCH(SYSTEM).,, on SINTRAN K (nd-lang docs/measurements/
+ * cosmos-file-access-errors-d100-copy-2026-12-10.md): after the echo CR LF CR LF, UNKNOWN REMOTE
+ * SYSTEM NAME, CR LF, then the @ prompt. The host says the name is not in its routing table (reach
+ * -2). A known system with no ready link (reach -1) still stops by name: not measured. */
+static void unknown_system(void)
+{
+    MonFaClientHost host = {NULL, host_reach, host_now, host_wake, host_alive};
+    MonCommandLines lines;
+    char why[300] = "";
+    int r;
+    mon_fa_client_set_host(&host);
+    memset(&lines, 0, sizeof lines);
+    r = mon_command_list_files_to("NOSUCH(SYSTEM).,TERMINAL", &lines, why, sizeof why);
+    if (r == MON_COMMAND_REMOTE) r = wait_end(&lines, why, sizeof why, 1000u);
+    if (r != MON_COMMAND_DONE) printf("  why: %s\n", why);
+    check(r == MON_COMMAND_DONE && mon_fa_client_jobs() == 0, "LIST-FILES NOSUCH(SYSTEM). ends");
+    check(lines.buf && strcmp(lines.buf, "\r\n\r\nUNKNOWN REMOTE SYSTEM NAME\r\n") == 0,
+          "an unknown system prints CR LF CR LF UNKNOWN REMOTE SYSTEM NAME CR LF");
+    free(lines.buf);
+    memset(&lines, 0, sizeof lines);
+    r = mon_command_list_files_to("D999(SYSTEM).,TERMINAL", &lines, why, sizeof why);
+    if (r == MON_COMMAND_REMOTE) r = wait_end(&lines, why, sizeof why, 1000u);
+    check(r == MON_COMMAND_NOT_SUPPORTED, "a known system with no ready link still stops by name");
+    free(lines.buf);
     mon_fa_client_set_host(NULL);
 }
 
@@ -476,6 +504,7 @@ int main(void)
     listing_from_the_capture();
     copy_from_the_capture();
     quiet_server();
+    unknown_system();
     (void)snprintf(path, sizeof path, "rm -rf %s", s_root);
     if (system(path) != 0) printf("  could not remove %s\n", s_root);
     return test_finish("fa_client");
