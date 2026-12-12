@@ -133,6 +133,7 @@ static void part_one_system(void) {
     mon_xmsg_system_set_number(0144u);
     mon_xmsg_system_set_name("LANE2");
     MonXmsg *k = mon_xmsg_start(0144u, test_atim2);
+    mon_xmsg_set_name(k, "LANE2");
     check(k != NULL, "XMSG started, system 100");
     for (int i = 0; i < 8; i++) {
         uint16_t p = 0;
@@ -391,14 +392,10 @@ static uint32_t from_request_port(MonXmsg *ka, uint16_t cport) {
     return m;
 }
 
-/* System 100's XROUT. MonSystem is the one record of system 901 in this process, and XROUT reads the
- * local system name from it: while 100's XROUT serves, the name is taken away, so 100 has no name
- * (as the lane-2 pack before DEFINE-LOCAL-SYSTEM). */
+/* System 100's XROUT. Each kernel has its own system name: 100 has none (as the lane-2 pack
+ * before DEFINE-LOCAL-SYSTEM), 901 is D901. */
 static int serve_a(MonXmsg *ka, const char **why) {
-    mon_xmsg_system_set_name("");
-    const int st = mon_xrout_serve(ka, why);
-    mon_xmsg_system_set_name("D901");
-    return st;
+    return mon_xrout_serve(ka, why);
 }
 
 static void part_two_systems(void) {
@@ -413,6 +410,7 @@ static void part_two_systems(void) {
     mon_system_set_unavailable(false);
     MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
     MonXmsg *kb = mon_xmsg_start(901u, test_atim2);
+    mon_xmsg_set_name(kb, "D901");
     MonXmsgNet *na = mon_xmsg_net_create(ka);
     MonXmsgNet *nb = mon_xmsg_net_create(kb);
     const MonXmsgLinkIo ioa = {&ab, pipe_write};

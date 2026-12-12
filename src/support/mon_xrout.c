@@ -209,17 +209,17 @@ static int serve_gni(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
         *why = "XROUT: XSGNI whose parameter 1 is not a 16-bit 0 or a 32-bit number: not measured";
         return MON_XMSG_NOT_BUILT;
     }
-    const MonSystem *sys = mon_system();
-    const uint32_t sys_row = ((uint32_t)sys->xmsg_system_number << 16) | 1u;
+    const char *local_name = mon_xmsg_name_of(k);
+    const uint32_t sys_row = ((uint32_t)mon_xmsg_system_number_of(k) << 16) | 1u;
     const char *best_name = NULL;
     uint32_t best = 0, best_len = 0;
     int best_conn = 0;
     uint16_t best_seats = 0;
-    if (sys->xmsg_system_name[0] != '\0') {
+    if (local_name[0] != '\0') {
         if (sys_row >= q) {
             best = sys_row;
-            best_name = sys->xmsg_system_name;
-            best_len = (uint32_t)strlen(sys->xmsg_system_name);
+            best_name = local_name;
+            best_len = (uint32_t)strlen(local_name);
         }
     } else if (q <= sys_row) {
         *why = "XROUT: XSGNI over the local system row, and no XMSG system name is set: "
@@ -250,7 +250,7 @@ static int serve_gni(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     for (uint32_t i = 0; i < MON_XROUT_NAMES && !first_system; i++) {
         const MonXroutName *e = &names[i];
         if (!e->used) continue;
-        const uint32_t m = ((uint32_t)sys->xmsg_system_number << 16)
+        const uint32_t m = ((uint32_t)mon_xmsg_system_number_of(k) << 16)
                          | ((((uint32_t)e->port_index + 1u) << 7 | e->random) & 0xFFFFu);
         if (m < q || (best_name != NULL && m >= best)) continue;
         best = m;
@@ -565,7 +565,7 @@ static int serve_gin(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     }
     uint16_t number = 0;
     const MonXroutRemote *r = find_remote(k, name, len);
-    const char *local = mon_system()->xmsg_system_name;
+    const char *local = mon_xmsg_name_of(k);
     if (r) {
         number = r->number;
     } else if (local[0] != '\0' && strlen(local) == len && memcmp(local, name, len) == 0) {
@@ -945,7 +945,7 @@ static int serve_remote_letter(MonXmsg *k, const uint8_t *b, uint32_t n, const c
         char own[16];
         uint32_t sys_len = 0;
         snprintf(own, sizeof own, "D%u", (unsigned)mon_xmsg_system_number_of(k));
-        const char *local = mon_system()->xmsg_system_name;
+        const char *local = mon_xmsg_name_of(k);
         const int got = letter_string(b, n, -2, sys_name, sizeof sys_name, &sys_len);
         const int by_number = got && sys_len == strlen(own) && memcmp(sys_name, own, sys_len) == 0;
         const int by_name = got && local[0] != '\0' && sys_len == strlen(local) && memcmp(sys_name, local, sys_len) == 0;
@@ -1059,7 +1059,7 @@ static int serve_one(MonXmsg *k, const char **why)
     if (b[1] == XS_LET && letter_has(b, n, -2)) {
         char own_name[NAME_MAX_TEXT + 1u];
         uint32_t own_len = 0;
-        const char *local = mon_system()->xmsg_system_name;
+        const char *local = mon_xmsg_name_of(k);
         own_system = local[0] != '\0' && letter_string(b, n, -2, own_name, sizeof own_name, &own_len)
                      && own_len == strlen(local) && memcmp(own_name, local, own_len) == 0;
     }

@@ -524,7 +524,7 @@ static void test_xrout_xsgin(void)
     uint8_t back[32];
     const char *why = NULL;
     MonXmsgReceived r;
-    mon_xmsg_system_set_name("LANEA");
+    mon_xmsg_set_name(k, "LANEA");
     CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
 
     CHECK(letter(k, CLIENT, cp, own, 12u, MON_XF_OPT_SEC, &msg, &why) == 1);   /* MONZI 2 */
@@ -550,7 +550,6 @@ static void test_xrout_xsgin(void)
     CHECK(mon_xmsg_release(k, SERVER) == 1);
     CHECK(letter(k, CLIENT, cp, port_name, 12u, MON_XF_OPT_SEC, &msg, &why) == MON_XMSG_NOT_BUILT);
     CHECK(why && strstr(why, "XSGIN XECHO, the name of a port") != NULL);
-    mon_xmsg_system_set_name("");
     mon_xmsg_stop(k);
 }
 
@@ -570,7 +569,7 @@ static void test_xrout_program_end(void)
     uint32_t w = 0;
     const char *why = NULL;
     MonXmsgReceived r;
-    mon_xmsg_system_set_name("LANEA");   /* MONZI run B's local name */
+    mon_xmsg_set_name(k, "LANEA");   /* MONZI run B's local name */
 
     /* MONZJ: answered, never read, the program ends. */
     CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
@@ -600,8 +599,51 @@ static void test_xrout_program_end(void)
     CHECK(why == NULL || strstr(why, "still holds") == NULL);
     CHECK(msg2 == msg);   /* the held letter's element is free again */
     CHECK(mon_xmsg_receive(k, OTHER, 0u, cp2, &r) == MON_XM_ROU && r.length == 4u);
-    mon_xmsg_system_set_name("");
     mon_xmsg_stop(k);
+}
+
+/* Two XMSG kernels in one process (sintranx PLAN L4): each has its own system name, so XSGIN of
+ * its own name gives its own number (MONZI 2 as above) with no process-wide name set. */
+static void test_two_kernels_own_names(void)
+{
+    static const uint8_t lanea[12] = {0, 0122, 0, 010, 0377, 5, 'L', 'A', 'N', 'E', 'A', 0};
+    static const uint8_t laneb[12] = {0, 0122, 0, 010, 0377, 5, 'L', 'A', 'N', 'E', 'B', 0};
+    MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
+    MonXmsg *kb = mon_xmsg_start(200u, test_atim2);
+    uint16_t cpa = 0, cpb = 0, msg = 0;
+    uint32_t n = 0;
+    uint8_t back[16];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    mon_xmsg_system_set_name("");
+    mon_xmsg_set_name(ka, "LANEA");
+    mon_xmsg_set_name(kb, "LANEB");
+    CHECK(strcmp(mon_xmsg_name_of(ka), "LANEA") == 0 && strcmp(mon_xmsg_name_of(kb), "LANEB") == 0);
+    CHECK(mon_xmsg_open(ka, CLIENT, &cpa) == 1);
+    CHECK(mon_xmsg_open(kb, CLIENT, &cpb) == 1);
+
+    CHECK(letter(ka, CLIENT, cpa, lanea, 12u, MON_XF_OPT_SEC, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, cpa, &r) == MON_XM_ROU && r.length == 8u);
+    memset(back, 0, sizeof back);
+    CHECK(mon_xmsg_read(ka, CLIENT, back, 12u, 0, &n) == 1 && n == 8u);
+    CHECK(back[1] == 0u && back[6] == 0u && back[7] == 0144u);   /* 100 */
+    CHECK(mon_xmsg_release(ka, CLIENT) == 1);
+
+    CHECK(letter(kb, CLIENT, cpb, laneb, 12u, MON_XF_OPT_SEC, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(kb, CLIENT, 0u, cpb, &r) == MON_XM_ROU && r.length == 8u);
+    memset(back, 0, sizeof back);
+    CHECK(mon_xmsg_read(kb, CLIENT, back, 12u, 0, &n) == 1 && n == 8u);
+    CHECK(back[1] == 0u && back[6] == 0u && back[7] == 0310u);   /* 200 */
+    CHECK(mon_xmsg_release(kb, CLIENT) == 1);
+
+    /* A's name is not B's: XSGIN LANEA on B is not the local row (the MONZI 3 answer, 2). */
+    CHECK(letter(kb, CLIENT, cpb, lanea, 12u, MON_XF_OPT_SEC, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(kb, CLIENT, 0u, cpb, &r) == MON_XM_ROU && r.length == 4u);
+    memset(back, 0, sizeof back);
+    CHECK(mon_xmsg_read(kb, CLIENT, back, 12u, 0, &n) == 1 && n == 4u && back[1] == 2u);
+    CHECK(mon_xmsg_release(kb, CLIENT) == 1);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
 }
 
 /* The XSCRS letter nd-lang's OCHATSV sends through XMP-500-B02 XMPOPCN (sintranx MON-LOG): serial
@@ -1148,6 +1190,7 @@ int main(void)
     test_xrout_xscrs();
     test_xrout_names();
     test_xrout_xsgin();
+    test_two_kernels_own_names();
     test_xrout_program_end();
     test_hashed_magic();
     test_wait();

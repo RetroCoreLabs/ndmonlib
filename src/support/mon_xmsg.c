@@ -60,6 +60,11 @@ typedef struct XmsgTask {
 
 struct MonXmsg {
     uint16_t system;        /* XSYID */
+    char name[16];          /* the local system name (mon_xmsg_set_name), "" none; one per kernel */
+    /* The background programs' restart flags this kernel sets (MonSystem.background_restart for the
+     * system's kernel, own_restart for a kernel made on its own: two kernels in one process). */
+    uint8_t *restart;
+    uint8_t own_restart[MON_BACKGROUND_MAX];
     uint16_t seed;          /* ZRAND's seed, 0 until first used */
     MonXmsgAtim2 atim2;     /* reads SINTRAN cell 004137B, ATIM2 (BUGS.md M58) */
     uint32_t open_count;
@@ -108,6 +113,10 @@ void mon_xmsg_system_start(void)
     MonSystem *sys = mon_system();
     mon_xmsg_stop(sys->xmsg);   /* a START-XMSG makes the tables again */
     sys->xmsg = mon_xmsg_start(sys->xmsg_system_number, mon_xmsg_system_atim2);
+    if (sys->xmsg) {
+        mon_xmsg_set_name(sys->xmsg, sys->xmsg_system_name);
+        sys->xmsg->restart = sys->background_restart;
+    }
     mon_xmsg_set_events(sys->xmsg, &sys->xmsg_events);
     if (sys->xmsg) sys->xmsg_starts = (uint16_t)(sys->xmsg_starts + 1u);
 }
@@ -123,6 +132,23 @@ void mon_xmsg_system_set_name(const char *name)
 {
     MonSystem *sys = mon_system();
     (void)snprintf(sys->xmsg_system_name, sizeof sys->xmsg_system_name, "%s", name ? name : "");
+    if (sys->xmsg) mon_xmsg_set_name(sys->xmsg, sys->xmsg_system_name);
+}
+
+void mon_xmsg_set_name(MonXmsg *k, const char *name)
+{
+    if (k) (void)snprintf(k->name, sizeof k->name, "%s", name ? name : "");
+}
+
+uint8_t mon_xmsg_restart_flag(const MonXmsg *k, uint16_t background_no)
+{
+    if (!k || background_no < 1u || background_no > MON_BACKGROUND_MAX) return 0u;
+    return k->restart[background_no - 1u];
+}
+
+const char *mon_xmsg_name_of(const MonXmsg *k)
+{
+    return k ? k->name : "";
 }
 
 uint16_t mon_xmsg_hashed_magic(uint32_t magic)
@@ -188,6 +214,7 @@ MonXmsg *mon_xmsg_start(uint16_t system_number, MonXmsgAtim2 atim2)
     if (!k) return NULL;
     k->system = system_number;
     k->atim2 = atim2;
+    k->restart = k->own_restart;
     for (uint32_t i = 0; i < MON_XMSG_PORTS; i++) k->ports[i].head = k->ports[i].tail = NO_INDEX;
     /* The lowest port on top at the start (MONXC: 7, 10B, 11B in turn, the ports below 7 held by
      * lane 2's own XMSG programs). */
@@ -973,7 +1000,7 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
     }
     if (background) {
         p->wake = 0;
-        mon_system()->background_restart[p->owner - 1u] = 1u;
+        k->restart[p->owner - 1u] = 1u;
     }
     return 1;
 }
@@ -1221,7 +1248,7 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
      * again, gave no flag (MONYM K, MONYL N); two messages before one 104B gave one (MONYP b, c). */
     if (background_woken_port(&k->ports[to])) {
         k->ports[to].wake = 0;
-        mon_system()->background_restart[k->ports[to].owner - 1u] = 1u;
+        k->restart[k->ports[to].owner - 1u] = 1u;
     }
 
     const uint16_t m = t->current;

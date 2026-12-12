@@ -119,6 +119,18 @@ uint16_t mon_xmsg_hashed_magic(uint32_t magic);
  * XMSG-COMMAND DEFINE-LOCAL-SYSTEM and DEFINE-REMOTE-NAME give it (lane 2: LANE2 = 100, sintranx
  * src/docs/analysis-tadadm-connect-to.md). "" = none. Cut at 15 characters. */
 void mon_xmsg_system_set_name(const char *name);
+/* The system name of one kernel (XROUT's local system row, XSGIN, CONNECT-TO's own name). The
+ * system's kernel takes MonSystem.xmsg_system_name at its start and at every
+ * mon_xmsg_system_set_name; a kernel made with mon_xmsg_start on its own starts with "", so two
+ * kernels in one process each have their own (sintranx PLAN L4). Cut at 15 characters. */
+void mon_xmsg_set_name(struct MonXmsg *k, const char *name);
+/* The restart flag (0, 1 set, 2 set at the program's end) of background program background_no
+ * (1..MON_BACKGROUND_MAX) as this kernel sees it: the system's kernel uses
+ * MonSystem.background_restart, a kernel made on its own a table of its own. 0 for NULL or a number
+ * out of range. */
+uint8_t mon_xmsg_restart_flag(const struct MonXmsg *k, uint16_t background_no);
+/* "" for NULL or no name. */
+const char *mon_xmsg_name_of(const struct MonXmsg *k);
 
 /* XMSG on the one emulated SINTRAN III (MonSystem.xmsg_starts). The host starts it as the SINTRAN
  * it stands for does (the lane-2 pack starts XMSG at boot; sintranx at its start); a MON 200B

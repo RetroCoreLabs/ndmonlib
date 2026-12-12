@@ -782,13 +782,6 @@ static void test_host_start(void)
     mon_xmsg_stop(kb);
 }
 
-/* The XMSG system name both kernels read (MonSystem.xmsg_system_name is one per process): set to
- * the name of the system whose XROUT serves next. */
-static void system_name(const char *name)
-{
-    (void)snprintf(mon_system()->xmsg_system_name, sizeof mon_system()->xmsg_system_name, "%s", name);
-}
-
 /* Bytes on both pipes, given to the other side; *st_b and *st_a keep the first stop of each. */
 static void pump_ab(MonXmsgNet *na, MonXmsgNet *nb, uint32_t t, int *st_a, const char **why_a, int *st_b,
                     const char **why_b)
@@ -799,7 +792,6 @@ static void pump_ab(MonXmsgNet *na, MonXmsgNet *nb, uint32_t t, int *st_a, const
             const size_t n = ab.len;
             memcpy(tmp, ab.buf, n);
             ab.len = 0;
-            system_name("LANEB");
             const char *w = "";
             const int st = mon_xmsg_net_input(nb, LU, tmp, n, t, &w);
             if (st != 1 && *st_b == 1) {
@@ -812,7 +804,6 @@ static void pump_ab(MonXmsgNet *na, MonXmsgNet *nb, uint32_t t, int *st_a, const
             const size_t n = ba.len;
             memcpy(tmp, ba.buf, n);
             ba.len = 0;
-            system_name("LANEA");
             const char *w = "";
             const int st = mon_xmsg_net_input(na, LU, tmp, n, t, &w);
             if (st != 1 && *st_a == 1) {
@@ -832,6 +823,8 @@ static void test_connect_to_remote(void)
     ba.len = 0;
     MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
     MonXmsg *kb = mon_xmsg_start(200u, test_atim2);
+    mon_xmsg_set_name(ka, "LANEA");   /* each kernel its own name (sintranx PLAN L4) */
+    mon_xmsg_set_name(kb, "LANEB");
     MonXmsgNet *na = mon_xmsg_net_create(ka);
     MonXmsgNet *nb = mon_xmsg_net_create(kb);
     const MonXmsgLinkIo ioa = {&ab, pipe_write};
@@ -850,7 +843,6 @@ static void test_connect_to_remote(void)
     uint16_t pb = 0, pa = 0;
     CHECK(mon_xmsg_open(kb, SERVER, &pb) == 1);
     CHECK(mon_xmsg_open(ka, CLIENT, &pa) == 1);
-    system_name("LANEB");
     const uint8_t nam[] = {0x00, 0x42, 0x00, 0x0A, 0xFF, 0x07, '*', 'T', 'A', 'D', 'A', 'D', 'M', 0x00};
     CHECK(letter(kb, SERVER, pb, nam, sizeof nam, 0u, &why) == 1);
     const uint8_t nam_ok[] = {0x00, 0x00, 0x00, 0x00};
@@ -864,7 +856,6 @@ static void test_connect_to_remote(void)
      * the bytes as sent (frame 3, B's trace). */
     static const uint8_t k_letter[21] = {0x00, 0x41, 0x00, 0x11, 0xFF, 0x07, '*', 'T', 'A', 'D', 'A',
                                          'D',  'M',  0x00, 0xFE, 0x05, 'L',  'A', 'N', 'E', 'B'};
-    system_name("LANEA");
     CHECK(letter(ka, CLIENT, pa, k_letter, sizeof k_letter, MON_XF_OPT_SEC, &why) == 1);
     int st_a = 1, st_b = 1;
     const char *why_a = "", *why_b = "";
@@ -892,7 +883,7 @@ static void test_connect_to_remote(void)
     pass_two(na, nb, &t, 200u, &bad);
     CHECK(st_a == 1 && st_b == 1);
     memset(&r, 0, sizeof r);
-    CHECK(mon_xmsg_port_wake(ka, CLIENT, pa) == 0 && mon_system()->background_restart[CLIENT - 1] == 1u);
+    CHECK(mon_xmsg_port_wake(ka, CLIENT, pa) == 0 && mon_xmsg_restart_flag(ka, CLIENT) == 1u);
     mon_system()->background_restart[CLIENT - 1] = 0u;
     CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_TNO);
     CHECK(r.sender_magic == mb && r.length == sizeof k_count);
@@ -958,7 +949,6 @@ static void test_connect_to_remote(void)
      * xmsg_node_send_commit_forward. A's program gets T 2 (XMROU), XFMST its own address, the 21 bytes
      * with byte 1 02 (CONNECT-TO then printed "Remote terminal access not running on LANEB"). */
     CHECK(mon_xmsg_close(kb, SERVER, (int32_t)pb) == 1);
-    system_name("LANEA");
     CHECK(letter(ka, CLIENT, pa, k_letter, sizeof k_letter, MON_XF_OPT_SEC, &why) == 1);
     st_a = 1;
     st_b = 1;
@@ -980,7 +970,6 @@ static void test_connect_to_remote(void)
     CHECK(mon_xmsg_release(ka, CLIENT) == 1);
     CHECK(bad == 0);
 
-    system_name("");
     mon_xmsg_net_destroy(na);
     mon_xmsg_net_destroy(nb);
     mon_xmsg_stop(ka);

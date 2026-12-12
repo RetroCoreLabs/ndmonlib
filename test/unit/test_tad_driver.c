@@ -449,6 +449,7 @@ int main(void) {
     mon_xmsg_system_set_number(0144u);
     mon_xmsg_system_set_name("LANE2");
     s_k = mon_xmsg_start(0144u, test_atim2);
+    mon_xmsg_set_name(s_k, "LANE2");
     check(s_k != NULL, "XMSG started");
     memset(&s_svc, 0, sizeof s_svc);
     s_svc.host_fn = host;
