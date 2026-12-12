@@ -88,6 +88,10 @@ typedef struct MonFaClientHost {
  *         links go with it); a terminal still waiting gets a stop by name. */
 void mon_fa_client_set_host(const MonFaClientHost *host);
 
+/** @brief mon_fa_client_set_host with the fa_client entry of the host-services table
+ *         (mon_host_services.h), for a host that sets the table instead of the separate call. */
+void mon_fa_client_set_host_from_services(void);
+
 /** @brief Step every job once: reach the link, start the conversation, end a job past its time.
  *         The conversation itself runs in the link's node, which the host ticks. Never waits.
  *         The host calls it on the SINTRAN thread after every call it runs. */

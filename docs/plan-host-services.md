@@ -1,7 +1,9 @@
 # Plan: one host-services table, and SINTRAN directories from the host
 
-Next: step 1 (the table type and `mon_host_services_set`, with the five hooks of today as entries; nothing
-moves yet). Outstanding work only. Nothing here is built.
+Next: step 3 (nd100x, nd500x, sintranx set the table at start). Outstanding work only. Built: the table
+(`include/ndmon/mon_host_services.h`, test `host_services`) with entries rt, slicer, fa_client and
+directories; `mon_host_services_set` hands rt and slicer to the old setters, and
+`mon_fa_client_set_host_from_services` hands the fa_client entry on. The old setters stay as they are.
 
 Owner's order (2026-12-12, passed on by the coordinating session): one host-services table in ndmonlib; the
 five host hooks of today become its entries; the callers in nd100x, nd500x and sintranx move through it in the
@@ -21,7 +23,10 @@ and the file system; ndmonlib talks to the sintranx kernel only through this one
 | `MonFaClientHost` | `src/cosmos/mon_fa_client.h`, `mon_fa_client_set_host` | process | reach a system's link node, the time, wake a terminal, link alive |
 
 Two of them are not process-wide: session hooks differ per session, net ops per kernel (two kernels in one
-process since da69e4c). So the table cannot simply replace them with one global copy each.
+process since da69e4c). So the table cannot simply replace them with one global copy each. Read in the code (2026-12-12): the
+net ops are not the host's at all - `mon_xmsg_net` attaches its own ops to the kernel it serves
+(`src/net/mon_xmsg_net.c`, `mon_xmsg_set_net(k, &ops)`), so they are not an entry. Session hooks stay per
+session; a default taken from the table needs `mon_terminal_state.c` and `mon_session.c` (MON-calls lane).
 
 ## 2. Design
 
@@ -74,13 +79,17 @@ typedef struct MonDirectoryHost {
   `mon_translate_path_lookup` keeps its own-directory-then-SYSTEM order.
 - sintranx: answers from its directory mounts; under each mount the users are the only first level.
 
-**Open, not decided here:**
+**Decided (owner rule 2026-12-11, applied 2026-12-12): ndmonlib always talks to the sintranx kernel, and
+the kernel talks to servers.** So to ndmonlib a directory is not a host folder. The directory entry gives
+FILE OPERATIONS for a directory - open, read, write, close, list, create, delete, stat, as many as the
+file layer (`mon_file_table`, `mon_path`) needs - in place of `user_folder`. The host decides what a
+directory is: a host folder, an .IMG image, a remote system. The disc-image library lives on the host
+side: the sintranx VFS for sintranx; for nd100x/nd500x shell mode a host implementation that keeps the
+local-folder lookup of today (and may later use norskdata-ndfs). No ndfs code inside ndmonlib.
 
-1. A directory on an .IMG has no host folder: `user_folder` cannot serve it. The file layer then needs
-   file operations from the host (open, read, write, list) or the ndfs library inside ndmonlib.
-   plan-directories.md put ndfs in ndmonlib; the 2026-12-11 direction puts the VFS in sintranx. Which one
-   decides the shape of a second entry. To be asked before step 4.
-2. Which directories the no-directory lookup walks between the own and SYSTEM's (GFILI 133-143) is not
+**Open:**
+
+1. Which directories the no-directory lookup walks between the own and SYSTEM's (GFILI 133-143) is not
    measured; until it is, only those two, as today.
 
 ## 4. Steps

@@ -166,6 +166,12 @@ add_executable(test_slicer
 )
 target_link_libraries(test_slicer PRIVATE mon)
 add_test(NAME slicer COMMAND test_slicer)
+# The host-services table (docs/plan-host-services.md, sintranx PLAN I1).
+add_executable(test_host_services
+    unit/test_host_services.c
+)
+target_link_libraries(test_host_services PRIVATE mon)
+add_test(NAME host_services COMMAND test_host_services)
 
 # The terminal of the standard console closed, Ctrl-C (a real pseudo-terminal)
 if(UNIX)

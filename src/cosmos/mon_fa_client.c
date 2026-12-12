@@ -16,6 +16,7 @@
 #include "ndmon/mon_command.h"
 #include "ndmon/mon_error_text.h"
 #include "ndmon/mon_file_table.h"
+#include "ndmon/mon_host_services.h"
 #include "mon_session.h"
 
 /* The most files one listing keeps (the listing is printed when the directory name has come,
@@ -628,4 +629,9 @@ void mon_fa_client_set_host(const MonFaClientHost *host)
     memset(&s_host, 0, sizeof s_host);
     s_host_set = false;
     mon_command_set_remote_files(NULL);
+}
+
+void mon_fa_client_set_host_from_services(void)
+{
+    mon_fa_client_set_host((const MonFaClientHost *)mon_host_services()->fa_client);
 }
