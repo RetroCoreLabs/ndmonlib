@@ -3625,3 +3625,19 @@ machine's. A value ndmonlib does not keep stops the command by name before anyth
   ERROR: / NO SUCH FILE NAME framed; with an empty one, an empty line; ACCOUNTS:DATA and PROJNAM:DATA change nothing.
   Those two cases are built (test `command_line` `list_rt_commands`).
 - The three commands inside a MODE job with a parameter missing (not measured).
+
+## M124 - XSGNI with no parameter gave the lowest system-name row, not the local one (fixed 2026-12-12); the XROUT handler is not carved (open)
+
+sintranx BUGS S82: COS-CONN-TO-E02 on a sintranx whose system number was above the other system's printed
+`(REMOTE AND LOCAL SYSTEMS ARE THE SAME)` and `Returning to:` the other name. Its XSGNI with no parameter
+(`00 45 00 00`) got the system-name row with the lowest number. Measured on lane 2 (nd-lang
+`docs/measurements/xsgni-own-name-lane2-2026-12-12.md`): B = 200 LANEB with LANEA 100 defined, XROUT answered
+`00 00 00 0E 01 04 00 C8 00 01 FE 05 "LANEB" 00`, the local row. `serve_gni` now answers the local row when the
+local system has a name; with no local name the first system-name row, as measured before. Test `xmsg`
+`test_xrout_gni_no_parameter_own_name` (gave LANEA before).
+
+Open: the rule rests on two lane-2 answers, not on XROUT's code. XROUT's XSGNI handler in
+`XMSG-XROUT-L03.BPUN` (NDInsight `SINTRAN/XMSG/DOC/COSMOS-RE/ENNS0-Startup-RE-2026-07-23/xmsg-L-binaries`) is not
+carved: the file has a 430-byte header, then `!`, load address 0 and 39943 words, which do not disassemble as
+code from address 0 (the segment layout and the symbol file `XMSG-SYMBOL-L03.SYMB` are needed). To carve and
+cite with its addresses (owner rule: MON, XMSG and COSMOS from the NDInsight carvings).

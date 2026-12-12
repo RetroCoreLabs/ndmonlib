@@ -1178,8 +1178,47 @@ static void test_xrout_second_name(void)
     mon_xmsg_stop(k);
 }
 
+/* XSGNI with no parameter (COS-CONN-TO-E02's 00 45 00 00) on a system whose number is ABOVE a remote
+ * name's: nd-lang docs/measurements/xsgni-own-name-lane2-2026-12-12.md, lane 2 B = 200 LANEB with LANEA
+ * 100 defined: XROUT answered 00 00 00 0E 01 04 00 C8 00 01 FE 05 "LANEB" 00, the local row, not the
+ * lower 100/1 LANEA (sintranx BUGS S82: CONNECT-TO printed REMOTE AND LOCAL SYSTEMS ARE THE SAME). */
+static void test_xrout_gni_no_parameter_own_name(void)
+{
+    static const uint8_t ok[4] = {1, 0, 0, 0};
+    static const uint8_t drn_lanea[16] = {1, 0111, 0, 014, 0377, 5, 'L', 'A', 'N', 'E', 'A', 0, 2, 2, 0, 0144};
+    static const uint8_t gni[4] = {0, 0105, 0, 0};
+    static const uint8_t want[18] = {0, 0, 0, 016, 1, 4, 0, 0310, 0, 1, 0376, 5, 'L', 'A', 'N', 'E', 'B', 0};
+    MonXmsg *k = mon_xmsg_start(200u, test_atim2);
+    uint16_t cp = 0, msg = 0;
+    uint32_t n = 0, w = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    mon_xmsg_set_name(k, "LANEB");
+    CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    xrout_answer(k, cp, drn_lanea, 16u, ok);
+    CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0u, gni, 4u, 0, &w) == 1 && w == 4u);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, cp) == 1);
+    const int st = mon_xrout_serve(k, &why);
+    CHECK(st == 1);
+    if (st != 1) {
+        printf("  XSGNI no parameter: %s\n", why ? why : "(none)");
+        mon_xmsg_stop(k);
+        return;
+    }
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU);
+    memset(back, 0, sizeof back);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 18u, 0, &n) == 1 && n == 18u && memcmp(back, want, 18u) == 0);
+    if (n >= 12u && memcmp(back, want, 18u) != 0)
+        printf("  XSGNI no parameter gave %.*s\n", (int)back[11], (const char *)&back[12]);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
+    test_xrout_gni_no_parameter_own_name();
     test_write_after_whole_read();
     test_rt_program_task();
     test_receive_with_current();

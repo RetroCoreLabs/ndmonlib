@@ -194,11 +194,12 @@ static int serve_gni(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     uint32_t q = 0;
     int first_system = 0;
     if (n == 4u && b[2] == 0u && b[3] == 0u) {
-        /* No parameter: COS-CONN-TO-E02 writes 00 45 00 00. Lane 2 answered the first system-name
-         * row (port word 1), not the first row: the local row LANE2 100/1 when the local system had
-         * that name (nd-lang docs/measurements/tad-login-lane2-2026-12-07.md section 6 item 1), and
-         * LANEB 200/1 when the local system had no name and XROUT held *XM-FIDO as 100/0205
-         * (xmsg-command-lane2-2026-12-09.md section 5). */
+        /* No parameter: COS-CONN-TO-E02 writes 00 45 00 00. Lane 2 answered the LOCAL system row
+         * when the local system has a name, whatever the numbers of the other names: LANE2 100/1
+         * (nd-lang docs/measurements/tad-login-lane2-2026-12-07.md section 6 item 1), and LANEB
+         * 200/1 on a system 200 that had LANEA 100/1 defined (xsgni-own-name-lane2-2026-12-12.md;
+         * sintranx BUGS S82). With no local name, the first system-name row (port word 1): LANEB
+         * 200/1 when XROUT held *XM-FIDO as 100/0205 (xmsg-command-lane2-2026-12-09.md section 5). */
         q = 0u;
         first_system = 1;
     } else if (n >= 8u && b[4] == 1u && b[5] == 2u && b[6] == 0u && b[7] == 0u) {
@@ -232,7 +233,9 @@ static int serve_gni(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
      * 200/2 OTHER, and LIST-SYSTEMS printed "LANEB (OTHER)" (section 9). Names are never taken out,
      * so the table's order is the order they were given. */
     const MonXroutNet *net = mon_xmsg_xrout_net(k);
-    for (uint32_t i = 0; i < MON_XROUT_REMOTES; i++) {
+    /* no parameter and a local name: the local row is the answer (above), no other system's row */
+    const int own_only = first_system && local_name[0] != '\0';
+    for (uint32_t i = 0; i < MON_XROUT_REMOTES && !own_only; i++) {
         const MonXroutRemote *r = &net->remotes[i];
         if (!r->used) continue;
         uint32_t word = 1u;
