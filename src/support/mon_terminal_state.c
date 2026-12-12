@@ -546,6 +546,32 @@ MonTermChar mon_terminal_char_step(MonTermFlags* flags, int32_t break_strategy,
 
 /* A device number with no terminal state still has the two words, as one shared pair. */
 
+/* The datafield record (mon_device_records.h) of device_no as session s names it: device 1 is s's own
+ * terminal. NULL for a number with no record (no terminal list, a session with no terminal): then the
+ * words stay in s's TerminalState, as before the record had them. */
+static MonDeviceRecord* record_of(const MonSession* s, uint32_t device_no) {
+    return mon_device_record(device_no == 1u ? s->terminal_no : device_no);
+}
+
+/* BRECH and DFLAG of device_no into f, from the record when there is one */
+static void words_in(MonTermFlags* f, const TerminalState* t, uint32_t device_no) {
+    const MonDeviceRecord* r = record_of(mon_session(), device_no);
+    f->brechofl = r ? r->brech : t->brechofl;
+    f->dflag_line = r ? r->dflag : t->dflag_line;
+}
+
+/* ... and back. The DFLAG bits the driver step does not model (5IESC) stay as they were. */
+static void words_out(const MonTermFlags* f, TerminalState* t, uint32_t device_no) {
+    MonDeviceRecord* r = record_of(mon_session(), device_no);
+    if (r) {
+        r->brech = f->brechofl;
+        r->dflag = f->dflag_line;
+    } else {
+        t->brechofl = f->brechofl;
+        t->dflag_line = f->dflag_line;
+    }
+}
+
 MonTermChar mon_terminal_take_char(uint32_t device_no, int32_t break_strategy,
                                    const BitTable128* user_break_table, int32_t echo_strategy,
                                    const BitTable128* user_echo_table, bool eight_bit_io, uint8_t ch) {
@@ -555,10 +581,10 @@ MonTermChar mon_terminal_take_char(uint32_t device_no, int32_t break_strategy,
     }
     TerminalState* s = &mon_session()->terminals[device_no];
     MonTermFlags f = { s->brechofl, s->dflag_line, s->tinfo, s->ncbrk, s->brkmax };
+    words_in(&f, s, device_no);
     MonTermChar r = mon_terminal_char_step(&f, break_strategy, user_break_table, echo_strategy,
                                            user_echo_table, eight_bit_io, ch);
-    s->brechofl = f.brechofl;
-    s->dflag_line = f.dflag_line;
+    words_out(&f, s, device_no);
     s->ncbrk = f.ncbrk;
     return r;
 }
@@ -567,6 +593,7 @@ MonTermFlags mon_terminal_flags_get(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) return mon_session()->no_terminal_flags;
     const TerminalState* s = &mon_session()->terminals[device_no];
     MonTermFlags f = { s->brechofl, s->dflag_line, s->tinfo, s->ncbrk, s->brkmax };
+    words_in(&f, s, device_no);
     return f;
 }
 
@@ -640,8 +667,7 @@ static MonTermChar take_own(uint32_t device_no, uint8_t ch, bool echo_test) {
     MonTermFlags f = mon_terminal_flags_get(device_no);
     const MonTermChar tc = peek_own(&f, device_no, ch, echo_test);
     if (device_no < MAX_TERMINAL_DEVICES) {
-        mon_session()->terminals[device_no].brechofl = f.brechofl;
-        mon_session()->terminals[device_no].dflag_line = f.dflag_line;
+        words_out(&f, &mon_session()->terminals[device_no], device_no);
         mon_session()->terminals[device_no].ncbrk = f.ncbrk;
     } else {
         mon_session()->no_terminal_flags = f;
@@ -1112,23 +1138,44 @@ int32_t mon_get_terminal_mode(uint32_t device_no) {
     return mon_session()->terminals[device_no].terminal_mode;
 }
 
-/* ESCAPE control (SINTRAN DFLAG.5IESC). escape_inhibited == !enabled. */
-void mon_set_escape_enabled(uint32_t device_no, bool enabled) {
+/* ESCAPE control (SINTRAN DFLAG.5IESC): bit 5IESC of the terminal's record, set == ESCAPE off; a
+ * number with no record keeps it in the session's escape_inhibited (record_of). */
+void mon_escape_enabled_of(MonSession* s, uint32_t device_no, bool enabled) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return;
     }
-    TerminalState* state = &mon_session()->terminals[device_no];
+    TerminalState* state = &s->terminals[device_no];
+    MonDeviceRecord* r = record_of(s, device_no);
     state->initialized = true;
-    state->escape_inhibited = !enabled;  /* 5IESC set == escape disabled */
+    if (r) {
+        r->dflag = (uint16_t)(enabled ? (r->dflag & ~MON_DFLAG_5IESC) : (r->dflag | MON_DFLAG_5IESC));
+    } else {
+        state->escape_inhibited = !enabled;
+    }
     mon_log(MON_LOG_DEBUG, "ESCAPE %s for device %u",
             enabled ? "enabled (EESCF)" : "disabled (DESCF)", device_no);
+}
+
+void mon_set_escape_enabled(uint32_t device_no, bool enabled) {
+    mon_escape_enabled_of(mon_session(), device_no, enabled);
+}
+
+bool mon_escape_enabled_in(const MonSession* s, uint32_t device_no) {
+    if (device_no >= MAX_TERMINAL_DEVICES) {
+        return false;
+    }
+    const MonDeviceRecord* r = record_of(s, device_no);
+    if (r) return (r->dflag & MON_DFLAG_5IESC) == 0u;
+    return !s->terminals[device_no].escape_inhibited;
 }
 
 bool mon_get_escape_enabled(uint32_t device_no) {
     if (device_no >= MAX_TERMINAL_DEVICES) {
         return false;
     }
-    /* Default (memset) escape_inhibited == 0 -> escape ENABLED, per SINTRAN. */
+    /* Default 0 -> escape ENABLED, per SINTRAN. */
+    const MonDeviceRecord* r = record_of(mon_session(), device_no);
+    if (r) return (r->dflag & MON_DFLAG_5IESC) == 0u;
     return !mon_session()->terminals[device_no].escape_inhibited;
 }
 

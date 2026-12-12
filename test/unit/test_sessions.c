@@ -1908,6 +1908,29 @@ static void device_records(void)
     s_n = 0;
     s_out[0] = '\0';
 
+    /* DFLAG and BRECH are words of the terminal's datafield: 71B on terminal 50 is seen by a session on
+     * another terminal asking for device 50, and so is BRECH; the log-out clears
+     * 5IESC (CPRLOGOUT, RP-P2-1.NPL 072177B). */
+    mon_set_escape_enabled(1u, false);
+    mon_device_record(s_a.terminal_no)->brech = TERM_BRECH_ECHO;
+    (void)mon_session_serve(&s_b);
+    check(!mon_get_escape_enabled(s_a.terminal_no) && !mon_escape_enabled_in(&s_a, 1u),
+          "71B on terminal 50 is in its datafield: another session reads ESCAPE off (DFLAG 5IESC)");
+    check((mon_device_record(s_a.terminal_no)->dflag & MON_DFLAG_5IESC) != 0u, "5IESC in the record");
+    check(mon_terminal_flags_get(s_a.terminal_no).brechofl == TERM_BRECH_ECHO,
+          "BRECH of terminal 50 read from another session is the record's");
+    check(mon_get_escape_enabled(1u), "the other session's own terminal keeps ESCAPE on");
+    (void)mon_session_serve(&s_a);
+    (void)mon_command_logout(" NOW", why, sizeof why);
+    check(mon_escape_enabled_in(&s_a, 1u) &&
+          (mon_device_record(s_a.terminal_no)->dflag & MON_DFLAG_5IESC) == 0u,
+          "the log-out clears 5IESC in the record (CPRLOGOUT)");
+    mon_login_begin(&l, &s_a);
+    typed(&l, "LANE3\r\r");
+    (void)mon_login_done(&l, true);
+    s_n = 0;
+    s_out[0] = '\0';
+
     (void)snprintf(path, sizeof path, "%s/DEVICES.JSON", s_root);
     FILE* f = fopen(path, "w");
     check(f != NULL, "DEVICES.JSON written");

@@ -36,8 +36,18 @@ bit 4B - 17B became 13B, 10B stayed 10B (commands TML, probe GTMOB,
 manual's rule); test test_sessions (device_records), 2 checks failed before.
 
 Open:
-- DFLAG (escape bit 5IESC), BRECH, TINFO, CESCP and the other driver words are still in each session's
-  TerminalState, not in the record; 71B/72B, 323B and 336B write the session copy.
+- Done 2026-12-12: DFLAG and BRECH are in the record (`dflag`, `brech`). 71B/72B, 323B (through
+  mon_set_escape_enabled), DISABLE/ENABLE-ESCAPE-FUNCTION of another terminal (mon_escape_enabled_of) and the
+  driver step (mon_terminal_take_char, mon_terminal_flags_get) read and write the record; a number with no
+  record keeps the session copy. The log-out clears 5IESC: CPRLOGOUT, NDInsight
+  SINTRAN/NPL-SOURCE/NPL/RP-P2-1.NPL 072177B. Test test_sessions device_records, 3 checks failed before.
+  317B writes no DFLAG word in ndmonlib (read in mon_317B_ExecuteCommand.c), so it had nothing to switch.
+- TINFO, CESCP and the other driver words are still in each session's TerminalState; 336B writes the
+  session copy.
+- DFLAG start value: the record starts at 0; lane 2 read 1 in memory for terminal 39 with nobody on it,
+  0 for terminal 1 with SYSTEM, 1 in the image for both, and 4000B on terminal 1 after
+  TERMINAL-MODE,Y,Y,Y,Y (bit 11, capitals) (nd-lang change-datafield-terminal-lane2-2026-12-12.md
+  section 2). Who clears bit 0 and whether 52B writes bit 11 of DFLAG is not carved; not modelled.
 - GTPB: a type 17B by SYSTEM gave terminal 48 while nobody was on it read 0 from 16B for LANE2 after he logged
   in there (nd-lang `docs/measurements/terminal-type-gtpb-zero-2026-12-12.md`). A later run did not show it: SET-TERMINAL-TYPE 39,93 on a free terminal stayed over the connect,
   ESCAPE and the log-in, for SYSTEM and an ordinary user, read by the command and by ND-100 16B (nd-lang commands
@@ -54,7 +64,18 @@ Open:
   it. Open: the ND-500 52B was not traced to MTERM and still writes bit 10B; what writes FLAGB bit 5 is not
   carved; the log-in code that clears bit 4B is not found in the carve. 16B/17B (MGTTY 044630B, MSTTY 044626B) are carved, but the carve does not
   show which datafield word their shared body reads.
-- CHANGE-DATA (SINTRAN-SERVICE) is not measured or built on the record.
+- CHANGE-DATAFIELD (SINTRAN-SERVICE-PROGRAM) is measured (nd-lang change-datafield-terminal-lane2-2026-12-12.md:
+  the dialogue, the field names, a write to memory only) but not built: ndmonlib has no SINTRAN-SERVICE-PROGRAM,
+  and the record holds only CTTYP, the mode, DFLAG and BRECH of the fields the command shows.
+
+## M127 - 336B function 12B on a terminal other than the console stops by name; LINKER-B01 in a sintranx window (open, 2026-12-12)
+
+LINKER-B01:DOM started in a sintranx desktop terminal window (logical device 44B) stops at its 10th call:
+336B function 12B with the array [44B, 0] ("function 12B other than [1, 0] on the console was not
+measured"). On the console (device 1) the same linker runs: 336B gives 356B as lane 2 did. What SINTRAN III
+answers for function 12B on another terminal is not measured; until it is, the linker cannot run in a
+desktop window. Found while trying the linker loop report with terminal type 0 (sintranx PLAN C9,
+2026-12-12): no loop in any run.
 
 ## M123 - 260B UserControl and 313B InBufferState stopped on every terminal other than 1 (fixed 2026-12-12)
 

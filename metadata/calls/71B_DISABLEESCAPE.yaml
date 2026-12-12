@@ -158,13 +158,13 @@ emulation:
       terminal. Real DESCF's error returns (e.g. for a non-terminal device, or an RT
       privilege violation) are unknown. Do not guess a code.
     - >-
-      The manual's "The escape function is enabled when you log out" (see 72B) is not
-      modelled - there is no logout event in the emulator.
+      The record starts DFLAG at 0. Lane 2 read DFLAG 1 in memory for terminal 39 with nobody
+      on it and 0 for terminal 1 with SYSTEM (nd-lang
+      change-datafield-terminal-lane2-2026-12-12.md); who clears bit 0 is not carved.
     - >-
-      No traced real program is recorded issuing 71B. The 1B handler's comment names the
-      linker as a plausible DESCF caller ("If escape is DISABLED, e.g. the linker called
-      71B DESCF"), but no trace in the evidence reviewed here records the linker actually
-      issuing 71B. Treat that as INFERENCE. 71B itself is measured on lane 2 (nd-lang
+      LINKER-B01 issues 71B on lane 2: after LINKER:INIT is read and closed (43B), 71B, then
+      NDL(ADV): with 504B (nd-lang docs/measurements/linker-terminal-type-0-2026-12-12.md
+      section 2). 71B itself is measured on lane 2 (nd-lang
       tests/moncall M71 from ND-100 and ND-500, PLANC-500 probe MC27;
       calling.nd100.measured, calling.nd500.measured).
     - >-
@@ -264,3 +264,8 @@ changes:
     old: 'NO OBSERVED CALLER with a checked expectation. The 1B handler''s comment names the linker as a plausible DESCF caller ("If escape is DISABLED, e.g. the linker called 71B DESCF"), but no trace in the evidence reviewed here records the linker actually issuing 71B. Treat that as INFERENCE.'
     new: 'No traced real program is recorded issuing 71B. The 1B handler''s comment names the linker as a plausible DESCF caller ("If escape is DISABLED, e.g. the linker called 71B DESCF"), but no trace in the evidence reviewed here records the linker actually issuing 71B. Treat that as INFERENCE. 71B itself is measured on lane 2 (nd-lang tests/moncall M71 from ND-100 and ND-500, PLANC-500 probe MC27; calling.nd100.measured, calling.nd500.measured).'
     why: 'the measured sections of this file (calling.*.measured, observed_calls) were added after the note was written'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'escape_inhibited in the session TerminalState; the log-out not modelled'
+    new: '71B sets 5IESC in the datafield record of the terminal; the log-out clears it (CPRLOGOUT). ndmonlib keeps DFLAG in the terminal''s datafield record (mon_device_records.h, BUGS M125): bit 13 5IESC (L07 SYMBOL-1-LIST 5IESC=000015) of the record of the own terminal, or of the device named; a number with no record (no terminal list) keeps the session copy as before'
+    why: 'DFLAG is a word of the terminal input datafield (L07 symbols DFLAG=177766B), so SYSTEM on another terminal (DISABLE-ESCAPE-FUNCTION n) and the own session work on one word; CPRLOGOUT clears 5IESC at the log-out (NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-1.NPL 072177B). Test test_sessions device_records, 3 checks failed before.'

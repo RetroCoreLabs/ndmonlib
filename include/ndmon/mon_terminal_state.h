@@ -447,6 +447,11 @@ uint32_t mon_last_error_take(uint16_t words[3]);
  * ENABLE-ESCAPE / DISABLE-ESCAPE commands. escape ENABLED is the default. */
 void mon_set_escape_enabled(uint32_t device_no, bool enabled);
 bool mon_get_escape_enabled(uint32_t device_no);
+/* The same for session s (device 1 = s's own terminal): DFLAG 5IESC of the terminal's datafield record
+ * (mon_device_records.h), so SYSTEM on another terminal changes the word the terminal's own session reads. */
+struct MonSession;
+void mon_escape_enabled_of(struct MonSession* s, uint32_t device_no, bool enabled);
+bool mon_escape_enabled_in(const struct MonSession* s, uint32_t device_no);
 /* The device's escape character (VESCAPE); returns TERM_DEFAULT_ESCAPE_CHAR
  * (0x1B) unless explicitly changed. */
 void mon_set_escape_char(uint32_t device_no, uint8_t ch);

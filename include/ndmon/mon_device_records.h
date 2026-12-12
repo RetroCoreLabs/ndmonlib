@@ -19,8 +19,14 @@
  * an ordinary user (nd-lang terminal-type-over-login-2026-12-12.md, commands TTF1, TTF2, probe GTPD).
  * SET-TERMINAL-TYPE and CHANGE-DATAFIELD write CTTYP of the datafield in memory only; the image and the
  * save-area stay 0 (nd-lang change-datafield-terminal-lane2-2026-12-12.md). The record is that memory copy.
- * DFLAG, BRECH and the other words the terminal driver changes byte by byte are still kept in each
- * session's TerminalState (mon_terminal_state.h); moving them here is not done (ndmonlib BUGS M125).
+ * DFLAG and BRECH are kept here too: they are words of the terminal's input datafield (offsets above), so
+ * a program on another terminal that reads or changes them (DISABLE-ESCAPE-FUNCTION n by SYSTEM, 71B/72B,
+ * 323B, the driver's break and echo bits) works on the same word as the terminal's own session. A log-out
+ * clears DFLAG bit 5IESC (CPRLOGOUT, NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-1.NPL 072177B: "DFLAG ...
+ * A BZERO 5IESC"). Start value 0 for both, as the session copy had before. Not modelled: lane 2 read DFLAG
+ * 1 in memory for terminal 39 with nobody on it and 0 for terminal 1 with SYSTEM on it, 1 in the image
+ * for both (nd-lang change-datafield-terminal-lane2-2026-12-12.md section 2); who clears bit 0 is not
+ * carved (BUGS M125). TINFO, CESCP and the other driver words are still in each session's TerminalState.
  *
  * Start values: the host's data file DEVICES.JSON in the SINTRAN root, read the first time a record of
  * that root is looked up:
@@ -51,7 +57,13 @@ typedef struct MonDeviceRecord {
                            sign included, as 16B and GET-TERMINAL-TYPE gave it back (-1 for 177777B) */
     int32_t  mode;      /* the 52B mode bits: 1 capitals, 2 delay after CR, 4 stop on a full page, 10B
                            logout on missing carrier */
+    uint16_t dflag;     /* DFLAG (-12B): bit 13 5IESC (ESCAPE off), and the driver bits TERM_DFLAG_* of
+                           mon_terminal_state.h */
+    uint16_t brech;     /* BRECH (-22B, BRECHOFL): the driver bits TERM_BRECH_* of mon_terminal_state.h */
 } MonDeviceRecord;
+
+/* DFLAG bit 5IESC: ESCAPE is off (L07 SYMBOL-1-LIST.SYMB.TXT line 725, 5IESC=000015, bit 13) */
+#define MON_DFLAG_5IESC (1u << 015)
 
 /* The record of a terminal of the list by its logical device number; NULL for any other number. Reads
  * DEVICES.JSON of the present SINTRAN root the first time. */

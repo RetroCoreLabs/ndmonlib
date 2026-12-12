@@ -2185,15 +2185,15 @@ static void escape_function(void)
         char line[48];
         (void)snprintf(line, sizeof line, "DISABLE-ESCAPE-FUNCTION %u", (unsigned)no);
         told(line, NULL, NULL, NL);
-        check(other.terminals[1].escape_inhibited && mon_get_escape_enabled(1u),
+        check(!mon_escape_enabled_in(&other, 1u) && mon_get_escape_enabled(1u),
               "SYSTEM: the other terminal's ESCAPE off, the own kept");
         (void)snprintf(line, sizeof line, "ENABLE-ESCAPE-FUNCTION %u", (unsigned)no);
         told(line, NULL, NULL, NL);
-        check(!other.terminals[1].escape_inhibited, "SYSTEM: the other terminal's ESCAPE on again");
+        check(mon_escape_enabled_in(&other, 1u), "SYSTEM: the other terminal's ESCAPE on again");
         check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
         (void)snprintf(line, sizeof line, "DISABLE-ESCAPE-FUNCTION %u", (unsigned)no);
         told(line, NULL, NULL, NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL NL);
-        check(!other.terminals[1].escape_inhibited, "LANE2: the other terminal kept");
+        check(mon_escape_enabled_in(&other, 1u), "LANE2: the other terminal kept");
         {
             /* from a program: another terminal by another user than SYSTEM was not measured */
             const MonCommandFn fn = mon_command_at_door("DISABLE-ESCAPE-FUNCTION", MON_DOOR_70B_ND100);

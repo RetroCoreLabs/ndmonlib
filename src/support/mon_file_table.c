@@ -4253,8 +4253,9 @@ void mon_session_logout(void) {
     mon_session()->old_user[0] = '\0';
     /* DISABLE-ESCAPE-FUNCTION does not last past a log-out: on lane 2 ESCAPE was off for the programs
      * after it, and on again after LOGOUT and a new log-in, also when SYSTEM on another terminal had
-     * turned it off (nd-lang docs/measurements/escape-function-2026-12-10.md section 3). Whether the
-     * log-out or the log-in turns it on is not told apart by the measurement. */
+     * turned it off (nd-lang docs/measurements/escape-function-2026-12-10.md section 3). It is the
+     * log-out: CPRLOGOUT clears DFLAG bit 5IESC (NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-1.NPL 072177B);
+     * the bit is in the terminal's datafield record (mon_device_records.h). */
     mon_set_escape_enabled(1u, true);
     /* The five user parameters (56B, 57B) do not last past a log-out: on lane 2 as LANE2, 56B set
      * 1 2 3 4 5, 57B gave them back in the next program, and after LOGOUT and a new log-in 57B gave

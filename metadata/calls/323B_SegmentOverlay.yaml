@@ -209,3 +209,8 @@ changes:
     old: '(none)'
     new: 'SPLRE disables escape while it runs (5IESC), ESPLRE puts it back'
     why: 'sintranx BUGS S79: ESCAPE stops FM-SIN-EN-C01 and WP-CMD-N05 in sintranx but not on lane 2; read in RP-P2-SEGADM.NPL'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'the session TerminalState copy of 5IESC'
+    new: 'SPLRE sets and ESPLRE puts back 5IESC in the datafield record of terminal 1 of the session (mon_set_escape_enabled). ndmonlib keeps DFLAG in the terminal''s datafield record (mon_device_records.h, BUGS M125): bit 13 5IESC (L07 SYMBOL-1-LIST 5IESC=000015) of the record of the own terminal, or of the device named; a number with no record (no terminal list) keeps the session copy as before'
+    why: 'DFLAG is a word of the terminal input datafield (L07 symbols DFLAG=177766B), so SYSTEM on another terminal (DISABLE-ESCAPE-FUNCTION n) and the own session work on one word; CPRLOGOUT clears 5IESC at the log-out (NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-1.NPL 072177B). Test test_sessions device_records, 3 checks failed before.'

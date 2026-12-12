@@ -2281,8 +2281,7 @@ static int escape_function(const char* number, bool enable, const char* end, boo
         }
         if (!t)
             return no(why, why_max, "DISABLE/ENABLE-ESCAPE-FUNCTION of a terminal nobody uses (not measured)");
-        t->terminals[1].initialized = true;
-        t->terminals[1].escape_inhibited = !enable;   /* that session's own terminal, device 1 */
+        mon_escape_enabled_of(t, 1u, enable);   /* that session's own terminal, device 1 */
     } else {
         mon_set_escape_enabled(1u, enable);   /* the own terminal's datafield, device 1 here as in 71B */
     }
