@@ -27,6 +27,15 @@ static void load(MonSystem* sys) {
         sys->devices[i].lu = sys->terminals[i];
         sys->devices[i].mode = MON_DEVICE_MODE_START;
         sys->devices[i].dflag = MON_DFLAG_5ECHO;   /* the image start value (M125) */
+        /* A session already on the terminal carried 5ECHO in its own field until the record was read (a session
+         * starts before the records can be read: mon_system's first set-up, before the host table, BUGS M125);
+         * the bit goes over to the record, so there is still one copy. */
+        for (MonSession* s = sys->sessions; s; s = s->next) {
+            if (s->terminal_no == sys->devices[i].lu && !s->tin_driver_echo) sys->devices[i].dflag = 0u;
+        }
+        if (sys->console.terminal_no == sys->devices[i].lu && !sys->console.tin_driver_echo) {
+            sys->devices[i].dflag = 0u;
+        }
     }
     snprintf(sys->devices_root, sizeof sys->devices_root, "%s", sys->sintran_root);
     sys->devices_count = sys->terminal_count;
@@ -65,6 +74,18 @@ void mon_device_records_reset(void) {
 /* The record of s's own terminal; NULL when it has none (no terminal list, a session with no terminal) */
 static MonDeviceRecord* own_record(const MonSession* s) {
     return s->terminal_no != 0u ? mon_device_record(s->terminal_no) : NULL;
+}
+
+void mon_driver_echo_start_off(MonSession* s) {
+    const MonSystem* sys = mon_system();
+    s->tin_driver_echo = false;
+    /* only a record already read: reading DEVICES.JSON here could run before the host table is set (BUGS M125) */
+    if (!sys->devices_root[0] || strcmp(sys->devices_root, sys->sintran_root) != 0 ||
+        sys->devices_count != sys->terminal_count) {
+        return;
+    }
+    MonDeviceRecord* r = own_record(s);
+    if (r) r->dflag = (uint16_t)(r->dflag & ~MON_DFLAG_5ECHO);
 }
 
 bool mon_driver_echo(const MonSession* s) {

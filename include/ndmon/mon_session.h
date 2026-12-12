@@ -784,5 +784,8 @@ void mon_program_note_nd100_call(uint16_t p, uint16_t a, uint16_t d, uint16_t t,
  * or in s->tin_driver_echo when the terminal has none. */
 bool mon_driver_echo(const MonSession* s);
 void mon_driver_echo_set(MonSession* s, bool on);
+/* 5ECHO off for a session that starts on its terminal; reads no file (the record only when it is read already, else
+ * the session's field, which the record takes over when it is read). */
+void mon_driver_echo_start_off(MonSession* s);
 
 #endif /* MON_SESSION_H */
