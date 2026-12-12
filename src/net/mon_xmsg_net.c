@@ -42,10 +42,17 @@
 /* libxmsg asks again when no reachability reply came in this time (xmsg_node_resync); what
  * SINTRAN does when no reply comes was not measured, so this side stops by name then. */
 #define REACH_WAIT_MS 5000u
+/* A letter on the link without its acknowledgement when the line is cut comes back to its sender
+ * (XMTRE, XERNA) this long after it was sent, and is never sent again: nd-lang
+ * docs/measurements/xmsg-link-cut-with-letter-lane2-2026-12-12.md (cut 5 s and 15 s after the letter:
+ * both about 25 s after the letter, so the time runs from the letter). The lane-2 times are read from
+ * the console with a resolution of about 1 s (24.4 to 25.5 s in the four boots); 25 s is used. */
+#define CUT_RETURN_MS 25000u
 
 typedef struct NetPending {
     int      used;
     uint16_t flags1;
+    uint32_t sent_ms;               /* host time it went on the link */
     MonXmsgNetSend sent;            /* body points at data */
     uint8_t  data[XMSG_DG_MAX_BODY];
 } NetPending;
@@ -67,6 +74,7 @@ struct NetLink {
     int      started;               /* this side started the link (START-LINK, XSLKI) */
     int      reached;               /* the reachability exchange was made (either side asked) */
     int      asking;                /* our reachability request is out, no reply yet */
+    int      cut;                   /* the transport is gone (mon_xmsg_net_link_lost), not back yet */
     uint32_t asked_ms;
     NetPending pending[PENDING_MAX];
     NetPending waiting[WAITING_MAX]; /* in the order sent; used ones first */
@@ -396,6 +404,7 @@ static int put_on_link(MonXmsgNet *n, NetLink *l, const MonXmsgNetSend *s, const
     }
     slot->used = 1;
     slot->flags1 = flags1;
+    slot->sent_ms = n->now_ms;
     slot->sent = *s;
     memcpy(slot->data, s->body, s->length);
     slot->sent.body = slot->data;
@@ -624,6 +633,14 @@ int mon_xmsg_net_tick(MonXmsgNet *n, uint32_t now_ms, const char **why)
         NetLink *l = &n->links[i];
         if (!l->used) continue;
         (void)xmsg_node_tick(&l->node, now_ms);
+        /* A letter left without its acknowledgement when the line was cut: back to its sender with
+         * XERNA CUT_RETURN_MS after it was sent; libxmsg dropped it at the cut, so it is never resent. */
+        for (uint32_t j = 0; j < PENDING_MAX && !n->stopped; j++) {
+            NetPending *p = &l->pending[j];
+            if (!p->used || !l->cut || now_ms - p->sent_ms < CUT_RETURN_MS) continue;
+            p->used = 0;
+            if (mon_xmsg_net_returned(n->k, &p->sent, MON_XE_RNA) != 1) stop_by_name(n, mon_xmsg_why(n->k));
+        }
         if (l->asking && now_ms - l->asked_ms >= REACH_WAIT_MS) {
             char text[160];
             (void)snprintf(text, sizeof text,
@@ -655,19 +672,20 @@ int mon_xmsg_net_link_lost(MonXmsgNet *n, uint16_t lu)
 {
     NetLink *l = n ? link_of(n, lu) : NULL;
     if (!l) return 0;
-    int held = l->waiting_count != 0u;
+    uint32_t on_link = 0;
     for (uint32_t j = 0; j < PENDING_MAX; j++)
-        if (l->pending[j].used) held = 1;
-    if (held) {
-        /* Messages on the link or waiting for it when the line went: what SINTRAN does with them
-         * (resend after the line is back, or give the sender XERNA) is not measured; the drop run
-         * had none. */
-        char text[160];
+        if (l->pending[j].used) on_link++;
+    /* Messages on the link without their acknowledgement: kept here, each goes back to its sender
+     * CUT_RETURN_MS after it was sent (mon_xmsg_net_tick). Measured with one letter; more than one,
+     * and messages still waiting for the reachability exchange or for room, are not measured. */
+    if (l->waiting_count != 0u || on_link > 1u) {
+        char text[200];
         (void)snprintf(text, sizeof text,
-                       "XMSG: the line of unit %06oB went with messages on it: what SINTRAN does with them is not measured",
-                       (unsigned)lu);
+                       "XMSG: the line of unit %06oB went with %u messages on it and %u waiting: only one letter on the line was measured",
+                       (unsigned)lu, (unsigned)on_link, (unsigned)l->waiting_count);
         stop_by_name(n, text);
     }
+    l->cut = 1;
     xmsg_node_transport_lost(&l->node);
     l->reached = 0;
     l->asking = 0;
@@ -679,6 +697,14 @@ int mon_xmsg_net_link_back(MonXmsgNet *n, uint16_t lu, uint32_t now_ms)
     NetLink *l = n ? link_of(n, lu) : NULL;
     if (!l) return 0;
     n->now_ms = now_ms;
+    /* A letter of the cut not yet returned when the line is back: lane 2 had returned it during the
+     * cut in every run (the line was back 60 s after the cut); a line back sooner is not measured. */
+    for (uint32_t j = 0; j < PENDING_MAX; j++)
+        if (l->pending[j].used) {
+            stop_by_name(n, "XMSG: the line came back while a letter of the cut was not yet returned: not measured");
+            return MON_XMSG_NOT_BUILT;
+        }
+    l->cut = 0;
     /* Only a side that had started the link sends SABM (both lane-2 sides had); a side that never
      * ran START-LINK waits for the other's SABM, which libxmsg answers, as before the cut. */
     if (l->started && xmsg_node_link_start(&l->node, now_ms) != XMSG_OK) {

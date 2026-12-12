@@ -65,6 +65,7 @@ enum {
     MON_XE_MFL = -20,  /* message space full */
     MON_XE_ILM = -21,  /* illegal message size */
     MON_XE_IPN = -22,  /* illegal port number */
+    MON_XE_RNA = -25,  /* remote system not available (XERNA): a letter given up, returned XMTRE (nd-lang xmsg-repeat-resend-2026-12-07.md section 3) */
     MON_XE_ITL = -30,  /* illegal transfer length for read/write (512B XFWRI of 4001B bytes: nd-lang G513C 14) */
     MON_XE_IDP = -31,  /* illegal displacement in read/write (XFWRI at the end of the buffer: G513C 12) */
     MON_XE_NRU = -37   /* XMSG not running */

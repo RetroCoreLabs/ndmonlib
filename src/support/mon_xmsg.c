@@ -1125,7 +1125,9 @@ int mon_xmsg_net_returned(MonXmsg *k, const MonXmsgNetSend *sent, int status)
      * none of nine later receives brought it back (nd-lang probe MONYR F,
      * xmsg-remote-hdlc-2-2026-12-06.md section 4). */
     if (status == MON_XE_IMA && !sent->secure && !sent->forwarded) return 1;
-    if (status != MON_XE_IMA || !sent->secure || sent->forwarded) {
+    /* XERNA: a letter given up (the line cut, mon_xmsg_net CUT_RETURN_MS), returned XMTRE as after a
+     * resend give-up (nd-lang xmsg-repeat-resend-2026-12-07.md section 3: XFRCV T 4, X 177747B). */
+    if ((status != MON_XE_IMA && status != MON_XE_RNA) || !sent->secure || sent->forwarded) {
         (void)snprintf(text, sizeof text,
                        "system %u refused a %s%s message from port word %04X with XMSG error %d: what the sender gets is not measured",
                        (unsigned)sent->dst_system, sent->secure ? "secure" : "non-secure",
@@ -1142,7 +1144,7 @@ int mon_xmsg_net_returned(MonXmsg *k, const MonXmsgNetSend *sent, int status)
     if (m == NO_INDEX) return not_built(k, "a message returned by another system with the message space full: not measured");
     XmsgMessage *x = &k->messages[m];
     x->type = MON_XM_TRE;              /* MONYQ section 4: XFRCV T 4 */
-    x->return_status = MON_XE_IMA;     /* X 177755B */
+    x->return_status = status;         /* XEIMA X 177755B; XERNA X 177747B */
     x->sender_magic = ((uint32_t)sent->dst_system << 16) | sent->dst_port;   /* XFMST: where it was sent */
     queue_tail(k, p, m);
     return 1;

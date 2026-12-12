@@ -73,8 +73,10 @@ int mon_xmsg_net_send_reach(MonXmsgNet *n, uint16_t lu, uint32_t now_ms);
 /* The host's transport of link lu closed (the TCP line was cut). The link goes down without a frame,
  * the reachability exchange with the other system is forgotten, and until the line is back XROUT sends
  * a letter for that system back with XRNRO (CONNECT-TO: "Remote system <name> not available"), as
- * measured on lane 2 (nd-lang docs/measurements/xmsg-link-drop-lane2-2026-12-12.md). Messages on the
- * link at that moment: not measured, stops by name (the next input or tick gives MON_XMSG_NOT_BUILT).
+ * measured on lane 2 (nd-lang docs/measurements/xmsg-link-drop-lane2-2026-12-12.md). One letter on the
+ * link without its acknowledgement goes back to its sender (XMTRE, XERNA) 25 s after it was sent and is
+ * never sent again (xmsg-link-cut-with-letter-lane2-2026-12-12.md); more than one, or messages still
+ * waiting, are not measured and stop by name (the next input or tick gives MON_XMSG_NOT_BUILT).
  * 1, or 0 for an unknown lu. */
 int mon_xmsg_net_link_lost(MonXmsgNet *n, uint16_t lu);
 

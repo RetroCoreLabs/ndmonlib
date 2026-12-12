@@ -1710,6 +1710,100 @@ static void test_line_cut_and_back(void)
     mon_xmsg_stop(kb);
 }
 
+/* ---- part 11: the line cut while a letter waits for its acknowledgement (sintranx PLAN G2) ----
+ * nd-lang docs/measurements/xmsg-link-cut-with-letter-lane2-2026-12-12.md: lane 2 (100) sent a letter
+ * to 901 that got no XMSG acknowledgement, then the TCP line was cut, 5 s (boots M, N, P) or 15 s
+ * (boot Q) after the letter. In all four XMSG-COMMAND printed "Remote system is not accessible" (the
+ * text of a resend give-up, whose letter comes back XMTRE with XERNA: xmsg-repeat-resend-2026-12-07.md
+ * section 3) about 25 s after the letter, during the cut, so the time runs from the letter, not from
+ * the cut. The letter was never sent again after the line came back (120 s watched). */
+static void test_line_cut_with_letter(void)
+{
+    const char *why = "";
+    int bad = 0;
+    uint32_t t = 0;
+    ab.len = 0;
+    ba.len = 0;
+    MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
+    MonXmsg *kb = mon_xmsg_start(901u, test_atim2);
+    MonXmsgNet *na = mon_xmsg_net_create(ka);
+    MonXmsgNet *nb = mon_xmsg_net_create(kb);
+    const MonXmsgLinkIo ioa = {&ab, pipe_write};
+    const MonXmsgLinkIo iob = {&ba, pipe_write};
+    CHECK(mon_xmsg_net_link_add(na, LU, &ioa) == 1);
+    CHECK(mon_xmsg_net_link_add(nb, LU, &iob) == 1);
+    CHECK(mon_xrout_start_link(ka, LU, &why) == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 1000u, &bad);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1 && mon_xmsg_net_link_ready(nb, LU) == 1);
+
+    uint16_t pa = 0, pb = 0;
+    uint32_t mb = 0;
+    CHECK(mon_xmsg_open(ka, CLIENT, &pa) == 1);
+    CHECK(mon_xmsg_open(kb, SERVER, &pb) == 1);
+    CHECK(mon_xmsg_p2m(kb, SERVER, pb, &mb) == 1);
+    /* One letter first: the reachability exchange is made and the letter acknowledged. */
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "FIRST") == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 200u, &bad);
+    CHECK(bad == 0);
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_TNO);
+    (void)mon_xmsg_release(kb, SERVER);
+
+    /* The second letter goes on the line and gets no acknowledgement (901 never hears it). */
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "LOST!") == 1);
+    ab.len = 0;
+    const uint32_t letter_ms = t;
+    /* 5 s with the line silent both ways: LAPB repeats of the frame do not reach 901 either. */
+    while (t < letter_ms + 5000u) {
+        t += 50u;
+        CHECK(mon_xmsg_net_tick(na, t, &why) == 1);
+        CHECK(mon_xmsg_net_tick(nb, t, &why) == 1);
+        ab.len = 0;
+        ba.len = 0;
+    }
+
+    /* The cut, 5 s after the letter. Nothing stops; the letter is not yet back. */
+    CHECK(mon_xmsg_net_link_lost(na, LU) == 1);
+    CHECK(mon_xmsg_net_link_lost(nb, LU) == 1);
+    while (t < letter_ms + 24000u) {
+        t += 50u;
+        CHECK(mon_xmsg_net_tick(na, t, &why) == 1);
+        CHECK(mon_xmsg_net_tick(nb, t, &why) == 1);
+    }
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) <= 0);
+    /* About 25 s after the letter it comes back to its port: XMTRE, XERNA, the bytes unchanged. */
+    while (t < letter_ms + 26000u) {
+        t += 50u;
+        CHECK(mon_xmsg_net_tick(na, t, &why) == 1);
+    }
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_TRE);
+    CHECK(r.status == MON_XE_RNA && r.length == 5u);
+    uint8_t got[8];
+    uint32_t nread = 0;
+    CHECK(mon_xmsg_read(ka, CLIENT, got, sizeof got, 0, &nread) == 1 && nread == 5u && memcmp(got, "LOST!", 5u) == 0);
+    (void)mon_xmsg_release(ka, CLIENT);
+    CHECK(ab.len == 0 && ba.len == 0);   /* nothing could go on the cut line */
+
+    /* The line back: the link comes up again, and the letter is never sent again. */
+    CHECK(mon_xmsg_net_link_back(na, LU, t) == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 30000u, &bad);
+    CHECK(bad == 0);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1 && mon_xmsg_net_link_ready(nb, LU) == 1);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) <= 0);
+
+    mon_xmsg_net_destroy(na);
+    mon_xmsg_net_destroy(nb);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
+}
+
 int main(void)
 {
     test_against_capture_node();
@@ -1722,6 +1816,7 @@ int main(void)
     test_full_window();
     test_host_session_after_reach();
     test_line_cut_and_back();
+    test_line_cut_with_letter();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }
