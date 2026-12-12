@@ -341,3 +341,8 @@ changes:
     old: (functions 2B and 100B stopped by name; A 0 on every skip return)
     new: 'ListAddress (A) added as an input; 2B device 0 mode 0 and 100B of 106B on devices 0 and 1 carried out, A kept; 100B length 5 354B, of function 3 201B, on device 7 240B'
     why: 'OWS-MAIN-A01 (100B of 106B) and TCPIP-MONITOR (2B, device 0, mode 0) stopped at MON 336 in sintranx (ndmonlib M66). Measured on lane 2 with probe MONNB (nd-lang).'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'function 12B: other than [1, 0] on the console stopped by name (ND-500 form)'
+    new: 'function 12B, length 2, 7-bit line: 356B for every device word and status word, on the console and on another terminal'
+    why: 'LINKER-B01 in a sintranx desktop window (terminal 44B) stopped at 336B function 12B [44B, 0] (ndmonlib M127). Measured on lane 2 with probe MONIG on terminal 1 and terminal 39 (commands MNG2, nd-lang docs/measurements/terminal-8bit-other-terminal-2026-12-12.md): [47B, 0], [47B, 1], [1, 0], [0, 0], [44B, 0], [1, 1] all P+1 A 356B, array and D T X kept.'

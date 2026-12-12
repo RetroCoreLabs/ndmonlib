@@ -112,17 +112,24 @@ static MonResult iomty_set_8bit(MonContext* ctx, uint32_t array_addr, uint32_t a
      * CHARACTER LENGTH and left the terminal as it was: 301B written with 2B came out as 101B
      * before and after the call (nd-lang probe G336P, docs/measurements/
      * moncall-144b-write-2026-12-02.md). That line has 7-bit characters (TINFO 58BIT clear,
-     * mon_terminal_state.h; nothing in ndmonlib sets it). Measured on device 1 with status 0
-     * only; the other cases stop by name. */
-    TerminalState* term = mon_terminal_state_get(device_no);
-    if (device_no != 1u || bit_status != 0u || term == NULL) {
-        mon_request_halt(ctx, "TerminalFunction (336B): function 12B other than [1, 0] on the "
-                              "console was not measured under SINTRAN III");
+     * mon_terminal_state.h; nothing in ndmonlib sets it).
+     * The device word and the status word choose nothing there: [47B, 0], [47B, 1], [1, 0],
+     * [0, 0], [44B, 0] and [1, 1] all gave 356B, the array and D T X kept, from a program on
+     * terminal 1 and from one on terminal 39 (47B), so for the program's own terminal also when
+     * that is not the console (nd-lang probe MONIG, commands MNG2,
+     * docs/measurements/terminal-8bit-other-terminal-2026-12-12.md; an ND-100 program, the same
+     * IOMTY worker; earlier MONIF: [0, 2], [7, 0]). So the answer is taken from the program's own
+     * line (device 1 here), as the ND-100 form below. LINKER-B01 in a sintranx desktop window
+     * passes [44B, 0] (BUGS M127). A line with 8-bit characters was not measured and stops. */
+    TerminalState* term = mon_terminal_state_get(1u);
+    if (term == NULL) {
+        mon_request_halt(ctx, "TerminalFunction (336B): function 12B with no terminal record for the "
+                              "program's own terminal");
         return MON_ERROR;
     }
     if ((term->tinfo & TERM_TINFO_8BIT) == 0u) {
-        mon_log(MON_LOG_DEBUG, "MON 336B IOMTY: function 12B on device %o: 7-bit line, 356B",
-                device_no);
+        mon_log(MON_LOG_DEBUG, "MON 336B IOMTY: function 12B [%o, %o]: own line 7-bit, 356B",
+                device_no, bit_status);
         mon_set_error(ctx, MON_ERR_NOT_8BIT_CHAR_LENGTH);  /* 356B, G336P */
         return MON_ERROR;
     }

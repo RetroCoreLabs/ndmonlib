@@ -84,14 +84,16 @@ Open:
   the dialogue, the field names, a write to memory only) but not built: ndmonlib has no SINTRAN-SERVICE-PROGRAM,
   and the record holds only CTTYP, the mode, DFLAG and BRECH of the fields the command shows.
 
-## M127 - 336B: set 8-bit unmodified on a terminal other than the console stops by name; LINKER-B01 in a sintranx window (open, 2026-12-12)
+## M127 - 336B: set 8-bit unmodified on a terminal other than the console stopped by name; LINKER-B01 in a sintranx window (fixed 2026-12-12)
 
-LINKER-B01:DOM started in a sintranx desktop terminal window (logical device 44B) stops at its 10th call:
-336B function 12B with the array [44B, 0] ("function 12B other than [1, 0] on the console was not
-measured"). On the console (device 1) the same linker runs: 336B gives 356B as lane 2 did. What SINTRAN III
-answers for function 12B on another terminal is not measured; until it is, the linker cannot run in a
-desktop window. Found while trying the linker loop report with terminal type 0 (sintranx PLAN C9,
-2026-12-12): no loop in any run.
+LINKER-B01:DOM started in a sintranx desktop terminal window (logical device 44B) stopped at its 10th call:
+336B function 12B with the array [44B, 0]. Measured on lane 2 (nd-lang probe MONIG, commands MNG2,
+`docs/measurements/terminal-8bit-other-terminal-2026-12-12.md`): [47B, 0], [47B, 1], [1, 0], [0, 0], [44B, 0] and
+[1, 1] all gave P+1 with 356B, the array and D T X kept, from a program on terminal 1 and from one on terminal 39.
+The ND-500 form now answers as the ND-100 form: 356B from the program's own line when it has 7-bit characters,
+whatever the two words say. Test mon_handlers (4 checks failed before). Open: a line with 8-bit characters (TINFO
+58BIT) still stops by name; the device words were measured from an ND-100 program only (the same IOMTY worker).
+LINKER-B01 run in a sintranx window after the pins move: sintranx PLAN.
 
 ## M123 - 260B UserControl and 313B InBufferState stopped on every terminal other than 1 (fixed 2026-12-12)
 
@@ -3725,9 +3727,11 @@ machine's. A value ndmonlib does not keep stops the command by name before anyth
   block; ILLEGAL RT REFERENCE for a name that is not an RT LOADER program, RT PROG NOT IN FILE, the question
   `RT PROGRAM:`), and LIST-RT-ACCOUNT's rows: name 8, 3 spaces, project 16, the RT name right-aligned in 11, the time
   right-aligned in 7, ` SECS`. The time is a fixed 0 (`RT_ACCOUNT_FIXED_SECONDS`), by the owner's decision: this
-  system keeps no RT accounting (no CPU time per program, no accounting clock, no dump to ACCRT). Still stop by name:
-  no RTPROJ:DATA, an empty one or a count of 0 for START/STOP, a file shorter than its count, names over 8 letters
-  (START/STOP) or 11 (the list), every message of STOP-RT-ACCOUNT, and which order rules when the file order and the
+  system keeps no RT accounting (no CPU time per program, no accounting clock, no dump to ACCRT).
+  Built 2026-12-12 (ACC3, section 5 of that file): START and STOP with no RTPROJ:DATA (the accounting error framed
+  with NO SUCH FILE NAME), with one of 0 pages (the same with NO SUCH PAGE), with a count of 0 (NO RT PROJECTS
+  DEFINED); STOP's messages are START's; a second parameter is not read. Still stop by name: a file shorter than its
+  count, names over 8 letters (START/STOP) or 11 (the list), and which order rules when the file order and the
   description order differ (mon_rt's order is used).
 - The three commands inside a MODE job with a parameter missing (not measured).
 

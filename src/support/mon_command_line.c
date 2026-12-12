@@ -1636,11 +1636,14 @@ static int rtproj_load(uint8_t** p, size_t* n, uint32_t* pages, char* why, size_
  * but not in the file, an empty line and RT PROG NOT IN FILE; no name, the question "RT PROGRAM:" (the S3CP text
  * at 033636B ends there, no space) and for an empty answer ILLEGAL RT REFERENCE; STOP of a started program takes it
  * off the list, STOP of one not started (in the file) an empty line, no message.
+ * Section 5 (ACC3), the same for START and STOP: no RTPROJ:DATA, an empty line, "ACCOUNTING ERROR: FILE SYSTEM
+ * ERROR:", NO SUCH FILE NAME and an empty line (LIST-RT-ACCOUNT's form); a file of 0 pages, the same with NO SUCH
+ * PAGE; block 0's count 0, an empty line and NO RT PROJECTS DEFINED; STOP's messages are START's; a second
+ * parameter is not read (START-RT-ACCOUNT DMASRV,DMAFR started DMASRV only).
  * The range: on lane 2 the descriptions from 14773B (DMASRV) up to below 23337B (BAK01) - the RT programs loaded
  * after the system's own. Here those are the RT LOADER's programs (mon_rt.h), so a name in mon_rt is in the range
  * and every other name (BAKnn, no such program) is ILLEGAL RT REFERENCE, as BAK01 and NOSUCH were on lane 2.
- * Not measured, so stopped by name: no RTPROJ:DATA, an empty one or a count of 0 (122355B's message), a file shorter
- * than its count, a name over 8 letters, more than one parameter, and every message of STOP-RT-ACCOUNT. */
+ * Not measured, so stopped by name: a file shorter than its count and a name over 8 letters. */
 static int rt_account(int start, const Fields* f, char* why, size_t why_max) {
     const char* command = start ? "START-RT-ACCOUNT" : "STOP-RT-ACCOUNT";
     char name[FIELD_MAX];
@@ -1648,20 +1651,26 @@ static int rt_account(int start, const Fields* f, char* why, size_t why_max) {
     size_t n = 0u;
     uint32_t pages = 0u;
     int r;
-    if (f->n > 1) {
-        snprintf(why, why_max, "%s with more than one parameter (not measured)", command);
-        return MON_COMMAND_NOT_SUPPORTED;
-    }
     upper(field(f, 0), name, sizeof name);
     r = rtproj_load(&bytes, &n, &pages, why, why_max);
-    if (r != 0) {
-        if (r == MON_ERR_NO_SUCH_FILE_NAME) snprintf(why, why_max, "%s without RTPROJ:DATA (not measured)", command);
-        return MON_COMMAND_NOT_SUPPORTED;
+    if (r == MON_ERR_NO_SUCH_FILE_NAME) {
+        mon_command_put_text("\r\nACCOUNTING ERROR: FILE SYSTEM ERROR:");
+        return refuse_framed(MON_ERR_NO_SUCH_FILE_NAME);
+    }
+    if (r != 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (pages == 0u) {
+        mon_command_put_text("\r\nACCOUNTING ERROR: FILE SYSTEM ERROR:");
+        return refuse_framed(MON_ERR_NO_SUCH_PAGE);
     }
     const unsigned count = n >= 2u ? ((unsigned)bytes[0] << 8) | bytes[1] : 0u;
-    if (count == 0u || count >= 0100000u) {
+    if (count == 0u) {
         free(bytes);
-        snprintf(why, why_max, "%s with no entry in RTPROJ:DATA (not measured)", command);
+        mon_command_put_text("\r\nNO RT PROJECTS DEFINED\r\n");
+        return MON_COMMAND_DONE;
+    }
+    if (count >= 0100000u) {
+        free(bytes);
+        snprintf(why, why_max, "%s: RTPROJ:DATA's count %o is negative (not measured)", command, count);
         return MON_COMMAND_NOT_SUPPORTED;
     }
     if (n < (size_t)(count + 1u) * RTPROJ_BLOCK_BYTES) {
@@ -1688,10 +1697,6 @@ static int rt_account(int start, const Fields* f, char* why, size_t why_max) {
         if (block == 0u) message = "RT PROG NOT IN FILE";
     }
     free(bytes);
-    if (message && !start) {
-        snprintf(why, why_max, "STOP-RT-ACCOUNT of %s, %s (not measured)", name[0] ? name : "no name", message);
-        return MON_COMMAND_NOT_SUPPORTED;
-    }
     mon_command_put_text("\r\n");
     if (message) {
         mon_command_put_text(message);

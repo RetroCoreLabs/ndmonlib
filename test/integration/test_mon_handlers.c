@@ -6526,6 +6526,22 @@ static void test_iomty_336B_unknown_function_stops(void) {
     check(call_336B(&ctx, 012, 2, 1) == MON_ERROR && !ctx.halt_requested && ctx.error_code == 0356,
           "336B function 12B [1, 0] on a 7-bit console: 356B (G336P)");
     check(!mon_get_eight_bit_io(1u), "336B function 12B refused: 8-bit mode not set (G336P)");
+    /* The device word and the status word choose nothing on a 7-bit line: [47B, 0], [47B, 1], [1, 0], [0, 0],
+     * [44B, 0] and [1, 1] all gave 356B, on terminal 1 and on terminal 39 (47B), from an ND-100 program (nd-lang
+     * probe MONIG, commands MNG2, docs/measurements/terminal-8bit-other-terminal-2026-12-12.md). LINKER-B01 in a
+     * sintranx desktop window passes its own terminal, [44B, 0] (BUGS M127). */
+    check(call_336B(&ctx, 012, 2, 044) == MON_ERROR && !ctx.halt_requested && ctx.error_code == 0356,
+          "336B function 12B [44B, 0]: 356B, not a stop (MONIG E)");
+    check(call_336B(&ctx, 012, 2, 047) == MON_ERROR && !ctx.halt_requested && ctx.error_code == 0356,
+          "336B function 12B [47B, 0]: 356B (MONIG A)");
+    check(call_336B(&ctx, 012, 2, 0) == MON_ERROR && !ctx.halt_requested && ctx.error_code == 0356,
+          "336B function 12B [0, 0]: 356B (MONIG D)");
+    (void)call_336B(&ctx, 012, 2, 047);
+    mock_write_word(NULL, 0x314, 1u);
+    ctx.halt_requested = false;
+    ctx.error_code = 0;
+    check(mon_dispatch(&ctx) == MON_ERROR && !ctx.halt_requested && ctx.error_code == 0356,
+          "336B function 12B [47B, 1]: 356B (MONIG B)");
 }
 
 /* 214B GetUserName as SINTRAN III answered (nd-lang probes G2A to G2J, lane 2): the name,

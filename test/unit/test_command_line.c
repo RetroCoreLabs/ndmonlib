@@ -2692,12 +2692,32 @@ static void list_rt_commands(void)
     told("CREATE-FILE ACCOUNTS:DATA,0", NULL, NULL, "");
     told("LIST-RT-ACCOUNT", NULL, NULL, NL "ACCOUNTING ERROR: FILE SYSTEM ERROR:" NL "NO SUCH FILE NAME" NL NL);
     told("DELETE-FILE ACCOUNTS:DATA", NULL, NULL, "");
+    /* START-RT-ACCOUNT and STOP-RT-ACCOUNT with no RTPROJ:DATA, an empty one (0 pages) and one whose count is 0
+     * (nd-lang rt-accounting-2026-12-12.md section 5, ACC3 on lane 2) */
+    told("START-RT-ACCOUNT DMASRV", NULL, NULL, NL "ACCOUNTING ERROR: FILE SYSTEM ERROR:" NL "NO SUCH FILE NAME" NL NL);
+    told("STOP-RT-ACCOUNT DMASRV", NULL, NULL, NL "ACCOUNTING ERROR: FILE SYSTEM ERROR:" NL "NO SUCH FILE NAME" NL NL);
     told("CREATE-FILE RTPROJ:DATA,0", NULL, NULL, "");
     told("LIST-RT-ACCOUNT", NULL, NULL, NL);
+    told("START-RT-ACCOUNT DMASRV", NULL, NULL, NL "ACCOUNTING ERROR: FILE SYSTEM ERROR:" NL "NO SUCH PAGE" NL NL);
+    told("STOP-RT-ACCOUNT DMASRV", NULL, NULL, NL "ACCOUNTING ERROR: FILE SYSTEM ERROR:" NL "NO SUCH PAGE" NL NL);
+    {
+        static const char zero[24] = {0};
+        char path[1024], fwhy[200];
+        FILE *rf;
+        check(mon_file_host_path("RTPROJ:DATA", "DATA", path, sizeof path, fwhy, sizeof fwhy) == 0,
+              "RTPROJ:DATA's path (count 0)");
+        rf = fopen(path, "wb");
+        check(rf != NULL, "RTPROJ:DATA written (count 0)");
+        if (rf != NULL) {
+            (void)fwrite(zero, 1, sizeof zero, rf);
+            (void)fclose(rf);
+        }
+    }
+    told("START-RT-ACCOUNT DMASRV", NULL, NULL, NL "NO RT PROJECTS DEFINED" NL);
+    told("STOP-RT-ACCOUNT DMASRV", NULL, NULL, NL "NO RT PROJECTS DEFINED" NL);
     /* START-RT-ACCOUNT, STOP-RT-ACCOUNT and LIST-RT-ACCOUNT with entries (nd-lang rt-accounting-2026-12-12.md,
      * ACC2 on lane 2): RTPROJ:DATA in the layout of ND-10315B table II, blocks of 12 words, block 0 word 1 the
      * number of the last block */
-    stops("START-RT-ACCOUNT DMASRV", NULL);   /* an empty RTPROJ:DATA: not measured */
     {
         static const char blocks[] = "\0\004                      "
                                      "DMASRV  PROJA           "
@@ -2743,7 +2763,16 @@ static void list_rt_commands(void)
     told("STOP-RT-ACCOUNT DMAFR", NULL, NULL, NL);   /* again: no message */
     told("STOP-RT-ACCOUNT DMATO", NULL, NULL, NL);   /* never started: no message */
     told("LIST-RT-ACCOUNT", NULL, NULL, NL "DMASRV     PROJA                DMASRV      0 SECS" NL);
-    stops("STOP-RT-ACCOUNT NOSUCH", NULL);   /* STOP's messages are not measured */
+    /* STOP-RT-ACCOUNT's messages are START's (ACC3) */
+    told("STOP-RT-ACCOUNT XMFIDO", NULL, NULL, NL "ILLEGAL RT REFERENCE" NL);
+    told("STOP-RT-ACCOUNT NOSUCH", NULL, NULL, NL "ILLEGAL RT REFERENCE" NL);
+    told("STOP-RT-ACCOUNT BAK01", NULL, NULL, NL "ILLEGAL RT REFERENCE" NL);
+    told("STOP-RT-ACCOUNT DMASL", NULL, NULL, NL "RT PROG NOT IN FILE" NL);
+    told("STOP-RT-ACCOUNT", "", NULL, "RT PROGRAM:" NL NL "ILLEGAL RT REFERENCE" NL);
+    told("STOP-RT-ACCOUNT DMASRV", NULL, NULL, NL);
+    /* a second parameter is not read: DMASRV is started, DMAFR not (ACC3) */
+    told("START-RT-ACCOUNT DMASRV,DMAFR", NULL, NULL, NL);
+    told("LIST-RT-ACCOUNT", NULL, NULL, NL "DMASRV     PROJA                DMASRV      0 SECS" NL);
     told("STOP-RT-ACCOUNT DMASRV", NULL, NULL, NL);
     check(mon_rt_free("DMASRV") == 0 && mon_rt_free("DMAFR") == 0 && mon_rt_free("DMATO") == 0 &&
               mon_rt_free("DMASL") == 0,
