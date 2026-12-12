@@ -8,6 +8,30 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M125 - the logical-device database is partly built (sintranx PLAN C9, 2026-12-12)
+
+Terminal type (CTTYP) and the 52B mode now live in one record per terminal of the list
+(`include/ndmon/mon_device_records.h`, `MonSystem.devices`), with start values from the host's
+`DEVICES.JSON` (`terminal_type` for every terminal, `devices` per number; none given: 0). Measured on lane 2:
+a type set while logged in stays over LOGOUT and a new log-in (nd-lang commands TTL,
+`docs/measurements/terminal-type-over-login-2026-12-12.md`); the mode stays too, and a log-in clears only
+bit 4B - 17B became 13B, 10B stayed 10B (commands TML, probe GTMOB,
+`docs/measurements/terminal-mode-over-login-2026-12-12.md`). `mon_login.c` cleared bits 0-3 before (the
+manual's rule); test test_sessions (device_records), 2 checks failed before.
+
+Open:
+- DFLAG (escape bit 5IESC), BRECH, TINFO, CESCP and the other driver words are still in each session's
+  TerminalState, not in the record; 71B/72B, 323B and 336B write the session copy.
+- GTPB: a type 17B by SYSTEM gave a terminal with no session read 0 for the user who then logged in there;
+  ndmonlib clears such a type when a session comes to the terminal (`mon_session_add_why`). Which SINTRAN
+  event clears it is not known.
+- The start mode 10B is what terminals 1 and 39 gave after the boot; bit 10B stayed after
+  TERMINAL-MODE,N,N,N,N. Not known which parameter, if any, clears it.
+- Not carved: 52B MTERM 046535B and 306B GTMOD 046716B have no carve folder, and the log-in code that clears
+  bit 4B is not found in the carve. 16B/17B (MGTTY 044630B, MSTTY 044626B) are carved, but the carve does not
+  show which datafield word their shared body reads.
+- CHANGE-DATA (SINTRAN-SERVICE) is not measured or built on the record.
+
 ## M123 - 260B UserControl and 313B InBufferState stopped on every terminal other than 1 (fixed 2026-12-12)
 
 Both handlers stopped by name for a session not on terminal 1, the same guard as 306B (M122). In sintranx every
@@ -33,10 +57,8 @@ gives terminal 39's mode from either terminal; T 50B and 0 give 33B at P+1.
 Fixed: T 1 and T = the own terminal number give the own mode; another terminal with a session gives
 that session's mode (`mon_terminal_mode_other`); 50B gives 33B. Test test_sessions (get_terminal_mode),
 5 checks failed before. Open, stopped by name: a terminal nobody uses - on lane 2 terminal 39 gave 10B
-before anyone logged in there, and ndmonlib keeps no start mode for a free terminal; the same run shows
-terminal 1 and 39 at 10B right after log-in, while `mon_login.c` clears bits 0-3 at log-in (manual
-ND-60.128.5 page 299: "all parameters are set to NO"). Which bit 10B is, and whether log-in keeps it, is
-not measured further. An RT program and the ND-500 form are still not measured.
+before anyone logged in there, and ndmonlib keeps no start mode for a free terminal; the log-in
+difference is fixed under M125 (a log-in clears only bit 4B, measured with commands TML). An RT program and the ND-500 form are still not measured.
 
 ## M121 - 323B SegmentOverlay did not disable ESCAPE while it runs (fixed 2026-12-12; timing open)
 

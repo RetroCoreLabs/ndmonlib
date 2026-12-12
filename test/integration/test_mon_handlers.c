@@ -8031,8 +8031,8 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
 
     (void)snprintf(s39->user, sizeof s39->user, "SYSTEM");
     (void)mt_100(&ctx, &c, 017, 060, 53);
-    check(!ctx.halt_requested && c.skip == 1 && s48->terminals[1].terminal_type == 53, "ND-100 17B of a used terminal by SYSTEM");
-    s48->terminals[1].terminal_type = 0;
+    check(!ctx.halt_requested && c.skip == 1 && mon_get_terminal_type(060u) == 53, "ND-100 17B of a used terminal by SYSTEM");
+    (void)mon_terminal_type_of_set(060u, 0);
     (void)mt_100(&ctx, &c, 017, 044, 7);
     check(!ctx.halt_requested && c.skip == 1, "ND-100 17B by SYSTEM of a terminal nobody uses: taken (GTPA)");
     (void)mt_100(&ctx, &c, 016, 044, 0);
@@ -8041,11 +8041,11 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
         static MonSession s36;
         mon_session_init(&s36);
         (void)mon_session_add(&s36, 044);
-        check(s36.terminals[1].terminal_type == 0, "a user logged in there has type 0 (GTPB)");
+        check(mon_terminal_type_free(044u) == 0, "a user logged in there has type 0 (GTPB)");
         mon_session_remove(&s36);
         (void)mon_session_serve(s39);
     }
-    for (size_t i = 0; i < MON_TERMINALS_MAX; i++) mon_system()->terminal_type_free[i] = 0;
+    mon_device_records_reset();
     (void)mt_100(&ctx, &c, 017, 011, 7);
     check(!ctx.halt_requested && c.skip == 0 && c.a == 033, "ND-100 17B of 11B by SYSTEM: 33B");
     (void)mt_100(&ctx, &c, 017, 2, 7);
@@ -8353,9 +8353,9 @@ static void test_terminal_numbers_nd500(void) {
               mock_read_word(NULL, 0x310) == 0u, "313B, another terminal: its count, no break");
     }
 
-    s39.terminals[1].terminal_type = 52;
+    (void)mon_terminal_type_of_set(047u, 52);
     r = mt_call(&ctx, 016, 2, 047, 0);          check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 52u, "16B of the own number");
-    s39.terminals[1].terminal_type = 0;
+    (void)mon_terminal_type_of_set(047u, 0);
     r = mt_call(&ctx, 066, 2, 047, 0123456u);   check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 0u, "66B of the own number");
     r = mt_call(&ctx, 0313, 3, 047, 0123456u);  check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 0u, "313B of the own number");
     r = mt_call(&ctx, 041, 2, 047, 0);          check(mt_err(&ctx, r, 0133), "41B of the own number: 133B");
@@ -8441,17 +8441,17 @@ static void test_terminal_numbers_nd500(void) {
     static const struct { uint32_t dev, type; int32_t code; } e17[] = {
         { 044, 7, 01003 }, { 011, 7, 01003 }, { 0777, 7, 01003 }, { 0100, 7, 01003 }, { 0xFFFFFFFFu, 7, 0174 },
         { 1, 0xFFFFFFFFu, 0174 }, { 1, 0200000u, 0174 } };
-    s39.terminals[1].terminal_type = 40;
+    (void)mon_terminal_type_of_set(047u, 40);
     for (size_t i = 0; i < sizeof e17 / sizeof e17[0]; i++) {
         r = mt_call(&ctx, 017, 2, e17[i].dev, e17[i].type);
-        check(mt_err(&ctx, r, e17[i].code) && s39.terminals[1].terminal_type == 40, "17B refused, ND-500");
+        check(mt_err(&ctx, r, e17[i].code) && mon_terminal_type_free(047u) == 40, "17B refused, ND-500");
     }
     r = mt_call(&ctx, 017, 2, 0, 41);
-    check(mt_ok(&ctx, r) && s39.terminals[1].terminal_type == 41, "17B of 0: the own terminal");
+    check(mt_ok(&ctx, r) && mon_terminal_type_free(047u) == 41, "17B of 0: the own terminal");
     r = mt_call(&ctx, 017, 2, 1, 0177777u);
     check(mt_ok(&ctx, r) && mt_call(&ctx, 016, 2, 1, 0) == MON_SUCCESS && mock_read_word(NULL, 0x308) == 0177777u,
           "17B of 177777B: 16B gives 177777B");
-    s39.terminals[1].terminal_type = 0;
+    (void)mon_terminal_type_of_set(047u, 0);
 
     /* 8-bit output mode is kept for the own terminal: a byte sent to its number has it too */
     mon_set_eight_bit_io(1u, true);
@@ -8471,10 +8471,10 @@ static void test_terminal_numbers_nd500(void) {
     }
     mon_set_eight_bit_io(1u, false);
     r = mt_call(&ctx, 017, 2, 047, 52u);
-    check(mt_ok(&ctx, r) && s39.terminals[1].terminal_type == 52, "17B of the own number sets the own type");
+    check(mt_ok(&ctx, r) && mon_terminal_type_free(047u) == 52, "17B of the own number sets the own type");
     r = mt_call(&ctx, 052, 2, 047, 3u);
     check(mt_ok(&ctx, r) && mon_get_terminal_mode(1u) == 3, "52B of the own number sets the own mode");
-    s39.terminals[1].terminal_type = 0;
+    (void)mon_terminal_type_of_set(047u, 0);
     (void)mt_call(&ctx, 052, 2, 047, 0u);
 
     /* The reads: a typed byte, and the tables of 503B and 511B on the own terminal */
@@ -8567,10 +8567,10 @@ static void test_terminal_numbers_nd500(void) {
     r = mt_call(&ctx, 052, 2, 044, 0);          check(mt_ok(&ctx, r), "52B of another terminal: normal return");
     (void)snprintf(s39.user, sizeof s39.user, "SYSTEM");
     r = mt_call(&ctx, 017, 2, 060, 7);
-    check(mt_ok(&ctx, r) && s48.terminals[1].terminal_type == 7, "17B of a used terminal by SYSTEM, ND-500");
+    check(mt_ok(&ctx, r) && mon_terminal_type_free(060u) == 7, "17B of a used terminal by SYSTEM, ND-500");
     r = mt_call(&ctx, 016, 2, 060, 0);
     check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x308) == 7u, "16B gives it");
-    s48.terminals[1].terminal_type = 0;
+    (void)mon_terminal_type_of_set(060u, 0);
     r = mt_call(&ctx, 017, 2, 011, 7);          check(mt_err(&ctx, r, 01003), "17B of 11B by SYSTEM: 1003B");
     r = mt_call(&ctx, 017, 2, 0777, 7);         check(mt_err(&ctx, r, 01003), "17B of 777B by SYSTEM: 1003B");
     (void)snprintf(s39.user, sizeof s39.user, "RT");

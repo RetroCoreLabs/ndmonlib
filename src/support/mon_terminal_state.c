@@ -8,6 +8,7 @@
 
 #include "mon_host_services.h"
 #include "mon_terminal_state.h"
+#include "mon_device_records.h"
 #include "mon_session.h"
 #include "mon_errors.h"
 #include "mon.h"
@@ -1002,16 +1003,25 @@ MonResult mon_terminal_put_plain(MonContext* ctx, uint32_t device_no, const char
     return MON_ERROR;
 }
 
-bool mon_terminal_type_free_set(uint32_t device_no, int32_t type) {
-    const int at = terminal_place(device_no);
-    if (at < 0) return false;
-    mon_system()->terminal_type_free[at] = type;
+static bool type_set(uint32_t device_no, int32_t type, bool free) {
+    MonDeviceRecord* r = mon_device_record(device_no);
+    if (!r) return false;
+    r->cttyp = type;
+    r->type_free = free;
     return true;
 }
 
+bool mon_terminal_type_free_set(uint32_t device_no, int32_t type) {
+    return type_set(device_no, type, true);
+}
+
+bool mon_terminal_type_of_set(uint32_t device_no, int32_t type) {
+    return type_set(device_no, type, false);
+}
+
 int32_t mon_terminal_type_free(uint32_t device_no) {
-    const int at = terminal_place(device_no);
-    return at < 0 ? 0 : mon_system()->terminal_type_free[at];
+    const MonDeviceRecord* r = mon_device_record(device_no);
+    return r ? r->cttyp : 0;
 }
 
 int mon_terminal_mode_other(uint32_t device_no, int32_t* mode) {
@@ -1032,7 +1042,7 @@ void mon_terminal_mode_of(uint32_t device_no, int32_t mode) {
         page_mode(&to->terminals[1], mode);
         mon_console_capitals_now(to);
     }
-    if (at >= 0 && (!to || to->listed)) mon_system()->terminal_mode[at] = mode;
+    if (at >= 0 && (!to || to->listed)) mon_device_record(no)->mode = mode;
 }
 
 uint8_t mon_capital_when_typed(uint8_t byte, bool on, uint8_t escape, bool even_parity) {
@@ -1073,21 +1083,16 @@ void mon_console_capitals_now(MonSession* s) {
  * do NOT paper over it by inventing a type inside MGTTY.
  * ============================================================ */
 
+/* The wrapper of the record (mon_device_records.h): device 1 is the served session's own terminal. A
+ * device that is no terminal of the list keeps no type (the record lookup gives NULL). */
 void mon_set_terminal_type(uint32_t device_no, int32_t type) {
-    if (device_no >= MAX_TERMINAL_DEVICES) {
-        return;
-    }
-    TerminalState* state = &mon_session()->terminals[device_no];
-    state->initialized = true;
-    state->terminal_type = type;
+    const uint32_t lu = device_no == 1u ? mon_session()->terminal_no : device_no;
+    if (!mon_terminal_type_of_set(lu, type)) return;
     mon_log(MON_LOG_DEBUG, "Terminal type set to %d for device %u", type, device_no);
 }
 
 int32_t mon_get_terminal_type(uint32_t device_no) {
-    if (device_no >= MAX_TERMINAL_DEVICES) {
-        return 0;
-    }
-    return mon_session()->terminals[device_no].terminal_type;
+    return mon_terminal_type_free(device_no == 1u ? mon_session()->terminal_no : device_no);
 }
 
 /* TERMO (52B) terminal mode bits: the capital letters are in force (mon_terminal_in_byte), and so is

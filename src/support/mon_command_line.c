@@ -625,7 +625,7 @@ static int run_set_terminal_type(const Fields* f, const char* text, char* why, s
             return no(why, why_max, "SET-TERMINAL-TYPE of another terminal by user RT");
         if (strcmp(mon_session()->user, "SYSTEM") != 0) return refuse_framed(MON_ERR_NOT_AUTHORIZED);
         if (t) {
-            t->terminals[1].terminal_type = (int32_t)(int16_t)(uint16_t)type;
+            (void)mon_terminal_type_of_set(t->terminal_no, (int32_t)(int16_t)(uint16_t)type);
         } else {
             long n = 0;
             (void)decimal(field(f, 0), &n);   /* terminal_of took it: a terminal of the system */
@@ -646,7 +646,7 @@ static int run_get_terminal_type(const Fields* f, const char* text, char* why, s
     (void)text; (void)why; (void)why_max;
     if (terminal_of(field(f, 0), &t) != 0) return MON_COMMAND_DONE;
     if (t) {
-        type = (int16_t)t->terminals[1].terminal_type;
+        type = (int16_t)mon_terminal_type_free(t->terminal_no);
     } else {
         /* nobody there: 0 (36, 48, 768 on lane 2), or what SYSTEM set (SET-TERMINAL-TYPE 36,53, MON 17B) */
         long n = 0;

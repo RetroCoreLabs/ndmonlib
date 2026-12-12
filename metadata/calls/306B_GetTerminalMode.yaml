@@ -131,6 +131,13 @@ emulation:
       evidence: 'nd-lang docs/measurements/get-terminal-mode-other-terminal-2026-12-12.md, probe GTMOB, commands GTM2 (lane 2)'
   unverified:
     - 'Another T (a TAD, other device kinds), a terminal nobody uses (its start mode, 10B on lane 2, is not kept by ndmonlib), an RT program, the ND-500 form. ndmonlib stops them by name.'
+  device_record: >-
+    The mode is the terminal's, kept in its logical-device record (ndmonlib mon_device_records.h). Lane 2,
+    terminal 39 (nd-lang commands TML, probe GTMOB,
+    docs/measurements/terminal-mode-over-login-2026-12-12.md): 10B after the boot; 17B before a LOGOUT gave
+    13B after the next log-in, 10B stayed 10B - a log-in clears only bit 2 (4B), not every bit as the
+    manual's @TERMINAL-MODE text says. Open: ndmonlib BUGS.md M125 (no carve folder for 52B MTERM 046535B and
+    306B GTMOD 046716B).
 calling:
   nd100:
     available: true
@@ -151,3 +158,7 @@ changes:
     old: 'terminal 1 only'
     new: 'T 1 and the own terminal number give the own mode on any terminal; another terminal with a session gives its mode; 50B 33B'
     why: 'COS-CONN-TO-E02 stopped at 306B on a sintranx terminal other than 1 (sintranx BUGS S80); nd-lang probe GTMOB on lane 2'
+  - date: '2026-12-12'
+    field: emulation
+    old: (not there)
+    new: 'device_record: the value is the terminal''s logical-device record (sintranx PLAN C9), lane-2 measurements TTL and TML'

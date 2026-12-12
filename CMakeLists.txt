@@ -55,6 +55,7 @@ add_library(mon STATIC
     src/support/mon_xrout.c
     src/support/mon_tad.c
     src/support/mon_segments.c
+    src/support/mon_device_records.c
     src/support/mon_rt.c
     src/support/mon_rt_loader.c
     src/support/mon_rt_brf.c

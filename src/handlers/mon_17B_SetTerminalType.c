@@ -37,7 +37,7 @@ static MonResult set_other(MonContext* ctx, uint32_t device_no, uint32_t type) {
     }
     for (MonSession* o = mon_system()->sessions; o; o = o->next) {
         if (o->terminal_no == device_no) {
-            o->terminals[1].terminal_type = (int32_t)type;
+            (void)mon_terminal_type_of_set(device_no, (int32_t)type);
             mon_set_success(ctx);
             return MON_SUCCESS;
         }

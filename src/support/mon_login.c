@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 Ronny Hansen
  */
+#include "mon_device_records.h"
+#include "mon_terminal_state.h"
 #include "mon_login.h"
 
 #include <stdio.h>
@@ -216,10 +218,13 @@ int mon_login_done(MonLogIn *l, bool right)
     if (right && mon_session_set_user(l->session, l->user) == MON_PASSWORD_OK)
     {
         l->state = AT_END;
-        /* @TERMINAL-MODE rule 2, ND-60.128.5 page 299: "When logging in, all parameters are set
-         * to NO" - capital letters, delay after CR, stop on a full page, logout on missing
-         * carrier (TERMO bits 0..3). */
-        l->session->terminals[1].terminal_mode &= ~0xF;
+        /* The log-in clears only bit 2 of the mode (stop on a full page), measured on lane 2 (nd-lang
+         * commands TML, probe GTMOB, docs/measurements/terminal-mode-over-login-2026-12-12.md): 17B before
+         * the log-out gave 13B after the next log-in, 10B gave 10B. The manual says every parameter is set
+         * to NO (@TERMINAL-MODE, ND-60.128.5 page 299); SINTRAN III VSX/500 L does not do that. The mode is
+         * the terminal's (mon_device_records.h), so the record gets it too. */
+        mon_terminal_mode_of(l->session->terminal_no,
+                             l->session->terminals[1].terminal_mode & ~MON_DEVICE_MODE_LOGIN_CLEARS);
         l->session->terminals[1].page_screen = 0;
         /* A TAD: CR LF; 7ECKM 01; "OK"; 7SYCN 0006; 7CESC 01 | CR LF (section 3) */
         put(l->session, "\r\n");

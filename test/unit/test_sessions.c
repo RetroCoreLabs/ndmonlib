@@ -23,6 +23,7 @@
 #include "mon_file_table.h"
 #include "mon_login.h"
 #include "mon_session.h"
+#include "mon_device_records.h"
 #include "mon_terminal_input.h"
 #include "mon_terminal_state.h"
 
@@ -782,7 +783,7 @@ static void terminals(void)
     call(s, 066, "", 0, 047);
     check(answered(1, 0), "66B of the own number");
     call(s, 017, "", 52, 047);
-    check(answered(1, 52) && s->terminals[1].terminal_type == 52, "17B of the own number, ND-100");
+    check(answered(1, 52) && mon_terminal_type_free(s->terminal_no) == 52, "17B of the own number, ND-100");
     call(s, 016, "", 0, 047);
     check(answered(1, 52), "16B of the own number: the own terminal");
     call(s, 016, "", 0, 044);
@@ -1877,6 +1878,52 @@ static void in_buffer_state(void)
     s_n = 0;
 }
 
+/* The logical-device database (mon_device_records.h, sintranx PLAN C9): the type and the mode are the
+ * terminal's. Lane 2, terminal 39: a type set while logged in stayed over LOGOUT and a new log-in (TTL);
+ * a log-in clears only mode bit 4B, 17B became 13B and 10B stayed 10B (TML, probe GTMOB). The start type
+ * comes from the host's DEVICES.JSON (owner 2026-12-12: 93); a device it gives none reads 0. */
+static void device_records(void)
+{
+    char why[256] = "";
+    char path[600];
+    MonLogIn l;
+    users_file();
+    if (!s_a.listed) (void)mon_session_add(&s_a, 50);
+    (void)mon_session_serve(&s_a);
+    mon_set_terminal_type(1u, 77);
+    mon_terminal_mode_of(1u, 017);
+    (void)mon_command_logout(" NOW", why, sizeof why);
+    mon_login_begin(&l, &s_a);
+    typed(&l, "LANE3\r\r");
+    check(mon_login_done(&l, true) == MON_LOGIN_IN, "log in again");
+    check(mon_get_terminal_type(1u) == 77, "the type stays over LOGOUT and a new log-in (TTL)");
+    check(s_a.terminals[1].terminal_mode == 013 && mon_device_record(s_a.terminal_no)->mode == 013,
+          "a log-in clears mode bit 4B only: 17B gives 13B (TML)");
+    mon_terminal_mode_of(1u, 010);
+    (void)mon_command_logout(" NOW", why, sizeof why);
+    mon_login_begin(&l, &s_a);
+    typed(&l, "LANE3\r\r");
+    (void)mon_login_done(&l, true);
+    check(s_a.terminals[1].terminal_mode == 010, "10B stays 10B over a new log-in (TML)");
+    s_n = 0;
+    s_out[0] = '\0';
+
+    (void)snprintf(path, sizeof path, "%s/DEVICES.JSON", s_root);
+    FILE* f = fopen(path, "w");
+    check(f != NULL, "DEVICES.JSON written");
+    if (!f) return;
+    (void)fputs("{ \"terminal_type\": 93, \"devices\": [ { \"device\": 36, \"terminal_type\": 0 } ] }\n", f);
+    (void)fclose(f);
+    mon_device_records_reset();
+    check(mon_terminal_type_free(047u) == 93 && mon_terminal_type_free(1u) == 93, "start type 93 from DEVICES.JSON");
+    check(mon_terminal_type_free(044u) == 0, "a device DEVICES.JSON gives 0 reads 0");
+    check(mon_terminal_type_free(011u) == 0 && mon_device_record(011u) == NULL, "no record for a number that is no terminal");
+    check(mon_device_record(047u)->mode == MON_DEVICE_MODE_START, "start mode 10B");
+    (void)remove(path);
+    mon_device_records_reset();
+    check(mon_terminal_type_free(047u) == 0, "no DEVICES.JSON: type 0");
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -1921,6 +1968,7 @@ int main(void)
     no_console();
     background_programs();
     rt_programs();
+    device_records();
     char cmd[128];
     (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);
     if (system(cmd) != 0)

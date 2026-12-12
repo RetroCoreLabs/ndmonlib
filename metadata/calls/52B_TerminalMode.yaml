@@ -151,8 +151,19 @@ emulation:
       ndmonlib BUGS.md M96: ESCAPE at a stop (lane 2 printed the 5 lines left in the output ring
       buffer, then @; ndmonlib has no ring), FLAGB 5LCHAR, form feed not measured, a console that
       cannot wait for a new byte.
+  device_record: >-
+    The mode is the terminal's, kept in its logical-device record (ndmonlib mon_device_records.h). Lane 2,
+    terminal 39 (nd-lang commands TML, probe GTMOB,
+    docs/measurements/terminal-mode-over-login-2026-12-12.md): 10B after the boot; 17B before a LOGOUT gave
+    13B after the next log-in, 10B stayed 10B - a log-in clears only bit 2 (4B), not every bit as the
+    manual's @TERMINAL-MODE text says. Open: ndmonlib BUGS.md M125 (no carve folder for 52B MTERM 046535B and
+    306B GTMOD 046716B).
 changes:
   - date: '2026-12-09'
     field: emulation
     old: (not there)
     new: 'page_stop: bit 2 built as a port of the driver''s SCREEN word, lane 2 bytes in nd-lang page-stop-lane2-2026-12-09.md, open cases in ndmonlib BUGS.md M96'
+  - date: '2026-12-12'
+    field: emulation
+    old: (not there)
+    new: 'device_record: the value is the terminal''s logical-device record (sintranx PLAN C9), lane-2 measurements TTL and TML'

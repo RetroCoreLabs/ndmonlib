@@ -196,6 +196,13 @@ emulation:
         from the DDBTABLES:VTM menu, NOT a manual (Appendix H not in the scanned
         set), and DIFFER between DDBTABLES variants.
       nd500x_commits: '558ecc6, c87c8d0'
+  device_record: >-
+    The type is the terminal's, kept in its logical-device record (ndmonlib mon_device_records.h, CTTYP -17B
+    of the input datafield, L07 SYMBOL-1-LIST 177761B), not the session's. Start values from the host's
+    DEVICES.JSON (none given: 0). Lane 2, terminal 39: a type set while logged in stayed over LOGOUT and a
+    new log-in (nd-lang commands TTL, docs/measurements/terminal-type-over-login-2026-12-12.md). Open:
+    ndmonlib BUGS.md M125 (GTPB, the carve does not show which datafield word MGTTY 044630B / MSTTY 044626B
+    use).
 calling:
   nd100:
     measured:
@@ -262,3 +269,7 @@ changes:
     why: ndmonlib BUGS.md M24. The ND-100 program got 33B (no such logical unit, 777B and 177777B) and 2
       (bad file number, 100B and 101B) where the ND-500 program got 1003B for the same devices (M16). The
       work part now gives the ND-100 codes, and the ND-500 return maps them to 1003B.
+  - date: '2026-12-12'
+    field: emulation
+    old: (not there)
+    new: 'device_record: the value is the terminal''s logical-device record (sintranx PLAN C9), lane-2 measurements TTL and TML'

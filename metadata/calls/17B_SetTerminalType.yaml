@@ -198,3 +198,15 @@ emulation:
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: 'The manual body of this YAML.'
+  device_record: >-
+    The type is the terminal's, kept in its logical-device record (ndmonlib mon_device_records.h, CTTYP -17B
+    of the input datafield, L07 SYMBOL-1-LIST 177761B), not the session's. Start values from the host's
+    DEVICES.JSON (none given: 0). Lane 2, terminal 39: a type set while logged in stayed over LOGOUT and a
+    new log-in (nd-lang commands TTL, docs/measurements/terminal-type-over-login-2026-12-12.md). Open:
+    ndmonlib BUGS.md M125 (GTPB, the carve does not show which datafield word MGTTY 044630B / MSTTY 044626B
+    use).
+changes:
+  - date: '2026-12-12'
+    field: emulation
+    old: (not there)
+    new: 'device_record: the value is the terminal''s logical-device record (sintranx PLAN C9), lane-2 measurements TTL and TML'

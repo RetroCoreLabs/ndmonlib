@@ -36,6 +36,7 @@
 #include "mon_file_table.h"      /* OpenFileEntry, ReservationEntry, ConsoleIO */
 #include "mon_terminal_state.h"  /* TerminalState, MonTermFlags, MON_UE_DATA_WORDS */
 #include "mon_terminal_types.h"  /* MonVtmList */
+#include "mon_device_records.h" /* MonDeviceRecord */
 #include "mon_line_edit.h"     /* MonLineEdit */
 #include "mon_segments.h"     /* MonSegmentTable */
 #include "mon_rt.h"           /* MonRtTable */
@@ -548,13 +549,14 @@ typedef struct MonSystem {
      * (mon_system_set_terminals) */
     uint16_t terminals[MON_TERMINALS_MAX];
     size_t   terminal_count;
-    /* 52B: the mode of each terminal of the list, by its place there. SINTRAN III keeps it with the
-     * terminal: a mode set while nobody was logged in was there after the log-in (nd-lang probe GTOT). */
-    int32_t  terminal_mode[MON_TERMINALS_MAX];
-    /* 17B by SYSTEM of a terminal nobody uses (no session): its type, by its place in the list. 16B
-     * gave it back; a user who then logged in there got 0 from 16B of his own terminal (nd-lang probe
-     * GTPA, GTPB, lane 2). */
-    int32_t  terminal_type_free[MON_TERMINALS_MAX];
+    /* The logical-device database (mon_device_records.h): one datafield record per terminal of the list,
+     * in list order, with the terminal type CTTYP and the 52B mode. Filled from DEVICES.JSON of devices_root
+     * at the first lookup (mon_device_record). They replace the per-terminal mode and the "type of a free
+     * terminal" arrays: the type and the mode stay with the terminal over log-outs and log-ins (nd-lang
+     * probe GTOT; commands TTL and TML on lane 2). */
+    MonDeviceRecord devices[MON_TERMINALS_MAX];
+    size_t          devices_count;
+    char            devices_root[MON_ROOT_PATH_MAX];
     /* SET-INITIAL-FRIEND-ACCESS: the access the next CREATE-FRIEND of any user gives, R=1 W=2 A=4 C=8 D=16. One
      * value for every user (lane 2: a friend made by FRX got what SYSTEM had set). Kept in memory only, as
      * SINTRAN III does: after a new start of the lane-2 pack a new friend got READ again (nd-lang

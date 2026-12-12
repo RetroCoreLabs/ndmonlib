@@ -91,10 +91,6 @@ typedef struct {
     uint16_t ncbrk;             /* NCBRK, characters since the last break (MonTermFlags) */
     uint16_t brkmax;            /* BRKMAX, 0 none (mon_terminal_set_brkmax) */
     bool eight_bit_io;          /* 8-bit I/O mode (336B function 12B) */
-    int32_t terminal_type;      /* SINTRAN terminal type (16B MGTTY / 17B MSTTY,
-                                 * 336B function 101B). 0 = NOT SET: programs
-                                 * needing VTM then ASK the user. Set on a real
-                                 * system with @SET-TERMINAL-TYPE. */
     int32_t terminal_mode;      /* TERMO mode bits (52B): bit 0 = capital
                                  * letters, bit 1 = delay after CR, bit 2 =
                                  * stop on full page, bit 3 = auto-logout on
@@ -373,8 +369,11 @@ void mon_terminal_mode_of(uint32_t device_no, int32_t mode);
 /* The mode of another terminal of the system, by its logical device number: 1 with *mode set when a
  * session is on it, 0 when it is a terminal nobody uses, -1 when the number is no terminal of the list. */
 int mon_terminal_mode_other(uint32_t device_no, int32_t* mode);
-/* The type 17B by SYSTEM gave a terminal of the list that no session has (MonSystem.terminal_type_free):
- * set returns false for a number that is not on the list; get gives 0 for one never set. */
+/* The type of a terminal of the list, in its record (mon_device_records.h). _free_set is 17B or
+ * SET-TERMINAL-TYPE by SYSTEM of a terminal no session has (the record notes it, GTPA and GTPB);
+ * _of_set is the same for a terminal a session is on. Set returns false for a number not on the list;
+ * get gives 0 for such a number and for a terminal whose type was never given. */
+bool    mon_terminal_type_of_set(uint32_t device_no, int32_t type);
 bool    mon_terminal_type_free_set(uint32_t device_no, int32_t type);
 int32_t mon_terminal_type_free(uint32_t device_no);
 
