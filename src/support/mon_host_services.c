@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "mon_host_services.h"
+#include "mon_session.h"
 
 static MonHostServices s_services;
 
@@ -21,4 +22,20 @@ void mon_host_services_set(const MonHostServices* h)
 const MonHostServices* mon_host_services(void)
 {
     return &s_services;
+}
+
+void mon_session_hooks_of(const MonSession* s, MonSessionHooks* out)
+{
+    if (s) {
+        const MonSessionHooks* own = &s->hooks;
+        if (own->execute_command || own->call_command || own->start_program || own->terminal_output) {
+            *out = *own;
+            return;
+        }
+    }
+    if (s_services.session) {
+        *out = *s_services.session;
+    } else {
+        memset(out, 0, sizeof *out);
+    }
 }

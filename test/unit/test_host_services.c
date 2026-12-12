@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "mon_host_services.h"
+#include "mon_session.h"
 
 static int s_failed;
 static int s_checks;
@@ -24,6 +25,60 @@ static void slicer(void* ctx, struct MonSession* s, MonSlicerNow* out)
     (void)ctx;
     (void)s;
     (void)out;
+}
+
+static int start_table(void* host, const char* name, const char* args)
+{
+    (void)host;
+    (void)name;
+    (void)args;
+    return 7;
+}
+
+static int start_own(void* host, const char* name, const char* args)
+{
+    (void)host;
+    (void)name;
+    (void)args;
+    return 9;
+}
+
+/* A session with no hooks of its own takes the table's; one with any of its own keeps all of its
+ * own (the host pointer belongs with its functions); no table: the session's, maybe empty. */
+static void session_default(void)
+{
+    static int table_host;
+    static int own_host;
+    static MonSession s; /* static: the struct is large */
+    MonSessionHooks table = {0};
+    MonSessionHooks got;
+    MonHostServices h = {0};
+
+    table.host = &table_host;
+    table.start_program = start_table;
+    h.session = &table;
+    mon_host_services_set(&h);
+
+    memset(&s, 0, sizeof s);
+    mon_session_hooks_of(&s, &got);
+    check(got.start_program == start_table && got.host == &table_host, "no own hooks: the table's");
+
+    s.hooks.host = &own_host;
+    s.hooks.start_program = start_own;
+    mon_session_hooks_of(&s, &got);
+    check(got.start_program == start_own && got.host == &own_host, "own hooks: kept");
+
+    s.hooks.start_program = NULL;
+    s.hooks.terminal_output = NULL;
+    s.hooks.call_command = NULL;
+    s.hooks.execute_command = NULL;
+    s.hooks.host = NULL;
+    mon_host_services_set(NULL);
+    mon_session_hooks_of(&s, &got);
+    check(got.start_program == NULL && got.host == NULL, "no table, no own: none");
+
+    mon_session_hooks_of(NULL, &got);
+    check(got.start_program == NULL, "NULL session: none");
 }
 
 int main(void)
@@ -57,6 +112,8 @@ int main(void)
     got = mon_host_services();
     check(got->rt == NULL && got->slicer == NULL && got->fa_client == NULL && got->directories == NULL,
           "NULL takes every entry away");
+
+    session_default();
 
     printf("host_services: %d of %d checks passed\n", s_checks - s_failed, s_checks);
     return s_failed ? 1 : 0;

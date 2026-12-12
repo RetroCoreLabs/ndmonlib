@@ -4,6 +4,7 @@
  * measured (nd-lang docs/measurements/moncalls-m10-2026-11-30.md, probes MC41 to MC44).
  */
 
+#include "mon_host_services.h"
 #include "ndmon/mon.h"
 #include "mon_session.h"
 #include "mon_dump.h"
@@ -441,7 +442,9 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    const MonSessionHooks* own = &mon_session()->hooks;
+    MonSessionHooks own_hooks;
+    const MonSessionHooks* own = &own_hooks;
+    mon_session_hooks_of(mon_session(), &own_hooks);
     const bool can = own->start_program || g_start_program;
     const int s = own->start_program ? own->start_program(own->host, name, rest)
                 : g_start_program ? g_start_program(name, rest) : -1;

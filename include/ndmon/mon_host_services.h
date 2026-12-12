@@ -6,8 +6,10 @@
  * (mon_rt_set_host, mon_slicer_set_host, mon_fa_client_set_host) stay and keep working;
  * mon_host_services_set hands each entry to them, so a host may use either.
  *
- * Not entries here, on purpose (read in the code):
- *  - MonSessionHooks: one per session (mon_session_set_hooks); stays per session.
+ * The session entry is the default for a session that set no hooks of its own
+ * (mon_session_set_hooks); a session with any of its own keeps all of its own.
+ *
+ * Not an entry, on purpose (read in the code):
  *  - MonXmsgNetOps: one per XMSG kernel, and mon_xmsg_net attaches its own ops to the kernel it
  *    serves (src/net/mon_xmsg_net.c, mon_xmsg_set_net(k, &ops)); there is no host table to give.
  */
@@ -21,10 +23,13 @@
 extern "C" {
 #endif
 
+struct MonSession;
+struct MonSessionHooks;  /* mon_session.h */
 struct MonFaClientHost;  /* src/cosmos/mon_fa_client.h (library mon_fa_client) */
 struct MonDirectoryHost; /* the directory and file entry, docs/plan-host-services.md section 3 */
 
 typedef struct MonHostServices {
+    const struct MonSessionHooks*  session;     /* NULL: the process-wide functions (mon.h) */
     const MonRtHost*               rt;          /* NULL: RT programs stop by name */
     MonSlicerHostFn                slicer;      /* NULL: no slicer host */
     void*                          slicer_ctx;
@@ -38,6 +43,10 @@ void mon_host_services_set(const MonHostServices* h);
 
 /* The table as last set; every entry NULL before the first set. Never NULL. */
 const MonHostServices* mon_host_services(void);
+
+/* The hooks that serve session s: its own when it set any, else the table's session entry, else
+ * none (all NULL; the process-wide functions of mon.h then serve). s NULL: the table's or none. */
+void mon_session_hooks_of(const struct MonSession* s, struct MonSessionHooks* out);
 
 #ifdef __cplusplus
 }

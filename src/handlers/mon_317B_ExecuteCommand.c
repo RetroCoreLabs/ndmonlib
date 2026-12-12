@@ -21,6 +21,7 @@
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
 
+#include "mon_host_services.h"
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -111,7 +112,9 @@ MonResult mon_317B_ExecuteCommand(MonContext* ctx) {
         return MON_SUCCESS;
     }
     if (r == MON_COMMAND_START_PROGRAM) {
-        const MonSessionHooks* own = &mon_session()->hooks;
+        MonSessionHooks own_hooks;
+        const MonSessionHooks* own = &own_hooks;
+        mon_session_hooks_of(mon_session(), &own_hooks);
         const bool can = own->execute_command || g_exec_cmd;
         const int s = own->execute_command
             ? own->execute_command(own->host, ctx->cpu, ctx->machine, dom_path, args)

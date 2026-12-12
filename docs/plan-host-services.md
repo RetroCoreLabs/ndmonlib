@@ -26,7 +26,9 @@ Two of them are not process-wide: session hooks differ per session, net ops per 
 process since da69e4c). So the table cannot simply replace them with one global copy each. Read in the code (2026-12-12): the
 net ops are not the host's at all - `mon_xmsg_net` attaches its own ops to the kernel it serves
 (`src/net/mon_xmsg_net.c`, `mon_xmsg_set_net(k, &ops)`), so they are not an entry. Session hooks stay per
-session; a default taken from the table needs `mon_terminal_state.c` and `mon_session.c` (MON-calls lane).
+session; the table's `session` entry is the default for a session that set none of its own
+(`mon_session_hooks_of`, read by 70B, 317B, the program start of mon_command.c and output to another
+terminal).
 
 ## 2. Design
 

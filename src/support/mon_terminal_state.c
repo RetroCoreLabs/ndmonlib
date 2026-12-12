@@ -6,6 +6,7 @@
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
  */
 
+#include "mon_host_services.h"
 #include "mon_terminal_state.h"
 #include "mon_session.h"
 #include "mon_errors.h"
@@ -942,8 +943,16 @@ MonOutResult mon_terminal_put_other(MonContext* ctx, uint32_t device_no, const u
         return MON_OUT_REFUSED;
     }
     to = listed_at(no);
-    fn = to && to->hooks.terminal_output ? to->hooks.terminal_output : g_terminal_output;
-    host = to && to->hooks.terminal_output ? to->hooks.host : g_terminal_output_host;
+    {
+        MonSessionHooks hooks;
+        if (to) {
+            mon_session_hooks_of(to, &hooks); /* its own, else the host table's (mon_host_services.h) */
+        } else {
+            memset(&hooks, 0, sizeof hooks);
+        }
+        fn = hooks.terminal_output ? hooks.terminal_output : g_terminal_output;
+        host = hooks.terminal_output ? hooks.host : g_terminal_output_host;
+    }
     if (!fn) {
         mon_request_halt(ctx, "output to another terminal: the host has no way to its window");
         mon_set_error(ctx, MON_ERR_DEVICE_NOT_RESERVED);

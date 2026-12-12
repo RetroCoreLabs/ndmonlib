@@ -23,6 +23,7 @@
  *     05, 06, 09 to 12; the lists and the matching rule: include/ndmon/mon_command.h).
  */
 
+#include "mon_host_services.h"
 #include "mon.h"
 #include "mon_errors.h"
 #include "mon_log.h"
@@ -61,7 +62,9 @@ MonResult mon_70B_CallCommand(MonContext* ctx) {
      * was done, so the commands real programs ask for can be seen. */
     match = mon_command_match(command, &matched);
 
-    const MonSessionHooks* own = &mon_session()->hooks;
+    MonSessionHooks own_hooks;
+    const MonSessionHooks* own = &own_hooks;
+    mon_session_hooks_of(mon_session(), &own_hooks);
     if (!g_call_cmd && !own->call_command) {
         snprintf(reason, sizeof reason, "CallCommand (70B): no command runner in this "
                  "frontend for '%.60s'", command);
