@@ -29,7 +29,9 @@ typedef struct MonHostStat {
     bool     is_dir;   /* a folder */
     bool     is_plain; /* a plain file (not a folder, device, FIFO or socket) */
     uint64_t size;     /* bytes, for a plain file */
-    int64_t  mtime;    /* last change, seconds since 1970 UTC */
+    int64_t  mtime;    /* last written, seconds since 1970 UTC */
+    int64_t  atime;    /* last read */
+    int64_t  ctime;    /* the host's change time (POSIX st_ctime), used as the SINTRAN created date */
 } MonHostStat;
 
 /* One name in a folder (never "." or ".."). Nonzero: stop listing. */

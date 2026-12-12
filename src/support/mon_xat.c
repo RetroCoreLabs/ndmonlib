@@ -1,6 +1,7 @@
 /*
  * mon_xat.c - the side file NAME.TYPE.xat beside a host file. See include/ndmon/mon_xat.h.
  */
+#include "mon_host_files.h"
 #include "mon_path.h"
 #include "ndmon/mon_xat.h"
 
@@ -325,7 +326,7 @@ static int set_item(const char *host_path, const char *key, cJSON *item, char *w
     if (item) cJSON_AddItemToObject(root, key, item);
     int rc = 0;
     if (cJSON_GetArraySize(root) == 0) {
-        if (remove(xat) != 0) {
+        if (mon_hf_remove(xat) != 0) {
             snprintf(why, why_max, "cannot delete %s", xat);
             rc = -1;
         }
@@ -374,5 +375,5 @@ int mon_xat_remove(const char *host_path)
     f = mon_host_open(xat, "rb");
     if (!f) return mon_host_not_plain(xat) ? -1 : 0;
     fclose(f);
-    return remove(xat) == 0 ? 0 : -1;
+    return mon_hf_remove(xat) == 0 ? 0 : -1;
 }

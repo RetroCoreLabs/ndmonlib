@@ -33,6 +33,8 @@ static int builtin_stat(void* ctx, const char* path, MonHostStat* out)
     out->is_plain = (st.st_mode & S_IFMT) == S_IFREG;
     out->size = out->is_plain ? (uint64_t)st.st_size : 0u;
     out->mtime = (int64_t)st.st_mtime;
+    out->atime = (int64_t)st.st_atime;
+    out->ctime = (int64_t)st.st_ctime;
     return 0;
 }
 

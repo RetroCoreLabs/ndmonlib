@@ -11,6 +11,7 @@
 #include "mon_terminal_input.h"
 #include "mon_session.h"
 #include "mon.h"
+#include "mon_host_files.h"
 #include "mon_path.h"
 #include "mon_config.h"  /* mon_config_get_sintran_root for the SYSTEM abbrev fallback */
 #include "mon_clock.h"
@@ -846,7 +847,7 @@ static int find_existing(const char* spec, int other_user_error, const char* def
     snprintf(sintran, sizeof sintran, "(%s)%s", fn->user[0] ? fn->user : me_upper, fn->name);
     if (mon_translate_path(sintran, fn->type, host_path, sizeof host_path) != 0)
         return delete_stop(why, why_max, "the file name does not fit a host path");
-    if (access(host_path, F_OK) != 0) {
+    if (!mon_hf_exists(host_path)) {
         r = sintran_resolve_abbrev(host_path, resolved, sizeof resolved);
         if (r == -47) return MON_ERR_AMBIGUOUS_FILE_NAME;
         if (r != 0) {
@@ -856,7 +857,7 @@ static int find_existing(const char* spec, int other_user_error, const char* def
             if (!fn->user[0] && strcmp(me_upper, "SYSTEM") != 0) {
                 snprintf(sys_spec, sizeof sys_spec, "(SYSTEM)%s", fn->name);
                 if (mon_translate_path(sys_spec, fn->type, sys_path, sizeof sys_path) == 0 &&
-                    (access(sys_path, F_OK) == 0 ||
+                    (mon_hf_exists(sys_path) ||
                      sintran_resolve_abbrev(sys_path, sys_found, sizeof sys_found) != -46))
                     return delete_stop(why, why_max, "the name is not in the own user but "
                                        "fits a file of SYSTEM (not measured)");
@@ -960,7 +961,7 @@ int mon_file_create_private(const char* user, const char* name, const char* type
         mon_rights_set(path, MON_RIGHTS_WORD(0, 0, 0x1F), rwhy, sizeof rwhy) != 0 ||
         file_dates_new(path, rwhy, sizeof rwhy) != 0 ||
         object_index_at_create(path, rwhy, sizeof rwhy) != 0) {
-        remove(path);
+        mon_hf_remove(path);
         (void)mon_xat_remove(path);
         snprintf(why, why_max, "%.180s", rwhy);
         return MON_FILE_CREATE_STOP;
@@ -1096,7 +1097,7 @@ int mon_dump_host_ends(const char* path, uint8_t* first, size_t first_n, uint8_t
 }
 
 int mon_dump_host_delete(const char* path) {
-    return remove(path) == 0 ? 0 : -1;
+    return mon_hf_remove(path) == 0 ? 0 : -1;
 }
 
 int mon_file_host_append(const char* path, size_t at, const uint8_t* p, size_t n, char* why,
@@ -1178,7 +1179,7 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
         if (!(tier & MON_RIGHT_D)) return MON_ERR_NOT_DIRECTORY_ACCESS;
         if (file_is_open(path)) return MON_ERR_FILE_ALREADY_OPEN;
     }
-    if (remove(path) != 0) {
+    if (mon_hf_remove(path) != 0) {
         snprintf(text, sizeof text, "the host could not delete the file (errno %d)", errno);
         return delete_stop(why, why_max, text);
     }
@@ -1253,18 +1254,18 @@ int mon_file_rename(const char* spec, const char* new_name, const char* new_type
     if (snprintf(is, sizeof is, "%s:%s", new_name, new_type) >= (int)sizeof is)
         return delete_stop(why, why_max, "the new file name is too long");
     /* its own name too; a host that keeps another case of the name has one file of it */
-    if (strcmp(was, is) == 0 || access(to, F_OK) == 0) return MON_ERR_FILE_ALREADY_EXISTS;
+    if (strcmp(was, is) == 0 || mon_hf_exists(to)) return MON_ERR_FILE_ALREADY_EXISTS;
     if (file_is_open(found)) return MON_ERR_FILE_ALREADY_OPEN;
     if (mon_xat_path(found, xat, sizeof xat) != 0 || mon_xat_path(to, to_xat, sizeof to_xat) != 0)
         return delete_stop(why, why_max, "the path of the side file does not fit");
-    if (access(to_xat, F_OK) == 0)
+    if (mon_hf_exists(to_xat))
         return delete_stop(why, why_max, "a side file .xat of the new name is there with no file");
-    if (rename(found, to) != 0) {
+    if (mon_hf_rename(found, to) != 0) {
         snprintf(text, sizeof text, "the host could not rename the file (errno %d)", errno);
         return delete_stop(why, why_max, text);
     }
-    if (access(xat, F_OK) == 0 && rename(xat, to_xat) != 0) {
-        (void)rename(to, found);
+    if (mon_hf_exists(xat) && mon_hf_rename(xat, to_xat) != 0) {
+        (void)mon_hf_rename(to, found);
         return delete_stop(why, why_max, "the host could not rename the side file .xat");
     }
     /* the object index stays the file's (ABCDEF:DATA, index 0, renamed XX:DATA: index 0) */
@@ -2031,7 +2032,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
                 object_index_at_create(host_path, why, sizeof why) != 0) {
                 mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
                 fclose(fp);
-                remove(host_path);
+                mon_hf_remove(host_path);
                 (void)mon_xat_remove(host_path);
                 return MON_OPEN_SIDE_FILE_BAD;
             }
@@ -2389,11 +2390,11 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
     }
 
     /* Set dates from host file stats */
-    struct stat st;
-    if (stat(host_path, &st) == 0) {
-        entry->object_entry.date_created = unix_to_nd_date(st.st_ctime);
-        entry->object_entry.date_read = unix_to_nd_date(st.st_atime);
-        entry->object_entry.date_written = unix_to_nd_date(st.st_mtime);
+    MonHostStat st;
+    if (mon_hf_stat(host_path, &st) == 0 && st.exists) {
+        entry->object_entry.date_created = unix_to_nd_date((time_t)st.ctime);
+        entry->object_entry.date_read = unix_to_nd_date((time_t)st.atime);
+        entry->object_entry.date_written = unix_to_nd_date((time_t)st.mtime);
     }
 
     mon_log(MON_LOG_INFO, "MON OPEN: Opened '%s' as file number %d (mode=%d%s)",
@@ -2415,7 +2416,7 @@ int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why
         if (!replace_scratch) return MON_FILE_CREATE_EXISTS;
         /* a scratch file is temporary: made again empty */
         mon_log(MON_LOG_DEBUG, "MON CREATE: deleting the old scratch file '%s'", host_path);
-        unlink(host_path);
+        mon_hf_remove(host_path);
     }
     fp = mon_host_open(host_path, "wb");
     if (!fp) {
@@ -2429,12 +2430,12 @@ int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why
     char rwhy[1200];
     if (mon_rights_new_file(host_path, mon_config_get_current_user(), rwhy, sizeof rwhy) != 0 ||
         file_dates_new(host_path, rwhy, sizeof rwhy) != 0) {
-        remove(host_path);
+        mon_hf_remove(host_path);
         snprintf(why, why_max, "CreateFile: %s", rwhy);
         return MON_FILE_CREATE_STOP;
     }
     if (object_index_at_create(host_path, why, why_max) != 0) {
-        remove(host_path);
+        mon_hf_remove(host_path);
         (void)mon_xat_remove(host_path);
         return MON_FILE_CREATE_STOP;
     }
@@ -2525,7 +2526,7 @@ int mon_file_create_pages(const char* host_path, bool replace_scratch, uint32_t 
                    mon_xat_set_number(host_path, MON_XAT_FILE_TYPE_FLAGS_KEY, (long)FILETYPE_CONTIGUOUS, xwhy,
                                       sizeof xwhy) != 0)) {
         snprintf(why, why_max, "CreateFile: %s", xwhy);
-        remove(host_path);
+        mon_hf_remove(host_path);
         (void)mon_xat_remove(host_path);
         r = MON_FILE_CREATE_STOP;
     }
@@ -2612,7 +2613,7 @@ int mon_file_close(int file_number) {
         if (getenv("ND500X_KEEP_SCRATCH")) {
             mon_log(MON_LOG_INFO, "MON CLOSE: Kept scratch file '%s' (ND500X_KEEP_SCRATCH)", host_path);
         } else {
-            unlink(host_path);
+            mon_hf_remove(host_path);
             mon_log(MON_LOG_INFO, "MON CLOSE: Deleted scratch file '%s'", host_path);
         }
     }
@@ -4071,7 +4072,7 @@ static int domain_file_loaded(const char* user, const char* name, const char* ty
         snprintf(g_domain_count_why, sizeof g_domain_count_why, "no host path for %s:%s", spec, type);
         return -1;
     }
-    if (access(path, F_OK) != 0) {
+    if (!mon_hf_exists(path)) {
         snprintf(g_domain_count_why, sizeof g_domain_count_why, "the placed domain's file %s:%s is not there",
                  spec, type);
         return -1;
@@ -4161,16 +4162,16 @@ int mon_populate_object_entry_from_host(ObjectEntry* entry,
 
     /* Get host file stats */
     if (host_path) {
-        struct stat st;
-        if (stat(host_path, &st) == 0) {
+        MonHostStat st;
+        if (mon_hf_stat(host_path, &st) == 0 && st.exists) {
             /* File size */
-            entry->bytes_in_file = (uint32_t)st.st_size;
-            entry->pages_in_file = (st.st_size + SINTRAN_PAGE_SIZE - 1) / SINTRAN_PAGE_SIZE;
+            entry->bytes_in_file = (uint32_t)st.size;
+            entry->pages_in_file = (st.size + SINTRAN_PAGE_SIZE - 1) / SINTRAN_PAGE_SIZE;
 
             /* Timestamps */
-            entry->date_created = unix_to_nd_date(st.st_ctime);
-            entry->date_read = unix_to_nd_date(st.st_atime);
-            entry->date_written = unix_to_nd_date(st.st_mtime);
+            entry->date_created = unix_to_nd_date((time_t)st.ctime);
+            entry->date_read = unix_to_nd_date((time_t)st.atime);
+            entry->date_written = unix_to_nd_date((time_t)st.mtime);
         }
     }
 
@@ -4333,7 +4334,7 @@ void mon_close_all_scratch_files(void) {
                 if (getenv("ND500X_KEEP_SCRATCH")) {
                     mon_log(MON_LOG_INFO, "Scratch file %d kept: %s (ND500X_KEEP_SCRATCH)", file_number, path_copy);
                 } else {
-                    unlink(path_copy);
+                    mon_hf_remove(path_copy);
                     mon_log(MON_LOG_INFO, "Scratch file %d deleted: %s", file_number, path_copy);
                 }
             }
@@ -4747,7 +4748,7 @@ static int copy_destination(const char* spec, int dest_new, const char* me_upper
         return delete_stop(why, why_max, "the file name does not fit a host path");
     /* "NEW1:DATA" and "NEW5:DATA" a second time: FILE ALREADY EXISTS (r3). A name that is
      * only the start of a file there was not measured. */
-    if (access(path, F_OK) == 0) return MON_ERR_FILE_ALREADY_EXISTS;
+    if (mon_hf_exists(path)) return MON_ERR_FILE_ALREADY_EXISTS;
     return 0;
 }
 
@@ -4847,7 +4848,7 @@ static int program_fit(const char* user, const char* name, const char* type, cha
     int r;
     snprintf(sintran, sizeof sintran, "(%s)%s", user, name);
     if (mon_translate_path(sintran, type, host, sizeof host) != 0) return 0;
-    if (access(host, F_OK) == 0) {
+    if (mon_hf_exists(host)) {
         snprintf(path, path_max, "%s", host);
         return 1;
     }
@@ -5059,7 +5060,7 @@ static int info_host_path(const char* owner, const char* name_type, char* path, 
     if (!colon) return MON_ERR_NO_SUCH_FILE_NAME;
     snprintf(sintran, sizeof sintran, "(%s)%.*s", owner, (int)(colon - name_type), name_type);
     if (mon_translate_path(sintran, colon + 1, path, size) != 0) return -1;
-    if (access(path, F_OK) != 0) {
+    if (!mon_hf_exists(path)) {
         const char* sep = host_last_separator(path);
         const size_t dlen = sep ? (size_t)(sep - path) : 0u;
         struct dirent* de;
@@ -5298,7 +5299,7 @@ static int walk_date(const MonFileFact* f, const char* what, uint32_t* out, char
 }
 
 int mon_file_host_pages(const char* path, uint32_t* pages, char* why, size_t why_max) {
-    struct stat st;
+    MonHostStat st;
     uint32_t flags = 0, v = 0;
     int r = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, why_max);
     if (r < 0) return -1;
@@ -5314,27 +5315,27 @@ int mon_file_host_pages(const char* path, uint32_t* pages, char* why, size_t why
         snprintf(why, why_max, "%s: a file that is not indexed with no pages in its side file", path);
         return -1;
     }
-    if (stat(path, &st) != 0 || (uint64_t)st.st_size > UINT32_MAX) {
+    if (mon_hf_stat(path, &st) != 0 || !st.exists || st.size > UINT32_MAX) {
         snprintf(why, why_max, "%s: the host file's size is not known", path);
         return -1;
     }
-    *pages = (uint32_t)(((uint64_t)st.st_size + SINTRAN_PAGE_SIZE - 1u) / SINTRAN_PAGE_SIZE);
+    *pages = (uint32_t)((st.size + SINTRAN_PAGE_SIZE - 1u) / SINTRAN_PAGE_SIZE);
     return 0;
 }
 
 int mon_file_store_pages(const char* path, char* why, size_t why_max) {
-    struct stat st;
+    MonHostStat st;
     uint32_t flags = 0;
     long pages;
     int r = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, why_max);
     if (r < 0) return -1;
     /* A file that is not indexed keeps the pages it was made with. */
     if (r == 1 && !(flags & FILETYPE_INDEXED)) return 0;
-    if (stat(path, &st) != 0 || (uint64_t)st.st_size > UINT32_MAX) {
+    if (mon_hf_stat(path, &st) != 0 || !st.exists || st.size > UINT32_MAX) {
         snprintf(why, why_max, "%s: the host file's size is not known", path);
         return -1;
     }
-    pages = (long)(((uint64_t)st.st_size + SINTRAN_PAGE_SIZE - 1u) / SINTRAN_PAGE_SIZE);
+    pages = (long)((st.size + SINTRAN_PAGE_SIZE - 1u) / SINTRAN_PAGE_SIZE);
     return mon_xat_set_number(path, MON_XAT_PAGES_IN_FILE_KEY, pages, why, why_max) != 0 ? -1 : 0;
 }
 
