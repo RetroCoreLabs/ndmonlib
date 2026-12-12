@@ -108,7 +108,7 @@ typedef struct MonFaService {
     /* Conversations ended by name (a case not built in one conversation ends that one only, the
      * server goes on serving the others: BUGS.md M90), and the text of the last one. */
     unsigned ended;
-    char ended_text[300];
+    char ended_text[sizeof "conversation FFFF ended: " + 32 + 300]; /* the prefix and a whole end_text */
 } MonFaService;
 
 /** @brief Start the file server when cfg->enabled: XFOPN, then the XSNAM letter
