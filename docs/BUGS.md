@@ -68,6 +68,13 @@ Open:
   0 for terminal 1 with SYSTEM, 1 in the image for both, and 4000B on terminal 1 after
   TERMINAL-MODE,Y,Y,Y,Y (bit 11, capitals) (nd-lang change-datafield-terminal-lane2-2026-12-12.md
   section 2). Who clears bit 0 and whether 52B writes bit 11 of DFLAG is not carved; not modelled.
+  Carve read 2026-12-12: bit 0 is 5ECHO (5ECHO=000000 in the J and K03 SYMBOL-1-LIST / FILSYS-SYMBOLS and the
+  N500 symbol tables). TTGET sets it when a read finds nothing waiting (13-MRES-SINI 110616B; MP-P2-N500 141402B);
+  the driver clears it at a break and when the output buffer is locked (MP-P2-TERM-DRIV 055214B, 062013B,
+  065166B). Nothing found sets it for a terminal nobody uses: the 1 on a free terminal is the start value in the
+  image (lane 2 read 1 in the image). Not modelled: ndmonlib keeps 5ECHO apart in the session
+  (tin_driver_echo), so a record start of 1 would be a second copy of the bit; one copy, the record one, has to
+  carry both first.
 - GTPB: a type 17B by SYSTEM gave terminal 48 while nobody was on it read 0 from 16B for LANE2 after he logged
   in there (nd-lang `docs/measurements/terminal-type-gtpb-zero-2026-12-12.md`). A later run did not show it: SET-TERMINAL-TYPE 39,93 on a free terminal stayed over the connect,
   ESCAPE and the log-in, for SYSTEM and an ordinary user, read by the command and by ND-100 16B (nd-lang commands
