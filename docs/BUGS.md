@@ -15,10 +15,13 @@ tables 041135B-041146B (minute 0-59, hour 0-24, day 1-31, month 1-12, year 1982-
 @UPDAT command on lane 2, nd-lang `docs/measurements/sintran-date-window-2026-12-01.md`), hour 24 only with minute
 0, seconds and units cleared. `mon_clock_set` (mon_clock.h) is the public call, also for hosts. Tests test_dates
 and mon_handlers (3 checks failed before).
+Days 29-31 built (2026-12-12): UPDAT gives month and year to MNTH1 and takes the day when T < -day (L07
+041175B-041202B). L07's MNTH1 (027310B) reads 0 in the L07 and M06 carves; the K05 carve has it at 014063B,
+word for word XC-P2-2.NPL's code (T = -(days + 1), February -35B, one less when year AND 3 is 0), and that T
+fits L07's test. Built as K05's register steps (mon_clock.c mnth1). Tests test_dates (10 checks failed before)
+and mon_handlers.
 
 Open, each stops by name:
-- a day above 28: UPDAT asks MNTH1 (resident 027310B) for the month length; that code is in no carved image, and
-  the NPL source XC-P2-2.NPL is another revision;
 - hour 24 with minute 0: taken by the check, what the clock then reads is not carved (073625B not walked);
 - an illegal value: SINTRAN III stops the program with a message through 9ERRA (012201B); the text is not carved.
 Not done: the ND-100 form (no calling block), the manual's user rule (user RT and SYSTEM; the worker checks no

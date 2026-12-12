@@ -8849,8 +8849,13 @@ static void test_111B_set_clock(void) {
     (void)set_clock_call(&ctx, 61, 14, 5, 6, 1990);
     check(ctx.halt_requested && mon_date_host_to_sintran(mon_clock_now(), &r) != NULL && r.tm_min == 30,
           "111B minute 61: the program stops (manual), the clock as it was");
-    (void)set_clock_call(&ctx, 0, 0, 30, 6, 1990);
-    check(ctx.halt_requested, "111B day 30: the month length (MNTH1) is not carved, stops by name");
+    res = set_clock_call(&ctx, 0, 0, 30, 6, 1990);
+    check(res == MON_SUCCESS && !ctx.halt_requested && mon_date_host_to_sintran(mon_clock_now(), &r) != NULL &&
+              r.tm_mon == 5 && r.tm_mday == 30,
+          "111B 30 June 1990: the month length from MNTH1, taken");
+    (void)set_clock_call(&ctx, 0, 0, 31, 6, 1990);
+    check(ctx.halt_requested && mon_date_host_to_sintran(mon_clock_now(), &r) != NULL && r.tm_mday == 30,
+          "111B 31 June: an illegal value, the program stops, the clock as it was");
     mon_clock_clear_deterministic();
     mon_clock_set_offset_zero();
 }

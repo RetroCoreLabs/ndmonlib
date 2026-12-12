@@ -93,7 +93,20 @@ int main(void)
     check(mon_clock_set(0, 0, 1, 13, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "month 13: refused");
     check(mon_clock_set(0, 0, 1, 1, 1981) == MON_CLOCK_SET_OUT_OF_RANGE, "year 1981: refused (lower limit 1982)");
     check(mon_clock_set(0, 0, 1, 1, 2001) == MON_CLOCK_SET_OUT_OF_RANGE, "year 2001: refused (upper limit 2000)");
-    check(mon_clock_set(0, 0, 31, 4, 1990) == MON_CLOCK_SET_NOT_CARVED, "31 April: the month-length routine 027310B is not carved");
+    /* Days 29-31: UPDAT gives month and year to MNTH1 and takes the day when T < -day (041175B-041202B);
+     * MNTH1's bytes from the K05 carve (014063B), the same as XC-P2-2.NPL: T = -(days in the month + 1). */
+    check(mon_clock_set(0, 0, 31, 4, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "31 April: refused (MNTH1 T -31)");
+    check(mon_clock_set(0, 0, 30, 4, 1990) == MON_CLOCK_SET_DONE && gives(mon_clock_now(), 1990, 4, 30, 0, 0, 0),
+          "30 April: taken");
+    check(mon_clock_set(0, 0, 31, 1, 1990) == MON_CLOCK_SET_DONE, "31 January: taken (MNTH1 T -32)");
+    check(mon_clock_set(0, 0, 31, 8, 1990) == MON_CLOCK_SET_DONE, "31 August: taken");
+    check(mon_clock_set(0, 0, 31, 9, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "31 September: refused");
+    check(mon_clock_set(0, 0, 31, 12, 1990) == MON_CLOCK_SET_DONE, "31 December: taken");
+    check(mon_clock_set(0, 0, 29, 2, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "29 February 1990: refused (MNTH1 T -29)");
+    check(mon_clock_set(0, 0, 29, 2, 1988) == MON_CLOCK_SET_DONE && gives(mon_clock_now(), 1988, 2, 29, 0, 0, 0),
+          "29 February 1988: taken (year AND 3 = 0, T -30)");
+    check(mon_clock_set(0, 0, 30, 2, 1988) == MON_CLOCK_SET_OUT_OF_RANGE, "30 February 1988: refused");
+    check(mon_clock_set(0, 0, 29, 2, 2000) == MON_CLOCK_SET_DONE, "29 February 2000: taken (2000 AND 3 = 0)");
     check(mon_clock_set(59, 23, 28, 12, 2000) == MON_CLOCK_SET_DONE && gives(mon_clock_now(), 2000, 12, 28, 23, 59, 0),
           "pinned: the last minute the limits take");
     mon_clock_clear_deterministic();

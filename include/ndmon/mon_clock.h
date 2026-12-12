@@ -50,9 +50,8 @@ time_t mon_clock_now(void);
  *   hour 24 with a minute other than 0: OUT_OF_RANGE (041162B-041172B);
  *   the clock words 9CLO2-9CLO6 get the values, 9CLO0 and 9CLO1 (units and seconds) 0.
  * Not carved, so NOT_CARVED: hour 24 with minute 0 (taken by the check, the clock's next reading is not
- * carved), and a day above 28: UPDAT compares the day with the month length from MNTH1 (resident 027310B,
- * in no carved image; the NPL source XC-P2-2.NPL is another revision). A day 1-28 is a legal day in every
- * month, and legal values set the clock (manual 111B). The host clock runs on from the value set: the
+ * carved). A day longer than the month: OUT_OF_RANGE; UPDAT takes the day when MNTH1's T < -day
+ * (041175B-041202B), MNTH1 from the K05 carve (mon_clock.c mnth1). Legal values set the clock (manual 111B). The host clock runs on from the value set: the
  * difference is kept in MonSystem.clock_offset; a pinned clock is pinned at the new instant. */
 int mon_clock_set(int minute, int hour, int day, int month, int year);
 

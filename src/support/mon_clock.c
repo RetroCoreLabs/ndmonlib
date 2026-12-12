@@ -49,13 +49,40 @@ time_t mon_clock_now(void) {
 static const int s_updat_low[5]  = {0, 0, 1, 1, 1982};
 static const int s_updat_high[5] = {59, 24, 31, 12, 2000};
 
+/* MNTH1, the days of a month, negative: A the month, D the year; the answer in T. SINTRAN III K05
+ * resident 014063B-014106B (NDInsight tools/sintran-segment-carver/versions/K-VSX-500/resident/
+ * SINTRAN-DATA_commoncode.bin, K05 SYMBOL-1-LIST MNTH1=014063), word for word the code of NDInsight
+ * SINTRAN/NPL-SOURCE/NPL/XC-P2-2.NPL 027223B-027246B. L07's own MNTH1 (027310B) reads 0 in the L07 and
+ * M06 carves (filled at run time), so these are K05's bytes; L07's UPDAT uses T the same way (below).
+ * The 16-bit register steps, in order: */
+static int16_t mnth1(int16_t a, int16_t d) {
+    int16_t t;
+    a = (int16_t)(a - 014);                     /* 014063B AAA -14 */
+    if (a <= 0) a = (int16_t)(a + 014);          /* 014064B SKP IF 0 GRE SA, JMP 2; AAA 14 */
+    a = (int16_t)(a - 2);                        /* 014067B AAA -2 */
+    if (a == 0) {                                /* 014070B JAF 7: February */
+        t = -035;                                /* 014071B SAT -35 */
+        if ((3 & d) == 0) t = (int16_t)(t - 1);  /* 014072B SAA 3, RAND SD DA, JAF 2, AAT -1 */
+        return t;                                /* 014076B EXIT */
+    }
+    a = (int16_t)(a - 6);                        /* 014077B AAA -6 */
+    if (a < 0) a = (int16_t)(a ^ 1);             /* 014100B JAP 2; BSET BCM 0 DA */
+    t = -037;                                    /* 014102B SAT -37 */
+    if ((a & 1) == 0) t = (int16_t)(t - 1);      /* 014103B BSKP ZRO 0 DA, JMP 2, AAT -1 */
+    return t;                                    /* 014106B EXIT */
+}
+
 int mon_clock_set(int minute, int hour, int day, int month, int year) {
     const int v[5] = {minute, hour, day, month, year};
     for (int i = 0; i < 5; i++) {
         if (v[i] < s_updat_low[i] || v[i] > s_updat_high[i]) return MON_CLOCK_SET_OUT_OF_RANGE;
     }
     if (hour == 24 && minute != 0) return MON_CLOCK_SET_OUT_OF_RANGE;   /* 041162B-041172B */
-    if (hour == 24 || day > 28) return MON_CLOCK_SET_NOT_CARVED;        /* see mon_clock.h */
+    /* L07 UPDAT 041175B-041202B: LDD ,B 23 (A the month, D the year), JPL I to MNTH1 (cell 041223B
+     * = 027310B), LDA ,B 22 (the day), RADD AD1 CM1 (A = -day), SKP IF DT LST SA: the day is taken
+     * when T < -day, else JMP to the illegal-value exit 041214B. */
+    if (!(mnth1((int16_t)month, (int16_t)year) < (int16_t)-day)) return MON_CLOCK_SET_OUT_OF_RANGE;
+    if (hour == 24) return MON_CLOCK_SET_NOT_CARVED;                     /* see mon_clock.h */
     struct tm s;
     time_t t;
     memset(&s, 0, sizeof s);

@@ -151,14 +151,17 @@ emulation:
     from the bytes 2026-12-12; NDInsight MON-CALL-INDEX.md had no folder). GET5 (000362B) fetches minute, hour,
     day, month, year. Each is checked against two tables in the code: lower 041135B-041141B = 0, 0, 1, 1, 1982;
     upper 041142B-041146B = 59, 24, 31, 12, 2000. Hour 24 is taken only with minute 0 (041162B-041172B). Then
-    MNTH1 (resident 027310B, in no carved image) gives the month length and a longer day is refused. The values
+    MNTH1 (resident 027310B; A the month, D the year) gives T, and the day is taken when T < -day (041175B-041202B).
+    L07's MNTH1 reads 0 in the L07 and M06 carves; K05 has it at 014063B, word for word XC-P2-2.NPL: T = -(days
+    in the month + 1), February -35B and one less when year AND 3 is 0. The values
     go to the clock words 9CLO2-9CLO6 (004131B-004135B), the month length to MND (004650B), 9CLO0 and 9CLO1 are
     cleared (units and seconds), 073625B is called and the call returns through RET. An illegal value goes to
     9ERRA (012201B) and RETXI: the program stops with a message whose text is not carved.
   status_note: >-
     ndmonlib (mon_111B_SetClock, mon_clock_set in mon_clock.h): the ND-500 form sets the clock (the host clock
     runs on from the new value; a pinned clock is pinned at it). Illegal values stop the program by name. Hour 24
-    and a day above 28 stop by name (MNTH1 not carved). Not done: the ND-100 form, the user check of the manual
+    with minute 0 stops by name (what the clock reads then is not carved). Days 29-31 follow MNTH1 as K05 has it
+    (mon_clock.c mnth1; tests test_dates, 10 checks failed before). Not done: the ND-100 form, the user check of the manual
     box, the panel clock, RT programs started by the new time (ndmonlib BUGS.md M126). Tests test_dates and
     mon_handlers (3 checks failed before).
 changes:
@@ -176,3 +179,8 @@ changes:
     field: emulation
     old: (not there)
     new: 'carve: UPDAT 041147B read from the bytes (limits, hour 24 rule, clock words); status_note: ND-500 form built on mon_clock_set, open parts in ndmonlib BUGS.md M126'
+  - date: '2026-12-12'
+    field: emulation.carve, emulation.status_note
+    old: 'MNTH1 (resident 027310B, in no carved image); a day above 28 stops by name'
+    new: 'MNTH1 read in the K05 carve (014063B, as XC-P2-2.NPL); UPDAT takes the day when T < -day; days 29-31 built'
+    why: 'L07 UPDAT 041175B-041202B read from the bytes (LDD ,B 23; JPL I to 027310B; SKP IF DT LST SA); the L07 and M06 carves have 0 at MNTH1, K05 has the code'

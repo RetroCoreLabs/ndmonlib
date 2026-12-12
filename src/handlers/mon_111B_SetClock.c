@@ -49,8 +49,8 @@ MonResult mon_111B_SetClock(MonContext* ctx) {
                        v[1], v[0], v[2], v[3], v[4]);
     } else {
         (void)snprintf(why, sizeof why,
-                       "SetClock (111B) %d.%d %d/%d %d: hour 24 or a day above 28 is not carved (UPDAT, MNTH1 "
-                       "027310B)",
+                       "SetClock (111B) %d.%d %d/%d %d: hour 24 with minute 0 is taken by UPDAT, what the clock "
+                       "then reads is not carved (073625B)",
                        v[1], v[0], v[2], v[3], v[4]);
     }
     mon_request_halt(ctx, why);
