@@ -20344,8 +20344,8 @@
    "bugs": [
     {
      "id": "M127",
-     "title": "336B: set 8-bit unmodified on a terminal other than the console stops by name; LINKER-B01 in a sintranx window (open, 2026-12-12)",
-     "state": "open"
+     "title": "336B: set 8-bit unmodified on a terminal other than the console stopped by name; LINKER-B01 in a sintranx window (fixed 2026-12-12)",
+     "state": "fixed"
     },
     {
      "id": "M66",
