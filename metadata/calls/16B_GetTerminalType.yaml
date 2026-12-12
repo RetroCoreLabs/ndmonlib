@@ -189,8 +189,10 @@ emulation:
         only REPORTS it. Type 0 means NOT SET - a program that needs VTM then ASKS
         the user ("Terminal type 000 is unknown. / What is your terminal type?"),
         which is CORRECT behaviour, not a fault. nd500x models it as per-device
-        state; the startup default stands in for @SET-TERMINAL-TYPE
-        (ND500X_TERMINAL_TYPE, default 6 = DEC VT100). The type numbers are read
+        state; with nothing set it answers 0, as SINTRAN III did (nd-lang M16
+        cases 01, 02; ndmonlib BUGS M24, owner 2026-12-12); NDMON_TERMINAL_TYPE
+        gives a start type when set, and a front end sets the type of a terminal
+        it opens with mon_set_terminal_type. The type numbers are read
         from the DDBTABLES:VTM menu, NOT a manual (Appendix H not in the scanned
         set), and DIFFER between DDBTABLES variants.
       nd500x_commits: '558ecc6, c87c8d0'

@@ -2755,9 +2755,11 @@ range), 174B above 177777B. 16B_GetTerminalType.yaml has calling.nd500.return.er
 mon_return_nd500_16B, so the ND-500 answers are as before (1003B, 174B for -1). No lookup at run time.
 Test test_calling (test_16B_errors), both CPUs.
 
-Also open there: with no type set, SINTRAN III gave A 0 (cases 01, 02); ndmonlib gives the
-startup default (mon_terminal_type_default, 6 unless NDMON_TERMINAL_TYPE or ND500X_TERMINAL_TYPE
-says otherwise), which is an emulator choice standing in for the operator's SET-TERMINAL-TYPE.
+With no type set, SINTRAN III gave A 0 (cases 01, 02); ndmonlib gave a built-in 6. Fixed
+2026-12-12 (owner decision): mon_terminal_type_default gives 0 when neither NDMON_TERMINAL_TYPE
+nor ND500X_TERMINAL_TYPE is set, so 16B answers 0. A front end sets the type of a terminal when
+it opens it with mon_set_terminal_type(device, type) (include/ndmon/mon_terminal_state.h).
+Test test_terminal_types (16B with no type set).
 
 The fix also changed two programs of nd-lang whose expected output came from nd500x with the old
 ndmonlib: `tests/oracle/filelib/H03`, `H04`, `H08` print FILESIZE 1556, 1050 and 1040 where

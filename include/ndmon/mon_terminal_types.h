@@ -59,10 +59,10 @@ const char *mon_vtm_name(int type);
 /* Prints the list of mon_vtm_current() to out, two per row, or says no VTM file was found. */
 void mon_vtm_print_list(FILE *out);
 
-/* The type a terminal has before anything sets it, which MON 16B gives on its first read.
- * An emulator choice, not SINTRAN's (SINTRAN gives what the operator set, or 0): the
- * environment variable NDMON_TERMINAL_TYPE, else ND500X_TERMINAL_TYPE (nd500x's older name,
- * still read), else 6 (DEC VT100 (80 columns) in DDBTABLES-G06:VTM). 0 means "not set". */
+/* The type a terminal has before anything sets it, which MON 16B gives on its first read:
+ * the environment variable NDMON_TERMINAL_TYPE, else ND500X_TERMINAL_TYPE (nd500x's older name,
+ * still read), else 0, "not set", as SINTRAN III gives (BUGS M24). A front end that knows the
+ * terminal sets the type itself with mon_set_terminal_type (mon_terminal_state.h). */
 int32_t mon_terminal_type_default(void);
 
 /* The shell command SET-TERMINAL-TYPE [<terminal>],<type>: the last argument is the type

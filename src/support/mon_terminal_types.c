@@ -18,12 +18,10 @@
 #include <string.h>
 #include <strings.h>
 
-/* Startup default when no environment variable names one: 6, "DEC VT100 (80 columns)" in
- * DDBTABLES-G06:VTM (extracted from the vendor floppy ND-disk-00047.img). Why 6: the console
- * bytes reach a host terminal, and host terminals speak VT100. The lists DIFFER between
- * DDBTABLES variants (G06 lists 6, 131, 132, 134, 135; another seen variant goes 3 -> 11 with
- * no 6); type 2 (Teletype ASR 33) is in every variant seen. */
-#define MON_TERMINAL_TYPE_FALLBACK 6
+/* No built-in type: with no environment variable a terminal starts with type 0, not set, as on
+ * SINTRAN III (nd-lang tests/moncall M16 cases 01 and 02 gave A = 0; BUGS M24, owner decision
+ * 2026-12-12). The front end sets the type of each terminal when it opens it
+ * (mon_set_terminal_type). */
 
 int mon_vtm_parse(const unsigned char *buf, size_t n, MonVtmList *out)
 {
@@ -168,7 +166,7 @@ int32_t mon_terminal_type_default(void)
     const char *e = getenv("NDMON_TERMINAL_TYPE");
     if (!e || !*e) e = getenv("ND500X_TERMINAL_TYPE");
     if (e && *e) return (int32_t)strtol(e, NULL, 0);
-    return MON_TERMINAL_TYPE_FALLBACK;
+    return 0;
 }
 
 void mon_shell_set_terminal_type(FILE *out, int argc, char **argv, uint32_t device)

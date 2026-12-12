@@ -34,11 +34,11 @@
  * That is CORRECT SINTRAN behaviour, not a defect - do not "fix" it by inventing
  * a type in this handler.
  *
- * The startup default (mon_terminal_type_default, src/support/mon_terminal_types.c) stands
- * in for the @SET-TERMINAL-TYPE an operator would have run: NDMON_TERMINAL_TYPE, else
- * ND500X_TERMINAL_TYPE, else 6 (DEC VT100). This is an emulator CHOICE, in the same class as
- * the pinned clock. Set the variable to 0 for authentic "unset - ask me" behaviour. The
- * front ends' shells set the type with SET-TERMINAL-TYPE (mon_shell_set_terminal_type).
+ * With nothing set the answer is 0, as SINTRAN III gave (nd-lang tests/moncall M16 cases 01
+ * and 02, BUGS M24). The environment variables NDMON_TERMINAL_TYPE / ND500X_TERMINAL_TYPE
+ * (mon_terminal_type_default) still give a start type when set. A front end sets the type
+ * of a terminal it opens with mon_set_terminal_type, and the shells with SET-TERMINAL-TYPE
+ * (mon_shell_set_terminal_type).
  *
  * The type->meaning mapping is NOT from a manual: Appendix H is not in the scanned document
  * set. It is read from the DDBTABLES menu (the VTM file) only.

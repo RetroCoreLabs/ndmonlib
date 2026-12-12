@@ -100,6 +100,24 @@ static void test_set_then_16b(const char *vtm)
     mon_config_set_current_user("SYSTEM");
     mon_vtm_invalidate();
 
+    /* No type set and no variable: 16B gives A = 0, as SINTRAN III did (nd-lang tests/moncall M16
+     * cases 01 and 02, BUGS M24). */
+    unsetenv("NDMON_TERMINAL_TYPE");
+    unsetenv("ND500X_TERMINAL_TYPE");
+    mon_set_terminal_type(1, 0);
+    {
+        MonContext c0;
+        memset(&c0, 0, sizeof c0);
+        c0.mon_number = 016;
+        MonNd100 n0;
+        memset(&n0, 0, sizeof n0);
+        n0.t = 1;
+        n0.a = 0777;
+        MonResult r0 = mon_nd100_16B(&c0, &n0);
+        CHECK(r0 == MON_SUCCESS && n0.skip == 1 && n0.a == 0, "16B with no type set: skip, A = 0 (M24)");
+        CHECK(mon_get_terminal_type(1) == 0, "16B with no type set stores nothing");
+    }
+
     char out[512];
     FILE *f = fmemopen(out, sizeof out, "w");
     /* This helper takes the last word it is given as the type (BUGS M101). On SINTRAN III the own terminal is set
@@ -164,7 +182,7 @@ static void test_default(void)
     printf("== startup default ==\n");
     unsetenv("NDMON_TERMINAL_TYPE");
     unsetenv("ND500X_TERMINAL_TYPE");
-    CHECK(mon_terminal_type_default() == 6, "no variable: 6");
+    CHECK(mon_terminal_type_default() == 0, "no variable: 0, not set (M24, owner 2026-12-12)");
     setenv("ND500X_TERMINAL_TYPE", "93", 1);
     CHECK(mon_terminal_type_default() == 93, "ND500X_TERMINAL_TYPE still read");
     setenv("NDMON_TERMINAL_TYPE", "53", 1);
