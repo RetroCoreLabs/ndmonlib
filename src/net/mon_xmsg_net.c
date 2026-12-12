@@ -64,6 +64,7 @@ struct NetLink {
     MonXmsgLinkIo io;
     XmsgNode node;
     NetSession session;
+    int      started;               /* this side started the link (START-LINK, XSLKI) */
     int      reached;               /* the reachability exchange was made (either side asked) */
     int      asking;                /* our reachability request is out, no reply yet */
     uint32_t asked_ms;
@@ -524,6 +525,7 @@ static int net_link_start(void *ctx, uint16_t lu, const char **why)
         *why = "XMSG: libxmsg could not start the link (SABM)";
         return MON_XMSG_NOT_BUILT;
     }
+    l->started = 1;
     return 1;
 }
 
@@ -641,6 +643,49 @@ int mon_xmsg_net_send_reach(MonXmsgNet *n, uint16_t lu, uint32_t now_ms)
     if (!l || link_peer(l) <= 0) return 0;
     n->now_ms = now_ms;
     return xmsg_node_send_reach(&l->node, (uint16_t)link_peer(l), now_ms) == XMSG_OK ? 1 : 0;
+}
+
+/* The line cut and given back: nd-lang docs/measurements/xmsg-link-drop-lane2-2026-12-12.md (two
+ * lane-2 SINTRANs, both had run START-LINK, the TCP line cut for 224 s). During the cut CONNECT-TO
+ * printed "Remote system LANEB not available": no link reaches the system, so net_reachable gives 0
+ * and XROUT sends the letter back with XRNRO (mon_xrout.c forward_remote). When the line came back
+ * each side sent SABM by itself (1.0 s and 1.1 s after the TCP connection), UA both ways, RR, with
+ * no START-LINK typed; the next CONNECT-TO began with a 19h FFFF and went through. */
+int mon_xmsg_net_link_lost(MonXmsgNet *n, uint16_t lu)
+{
+    NetLink *l = n ? link_of(n, lu) : NULL;
+    if (!l) return 0;
+    int held = l->waiting_count != 0u;
+    for (uint32_t j = 0; j < PENDING_MAX; j++)
+        if (l->pending[j].used) held = 1;
+    if (held) {
+        /* Messages on the link or waiting for it when the line went: what SINTRAN does with them
+         * (resend after the line is back, or give the sender XERNA) is not measured; the drop run
+         * had none. */
+        char text[160];
+        (void)snprintf(text, sizeof text,
+                       "XMSG: the line of unit %06oB went with messages on it: what SINTRAN does with them is not measured",
+                       (unsigned)lu);
+        stop_by_name(n, text);
+    }
+    xmsg_node_transport_lost(&l->node);
+    l->reached = 0;
+    l->asking = 0;
+    return 1;
+}
+
+int mon_xmsg_net_link_back(MonXmsgNet *n, uint16_t lu, uint32_t now_ms)
+{
+    NetLink *l = n ? link_of(n, lu) : NULL;
+    if (!l) return 0;
+    n->now_ms = now_ms;
+    /* Only a side that had started the link sends SABM (both lane-2 sides had); a side that never
+     * ran START-LINK waits for the other's SABM, which libxmsg answers, as before the cut. */
+    if (l->started && xmsg_node_link_start(&l->node, now_ms) != XMSG_OK) {
+        stop_by_name(n, "XMSG: libxmsg could not start the link again (SABM) after the line came back");
+        return MON_XMSG_NOT_BUILT;
+    }
+    return 1;
 }
 
 int mon_xmsg_net_link_ready(const MonXmsgNet *n, uint16_t lu)

@@ -1618,6 +1618,98 @@ out:
     mon_xmsg_stop(kb);
 }
 
+/* ---- part 10: the line between two systems cut and given back (sintranx PLAN G2) ----
+ * nd-lang docs/measurements/xmsg-link-drop-lane2-2026-12-12.md: two lane-2 SINTRANs (100 LANEA,
+ * 200 LANEB), both ran START-LINK; the TCP line was cut for 224 s and given back. During the cut,
+ * CONNECT-TO LANEB on A printed "UNSUCCESSFUL CONNECT: Remote system LANEB not available" (no frame
+ * could go). When the line came back each side sent SABM by itself, 1.0 s and 1.1 s after the TCP
+ * connection, UA both ways, then RR; nobody typed START-LINK again. 64 s later CONNECT-TO LANEA on
+ * B went: 19h FFFF, 13h, the letter at 0000, "CONNECTION ESTABLISHED". */
+static void test_line_cut_and_back(void)
+{
+    const char *why = "";
+    int bad = 0;
+    uint32_t t = 0;
+    ab.len = 0;
+    ba.len = 0;
+    MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
+    MonXmsg *kb = mon_xmsg_start(200u, test_atim2);
+    mon_xmsg_set_name(ka, "LANEA");
+    mon_xmsg_set_name(kb, "LANEB");
+    MonXmsgNet *na = mon_xmsg_net_create(ka);
+    MonXmsgNet *nb = mon_xmsg_net_create(kb);
+    const MonXmsgLinkIo ioa = {&ab, pipe_write};
+    const MonXmsgLinkIo iob = {&ba, pipe_write};
+    CHECK(mon_xmsg_net_link_add(na, LU, &ioa) == 1);
+    CHECK(mon_xmsg_net_link_add(nb, LU, &iob) == 1);
+    CHECK(mon_xrout_define_remote(ka, "LANEB", 200u, &why) == 1);
+    CHECK(mon_xrout_define_remote(kb, "LANEA", 100u, &why) == 1);
+    CHECK(mon_xrout_start_link(kb, LU, &why) == 1);
+    CHECK(mon_xrout_start_link(ka, LU, &why) == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 1000u, &bad);
+    CHECK(bad == 0);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1 && mon_xmsg_net_link_ready(nb, LU) == 1);
+
+    uint16_t pb = 0, pa = 0;
+    CHECK(mon_xmsg_open(kb, SERVER, &pb) == 1);
+    CHECK(mon_xmsg_open(ka, CLIENT, &pa) == 1);
+    const uint8_t nam[] = {0x00, 0x42, 0x00, 0x0A, 0xFF, 0x07, '*', 'T', 'A', 'D', 'A', 'D', 'M', 0x00};
+    CHECK(letter(kb, SERVER, pb, nam, sizeof nam, 0u, &why) == 1);
+    const uint8_t nam_ok[] = {0x00, 0x00, 0x00, 0x00};
+    CHECK(answer_is(kb, SERVER, pb, nam_ok, sizeof nam_ok));
+
+    /* The cut: both transports gone, nothing more crosses. */
+    CHECK(mon_xmsg_net_link_lost(na, LU) == 1);
+    CHECK(mon_xmsg_net_link_lost(nb, LU) == 1);
+    CHECK(mon_xmsg_net_link_lost(na, 0777u) == 0);
+    ab.len = 0;
+    ba.len = 0;
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 0 && mon_xmsg_net_link_ready(nb, LU) == 0);
+
+    /* CONNECT-TO LANEB on A during the cut: the letter comes back with XRNRO 12 (CONNECT-TO: "Remote
+     * system LANEB not available"), as with no link started (xmsg-command-lane2-2026-12-09.md section 5). */
+    static const uint8_t k_letter[21] = {0x00, 0x41, 0x00, 0x11, 0xFF, 0x07, '*', 'T', 'A', 'D', 'A',
+                                         'D',  'M',  0x00, 0xFE, 0x05, 'L',  'A', 'N', 'E', 'B'};
+    CHECK(letter(ka, CLIENT, pa, k_letter, sizeof k_letter, MON_XF_OPT_SEC, &why) == 1);
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_ROU);
+    uint8_t got[64];
+    uint32_t nread = 0;
+    CHECK(mon_xmsg_read(ka, CLIENT, got, sizeof got, 0, &nread) == 1 && nread == sizeof k_letter && got[1] == 12u);
+    CHECK(mon_xmsg_release(ka, CLIENT) == 1);
+    pass_two(na, nb, &t, 1000u, &bad);
+    CHECK(ab.len == 0 && ba.len == 0);   /* the line is down: nothing was written */
+
+    /* The line back: each side sends SABM by itself; the link is up again with no START-LINK. */
+    CHECK(mon_xmsg_net_link_back(na, LU, t) == 1);
+    CHECK(mon_xmsg_net_link_back(nb, LU, t) == 1);
+    CHECK(mon_xmsg_net_link_back(na, 0777u, t) == 0);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 1000u, &bad);
+    CHECK(bad == 0);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1 && mon_xmsg_net_link_ready(nb, LU) == 1);
+
+    /* CONNECT-TO again: the letter crosses and *TADADM on B gets it. */
+    CHECK(letter(ka, CLIENT, pa, k_letter, sizeof k_letter, MON_XF_OPT_SEC, &why) == 1);
+    int st_a = 1, st_b = 1;
+    const char *why_a = "", *why_b = "";
+    pump_ab(na, nb, t, &st_a, &why_a, &st_b, &why_b);
+    pass_two(na, nb, &t, 500u, &bad);
+    CHECK(st_a == 1 && st_b == 1);
+    if (st_a != 1) printf("A stopped: %s\n", why_a);
+    if (st_b != 1) printf("B stopped: %s\n", why_b);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_ROU && r.length == sizeof k_letter);
+    CHECK(bad == 0);
+
+    mon_xmsg_net_destroy(na);
+    mon_xmsg_net_destroy(nb);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
+}
+
 int main(void)
 {
     test_against_capture_node();
@@ -1629,6 +1721,7 @@ int main(void)
     test_closed_port();
     test_full_window();
     test_host_session_after_reach();
+    test_line_cut_and_back();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

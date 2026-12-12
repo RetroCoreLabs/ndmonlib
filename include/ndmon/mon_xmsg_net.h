@@ -70,6 +70,19 @@ int mon_xmsg_net_tick(MonXmsgNet *n, uint32_t now_ms, const char **why);
  * 1, or 0 when the link is not up. */
 int mon_xmsg_net_send_reach(MonXmsgNet *n, uint16_t lu, uint32_t now_ms);
 
+/* The host's transport of link lu closed (the TCP line was cut). The link goes down without a frame,
+ * the reachability exchange with the other system is forgotten, and until the line is back XROUT sends
+ * a letter for that system back with XRNRO (CONNECT-TO: "Remote system <name> not available"), as
+ * measured on lane 2 (nd-lang docs/measurements/xmsg-link-drop-lane2-2026-12-12.md). Messages on the
+ * link at that moment: not measured, stops by name (the next input or tick gives MON_XMSG_NOT_BUILT).
+ * 1, or 0 for an unknown lu. */
+int mon_xmsg_net_link_lost(MonXmsgNet *n, uint16_t lu);
+
+/* The host's transport of link lu is back (a new TCP connection). A side that started the link
+ * (START-LINK) sends SABM again by itself, as both lane-2 SINTRANs did; a side that did not waits for
+ * the other's SABM. 1, 0 for an unknown lu, or MON_XMSG_NOT_BUILT when libxmsg could not send SABM. */
+int mon_xmsg_net_link_back(MonXmsgNet *n, uint16_t lu, uint32_t now_ms);
+
 /* 1 when link lu is up and settled (data may flow), 0 when not. */
 int mon_xmsg_net_link_ready(const MonXmsgNet *n, uint16_t lu);
 
