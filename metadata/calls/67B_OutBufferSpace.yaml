@@ -154,7 +154,7 @@ emulation:
     - >-
       Error 124 (174B) for the file-number case is a CHOICE, not a read value.
     - >-
-      NO OBSERVED CALLER. No traced program issues 67B.
+      No traced compiler or linker issues 67B. The call itself is measured on lane 2: PLANC-500 probe MC29 (observed_calls) and ND-100 probe MONLA (calling.nd100.measured).
     - The size of the output buffer was not measured (MC29).
 
   sources:
@@ -165,8 +165,8 @@ emulation:
         2)
       note: 'Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), PLANC-500 through #MON_P,
         probe MC29: MONITOR_CALL(67B, 1, n) gave 184 right after a line of output, no error return. The size
-        of the output buffer was not measured. ndmonlib answered 2048 always; it now does not implement the
-        call and refuses it by name.'
+        of the output buffer was not measured. ndmonlib answered 2048 always; the ND-500 form now stops by name (BUGS.md M115), and
+      the ND-100 form answers as probe MONLA measured (calling.nd100.measured).'
 calling:
   nd100:
     measured:
@@ -215,3 +215,13 @@ changes:
     old: 'T 0 and T an open file number (101B) P+1, A 240B'
     new: 'T 0 and T 177776B P+1, A 240B'
     why: 'MONLA row i was made with T 177776B (its file marker is put in place in A and X only); 67B on an open file number was not measured and now stops by name'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'NO OBSERVED CALLER. No traced program issues 67B.'
+    new: 'No traced compiler or linker issues 67B. The call itself is measured on lane 2: PLANC-500 probe MC29 (observed_calls) and ND-100 probe MONLA (calling.nd100.measured).'
+    why: 'the measured sections of this file (calling.*.measured, observed_calls) were added after the note was written'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'ndmonlib answered 2048 always; it now does not implement the call and refuses it by name.'
+    new: 'ndmonlib answered 2048 always; the ND-500 form now stops by name (BUGS.md M115), and the ND-100 form answers as probe MONLA measured (calling.nd100.measured).'
+    why: 'the measured sections of this file (calling.*.measured, observed_calls) were added after the note was written'

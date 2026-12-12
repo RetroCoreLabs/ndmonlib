@@ -161,10 +161,12 @@ emulation:
       The manual's "The escape function is enabled when you log out" (see 72B) is not
       modelled - there is no logout event in the emulator.
     - >-
-      NO OBSERVED CALLER with a checked expectation. The 1B handler's comment names the
-      linker as a plausible DESCF caller ("If escape is DISABLED, e.g. the linker
-      called 71B DESCF"), but no trace in the evidence reviewed here records the linker
-      actually issuing 71B. Treat that as INFERENCE.
+      No traced real program is recorded issuing 71B. The 1B handler's comment names the
+      linker as a plausible DESCF caller ("If escape is DISABLED, e.g. the linker called
+      71B DESCF"), but no trace in the evidence reviewed here records the linker actually
+      issuing 71B. Treat that as INFERENCE. 71B itself is measured on lane 2 (nd-lang
+      tests/moncall M71 from ND-100 and ND-500, PLANC-500 probe MC27;
+      calling.nd100.measured, calling.nd500.measured).
     - >-
       Both 71B and 72B still carry a stale "TODO: Implement" comment in their handler
       headers despite being implemented in commit 68e290d, and are registered
@@ -257,3 +259,8 @@ changes:
     old: 'form: none (whether the call skips not known); handler_check agrees false'
     new: 'form: no_skip from the measurement; handler_check agrees true'
     why: 'The measured ND-100 cases (M71.out) all came back at P+1 with the registers as loaded; the handler was split into fetch, work and return so the ND-100 entry is generated. COB-GEN-C00 stops at 71B in the nd100x shell without it (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 13).'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'NO OBSERVED CALLER with a checked expectation. The 1B handler''s comment names the linker as a plausible DESCF caller ("If escape is DISABLED, e.g. the linker called 71B DESCF"), but no trace in the evidence reviewed here records the linker actually issuing 71B. Treat that as INFERENCE.'
+    new: 'No traced real program is recorded issuing 71B. The 1B handler''s comment names the linker as a plausible DESCF caller ("If escape is DISABLED, e.g. the linker called 71B DESCF"), but no trace in the evidence reviewed here records the linker actually issuing 71B. Treat that as INFERENCE. 71B itself is measured on lane 2 (nd-lang tests/moncall M71 from ND-100 and ND-500, PLANC-500 probe MC27; calling.nd100.measured, calling.nd500.measured).'
+    why: 'the measured sections of this file (calling.*.measured, observed_calls) were added after the note was written'

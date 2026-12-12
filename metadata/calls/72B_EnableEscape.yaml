@@ -140,7 +140,7 @@ emulation:
       nd500x's EESCF never fails and validates nothing - not even that the device is a
       terminal. Real EESCF's error returns are unknown. Do not guess a code.
     - >-
-      NO OBSERVED CALLER. No traced program is recorded issuing 72B.
+      No traced real program is recorded issuing 72B. 72B itself is measured on lane 2 (nd-lang tests/moncall M72 from ND-100 and ND-500; calling.nd100.measured, calling.nd500.measured).
     - >-
       The 72B worker body is no better carved than 71B's - see the 71B entry's
       unverified section: the escape model rests on the manual plus the 5TTIFIELD
@@ -204,3 +204,8 @@ changes:
     old: 'form: none (whether the call skips not known); handler_check agrees false'
     new: 'form: no_skip from the measurement; handler_check agrees true'
     why: 'The measured ND-100 cases (M72.out) all came back at P+1 with the registers as loaded; the handler was split into fetch, work and return so the ND-100 entry is generated. COB-GEN-C00 stops at 71B in the nd100x shell without it (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 13).'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'NO OBSERVED CALLER. No traced program is recorded issuing 72B.'
+    new: 'No traced real program is recorded issuing 72B. 72B itself is measured on lane 2 (nd-lang tests/moncall M72 from ND-100 and ND-500; calling.nd100.measured, calling.nd500.measured).'
+    why: 'the measured sections of this file (calling.*.measured, observed_calls) were added after the note was written'

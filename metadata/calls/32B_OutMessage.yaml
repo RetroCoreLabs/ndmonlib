@@ -124,8 +124,9 @@ emulation:
 
   unverified:
     - >-
-      NO OBSERVED CALLER. No traced program (NC, CAT-500, ND linker) issues 32B.
-      Implemented but NOT proven end to end.
+      No traced program (NC, CAT-500, ND linker) issues 32B. The call itself is measured
+      on lane 2 from ND-100 and ND-500 probes (nd-lang tests/moncall M32 and probe MONQM;
+      calling.nd100.measured, calling.nd500.measured).
     - >-
       The 512-character cap is nd500x's own MAX_MESSAGE_LEN, matching the handler's
       header note "max 512 characters". The scanned manual body in this YAML does not
@@ -205,3 +206,8 @@ changes:
     old: 'X as loaded (MONQM note)'
     new: 'register_after: past_text; X at the word after the one with the apostrophe, measured'
     why: 'The M32 golden (two boots) gave X past the text, against the MONQM note; MONQM run again on lane 2 on 2026-12-01 gave X past the text in all seven cases (nd-lang BUGS.md P10)'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'NO OBSERVED CALLER. No traced program (NC, CAT-500, ND linker) issues 32B. Implemented but NOT proven end to end.'
+    new: 'No traced program (NC, CAT-500, ND linker) issues 32B. The call itself is measured on lane 2 from ND-100 and ND-500 probes (nd-lang tests/moncall M32 and probe MONQM; calling.nd100.measured, calling.nd500.measured).'
+    why: 'the measured sections of this file (calling.*.measured, observed_calls) were added after the note was written'

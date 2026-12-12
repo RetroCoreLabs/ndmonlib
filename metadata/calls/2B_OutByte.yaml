@@ -194,10 +194,10 @@ emulation:
 
   unverified:
     - >-
-      NO OBSERVED CALLER. Neither NC, CAT-500 nor the ND linker has been traced
-      issuing 2B - they use 504B DVOUTS / 162B OUTST, exactly as the manual advises
-      ("You are advised to use the faster OutputString on the ND-500"). So this
-      handler is implemented but NOT proven end to end.
+      Neither NC, CAT-500 nor the ND linker has been traced issuing 2B - they use 504B
+      DVOUTS / 162B OUTST, exactly as the manual advises ("You are advised to use the
+      faster OutputString on the ND-500"). The call itself is measured on lane 2 from
+      ND-100 and ND-500 probes (calling.nd100.measured, calling.nd500.measured).
     - >-
       The manual's "The program waits if the output buffer of the device is full" is
       NOT modelled: nd500x has no output buffer and never waits on write. See 67B
@@ -328,3 +328,8 @@ changes:
     old: 'every number above 177B that is no terminal answered 123B'
     new: 'from an ND-100 program, 200B to 3400B: the devices of the lane-2 system give 5 DEVICE NOT RESERVED, the rest 123B; 1206B (took the byte) and 3401B (ERROR 14 OUTSIDE SEGMENT BOUNDS) stop by name, as does 3402B to 3777B (not measured)'
     why: 'measured on lane 2 with nd-lang probes MONUE to MONUL (docs/measurements/moncall-220b-2b-devices-nd100-2026-12-11.md), ndmonlib BUGS M10'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'NO OBSERVED CALLER. Neither NC, CAT-500 nor the ND linker has been traced issuing 2B - they use 504B DVOUTS / 162B OUTST, exactly as the manual advises ("You are advised to use the faster OutputString on the ND-500"). So this handler is implemented but NOT proven end to end.'
+    new: 'Neither NC, CAT-500 nor the ND linker has been traced issuing 2B - they use 504B DVOUTS / 162B OUTST, exactly as the manual advises ("You are advised to use the faster OutputString on the ND-500"). The call itself is measured on lane 2 from ND-100 and ND-500 probes (calling.nd100.measured, calling.nd500.measured).'
+    why: 'the measured sections of this file (calling.*.measured, observed_calls) were added after the note was written'

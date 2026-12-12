@@ -164,7 +164,7 @@ emulation:
       50B OPEN (mon_resolve_abbrev): own user first, then SYSTEM for a name with
       no user; the full name returned is the stored one, e.g. (SYSTEM)FORTRAN-LIB
       with type NRF gives (PACK-ONE:SYSTEM)FORTRAN-LIB-K02:NRF;1. The ND Linker's
-      FORTRAN auto job needs it (ndmonlib BUGS.md M26). Not measured on SINTRAN III.
+      FORTRAN auto job needs it (ndmonlib BUGS.md M26). Measured from an ND-100 program as SYSTEM (nd-lang probe MONFF, docs/measurements/moncall-256b-nd100-2026-12-09.md): F56 with one fit gave (PACK-ONE:SYSTEM)F56A:DATA;1, F56 with two fits 057B, BRF-L type PROG (PACK-ONE:SYSTEM)BRF-LINKER-C01:PROG;1. The fall back to SYSTEM for a name of another user was not measured.
 
   verified:
     - claim: >-
@@ -356,3 +356,8 @@ changes:
     old: "no calling block"
     new: "calling.nd100: X the name, A the buffer, T the default type; skip on success, the error in A at P+1; measured as SYSTEM and LANE2"
     why: "7 programs stopped at 256B from an ND-100 program (nd-lang docs/not-implemented-stops.md row 20); measured on lane 2 with probe MONFF (nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md)"
+  - date: '2026-12-12'
+    field: emulation
+    old: 'FORTRAN auto job needs it (ndmonlib BUGS.md M26). Not measured on SINTRAN III.'
+    new: 'FORTRAN auto job needs it (ndmonlib BUGS.md M26). Measured from an ND-100 program as SYSTEM (nd-lang probe MONFF, docs/measurements/moncall-256b-nd100-2026-12-09.md): F56 with one fit gave (PACK-ONE:SYSTEM)F56A:DATA;1, F56 with two fits 057B, BRF-L type PROG (PACK-ONE:SYSTEM)BRF-LINKER-C01:PROG;1. The fall back to SYSTEM for a name of another user was not measured.'
+    why: 'nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md section 1 (probe MONFF rows e, r, t, u)'

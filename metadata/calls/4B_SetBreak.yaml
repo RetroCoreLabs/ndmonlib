@@ -194,8 +194,10 @@ emulation:
       nd500x silently falls through to a PLACEHOLDER that uses the MAC set
       (CR/LF/ESC/EOF/0x27). The real system tables are not in the scanned pages.
     - >-
-      NO OBSERVED CALLER of 4B itself. Break behaviour reaches the emulator through
-      the per-call BreakStrat argument of 503B/511B instead. NC uses strategy 1.
+      No traced compiler or linker issues 4B itself; their break behaviour reaches the
+      emulator through the per-call BreakStrat argument of 503B/511B (NC uses strategy 1).
+      4B itself is measured on lane 2: PLANC-500 probe MC26 (observed_calls) and ND-100
+      probe MONPA (calling.nd100.measured).
     - >-
       8-bit I/O handling for characters >= 128 (test bit 7 of the user table) is
       coded but never executed - no traced program sets the 8-bit I/O flag.
@@ -293,3 +295,8 @@ changes:
     old: (not there)
     new: 'the break strategy at the end of the program, as measured'
     why: 'nd-lang docs/measurements/terminal-settings-program-end-2026-12-07.md; sintranx BUGS S60'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'NO OBSERVED CALLER of 4B itself. Break behaviour reaches the emulator through the per-call BreakStrat argument of 503B/511B instead. NC uses strategy 1.'
+    new: 'No traced compiler or linker issues 4B itself; their break behaviour reaches the emulator through the per-call BreakStrat argument of 503B/511B (NC uses strategy 1). 4B itself is measured on lane 2: PLANC-500 probe MC26 (observed_calls) and ND-100 probe MONPA (calling.nd100.measured).'
+    why: 'the measured sections of this file (calling.*.measured, observed_calls) were added after the note was written'

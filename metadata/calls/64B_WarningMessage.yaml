@@ -153,9 +153,10 @@ emulation:
       The octal formatting of the placeholder ("%oB") is nd500x's own convention, not
       a real SINTRAN output format.
     - >-
-      NO OBSERVED CALLER with a checked expectation. 64B was given "provisional/
-      refined behavior for the linker and NC paths" (commit fc3ac5b) but no trace
-      proves what a caller does with the result.
+      No traced program (the ND linker, NC) is checked against what it does after 64B;
+      commit fc3ac5b gave 64B "provisional/ refined behavior for the linker and NC paths".
+      The printed texts themselves are measured on lane 2 from ND-100 probes MONPB, MONPC,
+      MONRF and MONRG (calling.nd100.measured).
 
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
@@ -204,3 +205,8 @@ changes:
     old: 'codes above 377B other than 400B and 177777B not measured; ndmonlib printed an empty text for every one'
     new: 'the codes above 377B measured with MONRF and MONRG, their texts in ndmonlib metadata/sintran_error_texts_high.txt; a code not measured stops by name'
     why: 'sintranx PLAN.md H11 (65B 127252B, SIBINTER-F00); 64B and 65B share the ERMSG/QERMS worker'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'NO OBSERVED CALLER with a checked expectation. 64B was given "provisional/ refined behavior for the linker and NC paths" (commit fc3ac5b) but no trace proves what a caller does with the result.'
+    new: 'No traced program (the ND linker, NC) is checked against what it does after 64B; commit fc3ac5b gave 64B "provisional/ refined behavior for the linker and NC paths". The printed texts themselves are measured on lane 2 from ND-100 probes MONPB, MONPC, MONRF and MONRG (calling.nd100.measured).'
+    why: 'the measured sections of this file (calling.*.measured, observed_calls) were added after the note was written'
