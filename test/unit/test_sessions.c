@@ -1281,7 +1281,7 @@ static void typed_session(MonSession *s, int32_t bs, int32_t es)
     (void)mon_session_serve(s);
     (void)mon_set_break_strategy(1u, bs, NULL, 0u);
     (void)mon_set_echo_strategy(1u, es, NULL);
-    s->tin_driver_echo = true;
+    mon_driver_echo_set(s, true);
     s_n = 0;
     s_out[0] = '\0';
     echo_clear();
@@ -1355,7 +1355,7 @@ static void count_break(void)
     mon_tin_arrive();
     /* b comes in after the break: stored without the echo and break tests (MP-P2-TERM-DRIV
      * 055036B..055063B), which the read that takes it does */
-    check(mon_tin_count() == 2u && !s.tin_driver_echo && strcmp(s_echo, "a") == 0 &&
+    check(mon_tin_count() == 2u && !mon_driver_echo(&s) && strcmp(s_echo, "a") == 0 &&
               s.tin_untested[s.tin_head] == 0u && s.tin_untested[s.tin_head + 1u] == 1u,
           "count break: a typed with BRKMAX 1 breaks, the driver's echo goes off, b is stored untested");
     mon_terminal_state_reset();
@@ -1381,7 +1381,7 @@ static void all_echoed(void)
     s_full[MON_TERM_INPUT_TERMINAL] = '\0';
     s_keys = s_full;
     mon_tin_arrive();
-    check(mon_tin_count() == MON_TERM_INPUT_TERMINAL && !s.tin_driver_echo && s.tin_all_echoed,
+    check(mon_tin_count() == MON_TERM_INPUT_TERMINAL && !mon_driver_echo(&s) && s.tin_all_echoed,
           "5ALEC: the buffer is full at the break of CR, the driver's echo is off");
     mon_tin_discard();
     echo_clear();
@@ -1431,12 +1431,12 @@ static void vtm_key_timing(void)
 
     /* A: a arrives while a read with break 0, echo -1 waits on an empty buffer */
     typed_session(&s, 5, 5);
-    s.tin_driver_echo = false;
+    mon_driver_echo_set(&s, false);
     s_keys = "\033[42_";
     (void)key_read(5, 5);
     for (int i = 0; i < 4; i++) (void)key_read(0, -1);
     s_keys = "";
-    check(key_read(0, -1) < 0 && s.tin_driver_echo, "key timing A: a read with echo -1 finds nothing");
+    check(key_read(0, -1) < 0 && mon_driver_echo(&s), "key timing A: a read with echo -1 finds nothing");
     echo_clear();
     s_keys = "a";
     mon_tin_arrive();
@@ -1446,7 +1446,7 @@ static void vtm_key_timing(void)
 
     /* B: a typed after the key's last byte was read, while no read waits */
     typed_session(&s, 5, 5);
-    s.tin_driver_echo = false;
+    mon_driver_echo_set(&s, false);
     s_keys = "\033[42_";
     (void)key_read(5, 5);
     for (int i = 0; i < 4; i++) (void)key_read(0, -1);
@@ -1459,9 +1459,9 @@ static void vtm_key_timing(void)
 
     /* C: a typed while the first-byte read (break 5, echo 5) waits on an empty buffer */
     typed_session(&s, 5, 5);
-    s.tin_driver_echo = false;
+    mon_driver_echo_set(&s, false);
     s_keys = "";
-    check(key_read(5, 5) < 0 && s.tin_driver_echo, "key timing C: the first-byte read finds nothing");
+    check(key_read(5, 5) < 0 && mon_driver_echo(&s), "key timing C: the first-byte read finds nothing");
     echo_clear();
     s_keys = "a";
     mon_tin_arrive();
@@ -1966,6 +1966,17 @@ static void device_records(void)
     s_n = 0;
     s_out[0] = '\0';
 
+    /* DFLAG bit 0 is 5ECHO (J, K03 and N500 symbol tables, BUGS M125): one copy, in the record. TTGET
+     * sets it when a read finds nothing waiting (13-MRES-SINI 110616B), a new line clears it. */
+    mon_device_record(s_a.terminal_no)->dflag |= MON_DFLAG_5ECHO;
+    check(mon_driver_echo(&s_a), "5ECHO is read from the record (DFLAG bit 0)");
+    mon_driver_echo_set(&s_a, false);
+    check((mon_device_record(s_a.terminal_no)->dflag & MON_DFLAG_5ECHO) == 0u && !mon_driver_echo(&s_a),
+          "5ECHO cleared in the record");
+    mon_driver_echo_set(&s_a, true);
+    check((mon_device_record(s_a.terminal_no)->dflag & MON_DFLAG_5ECHO) != 0u, "5ECHO set in the record");
+    mon_driver_echo_set(&s_a, false);
+
     (void)snprintf(path, sizeof path, "%s/DEVICES.JSON", s_root);
     FILE* f = fopen(path, "w");
     check(f != NULL, "DEVICES.JSON written");
@@ -1977,6 +1988,8 @@ static void device_records(void)
     check(mon_terminal_type_free(044u) == 0, "a device DEVICES.JSON gives 0 reads 0");
     check(mon_terminal_type_free(011u) == 0 && mon_device_record(011u) == NULL, "no record for a number that is no terminal");
     check(mon_device_record(047u)->mode == MON_DEVICE_MODE_START, "start mode 10B");
+    check(mon_device_record(047u)->dflag == MON_DFLAG_5ECHO,
+          "a free terminal starts with DFLAG 1, the image value (lane 2: 1 in the image, 1 in memory for terminal 39)");
     (void)remove(path);
     mon_device_records_reset();
     check(mon_terminal_type_free(047u) == 0, "no DEVICES.JSON: type 0");

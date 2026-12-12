@@ -466,7 +466,7 @@ static void test_type_ahead(void) {
      * program broke (USER BREAK) and WHO-IS-ON was never echoed or run. */
     mon_terminal_state_init();
     mon_clear_console_queue();
-    mon_session()->tin_driver_echo = false;
+    mon_driver_echo_set(mon_session(), false);
     mon_queue_console_input("WHO-IS-ON\r\x1b");
     check(mon_console_poll_user_break() == 1, "ESCAPE behind typed-ahead bytes breaks at once");
     check(mon_tin_count() == 0, "the bytes typed before the ESCAPE are thrown away");
@@ -481,7 +481,7 @@ static void test_type_ahead(void) {
      * with no BEL. */
     mon_terminal_state_init();
     mon_clear_console_queue();
-    mon_session()->tin_driver_echo = false;
+    mon_driver_echo_set(mon_session(), false);
     {
         char line[102];
         memset(line, 'Z', 100);
@@ -499,7 +499,7 @@ static void test_type_ahead(void) {
     /* case e: 40 X RETURN 40 Y RETURN: the X line whole, then 31 Y, no RETURN (40 + 1 + 31 = 72). */
     mon_terminal_state_init();
     mon_clear_console_queue();
-    mon_session()->tin_driver_echo = false;
+    mon_driver_echo_set(mon_session(), false);
     mon_queue_console_input("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\r"
                             "YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY\r");
     (void)mon_console_poll_user_break();

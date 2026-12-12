@@ -72,9 +72,13 @@ Open:
   N500 symbol tables). TTGET sets it when a read finds nothing waiting (13-MRES-SINI 110616B; MP-P2-N500 141402B);
   the driver clears it at a break and when the output buffer is locked (MP-P2-TERM-DRIV 055214B, 062013B,
   065166B). Nothing found sets it for a terminal nobody uses: the 1 on a free terminal is the start value in the
-  image (lane 2 read 1 in the image). Not modelled: ndmonlib keeps 5ECHO apart in the session
-  (tin_driver_echo), so a record start of 1 would be a second copy of the bit; one copy, the record one, has to
-  carry both first.
+  image (lane 2 read 1 in the image). Done 2026-12-12: 5ECHO is one copy, bit 0 of the record DFLAG
+  (`MON_DFLAG_5ECHO`, `mon_driver_echo` / `mon_driver_echo_set`); the session field `tin_driver_echo` is kept
+  only for a session whose terminal has no record. Every reader and writer goes through it (TTGET on an empty
+  read, the break, a new console). A free terminal starts at 1; a session that starts on a terminal clears it
+  (the same inference as before: its line ended at a break). Test test_sessions device_records, 3 checks
+  failed before. Open: bit 11 (capitals after TERMINAL-MODE) and the locked-output-buffer clear (062013B,
+  065166B: ndmonlib has no locked output buffer) are not modelled.
 - GTPB: a type 17B by SYSTEM gave terminal 48 while nobody was on it read 0 from 16B for LANE2 after he logged
   in there (nd-lang `docs/measurements/terminal-type-gtpb-zero-2026-12-12.md`). A later run did not show it: SET-TERMINAL-TYPE 39,93 on a free terminal stayed over the connect,
   ESCAPE and the log-in, for SYSTEM and an ordinary user, read by the command and by ND-100 16B (nd-lang commands

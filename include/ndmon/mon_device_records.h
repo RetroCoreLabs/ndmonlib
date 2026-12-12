@@ -65,6 +65,13 @@ typedef struct MonDeviceRecord {
 /* DFLAG bit 5IESC: ESCAPE is off (L07 SYMBOL-1-LIST.SYMB.TXT line 725, 5IESC=000015, bit 13) */
 #define MON_DFLAG_5IESC (1u << 015)
 
+/* DFLAG bit 5ECHO: the driver has echo control (5ECHO=000000 in the J and K03 SYMBOL-1-LIST / FILSYS-SYMBOLS
+ * and the N500 symbol tables). TTGET sets it when a read finds nothing waiting (13-MRES-SINI 110616B;
+ * MP-P2-N500 141402B); the driver clears it at a break and when the output buffer is locked (MP-P2-TERM-DRIV
+ * 055214B, 062013B, 065166B). A free terminal holds the start value of the disk image, 1 (lane 2: nd-lang
+ * change-datafield-terminal-lane2-2026-12-12.md section 2). */
+#define MON_DFLAG_5ECHO (1u << 0)
+
 /* The record of a terminal of the list by its logical device number; NULL for any other number. Reads
  * DEVICES.JSON of the present SINTRAN root the first time. */
 MonDeviceRecord* mon_device_record(uint32_t lu);

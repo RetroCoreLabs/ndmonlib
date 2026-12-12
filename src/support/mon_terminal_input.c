@@ -47,7 +47,7 @@ static MonTermChar tin_tests(uint8_t byte) {
     MonSession* s = mon_session();
     /* With the driver's echo off this is TTGET taking a byte the driver did not test: no echo
      * test while 5ALEC is set (13-MRES-SINI.NPL lines 260-264). */
-    const MonTermChar tc = (!s->tin_driver_echo && s->tin_all_echoed)
+    const MonTermChar tc = (!mon_driver_echo(s) && s->tin_all_echoed)
                                ? mon_terminal_take_own_char_no_echo(TIN_DEVICE, byte)
                                : mon_terminal_take_own_char(TIN_DEVICE, byte);
     if (tc.drop) {
@@ -66,7 +66,7 @@ static MonTermChar tin_tests(uint8_t byte) {
  * the byte was stored. */
 static bool tin_tested_in(uint8_t byte) {
     MonSession* s = mon_session();
-    const bool driver = s->tin_driver_echo;
+    const bool driver = mon_driver_echo(s);
     const MonTermChar tc = tin_tests(byte);
     if (tc.drop) return false;
     tin_push(byte, tc.brk, false);
@@ -74,7 +74,7 @@ static bool tin_tested_in(uint8_t byte) {
      * the driver sets 5ALEC when the buffer is full after the put, else clears it
      * (13-MRES-SINI.NPL lines 89-95, 017-S3SMPIT 055256B..055270B). */
     if (tc.brk && driver) {
-        s->tin_driver_echo = false;
+        mon_driver_echo_set(s, false);
         s->tin_all_echoed = (s->tin_count == MON_TERM_INPUT_TERMINAL);
         /* BFULL: TSTBA 005177B (026-S3IMPIT 055276B), which sets the time slicer's break bit only
          * when datafield word 4 (ISTAT) is not 0, i.e. a program waits for this input (005200B:
@@ -100,7 +100,7 @@ static void tin_read_found_empty(const ConsoleIO* c) {
     MonSession* s = mon_session();
     if (s->tin_count > 0) return;
     if (c && c->peek_char && c->peek_char(c->context) >= 0) return;
-    s->tin_driver_echo = true;
+    mon_driver_echo_set(s, true);
     s->tin_all_echoed = false;   /* DFLAG BZERO 5ALEC (13-MRES-SINI.NPL line 247) */
     /* the reader goes to wait for the byte: ISTAT set (025-S3IRPIT TTGET 045725B-045735B gives the
      * driver echo control when BHOLD is 0 and goes to the wait) */
@@ -147,7 +147,7 @@ void mon_tin_arrive(void) {
         uint8_t byte = (uint8_t)ch;
         if (!tin_first_steps(&byte)) continue;                 /* a NUL thrown away */
         if (s->tin_count >= MON_TERM_INPUT_TERMINAL) continue; /* CFREE 0: thrown away, no BEL */
-        if (s->tin_driver_echo) {
+        if (mon_driver_echo(s)) {
             (void)tin_tested_in(byte);
         } else {
             tin_push(byte, false, true);

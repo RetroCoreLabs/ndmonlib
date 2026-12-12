@@ -26,6 +26,7 @@ static void load(MonSystem* sys) {
     for (size_t i = 0; i < sys->terminal_count; i++) {
         sys->devices[i].lu = sys->terminals[i];
         sys->devices[i].mode = MON_DEVICE_MODE_START;
+        sys->devices[i].dflag = MON_DFLAG_5ECHO;   /* the image start value (M125) */
     }
     snprintf(sys->devices_root, sizeof sys->devices_root, "%s", sys->sintran_root);
     sys->devices_count = sys->terminal_count;
@@ -59,4 +60,23 @@ MonDeviceRecord* mon_device_record(uint32_t lu) {
 
 void mon_device_records_reset(void) {
     mon_system()->devices_root[0] = '\0';
+}
+
+/* The record of s's own terminal; NULL when it has none (no terminal list, a session with no terminal) */
+static MonDeviceRecord* own_record(const MonSession* s) {
+    return s->terminal_no != 0u ? mon_device_record(s->terminal_no) : NULL;
+}
+
+bool mon_driver_echo(const MonSession* s) {
+    const MonDeviceRecord* r = own_record(s);
+    return r ? (r->dflag & MON_DFLAG_5ECHO) != 0u : s->tin_driver_echo;
+}
+
+void mon_driver_echo_set(MonSession* s, bool on) {
+    MonDeviceRecord* r = own_record(s);
+    if (r) {
+        r->dflag = (uint16_t)(on ? (r->dflag | MON_DFLAG_5ECHO) : (r->dflag & ~MON_DFLAG_5ECHO));
+    } else {
+        s->tin_driver_echo = on;
+    }
 }

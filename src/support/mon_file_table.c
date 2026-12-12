@@ -2842,7 +2842,7 @@ void mon_file_table_set_console(ConsoleIO* console) {
     if (console != mon_session()->console) {
         mon_console_read_wait_clear();
         mon_session()->tin_line_dead = false;   /* a new console is a new line */
-        mon_session()->tin_driver_echo = false; /* 5ECHO starts off (mon_session.h) */
+        mon_driver_echo_set(mon_session(), false); /* 5ECHO starts off (mon_session.h) */
     }
     mon_session()->console = console;
 }
@@ -3267,7 +3267,7 @@ void mon_clear_console_queue(void) {
     g_queued_console_gone = false;   /* a new line */
     if (mon_session()->console == &g_queued_console_io) {
         mon_session()->tin_line_dead = false;
-        mon_session()->tin_driver_echo = false;   /* 5ECHO starts off (mon_session.h) */
+        mon_driver_echo_set(mon_session(), false);   /* 5ECHO starts off (mon_session.h) */
     }
 }
 

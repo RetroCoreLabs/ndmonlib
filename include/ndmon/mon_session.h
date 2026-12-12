@@ -355,7 +355,8 @@ typedef struct MonSession {
      * 13-MRES-SINI 110652B..110671B). On when a read finds nothing waiting (TTGET 110616B,
      * MP-P2-N500 141402B). Starts off: inference - the line before the program (the command
      * that started it) ended at its break, which turned 5ECHO off. */
-    bool          tin_driver_echo;
+    bool          tin_driver_echo;   /* only for a session whose terminal has no record: else the
+                                        record's DFLAG bit 0 (mon_driver_echo, BUGS M125) */
     /* A program waits for input on the own terminal (the input datafield's word 4, ISTAT, not 0):
      * set when a read found the buffer empty and goes to wait, cleared when a read takes a byte.
      * TSTBA gives the time slicer's break bit only while it is set (mon_slicer.h). */
@@ -778,5 +779,10 @@ uint32_t mon_program_input_taken(const MonSession* s);
 /* The dispatch: the registers of an ND-100 program at the call now being handled. */
 void mon_program_note_nd100_call(uint16_t p, uint16_t a, uint16_t d, uint16_t t, uint16_t x,
                                  uint16_t l, uint16_t b);
+
+/* DFLAG bit 5ECHO of s's own terminal (MON_DFLAG_5ECHO, mon_device_records.h): in the terminal's record,
+ * or in s->tin_driver_echo when the terminal has none. */
+bool mon_driver_echo(const MonSession* s);
+void mon_driver_echo_set(MonSession* s, bool on);
 
 #endif /* MON_SESSION_H */

@@ -254,6 +254,10 @@ uint16_t mon_background_give(uint16_t terminal_no) {
 
 void mon_session_set_terminal(MonSession* s, uint16_t terminal_no) {
     s->terminal_no = terminal_no;
+    /* 5ECHO of the terminal (DFLAG bit 0, its record): off for a session that starts on it, as before the
+     * bit moved into the record (mon_session.h tin_driver_echo: inference, the line before ended at its
+     * break, which clears 5ECHO, MP-P2-TERM-DRIV 055214B). A free terminal keeps the start value 1. */
+    mon_driver_echo_set(s, false);
     s->background_no = background_of(terminal_no, true);
     s->scratch_file[0] = '\0';
     if (s->background_no == 0u) return;
