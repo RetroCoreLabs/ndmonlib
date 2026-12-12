@@ -821,6 +821,11 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -943,6 +948,11 @@
      "date": "2026-12-07",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -1052,6 +1062,11 @@
     },
     {
      "date": "2026-12-07",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-12",
      "what": null,
      "by": null
     }
@@ -1957,6 +1972,11 @@
      "date": "2026-11-30",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -2034,7 +2054,13 @@
    "bugs": [],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
    "complexity": 5
@@ -3068,6 +3094,11 @@
     },
     {
      "date": "2026-12-01",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-12",
      "what": null,
      "by": null
     }
@@ -4577,6 +4608,11 @@
      "date": "2026-12-09",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -5475,6 +5511,11 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -5817,6 +5858,16 @@
      "date": "2026-12-10",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -6119,6 +6170,11 @@
      "date": "2026-12-01",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -6216,6 +6272,11 @@
     },
     {
      "date": "2026-12-01",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-12",
      "what": null,
      "by": null
     }
@@ -11751,6 +11812,21 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-03",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-10",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-11",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -15795,6 +15871,11 @@
      "date": "2026-12-09",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-12",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -17751,6 +17832,11 @@
    "changes": [
     {
      "date": "2026-12-07",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-12",
      "what": null,
      "by": null
     },

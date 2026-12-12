@@ -81,7 +81,9 @@ emulation:
   status_note: >-
     Built and unit-tested in sintranx (src/win/wincall.h, tests/test_wincall.c) to its design
     src/docs/window-call-design.md, which defines every field, and reached by sintranx's native
-    programs and by ND-100 and ND-500 programs (src/run/mon175.c). ND-100: the block's word address
+    programs, by ND-100 and ND-500 programs (src/run/mon175.c), and by .snx (WebAssembly)
+    programs through their door, the ND-500 form, the block's address a byte offset in the module's
+    memory (src/subsys/snx/snx.c; first user XMSG-SYSTEMS:SNX, src/snx-apps). ND-100: the block's word address
     in A, one return (P+1), the status also in A. ND-500: CALLG to segment 31 offset 175B, argument
     1 is the block, K cleared, the status also in W1.
   function_codes:
@@ -92,12 +94,13 @@ emulation:
     codes:
       - {code: 0, name: Query, description: 'out 16 version, 18 lowest layout version, 20 feature bits (32), 24 windows, 26 elements, 28 events, 30 text bytes, 32 batch bytes (32), 36 screen width, 38 screen height; size 40', status: implemented}
       - {code: 1, name: Hello, description: 'in 16 interface version needed; size 20', status: implemented}
-      - {code: 100, name: Open-Window, description: 'in 16 width, 18 height (32-2000 pixels), 20 flags (1 = resizable, 2 = no close box, 4 = maximise button, needs resizable, 10 octal = minimise button), 24 title address (32), 28 title length; out 32 handle; size 36', status: implemented}
+      - {code: 100, name: Open-Window, description: 'in 16 width, 18 height (32-2000 pixels), 20 flags (1 = resizable, 2 = no close box, 4 = maximise button, needs resizable, 10 octal = minimise button, 20 octal = the program''s question box: centred over its other window and moved with it, 40 octal = a system question: the screen''s middle, a title band of its own; not 20 and 40 together), 24 title address (32), 28 title length; out 32 handle; size 36', status: implemented}
       - {code: 101, name: Close-Window, description: 'in 16 window (32); its elements go with it; size 20', status: implemented}
+      - {code: 105, name: Refuse-Close, description: 'in 16 window (32): the program keeps a window it was asked to close (a CLOSE event), as after Cancel in its own question; a log-out waiting on it stops; size 20', status: implemented}
       - {code: 102, name: Set-Title, description: 'in 16 window (32), 20 title address (32), 24 title length, 26 zero; size 28', status: implemented}
       - {code: 103, name: Move-Resize, description: 'in 16 window (32), 20 x, 22 y (corner on the desktop, signed), 24 width, 26 height of the content (32-2000); size 28', status: implemented}
       - {code: 104, name: Show-Hide, description: 'in 16 window (32), 20 shown (1 or 0), 22 zero; size 24', status: implemented}
-      - {code: 200, name: Create-Element, description: 'in 16 kind (1 label, 2 button, 3 container, 4 menu bar, 5 menu, 6 menu item, 7 text area, 8 text field, 9 list, 10 drawing area), 20 parent (32), 24 x, 26 y, 28 width, 30 height (0 = natural), 32 text address (32), 36 text length; out 40 handle; size 44', status: implemented}
+      - {code: 200, name: Create-Element, description: 'in 16 kind (1 label, 2 button, 3 container, 4 menu bar, 5 menu, 6 menu item, 7 text area, 8 text field, 9 list, 10 drawing area, 11 picture: no text, 1 to 256 pixels each way, its size fixed - width and height cannot be set later), 20 parent (32), 24 x, 26 y, 28 width, 30 height (0 = natural), 32 text address (32), 36 text length; out 40 handle; size 44', status: implemented}
       - {code: 201, name: Destroy-Element, description: 'in 16 element (32); what is inside it goes too; size 20', status: implemented}
       - {code: 202, name: Set-Property, description: 'in 16 element (32), 20 number, 22 zero, 24 value (32); numbers 1 visible, 2 enabled, 3 x, 4 y, 5 width (0 = natural), 6 height, 7 text colour, 8 background colour (0 = none), 9 a list''s chosen row (-1 none), and in octal 100 text length, 101 selection start, 102 selection end and cursor, 103 read only, 104 rows, 105 has the keyboard, 106 the edits that can be done now (bit n = edit n of 212, cannot be set), 107 steps undo can take back (only 0 can be set); colours kind in the high byte, 1 theme role, 3 RGB; size 28', status: implemented}
       - {code: 203, name: Get-Property, description: 'as 202, value out; size 28', status: implemented}
@@ -113,6 +116,7 @@ emulation:
       - {code: 303, name: Cancel-Timer, description: 'in 16 timer (32); size 20', status: implemented}
       - {code: 304, name: Flush-Events, description: 'in 16 mask (32, as Wait-Event); size 20', status: implemented}
       - {code: 401, name: Submit-Batch, description: 'in 16 drawing area (32), 20 batch address (32), 24 batch length in bytes (32, at most 65532); size 28. The batch - 0 stream version (1), 2 space (1 pixels, 2 unit square), 4 number form (1 = 16 bits, 1.0 is 16384, not with pixels; 2 = 32 bits 16.16), 6 zero; then records of opcode, length in bytes, fields - 1 move, 2 line, 3 polyline, 4 polymarker, 5 fill area, 6 text (bytes inline), 7 colour, 8 line style, 9 fill style, 10 clip rectangle, 11 clear. All of it is checked before anything is drawn; for a fault in the batch the detail is the offset in the batch. Fields - sintranx src/docs/graphics-library.md, meaning - window-call-design.md section 19', status: implemented}
+      - {code: 600, name: Set-Picture, description: 'in 16 picture element (32), 20 format (1 = 4 bytes a pixel R G B A, row by row from the top left), 22 zero, 24 pixels address (32), 28 length in bytes (32, exactly width * height * 4, else bad size with detail 28); a pixel with A 0 is not drawn, what is below shows; any other A draws its colour whole, no blending; size 32. Feature bit 10 (pictures). Clicks on a picture go to the button under it, if any', status: implemented}
   limits: '16 windows, 256 elements, 16 drawing areas (1048576 bytes stored for each, batch 65532 bytes), 16 timers and 64 queued events per program, text 4096 bytes, a text area 1048576 bytes, a list 4096 rows, 16 queued edits a program, undo 100 steps a text (removed bytes kept at most what the text may hold), 32 programs at once, request block 256 bytes (a full queue drops events; the next one delivered says how many)'
   verified:
     - claim: 175B has no handler in the K, L and M MON tables, and no product file or kernel code found calls it.
@@ -172,3 +176,18 @@ changes:
     old: element kinds 1 to 9, no drawing
     new: element kind 10 (drawing area), function 401 Submit-Batch, feature bit 3 (drawing), QUERY's batch bytes 65532
     why: built in sintranx (plan step W7, window-call-design.md section 19)
+  - date: '2026-12-03'
+    field: emulation.function_codes
+    old: OPEN-WINDOW flags 1 to 10 octal; no function 105
+    new: OPEN-WINDOW flags 20 octal (question box) and 40 octal (system question); function 105 Refuse-Close
+    why: the owner's log-out and question-box decisions (sintranx src/docs/plan-sessions.md section 3)
+  - date: '2026-12-10'
+    field: emulation.status_note
+    old: reached by native, ND-100 and ND-500 programs
+    new: also by .snx (WebAssembly) programs, in the ND-500 form with byte offsets in the module's memory; an address outside it answers bad address
+    why: built in sintranx for its window XMSG-SYSTEMS:SNX (the owner's order 2026-12-09); no function code changed
+  - date: '2026-12-11'
+    field: emulation.function_codes
+    old: element kinds 1 to 10; no function 600
+    new: element kind 11 (picture), function 600 Set-Picture (RGBA pixels), feature bit 10 (pictures)
+    why: built in sintranx for the Control Panel's icons (PLAN J1, window-call-design.md section 20)
