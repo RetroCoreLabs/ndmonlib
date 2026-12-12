@@ -1595,6 +1595,128 @@ static int run_list_servers(const Fields* f, const char* text, char* why, size_t
     return MON_COMMAND_DONE;
 }
 
+/* RTPROJ:DATA, the RT-program to project file of the accounting manual ND-10315B table II: blocks of 14B (12) words
+ * (S3CP sets the block size with MON 76B, 122174B and 122425B); block 0 word 1 = the number of the last block; block
+ * n: words 1-4 the RT program name, words 5-12 the project name, ASCII padded with spaces (nd-lang
+ * docs/measurements/rt-accounting-2026-12-12.md section 1, ACC2 on lane 2). */
+#define RTPROJ_BLOCK_BYTES 24u
+#define RTPROJ_NAME_BYTES 8u
+#define RTPROJ_PROJECT_BYTES 16u
+
+/* The whole of RTPROJ:DATA in *p (caller frees). 0; MON_ERR_NO_SUCH_FILE_NAME when it is not there; -1 with why. */
+static int rtproj_load(uint8_t** p, size_t* n, uint32_t* pages, char* why, size_t why_max) {
+    char path[1024], fwhy[200];
+    *p = NULL;
+    *n = 0u;
+    const int r = mon_file_host_path("RTPROJ:DATA", "DATA", path, sizeof path, fwhy, sizeof fwhy);
+    if (r == MON_ERR_NO_SUCH_FILE_NAME) return r;
+    if (r != 0) {
+        snprintf(why, why_max, "RTPROJ:DATA looked up gave %d (%s); only NO SUCH FILE NAME is measured", r, fwhy);
+        return -1;
+    }
+    if (mon_file_host_pages(path, pages, fwhy, sizeof fwhy) != 0) {
+        snprintf(why, why_max, "the pages of RTPROJ:DATA: %s", fwhy);
+        return -1;
+    }
+    if (*pages == 0u) return 0;
+    if (mon_file_host_load(path, 1u << 20, p, n) != 0) {
+        snprintf(why, why_max, "RTPROJ:DATA could not be read");
+        return -1;
+    }
+    return 0;
+}
+
+/* START-RT-ACCOUNT <rt program> (S3CP table row 224, 122146B, SAA 1) and STOP-RT-ACCOUNT <rt program> (row 226,
+ * 122150B, SAA 0): one routine, as carved in 003-S3CP 122146B-122373B: reserve and open RTPROJ:DATA (MON 122B, 50B),
+ * block size 14B (76B), read block 0, the count must be above 0 (122206B), GRTDA (151B) of the name, the
+ * description address in the range of 122313B-122314B, then the name looked for block by block (122246B-122275B);
+ * not found: "RT PROG NOT IN FILE" (122276B); found: the block kept in the description (122320B). Lane 2 (nd-lang
+ * docs/measurements/rt-accounting-2026-12-12.md section 2, ACC2): a program in the file, an empty line; again, the
+ * same; a system RT program or a name no RT program has, an empty line and ILLEGAL RT REFERENCE; one in the range
+ * but not in the file, an empty line and RT PROG NOT IN FILE; no name, the question "RT PROGRAM:" (the S3CP text
+ * at 033636B ends there, no space) and for an empty answer ILLEGAL RT REFERENCE; STOP of a started program takes it
+ * off the list, STOP of one not started (in the file) an empty line, no message.
+ * The range: on lane 2 the descriptions from 14773B (DMASRV) up to below 23337B (BAK01) - the RT programs loaded
+ * after the system's own. Here those are the RT LOADER's programs (mon_rt.h), so a name in mon_rt is in the range
+ * and every other name (BAKnn, no such program) is ILLEGAL RT REFERENCE, as BAK01 and NOSUCH were on lane 2.
+ * Not measured, so stopped by name: no RTPROJ:DATA, an empty one or a count of 0 (122355B's message), a file shorter
+ * than its count, a name over 8 letters, more than one parameter, and every message of STOP-RT-ACCOUNT. */
+static int rt_account(int start, const Fields* f, char* why, size_t why_max) {
+    const char* command = start ? "START-RT-ACCOUNT" : "STOP-RT-ACCOUNT";
+    char name[FIELD_MAX];
+    uint8_t* bytes = NULL;
+    size_t n = 0u;
+    uint32_t pages = 0u;
+    int r;
+    if (f->n > 1) {
+        snprintf(why, why_max, "%s with more than one parameter (not measured)", command);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    upper(field(f, 0), name, sizeof name);
+    r = rtproj_load(&bytes, &n, &pages, why, why_max);
+    if (r != 0) {
+        if (r == MON_ERR_NO_SUCH_FILE_NAME) snprintf(why, why_max, "%s without RTPROJ:DATA (not measured)", command);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    const unsigned count = n >= 2u ? ((unsigned)bytes[0] << 8) | bytes[1] : 0u;
+    if (count == 0u || count >= 0100000u) {
+        free(bytes);
+        snprintf(why, why_max, "%s with no entry in RTPROJ:DATA (not measured)", command);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    if (n < (size_t)(count + 1u) * RTPROJ_BLOCK_BYTES) {
+        free(bytes);
+        snprintf(why, why_max, "%s: RTPROJ:DATA shorter than its %u blocks (not measured)", command, count);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    MonRtProgram* p = name[0] ? mon_rt_find(name) : NULL;
+    const char* message = NULL;
+    unsigned block = 0u;
+    if (!p) {
+        message = "ILLEGAL RT REFERENCE";
+    } else if (strlen(name) > RTPROJ_NAME_BYTES) {
+        free(bytes);
+        snprintf(why, why_max, "%s of %s, a name over 8 letters (not measured)", command, name);
+        return MON_COMMAND_NOT_SUPPORTED;
+    } else {
+        char padded[RTPROJ_NAME_BYTES];
+        memset(padded, ' ', sizeof padded);
+        memcpy(padded, name, strlen(name));
+        for (unsigned b = 1u; b <= count && block == 0u; b++) {
+            if (memcmp(bytes + (size_t)b * RTPROJ_BLOCK_BYTES, padded, RTPROJ_NAME_BYTES) == 0) block = b;
+        }
+        if (block == 0u) message = "RT PROG NOT IN FILE";
+    }
+    free(bytes);
+    if (message && !start) {
+        snprintf(why, why_max, "STOP-RT-ACCOUNT of %s, %s (not measured)", name[0] ? name : "no name", message);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    mon_command_put_text("\r\n");
+    if (message) {
+        mon_command_put_text(message);
+        mon_command_put_text("\r\n");
+        return MON_COMMAND_DONE;
+    }
+    p->account_block = start ? block : 0u;
+    return MON_COMMAND_DONE;
+}
+
+static int run_start_rt_account(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    return rt_account(1, f, why, why_max);
+}
+
+static int run_stop_rt_account(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    return rt_account(0, f, why, why_max);
+}
+
+/* The time LIST-RT-ACCOUNT prints for every program. Owner's decision (nd-lang rt-accounting-2026-12-12.md, the
+ * opening lines): this system keeps no RT accounting and prints a small fixed number in place of real figures; 0 is
+ * what lane 2 printed (its accounting clock was not running). Real accounting is not built: BUGS.md M106. */
+#define RT_ACCOUNT_FIXED_SECONDS 0u
+
 /* LIST-RT-ACCOUNT: 122403B prints "$NOT IMPLEMENTED" (122135B) when the resident word 007247B is 177777B, else
  * reserves, opens a file whose name is put in 146206B at run time and reads it entry by entry (MON 117B). On lane 2
  * the command never printed NOT IMPLEMENTED, so this system does as lane 2 did. The file is RTPROJ:DATA, the
@@ -1604,29 +1726,46 @@ static int run_list_servers(const Fields* f, const char* text, char* why, size_t
  * ERROR:" (121124B), NO SUCH FILE NAME and an empty line, with no question; an empty RTPROJ:DATA (0 pages) gave an
  * empty line; ACCOUNTS:DATA and PROJNAM:DATA made no difference. Only RT and SYSTEM may give the command, so the
  * file is looked up in the user's own directory (SYSTEM). Whether S3CP names (SYSTEM) itself is not measured: on
- * lane 2 the user was SYSTEM. An RTPROJ:DATA with entries in it is not measured and stops by name (BUGS.md M106). */
+ * lane 2 the user was SYSTEM.
+ * With entries (rt-accounting-2026-12-12.md section 3, ACC2): an empty line, then one line for each accounted
+ * program: the name from its RTPROJ:DATA block (8 as stored), 3 spaces, the project (16 as stored), the program's
+ * own name right-aligned in 11, the time right-aligned in 7, " SECS", CR LF. 122403B walks the RT descriptions in
+ * order (index * 26B + 14773B) and reads the block each accounted one points at; on lane 2 file order and
+ * description order were the same, so the order here is mon_rt's (description order). A parameter is not read
+ * (TERMINAL gave the same). Names over 11 letters are not measured and stop by name. */
 static int run_list_rt_account(const Fields* f, const char* text, char* why, size_t why_max) {
-    char path[1024], fwhy[200];
-    uint32_t pages = 0;
+    uint8_t* bytes = NULL;
+    size_t n = 0u;
+    uint32_t pages = 0u;
+    char line[96];
     (void)f;
     (void)text;
-    const int r = mon_file_host_path("RTPROJ:DATA", "DATA", path, sizeof path, fwhy, sizeof fwhy);
+    const int r = rtproj_load(&bytes, &n, &pages, why, why_max);
     if (r == MON_ERR_NO_SUCH_FILE_NAME) {
         mon_command_put_text("\r\nACCOUNTING ERROR: FILE SYSTEM ERROR:");
         return refuse_framed(MON_ERR_NO_SUCH_FILE_NAME);
     }
-    if (r != 0) {
-        snprintf(why, why_max, "LIST-RT-ACCOUNT: RTPROJ:DATA looked up gave %d (%s); only NO SUCH FILE NAME is measured",
-                 r, fwhy);
-        return MON_COMMAND_NOT_SUPPORTED;
+    if (r != 0) return MON_COMMAND_NOT_SUPPORTED;
+    for (size_t i = 0; mon_rt_at(i); i++) {
+        const MonRtProgram* p = mon_rt_at(i);
+        if (p->account_block == 0u) continue;
+        if ((size_t)(p->account_block + 1u) * RTPROJ_BLOCK_BYTES > n || strlen(p->name) > 11u) {
+            free(bytes);
+            snprintf(why, why_max, "LIST-RT-ACCOUNT of %s: its block %u of RTPROJ:DATA is gone or its name is over 11 "
+                     "letters (not measured)", p->name, p->account_block);
+            return MON_COMMAND_NOT_SUPPORTED;
+        }
     }
-    if (mon_file_host_pages(path, &pages, fwhy, sizeof fwhy) != 0) {
-        snprintf(why, why_max, "LIST-RT-ACCOUNT: the pages of RTPROJ:DATA: %s", fwhy);
-        return MON_COMMAND_NOT_SUPPORTED;
-    }
-    if (pages != 0u)
-        return no(why, why_max, "LIST-RT-ACCOUNT with entries in RTPROJ:DATA (not measured)"); /* BUGS.md M106 */
     mon_command_put_text("\r\n");
+    for (size_t i = 0; mon_rt_at(i); i++) {
+        const MonRtProgram* p = mon_rt_at(i);
+        if (p->account_block == 0u) continue;
+        const uint8_t* b = bytes + (size_t)p->account_block * RTPROJ_BLOCK_BYTES;
+        snprintf(line, sizeof line, "%.8s   %.16s%11s%7u SECS\r\n", (const char*)b,
+                 (const char*)(b + RTPROJ_NAME_BYTES), p->name, RT_ACCOUNT_FIXED_SECONDS);
+        mon_command_put_line(NULL, line);
+    }
+    free(bytes);
     return MON_COMMAND_DONE;
 }
 
@@ -2386,6 +2525,10 @@ static const Row rows[] = {
      false},
     {"LIST-SERVERS", PROMPT, NULL, run_list_servers, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-RT-ACCOUNT", PROMPT, NULL, run_list_rt_account, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"START-RT-ACCOUNT", PROMPT, NULL, run_start_rt_account, {"RT PROGRAM:"}, false, false, NULL, JOB_NOT_MEASURED,
+     false},
+    {"STOP-RT-ACCOUNT", PROMPT, NULL, run_stop_rt_account, {"RT PROGRAM:"}, false, false, NULL, JOB_NOT_MEASURED,
+     false},
     {"BATCH", PROMPT, NULL, run_batch, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"SET-ERROR-DEVICE", PROMPT, NULL, run_set_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"GET-ERROR-DEVICE", PROMPT, NULL, run_get_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},

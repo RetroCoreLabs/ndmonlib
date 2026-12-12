@@ -2694,6 +2694,60 @@ static void list_rt_commands(void)
     told("DELETE-FILE ACCOUNTS:DATA", NULL, NULL, "");
     told("CREATE-FILE RTPROJ:DATA,0", NULL, NULL, "");
     told("LIST-RT-ACCOUNT", NULL, NULL, NL);
+    /* START-RT-ACCOUNT, STOP-RT-ACCOUNT and LIST-RT-ACCOUNT with entries (nd-lang rt-accounting-2026-12-12.md,
+     * ACC2 on lane 2): RTPROJ:DATA in the layout of ND-10315B table II, blocks of 12 words, block 0 word 1 the
+     * number of the last block */
+    stops("START-RT-ACCOUNT DMASRV", NULL);   /* an empty RTPROJ:DATA: not measured */
+    {
+        static const char blocks[] = "\0\004                      "
+                                     "DMASRV  PROJA           "
+                                     "DMAFR   PROJECTBBBBBBBBB"
+                                     "DMATO   PC              "
+                                     "XMFIDO  SYSP            ";
+        char path[1024], fwhy[200];
+        FILE *rf;
+        check(mon_file_host_path("RTPROJ:DATA", "DATA", path, sizeof path, fwhy, sizeof fwhy) == 0,
+              "RTPROJ:DATA's path");
+        rf = fopen(path, "wb");
+        check(rf != NULL, "RTPROJ:DATA written");
+        if (rf != NULL) {
+            (void)fwrite(blocks, 1, 5u * 24u, rf);
+            (void)fclose(rf);
+        }
+        check(sizeof blocks - 1u == 5u * 24u, "five blocks of 24 bytes");
+    }
+    {
+        MonRtProgram *a1 = NULL;
+        check(mon_rt_declare("DMASRV", &a1, why, sizeof why) == 0, "DMASRV declared");
+        check(mon_rt_declare("DMAFR", &a1, why, sizeof why) == 0, "DMAFR declared");
+        check(mon_rt_declare("DMATO", &a1, why, sizeof why) == 0, "DMATO declared");
+        check(mon_rt_declare("DMASL", &a1, why, sizeof why) == 0, "DMASL declared");
+    }
+    told("LIST-RT-ACCOUNT", NULL, NULL, NL);   /* nothing started: only the empty line */
+    told("START-RT-ACCOUNT DMASRV", NULL, NULL, NL);
+    told("START-RT-ACCOUNT DMASRV", NULL, NULL, NL);   /* a second time: the same */
+    told("START-RT-ACCOUNT DMAFR", NULL, NULL, NL);
+    told("START-RT-ACCOUNT XMFIDO", NULL, NULL, NL "ILLEGAL RT REFERENCE" NL);   /* in the file, no RT program here */
+    told("START-RT-ACCOUNT NOSUCH", NULL, NULL, NL "ILLEGAL RT REFERENCE" NL);
+    told("START-RT-ACCOUNT BAK01", NULL, NULL, NL "ILLEGAL RT REFERENCE" NL);
+    told("START-RT-ACCOUNT DMASL", NULL, NULL, NL "RT PROG NOT IN FILE" NL);
+    asked("START-RT-ACCOUNT", NULL, NULL, "RT PROGRAM:");
+    told("START-RT-ACCOUNT", "", NULL, "RT PROGRAM:" NL NL "ILLEGAL RT REFERENCE" NL);
+    told("LIST-RT-ACCOUNT", NULL, NULL,
+         NL "DMASRV     PROJA                DMASRV      0 SECS" NL
+            "DMAFR      PROJECTBBBBBBBBB      DMAFR      0 SECS" NL);
+    told("LIST-RT-ACCOUNT TERMINAL", NULL, NULL,
+         NL "DMASRV     PROJA                DMASRV      0 SECS" NL
+            "DMAFR      PROJECTBBBBBBBBB      DMAFR      0 SECS" NL);
+    told("STOP-RT-ACCOUNT DMAFR", NULL, NULL, NL);
+    told("STOP-RT-ACCOUNT DMAFR", NULL, NULL, NL);   /* again: no message */
+    told("STOP-RT-ACCOUNT DMATO", NULL, NULL, NL);   /* never started: no message */
+    told("LIST-RT-ACCOUNT", NULL, NULL, NL "DMASRV     PROJA                DMASRV      0 SECS" NL);
+    stops("STOP-RT-ACCOUNT NOSUCH", NULL);   /* STOP's messages are not measured */
+    told("STOP-RT-ACCOUNT DMASRV", NULL, NULL, NL);
+    check(mon_rt_free("DMASRV") == 0 && mon_rt_free("DMAFR") == 0 && mon_rt_free("DMATO") == 0 &&
+              mon_rt_free("DMASL") == 0,
+          "the accounted programs freed");
     told("DELETE-FILE RTPROJ:DATA", NULL, NULL, "");
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 after the RT lists");
 }

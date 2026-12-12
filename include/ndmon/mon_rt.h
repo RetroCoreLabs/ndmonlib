@@ -95,6 +95,10 @@ typedef struct MonRtProgram {
                                 * RT is a command of user RT and SYSTEM: user LANE2 got PROTECTED
                                 * COMMAND (nd-lang probe MONDB, moncall-220b-access-rt-2026-12-10.md).
                                 * 220B DirectOpen reads it (mon_220B_DirectOpen.c). */
+    unsigned account_block;    /* START-RT-ACCOUNT: the block of RTPROJ:DATA that holds this program
+                                * (1 up), 0 when it is not accounted (STOP-RT-ACCOUNT). S3CP 122146B
+                                * stores where the name was found in the description and LIST-RT-ACCOUNT
+                                * (122403B) reads that block back (nd-lang rt-accounting-2026-12-12.md) */
 } MonRtProgram;
 
 /* The host that runs RT programs. ndmonlib keeps the descriptions and the loader's segments;

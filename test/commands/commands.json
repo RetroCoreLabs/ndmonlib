@@ -16954,7 +16954,7 @@
     "listed": true,
     "mark": "RT"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Start accounting for RT-programs.",
     "format": "@START-RT-ACCOUNT <RT-program>",
@@ -17031,7 +17031,7 @@
     "listed": true,
     "mark": "RT"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Stop accounting for individual RT-programs.",
     "format": "@STOP-RT-ACCOUNT <RT-program>",

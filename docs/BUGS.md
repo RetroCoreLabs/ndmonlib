@@ -3656,7 +3656,7 @@ machine's. A value ndmonlib does not keep stops the command by name before anyth
   real layout, own contents). Not the same as SINTRAN III, by design: every program executing ND-100 code during a
   tick gets it (sintranx gives each terminal a CPU of its own; SINTRAN III gives the tick to CURPR only); a command at
   the @ prompt takes no tick (host code); the execution-queue reordering (FRWQU/TOWQU) has no queue to act on.
-  Still stops: an RT-LOADER program that runs or waits; LIST-RT-ACCOUNT with entries.
+  Still stops: an RT-LOADER program that runs or waits.
 - LIST-RT-PROGRAMS of an RT-LOADER program that runs, waits in the time queue or has REPEAT set: the state texts
   READY, W-QUEUE, RTWAIT, IO-WAIT and the time left need WLINK, TLINK and DTIM, which are not kept. A passive one
   is printed (PRITY = the ACTUAL line's priority, P = register 0, ACT2S then ACT1S, RTOFF).
@@ -3670,6 +3670,16 @@ machine's. A value ndmonlib does not keep stops the command by name before anyth
   `docs/measurements/list-rt-commands-2026-12-09.md` section 3): with no RTPROJ:DATA, ACCOUNTING ERROR: FILE SYSTEM
   ERROR: / NO SUCH FILE NAME framed; with an empty one, an empty line; ACCOUNTS:DATA and PROJNAM:DATA change nothing.
   Those two cases are built (test `command_line` `list_rt_commands`).
+  **Layout built 2026-12-12; real accounting is NOT built and stays open.** From nd-lang
+  `docs/measurements/rt-accounting-2026-12-12.md` (ACC2 on lane 2) and the S3CP carve 122146B-122373B:
+  START-RT-ACCOUNT and STOP-RT-ACCOUNT (one routine: RTPROJ:DATA opened, block 0's count, the name looked for block by
+  block; ILLEGAL RT REFERENCE for a name that is not an RT LOADER program, RT PROG NOT IN FILE, the question
+  `RT PROGRAM:`), and LIST-RT-ACCOUNT's rows: name 8, 3 spaces, project 16, the RT name right-aligned in 11, the time
+  right-aligned in 7, ` SECS`. The time is a fixed 0 (`RT_ACCOUNT_FIXED_SECONDS`), by the owner's decision: this
+  system keeps no RT accounting (no CPU time per program, no accounting clock, no dump to ACCRT). Still stop by name:
+  no RTPROJ:DATA, an empty one or a count of 0 for START/STOP, a file shorter than its count, names over 8 letters
+  (START/STOP) or 11 (the list), every message of STOP-RT-ACCOUNT, and which order rules when the file order and the
+  description order differ (mon_rt's order is used).
 - The three commands inside a MODE job with a parameter missing (not measured).
 
 ## M124 - XSGNI with no parameter gave the lowest system-name row, not the local one (fixed 2026-12-12); the XROUT handler is not carved (open)
