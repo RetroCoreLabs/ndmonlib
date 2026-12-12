@@ -2376,6 +2376,14 @@ MON-CALL-LIB-A00 (probe G2K now traps inside that library on its second call). E
 answered alike now. Still open: the five-argument form (21B), and the bytes after the
 apostrophe, which were not zero in ADA's direct calls.
 
+2026-12-12: the linker's call is measured (nd-lang `docs/measurements/linker-214b-162b-2026-12-12.md` section 1,
+LNK2 on lane 2). LINKER-B01 calls 214B when a file name is typed without a user (LIST-STATUS LNKT:DOM, a name
+given to LIST-STATUS or LIST-DOMAINS), right after 143B: three arguments, directory 0, the own user index; SINTRAN
+III answered with the name and the linker printed `(PACK-ONE:LANE2)LNKT:DOM`. This library already answers that
+form the same: traced under nd500x --monitor (OPEN-DOMAIN "LNKT", LIST-STATUS LNKT:DOM as GUEST) the call was
+`(0,11B)`, answer `GUEST'`, printed `Domain: (PACK-ONE:GUEST)LNKT:DOM;1`. Nothing to change. The second 214B site in
+LINKER-B01:DOM (B002C240) was not reached by any command; the open parts above stay.
+
 ## M4 - 21B InUpTo8Bytes: the end of the buffer
 
 Done for the measured cases (probe MC26): up to 8 bytes or through the break character,
@@ -2503,8 +2511,12 @@ generated into the return), not from the work part.
 
 Still open:
 
-- What 140002B in A means for 162B on the ND-100. Devices 777B and 100B, counts 5, 3 and 0 and
-  two different lists all gave it; device 2 printed and gave 0. 64B prints no text for it.
+- What 140002B in A means for 162B on the ND-100: closed 2026-12-12 from the L07 carve (025-S3IRPIT; nd-lang
+  `docs/measurements/linker-214b-162b-2026-12-12.md` section 3). 3OUTS (112671B) calls 112130B; a file number
+  (100B-177B, mask 177700B at 112173B) or a device with no datafield (112201B JXZ) goes to 112247B: SAA 2,
+  ORA 140000B (cell 112262B), so 140002B; the same ORA gives 140005B on the path at 112211B (SAA 5, reserved by
+  another). The handler names both (`OUTS_ND100_NOT_DEVICE`, `OUTS_ND100_RESERVED`); the answers did not change.
+  What bits 15 and 14 stand for is not named in the carve (the NPL source of 3OUTS is not in the P2 build).
 - Whether SINTRAN III writes 162B's fourth CALLG argument on an error: PLANC-500 makes the
   two-argument form only.
 - 2B and 22B to numbers above 177B, measured 2026-12-11 from an ND-100 program on lane 2 (nd-lang

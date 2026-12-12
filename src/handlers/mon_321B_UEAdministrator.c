@@ -32,18 +32,19 @@
  *     with the ERROR (K) flag CLEAR. The error branch instead writes a code
  *     into the selector slot and takes the non-skip return.
  *
- * WHY THE OLD STUB CRASHED THE LINKER: it returned K=1 with error 124 for
- * every call, including the in-range selector 1. The linker's UEADM wrapper at
- * B004D383 does `if-kgo $6`, branching straight to its `ret` WITHOUT reloading
- * w1 on the error path, so the injected 124 travelled on as a bogus result and
- * eventually produced a null string descriptor that the linker's own unguarded
- * `by comp2 IND(b.20)(r1),W2` at B0036975 dereferenced -> trap 7644B PROTECT
- * VIOLATION. HELP and every abbreviated command (e.g. REFER) hit this.
+ * THE LINKER'S WRAPPER (nd500x docs/HELP-CRASH-ADVANCED-CMD-REGISTRATION.md,
+ * section "MON 321B in the linker", decoded from the bytes of linker-b01.dom):
+ * B004D366 zeroes its result slot, calls 321B with three arguments at
+ * B004D37A, and on K set (B004D383 if-kgo) returns without reloading W1, so
+ * the caller gets whatever the call left in W1. HELP makes three calls
+ * (functions 1, 1, 2) with arguments 1, 0, 48; the full REFER-ENTRY makes none.
+ * The old stub answered every call with K set and 124. That was wrong, but it
+ * was not the cause of HELP's trap at B0036975 (see below).
  *
  * ND-500 CALL SHAPE (observed live): 3 by-reference args. arg[0] = the
- * selector (=1 in every observed call), arg[1] and arg[2] operands. The full
+ * function (1 or 2 in the linker HELP), arg[1] and arg[2] operands. The full
  * ND-100 param block ([10],[17],[32],[44]...) has no ND-500 counterpart here;
- * the linker uses a reduced 3-word contract that only exercises selector 1.
+ * the linker uses a reduced 3-word contract with functions 1 and 2 only.
  *
  * EMULATION CONTRACT (byte-proven parts marked):
  *   - functions 1 and 2 -> SUCCESS, K flag CLEAR, the record moved as measured
@@ -56,17 +57,15 @@
  *     wrapper pre-zeroes its result slot, so we return w1 = 0 ("no error").
  *                                                              [inference]
  *
- * NOT YET SUFFICIENT FOR THE HELP/REFER CRASH. Returning K clear is NECESSARY
- * but, tested live, does NOT stop the trap at B0036975: with all UEADM calls
- * succeeding (HELP issues three - selectors 1,1,2), the linker still walks a
- * null string descriptor and aborts. The remaining cause is that UEADM must
- * ALSO write per-user data into a caller buffer that the linker later walks;
- * the CONTENT of that buffer is not byte-proven by the carve (the selector-1
- * arm at 066455B does file housekeeping and a skip-return, not an obvious
- * param-block payload write). We do NOT invent that payload here. So this
- * handler is the byte-proven DISPOSITION only; the crash stays open pending a
- * carve of what UEADM writes back, or a live trace of the buffer the linker
- * walks. See the nd500x repository, docs/CARVE-QUESTION-321B-UEADM.md.
+ * THE LINKER HELP CRASH IS NOT 321B. Measured in nd500x (its
+ * docs/HELP-CRASH-ADVANCED-CMD-REGISTRATION.md, section "MON 321B in the
+ * linker", which replaces the deleted 321B carve-question note): the trap at
+ * B0036975 is the same, at the same instruction count, whether UEADM returns
+ * an error or success, and the wrapper never dereferences UEADM's return. The
+ * cause is a command-table entry (41) the advanced-mode registration leaves
+ * unfilled; that document has the evidence. This handler answers the linker's
+ * calls as SINTRAN III does: functions 1 and 2 as measured (BUGS.md M42),
+ * functions 3 to 8 stop by name.
  *
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN); carve L-VSX-500.
  */

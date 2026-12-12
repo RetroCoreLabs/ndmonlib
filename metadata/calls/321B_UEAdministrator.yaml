@@ -196,9 +196,13 @@ emulation:
       functions and error codes are unread. An implementer should start there
       rather than from the emulator.
     - >-
-      Nothing observed actually CALLS 321B - only 312B probes for it. So the
-      stub''s error return has never been exercised by a real program, and
-      whether NC would survive a real call is unknown.
+      The ND Linker calls 321B: HELP makes three calls (functions 1, 1, 2) through
+      the wrapper at B004D366-B004D38B (nd500x
+      docs/HELP-CRASH-ADVANCED-CMD-REGISTRATION.md, section "MON 321B in the
+      linker"); WP-500-N08 calls function 1 directly. Functions 1 and 2 are built as
+      measured on lane 2, functions 3 to 8 stop by name (ndmonlib BUGS.md M42).
+      HELP's trap at B0036975 is not caused by 321B (same instruction count with an
+      error or a success answer). Whether NC survives a real call is not measured.
 
   discrepancies:
     - was: >-
@@ -260,3 +264,8 @@ changes:
     old: 'function 0 gave 153B (a plain integer as the third argument) and stops by name'
     new: 'function 0 with a descriptor: normal return, W1 201B, nothing written'
     why: 'ndmonlib BUGS.md M33; nd-lang probe G321P on lane 2'
+  - date: '2026-12-12'
+    field: emulation.unverified (who calls 321B)
+    old: 'Nothing observed actually CALLS 321B - only 312B probes for it.'
+    new: 'The ND Linker calls 321B (HELP: functions 1, 1, 2); functions 1 and 2 are built, 3 to 8 stop by name (M42); the HELP trap is not 321B.'
+    why: 'nd500x docs/HELP-CRASH-ADVANCED-CMD-REGISTRATION.md section "MON 321B in the linker" (wrapper decoded from linker-b01.dom bytes, the trap at the same instruction count whatever 321B answers); ndmonlib BUGS.md M42.'

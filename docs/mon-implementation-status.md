@@ -115,7 +115,7 @@ Table columns:
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
 | `151B` | GetRTAddress (GRTDA) | In progress | 45 | `mon_151B_GetRTAddress` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
-| `162B` | OutString (OUTST) | In progress | 101 | `mon_162B_OutString` |  |
+| `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 756 | `mon_200B_XMSGFunction` |  |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |

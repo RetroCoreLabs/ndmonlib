@@ -152,6 +152,13 @@ emulation:
         the indexes (G2A, G2B), which is what MC25 saw. Five arguments (also RemoteFlag, RemoteSystem(0:63)) as the
         first call: error 21B, nothing written, for (0,0) and (0,11B). nd-lang
         docs/measurements/moncall-214b-2026-11-30.md.'
+    - caller: LINKER-B01 on lane 2 (SINTRAN III VSX/500 L on nd100x with its ND-5000), user LANE2 (index 11B), 2026-12-12
+      note: 'The linker calls 214B when a file name is typed without a user (LIST-STATUS LNKT:DOM, a name given
+        to LIST-STATUS or LIST-DOMAINS), right after 143B: three arguments, DirectoryIndex 0, UserIndex the
+        own index from 143B; normal return with the name, which the linker printed as (PACK-ONE:LANE2)LNKT:DOM.
+        A second site in LINKER-B01:DOM (B002C240, building (DIR:USER)NAME of an open file) was not reached.
+        nd500x --monitor with this library gives the same call and the same answer ((PACK-ONE:GUEST)LNKT:DOM;1
+        for GUEST, index 11B in that USERS.JSON). nd-lang docs/measurements/linker-214b-162b-2026-12-12.md section 1.'
   unverified:
     - 'Why the five-argument form gives 21B: not known. That 250B means no user in the slot and 26B no
       such directory is inference from one case each. Why a second call through MON-CALL-LIB-A00 gave 260B
@@ -317,3 +324,8 @@ changes:
     old: 'the register form from the manual, not measured; the name, an apostrophe and zero bytes to 16 written as words'
     new: 'measured: the skip with A D T X as loaded, the name and an apostrophe byte by byte, the byte after it and the words after it kept; no such user in directory 0: P+1, 250B, the buffer untouched; directory 1 or 7: P+1, 026B'
     why: 'nd-lang probe MONUX on lane 2 (docs/measurements/moncall-214b-nd100-2026-12-11.md); ndmonlib BUGS M62'
+  - date: '2026-12-12'
+    field: emulation.observed_calls (LINKER-B01 on lane 2)
+    old: (the linker's call not measured)
+    new: 'the linker''s call measured: three arguments, (0, own index) after 143B, normal return with the name; ndmonlib answers the same under nd500x'
+    why: 'nd-lang docs/measurements/linker-214b-162b-2026-12-12.md section 1 (LNK2 on lane 2); traced under nd500x --monitor with OPEN-DOMAIN and LIST-STATUS LNKT:DOM; ndmonlib BUGS M3.'

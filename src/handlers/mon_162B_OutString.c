@@ -48,6 +48,16 @@
 #define OUTST_TERMINATOR 0x27u
 #define OUTST_DOLLAR     0x24u
 
+/* The ND-100 status in A on a refusal, read in the L07 carve (025-S3IRPIT; MCTAB[162B] = 3OUTS 112671B, nd-lang
+ * docs/measurements/linker-214b-162b-2026-12-12.md section 3): 3OUTS calls 112130B with the device number. A number
+ * 100B-177B (masked with 177700B, cell 112173B, giving 100B: a file number) or a device with no datafield (112201B
+ * JXZ) goes to 112247B: SAA 2, ORA 12 (cell 112262B = 140000B), STA ,B 12, so A = 140000B OR 2 = 140002B. The same
+ * ORA makes 140005B on the path at 112211B (SAA 5, the device reserved by another). What bits 15 and 14 mean is not
+ * named in the carve; the NPL source of 3OUTS is not in the P2 build. */
+#define OUTS_ND100_FLAGS 0140000u
+#define OUTS_ND100_NOT_DEVICE  (OUTS_ND100_FLAGS | 2u)   /* 140002B: a file number or no datafield */
+#define OUTS_ND100_RESERVED    (OUTS_ND100_FLAGS | 5u)   /* 140005B: reserved by another (5 DEVICE NOT RESERVED) */
+
 /* The ND-500 entry the registry calls: the generated fetch (fewer than 2 arguments is 157B;
  * 2 = descriptor, 3 or more = the text and NoOfBytes; the bytes copied up to the apostrophe),
  * the work below, the generated return (ReturnStatus to a fourth argument when there is one,
@@ -84,8 +94,8 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
      * error return with 123B (nd-lang probes MC47 tests 5 and 6, MC48 test 6); from an ND-100
      * program (100B and 777B measured) there is no error return
      * and A holds 140002B (probes MONP1 tests 7, 8 and MONP3 tests 0, 2, with counts 5, 3
-     * and 0) - that value is the nd100 return's error_status in 162B_OutString.yaml, not
-     * set here. ReturnStatus is left alone: the ND-500 return writes it only on success.
+     * and 0) - that value (OUTS_ND100_NOT_DEVICE above, 140000B OR 2 as 3OUTS makes it) is the
+     * nd100 return's error_status in 162B_OutString.yaml, not set here. ReturnStatus is left alone: the ND-500 return writes it only on success.
      * (Before 2026-11-30 a file number gave 174B and 52 in ReturnStatus, from no source,
      * and 777B printed the text.)
      * nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md, BUGS.md M10. */
@@ -94,7 +104,7 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
          * in A, at P+1 as always (nd-lang probe MONTW at the console and at 47B: 44B, 47B, 61B, 1040B, 2). After 122B of
          * its output part another terminal takes the text, A 0 (probe MONOT); 2 does not from an ND-100 program. */
         if (device_no == 2u && mon_session()->terminal_no > 1u) {
-            a->ReturnStatus = 0140005u;
+            a->ReturnStatus = OUTS_ND100_RESERVED;
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
@@ -107,7 +117,7 @@ MonResult mon_work_162B_OutString(MonContext* ctx, MonArgs_162B* a) {
         return MON_SUCCESS;
     case MON_OUT_REFUSED:
         if (ctx->caller_nd100) {
-            a->ReturnStatus = 0140005u;
+            a->ReturnStatus = OUTS_ND100_RESERVED;
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
