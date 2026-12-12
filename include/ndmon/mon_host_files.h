@@ -38,6 +38,15 @@ typedef struct MonHostStat {
 /* One name in a folder (never "." or ".."). Nonzero: stop listing. */
 typedef int (*MonHostListFn)(void* user, const char* name);
 
+/* One entered directory, as the host gives it (plan-host-services.md section 3.2). */
+typedef struct MonDirectoryInfo {
+    char name[64];   /* the directory name, e.g. PACK-ONE */
+    int  index;      /* the directory index SINTRAN gives it */
+    bool is_main;    /* the main directory */
+    bool is_default; /* the default directory */
+    bool read_only;
+} MonDirectoryInfo;
+
 /* The host's answers. Every function is needed when the entry is set; one left NULL makes that
  * operation fail (-1) with a log line naming it - never a made-up answer. */
 typedef struct MonDirectoryHost {
@@ -54,6 +63,9 @@ typedef struct MonDirectoryHost {
     int (*remove)(void* ctx, const char* path);
     /* 0 renamed, -1 not. */
     int (*rename)(void* ctx, const char* from, const char* to);
+    /* The entered directories: how many (-1 cannot tell), and entry i of them (0, -1 no such). */
+    int (*dir_count)(void* ctx);
+    int (*dir_entry)(void* ctx, int i, MonDirectoryInfo* out);
 } MonDirectoryHost;
 
 /* The built-in: host folders (shell mode). A host may call these for paths it keeps in folders. */
@@ -70,6 +82,15 @@ int  mon_hf_make_dir(const char* path);
 int  mon_hf_remove_dir(const char* path);
 int  mon_hf_remove(const char* path);
 int  mon_hf_rename(const char* from, const char* to);
+int  mon_hf_dir_count(void);
+int  mon_hf_dir_entry(int i, MonDirectoryInfo* out);
+
+/* A directory name as typed, whole or short, to its directory: GDIRI (L07 006-S3FS @047402). Each
+ * entered directory is compared with COMPS (041552, mon_sintran_comps); an exact match is taken at
+ * once (047515), short matches are counted (047511). Returns 0 with out filled; 026 (octal, DIRECTORY
+ * NOT ENTERED) when nothing matched; 027 (octal, AMBIGUOUS DIRECTORY NAME) when more than one short
+ * match did (047462-047472); -1 when the host gives no list. */
+int  mon_directory_find(const char* name, MonDirectoryInfo* out);
 
 /* The names in folder dir, from the host's list, in the order it gives them (never "." or ".."):
  * 0 and *names (free with mon_hf_names_free), 1 no such folder (*names NULL, *count 0), -1 cannot

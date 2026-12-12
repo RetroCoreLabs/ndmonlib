@@ -3,6 +3,7 @@
  * The built-in answers from host folders: the code that was in mon_path.c before.
  */
 #include "mon_host_files.h"
+#include "mon_file_table.h"
 #include "mon_host_services.h"
 #include "mon_log.h"
 
@@ -82,8 +83,28 @@ static int builtin_rename(void* ctx, const char* from, const char* to)
     return rename(from, to) == 0 ? 0 : -1;
 }
 
+/* Shell mode has one directory: PACK-ONE, index 0, main and default (plan-host-services.md 3.2). */
+static int builtin_dir_count(void* ctx)
+{
+    (void)ctx;
+    return 1;
+}
+
+static int builtin_dir_entry(void* ctx, int i, MonDirectoryInfo* out)
+{
+    (void)ctx;
+    if (i != 0) return -1;
+    memset(out, 0, sizeof *out);
+    snprintf(out->name, sizeof out->name, "%s", "PACK-ONE");
+    out->index = 0;
+    out->is_main = true;
+    out->is_default = true;
+    return 0;
+}
+
 static const MonDirectoryHost s_builtin = {NULL,          builtin_stat,       builtin_list, builtin_make_dir,
-                                           builtin_remove_dir, builtin_remove, builtin_rename};
+                                           builtin_remove_dir, builtin_remove, builtin_rename,
+                                           builtin_dir_count, builtin_dir_entry};
 
 const MonDirectoryHost* mon_host_files_builtin(void)
 {
@@ -199,3 +220,39 @@ void mon_hf_names_free(MonHostName* names)
     free(names);
 }
 
+int mon_hf_dir_count(void)
+{
+    const MonDirectoryHost* h = mon_host_files();
+    return h->dir_count ? h->dir_count(h->ctx) : missing("dir_count", NULL);
+}
+
+int mon_hf_dir_entry(int i, MonDirectoryInfo* out)
+{
+    const MonDirectoryHost* h = mon_host_files();
+    return h->dir_entry ? h->dir_entry(h->ctx, i, out) : missing("dir_entry", NULL);
+}
+
+int mon_directory_find(const char* name, MonDirectoryInfo* out)
+{
+    const int n = mon_hf_dir_count();
+    int count = 0;
+    MonDirectoryInfo e, found;
+    if (n < 0) return -1;
+    memset(&found, 0, sizeof found);
+    for (int i = 0; i < n; i++) {
+        if (mon_hf_dir_entry(i, &e) != 0) return -1;
+        const int r = mon_sintran_comps(name, e.name);
+        if (r == 2) { /* exact: definitive (047515) */
+            *out = e;
+            return 0;
+        }
+        if (r == 1) { /* short: counted, the entry kept (047511 MIN ,B7) */
+            count++;
+            found = e;
+        }
+    }
+    if (count == 0) return 026; /* 047464 SAA 26 */
+    if (count > 1) return 027;  /* 047471 SAA 27 */
+    *out = found;
+    return 0;
+}

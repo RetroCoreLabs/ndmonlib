@@ -178,6 +178,12 @@ add_executable(test_host_files
 )
 target_link_libraries(test_host_files PRIVATE mon)
 add_test(NAME host_files COMMAND test_host_files)
+# The list of directories through the host entry: GDIRI whole and short names, 026B, 027B.
+add_executable(test_directories
+    unit/test_directories.c
+)
+target_link_libraries(test_directories PRIVATE mon)
+add_test(NAME directories COMMAND test_directories)
 
 # The terminal of the standard console closed, Ctrl-C (a real pseudo-terminal)
 if(UNIX)

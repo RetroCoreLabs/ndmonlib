@@ -97,11 +97,15 @@ Still on the host directly, each to move:
   handlers (one exists test each), `mon_terminal_types.c` (reads its own data folder), `mon_config.c`
   (`USERS.JSON`), `mon_segments.c`.
 
-### 3.2 Not built: the list of directories
+### 3.2 The list of directories
 
 What SINTRAN asks about directories (sintranx `src/docs/plan-directories.md` section 1): the entered
 directories, a name as typed (whole or short) to its index, 026B DIRECTORY NOT ENTERED, 027B AMBIGUOUS
-DIRECTORY NAME. To add to the entry: `count`, `entry` (name, index, main, default, read-only) and `find`.
+DIRECTORY NAME. Built: the entry's `dir_count` and `dir_entry` (`MonDirectoryInfo`: name, index, main,
+default, read-only) and `mon_directory_find`, which is GDIRI (L07 006-S3FS @047402): COMPS on each
+directory, an exact match taken at once, 026B when nothing matched, 027B for more than one short match
+(test `directories`, a fake host of two directories). Nothing calls it yet; the file layer still uses
+the user folder.
 Shell mode: one directory, PACK-ONE, index 0, main and default.
 
 **Decided (owner rule 2026-12-11, applied 2026-12-12): ndmonlib always talks to the sintranx kernel, and
@@ -123,7 +127,5 @@ local-folder lookup of today (and may later use norskdata-ndfs). No ndfs code in
    flush, close in place of `FILE*` in `mon_file_table.c` and the handlers that seek (62B, 74B); the side file
    of `mon_xat.c`. The built-in keeps the `mon_host_open` checks (no device, never waits).
 4. The rest of section 3.1's list.
-5. The list of directories (3.2), with a fake host of two directories: find by whole and short name, 026B,
-   027B.
 6. nd100x, nd500x, sintranx set the table at start (one `mon_host_services_set`) in place of the separate
    calls; pins moved. The old setters stay until Ronny says otherwise.
