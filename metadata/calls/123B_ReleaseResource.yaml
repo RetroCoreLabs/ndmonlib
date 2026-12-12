@@ -203,7 +203,7 @@ emulation:
         lines 48-56.
 
   sources:
-    - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/123B-ReleaseResource/README.md'
+    - doc: 'tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/123B-ReleaseResource/README.md'
       note: 'MCTAB[123B] = RELES = 037156B, worker carved in 003-S3CP.'
     - doc: nd500x/docs/MON_CSHARP_SYNC_HANDOFF.md
       note: 'Cross-emulator sync notes.'

@@ -114,7 +114,7 @@ emulation:
       emulator (there is no batch processor).
 
   sources:
-    - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/0B-ExitFromProgram/README.md'
+    - doc: 'tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/0B-ExitFromProgram/README.md'
       note: 'CORRECTED 2026-07-15 header carries the byte-verified MCTAB[0B] = PRTEX = 032673B.'
 calling:
   nd100:

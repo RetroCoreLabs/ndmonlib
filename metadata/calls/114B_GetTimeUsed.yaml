@@ -162,7 +162,7 @@ emulation:
       in nd500x/docs/HANDOFF_MON_COMPLETENESS.md.
 
   sources:
-    - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/114B-GetTimeUsed/README.md'
+    - doc: 'tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/114B-GetTimeUsed/README.md'
       note: 'MCTAB[114B] = TUSED = 041303B, worker carved in 003-S3CP.'
     - doc: ndmonlib/src/support/mon_session.c
       note: 'mon_cpu_executed, mon_cpu_rate_set, mon_cpu_time_units.'

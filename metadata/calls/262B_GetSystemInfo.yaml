@@ -215,7 +215,7 @@ emulation:
       evidence: 'Probe MC29, lane 2 (PLANC-500 through #MON_P)'
 
   sources:
-    - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/262B-GetSystemInfo/README.md'
+    - doc: 'tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/262B-GetSystemInfo/README.md'
       note: 'MCTAB[262B] = CPUST = 063022B, worker carved in 006-S3FS.'
     - doc: nd500x/docs/HANDOFF_MON_COMPLETENESS.md
       note: 'Audit line: buffer filled, bytes 2/3 = 0, no ND-500 encoding per the oracle.'

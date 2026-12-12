@@ -224,7 +224,7 @@ emulation:
       The handler does not check arg_count before reading arguments 0 and 1.
 
   sources:
-    - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/422B-GetScratchSegment/README.md'
+    - doc: 'tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/422B-GetScratchSegment/README.md'
       note: >-
         Documents the ABSENCE: S3SM5 vector slot 0x0284 = 0x0000 (byte-proven),
         servicing point NOT LOCATED, no worker body anywhere.

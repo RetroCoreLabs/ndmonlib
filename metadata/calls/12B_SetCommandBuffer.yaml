@@ -213,7 +213,7 @@ emulation:
         dd if=044-S3IDPIT.bin bs=1 skip=1844 count=2 -> 51 b6.
 
   sources:
-    - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/12B-SetCommandBuffer/README.md'
+    - doc: 'tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/12B-SetCommandBuffer/README.md'
       note: 'MCTAB[12B] = SETOL. Note the README body contradicts its own correction header.'
     - doc: nd500x/docs/CAT500_UECOM_CSHARP_HANDOFF.md
       note: 'The [len][ptr] descriptor layout shared with 317B UECOM (the CAT-500 route).'

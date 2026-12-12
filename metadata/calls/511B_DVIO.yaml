@@ -302,7 +302,7 @@ emulation:
   sources:
     - doc: nd500x/src/libmon/handlers/mon_511B_DVIO.c
       note: 'The full derivation of the argument map, with the side-by-side caller frames.'
-    - doc: NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/511B-DVIO/
+    - doc: tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/511B-DVIO/
       note: >-
         Carve folder. NB it documents 511B at the level-12 driver / ND-500
         message-buffer level, NOT the CALLG arg-list model - see the discrepancy above.

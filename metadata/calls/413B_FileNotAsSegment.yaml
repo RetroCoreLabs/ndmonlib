@@ -164,7 +164,7 @@ emulation:
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: 'The manual page this YAML was extracted from.'
-    - carve: NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/413B-FileNotAsSegment/
+    - carve: tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/413B-FileNotAsSegment/
       note: 'Routing only; body semantics unverified (same caveat as 412B).'
     - doc: nd500x/docs/HANDOFF_412B_FSCNT_FileAsSegment.md
       note: 'Section "STILL TODO" records the missing write-back + free.'

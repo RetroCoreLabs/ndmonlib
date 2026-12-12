@@ -325,7 +325,7 @@ emulation:
     - A Status of -1 does not tell a missing device from one another program holds; no measurement (MC28,
       MC32) could tell them apart. Nothing above 1794 (input part) or 1789 (output part) is known.
   sources:
-    - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/122B-ReserveResource/README.md'
+    - doc: 'tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/122B-ReserveResource/README.md'
       note: 'MCTAB[122B] = RESRV = 037103B, worker carved in 003-S3CP.'
     - doc: 'SINTRAN III Monitor Calls (ND-60.228.2 EN)'
       note: 'Appendix A error table - the source of 205B/133. See src/libmon/mon_errors.h.'

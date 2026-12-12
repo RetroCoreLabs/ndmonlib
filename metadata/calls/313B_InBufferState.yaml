@@ -185,7 +185,7 @@ emulation:
         Terminals walk the input ring; TAD and internal-buffer devices take other
         paths; FILES ARE NOT VALID HERE.
       evidence: >-
-        Carve NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/313B-InBufferState/
+        Carve tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/313B-InBufferState/
         - IBRSIZ worker body at 025-S3IRPIT :110543B..110770B (byte offset 47814),
         real SINTRAN L bytes, structurally IBRSIZ: CALL GET0 / CALL GZTREG prologue,
         IOF ring scan, LBYT byte walk.
@@ -225,7 +225,7 @@ emulation:
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: 'The manual body of this YAML.'
-    - doc: NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/313B-InBufferState/README.md
+    - doc: tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/313B-InBufferState/README.md
       note: 'Dispatch + IBRSIZ worker carve, including its own honest caveats section.'
 calling:
   nd100:

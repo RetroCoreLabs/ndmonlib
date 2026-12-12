@@ -185,7 +185,7 @@ emulation:
       in nd500x/docs/HANDOFF_MON_COMPLETENESS.md.
 
   sources:
-    - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/113B-GetCurrentTime/README.md'
+    - doc: 'tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/113B-GetCurrentTime/README.md'
       note: 'MCTAB[113B] = CLOCK = 040756B, worker carved in 003-S3CP.'
     - doc: ndmonlib src/support/mon_clock.c
       note: 'The pinnable clock source (ND500X_PIN_CLOCK), shared with 114B, 142B and 41B; mon_date_host_to_sintran is the date rule.'

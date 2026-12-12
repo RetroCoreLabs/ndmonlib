@@ -202,7 +202,7 @@ emulation:
         050773: SAA 15 -> SBYT. (Command-buffer machinery is CPNT byte pointer
         + CSTRIN = 144035B, NOT CBUF = 170207B, which is a boot-time scratch
         pointer.) Carve:
-        NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/1B-InByte/DEVICE0-CR-TERMINATION.md
+        tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/1B-InByte/DEVICE0-CR-TERMINATION.md
     - claim: 'A program launched with NO arguments still reads a lone CR.'
       evidence: >-
         Follows from the same 050773 CR substitution (the terminator is written
@@ -326,9 +326,9 @@ emulation:
   sources:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       note: 'The manual body of this YAML.'
-    - doc: NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/1B-InByte/DEVICE0-CR-TERMINATION.md
+    - doc: tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/1B-InByte/DEVICE0-CR-TERMINATION.md
       note: 'The write-side CR proof and the three-sentinel table (47B vs 015B vs -1). Do not conflate them.'
-    - doc: NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/1B-InByte/README.md
+    - doc: tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/1B-InByte/README.md
       note: 'Dispatch carve (GOTAB[1B]=M1, MCTAB[1B]=YFGET).'
     - doc: nd500x/docs/HANDOFF_CSHARP_FILE_TABLE_SINTRAN_SEMANTICS.md
       note: 'ITEM 2 - device-0 CR termination, with the exact behaviours the C# side must match.'

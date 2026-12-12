@@ -286,7 +286,7 @@ emulation:
     - doc: 'SINTRAN III Monitor Calls (ND-860228.2 EN)'
       page: 193
       note: 'The manual page this YAML was extracted from.'
-    - carve: NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/412B-FileAsSegment/
+    - carve: tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/412B-FileAsSegment/
       note: >-
         Routing byte-proven; BODY semantics/args/errors explicitly UNVERIFIED by
         the carve itself (entry shared with MON 127B, disassembly misaligned).

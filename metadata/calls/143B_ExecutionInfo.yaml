@@ -277,7 +277,7 @@ emulation:
         commit 2d9b00f records that feeding the batch channel merely made it spin.
 
   sources:
-    - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/143B-ExecutionInfo/README.md'
+    - doc: 'tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/143B-ExecutionInfo/README.md'
       note: 'MCTAB[143B] = RSIO = 051430B, worker carved in 003-S3CP.'
     - doc: nd500x/src/libmon/handlers/mon_511B_DVIO.c
       note: 'The coupled change: RSIO InputDev=1 is useless without 511B DVIO (commit 2d9b00f).'

@@ -210,7 +210,7 @@ emulation:
         dd if=044-S3IDPIT.bin bs=1 skip=1842 count=2 -> 41 e7.
 
   sources:
-    - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/11B-GetBasicTime/README.md'
+    - doc: 'tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/11B-GetBasicTime/README.md'
       note: 'Dispatch chain + TIME worker, byte-verified.'
     - doc: nd500x/docs/MON_CSHARP_SYNC_HANDOFF.md
       note: 'PART C - the LONGINT/pinned-clock correction, audited, not applied.'

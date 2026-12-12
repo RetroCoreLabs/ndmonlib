@@ -396,7 +396,7 @@ emulation:
         in an UNCARVED overlay, so that range check is not authoritative for the
         ND-500 path.
       evidence: >-
-        NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/144B-DeviceFunction/144B-DeviceFunction.pseudo.c
+        tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/144B-DeviceFunction/144B-DeviceFunction.pseudo.c
     - was: 'Manual parameter DeviceParam2: io I (input), "Second device dependent parameter".'
       is: 'For function 0 on a disk file DeviceParam2 is an OUTPUT: it gets DeviceParam1 (also on the error
         returns 126B, 3B and 22B, not on 1005B).'

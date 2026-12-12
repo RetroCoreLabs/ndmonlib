@@ -144,7 +144,7 @@ emulation:
       size is not in the scanned pages.
     - >-
       THE CARVE WAS NOT MINED FOR THIS ENTRY. A carve folder exists at
-      NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/067B-OutBufferSpace/
+      tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/067B-OutBufferSpace/
       and has NOT been read into this block. It may well carry the real buffer
       accounting.
     - >-
