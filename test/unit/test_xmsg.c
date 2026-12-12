@@ -1216,8 +1216,41 @@ static void test_xrout_gni_no_parameter_own_name(void)
     mon_xmsg_stop(k);
 }
 
+/* XROUT takes a function code 1-15 as code + 63 (077-S3XROU 002514B-002522B: AND 377, then
+ * 0 < A < 16 gives A + 77B, before the 33-slot table at 002414B; NDInsight
+ * SINTRAN/XMSG/DOC/xrout-functions/105B-XSGNI). Code 6 is XSGNI (69). */
+static void test_xrout_low_code_is_code_plus_63(void)
+{
+    static const uint8_t gni[4] = {0, 6, 0, 0};
+    static const uint8_t want[18] = {0, 0, 0, 016, 1, 4, 0, 0310, 0, 1, 0376, 5, 'L', 'A', 'N', 'E', 'B', 0};
+    MonXmsg *k = mon_xmsg_start(200u, test_atim2);
+    uint16_t cp = 0, msg = 0;
+    uint32_t n = 0, w = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    mon_xmsg_set_name(k, "LANEB");
+    CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
+    CHECK(mon_xmsg_write(k, CLIENT, 0u, gni, 4u, 0, &w) == 1 && w == 4u);
+    CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, cp) == 1);
+    const int st = mon_xrout_serve(k, &why);
+    CHECK(st == 1);
+    if (st != 1) {
+        printf("  XROUT code 6: %s\n", why ? why : "(none)");
+        mon_xmsg_stop(k);
+        return;
+    }
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU);
+    memset(back, 0, sizeof back);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 18u, 0, &n) == 1 && n == 18u && memcmp(back, want, 18u) == 0);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
+    mon_xmsg_stop(k);
+}
+
 int main(void)
 {
+    test_xrout_low_code_is_code_plus_63();
     test_xrout_gni_no_parameter_own_name();
     test_write_after_whole_read();
     test_rt_program_task();

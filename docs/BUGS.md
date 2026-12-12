@@ -3694,7 +3694,7 @@ machine's. A value ndmonlib does not keep stops the command by name before anyth
   description order differ (mon_rt's order is used).
 - The three commands inside a MODE job with a parameter missing (not measured).
 
-## M124 - XSGNI with no parameter gave the lowest system-name row, not the local one (fixed 2026-12-12); the XROUT handler is not carved (open)
+## M124 - XSGNI with no parameter gave the lowest system-name row, not the local one (fixed 2026-12-12); the XROUT handler carved, its row list not (open)
 
 sintranx BUGS S82: COS-CONN-TO-E02 on a sintranx whose system number was above the other system's printed
 `(REMOTE AND LOCAL SYSTEMS ARE THE SAME)` and `Returning to:` the other name. Its XSGNI with no parameter
@@ -3704,8 +3704,17 @@ sintranx BUGS S82: COS-CONN-TO-E02 on a sintranx whose system number was above t
 local system has a name; with no local name the first system-name row, as measured before. Test `xmsg`
 `test_xrout_gni_no_parameter_own_name` (gave LANEA before).
 
-Open: the rule rests on two lane-2 answers, not on XROUT's code. XROUT's XSGNI handler in
-`XMSG-XROUT-L03.BPUN` (NDInsight `SINTRAN/XMSG/DOC/COSMOS-RE/ENNS0-Startup-RE-2026-07-23/xmsg-L-binaries`) is not
-carved: the file has a 430-byte header, then `!`, load address 0 and 39943 words, which do not disassemble as
-code from address 0 (the segment layout and the symbol file `XMSG-SYMBOL-L03.SYMB` are needed). To carve and
-cite with its addresses (owner rule: MON, XMSG and COSMOS from the NDInsight carvings).
+Carved 2026-12-12 from the L07 segment 077-S3XROU (NDInsight
+`SINTRAN/XMSG/DOC/xrout-functions/105B-XSGNI/README.md`). XROUT's dispatch (002476B-002535B) takes the low byte
+of word 0, turns a code 1-15 into code + 77B, checks it against 140B (96, XSMAX) and 100B (64) and jumps through
+the 33-slot table at 002414B, slot = code - 64. The slots were checked by the two empty ones (70 and 72, the two
+numbers XMSG-VALUES-L.SYMB leaves out) and by XSNUL (005107B: A := 0, the answer-with-status exit 002543B).
+XSGNI is at 006123B: with no parameter the key asked for is 0 (status 33B instead when B-171 is zero); it walks a
+row list and answers the row whose word 1 bit 0 is set and whose key (words 3-4) is the smallest at or above the
+key asked for; parameter 1 of the answer is that key, parameter 2 the name. The code + 77B rule is now in
+`serve_one` (test `xmsg` `test_xrout_low_code_is_code_plus_63`: code 6 stopped as `service 006B is not built`
+before).
+
+Still open: which rows that list holds and what word 1 bit 0 marks. Lane 2 answered the local row LANEB 200/1
+with LANEA 100 defined, so the LANEA row is either not in the list or not marked; not read. Until it is, the
+no-parameter rule in `serve_gni` stays the measured one.

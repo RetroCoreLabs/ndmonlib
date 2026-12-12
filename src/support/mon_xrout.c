@@ -1025,6 +1025,12 @@ static int serve_one(MonXmsg *k, const char **why)
         return MON_XMSG_NOT_BUILT;
     }
     if (mon_xmsg_route_remote(k) == 1) return serve_remote_letter(k, b, n, why);
+    /* XROUT's own dispatch takes the low byte of word 0 and a code 1-15 as code + 77B (63): XSNUL
+     * is also 1, XSGNI also 6. L07 segment 077-S3XROU 002514B-002522B (AND 377; 0 < A < 16 gives
+     * A + 77B), then the 33-slot table at 002414B, slot = code - 64 (NDInsight
+     * SINTRAN/XMSG/DOC/xrout-functions/105B-XSGNI). Read for letters XROUT serves itself; a
+     * letter from another system (above) is not changed. */
+    if (b[1] > 0u && b[1] < 16u) b[1] = (uint8_t)(b[1] + 077u);
     if (b[1] == XS_NSP) return serve_nsp(k, b, n, why);
     if (b[1] == XS_DRN) return serve_drn(k, b, n, why);
     if (b[1] == XS_LKI) return serve_lki(k, b, n, why);
