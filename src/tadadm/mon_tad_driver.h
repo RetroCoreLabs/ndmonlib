@@ -95,6 +95,8 @@ typedef struct MonTadLink {
     uint8_t wait_reco;   /* 7RESE sent, 7RECO awaited (RP 558 SNDWT) */
     uint8_t escape_kind; /* 1 at ENTER (two 7RESE), 2 in a program (one) */
     bool escape_off;     /* 7CESC 00 is in force: ESCAPE gets 7EDRS */
+    bool escape_break;   /* ESCAPE in a program done (7RECO): the program's console waits end with -1 until the
+                          * next 7RFI (G14; the host stops the program at MON_TAD_EV_ESCAPE_PROGRAM) */
     uint8_t echo;        /* the last 7ECKM strategy sent */
     bool rfi_out;        /* a 7RFI was sent and no 7BDAT came yet */
     /* The partner's line, read by the session (console read_char). */

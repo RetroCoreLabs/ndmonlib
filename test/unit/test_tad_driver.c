@@ -384,11 +384,29 @@ static void session_one(void) {
     edit_keys(tad);
     console_waits(tad);
 
-    /* ESCAPE in a program (section 4): 7ESRS, one 7RESE, then the host's CR LF and prompt */
+    /* ESCAPE in a program (section 4): 7ESRS, one 7RESE, then the host's CR LF and prompt. The program
+     * waits in a read on the TAD console meanwhile (G14): the wait must end at the 7RECO with -1 (no
+     * byte can come for this program), or the host's stop would leave the program thread blocked. */
+    s_wait_console = s_sess.console;
+    s_wait_got = 99;
+    pthread_t esc_th;
+    check(pthread_create(&esc_th, NULL, waiter, NULL) == 0, "G14: the program thread waits in a read");
+    {
+        struct timespec pause = {0, 50 * 1000000L};
+        (void)nanosleep(&pause, NULL);
+    }
+    struct timespec e0, e1;
+    (void)clock_gettime(CLOCK_MONOTONIC, &e0);
     check(partner(k_esca, sizeof k_esca, &why) == 0 && next_is(k_esrs, sizeof k_esrs) && next_is(k_rese, sizeof k_rese),
           "section 4: 7ESCA in a program: 7ESRS, 7RESE");
     check(partner(k_reco, sizeof k_reco, &why) == 0 && s_event == MON_TAD_EV_ESCAPE_PROGRAM && nothing_more(),
           "7RECO: only one 7RESE; the host stops the program");
+    (void)pthread_join(esc_th, NULL);
+    (void)clock_gettime(CLOCK_MONOTONIC, &e1);
+    {
+        const long ms = (long)(e1.tv_sec - e0.tv_sec) * 1000L + (e1.tv_nsec - e0.tv_nsec) / 1000000L;
+        check(s_wait_got == -1 && ms < 1000L, "G14: ESCAPE in a program ends the program's read wait at once, -1");
+    }
     s_sess.console->write_char(s_sess.console->context, '\r');
     s_sess.console->write_char(s_sess.console->context, '\n');
     static const uint8_t k_after_escape[] = {0x00, 0x00, 0x00, 0x0E, 0x01, 0x02, 0x0D, 0x0A, 0x13,
@@ -396,6 +414,8 @@ static void session_one(void) {
     check(mon_tadadm_service_prompt(&s_svc, tad, "R@", &why) == MON_TADADM_OK &&
               next_is(k_after_escape, sizeof k_after_escape),
           "section 4: CR LF 7SYCN 000Ah R@ 7RFI");
+    check(s_sess.console->wait_for_input_until(s_sess.console->context, 0u, 30) == 0,
+          "G14: after the prompt's 7RFI the next read waits again (nothing typed: 0)");
 
     /* LOGOUT (section 5) */
     check(partner(k_in_logout, sizeof k_in_logout, &why) == 0 && s_event == MON_TAD_EV_INPUT, "7BDAT LOGOUT CR");

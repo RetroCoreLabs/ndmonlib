@@ -179,6 +179,8 @@ int mon_tad_link_want_input(MonTadLink *l, const char **why) {
         *why = l->stop;
         return 0;
     }
+    /* A new read after the ESCAPE in a program: the stopped program's break is over (G14). */
+    __atomic_store_n(&l->escape_break, false, __ATOMIC_RELEASE);
     if (l->rfi_out) return 1;
     /* SNDRFI (RP 1120-1195): 7RFI ends the letter (section 2, 3: always the last message). After a
      * 7BDAT that ends at an odd place a 00 comes first: `01 01 5E 00 02 00` and `01 07 "O-IS-ON" 00 02
@@ -215,7 +217,8 @@ static size_t bytes_waiting(const MonTadLink *l) {
 }
 
 static bool link_gone(const MonTadLink *l) {
-    return !__atomic_load_n(&l->used, __ATOMIC_ACQUIRE) || l->stop != NULL;
+    return !__atomic_load_n(&l->used, __ATOMIC_ACQUIRE) || l->stop != NULL ||
+           __atomic_load_n(&l->escape_break, __ATOMIC_ACQUIRE);
 }
 
 static int any_waiting(void *ctx) {
@@ -415,6 +418,11 @@ static int partner_reco(MonTadLink *l) {
     if (l->wait_reco == 0u) return fail(l, "7RECO with no 7RESE out: not measured");
     if (--l->wait_reco > 0u) return send_short(l, MON_TAD_RESE);
     l->event = l->escape_kind == 1u ? MON_TAD_EV_ENTER : MON_TAD_EV_ESCAPE_PROGRAM;
+    if (l->escape_kind == 2u) {
+        /* G14: a program waiting in a read on this console must not block again once the host stops it. */
+        __atomic_store_n(&l->escape_break, true, __ATOMIC_RELEASE);
+        mon_wait_wake();
+    }
     return 1;
 }
 
