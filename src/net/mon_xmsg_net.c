@@ -45,8 +45,8 @@
 /* A letter on the link without its acknowledgement when the line is cut comes back to its sender
  * (XMTRE, XERNA) this long after it was sent, and is never sent again: nd-lang
  * docs/measurements/xmsg-link-cut-with-letter-lane2-2026-12-12.md (cut 5 s and 15 s after the letter:
- * both about 25 s after the letter, so the time runs from the letter). The lane-2 times are read from
- * the console with a resolution of about 1 s (24.4 to 25.5 s in the four boots); 25 s is used. */
+ * both about 25 s after the letter, so the time runs from the letter). Only upper bounds were read
+ * from the console (24.5 s and 25.4 s after the letter; resolution about 1 s); 25 s is used. */
 #define CUT_RETURN_MS 25000u
 
 typedef struct NetPending {
