@@ -1633,8 +1633,10 @@ static void fake_pit_write(void *cpu, unsigned pit, unsigned page, uint16_t prot
 
 static unsigned s_swap_writes, s_page_backs;
 static uint32_t s_back[16][64];
+static int s_escape_seen_in_call = -1;
 static int fake_swap_write(void *cpu, char *why, size_t why_max)
 {
+    s_escape_seen_in_call = mon_get_escape_enabled(1) ? 1 : 0;
     (void)cpu; (void)why; (void)why_max;
     s_swap_writes++;
     return 0;
@@ -1674,6 +1676,38 @@ static int pit_only(unsigned pit, unsigned from, unsigned to, unsigned phys0)
             if (s_pit[t][k] != want) return 0;
         }
     return 1;
+}
+
+/* BUGS S79 (sintranx): SINTRAN III's 323B (SPLRE, RP-P2-SEGADM.NPL 071072B) sets 5IESC of the caller's terminal
+ * DFLAG on entry and clears it at the normal end (ESPLRE 071043B) only when it was clear before; the error exits
+ * (CR15ERRD 071040B, RETSTUPR at 071111B) do not pass ESPLRE. */
+static void segment_overlay_escape(void)
+{
+    printf("== 323B disables ESCAPE while it runs (S79) ==\n");
+    MonRtDescription *rt = mon_session_rt(mon_session());
+    MonProgram *prog = mon_program();
+    rt->w[MON_RT_RSEGM] = 0;
+    prog->subsystem_whole = false;
+
+    mon_set_escape_enabled(1, true);
+    MonResult r = overlay_call(1, 0, 0, 0, 0, 0);
+    check(r == MON_SUCCESS && mon_get_escape_enabled(1), "323B normal end, escape on before: on after (ESPLRE)");
+
+    mon_set_escape_enabled(1, false);
+    r = overlay_call(1, 0, 0, 0, 0, 0);
+    check(r == MON_SUCCESS && !mon_get_escape_enabled(1), "323B normal end, escape off before: still off");
+
+    mon_set_escape_enabled(1, true);
+    r = overlay_call(1, 5, 0201, 1, 0, 0);
+    check(r == MON_ERROR && !mon_get_escape_enabled(1), "323B error exit (CR15ERRD): escape left off");
+
+    /* while 323B runs, escape is off: seen by the swap-write hook, called inside SPLRE (WSEGX 071134B) */
+    mon_set_escape_enabled(1, true);
+    s_escape_seen_in_call = -1;
+    r = overlay_call(1, 0, 0, 0, 0, 0);
+    check(r == MON_SUCCESS && s_escape_seen_in_call == 0, "inside 323B: escape off");
+    mon_set_escape_enabled(1, true);
+    rt->w[MON_RT_RSEGM] = 0;
 }
 
 static void segment_overlay(void)
@@ -2047,6 +2081,7 @@ static void segments(void)
     stops("DUMP-PROGRAM-REENTRANT NOTIS-DS2 (SYSTEM)NOTIS-DS-NO-D04", NULL);   /* no segment name: not measured */
     segment_pages();   /* the pages are there after a new start (SEGMENTS/<n>.SEG) */
     segment_overlay();
+    segment_overlay_escape();
     reentrant_write();
     subsystem_overlay();
     subsystem_swap_unwritten();

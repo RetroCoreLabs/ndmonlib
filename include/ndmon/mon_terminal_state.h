@@ -370,6 +370,9 @@ MonResult mon_terminal_put_plain(MonContext* ctx, uint32_t device_no, const char
 
 /* 52B of any terminal of the list: kept with the terminal, and in force for its session. */
 void mon_terminal_mode_of(uint32_t device_no, int32_t mode);
+/* The mode of another terminal of the system, by its logical device number: 1 with *mode set when a
+ * session is on it, 0 when it is a terminal nobody uses, -1 when the number is no terminal of the list. */
+int mon_terminal_mode_other(uint32_t device_no, int32_t* mode);
 /* The type 17B by SYSTEM gave a terminal of the list that no session has (MonSystem.terminal_type_free):
  * set returns false for a number that is not on the list; get gives 0 for one never set. */
 bool    mon_terminal_type_free_set(uint32_t device_no, int32_t type);

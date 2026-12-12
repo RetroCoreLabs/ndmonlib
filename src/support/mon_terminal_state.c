@@ -1005,6 +1005,14 @@ int32_t mon_terminal_type_free(uint32_t device_no) {
     return at < 0 ? 0 : mon_system()->terminal_type_free[at];
 }
 
+int mon_terminal_mode_other(uint32_t device_no, int32_t* mode) {
+    if (terminal_place(device_no) < 0) return -1;
+    const MonSession* to = listed_at(device_no);
+    if (!to) return 0;
+    *mode = to->terminals[1].terminal_mode;
+    return 1;
+}
+
 void mon_terminal_mode_of(uint32_t device_no, int32_t mode) {
     const uint32_t no = device_no == 1u ? mon_session()->terminal_no : device_no;
     MonSession* to = device_no == 1u ? mon_session() : listed_at(no);

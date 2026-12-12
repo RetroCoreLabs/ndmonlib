@@ -126,6 +126,8 @@ emulation:
     - caller: 'NOTIS-DS-NO-D04:PROG (floppy 210691D04-NO-01D), sintranx after LOAD-REENTRANT-SEGMENT DS1D and DS2D and DUMP-PROGRAM-REENTRANT DSD as SYSTEM'
       note: '323B at 000303B with the list at A 3: words 20B-24B = 132B, 0, 70B, 100B, 0 (DS1D over pages 0..67B, area 2 at page 100B with 0 pages), after 322B gave DS1D = 132B. The instruction after the MON is the same in DSD and DS1D, so the program goes on in DS1D code (sintranx src/docs/plan-reentrant-segments.md step 3).'
   mechanism:
+    - what: 'SPLRE sets 5IESC in the DFLAG of the caller terminal on entry (escape disabled; an ESCAPE typed then is an ordinary character) and remembers the old DFLAG; at the normal end (ESPLRE) it clears the bit again only when it was clear before. The error exits (CR15ERRD, RETSTUPR at 071111B) do not pass ESPLRE and leave the bit set.'
+      evidence: 'NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL 071072B, 071515B, ESPLRE 071043B; sintranx BUGS S79 (probe ESB on lane 2: ESCAPE during a 323B loop did not break it)'
     - what: 'SPLRE takes the background segment pages inside the two areas off that segment (2REMP) and stores SegmentNo in RSEGM; it copies no page. The call page numbers are logical page numbers less 100B: SPLRE compares each background page LOGPA with first+100B..last+100B. LOGPA = page table << 6 | page; the page table entry is at 174000B + 2*LOGPA.'
       evidence: 'NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL SPLRE 071066B (071276B, 071337B, 071376B, 071512B); IP-P2-SEGADM.NPL STPAGE 035505B'
     - what: 'The reentrant segment pages are entered by STRSEG with the ND-110 instruction REPT: for every page in the segment page list the entry at (LOGPA | 176000B) << 1 gets the core-map protect word AND 073777B (write permit and page used cleared) and the physical page. REPT does not look at the areas. The protect word of a segment page is its SGSTA (LDASG SGSTA, STATX PROTE).'
@@ -202,3 +204,8 @@ changes:
     old: 'MONSZ and MONSQ cited as nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 9'
     new: 'nd-lang docs/measurements/reentrant-subsystem-other-segment-2026-12-11.md sections 1 (MONSZ) and 2 (MONSQ)'
     why: 'Section 9 of the 2026-12-09 file holds BG-UI0, WP-PRINT, NOTIS-ID, DRAW0 and MONUN; the MONSZ and MONSQ results are in the 2026-12-11 file.'
+  - date: '2026-12-12'
+    field: emulation.mechanism
+    old: '(none)'
+    new: 'SPLRE disables escape while it runs (5IESC), ESPLRE puts it back'
+    why: 'sintranx BUGS S79: ESCAPE stops FM-SIN-EN-C01 and WP-CMD-N05 in sintranx but not on lane 2; read in RP-P2-SEGADM.NPL'

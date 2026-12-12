@@ -8,6 +8,37 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M122 - 306B GetTerminalMode stopped on every terminal other than 1 (fixed 2026-12-12; free terminal open)
+
+`src/handlers/mon_306B_GetTerminalMode.c` stopped by name for any session not on terminal 1, so
+COS-CONN-TO-E02 stopped in sintranx, where every terminal window is a terminal other than 1 (sintranx
+BUGS S80). Measured on lane 2 (nd-lang probe GTMOB, commands GTM2,
+`docs/measurements/get-terminal-mode-other-terminal-2026-12-12.md`), terminal 1 set to 17B first,
+terminal 39 (47B) at 10B: T 1 gives the mode of the caller's own terminal (10B on 39, 17B on 1); T 47B
+gives terminal 39's mode from either terminal; T 50B and 0 give 33B at P+1.
+
+Fixed: T 1 and T = the own terminal number give the own mode; another terminal with a session gives
+that session's mode (`mon_terminal_mode_other`); 50B gives 33B. Test test_sessions (get_terminal_mode),
+5 checks failed before. Open, stopped by name: a terminal nobody uses - on lane 2 terminal 39 gave 10B
+before anyone logged in there, and ndmonlib keeps no start mode for a free terminal; the same run shows
+terminal 1 and 39 at 10B right after log-in, while `mon_login.c` clears bits 0-3 at log-in (manual
+ND-60.128.5 page 299: "all parameters are set to NO"). Which bit 10B is, and whether log-in keeps it, is
+not measured further. An RT program and the ND-500 form are still not measured.
+
+## M121 - 323B SegmentOverlay did not disable ESCAPE while it runs (fixed 2026-12-12; timing open)
+
+SINTRAN III's SPLRE (NDInsight `SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL`) sets 5IESC in the caller's
+terminal DFLAG at 071072B and keeps the old DFLAG; at the normal end (071515B, ESPLRE 071043B) it clears
+the bit only when it was clear before. The error exits (CR15ERRD 071040B, RETSTUPR at 071111B) do not pass
+ESPLRE and leave the bit set. ndmonlib's 323B did not touch the bit (sintranx BUGS S79).
+
+Fixed: `mon_work_323B_SegmentOverlay` does the same around its work. Test test_command_line
+(segment_overlay_escape), 2 checks failed before. Open: a host 323B takes no time, so the bit is set only while no ESCAPE can arrive; copying the bit alone
+is not expected to change what sintranx does for a loop of 323B calls (not run in sintranx). On lane 2 such
+a loop is not broken (probe ESB). When SINTRAN's terminal driver looks at a typed ESCAPE
+relative to the program's monitor calls is not read: the routine that handles ESCAPE is not in the NPL
+sources and its carve is not done. Needed: that carve, then the rule built from it.
+
 ## M120 - 70B from an ND-100 program: the name read with SINCO/COMAB (fixed 2026-12-11; TOO LONG PARAMETER open)
 
 `mon_command_line_nd100` (70B) still cuts the name at a space or comma and looks it up with the

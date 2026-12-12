@@ -1784,6 +1784,37 @@ static void get_terminal_mode(void)
     check(answered(0, 033), "306B T 777B: P+1, 33B");
     call(&s, 0306, "", 012345, 5);
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "306B") != NULL, "306B T 5: not measured, stops by name");
+
+    /* Terminal 1 and terminal 39 (47B), both with a session (nd-lang
+     * docs/measurements/get-terminal-mode-other-terminal-2026-12-12.md, probe GTMOB, lane 2): terminal 1 at
+     * 17B, terminal 39 at 10B. T 1 is the caller's own terminal; T 47B is terminal 39 from either; T 50B 33B
+     * (no terminal there). Here the second terminal is the first free one of the list, n. */
+    static MonSession t2;
+    mon_session_init(&t2);
+    char why2[128] = "";
+    const uint16_t n = mon_session_add_why(&t2, 0, why2, sizeof why2);
+    if (n == 0) printf("  second terminal: %s\n", why2);
+    check(n != 0 && n != 050 && !is_terminal(050), "a session on a second terminal; 50B no terminal");
+    mon_set_terminal_mode(1, 017);
+    (void)mon_session_serve(&t2);
+    mon_set_terminal_mode(1, 010);
+    call(&t2, 0306, "", 012345, 1);
+    check(answered(1, 010), "306B on the second terminal, T 1: skip, its own mode 10B (GTMOB)");
+    call(&t2, 0306, "", 012345, n);
+    check(answered(1, 010) && s_cpu.t == n, "306B on the second terminal, T its own number: skip, 10B (GTMOB)");
+    call(&t2, 0306, "", 012345, 050);
+    check(answered(0, 033), "306B on the second terminal, T 50B: P+1, 33B (GTMOB)");
+    call(&t2, 0306, "", 012345, 0);
+    check(answered(0, 033), "306B on the second terminal, T 0: P+1, 33B (GTMOB)");
+    (void)mon_session_serve(&s);
+    call(&s, 0306, "", 012345, 1);
+    check(answered(1, 017), "306B on terminal 1, T 1: skip, 17B (GTMOB)");
+    call(&s, 0306, "", 012345, n);
+    check(answered(1, 010), "306B on terminal 1, T the second terminal: skip, its mode 10B (GTMOB)");
+    mon_session_remove(&t2);
+    call(&s, 0306, "", 012345, n);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "306B") != NULL,
+          "306B T 47B with nobody on terminal 39: its start mode is not kept, stops by name");
     (void)mon_session_serve(before);
 }
 

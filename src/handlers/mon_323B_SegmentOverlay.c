@@ -42,6 +42,7 @@
 #include "mon_calling_gen.h"
 #include "mon_session.h"
 #include "mon_segments.h"
+#include "mon_terminal_state.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -250,7 +251,25 @@ static int subsystem_first(MonContext* ctx, const MonProgram* prog, unsigned seg
     return 0;
 }
 
+static MonResult spl_work(MonContext* ctx, MonArgs_323B* a);
+
+/* ESCAPE while SPLRE runs (sintranx BUGS S79; NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL):
+ *   071072B  X.TTIFIELD.DFLAG=:SVDFLAG BONE 5IESC =:X.DFLAG  - disable escape, remember the old DFLAG;
+ *   071515B  GO FAR ESPLRE, the normal end only;
+ *   071043B  ESPLRE: IF SVDFLAG NBIT 5IESC THEN ... A BZERO 5IESC ... - enabled again only when it was
+ *            enabled before.
+ * The error exits (CR15ERRD 071040B to R15ERRD/9ERRA, RETSTUPR at 071111B) do not pass ESPLRE, so the
+ * bit stays set there. 5IESC is the bit 71B sets: an ESCAPE typed while it is set is an ordinary
+ * character (mon_is_escape_break). The caller's terminal is device 1. */
 MonResult mon_work_323B_SegmentOverlay(MonContext* ctx, MonArgs_323B* a) {
+    const bool was_enabled = mon_get_escape_enabled(1u);
+    mon_set_escape_enabled(1u, false);
+    const MonResult r = spl_work(ctx, a);
+    if (r == MON_SUCCESS && was_enabled) mon_set_escape_enabled(1u, true);
+    return r;
+}
+
+static MonResult spl_work(MonContext* ctx, MonArgs_323B* a) {
     /* Room for the longest message: a prefix of under 60 characters, an octal number and a
      * whole reason[160] from mon_segment_pages / nd100_segment_in_memory / nd100_page_back. */
     char why[256];

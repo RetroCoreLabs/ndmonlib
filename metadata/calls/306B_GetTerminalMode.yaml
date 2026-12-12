@@ -123,12 +123,14 @@ extraction:
   validated: false
   ocr_corrected: false
 emulation:
-  last_updated: '2026-12-07'
+  last_updated: '2026-12-12'
   verified:
     - claim: 'ND-100 background program on terminal 1: T 1 the skip return with A 10B (the mode of terminal 1 after the log-in); T 0 and T 777B back at P+1 with A 33B; T 200B back at P+1 with A 240B; T as it was each time. A was 12345B before each call.'
       evidence: 'nd-lang docs/measurements/get-terminal-mode-2026-12-07.md, probe GTMOA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+    - claim: 'From the telnet terminal 39 (47B) and from terminal 1, terminal 1 set to TERMINAL-MODE,Y,Y,Y,Y (17B) and 39 at 10B: T 1 gives the mode of the OWN terminal (10B on 39, 17B on 1); T 47B gives terminal 39 mode from either terminal (10B, also with nobody logged in on 39); T 50B and T 0 back at P+1 with 33B. All with the skip return except the 33B ones.'
+      evidence: 'nd-lang docs/measurements/get-terminal-mode-other-terminal-2026-12-12.md, probe GTMOB, commands GTM2 (lane 2)'
   unverified:
-    - 'Any other T (another terminal, a TAD), an RT program, the ND-500 form. ndmonlib stops them by name.'
+    - 'Another T (a TAD, other device kinds), a terminal nobody uses (its start mode, 10B on lane 2, is not kept by ndmonlib), an RT program, the ND-500 form. ndmonlib stops them by name.'
 calling:
   nd100:
     available: true
@@ -144,3 +146,8 @@ changes:
     old: '(none)'
     new: 'the answers as measured; calling.nd100 from the manual example (LDT DEVNO; MON 306; JMP ERROR; STA TMODE)'
     why: 'COS-CONN-TO-E02 calls it with T 1 (P 131173B); nd-lang docs/measurements/get-terminal-mode-2026-12-07.md, probe GTMOA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
+  - date: '2026-12-12'
+    field: emulation
+    old: 'terminal 1 only'
+    new: 'T 1 and the own terminal number give the own mode on any terminal; another terminal with a session gives its mode; 50B 33B'
+    why: 'COS-CONN-TO-E02 stopped at 306B on a sintranx terminal other than 1 (sintranx BUGS S80); nd-lang probe GTMOB on lane 2'
