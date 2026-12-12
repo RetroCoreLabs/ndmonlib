@@ -75,13 +75,13 @@
     "score": 21
    },
    {
-    "octal": "267B",
-    "name": "TimeOut",
-    "score": 17
-   },
-   {
     "octal": "336B",
     "name": "Terminal",
+    "score": 18
+   },
+   {
+    "octal": "267B",
+    "name": "TimeOut",
     "score": 17
    },
    {
@@ -20338,6 +20338,11 @@
    },
    "bugs": [
     {
+     "id": "M127",
+     "title": "336B: set 8-bit unmodified on a terminal other than the console stops by name; LINKER-B01 in a sintranx window (open, 2026-12-12)",
+     "state": "open"
+    },
+    {
      "id": "M66",
      "title": "336B IOMTY on the ND-100: only functions 301B and 303B are carried out (open, 2026-12-05)",
      "state": "open"
@@ -20372,7 +20377,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 17
+   "complexity": 18
   },
   {
    "octal": "337B",

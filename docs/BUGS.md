@@ -68,7 +68,7 @@ Open:
   the dialogue, the field names, a write to memory only) but not built: ndmonlib has no SINTRAN-SERVICE-PROGRAM,
   and the record holds only CTTYP, the mode, DFLAG and BRECH of the fields the command shows.
 
-## M127 - 336B function 12B on a terminal other than the console stops by name; LINKER-B01 in a sintranx window (open, 2026-12-12)
+## M127 - 336B: set 8-bit unmodified on a terminal other than the console stops by name; LINKER-B01 in a sintranx window (open, 2026-12-12)
 
 LINKER-B01:DOM started in a sintranx desktop terminal window (logical device 44B) stops at its 10th call:
 336B function 12B with the array [44B, 0] ("function 12B other than [1, 0] on the console was not
