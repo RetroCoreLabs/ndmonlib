@@ -22,9 +22,13 @@ manual's rule); test test_sessions (device_records), 2 checks failed before.
 Open:
 - DFLAG (escape bit 5IESC), BRECH, TINFO, CESCP and the other driver words are still in each session's
   TerminalState, not in the record; 71B/72B, 323B and 336B write the session copy.
-- GTPB: a type 17B by SYSTEM gave a terminal with no session read 0 for the user who then logged in there;
-  ndmonlib clears such a type when a session comes to the terminal (`mon_session_add_why`). Which SINTRAN
-  event clears it is not known.
+- GTPB: a type 17B by SYSTEM gave terminal 48 while nobody was on it read 0 from 16B for LANE2 after he logged
+  in there. A later run did not show it: SET-TERMINAL-TYPE 39,93 on a free terminal stayed over the connect,
+  ESCAPE and the log-in, for SYSTEM and an ordinary user, read by the command and by ND-100 16B (nd-lang commands
+  TTF1, TTF2, probe GTPD, `docs/measurements/terminal-type-over-login-2026-12-12.md`). ndmonlib follows that and
+  keeps the type (until 2026-12-12 it cleared a type set on a free terminal when a session came; test
+  mon_handlers, 1 check failed before the change). What gave GTPB its 0 is not known: it was an ND-500 PLANC
+  program, the 17B call, terminal 48 and user LANE2, and none of these has been tried alone.
 - The start mode 10B is what terminals 1 and 39 gave after the boot; bit 10B stayed after
   TERMINAL-MODE,N,N,N,N. Not known which parameter, if any, clears it.
 - Not carved: 52B MTERM 046535B and 306B GTMOD 046716B have no carve folder, and the log-in code that clears

@@ -297,14 +297,6 @@ uint16_t mon_session_add_why(MonSession* s, uint16_t terminal_no, char* why, siz
     for (size_t i = 0; i < sys->terminal_count; i++) {
         if (sys->terminals[i] == n) s->terminals[1].terminal_mode = mon_device_record(n)->mode;   /* 52B (GTOT) */
     }
-    {
-        /* A type 17B by SYSTEM gave the terminal while no session was on it read 0 for the user who then
-         * came there (nd-lang probes GTPA, GTPB); a type set while a session was on it stayed over LOGOUT and
-         * a new log-in on the same line (commands TTL). Which SINTRAN event clears it in the first case is
-         * not known: ndmonlib BUGS M125. ndmonlib clears it when a session comes to the terminal. */
-        MonDeviceRecord* r = mon_device_record(n);
-        if (r->type_free) { r->cttyp = 0; r->type_free = false; }
-    }
     s->listed = true;
     s->next = sys->sessions;
     sys->sessions = s;

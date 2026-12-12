@@ -8041,7 +8041,7 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
         static MonSession s36;
         mon_session_init(&s36);
         (void)mon_session_add(&s36, 044);
-        check(mon_terminal_type_free(044u) == 0, "a user logged in there has type 0 (GTPB)");
+        check(mon_terminal_type_free(044u) == 7, "a session coming to the terminal keeps the type (TTF2, GTPD); GTPB 0 open, BUGS M125");
         mon_session_remove(&s36);
         (void)mon_session_serve(s39);
     }

@@ -370,8 +370,8 @@ void mon_terminal_mode_of(uint32_t device_no, int32_t mode);
  * session is on it, 0 when it is a terminal nobody uses, -1 when the number is no terminal of the list. */
 int mon_terminal_mode_other(uint32_t device_no, int32_t* mode);
 /* The type of a terminal of the list, in its record (mon_device_records.h). _free_set is 17B or
- * SET-TERMINAL-TYPE by SYSTEM of a terminal no session has (the record notes it, GTPA and GTPB);
- * _of_set is the same for a terminal a session is on. Set returns false for a number not on the list;
+ * SET-TERMINAL-TYPE by SYSTEM of a terminal no session has, _of_set for one a session is on: the same record
+ * word, and the type stays when a session comes there (nd-lang commands TTF2, probe GTPD). Set returns false for a number not on the list;
  * get gives 0 for such a number and for a terminal whose type was never given. */
 bool    mon_terminal_type_of_set(uint32_t device_no, int32_t type);
 bool    mon_terminal_type_free_set(uint32_t device_no, int32_t type);

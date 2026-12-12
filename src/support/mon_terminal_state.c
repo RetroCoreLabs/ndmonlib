@@ -1003,20 +1003,15 @@ MonResult mon_terminal_put_plain(MonContext* ctx, uint32_t device_no, const char
     return MON_ERROR;
 }
 
-static bool type_set(uint32_t device_no, int32_t type, bool free) {
+bool mon_terminal_type_of_set(uint32_t device_no, int32_t type) {
     MonDeviceRecord* r = mon_device_record(device_no);
     if (!r) return false;
     r->cttyp = type;
-    r->type_free = free;
     return true;
 }
 
 bool mon_terminal_type_free_set(uint32_t device_no, int32_t type) {
-    return type_set(device_no, type, true);
-}
-
-bool mon_terminal_type_of_set(uint32_t device_no, int32_t type) {
-    return type_set(device_no, type, false);
+    return mon_terminal_type_of_set(device_no, type);
 }
 
 int32_t mon_terminal_type_free(uint32_t device_no) {

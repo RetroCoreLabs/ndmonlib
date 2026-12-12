@@ -42,9 +42,9 @@ static MonResult set_other(MonContext* ctx, uint32_t device_no, uint32_t type) {
             return MON_SUCCESS;
         }
     }
-    /* A terminal nobody uses: SINTRAN III VSX/500 L took it, 16B of it gave the type back, and a user
-     * who logged in there then got 0 from 16B of his own terminal, twice (nd-lang probes GTPA and GTPB,
-     * an ND-500 program by SYSTEM at the console, of 60B; ND-100: not measured, the same work). */
+    /* A terminal nobody uses: SINTRAN III VSX/500 L took it and 16B of it gave the type back (nd-lang probe
+     * GTPA). The type stays when a session comes there and logs in (commands TTF2, probe GTPD: the command
+     * form, terminal 39); GTPB's 0 after a log-in on terminal 48 is not explained (ndmonlib BUGS M125). */
     if (is_terminal(device_no) && mon_terminal_type_free_set(device_no, (int32_t)type)) {
         mon_set_success(ctx);
         return MON_SUCCESS;

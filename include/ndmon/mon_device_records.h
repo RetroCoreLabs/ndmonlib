@@ -15,6 +15,10 @@
  * - the mode stays too, but a log-in clears bit 2 (stop on a full page): 17B before the log-out gave 13B
  *   after the next log-in, 10B gave 10B (nd-lang docs/measurements/terminal-mode-over-login-2026-12-12.md,
  *   commands TML, probe GTMOB).
+ * A type SYSTEM sets on a terminal nobody is on stays over the connect, ESCAPE and the log-in, for SYSTEM and
+ * an ordinary user (nd-lang terminal-type-over-login-2026-12-12.md, commands TTF1, TTF2, probe GTPD).
+ * SET-TERMINAL-TYPE and CHANGE-DATAFIELD write CTTYP of the datafield in memory only; the image and the
+ * save-area stay 0 (nd-lang change-datafield-terminal-lane2-2026-12-12.md). The record is that memory copy.
  * DFLAG, BRECH and the other words the terminal driver changes byte by byte are still kept in each
  * session's TerminalState (mon_terminal_state.h); moving them here is not done (ndmonlib BUGS M125).
  *
@@ -47,7 +51,6 @@ typedef struct MonDeviceRecord {
                            sign included, as 16B and GET-TERMINAL-TYPE gave it back (-1 for 177777B) */
     int32_t  mode;      /* the 52B mode bits: 1 capitals, 2 delay after CR, 4 stop on a full page, 10B
                            logout on missing carrier */
-    bool     type_free; /* the type came from 17B while no session was on the terminal (GTPA, GTPB) */
 } MonDeviceRecord;
 
 /* The record of a terminal of the list by its logical device number; NULL for any other number. Reads
