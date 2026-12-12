@@ -697,11 +697,15 @@ int mon_xmsg_net_link_back(MonXmsgNet *n, uint16_t lu, uint32_t now_ms)
     NetLink *l = n ? link_of(n, lu) : NULL;
     if (!l) return 0;
     n->now_ms = now_ms;
-    /* A letter of the cut not yet returned when the line is back: lane 2 had returned it during the
-     * cut in every run (the line was back 60 s after the cut); a line back sooner is not measured. */
+    /* A letter of the cut not yet returned when the line is back. Measured (nd-lang
+     * xmsg-link-cut-with-letter-lane2-2026-12-12.md boot R, line back 10 s after the letter): lane 2 sent
+     * the same bytes again 19.9 s after the first send, its ordinary resend period, and printed no error.
+     * Not built: libxmsg drops its resend queue at the cut (xmsg_node_transport_lost), so the resend with
+     * the same Flags1 cannot be made here; libxmsg has to keep it over a lost transport. */
     for (uint32_t j = 0; j < PENDING_MAX; j++)
         if (l->pending[j].used) {
-            stop_by_name(n, "XMSG: the line came back while a letter of the cut was not yet returned: not measured");
+            stop_by_name(n, "XMSG: the line came back while a letter of the cut was not yet returned: SINTRAN "
+                            "sends it again at its resend time; not built (libxmsg drops its resend at the cut)");
             return MON_XMSG_NOT_BUILT;
         }
     l->cut = 0;
