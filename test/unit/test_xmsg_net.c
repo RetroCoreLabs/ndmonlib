@@ -2390,6 +2390,74 @@ static void test_cut_letter_back_after_its_resend_time(void)
     mon_xmsg_stop(kb);
 }
 
+/* ---- part 17: a second letter 10 s after the first, neither acknowledged ----
+ * nd-lang docs/measurements/xsdrn-take-away-lane2-2026-12-13.md section 8, run G: the first letter at
+ * 78.820, the second at 88.639 (9.8 s later); both sent again together at 98.670, 118.616 and 138.511,
+ * the first then the second, at their own Flags1: the second's first resend came 10.0 s after it was sent,
+ * at the first letter's time. Nothing more went on the wire; both programs printed "Remote system is not
+ * accessible". */
+static void test_second_letter_on_the_first_letters_timer(void)
+{
+    const char *why = "";
+    int bad = 0;
+    uint32_t t = 0;
+    ab.len = 0;
+    raw_data_count = 0;
+    raw_reach_count = 0;
+    MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
+    MonXmsg *kb = mon_xmsg_start(901u, test_atim2);
+    MonXmsgNet *na = mon_xmsg_net_create(ka);
+    const MonXmsgLinkIo ioa = {&ab, pipe_write};
+    CHECK(mon_xmsg_net_link_add(na, LU, &ioa) == 1);
+    LapbConfig lc;
+    lapb_config_default(&lc, 901u);
+    CHECK(lapb_init(&raw, &lc, NULL, raw_info, NULL) == XMSG_OK);
+    CHECK(byte_frame_rx_init(&raw_rx, raw_rx_buf, sizeof raw_rx_buf, true) == 0);
+    CHECK(mon_xrout_start_link(ka, LU, &why) == 1);
+    raw_pump(na, t, &bad);
+    raw_pass(na, &t, 1000u, &bad);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1);
+    const MonXmsgTask second = (MonXmsgTask)77u;
+    uint16_t pa = 0, pc = 0, pb = 0;
+    uint32_t mb = 0;
+    CHECK(mon_xmsg_open(ka, CLIENT, &pa) == 1);
+    CHECK(mon_xmsg_open(ka, second, &pc) == 1);
+    CHECK(mon_xmsg_open(kb, SERVER, &pb) == 1);
+    CHECK(mon_xmsg_p2m(kb, SERVER, pb, &mb) == 1);
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "ONE!!") == 1);
+    raw_pump(na, t, &bad);
+    raw_pass(na, &t, 9800u, &bad);
+    CHECK(send_bytes(ka, second, pc, mb, MON_XF_OPT_SEC, "TWO!!") == 1);
+    raw_pump(na, t, &bad);
+    raw_pass(na, &t, 200u, &bad);
+    CHECK(raw_data_count == 2);
+    const uint32_t first_ms = raw_data_ms[0];
+    raw_pass(na, &t, first_ms + 79000u - t, &bad);
+    CHECK(bad == 0);
+    CHECK(raw_data_count == 8);
+    for (int i = 2; i < raw_data_count && i < 8; i++) {
+        CHECK(memcmp(raw_data_body[i], (i % 2) ? "TWO!!" : "ONE!!", 5u) == 0);
+        CHECK(raw_data_flags1[i] == raw_data_flags1[i % 2]);
+        const uint32_t k = (uint32_t)(i / 2);
+        const uint32_t from_first = raw_data_ms[i] - first_ms;
+        CHECK(from_first >= k * RESEND_TEST_MS && from_first < k * RESEND_TEST_MS + 300u);
+    }
+    raw_pass(na, &t, 1500u, &bad);
+    CHECK(bad == 0);
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_TRE && r.status == MON_XE_RNA && r.length == 5u);
+    (void)mon_xmsg_release(ka, CLIENT);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, second, 0u, pc, &r) == MON_XM_TRE && r.status == MON_XE_RNA && r.length == 5u);
+    (void)mon_xmsg_release(ka, second);
+    raw_pass(na, &t, 30000u, &bad);
+    CHECK(bad == 0 && raw_data_count == 8);
+    mon_xmsg_net_destroy(na);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
+}
+
 int main(void)
 {
     test_against_capture_node();
@@ -2409,6 +2477,7 @@ int main(void)
     test_cut_letter_given_back_to_its_end();
     test_cut_letter_given_back_on_their_19h();
     test_cut_letter_back_after_its_resend_time();
+    test_second_letter_on_the_first_letters_timer();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

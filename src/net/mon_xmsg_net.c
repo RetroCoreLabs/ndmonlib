@@ -673,11 +673,17 @@ int mon_xmsg_net_input(MonXmsgNet *n, uint16_t lu, const uint8_t *bytes, size_t 
 static void resend_due(MonXmsgNet *n, NetLink *l, uint32_t now_ms)
 {
     if (!xmsg_node_is_ready(&l->node)) return;
+    /* Once one letter is resent, every other letter waiting on the link goes again in the same pass,
+     * whether its own time has come or not: lane 2 run G (nd-lang docs/measurements/
+     * xsdrn-take-away-lane2-2026-12-13.md section 8) sent a second letter 9.8 s after the first and
+     * resent it with the first at 98.670, 118.616 and 138.511, the first letter then the second. */
+    int sweep = 0;
     for (;;) {
         NetPending *p = NULL;
         for (uint32_t j = 0; j < PENDING_MAX; j++) {
             NetPending *q = &l->pending[j];
-            if (!q->used || now_ms - q->last_ms < RESEND_MS) continue;
+            if (!q->used) continue;
+            if (now_ms - q->last_ms < RESEND_MS && !(sweep && q->last_ms != now_ms && q->copies < SENDS_MAX)) continue;
             /* the earliest first; at the same moment, the lower Flags1 (the one sent first) */
             if (!p || (int32_t)(q->last_ms - p->last_ms) < 0 ||
                 (q->last_ms == p->last_ms && (int16_t)(uint16_t)(q->flags1 - p->flags1) < 0))
@@ -688,7 +694,9 @@ static void resend_due(MonXmsgNet *n, NetLink *l, uint32_t now_ms)
             /* Other letters still waiting that are not giving up at this moment too. Lane 2 run A2 (nd-lang
              * docs/measurements/xsdrn-take-away-lane2-2026-12-13.md section 5, run A2): two letters sent together, resent
              * together, were both given back XERNA; a letter giving up while another is still on an
-             * earlier copy was not measured. */
+             * earlier copy was not measured. With the resends in one pass (run G) a later letter has
+             * as many copies as the first when the first gives up, so this stays for letters that
+             * came in between two resends. */
             uint32_t others = 0;
             for (uint32_t j = 0; j < PENDING_MAX; j++) {
                 const NetPending *q = &l->pending[j];
@@ -745,6 +753,7 @@ static void resend_due(MonXmsgNet *n, NetLink *l, uint32_t now_ms)
         }
         p->last_ms = now_ms;
         p->copies++;
+        sweep = 1;
     }
 }
 
