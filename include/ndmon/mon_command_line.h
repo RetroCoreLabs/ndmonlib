@@ -75,6 +75,15 @@ typedef struct MonBinary {
 /* The last MON_COMMAND_BINARY's work, or NULL. */
 const MonBinary* mon_command_binary(void);
 
+/* A :BPUN file the host starts from the @ prompt (mon_command_program gave MON_COMMAND_START_PROGRAM
+ * with a .BPUN host path): read exactly as LOAD-BINARY reads it - the preamble's numbers up to
+ * 125001B and the start after it, the block after '!', the checksum; the action word after the
+ * checksum is never read (S3CP 071001B-071106B). SINTRAN III starts a :BPUN only that way (lane 2:
+ * a bare name never finds a :BPUN; nd-lang docs/measurements/bpun-start-s98-2026-12-13.md). Prints
+ * what LOAD-BINARY prints: nothing, CHECKSUM ERROR, or END OF FILE framed. MON_COMMAND_BINARY with
+ * mon_command_binary() set, MON_COMMAND_DONE (refused, printed) or MON_COMMAND_NOT_SUPPORTED (why). */
+int mon_command_load_binary_path(const char* host_path, char* why, size_t why_max);
+
 
 /* Where a command line comes from. A form measured at one door is not measured at another. */
 enum {

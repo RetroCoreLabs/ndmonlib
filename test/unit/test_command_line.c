@@ -3059,6 +3059,51 @@ static void binary_commands(void)
 #undef PRE
 }
 
+/* A :BPUN the @ prompt's program look-up found is read as LOAD-BINARY reads it
+ * (mon_command_load_binary_path; sintranx BUGS S98). LOAD-BINARY never reads the action word after
+ * the checksum (S3CP 071001B-071106B; lane 2 started ACCOUNTS-2183A, DUMPFL-2327A, F32-EXTR-2232B,
+ * whose action words are not 0: nd-lang docs/measurements/bpun-start-s98-2026-12-13.md), and a
+ * file with no 125001B in its preamble gives END OF FILE (LBN on lane 2). */
+static void binary_program(void)
+{
+#define PRE(start) NL "001000/" NL "000000" NL "125001" NL start NL "001000"
+    char path[256];
+    bpun("LANE2/LBX.BPUN", PRE("000100"), 0100u, 'X', false);
+    (void)snprintf(path, sizeof path, "%s/LANE2/LBX.BPUN", s_root);
+    FILE *f = fopen(path, "r+b");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    (void)fseek(f, -2L, SEEK_END);
+    (void)fputc(046114 >> 8, f); /* DUMPFL-2327A's action word */
+    (void)fputc(046114 & 0377, f);
+    (void)fclose(f);
+    char why[256] = "";
+    s_n = 0;
+    s_out[0] = '\0';
+    int r = mon_command_load_binary_path(path, why, sizeof why);
+    const MonBinary *b = mon_command_binary();
+    int ok = r == MON_COMMAND_BINARY && s_out[0] == '\0' && b != NULL && b->place && b->address == 0100u &&
+             b->count == 5u && b->start && b->start_address == 0100u;
+    if (!ok)
+    {
+        printf("got %d [%s] %s\n", r, s_out, why);
+    }
+    check(ok, "a found :BPUN with action word 46114B starts at its preamble's address");
+    (void)snprintf(path, sizeof path, "%s/LANE2/LBN.BPUN", s_root);
+    s_n = 0;
+    s_out[0] = '\0';
+    r = mon_command_load_binary_path(path, why, sizeof why);
+    ok = r == MON_COMMAND_DONE && strcmp(s_out, NL "END OF FILE" NL NL) == 0 && mon_command_binary() == NULL;
+    if (!ok)
+    {
+        printf("got %d [%s] %s\n", r, s_out, why);
+    }
+    check(ok, "a found :BPUN with no 125001B in its preamble: END OF FILE");
+#undef PRE
+}
+
 int main(void)
 {
     setup();
@@ -3094,6 +3139,7 @@ int main(void)
     friends();
     list_rt_commands();
     binary_commands();
+    binary_program();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

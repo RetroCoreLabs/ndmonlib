@@ -88,12 +88,10 @@ static int not_measured(char* why, size_t why_max, const char* text) {
     return MON_COMMAND_NOT_SUPPORTED;
 }
 
+static int binary_read_host(const char* path, bool load, char* why, size_t why_max);
+
 int mon_binary_read(const char* spec, bool load, char* why, size_t why_max) {
     char path[1024];
-    uint8_t* data = NULL;
-    size_t n = 0;
-    Bytes b;
-    uint16_t w, start = 0, address, count, sum = 0, checksum;
     binary_clear();
     /* Lane 2: an empty answer to FILE NAME: of LOAD-BINARY and PLACE-BINARY gave AMBIGUOUS FILE NAME
      * (the file layer stops an empty name by name for other commands; this one was measured). */
@@ -108,6 +106,21 @@ int mon_binary_read(const char* spec, bool load, char* why, size_t why_max) {
         snprintf(why, why_max, "a file name with SINTRAN error %oB at MON 50B (not measured)", (unsigned)r);
         return MON_COMMAND_NOT_SUPPORTED;
     }
+    return binary_read_host(path, load, why, why_max);
+}
+
+int mon_command_load_binary_path(const char* host_path, char* why, size_t why_max) {
+    binary_clear();
+    if (!host_path || host_path[0] == '\0') return not_measured(why, why_max, "no :BPUN file given");
+    return binary_read_host(host_path, true, why, why_max);
+}
+
+/* The steps after the open (071013B-071016B): path is the host file the file layer gave. */
+static int binary_read_host(const char* path, bool load, char* why, size_t why_max) {
+    uint8_t* data = NULL;
+    size_t n = 0;
+    Bytes b;
+    uint16_t w, start = 0, address, count, sum = 0, checksum;
     if (mon_file_host_load(path, 1u << 20, &data, &n) != 0)
         return not_measured(why, why_max, "a :BPUN file the file layer could not read");
     b.p = data;
