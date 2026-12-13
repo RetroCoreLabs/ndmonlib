@@ -524,8 +524,9 @@ Measured on lane 2 with nd-lang probe MONWD from terminal 1 and from telnet term
   for no such user, 073B for RT. Stop by name: a user in a directory other than 0, a name with a
   directory, a remote system or a colon, no apostrophe in 16 bytes, a byte with bit 7 set.
 - 254B GetErrorDevice from the ND-100: A 1, D the RT description of terminal 1's background program,
-  T X as loaded, P+1, from terminal 1 and terminal 39. Stop by name: the error device set to another
-  device, no user on terminal 1.
+  T X as loaded, P+1, from terminal 1 and terminal 39. With nobody on terminal 1 (measured 2026-12-13 from
+  terminal 39 after terminal 1 logged out, nd-lang `docs/measurements/moncall-254b-no-user-on-1-lane2-2026-12-13.md`):
+  A 1, D 0, P+1; built. Stop by name: the error device set to another device.
 - 152B, 250B and 254B from the ND-500: no form measured; each stops by name (they gave -1 before).
 - 60B N500M (8 programs: ND-500-MONITOR, ND-500-MON-J04, NFS-PLACE-*, SYSTEM-CONFIG, OEP-PERFO-A00)
   is the ND-500 control interface, 67 functions through a parameter list; not measured, no form.

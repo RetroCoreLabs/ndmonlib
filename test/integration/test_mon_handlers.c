@@ -2167,8 +2167,11 @@ static void test_nd100_254B_152B_250B(void) {
           "ND-100 254B with error device 5: not measured, stops by name (M104)");
     mon_system()->error_device_set = false;
     console->logged_in = false;
-    check(nd100_regs(&ctx, &c, 0254, 011, 044) == MON_ERROR && ctx.halt_requested,
-          "ND-100 254B with no user on terminal 1: not measured, stops by name (M104)");
+    /* nd-lang probe MONWD on terminal 39 after terminal 1 logged out (WHO-IS-ON: 39 and 670 only;
+     * docs/measurements/moncall-254b-no-user-on-1-lane2-2026-12-13.md): A 1, D 0, T X as loaded, P+1 */
+    check(nd100_regs(&ctx, &c, 0254, 011, 044) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 1 && c.d == 0 && c.t == 033 && c.x == 044,
+          "ND-100 254B with no user on terminal 1: A 1, D 0, P+1 (MONWD a, terminal 1 logged out)");
     console->logged_in = true;
 
     /* 152B: A a list, word 0 the address of the cell with the RT description address */

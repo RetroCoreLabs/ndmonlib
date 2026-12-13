@@ -96,11 +96,13 @@ calling:
     measured:
       - what: 'A D T X 11 22 33 44, SYSTEM logged in on terminal 1, the error device never set: back at P+1 with A 1 and D 023337B (BAK01, terminal 1 background program), T X as loaded; the same from terminal 1 and from terminal 39 (whose own RT description, by 30B, was 023365B, BAK02).'
         evidence: 'nd-lang tools/image/nd100-probes/MONWD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, run on terminal 1 and on telnet terminal 39, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch3-2026-12-09.md)'
+      - what: 'A D T X 11 22 33 44, nobody on terminal 1 (SYSTEM had logged out there; WHO-IS-ON showed 39 and 670 only), run on terminal 39: back at P+1 with A 1 and D 0, T X as loaded.'
+        evidence: 'nd-lang tools/image/nd100-probes/MONWD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-13 (nd-lang docs/measurements/moncall-254b-no-user-on-1-lane2-2026-12-13.md)'
     available: true
     params: []
     result:
       - {name: ErrorDevice, reg: A, source: {doc: manual, example: mac, note: 'MON 254 / STA ERDEV; MONWD row a: 1'}}
-      - {name: RTProgram, reg: D, source: {doc: manual, example: mac, note: 'COPY SD DA / STA RTPRO; MONWD row a: 023337B from terminals 1 and 39'}}
+      - {name: RTProgram, reg: D, source: {doc: manual, example: mac, note: 'COPY SD DA / STA RTPRO; MONWD row a: 023337B from terminals 1 and 39; 0 with nobody on terminal 1'}}
     return:
       form: no_skip
       source: {doc: manual, example: mac, note: 'no JMP ERROR after MON 254; MONWA and MONWD: P+1'}
@@ -114,3 +116,8 @@ changes:
     old: (none)
     new: 'calling.nd100: no parameters; A the error device, D the RT description address; back at P+1'
     why: '6 ND-100 programs of the sintranx sweep stopped for want of it; measured on lane 2 with nd-lang probe MONWD from terminals 1 and 39'
+  - date: '2026-12-13'
+    field: calling.nd100.measured
+    old: (only a user on terminal 1)
+    new: 'nobody on terminal 1: A 1, D 0, P+1'
+    why: 'measured on lane 2 for the sintranx B2 sweep stop (sintranx BUGS S85, seven programs)'
