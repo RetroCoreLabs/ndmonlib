@@ -13580,6 +13580,7 @@
    ],
    "tests": [
     "test_guioi_217B",
+    "test_guioi_217B_terminal_scratch",
     "test_nd100_217B_67B_325B"
    ],
    "variants": null,
@@ -13606,6 +13607,11 @@
     },
     {
      "date": "2026-12-10",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-13",
      "what": null,
      "by": null
     }
