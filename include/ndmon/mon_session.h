@@ -155,10 +155,17 @@ typedef struct MonCallRegisters {
     uint16_t p, x, t, a, d, l, b;  /* ND-100; S is not given by the front ends */
 } MonCallRegisters;
 
+/* MonProgram.name holds the host path the loader gives: the root (at most MON_ROOT_PATH_MAX,
+ * 512) and the user's folder and file name after it. It was 64 bytes, which cut the path on
+ * macOS, whose temporary folder alone is some 50 characters, so the dump was named after a
+ * piece of "SYSTEM/" (sintranx BUGS S100). */
+#define MON_PROGRAM_NAME_MAX 640u
+
 typedef struct MonProgram {
     MonCpuKind       cpu;
     bool             loaded;          /* a loader has given the fields below */
-    char             name[64];        /* the file it was loaded from, as the loader names it */
+    char             name[MON_PROGRAM_NAME_MAX]; /* the file it was loaded from, as the loader
+                                          names it: a host path, root first */
     uint32_t         start_address;   /* ND-100: the :PROG start word; ND-500: not set */
     MonDomainInfo    domain;          /* ND-500: the domain placed (421B GetActiveSegment) */
     uint32_t         scratch_segments; /* ND-500: bit s set when 422B gave segment s (421B

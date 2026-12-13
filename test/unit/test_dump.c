@@ -419,6 +419,27 @@ static void test_refused(void)
     printf("     %s%s\n", res.name, res.why);
 }
 
+/* The loader gives the host path of the file; on macOS the temporary folder alone is some 50
+ * characters, so the path is longer than a short field and its last part, the name the dump is
+ * called after, must still be there (sintranx BUGS S100: the dumps were S-001 and SY-001, cut
+ * from "SYSTEM/"). */
+static void test_long_path(void)
+{
+    static MonSession s;
+    MonDumpResult res;
+    char path[400];
+    fixed_session(&s);
+    (void)snprintf(path, sizeof path, "/var/folders/2b/abcdefghijklmnopqrstuvwxyz0123456789ab/T/"
+                                      "sxrun1234abcdef/SYSTEM/LONGPATH.BPUN");
+    MonSession *before = mon_session_serve(&s);
+    mon_program_load(MON_CPU_ND100, path, 0);
+    (void)mon_session_serve(before);
+    check(strcmp(s.program.name, path) == 0, "a long host path is kept whole");
+    (void)whole(make(MON_DUMP_KIND_ND500, 1), &s, &res, NULL, NULL);
+    check(strcmp(res.name, "LONGPATH-001:DUMP") == 0, "the dump is named after the file at the path's end");
+    printf("     %s%s\n", res.name, res.why);
+}
+
 static void test_limit(void)
 {
     static MonSession s;
@@ -498,6 +519,7 @@ int main(int argc, char **argv)
     test_pieces();
     test_refused();
     test_limit();
+    test_long_path();
     test_command();
     (void)snprintf(cmd, sizeof cmd, "rm -rf '%s' '%s-DUMPS'", root, root);
     if (system(cmd) != 0) fprintf(stderr, "could not remove %s\n", root);
