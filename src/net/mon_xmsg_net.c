@@ -162,7 +162,7 @@ static void on_peer_reach(void *ctx, uint16_t peer_node)
      * (nd-lang xmsg-repeat-resend-2026-12-07.md section 4, runs B and E, one letter on a line that
      * stayed up). Two letters sent and resent together got the same: lane 2 answered 13h and both
      * programs printed "Remote system is not accessible", nothing resent (nd-lang
-     * docs/measurements/xmsg-resend-stops-lane2-2026-12-13.md run B). A letter of a cut line given
+     * docs/measurements/xsdrn-take-away-lane2-2026-12-13.md section 5, run B). A letter of a cut line given
      * back is not measured with it. */
     for (uint32_t j = 0; j < PENDING_MAX && !l->net->stopped; j++) {
         NetPending *p = &l->pending[j];
@@ -689,7 +689,7 @@ static void resend_due(MonXmsgNet *n, NetLink *l, uint32_t now_ms)
         if (!p) return;
         if (p->copies >= SENDS_MAX) {
             /* Other letters still waiting that are not giving up at this moment too. Lane 2 run A2 (nd-lang
-             * docs/measurements/xmsg-resend-stops-lane2-2026-12-13.md): two letters sent together, resent
+             * docs/measurements/xsdrn-take-away-lane2-2026-12-13.md section 5, run A2): two letters sent together, resent
              * together, were both given back XERNA; a letter giving up while another is still on an
              * earlier copy was not measured. */
             uint32_t others = 0;

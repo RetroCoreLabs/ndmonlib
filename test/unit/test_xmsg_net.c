@@ -2175,7 +2175,7 @@ static void test_resend_on_an_up_line(void)
 }
 
 /* ---- part 14: two letters without their acknowledgement on a line that stays up ----
- * nd-lang docs/measurements/xmsg-resend-stops-lane2-2026-12-13.md run A2: two XMSG-COMMAND programs on
+ * nd-lang docs/measurements/xsdrn-take-away-lane2-2026-12-13.md section 5, run A2: two XMSG-COMMAND programs on
  * lane 2 (100), on the console and terminal 2, each sent DEFINE-SYSTEM-ROUTE to 901, whose LAPB took
  * every frame but which acknowledged nothing. The two letters left together (64.341, Flags1 0000 and
  * 0001), were sent again together 19.8-19.9 s apart three times (84.176, 104.107, 124.040), each time in
