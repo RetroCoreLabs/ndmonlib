@@ -310,6 +310,10 @@ typedef struct MonSession {
     /* The end of the time a 104B or 267B waits for, made again in slices (mon_clock_hold_call_until):
      * monotonic nanoseconds (mon_clock.c monotonic_ns). Valid while the same call is made again (MonContext.wait_retry). */
     int64_t       hold_deadline_ns;
+    /* A HOLD given through 70B from an ND-100 program waits in that 70B call (mon_command_line_nd100):
+     * true from the HOLD's first entry until the wait is over, so the call made again after a slice of the
+     * wait goes on waiting instead of reading the line again. */
+    bool          command_hold_on;
     /* What the wait of a 104B looks at on the program's thread (mon_clock_hold_call,
      * mon_wait_time_or_typed): the run's stop flag, the own terminal's console and the number of
      * input bytes waiting when the wait was asked for. Written on the thread that makes the calls

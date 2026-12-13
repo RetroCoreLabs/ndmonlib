@@ -400,6 +400,53 @@ static int run_set_temporary_file(const Fields* f, const char* text, char* why, 
     return print_measured(r, seen, "SET-TEMPORARY-FILE", why, why_max);
 }
 
+/* SET-TEMPORARY-FILE through 70B from an ND-100 program (210636C00-IN-EN and COS-BAS-IN-E04 give
+ * SET-TEMPORARY-FILE "(SYSTEM)TEMP-FILE-36D:TEMP"). Lane 2, SYSTEM, a background program (nd-lang probe MPAE,
+ * docs/measurements/round22-lane2-2026-12-13.md section 2):
+ *   "(SYSTEM)MPAE:BRF" and "MPAE:MAC", files that are there: CR LF, FILE ALREADY EXISTS, CR LF;
+ *   "(SYSTEM)TEMP-FILE-MPAE:TEMP", no such file: nothing printed, and the file was there afterwards with 0 pages
+ *     and the indexed bit set (ndtool --stat on the pack) - the body's GCFIL made it and step 7 marked it
+ *     (L07 carve, NDInsight mon-analysis/233B-SetTemporaryFile/README.md section 2; mon_file_set_temporary_new);
+ *   M5MACIMG:DATA, not in quotes, a file with a type: CR LF, FILE TYPE ALREADY DEFINED, CR LF;
+ *   MOZW1:DATA, not in quotes, no such file (probe MOZW): CR LF, NO SUCH FILE NAME, CR LF.
+ * Each came back at P+1 with A D T X as loaded. Not measured, so stopped by name: a name not in quotes that
+ * is marked (nothing above shows what a program then sees), and a name in quotes with something after it. */
+static int set_temporary_from_program(const char* params, char* why, size_t why_max) {
+    char name[FIELD_MAX];
+    const char* p = params ? params : "";
+    size_t n = 0;
+    int r;
+    while (*p == ' ') p++;
+    if (*p != '"') {
+        Fields f;
+        memset(&f, 0, sizeof f);
+        if (cut(p, &f) != 0 || f.n != 1)
+            return no(why, why_max, "SET-TEMPORARY-FILE through 70B with other than one file name (not measured)");
+        r = mon_file_find_for_temporary(field(&f, 0), why, why_max);
+        if (r == 0)
+            return no(why, why_max, "SET-TEMPORARY-FILE through 70B of a file not in quotes that can be marked "
+                                    "(not measured)");
+        if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+        if (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_FILE_TYPE_DEFINED) return refuse((uint32_t)r);
+        return no(why, why_max, "SET-TEMPORARY-FILE through 70B: an answer not measured from a program");
+    }
+    p++;
+    while (*p && *p != '"') {
+        if (n + 1u >= sizeof name) return no(why, why_max, "SET-TEMPORARY-FILE through 70B: a name this long");
+        name[n++] = (char)toupper((unsigned char)*p++);
+    }
+    name[n] = '\0';
+    if (*p != '"') return no(why, why_max, "SET-TEMPORARY-FILE through 70B with no closing quote (not measured)");
+    p++;
+    while (*p == ' ') p++;
+    if (*p) return no(why, why_max, "SET-TEMPORARY-FILE through 70B with more after the quoted name (not measured)");
+    r = mon_file_set_temporary_new(name, why, why_max);
+    if (r == 0) return MON_COMMAND_DONE;
+    if (r == MON_FILE_CREATE_EXISTS) return refuse(MON_ERR_FILE_ALREADY_EXISTS);
+    if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+    return no(why, why_max, "SET-TEMPORARY-FILE through 70B: an answer not measured from a program");
+}
+
 /* RELEASE-DIRECTORY: lane 2, LANE2 (nd-lang docs/measurements/ranked-70b-commands-lane2-2026-12-13.md,
  * command file RNK1) and as SYSTEM (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md
  * section 5): a name that is not entered printed a blank line and DIRECTORY NOT ENTERED (026B); no name
@@ -2449,6 +2496,32 @@ static int run_hold(const Fields* f, const char* text, char* why, size_t why_max
     return MON_COMMAND_WAIT;
 }
 
+/* HOLD through 70B from an ND-100 program (BACKGAMMON gives HOLD 1,1). Lane 2, SYSTEM, a background program
+ * (nd-lang probe MPAF cases 2 and 3, docs/measurements/round22-lane2-2026-12-13.md section 1): HOLD 1,1 and
+ * HOLD 2,2 printed nothing (the @ prompt prints an empty line first) and came back at P+1 with A D T X as
+ * loaded. The wait is the command body's MON 104B with the two numbers (L07 carve 052017B, as at the @ prompt);
+ * how long it lasted was not timed in that probe. The program waits in the call (mon_command_line_nd100).
+ * Only decimal counts 1 to 32767 with units 1 to 4 are taken; a count of 0, an octal or negative count, a third
+ * parameter and a unit out of range were not measured from a program and stop by name. */
+static int hold_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    long count, unit;
+    if (cut(params ? params : "", &f) != 0 || f.n != 2)
+        return no(why, why_max, "HOLD through 70B with other than two parameters (not measured)");
+    if (!decimal(field(&f, 0), &count) || !decimal(field(&f, 1), &unit))
+        return no(why, why_max, "HOLD through 70B with a parameter that is not a decimal number (not measured)");
+    if (count < 1 || count > 32767)
+        return no(why, why_max, "HOLD through 70B with a count outside 1 to 32767 (not measured)");
+    if (unit < 1 || unit > 4) return no(why, why_max, "HOLD through 70B with time unit 0 or above 4 (not measured)");
+    s_hold_ms = mon_clock_hold_ms((int32_t)count, (int32_t)unit);
+    return MON_COMMAND_WAIT;
+}
+
+long long mon_command_hold_wait_ms(void) {
+    return s_hold_ms;
+}
+
 /* After an ESCAPE: at the @ prompt one empty line, then the prompt (HOLD 40,2 on lane 2). In a MODE job (HOLD 40,2
  * in HLDM2:MODE) two, and the job ended: the line after the HOLD was not carried out and no BATCH JOB ABORTED was
  * printed; the second line and the end are those of the restart after an abort (mon_mode_escape). ESCAPE in a job
@@ -2568,18 +2641,12 @@ static const char* own_text(const char* text) {
 /* OPERATOR <text> (L07 OPERA 074752B): to the error device an empty line, "***hh.mm.ss TERMINAL nnnnnnn:", the
  * text, an empty line. Lane 2: OPERATOR HELLO THERE on terminal 1, error device not set, printed it on terminal 1.
  * OPERATOR alone asks "MESSAGE: " and prints the answer the same way. Not measured, so stopped by name: another
- * terminal or an error device other than 1 (where the lines go), no text inside a MODE job, an empty answer. */
-static int run_operator(const Fields* f, const char* text, char* why, size_t why_max) {
+ * terminal or an error device other than 1 (where the lines go), no text inside a MODE job, an empty answer.
+ * Through 70B from an ND-100 program (operator_from_program) the text ends with one CR LF, not two. */
+static int operator_print(const char* text, bool from_program, char* why, size_t why_max) {
     char line[96];
     struct tm t;
     uint16_t dev = 1u;
-    (void)f;
-    text = own_text(text);
-    if (text[0] == '\0') {
-        if (mon_mode_running()) return no(why, why_max, "OPERATOR without a text inside a MODE job (not measured)");
-        snprintf(why, why_max, "MESSAGE: ");
-        return MON_COMMAND_ASK;
-    }
     if (mon_session()->terminal_no != 1u) return no(why, why_max, "OPERATOR on another terminal than 1 (not measured)");
     if (mon_error_device_get(&dev) && dev != 1u)
         return no(why, why_max, "OPERATOR with an error device other than 1 (not measured)");
@@ -2592,8 +2659,30 @@ static int run_operator(const Fields* f, const char* text, char* why, size_t why
         const char one[2] = {(char)toupper((unsigned char)*p), '\0'};
         mon_command_put_text(one);
     }
-    mon_command_put_text("\r\n\r\n");
+    mon_command_put_text(from_program ? "\r\n" : "\r\n\r\n");
     return MON_COMMAND_DONE;
+}
+
+static int run_operator(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    text = own_text(text);
+    if (text[0] == '\0') {
+        if (mon_mode_running()) return no(why, why_max, "OPERATOR without a text inside a MODE job (not measured)");
+        snprintf(why, why_max, "MESSAGE: ");
+        return MON_COMMAND_ASK;
+    }
+    return operator_print(text, false, why, why_max);
+}
+
+/* OPERATOR through 70B from an ND-100 program (FILE-TEST-48, FILE-TEST-32). Lane 2, SYSTEM on terminal 1, a
+ * background program (nd-lang probe MPAF case 1, docs/measurements/round22-lane2-2026-12-13.md section 1):
+ * OPERATOR HELLO FROM MPAF printed CR LF, "***09.34.22 TERMINAL      1:", CR LF, HELLO FROM MPAF and one CR LF
+ * (two at the @ prompt), back at P+1 with A D T X as loaded. OPERATOR with no text (SINTRAN would ask MESSAGE:)
+ * was not measured from a program. */
+static int operator_from_program(const char* params, char* why, size_t why_max) {
+    const char* text = own_text(params ? params : "");
+    if (text[0] == '\0') return no(why, why_max, "OPERATOR with no text through 70B (not measured)");
+    return operator_print(text, true, why, why_max);
 }
 
 /* SET-AVAILABLE (L07 SETAV 073654B): an empty line; the log-in is open on every terminal again. SET-AVAILABLE X
@@ -2690,7 +2779,7 @@ static const Row rows[] = {
      {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"RELEASE-DIRECTORY", PROMPT, NULL, run_release_directory, {"DIRECTORY NAME: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
-    {"SET-TEMPORARY-FILE", PROMPT, NULL, run_set_temporary_file, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED,
+    {"SET-TEMPORARY-FILE", PROMPT | MON_DOOR_70B_ND100, set_temporary_from_program, run_set_temporary_file, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED,
      false},
     {"TERMINAL-MODE", PROMPT | MON_DOOR_70B_ND100 | MON_DOOR_317B, mon_command_terminal_mode,
      run_terminal_mode, {"CAPITAL LETTERS? ", "DELAY AFTER CR? ", "STOP ON FULL PAGE? "}, false, false,
@@ -2781,8 +2870,8 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"CLOSE-FILE", PROMPT, NULL, run_close_file, {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"HOLD", PROMPT, NULL, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_ASKS, false},
-    {"OPERATOR", PROMPT, NULL, run_operator, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
+    {"HOLD", PROMPT | MON_DOOR_70B_ND100, hold_from_program, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_ASKS, false},
+    {"OPERATOR", PROMPT | MON_DOOR_70B_ND100, operator_from_program, run_operator, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SET-AVAILABLE", PROMPT, NULL, run_set_available, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SET-UNAVAILABLE", PROMPT, NULL, run_set_unavailable, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SCHEDULE", PROMPT, NULL, run_schedule, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},

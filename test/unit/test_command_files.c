@@ -18,6 +18,7 @@
 #include "ndmon/mon_session.h"
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_calling_gen.h"
+#include "ndmon/mon_clock.h"
 
 #include <ftw.h>
 #include <stdio.h>
@@ -635,6 +636,56 @@ static void test_capitals(void) {
             char why2[200];
             check(run(et, " RT,1", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
                   "70B ENABLE-TERM-HAND RT,1: not measured, stops by name");
+        }
+    }
+    /* OPERATOR, HOLD and SET-TEMPORARY-FILE through 70B from an ND-100 program (nd-lang probes MPAF and MPAE on
+     * lane 2, docs/measurements/round22-lane2-2026-12-13.md sections 1 and 2) */
+    {
+        const MonCommandFn op = mon_command_at_door("OPERATOR", MON_DOOR_70B_ND100);
+        check(op != NULL, "MPAF: OPERATOR has a 70B door");
+        if (op) {
+            char why2[200];
+            const int r = run(op, " HELLO FROM MPAF", why2, sizeof why2);
+            const char* tail = ":\r\nHELLO FROM MPAF\r\n";
+            check(r == MON_COMMAND_DONE && out_len > strlen(tail) && strncmp(out, "\r\n***", 5) == 0 &&
+                      strstr(out, " TERMINAL      1:\r\n") != NULL && strcmp(out + out_len - strlen(tail), tail) == 0,
+                  "MPAF 1: 70B OPERATOR HELLO FROM MPAF, one CR LF after the text");
+            check(run(op, "", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+                  "70B OPERATOR with no text: not measured, stops by name");
+        }
+        const MonCommandFn hd = mon_command_at_door("HOLD", MON_DOOR_70B_ND100);
+        check(hd != NULL, "MPAF: HOLD has a 70B door");
+        if (hd) {
+            char why2[200];
+            check(run(hd, " 1,1", why2, sizeof why2) == MON_COMMAND_WAIT && out_len == 0 &&
+                      mon_command_hold_wait_ms() == mon_clock_hold_ms(1, 1),
+                  "MPAF 2: 70B HOLD 1,1 prints nothing and waits one basic time unit");
+            check(run(hd, " 2,2", why2, sizeof why2) == MON_COMMAND_WAIT && out_len == 0 &&
+                      mon_command_hold_wait_ms() == mon_clock_hold_ms(2, 2),
+                  "MPAF 3: 70B HOLD 2,2 prints nothing and waits two seconds");
+            check(run(hd, " 0,1", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+                  "70B HOLD 0,1: not measured from a program, stops by name");
+        }
+        const MonCommandFn st = mon_command_at_door("SET-TEMPORARY-FILE", MON_DOOR_70B_ND100);
+        check(st != NULL, "MPAE: SET-TEMPORARY-FILE has a 70B door");
+        if (st) {
+            char why2[200];
+            expect_text(st, " \"(LANE2)TMPNEW:TEMP\"", MON_COMMAND_DONE, "", "MPAE 3: a new file in quotes, nothing printed");
+            check(exists("LANE2", "TMPNEW.TEMP"), "MPAE 3: TMPNEW:TEMP made");
+            expect_text(st, " tmpnew:temp", MON_COMMAND_DONE, "\r\nFILE TYPE ALREADY DEFINED\r\n",
+                        "the new file is marked: not in quotes, FILE TYPE ALREADY DEFINED (MPAE 4's answer)");
+            expect_text(st, " \"(LANE2)TMPNEW:TEMP\"", MON_COMMAND_DONE, "\r\nFILE ALREADY EXISTS\r\n",
+                        "MPAE 1: a file that is there, in quotes: FILE ALREADY EXISTS");
+            expect_text(st, " \"TMPNEW:TEMP\"", MON_COMMAND_DONE, "\r\nFILE ALREADY EXISTS\r\n",
+                        "MPAE 2: the same with no user part");
+            expect_text(st, " mozw1:data", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
+                        "MOZW 2: not in quotes, no such file: NO SUCH FILE NAME");
+            file("LANE2", "TMPOLD.DATA", "");
+            check(run(st, " tmpold:data", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+                  "70B SET-TEMPORARY-FILE of a file that can be marked, not in quotes: not measured, stops by name");
+            check(run(st, " \"NOTYPE\"", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0 &&
+                      !exists("LANE2", "NOTYPE.DATA") && !exists("LANE2", "NOTYPE.SYMB"),
+                  "70B SET-TEMPORARY-FILE of a new file with no type: not measured, nothing made");
         }
     }
     /* COPY-FILE through 70B from an ND-100 program (nd-lang probes MOYA cases 05 and 06, MOYJ, on lane 2,

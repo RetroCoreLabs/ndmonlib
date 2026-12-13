@@ -118,6 +118,10 @@ int mon_command_answer(const char* answer, MonCommandStep* step);
  * or MON_COMMAND_NOT_SUPPORTED with step->why for an end that was not measured. */
 int mon_command_wait_end(bool escaped, MonCommandStep* step);
 
+/* The wait, in milliseconds, of the last door function that answered MON_COMMAND_WAIT (HOLD through 70B
+ * from an ND-100 program: mon_command_line_nd100 then makes the program wait in the call). */
+long long mon_command_hold_wait_ms(void);
+
 /* MON_COMMAND_REMOTE (mon_command.h): LIST-FILES or COPY-FILE with a name on another system has
  * begun a job, and nothing waited for the other system. The host waits on the terminal's own
  * thread, never on the thread that owns the SINTRAN state (every other terminal's calls run there

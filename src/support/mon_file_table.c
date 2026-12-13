@@ -1362,16 +1362,18 @@ static int file_type_word(const char* host_path, uint32_t* word, char* why, size
     return 0;
 }
 
-int mon_file_set_temporary(const char* spec, char* why, size_t why_max) {
+/* The checks of SET-TEMPORARY-FILE before the mark (S3FS 120246B-120373B): 0 with the host path in found and
+ * the type word in *word when the file can be marked, else the answer (a SINTRAN error number or
+ * MON_FILE_DELETE_STOP with why set). */
+static int temporary_check(const char* spec, char* found, size_t found_max, uint32_t* word, char* why,
+                           size_t why_max) {
     SintranFileName fn;
     char me_upper[SINTRAN_MAX_USER + 1];
-    char found[512];
     char text[1200];
-    uint32_t word = 0;
     /* The name is looked up as DELETE-FILE does it (find_existing); a name with no type is NAME:SYMB
      * (lane 2, STF2: SET-TEMPORARY-FILE TS marked TS:SYMB; TD with only TD:DATA there gave 056B),
      * not :DATA as the manual says. (NOUSER)X:DATA gave 047B and T#D:DATA 021B. */
-    int r = find_existing(spec, 0, "SYMB", &fn, me_upper, found, sizeof found, why, why_max);
+    int r = find_existing(spec, 0, "SYMB", &fn, me_upper, found, found_max, why, why_max);
     if (r) return r;
     /* Another user's file (S3FS GFIAC, its answer with bit 4 gives 070B at 120356B) was not
      * measured. */
@@ -1379,10 +1381,52 @@ int mon_file_set_temporary(const char* spec, char* why, size_t why_max) {
         return delete_stop(why, why_max, "SET-TEMPORARY-FILE of another user's file was not measured");
     if (file_is_open(found))
         return delete_stop(why, why_max, "SET-TEMPORARY-FILE of a file that is open was not measured");
-    if (file_type_word(found, &word, text, sizeof text) != 0) return delete_stop(why, why_max, text);
+    if (file_type_word(found, word, text, sizeof text) != 0) return delete_stop(why, why_max, text);
     /* S3FS 120366B-120373B: the type word shifted left 4 not 0 (any of bits 0-11) gives 103B.
      * Lane 2: a file made temporary before, a contiguous file, an indexed file with a page. */
-    if (word & 07777u) return MON_ERR_FILE_TYPE_DEFINED;
+    if (*word & 07777u) return MON_ERR_FILE_TYPE_DEFINED;
+    return 0;
+}
+
+int mon_file_find_for_temporary(const char* spec, char* why, size_t why_max) {
+    char found[512];
+    uint32_t word = 0;
+    return temporary_check(spec, found, sizeof found, &word, why, why_max);
+}
+
+/* SET-TEMPORARY-FILE of a name in quotes, a new file: the body's GCFIL (L07 064670B) makes the file, then the
+ * mark as for one that is there. Lane 2 through 70B (nd-lang probe MPAE, round22-lane2-2026-12-13.md
+ * section 2): "(SYSTEM)TEMP-FILE-MPAE:TEMP" made the file with 0 pages and the indexed bit; a name in quotes
+ * of a file that is there gave FILE ALREADY EXISTS (MON_FILE_CREATE_EXISTS here). Not measured, stop by name:
+ * a name with no type, a version, another user. */
+int mon_file_set_temporary_new(const char* spec, char* why, size_t why_max) {
+    SintranFileName fn;
+    char path[1024];
+    char text[1200];
+    const char* me = mon_config_get_current_user();
+    int r = mon_check_sintran_name(spec, &fn, why, why_max);
+    if (r == MON_NAME_NOT_MEASURED) return MON_FILE_DELETE_STOP;
+    if (r) return delete_stop(why, why_max, "SET-TEMPORARY-FILE of a new file with a character the name check "
+                                            "refuses: not measured");
+    if (!fn.type[0]) return delete_stop(why, why_max, "SET-TEMPORARY-FILE of a new file with no type: not measured");
+    if (fn.version) return delete_stop(why, why_max, "SET-TEMPORARY-FILE of a new file with a version: not measured");
+    if (!me || !me[0]) return delete_stop(why, why_max, "no logged-in user is set");
+    if (fn.user[0] && strcasecmp(fn.user, me) != 0)   /* fn.user is in capitals; me as configured */
+        return delete_stop(why, why_max, "SET-TEMPORARY-FILE of a new file of another user: not measured");
+    if (mon_translate_path(fn.name, fn.type, path, sizeof path) != 0)
+        return delete_stop(why, why_max, "SET-TEMPORARY-FILE: a file name that cannot be placed in a folder here");
+    r = mon_file_create_pages(path, false, 0u, text, sizeof text);
+    if (r == MON_FILE_CREATE_EXISTS) return r;
+    if (r != 0) return delete_stop(why, why_max, text);
+    return mon_file_set_temporary(spec, why, why_max);
+}
+
+int mon_file_set_temporary(const char* spec, char* why, size_t why_max) {
+    char found[512];
+    char text[1200];
+    uint32_t word = 0;
+    const int r = temporary_check(spec, found, sizeof found, &word, why, why_max);
+    if (r) return r;
     /* S3FS 120376B-120401B: word OR bit 8 OR bit 3; FILE-STATISTICS then showed (INDEXED FILE)
      * (TEMPORARY FILE). */
     word |= (uint32_t)(FILETYPE_TEMPORARY | FILETYPE_INDEXED);

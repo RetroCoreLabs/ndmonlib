@@ -315,7 +315,7 @@ static int ue_table_save(const uint16_t table[UE_TABLE_WORDS]) {
  *   T 2, 3, 400B: 311B at P+1, D T X unchanged; T 177777B: 174B at P+1.
  * A free terminal's UE area lives in its datafield record (MonDeviceRecord.ue_data).
  * Stopped by name, not measured: a terminal with a user logged in on it, the caller's own terminal
- * number other than 1, function 7 a second time, functions 3 and 4 with bit 1 clear, 5 and 8; and a
+ * number other than 1, functions 3 and 4 with bit 1 clear, 5 and 8; and a
  * device that is neither a terminal nor on ndmonlib's tables of defined devices, since whether LOGPH
  * finds a datafield for it is not known here (lane 2 gave 311B for 400B and 174B for 177777B). */
 static MonResult ue_other_device(MonContext* ctx, MonArgs_321B* a, uint32_t fn, uint32_t t) {
@@ -356,12 +356,10 @@ static MonResult ue_other_device(MonContext* ctx, MonArgs_321B* a, uint32_t fn, 
             rec->ue_data[i] = (uint16_t)(((uint16_t)bytes[2u * i] << 8) | bytes[2u * i + 1u]);
         }
     } else if (fn == 7u) {
-        if (rec->ue_last_error_read) {
-            snprintf(why, sizeof why, "UEAdministrator (321B) function 7 with T %oB a second time: not measured", t);
-            mon_request_halt(ctx, why);
-            return MON_ERROR;
-        }
-        static const uint8_t first[6] = {0u, 0u, 0u, 3u, 0u, 0u};   /* 0, 3, 0 (MOZY 1, R21A 1 and 7) */
+        /* 0, 3, 0 the first time (MOZY 1, R21A 1 and 7), and the same again: nd-lang probe MPAD on lane 2
+         * (docs/measurements/round22-lane2-2026-12-13.md section 3) gave the skip, A D T as loaded and 0, 3, 0
+         * for T 7 twice and T 44B twice in one program, nobody logged in on either terminal. */
+        static const uint8_t first[6] = {0u, 0u, 0u, 3u, 0u, 0u};
         mon_area_put(&a->Data, first, sizeof first);
         rec->ue_last_error_read = true;
     } else if (fn == 6u) {

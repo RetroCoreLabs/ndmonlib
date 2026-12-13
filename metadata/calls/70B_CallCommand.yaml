@@ -231,6 +231,8 @@ emulation:
 calling:
   nd100:
     measured:
+      - what: 'OPERATOR HELLO FROM MPAF: CR LF, ***hh.mm.ss TERMINAL      1:, CR LF, the text, one CR LF (two at the @ prompt); HOLD 1,1 and HOLD 2,2: nothing printed; SET-TEMPORARY-FILE "(SYSTEM)MPAE:BRF" and "MPAE:MAC" (files there): FILE ALREADY EXISTS; "(SYSTEM)TEMP-FILE-MPAE:TEMP" (no such file): nothing printed, the file made with 0 pages and marked; M5MACIMG:DATA: FILE TYPE ALREADY DEFINED; (SYSTEM)NOSUCH-MPAG: "(SYSTEM)NOSUCH-MPAG" and NO SUCH FILE NAME with no empty line first; (SYSTEM)PMPAF started that program and the caller ended. All at P+1 with A D T X as loaded'
+        evidence: 'nd-lang docs/measurements/round22-lane2-2026-12-13.md sections 1, 2 and 4, probes MPAF, MPAE, MPAG (SINTRAN III VSX/500 L on nd100x, lane 2, SYSTEM, a background program); the new file checked with ndtool --stat on the pack'
       - what: 'CREATE-FILE M70-A:DATA,0 made the file; again: an empty line and FILE ALREADY EXISTS; a page count X: NOT DECIMAL NUMBER; XYZZY-QUUX 1: SINTRAN printed "XYZZY-QUUX" and NO SUCH FILE NAME (the word taken as a program name); every case came back at P+1'
         evidence: 'nd-lang tests/moncall/golden/nd100/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
       - what: 'Cases 13 to 28, DELETE-FILE: the same answers as on the ND-500 (see emulation.observed_calls), run as SYSTEM; NOT DIRECTORY ACCESS also for SYSTEM; every case came back at P+1'
@@ -346,3 +348,8 @@ changes:
     old: (no case with a ( or a leading space in the name)
     new: 'MONNC, MONND: CC(X) is CC, a leading space the empty name, TERMINAL-MODE-MODE TOO LONG PARAMETER'
     why: 'ndmonlib BUGS M120: the ND-100 70B name lookup is now SINCO and COMAB as at the @ prompt'
+  - date: '2026-12-13'
+    field: calling.nd100.measured
+    old: (OPERATOR, HOLD and SET-TEMPORARY-FILE not measured through 70B)
+    new: 'MPAF, MPAE, MPAG: OPERATOR, HOLD 1,1 and 2,2, SET-TEMPORARY-FILE with a name in quotes and not, a (USER) part in a program name'
+    why: 'the owner-style test of 2026-12-13 stopped FILE-TEST-48, BACKGAMMON, 210636C00-IN-EN and COS-BAS-IN-E04 there; ndmonlib builds the measured forms, the rest stops by name'

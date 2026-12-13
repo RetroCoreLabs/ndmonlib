@@ -3156,6 +3156,19 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested &&
                   c.a == 03200 && c.d == 1 && c.t == 2 && c.x == 3,
               "ND-100 70B TERMINAL-MODE,,N,N,,: carried out, P+1, A D T X as loaded (MONQJ 04)");
+        /* MPAF 02 (nd-lang docs/measurements/round22-lane2-2026-12-13.md section 1): HOLD 1,1 through 70B printed
+         * nothing, P+1, A D T X as loaded, after the wait (here the call waits on the host clock itself) */
+        m50_text(03200, "HOLD 1,1'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested &&
+                  c.a == 03200 && c.d == 1 && c.t == 2 && c.x == 3 && !mon_session()->command_hold_on,
+              "ND-100 70B HOLD 1,1: waited, P+1, A D T X as loaded (MPAF 02)");
+        m50_text(03200, "HOLD 0,1'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+              "ND-100 70B HOLD 0,1: not measured from a program, stops by name");
         /* MONQW 01 to 03: CC <Cob-Gen> CC, CC, CC HELLO printed nothing, P+1, A D T X as loaded */
         {
             static const char* const cc[] = {"CC <Cob-Gen> CC'", "CC'", "CC HELLO'"};
@@ -3437,9 +3450,12 @@ static void test_nd100_50B(void) {
                 ok = u == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 7 && c.t == 044
                      && m50_mem[03600] == 0 && m50_mem[03601] == 3 && m50_mem[03602] == 0 && m50_mem[03603] == 07777;
                 check(ok, "ND-100 321B function 7 T 44B: 0 3 0, the skip (R21A 1)");
+                for (uint16_t k = 0; k < 040u; k++) { m50_mem[03600 + k] = 07777; }
                 UE_CALL(7, 044, 03600);
-                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-                      "ND-100 321B function 7 T 44B a second time: not measured, stops by name");
+                u = mon_nd100_dispatch(&ctx, &c);
+                ok = u == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 7 && c.t == 044
+                     && m50_mem[03600] == 0 && m50_mem[03601] == 3 && m50_mem[03602] == 0 && m50_mem[03603] == 07777;
+                check(ok, "ND-100 321B function 7 T 44B a second time: 0 3 0 again, the skip (MPAD 4)");
                 for (uint16_t k = 0; k < 040u; k++) { m50_mem[03600 + k] = 07777; }
                 UE_CALL(6, 7, 03600);
                 u = mon_nd100_dispatch(&ctx, &c);

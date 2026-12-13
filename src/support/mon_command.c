@@ -350,6 +350,26 @@ void mon_command_put_text(const char* s) {
     for (size_t i = 0; s[i]; i++) console_put(con, (unsigned char)s[i]);
 }
 
+/* The wait of a HOLD given through 70B (hold_from_program in mon_command_line.c: the command body's MON 104B,
+ * L07 carve 052017B). The first entry starts it; the call made again after each slice goes on with what is
+ * left (mon_clock_hold_call_typed, as 104B waits). A byte typed during it that is not an ESCAPE: the wait goes
+ * on. An ESCAPE during it was not measured from a program and stops by name. */
+static MonResult hold_wait(MonContext* ctx, const char* call) {
+    static char reason[160]; /* halt_reason is kept as a pointer */
+    MonSession* s = mon_session();
+    if (ctx->wait_retry && ctx->wait_result == MON_WAIT_WOKEN && mon_console_poll_user_break()) {
+        s->command_hold_on = false;
+        snprintf(reason, sizeof reason, "%s from an ND-100 program: ESCAPE during HOLD (not measured)", call);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    s->command_hold_on = true;
+    if (mon_clock_hold_call_typed(ctx, (int64_t)mon_command_hold_wait_ms(), call)) return MON_SUCCESS;
+    s->command_hold_on = false;
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
 MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_commands,
                                  const char* call) {
     static char reason[320]; /* halt_reason is kept as a pointer */
@@ -359,6 +379,10 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
     size_t vlen, i;
     char name[64];
     char why[120];
+
+    /* the same 70B made again during a HOLD's wait: go on waiting, the line is not read again */
+    if (ctx->wait_retry && mon_session()->command_hold_on) return hold_wait(ctx, call);
+    mon_session()->command_hold_on = false;
 
     p = line ? line : "";
     while (*p == ' ') p++;
@@ -427,6 +451,7 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
             int done = MON_COMMAND_NOT_SUPPORTED;
             const MonCommandFn fn = mon_command_at_door(command, MON_DOOR_70B_ND100);
             if (fn) done = fn(rest, why, sizeof why);
+            if (done == MON_COMMAND_WAIT) return hold_wait(ctx, call);
             if (done == MON_COMMAND_DONE) {
                 mon_set_success(ctx);
                 return MON_SUCCESS;

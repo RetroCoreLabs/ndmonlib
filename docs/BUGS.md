@@ -69,6 +69,12 @@ system's element (not seen on lane 2). Until then the privileged XFSIN stops by 
 
 ## M130 - a temporary file opened with access code 8 or 9 is not emptied at its close (closed, 2026-12-13)
 
+**2026-12-13, round 22:** SET-TEMPORARY-FILE through 70B from an ND-100 program is built (nd-lang probe MPAE,
+`docs/measurements/round22-lane2-2026-12-13.md` section 2): a name in quotes of a file that is there gives
+FILE ALREADY EXISTS; a name in quotes of no file makes it with 0 pages and marks it
+(mon_file_set_temporary_new); not in quotes: NO SUCH FILE NAME and FILE TYPE ALREADY DEFINED as measured. Open,
+stop by name: not in quotes and the file can be marked; in quotes with no type, a version or another user.
+
 - What happens: `close_host_file` (src/support/mon_file_table.c) empties a temporary file (MON 233B,
   SET-TEMPORARY-FILE) when it was open with access code 1 or 3, and keeps it for 0, 2, 4 and 5: what lane 2 did
   (nd-lang probes MOYS, MOYV, MOYW, docs/measurements/set-temporary-file-lane2-2026-12-13.md section 4). Codes 8
@@ -839,6 +845,10 @@ Open (kept as before the port, each named):
 
 ## M98 - OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program, SCHEDULE: built as measured; SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)
 
+**2026-12-13, round 22:** OPERATOR through 70B from an ND-100 program is built (nd-lang probe MPAF,
+`docs/measurements/round22-lane2-2026-12-13.md` section 1: the same lines, one CR LF after the text instead of
+two; test `command_files`). Open: OPERATOR with no text through 70B, and the cases below.
+
 Measured by SYSTEM on terminal 1 of lane 2 (nd-lang `docs/measurements/operator-available-schedule-2026-12-09.md`)
 and built in `mon_command_line.c`, `mon_login.c` (the refusal) and the 136B/137B handlers, with tests
 `command_line` (`operator_available`, `rt_on_off`) and `sessions` (the refusal in `log_in`). Open, each stops by name:
@@ -866,6 +876,12 @@ and built in `mon_command_line.c`, `mon_login.c` (the refusal) and the 136B/137B
 - SINTRAN-SERVICE-PROGRAM: an empty line and the prompt `*` measured; SEGMENT-WRITE-PROTECT not measured.
 
 ## M97 - HOLD, LIST-OPEN-FILES, CONNECT-FILE, CLOSE-FILE, LIST-BATCH-PROCESS, ABORT-BATCH, DELETE-REENTRANT at the @ prompt: built as measured; the cases below are open (open, 2026-12-09)
+
+**2026-12-13, round 22:** HOLD through 70B from an ND-100 program is built: nothing printed, the program waits
+in the 70B call (mon_command_line_nd100, MonSession.command_hold_on; nd-lang probe MPAF cases 2 and 3; tests
+`command_files`, `mon_handlers`). Open, stop by name: a count of 0, an octal or negative count, other than two
+parameters, unit 0 or above 4, and an ESCAPE during the wait - none measured from a program; how long the wait
+lasts was not timed on lane 2 (the body's 104B, as at the @ prompt).
 
 Measured by SYSTEM on terminal 1 of lane 2 (nd-lang `docs/measurements/commands-hold-files-batch-2026-12-09.md`)
 and built in `mon_command_line.c` with test `command_line` (`hold_files_batch`, 46 checks failed on the code
@@ -3632,6 +3648,11 @@ Also open: RT addresses other than the terminals' background programs stop by na
 gives -1 in A for an invalid one, but cannot be told apart from the RT programs not kept).
 
 ## M42 - 321B functions 1 and 2 from an ND-500 program did nothing (fixed 2026-12-02, parts open)
+
+**2026-12-13, round 22:** function 7 with T another terminal a second time is built: lane 2 gave 0, 3, 0 again,
+the skip, for T 7 twice and T 44B twice (nd-lang probe MPAD, `docs/measurements/round22-lane2-2026-12-13.md`
+section 3; test `mon_handlers`). Still open: a terminal with a user logged in on it (needs a second log-in on
+lane 2).
 
 What SINTRAN III does, measured on lane 2 (SINTRAN III VSX/500 L on nd100x) with a direct
 `call 37000000321B, 3, function, user, descriptor`, the form WP-500-N08 uses at 0x0809D6DC

@@ -310,6 +310,15 @@ int mon_file_set_access_letters(const char* spec, const char* const letters[3], 
  * set for what was not measured. */
 int mon_file_set_temporary(const char* spec, char* why, size_t why_max);
 
+/* The checks of mon_file_set_temporary alone, nothing marked: 0 when the file could be marked, else the
+ * same answers. */
+int mon_file_find_for_temporary(const char* spec, char* why, size_t why_max);
+
+/* SET-TEMPORARY-FILE of a name given in quotes: a new file is made with 0 pages and marked; a file that is
+ * there gives MON_FILE_CREATE_EXISTS (FILE ALREADY EXISTS, lane 2 through 70B, nd-lang probe MPAE). Else as
+ * mon_file_set_temporary. */
+int mon_file_set_temporary_new(const char* spec, char* why, size_t why_max);
+
 /* LIST-FILES, COPY-FILE and a program typed by name at the @ prompt, as SINTRAN III VSX/500 L
  * did them on lane 2 (nd-lang docs/measurements/sintran-commands-2026-12-02.md). Each returns
  * 0; a SINTRAN error number (decimal, as MON_ERR_*); or MON_FILE_DELETE_STOP with why set for
