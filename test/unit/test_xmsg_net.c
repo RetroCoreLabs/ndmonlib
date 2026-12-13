@@ -1907,6 +1907,222 @@ static void test_line_back_before_return(void)
     mon_xmsg_stop(kb);
 }
 
+#define RESEND_TEST_MS 19900u   /* nd-lang xmsg-repeat-resend-2026-12-07.md section 3 */
+
+/* ---- part 13: a letter without its acknowledgement on a line that stays up ----
+ * nd-lang docs/measurements/xmsg-repeat-resend-2026-12-07.md section 3: lane 2 (100) sent a datagram to
+ * 901, whose LAPB took every frame but which never sent the XMSG acknowledgement. Lane 2 sent the same
+ * bytes at the same Flags1 four times, 19.83-19.93 s apart, each in a new LAPB I-frame; about 20 s after
+ * the last one (79.7 s after the first) the letter came back to its port as XMTRE with XERNA (-25), with
+ * nothing on the wire; the next datagram to 901 began with a 19h FFFF again. The far end here is a bare
+ * LAPB link as system 901 that answers the reachability request with a 13h and acknowledges nothing at
+ * the XMSG level, as the capture program did. */
+static LapbLink raw;
+static byte_frame_rx raw_rx;
+static uint8_t raw_rx_buf[XMSG_LAPB_N1 + 4];
+static int raw_data_count;
+static uint32_t raw_data_ms[16];
+static uint16_t raw_data_flags1[16];
+static uint8_t raw_data_body[16][16];
+static size_t raw_data_len[16];
+static int raw_reach_count;
+static uint32_t raw_reach_ms[8];
+static uint32_t raw_now;
+
+static void raw_info(void *ctx, const uint8_t *info, size_t len)
+{
+    (void)ctx;
+    XmsgDatagram dg;
+    if (xmsg_dg_parse(info, len, &dg) != XMSG_OK) return;
+    if (dg.hdr.subtype == SINTRAN_SUBTYPE_REACH_REQUEST) {
+        if (raw_reach_count < 8) raw_reach_ms[raw_reach_count] = raw_now;
+        raw_reach_count++;
+        uint8_t *out = NULL;
+        size_t cap = 0;
+        if (lapb_tx_reserve(&raw, &out, &cap) != XMSG_OK) return;
+        const size_t n = xmsg_dg_write_short(out, (uint8_t)SINTRAN_SUBTYPE_REACH_REPLY, dg.hdr.src_node, 901u,
+                                             dg.hdr.flags1, 0x0001u);
+        if (lapb_tx_commit(&raw, n, raw_now) != XMSG_OK) lapb_tx_cancel(&raw);
+        return;
+    }
+    if (dg.hdr.subtype != SINTRAN_SUBTYPE_DATA || raw_data_count >= 16) return;
+    raw_data_ms[raw_data_count] = raw_now;
+    raw_data_flags1[raw_data_count] = dg.hdr.flags1;
+    raw_data_len[raw_data_count] = dg.body_len < 16u ? dg.body_len : 16u;
+    memcpy(raw_data_body[raw_data_count], dg.body, raw_data_len[raw_data_count]);
+    raw_data_count++;
+}
+
+/* Bytes from A to the bare link, and its frames back to A, until both are quiet. */
+static void raw_pump(MonXmsgNet *na, uint32_t t, int *bad)
+{
+    const char *why = "";
+    raw_now = t;
+    for (int round = 0; round < 50; round++) {
+        int moved = 0;
+        if (ab.len) {
+            uint8_t tmp[sizeof ab.buf];
+            const size_t n = ab.len;
+            memcpy(tmp, ab.buf, n);
+            ab.len = 0;
+            size_t off = 0;
+            while (off < n) {
+                size_t used = 0;
+                const byte_frame_rx_status st = byte_frame_rx_feed(&raw_rx, tmp + off, n - off, &used);
+                off += used;
+                if (st != BYTE_FRAME_RX_FRAME) continue;
+                size_t flen = 0;
+                const uint8_t *f = byte_frame_rx_frame(&raw_rx, &flen);
+                if (f) (void)lapb_rx_frame(&raw, f, flen, t);
+            }
+            moved = 1;
+        }
+        uint8_t frame[XMSG_LAPB_N1 + 4];
+        int fl;
+        while ((fl = lapb_pull_tx(&raw, frame, sizeof frame)) > 0) {
+            uint8_t enc[2 * (XMSG_LAPB_N1 + 8)];
+            const size_t el = byte_frame_encode_accm(frame, (size_t)fl, BYTE_FRAME_ACCM_NONE, true, enc, sizeof enc);
+            if (mon_xmsg_net_input(na, LU, enc, el, t, &why) != 1) *bad = 1;
+            moved = 1;
+        }
+        if (!moved) break;
+    }
+    if (*bad) printf("net stop: %s\n", why);
+}
+
+static void raw_pass(MonXmsgNet *na, uint32_t *t, uint32_t ms, int *bad)
+{
+    const char *why = "";
+    const uint32_t end = *t + ms;
+    while (*t < end) {
+        *t += 50u;
+        raw_now = *t;
+        (void)lapb_tick(&raw, *t);
+        if (mon_xmsg_net_tick(na, *t, &why) != 1) {
+            *bad = 1;
+            printf("net stop: %s\n", why);
+        }
+        raw_pump(na, *t, bad);
+    }
+}
+
+static void test_resend_on_an_up_line(void)
+{
+    const char *why = "";
+    int bad = 0;
+    uint32_t t = 0;
+    ab.len = 0;
+    raw_data_count = 0;
+    raw_reach_count = 0;
+    MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
+    MonXmsg *kb = mon_xmsg_start(901u, test_atim2);   /* for a port word on 901 only; never on the line */
+    MonXmsgNet *na = mon_xmsg_net_create(ka);
+    const MonXmsgLinkIo ioa = {&ab, pipe_write};
+    CHECK(mon_xmsg_net_link_add(na, LU, &ioa) == 1);
+    LapbConfig lc;
+    lapb_config_default(&lc, 901u);
+    CHECK(lapb_init(&raw, &lc, NULL, raw_info, NULL) == XMSG_OK);
+    CHECK(byte_frame_rx_init(&raw_rx, raw_rx_buf, sizeof raw_rx_buf, true) == 0);
+    CHECK(mon_xrout_start_link(ka, LU, &why) == 1);
+    raw_pump(na, t, &bad);
+    raw_pass(na, &t, 1000u, &bad);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1);
+
+    uint16_t pa = 0, pb = 0;
+    uint32_t mb = 0;
+    CHECK(mon_xmsg_open(ka, CLIENT, &pa) == 1);
+    CHECK(mon_xmsg_open(kb, SERVER, &pb) == 1);
+    CHECK(mon_xmsg_p2m(kb, SERVER, pb, &mb) == 1);
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "LOST!") == 1);
+    raw_pump(na, t, &bad);
+    raw_pass(na, &t, 200u, &bad);
+    CHECK(raw_reach_count == 1 && raw_data_count == 1);
+    const uint32_t first_ms = raw_data_ms[0];
+
+    /* 79 s: three resends, nothing back on the port yet. */
+    raw_pass(na, &t, first_ms + 79000u - t, &bad);
+    CHECK(bad == 0);
+    CHECK(raw_data_count == 4);
+    for (int i = 1; i < raw_data_count && i < 4; i++) {
+        const uint32_t gap = raw_data_ms[i] - raw_data_ms[i - 1];
+        CHECK(gap >= RESEND_TEST_MS && gap < RESEND_TEST_MS + 100u);
+        CHECK(raw_data_flags1[i] == raw_data_flags1[0]);
+        CHECK(raw_data_len[i] == 5u && memcmp(raw_data_body[i], "LOST!", 5u) == 0);
+    }
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) <= 0);
+
+    /* RESEND_MS after the last copy: back on its port, XMTRE with XERNA, the bytes unchanged; nothing
+     * more on the wire. */
+    raw_pass(na, &t, 1500u, &bad);
+    CHECK(bad == 0);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_TRE);
+    CHECK(r.status == MON_XE_RNA && r.length == 5u);
+    uint8_t got[8];
+    uint32_t nread = 0;
+    CHECK(mon_xmsg_read(ka, CLIENT, got, sizeof got, 0, &nread) == 1 && nread == 5u && memcmp(got, "LOST!", 5u) == 0);
+    (void)mon_xmsg_release(ka, CLIENT);
+    raw_pass(na, &t, 30000u, &bad);
+    CHECK(raw_data_count == 4 && raw_reach_count == 1);
+
+    /* The next letter to 901 begins with the reachability request again, on the same link. */
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "NEXT!") == 1);
+    raw_pump(na, t, &bad);
+    raw_pass(na, &t, 200u, &bad);
+    CHECK(bad == 0);
+    CHECK(raw_reach_count == 2 && raw_data_count == 5);
+    CHECK(raw_data_count == 5 && raw_reach_ms[1] <= raw_data_ms[4] && raw_data_len[4] == 5u &&
+          memcmp(raw_data_body[4], "NEXT!", 5u) == 0);
+
+    /* Section 4 (runs B and E): 901's own 19h FFFF while a letter waits for its acknowledgement, 8 s
+     * after it (run E: 1168.053 the letter, 1195.909 the 19h, after one resend). Lane 2 answers 13h and
+     * the letter comes back at once, XMTRE with XERNA, and is not sent again; the next datagram carries
+     * Flags1 0000 with no 19h of its own in front. */
+    /* NEXT! gets no acknowledgement either: its three resends, then it is back. */
+    raw_pass(na, &t, 81000u, &bad);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_TRE && r.status == MON_XE_RNA);
+    (void)mon_xmsg_release(ka, CLIENT);
+    CHECK(raw_data_count == 8);
+    /* A letter of its own makes the exchange again; it is acknowledged by nobody but goes first. */
+    const int data_before = raw_data_count;
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "WAIT!") == 1);
+    raw_pump(na, t, &bad);
+    raw_pass(na, &t, 8000u, &bad);
+    CHECK(raw_data_count == data_before + 1);
+    {
+        uint8_t *out = NULL;
+        size_t cap = 0;
+        CHECK(lapb_tx_reserve(&raw, &out, &cap) == XMSG_OK);
+        const size_t n = xmsg_dg_write_short(out, (uint8_t)SINTRAN_SUBTYPE_REACH_REQUEST, 100u, 901u, 0xFFFFu, 0x0001u);
+        CHECK(lapb_tx_commit(&raw, n, t) == XMSG_OK);
+    }
+    raw_pump(na, t, &bad);
+    raw_pass(na, &t, 200u, &bad);
+    CHECK(bad == 0);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_TRE);
+    CHECK(r.status == MON_XE_RNA && r.length == 5u);
+    CHECK(mon_xmsg_read(ka, CLIENT, got, sizeof got, 0, &nread) == 1 && nread == 5u && memcmp(got, "WAIT!", 5u) == 0);
+    (void)mon_xmsg_release(ka, CLIENT);
+    raw_pass(na, &t, 45000u, &bad);
+    CHECK(raw_data_count == data_before + 1);
+    const int reach_before = raw_reach_count;
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "AFTER") == 1);
+    raw_pump(na, t, &bad);
+    raw_pass(na, &t, 200u, &bad);
+    CHECK(bad == 0);
+    CHECK(raw_reach_count == reach_before && raw_data_count == data_before + 2);
+    CHECK(raw_data_count == data_before + 2 && raw_data_flags1[data_before + 1] == 0x0000u &&
+          memcmp(raw_data_body[data_before + 1], "AFTER", 5u) == 0);
+
+    mon_xmsg_net_destroy(na);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
+}
+
 int main(void)
 {
     test_against_capture_node();
@@ -1921,6 +2137,7 @@ int main(void)
     test_line_cut_and_back();
     test_line_cut_with_letter();
     test_line_back_before_return();
+    test_resend_on_an_up_line();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }
