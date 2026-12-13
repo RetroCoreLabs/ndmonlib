@@ -72,7 +72,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 21
+    "score": 22
    },
    {
     "octal": "336B",
@@ -5910,6 +5910,10 @@
      "available": true,
      "measured": [
       {
+       "what": "OPERATOR HELLO FROM MPAF: CR LF, ***hh.mm.ss TERMINAL      1:, CR LF, the text, one CR LF (two at the @ prompt); HOLD 1,1 and HOLD 2,2: nothing printed; SET-TEMPORARY-FILE \"(SYSTEM)MPAE:BRF\" and \"MPAE:MAC\" (files there): FILE ALREADY EXISTS; \"(SYSTEM)TEMP-FILE-MPAE:TEMP\" (no such file): nothing printed, the file made with 0 pages and marked; M5MACIMG:DATA: FILE TYPE ALREADY DEFINED; (SYSTEM)NOSUCH-MPAG: \"(SYSTEM)NOSUCH-MPAG\" and NO SUCH FILE NAME with no empty line first; (SYSTEM)PMPAF started that program and the caller ended. All at P+1 with A D T X as loaded",
+       "evidence": "nd-lang docs/measurements/round22-lane2-2026-12-13.md sections 1, 2 and 4, probes MPAF, MPAE, MPAG (SINTRAN III VSX/500 L on nd100x, lane 2, SYSTEM, a background program); the new file checked with ndtool --stat on the pack"
+      },
+      {
        "what": "CREATE-FILE M70-A:DATA,0 made the file; again: an empty line and FILE ALREADY EXISTS; a page count X: NOT DECIMAL NUMBER; XYZZY-QUUX 1: SINTRAN printed \"XYZZY-QUUX\" and NO SUCH FILE NAME (the word taken as a program name); every case came back at P+1",
        "evidence": "nd-lang tests/moncall/golden/nd100/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)"
       },
@@ -6066,11 +6070,16 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-13",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 21
+   "complexity": 22
   },
   {
    "octal": "71B",
@@ -19090,6 +19099,11 @@
     },
     {
      "date": "2026-12-12",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-13",
      "what": null,
      "by": null
     },
