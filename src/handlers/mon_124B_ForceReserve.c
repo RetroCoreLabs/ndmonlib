@@ -29,6 +29,7 @@
 #include "mon.h"
 #include "mon_calling_gen.h"
 #include "mon_file_table.h"
+#include "mon_illegal_call.h"
 #include "mon_rt.h"
 #include "mon_session.h"
 
@@ -40,7 +41,18 @@ MonResult mon_work_124B_ForceReserve(MonContext* ctx, MonArgs_124B* a) {
     const uint32_t io_flag = a->IOFlag;
     const unsigned address = (unsigned)a->RTProgram;
     if (self == NULL) {
-        mon_request_halt(ctx, "ForceReserve (124B) from a program that is not an RT program: not measured");
+        /* From a background program (not an RT program), measured on lane 2 with nd-lang probe MPAQ (SYSTEM on
+         * terminal 1, device 601B, input part, RT program 0; nd-lang docs/measurements/round24-lane2-2026-12-13.md):
+         * the program ended with "ERROR 00 AT 12; ILLEGAL MONITOR CALL" (the address after the MON), "124", and the
+         * runtime error report on the error device, as for 142B, 212B and 342B. Only those three parameters were
+         * measured; any other stops by name. */
+        if (device_no == 0601u && io_flag == 0u && address == 0u) {
+            mon_nd100_illegal_monitor_call(ctx, 0124u, "ForceReserve (124B) from a background program: ILLEGAL "
+                                                       "MONITOR CALL, the program ends");
+            return MON_SUCCESS;
+        }
+        mon_request_halt(ctx, "ForceReserve (124B) from a program that is not an RT program, other than device 601B "
+                              "input part and RT program 0: not measured");
         return MON_ERROR;
     }
     if (device_no != 0601u || io_flag != 0u) {

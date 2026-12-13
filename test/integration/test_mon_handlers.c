@@ -2280,6 +2280,17 @@ static void test_nd100_batch4(void) {
     check(nd100_end_call(&ctx, &c, 0212, 0300, 0264, 054) == MON_SUCCESS && ctx.program_ended && ctx.halt_requested &&
               strcmp(out_text, "\r\n  ERROR 00 AT     54; ILLEGAL MONITOR CALL\r\n    212\r\n\r\n") == 0,
           "ND-100 212B segment 5: ERROR 00 AT 54; ILLEGAL MONITOR CALL / 212, the program ends (MONGD)");
+    /* 124B ForceReserve from a background program (not an RT program), A the list of the addresses of 601B, 0, 0:
+     * the program ends with ERROR 00 AT 12; ILLEGAL MONITOR CALL / 124 (nd-lang probe MPAQ, round 24) */
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_mem[0300] = 0400; m50_mem[0301] = 0401; m50_mem[0302] = 0402;
+    m50_mem[0400] = 0601; m50_mem[0401] = 0; m50_mem[0402] = 0;
+    check(nd100_end_call(&ctx, &c, 0124, 0300, 3, 012) == MON_SUCCESS && ctx.program_ended && ctx.halt_requested &&
+              strcmp(out_text, "\r\n  ERROR 00 AT     12; ILLEGAL MONITOR CALL\r\n    124\r\n\r\n") == 0,
+          "ND-100 124B 601B 0 0 from a background program: ERROR 00 AT 12; ILLEGAL MONITOR CALL / 124 (MPAQ)");
+    m50_mem[0400] = 0600;
+    check(nd100_end_call(&ctx, &c, 0124, 0300, 3, 012) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended,
+          "ND-100 124B of another device from a background program: not measured, stops by name");
     /* 331B: A the parameter list, word 2 the address of the amount word. From a background program
      * of SYSTEM the amount word is set to 0 and the call is back at P+1 with A 106160B, D T X as
      * loaded, whatever the function (nd-lang MONHA rows a, b, d; 2026-12-10) */
@@ -3169,6 +3180,25 @@ static void test_nd100_50B(void) {
         c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
               "ND-100 70B HOLD 0,1: not measured from a program, stops by name");
+        /* MPAS (nd-lang docs/measurements/round24-lane2-2026-12-13.md): PRLS 2240B 1 through 70B, nothing holding the
+         * part, printed nothing, P+1, A D T X as loaded; a part that is held was not measured and stops by name */
+        m50_text(03200, "PRLS 2240B 1'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+        out_len = 0; out_text[0] = '\0';
+        mon_file_table_set_console(&capture_console);
+        {
+            const MonResult rp = mon_nd100_dispatch(&ctx, &c);
+            mon_file_table_set_console(NULL);
+            check(rp == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && c.a == 03200 && c.d == 1 && c.t == 2 &&
+                      c.x == 3 && out_text[0] == '\0',
+                  "ND-100 70B PRLS 2240B 1, the part not held: nothing printed, P+1, A D T X as loaded (MPAS)");
+        }
+        m50_text(03200, "PRLS 2240B'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+              "ND-100 70B PRLS with one parameter: not measured, stops by name");
         /* MONQW 01 to 03: CC <Cob-Gen> CC, CC, CC HELLO printed nothing, P+1, A D T X as loaded */
         {
             static const char* const cc[] = {"CC <Cob-Gen> CC'", "CC'", "CC HELLO'"};

@@ -65,13 +65,13 @@
     "score": 29
    },
    {
-    "octal": "50B",
-    "name": "OpenFile",
-    "score": 22
-   },
-   {
     "octal": "70B",
     "name": "CallCommand",
+    "score": 23
+   },
+   {
+    "octal": "50B",
+    "name": "OpenFile",
     "score": 22
    },
    {
@@ -5995,6 +5995,11 @@
    },
    "bugs": [
     {
+     "id": "M136",
+     "title": "70B OPERATOR with no text, HOLD with one parameter and HOLD alone from an ND-100 program: the question and the answer (open, 2026-12-13)",
+     "state": "open"
+    },
+    {
      "id": "M120",
      "title": "70B from an ND-100 program: the name read with SINCO/COMAB (fixed 2026-12-11; TOO LONG PARAMETER open)",
      "state": "open"
@@ -6090,7 +6095,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 22
+   "complexity": 23
   },
   {
    "octal": "71B",
@@ -8659,6 +8664,11 @@
    "changes": [
     {
      "date": "2026-12-06",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-13",
      "what": null,
      "by": null
     }
@@ -18693,6 +18703,11 @@
    },
    "bugs": [
     {
+     "id": "M135",
+     "title": "315B LAMUFunction: the function TELNET-SERV-B05 gives (12 octal, create temporary system LAMU) from an ND-100 program (open, 2026-12-13)",
+     "state": "open"
+    },
+    {
      "id": "M116",
      "title": "ND-100 form of 315B LAMUFunction (2026-12-11): the measured answers with no LAMU defined built; creating a LAMU and the rest open (open, 2026-12-11)",
      "state": "open"
@@ -18711,7 +18726,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 9
   },
   {
    "octal": "316B",

@@ -8,6 +8,28 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M136 - 70B OPERATOR with no text, HOLD with one parameter and HOLD alone from an ND-100 program: the question and the answer (open, 2026-12-13)
+
+Measured on lane 2 with nd-lang probe MPAP (SYSTEM on terminal 1, a background program, answers typed HELLO, 2, 1, 2;
+nd-lang `docs/measurements/round24-lane2-2026-12-13.md`). Each asked on the terminal, read the typed line and then
+did the command, back at P+1 with A D T X as loaded:
+- OPERATOR: `MESSAGE: `, HELLO typed and RETURN (echoed), then an empty line, `***09.34.28 TERMINAL      1:`, HELLO, CR LF
+  (the same lines as OPERATOR HELLO through 70B, operator_from_program);
+- HOLD 1: `TIME UNIT: `, 2 typed, nothing more printed;
+- HOLD: `NO. OF UNITS: `, 1, `TIME UNIT: `, 2, nothing more printed.
+ESCAPE at the question (round 23, probes MPAM, MPAO) gave USER BREAK AT the address. Not built: a 70B from an ND-100
+program has no way yet to ask and read a line on the terminal while the call waits (the @ prompt asks through its front
+end; MONED is static in mon_1B_InByte.c). Both cases still stop by name in operator_from_program and hold_from_program.
+
+## M135 - 315B LAMUFunction: the function TELNET-SERV-B05 gives (12 octal, create temporary system LAMU) from an ND-100 program (open, 2026-12-13)
+
+TELNET-SERV-B05 gives function 12B with 0, 6, 272B. Lane 2, nd-lang probe MPAR (SYSTEM on terminal 1, a background
+program; nd-lang `docs/measurements/round24-lane2-2026-12-13.md`): the skip return with A 0, D T X as loaded, and the
+cells written: Para2 177774B, Para3 6 (as it was), Para4 500B. With Para3 and Para4 0 the same function gave 277B
+(MONLC, M116). So function 12B made something (by the manual's list, 12B is "create temporary system LAMU"), and
+177774B and 500B are its answers; what they are (a LAMU number, a page) was not read in the carve, and no LAMU is kept
+here. Not built: it still stops by name in mon_work_315B_LAMUFunction. Next: carve the 315B worker's function 12B.
+
 ## M134 - 64B with a code above 377B: D after the call (open, 2026-12-13)
 
 64B from an ND-100 program with A 41102B (the code ID-SERVICE-B03 gives) printed CR LF, an empty text, CR LF and
@@ -1748,6 +1770,10 @@ NDInsight carve 036-S3TAD (124B A 110631B = device 601B, IOFlag 0, RT program 0;
 one address; 152B A 116050B = one address).
 
 Built 2026-12-06 (ND-100 calling forms in the YAML, both copies; test_calling test_105B_124B):
+
+- 124B from a background program (not an RT program), device 601B input part, RT program 0 (nd-lang probe MPAQ on
+  lane 2, round 24, 2026-12-13): the program ends with ERROR 00 AT n; ILLEGAL MONITOR CALL and 124, n the address
+  after the MON (mon_nd100_illegal_monitor_call); built. Other parameters from a background program stop by name.
 
 - 124B from an RT program, device 601B input part, free: RT program 0 reserves it for the caller,
   A 0, P+1; RT program = a passive RT program's description address reserves it for that program

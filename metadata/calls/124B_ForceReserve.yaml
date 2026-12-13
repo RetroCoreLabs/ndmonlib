@@ -169,3 +169,8 @@ changes:
     old: ''
     new: 'ND-100 calling form and emulation block from nd-lang probe MONYK (lane 2 run RTY3) and TADADM''s list in the 036-S3TAD carve'
     why: 'nd-lang probe MONYK, lane 2 run RTY3; ndmonlib BUGS.md M78'
+  - date: '2026-12-13'
+    field: emulation (background program)
+    old: 'from a program that is not an RT program: stopped by name'
+    new: 'from a background program, device 601B input part, RT program 0: the program ends with ERROR 00 AT n; ILLEGAL MONITOR CALL and 124 (n the address after the MON); other parameters stop by name'
+    why: 'measured on lane 2 with nd-lang probe MPAQ (SYSTEM on terminal 1; nd-lang docs/measurements/round24-lane2-2026-12-13.md)'

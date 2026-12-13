@@ -3118,8 +3118,10 @@ static void test_105B_124B(void)
           "105B from a program that is not an RT program stops by name");
     nd100_list(0300, own, 3);
     nd100_init(&c); c.a = 0300;
-    check(run_nd100(&ctx, &c, 0124) != MON_SUCCESS && ctx.halt_requested && !mon_is_device_reserved(0601, 0),
-          "124B from a program that is not an RT program stops by name");
+    /* nd-lang probe MPAQ on lane 2 (round 24): 124B (601B, 0, 0) from a background program ends it with ERROR 00
+     * ILLEGAL MONITOR CALL (test_mon_handlers has the printed lines); nothing reserved */
+    check(run_nd100(&ctx, &c, 0124) == MON_SUCCESS && ctx.program_ended && !mon_is_device_reserved(0601, 0),
+          "124B (601B, 0, 0) from a program that is not an RT program: ILLEGAL MONITOR CALL, the program ends (MPAQ)");
     mon_rt_forget();
     ses->rt_program = old_rt;
 }
