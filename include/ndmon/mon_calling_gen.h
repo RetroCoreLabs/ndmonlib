@@ -3559,6 +3559,38 @@ static inline MonResult mon_nd100_200B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 205B Debug (metadata/calls/205B_Debug.yaml) --------------------------------------------------- */
+typedef struct MonArgs_205B {
+    uint32_t Function;
+} MonArgs_205B;
+MonResult mon_work_205B_Debug(MonContext *ctx, MonArgs_205B *a);
+
+static inline int mon_fetch_nd100_205B(MonNd100 *c, MonArgs_205B *a)
+{
+    a->Function = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_205B(MonContext *ctx, MonNd100 *c, const MonArgs_205B *a, MonResult r)
+{
+    (void)ctx; (void)a;
+    c->skip = (r == MON_SUCCESS) ? 1 : 0;  /* success: P+2; error: P+1; registers kept */
+}
+static inline MonResult mon_nd100_205B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_205B a;
+    a.Function = 0;
+    const int e = mon_fetch_nd100_205B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_205B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_205B_Debug(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_205B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 212B ReentrantSegment (metadata/calls/212B_ReentrantSegment.yaml) ---------------------------------------- */
 typedef struct MonArgs_212B {
     uint32_t SegmentNumber;

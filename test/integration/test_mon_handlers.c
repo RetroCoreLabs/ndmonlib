@@ -1902,6 +1902,77 @@ static MonResult nd100_splre(MonContext* ctx, MonNd100* c, const uint16_t w[6]) 
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* 205B DEBUG from an ND-100 program (NDInsight L07 carve mon-analysis/205B-Debug; nd-lang
+ * docs/measurements/round28-lane2-2026-12-13.md section 1, moncall-331b-205b-nd100-2026-12-10.md
+ * section 2, error-device-report-faults-lane2-2026-12-11.md section 3). The page tables are a test
+ * array behind the hooks. */
+static uint32_t t205_pit[3][64];
+static void t205_pit_write(void* cpu, unsigned pit, unsigned page, uint16_t protect, uint32_t phys) {
+    (void)cpu;
+    t205_pit[pit][page] = ((uint32_t)protect << 16) | phys;
+}
+static uint32_t t205_pit_read(void* cpu, unsigned pit, unsigned page) {
+    (void)cpu;
+    return t205_pit[pit][page];
+}
+static MonResult nd100_debug(MonContext* ctx, MonNd100* c, uint16_t t, bool hooks) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = 0; c->d = 0124; c->t = t; c->x = 024;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 0205;
+    if (hooks) {
+        ctx->nd100_pit_read = t205_pit_read;
+        ctx->nd100_pit_write = t205_pit_write;
+    }
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_205B(void) {
+    MonContext ctx; MonNd100 c;
+    char text[160], why[200];
+    printf("== 205B Debug, ND-100 form (DEBUGGER:PROG, probes MONHB, MONHC, ERDB) ==\n");
+    mon_program_load(MON_CPU_ND100, "DEBUGGER:PROG", 0);
+    memset(t205_pit, 0, sizeof t205_pit);
+    for (unsigned page = 0; page < 4u; page++) {
+        t205_pit[1][page] = (0160000u << 16) | (0100u + page);   /* the program's pages, RPM WPM FPM */
+        t205_pit[2][page] = (0160000u << 16) | (0200u + page);
+    }
+    memset(&ctx, 0, sizeof ctx);
+    check(mon_nd100_page_fault(&ctx, 0100100u, 7u, text, sizeof text, why, sizeof why) == 0,
+          "ND-100 page fault with no 205B made: not the active-segment routine's (0)");
+    MonResult r = nd100_debug(&ctx, &c, 0374u, true);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 0 && c.d == 0124 && c.t == 0374u && c.x == 024 &&
+              !ctx.halt_requested,
+          "ND-100 205B function 374B: P+1, A D T X as loaded, no stop (MONHC)");
+    r = nd100_debug(&ctx, &c, 0, true);
+    check(r == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0124 && c.t == 0 && c.x == 024 &&
+              !ctx.halt_requested,
+          "ND-100 205B function 0: P+2, no register changed (round 28: saved P 6 -> 7)");
+    int gone = 1;
+    for (unsigned page = 0; page < 4u; page++) gone &= ((t205_pit[1][page] >> 16) & 0160000u) == 0u;
+    check(gone, "ND-100 205B function 0: the old first segment's pages leave page table 1 (lane 2: no word at 0-37B)");
+    check(t205_pit[2][0] == ((0160000u << 16) | 0200u), "ND-100 205B function 0: page table 2 as it was");
+    check(mon_program()->debug_act1seg == 01063u, "ND-100 205B function 0: first active segment 1063B (SGNUM 1062B + slot 1)");
+    memset(&ctx, 0, sizeof ctx);
+    check(mon_nd100_page_fault(&ctx, 0100100u, 7u, text, sizeof text, why, sizeof why) == 1 &&
+              strcmp(text, "\n  ERROR 14 AT      7; OUTSIDE SEGMENT BOUNDS\nPAGE NO.:     100") == 0,
+          "ND-100 fetch fault on page 100B after 205B function 0: ERROR 14 AT 7, PAGE NO. 100 (DEBUGGER, round 28)");
+    check(mon_nd100_page_fault(&ctx, 0100100u, 012u, text, sizeof text, why, sizeof why) == 1 &&
+              strcmp(text, "\n  ERROR 14 AT     12; OUTSIDE SEGMENT BOUNDS\nPAGE NO.:     100") == 0,
+          "ND-100 the same at 12B: AT     12 (ERDB bytes)");
+    check(mon_nd100_page_fault(&ctx, 0100102u, 02000u, text, sizeof text, why, sizeof why) == -1 && why[0] != '\0',
+          "ND-100 fetch fault on page 102B after 205B function 0: not measured, stops by name");
+    check(mon_nd100_page_fault(&ctx, 0000100u, 7u, text, sizeof text, why, sizeof why) == -1,
+          "ND-100 data fault on page 100B after 205B function 0: not measured, stops by name");
+    r = nd100_debug(&ctx, &c, 3, true);
+    check(r == MON_ERROR && ctx.halt_requested, "ND-100 205B function 3: not measured, stops by name");
+    mon_program_load(MON_CPU_ND100, "DEBUGGER:PROG", 0);
+    check(mon_program()->debug_act1seg == 0, "a new program: no active-segment change");
+    r = nd100_debug(&ctx, &c, 0, false);
+    check(r == MON_ERROR && ctx.halt_requested, "ND-100 205B function 0 on a host without page tables: stops by name");
+}
+
 static void test_nd100_323B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 323B SegmentOverlay, ND-100 form (probe MONSO, PLANC-100-A/B) ==\n");
@@ -9332,6 +9403,7 @@ int main(void) {
     test_nd100_220B_rt_and_codes();
     test_nd100_27B();
     test_nd100_323B();
+    test_nd100_205B();
     test_nd100_1B_device0();
     test_nd500_1B_device0();
     test_nd500_12B_then_device0();

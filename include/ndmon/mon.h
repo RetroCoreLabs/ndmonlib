@@ -333,6 +333,21 @@ void mon_register_all_handlers(void);
 int mon_nd100_protect_violation(MonContext* ctx, uint16_t pgs, char* why, size_t why_max);
 
 /*
+ * A page fault of an ND-100 program, as SINTRAN III's level 14 routine meets a page that lies in no
+ * active segment of the program (mon_205B_Debug.c has the sources). pgs as for
+ * mon_nd100_protect_violation; at is the address the fault stopped at (the fetch address for a
+ * fetch). ctx->session is served for the length of the call.
+ * 1: the program is ended with ERROR 14 OUTSIDE SEGMENT BOUNDS; text holds the terminal lines
+ *    without the last line end ("\n  ERROR 14 AT <at>; OUTSIDE SEGMENT BOUNDS\nPAGE NO.: <page>"),
+ *    measured on lane 2 after 205B function 0. The last error (321B function 7) for ERROR 14 is not
+ *    measured: it is left so that the next program's function 7 stops by name.
+ * 0: no active-segment change was made, the case is not this routine's (the host stops as before).
+ * -1: an active-segment change was made and this fault was not measured; why says what.
+ */
+int mon_nd100_page_fault(MonContext* ctx, uint16_t pgs, uint16_t at, char* text, size_t text_max, char* why,
+                         size_t why_max);
+
+/*
  * The pages of a reentrant subsystem started from @ (mon_command_program gave
  * MON_COMMAND_START_REENTRANT and mon_command_reentrant_found the segment), after the host loaded the
  * program's own empty pages as for a two-bank :PROG (page tables 1 and 2). Every page of the segment

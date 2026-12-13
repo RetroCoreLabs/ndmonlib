@@ -1,0 +1,103 @@
+# SINTRAN III Monitor Call: Debug
+# Octal: 205B
+# Not in the manual (ND-860228.2 EN). Read from the L07 carve and the NPL source, measured on lane 2.
+
+octal: 205B
+name: Debug
+short_names:
+- DEBUG
+description: >-
+  The symbolic debugger's monitor call (NPL RP-P2-MONCALLS.NPL, "SYMBOLIC DEBUGGER", label DEBUGGER;
+  L07 worker DEBUG 105075B in 025-S3IRPIT). The function code is the caller's T register. Function 0
+  (NPL GETDSEG, "GET DATA SEGMENT") takes a debugger slot for the running program and makes the
+  debugger data segment SGNUM + slot the program's first active segment (RT description word 14B,
+  through M1MEXY 4735B), keeping the old one in OLDSEG; it returns at P+2. A function above 17B
+  returns at P+1 with nothing changed.
+notes:
+- Internal call of SINTRAN III's DEBUGGER; not in the manual.
+- Function names in NPL (decimal count there, octal here) 0 GET DATA SEGMENT, 1 PLACE, 2 START PROGRAM OR
+  REENTRANT SUBSYSTEM, 3 READ LOCATION, 4 WRITE LOCATION, 5 RELEASE DATA SEGMENT, 6 RT GET DATA SEGMENT,
+  7 CHECK LEGAL SEGMENT, 10B/11B READ/WRITE REGISTER BLOCK, 12B START RT-PROGRAM, 13B/14B not used,
+  15B/16B SEGMENT WRITE-PERMIT/PROTECT, 17B PLACE REENTRANT SUBSYSTEM. Only function 0 and functions
+  above 17B are measured.
+see_also: []
+parameters:
+- name: Function
+  type: INTEGER
+  io: I
+  description: The function code, in T (L07 105100B LDA ,B 11 = the caller's saved T, ZTREG).
+examples:
+  pascal:
+    available: false
+    code: ''
+    notes: Internal call, not in the manual.
+  cobol:
+    available: false
+    code: ''
+    notes: Internal call, not in the manual.
+  fortran:
+    available: false
+    code: ''
+    notes: Internal call, not in the manual.
+  planc:
+    available: false
+    code: ''
+    notes: Internal call, not in the manual.
+  assembly_500:
+    available: false
+    code: ''
+    octal_definition: ''
+    notes: No ND-500 form known.
+  mac:
+    available: true
+    code: |-
+      SAA 0
+      MON 205
+    mon_number: 205
+    notes: '(SYSTEM)DEBUGGER:PROG words 4-5 (root archive copy of 2026-12-09); its T is 0 there, so function 0.'
+compatibility:
+  nd100: true
+  nd500: false
+  user_programs: true
+  rt_programs: false
+  system_programs: true
+source:
+  document: Reverse-engineered from the L07 carve and the NPL source
+  handler: 025-S3IRPIT 105075B (DEBUG); NPL RP-P2-MONCALLS.NPL DEBUGGER / GETDSEG
+  analysis: tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/205B-Debug/README.md
+  page: 0
+  line: 0
+  scan_date: ''
+  scanned_by: ''
+extraction:
+  date: '2026-12-13'
+  version: '1.0'
+  validated: false
+  ocr_corrected: false
+  method: L07 bytes read against the NPL source; lane-2 measurement with DAP breakpoints
+emulation:
+  measured_nd100:
+    - what: 'Function 0 from a background program of SYSTEM: the call returns at P+2 (MIN ,B 7 raised the saved P by one) with no other saved register changed; the next instruction fetch, at P+2 on page 0 of page table 1, ends the program with "  ERROR 14 AT <P+2>; OUTSIDE SEGMENT BOUNDS", CR LF, "PAGE NO.:     100", CR LF, CR LF on the terminal; the instruction page table gave no word for 0-37B at that fetch.'
+      evidence: 'nd-lang docs/measurements/round28-lane2-2026-12-13.md section 1 (DEBUGGER:PROG, ERROR 14 AT 7); docs/measurements/moncall-331b-205b-nd100-2026-12-10.md section 2 (probes MONHB, MONHD: AT 55 and 54); docs/measurements/error-device-report-faults-lane2-2026-12-11.md section 3 (probe ERDB, AT 12, the bytes). SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM.'
+    - what: 'Function 374B (above 17B): back at P+1, A D T X as loaded, no fault.'
+      evidence: 'nd-lang probe MONHC, docs/measurements/moncall-331b-205b-nd100-2026-12-10.md section 2'
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: Function, loc: reg, regs: [T], kind: int16, source: {doc: carve, note: 'L07 105100B LDA ,B 11 (ZTREG, the saved T); lane 2 round 28: T 0 for DEBUGGER, which sets only A'}}
+    result: []
+    return:
+      form: skip_kept
+      source: {doc: measured, note: 'function 0: P+2, registers kept (round 28); function 374B: P+1, registers kept (MONHC)'}
+    measured:
+      - {what: 'function 0: P+2, no saved register changed; function 374B: P+1, A D T X as loaded', evidence: 'nd-lang round28-lane2-2026-12-13.md section 1, moncall-331b-205b-nd100-2026-12-10.md section 2'}
+  nd500:
+    available: false
+    note: 'No ND-500 form known; the call is not registered for the ND-500.'
+changes:
+  - date: '2026-12-13'
+    field: (file)
+    old: '(none)'
+    new: 'New file for the internal call 205B DEBUG: function code in T, function 0 and functions above 17B measured, calling.nd100 with return form skip_kept'
+    why: 'DEBUGGER:PROG stopped at 205B from an ND-100 program (ndmonlib BUGS.md M113); round 29 builds function 0'

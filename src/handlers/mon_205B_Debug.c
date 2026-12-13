@@ -1,0 +1,126 @@
+/*
+ * MON 205B (133 decimal): Debug (DEBUG), the symbolic debugger's call
+ *
+ * Not in the manual. Worker DEBUG 105075B in 025-S3IRPIT (NDInsight L07 carve
+ * tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/205B-Debug/README.md); the NPL
+ * source has the same routine (NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-MONCALLS.NPL, "SYMBOLIC
+ * DEBUGGER", DEBUGGER:, function 0 = GETDSEG).
+ *
+ * The function code is the caller's T (105100B LDA ,B 11 = ZTREG; lane 2 round 28: DEBUGGER sets
+ * only A and its T was 0). Above 17B: 105101B-105103B go to the exit 106407B, back at P+1 with
+ * nothing changed (nd-lang probe MONHC: T 374B, A D T X as loaded).
+ *
+ * Function 0, body 106151B, step by step (carve README "Function 0 body", NPL GETDSEG):
+ *  1-2 the slot of RTREF in DBGPR (114064B, 1..MXSDB), else a free slot; table full: the exit.
+ *      Here: MonSystem.debug_programs, slot 1 only (MXSDB not read; a second slot stops by name).
+ *  3-4 T := SGNUM + slot (1062B + slot); CALL M1MEXY 4735B: T goes into word 14B of the running
+ *      program's RT description (ACT1SEG), the old word comes back (4740B-4743B), and the level-2
+ *      segment administration is started to bring the page tables up to date (IRW 20 DP; NPL
+ *      "FORCE SEGADM TO UPDATE BITMAP").
+ *  5   OLDSEG(slot) := the old segment, DBRSEGM(slot) := 0.
+ *  6-7 the segment table entry's word 3 and RT word 21B (RSEGM) into the debugger's tables.
+ *  8   MIN ,B 7: the saved P raised by one, the return at P+2 (measured: no other saved register
+ *      changed).
+ *
+ * What the program sees (lane 2, nd-lang docs/measurements/round28-lane2-2026-12-13.md section 1,
+ * moncall-331b-205b-nd100-2026-12-10.md section 2, error-device-report-faults-lane2-2026-12-11.md
+ * section 3): its old first segment is no longer active, so the fetch at P+2 finds no page there
+ * (the instruction page table gave no word for 0-37B) and SINTRAN III ends it with
+ * "ERROR 14 AT <P+2>; OUTSIDE SEGMENT BOUNDS", "PAGE NO.: 100" (page table 1, page 0). Here the work
+ * part does steps 1-8 on the session records and takes the old segment's pages out of page table 1;
+ * the host's run library then meets the page fault and asks mon_nd100_page_fault (below), which
+ * finds the page in no active segment. The steps 6-7 tables are not kept: nothing reads them here.
+ *
+ * Stops by name (ndmonlib docs/BUGS.md M113): functions 1-17B; an RT program; a second debugger
+ * slot; a host without ND-100 page-table hooks; after function 0, a fault on any page but page 0 of
+ * page table 1 at an instruction fetch (whether segment 1063B covers it was not read).
+ * No ND-500 entry: no ND-500 form is known.
+ */
+
+#include "mon.h"
+#include "mon_log.h"
+#include "mon_session.h"
+#include "mon_calling_gen.h"
+
+#include <stdio.h>
+#include <string.h>
+
+/* SGNUM, the first debugger data segment less one: the word in 106244B (L07), "SGNUM" + X in NPL */
+#define MON_205B_SGNUM 01062u
+
+MonResult mon_work_205B_Debug(MonContext* ctx, MonArgs_205B* a) {
+    const uint32_t function = a->Function & 0177777u;
+    if (function > 017u) {
+        /* 105101B-105103B: SAT 17; SKP IF DT MGRE SA; JMP I -> 106407B (MONHC: P+1, as loaded) */
+        mon_log(MON_LOG_INFO, "MON 205B: function %oB above 17B: back at P+1, nothing changed", (unsigned)function);
+        return MON_ERROR;
+    }
+    if (function != 0u) {
+        char why[120];
+        snprintf(why, sizeof why, "Debug (205B) function %oB from an ND-100 program: not measured", (unsigned)function);
+        mon_request_halt(ctx, why); /* BUGS.md M113 */
+        return MON_ERROR;
+    }
+    MonSession* s = mon_session();
+    if (s == NULL || s->rt_program != NULL) {
+        mon_request_halt(ctx, "Debug (205B) function 0 from an RT program: not measured"); /* BUGS.md M113 */
+        return MON_ERROR;
+    }
+    if (ctx->nd100_pit_read == NULL || ctx->nd100_pit_write == NULL) {
+        mon_request_halt(ctx, "Debug (205B) function 0: this host has no ND-100 page tables for monitor calls");
+        return MON_ERROR;
+    }
+    /* steps 1-2: the slot of RTREF, else a free one (slot 1 is the only one kept) */
+    const MonRtDescription* rtref = mon_session_rt(s);
+    MonSystem* sys = mon_system();
+    if (sys->debug_programs[0] != NULL && sys->debug_programs[0] != rtref) {
+        mon_request_halt(ctx, "Debug (205B) function 0: a second debugger slot (MXSDB not read)"); /* BUGS.md M113 */
+        return MON_ERROR;
+    }
+    sys->debug_programs[0] = rtref;
+    const unsigned slot = 1u;
+    /* steps 3-5: ACT1SEG := SGNUM + slot through M1MEXY, the old one to OLDSEG; the segment
+     * administration takes the old first segment's pages out of the page table */
+    MonProgram* p = mon_program();
+    uint64_t pages = 0u;
+    for (unsigned page = 0; page < 64u; page++) {
+        const uint16_t protect = (uint16_t)(ctx->nd100_pit_read(ctx->cpu, 1u, page) >> 16);
+        if ((protect & 0160000u) != 0u) { /* WPM, RPM or FPM: a page the program has */
+            pages |= (uint64_t)1u << page;
+            ctx->nd100_pit_write(ctx->cpu, 1u, page, 0u, 0u);
+        }
+    }
+    p->debug_act1seg = (uint16_t)(MON_205B_SGNUM + slot);
+    p->debug_old_pt1_pages = pages;
+    mon_log(MON_LOG_INFO, "MON 205B: function 0, slot %u: first active segment %oB, the old segment's pages of "
+            "page table 1 taken out (%llx); back at P+2", slot, (unsigned)p->debug_act1seg,
+            (unsigned long long)pages);
+    /* step 8: MIN ,B 7, the return at P+2 */
+    return MON_SUCCESS;
+}
+
+int mon_nd100_page_fault(MonContext* ctx, uint16_t pgs, uint16_t at, char* text, size_t text_max, char* why,
+                         size_t why_max) {
+    text[0] = '\0';
+    why[0] = '\0';
+    MonSession* before = mon_session_serve(ctx->session);
+    const MonProgram* p = mon_program();
+    int r = 0;
+    if (p->debug_act1seg != 0u) {
+        const unsigned pvpage = pgs & 01777u; /* page table << 6 | page, as PAGE NO. prints it */
+        const bool fetch = (pgs & 0100000u) != 0u;
+        if (fetch && pvpage == 0100u && (p->debug_old_pt1_pages & 1u) != 0u) {
+            /* page 0 of page table 1: in the old first segment only, which 205B made inactive
+             * (lane 2: DEBUGGER AT 7, MONHB AT 55, MONHD AT 54, ERDB AT 12, all PAGE NO. 100) */
+            snprintf(text, text_max, "\n  ERROR 14 AT%7o; OUTSIDE SEGMENT BOUNDS\nPAGE NO.:%8o", (unsigned)at,
+                     pvpage);
+            r = 1;
+        } else {
+            snprintf(why, why_max, "a %s fault on page %oB after Debug (205B) function 0: whether segment %oB "
+                     "covers it was not read", fetch ? "fetch" : "data", pvpage, (unsigned)p->debug_act1seg);
+            r = -1; /* BUGS.md M113 */
+        }
+    }
+    (void)mon_session_serve(before);
+    return r;
+}

@@ -194,6 +194,16 @@ typedef struct MonProgram {
      * the program goes back to SegmentNo 0 (nd-lang docs/measurements/
      * reentrant-subsystem-start-2026-12-09.md section 8, probes MONSY and MONSW). */
     uint16_t         own_copy_of[0200];
+    /* ND-100, 205B DEBUG function 0 (NPL GETDSEG; NDInsight L07 carve mon-analysis/205B-Debug): the
+     * call makes the debugger data segment SGNUM + slot (1062B + slot) the program's first active
+     * segment, RT word 14B through M1MEXY 4735B, and keeps the old one in OLDSEG. debug_act1seg is
+     * that new segment number, 0 while the call was not made. debug_old_pt1_pages: bit n set for each
+     * page n of page table 1 the old first segment had (the pages the run library mapped for the
+     * program, read from the page table at the call); the call takes them out of the page table, as
+     * lane 2 showed for page 0 (no word at 0-37B through the instruction page table at P+2, nd-lang
+     * docs/measurements/round28-lane2-2026-12-13.md section 1). mon_nd100_page_fault reads both. */
+    uint16_t         debug_act1seg;
+    uint64_t         debug_old_pt1_pages;
 } MonProgram;
 
 /* =========================================================================
@@ -662,6 +672,11 @@ typedef struct MonSystem {
     size_t     initial_count;
     uint16_t   error_device;
     bool       error_device_set;
+
+    /* 205B DEBUG: the debugger slots, NPL DBGPROGS (L07 DBGPR 114064B, indexed 1..MXSDB): the RT
+     * description each slot was given to by function 0 (RTREF), NULL for a free slot. Only slot 1 is
+     * kept: MXSDB (the word at 5114B) was not read, so a second slot stops by name (BUGS.md M113). */
+    const MonRtDescription* debug_programs[1];
 } MonSystem;
 
 /* The emulated SINTRAN III. */

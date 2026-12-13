@@ -2,21 +2,21 @@
  "generator": "tools/generate_mon_catalogue.py",
  "manual": "SINTRAN III Monitor Calls (ND-860228.2 EN)",
  "statistics": {
-  "calls": 268,
+  "calls": 269,
   "registered": 243,
-  "not_started": 25,
+  "not_started": 26,
   "state": {
    "validated": 20,
    "in progress": 109,
    "stub": 114,
-   "not started": 25
+   "not started": 26
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 67,
+  "open_bugs": 68,
   "cpu": {
    "nd100": {
-    "calls_with_form": 113,
+    "calls_with_form": 114,
     "calls_running": 111,
     "variant_rows": 56,
     "built": 51,
@@ -12835,6 +12835,90 @@
    "variant_summary": null,
    "validated_problems": [],
    "complexity": 6
+  },
+  {
+   "octal": "205B",
+   "decimal": 133,
+   "name": "Debug",
+   "short_names": [
+    "DEBUG"
+   ],
+   "description": "The symbolic debugger's monitor call (NPL RP-P2-MONCALLS.NPL, \"SYMBOLIC DEBUGGER\", label DEBUGGER; L07 worker DEBUG 105075B in 025-S3IRPIT). The function code is the caller's T register. Function 0 (NPL GETDSEG, \"GET DATA SEGMENT\") takes a debugger slot for the running program and makes the debugger data segment SGNUM + slot the program's first active segment (RT description word 14B, through M1MEXY 4735B), keeping the old one in OLDSEG; it returns at P+2. A function above 17B returns at P+1 with nothing changed.",
+   "parameters": [
+    {
+     "name": "Function",
+     "type": "INTEGER",
+     "io": "I",
+     "description": "The function code, in T (L07 105100B LDA ,B 11 = the caller's saved T, ZTREG)."
+    }
+   ],
+   "yaml": "metadata/calls/205B_Debug.yaml",
+   "registry": {
+    "registered": false,
+    "status": null,
+    "handler": null
+   },
+   "state": "not started",
+   "handler_file": "src/handlers/mon_205B_Debug.c",
+   "stop_sites": 4,
+   "forms": {
+    "nd100": {
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "function 0: P+2, no saved register changed; function 374B: P+1, A D T X as loaded",
+       "evidence": "nd-lang round28-lane2-2026-12-13.md section 1, moncall-331b-205b-nd100-2026-12-10.md section 2"
+      }
+     ],
+     "note": null
+    },
+    "nd500": {
+     "has_form": true,
+     "available": false,
+     "measured": [],
+     "note": "No ND-500 form known; the call is not registered for the ND-500."
+    },
+    "snx": "refused: no registry entry (the .snx door answers -1)"
+   },
+   "no_nd100_form": false,
+   "limits": {
+    "manual": {
+     "nd100": true,
+     "nd500": false,
+     "user_programs": true,
+     "rt_programs": false,
+     "system_programs": true,
+     "box": {
+      "machines": null,
+      "users": null,
+      "programs": null
+     }
+    },
+    "ndmonlib": [],
+    "shell_mode_only": null
+   },
+   "bugs": [
+    {
+     "id": "M113",
+     "title": "331B DiskMirroring and 205B from an ND-100 program: what is not measured (open, 2026-12-10; 205B measured further 2026-12-13)",
+     "state": "open"
+    }
+   ],
+   "tests": [
+    "test_nd100_205B"
+   ],
+   "variants": null,
+   "changes": [
+    {
+     "date": "2026-12-13",
+     "what": null,
+     "by": null
+    }
+   ],
+   "variant_summary": null,
+   "validated_problems": [],
+   "complexity": 7
   },
   {
    "octal": "206B",

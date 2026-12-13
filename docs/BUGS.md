@@ -462,7 +462,7 @@ Open:
   byte at index 150B: not measured, stop by name (not_measured).
 - sintranx's @ prompt does not set cut_long nor display from the type word yet (sintranx S65).
 
-## M113 - 331B DiskMirroring and 205B from an ND-100 program: what is not measured (open, 2026-12-10; 205B measured further 2026-12-13)
+## M113 - 331B DiskMirroring and 205B from an ND-100 program: what is not measured (open, 2026-12-10; 205B function 0 built 2026-12-13)
 
 331B (MSYSU) is built for a background program of SYSTEM only (mon_331B_DiskMirroring.c): A the
 parameter list, the amount word zeroed, back at P+1 with A 106160B whatever the function (nd-lang
@@ -474,7 +474,7 @@ Open, and stopped by name:
 - 331B from an RT program, and from a background program of a user other than SYSTEM (PASSTYPE is
   not kept here). The 16 DIMIR functions themselves are never reached on lane 2 by such a program.
 
-205B (DEBUG, 025-S3IRPIT 105075B) has no ND-100 form and still stops in mon_nd100_no_form.
+205B (DEBUG, 025-S3IRPIT 105075B): function 0 and functions above 17B are built (below).
 Measured 2026-12-13 on lane 2 with DAP breakpoints in the worker while DEBUGGER:PROG ran (NDInsight
 tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/205B-Debug/README.md, "Measured on
 lane 2"): B points at the caller's saved registers, the function code is the caller's T (B+11, ZTREG),
@@ -490,12 +490,21 @@ data segment SGNUM + slot (1063B for slot 1) into word 14B of the program's RT d
 through 4735B M1MEXY) and keeps the old segment in OLDSEG. A program started as DEBUGGER:PROG runs
 from that old segment, so after the call its page 0 lies in no segment it has.
 
-Not built, on purpose: the fault is part of what function 0 does, and a program run by nd100x's
-shell has no active-segment word whose change takes its pages away at the next instruction fetch.
-Building only the P+2 return would let DEBUGGER run on at 7 where SINTRAN III ends it. Building it
-properly needs the run library to keep the program's segments and check each fetch against them
-(a change outside ndmonlib's handlers). Open as well: functions 1-17B, and which pages segment
-1063B covers on the lane-2 pack.
+Built 2026-12-13 (src/handlers/mon_205B_Debug.c, YAML 205B_Debug.yaml in both copies, return form
+skip_kept): function 0 takes debugger slot 1, makes 1063B the program's first active segment
+(MonProgram.debug_act1seg), takes the old first segment's pages out of page table 1 through the
+page-table hooks, and returns at P+2 with no register changed; a function above 17B returns at P+1.
+The run library (nd100x nd100_run.c) gives the page fault that follows to mon_nd100_page_fault: a
+fetch on page 100B (page table 1, page 0) lies in no active segment, so the program ends with
+"  ERROR 14 AT <P>; OUTSIDE SEGMENT BOUNDS", "PAGE NO.:     100" (the ERDB bytes). Tests:
+test_mon_handlers test_nd100_205B, nd100x run_end_tests debug_call_error14.
+
+Still open, and stopped by name: functions 1-17B; function 0 from an RT program; a second debugger
+slot (MXSDB, the word at 5114B, not read); after function 0, a fault on any page but 100B, or a data
+fault (which pages segment 1063B covers on the lane-2 pack was not read); the last error that
+ERROR 14 leaves for 321B function 7 (not measured: the next program's function 7 stops by name); the
+error-device report of ERROR 14 (15B:16B, "Outside segment bounds", "Page number...100B", measured,
+not written, as M105).
 
 F32-MAC-1628C:BPUN makes no 205B of its own: its preamble is the paper-tape bootstrap that S3CP starts
 at 0 (as MAC-1415C, nd-lang bpun-start-s98-2026-12-13.md section 3) and the word 153205B is nowhere in

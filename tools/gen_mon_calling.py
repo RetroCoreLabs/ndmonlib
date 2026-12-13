@@ -26,6 +26,8 @@ with the file and the field named, so a form is never guessed:
   nd100 return: form skip_on_ok (error_reg A; result: registers written on success only)
                 or form skip_on_nonzero (result: names one result, put in its register whatever
                 the answer; the call skips when it is not 0)
+                or form skip_kept (success: P+2, error: P+1, the registers as they were either
+                way; no results: 205B, measured)
                 or form no_return (the call does not come back; no results; parameters are
                 fetched as for any other form: 0B has none, 65B the error number in A)
                 or form no_skip (back at P+1, the registers as they were except result:
@@ -408,6 +410,13 @@ def gen_return_nd100(call):
                 "    if (r == MON_SUCCESS) {",
                 *sets,
                 "    }"]
+    if ret["form"] == "skip_kept":
+        # success P+2, error P+1, no register written either way (205B: function 0 came back at
+        # P+2 with no saved register changed, a function above 17B at P+1 with A D T X as loaded;
+        # nd-lang round28-lane2-2026-12-13.md section 1, probe MONHC)
+        need(not part.get("result"), w, "nd100 skip_kept with results")
+        return ["    (void)ctx; (void)a;",
+                "    c->skip = (r == MON_SUCCESS) ? 1 : 0;  /* success: P+2; error: P+1; registers kept */"]
     if ret["form"] == "skip_on_nonzero":
         # one result in its register, success or not; the skip says whether it is not 0 (312B)
         res = [x for x in (part.get("result") or []) if x["name"] == ret.get("result")]
