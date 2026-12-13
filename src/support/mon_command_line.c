@@ -490,6 +490,34 @@ static int run_termination_handling(const Fields* f, const char* text, char* why
     return no(why, why_max, "TERMINATION-HANDLING RT by SYSTEM of another terminal: not measured");
 }
 
+/* ENABLE-TERMINATION-HANDLING through 70B from an ND-100 program (DISABLE was not measured there). Lane 2, SYSTEM, a background
+ * program (nd-lang probe MOZW, docs/measurements/round19-lane2-2026-12-13.md section 9): ENABLE-TERM-HAND B,,U,
+ * the line CASTLE gives, printed an empty line, another, NO TERMINATION DEFINED! and CR LF (no empty line after
+ * it, as at the @ prompt), and came back at P+1 with A D T X as loaded. Only that form was measured: B or
+ * BACKGROUND, the own terminal (empty), and U or nothing as the third parameter; the rest stops by name. */
+static int termination_from_program(const char* params, char* why, size_t why_max) {
+    char f[3][32] = {"", "", ""};
+    int n = 0;
+    size_t k = 0;
+    const char* p = params ? params : "";
+    while (*p == ' ') p++;
+    for (; *p && n < 3; p++) {
+        if (*p == ',') {
+            n++;
+            k = 0;
+            continue;
+        }
+        if (*p == ' ' || k + 1 >= sizeof f[0]) continue;
+        f[n][k++] = (char)toupper((unsigned char)*p);
+        f[n][k] = '\0';
+    }
+    if (*p != '\0') return no(why, why_max, "TERMINATION-HANDLING through 70B with more than three parameters");
+    if (termination_kind(f[0]) != 1 || f[1][0] != '\0' || (f[2][0] != '\0' && strcmp(f[2], "U") != 0))
+        return no(why, why_max, "TERMINATION-HANDLING through 70B other than B,,U: not measured");
+    mon_command_put_text("\r\n\r\nNO TERMINATION DEFINED!\r\n");
+    return MON_COMMAND_DONE;
+}
+
 /* SET-LOCAL-MODE (S3CP 116000B): A := 0, MON 316B (SLRMO, the remote file access switch), back; nothing of its
  * own is printed. Lane 2 (command files TSL2, TSL3): an empty line, as SET-LOCAL-MODE X; TERMINAL-STATUS was the
  * same before and after. SET-REMOTE-MODE (115776B, the other switch value) is not built and files on other
@@ -2698,7 +2726,7 @@ static const Row rows[] = {
     {"GOTO-USER", PROMPT, NULL, run_goto_user, {"NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LOAD-BINARY", PROMPT, NULL, run_load_binary, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"PLACE-BINARY", PROMPT, NULL, run_place_binary, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"ENABLE-TERMINATION-HANDLING", PROMPT, NULL, run_termination_handling, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
+    {"ENABLE-TERMINATION-HANDLING", PROMPT | MON_DOOR_70B_ND100, termination_from_program, run_termination_handling, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
      false, false, termination_before_ask, JOB_NOT_MEASURED, false},
     {"DISABLE-TERMINATION-HANDLING", PROMPT, NULL, run_termination_handling, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
      false, false, termination_before_ask, JOB_NOT_MEASURED, false},

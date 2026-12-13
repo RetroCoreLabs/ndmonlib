@@ -624,6 +624,19 @@ static void test_capitals(void) {
      * docs/measurements/s85-command-lines-70b-lane2-2026-12-13.md). */
     expect_text(mon_command_create_file, " xmsg-in-l:outp 0", MON_COMMAND_DONE, "", "cr-fi xmsg-in-l:outp 0");
     check(exists("LANE2", "XMSG-IN-L.OUTP"), "XMSG-IN-L:OUTP made");
+    /* ENABLE-TERM-HAND B,,U through 70B (CASTLE; nd-lang probe MOZW case 3 on lane 2,
+     * docs/measurements/round19-lane2-2026-12-13.md section 9) */
+    {
+        const MonCommandFn et = mon_command_at_door("ENABLE-TERMINATION-HANDLING", MON_DOOR_70B_ND100);
+        check(et != NULL, "MOZW: ENABLE-TERMINATION-HANDLING has a 70B door");
+        if (et) {
+            expect_text(et, " B,,U", MON_COMMAND_DONE, "\r\n\r\nNO TERMINATION DEFINED!\r\n",
+                        "MOZW 3: 70B ENABLE-TERM-HAND B,,U");
+            char why2[200];
+            check(run(et, " RT,1", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+                  "70B ENABLE-TERM-HAND RT,1: not measured, stops by name");
+        }
+    }
     /* COPY-FILE through 70B from an ND-100 program (nd-lang probes MOYA cases 05 and 06, MOYJ, on lane 2,
      * docs/measurements/s85-command-lines-70b-lane2-2026-12-13.md): a new destination in quotes and a space
      * between the names copied and printed nothing, onto the file now there the same; a source not there
