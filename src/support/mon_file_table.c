@@ -1550,8 +1550,14 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
     if (!mon_file_table_is_valid_file_number(file_number)) return MON_ERR_NOT_MASS_STORAGE;
     e = mon_file_table_get(file_number);
     if (!e || !e->in_use) return MON_ERR_FILE_NOT_OPEN;
-    if (e->is_scratch) return delete_stop(why, why_max, "the file is a scratch file (217B on "
-                                          "one was not measured)");
+    /* The terminal's scratch file (SCRATCH)SCRATCHnn:DATA is a file of the user SCRATCH like any other:
+     * nd-lang probe MPAJ on lane 2 (round 23, docs/measurements/round23-lane2-2026-12-13.md) gave
+     * directory 0, user 4 (SCRATCH's index on that pack), object 0 for SCRATCH01 on 100B. So its
+     * indexes come from USERS.JSON as for any user's file. A scratch file made from a :TYPE name
+     * (SCRATCH-nnnnn) was not measured and still stops by name. */
+    if (e->is_scratch && !e->is_terminal_scratch)
+        return delete_stop(why, why_max, "the file is a scratch file made from a :TYPE name (217B on "
+                                         "one was not measured)");
     if (!mon_path_owner(e->host_path, owner, sizeof owner) ||
         !host_name_type(e->host_path, name_type, sizeof name_type))
         return delete_stop(why, why_max, "the open file's host path has no USER/NAME.TYPE form");

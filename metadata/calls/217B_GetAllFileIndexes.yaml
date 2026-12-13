@@ -273,3 +273,8 @@ changes:
     old: (none)
     new: 'calling.nd100: A the file number; skip with T directory/user index (bytes) and X the object index; the code in A at P+1'
     why: '2 ND-100 programs stopped for want of it (nd-lang docs/not-implemented-stops.md row 17); measured on lane 2 with nd-lang probe MONLA'
+  - date: '2026-12-13'
+    field: emulation (scratch file)
+    old: 'the scratch file stopped by name'
+    new: 'the terminal''s scratch file (SCRATCH)SCRATCHnn:DATA answered as a file of user SCRATCH: indexes from USERS.JSON; a :TYPE scratch file still stops by name'
+    why: 'measured on lane 2 with nd-lang probe MPAJ: 100B gave the skip, T 4 (directory 0, user 4), X 0 (nd-lang docs/measurements/round23-lane2-2026-12-13.md)'

@@ -6616,6 +6616,41 @@ static void test_guioi_217B(void) {
     mon_config_set_current_user("TESTUSER");
 }
 
+
+/* 217B on the terminal's scratch file, ND-100 form: nd-lang probe MPAJ on lane 2 (SYSTEM, terminal 1,
+ * docs/measurements/round23-lane2-2026-12-13.md) gave the skip, T 4 (directory 0, user 4: SCRATCH on
+ * that pack), X 0 for (SCRATCH)SCRATCH01:DATA on 100B. SCRATCH is a user like any other, so its user
+ * index comes from USERS.JSON and the object index is handed out as for any file. */
+static void test_guioi_217B_terminal_scratch(void) {
+    MonContext ctx;
+    MonArgs_217B a;
+    printf("== 217B on the terminal's scratch file ==\n");
+    int keep = mon_config_get_auto_scratch_64();
+    mon_config_set_auto_scratch_64(1);
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"SCRATCH\", \"directory_index\": 0, \"user_index\": 4 }\n"
+                    "] }\n");
+    mon_file_table_reset();
+    check(mon_ensure_scratch_file() == 0100, "the terminal scratch file is 100B");
+    init_ctx(&ctx);
+    memset(&a, 0, sizeof a);
+    a.FileNo = 0100;
+    a.DirUserIndex = 0123456u;
+    a.ObjectIndex = 0123456u;
+    check(mon_work_217B_GetAllFileIndexes(&ctx, &a) == MON_SUCCESS && !ctx.halt_requested &&
+              !ctx.error_flag && a.DirUserIndex == 4u && a.ObjectIndex == 0u,
+          "217B 100B (SCRATCH)SCRATCH01: T 4, X 0 (MPAJ)");
+    /* no SCRATCH user in USERS.JSON: stopped by name, no index guessed */
+    write_user_list("{ \"users\": [ { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 } ] }\n");
+    init_ctx(&ctx);
+    a.FileNo = 0100;
+    check(mon_work_217B_GetAllFileIndexes(&ctx, &a) == MON_ERROR && ctx.halt_requested,
+          "217B 100B with no SCRATCH user: stopped by name");
+    mon_file_table_reset();
+    mon_config_set_auto_scratch_64(keep);
+}
+
 /* 214B GetUserName, three arguments: UserName at 0x300 (16 bytes, set to 43B first),
  * DirectoryIndex at 0x340, UserIndex at 0x344. */
 static MonResult call_214B(MonContext* ctx, uint32_t dir, uint32_t usr, uint32_t nargs) {
@@ -9172,6 +9207,7 @@ int main(void) {
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();
     test_guioi_217B();
+    test_guioi_217B_terminal_scratch();
     test_iomty_336B_unknown_function_stops();
     test_gusna_214B();
 
