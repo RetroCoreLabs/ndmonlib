@@ -21,12 +21,21 @@ Measured on lane 2 (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md, every w
   152400B (task blocks, X8TSK 152563B), 160400B, 161000B, 161400B, and gives 152B for each owner's RT description.
 - The basefield words fit XMSG-POFTABS-L03.SYMB word for word with the ND-100 (`@LIB 8XPTX-,`) copy of PSTAT.
 
-Still needed before it is built: which words XMSG-COMMAND uses for each printed column (its code is not read;
-a 256-word block also holds kernel code addresses, banks and buffer addresses ndmonlib has no value for, and
-filling those with made-up numbers is not allowed); the XT task block layout (XMSG-SYSTABS-L03.SYMB) against the
-words read; what 152B answers for an XMSG task's RT description; the physical bank of a bank-0 address. Then XFSIN
-gives 120200B and XFABR answers from blocks built from mon_xmsg's live state in this layout, a word with no
-measured value stopping by name. Until then the privileged XFSIN stops by name.
+Read since (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md, sections from "Which program it was"):
+- The program traced is XMSG-COMMAND version M (210373M, the pack's file); it holds its own table of XMSG's
+  field displacements (the same as XMSG-POFTABS-L03 and XMSG-SYSTABS-L03) and prints the lists with format
+  texts that name every word it reads. LIST-SYSTEMS reads basefield X7SIR, XSUSE, XSMUS, X7TO1, X7TO2, XSYID,
+  XBTBK, the 16 hash heads from XSHEA, and every word of each system element (in bank XBTBK). LIST-PORTS reads
+  XPLIM, XPUSE, XPMAX, X8PRT, X8MES, X8TSK; of each port XPCHN, XPSTA bits 15/4/2, XPTPT, XPQHD, XPLEN, XPCMS
+  (not XPCHK); of a task block XTRTA only, which it gives to 152B (the name comes back in T A D as nd-lang probe MONWD measured).
+- A second lane-2 run from a fresh boot gave every word of the ten blocks the same except 120625B, the XPCHK
+  of each port (a 7-bit number per port) and one word of ERS3WD's task block.
+- The physical bank of bank 0 was not measured; the program's text calls it XMSG's base field "on segment 76".
+
+Still needed before it is built: a decision on the words XFABR copies that the two commands never read and
+ndmonlib does not keep (120625B, which changed between runs; a task block's words other than XTRTA for
+ndmonlib's own tasks; XPSTA bits 0 and 3); what the program checks between XFSIN and the first list; a remote
+system's element (not seen on lane 2). Until then the privileged XFSIN stops by name.
 
 ## M130 - a temporary file opened with access code 8 or 9 is not emptied at its close (closed, 2026-12-13)
 
