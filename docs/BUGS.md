@@ -474,10 +474,18 @@ page 100B is page table 1, page 0, the page the program ran from before the call
 older probes (nd-lang docs/measurements/moncall-331b-205b-nd100-2026-12-10.md section 2): T 0 faulted
 at the MON + 2, T 3 at the MON + 1, T 374B (above 17B) came back at P+1 with no fault.
 
-Not built, on purpose: the fault is part of what function 0 does (it changes what the program's
-segments cover, through the per-terminal words 104356B-104426B it writes), and that part is not read.
-Building only the P+2 return would let DEBUGGER run on at 7 where SINTRAN III ends it. Open: how
-function 0 takes page 0 away (carve steps 5-7, 4735B), functions 1-17B.
+Why the fault (carve section "Why page 0 is gone", the L07 bytes read against the NPL source
+RP-P2-MONCALLS.NPL GETDSEG, another version with the same step order): function 0 puts the debugger
+data segment SGNUM + slot (1063B for slot 1) into word 14B of the program's RT description (ACT1SEG,
+through 4735B M1MEXY) and keeps the old segment in OLDSEG. A program started as DEBUGGER:PROG runs
+from that old segment, so after the call its page 0 lies in no segment it has.
+
+Not built, on purpose: the fault is part of what function 0 does, and a program run by nd100x's
+shell has no active-segment word whose change takes its pages away at the next instruction fetch.
+Building only the P+2 return would let DEBUGGER run on at 7 where SINTRAN III ends it. Building it
+properly needs the run library to keep the program's segments and check each fetch against them
+(a change outside ndmonlib's handlers). Open as well: functions 1-17B, and which pages segment
+1063B covers on the lane-2 pack.
 
 F32-MAC-1628C:BPUN makes no 205B of its own: its preamble is the paper-tape bootstrap that S3CP starts
 at 0 (as MAC-1415C, nd-lang bpun-start-s98-2026-12-13.md section 3) and the word 153205B is nowhere in
