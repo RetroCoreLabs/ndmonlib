@@ -452,7 +452,7 @@ Open:
   byte at index 150B: not measured, stop by name (not_measured).
 - sintranx's @ prompt does not set cut_long nor display from the type word yet (sintranx S65).
 
-## M113 - 331B DiskMirroring and 205B from an ND-100 program: what is not measured (open, 2026-12-10)
+## M113 - 331B DiskMirroring and 205B from an ND-100 program: what is not measured (open, 2026-12-10; 205B measured further 2026-12-13)
 
 331B (MSYSU) is built for a background program of SYSTEM only (mon_331B_DiskMirroring.c): A the
 parameter list, the amount word zeroed, back at P+1 with A 106160B whatever the function (nd-lang
@@ -464,14 +464,24 @@ Open, and stopped by name:
 - 331B from an RT program, and from a background program of a user other than SYSTEM (PASSTYPE is
   not kept here). The 16 DIMIR functions themselves are never reached on lane 2 by such a program.
 
-205B (DEBUG, 025-S3IRPIT 105075B) has no ND-100 form and still stops in mon_nd100_no_form. Lane 2
-(same measurement, section 2): A the address of the probe word list 0, BUF+2, BUF+1, 0 (probe MONHC, DAT0) came back
-at P+1 with A D T X as loaded; A 0 (MONGE, MONHB) and A 1, D 2, T 3, X 4 (MONHD) ended the program
-with "ERROR 14 AT n; OUTSIDE SEGMENT BOUNDS", "PAGE NO.: 100" - n the address after the MON plus one
-for A 0, the address after the MON for A 1. What decides P+1 against the fault, and the n, was not
-found: the worker calls the resident parameter routine at 374B, which switches page context (TRR
-PCR) and jumps through a table (commoncode 000374B-000417B), not read further. Building it from the
-three answers would be a guess.
+205B (DEBUG, 025-S3IRPIT 105075B) has no ND-100 form and still stops in mon_nd100_no_form.
+Measured 2026-12-13 on lane 2 with DAP breakpoints in the worker while DEBUGGER:PROG ran (NDInsight
+tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/205B-Debug/README.md, "Measured on
+lane 2"): B points at the caller's saved registers, the function code is the caller's T (B+11, ZTREG),
+not A; function 0 raises the saved P by one (return at P+2) and changes no other saved register.
+The ERROR 14 AT n; OUTSIDE SEGMENT BOUNDS, PAGE NO. 100 comes after the call, at the return address:
+page 100B is page table 1, page 0, the page the program ran from before the call. That fits the
+older probes (nd-lang docs/measurements/moncall-331b-205b-nd100-2026-12-10.md section 2): T 0 faulted
+at the MON + 2, T 3 at the MON + 1, T 374B (above 17B) came back at P+1 with no fault.
+
+Not built, on purpose: the fault is part of what function 0 does (it changes what the program's
+segments cover, through the per-terminal words 104356B-104426B it writes), and that part is not read.
+Building only the P+2 return would let DEBUGGER run on at 7 where SINTRAN III ends it. Open: how
+function 0 takes page 0 away (carve steps 5-7, 4735B), functions 1-17B.
+
+F32-MAC-1628C:BPUN makes no 205B of its own: its preamble is the paper-tape bootstrap that S3CP starts
+at 0 (as MAC-1415C, nd-lang bpun-start-s98-2026-12-13.md section 3) and the word 153205B is nowhere in
+the file. Its 205B at P=5 is the code that was in memory at 0.
 
 ## M112 - 1B on device 0 from an ND-100 program after the command line: SINTRAN III's MONED reads the next line; the unmeasured cases of ESCAPE and of a long line stop by name (open, 2026-12-09)
 

@@ -19996,7 +19996,7 @@
    "bugs": [
     {
      "id": "M113",
-     "title": "331B DiskMirroring and 205B from an ND-100 program: what is not measured (open, 2026-12-10)",
+     "title": "331B DiskMirroring and 205B from an ND-100 program: what is not measured (open, 2026-12-10; 205B measured further 2026-12-13)",
      "state": "open"
     }
    ],
