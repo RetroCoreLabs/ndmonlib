@@ -52,8 +52,9 @@ extern "C" {
 #define MON_TAD_NWRE 0x26u /* 7NWRE: not measured on the wire */
 #define MON_TAD_EDRS 0x29u /* 7EDRS: escape response, escape disabled */
 
-/* The largest letter: 7FBSI of the 7CORS is 0108h (264). That it bounds a data letter is NOT
- * VALIDATED (the longest letter measured had 0x78 bytes after the head): a longer one stops. */
+/* The largest letter: 7FBSI of the 7CORS is 0108h (264). A program writing in a loop filled its first
+ * data letter to exactly 264 bytes (nd-lang docs/measurements/tad-output-loop-lane2-2026-12-13.md, run
+ * tl4); a message that does not fit still stops. */
 #define MON_TAD_LETTER_MAX 264u
 /* Letters waiting for a 7CERS (the most measured at once: two). */
 #define MON_TAD_QUEUE 4u

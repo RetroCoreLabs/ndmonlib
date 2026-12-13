@@ -101,6 +101,13 @@ static int open_message(MonTadLink *l, uint8_t type, uint8_t count, int where) {
 static void text_byte(void *ctx, int ch) {
     MonTadLink *l = ctx;
     if (l->stop) return;
+    /* A program writing in a loop (nd-lang docs/measurements/tad-output-loop-lane2-2026-12-13.md, run
+     * tl4): a letter goes when it is full at 7FBSI, 264 bytes (the first, 7BDAT F4h after CR LF, 7BMMX
+     * and 7ECKM), or when its 7BDAT is full at FFh (the next ones, 261 bytes); the next byte opens a new
+     * letter. */
+    if (l->cur_n >= MON_TAD_LETTER_MAX || (l->bdat != 0u && l->cur[l->bdat + 1u] == 0xFFu)) {
+        if (!end_letter(l)) return;
+    }
     if (l->bdat != 0u && l->cur[l->bdat + 1u] < 0xFFu) {
         if (l->cur_n + 1u > MON_TAD_LETTER_MAX) {
             (void)fail(l, "a letter longer than 7FBSI (264 bytes): how the driver splits it is not measured");
@@ -411,6 +418,13 @@ static int partner_escape(MonTadLink *l) {
     l->rfi_out = false;
     l->in_n = l->in_at = 0u;
     if (!send_short(l, MON_TAD_ESRS)) return 0;
+    if (l->escape_kind == 2u && l->cur_n != 0u) {
+        /* Text of the program not sent yet: it goes with the 7RESE at the end of its letter, after the
+         * 7ESRS (run tl4: `00 00 00 4E 01 4A` 74 X `16 00`). 7RESE was at an even place there; at an
+         * odd one whether a 00 comes first was not seen (open_message stops). */
+        if (!open_message(l, MON_TAD_RESE, 0u, AT_EVEN_SEEN)) return 0;
+        return end_letter(l);
+    }
     return send_short(l, MON_TAD_RESE);
 }
 

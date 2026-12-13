@@ -417,6 +417,53 @@ static void session_one(void) {
     check(s_sess.console->wait_for_input_until(s_sess.console->context, 0u, 30) == 0,
           "G14: after the prompt's 7RFI the next read waits again (nothing typed: 0)");
 
+    /* A program writing in a loop (nd-lang docs/measurements/tad-output-loop-lane2-2026-12-13.md, run
+     * tl4): CR LF, 7BMMX 00 0000 and 7ECKM 00 as the program starts, then X after X. The first letter is
+     * filled to 7FBSI, 264 bytes (7BDAT of F4h); the next letters end with their 7BDAT full at FFh
+     * (261 bytes); at the ESCAPE the text not sent yet goes in one letter with 7RESE at its end, after
+     * the 7ESRS. */
+    {
+        ConsoleIO *c = s_sess.console;
+        MonTerminalLink *tl = s_sess.link;
+        c->write_char(c->context, '\r');
+        c->write_char(c->context, '\n');
+        tl->brk(tl->ctx, 0x00u, 0x0000u);
+        tl->echo(tl->ctx, 0x00u);
+        for (int x = 0; x < 244 + 255 + 74; x++) c->write_char(c->context, 'X');
+        uint8_t want[270];
+        static const uint8_t head1[] = {0x00, 0x00, 0x01, 0x04, 0x01, 0x02, 0x0D, 0x0A, 0x00, 0x04,
+                                        0x03, 0x00, 0x00, 0x00, 0x00, 0x03, 0x01, 0x00, 0x01, 0xF4};
+        memcpy(want, head1, sizeof head1);
+        memset(&want[sizeof head1], 'X', 244u);
+        check(next_is(want, 264u), "tl4: the first letter is 264 bytes, 7BDAT F4h");
+        static const uint8_t head2[] = {0x00, 0x00, 0x01, 0x01, 0x01, 0xFF};
+        memcpy(want, head2, sizeof head2);
+        memset(&want[sizeof head2], 'X', 255u);
+        check(next_is(want, 261u), "tl4: the next letter ends with its 7BDAT full, 261 bytes");
+        check(nothing_more(), "tl4: 74 X not sent yet");
+        static const uint8_t head3[] = {0x00, 0x00, 0x00, 0x4E, 0x01, 0x4A};
+        memcpy(want, head3, sizeof head3);
+        memset(&want[sizeof head3], 'X', 74u);
+        want[80] = 0x16;
+        want[81] = 0x00;
+        check(partner(k_esca, sizeof k_esca, &why) == 0 && next_is(k_esrs, sizeof k_esrs) && next_is(want, 82u),
+              "tl4: ESCAPE: 7ESRS, then the 74 X and 7RESE in one letter");
+        check(partner(k_reco, sizeof k_reco, &why) == 0 && s_event == MON_TAD_EV_ESCAPE_PROGRAM && nothing_more(),
+              "tl4: 7RECO: the host stops the program");
+        c->write_char(c->context, '\r');
+        c->write_char(c->context, '\n');
+        check(mon_tadadm_service_prompt(&s_svc, tad, "R@", &why) == MON_TADADM_OK &&
+                  next_is(k_after_escape, sizeof k_after_escape),
+              "tl4: CR LF 7SYCN 000Ah R@ 7RFI");
+        /* Back to echo strategy 01 for the LOG-OUT part below (lane 2 sent 7BMMX 01 and 7ECKM 01 after the
+         * prompt, run tl4); that letter is taken here and not compared. */
+        tl->echo(tl->ctx, 0x01u);
+        tl->flush(tl->ctx);
+        uint8_t skip[300];
+        uint32_t skip_n = 0;
+        check(take(skip, &skip_n, NULL) > 0, "tl4: the 7ECKM 01 letter");
+    }
+
     /* LOGOUT (section 5) */
     check(partner(k_in_logout, sizeof k_in_logout, &why) == 0 && s_event == MON_TAD_EV_INPUT, "7BDAT LOGOUT CR");
     before = mon_session_serve(&s_sess);
