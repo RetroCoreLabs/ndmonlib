@@ -28,7 +28,7 @@ words read; what 152B answers for an XMSG task's RT description; the physical ba
 gives 120200B and XFABR answers from blocks built from mon_xmsg's live state in this layout, a word with no
 measured value stopping by name. Until then the privileged XFSIN stops by name.
 
-## M130 - a temporary file opened with access code 8 or 9 is not emptied at its close; not measured (open, 2026-12-13)
+## M130 - a temporary file opened with access code 8 or 9 is not emptied at its close (closed, 2026-12-13)
 
 - What happens: `close_host_file` (src/support/mon_file_table.c) empties a temporary file (MON 233B,
   SET-TEMPORARY-FILE) when it was open with access code 1 or 3, and keeps it for 0, 2, 4 and 5: what lane 2 did
@@ -37,6 +37,10 @@ measured value stopping by name. Until then the privileged XFSIN stops by name.
   which may be wrong. A close by the end of the program goes through the same routine; that was not measured on
   its own either.
 - Settled by: a probe that opens a temporary file with codes 8 and 9, and one that ends without MON 43B.
+- Closed 2026-12-13: nd-lang probes MOYX and MOYY on lane 2 (docs/measurements/set-temporary-file-lane2-2026-12-13.md
+  section 6). Code 8 on an indexed file owned RWAD was refused (A 102B), code 9 opened and closed: both files kept
+  4880 bytes. Files opened with code 1 and left open were 0 bytes after the program ended. ndmonlib did all of
+  this already; test_temporary_file.c test_close_codes_8_9_and_end. Code 8 on a contiguous file: not measured.
 
 ## M129 - 323B holds escape off only while the host call runs, not for SINTRAN III's 13.7 ms; the ESCAPE routine is carved, the 2 breaks in 11 are not explained (open, 2026-12-13)
 
@@ -288,6 +292,11 @@ since function 1 stops by name, as none existed on the measured pack.
 Open, each stops by name: function 1 (create), and so any LAMU that exists or is connected; LAMU numbers 3
 to 76B and above 400B; any other para3/para4; a LAMU number not measured for its function. The ND-500 form.
 The value TELNET-SERV-B05 and XBU0001R pass as para2 to function 4 was not found.
+
+Measured 2026-12-13 (nd-lang probe MOZV, docs/measurements/round19-lane2-2026-12-13.md section 8): function 12B
+with Para2 0, Para3 6, Para4 272B, as TELNET-SERV-B05 calls it, succeeds (skip, A 0) and writes 177774B into Para2
+and 500B into Para4; with Para4 0 it gave 301B, with Para3 1 302B. Not built: ndmonlib has no LAMUs, and what a
+program does with the LAMU it got (connect, its pages) has to work too. Still stops by name.
 
 ## M115 - ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B and 325B in or after a job open (open, 2026-12-10)
 
@@ -1683,6 +1692,11 @@ Not measured, so stopped by name:
 - 123B: what A holds after the release of a part nobody holds is not measured (DEV1B did not see
   A); it is given back as loaded, P+1. A bad device number or IOFlag stops by name.
 - The values TADADM's lists hold at run time (105B's word 110410B).
+
+Measured 2026-12-13 (nd-lang probes MOZA, MOZB, MOZE, round19-lane2-2026-12-13.md section 1): 105B from a
+background program, with RT program 0 or with its own RT address (MON 30B gave 023337B), never came back; SINTRAN
+III then made 122B, 122B and 123B itself and no @ came for 60 s, until ESCAPE. What the program is waiting for was
+not read in the carve. 105B from a program that is not an RT program still stops by name.
 
 ## M77 - XMSG functions of TADADM and CONNECT-TO: cases not measured (open, 2026-12-06)
 
@@ -3643,6 +3657,14 @@ of 2026-12-09 (37 stops at function 7) the program before was: stopped by name o
 this same stop), left with ESCAPE or EXIT while it waited or computed 14 (an ESCAPE end is measured, 0 5,
 but those paths do not record it), ERROR 24 1, a command or a normal end 3. After a program that ndmonlib
 or the emulator stopped by name ([STOP]), which SINTRAN III never does, there is nothing to measure.
+
+Built 2026-12-13 (nd-lang probes MOZP to MOZU, command files UE7, UE8A-UE8C on lane 2,
+docs/measurements/round19-lane2-2026-12-13.md section 7): ND-100 function 7 after a program ended by MON 342B
+ILLEGAL MONITOR CALL reads "00" (030060B), 2, the address printed; after 104B ERROR 12 "12" (030462B), 2, the
+address; after 134B the last error is as it was (also M105). Still a stop by name: after a program ndmonlib stopped
+by name (no SINTRAN III end to measure) and after other ends not measured (400B, faults). Not built: on lane 2 the
+last error came back after a restart on the same pack, even after it was read and cleared; where it is kept was
+not found.
 
 ## M41 - Typed-ahead bytes were tested for break and echo when they came in, with the wrong tables (fixed 2026-12-01)
 
