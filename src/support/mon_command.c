@@ -382,8 +382,10 @@ static MonResult hold_wait(MonContext* ctx, const char* call) {
  * it; the answer echoed, its RETURN as CR LF; then the command's own output; HOLD alone asked "NO. OF UNITS: "
  * and then "TIME UNIT: ". ESCAPE at the question gave USER BREAK AT 2176B on lane 2 (probes MPAM and MPAO,
  * round23-lane2-2026-12-13.md); 2176B is not the address of the 70B in those probes and where it comes from
- * was not read in the carve, so it stops by name (BUGS.md M136). An empty answer and an answer with a comma
- * were not measured: they stop by name. */
+ * was not read in the carve, so it stops by name (BUGS.md M136). Round 26 on lane 2
+ * (docs/measurements/round26-lane2-2026-12-13.md): OPERATOR answered with RETURN alone printed the empty message
+ * (probe MPAT), OPERATOR answered A,B printed A,B (MPAU); HOLD 1 answered 2,3 came back at P+1 (MPAV), the wait not
+ * measured. An empty answer to HOLD and a comma in HOLD's answer stop by name. */
 static MonResult command_ask(MonContext* ctx, const char* call) {
     static char reason[320]; /* halt_reason is kept as a pointer */
     MonSession* s = mon_session();
@@ -407,10 +409,26 @@ static MonResult command_ask(MonContext* ctx, const char* call) {
             mon_request_halt(ctx, reason);
             return MON_ERROR;
         }
-        if (answer[0] == '\0' || strchr(answer, ',') != NULL) {
+        if (answer[0] == '\0') {
+            /* OPERATOR: the empty message printed (probe MPAT); other commands stop by name */
+            char ewhy[120];
             s->command_ask_on = false;
-            snprintf(reason, sizeof reason, "%s from an ND-100 program: %s to the question of %s (not measured)",
-                     call, answer[0] == '\0' ? "an empty answer" : "an answer with a comma", s->command_ask_name);
+            if (mon_command_empty_answer_nd100(s->command_ask_name, ewhy, sizeof ewhy) == MON_COMMAND_DONE) {
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
+            snprintf(reason, sizeof reason, "%s from an ND-100 program: %s", call, ewhy);
+            mon_request_halt(ctx, reason);
+            return MON_ERROR;
+        }
+        /* A comma in OPERATOR's answer is part of the message (probe MPAU: A,B printed as A,B). HOLD 1 with the
+         * answer 2,3 came back at P+1 with no text on lane 2 (probe MPAV) but how long it waited was not
+         * measured, so a comma stops by name for every other command. */
+        if (strchr(answer, ',') != NULL && mon_command_at_door(s->command_ask_name, MON_DOOR_70B_ND100) !=
+                                                mon_command_at_door("OPERATOR", MON_DOOR_70B_ND100)) {
+            s->command_ask_on = false;
+            snprintf(reason, sizeof reason, "%s from an ND-100 program: an answer with a comma to the question of %s "
+                     "(not measured)", call, s->command_ask_name);
             mon_request_halt(ctx, reason);
             return MON_ERROR;
         }

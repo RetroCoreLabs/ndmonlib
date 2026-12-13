@@ -36,10 +36,20 @@ mon-analysis/315B-LAMUFunction/README.md, round 25):
 - RCRS with Para4 0 asks MON 61B (internal) for Para3 pages; its answer is stored in B+23B and in word 0 of the entry
   (word 1 the pages, word 2 140000B, word 3 B+34B), if ALTOF 004116B keeps A (not read). 500B is then that answer;
 - the write-back at 064367B-064404B gives Para2 := B+21B and Para4 := B+23B for functions 1, 11B and 12B.
-What 066065B and 064537B do, what MON 61B's answer is (a first physical page is the likely reading, NOT VALIDATED),
-and what "connect at 272B" does to the program's page table were not read. Not built: ndmonlib holds no LAMU table
-and cannot change a program's page table (the memory is the emulator's). Building it needs the connect body carved
-and a way for ndmonlib to map pages in nd100x. It still stops by name in mon_work_315B_LAMUFunction.
+Round 26 (same README, sections "RCRS" and "The connect routine RCOL"): 066065B is GLAPP, the LAMU table entry of
+a number (word 0 = 0: free); 064537B is RCOL, connect. RCOL checks the LAMU exists (300B), the logical pages lie
+in 100B-277B (301B), no other connected LAMU of the program overlaps (302B), a free slot (275B), and then writes one
+two-word entry {LAMU number, first logical page} into the calling RT program's access table. RCOL writes no page
+table. The page table is filled by SLAMU (NPL source IP-P2-SEGADM.NPL 035103B), called each time a program's
+segments are set up: for each access entry, logical pages first..first+pages-1 := {protection, first physical
+page + i}; CLAMU clears them (README section "Who fills the page table"). RCRS asks MON 61B function 5 with
+Para2 = pages, Para3 100B, Para4 177777B (the earlier note "word -171 := Para3" was the wrong branch); MON 61B
+function 5's body (FIXC5 076540B, function table 077557B) was not read, so what 500B is stays NOT VALIDATED.
+Not built: it needs (1) a physical-memory owner that hands out contiguous physical pages (sintranx/nd100x have none:
+the run library maps a program's own pages, physical = virtual), and (2) an SLAMU step where the run library sets up a
+program's pages. The existing hook nd100_pit_write could write the entries. Question 4 on nd-lang
+docs/measurements/test-system-layout-2026-12-13.md asks who should own physical pages. It still stops by name in
+mon_work_315B_LAMUFunction.
 
 ## M134 - 64B with a code above 377B: D after the call (open, 2026-12-13)
 

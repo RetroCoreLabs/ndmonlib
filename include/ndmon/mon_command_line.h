@@ -155,6 +155,11 @@ const char* mon_command_row_at(size_t index, unsigned* doors);
 typedef int (*MonCommandFn)(const char* params, char* why, size_t why_max);
 MonCommandFn mon_command_at_door(const char* command, unsigned door);
 
+/* An empty answer (only RETURN) to the question a command asked through 70B from an ND-100 program
+ * (mon_command.c command_ask). MON_COMMAND_DONE when the command was carried out with it, as lane 2
+ * gave; MON_COMMAND_NOT_SUPPORTED, why set, for a command whose empty answer was not measured. */
+int mon_command_empty_answer_nd100(const char* command, char* why, size_t why_max);
+
 #ifdef __cplusplus
 }
 #endif

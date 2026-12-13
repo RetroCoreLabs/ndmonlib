@@ -3024,6 +3024,17 @@ MonCommandFn mon_command_at_door(const char* command, unsigned door) {
     return r && (r->doors & door) ? r->program_fn : NULL;
 }
 
+/* OPERATOR's question answered with RETURN alone through 70B (nd-lang probe MPAT, lane 2, round 26,
+ * docs/measurements/round26-lane2-2026-12-13.md): MESSAGE:, the RETURN's CR LF, an empty line,
+ * "***09.34.30 TERMINAL      1:", CR LF, the empty message and its CR LF; not asked again; P+1, A D T X as
+ * loaded. Other commands: not measured. */
+int mon_command_empty_answer_nd100(const char* command, char* why, size_t why_max) {
+    const Row* r = row_of(command);
+    if (r && r->program_fn == operator_from_program) return operator_print("", true, why, why_max);
+    snprintf(why, why_max, "an empty answer to the question of %s (not measured)", command);
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
 /* A name against the host's own list: index, MON_COMMAND_NO_SUCH or MON_COMMAND_AMBIGUOUS. */
 static int own_find(const char* name, size_t len, const char* const* own, size_t count, size_t* at) {
     size_t hits = 0;

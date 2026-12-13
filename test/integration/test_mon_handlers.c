@@ -4999,6 +4999,32 @@ static void test_nd100_70B_questions(void) {
     check(r == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "empty answer") != NULL &&
               !mon_session()->command_ask_on,
           "70B HOLD with an empty answer: not measured, stops by name");
+    /* OPERATOR, an empty answer (nd-lang probe MPAT, lane 2, round 26): MESSAGE: and the RETURN's CR LF, an empty
+     * line, ***time TERMINAL 1:, CR LF, the empty message and its CR LF; not asked again; P+1, A D T X as loaded */
+    out_len = 0; out_text[0] = '\0';
+    in503_text = "\r"; in503_pos = 0;
+    r = nd100_70B_at(&ctx, &c, "OPERATOR'", 0);
+    const char* empty_tail = " TERMINAL      1:\r\n\r\n";
+    check(r == MON_SUCCESS && !ctx.wait_requested && !ctx.halt_requested && c.skip == 0 && c.a == 03200 &&
+              c.d == 1 && c.t == 2 && c.x == 3 && strncmp(out_text, "MESSAGE: \r\n\r\n***", 16) == 0 &&
+              out_len > strlen(empty_tail) && strcmp(out_text + out_len - strlen(empty_tail), empty_tail) == 0 &&
+              !mon_session()->command_ask_on,
+          "MPAT: 70B OPERATOR with an empty answer prints the empty message, not asked again");
+    /* OPERATOR, the answer A,B (probe MPAU, lane 2, round 26): the comma is part of the message */
+    out_len = 0; out_text[0] = '\0';
+    in503_text = "A,B\r"; in503_pos = 0;
+    r = nd100_70B_at(&ctx, &c, "OPERATOR'", 0);
+    const char* comma_tail = " TERMINAL      1:\r\nA,B\r\n";
+    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && strncmp(out_text, "MESSAGE: A,B\r\n\r\n***", 19) == 0 &&
+              out_len > strlen(comma_tail) && strcmp(out_text + out_len - strlen(comma_tail), comma_tail) == 0,
+          "MPAU: 70B OPERATOR with the answer A,B prints A,B");
+    /* HOLD 1, the answer 2,3 (probe MPAV): back at P+1 on lane 2, the wait not measured: stops by name */
+    in503_text = "2,3\r"; in503_pos = 0;
+    r = nd100_70B_at(&ctx, &c, "HOLD 1'", 0);
+    check(r == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "comma") != NULL &&
+              !mon_session()->command_ask_on,
+          "70B HOLD 1 with the answer 2,3: the wait not measured, stops by name");
+    mon_session()->command_hold_on = false;
     mon_file_table_set_console(NULL);
     mon_terminal_state_reset();
 }
