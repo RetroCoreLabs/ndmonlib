@@ -596,6 +596,21 @@ static void test_capitals(void) {
      * docs/measurements/s85-command-lines-70b-lane2-2026-12-13.md). */
     expect_text(mon_command_create_file, " xmsg-in-l:outp 0", MON_COMMAND_DONE, "", "cr-fi xmsg-in-l:outp 0");
     check(exists("LANE2", "XMSG-IN-L.OUTP"), "XMSG-IN-L:OUTP made");
+    /* COPY-FILE through 70B from an ND-100 program (nd-lang probes MOYA cases 05 and 06, MOYJ, on lane 2,
+     * docs/measurements/s85-command-lines-70b-lane2-2026-12-13.md): a new destination in quotes and a space
+     * between the names copied and printed nothing, onto the file now there the same; a source not there
+     * printed it quoted and NO SUCH FILE NAME. */
+    {
+        const MonCommandFn cf = mon_command_at_door("COPY-FILE", MON_DOOR_70B_ND100);
+        check(cf != NULL, "COPY-FILE has a 70B door");
+        if (cf) {
+            expect_text(cf, " \"cpyb:symb\" abcdef:data", MON_COMMAND_DONE, "", "70B COPY-FILE \"CPYB:SYMB\" ABCDEF:DATA");
+            check(exists("LANE2", "CPYB.SYMB"), "CPYB:SYMB made");
+            expect_text(cf, " cpyb:symb abcdef:data", MON_COMMAND_DONE, "", "70B COPY-FILE onto CPYB:SYMB");
+            expect_text(cf, " cpyb:symb nosuch:data", MON_COMMAND_DONE,
+                        "\r\n\"NOSUCH:DATA\"\r\nNO SUCH FILE NAME\r\n", "70B COPY-FILE from a file not there");
+        }
+    }
     expect_text(mon_command_copy_file, "lowc:symb,abcdef:data", MON_COMMAND_DONE,
                 "\r\n\"LOWC:SYMB\"\r\nNO SUCH FILE NAME\r\n", "copy-file lowc:symb: LOWC:SYMB quoted");
     expect_text(mon_command_delete_file, "mixed:symb", MON_COMMAND_DONE, "", "del-fi mixed:symb");

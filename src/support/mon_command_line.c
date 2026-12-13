@@ -500,6 +500,22 @@ static int run_list_files(const Fields* f, const char* text, char* why, size_t w
     return r;
 }
 
+/* Through 70B from an ND-100 program (nd-lang probes MOYA cases 05 and 06 and MOYJ, lane 2, SYSTEM,
+ * docs/measurements/s85-command-lines-70b-lane2-2026-12-13.md): COPY-FILE "MOYB:SYMB" MOYA:MAC copied MOYA:MAC
+ * to a new MOYB:SYMB and printed nothing, COPY-FILE MOYB:SYMB MOYA:MAC onto the file then there the same, and a
+ * source not there printed CR LF, "MOYA:MAC", CR LF, NO SUCH FILE NAME, CR LF; each back at P+1 with A D T X as
+ * loaded (mon_command_line_nd100). The same routine as at the @ prompt. A parameter left out (SINTRAN would ask at
+ * the terminal) was not measured from a program and stops by name. */
+static int copy_file_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0) return no(why, why_max, "COPY-FILE with parameters that do not fit");
+    if (f.n != 2 || f.f[0][0] == '\0' || f.f[1][0] == '\0')
+        return no(why, why_max, "COPY-FILE from an ND-100 program with other than two names (SINTRAN asks at the "
+                                "terminal for one left out): not measured");
+    return mon_command_copy_file_given(f.f[0], f.f[1], why, why_max);
+}
+
 static int run_copy_file(const Fields* f, const char* text, char* why, size_t why_max) {
     (void)text;
     if (f->n != 2) return no(why, why_max, "COPY-FILE with other than two parameters");
@@ -2502,7 +2518,7 @@ static const Row rows[] = {
     {"CC", PROMPT | MON_DOOR_70B_ND100, cc_from_program, run_cc, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"LIST-FILES", PROMPT, NULL, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED,
      true},
-    {"COPY-FILE", PROMPT, NULL, run_copy_file, {"DESTINATION FILE: ", "SOURCE FILE: "}, true, false,
+    {"COPY-FILE", PROMPT | MON_DOOR_70B_ND100, copy_file_from_program, run_copy_file, {"DESTINATION FILE: ", "SOURCE FILE: "}, true, false,
      NULL, JOB_NOT_MEASURED, true},
     {"SET-FILE-ACCESS", PROMPT | MON_DOOR_70B_ND100, set_file_access_from_program, run_set_file_access,
      {"FILE NAME: ", "PUBLIC ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ", "FRIEND ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ",
