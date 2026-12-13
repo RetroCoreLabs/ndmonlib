@@ -115,9 +115,20 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
     }
     type[t] = '\0';
     if (t == 0) strcpy(type, "DATA");    /* MC41: CREATE-FILE M41C,0 made M41C:DATA */
-    if (*p != ',') return not_measured(why, why_max, "CREATE-FILE with a name character other "
-                                                     "than A-Z or 0-9, or without the page count");
-    p++;
+    /* A space before the page count separates as the comma does: CREATE-FILE XMSG-IN-L:OUTP 0
+     * (XMSG-IN-L03) through 70B made the file and printed nothing, again FILE ALREADY EXISTS
+     * (nd-lang probe MOYD on lane 2, docs/measurements/s85-command-lines-70b-lane2-2026-12-13.md);
+     * the same at the @ prompt. Spaces and then a comma were not measured. */
+    if (*p == ' ') {
+        while (*p == ' ') p++;
+        if (*p == ',' || *p == '\0')
+            return not_measured(why, why_max, "CREATE-FILE with spaces before a comma or at the end");
+    } else if (*p == ',') {
+        p++;
+    } else {
+        return not_measured(why, why_max, "CREATE-FILE with a name character other "
+                                          "than A-Z, 0-9 or -, or without the page count");
+    }
     while (*p && *p != ',' && *p != ' ') {
         if (k + 1 >= sizeof pages) return not_measured(why, why_max, "a page count this long");
         pages[k++] = *p++;
@@ -547,30 +558,39 @@ int mon_command_terminal_mode(const char* params, char* why, size_t why_max) {
     if (*p == '\0') return not_measured(why, why_max, "TERMINAL-MODE with no answers (SINTRAN "
                                         "III then asks on the terminal) was not measured from a "
                                         "program");
-    /* The comma after the command name separates it from the first answer. That a space does
-     * the same (TERMINAL-MODE N,N,N) is inference from the other commands; not measured. */
+    /* A comma or a space after the command name separates it from the first answer, and a comma or
+     * a space separates the answers: TER-MOD N N N and TER-MOD N N N N printed nothing at the @
+     * prompt and from an ND-100 program's 70B, back at P+1 with A D T X as loaded (nd-lang probes
+     * MOYC, MOYI on lane 2, docs/measurements/s85-command-lines-70b-lane2-2026-12-13.md). Spaces
+     * on both sides of a comma belong to the comma (TERMINAL-MODE ,NO,N,). */
+    while (*p == ' ') p++;
     if (*p == ',') p++;
     for (;;) {
         const char* start;
         const char* end;
         while (*p == ' ') p++;
         start = p;
-        while (*p && *p != ',') p++;
+        while (*p && *p != ',' && *p != ' ') p++;
         end = p;
-        while (end > start && end[-1] == ' ') end--;
+        while (*p == ' ') p++;
         if (field < 3) {
             int r = terminal_mode_answer(field, questions[field], start, (size_t)(end - start),
                                          &page, why, why_max);
             if (r != 0) return r;
-        } else if (end != start) {
+        } else if (end != start && !(end - start == 1 && start[0] == 'N')) {
             /* More than three fields: SINTRAN III said nothing to TERMINAL-MODE,,,,,,, at the @
-             * prompt; text in a fourth field was not measured. */
-            return not_measured(why, why_max, "TERMINAL-MODE with text after the third answer "
-                                              "was not measured");
+             * prompt, nor to a fourth answer N (TER-MOD N N N N, probe MOYC); other text in a
+             * fourth field was not measured. */
+            return not_measured(why, why_max, "TERMINAL-MODE with text other than N after the "
+                                              "third answer was not measured");
         }
         field++;
-        if (*p != ',') break;
-        p++;
+        if (*p == ',') {
+            p++;
+            continue;
+        }
+        if (*p == '\0') break;
+        /* otherwise the spaces just passed were the separator */
     }
     /* Every answer was taken: only now the mode changes (TERMO bit 2, as 52B sets it). */
     if (page >= 0) {

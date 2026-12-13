@@ -591,6 +591,11 @@ static void test_capitals(void) {
     check(exists("LANE2", "NEW1X.SYMB"), "NEW1X:SYMB made");
     expect_text(mon_command_create_file, "MixEd:Symb,0", MON_COMMAND_DONE, "", "MixEd:Symb,0");
     check(exists("LANE2", "MIXED.SYMB"), "MIXED:SYMB made");
+    /* CREATE-FILE XMSG-IN-L:OUTP 0 through 70B (XMSG-IN-L03, sintranx BUGS S85): a space before the page count
+     * as a comma; made the file and printed nothing, again FILE ALREADY EXISTS (nd-lang probe MOYD on lane 2,
+     * docs/measurements/s85-command-lines-70b-lane2-2026-12-13.md). */
+    expect_text(mon_command_create_file, " xmsg-in-l:outp 0", MON_COMMAND_DONE, "", "cr-fi xmsg-in-l:outp 0");
+    check(exists("LANE2", "XMSG-IN-L.OUTP"), "XMSG-IN-L:OUTP made");
     expect_text(mon_command_copy_file, "lowc:symb,abcdef:data", MON_COMMAND_DONE,
                 "\r\n\"LOWC:SYMB\"\r\nNO SUCH FILE NAME\r\n", "copy-file lowc:symb: LOWC:SYMB quoted");
     expect_text(mon_command_delete_file, "mixed:symb", MON_COMMAND_DONE, "", "del-fi mixed:symb");

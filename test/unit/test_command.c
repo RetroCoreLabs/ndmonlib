@@ -194,6 +194,15 @@ static void test_terminal_mode_317(void) {
           "TERMINAL-MODE with text in a fourth field: stops");
     check(mon_command_terminal_mode("", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
           "TERMINAL-MODE with no answers: stops");
+    /* TER-MOD N N N and TER-MOD N N N N through 70B from an ND-100 program (the lines BONDESJAKK, LIMERICKS and
+     * ORM give, sintranx BUGS S85): printed nothing, back at P+1 with A D T X as loaded (nd-lang probes MOYC, MOYI
+     * on lane 2, docs/measurements/s85-command-lines-70b-lane2-2026-12-13.md); the same at the @ prompt. */
+    check(mon_command_terminal_mode(" N N N", why, sizeof why) == MON_COMMAND_DONE,
+          "TERMINAL-MODE N N N (spaces): carried out");
+    check(mon_command_terminal_mode(" N N N N", why, sizeof why) == MON_COMMAND_DONE,
+          "TERMINAL-MODE N N N N (a fourth answer N): carried out");
+    check(mon_command_terminal_mode(" N N N X", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+          "TERMINAL-MODE N N N X: other fourth text still stops");
     check(mon_command_execute_317("WHO-IS-ON", dom, sizeof dom, &args, why, sizeof why)
               == MON_COMMAND_NOT_SUPPORTED,
           "317B WHO-IS-ON: still stops");
