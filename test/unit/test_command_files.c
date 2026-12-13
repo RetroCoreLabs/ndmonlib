@@ -378,6 +378,17 @@ static void test_program_names(void) {
               strcmp(out, "\"HELLO\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "SYSTEM's HELLO:DOM is not looked at");
     check(program("(RONNY)TEST", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
               strcmp(out, "\"(RONNY)TEST\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "(RONNY)TEST");
+    /* Lane 2 at @ (sintranx core round 16, 2026-12-13): LIST-REMOTE-NAMES (17), 21 and 25
+     * characters, each "NAME", CR LF, TOO LONG PARAMETER, an empty line, @; EXIT is no command
+     * and no file: NO SUCH FILE NAME. */
+    check(program("LIST-REMOTE-NAMES", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"LIST-REMOTE-NAMES\"\r\nTOO LONG PARAMETER\r\n\r\n") == 0,
+          "a name of 17 characters: TOO LONG PARAMETER");
+    check(program("ABCDEFGHIJKLMNOPQRSTU", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"ABCDEFGHIJKLMNOPQRSTU\"\r\nTOO LONG PARAMETER\r\n\r\n") == 0,
+          "a name of 21 characters: TOO LONG PARAMETER");
+    check(program("EXIT", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"EXIT\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "EXIT: NO SUCH FILE NAME");
     file("LANE2", "ONLYB.BPUN", "x");
     /* ZC with ZC:BPUN gave NO SUCH FILE NAME (nd-lang docs/measurements/bare-name-dom-2026-12-09.md) */
     check(program("ONLYB", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&

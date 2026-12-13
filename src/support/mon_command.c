@@ -1296,7 +1296,13 @@ int mon_command_program(const char* line, char* path, size_t path_max, const cha
     if (args) *args = (line ? line : "") + sl.pos;
     r = reentrant_lookup(name, why, why_max);
     if (r != REENTRANT_NOT_FOUND) return r;
-    r = mon_file_find_program(name, path, path_max, why, why_max);
+    /* A bare name (letters, digits, -) longer than a file name's 16 characters: lane 2 at @ gave
+     * "NAME", CR LF, TOO LONG PARAMETER (044B), CR LF, an empty line for 17, 21 and 25
+     * characters (LIST-REMOTE-NAMES among them; sintranx core round 16, 2026-12-13). A long name
+     * with a user or a type part was not measured and goes on to the check below. */
+    r = (strlen(name) > SINTRAN_MAX_NAME && strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-") == strlen(name))
+            ? MON_ERR_TOO_LONG_PARAMETER
+            : mon_file_find_program(name, path, path_max, why, why_max);
     if (r == 0) {
         /* The load of a :PROG or :BPUN counts as an open for read (open count 1 up, last-read date;
          * nd-lang docs/measurements/program-load-object-entry-2026-12-09.md). It is counted here,
