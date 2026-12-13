@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-12
+Generated: 2026-12-13
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 21 | 8.7% |
-| In progress | 106 | 43.8% |
-| Stub | 115 | 47.5% |
+| In progress | 107 | 44.2% |
+| Stub | 114 | 47.1% |
 | **Total** | **242** | 100% |
 
 Status values:
@@ -59,7 +59,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 106
+## In progress - 107
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -116,7 +116,7 @@ Table columns:
 | `151B` | GetRTAddress (GRTDA) | In progress | 45 | `mon_151B_GetRTAddress` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
-| `200B` | XMSGFunction (XMSG) | In progress | 756 | `mon_200B_XMSGFunction` |  |
+| `200B` | XMSGFunction (XMSG) | In progress | 763 | `mon_200B_XMSGFunction` |  |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
@@ -126,13 +126,14 @@ Table columns:
 | `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
 | `227B` | SetEscLocalChars (MSDAE) | In progress | 25 | `mon_227B_SetEscLocalChars` |  |
 | `230B` | GetEscLocalChars (MGDAE) | In progress | 31 | `mon_230B_GetEscLocalChars` |  |
+| `233B` | SetTemporaryFile (STEFI) | In progress | 46 | `mon_233B_SetTemporaryFile` |  |
 | `237B` | SetFileAccess (SFACC) | In progress | 92 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 76 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `243B` | GetDirNameIndex (FDINA) | In progress | 35 | `mon_243B_GetDirNameIndex` |  |
 | `244B` | GetDirEntry (GDIEN) | In progress | 39 | `mon_244B_GetDirEntry` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
-| `254B` | GetErrorDevice (GERDV) | In progress | 34 | `mon_254B_GetErrorDevice` |  |
+| `254B` | GetErrorDevice (GERDV) | In progress | 38 | `mon_254B_GetErrorDevice` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | In progress | 18 | `mon_260B_UserControl` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 92 | `mon_267B_TimeOut` |  |
@@ -170,7 +171,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 115
+## Stub - 114
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -234,7 +235,6 @@ Table columns:
 | `222B` | GetAddressArea (GBSIZ) | Stub | 5 | `mon_222B_GetAddressArea` |  |
 | `231B` | ExpandFile (EXPFI) | Stub | 7 | `mon_231B_ExpandFile` |  |
 | `232B` | RenameFile (MRNFI) | Stub | 7 | `mon_232B_RenameFile` |  |
-| `233B` | SetTemporaryFile (STEFI) | Stub | 6 | `mon_233B_SetTemporaryFile` |  |
 | `234B` | SetPeripheralName (SPEFI) | Stub | 7 | `mon_234B_SetPeripheralName` |  |
 | `235B` | ScratchOpen (SCROP) | Stub | 8 | `mon_235B_ScratchOpen` |  |
 | `236B` | SetPermanentOpen (SPERD) | Stub | 6 | `mon_236B_SetPermanentOpen` |  |

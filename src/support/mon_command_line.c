@@ -401,8 +401,11 @@ static int run_set_temporary_file(const Fields* f, const char* text, char* why, 
 }
 
 /* RELEASE-DIRECTORY: lane 2, LANE2 (nd-lang docs/measurements/ranked-70b-commands-lane2-2026-12-13.md,
- * command file RNK1): RELEASE-DIRECTORY NOSUCH-DIR printed DIRECTORY NOT ENTERED (026B). Releasing a
- * directory that is entered was not measured, so that stops by name. */
+ * command file RNK1) and as SYSTEM (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md
+ * section 5): a name that is not entered printed a blank line and DIRECTORY NOT ENTERED (026B); no name
+ * asked DIRECTORY NAME: . PACK, PACK-ONE and an empty answer gave FILES OPEN ON THIS DIRECTORY there,
+ * with files of SYSTEM open; a directory with no file open was not measured, so an entered one stops
+ * by name. */
 static int run_release_directory(const Fields* f, const char* text, char* why, size_t why_max) {
     const char* name = field(f, 0);
     MonDirectoryInfo d;
@@ -2578,7 +2581,7 @@ static const Row rows[] = {
      {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED, false},
     {"DELETE-FILE", PROMPT | PROGRAMS, mon_command_delete_file, run_delete_file,
      {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"RELEASE-DIRECTORY", PROMPT, NULL, run_release_directory, {NULL}, false, false, NULL,
+    {"RELEASE-DIRECTORY", PROMPT, NULL, run_release_directory, {"DIRECTORY NAME: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"SET-TEMPORARY-FILE", PROMPT, NULL, run_set_temporary_file, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED,
      false},

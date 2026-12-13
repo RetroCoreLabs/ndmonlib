@@ -1286,7 +1286,7 @@ void mon_register_all_handlers(void) {
         "Defines a file to store information temporarily. The file can be read once. When it is closed, its c",  /* Description */
         "[I] FileName (STRING): File name.",  /* Parameter details */
         mon_233B_SetTemporaryFile,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(
