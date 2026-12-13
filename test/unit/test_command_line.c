@@ -3138,6 +3138,27 @@ static void binary_program(void)
         printf("got %d [%s] %s\n", r, s_out, why);
     }
     check(ok, "a block with count word 0 holds 65536 words");
+    /* A host FIFO named as a :BPUN is refused by name; opened for reading it would wait for a writer
+     * for ever (sintranx test_mcp_app.py, PIPE:BPUN). */
+    (void)snprintf(path, sizeof path, "%s/LANE2/LBF.BPUN", s_root);
+    check(mkfifo(path, 0600) == 0, "made the FIFO");
+    s_n = 0;
+    s_out[0] = '\0';
+    r = mon_command_load_binary_path(path, why, sizeof why);
+    ok = r == MON_COMMAND_NOT_SUPPORTED && strstr(why, "not a plain file") != NULL && s_out[0] == '\0';
+    if (!ok)
+    {
+        printf("got %d [%s] %s\n", r, s_out, why);
+    }
+    check(ok, "a FIFO named as a :BPUN is refused by name");
+    r = type("LOAD-BINARY LBF", NULL, NULL, NULL);
+    ok = r == MON_COMMAND_NOT_SUPPORTED && strstr(s_step.why, "not a plain file") != NULL;
+    if (!ok)
+    {
+        printf("got %d [%s] %s\n", r, s_out, s_step.why);
+    }
+    check(ok, "LOAD-BINARY of a FIFO is refused by name");
+    (void)unlink(path);
 #undef PRE
 }
 

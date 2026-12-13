@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "ndmon/mon.h"
 #include "ndmon/mon_command.h"
@@ -121,6 +122,11 @@ static int binary_read_host(const char* path, bool load, char* why, size_t why_m
     size_t n = 0;
     Bytes b;
     uint16_t w, start = 0, address, count, sum = 0, checksum;
+    /* A FIFO, socket or device on the host has no SINTRAN III form: refused by name, as 50B refuses
+     * one (mon_50B_OpenFile.c), before anything tries to read it. */
+    struct stat st;
+    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode))
+        return not_measured(why, why_max, "the :BPUN file is not a plain file on the host (a FIFO, a socket or a device)");
     if (mon_file_host_load(path, 1u << 20, &data, &n) != 0)
         return not_measured(why, why_max, "a :BPUN file the file layer could not read");
     b.p = data;
