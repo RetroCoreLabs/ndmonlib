@@ -13,8 +13,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 21 | 8.6% |
-| In progress | 108 | 44.4% |
+| Validated | 20 | 8.2% |
+| In progress | 109 | 44.9% |
 | Stub | 114 | 46.9% |
 | **Total** | **243** | 100% |
 
@@ -33,7 +33,7 @@ Table columns:
 - **Handler** - the C function; its source is `src/handlers/<Handler>.c`.
 - **Notes** - problems the generator found by comparing the registered status with the handler source.
 
-## Validated - 21
+## Validated - 20
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -45,7 +45,6 @@ Table columns:
 | `30B` | GetOwnRTAddress (GETRT) | Validated | 27 | `mon_30B_GetOwnRTAddress` |  |
 | `32B` | OutMessage (MSG) | Validated | 48 | `mon_32B_OutMessage` |  |
 | `45B` | GetTypeRing (GTYPR) | Validated | 61 | `mon_45B_GetTypeRing` |  |
-| `64B` | WarningMessage (ERMSG) | Validated | 22 | `mon_64B_WarningMessage` |  |
 | `100B` | StartRTProgram (RT) | Validated | 7 | `mon_100B_StartRTProgram` |  |
 | `113B` | GetCurrentTime (CLOCK) | Validated | 31 | `mon_113B_GetCurrentTime` |  |
 | `114B` | GetTimeUsed (TUSED) | Validated | 24 | `mon_114B_GetTimeUsed` |  |
@@ -59,11 +58,11 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 108
+## In progress - 109
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `1B` | InByte (INBT) | In progress | 269 | `mon_1B_InByte` |  |
+| `1B` | InByte (INBT) | In progress | 270 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | In progress | 120 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `7B` | ReadBlock (RPAGE) | In progress | 32 | `mon_7B_ReadBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
@@ -90,6 +89,7 @@ Table columns:
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
 | `57B` | GetUserParam (PAGET) | In progress | 13 | `mon_57B_GetUserParam` |  |
 | `62B` | GetBytesInFile (RMAX) | In progress | 30 | `mon_62B_GetBytesInFile` |  |
+| `64B` | WarningMessage (ERMSG) | In progress | 22 | `mon_64B_WarningMessage` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 29 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 40 | `mon_66B_InBufferSpace` |  |
 | `67B` | OutBufferSpace (OSIZE) | In progress | 30 | `mon_67B_OutBufferSpace` |  |
@@ -149,7 +149,7 @@ Table columns:
 | `310B` | In8AndFlag (TBIN8) | In progress | 118 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 74 | `mon_313B_InBufferState` |  |
 | `315B` | LAMUFunction (MLAMU) | In progress | 65 | `mon_315B_LAMUFunction` |  |
-| `321B` | UEAdministrator (UEADM) | In progress | 299 | `mon_321B_UEAdministrator` |  |
+| `321B` | UEAdministrator (UEADM) | In progress | 294 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 281 | `mon_323B_SegmentOverlay` |  |
 | `325B` | BatchModeEcho (MBECH) | In progress | 29 | `mon_325B_BatchModeEcho` |  |

@@ -2765,7 +2765,7 @@ void mon_register_all_handlers(void) {
         "Outputs a file system error message. Appendix A shows the messages connected to each error code. The",  /* Description */
         "[I] ErrCode (INTEGER): Error code number. Error code 0 is illegal. See appendix A.",  /* Parameter details */
         mon_64B_WarningMessage,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: BUGS.md M134 open */
         1             /* Param count */
     );
     mon_register_ex(
