@@ -4122,6 +4122,70 @@ static inline MonResult mon_nd100_230B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 232B RenameFile (metadata/calls/232B_RenameFile.yaml) ---------------------------------------------- */
+typedef struct MonArgs_232B {
+    uint8_t  OldFileName[64];
+    uint32_t OldFileName_len;
+    uint8_t  NewFileName[64];
+    uint32_t NewFileName_len;
+} MonArgs_232B;
+MonResult mon_work_232B_RenameFile(MonContext *ctx, MonArgs_232B *a);
+
+static inline int mon_fetch_nd100_232B(MonNd100 *c, MonArgs_232B *a)
+{
+    {   /* OldFileName: bytes from the word address in X, left byte first; at most 64;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->x;
+        uint32_t i = 0;
+        while (i < 64u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->OldFileName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->OldFileName_len = i;
+    }
+    {   /* NewFileName: bytes from the word address in A, left byte first; at most 64;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->a;
+        uint32_t i = 0;
+        while (i < 64u) {
+            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->NewFileName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->NewFileName_len = i;
+    }
+    return 0;
+}
+static inline void mon_return_nd100_232B(MonContext *ctx, MonNd100 *c, const MonArgs_232B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_232B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_232B a;
+    a.OldFileName_len = 0;
+    a.NewFileName_len = 0;
+    const int e = mon_fetch_nd100_232B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_232B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_232B_RenameFile(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_232B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 233B SetTemporaryFile (metadata/calls/233B_SetTemporaryFile.yaml) ---------------------------------------- */
 typedef struct MonArgs_233B {
     uint8_t  FileName[64];

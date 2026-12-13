@@ -7,17 +7,17 @@
   "not_started": 26,
   "state": {
    "validated": 20,
-   "in progress": 109,
-   "stub": 114,
+   "in progress": 110,
+   "stub": 113,
    "not started": 26
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 68,
+  "open_bugs": 69,
   "cpu": {
    "nd100": {
-    "calls_with_form": 114,
-    "calls_running": 111,
+    "calls_with_form": 115,
+    "calls_running": 112,
     "variant_rows": 57,
     "built": 52,
     "stops": 5,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 243,
-    "calls_running": 129,
+    "calls_running": 130,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 243,
-    "calls_running": 129,
+    "calls_running": 130,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -14387,17 +14387,22 @@
    "yaml": "metadata/calls/232B_RenameFile.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_232B_RenameFile"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_232B_RenameFile.c",
-   "stop_sites": 0,
+   "stop_sites": 4,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "X the old name, A the new name, D 24B T 11B loaded, as SYSTEM. R2A:DATA (closed) to R2B:DATA: renamed (54B of R2B:DATA then deleted it, 54B of R2A:DATA gave 056B), skip, A D T X as loaded; the same again 056B at P+1, D T X as loaded. A the old name and X the new (swapped, R2D:DATA not there) 056B, R2C:DATA stayed. R2E:DATA to R2E:SYMB (the type changed): skip. NOFILE:DATA (not there) 056B. R2F:DATA open (50B, kept open) to R2G:DATA: 105B at P+1, the file kept its name.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONRN.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack, tools/image/lane2-nd100.sh), nd-lang docs/measurements/moncall-232b-nd100-2026-12-14.md"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -14408,7 +14413,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -14425,13 +14430,27 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
-   "tests": [],
+   "bugs": [
+    {
+     "id": "M137",
+     "title": "232B RenameFile: the answers not measured (open, 2026-12-14)",
+     "state": "open"
+    }
+   ],
+   "tests": [
+    "test_nd100_232B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 8
   },
   {
    "octal": "233B",

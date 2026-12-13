@@ -127,3 +127,28 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  ndmonlib_handler: "src/handlers/mon_232B_RenameFile.c: mon_work_232B_RenameFile, through mon_command_rename_file, the work RENAME-FILE does at the @ prompt and through 70B (src/support/mon_command_line.c, mon_file_rename in mon_file_table.c)"
+  status: "ND-100 form built for what lane 2 gave (probe MONRN); every other answer and the ND-500 form stop by name"
+  last_updated: '2026-12-14'
+  note: "The carve (NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/232B-RenameFile/) puts the worker MRNFI 106060B in 006-S3FS beside MDLFI (54B DeleteFile), mode 1 to MRENF 117352B; the hop from the GOTAB stub F1723 066172B to MRNFI is not carved."
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: OldFileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, page: 413, example: mac, note: 'LDX (OLDFI); the text ends with an apostrophe'}}
+      - {name: NewFileName, loc: reg_addr, regs: [A], kind: text, bytes: 64, source: {doc: manual, page: 413, example: mac, note: 'LDA (NEWFI); the text ends with an apostrophe'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, page: 413, example: mac, note: 'JMP ERROR straight after MON 232; the error number in A'}
+    measured:
+      - what: "X the old name, A the new name, D 24B T 11B loaded, as SYSTEM. R2A:DATA (closed) to R2B:DATA: renamed (54B of R2B:DATA then deleted it, 54B of R2A:DATA gave 056B), skip, A D T X as loaded; the same again 056B at P+1, D T X as loaded. A the old name and X the new (swapped, R2D:DATA not there) 056B, R2C:DATA stayed. R2E:DATA to R2E:SYMB (the type changed): skip. NOFILE:DATA (not there) 056B. R2F:DATA open (50B, kept open) to R2G:DATA: 105B at P+1, the file kept its name."
+        evidence: "nd-lang tools/image/nd100-probes/MONRN.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack, tools/image/lane2-nd100.sh), nd-lang docs/measurements/moncall-232b-nd100-2026-12-14.md"
+changes:
+  - date: '2026-12-14'
+    field: emulation, calling
+    old: "no emulation and no calling block"
+    new: "calling.nd100: X the old name, A the new name, skip on success, the error in A at P+1, measured on lane 2; emulation: the shared rename routine"
+    why: "SSY-SERVER-A05 stopped at 232B from an ND-100 program (nd-lang docs/measurements/test-system-layout-2026-12-13.md, Phase 5 P8); measured on lane 2 with probe MONRN"

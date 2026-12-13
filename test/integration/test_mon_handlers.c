@@ -7475,6 +7475,75 @@ static void test_nd100_54B(void) {
     unlink(hp);
 }
 
+/* 232B RenameFile from an ND-100 program: X the old name, A the new one (nd-lang probe MONRN on lane 2, as
+ * SYSTEM; docs/measurements/moncall-232b-nd100-2026-12-14.md). */
+static void test_nd100_232B(void) {
+    MonContext ctx; MonNd100 c;
+    char hp[1024];
+    printf("== 232B RenameFile, ND-100 form (nd-lang MONRN) ==\n");
+    MonSession* console = mon_session();
+    const bool console_in = console->logged_in;
+    console->logged_in = true;
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11 }\n"
+                    "] }\n");
+    mon_config_set_current_user("TESTUSER");
+    memset(m50_mem, 0, sizeof m50_mem);
+
+    make_file("R2A.DATA", 0);
+    m50_text(0100, "R2A:DATA'");
+    m50_text(0140, "R2B:DATA'");
+    check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+              c.a == 0140 && c.d == 022 && c.t == 033 && c.x == 0100 && !file_there("R2A.DATA") &&
+              file_there("R2B.DATA"), "ND-100 232B R2A:DATA to R2B:DATA: renamed, skip, A D T X as loaded (MONRN c)");
+    check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 056 && c.d == 022 && c.t == 033 && c.x == 0100,
+          "ND-100 232B the same again: 056B at P+1, D T X as loaded (MONRN d)");
+
+    make_file("R2C.DATA", 0);
+    m50_text(0100, "R2D:DATA'");
+    m50_text(0140, "R2C:DATA'");
+    check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 056 && file_there("R2C.DATA") && !file_there("R2D.DATA"),
+          "ND-100 232B the old name in A, the new in X: 056B, R2C:DATA stays (MONRN i)");
+
+    make_file("R2E.DATA", 0);
+    m50_text(0100, "R2E:DATA'");
+    m50_text(0140, "R2E:SYMB'");
+    check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+              !file_there("R2E.DATA") && file_there("R2E.SYMB"), "ND-100 232B R2E:DATA to R2E:SYMB: skip (MONRN n)");
+
+    m50_text(0100, "NOFILE:DATA'");
+    m50_text(0140, "R2B:DATA'");
+    check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 056,
+          "ND-100 232B NOFILE:DATA: 056B (MONRN q)");
+
+    make_file("R2F.DATA", 0);
+    if (call_open(&ctx, 0, ACCESS_SEQ_READ, "R2F", "DATA") == MON_SUCCESS) {
+        int fno = (int)mock_read_word(NULL, 0x100);
+        m50_text(0100, "R2F:DATA'");
+        m50_text(0140, "R2G:DATA'");
+        check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+                  c.a == 0105 && file_there("R2F.DATA") && !file_there("R2G.DATA"),
+              "ND-100 232B an open file: 105B, it keeps its name (MONRN s)");
+        mon_file_close(fno);
+    } else {
+        check(0, "50B opens R2F:DATA for the open-file case");
+    }
+
+    /* not measured for 232B: a refused new name stops by name */
+    m50_text(0100, "R2B:DATA'");
+    m50_text(0140, "(SYSTEM)R2H:DATA'");
+    (void)nd100_regs(&ctx, &c, 0232, 0140, 0100);
+    check(ctx.halt_requested, "ND-100 232B a new name with a user part: stops by name (not measured, BUGS.md M137)");
+
+    mon_config_set_current_user("TESTUSER");
+    console->logged_in = console_in;
+    snprintf(hp, sizeof hp, "%s/%s", root, MON_CONFIG_USER_FILE);
+    unlink(hp);
+}
+
 /* 256B FullFileName from an ND-100 program: X the name, A the buffer, T the default type; the skip
  * return with A D T X as loaded and the full name and an apostrophe written byte by byte, or P+1
  * with the error in A and nothing written (nd-lang probe MONFF on lane 2, as SYSTEM and as LANE2;
@@ -9363,6 +9432,7 @@ int main(void) {
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
     test_nd100_54B();
+    test_nd100_232B();
     test_nd100_m15();
     test_nd100_m17_m18_m21();
     test_user_param_logout();

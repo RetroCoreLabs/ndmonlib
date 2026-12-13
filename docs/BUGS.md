@@ -8,6 +8,15 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M137 - 232B RenameFile: the answers not measured (open, 2026-12-14)
+
+Built for an ND-100 program (X the old name, A the new one, through RENAME-FILE's routine
+mon_command_rename_file): a rename, a type change, 056B for an old file not there, 105B for an open file
+(nd-lang probe MONRN on lane 2, docs/measurements/moncall-232b-nd100-2026-12-14.md). Each of these stops by
+name until measured from a program: a new name RENAME-FILE refuses at the @ prompt (a user part, a quote,
+'_', a version: 021B there; too long: 044B), a new name that is already a file (076B there), an empty old
+or new name, another user's file, and the ND-500 form (two descriptors).
+
 ## M136 - 70B OPERATOR and HOLD from an ND-100 program: ESCAPE at the question (open, 2026-12-13)
 
 The question and the answer are built: the door of OPERATOR (no text) and of HOLD (a parameter left out) asks, and

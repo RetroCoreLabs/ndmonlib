@@ -81,6 +81,7 @@ typedef enum {
 #define MON_ID_143B   MON_ID("143B", "RSIO", "ExecutionInfo")
 #define MON_ID_162B   MON_ID("162B", "OUTST", "OutString")
 #define MON_ID_221B   MON_ID("221B", "CRALF", "CreateFile")
+#define MON_ID_232B   MON_ID("232B", "MRNFI", "RenameFile")
 #define MON_ID_233B   MON_ID("233B", "STEFI", "SetTemporaryFile")
 #define MON_ID_237B   MON_ID("237B", "SFACC", "SetFileAccess")
 #define MON_ID_256B   MON_ID("256B", "DEABF", "FullFileName")

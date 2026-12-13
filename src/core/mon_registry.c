@@ -1276,7 +1276,7 @@ void mon_register_all_handlers(void) {
         "See also @RENAME-FILE.",  /* Description */
         "[I] OldFileName (STRING): Old file name.\\n[I] NewFileName (STRING): New file name with file type, e.g. ADDRESS-LIST:TEXT. Do not use the directory name, the user name, or the version number. You may change the file type only. For example, specify :SYMB only. Include the colon.",  /* Parameter details */
         mon_232B_RenameFile,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

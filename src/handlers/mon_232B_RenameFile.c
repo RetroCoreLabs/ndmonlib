@@ -1,28 +1,92 @@
 /*
  * MON 232B (154 decimal): RenameFile (MRNFI)
  *
- * See also @RENAME-FILE.
+ * Gives a file a new name or a new type. See also @RENAME-FILE.
  *
  * Parameters:
- *   [I] OldFileName (STRING): input
- *   [I] NewFileName (STRING): input
+ *   [I] OldFileName (STRING): the file's name
+ *   [I] NewFileName (STRING): the new name with its type, e.g. ADDRESS-LIST:TEXT
  *
- * AUTO-GENERATED STUB - Implementation required
+ * ND-100 form (mon_nd100_232B, generated from the calling.nd100 block of 232B_RenameFile.yaml): X the
+ * word address of the old name, A that of the new one, each left byte first and ending with an
+ * apostrophe (manual ND-860228.2 EN page 413, the MAC example). The skip return when done, A D T X as
+ * loaded; P+1 with the error number in A, D T X as loaded.
+ *
+ * Measured on lane 2, SINTRAN III VSX/500 L, as SYSTEM (nd-lang probe MONRN,
+ * docs/measurements/moncall-232b-nd100-2026-12-14.md): a closed file renamed (R2A:DATA to R2B:DATA)
+ * and its type changed (R2E:DATA to R2E:SYMB); 056B NO SUCH FILE NAME when the old file is not there;
+ * 105B FILE ALREADY OPEN for a file the program holds open, which keeps its name.
+ *
+ * Carve: NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/232B-RenameFile/ -
+ * the worker MRNFI 106060B (006-S3FS) shares the body of MDLFI (54B DeleteFile) and goes to MRENF
+ * 117352B (mode 1). The step from the GOTAB stub F1723 066172B to MRNFI is not carved.
  */
 
 #include "mon.h"
+#include "mon_log.h"
+#include "mon_errors.h"
+#include "mon_file_table.h"
+#include "mon_calling_gen.h"
+#include "ndmon/mon_command_line.h"
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
 
+/* The ND-500 entry: the ND-500 form (two descriptors, CALLG RenameFile, 2, ...) was not measured. */
 MonResult mon_232B_RenameFile(MonContext* ctx) {
-    /* TODO: Implement RenameFile (MRNFI) */
+    mon_request_halt(ctx, "RenameFile (232B) from an ND-500 program is not built (only the ND-100 form)");
+    return MON_ERROR;
+}
 
-    /* Log input parameters */
-    MON_LOG_IN_WORD(ctx, 0, "OldFileName");
-    MON_LOG_IN_WORD(ctx, 1, "NewFileName");
+/* The text of one parameter up to an apostrophe (047B), a 0 byte or its length. */
+static void take_text(const uint8_t* text, uint32_t len, size_t max, char* out) {
+    uint32_t n = 0;
+    while (n < len && n < max && text[n] != 047u && text[n] != 0u) {
+        out[n] = (char)text[n];
+        n++;
+    }
+    out[n] = '\0';
+}
 
-    /* Implementation goes here */
+/* The work part: both names, then the one rename routine of RENAME-FILE (mon_command_rename_file). Only
+ * the answers lane 2 gave from an ND-100 program are given back: done, 056B and 105B. A refused new name
+ * (021B, 044B at the @ prompt), a file of the same name (076B) and the other answers of the rename
+ * routine were not measured for 232B and stop by name (ndmonlib BUGS.md M137). */
+MonResult mon_work_232B_RenameFile(MonContext* ctx, MonArgs_232B* a) {
+    static char reason[260]; /* halt_reason is kept as a pointer */
+    char old_name[sizeof a->OldFileName + 1u];
+    char new_name[sizeof a->NewFileName + 1u];
+    char why[160] = "";
+    bool name_refused = false;
+    int r;
+    take_text(a->OldFileName, a->OldFileName_len, sizeof a->OldFileName, old_name);
+    take_text(a->NewFileName, a->NewFileName_len, sizeof a->NewFileName, new_name);
+    mon_log(MON_LOG_DEBUG, MON_ID_232B ": IN: OldFileName='%s' NewFileName='%s'", old_name, new_name);
 
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
+    if (old_name[0] == '\0' || new_name[0] == '\0') {
+        snprintf(reason, sizeof reason, "RenameFile (232B) with an empty %s name was not measured",
+                 old_name[0] == '\0' ? "old" : "new");
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    r = mon_command_rename_file(old_name, new_name, &name_refused, why, sizeof why);
+    if (r == 0) {
+        mon_log(MON_LOG_DEBUG, MON_ID_232B ": OUT: '%s' renamed '%s'", old_name, new_name);
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (r == MON_FILE_DELETE_STOP) {
+        snprintf(reason, sizeof reason, "RenameFile (232B) '%.40s' to '%.40s': %.150s", old_name, new_name, why);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    if (!name_refused && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_FILE_ALREADY_OPEN)) {
+        mon_log(MON_LOG_WARN, MON_ID_232B ": '%s' -> error %o (octal)", old_name, (unsigned)r);
+        mon_set_error(ctx, (uint32_t)r);
+        return MON_ERROR;
+    }
+    snprintf(reason, sizeof reason, "RenameFile (232B) '%.40s' to '%.40s': the answer %oB (%s) was not measured "
+             "for 232B", old_name, new_name, (unsigned)r, name_refused ? "the new name refused" : "the rename");
+    mon_request_halt(ctx, reason);
     return MON_ERROR;
 }

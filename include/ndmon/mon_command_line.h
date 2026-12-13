@@ -164,6 +164,15 @@ int mon_command_empty_answer_nd100(const char* command, char* why, size_t why_ma
  * an empty answer to TIME UNIT: then gives the command body's 104B unit 0 (nd-lang probe MPAW). */
 int mon_command_hold_empty_unit_nd100(const char* command, const char* params);
 
+/* RENAME-FILE's work, also MON 232B RenameFile's: old the file's name as typed, new_name the new name and
+ * type ("X:DATA", ":SYMB" keeps the name, "" renames nothing). 0 when done; a SINTRAN error number
+ * (decimal, MON_ERR_*) with *name_refused true when the new name or a quote before the old one was refused
+ * before the old file was looked at (021B, 044B and what mon_check_sintran_name gives), false for the
+ * answers of mon_file_rename (056B, 105B, 076B, ...); or MON_FILE_DELETE_STOP with why set for what was not
+ * measured. */
+int mon_command_rename_file(const char* old, const char* new_name, bool* name_refused, char* why,
+                            size_t why_max);
+
 #ifdef __cplusplus
 }
 #endif

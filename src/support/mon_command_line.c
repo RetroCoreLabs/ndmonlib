@@ -576,32 +576,42 @@ static int run_set_local_mode(const Fields* f, const char* text, char* why, size
     return MON_COMMAND_DONE;
 }
 
+/* The work of RENAME-FILE, shared with MON 232B RenameFile (owner's rule: one routine for one SINTRAN
+ * operation). See mon_command_line.h. */
+int mon_command_rename_file(const char* old, const char* new_name, bool* name_refused, char* why,
+                            size_t why_max) {
+    SintranFileName fn;
+    char given[FIELD_MAX + 1], name[20] = "", type[8] = ""; /* +1: the X put before ":TYPE" */
+    int r;
+    *name_refused = true;
+    if (new_name[0]) {
+        /* Looked at before the old file: a user part, a quote, '_' and a version are 021B, also
+         * when the old file is not there. ":SYMB" keeps the name. */
+        if (new_name[0] == '(' || strpbrk(new_name, "\"_;")) return MON_ERR_ILLEGAL_CHARACTER;
+        snprintf(given, sizeof given, "%s%s", new_name[0] == ':' ? "X" : "", new_name);
+        r = check_name(given, &fn, why, why_max);
+        if (r == MON_NAME_NOT_MEASURED) return MON_FILE_DELETE_STOP;
+        if (r) return r;
+        if (new_name[0] != ':') snprintf(name, sizeof name, "%s", fn.name);
+        snprintf(type, sizeof type, "%s", fn.type);
+    }
+    if (old[0] == '"') return MON_ERR_ILLEGAL_CHARACTER;
+    *name_refused = false;
+    return mon_file_rename(old, name, type, why, why_max);
+}
+
 static int run_rename_file(const Fields* f, const char* text, char* why, size_t why_max) {
     static const int seen[] = {MON_ERR_ILLEGAL_CHARACTER, MON_ERR_NO_SUCH_USER_MAIN,
                                MON_ERR_NOT_DIRECTORY_ACCESS, MON_ERR_NO_SUCH_FILE_NAME,
                                MON_ERR_AMBIGUOUS_FILE_NAME, MON_ERR_TOO_LONG_PARAMETER,
                                MON_ERR_FILE_ALREADY_EXISTS, MON_ERR_FILE_ALREADY_OPEN, 0};
-    const char* old = field(f, 0);
-    const char* new_name = field(f, 1);
-    SintranFileName fn;
-    char given[FIELD_MAX + 1], name[20] = "", type[8] = ""; /* +1: the X put before ":TYPE" */
+    bool name_refused;
     int r;
     (void)text;
-    if (new_name[0]) {
-        /* Looked at before the old file: a user part, a quote, '_' and a version are 021B, also
-         * when the old file is not there. ":SYMB" keeps the name. */
-        if (new_name[0] == '(' || strpbrk(new_name, "\"_;")) return refuse(MON_ERR_ILLEGAL_CHARACTER);
-        snprintf(given, sizeof given, "%s%s", new_name[0] == ':' ? "X" : "", new_name);
-        r = check_name(given, &fn, why, why_max);
-        if (r == MON_NAME_NOT_MEASURED) return MON_COMMAND_NOT_SUPPORTED;
-        if (r) return refuse((uint32_t)r);
-        if (new_name[0] != ':') snprintf(name, sizeof name, "%s", fn.name);
-        snprintf(type, sizeof type, "%s", fn.type);
-    }
-    if (old[0] == '"') return refuse(MON_ERR_ILLEGAL_CHARACTER);
-    r = mon_file_rename(old, name, type, why, why_max);
+    r = mon_command_rename_file(field(f, 0), field(f, 1), &name_refused, why, why_max);
     if (r == 0) return MON_COMMAND_DONE;
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+    if (name_refused) return refuse((uint32_t)r);
     return print_measured(r, seen, "RENAME-FILE", why, why_max);
 }
 
