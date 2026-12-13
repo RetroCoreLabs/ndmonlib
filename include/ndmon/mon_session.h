@@ -530,6 +530,9 @@ typedef struct MonSystem {
     bool            clock_pinned;
     time_t          clock_pinned_epoch;
     int64_t         clock_offset;   /* seconds added to the host clock by mon_clock_set (111B) */
+    time_t          clock_hour24_end; /* 0, or the clock time (as mon_clock_now) at which an hour 24 set by
+                                         mon_clock_set ends: in the hour before it the clock reads 24.mm of
+                                         the day set (KALDR tests the hour only when the minute carries) */
     bool            system_started;
     struct timespec system_start;
 

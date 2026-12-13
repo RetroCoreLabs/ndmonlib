@@ -49,8 +49,9 @@ time_t mon_clock_now(void);
  *   minute 0-59, hour 0-24, day 1-31, month 1-12, year 1982-2000, else OUT_OF_RANGE;
  *   hour 24 with a minute other than 0: OUT_OF_RANGE (041162B-041172B);
  *   the clock words 9CLO2-9CLO6 get the values, 9CLO0 and 9CLO1 (units and seconds) 0.
- * Not carved, so NOT_CARVED: hour 24 with minute 0 (taken by the check, the clock's next reading is not
- * carved). A day longer than the month: OUT_OF_RANGE; UPDAT takes the day when MNTH1's T < -day
+ * Hour 24 with minute 0 is taken: the clock reads 24.00 on the day set for an hour, then 01.00 of the next
+ * day (KALDR, XC-P2-2.NPL 027260B; measured on lane 2, nd-lang round19-lane2-2026-12-13.md). No case
+ * gives NOT_CARVED today. A day longer than the month: OUT_OF_RANGE; UPDAT takes the day when MNTH1's T < -day
  * (041175B-041202B), MNTH1 from the K05 carve (mon_clock.c mnth1). Legal values set the clock (manual 111B). The host clock runs on from the value set: the
  * difference is kept in MonSystem.clock_offset; a pinned clock is pinned at the new instant. */
 int mon_clock_set(int minute, int hour, int day, int month, int year);

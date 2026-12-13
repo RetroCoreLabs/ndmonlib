@@ -88,7 +88,25 @@ int main(void)
           "minute 60: refused, clock as it was");
     check(mon_clock_set(0, 25, 5, 6, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "hour 25: refused");
     check(mon_clock_set(1, 24, 5, 6, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "hour 24 with a minute: refused (041162B-041172B)");
-    check(mon_clock_set(0, 24, 5, 6, 1990) == MON_CLOCK_SET_NOT_CARVED, "hour 24 minute 0: passes the check, what the clock does then is not carved");
+    /* Hour 24 minute 0: UPDAT takes it; the clock reads 24.00 on the day set and runs on in hour 24; KALDR
+     * (XC-P2-2.NPL 027260B-027320B) looks at the hour only when the minute carries, and then takes 24 off
+     * it and adds a day, so 24.59 is followed by 01.00 of the next day. Measured on lane 2 (nd-lang
+     * docs/measurements/round19-lane2-2026-12-13.md, command file U24A): UPDAT 0,24,12,12,1988 gives
+     * 24.00.01 12 DECEMBER, 24.01.05 after HOLD 1,3, 01.06.11 13 DECEMBER after HOLD 65,3. */
+    check(mon_clock_set(0, 24, 5, 6, 1990) == MON_CLOCK_SET_DONE && gives(mon_clock_now(), 1990, 6, 5, 24, 0, 0),
+          "hour 24 minute 0: taken, reads 24.00 on 5 June");
+    mon_clock_set_deterministic(mon_clock_now() + 59 * 60 + 59);
+    check(gives(mon_clock_now(), 1990, 6, 5, 24, 59, 59), "hour 24: 24.59.59 still on 5 June");
+    mon_clock_set_deterministic(mon_clock_now() + 1);
+    check(gives(mon_clock_now(), 1990, 6, 6, 1, 0, 0), "hour 24: then 01.00.00 on 6 June (KALDR takes 24 off)");
+    check(mon_clock_set(0, 24, 31, 12, 1990) == MON_CLOCK_SET_DONE && gives(mon_clock_now(), 1990, 12, 31, 24, 0, 0),
+          "hour 24 on 31 December: 24.00 on 31 December 1990");
+    mon_clock_set_deterministic(mon_clock_now() + 3600);
+    check(gives(mon_clock_now(), 1991, 1, 1, 1, 0, 0), "an hour on: 01.00 on 1 January 1991");
+    check(mon_clock_set(0, 24, 29, 2, 1988) == MON_CLOCK_SET_DONE && gives(mon_clock_now(), 1988, 2, 29, 24, 0, 0),
+          "hour 24 on 29 February 1988");
+    check(mon_clock_set(30, 10, 5, 6, 1990) == MON_CLOCK_SET_DONE && gives(mon_clock_now(), 1990, 6, 5, 10, 30, 0),
+          "a later set ends hour 24");
     check(mon_clock_set(0, 0, 0, 6, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "day 0: refused");
     check(mon_clock_set(0, 0, 1, 13, 1990) == MON_CLOCK_SET_OUT_OF_RANGE, "month 13: refused");
     check(mon_clock_set(0, 0, 1, 1, 1981) == MON_CLOCK_SET_OUT_OF_RANGE, "year 1981: refused (lower limit 1982)");

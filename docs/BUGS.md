@@ -107,8 +107,12 @@ word for word XC-P2-2.NPL's code (T = -(days + 1), February -35B, one less when 
 fits L07's test. Built as K05's register steps (mon_clock.c mnth1). Tests test_dates (10 checks failed before)
 and mon_handlers.
 
+Hour 24 with minute 0 built (2026-12-13): 24.mm of the day set for an hour, then 01.00 of the next day, as
+KALDR carries (XC-P2-2.NPL 027260B-027320B). Lane 2 @UPDAT 0,24,12,12,1988: 24.00.01 12 DECEMBER, 24.01.05,
+01.06.11 13 DECEMBER (nd-lang round19-lane2-2026-12-13.md, U24A). test_dates, 6 checks failed before. The
+limits table STRT (L07 004644B) is not readable in the carved resident image; the 24 taken off is measured.
+
 Open, each stops by name:
-- hour 24 with minute 0: taken by the check, what the clock then reads is not carved (073625B not walked);
 - an illegal value: SINTRAN III stops the program with a message through 9ERRA (012201B); the text is not carved.
 Not done: the ND-100 form (no calling block), the manual's user rule (user RT and SYSTEM; the worker checks no
 user), the panel clock, RT programs started by the new time.

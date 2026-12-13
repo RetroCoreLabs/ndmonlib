@@ -160,7 +160,11 @@ emulation:
   status_note: >-
     ndmonlib (mon_111B_SetClock, mon_clock_set in mon_clock.h): the ND-500 form sets the clock (the host clock
     runs on from the new value; a pinned clock is pinned at it). Illegal values stop the program by name. Hour 24
-    with minute 0 stops by name (what the clock reads then is not carved). Days 29-31 follow MNTH1 as K05 has it
+    with minute 0 is taken: the clock reads 24.00 on the day set and runs on in hour 24 for an hour, then reads
+    01.00 of the next day, as KALDR carries (XC-P2-2.NPL 027260B-027320B: the hour is tested only when the minute
+    carries, then 24 is taken off and a day added). Measured on lane 2 with @UPDAT 0,24,12,12,1988: 24.00.01
+    12 DECEMBER, 24.01.05, then 01.06.11 13 DECEMBER after 65 minutes (nd-lang
+    docs/measurements/round19-lane2-2026-12-13.md, command file U24A; test_dates, 6 checks failed before). Days 29-31 follow MNTH1 as K05 has it
     (mon_clock.c mnth1; tests test_dates, 10 checks failed before). Not done: the ND-100 form, the user check of the manual
     box, the panel clock, RT programs started by the new time (ndmonlib BUGS.md M126). Tests test_dates and
     mon_handlers (3 checks failed before).
@@ -184,3 +188,8 @@ changes:
     old: 'MNTH1 (resident 027310B, in no carved image); a day above 28 stops by name'
     new: 'MNTH1 read in the K05 carve (014063B, as XC-P2-2.NPL); UPDAT takes the day when T < -day; days 29-31 built'
     why: 'L07 UPDAT 041175B-041202B read from the bytes (LDD ,B 23; JPL I to 027310B; SKP IF DT LST SA); the L07 and M06 carves have 0 at MNTH1, K05 has the code'
+  - date: '2026-12-13'
+    field: emulation.status_note
+    old: 'Hour 24 with minute 0 stops by name (what the clock reads then is not carved)'
+    new: 'Hour 24 with minute 0 is taken; 24.mm of the day set for an hour, then 01.00 of the next day'
+    why: 'lane 2 command file U24A (nd-lang round19-lane2-2026-12-13.md) and KALDR in XC-P2-2.NPL 027260B'

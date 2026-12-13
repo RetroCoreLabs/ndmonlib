@@ -82,7 +82,6 @@ int mon_clock_set(int minute, int hour, int day, int month, int year) {
      * = 027310B), LDA ,B 22 (the day), RADD AD1 CM1 (A = -day), SKP IF DT LST SA: the day is taken
      * when T < -day, else JMP to the illegal-value exit 041214B. */
     if (!(mnth1((int16_t)month, (int16_t)year) < (int16_t)-day)) return MON_CLOCK_SET_OUT_OF_RANGE;
-    if (hour == 24) return MON_CLOCK_SET_NOT_CARVED;                     /* see mon_clock.h */
     struct tm s;
     time_t t;
     memset(&s, 0, sizeof s);
@@ -98,11 +97,20 @@ int mon_clock_set(int minute, int hour, int day, int month, int year) {
     } else {
         mon_system()->clock_offset = (int64_t)t - (int64_t)time(NULL);
     }
+    /* Hour 24 (minute 0): the clock words hold 24 and the day set. The host time t is 00.00 of the next
+     * day (mktime/timegm carry the hour); for the hour after it the readers show 24.mm of the day set
+     * (mon_date_host_to_sintran), because SINTRAN III's KALDR (NDInsight SINTRAN/NPL-SOURCE/NPL/
+     * XC-P2-2.NPL 027260B-027320B) tests a word against its limit only when the word below it carries:
+     * the hour is tested when the minute goes from 59 to 60, and then 24 is taken off it (25 -> 1) and a
+     * day added. Measured on lane 2: 24.00.01 12 DECEMBER, 24.01.05, then 01.06.11 13 DECEMBER (nd-lang
+     * docs/measurements/round19-lane2-2026-12-13.md, command file U24A). */
+    mon_system()->clock_hour24_end = (hour == 24) ? t + 3600 : 0;
     return MON_CLOCK_SET_DONE;
 }
 
 void mon_clock_set_offset_zero(void) {
     mon_system()->clock_offset = 0;
+    mon_system()->clock_hour24_end = 0;
 }
 
 time_t mon_clock_now_units(uint32_t* units) {
@@ -139,12 +147,32 @@ static int is_leap_year(int year) {
     return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
 }
 
+/* Hour 24 (mon_clock_set): from 00.00 of the next day, for one hour, the clock words read 24.mm of the day
+ * set. The day goes back one in SINTRAN's own calendar; a month's days from MNTH1 (T = -(days + 1)). */
+static struct tm* hour24(time_t t, struct tm* out) {
+    const time_t end = mon_system()->clock_hour24_end;
+    if (end == 0 || t < end - 3600 || t >= end) return out;
+    out->tm_hour += 24;
+    if (out->tm_mday > 1) {
+        out->tm_mday--;
+        return out;
+    }
+    if (out->tm_mon > 0) {
+        out->tm_mon--;
+    } else {
+        out->tm_mon = 11;
+        out->tm_year--;
+    }
+    out->tm_mday = -mnth1((int16_t)(out->tm_mon + 1), (int16_t)(out->tm_year + 1900)) - 1;
+    return out;
+}
+
 struct tm* mon_date_host_to_sintran(time_t t, struct tm* out) {
     if (!breakdown_host(t, out)) {
         return NULL;
     }
     if (mon_system()->clock_pinned) {
-        return out;
+        return hour24(t, out);
     }
     out->tm_year -= MON_DATE_YEARS_BACK;
     if (out->tm_sec > 59) {
@@ -158,7 +186,7 @@ struct tm* mon_date_host_to_sintran(time_t t, struct tm* out) {
     } else if (out->tm_mon == 1 && out->tm_mday == 29 && !is_leap_year(out->tm_year + 1900)) {
         out->tm_mday = 28;
     }
-    return out;
+    return hour24(t, out);
 }
 
 int mon_date_sintran_to_host(const struct tm* sintran, time_t* t) {
