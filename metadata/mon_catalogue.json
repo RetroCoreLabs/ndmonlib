@@ -19213,6 +19213,11 @@
    },
    "bugs": [
     {
+     "id": "M129",
+     "title": "323B holds escape off only while the host call runs, not for SINTRAN III's 13.7 ms; the rule that decides break or byte is not carved (open, 2026-12-13)",
+     "state": "open"
+    },
+    {
      "id": "M121",
      "title": "323B SegmentOverlay did not disable ESCAPE while it runs (fixed 2026-12-12; timing open)",
      "state": "open"
@@ -19281,7 +19286,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 12
+   "complexity": 13
   },
   {
    "octal": "324B",
