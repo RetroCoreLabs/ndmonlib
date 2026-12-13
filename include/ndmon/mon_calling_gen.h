@@ -6179,6 +6179,41 @@ static inline MonResult mon_nd100_343B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 347B NucleusFunction (metadata/calls/347B_NucleusFunction.yaml) ----------------------------------------- */
+typedef struct MonArgs_347B {
+    uint32_t Status;
+} MonArgs_347B;
+MonResult mon_work_347B_NucleusFunction(MonContext *ctx, MonArgs_347B *a);
+
+static inline int mon_fetch_nd100_347B(MonNd100 *c, MonArgs_347B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_347B(MonContext *ctx, MonNd100 *c, const MonArgs_347B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)a->Status;  /* Status */
+    }
+}
+static inline MonResult mon_nd100_347B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_347B a;
+    a.Status = 0;
+    const int e = mon_fetch_nd100_347B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_347B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_347B_NucleusFunction(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_347B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 400B ErrorReturn (metadata/calls/400B_ErrorReturn.yaml) --------------------------------------------- */
 typedef struct MonArgs_400B {
     uint32_t no_parameters;  /* the call has none; C has no empty struct */

@@ -13,10 +13,10 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 21 | 8.7% |
-| In progress | 107 | 44.2% |
-| Stub | 114 | 47.1% |
-| **Total** | **242** | 100% |
+| Validated | 21 | 8.6% |
+| In progress | 108 | 44.4% |
+| Stub | 114 | 46.9% |
+| **Total** | **243** | 100% |
 
 Status values:
 
@@ -59,7 +59,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 107
+## In progress - 108
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -149,7 +149,7 @@ Table columns:
 | `310B` | In8AndFlag (TBIN8) | In progress | 118 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 74 | `mon_313B_InBufferState` |  |
 | `315B` | LAMUFunction (MLAMU) | In progress | 65 | `mon_315B_LAMUFunction` |  |
-| `321B` | UEAdministrator (UEADM) | In progress | 217 | `mon_321B_UEAdministrator` |  |
+| `321B` | UEAdministrator (UEADM) | In progress | 299 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 281 | `mon_323B_SegmentOverlay` |  |
 | `325B` | BatchModeEcho (MBECH) | In progress | 29 | `mon_325B_BatchModeEcho` |  |
@@ -159,6 +159,7 @@ Table columns:
 | `334B` | GetErrorMessage (GETXM) | In progress | 75 | `mon_334B_GetErrorMessage` |  |
 | `336B` | Terminal (IOMTY) | In progress | 243 | `mon_336B_Terminal` |  |
 | `343B` | Configuration (CONFG) | In progress | 233 | `mon_343B_Configuration` |  |
+| `347B` | NucleusFunction (NUCL) | In progress | 13 | `mon_347B_NucleusFunction` |  |
 | `400B` | ErrorReturn (MACROE) | In progress | 14 | `mon_400B_ErrorReturn` |  |
 | `405B` | SwitchUserBreak (USTRK) | In progress | 14 | `mon_405B_SwitchUserBreak` |  |
 | `412B` | FileAsSegment (FSCNT) | In progress | 78 | `mon_412B_FileAsSegment` |  |

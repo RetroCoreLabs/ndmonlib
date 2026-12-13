@@ -76,6 +76,8 @@
 #include "mon_calling_gen.h"
 #include "mon_terminal_state.h"
 #include "mon_session.h"
+#include "mon_device_records.h"
+#include "mon_file_table.h"   /* is_terminal, mon_logical_device_defined */
 #include "mon_xat.h"   /* mon_json_load_file, mon_json_save_file */
 #include "cJSON.h"
 
@@ -294,6 +296,111 @@ static int ue_table_save(const uint16_t table[UE_TABLE_WORDS]) {
     cJSON_Delete(root);
     return r == 1 ? 0 : -1;
 }
+
+/* T other than 0 and 1: the logical device number of a terminal (UEADM 065562B-065576B, read with
+ * nd100-dis in the carved 003-S3CP):
+ *   065562B  JPL I (010376B LOGPH): A the datafield of the logical device in T, 0 when there is none;
+ *   065566B  no datafield: SAA 174, the error exit, 174B ILLEGAL PARAMETER into the saved A;
+ *   065571B  JPL I (065631B): the terminal check; its error exit (065632B) is 311B THE SPECIFIED DEVICE
+ *            IS NOT A TERMINAL (measured, below);
+ *   065575B  X the datafield, word 12B of it into B-200B: the UE area of that terminal, which the
+ *            functions then use instead of the caller's own.
+ * Measured on lane 2 (SINTRAN III VSX/500 L, SYSTEM logged in on terminal 1, nobody on terminals 7 and
+ * 44B; nd-lang probes MOZY and R21A, docs/measurements/moncall-321b-other-terminal-lane2-2026-12-13.md):
+ *   function 1, T 7 and T 44B: the skip, A D T X unchanged, 30B words of 0;
+ *   function 2, T 7: the skip; function 1 then gave the words written, the caller's own UEDAT unchanged;
+ *   function 7, T 7 and T 44B, the first time after the start: the skip, three words 0, 3, 0;
+ *   function 6, T 7: the skip, the same table as for T 1 (the table is in the segment, one for all);
+ *   function 3, T 7, a word with bit 1 (006006B): 312B at P+1, as for T 1;
+ *   T 2, 3, 400B: 311B at P+1, D T X unchanged; T 177777B: 174B at P+1.
+ * A free terminal's UE area lives in its datafield record (MonDeviceRecord.ue_data).
+ * Stopped by name, not measured: a terminal with a user logged in on it, the caller's own terminal
+ * number other than 1, function 7 a second time, functions 3 and 4 with bit 1 clear, 5 and 8; and a
+ * device that is neither a terminal nor on ndmonlib's tables of defined devices, since whether LOGPH
+ * finds a datafield for it is not known here (lane 2 gave 311B for 400B and 174B for 177777B). */
+static MonResult ue_other_device(MonContext* ctx, MonArgs_321B* a, uint32_t fn, uint32_t t) {
+    char why[200];
+    if (!is_terminal(t)) {
+        if (mon_logical_device_defined(t) || mon_lane2_device_not_reserved(t)) {
+            mon_set_error(ctx, 0311);   /* 311B THE SPECIFIED DEVICE IS NOT A TERMINAL, P+1 */
+            return MON_ERROR;
+        }
+        snprintf(why, sizeof why, "UEAdministrator (321B) with T %oB, no terminal and no device known "
+                                  "here: whether SINTRAN III has a datafield for it is not known", t);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
+    MonSession* other = NULL;
+    if (!mon_terminal_other_session(t, &other)) {
+        snprintf(why, sizeof why, "UEAdministrator (321B) with T %oB, the caller's own terminal or a "
+                                  "terminal with a user logged in: not measured", t);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
+    MonDeviceRecord* rec = mon_device_record(t);
+    if (rec == NULL) {
+        snprintf(why, sizeof why, "UEAdministrator (321B) with T %oB: no datafield record for the terminal", t);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
+    uint8_t bytes[2u * UE_TABLE_WORDS];
+    if (fn == 1u) {
+        for (uint32_t i = 0; i < MON_UE_DATA_WORDS; i++) {
+            bytes[2u * i] = (uint8_t)(rec->ue_data[i] >> 8);
+            bytes[2u * i + 1u] = (uint8_t)rec->ue_data[i];
+        }
+        mon_area_put(&a->Data, bytes, 2u * MON_UE_DATA_WORDS);
+    } else if (fn == 2u) {
+        mon_area_get(&a->Data, bytes, 2u * MON_UE_DATA_WORDS);
+        for (uint32_t i = 0; i < MON_UE_DATA_WORDS; i++) {
+            rec->ue_data[i] = (uint16_t)(((uint16_t)bytes[2u * i] << 8) | bytes[2u * i + 1u]);
+        }
+    } else if (fn == 7u) {
+        if (rec->ue_last_error_read) {
+            snprintf(why, sizeof why, "UEAdministrator (321B) function 7 with T %oB a second time: not measured", t);
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        static const uint8_t first[6] = {0u, 0u, 0u, 3u, 0u, 0u};   /* 0, 3, 0 (MOZY 1, R21A 1 and 7) */
+        mon_area_put(&a->Data, first, sizeof first);
+        rec->ue_last_error_read = true;
+    } else if (fn == 6u) {
+        uint16_t table[UE_TABLE_WORDS];
+        const char* bad = NULL;
+        if (ue_table_load(table, &bad) != 0) {
+            mon_request_halt(ctx, bad);
+            return MON_ERROR;
+        }
+        for (uint32_t i = 0; i < UE_TABLE_WORDS; i++) {
+            bytes[2u * i] = (uint8_t)(table[i] >> 8);
+            bytes[2u * i + 1u] = (uint8_t)table[i];
+        }
+        mon_area_put(&a->Data, bytes, 2u * UE_TABLE_WORDS);
+    } else if (fn == 3u || fn == 4u) {
+        uint8_t w[2];
+        mon_area_get(&a->Data, w, sizeof(w));
+        uint16_t table[UE_TABLE_WORDS];
+        const char* bad = NULL;
+        if (ue_table_load(table, &bad) != 0) {
+            mon_request_halt(ctx, bad);
+            return MON_ERROR;
+        }
+        if ((w[1] & 2u) != 0u && table[0] == 023447u) {
+            mon_set_error(ctx, 0312);   /* 312B NO TERMINATION HANDLING DEFINED, P+1 (R21A 4) */
+            return MON_ERROR;
+        }
+        mon_request_halt(ctx, "UEAdministrator (321B) functions 3 and 4 on another terminal's flags: not measured");
+        return MON_ERROR;
+    } else {
+        snprintf(why, sizeof why, "UEAdministrator (321B) function %u with T %oB (another terminal): not measured",
+                 fn, t);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
 MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
     const uint32_t fn = a->Function & 0177777u;
     if (fn < 1u || fn > 8u) {
@@ -301,9 +408,7 @@ MonResult mon_work_321B_UEAdministrator(MonContext* ctx, MonArgs_321B* a) {
         return MON_ERROR;
     }
     if ((a->User & 0177777u) > 1u) {
-        mon_request_halt(ctx, "UEAdministrator (321B) with T other than 0 and 1 (another "
-                              "user's User Environment) was not measured");
-        return MON_ERROR;
+        return ue_other_device(ctx, a, fn, a->User & 0177777u);
     }
     uint16_t words[MON_UE_DATA_WORDS];
     uint8_t bytes[2u * UE_TABLE_WORDS];   /* the larger of UEDAT (30B words) and the UE table (37B) */

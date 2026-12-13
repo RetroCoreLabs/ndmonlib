@@ -69,3 +69,31 @@ extraction:
   validated: false
   ocr_corrected: false
   method: NPL source reverse-engineering
+emulation:
+  last_updated: '2026-12-13'
+  verified:
+    - claim: 'ND-100 background program of SYSTEM on terminal 1, A 0 with T 1, 44B, 2 and 100B: back at P+1, A 101025B (NNOTI), D T X unchanged. 230B on terminals 1 and 44B in the same run gave the escape character (33B, and 12345B after 227B), so 347B is not the 230B worker.'
+      source: 'nd-lang docs/measurements/moncall-321b-other-terminal-lane2-2026-12-13.md section 3, probe R21B (SINTRAN III VSX/500 L on nd100x, lane 2)'
+    - claim: 'The worker is SERVE 047072B (MCTAB[347B] at 006167B in 044-S3IDPIT). It reads word 1 of the NUCLEUS server datafield 125153B; 0 (no server running) puts 101025B NNOTI into the saved A and returns at P+1 (047073B-047075B, 047116B-047123B). With the server running the saved A is the function, 13B or less, else 101033B NILLF (047113B), and the call goes into the server (047076B-047112B).'
+      source: 'NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/domino-nucleus-io/a-snucl-enkic.txt and NUCLEUS-PRIMITIVES-CARVE.md section 6'
+  discrepancies:
+    - 'MON-CALL-INDEX.md and mon-analysis/347B-GetEscLocalChars name the worker MGDAE (the 230B worker); that is a symbol value collision. Lane 2 gives NNOTI where 230B gives the escape character.'
+  not_built:
+    - 'The ND-500 door (5SERVER, ENUCL 050123B): stops by name.'
+    - 'A running NUCLEUS server: ndmonlib has none.'
+calling:
+  nd100:
+    available: true
+    params: []
+    result:
+      - {name: Status, reg: A}
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'R21B: back at P+1 with A 101025B for T 1, 44B, 2 and 100B'}
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-13'
+    field: emulation, calling
+    old: '(none)'
+    new: 'the worker SERVE read from the carve and the answer measured on lane 2; calling.nd100'
+    why: 'ECHOUD, ECHOPL, ECHOMA, FINGER and TCCOM call it (ndmonlib BUGS.md M104); nd-lang probe R21B'

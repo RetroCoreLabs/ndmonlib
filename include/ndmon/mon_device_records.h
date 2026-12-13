@@ -43,6 +43,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "mon_terminal_state.h"   /* MON_UE_DATA_WORDS */
+
 #define MON_DEVICES_FILE "DEVICES.JSON"
 
 /* The 52B mode a terminal has after the boot (above) */
@@ -60,6 +62,10 @@ typedef struct MonDeviceRecord {
     uint16_t dflag;     /* DFLAG (-12B): bit 13 5IESC (ESCAPE off), and the driver bits TERM_DFLAG_* of
                            mon_terminal_state.h */
     uint16_t brech;     /* BRECH (-22B, BRECHOFL): the driver bits TERM_BRECH_* of mon_terminal_state.h */
+    /* The UE area of the terminal while nobody is logged in on it (word 12B of the datafield; MON 321B with T
+       the terminal, UEADM 065575B): 30B words, 0 at start (nd-lang probes MOZY, R21A on lane 2) */
+    uint16_t ue_data[MON_UE_DATA_WORDS];
+    bool     ue_last_error_read;  /* 321B function 7 with T the terminal has given its first answer */
 } MonDeviceRecord;
 
 /* DFLAG bit 5IESC: ESCAPE is off (L07 SYMBOL-1-LIST.SYMB.TXT line 725, 5IESC=000015, bit 13) */

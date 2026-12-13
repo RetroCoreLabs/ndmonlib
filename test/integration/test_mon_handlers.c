@@ -3402,7 +3402,91 @@ static void test_nd100_50B(void) {
             memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
             c.a = 1; c.t = 5; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
             check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
-                  "ND-100 321B T 5 (another user): not measured, stops by name");
+                  "ND-100 321B T 5 (no device known here): stops by name");
+            {
+                /* T another terminal with nobody logged in, and devices that are not terminals: nd-lang
+                 * probes MOZY and R21A on lane 2 (docs/measurements/moncall-321b-other-terminal-lane2-2026-12-13.md);
+                 * the worker UEADM 065562B-065576B (LOGPH, 174B, 311B, the datafield's UE area) */
+                mon_device_records_reset();
+                #define UE_CALL(fa, ft, fx) do { memset(&c, 0, sizeof c); c.read_word = m50_read; \
+                    c.write_word = m50_write; c.skip = -1; c.a = (fa); c.d = 027; c.t = (ft); c.x = (fx); \
+                    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321; } while (0)
+                for (uint16_t k = 0; k < 040u; k++) { m50_mem[03600 + k] = 07777; }
+                UE_CALL(1, 7, 03600);
+                MonResult u = mon_nd100_dispatch(&ctx, &c);
+                ok = u == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 1 && c.d == 027 && c.t == 7
+                     && c.x == 03600 && m50_mem[03600 + 027] == 0 && m50_mem[03600] == 0 && m50_mem[03600 + 030] == 07777;
+                check(ok, "ND-100 321B function 1 T 7: 30B words of 0, the skip, A D T X kept (MOZY 2)");
+                uint16_t before[MON_UE_DATA_WORDS];
+                mon_ue_data_get(before);
+                for (uint16_t k = 0; k < 040u; k++) { m50_mem[03600 + k] = 07777; }
+                UE_CALL(2, 7, 03600);
+                u = mon_nd100_dispatch(&ctx, &c);
+                check(u == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested, "ND-100 321B function 2 T 7: the skip (R21A 10)");
+                for (uint16_t k = 0; k < 040u; k++) { m50_mem[03700 + k] = 0; }
+                UE_CALL(1, 7, 03700);
+                u = mon_nd100_dispatch(&ctx, &c);
+                check(u == MON_SUCCESS && m50_mem[03700] == 07777 && m50_mem[03700 + 027] == 07777 && m50_mem[03700 + 030] == 0,
+                      "ND-100 321B function 1 T 7 after it: the words written (R21A 11)");
+                uint16_t own[MON_UE_DATA_WORDS];
+                mon_ue_data_get(own);
+                check(memcmp(own, before, sizeof own) == 0, "ND-100 321B function 2 T 7: the own UEDAT not changed");
+                for (uint16_t k = 0; k < 040u; k++) { m50_mem[03600 + k] = 07777; }
+                UE_CALL(7, 044, 03600);
+                u = mon_nd100_dispatch(&ctx, &c);
+                ok = u == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 7 && c.t == 044
+                     && m50_mem[03600] == 0 && m50_mem[03601] == 3 && m50_mem[03602] == 0 && m50_mem[03603] == 07777;
+                check(ok, "ND-100 321B function 7 T 44B: 0 3 0, the skip (R21A 1)");
+                UE_CALL(7, 044, 03600);
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                      "ND-100 321B function 7 T 44B a second time: not measured, stops by name");
+                for (uint16_t k = 0; k < 040u; k++) { m50_mem[03600 + k] = 07777; }
+                UE_CALL(6, 7, 03600);
+                u = mon_nd100_dispatch(&ctx, &c);
+                check(u == MON_SUCCESS && c.skip == 1 && m50_mem[03600] == 023447 && m50_mem[03601] == 0,
+                      "ND-100 321B function 6 T 7: the table, the skip (R21A 3)");
+                m50_mem[03600] = 006006;
+                UE_CALL(3, 7, 03600);
+                u = mon_nd100_dispatch(&ctx, &c);
+                check(u == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0312 && c.t == 7,
+                      "ND-100 321B function 3 T 7 word 6006B: 312B at P+1 (R21A 4)");
+                m50_mem[03600] = 1;
+                UE_CALL(3, 7, 03600);
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                      "ND-100 321B function 3 T 7 word 1: another terminal's flags not measured, stops by name");
+                static const uint16_t not_term[] = {2, 3};
+                for (size_t q = 0; q < 2; q++) {
+                    UE_CALL(7, not_term[q], 03600);
+                    u = mon_nd100_dispatch(&ctx, &c);
+                    char msg[100];
+                    snprintf(msg, sizeof msg, "ND-100 321B function 7 T %oB: 311B at P+1, D T X kept (MOZY 3, R21A 5)",
+                             not_term[q]);
+                    check(u == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0311 && c.d == 027
+                          && c.t == not_term[q] && c.x == 03600, msg);
+                }
+                UE_CALL(7, 0400, 03600);
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                      "ND-100 321B T 400B: whether LOGPH finds it is not known here, stops by name");
+                UE_CALL(5, 7, 03600);
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                      "ND-100 321B function 5 T 7: not measured, stops by name");
+                #undef UE_CALL
+                mon_device_records_reset();
+            }
+            {
+                /* 347B NucleusFunction: SERVE 047072B with no NUCLEUS server gives 101025B NNOTI in A at P+1;
+                 * nd-lang probe R21B on lane 2, T 1, 44B, 2, 100B */
+                static const uint16_t ts[] = {1, 044, 2, 0100};
+                for (size_t q = 0; q < 4; q++) {
+                    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                    c.a = 0; c.d = 027; c.t = ts[q]; c.x = 033; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0347;
+                    const MonResult u = mon_nd100_dispatch(&ctx, &c);
+                    char msg[100];
+                    snprintf(msg, sizeof msg, "ND-100 347B T %oB: A 101025B NNOTI at P+1, D T X kept (R21B)", ts[q]);
+                    check(u == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0101025 && c.d == 027
+                          && c.t == ts[q] && c.x == 033, msg);
+                }
+            }
             mon_ue_data_put(ue0);
             /* Function 7, the last error: nd-lang probes MONTA, MONTB and MONTC on lane 2.
              * first 0: 64B with the code just before; 1: program start only, 2: 0B between,

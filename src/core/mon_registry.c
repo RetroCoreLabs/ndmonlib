@@ -177,6 +177,7 @@ extern MonResult mon_33B_AltPageTable(MonContext* ctx);
 extern MonResult mon_340B_ReadSystemRecord(MonContext* ctx);
 extern MonResult mon_341B_SegmentFunction(MonContext* ctx);
 extern MonResult mon_343B_Configuration(MonContext* ctx);
+extern MonResult mon_347B_NucleusFunction(MonContext* ctx);
 extern MonResult mon_34B_NormalPageTable(MonContext* ctx);
 extern MonResult mon_35B_OutNumber(MonContext* ctx);
 extern MonResult mon_36B_NoWaitSwitch(MonContext* ctx);
@@ -2064,6 +2065,16 @@ void mon_register_all_handlers(void) {
         mon_343B_Configuration,  /* Handler */
         MON_STATUS_IN_PROGRESS,    /* Status */
         4             /* Param count */
+    );
+    mon_register(
+        231,           /* MON number (decimal) */
+        "347B",         /* Octal string */
+        "NUCL",    /* Short name */
+        "NucleusFunction",          /* Long name */
+        "The call into the NUCLEUS server (SERVE 047072B); with no server running: 101025B NNOTI in A, P+1",  /* Description */
+        mon_347B_NucleusFunction,  /* Handler */
+        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 form built; ND-500 form stops by name */
+        0             /* Param count */
     );
     mon_register(
         28,           /* MON number (decimal) */

@@ -638,8 +638,12 @@ Measured on lane 2 with nd-lang probe MONWD from terminal 1 and from telnet term
 - 152B, 250B and 254B from the ND-500: no form measured; each stops by name (they gave -1 before).
 - 60B N500M (8 programs: ND-500-MONITOR, ND-500-MON-J04, NFS-PLACE-*, SYSTEM-CONFIG, OEP-PERFO-A00)
   is the ND-500 control interface, 67 functions through a parameter list; not measured, no form.
-- 347B NucleusFunction (5 programs: ECHOUD, ECHOPL, ECHOMA, FINGER, TCCOM): no contract in the manual,
-  the NPL sources or the carve; not measured, no form.
+- 347B NucleusFunction (5 programs: ECHOUD, ECHOPL, ECHOMA, FINGER, TCCOM): ND-100 form built 2026-12-13. The
+  worker is SERVE 047072B (NDInsight carve domino-nucleus-io/a-snucl-enkic.txt); with no NUCLEUS server running
+  (word 1 of datafield 125153B is 0) it puts 101025B NNOTI into A and returns at P+1, as nd-lang probe R21B gave on
+  lane 2 for T 1, 44B, 2 and 100B (A 0; 230B in the same run gave the escape character, so the carve folder's
+  name MGDAE is wrong). Test in test_mon_handlers (four checks failed first). Still open: the ND-500 door
+  (5SERVER, ENUCL 050123B) stops by name; ndmonlib has no NUCLEUS server.
 
 ## M103 - ND-100 forms of the second batch (2026-12-09): 327B functions 1, 2 and 3 built; 152B, 250B and 254B measured, not built (open, 2026-12-09)
 
@@ -3682,8 +3686,15 @@ Still open, each stops by name:
   (2026-12-02; tests in test_mon_handlers, seven checks failed first): PLANC-100-A-I01 asks it
   when it starts. It stops by name after a program that ended neither by 0B, 65B nor a user
   break; the 7-word arm for FLQER = 1 is not read;
-- a user other than 0 and 1 (ND-500 and ND-100): which logical device numbers are terminals is not
-  known to ndmonlib, and another terminal's record was not measured;
+- a user other than 0 and 1 from an ND-500 program. From an ND-100 program T is a logical device (UEADM
+  065562B-065576B, LOGPH); built 2026-12-13 as measured with nd-lang probes MOZY and R21A on lane 2
+  (`docs/measurements/moncall-321b-other-terminal-lane2-2026-12-13.md`; tests in test_mon_handlers, nine checks
+  failed first): another terminal with nobody on it, functions 1, 2 (its own 30B words, 0 at start), 6, 7 (0 3 0
+  the first time) and 3 or 4 with bit 1 (312B); a defined device that is not a terminal gives 311B. Still stopped by
+  name: a terminal with a user logged in on it, the caller's own terminal number other than 1, function 7 a second
+  time on another terminal, functions 3 and 4 with bit 1 clear, 5 and 8 on another terminal, and a device that is
+  on none of ndmonlib's device tables (lane 2 gave 311B for 400B and 174B for 177777B, but ndmonlib has no table
+  of which numbers SINTRAN III has a datafield for);
 - function 2 from an ND-500 program with an odd count: count 9 kept the low byte of halfword 4,
   count 1 put 0 into the low byte of halfword 0 (G321M); no rule fits both;
 - a function outside 1 to 8 (see M33).

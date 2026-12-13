@@ -182,7 +182,8 @@ emulation:
         MON_STATUS_NOT_IMPLEMENTED: mon_dispatch.c short-circuits that status and
         never calls it." That is why MON_STATUS_DEPRECATED exists - it lets the
         handler run and set a real error code.
-
+    - claim: 'ND-100, T other than 0 and 1 (UEADM 065562B-065576B: LOGPH 010376B on the logical device in T; no datafield gives 174B, a datafield that is not a terminal 311B, else word 12B of the datafield is the UE area used). Lane 2, SYSTEM on terminal 1, nobody on terminals 7 and 44B: function 1 T 7 and T 44B gave the skip, A D T X unchanged and 30B words of 0; function 2 T 7 the skip, and function 1 then gave the words written, the own UEDAT unchanged; function 7 T 7 and T 44B the first time after the start the skip and the words 0, 3, 0; function 6 T 7 the same table as for T 1; function 3 T 7 with a word with bit 1 312B at P+1; T 2, 3 and 400B 311B at P+1, D T X unchanged; T 177777B 174B at P+1.'
+      evidence: 'nd-lang docs/measurements/moncall-321b-other-terminal-lane2-2026-12-13.md, probes MOZY and R21A (SINTRAN III VSX/500 L on nd100x, lane 2); the worker read with nd100-dis in the carved 003-S3CP. ndmonlib builds these; a terminal with a user on it, the own terminal number other than 1, function 7 a second time, functions 3 and 4 with bit 1 clear, 5 and 8, and a device not on its tables stop by name (BUGS.md M42).'
   unverified:
     - >-
       "DEPRECATED" IS AN EMULATOR CLASSIFICATION, NOT A DOCUMENTED FACT. The
@@ -269,3 +270,8 @@ changes:
     old: 'Nothing observed actually CALLS 321B - only 312B probes for it.'
     new: 'The ND Linker calls 321B (HELP: functions 1, 1, 2); functions 1 and 2 are built, 3 to 8 stop by name (M42); the HELP trap is not 321B.'
     why: 'nd500x docs/HELP-CRASH-ADVANCED-CMD-REGISTRATION.md section "MON 321B in the linker" (wrapper decoded from linker-b01.dom bytes, the trap at the same instruction count whatever 321B answers); ndmonlib BUGS.md M42.'
+  - date: '2026-12-13'
+    field: emulation.verified
+    old: 'T other than 0 and 1 not measured, stopped by name'
+    new: 'T another terminal with nobody on it (functions 1, 2, 6, 7, and 3 with bit 1) and T a device that is not a terminal (311B) measured and built; the rest stops by name'
+    why: 'COS-FILE-TRA-E02 calls 321B with T 7 (nd-lang docs/measurements/test-system-layout-2026-12-13.md); probes MOZY and R21A on lane 2'

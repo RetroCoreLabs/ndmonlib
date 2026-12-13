@@ -2,10 +2,10 @@
   "generated": "2026-12-13",
   "generator": "tools/generate_mon_status.py",
   "source_of_truth": "src/core/mon_registry.c registration status",
-  "total": 242,
+  "total": 243,
   "counts": {
     "VALIDATED": 21,
-    "IN_PROGRESS": 107,
+    "IN_PROGRESS": 108,
     "NOT_IMPLEMENTED": 114
   },
   "mismatch_count": 0,
@@ -3169,7 +3169,7 @@
       "param_count": null,
       "handler": "mon_321B_UEAdministrator",
       "source_file": "src/handlers/mon_321B_UEAdministrator.c",
-      "loc": 217,
+      "loc": 299,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": true,
@@ -3447,6 +3447,23 @@
       "has_evidence": false,
       "notes": [],
       "description": "System configuration read/write by index (VSX); internal use. ND-100 form from RP-P2-CONFG.NPL and"
+    },
+    {
+      "octal": "347B",
+      "decimal": 231,
+      "short_name": "NUCL",
+      "long_name": "NucleusFunction",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
+      "param_count": null,
+      "handler": "mon_347B_NucleusFunction",
+      "source_file": "src/handlers/mon_347B_NucleusFunction.c",
+      "loc": 13,
+      "has_stub_marker": false,
+      "is_stub_body": false,
+      "has_evidence": true,
+      "notes": [],
+      "description": "The call into the NUCLEUS server (SERVE 047072B); with no server running: 101025B NNOTI in A, P+1"
     },
     {
       "octal": "400B",
