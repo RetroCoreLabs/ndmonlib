@@ -2124,7 +2124,12 @@ Open, each stops by name:
   the number (212B ReentrantSegment, 341B SegmentFunction, 337B ChangeSegment and others) cannot run
   that segment's code yet;
 - @DELETE-REENTRANT, the RT LOADER and its CLEAR-SEGMENT, DELETE-SEGMENT-NAME, LIST-FREE-SEGMENTS,
-  NEW-SEGMENT, READ-PROGFILE, READ-BINARY (the installer's DS-LOAD mode file uses them), DUMP-REENTRANT;
+  NEW-SEGMENT, READ-PROGFILE, READ-BINARY (the installer's DS-LOAD mode file uses them);
+- DUMP-REENTRANT from a :BPUN is built (2026-12-13, nd-lang docs/measurements/dump-reentrant-bpun-lane2-2026-12-13.md:
+  the block's pages through the loader's buffer, no name when none is typed, -1 kept as 177777B; test command_line
+  dump_reentrant_bpun, 20 checks failed before). Still stopped by name: its questions (lane 2 asked START ADDRESS
+  (OCT):, RESTART ADDRESS (OCT): and FILE NAME:), starting a subsystem listed with start -1 (the DR3 run did not
+  tell the file's start from the segment's first word), a segment or subsystem name already there, another user;
 - the forms not measured: another user than SYSTEM gets PROTECTED COMMAND from the command class
   (M61) at the prompt; a missing parameter, a file that is not there, a segment name already given,
   LIST-REENTRANT with a name;

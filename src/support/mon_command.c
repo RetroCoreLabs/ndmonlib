@@ -1427,6 +1427,14 @@ static int reentrant_lookup(const char* name, char* why, size_t why_max) {
      * docs/measurements/reentrant-subsystem-start-2026-12-09.md section 5), and every subsystem of ndmonlib's table
      * is made by that command (mon_segment_dump_program). So no class stops one here. */
     s_found = *mon_reentrant_at(at);
+    if (s_found.start == 0177777u) {
+        /* DUMP-REENTRANT DR3 -1 -1 printed DRA's A on lane 2 when started, but its segment's page holds only zeros below
+         * the program, so the run does not tell the file's start from the segment's first word (nd-lang
+         * docs/measurements/dump-reentrant-bpun-lane2-2026-12-13.md): not measured. */
+        memset(&s_found, 0, sizeof s_found);
+        return not_measured(why, why_max, "a reentrant subsystem with start address -1 (177777B): where SINTRAN starts "
+                                          "it is not measured");
+    }
     if (why && why_max)
         snprintf(why, why_max, "the reentrant subsystem %s (segment %oB, start %oB) is to be started from its "
                  "segment's pages", s_found.name, s_found.segment, s_found.start);

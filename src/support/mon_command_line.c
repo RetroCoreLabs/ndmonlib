@@ -1593,11 +1593,21 @@ static int run_define_reentrant_program(const Fields* f, const char* text, char*
     return MON_COMMAND_DONE;
 }
 
+/* A subsystem name longer than 17 characters: CR LF "TOO LONG SUBSYSTEM NAME" CR LF CR LF, nothing made (lane 2,
+ * DUMP-PROGRAM-REENTRANT NOTIS-CALC-SW-D03X ..., nd-lang docs/measurements/notis-load-lines-lane2-2026-12-13.md, run
+ * NTS; 17 characters were taken). Measured with the other parameters right; which check SINTRAN makes first was not. */
+static bool subsystem_name_too_long(const char* name) {
+    if (strlen(name) <= MON_REENTRANT_NAME_MAX) return false;
+    mon_command_put_text("\r\nTOO LONG SUBSYSTEM NAME\r\n\r\n");
+    return true;
+}
+
 static int run_dump_program_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
     unsigned n;
     (void)text;
     if (f->n > 3) return no(why, why_max, "DUMP-PROGRAM-REENTRANT with more than three parameters");
     if (field(f, 0)[0] == '\0') return no(why, why_max, "DUMP-PROGRAM-REENTRANT without a subsystem name");
+    if (subsystem_name_too_long(field(f, 0))) return MON_COMMAND_DONE;
     if (reentrant_name_used(field(f, 0))) return MON_COMMAND_DONE;
     const int c = segment_checks("DUMP-PROGRAM-REENTRANT", field(f, 1), field(f, 2), why, why_max);
     if (c == 1) return MON_COMMAND_DONE;
@@ -1605,6 +1615,50 @@ static int run_dump_program_reentrant(const Fields* f, const char* text, char* w
     if (mon_segment_dump_program(field(f, 0), field(f, 2), field(f, 1), &n, why, why_max) != 0)
         return MON_COMMAND_NOT_SUPPORTED;
     return MON_COMMAND_DONE;
+}
+
+/* A start or restart of DUMP-REENTRANT: plain octal digits, or -1 kept as 177777B (lane 2 DR3 and the NOTIS load mode
+ * file WP-DUMP-K, "-1,-1"). Other forms were not measured: false. */
+static bool start_field(const char* s, unsigned* out) {
+    if (strcmp(s, "-1") == 0) {
+        *out = 0177777u;
+        return true;
+    }
+    return octal_field(s, out);
+}
+
+/* DUMP-REENTRANT name start restart file [segment], as SYSTEM (lane 2, nd-lang
+ * docs/measurements/dump-reentrant-bpun-lane2-2026-12-13.md, runs DRB, NTS and SHB; the pages: mon_segment_dump_binary):
+ * an empty line, @; LIST-REENTRANT lists the start and restart typed (DR2 5 6: 5B 6B; DR3 -1 -1: 177777B 177777B).
+ * Blanks or commas between the parameters (DUMP-REENTRANT,DR5,0,1,(SYSTEM)DRA:BPUN); the file's default type is
+ * :BPUN. With the name alone lane 2 asked START ADDRESS (OCT): , RESTART ADDRESS (OCT): and FILE NAME: (no question
+ * for the segment name) and made the subsystem; those questions are not built here, so a missing parameter stops by
+ * name, as do: another user than SYSTEM, a file that is not there, a segment name a segment has, a subsystem name in
+ * the list or longer than 17 (the texts were measured for DUMP-PROGRAM-REENTRANT only), more than five parameters. */
+static int run_dump_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
+    unsigned start, restart, n;
+    (void)text;
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(why, why_max, "DUMP-REENTRANT by another user than SYSTEM (not measured)");
+    if (f->n > 5) return no(why, why_max, "DUMP-REENTRANT with more than five parameters (not measured)");
+    if (f->n < 4 || !field(f, 0)[0] || !field(f, 1)[0] || !field(f, 2)[0] || !field(f, 3)[0])
+        return no(why, why_max, "DUMP-REENTRANT with a parameter missing (its questions are not built)");
+    const char* name = field(f, 0);
+    const char* seg = field(f, 4);
+    if (strlen(name) > MON_REENTRANT_NAME_MAX)
+        return no(why, why_max, "DUMP-REENTRANT with a subsystem name longer than 17 (not measured)");
+    for (size_t i = 0; mon_reentrant_at(i); i++)
+        if (strcmp(mon_reentrant_at(i)->name, name) == 0)
+            return no(why, why_max, "DUMP-REENTRANT of a subsystem name in the list (not measured)");
+    if (!start_field(field(f, 1), &start) || !start_field(field(f, 2), &restart))
+        return no(why, why_max, "DUMP-REENTRANT with a start or restart that is not octal digits or -1 (not measured)");
+    if (strlen(seg) > MON_SEGMENT_NAME_MAX)
+        return no(why, why_max, "DUMP-REENTRANT with a segment name longer than 16 (not measured)");
+    if (seg[0] && mon_segment_number(seg, strlen(seg)) >= 0)
+        return no(why, why_max, "DUMP-REENTRANT to a segment name a segment has (not measured)");
+    if (mon_segment_dump_binary(name, start, restart, field(f, 3), seg, &n, why, why_max) != 0)
+        return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;   /* DR1 to DR8: nothing of its own (the empty line before @ is the prompt's) */
 }
 
 /* LIST-REENTRANT, lane 2: the heading, then a line a subsystem, start, restart and segment in octal
@@ -2957,6 +3011,7 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"DEFINE-REENTRANT-PROGRAM", PROMPT, NULL, run_define_reentrant_program, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
+    {"DUMP-REENTRANT", PROMPT, NULL, run_dump_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-REENTRANT", PROMPT, NULL, run_list_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"RT-LOADER", PROMPT, NULL, run_rt_loader, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"RT", PROMPT, NULL, run_rt, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},

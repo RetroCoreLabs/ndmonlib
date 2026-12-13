@@ -70,7 +70,8 @@ static MonSegmentTable* ready(void) {
     t->first_free = json_number(doc, "first_free", MON_SEGMENT_FIRST_FREE_DEFAULT);
     cJSON_ArrayForEach(e, cJSON_GetObjectItemCaseSensitive(doc, "segments")) {
         const char* name = json_text(e, "name");
-        if (t->segment_count >= MON_SEGMENTS_MAX || !name[0] || strlen(name) > MON_SEGMENT_NAME_MAX) continue;
+        /* an empty name: a segment of DUMP-REENTRANT with no name typed */
+        if (t->segment_count >= MON_SEGMENTS_MAX || strlen(name) > MON_SEGMENT_NAME_MAX) continue;
         MonSegment* s = &t->segments[t->segment_count++];
         copy(s->name, sizeof s->name, name);
         s->number = json_number(e, "number", 0u);
@@ -81,7 +82,7 @@ static MonSegmentTable* ready(void) {
     }
     cJSON_ArrayForEach(e, cJSON_GetObjectItemCaseSensitive(doc, "reentrant")) {
         const char* name = json_text(e, "name");
-        if (t->reentrant_count >= MON_REENTRANT_MAX || !name[0] || strlen(name) > MON_SEGMENT_NAME_MAX) continue;
+        if (t->reentrant_count >= MON_REENTRANT_MAX || !name[0] || strlen(name) > MON_REENTRANT_NAME_MAX) continue;
         MonReentrant* r = &t->reentrant[t->reentrant_count++];
         copy(r->name, sizeof r->name, name);
         r->start = json_number(e, "start", 0u);
@@ -130,6 +131,7 @@ static int save(const MonSegmentTable* t) {
 
 int mon_segment_number(const char* name, size_t len) {
     const MonSegmentTable* t = ready();
+    if (len == 0u) return -1;   /* a segment DUMP-REENTRANT made with no name has none: no name finds it */
     for (size_t i = 0; i < t->segment_count; i++) {
         if (strlen(t->segments[i].name) == len && memcmp(t->segments[i].name, name, len) == 0)
             return (int)t->segments[i].number;
@@ -184,18 +186,23 @@ static unsigned word_at(const uint8_t* p, size_t n, size_t byte) {
  * first address is not on a page goes in from buffer word `skip` (first address AND 1777B), so the
  * words below it in its first page are what the buffer held (lane 2, TF-MAIN-N09: Bank 2 from 073000B,
  * nd-lang docs/measurements/reentrant-segments-short-bank1-2026-12-09.md). The piece's whole pages are
- * written, the words past it being what the buffer held. 0, or -1 with why. */
+ * written, the words past it being what the buffer held. A bank not on a page that needs more than one piece: its
+ * first piece is the BUFW - skip words from buffer word skip on, every later piece BUFW words from buffer word 0 on
+ * the page after (lane 2, IR-UPDATE-SW-G03: Bank 2 from 005000B, 62332 words, every one of the segment's 128 pages
+ * equal to this rule; with every piece from word skip, 508 words differed; nd-lang
+ * docs/measurements/dump-reentrant-bpun-lane2-2026-12-13.md, run NTS). The same buffer carries a :BPUN block of
+ * DUMP-REENTRANT (run SHB: the words of DRA's page outside its block were COS-CONN-TO-E02's, loaded just before).
+ * 0, or -1 with why. */
 static int bank_through_buffer(MonSegmentTable* t, const uint8_t* p, size_t n, size_t from, unsigned count,
                                unsigned skip, uint16_t* seg, unsigned page0, char* why, size_t why_max) {
-    if (skip != 0u && count > BUFW - skip)
-        return no(why, why_max, "a bank not on a page that needs more than one piece of the loader's buffer "
-                                "(not measured)");
-    for (unsigned done = 0; done < count; done += BUFW) {
-        const unsigned len = count - done < BUFW ? count - done : BUFW;
-        const unsigned pages = (skip + len + PAGE - 1u) / PAGE;
+    /* at: the bank word the piece starts with; s: the buffer word it goes to; off: the segment word of buffer word 0 */
+    for (unsigned at = 0, s = skip; at < count; s = 0) {
+        const unsigned len = count - at < BUFW - s ? count - at : BUFW - s;
+        const unsigned pages = (s + len + PAGE - 1u) / PAGE;
+        const size_t off = (size_t)page0 * PAGE + skip + at - s;
         for (unsigned i = 0; i < len; i++) {
-            t->load_buffer[skip + i] = (uint16_t)word_at(p, n, from + 2u * (size_t)(done + i));
-            t->load_known[(skip + i) / 8u] |= (uint8_t)(1u << ((skip + i) % 8u));
+            t->load_buffer[s + i] = (uint16_t)word_at(p, n, from + 2u * (size_t)(at + i));
+            t->load_known[(s + i) / 8u] |= (uint8_t)(1u << ((s + i) % 8u));
         }
         for (unsigned i = 0; i < pages * PAGE; i++) {
             if (!(t->load_known[i / 8u] & (1u << (i % 8u)))) {
@@ -204,8 +211,9 @@ static int bank_through_buffer(MonSegmentTable* t, const uint8_t* p, size_t n, s
                                            "(the words after the file's end; not known)", i);
                 return -1;
             }
-            seg[(size_t)(page0 + done / PAGE) * PAGE + i] = t->load_buffer[i];
+            seg[off + i] = t->load_buffer[i];
         }
+        at += len;
     }
     return 0;
 }
@@ -314,7 +322,7 @@ int mon_segment_dump_program(const char* subsystem, const char* name, const char
                              char* why, size_t why_max) {
     MonSegmentTable* t = ready();
     unsigned n;
-    if (t->reentrant_count >= MON_REENTRANT_MAX || strlen(subsystem) > MON_SEGMENT_NAME_MAX)
+    if (t->reentrant_count >= MON_REENTRANT_MAX || strlen(subsystem) > MON_REENTRANT_NAME_MAX)
         return no(why, why_max, "the reentrant list is full, or the name is too long");
     /* START and RESTART are the :PROG header's words 0 and 1 (nd100x load_prog.c reads them as start and restart).
      * Lane 2 (nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 5): REGSUB from PREGSA,
@@ -347,10 +355,92 @@ int mon_segment_dump_program(const char* subsystem, const char* name, const char
     return 0;
 }
 
+/* DUMP-REENTRANT from a :BPUN, measured on lane 2 as SYSTEM (nd-lang docs/measurements/dump-reentrant-bpun-lane2-2026-12-13.md,
+ * runs DRB, NTS, SHB, probes of tools/image/nd100-probes/make-dump-reentrant-bpun.py; segments read with ndtool
+ * --export-segment):
+ *  - the segment holds the pages from the block's first page to its last one, no more: DRA (002100B-002111B) one page
+ *    based 002000B, LOGAD 101B; DRH (012345B-012347B) one page based 012000B, LOGAD 105B; DRC (003770B-004007B) two
+ *    pages from 002000B; BACKUP-SYSTEM-B (0, 65536 words) 64 pages;
+ *  - the block goes through the RT LOADER's buffer (the one of DUMP-PROGRAM-REENTRANT, bank_through_buffer) from buffer
+ *    word (first address AND 1777B), and whole pages are written: words of those pages outside the block are what the
+ *    buffer held, never the terminal's memory (DRF, 055555B in pages 0-1 by PLACE-BINARY, showed nowhere);
+ *  - no segment name typed: the segment has none ("-" in ndtool's list) and is not found by name;
+ *  - the start and restart are kept as typed, -1 as 177777B (LIST-REENTRANT 177777B 177777B).
+ * Only the block after '!' is read: the preamble is not used (where a start -1 starts was not measured). A count word
+ * of 0 is 65536 words, as LOAD-BINARY reads it (mon_binary.c). */
+int mon_segment_dump_binary(const char* subsystem, unsigned start, unsigned restart, const char* file, const char* name,
+                            unsigned* number, char* why, size_t why_max) {
+    MonSegmentTable* t = ready();
+    char path[MON_ROOT_PATH_MAX + 128];
+    uint8_t* p = NULL;
+    size_t len = 0, at = 0;
+    unsigned n = t->first_free;
+    if (t->reentrant_count >= MON_REENTRANT_MAX || strlen(subsystem) > MON_REENTRANT_NAME_MAX)
+        return no(why, why_max, "the reentrant list is full, or the name is too long");
+    if (t->segment_count >= MON_SEGMENTS_MAX) return no(why, why_max, "the segment table is full");
+    if (mon_file_host_path_read(file, "BPUN", path, sizeof path, why, why_max) != 0)
+        return no(why, why_max, "the :BPUN file was not found (not measured)");
+    if (mon_file_host_load(path, 1u << 20, &p, &len) != 0)
+        return no(why, why_max, "a :BPUN file the file layer could not read");
+    while (at < len && (p[at] & 0177u) != '!') at++;
+    if (at + 5u > len) {
+        free(p);
+        return no(why, why_max, "a :BPUN with no block after '!' (not measured)");
+    }
+    const unsigned address = word_at(p, len, at + 1u), count_word = word_at(p, len, at + 3u);
+    const unsigned count = count_word ? count_word : 0200000u;
+    const size_t first = at + 5u;
+    if (first + 2u * (size_t)count + 2u > len) {
+        free(p);
+        return no(why, why_max, "a :BPUN that ends inside its block or before its checksum (not measured)");
+    }
+    uint16_t sum = 0;
+    for (unsigned i = 0; i < count; i++) sum = (uint16_t)(sum + word_at(p, len, first + 2u * i));
+    if (sum != word_at(p, len, first + 2u * count)) {
+        free(p);
+        return no(why, why_max, "a :BPUN whose checksum differs (not measured)");
+    }
+    if ((unsigned long)address + count > 0200000u) {
+        free(p);
+        return no(why, why_max, "a :BPUN block past address 177777B (not measured)");
+    }
+    const unsigned page0 = address / PAGE, pages = (address + count - 1u) / PAGE - page0 + 1u;
+    uint16_t* seg = calloc((size_t)pages * PAGE, sizeof *seg);
+    if (!seg) {
+        free(p);
+        return no(why, why_max, "no memory for the segment's pages");
+    }
+    const int r = bank_through_buffer(t, p, len, first, count, address % PAGE, seg, 0u, why, why_max);
+    free(p);
+    while (n < 0177777u && number_used(t, n)) n++;
+    if (r != 0 || !save_pages(n, seg, pages)) {
+        free(seg);
+        return r != 0 ? -1 : no(why, why_max, "the segment's pages could not be written");
+    }
+    free(seg);
+    if (add(t, name, n, file) != 0) return no(why, why_max, "the segment table is full");
+    MonSegment* s = &t->segments[t->segment_count - 1u];
+    s->pages = pages;
+    s->logad = MON_SEGMENT_LOGAD_LOADED + page0;   /* 101B for page 1, 105B for page 5 (DRA, DRH) */
+    s->sgsta = MON_SEGMENT_SGSTA_LOADED;           /* 160000B, as the segments of DUMP-PROGRAM-REENTRANT */
+    MonReentrant* e = &t->reentrant[t->reentrant_count++];
+    copy(e->name, sizeof e->name, subsystem);
+    e->start = start;
+    e->restart = restart;
+    e->segment = n;
+    if (!save(t)) {
+        t->reentrant_count--;
+        t->segment_count--;
+        return no(why, why_max, "SEGMENTS.JSON could not be written");
+    }
+    if (number) *number = n;
+    return 0;
+}
+
 int mon_reentrant_define(const char* name, unsigned start, unsigned restart, unsigned segment, char* why,
                          size_t why_max) {
     MonSegmentTable* t = ready();
-    if (t->reentrant_count >= MON_REENTRANT_MAX || strlen(name) > MON_SEGMENT_NAME_MAX)
+    if (t->reentrant_count >= MON_REENTRANT_MAX || strlen(name) > MON_REENTRANT_NAME_MAX)
         return no(why, why_max, "the reentrant list is full, or the name is too long");
     MonReentrant* r = &t->reentrant[t->reentrant_count++];
     copy(r->name, sizeof r->name, name);

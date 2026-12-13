@@ -1001,8 +1001,10 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
     snprintf(word, sizeof word, "%s", hit);
     if (strcmp(word, "YES") == 0) {
         /* No question is open here (an open one takes the line in answer() above): ignored, as Y and
-         * YES were in RTL3 and RTL5 (and ND-60.051.8 YES). Text after YES was not measured. */
-        if (params[0]) return stop(why, why_max, "YES with text after it");
+         * YES were in RTL3 and RTL5 (and ND-60.051.8 YES). Text after it is ignored too: the NOTIS load mode files'
+         * comment lines "Y  The message "Segment Name Not Defined" can be ignored", "Y Removing old server",
+         * "Y -----..." each gave only the * prompt on lane 2 (nd-lang docs/measurements/notis-load-lines-lane2-2026-12-13.md,
+         * run NTS). */
         prompt();
         return MON_RT_LOADER_MORE;
     }

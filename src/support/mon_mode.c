@@ -519,8 +519,11 @@ MonModeNext mon_mode_next(char* line, size_t max, char* why, size_t why_max) {
             if (why && why_max) snprintf(why, why_max, "a MODE line longer than %u characters", MODE_LINE_MAX - 1u);
             return MON_MODE_STOP;
         }
-        /* SINCO's rule, as lane 2 showed it (MMA): "@" alone and "@ DATCL" print an empty line and run nothing */
-        if (text[0] == '\0' || text[0] == ' ') {
+        /* SINCO's rule, as lane 2 showed it (MMA): "@" alone and "@ DATCL" print an empty line and run nothing. A second
+         * @ the same: "@@@@@@@@", "@@  Install NOTIS-DRAW graphic editor" and "@@        DUMP NOTIS-BG DEFINITION
+         * PROGRAM      @@" (the NOTIS load mode files' banners) each printed the line and an empty line (run MDA, nd-lang
+         * docs/measurements/notis-load-lines-lane2-2026-12-13.md); "@new system" ran NEW as a program name. */
+        if (text[0] == '\0' || text[0] == ' ' || text[0] == '@') {
             put_text(m, "\r\n");
             continue;
         }

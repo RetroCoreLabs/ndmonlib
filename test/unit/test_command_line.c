@@ -2206,6 +2206,162 @@ static void reentrant_other_user(void)
     check(mon_segment_number("CCT", 3) == -1, "taken off again");
 }
 
+/* A :BPUN as S3CP and the RT LOADER read it: a preamble ending 125001B and the start, '!', address, count, the words,
+ * their sum and an action word 0 (the probes of nd-lang tools/image/nd100-probes/make-dump-reentrant-bpun.py). */
+static void bpun_block(const char *host, uint16_t address, const uint16_t *w, unsigned n)
+{
+    char path[256];
+    uint16_t sum = 0;
+    (void)snprintf(path, sizeof path, "%s/%s", s_root, host);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) exit(2);
+    (void)fprintf(f, NL "001000/" NL "000000" NL "125001" NL "%06o" NL "001000!", (unsigned)address);
+    const uint16_t head[2] = {address, (uint16_t)n};
+    for (int i = 0; i < 2; i++)
+    {
+        (void)fputc(head[i] >> 8, f);
+        (void)fputc(head[i] & 0377, f);
+    }
+    for (unsigned i = 0; i < n; i++)
+    {
+        (void)fputc(w[i] >> 8, f);
+        (void)fputc(w[i] & 0377, f);
+        sum = (uint16_t)(sum + w[i]);
+    }
+    const uint16_t tail[2] = {sum, 0u};
+    for (int i = 0; i < 2; i++)
+    {
+        (void)fputc(tail[i] >> 8, f);
+        (void)fputc(tail[i] & 0377, f);
+    }
+    (void)fclose(f);
+}
+
+static const MonReentrant *subsystem(const char *name)
+{
+    for (size_t i = 0; mon_reentrant_at(i) != NULL; i++)
+        if (strcmp(mon_reentrant_at(i)->name, name) == 0) return mon_reentrant_at(i);
+    return NULL;
+}
+
+/* DUMP-REENTRANT from a :BPUN, lane 2 runs DRB, NTS and SHB (nd-lang docs/measurements/dump-reentrant-bpun-lane2-2026-12-13.md):
+ * the pages from the block's first page to its last (LOGAD 100B + that page), the block through the loader's buffer
+ * from word (address AND 1777B), so the rest of the page is what the load before left; no segment name typed: none;
+ * start and restart as typed, -1 kept as 177777B. */
+static void dump_reentrant_bpun(void)
+{
+    uint16_t dra[10], drh[3], drc[16], *w = NULL;
+    const MonSegment *s = NULL;
+    char why[200];
+    int ok;
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    for (unsigned i = 0; i < 10u; i++) dra[i] = (uint16_t)(0111000u + i);
+    for (unsigned i = 0; i < 3u; i++) drh[i] = (uint16_t)(0122000u + i);
+    for (unsigned i = 0; i < 16u; i++) drc[i] = (uint16_t)(0133000u + i);
+    bpun_block("SYSTEM/DRA.BPUN", 02100u, dra, 10u);
+    bpun_block("SYSTEM/DRH.BPUN", 012345u, drh, 3u);
+    bpun_block("SYSTEM/DRC.BPUN", 03770u, drc, 16u);
+
+    told("DUMP-REENTRANT DR2 5 6 (SYSTEM)DRA DRS2", NULL, NULL, "");
+    const MonReentrant *r = subsystem("DR2");
+    const int n2 = mon_segment_number("DRS2", 4);
+    check(r != NULL && n2 >= 0 && r->segment == (unsigned)n2 && r->start == 5u && r->restart == 6u,
+          "DUMP-REENTRANT DR2 5 6 (SYSTEM)DRA DRS2: listed 5B 6B on segment DRS2 (lane 2 DRB)");
+    ok = n2 >= 0 && mon_segment_pages((unsigned)n2, &w, &s, why, sizeof why) == 0 && s->pages == 1u &&
+         s->logad == 0101u && s->sgsta == 0160000u;
+    for (unsigned i = 0; ok && i < 10u; i++) ok = w[0100u + i] == dra[i];
+    check(ok, "DRS2: one page, LOGAD 101B (the block's page 1), the block at word 100B of it");
+    free(w);
+    w = NULL;
+
+    told("DUMP-REENTRANT DR4 0 1 (SYSTEM)DRH", NULL, NULL, "");
+    r = subsystem("DR4");
+    ok = r != NULL && mon_segment_pages(r->segment, &w, &s, why, sizeof why) == 0 && s->pages == 1u &&
+         s->logad == 0105u && s->name[0] == '\0';
+    for (unsigned i = 0; ok && i < 10u; i++) ok = w[0100u + i] == dra[i];   /* the buffer from DR2's load */
+    for (unsigned i = 0; ok && i < 3u; i++) ok = w[0345u + i] == drh[i];
+    check(ok, "DR4: page 5 (LOGAD 105B), no segment name, DRA's words still at 100B-111B, DRH's at 345B-347B");
+    free(w);
+    w = NULL;
+
+    told("DUMP-REENTRANT,DR3,-1,-1,(SYSTEM)DRA:BPUN", NULL, NULL, "");
+    r = subsystem("DR3");
+    check(r != NULL && r->start == 0177777u && r->restart == 0177777u, "DR3 -1 -1: listed 177777B 177777B");
+    told("DUMP-REENTRANT DR7 0 0 (SYSTEM)DRC DRS7", NULL, NULL, "");
+    const int n7 = mon_segment_number("DRS7", 4);
+    ok = n7 >= 0 && mon_segment_pages((unsigned)n7, &w, &s, why, sizeof why) == 0 && s->pages == 2u && s->logad == 0101u;
+    for (unsigned i = 0; ok && i < 16u; i++) ok = w[01770u + i] == drc[i];
+    check(ok, "DRC across a page end (003770B-004007B): two pages from page 1");
+    free(w);
+    w = NULL;
+    stops("DUMP-REENTRANT DRQ", NULL);                                  /* its questions are not built */
+    stops("DUMP-REENTRANT DR9 0 0 (SYSTEM)DRA DRS2", NULL);             /* a segment name there: not measured */
+    {
+        /* start -1: where SINTRAN starts it was not measured, so the start stops by name */
+        char path[256];
+        const char *args = NULL;
+        check(mon_command_program("DR3", path, sizeof path, &args, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+                  strstr(why, "-1") != NULL,
+              "starting a subsystem with start -1 stops by name");
+    }
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+    /* the command class (BUGS.md M61): a SYSTEM command for another user */
+    told("DUMP-REENTRANT DR8 0 0 (SYSTEM)DRA", NULL, NULL, NL "PROTECTED COMMAND" NL NL);
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+}
+
+/* A two-bank :PROG whose Bank 2 starts inside a page and needs two pieces of the loader's buffer, shaped as
+ * IR-UPDATE-SW-G03 (Bank 1 0-122436B, Bank 2 005000B-176573B): on lane 2 (run NTS) its first piece was the 47640 words
+ * from buffer word 1000B, the second the rest from buffer word 0, so the words after Bank 2's end on its last page are
+ * the first piece's, Bank 2 word v - 140000B. A subsystem name of 17 characters was taken, 18 gave TOO LONG
+ * SUBSYSTEM NAME. */
+static void two_piece_bank(void)
+{
+    uint16_t *w = NULL;
+    int ok;
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    prog_file("SYSTEM/IR-UPD.PROG", 0122436, 05000, 0176573, 0x2525, 0x5252);
+    told("DUMP-PROGRAM-REENTRANT NOTIS-CALC-SW-D03 (SYSTEM)IR-UPD IRUPSWG", NULL, NULL, "");
+    check(subsystem("NOTIS-CALC-SW-D03") != NULL, "a subsystem name of 17 characters is taken (lane 2 NTS)");
+    ok = seg_words((unsigned)mon_segment_number("IRUPSWG", 7), 128, &w);
+    for (unsigned v = 05000u; ok && v <= 0176573u; v++) ok = w[0100u * 1024u + v] == prog_word(v, 0x5252);
+    for (unsigned v = 0176574u; ok && v <= 0177777u; v++) ok = w[0100u * 1024u + v] == prog_word(v - 0140000u, 0x5252);
+    check(ok, "IR-UPDATE shape: Bank 2 in two pieces, the first from buffer word 1000B, the second from word 0");
+    free(w);
+    told("DUMP-PROGRAM-REENTRANT NOTIS-CALC-SW-D03X (SYSTEM)IR-UPD IRUPSWX", NULL, NULL,
+         NL "TOO LONG SUBSYSTEM NAME" NL NL);
+    check(mon_segment_number("IRUPSWX", 7) == -1, "TOO LONG SUBSYSTEM NAME: no segment made");
+    told("DELETE-REENTRANT NOTIS-CALC-SW-D03", NULL, NULL, "");
+}
+
+/* The NOTIS load mode files' banner lines and the RT LOADER's Y comment lines inside a job (lane 2, runs MDA and NTS,
+ * nd-lang docs/measurements/notis-load-lines-lane2-2026-12-13.md): "@@..." prints the line and an empty line and runs
+ * nothing; "Y <text>" at the loader's * prompt is ignored. */
+static void notis_load_lines(void)
+{
+    char was[sizeof mon_session()->user];
+    (void)snprintf(was, sizeof was, "%s", mon_session()->user);
+    (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+    file_with("LANE2/NLA.MODE", "@@@@@@@@\r\n@@  Install NOTIS-DRAW graphic editor\r\n"
+                                "@@        DUMP NOTIS-BG DEFINITION PROGRAM      @@\r\n@CC NLA END\r\n");
+    s_n = 0;
+    s_out[0] = '\0';
+    int r = job_line("MODE (LANE2)NLA,,");
+    check(r == MON_COMMAND_DONE && strstr(s_out, "@@  Install NOTIS-DRAW graphic editor\r" NL NL) != NULL &&
+              strstr(s_out, "PROGRAM      @@\r" NL NL "@CC NLA END") != NULL && strstr(s_out, "NO SUCH") == NULL,
+          "@@ banner lines in a mode file: echoed, an empty line, nothing run (lane 2 MDA)");
+    if (r != MON_COMMAND_DONE) printf("got %d [%s] %s\n", r, s_out, s_step.why);
+    file_with("LANE2/NLB.MODE", "@RT-LOADER\r\nY  The message \"Segment Name Not Defined\" can be ignored\r\n"
+                                "Y Removing old server\r\nY ----------\r\nEXIT\r\n@CC NLB END\r\n");
+    s_n = 0;
+    s_out[0] = '\0';
+    r = job_line("MODE (LANE2)NLB,,");
+    check(r == MON_COMMAND_DONE && strstr(s_out, "*Y Removing old server" NL "*Y ----------" NL "*EXIT") != NULL,
+          "Y <text> at the RT LOADER's prompt: ignored (lane 2 NTS)");
+    if (r != MON_COMMAND_DONE) printf("got %d [%s] %s\n", r, s_out, s_step.why);
+    (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", was);
+}
+
 /* DISABLE- and ENABLE-ESCAPE-FUNCTION, typed by SYSTEM on terminal 1 of lane 2 (nd-lang
  * create-user-entry-and-escape-function-2026-12-09.md section 3) */
 static void escape_function(void)
@@ -3189,6 +3345,9 @@ int main(void)
     command_class();
     segments();
     reentrant_other_user();
+    dump_reentrant_bpun();
+    two_piece_bank();
+    notis_load_lines();
     escape_function();
     hold_files_batch();
     operator_available();

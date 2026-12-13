@@ -60,6 +60,10 @@ extern "C" {
 /* Longest name kept. The longest names the NOTIS-DS installer gives are 7 characters (DSDS5SG,
  * DSBS5SG in DS-INSTALL-D:XCOM); the RT LOADER's own limit was not measured. */
 #define MON_SEGMENT_NAME_MAX 16
+/* Longest reentrant subsystem name: 17 characters. Lane 2, DUMP-PROGRAM-REENTRANT: NOTIS-CALC-SW-D03 (17, the NOTIS
+ * load mode file NCALC-DMP-SW-D03) was listed; NOTIS-CALC-SW-D03X (18) gave CR LF "TOO LONG SUBSYSTEM NAME" CR LF CR LF
+ * and nothing was made (nd-lang docs/measurements/notis-load-lines-lane2-2026-12-13.md, run NTS). */
+#define MON_REENTRANT_NAME_MAX 17
 #define MON_SEGMENTS_MAX 64
 #define MON_REENTRANT_MAX 64
 #define MON_SEGMENT_FILE_MAX 80
@@ -90,7 +94,7 @@ typedef struct MonSegment {
 } MonSegment;
 
 typedef struct MonReentrant {
-    char name[MON_SEGMENT_NAME_MAX + 1];
+    char name[MON_REENTRANT_NAME_MAX + 1];
     unsigned start;
     unsigned restart;
     unsigned segment;
@@ -129,6 +133,12 @@ const MonReentrant* mon_reentrant_at(size_t index);
 int mon_segment_load(const char* name, const char* file, unsigned* number, char* why, size_t why_max);
 int mon_segment_dump_program(const char* subsystem, const char* name, const char* file, unsigned* number,
                              char* why, size_t why_max);
+
+/* DUMP-REENTRANT from a :BPUN (mon_segments.c has the lane-2 rules): the pages from the block's first page to its last,
+ * through the loader's buffer, a segment called `name` ("" for none) and the subsystem with start and restart as
+ * given (177777B for -1). 0 and the number in *number; -1 and why set. */
+int mon_segment_dump_binary(const char* subsystem, unsigned start, unsigned restart, const char* file, const char* name,
+                            unsigned* number, char* why, size_t why_max);
 
 /* DEFINE-REENTRANT-PROGRAM: one more name in the list on a segment there, with its own start and restart (lane 2,
  * nd-lang docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md: LIST-SYSTEMS 2 3 CCT was listed 2B 3B

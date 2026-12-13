@@ -264,7 +264,9 @@ static void names_rtl5(void) {
     type("L", MON_RT_LOADER_MORE, "AMBIGUOUS COMMAND" NL "*");
     type("Q", MON_RT_LOADER_MORE, "NO SUCH COMMAND" NL "*");
     type("Z", MON_RT_LOADER_MORE, "NO SUCH COMMAND" NL "*");
-    type("YES A COMMENT", MON_RT_LOADER_STOP, "");   /* YES with text: not measured */
+    /* YES with text: ignored, the * prompt again (lane 2, the NOTIS load mode files' Y comment lines, nd-lang
+     * docs/measurements/notis-load-lines-lane2-2026-12-13.md, run NTS) */
+    type("YES A COMMENT", MON_RT_LOADER_MORE, "*");
     check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins again");
     n = 0;
     out[0] = '\0';
