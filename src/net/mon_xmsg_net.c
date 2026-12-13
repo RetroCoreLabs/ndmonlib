@@ -160,7 +160,10 @@ static void on_peer_reach(void *ctx, uint16_t peer_node)
      * answered 13h and gave the waiting letter back to its port at once, XMTRE with XERNA, and never
      * sent it again; its next datagram carried Flags1 0000 with no request of its own in front
      * (nd-lang xmsg-repeat-resend-2026-12-07.md section 4, runs B and E, one letter on a line that
-     * stayed up). A letter of a cut line given back is not measured with it. */
+     * stayed up). Two letters sent and resent together got the same: lane 2 answered 13h and both
+     * programs printed "Remote system is not accessible", nothing resent (nd-lang
+     * docs/measurements/xmsg-resend-stops-lane2-2026-12-13.md run B). A letter of a cut line given
+     * back is not measured with it. */
     for (uint32_t j = 0; j < PENDING_MAX && !l->net->stopped; j++) {
         NetPending *p = &l->pending[j];
         if (!p->used) continue;
@@ -685,16 +688,24 @@ static void resend_due(MonXmsgNet *n, NetLink *l, uint32_t now_ms)
         }
         if (!p) return;
         if (p->copies >= SENDS_MAX) {
+            /* Other letters still waiting that are not giving up at this moment too. Lane 2 run A2 (nd-lang
+             * docs/measurements/xmsg-resend-stops-lane2-2026-12-13.md): two letters sent together, resent
+             * together, were both given back XERNA; a letter giving up while another is still on an
+             * earlier copy was not measured. */
             uint32_t others = 0;
-            for (uint32_t j = 0; j < PENDING_MAX; j++)
-                if (l->pending[j].used && &l->pending[j] != p) others++;
+            for (uint32_t j = 0; j < PENDING_MAX; j++) {
+                const NetPending *q = &l->pending[j];
+                if (!q->used || q == p) continue;
+                if (q->copies >= SENDS_MAX && now_ms - q->last_ms >= RESEND_MS && !q->cut_back) continue;
+                others++;
+            }
             if (others != 0u || p->cut_back) {
-                /* Measured with one letter on a line that stayed up only. */
+                /* Measured with letters on a line that stayed up, all giving up together, only. */
                 stop_by_name(n, p->cut_back
                                     ? "XMSG: a letter of a cut line given back went unacknowledged to its last resend: "
                                       "what follows is not measured"
-                                    : "XMSG: a letter gave up its resends while other letters waited for their "
-                                      "acknowledgement: only one waiting letter was measured");
+                                    : "XMSG: a letter gave up its resends while another letter was on an earlier copy: "
+                                      "only letters giving up together were measured");
                 return;
             }
             p->used = 0;
