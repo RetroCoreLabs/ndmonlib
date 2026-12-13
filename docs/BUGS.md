@@ -8,6 +8,25 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M129 - 323B holds escape off only while the host call runs, not for SINTRAN III's 13.7 ms; the rule that decides break or byte is not carved (open, 2026-12-13)
+
+sintranx BUGS S79. Measured on lane 2 (nd-lang probe EST, sintranx BUGS S79 round 13): SINTRAN III's 323B
+takes 2746 basic units for 4000 calls, 13.7 ms per call on the emulated clock, and holds 5IESC from 071072B
+to ESPLRE 071043B (RP-P2-SEGADM.NPL), so nearly all of a loop of 323B calls is spent with escape off. Here the
+bit is set and cleared around a host call that takes no emulated time.
+
+Not built, for two reasons found this round:
+- The same lane-2 runs (nd-lang docs/measurements/escape-during-323b-loop-lane2-2026-12-12.md) gave 2 breaks
+  out of 11 ESCAPEs. A window of 13.7 ms with escape off, a few instructions with it on, would give almost
+  none. So holding the bit for 13.7 ms does not copy what lane 2 does; something else decides those 2 breaks.
+- The routine that looks at 5IESC when a byte is typed (CALL ESCAPE, MP-P2-TERM-DRIV.NPL 054756B) is not in
+  the NPL sources (NDInsight SINTRAN/NPL-SOURCE, s3vs-4.symb) nor named in the kernel-browser L07 data. Its
+  carve is the next step.
+- There is also no way for ndmonlib to make a call take emulated time: MonContext.get_instruction_count is
+  set by no host, and mon_cpu_executed only counts the program's own instructions.
+
+Settled by: the ESCAPE carve (L07), then a hook through which a run library lets a call use emulated time.
+
 ## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12)
 
 SINTRAN III decides break or byte when the ESCAPE is TYPED, from 5IESC at that moment: an ESCAPE typed while 323B
