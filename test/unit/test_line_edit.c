@@ -205,6 +205,30 @@ static void test_line_edit_at_prompt_cut(void)
     check(g_ed.not_measured != NULL, "@ cut: a second cut in one line is not measured, the caller stops by name (40)");
 }
 
+/* backspace_deletes (a front end's choice; sintranx sets it, owner 2026-12-13): BACKSPACE (010)
+ * rubs out the last character with BS SP BS instead of SINTRAN's CTRL-H (026237), which copies
+ * the rest of the old line; with nothing typed it prints nothing. Off, 010 stays CTRL-H. */
+static void test_line_edit_backspace_deletes(void)
+{
+    mon_edit_init(&g_ed);
+    mon_edit_begin(&g_ed);
+    (void)type_text(&g_ed, "WHO-IS-ON\r");
+    mon_edit_begin(&g_ed);
+    g_ed.backspace_deletes = true;
+    (void)type_text(&g_ed, "WHX");
+    (void)mon_edit_key(&g_ed, 010);
+    check(strcmp(g_ed.text, "WH") == 0 && g_ed.len == 2, "backspace_deletes: 010 takes X off (1)");
+    check(g_ed.echo_len == 3 && memcmp(g_ed.echo, "\b \b", 3) == 0, "backspace_deletes: BS SP BS echoed (2)");
+    (void)type_text(&g_ed, "O\r");
+    check(strcmp(g_ed.text, "WHO") == 0, "backspace_deletes: the line goes on after it (3)");
+    mon_edit_begin(&g_ed);
+    (void)mon_edit_key(&g_ed, 010);
+    check(g_ed.len == 0 && g_ed.echo_len == 0, "backspace_deletes: nothing typed, nothing printed (4)");
+    g_ed.backspace_deletes = false;
+    (void)mon_edit_key(&g_ed, 010);
+    check(strcmp(g_ed.text, "WHO") == 0, "backspace_deletes off: 010 is CTRL-H, the rest of the old line (5)");
+}
+
 int main(void)
 {
     test_line_edit_at_prompt_cut();
@@ -213,5 +237,6 @@ int main(void)
     test_line_edit_sintran_search_keys();
     test_line_edit_sintran_retype_keys();
     test_line_edit_sintran_display_terminal();
+    test_line_edit_backspace_deletes();
     return test_finish("line_edit");
 }

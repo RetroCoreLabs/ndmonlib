@@ -647,6 +647,18 @@ static MonEditResult sintran_key(MonLineEdit *ed, int key)
     {
         c = 001; /* 026126 */
     }
+    if (c == 010 && ed->backspace_deletes)
+    {
+        /* The front end's BACKSPACE (mon_line_edit.h backspace_deletes), not SINTRAN's CTRL-H:
+         * BACK 027314 and VDUBS 026667 as CTRL-A does on a display terminal. */
+        ed->pos = ed->len;
+        if (ed->len > 0)
+        {
+            back(ed);
+            vdubs(ed);
+        }
+        return MON_EDIT_MORE;
+    }
     if (c < 040)
     {
         ed->pos = ed->len; /* EDIT edits at the end of the line */

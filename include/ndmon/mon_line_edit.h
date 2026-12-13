@@ -67,6 +67,13 @@ typedef struct MonLineEdit
      * A front end that sets it must stop by name on not_measured. Off (false) the old refusal at
      * MON_EDIT_MAX stays (sintranx's @ prompt until it sets this, sintranx BUGS.md S65). */
     bool   cut_long;
+    /* A front end's choice, not SINTRAN's: true makes BACKSPACE (010, CTRL-H) rub out the last
+     * character with BS SP BS, as DEL does on a display terminal (CTRL-A 026164 with VDUBS);
+     * SINTRAN's own 010 is CTRL-H (table 026016 word 026026 -> 026237), which copies the rest of
+     * the old line (lane 2: nd-lang docs/measurements/tad-del-keys-2026-12-07.md section 6). With
+     * nothing typed it prints nothing. sintranx sets it for every session (owner, 2026-12-13);
+     * mon_edit_init clears it. */
+    bool   backspace_deletes;
     bool   cut_pending;            /* a cut was made; the message waits for the line's end */
     bool   cut_done;               /* a cut was made in this line (a second one is not measured) */
     const char *not_measured;      /* set by a key whose case was not measured (cut_long only):
