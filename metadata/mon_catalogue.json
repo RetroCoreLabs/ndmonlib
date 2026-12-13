@@ -3,21 +3,21 @@
  "manual": "SINTRAN III Monitor Calls (ND-860228.2 EN)",
  "statistics": {
   "calls": 268,
-  "registered": 242,
-  "not_started": 26,
+  "registered": 243,
+  "not_started": 25,
   "state": {
    "validated": 21,
-   "in progress": 107,
+   "in progress": 108,
    "stub": 114,
-   "not started": 26
+   "not started": 25
   },
   "with_variants": 4,
   "validated_mismatches": 0,
   "open_bugs": 66,
   "cpu": {
    "nd100": {
-    "calls_with_form": 112,
-    "calls_running": 110,
+    "calls_with_form": 113,
+    "calls_running": 111,
     "variant_rows": 56,
     "built": 51,
     "stops": 5,
@@ -25,8 +25,8 @@
     "tested": 12
    },
    "nd500": {
-    "calls_with_form": 242,
-    "calls_running": 128,
+    "calls_with_form": 243,
+    "calls_running": 129,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -34,8 +34,8 @@
     "tested": 0
    },
    "snx": {
-    "calls_with_form": 242,
-    "calls_running": 128,
+    "calls_with_form": 243,
+    "calls_running": 129,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -19092,6 +19092,11 @@
      "date": "2026-12-12",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-13",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -21259,17 +21264,17 @@
    "parameters": [],
    "yaml": "metadata/calls/347B_NucleusFunction.yaml",
    "registry": {
-    "registered": false,
-    "status": null,
-    "handler": null
+    "registered": true,
+    "status": "IN_PROGRESS",
+    "handler": "mon_347B_NucleusFunction"
    },
-   "state": "not started",
-   "handler_file": null,
-   "stop_sites": 0,
+   "state": "in progress",
+   "handler_file": "src/handlers/mon_347B_NucleusFunction.c",
+   "stop_sites": 1,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": true,
      "measured": [],
      "note": null
     },
@@ -21279,9 +21284,9 @@
      "measured": [],
      "note": null
     },
-    "snx": "refused: no registry entry (the .snx door answers -1)"
+    "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -21307,10 +21312,16 @@
    ],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-13",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 2
   },
   {
    "octal": "350B",
