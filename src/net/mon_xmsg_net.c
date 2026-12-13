@@ -49,10 +49,17 @@
  * from the console (24.5 s and 25.4 s after the letter; resolution about 1 s); 25 s is used. */
 #define CUT_RETURN_MS 25000u
 
+/* A letter without its acknowledgement is sent again this long after it was sent: 19.83-19.93 s with
+ * the line up (nd-lang xmsg-repeat-resend-2026-12-07.md); with the line cut and given back before the
+ * return, 19.90 s and 19.91 s after the first send (xmsg-link-cut-with-letter-lane2-2026-12-12.md boot
+ * R twice), so the timer runs on through the cut. */
+#define RESEND_MS 19900u
+
 typedef struct NetPending {
     int      used;
     uint16_t flags1;
     uint32_t sent_ms;               /* host time it went on the link */
+    int      resend;                /* the line came back before its return: send it again at RESEND_MS */
     MonXmsgNetSend sent;            /* body points at data */
     uint8_t  data[XMSG_DG_MAX_BODY];
 } NetPending;
@@ -625,6 +632,61 @@ int mon_xmsg_net_input(MonXmsgNet *n, uint16_t lu, const uint8_t *bytes, size_t 
     return result(n, why);
 }
 
+/* The letters of a cut line given back before their return go again RESEND_MS after their first
+ * send, in the order they were first sent, at their own Flags1 and with the same bytes (boot S: two
+ * letters, Flags1 0000 and 0001, again in that order). libxmsg send_repeat sends at a given Flags1
+ * and spends no number (libxmsg b19e1dc test a_letter_of_a_cut_line_can_be_sent_again_at_its_number).
+ * The acknowledgement then frees the slot as for a first send (session_delivered). */
+static void resend_due(MonXmsgNet *n, NetLink *l, uint32_t now_ms)
+{
+    if (!xmsg_node_is_ready(&l->node)) return;
+    for (;;) {
+        NetPending *p = NULL;
+        for (uint32_t j = 0; j < PENDING_MAX; j++) {
+            NetPending *q = &l->pending[j];
+            if (!q->used || !q->resend || now_ms - q->sent_ms < RESEND_MS) continue;
+            /* the earliest first; at the same moment, the lower Flags1 (the one sent first) */
+            if (!p || (int32_t)(q->sent_ms - p->sent_ms) < 0 ||
+                (q->sent_ms == p->sent_ms && (int16_t)(uint16_t)(q->flags1 - p->flags1) < 0))
+                p = q;
+        }
+        if (!p) return;
+        if (p->sent.src_system != mon_xmsg_system_number_of(n->k)) {
+            stop_by_name(n, "XMSG: a letter sent on for another system was on a cut line: its resend is not built "
+                            "(libxmsg send_repeat names this system as source)");
+            return;
+        }
+        uint8_t *body = NULL;
+        size_t cap = 0;
+        const int begun = xmsg_node_send_begin(&l->node, &body, &cap);
+        if (begun == XMSG_EAGAIN) return;   /* tried again at the next tick */
+        if (begun != XMSG_OK || cap < p->sent.length) {
+            stop_by_name(n, "XMSG: libxmsg did not open a send for a resend after the line came back (send_begin)");
+            return;
+        }
+        memcpy(body, p->data, p->sent.length);
+        XmsgSubhdr sub;
+        sub.frame_flags = p->sent.frame_flags;
+        sub.role = p->sent.role;
+        sub.dst_system = p->sent.dst_system;
+        sub.dst_port = p->sent.dst_port;
+        sub.src_system = p->sent.src_system;
+        sub.src_port = p->sent.src_port;
+        sub.xmcsm = p->sent.xmcsm;
+        const int sent = xmsg_node_send_repeat(&l->node, p->sent.dst_system, &sub, p->sent.length, p->flags1, now_ms);
+        if (sent == XMSG_EAGAIN) {
+            xmsg_node_send_cancel(&l->node);
+            return;
+        }
+        if (sent != XMSG_OK) {
+            xmsg_node_send_cancel(&l->node);
+            stop_by_name(n, "XMSG: libxmsg did not take the resend of a letter of a cut line (send_repeat)");
+            return;
+        }
+        p->resend = 0;
+    }
+}
+
 int mon_xmsg_net_tick(MonXmsgNet *n, uint32_t now_ms, const char **why)
 {
     if (!n) return 0;
@@ -635,12 +697,21 @@ int mon_xmsg_net_tick(MonXmsgNet *n, uint32_t now_ms, const char **why)
         (void)xmsg_node_tick(&l->node, now_ms);
         /* A letter left without its acknowledgement when the line was cut: back to its sender with
          * XERNA CUT_RETURN_MS after it was sent; libxmsg dropped it at the cut, so it is never resent. */
+        uint32_t due = 0;
+        for (uint32_t j = 0; j < PENDING_MAX; j++)
+            if (l->pending[j].used && l->cut && now_ms - l->pending[j].sent_ms >= CUT_RETURN_MS) due++;
+        if (due > 1u) {
+            /* Boot S had two letters at the cut, but the line came back before their return. */
+            stop_by_name(n, "XMSG: more than one letter of a cut line due back with XERNA: only one was measured");
+            break;
+        }
         for (uint32_t j = 0; j < PENDING_MAX && !n->stopped; j++) {
             NetPending *p = &l->pending[j];
             if (!p->used || !l->cut || now_ms - p->sent_ms < CUT_RETURN_MS) continue;
             p->used = 0;
             if (mon_xmsg_net_returned(n->k, &p->sent, MON_XE_RNA) != 1) stop_by_name(n, mon_xmsg_why(n->k));
         }
+        if (!l->cut) resend_due(n, l, now_ms);
         if (l->asking && now_ms - l->asked_ms >= REACH_WAIT_MS) {
             char text[160];
             (void)snprintf(text, sizeof text,
@@ -675,10 +746,18 @@ int mon_xmsg_net_link_lost(MonXmsgNet *n, uint16_t lu)
     uint32_t on_link = 0;
     for (uint32_t j = 0; j < PENDING_MAX; j++)
         if (l->pending[j].used) on_link++;
-    /* Messages on the link without their acknowledgement: kept here, each goes back to its sender
-     * CUT_RETURN_MS after it was sent (mon_xmsg_net_tick). Measured with one letter; more than one,
-     * and messages still waiting for the reachability exchange or for room, are not measured. */
-    if (l->waiting_count != 0u || on_link > 1u) {
+    /* Messages on the link without their acknowledgement: kept here. Each goes back to its sender
+     * CUT_RETURN_MS after it was sent (mon_xmsg_net_tick; measured with one letter), or is sent again
+     * if the line is back first (mon_xmsg_net_link_back; one letter, boot R, and two, boot S).
+     * Messages still waiting for the reachability exchange or for room are not measured. A letter
+     * older than RESEND_MS at the cut was due for a resend on the line that was up, which libxmsg
+     * does not make; what then follows the cut is not built either. */
+    int old = 0;
+    for (uint32_t j = 0; j < PENDING_MAX; j++)
+        if (l->pending[j].used && n->now_ms - l->pending[j].sent_ms >= RESEND_MS) old = 1;
+    if (old) stop_by_name(n, "XMSG: a letter older than its resend time (19.9 s) was on the line at the cut: "
+                             "the resend with the line up is not built");
+    if (l->waiting_count != 0u) {
         char text[200];
         (void)snprintf(text, sizeof text,
                        "XMSG: the line of unit %06oB went with %u messages on it and %u waiting: only one letter on the line was measured",
@@ -698,16 +777,20 @@ int mon_xmsg_net_link_back(MonXmsgNet *n, uint16_t lu, uint32_t now_ms)
     if (!l) return 0;
     n->now_ms = now_ms;
     /* A letter of the cut not yet returned when the line is back. Measured (nd-lang
-     * xmsg-link-cut-with-letter-lane2-2026-12-12.md boot R, line back 10 s after the letter): lane 2 sent
-     * the same bytes again 19.9 s after the first send, its ordinary resend period, and printed no error.
-     * Not built: libxmsg drops its resend queue at the cut (xmsg_node_transport_lost), so the resend with
-     * the same Flags1 cannot be made here; libxmsg has to keep it over a lost transport. */
-    for (uint32_t j = 0; j < PENDING_MAX; j++)
-        if (l->pending[j].used) {
-            stop_by_name(n, "XMSG: the line came back while a letter of the cut was not yet returned: SINTRAN "
-                            "sends it again at its resend time; not built (libxmsg drops its resend at the cut)");
+     * xmsg-link-cut-with-letter-lane2-2026-12-12.md boot R, line back 10 s after the letter; boot S, two
+     * letters): lane 2 sent the same bytes at the same Flags1 again 19.9 s after the first send, its
+     * ordinary resend period, and printed no error. Marked here, sent by resend_due. The line back
+     * 19.9 s or more after the letter (before or after the 25 s return) is not measured. */
+    for (uint32_t j = 0; j < PENDING_MAX; j++) {
+        NetPending *p = &l->pending[j];
+        if (!p->used) continue;
+        if (now_ms - p->sent_ms >= RESEND_MS) {
+            stop_by_name(n, "XMSG: the line came back 19.9 s or more after a letter of the cut was sent, before "
+                            "its return: not measured");
             return MON_XMSG_NOT_BUILT;
         }
+        p->resend = 1;
+    }
     l->cut = 0;
     /* Only a side that had started the link sends SABM (both lane-2 sides had); a side that never
      * ran START-LINK waits for the other's SABM, which libxmsg answers, as before the cut. */

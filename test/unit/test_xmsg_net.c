@@ -1810,6 +1810,103 @@ static void test_line_cut_with_letter(void)
     mon_xmsg_stop(kb);
 }
 
+/* ---- part 12: the line back before the letters of the cut are returned (sintranx PLAN G2) ----
+ * nd-lang docs/measurements/xmsg-link-cut-with-letter-lane2-2026-12-12.md boot R (one letter, cut 2 s
+ * after it, line back 10 s after it: the same bytes and Flags1 again 19.90 s after the first send, ACKed,
+ * no error) and boot S (two letters on the line at once, Flags1 0000 and 0001: both resent in the same
+ * order with the same Flags1 and bytes after the line came back). */
+static void test_line_back_before_return(void)
+{
+    const char *why = "";
+    int bad = 0;
+    uint32_t t = 0;
+    ab.len = 0;
+    ba.len = 0;
+    MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
+    MonXmsg *kb = mon_xmsg_start(901u, test_atim2);
+    MonXmsgNet *na = mon_xmsg_net_create(ka);
+    MonXmsgNet *nb = mon_xmsg_net_create(kb);
+    const MonXmsgLinkIo ioa = {&ab, pipe_write};
+    const MonXmsgLinkIo iob = {&ba, pipe_write};
+    CHECK(mon_xmsg_net_link_add(na, LU, &ioa) == 1);
+    CHECK(mon_xmsg_net_link_add(nb, LU, &iob) == 1);
+    CHECK(mon_xrout_start_link(ka, LU, &why) == 1);
+    CHECK(mon_xrout_start_link(kb, LU, &why) == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 1000u, &bad);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1 && mon_xmsg_net_link_ready(nb, LU) == 1);
+
+    uint16_t pa = 0, pb = 0;
+    uint32_t mb = 0;
+    CHECK(mon_xmsg_open(ka, CLIENT, &pa) == 1);
+    CHECK(mon_xmsg_open(kb, SERVER, &pb) == 1);
+    CHECK(mon_xmsg_p2m(kb, SERVER, pb, &mb) == 1);
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "FIRST") == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 200u, &bad);
+    CHECK(bad == 0);
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_TNO);
+    (void)mon_xmsg_release(kb, SERVER);
+
+    /* Two letters on the line at once; 901 hears neither. */
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "LOST1") == 1);
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "LOST2") == 1);
+    ab.len = 0;
+    const uint32_t letter_ms = t;
+    while (t < letter_ms + 2000u) {
+        t += 50u;
+        CHECK(mon_xmsg_net_tick(na, t, &why) == 1);
+        CHECK(mon_xmsg_net_tick(nb, t, &why) == 1);
+        ab.len = 0;
+        ba.len = 0;
+    }
+    /* The cut 2 s after the letters, the line back 10 s after them. */
+    CHECK(mon_xmsg_net_link_lost(na, LU) == 1);
+    CHECK(mon_xmsg_net_link_lost(nb, LU) == 1);
+    while (t < letter_ms + 10000u) {
+        t += 50u;
+        CHECK(mon_xmsg_net_tick(na, t, &why) == 1);
+        CHECK(mon_xmsg_net_tick(nb, t, &why) == 1);
+    }
+    CHECK(ab.len == 0 && ba.len == 0);
+    CHECK(mon_xmsg_net_link_back(na, LU, t) == 1);
+    CHECK(mon_xmsg_net_link_back(nb, LU, t) == 1);
+    pump_two(na, nb, t, &bad);
+    pass_two(na, nb, &t, 1000u, &bad);
+    CHECK(bad == 0);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1 && mon_xmsg_net_link_ready(nb, LU) == 1);
+    /* Up again, and nothing resent before 19.9 s after the first send. */
+    pass_two(na, nb, &t, letter_ms + 19800u - t, &bad);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) <= 0);
+    /* At 19.9 s both again, in the old order; no error back on A, and a long wait sends nothing more. */
+    pass_two(na, nb, &t, 1000u, &bad);
+    CHECK(bad == 0);
+    uint8_t got[8];
+    uint32_t nread = 0;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_TNO);
+    CHECK(mon_xmsg_read(kb, SERVER, got, sizeof got, 0, &nread) == 1 && nread == 5u && memcmp(got, "LOST1", 5u) == 0);
+    (void)mon_xmsg_release(kb, SERVER);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_TNO);
+    CHECK(mon_xmsg_read(kb, SERVER, got, sizeof got, 0, &nread) == 1 && nread == 5u && memcmp(got, "LOST2", 5u) == 0);
+    (void)mon_xmsg_release(kb, SERVER);
+    pass_two(na, nb, &t, 30000u, &bad);
+    CHECK(bad == 0);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) <= 0);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) <= 0);
+
+    mon_xmsg_net_destroy(na);
+    mon_xmsg_net_destroy(nb);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
+}
+
 int main(void)
 {
     test_against_capture_node();
@@ -1823,6 +1920,7 @@ int main(void)
     test_host_session_after_reach();
     test_line_cut_and_back();
     test_line_cut_with_letter();
+    test_line_back_before_return();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }
