@@ -452,6 +452,19 @@ static int serve_drn(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     char name[NAME_MAX_TEXT + 1u];
     uint32_t len = 0;
     uint16_t number = 0;
+    /* Without parameter 2 XSDRN takes a name away (L07 077-S3XROU, XSDRN handler 005705: 005722-005725
+     * parameter 2 read with T=2, its normal return - none - goes through 005777 to 020246, which reads
+     * parameter 1 with T=1 and answers status 6 when there is none (020251-020261), else copies the
+     * name (017663) and looks for the row with it (021111); 006000-006004: no row, status 2; a row:
+     * its word 1 bit 0 cleared (006005-006007), routine 021216 called, status 0; NDInsight
+     * SINTRAN/XMSG/DOC/xrout-functions/105B-XSGNI/README.md section 5). Not measured on lane 2. */
+    if (letter_count(b, n) == 0) return answer(k, b, (uint8_t)XR_MMP, 1);
+    if (letter_count(b, n) == 1 && letter_name(b, n, name, sizeof name, &len)) {
+        if (!find_remote(k, name, len)) return answer(k, b, (uint8_t)XR_UNN, 1);
+        *why = "XROUT: XSDRN taking a defined name away: what 021216 then does with the row (its call 015226) "
+               "is not read";
+        return MON_XMSG_NOT_BUILT;
+    }
     if (letter_count(b, n) != 2 || !letter_name(b, n, name, sizeof name, &len) || !letter_int(b, n, 2, &number)) {
         *why = "XROUT: XSDRN not of the form -1 name, 2 number (DEF-REMOTE's): not measured";
         return MON_XMSG_NOT_BUILT;

@@ -3807,3 +3807,15 @@ XSDLO (handler 011444, 011471); XSDLO takes a parameter 1 of 0 as that number (0
 `DEFINE-LOCAL-SYSTEM 0` is answered 0 and not XRSYD. `serve_dlo` does so now (test `xmsg_net`, the
 `dlo_zero` letter got 01 1A 00 00 before). Word 1 bit 1 marks a service (XSCRS sets it, word 2 = the
 service points), which is the `03 02 <seats>` parameter 3 `serve_gni` already writes for a connection port.
+
+Carved further 2026-12-13 (same NDInsight page, section 5): 020246 looks up the row with the name of
+parameter 1 (status 6 without one) through 017663 (the name to 023566) and 021111 (walk by name, words
+5 on); 021150 makes a row at the head of B-136 with words 1-4 zero; 021216 frees a row whose bit 0 is
+clear unless 015226 says otherwise. Word 1 bit 2 is set on a row 017775 makes with entry A not 0 (XSDRN
+always, XSCRS with parameter 3); a second row with the same name is allowed only when neither has it.
+XSDRN without parameter 2 takes a name away: no parameter status 6, an unknown name status 2, both now
+answered by `serve_drn` (test `xmsg_net` part 1, `drn_away` and `drn_none`, stopped by name before).
+The name keys stay as given: a row's key (words 3-4) is written once, by 017775, so a name taken away
+does not renumber the others; `serve_gni`'s count of earlier names gives the same keys only while no
+name is taken away, and taking a defined name away still stops by name. Open: 015226, whether B-136 is
+000102 (B not read), 017663's length word.

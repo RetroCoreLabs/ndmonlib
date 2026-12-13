@@ -323,6 +323,16 @@ static void test_against_capture_node(void)
     const uint8_t drn_reply[] = {0x01, 0x00, 0x00, 0x00};
     CHECK(answer_is(k_a, CLIENT, port, drn_reply, sizeof drn_reply));
     CHECK(to_peer.len == 0u);   /* nothing on the line */
+    /* XSDRN with a name only takes it away; an unknown name is answered status 2 (XRUNN), no
+     * parameter at all status 6 (XRMMP): L07 077-S3XROU 005722-005777, 020246-020261, 006000-006004. */
+    const uint8_t drn_away[] = {0x01, 0x49, 0x00, 0x06, 0xFF, 0x04, 'D', '9', '0', '9'};
+    CHECK(letter(k_a, CLIENT, port, drn_away, sizeof drn_away, MON_XF_OPT_SEC, &why) == 1);
+    const uint8_t drn_unn[] = {0x01, 0x02, 0x00, 0x00};
+    CHECK(answer_is(k_a, CLIENT, port, drn_unn, sizeof drn_unn));
+    const uint8_t drn_none[] = {0x01, 0x49, 0x00, 0x00};
+    CHECK(letter(k_a, CLIENT, port, drn_none, sizeof drn_none, MON_XF_OPT_SEC, &why) == 1);
+    const uint8_t drn_mmp[] = {0x01, 0x06, 0x00, 0x00};
+    CHECK(answer_is(k_a, CLIENT, port, drn_mmp, sizeof drn_mmp));
 
     /* START-LINK,1360,,,-1,, */
     const uint8_t lki[] = {0x01, 0x4C, 0x00, 0x0A, 0x01, 0x02, 0x02, 0xF0, 0x04, 0x04, 0x00, 0x00, 0xFF, 0xFF};
