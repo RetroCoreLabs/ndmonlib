@@ -11,13 +11,22 @@ written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 ## M131 - XFSIN from a privileged program, and the XFABR reads of XMSG's area after it, are not built (open, 2026-12-13)
 
 XMSG-COMMAND (J00, L03 and M) calls 200B XFSIN (T 20B, A 0, D 47B, X 3) after XFPRV at LIST-SYSTEMS and
-LIST-PORTS; sintranx stops there by name. On lane 2 (nd-lang probe MONZY, docs/measurements/xfsin-lane2-2026-12-13.md
-there) the privileged call gives T 1 and A 120200B. In the owner's L03 dump (P 072366B, caller 071327B) the program
-keeps that A and uses it, plus a constant, as an address for its next calls, which the XMSG-VALUES text names XFABR
-("absolute read block from XMSG area", bank number in bits 8-14 of T). Needed: the layout of XMSG's area (L07 XMSG
-kernel, XMSG-POFTABS-L03.SYMB), a 200B trace of what XMSG-COMMAND reads after XFSIN on lane 2, then XFSIN and XFABR
-answering from tables in that layout. Until then the privileged XFSIN stops by name. Without XFPRV XFSIN answers
-XEPRV as measured (MONZW).
+LIST-PORTS; sintranx stops there by name. Without XFPRV XFSIN answers XEPRV as measured (nd-lang probe MONZW).
+
+Measured on lane 2 (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md, every word read is on that page):
+- XFSIN gives A 120200B, the address of XMSG's basefield (XINIT, `DISP 5BASE=0` of XMSG-POFTABS-L03.SYMB).
+- XFABR (T 22B, bank in T bits 14-8): A the program's buffer, D the byte count, X the word address; LIST-SYSTEMS
+  reads 1 word at 120201B (X8END), then 256 words at 120000B, 120400B and, in bank 7 (XBTBK), 011400B (the
+  system table, X8SIR 011670B); LIST-PORTS reads 120000B again, 160000B (ports, X8PRT 160023B, 7 words each),
+  152400B (task blocks, X8TSK 152563B), 160400B, 161000B, 161400B, and gives 152B for each owner's RT description.
+- The basefield words fit XMSG-POFTABS-L03.SYMB word for word with the ND-100 (`@LIB 8XPTX-,`) copy of PSTAT.
+
+Still needed before it is built: which words XMSG-COMMAND uses for each printed column (its code is not read;
+a 256-word block also holds kernel code addresses, banks and buffer addresses ndmonlib has no value for, and
+filling those with made-up numbers is not allowed); the XT task block layout (XMSG-SYSTABS-L03.SYMB) against the
+words read; what 152B answers for an XMSG task's RT description; the physical bank of a bank-0 address. Then XFSIN
+gives 120200B and XFABR answers from blocks built from mon_xmsg's live state in this layout, a word with no
+measured value stopping by name. Until then the privileged XFSIN stops by name.
 
 ## M130 - a temporary file opened with access code 8 or 9 is not emptied at its close; not measured (open, 2026-12-13)
 
