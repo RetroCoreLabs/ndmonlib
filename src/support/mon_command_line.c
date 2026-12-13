@@ -1615,7 +1615,10 @@ static int run_dump_program_reentrant(const Fields* f, const char* text, char* w
  * docs/measurements/rt-loader-dialogue-2026-12-06.md). Parameters were not measured. */
 static int run_rt_loader(const Fields* f, const char* text, char* why, size_t why_max) {
     (void)f;
-    if (text[0]) return no(why, why_max, "RT-LOADER with parameters (not measured)");
+    /* Text after RT-LOADER (the NOTIS load mode files' "@RT-LOADER Clearing WPPRINN segment"): lane 2 printed the
+     * same start text for "RT-LOADER Clearing CCT segment" (nd-lang
+     * docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md, run S99B), so the text is not read. */
+    (void)text;
     if (mon_rt_loader_begin(why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
     return MON_COMMAND_RT_LOADER;
 }
@@ -2591,6 +2594,36 @@ static int hold_from_program(const char* params, char* why, size_t why_max) {
     return MON_COMMAND_WAIT;
 }
 
+/* PRLS device,part through 70B from an ND-100 program (PO-STOP-D02 gives PRLS 2240B 1). PRLS is the S3CP command
+ * record 30 of 3COMT (mon_s3cp_cmdtable_gen.c: parameter descriptor 060267B, MON 125B ForceRelease). Lane 2, SYSTEM on
+ * terminal 1, a background program (nd-lang probe MPAS, docs/measurements/round24-lane2-2026-12-13.md): PRLS 2240B 1
+ * printed nothing and came back at P+1 with A D T X as loaded; nothing held device 2240B there. Built for a part that
+ * nothing holds: nothing done, nothing printed. A part that is held (what ForceRelease then does to its holder), other
+ * than two parameters, and a number with no B suffix above 7 (octal or decimal not known) were not measured: each stops
+ * by name. */
+static bool prls_number(const char* s, long* value) {
+    const size_t n = strlen(s);
+    if (n >= 2u && s[n - 1] == 'B') {
+        char digits[FIELD_MAX];
+        snprintf(digits, sizeof digits, "%.*s", (int)(n - 1), s);
+        return digits[0] != '-' && octal(digits, value);
+    }
+    return decimal(s, value) && *value >= 0 && *value <= 7;   /* the same in octal and decimal */
+}
+
+static int prls_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    long device, part;
+    if (cut(params ? params : "", &f) != 0 || f.n != 2)
+        return no(why, why_max, "PRLS through 70B with other than two parameters (not measured)");
+    if (!prls_number(field(&f, 0), &device) || !prls_number(field(&f, 1), &part) || device > 0177777 || part > 1)
+        return no(why, why_max, "PRLS through 70B with a parameter not measured (an octal number with B, or 0 to 7)");
+    if (mon_is_device_reserved((uint32_t)device, (uint8_t)part))
+        return no(why, why_max, "PRLS through 70B of a part that is reserved (not measured)");
+    return MON_COMMAND_DONE;
+}
+
 long long mon_command_hold_wait_ms(void) {
     return s_hold_ms;
 }
@@ -2946,6 +2979,7 @@ static const Row rows[] = {
     {"CLOSE-FILE", PROMPT, NULL, run_close_file, {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"HOLD", PROMPT | MON_DOOR_70B_ND100, hold_from_program, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_ASKS, false},
+    {"PRLS", MON_DOOR_70B_ND100, prls_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"OPERATOR", PROMPT | MON_DOOR_70B_ND100, operator_from_program, run_operator, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SET-AVAILABLE", PROMPT, NULL, run_set_available, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SET-UNAVAILABLE", PROMPT, NULL, run_set_unavailable, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},

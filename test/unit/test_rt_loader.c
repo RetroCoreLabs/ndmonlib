@@ -117,6 +117,14 @@ static void at_prompt(void) {
     check(mon_rt_loader_running(), "the loader runs after RT-LOADER at @");
     expect(NL NL "REAL TIME LOADER,  SINTRAN III VSX - L" NL NL "*", "start text from @");
     type("EXIT-LOADER", MON_RT_LOADER_EXIT, NL);
+    /* Text after the command, as the NOTIS load mode files write it (WP-100-DUMP-N: "@RT-LOADER Clearing WPPRINN
+     * segment"): lane 2 printed the same start text (nd-lang docs/measurements/reentrant-other-user-define-lane2-
+     * 2026-12-13.md, run S99B, "RT-LOADER Clearing CCT segment") */
+    memset(&step, 0, sizeof step);
+    check(mon_command_begin("RT-LOADER Clearing CCT segment", NULL, 0, &step) == MON_COMMAND_RT_LOADER,
+          "RT-LOADER with text after it");
+    expect(NL NL "REAL TIME LOADER,  SINTRAN III VSX - L" NL NL "*", "start text with text after RT-LOADER");
+    type("EXIT-LOADER", MON_RT_LOADER_EXIT, NL);
 }
 
 /* Forms not measured stop by name and print nothing. */
