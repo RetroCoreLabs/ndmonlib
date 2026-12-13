@@ -884,6 +884,35 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    /* XFSIN, "service initialisation function (privileged)" (XMSG-VALUES-L.SYMB). XMSG-COMMAND L03
+     * calls it at LIST-SYSTEMS with A 0, D 47B, X 0 (owner's sintranx dump, 2026-12-13, P 072366B).
+     * nd-lang probes MONZW and MONZY on lane 2 (user SYSTEM, background;
+     * docs/measurements/xfsin-lane2-2026-12-13.md there): without XFPRV (or after XFPRV A 0) back at
+     * P+1 with T 177751B (XEPRV) and A D X as loaded; after XFPRV A -1, T 1 and A 120200B, the same
+     * on a second call. XMSG-COMMAND keeps that A and uses it as an address for its next calls,
+     * which by the XMSG-VALUES text are XFABR reads of XMSG's own area; that area in SINTRAN's
+     * layout is not built here, so the privileged call stops by name (BUGS.md M131). */
+    /* V:200B.nd100_xfsin */
+    if (fn == 16u && options == 0u) {
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u) return stop(ctx, "XFSIN: the session has no XMSG task (not measured)");
+        if (!mon_xmsg_task_privileged(mon_xmsg_system(), task)) {
+            /* only A 0, D 47B, X 0 was measured (XMSG-COMMAND itself calls with X 3 after XFPRV) */
+            if (a->InA != 0u || a->InD != 047u || a->InX != 0u) {
+                snprintf(text, sizeof text,
+                         "XFSIN without XFPRV with A %06oB, D %06oB, X %06oB: only A 0, D 47B, X 0 was measured",
+                         (unsigned)a->InA, (unsigned)a->InD, (unsigned)a->InX);
+                return stop(ctx, text);
+            }
+            a->RegT = (uint16_t)MON_XE_PRV;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        /* BUGS.md M131 */
+        /* V:200B.nd100_xfsin_privileged */
+        return stop(ctx, "XFSIN from a privileged program: SINTRAN gives the address of XMSG's own area "
+                         "in A, which XMSG-COMMAND then reads with XFABR; that area is not built");
+    }
     /* V:200B.nd100_other_functions */
     snprintf(text, sizeof text, "function %s (T %06oB, A %06oB, D %06oB, X %06oB) is not built", /* BUGS.md M59 */
              fn < 48u ? xf_names[fn] : "beyond XFGSM", (unsigned)a->Function, (unsigned)a->InA,

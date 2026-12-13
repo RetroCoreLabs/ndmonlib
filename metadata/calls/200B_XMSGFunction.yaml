@@ -360,6 +360,17 @@ variants:
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; src/support/mon_xmsg.c mon_xmsg_allocate'
     measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases Q, R, X'
     note: 'XFEXC, another size, too little space, and what the task end does with allocated messages are not measured (BUGS.md M77)'
+  - id: nd100_xfsin
+    cpu: nd100
+    what: 'XFSIN (T 20B) without XFPRV, with A 0, D 47B, X 0: back at P+1 with T 177751B (XEPRV, -23), A D X as loaded'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
+    measured: 'nd-lang probes MONZW (no XFPRV) and MONZY (after XFPRV A -1) on lane 2, user SYSTEM, background (nd-lang docs/measurements/xfsin-lane2-2026-12-13.md; tools/image/nd100-probes/MONZW.MAC, MONZY.MAC)'
+    note: 'Other A, D or X without XFPRV are not measured and stop by name'
+  - id: nd100_xfsin_privileged
+    cpu: nd100
+    what: 'XFSIN (T 20B) after XFPRV A -1, as XMSG-COMMAND calls it at LIST-SYSTEMS and LIST-PORTS'
+    measured: 'nd-lang probe MONZY on lane 2 (nd-lang docs/measurements/xfsin-lane2-2026-12-13.md)'
+    stops: 'After XFPRV A -1 lane 2 gave T 1 and A 120200B, an address in XMSG''s own area that XMSG-COMMAND (J00, L03, M) reads next at LIST-SYSTEMS and LIST-PORTS; that area and XFABR are not built, so it stops by name (BUGS.md M131)'
   - id: nd100_not_started
     cpu: nd100
     what: 'Any function before the host has started XMSG'

@@ -65,6 +65,7 @@ enum {
     MON_XE_MFL = -20,  /* message space full */
     MON_XE_ILM = -21,  /* illegal message size */
     MON_XE_IPN = -22,  /* illegal port number */
+    MON_XE_PRV = -23,  /* privileged function called without privilege (XEPRV: XFSIN without XFPRV, nd-lang probe MONZW) */
     MON_XE_RNA = -25,  /* remote system not available (XERNA): a letter given up, returned XMTRE (nd-lang xmsg-repeat-resend-2026-12-07.md section 3) */
     MON_XE_ITL = -30,  /* illegal transfer length for read/write (512B XFWRI of 4001B bytes: nd-lang G513C 14) */
     MON_XE_IDP = -31,  /* illegal displacement in read/write (XFWRI at the end of the buffer: G513C 12) */
@@ -179,6 +180,8 @@ int mon_xmsg_port_nd500(const MonXmsg *k, uint16_t port);
  * is the Communication Guide's (ND-60.134.2 4.5.1), not measured. 1, or an XE error or
  * MON_XMSG_NOT_BUILT (no room for the task record). */
 int mon_xmsg_set_privileged(MonXmsg *k, MonXmsgTask task, int on);
+/* 1 when the task has given XFPRV with A not 0 and not taken it back, else 0 (also for no task). */
+int mon_xmsg_task_privileged(MonXmsg *k, MonXmsgTask task);
 /* 1 when the open port port (1-based) belongs to a task that is privileged (XFPRV), else 0. */
 int mon_xmsg_port_privileged(MonXmsg *k, uint16_t port);
 /* XFP2M: the magic number of one of the task's ports (0 = default). 1 or an XE error. */

@@ -18,10 +18,10 @@
    "nd100": {
     "calls_with_form": 112,
     "calls_running": 110,
-    "variant_rows": 53,
-    "built": 48,
-    "stops": 5,
-    "measured": 39,
+    "variant_rows": 55,
+    "built": 49,
+    "stops": 6,
+    "measured": 41,
     "tested": 12
    },
    "nd500": {
@@ -47,7 +47,7 @@
    {
     "octal": "200B",
     "name": "XMSGFunction",
-    "score": 100
+    "score": 105
    },
    {
     "octal": "1B",
@@ -12009,7 +12009,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_200B_XMSGFunction.c",
-   "stop_sites": 66,
+   "stop_sites": 69,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -12095,6 +12095,7 @@
     "test_200B_remote_door",
     "test_200B_tadadm",
     "test_200B_tadadm_rt",
+    "test_200B_xfsin",
     "test_200B_xfsnd_hip_local",
     "test_200B_xfsnd_last_sender"
    ],
@@ -12386,6 +12387,32 @@
      "note": "XFEXC, another size, too little space, and what the task end does with allocated messages are not measured (BUGS.md M77)"
     },
     {
+     "id": "nd100_xfsin",
+     "cpu": "nd100",
+     "what": "XFSIN (T 20B) without XFPRV, with A 0, D 47B, X 0: back at P+1 with T 177751B (XEPRV, -23), A D X as loaded",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction",
+     "stops": null,
+     "measured": "nd-lang probes MONZW (no XFPRV) and MONZY (after XFPRV A -1) on lane 2, user SYSTEM, background (nd-lang docs/measurements/xfsin-lane2-2026-12-13.md; tools/image/nd100-probes/MONZW.MAC, MONZY.MAC)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:895"
+     ],
+     "note": "Other A, D or X without XFPRV are not measured and stop by name"
+    },
+    {
+     "id": "nd100_xfsin_privileged",
+     "cpu": "nd100",
+     "what": "XFSIN (T 20B) after XFPRV A -1, as XMSG-COMMAND calls it at LIST-SYSTEMS and LIST-PORTS",
+     "built": null,
+     "stops": "After XFPRV A -1 lane 2 gave T 1 and A 120200B, an address in XMSG's own area that XMSG-COMMAND (J00, L03, M) reads next at LIST-SYSTEMS and LIST-PORTS; that area and XFABR are not built, so it stops by name (BUGS.md M131)",
+     "measured": "nd-lang probe MONZY on lane 2 (nd-lang docs/measurements/xfsin-lane2-2026-12-13.md)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:912"
+     ],
+     "note": null
+    },
+    {
      "id": "nd100_not_started",
      "cpu": "nd100",
      "what": "Any function before the host has started XMSG",
@@ -12407,7 +12434,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:887"
+      "src/handlers/mon_200B_XMSGFunction.c:916"
      ],
      "note": null
     },
@@ -12623,14 +12650,14 @@
     }
    ],
    "variant_summary": {
-    "rows": 25,
-    "built": 22,
-    "stops": 3,
-    "measured": 22,
+    "rows": 27,
+    "built": 23,
+    "stops": 4,
+    "measured": 24,
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 100
+   "complexity": 105
   },
   {
    "octal": "201B",

@@ -8,6 +8,17 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M131 - XFSIN from a privileged program, and the XFABR reads of XMSG's area after it, are not built (open, 2026-12-13)
+
+XMSG-COMMAND (J00, L03 and M) calls 200B XFSIN (T 20B, A 0, D 47B, X 3) after XFPRV at LIST-SYSTEMS and
+LIST-PORTS; sintranx stops there by name. On lane 2 (nd-lang probe MONZY, docs/measurements/xfsin-lane2-2026-12-13.md
+there) the privileged call gives T 1 and A 120200B. In the owner's L03 dump (P 072366B, caller 071327B) the program
+keeps that A and uses it, plus a constant, as an address for its next calls, which the XMSG-VALUES text names XFABR
+("absolute read block from XMSG area", bank number in bits 8-14 of T). Needed: the layout of XMSG's area (L07 XMSG
+kernel, XMSG-POFTABS-L03.SYMB), a 200B trace of what XMSG-COMMAND reads after XFSIN on lane 2, then XFSIN and XFABR
+answering from tables in that layout. Until then the privileged XFSIN stops by name. Without XFPRV XFSIN answers
+XEPRV as measured (MONZW).
+
 ## M130 - a temporary file opened with access code 8 or 9 is not emptied at its close; not measured (open, 2026-12-13)
 
 - What happens: `close_host_file` (src/support/mon_file_table.c) empties a temporary file (MON 233B,

@@ -427,6 +427,13 @@ int mon_xmsg_set_privileged(MonXmsg *k, MonXmsgTask task, int on)
     return 1;
 }
 
+int mon_xmsg_task_privileged(MonXmsg *k, MonXmsgTask task)
+{
+    if (!k || task == 0u) return 0;
+    const XmsgTask *t = task_of(k, task, 0);
+    return (t && t->privileged) ? 1 : 0;
+}
+
 int mon_xmsg_port_privileged(MonXmsg *k, uint16_t port)
 {
     if (!k || port == 0u || port > MON_XMSG_PORTS) return 0;

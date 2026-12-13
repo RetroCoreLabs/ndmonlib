@@ -2110,6 +2110,39 @@ static void test_200B_remote_door(void)
  * CONNECT-TO use, as nd-lang probe MONYG measured them on lane 2 (user SYSTEM, background;
  * docs/measurements/xmsg-tadadm-functions-2026-12-06.md there). Lane 2 gave port 7; here the
  * first port is 1, so A and D are compared by their parts. */
+/* XFSIN (T 20B), as XMSG-COMMAND L03 calls it at LIST-SYSTEMS (A 0, D 47B, X 0), measured with
+ * nd-lang probes MONZW and MONZY on lane 2 (user SYSTEM, background;
+ * docs/measurements/xfsin-lane2-2026-12-13.md there): from a program that has not given XFPRV, back
+ * at P+1 with T 177751B (XEPRV, -23) and A D X as loaded. After XFPRV A -1 it gives T 1 and A 120200B,
+ * an address in XMSG's own area that XMSG-COMMAND then reads with XFABR; that area is not built
+ * here, so the privileged call stops by name (BUGS.md M131). */
+static void test_200B_xfsin(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFSIN (MONZW, MONZY) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_init(&c);
+    c.t = 020; c.a = 0; c.d = 047; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 0177751u
+              && c.a == 0 && c.d == 047 && c.x == 0,
+          "MONZW B: XFSIN without XFPRV: T 177751B (XEPRV), A D X as loaded");
+    nd100_init(&c);
+    c.t = 036; c.a = 0177777u; c.d = 0; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZY B: XFPRV A -1");
+    nd100_init(&c);
+    c.t = 020; c.a = 0; c.d = 047; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "XFSIN") != NULL
+              && strstr(ctx.halt_reason, "XFABR") != NULL,
+          "MONZY C: XFSIN after XFPRV: stopped by name (XMSG's area for XFABR is not built, M131)");
+    nd100_init(&c);
+    c.t = 036; c.a = 0; c.d = 0; c.x = 0;
+    (void)run_nd100(&ctx, &c, 0200);
+}
+
 static void test_200B_tadadm(void)
 {
     MonContext ctx; MonNd100 c;
@@ -3735,6 +3768,7 @@ int main(void)
     test_343B();
     test_200B();
     test_200B_tadadm();
+    test_200B_xfsin();
     test_200B_xfsnd_hip_local();
     test_200B_xfsnd_last_sender();
     test_200B_remote_door();
