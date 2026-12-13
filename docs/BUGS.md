@@ -36,7 +36,15 @@ Still open, each stopped by name: ESCAPE at the question. MPAY (ESCAPE at HOLD 1
 `USER BREAK AT    2176B` and ended the program, so the address is printed for the probe's own ESCAPE (the doubt of
 round 26 is settled), but 2176B is not in the probe (its image ends below it). Resident code is there (commoncode
 002175B `SRB 10`, 002176B, just after ESCOP 002170B in SYMBOL-1-LIST); that the break address comes from it is NOT
-VALIDATED. Also open: an empty answer to NO. OF UNITS:, a comma in the answer of any command but OPERATOR and HOLD,
+VALIDATED. Read 2026-12-14: the PCR of round 28's stop, 035606B, is normal page table 7 (bits 14-11), alternative 7,
+ring 2. Page table 7 is DPIT, and its pages 0 and 1 hold the micro-common, which is also in the other page tables
+(NDInsight SINTRAN/OS/30-SYSTEM-SEGMENTS-AND-PAGE-TABLES-BY-RELEASE.md, from the release information: DOC, not read
+live). In the carve that is the resident common code (segments-ref/SINTRAN-DATA_commoncode): 002165B is XEROP and
+002170B ESCOP (L07 SYMBOL-1-LIST), both go to 002174B `LDX 34`, 002175B `SRB 10` (store the register block of
+level 1), then 002176B. A level-1 program that runs SRB 10 itself stores P = 002176B, which would give the printed
+address: NOT VALIDATED (the live words at 002176B in page table 7 were not read). A breakpoint at 002176B with no
+condition stopped on lane 2 after the log-in, before the probe ran, so that address also runs outside ESCAPE.
+Also open: an empty answer to NO. OF UNITS:, a comma in the answer of any command but OPERATOR and HOLD,
 and how long HOLD waits after an answer with a comma (the body's 104B with the two numbers, not timed).
 
 ## M135 - 315B LAMUFunction: function 12 octal (create temporary system LAMU) from an ND-100 program (open, 2026-12-13)
@@ -924,14 +932,6 @@ Open (kept as before the port, each named):
     000000 001133 000560 after the dump); mon_nd100_start_registers gives none after a log-in (the hosts' 0) and
     what the last MON 0 left after a command. Neither is what SINTRAN gives. A program that ended otherwise than
     by MON 0 leaves the block as it was (not measured).
-  - The parameter list at 144047B that 014164B gives MON 167 is S3CP data set at run time (0 in the carved
-    image): not read.
-  - 323B SegmentOverlay from a program started as a subsystem (lane 2, nd-lang probes MONST and MONSU,
-    docs/measurements/reentrant-subsystem-start-2026-12-09.md section 6): built for the subsystem's own segment
-    (the products' call): area pages get the segment's pages and lose a copy the program wrote (WREENT); a page
-    outside the areas the program has its own copy of keeps it; the same segment again over the same areas keeps
-    the copies (also for a file). For a program from a file, an area page past the segment's pages stays the
-    program's page (MONST as a file). Five-page probes MONSV, MONSW and MONSX (section 7 there, as a subsystem and
     Measured 2026-12-14 (nd-lang probes REGSA, as PREGSA, and REGSW, which sets the same registers as REGSA and
     then loops with no monitor call; lane 2 as SYSTEM, logged in again between runs): after a log-in, twice
     000042 000001 000000 026125 027034 144200 (X T A D L B); after a program that ESCAPE stopped in its loop,
@@ -943,6 +943,14 @@ Open (kept as before the port, each named):
     holds the background program's registers at TCI's terminal read; why a MON 0 or an ESCAPE end does not
     get them written over by the same read is not carved. sintranx gives 0 in all three of those cases.
     Not built: a constant would copy the answer, not the mechanism.
+  - The parameter list at 144047B that 014164B gives MON 167 is S3CP data set at run time (0 in the carved
+    image): not read.
+  - 323B SegmentOverlay from a program started as a subsystem (lane 2, nd-lang probes MONST and MONSU,
+    docs/measurements/reentrant-subsystem-start-2026-12-09.md section 6): built for the subsystem's own segment
+    (the products' call): area pages get the segment's pages and lose a copy the program wrote (WREENT); a page
+    outside the areas the program has its own copy of keeps it; the same segment again over the same areas keeps
+    the copies (also for a file). For a program from a file, an area page past the segment's pages stays the
+    program's page (MONST as a file). Five-page probes MONSV, MONSW and MONSX (section 7 there, as a subsystem and
     as a file): a page that goes back to the program with no swap copy ever written read words no one in the run
     wrote (the same word per page across programs, where from not measured); such a page's entry is now "not in memory",
     so the program stops on a page fault if it touches it. That is a segment page outside the first call's areas
