@@ -25,6 +25,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "mon_printf.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -75,16 +77,12 @@ typedef enum MonDumpSection {
 
 /* One line (or several, parted by LF) of a section of the report. */
 void mon_dump_say(MonDump *d, MonDumpSection section, const char *fmt, ...)
-#ifdef __GNUC__
-    __attribute__((format(printf, 3, 4)))
-#endif
+    MON_PRINTF_FUNC(3, 4)
     ;
 
 /* A text under a key of a JSON block ("STOP", "VERS", "REGS", ...). */
 void mon_dump_set(MonDump *d, const char *block, const char *key, const char *fmt, ...)
-#ifdef __GNUC__
-    __attribute__((format(printf, 4, 5)))
-#endif
+    MON_PRINTF_FUNC(4, 5)
     ;
 
 /* A register: in REGS as "name": "nnnB", and in the report (several on a line) when shown. */

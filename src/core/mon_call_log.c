@@ -4,6 +4,7 @@
 #include "mon_call_log.h"
 #include "mon.h"
 #include "mon_calling.h"
+#include "mon_printf.h"
 #include "mon_session.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -186,7 +187,7 @@ typedef struct Text {
     size_t n, room;
 } Text;
 
-static void put(Text *t, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+static void put(Text *t, const char *fmt, ...) MON_PRINTF_FUNC(2, 3);
 static void put(Text *t, const char *fmt, ...)
 {
     for (;;) {
