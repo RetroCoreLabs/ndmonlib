@@ -163,15 +163,11 @@ static void on_peer_reach(void *ctx, uint16_t peer_node)
      * stayed up). Two letters sent and resent together got the same: lane 2 answered 13h and both
      * programs printed "Remote system is not accessible", nothing resent (nd-lang
      * docs/measurements/xsdrn-take-away-lane2-2026-12-13.md section 5, run B). A letter of a cut line given
-     * back is not measured with it. */
+     * back gets the same: run D of the same file (section 6), the 19h 5 s after the line was up
+     * again, answered 13h, the letter not sent again, "Remote system is not accessible". */
     for (uint32_t j = 0; j < PENDING_MAX && !l->net->stopped; j++) {
         NetPending *p = &l->pending[j];
         if (!p->used) continue;
-        if (p->cut_back) {
-            stop_by_name(l->net, "XMSG: the other side's reachability request while a letter of a cut line given back "
-                                 "waited for its acknowledgement: not measured");
-            return;
-        }
         p->used = 0;
         if (mon_xmsg_net_returned(l->net->k, &p->sent, MON_XE_RNA) != 1) stop_by_name(l->net, mon_xmsg_why(l->net->k));
     }
@@ -696,16 +692,16 @@ static void resend_due(MonXmsgNet *n, NetLink *l, uint32_t now_ms)
             for (uint32_t j = 0; j < PENDING_MAX; j++) {
                 const NetPending *q = &l->pending[j];
                 if (!q->used || q == p) continue;
-                if (q->copies >= SENDS_MAX && now_ms - q->last_ms >= RESEND_MS && !q->cut_back) continue;
+                if (q->copies >= SENDS_MAX && now_ms - q->last_ms >= RESEND_MS) continue;
                 others++;
             }
-            if (others != 0u || p->cut_back) {
-                /* Measured with letters on a line that stayed up, all giving up together, only. */
-                stop_by_name(n, p->cut_back
-                                    ? "XMSG: a letter of a cut line given back went unacknowledged to its last resend: "
-                                      "what follows is not measured"
-                                    : "XMSG: a letter gave up its resends while another letter was on an earlier copy: "
-                                      "only letters giving up together were measured");
+            /* A letter of a cut line given back ends the same way: run C (section 6 of the same file),
+             * resent from the first send's timer at 19.9, 39.7 and 59.7 s, no 19h in front, then
+             * "Remote system is not accessible". */
+            if (others != 0u) {
+                /* Measured with letters giving up together only. */
+                stop_by_name(n, "XMSG: a letter gave up its resends while another letter was on an earlier copy: "
+                                "only letters giving up together were measured");
                 return;
             }
             p->used = 0;
