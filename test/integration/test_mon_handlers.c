@@ -3478,6 +3478,51 @@ static void test_nd100_50B(void) {
                         ? "ND-100 321B function 7 after ERROR 24, then a user break in the next program: 0 5"
                         : "ND-100 321B function 7 after an end not measured, then a user break: 0 5");
                 }
+                /* Ends through a monitor call (nd-lang probes MOZP, MOZQ, MOZS, MOZT, command file UE7 on
+                 * lane 2, docs/measurements/round19-lane2-2026-12-13.md section 7): MON 342B ILLEGAL
+                 * MONITOR CALL ("ERROR 00 AT 5") gives "00" 2 5; 134B ExitRTProgram ("USER BREAK AT 5B")
+                 * leaves what was there: 0 0 on its own, "00" 2 5 after an ILLEGAL MONITOR CALL. */
+                for (int k = 0; k < 3; k++) {
+                    mon_terminal_state_init();
+                    if (k == 2) {
+                        mon_program_load(MON_CPU_ND100, "F7", 0);
+                        MonContext e; memset(&e, 0, sizeof e); MonNd100 z; memset(&z, 0, sizeof z);
+                        z.skip = -1; e.mon_number = 0342; e.return_address = 5; mon_nd100_dispatch(&e, &z);
+                    }
+                    mon_program_load(MON_CPU_ND100, "F7", 0);
+                    {
+                        MonContext e; memset(&e, 0, sizeof e); MonNd100 z; memset(&z, 0, sizeof z);
+                        z.skip = -1; e.mon_number = k == 0 ? 0342 : 0134; e.return_address = 5;
+                        mon_nd100_dispatch(&e, &z);
+                    }
+                    mon_program_load(MON_CPU_ND100, "F7", 0);
+                    for (uint16_t w = 0; w < 010u; w++) m50_mem[03400 + w] = 07777;
+                    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                    c.a = 7; c.d = 027; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+                    const int called = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1;
+                    const int three = m50_mem[03400] == 030060 && m50_mem[03401] == 2 && m50_mem[03402] == 5;
+                    const int none = m50_mem[03400] == 0 && m50_mem[03401] == 0 && m50_mem[03402] == 07777;
+                    check(called && (k == 1 ? none : three),
+                          k == 0 ? "ND-100 321B function 7 after ILLEGAL MONITOR CALL AT 5: 030060B 2 5 (MOZS)"
+                          : k == 1 ? "ND-100 321B function 7 after 134B USER BREAK AT: 0 0 (MOZT)"
+                                   : "ND-100 321B function 7 after ILLEGAL MONITOR CALL, then 134B: 030060B 2 5 kept");
+                }
+                /* 104B count 1 unit 0, "ERROR 12 AT 6; ILLEGAL TIME PARAMETER" (MOZR, then MOZU): 030462B 2 6 */
+                {
+                    mon_terminal_state_init();
+                    mon_program_load(MON_CPU_ND100, "F7", 0);
+                    m50_mem[03600] = 03602; m50_mem[03601] = 03603; m50_mem[03602] = 1; m50_mem[03603] = 0;
+                    MonContext e; memset(&e, 0, sizeof e); MonNd100 z; memset(&z, 0, sizeof z);
+                    z.read_word = m50_read; z.write_word = m50_write; z.skip = -1; z.a = 03600;
+                    e.mon_number = 0104; e.return_address = 6; mon_nd100_dispatch(&e, &z);
+                    mon_program_load(MON_CPU_ND100, "F7", 0);
+                    for (uint16_t w = 0; w < 010u; w++) m50_mem[03400 + w] = 07777;
+                    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                    c.a = 7; c.d = 027; c.x = 03400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0321;
+                    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && m50_mem[03400] == 030462
+                              && m50_mem[03401] == 2 && m50_mem[03402] == 6,
+                          "ND-100 321B function 7 after 104B ERROR 12 AT 6: 030462B 2 6 (MOZU)");
+                }
                 mon_terminal_state_init();
             }
         }

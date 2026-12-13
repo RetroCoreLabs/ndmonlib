@@ -416,10 +416,89 @@ static int run_release_directory(const Fields* f, const char* text, char* why, s
     if (n < 0) return no(why, why_max, "RELEASE-DIRECTORY: the host cannot list the directories");
     for (int i = 0; i < n; i++) {
         if (mon_hf_dir_entry(i, &d) != 0) return no(why, why_max, "RELEASE-DIRECTORY: a directory entry not read");
-        if (strcmp(d.name, name) == 0)
-            return no(why, why_max, "RELEASE-DIRECTORY of a directory that is entered: not measured");
+        if (strcmp(d.name, name) != 0) continue;
+        /* The main directory (index 0, the system's pack): lane 2 printed FILES OPEN ON THIS DIRECTORY
+         * (041B) as SYSTEM and as LANE2 right after log-in, with none of the user's own files open (nd-lang
+         * command file RLD1, docs/measurements/round19-lane2-2026-12-13.md section 4): SINTRAN III's own
+         * files there are open while it runs. Another entered directory was not measured. */
+        if (i == 0) return refuse(041);
+        return no(why, why_max, "RELEASE-DIRECTORY of an entered directory other than the main one: not measured");
     }
     return refuse(MON_ERR_DIRECTORY_NOT_ENTERED);
+}
+
+/* ENABLE-TERMINATION-HANDLING (S3CP ENTRM 076450B, A := 1) and DISABLE-TERMINATION-HANDLING (DITRM
+ * 076452B, A := 0, then the same body from 076453B; L07 carve NDInsight re/segments-ref/003-S3CP).
+ * Measured on lane 2 as LANE2 and as SYSTEM (nd-lang command files TSL2 and TSL3,
+ * docs/measurements/round19-lane2-2026-12-13.md section 5):
+ *   - no parameter: RT OR BACKGROUND? ; an empty answer, or a first parameter that is not B, BACKGROUND, R or
+ *     RT (XYZ, an empty one before a comma), printed an empty line and nothing else, with no second question;
+ *   - BACKGROUND (or B) without a terminal: TERMINAL NUMBER: ; an empty answer is the own terminal;
+ *   - B or BACKGROUND of the own terminal (1, or empty): NO TERMINATION DEFINED! (both users), also for DISABLE;
+ *   - not SYSTEM: R or RT, and BACKGROUND of terminal 9999, YOU ARE NOT AUTHORIZED TO DO THIS (the manual's
+ *     rule 1: only SYSTEM for terminals other than the own);
+ *   - SYSTEM: RT,1 NO TERMINATION DEFINED!, BACKGROUND,9999 NO BACKGROUND PROGRAM DEFINED! (no empty line before).
+ * The third parameter (U or F) was never asked. DEFINE-TERMINATION-HANDLING is not built here, so no
+ * termination is ever defined: when it is built, these answers must look at what it defined. Other forms (other
+ * abbreviations, a terminal in use by another user, a number that is not decimal) stop by name. */
+static bool decimal(const char* s, long* value);
+
+static int termination_kind(const char* t) {
+    if (strcasecmp(t, "B") == 0 || strcasecmp(t, "BACKGROUND") == 0) return 1;
+    if (strcasecmp(t, "R") == 0 || strcasecmp(t, "RT") == 0) return 2;
+    if (t[0] != '\0' && (strncasecmp("BACKGROUND", t, strlen(t)) == 0 || strncasecmp("RT", t, strlen(t)) == 0))
+        return -1; /* another abbreviation: not measured */
+    return 0;
+}
+
+static int termination_before_ask(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    if (f->n < 1) return MON_COMMAND_ASK;
+    const int k = termination_kind(field(f, 0));
+    if (k < 0) return no(why, why_max, "TERMINATION-HANDLING with this abbreviation of RT or BACKGROUND: not measured");
+    if (k == 0) {
+        mon_command_put_text("\r\n");
+        return MON_COMMAND_DONE;
+    }
+    return MON_COMMAND_ASK;
+}
+
+static int run_termination_handling(const Fields* f, const char* text, char* why, size_t why_max) {
+    const bool system = strcmp(mon_session()->user, "SYSTEM") == 0;
+    const char* t = field(f, 1);
+    long n = 0;
+    const int done = termination_before_ask(f, text, why, why_max);
+    if (done != MON_COMMAND_ASK) return done;
+    const int k = termination_kind(field(f, 0));
+    if (f->n > 2) return no(why, why_max, "TERMINATION-HANDLING with a third parameter: not measured");
+    const bool own = t[0] == '\0' || (decimal(t, &n) && n == (long)mon_session()->terminal_no);
+    if (t[0] != '\0' && !decimal(t, &n))
+        return no(why, why_max, "TERMINATION-HANDLING with a terminal number that is not decimal: not measured");
+    if (!system && (k == 2 || !own)) return refuse_framed(MON_ERR_NOT_AUTHORIZED);
+    if (own) {
+        mon_command_put_text("\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n");
+        return MON_COMMAND_DONE;
+    }
+    if (k == 1) {
+        for (MonSession* o = mon_system()->sessions; o; o = o->next)
+            if ((long)o->terminal_no == n) return no(why, why_max, "TERMINATION-HANDLING by SYSTEM of another user's terminal: not measured");
+        if (n > 0 && n <= 03777 && is_terminal((uint32_t)n))
+            return no(why, why_max, "TERMINATION-HANDLING by SYSTEM of a terminal nobody uses: not measured");
+        mon_command_put_text("NO BACKGROUND PROGRAM DEFINED!\r\n\r\n");
+        return MON_COMMAND_DONE;
+    }
+    return no(why, why_max, "TERMINATION-HANDLING RT by SYSTEM of another terminal: not measured");
+}
+
+/* SET-LOCAL-MODE (S3CP 116000B): A := 0, MON 316B (SLRMO, the remote file access switch), back; nothing of its
+ * own is printed. Lane 2 (command files TSL2, TSL3): an empty line, as SET-LOCAL-MODE X; TERMINAL-STATUS was the
+ * same before and after. SET-REMOTE-MODE (115776B, the other switch value) is not built and files on other
+ * systems are reached only by name here, so local mode is the only mode: there is nothing to switch. When
+ * SET-REMOTE-MODE is built, this must switch it back. */
+static int run_set_local_mode(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f; (void)text; (void)why; (void)why_max;
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
 }
 
 static int run_rename_file(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -2619,6 +2698,11 @@ static const Row rows[] = {
     {"GOTO-USER", PROMPT, NULL, run_goto_user, {"NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LOAD-BINARY", PROMPT, NULL, run_load_binary, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"PLACE-BINARY", PROMPT, NULL, run_place_binary, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"ENABLE-TERMINATION-HANDLING", PROMPT, NULL, run_termination_handling, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
+     false, false, termination_before_ask, JOB_NOT_MEASURED, false},
+    {"DISABLE-TERMINATION-HANDLING", PROMPT, NULL, run_termination_handling, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
+     false, false, termination_before_ask, JOB_NOT_MEASURED, false},
+    {"SET-LOCAL-MODE", PROMPT, NULL, run_set_local_mode, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"STOP-TERMINAL", PROMPT, NULL, run_stop_terminal, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED,
      false},
     {"HELP", PROMPT, NULL, run_help, {"COMMAND: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS, false},

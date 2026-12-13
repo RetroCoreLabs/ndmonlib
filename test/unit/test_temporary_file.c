@@ -17,6 +17,7 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_xat.h"
+#include "mon_file_rights.h"
 #include "mon.h"
 #include "mon_calling_gen.h"
 
@@ -155,6 +156,45 @@ static void test_close_codes(void)
     }
 }
 
+static void test_close_codes_8_9_and_end(void)
+{
+    /* MOYX (lane 2, SYSTEM, nd-lang docs/measurements/set-temporary-file-lane2-2026-12-13.md section 6): TG and
+     * TH filled with 4880 bytes (3 pages), marked. MON 50B code 8 (10B) on TG, an indexed file: P+1, A 102B, the
+     * file not opened, 4880 bytes after. Code 9 (11B) on TH: opened (101B), MON 43B skip, 4880 bytes after. */
+    put_text("TESTUSER/T8.DATA", "");
+    check(set_temp("T8:DATA") == 0, "MOYX: T8 is marked");
+    put_text("TESTUSER/T8.DATA", "HELLO\r\n");
+    {
+        /* TG's access on the pack afterwards (ndtool --stat): public R, friend RWA, own RWAD - SYSTEM's
+         * CREATE-FILE gave no C; without C an indexed file refuses code 8 (mon_file_rights.c, MONDB) */
+        char p[600], why[300];
+        host(p, sizeof p, "TESTUSER/T8.DATA");
+        mon_xat_set_number(p, MON_XAT_RIGHTS_KEY,
+                           (long)MON_RIGHTS_WORD(MON_RIGHT_R, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A,
+                                                 MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A | MON_RIGHT_D),
+                           why, sizeof why);
+    }
+    int r8 = open_close("T8", 8);
+    check(r8 == MON_OPEN_NO_RIGHT_BASE - 0102 && size_of("TESTUSER/T8.DATA") == 7,
+          "MOYX 07: access code 8 on an indexed temporary file: 102B, the bytes stay");
+    put_text("TESTUSER/T9.DATA", "");
+    check(set_temp("T9:DATA") == 0, "MOYX: T9 is marked");
+    put_text("TESTUSER/T9.DATA", "HELLO\r\n");
+    check(open_close("T9", 9) >= 64 && size_of("TESTUSER/T9.DATA") == 7,
+          "MOYX 10: access code 9, closed: the bytes stay");
+    /* MOYY: TI and TJ marked and filled, MON 50B code 1 on each (101B, 102B), no MON 43B: after MON 0B both
+     * 0 bytes, 0 pages. The program's end closes them as MON 43B does. */
+    put_text("TESTUSER/TE.DATA", "");
+    check(set_temp("TE:DATA") == 0, "MOYY: TE is marked");
+    put_text("TESTUSER/TE.DATA", "HELLO\r\n");
+    int fno = mon_file_open("TE", "DATA", 1);
+    check(fno >= 64 && size_of("TESTUSER/TE.DATA") == 7, "MOYY 07: open for sequential read, bytes still there");
+    MonContext ctx;
+    memset(&ctx, 0, sizeof ctx);
+    mon_file_table_close_all_for_exit(&ctx);
+    check(size_of("TESTUSER/TE.DATA") == 0, "MOYY: not closed by the program, emptied when the program ends");
+}
+
 /* ---- MON 233B from an ND-100 program: a fake ND-100 of 64K words ---- */
 static uint16_t nd100_mem[65536];
 static uint16_t fake_read(void *cpu, uint16_t a) { (void)cpu; return nd100_mem[a]; }
@@ -216,6 +256,7 @@ int main(void)
     test_names();
     test_close();
     test_close_codes();
+    test_close_codes_8_9_and_end();
     test_nd100();
 
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_root);

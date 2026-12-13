@@ -435,6 +435,11 @@ void mon_last_error_program_start(void);
 void mon_last_error_program_exit(void);   /* 0B */
 void mon_last_error_program_abort(void);  /* 65B: the code was set with its text */
 void mon_last_error_user_break(void);
+/* A run-time error line "ERROR nn AT at" ended the program: number_text is nn as two characters
+ * (030060B for "00"). */
+void mon_last_error_runtime_error(uint16_t number_text, uint16_t at);
+/* 134B ExitRTProgram ended the program: the last error stays as it was. */
+void mon_last_error_program_end_kept(void);
 /* The program was ended by SINTRAN III's ERROR 24 (PRIVILEGED or ILLEGAL INSTRUCTION); at is the
  * address the line printed ("ERROR 24 AT 5"). Function 7 then gives "24" (031064B), 2, at. Measured
  * on lane 2 by nd-lang probes MONVA to MONVD (docs/measurements/moncall-321b-fn7-2026-12-09.md);

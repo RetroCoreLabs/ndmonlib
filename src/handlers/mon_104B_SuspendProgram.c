@@ -73,6 +73,9 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
             mon_print_error_line(line);
             mon_terminal_put_byte(1u, '\r');
             mon_terminal_put_byte(1u, '\n');
+            /* the next program's 321B function 7: "12" (030462B), 2, the address printed (nd-lang probes
+             * MOZR then MOZU, command file UE7, lane 2; docs/measurements/round19-lane2-2026-12-13.md section 7) */
+            mon_last_error_runtime_error(030462u, (uint16_t)ctx->return_address);
             mon_end_program(ctx, "104B SuspendProgram: ERROR 12 ILLEGAL TIME PARAMETER");
             return MON_SUCCESS;
         }

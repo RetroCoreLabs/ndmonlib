@@ -317,6 +317,23 @@ static void test_copy_file(void) {
     }
     check(run(mon_command_copy_file, "NOPE,NOSUCH", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
               out_len == 0, "both names bad stops by name (not measured)");
+    /* (DIRECTORY:USER) names, lane 2 as SYSTEM, command file CPD1 (nd-lang docs/measurements/
+     * round19-lane2-2026-12-13.md section 3); here as LANE2 on LANE2's own files */
+    expect_text(mon_command_copy_file, "\"DIR1:DATA\",(PACK-ONE:LANE2)ONLY:DATA", MON_COMMAND_DONE, "",
+                "CPD1: a (PACK-ONE:USER) source is copied, nothing printed");
+    check(exists("LANE2", "DIR1.DATA"), "CPD1: DIR1:DATA is there");
+    expect_text(mon_command_copy_file, "\"(PACK-ONE:LANE2)DIR2:DATA\",DIR1:DATA", MON_COMMAND_DONE, "",
+                "CPD1: a new (PACK-ONE:USER) destination in quotes");
+    check(exists("LANE2", "DIR2.DATA"), "CPD1: DIR2:DATA is there");
+    expect_text(mon_command_copy_file, "DIR1:DATA,(:LANE2)DIR2:DATA", MON_COMMAND_DONE, "",
+                "CPD1: (:USER) printed nothing");
+    expect_text(mon_command_copy_file, "DIR1:DATA,(NOSUCH:LANE2)DIR2:DATA", MON_COMMAND_DONE,
+                "\r\n\"(NOSUCH:LANE2)DIR2:DATA\"\r\nDIRECTORY NOT ENTERED\r\n", "CPD1: a directory not entered, 026B");
+    expect_text(mon_command_copy_file, "DIR1:DATA,(PACK-ONE:NOSUCH)DIR2:DATA", MON_COMMAND_DONE,
+                "\r\n\"(PACK-ONE:NOSUCH)DIR2:DATA\"\r\nNO SUCH USER NAME\r\n", "CPD1: no such user after PACK-ONE, 046B");
+    expect_text(mon_command_copy_file, "DIR1:DATA,(PACK-ONE)DIR2:DATA", MON_COMMAND_DONE,
+                "\r\n\"(PACK-ONE)DIR2:DATA\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n",
+                "CPD1: (PACK-ONE) alone is the user PACK-ONE, 047B");
 }
 
 static int program(const char* line, char* path, size_t n, char* why, size_t wn) {

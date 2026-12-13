@@ -12,6 +12,7 @@
 #include "mon_log.h"
 #include "mon_file_table.h"       /* mon_end_program */
 #include "mon_calling_gen.h"
+#include "mon_terminal_state.h"   /* mon_last_error_program_end_kept */
 #include "ndmon/mon_error_text.h" /* mon_print_error_line */
 #include <stdio.h>
 
@@ -28,15 +29,16 @@ MonResult mon_134B_ExitRTProgram(MonContext* ctx) {
  * characters), CR LF, with 12B the address
  * AFTER the MON (it was at 11B; for ESCAPE in 1B SINTRAN prints the MON's own address, nd100x
  * nd100_run.h ND100_RUN_USER_BREAK), and the @ prompt came back. The reserved resources go as at
- * any end of a program (mon_end_program). How the next program's 321B function 7 sees this end
- * was not measured: the last-error record is left as a program not ended in a measured way, so
- * function 7 stops by name (BUGS M105). */
+ * any end of a program (mon_end_program). The next program's 321B function 7 sees the last error
+ * as it was before this program (nd-lang probes MOZQ and MOZT, command file UE7, lane 2;
+ * docs/measurements/round19-lane2-2026-12-13.md section 7). */
 MonResult mon_work_134B_ExitRTProgram(MonContext* ctx, MonArgs_134B* a) {
     char line[40];
     (void)a;
     snprintf(line, sizeof line, "USER BREAK AT%8oB", (unsigned)(uint16_t)ctx->return_address);
     mon_log(MON_LOG_INFO, "MON 134B: from an ND-100 program: %s, the program ends", line);
     mon_print_error_line(line);
+    mon_last_error_program_end_kept();   /* the next program's 321B function 7 (mon_terminal_state.c) */
     mon_end_program(ctx, "ExitRTProgram (134B) from an ND-100 program: USER BREAK AT, the program ends");
     mon_set_success(ctx);
     return MON_SUCCESS;

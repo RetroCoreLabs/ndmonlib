@@ -141,6 +141,27 @@ void mon_last_error_error24(uint16_t at) {
     e->program_running = false;
 }
 
+/* A program ended by SINTRAN III's run-time error line "  ERROR nn AT addr; ..." from a monitor call: the
+ * next program's function 7 reads the two digits of nn as text, 2 and addr, then 0 0. Measured on lane 2
+ * for ERROR 00 ILLEGAL MONITOR CALL (nd-lang probes MOZP then MOZS, run twice) and ERROR 12 ILLEGAL
+ * TIME PARAMETER (MOZR then MOZU: 030462B, 2, 6) (command file UE7,
+ * docs/measurements/round19-lane2-2026-12-13.md section 7): 030060B ("00"), 2, 5. ERROR 24 (above) is
+ * the same rule with "24". Only the numbers measured are given here. */
+void mon_last_error_runtime_error(uint16_t number_text, uint16_t at) {
+    MonLastError* e = &mon_session()->last_error;
+    e->code = number_text;
+    e->rerpr = at;
+    e->unknown = false;
+    e->program_running = false;
+}
+
+/* A program ended by 134B ExitRTProgram ("USER BREAK AT"): measured on lane 2 (MOZQ in UE7, section 7):
+ * the next program read 0 0 when nothing was set before, and "00" 2 5 when the program before MOZQ had
+ * ended with ERROR 00. So this end leaves the last error as it was; it is not a user break (0 5). */
+void mon_last_error_program_end_kept(void) {
+    mon_session()->last_error.program_running = false;
+}
+
 /* A user break is a measured end whatever came before it: the next program reads 0 5 (MONTA
  * table, "the program before stopped with ESCAPE"), and ESCAPE after an ERROR 24 end left RERNU 0
  * (nd-lang MONVB after MONVA and ESCAPE on lane 2, docs/measurements/moncall-321b-fn7-2026-12-09.md

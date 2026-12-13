@@ -1064,6 +1064,44 @@ int mon_command_copy_file(const char* params, char* why, size_t why_max) {
     return mon_command_copy_file_given(f[0], f[1], why, why_max);
 }
 
+/* A directory part in a COPY-FILE name, "(DIRECTORY:USER)NAME:TYPE" as INSTALL-WP-100-L gives it
+ * ((10079L-1:FL-USER)XCOM:PROG). Lane 2, SYSTEM, at the @ prompt (nd-lang command file CPD1,
+ * docs/measurements/round19-lane2-2026-12-13.md section 3): "(PACK-ONE:SYSTEM)LIBRARY-MARKS:SYMB" as the source
+ * and "(PACK-ONE:SYSTEM)MOZM:DATA" in quotes as the destination were copied and printed nothing; (:SYSTEM) printed
+ * nothing; (NOSUCH:SYSTEM) printed the name and DIRECTORY NOT ENTERED (026B); (PACK-ONE:NOSUCH) the name and NO SUCH
+ * USER NAME (046B), where (PACK-ONE), the user PACK-ONE, gave NO SUCH USER NAME IN MAIN DIRECTORY (047B). The file
+ * layer has one directory, PACK-ONE (mon_host_files.c), so "(PACK-ONE:USER)" and "(:USER)" are "(USER)". out gets
+ * the name with the directory taken off (in quotes kept); 0, or the error number for the name. A name with no
+ * directory part is copied as it is. */
+static int copy_name_without_directory(const char* in, char* out, size_t out_max) {
+    const size_t q = in[0] == '"' ? 1u : 0u;
+    const char* open = in + q;
+    const char* close;
+    const char* colon;
+    if (*open != '(' || (close = strchr(open, ')')) == NULL ||
+        (colon = memchr(open, ':', (size_t)(close - open))) == NULL) {
+        snprintf(out, out_max, "%s", in);
+        return 0;
+    }
+    const size_t dlen = (size_t)(colon - open - 1);
+    if (dlen != 0u && !(dlen == 8u && strncmp(open + 1, "PACK-ONE", 8u) == 0)) return MON_ERR_DIRECTORY_NOT_ENTERED;
+    char user[64];
+    const size_t ulen = (size_t)(close - colon - 1);
+    if (ulen == 0u || ulen >= sizeof user) return -1;
+    memcpy(user, colon + 1, ulen);
+    user[ulen] = '\0';
+    {
+        char at[128];
+        size_t i = 0;
+        int found = 0;
+        for (; mon_config_get_user_at(i, at, sizeof at); i++)
+            if (strcasecmp(at, user) == 0) found = 1;
+        if (!found) return 046; /* NO SUCH USER NAME */
+    }
+    snprintf(out, out_max, "%.*s(%s)%s", (int)q, in, user, close + 1);
+    return 0;
+}
+
 int mon_command_copy_file_given(const char* dest_text, const char* src_text, char* why, size_t why_max) {
     char f[2][96];
     char dest[96];
@@ -1117,6 +1155,28 @@ int mon_command_copy_file_given(const char* dest_text, const char* src_text, cha
         char both[2 * sizeof f[0] + 2];
         snprintf(both, sizeof both, "%s,%s", f[0], f[1]);
         return remote_files(MON_COMMAND_REMOTE_COPY, both, NULL, why, why_max);
+    }
+    {
+        /* (DIRECTORY:USER) parts (copy_name_without_directory); only one bad name was measured at a time, and
+         * only names not in quotes */
+        char nd[2][sizeof f[0]];
+        int bad[2];
+        for (int s = 0; s < 2; s++) {
+            bad[s] = copy_name_without_directory(f[s], nd[s], sizeof nd[s]);
+            if (bad[s] < 0)
+                return not_measured(why, why_max, "COPY-FILE with a (DIRECTORY:USER) part with no user or a user "
+                                    "this long");
+        }
+        if (bad[0] && bad[1])
+            return not_measured(why, why_max, "COPY-FILE with a wrong (DIRECTORY:USER) part in both names");
+        for (int s = 0; s < 2; s++) {
+            if (!bad[s]) continue;
+            if (f[s][0] == '"')
+                return not_measured(why, why_max, "COPY-FILE with a wrong (DIRECTORY:USER) part in quotes");
+            say_named(f[s], (uint32_t)bad[s]);
+            return MON_COMMAND_DONE;
+        }
+        memcpy(f, nd, sizeof nd);
     }
     len = strlen(f[0]);
     if (f[0][0] == '"') {

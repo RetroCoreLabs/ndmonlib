@@ -8034,15 +8034,13 @@
      "line": "SET-TERMINAL-TYPE 1,103",
      "result": "done",
      "output": "\r\n",
-     "source": "nd-lang docs/measurements/set-terminal-type-forms-2026-12-09.md section 3 (lane 2, LANE2 on terminal 1): terminal 1 is the own terminal there",
-     "own_terminal": 1
+     "source": "nd-lang docs/measurements/set-terminal-type-forms-2026-12-09.md section 3 (lane 2, LANE2 on terminal 1): terminal 1 is the own terminal there"
     },
     {
      "line": "GET-TERMINAL-TYPE ,",
      "result": "done",
      "output": "\r\nTERMINAL TYPE:     103\r\n",
-     "source": "nd-lang docs/measurements/sintran-command-lines-2026-12-02.md section 2 (lane 2, LANE2); after SET-TERMINAL-TYPE 1,103 on terminal 1",
-     "own_terminal": 1
+     "source": "nd-lang docs/measurements/sintran-command-lines-2026-12-02.md section 2 (lane 2, LANE2); after SET-TERMINAL-TYPE 1,103 on terminal 1"
     },
     {
      "line": "SET-TERMINAL-TYPE ,,7",
@@ -8942,7 +8940,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Enables termination handling",
     "format": "@ENABLE-TERMINATION-HANDLING",
@@ -9000,7 +8998,83 @@
    "questions": [],
    "refusals": [],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "ENABLE-TERMINATION-HANDLING",
+     "result": "asked",
+     "output": "RT OR BACKGROUND? ",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL2)"
+    },
+    {
+     "line": "ENABLE-TERMINATION-HANDLING",
+     "answers": [
+      "BACKGROUND",
+      "1"
+     ],
+     "result": "done",
+     "output": "RT OR BACKGROUND? BACKGROUND\r\nTERMINAL NUMBER: 1\r\n\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL2)"
+    },
+    {
+     "line": "ENABLE-TERMINATION-HANDLING BACKGROUND",
+     "answers": [
+      ""
+     ],
+     "result": "done",
+     "output": "TERMINAL NUMBER: \r\n\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL3)"
+    },
+    {
+     "line": "ENABLE-TERMINATION-HANDLING B,1",
+     "result": "done",
+     "output": "\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL3)"
+    },
+    {
+     "line": "ENABLE-TERMINATION-HANDLING R,1",
+     "result": "done",
+     "output": "\r\nYOU ARE NOT AUTHORIZED TO DO THIS\r\n\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL3)"
+    },
+    {
+     "line": "ENABLE-TERMINATION-HANDLING RT,1",
+     "result": "done",
+     "output": "\r\nYOU ARE NOT AUTHORIZED TO DO THIS\r\n\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL2)"
+    },
+    {
+     "line": "ENABLE-TERMINATION-HANDLING BACKGROUND,9999",
+     "result": "done",
+     "output": "\r\nYOU ARE NOT AUTHORIZED TO DO THIS\r\n\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL2)"
+    },
+    {
+     "line": "ENABLE-TERMINATION-HANDLING XYZ,1",
+     "result": "done",
+     "output": "\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL2)"
+    },
+    {
+     "line": "ENABLE-TERMINATION-HANDLING ,",
+     "result": "done",
+     "output": "\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL3)"
+    },
+    {
+     "line": "ENABLE-TERMINATION-HANDLING RT,1",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, SYSTEM, command file TSL2)"
+    },
+    {
+     "line": "ENABLE-TERMINATION-HANDLING BACKGROUND,9999",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "NO BACKGROUND PROGRAM DEFINED!\r\n\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, SYSTEM, command file TSL2)"
+    }
+   ],
    "differences": [],
    "notes": []
   },
@@ -9011,7 +9085,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Disables termination handling",
     "format": "@DISABLE-TERMINATION-HANDLING",
@@ -9073,7 +9147,23 @@
    "questions": [],
    "refusals": [],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "DISABLE-TERMINATION-HANDLING",
+     "answers": [
+      ""
+     ],
+     "result": "done",
+     "output": "RT OR BACKGROUND? \r\n\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL3)"
+    },
+    {
+     "line": "DISABLE-TERMINATION-HANDLING BACKGROUND,1",
+     "result": "done",
+     "output": "\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL2)"
+    }
+   ],
    "differences": [],
    "notes": []
   },
@@ -9729,7 +9819,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Set the system to operate in local mode.",
     "format": "@SET-LOCAL-MODE",
@@ -9770,7 +9860,20 @@
    "questions": [],
    "refusals": [],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "SET-LOCAL-MODE",
+     "result": "done",
+     "output": "\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL2)"
+    },
+    {
+     "line": "SET-LOCAL-MODE X",
+     "result": "done",
+     "output": "\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 5 (lane 2, LANE2, command file TSL2)"
+    }
+   ],
    "differences": [],
    "notes": []
   },
@@ -10725,6 +10828,19 @@
      "result": "done",
      "output": "\r\nDIRECTORY NOT ENTERED\r\n",
      "source": "nd-lang docs/measurements/ranked-70b-commands-lane2-2026-12-13.md (lane 2, LANE2, command file RNK1)"
+    },
+    {
+     "line": "RELEASE-DIRECTORY PACK-ONE",
+     "result": "done",
+     "output": "\r\nFILES OPEN ON THIS DIRECTORY\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 4 (lane 2, LANE2, command file RLD1)"
+    },
+    {
+     "line": "RELEASE-DIRECTORY PACK-ONE",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "\r\nFILES OPEN ON THIS DIRECTORY\r\n",
+     "source": "nd-lang docs/measurements/round19-lane2-2026-12-13.md section 4 (lane 2, SYSTEM, command file RLD1)"
     }
    ],
    "differences": [],
