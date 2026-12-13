@@ -1995,6 +1995,35 @@ static void device_records(void)
     check(mon_terminal_type_free(047u) == 0, "no DEVICES.JSON: type 0");
 }
 
+/* mon_shutdown gives back the files the console session holds: the terminal's scratch file
+ * mon_init opened (auto scratch 64) is closed, and stays on the disk. A file left open could not
+ * be deleted on Windows after a stop (sintranx unit core: SCRATCH/SCRATCH01.DATA, errno 13). */
+static void shutdown_closes_files(void)
+{
+    const int was = mon_config_get_auto_scratch_64();
+    mon_config_set_auto_scratch_64(1);
+    mon_init();
+    MonSession *console = &mon_system()->console;
+    MonSession *before = mon_session_serve(console);
+    const int opened = mon_ensure_scratch_file(); /* as a front end does before a program */
+    (void)mon_session_serve(before);
+    printf("     scratch file %d, terminal %u\n", opened, (unsigned)console->terminal_no);
+    int open_before = 0;
+    for (size_t i = 0; i < sizeof console->open_files / sizeof console->open_files[0]; i++)
+    {
+        open_before += console->open_files[i].in_use ? 1 : 0;
+    }
+    mon_shutdown();
+    int open_after = 0;
+    for (size_t i = 0; i < sizeof console->open_files / sizeof console->open_files[0]; i++)
+    {
+        open_after += (console->open_files[i].in_use || console->open_files[i].host_file) ? 1 : 0;
+    }
+    check(open_before > 0, "shutdown: the scratch file was open after mon_init");
+    check(open_after == 0, "shutdown: the console session holds no open file after mon_shutdown");
+    mon_config_set_auto_scratch_64(was);
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -2041,6 +2070,7 @@ int main(void)
     background_programs();
     rt_programs();
     device_records();
+    shutdown_closes_files();
     char cmd[128];
     (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);
     if (system(cmd) != 0)

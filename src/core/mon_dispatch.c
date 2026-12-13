@@ -91,6 +91,14 @@ void mon_shutdown(void) {
         }
     }
     g_registry_count = 0;
+    /* The console session's files are given back, as the exit handler gives them back
+     * (mon_file_table_cleanup, without its log-out): the terminal's scratch file mon_init opened
+     * is closed and kept on the disk, other scratch files are deleted, the rest closed. A file
+     * left open after a stop cannot be deleted on Windows (sintranx unit core, errno 13). */
+    MonSession* before = mon_session_serve(&mon_system()->console);
+    mon_close_all_scratch_files();
+    mon_file_table_reset();
+    (void)mon_session_serve(before);
     mon_nd100_clear_host_calls();
     mon_xmsg_system_stop();   /* a new SINTRAN III: XMSG not started until the host starts it */
 }
