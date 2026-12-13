@@ -50,6 +50,7 @@
 /* --- Users and access (ND-860228.2 EN, the error table of Appendix A) ----- */
 #define MON_ERR_NOT_AUTHORIZED        21    /* 025B You are not authorized to do this (44B,
                                              * nd-lang probe MONUS; CLEAR-PASSWORD) */
+#define MON_ERR_DIRECTORY_NOT_ENTERED 22    /* 026B DIRECTORY NOT ENTERED (RELEASE-DIRECTORY, lane 2) */
 #define MON_ERR_PROTECTED_COMMAND    226    /* 342B Protected command: a command above the
                                              * user's class at the @ prompt (sintranx BUGS S37,
                                              * lane 2 third..sixth.corpus) */
@@ -66,6 +67,7 @@
                                              * and from SYSTEM (M70 case 22) */
 
 /* --- Open state --------------------------------------------------------- */
+#define MON_ERR_FILE_TYPE_DEFINED     67    /* 103B File type already defined (SET-TEMPORARY-FILE, 233B) */
 #define MON_ERR_NO_SUCH_ACCESS_CODE   68    /* 104B No such access code */
 #define MON_ERR_FILE_ALREADY_OPEN     69    /* 105B File already open */
 #define MON_ERR_NOT_WRITE_ACCESS      70    /* 106B Not write access */

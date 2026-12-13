@@ -10676,7 +10676,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 219,
@@ -10719,7 +10719,14 @@
    "questions": [],
    "refusals": [],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "RELEASE-DIRECTORY NOSUCH-DIR",
+     "result": "done",
+     "output": "\r\nDIRECTORY NOT ENTERED\r\n",
+     "source": "nd-lang docs/measurements/ranked-70b-commands-lane2-2026-12-13.md (lane 2, LANE2, command file RNK1)"
+    }
+   ],
    "differences": [],
    "notes": []
   },
@@ -16206,7 +16213,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Set a file as temporary, to be deleted when closed.",
     "format": "@SET-TEMPORARY-FILE <file name>",
@@ -16259,8 +16266,29 @@
    "questions": [],
    "refusals": [],
    "abbreviation": "",
-   "cases": [],
-   "differences": [],
+   "cases": [
+    {
+     "line": "SET-TEMPORARY-FILE NOSUCHF:DATA",
+     "result": "done",
+     "output": "\r\nNO SUCH FILE NAME\r\n",
+     "source": "nd-lang docs/measurements/set-temporary-file-lane2-2026-12-13.md section 2 (lane 2, LANE2, command file STF2)"
+    },
+    {
+     "line": "SET-TEMPORARY-FILE (NOUSER)X:DATA",
+     "result": "done",
+     "output": "\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n",
+     "source": "nd-lang docs/measurements/set-temporary-file-lane2-2026-12-13.md section 2 (lane 2, LANE2, command file STF2)"
+    },
+    {
+     "line": "SET-TEMPORARY-FILE T#D:DATA",
+     "result": "done",
+     "output": "\r\nILLEGAL CHARACTER IN PARAMETER\r\n",
+     "source": "nd-lang docs/measurements/set-temporary-file-lane2-2026-12-13.md section 2 (lane 2, LANE2, command file STF2)"
+    }
+   ],
+   "differences": [
+    "A name with no type is NAME:SYMB (STF2: TS marked TS:SYMB, TD with only TD:DATA there NO SUCH FILE NAME); the manual says default type :DATA."
+   ],
    "notes": []
   },
   {

@@ -611,6 +611,21 @@ static void test_capitals(void) {
                         "\r\n\"NOSUCH:DATA\"\r\nNO SUCH FILE NAME\r\n", "70B COPY-FILE from a file not there");
         }
     }
+    /* LIST-FILES through 70B from an ND-100 program (nd-lang probe MOYP on lane 2, SYSTEM,
+     * docs/measurements/set-temporary-file-lane2-2026-12-13.md section 5): LIST-FILES MOY,TERMINAL listed the
+     * files that start MOY, one line each with CR LF and nothing before the first, and came back at P+1.
+     * Without an output file (MOYL, MOYN) SINTRAN III waited for the terminal: that stops by name. */
+    {
+        const MonCommandFn lf = mon_command_at_door("LIST-FILES", MON_DOOR_70B_ND100);
+        char why[300];
+        check(lf != NULL, "LIST-FILES has a 70B door");
+        if (lf) {
+            expect_text(lf, " abcdef,terminal", MON_COMMAND_DONE, "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\n",
+                        "70B LIST-FILES ABCDEF,TERMINAL");
+            check(run(lf, " abcdef", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED, "70B LIST-FILES ABCDEF stops by name");
+            check(run(lf, " abcdef,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED, "70B LIST-FILES ABCDEF, stops by name");
+        }
+    }
     expect_text(mon_command_copy_file, "lowc:symb,abcdef:data", MON_COMMAND_DONE,
                 "\r\n\"LOWC:SYMB\"\r\nNO SUCH FILE NAME\r\n", "copy-file lowc:symb: LOWC:SYMB quoted");
     expect_text(mon_command_delete_file, "mixed:symb", MON_COMMAND_DONE, "", "del-fi mixed:symb");

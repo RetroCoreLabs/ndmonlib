@@ -37,6 +37,7 @@
 #include <strings.h>
 
 #include "mon_binary.h"
+#include "mon_host_files.h"
 
 #define MAX_FIELDS 8
 #define FIELD_MAX 96
@@ -379,6 +380,45 @@ static int run_delete_file(const Fields* f, const char* text, char* why, size_t 
     return print_measured(r, seen, "DELETE-FILE", why, why_max);
 }
 
+/* SET-TEMPORARY-FILE: the same S3FS body as MON 233B (L07 carve, NDInsight tools/sintran-segment-carver/
+ * versions/L-VSX-500/re/mon-analysis/233B-SetTemporaryFile/README.md); the prompt FILE NAME: is the text at
+ * DFNAM that body asks with. Lane 2 (nd-lang docs/measurements/set-temporary-file-lane2-2026-12-13.md,
+ * STF1/STF2): nothing printed on success; 103B for a file with a type already, 056B, 047B, 021B. */
+static int run_set_temporary_file(const Fields* f, const char* text, char* why, size_t why_max) {
+    static const int seen[] = {MON_ERR_ILLEGAL_CHARACTER, MON_ERR_NO_SUCH_USER_MAIN, MON_ERR_NO_SUCH_FILE_NAME,
+                               MON_ERR_FILE_TYPE_DEFINED, 0};
+    const char* name = field(f, 0);
+    int r;
+    (void)text;
+    if (name[0] == '\0') return no(why, why_max, "SET-TEMPORARY-FILE with an empty file name: not measured");
+    if (mon_command_is_remote_name(name))
+        return no(why, why_max, "SET-TEMPORARY-FILE of a file on another system: not measured");
+    if (name[0] == '"') return no(why, why_max, "SET-TEMPORARY-FILE with a name in quotes: not measured");
+    r = mon_file_set_temporary(name, why, why_max);
+    if (r == 0) return MON_COMMAND_DONE;
+    if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+    return print_measured(r, seen, "SET-TEMPORARY-FILE", why, why_max);
+}
+
+/* RELEASE-DIRECTORY: lane 2, LANE2 (nd-lang docs/measurements/ranked-70b-commands-lane2-2026-12-13.md,
+ * command file RNK1): RELEASE-DIRECTORY NOSUCH-DIR printed DIRECTORY NOT ENTERED (026B). Releasing a
+ * directory that is entered was not measured, so that stops by name. */
+static int run_release_directory(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* name = field(f, 0);
+    MonDirectoryInfo d;
+    (void)text;
+    if (f->n != 1 || name[0] == '\0')
+        return no(why, why_max, "RELEASE-DIRECTORY without one directory name: not measured");
+    const int n = mon_hf_dir_count();
+    if (n < 0) return no(why, why_max, "RELEASE-DIRECTORY: the host cannot list the directories");
+    for (int i = 0; i < n; i++) {
+        if (mon_hf_dir_entry(i, &d) != 0) return no(why, why_max, "RELEASE-DIRECTORY: a directory entry not read");
+        if (strcmp(d.name, name) == 0)
+            return no(why, why_max, "RELEASE-DIRECTORY of a directory that is entered: not measured");
+    }
+    return refuse(MON_ERR_DIRECTORY_NOT_ENTERED);
+}
+
 static int run_rename_file(const Fields* f, const char* text, char* why, size_t why_max) {
     static const int seen[] = {MON_ERR_ILLEGAL_CHARACTER, MON_ERR_NO_SUCH_USER_MAIN,
                                MON_ERR_NOT_DIRECTORY_ACCESS, MON_ERR_NO_SUCH_FILE_NAME,
@@ -498,6 +538,33 @@ static int run_list_files(const Fields* f, const char* text, char* why, size_t w
     }
     free(lines.buf);
     return r;
+}
+
+/* Through 70B from an ND-100 program (nd-lang probe MOYP, lane 2, SYSTEM, docs/measurements/
+ * set-temporary-file-lane2-2026-12-13.md section 5): LIST-FILES MOY,TERMINAL listed the files that start MOY, one
+ * line each ending CR LF and nothing before the first, and came back at P+1 with A D T X as loaded
+ * (mon_command_line_nd100). The same routine as at the @ prompt. Without an output file, "LIST-FILES MOY" and
+ * "LIST-FILES MOY," (probes MOYL, MOYN), SINTRAN III did not come back until a key was typed and the program's
+ * output before it did not show; what it asks there was not seen, so that stops by name. An output file other
+ * than the terminal was not measured from a program. */
+static int list_files_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    char caps[FIELD_MAX * 3];
+    size_t i = 0;
+    memset(&f, 0, sizeof f);
+    /* in capitals, as SET-FILE-ACCESS takes them from a program */
+    for (const char* q = params ? params : ""; *q; q++) {
+        if (i + 1u >= sizeof caps) return no(why, why_max, "LIST-FILES with a parameter text this long");
+        caps[i++] = (char)toupper((unsigned char)*q);
+    }
+    caps[i] = 0;
+    if (cut(caps, &f) != 0) return no(why, why_max, "LIST-FILES with parameters that do not fit");
+    if (f.n != 2 || f.f[1][0] == '\0')
+        return no(why, why_max, "LIST-FILES from an ND-100 program without an output file (SINTRAN III waits for the "
+                                "terminal): not measured");
+    if (!output_is_terminal(f.f[1]))
+        return no(why, why_max, "LIST-FILES from an ND-100 program to an output file other than TERMINAL: not measured");
+    return run_list_files(&f, NULL, why, why_max);
 }
 
 /* Through 70B from an ND-100 program (nd-lang probes MOYA cases 05 and 06 and MOYJ, lane 2, SYSTEM,
@@ -2511,12 +2578,16 @@ static const Row rows[] = {
      {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED, false},
     {"DELETE-FILE", PROMPT | PROGRAMS, mon_command_delete_file, run_delete_file,
      {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"RELEASE-DIRECTORY", PROMPT, NULL, run_release_directory, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"SET-TEMPORARY-FILE", PROMPT, NULL, run_set_temporary_file, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED,
+     false},
     {"TERMINAL-MODE", PROMPT | MON_DOOR_70B_ND100 | MON_DOOR_317B, mon_command_terminal_mode,
      run_terminal_mode, {"CAPITAL LETTERS? ", "DELAY AFTER CR? ", "STOP ON FULL PAGE? "}, false, false,
      NULL, JOB_NOT_MEASURED, false},
     /* CC takes the line as it stands, any number of words of any length (CC lines of the lane-2 MODE files) */
     {"CC", PROMPT | MON_DOOR_70B_ND100, cc_from_program, run_cc, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
-    {"LIST-FILES", PROMPT, NULL, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED,
+    {"LIST-FILES", PROMPT | MON_DOOR_70B_ND100, list_files_from_program, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED,
      true},
     {"COPY-FILE", PROMPT | MON_DOOR_70B_ND100, copy_file_from_program, run_copy_file, {"DESTINATION FILE: ", "SOURCE FILE: "}, true, false,
      NULL, JOB_NOT_MEASURED, true},

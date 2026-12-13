@@ -37,6 +37,11 @@
 #define FILETYPE_ALLOCATED   (1 << 5)  /* A - Allocated file */
 #define FILETYPE_MAGTAPE     (1 << 6)  /* M - Magnetic tape file */
 #define FILETYPE_LIBRARY     (1 << 7)  /* L - Library file */
+/* Temporary file: bit 8 of the file type word (object entry bytes 28-29). SINTRAN III sets it with
+ * the indexed bit (word OR 000410B) in the body of SET-TEMPORARY-FILE and MON 233B (S3FS 120376B-120401B,
+ * L07 carve, NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/
+ * 233B-SetTemporaryFile/README.md). FILE-STATISTICS then shows (INDEXED FILE)(TEMPORARY FILE). */
+#define FILETYPE_TEMPORARY   (1 << 8)
 
 /* Header bits for ObjectEntry */
 #define HEADER_USED          (1 << 15) /* U - Entry used */
@@ -295,6 +300,15 @@ int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, cha
  * codes of mon_file_set_access; or MON_FILE_DELETE_STOP with why set. */
 int mon_file_set_access_letters(const char* spec, const char* const letters[3], char* why,
                                 size_t why_max);
+
+/* One SINTRAN operation, mark a file temporary, as its doors take it: MON 233B SetTemporaryFile and
+ * the command SET-TEMPORARY-FILE. The file type word (ndfs.file_type_flags in the side file) gets
+ * FILETYPE_TEMPORARY and FILETYPE_INDEXED. Refused with 103B FILE TYPE ALREADY DEFINED when the word
+ * has any of bits 0-11 set: an indexed file with pages, a contiguous file, a file already temporary
+ * (the S3FS test at 120366B; lane 2, nd-lang docs/measurements/set-temporary-file-lane2-2026-12-13.md).
+ * Returns 0; a SINTRAN error number (021B, 047B, 056B, 057B, 103B); or MON_FILE_DELETE_STOP with why
+ * set for what was not measured. */
+int mon_file_set_temporary(const char* spec, char* why, size_t why_max);
 
 /* LIST-FILES, COPY-FILE and a program typed by name at the @ prompt, as SINTRAN III VSX/500 L
  * did them on lane 2 (nd-lang docs/measurements/sintran-commands-2026-12-02.md). Each returns

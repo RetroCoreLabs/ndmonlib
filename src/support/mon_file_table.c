@@ -250,9 +250,28 @@ static void decide_parity_at_close(const char* host_path, bool decide) {
 
 /* Closes the host file of an entry: the length rules of apply_close_length, then the parity
  * decision above. Every close path goes through here. */
+static int file_type_word(const char* host_path, uint32_t* word, char* why, size_t why_max);
+
+/* A temporary file (MON 233B, SET-TEMPORARY-FILE) loses its contents when it is closed after a read
+ * (manual ND-60.128.5 SET-TEMPORARY-FILE). Measured on lane 2 (nd-lang probes MOYS, MOYV, MOYW,
+ * docs/measurements/set-temporary-file-lane2-2026-12-13.md section 4), each file filled with 4852
+ * bytes (3 pages) before, then MON 50B with the access code and MON 43B: code 1 (sequential read) and
+ * code 3 (random read) left 0 bytes and 0 pages; codes 2, 4 and 5 kept the 4852 bytes; code 0 left 0
+ * bytes and 3 pages, as an open for sequential write does to any file. The object entry and its
+ * type word stay: FILE-STATISTICS still shows (INDEXED FILE)(TEMPORARY FILE) (STF1). */
+static bool temporary_emptied_at_close(const OpenFileEntry* entry, const char* path) {
+    uint32_t word = 0;
+    char why[300];
+    if (entry->is_scratch || entry->is_terminal || path[0] == '\0') return false;
+    if (entry->access_mode != ACCESS_SEQ_READ && entry->access_mode != ACCESS_RAND_READ) return false;
+    if (file_type_word(path, &word, why, sizeof why) != 0) return false;
+    return (word & FILETYPE_TEMPORARY) != 0u;
+}
+
 static void close_host_file(OpenFileEntry* entry) {
     char path[sizeof entry->host_path];
     snprintf(path, sizeof path, "%s", entry->host_path);
+    const bool empty_it = temporary_emptied_at_close(entry, path);
     bool decide = entry->parity_decide_at_close && !entry->is_scratch && !entry->parity_flag;
     const bool wrote = (entry->object_entry.header & HEADER_WRITE_OPEN) && !entry->is_scratch &&
                        !entry->is_terminal && path[0];
@@ -262,6 +281,11 @@ static void close_host_file(OpenFileEntry* entry) {
         entry->host_file = NULL;
     }
     share_release(entry);
+    if (empty_it) {
+        FILE* f = fopen(path, "wb");
+        if (f) fclose(f);
+        else mon_log(MON_LOG_WARN, "MON CLOSE: the temporary file '%s' could not be emptied", path);
+    }
     decide_parity_at_close(path, decide);
     /* The program's own writes are no edit on the host: the host time as it is now, after the
      * file is closed, is the one kept. */
@@ -1316,6 +1340,55 @@ int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, cha
     word = (old_word & keep_mask) | (word & ~keep_mask);
     if (mon_rights_set(found, word, rwhy, sizeof rwhy) != 0) return delete_stop(why, why_max, rwhy);
     mon_log(MON_LOG_DEBUG, "SET-FILE-ACCESS: '%s' -> %s word %06o", spec, found, word);
+    return 0;
+}
+
+/* The file type word (object entry bytes 28-29) of a host file: the side file's ndfs.file_type_flags
+ * when it is there. Without it: 0 for a file that holds no page, FILETYPE_INDEXED for one that does.
+ * On lane 2 an empty file made with CREATE-FILE NAME,0 showed no type in FILE-STATISTICS (0 pages)
+ * and took SET-TEMPORARY-FILE, while WRIT:DATA, written with 7 bytes, showed (INDEXED FILE) with 1
+ * page and gave 103B (nd-lang docs/measurements/set-temporary-file-lane2-2026-12-13.md). The pages
+ * are mon_file_host_pages' (its side file's count, else its bytes rounded up). 0, or -1 with why set. */
+static int file_type_word(const char* host_path, uint32_t* word, char* why, size_t why_max) {
+    uint32_t flags = 0, pages = 0;
+    int r = mon_xat_get_u32(host_path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, why_max);
+    if (r < 0) return -1;
+    if (r == 1) {
+        *word = flags;
+        return 0;
+    }
+    if (mon_file_host_pages(host_path, &pages, why, why_max) != 0) return -1;
+    *word = pages != 0u ? (uint32_t)FILETYPE_INDEXED : 0u;
+    return 0;
+}
+
+int mon_file_set_temporary(const char* spec, char* why, size_t why_max) {
+    SintranFileName fn;
+    char me_upper[SINTRAN_MAX_USER + 1];
+    char found[512];
+    char text[1200];
+    uint32_t word = 0;
+    /* The name is looked up as DELETE-FILE does it (find_existing); a name with no type is NAME:SYMB
+     * (lane 2, STF2: SET-TEMPORARY-FILE TS marked TS:SYMB; TD with only TD:DATA there gave 056B),
+     * not :DATA as the manual says. (NOUSER)X:DATA gave 047B and T#D:DATA 021B. */
+    int r = find_existing(spec, 0, "SYMB", &fn, me_upper, found, sizeof found, why, why_max);
+    if (r) return r;
+    /* Another user's file (S3FS GFIAC, its answer with bit 4 gives 070B at 120356B) was not
+     * measured. */
+    if (fn.user[0] && strcmp(fn.user, me_upper) != 0)
+        return delete_stop(why, why_max, "SET-TEMPORARY-FILE of another user's file was not measured");
+    if (file_is_open(found))
+        return delete_stop(why, why_max, "SET-TEMPORARY-FILE of a file that is open was not measured");
+    if (file_type_word(found, &word, text, sizeof text) != 0) return delete_stop(why, why_max, text);
+    /* S3FS 120366B-120373B: the type word shifted left 4 not 0 (any of bits 0-11) gives 103B.
+     * Lane 2: a file made temporary before, a contiguous file, an indexed file with a page. */
+    if (word & 07777u) return MON_ERR_FILE_TYPE_DEFINED;
+    /* S3FS 120376B-120401B: word OR bit 8 OR bit 3; FILE-STATISTICS then showed (INDEXED FILE)
+     * (TEMPORARY FILE). */
+    word |= (uint32_t)(FILETYPE_TEMPORARY | FILETYPE_INDEXED);
+    if (mon_xat_set_number(found, MON_XAT_FILE_TYPE_FLAGS_KEY, (long)word, text, sizeof text) != 0)
+        return delete_stop(why, why_max, text);
+    mon_log(MON_LOG_DEBUG, "SET-TEMPORARY-FILE: '%s' -> %s type word %06o", spec, found, (unsigned)word);
     return 0;
 }
 

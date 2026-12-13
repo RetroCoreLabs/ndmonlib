@@ -218,6 +218,14 @@ add_executable(test_file_rights
 target_link_libraries(test_file_rights PRIVATE mon)
 add_test(NAME file_rights COMMAND test_file_rights)
 
+# A temporary file (SET-TEMPORARY-FILE, MON 233B): the mark in the file type word and the close that
+# empties a temporary file after a read, as measured on lane 2
+add_executable(test_temporary_file
+    unit/test_temporary_file.c
+)
+target_link_libraries(test_temporary_file PRIVATE mon)
+add_test(NAME temporary_file COMMAND test_temporary_file)
+
 # No internal words (bug numbers, probe names, this library's file and function names) in the texts
 # users see: every string literal of src/ outside log lines (tools/check_user_texts.py)
 find_package(Python3 COMPONENTS Interpreter)

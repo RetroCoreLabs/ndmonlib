@@ -8,7 +8,17 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M129 - 323B holds escape off only while the host call runs, not for SINTRAN III's 13.7 ms; the rule that decides break or byte is not carved (open, 2026-12-13)
+## M130 - a temporary file opened with access code 8 or 9 is not emptied at its close; not measured (open, 2026-12-13)
+
+- What happens: `close_host_file` (src/support/mon_file_table.c) empties a temporary file (MON 233B,
+  SET-TEMPORARY-FILE) when it was open with access code 1 or 3, and keeps it for 0, 2, 4 and 5: what lane 2 did
+  (nd-lang probes MOYS, MOYV, MOYW, docs/measurements/set-temporary-file-lane2-2026-12-13.md section 4). Codes 8
+  (random read/write for RT) and 9 (random read, write append) were not tried, so they keep the contents too,
+  which may be wrong. A close by the end of the program goes through the same routine; that was not measured on
+  its own either.
+- Settled by: a probe that opens a temporary file with codes 8 and 9, and one that ends without MON 43B.
+
+## M129 - 323B holds escape off only while the host call runs, not for SINTRAN III's 13.7 ms; the ESCAPE routine is carved, the 2 breaks in 11 are not explained (open, 2026-12-13)
 
 sintranx BUGS S79. Measured on lane 2 (nd-lang probe EST, sintranx BUGS S79 round 13): SINTRAN III's 323B
 takes 2746 basic units for 4000 calls, 13.7 ms per call on the emulated clock, and holds 5IESC from 071072B
@@ -19,13 +29,20 @@ Not built, for two reasons found this round:
 - The same lane-2 runs (nd-lang docs/measurements/escape-during-323b-loop-lane2-2026-12-12.md) gave 2 breaks
   out of 11 ESCAPEs. A window of 13.7 ms with escape off, a few instructions with it on, would give almost
   none. So holding the bit for 13.7 ms does not copy what lane 2 does; something else decides those 2 breaks.
-- The routine that looks at 5IESC when a byte is typed (CALL ESCAPE, MP-P2-TERM-DRIV.NPL 054756B) is not in
-  the NPL sources (NDInsight SINTRAN/NPL-SOURCE, s3vs-4.symb) nor named in the kernel-browser L07 data. Its
-  carve is the next step.
+- The routine that looks at 5IESC when a byte is typed is carved (L07, NDInsight
+  tools/sintran-segment-carver/versions/L-VSX-500/re/kernel-carving/TERMINAL-ESCAPE/README.md): `ESCAP` 007050B in
+  the resident common code, called from 026-S3IMPIT 055134B (MP-P2-TERM-DRIV.NPL 054756B) only when DFLAG bits 2
+  (5SPEC) and 5 (5CTRLO) are clear. It keeps the byte as a byte when DFLAG bit 13 (5IESC) is set at that moment,
+  and before that when a word picked by B+3 bit 11 (B+1, or word 1 of the block at B+0) is not 0 and not B+24.
+  For the escape character (CESCP low byte) it activates the RT program MESCA, or USESC when FLAGB bit 7 is set;
+  with FLAGB bit 8 set it drops the ESCAPE and sets FLAGB bit 9. Nothing in it looks at time. So the choice is the
+  state of 5IESC (and of the B+1/B+24 test) when the byte is handled, which ndmonlib already copies (M128); what
+  makes 2 of 11 ESCAPEs breaks on lane 2 is still open: the B+1/B+24 words and FLAGB bit 8 are not named, and where
+  5IESC is clear inside a 323B loop on lane 2 was not traced. Nothing was built from the carve.
 - There is also no way for ndmonlib to make a call take emulated time: MonContext.get_instruction_count is
   set by no host, and mon_cpu_executed only counts the program's own instructions.
 
-Settled by: the ESCAPE carve (L07), then a hook through which a run library lets a call use emulated time.
+Settled by: naming the B+1/B+24 words and FLAGB bit 8 of the ESCAPE routine, a lane-2 trace of 5IESC during a 323B loop, then a hook through which a run library lets a call use emulated time.
 
 ## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12)
 

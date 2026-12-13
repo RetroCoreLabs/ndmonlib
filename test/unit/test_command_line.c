@@ -267,7 +267,8 @@ static void the_list(void)
           mon_command_at_door("TERMINAL-MODE", MON_DOOR_317B) == mon_command_terminal_mode &&
           mon_command_at_door("TERMINAL-MODE", MON_DOOR_70B_ND500) == NULL &&
           mon_command_at_door("CC", MON_DOOR_70B_ND100) != NULL &&
-          mon_command_at_door("LIST-FILES", MON_DOOR_70B_ND100) == NULL, "the doors of a program");
+          mon_command_at_door("LIST-USERS", MON_DOOR_70B_ND100) == NULL &&
+          mon_command_at_door("LIST-FILES", MON_DOOR_70B_ND100) != NULL, "the doors of a program");
     {
         FILE *f = fopen(NDMON_SOURCE_DIR "/metadata/sintran_commands.txt", "r");
         char line[256];

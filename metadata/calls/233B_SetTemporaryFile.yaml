@@ -101,3 +101,24 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, page: 473, example: mac, note: 'LDX (FILE; the text ends with an apostrophe'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, page: 473, example: mac, note: 'JMP ERROR straight after MON 233; the error number in A'}
+    measured:
+      - what: "X the name, A 11B D 22B T 33B loaded, as SYSTEM. T233A:DATA (made empty by CREATE-FILE T233A:DATA,0) skip, A D T X as loaded; the same again 103B (FILE TYPE ALREADY DEFINED) at P+1, D T X as loaded; T233B (no type, T233B:SYMB there) skip; NOSUCH:DATA 056B; (SYSTEM)T233C:DATA skip; T2#3:DATA 021B. Then 70B COPY-FILE T233A:DATA,MOYR:MAC wrote the temporary file and COPY-FILE T233C:DATA,T233A:DATA read it: afterwards T233A:DATA 0 bytes 0 pages, T233C:DATA 4533 bytes."
+        evidence: "nd-lang tools/image/nd100-probes/MOYR.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack, tools/image/lane2-nd100.sh); nd-lang docs/measurements/set-temporary-file-lane2-2026-12-13.md section 4"
+      - what: "The S3FS body: MCTAB[233B] = STEFI 106052B, mode 3, MSTMP 120236B; 103B when any of bits 0-11 of the file type word is set, else bit 8 (temporary) and bit 3 (indexed) set."
+        evidence: "NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/233B-SetTemporaryFile/README.md (L07 carve)"
+changes:
+  - date: '2026-12-13'
+    field: calling
+    old: "no calling block"
+    new: "calling.nd100: X the name, skip on success, the error in A at P+1; measured as SYSTEM"
+    why: "SET-TEMPORARY-FILE and 233B built in ndmonlib from the L07 carve and lane 2 (nd-lang probe MOYR, docs/measurements/set-temporary-file-lane2-2026-12-13.md)"
