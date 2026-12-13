@@ -3902,6 +3902,7 @@ static void test_nd100_50B(void) {
                 {0, "\r\n\r\n", "ND-100 65B A 0: an empty text, then the program ends (MONQS)"},
                 {0177777, "\r\n\r\n", "ND-100 65B A 177777B: an empty text, then the program ends (MONQT)"},
                 {0127252, "\r\n\r\n", "ND-100 65B A 127252B: an empty text, then the program ends (MONRE)"},
+                {0106160, "\r\n\r\n", "ND-100 65B A 106160B: an empty text, then the program ends (MPAN)"},
                 {01000, "\r\nND-500(0) error:      ND-500(0) open file table is full\r\n",
                  "ND-100 65B A 1000B: the ND-500 text 64B printed (MONRG), then the program ends"},
             };
@@ -3916,6 +3917,22 @@ static void test_nd100_50B(void) {
                 check(r == MON_SUCCESS && ctx.program_ended && ctx.halt_requested && strcmp(out_text, g[k].out) == 0,
                       g[k].what);
             }
+        }
+
+        /* 64B A 41102B from an ND-100 program (nd-lang probe MPAL on lane 2, the code ID-SERVICE-B03 gives;
+         * docs/measurements/round23-lane2-2026-12-13.md): CR LF, an empty text, CR LF, back at P+1 with
+         * A D T X as loaded */
+        {
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 041102; c.d = 2; c.t = 3; c.x = 4;
+            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 064;
+            out_len = 0; out_text[0] = '\0';
+            mon_file_table_set_console(&capture_console);
+            const MonResult r = mon_nd100_dispatch(&ctx, &c);
+            mon_file_table_set_console(NULL);
+            check(r == MON_SUCCESS && !ctx.halt_requested && strcmp(out_text, "\r\n\r\n") == 0 && c.a == 041102 &&
+                      c.t == 3 && c.x == 4,   /* D: MPAL gave 2, as loaded; ndmonlib gives the code (BUGS.md M134) */
+                  "ND-100 64B A 41102B: an empty text, back with A D T X as loaded (MPAL)");
         }
 
         /* 65B from an ND-500 program (nd-lang probes G65A to G65F on lane 2) */
@@ -5020,6 +5037,29 @@ static void test_nd100_device0_line_reader(void) {
     er = nd100_inbt0(&ctx, &c);
     check(er == MON_SUCCESS && ctx.halt_requested && ctx.program_ended && !ctx.user_break && out_len == 0,
           "ND-100 1B device 0: ESCAPE as the first key ends the program (lane 2)");
+    /* ESCAPE while MONED reads, with a 300B handler on (nd-lang probe MPAC, lane 2,
+     * docs/measurements/round22-lane2-2026-12-13.md section 6): the program went on at its handler with
+     * A 4, T 4214B, X the handler, L 177777B and D 026125B - the return address into EDIT's loop that
+     * ETCI keeps in D (NDInsight L07 carve S3CP-PARSER TCI-ETCI.md, 027127B COPY SL DD, called from
+     * 026124B) - not the program's D; no stop, no end. */
+    mon_session()->moned_on = false;
+    mon_set_user_escape_handler(1, true, 044u);
+    memset(&ctx, 0, sizeof ctx);
+    in503_text = "AB"; in503_pos = 0;
+    out_len = 0; out_text[0] = 0;
+    mon_file_table_set_console(&peek503_console);
+    er = nd100_inbt0(&ctx, &c);
+    while (er == MON_SUCCESS && !ctx.halt_requested && !ctx.escape_to_handler && ctx.wait_requested &&
+           in503_text[in503_pos] != '\0') {
+        ctx.wait_requested = 0;
+        er = nd100_inbt0(&ctx, &c);
+    }
+    check(er == MON_SUCCESS && !ctx.halt_requested && ctx.escape_to_handler && ctx.escape_p == 044u &&
+              ctx.escape_a == 4u && ctx.escape_t == 04214u && ctx.escape_x == 044u && ctx.escape_l == 0177777u &&
+              ctx.escape_set_d && ctx.escape_d == 026125u && !mon_session()->moned_on,
+          "ND-100 1B device 0: ESCAPE with a 300B handler goes to the handler with D 026125B (lane 2, MPAC)");
+    mon_set_user_escape_handler(1, false, 0u);
+    memset(&ctx, 0, sizeof ctx);
     mon_file_table_set_console(&in503_console);
     mon_session()->moned_on = false;
     in503_text = ""; in503_pos = 0;

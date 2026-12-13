@@ -206,6 +206,13 @@ typedef struct MonContext {
      * handler's address, L 177777B, D the program's D (EUSLB); the call did not come back. */
     int escape_to_handler;
     uint16_t escape_p, escape_a, escape_t, escape_x, escape_l;
+    /* With escape_to_handler: when escape_set_d is set, D is set to escape_d too. ESCAPE while MONED
+     * reads device 0 (1B) breaks MONED's own MON 1 in ETCI, and ETCI keeps its return address into
+     * EDIT's loop in D (NDInsight L07 carve S3CP-PARSER TCI-ETCI.md: 027127B COPY SL DD, called from
+     * 026124B), so the handler gets D 026125B (nd-lang probe MPAC on lane 2,
+     * docs/measurements/round22-lane2-2026-12-13.md section 6). In every other state D stays. */
+    int escape_set_d;
+    uint16_t escape_d;
 
     /* Blocking-read suspend: a handler sets wait_requested when a terminal/INBT
      * read finds no input. The MON call is NOT committed - the CPU rewinds PC to

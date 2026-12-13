@@ -6,6 +6,7 @@
 # stopped the program with ERROR 14 OUTSIDE SEGMENT BOUNDS: SINTRAN's lookup reads past its tables),
 # 127252B through 65B (nd-lang probe MONRE), and 177777B (MONPC through 64B, MONQT through 65B). Codes measured on both boots gave the same text.
 # Results: nd-lang docs/measurements/moncall-64b-65b-codes-above-377b-2026-12-11.md.
+# Added one by one: 41102B through 64B (nd-lang probe MPAL) and 106160B through 65B (probe MPAN), docs/measurements/round23-lane2-2026-12-13.md.
 # One line per code: the code in octal, a TAB, the text exactly as printed (between the CR LF
 # before it and the CR LF after it; trailing blanks kept). A code not in this file was not measured.
 400	
@@ -711,6 +712,7 @@
 40700	
 41000	
 41100	
+41102	
 41200	
 41300	
 41400	
@@ -1007,6 +1009,7 @@
 105700	
 106000	
 106100	
+106160	
 106200	
 106300	
 106400	

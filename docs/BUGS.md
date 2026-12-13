@@ -8,6 +8,24 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M134 - 64B with a code above 377B: D after the call (open, 2026-12-13)
+
+64B from an ND-100 program with A 41102B (the code ID-SERVICE-B03 gives) printed CR LF, an empty text, CR LF and
+came back at P+1 with A 41102B and D T X as loaded (D 2; nd-lang probe MPAL on lane 2,
+`docs/measurements/round23-lane2-2026-12-13.md`). For codes 1 to 377B SINTRAN III leaves the code in D (probes
+MONPC, MONUA), and ndmonlib does that for every code, so for 41102B it gives D 41102B where SINTRAN III gave D as
+loaded. Which codes above 377B keep D and why was not read in the ERMSG/QERMS carve. The text and the return are
+built (metadata/sintran_error_texts_high.txt); the test leaves D out and names this entry.
+
+## M133 - ESCAPE in MONED with a 300B handler: the bytes typed before it (open, 2026-12-13)
+
+ESCAPE while MONED reads device 0 (1B) with a 300B handler on now goes to the handler with A 4, T 4214B, X the
+handler, L 177777B and D 026125B (`src/handlers/mon_1B_InByte.c`, moned_escape; D is ETCI's return address into
+EDIT's loop, L07 carve S3CP-PARSER TCI-ETCI.md 027127B; nd-lang probe MPAC, `docs/measurements/round22-lane2-2026-12-13.md`
+section 6). Not built: on lane 2 the AB typed into MONED before the ESCAPE came in front of the next @ command
+line (LOGOUT was read as ABLOGOUT). EDIT's start (026107B-026117B) copies the new line to the old line, which
+does not explain it; where SINTRAN III keeps the bytes was not found. ndmonlib drops them.
+
 ## M132 - the XMSG kernel keeps two records of each port and task: its own and SINTRAN's tables (open, 2026-12-13)
 
 The kernel's live state is in `src/support/mon_xmsg.c`: XmsgPort, XmsgTask and XmsgMessage (since 9958c50,

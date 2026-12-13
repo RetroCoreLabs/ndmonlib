@@ -60,7 +60,7 @@ MonResult mon_1B_InByte(MonContext* ctx) {
  * the program (moned_escape); a line reaching index 150B is cut as CWRIT cuts it (cut_long in
  * mon_line_edit.h, EDIT.md section 4); the cases of both not measured stop by name.
  * Returns 1 when the line is in the command buffer, 0 when the call waits, -1 on an error or a stop,
- * 2 when ESCAPE ended the program. */
+ * 2 when ESCAPE ended the program, 3 when it went to the program's 300B handler. */
 static void moned_off(MonSession* s) {
     s->moned_on = false;
     s->line_edit.cut_long = false;   /* the @ prompt shares the editor: its front end sets the cut itself */
@@ -75,10 +75,19 @@ static void moned_off(MonSession* s) {
  * RETURN there with AMBIGUOUS COMMAND (why not read), not built (BUGS.md M112). */
 static int moned_escape(MonContext* ctx, MonSession* s) {
     moned_off(s);
-    if (mon_get_user_escape_enabled(1)) {
-        mon_request_halt(ctx, "InByte (1B) device 0: ESCAPE while MONED read the line with a user escape "
-                              "handler (300B) on: not measured");
-        return -1;
+    if (mon_escape_handler_take(ctx)) {
+        /* With a 300B handler on (nd-lang probe MPAC on lane 2, docs/measurements/round22-lane2-2026-12-13.md
+         * section 6): the program went on at its handler with A 4, T 4214B, X the handler, L 177777B as for
+         * an ESCAPE into a 300B handler in the other states (EUSLA, EUSLB), and D 026125B. The ESCAPE broke
+         * MONED's own MON 1 in ETCI, and ETCI keeps its return address into EDIT's loop in D (NDInsight L07
+         * carve S3CP-PARSER TCI-ETCI.md: 027127B COPY SL DD, ETCI called from 026124B). 301B then took
+         * the skip with A 0 (the handler's own 301B; mon_301B). Not built: on lane 2 the bytes typed into
+         * MONED before the ESCAPE ("AB") came in front of the next @ command line; where SINTRAN keeps
+         * them was not read in the carve (EDIT's start at 026107B-026117B copies the new line to the old
+         * line, which does not explain it), so they are dropped here (BUGS.md M133). */
+        ctx->escape_set_d = 1;
+        ctx->escape_d = 026125u;
+        return 3;
     }
     mon_end_program(ctx, "InByte (1B) device 0: ESCAPE while MONED read the line, the program ends");
     return 2;
@@ -204,6 +213,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
          * and device 0 gives that line. */
         const int r = moned_read_line(ctx);
         if (r < 0) return MON_ERROR;
+        if (r == 3) return MON_SUCCESS;   /* ESCAPE went to the 300B handler: no answer, not committed */
         if (r == 2) {   /* ESCAPE ended the program (as 400B's end) */
             mon_set_success(ctx);
             return MON_SUCCESS;
