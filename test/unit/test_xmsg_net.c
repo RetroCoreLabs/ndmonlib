@@ -268,6 +268,12 @@ static void test_against_capture_node(void)
     CHECK(letter(k_a, CLIENT, port, dlo_other, sizeof dlo_other, MON_XF_OPT_SEC, &why) == 1);
     const uint8_t dlo_other_reply[] = {0x01, 0x1A, 0x00, 0x00};
     CHECK(answer_is(k_a, CLIENT, port, dlo_other_reply, sizeof dlo_other_reply));
+    /* XSDLO with number 0 (L07 077-S3XROU, XSDLO handler 011444: 011455 calls 010260, which makes the
+     * 16-bit number, and 011456-011457 JAF 2 / LDA ,B -171 take the local system number for a 0) is
+     * compared as the local number and answered 0. */
+    const uint8_t dlo_zero[] = {0x01, 0x53, 0x00, 0x08, 0x01, 0x02, 0x00, 0x00, 0x02, 0x02, 0x00, 0x00};
+    CHECK(letter(k_a, CLIENT, port, dlo_zero, sizeof dlo_zero, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(answer_is(k_a, CLIENT, port, dlo_reply, sizeof dlo_reply));
 
     /* DEFINE-SYSTEM-ROUTE,,LANEB,SINTRANX with both named and no link (section 4): 200 via 900 is
      * answered 01 00 00 00. Here 907 via 906, both named first; the routes are dropped after. */

@@ -3782,3 +3782,9 @@ before).
 Still open: which rows that list holds and what word 1 bit 0 marks. Lane 2 answered the local row LANEB 200/1
 with LANEA 100 defined, so the LANEA row is either not in the list or not marked; not read. Until it is, the
 no-parameter rule in `serve_gni` stays the measured one.
+
+Carved further 2026-12-13 (same NDInsight page, section 4): B-171 is the local system number, stored by
+XSDLO (handler 011444, 011471); XSDLO takes a parameter 1 of 0 as that number (011456-011457), so
+`DEFINE-LOCAL-SYSTEM 0` is answered 0 and not XRSYD. `serve_dlo` does so now (test `xmsg_net`, the
+`dlo_zero` letter got 01 1A 00 00 before). Word 1 bit 1 marks a service (XSCRS sets it, word 2 = the
+service points), which is the `03 02 <seats>` parameter 3 `serve_gni` already writes for a connection port.

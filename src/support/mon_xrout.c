@@ -439,6 +439,9 @@ static int serve_dlo(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
         *why = "XROUT: XSDLO not of the form 1 number, 2 zero (DEFINE-LOCAL-SYSTEM's): not measured";
         return MON_XMSG_NOT_BUILT;
     }
+    /* Number 0 is the local number: L07 077-S3XROU, XSDLO handler 011444, 011456-011457 (JAF 2;
+     * LDA ,B -171, B-171 the local system number XSDLO itself stores at 011471). */
+    if (number == 0u) number = mon_xmsg_system_number_of(k);
     return answer(k, b, (uint8_t)(number == mon_xmsg_system_number_of(k) ? XR_SOK : XR_SYD), 1);
 }
 
