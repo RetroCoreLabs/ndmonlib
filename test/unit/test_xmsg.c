@@ -1057,6 +1057,7 @@ static void test_xrout_xsgsy(void)
     const char *why = NULL;
     MonXmsgReceived r;
     CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    CHECK(mon_xmsg_set_privileged(k, CLIENT, 1) == 1);   /* XMSG-COMMAND gives XFPRV first: XSDRN needs it */
     xsgsy_case(k, cp, 0u, 100u, 4u, 100u);     /* run A: no set-up */
     xsgsy_case(k, cp, 150u, 0u, 0u, 0u);
 
@@ -1128,6 +1129,7 @@ static void test_xrout_remove_route(void)
     MonXmsg *k = mon_xmsg_start(100u, test_atim2);
     uint16_t cp = 0;
     CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    CHECK(mon_xmsg_set_privileged(k, CLIENT, 1) == 1);   /* XMSG-COMMAND gives XFPRV first: XSDRN needs it */
     xrout_answer(k, cp, drn_laneb, 16u, ok);
     xrout_answer(k, cp, drn_sintranx, 18u, ok);
     xrout_answer(k, cp, drn_laneb300, 16u, ddf);
@@ -1159,6 +1161,7 @@ static void test_xrout_second_name(void)
     const char *why = NULL;
     MonXmsgReceived r;
     CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    CHECK(mon_xmsg_set_privileged(k, CLIENT, 1) == 1);   /* XMSG-COMMAND gives XFPRV first: XSDRN needs it */
     xrout_answer(k, cp, drn_laneb, 16u, ok);
     xrout_answer(k, cp, drn_other, 16u, ok);
     CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
@@ -1196,6 +1199,7 @@ static void test_xrout_gni_no_parameter_own_name(void)
     MonXmsgReceived r;
     mon_xmsg_set_name(k, "LANEB");
     CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+    CHECK(mon_xmsg_set_privileged(k, CLIENT, 1) == 1);   /* XMSG-COMMAND gives XFPRV first: XSDRN needs it */
     xrout_answer(k, cp, drn_lanea, 16u, ok);
     CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
     CHECK(mon_xmsg_write(k, CLIENT, 0u, gni, 4u, 0, &w) == 1 && w == 4u);

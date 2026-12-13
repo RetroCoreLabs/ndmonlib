@@ -419,6 +419,7 @@ static void part_two_systems(void) {
 
     uint16_t cport = 0;
     check(mon_xmsg_open(ka, CONN, &cport) == 1, "CONNECT-TO's port on 100");
+    check(mon_xmsg_set_privileged(ka, CONN, 1) == 1, "XMSG-COMMAND's XFPRV on 100");
     uint8_t b[128];
     uint32_t n = 0, from = 0;
     /* DEF-REMOTE,,D901 901 and START-LINK on 100, the letters of nd-lang probe MONYQ. */

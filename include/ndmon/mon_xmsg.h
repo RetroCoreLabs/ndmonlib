@@ -171,6 +171,16 @@ MonXmsgTask mon_xmsg_port_owner(const MonXmsg *k, uint16_t port);
  * of the owner's RT description. 1 when set, 0 otherwise or for a closed port. */
 void mon_xmsg_port_set_nd500(MonXmsg *k, uint16_t port);
 int mon_xmsg_port_nd500(const MonXmsg *k, uint16_t port);
+/* XFPRV: the task is privileged (on not 0) or no longer (on 0). Lane 2 (nd-lang probes MONZL and
+ * MONZM, nd-lang docs/measurements/xsdrn-take-away-lane2-2026-12-13.md): after a program's XFPRV with
+ * A -1, XROUT's XFM2P of the program's port, opened before the XFPRV, answered T 2; without the
+ * XFPRV, T 1. XMSG-COMMAND and XROUT call XFPRV before XFOPN and XFM2P of their ports answered T 2
+ * too, so it holds for the task's ports opened before and after it. XFPRV with A 0 taking it back
+ * is the Communication Guide's (ND-60.134.2 4.5.1), not measured. 1, or an XE error or
+ * MON_XMSG_NOT_BUILT (no room for the task record). */
+int mon_xmsg_set_privileged(MonXmsg *k, MonXmsgTask task, int on);
+/* 1 when the open port port (1-based) belongs to a task that is privileged (XFPRV), else 0. */
+int mon_xmsg_port_privileged(MonXmsg *k, uint16_t port);
 /* XFP2M: the magic number of one of the task's ports (0 = default). 1 or an XE error. */
 int mon_xmsg_p2m(MonXmsg *k, MonXmsgTask task, uint16_t port, uint32_t *magic);
 /* XFM2P: port and system of a magic number. 1 (remote), 2 (a local port) or an XE error. The
@@ -465,6 +475,8 @@ typedef struct MonXroutRemote {
     uint8_t  len;
     uint8_t  is_friend;     /* XSDAT sub-service 1 (DEFINE-FRIEND-SYSTEM) */
     uint16_t number;
+    uint16_t seq;           /* the low half of the row's key (number, seq), 1..127, written once when
+                             * the name is given (L07 077-S3XROU 005741-005756, 020061-020064) */
     uint8_t  name[MON_XROUT_NAME_MAX];
 } MonXroutRemote;
 /* XSDSY (74, DEFINE-SYSTEM-ROUTE): system is reached via the system via. */

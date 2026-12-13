@@ -56,6 +56,7 @@ typedef struct XmsgTask {
     MonXmsgTask id;
     uint16_t current;       /* current message index, NO_INDEX when none */
     uint32_t alloc_size;    /* XFALM: the size of its allocated messages, 0 when none */
+    uint8_t  privileged;    /* XFPRV with A not 0: XFM2P of its ports answers T 2 (mon_xmsg_set_privileged) */
 } XmsgTask;
 
 struct MonXmsg {
@@ -415,6 +416,24 @@ void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task)
     }
     XmsgTask *t = task_of(k, task, 0);
     if (t) memset(t, 0, sizeof *t);
+}
+
+int mon_xmsg_set_privileged(MonXmsg *k, MonXmsgTask task, int on)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgTask *t = task_of(k, task, 1);
+    if (!t) return MON_XMSG_NOT_BUILT;
+    t->privileged = on ? 1u : 0u;
+    return 1;
+}
+
+int mon_xmsg_port_privileged(MonXmsg *k, uint16_t port)
+{
+    if (!k || port == 0u || port > MON_XMSG_PORTS) return 0;
+    const XmsgPort *p = &k->ports[port - 1u];
+    if (!p->open) return 0;
+    const XmsgTask *t = task_of(k, p->owner, 0);
+    return (t && t->privileged) ? 1 : 0;
 }
 
 MonXmsgTask mon_xmsg_port_owner(const MonXmsg *k, uint16_t port)

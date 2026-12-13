@@ -275,6 +275,18 @@ static void test_against_capture_node(void)
     CHECK(letter(k_a, CLIENT, port, dlo_zero, sizeof dlo_zero, MON_XF_OPT_SEC, &why) == 1);
     CHECK(answer_is(k_a, CLIENT, port, dlo_reply, sizeof dlo_reply));
 
+    /* XSDRN from a program that has not given XFPRV: lane 2 answered XRPRV 10 (nd-lang probe MONZL,
+     * docs/measurements/xsdrn-take-away-lane2-2026-12-13.md section 1; XROUT's XFM2P of the port
+     * gave T 1). XROUT checks before it reads a parameter (L07 077-S3XROU 005707, routine 020156). */
+    const uint8_t drn_priv[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '9', '0', '6', 0x02, 0x02, 0x03, 0x8A};
+    CHECK(letter(k_a, CLIENT, port, drn_priv, sizeof drn_priv, MON_XF_OPT_SEC, &why) == 1);
+    const uint8_t drn_prv[] = {0x01, 0x0A, 0x00, 0x00};
+    CHECK(answer_is(k_a, CLIENT, port, drn_prv, sizeof drn_prv));
+    CHECK(mon_xmsg_port_privileged(k_a, port) == 0);
+    /* XMSG-COMMAND gives XFPRV first (lane 2 MON trace): the client does the same from here on. */
+    CHECK(mon_xmsg_set_privileged(k_a, CLIENT, 1) == 1);
+    CHECK(mon_xmsg_port_privileged(k_a, port) == 1);
+
     /* DEFINE-SYSTEM-ROUTE,,LANEB,SINTRANX with both named and no link (section 4): 200 via 900 is
      * answered 01 00 00 00. Here 907 via 906, both named first; the routes are dropped after. */
     const uint8_t drn906[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '9', '0', '6', 0x02, 0x02, 0x03, 0x8A};
@@ -333,6 +345,32 @@ static void test_against_capture_node(void)
     CHECK(letter(k_a, CLIENT, port, drn_none, sizeof drn_none, MON_XF_OPT_SEC, &why) == 1);
     const uint8_t drn_mmp[] = {0x01, 0x06, 0x00, 0x00};
     CHECK(answer_is(k_a, CLIENT, port, drn_mmp, sizeof drn_mmp));
+    /* A defined name taken away, with no link and no route (lane 2, probe MONZM after XFPRV, section 2
+     * of the same file): XSDRN "LANEB" 00 00, then XSGIN "LANEB" 00 02 (XRUNN), XSDRN "LANEB" again
+     * 00 02, and DEFINE-REMOTE-NAME,,LANEB,200 Ok once more. Here D901, then D902 for 901 as a second
+     * name before it is taken away: D902 keeps key 901/2 and D901, given again, takes 901/1, the lowest
+     * free (L07 077-S3XROU 005741-005756). */
+    const uint8_t drn902[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '9', '0', '2', 0x02, 0x02, 0x03, 0x85};
+    CHECK(letter(k_a, CLIENT, port, drn902, sizeof drn902, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(answer_is(k_a, CLIENT, port, drn_reply, sizeof drn_reply));
+    const uint8_t drn_away901[] = {0x01, 0x49, 0x00, 0x06, 0xFF, 0x04, 'D', '9', '0', '1'};
+    CHECK(letter(k_a, CLIENT, port, drn_away901, sizeof drn_away901, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(answer_is(k_a, CLIENT, port, drn_reply, sizeof drn_reply));
+    const uint8_t gin901[] = {0x01, 0x52, 0x00, 0x06, 0xFF, 0x04, 'D', '9', '0', '1'};
+    CHECK(letter(k_a, CLIENT, port, gin901, sizeof gin901, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(answer_is(k_a, CLIENT, port, drn_unn, sizeof drn_unn));
+    CHECK(letter(k_a, CLIENT, port, drn_away901, sizeof drn_away901, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(answer_is(k_a, CLIENT, port, drn_unn, sizeof drn_unn));
+    const uint8_t gni901[] = {0x00, 0x45, 0x00, 0x06, 0x01, 0x04, 0x03, 0x85, 0x00, 0x00};
+    CHECK(letter_sized(k_a, CLIENT, port, gni901, sizeof gni901, 32u, MON_XF_OPT_SEC, &why) == 1);
+    const uint8_t gni902_reply[] = {0x00, 0x00, 0x00, 0x0C, 0x01, 0x04, 0x03, 0x85, 0x00, 0x02, 0xFE, 0x04, 'D', '9', '0', '2'};
+    CHECK(answer_is(k_a, CLIENT, port, gni902_reply, sizeof gni902_reply));
+    CHECK(letter(k_a, CLIENT, port, drn, sizeof drn, MON_XF_OPT_SEC, &why) == 1);
+    CHECK(answer_is(k_a, CLIENT, port, drn_reply, sizeof drn_reply));
+    CHECK(letter_sized(k_a, CLIENT, port, gni901, sizeof gni901, 32u, MON_XF_OPT_SEC, &why) == 1);
+    const uint8_t gni901_reply[] = {0x00, 0x00, 0x00, 0x0C, 0x01, 0x04, 0x03, 0x85, 0x00, 0x01, 0xFE, 0x04, 'D', '9', '0', '1'};
+    CHECK(answer_is(k_a, CLIENT, port, gni901_reply, sizeof gni901_reply));
+    CHECK(to_peer.len == 0u);   /* nothing on the line */
 
     /* START-LINK,1360,,,-1,, */
     const uint8_t lki[] = {0x01, 0x4C, 0x00, 0x0A, 0x01, 0x02, 0x02, 0xF0, 0x04, 0x04, 0x00, 0x00, 0xFF, 0xFF};
@@ -1055,6 +1093,7 @@ static void test_long_message(void)
 
     uint16_t port = 0;
     CHECK(mon_xmsg_open(k_a, CLIENT, &port) == 1);
+    CHECK(mon_xmsg_set_privileged(k_a, CLIENT, 1) == 1);   /* XMSG-COMMAND's XFPRV */
     uint32_t my_magic = 0;
     CHECK(mon_xmsg_p2m(k_a, CLIENT, port, &my_magic) == 1);
 
@@ -1183,6 +1222,7 @@ static void test_xsgsy_about_this_system(void)
 
     uint16_t port = 0;
     CHECK(mon_xmsg_open(k_a, CLIENT, &port) == 1);
+    CHECK(mon_xmsg_set_privileged(k_a, CLIENT, 1) == 1);   /* XMSG-COMMAND's XFPRV */
     const uint8_t drn[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '1', '0', '0', 0x02, 0x02, 0x00, 0x64};
     CHECK(letter(k_a, CLIENT, port, drn, sizeof drn, MON_XF_OPT_SEC, &why) == 1);
     CHECK(drop_answer(k_a, CLIENT, port));
@@ -1442,6 +1482,7 @@ static void test_full_window(void)
 
     uint16_t port = 0;
     CHECK(mon_xmsg_open(k_a, CLIENT, &port) == 1);
+    CHECK(mon_xmsg_set_privileged(k_a, CLIENT, 1) == 1);   /* XMSG-COMMAND's XFPRV */
     /* DEF-REMOTE, START-LINK, DEFINE-FRIEND-SYSTEM for system 100, as in part 4 */
     const uint8_t drn[] = {0x01, 0x49, 0x00, 0x0A, 0xFF, 0x04, 'D', '1', '0', '0', 0x02, 0x02, 0x00, 0x64};
     CHECK(letter(k_a, CLIENT, port, drn, sizeof drn, MON_XF_OPT_SEC, &why) == 1);

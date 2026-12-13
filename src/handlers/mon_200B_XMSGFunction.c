@@ -587,7 +587,9 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             }
             x = (uint16_t)((rt->address - XMSG_RT_INDEX_0) / MON_RT_WORDS);
         }
-        a->RegT = 1u;                                    /* G513K 3, 4, 5 (local), 6 (another system) */
+        /* G513K 3, 4, 5 (local), 6 (another system). T 2 for a port of a privileged task: lane 2 XROUT's
+         * XFM2P of a port whose program gave XFPRV, MFM2P 127027B (bit 6 of the port block's word 1). */
+        a->RegT = (st == 2 && mon_xmsg_port_privileged(k, port)) ? 2u : 1u;
         a->RegA = port;
         a->RegD = system;
         a->RegX = x;
@@ -737,6 +739,15 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         const MonSession *s = mon_session();
         if (s->rt_program == NULL && strcmp(s->user, "SYSTEM") != 0) {
             snprintf(text, sizeof text, "XFPRV from user %s: the answer is known only for user SYSTEM", s->user);
+            return stop(ctx, text);
+        }
+        /* The task is privileged from here on: XROUT's XFM2P of its port then answered T 2 (nd-lang
+         * probes MONZL, MONZM; mon_xmsg_set_privileged). A 0 takes it back (guide, not measured). */
+        const MonXmsgTask task = mon_xmsg_session_task(s);
+        if (task == 0u) return stop(ctx, "XFPRV: the session has no XMSG task");
+        const int st = mon_xmsg_set_privileged(mon_xmsg_system(), task, (a->InA & 0xFFFFu) != 0u);
+        if (st != 1) {
+            snprintf(text, sizeof text, "XFPRV: the task's record could not be kept (%d)", st);
             return stop(ctx, text);
         }
         a->RegT = 1u;

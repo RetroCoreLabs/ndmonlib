@@ -36,9 +36,11 @@ int mon_tadadm_service_start(MonTadadmService *s, MonXmsg *k, const char **why) 
     }
     s->k = k;
     mon_tadadm_start(&s->adm);
-    /* 1. XFPRV with A = -1: T 1 on lane 2; what privilege allows is used by no function built here, so
-     *    nothing is kept (as the MON 200B door). 2. XFOPN, XFP2M. */
-    int st = mon_xmsg_open(k, MON_TADADM_TASK, &s->port);
+    /* 1. XFPRV with A = -1: T 1 on lane 2; the task is privileged from then on, as through the MON 200B
+     *    door (mon_xmsg_set_privileged: XFM2P of its ports answers T 2). 2. XFOPN, XFP2M. */
+    int st = mon_xmsg_set_privileged(k, MON_TADADM_TASK, 1);
+    if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFPRV", st);
+    st = mon_xmsg_open(k, MON_TADADM_TASK, &s->port);
     if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFOPN", st);
     st = mon_xmsg_p2m(k, MON_TADADM_TASK, s->port, &s->magic);
     if (st != 1) return stop_text(why, text, sizeof text, "TADADM's XFP2M", st);

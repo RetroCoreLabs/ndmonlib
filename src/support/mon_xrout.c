@@ -62,6 +62,7 @@
 #define XR_DDF 3u      /* XRDDF: another port already has this name */
 #define XR_MMP 6u      /* XRMMP: missing mandatory parameter; XMSG-PL-VALUES-L.INCL line 252 */
 #define XR_UNM 7u      /* XRUNM: unknown magic number; XMSG-PL-VALUES-L.INCL line 253 */
+#define XR_PRV 10u     /* XRPRV: caller was not privileged; XMSG-PL-VALUES-L.INCL line 256 */
 #define XR_ISY 11u     /* XRISY: illegal system number parameter (RetroIO XroutError) */
 #define XR_NRO 12u     /* XRNRO: no access to remote system (RetroIO XroutError) */
 #define XR_NCO 46u     /* XRNCO: no connection to this system, unknown status (RetroIO XroutError) */
@@ -230,18 +231,16 @@ static int serve_gni(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
     /* The names XSDRN gave other systems are rows too, port word 1: lane 2's LIST-SYSTEMS walk gave
      * 200/1 LANEB, 900/1 SINTRANX, 901/1 RETROIO after the local named ports (section 5). A second
      * name for the same number is the next port word: LANEB then OTHER for 200 gave 200/1 LANEB and
-     * 200/2 OTHER, and LIST-SYSTEMS printed "LANEB (OTHER)" (section 9). Names are never taken out,
-     * so the table's order is the order they were given. */
+     * 200/2 OTHER, and LIST-SYSTEMS printed "LANEB (OTHER)" (section 9). The low half is the row's
+     * key, written once when the name is given (MonXroutRemote.seq), so taking a name away does not
+     * renumber the others. */
     const MonXroutNet *net = mon_xmsg_xrout_net(k);
     /* no parameter and a local name: the local row is the answer (above), no other system's row */
     const int own_only = first_system && local_name[0] != '\0';
     for (uint32_t i = 0; i < MON_XROUT_REMOTES && !own_only; i++) {
         const MonXroutRemote *r = &net->remotes[i];
         if (!r->used) continue;
-        uint32_t word = 1u;
-        for (uint32_t j = 0; j < i; j++)
-            if (net->remotes[j].used && net->remotes[j].number == r->number) word++;
-        const uint32_t m = ((uint32_t)r->number << 16) | word;
+        const uint32_t m = ((uint32_t)r->number << 16) | r->seq;
         if (m < q || (best_name != NULL && m >= best)) continue;
         best = m;
         best_name = (const char *)r->name;
@@ -458,12 +457,44 @@ static int serve_drn(MonXmsg *k, const uint8_t *b, uint32_t n, const char **why)
      * name (017663) and looks for the row with it (021111); 006000-006004: no row, status 2; a row:
      * its word 1 bit 0 cleared (006005-006007), routine 021216 called, status 0; NDInsight
      * SINTRAN/XMSG/DOC/xrout-functions/105B-XSGNI/README.md section 5). Not measured on lane 2. */
+    /* Before any parameter, 005707 calls 020156: for a letter from a local port XROUT asks XFM2P of
+     * the sender (020222-020223) and goes on only with T 2, a privileged port; any other T answers
+     * XRPRV 10 (020224-020240, entry 020156 leaves 020151 at 0). Lane 2: probe MONZL without XFPRV
+     * got 00 0A 00 00 for a defined name, its port's XFM2P T 1; MONZM after XFPRV went through, T 2
+     * (nd-lang docs/measurements/xsdrn-take-away-lane2-2026-12-13.md). From another system the
+     * routine takes another path (020177-020221), not read. */
+    {
+        uint16_t from = 0, random = 0;
+        const int local = mon_xmsg_route_from(k, &from, &random);
+        if (local != 1) {
+            *why = local == 0 ? "XROUT: XSDRN from another system or a closed port: its privilege check (020177-020221) is not read"
+                              : "XROUT: XSDRN with no letter held";
+            return MON_XMSG_NOT_BUILT;
+        }
+        if (!mon_xmsg_port_privileged(k, (uint16_t)(from + 1u))) return answer(k, b, (uint8_t)XR_PRV, 1);
+    }
     if (letter_count(b, n) == 0) return answer(k, b, (uint8_t)XR_MMP, 1);
     if (letter_count(b, n) == 1 && letter_name(b, n, name, sizeof name, &len)) {
-        if (!find_remote(k, name, len)) return answer(k, b, (uint8_t)XR_UNN, 1);
-        *why = "XROUT: XSDRN taking a defined name away: what 021216 then does with the row (its call 015226) "
-               "is not read";
-        return MON_XMSG_NOT_BUILT;
+        MonXroutRemote *r = find_remote(k, name, len);
+        if (!r) return answer(k, b, (uint8_t)XR_UNN, 1);
+        /* A defined name: word 1 bit 0 cleared and 021216 called (006005-006012). 021216 calls 015226,
+         * which looks for a record among the 76B-word records of B-166 words 42-43 with bits 15 and
+         * 13 of word 1 set and words 25-26 = the row's key; none: the row is unlinked and freed. What
+         * those records are, and what the other branch (word 2 := 5, routine 137302) does, is not
+         * read. Lane 2 took LANEB away with no link, no route and no friend system (probe MONZM):
+         * XSDRN 00 00, then XSGIN LANEB 00 02 and the name could be given again. Only that state is
+         * built. */
+        const MonXroutNet *net = mon_xmsg_xrout_net(k);
+        int routes = 0;
+        for (uint32_t i = 0; i < MON_XROUT_ROUTES; i++)
+            if (net->routes[i].used) routes = 1;
+        if (net->links != 0u || routes || r->is_friend) {
+            *why = "XROUT: XSDRN taking a defined name away with a link, a route or a friend system: what 015226 "
+                   "finds then is not read (only the state with none was measured)";
+            return MON_XMSG_NOT_BUILT;
+        }
+        memset(r, 0, sizeof *r);
+        return answer(k, b, (uint8_t)XR_SOK, 1);
     }
     if (letter_count(b, n) != 2 || !letter_name(b, n, name, sizeof name, &len) || !letter_int(b, n, 2, &number)) {
         *why = "XROUT: XSDRN not of the form -1 name, 2 number (DEF-REMOTE's): not measured";
@@ -509,10 +540,25 @@ int mon_xrout_define_remote(MonXmsg *k, const char *name, uint16_t number, const
         *why = "XROUT: XSDRN with the table of remote systems full: not measured";
         return MON_XMSG_NOT_BUILT;
     }
+    /* The key's low half: the lowest sequence 1..127 no row of that system holds (L07 077-S3XROU
+     * 005741-005756: start at 1, one more while 020271 finds a row with the key, masked 177B; all
+     * 127 taken is status 34B, not measured). */
+    uint16_t seq = 1u;
+    for (;;) {
+        int taken = 0;
+        for (uint32_t i = 0; i < MON_XROUT_REMOTES; i++)
+            if (net->remotes[i].used && net->remotes[i].number == number && net->remotes[i].seq == seq) taken = 1;
+        if (!taken) break;
+        if (++seq > 0177u) {
+            *why = "XROUT: XSDRN with all 127 keys of a system taken (status 34B): not measured";
+            return MON_XMSG_NOT_BUILT;
+        }
+    }
     memset(room, 0, sizeof *room);
     room->used = 1u;
     room->len = (uint8_t)len;
     room->number = number;
+    room->seq = seq;
     memcpy(room->name, name, len);
     return 1;
 }

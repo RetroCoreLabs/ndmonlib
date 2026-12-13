@@ -3819,3 +3819,25 @@ The name keys stay as given: a row's key (words 3-4) is written once, by 017775,
 does not renumber the others; `serve_gni`'s count of earlier names gives the same keys only while no
 name is taken away, and taking a defined name away still stops by name. Open: 015226, whether B-136 is
 000102 (B not read), 017663's length word.
+
+Round 12, 2026-12-13 (NDInsight XSGNI page section 5; nd-lang
+`docs/measurements/xsdrn-take-away-lane2-2026-12-13.md`). 015226 read: it looks among the 76B-word records
+between words 42 and 43 of the block at B-166 for one with bits 15 and 13 of word 1 set and words 25-26 =
+the row's key; none: normal return, and 021216 unlinks and frees the row. B is 000240 (start-up 001626,
+and every MON 200B XROUT made on lane 2 showed B=000240), so B-136 is 000102 and the lists are one.
+Lane 2 also showed that XSDRN is privileged: 005707 calls 020156 before any parameter, which asks XFM2P
+of the sender's port and answers XRPRV 10 unless it gives T 2. A program without XFPRV got `00 0A 00 00`
+for a defined name (probe MONZL; its port's XFM2P T 1); after XFPRV (probe MONZM; T 2) XSDRN with no
+parameter got 6, "NOSUCH" 2, "LANEB" 0, then XSGIN "LANEB" 2, XSDRN "LANEB" again 2, and XMSG-COMMAND
+could give LANEB again. Built: `mon_xmsg_set_privileged` (XFPRV through the door, and the built-in
+TADADM's start-up), XFM2P T 2 for a port of a privileged task, `serve_drn` answering XRPRV to a local
+port that is not privileged and taking a defined name away (the row freed) when there is no link, no
+route and no friend system - the only state measured; with any of them it stops by name, since what the
+76B records are is not read. A remote name's key low half is now kept in the row
+(`MonXroutRemote.seq`, the lowest free 1..127, 005741-005756), so a name taken away does not renumber
+the others and a name given again takes the lowest free key. Tests: `xmsg_net` part 1 (XRPRV, the
+take-away, D902 keeping 901/2 and D901 given again as 901/1; failed before), the XSDRN
+senders in `xmsg`, `xmsg_net` and `tadadm` now give XFPRV first, as XMSG-COMMAND does. Still open: XSDRN
+from another system (020177-020221, stops by name), the 76B records and routine 137302, and the words
+that hold 020154 (007046, 007302, 007572, 010212, 012062, 015346, 016034) or 020156 (011427, besides
+XSDRN's 006013): pool words of other handlers, their calls not read; no other service checks privilege here.
