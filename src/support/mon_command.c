@@ -24,6 +24,7 @@
 #include "ndmon/mon_segments.h"
 #include "ndmon/mon_call_line.h"
 #include "ndmon/mon_line_edit.h"
+#include "ndmon/mon_illegal_call.h" /* mon_nd100_illegal_time_parameter */
 
 #include <stdio.h>
 #include <stdlib.h> /* strtoul */
@@ -410,9 +411,16 @@ static MonResult command_ask(MonContext* ctx, const char* call) {
             return MON_ERROR;
         }
         if (answer[0] == '\0') {
-            /* OPERATOR: the empty message printed (probe MPAT); other commands stop by name */
+            /* OPERATOR: the empty message printed (probe MPAT); HOLD count, then an empty TIME UNIT: (probe MPAW,
+             * round 28): the command body's MON 104B (L07 S3CP 052023B) gets unit 0, so the program ends with
+             * 104B's ERROR 12 at 052024B, the address after that MON; other commands stop by name */
             char ewhy[120];
             s->command_ask_on = false;
+            if (mon_command_hold_empty_unit_nd100(s->command_ask_name, s->command_ask_params)) {
+                mon_nd100_illegal_time_parameter(ctx, 052024u, "HOLD through 70B: an empty TIME UNIT: gave unit 0 "
+                                                 "to the command's 104B, ERROR 12 ILLEGAL TIME PARAMETER");
+                return MON_SUCCESS;
+            }
             if (mon_command_empty_answer_nd100(s->command_ask_name, ewhy, sizeof ewhy) == MON_COMMAND_DONE) {
                 mon_set_success(ctx);
                 return MON_SUCCESS;
@@ -421,11 +429,16 @@ static MonResult command_ask(MonContext* ctx, const char* call) {
             mon_request_halt(ctx, reason);
             return MON_ERROR;
         }
-        /* A comma in OPERATOR's answer is part of the message (probe MPAU: A,B printed as A,B). HOLD 1 with the
-         * answer 2,3 came back at P+1 with no text on lane 2 (probe MPAV) but how long it waited was not
-         * measured, so a comma stops by name for every other command. */
-        if (strchr(answer, ',') != NULL && mon_command_at_door(s->command_ask_name, MON_DOOR_70B_ND100) !=
-                                                mon_command_at_door("OPERATOR", MON_DOOR_70B_ND100)) {
+        /* A comma in OPERATOR's answer is part of the message (probe MPAU: A,B printed as A,B). For HOLD the
+         * answer is read as the rest of the command's parameters: HOLD answered 1,2 at NO. OF UNITS: did not ask
+         * TIME UNIT: and came back at P+1 (probe MPAX, round 28), HOLD 1 answered 2,3 came back at P+1 with no
+         * text (MPAV, round 26); the command body reads two parameters and gives them to 104B (S3CP 052017B), a
+         * third is not read (as at the @ prompt, hold-2026-12-09.md). Every other command: a comma stops by name. */
+        const bool is_hold = mon_command_at_door(s->command_ask_name, MON_DOOR_70B_ND100) ==
+                             mon_command_at_door("HOLD", MON_DOOR_70B_ND100);
+        if (strchr(answer, ',') != NULL && !is_hold &&
+            mon_command_at_door(s->command_ask_name, MON_DOOR_70B_ND100) !=
+                mon_command_at_door("OPERATOR", MON_DOOR_70B_ND100)) {
             s->command_ask_on = false;
             snprintf(reason, sizeof reason, "%s from an ND-100 program: an answer with a comma to the question of %s "
                      "(not measured)", call, s->command_ask_name);
@@ -441,6 +454,12 @@ static MonResult command_ask(MonContext* ctx, const char* call) {
             return MON_ERROR;
         }
         snprintf(s->command_ask_params + have, sizeof s->command_ask_params - have, "%s%s", have ? "," : "", answer);
+        if (is_hold) {
+            /* HOLD's body reads two parameters; the rest of the answer is not read (MPAV: 1 and 2,3) */
+            char* second = strchr(s->command_ask_params, ',');
+            char* third = second ? strchr(second + 1, ',') : NULL;
+            if (third) *third = '\0';
+        }
         char why[120];
         why[0] = '\0';
         const MonCommandFn fn = mon_command_at_door(s->command_ask_name, MON_DOOR_70B_ND100);

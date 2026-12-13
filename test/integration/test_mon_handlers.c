@@ -4993,12 +4993,21 @@ static void test_nd100_70B_questions(void) {
               mon_command_hold_wait_ms() == mon_clock_hold_ms(1, 2),
           "MPAP 3: 70B HOLD asks NO. OF UNITS: and TIME UNIT:, then waits as HOLD 1,2");
     mon_session()->command_hold_on = false;
-    /* an empty answer was not measured: stops by name */
+    /* an empty answer to NO. OF UNITS: was not measured: stops by name */
     in503_text = "\r"; in503_pos = 0;
     r = nd100_70B_at(&ctx, &c, "HOLD'", 0);
     check(r == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "empty answer") != NULL &&
               !mon_session()->command_ask_on,
-          "70B HOLD with an empty answer: not measured, stops by name");
+          "70B HOLD with an empty answer to NO. OF UNITS:: not measured, stops by name");
+    /* HOLD 1, an empty answer to TIME UNIT: (nd-lang probe MPAW, lane 2, round 28,
+     * docs/measurements/round28-lane2-2026-12-13.md): the command body's MON 104B (S3CP 052023B) gets unit 0,
+     * so the program ends with ERROR 12 at 052024B, the address after that MON */
+    out_len = 0; out_text[0] = '\0';
+    in503_text = "\r"; in503_pos = 0;
+    r = nd100_70B_at(&ctx, &c, "HOLD 1'", 0);
+    check(r == MON_SUCCESS && ctx.program_ended && !mon_session()->command_ask_on &&
+              strcmp(out_text, "TIME UNIT: \r\n\r\n  ERROR 12 AT  52024; ILLEGAL TIME PARAMETER\r\n\r\n") == 0,
+          "MPAW: 70B HOLD 1 with an empty answer ends the program with ERROR 12 AT 52024; ILLEGAL TIME PARAMETER");
     /* OPERATOR, an empty answer (nd-lang probe MPAT, lane 2, round 26): MESSAGE: and the RETURN's CR LF, an empty
      * line, ***time TERMINAL 1:, CR LF, the empty message and its CR LF; not asked again; P+1, A D T X as loaded */
     out_len = 0; out_text[0] = '\0';
@@ -5018,12 +5027,22 @@ static void test_nd100_70B_questions(void) {
     check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && strncmp(out_text, "MESSAGE: A,B\r\n\r\n***", 19) == 0 &&
               out_len > strlen(comma_tail) && strcmp(out_text + out_len - strlen(comma_tail), comma_tail) == 0,
           "MPAU: 70B OPERATOR with the answer A,B prints A,B");
-    /* HOLD 1, the answer 2,3 (probe MPAV): back at P+1 on lane 2, the wait not measured: stops by name */
+    /* HOLD 1, the answer 2,3 (probe MPAV, round 26): back at P+1 with no more text; the body reads two
+     * parameters, so it waits as HOLD 1,2 */
+    out_len = 0; out_text[0] = '\0';
     in503_text = "2,3\r"; in503_pos = 0;
     r = nd100_70B_at(&ctx, &c, "HOLD 1'", 0);
-    check(r == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "comma") != NULL &&
-              !mon_session()->command_ask_on,
-          "70B HOLD 1 with the answer 2,3: the wait not measured, stops by name");
+    check(r == MON_SUCCESS && !ctx.halt_requested && !mon_session()->command_ask_on &&
+              strcmp(out_text, "TIME UNIT: 2,3\r\n") == 0 && mon_command_hold_wait_ms() == mon_clock_hold_ms(1, 2),
+          "MPAV: 70B HOLD 1 with the answer 2,3 waits as HOLD 1,2, no more text");
+    mon_session()->command_hold_on = false;
+    /* HOLD, the answer 1,2 at NO. OF UNITS: (probe MPAX, round 28): TIME UNIT: not asked, back at P+1 */
+    out_len = 0; out_text[0] = '\0';
+    in503_text = "1,2\r"; in503_pos = 0;
+    r = nd100_70B_at(&ctx, &c, "HOLD'", 0);
+    check(r == MON_SUCCESS && !ctx.halt_requested && !mon_session()->command_ask_on &&
+              strcmp(out_text, "NO. OF UNITS: 1,2\r\n") == 0 && mon_command_hold_wait_ms() == mon_clock_hold_ms(1, 2),
+          "MPAX: 70B HOLD answered 1,2 at NO. OF UNITS: is not asked TIME UNIT: and waits as HOLD 1,2");
     mon_session()->command_hold_on = false;
     mon_file_table_set_console(NULL);
     mon_terminal_state_reset();

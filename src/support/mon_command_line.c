@@ -3035,6 +3035,20 @@ int mon_command_empty_answer_nd100(const char* command, char* why, size_t why_ma
     return MON_COMMAND_NOT_SUPPORTED;
 }
 
+/* HOLD given a count and then an empty TIME UNIT: through 70B (nd-lang probe MPAW, lane 2, round 28,
+ * docs/measurements/round28-lane2-2026-12-13.md): "TIME UNIT: ", CR LF, then 104B's run-time error ERROR 12 AT
+ * 52024 (the address after the MON 104B of the command body, L07 S3CP 052023B) and the program ended. Only
+ * HOLD 1 was measured; other counts above 0 follow 104B's own rule (count above 0, unit not 1 to 4: MONQW). */
+int mon_command_hold_empty_unit_nd100(const char* command, const char* params) {
+    const Row* r = row_of(command);
+    Fields f;
+    long count;
+    if (!r || r->program_fn != hold_from_program) return 0;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 1) return 0;
+    return decimal(field(&f, 0), &count) && count >= 1 && count <= 32767;
+}
+
 /* A name against the host's own list: index, MON_COMMAND_NO_SUCH or MON_COMMAND_AMBIGUOUS. */
 static int own_find(const char* name, size_t len, const char* const* own, size_t count, size_t* at) {
     size_t hits = 0;

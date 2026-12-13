@@ -36,7 +36,7 @@
 #include "mon.h"
 #include "mon_clock.h"
 #include "mon_file_table.h"       /* mon_end_program */
-#include "ndmon/mon_error_text.h" /* mon_print_error_line */
+#include "ndmon/mon_illegal_call.h" /* mon_nd100_illegal_time_parameter */
 #include "mon_calling_gen.h"
 #include "mon_session.h"
 #include "mon_terminal_state.h"
@@ -66,17 +66,10 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
         count = (int16_t)(uint16_t)a->TimeUnits;
         unit = (int32_t)(uint16_t)a->UnitType;
         if (count > 0 && (unit < 1 || unit > 4)) {
-            /* MONQW (1,0), (1,5), (1,177777B): the run-time error, the program ended */
-            char line[64];
-            snprintf(line, sizeof line, "  ERROR 12 AT%7o; ILLEGAL TIME PARAMETER",
-                     (unsigned)(uint16_t)ctx->return_address);
-            mon_print_error_line(line);
-            mon_terminal_put_byte(1u, '\r');
-            mon_terminal_put_byte(1u, '\n');
-            /* the next program's 321B function 7: "12" (030462B), 2, the address printed (nd-lang probes
-             * MOZR then MOZU, command file UE7, lane 2; docs/measurements/round19-lane2-2026-12-13.md section 7) */
-            mon_last_error_runtime_error(030462u, (uint16_t)ctx->return_address);
-            mon_end_program(ctx, "104B SuspendProgram: ERROR 12 ILLEGAL TIME PARAMETER");
+            /* MONQW (1,0), (1,5), (1,177777B): the run-time error, the program ended (mon_illegal_call.c;
+             * the next program's 321B function 7 gets "12", 2 and the address, round19-lane2-2026-12-13.md) */
+            mon_nd100_illegal_time_parameter(ctx, (unsigned)(uint16_t)ctx->return_address,
+                                             "104B SuspendProgram: ERROR 12 ILLEGAL TIME PARAMETER");
             return MON_SUCCESS;
         }
         if (count < 0 && unit >= 1 && unit <= 4) {

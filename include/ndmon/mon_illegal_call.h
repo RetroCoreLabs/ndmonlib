@@ -21,4 +21,10 @@ struct MonContext;
  * program's end. number is the MON number (octal digits are printed). */
 void mon_nd100_illegal_monitor_call(struct MonContext* ctx, unsigned number, const char* reason);
 
+/* The run-time error of 104B with a count above 0 and a time unit not 1 to 4, from an ND-100 program
+ * (nd-lang probes MONQW, MPAW on lane 2): CR LF, "  ERROR 12 AT <address>; ILLEGAL TIME PARAMETER",
+ * CR LF, CR LF on terminal 1, and the program ends. address is the address after the MON 104B that
+ * failed: the program's own (104B) or the HOLD command body's in S3CP (052024B, HOLD through 70B). */
+void mon_nd100_illegal_time_parameter(struct MonContext* ctx, unsigned address, const char* reason);
+
 #endif

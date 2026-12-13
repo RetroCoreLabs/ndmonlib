@@ -237,6 +237,8 @@ calling:
         evidence: 'nd-lang docs/measurements/round24-lane2-2026-12-13.md (probe MPAP, answers HELLO, 2, 1, 2; run again in round 25 for the bytes) and round23-lane2-2026-12-13.md (probes MPAM, MPAO, the ESCAPE); the answer is read as the command processor reads a left-out parameter: GPAR prints the question and reads a new line with GCOM, at the terminal with EDIT (NDInsight L07 carve S3CP-PARSER GPAR.md section 3, GCOM.md)'
       - what: 'OPERATOR with no text, answered with RETURN alone: MESSAGE:, CR LF, CR LF, ***hh.mm.ss TERMINAL      1:, CR LF, the empty message, CR LF, not asked again; answered A,B: the message A,B (the comma kept); HOLD 1 answered 2,3: nothing printed, how long it waited not measured. All at P+1 with A D T X as loaded'
         evidence: 'nd-lang docs/measurements/round26-lane2-2026-12-13.md (probes MPAT, MPAU, MPAV; SINTRAN III VSX/500 L on nd100x, lane 2, SYSTEM, a background program)'
+      - what: 'HOLD 1 answered with RETURN alone: TIME UNIT:, CR LF, then CR LF,   ERROR 12 AT  52024; ILLEGAL TIME PARAMETER, CR LF, CR LF and the program ended (the error device: BAK01.52024B, Illegal time parameter); 52024B is the address after the MON 104B of the HOLD command body (L07 S3CP 052023B), which got unit 0. HOLD answered 1,2 at NO. OF UNITS: was not asked TIME UNIT: and came back at P+1 with A D T X as loaded (how long it waited not timed). ESCAPE at HOLD 1''s TIME UNIT: printed CR LF, USER BREAK AT 2176B and the program ended; 2176B is not in the probe (its image is shorter), where it comes from is not read (BUGS.md M136)'
+        evidence: 'nd-lang docs/measurements/round28-lane2-2026-12-13.md (probes MPAW, MPAX, MPAY; SINTRAN III VSX/500 L on nd100x, lane 2, SYSTEM, a background program)'
       - what: 'CREATE-FILE M70-A:DATA,0 made the file; again: an empty line and FILE ALREADY EXISTS; a page count X: NOT DECIMAL NUMBER; XYZZY-QUUX 1: SINTRAN printed "XYZZY-QUUX" and NO SUCH FILE NAME (the word taken as a program name); every case came back at P+1'
         evidence: 'nd-lang tests/moncall/golden/nd100/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)'
       - what: 'Cases 13 to 28, DELETE-FILE: the same answers as on the ND-500 (see emulation.observed_calls), run as SYSTEM; NOT DIRECTORY ACCESS also for SYSTEM; every case came back at P+1'
@@ -367,3 +369,8 @@ changes:
     old: (an empty answer and an answer with a comma to the question of OPERATOR or HOLD stopped by name)
     new: 'MPAT, MPAU, MPAV: OPERATOR with an empty answer and with A,B; HOLD 1 with 2,3'
     why: 'ndmonlib BUGS M136: OPERATOR''s empty answer and a comma in its answer are built; HOLD with a comma or an empty answer still stops by name'
+  - date: '2026-12-13'
+    field: calling.nd100.measured
+    old: (HOLD with an empty answer or an answer with a comma stopped by name)
+    new: 'MPAW, MPAX, MPAY: HOLD 1 with an empty answer (ERROR 12 AT 52024), HOLD with 1,2, ESCAPE at TIME UNIT:'
+    why: 'ndmonlib BUGS M136: an empty TIME UNIT: after a count and a comma in HOLD''s answer are built; ESCAPE at the question still stops by name'

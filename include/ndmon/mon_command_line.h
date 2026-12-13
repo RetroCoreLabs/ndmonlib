@@ -160,6 +160,10 @@ MonCommandFn mon_command_at_door(const char* command, unsigned door);
  * gave; MON_COMMAND_NOT_SUPPORTED, why set, for a command whose empty answer was not measured. */
 int mon_command_empty_answer_nd100(const char* command, char* why, size_t why_max);
 
+/* 1 when command is HOLD and params (the parameters given so far) are one decimal count from 1 to 32767:
+ * an empty answer to TIME UNIT: then gives the command body's 104B unit 0 (nd-lang probe MPAW). */
+int mon_command_hold_empty_unit_nd100(const char* command, const char* params);
+
 #ifdef __cplusplus
 }
 #endif

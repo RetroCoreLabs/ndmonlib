@@ -26,3 +26,15 @@ void mon_nd100_illegal_monitor_call(MonContext* ctx, unsigned number, const char
     mon_last_error_runtime_error(030060u, (uint16_t)ctx->return_address);
     mon_end_program(ctx, reason);
 }
+
+void mon_nd100_illegal_time_parameter(MonContext* ctx, unsigned address, const char* reason) {
+    char line[64];
+    snprintf(line, sizeof line, "  ERROR 12 AT%7o; ILLEGAL TIME PARAMETER", (unsigned)(uint16_t)address);
+    mon_print_error_line(line);
+    mon_terminal_put_byte(1u, '\r');
+    mon_terminal_put_byte(1u, '\n');
+    /* the next program's 321B function 7: "12" (030462B), 2, the address printed (nd-lang probes
+     * MOZR then MOZU, command file UE7, lane 2; docs/measurements/round19-lane2-2026-12-13.md section 7) */
+    mon_last_error_runtime_error(030462u, (uint16_t)address);
+    mon_end_program(ctx, reason);
+}

@@ -67,7 +67,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 25
+    "score": 26
    },
    {
     "octal": "50B",
@@ -5933,6 +5933,10 @@
        "evidence": "nd-lang docs/measurements/round26-lane2-2026-12-13.md (probes MPAT, MPAU, MPAV; SINTRAN III VSX/500 L on nd100x, lane 2, SYSTEM, a background program)"
       },
       {
+       "what": "HOLD 1 answered with RETURN alone: TIME UNIT:, CR LF, then CR LF,   ERROR 12 AT  52024; ILLEGAL TIME PARAMETER, CR LF, CR LF and the program ended (the error device: BAK01.52024B, Illegal time parameter); 52024B is the address after the MON 104B of the HOLD command body (L07 S3CP 052023B), which got unit 0. HOLD answered 1,2 at NO. OF UNITS: was not asked TIME UNIT: and came back at P+1 with A D T X as loaded (how long it waited not timed). ESCAPE at HOLD 1's TIME UNIT: printed CR LF, USER BREAK AT 2176B and the program ended; 2176B is not in the probe (its image is shorter), where it comes from is not read (BUGS.md M136)",
+       "evidence": "nd-lang docs/measurements/round28-lane2-2026-12-13.md (probes MPAW, MPAX, MPAY; SINTRAN III VSX/500 L on nd100x, lane 2, SYSTEM, a background program)"
+      },
+      {
        "what": "CREATE-FILE M70-A:DATA,0 made the file; again: an empty line and FILE ALREADY EXISTS; a page count X: NOT DECIMAL NUMBER; XYZZY-QUUX 1: SINTRAN printed \"XYZZY-QUUX\" and NO SUCH FILE NAME (the word taken as a program name); every case came back at P+1",
        "evidence": "nd-lang tests/moncall/golden/nd100/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)"
       },
@@ -6110,11 +6114,16 @@
      "date": "2026-12-13",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-13",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 25
+   "complexity": 26
   },
   {
    "octal": "71B",

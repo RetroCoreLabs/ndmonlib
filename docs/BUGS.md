@@ -16,9 +16,19 @@ program waits in the 70B (src/support/mon_call_line.c, EDIT as GCOM runs it at t
 S3CP-PARSER GPAR.md section 3, GCOM.md). Checked against lane 2, nd-lang probe MPAP (round 24, run again in round 25
 for the bytes: `000001:MESSAGE: HELLO`, CR LF, CR LF, `***.. TERMINAL      1:`, CR LF, `HELLO`, CR LF; `TIME UNIT: 2`,
 CR LF; `NO. OF UNITS: 1`, CR LF, `TIME UNIT: 2`, CR LF; each at P+1 with A D T X as loaded).
-Still open: ESCAPE at the question printed USER BREAK AT 2176B on lane 2 (round 23, probes MPAM and MPAO). In those
-probes the 70B is not at 2176B (the program starts at 0 and is shorter), so the address comes from somewhere not yet
-read; it stops by name. An empty answer and an answer with a comma were not measured and stop by name.
+Built 2026-12-13 (nd-lang probes MPAW, MPAX, MPAY, docs/measurements/round28-lane2-2026-12-13.md): HOLD 1 answered
+with RETURN alone printed `TIME UNIT: `, CR LF, then `  ERROR 12 AT  52024; ILLEGAL TIME PARAMETER` as 104B prints it,
+and the program ended: 052024B is the address after the MON 104B of the HOLD command body (L07 S3CP 052023B), which
+got unit 0 (mon_nd100_illegal_time_parameter, shared with 104B). HOLD answered 1,2 at NO. OF UNITS: was not asked
+TIME UNIT: and came back at P+1: the answer is the rest of the parameters, the body reads two (MPAV's 2,3 after
+HOLD 1 waits as HOLD 1,2). Test test_nd100_70B_questions: 2 checks failed before.
+
+Still open, each stopped by name: ESCAPE at the question. MPAY (ESCAPE at HOLD 1's TIME UNIT:) printed CR LF,
+`USER BREAK AT    2176B` and ended the program, so the address is printed for the probe's own ESCAPE (the doubt of
+round 26 is settled), but 2176B is not in the probe (its image ends below it). Resident code is there (commoncode
+002175B `SRB 10`, 002176B, just after ESCOP 002170B in SYMBOL-1-LIST); that the break address comes from it is NOT
+VALIDATED. Also open: an empty answer to NO. OF UNITS:, a comma in the answer of any command but OPERATOR and HOLD,
+and how long HOLD waits after an answer with a comma (the body's 104B with the two numbers, not timed).
 
 ## M135 - 315B LAMUFunction: function 12 octal (create temporary system LAMU) from an ND-100 program (open, 2026-12-13)
 
