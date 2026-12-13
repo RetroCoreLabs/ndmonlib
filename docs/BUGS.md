@@ -932,6 +932,17 @@ Open (kept as before the port, each named):
     outside the areas the program has its own copy of keeps it; the same segment again over the same areas keeps
     the copies (also for a file). For a program from a file, an area page past the segment's pages stays the
     program's page (MONST as a file). Five-page probes MONSV, MONSW and MONSX (section 7 there, as a subsystem and
+    Measured 2026-12-14 (nd-lang probes REGSA, as PREGSA, and REGSW, which sets the same registers as REGSA and
+    then loops with no monitor call; lane 2 as SYSTEM, logged in again between runs): after a log-in, twice
+    000042 000001 000000 026125 027034 144200 (X T A D L B); after a program that ESCAPE stopped in its loop,
+    that program's registers (000011 000022 000044 000033 000064 000055), as after a MON 0; after a program that
+    ended with an error (BACKGAMMON's BASIC RUN ERROR, TELNET-CLIEN-D01's NO ROUTINEERROR HANDLER),
+    000040 000001 000000 026125 027043 144200, both times. L 027034 and 027043 and D 026125 lie in S3CP's TCI (027032, S3IMED; NDInsight
+    re/command-processor/S3CP-PARSER/TCI-ETCI.md): L is the return of the JPL at 027033 or 027042, T 1 is the
+    SAT 1 before TCI's MON 1 at 027063, B 144200 the S3CP frame. So after a log-in or an error end the block
+    holds the background program's registers at TCI's terminal read; why a MON 0 or an ESCAPE end does not
+    get them written over by the same read is not carved. sintranx gives 0 in all three of those cases.
+    Not built: a constant would copy the answer, not the mechanism.
     as a file): a page that goes back to the program with no swap copy ever written read words no one in the run
     wrote (the same word per page across programs, where from not measured); such a page's entry is now "not in memory",
     so the program stops on a page fault if it touches it. That is a segment page outside the first call's areas
