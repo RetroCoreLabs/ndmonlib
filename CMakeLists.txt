@@ -62,6 +62,20 @@ add_library(mon STATIC
     ${MON_HANDLER_SOURCES}
 )
 
+# The XMSG kernel's tables in SINTRAN's layout (libxmsg src/libxmsg/kernel/xmsg_tables.h): the
+# kernel (src/support/mon_xmsg.c) keeps its state in them and XFABR gives them out (BUGS.md M131,
+# M132). Owner decision 2026-12-10: the kernel folder lives in libxmsg. So every host needs the
+# submodule external/libxmsg, also one that does not build the rest of libxmsg (nd100x, nd500x):
+# git submodule update --init external/libxmsg inside ndmonlib. Without it the build stops here.
+set(NDMONLIB_XMSG_TABLES_C "${CMAKE_CURRENT_SOURCE_DIR}/external/libxmsg/src/libxmsg/kernel/xmsg_tables.c")
+if(NOT EXISTS "${NDMONLIB_XMSG_TABLES_C}")
+    message(FATAL_ERROR "ndmonlib needs external/libxmsg (the XMSG kernel tables, "
+        "src/libxmsg/kernel/xmsg_tables.c): run git submodule update --init external/libxmsg in "
+        "${CMAKE_CURRENT_SOURCE_DIR}")
+endif()
+target_sources(mon PRIVATE "${NDMONLIB_XMSG_TABLES_C}")
+target_include_directories(mon PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/external/libxmsg/src")
+
 # The commit a dump names (mon_dump.c): the one the build was configured at.
 find_package(Git QUIET)
 set(NDMONLIB_COMMIT "unknown")

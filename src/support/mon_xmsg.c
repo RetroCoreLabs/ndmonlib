@@ -12,7 +12,21 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "libxmsg/kernel/xmsg_tables.h"   /* SINTRAN's XMSG tables (libxmsg, the kernel folder) */
+
 #define NO_INDEX 0xFFFFu
+
+/* XMSG L03 on SINTRAN III L, lane 2 (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md): the
+ * basefield address XFSIN gives, the table addresses and sizes in it. */
+#define TB_BASE    0120200u   /* XINIT; XFSIN's A (nd-lang probe MONZY) */
+#define TB_XSHEA   0120522u   /* XSHEA: the 16 hash heads */
+#define TB_X8PRT   0160023u   /* X8PRT */
+#define TB_X8TSK   0152563u   /* X8TSK */
+#define TB_X8SIR   0011670u   /* X8SIR, in bank XBTBK */
+#define TB_XBTBK   7u         /* XBTBK */
+#define TB_PORTS   0176u      /* X7PRT, XPLIM: 126 */
+#define TB_TASKS   0120u      /* X7TSK, XTLIM: 80 */
+#define TB_SYSTEMS 01000u     /* X7SIR: 512 */
 
 /* A message: a buffer of XMSG's space, owned by one task or queued on one port. */
 typedef struct XmsgMessage {
@@ -85,12 +99,304 @@ struct MonXmsg {
     MonXmsgNetOps net;      /* the network table (mon_xmsg_set_net); net.send NULL: none */
     MonXroutNet xrout_net;  /* XROUT's remote systems and links (mon_xrout.c) */
     char why[256];          /* mon_xmsg_why; holds any text[] that not_built is given (the longest is 240) */
+    /* SINTRAN III's own XMSG tables (libxmsg src/libxmsg/kernel/xmsg_tables.h), in XMSG L03's
+     * layout as lane 2 has it: what a privileged program reads with XFSIN and XFABR (BUGS.md M131).
+     * THE STEP BEFORE THE MERGE (BUGS.md M132): these structs are kept alongside XmsgPort and
+     * XmsgTask above and changed at the same points (tb_* below), not built for a read; whether
+     * they replace XmsgPort and XmsgTask is the owner's decision. */
+    XmsgBasefield tb_base;
+    uint16_t tb_heads[XMSG_XSHEA_HEADS];
+    XmsgSystemElement tb_systems[TB_SYSTEMS];
+    XmsgPortElement tb_ports[TB_PORTS];
+    XmsgTaskBlock tb_tasks[TB_TASKS];
 };
 
 /* A message was queued on a port: the counter a waiting XFRCV with XFWTF looks at moves. */
+static void tb_ports_all(MonXmsg *k);
 static void queued(MonXmsg *k)
 {
     if (k->events) (void)__atomic_add_fetch(k->events, 1u, __ATOMIC_RELEASE);
+    tb_ports_all(k);   /* a port's queue words changed */
+}
+
+/* ---- SINTRAN's tables (BUGS.md M131, M132) ------------------------------------------------------
+ * Addresses and sizes are XMSG L03's as SINTRAN III L sets them up, the same on every boot (nd-lang
+ * docs/measurements/xfabr-lane2-2026-12-13.md, the basefield and "A second run"). A port element is
+ * a port of this kernel (index i: element i), a task block a task record (slot j: block j), the
+ * system table holds the local system only (the remote systems' elements: tb_check_remote). */
+#define TB_ELEM_PORT(i) ((uint16_t)(TB_X8PRT + XMSG_PORT_ELEMENT_WORDS * (uint32_t)(i)))
+#define TB_ELEM_TASK(j) ((uint16_t)(TB_X8TSK + XMSG_TASK_BLOCK_WORDS * (uint32_t)(j)))
+#define TB_ELEM_SYS(n)  ((uint16_t)(TB_X8SIR + XMSG_SYSTEM_ELEMENT_WORDS * (uint32_t)(n)))
+/* The message id (MESAD) of message index m, as the 200B door gives it (XMSG_LANE2_FIRST_MESAD,
+ * XMSG_MESAD_STEP there: nd-lang probes MONXB A, MONXA I). */
+#define TB_MESAD(m) ((uint16_t)(0161610u + 3u * (uint32_t)(m)))
+
+static void tb_basefield_init(MonXmsg *k)
+{
+    XmsgBasefield *b = &k->tb_base;
+    memset(b, 0, sizeof *b);
+    /* The words SINTRAN III L has at load time and XROUT's initialisation (lane 2, both runs the
+     * same): the layout these tables are given out in. */
+    b->xinit = 010214u;
+    b->x8end = 0165510u;
+    b->x7mmx = 04704u;   /* MON_XMSG_MAX_MSG, 2500 */
+    b->x7fsz = 01160u;
+    b->x7to1 = 0226u;
+    b->x7to2 = 0310u;
+    b->x7tra = 2u;
+    b->x7mts = 030324u;
+    b->x7rtv = 0534u;
+    b->x7sir = TB_SYSTEMS;
+    b->x7lnk = 4u;
+    b->x7tsk = TB_TASKS;
+    b->x7prt = TB_PORTS;
+    b->x7mes = 0400u;    /* MON_XMSG_MESSAGES */
+    b->x7com = 031u;
+    b->x7frm = 024u;
+    b->xqstr = 0120377u;
+    b->xqend = 0120440u;
+    b->x8fch = 0133426u;
+    b->xbpbk = 6u;
+    b->xbtbk = TB_XBTBK;
+    b->xbbnk = 7u;
+    b->xbstr = 052000u;
+    b->xbebk = 7u;
+    b->xbend = 0133760u;
+    b->xbdes = 0120233u;
+    b->x8lnk = 0152173u;
+    b->x8tsk = TB_X8TSK;
+    b->x8prt = TB_X8PRT;
+    b->x8mes = 0161605u;
+    b->x8com = 0163205u;
+    b->x8frm = 0164450u;
+    b->x8tra = 0165504u;
+    b->x8fun = 0152113u;
+    b->x8rtv = 010400u;
+    b->x8sir = TB_X8SIR;
+    b->x8mcb = 022670u;
+    b->x8trb = 030010u;
+    b->x8fbf = 034000u;
+    b->x8lbf = 051777u;
+    b->xshea = TB_XSHEA;
+    b->xllim = 4u;
+    b->xtlim = TB_TASKS;
+    b->xplim = TB_PORTS;
+    b->xmlim = 0400u;
+    b->xdlim = 031u;
+    b->xflim = 024u;
+    /* owner decision 2026-12-13: 0, never read by XMSG-COMMAND - the crash words XCRAR XCRAP, the
+     * level 14 words PSTAT S14BR XPVL XINDX, XBSAV XBBSC, XRFNA XRPRT XCPRN XRSYS, the kernel work
+     * area XCTPT XSTAT XFUNC XPCLN XPDSP, the network layer XNCNA..XNXQH, the link counts XLFRE
+     * XLUSE XLMAX XLCXL, XTFRE, XPLOC XPREM, the message counts and the swapped-in message header
+     * XMFRE..XMPRT, XDFRE..XDTRN, XFFRE XFUSE XFMAX, the trace words XZRTA..XZTIC. */
+}
+
+/* The free port chain (XPFRE, then XPCHN of each free element): the free stack from the top, the
+ * order XFOPN takes them (MONXC). Lane 2 at boot: 160122B, 160131B, ... each to the next, the last 0. */
+static void tb_free_ports(MonXmsg *k)
+{
+    uint16_t prev = 0u;   /* 0: the head XPFRE not yet set */
+    k->tb_base.xpfre = 0u;
+    for (int32_t s = (int32_t)k->free_count - 1; s >= 0; s--) {
+        const uint16_t i = k->free_ports[s];
+        if (i >= TB_PORTS) continue;   /* no element: ports past X7PRT (tb_read stops) */
+        memset(&k->tb_ports[i], 0, sizeof k->tb_ports[i]);
+        if (prev == 0u) k->tb_base.xpfre = TB_ELEM_PORT(i);
+        else k->tb_ports[prev - 1u].xpchn = TB_ELEM_PORT(i);
+        prev = (uint16_t)(i + 1u);
+    }
+}
+
+/* The queue words and the status of open port i, from the port record: after every change of its
+ * queue, its current message or its wake-up bit. */
+static void tb_port(MonXmsg *k, uint16_t i)
+{
+    if (i >= TB_PORTS || !k->ports[i].open) return;
+    const XmsgPort *p = &k->ports[i];
+    XmsgPortElement *e = &k->tb_ports[i];
+    uint16_t n = 0u;
+    for (uint16_t m = p->head; m != NO_INDEX && n < MON_XMSG_MESSAGES; m = k->messages[m].next) n++;
+    /* XPSTA: 5PACT (bit 15) and 5PWAK (bit 4). 5PWAI (bit 2, a receive with wait done on this
+     * port) is not kept yet (BUGS.md M132); 5PKOC (bit 0) and 5PROU (bit 3): owner decision
+     * 2026-12-13: 0, never read by XMSG-COMMAND. */
+    e->xpsta = (uint16_t)((1u << XMSG_5PACT) | (p->wake ? 1u << XMSG_5PWAK : 0u));
+    e->xpchk = p->random;   /* the random part of the magic number (ZCRMG) */
+    e->xpqhd = p->head != NO_INDEX ? TB_MESAD(p->head) : 0u;
+    e->xplen = n;
+    e->xpcms = p->current != NO_INDEX ? TB_MESAD(p->current) : 0u;
+}
+
+/* Every open port's queue words and status (tb_port): after a queue, a wake-up bit or a current
+ * message changed. */
+static void tb_ports_all(MonXmsg *k)
+{
+    for (uint16_t i = 0; i < TB_PORTS; i++) tb_port(k, i);
+}
+
+static uint16_t tb_count_open(const MonXmsg *k)
+{
+    uint16_t n = 0u;
+    for (uint16_t i = 0; i < MON_XMSG_PORTS; i++) n = (uint16_t)(n + (k->ports[i].open ? 1u : 0u));
+    return n;
+}
+
+/* The task's slot (its index in tasks[]), or NO_INDEX. */
+static uint16_t tb_task_slot(const MonXmsg *k, MonXmsgTask id)
+{
+    for (uint16_t j = 0; j < MON_XMSG_PORTS; j++)
+        if (k->tasks[j].id == id && id != 0u) return j;
+    return NO_INDEX;
+}
+
+/* XTRTA, the task's RT description address: an RT program's own (its task is that address,
+ * mon_xmsg_session_task), a background program's from MonSystem.background_rt, else 0 (XROUT's
+ * own task here, or a background program whose RT description address is not known). */
+static uint16_t tb_rt_address(MonXmsgTask id)
+{
+    if (id >= MON_RT_TABLE_BASE && id <= 0xFFFFu) return (uint16_t)id;
+    if (id >= 1u && id <= MON_BACKGROUND_MAX) {
+        const MonSystem *sys = mon_system();
+        for (size_t i = 0; i < sys->background_rt_count; i++)
+            if (sys->background_rt[i].background_no == id) return sys->background_rt[i].address;
+    }
+    return 0u;
+}
+
+static void tb_task_counts(MonXmsg *k)
+{
+    uint16_t n = 0u;
+    for (uint16_t j = 0; j < MON_XMSG_PORTS; j++) n = (uint16_t)(n + (k->tasks[j].id != 0u ? 1u : 0u));
+    k->tb_base.xtuse = n;
+    if (n > k->tb_base.xtmax) k->tb_base.xtmax = n;
+}
+
+/* A port was opened (index i) by task: its element, the task's port chain (XTPRT the newest, each
+ * XPCHN the one opened before: lane 2 ports 3 -> 2 of XMFIDO, 8 -> 7 -> 4 of ERS3WD), the counts. */
+static void tb_port_opened(MonXmsg *k, uint16_t i, MonXmsgTask task)
+{
+    tb_free_ports(k);
+    const uint16_t j = tb_task_slot(k, task);
+    if (j != NO_INDEX && j < TB_TASKS && k->tb_tasks[j].xtrta == 0u && k->tb_tasks[j].xtprt == 0u)
+        k->tb_tasks[j].xtrta = tb_rt_address(task);   /* a block made now (tb_task_made) */
+    if (i < TB_PORTS) {
+        XmsgPortElement *e = &k->tb_ports[i];
+        memset(e, 0, sizeof *e);
+        e->xptpt = (j != NO_INDEX && j < TB_TASKS) ? TB_ELEM_TASK(j) : 0u;
+        if (j != NO_INDEX && j < TB_TASKS) {
+            e->xpchn = k->tb_tasks[j].xtprt;
+            k->tb_tasks[j].xtprt = TB_ELEM_PORT(i);
+        }
+        tb_port(k, i);
+    }
+    k->tb_base.xpuse = tb_count_open(k);
+    if (k->tb_base.xpuse > k->tb_base.xpmax) k->tb_base.xpmax = k->tb_base.xpuse;
+    tb_task_counts(k);
+}
+
+/* Port index i was closed (its record is already cleared): out of its task's chain, on the free
+ * chain. owner is the task it belonged to. */
+static void tb_port_closed(MonXmsg *k, uint16_t i, MonXmsgTask owner)
+{
+    if (i < TB_PORTS) {
+        const uint16_t addr = TB_ELEM_PORT(i);
+        const uint16_t next = k->tb_ports[i].xpchn;
+        const uint16_t j = tb_task_slot(k, owner);
+        if (j != NO_INDEX && j < TB_TASKS) {
+            if (k->tb_tasks[j].xtprt == addr) {
+                k->tb_tasks[j].xtprt = next;
+            } else {
+                for (uint16_t q = 0; q < TB_PORTS; q++)
+                    if (k->ports[q].open && k->tb_ports[q].xpchn == addr) k->tb_ports[q].xpchn = next;
+            }
+        }
+    }
+    tb_free_ports(k);
+    k->tb_base.xpuse = tb_count_open(k);
+}
+
+/* A task record was made in slot j, or freed. */
+static void tb_task_made(MonXmsg *k, uint16_t j, MonXmsgTask id)
+{
+    if (j >= TB_TASKS) return;
+    XmsgTaskBlock *b = &k->tb_tasks[j];
+    memset(b, 0, sizeof *b);
+    /* owner decision 2026-12-13: 0, never read by XMSG-COMMAND - every word of a task block but
+     * XTRTA and XTPRT (XTCHN XTSTA XTMEM XTCMS XTSTS, the save area, XTAPR..XTCON). */
+    if (id != 0u) b->xtrta = tb_rt_address(id);
+    tb_task_counts(k);
+}
+
+/* The local system's element, from XSYID: element 0 of the system table on hash head XSYID % 16
+ * (XMSG-COMMAND M's own lookup FXSS1, `T2%16+XSHEA.`; lane 2: system 100 on head 4), the other
+ * elements on the free chain XSFRE in order (lane 2: 011701B, 011712B, ...). */
+static void tb_systems(MonXmsg *k)
+{
+    XmsgBasefield *b = &k->tb_base;
+    memset(k->tb_systems, 0, sizeof k->tb_systems);
+    memset(k->tb_heads, 0, sizeof k->tb_heads);
+    b->xsyid = k->system;
+    uint16_t first_free = 0u;
+    if (k->system != 0u) {
+        k->tb_systems[0].xssid = k->system;
+        k->tb_heads[k->system % XMSG_XSHEA_HEADS] = TB_ELEM_SYS(0);
+        first_free = 1u;
+        b->xsuse = 1u;
+        if (b->xsmus < 1u) b->xsmus = 1u;
+    } else {
+        b->xsuse = 0u;
+    }
+    b->xsfre = TB_ELEM_SYS(first_free);
+    for (uint16_t n = first_free; n < TB_SYSTEMS; n++)
+        k->tb_systems[n].xschn = n + 1u < TB_SYSTEMS ? TB_ELEM_SYS(n + 1u) : 0u;
+}
+
+static void tb_init(MonXmsg *k)
+{
+    tb_basefield_init(k);
+    memset(k->tb_ports, 0, sizeof k->tb_ports);
+    memset(k->tb_tasks, 0, sizeof k->tb_tasks);
+    tb_free_ports(k);
+    tb_systems(k);
+}
+
+uint16_t mon_xmsg_tables_base(void)
+{
+    return TB_BASE;
+}
+
+int mon_xmsg_tables_read(MonXmsg *k, uint16_t bank, uint16_t addr, uint16_t n, uint16_t *out,
+                         const char **why)
+{
+    if (!k) {
+        *why = "XFABR with XMSG not running: not measured";
+        return 0;
+    }
+    /* A port or a task this kernel has but SINTRAN's tables have no element for */
+    for (uint16_t i = TB_PORTS; i < MON_XMSG_PORTS; i++)
+        if (k->ports[i].open) {
+            *why = "XFABR: a port past X7PRT (126) is open; XMSG L03 has no element for it";
+            return 0;
+        }
+    for (uint16_t j = TB_TASKS; j < MON_XMSG_PORTS; j++)
+        if (k->tasks[j].id != 0u) {
+            *why = "XFABR: a task past X7TSK (80) is kept; XMSG L03 has no block for it";
+            return 0;
+        }
+    /* A remote system's element (link, sequence numbers, state, access bits, hops): not seen on
+     * lane 2 - a DEF-REMOTE and DEFINE-FRIEND-SYSTEM with no link gave no element (nd-lang
+     * xfabr-lane2-2026-12-13.md, run XFS2); one with a link was not measured (BUGS.md M131). */
+    if (bank == TB_XBTBK && k->xrout_net.links != 0u) {
+        *why = "XFABR of the system table with a link started: a remote system's element is not measured";
+        return 0;
+    }
+    XmsgTables t;
+    t.base = TB_BASE;
+    t.basefield = k->tb_base;
+    memcpy(t.heads, k->tb_heads, sizeof t.heads);
+    t.systems = k->tb_systems;
+    t.ports = k->tb_ports;
+    t.tasks = k->tb_tasks;
+    return xmsg_tables_read(&t, bank, addr, n, out, why);
 }
 
 /* ZRAND (kernel L03 131152B, carved): a zero seed is first loaded from SINTRAN's ATIM2; then
@@ -126,7 +432,10 @@ void mon_xmsg_system_set_number(uint16_t system_number)
 {
     MonSystem *sys = mon_system();
     sys->xmsg_system_number = system_number;
-    if (sys->xmsg) sys->xmsg->system = system_number;
+    if (sys->xmsg) {
+        sys->xmsg->system = system_number;
+        tb_systems(sys->xmsg);   /* XSYID and the local system's element */
+    }
 }
 
 void mon_xmsg_system_set_name(const char *name)
@@ -223,6 +532,7 @@ MonXmsg *mon_xmsg_start(uint16_t system_number, MonXmsgAtim2 atim2)
     k->free_count = MON_XMSG_PORTS;
     for (uint32_t i = 0; i < MON_XMSG_PORTS; i++) k->tasks[i].current = NO_INDEX;
     k->route_head = k->route_tail = NO_INDEX;
+    tb_init(k);
     return k;
 }
 
@@ -243,6 +553,7 @@ static XmsgTask *task_of(MonXmsg *k, MonXmsgTask id, int make)
     memset(free_slot, 0, sizeof *free_slot);
     free_slot->id = id;
     free_slot->current = NO_INDEX;
+    tb_task_made(k, (uint16_t)(free_slot - k->tasks), id);
     return free_slot;
 }
 
@@ -300,6 +611,7 @@ int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port)
     p->current = NO_INDEX;
     p->opened_order = ++k->open_count;
     p->opened_nd500 = 0u;
+    tb_port_opened(k, i, task);
     *port = (uint16_t)(i + 1u);
     return 1;
 }
@@ -321,6 +633,7 @@ int mon_xmsg_port_nd500(const MonXmsg *k, uint16_t port)
 static void close_index(MonXmsg *k, uint16_t i)
 {
     XmsgPort *p = &k->ports[i];
+    const MonXmsgTask owner = p->owner;
     /* A letter delivered by name to this port and still held by a program (MONXT T, X). */
     for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++)
         if (k->messages[m].in_use && k->messages[m].owner != 0u && k->messages[m].routed_to == i)
@@ -335,6 +648,7 @@ static void close_index(MonXmsg *k, uint16_t i)
     p->head = p->tail = NO_INDEX;
     p->current = NO_INDEX;
     k->free_ports[k->free_count++] = i;   /* back on top of the free stack (MONXC) */
+    tb_port_closed(k, i, owner);
 }
 
 /* Every message queued on the port is freed. nd-lang probe MONXJ on lane 2 (case M, then P):
@@ -415,7 +729,11 @@ void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task)
         }
     }
     XmsgTask *t = task_of(k, task, 0);
-    if (t) memset(t, 0, sizeof *t);
+    if (t) {
+        const uint16_t j = (uint16_t)(t - k->tasks);
+        memset(t, 0, sizeof *t);
+        tb_task_made(k, j, 0u);
+    }
 }
 
 int mon_xmsg_set_privileged(MonXmsg *k, MonXmsgTask task, int on)
@@ -666,6 +984,7 @@ int mon_xmsg_set_current(MonXmsg *k, MonXmsgTask task, uint16_t msg, int32_t por
     const uint16_t pi = port_of(k, task, (uint32_t)port);
     if (pi == NO_INDEX) return port == 0 ? MON_XMSG_NOT_BUILT : MON_XE_IPN;   /* MONXP J: XEIPN */
     k->ports[pi].current = (uint16_t)(msg - 1u);
+    tb_port(k, pi);
     return 1;
 }
 
@@ -1027,6 +1346,7 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
     if (background) {
         p->wake = 0;
         k->restart[p->owner - 1u] = 1u;
+        tb_ports_all(k);   /* the wake-up bit, after queued() */
     }
     return 1;
 }
@@ -1314,6 +1634,7 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
             p->wake = 1;
             p->wake_by = MON_XF_RCV;   /* XFRRH says so itself (mon_xmsg_empty_port_wake) */
         }
+        tb_port(k, i);
         return (options & MON_XF_OPT_WTF) ? MON_XMSG_WAIT : 0;
     }
     p->wake = 0;
@@ -1332,6 +1653,7 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     x->owner = task;
     x->disp = 0u;
     t->current = m;
+    tb_port(k, i);
     out->type = x->type;
     out->sender_magic = x->sender_magic;
     out->port = (uint16_t)(i + 1u);
@@ -1352,6 +1674,7 @@ int mon_xmsg_empty_port_wake(MonXmsg *k, MonXmsgTask task, uint16_t port, unsign
     if (options & MON_XF_OPT_WAK) {
         p->wake = 1;
         p->wake_by = (uint8_t)fn;
+        tb_port(k, i);
         return 0;
     }
     if (!p->wake) return 0;
@@ -1361,6 +1684,7 @@ int mon_xmsg_empty_port_wake(MonXmsg *k, MonXmsgTask task, uint16_t port, unsign
     if ((fn == 32u && (p->wake_by == MON_XF_RCV || p->wake_by == 14u))   /* MONYP L, MONYM Q */
         || (fn == 14u && p->wake_by == 14u)) {                           /* MONYP T */
         p->wake = 0;
+        tb_port(k, i);
         return 0;
     }
     return MON_XMSG_NOT_BUILT;

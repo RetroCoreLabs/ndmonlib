@@ -8,7 +8,37 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M131 - XFSIN from a privileged program, and the XFABR reads of XMSG's area after it, are not built (open, 2026-12-13)
+## M132 - the XMSG kernel keeps two records of each port and task: its own and SINTRAN's tables (open, 2026-12-13)
+
+The kernel's live state is in `src/support/mon_xmsg.c`: XmsgPort, XmsgTask and XmsgMessage (since 9958c50,
+2026-12-03). Since M131 it also keeps SINTRAN's own tables (libxmsg `src/libxmsg/kernel/xmsg_tables.h`: the
+basefield, the system elements, the port elements, the task blocks), changed at the same points (`tb_*` in
+mon_xmsg.c), so XFABR looks the words up at call time. This is the step before the merge: the owner wants one
+source. Not done yet, because the old records hold what SINTRAN's words do not: the message bytes (XMSG's buffer
+space), the send state of a message (secure, from another system, routed-to port, return status, AAML order), the
+port's opened order and the function that set its wake-up bit, the ND-500 flag, and XFPRV. Merging means those go
+into a side record per element; that is a question for the owner.
+
+Also not kept yet: XPSTA bit 2 (5PWAI, a receive with wait done on the port) is 0; when lane 2 clears it is not
+measured.
+
+## M131 - XFSIN and XFABR for XMSG-COMMAND's LIST-SYSTEMS and LIST-PORTS (partly built, 2026-12-13)
+
+Built 2026-12-13: XFSIN after XFPRV gives T 1 and A 120200B; XFABR (T 22B, bank in T bits 14-8) gives XMSG's area
+from the kernel's tables in XMSG L03's layout (addresses and sizes as lane 2; the XSHEA head of a system is its
+number % 16, XMSG-COMMAND M's own lookup FXSS1 `T2%16+XSHEA.`). Test test_calling test_200B_xfabr: the layout
+words of the basefield, the 16 heads and the whole system-table block equal lane 2's. Owner decision 2026-12-13,
+these words are 0, never read by XMSG-COMMAND: every word of a block in none of the tables (the kernel words around
+the basefield, 120625B among them, the level-5 queue table, the message table from X8MES); the basefield's crash,
+level 14, scratch, work, network, link, message, datagram, frame and trace words; XTFRE; port XPSTA bits 0 (5PKOC)
+and 3 (5PROU); every task block word but XTRTA and XTPRT. The check XMSG-COMMAND makes between XFSIN and the first
+list is its call 2 (X8END at 120201B) and an XFGET; it gets lane 2's X8END. What it compares that word with is not
+read.
+Still stops by name: a remote system with a link started (its element was not seen: lane 2 with DEF-REMOTE,,D901 901
+and DEFINE-FRIEND-SYSTEM 901 and no link listed the local system only, nd-lang tools/image/lane2-commands/XFS2.cmds),
+a port past X7PRT (126) or a task past X7TSK (80) in use, XFABR without XFPRV, odd counts or more than 1000B bytes.
+
+The text below is the state before the build.
 
 XMSG-COMMAND (J00, L03 and M) calls 200B XFSIN (T 20B, A 0, D 47B, X 3) after XFPRV at LIST-SYSTEMS and
 LIST-PORTS; sintranx stops there by name. Without XFPRV XFSIN answers XEPRV as measured (nd-lang probe MONZW).

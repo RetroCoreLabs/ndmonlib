@@ -182,6 +182,14 @@ int mon_xmsg_port_nd500(const MonXmsg *k, uint16_t port);
 int mon_xmsg_set_privileged(MonXmsg *k, MonXmsgTask task, int on);
 /* 1 when the task has given XFPRV with A not 0 and not taken it back, else 0 (also for no task). */
 int mon_xmsg_task_privileged(MonXmsg *k, MonXmsgTask task);
+/* XFSIN from a privileged program: the address of XMSG's basefield, 120200B as on lane 2 (nd-lang
+ * probe MONZY). */
+uint16_t mon_xmsg_tables_base(void);
+/* XFABR: n words of XMSG's area from addr in bank (T bits 14-8) into out, from the kernel's
+ * SINTRAN-layout tables (libxmsg src/libxmsg/kernel/xmsg_tables.h; BUGS.md M131). 1, or 0 and *why
+ * naming what is not there or not measured. */
+int mon_xmsg_tables_read(MonXmsg *k, uint16_t bank, uint16_t addr, uint16_t n, uint16_t *out,
+                         const char **why);
 /* 1 when the open port port (1-based) belongs to a task that is privileged (XFPRV), else 0. */
 int mon_xmsg_port_privileged(MonXmsg *k, uint16_t port);
 /* XFP2M: the magic number of one of the task's ports (0 = default). 1 or an XE error. */

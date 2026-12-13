@@ -38,6 +38,8 @@ add_executable(test_calling
     unit/test_calling.c
 )
 target_link_libraries(test_calling PRIVATE mon test_utils)
+# vectors/xfabr_lane2.h: the XFABR blocks measured on lane 2, kept with libxmsg's table tests
+target_include_directories(test_calling PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../external/libxmsg/extras/tests)
 add_test(NAME calling COMMAND test_calling)
 
 # The monitor-call log (mon_call_log.h): what it writes for ND-100 and ND-500 calls

@@ -368,9 +368,15 @@ variants:
     note: 'Other A, D or X without XFPRV are not measured and stop by name'
   - id: nd100_xfsin_privileged
     cpu: nd100
-    what: 'XFSIN (T 20B) after XFPRV A -1, as XMSG-COMMAND calls it at LIST-SYSTEMS and LIST-PORTS'
-    measured: 'nd-lang probe MONZY on lane 2 (nd-lang docs/measurements/xfsin-lane2-2026-12-13.md)'
-    stops: 'After XFPRV A -1 lane 2 gave T 1 and A 120200B, an address in XMSG''s own area that XMSG-COMMAND (J00, L03, M) reads next at LIST-SYSTEMS and LIST-PORTS; that area and XFABR are not built, so it stops by name (BUGS.md M131)'
+    what: 'XFSIN (T 20B) after XFPRV A -1, as XMSG-COMMAND calls it at LIST-SYSTEMS and LIST-PORTS: T 1, A 120200B (the address of XMSG''s basefield), D X as loaded'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; src/support/mon_xmsg.c mon_xmsg_tables_base'
+    measured: 'nd-lang probe MONZY on lane 2 (nd-lang docs/measurements/xfsin-lane2-2026-12-13.md); XMSG-COMMAND M with A 0, D 47B, X 14B (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md, call 1)'
+  - id: nd100_xfabr
+    cpu: nd100
+    what: 'XFABR (T 22B, bank in T bits 14-8) after XFPRV: A the buffer, D the bytes (even, up to 1000B), X the word address; the words of XMSG''s area in XMSG L03''s layout (basefield at 120200B, the XSHEA heads, the port table at 160023B, the task table at 152563B; bank 7 the system table at 011670B); T 1, A D X as loaded'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; src/support/mon_xmsg.c mon_xmsg_tables_read; libxmsg src/libxmsg/kernel/xmsg_tables.h'
+    measured: 'XMSG-COMMAND M at LIST-SYSTEMS and LIST-PORTS on lane 2, guest MON trace (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md, calls 2-12, every word read)'
+    note: 'Words in none of the tables, and port XPSTA bits 0 and 3 and every task block word but XTRTA and XTPRT, are 0: owner decision 2026-12-13, never read by XMSG-COMMAND. A read with no word in a table, another bank, XFABR without XFPRV, a remote system with a link (its element not measured), and odd or larger counts stop by name (BUGS.md M131, M132)'
   - id: nd100_not_started
     cpu: nd100
     what: 'Any function before the host has started XMSG'
@@ -584,3 +590,8 @@ changes:
     old: 'XSDRN of a name for a number that has one stopped by name'
     new: 'XSDRN of a second name for a number answers 01 00 00 00; the XSGNI walk gives it at the next port word (200/1 the first name, 200/2 the second)'
     why: 'nd-lang docs/measurements/xmsg-command-lane2-2026-12-09.md section 9 (lane 2, COS-CONN-TO-E02 LIST-SYSTEMS printed LANEB (OTHER))'
+  - date: '2026-12-13'
+    field: emulation
+    old: 'XFSIN after XFPRV stopped by name; XFABR not built'
+    new: 'XFSIN after XFPRV gives T 1 and A 120200B; XFABR gives XMSG''s area from the kernel''s tables in XMSG L03''s layout'
+    why: 'XMSG-COMMAND LIST-SYSTEMS and LIST-PORTS (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md; owner decision 2026-12-13: whole 256-word blocks, words with no value 0; ndmonlib BUGS.md M131)'

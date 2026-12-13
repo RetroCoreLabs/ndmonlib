@@ -908,10 +908,54 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
-        /* BUGS.md M131 */
+        /* After XFPRV A -1: T 1, A 120200B (XMSG's basefield), D and X as loaded; the same on a
+         * second call (MONZY), and with A 0, D 47B, X 14B as XMSG-COMMAND M calls it at
+         * LIST-SYSTEMS (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md, call 1). BUGS.md M131. */
         /* V:200B.nd100_xfsin_privileged */
-        return stop(ctx, "XFSIN from a privileged program: SINTRAN gives the address of XMSG's own area "
-                         "in A, which XMSG-COMMAND then reads with XFABR; that area is not built");
+        a->RegT = 1u;
+        a->RegA = mon_xmsg_tables_base();
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFABR, "absolute read" of XMSG's own area (privileged). XMSG-COMMAND M at LIST-SYSTEMS and
+     * LIST-PORTS on lane 2 (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md, calls 2-12): A the
+     * program's buffer, D the byte count (2 and 1000B), X the word address, T bits 14-8 a bank
+     * (0, or 7 = XBTBK for the system table); back at P+1 with T 1 and A D X as loaded. The words
+     * come from the kernel's SINTRAN-layout tables (mon_xmsg_tables_read, libxmsg
+     * src/libxmsg/kernel/xmsg_tables.h): a word in none of them is 0 (owner decision 2026-12-13,
+     * never read by XMSG-COMMAND); a read none of whose words is in a table stops by name. What
+     * XMSG-COMMAND checks after XFSIN (its call 2, X8END at 120201B, then an XFGET) gets the
+     * words lane 2 gave, from the same tables. */
+    /* V:200B.nd100_xfabr */
+    if (fn == 18u && (options & 0100000u) == 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u) return stop(ctx, "XFABR: the session has no XMSG task (not measured)");
+        if (!mon_xmsg_task_privileged(k, task))
+            return stop(ctx, "XFABR without XFPRV: not measured");
+        const uint16_t bank = (uint16_t)((a->Function >> 8) & 0177u);
+        const uint32_t bytes = a->InD;
+        if (bytes == 0u || (bytes & 1u) != 0u || bytes > 01000u) {
+            snprintf(text, sizeof text, "XFABR of %06oB bytes: only even counts up to 1000B were measured",
+                     (unsigned)bytes);
+            return stop(ctx, text);
+        }
+        uint16_t words[256];
+        const char *why = "XFABR";
+        if (!mon_xmsg_tables_read(k, bank, (uint16_t)a->InX, (uint16_t)(bytes / 2u), words, &why)) {
+            snprintf(text, sizeof text, "%s (bank %o, X %06oB, %u bytes)", why, (unsigned)bank,
+                     (unsigned)a->InX, (unsigned)bytes);
+            return stop(ctx, text);
+        }
+        uint8_t buf[01000];
+        for (uint32_t i = 0; i < bytes / 2u; i++) {
+            buf[2u * i] = (uint8_t)(words[i] >> 8);
+            buf[2u * i + 1u] = (uint8_t)(words[i] & 0xFFu);
+        }
+        mon_area_put(&a->UserArea, buf, bytes);
+        a->RegT = 1u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
     /* V:200B.nd100_other_functions */
     snprintf(text, sizeof text, "function %s (T %06oB, A %06oB, D %06oB, X %06oB) is not built", /* BUGS.md M59 */

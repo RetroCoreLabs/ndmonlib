@@ -14,6 +14,7 @@
  * The error CODES ndmonlib gives differ from SINTRAN's in those error cases; that is written in
  * ndmonlib docs/BUGS.md (M10) and not asserted here as if it were right.
  */
+#include "vectors/xfabr_lane2.h"   /* libxmsg extras/tests: the blocks XMSG-COMMAND M read on lane 2 */
 #include "mon.h"
 #include "mon_calling_gen.h"
 #include "mon_segments.h"
@@ -2110,6 +2111,87 @@ static void test_200B_remote_door(void)
  * CONNECT-TO use, as nd-lang probe MONYG measured them on lane 2 (user SYSTEM, background;
  * docs/measurements/xmsg-tadadm-functions-2026-12-06.md there). Lane 2 gave port 7; here the
  * first port is 1, so A and D are compared by their parts. */
+/* XFABR (T 22B, bank in T bits 14-8) after XFPRV and XFSIN, against the blocks XMSG-COMMAND M read
+ * on lane 2 (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md; the words in libxmsg
+ * extras/tests/vectors/xfabr_lane2.h). Here the program's own ports are the only ones open, so the
+ * port and task words are this kernel's; the layout words of the basefield, the hash heads and the
+ * whole system table block (the local system 100 only) must be lane 2's word for word. BUGS.md M131. */
+static int xfabr(MonContext *ctx, MonNd100 *c, uint16_t bank, uint16_t addr, uint16_t bytes)
+{
+    nd100_init(c);
+    c->t = (uint16_t)(022u | (bank << 8)); c->a = 040000u; c->d = bytes; c->x = addr;
+    return run_nd100(ctx, c, 0200) == MON_SUCCESS && !ctx->halt_requested && c->t == 1 && c->a == 040000u
+           && c->d == bytes && c->x == addr;
+}
+
+static void test_200B_xfabr(MonContext *ctx, MonNd100 *c)
+{
+    printf("== 200B XFABR (xfabr-lane2-2026-12-13) ==\n");
+    /* call 2: one word at 120201B, X8END */
+    check(xfabr(ctx, c, 0, 0120201u, 2) && nd100_mem[040000] == lane2_b0_120201[0],
+          "xfabr-lane2 call 2: X8END 165510B");
+    /* call 4: the basefield block; words +000..+022 and +031..+057 are the layout, as lane 2 */
+    check(xfabr(ctx, c, 0, 0120000u, 01000), "xfabr-lane2 call 4: 256 words at 120000B, T 1, A D X as loaded");
+    int bad = 0;
+    for (unsigned w = 0; w < 256u; w++) {
+        const uint16_t got = nd100_mem[040000u + w];
+        const unsigned d = w - 0200u;
+        uint16_t want = 0u;   /* owner decision 2026-12-13: 0, never read by XMSG-COMMAND */
+        if (w >= 0200u && (d <= 022u || (d >= 031u && d <= 057u && d != 037u && d != 040u) || d == 072u))
+            want = lane2_b0_120000[w];   /* XBSAV XBBSC (+037, +040): scratch, 0 */
+        if (w >= 0200u && d == 060u) want = 0144u;              /* XSYID */
+        if (w >= 0200u && (d == 074u || d == 075u)) want = 1u;  /* XSUSE XSMUS */
+        if (w >= 0200u && d == 073u) want = 011701u;            /* XSFRE */
+        if (w >= 0200u && (d == 0120u || d == 0124u)) want = lane2_b0_120000[w];   /* XTLIM XPLIM */
+        if (w >= 0200u && (d == 0113u || d == 0132u || d == 0160u || d == 0165u)) want = lane2_b0_120000[w];
+        if (w >= 0200u && (d == 0116u || d == 0117u)) continue;  /* XTUSE XTMAX: this kernel's tasks */
+        if (w >= 0200u && (d >= 0121u && d <= 0123u)) continue;  /* XPFRE XPUSE XPMAX: its ports */
+        if (got != want && bad++ < 4) printf("  %06o: %06o, want %06o\n", 0120000u + w, got, want);
+    }
+    check(bad == 0, "xfabr-lane2 call 4: the basefield's layout words as lane 2, the others 0");
+    const uint16_t xpuse = nd100_mem[040000u + 0200u + 0122u];
+    check(xpuse == 2u && nd100_mem[040000u + 0200u + 0123u] == 2u && nd100_mem[040000u + 0200u + 0121u] == 0160041u,
+          "XPUSE XPMAX 2 (the program's two ports), XPFRE the third element 160041B");
+    /* call 5: the hash heads at XSHEA, 120522B-120541B: system 100 on head 4 */
+    check(xfabr(ctx, c, 0, 0120400u, 01000), "xfabr-lane2 call 5: 256 words at 120400B");
+    bad = 0;
+    for (unsigned w = 0; w < 256u; w++) {
+        const uint16_t want = (w >= 0122u && w < 0142u) ? lane2_b0_120400[w] : 0u;
+        if (nd100_mem[040000u + w] != want && bad++ < 4)
+            printf("  %06o: %06o, want %06o\n", 0120400u + w, nd100_mem[040000u + w], want);
+    }
+    check(bad == 0, "xfabr-lane2 call 5: the 16 hash heads as lane 2, the rest 0");
+    /* call 6: bank 7, the system table, word for word */
+    check(xfabr(ctx, c, 7, 011400u, 01000)
+              && memcmp(&nd100_mem[040000], lane2_b7_011400, sizeof lane2_b7_011400) == 0,
+          "xfabr-lane2 call 6: bank 7 at 011400B, the system table, as lane 2 word for word");
+    /* call 8: the port table: the program's ports 1 and 2, its task block, the free chain */
+    check(xfabr(ctx, c, 0, 0160000u, 01000), "xfabr-lane2 call 8: 256 words at 160000B");
+    const uint16_t *p1 = &nd100_mem[040000u + 023u];
+    const uint16_t *p2 = &nd100_mem[040000u + 032u];
+    check(p1[0] == 0 && p1[1] == 0100000u && p1[3] >= 1u && p1[3] <= 126u && p1[4] == 0 && p1[5] == 0 && p1[6] == 0,
+          "port 1: XPCHN 0, XPSTA 100000B (5PACT), XPCHK the random part, an empty queue");
+    check(p2[0] == 0160023u && p2[2] == p1[2] && p1[2] >= 0152563u && (p1[2] - 0152563u) % 042u == 0u,
+          "port 2: XPCHN port 1 (the task's chain), XPTPT the same task block on a 42B step");
+    check(nd100_mem[040000u + 041u] == 0160050u && nd100_mem[040000u + 050u] == 0160057u,
+          "the free chain: 160041B -> 160050B -> 160057B, as lane 2's 160122B -> 160131B");
+    /* call 9: the task block: XTRTA (the background program's RT description, or 0 when not known) */
+    const uint16_t tpt = p1[2];
+    check(xfabr(ctx, c, 0, 0152400u, 01000), "xfabr-lane2 call 9: 256 words at 152400B");
+    const uint16_t *tb = &nd100_mem[040000u + (tpt - 0152400u)];
+    check(tb[0] == 0 && tb[1] == 0 && tb[3] == 0160032u && tb[4] == 0,
+          "the task block: XTPRT the newest port 160032B, XTCHN XTSTA XTMEM 0 (owner decision 2026-12-13)");
+    /* outside every table, and a bank other than 0 and 7: stopped by name */
+    nd100_init(c);
+    c->t = 022; c->a = 040000u; c->d = 01000; c->x = 0100000u;
+    check(run_nd100(ctx, c, 0200) == MON_ERROR && ctx->halt_requested && strstr(ctx->halt_reason, "XFABR") != NULL,
+          "XFABR at 100000B (no table there): stopped by name");
+    nd100_init(c);
+    c->t = 03022; c->a = 040000u; c->d = 01000; c->x = 011400u;
+    check(run_nd100(ctx, c, 0200) == MON_ERROR && ctx->halt_requested && strstr(ctx->halt_reason, "bank") != NULL,
+          "XFABR in bank 6: stopped by name");
+}
+
 /* XFSIN (T 20B), as XMSG-COMMAND L03 calls it at LIST-SYSTEMS (A 0, D 47B, X 0), measured with
  * nd-lang probes MONZW and MONZY on lane 2 (user SYSTEM, background;
  * docs/measurements/xfsin-lane2-2026-12-13.md there): from a program that has not given XFPRV, back
@@ -2133,11 +2215,21 @@ static void test_200B_xfsin(void)
     nd100_init(&c);
     c.t = 036; c.a = 0177777u; c.d = 0; c.x = 0;
     check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZY B: XFPRV A -1");
+    for (int i = 0; i < 2; i++) {   /* XFOPN twice: ports 1 and 2 of this program */
+        nd100_init(&c);
+        c.t = 012; c.a = 0; c.d = 0; c.x = 0;
+        (void)run_nd100(&ctx, &c, 0200);
+    }
     nd100_init(&c);
     c.t = 020; c.a = 0; c.d = 047; c.x = 0;
-    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "XFSIN") != NULL
-              && strstr(ctx.halt_reason, "XFABR") != NULL,
-          "MONZY C: XFSIN after XFPRV: stopped by name (XMSG's area for XFABR is not built, M131)");
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 0120200u
+              && c.d == 047 && c.x == 0,
+          "MONZY C: XFSIN after XFPRV: T 1, A 120200B (the basefield), D X as loaded");
+    nd100_init(&c);
+    c.t = 020; c.a = 0; c.d = 047; c.x = 014;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0120200u && c.x == 014,
+          "xfabr-lane2 call 1: XFSIN with X 14B as XMSG-COMMAND M gives it: T 1, A 120200B");
+    test_200B_xfabr(&ctx, &c);
     nd100_init(&c);
     c.t = 036; c.a = 0; c.d = 0; c.x = 0;
     (void)run_nd100(&ctx, &c, 0200);
