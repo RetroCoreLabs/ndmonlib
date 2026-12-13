@@ -22,6 +22,8 @@
 #include "ndmon/mon_clock.h"
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_segments.h"
+#include "ndmon/mon_call_line.h"
+#include "ndmon/mon_line_edit.h"
 
 #include <stdio.h>
 #include <stdlib.h> /* strtoul */
@@ -370,6 +372,78 @@ static MonResult hold_wait(MonContext* ctx, const char* call) {
     return MON_SUCCESS;
 }
 
+/* A command given through 70B that asks a question (its door gave MON_COMMAND_ASK with the question): the
+ * question is printed, the answer read from the own terminal while the program waits in this 70B
+ * (mon_call_line.c: the command processor's parameter reader prints the question and reads a new line with
+ * GCOM, at the terminal with EDIT; NDInsight L07 carve S3CP-PARSER GPAR.md section 3, 035727B-035750B), and
+ * the command is given again with the answer as its next parameter. Lane 2, SYSTEM on terminal 1, a
+ * background program (nd-lang probe MPAP, round 24 and again in round 25, the bytes in
+ * docs/measurements/round24-lane2-2026-12-13.md): "MESSAGE: " printed where the cursor stood, no CR LF before
+ * it; the answer echoed, its RETURN as CR LF; then the command's own output; HOLD alone asked "NO. OF UNITS: "
+ * and then "TIME UNIT: ". ESCAPE at the question gave USER BREAK AT 2176B on lane 2 (probes MPAM and MPAO,
+ * round23-lane2-2026-12-13.md); 2176B is not the address of the 70B in those probes and where it comes from
+ * was not read in the carve, so it stops by name (BUGS.md M136). An empty answer and an answer with a comma
+ * were not measured: they stop by name. */
+static MonResult command_ask(MonContext* ctx, const char* call) {
+    static char reason[320]; /* halt_reason is kept as a pointer */
+    MonSession* s = mon_session();
+    for (;;) {
+        char answer[MON_EDIT_CUT + 2];
+        const int r = mon_call_line_read(ctx, call, answer, sizeof answer);
+        if (r == MON_CALL_LINE_WAIT) {
+            ctx->wait_requested = 1;
+            ctx->wait_device = 1;
+            return MON_SUCCESS;   /* not committed: made again when a byte has been typed */
+        }
+        if (r == MON_CALL_LINE_STOP) {
+            s->command_ask_on = false;
+            return MON_ERROR;
+        }
+        if (r == MON_CALL_LINE_ESCAPE) {
+            s->command_ask_on = false;
+            /* lane 2 printed USER BREAK AT 2176B; the address is not explained yet (BUGS.md M136) */
+            snprintf(reason, sizeof reason, "%s from an ND-100 program: ESCAPE at the question of %s (the address "
+                     "SINTRAN III prints then is not known)", call, s->command_ask_name);
+            mon_request_halt(ctx, reason);
+            return MON_ERROR;
+        }
+        if (answer[0] == '\0' || strchr(answer, ',') != NULL) {
+            s->command_ask_on = false;
+            snprintf(reason, sizeof reason, "%s from an ND-100 program: %s to the question of %s (not measured)",
+                     call, answer[0] == '\0' ? "an empty answer" : "an answer with a comma", s->command_ask_name);
+            mon_request_halt(ctx, reason);
+            return MON_ERROR;
+        }
+        const size_t have = strlen(s->command_ask_params);
+        if (have + 1u + strlen(answer) + 1u > sizeof s->command_ask_params) {
+            s->command_ask_on = false;
+            snprintf(reason, sizeof reason, "%s from an ND-100 program: the parameters of %s with the answer are "
+                     "longer than kept here", call, s->command_ask_name);
+            mon_request_halt(ctx, reason);
+            return MON_ERROR;
+        }
+        snprintf(s->command_ask_params + have, sizeof s->command_ask_params - have, "%s%s", have ? "," : "", answer);
+        char why[120];
+        why[0] = '\0';
+        const MonCommandFn fn = mon_command_at_door(s->command_ask_name, MON_DOOR_70B_ND100);
+        const int done = fn ? fn(s->command_ask_params, why, sizeof why) : MON_COMMAND_NOT_SUPPORTED;
+        if (done == MON_COMMAND_ASK) {
+            mon_command_put_text(why);
+            continue;
+        }
+        s->command_ask_on = false;
+        if (done == MON_COMMAND_WAIT) return hold_wait(ctx, call);
+        if (done == MON_COMMAND_DONE) {
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        snprintf(reason, sizeof reason, "%s from an ND-100 program: the command %s with the answers (%.60s) is not "
+                 "built here%s%.60s", call, s->command_ask_name, s->command_ask_params, why[0] ? ": " : "", why);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+}
+
 MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_commands,
                                  const char* call) {
     static char reason[320]; /* halt_reason is kept as a pointer */
@@ -380,6 +454,10 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
     char name[64];
     char why[120];
 
+    /* the same 70B made again while its question's answer is typed: go on reading (command_ask) */
+    if (mon_session()->command_ask_on && mon_session()->command_ask_at == ctx->instruction_address)
+        return command_ask(ctx, call);
+    mon_session()->command_ask_on = false;
     /* the same 70B made again during a HOLD's wait: go on waiting, the line is not read again */
     if (ctx->wait_retry && mon_session()->command_hold_on) return hold_wait(ctx, call);
     mon_session()->command_hold_on = false;
@@ -455,6 +533,23 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
             if (done == MON_COMMAND_DONE) {
                 mon_set_success(ctx);
                 return MON_SUCCESS;
+            }
+            if (done == MON_COMMAND_ASK) {
+                MonSession* s = mon_session();
+                const char* given = rest;
+                while (*given == ' ') given++;
+                if (strlen(given) >= sizeof s->command_ask_params) {
+                    snprintf(reason, sizeof reason, "%s from an ND-100 program: the command %s asks, with "
+                             "parameters longer than kept here", call, command);
+                    mon_request_halt(ctx, reason);
+                    return MON_ERROR;
+                }
+                snprintf(s->command_ask_name, sizeof s->command_ask_name, "%s", command);
+                snprintf(s->command_ask_params, sizeof s->command_ask_params, "%s", given);
+                s->command_ask_at = ctx->instruction_address;
+                s->command_ask_on = true;
+                mon_command_put_text(why);
+                return command_ask(ctx, call);
             }
         }
         snprintf(reason, sizeof reason, "%s from an ND-100 program: the command %s (line %.80s) "

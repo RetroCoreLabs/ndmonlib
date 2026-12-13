@@ -321,6 +321,17 @@ typedef struct MonSession {
      * true from the HOLD's first entry until the wait is over, so the call made again after a slice of the
      * wait goes on waiting instead of reading the line again. */
     bool          command_hold_on;
+    /* A command given through 70B from an ND-100 program that asks a question (OPERATOR with no text, HOLD
+     * with a parameter left out; mon_command_line_nd100): true from the question until the command is carried
+     * out. command_ask_at is the 70B's address, so the call made again while the answer is typed goes on
+     * reading; command_ask_name the command, command_ask_params the parameters given and answered so far. */
+    bool          command_ask_on;
+    uint32_t      command_ask_at;
+    char          command_ask_name[32];
+    char          command_ask_params[160];
+    /* A line being read inside a monitor call (mon_call_line.c): EDIT begun on the own terminal and the
+     * line not ended yet; kept across the waits for the next byte. */
+    bool          call_line_on;
     /* What the wait of a 104B looks at on the program's thread (mon_clock_hold_call,
      * mon_wait_time_or_typed): the run's stop flag, the own terminal's console and the number of
      * input bytes waiting when the wait was asked for. Written on the thread that makes the calls

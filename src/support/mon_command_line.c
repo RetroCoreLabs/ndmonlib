@@ -2583,8 +2583,17 @@ static int hold_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     memset(&f, 0, sizeof f);
     long count, unit;
-    if (cut(params ? params : "", &f) != 0 || f.n != 2)
-        return no(why, why_max, "HOLD through 70B with other than two parameters (not measured)");
+    if (cut(params ? params : "", &f) != 0 || f.n > 2)
+        return no(why, why_max, "HOLD through 70B with more than two parameters (not measured)");
+    /* A parameter left out is asked for at the terminal, as at the @ prompt: lane 2, SYSTEM on terminal 1, a
+     * background program (nd-lang probe MPAP, docs/measurements/round24-lane2-2026-12-13.md): HOLD 1 asked
+     * "TIME UNIT: ", HOLD alone "NO. OF UNITS: " and then "TIME UNIT: ", each answer typed and RETURN, then the
+     * wait, nothing more printed, back at P+1 with A D T X as loaded. The asking and reading:
+     * mon_command_line_nd100 (mon_command.c). */
+    if (f.n < 2) {
+        snprintf(why, why_max, "%s", f.n == 0 ? "NO. OF UNITS: " : "TIME UNIT: ");
+        return MON_COMMAND_ASK;
+    }
     if (!decimal(field(&f, 0), &count) || !decimal(field(&f, 1), &unit))
         return no(why, why_max, "HOLD through 70B with a parameter that is not a decimal number (not measured)");
     if (count < 1 || count > 32767)
@@ -2783,11 +2792,17 @@ static int run_operator(const Fields* f, const char* text, char* why, size_t why
 /* OPERATOR through 70B from an ND-100 program (FILE-TEST-48, FILE-TEST-32). Lane 2, SYSTEM on terminal 1, a
  * background program (nd-lang probe MPAF case 1, docs/measurements/round22-lane2-2026-12-13.md section 1):
  * OPERATOR HELLO FROM MPAF printed CR LF, "***09.34.22 TERMINAL      1:", CR LF, HELLO FROM MPAF and one CR LF
- * (two at the @ prompt), back at P+1 with A D T X as loaded. OPERATOR with no text (SINTRAN would ask MESSAGE:)
- * was not measured from a program. */
+ * (two at the @ prompt), back at P+1 with A D T X as loaded. */
 static int operator_from_program(const char* params, char* why, size_t why_max) {
     const char* text = own_text(params ? params : "");
-    if (text[0] == '\0') return no(why, why_max, "OPERATOR with no text through 70B (not measured)");
+    /* No text: "MESSAGE: " is asked at the terminal and the answer printed the same way (nd-lang probe MPAP
+     * case 1, lane 2, round24-lane2-2026-12-13.md: MESSAGE: HELLO, the RETURN's CR LF, an empty line,
+     * "***09.34.28 TERMINAL      1:", HELLO, CR LF; P+1, A D T X as loaded). The asking and reading:
+     * mon_command_line_nd100 (mon_command.c). */
+    if (text[0] == '\0') {
+        snprintf(why, why_max, "MESSAGE: ");
+        return MON_COMMAND_ASK;
+    }
     return operator_print(text, true, why, why_max);
 }
 

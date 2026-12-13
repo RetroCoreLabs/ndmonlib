@@ -650,8 +650,8 @@ static void test_capitals(void) {
             check(r == MON_COMMAND_DONE && out_len > strlen(tail) && strncmp(out, "\r\n***", 5) == 0 &&
                       strstr(out, " TERMINAL      1:\r\n") != NULL && strcmp(out + out_len - strlen(tail), tail) == 0,
                   "MPAF 1: 70B OPERATOR HELLO FROM MPAF, one CR LF after the text");
-            check(run(op, "", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
-                  "70B OPERATOR with no text: not measured, stops by name");
+            check(run(op, "", why2, sizeof why2) == MON_COMMAND_ASK && out_len == 0 && strcmp(why2, "MESSAGE: ") == 0,
+                  "MPAP 1: 70B OPERATOR with no text asks MESSAGE: (lane 2)");
         }
         const MonCommandFn hd = mon_command_at_door("HOLD", MON_DOOR_70B_ND100);
         check(hd != NULL, "MPAF: HOLD has a 70B door");
@@ -665,6 +665,10 @@ static void test_capitals(void) {
                   "MPAF 3: 70B HOLD 2,2 prints nothing and waits two seconds");
             check(run(hd, " 0,1", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
                   "70B HOLD 0,1: not measured from a program, stops by name");
+            check(run(hd, " 1", why2, sizeof why2) == MON_COMMAND_ASK && strcmp(why2, "TIME UNIT: ") == 0,
+                  "MPAP 2: 70B HOLD 1 asks TIME UNIT: (lane 2)");
+            check(run(hd, "", why2, sizeof why2) == MON_COMMAND_ASK && strcmp(why2, "NO. OF UNITS: ") == 0,
+                  "MPAP 3: 70B HOLD alone asks NO. OF UNITS: (lane 2)");
         }
         const MonCommandFn st = mon_command_at_door("SET-TEMPORARY-FILE", MON_DOOR_70B_ND100);
         check(st != NULL, "MPAE: SET-TEMPORARY-FILE has a 70B door");

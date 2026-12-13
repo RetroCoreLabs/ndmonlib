@@ -33,6 +33,7 @@
 #include "mon_batch.h"
 #include "ndmon/mon_clock.h"
 #include "mon_terminal_input.h"
+#include "ndmon/mon_command_line.h"
 #include <ftw.h>
 #include <pthread.h>
 #include <time.h>
@@ -4939,6 +4940,69 @@ static void test_503B_strategies_3_to_6(void) {
     mon_terminal_state_reset();
 }
 
+/* 70B from an ND-100 program with a command that asks (nd-lang probe MPAP on lane 2, rounds 24 and 25,
+ * docs/measurements/round24-lane2-2026-12-13.md; BUGS.md M136): the question where the cursor stands, the
+ * answer read on the own terminal while the call waits, echoed with its RETURN as CR LF, then the command. */
+static MonResult nd100_70B_at(MonContext* ctx, MonNd100* c, const char* text, int retry) {
+    if (!retry) {
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_text(03200, text);
+    }
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = 03200; c->d = 1; c->t = 2; c->x = 3;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 070;
+    ctx->instruction_address = 0106;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_70B_questions(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 70B from an ND-100 program: OPERATOR and HOLD ask and read the answer (MPAP, lane 2) ==\n");
+    mon_terminal_state_reset();
+    mon_file_table_set_console(&in503_console);
+    /* OPERATOR alone, nothing typed yet: MESSAGE: and the call waits, not committed */
+    out_len = 0; out_text[0] = '\0';
+    in503_text = ""; in503_pos = 0;
+    MonResult r = nd100_70B_at(&ctx, &c, "OPERATOR'", 0);
+    check(r == MON_SUCCESS && ctx.wait_requested && !ctx.halt_requested && c.skip == -1 &&
+              strcmp(out_text, "MESSAGE: ") == 0,
+          "MPAP 1: 70B OPERATOR asks MESSAGE: and waits for the answer");
+    /* HELLO and RETURN typed: the call made again reads it and prints the message */
+    in503_text = "HELLO\r"; in503_pos = 0;
+    r = nd100_70B_at(&ctx, &c, "OPERATOR'", 1);
+    const char* tail = " TERMINAL      1:\r\nHELLO\r\n";
+    check(r == MON_SUCCESS && !ctx.wait_requested && !ctx.halt_requested && c.skip == 0 && c.a == 03200 &&
+              c.d == 1 && c.t == 2 && c.x == 3 && strncmp(out_text, "MESSAGE: HELLO\r\n\r\n***", 21) == 0 &&
+              out_len > strlen(tail) && strcmp(out_text + out_len - strlen(tail), tail) == 0,
+          "MPAP 1: the answer HELLO, an empty line, ***time TERMINAL 1:, HELLO; P+1, A D T X as loaded");
+    /* HOLD 1, answer 2: TIME UNIT: 2, then the wait of 1 second */
+    out_len = 0; out_text[0] = '\0';
+    in503_text = "2\r"; in503_pos = 0;
+    r = nd100_70B_at(&ctx, &c, "HOLD 1'", 0);
+    check(r == MON_SUCCESS && !ctx.halt_requested && strncmp(out_text, "TIME UNIT: 2\r\n", 14) == 0 &&
+              out_len == 14 && mon_command_hold_wait_ms() == mon_clock_hold_ms(1, 2),
+          "MPAP 2: 70B HOLD 1 asks TIME UNIT:, the answer 2 gives the wait of HOLD 1,2");
+    mon_session()->command_hold_on = false;
+    /* HOLD alone, answers 1 and 2 */
+    out_len = 0; out_text[0] = '\0';
+    in503_text = "1\r2\r"; in503_pos = 0;
+    r = nd100_70B_at(&ctx, &c, "HOLD'", 0);
+    check(r == MON_SUCCESS && !ctx.halt_requested && strcmp(out_text, "NO. OF UNITS: 1\r\nTIME UNIT: 2\r\n") == 0 &&
+              mon_command_hold_wait_ms() == mon_clock_hold_ms(1, 2),
+          "MPAP 3: 70B HOLD asks NO. OF UNITS: and TIME UNIT:, then waits as HOLD 1,2");
+    mon_session()->command_hold_on = false;
+    /* an empty answer was not measured: stops by name */
+    in503_text = "\r"; in503_pos = 0;
+    r = nd100_70B_at(&ctx, &c, "HOLD'", 0);
+    check(r == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "empty answer") != NULL &&
+              !mon_session()->command_ask_on,
+          "70B HOLD with an empty answer: not measured, stops by name");
+    mon_file_table_set_console(NULL);
+    mon_terminal_state_reset();
+}
+
 /* 1B on device 0 from an ND-100 program once the command line has been read: SINTRAN III's own
  * line reader in 013-S3SCP reads the next line. MON trace of lane 2 (nd-lang
  * docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md section 6): COS-CONN-TO-E02 gave 1B
@@ -5246,6 +5310,7 @@ static void test_503B_as_sintran(void) {
     test_terminal_step_bit7();
     test_503B_strategies_3_to_6();
     test_nd100_device0_line_reader();
+    test_nd100_70B_questions();
     test_503B_strategy_1_next_breaks();
     test_503B_keeps_the_terminal_table();
 }

@@ -16,6 +16,7 @@
 #include "mon_config.h"  /* mon_config_get_sintran_root for the SYSTEM abbrev fallback */
 #include "mon_clock.h"
 #include "mon_terminal_state.h"  /* mon_is_escape_break for the async user-break poll */
+#include "mon_call_line.h"       /* mon_call_line_cancel at a program's end */
 #include <string.h>
 #include <stdlib.h>
 #include <strings.h>  /* strcasecmp */
@@ -302,6 +303,8 @@ void mon_file_table_close_all_for_exit(MonContext* ctx) {
     close_all_files(ctx, false);
     mon_console_read_wait_clear();   /* a read that waited belonged to the program that ended */
     mon_session()->tmout_arm = 0u;   /* the 1B miss belonged to it too */
+    mon_call_line_cancel();          /* a line read inside a call, and its question, too */
+    mon_session()->command_ask_on = false;
 }
 
 /* 43B CloseFile -1: "close all files not permanently open" (ND-860228.2 EN, 43B); the scratch

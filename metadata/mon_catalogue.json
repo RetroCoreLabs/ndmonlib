@@ -67,7 +67,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 23
+    "score": 24
    },
    {
     "octal": "50B",
@@ -5925,6 +5925,10 @@
        "evidence": "nd-lang docs/measurements/round22-lane2-2026-12-13.md sections 1, 2 and 4, probes MPAF, MPAE, MPAG (SINTRAN III VSX/500 L on nd100x, lane 2, SYSTEM, a background program); the new file checked with ndtool --stat on the pack"
       },
       {
+       "what": "OPERATOR with no text printed MESSAGE: where the cursor stood (no CR LF first), read the typed answer HELLO with its echo and the RETURN as CR LF, then CR LF, ***hh.mm.ss TERMINAL      1:, CR LF, HELLO, CR LF; HOLD 1 asked TIME UNIT: and HOLD alone NO. OF UNITS: then TIME UNIT:, each answer echoed with CR LF, then the wait, nothing more printed. All at P+1 with A D T X as loaded. ESCAPE at such a question printed USER BREAK AT 2176B, an address not explained (BUGS.md M136)",
+       "evidence": "nd-lang docs/measurements/round24-lane2-2026-12-13.md (probe MPAP, answers HELLO, 2, 1, 2; run again in round 25 for the bytes) and round23-lane2-2026-12-13.md (probes MPAM, MPAO, the ESCAPE); the answer is read as the command processor reads a left-out parameter: GPAR prints the question and reads a new line with GCOM, at the terminal with EDIT (NDInsight L07 carve S3CP-PARSER GPAR.md section 3, GCOM.md)"
+      },
+      {
        "what": "CREATE-FILE M70-A:DATA,0 made the file; again: an empty line and FILE ALREADY EXISTS; a page count X: NOT DECIMAL NUMBER; XYZZY-QUUX 1: SINTRAN printed \"XYZZY-QUUX\" and NO SUCH FILE NAME (the word taken as a program name); every case came back at P+1",
        "evidence": "nd-lang tests/moncall/golden/nd100/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)"
       },
@@ -5996,7 +6000,7 @@
    "bugs": [
     {
      "id": "M136",
-     "title": "70B OPERATOR with no text, HOLD with one parameter and HOLD alone from an ND-100 program: the question and the answer (open, 2026-12-13)",
+     "title": "70B OPERATOR and HOLD from an ND-100 program: ESCAPE at the question (open, 2026-12-13)",
      "state": "open"
     },
     {
@@ -6028,7 +6032,8 @@
    "tests": [
     "test_callcommand_70B_create_file_M10",
     "test_callcommand_70B_record",
-    "test_delete_file_70B_54B_as_sintran"
+    "test_delete_file_70B_54B_as_sintran",
+    "test_nd100_70B_questions"
    ],
    "variants": null,
    "changes": [
@@ -6091,11 +6096,16 @@
      "date": "2026-12-13",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-13",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 23
+   "complexity": 24
   },
   {
    "octal": "71B",
@@ -18704,7 +18714,7 @@
    "bugs": [
     {
      "id": "M135",
-     "title": "315B LAMUFunction: the function TELNET-SERV-B05 gives (12 octal, create temporary system LAMU) from an ND-100 program (open, 2026-12-13)",
+     "title": "315B LAMUFunction: function 12 octal (create temporary system LAMU) from an ND-100 program (open, 2026-12-13)",
      "state": "open"
     },
     {

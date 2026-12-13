@@ -133,7 +133,7 @@ void mon_tin_arrive(void) {
      * section 4, BUGS.md P44); the 72-byte limit holds for bytes typed while no read waits
      * (type-ahead-2026-12-09.md). An escape character behind such bytes is seen when MONED reaches
      * it, as when each byte comes in after the one before was read. */
-    if (s->moned_on) return;
+    if (s->moned_on || s->call_line_on) return;   /* the same for a line read inside a call (mon_call_line.c) */
     for (;;) {
         const int next = c->peek_char(c->context);
         if (next < 0) return;                                   /* nothing typed now */

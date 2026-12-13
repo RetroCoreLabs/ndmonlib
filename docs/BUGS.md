@@ -8,27 +8,38 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M136 - 70B OPERATOR with no text, HOLD with one parameter and HOLD alone from an ND-100 program: the question and the answer (open, 2026-12-13)
+## M136 - 70B OPERATOR and HOLD from an ND-100 program: ESCAPE at the question (open, 2026-12-13)
 
-Measured on lane 2 with nd-lang probe MPAP (SYSTEM on terminal 1, a background program, answers typed HELLO, 2, 1, 2;
-nd-lang `docs/measurements/round24-lane2-2026-12-13.md`). Each asked on the terminal, read the typed line and then
-did the command, back at P+1 with A D T X as loaded:
-- OPERATOR: `MESSAGE: `, HELLO typed and RETURN (echoed), then an empty line, `***09.34.28 TERMINAL      1:`, HELLO, CR LF
-  (the same lines as OPERATOR HELLO through 70B, operator_from_program);
-- HOLD 1: `TIME UNIT: `, 2 typed, nothing more printed;
-- HOLD: `NO. OF UNITS: `, 1, `TIME UNIT: `, 2, nothing more printed.
-ESCAPE at the question (round 23, probes MPAM, MPAO) gave USER BREAK AT the address. Not built: a 70B from an ND-100
-program has no way yet to ask and read a line on the terminal while the call waits (the @ prompt asks through its front
-end; MONED is static in mon_1B_InByte.c). Both cases still stop by name in operator_from_program and hold_from_program.
+The question and the answer are built: the door of OPERATOR (no text) and of HOLD (a parameter left out) asks, and
+mon_command_line_nd100 prints the question where the cursor stands and reads the answer on the own terminal while the
+program waits in the 70B (src/support/mon_call_line.c, EDIT as GCOM runs it at the terminal; NDInsight L07 carve
+S3CP-PARSER GPAR.md section 3, GCOM.md). Checked against lane 2, nd-lang probe MPAP (round 24, run again in round 25
+for the bytes: `000001:MESSAGE: HELLO`, CR LF, CR LF, `***.. TERMINAL      1:`, CR LF, `HELLO`, CR LF; `TIME UNIT: 2`,
+CR LF; `NO. OF UNITS: 1`, CR LF, `TIME UNIT: 2`, CR LF; each at P+1 with A D T X as loaded).
+Still open: ESCAPE at the question printed USER BREAK AT 2176B on lane 2 (round 23, probes MPAM and MPAO). In those
+probes the 70B is not at 2176B (the program starts at 0 and is shorter), so the address comes from somewhere not yet
+read; it stops by name. An empty answer and an answer with a comma were not measured and stop by name.
 
-## M135 - 315B LAMUFunction: the function TELNET-SERV-B05 gives (12 octal, create temporary system LAMU) from an ND-100 program (open, 2026-12-13)
+## M135 - 315B LAMUFunction: function 12 octal (create temporary system LAMU) from an ND-100 program (open, 2026-12-13)
 
-TELNET-SERV-B05 gives function 12B with 0, 6, 272B. Lane 2, nd-lang probe MPAR (SYSTEM on terminal 1, a background
-program; nd-lang `docs/measurements/round24-lane2-2026-12-13.md`): the skip return with A 0, D T X as loaded, and the
-cells written: Para2 177774B, Para3 6 (as it was), Para4 500B. With Para3 and Para4 0 the same function gave 277B
-(MONLC, M116). So function 12B made something (by the manual's list, 12B is "create temporary system LAMU"), and
-177774B and 500B are its answers; what they are (a LAMU number, a page) was not read in the carve, and no LAMU is kept
-here. Not built: it still stops by name in mon_work_315B_LAMUFunction. Next: carve the 315B worker's function 12B.
+TELNET-SERV-B05 gives function 12B with 0, 6, 272B. Lane 2, nd-lang probe MPAR (round 24): the skip return with A 0,
+D T X as loaded; Para2 177774B, Para3 6 (as it was), Para4 500B written. With Para3 and Para4 0: 277B (MONLC, M116).
+Read in the L07 carve (025-S3IRPIT, NDInsight segments-ref/025-S3IRPIT/025-S3IRPIT.asm; written into
+mon-analysis/315B-LAMUFunction/README.md, round 25):
+- the body at 065554B keeps Para4 (B+23B) aside, sets it to 0 and calls RCRS 065331B, the create routine function
+  11B also uses (after its own check at 065324B); then 066065B, and sets bit 0 of word 2 of the LAMU table entry at
+  X; then it gives the kept Para4 (272B) back as B+23B with B+22B 0 and calls 064537B, inside the body of function 3
+  (connect, 064532B). 0 back: Para4 becomes what RCRS left in B+23B, the ok exit. An error: 065044B (inside function
+  2, delete) and the error exit with that code;
+- RCRS with Para2 0 sets Para2 to -2 and counts down, calling 066065B for each number until one gives 0: the
+  LAMU number. 177774B is -4, so -2 and -3 did not give 0 (what 066065B tests was not read);
+- RCRS with Para4 0 asks MON 61B (internal) for Para3 pages; its answer is stored in B+23B and in word 0 of the entry
+  (word 1 the pages, word 2 140000B, word 3 B+34B), if ALTOF 004116B keeps A (not read). 500B is then that answer;
+- the write-back at 064367B-064404B gives Para2 := B+21B and Para4 := B+23B for functions 1, 11B and 12B.
+What 066065B and 064537B do, what MON 61B's answer is (a first physical page is the likely reading, NOT VALIDATED),
+and what "connect at 272B" does to the program's page table were not read. Not built: ndmonlib holds no LAMU table
+and cannot change a program's page table (the memory is the emulator's). Building it needs the connect body carved
+and a way for ndmonlib to map pages in nd100x. It still stops by name in mon_work_315B_LAMUFunction.
 
 ## M134 - 64B with a code above 377B: D after the call (open, 2026-12-13)
 
