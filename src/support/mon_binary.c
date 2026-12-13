@@ -145,12 +145,16 @@ static int binary_read_host(const char* path, bool load, char* why, size_t why_m
     }
     if (read_word(&b, &address) != 0 || read_word(&b, &count) != 0) goto end_of_file;
     /* 071061B, 071066B: CHKAD on the first and the last address - not measured (see above) */
-    s_binary.words = malloc(count ? (size_t)count * sizeof(uint16_t) : 1u);
+    /* A count word of 0 is 65536 words: BACKUP-SYSTEM-B:BPUN has count 0 and exactly 65536 words and
+     * its checksum after it, and LOAD-BINARY started it on lane 2 (nd-lang
+     * docs/measurements/bpun-start-s98-2026-12-13.md). The word loop in S3CP was not read. */
+    const uint32_t words = count ? count : 65536u;
+    s_binary.words = malloc((size_t)words * sizeof(uint16_t));
     if (!s_binary.words) {
         free(data);
         return not_measured(why, why_max, "no memory for the block");
     }
-    for (uint32_t i = 0; i < count; i++) {
+    for (uint32_t i = 0; i < words; i++) {
         if (read_word(&b, &w) != 0) {
             free(data);
             binary_clear();
@@ -167,7 +171,7 @@ static int binary_read_host(const char* path, bool load, char* why, size_t why_m
     free(data);
     s_binary.place = true;
     s_binary.address = address;
-    s_binary.count = count;
+    s_binary.count = words;
     if (checksum != sum) {
         /* 071101B-071106B: B-200 := 0 (no start), the text 031353B. Lane 2: PLACE-BINARY LBC
          * printed CHECKSUM ERROR and GOTO-USER 100 then ran the block's words. */

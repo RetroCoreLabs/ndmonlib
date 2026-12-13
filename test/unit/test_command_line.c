@@ -3101,6 +3101,43 @@ static void binary_program(void)
         printf("got %d [%s] %s\n", r, s_out, why);
     }
     check(ok, "a found :BPUN with no 125001B in its preamble: END OF FILE");
+    /* A block whose count word is 0 holds 65536 words: BACKUP-SYSTEM-B:BPUN (131096 bytes: 18 of
+     * preamble with 125001B and start 0, '!', address 0, count 0, 65536 words, the checksum, no action
+     * word) started on lane 2 with LOAD-BINARY (bpun-start-s98-2026-12-13.md). */
+    (void)snprintf(path, sizeof path, "%s/LANE2/LBZ.BPUN", s_root);
+    f = fopen(path, "wb");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    (void)fputs(NL "125001" NL "000000" NL, f);
+    (void)fputc('!', f);
+    for (int i = 0; i < 4; i++)
+    {
+        (void)fputc(0, f); /* address 0, count 0 */
+    }
+    uint16_t sum = 0;
+    for (uint32_t i = 0; i < 65536u; i++)
+    {
+        const uint16_t w = (uint16_t)(i * 3u + 1u);
+        (void)fputc(w >> 8, f);
+        (void)fputc(w & 0377, f);
+        sum = (uint16_t)(sum + w);
+    }
+    (void)fputc(sum >> 8, f);
+    (void)fputc(sum & 0377, f);
+    (void)fclose(f);
+    s_n = 0;
+    s_out[0] = '\0';
+    r = mon_command_load_binary_path(path, why, sizeof why);
+    b = mon_command_binary();
+    ok = r == MON_COMMAND_BINARY && s_out[0] == '\0' && b != NULL && b->count == 65536u && b->words != NULL &&
+         b->words[65535] == (uint16_t)(65535u * 3u + 1u) && b->start && b->start_address == 0u;
+    if (!ok)
+    {
+        printf("got %d [%s] %s\n", r, s_out, why);
+    }
+    check(ok, "a block with count word 0 holds 65536 words");
 #undef PRE
 }
 
