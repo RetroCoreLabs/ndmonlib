@@ -69,6 +69,10 @@
  * XFM2P's X for a local port is (the owner's RT description - this) / 26B (MFM2P 127017B, BUGS M110). */
 #define XMSG_RT_INDEX_0 012071u
 #define XMSG_MESAD_STEP        3u
+/* XFSMC: the most calls in one list. Lane 2 ran 10B and gave XETMU from 12B (nd-lang probe MONZZ;
+ * X4MCB, a generation value: the D100 dump of segments 33/34 holds 5 at 120506B). */
+#define XMSG_MULTICALL_MAX     010u
+#define XMSG_XE_TMU            0177726u   /* XETMU -42, too many multi-call functions (XMSG-VALUES-L.SYMB) */
 
 /* XFDUM's answer on lane 2 (MONXA cases A, B, N). */
 #define XMSG_LANE2_PASSWORD 010214u
@@ -954,6 +958,78 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         }
         mon_area_put(&a->UserArea, buf, bytes);
         a->RegT = 1u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFSMC, start multi-call (COSMOS Programmer Guide ND-60.164.3 4.2): A the address of NCALLS
+     * entries of 4 words (T, A, D, X), X NCALLS. The XMSG kernel (L03 MFSMC 124033B, read in the
+     * D100 dump of segments 33/34, NDInsight SINTRAN/XMSG/DOC/captures/XMSG-CRASH-2026-08-22)
+     * copies the entries into the task's own area (XCOPY), ends them with -1, and its call loop
+     * (XKNEX 122215B) takes them one by one as if each were its own XMSG call. nd-lang probes MONZX
+     * and MONZZ on lane 2 (docs/measurements/xfsmc-lane2-2026-12-14.md there): the registers come
+     * back as the last call that ran gave them, and the list stops at the first call whose T is 0
+     * or negative (an empty XFRCV: T 0, A D X as loaded; XFREL 0: T 177772B); NCALLS 0 or 177777B
+     * runs the last list again, A not read. A call that waits, a list in a list, more calls than
+     * measured and an option bit stop by name. More than 10B calls
+     * (MONZZ): T 177726B (XETMU), A D X as loaded. */
+    /* V:200B.nd100_xfsmc */
+    if (fn == 36u && options == 0u) {
+        MonSession *s = mon_session();
+        const MonXmsgTask task = mon_xmsg_session_task(s);
+        if (task == 0u) return stop(ctx, "XFSMC: the session has no XMSG task (not measured)");
+        if (a->UserArea.c == NULL) return stop(ctx, "XFSMC from an ND-500 program (not measured)");
+        const uint16_t ncalls = (uint16_t)a->InX;
+        if (ncalls == 0u || ncalls == 0177777u) {
+            if (s->xmsg_multicall.task != task || s->xmsg_multicall.n == 0u) {
+                snprintf(text, sizeof text, "XFSMC with X %06oB and no earlier list of this task (not measured)",
+                         (unsigned)ncalls);
+                return stop(ctx, text);
+            }
+        } else if (ncalls > XMSG_MULTICALL_MAX) {
+            /* MONZZ D to I (X 12B to 177B): T 177726B, A D X as loaded; MFSMC tests this before it
+             * copies, so the last list is kept (124056B-124061B, 124104B) */
+            a->RegT = XMSG_XE_TMU;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        } else {
+            uint8_t buf[XMSG_MULTICALL_MAX * 8u];
+            mon_area_get(&a->UserArea, buf, 8u * ncalls);
+            for (uint32_t i = 0; i < 4u * ncalls; i++)
+                s->xmsg_multicall.words[i] = (uint16_t)((buf[2u * i] << 8) | buf[2u * i + 1u]);
+            s->xmsg_multicall.n = ncalls;
+            s->xmsg_multicall.task = task;
+        }
+        for (uint32_t i = 0; i < s->xmsg_multicall.n; i++) {
+            const uint16_t *e = &s->xmsg_multicall.words[4u * i];
+            if ((e[0] & 0377u) == 36u) {
+                snprintf(text, sizeof text, "XFSMC: call %u of the list is an XFSMC itself (T %06oB; not measured)",
+                         (unsigned)(i + 1u), (unsigned)e[0]);
+                return stop(ctx, text);
+            }
+            MonArgs_200B sub;
+            memset(&sub, 0, sizeof sub);
+            sub.Function = e[0];
+            sub.InA = e[1];
+            sub.InD = e[2];
+            sub.InX = e[3];
+            sub.UserArea = a->UserArea;
+            sub.UserArea.addr = e[1];
+            mon_log(MON_LOG_DEBUG, "200B XFSMC call %u of %u: T %06o A %06o D %06o X %06o", (unsigned)(i + 1u),
+                    (unsigned)s->xmsg_multicall.n, (unsigned)e[0], (unsigned)e[1], (unsigned)e[2], (unsigned)e[3]);
+            const MonResult r = mon_work_200B_XMSGFunction(ctx, &sub);
+            if (r != MON_SUCCESS || ctx->halt_requested) return r;
+            if (ctx->wait_requested) {
+                snprintf(text, sizeof text, "XFSMC: call %u of the list (T %06oB) waits (not measured)",
+                         (unsigned)(i + 1u), (unsigned)e[0]);
+                return stop(ctx, text);
+            }
+            a->RegT = sub.RegT;
+            a->RegA = sub.RegA;
+            a->RegD = sub.RegD;
+            a->RegX = sub.RegX;
+            /* the end of the list: a status 0 or below, or XFDCT, which ends the task (guide 4.2) */
+            if ((int16_t)(uint16_t)sub.RegT <= 0 || (e[0] & 0377u) == 1u) break;
+        }
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

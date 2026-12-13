@@ -18,10 +18,10 @@
    "nd100": {
     "calls_with_form": 114,
     "calls_running": 111,
-    "variant_rows": 56,
-    "built": 51,
+    "variant_rows": 57,
+    "built": 52,
     "stops": 5,
-    "measured": 42,
+    "measured": 43,
     "tested": 12
    },
    "nd500": {
@@ -47,7 +47,7 @@
    {
     "octal": "200B",
     "name": "XMSGFunction",
-    "score": 109
+    "score": 115
    },
    {
     "octal": "1B",
@@ -12072,7 +12072,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_200B_XMSGFunction.c",
-   "stop_sites": 72,
+   "stop_sites": 77,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -12160,6 +12160,7 @@
     "test_200B_tadadm_rt",
     "test_200B_xfabr",
     "test_200B_xfsin",
+    "test_200B_xfsmc",
     "test_200B_xfsnd_hip_local",
     "test_200B_xfsnd_last_sender"
    ],
@@ -12173,7 +12174,7 @@
      "measured": "nd-lang probes MONXA A, B, N on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:116"
+      "src/handlers/mon_200B_XMSGFunction.c:120"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12186,7 +12187,7 @@
      "measured": "nd-lang probes MONXO on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:131"
+      "src/handlers/mon_200B_XMSGFunction.c:135"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12199,7 +12200,7 @@
      "measured": "nd-lang probes MONXB on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:284"
+      "src/handlers/mon_200B_XMSGFunction.c:288"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12212,7 +12213,7 @@
      "measured": "nd-lang probes MONXB, MONXA L, MONXW J, MONXY on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:146"
+      "src/handlers/mon_200B_XMSGFunction.c:150"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12225,7 +12226,7 @@
      "measured": "nd-lang probes MONXD G, I; MONXH on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:187"
+      "src/handlers/mon_200B_XMSGFunction.c:191"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12238,7 +12239,7 @@
      "measured": "nd-lang probes MONXD F, MONXW, MONXX, MONXY S on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:205"
+      "src/handlers/mon_200B_XMSGFunction.c:209"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12251,7 +12252,7 @@
      "measured": "nd-lang probes MONXD B, C, D, F, H, I, K on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:205"
+      "src/handlers/mon_200B_XMSGFunction.c:209"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12264,7 +12265,7 @@
      "measured": "nd-lang probes MONXP, MONXR on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:155"
+      "src/handlers/mon_200B_XMSGFunction.c:159"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12277,7 +12278,7 @@
      "measured": "nd-lang probes MONXD E, I; MONXP; MONXR; MONXZ on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:177"
+      "src/handlers/mon_200B_XMSGFunction.c:181"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12290,7 +12291,7 @@
      "measured": "nd-lang probes MONXC A on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:274"
+      "src/handlers/mon_200B_XMSGFunction.c:278"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12303,7 +12304,7 @@
      "measured": "nd-lang probes MONXJ on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:699"
+      "src/handlers/mon_200B_XMSGFunction.c:703"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12316,7 +12317,7 @@
      "measured": "nd-lang probes MONXA J, MONXK, MONXL, MONYA, MONYT on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:614"
+      "src/handlers/mon_200B_XMSGFunction.c:618"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12329,7 +12330,7 @@
      "measured": "nd-lang probes MONXE, MONXS on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:335"
+      "src/handlers/mon_200B_XMSGFunction.c:339"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12342,7 +12343,7 @@
      "measured": "nd-lang probe MONYR and XMSG-COMMAND on lane 2, docs/measurements/xmsg-remote-hdlc-2-2026-12-06.md (named in the handler comments)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:366"
+      "src/handlers/mon_200B_XMSGFunction.c:370"
      ],
      "note": "23014B to another system stops by name (BUGS.md M79); 23014B with A = this system is the local XROUT (probe MONLA, nd-lang docs/measurements/xmsg-command-lane2-2026-12-09.md section 3)"
     },
@@ -12355,7 +12356,7 @@
      "measured": "nd-lang probes MONXA K, MONXE F, MONXI E, MONXK G, MONXL, MONXM G, MONXN on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:439"
+      "src/handlers/mon_200B_XMSGFunction.c:443"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12368,7 +12369,7 @@
      "measured": "nd-lang probes MONXA E, F; MONXC I, J; MONXM C on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:493"
+      "src/handlers/mon_200B_XMSGFunction.c:497"
      ],
      "note": "Cases of this function that were not measured stop by name (BUGS.md M59)"
     },
@@ -12381,7 +12382,7 @@
      "measured": "nd-lang probes MONMP, MONMQ and MONMR on lane 2 (nd-lang docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md sections 2 and 3; tools/image/nd100-probes/MONMR.MAC); the X of a local port read in the carved kernel routine MFM2P 126774B-127046B (NDInsight SINTRAN/XMSG/DOC/XMSG-MAGIC-NUMBER-LAYOUT-CARVED-2026-07-26.md, XMSG-KERNEL-L03); another system through the ND-500 door 513B (nd-lang probe G513K)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:542"
+      "src/handlers/mon_200B_XMSGFunction.c:546"
      ],
      "note": "A port opened through the ND-500 door gives X 177776B (G513K). A local port of a task that gave XFPRV gives T 2 (the carve: port block word 1 bit 6; lane 2: XROUT's XFM2P of the port of nd-lang probe MONZM after its XFPRV answered T 2, of probe MONZL without XFPRV T 1, nd-lang docs/measurements/xsdrn-take-away-lane2-2026-12-13.md). Stopped by name: system 0 with a port field; a local port whose owner is not a background program with a known BAKnn address (ndmonlib BUGS M110)"
     },
@@ -12394,7 +12395,7 @@
      "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases I, J, K, Y",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:760"
+      "src/handlers/mon_200B_XMSGFunction.c:764"
      ],
      "note": "No current message, or a buffer under 6 bytes, stops by name"
     },
@@ -12407,7 +12408,7 @@
      "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases F, M",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:785"
+      "src/handlers/mon_200B_XMSGFunction.c:789"
      ],
      "note": "XFPST+XFWAK (T 40016B, CONNECT-TO's form) gives the same answers; on an empty port it sets the wake-up bit (MONYL X to \\, MONYM X to \\, background programs: the next 104B came back at once; nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md). In MONYI the XFRRH with no option after it cleared the bit again (MONYM Q), so a later message did not start the program again (nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases E, J, N). XFPST with no option on an empty port clears a bit XFPST+XFWAK set (MONYP T); after a bit XFRCV or XFRRH set it stops by name. XFPST with XFWTF and of a returned message stop by name (BUGS.md M77)"
     },
@@ -12420,7 +12421,7 @@
      "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases G, N, O, [; the wait from Communication Guide ND-60.134.2 4.3.1.3 and 4.3.2.11 (as XFRCV)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:823"
+      "src/handlers/mon_200B_XMSGFunction.c:827"
      ],
      "note": "XFRRH+XFWAK (T 40040B) gives the same answers; on an empty port it sets the wake-up bit (nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases F, K; MONYJ: a later message made SINTRAN start the RT program again after its MON 0, LIST-RT-DESCRIPTION showed REPEAT). XFRRH with no option on an empty port clears a bit XFRCV+XFWAK or XFPST+XFWAK set (MONYP L, MONYM Q); after one XFRRH+XFWAK set it stops by name. A message to a port whose wake-up bit a background program set clears the bit and sets the program's restart flag: its next 104B comes back at once (MONYL H, U, \\; MONYP H, b: 0 basic time units of 250); a second message with the bit not set again sets nothing (MONYM K); the program is not started again after its MON 0 (MONYO) (nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md). A returned message and a message under 2 bytes stop by name"
     },
@@ -12433,7 +12434,7 @@
      "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases C, D, E; from an RT program nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases C, D",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:737"
+      "src/handlers/mon_200B_XMSGFunction.c:741"
      ],
      "note": "The task is privileged from then on, for its ports opened before and after: XFM2P of them answers T 2, and XROUT takes XSDRN from them (nd-lang probes MONZL and MONZM, docs/measurements/xsdrn-take-away-lane2-2026-12-13.md). A 0 takes it back, from the Communication Guide ND-60.134.2 4.5.1, not measured. A background program of another user stops by name (BUGS.md M77)"
     },
@@ -12446,7 +12447,7 @@
      "measured": "nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases Q, R, X",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:871"
+      "src/handlers/mon_200B_XMSGFunction.c:875"
      ],
      "note": "XFEXC, another size, too little space, and what the task end does with allocated messages are not measured (BUGS.md M77)"
     },
@@ -12459,7 +12460,7 @@
      "measured": "nd-lang probes MONZW (no XFPRV) and MONZY (after XFPRV A -1) on lane 2, user SYSTEM, background (nd-lang docs/measurements/xfsin-lane2-2026-12-13.md; tools/image/nd100-probes/MONZW.MAC, MONZY.MAC)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:895"
+      "src/handlers/mon_200B_XMSGFunction.c:899"
      ],
      "note": "Other A, D or X without XFPRV are not measured and stop by name"
     },
@@ -12472,7 +12473,7 @@
      "measured": "nd-lang probe MONZY on lane 2 (nd-lang docs/measurements/xfsin-lane2-2026-12-13.md); XMSG-COMMAND M with A 0, D 47B, X 14B (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md, call 1)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:914"
+      "src/handlers/mon_200B_XMSGFunction.c:918"
      ],
      "note": null
     },
@@ -12485,9 +12486,22 @@
      "measured": "XMSG-COMMAND M at LIST-SYSTEMS and LIST-PORTS on lane 2, guest MON trace (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md, calls 2-12, every word read)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:929"
+      "src/handlers/mon_200B_XMSGFunction.c:933"
      ],
      "note": "Words in none of the tables, and port XPSTA bits 0 and 3 and every task block word but XTRTA and XTPRT, are 0: owner decision 2026-12-13, never read by XMSG-COMMAND. A read with no word in a table, another bank, XFABR without XFPRV, a remote system with a link (its element not measured), and odd or larger counts stop by name (BUGS.md M131, M132)"
+    },
+    {
+     "id": "nd100_xfsmc",
+     "cpu": "nd100",
+     "what": "XFSMC (T 44B, start multi-call): A the address of NCALLS entries of 4 words (T, A, D, X), X NCALLS. Each entry runs as its own XMSG call; the list ends at the first call whose T is 0 or negative, or after XFDCT; T A D X come back as the last call that ran gave them. NCALLS 0 or 177777B runs the last list of the task again (A not read). More than 10B calls: T 177726B (XETMU), A D X as loaded, the last list kept",
+     "built": "src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; the list in MonSession.xmsg_multicall",
+     "stops": null,
+     "measured": "nd-lang probes MONZX and MONZZ on lane 2 (nd-lang docs/measurements/xfsmc-lane2-2026-12-14.md); the kernel steps from XMSG L03 MFSMC 124033B and XKNEX 122215B, read in the D100 dump of segments 33/34 (NDInsight SINTRAN/XMSG/DOC/captures/XMSG-CRASH-2026-08-22)",
+     "tested": null,
+     "tags": [
+      "src/handlers/mon_200B_XMSGFunction.c:975"
+     ],
+     "note": "The largest list is a generation value (X4MCB): 10B on lane 2, 5 in the D100 dump (word 120506B). A call in the list that waits, an XFSMC in the list, an option bit, NCALLS 0 with no earlier list of the task, and XFSMC from an ND-500 program stop by name"
     },
     {
      "id": "nd100_not_started",
@@ -12498,7 +12512,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:114"
+      "src/handlers/mon_200B_XMSGFunction.c:118"
      ],
      "note": null
     },
@@ -12511,7 +12525,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:960"
+      "src/handlers/mon_200B_XMSGFunction.c:1036"
      ],
      "note": null
     },
@@ -12524,7 +12538,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_200B_XMSGFunction.c:100"
+      "src/handlers/mon_200B_XMSGFunction.c:104"
      ],
      "note": null
     }
@@ -12729,17 +12743,22 @@
      "date": "2026-12-13",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": {
-    "rows": 28,
-    "built": 25,
+    "rows": 29,
+    "built": 26,
     "stops": 3,
-    "measured": 25,
+    "measured": 26,
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 109
+   "complexity": 115
   },
   {
    "octal": "201B",

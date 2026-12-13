@@ -495,6 +495,13 @@ typedef struct MonSession {
      * and MonSystem.xmsg_events), set by the 200B door before it asks for the wait; read on the
      * program's thread until the wait returns. */
     struct { const volatile int* stop; const uint64_t* events; } xmsg_wait;
+
+    /* XFSMC (200B T 44B, start multi-call): the last list of calls the program gave, as the XMSG
+     * kernel keeps it in its own area for the task (L03 MFSMC 124033B copies 8*NCALLS bytes there
+     * through XCOPY and ends them with -1; NCALLS 0 or -1 runs that copy again). task: the XMSG
+     * task it was given by (0: none yet); n: how many calls; words: T, A, D, X of each. At most
+     * 10B calls (X4MCB: nd-lang probe MONZZ on lane 2; the D100 dump of segments 33/34 holds 5). */
+    struct { uint32_t task; uint16_t n; uint16_t words[010u * 4u]; } xmsg_multicall;
 } MonSession;
 
 /* =========================================================================

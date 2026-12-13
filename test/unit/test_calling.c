@@ -2488,6 +2488,106 @@ static void test_200B_tadadm(void)
     mon_xmsg_system_stop();
 }
 
+/* XFSMC (T 44B, start multi-call), as nd-lang probes MONZX and MONZZ measured it on lane 2 (user
+ * SYSTEM, background; docs/measurements/xfsmc-lane2-2026-12-14.md there). The lists are laid out as
+ * in MONZX: L1 (2 calls) at 1000B, L2 (3) right after it, L3 (2) after L2, so L1 run with X 6 runs
+ * into L2. Lane 2 gave port 7 and first id 161610B; here they are compared by difference. */
+static void test_200B_xfsmc(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFSMC (MONZX, MONZZ) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_init(&c);
+    c.t = 012;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZX A: XFOPN");
+    const uint16_t port = (uint16_t)c.a;
+    /* the first free id, taken and given back, so the lists start from it as on lane 2 */
+    nd100_init(&c);
+    c.t = 2; c.a = 010;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XFGET 10B: the first free id");
+    const uint16_t id0 = (uint16_t)c.a;
+    nd100_init(&c);
+    c.t = 3; c.a = id0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XFREL of it");
+    static const uint16_t lists[] = {
+        2, 010, 0, 0,   7, 02000, 6, 0,                   /* L1 at 1000B */
+        2, 010, 0, 0,   3, 0, 0, 0,   2, 020, 0, 0,       /* L2 at 1010B */
+        015, 0, 0, 0,   2, 010, 0, 0                      /* L3 at 1024B, A the port */
+    };
+    memcpy(&nd100_mem[01000], lists, sizeof lists);
+    nd100_mem[01025] = port;
+    nd100_mem[02000] = 040502u; nd100_mem[02001] = 041504u; nd100_mem[02002] = 042506u;   /* ABCDEF */
+    nd100_init(&c);
+    c.t = 044; c.a = 01000; c.x = 2;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 02000u
+              && c.d == 6 && c.x == 0,
+          "MONZX B: XFSMC L1 X 2: T 1, A D X of the last call (XFWRI: A the buffer, D 6, X 0)");
+    nd100_init(&c);
+    c.t = 011; c.a = 0177777u;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 0 && c.d == 0 && c.x == 6,
+          "MONZX C: XFMST -1: the list's XFGET made the message current, its XFWRI wrote 6 bytes");
+    nd100_init(&c);
+    c.t = 3; c.a = 0177777u;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZX D: XFREL -1");
+    nd100_init(&c);
+    c.t = 044; c.a = 01010; c.x = 3;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177772u && c.a == 0 && c.d == 0 && c.x == 0,
+          "MONZX E: XFSMC L2 X 3: XFREL 0 ends the list, T 177772B (XEIBP), A D X as it loaded them");
+    nd100_init(&c);
+    c.t = 2; c.a = 010;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == id0 + 3u,
+          "MONZX F: XFGET 10B gets the second id: the third call of L2 was not run");
+    const uint16_t f = (uint16_t)c.a;
+    nd100_init(&c);
+    c.t = 044; c.a = 01000; c.x = 6;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177772u && c.a == 0 && c.d == 0 && c.x == 0,
+          "MONZX G: XFSMC L1 X 6 runs into L2 and ends at its XFREL 0 (T 177772B)");
+    nd100_init(&c);
+    c.t = 044; c.a = 01000; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177772u && c.a == 0 && c.d == 0 && c.x == 0,
+          "MONZX H: XFSMC X 0 runs the last list again");
+    nd100_init(&c);
+    c.t = 044; c.a = 0; c.x = 0177777u;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0177772u && c.a == 0 && c.d == 0 && c.x == 0,
+          "MONZX I: XFSMC X 177777B with A 0 runs the last list again");
+    nd100_init(&c);
+    c.t = 044; c.a = 01024; c.x = 2;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 0 && c.a == port && c.d == 0 && c.x == 0,
+          "MONZX J: XFSMC L3 X 2: the empty XFRCV ends the list, T 0, A D X as loaded");
+    nd100_init(&c);
+    c.t = 2; c.a = 010;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == f + 7u * 3u,
+          "MONZX K: XFGET 10B: G, H and I took two ids each, J none (lane 2 161613B -> 161640B)");
+    /* MONZZ: the largest list (XFDUM calls, four 0 words each) */
+    memset(&nd100_mem[03000], 0, 4u * 0200u * sizeof nd100_mem[0]);
+    nd100_init(&c);
+    c.t = 044; c.a = 03000; c.x = 010u;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 010214u
+              && c.d == 006707u,
+          "MONZZ: XFSMC of the largest list measured: T A D of its last XFDUM");
+    for (uint16_t n = 012u; n <= 0177u; n = (uint16_t)(n == 012u ? 014u : n == 014u ? 020u : n == 0100u ? 0177u : n * 2u)) {
+        nd100_init(&c);
+        c.t = 044; c.a = 03000; c.x = n;
+        check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0177726u && c.a == 03000u
+                  && c.d == 0 && c.x == n,
+              "MONZZ D-I: XFSMC of 12B to 177B calls: T 177726B (XETMU), A D X as loaded");
+        if (n == 0177u) break;
+    }
+    nd100_mem[03000] = 044;
+    nd100_init(&c);
+    c.t = 044; c.a = 03000; c.x = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "XFSMC") != NULL,
+          "an XFSMC in the list: stopped by name");
+    nd100_init(&c);
+    c.t = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZX L: XFDCT");
+    mon_xmsg_system_stop();
+}
+
 /* XFSND 021014B (XFSEC + XFHIP, no XFWTF) to an open port of this system, the form COS-CONN-TO-E02
  * sends from its ESCAPE handler: nd-lang probe MONYT (MONYG with that case L) on lane 2 answered as
  * 121014B - T 1, A 1, D X as loaded - and the message was queued as XMTHI, type 3 (M, N)
@@ -3862,6 +3962,7 @@ int main(void)
     test_343B();
     test_200B();
     test_200B_tadadm();
+    test_200B_xfsmc();
     test_200B_xfsin();
     test_200B_xfsnd_hip_local();
     test_200B_xfsnd_last_sender();

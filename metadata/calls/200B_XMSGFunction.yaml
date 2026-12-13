@@ -377,6 +377,12 @@ variants:
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; src/support/mon_xmsg.c mon_xmsg_tables_read; libxmsg src/libxmsg/kernel/xmsg_tables.h'
     measured: 'XMSG-COMMAND M at LIST-SYSTEMS and LIST-PORTS on lane 2, guest MON trace (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md, calls 2-12, every word read)'
     note: 'Words in none of the tables, and port XPSTA bits 0 and 3 and every task block word but XTRTA and XTPRT, are 0: owner decision 2026-12-13, never read by XMSG-COMMAND. A read with no word in a table, another bank, XFABR without XFPRV, a remote system with a link (its element not measured), and odd or larger counts stop by name (BUGS.md M131, M132)'
+  - id: nd100_xfsmc
+    cpu: nd100
+    what: 'XFSMC (T 44B, start multi-call): A the address of NCALLS entries of 4 words (T, A, D, X), X NCALLS. Each entry runs as its own XMSG call; the list ends at the first call whose T is 0 or negative, or after XFDCT; T A D X come back as the last call that ran gave them. NCALLS 0 or 177777B runs the last list of the task again (A not read). More than 10B calls: T 177726B (XETMU), A D X as loaded, the last list kept'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; the list in MonSession.xmsg_multicall'
+    measured: 'nd-lang probes MONZX and MONZZ on lane 2 (nd-lang docs/measurements/xfsmc-lane2-2026-12-14.md); the kernel steps from XMSG L03 MFSMC 124033B and XKNEX 122215B, read in the D100 dump of segments 33/34 (NDInsight SINTRAN/XMSG/DOC/captures/XMSG-CRASH-2026-08-22)'
+    note: 'The largest list is a generation value (X4MCB): 10B on lane 2, 5 in the D100 dump (word 120506B). A call in the list that waits, an XFSMC in the list, an option bit, NCALLS 0 with no earlier list of the task, and XFSMC from an ND-500 program stop by name'
   - id: nd100_not_started
     cpu: nd100
     what: 'Any function before the host has started XMSG'
@@ -595,3 +601,8 @@ changes:
     old: 'XFSIN after XFPRV stopped by name; XFABR not built'
     new: 'XFSIN after XFPRV gives T 1 and A 120200B; XFABR gives XMSG''s area from the kernel''s tables in XMSG L03''s layout'
     why: 'XMSG-COMMAND LIST-SYSTEMS and LIST-PORTS (nd-lang docs/measurements/xfabr-lane2-2026-12-13.md; owner decision 2026-12-13: whole 256-word blocks, words with no value 0; ndmonlib BUGS.md M131)'
+  - date: '2026-12-14'
+    field: emulation
+    old: 'XFSMC stopped by name (not built)'
+    new: 'XFSMC runs its list of up to 10B calls, ends it at the first T of 0 or below, gives the last call''s registers; NCALLS 0 or 177777B runs the last list again; more than 10B calls T 177726B (XETMU)'
+    why: 'TCPP-D02 and TELNET-CLIEN-D01 stopped at it on sintranx; nd-lang docs/measurements/xfsmc-lane2-2026-12-14.md (probes MONZX, MONZZ) and the XMSG L03 kernel code (MFSMC 124033B)'
