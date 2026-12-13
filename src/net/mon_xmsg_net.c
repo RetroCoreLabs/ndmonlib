@@ -45,8 +45,9 @@
 /* A letter on the link without its acknowledgement when the line is cut comes back to its sender
  * (XMTRE, XERNA) this long after it was sent, and is never sent again: nd-lang
  * docs/measurements/xmsg-link-cut-with-letter-lane2-2026-12-12.md (cut 5 s and 15 s after the letter:
- * both about 25 s after the letter, so the time runs from the letter). Only upper bounds were read
- * from the console (24.5 s and 25.4 s after the letter; resolution about 1 s); 25 s is used. */
+ * both about 25 s after the letter, so the time runs from the letter). Those runs read only upper
+ * bounds (24.5 s and 25.4 s); xsdrn-take-away-lane2-2026-12-13.md section 7 run F2 (cut 2 s after the
+ * letter for 30 s, the console looked at every 0.1 s) put the error 24.87-24.97 s after the letter. */
 #define CUT_RETURN_MS 25000u
 
 /* A letter without its acknowledgement is sent again this long after it was sent: 19.83-19.93 s with
@@ -840,15 +841,30 @@ int mon_xmsg_net_link_back(MonXmsgNet *n, uint16_t lu, uint32_t now_ms)
     /* A letter of the cut not yet returned when the line is back. Measured (nd-lang
      * xmsg-link-cut-with-letter-lane2-2026-12-12.md boot R, line back 10 s after the letter; boot S, two
      * letters): lane 2 sent the same bytes at the same Flags1 again 19.9 s after the first send, its
-     * ordinary resend period, and printed no error. Marked here, sent by resend_due. The line back
-     * 19.9 s or more after the letter (before or after the 25 s return) is not measured. */
+     * ordinary resend period, and printed no error. Marked here, sent by resend_due.
+     * The line back after the letter's resend time had passed during the cut, before its CUT_RETURN_MS
+     * return (xsdrn-take-away-lane2-2026-12-13.md section 7, run E2: back 22.4 s after the letter): the
+     * letter went back to its sender with XERNA as the line returned, before lane 2's SABM, and was
+     * never sent again; no 19h either. Measured with one letter only: more than one such letter stops
+     * by name. */
+    uint32_t late = 0;
+    for (uint32_t j = 0; j < PENDING_MAX; j++)
+        if (l->pending[j].used && now_ms - l->pending[j].sent_ms >= RESEND_MS) late++;
+    if (late > 1u) {
+        stop_by_name(n, "XMSG: the line came back after the resend time of more than one letter of the cut: "
+                        "only one was measured");
+        return MON_XMSG_NOT_BUILT;
+    }
     for (uint32_t j = 0; j < PENDING_MAX; j++) {
         NetPending *p = &l->pending[j];
         if (!p->used) continue;
         if (now_ms - p->sent_ms >= RESEND_MS) {
-            stop_by_name(n, "XMSG: the line came back 19.9 s or more after a letter of the cut was sent, before "
-                            "its return: not measured");
-            return MON_XMSG_NOT_BUILT;
+            p->used = 0;
+            if (mon_xmsg_net_returned(n->k, &p->sent, MON_XE_RNA) != 1) {
+                stop_by_name(n, mon_xmsg_why(n->k));
+                return MON_XMSG_NOT_BUILT;
+            }
+            continue;
         }
         p->cut_back = 1;
     }

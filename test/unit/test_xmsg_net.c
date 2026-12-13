@@ -2252,7 +2252,7 @@ static void test_two_letters_give_up_together(void)
  * side's 19h FFFF: lane 2 answered 13h, never sent the letter again, and XMSG-COMMAND printed "Remote
  * system is not accessible". */
 static void raw_cut_start(MonXmsg **ka, MonXmsg **kb, MonXmsgNet **na, uint16_t *pa, uint32_t *mb, uint32_t *t,
-                          uint32_t *first_ms, int *bad)
+                          uint32_t *first_ms, int *bad, uint32_t cut_ms)
 {
     const char *why = "";
     ab.len = 0;
@@ -2282,10 +2282,10 @@ static void raw_cut_start(MonXmsg **ka, MonXmsg **kb, MonXmsgNet **na, uint16_t 
     raw_pass(*na, t, 200u, bad);
     CHECK(raw_reach_count == 1 && raw_data_count == 1);
     *first_ms = raw_data_ms[0];
-    /* the cut 2 s after the letter, 5 s long */
+    /* the cut 2 s after the letter, cut_ms long */
     raw_pass(*na, t, *first_ms + 2000u - *t, bad);
     CHECK(mon_xmsg_net_link_lost(*na, LU) == 1);
-    const uint32_t cut_end = *t + 5000u;
+    const uint32_t cut_end = *t + cut_ms;
     while (*t < cut_end) {
         *t += 50u;
         if (mon_xmsg_net_tick(*na, *t, &why) != 1) *bad = 1;
@@ -2306,7 +2306,7 @@ static void test_cut_letter_given_back_to_its_end(void)
     uint16_t pa = 0;
     MonXmsg *ka = NULL, *kb = NULL;
     MonXmsgNet *na = NULL;
-    raw_cut_start(&ka, &kb, &na, &pa, &mb, &t, &first_ms, &bad);
+    raw_cut_start(&ka, &kb, &na, &pa, &mb, &t, &first_ms, &bad, 5000u);
     /* run C: the three resends from the first send's timer, no 19h, nothing back before the last + 19.9 s */
     raw_pass(na, &t, first_ms + 79000u - t, &bad);
     CHECK(bad == 0);
@@ -2338,7 +2338,7 @@ static void test_cut_letter_given_back_on_their_19h(void)
     uint16_t pa = 0;
     MonXmsg *ka = NULL, *kb = NULL;
     MonXmsgNet *na = NULL;
-    raw_cut_start(&ka, &kb, &na, &pa, &mb, &t, &first_ms, &bad);
+    raw_cut_start(&ka, &kb, &na, &pa, &mb, &t, &first_ms, &bad, 5000u);
     /* run D: 5 s after the line is up, the other side's 19h FFFF */
     raw_pass(na, &t, 4000u, &bad);
     CHECK(raw_data_count == 1);
@@ -2363,6 +2363,33 @@ static void test_cut_letter_given_back_on_their_19h(void)
     mon_xmsg_stop(kb);
 }
 
+/* ---- part 16: the line back after the letter's resend time, before its 25 s return ----
+ * nd-lang docs/measurements/xsdrn-take-away-lane2-2026-12-13.md section 7, run E2: the letter at 78.833,
+ * the line cut 2 s after it for 20 s; the resend time (19.9 s) passed during the cut. The TCP line was
+ * back at 101.072 and XMSG-COMMAND's "Remote system is not accessible" was on the console by 101.224,
+ * before lane 2's SABM (101.226): the letter went back with XERNA as the line returned, 22.4 s after it
+ * was sent, and was never sent again (120 s watched), no 19h either. Run F2 (cut 30 s): the error 24.97 s
+ * after the letter, during the cut. */
+static void test_cut_letter_back_after_its_resend_time(void)
+{
+    int bad = 0;
+    uint32_t t = 0, mb = 0, first_ms = 0;
+    uint16_t pa = 0;
+    MonXmsg *ka = NULL, *kb = NULL;
+    MonXmsgNet *na = NULL;
+    raw_cut_start(&ka, &kb, &na, &pa, &mb, &t, &first_ms, &bad, 20000u);
+    CHECK(bad == 0);
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_TRE && r.status == MON_XE_RNA && r.length == 5u);
+    (void)mon_xmsg_release(ka, CLIENT);
+    raw_pass(na, &t, 120000u, &bad);
+    CHECK(bad == 0 && raw_data_count == 1 && raw_reach_count == 1);
+    mon_xmsg_net_destroy(na);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
+}
+
 int main(void)
 {
     test_against_capture_node();
@@ -2381,6 +2408,7 @@ int main(void)
     test_two_letters_give_up_together();
     test_cut_letter_given_back_to_its_end();
     test_cut_letter_given_back_on_their_19h();
+    test_cut_letter_back_after_its_resend_time();
     printf("test_xmsg_net: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }
