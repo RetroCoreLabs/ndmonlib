@@ -2142,6 +2142,70 @@ static void segments(void)
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }
 
+/* A file of another user, typed by SYSTEM, and DEFINE-REENTRANT-PROGRAM (lane 2, nd-lang
+ * docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md, runs S99A and S99B):
+ * DUMP-PROGRAM-REENTRANT CONNECT-TO (UTILITY)COS-CONN-TO-E:PROG CCT printed nothing and listed CONNECT-TO with the
+ * header's START and RESTART; the same from a file of UTILITY with no public or friend access gave NOT READ ACCESS and
+ * made no segment; DEFINE-REENTRANT-PROGRAM LIST-SYSTEMS 2 3 CCT printed nothing and listed LIST-SYSTEMS 2B 3B on
+ * CCT's segment; a name in the list: NAME ALREADY USED ON REENTRANT SUBSYSTEM; a segment name not there: ILLEGAL
+ * SEGMENT NAME; commas as separators the same as blanks. DELETE-REENTRANT LIST-SYSTEMS then took both names and the
+ * segment name CCT off. */
+static void write_text(const char *host, const char *text)
+{
+    char path[256];
+    (void)snprintf(path, sizeof path, "%s/%s", s_root, host);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL) exit(2);
+    (void)fputs(text, f);
+    (void)fclose(f);
+}
+
+static void reentrant_other_user(void)
+{
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    s_prog_restart = 05314u;
+    prog_file("UTILITY/CTPUB-E02.PROG", 0177, 0177777, 0, 0x6666, 0);
+    prog_file("UTILITY/CTPRIV.PROG", 0177, 0177777, 0, 0x7777, 0);
+    s_prog_restart = 1u;
+    /* public R, friend R, own RWACD; and own RWACD only */
+    write_text("UTILITY/CTPUB-E02.PROG.xat", "{\"rights\": 1087, \"rights.owner\": \"UTILITY\"}");
+    write_text("UTILITY/CTPRIV.PROG.xat", "{\"rights\": 31, \"rights.owner\": \"UTILITY\"}");
+    told("DUMP-PROGRAM-REENTRANT CTPRIV (UTILITY)CTPRIV:PROG CTP", NULL, NULL, NL "NOT READ ACCESS" NL NL);
+    check(mon_segment_number("CTP", 3) == -1, "NOT READ ACCESS: no segment CTP");
+    told("DUMP-PROGRAM-REENTRANT CONNECT-TO (UTILITY)CTPUB-E:PROG CCT", NULL, NULL, "");
+    const int cct = mon_segment_number("CCT", 3);
+    const MonReentrant *ct = NULL, *ls = NULL;
+    for (size_t i = 0; mon_reentrant_at(i) != NULL; i++)
+        if (strcmp(mon_reentrant_at(i)->name, "CONNECT-TO") == 0) ct = mon_reentrant_at(i);
+    check(cct >= 0 && ct != NULL && ct->segment == (unsigned)cct && ct->restart == 05314u,
+          "DUMP-PROGRAM-REENTRANT of a file of UTILITY that SYSTEM may read: CONNECT-TO on CCT");
+    told("DEFINE-REENTRANT-PROGRAM LIST-SYSTEMS 2 3 CCT", NULL, NULL, "");
+    for (size_t i = 0; mon_reentrant_at(i) != NULL; i++)
+        if (strcmp(mon_reentrant_at(i)->name, "LIST-SYSTEMS") == 0) ls = mon_reentrant_at(i);
+    check(ls != NULL && ls->start == 2u && ls->restart == 3u && ls->segment == (unsigned)cct,
+          "DEFINE-REENTRANT-PROGRAM LIST-SYSTEMS 2 3 CCT: start 2B, restart 3B, CCT's segment");
+    told("DEFINE-REENTRANT-PROGRAM LIST-SYSTEMS 2 3 CCT", NULL, NULL, "NAME ALREADY USED ON REENTRANT SUBSYSTEM" NL);
+    told("DUMP-PROGRAM-REENTRANT CONNECT-TO (UTILITY)CTPUB-E:PROG CCU", NULL, NULL,
+         "NAME ALREADY USED ON REENTRANT SUBSYSTEM" NL);
+    check(mon_segment_number("CCU", 3) == -1, "a name in the list: no segment CCU");
+    told("DEFINE-REENTRANT-PROGRAM DRPX 2 3 NOSUCHS", NULL, NULL, NL "ILLEGAL SEGMENT NAME" NL NL);
+    stops("DEFINE-REENTRANT-PROGRAM DRPZ", NULL);   /* asks START ADDRESS (OCT): on lane 2; the rest not measured */
+    told("DELETE-REENTRANT LIST-SYSTEMS", NULL, NULL, "");
+    ct = ls = NULL;
+    for (size_t i = 0; mon_reentrant_at(i) != NULL; i++) {
+        if (strcmp(mon_reentrant_at(i)->name, "CONNECT-TO") == 0) ct = mon_reentrant_at(i);
+        if (strcmp(mon_reentrant_at(i)->name, "LIST-SYSTEMS") == 0) ls = mon_reentrant_at(i);
+    }
+    check(ct == NULL && ls == NULL && mon_segment_number("CCT", 3) == -1,
+          "DELETE-REENTRANT LIST-SYSTEMS: both names and the segment name CCT gone");
+    told("DELETE-REENTRANT CONNECT-TO", NULL, NULL, "NO SUCH NAME" NL);
+    told("DUMP-PROGRAM-REENTRANT CONNECT-TO (UTILITY)CTPUB-E:PROG CCT", NULL, NULL, "");
+    check(mon_segment_number("CCT", 3) == cct, "CCT made again: the same segment number");
+    told("DEFINE-REENTRANT-PROGRAM LIST-SYSTEMS,2,3,CCT", NULL, NULL, "");
+    told("DELETE-REENTRANT LIST-SYSTEMS", NULL, NULL, "");
+    check(mon_segment_number("CCT", 3) == -1, "taken off again");
+}
+
 /* DISABLE- and ENABLE-ESCAPE-FUNCTION, typed by SYSTEM on terminal 1 of lane 2 (nd-lang
  * create-user-entry-and-escape-function-2026-12-09.md section 3) */
 static void escape_function(void)
@@ -3021,6 +3085,7 @@ int main(void)
     sessions();
     command_class();
     segments();
+    reentrant_other_user();
     escape_function();
     hold_files_batch();
     operator_available();

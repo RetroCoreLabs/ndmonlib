@@ -126,6 +126,9 @@
                                              * INSIGNIFICANT); 144B function 0 that reached the
                                              * end of a file with an odd number of bytes gave it
                                              * (nd-lang probe G144W cases 15 and 16, lane 2) */
+#define MON_ERR_ILLEGAL_SEGMENT_NAME 222    /* 336B ILLEGAL SEGMENT NAME: DEFINE-REENTRANT-PROGRAM of a segment
+                                             * name no reentrant segment has (lane 2, nd-lang
+                                             * reentrant-other-user-define-lane2-2026-12-13.md) */
 #define MON_ERR_NOT_8BIT_CHAR_LENGTH 238    /* 356B NOT 8 BITS CHARACTER LENGTH: 336B function 12B
                                              * (array 1 0) on the 7-bit console of lane 2 (nd-lang
                                              * probe G336P) */

@@ -113,7 +113,8 @@ enum {
     Q_WRITE_PROGRAMS_OUTPUT,
     Q_WRITE_REFERENCES_OUTPUT,
     Q_CLEAR_DELETE,      /* CLEAR-SEGMENT: DELETING THIS RT-PROGRAM(S)? */
-    Q_CHANGING_EXISTING  /* READ-BINARY onto a segment built before: CHANGING EXISTING SEGMENT? */
+    Q_CHANGING_EXISTING, /* READ-BINARY onto a segment built before: CHANGING EXISTING SEGMENT? */
+    Q_CLEAR_REENTRANT    /* CLEAR-SEGMENT of a reentrant subsystem's segment: CLEARING "REENTRANT-SUBSYSTEM" SEGMENT? */
 };
 
 #define FIELD_MAX 64
@@ -737,6 +738,45 @@ static size_t programs_on(unsigned seg, MonRtProgram** first, bool* running) {
  * CLEAR-SEGMENT (the programs are deleted "before the segment is cleared" when the answer is YES).
  * Two programs on one segment, a number in place of a name, and a segment of the open load
  * operation were not measured and stop. */
+/* CLEAR-SEGMENT of a segment of the reentrant table (mon_segments.h), lane 2 (nd-lang
+ * docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md, runs S99B and S99C, CCT of CONNECT-TO and
+ * LIST-SYSTEMS): CR LF CLEARING "REENTRANT-SUBSYSTEM" SEGMENT? ; NO: the prompt, the segment kept; YES: the prompt,
+ * the segment cleared (mon_segment_clear), the subsystem names still listed. A segment no subsystem name is on (one
+ * LOAD-REENTRANT-SEGMENT made) was not measured and stops. */
+static MonRtLoaderNext clear_reentrant(MonRtLoader* l, unsigned seg, char* why, size_t why_max) {
+    bool listed = false;
+    for (size_t i = 0; mon_reentrant_at(i); i++)
+        if (mon_reentrant_at(i)->segment == seg) listed = true;
+    if (!listed)
+        return stop(why, why_max, "CLEAR-SEGMENT of a reentrant segment no subsystem name is on (not measured)");
+    out_text("\r\nCLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? ");
+    l->question = Q_CLEAR_REENTRANT;
+    l->pending_segment = seg;
+    return MON_RT_LOADER_MORE;
+}
+
+/* DELETE-SEGMENT-NAME <segment>, lane 2 (same page, runs S99A to S99C): a name no segment has, also after two blanks:
+ * CR LF "SEGMENT NAME NOT DEFINED" CR LF; the name of a reentrant segment: the prompt, the name gone
+ * (mon_segment_delete_name), the subsystem names on its number still listed. Not measured, so stopped: a segment of
+ * the RT LOADER's own table, a number, more than one parameter (the BACKUP-LOAD-I mode file's "delete-seg-name,dmaseg,,"
+ * among them), a name over 7 characters. */
+static MonRtLoaderNext delete_segment_name(const char* params, char* why, size_t why_max) {
+    char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+    const int count = cut(params, f, FIELDS_MAX);
+    unsigned seg = 0;
+    if (count != 1 || !f[0][0]) return stop(why, why_max, "DELETE-SEGMENT-NAME without exactly one parameter");
+    if (strlen(f[0]) > NAME_MAX_SEEN)
+        return stop(why, why_max, "DELETE-SEGMENT-NAME of a name longer than 7 characters");
+    const int kind = segment_field(f[0], &seg);
+    if (kind == 2) return stop(why, why_max, "DELETE-SEGMENT-NAME of a segment of the RT LOADER's table (not measured)");
+    if (kind != 4) return stop(why, why_max, "DELETE-SEGMENT-NAME of a segment number (only names were measured)");
+    const int rs = mon_segment_number(f[0], strlen(f[0]));
+    if (rs < 0) return refuse("SEGMENT NAME NOT DEFINED");
+    if (mon_segment_delete_name((unsigned)rs, why, why_max) != 0) return MON_RT_LOADER_STOP;
+    prompt();
+    return MON_RT_LOADER_MORE;
+}
+
 static MonRtLoaderNext clear_segment(MonRtLoader* l, const char* params, char* why, size_t why_max) {
     char f[FIELDS_MAX][FIELD_MAX] = {{0}};
     const int count = cut(params, f, FIELDS_MAX);
@@ -746,7 +786,11 @@ static MonRtLoaderNext clear_segment(MonRtLoader* l, const char* params, char* w
     if (strlen(f[0]) > NAME_MAX_SEEN)
         return stop(why, why_max, "CLEAR-SEGMENT of a name longer than 7 characters");
     const int kind = segment_field(f[0], &seg);
-    if (kind == 4) return refuse("SEGMENT NAME NOT DEFINED");
+    if (kind == 4) {
+        const int rs = mon_segment_number(f[0], strlen(f[0]));
+        if (rs >= 0) return clear_reentrant(l, (unsigned)rs, why, why_max);
+        return refuse("SEGMENT NAME NOT DEFINED");
+    }
     if (kind != 2) return stop(why, why_max, "CLEAR-SEGMENT of a segment number (only names were measured)");
     if (l->load_open && in_load(l, seg)) return stop(why, why_max, "CLEAR-SEGMENT of a segment of the open load operation");
     MonRtProgram* first = NULL;
@@ -852,6 +896,15 @@ static MonRtLoaderNext answer(MonRtLoader* l, const char* line, char* why, size_
             (void)mon_rt_segment_release(l->pending_segment);
         } else if (strcmp(line, "NO") != 0) {
             return stop(why, why_max, "an answer to DELETING THIS RT-PROGRAM(S)? other than YES or NO");
+        }
+        prompt();
+        return MON_RT_LOADER_MORE;
+    case Q_CLEAR_REENTRANT:
+        l->question = Q_NONE;
+        if (strcmp(line, "YES") == 0) {
+            if (mon_segment_clear(l->pending_segment, why, why_max) != 0) return MON_RT_LOADER_STOP;
+        } else if (strcmp(line, "NO") != 0) {
+            return stop(why, why_max, "an answer to CLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? other than YES or NO");
         }
         prompt();
         return MON_RT_LOADER_MORE;
@@ -975,6 +1028,7 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
     if (strcmp(word, "READ-PROGFILE") == 0) return read_progfile(l, params, why, why_max);
     if (strcmp(word, "DELETE-PROGRAM") == 0) return delete_program(l, params, why, why_max);
     if (strcmp(word, "CLEAR-SEGMENT") == 0) return clear_segment(l, params, why, why_max);
+    if (strcmp(word, "DELETE-SEGMENT-NAME") == 0) return delete_segment_name(params, why, why_max);
     if (strcmp(word, "SET-PAGE-TABLE") == 0) return set_page_table(params, why, why_max);
     if (strcmp(word, "WRITE-SEGMENTS") == 0)
         /* Lane 2 printed the table (COSPOOL: "   132 COSPOOL      0  43777 17763    0    2   1  RFW   DEMAND");

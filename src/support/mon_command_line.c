@@ -1482,8 +1482,19 @@ static int run_help(const Fields* f, const char* text, char* why, size_t why_max
  * SYSTEM (the manual, ND-60.128.5: "Permitted only for user SYSTEM"; the message is not known), a
  * missing parameter, a file that is not there, a name a segment already has. */
 
-/* The :PROG file a command names is there; 0, or -1 with why set. */
+/* The :PROG file a command names is there; 0, or -1 with why set. A file of another user with no R for the
+ * logged-in user, SYSTEM too: CR LF "NOT READ ACCESS" CR LF CR LF and no segment (lane 2, nd-lang
+ * docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md, (UTILITY)CTPRIV:PROG with access N,N,RWACD);
+ * 1 when that was printed. */
 static int prog_there(const char* file, const char* cmd, char* why, size_t why_max) {
+    char path[MON_ROOT_PATH_MAX + 128];
+    char pwhy[300];
+    const int r = mon_file_host_path_read(file, "PROG", path, sizeof path, pwhy, sizeof pwhy);
+    if (r == MON_ERR_NOT_DIRECTORY_ACCESS) {
+        mon_print_error_text(MON_ERR_NOT_READ_ACCESS);
+        mon_command_put_text("\r\n");
+        return 1;
+    }
     const int n = mon_file_open(file, "PROG", ACCESS_SEQ_READ);
     if (n < FILE_NUMBER_MIN) {
         if (why && why_max) snprintf(why, why_max, "%s of a file whose open answers %d (not measured)", cmd, n);
@@ -1519,9 +1530,66 @@ static int run_load_reentrant(const Fields* f, const char* text, char* why, size
     unsigned n;
     (void)text;
     if (f->n > 2) return no(why, why_max, "LOAD-REENTRANT-SEGMENT with more than two parameters");
-    if (segment_checks("LOAD-REENTRANT-SEGMENT", field(f, 0), field(f, 1), why, why_max) != 0)
-        return MON_COMMAND_NOT_SUPPORTED;
+    const int c = segment_checks("LOAD-REENTRANT-SEGMENT", field(f, 0), field(f, 1), why, why_max);
+    if (c == 1) return MON_COMMAND_DONE;
+    if (c != 0) return MON_COMMAND_NOT_SUPPORTED;
     if (mon_segment_load(field(f, 1), field(f, 0), &n, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;
+}
+
+/* A subsystem name already in the list: "NAME ALREADY USED ON REENTRANT SUBSYSTEM" CR LF, no empty line before it,
+ * nothing made (lane 2, nd-lang docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md: DUMP-PROGRAM-
+ * REENTRANT CONNECT-TO ... CCU and DEFINE-REENTRANT-PROGRAM LIST-SYSTEMS 2 3 CCT a second time). Matched in full. */
+static bool reentrant_name_used(const char* name) {
+    for (size_t i = 0; mon_reentrant_at(i); i++) {
+        if (strcmp(mon_reentrant_at(i)->name, name) == 0) {
+            mon_command_put_text("NAME ALREADY USED ON REENTRANT SUBSYSTEM\r\n");
+            return true;
+        }
+    }
+    return false;
+}
+
+/* An octal number of digits 0-7 only; false for anything else (a B suffix, a sign: not measured). */
+static bool octal_field(const char* s, unsigned* out) {
+    unsigned v = 0;
+    if (!s[0] || strlen(s) > 6u) return false;
+    for (const char* p = s; *p; p++) {
+        if (*p < '0' || *p > '7') return false;
+        v = v * 8u + (unsigned)(*p - '0');
+    }
+    if (v > 0177777u) return false;
+    *out = v;
+    return true;
+}
+
+/* DEFINE-REENTRANT-PROGRAM name start restart segment, as SYSTEM (lane 2, nd-lang
+ * docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md, runs S99A and S99B; the line of the COSMOS load
+ * mode files COS-HENT-E04, DEFINE-REENTRANT-PROGRAM LIST-SYSTEMS 2 3 CCT): nothing printed, the name listed with the
+ * start and restart typed (octal) on the segment's number; blanks or commas between the parameters. A name in the list:
+ * NAME ALREADY USED ON REENTRANT SUBSYSTEM. A segment name no reentrant segment has (NOSUCHS, and CTP, which a refused
+ * DUMP-PROGRAM-REENTRANT did not make): CR LF ILLEGAL SEGMENT NAME (336B) CR LF CR LF. Stopped by name, not measured:
+ * another user than SYSTEM, a missing parameter (lane 2 asked START ADDRESS (OCT): after the name alone; the other
+ * questions were not read), a number that is not plain octal digits, more than four parameters, a segment the RT
+ * LOADER made. */
+static int run_define_reentrant_program(const Fields* f, const char* text, char* why, size_t why_max) {
+    unsigned start, restart;
+    (void)text;
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(why, why_max, "DEFINE-REENTRANT-PROGRAM by another user than SYSTEM (not measured)");
+    if (f->n > 4) return no(why, why_max, "DEFINE-REENTRANT-PROGRAM with more than four parameters (not measured)");
+    if (f->n < 4 || !field(f, 0)[0] || !field(f, 1)[0] || !field(f, 2)[0] || !field(f, 3)[0])
+        /* SINTRAN asked START ADDRESS (OCT): after the name alone (S99A); the other questions were not read */
+        return no(why, why_max, "DEFINE-REENTRANT-PROGRAM with a parameter missing (not measured)");
+    if (reentrant_name_used(field(f, 0))) return MON_COMMAND_DONE;
+    if (!octal_field(field(f, 1), &start) || !octal_field(field(f, 2), &restart))
+        return no(why, why_max, "DEFINE-REENTRANT-PROGRAM with a start or restart that is not plain octal digits "
+                                "(not measured)");
+    const char* seg = field(f, 3);
+    const int number = mon_segment_number(seg, strlen(seg));
+    if (number < 0) return refuse_framed(MON_ERR_ILLEGAL_SEGMENT_NAME);
+    if (mon_reentrant_define(field(f, 0), start, restart, (unsigned)number, why, why_max) != 0)
+        return MON_COMMAND_NOT_SUPPORTED;
     return MON_COMMAND_DONE;
 }
 
@@ -1530,12 +1598,10 @@ static int run_dump_program_reentrant(const Fields* f, const char* text, char* w
     (void)text;
     if (f->n > 3) return no(why, why_max, "DUMP-PROGRAM-REENTRANT with more than three parameters");
     if (field(f, 0)[0] == '\0') return no(why, why_max, "DUMP-PROGRAM-REENTRANT without a subsystem name");
-    for (size_t i = 0; mon_reentrant_at(i); i++) {
-        if (strcmp(mon_reentrant_at(i)->name, field(f, 0)) == 0)
-            return no(why, why_max, "DUMP-PROGRAM-REENTRANT of a subsystem name already listed (not measured)");
-    }
-    if (segment_checks("DUMP-PROGRAM-REENTRANT", field(f, 1), field(f, 2), why, why_max) != 0)
-        return MON_COMMAND_NOT_SUPPORTED;
+    if (reentrant_name_used(field(f, 0))) return MON_COMMAND_DONE;
+    const int c = segment_checks("DUMP-PROGRAM-REENTRANT", field(f, 1), field(f, 2), why, why_max);
+    if (c == 1) return MON_COMMAND_DONE;
+    if (c != 0) return MON_COMMAND_NOT_SUPPORTED;
     if (mon_segment_dump_program(field(f, 0), field(f, 2), field(f, 1), &n, why, why_max) != 0)
         return MON_COMMAND_NOT_SUPPORTED;
     return MON_COMMAND_DONE;
@@ -2445,8 +2511,15 @@ static int run_delete_reentrant(const Fields* f, const char* text, char* why, si
     if (f->n > 1) return no(why, why_max, "DELETE-REENTRANT with more than one parameter (not measured)");
     if (!field(f, 0)[0]) return no(why, why_max, "DELETE-REENTRANT with an empty name (not measured)");
     for (size_t i = 0; mon_reentrant_at(i); i++) {
+        if (strcmp(mon_reentrant_at(i)->name, field(f, 0)) == 0) {
+            /* lane 2 (nd-lang docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md): DELETE-REENTRANT
+             * LIST-SYSTEMS printed nothing and took every name on its segment and the segment name off
+             * (mon_reentrant_delete) */
+            if (mon_reentrant_delete(field(f, 0), why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+            return MON_COMMAND_DONE;
+        }
         if (strcasecmp(mon_reentrant_at(i)->name, field(f, 0)) == 0)
-            return no(why, why_max, "DELETE-REENTRANT of a subsystem in the list (not measured)");
+            return no(why, why_max, "DELETE-REENTRANT of a subsystem in the list in other letters (not measured)");
     }
     mon_command_put_text("NO SUCH NAME\r\n");
     return MON_COMMAND_DONE;
@@ -2833,6 +2906,8 @@ static const Row rows[] = {
     {"CHANGE-PASSWORD", PROMPT, NULL, NULL, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"LOAD-REENTRANT-SEGMENT", PROMPT, NULL, run_load_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"DUMP-PROGRAM-REENTRANT", PROMPT, NULL, run_dump_program_reentrant, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"DEFINE-REENTRANT-PROGRAM", PROMPT, NULL, run_define_reentrant_program, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"LIST-REENTRANT", PROMPT, NULL, run_list_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"RT-LOADER", PROMPT, NULL, run_rt_loader, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},

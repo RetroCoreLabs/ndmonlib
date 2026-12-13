@@ -218,7 +218,9 @@ static int build_pages(MonSegmentTable* t, const char* file, uint16_t** out, uns
     uint8_t* p = NULL;
     size_t n = 0;
     *out = NULL;
-    if (mon_file_host_path(file, "PROG", path, sizeof path, why, why_max) != 0)
+    /* A file of another user is read when its access gives the logged-in user R, SYSTEM too (lane 2, nd-lang
+     * docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md); the command checked that before. */
+    if (mon_file_host_path_read(file, "PROG", path, sizeof path, why, why_max) != 0)
         return no(why, why_max, "the :PROG file was not found (not measured)");
     if (mon_file_host_load(path, 8u * 1024u * 1024u, &p, &n) != 0 || n < 512u) {
         free(p);
@@ -321,7 +323,9 @@ int mon_segment_dump_program(const char* subsystem, const char* name, const char
     char path[MON_ROOT_PATH_MAX + 128];
     uint8_t* p = NULL;
     size_t len = 0;
-    if (mon_file_host_path(file, "PROG", path, sizeof path, why, why_max) != 0)
+    /* A file of another user is read when its access gives the logged-in user R, SYSTEM too (lane 2, nd-lang
+     * docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md); the command checked that before. */
+    if (mon_file_host_path_read(file, "PROG", path, sizeof path, why, why_max) != 0)
         return no(why, why_max, "the :PROG file was not found (not measured)");
     if (mon_file_host_load(path, 8u * 1024u * 1024u, &p, &len) != 0 || len < 4u) {
         free(p);
@@ -340,6 +344,70 @@ int mon_segment_dump_program(const char* subsystem, const char* name, const char
         return no(why, why_max, "SEGMENTS.JSON could not be written");
     }
     if (number) *number = n;
+    return 0;
+}
+
+int mon_reentrant_define(const char* name, unsigned start, unsigned restart, unsigned segment, char* why,
+                         size_t why_max) {
+    MonSegmentTable* t = ready();
+    if (t->reentrant_count >= MON_REENTRANT_MAX || strlen(name) > MON_SEGMENT_NAME_MAX)
+        return no(why, why_max, "the reentrant list is full, or the name is too long");
+    MonReentrant* r = &t->reentrant[t->reentrant_count++];
+    copy(r->name, sizeof r->name, name);
+    r->start = start;
+    r->restart = restart;
+    r->segment = segment;
+    if (!save(t)) {
+        t->reentrant_count--;
+        return no(why, why_max, "SEGMENTS.JSON could not be written");
+    }
+    return 0;
+}
+
+int mon_reentrant_delete(const char* name, char* why, size_t why_max) {
+    MonSegmentTable* t = ready();
+    size_t at = t->reentrant_count;
+    for (size_t i = 0; i < t->reentrant_count; i++)
+        if (strcmp(t->reentrant[i].name, name) == 0) at = i;
+    if (at == t->reentrant_count) return no(why, why_max, "no subsystem has that name");
+    const unsigned seg = t->reentrant[at].segment;
+    size_t k = 0;
+    for (size_t i = 0; i < t->reentrant_count; i++)
+        if (t->reentrant[i].segment != seg) t->reentrant[k++] = t->reentrant[i];
+    t->reentrant_count = k;
+    k = 0;
+    for (size_t i = 0; i < t->segment_count; i++)
+        if (t->segments[i].number != seg) t->segments[k++] = t->segments[i];
+    t->segment_count = k;
+    if (!save(t)) return no(why, why_max, "SEGMENTS.JSON could not be written");
+    return 0;
+}
+
+int mon_segment_clear(unsigned number, char* why, size_t why_max) {
+    MonSegmentTable* t = ready();
+    for (size_t i = 0; i < t->segment_count; i++) {
+        if (t->segments[i].number != number) continue;
+        const MonSegment keep = t->segments[i];
+        t->segments[i].pages = 0u;
+        t->segments[i].logad = 0u;
+        t->segments[i].sgsta = 0u;
+        if (!save(t)) {
+            t->segments[i] = keep;
+            return no(why, why_max, "SEGMENTS.JSON could not be written");
+        }
+        return 0;
+    }
+    return no(why, why_max, "no segment has that number");
+}
+
+int mon_segment_delete_name(unsigned number, char* why, size_t why_max) {
+    MonSegmentTable* t = ready();
+    size_t k = 0;
+    for (size_t i = 0; i < t->segment_count; i++)
+        if (t->segments[i].number != number) t->segments[k++] = t->segments[i];
+    if (k == t->segment_count) return no(why, why_max, "no segment has that number");
+    t->segment_count = k;
+    if (!save(t)) return no(why, why_max, "SEGMENTS.JSON could not be written");
     return 0;
 }
 

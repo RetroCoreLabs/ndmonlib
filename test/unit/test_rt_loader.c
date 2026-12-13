@@ -526,6 +526,34 @@ static void cosmos_modes(void) {
     /* WRITE-SEGMENTS' MASS ADDR. is the segment's place in SINTRAN's segment file: not kept here */
     type("WRITE-SEGMENT COSPOOL,,,,", MON_RT_LOADER_STOP, "");
 
+    /* A reentrant segment in the RT LOADER (lane 2, nd-lang docs/measurements/reentrant-other-user-define-lane2-
+     * 2026-12-13.md, runs S99A to S99C, the steps of the NOTIS load mode files): DELETE-SEGMENT-NAME of a name no
+     * segment has: SEGMENT NAME NOT DEFINED; CLEAR-SEGMENT of the segment of a subsystem: CLEARING
+     * "REENTRANT-SUBSYSTEM" SEGMENT?, NO leaves it, YES clears it and the names stay listed; DELETE-SEGMENT-NAME then
+     * takes the name off and prints nothing; the subsystem names stay. */
+    {
+        unsigned cct = 0;
+        check(mon_segment_load("CCT", "(COSMOS-BASIC)TP", &cct, why, sizeof why) == 0, "segment CCT loaded");
+        check(mon_reentrant_define("CONNECT-TO", 05314u, 05314u, cct, why, sizeof why) == 0, "CONNECT-TO on CCT");
+        check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER for the reentrant steps");
+        n = 0;
+        out[0] = '\0';
+        type("DELETE-SEGMENT-NAME NOSUCHS", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+        type("DELETE-SEGMENT-NAME  NOSUCHS", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+        type("CLEAR-SEGMENT CCT", MON_RT_LOADER_MORE, NL "CLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? ");
+        type("NO", MON_RT_LOADER_MORE, "*");
+        check(mon_segment_by_number(cct) && mon_segment_by_number(cct)->pages > 0u, "NO: CCT keeps its pages");
+        type("CLEAR-SEGMENT CCT", MON_RT_LOADER_MORE, NL "CLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? ");
+        type("YES", MON_RT_LOADER_MORE, "*");
+        type("YES", MON_RT_LOADER_MORE, "*");
+        check(mon_segment_by_number(cct) && mon_segment_by_number(cct)->pages == 0u, "YES: CCT cleared");
+        type("DELETE-SEGMENT-NAME CCT", MON_RT_LOADER_MORE, "*");
+        check(mon_segment_number("CCT", 3) == -1, "DELETE-SEGMENT-NAME CCT: the name is gone");
+        check(mon_reentrant_at(0) && strcmp(mon_reentrant_at(0)->name, "CONNECT-TO") == 0 &&
+                  mon_reentrant_at(0)->segment == cct, "CONNECT-TO still listed on the segment's number");
+        type("CLEAR-SEGMENT CCT", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+        type("EXIT", MON_RT_LOADER_EXIT, NULL);
+    }
     mon_rt_forget();
     mon_segments_forget();
     snprintf(path, sizeof path, "rm -rf '%s'", root);

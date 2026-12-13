@@ -10166,7 +10166,7 @@
     "listed": true,
     "mark": "SYSTEM"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Define a program as reentrant in the system.",
     "format": "@DEFINE-REENTRANT-PROGRAM <program name>",

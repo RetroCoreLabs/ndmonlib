@@ -130,6 +130,27 @@ int mon_segment_load(const char* name, const char* file, unsigned* number, char*
 int mon_segment_dump_program(const char* subsystem, const char* name, const char* file, unsigned* number,
                              char* why, size_t why_max);
 
+/* DEFINE-REENTRANT-PROGRAM: one more name in the list on a segment there, with its own start and restart (lane 2,
+ * nd-lang docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md: LIST-SYSTEMS 2 3 CCT was listed 2B 3B
+ * on CCT's segment). SEGMENTS.JSON is written. 0, or -1 with why set. */
+int mon_reentrant_define(const char* name, unsigned start, unsigned restart, unsigned segment, char* why,
+                         size_t why_max);
+
+/* DELETE-REENTRANT of a name in the list: every name on its segment and the segment's name go (lane 2, same page:
+ * DELETE-REENTRANT LIST-SYSTEMS took CONNECT-TO and the segment name CCT off with it; CCT was free for the next
+ * DUMP-PROGRAM-REENTRANT, which got the same number). SEGMENTS.JSON is written. 0, or -1 with why set. */
+int mon_reentrant_delete(const char* name, char* why, size_t why_max);
+
+/* The RT LOADER's CLEAR-SEGMENT of a reentrant segment answered YES: its pages are gone, its name and the subsystem
+ * names on it stay (lane 2, nd-lang docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md, run S99C).
+ * SEGMENTS.JSON is written. 0, or -1 with why set. */
+int mon_segment_clear(unsigned number, char* why, size_t why_max);
+
+/* The RT LOADER's DELETE-SEGMENT-NAME of a reentrant segment: the segment's name goes, printed nothing; the subsystem
+ * names on its number stay listed (lane 2, same page, run S99C: CONNECT-TO then gave ERROR 16 SEGMENT NOT LOADED).
+ * SEGMENTS.JSON is written. 0, or -1 with why set. */
+int mon_segment_delete_name(unsigned number, char* why, size_t why_max);
+
 /* The segment with that number; NULL when the table has none. */
 const MonSegment* mon_segment_by_number(unsigned number);
 
