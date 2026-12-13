@@ -67,7 +67,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 24
+    "score": 25
    },
    {
     "octal": "50B",
@@ -5929,6 +5929,10 @@
        "evidence": "nd-lang docs/measurements/round24-lane2-2026-12-13.md (probe MPAP, answers HELLO, 2, 1, 2; run again in round 25 for the bytes) and round23-lane2-2026-12-13.md (probes MPAM, MPAO, the ESCAPE); the answer is read as the command processor reads a left-out parameter: GPAR prints the question and reads a new line with GCOM, at the terminal with EDIT (NDInsight L07 carve S3CP-PARSER GPAR.md section 3, GCOM.md)"
       },
       {
+       "what": "OPERATOR with no text, answered with RETURN alone: MESSAGE:, CR LF, CR LF, ***hh.mm.ss TERMINAL      1:, CR LF, the empty message, CR LF, not asked again; answered A,B: the message A,B (the comma kept); HOLD 1 answered 2,3: nothing printed, how long it waited not measured. All at P+1 with A D T X as loaded",
+       "evidence": "nd-lang docs/measurements/round26-lane2-2026-12-13.md (probes MPAT, MPAU, MPAV; SINTRAN III VSX/500 L on nd100x, lane 2, SYSTEM, a background program)"
+      },
+      {
        "what": "CREATE-FILE M70-A:DATA,0 made the file; again: an empty line and FILE ALREADY EXISTS; a page count X: NOT DECIMAL NUMBER; XYZZY-QUUX 1: SINTRAN printed \"XYZZY-QUUX\" and NO SUCH FILE NAME (the word taken as a program name); every case came back at P+1",
        "evidence": "nd-lang tests/moncall/golden/nd100/M70.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 4)"
       },
@@ -6101,11 +6105,16 @@
      "date": "2026-12-13",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-13",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 24
+   "complexity": 25
   },
   {
    "octal": "71B",
