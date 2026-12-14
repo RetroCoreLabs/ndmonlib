@@ -933,7 +933,7 @@ void mon_register_all_handlers(void) {
         "Attaches a reentrant segment to your two current segments. The address areas of the segments may ove",  /* Description */
         "[I] SegmentNumber (INTEGER): Segment number of the reentrant segment. See @LIST-REENTRANT.",  /* Parameter details */
         mon_167B_AttachSegment,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(

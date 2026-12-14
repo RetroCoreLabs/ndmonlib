@@ -7,8 +7,8 @@
   "not_started": 26,
   "state": {
    "validated": 20,
-   "in progress": 115,
-   "stub": 108,
+   "in progress": 116,
+   "stub": 107,
    "not started": 26
   },
   "with_variants": 4,
@@ -16,8 +16,8 @@
   "open_bugs": 75,
   "cpu": {
    "nd100": {
-    "calls_with_form": 120,
-    "calls_running": 117,
+    "calls_with_form": 121,
+    "calls_running": 118,
     "variant_rows": 58,
     "built": 53,
     "stops": 5,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 243,
-    "calls_running": 135,
+    "calls_running": 136,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 243,
-    "calls_running": 135,
+    "calls_running": 136,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -11747,28 +11747,41 @@
    "yaml": "metadata/calls/167B_AttachSegment.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_167B_AttachSegment"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_167B_AttachSegment.c",
-   "stop_sites": 0,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "A the address of a list of one address (SegmentNumber); D T X loaded 1 2 3. SegmentNumber 0 from a background program of SYSTEM with no reentrant segment: back at P+1, A D T X as loaded, nothing printed.",
+       "evidence": "nd-lang tools/image/nd100-probes/M33A.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-14 (nd-lang docs/measurements/mon33-lane2-2026-12-14.md section 1)"
+      },
+      {
+       "what": "SegmentNumber 377B (no segment on the pack): CR LF, \"  ERROR 16 AT     11; SEGMENT NOT LOADED\" (11B the address after the MON), CR LF, \"SEGMENT NO.:     377\", CR LF, CR LF, and the program ended; the error device got \"ERROR * 15B:20B * <date> * BAK01.11B\", \"SINTRAN III Runtime System\".",
+       "evidence": "nd-lang tools/image/nd100-probes/M33B.MAC, lane 2, 2026-12-14 (mon33-lane2-2026-12-14.md section 1)"
+      },
+      {
+       "what": "SegmentNumber 130B, the reentrant segment of BACKUP-SYSTEM-I (LIST-REENTRANT: start 0B, restart 1B): the segment was attached over the program's own pages, and the program ended with \" - STACK OVERFLOW AT 000624B\" before printing its result.",
+       "evidence": "nd-lang tools/image/nd100-probes/M33C.MAC and command file tools/image/lane2-commands/M33L.cmds, lane 2, 2026-12-14 (mon33-lane2-2026-12-14.md section 1)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
      "note": null
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -11786,12 +11799,20 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_167B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 6
   },
   {
    "octal": "170B",

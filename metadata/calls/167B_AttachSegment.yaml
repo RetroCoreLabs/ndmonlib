@@ -87,3 +87,40 @@ extraction:
   version: '1.0'
   validated: true
   ocr_corrected: true
+calling:
+  nd100:
+    measured:
+      - what: 'A the address of a list of one address (SegmentNumber); D T X loaded 1 2 3. SegmentNumber 0 from a background program of SYSTEM with no reentrant segment: back at P+1, A D T X as loaded, nothing printed.'
+        evidence: 'nd-lang tools/image/nd100-probes/M33A.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-14 (nd-lang docs/measurements/mon33-lane2-2026-12-14.md section 1)'
+      - what: 'SegmentNumber 377B (no segment on the pack): CR LF, "  ERROR 16 AT     11; SEGMENT NOT LOADED" (11B the address after the MON), CR LF, "SEGMENT NO.:     377", CR LF, CR LF, and the program ended; the error device got "ERROR * 15B:20B * <date> * BAK01.11B", "SINTRAN III Runtime System".'
+        evidence: 'nd-lang tools/image/nd100-probes/M33B.MAC, lane 2, 2026-12-14 (mon33-lane2-2026-12-14.md section 1)'
+      - what: 'SegmentNumber 130B, the reentrant segment of BACKUP-SYSTEM-I (LIST-REENTRANT: start 0B, restart 1B): the segment was attached over the program''s own pages, and the program ended with " - STACK OVERFLOW AT 000624B" before printing its result.'
+        evidence: 'nd-lang tools/image/nd100-probes/M33C.MAC and command file tools/image/lane2-commands/M33L.cmds, lane 2, 2026-12-14 (mon33-lane2-2026-12-14.md section 1)'
+    available: true
+    list_reg: A
+    params:
+      - {name: SegmentNumber, loc: list, index: 0, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR; MON 167; PAR, SEGNO'}}
+    result: []
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'M33A came back at P+1 with A D T X as loaded'}
+  nd500:
+    available: false
+emulation:
+  status: partial
+  last_updated: '2026-12-14'
+  return_contract:
+    success: 'SegmentNumber 0 with no reentrant segment attached: P+1, A D T X as loaded, nothing printed (measured, M33A). Built in ndmonlib.'
+    errors:
+      - meaning: 'ERROR 16 SEGMENT NOT LOADED, then SEGMENT NO.: and the number, the program ends (measured, M33B); ERROR 15 ILLEGAL SEGMENT NUMBER, ERROR 45 NOT DEMAND SEGMENTS, ERROR 42 overlap (NPL source only). Not built: each stops by name (ndmonlib BUGS.md M151), as do SegmentNumber 0 with a segment attached and attaching a segment.'
+  unverified:
+    - 'Which segment numbers SINTRAN III counts as loaded: the shells keep no such table, so ERROR 16 is not given by ndmonlib.'
+  sources:
+    - doc: 'NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL section 36.8, REENT 067623B'
+      note: 'GET1 reads the one parameter; SegmentNumber 0 skips every check, then CLRBMAP and RTREF.RSEGM := 0. Not 0: LEGSEG (above SGMAX or 1: ERROR 15; segment status 0 or inhibited: ERROR 16), not a demand segment: ERROR 45, one of the program''s own two segments: back at once, RLEGSEG (background: page tables 1 and 2, ring 0 only), WIPCHECK, the overlap checks (ERROR 42), then RSEGM := the segment. The L07 carve has the worker in MON-CALL-INDEX.md (row 167B) and no mon-analysis folder.'
+changes:
+  - date: '2026-12-14'
+    field: calling, emulation
+    old: '(none)'
+    new: 'ND-100 calling form and the three lane-2 measurements M33A, M33B, M33C; the worker from the NPL source'
+    why: 'MON lane 1 round 33: GRAFS:BPUN stops at 167B in sintranx (test system round 14)'

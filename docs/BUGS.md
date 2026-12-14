@@ -8,6 +8,24 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M151 - 167B AttachSegment: only SegmentNumber 0 with no segment attached is built (open, 2026-12-14)
+
+SINTRAN III (REENT 067623B, NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL section 36.8): 0 skips the checks,
+clears the program's bitmap and sets RSEGM 0; any other number goes through LEGSEG (ERROR 15 ILLEGAL SEGMENT NUMBER
+above SGMAX or for 1, ERROR 16 SEGMENT NOT LOADED for status 0 or inhibited), the demand check (ERROR 45), the
+program's own segments (back at once), RLEGSEG, WIPCHECK and the overlap checks (ERROR 42), then RSEGM := the segment.
+Measured on lane 2 (nd-lang probes M33A, M33B, M33C, SYSTEM, docs/measurements/mon33-lane2-2026-12-14.md section 1):
+0 came back at P+1 with A D T X as loaded; 377B printed CR LF, `  ERROR 16 AT     11; SEGMENT NOT LOADED`, CR LF,
+`SEGMENT NO.:     377`, CR LF, CR LF and ended the program (and wrote a report on the error device); 130B (the
+reentrant BACKUP-SYSTEM-I) was attached over the probe's own pages, which then ended with ` - STACK OVERFLOW AT
+000624B`.
+ndmonlib: 0 with RSEGM 0 is built (test test_nd100_167B: 2 checks failed before). Stopped by name: 0 with a
+segment attached (RSEGM back to 0 and the pages, as 323B's undo; not measured for 167B), and every other number:
+the shells keep no table of which SINTRAN III segments are loaded, so the ERROR 16 of M33B cannot be told from an
+attach, and attaching needs the page work of 323B (core lane). GRAFS:BPUN stops here in sintranx (test system
+round 14, A 167130B; the segment it passes was not read). The ND-500 entry stops by name (no ND-500 form in the
+manual).
+
 ## M150 - 6B WriteScratchFile: the ND-100 form built for blocks up to 10000B; above 10000B and the ND-500 form open (open, 2026-12-14)
 
 Measured on lane 2 as SYSTEM (nd-lang probe MB7B, docs/measurements/monb7-2026-12-14.md section 2): T the block, X
@@ -328,7 +346,14 @@ got unit 0 (mon_nd100_illegal_time_parameter, shared with 104B). HOLD answered 1
 TIME UNIT: and came back at P+1: the answer is the rest of the parameters, the body reads two (MPAV's 2,3 after
 HOLD 1 waits as HOLD 1,2). Test test_nd100_70B_questions: 2 checks failed before.
 
-Still open, each stopped by name: ESCAPE at the question. MPAY (ESCAPE at HOLD 1's TIME UNIT:) printed CR LF,
+ESCAPE at the question built 2026-12-14 (nd-lang probes M33E at MESSAGE: and M33F at NO. OF UNITS:,
+docs/measurements/mon33-lane2-2026-12-14.md section 2): both printed the question, CR LF, `USER BREAK AT    2176B`,
+CR LF and ended the program, as MPAY, MPAM and MPAO did at TIME UNIT: with the program's 70B at other addresses; the
+same line is now printed and the program ended (command_ask in mon_command.c). Test test_nd100_70B_questions: 3 checks
+failed before. Still open: why the address is 2176B (below), and the next program's 321B function 7 after this end
+(ndmonlib notes a user break, as for ESCAPE elsewhere; not measured for this path).
+
+Where 2176B comes from: MPAY (ESCAPE at HOLD 1's TIME UNIT:) printed CR LF,
 `USER BREAK AT    2176B` and ended the program, so the address is printed for the probe's own ESCAPE (the doubt of
 round 26 is settled), but 2176B is not in the probe (its image ends below it). Resident code is there (commoncode
 002175B `SRB 10`, 002176B, just after ESCOP 002170B in SYMBOL-1-LIST); that the break address comes from it is NOT

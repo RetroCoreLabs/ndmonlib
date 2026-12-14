@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 20 | 8.2% |
-| In progress | 115 | 47.3% |
-| Stub | 108 | 44.4% |
+| In progress | 116 | 47.7% |
+| Stub | 107 | 44.0% |
 | **Total** | **243** | 100% |
 
 Status values:
@@ -58,7 +58,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 115
+## In progress - 116
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -119,6 +119,7 @@ Table columns:
 | `151B` | GetRTAddress (GRTDA) | In progress | 45 | `mon_151B_GetRTAddress` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
+| `167B` | AttachSegment (REENT) | In progress | 27 | `mon_167B_AttachSegment` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 904 | `mon_200B_XMSGFunction` |  |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
@@ -178,7 +179,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 108
+## Stub - 107
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -223,7 +224,6 @@ Table columns:
 | `161B` | InString (INSTR) | Stub | 8 | `mon_161B_InString` |  |
 | `164B` | SaveSegment (WSEG) | Stub | 6 | `mon_164B_SaveSegment` |  |
 | `165B` | GetInRegisters (DIW) | Stub | 8 | `mon_165B_GetInRegisters` |  |
-| `167B` | AttachSegment (REENT) | Stub | 6 | `mon_167B_AttachSegment` |  |
 | `170B` | UserDef0 (US0) | Stub | 5 | `mon_170B_UserDef0` |  |
 | `171B` | UserDef1 (US1) | Stub | 5 | `mon_171B_UserDef1` |  |
 | `172B` | UserDef2 (US2) | Stub | 5 | `mon_172B_UserDef2` |  |

@@ -5442,6 +5442,34 @@ static void test_nd100_monb1_round1(void) {
     mon_session_set_terminal(mon_session(), was);
 }
 
+/* 167B AttachSegment, ND-100 form (A the address of a list of one address). Lane 2, nd-lang probes M33A
+ * and M33B (docs/measurements/mon33-lane2-2026-12-14.md section 1): SegmentNumber 0 with no reentrant
+ * segment came back at P+1 with A D T X as loaded; 377B gave ERROR 16 SEGMENT NOT LOADED, which the
+ * shells cannot tell from an attach, so it stops by name (BUGS.md M151). */
+static void test_nd100_167B(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 167B AttachSegment from an ND-100 program (M33A, M33B, lane 2) ==\n");
+    static const uint16_t segs[] = {0u, 0377u};
+    for (size_t k = 0; k < sizeof segs / sizeof segs[0]; k++) {
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_mem[0416] = segs[k];
+        m50_mem[0420] = 0416u;
+        c.a = 0420u; c.d = 1u; c.t = 2u; c.x = 3u;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0167; ctx.return_address = 011u;
+        const MonResult r = mon_nd100_dispatch(&ctx, &c);
+        if (k == 0) {
+            check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0420u && c.d == 1u &&
+                      c.t == 2u && c.x == 3u,
+                  "M33A: 167B SegmentNumber 0, none attached: P+1, A D T X as loaded");
+        } else {
+            check(r == MON_ERROR && ctx.halt_requested && ctx.halt_reason != NULL &&
+                      strstr(ctx.halt_reason, "167B AttachSegment: segment 377B") != NULL,
+                  "M33B: 167B SegmentNumber 377B stops by name (ERROR 16 on lane 2, not built)");
+        }
+    }
+}
+
 static void test_nd100_70B_questions(void) {
     MonContext ctx; MonNd100 c;
     printf("== 70B from an ND-100 program: OPERATOR and HOLD ask and read the answer (MPAP, lane 2) ==\n");
@@ -5529,6 +5557,22 @@ static void test_nd100_70B_questions(void) {
               strcmp(out_text, "NO. OF UNITS: 1,2\r\n") == 0 && mon_command_hold_wait_ms() == mon_clock_hold_ms(1, 2),
           "MPAX: 70B HOLD answered 1,2 at NO. OF UNITS: is not asked TIME UNIT: and waits as HOLD 1,2");
     mon_session()->command_hold_on = false;
+    /* ESCAPE at the question (BUGS M136; nd-lang probes MPAM, MPAO, MPAY at TIME UNIT:, M33E at MESSAGE:,
+     * M33F at NO. OF UNITS:, lane 2, docs/measurements/mon33-lane2-2026-12-14.md): CR LF,
+     * "USER BREAK AT    2176B", CR LF, and the program ends; the same 2176B for every question and every
+     * place of the program's 70B (the P of the command processor's code that waits, ring 2) */
+    static const char* const asks[] = {"OPERATOR'", "HOLD'", "HOLD 1'"};
+    static const char* const want_esc[] = {"MESSAGE: \r\nUSER BREAK AT    2176B\r\n",
+                                           "NO. OF UNITS: \r\nUSER BREAK AT    2176B\r\n",
+                                           "TIME UNIT: \r\nUSER BREAK AT    2176B\r\n"};
+    for (size_t k = 0; k < sizeof asks / sizeof asks[0]; k++) {
+        out_len = 0; out_text[0] = '\0';
+        in503_text = "\033"; in503_pos = 0;
+        r = nd100_70B_at(&ctx, &c, asks[k], 0);
+        check(r == MON_SUCCESS && ctx.program_ended && !mon_session()->command_ask_on &&
+                  strcmp(out_text, want_esc[k]) == 0,
+              "M33E/M33F/MPAY: ESCAPE at the 70B question prints USER BREAK AT    2176B and ends the program");
+    }
     mon_file_table_set_console(NULL);
     mon_terminal_state_reset();
 }
@@ -5895,6 +5939,7 @@ static void test_503B_as_sintran(void) {
     test_terminal_step_bit7();
     test_503B_strategies_3_to_6();
     test_nd100_device0_line_reader();
+    test_nd100_167B();
     test_nd100_70B_questions();
     test_nd100_round31();
     test_nd100_monb1_round1();

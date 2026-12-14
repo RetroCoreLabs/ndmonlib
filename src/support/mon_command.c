@@ -382,8 +382,8 @@ static MonResult hold_wait(MonContext* ctx, const char* call) {
  * docs/measurements/round24-lane2-2026-12-13.md): "MESSAGE: " printed where the cursor stood, no CR LF before
  * it; the answer echoed, its RETURN as CR LF; then the command's own output; HOLD alone asked "NO. OF UNITS: "
  * and then "TIME UNIT: ". ESCAPE at the question gave USER BREAK AT 2176B on lane 2 (probes MPAM and MPAO,
- * round23-lane2-2026-12-13.md); 2176B is not the address of the 70B in those probes and where it comes from
- * was not read in the carve, so it stops by name (BUGS.md M136). Round 26 on lane 2
+ * round23-lane2-2026-12-13.md; M33E, M33F, mon33-lane2-2026-12-14.md) and the program ended; built below
+ * (BUGS.md M136). Round 26 on lane 2
  * (docs/measurements/round26-lane2-2026-12-13.md): OPERATOR answered with RETURN alone printed the empty message
  * (probe MPAT), OPERATOR answered A,B printed A,B (MPAU); HOLD 1 answered 2,3 came back at P+1 (MPAV), the wait not
  * measured. An empty answer to HOLD and a comma in HOLD's answer stop by name. */
@@ -404,11 +404,19 @@ static MonResult command_ask(MonContext* ctx, const char* call) {
         }
         if (r == MON_CALL_LINE_ESCAPE) {
             s->command_ask_on = false;
-            /* lane 2 printed USER BREAK AT 2176B; the address is not explained yet (BUGS.md M136) */
-            snprintf(reason, sizeof reason, "%s from an ND-100 program: ESCAPE at the question of %s (the address "
-                     "SINTRAN III prints then is not known)", call, s->command_ask_name);
-            mon_request_halt(ctx, reason);
-            return MON_ERROR;
+            /* Lane 2: CR LF, "USER BREAK AT    2176B", CR LF, and the program ended, for ESCAPE at TIME UNIT:
+             * (nd-lang probes MPAM, MPAO, MPAY), at MESSAGE: (M33E) and at NO. OF UNITS: (M33F); the same 2176B
+             * with the program's 70B at different places (nd-lang docs/measurements/mon33-lane2-2026-12-14.md).
+             * 2176B is the P of the command processor's code that waits for the answer (a breakpoint there
+             * stopped with PCR 035606B, ring 2; round28-lane2-2026-12-13.md), not the program's address. The
+             * last error was already noted as a user break by mon_call_line_read, as for ESCAPE elsewhere;
+             * the next program's 321B function 7 after this end was not measured on its own (BUGS.md M136). */
+            snprintf(reason, sizeof reason, "%s from an ND-100 program: ESCAPE at the question of %s, USER BREAK "
+                     "AT 2176B", call, s->command_ask_name);
+            mon_print_error_line("USER BREAK AT    2176B");
+            mon_end_program(ctx, reason);
+            mon_set_success(ctx);
+            return MON_SUCCESS;
         }
         if (answer[0] == '\0') {
             /* OPERATOR: the empty message printed (probe MPAT); HOLD count, then an empty TIME UNIT: (probe MPAW,
