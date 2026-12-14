@@ -2810,7 +2810,7 @@ void mon_register_all_handlers(void) {
         "Writes randomly to the scratch file. One block is transferred. There is one scratch file connected t",  /* Description */
         "[I] BlockNumber (INTEGER): Block number to start writing to. First block is 0.\\n[I] Buffer (ARRAY): Buffer address containing data to write (256 words / 512 bytes).",  /* Parameter details */
         mon_6B_WriteScratchFile,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

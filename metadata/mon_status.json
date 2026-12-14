@@ -5,8 +5,8 @@
   "total": 243,
   "counts": {
     "VALIDATED": 20,
-    "IN_PROGRESS": 114,
-    "NOT_IMPLEMENTED": 109
+    "IN_PROGRESS": 115,
+    "NOT_IMPLEMENTED": 108
   },
   "mismatch_count": 0,
   "handlers": [
@@ -117,14 +117,14 @@
       "decimal": 6,
       "short_name": "WDISK",
       "long_name": "WriteScratchFile",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_6B_WriteScratchFile",
       "source_file": "src/handlers/mon_6B_WriteScratchFile.c",
-      "loc": 7,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 21,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
       "description": "Writes randomly to the scratch file. One block is transferred. There is one scratch file connected t"

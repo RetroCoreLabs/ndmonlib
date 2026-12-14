@@ -8,6 +8,14 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M150 - 6B WriteScratchFile: the ND-100 form built for blocks up to 7777B; above 7777B and the ND-500 form open (open, 2026-12-14)
+
+Measured on lane 2 as SYSTEM (nd-lang probe MB7B, docs/measurements/monb7-2026-12-14.md section 2): T the block, X
+the area; blocks 0, 3 and 7777B skipped with A D T X as loaded and 5B/7B read the words back; with the block size 76B
+set, the words of that size. Built as 10B WriteBlock of file 100B (OEB-BCKUP-A00, test system round 14). Still stops
+by name: a block above 7777B (177777B skipped on lane 2, but where it wrote was not shown: read it back with 5B at
+blocks 177777B and 7777B to find out), and 6B from an ND-500 program (no form measured).
+
 ## M149 - a shortened program name: several :PROG of SYSTEM, and one own :PROG against several of SYSTEM, built; the rest open (part open, 2026-12-14)
 
 UE-MENU-C00 (test system, user USER-ENVIRONMENT) makes 70B "UE-RUN'"; the owner's root has UE-RUN-C03:PROG and

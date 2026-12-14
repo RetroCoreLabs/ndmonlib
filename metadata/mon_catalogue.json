@@ -7,17 +7,17 @@
   "not_started": 26,
   "state": {
    "validated": 20,
-   "in progress": 114,
-   "stub": 109,
+   "in progress": 115,
+   "stub": 108,
    "not started": 26
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 74,
+  "open_bugs": 75,
   "cpu": {
    "nd100": {
-    "calls_with_form": 119,
-    "calls_running": 116,
+    "calls_with_form": 120,
+    "calls_running": 117,
     "variant_rows": 58,
     "built": 53,
     "stops": 5,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 243,
-    "calls_running": 134,
+    "calls_running": 135,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 243,
-    "calls_running": 134,
+    "calls_running": 135,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -1193,28 +1193,33 @@
    "yaml": "metadata/calls/6B_WRITESCRATCHFILE.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_6B_WriteScratchFile"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_6B_WriteScratchFile.c",
-   "stop_sites": 0,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "As SYSTEM, A 11B D 22B loaded: blocks 0, 3 and 7777B skipped with A D T X as loaded; 7B T 100B A 0 and 5B then read the 400B words written, the word after them kept; after 76B T 100B A 100B, block 1 wrote 100B words (7B A 1 read them, the rest kept); block 177777B skipped too, where it wrote not shown.",
+       "evidence": "nd-lang tools/image/nd100-probes/MB7B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/monb7-2026-12-14.md section 2)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: ND-100 only by the manual; the ND-500 entry stops by name."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -1231,13 +1236,25 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M150",
+     "title": "6B WriteScratchFile: the ND-100 form built for blocks up to 7777B; above 7777B and the ND-500 form open (open, 2026-12-14)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 6
   },
   {
    "octal": "7B",

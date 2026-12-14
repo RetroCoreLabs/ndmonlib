@@ -409,6 +409,45 @@ static inline MonResult mon_nd100_5B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 6B WriteScratchFile (metadata/calls/6B_WRITESCRATCHFILE.yaml) ------------------------------------------ */
+typedef struct MonArgs_6B {
+    uint32_t BlockNumber;
+    MonArea  Buffer;
+} MonArgs_6B;
+MonResult mon_work_6B_WriteScratchFile(MonContext *ctx, MonArgs_6B *a);
+
+static inline int mon_fetch_nd100_6B(MonNd100 *c, MonArgs_6B *a)
+{
+    a->BlockNumber = c->t;
+    a->Buffer.ctx = NULL; a->Buffer.c = c; a->Buffer.addr = c->x;   /* Buffer: the area at the word address in X */
+    return 0;
+}
+static inline void mon_return_nd100_6B(MonContext *ctx, MonNd100 *c, const MonArgs_6B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_6B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_6B a;
+    a.BlockNumber = 0;
+    const int e = mon_fetch_nd100_6B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_6B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_6B_WriteScratchFile(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_6B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 7B ReadBlock (metadata/calls/7B_ReadBlock.yaml) ------------------------------------------------- */
 typedef struct MonArgs_7B {
     uint32_t FileNumber;

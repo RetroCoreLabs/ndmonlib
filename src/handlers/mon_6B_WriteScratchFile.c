@@ -7,22 +7,36 @@
  *   [I] BlockNumber (INTEGER): input
  *   [I] Buffer (ARRAY): input
  *
- * AUTO-GENERATED STUB - Implementation required
+ * The ND-500 entry stops by name (the call is ND-100 only by the manual; no ND-500 form measured). The ND-100
+ * form is in the YAML, measured on lane 2 (nd-lang probe MB7B, docs/measurements/monb7-2026-12-14.md section 2).
  */
 
 #include "mon.h"
+#include "mon_calling_gen.h"
 
 MonResult mon_6B_WriteScratchFile(MonContext* ctx) {
-    /* TODO: Implement WriteScratchFile (WDISK) */
-
-    /* Log input parameters */
     MON_LOG_IN_WORD(ctx, 0, "BlockNumber");
-    MON_LOG_IN_WORD(ctx, 1, "Buffer");
-
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
+    mon_request_halt(ctx, "WriteScratchFile (6B) from an ND-500 program: no ND-500 form was measured"); /* BUGS.md M150 */
     return MON_ERROR;
+}
+
+/* The ND-100 form (calling.nd100 in the YAML): T the block, X the area; skip on success. Lane 2 (MB7B, as SYSTEM,
+ * A 11B D 22B loaded): blocks 0, 3 and 7777B skipped with A D T X as loaded, and 7B T 100B (or 5B) then read the
+ * 400B words written, the word after them kept; after 76B set the scratch file's block size to 100B words, block 1
+ * wrote 100B words. So 6B is 10B WriteBlock of the scratch file, file 100B (one routine for one operation), as 5B is
+ * 7B's. Block 177777B skipped too, but where it wrote was not shown, so a block above 7777B stops by name. */
+MonResult mon_work_6B_WriteScratchFile(MonContext* ctx, MonArgs_6B* a) {
+    if (a->BlockNumber > 07777u) {
+        static char reason[120]; /* halt_reason is kept as a pointer */
+        /* BUGS.md M150 */
+        snprintf(reason, sizeof reason, "WriteScratchFile (6B) block %oB: a block above 7777B was not measured",
+                 (unsigned)a->BlockNumber);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    MonArgs_10B b;
+    b.FileNumber = 0100u;
+    b.BlockNumber = a->BlockNumber;
+    b.Buffer = a->Buffer;
+    return mon_work_10B_WriteBlock(ctx, &b);
 }
