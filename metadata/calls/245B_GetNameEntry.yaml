@@ -107,3 +107,23 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'T the name index, X a 14-word buffer filled with 052525B, A 11B D 22B loaded. T 0: skip, the buffer DISC-75MB-1'' (words 0 to 5 042111 051503 026467 032515 041055 030447, 6 to 7 0), words 8 to 13 000000 110121 001000 002001 030346 000515 (capacity 110121B pages, sector size 1000B, flags 2001B, transfer routine 030346B, semaphore LDN 515B). T 1 to 4, 10B, 11B, 20B, 21B, 22B: skip, 14 words of 0. T 24B, 30B, 34B, 36B, 37B, 40B, 77B, 100B, 177B, 400B, 1000B, 4000B, 40000B, 60000B, 70000B: P+1, A 174B, the buffer not written. T 100000B: as T 0. T 10000B, 20000B, 77776B, 77777B, 177777B: skip with words that are not a name entry (77777B and 177777B the same words). A D T X as loaded in every case, nothing printed.'
+        evidence: 'nd-lang tools/image/nd100-probes/MB9B.MAC, MB9C.MAC, MB9D.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, private pack copies, 2026-12-14 (nd-lang docs/measurements/monb9-2026-12-14.md section 3)'
+    available: true
+    params:
+      - {name: NameIndex, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT NAMIX'}}
+      - {name: NameTableEntry, loc: reg_addr, regs: [X], kind: buffer, bytes: 28, io: O, when: success, source: {doc: manual, example: mac, note: 'LDX (BUFF; 14 words (MB9B)'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: measured, note: 'MB9B, MB9C, MB9D: skip with A as loaded; P+1 with 174B in A'}
+  nd500:
+    available: false
+    note: 'Not measured from an ND-500 program; the ndmonlib ND-500 entry stops the program by name.'
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - {date: '2026-12-14', field: calling, old: '(none)', new: 'calling.nd100: T the name index, X the 14-word buffer, skip on success, 174B at P+1 past the table', why: 'INST-BASY-I05 stopped at 245B from an ND-100 program (test system round 15); measured on lane 2 with nd-lang probes MB9B, MB9C, MB9D (ndmonlib BUGS M153)'}

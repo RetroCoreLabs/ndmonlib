@@ -4724,6 +4724,47 @@ static inline MonResult mon_nd100_244B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 245B GetNameEntry (metadata/calls/245B_GetNameEntry.yaml) -------------------------------------------- */
+typedef struct MonArgs_245B {
+    uint32_t NameIndex;
+    uint8_t  NameTableEntry[28];
+    uint32_t NameTableEntry_len;
+} MonArgs_245B;
+MonResult mon_work_245B_GetNameEntry(MonContext *ctx, MonArgs_245B *a);
+
+static inline int mon_fetch_nd100_245B(MonNd100 *c, MonArgs_245B *a)
+{
+    a->NameIndex = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_245B(MonContext *ctx, MonNd100 *c, const MonArgs_245B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        for (uint32_t k = 0; k + 1u < a->NameTableEntry_len; k += 2u)   /* NameTableEntry: words at X, left byte first */
+            c->write_word(c->cpu, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->NameTableEntry[k] << 8) | a->NameTableEntry[k + 1u]));
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_245B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_245B a;
+    a.NameIndex = 0;
+    a.NameTableEntry_len = 0;
+    const int e = mon_fetch_nd100_245B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_245B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_245B_GetNameEntry(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_245B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 250B GetDefaultDir (metadata/calls/250B_GetDefaultDir.yaml) ------------------------------------------- */
 typedef struct MonArgs_250B {
     uint8_t  UserName[16];

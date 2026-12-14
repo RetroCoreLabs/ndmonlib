@@ -1,29 +1,72 @@
 /*
  * MON 245B (165 decimal): GetNameEntry (GNAEN)
  *
- * Gets information about devices, e.g. disks and floppy disks. The monitor call returns the name entry of a device. You specify the name index.
- * 
- * - GetDirNameIndex provides the name index.
+ * Gets information about devices, e.g. disks and floppy disks. The monitor call returns the name entry of a
+ * device. You specify the name index (GetDirNameIndex, 243B, gives it).
  *
  * Parameters:
- *   [I] NameIndex (INTEGER): input
- *   [O] NameTableEntry (ARRAY): output
+ *   [I] NameIndex (INTEGER): the name index of the device
+ *   [O] NameTableEntry (ARRAY): 28 bytes: device name (16), capacity in pages (4), sector size (2), flags (2),
+ *       transfer routine address (2), semaphore LDN (2)
  *
- * AUTO-GENERATED STUB - Implementation required
+ * SINTRAN III (L07 carve, NDInsight mon-analysis/245B-GetNameEntry): GNAEN 107114B (006-S3FS) sets the name flag
+ * and joins the body shared with GDIEN (244B) and WDIEN (311B); on the name path it calls GNAMA 030235B; a
+ * range failure loads 174B (107226B).
+ *
+ * ND-100 form (mon_nd100_245B, generated from the calling.nd100 block of 245B_GetNameEntry.yaml), measured on
+ * lane 2 (nd-lang probes MB9B, MB9C, MB9D, SYSTEM on terminal 1, docs/measurements/monb9-2026-12-14.md
+ * section 3): T the name index, X the 14-word buffer; A D T X as loaded after the call, nothing printed.
+ *   - 1B to 22B: skip, 14 words of 0 (no device at that index on lane 2).
+ *   - 24B to 37B, 40B, 77B, 100B, 177B, 400B, 1000B, 4000B, 40000B, 60000B, 70000B: P+1, A 174B, the buffer not
+ *     written.
+ *   - 0 and 100000B: skip with lane 2's disc entry DISC-75MB-1. What sintranx's pack (PACK-ONE, name index 0
+ *     in 243B) answers here is the owner's decision: it stops by name (BUGS M153). INST-BASY-I05 calls it.
+ *   - 10000B, 20000B, 77776B, 77777B, 177777B: skip with words that are not a name entry (77777B and 177777B
+ *     the same words). What SINTRAN reads there was not found: stops by name (BUGS M153).
+ *   - 23B and every index not listed: not measured, stops by name.
+ *
+ * ND-500: not measured; stopped by name.
  */
 
 #include "mon.h"
+#include "mon_calling_gen.h"
+#include <stdio.h>
+#include <string.h>
 
+/* The ND-500 entry. No ND-500 form was measured: stop by name, never a made-up answer. */
 MonResult mon_245B_GetNameEntry(MonContext* ctx) {
-    /* TODO: Implement GetNameEntry (GNAEN) */
+    mon_request_halt(ctx, "GetNameEntry (245B) from an ND-500 program: no ND-500 form was measured");
+    return MON_ERROR;
+}
 
-    /* Log input parameters */
-    MON_LOG_IN_WORD(ctx, 0, "NameIndex");
+/* Name indexes that gave 174B at P+1 on lane 2 above the last empty entry (MB9C, MB9D). */
+static const uint16_t gnaen_past_table[] = { 024u, 030u, 034u, 036u, 037u, 040u, 077u, 0100u, 0177u, 0400u,
+                                             01000u, 04000u, 040000u, 060000u, 070000u };
 
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
+/* The ND-100 work part: T the name index, X the buffer; skip with the entry, P+1 with 174B. */
+MonResult mon_work_245B_GetNameEntry(MonContext* ctx, MonArgs_245B* a) {
+    static char why[200]; /* mon_request_halt keeps the pointer */
+    const uint16_t index = (uint16_t)a->NameIndex;
+    if (index >= 1u && index <= 022u) { /* MB9B, MB9C, MB9D: skip, 14 words of 0 */
+        memset(a->NameTableEntry, 0, sizeof a->NameTableEntry);
+        a->NameTableEntry_len = sizeof a->NameTableEntry;
+        return MON_SUCCESS;
+    }
+    for (size_t k = 0; k < sizeof gnaen_past_table / sizeof gnaen_past_table[0]; k++) {
+        if (index == gnaen_past_table[k]) {
+            mon_set_error(ctx, 0174); /* ILLEGAL PARAMETER, the buffer not written */
+            return MON_ERROR;
+        }
+    }
+    /* Both stops are ndmonlib BUGS M153: index 0 and 100000B gave lane 2's own disc entry (DISC-75MB-1); the rest
+     * were not measured or gave words that are not a name entry */
+    if (index == 0u || index == 0100000u) {
+        snprintf(why, sizeof why, "GetNameEntry (245B) name index %oB: the device entry of the disc is not decided",
+                 (unsigned)index);
+    } else {
+        snprintf(why, sizeof why, "GetNameEntry (245B) name index %oB was not measured on SINTRAN III",
+                 (unsigned)index);
+    }
+    mon_request_halt(ctx, why);
     return MON_ERROR;
 }

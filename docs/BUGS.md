@@ -8,6 +8,18 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M153 - 245B GetNameEntry: the empty entries and the indexes past the table built; index 0 waits for the owner (open, 2026-12-14)
+
+INST-BASY-I05 (SYSTEM) stopped at 245B with T 0 (test system round 15). Measured on lane 2 as SYSTEM (nd-lang probes
+MB9B, MB9C, MB9D, docs/measurements/monb9-2026-12-14.md section 3), T the name index, X a 14-word buffer, A D T X as
+loaded after every call: 1B to 22B skip with 14 words of 0; 24B to 37B, 40B, 77B, 100B, 177B, 400B, 1000B, 4000B,
+40000B, 60000B, 70000B P+1 with 174B and the buffer not written; 0 and 100000B skip with lane 2's disc entry
+DISC-75MB-1 (capacity 110121B pages, sector size 1000B, flags 2001B, transfer routine 030346B, semaphore LDN 515B);
+10000B, 20000B, 77776B, 77777B, 177777B skip with words that are not a name entry. Built: the first two groups.
+Still stops by name: index 0 and 100000B (what sintranx's disc answers is the owner's decision, nd-lang
+test-system-layout question 21), 23B and every index not measured, the odd high indexes (what SINTRAN reads there was
+not found), and the ND-500 form (not measured).
+
 ## M152 - 206B TerminationHandling: built for an ND-100 background and RT program; the ND-500 form open (open, 2026-12-14)
 
 Measured on lane 2 as SYSTEM from a background program (nd-lang probe MB8B, docs/measurements/monb8-2026-12-14.md
@@ -19,8 +31,12 @@ gets 174B (ADA-INST-DD-A00, test system round 14).
 From an RT program (MB8B started with RT by SYSTEM, nd-lang commands MB9A, docs/measurements/monb9-2026-12-14.md
 section 1), as NPL EDTRM says: Flag 1, 2, 3 gave 174B; EnDisFlag 0 with Flag 0 gave A 0 (FLRTTERM cleared);
 EnDisFlag 1 with Flag 0 gave 174B (RTTERM 0; where RTTERM is set is not in the NPL sources and nothing in ndmonlib
-sets it). Built: MonRtProgram.term_handling holds FLRTTERM. Still stops by name: 206B from an ND-500 program (no
-form measured).
+sets it). Built: MonRtProgram.term_handling holds FLRTTERM.
+
+From an ND-500 program (nd-lang probes G206A, G206C, a direct call linked with DEFINE-ENTRY TM 37000000206B P, user
+LANE2, section 2 of monb9): all seven cases took the normal return, ERRCODE 0, both parameters unchanged, and the
+routine value (W1) was 1013B every time, also when W1 held k*73 straight before the call (G206C, read in its
+listing). What 1013B is and where SINTRAN takes it from was not found, so the ND-500 form still stops by name.
 
 ## M151 - 167B AttachSegment: only SegmentNumber 0 with no segment attached is built (open, 2026-12-14)
 

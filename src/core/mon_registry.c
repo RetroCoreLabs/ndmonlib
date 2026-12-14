@@ -1407,7 +1407,7 @@ void mon_register_all_handlers(void) {
         "Gets information about devices, e.g. disks and floppy disks. The monitor call returns the name entry",  /* Description */
         "[I] NameIndex (INTEGER): The name index of the device.\\n[O] NameTableEntry (ARRAY): A 28 byte buffer receiving name entry: bytes 0-15=device name, 16-19=storage capacity (pages), 20-21=sector size, 22-23=flags (bit15=cartridge, bit13=single user, bit11=tape, bit10=EEC, bit8=floppy, bit7=Phoenix, bit6=Winchester, bit5=SCSI streamer, bit4=SCSI disk, bit3=WORM, bits0-2=max subunits), 24-25=transfer routine address, 26-27=semaphore LDN.",  /* Parameter details */
         mon_245B_GetNameEntry,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

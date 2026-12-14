@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 20 | 8.2% |
-| In progress | 117 | 48.1% |
-| Stub | 106 | 43.6% |
+| In progress | 118 | 48.6% |
+| Stub | 105 | 43.2% |
 | **Total** | **243** | 100% |
 
 Status values:
@@ -58,7 +58,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 117
+## In progress - 118
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -138,6 +138,7 @@ Table columns:
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `243B` | GetDirNameIndex (FDINA) | In progress | 35 | `mon_243B_GetDirNameIndex` |  |
 | `244B` | GetDirEntry (GDIEN) | In progress | 39 | `mon_244B_GetDirEntry` |  |
+| `245B` | GetNameEntry (GNAEN) | In progress | 34 | `mon_245B_GetNameEntry` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
 | `254B` | GetErrorDevice (GERDV) | In progress | 38 | `mon_254B_GetErrorDevice` |  |
 | `255B` | PIOCFunction (PIOCM) | In progress | 25 | `mon_255B_PIOCFunction` |  |
@@ -180,7 +181,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 106
+## Stub - 105
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -242,7 +243,6 @@ Table columns:
 | `235B` | ScratchOpen (SCROP) | Stub | 8 | `mon_235B_ScratchOpen` |  |
 | `236B` | SetPermanentOpen (SPERD) | Stub | 6 | `mon_236B_SetPermanentOpen` |  |
 | `240B` | AppendSpooling (APSPE) | Stub | 9 | `mon_240B_AppendSpooling` |  |
-| `245B` | GetNameEntry (GNAEN) | Stub | 6 | `mon_245B_GetNameEntry` |  |
 | `246B` | ReserveDir (REDIR) | Stub | 6 | `mon_246B_ReserveDir` |  |
 | `247B` | ReleaseDir (RLDIR) | Stub | 6 | `mon_247B_ReleaseDir` |  |
 | `251B` | CopyPage (COPAG) | Stub | 9 | `mon_251B_CopyPage` |  |

@@ -9997,6 +9997,49 @@ static void test_nd100_206B_rt(void) {
     ses->rt_program = old_rt;
 }
 
+/* MON 245B GetNameEntry from an ND-100 program (nd-lang probes MB9B, MB9C, MB9D, lane 2, SYSTEM,
+ * docs/measurements/monb9-2026-12-14.md section 3): T the name index, X a 14-word buffer, A D T X as loaded after
+ * the call. 1B to 22B: skip, 14 words of 0. 24B to 37B, 40B, 77B, 100B, 177B, 400B, 1000B, 4000B, 40000B, 60000B,
+ * 70000B: P+1, A 174B, the buffer not written. Index 0 (INST-BASY-I05's call) and 100000B gave lane 2's disc entry
+ * DISC-75MB-1: what sintranx's pack answers is the owner's decision, so it stops by name (BUGS M153), as do 23B,
+ * the unmeasured indexes and 10000B, 20000B, 77776B, 77777B, 177777B (skip with words that are not a name entry). */
+static void test_nd100_245B(void) {
+    static const uint16_t zero_idx[] = { 1, 2, 3, 4, 010, 011, 020, 021, 022 };
+    static const uint16_t bad_idx[] = { 024, 030, 034, 036, 037, 040, 077, 0100, 0177, 0400, 01000, 04000,
+                                        040000, 060000, 070000 };
+    static const uint16_t stop_idx[] = { 0, 023, 025, 010000, 020000, 077776, 077777, 0100000, 0177777 };
+    MonContext ctx;
+    MonNd100 c;
+    for (size_t k = 0; k < sizeof zero_idx / sizeof zero_idx[0]; k++) {
+        for (int w = 0; w < 14; w++) m50_mem[0200 + w] = 052525;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 011; c.d = 022; c.t = zero_idx[k]; c.x = 0200;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0245;
+        (void)mon_nd100_dispatch(&ctx, &c);
+        int zeros = 1;
+        for (int w = 0; w < 14; w++) zeros &= (m50_mem[0200 + w] == 0);
+        check(!ctx.halt_requested && c.skip == 1 && c.a == 011 && c.d == 022 && c.t == zero_idx[k] && c.x == 0200 &&
+              zeros, "MB9B/MB9C/MB9D: ND-100 245B name index 1B to 22B: skip, 14 words of 0, A D T X as loaded");
+    }
+    for (size_t k = 0; k < sizeof bad_idx / sizeof bad_idx[0]; k++) {
+        for (int w = 0; w < 14; w++) m50_mem[0200 + w] = 052525;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 011; c.d = 022; c.t = bad_idx[k]; c.x = 0200;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0245;
+        (void)mon_nd100_dispatch(&ctx, &c);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0174 && c.d == 022 && c.t == bad_idx[k] && c.x == 0200 &&
+              m50_mem[0200] == 052525 && m50_mem[0215] == 052525,
+              "MB9C/MB9D: ND-100 245B name index past the table: P+1, A 174B, the buffer not written");
+    }
+    for (size_t k = 0; k < sizeof stop_idx / sizeof stop_idx[0]; k++) {
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 011; c.d = 022; c.t = stop_idx[k]; c.x = 0200;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0245;
+        (void)mon_nd100_dispatch(&ctx, &c);
+        check(ctx.halt_requested, "MB9B/MB9D: ND-100 245B name index 0, 23B, unmeasured or odd: stops by name (BUGS M153)");
+    }
+}
+
 int main(void) {
     test_capitals_changed();
     test_wait_time_wake();
@@ -10114,6 +10157,7 @@ int main(void) {
     test_gusna_214B();
     test_nd100_206B_background();
     test_nd100_206B_rt();
+    test_nd100_245B();
 
     teardown();
 
