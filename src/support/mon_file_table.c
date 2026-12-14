@@ -5084,9 +5084,13 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
                 return delete_stop(why, why_max, "the name fits a :PROG of the own user and of "
                                    "SYSTEM (which SINTRAN III takes was not measured)");
             if (res[hit] == 2) {
-                if (hit != 0 || fn.user[0])
+                /* Several :PROG of SYSTEM and none of the own user: AMBIGUOUS FILE NAME, at @ and
+                 * through 70B (nd-lang run MB63 on lane 2, user USER-ENVIRONMENT, UE-RUN with
+                 * SYSTEM's UE-RUN-C03:PROG and UE-RUN-NO-B02:PROG; UE-MENU-C00's call;
+                 * docs/measurements/monb6-2026-12-14.md section 3). A named user: not measured. */
+                if (fn.user[0])
                     return delete_stop(why, why_max, "a shortened program name that fits more "
-                                       "than one :PROG of SYSTEM or of a named user (not measured)");
+                                       "than one :PROG of a named user (not measured)");
                 return MON_ERR_AMBIGUOUS_FILE_NAME;
             }
             snprintf(path, path_max, "%s", p[hit]);

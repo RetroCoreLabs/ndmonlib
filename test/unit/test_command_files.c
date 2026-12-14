@@ -379,6 +379,26 @@ static void test_program_names(void) {
               strcmp(out, "\"HELLO\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "SYSTEM's HELLO:DOM is not looked at");
     check(program("(RONNY)TEST", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
               strcmp(out, "\"(RONNY)TEST\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "(RONNY)TEST");
+    {
+        /* A shortened name that fits two :PROG of SYSTEM and none of the own user: nd-lang run
+         * MB63 on lane 2 (docs/measurements/monb6-2026-12-14.md section 3), user
+         * USER-ENVIRONMENT, SYSTEM with UE-RUN-C03:PROG and UE-RUN-NO-B02:PROG: UE-RUN typed at @
+         * and through 70B (UE-MENU-C00) printed "UE-RUN", AMBIGUOUS FILE NAME; with UE-RUN-C03
+         * alone, UE-RUN started it. */
+        char p2[512];
+        file("SYSTEM", "UE-RUN-C03.PROG", "x");
+        file("SYSTEM", "UE-RUN-NO-B02.PROG", "x");
+        check(program("UE-RUN", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+                  strcmp(out, "\"UE-RUN\"\r\nAMBIGUOUS FILE NAME\r\n\r\n") == 0,
+              "UE-RUN with two SYSTEM :PROG it fits: AMBIGUOUS FILE NAME (MB63 run 1)");
+        snprintf(p2, sizeof p2, "%s/SYSTEM/UE-RUN-NO-B02.PROG", root);
+        unlink(p2);
+        check(program("UE-RUN", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+                  ends_with(path, "/SYSTEM/UE-RUN-C03.PROG"),
+              "UE-RUN with one SYSTEM :PROG it fits: that program (MB63 run 2)");
+        snprintf(p2, sizeof p2, "%s/SYSTEM/UE-RUN-C03.PROG", root);
+        unlink(p2);
+    }
     /* Lane 2 at @ (sintranx core round 16, 2026-12-13): LIST-REMOTE-NAMES (17), 21 and 25
      * characters, each "NAME", CR LF, TOO LONG PARAMETER, an empty line, @; EXIT is no command
      * and no file: NO SUCH FILE NAME. */

@@ -8,6 +8,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M149 - a shortened program name: several :PROG of SYSTEM built; a named user and :BPUN open (part open, 2026-12-14)
+
+UE-MENU-C00 (test system, user USER-ENVIRONMENT) makes 70B "UE-RUN'"; the owner's root has UE-RUN-C03:PROG and
+UE-RUN-NO-B02:PROG under SYSTEM. mon_file_find_program stopped by name on a shortened name that fits more than one
+:PROG of SYSTEM. Measured on lane 2 (nd-lang run MB63, `docs/measurements/monb6-2026-12-14.md` section 3): as
+USER-ENVIRONMENT, UE-MENU-C00 and UE-RUN typed at @ both printed `"UE-RUN"`, `AMBIGUOUS FILE NAME`; with
+UE-RUN-C03:PROG alone, UE-RUN typed at @ started it.
+
+- **Built:** several :PROG of SYSTEM, none of the own user: AMBIGUOUS FILE NAME. Test test_command_files UE-RUN:
+  1 check failed before the change.
+- **Open:** the same with a user in brackets, and with :BPUN (the owner's extension), still stop by name; not
+  measured.
+
 ## M147 - 120B WriteToFile from an ND-100 program on a file not opened for random write (part open, 2026-12-14)
 
 PICDISP-07, -08 and -09 (test system, user SYSTEM) open their TAG-NAMES-nn:TAGN as file 101B with access 3,

@@ -409,3 +409,8 @@ changes:
     old: (APPEND-SPOOLING-FILE and LIST-DIRECTORIES-ENTERED stopped by name)
     new: 'MPBT: APPEND-SPOOLING-FILE looks the peripheral file up as NAME:SYMB first (NO SUCH FILE NAME, NOT PERIPHERAL FILE); LIST-DIRECTORIES-ENTERED of a directory not entered writes CR LF CR LF to the output file'
     why: 'FONTLOAD and INST-BASY-I05 stopped there (nd-lang test system, lane B round 8)'
+  - date: '2026-12-14'
+    field: emulation (ND-100, a shortened program name)
+    old: 'A shortened program name that fits more than one :PROG of SYSTEM, and none of the own user, stopped the program by name.'
+    new: 'It prints the name in quotes and AMBIGUOUS FILE NAME, as at @. Measured on lane 2 as user USER-ENVIRONMENT (nd-lang run MB63): UE-MENU-C00, whose only call is 70B "UE-RUN", and UE-RUN typed at @, with SYSTEM holding UE-RUN-C03:PROG and UE-RUN-NO-B02:PROG, both printed "UE-RUN", AMBIGUOUS FILE NAME; with UE-RUN-C03:PROG alone, UE-RUN typed at @ started it. Such a name with a user in brackets still stops by name.'
+    why: 'UE-MENU-C00 (test system, user USER-ENVIRONMENT) stopped here in sintranx; nd-lang docs/measurements/monb6-2026-12-14.md section 3'
