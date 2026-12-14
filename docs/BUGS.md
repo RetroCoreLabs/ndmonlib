@@ -20,7 +20,7 @@ Still stops by name: index 0 and 100000B (what sintranx's disc answers is the ow
 test-system-layout question 22), 23B and every index not measured, the odd high indexes (what SINTRAN reads there was
 not found), and the ND-500 form (not measured).
 
-## M152 - 206B TerminationHandling: built for an ND-100 background and RT program; the ND-500 form open (open, 2026-12-14)
+## M152 - 206B TerminationHandling: built for an ND-100 background and RT program and for an ND-500 program (closed, 2026-12-14)
 
 Measured on lane 2 as SYSTEM from a background program (nd-lang probe MB8B, docs/measurements/monb8-2026-12-14.md
 section 2): A the list (EnDisFlag, Flag); EnDisFlag 1 with Flag 1, 2, 0, 3 and EnDisFlag 0 with Flag 0, 1, 2 all came
@@ -36,7 +36,10 @@ sets it). Built: MonRtProgram.term_handling holds FLRTTERM.
 From an ND-500 program (nd-lang probes G206A, G206C, a direct call linked with DEFINE-ENTRY TM 37000000206B P, user
 LANE2, section 2 of monb9): all seven cases took the normal return, ERRCODE 0, both parameters unchanged, and the
 routine value (W1) was 1013B every time, also when W1 held k*73 straight before the call (G206C, read in its
-listing). What 1013B is and where SINTRAN takes it from was not found, so the ND-500 form still stops by name.
+listing). What 1013B is, read in the L07 carve of 030-S3SM5: MCALL (064451B) finds the ND-500 monitor's call-table
+word for 206B (040266B) 0 and goes to ILNMO (064535B), which loads 001013B from 064615B (E1013, "Illegal monitor
+call number") and goes to MONER (065373B); the manual marks 206B as not for the ND-500. Built: the normal return with
+1013B in W1, the parameters not written (nd-lang docs/measurements/monb10-2026-12-14.md section 2).
 
 ## M151 - 167B AttachSegment: only SegmentNumber 0 with no segment attached is built (open, 2026-12-14)
 

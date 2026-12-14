@@ -692,6 +692,36 @@ static void test_321B_nd500_function_outside(void) {
     }
 }
 
+/* 206B from an ND-500 program, as a direct monitor call (nd-lang probes G206A, G206C on lane 2,
+ * DEFINE-ENTRY TM 37000000206B P, docs/measurements/monb9-2026-12-14.md section 2): every case took
+ * the normal return, ERRCODE 0, both parameters unchanged, W1 1013B. The L07 carve of 030-S3SM5 says
+ * why: MCALL (064451B) finds slot 206B of the ND-500 monitor's call table (040266B) empty and goes to
+ * ILNMO (064535B), which loads 001013B (064615B, E1013 "Illegal monitor call number") and goes to MONER. */
+static void test_206B_nd500(void) {
+    static const uint32_t cases[7][2] = {{1u, 1u}, {1u, 2u}, {1u, 0u}, {0u, 0u}, {0u, 1u}, {0u, 2u}, {1u, 3u}};
+    printf("== 206B from the ND-500 (probes G206A, G206C) ==\n");
+    for (size_t k = 0; k < 7u; k++) {
+        MonContext ctx;
+        char what[96];
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        mock_write_word(NULL, 0x300, cases[k][0]);
+        mock_write_word(NULL, 0x304, cases[k][1]);
+        ctx.set_i1 = mock_set_i1;
+        last_i1 = 073u;
+        ctx.arg_count = 2;
+        ctx.arg_addresses[0] = 0x300;
+        ctx.arg_addresses[1] = 0x304;
+        ctx.mon_number = 0206u;
+        MonResult r = mon_dispatch(&ctx);
+        snprintf(what, sizeof what, "206B %u %u: normal return, W1 1013B, parameters unchanged", (unsigned)cases[k][0],
+                 (unsigned)cases[k][1]);
+        check(r == MON_SUCCESS && !ctx.halt_requested && ctx.error_flag == 0 && last_i1 == 01013u &&
+                  mock_read_word(NULL, 0x300) == cases[k][0] && mock_read_word(NULL, 0x304) == cases[k][1],
+              what);
+    }
+}
+
 /* 122B ReserveResource as #MON_P makes it: (device, IOFlag, WaitFlag), status in W1.
  * SINTRAN III with WaitFlag 1 (probe MC24): own terminal 0; device 511 (no device) -1;
  * K set in neither case. */
@@ -10152,6 +10182,7 @@ int main(void) {
     test_outnumber_35B_nd100();
     test_334B_nd100_above_377B();
     test_321B_nd500_function_outside();
+    test_206B_nd500();
     test_gasgm_421B_as_sintran();
     test_gasgm_421B_scratch_and_files();
     test_open_abbrev_object_name();
