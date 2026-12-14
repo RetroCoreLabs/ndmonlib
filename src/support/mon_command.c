@@ -624,7 +624,7 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
                     return MON_ERROR;
                 }
                 snprintf(s->command_ask_name, sizeof s->command_ask_name, "%s", command);
-                snprintf(s->command_ask_params, sizeof s->command_ask_params, "%s", given);
+                mon_command_ask_params_nd100(command, given, s->command_ask_params, sizeof s->command_ask_params);
                 s->command_ask_at = ctx->instruction_address;
                 s->command_ask_on = true;
                 mon_command_put_text(why);

@@ -165,6 +165,12 @@ int mon_command_empty_answer_nd100(const char* command, char* why, size_t why_ma
  * asked about and the next was asked (nd-lang probe MPCC2, docs/measurements/lane-b-round10-2026-12-14.md). */
 int mon_command_empty_answer_is_parameter_nd100(const char* command);
 
+/* The parameters kept for command's questions through 70B, from the parameters given on the line: the answers
+ * typed are added after them, each after a comma. DELETE-USERS-FILES given only a file name (no manual-check
+ * field) keeps the name and an empty field, so its first answer is not read as the line's manual check (nd-lang
+ * probe MPEC, docs/measurements/lane-b-round12-2026-12-14.md section 3). Every other command: as given. */
+void mon_command_ask_params_nd100(const char* command, const char* given, char* out, size_t out_max);
+
 /* 1 when command is HOLD and params (the parameters given so far) are one decimal count from 1 to 32767:
  * an empty answer to TIME UNIT: then gives the command body's 104B unit 0 (nd-lang probe MPAW). */
 int mon_command_hold_empty_unit_nd100(const char* command, const char* params);

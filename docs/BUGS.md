@@ -8,6 +8,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS open (open, 2026-12-14)
+
+Measured on lane 2 as SYSTEM (nd-lang probe MPEC, docs/measurements/lane-b-round12-2026-12-14.md section 3):
+- `QQNONE,Y`, no file matching: nothing printed, P+1 (as `,N`, already built).
+- `QQE1:TEMP,N` with QQE1:TEMP and QQE2:TEMP there: QQE1's line `FILE 99 : (PACK-ONE:SYSTEM)QQE1:TEMP;1`, no
+  question, kept, P+1. Built: the type limits the files listed.
+- `QQE` with no comma: every file asked, the first one too (`FILE 99 : ...QQE1:TEMP;1? `), as for another user's
+  Y. Built: such a line is kept with an empty field after the name (mon_command_ask_params_nd100), so its first
+  answer is not read as the line's manual check.
+Still stopped by name: an empty field after a comma, no manual check and no file matching, a type for a user other
+than SYSTEM, a user, directory, version or quotes in the name.
+
+TERMINAL-STATUS through 70B was measured (probe MPEB, same page section 2) but is not built: the row's mode, CPU
+minutes and OUT OF need a carve of S3CP 114704B that is not finished, and MonSession keeps no last command.
+
 ## M154 - 70B MODE from an ND-100 program: both files given built; the rest open (open, 2026-12-14)
 
 ADA-INST-DD-A00 (test system, SYSTEM) gives `MODE (SYSTEM)X-COM-55:MODE,(SYSTEM)INSTALL-ADA:TEMP` through 70B.

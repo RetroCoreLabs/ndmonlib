@@ -1051,8 +1051,8 @@ static int delete_user_files_answer(const char* a, size_t len) {
  * QQC6 never asked, kept). typed: the answers typed so far, separated by commas (command_ask adds each and calls
  * again), NULL before the first question. A kept file stays in the list, a deleted one leaves it, so the file the
  * newest answer is for is the one after the files kept so far. */
-static int delete_user_files_ask(const char* user, bool system, const char* name, const char* line_answer,
-                                 const char* typed, char* why, size_t why_max) {
+static int delete_user_files_ask(const char* user, bool system, const char* name, const char* type,
+                                 const char* line_answer, const char* typed, char* why, size_t why_max) {
     MonFileListEntry list[256];
     size_t count = 0;
     char text[240], dwhy[200]; /* "FILE n : (PACK-ONE:USER)NAME:TYPE;1? ", user and name cut to fit */
@@ -1060,7 +1060,7 @@ static int delete_user_files_ask(const char* user, bool system, const char* name
     if (system && (first < 0 || line_answer[0] == '\0'))
         return no(why, why_max, "DELETE-USER-FILES through 70B as SYSTEM with files matching and an answer on the "
                                 "line other than Y, YES, N or NO: not measured");
-    if (mon_file_list(user, name, "", list, sizeof list / sizeof list[0], &count, why, why_max) != 0)
+    if (mon_file_list(user, name, type, list, sizeof list / sizeof list[0], &count, why, why_max) != 0)
         return MON_COMMAND_NOT_SUPPORTED;
     if (count == 0 && !system)
         return no(why, why_max, "DELETE-USER-FILES through 70B with a manual check and no file matching: not measured");
@@ -1129,23 +1129,57 @@ static int delete_user_files_from_program(const char* params, char* why, size_t 
     memcpy(head, all, hlen);
     head[hlen] = '\0';
     memset(&f, 0, sizeof f);
-    if (cut(head, &f) != 0 || f.n != 2 || f.f[0][0] == '\0')
+    /* Only a file name on the line (no comma): the manual check left out. mon_command_ask_params_nd100 keeps such a
+     * line with an empty field after the name, so the answers typed later come after a second comma. */
+    const bool name_only = c1 == NULL;
+    if (cut(head, &f) != 0 || f.n < 1 || f.n > 2 || (f.n == 1 && !name_only) || f.f[0][0] == '\0')
         return no(why, why_max, "DELETE-USER-FILES through 70B with other than a file name and an answer: not "
                                 "measured");
     upper(field(&f, 0), name, sizeof name);
-    upper(field(&f, 1), answer, sizeof answer);
-    if (strpbrk(name, "():;\"") != NULL)
-        return no(why, why_max, "DELETE-USER-FILES through 70B with a user, directory, type or quotes in the "
-                                "name: not measured");
+    if (f.n == 2) {
+        upper(field(&f, 1), answer, sizeof answer);
+    } else {
+        answer[0] = '\0';
+    }
     const bool system = strcasecmp(mon_config_get_current_user(), "SYSTEM") == 0;
+    if (typed == NULL && !name_only && answer[0] == '\0')
+        return no(why, why_max, "DELETE-USER-FILES through 70B with an empty manual-check field after a comma: not "
+                                "measured");
+    /* NAME:TYPE (probe MPEC case 04, SYSTEM, QQE1:TEMP,N): only that type's files, the first one's line printed
+     * as for a name alone. A user, directory, version or quotes were not measured. */
+    char type[FIELD_MAX] = "";
+    char spec[FIELD_MAX];
+    (void)snprintf(spec, sizeof spec, "%s", name);
+    if (strpbrk(name, "();\"") != NULL)
+        return no(why, why_max, "DELETE-USER-FILES through 70B with a user, directory, version or quotes in the "
+                                "name: not measured");
+    char* colon = strchr(name, ':');
+    if (colon != NULL) {
+        if (!system || strchr(colon + 1, ':') != NULL || colon == name)
+            return no(why, why_max, "DELETE-USER-FILES through 70B with a type in the name: measured only as "
+                                    "SYSTEM with NAME:TYPE");
+        (void)snprintf(type, sizeof type, "%s", colon + 1);
+        *colon = '\0';
+    }
     if (system) {
         /* INSTALL-UNIQ's line DELETE-USER-FILES !22D,N (probe MPCA, section 6): CR LF, ILLEGAL CHARACTER IN
          * PARAMETER, CR LF. Only '!' was measured; other characters go to the look-up below. */
         if (strchr(name, '!') != NULL) return refuse(MON_ERR_ILLEGAL_CHARACTER);
-        const int r = mon_file_host_path(name, "", path, sizeof path, text, sizeof text);
-        if (r == MON_ERR_NO_SUCH_FILE_NAME) return MON_COMMAND_DONE; /* no file matches: nothing printed */
-        return delete_user_files_ask("SYSTEM", true, name, answer, typed, why, why_max);
+        const int r = mon_file_host_path(spec, "", path, sizeof path, text, sizeof text);
+        if (r == MON_ERR_NO_SUCH_FILE_NAME) {
+            if (answer[0] == '\0')
+                return no(why, why_max, "DELETE-USER-FILES through 70B as SYSTEM with no manual-check field and no "
+                                        "file matching: not measured");
+            return MON_COMMAND_DONE; /* no file matches: nothing printed */
+        }
+        /* No manual-check field (probe MPEC case 05, SYSTEM, QQE): every file asked, the first one too, as for
+         * another user with Y. */
+        if (answer[0] == '\0') return delete_user_files_ask("SYSTEM", false, name, type, answer, typed, why, why_max);
+        return delete_user_files_ask("SYSTEM", true, name, type, answer, typed, why, why_max);
     }
+    if (answer[0] == '\0')
+        return no(why, why_max, "DELETE-USER-FILES through 70B by a user other than SYSTEM with no manual-check "
+                                "field: not measured");
     if (delete_user_files_answer(answer, strlen(answer)) == 1) {
         /* MANUAL CHECK yes: every file asked (probe MPCD as RONNY) */
         char me[64];
@@ -1153,7 +1187,7 @@ static int delete_user_files_from_program(const char* params, char* why, size_t 
         size_t k = 0;
         for (; cu && cu[k] && k + 1 < sizeof me; k++) me[k] = (char)toupper((unsigned char)cu[k]);
         me[k] = '\0';
-        return delete_user_files_ask(me, false, name, answer, typed, why, why_max);
+        return delete_user_files_ask(me, false, name, type, answer, typed, why, why_max);
     }
     if (typed != NULL)
         return no(why, why_max, "DELETE-USER-FILES through 70B by a user other than SYSTEM with answers typed after "
@@ -3625,6 +3659,16 @@ int mon_command_empty_answer_nd100(const char* command, char* why, size_t why_ma
 int mon_command_empty_answer_is_parameter_nd100(const char* command) {
     const Row* r = row_of(command);
     return r != NULL && r->program_fn == delete_user_files_from_program;
+}
+
+void mon_command_ask_params_nd100(const char* command, const char* given, char* out, size_t out_max) {
+    const Row* r = row_of(command);
+    const char* g = given ? given : "";
+    if (out == NULL || out_max == 0) return;
+    if (r != NULL && r->program_fn == delete_user_files_from_program && strchr(g, ',') == NULL)
+        (void)snprintf(out, out_max, "%s,", g);
+    else
+        (void)snprintf(out, out_max, "%s", g);
 }
 
 /* HOLD given a count and then an empty TIME UNIT: through 70B (nd-lang probe MPAW, lane 2, round 28,

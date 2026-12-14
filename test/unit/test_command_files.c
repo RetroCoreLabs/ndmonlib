@@ -916,6 +916,39 @@ static void test_capitals(void) {
                 check(run(du, " QQD,Y,N", why, sizeof why) == MON_COMMAND_DONE && exists("SYSTEM", "QQD2.TEMP"),
                       "MPCD 04 as SYSTEM: N kept QQD2, done");
             }
+            /* SYSTEM, NAME:TYPE and a line with no manual-check field (nd-lang probe MPEC, lane B round 12,
+             * docs/measurements/lane-b-round12-2026-12-14.md section 3): QQE1:TEMP,N printed QQE1's line with no
+             * "? " and kept it, P+1; QQE alone asked every file, the first one too ("FILE 99 : ...QQE1:TEMP;1? "),
+             * N and N kept both; QQNONE,Y printed nothing. */
+            {
+                file("SYSTEM", "QQE1.TEMP", "");
+                file("SYSTEM", "QQE2.TEMP", "");
+                MonFileListEntry le[4];
+                size_t lc = 0;
+                char lwhy[200], line[200], want[200], kept[64];
+                check(mon_file_list("SYSTEM", "QQE", "", le, 4, &lc, lwhy, sizeof lwhy) == 0 && lc == 2 &&
+                          strcmp(le[0].name_type, "QQE1:TEMP") == 0,
+                      "QQE1 and QQE2 of SYSTEM listed in that order");
+                expect_text(du, " QQNONE,Y", MON_COMMAND_DONE, "", "MPEC 03: QQNONE,Y as SYSTEM: nothing printed");
+                (void)snprintf(line, sizeof line, "FILE %u : (PACK-ONE:SYSTEM)QQE1:TEMP;1", le[0].object_index);
+                check(run(du, " QQE1:TEMP,N", why, sizeof why) == MON_COMMAND_DONE && strcmp(out, line) == 0 &&
+                          exists("SYSTEM", "QQE1.TEMP"),
+                      "MPEC 04: QQE1:TEMP,N: QQE1's line, no question, kept, done");
+                mon_command_ask_params_nd100("DELETE-USERS-FILES", "QQE", kept, sizeof kept);
+                check(strcmp(kept, "QQE,") == 0, "MPEC 05: a line with only a name is kept with an empty field");
+                (void)snprintf(want, sizeof want, "FILE %u : (PACK-ONE:SYSTEM)QQE1:TEMP;1? ", le[0].object_index);
+                int r = run(du, " QQE", why, sizeof why);
+                check(r == MON_COMMAND_ASK && out_len == 0 && strcmp(why, want) == 0,
+                      "MPEC 05: QQE alone: the first file asked");
+                (void)snprintf(want, sizeof want, "FILE %u : (PACK-ONE:SYSTEM)QQE2:TEMP;1? ", le[1].object_index);
+                r = run(du, " QQE,,N", why, sizeof why);
+                check(r == MON_COMMAND_ASK && strcmp(why, want) == 0 && exists("SYSTEM", "QQE1.TEMP"),
+                      "MPEC 05: N kept QQE1, QQE2 asked");
+                r = run(du, " QQE,,N,N", why, sizeof why);
+                check(r == MON_COMMAND_DONE && exists("SYSTEM", "QQE2.TEMP"), "MPEC 05: N kept QQE2, done");
+                check(run(du, " QQE,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+                      "an empty manual-check field after a comma: not measured, stops by name");
+            }
             /* SYSTEM with files matching (nd-lang probes MPCC, MPCC2, lane B round 10,
              * docs/measurements/lane-b-round10-2026-12-14.md section 2): the first file's line with no "? " (the
              * line's N its answer: kept), then each further file asked "FILE n : ...;1? " on the terminal. The 70B
