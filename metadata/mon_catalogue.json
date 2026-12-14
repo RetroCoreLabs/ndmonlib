@@ -7,17 +7,17 @@
   "not_started": 26,
   "state": {
    "validated": 20,
-   "in progress": 116,
-   "stub": 107,
+   "in progress": 117,
+   "stub": 106,
    "not started": 26
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 75,
+  "open_bugs": 77,
   "cpu": {
    "nd100": {
-    "calls_with_form": 121,
-    "calls_running": 118,
+    "calls_with_form": 122,
+    "calls_running": 119,
     "variant_rows": 58,
     "built": 53,
     "stops": 5,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 243,
-    "calls_running": 136,
+    "calls_running": 137,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 243,
-    "calls_running": 136,
+    "calls_running": 137,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -11798,7 +11798,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M151",
+     "title": "167B AttachSegment: only SegmentNumber 0 with no segment attached is built (open, 2026-12-14)",
+     "state": "open"
+    }
+   ],
    "tests": [
     "test_nd100_167B"
    ],
@@ -11812,7 +11818,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "170B",
@@ -13299,28 +13305,33 @@
    "yaml": "metadata/calls/206B_TerminationHandling.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_206B_TerminationHandling"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_206B_TerminationHandling.c",
-   "stop_sites": 0,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "From a background program as SYSTEM on terminal 1, A the list (entry 0 EnDisFlag, entry 1 Flag), D T X loaded 22B 33B 44B: EnDisFlag 1 with Flag 1, 2, 0 and 3, EnDisFlag 0 with Flag 0, 1 and 2: every case back at P+1 with A 174B, D T X as loaded, nothing printed.",
+       "evidence": "nd-lang tools/image/nd100-probes/MB8B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-14 (nd-lang docs/measurements/monb8-2026-12-14.md section 2)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not measured from an ND-500 program; the ndmonlib ND-500 entry stops the program by name."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -13337,13 +13348,27 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
-   "tests": [],
+   "bugs": [
+    {
+     "id": "M152",
+     "title": "206B TerminationHandling: built for an ND-100 background program; an RT program and the ND-500 form open (open, 2026-12-14)",
+     "state": "open"
+    }
+   ],
+   "tests": [
+    "test_nd100_206B_background"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 6
   },
   {
    "octal": "207B",

@@ -9944,6 +9944,28 @@ static void test_111B_set_clock(void) {
     mon_clock_set_offset_zero();
 }
 
+/* MON 206B TerminationHandling from an ND-100 background program (nd-lang probe MB8B, lane 2, SYSTEM,
+ * docs/measurements/monb8-2026-12-14.md section 2): A the list (EnDisFlag, Flag); every case came back at P+1
+ * with A 174B (ILLEGAL PARAMETER), D T X as loaded, nothing printed. ADA-INST-DD-A00 stopped here. */
+static void test_nd100_206B_background(void) {
+    MonContext ctx;
+    MonNd100 c;
+    MonSession* ses = mon_session();
+    MonRtProgram* const old_rt = ses->rt_program;
+    ses->rt_program = NULL;   /* MB8B ran as a background program */
+    static const uint16_t cases[][2] = { {1, 1}, {1, 2}, {1, 0}, {0, 0}, {0, 1}, {0, 2}, {1, 3} };
+    for (size_t k = 0; k < sizeof cases / sizeof cases[0]; k++) {
+        m50_mem[0100] = 0102; m50_mem[0101] = 0103; m50_mem[0102] = cases[k][0]; m50_mem[0103] = cases[k][1];
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 0100; c.d = 022; c.t = 033; c.x = 044;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0206;
+        (void)mon_nd100_dispatch(&ctx, &c);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0174 && c.d == 022 && c.t == 033 && c.x == 044,
+              "MB8B: ND-100 206B from a background program: P+1, A 174B, D T X as loaded");
+    }
+    ses->rt_program = old_rt;
+}
+
 int main(void) {
     test_capitals_changed();
     test_wait_time_wake();
@@ -10059,6 +10081,7 @@ int main(void) {
     test_guioi_217B_terminal_scratch();
     test_iomty_336B_unknown_function_stops();
     test_gusna_214B();
+    test_nd100_206B_background();
 
     teardown();
 

@@ -3740,6 +3740,48 @@ static inline MonResult mon_nd100_205B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 206B TerminationHandling (metadata/calls/206B_TerminationHandling.yaml) ------------------------------------- */
+typedef struct MonArgs_206B {
+    uint32_t EnDisFlag;
+    uint32_t Flag;
+} MonArgs_206B;
+MonResult mon_work_206B_TerminationHandling(MonContext *ctx, MonArgs_206B *a);
+
+static inline int mon_fetch_nd100_206B(MonNd100 *c, MonArgs_206B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->EnDisFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->Flag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
+    return 0;
+}
+static inline void mon_return_nd100_206B(MonContext *ctx, MonNd100 *c, const MonArgs_206B *a, MonResult r)
+{
+    (void)a;
+    c->skip = 0;                           /* P+1, success or not */
+    if (r == MON_SUCCESS) {
+        c->a = 0u;                  /* success: 0 in A */
+    } else {
+        c->a = (uint16_t)ctx->error_code;   /* the code in A */
+    }
+}
+static inline MonResult mon_nd100_206B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_206B a;
+    a.EnDisFlag = 0;
+    a.Flag = 0;
+    const int e = mon_fetch_nd100_206B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_206B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_206B_TerminationHandling(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_206B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 212B ReentrantSegment (metadata/calls/212B_ReentrantSegment.yaml) ---------------------------------------- */
 typedef struct MonArgs_212B {
     uint32_t SegmentNumber;

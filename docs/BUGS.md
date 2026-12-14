@@ -8,6 +8,15 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M152 - 206B TerminationHandling: built for an ND-100 background program; an RT program and the ND-500 form open (open, 2026-12-14)
+
+Measured on lane 2 as SYSTEM from a background program (nd-lang probe MB8B, docs/measurements/monb8-2026-12-14.md
+section 2): A the list (EnDisFlag, Flag); EnDisFlag 1 with Flag 1, 2, 0, 3 and EnDisFlag 0 with Flag 0, 1, 2 all came
+back at P+1 with A 174B, D T X as loaded, nothing printed. NPL EDTRM gives 174B to a background program while TRMDEF
+is 0; where TRMDEF is set is not in the NPL sources, and nothing in ndmonlib sets it. Built: a background program
+gets 174B (ADA-INST-DD-A00, test system round 14). Still stops by name: 206B from an RT program, and from an ND-500
+program (no form measured).
+
 ## M151 - 167B AttachSegment: only SegmentNumber 0 with no segment attached is built (open, 2026-12-14)
 
 SINTRAN III (REENT 067623B, NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL section 36.8): 0 skips the checks,

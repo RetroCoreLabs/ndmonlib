@@ -1098,7 +1098,7 @@ void mon_register_all_handlers(void) {
         "Switches termination handling on and off.",  /* Description */
         "[I] EnDisFlag (INTEGER): On or off flag. Use 1 for on and 0 for off.\\n[I] Flag (INTEGER): Circumstances for termination handling. Use 1 for termination handling on user break. Use 2 for fatal errors. Specify 0 for both. Always use 0 for RT programs.",  /* Parameter details */
         mon_206B_TerminationHandling,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(
