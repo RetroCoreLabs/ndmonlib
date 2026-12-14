@@ -27,6 +27,9 @@
 #include "mon_file_table.h"   /* mon_end_program */
 #include "mon_rt.h"
 #include "mon_session.h"
+#include "mon_illegal_call.h"
+
+#include <string.h>
 
 /* The ND-100 work part (the generated entry mon_nd100_105B: A the address of the list of the one
  * parameter's address, back at P+1 with the registers as they were). */
@@ -34,7 +37,18 @@ MonResult mon_work_105B_StopRTProgram(MonContext* ctx, MonArgs_105B* a) {
     const MonRtProgram* self = mon_session()->rt_program;
     const unsigned address = (unsigned)a->RTProgram;
     if (self == NULL) {
-        mon_request_halt(ctx, "StopRTProgram (105B) from a program that is not an RT program: not measured");
+        /* nd-lang probe RTSA on lane 2 (user SYSTEM on terminal 1, docs/measurements/core-round32-2026-12-14.md):
+         * 105B with RTProgram 0 from a background program printed "ERROR 00 AT 5; ILLEGAL MONITOR CALL", "105",
+         * and the error device logged "Illegal monitor call", "Monitor call number...105B"; the program ended.
+         * UE-PSERVER-C03 gives this call at 146251B. An RT description's address, or another user, is not
+         * measured. */
+        if (address == 0u && strcmp(mon_session()->user, "SYSTEM") == 0) {
+            mon_nd100_illegal_monitor_call(ctx, 0105u, "StopRTProgram (105B) with RTProgram 0 from a background "
+                                                       "program: ILLEGAL MONITOR CALL, the program ends");
+            return MON_SUCCESS;
+        }
+        mon_request_halt(ctx, "StopRTProgram (105B) from a program that is not an RT program: only RTProgram 0 by "
+                              "user SYSTEM was measured");
         return MON_ERROR;
     }
     if (address == 0u) {

@@ -72,6 +72,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)'
       - what: 'The same with the calling program''s own RT description address: the program ended at once (no line after it), LIST-RT-DESCRIPTION then PASSIVE.'
         evidence: 'nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)'
+      - what: 'From a background program (not an RT program) of user SYSTEM, RTProgram 0: the program ended with "ERROR 00 AT 5; ILLEGAL MONITOR CALL" and "105" (5 the address after the MON), and the error device logged "Illegal monitor call", "Monitor call number...105B".'
+        evidence: 'nd-lang tools/image/nd100-probes/RTSA.MAC, a background program of SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-14 (nd-lang docs/measurements/core-round32-2026-12-14.md)'
       - what: 'TADADM calls it with A = 110634B, a list of one address (word 110410B, set at run time).'
         evidence: 'NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/036-S3TAD/036-S3TAD.asm (read, not run): the lists TADADM uses'
     available: true
@@ -105,12 +107,14 @@ extraction:
 emulation:
   status: in_progress
   ndmonlib_handler: ndmonlib/src/handlers/mon_105B_StopRTProgram.c
-  last_updated: '2026-12-06'
+  last_updated: '2026-12-14'
   verified:
     - claim: 'From an RT program on the ND-100: 105B of a passive RT program comes back at P+1 with A as loaded; 105B of the calling program itself ends it at once (PASSIVE after).'
       evidence: 'nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)'
+    - claim: 'From a background program of SYSTEM on the ND-100, RTProgram 0: ERROR 00 ILLEGAL MONITOR CALL, the program ends.'
+      evidence: 'nd-lang tools/image/nd100-probes/RTSA.MAC, a background program of SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-14 (nd-lang docs/measurements/core-round32-2026-12-14.md)'
   unverified:
-    - 'Not measured, so stopped by name (ndmonlib BUGS.md M78): RTProgram 0, a running RT program other than the caller, an address that is no RT description, a caller that is not an RT program, and every ND-500 call.'
+    - 'Not measured, so stopped by name (ndmonlib BUGS.md M78): RTProgram 0 from an RT program, a running RT program other than the caller, an address that is no RT description, a caller that is not an RT program giving an RT description address or run by a user other than SYSTEM, and every ND-500 call.'
 changes:
   - date: '2026-12-06'
     field: calling.nd100, emulation

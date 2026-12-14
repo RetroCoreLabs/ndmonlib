@@ -3429,7 +3429,22 @@ static void test_105B_124B(void)
     nd100_list(0300, stop_regsa, 1);
     nd100_init(&c); c.a = 0300;
     check(run_nd100(&ctx, &c, 0105) != MON_SUCCESS && ctx.halt_requested,
-          "105B from a program that is not an RT program stops by name");
+          "105B of an RT description from a program that is not an RT program stops by name (not measured)");
+    /* nd-lang probe RTSA on lane 2 (SYSTEM, docs/measurements/core-round32-2026-12-14.md): 105B with
+     * RTProgram 0 from a background program ends it with ERROR 00 ILLEGAL MONITOR CALL; the call of
+     * UE-PSERVER-C03 at 146251B. Another user: not measured, stops by name. */
+    char saved_user[sizeof ses->user];
+    memcpy(saved_user, ses->user, sizeof saved_user);
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    nd100_list(0300, zero, 1);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0105) == MON_SUCCESS && ctx.program_ended,
+          "105B (0) from a background program of SYSTEM: ILLEGAL MONITOR CALL, the program ends (RTSA)");
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "GUEST");
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0105) == MON_ERROR && ctx.halt_requested && !ctx.program_ended,
+          "105B (0) from a background program of another user than SYSTEM stops by name (not measured)");
+    memcpy(ses->user, saved_user, sizeof saved_user);
     nd100_list(0300, own, 3);
     nd100_init(&c); c.a = 0300;
     /* nd-lang probe MPAQ on lane 2 (round 24): 124B (601B, 0, 0) from a background program ends it with ERROR 00

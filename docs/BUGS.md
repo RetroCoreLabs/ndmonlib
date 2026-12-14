@@ -2187,6 +2187,11 @@ Built 2026-12-06 (ND-100 calling forms in the YAML, both copies; test_calling te
   lane 2, round 24, 2026-12-13): the program ends with ERROR 00 AT n; ILLEGAL MONITOR CALL and 124, n the address
   after the MON (mon_nd100_illegal_monitor_call); built. Other parameters from a background program stop by name.
 
+- 105B from a background program (not an RT program) of user SYSTEM, RTProgram 0 (nd-lang probe RTSA on lane 2,
+  docs/measurements/core-round32-2026-12-14.md there, 2026-12-14; the call UE-PSERVER-C03 makes at 146251B): the
+  program ends with ERROR 00 AT n; ILLEGAL MONITOR CALL and 105 (mon_nd100_illegal_monitor_call); built. An RT
+  description address from a background program, or another user, stops by name.
+
 - 124B from an RT program, device 601B input part, free: RT program 0 reserves it for the caller,
   A 0, P+1; RT program = a passive RT program's description address reserves it for that program
   (ReservationEntry.input_rt, mon_reserve_device_for_rt), A 0, P+1.
