@@ -50,12 +50,20 @@ MonResult mon_67B_OutBufferSpace(MonContext* ctx) {
  * the terminal goes to the host at once, and output to device 3 stops by name, 2B and 162B), so the
  * buffer is always empty and nothing can be waiting in it. Every other device (77B also gave 270B,
  * what device it is was not found), a file number (open or not), and the own terminal by its own number
- * were not measured and stop by name (BUGS.md M115). */
+ * were not measured and stop by name (BUGS.md M115).
+ *
+ * The own terminal by its own logical device number (TPE-MON-100-B00 asks 143B ExecutionInfo for it and
+ * gives that number to 67B; in sintranx a terminal is often not number 1): the same terminal as device 1,
+ * which the manual names "your own terminal" (ND-860228.2 EN, 67B), so the same answer. Lane 2 (nd-lang probe
+ * MPAZ, docs/measurements/round31-lane2-2026-12-14.md, cases 12, 13, 20): 143B gave terminal 1 for SYSTEM on
+ * the console, 67B with that number 270B; 67B of device 46B, a terminal of the pack where nobody was logged
+ * in, also 270B at the skip return, D T X as loaded. */
 MonResult mon_work_67B_OutBufferSpace(MonContext* ctx, MonArgs_67B* a) {
     static char why[160];
     const uint32_t dev = a->DeviceNumber & 0177777u;
-    if (dev == 1u) {
-        a->NoOfBytes = 0270u;   /* MONLA f, g, q */
+    const MonSession* own = mon_session();
+    if (dev == 1u || (own && own->terminal_no != 0u && dev == own->terminal_no)) {
+        a->NoOfBytes = 0270u;   /* MONLA f, g, q; MPAZ 13 */
     } else if (dev == 3u && mon_is_plain_char_device(dev)) {
         a->NoOfBytes = 0200u;   /* MONLA j */
     } else if (dev == 0u || dev == 0177776u) {

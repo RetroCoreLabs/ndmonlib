@@ -7514,7 +7514,7 @@
     "listed": true,
     "mark": "SYSTEM"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Execute a clear device operation (IOX instruction). This command can for example be used to stop the line printer if an attempt is made to print non-alphanumeric information, or it can be used to stop a search for a nonexistent EOF mark on a magnetic tape and prevent the tape from winding off.",
     "format": "@CLEAR-DEVICE <logical device no.>",
@@ -7559,10 +7559,66 @@
      "Clear the Versatec printer on DMA."
     ]
    },
-   "questions": [],
-   "refusals": [],
+   "questions": [
+    {
+     "prompt": "LOGICAL UNIT NUMBER (OCT): ",
+     "for": "<logical device no.>",
+     "source": "nd-lang docs/measurements/round31-lane2-2026-12-14.md (lane 2, command files M31A as LANE2 and M31B as SYSTEM)"
+    }
+   ],
+   "refusals": [
+    {
+     "text": "ILLEGAL DEVICE",
+     "when": "an empty answer, 3, 3B, 5, 77 (a device it clears was not found)",
+     "source": "nd-lang docs/measurements/round31-lane2-2026-12-14.md (lane 2, command files M31A as LANE2 and M31B as SYSTEM)"
+    },
+    {
+     "text": "NOT OCTAL NUMBER",
+     "when": "9999",
+     "source": "nd-lang docs/measurements/round31-lane2-2026-12-14.md (lane 2, command files M31A as LANE2 and M31B as SYSTEM)"
+    },
+    {
+     "text": "ILLEGAL PARAMETER",
+     "when": "X",
+     "source": "nd-lang docs/measurements/round31-lane2-2026-12-14.md (lane 2, command files M31A as LANE2 and M31B as SYSTEM)"
+    },
+    {
+     "text": "PROTECTED COMMAND",
+     "when": "a user other than SYSTEM",
+     "source": "nd-lang docs/measurements/round31-lane2-2026-12-14.md (lane 2, command files M31A as LANE2 and M31B as SYSTEM)"
+    }
+   ],
    "abbreviation": "",
-   "cases": [],
+   "cases": [
+    {
+     "line": "CLEAR-DEVICE",
+     "user": "SYSTEM",
+     "result": "asked",
+     "output": "LOGICAL UNIT NUMBER (OCT): ",
+     "source": "nd-lang docs/measurements/round31-lane2-2026-12-14.md (lane 2, command files M31A as LANE2 and M31B as SYSTEM)"
+    },
+    {
+     "line": "CLEAR-DEVICE 3",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "\r\nILLEGAL DEVICE\r\n",
+     "source": "nd-lang docs/measurements/round31-lane2-2026-12-14.md (lane 2, command files M31A as LANE2 and M31B as SYSTEM)"
+    },
+    {
+     "line": "CLEAR-DEVICE 9999",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "\r\nNOT OCTAL NUMBER\r\n\r\n",
+     "source": "nd-lang docs/measurements/round31-lane2-2026-12-14.md (lane 2, command files M31A as LANE2 and M31B as SYSTEM)"
+    },
+    {
+     "line": "CLEAR-DEVICE X",
+     "user": "SYSTEM",
+     "result": "done",
+     "output": "\r\nILLEGAL PARAMETER\r\n\r\n",
+     "source": "nd-lang docs/measurements/round31-lane2-2026-12-14.md (lane 2, command files M31A as LANE2 and M31B as SYSTEM)"
+    }
+   ],
    "differences": [],
    "notes": []
   },

@@ -474,6 +474,34 @@ static int run_release_directory(const Fields* f, const char* text, char* why, s
     return refuse(MON_ERR_DIRECTORY_NOT_ENTERED);
 }
 
+/* RELEASE-DIRECTORY through 70B from an ND-100 program (INSTALL-GAMES-NO gives "RELEASE-DIRECTORY ND-10624A").
+ * Lane 2, SYSTEM (nd-lang probe MPAZ case 02, docs/measurements/round31-lane2-2026-12-14.md): a directory that is
+ * not entered printed CR LF, DIRECTORY NOT ENTERED, CR LF, as at the @ prompt, and came back at P+1 with A D T X
+ * as loaded. An entered directory from a program was not measured and stops by name, as do no name and more than
+ * one parameter. */
+static int release_directory_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    char caps[FIELD_MAX * 2];
+    size_t i = 0;
+    MonDirectoryInfo d;
+    memset(&f, 0, sizeof f);
+    for (const char* q = params ? params : ""; *q; q++) {
+        if (i + 1u >= sizeof caps) return no(why, why_max, "RELEASE-DIRECTORY with a parameter text this long");
+        caps[i++] = (char)toupper((unsigned char)*q);
+    }
+    caps[i] = '\0';
+    if (cut(caps, &f) != 0 || f.n != 1 || f.f[0][0] == '\0')
+        return no(why, why_max, "RELEASE-DIRECTORY through 70B without one directory name (not measured)");
+    const int n = mon_hf_dir_count();
+    if (n < 0) return no(why, why_max, "RELEASE-DIRECTORY: the host cannot list the directories");
+    for (int k = 0; k < n; k++) {
+        if (mon_hf_dir_entry(k, &d) != 0) return no(why, why_max, "RELEASE-DIRECTORY: a directory entry not read");
+        if (strcmp(d.name, f.f[0]) == 0)
+            return no(why, why_max, "RELEASE-DIRECTORY through 70B of an entered directory (not measured)");
+    }
+    return refuse(MON_ERR_DIRECTORY_NOT_ENTERED);
+}
+
 /* ENABLE-TERMINATION-HANDLING (S3CP ENTRM 076450B, A := 1) and DISABLE-TERMINATION-HANDLING (DITRM
  * 076452B, A := 0, then the same body from 076453B; L07 carve NDInsight re/segments-ref/003-S3CP).
  * Measured on lane 2 as LANE2 and as SYSTEM (nd-lang command files TSL2 and TSL3,
@@ -574,6 +602,57 @@ static int run_set_local_mode(const Fields* f, const char* text, char* why, size
     (void)f; (void)text; (void)why; (void)why_max;
     mon_command_put_text("\r\n");
     return MON_COMMAND_DONE;
+}
+
+/* SET-LOCAL-MODE through 70B from an ND-100 program (INSTALL-DS-D gives "SET-LOCAL-MODE"). Lane 2, SYSTEM (nd-lang
+ * probe MPAZ case 01, docs/measurements/round31-lane2-2026-12-14.md): nothing printed, not even the empty line of
+ * the @ prompt, and back at P+1 with A D T X as loaded. The same switch as at the prompt, so nothing to switch here
+ * (run_set_local_mode). A parameter after it was not measured from a program and stops by name. */
+static int set_local_mode_from_program(const char* params, char* why, size_t why_max) {
+    const char* p = params ? params : "";
+    while (*p == ' ') p++;
+    if (*p) return no(why, why_max, "SET-LOCAL-MODE through 70B with a parameter (not measured)");
+    return MON_COMMAND_DONE;
+}
+
+/* CLEAR-DEVICE <logical device no.> (S3CP 111430B; class 2, so a user other than SYSTEM gets PROTECTED COMMAND before
+ * this runs: CR LF, PROTECTED COMMAND, CR LF, CR LF as LANE2, nd-lang command file M31A). Measured as SYSTEM on lane 2
+ * (nd-lang command file M31B, docs/measurements/round31-lane2-2026-12-14.md): no parameter asks
+ * "LOGICAL UNIT NUMBER (OCT): "; an empty answer, 3, 3B, 5 and 77 printed CR LF, ILLEGAL DEVICE, CR LF (no empty
+ * line after it); 9999 CR LF, NOT OCTAL NUMBER, CR LF, CR LF; X CR LF, ILLEGAL PARAMETER, CR LF, CR LF. The manual
+ * (ND-60.128.5, CLEAR-DEVICE) says it runs a clear-device IOX on the device; a device it accepts was not found on
+ * lane 2, and this system has no device hardware to clear, so every other number stops by name, as do other texts
+ * and more than one parameter. */
+static int run_clear_device(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* t = field(f, 0);
+    size_t len = strlen(t);
+    unsigned v = 0u;
+    bool not_octal = false;
+    (void)text;
+    if (f->n > 1) return no(why, why_max, "CLEAR-DEVICE with more than one parameter (not measured)");
+    if (len == 0u) {
+        mon_command_put_text("\r\nILLEGAL DEVICE\r\n");
+        return MON_COMMAND_DONE;
+    }
+    if (len == 1u && isalpha((unsigned char)t[0]) && toupper((unsigned char)t[0]) != 'B')
+        return refuse_framed(MON_ERR_ILLEGAL_PARAMETER); /* X */
+    if (t[len - 1u] == 'B' || t[len - 1u] == 'b') len--;
+    if (len == 0u || len > 6u) return no(why, why_max, "CLEAR-DEVICE with a parameter of this form (not measured)");
+    for (size_t k = 0; k < len; k++) {
+        if (t[k] < '0' || t[k] > '9')
+            return no(why, why_max, "CLEAR-DEVICE with a parameter of this form (not measured)");
+        if (t[k] > '7') not_octal = true;
+        v = v * 8u + (unsigned)(t[k] - '0');
+    }
+    if (not_octal) {
+        if (len != strlen(t)) return no(why, why_max, "CLEAR-DEVICE with 8 or 9 and a B after it (not measured)");
+        return refuse_framed(024);   /* NOT OCTAL NUMBER, 9999 */
+    }
+    if (v == 3u || v == 5u || v == 077u) {
+        mon_command_put_text("\r\nILLEGAL DEVICE\r\n");
+        return MON_COMMAND_DONE;
+    }
+    return no(why, why_max, "CLEAR-DEVICE of a device other than 3, 5 and 77B (not measured; no device to clear here)");
 }
 
 /* The work of RENAME-FILE, shared with MON 232B RenameFile (owner's rule: one routine for one SINTRAN
@@ -2962,7 +3041,7 @@ static const Row rows[] = {
      {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED, false},
     {"DELETE-FILE", PROMPT | PROGRAMS, mon_command_delete_file, run_delete_file,
      {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"RELEASE-DIRECTORY", PROMPT, NULL, run_release_directory, {"DIRECTORY NAME: "}, false, false, NULL,
+    {"RELEASE-DIRECTORY", PROMPT | MON_DOOR_70B_ND100, release_directory_from_program, run_release_directory, {"DIRECTORY NAME: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"SET-TEMPORARY-FILE", PROMPT | MON_DOOR_70B_ND100, set_temporary_from_program, run_set_temporary_file, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED,
      false},
@@ -3004,7 +3083,10 @@ static const Row rows[] = {
      false, false, termination_before_ask, JOB_NOT_MEASURED, false},
     {"DISABLE-TERMINATION-HANDLING", PROMPT, NULL, run_termination_handling, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
      false, false, termination_before_ask, JOB_NOT_MEASURED, false},
-    {"SET-LOCAL-MODE", PROMPT, NULL, run_set_local_mode, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"SET-LOCAL-MODE", PROMPT | MON_DOOR_70B_ND100, set_local_mode_from_program, run_set_local_mode, {NULL}, false,
+     false, NULL, JOB_NOT_MEASURED, false},
+    {"CLEAR-DEVICE", PROMPT, NULL, run_clear_device, {"LOGICAL UNIT NUMBER (OCT): "}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
     {"STOP-TERMINAL", PROMPT, NULL, run_stop_terminal, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED,
      false},
     {"HELP", PROMPT, NULL, run_help, {"COMMAND: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS, false},

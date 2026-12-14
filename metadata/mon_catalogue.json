@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 69,
+  "open_bugs": 70,
   "cpu": {
    "nd100": {
     "calls_with_form": 115,
@@ -47,7 +47,7 @@
    {
     "octal": "200B",
     "name": "XMSGFunction",
-    "score": 119
+    "score": 120
    },
    {
     "octal": "1B",
@@ -67,7 +67,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 26
+    "score": 27
    },
    {
     "octal": "50B",
@@ -5814,6 +5814,10 @@
       {
        "what": "A D T X 11 22 T 44: T 1 skip, A 270B (184), twice and again at the end; T 3 (paper tape punch 1) skip, A 200B (128); T 0 and T 177776B P+1, A 240B (the probe meant the open file number 101B for the second, but put its marker in place in A and X only); T 77B skip, A 270B (which device 77B is was not found; not built). D T X as loaded each time.",
        "evidence": "nd-lang tools/image/nd100-probes/MONLA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copy, SYSTEM on terminal 1, 2026-12-10 (nd-lang docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md)"
+      },
+      {
+       "what": "T the device number 143B ExecutionInfo gave in T (A 1, as TPE-MON-100-B00 calls it): 1 for SYSTEM on terminal 1; 67B with it skip, A 270B. T 46B (a terminal of the pack, nobody logged in there) skip, A 270B. D T X as loaded. Built: the own terminal by its own logical device number answers as device 1 (the manual: 1 is your own terminal); another terminal by its number still stops by name.",
+       "evidence": "nd-lang tools/image/nd100-probes/MPAZ.MAC cases 12, 13, 20, lane 2, private pack copy, SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/round31-lane2-2026-12-14.md)"
       }
      ],
      "note": null
@@ -5844,6 +5848,11 @@
     "shell_mode_only": null
    },
    "bugs": [
+    {
+     "id": "M140",
+     "title": "Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number built; TERMINAL-STATUS, DELETE-USERS-FILES, 273B and the rest open (open, 2026-12-14)",
+     "state": "open"
+    },
     {
      "id": "M115",
      "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B and 325B in or after a job open (open, 2026-12-10)",
@@ -5884,11 +5893,16 @@
      "date": "2026-12-12",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 8
   },
   {
    "octal": "70B",
@@ -6007,6 +6021,11 @@
    },
    "bugs": [
     {
+     "id": "M140",
+     "title": "Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number built; TERMINAL-STATUS, DELETE-USERS-FILES, 273B and the rest open (open, 2026-12-14)",
+     "state": "open"
+    },
+    {
      "id": "M136",
      "title": "70B OPERATOR and HOLD from an ND-100 program: ESCAPE at the question (open, 2026-12-13)",
      "state": "open"
@@ -6123,7 +6142,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 26
+   "complexity": 27
   },
   {
    "octal": "71B",
@@ -12137,6 +12156,11 @@
    },
    "bugs": [
     {
+     "id": "M138",
+     "title": "200B XFDMM: the task memory limit, what is not measured (open, 2026-12-14)",
+     "state": "open"
+    },
+    {
      "id": "M110",
      "title": "200B XFM2P on the ND-100: X of a local open port, and port field 0 (fixed, 2026-12-09)",
      "state": "fixed"
@@ -12778,7 +12802,7 @@
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 119
+   "complexity": 120
   },
   {
    "octal": "201B",
@@ -17332,13 +17356,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M140",
+     "title": "Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number built; TERMINAL-STATUS, DELETE-USERS-FILES, 273B and the rest open (open, 2026-12-14)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "274B",
@@ -19505,6 +19535,11 @@
    },
    "bugs": [
     {
+     "id": "M139",
+     "title": "323B: a page a reentrant subsystem's first call leaves out of its areas is \"not in memory\"; NOTIS-BG stops there (open, 2026-12-14)",
+     "state": "open"
+    },
+    {
      "id": "M129",
      "title": "323B holds escape off only while the host call runs, not for SINTRAN III's 13.7 ms; the ESCAPE routine is carved, the 2 breaks in 11 are not explained (open, 2026-12-13)",
      "state": "open"
@@ -19578,7 +19613,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 13
+   "complexity": 14
   },
   {
    "octal": "324B",

@@ -5028,6 +5028,38 @@ static MonResult nd100_70B_at(MonContext* ctx, MonNd100* c, const char* text, in
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* Round 31: two 70B command lines of installation programs and 67B of the own terminal by its number (nd-lang
+ * probe MPAZ on lane 2, as SYSTEM, docs/measurements/round31-lane2-2026-12-14.md). */
+static void test_nd100_round31(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number (MPAZ, lane 2) ==\n");
+    mon_file_table_set_console(&in503_console);
+    in503_text = ""; in503_pos = 0;
+    mon_terminal_state_reset();
+    out_len = 0; out_text[0] = '\0';
+    MonResult r = nd100_70B_at(&ctx, &c, "SET-LOCAL-MODE'", 0);
+    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 03200 && c.d == 1 && c.t == 2 &&
+              c.x == 3 && out_len == 0,
+          "MPAZ 01: 70B SET-LOCAL-MODE prints nothing, P+1, A D T X as loaded");
+    out_len = 0; out_text[0] = '\0';
+    r = nd100_70B_at(&ctx, &c, "RELEASE-DIRECTORY ND-10624A'", 0);
+    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 03200 && c.d == 1 && c.t == 2 &&
+              c.x == 3 && strcmp(out_text, "\r\nDIRECTORY NOT ENTERED\r\n") == 0,
+          "MPAZ 02: 70B RELEASE-DIRECTORY of a directory not entered: CR LF DIRECTORY NOT ENTERED CR LF, P+1");
+    /* 67B: T the own terminal's logical device number; 270B free at the skip return (MPAZ 12, 13) */
+    const uint16_t was = mon_session()->terminal_no;
+    mon_session_set_terminal(mon_session(), 046);
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.a = 0; c.d = 046; c.t = 046; c.x = 0;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 067;
+    r = mon_nd100_dispatch(&ctx, &c);
+    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0270 && c.d == 046 && c.t == 046,
+          "MPAZ 13: 67B with T the own terminal's number 46B: skip, A 270B, D T X as loaded");
+    mon_session_set_terminal(mon_session(), was);
+}
+
 static void test_nd100_70B_questions(void) {
     MonContext ctx; MonNd100 c;
     printf("== 70B from an ND-100 program: OPERATOR and HOLD ask and read the answer (MPAP, lane 2) ==\n");
@@ -5427,6 +5459,7 @@ static void test_503B_as_sintran(void) {
     test_503B_strategies_3_to_6();
     test_nd100_device0_line_reader();
     test_nd100_70B_questions();
+    test_nd100_round31();
     test_503B_strategy_1_next_breaks();
     test_503B_keeps_the_terminal_table();
 }

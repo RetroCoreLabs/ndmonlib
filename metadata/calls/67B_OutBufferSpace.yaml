@@ -172,6 +172,8 @@ calling:
     measured:
       - what: 'A D T X 11 22 T 44: T 1 skip, A 270B (184), twice and again at the end; T 3 (paper tape punch 1) skip, A 200B (128); T 0 and T 177776B P+1, A 240B (the probe meant the open file number 101B for the second, but put its marker in place in A and X only); T 77B skip, A 270B (which device 77B is was not found; not built). D T X as loaded each time.'
         evidence: 'nd-lang tools/image/nd100-probes/MONLA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copy, SYSTEM on terminal 1, 2026-12-10 (nd-lang docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md)'
+      - what: 'T the device number 143B ExecutionInfo gave in T (A 1, as TPE-MON-100-B00 calls it): 1 for SYSTEM on terminal 1; 67B with it skip, A 270B. T 46B (a terminal of the pack, nobody logged in there) skip, A 270B. D T X as loaded. Built: the own terminal by its own logical device number answers as device 1 (the manual: 1 is your own terminal); another terminal by its number still stops by name.'
+        evidence: 'nd-lang tools/image/nd100-probes/MPAZ.MAC cases 12, 13, 20, lane 2, private pack copy, SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/round31-lane2-2026-12-14.md)'
     available: true
     params:
       - {name: DeviceNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT DEVNO'}}
@@ -225,3 +227,8 @@ changes:
     old: 'ndmonlib answered 2048 always; it now does not implement the call and refuses it by name.'
     new: 'ndmonlib answered 2048 always; the ND-500 form now stops by name (BUGS.md M115), and the ND-100 form answers as probe MONLA measured (calling.nd100.measured).'
     why: 'the measured sections of this file (calling.*.measured, observed_calls) were added after the note was written'
+  - date: '2026-12-14'
+    field: calling.nd100.measured
+    old: '(no entry for the own terminal by its own number)'
+    new: 'MPAZ cases 12, 13, 20: the own terminal by the number 143B gives, and device 46B, each 270B'
+    why: 'TPE-MON-100-B00 gives 67B the number of its own terminal, which in sintranx is not 1 (46B for terminal 38)'

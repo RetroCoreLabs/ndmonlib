@@ -2580,6 +2580,25 @@ static void operator_available(void)
     told("SET-AVAILABLE", NULL, NULL, NL "PROTECTED COMMAND" NL NL);
 }
 
+/* CLEAR-DEVICE typed on terminal 1 of lane 2 (nd-lang command files M31A as LANE2 and M31B as SYSTEM,
+ * docs/measurements/round31-lane2-2026-12-14.md) */
+static void clear_device(void)
+{
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+    told("CLEAR-DEVICE 3", NULL, NULL, NL "PROTECTED COMMAND" NL NL);
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    asked("CLEAR-DEVICE", NULL, NULL, "LOGICAL UNIT NUMBER (OCT): ");
+    told("CLEAR-DEVICE", "", NULL, "LOGICAL UNIT NUMBER (OCT): " NL NL "ILLEGAL DEVICE" NL);
+    told("CLEAR-DEVICE 3", NULL, NULL, NL "ILLEGAL DEVICE" NL);
+    told("CLEAR-DEVICE 3B", NULL, NULL, NL "ILLEGAL DEVICE" NL);
+    told("CLEAR-DEVICE 5", NULL, NULL, NL "ILLEGAL DEVICE" NL);
+    told("CLEAR-DEVICE 77", NULL, NULL, NL "ILLEGAL DEVICE" NL);
+    told("CLEAR-DEVICE 9999", NULL, NULL, NL "NOT OCTAL NUMBER" NL NL);
+    told("CLEAR-DEVICE X", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    stops("CLEAR-DEVICE 22", NULL);   /* a device it clears: not found on lane 2 */
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+}
+
 /* SCHEDULE typed by SYSTEM on terminal 1 of lane 2 (nd-lang docs/measurements/operator-available-schedule-2026-12-09.md
  * sections 5 and 10, runs OPA2 and OPA3) */
 static void schedule(void)
@@ -3421,6 +3440,7 @@ int main(void)
     hold_files_batch();
     operator_available();
     schedule();
+    clear_device();
     rt_on_off();
     friends();
     list_rt_commands();
