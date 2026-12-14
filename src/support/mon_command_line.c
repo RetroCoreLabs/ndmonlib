@@ -1593,12 +1593,19 @@ static int prog_there(const char* file, const char* cmd, char* why, size_t why_m
     return 0;
 }
 
-static int segment_checks(const char* cmd, const char* file, const char* seg, char* why, size_t why_max) {
+/* seg_optional: DUMP-PROGRAM-REENTRANT with no segment name (lane 2, nd-lang lane2-commands/DP2.cmds, round 25 of
+ * docs/measurements/test-system-layout-2026-12-13.md): DUMP-PROGRAM-REENTRANT TELNET-CLIEN-D
+ * (SYSTEM)TELNET-CLIEN-D01:PROG, the line of TCP-IP-LO-D02:MODE, printed nothing and LIST-REENTRANT listed
+ * TELNET-CLIEN-D 6310B 6310B on segment 132B; SVTWO from PMONSV the same, and the probe's 322B of its own segment
+ * name found nothing (N 177777B), so the segment has no name, as DUMP-REENTRANT's (mon_segment_dump_binary).
+ * LOAD-REENTRANT-SEGMENT with no segment name was not measured and still stops. */
+static int segment_checks(const char* cmd, const char* file, const char* seg, bool seg_optional, char* why,
+                          size_t why_max) {
     if (strcmp(mon_session()->user, "SYSTEM") != 0) {
         if (why && why_max) snprintf(why, why_max, "%s by another user than SYSTEM (not measured)", cmd);
         return -1;
     }
-    if (file[0] == '\0' || seg[0] == '\0') {
+    if (file[0] == '\0' || (seg[0] == '\0' && !seg_optional)) {
         if (why && why_max) snprintf(why, why_max, "%s without its file or segment name (not measured)", cmd);
         return -1;
     }
@@ -1607,7 +1614,7 @@ static int segment_checks(const char* cmd, const char* file, const char* seg, ch
                                      MON_SEGMENT_NAME_MAX);
         return -1;
     }
-    if (mon_segment_number(seg, strlen(seg)) >= 0) {
+    if (seg[0] != '\0' && mon_segment_number(seg, strlen(seg)) >= 0) {
         if (why && why_max) snprintf(why, why_max, "%s to segment name %s, which a segment has (not measured)",
                                      cmd, seg);
         return -1;
@@ -1619,7 +1626,7 @@ static int run_load_reentrant(const Fields* f, const char* text, char* why, size
     unsigned n;
     (void)text;
     if (f->n > 2) return no(why, why_max, "LOAD-REENTRANT-SEGMENT with more than two parameters");
-    const int c = segment_checks("LOAD-REENTRANT-SEGMENT", field(f, 0), field(f, 1), why, why_max);
+    const int c = segment_checks("LOAD-REENTRANT-SEGMENT", field(f, 0), field(f, 1), false, why, why_max);
     if (c == 1) return MON_COMMAND_DONE;
     if (c != 0) return MON_COMMAND_NOT_SUPPORTED;
     if (mon_segment_load(field(f, 1), field(f, 0), &n, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
@@ -1698,7 +1705,7 @@ static int run_dump_program_reentrant(const Fields* f, const char* text, char* w
     if (field(f, 0)[0] == '\0') return no(why, why_max, "DUMP-PROGRAM-REENTRANT without a subsystem name");
     if (subsystem_name_too_long(field(f, 0))) return MON_COMMAND_DONE;
     if (reentrant_name_used(field(f, 0))) return MON_COMMAND_DONE;
-    const int c = segment_checks("DUMP-PROGRAM-REENTRANT", field(f, 1), field(f, 2), why, why_max);
+    const int c = segment_checks("DUMP-PROGRAM-REENTRANT", field(f, 1), field(f, 2), true, why, why_max);
     if (c == 1) return MON_COMMAND_DONE;
     if (c != 0) return MON_COMMAND_NOT_SUPPORTED;
     if (mon_segment_dump_program(field(f, 0), field(f, 2), field(f, 1), &n, why, why_max) != 0)
@@ -2767,7 +2774,13 @@ static int prls_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     memset(&f, 0, sizeof f);
     long device, part;
-    if (cut(params ? params : "", &f) != 0 || f.n != 2)
+    /* PO-STOP-D02 0 gives the text PRLS 2240B 1, CR LF, a 0 byte, more bytes: on lane 2 it printed nothing and the
+     * program ended at @ (nd-lang lane2-commands/DP2.cmds, round 25 of test-system-layout-2026-12-13.md), so the CR
+     * ends the parameters. Measured for PRLS only. */
+    char line[FIELD_MAX * 2];
+    snprintf(line, sizeof line, "%s", params ? params : "");
+    line[strcspn(line, "\r")] = '\0';
+    if (cut(line, &f) != 0 || f.n != 2)
         return no(why, why_max, "PRLS through 70B with other than two parameters (not measured)");
     if (!prls_number(field(&f, 0), &device) || !prls_number(field(&f, 1), &part) || device > 0177777 || part > 1)
         return no(why, why_max, "PRLS through 70B with a parameter not measured (an octal number with B, or 0 to 7)");

@@ -3266,6 +3266,14 @@ static void test_nd100_50B(void) {
                       c.x == 3 && out_text[0] == '\0',
                   "ND-100 70B PRLS 2240B 1, the part not held: nothing printed, P+1, A D T X as loaded (MPAS)");
         }
+        /* PO-STOP-D02 0 (nd-lang docs/measurements/test-system-layout-2026-12-13.md round 25, run DP2 on lane 2):
+         * its 70B text is PRLS 2240B 1, CR LF, a 0 byte, then more bytes; SINTRAN III printed nothing and the
+         * program ended at @, so the CR ends the parameters */
+        m50_text(03200, "PRLS 2240B 1\r\n'");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested,
+              "ND-100 70B PRLS 2240B 1 CR LF (PO-STOP-D02): the CR ends the parameters, P+1 (DP2)");
         m50_text(03200, "PRLS 2240B'");
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
         c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;

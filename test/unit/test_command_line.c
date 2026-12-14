@@ -2067,6 +2067,29 @@ static void subsystem_swap_unwritten(void)
     memset(s_pit, 0, sizeof s_pit);
 }
 
+/* DUMP-PROGRAM-REENTRANT with two parameters, no segment name, as TCP-IP-LO-D02:MODE types it for TELNET-CLIEN-D
+ * (lane 2, nd-lang tools/image/lane2-commands/DP2.cmds, test-system-layout-2026-12-13.md round 25): nothing printed;
+ * LIST-REENTRANT listed TELNET-CLIEN-D with the :PROG's start and restart (6310B 6310B) on a new segment (132B);
+ * SVTWO from (SYSTEM)PMONSV was listed on 133B, and its 322B of the name SVG found no segment (the segment has no
+ * name). */
+static void dump_program_no_segment_name(void)
+{
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    prog_file("SYSTEM/TWOPAR.PROG", 0, 0177777, 0, 0x5151, 0);
+    told("DUMP-PROGRAM-REENTRANT TWOPAR (SYSTEM)TWOPAR", NULL, NULL, "");
+    {
+        const MonReentrant* r = NULL;
+        for (size_t i = 0; mon_reentrant_at(i); i++)
+            if (strcmp(mon_reentrant_at(i)->name, "TWOPAR") == 0) r = mon_reentrant_at(i);
+        check(r != NULL, "DUMP-PROGRAM-REENTRANT with no segment name: TWOPAR in the list");
+        const MonSegment* sg = NULL;
+        uint16_t* w = NULL;
+        check(r && mon_segment_pages(r->segment, &w, &sg, NULL, 0) == 0 && sg->name[0] == '\0',
+              "its segment is there and has no name");
+        free(w);
+    }
+}
+
 /* Named reentrant segments, as SINTRAN III VSX/500 L did them on lane 2 (nd-lang
  * docs/measurements/reentrant-segments-2026-12-04.md): as SYSTEM, LOAD-REENTRANT-SEGMENT
  * (SYSTEM)DS-SEG1-D04 DS1D and DS2D, then DUMP-PROGRAM-REENTRANT NOTIS-DS
@@ -2103,7 +2126,6 @@ static void segments(void)
     stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 DS1D", NULL);   /* a name already there: not measured */
     stops("LOAD-REENTRANT-SEGMENT (SYSTEM)NO-SUCH-PROG XX1", NULL);   /* no such file: not measured */
     stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04", NULL);        /* no segment name: not measured */
-    stops("DUMP-PROGRAM-REENTRANT NOTIS-DS2 (SYSTEM)NOTIS-DS-NO-D04", NULL);   /* no segment name: not measured */
     segment_pages();   /* the pages are there after a new start (SEGMENTS/<n>.SEG) */
     segment_overlay();
     segment_overlay_escape();
@@ -3456,6 +3478,7 @@ int main(void)
     sessions();
     command_class();
     segments();
+    dump_program_no_segment_name();
     reentrant_other_user();
     dump_reentrant_bpun();
     two_piece_bank();
