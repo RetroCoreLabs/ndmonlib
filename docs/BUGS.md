@@ -299,10 +299,12 @@ the limit gives XETMM (-4). Open, each stops by name:
 
 Built for an ND-100 program (X the old name, A the new one, through RENAME-FILE's routine
 mon_command_rename_file): a rename, a type change, 056B for an old file not there, 105B for an open file
-(nd-lang probe MONRN on lane 2, docs/measurements/moncall-232b-nd100-2026-12-14.md). Each of these stops by
+(nd-lang probe MONRN on lane 2, docs/measurements/moncall-232b-nd100-2026-12-14.md), and 070B for SYSTEM renaming
+another user's file (probe MB7C, docs/measurements/monb7-2026-12-14.md section 3; the 070B the rename routine gives
+for an own file without access is passed back too, not measured from a program). Each of these stops by
 name until measured from a program: a new name RENAME-FILE refuses at the @ prompt (a user part, a quote,
 '_', a version: 021B there; too long: 044B), a new name that is already a file (076B there), an empty old
-or new name, another user's file, and the ND-500 form (two descriptors).
+or new name, the other answers of the rename routine, and the ND-500 form (two descriptors).
 
 ## M136 - 70B OPERATOR and HOLD from an ND-100 program: ESCAPE at the question (open, 2026-12-13)
 

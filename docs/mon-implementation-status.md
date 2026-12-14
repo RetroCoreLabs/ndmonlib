@@ -129,7 +129,7 @@ Table columns:
 | `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
 | `227B` | SetEscLocalChars (MSDAE) | In progress | 25 | `mon_227B_SetEscLocalChars` |  |
 | `230B` | GetEscLocalChars (MGDAE) | In progress | 31 | `mon_230B_GetEscLocalChars` |  |
-| `232B` | RenameFile (MRNFI) | In progress | 58 | `mon_232B_RenameFile` |  |
+| `232B` | RenameFile (MRNFI) | In progress | 59 | `mon_232B_RenameFile` |  |
 | `233B` | SetTemporaryFile (STEFI) | In progress | 46 | `mon_233B_SetTemporaryFile` |  |
 | `237B` | SetFileAccess (SFACC) | In progress | 92 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 76 | `mon_241B_NewUser` |  |

@@ -14697,6 +14697,10 @@
       {
        "what": "X the old name, A the new name, D 24B T 11B loaded, as SYSTEM. R2A:DATA (closed) to R2B:DATA: renamed (54B of R2B:DATA then deleted it, 54B of R2A:DATA gave 056B), skip, A D T X as loaded; the same again 056B at P+1, D T X as loaded. A the old name and X the new (swapped, R2D:DATA not there) 056B, R2C:DATA stayed. R2E:DATA to R2E:SYMB (the type changed): skip. NOFILE:DATA (not there) 056B. R2F:DATA open (50B, kept open) to R2G:DATA: 105B at P+1, the file kept its name.",
        "evidence": "nd-lang tools/image/nd100-probes/MONRN.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack, tools/image/lane2-nd100.sh), nd-lang docs/measurements/moncall-232b-nd100-2026-12-14.md"
+      },
+      {
+       "what": "As SYSTEM, X (UTILITY)R7A:DATA (a file of another user), A R7B:DATA, D 22B T 33B loaded: 070B (NOT DIRECTORY ACCESS) at P+1, nothing printed, D T X as loaded; LIST-FILES then showed (UTILITY)R7A:DATA still, and no R7B for SYSTEM.",
+       "evidence": "nd-lang tools/image/nd100-probes/MB7C.MAC with tools/image/lane2-commands/MB7C.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), nd-lang docs/measurements/monb7-2026-12-14.md section 3"
       }
      ],
      "note": null
@@ -14742,11 +14746,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 9
   },
   {
    "octal": "233B",

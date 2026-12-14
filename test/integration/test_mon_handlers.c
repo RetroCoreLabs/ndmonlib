@@ -7958,7 +7958,8 @@ static void test_nd100_232B(void) {
     console->logged_in = true;
     write_user_list("{ \"users\": [\n"
                     "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
-                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11 }\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11 },\n"
+                    "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 7 }\n"
                     "] }\n");
     mon_config_set_current_user("TESTUSER");
     memset(m50_mem, 0, sizeof m50_mem);
@@ -8003,6 +8004,18 @@ static void test_nd100_232B(void) {
     } else {
         check(0, "50B opens R2F:DATA for the open-file case");
     }
+
+    /* nd-lang probe MB7C on lane 2 (docs/measurements/monb7-2026-12-14.md section 3): SYSTEM renaming
+     * (UTILITY)R7A:DATA to R7B:DATA, as SSY-SERVER-A05 renames a file of ND-OPERATIONS: 070B (NOT DIRECTORY ACCESS)
+     * at P+1, nothing printed, D T X as loaded, the file kept its name */
+    make_user_file("OTHER", "R7A.DATA");
+    mon_config_set_current_user("SYSTEM");
+    m50_text(0100, "(OTHER)R7A:DATA'");
+    m50_text(0140, "R7B:DATA'");
+    check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 070 && c.d == 022 && c.t == 033 && c.x == 0100 && user_file_there("OTHER", "R7A.DATA"),
+          "ND-100 232B SYSTEM renaming another user's file: 070B at P+1, D T X as loaded, the file kept (MB7C)");
+    mon_config_set_current_user("TESTUSER");
 
     /* not measured for 232B: a refused new name stops by name */
     m50_text(0100, "R2B:DATA'");

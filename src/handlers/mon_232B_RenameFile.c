@@ -49,7 +49,7 @@ static void take_text(const uint8_t* text, uint32_t len, size_t max, char* out) 
 }
 
 /* The work part: both names, then the one rename routine of RENAME-FILE (mon_command_rename_file). Only
- * the answers lane 2 gave from an ND-100 program are given back: done, 056B and 105B. A refused new name
+ * the answers lane 2 gave from an ND-100 program are given back: done, 056B, 070B and 105B. A refused new name
  * (021B, 044B at the @ prompt), a file of the same name (076B) and the other answers of the rename
  * routine were not measured for 232B and stop by name (ndmonlib BUGS.md M137). */
 MonResult mon_work_232B_RenameFile(MonContext* ctx, MonArgs_232B* a) {
@@ -80,7 +80,10 @@ MonResult mon_work_232B_RenameFile(MonContext* ctx, MonArgs_232B* a) {
         mon_request_halt(ctx, reason);
         return MON_ERROR;
     }
-    if (!name_refused && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_FILE_ALREADY_OPEN)) {
+    /* 070B: SYSTEM renaming (UTILITY)R7A:DATA got NOT DIRECTORY ACCESS at P+1, nothing printed, D T X as loaded,
+     * the file kept (nd-lang probe MB7C, lane 2, docs/measurements/monb7-2026-12-14.md section 3) */
+    if (!name_refused && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_FILE_ALREADY_OPEN ||
+                          r == MON_ERR_NOT_DIRECTORY_ACCESS)) {
         mon_log(MON_LOG_WARN, MON_ID_232B ": '%s' -> error %o (octal)", old_name, (unsigned)r);
         mon_set_error(ctx, (uint32_t)r);
         return MON_ERROR;
