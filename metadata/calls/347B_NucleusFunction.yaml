@@ -74,7 +74,7 @@ emulation:
   verified:
     - claim: 'ND-100 background program of SYSTEM on terminal 1, A 0 with T 1, 44B, 2 and 100B: back at P+1, A 101025B (NNOTI), D T X unchanged. 230B on terminals 1 and 44B in the same run gave the escape character (33B, and 12345B after 227B), so 347B is not the 230B worker.'
       source: 'nd-lang docs/measurements/moncall-321b-other-terminal-lane2-2026-12-13.md section 3, probe R21B (SINTRAN III VSX/500 L on nd100x, lane 2)'
-    - claim: 'The worker is SERVE 047072B (MCTAB[347B] at 006167B in 044-S3IDPIT). It reads word 1 of the NUCLEUS server datafield 125153B; 0 (no server running) puts 101025B NNOTI into the saved A and returns at P+1 (047073B-047075B, 047116B-047123B). With the server running the saved A is the function, 13B or less, else 101033B NILLF (047113B), and the call goes into the server (047076B-047112B).'
+    - claim: 'The worker is SERVE 047072B (MCTAB[347B] at 006167B in 044-S3IDPIT). It reads word 1 of the NUCLEUS server datafield 125153B; 0 (no server running) puts 101025B NNOTI into the saved A and returns at P+1 (047073B-047075B, 047116B-047123B). With the server running the function is the saved T (,B 11; 047076B LDA ,B 11), 0 to 13B, else 101033B NILLF into the saved A (047113B), and the call goes into the server (047076B-047112B). Lane 2 with the NUCLEUS running (nd-lang probe MXRN, docs/measurements/xmsg-round5-lane2-2026-12-14.md section 4): T 14B, 177777B and 20B each gave A 101033B, D T X unchanged, also T 20B with A 1.'
       source: 'NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/domino-nucleus-io/a-snucl-enkic.txt and NUCLEUS-PRIMITIVES-CARVE.md section 6'
   discrepancies:
     - 'MON-CALL-INDEX.md and mon-analysis/347B-GetEscLocalChars name the worker MGDAE (the 230B worker); that is a symbol value collision. Lane 2 gives NNOTI where 230B gives the escape character.'
@@ -97,3 +97,8 @@ changes:
     old: '(none)'
     new: 'the worker SERVE read from the carve and the answer measured on lane 2; calling.nd100'
     why: 'ECHOUD, ECHOPL, ECHOMA, FINGER and TCCOM call it (ndmonlib BUGS.md M104); nd-lang probe R21B'
+  - date: '2026-12-14'
+    field: emulation
+    old: 'the saved A named as the function on the path where the server runs'
+    new: 'the saved T is the function (,B 11), measured with the NUCLEUS running: NILLF for T above 13B'
+    why: 'the carved SERVE reads ,B 11 and stores into ,B 12 (the saved A); nd-lang probe MXRN on lane 2'

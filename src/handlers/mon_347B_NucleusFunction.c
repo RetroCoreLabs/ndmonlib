@@ -12,14 +12,17 @@
  *       047074B  LDA ,X 1: word 1, set while the server runs
  *       047075B  JAZ -> 047116B: 0 -> LDA (101025B NNOTI); STA ,B 12 (the saved A); out through
  *                047120B-047123B (the normal return, P+1)
- *       047076B-047112B  the server runs: the saved A is the function, 13B or less (else 101033B NILLF
- *                into the saved A, 047113B), X := word 21B of the datafield, MST PIE, into the server.
+ *       047076B-047112B  the server runs: the function is the saved T (047076B LDA ,B 11), 0 to 13B (else
+ *                101033B NILLF into the saved A, 047113B), X := word 21B of the datafield, MST PIE, into
+ *                the server. Lane 2 with the NUCLEUS running (nd-lang probe MXRN,
+ *                docs/measurements/xmsg-round5-lane2-2026-12-14.md section 4): T 14B, 177777B and 20B each
+ *                gave A 101033B, D T X unchanged, also T 20B with A 1.
  * ndmonlib has no NUCLEUS server, so word 1 of its datafield is 0 and the call takes the first path.
  * Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, ND-100 background program of SYSTEM on terminal 1;
  * nd-lang probe R21B, docs/measurements/moncall-321b-other-terminal-lane2-2026-12-13.md section 3):
  * A 0 with T 1, 44B, 2 and 100B: back at P+1, A 101025B, D T X unchanged; 230B on the same terminals gave
- * the escape character instead. The saved A is read only on the path where the server runs (047076B), so any A
- * gets the same answer here; only A 0 was put to lane 2. The ND-500 door (5SERVER, ENUCL 050123B) is a different path and
+ * the escape character instead. The function (the saved T) is read only on the path where the server runs
+ * (047076B), so any T gets the same answer here. The ND-500 door (5SERVER, ENUCL 050123B) is a different path and
  * stops by name. Programs that call it: ECHOUD, ECHOPL, ECHOMA, FINGER, TCCOM (ndmonlib BUGS.md M104).
  */
 
