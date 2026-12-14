@@ -2424,11 +2424,17 @@ static void test_nd100_batch4(void) {
               ctx.halt_requested &&
               strcmp(out_text, "\r\n  ERROR 00 AT     10; ILLEGAL MONITOR CALL\r\n    142\r\n\r\n") == 0,
           "ND-100 142B: ERROR 00 AT 10; ILLEGAL MONITOR CALL / 142, the program ends (MONWG)");
+    check(mon_session()->last_error.end_tail_written,
+          "ND-100 142B: the end is marked as written whole, the command loop's CR LF included");
+    mon_last_error_program_start();
+    check(!mon_session()->last_error.end_tail_written, "a program start clears the mark of the end written whole");
     /* 342B (T the function) and 212B (A the address of the segment number): the same end, with their
      * numbers (nd-lang MONGB, MONGI; MONGD, MONGG, MONGH; 2026-12-10) */
     check(nd100_end_call(&ctx, &c, 0342, 0, 3, 054) == MON_SUCCESS && ctx.program_ended && ctx.halt_requested &&
               strcmp(out_text, "\r\n  ERROR 00 AT     54; ILLEGAL MONITOR CALL\r\n    342\r\n\r\n") == 0,
           "ND-100 342B function 3: ERROR 00 AT 54; ILLEGAL MONITOR CALL / 342, the program ends (MONGB)");
+    check(mon_session()->last_error.end_tail_written,
+          "ND-100 342B: the end is marked as written whole, the command loop's CR LF included");
     m50_mem[0300] = 5;
     check(nd100_end_call(&ctx, &c, 0212, 0300, 0264, 054) == MON_SUCCESS && ctx.program_ended && ctx.halt_requested &&
               strcmp(out_text, "\r\n  ERROR 00 AT     54; ILLEGAL MONITOR CALL\r\n    212\r\n\r\n") == 0,
@@ -2454,17 +2460,11 @@ static void test_nd100_batch4(void) {
         const uint16_t functions[3] = { 0, 1, 020 };
         for (int i = 0; i < 3; i++) {
             memset(m50_mem, 0, sizeof m50_mem);
-    check(mon_session()->last_error.end_tail_written,
-          "ND-100 142B: the end is marked as written whole, the command loop's CR LF included");
-    mon_last_error_program_start();
-    check(!mon_session()->last_error.end_tail_written, "a program start clears the mark of the end written whole");
             m50_mem[0300] = functions[i]; m50_mem[0301] = 0320; m50_mem[0302] = 0310;
             m50_mem[0310] = 0177777;
             const MonResult r = nd100_regs(&ctx, &c, 0331, 0300, 0);
             check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0106160 && c.d == 022 &&
                       c.t == 033 && c.x == 0 && m50_mem[0310] == 0,
-    check(mon_session()->last_error.end_tail_written,
-          "ND-100 342B: the end is marked as written whole, the command loop's CR LF included");
                   "ND-100 331B background of SYSTEM: amount word 0, A 106160B at P+1 (MONHA)");
         }
         snprintf(console->user, sizeof console->user, "RONNY");
