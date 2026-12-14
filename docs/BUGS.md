@@ -51,17 +51,26 @@ gave T 1, A 1, D 4, X the port, then XFRCV the letter back as XMROU with byte 1 
 alone and XFROU + XFSEC take any A and D; XFROU + XFHIP (sent as if XFRRO, the guide, XFHIP) still
 needs A 0. Test test_calling test_200B_xfsnd_rou_magic: 3 checks failed before the change.
 
-## M145 - 70B APPEND-SPOOLING-FILE from an ND-100 program: measured on lane 2, not built (open, 2026-12-14)
+## M145 - 70B APPEND-SPOOLING-FILE from an ND-100 program: the peripheral file look-up built, the queue open (open, 2026-12-14)
 
 FONTLOAD (test system, phase 1) gives `APP-SPOO <the name typed>, spaces, (ND-OP)XEROX:INIT,1, ` through 70B.
 Measured on lane 2 (nd-lang probe `MPBL`, SYSTEM, `docs/measurements/lane-b-round6-2026-12-14.md`): with HELP as
 the peripheral file name an empty line and NO SUCH FILE NAME, P+1, also when the file to print exists;
 `APP-SPOO LINE-PRINTER QQL1:DATA,1,` printed `TEXT (TERMINATED WITH '): ` and waited for the text.
 
-- **Built:** nothing; the command still stops by name.
-- **Open:** all of it. The body is APPES 163235B in S3FS (L07 `segments-ref/006-S3FS/006-S3FS.asm`), not carved:
-  how it looks up the peripheral file (HELP:PROG exists under SYSTEM on lane 2, yet HELP was not found), which
-  parameter is checked first, the spooling queue entry it makes. Carve APPES first, then build.
+- **Carved (lane B round 8, nd-lang docs/measurements/lane-b-round8-2026-12-14.md section 1):** APPES 163235B
+  reads the peripheral file name first (descriptor DPFNA 044105B: type "SF", text PERIPHERAL FILE NAME: ),
+  then looks it up in S3FS 165161B: GFILI 057173B with T = -1, GDIRT, ROBJE, a test of the object's type bits;
+  a file that is no peripheral gives 206B NOT PERIPHERAL FILE. The file to print and the copies come after.
+- **Measured (nd-lang probe MPBT, SYSTEM):** no type given and only NAME:SYMB there: NOT PERIPHERAL FILE; only
+  NAME:DATA there or no file: NO SUCH FILE NAME; HELP:PROG: NO SUCH FILE NAME. The pack has no (SYSTEM)HELP:PROG
+  (ndtool -t), so the earlier "HELP:PROG exists under SYSTEM" was wrong: HELP is not found because there is no
+  HELP:SYMB (:SYMB is the type when none is given).
+- **Built:** that look-up and its two errors, CR LF before and after, P+1 (test test_command_files MPBT, the door
+  test failed before).
+- **Open, stops by name:** a real peripheral or spooling file (LINE-PRINTER asks TEXT (TERMINATED WITH '): ;
+  the queue entry, 165307B and the rest of APPES after the look-up are not read), a user in the name, a file
+  found only under SYSTEM for another user, no parameter.
 
 ## M142 - Round 11 stops: 104B count 0 with a bad unit and 67B of other terminals built; the rest open (open, 2026-12-14)
 
@@ -191,7 +200,10 @@ Measured, not built (each still stops by name):
   `DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE`, CR LF; P+1. The form INST-BASY-I05 gives, measured 2026-12-14 with a
   file that is not there (nd-lang probe MPBR case 02, docs/measurements/lane-b-round7-2026-12-14.md section 4):
   `LIST-DIRECTORIES-ENTERED 210337,(SYSTEM)TEMP-FILE-37D:TEMP` printed NO SUCH FILE NAME, P+1, A D T X as loaded;
-  with the file there (INST-BASY-I05 makes it first) not measured.
+  with the file there (nd-lang probe MPBT case 09, lane B round 8): nothing printed, P+1, and the file then held
+  CR LF CR LF with even parity. Built 2026-12-14 for a directory name that is no entered directory and is no
+  short form of one, to an output file (test test_command_files, the door test failed before); an entered
+  directory and the terminal as output file from a program stop by name.
 - LOGOUT through 70B (UE-LOGIN-C03), measured 2026-12-14 (nd-lang probe MPBS, docs/measurements/
   lane-b-round7-2026-12-14.md section 5): the time line and `--EXIT--` as at the prompt, the call never comes back
   and the terminal is logged out. Built 2026-12-14 (lane B round 8): the same log-out as at the prompt

@@ -713,6 +713,52 @@ static void test_capitals(void) {
                         "\r\n\"NOSUCH:DATA\"\r\nNO SUCH FILE NAME\r\n", "70B COPY-FILE from a file not there");
         }
     }
+    /* APPEND-SPOOLING-FILE through 70B from an ND-100 program (nd-lang probe MPBT, lane 2, SYSTEM,
+     * docs/measurements/lane-b-round8-2026-12-14.md section 1): the peripheral file is looked up first (S3FS
+     * 165161B: GFILI, then the object's peripheral bit), with :SYMB the type when none is given. Only QQT2:SYMB
+     * there: NOT PERIPHERAL FILE; only QQT3:DATA there, no file at all, or HELP:PROG not there: NO SUCH FILE NAME;
+     * each printed between CR LF and CR LF, P+1. */
+    {
+        const MonCommandFn ap = mon_command_at_door("APPEND-SPOOLING-FILE", MON_DOOR_70B_ND100);
+        check(ap != NULL, "APPEND-SPOOLING-FILE has a 70B door");
+        if (ap) {
+            char why2[200];
+            file("LANE2", "QQT1.DATA", "");
+            file("LANE2", "QQT2.SYMB", "");
+            file("LANE2", "QQT3.DATA", "");
+            expect_text(ap, " QQT2 QQT1:DATA,1,", MON_COMMAND_DONE, "\r\nNOT PERIPHERAL FILE\r\n",
+                        "MPBT 03: no type given, only QQT2:SYMB there: NOT PERIPHERAL FILE");
+            expect_text(ap, " QQT3 QQT1:DATA,1,", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
+                        "MPBT 06: no type given, only QQT3:DATA there: NO SUCH FILE NAME");
+            expect_text(ap, " QQTX QQT1:DATA,1,", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
+                        "MPBT 07: no such file: NO SUCH FILE NAME");
+            expect_text(ap, " qqt3:data QQT1:DATA,1,", MON_COMMAND_DONE, "\r\nNOT PERIPHERAL FILE\r\n",
+                        "the type given: QQT3:DATA found, NOT PERIPHERAL FILE");
+            check(run(ap, " LINE-PRINTER QQT1:DATA,1,", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+                  "MPBL 06: LINE-PRINTER (it asks for the text): not built, stops by name");
+        }
+    }
+    /* LIST-DIRECTORIES-ENTERED through 70B from an ND-100 program (nd-lang probes MPBR case 02 and MPBT case 09,
+     * lane 2, SYSTEM): no directory 210337 entered; the output file not there: NO SUCH FILE NAME; there: nothing
+     * printed, and the file holds CR LF CR LF with even parity */
+    {
+        const MonCommandFn ld = mon_command_at_door("LIST-DIRECTORIES-ENTERED", MON_DOOR_70B_ND100);
+        check(ld != NULL, "LIST-DIRECTORIES-ENTERED has a 70B door");
+        if (ld) {
+            expect_text(ld, " 210337,QQT4:TEMP", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
+                        "MPBR 02: the output file not there: NO SUCH FILE NAME");
+            file("LANE2", "QQT4.TEMP", "OLD TEXT");
+            expect_text(ld, " 210337,QQT4:TEMP", MON_COMMAND_DONE, "", "MPBT 09: the file there: nothing printed");
+            char host[512];
+            (void)snprintf(host, sizeof host, "%s/LANE2/QQT4.TEMP", root);
+            FILE* fp = fopen(host, "rb");
+            unsigned char b[16];
+            const size_t got = fp ? fread(b, 1, sizeof b, fp) : 0;
+            if (fp) fclose(fp);
+            check(got == 4 && b[0] == 0215 && b[1] == 012 && b[2] == 0215 && b[3] == 012,
+                  "MPBT 09: the file holds CR LF CR LF, even parity");
+        }
+    }
     /* LIST-FILES through 70B from an ND-100 program (nd-lang probe MOYP on lane 2, SYSTEM,
      * docs/measurements/set-temporary-file-lane2-2026-12-13.md section 5): LIST-FILES MOY,TERMINAL listed the
      * files that start MOY, one line each with CR LF and nothing before the first, and came back at P+1.

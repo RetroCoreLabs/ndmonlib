@@ -29,6 +29,7 @@
 #include "ndmon/mon_segments.h"
 #include "ndmon/mon_terminal_state.h"
 #include "ndmon/mon_xmsg.h"
+#include "ndmon/mon_xat.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -897,6 +898,99 @@ static int logout_from_program(const char* params, char* why, size_t why_max) {
     if (*p != '\0') return no(why, why_max, "LOGOUT from an ND-100 program with a parameter: not measured");
     const int r = mon_command_logout(params, why, why_max);
     return (r == MON_COMMAND_DONE) ? MON_COMMAND_END_PROGRAM : r;
+}
+
+/* APPEND-SPOOLING-FILE through 70B from an ND-100 program (FONTLOAD). Its body is APPES, S3FS 163235B
+ * (NDInsight versions/L-VSX-500/re/006-S3FS.dis; nd-lang docs/measurements/lane-b-round8-2026-12-14.md
+ * section 1). The first parameter is read with descriptor DPFNA 044105B ("SF", PERIPHERAL FILE NAME: ) by
+ * CLPAR/DLPAR, then looked up by 165161B: GFILI 057173B with T = -1 (the own directory, then SYSTEM's when no
+ * user is named), GDIRT, ROBJE, and a test of the object's type bits; a file that is no peripheral gives
+ * error 206B NOT PERIPHERAL FILE, a GFILI failure its own error. Only then come the file to print and the
+ * copies. Measured on lane 2 as SYSTEM (nd-lang probes MPBL, MPBT): no type given and only NAME:SYMB there:
+ * NOT PERIPHERAL FILE, so :SYMB is the type when none is given; only NAME:DATA there, no file of the name,
+ * or a typed name not there (HELP, HELP:PROG; the pack has no (SYSTEM)HELP:PROG, ndtool -t): NO SUCH FILE
+ * NAME; each between CR LF and CR LF, back at P+1 with A D T X as loaded, also when the file to print is
+ * there. Not built, each stops by name: a real peripheral or spooling file (LINE-PRINTER asks for a text,
+ * MPBL 06; the queue entry is not carved), a name of another user, a file found only under SYSTEM for
+ * another user (not measured), and no parameter (it would ask). */
+static int append_spooling_from_program(const char* params, char* why, size_t why_max) {
+    char name[FIELD_MAX];
+    char path[1024];
+    char text[200];
+    const char* p = params ? params : "";
+    size_t n = 0;
+    while (*p == ' ') p++;
+    while (*p && *p != ' ' && *p != ',') {
+        if (n + 1u >= sizeof name) return no(why, why_max, "APPEND-SPOOLING-FILE through 70B: a name this long");
+        name[n++] = (char)toupper((unsigned char)*p++);
+    }
+    name[n] = '\0';
+    if (n == 0) return no(why, why_max, "APPEND-SPOOLING-FILE through 70B with no peripheral file name (it asks)");
+    if (name[0] == '(' || name[0] == '"')
+        return no(why, why_max, "APPEND-SPOOLING-FILE through 70B with a user or quotes in the name: not measured");
+    if (strcmp(name, "LINE-PRINTER") == 0 || mon_name_is_terminal(name))
+        return no(why, why_max, "APPEND-SPOOLING-FILE through 70B to a real peripheral file: the spooling queue "
+                                "is not built");
+    int r = mon_file_host_path(name, "SYMB", path, sizeof path, text, sizeof text);
+    if (r == MON_ERR_NO_SUCH_FILE_NAME && strcasecmp(mon_config_get_current_user(), "SYSTEM") != 0) {
+        char sys[FIELD_MAX + 10];
+        (void)snprintf(sys, sizeof sys, "(SYSTEM)%s", name);
+        const int rs = mon_file_host_path_read(sys, "SYMB", path, sizeof path, text, sizeof text);
+        if (rs == 0 || rs == MON_ERR_NOT_DIRECTORY_ACCESS)
+            return no(why, why_max, "APPEND-SPOOLING-FILE through 70B of a file found under SYSTEM for another "
+                                    "user: not measured");
+    }
+    if (r == MON_ERR_NO_SUCH_FILE_NAME) return refuse(MON_ERR_NO_SUCH_FILE_NAME);
+    if (r != 0) return no(why, why_max, "APPEND-SPOOLING-FILE through 70B: a look-up answer not measured");
+    uint32_t flags = 0;
+    const int x = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, text, sizeof text);
+    if (x < 0) return no(why, why_max, "APPEND-SPOOLING-FILE through 70B: the file's type bits not read");
+    if (x > 0 && (flags & (FILETYPE_TERMINAL | FILETYPE_PERIPHERAL | FILETYPE_SPOOLING | FILETYPE_MAGTAPE)))
+        return no(why, why_max, "APPEND-SPOOLING-FILE through 70B to a peripheral file: the spooling queue is "
+                                "not built");
+    return refuse(0206); /* NOT PERIPHERAL FILE */
+}
+
+/* LIST-DIRECTORIES-ENTERED <directory name>,<output file> through 70B from an ND-100 program (INST-BASY-I05 gives
+ * "LIST-DIRECTORIES-ENTERED 210337,(SYSTEM)TEMP-FILE-37D:TEMP"). Lane 2, SYSTEM: with no directory of that name
+ * entered and the output file not there, CR LF, NO SUCH FILE NAME, CR LF (nd-lang probe MPBR case 02,
+ * docs/measurements/lane-b-round7-2026-12-14.md section 4); with the file there nothing printed, and the file then
+ * held CR LF CR LF with even parity, 4 bytes (probe MPBT case 09, ndtool -x of the pack; docs/measurements/
+ * lane-b-round8-2026-12-14.md section 2); each back at P+1 with A D T X as loaded. Not measured, each stops by name:
+ * a name that is, or could be a short form of, an entered directory (the lines of an entered directory), the
+ * terminal as output file, and other than two parameters. */
+static int list_dirs_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    char dir[FIELD_MAX], out[FIELD_MAX];
+    MonDirectoryInfo d;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 2 || f.f[0][0] == '\0' || f.f[1][0] == '\0')
+        return no(why, why_max, "LIST-DIRECTORIES-ENTERED through 70B with other than a directory name and an output "
+                                "file: not measured");
+    upper(field(&f, 0), dir, sizeof dir);
+    upper(field(&f, 1), out, sizeof out);
+    if (output_is_terminal(out))
+        return no(why, why_max, "LIST-DIRECTORIES-ENTERED through 70B to the terminal: not measured");
+    const int n = mon_hf_dir_count();
+    if (n < 0) return no(why, why_max, "LIST-DIRECTORIES-ENTERED: the host cannot list the directories");
+    for (int i = 0; i < n; i++) {
+        if (mon_hf_dir_entry(i, &d) != 0) return no(why, why_max, "LIST-DIRECTORIES-ENTERED: a directory entry not read");
+        if (strncmp(d.name, dir, strlen(dir)) == 0)
+            return no(why, why_max, "LIST-DIRECTORIES-ENTERED through 70B of an entered directory: not measured");
+    }
+    static char two_lines[] = "\r\n\r\n";
+    MonCommandLines lines;
+    memset(&lines, 0, sizeof lines);
+    lines.buf = two_lines;
+    lines.n = 4u;
+    lines.cap = sizeof two_lines;
+    char copy[sizeof two_lines];
+    memcpy(copy, two_lines, sizeof copy); /* output_write adds the parity bit in place */
+    lines.buf = copy;
+    const int r = output_write(out, &lines, why, why_max);
+    if (r == 0) return MON_COMMAND_DONE;
+    if (r > 0) return refuse((uint32_t)r);
+    return MON_COMMAND_NOT_SUPPORTED;
 }
 
 static int run_enter(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -3231,6 +3325,10 @@ static const Row rows[] = {
     {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"HOLD", PROMPT | MON_DOOR_70B_ND100, hold_from_program, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_ASKS, false},
     {"PRLS", MON_DOOR_70B_ND100, prls_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-DIRECTORIES-ENTERED", MON_DOOR_70B_ND100, list_dirs_from_program, NULL, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"APPEND-SPOOLING-FILE", MON_DOOR_70B_ND100, append_spooling_from_program, NULL, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
     {"OPERATOR", PROMPT | MON_DOOR_70B_ND100, operator_from_program, run_operator, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SET-AVAILABLE", PROMPT, NULL, run_set_available, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SET-UNAVAILABLE", PROMPT, NULL, run_set_unavailable, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},

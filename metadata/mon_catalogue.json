@@ -47,7 +47,7 @@
    {
     "octal": "200B",
     "name": "XMSGFunction",
-    "score": 121
+    "score": 123
    },
    {
     "octal": "1B",
@@ -57,7 +57,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 32
+    "score": 33
    },
    {
     "octal": "321B",
@@ -6052,6 +6052,10 @@
       {
        "what": "D T X loaded 1 2 3, A the text: LOGOUT printed the time line and --EXIT-- (each with CR LF), as LOGOUT at the prompt; the call did not come back and the terminal was logged out (ESCAPE then gave the header and ENTER) (MPBS). Built: the log-out of that terminal and the end of the program; LOGOUT with a parameter from a program stops by name",
        "evidence": "nd-lang tools/image/nd100-probes/MPBS.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round7-2026-12-14.md section 5); the line UE-LOGIN-C03 gives"
+      },
+      {
+       "what": "D T X loaded 1 2 3, A the text, in this order: CREATE-FILE QQT1:DATA,0, QQT2:SYMB,0, QQT3:DATA,0 and QQT4:TEMP,0 printed nothing, P+1; LIST-DIRECTORIES-ENTERED 210337,QQT4:TEMP (no such directory entered, the file there) printed nothing, P+1, and QQT4:TEMP then held CR LF CR LF with even parity (4 bytes); APP-SPOO QQTX QQT1:DATA,1, (no such file) NO SUCH FILE NAME; APP-SPOO QQT2 QQT1:DATA,1, (only QQT2:SYMB there) NOT PERIPHERAL FILE; APP-SPOO QQT3 QQT1:DATA,1, (only QQT3:DATA there) NO SUCH FILE NAME; APP-SPOO HELP:PROG QQT1:DATA,1, NO SUCH FILE NAME (the pack has no (SYSTEM)HELP:PROG, ndtool -t); each error between CR LF and CR LF, P+1, A D T X as loaded (MPBT). Built: APPEND-SPOOLING-FILE up to the peripheral file look-up (:SYMB the type when none is given; S3FS 165161B: GFILI, then the peripheral bit, error 206B); a real peripheral or spooling file still stops by name. LIST-DIRECTORIES-ENTERED of a directory not entered to an output file",
+       "evidence": "nd-lang tools/image/nd100-probes/MPBT.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round8-2026-12-14.md sections 1 and 2); the lines FONTLOAD and INST-BASY-I05 give"
       }
      ],
      "note": null
@@ -6097,7 +6101,7 @@
    "bugs": [
     {
      "id": "M145",
-     "title": "70B APPEND-SPOOLING-FILE from an ND-100 program: measured on lane 2, not built (open, 2026-12-14)",
+     "title": "70B APPEND-SPOOLING-FILE from an ND-100 program: the peripheral file look-up built, the queue open (open, 2026-12-14)",
      "state": "open"
     },
     {
@@ -6238,11 +6242,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 32
+   "complexity": 33
   },
   {
    "octal": "71B",
@@ -8325,6 +8334,10 @@
       {
        "what": "A the address of a list of five addresses (file number, wait flag, buffer, block number, count), a new file \"MPR-A\":DATA opened with access 2 (block size not set): block 0 count 20B 0 (word n = 1000B + n) gave A 0; block -1 count 4 0 (2000B + n) A 0, written at word 20B; block 3 count 0 20B A 0, nothing written; block 0 count 0 0 A 0. Every return at P+1, D, T and X as loaded. 62B after that: size 3000B bytes (the start of block 3). Read back with 117B: words 0-17B 1000B on, 20B-23B 2000B on, 24B on 0, 1400B-1420B 0.",
        "evidence": "nd-lang tools/image/nd100-probes/MONPR.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
+      },
+      {
+       "what": "A file not opened for random write: \"MB6A\":DATA written with access 2 (block 0, 20B words), closed, opened again with access 3, then 120B block 0 count 0 0 and block 0 count 4 0; closed, opened with access 1, the same two. All four came back at P+1 with A 125B (NOT OPEN FOR RANDOM WRITE), T and X as loaded; read back with 117B (access 3) the file still held the first words (1000B, 1003B, 1004B, 1017B at words 0, 3, 4, 17B): nothing was written. PICDISP-07, -08 and -09 make this call (file 101B, access 3, block 0, count 0) and on lane 2 go on to their next open.",
+       "evidence": "nd-lang tools/image/nd100-probes/MB6A.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-14 (nd-lang docs/measurements/monb6-2026-12-14.md section 1)"
       }
      ],
      "note": null
@@ -8354,7 +8367,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M147",
+     "title": "120B WriteToFile from an ND-100 program on a file not opened for random write (partly built, 2026-12-14)",
+     "state": "not stated"
+    }
+   ],
    "tests": [
     "test_nd100_120B_at_pointer_sets_end"
    ],
@@ -8374,11 +8393,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 10
+   "complexity": 12
   },
   {
    "octal": "121B",
@@ -12301,6 +12325,11 @@
    },
    "bugs": [
     {
+     "id": "M148",
+     "title": "200B, the XMSG rows of the test system's round 13 that still stop by name; 347B for TCCOM (open, 2026-12-14)",
+     "state": "open"
+    },
+    {
      "id": "M146",
      "title": "200B XFSND 003014B with A 4 D 4: TELNET-CLIEN-D01 and FTP-CLIEN-D01 stopped at their XFSMC list (FIXED 2026-12-14)",
      "state": "fixed"
@@ -12959,7 +12988,7 @@
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 122
+   "complexity": 123
   },
   {
    "octal": "201B",
@@ -21771,6 +21800,11 @@
    },
    "bugs": [
     {
+     "id": "M148",
+     "title": "200B, the XMSG rows of the test system's round 13 that still stop by name; 347B for TCCOM (open, 2026-12-14)",
+     "state": "open"
+    },
+    {
      "id": "M104",
      "title": "ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)",
      "state": "open"
@@ -21787,7 +21821,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 3
   },
   {
    "octal": "350B",
