@@ -55,6 +55,7 @@ enum { MON_XM_TNO = 1, MON_XM_ROU = 2, MON_XM_THI = 3, MON_XM_TRE = 4, MON_XM_KI
 
 /* User errors (XE*), version M constants; returned negative. */
 enum {
+    MON_XE_TMM = -4,   /* task is not allowed any more memory (XETMM, XMSG-VALUES-L.SYMB; XFGET past XFDMM's limit, nd-lang probe MONZT) */
     MON_XE_NIM = -5,   /* facility not yet implemented (XENIM; XFSND 004014B to another system, MONYR) */
     MON_XE_IBP = -6,  /* illegal message buffer pointer */
     MON_XE_BNY = -7,   /* message buffer not yours */
@@ -182,6 +183,10 @@ int mon_xmsg_port_nd500(const MonXmsg *k, uint16_t port);
 int mon_xmsg_set_privileged(MonXmsg *k, MonXmsgTask task, int on);
 /* 1 when the task has given XFPRV with A not 0 and not taken it back, else 0 (also for no task). */
 int mon_xmsg_task_privileged(MonXmsg *k, MonXmsgTask task);
+/* XFDMM: keep the bytes the task may own as message space (1, or MON_XE_NRU / MON_XMSG_NOT_BUILT);
+ * the value given back, 0 when XFDMM was never given. Nothing checks it yet (BUGS.md M138). */
+int mon_xmsg_set_max_memory(MonXmsg *k, MonXmsgTask task, uint16_t bytes);
+uint16_t mon_xmsg_task_max_memory(MonXmsg *k, MonXmsgTask task);
 /* XFSIN from a privileged program: the address of XMSG's basefield, 120200B as on lane 2 (nd-lang
  * probe MONZY). */
 uint16_t mon_xmsg_tables_base(void);

@@ -272,7 +272,7 @@ variants:
     note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
   - id: nd100_xfscm
     cpu: nd100
-    what: 'XFSCM (T 10B): set the current message; XEIBP, XEBFC, XEIPN as measured'
+    what: 'XFSCM (T 10B): set the current message; XEIBP, XEBFC, XEIPN as measured. A 177777B, the current message: none current T 177765B (XENDM) before the port is looked at; with one, a port not the task''s XEIPN, D 0 T 1; A D X as loaded (nd-lang probe MONZU, docs/measurements/xfdmm-lane2-2026-12-14.md)'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
     measured: 'nd-lang probes MONXP, MONXR on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
     note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
@@ -383,6 +383,12 @@ variants:
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; the list in MonSession.xmsg_multicall'
     measured: 'nd-lang probes MONZX and MONZZ on lane 2 (nd-lang docs/measurements/xfsmc-lane2-2026-12-14.md); the kernel steps from XMSG L03 MFSMC 124033B and XKNEX 122215B, read in the D100 dump of segments 33/34 (NDInsight SINTRAN/XMSG/DOC/captures/XMSG-CRASH-2026-08-22)'
     note: 'The largest list is a generation value (X4MCB): 10B on lane 2, 5 in the D100 dump (word 120506B). A call in the list that waits, an XFSMC in the list, an option bit, NCALLS 0 with no earlier list of the task, and XFSMC from an ND-500 program stop by name'
+  - id: nd100_xfdmm
+    cpu: nd100
+    what: 'XFDMM (T 45B, define maximum memory): A the bytes the task may own as message space. Without XFPRV T 177751B (XEPRV), A D X as loaded; after XFPRV T 1, A D X as loaded, the limit kept; an XFGET that would take the task''s XFGET messages past it gives T 177774B (XETMM), A D X as loaded'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; src/support/mon_xmsg.c mon_xmsg_set_max_memory, mon_xmsg_get'
+    measured: 'nd-lang probes MPAH, MPAI (nd-lang docs/measurements/round22-lane2-2026-12-13.md section 5), MONZV and MONZT on lane 2 (nd-lang docs/measurements/xfdmm-lane2-2026-12-14.md); XMSG L03 worker MFDMM 124421B in the D100 dump of segments 33/34 (NDInsight SINTRAN/XMSG/DOC/captures/XMSG-CRASH-2026-08-22): one path stores 0, A at task block words 36B-37B (XTMMH, XTMML)'
+    note: 'Measured with A 100000B, 1000B, 0, 177777B, 4000B, 100B. The limit before any XFDMM, an XFGET where counting bytes or words gives different answers, and a task holding sent or allocated messages under a limit stop by name (BUGS.md M138)'
   - id: nd100_not_started
     cpu: nd100
     what: 'Any function before the host has started XMSG'
@@ -606,3 +612,8 @@ changes:
     old: 'XFSMC stopped by name (not built)'
     new: 'XFSMC runs its list of up to 10B calls, ends it at the first T of 0 or below, gives the last call''s registers; NCALLS 0 or 177777B runs the last list again; more than 10B calls T 177726B (XETMU)'
     why: 'TCPP-D02 and TELNET-CLIEN-D01 stopped at it on sintranx; nd-lang docs/measurements/xfsmc-lane2-2026-12-14.md (probes MONZX, MONZZ) and the XMSG L03 kernel code (MFSMC 124033B)'
+  - date: '2026-12-14'
+    field: emulation
+    old: 'XFDMM stopped by name (not built); XFSCM A 177777B gave XEIBP'
+    new: 'XFDMM keeps the limit after XFPRV (T 1), XEPRV without; XFGET past it XETMM. XFSCM A 177777B works on the current message: XENDM with none, else as XFSCM of its id'
+    why: 'FTP-CLIENT-B05 and TELNET-CLIEN-B05 stopped at XFDMM A 100000B on sintranx; TCPP-D02 ends its XFSMC list with XFSCM A 177777B D 2; nd-lang docs/measurements/xfdmm-lane2-2026-12-14.md (probes MONZV, MONZT, MONZU)'

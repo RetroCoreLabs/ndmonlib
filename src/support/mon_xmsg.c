@@ -71,6 +71,10 @@ typedef struct XmsgTask {
     uint16_t current;       /* current message index, NO_INDEX when none */
     uint32_t alloc_size;    /* XFALM: the size of its allocated messages, 0 when none */
     uint8_t  privileged;    /* XFPRV with A not 0: XFM2P of its ports answers T 2 (mon_xmsg_set_privileged) */
+    /* XFDMM's A, the bytes the task may own as message space (mon_xmsg_set_max_memory), when
+     * has_max_memory; XFGET keeps to it (mon_xmsg_get). The limit before any XFDMM is not known. */
+    uint16_t max_memory;
+    uint8_t  has_max_memory;
 } XmsgTask;
 
 struct MonXmsg {
@@ -745,6 +749,23 @@ int mon_xmsg_set_privileged(MonXmsg *k, MonXmsgTask task, int on)
     return 1;
 }
 
+int mon_xmsg_set_max_memory(MonXmsg *k, MonXmsgTask task, uint16_t bytes)
+{
+    if (!k) return MON_XE_NRU;
+    XmsgTask *t = task_of(k, task, 1);
+    if (!t) return MON_XMSG_NOT_BUILT;
+    t->max_memory = bytes;
+    t->has_max_memory = 1u;
+    return 1;
+}
+
+uint16_t mon_xmsg_task_max_memory(MonXmsg *k, MonXmsgTask task)
+{
+    if (!k || task == 0u) return 0u;
+    const XmsgTask *t = task_of(k, task, 0);
+    return t ? t->max_memory : 0u;
+}
+
 int mon_xmsg_task_privileged(MonXmsg *k, MonXmsgTask task)
 {
     if (!k || task == 0u) return 0;
@@ -803,12 +824,46 @@ int mon_xmsg_m2p(MonXmsg *k, uint32_t magic, uint16_t *port, uint16_t *system)
     return 2;
 }
 
+static int not_built(MonXmsg *k, const char *text);
+
+/* XFDMM's limit at XFGET of nbytes: 1 when the task may take them, MON_XE_TMM when not, or
+ * MON_XMSG_NOT_BUILT. nd-lang probe MONZT on lane 2 (docs/measurements/xfdmm-lane2-2026-12-14.md):
+ * limit 100B, XFGET 100B taken, then XFGET 1 XETMM; after XFREL, XFGET 77B taken, then XFGET 2
+ * XETMM; limit 0, XFGET 1 XETMM; limit 177777B, XFGET 10B taken (MONZV). So a task owns its XFGET
+ * messages' sizes and may not go past the limit. Whether a size counts in bytes or rounded up to
+ * words was not settled by those cases: when the two give different answers the call stops by name,
+ * as it does for a task that has sent or queued messages (what they count is not measured). */
+static int within_max_memory(MonXmsg *k, const XmsgTask *t, MonXmsgTask task, uint32_t nbytes)
+{
+    if (!t->has_max_memory) return 1;
+    uint32_t bytes = 0u, words = 0u;
+    for (uint16_t m = 0; m < MON_XMSG_MESSAGES; m++) {
+        const XmsgMessage *x = &k->messages[m];
+        if (!x->in_use || x->owner != task) continue;
+        if (x->type != 0 || x->allocated_to != 0u)
+            return not_built(k, "XFGET under an XFDMM limit while the task holds a sent or allocated message: "
+                                "what it counts is not measured");
+        bytes += x->size;
+        words += (x->size + 1u) & ~1u;
+    }
+    const int by_bytes = bytes + nbytes <= t->max_memory;
+    const int by_words = words + ((nbytes + 1u) & ~1u) <= t->max_memory;
+    if (by_bytes != by_words)
+        return not_built(k, "XFGET under an XFDMM limit where counting in bytes or in words gives different "
+                            "answers: not measured");
+    return by_bytes ? 1 : MON_XE_TMM;
+}
+
 int mon_xmsg_get(MonXmsg *k, MonXmsgTask task, uint32_t nbytes, uint16_t *msg)
 {
     if (!k) return MON_XE_NRU;
     if (nbytes > MON_XMSG_MAX_MSG) return MON_XE_ILM;
     XmsgTask *t = task_of(k, task, 1);
     if (!t) return MON_XE_MFL;
+    {
+        const int st = within_max_memory(k, t, task, nbytes);
+        if (st != 1) return st;
+    }
     if (t->alloc_size != 0u && nbytes == t->alloc_size) {
         /* XFALM: "When an XFGET is executed by that task for a buffer of that size, XMSG will first
          * look at the task's AAML" (COSMOS Programmer Guide ND-60.164.3 3.2.4). Which one: nd-lang

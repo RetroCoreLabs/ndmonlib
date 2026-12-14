@@ -166,10 +166,18 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
              * each with A D X as loaded. */
             const uint32_t off = (uint32_t)a->InA - XMSG_LANE2_FIRST_MESAD;
             const int on_grid = a->InA >= XMSG_LANE2_FIRST_MESAD && off % XMSG_MESAD_STEP == 0u;
-            const int st = on_grid ? mon_xmsg_set_current(k, task, (uint16_t)(off / XMSG_MESAD_STEP + 1u),
-                                                          (int16_t)a->InD)
-                                   : MON_XE_IBP;
-            if (st == 1 || st == MON_XE_IBP || st == MON_XE_BFC || st == MON_XE_IPN) {
+            int st;
+            if ((a->InA & 0xFFFFu) == 0xFFFFu) {
+                /* A -1, the current message (TCPP-D02's XFSMC list ends with XFSCM A -1 D 2): nd-lang
+                 * probe MONZU on lane 2 - none current T 177765B (XENDM), before the port is looked at
+                 * (A, C, E); with one, port 2 not the program's XEIPN (G), D 0 T 1 (H); A D X as loaded */
+                st = mon_xmsg_current(k, task, &msg);
+                if (st == 1) st = mon_xmsg_set_current(k, task, msg, (int16_t)a->InD);
+            } else {
+                st = on_grid ? mon_xmsg_set_current(k, task, (uint16_t)(off / XMSG_MESAD_STEP + 1u), (int16_t)a->InD)
+                             : MON_XE_IBP;
+            }
+            if (st == 1 || st == MON_XE_IBP || st == MON_XE_BFC || st == MON_XE_IPN || st == MON_XE_NDM) {
                 a->RegT = (uint16_t)st;
                 mon_set_success(ctx);
                 return MON_SUCCESS;
@@ -293,6 +301,10 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
                 a->RegA = (uint16_t)(XMSG_LANE2_FIRST_MESAD + XMSG_MESAD_STEP * (msg - 1u));
             } else if (st == MON_XE_ILM) {
                 a->RegT = (uint16_t)st;   /* XEILM, A as loaded (MONXB J) */
+            } else if (st == MON_XE_TMM) {
+                a->RegT = (uint16_t)st;   /* XETMM past XFDMM's limit, A D X as loaded (MONZT F, I, K) */
+            } else if (st == MON_XMSG_NOT_BUILT) {
+                return stop(ctx, mon_xmsg_why(k));
             } else {
                 snprintf(text, sizeof text, "XFGET of %u bytes gave XMSG error %d, whose answer is not measured",
                          (unsigned)a->InA, st);
@@ -918,6 +930,35 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         /* V:200B.nd100_xfsin_privileged */
         a->RegT = 1u;
         a->RegA = mon_xmsg_tables_base();
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFDMM, define maximum memory (COSMOS Programmer Guide ND-60.164.3 4.3: A the bytes the task may
+     * own as message space; privileged). nd-lang probes MPAH and MPAI on lane 2 (user SYSTEM,
+     * background; docs/measurements/round22-lane2-2026-12-13.md section 5) and MONZV
+     * (docs/measurements/xfdmm-lane2-2026-12-14.md): without XFPRV back at P+1 with T 177751B (XEPRV)
+     * and A D X as loaded, for A 100000B, 1000B, 0, 177777B and 4000B; after XFPRV, T 1 and A D X as
+     * loaded for the same and 100B. The value is kept in the task's record (mon_xmsg_set_max_memory)
+     * and XFGET keeps to it (mon_xmsg_get). XMSG L03's worker is MFDMM 124421B (D100 dump of segments 33/34): on
+     * one path it stores the pair 0, A at task block words 36B-37B (XTMMH, XTMML, at 124452B-124455B);
+     * the other path, taken on bit 14 of the word at B+67B, shifts and compares first and is not
+     * decoded. What is open: BUGS.md M138. */
+    /* V:200B.nd100_xfdmm */
+    if (fn == 37u && options == 0u) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u) return stop(ctx, "XFDMM: the session has no XMSG task (not measured)");
+        if (!mon_xmsg_task_privileged(k, task)) {
+            a->RegT = (uint16_t)MON_XE_PRV;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        const int st = mon_xmsg_set_max_memory(k, task, (uint16_t)a->InA);
+        if (st != 1) {
+            snprintf(text, sizeof text, "XFDMM: the task's record could not be kept (%d)", st);
+            return stop(ctx, text);
+        }
+        a->RegT = 1u;
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

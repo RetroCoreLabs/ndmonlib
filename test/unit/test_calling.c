@@ -2235,6 +2235,101 @@ static void test_200B_xfsin(void)
     (void)run_nd100(&ctx, &c, 0200);
 }
 
+/* XFDMM (T 45B, define maximum memory; COSMOS Programmer Guide ND-60.164.3 4.3: A the bytes the
+ * task may own as message space, privileged), measured with nd-lang probes MPAH and MPAI on lane 2
+ * (user SYSTEM, background; docs/measurements/round22-lane2-2026-12-13.md section 5 there): without
+ * XFPRV back at P+1 with T 177751B (XEPRV) and A D X as loaded; after XFPRV A -1, T 1 and A D X as
+ * loaded for A 4000B. */
+static void test_200B_xfdmm(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFDMM (MPAH, MPAI) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    nd100_init(&c);
+    c.t = 045; c.a = 04000; c.d = 0; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 0177751u
+              && c.a == 04000 && c.d == 0 && c.x == 0,
+          "MPAH B: XFDMM A 4000B without XFPRV: T 177751B (XEPRV), A D X as loaded");
+    nd100_init(&c);
+    c.t = 036; c.a = 0177777u; c.d = 0; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MPAI B: XFPRV A -1");
+    nd100_init(&c);
+    c.t = 045; c.a = 04000; c.d = 0; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 1
+              && c.a == 04000 && c.d == 0 && c.x == 0,
+          "MPAI C: XFDMM A 4000B after XFPRV: T 1, A D X as loaded");
+    /* MONZT: XFGET keeps to the limit (the first id of a fresh kernel, as lane 2's 161610B) */
+    static const struct { uint16_t t, a, want_t; int id; const char *what; } zt[] = {
+        {045, 0100, 1, 0, "MONZT D: XFDMM A 100B: T 1"},
+        {2, 0100, 1, 1, "MONZT E: XFGET 100B within the limit: a message"},
+        {2, 1, 0177774u, 0, "MONZT F: XFGET 1 more: T 177774B (XETMM), A as loaded"},
+        {3, 0177777u, 1, 0, "MONZT G: XFREL -1"},
+        {2, 077, 1, 1, "MONZT H: XFGET 77B: a message"},
+        {2, 2, 0177774u, 0, "MONZT I: XFGET 2 more: XETMM"},
+        {045, 0, 1, 0, "MONZT J: XFDMM A 0: T 1"},
+        {2, 1, 0177774u, 0, "MONZT K: XFGET 1: XETMM"},
+        {045, 0177777u, 1, 0, "MONZT L: XFDMM A 177777B: T 1"},
+        {2, 040000, 0177753u, 0, "MONZT M: XFGET 40000B: T 177753B (XEILM), the size, not the limit"},
+        {2, 010, 1, 1, "MONZV L: XFGET 10B under the limit 177777B: a message"},
+    };
+    for (size_t i = 0; i < sizeof zt / sizeof zt[0]; i++) {
+        nd100_init(&c);
+        c.t = zt[i].t; c.a = zt[i].a; c.d = 0; c.x = 0;
+        const int ok = run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == zt[i].want_t
+                       && c.d == 0 && c.x == 0 && (zt[i].id ? c.a >= 0161610u : c.a == zt[i].a);
+        check(ok, zt[i].what);
+    }
+    nd100_init(&c);
+    c.t = 036; c.a = 0; c.d = 0; c.x = 0;
+    (void)run_nd100(&ctx, &c, 0200);
+    nd100_init(&c);
+    c.t = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MPAI D: XFDCT");
+    mon_xmsg_system_stop();
+}
+
+/* XFSCM (T 10B) with A -1, the current message, and D 2, the call that ends TCPP-D02's XFSMC list:
+ * nd-lang probe MONZU on lane 2 (user SYSTEM, background; docs/measurements/xfdmm-lane2-2026-12-14.md
+ * there). With no current message T 177765B (XENDM), also with ports open; with one (after XFGET) and
+ * port 2 not the program's, T 177752B (XEIPN); D 0 (the default port) T 1. A D X as loaded each time. */
+static void test_200B_xfscm_current(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFSCM A -1 (MONZU) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    static const struct { uint16_t t, a, d, want_t; const char *what; } zu[] = {
+        {010, 0177777u, 2, 0177765u, "MONZU A: XFSCM -1 D 2, no current message: T 177765B (XENDM)"},
+        {012, 0, 0, 1, "MONZU B: XFOPN"},
+        {010, 0177777u, 2, 0177765u, "MONZU C: XFSCM -1 D 2 with a port open, no current: XENDM"},
+        {012, 0, 0, 1, "MONZU D: XFOPN"},
+        {010, 0177777u, 2, 0177765u, "MONZU E: the same with two ports: XENDM"},
+        {2, 022, 0452, 1, "MONZU F: XFGET 22B (D 452B as TCPP gives it)"},
+        {010, 0177777u, 2, 0177752u, "MONZU G: XFSCM -1 with a current message and a port not its own (2 on lane 2): T 177752B (XEIPN)"},
+        {010, 0177777u, 0, 1, "MONZU H: XFSCM -1 D 0: T 1"},
+        {1, 0, 0, 1, "MONZU I: XFDCT"},
+    };
+    /* Lane 2 gave the ports 7 and 10B, so port 2 was not the program's; ports here are numbered
+     * from 1, so a port it does not hold (one above both) stands in for 2 in case G. */
+    uint16_t top = 0;
+    for (size_t i = 0; i < sizeof zu / sizeof zu[0]; i++) {
+        nd100_init(&c);
+        c.t = zu[i].t; c.a = zu[i].a; c.d = zu[i].d; c.x = 0;
+        if (i == 6) c.d = (uint16_t)(top + 1u);
+        const uint16_t d = (uint16_t)c.d;
+        const int ok = run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == zu[i].want_t
+                       && (zu[i].t != 010 || (c.a == zu[i].a && c.d == d && c.x == 0));
+        if (zu[i].t == 012 && c.a > top) top = (uint16_t)c.a;
+        check(ok, zu[i].what);
+    }
+    mon_xmsg_system_stop();
+}
+
 static void test_200B_tadadm(void)
 {
     MonContext ctx; MonNd100 c;
@@ -3964,6 +4059,8 @@ int main(void)
     test_200B_tadadm();
     test_200B_xfsmc();
     test_200B_xfsin();
+    test_200B_xfdmm();
+    test_200B_xfscm_current();
     test_200B_xfsnd_hip_local();
     test_200B_xfsnd_last_sender();
     test_200B_remote_door();

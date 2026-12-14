@@ -8,6 +8,78 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M140 - Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number built; TERMINAL-STATUS, DELETE-USERS-FILES, 273B and the rest open (open, 2026-12-14)
+
+Measured on lane 2 (nd-lang probes MPAZ and MONRK, command files M31A as LANE2 and M31B as SYSTEM,
+docs/measurements/round31-lane2-2026-12-14.md). Built, each with its test (12 checks failed before):
+- CLEAR-DEVICE at the @ prompt: LOGICAL UNIT NUMBER (OCT): asked; an empty answer, 3, 3B, 5, 77 give ILLEGAL DEVICE;
+  9999 NOT OCTAL NUMBER; X ILLEGAL PARAMETER; PROTECTED COMMAND for others than SYSTEM (its class). A device it
+  clears was not found on lane 2: every other number stops by name.
+- SET-LOCAL-MODE through 70B from an ND-100 program (INSTALL-DS-D): nothing printed, P+1, A D T X as loaded.
+- RELEASE-DIRECTORY through 70B (INSTALL-GAMES-NO): a directory not entered gives DIRECTORY NOT ENTERED as at the
+  prompt. An entered directory from a program stops by name.
+- 67B OutBufferSpace with T the own terminal's logical device number (TPE-MON-100-B00; in sintranx a terminal is
+  often not 1): 270B, as device 1. Another terminal by its number still stops by name (M115).
+
+Measured, not built (each still stops by name):
+- TERMINAL-STATUS (INSTALL-FH-C01 gives TERM-STAT,,,, through 70B). From a program as SYSTEM: CR LF, then
+  ` LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND` and one row per active terminal, for example
+  `      1 SYSTEM           COMMAND      0     0  TERM-STAT,,,,` and the ND-500 monitor's
+  `    670 SYSTEM           HOLD         0     0  (SYSTEM)ND-500-MON-J`, each CR LF; back at P+1, A D T X as loaded.
+  At the prompt: TERMINAL NUMBER: and INTERVAL(SEC.): asked; 2, 5 and X ILLEGAL PARAMETER; 1B accepted. Needs the
+  last command, the CPU minutes and the log-in time of every session, and the RT terminals.
+- DELETE-USERS-FILES (INSTALL-UNIQ gives "DELETE-USER-FILES <name>,n" as a user other than SYSTEM). As LANE2 at the
+  prompt: "DUFA,N" deleted DUFA:DATA and printed nothing (DUFAB:DATA stayed); "DUFA" asked MANUAL CHECK? and, after
+  Y, `FILE 0 : (PACK-ONE:LANE2)DUFAB:DATA;1? `. As SYSTEM (prompt and 70B): no MANUAL CHECK? question; the
+  first file's line is printed with no `? ` and the ",N" of the line is taken as its answer (kept), the next file
+  asks `? ` on the terminal. Which files a name matches (an exact name against its abbreviations) is not settled.
+  INSTALL-UNIQ stops earlier in sintranx: its own ENTER def_user line fails first.
+- 273B GetFileName from an ND-100 program (OEB-BCKUP-A00): T the directory and user index, A the object index,
+  X the buffer, D the remote buffer. The skip return, A D T X as loaded, the buffer `NAME:TYPE;VERSION'` (MONRK:MAC;1
+  with the apostrophe, the rest of the buffer not written); T 4, A 0 gave SCRATCH01:DATA;1. An object index not
+  there (7777B): P+1, A 305B. Needs an object index to name lookup in the file layer (mon_config_get_object_index
+  hands numbers out the other way only).
+- LIST-DIRECTORIES-ENTERED through 70B (INST-BASY-I05): ",TERMINAL" printed CR LF, CR LF,
+  `DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE`, CR LF; P+1. The form INST-BASY-I05 gives (a name and a TEMP file)
+  was not measured.
+- 167B AttachSegment (GRAFS:BPUN, A the address of the segment number): not measured; reentrant segments.
+- 5B ReadScratchFile: OEB-BCKUP-A00 now stops at 273B before it; the ND-100 form is not measured.
+
+## M139 - 323B: a page a reentrant subsystem's first call leaves out of its areas is "not in memory"; NOTIS-BG stops there (open, 2026-12-14)
+
+What SINTRAN III does (lane 2, nd-lang `tools/image/lane2-commands/NBG.cmds` on a copy of ND5000.IMG with user
+NOTIS and the sintranx test root's BG-UI0/1/2-EN-C04:PROG and BG-148-EN-C04:NDPF): NOTIS-BG made as
+BG-100-DUMP-C:MODE makes it (segments 132B-134B, 120, 57 and 60 pages, LOGAD 100B, FLAG 121B, the same as
+sintranx makes), started, terminal type answered 93: it draws its menu ("Cannot find the BG-PRINTERS file ...",
+"BG: Create  Work-area  Archive  Services"). No USER-ENVIRONMENT is needed for that.
+
+What this library does (sintranx build-20261214-0058, MON log of the same start): NOTIS-BG's first 323B is its
+own segment over (0, 77B) and (110B, 60B), clear flag 1 (subsystem_first). Call page 101B (data address
+002000B) is in neither area and was not written, so swap_never_written makes its entry "not in memory". Call #96,
+117B ReadFromFile of file 100B into 002000B, answers 22B (MON_ERR_NO_SUCH_PAGE), and the program then stops:
+"page fault at P=032371B, address 002000B". NOTIS-DRAW-B stops the same way (P=143740B, address 002000B).
+
+Not known: what such a page holds on SINTRAN III. The five-page probes MONSV/MONSW/MONSX read "words no one
+wrote" there, and the program runs on. Where SINTRAN's page fault takes the page from (the program's swap file,
+never written) is not carved, and neither is file 100B's 22B. Next: carve the page-fault path after SPLRE (the
+5PAGF handling for a page whose entry REPT cleared), and measure what NOTIS-BG's 117B of file 100B gets on lane 2.
+
+## M138 - 200B XFDMM: the task memory limit, what is not measured (open, 2026-12-14)
+
+XFDMM (T 45B) is built from nd-lang probes MPAH, MPAI, MONZV and MONZT on lane 2 (nd-lang
+`docs/measurements/xfdmm-lane2-2026-12-14.md`): XEPRV without XFPRV, T 1 after it, and XFGET past
+the limit gives XETMM (-4). Open, each stops by name:
+
+- The limit a task has before any XFDMM (a generation value; XFGET 40000B gave XEILM, the size
+  limit, both before XFDMM and under 177777B). Without XFDMM no limit is applied here.
+- Whether a message counts its bytes or its size rounded up to words: MONZT's cases give the same
+  answer either way. An XFGET where the two differ stops.
+- What a sent, queued or XFALM-allocated message counts against its task's limit.
+- XMSG L03's MFDMM 124421B has a second path, taken on bit 14 of the word at B+67B, that shifts and
+  compares before it stores; it is not decoded, and nothing here takes it.
+- The limit is kept in the task's own record, not in SINTRAN's task block words XTMMH/XTMML that
+  XFABR reads (M132).
+
 ## M137 - 232B RenameFile: the answers not measured (open, 2026-12-14)
 
 Built for an ND-100 program (X the old name, A the new one, through RENAME-FILE's routine
