@@ -213,7 +213,7 @@ emulation:
     - claim: 'XFWRI after an XFREA that read the last byte sets the length to 0 first (the whole-message-read flag of the Communication Guide 4.3.2.4): an XFGET message of 12 bytes, XFREA 4 at 0, XFWRI 2 at 0: XFMST X 12; then XFREA 20B at 0 (all 12), XFWRI 2 at 0: X 2; XFREA 20B at 0, XFWRI 2 at -1: X 2 (written at 0); a received 2-byte message read whole, then XFWRI 13 bytes at 0: X 15B (13, not rounded up). COS-CONN-TO-E02 reads each message from its TAD port whole, sets it current with XFSCM and writes its next letter into it at 0'
       evidence: 'nd-lang probe MONZC, lane 2, docs/measurements/xmsg-tadadm-functions-2026-12-06.md section MONZC'
   unverified:
-    - 'XSCRS: the free count as LIST-NAMES shows it, XSCRS with parameter 2 and no parameter 3 (one letter came back with byte 1 as sent, meaning not known) or with parameter 3 other than 1, a SECURE letter to a connection port with no seat left, XSNSP with a count of 0 or less (the COSMOS Programmer Guide says it may decrement): not measured (stopped by name). XSNSP with a count above 1 adds that many by the Communication Guide ND-60.134.2 4.4.2.3; only 1 was measured.'
+    - 'XSCRS: the free count as LIST-NAMES shows it, XSCRS with parameter 2 other than 0 and no parameter 3 (one letter came back with byte 1 as sent, meaning not known) or with parameter 3 other than 1, a SECURE letter to a connection port with no seat left, XSNSP with a count of 0 or less (the COSMOS Programmer Guide says it may decrement): not measured (stopped by name). XSNSP with a count above 1 adds that many by the Communication Guide ND-60.134.2 4.4.2.3; only 1 was measured.'
     - 'XFSND with XFSEC to a magic number never given, or to one whose port is open again under another random part; XFSEC with other option bits; a secure message whose receiver ends while it is current (guide 4.3.2.8): not measured, stopped by name or not built.'
     - 'XFREA with X -1 at the end of a message the program wrote itself: not measured. XFREA with no current message from an ND-500 program (512B/513B): not measured.'
     - 'What XFCLS does with a secure message queued on the port, or a port current message, being "returned to the sender" (guide 4.3.1.2): XROUT''s answer was released, which taken alone does not show whether it was returned first.'
@@ -643,3 +643,8 @@ changes:
     old: 'a non-secure XSLET to a name nobody holds was released by XROUT, nothing came back'
     new: 'it comes back XRUNN as the secure one does; with the sender''s port closed it stops by name'
     why: 'NFS-FSTAD-A00 waited for ever on sintranx for that answer (lane C round 13); nd-lang probe MXRO with an XFRCV that waits, and the guest MON trace of NFS-FSTAD-A00 on lane 2 (XROUT writes byte 1 = 2 and sends it back)'
+  - date: '2026-12-14'
+    field: emulation
+    old: 'XSCRS with parameter 2 = 0 and no parameter 3 stopped by name'
+    new: 'answered XRSOK, a connection port with no seat: each non-secure XSLET to it comes back XRBUS, as XSCRS without parameter 2'
+    why: 'WP-PRINT sends that letter (name client) and stopped there on sintranx; nd-lang probes MXRP and MXRQ on lane 2 (docs/measurements/xmsg-round5-lane2-2026-12-14.md section 6)'

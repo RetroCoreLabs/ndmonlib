@@ -1165,13 +1165,18 @@ static int serve_one(MonXmsg *k, const char **why)
          * Without parameter 2, with no parameter 3 or with parameter 3 = 1 (the form of COS-XFTRA-E02
          * and VISI-SERVER-A05): XRSOK, and the name takes no letter - a connection port with no
          * seat, so each non-secure XSLET comes back XRBUS (nd-lang probes MXRA, MXRF, MXRG, MXRH,
-         * MXRI on lane 2, docs/measurements/xmsg-round5-lane2-2026-12-14.md section 1).
-         * Parameter 2 without parameter 3 (MXRG *XFTI: the letter came back with byte 1 as sent,
+         * MXRI on lane 2, docs/measurements/xmsg-round5-lane2-2026-12-14.md section 1); parameter 2 = 0
+         * with no parameter 3 likewise (MXRP, MXRQ, section 6).
+         * Parameter 2 other than 0 without parameter 3 (MXRG *XFTI: the letter came back with byte 1 as sent,
          * meaning not known), or parameter 3 other than 1, stops by name. */
         uint16_t seats = 0, p3 = 0;
         const int has_p2 = letter_int(b, n, 2, &seats);
         const int has_p3 = letter_int(b, n, 3, &p3);
         if (!has_p2 && (!has_p3 || p3 == 1u)) return serve_name(k, b, name, len, 1, 0u, why);
+        /* Parameter 2 = 0 with no parameter 3 (WP-PRINT's letter to "client"): the same as no
+         * parameter 2, XRSOK and a connection port with no seat; an XSLET to it came back XRBUS
+         * (nd-lang probes MXRP, MXRQ on lane 2, xmsg-round5-lane2-2026-12-14.md section 6). */
+        if (has_p2 && seats == 0u && !has_p3) return serve_name(k, b, name, len, 1, 0u, why);
         if (!has_p2 || !has_p3 || p3 != 1u) {
             if (!has_p3)
                 snprintf(text, sizeof text, "XROUT: XSCRS %s with parameter 2 (%u) and no parameter 3: not measured", name,

@@ -715,12 +715,15 @@ static void test_xrout_xscrs(void)
      * parameter -1 with parameter 3 = 1 (MXRA, MXRH, MXRI; the form of COS-XFTRA-E02 and VISI-SERVER-A05).
      * Answered XRSOK; the name takes no letter: each non-secure XSLET (XFSND 2014B) comes back to the
      * sender, type XMROU, whole, byte 1 = XRBUS, nothing on the holder's port (MXRI: nine of nine, each
-     * read back as 075436B ...). nd-lang docs/measurements/xmsg-round5-lane2-2026-12-14.md section 1. */
+     * read back as 075436B ...). nd-lang docs/measurements/xmsg-round5-lane2-2026-12-14.md section 1.
+     * Parameter 2 = 0 with no parameter 3 (WP-PRINT's letter, 051520 000014 177406 "client" 001002 000000):
+     * the same, XRSOK then XRBUS, nothing on the holder's port (nd-lang probes MXRP, MXRQ; section 6). */
     static const uint8_t only_p1[12] = {0123, 0120, 0, 010, 0377, 5, '*', 'C', 'H', 'A', 'T', 0};
     static const uint8_t p3_only[16] = {0123, 0120, 0, 014, 0377, 5, '*', 'C', 'H', 'A', 'T', 0, 3, 2, 0, 1};
-    const uint8_t *forms[2] = {only_p1, p3_only};
-    const uint32_t lens[2] = {12u, 16u};
-    for (int f = 0; f < 2; f++) {
+    static const uint8_t p2_zero[16] = {0123, 0120, 0, 014, 0377, 5, '*', 'C', 'H', 'A', 'T', 0, 2, 2, 0, 0};
+    const uint8_t *forms[3] = {only_p1, p3_only, p2_zero};
+    const uint32_t lens[3] = {12u, 16u, 16u};
+    for (int f = 0; f < 3; f++) {
         k = mon_xmsg_start(100u, test_atim2);
         CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
         CHECK(letter(k, SERVER, sp, forms[f], lens[f], 0u, &msg, &why) == 1);
