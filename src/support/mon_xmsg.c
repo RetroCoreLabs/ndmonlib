@@ -963,6 +963,40 @@ int mon_xmsg_port_status(MonXmsg *k, MonXmsgTask task, uint16_t port, MonXmsgRec
     return x->type;
 }
 
+int mon_xmsg_general_status(MonXmsg *k, MonXmsgTask task, uint16_t after, uint16_t *port,
+                            uint32_t *queued_count)
+{
+    if (!k) return MON_XE_NRU;
+    const uint16_t start = port_of(k, task, after);
+    if (start == NO_INDEX) return after == 0u ? MON_XE_NDP : MON_XE_IPN;
+    /* the task's ports, opened last first (insertion by opened_order, at most MON_XMSG_PORTS) */
+    uint16_t order[MON_XMSG_PORTS];
+    uint32_t n = 0, at = 0;
+    for (uint16_t i = 0; i < MON_XMSG_PORTS; i++) {
+        const XmsgPort *p = &k->ports[i];
+        if (!p->open || p->owner != task) continue;
+        uint32_t j = n++;
+        while (j > 0u && k->ports[order[j - 1u]].opened_order < p->opened_order) {
+            order[j] = order[j - 1u];
+            j--;
+        }
+        order[j] = i;
+    }
+    for (uint32_t j = 0; j < n; j++)
+        if (order[j] == start) at = j;
+    for (uint32_t s = 1; s <= n; s++) {
+        const uint16_t i = order[(at + s) % n];
+        const XmsgPort *p = &k->ports[i];
+        if (p->head == NO_INDEX) continue;
+        uint32_t q = 0;
+        for (uint16_t m = p->head; m != NO_INDEX; m = k->messages[m].next) q++;
+        *port = (uint16_t)(i + 1u);
+        *queued_count = q;
+        return k->messages[p->head].type;
+    }
+    return 0;
+}
+
 /* The task's current message, or NULL. */
 static XmsgMessage *current_of(MonXmsg *k, MonXmsgTask task, XmsgTask **out_task)
 {

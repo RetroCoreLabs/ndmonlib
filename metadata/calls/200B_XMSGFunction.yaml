@@ -347,6 +347,12 @@ variants:
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
     measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases F, M'
     note: 'XFPST+XFWAK (T 40016B, CONNECT-TO''s form) gives the same answers; on an empty port it sets the wake-up bit (MONYL X to \, MONYM X to \, background programs: the next 104B came back at once; nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md). In MONYI the XFRRH with no option after it cleared the bit again (MONYM Q), so a later message did not start the program again (nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases E, J, N). XFPST with no option on an empty port clears a bit XFPST+XFWAK set (MONYP T); after a bit XFRCV or XFRRH set it stops by name. XFPST with XFWTF and of a returned message stop by name (BUGS.md M77)'
+  - id: nd100_xfgst
+    cpu: nd100
+    what: 'XFGST (T 17B, also with XFWTF or XFWAK when a message waits): the program''s ports looked at in the order opened last first, from the one after the port in A (A 0: the default port, the one opened last) round to that port itself. Found: T 1, A the port, D the first message''s type, X that port''s queue length. None: T 0, X 0, A D as loaded. A port not open: T 177752B (XEIPN), A D X as loaded'
+    built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; src/support/mon_xmsg.c mon_xmsg_general_status'
+    measured: 'nd-lang probes MXRJ, MXRL and MXRM on lane 2, user SYSTEM, background (nd-lang docs/measurements/xmsg-round5-lane2-2026-12-14.md section 2; tools/image/nd100-probes/MXRJ.MAC, MXRL.MAC, MXRM.MAC); the order is the one MXRL R shows: with port 10B closed and opened again, A 10B found 11B, not 7'
+    note: 'XFWTF or XFWAK with none waiting (the wait and the wake-up bit are not measured), A 0 with no port open, a returned message first, and other option bits stop by name. Which form ID-TSSERVER-B03 calls is not known'
   - id: nd100_xfrrh
     cpu: nd100
     what: 'XFRRH (T 40B, also with XFWTF): XFRCV that gives bytes 0 and 1 in X instead of the length; an empty port T 0, A D X as loaded; XFWTF on an empty port waits as XFRCV does'
@@ -355,10 +361,10 @@ variants:
     note: 'XFRRH+XFWAK (T 40040B) gives the same answers; on an empty port it sets the wake-up bit (nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases F, K; MONYJ: a later message made SINTRAN start the RT program again after its MON 0, LIST-RT-DESCRIPTION showed REPEAT). XFRRH with no option on an empty port clears a bit XFRCV+XFWAK or XFPST+XFWAK set (MONYP L, MONYM Q); after one XFRRH+XFWAK set it stops by name. A message to a port whose wake-up bit a background program set clears the bit and sets the program''s restart flag: its next 104B comes back at once (MONYL H, U, \; MONYP H, b: 0 basic time units of 250); a second message with the bit not set again sets nothing (MONYM K); the program is not started again after its MON 0 (MONYO) (nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md). A returned message and a message under 2 bytes stop by name'
   - id: nd100_xfprv
     cpu: nd100
-    what: 'XFPRV (T 36B, A the password, -1 or 0): T 1, A D X as loaded, from a background program of user SYSTEM and from an RT program'
+    what: 'XFPRV (T 36B, A the password, -1 or 0): T 1, A D X as loaded, from a background program of user SYSTEM and from an RT program. From a background program of another user: A not 0 gives T 177750B (XEPVR, -24, Privilege request refused), A D X as loaded, no privilege given; A 0 gives T 1'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
     measured: 'nd-lang probe MONYG on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYG.MAC), cases C, D, E; from an RT program nd-lang probes MONYH, MONYI and MONYJ on lane 2, each run as an RT program of user SYSTEM (docs/measurements/xmsg-rt-xfprv-xfwak-2026-12-06.md; nd-lang tools/image/nd100-probes/MONYH.MAC, MONYI.MAC, MONYJ.MAC, lane2-commands/RTY1.cmds, RTY2.cmds), cases C, D'
-    note: 'The task is privileged from then on, for its ports opened before and after: XFM2P of them answers T 2, and XROUT takes XSDRN from them (nd-lang probes MONZL and MONZM, docs/measurements/xsdrn-take-away-lane2-2026-12-13.md). A 0 takes it back, from the Communication Guide ND-60.134.2 4.5.1, not measured. A background program of another user stops by name (BUGS.md M77)'
+    note: 'The task is privileged from then on, for its ports opened before and after: XFM2P of them answers T 2, and XROUT takes XSDRN from them (nd-lang probes MONZL and MONZM, docs/measurements/xsdrn-take-away-lane2-2026-12-13.md). A 0 takes it back, from the Communication Guide ND-60.134.2 4.5.1, not measured. Another user: nd-lang probe MXRK on lane 2 as UTILITY, LANE2 and RONNY, cases C, E, G and XFSIN after each (D, H: still XEPRV) (nd-lang docs/measurements/xmsg-round5-lane2-2026-12-14.md section 3)'
   - id: nd100_xfalm
     cpu: nd100
     what: 'XFALM (T 46B, A the size, X how many): T 1, A D X as loaded; the messages go on the task''s AAML, an XFGET of that size takes the last put there first'
@@ -400,7 +406,7 @@ variants:
     stops: 'the answer of SINTRAN III without XMSG is not measured'
   - id: nd100_other_functions
     cpu: nd100
-    what: 'Every other function (XFGST and the rest), XFDUM with an option bit, and option bits not listed above'
+    what: 'Every other function, XFDUM with an option bit, and option bits not listed above'
     stops: 'not built (BUGS.md M59)'
   - id: nd500_door
     cpu: nd500
@@ -627,3 +633,8 @@ changes:
     old: 'XFGET with bit 15 (T 100002B) stopped by name (not built)'
     new: 'XFGET with bit 15 answered as XFGET T 2 when message space is free; with none left it stops by name'
     why: 'IDB-XREF stopped at XFGET T 100002B on sintranx (test system round 13); nd-lang docs/measurements/xmsg-round3-lane2-2026-12-14.md (probe MXRB)'
+  - date: '2026-12-14'
+    field: emulation
+    old: 'XFGST stopped by name (not built); XFPRV from a background program of a user other than SYSTEM stopped by name; XFSND 020014B (XFHIP alone) to a port of this system stopped by name'
+    new: 'XFGST answered as measured (opened-last order from the port after A); XFPRV from another user refused with XEPVR for A not 0, T 1 for A 0; XFSND 020014B to a port of this system T 1, A 1, queued as type 3'
+    why: 'ID-TSSERVER-B03 stopped at XFGST and COS-COSP-VSX-E02 (run by UTILITY) at XFPRV on sintranx (test system round 13); nd-lang docs/measurements/xmsg-round5-lane2-2026-12-14.md (probes MXRJ, MXRK, MXRL, MXRM)'

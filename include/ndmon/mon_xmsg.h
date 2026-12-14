@@ -67,6 +67,7 @@ enum {
     MON_XE_ILM = -21,  /* illegal message size */
     MON_XE_IPN = -22,  /* illegal port number */
     MON_XE_PRV = -23,  /* privileged function called without privilege (XEPRV: XFSIN without XFPRV, nd-lang probe MONZW) */
+    MON_XE_PVR = -24,  /* privilege request refused (XEPVR: XFPRV from a user other than SYSTEM, nd-lang probe MXRK) */
     MON_XE_RNA = -25,  /* remote system not available (XERNA): a letter given up, returned XMTRE (nd-lang xmsg-repeat-resend-2026-12-07.md section 3) */
     MON_XE_NDP = -29,  /* no port open, so the default port is invalid (XENDP, XMSG-PL-VALUES-L.INCL; XFCLS of port 0 with none open: nd-lang probes MXRB, MXRE) */
     MON_XE_ITL = -30,  /* illegal transfer length for read/write (512B XFWRI of 4001B bytes: nd-lang G513C 14) */
@@ -357,6 +358,14 @@ typedef struct MonXmsgReceived {
  * queued, or an XE error. Communication Guide ND-60.134.2 4.3.1.3; nd-lang probe MONYG F, M. */
 int mon_xmsg_port_status(MonXmsg *k, MonXmsgTask task, uint16_t port, MonXmsgReceived *out,
                          uint32_t *queued_count);
+/* XFGST: the task's ports in the order opened last first (as XTPRT/XPCHN chain them), looked at
+ * round from the one after port `after` (0 = the default port, the one opened last) to `after`
+ * itself; the first with a message queued. Its type (> 0), *port and *queued_count (that port's
+ * queue length) filled; 0 when none has one; MON_XE_IPN when `after` is not the task's open port,
+ * MON_XE_NDP for 0 with none open. Communication Guide ND-60.134.2 4.3.1.4; nd-lang probes MXRJ,
+ * MXRL on lane 2 (docs/measurements/xmsg-round5-lane2-2026-12-14.md section 2). */
+int mon_xmsg_general_status(MonXmsg *k, MonXmsgTask task, uint16_t after, uint16_t *port,
+                            uint32_t *queued_count);
 
 /* XFALM (COSMOS Programmer Guide ND-60.164.3 3.2.4): count messages of nbytes bytes taken from
  * the free space and put on the task's Available Allocated Message List (AAML); an XFGET of that

@@ -675,9 +675,9 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         const int remote = (magic >> 16) != mon_system()->xmsg_system_number;
         /* XFSEC + XFHIP (T 021014B), COS-CONN-TO-E02's form in its ESCAPE handler: nd-lang probe MONYT
          * on lane 2 answered it as 121014B above (T 1, A 1, D X as loaded; XMTHI, type 3). XFHIP
-         * alone to this system is not measured. */
-        if (!remote && options == MON_XF_OPT_HIP)
-            return stop(ctx, "XFSND with XFHIP alone to a port of this system: not measured");
+         * alone (T 020014B) to this system the same: nd-lang probe MXRM H, I on lane 2
+         * (docs/measurements/xmsg-round5-lane2-2026-12-14.md section 2): T 1, A 1, D X as loaded,
+         * queued as type 3 (XFGST's D). */
         if (!remote && remote_only) {
             snprintf(text, sizeof text, "XFSND %06oB to a port of this system: not measured", (unsigned)a->Function);
             return stop(ctx, text);
@@ -767,14 +767,17 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * A -1 (TADADM's form), the password 010214B and 0 each gave T 1, A D X as loaded. An RT
      * program (TADADM is one), RT-loaded and started with RT from SYSTEM: A -1 and 0 the same
      * (nd-lang probes MONYH, MONYI, MONYJ C, D). What privilege then allows is not used by any
-     * function built here, so nothing is kept. A background program of another user is not
-     * measured and stops by name (BUGS.md M77). */
+     * function built here, so nothing is kept. A background program of another user: nd-lang
+     * probe MXRK on lane 2 as UTILITY, LANE2 and RONNY (docs/measurements/xmsg-round5-lane2-2026-12-14.md
+     * section 3): A -1 and A 010214B gave T 177750B (XEPVR, -24, "Privilege request refused",
+     * XMSG-PL-VALUES-L.INCL line 144), A D X as loaded, and XFSIN after it still XEPRV; A 0 gave T 1. */
     /* V:200B.nd100_xfprv */
     if (fn == 30u && options == 0u) {
         const MonSession *s = mon_session();
         if (s->rt_program == NULL && strcmp(s->user, "SYSTEM") != 0) {
-            snprintf(text, sizeof text, "XFPRV from user %s: the answer is known only for user SYSTEM", s->user);
-            return stop(ctx, text);
+            a->RegT = (a->InA & 0xFFFFu) != 0u ? (uint16_t)(int16_t)MON_XE_PVR : 1u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
         }
         /* The task is privileged from here on: XROUT's XFM2P of its port then answered T 2 (nd-lang
          * probes MONZL, MONZM; mon_xmsg_set_privileged). A 0 takes it back (guide, not measured). */
@@ -806,6 +809,46 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             return stop(ctx, text);
         }
         a->RegT = 1u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* XFGST (Communication Guide ND-60.134.2 4.3.1.4): which of the program's ports has a message.
+     * nd-lang probes MXRJ, MXRL, MXRM on lane 2 (user SYSTEM, background;
+     * docs/measurements/xmsg-round5-lane2-2026-12-14.md section 2): the ports are looked at in the
+     * order opened last first, from the one after the port in A (A 0: the default port, the one
+     * opened last) round to that port itself (mon_xmsg_general_status). Found: T 1, A the port, D the
+     * first message's type (1, 3 for XFHIP), X that port's queue length; the same with XFWTF and with
+     * XFWAK. None: T 0, X 0, A D as loaded. A port not open: T 177752B (XEIPN), A D X as loaded.
+     * Not measured, stopped by name: XFWTF or XFWAK with none waiting (the wait and the wake-up bit),
+     * A 0 with no port open, a returned message (XMTRE) first, other option bits. */
+    /* V:200B.nd100_xfgst */
+    if (fn == 15u && (options == 0u || options == MON_XF_OPT_WTF || options == MON_XF_OPT_WAK)) {
+        MonXmsg *k = mon_xmsg_system();
+        const MonXmsgTask task = mon_xmsg_session_task(mon_session());
+        if (task == 0u)
+            return stop(ctx, "XFGST: the session has no background program, so no XMSG task (not measured)");
+        uint16_t port = 0;
+        uint32_t qlen = 0;
+        const int st = mon_xmsg_general_status(k, task, (uint16_t)a->InA, &port, &qlen);
+        if (st == MON_XE_IPN) {
+            a->RegT = (uint16_t)(int16_t)st;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if (st < 0 || st == MON_XM_TRE || (st == 0 && options != 0u)) {
+            snprintf(text, sizeof text, "XFGST (T %06o, A %06o) gave %d (no port open, a returned message, or a wait "
+                     "or wake-up with none waiting): not measured", (unsigned)a->Function, (unsigned)a->InA, st);
+            return stop(ctx, text);
+        }
+        if (st == 0) {
+            a->RegT = 0u;
+            a->RegX = 0u;
+        } else {
+            a->RegT = 1u;
+            a->RegA = port;
+            a->RegD = (uint16_t)st;
+            a->RegX = (uint16_t)qlen;
+        }
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

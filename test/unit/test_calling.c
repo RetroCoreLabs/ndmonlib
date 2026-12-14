@@ -2550,12 +2550,13 @@ static void test_200B_tadadm(void)
         }
     }
     mon_xmsg_system_set_name("");
-    /* XFPRV from a user other than SYSTEM: not measured */
+    /* XFPRV from a user other than SYSTEM: refused, T 177750B (XEPVR), nd-lang probe MXRK on lane 2
+     * (test_200B_xfprv_other_user) */
     (void)snprintf(ses->user, sizeof ses->user, "%s", "GUEST");
     nd100_init(&c);
     c.t = 036; c.a = 010214;
-    check(run_nd100(&ctx, &c, 0200) == MON_ERROR && ctx.halt_requested && strstr(ctx.halt_reason, "XFPRV") != NULL,
-          "XFPRV from user GUEST: stopped by name (not measured)");
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0177750u && c.a == 010214,
+          "XFPRV from user GUEST: T 177750B (XEPVR), A as loaded");
     (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
     /* XFM2P (T 26B) of the magic number of a port closed with XFCLS, on the ND-100 door: nd-lang
      * probes MONMP and MONMQ on lane 2 (docs/measurements/cosmos-ct-echo-xfm2p-lane2-2026-12-09.md):
@@ -2840,6 +2841,101 @@ static void test_200B_xfcls_port0(void)
     check(xmsg_call(&ctx, 013, p1, &a) == 0177752u, "MXRE M: it closed the other port");
     check(xmsg_call(&ctx, 013, 0, &a) == 0177743u, "MXRE N: none open: T 177743B");
     check(xmsg_call(&ctx, 1, 0, NULL) == 1, "XFDCT");
+    mon_xmsg_system_stop();
+}
+
+/* One MON 200B call with T A D X as given; the registers after it in *c. MON_SUCCESS or not. */
+static int xmsg_call4(MonContext *ctx, MonNd100 *c, uint16_t t, uint16_t a, uint16_t d, uint16_t x)
+{
+    nd100_init(c);
+    c->t = t; c->a = a; c->d = d; c->x = x;
+    return run_nd100(ctx, c, 0200) == MON_SUCCESS && !ctx->halt_requested;
+}
+
+/* XFGET 10B, XFWHD ABCDEF, XFSND (T as given) to port to (its magic through XFP2M) from port from. */
+static int xmsg_letter_to(MonContext *ctx, uint16_t t, uint16_t to, uint16_t from)
+{
+    MonNd100 c;
+    if (!xmsg_call4(ctx, &c, 027, to, 0, 0) || c.t != 1) return 0;
+    const uint16_t ma = (uint16_t)c.a, md = (uint16_t)c.d;
+    if (!xmsg_call4(ctx, &c, 2, 010, 0, 0) || c.t != 1) return 0;
+    if (!xmsg_call4(ctx, &c, 5, 040502u, 041504u, 042506u) || c.t != 1) return 0;
+    return xmsg_call4(ctx, &c, t, ma, md, from) && c.t == 1;
+}
+
+/* XFGST (T 17B, Communication Guide ND-60.134.2 4.3.1.4), nd-lang probes MXRJ, MXRL, MXRM on lane 2
+ * (user SYSTEM, background; docs/measurements/xmsg-round5-lane2-2026-12-14.md section 2): it looks at
+ * the program's ports in the order opened last first, starting after the port in A (A 0: the default
+ * port, the one opened last), round to that port itself. Found: T 1, A the port, D the message's type,
+ * X the queue length on that port. None: T 0, X 0, A D as loaded. A port not open: T 177752B
+ * (XEIPN), A D X as loaded. */
+static void test_200B_xfgst(void)
+{
+    MonContext ctx; MonNd100 c;
+    uint16_t p1 = 0, p2 = 0, p3 = 0, p4 = 0, p5 = 0, a = 0;
+    printf("== 200B XFGST (MXRJ, MXRL, MXRM) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    check(xmsg_call(&ctx, 012, 0, &p1) == 1 && xmsg_call(&ctx, 012, 0, &p2) == 1 && xmsg_call(&ctx, 012, 0, &p3) == 1
+              && xmsg_call(&ctx, 012, 0, &p4) == 1,
+          "MXRL A-D: four XFOPN");
+    check(xmsg_call(&ctx, 013, p2, &a) == 1 && xmsg_call(&ctx, 012, 0, &p5) == 1 && p5 == p2,
+          "MXRL E, F: XFCLS of the second, XFOPN gives it again");
+    check(xmsg_call4(&ctx, &c, 017, 0, 055, 0123) && c.t == 0 && c.a == 0 && c.d == 055 && c.x == 0,
+          "MXRM D: none waiting, A 0: T 0, X 0, A D as loaded");
+    check(xmsg_call4(&ctx, &c, 017, p1, 055, 0123) && c.t == 0 && c.a == p1 && c.d == 055 && c.x == 0,
+          "MXRM E: none waiting, A a port: T 0, X 0, A D as loaded");
+    check(xmsg_letter_to(&ctx, 014, p3, p5) && xmsg_letter_to(&ctx, 014, p1, p5) && xmsg_letter_to(&ctx, 014, p1, p5),
+          "MXRL G-Q: one letter to the third port, two to the first");
+    check(xmsg_call4(&ctx, &c, 017, p5, 0, 0) && c.t == 1 && c.a == p3 && c.d == 1 && c.x == 1,
+          "MXRL R: after the port opened last: the third (opened-last order), T 1, D type 1, X 1");
+    check(xmsg_call4(&ctx, &c, 017, 0, 0, 0) && c.t == 1 && c.a == p3, "MXRL S: A 0: after the default port");
+    check(xmsg_call4(&ctx, &c, 017, p4, 0, 0) && c.t == 1 && c.a == p3, "MXRL T: after the fourth");
+    check(xmsg_call4(&ctx, &c, 017, p3, 055, 0123) && c.t == 1 && c.a == p1 && c.d == 1 && c.x == 2,
+          "MXRL U: after the third: the first, X 2 (its queue)");
+    check(xmsg_call4(&ctx, &c, 017, p1, 0, 0) && c.t == 1 && c.a == p3, "MXRL V: after the first: round to the third");
+    check(xmsg_call4(&ctx, &c, 017, 013, 0, 0) && c.t == 0177752u && c.a == 013 && c.d == 0 && c.x == 0,
+          "MXRL W: a port not open: T 177752B (XEIPN), A D X as loaded");
+    check(xmsg_call(&ctx, 1, 0, NULL) == 1, "XFDCT");
+    check(xmsg_call(&ctx, 012, 0, &p1) == 1 && xmsg_call(&ctx, 012, 0, &p2) == 1, "MXRM A, B: two XFOPN");
+    check(xmsg_letter_to(&ctx, 020014u, p2, p1), "MXRM F-H: an XFHIP letter to the second");
+    check(xmsg_call4(&ctx, &c, 017, 0, 055, 0123) && c.t == 1 && c.a == p2 && c.d == 3 && c.x == 1,
+          "MXRM I: T 1, A the port, D 3 (XMTHI), X 1");
+    check(xmsg_call4(&ctx, &c, 0100017u, 0, 055, 0123) && c.t == 1 && c.a == p2 && c.d == 3 && c.x == 1,
+          "MXRM J: XFWTF with one waiting: the same");
+    check(xmsg_call4(&ctx, &c, 040017u, 0, 055, 0123) && c.t == 1 && c.a == p2 && c.d == 3 && c.x == 1,
+          "MXRM K: XFWAK with one waiting: the same");
+    check(xmsg_call(&ctx, 1, 0, NULL) == 1, "XFDCT");
+    mon_xmsg_system_stop();
+}
+
+/* XFPRV (T 36B) from a background program of a user other than SYSTEM, nd-lang probe MXRK on lane 2
+ * as UTILITY, LANE2 and RONNY (docs/measurements/xmsg-round5-lane2-2026-12-14.md section 3): A -1 and
+ * A 010214B give T 177750B (XEPVR, -24, "Privilege request refused"), A D X as loaded, and XFSIN after
+ * it still gives XEPRV; A 0 gives T 1. */
+static void test_200B_xfprv_other_user(void)
+{
+    MonContext ctx; MonNd100 c;
+    uint16_t p1 = 0;
+    printf("== 200B XFPRV as another user (MXRK) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "UTILITY");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    check(xmsg_call(&ctx, 012, 0, &p1) == 1, "MXRK A: XFOPN");
+    const uint16_t forms[2] = {0177777u, 010214u};
+    for (int i = 0; i < 2; i++) {
+        check(xmsg_call4(&ctx, &c, 036, forms[i], 0, 0) && c.t == 0177750u && c.a == forms[i] && c.d == 0 && c.x == 0,
+              "MXRK C, G: XFPRV A not 0: T 177750B (XEPVR), A D X as loaded");
+        check(xmsg_call4(&ctx, &c, 020, 0, 047, 0) && c.t == 0177751u, "MXRK D, H: XFSIN still XEPRV");
+    }
+    check(xmsg_call4(&ctx, &c, 036, 0, 0, 0) && c.t == 1 && c.a == 0, "MXRK E: XFPRV A 0: T 1");
+    check(xmsg_call(&ctx, 1, 0, NULL) == 1, "XFDCT");
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
     mon_xmsg_system_stop();
 }
 
@@ -4282,6 +4378,8 @@ int main(void)
     test_200B_xfsnd_rou_magic();
     test_200B_xfget_wtf();
     test_200B_xfcls_port0();
+    test_200B_xfgst();
+    test_200B_xfprv_other_user();
     test_200B_xfsin();
     test_200B_xfdmm();
     test_200B_xfscm_current();

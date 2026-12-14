@@ -90,8 +90,16 @@ docs/measurements/xmsg-round3-lane2-2026-12-14.md). XFGET with bit 15 (IDB-XREF)
   (nd-lang probes MXRD, MXRE), T 1; with none open T 177743B, XENDP (-29, MON_XE_NDP). Test test_calling
   test_200B_xfcls_port0: 9 checks failed before the change.
 - **XFGET with bit 15 when no message space is left**: not measured; stops by name.
-- **XFGST** (ID-TSSERVER-B03, NOTIS) and **XFPRV from a user other than SYSTEM** (COS-COSP-VSX-E02, UTILITY):
-  not probed yet.
+- **XFGST** (ID-TSSERVER-B03, NOTIS): BUILT for no option, and XFWTF or XFWAK with a message waiting (nd-lang
+  probes MXRJ, MXRL, MXRM; docs/measurements/xmsg-round5-lane2-2026-12-14.md section 2): the ports in the
+  order opened last first, from the one after A round to A; found T 1, A the port, D the type, X the queue
+  length; none T 0, X 0. Still stopping by name: XFWTF or XFWAK with none waiting, A 0 with no port open, a
+  returned message first. Which form ID-TSSERVER-B03 calls is not known. XFSND 020014B (XFHIP alone) to a
+  port of this system is built with it (MXRM H). Test test_calling test_200B_xfgst: 12 checks failed before.
+- **XFPRV from a user other than SYSTEM** (COS-COSP-VSX-E02 run as a :BPUN by UTILITY): BUILT (nd-lang probe
+  MXRK as UTILITY, LANE2 and RONNY; section 3): A not 0 T 177750B (XEPVR), no privilege; A 0 T 1. On real
+  SINTRAN COS-COSP-VSX-E02 is an RT program loaded by its :MODE, so this answer is the :BPUN-run-by-hand case.
+  Test test_calling test_200B_xfprv_other_user: 3 checks failed before.
 - **TCCOM, MON 347B**: TCCOM calls NucleusFunction (A 006240B D 5 T 1 X 7) without end; ndmonlib answers
   101025B (NNOTI) as lane 2 does with no NUCLEUS. On lane 2 the pack's start-up job starts the NUCLEUS, and
   TCCOM goes on (`Lastseq / thisseq = 999 -1` and its socket loop). sintranx has no NUCLEUS server.
