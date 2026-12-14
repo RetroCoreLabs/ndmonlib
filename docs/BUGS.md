@@ -45,8 +45,10 @@ Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, private pack copy, SYSTEM o
 - **Built:** from a background program of user SYSTEM, devices 2240B (both parts) and 2241B (output part): the
   program ends with "ERROR 00 AT <n>; ILLEGAL MONITOR CALL", "125", as for 124B. (2240B, 1) is the call of
   (TCP-IP)TCPP-D02.
-- **Open:** another user (TCPP-D02 runs as TCP-IP in the test system and still stops here; lane 2 has no TCP-IP
-  user), other devices, any call from an RT program (the manual's real use), the ND-500 form. The runtime report
+- **Built (round 4):** user TCP-IP too, made with CREATE-USER by SYSTEM on lane 2 (nd-lang `lane2-commands/MFT2.cmds`,
+  `MFT3.cmds`, `docs/measurements/moncall-125b-monb4-2026-12-14.md`): the same three pairs gave the same end, and
+  (TCP-IP)TCPP-D02 itself ended at the call the same way, as sintranx now does.
+- **Open:** users other than SYSTEM and TCP-IP, other devices, any call from an RT program (the manual's real use), the ND-500 form. The runtime report
   on the error device is not written (M105). The worker PRLS 037147B has no carve folder.
 
 ## M143 - 60B N500M from an ND-100 program: measured on lane 2, not built, waits for a decision (open, 2026-12-14)

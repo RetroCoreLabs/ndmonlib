@@ -8848,6 +8848,10 @@
       {
        "what": "User SYSTEM, a background program: A the address of a list of two addresses, device 2240B and flag 1 (the output part), 2240B and flag 0, and 2241B and flag 1, one program each: the program ended at the call with \"  ERROR 00 AT <n>; ILLEGAL MONITOR CALL\" (the address after the MON), \"    125\", and the runtime error report \"Illegal monitor call / Monitor call number...125B\" on the error device. This is the call of (TCP-IP)TCPP-D02 (its list at 216B, read in its sintranx dump). The manual box says RT programs only. An RT program, another user and other devices: not measured.",
        "evidence": "nd-lang tools/image/nd100-probes/MFRA.MAC, MFRB.MAC and MFRC.MAC (control MFRZ, the same program without the MON 125, printed its three lines), SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/moncall-125b-monb3-2026-12-14.md)"
+      },
+      {
+       "what": "User TCP-IP, an ordinary user made with CREATE-USER by SYSTEM, a background program on terminal 1: the same three pairs gave the same end as for SYSTEM. (TCP-IP)TCPP-D02 itself, with the test system's (SYSTEM)AIP-*:SYMB files on the pack, printed its banner and then ended at this call the same way (\"ERROR 00 AT 102321; ILLEGAL MONITOR CALL\", \"125\"). Without an AIP-CONFIG file it printed \"No Eth. controller found in AIP-CONFIG file\" and did not reach the call. Other users: not measured.",
+       "evidence": "nd-lang tools/image/lane2-commands/MFT2.cmds (probes MFRA, MFRB, MFRC) and MFT3.cmds (TCPP-D02), SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-14 (nd-lang docs/measurements/moncall-125b-monb4-2026-12-14.md)"
       }
      ],
      "note": null
@@ -8893,11 +8897,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 7
+   "complexity": 8
   },
   {
    "octal": "126B",

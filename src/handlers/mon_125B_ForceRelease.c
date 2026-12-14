@@ -54,9 +54,12 @@ MonResult mon_work_125B_ForceRelease(MonContext* ctx, MonArgs_125B* a) {
         mon_request_halt(ctx, "ForceRelease (125B) from an RT program: not measured");
         return MON_ERROR;
     }
-    if (!known || strcmp(s->user, "SYSTEM") != 0) {
-        mon_request_halt(ctx, "ForceRelease (125B) from a background program: only user SYSTEM with the measured "
-                              "devices and flags (2240B both parts, 2241B output) was measured");
+    /* Users measured: SYSTEM (MFRA, MFRB, MFRC) and TCP-IP, an ordinary user made with CREATE-USER by SYSTEM
+     * (nd-lang lane2-commands/MFT2.cmds: the same three pairs, the same end). Any other user is not measured. */
+    const bool user_measured = strcmp(s->user, "SYSTEM") == 0 || strcmp(s->user, "TCP-IP") == 0;
+    if (!known || !user_measured) {
+        mon_request_halt(ctx, "ForceRelease (125B) from a background program: only users SYSTEM and TCP-IP with the "
+                              "measured devices and flags (2240B both parts, 2241B output) were measured");
         return MON_ERROR;
     }
     mon_nd100_illegal_monitor_call(ctx, 0125u, "ForceRelease (125B) from a background program: ILLEGAL MONITOR "

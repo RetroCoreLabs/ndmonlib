@@ -3382,6 +3382,15 @@ static void test_125B(void)
     nd100_init(&c); c.a = 0216;
     check(run_nd100(&ctx, &c, 0125) == MON_ERROR && ctx.halt_requested && !ctx.program_ended,
           "125B of a device and flag not measured stops by name");
+    /* User TCP-IP, made with CREATE-USER as SYSTEM on lane 2 (nd-lang lane2-commands/MFT2.cmds, round 4 of
+     * the 125B measurements): the same three pairs gave the same end. */
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "TCP-IP");
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        nd100_list(0216, cases[i], 2);
+        nd100_init(&c); c.a = 0216;
+        check(run_nd100(&ctx, &c, 0125) == MON_SUCCESS && ctx.program_ended,
+              "125B from a background program of TCP-IP: ILLEGAL MONITOR CALL, the program ends (MFT2)");
+    }
     (void)snprintf(ses->user, sizeof ses->user, "%s", "GUEST");
     nd100_list(0216, cases[0], 2);
     nd100_init(&c); c.a = 0216;
