@@ -28,8 +28,11 @@
  * before the "@" (30B the address after the MON), and the error device got the report
  * "ERROR * 15B:14B ... BAK01.30B", "SINTRAN III Runtime System", "Illegal time parameter" (not
  * written here, as for 65B). MONQV's (1,0) "did not come back within 150 s" was not seen again.
+ * Probes MQXA, MQXB, MQXD on lane 2 (2026-12-14, docs/measurements/moncall-104b-67b-monb1-2026-12-14.md
+ * in nd-lang): a count of 0 with unit 0, 5 or 177777B came back at once at P+1, A D T X as loaded.
  * Not measured, so stopped by name: from an ND-500 program a negative count and unit types above 4
- * (unit 0 there gave ERROR 12 AT 112504, bytes not kept); a count of 0 or below with a bad unit.
+ * (unit 0 there gave ERROR 12 AT 112504, bytes not kept); from an ND-100 program a negative count with a
+ * bad unit (MQXC, MQXE: no answer seen, BUGS.md M142).
  * LINKAGE-LOAD-H02 calls 2, 2 after 50B gave 105B for its DESCRIPTION-FILE:DESC.
  */
 
@@ -76,8 +79,17 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
             mon_set_success(ctx);   /* MONQW (177777B,1), (100000B,2): back at once, P+1 */
             return MON_SUCCESS;
         }
-        if (count <= 0 && (unit < 1 || unit > 4)) {
-            mon_request_halt(ctx, "104B SuspendProgram from an ND-100 program: a count of 0 or below with "
+        if (count == 0 && (unit < 1 || unit > 4)) {
+            /* Probes MQXA, MQXB, MQXD on lane 2 (0,0), (0,5), (0,177777B): back at once at P+1, A D T X as
+             * loaded, 0 basic time units gone (nd-lang docs/measurements/moncall-104b-67b-monb1-2026-12-14.md) */
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if (count < 0 && (unit < 1 || unit > 4)) {
+            /* Probes MQXC (177777B,0) and MQXE (177777B,5) on lane 2: no @ within 40 s or 90 s, and after the
+             * ESCAPE the console showed only "@", not even the program's own first line; what happened
+             * is not known (BUGS.md M142). */
+            mon_request_halt(ctx, "104B SuspendProgram from an ND-100 program: a negative count with "
                                   "unit type 0 or above 4 is not measured");
             return MON_ERROR;
         }

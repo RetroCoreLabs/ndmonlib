@@ -62,8 +62,14 @@ MonResult mon_work_67B_OutBufferSpace(MonContext* ctx, MonArgs_67B* a) {
     static char why[160];
     const uint32_t dev = a->DeviceNumber & 0177777u;
     const MonSession* own = mon_session();
+    MonSession* other = NULL;
     if (dev == 1u || (own && own->terminal_no != 0u && dev == own->terminal_no)) {
         a->NoOfBytes = 0270u;   /* MONLA f, g, q; MPAZ 13 */
+    } else if (mon_terminal_other_session(dev, &other)) {
+        /* another terminal of the pack with nobody logged in on it: probe MQYA on lane 2 gave the skip,
+         * A 270B, D T X as loaded for 44B, 45B, 7 and 47B (MPAZ 20: 46B the same; nd-lang
+         * docs/measurements/moncall-104b-67b-monb1-2026-12-14.md). A terminal with a user on it: below. */
+        a->NoOfBytes = 0270u;
     } else if (dev == 3u && mon_is_plain_char_device(dev)) {
         a->NoOfBytes = 0200u;   /* MONLA j */
     } else if (dev == 0u || dev == 0177776u) {

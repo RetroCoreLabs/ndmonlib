@@ -212,3 +212,8 @@ changes:
     old: 'a negative count, unit types above 4 and unit type 0 stopped by name'
     new: 'ND-100: a negative count (177777B, 100000B) comes back at once at P+1, A D T X as loaded; unit type 0, 5 or 177777B with count 1 ends the program with CR LF "  ERROR 12 AT     30; ILLEGAL TIME PARAMETER" CR LF, CR LF, CR LF before the @ (the address after the MON); the error-device report is not written'
     why: 'Measured on lane 2 with nd-lang probe MONQW (tools/image/nd100-probes/MONQW.MAC; each case first in its own program), nd-lang docs/measurements/moncall-104b-units-nd100-2026-12-11.md. MONQV''s earlier (1,0) "did not come back within 150 s" was not seen again. PICDISP-02 and FTPRT-D02 stopped here (nd-lang docs/not-implemented-stops.md row 19, sintranx PLAN.md H10).'
+  - date: '2026-12-14'
+    field: emulation (ND-100)
+    old: 'a count of 0 or below with unit type 0 or above 4 stopped by name'
+    new: 'ND-100: a count of 0 with unit type 0, 5 or 177777B comes back at once at P+1, A D T X as loaded, 0 basic time units gone; a negative count with a bad unit type still stops by name: (177777B,0) and (177777B,5) gave no @ within 40 s and 90 s and the console showed only @ after the ESCAPE (ndmonlib BUGS M142)'
+    why: 'Measured on lane 2 with nd-lang probes MQXA to MQXE (tools/image/nd100-probes, one case per program), nd-lang docs/measurements/moncall-104b-67b-monb1-2026-12-14.md. 12 PICDISP programs stopped here (round 11 of docs/measurements/test-system-layout-2026-12-13.md).'

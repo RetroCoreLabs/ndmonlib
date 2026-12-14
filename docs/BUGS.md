@@ -8,6 +8,30 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M142 - Round 11 stops: 104B count 0 with a bad unit and 67B of other terminals built; the rest open (open, 2026-12-14)
+
+Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, private pack copy, SYSTEM on terminal 1), nd-lang probes
+`tools/image/nd100-probes/MQXA.MAC` to `MQXE.MAC` and `MQYA.MAC`, nd-lang
+`docs/measurements/moncall-104b-67b-monb1-2026-12-14.md`.
+
+- **104B from an ND-100 program, built:** a count of 0 with unit type 0, 5 or 177777B comes back at once at P+1,
+  A D T X as loaded, 0 basic time units gone (MQXA, MQXB, MQXD).
+- **104B open:** a negative count (177777B) with unit type 0 or 5 (MQXC, MQXE): no `@` within 40 s and again
+  within 90 s; after the ESCAPE the console showed only `@`, not even the program's first line, so what SINTRAN
+  did is not known. Still stops by name. The 12 PICDISP programs of the test system pass a list at A 105641B
+  whose values were not read, so whether they need this case is not known.
+- **67B from an ND-100 program, built:** another terminal of the pack with nobody logged in on it (44B, 45B, 7,
+  47B, and 46B from MPAZ; 77B from MONLA): the skip, A 270B, D T X as loaded. A terminal with a user logged in
+  on it, and every other device, still stop by name (M115).
+- **321B function 7, open, not a 321B defect:** all ten round-11 rows that stopped at "function 7 after a
+  program that ended neither by 0B, 65B nor a user break" ran in the same log-in right after a program that
+  ndmonlib had stopped by name (checked in the round-11 result file for every one of the ten). A stop by name is
+  not a SINTRAN end, so the last error stays unknown and the next program stops too. The stop is right; the ten
+  programs need their own run after a fresh log-in to show their real first stop.
+- **44B GetUserEntry of UTILITY, open, data:** the test system's USERS.JSON has no `ndfs.*` keys for UTILITY (21 of its 25 users have no
+  `ndfs.enter_count`); the values must come from a real pack, not be made up.
+- **60B N500M from an ND-100 program, open:** no handler at all (6 programs). Not started in this round.
+
 ## M141 - the file layer: the last page of a file and a write at the byte pointer (partly built, 2026-12-14)
 
 Measured on lane 2 (nd-lang probes FLA, FLB, FLC, FLD, FLE, FLG, docs/measurements/file-last-page-lane2-2026-12-14.md),

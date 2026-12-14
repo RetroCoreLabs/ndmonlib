@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 71,
+  "open_bugs": 72,
   "cpu": {
    "nd100": {
     "calls_with_form": 117,
@@ -5849,6 +5849,10 @@
       {
        "what": "T the device number 143B ExecutionInfo gave in T (A 1, as TPE-MON-100-B00 calls it): 1 for SYSTEM on terminal 1; 67B with it skip, A 270B. T 46B (a terminal of the pack, nobody logged in there) skip, A 270B. D T X as loaded. Built: the own terminal by its own logical device number answers as device 1 (the manual: 1 is your own terminal); another terminal by its number still stops by name.",
        "evidence": "nd-lang tools/image/nd100-probes/MPAZ.MAC cases 12, 13, 20, lane 2, private pack copy, SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/round31-lane2-2026-12-14.md)"
+      },
+      {
+       "what": "T another terminal of the pack with nobody logged in on it, 44B, 45B, 7 and 47B (D 2, X 4 loaded): skip, A 270B, D T X as loaded. Built: every terminal of the pack nobody is logged in on answers 270B; a terminal with a user on it still stops by name.",
+       "evidence": "nd-lang tools/image/nd100-probes/MQYA.MAC, lane 2, private pack copy, SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/moncall-104b-67b-monb1-2026-12-14.md)"
       }
      ],
      "note": null
@@ -5879,6 +5883,11 @@
     "shell_mode_only": null
    },
    "bugs": [
+    {
+     "id": "M142",
+     "title": "Round 11 stops: 104B count 0 with a bad unit and 67B of other terminals built; the rest open (open, 2026-12-14)",
+     "state": "open"
+    },
     {
      "id": "M140",
      "title": "Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number, 273B and 5B built; TERMINAL-STATUS, DELETE-USERS-FILES and the rest open (open, 2026-12-14)",
@@ -5929,11 +5938,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 10
   },
   {
    "octal": "70B",
@@ -7219,6 +7233,11 @@
    },
    "bugs": [
     {
+     "id": "M142",
+     "title": "Round 11 stops: 104B count 0 with a bad unit and 67B of other terminals built; the rest open (open, 2026-12-14)",
+     "state": "open"
+    },
+    {
      "id": "M52",
      "title": "104B held the thread that serves every program (fixed 2026-12-02)",
      "state": "fixed"
@@ -7265,11 +7284,16 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 14
+   "complexity": 15
   },
   {
    "octal": "105B",

@@ -5204,6 +5204,41 @@ static void test_nd100_round31(void) {
     mon_session_set_terminal(mon_session(), was);
 }
 
+/* Lane 2, nd-lang probes MQXA to MQXE and MQYA (docs/measurements/moncall-104b-67b-monb1-2026-12-14.md):
+ * 104B with a count of 0 and unit type 0, 5 or 177777B came back at once at P+1 with A D T X as loaded;
+ * 67B with T another terminal of the pack where nobody was logged in (7, 44B, 45B, 47B) gave the skip,
+ * A 270B, D T X as loaded. */
+static void test_nd100_monb1_round1(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 104B count 0 with a bad unit, 67B of other terminals (MQX, MQY, lane 2) ==\n");
+    static const uint16_t units[] = {0u, 5u, 0177777u};
+    for (size_t k = 0; k < sizeof units / sizeof units[0]; k++) {
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_mem[0416] = 0u; m50_mem[0417] = units[k];
+        m50_mem[0420] = 0416u; m50_mem[0421] = 0417u;
+        c.a = 0420u; c.d = 2u; c.t = 3u; c.x = 4u;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0104; ctx.return_address = 030u;
+        const MonResult r = mon_nd100_dispatch(&ctx, &c);
+        check(r == MON_SUCCESS && !ctx.halt_requested && !ctx.wait_requested && c.skip == 0 && c.a == 0420u &&
+                  c.d == 2u && c.t == 3u && c.x == 4u,
+              "MQXA/B/D: 104B count 0 with unit type 0, 5 or 177777B: back at once, P+1, A D T X as loaded");
+    }
+    static const uint16_t terms[] = {044u, 045u, 07u, 047u};
+    const uint16_t was = mon_session()->terminal_no;
+    mon_session_set_terminal(mon_session(), 1u);
+    for (size_t k = 0; k < sizeof terms / sizeof terms[0]; k++) {
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 0; c.d = 2u; c.t = terms[k]; c.x = 4u;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 067;
+        const MonResult r = mon_nd100_dispatch(&ctx, &c);
+        check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0270u && c.d == 2u &&
+                  c.t == terms[k] && c.x == 4u,
+              "MQYA: 67B of another terminal nobody is logged in on: skip, A 270B, D T X as loaded");
+    }
+    mon_session_set_terminal(mon_session(), was);
+}
+
 static void test_nd100_70B_questions(void) {
     MonContext ctx; MonNd100 c;
     printf("== 70B from an ND-100 program: OPERATOR and HOLD ask and read the answer (MPAP, lane 2) ==\n");
@@ -5659,6 +5694,7 @@ static void test_503B_as_sintran(void) {
     test_nd100_device0_line_reader();
     test_nd100_70B_questions();
     test_nd100_round31();
+    test_nd100_monb1_round1();
     test_nd100_120B_at_pointer_sets_end();
     test_503B_strategy_1_next_breaks();
     test_503B_keeps_the_terminal_table();
@@ -8801,6 +8837,12 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     m50_mem[0110] = 0377; m50_mem[0130] = 1;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
     check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 377B input, wait flag 1: A 177777B (MONMC K)");
+    /* MONIR (lane 2, SYSTEM on terminal 1, 2026-12-14): 1223B input part, the call NOTIS-IR-SW-G makes, wait flag 1
+     * and wait flag 0: P+1 with A 0 both times (reserved at once); output part with wait flag 1: A 177777B */
+    m50_mem[0110] = 01223; m50_mem[0130] = 0;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0, "ND-100 122B of 1223B input, wait flag 0: A 0 (MONIR C)");
+    (void)mon_release_device(01223, 0);
     (void)mon_session_serve(&mon_system()->console);
     (void)mt_100(&ctx, &c, 0263, 1, 1);
     check(!ctx.halt_requested && c.skip == 1 && c.d == 045, "ND-100 263B of 1 at the console, output part: 45B");
@@ -9430,8 +9472,10 @@ static void test_nd100_217B_67B_325B(void) {
           "ND-100 67B T 177776B: 240B at P+1 (MONLA i)");
     check(nd100_call4(&ctx, &c, 067, 011, 022, (uint16_t)fno, 044) == MON_ERROR && ctx.halt_requested,
           "ND-100 67B T an open file number: not measured, stops by name (M115)");
-    check(nd100_call4(&ctx, &c, 067, 011, 022, 077, 044) == MON_ERROR && ctx.halt_requested,
-          "ND-100 67B T 77B: not built, stops by name (M115)");
+    /* 77B is a terminal of the lane-2 pack (TERMINAL-STATUS, mon_session.c), nobody on it: 270B, as MONLA gave */
+    check(nd100_call4(&ctx, &c, 067, 011, 022, 077, 044) == MON_SUCCESS && c.skip == 1 && c.a == 0270 &&
+              !ctx.halt_requested,
+          "ND-100 67B T 77B, a terminal nobody is on: skip, A 270B (MONLA, MQYA)");
     if (fno >= 0100) mon_file_close(fno);
     uf = fopen(upath, "wb");
     if (uf) { if (usaved_len) fwrite(usaved, 1, usaved_len, uf); fclose(uf); }
