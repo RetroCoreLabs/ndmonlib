@@ -2802,6 +2802,47 @@ static void test_200B_xfget_wtf(void)
     mon_xmsg_system_stop();
 }
 
+/* One XFOPN (T 12B) or XFCLS (T 13B) with A as given; returns the call's T, *a its A. */
+static uint16_t xmsg_call(MonContext *ctx, uint16_t t, uint16_t a_in, uint16_t *a_out)
+{
+    MonNd100 c;
+    nd100_init(&c);
+    c.t = t; c.a = a_in; c.d = 0; c.x = 0;
+    if (run_nd100(ctx, &c, 0200) != MON_SUCCESS || ctx->halt_requested) return 0177777u;
+    if (a_out) *a_out = (uint16_t)c.a;
+    return (uint16_t)c.t;
+}
+
+/* XFCLS of port 0, nd-lang probe MXRE on lane 2 (docs/measurements/xmsg-round4-lane2-2026-12-14.md):
+ * it closes the task's port opened last that is still open; with none open T 177743B (XENDP). */
+static void test_200B_xfcls_port0(void)
+{
+    MonContext ctx;
+    uint16_t p1 = 0, p2 = 0, p3 = 0, a = 0;
+    printf("== 200B XFCLS of port 0 (MXRE) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    check(xmsg_call(&ctx, 012, 0, &p1) == 1 && xmsg_call(&ctx, 012, 0, &p2) == 1 &&
+              xmsg_call(&ctx, 012, 0, &p3) == 1,
+          "MXRE A-C: three XFOPN");
+    check(xmsg_call(&ctx, 013, p2, &a) == 1 && a == p2, "MXRE D: XFCLS of the middle port");
+    check(xmsg_call(&ctx, 013, 0, &a) == 1 && a == 0, "MXRE E: XFCLS 0: T 1, A as loaded");
+    check(xmsg_call(&ctx, 013, p3, &a) == 0177752u, "MXRE E: it closed the port opened last (XFCLS of it XEIPN)");
+    check(xmsg_call(&ctx, 013, 0, &a) == 1, "MXRE F: XFCLS 0 again: T 1");
+    check(xmsg_call(&ctx, 013, p1, &a) == 0177752u, "MXRE G: it closed the first port");
+    check(xmsg_call(&ctx, 013, 0, &a) == 0177743u && a == 0, "MXRE H: none open: T 177743B (XENDP), A as loaded");
+    check(xmsg_call(&ctx, 012, 0, &p1) == 1 && xmsg_call(&ctx, 012, 0, &p2) == 1, "MXRE I-J: two XFOPN");
+    check(xmsg_call(&ctx, 013, p2, &a) == 1, "MXRE K: XFCLS of the port opened last");
+    check(xmsg_call(&ctx, 013, 0, &a) == 1, "MXRE L: XFCLS 0: T 1");
+    check(xmsg_call(&ctx, 013, p1, &a) == 0177752u, "MXRE M: it closed the other port");
+    check(xmsg_call(&ctx, 013, 0, &a) == 0177743u, "MXRE N: none open: T 177743B");
+    check(xmsg_call(&ctx, 1, 0, NULL) == 1, "XFDCT");
+    mon_xmsg_system_stop();
+}
+
 /* XFSND 021014B (XFSEC + XFHIP, no XFWTF) to an open port of this system, the form COS-CONN-TO-E02
  * sends from its ESCAPE handler: nd-lang probe MONYT (MONYG with that case L) on lane 2 answered as
  * 121014B - T 1, A 1, D X as loaded - and the message was queued as XMTHI, type 3 (M, N)
@@ -4240,6 +4281,7 @@ int main(void)
     test_200B_xfsmc();
     test_200B_xfsnd_rou_magic();
     test_200B_xfget_wtf();
+    test_200B_xfcls_port0();
     test_200B_xfsin();
     test_200B_xfdmm();
     test_200B_xfscm_current();

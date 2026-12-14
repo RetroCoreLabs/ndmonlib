@@ -111,8 +111,9 @@ emulation:
     XFWTF with XFWAK stops by name.
     XFCLS of a port, of -1 and of -2 is answered as lane 2 answers it (T 1, A D X as loaded; a
     closed port XEIPN); messages queued on the port go with it. XFOPN takes no XFPRM, so no port is
-    permanent and -1 closes what -2 does; a port held by another program, port 0 and other values
-    stop by name.
+    permanent and -1 closes what -2 does. Port 0 closes the program's port opened last that is
+    still open, T 1; with none open T 177743B (XENDP), as lane 2 answers it. A port held by another
+    program and other values stop by name.
     XFP2M gives the system number in A and port << 7 | the random part in D, as lane 2 does; the
     system number is the host's (ndmonlib MonSystem.xmsg_system_number, set with
     mon_xmsg_system_set_number; sintranx from a named setting, default 900); with none given XFP2M
@@ -163,6 +164,8 @@ emulation:
       evidence: 'nd-lang probes MONXW and MONXX on lane 2, 2026-12-05, docs/measurements/xmsg-xfrea-bit15-2026-12-05.md'
     - claim: 'XFGET with bit 15 of T (100002B), the call IDB-XREF makes (A 36B, D 6057B, X 100000B), with message space free: as XFGET T 2, T 1, A the message (161613B after 161610B), D and X as loaded; also with D 0 X 0. With no space left: not measured. XFCLS (T 13B) of port 0: with two ports open (7, then 10B) it closed 10B, the one opened last (also the higher number), T 1, A D X as loaded; with no port open T 177743B (-29), A D X as loaded. XSCRS letters without parameter 2, or without parameter 3, are answered XRSOK (4 bytes, no parameters)'
       evidence: 'nd-lang probes MXRA, MXRB and MXRC on lane 2, 2026-12-14, docs/measurements/xmsg-round3-lane2-2026-12-14.md'
+    - claim: 'XFCLS (T 13B) of port 0 closes the program''s port opened last that is still open, not the highest: 7 and 10B opened, 7 closed and opened again, then port 0 closed 7 (MXRD). 7, 10B and 11B opened, 10B closed by number: port 0 closed 11B, port 0 again closed 7, then with none open T 177743B (XENDP, -29: "No port open (so default port param invalid)", XMSG-PL-VALUES-L.INCL). 7 and 11B opened, 11B closed by number: port 0 closed 7, then T 177743B (MXRE). Every case T 1 or 177743B, A D X as loaded, P+1'
+      evidence: 'nd-lang probes MXRD (docs/measurements/xmsg-round3-lane2-2026-12-14.md) and MXRE (docs/measurements/xmsg-round4-lane2-2026-12-14.md) on lane 2, 2026-12-14'
     - claim: 'XFREL of -1 (T 100003B or T 3, A 177777B) releases the current message, a received one or one of the program''s own XFGET: T 1, A D X as loaded (D 2 X 104B as the real XMP-100-1-B02 XMPOPNM loads them); again with none current: T 177765B (XENDM), A D X as loaded; the id released is free (XFREL of it XEBFC). XFREA T 6 with no current message: XENDM, A D X as loaded'
       evidence: 'nd-lang probe MONXY on lane 2, 2026-12-05, docs/measurements/xmsg-xfrea-bit15-2026-12-05.md'
     - claim: 'XFMST (T 11B) of a received message, by its id, by -1 (the current message) and after XFREA: T the type (2 XMROU for an XSLET letter XROUT delivered to a named port, 1 XMTNO for a message sent straight to the port), A D the magic number of the port it was sent from (for the routed letter the SENDER''s, the same A D as XFP2M of the sending port gave, not XROUT''s), X the length in bytes (22B for the 18-byte XPING letter, 4 for a 4-byte message). XFMST of a released element: T 177763B (XEBFC), A D X as loaded'
@@ -214,7 +217,7 @@ emulation:
     - 'XFSND with XFSEC to a magic number never given, or to one whose port is open again under another random part; XFSEC with other option bits; a secure message whose receiver ends while it is current (guide 4.3.2.8): not measured, stopped by name or not built.'
     - 'XFREA with X -1 at the end of a message the program wrote itself: not measured. XFREA with no current message from an ND-500 program (512B/513B): not measured.'
     - 'What XFCLS does with a secure message queued on the port, or a port current message, being "returned to the sender" (guide 4.3.1.2): XROUT''s answer was released, which taken alone does not show whether it was returned first.'
-    - 'XFCLS of a permanent port (XFOPN with XFPRM) by -1, and XFCLS of a port held by another program or of port 0: not measured.'
+    - 'XFCLS of a permanent port (XFOPN with XFPRM) by -1, and XFCLS of a port held by another program: not measured.'
     - 'What a waiting XFRCV with XFWTF gives when another program''s message wakes it: taken as a receive of that message (guide 4.3.2.10), not measured; lane 2 runs one program per probe.'
     - 'What ESCAPE does to a program waiting in XFRCV with XFWTF (MONXI G: ESCAPE was typed after 40 s; no @ was seen before the run was stopped).'
     - 'Whether XFRHD of -1 can find a port default message that is not also the task''s current message (appendix B names both; every case measured had them the same).'

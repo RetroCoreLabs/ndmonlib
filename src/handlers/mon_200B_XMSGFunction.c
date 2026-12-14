@@ -734,7 +734,14 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
         int st;
         if (port == 0177777u || port == 0177776u) {
             st = mon_xmsg_close(k, task, -1);
-        } else if (port == 0u || port > MON_XMSG_PORTS) {
+        } else if (port == 0u) {
+            /* Port 0, the default port: the task's port opened last that is still open, T 1, A D X
+             * as loaded; with none open T 177743B (XENDP), A D X as loaded; P+1 (nd-lang probes MXRC,
+             * MXRD, MXRE on lane 2, docs/measurements/xmsg-round4-lane2-2026-12-14.md: with 7, 10B,
+             * 11B opened and 10B closed, port 0 closed 11B and then 7; with 7 and 11B opened and 11B
+             * closed, port 0 closed 7). */
+            st = mon_xmsg_close(k, task, 0);
+        } else if (port > MON_XMSG_PORTS) {
             snprintf(text, sizeof text, "XFCLS of port %06oB: the answer is not measured", (unsigned)port);
             return stop(ctx, text);
         } else {
@@ -746,7 +753,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             }
             st = mon_xmsg_close(k, task, port);
         }
-        if (st != 1 && st != MON_XE_IPN) {
+        if (st != 1 && st != MON_XE_IPN && st != MON_XE_NDP) {
             snprintf(text, sizeof text, "XFCLS of port %06oB gave XMSG error %d, whose answer is not measured",
                      (unsigned)port, st);
             return stop(ctx, text);

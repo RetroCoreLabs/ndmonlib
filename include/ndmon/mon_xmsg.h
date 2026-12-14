@@ -68,6 +68,7 @@ enum {
     MON_XE_IPN = -22,  /* illegal port number */
     MON_XE_PRV = -23,  /* privileged function called without privilege (XEPRV: XFSIN without XFPRV, nd-lang probe MONZW) */
     MON_XE_RNA = -25,  /* remote system not available (XERNA): a letter given up, returned XMTRE (nd-lang xmsg-repeat-resend-2026-12-07.md section 3) */
+    MON_XE_NDP = -29,  /* no port open, so the default port is invalid (XENDP, XMSG-PL-VALUES-L.INCL; XFCLS of port 0 with none open: nd-lang probes MXRB, MXRE) */
     MON_XE_ITL = -30,  /* illegal transfer length for read/write (512B XFWRI of 4001B bytes: nd-lang G513C 14) */
     MON_XE_IDP = -31,  /* illegal displacement in read/write (XFWRI at the end of the buffer: G513C 12) */
     MON_XE_NRU = -37   /* XMSG not running */
@@ -163,7 +164,9 @@ void mon_xmsg_task_end(MonXmsg *k, MonXmsgTask task);
 /* XFOPN: open a port; *port its number (1-based): the free port closed last, or at the start the
  * lowest (nd-lang probe MONXC on lane 2). 1 or an XE error. */
 int mon_xmsg_open(MonXmsg *k, MonXmsgTask task, uint16_t *port);
-/* XFCLS: port 0 the default port, negative every port of the task. 1 or an XE error. Messages
+/* XFCLS: port 0 the default port (the task's port opened last that is still open; MON_XE_NDP when
+ * it has none, nd-lang probes MXRB, MXRC, MXRD, MXRE on lane 2), negative every port of the task.
+ * 1 or an XE error. Messages
  * queued on the port are freed (a secure one gives MON_XMSG_NOT_BUILT before anything is done). */
 int mon_xmsg_close(MonXmsg *k, MonXmsgTask task, int32_t port);
 /* The task that holds port (1-based) open; 0 when it is closed or out of range. */

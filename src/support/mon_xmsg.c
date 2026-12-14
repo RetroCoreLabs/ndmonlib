@@ -668,7 +668,8 @@ int mon_xmsg_close(MonXmsg *k, MonXmsgTask task, int32_t port)
         return 1;
     }
     const uint16_t i = port_of(k, task, (uint32_t)port);
-    if (i == NO_INDEX) return MON_XE_IPN;
+    /* Port 0 with no port open: XENDP (-29), nd-lang probes MXRB A, H and MXRE H, N on lane 2. */
+    if (i == NO_INDEX) return port == 0 ? MON_XE_NDP : MON_XE_IPN;
     close_index(k, i);
     return 1;
 }
