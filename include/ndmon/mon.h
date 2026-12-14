@@ -361,10 +361,10 @@ int mon_nd100_reentrant_enter(MonContext* ctx, unsigned segment, char* why, size
 
 /* The registers an ND-100 program of the current session starts with: X T A D L B (xtadlb[0..5]) as
  * the program before it on the terminal had them at its MON 0. 1 and the words set when a program
- * ended so; 0 and xtadlb untouched when none did (the host's own start values then; what SINTRAN III
- * gives after a log-in or a command such as DUMP-PROGRAM-REENTRANT is not modelled: lane 2 showed the
- * command processor's values there). Measured on lane 2, probe REGSA (mon_session.h,
- * MonRtRegisterBlock). */
+ * ended so; 0 and xtadlb untouched when none did (the host's own start values then). A log-in keeps the
+ * block (lane 2, nd-lang docs/measurements/lane-c-round6-2026-12-14.md); after a boot SINTRAN III has
+ * what the pack held, which ndmonlib has no copy of. What a command such as DUMP-PROGRAM-REENTRANT leaves
+ * is not modelled. Measured on lane 2, probe REGSA (mon_session.h, MonRtRegisterBlock). */
 int mon_nd100_start_registers(uint16_t xtadlb[6]);
 
 /* An ESCAPE stopped the current session's ND-100 program with these registers (P X T A D L S B, as

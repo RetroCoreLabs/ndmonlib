@@ -979,8 +979,13 @@ static void test_start_registers(void) {
     check(mon_nd100_start_registers(r) == 1 && r[0] == 011u && r[1] == 022u && r[2] == 044u && r[3] == 033u &&
               r[4] == 064u && r[5] == 055u,
           "after MON 0: X 11 T 22 A 44 D 33 L 64 B 55, as the next program and subsystem started on lane 2");
-    check(mon_session_set_user(NULL, "RONNY") == MON_PASSWORD_OK, "RONNY");
-    check(mon_nd100_start_registers(r) == 0, "a new log-in: none again");
+    /* A log-out and a new log-in leave the block as it is: lane 2 (SINTRAN III VSX/500 L), LANE2 ran PTMT and
+     * TAILT, logged out and in again, and TAILT started with X 002000, the X of the last MON 0; SYSTEM the same
+     * (nd-lang docs/measurements/lane-c-round6-2026-12-14.md section 1). Measured with the same user only. */
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM again");
+    check(mon_nd100_start_registers(r) == 1 && r[0] == 011u && r[1] == 022u && r[2] == 044u && r[3] == 033u &&
+              r[4] == 064u && r[5] == 055u,
+          "a new log-in: the block of the last MON 0 is kept");
     /* ESCAPE stops REGSW in its loop with X 11 T 22 A 44 D 33 L 64 B 55: lane 2 started the next
      * program with those (ndmonlib BUGS M99; L07 ESCOP 002170B, SRB 10 into the start block 144330B) */
     {

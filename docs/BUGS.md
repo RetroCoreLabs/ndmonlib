@@ -1085,6 +1085,23 @@ Open (kept as before the port, each named):
     032000 144450 144517 017045 032201 004205 012210 032655 174200 153613 146157 173407). Lane C round 4 read
     that word as the pointer to MENTR of the block at 144330; that the block belongs to MENTR is its reading
     and is not checked here (no word 144330 is in those 16).
+    Measured 2026-12-14 (nd-lang docs/measurements/lane-c-round6-2026-12-14.md, lane C round 6, lane 2 with
+    the DAP debugger and the guest MON trace): at 014124B, the word after the start's MON 3B, the block at
+    144330B (read through the alternative page table) was P 000100 X 000024 T 000001 A 000000 D 000124
+    L 001027 S 000044 B 000201, and TAILT's first instruction had exactly those X T A D L B, so a program
+    starts with words 1-7 of the block. During the log-in neither ESCQE 042300B nor MENTR 017045B ran.
+    A log-out and a log-in leave the block as it is (LANE2 and SYSTEM: TAILT after PTMT, LOGOUT and a new
+    log-in started with X 002000, the X of the last MON 0); built: the log-in no longer clears it. After a
+    boot the block holds what the pack holds: the eight words are on the base pack ND5000.IMG (2048-byte
+    page 2942, word 0330B), so the "first program after a log-in" values are the last program's that ran
+    on that terminal before the pack was saved. Writers seen with a write watch on the block: ESCOP's
+    SRB 10 at 002175B at a MON 0 (the program's registers, X written over at 002177B with the program's
+    X), and a copy of the background record's words 144450B+7 (X := B+7, LRB, SRB into 144330B) at 027100B
+    in the segment of PCR 021606B, the same steps as MENTR and ESCQE. The REGSA values "after a log-in"
+    above were not right after a log-in: that run assembled and linked REGSA (MAC, BRF-LINKER) first.
+    Open: which ends run the 027100B copy; a second terminal (not measured: terminal 39 answered SYSTEM
+    UNAVAILABLE); sintranx has no pack page, so its block starts at 0 and COS-FAU-VSX-E03 still reports
+    027765B, not lane 2's 027111B.
   - The parameter list at 144047B that 014164B gives MON 167 is S3CP data set at run time (0 in the carved
     image): not read.
   - 323B SegmentOverlay from a program started as a subsystem (lane 2, nd-lang probes MONST and MONSU,

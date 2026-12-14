@@ -525,15 +525,16 @@ static int set_user(MonSession *s, const char *user, bool enter)
     s->user[i] = '\0';
     s->logged_in = true;
     s->log_in_failures = 0;
-    /* After a log-in the first program does not start with what the last one left (lane 2, probe
-     * REGSA as RONNY: 000042 000001 000000 026125 027034 144200, the command processor's values,
-     * not modelled): mon_nd100_start_registers gives none until a program ends with MON 0. */
+    /* A log-in leaves the start-register block as it is: the first program after it starts with what
+     * the terminal's last program left there (lane 2, SINTRAN III VSX/500 L: TAILT after a log-out and
+     * a log-in started with X 002000 of the MON 0 before; with the DAP debugger, neither ESCQE 042300B
+     * nor MENTR 017045B ran during the log-in; nd-lang docs/measurements/lane-c-round6-2026-12-14.md
+     * section 1). After a boot the block holds what the pack held (the terminal's S3CP data page). */
     if (enter)
     {
         MonRtDescription *rt = mon_session_rt(s);
         if (rt != NULL)
         {
-            rt->registers.left = false;
             mon_slicer_log_in(rt); /* into RTSLI's list, escape wanted, started (mon_slicer.h) */
         }
     }
