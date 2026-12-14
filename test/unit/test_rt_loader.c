@@ -550,6 +550,8 @@ static void cosmos_modes(void) {
         out[0] = '\0';
         type("DELETE-SEGMENT-NAME NOSUCHS", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
         type("DELETE-SEGMENT-NAME  NOSUCHS", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+        /* The short form of TCP-IP-LO-D02:MODE, part by part (lane 2, nd-lang lane2-commands/TCL1.cmds): */
+        type("DEL-SEG-NAME NOSUCHS", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
         type("CLEAR-SEGMENT CCT", MON_RT_LOADER_MORE, NL "CLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? ");
         type("NO", MON_RT_LOADER_MORE, "*");
         check(mon_segment_by_number(cct) && mon_segment_by_number(cct)->pages > 0u, "NO: CCT keeps its pages");

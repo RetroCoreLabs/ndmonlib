@@ -973,6 +973,7 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
      * XYZ-NOCOMMAND, LIST-RT-DESCRIPTION): NO SUCH COMMAND. Whether a name with a hyphen is matched
      * as one start or part by part (WR-LO) was not measured: where the two ways differ, it stops. */
     const char* hit = NULL;
+    const char* parts_hit = NULL;
     size_t plain = 0, parts = 0;
     for (size_t i = 0; i < NCOMMANDS; i++) {
         if (strcmp(word, commands[i]) == 0) {
@@ -984,7 +985,20 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
             plain++;
             hit = commands[i];
         }
-        if (part_start(word, commands[i])) parts++;
+        if (part_start(word, commands[i])) {
+            parts++;
+            parts_hit = commands[i];
+        }
+    }
+    /* A name with a hyphen that starts no command as a whole but fits one command part by part is
+     * that command: DEL-SEG-NAME TCPPS was DELETE-SEGMENT-NAME on lane 2 (SEGMENT NAME NOT DEFINED
+     * for a name no segment has, nothing for the name NEW-BACKGROUND-SEGMENT had just given; nd-lang
+     * lane2-commands/TCL1.cmds, round 27 of docs/measurements/test-system-layout-2026-12-13.md; the
+     * line of (TCP-IP)TCP-IP-LO-D02:MODE). A name that fits several, or fits one way as a whole and
+     * another part by part, was not measured and still stops below. */
+    if (strchr(word, '-') && plain == 0u && parts == 1u) {
+        hit = parts_hit;
+        plain = 1u;
     }
     if (strchr(word, '-') && (plain != parts || (plain == 1u && !part_start(word, hit))))
         return stop(why, why_max, "a shortened command name with a hyphen that fits by its parts otherwise than as one start");
