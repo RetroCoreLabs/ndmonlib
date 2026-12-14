@@ -148,6 +148,8 @@ calling:
         evidence: "nd-lang tools/image/nd100-probes/MONRN.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack, tools/image/lane2-nd100.sh), nd-lang docs/measurements/moncall-232b-nd100-2026-12-14.md"
       - what: "As SYSTEM, X (UTILITY)R7A:DATA (a file of another user), A R7B:DATA, D 22B T 33B loaded: 070B (NOT DIRECTORY ACCESS) at P+1, nothing printed, D T X as loaded; LIST-FILES then showed (UTILITY)R7A:DATA still, and no R7B for SYSTEM."
         evidence: "nd-lang tools/image/nd100-probes/MB7C.MAC with tools/image/lane2-commands/MB7C.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), nd-lang docs/measurements/monb7-2026-12-14.md section 3"
+      - what: "As SYSTEM, a file of another user that is not there: 056B (NO SUCH FILE NAME) at P+1, D T X as loaded (MB7C's build run, no file on UTILITY: N 000056 000022 000033 000017); SSY-SERVER-A05 as SYSTEM renaming (ND-OPERATIONS)SSY-SYSF-A04:DATA, not there, printed SPRINT server error: 56 (octal). The file is looked up before the 070B of another user's file."
+        evidence: "nd-lang docs/measurements/monb7-2026-12-14.md section 3 (the build run of MB7C) and docs/measurements/monb11-2026-12-14.md section 2 (SSY-SERVER-A05 on lane 2, ND-OPERATIONS on the pack with no files)"
 changes:
   - date: '2026-12-14'
     field: emulation, calling
@@ -159,3 +161,8 @@ changes:
     old: "A rename of another user's file stopped by name (answer 070B not measured)"
     new: "070B at P+1, D T X as loaded, the file kept, as lane 2 gave it as SYSTEM for (UTILITY)R7A:DATA (probe MB7C)"
     why: "SSY-SERVER-A05 (SYSTEM) renames (ND-OPERATIONS)SSY-SYSF-A04:DATA and stopped here (test system round 14); nd-lang docs/measurements/monb7-2026-12-14.md section 3"
+  - date: '2026-12-14'
+    field: calling.nd100.measured, emulation
+    old: "070B for any old name of another user, before the file was looked up"
+    new: "the file looked up first: 056B when it is not there, 070B when it is"
+    why: "SSY-SERVER-A05 printed SPRINT server error 70 on sintranx and 56 on lane 2; nd-lang docs/measurements/monb11-2026-12-14.md section 2"

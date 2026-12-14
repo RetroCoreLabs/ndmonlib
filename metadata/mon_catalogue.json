@@ -14862,6 +14862,10 @@
       {
        "what": "As SYSTEM, X (UTILITY)R7A:DATA (a file of another user), A R7B:DATA, D 22B T 33B loaded: 070B (NOT DIRECTORY ACCESS) at P+1, nothing printed, D T X as loaded; LIST-FILES then showed (UTILITY)R7A:DATA still, and no R7B for SYSTEM.",
        "evidence": "nd-lang tools/image/nd100-probes/MB7C.MAC with tools/image/lane2-commands/MB7C.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), nd-lang docs/measurements/monb7-2026-12-14.md section 3"
+      },
+      {
+       "what": "As SYSTEM, a file of another user that is not there: 056B (NO SUCH FILE NAME) at P+1, D T X as loaded (MB7C's build run, no file on UTILITY: N 000056 000022 000033 000017); SSY-SERVER-A05 as SYSTEM renaming (ND-OPERATIONS)SSY-SYSF-A04:DATA, not there, printed SPRINT server error: 56 (octal). The file is looked up before the 070B of another user's file.",
+       "evidence": "nd-lang docs/measurements/monb7-2026-12-14.md section 3 (the build run of MB7C) and docs/measurements/monb11-2026-12-14.md section 2 (SSY-SERVER-A05 on lane 2, ND-OPERATIONS on the pack with no files)"
       }
      ],
      "note": null
@@ -14912,11 +14916,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 10
   },
   {
    "octal": "233B",

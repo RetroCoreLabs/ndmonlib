@@ -8097,6 +8097,12 @@ static void test_nd100_232B(void) {
     check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
               c.a == 070 && c.d == 022 && c.t == 033 && c.x == 0100 && user_file_there("OTHER", "R7A.DATA"),
           "ND-100 232B SYSTEM renaming another user's file: 070B at P+1, D T X as loaded, the file kept (MB7C)");
+    /* the same with no such file there: 056B (MB7C's build run on lane 2, monb7-2026-12-14.md section 3; SSY-SERVER-A05
+     * renaming (ND-OPERATIONS)SSY-SYSF-A04:DATA on lane 2, monb11-2026-12-14.md section 2) */
+    m50_text(0100, "(OTHER)R7Q:DATA'");
+    check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 056 && c.d == 022 && c.t == 033 && c.x == 0100 && !user_file_there("OTHER", "R7B.DATA"),
+          "ND-100 232B SYSTEM renaming another user's file that is not there: 056B at P+1, D T X as loaded (MB7C)");
     mon_config_set_current_user("TESTUSER");
 
     /* not measured for 232B: a refused new name stops by name */

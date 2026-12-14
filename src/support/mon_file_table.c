@@ -1262,9 +1262,13 @@ int mon_file_rename(const char* spec, const char* new_name, const char* new_type
     size_t n;
     int r;
     if (spec[0] == '\0') return rename_empty_name(why, why_max);
-    r = find_existing(spec, MON_ERR_NOT_DIRECTORY_ACCESS, "DATA", &fn, me_upper, found, sizeof found,
-                      why, why_max);
+    /* A file of another user is looked up first: 232B from SYSTEM of (UTILITY)R7A:DATA gave 056B with no such
+     * file and 070B (NOT DIRECTORY ACCESS) with the file there (nd-lang probe MB7C on lane 2,
+     * docs/measurements/monb7-2026-12-14.md section 3); SSY-SERVER-A05's rename of (ND-OPERATIONS)SSY-SYSF-A04:DATA,
+     * not there, gave 056B on lane 2 (docs/measurements/monb11-2026-12-14.md section 2). */
+    r = find_existing(spec, 0, "DATA", &fn, me_upper, found, sizeof found, why, why_max);
     if (r) return r;
+    if (fn.user[0] && strcmp(fn.user, me_upper) != 0) return MON_ERR_NOT_DIRECTORY_ACCESS;
     if (!host_name_type(found, was, sizeof was))
         return delete_stop(why, why_max, "the file's host name does not fit");
     if (new_name[0] == '\0' && new_type[0] == '\0') return 0;   /* an empty answer: nothing printed */
