@@ -130,6 +130,8 @@ typedef struct MonRtSegment {
     char name[MON_RT_NAME_MAX + 1];   /* NEW-SEGMENT 2529 or COSPOOL: the text that stands for it (run RTL3,
                                        * COS-COSP-VSX-E02); "": none */
     int demand;                /* NEW-SEGMENT with segment type DM (WRITE-SEGMENTS: DEMAND) */
+    int background;            /* made by NEW-BACKGROUND-SEGMENT: its addresses may overlap RTCOMMON
+                                * (ND-60.051.8 NEW-BACKGROUND-SEGMENT); ndmonlib has no RTCOMMON yet */
 } MonRtSegment;
 
 typedef struct MonRtTable {

@@ -533,6 +533,21 @@ static void cosmos_modes(void) {
     check(mon_rt_find("COSPO") && mon_rt_find("COSPO")->initial.segment1 == 0u &&
               mon_rt_find("COSPO")->initial.priority == 054u,
           "COSPO,,0: segment one 0, the priority kept (ND-60.051.8: a blank is the old value)");
+    /* TCP-IP-LO-D02 (lane 2, nd-lang lane2-commands/TCL1.cmds): NEW-BACK-SEGMENT TCPPS,,DM,,,,, is
+     * NEW-BACKGROUND-SEGMENT: NEW SEGMENT NO: and the number, as NEW-SEGMENT prints it for a name. */
+    {
+        unsigned seg_t = 0;
+        check(mon_rt_segment_new(0u, 0u, &seg_t, why, sizeof why) == 0, "a free number");
+        (void)mon_rt_segment_release(seg_t);
+        snprintf(want, sizeof want, "NEW SEGMENT NO:%6o" NL "*", seg_t);
+        type("NEW-BACK-SEGMENT TCPPS,,DM,,,,,", MON_RT_LOADER_MORE, want);
+        const MonRtSegment* s = mon_rt_segment(seg_t);
+        check(s && s->background && s->demand && s->ring == 0u && strcmp(s->name, "TCPPS") == 0,
+              "NEW-BACK-SEGMENT TCPPS: a background segment, demand, ring 0, called TCPPS");
+        type("READ-BINARY (COSMOS-BASIC)TB TCPPS,,,", MON_RT_LOADER_MORE, "*");
+        type("END-LOAD", MON_RT_LOADER_MORE, "*");
+    }
+
     /* WRITE-SEGMENTS' MASS ADDR. is the segment's place in SINTRAN's segment file: not kept here */
     type("WRITE-SEGMENT COSPOOL,,,,", MON_RT_LOADER_STOP, "");
 

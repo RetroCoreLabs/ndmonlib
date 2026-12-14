@@ -1023,6 +1023,17 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
         return MON_RT_LOADER_MORE;
     }
     if (strcmp(word, "NEW-SEGMENT") == 0) return new_segment(l, params, why, why_max);
+    if (strcmp(word, "NEW-BACKGROUND-SEGMENT") == 0) {
+        /* ND-60.051.8: as NEW-SEGMENT, except that the segment's addresses may overlap RTCOMMON. Lane 2
+         * (nd-lang lane2-commands/TCL1.cmds, the line of TCP-IP-LO-D02:MODE): NEW-BACK-SEGMENT TCPPS,,DM,,,,,
+         * printed NEW SEGMENT NO:   132, the form NEW-SEGMENT prints for a name, and WRITE-SEGMENT TCPPS then
+         * showed RING 0 and DEMAND. The segment is marked; ndmonlib keeps no RTCOMMON, so the overlap is not
+         * checked for either kind. */
+        const size_t before = l->load_count;
+        const MonRtLoaderNext r = new_segment(l, params, why, why_max);
+        if (l->load_count > before) mon_rt_segment(l->load_segments[l->load_count - 1u])->background = 1;
+        return r;
+    }
     if (strcmp(word, "DECLARE-PROGRAM") == 0) return declare_program(l, params, why, why_max);
     if (strcmp(word, "CHANGE-RT-DESCRIPTION") == 0) return change_rt(l, params, why, why_max);
     if (strcmp(word, "RELEASE-SEGMENT") == 0) return release_segment(params, why, why_max);
