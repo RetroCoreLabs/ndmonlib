@@ -59,6 +59,7 @@ MonResult mon_work_142B_ToErrorDevice(MonContext* ctx, MonArgs_142B* a) {
              (unsigned)(uint16_t)ctx->return_address);
     mon_print_error_line(line);
     for (const char* p = number_line; *p; p++) mon_terminal_put_byte(1u, (uint8_t)*p);
+    mon_last_error_end_tail_written(); /* the second CR LF is the command loop's: the host adds none */
     mon_end_program(ctx, "ToErrorDevice (142B) from an ND-100 program: ILLEGAL MONITOR CALL, the program ends");
     mon_set_success(ctx);
     return MON_SUCCESS;

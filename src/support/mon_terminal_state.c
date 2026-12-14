@@ -121,12 +121,17 @@ void mon_last_error_program_start(void) {
     MonLastError* e = &mon_session()->last_error;
     if (e->program_running) e->unknown = true;   /* the one before ended in a way not measured */
     e->program_running = true;
+    e->end_tail_written = false;
 }
 
 void mon_last_error_program_exit(void) {
     MonLastError* e = &mon_session()->last_error;
     e->code = 0;
     e->program_running = false;
+}
+
+void mon_last_error_end_tail_written(void) {
+    mon_session()->last_error.end_tail_written = true;
 }
 
 void mon_last_error_program_abort(void) {

@@ -429,6 +429,11 @@ typedef struct MonLastError {
     bool     program_running;  /* a program was loaded and has not ended in a measured way */
     bool     unknown;
     uint16_t rerpr;            /* RERPR, word 2 of function 7: the address ERROR 24 printed, else 0 */
+    bool     end_tail_written; /* ndmonlib ended the program with SINTRAN III's whole end text, the
+                                * command loop's CR LF before the @ included (ILLEGAL MONITOR CALL:
+                                * "    105", CR LF, CR LF, "@" on lane 2 terminal 2, nd-lang
+                                * docs/measurements/mon36-lane2-2026-12-14.md section 2), so the
+                                * host's shell adds none. Cleared at each program start. */
 } MonLastError;
 void mon_last_error_set(uint32_t code);
 void mon_last_error_program_start(void);
@@ -438,6 +443,7 @@ void mon_last_error_user_break(void);
 /* A run-time error line "ERROR nn AT at" ended the program: number_text is nn as two characters
  * (030060B for "00"). */
 void mon_last_error_runtime_error(uint16_t number_text, uint16_t at);
+void mon_last_error_end_tail_written(void); /* see MonLastError.end_tail_written */
 /* 134B ExitRTProgram ended the program: the last error stays as it was. */
 void mon_last_error_program_end_kept(void);
 /* The program was ended by SINTRAN III's ERROR 24 (PRIVILEGED or ILLEGAL INSTRUCTION); at is the

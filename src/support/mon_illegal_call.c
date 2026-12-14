@@ -22,6 +22,7 @@ void mon_nd100_illegal_monitor_call(MonContext* ctx, unsigned number, const char
     /* "    342", CR LF, CR LF */
     snprintf(num, sizeof num, "    %o\r\n\r\n", number);
     for (const char* p = num; *p; p++) mon_terminal_put_byte(1u, (uint8_t)*p);
+    mon_last_error_end_tail_written(); /* the second CR LF is the command loop's: the host adds none */
     /* the next program's 321B function 7: "00", 2, the address printed (mon_terminal_state.c) */
     mon_last_error_runtime_error(030060u, (uint16_t)ctx->return_address);
     mon_end_program(ctx, reason);
