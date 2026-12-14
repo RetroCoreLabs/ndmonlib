@@ -132,6 +132,9 @@ static int binary_read_host(const char* path, bool load, char* why, size_t why_m
     b.p = data;
     b.n = n;
     b.at = 0;
+    /* GOTO-USER's default before this command: kept when the block ends short (see below) */
+    const bool goto_known_before = mon_session()->goto_known;
+    const uint16_t goto_before = mon_session()->goto_address;
     if (load) {
         /* 071026B-071033B: numbers until 125001B (JMP I *+1), then the start address */
         do {
@@ -160,19 +163,32 @@ static int binary_read_host(const char* path, bool load, char* why, size_t why_m
         free(data);
         return not_measured(why, why_max, "no memory for the block");
     }
-    for (uint32_t i = 0; i < words; i++) {
-        if (read_word(&b, &w) != 0) {
-            free(data);
-            binary_clear();
-            return not_measured(why, why_max, "a :BPUN that ends inside its block (LODX's END OF FILE, not measured)");
-        }
-        s_binary.words[i] = w;
+    uint32_t got = 0;
+    for (; got < words; got++) {
+        if (read_word(&b, &w) != 0) break;
+        s_binary.words[got] = w;
         sum = (uint16_t)(sum + w);
     }
-    if (read_word(&b, &checksum) != 0) {
+    if (got < words || read_word(&b, &checksum) != 0) {
+        /* The file ends inside the block, in a word, or before the checksum. Lane 2 (nd-lang
+         * docs/measurements/bpun-short-block-2026-12-14.md, probes LBT LBO LBK LBW, and
+         * CONFIGURATIO-C08, INSTRUCTION-B, MEMTOF-2326A, RONNY): LOAD-BINARY and PLACE-BINARY
+         * print END OF FILE framed as the others, the words read so far ARE in memory (GOTO-USER
+         * 100 ran them; the words after them kept what was there), nothing is started, and an
+         * empty GOTO-USER afterwards ran from the address it had before, not from the start in
+         * the preamble. S3CP writes 144330B at 071035B before the block (L07 carve); why the
+         * measured default stays the old one was not read in the code. */
         free(data);
-        binary_clear();
-        return not_measured(why, why_max, "a :BPUN that ends before its checksum (not measured)");
+        if (load) {
+            mon_session()->goto_known = goto_known_before;
+            mon_session()->goto_address = goto_before;
+        }
+        s_binary.place = got > 0;
+        s_binary.address = address;
+        s_binary.count = got;
+        mon_print_error_text(MON_ERR_END_OF_FILE);
+        mon_command_put_text("\r\n");
+        return s_binary.place ? MON_COMMAND_BINARY : MON_COMMAND_DONE;
     }
     free(data);
     s_binary.place = true;

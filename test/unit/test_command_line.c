@@ -3215,6 +3215,75 @@ static void binary_commands(void)
 #undef PRE
 }
 
+/* A :BPUN whose file ends before its block does: the block head says count words, the file holds the first
+ * n of the letter program (bpun above) and then, when odd is set, one byte more; no checksum, no action word. */
+static void short_bpun(const char *host, const char *preamble, uint16_t address, uint16_t count, char ch, int n,
+                       bool odd)
+{
+    const uint16_t w[5] = {(uint16_t)(0170400u | (unsigned char)ch), 0171001u, 0153002u, 0153000u, 0153000u};
+    char path[256];
+    (void)snprintf(path, sizeof path, "%s/%s", s_root, host);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    (void)fputs(preamble, f);
+    (void)fputc('!', f);
+    const uint16_t head[2] = {address, count};
+    for (int i = 0; i < 2; i++)
+    {
+        (void)fputc(head[i] >> 8, f);
+        (void)fputc(head[i] & 0377, f);
+    }
+    for (int i = 0; i < n; i++)
+    {
+        (void)fputc(w[i] >> 8, f);
+        (void)fputc(w[i] & 0377, f);
+    }
+    if (odd)
+    {
+        (void)fputc(1, f);
+    }
+    (void)fclose(f);
+}
+
+/* One short-block command: END OF FILE framed, the n words read placed at 100B, nothing started. */
+static void short_block(const char *line, uint32_t n)
+{
+    const int r = type(line, NULL, NULL, NULL);
+    const MonBinary *b = mon_command_binary();
+    const int ok = r == MON_COMMAND_BINARY && strcmp(s_out, NL "END OF FILE" NL NL) == 0 && b != NULL && b->place &&
+                   !b->start && b->address == 0100u && b->count == n && b->words != NULL &&
+                   (b->words[0] & 0377u) != 0u;
+    if (!ok)
+    {
+        printf("got %d [%s] %s\n", r, s_out, s_step.why);
+    }
+    check(ok, line);
+}
+
+/* A :BPUN that ends inside its block or before its checksum, on lane 2 (nd-lang
+ * docs/measurements/bpun-short-block-2026-12-14.md, probes LBT LBO LBK LBW): END OF FILE, the words read so
+ * far placed, no start; LOAD-BINARY LBT's preamble start 300B is not GOTO-USER's default afterwards (an empty
+ * GOTO-USER ran from 100B, the GOTO-USER before it). */
+static void binary_short_block(void)
+{
+#define PRE(start) NL "001000/" NL "000000" NL "125001" NL start NL "001000"
+    short_bpun("LANE2/LBT.BPUN", PRE("000300"), 0100u, 020u, 'Y', 5, false);
+    short_bpun("LANE2/LBO.BPUN", PRE("000100"), 0100u, 020u, 'O', 5, true);
+    short_bpun("LANE2/LBK.BPUN", PRE("000100"), 0100u, 5u, 'K', 5, false);
+    short_bpun("LANE2/LBW.BPUN", PRE("000100"), 0100u, 5u, 'W', 3, false);
+    binary("GOTO-USER 100", NULL, "", false, 0u, true, 0100u);
+    short_block("LOAD-BINARY LBT", 5u);
+    binary("GOTO-USER ,", NULL, "", false, 0u, true, 0100u);   /* not LBT's 300B */
+    short_block("LOAD-BINARY LBO", 5u);
+    short_block("LOAD-BINARY LBK", 5u);
+    short_block("LOAD-BINARY LBW", 3u);
+    short_block("PLACE-BINARY LBT", 5u);
+#undef PRE
+}
+
 /* A :BPUN the @ prompt's program look-up found is read as LOAD-BINARY reads it
  * (mon_command_load_binary_path; sintranx BUGS S98). LOAD-BINARY never reads the action word after
  * the checksum (S3CP 071001B-071106B; lane 2 started ACCOUNTS-2183A, DUMPFL-2327A, F32-EXTR-2232B,
@@ -3356,6 +3425,7 @@ int main(void)
     friends();
     list_rt_commands();
     binary_commands();
+    binary_short_block();
     binary_program();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
