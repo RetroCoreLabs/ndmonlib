@@ -4596,14 +4596,25 @@ size_t mon_file_host_write(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
     return file_put(entry, buf, n);
 }
 
+/* SINTRAN III keeps a file in whole pages of 2048 bytes: a block read reaches to the end of the
+ * page that holds the file's last byte, and the first block past that page is 022B No such page.
+ * nd-lang probe FLB on lane 2 (docs/measurements/file-last-page-lane2-2026-12-14.md): MON 7B on a
+ * file of 8483 bytes, block size 512, gave blocks 16-19 (bytes 8192-10239) and 022B for block 20;
+ * MAC-1628C reads its source this way. On the disc the bytes after the byte count are what the
+ * page holds (lane 2 printed leftover bytes there); the host file holds only the file's bytes, so
+ * they are given as 0, as 117B does (MONPO). An empty file has no page: every block is 022B. */
 int mon_file_read_block(OpenFileEntry* entry, uint32_t block, uint8_t* buf, uint32_t n) {
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
     const long long offset = (long long)block * n;
     if (fseek(entry->host_file, 0, SEEK_END) != 0) return MON_ERR_TRANSFER_ERROR;
     const long long size = (long long)ftell(entry->host_file);
-    if (offset >= size) return MON_ERR_NO_SUCH_PAGE;   /* 022B No such page (MONPF 07) */
-    if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
-    size_t got = file_get(entry, buf, n);
+    const long long pages_end = (size + 2047) / 2048 * 2048;
+    if (offset >= pages_end) return MON_ERR_NO_SUCH_PAGE;   /* 022B No such page (MONPF 07, FLB 16) */
+    size_t got = 0;
+    if (offset < size) {
+        if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
+        got = file_get(entry, buf, n);
+    }
     if (got < n) {
         if (ferror(entry->host_file)) {
             clearerr(entry->host_file);
@@ -4654,6 +4665,20 @@ int mon_file_size(OpenFileEntry* entry, uint32_t* size) {
     if (end < 0 || fseek(entry->host_file, keep, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
     *size = (uint32_t)end;
     return 0;
+}
+
+int mon_file_bytes_in_file(OpenFileEntry* entry, uint32_t* count) {
+    *count = 0;
+    if (entry->max_bytes_set) {
+        *count = entry->object_entry.bytes_in_file;
+        return 0;
+    }
+    return mon_file_size(entry, count);
+}
+
+void mon_file_set_bytes_in_file(OpenFileEntry* entry, uint32_t count) {
+    entry->object_entry.bytes_in_file = count;
+    entry->max_bytes_set = true;   /* the close applies this length to the host file */
 }
 
 int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, const uint8_t* buf,

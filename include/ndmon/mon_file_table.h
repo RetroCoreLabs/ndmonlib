@@ -721,6 +721,15 @@ int mon_nd500_transfer_area(uint32_t address, uint32_t count);
 /* The number of bytes in an open file (its host file). 0, or a SINTRAN error code. */
 int mon_file_size(OpenFileEntry* entry, uint32_t* size);
 
+/* The file's byte count as GetBytesInFile (62B) gives it: the count set by 73B or by a write at
+ * the byte pointer (mon_file_set_bytes_in_file) when one was set, else the host file's length.
+ * 0, or MON_ERR_FILE_NOT_OPEN / MON_ERR_TRANSFER_ERROR. */
+int mon_file_bytes_in_file(OpenFileEntry* entry, uint32_t* count);
+
+/* Sets the byte count of an open file (73B SetMaxBytes, a 120B write at the byte pointer); the
+ * close cuts the host file to it. */
+void mon_file_set_bytes_in_file(OpenFileEntry* entry, uint32_t count);
+
 int mon_file_read_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, uint8_t* buf,
                      uint32_t n, uint32_t* got);
 

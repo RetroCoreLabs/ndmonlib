@@ -116,6 +116,8 @@ calling:
     measured:
       - what: 'With 76B at 400B words: the scratch file 100B block 0 after a 10B wrote it skipped and gave the 400B words written (the word after them untouched); block 5 skipped with what the scratch file held; a new file, empty, block 0: P+1 with 022B; a block written there (2) read back, a block not written (1) skipped with words nobody wrote; 101B (not open) 132B, 1 (the terminal) 133B. A, T and X as loaded on the skip return; D not changed.'
         evidence: 'nd-lang tools/image/nd100-probes/MONPF.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, 2026-11-30 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7), cases 02 to 05, 07, 11, 12'
+      - what: 'A file of 8483 bytes (5 pages) opened with access 2, 76B not called: blocks 20B-23B (bytes 8192-10239) skipped with the page''s bytes, the ones after the byte count being what the disc page held before; block 24B P+1 with 022B, the area untouched, X as loaded.'
+        evidence: 'nd-lang tools/image/nd100-probes/FLA.MAC, FLB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), two boots, 2026-12-14 (nd-lang docs/measurements/file-last-page-lane2-2026-12-14.md section 1)'
     available: true
     params:
       - {name: FileNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT FILNO'}}
@@ -135,3 +137,8 @@ changes:
     old: (none)
     new: 'The calling block: ND-100 measured (nd-lang probe MONPF); no ND-500 form (not measured)'
     why: 'FTN-2090I reads its scratch file with 7B in nd100x shell mode (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7); the ndmonlib handler was a stub that gave error -1'
+  - date: '2026-12-14'
+    field: calling.nd100.measured, emulation
+    old: 'A block that starts at or after the host file''s byte count gave 022B.'
+    new: 'Blocks are read to the end of the 2048-byte page that holds the file''s last byte; the first block after that page is 022B No such page. A file of 8483 bytes, block size 512: blocks 16-19 skipped, block 20 P+1 with 022B (probe FLB cases 12-16). The bytes after the byte count are the disc page''s old bytes on lane 2, 0 here.'
+    why: 'MAC-1628C reads its source with 7B past the byte count inside the last page; lane 2 listed blocks 17-19 as zeros and sintranx stopped at block 17 (nd-lang test-system-layout-2026-12-13.md round 10 (1)); nd-lang docs/measurements/file-last-page-lane2-2026-12-14.md'

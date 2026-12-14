@@ -226,3 +226,8 @@ changes:
     old: 'The size reported is the live host file size, not a cached value.'
     new: 'after 73B the size is the pointer 73B set plus one, before any close (MONQB case 10)'
     why: 'CC-100-A ends its scratch file with 120B, 73B and 74B and CC-COM-100 then reads its size with 62B; the shell gave the host length 64B and CC-COM-100 read a 0 byte as the last character of the source'
+  - date: '2026-12-14'
+    field: emulation
+    old: 'after 73B the size is the pointer 73B set plus one'
+    new: 'also after a 120B write at the byte pointer (block -1): the end of that write (nd-lang probe FLG); a write of 58 bytes at block 0 into a file of 69632 or 10240 bytes leaves the count, on the scratch file and on an ordinary file, before and after a close (FLB 03, 07, 10)'
+    why: 'nd-lang docs/measurements/file-last-page-lane2-2026-12-14.md section 2'

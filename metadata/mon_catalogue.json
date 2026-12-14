@@ -1273,6 +1273,10 @@
       {
        "what": "With 76B at 400B words: the scratch file 100B block 0 after a 10B wrote it skipped and gave the 400B words written (the word after them untouched); block 5 skipped with what the scratch file held; a new file, empty, block 0: P+1 with 022B; a block written there (2) read back, a block not written (1) skipped with words nobody wrote; 101B (not open) 132B, 1 (the terminal) 133B. A, T and X as loaded on the skip return; D not changed.",
        "evidence": "nd-lang tools/image/nd100-probes/MONPF.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, 2026-11-30 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 7), cases 02 to 05, 07, 11, 12"
+      },
+      {
+       "what": "A file of 8483 bytes (5 pages) opened with access 2, 76B not called: blocks 20B-23B (bytes 8192-10239) skipped with the page's bytes, the ones after the byte count being what the disc page held before; block 24B P+1 with 022B, the area untouched, X as loaded.",
+       "evidence": "nd-lang tools/image/nd100-probes/FLA.MAC, FLB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), two boots, 2026-12-14 (nd-lang docs/measurements/file-last-page-lane2-2026-12-14.md section 1)"
       }
      ],
      "note": null
@@ -1310,11 +1314,16 @@
      "date": "2026-11-30",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "10B",
@@ -5348,6 +5357,11 @@
      "date": "2026-12-01",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -8206,7 +8220,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_120B_WriteToFile.c",
-   "stop_sites": 3,
+   "stop_sites": 4,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -8245,7 +8259,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_120B_at_pointer_sets_end"
+   ],
    "variants": null,
    "changes": [
     {
@@ -8257,11 +8273,16 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 10
   },
   {
    "octal": "121B",

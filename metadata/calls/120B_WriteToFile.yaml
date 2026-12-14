@@ -262,3 +262,8 @@ changes:
     old: 'A transfer through a file opened with access 10 stopped the program by name.'
     new: 'Access 10 writes as access 2 (random read or write): FORTRAN-500-K02 wrote block 0 (2048 bytes) of its OPEN STATUS=UNKNOWN file, set the size with 73B (44), and the file on the pack held its 45 bytes; lane 1 now writes the same file byte for byte. Access 11 still stops by name.'
     why: 'nd-lang docs/measurements/fortran500-2026-12-02.md'
+  - date: '2026-12-14'
+    field: emulation (ND-100, block -1)
+    old: 'A write at block -1 raised the byte count only when it ended past it.'
+    new: 'A write at block -1 (at the byte pointer) sets the byte count to the end of the write, also when the file had more bytes; a write at block 0 keeps the count. The scratch file 100B of 69632 bytes, 74B to 0, 35B words: block 0 left 62B at 69632 (FLD 07), block -1 gave 62B 72B and 75B 72B (FLG 07, 10), and the next program found 72B with the old bytes after it (FLC). A write at the pointer that starts after byte 0 and ends before the count was not measured and stops by name.'
+    why: 'CC-100-A writes its text to the scratch file at block -1 and CC-COM-100 reads the count with 62B; sintranx gave the old 10240 and CC-COM-100 read zeros (nd-lang test-system-layout-2026-12-13.md round 10 (3)); nd-lang docs/measurements/file-last-page-lane2-2026-12-14.md section 2'

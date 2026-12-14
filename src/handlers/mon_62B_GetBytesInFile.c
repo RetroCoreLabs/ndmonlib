@@ -58,12 +58,11 @@ MonResult mon_work_62B_GetBytesInFile(MonContext* ctx, MonArgs_62B* a) {
      * 73B sets; CC-100-A ends its scratch file this way and CC-COM-100 then reads it with 62B.
      * Without 73B the host length is given, as before (not measured against SINTRAN for the
      * write calls that do not go through mon_file_note_write, such as 10B). */
-    if (entry->host_file && !entry->max_bytes_set) {
-        long current_pos = ftell(entry->host_file);
-        if (fseek(entry->host_file, 0, SEEK_END) == 0) {
-            bytes_in_file = (uint32_t)ftell(entry->host_file);
-            fseek(entry->host_file, current_pos, SEEK_SET);
-        }
+    /* A 120B write at the byte pointer sets the count the same way (nd-lang probe FLG,
+     * mon_work_120B_WriteToFile). The rule is the file layer's mon_file_bytes_in_file. */
+    if (entry->host_file && mon_file_bytes_in_file(entry, &bytes_in_file) != 0) {
+        mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
+        return MON_ERROR;
     }
 
     mon_log(MON_LOG_DEBUG, MON_ID_62B ": OUT: File %o has %o bytes", file_no, bytes_in_file);

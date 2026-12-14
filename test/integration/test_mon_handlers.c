@@ -5443,6 +5443,61 @@ static void test_503B_keeps_the_terminal_table(void) {
     mon_terminal_state_reset();
 }
 
+/* One ND-100 call with T, A and D as given; the registers after it in *c. */
+static MonResult fl_call(MonContext* ctx, MonNd100* c, uint16_t mon, uint16_t t, uint16_t a, uint16_t d) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->t = t; c->a = a; c->d = d;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = mon;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+/* 120B from an ND-100 program, list at 3000B (file, wait flag, buffer 4000B, block, count). */
+static MonResult fl_120(MonContext* ctx, MonNd100* c, uint16_t fno, uint16_t block, uint16_t words) {
+    static const uint16_t list[] = { 03010, 03011, 04000, 03012, 03013 };
+    for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = list[i];
+    m50_mem[03010] = fno; m50_mem[03011] = 0; m50_mem[03012] = block;
+    m50_mem[03013] = words; m50_mem[03014] = 0;
+    return fl_call(ctx, c, 0120, 0, 03000, 0);
+}
+
+/* The byte count after a 120B that writes at the byte pointer (block -1): it becomes the end of
+ * the write, also when the file had more bytes. nd-lang probes FLD and FLG on lane 2
+ * (docs/measurements/file-last-page-lane2-2026-12-14.md section 2): on the scratch file 100B
+ * with 69632 bytes, 74B to 0, then 120B of 35B words (58 bytes) at block 0 left 62B at 69632
+ * (FLD 07), at block -1 gave 62B 72B and 75B 72B (FLG 07, 10), and the next program found 72B
+ * (FLC). CC-100-A writes its text to 100B so (round 10 log, call #103) and CC-COM-100 reads the
+ * count with 62B. A write at the pointer that starts after byte 0 and ends before the count was
+ * not measured: the program stops by name. */
+static void test_nd100_120B_at_pointer_sets_end(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 120B at the byte pointer sets the byte count (FLD, FLG, lane 2) ==\n");
+    const uint16_t f = (uint16_t)(nd100_open(&ctx, &c, "\"FLG-A\"'", "DATA'", 2) == MON_SUCCESS ? c.a : 0);
+    check(f >= 0100, "50B FLG-A, access 2");
+    for (uint16_t w = 0; w < 0400; w++) m50_mem[04000 + w] = 052501;
+    int ok = 1;
+    for (uint16_t b = 0; b < 8; b++) ok &= fl_120(&ctx, &c, f, b, 0400) == MON_SUCCESS && c.a == 0;
+    check(ok, "120B blocks 0 to 7, 400B words: 4096 bytes");
+    check(fl_call(&ctx, &c, 062, f, 0, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 010000,
+          "62B: 0 10000B");
+    for (uint16_t w = 0; w < 040; w++) m50_mem[04000 + w] = 041102;
+    check(fl_call(&ctx, &c, 074, f, 0, 0) == MON_SUCCESS, "74B to 0 0");
+    check(fl_120(&ctx, &c, f, 0, 035) == MON_SUCCESS && c.a == 0, "120B block 0, 35B words: A 0");
+    check(fl_call(&ctx, &c, 062, f, 0, 0) == MON_SUCCESS && c.a == 0 && c.d == 010000,
+          "62B after a write at block 0: the count is kept, 0 10000B (FLD 07)");
+    check(fl_call(&ctx, &c, 074, f, 0, 0) == MON_SUCCESS, "74B to 0 0 again");
+    check(fl_120(&ctx, &c, f, 0177777, 035) == MON_SUCCESS && c.a == 0, "120B block -1, 35B words: A 0");
+    check(fl_call(&ctx, &c, 062, f, 0, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 072,
+          "62B after a write at the pointer: 0 72B, the end of the write (FLG 07)");
+    check(fl_call(&ctx, &c, 075, f, 07777, 07777) == MON_SUCCESS && c.a == 0 && c.d == 072,
+          "75B: 0 72B (FLG 10)");
+    check(fl_call(&ctx, &c, 074, f, 0, 010) == MON_SUCCESS, "74B to 0 10B");
+    check(fl_120(&ctx, &c, f, 0177777, 2) == MON_ERROR && ctx.halt_requested,
+          "120B at the pointer from byte 10B ending before the count (not measured): stops by name");
+    mon_file_close(f);
+}
+
 static void test_503B_as_sintran(void) {
     MonContext ctx;
     uint32_t fno;
@@ -5460,6 +5515,7 @@ static void test_503B_as_sintran(void) {
     test_nd100_device0_line_reader();
     test_nd100_70B_questions();
     test_nd100_round31();
+    test_nd100_120B_at_pointer_sets_end();
     test_503B_strategy_1_next_breaks();
     test_503B_keeps_the_terminal_table();
 }

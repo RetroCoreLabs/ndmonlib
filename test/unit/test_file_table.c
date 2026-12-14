@@ -17,6 +17,7 @@
 #define _XOPEN_SOURCE 700  /* nftw */
 #include "unit/test_utils.h"
 #include "mon_file_table.h"
+#include "mon_errors.h"
 #include "mon_config.h"
 #include "mon_path.h"
 #include "mon_session.h"
@@ -509,6 +510,37 @@ static void test_type_ahead(void) {
     mon_clear_console_queue();
 }
 
+/* MON 7B ReadBlock reads in whole 2048-byte pages, as SINTRAN III keeps a file: nd-lang probe
+ * FLB on lane 2 (docs/measurements/file-last-page-lane2-2026-12-14.md), a file of 8483 bytes
+ * (5 pages, bytes 0-10239), block size 512: blocks 16-19 (8192-10239) gave the skip return,
+ * block 20 gave 022B No such page. The bytes after the byte count are what the disc page holds
+ * (lane 2: leftover bytes on a page SINTRAN gave the file; 0 on a page of a file put on the pack);
+ * the host file holds only the file's bytes, so here they are 0. MAC-1628C reads its source this
+ * way (nd-lang test-system-layout-2026-12-13.md, round 10 (1)). */
+static void test_read_block_last_page(void) {
+    write_seed_file("LASTPAGE.DATA", 8483);
+    int fno = mon_file_open("LASTPAGE", "DATA", ACCESS_RAND_RDWR);
+    check(fno >= 64, "random open of the 8483-byte file");
+    if (fno < 64) return;
+    OpenFileEntry* e = mon_file_table_get(fno);
+    uint8_t buf[512];
+    memset(buf, 0x55, sizeof buf);
+    check(mon_file_read_block(e, 16u, buf, 512u) == 0, "block 16 (bytes 8192-8703) is read");
+    check(buf[290] == (uint8_t)('A' + (8482 % 26)) && buf[291] == 0 && buf[511] == 0,
+          "block 16: the file's last byte at 290, then 0");
+    for (uint32_t b = 17u; b <= 19u; b++) {
+        memset(buf, 0x55, sizeof buf);
+        const int rc = mon_file_read_block(e, b, buf, 512u);
+        check(rc == 0 && buf[0] == 0 && buf[511] == 0, "blocks 17-19, inside the last page: zeros");
+    }
+    check(mon_file_read_block(e, 20u, buf, 512u) == MON_ERR_NO_SUCH_PAGE,
+          "block 20, the first past the last page: 022B No such page");
+    uint32_t size = 0;
+    check(mon_file_size(e, &size) == 0 && size == 8483u, "reading the last page does not grow the file");
+    check(mon_file_close(fno) == 0, "close");
+    check(file_size_of("LASTPAGE.DATA") == 8483, "the host file is still 8483 bytes");
+}
+
 int main(void) {
     printf("File table tests\n");
     setup();
@@ -526,6 +558,7 @@ int main(void) {
     test_feed_typed_line();
     test_type_ahead();
     test_unknown_user_is_047();
+    test_read_block_last_page();
 
     teardown();
 

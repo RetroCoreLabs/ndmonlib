@@ -31,6 +31,7 @@
 #include "mon_file_table.h"
 #include "mon_calling_gen.h"
 #include <stdio.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -71,12 +72,39 @@ MonResult mon_work_120B_WriteToFile(MonContext* ctx, MonArgs_120B* a) {
     }
     if (n) mon_area_get(&a->Buff, buf, n);
     const uint32_t bs = entry->block_size ? entry->block_size : DEFAULT_BLOCK_SIZE;
+    const bool at_pointer = (int32_t)a->BlockNo == -1;
+    const uint32_t start = entry->current_position;
+    if (at_pointer && start != 0u) {
+        /* A write at the byte pointer sets the byte count to its end (below). Measured only from
+         * byte 0; one that starts later and ends before the count stops by name. */
+        uint32_t count = 0;
+        if (mon_file_bytes_in_file(entry, &count) != 0) {
+            free(buf);
+            mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
+            return MON_ERROR;
+        }
+        if ((uint64_t)start + n < count) {
+            free(buf);
+            mon_request_halt(ctx, "WriteToFile (120B) from an ND-100 program at the byte pointer, starting after byte 0 and ending before the byte count, was not measured on SINTRAN III");
+            return MON_ERROR;
+        }
+    }
     /* count 0 at block 0 changed nothing (MONPR 04); count 0 at block 3 grew the file (MONPR 03) */
     const int e = mon_file_write_at(entry, (int32_t)a->BlockNo, bs, buf, n);
     free(buf);
     if (e != 0) {
         mon_set_error(ctx, e);
         return MON_ERROR;
+    }
+    if (at_pointer) {
+        /* Block -1 (at the byte pointer): the byte count becomes the end of the write, also when
+         * the file had more bytes; at block 0 the count is kept. nd-lang probes FLD and FLG on
+         * lane 2 (docs/measurements/file-last-page-lane2-2026-12-14.md section 2): the scratch
+         * file 100B of 69632 bytes, 74B to 0, 35B words: block 0 left 62B at 69632, block -1 gave
+         * 62B 72B, and the next program found 72B. CC-100-A writes its text so before
+         * CC-COM-100 reads the count with 62B (nd-lang test-system-layout-2026-12-13.md round 10
+         * (3)). The bytes after the count stay in the file, as lane 2 read them back (FLC). */
+        mon_file_set_bytes_in_file(entry, start + n);
     }
     mon_set_success(ctx);
     return MON_SUCCESS;

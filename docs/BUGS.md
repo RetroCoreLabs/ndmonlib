@@ -8,6 +8,25 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M141 - the file layer: the last page of a file and a write at the byte pointer (partly built, 2026-12-14)
+
+Measured on lane 2 (nd-lang probes FLA, FLB, FLC, FLD, FLE, FLG, docs/measurements/file-last-page-lane2-2026-12-14.md),
+from the compiler byte comparison of round 10 (nd-lang test-system-layout-2026-12-13.md (1), (3)). Built, with
+tests (5 checks failed before): 7B reads every block that starts inside the page holding the file's last
+byte, the first block after it is 022B (mon_file_read_block); a 120B write at the byte pointer (block -1) from
+an ND-100 program sets the byte count to the end of the write (CC-100-A's scratch file), 62B gives it.
+
+Open:
+- A 120B write at the byte pointer that starts after byte 0 and ends before the byte count: stops by name.
+- The bytes after the byte count inside the last page are the disc page's old bytes on lane 2 (FLB printed
+  them); the host file holds only the file's bytes, so they read as 0. MAC's listing of a source put by
+  ndtool matches (zeros there too).
+- 1B on a file opened with access 2 gave 124B on lane 2 (FLB 20-25): byte reads past the count inside the
+  last page were not measured; 74B to 10239 on that file skipped.
+- Whether the close of an ordinary file cuts the bytes after a count set by a write at the pointer (the
+  host file is cut, as after 73B) was not measured.
+- The ND-500 120B entry at block -1: not measured, unchanged.
+
 ## M140 - Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number built; TERMINAL-STATUS, DELETE-USERS-FILES, 273B and the rest open (open, 2026-12-14)
 
 Measured on lane 2 (nd-lang probes MPAZ and MONRK, command files M31A as LANE2 and M31B as SYSTEM,
