@@ -18,8 +18,12 @@ Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, private pack copy, SYSTEM o
   A D T X as loaded, 0 basic time units gone (MQXA, MQXB, MQXD).
 - **104B open:** a negative count (177777B) with unit type 0 or 5 (MQXC, MQXE): no `@` within 40 s and again
   within 90 s; after the ESCAPE the console showed only `@`, not even the program's first line, so what SINTRAN
-  did is not known. Still stops by name. The 12 PICDISP programs of the test system pass a list at A 105641B
-  whose values were not read, so whether they need this case is not known.
+  did is not known. Still stops by name. The PICDISP programs do not use it (next point).
+- **104B in the 12 PICDISP programs, built:** their monitor-call logs (`PICDISP-01` to `-09`, `-11`, `-12`,
+  `-22`) all show the same 104B, right after the program's own "Open error of TAG-NAMES-nn:TAGN": A the address
+  of a list whose two entries point at one word holding 0, so count 0 with unit type 0 - case MQXA, built in
+  3bbd72f (nd-lang `docs/measurements/moncall-60b-104b-users-monb2-2026-12-14.md` section 1). Their round-11
+  stop came from a sintranx build older than 3bbd72f.
 - **67B from an ND-100 program, built:** another terminal of the pack with nobody logged in on it (44B, 45B, 7,
   47B, and 46B from MPAZ; 77B from MONLA): the skip, A 270B, D T X as loaded. A terminal with a user logged in
   on it, and every other device, still stop by name (M115).
@@ -30,7 +34,32 @@ Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, private pack copy, SYSTEM o
   programs need their own run after a fresh log-in to show their real first stop.
 - **44B GetUserEntry of UTILITY, open, data:** the test system's USERS.JSON has no `ndfs.*` keys for UTILITY (21 of its 25 users have no
   `ndfs.enter_count`); the values must come from a real pack, not be made up.
-- **60B N500M from an ND-100 program, open:** no handler at all (6 programs). Not started in this round.
+- **60B N500M from an ND-100 program, open:** measured, not built - see M143.
+
+## M143 - 60B N500M from an ND-100 program: measured on lane 2, not built, waits for a decision (open, 2026-12-14)
+
+Six programs of the test system stop at "MON 60B from an ND-100 program is not built". Measured on lane 2
+(SINTRAN III VSX/500 L on nd100x with its ND-5000, private pack copy, SYSTEM on terminal 1), nd-lang probes
+`tools/image/nd100-probes/MRVA.MAC` to `MRVG.MAC`, nd-lang
+`docs/measurements/moncall-60b-104b-users-monb2-2026-12-14.md`.
+
+- **What the programs pass** (A points at a list of addresses, the first the function code; manual
+  ND-60.136.04A chapter 10, NDInsight carve `mon-analysis/60B-N500M/`): NFS-PLACE-FS-A00, NFS-PLACE-PC-A00,
+  NFS-PLACE-PM-A00, ND-500-MON-J and SYSTEM-CONFIG start with function 15B (reserve an ND-500 process);
+  OEP-PERFO-A00 with function 0B (read register 5).
+- **Lane 2, 15B and 16B:** the skip return, A 0, D 0, T and X as loaded, every time - with zeros and with the
+  two real programs' parameters, a second 15B while reserved, a 16B with nothing reserved, a 15B after a
+  program ended holding a reservation.
+- **Lane 2, the first ND-500 use after a boot starts the ND-500:** at a 0B the terminal showed CR LF,
+  `> Loading Control Store`, `> Loading Swapper`; at a 15B only CR LF. So the CR LF is not 15B's own output.
+- **Lane 2, 0B register 5:** back at P+1 with A and D 002324B as the first ND-500 use after the boot, and
+  002007B after a 15B and 16B in the same log-in. Neither code was looked up.
+- **This library:** no ND-100 handler; 60B from an ND-100 program stops by name. Not built on purpose: every
+  answer above depends on whether SINTRAN has started its ND-500 since the boot, and sintranx has no such start
+  (it runs each ND-500 program on a machine of its own). Copying CR LF or 002324B against 002007B without that
+  state would copy output, not the mechanism.
+- **Open decision:** how sintranx models the ND-500 start - question 8 on nd-lang's test-system plan page.
+  Not known either: what the two 0B codes mean.
 
 ## M141 - the file layer: the last page of a file and a write at the byte pointer (partly built, 2026-12-14)
 
