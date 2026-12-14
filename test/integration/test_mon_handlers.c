@@ -8134,6 +8134,22 @@ static void test_nd100_232B(void) {
               c.a == 056 && c.d == 022 && c.t == 033 && c.x == 0100 && !user_file_there("OTHER", "R7B.DATA"),
           "ND-100 232B SYSTEM renaming another user's file that is not there: 056B at P+1, D T X as loaded (MB7C)");
     mon_config_set_current_user("TESTUSER");
+    /* nd-lang probe MBC1 on lane 2 (docs/measurements/monb12-2026-12-14.md section 1): run by LANE2 the answers
+     * are those of SYSTEM - 056B for another user's file that is not there, 070B for one that is there. The user
+     * does not decide, and neither does the way in: RENAME-FILE at the @ prompt gave the same two answers. */
+    m50_text(0100, "(OTHER)R7Q:DATA'");
+    check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 056 && c.d == 022 && c.t == 033 && c.x == 0100,
+          "ND-100 232B a user not SYSTEM renaming another user's file that is not there: 056B at P+1 (MBC1)");
+    m50_text(0100, "(OTHER)R7A:DATA'");
+    check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 070 && c.d == 022 && c.t == 033 && c.x == 0100 && user_file_there("OTHER", "R7A.DATA") &&
+              !user_file_there("OTHER", "R7B.DATA"),
+          "ND-100 232B a user not SYSTEM renaming another user's file: 070B at P+1, the file kept (MBC1)");
+    m50_text(0100, "(SYSTEM)R7Q:DATA'");
+    check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 056 && c.d == 022 && c.t == 033 && c.x == 0100,
+          "ND-100 232B a user not SYSTEM renaming SYSTEM's file that is not there: 056B at P+1 (MBC1)");
 
     /* not measured for 232B: a refused new name stops by name */
     m50_text(0100, "R2B:DATA'");

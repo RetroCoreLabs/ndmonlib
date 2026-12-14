@@ -406,7 +406,13 @@ static void rename_file(void)
     told("RENAME-FILE XX:DATA,Y_Y", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
     told("RENAME-FILE XX:DATA,YY:DATA;1", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
     told("RENAME-FILE XX:DATA,A2345678901234567", NULL, NULL, NL "TOO LONG PARAMETER" NL);
+    /* another user's file: looked up first, then NOT DIRECTORY ACCESS (nd-lang probe MBC1 on lane 2, LANE2 and
+     * SYSTEM alike: RENAME-FILE (SYSTEM)NOSUCH:DATA gave NO SUCH FILE NAME, (UTILITY)R7A:DATA there gave NOT
+     * DIRECTORY ACCESS; docs/measurements/monb12-2026-12-14.md section 1) */
+    told("RENAME-FILE (SYSTEM)XX:DATA,YY:DATA", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    file("SYSTEM/XX.DATA");
     told("RENAME-FILE (SYSTEM)XX:DATA,YY:DATA", NULL, NULL, NL "NOT DIRECTORY ACCESS" NL);
+    check(there("SYSTEM/XX.DATA") && !there("SYSTEM/YY.DATA"), "another user's file keeps its name");
     told("RENAME-FILE NOSUCH:DATA,YY:DATA", NULL, NULL, NL "NO SUCH FILE NAME" NL);
     told("RENAME-FILE ,YY:DATA", NULL, NULL, NL "AMBIGUOUS FILE NAME" NL);
     told("RENAME-FILE XX:DATA;1,YY:DATA", NULL, NULL, "");

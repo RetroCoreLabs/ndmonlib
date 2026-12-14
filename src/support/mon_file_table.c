@@ -1265,14 +1265,11 @@ int mon_file_rename(const char* spec, const char* new_name, const char* new_type
     /* A file of another user is looked up first: 232B from SYSTEM of (UTILITY)R7A:DATA gave 056B with no such
      * file and 070B (NOT DIRECTORY ACCESS) with the file there (nd-lang probe MB7C on lane 2,
      * docs/measurements/monb7-2026-12-14.md section 3); SSY-SERVER-A05's rename of (ND-OPERATIONS)SSY-SYSF-A04:DATA,
-     * not there, gave 056B on lane 2 (docs/measurements/monb11-2026-12-14.md section 2). That is SYSTEM; LANE2's
-     * RENAME-FILE (SYSTEM)XX:DATA,YY:DATA gave NOT DIRECTORY ACCESS (test_command_line), so another user still
-     * gets 070B before the lookup. Whether the user or the way in (232B, the @ prompt) makes that difference was
-     * not measured: SYSTEM at the @ prompt and another user through 232B are not measured (BUGS.md M137). */
-    const char* const cur = mon_config_get_current_user();
-    const bool system_user = cur && strcasecmp(cur, "SYSTEM") == 0;
-    r = find_existing(spec, system_user ? 0 : MON_ERR_NOT_DIRECTORY_ACCESS, "DATA", &fn, me_upper, found, sizeof found,
-                      why, why_max);
+     * not there, gave 056B on lane 2 (docs/measurements/monb11-2026-12-14.md section 2). Neither the user nor the
+     * way in changes it: run by SYSTEM and by LANE2, 232B and RENAME-FILE at the @ prompt alike gave NO SUCH FILE
+     * NAME for (UTILITY)NOSUCH:DATA and (SYSTEM)NOSUCH:DATA, and NOT DIRECTORY ACCESS for (UTILITY)R7A:DATA there
+     * (nd-lang probe MBC1, docs/measurements/monb12-2026-12-14.md section 1). */
+    r = find_existing(spec, 0, "DATA", &fn, me_upper, found, sizeof found, why, why_max);
     if (r) return r;
     if (fn.user[0] && strcmp(fn.user, me_upper) != 0) return MON_ERR_NOT_DIRECTORY_ACCESS;
     if (!host_name_type(found, was, sizeof was))

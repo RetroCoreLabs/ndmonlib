@@ -90,8 +90,8 @@
     "score": 17
    },
    {
-    "octal": "124B",
-    "name": "ForceReserve",
+    "octal": "122B",
+    "name": "ReserveResource",
     "score": 16
    }
   ]
@@ -8685,6 +8685,10 @@
       {
        "what": "Device 377B input part wait flag 0, 310B input part wait flag 0, and 377B input part wait flag 1: back at P+1 at once with A 177777B each time (the calls of BACKUP-SERV-I02, -I05, P-BACKUP-SERV-I and PICDISP-07). The ND-500 sweep MC28 had reserved 255 and 200 (input) with wait flag 1; why the ND-100 program got 177777B is not known (ndmonlib BUGS M2).",
        "evidence": "nd-lang tools/image/nd100-probes/MONMC.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-commands/MCF2.cmds, 2026-12-11 (nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)"
+      },
+      {
+       "what": "Device 1363B input part (the device PICDISP-07/08/09 ask for, after 140B gave them 177777B), wait flag 1 and wait flag 0: back at P+1 at once with A 177777B both times; 140B of 1363B, input and output part: A 177777B.",
+       "evidence": "nd-lang tools/image/nd100-probes/MPEA.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-nd100.sh, 2026-12-14 (nd-lang docs/measurements/mon37-lane2-2026-12-14.md section 1)"
       }
      ],
      "note": null
@@ -8785,11 +8789,16 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 15
+   "complexity": 16
   },
   {
    "octal": "123B",
@@ -14889,6 +14898,10 @@
       {
        "what": "As SYSTEM, a file of another user that is not there: 056B (NO SUCH FILE NAME) at P+1, D T X as loaded (MB7C's build run, no file on UTILITY: N 000056 000022 000033 000017); SSY-SERVER-A05 as SYSTEM renaming (ND-OPERATIONS)SSY-SYSF-A04:DATA, not there, printed SPRINT server error: 56 (octal). The file is looked up before the 070B of another user's file.",
        "evidence": "nd-lang docs/measurements/monb7-2026-12-14.md section 3 (the build run of MB7C) and docs/measurements/monb11-2026-12-14.md section 2 (SSY-SERVER-A05 on lane 2, ND-OPERATIONS on the pack with no files)"
+      },
+      {
+       "what": "Run by LANE2 and by SYSTEM alike (the program on its own user): (UTILITY)NOSUCH:DATA 056B, (UTILITY)R7A:DATA there 070B (the file kept), (SYSTEM)NOSUCH:DATA 056B, all at P+1, D T loaded. RENAME-FILE at the @ prompt gave the same for both users: NO SUCH FILE NAME for (UTILITY)NOSUCH:DATA and (SYSTEM)NOSUCH:DATA, NOT DIRECTORY ACCESS for (UTILITY)R7A:DATA. Neither the user nor the way in decides between 056B and 070B: the file is looked up first, for every user.",
+       "evidence": "nd-lang tools/image/nd100-probes/MBC1.MAC with tools/image/lane2-commands/MBC1.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), nd-lang docs/measurements/monb12-2026-12-14.md section 1"
       }
      ],
      "note": null
@@ -14944,11 +14957,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 10
+   "complexity": 11
   },
   {
    "octal": "233B",
