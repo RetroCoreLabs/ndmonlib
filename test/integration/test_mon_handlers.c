@@ -9168,6 +9168,16 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     m50_mem[0110] = 0310;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
     check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 310B input, wait flag 0: A 177777B (MONMC J)");
+    /* MPEA (lane 2, SYSTEM on terminal 1, 2026-12-14; nd-lang docs/measurements/mon37-lane2-2026-12-14.md): 1363B
+     * input part, the device PICDISP-07/08/09 ask for, wait flag 1 and wait flag 0: P+1 with A 177777B both times,
+     * back at once */
+    m50_mem[0110] = 01363; m50_mem[0130] = 1;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 1363B input, wait flag 1: A 177777B (MPEA B)");
+    m50_mem[0130] = 0;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 1363B input, wait flag 0: A 177777B (MPEA E)");
+    m50_mem[0110] = 0310;
     m50_mem[0110] = 0377; m50_mem[0130] = 1;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
     check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 377B input, wait flag 1: A 177777B (MONMC K)");
