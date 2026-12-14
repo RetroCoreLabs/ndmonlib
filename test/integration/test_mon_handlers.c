@@ -9536,6 +9536,13 @@ static void test_nd100_315B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 315B, ND-100 form (nd-lang MONLB, MONLC) ==\n");
     memset(m50_mem, 0, sizeof m50_mem);
+    /* MONLB and MONLC ran as SYSTEM, a background program */
+    MonSession* ses = mon_session();
+    MonRtProgram* const old_rt = ses->rt_program;
+    char saved_user[sizeof ses->user];
+    memcpy(saved_user, ses->user, sizeof saved_user);
+    ses->rt_program = NULL;
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
     static const struct { uint16_t fn, p2, p3, p4, code; const char* what; } rows[] = {
         { 0, 0, 0, 0, 0174, "function 0: 174B (MONLB f)" },
         { 013, 1, 0, 0, 0174, "function 13B: 174B (MONLC m)" },
@@ -9564,6 +9571,26 @@ static void test_nd100_315B(void) {
           "ND-100 315B function 4 LAMU 3: not measured, stops by name (M116)");
     check(lamu_call(&ctx, &c, 1, 1, 0, 0) == MON_ERROR && ctx.halt_requested,
           "ND-100 315B function 1 (create): not built, stops by name (M116)");
+
+    /* User TCP-IP, an ordinary user made with CREATE-USER by SYSTEM on lane 2 (nd-lang
+     * lane2-commands/MT51.cmds, probes MONLF and MONLE, docs/measurements/monb5-2026-12-14.md):
+     * function 12B gave 25B at P+1, D T X and the cells as loaded, for every Para set tried. */
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "TCP-IP");
+    static const uint16_t tcp_rows[][3] = { {0, 0, 0}, {0, 6, 0272}, {0, 1, 0100} };
+    for (size_t i = 0; i < sizeof tcp_rows / sizeof tcp_rows[0]; i++) {
+        char w[160];
+        snprintf(w, sizeof w, "ND-100 315B function 12B %oB %oB %oB as TCP-IP: 25B at P+1 (MONLF, MONLE)",
+                 (unsigned)tcp_rows[i][0], (unsigned)tcp_rows[i][1], (unsigned)tcp_rows[i][2]);
+        check(lamu_call(&ctx, &c, 012, tcp_rows[i][0], tcp_rows[i][1], tcp_rows[i][2]) == MON_ERROR && c.skip == 0 &&
+                  c.a == 025 && c.d == 022 && c.t == 033 && c.x == 044 && m50_mem[0312] == tcp_rows[i][1] &&
+                  m50_mem[0313] == tcp_rows[i][2] && !ctx.halt_requested, w);
+    }
+    check(lamu_call(&ctx, &c, 011, 0, 0, 0) == MON_ERROR && ctx.halt_requested,
+          "ND-100 315B function 11B as TCP-IP: not measured for that user, stops by name (M116)");
+    check(lamu_call(&ctx, &c, 010, 1, 0, 0) == MON_ERROR && c.a == 0300 && !ctx.halt_requested,
+          "ND-100 315B function 10B as TCP-IP: no user check (carve), 300B as for SYSTEM");
+    memcpy(ses->user, saved_user, sizeof saved_user);
+    ses->rt_program = old_rt;
 }
 
 
@@ -9576,13 +9603,6 @@ static void* wake_case_thread(void* arg) {
     if (w->use_wake) mon_wait_stop(&w->flag, 1);
     else __atomic_store_n(&w->flag, 1, __ATOMIC_RELEASE);
     return NULL;
-    /* MONLB and MONLC ran as SYSTEM, a background program */
-    MonSession* ses = mon_session();
-    MonRtProgram* const old_rt = ses->rt_program;
-    char saved_user[sizeof ses->user];
-    memcpy(saved_user, ses->user, sizeof saved_user);
-    ses->rt_program = NULL;
-    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
 }
 static int64_t wake_case_ms(struct wake_case* w, int64_t timeout_ms, MonWaitResult* r) {
     pthread_t th;
@@ -9611,26 +9631,6 @@ static void test_wait_time_wake(void) {
 }
 
 
-
-    /* User TCP-IP, an ordinary user made with CREATE-USER by SYSTEM on lane 2 (nd-lang
-     * lane2-commands/MT51.cmds, probes MONLF and MONLE, docs/measurements/monb5-2026-12-14.md):
-     * function 12B gave 25B at P+1, D T X and the cells as loaded, for every Para set tried. */
-    (void)snprintf(ses->user, sizeof ses->user, "%s", "TCP-IP");
-    static const uint16_t tcp_rows[][3] = { {0, 0, 0}, {0, 6, 0272}, {0, 1, 0100} };
-    for (size_t i = 0; i < sizeof tcp_rows / sizeof tcp_rows[0]; i++) {
-        char w[160];
-        snprintf(w, sizeof w, "ND-100 315B function 12B %oB %oB %oB as TCP-IP: 25B at P+1 (MONLF, MONLE)",
-                 (unsigned)tcp_rows[i][0], (unsigned)tcp_rows[i][1], (unsigned)tcp_rows[i][2]);
-        check(lamu_call(&ctx, &c, 012, tcp_rows[i][0], tcp_rows[i][1], tcp_rows[i][2]) == MON_ERROR && c.skip == 0 &&
-                  c.a == 025 && c.d == 022 && c.t == 033 && c.x == 044 && m50_mem[0312] == tcp_rows[i][1] &&
-                  m50_mem[0313] == tcp_rows[i][2] && !ctx.halt_requested, w);
-    }
-    check(lamu_call(&ctx, &c, 011, 0, 0, 0) == MON_ERROR && ctx.halt_requested,
-          "ND-100 315B function 11B as TCP-IP: not measured for that user, stops by name (M116)");
-    check(lamu_call(&ctx, &c, 010, 1, 0, 0) == MON_ERROR && c.a == 0300 && !ctx.halt_requested,
-          "ND-100 315B function 10B as TCP-IP: no user check (carve), 300B as for SYSTEM");
-    memcpy(ses->user, saved_user, sizeof saved_user);
-    ses->rt_program = old_rt;
 /* C5: a console that turns typed letters into capitals itself hears of each change of 52B bit 0 and
  * of the escape character (ConsoleIO.capitals_changed), and turns bytes with mon_capital_when_typed. */
 static int  s_caps_calls;
