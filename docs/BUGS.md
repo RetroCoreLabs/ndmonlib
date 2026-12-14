@@ -64,24 +64,32 @@ Measured, not built (each still stops by name):
 - 167B AttachSegment (GRAFS:BPUN, A the address of the segment number): not measured; reentrant segments.
 - 5B ReadScratchFile: OEB-BCKUP-A00 now stops at 273B before it; the ND-100 form is not measured.
 
-## M139 - 323B: a page a reentrant subsystem's first call leaves out of its areas is "not in memory"; NOTIS-BG stops there (open, 2026-12-14)
+## M139 - 323B: a page a reentrant subsystem's first call leaves out of its areas, never written (fixed 72b5ad5; parts open, 2026-12-14)
 
 What SINTRAN III does (lane 2, nd-lang `tools/image/lane2-commands/NBG.cmds` on a copy of ND5000.IMG with user
 NOTIS and the sintranx test root's BG-UI0/1/2-EN-C04:PROG and BG-148-EN-C04:NDPF): NOTIS-BG made as
-BG-100-DUMP-C:MODE makes it (segments 132B-134B, 120, 57 and 60 pages, LOGAD 100B, FLAG 121B, the same as
-sintranx makes), started, terminal type answered 93: it draws its menu ("Cannot find the BG-PRINTERS file ...",
-"BG: Create  Work-area  Archive  Services"). No USER-ENVIRONMENT is needed for that.
+BG-100-DUMP-C:MODE makes it (segments 132B-134B, 120, 57 and 60 pages, LOGAD 100B, FLAG 121B), started, terminal
+type answered 93: it draws its menu ("Cannot find the BG-PRINTERS file ...", "BG: Create  Work-area  Archive
+Services"). The program's first 323B is its own segment over (0, 77B) and (110B, 60B), clear flag 1; call page 101B
+(002000B) is in neither area and was never written.
 
-What this library does (sintranx build-20261214-0058, MON log of the same start): NOTIS-BG's first 323B is its
-own segment over (0, 77B) and (110B, 60B), clear flag 1 (subsystem_first). Call page 101B (data address
-002000B) is in neither area and was not written, so swap_never_written makes its entry "not in memory". Call #96,
-117B ReadFromFile of file 100B into 002000B, answers 22B (MON_ERR_NO_SUCH_PAGE), and the program then stops:
-"page fault at P=032371B, address 002000B". NOTIS-DRAW-B stops the same way (P=143740B, address 002000B).
+Fixed in 72b5ad5: such a page goes back to the program as its own usable page through the host hook
+nd100_page_unwritten (nd100x 215ab39 fills it with zeros); without the hook 323B stops by name. Checked on sintranx
+(nd-lang test-system-layout page, round 25; ndmonlib 4410298, nd100x 89b6ac6): NOTIS-BG draws the same menu as lane 2
+and the Create line `Chart-description  Data-table  Page`; NOTIS-IR-SW-G prints its banner
+`NOTIS-IR-100 - Ver. G03 - 1987-11-01` and then stops at 122B (device 1223B, input, wait flag 0 from an ND-100
+program, not measured), not on a page fault.
 
-Not known: what such a page holds on SINTRAN III. The five-page probes MONSV/MONSW/MONSX read "words no one
-wrote" there, and the program runs on. Where SINTRAN's page fault takes the page from (the program's swap file,
-never written) is not carved, and neither is file 100B's 22B. Next: carve the page-fault path after SPLRE (the
-5PAGF handling for a page whose entry REPT cleared), and measure what NOTIS-BG's 117B of file 100B gets on lane 2.
+What the page holds, measured (nd-lang `lane2-commands/SVF.cmds`, probe MONSV as subsystem MONSVSUB, round 25):
+the first run after log-in and a run after FL1 had filled Bank 1 words 2000B-177777B both read 000000B at case 2
+(page 2, word 4000B), and case 3's 222 was not there at the next run's case 2. So the page is not the memory the
+earlier program left (lane C's rule for a :PROG's own bank, nd100x 1c792da, does not apply to it), and zeros match.
+
+Open:
+- Only the first word of the page was read. The rest of the page is not measured.
+- The 2026-12-09 MONSV run read 044602B there (case 2), after DUMP-PROGRAM-REENTRANT of three probes and runs of
+  other probes as files; where that word came from is not known. SINTRAN's page-fault path for such a page (5PAGF
+  after SPLRE) is not carved.
 
 ## M138 - 200B XFDMM: the task memory limit, what is not measured (open, 2026-12-14)
 
