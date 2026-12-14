@@ -17,7 +17,7 @@ loaded after every call: 1B to 22B skip with 14 words of 0; 24B to 37B, 40B, 77B
 DISC-75MB-1 (capacity 110121B pages, sector size 1000B, flags 2001B, transfer routine 030346B, semaphore LDN 515B);
 10000B, 20000B, 77776B, 77777B, 177777B skip with words that are not a name entry. Built: the first two groups.
 Still stops by name: index 0 and 100000B (what sintranx's disc answers is the owner's decision, nd-lang
-test-system-layout question 21), 23B and every index not measured, the odd high indexes (what SINTRAN reads there was
+test-system-layout question 22), 23B and every index not measured, the odd high indexes (what SINTRAN reads there was
 not found), and the ND-500 form (not measured).
 
 ## M152 - 206B TerminationHandling: built for an ND-100 background and RT program; the ND-500 form open (open, 2026-12-14)
