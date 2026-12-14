@@ -3751,6 +3751,8 @@ code changed: the test now expects `m50n-a` 015B and `M50N-X` 001B `A` 015B. Not
 STRNG ctrl-A branch at 041447B..041453B (SOUTB with 136B) is not taken on lane 2 (no `^` was
 printed); why was not followed.
 
+Measured on lane 2 on 2026-12-14 (nd-lang probes ESPLB, ESPLE, ESPLF, `tools/image/nd100-probes/`, `docs/measurements/core-round29-2026-12-14.md` section 3): a 1-bank background program that gives MON 33B AltPageTable (A 240B) and then 323B SegmentNo 0 with area 1 (0, 47B) stops with `ERROR 15 AT 12; ILLEGAL SEGMENT NUMBER`, `SEGMENT NO.: 0`, whether area 2 is (144B, 2) or (0, 0). The same 323B without the MON 33B before it is answered at P+1 (probe ESPLA). So the limit CCHLIMS gets in T depends on the page table the program has switched to. ndmonlib answers the call at P+1 in both cases (sintranx ran PESPLE on with no error). Not built: where SPLRE takes T from is not carved.
+
 ## M46 - LIST-FILES, COPY-FILE and program names at the prompt: what is not measured (open)
 
 Built 2026-12-02 from what SINTRAN III VSX/500 L printed at the @ prompt on lane 2, logged in
