@@ -158,8 +158,13 @@ Measured, not built (each still stops by name):
   asks `? ` on the terminal. Which files a name matches (an exact name against its abbreviations) is not settled.
   INSTALL-UNIQ stops earlier in sintranx: its own ENTER def_user line fails first.
 - LIST-DIRECTORIES-ENTERED through 70B (INST-BASY-I05): ",TERMINAL" printed CR LF, CR LF,
-  `DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE`, CR LF; P+1. The form INST-BASY-I05 gives (a name and a TEMP file)
-  was not measured.
+  `DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE`, CR LF; P+1. The form INST-BASY-I05 gives, measured 2026-12-14 with a
+  file that is not there (nd-lang probe MPBR case 02, docs/measurements/lane-b-round7-2026-12-14.md section 4):
+  `LIST-DIRECTORIES-ENTERED 210337,(SYSTEM)TEMP-FILE-37D:TEMP` printed NO SUCH FILE NAME, P+1, A D T X as loaded;
+  with the file there (INST-BASY-I05 makes it first) not measured.
+- SET-TEMPORARY-FILE through 70B with a comma after the command word (ADA-INST-DD-A00,
+  `SET-TEMPORARY-FILE,"(SYSTEM)INSTALL-ADA:TEMP"`): built 2026-12-14 for a name in quotes, as lane 2 gave it (MPBR
+  case 03: nothing printed, P+1, the file made); a comma before a name not in quotes still stops by name.
 - 167B AttachSegment (GRAFS:BPUN, A the address of the segment number): not measured; reentrant segments.
 
 ## M139 - 323B: a page a reentrant subsystem's first call leaves out of its areas, never written (fixed 72b5ad5; parts open, 2026-12-14)

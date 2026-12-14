@@ -419,14 +419,23 @@ static int run_set_temporary_file(const Fields* f, const char* text, char* why, 
  *     (L07 carve, NDInsight mon-analysis/233B-SetTemporaryFile/README.md section 2; mon_file_set_temporary_new);
  *   M5MACIMG:DATA, not in quotes, a file with a type: CR LF, FILE TYPE ALREADY DEFINED, CR LF;
  *   MOZW1:DATA, not in quotes, no such file (probe MOZW): CR LF, NO SUCH FILE NAME, CR LF.
- * Each came back at P+1 with A D T X as loaded. Not measured, so stopped by name: a name not in quotes that
- * is marked (nothing above shows what a program then sees), and a name in quotes with something after it. */
+ * Each came back at P+1 with A D T X as loaded. A comma as the separator after the command word
+ * (SET-TEMPORARY-FILE,"(SYSTEM)INSTALL-ADA:TEMP", the line of ADA-INST-DD-A00; nd-lang probe MPBR case 03,
+ * docs/measurements/lane-b-round7-2026-12-14.md section 4): the same as a space, no such file: nothing
+ * printed, P+1, A D T X as loaded, the file there afterwards. Not measured, so stopped by name: a name not in
+ * quotes that is marked (nothing above shows what a program then sees), and a name in quotes with something
+ * after it. */
 static int set_temporary_from_program(const char* params, char* why, size_t why_max) {
     char name[FIELD_MAX];
     const char* p = params ? params : "";
     size_t n = 0;
     int r;
     while (*p == ' ') p++;
+    if (*p == ',' && p[1] == '"') {
+        /* the one separator after the command word before a name in quotes (MPBR 03; M99: the code that takes
+         * it is not read, and a comma before a name not in quotes was not measured, so that one still stops) */
+        p++;
+    }
     if (*p != '"') {
         Fields f;
         memset(&f, 0, sizeof f);

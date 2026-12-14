@@ -682,6 +682,12 @@ static void test_capitals(void) {
                         "MPAE 1: a file that is there, in quotes: FILE ALREADY EXISTS");
             expect_text(st, " \"TMPNEW:TEMP\"", MON_COMMAND_DONE, "\r\nFILE ALREADY EXISTS\r\n",
                         "MPAE 2: the same with no user part");
+            /* nd-lang probe MPBR case 03 (ADA-INST-DD-A00's line, docs/measurements/lane-b-round7-2026-12-14.md
+             * section 4): SET-TEMPORARY-FILE,"(SYSTEM)INSTALL-ADA:TEMP", a comma after the command word, no such
+             * file: nothing printed, P+1, A D T X as loaded, and the file was on the pack afterwards */
+            expect_text(st, ",\"(LANE2)TMPCOM:TEMP\"", MON_COMMAND_DONE, "",
+                        "MPBR 03: a comma, then a new file in quotes: nothing printed");
+            check(exists("LANE2", "TMPCOM.TEMP"), "MPBR 03: TMPCOM:TEMP made");
             expect_text(st, " mozw1:data", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
                         "MOZW 2: not in quotes, no such file: NO SUCH FILE NAME");
             file("LANE2", "TMPOLD.DATA", "");
