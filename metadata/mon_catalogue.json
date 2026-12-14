@@ -19557,7 +19557,7 @@
    "bugs": [
     {
      "id": "M139",
-     "title": "323B: a page a reentrant subsystem's first call leaves out of its areas is \"not in memory\"; NOTIS-BG stops there (open, 2026-12-14)",
+     "title": "323B: a page a reentrant subsystem's first call leaves out of its areas, never written (fixed 72b5ad5; parts open, 2026-12-14)",
      "state": "open"
     },
     {
