@@ -25,12 +25,14 @@ MonResult mon_6B_WriteScratchFile(MonContext* ctx) {
  * 400B words written, the word after them kept; after 76B set the scratch file's block size to 100B words, block 1
  * wrote 100B words; block 10000B the same (MB7D). So 6B is 10B WriteBlock of the scratch file, file 100B (one routine
  * for one operation), as 5B is 7B's. Block 177777B skipped too, and then block 0 held the words written while 5B of
- * block 177777B read zeros (MB7D): not an ordinary block, so a block above 10000B stops by name. */
+ * block 177777B read zeros (MB7D): not an ordinary block, so block 177777B stops by name. Blocks 10001B, 20000B and
+ * 177776B were written and read back as the others, each read giving its own words, block 0 untouched (MB8E, nd-lang
+ * docs/measurements/monb8-2026-12-14.md section 3). */
 MonResult mon_work_6B_WriteScratchFile(MonContext* ctx, MonArgs_6B* a) {
-    if (a->BlockNumber > 010000u) {
+    if (a->BlockNumber > 0177776u) {
         static char reason[120]; /* halt_reason is kept as a pointer */
         /* BUGS.md M150 */
-        snprintf(reason, sizeof reason, "WriteScratchFile (6B) block %oB: a block above 10000B was not measured",
+        snprintf(reason, sizeof reason, "WriteScratchFile (6B) block %oB: block 177777B is not an ordinary block (SINTRAN III wrote block 0)",
                  (unsigned)a->BlockNumber);
         mon_request_halt(ctx, reason);
         return MON_ERROR;

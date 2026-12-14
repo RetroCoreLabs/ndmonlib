@@ -35,7 +35,7 @@ attach, and attaching needs the page work of 323B (core lane). GRAFS:BPUN stops 
 round 14, A 167130B; the segment it passes was not read). The ND-500 entry stops by name (no ND-500 form in the
 manual).
 
-## M150 - 6B WriteScratchFile: the ND-100 form built for blocks up to 10000B; above 10000B and the ND-500 form open (open, 2026-12-14)
+## M150 - 6B WriteScratchFile: the ND-100 form built for blocks up to 177776B; block 177777B and the ND-500 form open (open, 2026-12-14)
 
 Measured on lane 2 as SYSTEM (nd-lang probe MB7B, docs/measurements/monb7-2026-12-14.md section 2): T the block, X
 the area; blocks 0, 3 and 7777B skipped with A D T X as loaded and 5B/7B read the words back; with the block size 76B
@@ -43,7 +43,9 @@ set, the words of that size. Built as 10B WriteBlock of file 100B (OEB-BCKUP-A00
 by name: a block above 10000B, and 6B from an ND-500 program (no form measured). Probe MB7D (lane 2, SYSTEM, a fresh
 pack): 6B at 10000B wrote and 5B read it back; 6B at 177777B skipped, after which block 0 held the words written,
 5B of block 177777B skipped with zeros, and 5B of 7777B (not written) gave 022B. So 177777B is not an ordinary
-block; what SINTRAN does with it (and with 10001B to 177776B) is not known.
+block. Probe MB8E (lane 2, SYSTEM, a fresh pack, docs/measurements/monb8-2026-12-14.md section 3): blocks
+10001B, 20000B and 177776B written and read back as the others, block 0 kept; built. What SINTRAN does with block
+177777B is not known: it still stops by name.
 
 ## M149 - a shortened program name: several :PROG of SYSTEM, and one own :PROG against several of SYSTEM, built; the rest open (part open, 2026-12-14)
 
