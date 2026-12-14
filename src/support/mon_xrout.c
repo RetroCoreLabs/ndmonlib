@@ -1173,7 +1173,12 @@ static int serve_one(MonXmsg *k, const char **why)
         const int has_p3 = letter_int(b, n, 3, &p3);
         if (!has_p2 && (!has_p3 || p3 == 1u)) return serve_name(k, b, name, len, 1, 0u, why);
         if (!has_p2 || !has_p3 || p3 != 1u) {
-            snprintf(text, sizeof text, "XROUT: XSCRS %s without parameter 2 and parameter 3 = 1: not measured", name);
+            if (!has_p3)
+                snprintf(text, sizeof text, "XROUT: XSCRS %s with parameter 2 (%u) and no parameter 3: not measured", name,
+                         (unsigned)seats);
+            else
+                snprintf(text, sizeof text, "XROUT: XSCRS %s with parameter 3 = %u%s: not measured", name, (unsigned)p3,
+                         has_p2 ? "" : " and no parameter 2");
             *why = text;
             return MON_XMSG_NOT_BUILT;
         }

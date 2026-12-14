@@ -708,7 +708,7 @@ static void test_xrout_xscrs(void)
     static const uint8_t no_p3[16] = {0123, 0120, 0, 014, 0377, 5, '*', 'C', 'H', 'A', 'T', 0, 2, 2, 0, 020};
     CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
     CHECK(letter(k, SERVER, sp, no_p3, 16u, 0u, &msg, &why) == MON_XMSG_NOT_BUILT);
-    CHECK(why && strstr(why, "XSCRS") != NULL);
+    CHECK(why && strstr(why, "XSCRS *CHAT with parameter 2 (16) and no parameter 3") != NULL);
     mon_xmsg_stop(k);
 
     /* XSCRS without parameter 2: parameter -1 alone (nd-lang probes MXRA, MXRF, MXRG *XFTG on lane 2) and
