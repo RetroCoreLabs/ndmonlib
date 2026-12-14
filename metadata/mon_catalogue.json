@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 73,
+  "open_bugs": 74,
   "cpu": {
    "nd100": {
     "calls_with_form": 119,
@@ -8370,8 +8370,8 @@
    "bugs": [
     {
      "id": "M147",
-     "title": "120B WriteToFile from an ND-100 program on a file not opened for random write (partly built, 2026-12-14)",
-     "state": "not stated"
+     "title": "120B WriteToFile from an ND-100 program on a file not opened for random write (part open, 2026-12-14)",
+     "state": "open"
     }
    ],
    "tests": [
