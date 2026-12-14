@@ -187,6 +187,13 @@ typedef struct MonContext {
     uint32_t (*nd100_pit_read)(void* cpu, unsigned pit, unsigned page);
     int (*nd100_page_own_copy)(void* cpu, unsigned pit, unsigned page, uint16_t protect, char* why,
                                size_t why_max);
+    /* nd100_page_unwritten: page table `pit`, entry `page` goes back to the program's own page (the one the
+     * overlay took that entry from, mon_323B), with the words of a swap area this run never wrote. Lane 2
+     * (nd-lang probes MONSV, MONSW, MONSX, docs/measurements/reentrant-subsystem-start-2026-12-09.md section 7):
+     * such a page reads words no one in the run wrote and is usable (222 written there read back 222). On a
+     * host whose swap area is new for every run those words are 0; where lane 2's words come from is not
+     * carved (ndmonlib BUGS M139). 0, or -1 with why. NULL: 323B stops by name for such a page. */
+    int (*nd100_page_unwritten)(void* cpu, unsigned pit, unsigned page, char* why, size_t why_max);
 
     /* Control flow signals (set by handler or dispatcher) */
     int halt_requested;         /* Request CPU halt (MON 0B LEAVE) */

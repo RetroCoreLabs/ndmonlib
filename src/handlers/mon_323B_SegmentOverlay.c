@@ -80,12 +80,24 @@ static unsigned entry_of(unsigned p) { return (p + 0100u) & 077u; }
  * the run wrote (nd-lang five-page probes MONSV, MONSW, MONSX,
  * docs/measurements/reentrant-subsystem-start-2026-12-09.md section 7: 011546B in page 1, 044602B in page 2,
  * 172761B in page 3, 050055B in page 4, the same word in each page across programs, run as a subsystem and as a
- * file). Where those words come from is not measured, and no host here has them (the page faults that fill the
- * page tables after SPLRE are not carved). Here the entry is "not in memory" (WPM, RPM and FPM 0, ND-110
- * Functional Description chapter 3 page 89), so the program stops on a page fault if it touches the page, and runs
- * on if it never does. */
-static void swap_never_written(MonContext* ctx, unsigned p) {
-    ctx->nd100_pit_write(ctx->cpu, pit_of(p), entry_of(p), 0u, 0u);
+ * file). The page is usable: 222 written into it read back 222 (MONSV case 3), and SINTRAN III L drew NOTIS-BG's
+ * menu after its program read a file into such a page (117B into 002000B, call page 101B; nd-lang
+ * docs/measurements/notis-bg-start-lane2-2026-12-14.md). Where those words come from is not carved (the page
+ * faults that fill the page tables after SPLRE are not carved). Here the entry goes back to the program's own page
+ * with the words of a swap area this run never wrote (the host's nd100_page_unwritten: 0 on a host whose swap
+ * area is new for every run; BUGS M139). */
+static int swap_never_written(MonContext* ctx, unsigned p, char* why, size_t why_max) {
+    char reason[160];
+    if (!ctx->nd100_page_unwritten) {
+        snprintf(why, why_max, "323B SegmentOverlay: page %o goes back to the program with no swap copy written; "
+                               "this host cannot give it such a page", p); /* BUGS.md M45 */
+        return -1;
+    }
+    if (ctx->nd100_page_unwritten(ctx->cpu, pit_of(p), entry_of(p), reason, sizeof reason) != 0) {
+        snprintf(why, why_max, "323B SegmentOverlay: page %o not given back: %s", p, reason);
+        return -1;
+    }
+    return 0;
 }
 
 /* A reentrant segment over the program (every step with its source):
@@ -187,7 +199,8 @@ static int undo(MonContext* ctx, const MonProgram* prog, const MonArgs_323B* kee
         }
         /* no swap copy written (probes MONSV case 4, MONSW case 4, MONSX cases 4 and 5): swap_never_written */
         if (!prog->swap_written) {
-            swap_never_written(ctx, p);
+            if (swap_never_written(ctx, p, why, why_max) != 0)
+                return -1;
             continue;
         }
         if (ctx->nd100_page_back(ctx->cpu, pit_of(p), entry_of(p), reason, sizeof reason) != 0) {
@@ -232,14 +245,15 @@ static int subsystem_first(MonContext* ctx, const MonProgram* prog, unsigned seg
             continue;
         /* a segment page outside the areas the program has not written goes back to the program, no swap copy
          * written (probe MONSV case 2: page 2 read 044602B) */
-        if (((ctx->nd100_pit_read(ctx->cpu, pit_of(p), entry_of(p)) >> 16) & 0100000u) == 0u)
-            swap_never_written(ctx, p);
+        if (((ctx->nd100_pit_read(ctx->cpu, pit_of(p), entry_of(p)) >> 16) & 0100000u) == 0u &&
+            swap_never_written(ctx, p, why, why_max) != 0)
+            return -1;
     }
     /* an area page past the segment's pages: 0 before the call, words no one wrote after it (probe MONST as a
      * subsystem, section 6) */
     for (unsigned p = 0; p < 0200u; p++) {
-        if (in_areas(p, a) && (p < nfirst || p >= nfirst + n->pages))
-            swap_never_written(ctx, p);
+        if (in_areas(p, a) && (p < nfirst || p >= nfirst + n->pages) && swap_never_written(ctx, p, why, why_max) != 0)
+            return -1;
     }
     if (overlay(ctx, seg, a, false, false, why, why_max) != 0)
         return -1;

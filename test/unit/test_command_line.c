@@ -1650,6 +1650,17 @@ static int fake_page_back(void *cpu, unsigned pit, unsigned page, char *why, siz
     return 0;
 }
 
+/* nd100_page_unwritten: the entry back to the program's own page, the words of a swap area never written */
+#define UNW (((uint32_t)0160000u << 16) | 07777u)
+static unsigned s_unwritten;
+static int fake_page_unwritten(void *cpu, unsigned pit, unsigned page, char *why, size_t why_max)
+{
+    (void)cpu; (void)why; (void)why_max;
+    s_unwritten++;
+    s_pit[pit & 15u][page & 63u] = UNW;
+    return 0;
+}
+
 static uint32_t fake_pit_read(void *cpu, unsigned pit, unsigned page);
 static MonResult overlay_call(int hooks, unsigned seg, unsigned f1, unsigned n1, unsigned f2, unsigned n2)
 {
@@ -1661,6 +1672,7 @@ static MonResult overlay_call(int hooks, unsigned seg, unsigned f1, unsigned n1,
         ctx.nd100_swap_write = fake_swap_write;
         ctx.nd100_page_back = fake_page_back;
         ctx.nd100_pit_read = fake_pit_read;
+        ctx.nd100_page_unwritten = hooks == 2 ? NULL : fake_page_unwritten;
     }
     MonArgs_323B a;
     memset(&a, 0, sizeof a);
@@ -1774,9 +1786,11 @@ static void segment_overlay(void)
     rt->w[MON_RT_RSEGM] = 0132;
     s_page_backs = 0;
     /* nd-lang probes MONSW case 4 and MONSX case 5 (docs/measurements/reentrant-subsystem-start-2026-12-09.md
-     * section 7): back to 0 with no swap copy written, the area pages read words no one wrote: not in memory here */
-    check(overlay_call(1, 0, 0, 0100, 0101, 055) == MON_SUCCESS && s_page_backs == 0 && pit_only(1, 0, 0, 0),
-          "323B 0 back with no swap copy written: the area pages not in memory, no swap copy used");
+     * section 7): back to 0 with no swap copy written, the area pages read words no one wrote: unwritten pages here */
+    s_unwritten = 0;
+    check(overlay_call(1, 0, 0, 0100, 0101, 055) == MON_SUCCESS && s_page_backs == 0 && s_unwritten == 070 &&
+              s_pit[1][0] == UNW && s_pit[1][067] == UNW && s_pit[1][070] == 0u,
+          "323B 0 back with no swap copy written: the area pages the program's own, from a swap area never written");
     rt->w[MON_RT_RSEGM] = 0;
     memset(s_pit, 0, sizeof s_pit);
     /* DSD (two banks): segment page k at the call's page k; page 100B on is page table 2 */
@@ -1922,9 +1936,9 @@ static void subsystem_overlay(void)
     s_pit[1][2] = ((uint32_t)0160000u << 16) | 02u;
     prog->own_copy_of[2] = 0134u;
     check(overlay_call(1, 0134, 2, 1, 4, 1) == MON_SUCCESS && s_pit[1][2] == (((uint32_t)060000u << 16) | 0202u) &&
-              s_pit[1][1] == 0u && s_pit[1][4] == (((uint32_t)060000u << 16) | 0204u) && rt->w[MON_RT_RSEGM] == 0134,
+              s_pit[1][1] == UNW && s_pit[1][4] == (((uint32_t)060000u << 16) | 0204u) && rt->w[MON_RT_RSEGM] == 0134,
           "MONSQ case 4: the same segment over (2, 1), (4, 1): page 2 in both, the own copy dropped for the segment's "
-          "page; page 1 not in memory");
+          "page; page 1 unwritten");
     prog->own_copy_of[2] = 0;
     check(subsystem_start() == 0, "started again");
     for (unsigned k = 0; k < 64u; k++)
@@ -1936,11 +1950,11 @@ static void subsystem_overlay(void)
           "MONSU: its own segment over page 1 only: page 0, the program's own copy, kept; page 1 the segment's");
     /* nd-lang probe MONSV case 2 (docs/measurements/reentrant-subsystem-start-2026-12-09.md section 7): a segment page
      * outside the areas that the program has not written read words no one wrote after the call: the page is given
-     * back to the program from a swap copy that was never written, so its entry is "not in memory" (WPM, RPM and FPM
-     * 0: a page fault when the program touches it). */
-    check(subsystem_start() == 0 && overlay_call(1, 0134, 0, 0100, 0101, 055) == MON_SUCCESS && s_pit[2][0] == 0u &&
+     * back to the program from a swap copy that was never written: its own page, the words of a swap area never
+     * written (nd100_page_unwritten; the page is usable, MONSV case 3). */
+    check(subsystem_start() == 0 && overlay_call(1, 0134, 0, 0100, 0101, 055) == MON_SUCCESS && s_pit[2][0] == UNW &&
               s_pit[2][1] == (((uint32_t)060000u << 16) | 0301u),
-          "the products' call (0, 100B), (101B, 55B): page 100B, still the segment's and not written, not in memory");
+          "the products' call (0, 100B), (101B, 55B): page 100B, still the segment's and not written, unwritten");
     /* nd-lang probe MONSZ case 2 (docs/measurements/reentrant-subsystem-other-segment-2026-12-11.md section 1): the subsystem's first 323B names DS1D (2, 2), (100B, 0): the area pages
      * read DS1D's words (the 333 written into page 3 gone), a page of its own segment outside the areas that it had
      * written kept its copy (page 1: 444), one it had not written read a word no one wrote (page 4: 050055B). */
@@ -1949,13 +1963,13 @@ static void subsystem_overlay(void)
     s_pit[1][3] = ((uint32_t)0160000u << 16) | 010u;
     check(overlay_call(1, 0132, 2, 2, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0132 &&
               s_pit[1][2] == (((uint32_t)060000u << 16) | 0202u) && s_pit[1][3] == (((uint32_t)060000u << 16) | 0203u) &&
-              s_pit[1][1] == (((uint32_t)0160000u << 16) | 07u) && s_pit[1][4] == 0u,
+              s_pit[1][1] == (((uint32_t)0160000u << 16) | 07u) && s_pit[1][4] == UNW,
           "MONSZ case 2: another segment in the first call: its area pages DS1D's, page 1 keeps the own copy, page 4 "
-          "not in memory");
+          "from a swap area never written");
     /* MONST as a subsystem: area pages past its one-page segment read 0 before the call and words no one wrote
-     * after it (section 6): not in memory, as a page from a swap copy never written. */
-    check(subsystem_start() == 0 && overlay_call(1, 0134, 0, 0100, 0100, 060) == MON_SUCCESS && s_pit[2][057] == 0u,
-          "an area page past the segment's 110 pages: not in memory (lane 2 read words no one wrote)");
+     * after it (section 6): a page from a swap copy never written. */
+    check(subsystem_start() == 0 && overlay_call(1, 0134, 0, 0100, 0100, 060) == MON_SUCCESS && s_pit[2][057] == UNW,
+          "an area page past the segment's 110 pages: unwritten (lane 2 read words no one wrote)");
     rt->w[MON_RT_RSEGM] = 0;
     prog->subsystem_segment = 0;
     prog->subsystem_whole = false;
@@ -1967,8 +1981,8 @@ static void subsystem_overlay(void)
 /* 323B from a program started as a reentrant subsystem when pages go back to the program and no swap copy was ever
  * written: lane 2, nd-lang five-page probes MONSV, MONSW and MONSX, each run as a subsystem and as a file
  * (docs/measurements/reentrant-subsystem-start-2026-12-09.md section 7). Such a page read words no one in the run
- * wrote (011546B, 044602B, 172761B, 050055B); here its entry is "not in memory" (0), so the program stops on a
- * page fault if it touches it. A page the program has its own copy of (WPM) keeps it when it leaves the areas; a
+ * wrote (011546B, 044602B, 172761B, 050055B) and was usable; here its entry goes back to the program's own page
+ * with the words of a swap area never written (nd100_page_unwritten, UNW). A page the program has its own copy of (WPM) keeps it when it leaves the areas; a
  * page that comes into new areas gets the segment's page, its own copy dropped. */
 static void subsystem_swap_unwritten(void)
 {
@@ -1986,15 +2000,15 @@ static void subsystem_swap_unwritten(void)
           "MONSV case 2: its own segment over pages 1 and 4: P+1, the segment's words there");
     check(s_pit[1][0] == (P | 0u) && s_pit[1][3] == (P | 3u),
           "MONSV case 2: pages 0 and 3, written, keep their copies");
-    check(s_pit[1][2] == 0u && s_pit[1][5] == 0u && s_pit[2][055] == 0u,
-          "MONSV case 2: segment pages outside the areas, not written (page 2 read 044602B): not in memory");
+    check(s_pit[1][2] == UNW && s_pit[1][5] == UNW && s_pit[2][055] == UNW,
+          "MONSV case 2: segment pages outside the areas, not written (page 2 read 044602B): unwritten");
     s_pit[1][2] = P | 2u;  /* case 3: 222 written into page 2 */
-    check(overlay_call(1, 0134, 2, 1, 4, 1) == MON_SUCCESS && s_pit[1][1] == 0u && s_pit[1][2] == (S | 0202u) &&
+    check(overlay_call(1, 0134, 2, 1, 4, 1) == MON_SUCCESS && s_pit[1][1] == UNW && s_pit[1][2] == (S | 0202u) &&
               s_pit[1][4] == (S | 0204u) && s_pit[1][3] == (P | 3u),
-          "MONSV case 4: the same segment over pages 2 and 4: page 1 not in memory (011546B), page 2 the segment's "
+          "MONSV case 4: the same segment over pages 2 and 4: page 1 unwritten (011546B), page 2 the segment's "
           "(222 gone, 051002B)");
-    check(overlay_call(1, 0134, 1, 1, 4, 1) == MON_SUCCESS && s_pit[1][1] == (S | 0201u) && s_pit[1][2] == 0u,
-          "MONSV case 5: over pages 1 and 4 again: page 1 the segment's, page 2 not in memory (044602B)");
+    check(overlay_call(1, 0134, 1, 1, 4, 1) == MON_SUCCESS && s_pit[1][1] == (S | 0201u) && s_pit[1][2] == UNW,
+          "MONSV case 5: over pages 1 and 4 again: page 1 the segment's, page 2 unwritten (044602B)");
     /* MONSW: back to 0 with no swap copy written */
     check(subsystem_start() == 0, "MONSW started as subsystem");
     s_pit[1][0] = P | 0u;
@@ -2002,8 +2016,8 @@ static void subsystem_swap_unwritten(void)
     check(overlay_call(1, 0134, 1, 1, 4, 1) == MON_SUCCESS, "MONSW case 2");
     s_pit[1][1] = P | 1u;  /* case 3: 111 written into page 1 */
     check(overlay_call(1, 0, 1, 1, 4, 1) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0u && s_pit[1][1] == (P | 1u) &&
-              s_pit[1][4] == 0u && s_page_backs == backs && s_swap_writes == swaps,
-          "MONSW case 4: back to 0, no swap copy written: page 1 keeps 111, page 4 not in memory (050055B)");
+              s_pit[1][4] == UNW && s_page_backs == backs && s_swap_writes == swaps,
+          "MONSW case 4: back to 0, no swap copy written: page 1 keeps 111, page 4 unwritten (050055B)");
     s_pit[1][4] = P | 4u;  /* case 5: 555 written into page 4 (a page fault here: not measured in the shells) */
     check(overlay_call(1, 0134, 1, 1, 4, 1) == MON_SUCCESS && s_pit[1][1] == (S | 0201u) && s_pit[1][4] == (S | 0204u),
           "MONSW case 6: its segment again: pages 1 and 4 the segment's (111 and 555 gone)");
@@ -2014,12 +2028,12 @@ static void subsystem_swap_unwritten(void)
     check(overlay_call(1, 0134, 1, 1, 4, 1) == MON_SUCCESS, "MONSX case 2");
     s_pit[1][1] = P | 1u;
     check(overlay_call(1, 0132, 2, 2, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0132u &&
-              s_pit[1][2] == (S | 0202u) && s_pit[1][3] == (S | 0203u) && s_pit[1][1] == (P | 1u) && s_pit[1][4] == 0u,
+              s_pit[1][2] == (S | 0202u) && s_pit[1][3] == (S | 0203u) && s_pit[1][1] == (P | 1u) && s_pit[1][4] == UNW,
           "MONSX case 4: DS1D over pages 2 and 3: DS1D's words there (333 gone), page 1 keeps 111, "
-          "page 4 not in memory");
-    check(overlay_call(1, 0, 2, 2, 0100, 0) == MON_SUCCESS && s_pit[1][2] == 0u && s_pit[1][3] == 0u &&
+          "page 4 unwritten");
+    check(overlay_call(1, 0, 2, 2, 0100, 0) == MON_SUCCESS && s_pit[1][2] == UNW && s_pit[1][3] == UNW &&
               s_pit[1][1] == (P | 1u),
-          "MONSX case 5: back to 0: pages 2 and 3 not in memory (044602B, 172761B), page 1 keeps 111");
+          "MONSX case 5: back to 0: pages 2 and 3 unwritten (044602B, 172761B), page 1 keeps 111");
     /* MONSY (nd-lang docs/measurements/reentrant-subsystem-start-2026-12-09.md section 8): its own segment back after
      * another one, FILE-RESTORE-A's order (FIRMAI, FIRSUB, FIRMAI with clear flag 0). As subsystem and as file, 111
      * written into page 1 under its own segment still read 111 after DS1D over pages 2-3 and its own segment again. */
@@ -2030,12 +2044,22 @@ static void subsystem_swap_unwritten(void)
     check(violation(040101u) == 1 && s_pit[1][1] == (((uint32_t)0160000u << 16) | 0101u),
           "MONSY case 3: 111 written into page 1: the program's own copy of the segment's page");
     check(overlay_call(1, 0132, 2, 2, 0100, 0) == MON_SUCCESS && s_pit[1][1] == (((uint32_t)0160000u << 16) | 0101u) &&
-              s_pit[1][4] == 0u,
-          "MONSY case 4: DS1D over pages 2 and 3: page 1 keeps 111, page 4 not in memory (050055B)");
+              s_pit[1][4] == UNW,
+          "MONSY case 4: DS1D over pages 2 and 3: page 1 keeps 111, page 4 unwritten (050055B)");
     check(overlay_call(1, 0134, 1, 1, 4, 1) == MON_SUCCESS && s_pit[1][1] == (((uint32_t)0160000u << 16) | 0101u) &&
-              s_pit[1][4] == (S | 0204u) && s_pit[1][2] == 0u && s_pit[1][3] == 0u,
-          "MONSY case 5: its own segment again: page 1 keeps 111, page 4 the segment's 051004B, pages 2 and 3 not in "
-          "memory (044602B, 172761B)");
+              s_pit[1][4] == (S | 0204u) && s_pit[1][2] == UNW && s_pit[1][3] == UNW,
+          "MONSY case 5: its own segment again: page 1 keeps 111, page 4 the segment's 051004B, pages 2 and 3 "
+          "unwritten (044602B, 172761B)");
+    /* NOTIS-BG (BUGS M139; nd-lang docs/measurements/notis-bg-start-lane2-2026-12-14.md): its first 323B is its own
+     * segment over (0, 77B) and (110B, 60B), clear flag 1; it then reads a file into 002000B (call page 101B, in
+     * neither area). SINTRAN III L drew its menu; the page must be usable. */
+    check(subsystem_start() == 0, "NOTIS-BG started as subsystem");
+    check(overlay_call(1, 0134, 0, 077, 0110, 060) == MON_SUCCESS && s_pit[2][1] == UNW && s_pit[2][0] == UNW &&
+              s_pit[2][010] == (S | 0310u) && s_pit[2][056] == UNW && s_pit[1][076] == (S | 0276u),
+          "NOTIS-BG's first 323B: page 101B (002000B) the program's own, usable, from a swap area never written; "
+          "area pages past the segment's 110 pages the same");
+    check(subsystem_start() == 0 && overlay_call(2, 0134, 0, 077, 0110, 060) == MON_ERROR,
+          "a host with no nd100_page_unwritten: 323B stops by name, no page made up");
     rt->w[MON_RT_RSEGM] = 0;
     prog->subsystem_segment = 0;
     prog->subsystem_whole = false;
