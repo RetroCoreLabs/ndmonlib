@@ -183,6 +183,10 @@ int mon_command_enter(const char* params, char* why, size_t why_max);
 /* The date line of LOGOUT, DATCL and the log-in header, with its CR LF. */
 void mon_command_print_date(void);
 
+/* The same date line with no CR LF: what DATCL through 70B from an ND-100 program printed (nd-lang
+ * probe MPBJ case 01, lane 2). */
+void mon_command_print_date_no_end(void);
+
 /* A password command on its way. The host holds it, wipes nothing itself: done wipes it. */
 typedef struct MonPasswordJob {
     char user[32];

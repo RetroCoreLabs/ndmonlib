@@ -292,6 +292,16 @@ static int run_datcl(const Fields* f, const char* text, char* why, size_t why_ma
     return MON_COMMAND_DONE;
 }
 
+/* DATCL through 70B from an ND-100 program (nd-lang probe MPBJ case 01, lane 2, SYSTEM; NEW-SYSTEM gives the
+ * line DATCL after "Time according to Sintran: "): the date line with no CR LF before or after it, back at P+1
+ * with D T X as loaded. Parameters after DATCL were not measured from a program and stop by name. */
+static int datcl_from_program(const char* params, char* why, size_t why_max) {
+    if (params && params[strspn(params, " ")] != '\0')
+        return no(why, why_max, "DATCL from an ND-100 program with a parameter (not measured)");
+    mon_command_print_date_no_end();
+    return MON_COMMAND_DONE;
+}
+
 static int run_create_file(const Fields* f, const char* text, char* why, size_t why_max) {
     const char* name = field(f, 0);
     const char* pages = field(f, 1);
@@ -2632,6 +2642,50 @@ static int run_connect_file(const Fields* f, const char* text, char* why, size_t
     return MON_COMMAND_DONE;
 }
 
+/* CONNECT-FILE through 70B from an ND-100 program (nd-lang probes MPBJ and MPBK, lane 2, SYSTEM; UE-RUN-C03 gives
+ * "CONNECT-FILE (USER-ENVIRONMENT)NEW-MENU-SW:NDPF  90D RX"): nothing printed when opened, back at P+1 with D T X as
+ * loaded. The file number may be decimal with a D after it: 90D opened the file as 132B (MPBK: another file asked
+ * for 132 then got FILE NUMBER ALREADY USED, 133 opened). The same file with the same mode and number again gave an
+ * empty line and FILE NUMBER ALREADY USED (MPBJ 04); no such file NO SUCH FILE NAME (MPBJ 05). The other answers are
+ * those of the @ prompt (run_connect_file). All three parameters must be given: what SINTRAN asks a program for a
+ * missing one was not measured, so that stops by name. */
+static int connect_file_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    char caps[FIELD_MAX * 4];
+    size_t i = 0;
+    memset(&f, 0, sizeof f);
+    for (const char* q = params ? params : ""; *q; q++) {
+        if (i + 1u >= sizeof caps) return no(why, why_max, "CONNECT-FILE with a parameter text this long");
+        caps[i++] = (char)toupper((unsigned char)*q);
+    }
+    caps[i] = '\0';
+    if (cut(caps, &f) != 0) return no(why, why_max, "CONNECT-FILE with parameters that do not fit");
+    if (f.n != 3 || !f.f[0][0] || !f.f[1][0] || !f.f[2][0])
+        return no(why, why_max, "CONNECT-FILE from an ND-100 program without all three parameters (not measured)");
+    {
+        /* A number with D after it: only 90D (132B, MPBK) was measured; any other stops by name. */
+        char* num = f.f[1];
+        const size_t len = strlen(num);
+        if (len > 1u && num[len - 1u] == 'D') {
+            if (strcmp(num, "90D") != 0)
+                return no(why, why_max, "CONNECT-FILE with a decimal file number other than 90D (not measured)");
+            (void)snprintf(num, FIELD_MAX, "%o", 90u);
+        }
+    }
+    {
+        long n = 0;
+        const int code = access_code(f.f[2]);
+        char path[512], text2[200];
+        if (code >= 0 && octal(f.f[1], &n) && n >= 0100 && n <= 0177 && strchr(f.f[0], ':') && f.f[0][0] != '"' &&
+            mon_file_host_path(f.f[0], "", path, sizeof path, text2, sizeof text2) == 0) {
+            const OpenFileEntry* e = &mon_session()->open_files[n - FILE_NUMBER_MIN];
+            if (e->in_use && strcmp(e->host_path, path) == 0 && e->access_mode == code)
+                return refuse(MON_ERR_FILE_NUMBER_IN_USE);   /* MPBJ 04 */
+        }
+    }
+    return run_connect_file(&f, "", why, why_max);
+}
+
 /* CLOSE-FILE n: FILE NUMBER (OCT): asked (also for "CLOSE-FILE " with a blank). An open file: closed,
  * nothing printed; a number not open (101 again, 105): nothing printed; -1: every file closed, nothing
  * printed; X: an empty line and NOT OCTAL NUMBER. -1 with the scratch file 100B open, numbers outside
@@ -3103,7 +3157,7 @@ static const Row rows[] = {
     {"STOP-TERMINAL", PROMPT, NULL, run_stop_terminal, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED,
      false},
     {"HELP", PROMPT, NULL, run_help, {"COMMAND: ", "OUTPUT FILE: "}, false, false, NULL, JOB_ASKS, false},
-    {"DATCL", PROMPT, NULL, run_datcl, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"DATCL", PROMPT | MON_DOOR_70B_ND100, datcl_from_program, run_datcl, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"WHO-IS-ON", PROMPT, NULL, run_who_is_on, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"TIME-USED", PROMPT, NULL, run_time_used, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"MODE", PROMPT, NULL, run_mode, {"INPUT FILE: ", "OUTPUT FILE: "}, false, false, mode_before_ask, JOB_ASKS, false},
@@ -3148,7 +3202,7 @@ static const Row rows[] = {
     {"DELETE-BATCH-QUEUE-ENTRY", PROMPT, NULL, run_delete_batch_queue_entry, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"LIST-OPEN-FILES", PROMPT, NULL, run_list_open_files, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"CONNECT-FILE", PROMPT, NULL, run_connect_file,
+    {"CONNECT-FILE", PROMPT | MON_DOOR_70B_ND100, connect_file_from_program, run_connect_file,
      {"FILE NAME: ", "FILE NUMBER (OCT): ", "ACCESS MODE (R,W,RW,RX,WX,WA,RC,WC): "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"CLOSE-FILE", PROMPT, NULL, run_close_file, {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},

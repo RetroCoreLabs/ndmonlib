@@ -1546,6 +1546,10 @@ void mon_command_print_date(void) {
     print_date_line(true);
 }
 
+void mon_command_print_date_no_end(void) {
+    print_date_line(false);
+}
+
 int mon_command_who_is_on(const char* params, char* why, size_t why_max) {
     uint32_t last = 0u;
     if (params && params[strspn(params, " \r\n")] != '\0')

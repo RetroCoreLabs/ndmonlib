@@ -2571,6 +2571,46 @@ static void hold_files_batch(void)
     }
     told("CLOSE-FILE -1", NULL, NULL, "");
     told("LIST-OPEN-FILES TERMINAL", NULL, NULL, NL NL);
+    {
+        /* DATCL through 70B from an ND-100 program (nd-lang probe MPBJ case 01, lane 2, SYSTEM; the line NEW-SYSTEM
+         * gives): the date line " 09.34.24     16 DECEMBER   1988" with no CR LF before or after it, back at P+1 */
+        const MonCommandFn fn = mon_command_at_door("DATCL", MON_DOOR_70B_ND100);
+        char why[200] = "";
+        s_n = 0;
+        s_out[0] = '\0';
+        const int r = fn ? fn("", why, sizeof why) : -99;
+        check(r == MON_COMMAND_DONE && s_out[0] == ' ' && strlen(s_out) > 20u && !strchr(s_out, '\r') &&
+                  !strchr(s_out, '\n'),
+              "DATCL from a program: the date line with no CR LF (MPBJ 01)");
+    }
+    {
+        /* CONNECT-FILE through 70B from an ND-100 program (nd-lang probes MPBJ 03 to 05 and MPBK, lane 2, SYSTEM):
+         * 90D is the file number 132B; nothing printed when opened; the same again FILE NUMBER ALREADY USED; another
+         * file asking for 132 FILE NUMBER ALREADY USED, for 133 opened; no such file NO SUCH FILE NAME */
+        static const struct { const char* params; const char* out; int r; } prog[] = {
+            {"CF1:DATA  90D RX", "", MON_COMMAND_DONE},
+            {"CF1:DATA  90D RX", NL "FILE NUMBER ALREADY USED" NL, MON_COMMAND_DONE},
+            {"CF2:DATA 132 RX", NL "FILE NUMBER ALREADY USED" NL, MON_COMMAND_DONE},
+            {"CF2:DATA 133 RX", "", MON_COMMAND_DONE},
+            {"QQJZZ:DATA 91D RX", "", MON_COMMAND_NOT_SUPPORTED},   /* 91D: not measured */
+            {"QQJZZ:DATA 134 RX", NL "NO SUCH FILE NAME" NL, MON_COMMAND_DONE},
+            {"CF1:DATA", "", MON_COMMAND_NOT_SUPPORTED},            /* a parameter left out: not measured */
+        };
+        const MonCommandFn fn = mon_command_at_door("CONNECT-FILE", MON_DOOR_70B_ND100);
+        for (size_t q = 0; q < sizeof prog / sizeof prog[0]; q++) {
+            char why[200] = "", msg[120];
+            s_n = 0;
+            s_out[0] = '\0';
+            const int r = fn ? fn(prog[q].params, why, sizeof why) : -99;
+            (void)snprintf(msg, sizeof msg, "CONNECT-FILE %s from a program (MPBJ, MPBK)", prog[q].params);
+            if (r != prog[q].r || strcmp(s_out, prog[q].out) != 0) printf("got %d [%s] %s\n", r, s_out, why);
+            check(r == prog[q].r && strcmp(s_out, prog[q].out) == 0, msg);
+        }
+        check(mon_session()->open_files[0132 - FILE_NUMBER_MIN].in_use &&
+                  mon_session()->open_files[0133 - FILE_NUMBER_MIN].in_use,
+              "CONNECT-FILE from a program: 132B and 133B open");
+        told("CLOSE-FILE -1", NULL, NULL, "");
+    }
 
     told("DELETE-REENTRANT NOSUCH", NULL, NULL, "NO SUCH NAME" NL);
     asked("DELETE-REENTRANT", NULL, NULL, "NAME: ");
