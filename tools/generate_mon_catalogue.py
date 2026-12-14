@@ -149,7 +149,10 @@ def find_handler_file(octal):
 def collect_tags():
     """Every /* V:<oct>B.<id> */ in src/: {(octal, id): [file:line, ...]}."""
     tags = {}
-    for root, _dirs, files in os.walk(SRC_DIR):
+    for root, dirs, files in os.walk(SRC_DIR):
+        # folders in name order too: os.walk gives them in the file system's order, which differs
+        # between machines, and the file:line lists of a tag follow it
+        dirs.sort()
         files.sort()
         for name in files:
             if not (name.endswith(".c") or name.endswith(".h")):
@@ -168,7 +171,8 @@ def collect_tags():
 def collect_tests():
     """Test functions that are defined and also called (so they run)."""
     names = []
-    for root, _dirs, files in os.walk(TEST_DIR):
+    for root, dirs, files in os.walk(TEST_DIR):
+        dirs.sort()
         files.sort()
         for name in files:
             if not name.endswith(".c"):

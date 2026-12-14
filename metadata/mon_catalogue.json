@@ -47,7 +47,7 @@
    {
     "octal": "200B",
     "name": "XMSGFunction",
-    "score": 120
+    "score": 121
    },
    {
     "octal": "1B",
@@ -12283,6 +12283,11 @@
    },
    "bugs": [
     {
+     "id": "M146",
+     "title": "200B XFSND 003014B with A 4 D 4: TELNET-CLIEN-D01 and FTP-CLIEN-D01 stopped at their XFSMC list (FIXED 2026-12-14)",
+     "state": "fixed"
+    },
+    {
      "id": "M138",
      "title": "200B XFDMM: the task memory limit, what is not measured (open, 2026-12-14)",
      "state": "open"
@@ -12930,7 +12935,7 @@
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 120
+   "complexity": 121
   },
   {
    "octal": "201B",
