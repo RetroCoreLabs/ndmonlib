@@ -120,6 +120,14 @@ docs/measurements/xmsg-round3-lane2-2026-12-14.md). XFGET with bit 15 (IDB-XREF)
   length; none T 0, X 0. Still stopping by name: XFWTF or XFWAK with none waiting, A 0 with no port open, a
   returned message first. Which form ID-TSSERVER-B03 calls is not known. XFSND 020014B (XFHIP alone) to a
   port of this system is built with it (MXRM H). Test test_calling test_200B_xfgst: 12 checks failed before.
+- **An XROUT answer or routed letter to a background port armed for a wake-up: OPEN.**
+  mon_xmsg_route_answer and mon_xmsg_route_deliver (src/support/mon_xmsg.c) queue the message on the
+  port and only refuse an RT-woken port. For a background program's port armed by XFGST+XFWAK, or by
+  XFRCV/XFRRH with XFWAK, they set no restart flag and clear no arming. The program would then wait
+  for ever, for example a server sleeping on XFGST+XFWAK whose XSLET comes back XRUNN or XRBUS. On
+  lane 2 this case is not measured. What is needed: a lane-2 probe (a background program arms with
+  XFGST+XFWAK, sends a non-secure XSLET to a name nobody holds, then calls 104B), then the wake-up or a
+  stop by name, with a test that fails first.
 - **XSCRS with parameter 2 = 0 and no parameter 3** (WP-PRINT, name client, core round 36): BUILT. It is
   answered XRSOK and makes a connection port with no seat, so an XSLET to it comes back XRBUS, the same as
   XSCRS without parameter 2 (nd-lang probes MXRP and MXRQ on lane 2, section 6). Test test_xmsg failed
