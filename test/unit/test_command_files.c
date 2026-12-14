@@ -877,6 +877,51 @@ static void test_capitals(void) {
             mon_file_table_set_console(NULL);
         }
     }
+    /* TERMINAL-STATUS through 70B from an ND-100 program (nd-lang probe MPEB, lane 2, SYSTEM at terminal 1,
+     * docs/measurements/lane-b-round12-2026-12-14.md section 2): the header and the own row; for a terminal nobody
+     * uses the header alone; another logged-in terminal in the list stops by name. */
+    {
+        const MonCommandFn ts = mon_command_at_door("TERMINAL-STATUS", MON_DOOR_70B_ND100);
+        char why[300];
+        check(ts != NULL, "TERMINAL-STATUS has a 70B door");
+        if (ts) {
+            static const char head[] = "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n";
+            MonSession* me = mon_session();
+            const bool was_in = me->logged_in;
+            const uint16_t was_no = me->terminal_no;
+            mon_config_set_current_user("SYSTEM");
+            (void)snprintf(me->user, sizeof me->user, "%s", "SYSTEM");
+            me->logged_in = true;
+            me->terminal_no = 1u;
+            (void)snprintf(me->last_command, sizeof me->last_command, "%s", "TERM-STAT,,,,");
+            expect_text(ts, ",,,,", MON_COMMAND_DONE,
+                        "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                        "      1 SYSTEM           COMMAND      0     0  TERM-STAT,,,,\r\n",
+                        "MPEB 01: TERM-STAT,,,,: the header and the own row");
+            (void)snprintf(me->last_command, sizeof me->last_command, "%s", "TERM-STAT 1,,,");
+            expect_text(ts, " 1,,,", MON_COMMAND_DONE,
+                        "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                        "      1 SYSTEM           COMMAND      0     0  TERM-STAT 1,,,\r\n",
+                        "MPEB 02: TERM-STAT 1,,,: the own row");
+            expect_text(ts, " 46,,,", MON_COMMAND_DONE, head, "MPEB 04: TERM-STAT 46,,, (nobody there): the header");
+            check(run(ts, " 46,5", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+                  "an interval (periodic output): stops by name");
+            {
+                MonSession other;
+                memset(&other, 0, sizeof other);
+                mon_session_init(&other);
+                check(mon_session_add(&other, 0u) != 0u, "a second terminal");
+                (void)snprintf(other.user, sizeof other.user, "%s", "ZZ1");
+                other.logged_in = true;
+                check(run(ts, ",,,,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+                      "another logged-in terminal in the list: stops by name");
+                mon_session_end(&other);
+                mon_session_remove(&other);
+            }
+            me->logged_in = was_in;
+            me->terminal_no = was_no;
+        }
+    }
     /* DELETE-USER-FILES through 70B from an ND-100 program (nd-lang probe MPBV, lane 2, SYSTEM,
      * docs/measurements/lane-b-round9-2026-12-14.md section 3): QQVX,N with no file starting QQVX printed nothing
      * and came back at P+1. QQV1,N with QQV1:TEMP and QQV12:TEMP there asked about each file (SYSTEM: the check is

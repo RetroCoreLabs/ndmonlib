@@ -601,6 +601,9 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
         if (allow_commands) {
             int done = MON_COMMAND_NOT_SUPPORTED;
             const MonCommandFn fn = mon_command_at_door(command, MON_DOOR_70B_ND100);
+            /* TERMINAL-STATUS's LAST COMMAND (MonSession.last_command): the line as given, its first 20
+             * characters (nd-lang probe MPEB: TERM-STAT,,,, in its own row) */
+            snprintf(mon_session()->last_command, sizeof mon_session()->last_command, "%.20s", line ? line : "");
             if (fn) done = fn(rest, why, sizeof why);
             if (done == MON_COMMAND_WAIT) return hold_wait(ctx, call);
             if (done == MON_COMMAND_END_PROGRAM) {

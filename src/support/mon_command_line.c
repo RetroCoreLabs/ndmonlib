@@ -3177,6 +3177,79 @@ static int run_hold(const Fields* f, const char* text, char* why, size_t why_max
     return MON_COMMAND_WAIT;
 }
 
+/* TERMINAL-STATUS <terminal number>,<interval> through 70B from an ND-100 program (INSTALL-FH-C01 gives
+ * "TERM-STAT,,,,"). Lane 2, SYSTEM at terminal 1 (nd-lang probe MPEB, docs/measurements/lane-b-round12-2026-12-14.md
+ * section 2), each back at P+1 with D T X as loaded:
+ *   CR LF, " LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND", CR LF, then a row per active terminal
+ *   in the order of the terminal numbers, each ending CR LF:
+ *   "      1 SYSTEM           COMMAND      0     0  TERM-STAT,,,," and
+ *   "    670 SYSTEM           HOLD         0     0  (SYSTEM)ND-500-MON-J".
+ * TERM-STAT 1,,, gave the header and the row of 1, TERM-STAT 670,,, the row of 670, TERM-STAT 46,,, (a terminal
+ * nobody uses) the header alone. The number is decimal (ND-60.128.5 @TERMINAL-STATUS; terminal-numbers-2026-12-02.md
+ * section 6). The row: the number in 7 places, a space, the user in 16, the mode text as S3CP keeps it (" COMMAND",
+ * " HOLD   ", " USER   ", " RTWT   " at 114614B to 114637B, L07 carve), CPU minutes in 7 places, minutes logged on
+ * (OUT OF) in 6, two spaces, the last command's first 20 characters. The own row's mode is COMMAND, since the 70B is
+ * running a command; its last command is the 70B line (MonSession.last_command).
+ * Built only for what was measured: the own terminal's row with less than a minute of CPU time and of time logged on
+ * (both printed 0; how S3CP rounds was not carved), and the header alone for a known terminal nobody is logged in at.
+ * Still stopped by name: another logged-in terminal or batch process in the list (its mode and last command are not
+ * kept here), a minute or more, an interval other than empty (periodic output), other parameters. */
+static int terminal_status_from_program(const char* params, char* why, size_t why_max) {
+    static const char head[] = "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n";
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0)
+        return no(why, why_max, "TERMINAL-STATUS through 70B: a line this long");
+    for (int i = 1; i < f.n; i++)
+        if (f.f[i][0] != '\0')
+            return no(why, why_max, "TERMINAL-STATUS through 70B with an interval or more parameters: not measured");
+    long want = -1; /* -1: every active terminal */
+    const char* t = f.n > 0 ? f.f[0] : "";
+    if (t[0] != '\0') {
+        char* end = NULL;
+        if (strspn(t, "0123456789") != strlen(t))
+            return no(why, why_max, "TERMINAL-STATUS through 70B with a terminal number not decimal digits: not "
+                                    "measured");
+        want = strtol(t, &end, 10);
+        if (want < 0 || want > 65535) return no(why, why_max, "TERMINAL-STATUS through 70B: a number this large");
+    }
+    const MonSession* me = mon_session();
+    for (const MonSession* o = mon_system()->sessions; o; o = o->next) {
+        if (!o->logged_in || o->ended || o == me) continue;
+        if (want < 0 || (long)o->terminal_no == want)
+            return no(why, why_max, "TERMINAL-STATUS through 70B with another logged-in terminal or batch process "
+                                    "in the list: its mode and last command are not kept here");
+    }
+    const bool own = me != NULL && me->logged_in && (want < 0 || (long)me->terminal_no == want);
+    if (!own && want >= 0) {
+        bool known = false;
+        const MonSystem* sys = mon_system();
+        for (size_t i = 0; i < sys->terminal_count; i++)
+            if ((long)sys->terminals[i] == want) known = true;
+        if (!known)
+            return no(why, why_max, "TERMINAL-STATUS through 70B with a number that is not a terminal: not measured");
+    }
+    char row[120];
+    if (own) {
+        uint64_t units = 0;
+        for (int cpu = MON_CPU_ND100; cpu <= MON_CPU_ND500; cpu++) {
+            uint64_t u = 0;
+            if (mon_cpu_time_units(me, (MonCpuKind)cpu, false, &u) != 0)
+                return no(why, why_max, "TERMINAL-STATUS through 70B: the host gives no instructions-a-second of "
+                                        "this machine's CPU");
+            units += u;
+        }
+        if (units >= 50u * 60u || mon_clock_logged_on_seconds() >= 60u)
+            return no(why, why_max, "TERMINAL-STATUS through 70B with a minute or more of CPU time or time logged "
+                                    "on: how S3CP rounds it was not carved");
+        (void)snprintf(row, sizeof row, "%7u %-16.16s COMMAND%7u%6u  %.20s\r\n", (unsigned)me->terminal_no, me->user,
+                       0u, 0u, me->last_command);
+    }
+    mon_command_put_text(head);
+    if (own) mon_command_put_text(row);
+    return MON_COMMAND_DONE;
+}
+
 /* HOLD through 70B from an ND-100 program (BACKGAMMON gives HOLD 1,1). Lane 2, SYSTEM, a background program
  * (nd-lang probe MPAF cases 2 and 3, docs/measurements/round22-lane2-2026-12-13.md section 1): HOLD 1,1 and
  * HOLD 2,2 printed nothing (the @ prompt prints an empty line first) and came back at P+1 with A D T X as
@@ -3610,6 +3683,8 @@ static const Row rows[] = {
     {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"HOLD", PROMPT | MON_DOOR_70B_ND100, hold_from_program, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_ASKS, false},
     {"PRLS", MON_DOOR_70B_ND100, prls_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"TERMINAL-STATUS", MON_DOOR_70B_ND100, terminal_status_from_program, NULL, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
     {"LIST-DIRECTORIES-ENTERED", MON_DOOR_70B_ND100, list_dirs_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"APPEND-SPOOLING-FILE", MON_DOOR_70B_ND100, append_spooling_from_program, NULL, {NULL}, false, false, NULL,

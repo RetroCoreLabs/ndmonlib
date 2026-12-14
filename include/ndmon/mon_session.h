@@ -339,6 +339,11 @@ typedef struct MonSession {
     uint32_t      command_ask_at;
     char          command_ask_name[32];
     char          command_ask_params[160];
+    /* TERMINAL-STATUS's LAST COMMAND: "last SINTRAN command or last input line entered on terminal (only first 20
+     * characters)" (ND-60.128.5, @TERMINAL-STATUS). Lane 2 showed the 70B line of the program itself, as given
+     * (TERM-STAT,,,,; nd-lang probe MPEB, docs/measurements/lane-b-round12-2026-12-14.md section 2). Set by the
+     * 70B door of an ND-100 program (mon_command_line_nd100); the @ prompt does not set it yet. */
+    char          last_command[21];
     /* A line being read inside a monitor call (mon_call_line.c): EDIT begun on the own terminal and the
      * line not ended yet; kept across the waits for the next byte. */
     bool          call_line_on;
