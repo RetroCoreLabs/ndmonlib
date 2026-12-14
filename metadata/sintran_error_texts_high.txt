@@ -8,6 +8,7 @@
 # Results: nd-lang docs/measurements/moncall-64b-65b-codes-above-377b-2026-12-11.md.
 # Added one by one: 41102B through 64B (nd-lang probe MPAL) and 106160B through 65B (probe MPAN), docs/measurements/round23-lane2-2026-12-13.md.
 # Added: every code 33701B to 33777B through 64B (nd-lang probe MPBH; BACKUP-H06 makes 64B with 33712B), docs/measurements/lane-b-round5-2026-12-14.md.
+# Added: 10066B through 65B (nd-lang probe MB6C; UE-FUNC-NO-B01 and UE-PMAN-NO-B00 make 65B with it), docs/measurements/monb6-2026-12-14.md section 6.
 # One line per code: the code in octal, a TAB, the text exactly as printed (between the CR LF
 # before it and the CR LF after it; trailing blanks kept). A code not in this file was not measured.
 400	
@@ -512,6 +513,7 @@
 7776	
 7777	
 10000	
+10066	
 10100	
 10200	
 10300	

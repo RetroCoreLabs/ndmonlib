@@ -129,3 +129,8 @@ changes:
     old: 'from either CPU a number above 377B that is neither 177777B nor 7644B stops by name'
     new: 'a number above 377B prints the text measured for it through 64B (MONRF, MONRG) or 65B (MONRE 127252B); a number not measured stops by name'
     why: 'sintranx PLAN.md H11 (SIBINTER-F00 gives 127252B); 64B and 65B share the ERMSG/QERMS worker'
+  - date: '2026-12-14'
+    field: emulation (ND-100, error number 10066B)
+    old: 'ErrorMessage with error number 10066B stopped the program by name (not measured).'
+    new: 'CR LF, an empty text, CR LF, then the program ends; SINTRAN printed its console report File-system error 10066B. Measured on lane 2 with nd-lang probe MB6C (A 10066B, SYSTEM). The code is in metadata/sintran_error_texts_high.txt.'
+    why: 'UE-FUNC-NO-B01 and UE-PMAN-NO-B00 (test system round 14) make 65B with 10066B; nd-lang docs/measurements/monb6-2026-12-14.md section 6'

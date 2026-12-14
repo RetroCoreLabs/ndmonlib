@@ -4297,6 +4297,7 @@ static void test_nd100_50B(void) {
                 {0177777, "\r\n\r\n", "ND-100 65B A 177777B: an empty text, then the program ends (MONQT)"},
                 {0127252, "\r\n\r\n", "ND-100 65B A 127252B: an empty text, then the program ends (MONRE)"},
                 {0106160, "\r\n\r\n", "ND-100 65B A 106160B: an empty text, then the program ends (MPAN)"},
+                {010066, "\r\n\r\n", "ND-100 65B A 10066B: an empty text, then the program ends (MB6C)"},
                 {01000, "\r\nND-500(0) error:      ND-500(0) open file table is full\r\n",
                  "ND-100 65B A 1000B: the ND-500 text 64B printed (MONRG), then the program ends"},
             };
