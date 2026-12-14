@@ -52,7 +52,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 42
+    "score": 43
    },
    {
     "octal": "1B",
@@ -6172,6 +6172,11 @@
    },
    "bugs": [
     {
+     "id": "M155",
+     "title": "70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS open (open, 2026-12-14)",
+     "state": "open"
+    },
+    {
      "id": "M154",
      "title": "70B MODE from an ND-100 program: both files given built; the rest open (open, 2026-12-14)",
      "state": "open"
@@ -6383,7 +6388,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 42
+   "complexity": 43
   },
   {
    "octal": "71B",
