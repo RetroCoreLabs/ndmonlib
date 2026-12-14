@@ -121,7 +121,7 @@ Table columns:
 | `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
 | `167B` | AttachSegment (REENT) | In progress | 27 | `mon_167B_AttachSegment` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 933 | `mon_200B_XMSGFunction` |  |
-| `206B` | TerminationHandling (EDTRM) | In progress | 17 | `mon_206B_TerminationHandling` |  |
+| `206B` | TerminationHandling (EDTRM) | In progress | 25 | `mon_206B_TerminationHandling` |  |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |

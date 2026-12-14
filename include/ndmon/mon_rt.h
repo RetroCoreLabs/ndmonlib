@@ -99,6 +99,8 @@ typedef struct MonRtProgram {
                                 * (1 up), 0 when it is not accounted (STOP-RT-ACCOUNT). S3CP 122146B
                                 * stores where the name was found in the description and LIST-RT-ACCOUNT
                                 * (122403B) reads that block back (nd-lang rt-accounting-2026-12-12.md) */
+    int term_handling;         /* FLRTTERM: termination handling on (1) or off (0), set and cleared by MON 206B
+                                * (NPL RP-P2-MONCALLS.NPL EDTRM 102157B-102171B) */
 } MonRtProgram;
 
 /* The host that runs RT programs. ndmonlib keeps the descriptions and the loader's segments;

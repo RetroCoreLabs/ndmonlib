@@ -9967,6 +9967,36 @@ static void test_nd100_206B_background(void) {
     ses->rt_program = old_rt;
 }
 
+/* MON 206B TerminationHandling from an ND-100 RT program (nd-lang probe MB8B started with RT, lane 2, commands
+ * MB9A, docs/measurements/monb9-2026-12-14.md section 1): Flag above 0 is 174B; Flag 0 with EnDisFlag 0 clears
+ * FLRTTERM and gives A 0; Flag 0 with EnDisFlag 1 is 174B (RTTERM 0); always P+1, D T X as loaded, nothing
+ * printed. NPL RP-P2-MONCALLS.NPL EDTRM 102146B-102171B. */
+static void test_nd100_206B_rt(void) {
+    MonContext ctx;
+    MonNd100 c;
+    MonSession* ses = mon_session();
+    MonRtProgram* const old_rt = ses->rt_program;
+    MonRtProgram rt;
+    memset(&rt, 0, sizeof rt);
+    rt.term_handling = 1;
+    ses->rt_program = &rt;
+    static const uint16_t cases[][3] = { {1, 1, 0174}, {1, 2, 0174}, {1, 0, 0174}, {0, 0, 0},
+                                         {0, 1, 0174}, {0, 2, 0174}, {1, 3, 0174} };
+    for (size_t k = 0; k < sizeof cases / sizeof cases[0]; k++) {
+        m50_mem[0100] = 0102; m50_mem[0101] = 0103; m50_mem[0102] = cases[k][0]; m50_mem[0103] = cases[k][1];
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 0100; c.d = 022; c.t = 033; c.x = 044;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0206;
+        (void)mon_nd100_dispatch(&ctx, &c);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == cases[k][2] && c.d == 022 && c.t == 033 && c.x == 044,
+              "MB9A: ND-100 206B from an RT program: P+1, A as lane 2 gave it, D T X as loaded");
+        if (k == 3) {
+            check(rt.term_handling == 0, "MB9A: 206B EnDisFlag 0 Flag 0 from an RT program clears FLRTTERM");
+        }
+    }
+    ses->rt_program = old_rt;
+}
+
 int main(void) {
     test_capitals_changed();
     test_wait_time_wake();
@@ -10083,6 +10113,7 @@ int main(void) {
     test_iomty_336B_unknown_function_stops();
     test_gusna_214B();
     test_nd100_206B_background();
+    test_nd100_206B_rt();
 
     teardown();
 

@@ -13358,6 +13358,10 @@
       {
        "what": "From a background program as SYSTEM on terminal 1, A the list (entry 0 EnDisFlag, entry 1 Flag), D T X loaded 22B 33B 44B: EnDisFlag 1 with Flag 1, 2, 0 and 3, EnDisFlag 0 with Flag 0, 1 and 2: every case back at P+1 with A 174B, D T X as loaded, nothing printed.",
        "evidence": "nd-lang tools/image/nd100-probes/MB8B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-14 (nd-lang docs/measurements/monb8-2026-12-14.md section 2)"
+      },
+      {
+       "what": "From an RT program (MB8B started with RT by SYSTEM, segment 140B, priority 50, ring 2), the same list and registers: Flag 1, 2 or 3 gave P+1, A 174B; EnDisFlag 0 with Flag 0 gave P+1, A 0; EnDisFlag 1 with Flag 0 gave P+1, A 174B (RTTERM 0); D T X as loaded, nothing printed",
+       "evidence": "nd-lang tools/image/lane2-commands/MB9A.cmds with MB8B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-14 (nd-lang docs/measurements/monb9-2026-12-14.md section 1)"
       }
      ],
      "note": null
@@ -13390,15 +13394,21 @@
    "bugs": [
     {
      "id": "M152",
-     "title": "206B TerminationHandling: built for an ND-100 background program; an RT program and the ND-500 form open (open, 2026-12-14)",
+     "title": "206B TerminationHandling: built for an ND-100 background and RT program; the ND-500 form open (open, 2026-12-14)",
      "state": "open"
     }
    ],
    "tests": [
-    "test_nd100_206B_background"
+    "test_nd100_206B_background",
+    "test_nd100_206B_rt"
    ],
    "variants": null,
    "changes": [
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
+    },
     {
      "date": "2026-12-14",
      "what": null,
