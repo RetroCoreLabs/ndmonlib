@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M147 - 120B WriteToFile from an ND-100 program on a file not opened for random write (partly built, 2026-12-14)
+## M147 - 120B WriteToFile from an ND-100 program on a file not opened for random write (part open, 2026-12-14)
 
 PICDISP-07, -08 and -09 (test system, user SYSTEM) open their TAG-NAMES-nn:TAGN as file 101B with access 3,
 then make 120B on it with wait flag 0, block 0, count 0. ndmonlib stopped them by name. Measured on lane 2
