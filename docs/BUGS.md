@@ -8,6 +8,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M146 - 200B XFSND 003014B with A 4 D 4: TELNET-CLIEN-D01 and FTP-CLIEN-D01 stopped at their XFSMC list (FIXED 2026-12-14)
+
+The TCP-IP clients of the TCP-M image (TELNET-CLIEN-D01, FTP-CLIEN-D01, and on the test system's
+build cccd8b7 also COS-XFTRA-E02, FTP-SERVER-C07, ECHOMA, ECHOPL, ECHOUD, FINGER, TCCOM) send their
+XSLET letter to "*TCP" in an XFSMC list whose last call is XFSND T 003014B (XFROU + XFSEC) with
+A 4 and D 4. The handler took XFROU letters only with A 0, so the list stopped with "function
+XFSND (T 003014B, A 000004B, D 000004B, X ...) is not built". SINTRAN III: XFROU ignores the magic
+number in A D (COSMOS Programmer Guide ND-60.164.3, XFROU), and nd-lang probe MONZS on lane 2 (the
+client's list, no TCP server running; nd-lang docs/measurements/xfsnd-xfrou-magic-lane2-2026-12-14.md)
+gave T 1, A 1, D 4, X the port, then XFRCV the letter back as XMROU with byte 1 2 (XRUNN). Now XFROU
+alone and XFROU + XFSEC take any A and D; XFROU + XFHIP (sent as if XFRRO, the guide, XFHIP) still
+needs A 0. Test test_calling test_200B_xfsnd_rou_magic: 3 checks failed before the change.
+
 ## M145 - 70B APPEND-SPOOLING-FILE from an ND-100 program: measured on lane 2, not built (open, 2026-12-14)
 
 FONTLOAD (test system, phase 1) gives `APP-SPOO <the name typed>, spaces, (ND-OP)XEROX:INIT,1, ` through 70B.

@@ -348,11 +348,15 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
     /* XFSND with XFROU + XFSEC and A 0 (T 003014B), the form TADADM and CONNECT-TO send their XROUT
      * letters with: nd-lang probe MONYG T on lane 2 (docs/measurements/xmsg-tadadm-functions-2026-12-06.md
      * there), an XSNAM letter: T 1, A 1, D X as loaded; XROUT's answer was then queued (U). */
+    /* XFROU alone and XFROU + XFSEC take any A and D: XFROU ignores the magic number (COSMOS
+     * Programmer Guide ND-60.164.3, XFROU). nd-lang probe MONZS on lane 2 (docs/measurements/
+     * xfsnd-xfrou-magic-lane2-2026-12-14.md there): TELNET-CLIEN-D01's list sends its XSLET to "*TCP"
+     * with T 003014B, A 4, D 4 and got T 1, A 1, D X as loaded, as with A 0. With XFHIP the letter
+     * goes as if XFRRO were set (the guide, XFHIP), so A names a system and only A 0 is built here. */
     /* V:200B.nd100_xfsnd_xfrou */
     if (fn == 12u
-        && (options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU | MON_XF_OPT_HIP) || options == MON_XF_OPT_ROU
-            || options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU))
-        && a->InA == 0u) {
+        && ((options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU | MON_XF_OPT_HIP) && a->InA == 0u)
+            || options == MON_XF_OPT_ROU || options == (MON_XF_OPT_SEC | MON_XF_OPT_ROU))) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
         if (task == 0u)

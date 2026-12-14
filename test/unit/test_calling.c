@@ -2717,6 +2717,55 @@ static void test_200B_xfsmc(void)
     mon_xmsg_system_stop();
 }
 
+/* TELNET-CLIEN-D01's XFSMC list (and FTP-CLIEN-D01's): XFGET, XFSCM -1 of its port, XFWRI 10007B
+ * of an XSLET letter to "*TCP", XFSND 003014B (XFROU + XFSEC) with A 4 and D 4. XFROU ignores the
+ * magic number in A D (COSMOS Programmer Guide ND-60.164.3, XFROU). nd-lang probe MONZS on lane 2
+ * with no TCP server running (docs/measurements/xfsnd-xfrou-magic-lane2-2026-12-14.md there):
+ * the list T 1, A 1, D 4, X the port, as with A 0; XFRCV then gave the letter back, T 2 (XMROU),
+ * X 22B, byte 1 2 (XRUNN) and every other byte as sent. */
+static void test_200B_xfsnd_rou_magic(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFSND 003014B with A 4 D 4 in an XFSMC list (MONZS) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_init(&c);
+    c.t = 012; c.a = 012; c.d = 0177777u; c.x = 0220;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZS A: XFOPN");
+    nd100_init(&c);
+    c.t = 012; c.a = 012; c.d = 0177777u; c.x = 0220;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZS B: XFOPN");
+    const uint16_t port = (uint16_t)c.a;
+    static const uint16_t letter[9] = {067501u, 6u, 0177404u, 025124u, 041520u, 0u, 0123321u, 0135575u, 010u};
+    memcpy(&nd100_mem[02000], letter, sizeof letter);
+    const uint16_t list[16] = {2, 022, 02000, 0,   010, 0177777u, port, 0,
+                               010007u, 02000, 022, 0,   03014u, 4, 4, port};
+    memcpy(&nd100_mem[01000], list, sizeof list);
+    nd100_init(&c);
+    c.t = 044; c.a = 01000; c.x = 4;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == 1 && c.d == 4
+              && c.x == port,
+          "MONZS C: XFSMC of the client's list: T 1, A 1, D 4, X the port (the XFSND, as with A 0)");
+    nd100_init(&c);
+    c.t = 015; c.a = port;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 2 && c.x == 022,
+          "MONZS D: XFRCV: the letter back, T 2 (XMROU), X 22B");
+    memset(&nd100_mem[03000], 0, 16u * sizeof nd100_mem[0]);
+    nd100_init(&c);
+    c.t = 6; c.a = 03000; c.d = 022;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.a == 03000u && c.d == 022,
+          "MONZS E: XFREA of 22B bytes: T 1, A D as loaded");
+    check(nd100_mem[03000] == 067402u && memcmp(&nd100_mem[03001], &letter[1], 8u * sizeof letter[0]) == 0,
+          "MONZS E: byte 1 is 2 (XRUNN), every other byte as sent");
+    nd100_init(&c);
+    c.t = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MONZS J: XFDCT");
+    mon_xmsg_system_stop();
+}
+
 /* XFSND 021014B (XFSEC + XFHIP, no XFWTF) to an open port of this system, the form COS-CONN-TO-E02
  * sends from its ESCAPE handler: nd-lang probe MONYT (MONYG with that case L) on lane 2 answered as
  * 121014B - T 1, A 1, D X as loaded - and the message was queued as XMTHI, type 3 (M, N)
@@ -4138,6 +4187,7 @@ int main(void)
     test_200B();
     test_200B_tadadm();
     test_200B_xfsmc();
+    test_200B_xfsnd_rou_magic();
     test_200B_xfsin();
     test_200B_xfdmm();
     test_200B_xfscm_current();

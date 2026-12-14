@@ -302,9 +302,9 @@ variants:
     note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
   - id: nd100_xfsnd_xfrou
     cpu: nd100
-    what: 'XFSND with XFROU (T 2014B, 3014B, 23014B): a letter to XROUT'
+    what: 'XFSND with XFROU (T 2014B, 3014B, 23014B): a letter to XROUT; 2014B and 3014B take any A and D (XFROU ignores the magic number), 23014B only A 0'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction'
-    measured: 'nd-lang probes MONXE, MONXS on lane 2 (named in the handler comments; nd-lang tools/image/nd100-probes)'
+    measured: 'nd-lang probes MONXE, MONXS on lane 2, and MONZS (3014B with A 4 D 4, TELNET-CLIEN-D01''s XFSMC list, nd-lang docs/measurements/xfsnd-xfrou-magic-lane2-2026-12-14.md) (named in the handler comments; nd-lang tools/image/nd100-probes)'
     note: 'Cases of this function that were not measured stop by name (BUGS.md M59)'
   - id: nd100_xfsnd_xfrro
     cpu: nd100
