@@ -2766,6 +2766,42 @@ static void test_200B_xfsnd_rou_magic(void)
     mon_xmsg_system_stop();
 }
 
+/* XFGET with bit 15 of T (XFWTF, T 100002B), the call IDB-XREF makes (A 36B, D 6057B, X 100000B):
+ * nd-lang probe MXRB on lane 2 (docs/measurements/xmsg-round3-lane2-2026-12-14.md there), message
+ * space free: as XFGET T 2 - T 1, A the message, D and X as loaded (D, E, F). */
+static void test_200B_xfget_wtf(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFGET 100002B (MXRB) ==\n");
+    MonSession *ses = mon_session();
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_init(&c);
+    c.t = 012;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "MXRB B: XFOPN");
+    nd100_init(&c);
+    c.t = 2; c.a = 036; c.d = 06057; c.x = 0100000u;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1 && c.d == 06057 && c.x == 0100000u,
+          "MXRB D: XFGET T 2: T 1, D X as loaded");
+    const uint16_t first = (uint16_t)c.a;
+    nd100_init(&c);
+    c.t = 0100002u; c.a = 036; c.d = 06057; c.x = 0100000u;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == first + 3u
+              && c.d == 06057 && c.x == 0100000u,
+          "MXRB E: XFGET T 100002B: T 1, A the next message (161613B after 161610B), D X as loaded");
+    nd100_init(&c);
+    c.t = 0100002u; c.a = 036;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == first + 6u
+              && c.d == 0 && c.x == 0,
+          "MXRB F: XFGET T 100002B D 0 X 0: T 1, A 161616B");
+    nd100_init(&c);
+    c.t = 1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XFDCT");
+    mon_xmsg_system_stop();
+}
+
 /* XFSND 021014B (XFSEC + XFHIP, no XFWTF) to an open port of this system, the form COS-CONN-TO-E02
  * sends from its ESCAPE handler: nd-lang probe MONYT (MONYG with that case L) on lane 2 answered as
  * 121014B - T 1, A 1, D X as loaded - and the message was queued as XMTHI, type 3 (M, N)
@@ -4188,6 +4224,7 @@ int main(void)
     test_200B_tadadm();
     test_200B_xfsmc();
     test_200B_xfsnd_rou_magic();
+    test_200B_xfget_wtf();
     test_200B_xfsin();
     test_200B_xfdmm();
     test_200B_xfscm_current();

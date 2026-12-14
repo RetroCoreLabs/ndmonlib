@@ -149,7 +149,7 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * registers and bytes with T 100006B as with T 6; XFREL 100003B T 1, A as loaded as XFREL 3. */
     /* V:200B.nd100_xfrel */
     if ((options == 0u && (fn == 2u || fn == 3u || fn == 4u || fn == 6u || fn == 8u || fn == 9u || fn == 10u))
-        || (options == MON_XF_OPT_WTF && (fn == 3u || fn == 6u))
+        || (options == MON_XF_OPT_WTF && (fn == 2u || fn == 3u || fn == 6u))
         || (fn == 7u && (options & ~(uint32_t)MON_XF_OPT_RES) == 0u)) {
         MonXmsg *k = mon_xmsg_system();
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
@@ -295,7 +295,15 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             a->RegA = port;
         /* V:200B.nd100_xfget */
         } else if (fn == 2u) {   /* XFGET */
+            /* XFGET with bit 15 (XFWTF, T 100002B; IDB-XREF): with message space free answered as
+             * XFGET T 2 (nd-lang probe MXRB D, E, F on lane 2, docs/measurements/
+             * xmsg-round3-lane2-2026-12-14.md there). With no space left it is not measured. */
             const int st = mon_xmsg_get(k, task, a->InA, &msg);
+            if (options == MON_XF_OPT_WTF && st != 1) {
+                snprintf(text, sizeof text, "XFGET with bit 15 (T 100002B) of %u bytes gave XMSG error %d: not measured",
+                         (unsigned)a->InA, st);
+                return stop(ctx, text);
+            }
             if (st == 1) {
                 a->RegT = 1u;
                 a->RegA = (uint16_t)(XMSG_LANE2_FIRST_MESAD + XMSG_MESAD_STEP * (msg - 1u));

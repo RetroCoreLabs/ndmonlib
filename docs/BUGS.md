@@ -20,6 +20,24 @@ loaded, nothing written. On lane 2 the three programs go on to open NORA-nn:NORA
   failed before the change.
 - **Open:** the other modes that are not random write (0, 4, 5, 7, 11) still stop by name; not measured.
 
+## M148 - 200B, the XMSG rows of the test system's round 13 that still stop by name; 347B for TCCOM (open, 2026-12-14)
+
+Measured on lane 2 (nd-lang probes MXRA, MXRB, MXRC, SYSTEM; nd-lang
+docs/measurements/xmsg-round3-lane2-2026-12-14.md). XFGET with bit 15 (IDB-XREF) is built; the rest is open:
+
+- **XSCRS without parameter 2, or without parameter 3** (COS-XFTRA-E02 `*XFTRA`, VISI-SERVER-A05 `*VISSERVER`):
+  lane 2 answers XRSOK for both forms. Not built, because how many service points such a name has, and what a
+  missing parameter 3 means, is not measured. Next: letters to such a name until one comes back XRBUS (as MONYC).
+- **XFCLS of port 0** (PC-FT-B00): with ports 7 and 10B open it closed 10B, T 1; with none open T 177743B (-29).
+  Not built: "the port opened last" and "the highest port" are not told apart yet (open 10B first, then 7).
+  -29 has no name in mon_xmsg.h; the L03 kernel's YCHPT (131011B) has a -29 exit.
+- **XFGET with bit 15 when no message space is left**: not measured; stops by name.
+- **XFGST** (ID-TSSERVER-B03, NOTIS) and **XFPRV from a user other than SYSTEM** (COS-COSP-VSX-E02, UTILITY):
+  not probed yet.
+- **TCCOM, MON 347B**: TCCOM calls NucleusFunction (A 006240B D 5 T 1 X 7) without end; ndmonlib answers
+  101025B (NNOTI) as lane 2 does with no NUCLEUS. On lane 2 the pack's start-up job starts the NUCLEUS, and
+  TCCOM goes on (`Lastseq / thisseq = 999 -1` and its socket loop). sintranx has no NUCLEUS server.
+
 ## M146 - 200B XFSND 003014B with A 4 D 4: TELNET-CLIEN-D01 and FTP-CLIEN-D01 stopped at their XFSMC list (FIXED 2026-12-14)
 
 The TCP-IP clients of the TCP-M image (TELNET-CLIEN-D01, FTP-CLIEN-D01, and on the test system's
