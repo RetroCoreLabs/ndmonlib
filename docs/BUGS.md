@@ -44,9 +44,9 @@ docs/measurements/xmsg-round3-lane2-2026-12-14.md). XFGET with bit 15 (IDB-XREF)
 - **XSCRS without parameter 2, or without parameter 3** (COS-XFTRA-E02 `*XFTRA`, VISI-SERVER-A05 `*VISSERVER`):
   lane 2 answers XRSOK for both forms. Not built, because how many service points such a name has, and what a
   missing parameter 3 means, is not measured. Next: letters to such a name until one comes back XRBUS (as MONYC).
-- **XFCLS of port 0** (PC-FT-B00): with ports 7 and 10B open it closed 10B, T 1; with none open T 177743B (-29).
-  Not built: "the port opened last" and "the highest port" are not told apart yet (open 10B first, then 7).
-  -29 has no name in mon_xmsg.h; the L03 kernel's YCHPT (131011B) has a -29 exit.
+- **XFCLS of port 0** (PC-FT-B00): BUILT. It closes the program's port opened last that is still open
+  (nd-lang probes MXRD, MXRE), T 1; with none open T 177743B, XENDP (-29, MON_XE_NDP). Test test_calling
+  test_200B_xfcls_port0: 9 checks failed before the change.
 - **XFGET with bit 15 when no message space is left**: not measured; stops by name.
 - **XFGST** (ID-TSSERVER-B03, NOTIS) and **XFPRV from a user other than SYSTEM** (COS-COSP-VSX-E02, UTILITY):
   not probed yet.
@@ -220,6 +220,11 @@ Measured, not built (each still stops by name):
   CR LF CR LF with even parity. Built 2026-12-14 for a directory name that is no entered directory and is no
   short form of one, to an output file (test test_command_files, the door test failed before); an entered
   directory and the terminal as output file from a program stop by name.
+  The form UE-INST-C07 gives, `LIST-DIRECTORIES-ENTERED,,UE-INST-ERMSG-C:TEMP` (an empty directory name), measured
+  2026-12-14 (nd-lang probe MPBU, lane B round 8): the file not there NO SUCH FILE NAME, P+1; the file there
+  nothing printed, P+1, and the file held CR LF CR LF, `DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE`, CR LF (even
+  parity, 49 bytes): every entered directory, as with ,TERMINAL. Not built: ndmonlib's directory record
+  (MonDirectoryInfo) has no device name and unit, so the line cannot be made; it still stops by name.
 - LOGOUT through 70B (UE-LOGIN-C03), measured 2026-12-14 (nd-lang probe MPBS, docs/measurements/
   lane-b-round7-2026-12-14.md section 5): the time line and `--EXIT--` as at the prompt, the call never comes back
   and the terminal is logged out. Built 2026-12-14 (lane B round 8): the same log-out as at the prompt
