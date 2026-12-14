@@ -8,13 +8,15 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M150 - 6B WriteScratchFile: the ND-100 form built for blocks up to 7777B; above 7777B and the ND-500 form open (open, 2026-12-14)
+## M150 - 6B WriteScratchFile: the ND-100 form built for blocks up to 10000B; above 10000B and the ND-500 form open (open, 2026-12-14)
 
 Measured on lane 2 as SYSTEM (nd-lang probe MB7B, docs/measurements/monb7-2026-12-14.md section 2): T the block, X
 the area; blocks 0, 3 and 7777B skipped with A D T X as loaded and 5B/7B read the words back; with the block size 76B
 set, the words of that size. Built as 10B WriteBlock of file 100B (OEB-BCKUP-A00, test system round 14). Still stops
-by name: a block above 7777B (177777B skipped on lane 2, but where it wrote was not shown: read it back with 5B at
-blocks 177777B and 7777B to find out), and 6B from an ND-500 program (no form measured).
+by name: a block above 10000B, and 6B from an ND-500 program (no form measured). Probe MB7D (lane 2, SYSTEM, a fresh
+pack): 6B at 10000B wrote and 5B read it back; 6B at 177777B skipped, after which block 0 held the words written,
+5B of block 177777B skipped with zeros, and 5B of 7777B (not written) gave 022B. So 177777B is not an ordinary
+block; what SINTRAN does with it (and with 10001B to 177776B) is not known.
 
 ## M149 - a shortened program name: several :PROG of SYSTEM, and one own :PROG against several of SYSTEM, built; the rest open (part open, 2026-12-14)
 

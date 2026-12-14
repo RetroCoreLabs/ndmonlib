@@ -3134,22 +3134,22 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS, "ND-100 76B 100B, 400B words again");
         /* 6B WriteScratchFile (nd-lang probe MB7B, lane 2, SYSTEM, docs/measurements/monb7-2026-12-14.md section 2):
          * T the block, X the area, A 11B D 22B loaded; blocks 0, 3, 1 (block size 100B words) and 7777B skipped with
-         * A D T X as loaded, and 5B or 7B of file 100B then read the words written. 177777B skipped too, but where it
-         * wrote was not shown: it stops by name. */
+         * A D T X as loaded, and 5B or 7B of file 100B then read the words written; 10000B the same (MB7D). 177777B
+         * skipped too, then block 0 held the words and 5B of 177777B read zeros (MB7D): it stops by name. */
         {
-            static const uint16_t blk[] = { 3, 07777 };
-            for (size_t k = 0; k < 2u; k++) {
+            static const uint16_t blk[] = { 3, 07777, 010000 };
+            for (size_t k = 0; k < 3u; k++) {
                 memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
                 c.a = 011; c.d = 022; c.t = blk[k]; c.x = 01000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 06;
                 check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested &&
                           c.a == 011 && c.d == 022 && c.t == blk[k] && c.x == 01000,
-                      "ND-100 6B blocks 3 and 7777B: skip, A D T X as loaded (MB7B 03, 05)");
+                      "ND-100 6B blocks 3, 7777B, 10000B: skip, A D T X as loaded (MB7B 03, 05, MB7D 05)");
                 for (uint16_t w = 0; w < 0402; w++) m50_mem[02000 + w] = 052525;
                 memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
                 c.t = blk[k]; c.x = 02000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 05;
                 check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && m50_mem[02000] == 01000 &&
                           m50_mem[02377] == 01377 && m50_mem[02400] == 052525,
-                      "ND-100 5B reads back the block 6B wrote, the word after kept (MB7B 04, 10)");
+                      "ND-100 5B reads back the block 6B wrote, the word after kept (MB7B 04, 10, MB7D 06)");
             }
             memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
             c.t = 0177777; c.x = 01000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 06;

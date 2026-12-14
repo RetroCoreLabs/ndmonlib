@@ -1207,6 +1207,10 @@
       {
        "what": "As SYSTEM, A 11B D 22B loaded: blocks 0, 3 and 7777B skipped with A D T X as loaded; 7B T 100B A 0 and 5B then read the 400B words written, the word after them kept; after 76B T 100B A 100B, block 1 wrote 100B words (7B A 1 read them, the rest kept); block 177777B skipped too, where it wrote not shown.",
        "evidence": "nd-lang tools/image/nd100-probes/MB7B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/monb7-2026-12-14.md section 2)"
+      },
+      {
+       "what": "As SYSTEM on a fresh pack: block 10000B skipped and 5B read it back; block 177777B skipped, after which block 0 held the words written, 5B of block 177777B skipped with zeros and 5B of block 7777B (not written) gave 022B at P+1.",
+       "evidence": "nd-lang tools/image/nd100-probes/MB7D.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/monb7-2026-12-14.md section 4)"
       }
      ],
      "note": null
@@ -1239,7 +1243,7 @@
    "bugs": [
     {
      "id": "M150",
-     "title": "6B WriteScratchFile: the ND-100 form built for blocks up to 7777B; above 7777B and the ND-500 form open (open, 2026-12-14)",
+     "title": "6B WriteScratchFile: the ND-100 form built for blocks up to 10000B; above 10000B and the ND-500 form open (open, 2026-12-14)",
      "state": "open"
     }
    ],
@@ -1250,11 +1254,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "7B",

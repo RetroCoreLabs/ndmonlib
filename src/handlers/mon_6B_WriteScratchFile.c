@@ -23,13 +23,14 @@ MonResult mon_6B_WriteScratchFile(MonContext* ctx) {
 /* The ND-100 form (calling.nd100 in the YAML): T the block, X the area; skip on success. Lane 2 (MB7B, as SYSTEM,
  * A 11B D 22B loaded): blocks 0, 3 and 7777B skipped with A D T X as loaded, and 7B T 100B (or 5B) then read the
  * 400B words written, the word after them kept; after 76B set the scratch file's block size to 100B words, block 1
- * wrote 100B words. So 6B is 10B WriteBlock of the scratch file, file 100B (one routine for one operation), as 5B is
- * 7B's. Block 177777B skipped too, but where it wrote was not shown, so a block above 7777B stops by name. */
+ * wrote 100B words; block 10000B the same (MB7D). So 6B is 10B WriteBlock of the scratch file, file 100B (one routine
+ * for one operation), as 5B is 7B's. Block 177777B skipped too, and then block 0 held the words written while 5B of
+ * block 177777B read zeros (MB7D): not an ordinary block, so a block above 10000B stops by name. */
 MonResult mon_work_6B_WriteScratchFile(MonContext* ctx, MonArgs_6B* a) {
-    if (a->BlockNumber > 07777u) {
+    if (a->BlockNumber > 010000u) {
         static char reason[120]; /* halt_reason is kept as a pointer */
         /* BUGS.md M150 */
-        snprintf(reason, sizeof reason, "WriteScratchFile (6B) block %oB: a block above 7777B was not measured",
+        snprintf(reason, sizeof reason, "WriteScratchFile (6B) block %oB: a block above 10000B was not measured",
                  (unsigned)a->BlockNumber);
         mon_request_halt(ctx, reason);
         return MON_ERROR;

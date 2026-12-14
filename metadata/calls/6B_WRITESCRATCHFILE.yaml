@@ -119,6 +119,8 @@ calling:
     measured:
       - what: "As SYSTEM, A 11B D 22B loaded: blocks 0, 3 and 7777B skipped with A D T X as loaded; 7B T 100B A 0 and 5B then read the 400B words written, the word after them kept; after 76B T 100B A 100B, block 1 wrote 100B words (7B A 1 read them, the rest kept); block 177777B skipped too, where it wrote not shown."
         evidence: "nd-lang tools/image/nd100-probes/MB7B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/monb7-2026-12-14.md section 2)"
+      - what: "As SYSTEM on a fresh pack: block 10000B skipped and 5B read it back; block 177777B skipped, after which block 0 held the words written, 5B of block 177777B skipped with zeros and 5B of block 7777B (not written) gave 022B at P+1."
+        evidence: "nd-lang tools/image/nd100-probes/MB7D.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/monb7-2026-12-14.md section 4)"
   nd500:
     available: false
     note: 'Not generated from this block: ND-100 only by the manual; the ND-500 entry stops by name.'
@@ -128,11 +130,16 @@ emulation:
   last_updated: '2026-12-14'
   note: >-
     ND-100 entry: 10B WriteBlock of file 100B (the terminal scratch file), the same work part; the block size is
-    the one 76B set. A block above 7777B stops by name (lane 2 skipped for 177777B but where it wrote was not
-    shown); the ND-500 entry stops by name (ndmonlib BUGS M150).
+    the one 76B set. A block above 10000B stops by name (177777B is not an ordinary block on lane 2, probe MB7D);
+    the ND-500 entry stops by name (ndmonlib BUGS M150).
 changes:
   - date: '2026-12-14'
     field: calling, emulation
     old: "no calling block; the handler gave -1"
     new: "ND-100 calling form, the work of 10B on file 100B"
     why: "OEB-BCKUP-A00 stopped at 6B (test system round 14); measured with nd-lang probe MB7B"
+  - date: '2026-12-14'
+    field: calling.nd100.measured, emulation
+    old: "blocks up to 7777B built; 177777B skipped, where it wrote not shown"
+    new: "blocks up to 10000B built; 177777B: block 0 then held the words, 5B of 177777B read zeros (probe MB7D); above 10000B stops by name"
+    why: "nd-lang docs/measurements/monb7-2026-12-14.md section 4 (ndmonlib BUGS M150)"
