@@ -312,8 +312,10 @@ Measured, not built (each still stops by name):
   through the 70B question path (command_ask, the door called again with each answer). Y, y, YES, " Y" delete; N,
   NO and RETURN alone keep; X prints CR LF and `? ` and reads again; ESCAPE gives USER BREAK AT 2176B with the
   earlier answers done. Test test_command_files: 8 checks failed before.
-  Still stop by name: SYSTEM with Y on the line, an answer other than Y, YE, YES, N, NO, RETURN or X, another user
-  with Y or typed answers. Open: how SINTRAN answers such a question for a program with no terminal (RT, batch) is
+  Built (2026-12-14, probe MPCD, section 2b): Y on the line. SYSTEM: the first file's line printed and the file
+  deleted (no question), the rest asked. Another user: Y is the manual check, every file asked, the first too.
+  Still stop by name: an answer other than Y, YE, YES, N, NO, RETURN or X, another user with an answer on the
+  line other than Y or N, and another user with Y and no file matching. Open: how SINTRAN answers such a question for a program with no terminal (RT, batch) is
   neither measured nor carved (YESNO 040101B only matches the answer; where the line is read was not followed),
   and what ndmonlib's 70B question path does there was not checked.
 - LIST-DIRECTORIES-ENTERED through 70B (INST-BASY-I05): ",TERMINAL" printed CR LF, CR LF,

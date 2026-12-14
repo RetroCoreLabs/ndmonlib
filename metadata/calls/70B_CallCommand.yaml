@@ -278,6 +278,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MPCC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round10-2026-12-14.md section 2)'
       - what: 'As RONNY, DELETE-USERS-FILES DUFA,N with DUFA:DATA and DUFAB:DATA there deleted both, through 70B (probe MPCB, (SYSTEM)PMPCB) and at the @ prompt alike; nothing printed (ndtool -t of the packs). ndmonlib BUGS M140''s earlier reading that DUFA,N at the prompt kept DUFAB:DATA is not what lane 2 does'
         evidence: 'nd-lang tools/image/nd100-probes/MPCB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as RONNY, 2026-12-14 (nd-lang docs/measurements/lane-b-round10-2026-12-14.md section 3)'
+      - what: 'DELETE-USERS-FILES QQD,Y with QQD1:TEMP to QQD3:TEMP there. As SYSTEM: FILE 99 : (PACK-ONE:SYSTEM)QQD1:TEMP;1 printed with no question and deleted (the line''s Y its answer), QQD2 and QQD3 asked. As RONNY ((SYSTEM)PMPCD): the line''s Y is the manual check, every file asked, the first too (FILE 1 : (PACK-ONE:RONNY)QQD1:TEMP;1? ...); Y deleted, N kept (MPCD; ndtool -t of the pack). Built for both'
+        evidence: 'nd-lang tools/image/nd100-probes/MPCD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM and as RONNY, 2026-12-14 (nd-lang docs/measurements/lane-b-round10-2026-12-14.md section 2b)'
     available: true
     params:
       - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, page: 99, example: mac, note: 'LDA (CMND'}}
@@ -464,3 +466,8 @@ changes:
     old: (DELETE-USERS-FILES through 70B as SYSTEM with files matching stopped by name)
     new: 'MPCC, MPCC2: the first file''s line with no question, then a question per file on the terminal; Y/YES delete, N/NO/RETURN keep, X asked again, ESCAPE USER BREAK; built'
     why: 'INSTALL-UNIQ gives DELETE-USER-FILES (nd-lang test system); lane B round 10'
+  - date: '2026-12-14'
+    field: calling.nd100.measured
+    old: (DELETE-USERS-FILES through 70B with Y on the line stopped by name)
+    new: 'MPCD: SYSTEM, the line''s Y deletes the first file, the rest asked; another user, Y asks every file'
+    why: 'lane B round 10, the next case after the questions of MPCC'

@@ -810,9 +810,25 @@ static void test_capitals(void) {
                         "MPCA 01: INSTALL-UNIQ's !22D,N as SYSTEM: ILLEGAL CHARACTER IN PARAMETER");
             file("SYSTEM", "QQV1.TEMP", "");
             file("SYSTEM", "QQV12.TEMP", "");
-            check(run(du, " QQV1,Y", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && exists("SYSTEM", "QQV1.TEMP") &&
-                      exists("SYSTEM", "QQV12.TEMP"),
-                  "SYSTEM with Y on the line and files matching: not measured, stops by name, nothing deleted");
+            /* SYSTEM with Y on the line (probe MPCD, section 5): the first file's line, deleted, the rest asked */
+            {
+                file("SYSTEM", "QQD1.TEMP", "");
+                file("SYSTEM", "QQD2.TEMP", "");
+                MonFileListEntry le[4];
+                size_t lc = 0;
+                char lwhy[200], line[200], want[200];
+                check(mon_file_list("SYSTEM", "QQD", "", le, 4, &lc, lwhy, sizeof lwhy) == 0 && lc == 2 &&
+                          strcmp(le[0].name_type, "QQD1:TEMP") == 0,
+                      "QQD1 and QQD2 of SYSTEM listed in that order");
+                (void)snprintf(line, sizeof line, "FILE %u : (PACK-ONE:SYSTEM)QQD1:TEMP;1", le[0].object_index);
+                (void)snprintf(want, sizeof want, "FILE %u : (PACK-ONE:SYSTEM)QQD2:TEMP;1? ", le[1].object_index);
+                const int r = run(du, " QQD,Y", why, sizeof why);
+                check(r == MON_COMMAND_ASK && strcmp(out, line) == 0 && strcmp(why, want) == 0 &&
+                          !exists("SYSTEM", "QQD1.TEMP"),
+                      "MPCD 04 as SYSTEM: QQD1's line, deleted by the line's Y, QQD2 asked");
+                check(run(du, " QQD,Y,N", why, sizeof why) == MON_COMMAND_DONE && exists("SYSTEM", "QQD2.TEMP"),
+                      "MPCD 04 as SYSTEM: N kept QQD2, done");
+            }
             /* SYSTEM with files matching (nd-lang probes MPCC, MPCC2, lane B round 10,
              * docs/measurements/lane-b-round10-2026-12-14.md section 2): the first file's line with no "? " (the
              * line's N its answer: kept), then each further file asked "FILE n : ...;1? " on the terminal. The 70B
@@ -895,8 +911,28 @@ static void test_capitals(void) {
             check(!exists("LANE2", "QQZ1.TEMP") && !exists("LANE2", "QQZ2.DATA") && exists("LANE2", "QQW.TEMP"),
                   "MPBZ 06: both QQZ files deleted, any type; QQW kept");
             check(exists("SYSTEM", "QQV1.TEMP"), "SYSTEM's files untouched");
-            check(run(du, " QQW,Y", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && exists("LANE2", "QQW.TEMP"),
-                  "a manual check (Y) as another user: not built, stops by name");
+            /* another user with Y on the line (probe MPCD as RONNY, section 5): every file asked, the first too */
+            {
+                file("LANE2", "QQE1.TEMP", "");
+                file("LANE2", "QQE2.TEMP", "");
+                MonFileListEntry le[4];
+                size_t lc = 0;
+                char lwhy[200], want[200];
+                check(mon_file_list("LANE2", "QQE", "", le, 4, &lc, lwhy, sizeof lwhy) == 0 && lc == 2 &&
+                          strcmp(le[0].name_type, "QQE1:TEMP") == 0,
+                      "QQE1 and QQE2 of LANE2 listed in that order");
+                (void)snprintf(want, sizeof want, "FILE %u : (PACK-ONE:LANE2)QQE1:TEMP;1? ", le[0].object_index);
+                int r = run(du, " QQE,Y", why, sizeof why);
+                check(r == MON_COMMAND_ASK && out_len == 0 && strcmp(why, want) == 0,
+                      "MPCD 04 as RONNY: the first file asked, nothing printed before");
+                (void)snprintf(want, sizeof want, "FILE %u : (PACK-ONE:LANE2)QQE2:TEMP;1? ", le[1].object_index);
+                r = run(du, " QQE,Y,N", why, sizeof why);
+                check(r == MON_COMMAND_ASK && strcmp(why, want) == 0 && exists("LANE2", "QQE1.TEMP"),
+                      "MPCD 04 as RONNY: N kept the first, the second asked");
+                r = run(du, " QQE,Y,N,Y", why, sizeof why);
+                check(r == MON_COMMAND_DONE && !exists("LANE2", "QQE2.TEMP") && exists("LANE2", "QQW.TEMP"),
+                      "MPCD 04 as RONNY: Y deleted the second, done; QQW untouched");
+            }
         }
     }
     /* LIST-FILES through 70B from an ND-100 program (nd-lang probe MOYP on lane 2, SYSTEM,

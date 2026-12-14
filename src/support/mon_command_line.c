@@ -1038,31 +1038,47 @@ static int delete_user_files_answer(const char* a, size_t len) {
     return -2;
 }
 
-/* DELETE-USERS-FILES through 70B as SYSTEM with files matching (nd-lang probes MPBV, MPCC, MPCC2, lane B rounds 9
- * and 10, docs/measurements/lane-b-round10-2026-12-14.md section 2). The files the name abbreviates, in the order
- * of their object index: the first one's line "FILE n : (PACK-ONE:SYSTEM)NAME:TYPE;1" is printed with no "? " and
- * no CR LF, the line's own answer (N) taken as its answer; each further file is asked "FILE n : ...;1? " on the
- * terminal, the answer echoed with its RETURN as CR LF (mon_call_line_read). A file is deleted when its answer is
- * given, so after ESCAPE at a later question (USER BREAK AT 2176B, command_ask) the earlier Y answers stay done
- * (MPCC: QQC2 and QQC4 gone, QQC5 asked when ESCAPE came, QQC6 never asked, kept). typed: the answers typed so far,
- * separated by commas (command_ask adds each and calls again), NULL before the first question. A kept file stays in
- * the list, a deleted one leaves it, so the file the newest answer is for is the one after the files kept so far. */
-static int delete_user_files_system(const char* name, const char* line_answer, const char* typed, char* why,
-                                    size_t why_max) {
+/* DELETE-USERS-FILES through 70B with a question per file (nd-lang probes MPBV, MPCC, MPCC2, MPCD, lane B rounds 9
+ * and 10, docs/measurements/lane-b-round10-2026-12-14.md sections 2 and 5). The files of user the name abbreviates,
+ * in the order of their object index.
+ * - SYSTEM (system true): the first file's line "FILE n : (PACK-ONE:SYSTEM)NAME:TYPE;1" is printed with no "? " and
+ *   no CR LF, the line's own answer taken as its answer (N kept it, MPCC; Y deleted it, MPCD); each further file is
+ *   asked.
+ * - Another user with Y on the line (MANUAL CHECK yes, MPCD as RONNY): every file is asked, the first one too.
+ * A question is "FILE n : (PACK-ONE:USER)NAME:TYPE;1? " on the terminal, the answer echoed with its RETURN as CR LF
+ * (mon_call_line_read). A file is deleted when its answer is given, so after ESCAPE at a later question (USER BREAK
+ * AT 2176B, command_ask) the earlier Y answers stay done (MPCC: QQC2 and QQC4 gone, QQC5 asked when ESCAPE came,
+ * QQC6 never asked, kept). typed: the answers typed so far, separated by commas (command_ask adds each and calls
+ * again), NULL before the first question. A kept file stays in the list, a deleted one leaves it, so the file the
+ * newest answer is for is the one after the files kept so far. */
+static int delete_user_files_ask(const char* user, bool system, const char* name, const char* line_answer,
+                                 const char* typed, char* why, size_t why_max) {
     MonFileListEntry list[256];
     size_t count = 0;
-    char text[200];
-    const int kept_first = delete_user_files_answer(line_answer, strlen(line_answer));
-    if (kept_first != 0 || line_answer[0] == '\0')
+    char text[240], dwhy[200]; /* "FILE n : (PACK-ONE:USER)NAME:TYPE;1? ", user and name cut to fit */
+    const int first = system ? delete_user_files_answer(line_answer, strlen(line_answer)) : 0;
+    if (system && (first < 0 || line_answer[0] == '\0'))
         return no(why, why_max, "DELETE-USER-FILES through 70B as SYSTEM with files matching and an answer on the "
-                                "line other than N or NO: not measured");
-    if (mon_file_list("SYSTEM", name, "", list, sizeof list / sizeof list[0], &count, why, why_max) != 0)
+                                "line other than Y, YES, N or NO: not measured");
+    if (mon_file_list(user, name, "", list, sizeof list / sizeof list[0], &count, why, why_max) != 0)
         return MON_COMMAND_NOT_SUPPORTED;
+    if (count == 0 && !system)
+        return no(why, why_max, "DELETE-USER-FILES through 70B with a manual check and no file matching: not measured");
     if (count == 0) return MON_COMMAND_DONE;
-    size_t kept = 1; /* the first file, kept by the line's N */
+    size_t kept = system && first == 0 ? 1u : 0u; /* SYSTEM's first file, kept by the line's N */
     if (typed == NULL) {
-        (void)snprintf(text, sizeof text, "FILE %u : (PACK-ONE:SYSTEM)%s;1", list[0].object_index, list[0].name_type);
-        mon_command_put_text(text);
+        if (system) {
+            (void)snprintf(text, sizeof text, "FILE %u : (PACK-ONE:%.63s)%.99s;1", list[0].object_index, user,
+                           list[0].name_type);
+            mon_command_put_text(text);
+            if (first == 1) {
+                (void)snprintf(text, sizeof text, "(%.63s)%.99s", user, list[0].name_type);
+                if (mon_file_delete(text, dwhy, sizeof dwhy) != 0)
+                    return no(why, why_max, "DELETE-USER-FILES through 70B: a file the delete refused: not measured");
+                for (size_t i = 1; i < count; i++) list[i - 1] = list[i];
+                count--;
+            }
+        }
     } else {
         /* every answer before the newest one decided a file (or was asked again) */
         const char* p = typed;
@@ -1071,19 +1087,17 @@ static int delete_user_files_system(const char* name, const char* line_answer, c
             const size_t len = comma ? (size_t)(comma - p) : strlen(p);
             const int a = delete_user_files_answer(p, len);
             if (a == -2)
-                return no(why, why_max, "DELETE-USER-FILES through 70B as SYSTEM: an answer other than Y, YES, N, NO, "
-                                        "RETURN or X: not measured");
+                return no(why, why_max, "DELETE-USER-FILES through 70B: an answer other than Y, YES, N, NO, RETURN or "
+                                        "X: not measured");
             if (comma == NULL) {
                 if (kept >= count)
-                    return no(why, why_max, "DELETE-USER-FILES through 70B as SYSTEM: an answer with no file left to "
-                                            "ask about");
+                    return no(why, why_max, "DELETE-USER-FILES through 70B: an answer with no file left to ask about");
                 if (a == -1) return ask_text(why, why_max, "\r\n? ");
                 if (a == 1) {
-                    (void)snprintf(text, sizeof text, "(SYSTEM)%s", list[kept].name_type);
-                    char dwhy[200];
+                    (void)snprintf(text, sizeof text, "(%.63s)%.99s", user, list[kept].name_type);
                     if (mon_file_delete(text, dwhy, sizeof dwhy) != 0)
-                        return no(why, why_max, "DELETE-USER-FILES through 70B as SYSTEM: a file the delete refused: "
-                                                "not measured");
+                        return no(why, why_max, "DELETE-USER-FILES through 70B: a file the delete refused: not "
+                                                "measured");
                     for (size_t i = kept + 1; i < count; i++) list[i - 1] = list[i];
                     count--;
                 } else {
@@ -1096,7 +1110,7 @@ static int delete_user_files_system(const char* name, const char* line_answer, c
         }
     }
     if (kept >= count) return MON_COMMAND_DONE;
-    (void)snprintf(text, sizeof text, "FILE %u : (PACK-ONE:SYSTEM)%s;1? ", list[kept].object_index,
+    (void)snprintf(text, sizeof text, "FILE %u : (PACK-ONE:%.63s)%.99s;1? ", list[kept].object_index, user,
                    list[kept].name_type);
     return ask_text(why, why_max, text);
 }
@@ -1130,11 +1144,20 @@ static int delete_user_files_from_program(const char* params, char* why, size_t 
         if (strchr(name, '!') != NULL) return refuse(MON_ERR_ILLEGAL_CHARACTER);
         const int r = mon_file_host_path(name, "", path, sizeof path, text, sizeof text);
         if (r == MON_ERR_NO_SUCH_FILE_NAME) return MON_COMMAND_DONE; /* no file matches: nothing printed */
-        return delete_user_files_system(name, answer, typed, why, why_max);
+        return delete_user_files_ask("SYSTEM", true, name, answer, typed, why, why_max);
+    }
+    if (delete_user_files_answer(answer, strlen(answer)) == 1) {
+        /* MANUAL CHECK yes: every file asked (probe MPCD as RONNY) */
+        char me[64];
+        const char* cu = mon_config_get_current_user();
+        size_t k = 0;
+        for (; cu && cu[k] && k + 1 < sizeof me; k++) me[k] = (char)toupper((unsigned char)cu[k]);
+        me[k] = '\0';
+        return delete_user_files_ask(me, false, name, answer, typed, why, why_max);
     }
     if (typed != NULL)
-        return no(why, why_max, "DELETE-USER-FILES through 70B by a user other than SYSTEM with answers typed: not "
-                                "measured");
+        return no(why, why_max, "DELETE-USER-FILES through 70B by a user other than SYSTEM with answers typed after "
+                                "N: not measured");
     if (strcmp(answer, "N") != 0 && strcmp(answer, "NO") != 0)
         return no(why, why_max, "DELETE-USER-FILES through 70B by a user other than SYSTEM with a manual check: "
                                 "not measured");

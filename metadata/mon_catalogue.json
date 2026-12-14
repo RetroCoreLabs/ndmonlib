@@ -52,7 +52,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 38
+    "score": 39
    },
    {
     "octal": "1B",
@@ -6116,6 +6116,10 @@
       {
        "what": "As RONNY, DELETE-USERS-FILES DUFA,N with DUFA:DATA and DUFAB:DATA there deleted both, through 70B (probe MPCB, (SYSTEM)PMPCB) and at the @ prompt alike; nothing printed (ndtool -t of the packs). ndmonlib BUGS M140's earlier reading that DUFA,N at the prompt kept DUFAB:DATA is not what lane 2 does",
        "evidence": "nd-lang tools/image/nd100-probes/MPCB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as RONNY, 2026-12-14 (nd-lang docs/measurements/lane-b-round10-2026-12-14.md section 3)"
+      },
+      {
+       "what": "DELETE-USERS-FILES QQD,Y with QQD1:TEMP to QQD3:TEMP there. As SYSTEM: FILE 99 : (PACK-ONE:SYSTEM)QQD1:TEMP;1 printed with no question and deleted (the line's Y its answer), QQD2 and QQD3 asked. As RONNY ((SYSTEM)PMPCD): the line's Y is the manual check, every file asked, the first too (FILE 1 : (PACK-ONE:RONNY)QQD1:TEMP;1? ...); Y deleted, N kept (MPCD; ndtool -t of the pack). Built for both",
+       "evidence": "nd-lang tools/image/nd100-probes/MPCD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM and as RONNY, 2026-12-14 (nd-lang docs/measurements/lane-b-round10-2026-12-14.md section 2b)"
       }
      ],
      "note": null
@@ -6347,11 +6351,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 38
+   "complexity": 39
   },
   {
    "octal": "71B",
