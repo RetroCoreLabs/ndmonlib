@@ -1334,6 +1334,20 @@ Open (kept as before the port, each named):
     Open: which ends run the 027100B copy; a second terminal (not measured: terminal 39 answered SYSTEM
     UNAVAILABLE); sintranx has no pack page, so its block starts at 0 and COS-FAU-VSX-E03 still reports
     027765B, not lane 2's 027111B.
+    Measured again 2026-12-14 (nd-lang docs/measurements/lane-c-round12-2026-12-14.md, lane C round 12, lane 2,
+    probe PREGSA printing the X T A D L B it starts with): the round-6 reading is right. In the same session,
+    PTMT, TAILT, PREGSA, LOGOUT, ESCAPE, log-in (name and empty password in one send), PREGSA: the second PREGSA
+    started with the first one's end registers (X 11 T 22 A 44 D 33 L 64 B 55); with TAILT last before the
+    LOGOUT it started with TAILT's (X 002000 T 1 A 60 D 124 L 1027 B 201); the same as SYSTEM. Round 11's
+    X 42 T 1 A 0 D 26125 L 27034 B 144200 come from a SECOND ESCAPE typed at the ENTER prompt after the
+    log-out: one ESCAPE keeps the block, two ESCAPEs give exactly those six values (runs L2 and L4). So it is
+    the ESCAPE writer (ESCOP, SRB 10 at 002175B: the level-1 registers) storing the command processor's own
+    registers while it waits for the user name; L 027034 is the word after `JPL I ,B -37` at 027033B in the
+    carved 013-S3SCP (load address 026000B), whose path goes on to MON 1 at 027063B. That the command
+    processor runs from 013-S3SCP at that moment is read from the carved bytes only, not from a live page
+    table. sintranx does not run the command processor, so it has no such registers to store: the values can
+    only be copied, and are not built. The 027100B copy (X := B+7, LRB, LDX, SRB 40 at 027102B-027106B) is in
+    the carved 006-S3FS and 012-S3SFS (both load address 026000B, same words); which ends run it is still open.
   - The parameter list at 144047B that 014164B gives MON 167 is S3CP data set at run time (0 in the carved
     image): not read.
   - 323B SegmentOverlay from a program started as a subsystem (lane 2, nd-lang probes MONST and MONSU,
