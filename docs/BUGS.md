@@ -943,6 +943,13 @@ Open (kept as before the port, each named):
     holds the background program's registers at TCI's terminal read; why a MON 0 or an ESCAPE end does not
     get them written over by the same read is not carved. sintranx gives 0 in all three of those cases.
     Not built: a constant would copy the answer, not the mechanism.
+    Carved 2026-12-14 (L07 resident common code and S3CP; nd-lang docs/measurements/test-system-layout-2026-12-13.md,
+    lane C rounds 2 and 3): the program start (014220) writes only word 0 (P) and bit 0 of word 6 of the block
+    at 144330 (P X T A D L S B); ESCOP 002170 and XEROP 002165 store the level-1 registers there (SRB 10 at 002175);
+    S3CP 042300 and resident 017057 copy the background record's saved registers (144450 + 7) there. Built: the
+    ESCAPE case, mon_nd100_escape_registers (the stopped program's registers, from the CPU). Still open: after a
+    log-in and an error end the block holds S3CP's own registers at TCI, which sintranx does not run; who runs
+    042300 / 017057, and when, is not read.
   - The parameter list at 144047B that 014164B gives MON 167 is S3CP data set at run time (0 in the carved
     image): not read.
   - 323B SegmentOverlay from a program started as a subsystem (lane 2, nd-lang probes MONST and MONSU,

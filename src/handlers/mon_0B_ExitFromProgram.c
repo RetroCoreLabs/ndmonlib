@@ -66,6 +66,15 @@ MonResult mon_work_0B_ExitFromProgram(MonContext* ctx, MonArgs_0B* a) {
     return MON_SUCCESS;
 }
 
+/* An ESCAPE stop: the stopped program's registers go into the block the next program starts with
+ * (mon.h; L07 ESCOP 002170B, SRB 10 into 144330B; lane 2, probe REGSW, BUGS M99). */
+void mon_nd100_escape_registers(const uint16_t pxtadlsb[8]) {
+    MonRtDescription* rt = mon_session_rt(mon_session());
+    if (!rt) return;
+    memcpy(rt->registers.w, pxtadlsb, sizeof rt->registers.w);
+    rt->registers.left = true;
+}
+
 int mon_nd100_start_registers(uint16_t xtadlb[6]) {
     const MonRtDescription* rt = mon_session_rt(mon_session());
     if (!rt || !rt->registers.left) return 0;

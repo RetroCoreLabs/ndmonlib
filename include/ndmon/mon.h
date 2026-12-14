@@ -367,5 +367,12 @@ int mon_nd100_reentrant_enter(MonContext* ctx, unsigned segment, char* why, size
  * MonRtRegisterBlock). */
 int mon_nd100_start_registers(uint16_t xtadlb[6]);
 
+/* An ESCAPE stopped the current session's ND-100 program with these registers (P X T A D L S B, as
+ * CPU level 1 held them): the next program of the terminal starts with them. SINTRAN III L07: ESCOP
+ * 002170B stores the level-1 registers with SRB 10 into 144330B, the block whose word 0 the program
+ * start (014220B) sets to the start address and whose other words the program starts with. Measured on
+ * lane 2 with probe REGSW (BUGS M99). */
+void mon_nd100_escape_registers(const uint16_t pxtadlsb[8]);
+
 
 #endif /* MON_H */

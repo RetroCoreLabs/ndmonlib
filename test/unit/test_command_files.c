@@ -981,6 +981,15 @@ static void test_start_registers(void) {
           "after MON 0: X 11 T 22 A 44 D 33 L 64 B 55, as the next program and subsystem started on lane 2");
     check(mon_session_set_user(NULL, "RONNY") == MON_PASSWORD_OK, "RONNY");
     check(mon_nd100_start_registers(r) == 0, "a new log-in: none again");
+    /* ESCAPE stops REGSW in its loop with X 11 T 22 A 44 D 33 L 64 B 55: lane 2 started the next
+     * program with those (ndmonlib BUGS M99; L07 ESCOP 002170B, SRB 10 into the start block 144330B) */
+    {
+        const uint16_t stopped[8] = {01234u, 011u, 022u, 044u, 033u, 064u, 0u, 055u};
+        mon_nd100_escape_registers(stopped);
+    }
+    check(mon_nd100_start_registers(r) == 1 && r[0] == 011u && r[1] == 022u && r[2] == 044u && r[3] == 033u &&
+              r[4] == 064u && r[5] == 055u,
+          "after an ESCAPE stop: the stopped program's X T A D L B, as lane 2 (REGSW)");
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
 }
 
