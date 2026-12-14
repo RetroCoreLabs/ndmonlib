@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 20 | 8.2% |
-| In progress | 113 | 46.5% |
-| Stub | 110 | 45.3% |
+| In progress | 114 | 46.9% |
+| Stub | 109 | 44.9% |
 | **Total** | **243** | 100% |
 
 Status values:
@@ -58,7 +58,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 113
+## In progress - 114
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -108,6 +108,7 @@ Table columns:
 | `120B` | WriteToFile (WFILE) | In progress | 164 | `mon_120B_WriteToFile` |  |
 | `123B` | ReleaseResource (RELES) | In progress | 62 | `mon_123B_ReleaseResource` |  |
 | `124B` | ForceReserve (PRSRV) | In progress | 60 | `mon_124B_ForceReserve` |  |
+| `125B` | ForceRelease (PRLRS) | In progress | 34 | `mon_125B_ForceRelease` |  |
 | `134B` | ExitRTProgram (RTEXT) | In progress | 22 | `mon_134B_ExitRTProgram` |  |
 | `136B` | EnableRTStart (RTON) | In progress | 18 | `mon_136B_EnableRTStart` |  |
 | `137B` | DisableRTStart (RTOFF) | In progress | 18 | `mon_137B_DisableRTStart` |  |
@@ -176,7 +177,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 110
+## Stub - 109
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -203,7 +204,6 @@ Table columns:
 | `115B` | FixScattered (FIX) | Stub | 6 | `mon_115B_FixScattered` |  |
 | `116B` | UnfixSegment (UNFIX) | Stub | 6 | `mon_116B_UnfixSegment` |  |
 | `121B` | AwaitFileTransfer (WAITF) | Stub | 7 | `mon_121B_AwaitFileTransfer` |  |
-| `125B` | ForceRelease (PRLRS) | Stub | 7 | `mon_125B_ForceRelease` |  |
 | `126B` | ExactDelayStart (DSET) | Stub | 7 | `mon_126B_ExactDelayStart` |  |
 | `127B` | ExactStartup (DABST) | Stub | 7 | `mon_127B_ExactStartup` |  |
 | `130B` | ExactInterval (DINTV) | Stub | 7 | `mon_130B_ExactInterval` |  |

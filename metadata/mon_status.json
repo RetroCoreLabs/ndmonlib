@@ -5,8 +5,8 @@
   "total": 243,
   "counts": {
     "VALIDATED": 20,
-    "IN_PROGRESS": 113,
-    "NOT_IMPLEMENTED": 110
+    "IN_PROGRESS": 114,
+    "NOT_IMPLEMENTED": 109
   },
   "mismatch_count": 0,
   "handlers": [
@@ -1396,15 +1396,15 @@
       "decimal": 85,
       "short_name": "PRLRS",
       "long_name": "ForceRelease",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_125B_ForceRelease",
       "source_file": "src/handlers/mon_125B_ForceRelease.c",
-      "loc": 7,
-      "has_stub_marker": true,
-      "is_stub_body": true,
-      "has_evidence": false,
+      "loc": 34,
+      "has_stub_marker": false,
+      "is_stub_body": false,
+      "has_evidence": true,
       "notes": [],
       "description": "Releases a device reserved by an RT program other than that which is calling. You can then reserve t"
     },

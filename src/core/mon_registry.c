@@ -528,7 +528,7 @@ void mon_register_all_handlers(void) {
         "Releases a device reserved by an RT program other than that which is calling. You can then reserve t",  /* Description */
         "[I] DeviceNumber (INTEGER): Logical device number. See appendix B.\\n[I] IOFlag (INTEGER): Input or output flag. Use 0 for the input part and 1 for the output part.",  /* Parameter details */
         mon_125B_ForceRelease,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

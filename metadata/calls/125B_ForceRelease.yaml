@@ -75,6 +75,19 @@ examples:
 
 
     mon_number: null
+calling:
+  nd100:
+    measured:
+      - what: 'User SYSTEM, a background program: A the address of a list of two addresses, device 2240B and flag 1 (the output part), 2240B and flag 0, and 2241B and flag 1, one program each: the program ended at the call with "  ERROR 00 AT <n>; ILLEGAL MONITOR CALL" (the address after the MON), "    125", and the runtime error report "Illegal monitor call / Monitor call number...125B" on the error device. This is the call of (TCP-IP)TCPP-D02 (its list at 216B, read in its sintranx dump). The manual box says RT programs only. An RT program, another user and other devices: not measured.'
+        evidence: 'nd-lang tools/image/nd100-probes/MFRA.MAC, MFRB.MAC and MFRC.MAC (control MFRZ, the same program without the MON 125, printed its three lines), SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/moncall-125b-monb3-2026-12-14.md)'
+    available: true
+    list_reg: A
+    params:
+      - {name: DeviceNumber, loc: list, index: 0, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR'}}
+      - {name: IOFlag, loc: list, index: 1, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR'}}
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'MFRA: from a background program the call does not come back, the program ends; the return from an RT program is not measured (no_skip is the form the generator needs, it is not reached)'}
 compatibility:
   manual_box:     # the manual's compatibility box, exact words
     machines: ND-100 and ND-500
@@ -96,3 +109,9 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+changes:
+  - date: '2026-12-14'
+    field: calling.nd100
+    old: ''
+    new: 'ND-100 calling form; from a background program of SYSTEM the call ends the program with ILLEGAL MONITOR CALL (devices 2240B both parts, 2241B output)'
+    why: 'nd-lang probes MFRA, MFRB, MFRC on lane 2 (docs/measurements/moncall-125b-monb3-2026-12-14.md); ndmonlib BUGS.md M144'

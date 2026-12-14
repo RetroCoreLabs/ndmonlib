@@ -3355,6 +3355,42 @@ static void test_105B_124B(void)
     ses->rt_program = old_rt;
 }
 
+/* 125B ForceRelease from a background program on the ND-100, as nd-lang probes MFRA, MFRB and MFRC measured it
+ * on lane 2 (SYSTEM on terminal 1, docs/measurements/moncall-125b-monb3-2026-12-14.md): A the address of a list
+ * of two addresses, device and flag; the program ends with ERROR 00 ILLEGAL MONITOR CALL. (2240B, 1) is the
+ * call of (TCP-IP)TCPP-D02. An RT program, another user and pairs not measured stop by name. */
+static void test_125B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 125B ForceRelease from a background program (MFRA) ==\n");
+    MonSession *ses = mon_session();
+    MonRtProgram *const old_rt = ses->rt_program;
+    char saved_user[sizeof ses->user];
+    memcpy(saved_user, ses->user, sizeof saved_user);
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    ses->rt_program = NULL;
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    static const uint16_t cases[][2] = { {02240, 1}, {02240, 0}, {02241, 1} };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        nd100_list(0216, cases[i], 2);
+        nd100_init(&c); c.a = 0216; c.d = 2; c.t = 3; c.x = 4;
+        check(run_nd100(&ctx, &c, 0125) == MON_SUCCESS && ctx.program_ended,
+              "125B from a background program of SYSTEM: ILLEGAL MONITOR CALL, the program ends (MFRA, MFRB, MFRC)");
+    }
+    static const uint16_t other[2] = {0601, 0};
+    nd100_list(0216, other, 2);
+    nd100_init(&c); c.a = 0216;
+    check(run_nd100(&ctx, &c, 0125) == MON_ERROR && ctx.halt_requested && !ctx.program_ended,
+          "125B of a device and flag not measured stops by name");
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "GUEST");
+    nd100_list(0216, cases[0], 2);
+    nd100_init(&c); c.a = 0216;
+    check(run_nd100(&ctx, &c, 0125) == MON_ERROR && ctx.halt_requested && !ctx.program_ended,
+          "125B by another user than SYSTEM (not measured) stops by name");
+    memcpy(ses->user, saved_user, sizeof saved_user);
+    ses->rt_program = old_rt;
+}
+
 static void test_312B(void)
 {
     MonContext ctx; MonNd100 c;
@@ -4103,6 +4139,7 @@ int main(void)
     test_200B_background_wake();
     test_rt_run_end_xmsg();
     test_105B_124B();
+    test_125B();
     test_513B();
     test_56B_57B();
     test_no_form();

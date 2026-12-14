@@ -36,6 +36,19 @@ Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, private pack copy, SYSTEM o
   `ndfs.enter_count`); the values must come from a real pack, not be made up.
 - **60B N500M from an ND-100 program, open:** measured, not built - see M143.
 
+## M144 - 125B ForceRelease from an ND-100 program: background program of SYSTEM built, the rest open (open, 2026-12-14)
+
+Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, private pack copy, SYSTEM on terminal 1), nd-lang probes
+`tools/image/nd100-probes/MFRA.MAC`, `MFRB.MAC`, `MFRC.MAC` (control `MFRZ.MAC`), nd-lang
+`docs/measurements/moncall-125b-monb3-2026-12-14.md`.
+
+- **Built:** from a background program of user SYSTEM, devices 2240B (both parts) and 2241B (output part): the
+  program ends with "ERROR 00 AT <n>; ILLEGAL MONITOR CALL", "125", as for 124B. (2240B, 1) is the call of
+  (TCP-IP)TCPP-D02.
+- **Open:** another user (TCPP-D02 runs as TCP-IP in the test system and still stops here; lane 2 has no TCP-IP
+  user), other devices, any call from an RT program (the manual's real use), the ND-500 form. The runtime report
+  on the error device is not written (M105). The worker PRLS 037147B has no carve folder.
+
 ## M143 - 60B N500M from an ND-100 program: measured on lane 2, not built, waits for a decision (open, 2026-12-14)
 
 Six programs of the test system stop at "MON 60B from an ND-100 program is not built". Measured on lane 2

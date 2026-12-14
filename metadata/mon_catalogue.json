@@ -7,17 +7,17 @@
   "not_started": 26,
   "state": {
    "validated": 20,
-   "in progress": 113,
-   "stub": 110,
+   "in progress": 114,
+   "stub": 109,
    "not started": 26
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 72,
+  "open_bugs": 73,
   "cpu": {
    "nd100": {
-    "calls_with_form": 118,
-    "calls_running": 115,
+    "calls_with_form": 119,
+    "calls_running": 116,
     "variant_rows": 58,
     "built": 53,
     "stops": 5,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 243,
-    "calls_running": 133,
+    "calls_running": 134,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 243,
-    "calls_running": 133,
+    "calls_running": 134,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -67,7 +67,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 27
+    "score": 28
    },
    {
     "octal": "50B",
@@ -6036,6 +6036,10 @@
       {
        "what": "D T X loaded, A the text: CC(X), CC(X) HELLO and CC(X)WHO-IS-ON printed nothing (the name ends at the first character that is no letter, digit, * or -: the command CC); a text that begins with one or two spaces (WHO-IS-ON, CC X, TERMINAL-MODE,,N,N,,) printed nothing (the empty name); WHO-IS-ON-ON and WHO-WHO-IS-ON: the name in quotes and NO SUCH FILE NAME; TERM-MO,,N,N,, and T-M,,N,N,, printed nothing; W-I-O, WHO-IS and W-IS-ON ran WHO-IS-ON; TERMINAL-MODE-MODE,,N,N,,: \"TERMINAL-MODE-MODE\" and TOO LONG PARAMETER (why not known); each at P+1 with A D T X as loaded. ndmonlib reads the name with SINCO 051611B and looks it up with COMAB 035344B in 3COMT, as at the @ prompt.",
        "evidence": "nd-lang tools/image/nd100-probes/MONNC.MAC and MONND.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-11 (nd-lang docs/measurements/moncall-70b-lookup-lane2-2026-12-11.md); ndmonlib BUGS M120"
+      },
+      {
+       "what": "D T X loaded 1 2 3, A the text: DATCL printed the date line (\" 09.34.24     16 DECEMBER   1988\") with no CR LF before or after it; CONNECT-FILE QQJ2:DATA  90D RX printed nothing and opened the file as 132B (MPBK: another file asked for 132 then got an empty line and FILE NUMBER ALREADY USED, for 133 nothing); the same CONNECT-FILE again: an empty line and FILE NUMBER ALREADY USED; a file not there: NO SUCH FILE NAME; each at P+1 with D T X as loaded",
+       "evidence": "nd-lang tools/image/nd100-probes/MPBJ.MAC and MPBK.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, 2026-12-14 (nd-lang docs/measurements/lane-b-round5-2026-12-14.md); the lines NEW-SYSTEM and UE-RUN-C03 give"
       }
      ],
      "note": null
@@ -6197,11 +6201,16 @@
      "date": "2026-12-13",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 27
+   "complexity": 28
   },
   {
    "octal": "71B",
@@ -8825,17 +8834,22 @@
    "yaml": "metadata/calls/125B_ForceRelease.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_125B_ForceRelease"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_125B_ForceRelease.c",
-   "stop_sites": 0,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "User SYSTEM, a background program: A the address of a list of two addresses, device 2240B and flag 1 (the output part), 2240B and flag 0, and 2241B and flag 1, one program each: the program ended at the call with \"  ERROR 00 AT <n>; ILLEGAL MONITOR CALL\" (the address after the MON), \"    125\", and the runtime error report \"Illegal monitor call / Monitor call number...125B\" on the error device. This is the call of (TCP-IP)TCPP-D02 (its list at 216B, read in its sintranx dump). The manual box says RT programs only. An RT program, another user and other devices: not measured.",
+       "evidence": "nd-lang tools/image/nd100-probes/MFRA.MAC, MFRB.MAC and MFRC.MAC (control MFRZ, the same program without the MON 125, printed its three lines), SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/moncall-125b-monb3-2026-12-14.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -8846,7 +8860,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -8863,13 +8877,27 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
-   "tests": [],
+   "bugs": [
+    {
+     "id": "M144",
+     "title": "125B ForceRelease from an ND-100 program: background program of SYSTEM built, the rest open (open, 2026-12-14)",
+     "state": "open"
+    }
+   ],
+   "tests": [
+    "test_125B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 7
   },
   {
    "octal": "126B",
