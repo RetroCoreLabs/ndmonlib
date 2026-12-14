@@ -663,11 +663,21 @@ static MonRtLoaderNext read_progfile(MonRtLoader* l, const char* params, char* w
     char path[1024], text[300];
     uint8_t* d = NULL;
     size_t n = 0;
-    if (count < 1 || !f[0][0] || !rest_empty(f, 1, count, FIELDS_MAX))
-        return stop(why, why_max, "READ-PROGFILE with no file, or with a segment or a page table given");
+    if (count < 1 || !f[0][0] || !rest_empty(f, 2, count, FIELDS_MAX))
+        return stop(why, why_max, "READ-PROGFILE with no file, or with a page table given");
     if (!l->load_open || l->load_count != 1u || l->new_segment_count != 1u)
         return stop(why, why_max, "READ-PROGFILE without exactly one NEW-SEGMENT in the load operation");
     const unsigned seg = l->load_segments[0];
+    /* The segment given: measured only as the load operation's one segment, by its name -
+     * "READ-PROGFILE (SYSTEM)TCPP-D02,TCPPS,,,,," after NEW-BACK-SEGMENT TCPPS printed nothing, and
+     * WRITE-SEGMENT TCPPS then showed 0 to 111777B, TCPP-D02's Bank 1 (0 to 111602B) to its page's end
+     * (lane 2, nd-lang lane2-commands/TCL1.cmds, the line of TCP-IP-LO-D02:MODE). Another segment stops. */
+    if (count >= 2 && f[1][0]) {
+        unsigned given = 0;
+        const int kind = segment_field(f[1], &given);
+        if ((kind != 1 && kind != 2) || given != seg)
+            return stop(why, why_max, "READ-PROGFILE onto another segment than the load operation's one");
+    }
     MonRtSegment* s = mon_rt_segment(seg);
     if (!s || s->image.loaded) return stop(why, why_max, "READ-PROGFILE onto a segment that holds words already");
     text[0] = '\0';

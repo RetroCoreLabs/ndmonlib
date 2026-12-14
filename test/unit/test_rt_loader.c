@@ -544,7 +544,9 @@ static void cosmos_modes(void) {
         const MonRtSegment* s = mon_rt_segment(seg_t);
         check(s && s->background && s->demand && s->ring == 0u && strcmp(s->name, "TCPPS") == 0,
               "NEW-BACK-SEGMENT TCPPS: a background segment, demand, ring 0, called TCPPS");
-        type("READ-BINARY (COSMOS-BASIC)TB TCPPS,,,", MON_RT_LOADER_MORE, "*");
+        /* READ-PROGFILE with the segment named, as TCP-IP-LO-D02 types it (TCL1): nothing printed. */
+        type("READ-PROGFILE (COSMOS-BASIC)TP,TCPPS,,,,,", MON_RT_LOADER_MORE, "*");
+        check(s && s->image.loaded, "READ-PROGFILE (COSMOS-BASIC)TP,TCPPS put the program on TCPPS");
         type("END-LOAD", MON_RT_LOADER_MORE, "*");
     }
 
