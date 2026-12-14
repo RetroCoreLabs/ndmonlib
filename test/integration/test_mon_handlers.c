@@ -3355,6 +3355,31 @@ static void test_nd100_50B(void) {
         check(ok, "ND-100 120B four writes: P+1, A 0, D T X as loaded (MONPR 01 to 04)");
         check(size_of("MPR-A.DATA") == 03000, "ND-100 120B: the file is 3000B bytes, the start of block 3 (MONPR 05)");
         mon_file_close(fw);
+        /* 120B on a file not opened for random write (nd-lang probe MB6A on lane 2,
+         * docs/measurements/monb6-2026-12-14.md section 1; PICDISP-07/08/09 write so to their
+         * TAG-NAMES file, access 3, block 0, count 0): with access 3 and with access 1, count 0
+         * and count 4, each came back at P+1 with A 125B, T X as loaded, nothing written. */
+        {
+            static const uint8_t acc[] = { 3, 1 };
+            int ok6 = 1;
+            for (size_t ai = 0; ai < 2; ai++) {
+                const uint16_t fa = (uint16_t)(nd100_open(&ctx, &c, "MPR-A'", "DATA'", acc[ai]) == MON_SUCCESS ? c.a : 0);
+                ok6 &= fa >= 0100;
+                for (uint16_t cnt = 0; cnt <= 4; cnt += 4) {
+                    for (uint16_t w = 0; w < 040; w++) m50_mem[04000 + w] = (uint16_t)(05000 + w);
+                    m50_mem[03010] = fa; m50_mem[03011] = 0; m50_mem[03012] = 0;
+                    m50_mem[03013] = cnt; m50_mem[03014] = 0;
+                    for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = list[i];
+                    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                    c.a = 03000; c.d = 03777; c.t = 0; c.x = 0; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0120;
+                    ok6 &= mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+                           c.a == 0125 && c.t == 0 && c.x == 0;
+                }
+                mon_file_close(fa);
+            }
+            check(ok6, "ND-100 120B with access 3 and 1, count 0 and 4: P+1, A 125B, T X as loaded (MB6A 01 to 04)");
+            check(size_of("MPR-A.DATA") == 03000, "ND-100 120B on a file not open for random write: the file is unchanged (MB6A 05)");
+        }
         const uint16_t fr = (uint16_t)(nd100_open(&ctx, &c, "MPR-A'", "DATA'", 3) == MON_SUCCESS ? c.a : 0);
         for (uint16_t w = 0; w < 02000; w++) m50_mem[04000 + w] = 07777;
         m50_mem[03010] = fr; m50_mem[03012] = 0; m50_mem[03013] = 02000; m50_mem[03014] = 0;

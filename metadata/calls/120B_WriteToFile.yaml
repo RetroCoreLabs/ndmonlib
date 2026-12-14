@@ -123,6 +123,8 @@ calling:
     measured:
       - what: "A the address of a list of five addresses (file number, wait flag, buffer, block number, count), a new file \"MPR-A\":DATA opened with access 2 (block size not set): block 0 count 20B 0 (word n = 1000B + n) gave A 0; block -1 count 4 0 (2000B + n) A 0, written at word 20B; block 3 count 0 20B A 0, nothing written; block 0 count 0 0 A 0. Every return at P+1, D, T and X as loaded. 62B after that: size 3000B bytes (the start of block 3). Read back with 117B: words 0-17B 1000B on, 20B-23B 2000B on, 24B on 0, 1400B-1420B 0."
         evidence: "nd-lang tools/image/nd100-probes/MONPR.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
+      - what: "A file not opened for random write: \"MB6A\":DATA written with access 2 (block 0, 20B words), closed, opened again with access 3, then 120B block 0 count 0 0 and block 0 count 4 0; closed, opened with access 1, the same two. All four came back at P+1 with A 125B (NOT OPEN FOR RANDOM WRITE), T and X as loaded; read back with 117B (access 3) the file still held the first words (1000B, 1003B, 1004B, 1017B at words 0, 3, 4, 17B): nothing was written. PICDISP-07, -08 and -09 make this call (file 101B, access 3, block 0, count 0) and on lane 2 go on to their next open."
+        evidence: "nd-lang tools/image/nd100-probes/MB6A.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-14 (nd-lang docs/measurements/monb6-2026-12-14.md section 1)"
     available: true
     list_reg: A
     params:
@@ -267,3 +269,8 @@ changes:
     old: 'A write at block -1 raised the byte count only when it ended past it.'
     new: 'A write at block -1 (at the byte pointer) sets the byte count to the end of the write, also when the file had more bytes; a write at block 0 keeps the count. The scratch file 100B of 69632 bytes, 74B to 0, 35B words: block 0 left 62B at 69632 (FLD 07), block -1 gave 62B 72B and 75B 72B (FLG 07, 10), and the next program found 72B with the old bytes after it (FLC). A write at the pointer that starts after byte 0 and ends before the count was not measured and stops by name.'
     why: 'CC-100-A writes its text to the scratch file at block -1 and CC-COM-100 reads the count with 62B; sintranx gave the old 10240 and CC-COM-100 read zeros (nd-lang test-system-layout-2026-12-13.md round 10 (3)); nd-lang docs/measurements/file-last-page-lane2-2026-12-14.md section 2'
+  - date: '2026-12-14'
+    field: emulation (ND-100, a file not open for random write)
+    old: 'A 120B from an ND-100 program on a file not opened for random write stopped the program by name.'
+    new: 'With access 3 (random read) or 1 (sequential read): 125B NOT OPEN FOR RANDOM WRITE at P+1, nothing written, with count 0 and with count 4. The other modes that are not random write still stop by name.'
+    why: 'PICDISP-07, -08 and -09 stopped here in sintranx; measured on lane 2 with nd-lang probe MB6A (docs/measurements/monb6-2026-12-14.md section 1)'

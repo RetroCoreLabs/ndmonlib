@@ -8,6 +8,18 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M147 - 120B WriteToFile from an ND-100 program on a file not opened for random write (partly built, 2026-12-14)
+
+PICDISP-07, -08 and -09 (test system, user SYSTEM) open their TAG-NAMES-nn:TAGN as file 101B with access 3,
+then make 120B on it with wait flag 0, block 0, count 0. ndmonlib stopped them by name. Measured on lane 2
+(nd-lang probe `MB6A`, SYSTEM, `docs/measurements/monb6-2026-12-14.md` section 1): with access 3 and with
+access 1, count 0 and count 4, each came back at P+1 with A 125B (NOT OPEN FOR RANDOM WRITE), T and X as
+loaded, nothing written. On lane 2 the three programs go on to open NORA-nn:NORA.
+
+- **Built:** access 3 and access 1 give 125B at P+1 and write nothing. Test test_mon_handlers MB6A: 1 check
+  failed before the change.
+- **Open:** the other modes that are not random write (0, 4, 5, 7, 11) still stop by name; not measured.
+
 ## M146 - 200B XFSND 003014B with A 4 D 4: TELNET-CLIEN-D01 and FTP-CLIEN-D01 stopped at their XFSMC list (FIXED 2026-12-14)
 
 The TCP-IP clients of the TCP-M image (TELNET-CLIEN-D01, FTP-CLIEN-D01, and on the test system's
