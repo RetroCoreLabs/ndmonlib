@@ -30,7 +30,7 @@
  *    came back XRUNN, and the name could be given again).
  *
  * Built: XSNAM as above, XSLET to a held name, XSLET to a name nobody holds, secure (returned as
- * XRUNN) or not (released, MONXS); XSCRS (MONYB) and XSNSP (MONYC), and a non-secure XSLET to a
+ * XRUNN), also not secure (MXRO); XSCRS (MONYB) and XSNSP (MONYC), and a non-secure XSLET to a
  * connection port with no seat left (returned XRBUS, MONYC); XSNSP from a port that is not a
  * connection port (XRNSE from a named port, XRUNM from a port with no name, MONYD); a non-secure
  * XSLET with parameter -2, a remote system (returned whole, XRUKS: the real CHATSV's trunk letters
@@ -1212,13 +1212,15 @@ static int serve_one(MonXmsg *k, const char **why)
         if (st == 1 && held->connection) held->seats--;
         return st;
     }
-    /* A name nobody holds, as *UEXPM was on lane 2. A letter sent without XFSEC (XFROU alone,
-     * CHAT:PROG's form) does not come back (nd-lang probe MONXS F, I on lane 2): XMSG discards and
-     * releases a non-secure message it cannot deliver (COSMOS Programmer Guide ND-60.164.3, XFSEC). */
-    if (mon_xmsg_route_secure(k) == 0) return mon_xmsg_route_discard(k);
+    /* A name nobody holds, as *UEXPM was on lane 2: the letter comes back XRUNN, secure or not. Not
+     * secure (XFROU alone, XFSND 002014B): nd-lang probe MXRO on lane 2 with an XFRCV that waits
+     * (docs/measurements/xmsg-round5-lane2-2026-12-14.md section 5): *CHAT and NFS-FSTAD-A00's
+     * *TADADM letter each came back XMROU, whole, byte 1 = 2; a guest MON trace of NFS-FSTAD-A00 shows
+     * XROUT itself reading the letter, writing byte 1 = 2 and sending it back (XFSND 004014B). Probe
+     * MONXS's "does not come back" was a no-wait XFRCV made before XROUT had run. */
     st = answer(k, b, (uint8_t)XR_UNN, 0);
     if (st == MON_XMSG_NOT_BUILT) {
-        snprintf(text, sizeof text, "XROUT: the port that sent the XSLET letter to %s is closed: the secure return is not measured",
+        snprintf(text, sizeof text, "XROUT: the port that sent the XSLET letter to %s is closed: the return is not measured",
                  name);
         *why = text;
     }

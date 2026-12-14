@@ -313,25 +313,28 @@ static void test_xrout_letter(void)
     CHECK(mon_xmsg_send_xrout(k, CLIENT, MON_XF_OPT_SEC, 0u) == MON_XE_NDM);
     mon_xmsg_stop(k);
 
-    /* Not secure (XFROU alone, CHAT:PROG's form): a letter to a name nobody holds does not come
-     * back (nd-lang probe MONXS F, I on lane 2); XMSG discards and releases it (COSMOS Programmer
-     * Guide ND-60.164.3, XFSEC: "Non-secure messages are discarded and released by XMSG if they
-     * cannot be delivered"), so its id is a free element afterwards. Also with the sender's port
-     * closed: nothing is returned, so nothing stops. */
+    /* Not secure (XFROU alone, CHAT:PROG's form): a letter to a name nobody holds comes back as the
+     * secure one does, type XMROU, whole, byte 1 = XRUNN (nd-lang probe MXRO E, F, K, L on lane 2 with
+     * an XFRCV that waits, *CHAT and NFS-FSTAD-A00's *TADADM letter;
+     * docs/measurements/xmsg-round5-lane2-2026-12-14.md section 5; the same seen in a guest MON trace of
+     * NFS-FSTAD-A00). MONXS's no-wait XFRCV straight after the send read before XROUT had run. With the
+     * sender's port closed: not measured, stopped by name. */
     k = mon_xmsg_start(100u, test_atim2);
     CHECK(mon_xmsg_open(k, CLIENT, &port) == 1);
     CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
     CHECK(mon_xmsg_write(k, CLIENT, 0u, sent, 90u, 0, &n) == 1);
     CHECK(mon_xmsg_send_xrout(k, CLIENT, 0u, port) == 1);
     CHECK(mon_xrout_serve(k, &why) == 1);
-    CHECK(mon_xmsg_receive(k, CLIENT, 0u, port, &r) == 0);
-    CHECK(mon_xmsg_release_msg(k, CLIENT, msg) == MON_XE_BFC);
+    CHECK(mon_xmsg_receive(k, CLIENT, 0u, port, &r) == MON_XM_ROU && r.msg == msg && r.length == 90u);
+    CHECK(mon_xmsg_read(k, CLIENT, back, 90u, 0, &n) == 1 && n == 90u && back[1] == 2u
+          && memcmp(back + 2, sent + 2, 88u) == 0);
+    CHECK(mon_xmsg_release(k, CLIENT) == 1);
     CHECK(mon_xmsg_get(k, CLIENT, 02000u, &msg) == 1);
     CHECK(mon_xmsg_write(k, CLIENT, 0u, sent, 90u, 0, &n) == 1);
     CHECK(mon_xmsg_send_xrout(k, CLIENT, 0u, port) == 1);
     CHECK(mon_xmsg_close(k, CLIENT, port) == 1);
-    CHECK(mon_xrout_serve(k, &why) == 1);
-    CHECK(mon_xmsg_release_msg(k, CLIENT, msg) == MON_XE_BFC);
+    why = NULL;
+    CHECK(mon_xrout_serve(k, &why) == MON_XMSG_NOT_BUILT && why != NULL);
     mon_xmsg_stop(k);
 }
 

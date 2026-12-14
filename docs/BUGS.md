@@ -96,6 +96,10 @@ docs/measurements/xmsg-round3-lane2-2026-12-14.md). XFGET with bit 15 (IDB-XREF)
   length; none T 0, X 0. Still stopping by name: XFWTF or XFWAK with none waiting, A 0 with no port open, a
   returned message first. Which form ID-TSSERVER-B03 calls is not known. XFSND 020014B (XFHIP alone) to a
   port of this system is built with it (MXRM H). Test test_calling test_200B_xfgst: 12 checks failed before.
+- **A non-secure XSLET to a name nobody holds** (NFS-FSTAD-A00 to *TADADM, lane C round 13: it waited for
+  ever): FIXED. It comes back XRUNN as the secure one does (nd-lang probe MXRO with an XFRCV that waits;
+  section 5); ndmonlib had released it, from probe MONXS, whose no-wait XFRCV ran before XROUT. With the
+  sender's port closed it stops by name. Tests test_xmsg and test_calling: 7 checks failed before.
 - **XFPRV from a user other than SYSTEM** (COS-COSP-VSX-E02 run as a :BPUN by UTILITY): BUILT (nd-lang probe
   MXRK as UTILITY, LANE2 and RONNY; section 3): A not 0 T 177750B (XEPVR), no privilege; A 0 T 1. On real
   SINTRAN COS-COSP-VSX-E02 is an RT program loaded by its :MODE, so this answer is the :BPUN-run-by-hand case.
