@@ -793,8 +793,9 @@ static void test_capitals(void) {
     /* DELETE-USER-FILES through 70B from an ND-100 program (nd-lang probe MPBV, lane 2, SYSTEM,
      * docs/measurements/lane-b-round9-2026-12-14.md section 3): QQVX,N with no file starting QQVX printed nothing
      * and came back at P+1. QQV1,N with QQV1:TEMP and QQV12:TEMP there asked about each file (SYSTEM: the check is
-     * compulsory, ,N answered the first question): not built, stops by name; a user other than SYSTEM: not
-     * measured, stops by name. */
+     * compulsory, ,N answered the first question): not built, stops by name. As RONNY (probes MPBY, MPBZ,
+     * section 5): QQY1,N with QQY1:TEMP and QQY12:TEMP deleted both, QQZ,N deleted QQZ1:TEMP and QQZ2:TEMP,
+     * QQNONE,N deleted nothing; nothing printed, P+1; SYSTEM's files of those names stayed. */
     {
         const MonCommandFn du = mon_command_at_door("DELETE-USERS-FILES", MON_DOOR_70B_ND100);
         char why[300];
@@ -811,8 +812,21 @@ static void test_capitals(void) {
                       exists("SYSTEM", "QQV12.TEMP"),
                   "MPBV 03: files match: the question per file is not built, stops by name, nothing deleted");
             mon_config_set_current_user("LANE2");
-            check(run(du, " QQVX,N", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
-                  "a user other than SYSTEM: not measured, stops by name");
+            file("LANE2", "QQY1.TEMP", "");
+            file("LANE2", "QQY12.TEMP", "");
+            file("LANE2", "QQZ1.TEMP", "");
+            file("LANE2", "QQZ2.DATA", "");
+            file("LANE2", "QQW.TEMP", "");
+            expect_text(du, " QQNONE,N", MON_COMMAND_DONE, "", "MPBZ 05: no file matches: nothing printed");
+            expect_text(du, " QQY1,N", MON_COMMAND_DONE, "", "MPBY 05: QQY1,N: nothing printed");
+            check(!exists("LANE2", "QQY1.TEMP") && !exists("LANE2", "QQY12.TEMP"),
+                  "MPBY 05: the exact name and the longer one both deleted");
+            expect_text(du, " qqz,n", MON_COMMAND_DONE, "", "MPBZ 06: QQZ,N: nothing printed");
+            check(!exists("LANE2", "QQZ1.TEMP") && !exists("LANE2", "QQZ2.DATA") && exists("LANE2", "QQW.TEMP"),
+                  "MPBZ 06: both QQZ files deleted, any type; QQW kept");
+            check(exists("SYSTEM", "QQV1.TEMP"), "SYSTEM's files untouched");
+            check(run(du, " QQW,Y", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && exists("LANE2", "QQW.TEMP"),
+                  "a manual check (Y) as another user: not built, stops by name");
         }
     }
     /* LIST-FILES through 70B from an ND-100 program (nd-lang probe MOYP on lane 2, SYSTEM,

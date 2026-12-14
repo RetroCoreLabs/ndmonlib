@@ -57,7 +57,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 34
+    "score": 35
    },
    {
     "octal": "321B",
@@ -6091,6 +6091,10 @@
       {
        "what": "D T X loaded 1 2 3, A the text, in this order: CREATE-FILE QQV1:TEMP,0 and QQV12:TEMP,0 printed nothing, P+1; DELETE-USER-FILES QQV1,N (DELETE-USERS-FILES, shortened) printed FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1 and took the N as its answer (the file kept), then printed FILE 100 : (PACK-ONE:SYSTEM)QQV12:TEMP;1? and waited for the terminal (a typed Y deleted it; with nothing typed ESCAPE gave USER BREAK); DELETE-USER-FILES QQV1,N again printed FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1, P+1; DELETE-USER-FILES QQVX,N (no file starting QQVX) printed nothing, P+1; each with A D T X as loaded (MPBV). For SYSTEM the check of each file is compulsory (manual rule 2). Built: no file matching, SYSTEM only; files matching (the question on the terminal) and other users stop by name",
        "evidence": "nd-lang tools/image/nd100-probes/MPBV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round9-2026-12-14.md section 3); INSTALL-UNIQ gives the command"
+      },
+      {
+       "what": "As RONNY (the run logged out and in again and started (SYSTEM)PMPBY / PMPBZ), D T X loaded 1 2 3, A the text: CREATE-FILE QQY1:TEMP,0, QQY12:TEMP,0, QQZ1:TEMP,0, QQZ2:TEMP,0 printed nothing, P+1; DELETE-USER-FILES QQY1,N deleted QQY1:TEMP and QQY12:TEMP (MPBY); DELETE-USER-FILES QQNONE,N deleted nothing and QQZ,N deleted QQZ1:TEMP and QQZ2:TEMP (MPBZ); each printed nothing, P+1, A D T X as loaded; SYSTEM's QQY and QQZ files stayed (ndtool -t of the packs). Built: another user with the answer N deletes every own file whose name the given name abbreviates, of any type",
+       "evidence": "nd-lang tools/image/nd100-probes/MPBY.MAC and MPBZ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as RONNY, 2026-12-14 (nd-lang docs/measurements/lane-b-round9-2026-12-14.md section 5); INSTALL-UNIQ gives the command as a user other than SYSTEM"
       }
      ],
      "note": null
@@ -6302,11 +6306,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 34
+   "complexity": 35
   },
   {
    "octal": "71B",

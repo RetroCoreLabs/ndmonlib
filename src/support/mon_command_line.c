@@ -993,32 +993,72 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
     return MON_COMMAND_NOT_SUPPORTED;
 }
 
-/* DELETE-USERS-FILES <file name>,<manual check?> through 70B, typed DELETE-USER-FILES (INSTALL-UNIQ gives it). Lane 2,
- * SYSTEM (nd-lang probe MPBV, docs/measurements/lane-b-round9-2026-12-14.md section 3): QQVX,N with no file whose
- * name starts QQVX printed nothing and came back at P+1, A D T X as loaded. QQV1,N with QQV1:TEMP and QQV12:TEMP
- * there printed "FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1" and took the N as its answer (kept), then asked
- * "FILE 100 : (PACK-ONE:SYSTEM)QQV12:TEMP;1? " on the terminal and waited; Y deleted it. For SYSTEM the check is
- * compulsory (ND-60.128.5 DELETE-USERS-FILES rule 2). Not built, each stops by name: any file matching (the
- * question per file on the terminal), a user other than SYSTEM, a name with a user, directory or type, and other
- * than two parameters. "No file matches" is asked of the same look-up as DELETE-FILE (mon_file_host_path: the
- * name as given else an abbreviation, COMPS); an ambiguous name there means files match. */
+/* DELETE-USERS-FILES <file name>,<manual check?> through 70B, typed DELETE-USER-FILES (INSTALL-UNIQ gives it). Lane 2
+ * (nd-lang probes MPBV, MPBY, MPBZ, docs/measurements/lane-b-round9-2026-12-14.md sections 3 and 5), A D T X as
+ * loaded and P+1 after each:
+ * - SYSTEM: QQVX,N with no file whose name starts QQVX printed nothing. QQV1,N with QQV1:TEMP and QQV12:TEMP there
+ *   printed "FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1" and took the N as its answer (kept), then asked
+ *   "FILE 100 : (PACK-ONE:SYSTEM)QQV12:TEMP;1? " on the terminal and waited; Y deleted it. For SYSTEM the check is
+ *   compulsory (ND-60.128.5 DELETE-USERS-FILES rule 2).
+ * - RONNY, answer N: every own file whose name the given name abbreviates (COMPS, mon_sintran_comps), of any type,
+ *   deleted with nothing printed: QQY1,N took QQY1:TEMP and QQY12:TEMP (an exact name does not stop the walk), QQZ,N
+ *   took QQZ1:TEMP and QQZ2:TEMP, QQNONE,N took nothing. SYSTEM's files of the same names stayed.
+ * Not built, each stops by name: SYSTEM with files matching (the question per file on the terminal), another user
+ * with an answer other than N or NO, a name with a user, directory, type or quotes, and other than two parameters.
+ * A file the delete refuses (open, no access) stops by name too; the files before it are gone, as SINTRAN deletes
+ * one by one. */
 static int delete_user_files_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
-    char name[FIELD_MAX], path[600], text[200];
+    char name[FIELD_MAX], answer[FIELD_MAX], path[600], text[200];
     memset(&f, 0, sizeof f);
     if (cut(params ? params : "", &f) != 0 || f.n != 2 || f.f[0][0] == '\0')
         return no(why, why_max, "DELETE-USER-FILES through 70B with other than a file name and an answer: not "
                                 "measured");
-    if (strcasecmp(mon_config_get_current_user(), "SYSTEM") != 0)
-        return no(why, why_max, "DELETE-USER-FILES through 70B by a user other than SYSTEM: not measured");
     upper(field(&f, 0), name, sizeof name);
+    upper(field(&f, 1), answer, sizeof answer);
     if (strpbrk(name, "():;\"") != NULL)
         return no(why, why_max, "DELETE-USER-FILES through 70B with a user, directory, type or quotes in the "
                                 "name: not measured");
-    const int r = mon_file_host_path(name, "", path, sizeof path, text, sizeof text);
-    if (r == MON_ERR_NO_SUCH_FILE_NAME) return MON_COMMAND_DONE; /* no file matches: nothing printed */
-    return no(why, why_max, "DELETE-USER-FILES through 70B with files matching: the question for each file on "
-                            "the terminal is not built");
+    const bool system = strcasecmp(mon_config_get_current_user(), "SYSTEM") == 0;
+    if (system) {
+        const int r = mon_file_host_path(name, "", path, sizeof path, text, sizeof text);
+        if (r == MON_ERR_NO_SUCH_FILE_NAME) return MON_COMMAND_DONE; /* no file matches: nothing printed */
+        return no(why, why_max, "DELETE-USER-FILES through 70B as SYSTEM with files matching: the question for "
+                                "each file on the terminal is not built");
+    }
+    if (strcmp(answer, "N") != 0 && strcmp(answer, "NO") != 0)
+        return no(why, why_max, "DELETE-USER-FILES through 70B by a user other than SYSTEM with a manual check: "
+                                "not measured");
+    /* The own folder: the host path of a name in it, cut at its last separator. */
+    if (mon_translate_path(name, NULL, path, sizeof path) != 0)
+        return no(why, why_max, "DELETE-USER-FILES through 70B: the user's folder not found");
+    char* slash = strrchr(path, '/');
+    if (slash == NULL) return no(why, why_max, "DELETE-USER-FILES through 70B: the user's folder not found");
+    *slash = '\0';
+    MonHostName* names = NULL;
+    size_t count = 0;
+    const int lr = mon_hf_names(path, &names, &count);
+    if (lr < 0) return no(why, why_max, "DELETE-USER-FILES through 70B: the user's folder not read");
+    for (size_t i = 0; i < count; i++) {
+        const char* const dname = names[i];
+        if (dname[0] == '.' || mon_xat_is_side_file(dname)) continue;
+        char have[128], spec[200];
+        const char* dot = strrchr(dname, '.');
+        const size_t nlen = dot ? (size_t)(dot - dname) : strlen(dname);
+        if (nlen == 0 || nlen >= sizeof have) continue;
+        memcpy(have, dname, nlen);
+        have[nlen] = '\0';
+        if (mon_sintran_comps(name, have) == 0) continue;
+        (void)snprintf(spec, sizeof spec, "%s:%s", have, dot ? dot + 1 : "");
+        const int d = mon_file_delete(spec, text, sizeof text);
+        if (d != 0) {
+            mon_hf_names_free(names);
+            return no(why, why_max, "DELETE-USER-FILES through 70B: a matching file the delete refused: not "
+                                    "measured");
+        }
+    }
+    mon_hf_names_free(names);
+    return MON_COMMAND_DONE;
 }
 
 static int run_enter(const Fields* f, const char* text, char* why, size_t why_max) {

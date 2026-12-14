@@ -230,7 +230,12 @@ Measured, not built (each still stops by name):
   Built (2026-12-14, nd-lang probe MPBV, SYSTEM, 70B; docs/measurements/lane-b-round9-2026-12-14.md section 3):
   as SYSTEM with no file matching (QQVX,N) nothing printed, P+1. MPBV also gave, with QQV1:TEMP and QQV12:TEMP,
   `FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1` (kept, the ,N its answer) and `FILE 100 : ...QQV12:TEMP;1? ` asked on
-  the terminal (Y deleted it), as above. Files matching, and any user other than SYSTEM, still stop by name.
+  the terminal (Y deleted it), as above.
+  Built (2026-12-14, probes MPBY and MPBZ as RONNY, 70B, section 5 of the same page): another user with the answer
+  N deletes every own file whose name the given name abbreviates, of any type, and prints nothing: QQY1,N took
+  QQY1:TEMP and QQY12:TEMP, QQZ,N took QQZ1:TEMP and QQZ2:TEMP. This differs from the prompt measurement above
+  (DUFA,N as LANE2 kept DUFAB:DATA); that one was not repeated, so which rule the prompt follows is open.
+  Still stop by name: SYSTEM with files matching, another user with Y.
 - LIST-DIRECTORIES-ENTERED through 70B (INST-BASY-I05): ",TERMINAL" printed CR LF, CR LF,
   `DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE`, CR LF; P+1. The form INST-BASY-I05 gives, measured 2026-12-14 with a
   file that is not there (nd-lang probe MPBR case 02, docs/measurements/lane-b-round7-2026-12-14.md section 4):
