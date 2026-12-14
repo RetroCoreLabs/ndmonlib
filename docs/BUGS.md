@@ -3986,11 +3986,22 @@ These stop by name:
 - a host without ND-100 page tables (the ND-500 has no 323B);
 - the loader buffer before the first load after a start (mon_segments.h): a load whose page tail
   needs it stops;
-- an area whose first page plus count is above 200B: CCHLIMS compares the end with T, and where
-  T comes from is not carved (0 + 101B was accepted on lane 2);
-- a first page above 200B: SINTRAN III prints "ERROR 15 AT <P>; ILLEGAL SEGMENT NUMBER" and
-  "SEGMENT NO.: <n>" and stops the program (MONSO case 6, area 1). The shells stop with their own
-  text instead. Area 2 has the same check in the NPL source; not measured.
+- an area with a carry, a first page above 200B or an end above 200B: SINTRAN III prints "ERROR 15
+  AT <P>; ILLEGAL SEGMENT NUMBER" and "SEGMENT NO.: <n>" and stops the program (MONSO case 6, area 1;
+  ESPLI, ESPLJ). The shells stop with their own text instead. CCHLIMS is carved in the L07 binary
+  (025-S3IRPIT 071027B-071037B): T is LDT 25, word 071057B = 000200B, not the caller's T as the NPL
+  source reads; built 2026-12-14 for both areas (area 2 not measured on lane 2).
+
+After MON 33B (built 2026-12-14; nd-lang docs/measurements/core-round30-2026-12-14.md section 1): SINTRAN
+III reads the parameter list through the alternative page table. GET6 (L07 resident 000360B) sets the
+level's PCR from the program's ACTPRI (TRR PCR, 000406B); the 6-word fetch at 000645B-000673B is LDA I ,B n
+with status bit 0 set (BSET ONE SSPTM, cleared only around each STA into the working field). A 1-bank
+program's page table 2 holds other words (ESPLG read 000001B 000003B 000002B 000470B 0 000122B at its list),
+so ESPLE and ESPLF got ERROR 15; with the list copied there (ESPLH) the call came back at P+1, and a count
+or first page of 201B only behind page table 2 (ESPLI, ESPLJ) gave ERROR 15 AT 25. ndmonlib reads loc: list
+int16 parameters through MonNd100.read_list_word (mon_calling.h); nd100x sets it to a read with status bit
+0 set. Not carved, so not changed: how the area parameters, strings and OUT words of other calls are
+reached (the list entry of an area is still read with read_word).
 - D at the return: lane 2 gave 000116B to MONSO (D held 1111B) but left 000023B for
   PLANC-100-A-I01. The source is not carved, so D is left as it was.
 

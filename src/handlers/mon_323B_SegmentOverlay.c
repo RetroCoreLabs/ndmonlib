@@ -32,9 +32,12 @@
  * program has its own copy of (a write made it, WREENT) keeps that copy (probe MONSO8). The page-owner
  * table and the bitmap are SINTRAN's bookkeeping for its swapper and are not kept. Everything else
  * stops by name (ndmonlib BUGS.md M45): an area page without a segment page, the same segment over other
- * areas with a page in both the program has its own copy of, an area whose end is above 200B (the limit in T
- * is not carved), and the measured
- * ERROR 15 (the shells cannot print SINTRAN's error text and stop the program the same way).
+ * areas with a page in both the program has its own copy of, and the ERROR 15 of an area whose first page
+ * or end is above page 200B (CCHLIMS, carved in spl_area; the shells cannot print SINTRAN's error text and
+ * stop the program the same way).
+ * The parameter list is read through MonNd100.read_list_word, the alternative page table as SINTRAN's GET6
+ * reads it (mon_calling.h): after MON 33B a 1-bank program's list comes from page table 2 (nd-lang probes
+ * ESPLG, ESPLH, ESPLI on lane 2, docs/measurements/core-round30-2026-12-14.md section 1).
  * D is left as it was (lane 2 gave 116B to MONSO and left 23B for PLANC-100-A; not carved).
  */
 
@@ -52,13 +55,18 @@ MonResult mon_323B_SegmentOverlay(MonContext* ctx) {
     return MON_ERROR;
 }
 
-/* CCHLIMS for one area: 0 inside pages 0..200B, 1 ERROR 15 (measured), 2 not measured. */
+/* CCHLIMS for one area: 0 inside pages 0..200B, 1 ERROR 15. The L07 carve (NDInsight
+ * tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/025-S3IRPIT/025-S3IRPIT.asm):
+ *   071027B RADD SA DD        D := first + count
+ *   071030B BSKP ZRO SSC      a carry: ERROR 15
+ *   071032B LDT 25            T := word 071057B = 000200B (the limit the NPL source leaves to the caller)
+ *   071033B SKP IF DT MGRE SA first above 200B: ERROR 15
+ *   071035B SKP IF DT MGRE SD first + count above 200B: ERROR 15
+ * Measured on lane 2 with probe MONSO: (0, 101B) P+1, (201B, 0) ERROR 15. */
 static int spl_area(uint16_t first, uint16_t count) {
-    if (first > 0200u) {
+    const uint32_t end = (uint32_t)first + count;
+    if (end > 0177777u || first > 0200u || end > 0200u) {
         return 1;
-    }
-    if ((uint32_t)first + count > 0200u) {
-        return 2;
     }
     return 0;
 }
@@ -293,14 +301,11 @@ static MonResult spl_work(MonContext* ctx, MonArgs_323B* a) {
     const int r1 = spl_area((uint16_t)a->Page1A1, (uint16_t)a->NoPageA1);
     const int r2 = r1 != 0 ? 0 : spl_area((uint16_t)a->Page1A2, (uint16_t)a->NoPageA2);
     if (r1 == 1 || r2 == 1) {
-        snprintf(why, sizeof why, "323B SegmentOverlay: first page above 200B; SINTRAN III stops the "
-                                  "program with ERROR 15 ILLEGAL SEGMENT NUMBER, SEGMENT NO. %o",
+        snprintf(why, sizeof why, "323B SegmentOverlay: an area with its first page or its end above page "
+                                  "200B; SINTRAN III stops the program with ERROR 15 ILLEGAL SEGMENT NUMBER, "
+                                  "SEGMENT NO. %o",
                  (unsigned)seg);
         mon_request_halt(ctx, why);
-        return MON_ERROR;
-    }
-    if (r1 == 2 || r2 == 2) {
-        mon_request_halt(ctx, "323B SegmentOverlay: an area ending above page 200B is not measured"); /* BUGS.md M45 */
         return MON_ERROR;
     }
     if (prog->subsystem_whole) {

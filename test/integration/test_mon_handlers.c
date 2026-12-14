@@ -1888,6 +1888,13 @@ static void test_nd100_27B(void) {
 /* 323B from an ND-100 program (nd-lang probe MONSO on lane 2, 2026-12-02): SegmentNo 0 with
  * both areas inside pages 0..200B came back at P+1, A T X as loaded; a first page of 201B
  * stopped the program with ERROR 15. PLANC-100-A-I01 gives (0, 0, 100B, 104B, 23B, 1). */
+/* A second memory behind read_list_word: the words the alternative page table maps. */
+static uint16_t m50_alt[01000];
+static uint16_t m50_alt_read(void* cpu, uint16_t a) {
+    (void)cpu;
+    return a < 01000u ? m50_alt[a] : 0;
+}
+
 static MonResult nd100_splre(MonContext* ctx, MonNd100* c, const uint16_t w[6]) {
     memset(c, 0, sizeof *c);
     c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
@@ -2036,7 +2043,36 @@ static void test_nd100_323B(void) {
     static const uint16_t seg[6] = { 5, 0, 1, 0, 0, 0 };
     check(nd100_splre(&ctx, &c, seg) == MON_ERROR, "ND-100 323B segment 5: stops by name");
     static const uint16_t big[6] = { 0, 0, 0201, 0, 0, 0 };
-    check(nd100_splre(&ctx, &c, big) == MON_ERROR, "ND-100 323B area end above 200B: stops by name");
+    /* CCHLIMS 071027B-071037B in the L07 carve (NDInsight tools/sintran-segment-carver/versions/L-VSX-500/
+     * re/segments-ref/025-S3IRPIT/025-S3IRPIT.asm): T is LDT 25 = word 071057B = 000200B, so an end above
+     * page 200B is ERROR 15 like a first page above it (ndmonlib BUGS M45). */
+    check(nd100_splre(&ctx, &c, big) == MON_ERROR && ctx.halt_reason != NULL &&
+              strstr(ctx.halt_reason, "ERROR 15") != NULL,
+          "ND-100 323B area end above 200B: ERROR 15 (CCHLIMS, T = 200B)");
+    static const uint16_t big2[6] = { 0, 0, 0, 0177, 2, 0 };
+    check(nd100_splre(&ctx, &c, big2) == MON_ERROR && ctx.halt_reason != NULL &&
+              strstr(ctx.halt_reason, "ERROR 15") != NULL,
+          "ND-100 323B area 2 (177B, 2) ends above 200B: ERROR 15");
+    static const uint16_t end200[6] = { 0, 0, 0200, 0, 0, 0 };
+    check(nd100_splre(&ctx, &c, end200) == MON_SUCCESS && c.skip == 0, "ND-100 323B area (0, 200B): P+1");
+
+    /* The parameter list is read through the list hook when the host gives one: SINTRAN's GET6 reads
+     * it with LDA I ,B n and status bit 0 set, so through the alternative page table (L07 resident
+     * 000645B-000673B; nd-lang probes ESPLG, ESPLH, ESPLI, docs/measurements/core-round30-2026-12-14.md).
+     * Here the list hook's memory holds first page 201B, read_word's memory a good list. */
+    (void)nd100_splre(&ctx, &c, ok[2]);
+    memset(m50_alt, 0, sizeof m50_alt);
+    for (unsigned i = 0; i < 6u; i++) m50_alt[0100 + i] = (uint16_t)(0300 + i);
+    m50_alt[0301] = 0201;
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read; c.write_word = m50_write; c.read_list_word = m50_alt_read; c.skip = -1;
+    for (unsigned i = 0; i < 6u; i++) { m50_mem[0100 + i] = (uint16_t)(0300 + i); m50_mem[0300 + i] = 0; }
+    c.a = 0100;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0323;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_reason != NULL &&
+              strstr(ctx.halt_reason, "ERROR 15") != NULL,
+          "ND-100 323B: the list is read through read_list_word (the alternative page table)");
 }
 
 static void test_nd100_1B_device0(void) {

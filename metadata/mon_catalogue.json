@@ -57,7 +57,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 31
+    "score": 32
    },
    {
     "octal": "321B",
@@ -6048,6 +6048,10 @@
       {
        "what": "D T X loaded 1 2 3, A the text: TERM-STAT,,,, printed the table LOG.NO USER MODE CPU-MIN OUT OF LAST COMMAND with terminal 1 (SYSTEM, COMMAND, the line itself as LAST COMMAND) and 670 (SYSTEM, COMMAND), P+1; LIST-DIRECTORIES-ENTERED 210337,(SYSTEM)TEMP-FILE-37D:TEMP (no such file) printed NO SUCH FILE NAME, P+1; SET-TEMPORARY-FILE,\"(SYSTEM)INSTALL-ADA:TEMP\" (a comma after the command word, no such file) printed nothing, P+1, and the file was on the pack afterwards; each with A D T X as loaded (MPBR). Only the comma form of SET-TEMPORARY-FILE is built; TERMINAL-STATUS and LIST-DIRECTORIES-ENTERED still stop by name",
        "evidence": "nd-lang tools/image/nd100-probes/MPBR.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round7-2026-12-14.md section 4); the lines INSTALL-FH-C01, INST-BASY-I05 and ADA-INST-DD-A00 give"
+      },
+      {
+       "what": "D T X loaded 1 2 3, A the text: LOGOUT printed the time line and --EXIT-- (each with CR LF), as LOGOUT at the prompt; the call did not come back and the terminal was logged out (ESCAPE then gave the header and ENTER) (MPBS). Built: the log-out of that terminal and the end of the program; LOGOUT with a parameter from a program stops by name",
+       "evidence": "nd-lang tools/image/nd100-probes/MPBS.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round7-2026-12-14.md section 5); the line UE-LOGIN-C03 gives"
       }
      ],
      "note": null
@@ -6229,11 +6233,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 31
+   "complexity": 32
   },
   {
    "octal": "71B",
@@ -19797,6 +19806,11 @@
     },
     {
      "date": "2026-12-12",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-14",
      "what": null,
      "by": null
     }

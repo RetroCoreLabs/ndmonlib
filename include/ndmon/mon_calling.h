@@ -37,7 +37,22 @@ typedef struct MonNd100 {
     int skip;                   /* set by the return: 1 = go on at P+2 (the "skip return") */
     uint16_t (*read_word)(void *cpu, uint16_t word_addr);
     void (*write_word)(void *cpu, uint16_t word_addr, uint16_t val);
+    /* The words of a parameter list (loc: list): the list entry and the word it points at. SINTRAN III
+     * reads them through the ALTERNATIVE page table, whatever the program's own status bit 0 (PTM):
+     * GET6 (L07 resident 000360B) sets the level's PCR from the program's ACTPRI (TRR PCR, 000406B) and
+     * the fetch at 000645B-000673B is LDA I ,B n with BSET ONE SSPTM, cleared only around each STA into
+     * its working field (NDInsight tools/sintran-segment-carver/versions/L-VSX-500/resident/
+     * SINTRAN-DATA_commoncode.dis). Measured on lane 2 with nd-lang probes ESPLG, ESPLH, ESPLI (after
+     * MON 33B a 1-bank program's list is taken from page table 2; nd-lang
+     * docs/measurements/core-round30-2026-12-14.md section 1). NULL: the host has one page table
+     * for the program (a test, an ND-100 front end without page tables), and read_word is used. */
+    uint16_t (*read_list_word)(void *cpu, uint16_t word_addr);
 } MonNd100;
+
+/* A parameter-list word: through read_list_word when the host gives one, else read_word. */
+static inline uint16_t mon_nd100_list_word(MonNd100 *c, uint16_t word_addr) {
+    return c->read_list_word ? c->read_list_word(c->cpu, word_addr) : c->read_word(c->cpu, word_addr);
+}
 
 /*
  * An area of the program's memory whose length the work part decides when it runs (kind: area

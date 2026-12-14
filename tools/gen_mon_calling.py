@@ -198,7 +198,9 @@ def gen_fetch_nd100(call, S):
             lines.append(f"    a->{n}_len = {int(p['bytes'])}u;")
         elif loc == "list" and kind == "int16":
             need(list_reg, w, f"nd100 {n}: loc list with no list_reg")
-            v = f"c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u)))"
+            # through the list hook: SINTRAN III's GETn reads the list with PTM 1, so through the
+            # alternative page table (mon_calling.h, read_list_word)
+            v = f"mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + {int(p['index'])}u)))"
             if p.get("signed"):
                 # signed: true - as for loc reg (117B: block -1 is "the next")
                 lines.append(f"    a->{n} = (uint32_t)(int32_t)(int16_t){v};   /* signed */")

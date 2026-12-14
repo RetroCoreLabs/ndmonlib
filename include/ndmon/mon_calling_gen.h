@@ -1044,7 +1044,7 @@ static inline int mon_fetch_nd100_27B(MonNd100 *c, MonArgs_27B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->RTProgram = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->RTProgram = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
     a->RTDescriptor.ctx = NULL; a->RTDescriptor.c = c; a->RTDescriptor.addr = c->read_word(c->cpu, (uint16_t)(list + 1u));   /* RTDescriptor: the area at the address in list entry 1 */
     return 0;
 }
@@ -1271,9 +1271,9 @@ static inline int mon_fetch_nd100_36B(MonNd100 *c, MonArgs_36B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->DeviceNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
-    a->WaitFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    a->DeviceNumber = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->IOFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
+    a->WaitFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 2u)));
     return 0;
 }
 static inline void mon_return_nd100_36B(MonContext *ctx, MonNd100 *c, const MonArgs_36B *a, MonResult r)
@@ -1744,8 +1744,8 @@ static inline int mon_fetch_nd100_52B(MonNd100 *c, MonArgs_52B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->DeviceNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->Mode = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->DeviceNumber = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->Mode = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
     return 0;
 }
 static inline void mon_return_nd100_52B(MonContext *ctx, MonNd100 *c, const MonArgs_52B *a, MonResult r)
@@ -2609,8 +2609,8 @@ static inline int mon_fetch_nd100_104B(MonNd100 *c, MonArgs_104B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->TimeUnits = (uint32_t)(int32_t)(int16_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));   /* signed */
-    a->UnitType = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->TimeUnits = (uint32_t)(int32_t)(int16_t)mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));   /* signed */
+    a->UnitType = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
     return 0;
 }
 static inline void mon_return_nd100_104B(MonContext *ctx, MonNd100 *c, const MonArgs_104B *a, MonResult r)
@@ -2676,7 +2676,7 @@ static inline int mon_fetch_nd100_105B(MonNd100 *c, MonArgs_105B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->RTProgram = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->RTProgram = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
     return 0;
 }
 static inline void mon_return_nd100_105B(MonContext *ctx, MonNd100 *c, const MonArgs_105B *a, MonResult r)
@@ -2842,11 +2842,11 @@ static inline int mon_fetch_nd100_117B(MonNd100 *c, MonArgs_117B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->FileNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->WaitFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->FileNo = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->WaitFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
     a->Buff.ctx = NULL; a->Buff.c = c; a->Buff.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* Buff: the area at the address in list entry 2 */
-    a->BlockNo = (uint32_t)(int32_t)(int16_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 3u)));   /* signed */
-    a->Count = 2u * (uint32_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 4u)));   /* words to bytes */
+    a->BlockNo = (uint32_t)(int32_t)(int16_t)mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 3u)));   /* signed */
+    a->Count = 2u * (uint32_t)mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 4u)));   /* words to bytes */
     return 0;
 }
 static inline void mon_return_nd100_117B(MonContext *ctx, MonNd100 *c, const MonArgs_117B *a, MonResult r)
@@ -2892,11 +2892,11 @@ static inline int mon_fetch_nd100_120B(MonNd100 *c, MonArgs_120B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->FileNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->WaitFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->FileNo = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->WaitFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
     a->Buff.ctx = NULL; a->Buff.c = c; a->Buff.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* Buff: the area at the address in list entry 2 */
-    a->BlockNo = (uint32_t)(int32_t)(int16_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 3u)));   /* signed */
-    a->Count = 2u * (uint32_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 4u)));   /* words to bytes */
+    a->BlockNo = (uint32_t)(int32_t)(int16_t)mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 3u)));   /* signed */
+    a->Count = 2u * (uint32_t)mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 4u)));   /* words to bytes */
     return 0;
 }
 static inline void mon_return_nd100_120B(MonContext *ctx, MonNd100 *c, const MonArgs_120B *a, MonResult r)
@@ -2941,9 +2941,9 @@ static inline int mon_fetch_nd100_122B(MonNd100 *c, MonArgs_122B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->DeviceNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
-    a->WaitFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    a->DeviceNo = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->IOFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
+    a->WaitFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 2u)));
     return 0;
 }
 static inline void mon_return_nd100_122B(MonContext *ctx, MonNd100 *c, const MonArgs_122B *a, MonResult r)
@@ -2984,8 +2984,8 @@ static inline int mon_fetch_nd100_123B(MonNd100 *c, MonArgs_123B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->DeviceNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->DeviceNumber = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->IOFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
     a->ListAddress = c->a;
     return 0;
 }
@@ -3029,9 +3029,9 @@ static inline int mon_fetch_nd100_124B(MonNd100 *c, MonArgs_124B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->DeviceNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
-    a->RTProgram = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    a->DeviceNo = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->IOFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
+    a->RTProgram = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 2u)));
     return 0;
 }
 static inline void mon_return_nd100_124B(MonContext *ctx, MonNd100 *c, const MonArgs_124B *a, MonResult r)
@@ -3070,8 +3070,8 @@ static inline int mon_fetch_nd100_125B(MonNd100 *c, MonArgs_125B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->DeviceNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->DeviceNumber = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->IOFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
     return 0;
 }
 static inline void mon_return_nd100_125B(MonContext *ctx, MonNd100 *c, const MonArgs_125B *a, MonResult r)
@@ -3140,8 +3140,8 @@ static inline int mon_fetch_nd100_140B(MonNd100 *c, MonArgs_140B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->DeviceNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->DeviceNumber = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->IOFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
     return 0;
 }
 static inline void mon_return_nd100_140B(MonContext *ctx, MonNd100 *c, const MonArgs_140B *a, MonResult r)
@@ -3294,10 +3294,10 @@ static inline int mon_fetch_nd100_144B(MonNd100 *c, MonArgs_144B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->FunctionCode = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->FunctionCode = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
     a->Buffer.ctx = NULL; a->Buffer.c = c; a->Buffer.addr = c->read_word(c->cpu, (uint16_t)(list + 1u));   /* Buffer: the area at the address in list entry 1 */
-    a->DeviceNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
-    a->DeviceParam1 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 3u)));
+    a->DeviceNo = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 2u)));
+    a->DeviceParam1 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 3u)));
     a->DeviceParam2.ctx = NULL; a->DeviceParam2.c = c; a->DeviceParam2.addr = c->read_word(c->cpu, (uint16_t)(list + 4u));   /* DeviceParam2: the area at the address in list entry 4 */
     return 0;
 }
@@ -3435,7 +3435,7 @@ static inline int mon_fetch_nd100_152B(MonNd100 *c, MonArgs_152B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->RTProgram = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->RTProgram = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
     return 0;
 }
 static inline void mon_return_nd100_152B(MonContext *ctx, MonNd100 *c, const MonArgs_152B *a, MonResult r)
@@ -3481,8 +3481,8 @@ static inline int mon_fetch_nd100_162B(MonNd100 *c, MonArgs_162B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->DeviceNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->NoOfBytes = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    a->DeviceNo = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->NoOfBytes = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 2u)));
     {   /* TextWrite: bytes from a word address, left byte first; at most NoOfBytes and 2048;
          * the copy ends after an apostrophe (047B), which the work part reads as the end */
         const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + 1u));
@@ -3677,7 +3677,7 @@ static inline int mon_fetch_nd100_212B(MonNd100 *c, MonArgs_212B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->SegmentNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
+    a->SegmentNumber = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
     return 0;
 }
 static inline void mon_return_nd100_212B(MonContext *ctx, MonNd100 *c, const MonArgs_212B *a, MonResult r)
@@ -5051,8 +5051,8 @@ static inline int mon_fetch_nd100_267B(MonNd100 *c, MonArgs_267B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->NoTimeUnits = (uint32_t)(int32_t)(int16_t)c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));   /* signed */
-    a->UnitType = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->NoTimeUnits = (uint32_t)(int32_t)(int16_t)mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));   /* signed */
+    a->UnitType = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
     return 0;
 }
 static inline void mon_return_nd100_267B(MonContext *ctx, MonNd100 *c, const MonArgs_267B *a, MonResult r)
@@ -5496,9 +5496,9 @@ static inline int mon_fetch_nd100_307B(MonNd100 *c, MonArgs_307B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->DeviceNumber = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->IOFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
-    a->NoWaitFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
+    a->DeviceNumber = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->IOFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
+    a->NoWaitFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 2u)));
     return 0;
 }
 static inline void mon_return_nd100_307B(MonContext *ctx, MonNd100 *c, const MonArgs_307B *a, MonResult r)
@@ -5740,10 +5740,10 @@ static inline int mon_fetch_nd100_315B(MonNd100 *c, MonArgs_315B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->Func = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->Para2 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
-    a->Para3 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
-    a->Para4 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 3u)));
+    a->Func = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->Para2 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
+    a->Para3 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 2u)));
+    a->Para4 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 3u)));
     return 0;
 }
 static inline void mon_return_nd100_315B(MonContext *ctx, MonNd100 *c, const MonArgs_315B *a, MonResult r)
@@ -5931,12 +5931,12 @@ static inline int mon_fetch_nd100_323B(MonNd100 *c, MonArgs_323B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->SegmentNo = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->Page1A1 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
-    a->NoPageA1 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
-    a->Page1A2 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 3u)));
-    a->NoPageA2 = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 4u)));
-    a->ClearFlag = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 5u)));
+    a->SegmentNo = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->Page1A1 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
+    a->NoPageA1 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 2u)));
+    a->Page1A2 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 3u)));
+    a->NoPageA2 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 4u)));
+    a->ClearFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 5u)));
     return 0;
 }
 static inline void mon_return_nd100_323B(MonContext *ctx, MonNd100 *c, const MonArgs_323B *a, MonResult r)
@@ -6147,8 +6147,8 @@ static inline int mon_fetch_nd100_331B(MonNd100 *c, MonArgs_331B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->SubFunction = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->ParamArray = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->SubFunction = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->ParamArray = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
     a->Amount.ctx = NULL; a->Amount.c = c; a->Amount.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* Amount: the area at the address in list entry 2 */
     return 0;
 }
@@ -6312,8 +6312,8 @@ static inline int mon_fetch_nd100_336B(MonNd100 *c, MonArgs_336B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->FunctionCode = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->ArrayLength = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
+    a->FunctionCode = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->ArrayLength = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
     a->ParameterArray.ctx = NULL; a->ParameterArray.c = c; a->ParameterArray.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* ParameterArray: the area at the address in list entry 2 */
     a->ListAddress = c->a;
     return 0;
@@ -6399,10 +6399,10 @@ static inline int mon_fetch_nd100_343B(MonNd100 *c, MonArgs_343B *a)
 {
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
-    a->FunctionCode = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 0u)));
-    a->ParameterIndex = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 1u)));
-    a->SubIndex = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 2u)));
-    a->ValueIn = c->read_word(c->cpu, c->read_word(c->cpu, (uint16_t)(list + 3u)));
+    a->FunctionCode = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->ParameterIndex = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
+    a->SubIndex = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 2u)));
+    a->ValueIn = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 3u)));
     return 0;
 }
 static inline void mon_return_nd100_343B(MonContext *ctx, MonNd100 *c, const MonArgs_343B *a, MonResult r)
