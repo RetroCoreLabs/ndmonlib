@@ -33,7 +33,7 @@ extern "C" {
 enum {
     MON_XF_DUM = 0, MON_XF_DCT = 1, MON_XF_GET = 2, MON_XF_REL = 3, MON_XF_RHD = 4,
     MON_XF_WHD = 5, MON_XF_REA = 6, MON_XF_WRI = 7, MON_XF_SCM = 8, MON_XF_MST = 9,
-    MON_XF_OPN = 10, MON_XF_CLS = 11, MON_XF_SND = 12, MON_XF_RCV = 13, MON_XF_M2P = 22,
+    MON_XF_OPN = 10, MON_XF_CLS = 11, MON_XF_SND = 12, MON_XF_RCV = 13, MON_XF_GST = 15, MON_XF_M2P = 22,
     MON_XF_P2M = 23
 };
 
@@ -389,6 +389,13 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
  * XFRRH after XFRCV+XFWAK or XFPST+XFWAK, and XFPST after XFPST+XFWAK, cleared); any other pair, and
  * XFWTF on an armed port, gives MON_XMSG_NOT_BUILT. 0, MON_XMSG_NOT_BUILT or an XE error. */
 int mon_xmsg_empty_port_wake(MonXmsg *k, MonXmsgTask task, uint16_t port, unsigned fn, uint32_t options);
+
+/* What XFGST (fn 15) with options does when no port of the task has a message; called after the
+ * call itself. XFWAK (a background program) sets the wake-up bit of every open port of the task, one
+ * wake-up for all of them (the first message to any of them clears them all); no option clears such
+ * an arming. Over an arming by XFRCV, XFRRH or XFPST, XFWTF, or an RT program: MON_XMSG_NOT_BUILT.
+ * nd-lang probes MXGW, MXGX on lane 2. 0, MON_XMSG_NOT_BUILT or an XE error. */
+int mon_xmsg_general_wake(MonXmsg *k, MonXmsgTask task, uint32_t options);
 
 /* The wake-up bit of the task's port (0 = default): 1 set, 0 clear, or an XE error. A message to a
  * port whose bit an RT program set marks it REPEAT (mon_rt_woken); one whose bit a background

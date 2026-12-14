@@ -352,7 +352,7 @@ variants:
     what: 'XFGST (T 17B, also with XFWTF or XFWAK when a message waits): the program''s ports looked at in the order opened last first, from the one after the port in A (A 0: the default port, the one opened last) round to that port itself. Found: T 1, A the port, D the first message''s type, X that port''s queue length. None: T 0, X 0, A D as loaded. A port not open: T 177752B (XEIPN), A D X as loaded'
     built: 'src/handlers/mon_200B_XMSGFunction.c, mon_work_200B_XMSGFunction; src/support/mon_xmsg.c mon_xmsg_general_status'
     measured: 'nd-lang probes MXRJ, MXRL and MXRM on lane 2, user SYSTEM, background (nd-lang docs/measurements/xmsg-round5-lane2-2026-12-14.md section 2; tools/image/nd100-probes/MXRJ.MAC, MXRL.MAC, MXRM.MAC); the order is the one MXRL R shows: with port 10B closed and opened again, A 10B found 11B, not 7'
-    note: 'XFWTF or XFWAK with none waiting (the wait and the wake-up bit are not measured), A 0 with no port open, a returned message first, and other option bits stop by name. Which form ID-TSSERVER-B03 calls is not known'
+    note: 'XFWAK with none waiting (T 40017B, A 0, D 170B, X 1372B: the form of ID-TSSERVER-B03; SSY-SERVER-A05 calls it with D 24B): T 0, X 0, A D as loaded, and the next message to ANY of the program''s ports sets its restart flag (its next 104B came back at once), one wake-up for all ports: after a message to the first port woke it, one to the second gave a full wait. XFGST with no option and none waiting, and XFRRH with no option on one empty port, clear it (nd-lang probes MXGW and MXGX on lane 2, a background program of SYSTEM; docs/measurements/monb11-2026-12-14.md section 1; tools/image/nd100-probes/MXGW.MAC, MXGX.MAC). Stop by name: XFWTF with none waiting, XFWAK from an RT program, XFWAK over a port armed by XFRCV, XFRRH or XFPST (and those calls over an XFGST arming, except XFRRH with no option), A 0 with no port open, a returned message first, other option bits'
   - id: nd100_xfrrh
     cpu: nd100
     what: 'XFRRH (T 40B, also with XFWTF): XFRCV that gives bytes 0 and 1 in X instead of the length; an empty port T 0, A D X as loaded; XFWTF on an empty port waits as XFRCV does'
@@ -648,3 +648,8 @@ changes:
     old: 'XSCRS with parameter 2 = 0 and no parameter 3 stopped by name'
     new: 'answered XRSOK, a connection port with no seat: each non-secure XSLET to it comes back XRBUS, as XSCRS without parameter 2'
     why: 'WP-PRINT sends that letter (name client) and stopped there on sintranx; nd-lang probes MXRP and MXRQ on lane 2 (docs/measurements/xmsg-round5-lane2-2026-12-14.md section 6)'
+  - date: '2026-12-14'
+    field: emulation
+    old: 'XFGST with XFWAK and none waiting stopped by name (not built)'
+    new: 'T 0, X 0, A D as loaded; every open port of a background program armed, one wake-up for all of them (restart flag); XFGST or XFRRH with no option clears it'
+    why: 'ID-TSSERVER-B03 (T 40017B, D 170B, X 1372B) and SSY-SERVER-A05 (D 24B) stopped there on sintranx; nd-lang docs/measurements/monb11-2026-12-14.md section 1 (probes MXGW, MXGX)'

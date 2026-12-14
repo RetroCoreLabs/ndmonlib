@@ -1231,6 +1231,29 @@ static int background_woken_port(const XmsgPort *p)
     return p->wake && p->owner >= 1u && p->owner <= MON_BACKGROUND_MAX;
 }
 
+/* 1 when a port of the task carries an arming by XFGST+XFWAK (mon_xmsg_general_wake) */
+static int general_armed(const MonXmsg *k, MonXmsgTask task)
+{
+    for (uint16_t i = 0; i < MON_XMSG_PORTS; i++) {
+        const XmsgPort *p = &k->ports[i];
+        if (p->open && p->owner == task && p->wake && p->wake_by == MON_XF_GST) return 1;
+    }
+    return 0;
+}
+
+/* Clears an arming by XFGST+XFWAK on every port of the task: it is one wake-up for all of them
+ * (nd-lang probe MXGX: after a message to the first port woke the program, one to the second gave a
+ * full 104B wait). */
+static void clear_general(MonXmsg *k, MonXmsgTask task)
+{
+    for (uint16_t i = 0; i < MON_XMSG_PORTS; i++) {
+        XmsgPort *p = &k->ports[i];
+        if (!p->open || p->owner != task || !p->wake || p->wake_by != MON_XF_GST) continue;
+        p->wake = 0;
+        tb_port(k, i);
+    }
+}
+
 /* ---- the network (mon_xmsg.h MonXmsgNetOps; docs/plan-xmsg.md step 7; BUGS.md M79) ---- */
 
 static int not_built(MonXmsg *k, const char *text)
@@ -1434,6 +1457,8 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
         queue_tail(k, p, m);
     }
     if (background) {
+        /* an XFGST+XFWAK arming is one wake-up for all the program's ports (MXGX I, M; from this system) */
+        if (p->wake_by == MON_XF_GST) clear_general(k, p->owner);
         p->wake = 0;
         k->restart[p->owner - 1u] = 1u;
         tb_ports_all(k);   /* the wake-up bit, after queued() */
@@ -1685,6 +1710,7 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
      * time units of 250). One wake-up for each setting of the bit: a second message, the bit not set
      * again, gave no flag (MONYM K, MONYL N); two messages before one 104B gave one (MONYP b, c). */
     if (background_woken_port(&k->ports[to])) {
+        if (k->ports[to].wake_by == MON_XF_GST) clear_general(k, k->ports[to].owner);   /* MXGX I, M */
         k->ports[to].wake = 0;
         k->restart[k->ports[to].owner - 1u] = 1u;
     }
@@ -1720,7 +1746,8 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     if (i == NO_INDEX) return MON_XE_IPN;
     XmsgPort *p = &k->ports[i];
     if (p->head == NO_INDEX) {
-        if (options & MON_XF_OPT_WAK) {
+        if ((options & MON_XF_OPT_WAK) && !general_armed(k, task)) {
+            /* over an XFGST+XFWAK arming mon_xmsg_empty_port_wake stops the pair by name */
             p->wake = 1;
             p->wake_by = MON_XF_RCV;   /* XFRRH says so itself (mon_xmsg_empty_port_wake) */
         }
@@ -1754,6 +1781,46 @@ int mon_xmsg_receive(MonXmsg *k, MonXmsgTask task, uint32_t options, uint16_t po
     return x->type;
 }
 
+int mon_xmsg_general_wake(MonXmsg *k, MonXmsgTask task, uint32_t options)
+{
+    if (!k) return MON_XE_NRU;
+    /* XFGST with XFWAK when no port of the program has a message (nd-lang probes MXGW and MXGX on lane 2,
+     * a background program of SYSTEM; docs/measurements/monb11-2026-12-14.md there): T 0, X 0, A D as
+     * loaded, and a message that then reaches ANY of the program's ports makes its next 104B come back
+     * at once - the port opened first (MXGW F, I, J) or the one opened last (MXGW U, X, Y). One wake-up
+     * for the arming: after the message to the first port woke it, one to the second gave a full wait
+     * (MXGX E, H, I, L, M). Kept here as the wake-up bit of every open port of the program, set by
+     * XFGST (wake_by 15), all cleared together (clear_general). */
+    if (options == MON_XF_OPT_WAK) {
+        if (!(task >= 1u && task <= MON_BACKGROUND_MAX))
+            return MON_XMSG_NOT_BUILT;   /* an RT program's XFGST+XFWAK: not measured */
+        for (uint16_t i = 0; i < MON_XMSG_PORTS; i++) {
+            const XmsgPort *p = &k->ports[i];
+            if (p->open && p->owner == task && p->wake && p->wake_by != MON_XF_GST)
+                return MON_XMSG_NOT_BUILT;   /* a port armed by XFRCV, XFRRH or XFPST already: not measured */
+        }
+        for (uint16_t i = 0; i < MON_XMSG_PORTS; i++) {
+            XmsgPort *p = &k->ports[i];
+            if (!p->open || p->owner != task) continue;
+            p->wake = 1;
+            p->wake_by = MON_XF_GST;
+            tb_port(k, i);
+        }
+        return 0;
+    }
+    if (options == 0u) {
+        /* XFGST with no option and none waiting clears an XFGST+XFWAK arming (MXGW M, N, then a message
+         * to the port and a full 104B wait, R). Over an arming by another call: not measured. */
+        for (uint16_t i = 0; i < MON_XMSG_PORTS; i++) {
+            const XmsgPort *p = &k->ports[i];
+            if (p->open && p->owner == task && p->wake && p->wake_by != MON_XF_GST) return MON_XMSG_NOT_BUILT;
+        }
+        clear_general(k, task);
+        return 0;
+    }
+    return MON_XMSG_NOT_BUILT;   /* XFWTF with none waiting: the wait is not measured */
+}
+
 int mon_xmsg_empty_port_wake(MonXmsg *k, MonXmsgTask task, uint16_t port, unsigned fn, uint32_t options)
 {
     if (!k) return MON_XE_NRU;
@@ -1762,6 +1829,8 @@ int mon_xmsg_empty_port_wake(MonXmsg *k, MonXmsgTask task, uint16_t port, unsign
     XmsgPort *p = &k->ports[i];
     if (p->head != NO_INDEX) return 0;
     if (options & MON_XF_OPT_WAK) {
+        /* an arming by XFGST+XFWAK still standing (on any of the task's ports): this pair is not measured */
+        if (general_armed(k, task)) return MON_XMSG_NOT_BUILT;
         p->wake = 1;
         p->wake_by = (uint8_t)fn;
         tb_port(k, i);
@@ -1769,6 +1838,15 @@ int mon_xmsg_empty_port_wake(MonXmsg *k, MonXmsgTask task, uint16_t port, unsign
     }
     if (!p->wake) return 0;
     if (options != 0u) return MON_XMSG_NOT_BUILT;   /* XFWTF on an armed port: not measured */
+    /* An arming by XFGST+XFWAK: XFRRH with no option on one empty port clears it on every port of the
+     * task (nd-lang probe MXGX R, S, W on lane 2: a message to the other port then gave a full 104B
+     * wait), and so does XFGST with no option and none waiting (MXGW M, N, R; mon_xmsg_general_wake).
+     * The other calls on such a port are not measured. */
+    if (p->wake_by == MON_XF_GST) {
+        if (fn != 32u) return MON_XMSG_NOT_BUILT;
+        clear_general(k, task);
+        return 0;
+    }
     /* The pairs measured on lane 2 (a background program; nd-lang docs/measurements/xmsg-background-wake-2026-12-06.md there). */
     if (fn == MON_XF_RCV && p->wake_by == 32u) return 0;   /* MONYP D: left (H woken) */
     if ((fn == 32u && (p->wake_by == MON_XF_RCV || p->wake_by == 14u))   /* MONYP L, MONYM Q */

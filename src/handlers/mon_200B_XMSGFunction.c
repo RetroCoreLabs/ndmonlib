@@ -819,8 +819,11 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * opened last) round to that port itself (mon_xmsg_general_status). Found: T 1, A the port, D the
      * first message's type (1, 3 for XFHIP), X that port's queue length; the same with XFWTF and with
      * XFWAK. None: T 0, X 0, A D as loaded. A port not open: T 177752B (XEIPN), A D X as loaded.
-     * Not measured, stopped by name: XFWTF or XFWAK with none waiting (the wait and the wake-up bit),
-     * A 0 with no port open, a returned message (XMTRE) first, other option bits. */
+     * XFWAK with none waiting (nd-lang probes MXGW, MXGX, docs/measurements/monb11-2026-12-14.md
+     * section 1; the form of ID-TSSERVER-B03 and SSY-SERVER-A05): T 0, X 0, A D as loaded, and the
+     * next message to any of the program's ports sets its restart flag, one wake-up for all ports.
+     * Not measured, stopped by name: XFWTF with none waiting, XFWAK from an RT program, A 0 with no
+     * port open, a returned message (XMTRE) first, other option bits. */
     /* V:200B.nd100_xfgst */
     if (fn == 15u && (options == 0u || options == MON_XF_OPT_WTF || options == MON_XF_OPT_WAK)) {
         MonXmsg *k = mon_xmsg_system();
@@ -835,9 +838,18 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
-        if (st < 0 || st == MON_XM_TRE || (st == 0 && options != 0u)) {
-            snprintf(text, sizeof text, "XFGST (T %06o, A %06o) gave %d (no port open, a returned message, or a wait "
-                     "or wake-up with none waiting): not measured", (unsigned)a->Function, (unsigned)a->InA, st);
+        if (st < 0 || st == MON_XM_TRE) {
+            snprintf(text, sizeof text, "XFGST (T %06o, A %06o) gave %d (no port open, or a returned message): not "
+                     "measured", (unsigned)a->Function, (unsigned)a->InA, st);
+            return stop(ctx, text);
+        }
+        /* None waiting: XFWAK arms every port of a background program, no option clears that
+         * (nd-lang probes MXGW, MXGX; mon_xmsg_general_wake). XFWTF, an RT program, or an arming
+         * by another call: stopped by name. */
+        if (st == 0 && mon_xmsg_general_wake(k, task, options) == MON_XMSG_NOT_BUILT) {
+            snprintf(text, sizeof text, "XFGST (T %06o, A %06o) with none waiting: a wait (XFWTF), an RT program's "
+                     "XFWAK, or a port armed by XFRCV, XFRRH or XFPST with XFWAK: not measured",
+                     (unsigned)a->Function, (unsigned)a->InA);
             return stop(ctx, text);
         }
         if (st == 0) {

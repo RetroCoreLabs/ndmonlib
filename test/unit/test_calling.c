@@ -3439,6 +3439,88 @@ static void test_200B_background_wake(void)
     ses->rt_program = old_rt;
 }
 
+/* XFGST with XFWAK (040017B, A 0, D 170B, X 1372B: the form of ID-TSSERVER-B03; SSY-SERVER-A05 calls it
+ * with D 24B) when no port has a message: nd-lang probes MXGW and MXGX on lane 2, a background program
+ * of SYSTEM (docs/measurements/monb11-2026-12-14.md section 1 there). T 0, X 0, A D as loaded; the next
+ * message to ANY of the program's ports sets its restart flag, one wake-up for all of them; XFGST with
+ * no option, or XFRRH with no option on one empty port, clears it. */
+static void test_200B_xfgst_wake(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFGST+XFWAK with none waiting (MXGW, MXGX) ==\n");
+    MonSession *ses = mon_session();
+    MonRtProgram *const old_rt = ses->rt_program;
+    ses->rt_program = NULL;
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    const MonXmsgTask task = mon_xmsg_session_task(ses);
+    uint8_t *const flag = &mon_system()->background_restart[task - 1u];
+    *flag = 0u;
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    bw_call(&ctx, &c, 012, 0, 0, 0);
+    const uint16_t p1 = (uint16_t)c.a;
+    bw_call(&ctx, &c, 012, 0, 0, 0);
+    const uint16_t p2 = (uint16_t)c.a;
+    bw_call(&ctx, &c, 027, p1, 0, 0);
+    const uint16_t low1 = (uint16_t)c.d;
+    bw_call(&ctx, &c, 027, p2, 0, 0);
+    const uint16_t low2 = (uint16_t)c.d;
+#define XG_ON(p, low) (bw_p1 = (p), bw_low = (low))
+
+    /* MXGW F to L: armed by XFGST+XFWAK, a message to the port opened first wakes the program */
+    bw_call(&ctx, &c, 040017u, 0, 0170, 01372);
+    check(!ctx.halt_requested && c.t == 0 && c.a == 0 && c.d == 0170 && c.x == 0,
+          "MXGW F: XFGST 040017B, none waiting: T 0, X 0, A D as loaded, no stop");
+    XG_ON(p1, low1);
+    check(bw_send(&ctx, &c) == 1 && *flag == 1u, "MXGW I: a message to the port opened first sets the restart flag");
+    check(bw_wait(&ctx, &c) == 1 && *flag == 0u, "MXGW J: 104B at once");
+    bw_take(&ctx, &c);
+
+    /* MXGW M to T: XFGST with no option, none waiting, clears the arming */
+    bw_call(&ctx, &c, 040017u, 0, 0170, 01372);
+    bw_call(&ctx, &c, 017, 0, 0170, 01372);
+    check(!ctx.halt_requested && c.t == 0 && c.x == 0, "MXGW N: XFGST 17B, none waiting: T 0, X 0");
+    check(bw_send(&ctx, &c) == 1 && *flag == 0u, "MXGW Q, R: the message then sets no flag (a full 104B wait)");
+    bw_take(&ctx, &c);
+
+    /* MXGW U to [: the port opened last wakes it too */
+    bw_call(&ctx, &c, 040017u, 0, 0170, 01372);
+    XG_ON(p2, low2);
+    check(bw_send(&ctx, &c) == 1 && *flag == 1u, "MXGW X, Y: a message to the port opened last sets the flag");
+    check(bw_wait(&ctx, &c) == 1 && *flag == 0u, "MXGW Y: 104B at once");
+    bw_take(&ctx, &c);
+
+    /* MXGX E to Q: one wake-up for all ports */
+    bw_call(&ctx, &c, 040017u, 0, 0170, 01372);
+    XG_ON(p1, low1);
+    check(bw_send(&ctx, &c) == 1 && *flag == 1u, "MXGX H: the message to the first port sets the flag");
+    check(bw_wait(&ctx, &c) == 1, "MXGX I: 104B at once");
+    XG_ON(p2, low2);
+    check(bw_send(&ctx, &c) == 1 && *flag == 0u && mon_xmsg_port_wake(mon_xmsg_system(), task, p2) == 0,
+          "MXGX L, M: a message to the second port then sets no flag (its arming went with the first)");
+    XG_ON(p1, low1);
+    bw_take(&ctx, &c);
+    XG_ON(p2, low2);
+    bw_take(&ctx, &c);
+
+    /* MXGX R to Y: XFRRH with no option on the empty first port clears the arming of the second */
+    bw_call(&ctx, &c, 040017u, 0, 0170, 01372);
+    bw_call(&ctx, &c, 040, p1, 0, 0);
+    check(!ctx.halt_requested && c.t == 0, "MXGX S: XFRRH on the empty first port: T 0, no stop");
+    XG_ON(p2, low2);
+    check(bw_send(&ctx, &c) == 1 && *flag == 0u, "MXGX V, W: a message to the second port sets no flag");
+    bw_take(&ctx, &c);
+
+    /* Not measured, stopped by name: XFGST with XFWTF and none waiting */
+    bw_call(&ctx, &c, 0100017u, 0, 0170, 01372);
+    check(ctx.halt_requested, "XFGST 100017B with none waiting stops by name (not measured)");
+#undef XG_ON
+    *flag = 0u;
+    mon_xmsg_system_stop();
+    ses->rt_program = old_rt;
+}
+
 /* The end of a run of an RT program closes its XMSG ports: nd-lang probe MONYN on lane 2 (run RTY4,
  * docs/measurements/xmsg-background-wake-2026-12-06.md there): started again by its own message to
  * the port its first start armed, its second start's XFSND from that port gave T 177752B (XEIPN). */
@@ -4393,6 +4475,7 @@ int main(void)
     test_200B_remote_door();
     test_200B_tadadm_rt();
     test_200B_background_wake();
+    test_200B_xfgst_wake();
     test_rt_run_end_xmsg();
     test_105B_124B();
     test_125B();
