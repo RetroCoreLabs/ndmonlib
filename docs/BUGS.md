@@ -619,6 +619,15 @@ with Para2 0, Para3 6, Para4 272B, as TELNET-SERV-B05 calls it, succeeds (skip, 
 and 500B into Para4; with Para4 0 it gave 301B, with Para3 1 302B. Not built: ndmonlib has no LAMUs, and what a
 program does with the LAMU it got (connect, its pages) has to work too. Still stops by name.
 
+Measured 2026-12-14 (nd-lang probes MONLE, MONLF, MONLG, SYSTEM on terminal 1, two boots for MONLE; nd-lang
+docs/measurements/moncall-125b-monb4-2026-12-14.md section 5): function 12B with Para2 0, Para3 1, Para4 100B, as
+XBU0001R calls it, ended the program with "ERROR 31 AT 44; PERMIT VIOLATION" (44B is the probe's word after the
+MON) and the runtime report "Permit violation" on the error device. Also measured: 12B 0 6 272B the same as MOZV;
+12B 0 1 0 301B; 12B 0 0 100B 277B; 12B 1 0 0 277B; 11B 0 1 100B 277B (each at P+1, cells unchanged). Why the
+program ends with a permit violation is not known: the carve (NDInsight mon-analysis/315B-LAMUFunction) reads the
+create and connect routines but not MON 61 function 5 or the page-table set-up after the call. Not built; XBU0001R
+still stops by name.
+
 ## M115 - ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B and 325B in or after a job open (open, 2026-12-10)
 
 Measured on lane 2 with nd-lang probe MONLA (SYSTEM on terminal 1, private pack copy), nd-lang

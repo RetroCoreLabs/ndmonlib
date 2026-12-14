@@ -19023,6 +19023,10 @@
       {
        "what": "A the address of a list of the addresses of Func Para2 Para3 Para4, D T X 22 33 44, no LAMU defined on the pack (octal): Func 0, 13, 177, 177777 174B; Func 2, 3, 7, 10 with Para2 1 (10 also 2) 300B; Func 3, 7, 10 with Para2 0 271B; Func 4 with Para3 Para4 0: Para2 0, 77, 377, 400 271B, 1 and 2 276B, 177777 skip with A 0; Func 4 Para2 1 Para3 1 Para4 1 274B; Func 11 and 12 with Para2 0 277B. Errors at P+1 with the code in A; D T X as loaded and the four cells unchanged every time.",
        "evidence": "nd-lang tools/image/nd100-probes/MONLB.MAC and MONLC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copies, SYSTEM on terminal 1, 2026-12-11 (nd-lang docs/measurements/moncall-315b-nd100-2026-12-11.md)"
+      },
+      {
+       "what": "Not built, stops by name (ndmonlib BUGS.md M116): function 12B with Para2 0, Para3 1, Para4 100B (the call of XBU0001R) ended the program with \"ERROR 31 AT 44; PERMIT VIOLATION\" (44B the word after the MON) and the runtime report \"Permit violation\"; 12B 0 6 272B skip, A 0, Para2 177774B, Para4 500B (as MOZV); 12B 0 1 0 301B; 12B 0 0 100B 277B; 12B 1 0 0 277B; 11B 0 1 100B 277B, each at P+1 with the cells unchanged.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONLE.MAC, MONLF.MAC and MONLG.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM on terminal 1, 2026-12-14, MONLE in two boots (nd-lang docs/measurements/moncall-125b-monb4-2026-12-14.md section 5)"
       }
      ],
      "note": null
@@ -19073,11 +19077,16 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 10
   },
   {
    "octal": "316B",
