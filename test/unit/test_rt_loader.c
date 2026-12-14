@@ -569,6 +569,20 @@ static void cosmos_modes(void) {
         type("DELETE-SEGMENT-NAME  NOSUCHS", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
         /* The short form of TCP-IP-LO-D02:MODE, part by part (lane 2, nd-lang lane2-commands/TCL1.cmds): */
         type("DEL-SEG-NAME NOSUCHS", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+        /* A name in small letters that no segment has (lane 2, nd-lang docs/measurements/core-round36-2026-12-14.md
+         * section 2, DS-LOAD-SW-D04:MODE as SYSTEM): CLEAR-SEGMENT dsddseg and DELETE-SEGMENT-NAME dsddseg both
+         * print SEGMENT NAME NOT DEFINED, as for a name in capitals. Whether small letters find a segment named in
+         * capitals was not measured, so that case stops by name. */
+        type("CLEAR-SEGMENT dsddseg", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+        type("DELETE-SEGMENT-NAME dsddseg", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+        type("CLEAR-SEGMENT cct", MON_RT_LOADER_STOP, "");
+        check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins again after cct");
+        n = 0;
+        out[0] = '\0';
+        type("DELETE-SEGMENT-NAME cct", MON_RT_LOADER_STOP, "");
+        check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins again after DELETE-SEGMENT-NAME cct");
+        n = 0;
+        out[0] = '\0';
         type("CLEAR-SEGMENT CCT", MON_RT_LOADER_MORE, NL "CLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? ");
         type("NO", MON_RT_LOADER_MORE, "*");
         check(mon_segment_by_number(cct) && mon_segment_by_number(cct)->pages > 0u, "NO: CCT keeps its pages");

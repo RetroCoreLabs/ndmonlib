@@ -13,6 +13,7 @@
 #include "mon_rt_brf.h"
 #include "mon_session.h"
 
+#include <ctype.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -765,6 +766,40 @@ static MonRtLoaderNext clear_reentrant(MonRtLoader* l, unsigned seg, char* why, 
     return MON_RT_LOADER_MORE;
 }
 
+/* A segment name with small letters in it, as DS-LOAD-SW-D04:MODE gives them (dsddseg, dsbsseg): a letter, then
+ * letters, digits or hyphens, at most NAME_MAX_SEEN characters, one of them a small letter. */
+static bool small_name_text(const char* s) {
+    size_t len = strlen(s);
+    bool small = false;
+    if (len == 0u || len > NAME_MAX_SEEN) return false;
+    if (!isalpha((unsigned char)s[0])) return false;
+    for (size_t i = 0; i < len; i++) {
+        const unsigned char c = (unsigned char)s[i];
+        if (!(isalnum(c) || c == '-')) return false;
+        if (c >= 'a' && c <= 'z') small = true;
+    }
+    return small;
+}
+
+/* CLEAR-SEGMENT or DELETE-SEGMENT-NAME of a name in small letters. Lane 2 (nd-lang
+ * docs/measurements/core-round36-2026-12-14.md section 2, DS-LOAD-SW-D04:MODE as SYSTEM on a pack with no such
+ * segment): CLEAR-SEGMENT dsddseg and DELETE-SEGMENT-NAME dsddseg print CR LF "SEGMENT NAME NOT DEFINED" CR LF, as
+ * for a name in capitals no segment has. Not measured, so stopped: the same name in capitals naming a segment
+ * (whether small letters find it). */
+static MonRtLoaderNext small_name(const char* command, const char* name, char* why, size_t why_max) {
+    char up[FIELD_MAX];
+    unsigned seg = 0;
+    size_t i = 0;
+    for (; name[i] && i + 1u < sizeof up; i++) up[i] = (char)toupper((unsigned char)name[i]);
+    up[i] = '\0';
+    if (segment_field(up, &seg) == 2 || mon_segment_number(up, strlen(up)) >= 0) {
+        char text[120];
+        snprintf(text, sizeof text, "%s of a name in small letters that names a segment in capitals", command);
+        return stop(why, why_max, text);
+    }
+    return refuse("SEGMENT NAME NOT DEFINED");
+}
+
 /* DELETE-SEGMENT-NAME <segment>, lane 2 (same page, runs S99A to S99C): a name no segment has, also after two blanks:
  * CR LF "SEGMENT NAME NOT DEFINED" CR LF; the name of a reentrant segment: the prompt, the name gone
  * (mon_segment_delete_name), the subsystem names on its number still listed. Not measured, so stopped: a segment of
@@ -777,6 +812,7 @@ static MonRtLoaderNext delete_segment_name(const char* params, char* why, size_t
     if (count != 1 || !f[0][0]) return stop(why, why_max, "DELETE-SEGMENT-NAME without exactly one parameter");
     if (strlen(f[0]) > NAME_MAX_SEEN)
         return stop(why, why_max, "DELETE-SEGMENT-NAME of a name longer than 7 characters");
+    if (small_name_text(f[0])) return small_name("DELETE-SEGMENT-NAME", f[0], why, why_max);
     const int kind = segment_field(f[0], &seg);
     if (kind == 2) return stop(why, why_max, "DELETE-SEGMENT-NAME of a segment of the RT LOADER's table (not measured)");
     if (kind != 4) return stop(why, why_max, "DELETE-SEGMENT-NAME of a segment number (only names were measured)");
@@ -795,6 +831,7 @@ static MonRtLoaderNext clear_segment(MonRtLoader* l, const char* params, char* w
     if (count != 1 || !f[0][0]) return stop(why, why_max, "CLEAR-SEGMENT without exactly one parameter");
     if (strlen(f[0]) > NAME_MAX_SEEN)
         return stop(why, why_max, "CLEAR-SEGMENT of a name longer than 7 characters");
+    if (small_name_text(f[0])) return small_name("CLEAR-SEGMENT", f[0], why, why_max);
     const int kind = segment_field(f[0], &seg);
     if (kind == 4) {
         const int rs = mon_segment_number(f[0], strlen(f[0]));
