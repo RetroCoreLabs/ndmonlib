@@ -10,6 +10,7 @@
 #include "ndmon/mon.h"
 #include "ndmon/mon_command.h"
 #include "ndmon/mon_command_line.h"
+#include "ndmon/mon_mode.h"
 #include "ndmon/mon_config.h"
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_xat.h"
@@ -353,6 +354,15 @@ static int ends_with(const char* s, const char* tail) {
     return a >= b && strcmp(s + a - b, tail) == 0;
 }
 
+/* The host's program starter in the 70B check below: counts its calls. */
+static int g_started;
+static int count_start(const char* name, const char* args) {
+    (void)name;
+    (void)args;
+    g_started++;
+    return 0;
+}
+
 static void test_program_names(void) {
     char path[512], why[300];
     printf("== a program typed by name ==\n");
@@ -408,6 +418,30 @@ static void test_program_names(void) {
                   ends_with(path, "/SYSTEM/UE-RUN-C03.PROG"),
               "UE-RUN with one SYSTEM :PROG it fits: that program (MB63 run 2)");
         snprintf(p2, sizeof p2, "%s/SYSTEM/UE-RUN-C03.PROG", root);
+        unlink(p2);
+        /* Through 70B from an ND-100 program (UE-MENU-C00's "UE-RUN'"): nd-lang probe MPDC (lane 2, SYSTEM,
+         * docs/measurements/lane-b-round11-2026-12-14.md section 3): with QQR-AA:PROG and QQR-BB:PROG, 70B "QQR"
+         * printed "QQR" CR LF AMBIGUOUS FILE NAME CR LF, started nothing, P+1, and the program went on. Here LANE2
+         * with the two of SYSTEM, as MB63 at @. The host's starter is not asked. */
+        file("SYSTEM", "QQR-AA.PROG", "x");
+        file("SYSTEM", "QQR-BB.PROG", "x");
+        g_started = 0;
+        mon_set_start_program(count_start);
+        MonContext ctx;
+        memset(&ctx, 0, sizeof ctx);
+        out_len = 0;
+        out[0] = '\0';
+        mon_file_table_set_console(&console);
+        const MonResult rq = mon_command_line_nd100(&ctx, "QQR", 1, "CallCommand (70B)");
+        mon_file_table_set_console(NULL);
+        if (strcmp(out, "\"QQR\"\r\nAMBIGUOUS FILE NAME\r\n") != 0) printf("     got %d '%s'\n", (int)rq, out);
+        check(rq == MON_SUCCESS && !ctx.halt_requested && !ctx.program_ended && g_started == 0 &&
+                  strcmp(out, "\"QQR\"\r\nAMBIGUOUS FILE NAME\r\n") == 0,
+              "70B QQR from an ND-100 program, two :PROG of SYSTEM: AMBIGUOUS FILE NAME, P+1, nothing started (MPDC 03)");
+        mon_set_start_program(NULL);
+        snprintf(p2, sizeof p2, "%s/SYSTEM/QQR-AA.PROG", root);
+        unlink(p2);
+        snprintf(p2, sizeof p2, "%s/SYSTEM/QQR-BB.PROG", root);
         unlink(p2);
     }
     /* Lane 2 at @ (sintranx core round 16, 2026-12-13): LIST-REMOTE-NAMES (17), 21 and 25
@@ -788,6 +822,59 @@ static void test_capitals(void) {
             if (fp) fclose(fp);
             check(got == 4 && b[0] == 0215 && b[1] == 012 && b[2] == 0215 && b[3] == 012,
                   "MPBT 09: the file holds CR LF CR LF, even parity");
+        }
+    }
+    /* MODE through 70B from an ND-100 program (nd-lang probes MPDA, MPDB, lane 2, SYSTEM, lane-b-round11-2026-12-14.md
+     * section 1): nothing printed, P+1; the program's file 1 is the job's from then on (MPDA: its text went into
+     * QMO1:TEMP, which began with it), and the job's lines are carried out after the program's end. TERMINAL as the
+     * output: the program's text stays on the terminal. A parameter left out stops by name. */
+    {
+        const MonCommandFn mo = mon_command_at_door("MODE", MON_DOOR_70B_ND100);
+        char why[300], line[200], buf[256];
+        check(mo != NULL, "MODE has a 70B door");
+        if (mo) {
+            char sys[512];
+            (void)snprintf(sys, sizeof sys, "%s/SYSTEM", root);
+            mkdir(sys, 0700);
+            mon_config_set_current_user("SYSTEM");
+            file("SYSTEM", "QMD1.MODE", "@CC QMD1 A\r\n@CREATE-FILE QMDX:TEMP,0\r\n");
+            file("SYSTEM", "QMO1.TEMP", "");
+            out_len = 0;
+            out[0] = '\0';
+            why[0] = '\0';
+            mon_file_table_set_console(&console);
+            int r = mo(" QMD1:MODE,QMO1:TEMP", why, sizeof why);
+            check(r == MON_COMMAND_DONE && out_len == 0 && mon_mode_running() &&
+                      mon_file_table_get_console() == mon_mode_console(),
+                  "MPDA 02: MODE QMD1:MODE,QMO1:TEMP: nothing printed, the program's file 1 is the job's");
+            if (r == MON_COMMAND_DONE) {
+                ConsoleIO* job = mon_file_table_get_console();
+                for (const char* p = " N\r\n"; *p; p++) job->write_char(job->context, *p);
+                const MonModeNext k = mon_mode_next(line, sizeof line, why, sizeof why);
+                check(k == MON_MODE_RUN && strstr(line, "CC QMD1 A") != NULL,
+                      "MPDA: after the program the job's first line is carried out");
+                mon_mode_escape();   /* closes the job's files */
+                content("SYSTEM", "QMO1.TEMP", buf, sizeof buf);
+                for (char* p = buf; *p; p++) *p = (char)(*p & 0177);
+                if (strncmp(buf, " N\r\n", 4) != 0) printf("     QMO1:TEMP holds '%s'\n", buf);
+                check(strncmp(buf, " N\r\n", 4) == 0 && strstr(buf, "@CC QMD1 A") != NULL,
+                      "MPDA 02: QMO1:TEMP begins with the program's text (no empty line first), then the job's echo");
+            }
+            mon_file_table_set_console(&console);
+            out_len = 0;
+            out[0] = '\0';
+            r = mo(" QMD1:MODE,TERMINAL", why, sizeof why);
+            check(r == MON_COMMAND_DONE && out_len == 0 && mon_mode_running(), "MPDB 01: MODE QMD1:MODE,TERMINAL: nothing printed");
+            if (r == MON_COMMAND_DONE) {
+                ConsoleIO* job = mon_file_table_get_console();
+                for (const char* p = " N\r\n"; *p; p++) job->write_char(job->context, *p);
+                check(strcmp(out, " N\r\n") == 0, "MPDB 01: the program's text stays on the terminal");
+                mon_mode_escape();
+            }
+            mon_file_table_set_console(&console);
+            check(mo(" QMD1:MODE", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && !mon_mode_running(),
+                  "MODE through 70B without an output file: stops by name");
+            mon_file_table_set_console(NULL);
         }
     }
     /* DELETE-USER-FILES through 70B from an ND-100 program (nd-lang probe MPBV, lane 2, SYSTEM,

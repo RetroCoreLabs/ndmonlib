@@ -8,6 +8,25 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M154 - 70B MODE from an ND-100 program: both files given built; the rest open (open, 2026-12-14)
+
+ADA-INST-DD-A00 (test system, SYSTEM) gives `MODE (SYSTEM)X-COM-55:MODE,(SYSTEM)INSTALL-ADA:TEMP` through 70B.
+Measured on lane 2 (nd-lang probes MPDA and MPDB, `docs/measurements/lane-b-round11-2026-12-14.md` section 1), as
+SYSTEM: `MODE QMD1:MODE,QMO1:TEMP` printed nothing, P+1, A D T X as loaded, and the program went on; what it wrote
+on its file 1 from then on went into QMO1:TEMP (the file began with it, no empty line first); after the program's
+end the job's lines ran, their echo in the same file. With `TERMINAL` as the output the program's text stayed on
+the terminal. This is MODE 102555B as carved (it plugs the two files into the program's record, ITEM4-MODE.md).
+
+- **Built** (mode_from_program, mon_command_line.c; mon_mode_set_output_from_program): both files on the line and
+  no job running. The program's console becomes the job's (mon_mode_console); the host carries the job out after
+  the program has ended (sintranx: the shell, after the program). Tests test_command_files (MODE has a 70B door:
+  1 check failed before) and the job file's bytes.
+- **Open, each stops by name:** a parameter left out (MPDB: `MODE QMD2:MODE` inside the job begun by the first
+  printed `OUTPUT FILE: `, took the new file's first line `@CC QMD2 A` as its answer, NO SUCH FILE NAME,
+  ` *** BATCH JOB ABORTED ***`, and the program ended there - measured, not built); MODE from a program while a job
+  runs; an input or output file that does not open (not measured); the ND-500 door.
+- **Not measured:** what the program reads on its file 1 after the MODE (by the carve, the job file: RIFIL).
+
 ## M153 - 245B GetNameEntry: the empty entries and the indexes past the table built; index 0 waits for the owner (open, 2026-12-14)
 
 INST-BASY-I05 (SYSTEM) stopped at 245B with T 0 (test system round 15). Measured on lane 2 as SYSTEM (nd-lang probes
@@ -85,6 +104,11 @@ UE-RUN-C03:PROG alone, UE-RUN typed at @ started it.
   test: 2 checks failed before the change.
 - **Open:** several fits under a named user other than SYSTEM; one fit in each of the own user and SYSTEM; several
   in the own user with any in SYSTEM; and all of it for :BPUN (the owner's extension). Each still stops by name.
+- **Built (2026-12-14, lane B round 11):** through 70B from an ND-100 program the host's starter was asked before the
+  look-up, and sintranx's starter stopped by name on AMBIGUOUS FILE NAME (the test lane's UE-MENU-C00 stop). Lane 2
+  (nd-lang probe MPDC, SYSTEM, QQR-AA:PROG and QQR-BB:PROG, 70B "QQR"): `"QQR"` CR LF `AMBIGUOUS FILE NAME` CR LF,
+  nothing started, P+1, A D T X as loaded, the program went on. mon_command_line_nd100 now asks
+  mon_file_find_program first and prints that. Test test_command_files: 1 check failed before.
 
 ## M147 - 120B WriteToFile from an ND-100 program on a file not opened for random write (part open, 2026-12-14)
 

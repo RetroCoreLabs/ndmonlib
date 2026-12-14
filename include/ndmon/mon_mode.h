@@ -50,6 +50,8 @@ int mon_mode_set_input(int file, char* why, size_t why_max);
 /* 102660B-102677B: ROFIL := the open output file, MON_MODE_EMPTY or MON_MODE_TERMINAL; the job runs. Writes the
  * empty line a job begins with. */
 void mon_mode_set_output(int file);
+/* The same for MODE through 70B from an ND-100 program: no empty line is written (lane 2, nd-lang probe MPDA). */
+void mon_mode_set_output_from_program(int file);
 
 /* 102705B: the output file did not open: the new input is closed. The caller prints the error and, in a job,
  * aborts (mon_mode_abort). */

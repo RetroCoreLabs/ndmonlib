@@ -280,6 +280,10 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MPCB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as RONNY, 2026-12-14 (nd-lang docs/measurements/lane-b-round10-2026-12-14.md section 3)'
       - what: 'DELETE-USERS-FILES QQD,Y with QQD1:TEMP to QQD3:TEMP there. As SYSTEM: FILE 99 : (PACK-ONE:SYSTEM)QQD1:TEMP;1 printed with no question and deleted (the line''s Y its answer), QQD2 and QQD3 asked. As RONNY ((SYSTEM)PMPCD): the line''s Y is the manual check, every file asked, the first too (FILE 1 : (PACK-ONE:RONNY)QQD1:TEMP;1? ...); Y deleted, N kept (MPCD; ndtool -t of the pack). Built for both'
         evidence: 'nd-lang tools/image/nd100-probes/MPCD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM and as RONNY, 2026-12-14 (nd-lang docs/measurements/lane-b-round10-2026-12-14.md section 2b)'
+      - what: 'As SYSTEM, D T X loaded 1 2 3, A the text. MODE QMD1:MODE,QMO1:TEMP (both files there): nothing printed, P+1, A D T X as loaded, and the program went on (its next CREATE-FILE made the file). Everything it wrote on its file 1 from then on went into QMO1:TEMP and not to the terminal, the file beginning with it (no empty line first). After the program''s end the job''s lines ran, their echo in QMO1:TEMP after the program''s text (CR LF, @CC QMD1 A CR CR LF, CR LF, @CREATE-FILE QMDX:TEMP,0 CR CR LF, ...), the terminal showing only the @ after it (MPDA). MODE QMD1:MODE,TERMINAL: the same, the program''s text stayed on the terminal; then MODE QMD2:MODE (no output file) inside that job printed OUTPUT FILE: , took the new file''s first line @CC QMD2 A as the answer, NO SUCH FILE NAME, *** BATCH JOB ABORTED *** and ended the program, the outer job not run (MPDB). Built: both files given, no job running; a parameter left out, MODE while a job runs and a file that does not open stop by name'
+        evidence: 'nd-lang tools/image/nd100-probes/MPDA.MAC and MPDB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, 2026-12-14 (nd-lang docs/measurements/lane-b-round11-2026-12-14.md section 1)'
+      - what: 'As SYSTEM with QQR-AA:PROG and QQR-BB:PROG there, 70B QQR printed "QQR" CR LF AMBIGUOUS FILE NAME CR LF, started nothing, P+1, A D T X as loaded, and the program went on (MPDC). Built'
+        evidence: 'nd-lang tools/image/nd100-probes/MPDC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, 2026-12-14 (nd-lang docs/measurements/lane-b-round11-2026-12-14.md section 3)'
     available: true
     params:
       - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, page: 99, example: mac, note: 'LDA (CMND'}}
@@ -471,3 +475,13 @@ changes:
     old: (DELETE-USERS-FILES through 70B with Y on the line stopped by name)
     new: 'MPCD: SYSTEM, the line''s Y deletes the first file, the rest asked; another user, Y asks every file'
     why: 'lane B round 10, the next case after the questions of MPCC'
+  - date: '2026-12-14'
+    field: calling.nd100.measured
+    old: (MODE through 70B not measured, stopped by name)
+    new: 'MPDA, MPDB: P+1; the program''s file 1 is the job''s from then on; the job runs after the program; built for both files given'
+    why: 'ADA-INST-DD-A00 gives MODE (SYSTEM)X-COM-55:MODE,(SYSTEM)INSTALL-ADA:TEMP (nd-lang test system); lane B round 11'
+  - date: '2026-12-14'
+    field: calling.nd100.measured
+    old: (a short program name that fits several :PROG through 70B stopped by name in the host''s starter)
+    new: 'MPDC: "NAME" and AMBIGUOUS FILE NAME, P+1, the program goes on'
+    why: 'UE-MENU-C00 gives UE-RUN through 70B (nd-lang test system); lane B round 11'

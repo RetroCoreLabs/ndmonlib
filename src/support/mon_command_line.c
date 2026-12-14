@@ -1858,6 +1858,57 @@ static int run_mode(const Fields* f, const char* text, char* why, size_t why_max
     return MON_COMMAND_MODE;
 }
 
+/* MODE through 70B from an ND-100 program (ADA-INST-DD-A00 gives "MODE (SYSTEM)X-COM-55:MODE,(SYSTEM)INSTALL-ADA:TEMP").
+ * The same MODE 102555B: it plugs the two files into the program's record and sets B-103 (ITEM4-MODE.md section 2);
+ * it reads no line of the job itself. Lane 2, SYSTEM on terminal 1, a background program (nd-lang probes MPDA and
+ * MPDB, docs/measurements/lane-b-round11-2026-12-14.md section 1):
+ *   - "MODE QMD1:MODE,QMO1:TEMP": nothing printed, back at P+1 with A D T X as loaded, the program went on (its
+ *     next CREATE-FILE made the file). What it wrote on its file 1 from then on went into QMO1:TEMP, not to the
+ *     terminal, and the file began with it (no empty line first). After the program's end the job's lines ran,
+ *     their echo in QMO1:TEMP after the program's text: CR LF, "@CC QMD1 A" CR CR LF, CR LF,
+ *     "@CREATE-FILE QMDX:TEMP,0" CR CR LF, ...; the terminal showed only the @ after the job.
+ *   - "MODE QMD1:MODE,TERMINAL": the same, the program's text stayed on the terminal.
+ * So the program's file 1 is the job's console from here on (RIFIL / ROFIL, RP-P2-MONCALLS.NPL 2611-2615), and the
+ * host carries the job out once the program has ended (mon_mode.h). Not measured, so stopped by name: a parameter
+ * left out (MPDB's "MODE QMD2:MODE" inside the job asked OUTPUT FILE:, read the new file's first line as the answer
+ * and aborted the job and the program), a MODE from a program while a job runs, an input file that does not open
+ * and an output file that does not open. */
+static int mode_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 2 || field(&f, 0)[0] == '\0' || field(&f, 1)[0] == '\0')
+        return no(why, why_max, "MODE through 70B without both files on the line (not measured)");
+    if (mon_mode_running()) return no(why, why_max, "MODE through 70B while a MODE job runs (not measured)");
+    const char* in = field(&f, 0);
+    const char* out = field(&f, 1);
+    if (output_is_terminal(in)) return no(why, why_max, "MODE through 70B with its lines from the terminal (not measured)");
+    int in_file = mon_file_open(in, "MODE", ACCESS_SEQ_READ);
+    if (in_file == -46) in_file = mon_file_open(in, "SYMB", ACCESS_SEQ_READ);   /* 102614B: on error 056 */
+    if (in_file < FILE_NUMBER_MIN)
+        return no(why, why_max, "MODE through 70B with an input file that does not open (not measured)");
+    if (mon_mode_enter() != 0) {
+        (void)mon_file_close(in_file);
+        return no(why, why_max, "MODE through 70B: no memory for the job");
+    }
+    if (mon_mode_set_input(in_file, why, why_max) != 0) {
+        (void)mon_file_close(in_file);
+        mon_mode_undo();
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    int out_file = MON_MODE_TERMINAL;
+    if (!output_is_terminal(out)) {
+        const int r = output_open(out, &out_file, why, why_max);
+        if (r != 0) {
+            mon_mode_undo();
+            if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+            return no(why, why_max, "MODE through 70B with an output file that does not open (not measured)");
+        }
+    }
+    mon_mode_set_output_from_program(out_file);
+    mon_file_table_set_console(mon_mode_console());   /* the program's file 1 is the job's from here */
+    return MON_COMMAND_DONE;
+}
+
 static int run_help(const Fields* f, const char* text, char* why, size_t why_max) {
     char want[FIELD_MAX];
     const char* out = field(f, 1);
@@ -3476,7 +3527,7 @@ static const Row rows[] = {
     {"DATCL", PROMPT | MON_DOOR_70B_ND100, datcl_from_program, run_datcl, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"WHO-IS-ON", PROMPT, NULL, run_who_is_on, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"TIME-USED", PROMPT, NULL, run_time_used, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"MODE", PROMPT, NULL, run_mode, {"INPUT FILE: ", "OUTPUT FILE: "}, false, false, mode_before_ask, JOB_ASKS, false},
+    {"MODE", PROMPT | MON_DOOR_70B_ND100, mode_from_program, run_mode, {"INPUT FILE: ", "OUTPUT FILE: "}, false, false, mode_before_ask, JOB_ASKS, false},
     {"LOGOUT", PROMPT | MON_DOOR_70B_ND100, logout_from_program, run_logout, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"ENTER", PROMPT, NULL, run_enter, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"CLEAR-PASSWORD", PROMPT, NULL, run_clear_password, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},

@@ -431,7 +431,20 @@ int mon_mode_set_input(int file, char* why, size_t why_max) {
     return 0;
 }
 
+static void set_output(int file, bool from_program);
+
 void mon_mode_set_output(int file) {
+    set_output(file, false);
+}
+
+/* MODE through 70B from an ND-100 program: the same 102660B-102677B, but the output file begins with no empty line.
+ * Lane 2 (nd-lang probe MPDA, docs/measurements/lane-b-round11-2026-12-14.md section 1): after 70B
+ * "MODE QMD1:MODE,QMO1:TEMP" the file began with what the program wrote next on its file 1. */
+void mon_mode_set_output_from_program(int file) {
+    set_output(file, true);
+}
+
+static void set_output(int file, bool from_program) {
     MonModeState* m = state();
     if (!m) return;
     int out;
@@ -444,8 +457,8 @@ void mon_mode_set_output(int file) {
     if (m->bchfl == 0) m->bchfl = 2;                        /* 102674B-102677B */
     m->input_switched = false;
     /* The job begins with an empty line, in the new output: an empty file gave CR LF CR LF (MMI), an inner MODE one
-     * CR LF after its line (vector Q2). Which routine writes it is not carved. */
-    put_text(m, "\r\n");
+     * CR LF after its line (vector Q2). Which routine writes it is not carved. Through 70B it was not written (MPDA). */
+    if (!from_program) put_text(m, "\r\n");
 }
 
 void mon_mode_output_failed(void) {

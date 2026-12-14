@@ -656,6 +656,21 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
     const MonSessionHooks* own = &own_hooks;
     mon_session_hooks_of(mon_session(), &own_hooks);
     const bool can = own->start_program || g_start_program;
+    if (can) {
+        /* A shortened name that fits more than one :PROG: the name in quotes and AMBIGUOUS FILE NAME, nothing
+         * started, back at P+1 with A D T X as loaded, the program goes on. Lane 2, SYSTEM, a background program
+         * (nd-lang probe MPDC, docs/measurements/lane-b-round11-2026-12-14.md section 3): QQR-AA:PROG and
+         * QQR-BB:PROG made, 70B "QQR" printed "QQR" CR LF AMBIGUOUS FILE NAME CR LF, then the next 70B ran. The same
+         * lookup as at the @ prompt (mon_file_find_program; BUGS M149 for the forms it still stops on). */
+        char found[512], fwhy[200];
+        if (mon_file_find_program(name, found, sizeof found, fwhy, sizeof fwhy) == MON_ERR_AMBIGUOUS_FILE_NAME) {
+            mon_command_put_text("\"");
+            mon_command_put_text(name);
+            mon_command_put_text("\"\r\nAMBIGUOUS FILE NAME\r\n");
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+    }
     const int s = own->start_program ? own->start_program(own->host, name, rest)
                 : g_start_program ? g_start_program(name, rest) : -1;
     if (s == 0) {
