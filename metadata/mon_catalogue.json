@@ -7,8 +7,8 @@
   "not_started": 26,
   "state": {
    "validated": 20,
-   "in progress": 112,
-   "stub": 111,
+   "in progress": 113,
+   "stub": 110,
    "not started": 26
   },
   "with_variants": 4,
@@ -16,8 +16,8 @@
   "open_bugs": 72,
   "cpu": {
    "nd100": {
-    "calls_with_form": 117,
-    "calls_running": 114,
+    "calls_with_form": 118,
+    "calls_running": 115,
     "variant_rows": 58,
     "built": 53,
     "stops": 5,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 243,
-    "calls_running": 132,
+    "calls_running": 133,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 243,
-    "calls_running": 132,
+    "calls_running": 133,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -16135,17 +16135,22 @@
    "yaml": "metadata/calls/255B_PIOCCFunction.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_255B_PIOCFunction"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_255B_PIOCFunction.c",
-   "stop_sites": 0,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "User SYSTEM, a background program: A and X the logical device 2240B, T 7 (stop the PIOC) and T 5 (unload all segments), and A and X 2241B with T 7: back at P+1 each time, T 177746B (-32B, Illegal LDN), A and X as loaded. These are the calls of (TCP-IP)PO-STOP-D02 at its addresses 513B (T 7) and 500B (T 5); it stores T as the status. The lane-2 machine has no PIOC. Another user, an RT program, the other functions and the D register: not measured.",
+       "evidence": "nd-lang tools/image/nd100-probes/MPIO.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/test-system-layout-2026-12-13.md, round 27)"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -16156,7 +16161,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -16174,12 +16179,14 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_255B"
+   ],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 7
+   "complexity": 10
   },
   {
    "octal": "256B",

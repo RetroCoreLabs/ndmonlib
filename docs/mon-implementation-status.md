@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 20 | 8.2% |
-| In progress | 112 | 46.1% |
-| Stub | 111 | 45.7% |
+| In progress | 113 | 46.5% |
+| Stub | 110 | 45.3% |
 | **Total** | **243** | 100% |
 
 Status values:
@@ -48,7 +48,7 @@ Table columns:
 | `100B` | StartRTProgram (RT) | Validated | 7 | `mon_100B_StartRTProgram` |  |
 | `113B` | GetCurrentTime (CLOCK) | Validated | 31 | `mon_113B_GetCurrentTime` |  |
 | `114B` | GetTimeUsed (TUSED) | Validated | 24 | `mon_114B_GetTimeUsed` |  |
-| `122B` | ReserveResource (RESRV) | Validated | 139 | `mon_122B_ReserveResource` |  |
+| `122B` | ReserveResource (RESRV) | Validated | 150 | `mon_122B_ReserveResource` |  |
 | `143B` | ExecutionInfo (RSIO) | Validated | 35 | `mon_143B_ExecutionInfo` |  |
 | `256B` | FullFileName (DEABF) | Validated | 280 | `mon_256B_FullFileName` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 26 | `mon_262B_GetSystemInfo` |  |
@@ -58,7 +58,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 112
+## In progress - 113
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -93,7 +93,7 @@ Table columns:
 | `64B` | WarningMessage (ERMSG) | In progress | 22 | `mon_64B_WarningMessage` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 29 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 40 | `mon_66B_InBufferSpace` |  |
-| `67B` | OutBufferSpace (OSIZE) | In progress | 31 | `mon_67B_OutBufferSpace` |  |
+| `67B` | OutBufferSpace (OSIZE) | In progress | 34 | `mon_67B_OutBufferSpace` |  |
 | `70B` | CallCommand (COMMND) | In progress | 89 | `mon_70B_CallCommand` |  |
 | `71B` | DisableEscape (DESCF) | In progress | 21 | `mon_71B_DisableEscape` |  |
 | `72B` | EnableEscape (EESCF) | In progress | 21 | `mon_72B_EnableEscape` |  |
@@ -101,7 +101,7 @@ Table columns:
 | `74B` | SetStartByte (SETBT) | In progress | 63 | `mon_74B_SetStartByte` |  |
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
 | `76B` | SetBlockSize (SETBS) | In progress | 44 | `mon_76B_SetBlockSize` |  |
-| `104B` | SuspendProgram (HOLD) | In progress | 88 | `mon_104B_SuspendProgram` |  |
+| `104B` | SuspendProgram (HOLD) | In progress | 92 | `mon_104B_SuspendProgram` |  |
 | `105B` | StopRTProgram (ABORT) | In progress | 37 | `mon_105B_StopRTProgram` |  |
 | `111B` | SetClock (UPDAT) | In progress | 34 | `mon_111B_SetClock` |  |
 | `117B` | ReadFromFile (RFILE) | In progress | 197 | `mon_117B_ReadFromFile` |  |
@@ -136,6 +136,7 @@ Table columns:
 | `244B` | GetDirEntry (GDIEN) | In progress | 39 | `mon_244B_GetDirEntry` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
 | `254B` | GetErrorDevice (GERDV) | In progress | 38 | `mon_254B_GetErrorDevice` |  |
+| `255B` | PIOCFunction (PIOCM) | In progress | 25 | `mon_255B_PIOCFunction` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | In progress | 18 | `mon_260B_UserControl` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 92 | `mon_267B_TimeOut` |  |
@@ -175,7 +176,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 111
+## Stub - 110
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -247,7 +248,6 @@ Table columns:
 | `251B` | CopyPage (COPAG) | Stub | 9 | `mon_251B_CopyPage` |  |
 | `252B` | BackupClose (BCLOS) | Stub | 7 | `mon_252B_BackupClose` |  |
 | `253B` | NewFileVersion (CRALN) | Stub | 8 | `mon_253B_NewFileVersion` |  |
-| `255B` | PIOCFunction (PIOCM) | Stub | 11 | `mon_255B_PIOCFunction` |  |
 | `270B` | ReadDiskPage (RDPAG) | Stub | 8 | `mon_270B_ReadDiskPage` |  |
 | `271B` | WriteDiskPage (WDPAG) | Stub | 9 | `mon_271B_WriteDiskPage` |  |
 | `272B` | DeletePage (DELPG) | Stub | 8 | `mon_272B_DeletePage` |  |

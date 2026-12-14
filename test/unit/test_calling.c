@@ -391,6 +391,40 @@ static void test_0B(void)
           "ND-500 0B stops the program with K clear, as before");
 }
 
+/* 255B PIOCFunction on the ND-100 as lane 2 answered (nd-lang probe MPIO, SYSTEM on terminal 1,
+ * SINTRAN III VSX/500 L on nd100x, 2026-12-14): A and X the logical device, T the function; for
+ * 2240B with T 7 and T 5, and 2241B with T 7, back at P+1 with T 177746B (-32B, Illegal LDN), A and X
+ * as loaded. These are the calls of (TCP-IP)PO-STOP-D02. Another user, an RT program and the other
+ * functions were not measured and stop by name. */
+static void test_255B(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 255B PIOCFunction (MPIO) ==\n");
+    MonSession *ses = mon_session();
+    char saved_user[sizeof ses->user];
+    memcpy(saved_user, ses->user, sizeof saved_user);
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    static const uint16_t cases[][2] = { {02240, 7}, {02240, 5}, {02241, 7} };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        nd100_init(&c);
+        c.a = cases[i][0]; c.x = cases[i][0]; c.t = cases[i][1]; c.d = 02331;
+        MonResult r = run_nd100(&ctx, &c, 0255);
+        check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.t == 0177746 && c.a == cases[i][0]
+                  && c.x == cases[i][0] && c.d == 02331,
+              "ND-100 255B of a device that is no PIOC: P+1, T 177746B, A D X as loaded (MPIO)");
+    }
+    nd100_init(&c);
+    c.a = 02240; c.t = 2;
+    check(run_nd100(&ctx, &c, 0255) == MON_ERROR && ctx.halt_requested,
+          "ND-100 255B function 2 (not measured) stops by name");
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "GUEST");
+    nd100_init(&c);
+    c.a = 02240; c.t = 7;
+    check(run_nd100(&ctx, &c, 0255) == MON_ERROR && ctx.halt_requested,
+          "ND-100 255B by another user than SYSTEM (not measured) stops by name");
+    memcpy(ses->user, saved_user, sizeof saved_user);
+}
+
 /* 312B: the ND-100 answers of probe MONP7 cases 04 to 08 (SINTRAN III VSX/500 L, nd100x). */
 /* 322B GetSegmentNo on the ND-100 as lane 2 answered (nd-lang probe MONSG, 2026-12-04): back at
  * P+1, A 177777B, T and X as loaded, for the manual form with 'EXSEG' and for the registers
@@ -4052,6 +4086,7 @@ int main(void)
     test_36B_307B();
     test_66B();
     test_14B();
+    test_255B();
     test_322B();
     test_336B();
     test_343B();

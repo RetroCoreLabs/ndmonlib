@@ -1506,7 +1506,7 @@ void mon_register_all_handlers(void) {
         "PIOC is a programmable input and output processor primarily used in data communication to handle net",  /* Description */
         "[I] DeviceNo (INTEGER): Logical Device number. Specifies which PIOC module to access.\\n[I] SlotNo (INTEGER): Slot number (1-8). Refers to the PIOC kick channel. Not applicable for functions 4, 5, 6, or 7.\\n[I] FuncNo (INTEGER): Function number (0-7). Further details are on the following page.\\n[I] Message (INTEGER): The message itself (2 bytes of information). Used by functions 2 and 3.\\n[I] SegNo (INTEGER): Segment number to be loaded. Applicable for function 4.\\n[I] PageNo (INTEGER): Page number where the loading should start. Applicable for function 4.\\n[O] Status (INTEGER): Status code (octal). Further details are on the following page.",  /* Parameter details */
         mon_255B_PIOCFunction,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         7             /* Param count */
     );
     mon_register_ex(

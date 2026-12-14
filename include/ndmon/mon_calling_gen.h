@@ -4664,6 +4664,44 @@ static inline MonResult mon_nd100_254B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 255B PIOCFunction (metadata/calls/255B_PIOCCFunction.yaml) -------------------------------------------- */
+typedef struct MonArgs_255B {
+    uint32_t DeviceNo;
+    uint32_t FuncNo;
+    uint32_t Status;
+} MonArgs_255B;
+MonResult mon_work_255B_PIOCFunction(MonContext *ctx, MonArgs_255B *a);
+
+static inline int mon_fetch_nd100_255B(MonNd100 *c, MonArgs_255B *a)
+{
+    a->DeviceNo = c->a;
+    a->FuncNo = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_255B(MonContext *ctx, MonNd100 *c, const MonArgs_255B *a, MonResult r)
+{
+    (void)ctx; (void)r;
+    c->skip = 0;                           /* no skip return for this call */
+    c->t = (uint16_t)a->Status;
+}
+static inline MonResult mon_nd100_255B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_255B a;
+    a.DeviceNo = 0;
+    a.FuncNo = 0;
+    a.Status = 0;
+    const int e = mon_fetch_nd100_255B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_255B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_255B_PIOCFunction(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_255B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 256B FullFileName (metadata/calls/256B_FULLFILENAME.yaml) -------------------------------------------- */
 typedef struct MonArgs_256B {
     uint8_t  AbbrevFileName[64];

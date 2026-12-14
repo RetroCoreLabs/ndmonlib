@@ -74,6 +74,21 @@ examples:
     code: ''
     mon_number: null
     notes: Not available.
+calling:
+  nd100:
+    measured:
+    - what: 'User SYSTEM, a background program: A and X the logical device 2240B, T 7 (stop the PIOC) and T 5 (unload all segments), and A and X 2241B with T 7: back at P+1 each time, T 177746B (-32B, Illegal LDN), A and X as loaded. These are the calls of (TCP-IP)PO-STOP-D02 at its addresses 513B (T 7) and 500B (T 5); it stores T as the status. The lane-2 machine has no PIOC. Another user, an RT program, the other functions and the D register: not measured.'
+      evidence: 'nd-lang tools/image/nd100-probes/MPIO.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/test-system-layout-2026-12-13.md, round 27)'
+    available: true
+    params:
+      - {name: DeviceNo, loc: reg, regs: [A], kind: int16, source: {doc: measured, note: 'PO-STOP-D02 LDX ,B+6 then A and X 2240B at the call; MPIO A 2240B and 2241B'}}
+      - {name: FuncNo, loc: reg, regs: [T], kind: int16, source: {doc: manual, note: 'Function number (0-7), stored in the ND-100 T-register'}}
+    result:
+      - {name: Status, reg: T, source: {doc: measured, note: 'MPIO: T 177746B; PO-STOP-D02 STT ,B+10 after the call'}}
+    return:
+      form: none
+      status_reg: T
+      source: {doc: measured, note: 'MPIO: back at P+1, the status in T, A and X as loaded'}
 compatibility:
   nd100: true
   nd500: false
