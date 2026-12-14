@@ -993,6 +993,34 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
     return MON_COMMAND_NOT_SUPPORTED;
 }
 
+/* DELETE-USERS-FILES <file name>,<manual check?> through 70B, typed DELETE-USER-FILES (INSTALL-UNIQ gives it). Lane 2,
+ * SYSTEM (nd-lang probe MPBV, docs/measurements/lane-b-round9-2026-12-14.md section 3): QQVX,N with no file whose
+ * name starts QQVX printed nothing and came back at P+1, A D T X as loaded. QQV1,N with QQV1:TEMP and QQV12:TEMP
+ * there printed "FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1" and took the N as its answer (kept), then asked
+ * "FILE 100 : (PACK-ONE:SYSTEM)QQV12:TEMP;1? " on the terminal and waited; Y deleted it. For SYSTEM the check is
+ * compulsory (ND-60.128.5 DELETE-USERS-FILES rule 2). Not built, each stops by name: any file matching (the
+ * question per file on the terminal), a user other than SYSTEM, a name with a user, directory or type, and other
+ * than two parameters. "No file matches" is asked of the same look-up as DELETE-FILE (mon_file_host_path: the
+ * name as given else an abbreviation, COMPS); an ambiguous name there means files match. */
+static int delete_user_files_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    char name[FIELD_MAX], path[600], text[200];
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 2 || f.f[0][0] == '\0')
+        return no(why, why_max, "DELETE-USER-FILES through 70B with other than a file name and an answer: not "
+                                "measured");
+    if (strcasecmp(mon_config_get_current_user(), "SYSTEM") != 0)
+        return no(why, why_max, "DELETE-USER-FILES through 70B by a user other than SYSTEM: not measured");
+    upper(field(&f, 0), name, sizeof name);
+    if (strpbrk(name, "():;\"") != NULL)
+        return no(why, why_max, "DELETE-USER-FILES through 70B with a user, directory, type or quotes in the "
+                                "name: not measured");
+    const int r = mon_file_host_path(name, "", path, sizeof path, text, sizeof text);
+    if (r == MON_ERR_NO_SUCH_FILE_NAME) return MON_COMMAND_DONE; /* no file matches: nothing printed */
+    return no(why, why_max, "DELETE-USER-FILES through 70B with files matching: the question for each file on "
+                            "the terminal is not built");
+}
+
 static int run_enter(const Fields* f, const char* text, char* why, size_t why_max) {
     (void)f;
     return mon_command_enter(text, why, why_max);
@@ -3328,6 +3356,8 @@ static const Row rows[] = {
     {"LIST-DIRECTORIES-ENTERED", MON_DOOR_70B_ND100, list_dirs_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"APPEND-SPOOLING-FILE", MON_DOOR_70B_ND100, append_spooling_from_program, NULL, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"DELETE-USERS-FILES", MON_DOOR_70B_ND100, delete_user_files_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"OPERATOR", PROMPT | MON_DOOR_70B_ND100, operator_from_program, run_operator, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"SET-AVAILABLE", PROMPT, NULL, run_set_available, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},

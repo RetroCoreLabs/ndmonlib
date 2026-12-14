@@ -790,6 +790,31 @@ static void test_capitals(void) {
                   "MPBT 09: the file holds CR LF CR LF, even parity");
         }
     }
+    /* DELETE-USER-FILES through 70B from an ND-100 program (nd-lang probe MPBV, lane 2, SYSTEM,
+     * docs/measurements/lane-b-round9-2026-12-14.md section 3): QQVX,N with no file starting QQVX printed nothing
+     * and came back at P+1. QQV1,N with QQV1:TEMP and QQV12:TEMP there asked about each file (SYSTEM: the check is
+     * compulsory, ,N answered the first question): not built, stops by name; a user other than SYSTEM: not
+     * measured, stops by name. */
+    {
+        const MonCommandFn du = mon_command_at_door("DELETE-USERS-FILES", MON_DOOR_70B_ND100);
+        char why[300];
+        check(du != NULL, "DELETE-USER-FILES has a 70B door");
+        if (du) {
+            char sys[512];
+            (void)snprintf(sys, sizeof sys, "%s/SYSTEM", root);
+            mkdir(sys, 0700);
+            mon_config_set_current_user("SYSTEM");
+            expect_text(du, " QQVX,N", MON_COMMAND_DONE, "", "MPBV 05: no file starts QQVX: nothing printed");
+            file("SYSTEM", "QQV1.TEMP", "");
+            file("SYSTEM", "QQV12.TEMP", "");
+            check(run(du, " QQV1,N", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && exists("SYSTEM", "QQV1.TEMP") &&
+                      exists("SYSTEM", "QQV12.TEMP"),
+                  "MPBV 03: files match: the question per file is not built, stops by name, nothing deleted");
+            mon_config_set_current_user("LANE2");
+            check(run(du, " QQVX,N", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+                  "a user other than SYSTEM: not measured, stops by name");
+        }
+    }
     /* LIST-FILES through 70B from an ND-100 program (nd-lang probe MOYP on lane 2, SYSTEM,
      * docs/measurements/set-temporary-file-lane2-2026-12-13.md section 5): LIST-FILES MOY,TERMINAL listed the
      * files that start MOY, one line each with CR LF and nothing before the first, and came back at P+1.

@@ -57,7 +57,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 33
+    "score": 34
    },
    {
     "octal": "321B",
@@ -6061,6 +6061,10 @@
       {
        "what": "D T X loaded 1 2 3, A the text, in this order: CREATE-FILE QQT1:DATA,0, QQT2:SYMB,0, QQT3:DATA,0 and QQT4:TEMP,0 printed nothing, P+1; LIST-DIRECTORIES-ENTERED 210337,QQT4:TEMP (no such directory entered, the file there) printed nothing, P+1, and QQT4:TEMP then held CR LF CR LF with even parity (4 bytes); APP-SPOO QQTX QQT1:DATA,1, (no such file) NO SUCH FILE NAME; APP-SPOO QQT2 QQT1:DATA,1, (only QQT2:SYMB there) NOT PERIPHERAL FILE; APP-SPOO QQT3 QQT1:DATA,1, (only QQT3:DATA there) NO SUCH FILE NAME; APP-SPOO HELP:PROG QQT1:DATA,1, NO SUCH FILE NAME (the pack has no (SYSTEM)HELP:PROG, ndtool -t); each error between CR LF and CR LF, P+1, A D T X as loaded (MPBT). Built: APPEND-SPOOLING-FILE up to the peripheral file look-up (:SYMB the type when none is given; S3FS 165161B: GFILI, then the peripheral bit, error 206B); a real peripheral or spooling file still stops by name. LIST-DIRECTORIES-ENTERED of a directory not entered to an output file",
        "evidence": "nd-lang tools/image/nd100-probes/MPBT.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round8-2026-12-14.md sections 1 and 2); the lines FONTLOAD and INST-BASY-I05 give"
+      },
+      {
+       "what": "D T X loaded 1 2 3, A the text, in this order: CREATE-FILE QQV1:TEMP,0 and QQV12:TEMP,0 printed nothing, P+1; DELETE-USER-FILES QQV1,N (DELETE-USERS-FILES, shortened) printed FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1 and took the N as its answer (the file kept), then printed FILE 100 : (PACK-ONE:SYSTEM)QQV12:TEMP;1? and waited for the terminal (a typed Y deleted it; with nothing typed ESCAPE gave USER BREAK); DELETE-USER-FILES QQV1,N again printed FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1, P+1; DELETE-USER-FILES QQVX,N (no file starting QQVX) printed nothing, P+1; each with A D T X as loaded (MPBV). For SYSTEM the check of each file is compulsory (manual rule 2). Built: no file matching, SYSTEM only; files matching (the question on the terminal) and other users stop by name",
+       "evidence": "nd-lang tools/image/nd100-probes/MPBV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round9-2026-12-14.md section 3); INSTALL-UNIQ gives the command"
       }
      ],
      "note": null
@@ -6267,11 +6271,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 33
+   "complexity": 34
   },
   {
    "octal": "71B",

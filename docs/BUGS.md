@@ -212,6 +212,10 @@ Measured, not built (each still stops by name):
   first file's line is printed with no `? ` and the ",N" of the line is taken as its answer (kept), the next file
   asks `? ` on the terminal. Which files a name matches (an exact name against its abbreviations) is not settled.
   INSTALL-UNIQ stops earlier in sintranx: its own ENTER def_user line fails first.
+  Built (2026-12-14, nd-lang probe MPBV, SYSTEM, 70B; docs/measurements/lane-b-round9-2026-12-14.md section 3):
+  as SYSTEM with no file matching (QQVX,N) nothing printed, P+1. MPBV also gave, with QQV1:TEMP and QQV12:TEMP,
+  `FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1` (kept, the ,N its answer) and `FILE 100 : ...QQV12:TEMP;1? ` asked on
+  the terminal (Y deleted it), as above. Files matching, and any user other than SYSTEM, still stop by name.
 - LIST-DIRECTORIES-ENTERED through 70B (INST-BASY-I05): ",TERMINAL" printed CR LF, CR LF,
   `DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE`, CR LF; P+1. The form INST-BASY-I05 gives, measured 2026-12-14 with a
   file that is not there (nd-lang probe MPBR case 02, docs/measurements/lane-b-round7-2026-12-14.md section 4):
