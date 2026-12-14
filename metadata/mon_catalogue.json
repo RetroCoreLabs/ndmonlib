@@ -5159,6 +5159,11 @@
    },
    "bugs": [
     {
+     "id": "M143",
+     "title": "60B N500M from an ND-100 program: measured on lane 2, not built, waits for a decision (open, 2026-12-14)",
+     "state": "open"
+    },
+    {
      "id": "M104",
      "title": "ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)",
      "state": "open"
@@ -5169,7 +5174,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 5
   },
   {
    "octal": "61B",
