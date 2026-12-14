@@ -12,7 +12,7 @@
  *
  * Function 0, body 106151B, step by step (carve README "Function 0 body", NPL GETDSEG):
  *  1-2 the slot of RTREF in DBGPR (114064B, 1..MXSDB), else a free slot; table full: the exit.
- *      Here: MonSystem.debug_programs, slot 1 only (MXSDB not read; a second slot stops by name).
+ *      Here: MonSystem.debug_programs, slots 1 and 2 (measured on two terminals; MXSDB not read, a third stops by name).
  *  3-4 T := SGNUM + slot (1062B + slot); CALL M1MEXY 4735B: T goes into word 14B of the running
  *      program's RT description (ACT1SEG), the old word comes back (4740B-4743B), and the level-2
  *      segment administration is started to bring the page tables up to date (IRW 20 DP; NPL
@@ -31,7 +31,7 @@
  * the host's run library then meets the page fault and asks mon_nd100_page_fault (below), which
  * finds the page in no active segment. The steps 6-7 tables are not kept: nothing reads them here.
  *
- * Stops by name (ndmonlib docs/BUGS.md M113): functions 1-17B; an RT program; a second debugger
+ * Stops by name (ndmonlib docs/BUGS.md M113): functions 1-17B; an RT program; a third debugger
  * slot; a host without ND-100 page-table hooks; after function 0, a fault on any page but page 0 of
  * page table 1 at an instruction fetch (whether segment 1063B covers it was not read).
  * No ND-500 entry: no ND-500 form is known.
@@ -70,15 +70,31 @@ MonResult mon_work_205B_Debug(MonContext* ctx, MonArgs_205B* a) {
         mon_request_halt(ctx, "Debug (205B) function 0: this host has no ND-100 page tables for monitor calls");
         return MON_ERROR;
     }
-    /* steps 1-2: the slot of RTREF, else a free one (slot 1 is the only one kept) */
+    /* steps 1-2 (NPL GETDSEG): the slot of RTREF in 1..MXSDB-1, else the first free one; slot 0 is the
+     * RT debugger's. A slot is freed only by RELDSEG (function 5), never when the program ends. Kept
+     * here: slots 1 and 2, the two measured (two terminals on lane 2, nd-lang LB7S); a third terminal
+     * stops by name, as the word MXSDB (5114B) was not read. */
     const MonRtDescription* rtref = mon_session_rt(s);
-    MonSystem* sys = mon_system();
-    if (sys->debug_programs[0] != NULL && sys->debug_programs[0] != rtref) {
-        mon_request_halt(ctx, "Debug (205B) function 0: a second debugger slot (MXSDB not read)"); /* BUGS.md M113 */
+    if (rtref == NULL) {
+        mon_request_halt(ctx, "Debug (205B) function 0 from a session with no RT description: not measured");
         return MON_ERROR;
     }
-    sys->debug_programs[0] = rtref;
-    const unsigned slot = 1u;
+    MonSystem* sys = mon_system();
+    const unsigned kept = (unsigned)(sizeof sys->debug_programs / sizeof sys->debug_programs[0]);
+    unsigned slot = 0u;
+    for (unsigned k = 0; k < kept && slot == 0u; k++) {
+        if (sys->debug_programs[k] == rtref) slot = k + 1u;
+    }
+    for (unsigned k = 0; k < kept && slot == 0u; k++) {
+        if (sys->debug_programs[k] == NULL) {
+            sys->debug_programs[k] = rtref;
+            slot = k + 1u;
+        }
+    }
+    if (slot == 0u) {
+        mon_request_halt(ctx, "Debug (205B) function 0: a third debugger slot (two measured, MXSDB not read)"); /* BUGS.md M113 */
+        return MON_ERROR;
+    }
     /* steps 3-5: ACT1SEG := SGNUM + slot through M1MEXY, the old one to OLDSEG; the segment
      * administration takes the old first segment's pages out of the page table */
     MonProgram* p = mon_program();

@@ -81,6 +81,8 @@ emulation:
       evidence: 'nd-lang docs/measurements/round28-lane2-2026-12-13.md section 1 (DEBUGGER:PROG, ERROR 14 AT 7); docs/measurements/moncall-331b-205b-nd100-2026-12-10.md section 2 (probes MONHB, MONHD: AT 55 and 54); docs/measurements/error-device-report-faults-lane2-2026-12-11.md section 3 (probe ERDB, AT 12, the bytes). SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM.'
     - what: 'Function 374B (above 17B): back at P+1, A D T X as loaded, no fault.'
       evidence: 'nd-lang probe MONHC, docs/measurements/moncall-331b-205b-nd100-2026-12-10.md section 2'
+    - what: 'Function 0 from two terminals: DEBUGGER on terminal 1 (SYSTEM), then (SYSTEM)DEBUGGER on terminal 39 (LANE2), then again on each: all four ended with ERROR 14 AT 7, PAGE NO. 100, so terminal 39 got a slot while terminal 1 still held one, and each found its own again (NPL GETDSEG: slots 1..MXSDB-1, freed only by RELDSEG, function 5). A third terminal was not measured; the word MXSDB (5114B) was not read.'
+      evidence: 'nd-lang tools/image/lane2-commands/LB7S.cmds, docs/measurements/lane-b-round7-2026-12-14.md section 3. SINTRAN III VSX/500 L on nd100x (lane 2).'
 calling:
   nd100:
     available: true
@@ -101,3 +103,8 @@ changes:
     old: '(none)'
     new: 'New file for the internal call 205B DEBUG: function code in T, function 0 and functions above 17B measured, calling.nd100 with return form skip_kept'
     why: 'DEBUGGER:PROG stopped at 205B from an ND-100 program (ndmonlib BUGS.md M113); round 29 builds function 0'
+  - date: '2026-12-14'
+    field: emulation.measured_nd100
+    old: '(function 0 from one terminal only)'
+    new: 'Function 0 from two terminals: a slot each (LB7S)'
+    why: 'BUGS.md M113: a second debugger slot stopped by name; lane 2 gave terminal 39 its own slot'

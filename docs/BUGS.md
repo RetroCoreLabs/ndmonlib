@@ -733,8 +733,18 @@ fetch on page 100B (page table 1, page 0) lies in no active segment, so the prog
 "  ERROR 14 AT <P>; OUTSIDE SEGMENT BOUNDS", "PAGE NO.:     100" (the ERDB bytes). Tests:
 test_mon_handlers test_nd100_205B, nd100x run_end_tests debug_call_error14.
 
-Still open, and stopped by name: functions 1-17B; function 0 from an RT program; a second debugger
-slot (MXSDB, the word at 5114B, not read); after function 0, a fault on any page but 100B, or a data
+Built 2026-12-14: two debugger slots. Lane 2 (nd-lang lane2-commands/LB7S.cmds,
+docs/measurements/lane-b-round7-2026-12-14.md section 3): DEBUGGER on terminal 1 and on terminal 39, then
+again on each, all four ERROR 14 AT 7, so the second terminal got a slot while the first still held one.
+NPL GETDSEG searches slots 1..MXSDB-1 (slot 0 is the RT debugger's) for RTREF, then for a free one, and
+RELDSEG (function 5) is the only place a slot is freed: not the end of the program. PH-P2-OPPSTART.NPL
+051206B lowers MXSDB at start to 9SGNU/5SEGSIZE - SGNUM (10720B/10B - 1062B = 10B with the L07 symbol
+values) when that is smaller, so at most 7 slots by the NPL source (not read in the L07 bytes); the word
+itself was not read. Test test_mon_handlers
+test_nd100_205B_slots.
+
+Still open, and stopped by name: functions 1-17B; function 0 from an RT program; a third debugger
+slot (two measured; MXSDB, the word at 5114B, not read); after function 0, a fault on any page but 100B, or a data
 fault (which pages segment 1063B covers on the lane-2 pack was not read); the last error that
 ERROR 14 leaves for 321B function 7 (not measured: the next program's function 7 stops by name); the
 error-device report of ERROR 14 (15B:16B, "Outside segment bounds", "Page number...100B", measured,

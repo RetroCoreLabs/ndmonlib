@@ -1921,6 +1921,7 @@ static MonResult nd100_debug(MonContext* ctx, MonNd100* c, uint16_t t, bool hook
     c->a = 0; c->d = 0124; c->t = t; c->x = 024;
     memset(ctx, 0, sizeof *ctx);
     ctx->mon_number = 0205;
+    ctx->session = mon_session(); /* the terminal the test serves */
     if (hooks) {
         ctx->nd100_pit_read = t205_pit_read;
         ctx->nd100_pit_write = t205_pit_write;
@@ -1971,6 +1972,50 @@ static void test_nd100_205B(void) {
     check(mon_program()->debug_act1seg == 0, "a new program: no active-segment change");
     r = nd100_debug(&ctx, &c, 0, false);
     check(r == MON_ERROR && ctx.halt_requested, "ND-100 205B function 0 on a host without page tables: stops by name");
+}
+
+/* 205B function 0 from three terminals. Lane 2 (nd-lang lane2-commands/LB7S.cmds, docs/measurements/
+ * lane-b-round7-2026-12-14.md section 3): DEBUGGER on terminal 1 (SYSTEM), then on terminal 39 (LANE2),
+ * then again on each: every run ERROR 14 AT 7, PAGE NO. 100, so terminal 39 got a slot of its own while
+ * terminal 1's was still taken (NPL GETDSEG: slots 1..MXSDB-1, freed only by RELDSEG, function 5). A
+ * third terminal was not measured. */
+static void test_nd100_205B_slots(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 205B Debug, ND-100 form, slots on two terminals (LB7S) ==\n");
+    static MonSession s39, s40;
+    mon_session_init(&s39);
+    mon_session_init(&s40);
+    check(mon_session_add(&s39, 43) == 43 && mon_session_add(&s40, 44) == 44, "terminals 43 and 44");
+    s39.logged_in = true;
+    s40.logged_in = true;
+    check(mon_session_rt(&s39) != NULL && mon_session_rt(&s40) != NULL && mon_session_rt(&s39) != mon_session_rt(&s40),
+          "terminals 43 and 44 each have a background RT description of their own");
+    for (unsigned page = 0; page < 4u; page++) t205_pit[1][page] = (0160000u << 16) | (0100u + page);
+    mon_program_load(MON_CPU_ND100, "DEBUGGER:PROG", 0);
+    MonResult r = nd100_debug(&ctx, &c, 0, true);
+    check(r == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested && mon_program()->debug_act1seg == 01063u,
+          "ND-100 205B function 0 on terminal 1: slot 1, segment 1063B");
+    MonSession* before = mon_session_serve(&s39);
+    for (unsigned page = 0; page < 4u; page++) t205_pit[1][page] = (0160000u << 16) | (0100u + page);
+    mon_program_load(MON_CPU_ND100, "DEBUGGER:PROG", 0);
+    r = nd100_debug(&ctx, &c, 0, true);
+    check(r == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested && mon_program()->debug_act1seg == 01064u,
+          "ND-100 205B function 0 on terminal 39 while terminal 1 holds slot 1: slot 2, segment 1064B (LB7S)");
+    mon_program_load(MON_CPU_ND100, "DEBUGGER:PROG", 0);
+    r = nd100_debug(&ctx, &c, 0, true);
+    check(r == MON_SUCCESS && mon_program()->debug_act1seg == 01064u,
+          "ND-100 205B function 0 again on terminal 39: its own slot 2 again (LB7S, NPL GETDSEG)");
+    (void)mon_session_serve(&s40);
+    mon_program_load(MON_CPU_ND100, "DEBUGGER:PROG", 0);
+    r = nd100_debug(&ctx, &c, 0, true);
+    check(r == MON_ERROR && ctx.halt_requested, "ND-100 205B function 0 on a third terminal: not measured, stops by name");
+    (void)mon_session_serve(before);
+    mon_program_load(MON_CPU_ND100, "DEBUGGER:PROG", 0);
+    r = nd100_debug(&ctx, &c, 0, true);
+    check(r == MON_SUCCESS && mon_program()->debug_act1seg == 01063u,
+          "ND-100 205B function 0 again on terminal 1: its slot 1 again");
+    mon_session_remove(&s40);
+    mon_session_remove(&s39);
 }
 
 static void test_nd100_323B(void) {
@@ -9802,6 +9847,7 @@ int main(void) {
     test_nd100_27B();
     test_nd100_323B();
     test_nd100_205B();
+    test_nd100_205B_slots();
     test_nd100_1B_device0();
     test_nd500_1B_device0();
     test_nd500_12B_then_device0();

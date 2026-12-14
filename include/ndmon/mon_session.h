@@ -681,9 +681,10 @@ typedef struct MonSystem {
     bool       error_device_set;
 
     /* 205B DEBUG: the debugger slots, NPL DBGPROGS (L07 DBGPR 114064B, indexed 1..MXSDB): the RT
-     * description each slot was given to by function 0 (RTREF), NULL for a free slot. Only slot 1 is
-     * kept: MXSDB (the word at 5114B) was not read, so a second slot stops by name (BUGS.md M113). */
-    const MonRtDescription* debug_programs[1];
+     * description each slot was given to by function 0 (RTREF), NULL for a free slot; [0] is slot 1.
+     * Slots 1 and 2 are kept, the two measured on lane 2 (two terminals, nd-lang LB7S): MXSDB (the word
+     * at 5114B) was not read, so a third slot stops by name (BUGS.md M113). Freed only by function 5. */
+    const MonRtDescription* debug_programs[2];
 } MonSystem;
 
 /* The emulated SINTRAN III. */
