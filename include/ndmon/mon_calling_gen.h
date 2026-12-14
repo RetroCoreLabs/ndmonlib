@@ -5000,6 +5000,54 @@ static inline MonResult mon_nd500_267B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 273B GetFileName (metadata/calls/273B_GetFileName.yaml) --------------------------------------------- */
+typedef struct MonArgs_273B {
+    uint32_t DirUserIndex;
+    uint32_t ObjectIndex;
+    uint8_t  FileName[64];
+    uint32_t FileName_len;
+} MonArgs_273B;
+MonResult mon_work_273B_GetFileName(MonContext *ctx, MonArgs_273B *a);
+
+static inline int mon_fetch_nd100_273B(MonNd100 *c, MonArgs_273B *a)
+{
+    a->DirUserIndex = c->t;
+    a->ObjectIndex = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_273B(MonContext *ctx, MonNd100 *c, const MonArgs_273B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        for (uint32_t k = 0; k < a->FileName_len && k < sizeof a->FileName; k++) {   /* FileName: bytes at X, left byte first */
+            const uint16_t at = (uint16_t)(c->x + (k >> 1));
+            const uint16_t old = c->read_word(c->cpu, at);
+            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->FileName[k])
+                                               : (uint16_t)((old & 0377u) | ((uint16_t)a->FileName[k] << 8)));
+        }
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_273B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_273B a;
+    a.DirUserIndex = 0;
+    a.ObjectIndex = 0;
+    a.FileName_len = 0;
+    const int e = mon_fetch_nd100_273B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_273B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_273B_GetFileName(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_273B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 274B GetFileIndexes (metadata/calls/274B_GetFileIndexes.yaml) ------------------------------------------ */
 typedef struct MonArgs_274B {
     uint8_t  FileName[64];

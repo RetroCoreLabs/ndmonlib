@@ -5704,28 +5704,28 @@ static int closed_entry(const char* user, const char* name_type, int check_right
  *    have; 0 is given (BUGS.md M108).
  * Not measured, so a stop by name (MON_FILE_DELETE_STOP, why set): a caller other than SYSTEM, a
  * directory index above 1, a file that is open. */
-int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned object_index, uint8_t out[64],
-                             char* why, size_t why_max) {
-    char me_upper[SINTRAN_MAX_USER + 1], owner[SINTRAN_MAX_USER + 1], name[SINTRAN_MAX_USER + 1];
-    char probe[128], host[512], dir[512], path[1024], name_type[100], found[100], text[300];
+/* The user and the file ("NAME:TYPE") of object_index of user_index in directory 0, as 215B and
+ * 273B find them (both measured on lane 2 as SYSTEM: probes MONWE, MONWH, MONRL): every file of
+ * the user, so a caller other than SYSTEM is the call's own check. 0 with owner and found set;
+ * MON_ERR_OBJECT_ENTRY_NOT_USED for no user at the index, a user with no folder, or no file at the
+ * index; MON_FILE_DELETE_STOP with why set when the object numbers cannot be read. call names the
+ * call in a stop. */
+static int file_at_index(unsigned user_index, unsigned object_index, char owner[SINTRAN_MAX_USER + 1],
+                         char found[100], const char* call, char* why, size_t why_max) {
+    char name[SINTRAN_MAX_USER + 1];
+    char probe[128], host[512], dir[512], path[1024], name_type[100], text[300];
     const char* sep;
     MonHostName* hn = NULL;
     size_t hn_n = 0, hi;
     unsigned di, ui, oi;
     size_t at;
-    int r = current_user_upper(me_upper, why, why_max);
-    if (r) return r;
-    if (strcmp(me_upper, "SYSTEM") != 0)
-        return delete_stop(why, why_max, "215B from a user other than SYSTEM: not measured");
-    if (object_index > 0377u) return MON_ERR_OBJECT_INDEX_TOO_LARGE;
-    if (dir_index == 1u) return MON_ERR_OBJECT_ENTRY_NOT_USED;
-    if (dir_index != 0u) return delete_stop(why, why_max, "215B of a directory index above 1: not measured");
 
     /* The user of the index */
     owner[0] = '\0';
+    found[0] = '\0';
     for (at = 0; mon_config_get_user_at(at, name, sizeof name) == 1; at++) {
         if (mon_config_get_user_index(name, &di, &ui) && di == 0u && ui == user_index) {
-            snprintf(owner, sizeof owner, "%s", name);
+            snprintf(owner, SINTRAN_MAX_USER + 1, "%s", name);
             break;
         }
     }
@@ -5744,11 +5744,10 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
     if (mon_hf_names(dir, &hn, &hn_n) != 0) return MON_ERR_OBJECT_ENTRY_NOT_USED; /* a user with no folder has no files */
     if (number_unnumbered_files(owner, dir, NULL) != 0) {
         mon_hf_names_free(hn);
-        snprintf(text, sizeof text, "no object index for a file of %s: " MON_CONFIG_USER_FILE
-                 " could not be read or written", owner);
+        snprintf(text, sizeof text, "%s: no object index for a file of %s: " MON_CONFIG_USER_FILE
+                 " could not be read or written", call, owner);
         return delete_stop(why, why_max, text);
     }
-    found[0] = '\0';
     for (hi = 0; hi < hn_n; hi++) {
         const char* const dname = hn[hi];
         if (dname[0] == '.' || mon_xat_is_side_file(dname) || !strrchr(dname, '.')) continue;
@@ -5756,16 +5755,32 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
         if (!host_name_type(path, name_type, sizeof name_type)) continue;
         if (!mon_config_get_object_index(owner, name_type, &di, &ui, &oi)) {
             mon_hf_names_free(hn);
-            snprintf(text, sizeof text, "no object index for (%s)%s in " MON_CONFIG_USER_FILE, owner, name_type);
+            snprintf(text, sizeof text, "%s: no object index for (%s)%s in " MON_CONFIG_USER_FILE, call, owner,
+                     name_type);
             return delete_stop(why, why_max, text);
         }
         if (oi == object_index) {
-            snprintf(found, sizeof found, "%s", name_type);
+            snprintf(found, 100, "%s", name_type);
             break;
         }
     }
     mon_hf_names_free(hn);
-    if (!found[0]) return MON_ERR_OBJECT_ENTRY_NOT_USED;
+    return found[0] ? 0 : MON_ERR_OBJECT_ENTRY_NOT_USED;
+}
+
+int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned object_index, uint8_t out[64],
+                             char* why, size_t why_max) {
+    char me_upper[SINTRAN_MAX_USER + 1], owner[SINTRAN_MAX_USER + 1];
+    char path[1024], found[100], text[300];
+    int r = current_user_upper(me_upper, why, why_max);
+    if (r) return r;
+    if (strcmp(me_upper, "SYSTEM") != 0)
+        return delete_stop(why, why_max, "215B from a user other than SYSTEM: not measured");
+    if (object_index > 0377u) return MON_ERR_OBJECT_INDEX_TOO_LARGE;
+    if (dir_index == 1u) return MON_ERR_OBJECT_ENTRY_NOT_USED;
+    if (dir_index != 0u) return delete_stop(why, why_max, "215B of a directory index above 1: not measured");
+    r = file_at_index(user_index, object_index, owner, found, "215B", why, why_max);
+    if (r) return r;
     if (info_host_path(owner, found, path, sizeof path) != 0)
         return delete_stop(why, why_max, "215B: the host file went away");
     if (file_is_open(path)) return delete_stop(why, why_max, "215B of a file that is open: not measured");
@@ -5773,5 +5788,33 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
         snprintf(why, why_max, "215B of (%s)%s: %s", owner, found, text);
         return MON_FILE_DELETE_STOP;
     }
+    return 0;
+}
+
+/* MON 273B GetFileName, measured on lane 2 as SYSTEM (nd-lang probes MPAZ, MONRK, MONRL,
+ * docs/measurements/round31-lane2-2026-12-14.md and round32-lane2-2026-12-14.md): the file of the
+ * index is found as 215B finds it (file_at_index), also another user's file SYSTEM has no access
+ * to ((RONNY)TEST:SYMB), and named "NAME:TYPE;1'" - the host keeps one version - with no user or
+ * directory (SINTRAN:DATA;1', SCRATCH01:DATA;1'). 305B for an index above 377B (400B, 7777B);
+ * 247B for no file at the index (SYSTEM 200B, 377B), no user (11B) and a user with no files (10B);
+ * 026B Directory not entered (not 247B as 215B gives) for directory 1. Not measured, so a stop by name: a caller other
+ * than SYSTEM, a directory index above 1. out gets the name and its apostrophe (at most out_max
+ * bytes), *out_len their count. */
+int mon_file_name_at(unsigned dir_index, unsigned user_index, unsigned object_index, char* out, size_t out_max,
+                     size_t* out_len, char* why, size_t why_max) {
+    char me_upper[SINTRAN_MAX_USER + 1], owner[SINTRAN_MAX_USER + 1], found[100];
+    int n;
+    int r = current_user_upper(me_upper, why, why_max);
+    if (r) return r;
+    if (strcmp(me_upper, "SYSTEM") != 0)
+        return delete_stop(why, why_max, "273B from a user other than SYSTEM: not measured");
+    if (object_index > 0377u) return MON_ERR_OBJECT_INDEX_TOO_LARGE;
+    if (dir_index == 1u) return MON_ERR_DIRECTORY_NOT_ENTERED;
+    if (dir_index != 0u) return delete_stop(why, why_max, "273B of a directory index above 1: not measured");
+    r = file_at_index(user_index, object_index, owner, found, "273B", why, why_max);
+    if (r) return r;
+    n = snprintf(out, out_max, "%s;1'", found);
+    if (n < 0 || (size_t)n >= out_max) return delete_stop(why, why_max, "273B: the name does not fit the buffer");
+    *out_len = (size_t)n;
     return 0;
 }

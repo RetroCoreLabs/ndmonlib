@@ -27,7 +27,7 @@ Open:
   host file is cut, as after 73B) was not measured.
 - The ND-500 120B entry at block -1: not measured, unchanged.
 
-## M140 - Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number built; TERMINAL-STATUS, DELETE-USERS-FILES, 273B and the rest open (open, 2026-12-14)
+## M140 - Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number and 273B built; TERMINAL-STATUS, DELETE-USERS-FILES and the rest open (open, 2026-12-14)
 
 Measured on lane 2 (nd-lang probes MPAZ and MONRK, command files M31A as LANE2 and M31B as SYSTEM,
 docs/measurements/round31-lane2-2026-12-14.md). Built, each with its test (12 checks failed before):
@@ -39,6 +39,13 @@ docs/measurements/round31-lane2-2026-12-14.md). Built, each with its test (12 ch
   prompt. An entered directory from a program stops by name.
 - 67B OutBufferSpace with T the own terminal's logical device number (TPE-MON-100-B00; in sintranx a terminal is
   often not 1): 270B, as device 1. Another terminal by its number still stops by name (M115).
+- 273B GetFileName from an ND-100 program (OEB-BCKUP-A00), round 32, as SYSTEM (nd-lang probes MONRK and
+  MONRL, docs/measurements/round32-lane2-2026-12-14.md): T the directory and user index, A the object index,
+  X the buffer; skip with `NAME:TYPE;1'` at X, the bytes after it kept, A D T X as loaded; another user's file
+  SYSTEM has no access to is named too. 305B above 377B; 247B for no file, no user, a user with no files;
+  026B for directory 1 (215B gives 247B there). The file is found by mon_file_name_at in the file layer, the
+  same search as 215B. Still stops by name: a caller other than SYSTEM, a directory above 1, a remote file
+  (bit 15 of A), the ND-500 form. Test test_nd100_273B: 9 checks failed before.
 
 Measured, not built (each still stops by name):
 - TERMINAL-STATUS (INSTALL-FH-C01 gives TERM-STAT,,,, through 70B). From a program as SYSTEM: CR LF, then
@@ -53,11 +60,6 @@ Measured, not built (each still stops by name):
   first file's line is printed with no `? ` and the ",N" of the line is taken as its answer (kept), the next file
   asks `? ` on the terminal. Which files a name matches (an exact name against its abbreviations) is not settled.
   INSTALL-UNIQ stops earlier in sintranx: its own ENTER def_user line fails first.
-- 273B GetFileName from an ND-100 program (OEB-BCKUP-A00): T the directory and user index, A the object index,
-  X the buffer, D the remote buffer. The skip return, A D T X as loaded, the buffer `NAME:TYPE;VERSION'` (MONRK:MAC;1
-  with the apostrophe, the rest of the buffer not written); T 4, A 0 gave SCRATCH01:DATA;1. An object index not
-  there (7777B): P+1, A 305B. Needs an object index to name lookup in the file layer (mon_config_get_object_index
-  hands numbers out the other way only).
 - LIST-DIRECTORIES-ENTERED through 70B (INST-BASY-I05): ",TERMINAL" printed CR LF, CR LF,
   `DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE`, CR LF; P+1. The form INST-BASY-I05 gives (a name and a TEMP file)
   was not measured.

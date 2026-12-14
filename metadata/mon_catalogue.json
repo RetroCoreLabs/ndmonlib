@@ -7,8 +7,8 @@
   "not_started": 26,
   "state": {
    "validated": 20,
-   "in progress": 110,
-   "stub": 113,
+   "in progress": 111,
+   "stub": 112,
    "not started": 26
   },
   "with_variants": 4,
@@ -16,8 +16,8 @@
   "open_bugs": 70,
   "cpu": {
    "nd100": {
-    "calls_with_form": 115,
-    "calls_running": 112,
+    "calls_with_form": 116,
+    "calls_running": 113,
     "variant_rows": 58,
     "built": 53,
     "stops": 5,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 243,
-    "calls_running": 130,
+    "calls_running": 131,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 243,
-    "calls_running": 130,
+    "calls_running": 131,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -5864,7 +5864,7 @@
    "bugs": [
     {
      "id": "M140",
-     "title": "Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number built; TERMINAL-STATUS, DELETE-USERS-FILES, 273B and the rest open (open, 2026-12-14)",
+     "title": "Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number and 273B built; TERMINAL-STATUS, DELETE-USERS-FILES and the rest open (open, 2026-12-14)",
      "state": "open"
     },
     {
@@ -6036,7 +6036,7 @@
    "bugs": [
     {
      "id": "M140",
-     "title": "Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number built; TERMINAL-STATUS, DELETE-USERS-FILES, 273B and the rest open (open, 2026-12-14)",
+     "title": "Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number and 273B built; TERMINAL-STATUS, DELETE-USERS-FILES and the rest open (open, 2026-12-14)",
      "state": "open"
     },
     {
@@ -17339,28 +17339,37 @@
    "yaml": "metadata/calls/273B_GetFileName.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_273B_GetFileName"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_273B_GetFileName.c",
-   "stop_sites": 0,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "T the directory and user index, A the object index, X the buffer, D a second buffer. As SYSTEM: its own MONRK:MAC (T and X from 217B): skip, A D T X as loaded, the buffer MONRK:MAC;1' and the rest of the buffer (filled with 052525B first) not written. T 4 A 0: SCRATCH01:DATA;1'. A 7777B: 305B in A at P+1.",
+       "evidence": "nd-lang tools/image/nd100-probes/MPAZ.MAC (cases 16, 17) and MONRK.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/round31-lane2-2026-12-14.md)"
+      },
+      {
+       "what": "As SYSTEM: T 0 A 0 SINTRAN:DATA;1'; T 7 A 0 (RONNY's TEST:SYMB, public access none) TEST:SYMB;1'; T 4 A 0 SCRATCH01:DATA;1'. 247B (buffer not written, D T as loaded) for T 0 A 200B and A 377B (no file), T 11B (no user) and T 10B (TEST, no files); 305B for A 400B; 026B for T 400B (directory 1).",
+       "evidence": "nd-lang tools/image/nd100-probes/MONRL.MAC, lane 2, user SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/round32-lane2-2026-12-14.md)"
+      }
+     ],
      "note": null
     },
     "nd500": {
-     "has_form": false,
-     "available": null,
+     "has_form": true,
+     "available": false,
      "measured": [],
-     "note": null
+     "note": "Not generated from this block: no ND-500 form was measured; the ND-500 entry is the registered handler and stops by name."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": false,
@@ -17380,16 +17389,24 @@
    "bugs": [
     {
      "id": "M140",
-     "title": "Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number built; TERMINAL-STATUS, DELETE-USERS-FILES, 273B and the rest open (open, 2026-12-14)",
+     "title": "Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number and 273B built; TERMINAL-STATUS, DELETE-USERS-FILES and the rest open (open, 2026-12-14)",
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_nd100_273B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 7
+   "complexity": 12
   },
   {
    "octal": "274B",

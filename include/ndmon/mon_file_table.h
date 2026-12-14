@@ -403,6 +403,14 @@ int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64]
 int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned object_index, uint8_t out[64],
                              char* why, size_t why_max);
 
+/* MON 273B GetFileName: "NAME:TYPE;1'" of the file with object_index of user_index in directory
+ * dir_index, found as 215B finds it (nd-lang probes MONRK, MONRL as SYSTEM). 0 with out and *out_len
+ * set; MON_ERR_OBJECT_INDEX_TOO_LARGE (305B) above 377B; MON_ERR_OBJECT_ENTRY_NOT_USED (247B) for no
+ * file or no user there; MON_ERR_DIRECTORY_NOT_ENTERED (026B) for directory 1; MON_FILE_DELETE_STOP
+ * with why set for what was not measured (a caller other than SYSTEM, a directory above 1). */
+int mon_file_name_at(unsigned dir_index, unsigned user_index, unsigned object_index, char* out, size_t out_max,
+                     size_t* out_len, char* why, size_t why_max);
+
 /* The pages a host file holds (host_path, the file itself): its side file's ndfs.pages_in_file
  * when there; else, for an indexed file (or one with no flags), its bytes rounded up to whole
  * 2048-byte pages (the owner's rule 2026-12-09, BUGS.md M90). 0, or -1 with why set (a file that

@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 20 | 8.2% |
-| In progress | 110 | 45.3% |
-| Stub | 113 | 46.5% |
+| In progress | 111 | 45.7% |
+| Stub | 112 | 46.1% |
 | **Total** | **243** | 100% |
 
 Status values:
@@ -37,7 +37,7 @@ Table columns:
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `0B` | ExitFromProgram (LEAVE) | Validated | 38 | `mon_0B_ExitFromProgram` |  |
+| `0B` | ExitFromProgram (LEAVE) | Validated | 44 | `mon_0B_ExitFromProgram` |  |
 | `4B` | SetBreak (BRKM) | Validated | 38 | `mon_4B_SetBreak` |  |
 | `11B` | GetBasicTime (TIME) | Validated | 16 | `mon_11B_GetBasicTime` |  |
 | `12B` | SetCommandBuffer (SETCM) | Validated | 37 | `mon_12B_SetCommandBuffer` |  |
@@ -58,7 +58,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 110
+## In progress - 111
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -88,11 +88,11 @@ Table columns:
 | `54B` | DeleteFile (MDLFI) | In progress | 67 | `mon_54B_DeleteFile` |  |
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
 | `57B` | GetUserParam (PAGET) | In progress | 13 | `mon_57B_GetUserParam` |  |
-| `62B` | GetBytesInFile (RMAX) | In progress | 30 | `mon_62B_GetBytesInFile` |  |
+| `62B` | GetBytesInFile (RMAX) | In progress | 27 | `mon_62B_GetBytesInFile` |  |
 | `64B` | WarningMessage (ERMSG) | In progress | 22 | `mon_64B_WarningMessage` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 29 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 40 | `mon_66B_InBufferSpace` |  |
-| `67B` | OutBufferSpace (OSIZE) | In progress | 30 | `mon_67B_OutBufferSpace` |  |
+| `67B` | OutBufferSpace (OSIZE) | In progress | 31 | `mon_67B_OutBufferSpace` |  |
 | `70B` | CallCommand (COMMND) | In progress | 89 | `mon_70B_CallCommand` |  |
 | `71B` | DisableEscape (DESCF) | In progress | 21 | `mon_71B_DisableEscape` |  |
 | `72B` | EnableEscape (EESCF) | In progress | 21 | `mon_72B_EnableEscape` |  |
@@ -104,7 +104,7 @@ Table columns:
 | `105B` | StopRTProgram (ABORT) | In progress | 37 | `mon_105B_StopRTProgram` |  |
 | `111B` | SetClock (UPDAT) | In progress | 34 | `mon_111B_SetClock` |  |
 | `117B` | ReadFromFile (RFILE) | In progress | 197 | `mon_117B_ReadFromFile` |  |
-| `120B` | WriteToFile (WFILE) | In progress | 145 | `mon_120B_WriteToFile` |  |
+| `120B` | WriteToFile (WFILE) | In progress | 164 | `mon_120B_WriteToFile` |  |
 | `123B` | ReleaseResource (RELES) | In progress | 62 | `mon_123B_ReleaseResource` |  |
 | `124B` | ForceReserve (PRSRV) | In progress | 60 | `mon_124B_ForceReserve` |  |
 | `134B` | ExitRTProgram (RTEXT) | In progress | 22 | `mon_134B_ExitRTProgram` |  |
@@ -116,7 +116,7 @@ Table columns:
 | `151B` | GetRTAddress (GRTDA) | In progress | 45 | `mon_151B_GetRTAddress` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
-| `200B` | XMSGFunction (XMSG) | In progress | 871 | `mon_200B_XMSGFunction` |  |
+| `200B` | XMSGFunction (XMSG) | In progress | 898 | `mon_200B_XMSGFunction` |  |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
@@ -138,6 +138,7 @@ Table columns:
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | In progress | 18 | `mon_260B_UserControl` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 92 | `mon_267B_TimeOut` |  |
+| `273B` | GetFileName (MGFIL) | In progress | 40 | `mon_273B_GetFileName` |  |
 | `274B` | GetFileIndexes (FOBJN) | In progress | 48 | `mon_274B_GetFileIndexes` |  |
 | `276B` | EnableLocal (ELOFU) | In progress | 19 | `mon_276B_EnableLocal` |  |
 | `277B` | DisableLocal (DLOFU) | In progress | 19 | `mon_277B_DisableLocal` |  |
@@ -152,7 +153,7 @@ Table columns:
 | `315B` | LAMUFunction (MLAMU) | In progress | 65 | `mon_315B_LAMUFunction` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 294 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
-| `323B` | SegmentOverlay (SPLRE) | In progress | 281 | `mon_323B_SegmentOverlay` |  |
+| `323B` | SegmentOverlay (SPLRE) | In progress | 293 | `mon_323B_SegmentOverlay` |  |
 | `325B` | BatchModeEcho (MBECH) | In progress | 29 | `mon_325B_BatchModeEcho` |  |
 | `327B` | FileSystemFunction (FSMTY) | In progress | 174 | `mon_327B_FileSystemFunction` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |
@@ -173,7 +174,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 113
+## Stub - 112
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -250,7 +251,6 @@ Table columns:
 | `270B` | ReadDiskPage (RDPAG) | Stub | 8 | `mon_270B_ReadDiskPage` |  |
 | `271B` | WriteDiskPage (WDPAG) | Stub | 9 | `mon_271B_WriteDiskPage` |  |
 | `272B` | DeletePage (DELPG) | Stub | 8 | `mon_272B_DeletePage` |  |
-| `273B` | GetFileName (MGFIL) | Stub | 10 | `mon_273B_GetFileName` |  |
 | `275B` | SetTerminalName (STRFI) | Stub | 6 | `mon_275B_SetTerminalName` |  |
 | `311B` | WriteDirEntry (WDIEN) | Stub | 7 | `mon_311B_WriteDirEntry` |  |
 | `314B` | DefaultRemoteSystem (SRUSI) | Stub | 9 | `mon_314B_DefaultRemoteSystem` |  |

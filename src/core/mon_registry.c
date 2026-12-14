@@ -1626,7 +1626,7 @@ void mon_register_all_handlers(void) {
         "Gets the name of a file. You specify the directory index, the user index, and the object index. The ",  /* Description */
         "[I] DirIndex (INTEGER): Directory index.\\n[I] UserIndex (INTEGER): User index.\\n[I] ObjectIndex (INTEGER): Object index.\\n[O] FileName (STRING): File name (64 chars).\\n[I] RemoteFlag (INTEGER): 0 for local file, 1 for remote file.\\n[IO] RemoteSystem (STRING): Remote system identification if remote flag is 1 (64 chars). Not returned by ND-500.",  /* Parameter details */
         mon_273B_GetFileName,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         6             /* Param count */
     );
     mon_register_ex(

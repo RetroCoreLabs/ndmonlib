@@ -2709,6 +2709,113 @@ static void test_nd100_215B(void) {
     console->logged_in = console_in;
 }
 
+/* 273B GetFileName from the ND-100: T directory and user index, A the object index, X the buffer. */
+static MonResult nd100_273(MonContext* ctx, MonNd100* c, uint16_t t, uint16_t a) {
+    memset(m50_mem, 0377, sizeof m50_mem);
+    for (int w = 0; w < 040; w++) m50_mem[0400 + w] = 052525;
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = a; c->d = 0500; c->t = t; c->x = 0400;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 0273;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+/* 1 when the buffer at 0400 holds text, then 052525B words (the "UU" fill) after the word that
+ * holds its last byte; a text of odd length keeps the fill's right byte. */
+static int nd100_273_buffer_is(const char* text) {
+    const size_t n = strlen(text);
+    for (size_t i = 0; i < n; i++) {
+        const uint16_t w = m50_mem[0400 + i / 2];
+        const uint8_t b = (i & 1u) ? (uint8_t)(w & 0377u) : (uint8_t)(w >> 8);
+        if (b != (uint8_t)text[i]) return 0;
+    }
+    if ((n & 1u) && (m50_mem[0400 + n / 2] & 0377u) != 0125u) return 0;
+    for (size_t w = (n + 1u) / 2u; w < 040u; w++) if (m50_mem[0400 + w] != 052525) return 0;
+    return 1;
+}
+
+/* 273B as lane 2 gave it to SYSTEM (nd-lang probes MPAZ cases 16-17, MONRK, MONRL;
+ * docs/measurements/round31-lane2-2026-12-14.md, round32-lane2-2026-12-14.md; ndmonlib BUGS M140). */
+static void test_nd100_273B(void) {
+    MonContext ctx; MonNd100 c;
+    char path[1024], saved[8192], user_before[64], text[100];
+    size_t saved_len = 0;
+    FILE* f;
+    unsigned di = 9, ui = 9, oi_a = 9, oi_b = 9;
+    printf("== 273B GetFileName, ND-100 form (nd-lang MPAZ, MONRK, MONRL) ==\n");
+    MonSession* console = mon_session();
+    const bool console_in = console->logged_in;
+    console->logged_in = true;
+    snprintf(user_before, sizeof user_before, "%s", mon_config_get_current_user());
+    snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, root);
+    f = fopen(path, "rb");
+    if (f) { saved_len = fread(saved, 1, sizeof saved, f); fclose(f); }
+    f = fopen(path, "w");
+    if (!f) { check(0, "the list can be made"); return; }
+    fprintf(f, "{ \"users\": [ { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },"
+               " { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 },"
+               " { \"name\": \"TEST\", \"directory_index\": 0, \"user_index\": 8 } ] }");
+    fclose(f);
+    snprintf(path, sizeof path, "%s/SYSTEM", root); mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/RONNY", root); mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/SYSTEM/A273.DATA", root);
+    f = fopen(path, "wb"); if (f) { fputs("0123456789", f); fclose(f); }
+    snprintf(path, sizeof path, "%s/RONNY/B273X.SYMB", root);
+    f = fopen(path, "wb"); if (f) { fputs("abc", f); fclose(f); }
+    mon_config_set_current_user("SYSTEM");
+    check(mon_config_get_object_index("SYSTEM", "A273:DATA", &di, &ui, &oi_a) &&
+              mon_config_get_object_index("RONNY", "B273X:SYMB", &di, &ui, &oi_b) && oi_a < 0200u && oi_b < 0200u,
+          "273B: the two files have object indexes");
+
+    /* SYSTEM's own file: skip, A D T X as loaded, NAME:TYPE;1' and the rest of the buffer kept */
+    MonResult r = nd100_273(&ctx, &c, 0, (uint16_t)oi_a);
+    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == oi_a && c.d == 0500 && c.t == 0 &&
+              c.x == 0400 && nd100_273_buffer_is("A273:DATA;1'"),
+          "ND-100 273B SYSTEM's file: skip, A D T X as loaded, A273:DATA;1' and the fill after it (MONRK 03)");
+    /* Another user's file, an odd length: the right byte of the last word kept */
+    r = nd100_273(&ctx, &c, 7, (uint16_t)oi_b);
+    snprintf(text, sizeof text, "B273X:SYMB;1'");
+    check(r == MON_SUCCESS && c.skip == 1 && c.t == 7 && nd100_273_buffer_is(text),
+          "ND-100 273B RONNY's file to SYSTEM: B273X:SYMB;1', the other byte of the last word kept (MONRL 8)");
+
+    /* No file there, no such user, a user with no files: 247B; directory 1: 026B; above 377B: 305B */
+    r = nd100_273(&ctx, &c, 0, 0200);
+    check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0247 && c.d == 0500 && c.t == 0 &&
+              nd100_273_buffer_is(""), "ND-100 273B SYSTEM object 200B: 247B at P+1, the buffer not written (MONRL 2)");
+    r = nd100_273(&ctx, &c, 0, 0377);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 0247, "ND-100 273B SYSTEM object 377B: 247B (MONRL 3)");
+    r = nd100_273(&ctx, &c, 011, 0);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 0247, "ND-100 273B user index 11B, no such user: 247B (MONRL 5)");
+    r = nd100_273(&ctx, &c, 010, 0);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 0247, "ND-100 273B a user with no files: 247B (MONRL 6)");
+    r = nd100_273(&ctx, &c, 0400, 0);
+    check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 026 && c.t == 0400,
+          "ND-100 273B directory 1: 026B (MONRL 7)");
+    r = nd100_273(&ctx, &c, 0, 0400);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 0305 && nd100_273_buffer_is(""), "ND-100 273B object 400B: 305B (MONRL 4)");
+    r = nd100_273(&ctx, &c, 0, 07777);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 0305, "ND-100 273B object 7777B: 305B (MPAZ 17)");
+
+    /* Not measured: stop by name */
+    r = nd100_273(&ctx, &c, 01000, 0);
+    check(r == MON_ERROR && ctx.halt_requested, "ND-100 273B directory 2: not measured, stops by name (M140)");
+    r = nd100_273(&ctx, &c, 0, 0100000);
+    check(r == MON_ERROR && ctx.halt_requested, "ND-100 273B a remote file (bit 15 of A): stops by name (M140)");
+    mon_config_set_current_user("RONNY");
+    r = nd100_273(&ctx, &c, 7, (uint16_t)oi_b);
+    check(r == MON_ERROR && ctx.halt_requested, "ND-100 273B from a user other than SYSTEM: stops by name (M140)");
+
+    mon_config_set_current_user(user_before);
+    snprintf(path, sizeof path, "%s/SYSTEM/A273.DATA", root); unlink(path);
+    snprintf(path, sizeof path, "%s/RONNY/B273X.SYMB", root); unlink(path);
+    snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, root);
+    f = fopen(path, "wb");
+    if (f) { if (saved_len) fwrite(saved, 1, saved_len, f); fclose(f); }
+    if (!saved_len) unlink(path);
+    console->logged_in = console_in;
+}
+
 static void test_nd100_50B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 50B OpenFile, ND-100 form (nd-lang tests/moncall M50, ND-100) ==\n");
@@ -9566,6 +9673,7 @@ int main(void) {
     test_nd100_315B();
     test_nd100_batch4();
     test_nd100_215B();
+    test_nd100_273B();
     test_nd100_220B();
     test_nd100_220B_rt_and_codes();
     test_nd100_27B();

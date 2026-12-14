@@ -141,3 +141,38 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: DirUserIndex, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT INDEX: directory index left byte, user index right'}}
+      - {name: ObjectIndex, loc: reg, regs: [A], kind: int16, source: {doc: manual, example: mac, note: 'LDA OBJIX; bit 15 a remote file (the remote text in D), not measured: stops by name'}}
+      - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, io: O, when: success, source: {doc: measured, note: 'LDX (BUFF; MONRK: NAME:TYPE;VERSION and an apostrophe, byte by byte, the bytes after it kept'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 273; MPAZ cases 16 and 17'}
+    measured:
+      - what: "T the directory and user index, A the object index, X the buffer, D a second buffer. As SYSTEM: its own MONRK:MAC (T and X from 217B): skip, A D T X as loaded, the buffer MONRK:MAC;1' and the rest of the buffer (filled with 052525B first) not written. T 4 A 0: SCRATCH01:DATA;1'. A 7777B: 305B in A at P+1."
+        evidence: "nd-lang tools/image/nd100-probes/MPAZ.MAC (cases 16, 17) and MONRK.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/round31-lane2-2026-12-14.md)"
+      - what: "As SYSTEM: T 0 A 0 SINTRAN:DATA;1'; T 7 A 0 (RONNY's TEST:SYMB, public access none) TEST:SYMB;1'; T 4 A 0 SCRATCH01:DATA;1'. 247B (buffer not written, D T as loaded) for T 0 A 200B and A 377B (no file), T 11B (no user) and T 10B (TEST, no files); 305B for A 400B; 026B for T 400B (directory 1)."
+        evidence: "nd-lang tools/image/nd100-probes/MONRL.MAC, lane 2, user SYSTEM on terminal 1, 2026-12-14 (nd-lang docs/measurements/round32-lane2-2026-12-14.md)"
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured; the ND-500 entry is the registered handler and stops by name.'
+emulation:
+  status: partial
+  ndmonlib_handler: src/handlers/mon_273B_GetFileName.c
+  last_updated: '2026-12-14'
+  note: >-
+    ND-100 entry, caller SYSTEM: the file of the index is found as 215B finds it (mon_file_name_at in the
+    file layer) and named NAME:TYPE;1 with an apostrophe (the host keeps one version). 305B above 377B,
+    247B for no file or no user, 026B for directory 1. A caller other than SYSTEM, a directory above 1, a
+    remote file and the ND-500 form stop by name (ndmonlib BUGS M140).
+changes:
+  - date: '2026-12-14'
+    field: calling, emulation
+    old: "no calling block; the handler gave -1"
+    new: "ND-100 calling form and the measured answers"
+    why: "OEB-BCKUP-A00 stopped at 273B (ndmonlib BUGS M140); measured with nd-lang probes MPAZ, MONRK, MONRL"
