@@ -1161,10 +1161,18 @@ static int serve_one(MonXmsg *k, const char **why)
     if (b[1] == XS_NAM) return serve_name(k, b, name, len, 0, 0u, why);
     if (b[1] == XS_CRS) {
         /* XSCRS, the letter of XMP-500-B02 XMPOPCN (nd-lang OCHATSV: -1 *CHAT, 2: 16, 3: 1):
-         * answered as XSNAM, XRSOK or XRDDF (nd-lang probe MONYB E, L on lane 2). Only that form
-         * was measured: without parameter 2 or 3, or parameter 3 other than 1, it stops by name. */
+         * answered as XSNAM, XRSOK or XRDDF (nd-lang probe MONYB E, L on lane 2).
+         * Without parameter 2, with no parameter 3 or with parameter 3 = 1 (the form of COS-XFTRA-E02
+         * and VISI-SERVER-A05): XRSOK, and the name takes no letter - a connection port with no
+         * seat, so each non-secure XSLET comes back XRBUS (nd-lang probes MXRA, MXRF, MXRG, MXRH,
+         * MXRI on lane 2, docs/measurements/xmsg-round5-lane2-2026-12-14.md section 1).
+         * Parameter 2 without parameter 3 (MXRG *XFTI: the letter came back with byte 1 as sent,
+         * meaning not known), or parameter 3 other than 1, stops by name. */
         uint16_t seats = 0, p3 = 0;
-        if (!letter_int(b, n, 2, &seats) || !letter_int(b, n, 3, &p3) || p3 != 1u) {
+        const int has_p2 = letter_int(b, n, 2, &seats);
+        const int has_p3 = letter_int(b, n, 3, &p3);
+        if (!has_p2 && (!has_p3 || p3 == 1u)) return serve_name(k, b, name, len, 1, 0u, why);
+        if (!has_p2 || !has_p3 || p3 != 1u) {
             snprintf(text, sizeof text, "XROUT: XSCRS %s without parameter 2 and parameter 3 = 1: not measured", name);
             *why = text;
             return MON_XMSG_NOT_BUILT;

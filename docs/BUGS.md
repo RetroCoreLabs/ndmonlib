@@ -79,8 +79,11 @@ Measured on lane 2 (nd-lang probes MXRA, MXRB, MXRC, SYSTEM; nd-lang
 docs/measurements/xmsg-round3-lane2-2026-12-14.md). XFGET with bit 15 (IDB-XREF) is built; the rest is open:
 
 - **XSCRS without parameter 2, or without parameter 3** (COS-XFTRA-E02 `*XFTRA`, VISI-SERVER-A05 `*VISSERVER`):
-  lane 2 answers XRSOK for both forms. Not built, because how many service points such a name has, and what a
-  missing parameter 3 means, is not measured. Next: letters to such a name until one comes back XRBUS (as MONYC).
+  lane 2 answers XRSOK for both forms. Without parameter 2 (no parameter 3, or parameter 3 = 1): BUILT. The
+  name takes no letter; each non-secure XSLET comes back XRBUS (nd-lang probes MXRF, MXRG, MXRH, MXRI;
+  docs/measurements/xmsg-round5-lane2-2026-12-14.md section 1). Test test_xmsg test_xrout_xscrs: 80 checks
+  failed before the change. Parameter 2 without parameter 3 is still open: MXRG's one letter came back with
+  byte 1 as sent, meaning not known; stops by name.
 - **XFCLS of port 0** (PC-FT-B00): BUILT. It closes the program's port opened last that is still open
   (nd-lang probes MXRD, MXRE), T 1; with none open T 177743B, XENDP (-29, MON_XE_NDP). Test test_calling
   test_200B_xfcls_port0: 9 checks failed before the change.

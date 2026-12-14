@@ -707,6 +707,34 @@ static void test_xrout_xscrs(void)
     CHECK(letter(k, SERVER, sp, no_p3, 16u, 0u, &msg, &why) == MON_XMSG_NOT_BUILT);
     CHECK(why && strstr(why, "XSCRS") != NULL);
     mon_xmsg_stop(k);
+
+    /* XSCRS without parameter 2: parameter -1 alone (nd-lang probes MXRA, MXRF, MXRG *XFTG on lane 2) and
+     * parameter -1 with parameter 3 = 1 (MXRA, MXRH, MXRI; the form of COS-XFTRA-E02 and VISI-SERVER-A05).
+     * Answered XRSOK; the name takes no letter: each non-secure XSLET (XFSND 2014B) comes back to the
+     * sender, type XMROU, whole, byte 1 = XRBUS, nothing on the holder's port (MXRI: nine of nine, each
+     * read back as 075436B ...). nd-lang docs/measurements/xmsg-round5-lane2-2026-12-14.md section 1. */
+    static const uint8_t only_p1[12] = {0123, 0120, 0, 010, 0377, 5, '*', 'C', 'H', 'A', 'T', 0};
+    static const uint8_t p3_only[16] = {0123, 0120, 0, 014, 0377, 5, '*', 'C', 'H', 'A', 'T', 0, 3, 2, 0, 1};
+    const uint8_t *forms[2] = {only_p1, p3_only};
+    const uint32_t lens[2] = {12u, 16u};
+    for (int f = 0; f < 2; f++) {
+        k = mon_xmsg_start(100u, test_atim2);
+        CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+        CHECK(letter(k, SERVER, sp, forms[f], lens[f], 0u, &msg, &why) == 1);
+        CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.length == 4u);
+        CHECK(mon_xmsg_read(k, SERVER, back, 20u, 0, &n) == 1 && n == 4u && back[1] == 0u);
+        CHECK(mon_xmsg_release(k, SERVER) == 1);
+        CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+        for (int i = 0; i < 9; i++) {
+            CHECK(letter(k, CLIENT, cp, XSLET_CHAT, 14u, 0u, &msg, &why) == 1);
+            CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == 0);
+            CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU && r.msg == msg && r.length == 14u);
+            CHECK(mon_xmsg_read(k, CLIENT, back, 14u, 0, &n) == 1 && n == 14u && back[0] == 0173u && back[1] == 30u
+                  && memcmp(back + 2, XSLET_CHAT + 2, 12u) == 0);
+            CHECK(mon_xmsg_release(k, CLIENT) == 1);
+        }
+        mon_xmsg_stop(k);
+    }
 }
 
 /* XSNSP (121B), nd-lang probe MONYC on lane 2 (docs/measurements/xmsg-xsnsp-2026-12-05.md there),
