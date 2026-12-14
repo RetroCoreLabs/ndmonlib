@@ -571,18 +571,27 @@ static void cosmos_modes(void) {
         type("DEL-SEG-NAME NOSUCHS", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
         /* A name in small letters that no segment has (lane 2, nd-lang docs/measurements/core-round36-2026-12-14.md
          * section 2, DS-LOAD-SW-D04:MODE as SYSTEM): CLEAR-SEGMENT dsddseg and DELETE-SEGMENT-NAME dsddseg both
-         * print SEGMENT NAME NOT DEFINED, as for a name in capitals. Whether small letters find a segment named in
-         * capitals was not measured, so that case stops by name. */
+         * print SEGMENT NAME NOT DEFINED, as for a name in capitals. */
         type("CLEAR-SEGMENT dsddseg", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
         type("DELETE-SEGMENT-NAME dsddseg", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
-        type("CLEAR-SEGMENT cct", MON_RT_LOADER_STOP, "");
-        check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins again after cct");
-        n = 0;
-        out[0] = '\0';
-        type("DELETE-SEGMENT-NAME cct", MON_RT_LOADER_STOP, "");
-        check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins again after DELETE-SEGMENT-NAME cct");
-        n = 0;
-        out[0] = '\0';
+        /* Small letters find the segment named in capitals, and N and Y answer the question (lane 2, nd-lang
+         * docs/measurements/core-round37-2026-12-14.md section 3, runs lc1, lcn, lcy on the pack after
+         * DS-LOAD-SW-D04:MODE): CLEAR-SEGMENT ds1d (DS1D, no subsystem name on it) and CLEAR-SEGMENT dsd (NOTIS-DS on
+         * it) asked CLEARING "REENTRANT-SUBSYSTEM" SEGMENT?; DELETE-SEGMENT-NAME ds2d gave the prompt; after N NOTIS-DS
+         * ran, after Y it gave ERROR 16 SEGMENT NOT LOADED. */
+        type("CLEAR-SEGMENT cct", MON_RT_LOADER_MORE, NL "CLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? ");
+        type("N", MON_RT_LOADER_MORE, "*");
+        check(mon_segment_by_number(cct) && mon_segment_by_number(cct)->pages > 0u, "N: CCT keeps its pages");
+        {
+            unsigned lone = 0;
+            check(mon_segment_load("LONE", "(COSMOS-BASIC)TP", &lone, why, sizeof why) == 0, "segment LONE loaded");
+            type("CLEAR-SEGMENT lone", MON_RT_LOADER_MORE, NL "CLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? ");
+            type("Y", MON_RT_LOADER_MORE, "*");
+            check(mon_segment_by_number(lone) && mon_segment_by_number(lone)->pages == 0u,
+                  "Y: LONE, no subsystem name on it, cleared");
+            type("DELETE-SEGMENT-NAME lone", MON_RT_LOADER_MORE, "*");
+            check(mon_segment_number("LONE", 4) == -1, "DELETE-SEGMENT-NAME lone: the name LONE is gone");
+        }
         type("CLEAR-SEGMENT CCT", MON_RT_LOADER_MORE, NL "CLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? ");
         type("NO", MON_RT_LOADER_MORE, "*");
         check(mon_segment_by_number(cct) && mon_segment_by_number(cct)->pages > 0u, "NO: CCT keeps its pages");

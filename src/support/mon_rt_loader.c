@@ -753,13 +753,11 @@ static size_t programs_on(unsigned seg, MonRtProgram** first, bool* running) {
  * docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md, runs S99B and S99C, CCT of CONNECT-TO and
  * LIST-SYSTEMS): CR LF CLEARING "REENTRANT-SUBSYSTEM" SEGMENT? ; NO: the prompt, the segment kept; YES: the prompt,
  * the segment cleared (mon_segment_clear), the subsystem names still listed. A segment no subsystem name is on (one
- * LOAD-REENTRANT-SEGMENT made) was not measured and stops. */
+ * LOAD-REENTRANT-SEGMENT made) asks the same (lane 2, nd-lang docs/measurements/core-round37-2026-12-14.md section 3,
+ * run lc1: CLEAR-SEGMENT ds1d with DS1D loaded by DS-LOAD-SW-D04:MODE and no subsystem name on it). */
 static MonRtLoaderNext clear_reentrant(MonRtLoader* l, unsigned seg, char* why, size_t why_max) {
-    bool listed = false;
-    for (size_t i = 0; mon_reentrant_at(i); i++)
-        if (mon_reentrant_at(i)->segment == seg) listed = true;
-    if (!listed)
-        return stop(why, why_max, "CLEAR-SEGMENT of a reentrant segment no subsystem name is on (not measured)");
+    (void)why;
+    (void)why_max;
     out_text("\r\nCLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? ");
     l->question = Q_CLEAR_REENTRANT;
     l->pending_segment = seg;
@@ -781,18 +779,32 @@ static bool small_name_text(const char* s) {
     return small;
 }
 
+/* A name in small letters that a reentrant segment has in capitals: the name turned to capitals, true (see small_name
+ * below for the measurement); false and the name as it was otherwise. */
+static bool to_capitals_if_named(char* name) {
+    char up[FIELD_MAX];
+    size_t i = 0;
+    for (; name[i] && i + 1u < sizeof up; i++) up[i] = (char)toupper((unsigned char)name[i]);
+    up[i] = '\0';
+    if (mon_segment_number(up, strlen(up)) < 0) return false;
+    memcpy(name, up, i + 1u);
+    return true;
+}
+
 /* CLEAR-SEGMENT or DELETE-SEGMENT-NAME of a name in small letters. Lane 2 (nd-lang
  * docs/measurements/core-round36-2026-12-14.md section 2, DS-LOAD-SW-D04:MODE as SYSTEM on a pack with no such
  * segment): CLEAR-SEGMENT dsddseg and DELETE-SEGMENT-NAME dsddseg print CR LF "SEGMENT NAME NOT DEFINED" CR LF, as
- * for a name in capitals no segment has. Not measured, so stopped: the same name in capitals naming a segment
- * (whether small letters find it). */
+ * for a name in capitals no segment has. A name in small letters that a reentrant segment has in capitals finds it
+ * (core-round37-2026-12-14.md section 3, runs lc1, lcy: CLEAR-SEGMENT ds1d and dsd asked the question for DS1D and DSD,
+ * Y then cleared DSD, DELETE-SEGMENT-NAME ds2d gave the prompt): the caller goes on with the name in capitals. Not
+ * measured, so stopped: small letters for a segment of the RT LOADER's own table. */
 static MonRtLoaderNext small_name(const char* command, const char* name, char* why, size_t why_max) {
     char up[FIELD_MAX];
     unsigned seg = 0;
     size_t i = 0;
     for (; name[i] && i + 1u < sizeof up; i++) up[i] = (char)toupper((unsigned char)name[i]);
     up[i] = '\0';
-    if (segment_field(up, &seg) == 2 || mon_segment_number(up, strlen(up)) >= 0) {
+    if (segment_field(up, &seg) == 2) {
         char text[120];
         snprintf(text, sizeof text, "%s of a name in small letters that names a segment in capitals", command);
         return stop(why, why_max, text);
@@ -812,7 +824,9 @@ static MonRtLoaderNext delete_segment_name(const char* params, char* why, size_t
     if (count != 1 || !f[0][0]) return stop(why, why_max, "DELETE-SEGMENT-NAME without exactly one parameter");
     if (strlen(f[0]) > NAME_MAX_SEEN)
         return stop(why, why_max, "DELETE-SEGMENT-NAME of a name longer than 7 characters");
-    if (small_name_text(f[0])) return small_name("DELETE-SEGMENT-NAME", f[0], why, why_max);
+    if (small_name_text(f[0])) {
+        if (!to_capitals_if_named(f[0])) return small_name("DELETE-SEGMENT-NAME", f[0], why, why_max);
+    }
     const int kind = segment_field(f[0], &seg);
     if (kind == 2) return stop(why, why_max, "DELETE-SEGMENT-NAME of a segment of the RT LOADER's table (not measured)");
     if (kind != 4) return stop(why, why_max, "DELETE-SEGMENT-NAME of a segment number (only names were measured)");
@@ -831,7 +845,9 @@ static MonRtLoaderNext clear_segment(MonRtLoader* l, const char* params, char* w
     if (count != 1 || !f[0][0]) return stop(why, why_max, "CLEAR-SEGMENT without exactly one parameter");
     if (strlen(f[0]) > NAME_MAX_SEEN)
         return stop(why, why_max, "CLEAR-SEGMENT of a name longer than 7 characters");
-    if (small_name_text(f[0])) return small_name("CLEAR-SEGMENT", f[0], why, why_max);
+    if (small_name_text(f[0])) {
+        if (!to_capitals_if_named(f[0])) return small_name("CLEAR-SEGMENT", f[0], why, why_max);
+    }
     const int kind = segment_field(f[0], &seg);
     if (kind == 4) {
         const int rs = mon_segment_number(f[0], strlen(f[0]));
@@ -948,10 +964,12 @@ static MonRtLoaderNext answer(MonRtLoader* l, const char* line, char* why, size_
         return MON_RT_LOADER_MORE;
     case Q_CLEAR_REENTRANT:
         l->question = Q_NONE;
-        if (strcmp(line, "YES") == 0) {
+        /* Y and N as YES and NO: lane 2, core-round37-2026-12-14.md section 3 (runs lcy, lcn: after Y NOTIS-DS gave
+         * ERROR 16 SEGMENT NOT LOADED, after N it ran) */
+        if (strcmp(line, "YES") == 0 || strcmp(line, "Y") == 0) {
             if (mon_segment_clear(l->pending_segment, why, why_max) != 0) return MON_RT_LOADER_STOP;
-        } else if (strcmp(line, "NO") != 0) {
-            return stop(why, why_max, "an answer to CLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? other than YES or NO");
+        } else if (strcmp(line, "NO") != 0 && strcmp(line, "N") != 0) {
+            return stop(why, why_max, "an answer to CLEARING \"REENTRANT-SUBSYSTEM\" SEGMENT? other than YES, Y, NO or N");
         }
         prompt();
         return MON_RT_LOADER_MORE;
