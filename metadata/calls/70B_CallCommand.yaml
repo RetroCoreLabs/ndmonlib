@@ -414,3 +414,8 @@ changes:
     old: 'A shortened program name that fits more than one :PROG of SYSTEM, and none of the own user, stopped the program by name.'
     new: 'It prints the name in quotes and AMBIGUOUS FILE NAME, as at @. Measured on lane 2 as user USER-ENVIRONMENT (nd-lang run MB63): UE-MENU-C00, whose only call is 70B "UE-RUN", and UE-RUN typed at @, with SYSTEM holding UE-RUN-C03:PROG and UE-RUN-NO-B02:PROG, both printed "UE-RUN", AMBIGUOUS FILE NAME; with UE-RUN-C03:PROG alone, UE-RUN typed at @ started it. Such a name with a user in brackets still stops by name.'
     why: 'UE-MENU-C00 (test system, user USER-ENVIRONMENT) stopped here in sintranx; nd-lang docs/measurements/monb6-2026-12-14.md section 3'
+  - date: '2026-12-14'
+    field: emulation (ND-100, a shortened program name, more cases)
+    old: 'A shortened name with (SYSTEM) in front that fits several :PROG, and one that fits a :PROG of the own user and several of SYSTEM, stopped the program by name.'
+    new: '(SYSTEM)UE-RUN with SYSTEM holding UE-RUN-C03:PROG and UE-RUN-NO-B02:PROG prints the name in quotes and AMBIGUOUS FILE NAME (nd-lang run MB64); UE-RUN with the own UE-RUN-X:PROG as well runs the own one (run MB65), as lane 2 did as user USER-ENVIRONMENT, typed at @. The other mixes still stop by name.'
+    why: 'nd-lang docs/measurements/monb6-2026-12-14.md section 5'

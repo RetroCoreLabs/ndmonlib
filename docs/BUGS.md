@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M149 - a shortened program name: several :PROG of SYSTEM built; a named user and :BPUN open (part open, 2026-12-14)
+## M149 - a shortened program name: several :PROG of SYSTEM, and one own :PROG against several of SYSTEM, built; the rest open (part open, 2026-12-14)
 
 UE-MENU-C00 (test system, user USER-ENVIRONMENT) makes 70B "UE-RUN'"; the owner's root has UE-RUN-C03:PROG and
 UE-RUN-NO-B02:PROG under SYSTEM. mon_file_find_program stopped by name on a shortened name that fits more than one
@@ -17,9 +17,11 @@ USER-ENVIRONMENT, UE-MENU-C00 and UE-RUN typed at @ both printed `"UE-RUN"`, `AM
 UE-RUN-C03:PROG alone, UE-RUN typed at @ started it.
 
 - **Built:** several :PROG of SYSTEM, none of the own user: AMBIGUOUS FILE NAME. Test test_command_files UE-RUN:
-  1 check failed before the change.
-- **Open:** the same with a user in brackets, and with :BPUN (the owner's extension), still stop by name; not
-  measured.
+  1 check failed before the change. Runs MB64 and MB65 (section 5 of that page): `(SYSTEM)UE-RUN` with the same
+  two files gave AMBIGUOUS FILE NAME; with the own UE-RUN-X:PROG as well, `UE-RUN` ran the own one. Both built;
+  test: 2 checks failed before the change.
+- **Open:** several fits under a named user other than SYSTEM; one fit in each of the own user and SYSTEM; several
+  in the own user with any in SYSTEM; and all of it for :BPUN (the owner's extension). Each still stops by name.
 
 ## M147 - 120B WriteToFile from an ND-100 program on a file not opened for random write (part open, 2026-12-14)
 

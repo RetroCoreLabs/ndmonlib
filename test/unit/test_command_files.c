@@ -391,6 +391,17 @@ static void test_program_names(void) {
         check(program("UE-RUN", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
                   strcmp(out, "\"UE-RUN\"\r\nAMBIGUOUS FILE NAME\r\n\r\n") == 0,
               "UE-RUN with two SYSTEM :PROG it fits: AMBIGUOUS FILE NAME (MB63 run 1)");
+        /* nd-lang runs MB64 and MB65 (section 5 of the same page): (SYSTEM)UE-RUN with the same two
+         * files: AMBIGUOUS FILE NAME; with the own UE-RUN-X:PROG as well, UE-RUN ran the own one. */
+        check(program("(SYSTEM)UE-RUN", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+                  strcmp(out, "\"(SYSTEM)UE-RUN\"\r\nAMBIGUOUS FILE NAME\r\n\r\n") == 0,
+              "(SYSTEM)UE-RUN with two SYSTEM :PROG it fits: AMBIGUOUS FILE NAME (MB64)");
+        file("LANE2", "UE-RUN-X.PROG", "x");
+        check(program("UE-RUN", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+                  ends_with(path, "/LANE2/UE-RUN-X.PROG"),
+              "UE-RUN with one own :PROG and two of SYSTEM: the own one (MB65)");
+        snprintf(p2, sizeof p2, "%s/LANE2/UE-RUN-X.PROG", root);
+        unlink(p2);
         snprintf(p2, sizeof p2, "%s/SYSTEM/UE-RUN-NO-B02.PROG", root);
         unlink(p2);
         check(program("UE-RUN", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&

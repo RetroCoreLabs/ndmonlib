@@ -5080,17 +5080,22 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
             if (res[u] && hit < 0) hit = (int)u;
         }
         if (hit >= 0) {
-            if (nusers == 2 && res[0] && res[1])
+            /* One :PROG of the own user and several of SYSTEM: the own one (nd-lang run MB65 on
+             * lane 2, user USER-ENVIRONMENT: UE-RUN with the own UE-RUN-X:PROG and SYSTEM's
+             * UE-RUN-C03:PROG and UE-RUN-NO-B02:PROG ran UE-RUN-X; monb6-2026-12-14.md section 5).
+             * Any other mix of fits in both stops by name. */
+            if (nusers == 2 && res[0] && res[1] && !(res[0] == 1 && res[1] == 2))
                 return delete_stop(why, why_max, "the name fits a :PROG of the own user and of "
                                    "SYSTEM (which SINTRAN III takes was not measured)");
             if (res[hit] == 2) {
                 /* Several :PROG of SYSTEM and none of the own user: AMBIGUOUS FILE NAME, at @ and
                  * through 70B (nd-lang run MB63 on lane 2, user USER-ENVIRONMENT, UE-RUN with
                  * SYSTEM's UE-RUN-C03:PROG and UE-RUN-NO-B02:PROG; UE-MENU-C00's call;
-                 * docs/measurements/monb6-2026-12-14.md section 3). A named user: not measured. */
-                if (fn.user[0])
+                 * docs/measurements/monb6-2026-12-14.md section 3). The same with (SYSTEM) in
+                 * front (run MB64, section 5). Another named user: not measured. */
+                if (fn.user[0] && strcasecmp(fn.user, "SYSTEM") != 0)
                     return delete_stop(why, why_max, "a shortened program name that fits more "
-                                       "than one :PROG of a named user (not measured)");
+                                       "than one :PROG of a named user other than SYSTEM (not measured)");
                 return MON_ERR_AMBIGUOUS_FILE_NAME;
             }
             snprintf(path, path_max, "%s", p[hit]);
