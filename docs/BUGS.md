@@ -1049,6 +1049,13 @@ Open (kept as before the port, each named):
     ESCAPE case, mon_nd100_escape_registers (the stopped program's registers, from the CPU). Still open: after a
     log-in and an error end the block holds S3CP's own registers at TCI, which sintranx does not run; who runs
     042300 / 017057, and when, is not read.
+    Names, read 2026-12-14 in the L07 symbol lists (NDInsight SINTRAN/NPL-SOURCE/SYMBOLS/L07) and the L carve
+    (tools/sintran-segment-carver/versions/L-VSX-500/segments): 144330 is ESCBL (SYMBOL-1-LIST, N500-SYMBOLS),
+    042300 is ESCQE (SYMBOL-1-LIST), 017045 is MENTR (SYMBOL-1-LIST). Word 032123 holds 017045 in both
+    025-S3IRPIT and 016-S3SRPIT (load address 032000; words 032114-032133 there: 004204 145460 144340 026334
+    032000 144450 144517 017045 032201 004205 012210 032655 174200 153613 146157 173407). Lane C round 4 read
+    that word as the pointer to MENTR of the block at 144330; that the block belongs to MENTR is its reading
+    and is not checked here (no word 144330 is in those 16).
   - The parameter list at 144047B that 014164B gives MON 167 is S3CP data set at run time (0 in the carved
     image): not read.
   - 323B SegmentOverlay from a program started as a subsystem (lane 2, nd-lang probes MONST and MONSU,
