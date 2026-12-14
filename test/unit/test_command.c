@@ -169,6 +169,10 @@ static void test_error_texts_high_are_the_data_file(void) {
     check(same == seen, "every code above 377B gives the text SINTRAN III printed (MONRF, MONRG, MONRE)");
     check(!mon_error_text_measured(01101u) && !mon_error_text_measured(0100001u),
           "1101B and 100001B were not measured");
+    /* 33712B: the code BACKUP-H06 gives 64B when ESCAPE is typed at its Ba-sy: prompt; every code
+     * 33701B to 33777B printed an empty text on lane 2 (nd-lang probe MPBH). */
+    check(mon_error_text_measured(033712u) && strcmp(mon_error_text(033712u, text, sizeof text), "") == 0,
+          "33712B was measured and gives an empty text (MPBH)");
 }
 
 /* TERMINAL-MODE through 317B from an ND-500 program: SINTRAN III VSX/500 L printed nothing and

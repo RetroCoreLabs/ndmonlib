@@ -7,6 +7,7 @@
 # 127252B through 65B (nd-lang probe MONRE), and 177777B (MONPC through 64B, MONQT through 65B). Codes measured on both boots gave the same text.
 # Results: nd-lang docs/measurements/moncall-64b-65b-codes-above-377b-2026-12-11.md.
 # Added one by one: 41102B through 64B (nd-lang probe MPAL) and 106160B through 65B (probe MPAN), docs/measurements/round23-lane2-2026-12-13.md.
+# Added: every code 33701B to 33777B through 64B (nd-lang probe MPBH; BACKUP-H06 makes 64B with 33712B), docs/measurements/lane-b-round5-2026-12-14.md.
 # One line per code: the code in octal, a TAB, the text exactly as printed (between the CR LF
 # before it and the CR LF after it; trailing blanks kept). A code not in this file was not measured.
 400	
@@ -670,6 +671,69 @@
 33500	
 33600	
 33700	
+33701	
+33702	
+33703	
+33704	
+33705	
+33706	
+33707	
+33710	
+33711	
+33712	
+33713	
+33714	
+33715	
+33716	
+33717	
+33720	
+33721	
+33722	
+33723	
+33724	
+33725	
+33726	
+33727	
+33730	
+33731	
+33732	
+33733	
+33734	
+33735	
+33736	
+33737	
+33740	
+33741	
+33742	
+33743	
+33744	
+33745	
+33746	
+33747	
+33750	
+33751	
+33752	
+33753	
+33754	
+33755	
+33756	
+33757	
+33760	
+33761	
+33762	
+33763	
+33764	
+33765	
+33766	
+33767	
+33770	
+33771	
+33772	
+33773	
+33774	
+33775	
+33776	
+33777	
 34000	
 34100	
 34200	

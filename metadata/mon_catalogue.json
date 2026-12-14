@@ -5503,6 +5503,10 @@
       {
        "what": "Codes above 377B: SINTRAN prints its ND-500, Octobus, microprogram and trap texts for some (1000B: \"ND-500(0) error:\" six blanks \"ND-500(0) open file table is full\"; 7605B: \"ND-500(0) trap:\" seven blanks \"Zero\"; 101400B: \"Octobus error:\" eight blanks \"Unknown\"; 3200B: NOT ALLOWED NOW) and an empty text for others (400B to 777B). Every code 400B to 1100B, every code 7600B to 7777B and every 100B step to 177700B were measured; the texts are in ndmonlib metadata/sintran_error_texts_high.txt. At 1101B SINTRAN stopped the probe with ERROR 14 OUTSIDE SEGMENT BOUNDS (its lookup reads past its tables), so codes not measured stop by name.",
        "evidence": "nd-lang tools/image/nd100-probes/MONRF.MAC and MONRG.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copies, one boot each, 2026-12-11 (nd-lang docs/measurements/moncall-64b-65b-codes-above-377b-2026-12-11.md)"
+      },
+      {
+       "what": "Every code 33701B to 33777B prints CR LF CR LF (an empty text) and comes back. BACKUP-H06 makes 64B with 33712B when ESCAPE is typed at its Ba-sy: prompt; on lane 2 it then prints Ba-sy: again.",
+       "evidence": "nd-lang tools/image/nd100-probes/MPBH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copy, one boot, 2026-12-14 (nd-lang docs/measurements/lane-b-round5-2026-12-14.md)"
       }
      ],
      "note": null
@@ -5563,11 +5567,16 @@
      "date": "2026-12-12",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "65B",
