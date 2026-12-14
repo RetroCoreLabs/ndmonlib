@@ -16,7 +16,9 @@
 #include "mon.h"
 #include "mon_calling_gen.h"
 #include "mon_errors.h"
+#include "mon_session.h"   /* user, rt_program */
 #include <stdio.h>
+#include <string.h>
 
 /* The ND-500 form: not measured, stops by name (BUGS.md M116). */
 MonResult mon_315B_LAMUFunction(MonContext* ctx) {
@@ -26,7 +28,8 @@ MonResult mon_315B_LAMUFunction(MonContext* ctx) {
 }
 
 /* SINTRAN III's error numbers for the LAMU system (mon_error_text.c), as lane 2 gave them */
-#define LAMU_ILLEGAL_PARAMETER 0174u   /* ILLEGAL PARAMETER                 */
+#define LAMU_NOT_AUTHORIZED    0025u   /* YOU ARE NOT AUTHORIZED TO DO THIS (TELNET-SERV-B05's text, MT51) */
+#define LAMU_ILLEGAL_PARAMETER 0174u  /* ILLEGAL PARAMETER                 */
 #define LAMU_ILLEGAL_RANGE     0271u   /* ILLEGAL RANGE OF LAMU IDENTIFIER  */
 #define LAMU_ILLEGAL_RT        0274u   /* ILLEGAL RT-PROGRAM                */
 #define LAMU_NOT_CONNECTED     0276u   /* LAMU NOT CONNECTED                */
@@ -58,6 +61,30 @@ MonResult mon_work_315B_LAMUFunction(MonContext* ctx, MonArgs_315B* a) {
     const uint16_t p4 = (uint16_t)a->Para4;
     uint16_t code = 0u;
     bool known = false;
+
+    /* The user check (NDInsight L-VSX-500 mon-analysis/315B-LAMUFunction README "What it does" 2-3,
+     * MLAMU 064224B in 025-S3IRPIT): after the 174B check and before every function but 10B (3 and 4
+     * only with Para3 nonzero), a program whose frame word B+17B bits 0-1 are set gets 25B unless it is
+     * a background program and PASST (144037B, the background's password type: 2 = user SYSTEM, NPL
+     * 5P-P2-MON60.NPL 032362) is 1 or more. Measured as TCP-IP, an ordinary user, a background program:
+     * function 12B with 0 0 0, 0 6 272B and 0 1 100B gave 25B at P+1, D T X and the cells as loaded
+     * (nd-lang lane2-commands/MT51.cmds, docs/measurements/monb5-2026-12-14.md). What B+17B is and which
+     * users other than SYSTEM have PASST 1 or more are not read, so an RT program, user RT and every other
+     * function for a user other than SYSTEM stop by name. BUGS.md M116. */
+    const MonSession* s = mon_session();
+    const bool checked = fn != 010u && !((fn == 3u || fn == 4u) && p3 == 0u);
+    const bool system_user = strcmp(s->user, "SYSTEM") == 0;
+    if (fn != 0u && fn < 013u && checked && (s->rt_program != NULL || !system_user)) {
+        if (s->rt_program == NULL && fn == 012u && strcmp(s->user, "RT") != 0) {
+            mon_set_error(ctx, LAMU_NOT_AUTHORIZED);   /* MT51: MONLF a, b; MONLE b */
+            return MON_ERROR;
+        }
+        snprintf(why, sizeof why, "LAMUFunction (315B) from an ND-100 %s of user %s, function %oB: the user check "
+                 "is not measured for it", s->rt_program != NULL ? "RT program" : "background program",
+                 s->user, (unsigned)fn); /* BUGS.md M116 */
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
 
     if (fn == 0u || fn >= 013u) {
         code = LAMU_ILLEGAL_PARAMETER;                /* MONLB a, b, f, h; MONLC m */

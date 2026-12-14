@@ -126,6 +126,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONLB.MAC and MONLC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copies, SYSTEM on terminal 1, 2026-12-11 (nd-lang docs/measurements/moncall-315b-nd100-2026-12-11.md)'
       - what: 'Not built, stops by name (ndmonlib BUGS.md M116): function 12B with Para2 0, Para3 1, Para4 100B (the call of XBU0001R) ended the program with "ERROR 31 AT 44; PERMIT VIOLATION" (44B the word after the MON) and the runtime report "Permit violation"; 12B 0 6 272B skip, A 0, Para2 177774B, Para4 500B (as MOZV); 12B 0 1 0 301B; 12B 0 0 100B 277B; 12B 1 0 0 277B; 11B 0 1 100B 277B, each at P+1 with the cells unchanged.'
         evidence: 'nd-lang tools/image/nd100-probes/MONLE.MAC, MONLF.MAC and MONLG.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM on terminal 1, 2026-12-14, MONLE in two boots (nd-lang docs/measurements/moncall-125b-monb4-2026-12-14.md section 5)'
+      - what: 'User TCP-IP (an ordinary user made with CREATE-USER by SYSTEM), a background program: function 12B with 0 0 0, 0 6 272B and 0 1 100B (the calls of TELNET-SERV-B05 and XBU0001R) each gave 25B (YOU ARE NOT AUTHORIZED TO DO THIS) at P+1, D T X and the cells as loaded; TELNET-SERV-B05 printed "TN: MtResMb : 000025B: You are not authorized to do this", "--- TELNET-SERVER ABORTED ---" and USER BREAK AT 12231B. This is the user check of MLAMU (NDInsight mon-analysis/315B-LAMUFunction, What it does 3: 25B unless a background program with PASST 144037B 1 or more; PASST 2 = user SYSTEM, NPL 5P-P2-MON60.NPL 032362). Built for function 12B; other checked functions for a user other than SYSTEM, user RT and RT programs stop by name (BUGS.md M116).'
+        evidence: 'nd-lang tools/image/lane2-commands/MT51.cmds with probes MONLF and MONLE, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copy, TCP-IP on terminal 1, 2026-12-14 (nd-lang docs/measurements/monb5-2026-12-14.md)'
     available: true
     list_reg: A
     params:
@@ -154,3 +156,8 @@ changes:
     old: ''
     new: 'function 12B and 11B with the Para3 and Para4 of XBU0001R and TELNET-SERV-B05 measured; 12B 0 1 100B ends the program with PERMIT VIOLATION; not built'
     why: 'nd-lang probes MONLE, MONLF, MONLG on lane 2 (docs/measurements/moncall-125b-monb4-2026-12-14.md); ndmonlib BUGS.md M116'
+  - date: '2026-12-14'
+    field: calling.nd100.measured
+    old: ''
+    new: 'function 12B as user TCP-IP: 25B at P+1 for the Para sets of TELNET-SERV-B05 and XBU0001R; built (the MLAMU user check)'
+    why: 'nd-lang lane2-commands/MT51.cmds on lane 2 (docs/measurements/monb5-2026-12-14.md); ndmonlib BUGS.md M116'

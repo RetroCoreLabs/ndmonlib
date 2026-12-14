@@ -641,6 +641,17 @@ program ends with a permit violation is not known: the carve (NDInsight mon-anal
 create and connect routines but not MON 61 function 5 or the page-table set-up after the call. Not built; XBU0001R
 still stops by name.
 
+Measured 2026-12-14 as user TCP-IP (nd-lang lane2-commands/MT51.cmds, probes MONLF and MONLE, TCP-IP made with
+CREATE-USER by SYSTEM, a background program on terminal 1; nd-lang docs/measurements/monb5-2026-12-14.md): function
+12B with 0 0 0, 0 6 272B and 0 1 100B each gave 25B (YOU ARE NOT AUTHORIZED TO DO THIS) at P+1, cells unchanged;
+(TCP-IP)TELNET-SERV-B05 printed `TN: MtResMb : 000025B: You are not authorized to do this`,
+`--- TELNET-SERVER ABORTED ---` and `USER BREAK AT 12231B`. This is MLAMU's user check (carve "What it does" 3;
+PASST 144037B, 2 = user SYSTEM in NPL 5P-P2-MON60.NPL). Built for function 12B in a background program of a user
+other than SYSTEM and RT. Still open, each stops by name: the other checked functions (all but 10B, and 3 and 4
+with Para3 0) for a user other than SYSTEM; user RT (its PASST not read); any checked function from an RT program
+(frame word B+17B not read). TELNET-SERV-B05 of SYSTEM still stops at 12B 0 6 272B (handing out real memory
+pages: the owner's question 4 in nd-lang docs/measurements/test-system-layout-2026-12-13.md).
+
 ## M115 - ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B and 325B in or after a job open (open, 2026-12-10)
 
 Measured on lane 2 with nd-lang probe MONLA (SYSTEM on terminal 1, private pack copy), nd-lang
