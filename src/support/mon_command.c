@@ -547,6 +547,17 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
             return MON_SUCCESS;
         }
         if (k == S3CP_FOUND) {
+            /* The class check, as at the @ prompt: a command of a higher class than the user's (3COMT word 3) prints
+             * CR LF, PROTECTED COMMAND, CR LF, back at P+1 with A D T X as loaded, nothing asked or carried out.
+             * Measured from an ND-100 program as LANE2 (class 0) on lane 2: UE-, UE, UE-AUTOMATIC-LOGIN (class 2)
+             * and PRLS (class 1); as SYSTEM the same UE- ran the command (nd-lang probe MB7A,
+             * docs/measurements/monb7-2026-12-14.md section 1). */
+            if ((int)s3cp_command_table[at].cls > mon_command_user_class(mon_session()->user)) {
+                char text[MON_ERROR_TEXT_MAX];
+                say(mon_error_text(MON_ERR_PROTECTED_COMMAND, text, sizeof text));
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
             command = s3cp_command_record_names[at];
             rest = (line ? line : "") + sl.pos;
             r = 0;

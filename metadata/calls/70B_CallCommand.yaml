@@ -137,6 +137,11 @@ emulation:
         every case came back at P+1. At the ND-100 console a name equal to a command is that
         command even when it starts others (COPY ran COPY). Evidence: nd-lang
         docs/measurements/sintran-commands-2026-11-30.md.
+        ND-100, a command of a higher class than the user's (nd-lang probe MB7A, lane 2, user
+        LANE2 of class 0): UE- and UE (both shorten UE-AUTOMATIC-LOGIN, class 2), UE-AUTOMATIC-LOGIN
+        and PRLS (class 1) printed CR LF, PROTECTED COMMAND, CR LF, nothing asked, back at P+1 with
+        A D T X as loaded; as SYSTEM the same UE- ran the command (it asked ALL TERMINALS ?).
+        Evidence: nd-lang docs/measurements/monb7-2026-12-14.md section 1.
     - caller: "nd-lang tests/moncall M70 cases 13 to 28, lane 2, both CPUs, 2026-11-30 (one run each; ND-500 as user LANE2, ND-100 as SYSTEM)"
       params:
         Command: "'DELETE-FILE M70-K:DATA'' (twice) / 'DELETE-FILE M70-L:DATA'' / 'DEL-FI M70-LA:DATA'' / 'DELETE-FILE M70-LB'' / 'DELETE-FILE M70-LB:D'' / 'DELETE-FILE (RONNY)TEST:SYMB'' / 'DELETE-FILE (NOUSR)M70-K:DATA'' / 'DELETE-FILE M70-M:DATA;2'' / ';1' / 'DELETE-FILE ../M70-K:DATA'' / 'DELETE-FILE M70\\K:DATA''"
@@ -419,3 +424,8 @@ changes:
     old: 'A shortened name with (SYSTEM) in front that fits several :PROG, and one that fits a :PROG of the own user and several of SYSTEM, stopped the program by name.'
     new: '(SYSTEM)UE-RUN with SYSTEM holding UE-RUN-C03:PROG and UE-RUN-NO-B02:PROG prints the name in quotes and AMBIGUOUS FILE NAME (nd-lang run MB64); UE-RUN with the own UE-RUN-X:PROG as well runs the own one (run MB65), as lane 2 did as user USER-ENVIRONMENT, typed at @. The other mixes still stop by name.'
     why: 'nd-lang docs/measurements/monb6-2026-12-14.md section 5'
+  - date: '2026-12-14'
+    field: emulation (ND-100, a command of a higher class than the user's)
+    old: 'A command of a higher class than the user''s went to the command itself, and stopped by name where it was not built.'
+    new: 'CR LF, PROTECTED COMMAND, CR LF, back at P+1 with A D T X as loaded, as lane 2 gave it as LANE2 for UE-, UE, UE-AUTOMATIC-LOGIN and PRLS (nd-lang probe MB7A); the class check of the @ prompt.'
+    why: 'UE- and UE gave PROTECTED COMMAND at @ (nd-lang run MB64); nd-lang docs/measurements/monb7-2026-12-14.md section 1'

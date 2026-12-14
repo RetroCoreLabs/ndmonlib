@@ -514,6 +514,10 @@ static void command_class(void)
     told("STOP-SYSTEM", NULL, NULL, protected_text);
     told("RESTART-SYSTEM", NULL, NULL, protected_text);
     told("SET-UNAV", NULL, NULL, protected_text);
+    /* UE- and UE shorten UE-AUTOMATIC-LOGIN (class 2): PROTECTED COMMAND at @ as USER-ENVIRONMENT (nd-lang run MB64,
+     * docs/measurements/monb6-2026-12-14.md section 5) */
+    told("UE-", NULL, NULL, protected_text);
+    told("UE", NULL, NULL, protected_text);
     told("RT XYZ", NULL, NULL, protected_text);
     told("rt xyz", NULL, NULL, protected_text);
     told("LIST-RT-PROGRAMS", NULL, NULL, protected_text);

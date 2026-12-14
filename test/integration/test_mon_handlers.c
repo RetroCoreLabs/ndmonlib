@@ -3514,7 +3514,11 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
               "ND-100 70B HOLD 0,1: not measured from a program, stops by name");
         /* MPAS (nd-lang docs/measurements/round24-lane2-2026-12-13.md): PRLS 2240B 1 through 70B, nothing holding the
-         * part, printed nothing, P+1, A D T X as loaded; a part that is held was not measured and stops by name */
+         * part, printed nothing, P+1, A D T X as loaded; a part that is held was not measured and stops by name. Measured
+         * as SYSTEM: PRLS is of class 1, PROTECTED COMMAND for LANE2 (MB7A below) */
+        char prls_user_was[sizeof mon_session()->user];
+        snprintf(prls_user_was, sizeof prls_user_was, "%s", mon_session()->user);
+        snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
         m50_text(03200, "PRLS 2240B 1'");
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
         c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
@@ -3540,6 +3544,7 @@ static void test_nd100_50B(void) {
         c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
               "ND-100 70B PRLS with one parameter: not measured, stops by name");
+        snprintf(mon_session()->user, sizeof mon_session()->user, "%s", prls_user_was);
         /* MONQW 01 to 03: CC <Cob-Gen> CC, CC, CC HELLO printed nothing, P+1, A D T X as loaded */
         {
             static const char* const cc[] = {"CC <Cob-Gen> CC'", "CC'", "CC HELLO'"};
@@ -3572,6 +3577,31 @@ static void test_nd100_50B(void) {
                       "ND-100 70B the name as SINCO reads it: CC(X) is CC, a leading space the empty name; nothing "
                       "printed, P+1, A D T X as loaded (MONNC, MONND)");
             }
+        }
+        /* nd-lang probe MB7A on lane 2 (2026-12-14, docs/measurements/monb7-2026-12-14.md section 1), user LANE2 (class
+         * 0): UE- and UE (both shorten UE-AUTOMATIC-LOGIN, class 2), UE-AUTOMATIC-LOGIN and PRLS (class 1) through 70B
+         * printed CR LF, PROTECTED COMMAND, CR LF, P+1, A D T X as loaded; nothing was asked. As SYSTEM the same UE- ran
+         * the command (it asked ALL TERMINALS ?). */
+        {
+            static const char* const pr[] = {"UE-'", "UE'", "UE-AUTOMATIC-LOGIN'", "PRLS'"};
+            char user_was[sizeof mon_session()->user];
+            snprintf(user_was, sizeof user_was, "%s", mon_session()->user);
+            snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "LANE2");
+            for (size_t k = 0; k < sizeof pr / sizeof pr[0]; k++) {
+                m50_text(03200, pr[k]);
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                MonResult r70 = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                check(r70 == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && !ctx.program_ended &&
+                          c.a == 03200 && c.d == 1 && c.t == 2 && c.x == 3 &&
+                          strcmp(out_text, "\r\nPROTECTED COMMAND\r\n") == 0,
+                      "ND-100 70B a command of a higher class than the user's: PROTECTED COMMAND, P+1, A D T X as "
+                      "loaded (MB7A)");
+            }
+            snprintf(mon_session()->user, sizeof mon_session()->user, "%s", user_was);
         }
         /* nd-lang probe MPBM on lane 2 (2026-12-14, docs/measurements/lane-b-round6-2026-12-14.md): an empty text (the
          * apostrophe alone) and three spaces; probe MPBN: seven 0 bytes and the apostrophe (words 0 0 0 47B), the
