@@ -95,6 +95,11 @@ the peripheral file name an empty line and NO SUCH FILE NAME, P+1, also when the
 - **Open, stops by name:** a real peripheral or spooling file (LINE-PRINTER asks TEXT (TERMINATED WITH '): ;
   the queue entry, 165307B and the rest of APPES after the look-up are not read), a user in the name, a file
   found only under SYSTEM for another user, no parameter.
+- **Measured 2026-12-14 (nd-lang probe MPBW, SYSTEM, docs/measurements/lane-b-round9-2026-12-14.md section 4):**
+  `APPEND-SPOOLING-FILE LINE-PRINTER QQW1:DATA,1,` asks `TEXT (TERMINATED WITH '): ` and then
+  `PRINTING MESSAGE INDEPENDANT OF SPOOLING CONDITIONS? ` on the terminal; after HELLO' and N, nothing more, P+1, A D T X
+  as loaded. The queue's contents were not seen (LIST-SPOOLING-QUEUE LINE-PRINTER asked OUTPUT FILE:). Not built:
+  questions on the terminal from a 70B call, and the spooling queue.
 
 ## M142 - Round 11 stops: 104B count 0 with a bad unit and 67B of other terminals built; the rest open (open, 2026-12-14)
 
