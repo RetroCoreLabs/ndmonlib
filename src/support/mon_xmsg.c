@@ -1941,6 +1941,18 @@ int mon_xmsg_route_answer(MonXmsg *k)
      * secure return of its own, not measured. */
     if (!p->open || magic_of(k, x->from_index) != x->sender_magic) return MON_XMSG_NOT_BUILT;
     if (rt_woken_port(p)) return MON_XMSG_NOT_BUILT;   /* a wake-up by a routed answer: not measured */
+    /* A background program's port armed for a wake-up: the answer wakes it as a message from a port does.
+     * nd-lang probe MXWA on lane 2 (docs/measurements/monb12-2026-12-14.md section 3): armed after the
+     * XFWRI by XFGST 040017B, XFPST 040016B or XFRCV 040015B, the XRUNN answer to an XSLET to a name nobody
+     * holds brought the next 104B back at once (0 units of 250); not armed, it waited its full time.
+     * An arming by XFRRH with XFWAK was not part of the probe and stops by name. */
+    const int wake = background_woken_port(p);
+    if (wake && p->wake_by != MON_XF_GST && p->wake_by != MON_XF_RCV && p->wake_by != 14u) {
+        (void)snprintf(k->why, sizeof k->why,
+                       "XROUT's answer to port %u, armed for a wake-up by XFRRH with XFWAK: not measured",
+                       (unsigned)x->from_index);
+        return MON_XMSG_NOT_BUILT;
+    }
     const uint16_t m = t->current;
     x->owner = 0u;
     x->type = MON_XM_ROU;   /* lane 2: XFRCV gave T 2 (XMROU) for the returned letter (MONXE) */
@@ -1950,6 +1962,12 @@ int mon_xmsg_route_answer(MonXmsg *k)
     p->tail = m;
     t->current = NO_INDEX;
     queued(k);
+    if (wake) {
+        if (p->wake_by == MON_XF_GST) clear_general(k, p->owner);   /* one wake-up for all its ports (MXGX) */
+        p->wake = 0;
+        k->restart[p->owner - 1u] = 1u;
+        tb_ports_all(k);   /* the wake-up bit, after queued() */
+    }
     return 1;
 }
 

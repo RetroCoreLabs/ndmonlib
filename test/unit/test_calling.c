@@ -3552,6 +3552,58 @@ static void test_200B_xfgst_wake(void)
     ses->rt_program = old_rt;
 }
 
+/* XROUT's answer to a non-secure XSLET to a name nobody holds (XRUNN, as MXRO) reaching a port armed for a
+ * wake-up: nd-lang probe MXWA on lane 2, a background program of SYSTEM (docs/measurements/monb12-2026-12-14.md
+ * section 3). The arming was made after the XFWRI and before the XFSND 002014B. With no arming the WTCS
+ * waited its full 250 units; armed by XFGST 040017B, XFPST 040016B or XFRCV 040015B it came back at once
+ * (0 units). Each time XFRCV then gave T 2 (XMROU), the letter with byte 1 = XRUNN. */
+static void test_200B_route_answer_wake(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B an XROUT answer to a port armed with XFWAK (MXWA) ==\n");
+    MonSession *ses = mon_session();
+    MonRtProgram *const old_rt = ses->rt_program;
+    ses->rt_program = NULL;
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    const MonXmsgTask task = mon_xmsg_session_task(ses);
+    uint8_t *const flag = &mon_system()->background_restart[task - 1u];
+    *flag = 0u;
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    bw_call(&ctx, &c, 012, 0, 0, 0);
+    const uint16_t p1 = (uint16_t)c.a;
+    /* the arming of each round: none, XFGST+XFWAK, XFPST+XFWAK, XFRCV+XFWAK (MXWA B..H, I..P, Q..X, Y..`) */
+    static const uint16_t arm_t[4] = {0u, 040017u, 040016u, 040015u};
+    static const char *const what[4] = {
+        "MXWA E: no arming: the answer sets no restart flag (a full 104B wait)",
+        "MXWA M: armed by XFGST 040017B: the answer sets the restart flag (104B at once)",
+        "MXWA U: armed by XFPST 040016B: the answer sets the restart flag (104B at once)",
+        "MXWA ]: armed by XFRCV 040015B: the answer sets the restart flag (104B at once)"};
+    for (unsigned i = 0; i < 4u; i++) {
+        /* MXRO's letter: XSLET to *CHAT, then HI; 14 bytes */
+        static const uint16_t let[7] = {075501u, 010u, 0177405u, 025103u, 044101u, 052000u, 044111u};
+        memcpy(&nd100_mem[0600], let, sizeof let);
+        bw_call(&ctx, &c, 2, 016, 0, 0);
+        bw_call(&ctx, &c, 7, 0600, 016, 0);
+        if (arm_t[i] == 040017u) bw_call(&ctx, &c, arm_t[i], 0, 0170, 01372);
+        else if (arm_t[i] != 0u) bw_call(&ctx, &c, arm_t[i], p1, 0, 0);
+        check(!ctx.halt_requested && (arm_t[i] == 0u || c.t == 0), "MXWA: the arming, none waiting: T 0, no stop");
+        bw_call(&ctx, &c, 002014u, 0, 0, p1);
+        check(!ctx.halt_requested && c.t == 1 && *flag == (i == 0u ? 0u : 1u), what[i]);
+        if (i != 0u) check(bw_wait(&ctx, &c) == 1 && *flag == 0u, "MXWA: 104B at once, the flag taken");
+        check(mon_xmsg_port_wake(mon_xmsg_system(), task, p1) == 0, "MXWA: the port's wake-up bit is cleared");
+        bw_call(&ctx, &c, 015, p1, 0, 0);
+        check(!ctx.halt_requested && c.t == 2 && c.x == 016, "MXWA F: XFRCV: T 2 (XMROU), X 16B");
+        bw_call(&ctx, &c, 6, 0600, 016, 0);
+        check(c.t == 1 && (nd100_mem[0600] & 0377u) == 2u, "MXWA G: the letter, byte 1 = XRUNN");
+        bw_call(&ctx, &c, 3, 0177777, 0, 0);
+    }
+    *flag = 0u;
+    mon_xmsg_system_stop();
+    ses->rt_program = old_rt;
+}
+
 /* The end of a run of an RT program closes its XMSG ports: nd-lang probe MONYN on lane 2 (run RTY4,
  * docs/measurements/xmsg-background-wake-2026-12-06.md there): started again by its own message to
  * the port its first start armed, its second start's XFSND from that port gave T 177752B (XEIPN). */
@@ -4507,6 +4559,7 @@ int main(void)
     test_200B_tadadm_rt();
     test_200B_background_wake();
     test_200B_xfgst_wake();
+    test_200B_route_answer_wake();
     test_rt_run_end_xmsg();
     test_105B_124B();
     test_125B();

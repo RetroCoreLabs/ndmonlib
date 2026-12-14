@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS open (open, 2026-12-14)
+## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS partly built (open, 2026-12-14)
 
 Measured on lane 2 as SYSTEM (nd-lang probe MPEC, docs/measurements/lane-b-round12-2026-12-14.md section 3):
 - `QQNONE,Y`, no file matching: nothing printed, P+1 (as `,N`, already built).
@@ -20,8 +20,16 @@ Measured on lane 2 as SYSTEM (nd-lang probe MPEC, docs/measurements/lane-b-round
 Still stopped by name: an empty field after a comma, no manual check and no file matching, a type for a user other
 than SYSTEM, a user, directory, version or quotes in the name.
 
-TERMINAL-STATUS through 70B was measured (probe MPEB, same page section 2) but is not built: the row's mode, CPU
-minutes and OUT OF need a carve of S3CP 114704B that is not finished, and MonSession keeps no last command.
+TERMINAL-STATUS through 70B (INSTALL-FH-C01, probe MPEB, same page section 2): built for the own row (mode COMMAND,
+the 70B line as last command, MonSession.last_command) with under a minute of CPU time and of time logged on, and
+for the header alone (a known terminal nobody uses). Still stopped by name:
+- another logged-in terminal or batch process in the list: its mode (USER, COMMAND, HOLD, RTWT) and last command are
+  not kept; the @ prompt does not set last_command yet;
+- a minute or more: how S3CP 114704B rounds CPU minutes and OUT OF was not carved;
+- an interval (periodic output until ESCAPE).
+
+APPEND-SPOOLING-FILE LINE-PRINTER through 70B (probe MPED, same page section 4): the queue listing after it was
+measured; not built, there is no spooling queue here.
 
 ## M154 - 70B MODE from an ND-100 program: both files given built; the rest open (open, 2026-12-14)
 
@@ -159,14 +167,14 @@ docs/measurements/xmsg-round3-lane2-2026-12-14.md). XFGET with bit 15 (IDB-XREF)
   length; none T 0, X 0. Still stopping by name: XFWTF or XFWAK with none waiting, A 0 with no port open, a
   returned message first. Which form ID-TSSERVER-B03 calls is not known. XFSND 020014B (XFHIP alone) to a
   port of this system is built with it (MXRM H). Test test_calling test_200B_xfgst: 12 checks failed before.
-- **An XROUT answer or routed letter to a background port armed for a wake-up: OPEN.**
-  mon_xmsg_route_answer and mon_xmsg_route_deliver (src/support/mon_xmsg.c) queue the message on the
-  port and only refuse an RT-woken port. For a background program's port armed by XFGST+XFWAK, or by
-  XFRCV/XFRRH with XFWAK, they set no restart flag and clear no arming. The program would then wait
-  for ever, for example a server sleeping on XFGST+XFWAK whose XSLET comes back XRUNN or XRBUS. On
-  lane 2 this case is not measured. What is needed: a lane-2 probe (a background program arms with
-  XFGST+XFWAK, sends a non-secure XSLET to a name nobody holds, then calls 104B), then the wake-up or a
-  stop by name, with a test that fails first.
+- **An XROUT answer to a background port armed for a wake-up: BUILT; a routed letter to one: OPEN.**
+  mon_xmsg_route_answer now wakes the program (restart flag, the arming cleared, one wake-up for all
+  ports after XFGST+XFWAK), as nd-lang probe MXWA measured on lane 2 (docs/measurements/monb12-2026-12-14.md
+  section 3): armed by XFGST 040017B, XFPST 040016B or XFRCV 040015B, the XRUNN answer to an XSLET to a
+  name nobody holds brought the next 104B back at once; not armed, it waited its full time. Test
+  test_calling test_200B_route_answer_wake: 9 checks failed before. Still open: an arming by XFRRH with
+  XFWAK (stops by name in mon_xmsg_route_answer), and mon_xmsg_route_deliver (a routed letter to a port
+  that holds a name), which still queues with no wake-up; not measured on lane 2.
 - **XSCRS with parameter 2 = 0 and no parameter 3** (WP-PRINT, name client, core round 36): BUILT. It is
   answered XRSOK and makes a connection port with no seat, so an XSLET to it comes back XRBUS, the same as
   XSCRS without parameter 2 (nd-lang probes MXRP and MXRQ on lane 2, section 6). Test test_xmsg failed
