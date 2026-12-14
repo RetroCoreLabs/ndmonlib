@@ -125,6 +125,8 @@ calling:
         evidence: "nd-lang tools/image/nd100-probes/MONPR.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
       - what: "A file not opened for random write: \"MB6A\":DATA written with access 2 (block 0, 20B words), closed, opened again with access 3, then 120B block 0 count 0 0 and block 0 count 4 0; closed, opened with access 1, the same two. All four came back at P+1 with A 125B (NOT OPEN FOR RANDOM WRITE), T and X as loaded; read back with 117B (access 3) the file still held the first words (1000B, 1003B, 1004B, 1017B at words 0, 3, 4, 17B): nothing was written. PICDISP-07, -08 and -09 make this call (file 101B, access 3, block 0, count 0) and on lane 2 go on to their next open."
         evidence: "nd-lang tools/image/nd100-probes/MB6A.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-14 (nd-lang docs/measurements/monb6-2026-12-14.md section 1)"
+      - what: "\"MB6B\":DATA written with access 2 (block 0, 20B words), closed; then opened with access 0, with access 4 and with access 5 in turn, each 120B block 0 count 4 0, closed. All three came back at P+1 with A 125B (NOT OPEN FOR RANDOM WRITE), T and X as loaded. Read back with 117B (access 3): words 0, 3, 4, 17B were 1000B, 1003B, 1004B, 1017B, nothing written. 62B then gave A 0, D 0 (not looked into)."
+        evidence: "nd-lang tools/image/nd100-probes/MB6B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-14 (nd-lang docs/measurements/monb6-2026-12-14.md section 4)"
     available: true
     list_reg: A
     params:
@@ -274,3 +276,8 @@ changes:
     old: 'A 120B from an ND-100 program on a file not opened for random write stopped the program by name.'
     new: 'With access 3 (random read) or 1 (sequential read): 125B NOT OPEN FOR RANDOM WRITE at P+1, nothing written, with count 0 and with count 4. The other modes that are not random write still stop by name.'
     why: 'PICDISP-07, -08 and -09 stopped here in sintranx; measured on lane 2 with nd-lang probe MB6A (docs/measurements/monb6-2026-12-14.md section 1)'
+  - date: '2026-12-14'
+    field: emulation (ND-100, access 0, 4 and 5)
+    old: 'A 120B on a file opened with access 0, 4 or 5 stopped the program by name.'
+    new: '125B NOT OPEN FOR RANDOM WRITE at P+1, nothing written, as with access 1 and 3. Access 7 and 11 still stop by name.'
+    why: 'measured on lane 2 with nd-lang probe MB6B (docs/measurements/monb6-2026-12-14.md section 4)'

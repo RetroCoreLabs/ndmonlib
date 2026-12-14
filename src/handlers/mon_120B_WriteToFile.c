@@ -46,7 +46,7 @@
  * last write); block 3 with the count words 0 20B wrote nothing (the count is the first word) and
  * the file grew to 3000B bytes, the start of block 3; count 0 at block 0 changed nothing. Not
  * measured and stopped by name: a wait flag, a block below -1, a file not open for random write
- * other than with access 1 or 3 (those give 125B, probe MB6A). */
+ * with access 7 or 11 (access 0, 1, 3, 4 and 5 give 125B, probes MB6A and MB6B). */
 MonResult mon_work_120B_WriteToFile(MonContext* ctx, MonArgs_120B* a) {
     OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNo);
     if (!entry) return MON_ERROR;
@@ -62,8 +62,11 @@ MonResult mon_work_120B_WriteToFile(MonContext* ctx, MonArgs_120B* a) {
     /* Access 3 (random read) and 1 (sequential read): 125B NOT OPEN FOR RANDOM WRITE at P+1,
      * nothing written, with count 0 and with count 4 (nd-lang probe MB6A on lane 2,
      * docs/measurements/monb6-2026-12-14.md section 1; PICDISP-07/08/09 write to their
-     * TAG-NAMES file so). The other modes that are not random write stop by name. */
-    if (entry->access_mode == ACCESS_RAND_READ || entry->access_mode == ACCESS_SEQ_READ) {
+     * TAG-NAMES file so). Access 0, 4 and 5, count 4: the same (probe MB6B, section 4).
+     * Access 7 and 11 stop by name. */
+    if (entry->access_mode == ACCESS_RAND_READ || entry->access_mode == ACCESS_SEQ_READ ||
+        entry->access_mode == ACCESS_SEQ_WRITE || entry->access_mode == ACCESS_SEQ_RDWR ||
+        entry->access_mode == ACCESS_SEQ_APPEND) {
         mon_set_error(ctx, MON_ERR_NOT_OPEN_RAND_WRITE);   /* 125B */
         return MON_ERROR;
     }

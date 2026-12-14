@@ -30,8 +30,9 @@ access 1, count 0 and count 4, each came back at P+1 with A 125B (NOT OPEN FOR R
 loaded, nothing written. On lane 2 the three programs go on to open NORA-nn:NORA.
 
 - **Built:** access 3 and access 1 give 125B at P+1 and write nothing. Test test_mon_handlers MB6A: 1 check
-  failed before the change.
-- **Open:** the other modes that are not random write (0, 4, 5, 7, 11) still stop by name; not measured.
+  failed before the change. Access 0, 4 and 5 (count 4) the same, probe `MB6B` (section 4 of that page); test
+  MB6B: 1 check failed before the change.
+- **Open:** access 7 and 11 still stop by name; not measured.
 
 ## M148 - 200B, the XMSG rows of the test system's round 13 that still stop by name; 347B for TCCOM (open, 2026-12-14)
 

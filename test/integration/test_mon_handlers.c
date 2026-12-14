@@ -3379,6 +3379,25 @@ static void test_nd100_50B(void) {
             }
             check(ok6, "ND-100 120B with access 3 and 1, count 0 and 4: P+1, A 125B, T X as loaded (MB6A 01 to 04)");
             check(size_of("MPR-A.DATA") == 03000, "ND-100 120B on a file not open for random write: the file is unchanged (MB6A 05)");
+            /* Access 0, 4 and 5 (nd-lang probe MB6B on lane 2, section 4 of the same page): a file
+             * written with access 2, then opened with each, 120B block 0 count 4: P+1, A 125B. */
+            const uint16_t fb = (uint16_t)(nd100_open(&ctx, &c, "\"MB6B\"'", "DATA'", 2) == MON_SUCCESS ? c.a : 0);
+            ok6 = fb >= 0100;
+            mon_file_close(fb);
+            static const uint8_t acc2[] = { 0, 4, 5 };
+            for (size_t ai = 0; ai < 3; ai++) {
+                const uint16_t fa = (uint16_t)(nd100_open(&ctx, &c, "MB6B'", "DATA'", acc2[ai]) == MON_SUCCESS ? c.a : 0);
+                ok6 &= fa >= 0100;
+                m50_mem[03010] = fa; m50_mem[03011] = 0; m50_mem[03012] = 0;
+                m50_mem[03013] = 4; m50_mem[03014] = 0;
+                for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = list[i];
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 03000; c.d = 03777; c.t = 0; c.x = 0; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0120;
+                ok6 &= mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+                       c.a == 0125 && c.t == 0 && c.x == 0;
+                mon_file_close(fa);
+            }
+            check(ok6, "ND-100 120B with access 0, 4 and 5, count 4: P+1, A 125B, T X as loaded (MB6B)");
         }
         const uint16_t fr = (uint16_t)(nd100_open(&ctx, &c, "MPR-A'", "DATA'", 3) == MON_SUCCESS ? c.a : 0);
         for (uint16_t w = 0; w < 02000; w++) m50_mem[04000 + w] = 07777;
