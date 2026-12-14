@@ -162,6 +162,9 @@ Measured, not built (each still stops by name):
   file that is not there (nd-lang probe MPBR case 02, docs/measurements/lane-b-round7-2026-12-14.md section 4):
   `LIST-DIRECTORIES-ENTERED 210337,(SYSTEM)TEMP-FILE-37D:TEMP` printed NO SUCH FILE NAME, P+1, A D T X as loaded;
   with the file there (INST-BASY-I05 makes it first) not measured.
+- LOGOUT through 70B (UE-LOGIN-C03), measured 2026-12-14 (nd-lang probe MPBS, docs/measurements/
+  lane-b-round7-2026-12-14.md section 5): the time line and `--EXIT--` as at the prompt, the call never comes back
+  and the terminal is logged out. Not built: the 70B door has no way to end the calling program with the log-out.
 - SET-TEMPORARY-FILE through 70B with a comma after the command word (ADA-INST-DD-A00,
   `SET-TEMPORARY-FILE,"(SYSTEM)INSTALL-ADA:TEMP"`): built 2026-12-14 for a name in quotes, as lane 2 gave it (MPBR
   case 03: nothing printed, P+1, the file made); a comma before a name not in quotes still stops by name.
