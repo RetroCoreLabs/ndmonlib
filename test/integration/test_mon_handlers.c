@@ -2793,6 +2793,36 @@ static void test_nd100_215B(void) {
               m50_mem[0421] == (uint16_t)(03400u | oi_b) && m50_mem[0420] == 0,
           "ND-100 215B RONNY's file to SYSTEM: skip, 003400B | index in words 11, 12, 17, word 16 0 (MONWE c)");
 
+    /* The work of one 215B does not grow with the folder: USERS.JSON is read a few times per call, not once
+     * per file (in a folder of 622 files each call took about 65 ms, nd-lang lane C, UE-RENAME-A01;
+     * docs/measurements/monb11-2026-12-14.md section 3). 60 more files of SYSTEM, numbered at the first call. */
+    {
+        char fname[64];
+        for (int k = 0; k < 60; k++) {
+            snprintf(path, sizeof path, "%s/SYSTEM/Q215-%02d.DATA", root, k);
+            f = fopen(path, "wb"); if (f) { fputs("x", f); fclose(f); }
+        }
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);   /* numbers the 60 new files */
+        check(r == MON_SUCCESS && c.skip == 1 && m50_mem[0413] == oi_a, "ND-100 215B after 60 more files: the same file");
+        const unsigned long before = mon_config_user_file_loads();
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        const unsigned long loads = mon_config_user_file_loads() - before;
+        check(r == MON_SUCCESS && c.skip == 1 && m50_mem[0413] == oi_a && loads <= 20u,
+              "ND-100 215B in a folder of 61 files reads USERS.JSON at most 20 times (10 here), not once per file");
+        unsigned oi_q = 9999;
+        check(mon_config_get_object_index("SYSTEM", "Q215-59:DATA", &di, &ui, &oi_q) && oi_q < 0200u,
+              "215B: the files put in by hand got numbers");
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_q);
+        check(r == MON_SUCCESS && c.skip == 1 && m50_mem[0401] == 050462 && m50_mem[0413] == oi_q,
+              "ND-100 215B of the last file put in by hand: its entry (Q2...), its index");
+        for (int k = 0; k < 60; k++) {
+            snprintf(fname, sizeof fname, "Q215-%02d:DATA", k);
+            (void)mon_config_forget_object_index("SYSTEM", fname);
+            snprintf(path, sizeof path, "%s/SYSTEM/Q215-%02d.DATA", root, k);
+            unlink(path);
+        }
+    }
+
     /* No file there, no such user, directory 1: 247B at P+1, the buffer not written */
     r = nd100_215(&ctx, &c, 0, 0200);
     check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0247 && c.d == 022 && c.t == 0 &&

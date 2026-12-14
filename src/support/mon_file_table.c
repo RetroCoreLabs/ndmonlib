@@ -1477,6 +1477,65 @@ static int name_type_order(const void* a, const void* b) {
  * not made through ndmonlib) gets one now, in name order, so the numbers do not hang on the
  * order the host lists a folder in. skip (a NAME:TYPE, or NULL) is left out: the file being
  * made, which gets its number after them. 0, or -1 when USERS.JSON could not be written. */
+/* The object indexes a user holds in USERS.JSON, read in one reading of the file
+ * (mon_config_object_index_table) and kept sorted by NAME:TYPE in capitals. Asking USERS.JSON once
+ * per file (mon_config_get_object_index reads the whole file each time) made 215B take about 65 ms a
+ * call in a folder of 622 files (nd-lang lane C, UE-RENAME-A01; docs/measurements/monb11-2026-12-14.md
+ * section 3). */
+typedef struct IndexEntry {
+    char key[100];
+    unsigned index;
+} IndexEntry;
+
+typedef struct IndexTable {
+    IndexEntry* e;
+    size_t n, cap;
+    int failed;
+} IndexTable;
+
+static void index_table_add(void* arg, const char* name_type, unsigned object_index) {
+    IndexTable* t = arg;
+    size_t k;
+    if (t->failed) return;
+    if (t->n == t->cap) {
+        size_t cap = t->cap ? t->cap * 2u : 64u;
+        IndexEntry* more = realloc(t->e, sizeof *more * cap);
+        if (!more) { t->failed = 1; return; }
+        t->e = more;
+        t->cap = cap;
+    }
+    for (k = 0; name_type[k] && k + 1u < sizeof t->e[t->n].key; k++)
+        t->e[t->n].key[k] = (char)toupper((unsigned char)name_type[k]);
+    t->e[t->n].key[k] = '\0';
+    t->e[t->n].index = object_index;
+    t->n++;
+}
+
+static int index_entry_order(const void* a, const void* b) {
+    return strcmp(((const IndexEntry*)a)->key, ((const IndexEntry*)b)->key);
+}
+
+/* 1 with the table filled and sorted; 0 when USERS.JSON or the user's list is not good, or no memory */
+static int index_table_load(const char* owner, IndexTable* t) {
+    memset(t, 0, sizeof *t);
+    if (!mon_config_object_index_table(owner, index_table_add, t) || t->failed) {
+        free(t->e);
+        memset(t, 0, sizeof *t);
+        return 0;
+    }
+    if (t->n > 1u) qsort(t->e, t->n, sizeof t->e[0], index_entry_order);
+    return 1;
+}
+
+/* The index of NAME:TYPE (any case) in the table, or NULL when it has none */
+static const IndexEntry* index_table_find(const IndexTable* t, const char* name_type) {
+    IndexEntry want;
+    size_t k;
+    for (k = 0; name_type[k] && k + 1u < sizeof want.key; k++) want.key[k] = (char)toupper((unsigned char)name_type[k]);
+    want.key[k] = '\0';
+    return t->n ? bsearch(&want, t->e, t->n, sizeof t->e[0], index_entry_order) : NULL;
+}
+
 static int number_unnumbered_files(const char* owner, const char* dir, const char* skip) {
     typedef char NameType[100];
     NameType* names;
@@ -1484,6 +1543,7 @@ static int number_unnumbered_files(const char* owner, const char* dir, const cha
     MonHostName* hn = NULL;
     size_t hn_n = 0, hi;
     int ok = 1;
+    IndexTable held;
     if (mon_hf_names(dir, &hn, &hn_n) != 0) return 0;
     names = malloc(sizeof *names * cap);
     if (!names) { mon_hf_names_free(hn); return -1; }
@@ -1503,10 +1563,16 @@ static int number_unnumbered_files(const char* owner, const char* dir, const cha
     }
     mon_hf_names_free(hn);
     qsort(names, n, sizeof names[0], name_type_order);
+    /* Only the files with no number yet go to mon_config_get_object_index, which hands the number out
+     * and writes it; the ones that have one are seen in one reading of USERS.JSON. When that reading
+     * fails, every file is asked as before (mon_config_get_object_index then gives its own 0). */
+    if (!index_table_load(owner, &held)) memset(&held, 0, sizeof held);
     for (i = 0; ok && i < n; i++) {
         unsigned di, ui, oi;
+        if (held.n && index_table_find(&held, names[i])) continue;
         if (!mon_config_get_object_index(owner, names[i], &di, &ui, &oi)) ok = 0;
     }
+    free(held.e);
     free(names);
     return ok ? 0 : -1;
 }
@@ -5767,12 +5833,26 @@ static int file_at_index(unsigned user_index, unsigned object_index, char owner[
                  " could not be read or written", call, owner);
         return delete_stop(why, why_max, text);
     }
+    /* every file has its number now: one reading of USERS.JSON gives them all (IndexTable) */
+    IndexTable held;
+    if (!index_table_load(owner, &held)) {
+        mon_hf_names_free(hn);
+        snprintf(text, sizeof text, "%s: no object index for a file of %s: " MON_CONFIG_USER_FILE
+                 " could not be read", call, owner);
+        return delete_stop(why, why_max, text);
+    }
+    (void)di;
+    (void)ui;
     for (hi = 0; hi < hn_n; hi++) {
         const char* const dname = hn[hi];
+        const IndexEntry* got;
         if (dname[0] == '.' || mon_xat_is_side_file(dname) || !strrchr(dname, '.')) continue;
         if ((size_t)snprintf(path, sizeof path, "%s/%s", dir, dname) >= sizeof path) continue;
         if (!host_name_type(path, name_type, sizeof name_type)) continue;
-        if (!mon_config_get_object_index(owner, name_type, &di, &ui, &oi)) {
+        got = index_table_find(&held, name_type);
+        if (got) oi = got->index;
+        if (!got) {
+            free(held.e);
             mon_hf_names_free(hn);
             snprintf(text, sizeof text, "%s: no object index for (%s)%s in " MON_CONFIG_USER_FILE, call, owner,
                      name_type);
@@ -5783,6 +5863,7 @@ static int file_at_index(unsigned user_index, unsigned object_index, char owner[
             break;
         }
     }
+    free(held.e);
     mon_hf_names_free(hn);
     return found[0] ? 0 : MON_ERR_OBJECT_ENTRY_NOT_USED;
 }

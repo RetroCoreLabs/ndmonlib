@@ -125,6 +125,21 @@ int mon_config_forget_object_index(const char* user, const char* name_type);
 /** A renamed file keeps its object index. Returns as mon_config_forget_object_index. */
 int mon_config_rename_object_index(const char* user, const char* name_type, const char* new_name_type);
 
+/** One "NAME:TYPE" (as stored, in capitals) and its object index, for mon_config_object_index_table. */
+typedef void (*MonObjectIndexFn)(void* arg, const char* name_type, unsigned object_index);
+
+/**
+ * Every object index the user holds in USERS.JSON, read in ONE reading of the file: fn is called once
+ * per file. Nothing is handed out or written. Returns 1 (also when the user has no list yet), or 0 when
+ * the file, the user or its list is not good (the cases where mon_config_get_object_index answers 0);
+ * fn is not called then.
+ */
+int mon_config_object_index_table(const char* user, MonObjectIndexFn fn, void* arg);
+
+/** How many times USERS.JSON has been read since the program started (for tests that count the
+ *  work a monitor call does, not its time). */
+unsigned long mon_config_user_file_loads(void);
+
 /** True when the user's entry says 0 pages reserved. */
 bool mon_config_user_has_no_pages(const char* user);
 

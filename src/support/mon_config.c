@@ -105,10 +105,18 @@ static void user_file_path(char* path, size_t size) {
 }
 
 /* The whole user file parsed; NULL when it is not there or is not valid JSON. */
+/* How many times USERS.JSON was read (mon_config_user_file_loads) */
+static unsigned long user_file_loads;
+
 static cJSON* load_user_file(void) {
     char path[MAX_ROOT_PATH + 32];
+    user_file_loads++;
     user_file_path(path, sizeof path);
     return mon_json_load_file(path, NULL);
+}
+
+unsigned long mon_config_user_file_loads(void) {
+    return user_file_loads;
 }
 
 /* The first entry of the "users" list whose name is the user (matched without regard
@@ -484,6 +492,34 @@ done:
         if (user_index) *user_index = ui;
         if (object_index) *object_index = obj;
     }
+    cJSON_Delete(root);
+    return result;
+}
+
+int mon_config_object_index_table(const char* user, MonObjectIndexFn fn, void* arg) {
+    cJSON* root;
+    cJSON* entry;
+    cJSON* objects;
+    cJSON* item;
+    unsigned di, ui, n;
+    int result = 0;
+    if (!user || !user[0] || !fn) return 0;
+    root = load_user_file();
+    entry = find_user(root, user);
+    if (!entry || !entry_indexes(entry, &di, &ui)) goto done;
+    objects = cJSON_GetObjectItemCaseSensitive(entry, "object_indexes");
+    if (objects && !cJSON_IsObject(objects)) goto done;   /* a broken list: no answer, as mon_config_get_object_index */
+    if (objects) {
+        cJSON_ArrayForEach(item, objects) {
+            if (!item->string || !json_object_index(item, &n)) goto done;
+        }
+        cJSON_ArrayForEach(item, objects) {
+            (void)json_object_index(item, &n);
+            fn(arg, item->string, n);
+        }
+    }
+    result = 1;
+done:
     cJSON_Delete(root);
     return result;
 }
