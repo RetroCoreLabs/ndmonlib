@@ -196,6 +196,21 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    /* Wait flag 0 on a device that is free: measured from an ND-100 program (nd-lang probe MONIR, lane 2, SYSTEM
+     * on terminal 1, 2026-12-14): device 1223B input part, the call NOTIS-IR-SW-G makes, came back at once at P+1
+     * with A 0, as with wait flag 1. So it is reserved at once here too. A busy device with wait flag 0 (SINTRAN
+     * would hold the program until it is free) was not measured and stops by name. */
+    if (a->WaitFlag == 0u && io_flag <= 1u && measured_device(device_no, io_flag) == 1 &&
+        mon_session()->rt_program == NULL) {
+        if (mon_reserve_device(device_no, (uint8_t)io_flag, false) != 0) {
+            mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program, wait flag 0: waiting for a busy "
+                                  "device was not measured");
+            return MON_ERROR;
+        }
+        a->Status = 0u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if (a->WaitFlag != 1u || io_flag > 1u || measured_device(device_no, io_flag) < 0) {
         mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program: this device, part or wait "
                               "flag was not measured");
