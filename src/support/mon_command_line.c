@@ -1003,6 +1003,7 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
  * - RONNY, answer N: every own file whose name the given name abbreviates (COMPS, mon_sintran_comps), of any type,
  *   deleted with nothing printed: QQY1,N took QQY1:TEMP and QQY12:TEMP (an exact name does not stop the walk), QQZ,N
  *   took QQZ1:TEMP and QQZ2:TEMP, QQNONE,N took nothing. SYSTEM's files of the same names stayed.
+ * - SYSTEM: !22D,N (INSTALL-UNIQ's own line, probe MPCA) printed CR LF, ILLEGAL CHARACTER IN PARAMETER, CR LF.
  * Not built, each stops by name: SYSTEM with files matching (the question per file on the terminal), another user
  * with an answer other than N or NO, a name with a user, directory, type or quotes, and other than two parameters.
  * A file the delete refuses (open, no access) stops by name too; the files before it are gone, as SINTRAN deletes
@@ -1021,6 +1022,9 @@ static int delete_user_files_from_program(const char* params, char* why, size_t 
                                 "name: not measured");
     const bool system = strcasecmp(mon_config_get_current_user(), "SYSTEM") == 0;
     if (system) {
+        /* INSTALL-UNIQ's line DELETE-USER-FILES !22D,N (probe MPCA, section 6): CR LF, ILLEGAL CHARACTER IN
+         * PARAMETER, CR LF. Only '!' was measured; other characters go to the look-up below. */
+        if (strchr(name, '!') != NULL) return refuse(MON_ERR_ILLEGAL_CHARACTER);
         const int r = mon_file_host_path(name, "", path, sizeof path, text, sizeof text);
         if (r == MON_ERR_NO_SUCH_FILE_NAME) return MON_COMMAND_DONE; /* no file matches: nothing printed */
         return no(why, why_max, "DELETE-USER-FILES through 70B as SYSTEM with files matching: the question for "

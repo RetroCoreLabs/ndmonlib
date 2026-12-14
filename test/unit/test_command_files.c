@@ -806,6 +806,8 @@ static void test_capitals(void) {
             mkdir(sys, 0700);
             mon_config_set_current_user("SYSTEM");
             expect_text(du, " QQVX,N", MON_COMMAND_DONE, "", "MPBV 05: no file starts QQVX: nothing printed");
+            expect_text(du, " !22D,N", MON_COMMAND_DONE, "\r\nILLEGAL CHARACTER IN PARAMETER\r\n",
+                        "MPCA 01: INSTALL-UNIQ's !22D,N as SYSTEM: ILLEGAL CHARACTER IN PARAMETER");
             file("SYSTEM", "QQV1.TEMP", "");
             file("SYSTEM", "QQV12.TEMP", "");
             check(run(du, " QQV1,N", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && exists("SYSTEM", "QQV1.TEMP") &&

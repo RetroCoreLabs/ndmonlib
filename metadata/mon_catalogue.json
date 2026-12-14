@@ -50,13 +50,13 @@
     "score": 124
    },
    {
-    "octal": "1B",
-    "name": "InByte",
-    "score": 35
-   },
-   {
     "octal": "70B",
     "name": "CallCommand",
+    "score": 36
+   },
+   {
+    "octal": "1B",
+    "name": "InByte",
     "score": 35
    },
    {
@@ -6104,6 +6104,10 @@
       {
        "what": "As RONNY (the run logged out and in again and started (SYSTEM)PMPBY / PMPBZ), D T X loaded 1 2 3, A the text: CREATE-FILE QQY1:TEMP,0, QQY12:TEMP,0, QQZ1:TEMP,0, QQZ2:TEMP,0 printed nothing, P+1; DELETE-USER-FILES QQY1,N deleted QQY1:TEMP and QQY12:TEMP (MPBY); DELETE-USER-FILES QQNONE,N deleted nothing and QQZ,N deleted QQZ1:TEMP and QQZ2:TEMP (MPBZ); each printed nothing, P+1, A D T X as loaded; SYSTEM's QQY and QQZ files stayed (ndtool -t of the packs). Built: another user with the answer N deletes every own file whose name the given name abbreviates, of any type",
        "evidence": "nd-lang tools/image/nd100-probes/MPBY.MAC and MPBZ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as RONNY, 2026-12-14 (nd-lang docs/measurements/lane-b-round9-2026-12-14.md section 5); INSTALL-UNIQ gives the command as a user other than SYSTEM"
+      },
+      {
+       "what": "As SYSTEM, D T X loaded 1 2 3, A the text: DELETE-USER-FILES !22D,N (the line INSTALL-UNIQ gives) printed CR LF, ILLEGAL CHARACTER IN PARAMETER, CR LF, P+1, A D T X as loaded (MPCA). Built for a name with ! as SYSTEM",
+       "evidence": "nd-lang tools/image/nd100-probes/MPCA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round9-2026-12-14.md section 6)"
       }
      ],
      "note": null
@@ -6325,11 +6329,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 35
+   "complexity": 36
   },
   {
    "octal": "71B",
