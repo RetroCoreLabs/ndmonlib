@@ -571,6 +571,12 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
             const MonCommandFn fn = mon_command_at_door(command, MON_DOOR_70B_ND100);
             if (fn) done = fn(rest, why, sizeof why);
             if (done == MON_COMMAND_WAIT) return hold_wait(ctx, call);
+            if (done == MON_COMMAND_END_PROGRAM) {
+                /* LOGOUT (logout_from_program, mon_command_line.c): the program ends with the log-out */
+                mon_end_program(ctx, "the program's 70B logged the terminal out");
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
             if (done == MON_COMMAND_DONE) {
                 mon_set_success(ctx);
                 return MON_SUCCESS;

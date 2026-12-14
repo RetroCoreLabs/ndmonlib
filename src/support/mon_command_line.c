@@ -886,6 +886,19 @@ static int run_logout(const Fields* f, const char* text, char* why, size_t why_m
     return mon_command_logout(text, why, why_max);
 }
 
+/* LOGOUT through 70B from an ND-100 program (UE-LOGIN-C03; nd-lang probe MPBS, lane 2, SYSTEM, the first program
+ * of the log-in, docs/measurements/lane-b-round7-2026-12-14.md section 5): the time line and --EXIT-- as LOGOUT at
+ * the prompt prints them, the call did not come back, and the terminal was logged out (ESCAPE then gave the header
+ * and ENTER). The same log-out as at the prompt (mon_command_logout): that terminal only. LOGOUT with a parameter
+ * from a program was not measured and stops by name. */
+static int logout_from_program(const char* params, char* why, size_t why_max) {
+    const char* p = params ? params : "";
+    while (*p == ' ') p++;
+    if (*p != '\0') return no(why, why_max, "LOGOUT from an ND-100 program with a parameter: not measured");
+    const int r = mon_command_logout(params, why, why_max);
+    return (r == MON_COMMAND_DONE) ? MON_COMMAND_END_PROGRAM : r;
+}
+
 static int run_enter(const Fields* f, const char* text, char* why, size_t why_max) {
     (void)f;
     return mon_command_enter(text, why, why_max);
@@ -3170,7 +3183,7 @@ static const Row rows[] = {
     {"WHO-IS-ON", PROMPT, NULL, run_who_is_on, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"TIME-USED", PROMPT, NULL, run_time_used, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"MODE", PROMPT, NULL, run_mode, {"INPUT FILE: ", "OUTPUT FILE: "}, false, false, mode_before_ask, JOB_ASKS, false},
-    {"LOGOUT", PROMPT, NULL, run_logout, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
+    {"LOGOUT", PROMPT | MON_DOOR_70B_ND100, logout_from_program, run_logout, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"ENTER", PROMPT, NULL, run_enter, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"CLEAR-PASSWORD", PROMPT, NULL, run_clear_password, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"CHANGE-PASSWORD", PROMPT, NULL, NULL, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},

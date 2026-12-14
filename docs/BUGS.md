@@ -164,7 +164,9 @@ Measured, not built (each still stops by name):
   with the file there (INST-BASY-I05 makes it first) not measured.
 - LOGOUT through 70B (UE-LOGIN-C03), measured 2026-12-14 (nd-lang probe MPBS, docs/measurements/
   lane-b-round7-2026-12-14.md section 5): the time line and `--EXIT--` as at the prompt, the call never comes back
-  and the terminal is logged out. Not built: the 70B door has no way to end the calling program with the log-out.
+  and the terminal is logged out. Built 2026-12-14 (lane B round 8): the same log-out as at the prompt
+  (mon_command_logout, that terminal only), then the program ends (MON_COMMAND_END_PROGRAM from the 70B door);
+  test test_sessions MPBS, 2 checks failed before. LOGOUT with a parameter from a program stops by name.
 - SET-TEMPORARY-FILE through 70B with a comma after the command word (ADA-INST-DD-A00,
   `SET-TEMPORARY-FILE,"(SYSTEM)INSTALL-ADA:TEMP"`): built 2026-12-14 for a name in quotes, as lane 2 gave it (MPBR
   case 03: nothing printed, P+1, the file made); a comma before a name not in quotes still stops by name.

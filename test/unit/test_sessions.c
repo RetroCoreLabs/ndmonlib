@@ -209,6 +209,26 @@ static void commands(void)
     check(told(HEADER), "a log-in on the same session after LOGOUT");
     typed(&l, "LANE3\r\r");
     check(mon_login_done(&l, true) == MON_LOGIN_IN && strcmp(s_a.user, "LANE3") == 0, "as another user");
+    /* LOGOUT through 70B from an ND-100 program (nd-lang probe MPBS, UE-LOGIN-C03's line, lane 2, SYSTEM, the
+     * first program of the log-in, docs/measurements/lane-b-round7-2026-12-14.md section 5): the time line and
+     * --EXIT--, the call did not come back and the terminal was logged out; the other terminal as it was */
+    {
+        MonContext c;
+        memset(&c, 0, sizeof c);
+        c.session = &s_a;
+        (void)mon_session_serve(&s_a);
+        mon_program_load(MON_CPU_ND100, "MPBS", 1);
+        s_n = 0;
+        s_out[0] = '\0';
+        check(mon_command_line_nd100(&c, "LOGOUT", 1, "70B") == MON_SUCCESS && c.program_ended &&
+              told(DATE "--EXIT--\r\n"), "MPBS: LOGOUT through 70B prints the time and --EXIT--, the program ends");
+        check(!s_a.logged_in && s_a.user[0] == '\0' && strcmp(s_b.user, "LANE2") == 0,
+              "MPBS: that terminal is logged out, the other is as it was");
+        mon_login_begin(&l, &s_a);
+        (void)told(HEADER);
+        typed(&l, "LANE3\r\r");
+        check(mon_login_done(&l, true) == MON_LOGIN_IN, "MPBS: a log-in again after it");
+    }
     s_n = 0;
     s_out[0] = '\0';
 }

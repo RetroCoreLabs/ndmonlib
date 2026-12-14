@@ -32,6 +32,8 @@ enum {
     MON_COMMAND_START_REENTRANT = 4, /* mon_command_program: the word names a reentrant subsystem;
                                      * mon_command_reentrant_found() says which, the caller starts
                                      * it from the subsystem's segment (why says so too)       */
+    MON_COMMAND_END_PROGRAM = 12,   /* through 70B from an ND-100 program: carried out, and the
+                                     * calling program ends there (the call does not come back) */
 };
 
 /* A list of commands, in order. nd500 = 0: every SINTRAN III command as HELP,,, listed them
