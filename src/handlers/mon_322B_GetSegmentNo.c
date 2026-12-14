@@ -15,6 +15,10 @@
  * loads (A=3 D=23447 X=2); T and X as loaded. The fetch and return are generated from the YAML
  * calling: block; this file holds the work part.
  *
+ * Lane 2 (probes MONSG4, MONSG5, nd-lang docs/measurements/core-round37-2026-12-14.md section 1, with S3CP): a word 0
+ * before the name and a byte 0 before it found the segment; three words 0 before it (10 characters), a word 0 inside
+ * it, 17B or a blank after the bytes 0 did not.
+ *
  * The names are the ones LOAD-REENTRANT-SEGMENT and DUMP-PROGRAM-REENTRANT gave (mon_segments.h,
  * SEGMENTS.JSON in the SINTRAN root); the RT LOADER's own commands are not there yet (BUGS.md M63). The worker in SINTRAN is GSGNO 041424B in 003-S3CP (L07
  * carve, NDInsight mon-analysis/322B-GetSegmentNo); its segment table walk is not carved in full.
@@ -39,7 +43,8 @@ MonResult mon_322B_GetSegmentNo(MonContext* ctx) {
  * Lane 2 (probes MONSG2, MONSG3): a name a segment has gave the skip return with the number in A
  * (S3CP 3, S3FS 6, S3SAVE 52B; DS1D 132B, DS2D 133B, DSD 134B after LOAD-REENTRANT-SEGMENT and
  * DUMP-PROGRAM-REENTRANT), D T X as loaded; 'ds1d' and 'S3CP ' (a blank before the apostrophe)
- * gave P+1 and A 177777B. */
+ * gave P+1 and A 177777B. Bytes 0 in front of the name are no characters to SINTRAN III (probes MONSG4,
+ * MONSG5, nd-lang core round 37): the name is compared the way the RT loader keeps it (mon_segment_number_sixbit). */
 MonResult mon_work_322B_GetSegmentNo(MonContext* ctx, MonArgs_322B* a) {
     char name[65];
     uint32_t n = a->SegmentName_len;
@@ -47,7 +52,7 @@ MonResult mon_work_322B_GetSegmentNo(MonContext* ctx, MonArgs_322B* a) {
     if (n > 64u) n = 64u;
     for (uint32_t i = 0; i < n; i++) name[i] = (char)(a->SegmentName[i] & 0177u);
     name[n] = '\0';
-    const int number = mon_segment_number(name, n);
+    const int number = mon_segment_number_sixbit(name, n);
     if (number >= 0) {
         mon_log(MON_LOG_INFO, "322B: segment '%s' is %oB", name, (unsigned)number);
         a->SegmentNumber = (uint16_t)number;

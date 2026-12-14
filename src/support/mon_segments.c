@@ -139,6 +139,27 @@ int mon_segment_number(const char* name, size_t len) {
     return -1;
 }
 
+/* The name as the RT loader's "DEFINED SEGMENT NAME" record keeps it (NDInsight SINTRAN/OS/11): each character AND
+ * 77B, right-justified base 64, in three words (at most 8 characters). -1 when longer. */
+static int64_t sixbit_value(const char* name, size_t len) {
+    if (len > 8u) return -1;
+    int64_t v = 0;
+    for (size_t i = 0; i < len; i++) v = (v << 6) | ((unsigned char)name[i] & 077u);
+    return v;
+}
+
+int mon_segment_number_sixbit(const char* name, size_t len) {
+    const int64_t want = sixbit_value(name, len);
+    if (want < 0) return mon_segment_number(name, len); /* more than 8 characters: matched exactly, as before */
+    if (want == 0) return -1;                           /* no characters: a name no segment has (MONSG 4, MONSG4 4) */
+    const MonSegmentTable* t = ready();
+    for (size_t i = 0; i < t->segment_count; i++) {
+        const size_t n = strlen(t->segments[i].name);
+        if (n > 0u && sixbit_value(t->segments[i].name, n) == want) return (int)t->segments[i].number;
+    }
+    return -1;
+}
+
 static bool number_used(const MonSegmentTable* t, unsigned n) {
     for (size_t i = 0; i < t->segment_count; i++)
         if (t->segments[i].number == n) return true;

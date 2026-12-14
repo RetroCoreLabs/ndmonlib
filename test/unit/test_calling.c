@@ -462,6 +462,37 @@ static void test_322B(void)
     c.a = 01000;
     check(run_nd100(&ctx, &c, 0322) == MON_ERROR && c.skip == 0 && c.a == 0177777,
           "ND-100 322B 'ds1d': P+1, A 177777B (MONSG3 4)");
+    /* Bytes 0 in the name (nd-lang probes MONSG4 and MONSG5 on lane 2, core round 37, with S3CP): SINTRAN III
+     * compares the name as the RT loader keeps it, each character AND 77B, base 64, at most 8 characters, so
+     * bytes 0 in front add nothing. A word 0 in front: the skip return; one byte 0 in front: the skip return;
+     * three words 0 in front (10 characters): P+1; a byte 0 inside the name: P+1; 0, 0, 0, 0, 0, 17B in front
+     * (the shape (NOTIS)WP-MAIN-N09 hands over when run from its :PROG file): P+1; a byte 0 and a blank in
+     * front: P+1. */
+    {
+        static const struct { uint16_t w[8]; int found; const char *what; } cases[] = {
+            {{0, 042123, 030504, 023400}, 1, "a word 0 before 'DS1D': the skip return, A 132B (MONSG4 2)"},
+            {{0104, 051461, 042047}, 1, "a byte 0 before 'DS1D': the skip return, A 132B (MONSG5 5)"},
+            {{0, 0, 0, 042123, 030504, 023400}, 0, "three words 0 before 'DS1D': P+1 (MONSG5 3)"},
+            {{042123, 0, 030504, 023400}, 0, "a word 0 inside 'DS1D': P+1 (MONSG5 1)"},
+            {{0, 0, 0, 0, 0, 017, 042123, 030504}, 0, "0 0 0 0 0 17B before 'DS1D': P+1 (MONSG4 1)"},
+            {{040, 042123, 030504, 023400}, 0, "a byte 0 and a blank before 'DS1D': P+1 (MONSG5 4)"},
+        };
+        for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+            nd100_init(&c);
+            memset(nd100_mem, 0, sizeof nd100_mem);
+            nd100_mem[01000] = 01010;
+            for (size_t k = 0; k < 8; k++) nd100_mem[01010 + k] = cases[i].w[k];
+            if (cases[i].w[7] != 0) nd100_mem[01010 + 8] = 023447; /* the apostrophe after a full 8 words */
+            c.a = 01000; c.d = 01111; c.t = 02222; c.x = 03333;
+            const MonResult r = run_nd100(&ctx, &c, 0322);
+            if (cases[i].found)
+                check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0132 && c.d == 01111
+                          && c.t == 02222 && c.x == 03333, cases[i].what);
+            else
+                check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0177777 && c.x == 03333,
+                      cases[i].what);
+        }
+    }
     mon_segments_forget();
 }
 

@@ -19883,6 +19883,10 @@
       {
        "what": "A name a segment has: the skip return, A the segment number, D T X as loaded (D 1111B, T 2222B, X 3333B kept): S3CP 3, S3FS 6, S3SAVE 52B on the lane-2 pack; DS1D 132B, DS2D 133B, DSD 134B after LOAD-REENTRANT-SEGMENT and DUMP-PROGRAM-REENTRANT, also after a new start. Matched exactly: S3CP with a blank before the apostrophe and ds1d in small letters gave P+1, A 177777B.",
        "evidence": "nd-lang tools/image/nd100-probes/MONSG2.MAC and MONSG3.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-04); nd-lang docs/measurements/reentrant-segments-2026-12-04.md"
+      },
+      {
+       "what": "Bytes 0 in the name, with S3CP (D T X as loaded each time): a word 0 before S3CP, and one byte 0 before it, gave the skip return with A 3; three words 0 before it (10 characters), a word 0 inside it, the words 0 0 0 0 0 17B before it, and a byte 0 then a blank before it gave P+1, A 177777B. Read: the name is compared as the RT loader keeps it, each character AND 77B, base 64, at most 8 characters, so bytes 0 in front add nothing.",
+       "evidence": "nd-lang tools/image/nd100-probes/MONSG4.MAC and MONSG5.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-14); nd-lang docs/measurements/core-round37-2026-12-14.md section 1"
       }
      ],
      "note": null
@@ -19927,11 +19931,16 @@
      "date": "2026-12-04",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 5
   },
   {
    "octal": "323B",

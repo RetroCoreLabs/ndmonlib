@@ -148,10 +148,18 @@ calling:
         evidence: nd-lang tools/image/nd100-probes/MONSG2.MAC and MONSG3.MAC, run with
           tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-04);
           nd-lang docs/measurements/reentrant-segments-2026-12-04.md
+      - what: 'Bytes 0 in the name, with S3CP (D T X as loaded each time): a word 0 before S3CP, and one
+          byte 0 before it, gave the skip return with A 3; three words 0 before it (10 characters), a
+          word 0 inside it, the words 0 0 0 0 0 17B before it, and a byte 0 then a blank before it gave
+          P+1, A 177777B. Read: the name is compared as the RT loader keeps it, each character AND 77B,
+          base 64, at most 8 characters, so bytes 0 in front add nothing.'
+        evidence: nd-lang tools/image/nd100-probes/MONSG4.MAC and MONSG5.MAC, run with
+          tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-14);
+          nd-lang docs/measurements/core-round37-2026-12-14.md section 1
     handler_check:
       ndmonlib: src/handlers/mon_322B_GetSegmentNo.c
       agrees: true
-      checked: '2026-12-04'
+      checked: '2026-12-14'
       note: 'ndmonlib keeps the names LOAD-REENTRANT-SEGMENT and DUMP-PROGRAM-REENTRANT give (SEGMENTS.JSON
         in the SINTRAN root); the RT LOADER commands are not there yet (ndmonlib BUGS.md M63).'
   nd500:
@@ -172,3 +180,9 @@ changes:
     new: 'form: skip_on_ok, error_reg: A; a second measured entry (names a segment has)'
     why: 'Lane 2 (probes MONSG2, MONSG3) gave the skip return with the number in A for a name a segment
       has; before, only names no segment has had been measured, which all came back at P+1.'
+  - date: '2026-12-14'
+    field: calling.nd100.measured
+    old: 'names matched exactly'
+    new: 'a third measured entry: bytes 0 before the name add nothing (MONSG4, MONSG5)'
+    why: '(NOTIS)WP-MAIN-N09 run from its file hands 322B a name with words 0 in front on sintranx; lane 2
+      found S3CP with a word 0 in front, which the exact match did not.'

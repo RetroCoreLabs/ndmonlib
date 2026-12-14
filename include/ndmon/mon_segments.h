@@ -116,6 +116,11 @@ typedef struct MonSegmentTable {
  * -1 when no segment has that name. Reads SEGMENTS.JSON the first time in a SINTRAN root. */
 int mon_segment_number(const char* name, size_t len);
 
+/* The same, the name compared the way SINTRAN III's GetSegmentNo (322B) compares it: each character AND 77B, base 64,
+ * at most 8 characters, so bytes 0 in front add nothing (nd-lang probes MONSG4, MONSG5 on lane 2). A name of more than
+ * 8 characters is matched exactly (only one such case was measured: three words 0 before 'S3CP', not found). */
+int mon_segment_number_sixbit(const char* name, size_t len);
+
 /* Gives segment `number` the name, in memory only (a front end's or a test's table); 0, or -1 when
  * the table is full or the name too long. */
 int mon_segment_set(const char* name, unsigned number);
