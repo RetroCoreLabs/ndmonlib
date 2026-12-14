@@ -375,18 +375,13 @@ same line is now printed and the program ended (command_ask in mon_command.c). T
 failed before. Still open: why the address is 2176B (below), and the next program's 321B function 7 after this end
 (ndmonlib notes a user break, as for ESCAPE elsewhere; not measured for this path).
 
-Where 2176B comes from: MPAY (ESCAPE at HOLD 1's TIME UNIT:) printed CR LF,
-`USER BREAK AT    2176B` and ended the program, so the address is printed for the probe's own ESCAPE (the doubt of
-round 26 is settled), but 2176B is not in the probe (its image ends below it). Resident code is there (commoncode
-002175B `SRB 10`, 002176B, just after ESCOP 002170B in SYMBOL-1-LIST); that the break address comes from it is NOT
-VALIDATED. Read 2026-12-14: the PCR of round 28's stop, 035606B, is normal page table 7 (bits 14-11), alternative 7,
-ring 2. Page table 7 is DPIT, and its pages 0 and 1 hold the micro-common, which is also in the other page tables
-(NDInsight SINTRAN/OS/30-SYSTEM-SEGMENTS-AND-PAGE-TABLES-BY-RELEASE.md, from the release information: DOC, not read
-live). In the carve that is the resident common code (segments-ref/SINTRAN-DATA_commoncode): 002165B is XEROP and
-002170B ESCOP (L07 SYMBOL-1-LIST), both go to 002174B `LDX 34`, 002175B `SRB 10` (store the register block of
-level 1), then 002176B. A level-1 program that runs SRB 10 itself stores P = 002176B, which would give the printed
-address: NOT VALIDATED (the live words at 002176B in page table 7 were not read). A breakpoint at 002176B with no
-condition stopped on lane 2 after the log-in, before the probe ran, so that address also runs outside ESCAPE.
+Where 2176B comes from (carved 2026-12-14, NDInsight L07 re/kernel-carving/TERMINAL-ESCAPE/README.md section 5): S3CP
+prints USER BREAK AT with word 0 (P) of the escape block ESCBL 144330B (S3CP 050135-050141). ESCOP 002170B fills ESCBL
+with SRB 10 at 002175B on the program's own level, which writes P = 002176B. ESCER 042314B then copies the program's P
+(input datafield word 25, DBABDR in ND-60.062.01) over it, except when CMDFF 144326B is not 0 or when COBST 144324B is 0
+and input datafield word 22 is 1 or 12 (042335-042360). At a 70B question the copy is not made, so ESCOP's own 002176B
+is printed; mon_command.c now prints that named value (MON_L07_ESCOP_SRB_P). Still open: which of the two exceptions
+holds at a 70B question (a live read of CMDFF and word 22 at the ESCAPE on lane 2).
 Also open: an empty answer to NO. OF UNITS:, a comma in the answer of any command but OPERATOR and HOLD,
 and how long HOLD waits after an answer with a comma (the body's 104B with the two numbers, not timed).
 

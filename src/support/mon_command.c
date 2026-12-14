@@ -30,6 +30,11 @@
 #include <stdlib.h> /* strtoul */
 #include <string.h>
 #include <strings.h> /* strcasecmp */
+
+/* The P word that ESCOP's SRB 10 (L07 resident common code 002175B) stores into the escape block ESCBL
+ * 144330B: the address after the SRB. S3CP prints it in USER BREAK AT when ESCER does not copy the program's
+ * P over it (NDInsight re/kernel-carving/TERMINAL-ESCAPE/README.md section 5). */
+#define MON_L07_ESCOP_SRB_P 02176u
 #include <unistd.h>
 #include <ctype.h> /* toupper */
 
@@ -407,13 +412,21 @@ static MonResult command_ask(MonContext* ctx, const char* call) {
             /* Lane 2: CR LF, "USER BREAK AT    2176B", CR LF, and the program ended, for ESCAPE at TIME UNIT:
              * (nd-lang probes MPAM, MPAO, MPAY), at MESSAGE: (M33E) and at NO. OF UNITS: (M33F); the same 2176B
              * with the program's 70B at different places (nd-lang docs/measurements/mon33-lane2-2026-12-14.md).
-             * 2176B is the P of the command processor's code that waits for the answer (a breakpoint there
-             * stopped with PCR 035606B, ring 2; round28-lane2-2026-12-13.md), not the program's address. The
-             * last error was already noted as a user break by mon_call_line_read, as for ESCAPE elsewhere;
-             * the next program's 321B function 7 after this end was not measured on its own (BUGS.md M136). */
-            snprintf(reason, sizeof reason, "%s from an ND-100 program: ESCAPE at the question of %s, USER BREAK "
-                     "AT 2176B", call, s->command_ask_name);
-            mon_print_error_line("USER BREAK AT    2176B");
+             * Why 2176B (L07 carve, NDInsight re/kernel-carving/TERMINAL-ESCAPE/README.md section 5): S3CP
+             * prints USER BREAK AT with word 0 (P) of the escape block ESCBL 144330B (S3CP 050135-050141).
+             * ESCOP 002170B fills that block with SRB 10 at 002175B on the program's own level, so its P word is
+             * 002176B, the address after the SRB. ESCER 042314B then puts the program's P from the terminal
+             * datafield (input datafield word 25) over it, except when CMDFF 144326B is not 0 or when COBST
+             * 144324B is 0 and input datafield word 22 is 1 or 12 (042335-042360). At a 70B question the copy is
+             * not made, so the line shows ESCOP's own 002176B. Which of the two exceptions holds there is
+             * not read (BUGS.md M136). The last error was already noted as a user break by mon_call_line_read,
+             * as for ESCAPE elsewhere; the next program's 321B function 7 after this end was not measured on its
+             * own (BUGS.md M136). */
+            char line[40];
+            snprintf(line, sizeof line, "USER BREAK AT%8oB", (unsigned)MON_L07_ESCOP_SRB_P);
+            snprintf(reason, sizeof reason, "%s from an ND-100 program: ESCAPE at the question of %s, %s", call,
+                     s->command_ask_name, line);
+            mon_print_error_line(line);
             mon_end_program(ctx, reason);
             mon_set_success(ctx);
             return MON_SUCCESS;
