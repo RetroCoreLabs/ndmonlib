@@ -8444,7 +8444,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_122B_ReserveResource.c",
-   "stop_sites": 6,
+   "stop_sites": 7,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -8565,7 +8565,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 14
+   "complexity": 15
   },
   {
    "octal": "123B",
