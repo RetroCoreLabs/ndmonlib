@@ -8,6 +8,25 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M139 - 323B: a page a reentrant subsystem's first call leaves out of its areas is "not in memory"; NOTIS-BG stops there (open, 2026-12-14)
+
+What SINTRAN III does (lane 2, nd-lang `tools/image/lane2-commands/NBG.cmds` on a copy of ND5000.IMG with user
+NOTIS and the sintranx test root's BG-UI0/1/2-EN-C04:PROG and BG-148-EN-C04:NDPF): NOTIS-BG made as
+BG-100-DUMP-C:MODE makes it (segments 132B-134B, 120, 57 and 60 pages, LOGAD 100B, FLAG 121B, the same as
+sintranx makes), started, terminal type answered 93: it draws its menu ("Cannot find the BG-PRINTERS file ...",
+"BG: Create  Work-area  Archive  Services"). No USER-ENVIRONMENT is needed for that.
+
+What this library does (sintranx build-20261214-0058, MON log of the same start): NOTIS-BG's first 323B is its
+own segment over (0, 77B) and (110B, 60B), clear flag 1 (subsystem_first). Call page 101B (data address
+002000B) is in neither area and was not written, so swap_never_written makes its entry "not in memory". Call #96,
+117B ReadFromFile of file 100B into 002000B, answers 22B (MON_ERR_NO_SUCH_PAGE), and the program then stops:
+"page fault at P=032371B, address 002000B". NOTIS-DRAW-B stops the same way (P=143740B, address 002000B).
+
+Not known: what such a page holds on SINTRAN III. The five-page probes MONSV/MONSW/MONSX read "words no one
+wrote" there, and the program runs on. Where SINTRAN's page fault takes the page from (the program's swap file,
+never written) is not carved, and neither is file 100B's 22B. Next: carve the page-fault path after SPLRE (the
+5PAGF handling for a page whose entry REPT cleared), and measure what NOTIS-BG's 117B of file 100B gets on lane 2.
+
 ## M140 - Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number built; TERMINAL-STATUS, DELETE-USERS-FILES, 273B and the rest open (open, 2026-12-14)
 
 Measured on lane 2 (nd-lang probes MPAZ and MONRK, command files M31A as LANE2 and M31B as SYSTEM,
