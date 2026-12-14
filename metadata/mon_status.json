@@ -5,8 +5,8 @@
   "total": 243,
   "counts": {
     "VALIDATED": 20,
-    "IN_PROGRESS": 111,
-    "NOT_IMPLEMENTED": 112
+    "IN_PROGRESS": 112,
+    "NOT_IMPLEMENTED": 111
   },
   "mismatch_count": 0,
   "handlers": [
@@ -100,14 +100,14 @@
       "decimal": 5,
       "short_name": "RDISK",
       "long_name": "ReadScratchFile",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_5B_ReadScratchFile",
       "source_file": "src/handlers/mon_5B_ReadScratchFile.c",
-      "loc": 6,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 14,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
       "description": "Reads randomly from the scratch file. One block is transferred. There is one scratch file connected"

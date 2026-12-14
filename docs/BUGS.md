@@ -27,7 +27,7 @@ Open:
   host file is cut, as after 73B) was not measured.
 - The ND-500 120B entry at block -1: not measured, unchanged.
 
-## M140 - Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number and 273B built; TERMINAL-STATUS, DELETE-USERS-FILES and the rest open (open, 2026-12-14)
+## M140 - Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number, 273B and 5B built; TERMINAL-STATUS, DELETE-USERS-FILES and the rest open (open, 2026-12-14)
 
 Measured on lane 2 (nd-lang probes MPAZ and MONRK, command files M31A as LANE2 and M31B as SYSTEM,
 docs/measurements/round31-lane2-2026-12-14.md). Built, each with its test (12 checks failed before):
@@ -46,6 +46,10 @@ docs/measurements/round31-lane2-2026-12-14.md). Built, each with its test (12 ch
   026B for directory 1 (215B gives 247B there). The file is found by mon_file_name_at in the file layer, the
   same search as 215B. Still stops by name: a caller other than SYSTEM, a directory above 1, a remote file
   (bit 15 of A), the ND-500 form. Test test_nd100_273B: 9 checks failed before.
+- 5B ReadScratchFile from an ND-100 program (OEB-BCKUP-A00 after 273B), round 32 (nd-lang probe MONRS): T the
+  block, X the area; it is 7B ReadBlock of file 100B, the terminal scratch file, with the block size 76B set
+  (block 0 after 6B, a block never written, 022B for 7777B and 177777B, 100B words after 76B 100B). Built as 7B's
+  work part; the ND-500 form stops by name. 4 checks failed before.
 
 Measured, not built (each still stops by name):
 - TERMINAL-STATUS (INSTALL-FH-C01 gives TERM-STAT,,,, through 70B). From a program as SYSTEM: CR LF, then
@@ -64,7 +68,6 @@ Measured, not built (each still stops by name):
   `DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE`, CR LF; P+1. The form INST-BASY-I05 gives (a name and a TEMP file)
   was not measured.
 - 167B AttachSegment (GRAFS:BPUN, A the address of the segment number): not measured; reentrant segments.
-- 5B ReadScratchFile: OEB-BCKUP-A00 now stops at 273B before it; the ND-100 form is not measured.
 
 ## M139 - 323B: a page a reentrant subsystem's first call leaves out of its areas, never written (fixed 72b5ad5; parts open, 2026-12-14)
 

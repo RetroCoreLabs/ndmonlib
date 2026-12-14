@@ -7,6 +7,7 @@ MonNd100Entry const mon_nd100_calls[MON_ND100_CALLS] = {
     [02] = mon_nd100_2B,
     [03] = mon_nd100_3B,
     [04] = mon_nd100_4B,
+    [05] = mon_nd100_5B,
     [07] = mon_nd100_7B,
     [010] = mon_nd100_10B,
     [011] = mon_nd100_11B,

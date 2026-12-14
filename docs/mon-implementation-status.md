@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 20 | 8.2% |
-| In progress | 111 | 45.7% |
-| Stub | 112 | 46.1% |
+| In progress | 112 | 46.1% |
+| Stub | 111 | 45.7% |
 | **Total** | **243** | 100% |
 
 Status values:
@@ -58,13 +58,14 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
 
-## In progress - 111
+## In progress - 112
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
 | `1B` | InByte (INBT) | In progress | 270 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | In progress | 120 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
+| `5B` | ReadScratchFile (RDISK) | In progress | 14 | `mon_5B_ReadScratchFile` |  |
 | `7B` | ReadBlock (RPAGE) | In progress | 32 | `mon_7B_ReadBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `10B` | WriteBlock (WPAGE) | In progress | 32 | `mon_10B_WriteBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `14B` | ClearOutBuffer (COBUF) | In progress | 19 | `mon_14B_ClearOutBuffer` |  |
@@ -174,11 +175,10 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 112
+## Stub - 111
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `5B` | ReadScratchFile (RDISK) | Stub | 6 | `mon_5B_ReadScratchFile` |  |
 | `6B` | WriteScratchFile (WDISK) | Stub | 7 | `mon_6B_WriteScratchFile` |  |
 | `23B` | In8Bytes (B8INB) | Stub | 6 | `mon_23B_In8Bytes` |  |
 | `26B` | GetLastByte (LASTC) | Stub | 6 | `mon_26B_GetLastByte` |  |

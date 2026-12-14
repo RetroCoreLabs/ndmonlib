@@ -2721,7 +2721,7 @@ void mon_register_all_handlers(void) {
         "Reads randomly from the scratch file. One block is transferred. There is one scratch file connected ",  /* Description */
         "[I] BlockNumber (INTEGER): Block number to start reading from. First block is 0.\\n[O] DataDestination (ARRAY): Buffer address for the transferred data (256 words / 512 bytes).",  /* Parameter details */
         mon_5B_ReadScratchFile,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
     mon_register_ex(

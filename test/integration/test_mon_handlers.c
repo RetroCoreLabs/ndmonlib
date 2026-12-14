@@ -3022,6 +3022,35 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && m50_mem[02000] == 01000 &&
                   m50_mem[02001] == 01001 && m50_mem[02377] == 01377 && m50_mem[02400] == 07777,
               "ND-100 7B scratch block 0: skip, the 400B words written, the word after them untouched (MONPF 02)");
+        /* 5B ReadScratchFile (nd-lang probe MONRS): T the block, X the area; 7B of file 100B */
+        for (uint16_t w = 0; w < 0402; w++) m50_mem[02000 + w] = 052525;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 052525; c.t = 0; c.x = 02000; c.d = 03777; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 05;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 052525 && c.t == 0 &&
+                  c.x == 02000 && c.d == 03777 && m50_mem[02000] == 01000 && m50_mem[02377] == 01377 &&
+                  m50_mem[02400] == 052525,
+              "ND-100 5B block 0: skip, A T X as loaded, the 400B words 10B wrote, the word after kept (MONRS 02)");
+        static const uint16_t past[] = { 07777, 0177777 };
+        for (size_t k = 0; k < 2; k++) {
+            m50_mem[02000] = 052525;
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.t = past[k]; c.x = 02000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 05;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 022 &&
+                      m50_mem[02000] == 052525,
+                  "ND-100 5B block 7777B, 177777B: 022B at P+1, the area kept (MONRS 05, 06)");
+        }
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0100; c.a = 0100; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 076;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS, "ND-100 76B 100B, 100B words");
+        for (uint16_t w = 0; w < 0402; w++) m50_mem[02000 + w] = 052525;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0; c.x = 02000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 05;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && m50_mem[02077] == 01077 &&
+                  m50_mem[02100] == 052525,
+              "ND-100 5B after 76B 100B words: 100B words read, the rest kept (MONRS 07)");
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = 0100; c.a = 0400; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 076;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS, "ND-100 76B 100B, 400B words again");
         static const struct { uint16_t mon, t, code; } bad[] = { {07, 0101, 0132}, {07, 1, 0133}, {010, 0101, 0132} };
         for (size_t k = 0; k < sizeof bad / sizeof bad[0]; k++) {
             memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
