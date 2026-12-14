@@ -55,6 +55,11 @@
     "score": 35
    },
    {
+    "octal": "70B",
+    "name": "CallCommand",
+    "score": 30
+   },
+   {
     "octal": "321B",
     "name": "UEAdministrator",
     "score": 30
@@ -63,11 +68,6 @@
     "octal": "343B",
     "name": "Configuration",
     "score": 29
-   },
-   {
-    "octal": "70B",
-    "name": "CallCommand",
-    "score": 28
    },
    {
     "octal": "50B",
@@ -6040,6 +6040,10 @@
       {
        "what": "D T X loaded 1 2 3, A the text: DATCL printed the date line (\" 09.34.24     16 DECEMBER   1988\") with no CR LF before or after it; CONNECT-FILE QQJ2:DATA  90D RX printed nothing and opened the file as 132B (MPBK: another file asked for 132 then got an empty line and FILE NUMBER ALREADY USED, for 133 nothing); the same CONNECT-FILE again: an empty line and FILE NUMBER ALREADY USED; a file not there: NO SUCH FILE NAME; each at P+1 with D T X as loaded",
        "evidence": "nd-lang tools/image/nd100-probes/MPBJ.MAC and MPBK.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, 2026-12-14 (nd-lang docs/measurements/lane-b-round5-2026-12-14.md); the lines NEW-SYSTEM and UE-RUN-C03 give"
+      },
+      {
+       "what": "D T X loaded 1 2 3, A the text: an empty text (the apostrophe alone) and three spaces printed nothing, each at P+1 with A D T X as loaded (MPBM); seven 0 bytes before the apostrophe (the text of UE-LOGIN-NO-B00) the same (MPBN); APP-SPOO HELP, spaces, (ND-OP)XEROX:INIT,1, and APP-SPOO HELP QQL1:DATA,1, (the file there): an empty line and NO SUCH FILE NAME, P+1, D T X as loaded; APP-SPOO LINE-PRINTER QQL1:DATA,1, printed TEXT (TERMINATED WITH '): and waited for the text (MPBL). Only the empty text and the spaces are built; APPEND-SPOOLING-FILE still stops by name (its body APPES 163235B in S3FS is not carved; ndmonlib BUGS M145)",
+       "evidence": "nd-lang tools/image/nd100-probes/MPBM.MAC, MPBN.MAC and MPBL.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, 2026-12-14 (nd-lang docs/measurements/lane-b-round6-2026-12-14.md); the lines UE-LOGIN-NO-B00 and FONTLOAD give"
       }
      ],
      "note": null
@@ -6083,6 +6087,11 @@
     "shell_mode_only": null
    },
    "bugs": [
+    {
+     "id": "M145",
+     "title": "70B APPEND-SPOOLING-FILE from an ND-100 program: measured on lane 2, not built (open, 2026-12-14)",
+     "state": "open"
+    },
     {
      "id": "M140",
      "title": "Round 31 of the test system: CLEAR-DEVICE, 70B SET-LOCAL-MODE and RELEASE-DIRECTORY, 67B by the own number, 273B and 5B built; TERMINAL-STATUS, DELETE-USERS-FILES and the rest open (open, 2026-12-14)",
@@ -6206,11 +6215,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 28
+   "complexity": 30
   },
   {
    "octal": "71B",

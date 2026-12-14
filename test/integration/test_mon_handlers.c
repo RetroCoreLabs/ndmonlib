@@ -3448,6 +3448,29 @@ static void test_nd100_50B(void) {
                       "printed, P+1, A D T X as loaded (MONNC, MONND)");
             }
         }
+        /* nd-lang probe MPBM on lane 2 (2026-12-14, docs/measurements/lane-b-round6-2026-12-14.md): an empty text (the
+         * apostrophe alone) and three spaces; probe MPBN: seven 0 bytes and the apostrophe (words 0 0 0 47B), the
+         * 70B text of UE-LOGIN-NO-B00 (read in its call on sintranx). Each printed nothing, P+1, A D T X as loaded,
+         * nothing started */
+        {
+            static const char* const em[] = {"'", "   '", NULL};
+            for (size_t k = 0; k < 3u; k++) {
+                if (em[k]) {
+                    m50_text(03200, em[k]);
+                } else {
+                    m50_mem[03200] = 0; m50_mem[03201] = 0; m50_mem[03202] = 0; m50_mem[03203] = 047;
+                }
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 03200; c.d = 1; c.t = 2; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                MonResult r70 = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                check(r70 == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && !ctx.program_ended &&
+                          c.a == 03200 && c.d == 1 && c.t == 2 && c.x == 3 && out_text[0] == '\0',
+                      "ND-100 70B an empty text, spaces only or 0 bytes: nothing printed, P+1, A D T X as loaded (MPBM, MPBN)");
+            }
+        }
         /* nd-lang probes MONSK 01 and 04, MONSL, MONSN (lane 2, 2026-12-09): a text that begins with two
          * spaces - "  SABLE-ESCAPE-FUNCTION," as the game SKATTEJAKT passes it, and "  DISABLE-ESCAPE-FUNCTION,"
          * - printed nothing, back at P+1 with A D T X as loaded, and ESCAPE still broke the program after it:

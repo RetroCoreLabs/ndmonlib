@@ -255,6 +255,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONNC.MAC and MONND.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-11 (nd-lang docs/measurements/moncall-70b-lookup-lane2-2026-12-11.md); ndmonlib BUGS M120'
       - what: 'D T X loaded 1 2 3, A the text: DATCL printed the date line (" 09.34.24     16 DECEMBER   1988") with no CR LF before or after it; CONNECT-FILE QQJ2:DATA  90D RX printed nothing and opened the file as 132B (MPBK: another file asked for 132 then got an empty line and FILE NUMBER ALREADY USED, for 133 nothing); the same CONNECT-FILE again: an empty line and FILE NUMBER ALREADY USED; a file not there: NO SUCH FILE NAME; each at P+1 with D T X as loaded'
         evidence: 'nd-lang tools/image/nd100-probes/MPBJ.MAC and MPBK.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, 2026-12-14 (nd-lang docs/measurements/lane-b-round5-2026-12-14.md); the lines NEW-SYSTEM and UE-RUN-C03 give'
+      - what: 'D T X loaded 1 2 3, A the text: an empty text (the apostrophe alone) and three spaces printed nothing, each at P+1 with A D T X as loaded (MPBM); seven 0 bytes before the apostrophe (the text of UE-LOGIN-NO-B00) the same (MPBN); APP-SPOO HELP, spaces, (ND-OP)XEROX:INIT,1, and APP-SPOO HELP QQL1:DATA,1, (the file there): an empty line and NO SUCH FILE NAME, P+1, D T X as loaded; APP-SPOO LINE-PRINTER QQL1:DATA,1, printed TEXT (TERMINATED WITH ''): and waited for the text (MPBL). Only the empty text and the spaces are built; APPEND-SPOOLING-FILE still stops by name (its body APPES 163235B in S3FS is not carved; ndmonlib BUGS M145)'
+        evidence: 'nd-lang tools/image/nd100-probes/MPBM.MAC, MPBN.MAC and MPBL.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, 2026-12-14 (nd-lang docs/measurements/lane-b-round6-2026-12-14.md); the lines UE-LOGIN-NO-B00 and FONTLOAD give'
     available: true
     params:
       - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, page: 99, example: mac, note: 'LDA (CMND'}}
@@ -381,3 +383,8 @@ changes:
     old: (DATCL and CONNECT-FILE from an ND-100 program stopped by name)
     new: 'MPBJ, MPBK: DATCL prints the date line with no CR LF; CONNECT-FILE with 90D (132B), FILE NUMBER ALREADY USED, NO SUCH FILE NAME'
     why: 'NEW-SYSTEM stopped at DATCL and UE-RUN-C03 at CONNECT-FILE ... 90D RX (nd-lang test system, phase 5)'
+  - date: '2026-12-14'
+    field: calling.nd100.measured
+    old: (an empty text and spaces only stopped by name; APPEND-SPOOLING-FILE not measured)
+    new: 'MPBM, MPBN: an empty text, spaces only and 0 bytes print nothing, P+1; MPBL: APPEND-SPOOLING-FILE with HELP as the peripheral file: NO SUCH FILE NAME'
+    why: 'UE-LOGIN-NO-B00 and FONTLOAD stopped there (nd-lang test system, phase 1, lane B round 6)'

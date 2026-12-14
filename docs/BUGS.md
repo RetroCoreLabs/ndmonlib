@@ -8,6 +8,18 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M145 - 70B APPEND-SPOOLING-FILE from an ND-100 program: measured on lane 2, not built (open, 2026-12-14)
+
+FONTLOAD (test system, phase 1) gives `APP-SPOO <the name typed>, spaces, (ND-OP)XEROX:INIT,1, ` through 70B.
+Measured on lane 2 (nd-lang probe `MPBL`, SYSTEM, `docs/measurements/lane-b-round6-2026-12-14.md`): with HELP as
+the peripheral file name an empty line and NO SUCH FILE NAME, P+1, also when the file to print exists;
+`APP-SPOO LINE-PRINTER QQL1:DATA,1,` printed `TEXT (TERMINATED WITH '): ` and waited for the text.
+
+- **Built:** nothing; the command still stops by name.
+- **Open:** all of it. The body is APPES 163235B in S3FS (L07 `segments-ref/006-S3FS/006-S3FS.asm`), not carved:
+  how it looks up the peripheral file (HELP:PROG exists under SYSTEM on lane 2, yet HELP was not found), which
+  parameter is checked first, the spooling queue entry it makes. Carve APPES first, then build.
+
 ## M142 - Round 11 stops: 104B count 0 with a bad unit and 67B of other terminals built; the rest open (open, 2026-12-14)
 
 Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, private pack copy, SYSTEM on terminal 1), nd-lang probes

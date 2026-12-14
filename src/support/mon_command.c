@@ -505,7 +505,11 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
     while (*p && *p != ' ' && *p != ',') p++;
     vlen = (size_t)(p - verb);
     rest = p;   /* the started program's device 0 begins with the space after the name */
-    if (vlen == 0 || vlen >= sizeof name) {
+    /* An empty text (the apostrophe alone), spaces only, and 0 bytes before the apostrophe (UE-LOGIN-NO-B00 gives
+     * seven; the line read here ends at the first 0 byte, so it comes as an empty text) go on to SINCO below,
+     * which finds the line empty: lane 2 printed nothing, P+1, A D T X as loaded (nd-lang probes MPBM and MPBN,
+     * 2026-12-14). A text that starts with a comma was not measured. */
+    if ((vlen == 0 && *p != '\0') || vlen >= sizeof name) {
         snprintf(reason, sizeof reason, "%s from an ND-100 program: '%.60s' (an empty name or a "
                  "name this long) was not measured", call, line ? line : "");
         mon_request_halt(ctx, reason);
