@@ -303,7 +303,19 @@ Measured, not built (each still stops by name):
   N deletes every own file whose name the given name abbreviates, of any type, and prints nothing: QQY1,N took
   QQY1:TEMP and QQY12:TEMP, QQZ,N took QQZ1:TEMP and QQZ2:TEMP. This differs from the prompt measurement above
   (DUFA,N as LANE2 kept DUFAB:DATA); that one was not repeated, so which rule the prompt follows is open.
-  Still stop by name: SYSTEM with files matching, another user with Y.
+  Settled 2026-12-14 (lane B round 10, nd-lang probe MPCB, docs/measurements/lane-b-round10-2026-12-14.md section 3):
+  as RONNY, DUFA,N with DUFA:DATA and DUFAB:DATA there deleted both, through 70B and at the @ prompt alike (one
+  lane-2 run of each, ndtool -t of the packs), as MON lane round 32 also found at the prompt as LANE2. The round 31
+  reading above was wrong; the rule built in 7be7442 is the one lane 2 follows.
+  Built (2026-12-14, probes MPCC and MPCC2, section 2 of the same page): SYSTEM with files matching. The first
+  file's line with no question (the line's N its answer), then `FILE n : ...;1? ` per further file on the terminal
+  through the 70B question path (command_ask, the door called again with each answer). Y, y, YES, " Y" delete; N,
+  NO and RETURN alone keep; X prints CR LF and `? ` and reads again; ESCAPE gives USER BREAK AT 2176B with the
+  earlier answers done. Test test_command_files: 8 checks failed before.
+  Still stop by name: SYSTEM with Y on the line, an answer other than Y, YE, YES, N, NO, RETURN or X, another user
+  with Y or typed answers. Open: how SINTRAN answers such a question for a program with no terminal (RT, batch) is
+  neither measured nor carved (YESNO 040101B only matches the answer; where the line is read was not followed),
+  and what ndmonlib's 70B question path does there was not checked.
 - LIST-DIRECTORIES-ENTERED through 70B (INST-BASY-I05): ",TERMINAL" printed CR LF, CR LF,
   `DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE`, CR LF; P+1. The form INST-BASY-I05 gives, measured 2026-12-14 with a
   file that is not there (nd-lang probe MPBR case 02, docs/measurements/lane-b-round7-2026-12-14.md section 4):

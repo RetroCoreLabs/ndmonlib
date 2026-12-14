@@ -160,6 +160,11 @@ MonCommandFn mon_command_at_door(const char* command, unsigned door);
  * gave; MON_COMMAND_NOT_SUPPORTED, why set, for a command whose empty answer was not measured. */
 int mon_command_empty_answer_nd100(const char* command, char* why, size_t why_max);
 
+/* 1 when an empty answer (only RETURN) to command's question through 70B is one more parameter, added to the
+ * others and the command called again, as any answer is: DELETE-USERS-FILES, where RETURN alone kept the file
+ * asked about and the next was asked (nd-lang probe MPCC2, docs/measurements/lane-b-round10-2026-12-14.md). */
+int mon_command_empty_answer_is_parameter_nd100(const char* command);
+
 /* 1 when command is HOLD and params (the parameters given so far) are one decimal count from 1 to 32767:
  * an empty answer to TIME UNIT: then gives the command body's 104B unit 0 (nd-lang probe MPAW). */
 int mon_command_hold_empty_unit_nd100(const char* command, const char* params);

@@ -810,9 +810,77 @@ static void test_capitals(void) {
                         "MPCA 01: INSTALL-UNIQ's !22D,N as SYSTEM: ILLEGAL CHARACTER IN PARAMETER");
             file("SYSTEM", "QQV1.TEMP", "");
             file("SYSTEM", "QQV12.TEMP", "");
-            check(run(du, " QQV1,N", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && exists("SYSTEM", "QQV1.TEMP") &&
+            check(run(du, " QQV1,Y", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && exists("SYSTEM", "QQV1.TEMP") &&
                       exists("SYSTEM", "QQV12.TEMP"),
-                  "MPBV 03: files match: the question per file is not built, stops by name, nothing deleted");
+                  "SYSTEM with Y on the line and files matching: not measured, stops by name, nothing deleted");
+            /* SYSTEM with files matching (nd-lang probes MPCC, MPCC2, lane B round 10,
+             * docs/measurements/lane-b-round10-2026-12-14.md section 2): the first file's line with no "? " (the
+             * line's N its answer: kept), then each further file asked "FILE n : ...;1? " on the terminal. The 70B
+             * door is called again with each answer added (command_ask). Y, YES, y, " Y" delete; N, NO and RETURN
+             * alone keep; X is asked again with CR LF "? ". */
+            {
+                char nm[32];
+                unsigned num[7];
+                for (int i = 1; i <= 6; i++) {
+                    (void)snprintf(nm, sizeof nm, "QQC%d.TEMP", i);
+                    file("SYSTEM", nm, "");
+                }
+                char want[200], line[200];
+                MonFileListEntry le[16];
+                size_t lc = 0;
+                char lwhy[200];
+                check(mon_file_list("SYSTEM", "QQC", "", le, 16, &lc, lwhy, sizeof lwhy) == 0 && lc == 6,
+                      "six QQC files of SYSTEM listed");
+                for (size_t i = 0; i < lc && i < 6; i++) num[i + 1] = le[i].object_index;
+                (void)snprintf(line, sizeof line, "FILE %u : (PACK-ONE:SYSTEM)QQC1:TEMP;1", num[1]);
+                (void)snprintf(want, sizeof want, "FILE %u : (PACK-ONE:SYSTEM)QQC2:TEMP;1? ", num[2]);
+                int r = run(du, " QQC,N", why, sizeof why);
+                check(r == MON_COMMAND_ASK && strcmp(out, line) == 0 && strcmp(why, want) == 0,
+                      "MPCC 07: the first file printed with no question (kept), the second asked");
+                (void)snprintf(want, sizeof want, "FILE %u : (PACK-ONE:SYSTEM)QQC3:TEMP;1? ", num[3]);
+                r = run(du, " QQC,N,Y", why, sizeof why);
+                check(r == MON_COMMAND_ASK && out_len == 0 && strcmp(why, want) == 0 && !exists("SYSTEM", "QQC2.TEMP"),
+                      "MPCC 07: Y deleted QQC2:TEMP, QQC3:TEMP asked");
+                (void)snprintf(want, sizeof want, "FILE %u : (PACK-ONE:SYSTEM)QQC4:TEMP;1? ", num[4]);
+                r = run(du, " QQC,N,Y,N", why, sizeof why);
+                check(r == MON_COMMAND_ASK && strcmp(why, want) == 0 && exists("SYSTEM", "QQC3.TEMP"),
+                      "MPCC 07: N kept QQC3:TEMP, QQC4:TEMP asked");
+                r = run(du, " QQC,N,Y,N,X", why, sizeof why);
+                check(r == MON_COMMAND_ASK && strcmp(why, "\r\n? ") == 0 && exists("SYSTEM", "QQC4.TEMP"),
+                      "MPCC 07: X asked again with CR LF and \"? \"");
+                (void)snprintf(want, sizeof want, "FILE %u : (PACK-ONE:SYSTEM)QQC5:TEMP;1? ", num[5]);
+                r = run(du, " QQC,N,Y,N,X,y", why, sizeof why);
+                check(r == MON_COMMAND_ASK && strcmp(why, want) == 0 && !exists("SYSTEM", "QQC4.TEMP"),
+                      "MPCC 07: y after X deleted QQC4:TEMP, QQC5:TEMP asked");
+                (void)snprintf(want, sizeof want, "FILE %u : (PACK-ONE:SYSTEM)QQC6:TEMP;1? ", num[6]);
+                r = run(du, " QQC,N,Y,N,X,y,", why, sizeof why);
+                check(r == MON_COMMAND_ASK && strcmp(why, want) == 0 && exists("SYSTEM", "QQC5.TEMP"),
+                      "MPCC2 07: RETURN alone kept the file, the next asked");
+                r = run(du, " QQC,N,Y,N,X,y,, YES", why, sizeof why);
+                check(r == MON_COMMAND_DONE && out_len == 0 && !exists("SYSTEM", "QQC6.TEMP"),
+                      "MPCC2 07: YES (a space before it) deleted the last file; nothing more printed");
+                check(exists("SYSTEM", "QQC1.TEMP") && exists("SYSTEM", "QQC3.TEMP") && exists("SYSTEM", "QQC5.TEMP"),
+                      "QQC1, QQC3 and QQC5 kept");
+                r = run(du, " QQC,N,NOPE", why, sizeof why);
+                check(r == MON_COMMAND_NOT_SUPPORTED, "an answer of more than one word that is no YES/NO: stops by name");
+                check(mon_command_empty_answer_is_parameter_nd100("DELETE-USERS-FILES") &&
+                          !mon_command_empty_answer_is_parameter_nd100("OPERATOR"),
+                      "RETURN alone is DELETE-USERS-FILES's answer, not OPERATOR's");
+            }
+            /* round 9 MPBV 04: one file left matching, the line's N its answer: its line, no question, P+1 */
+            {
+                MonFileListEntry le[4];
+                size_t lc = 0;
+                char lwhy[200], line[200];
+                check(mon_file_list("SYSTEM", "QQV1", "", le, 4, &lc, lwhy, sizeof lwhy) == 0 && lc == 2,
+                      "QQV1 and QQV12 of SYSTEM listed");
+                char dt[200];
+                check(mon_file_delete("QQV12:TEMP", dt, sizeof dt) == 0, "QQV12:TEMP deleted for the next case");
+                const unsigned qqv1 = strcmp(le[0].name_type, "QQV1:TEMP") == 0 ? le[0].object_index : le[1].object_index;
+                (void)snprintf(line, sizeof line, "FILE %u : (PACK-ONE:SYSTEM)QQV1:TEMP;1", qqv1);
+                expect_text(du, " QQV1,N", MON_COMMAND_DONE, line, "MPBV 04: one file, its line, kept, no question");
+                check(exists("SYSTEM", "QQV1.TEMP"), "MPBV 04: QQV1:TEMP kept");
+            }
             mon_config_set_current_user("LANE2");
             file("LANE2", "QQY1.TEMP", "");
             file("LANE2", "QQY12.TEMP", "");

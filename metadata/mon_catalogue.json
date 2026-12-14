@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 78,
+  "open_bugs": 77,
   "cpu": {
    "nd100": {
     "calls_with_form": 123,
@@ -52,7 +52,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 36
+    "score": 38
    },
    {
     "octal": "1B",
@@ -6108,6 +6108,14 @@
       {
        "what": "As SYSTEM, D T X loaded 1 2 3, A the text: DELETE-USER-FILES !22D,N (the line INSTALL-UNIQ gives) printed CR LF, ILLEGAL CHARACTER IN PARAMETER, CR LF, P+1, A D T X as loaded (MPCA). Built for a name with ! as SYSTEM",
        "evidence": "nd-lang tools/image/nd100-probes/MPCA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round9-2026-12-14.md section 6)"
+      },
+      {
+       "what": "As SYSTEM, D T X loaded 1 2 3, A the text: CREATE-FILE QQC1:TEMP,0 to QQC6:TEMP,0, then DELETE-USERS-FILES QQC,N printed FILE 99 : (PACK-ONE:SYSTEM)QQC1:TEMP;1 with no question (kept, the N its answer) and asked FILE 100 ... QQC6 (FILE 104) one by one, each ending in a question mark and a space, on the terminal; each answer echoed, its RETURN as CR LF, the next file's line right after. Y, y, YES and a space then Y deleted the file; N, NO and RETURN alone kept it; X printed CR LF, a question mark and a space and read a new answer (then y deleted). ESCAPE at a question gave USER BREAK AT 2176B and ended the program, the files answered Y before it deleted, the later ones kept (MPCC, MPCC2; ndtool -t of the packs). After the last answer nothing more is printed, P+1, A D T X as loaded. Built for SYSTEM: the question per file, the answers Y, YE, YES, N, NO, RETURN alone (short forms of YES and NO: YESNO 040101B calls ABLOO 035351B, L07 S3CP) and X; another answer, Y on the line, and answers typed as a user other than SYSTEM stop by name",
+       "evidence": "nd-lang tools/image/nd100-probes/MPCC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round10-2026-12-14.md section 2)"
+      },
+      {
+       "what": "As RONNY, DELETE-USERS-FILES DUFA,N with DUFA:DATA and DUFAB:DATA there deleted both, through 70B (probe MPCB, (SYSTEM)PMPCB) and at the @ prompt alike; nothing printed (ndtool -t of the packs). ndmonlib BUGS M140's earlier reading that DUFA,N at the prompt kept DUFAB:DATA is not what lane 2 does",
+       "evidence": "nd-lang tools/image/nd100-probes/MPCB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as RONNY, 2026-12-14 (nd-lang docs/measurements/lane-b-round10-2026-12-14.md section 3)"
       }
      ],
      "note": null
@@ -6334,11 +6342,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 36
+   "complexity": 38
   },
   {
    "octal": "71B",
@@ -13358,7 +13371,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_206B_TerminationHandling.c",
-   "stop_sites": 1,
+   "stop_sites": 0,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -13379,7 +13392,7 @@
      "has_form": true,
      "available": false,
      "measured": [],
-     "note": "Not measured from an ND-500 program; the ndmonlib ND-500 entry stops the program by name."
+     "note": "Not an ND-500 monitor call (the manual: nd500 false). Lane 2, nd-lang probes G206A and G206C (direct call, DEFINE-ENTRY TM 37000000206B P, user LANE2, monb9-2026-12-14.md section 2): every case the normal return, ERRCODE 0, both parameters unchanged, W1 1013B. L07 carve 030-S3SM5: MCALL 064451B finds the call table word for 206B (040266B) 0 and goes to ILNMO 064535B, which loads 001013B from 064615B (E1013, Illegal monitor call number) and goes to MONER 065373B. ndmonlib gives the normal return with 1013B in W1."
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
@@ -13403,11 +13416,12 @@
    "bugs": [
     {
      "id": "M152",
-     "title": "206B TerminationHandling: built for an ND-100 background and RT program; the ND-500 form open (open, 2026-12-14)",
-     "state": "open"
+     "title": "206B TerminationHandling: built for an ND-100 background and RT program and for an ND-500 program (closed, 2026-12-14)",
+     "state": "fixed"
     }
    ],
    "tests": [
+    "test_206B_nd500",
     "test_nd100_206B_background",
     "test_nd100_206B_rt"
    ],
@@ -13422,11 +13436,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 5
   },
   {
    "octal": "207B",

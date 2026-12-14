@@ -431,7 +431,7 @@ static MonResult command_ask(MonContext* ctx, const char* call) {
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
-        if (answer[0] == '\0') {
+        if (answer[0] == '\0' && !mon_command_empty_answer_is_parameter_nd100(s->command_ask_name)) {
             /* OPERATOR: the empty message printed (probe MPAT); HOLD count, then an empty TIME UNIT: (probe MPAW,
              * round 28): the command body's MON 104B (L07 S3CP 052023B) gets unit 0, so the program ends with
              * 104B's ERROR 12 at 052024B, the address after that MON; other commands stop by name */

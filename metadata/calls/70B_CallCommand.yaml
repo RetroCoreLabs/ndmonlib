@@ -274,6 +274,10 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MPBY.MAC and MPBZ.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as RONNY, 2026-12-14 (nd-lang docs/measurements/lane-b-round9-2026-12-14.md section 5); INSTALL-UNIQ gives the command as a user other than SYSTEM'
       - what: 'As SYSTEM, D T X loaded 1 2 3, A the text: DELETE-USER-FILES !22D,N (the line INSTALL-UNIQ gives) printed CR LF, ILLEGAL CHARACTER IN PARAMETER, CR LF, P+1, A D T X as loaded (MPCA). Built for a name with ! as SYSTEM'
         evidence: 'nd-lang tools/image/nd100-probes/MPCA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round9-2026-12-14.md section 6)'
+      - what: 'As SYSTEM, D T X loaded 1 2 3, A the text: CREATE-FILE QQC1:TEMP,0 to QQC6:TEMP,0, then DELETE-USERS-FILES QQC,N printed FILE 99 : (PACK-ONE:SYSTEM)QQC1:TEMP;1 with no question (kept, the N its answer) and asked FILE 100 ... QQC6 (FILE 104) one by one, each ending in a question mark and a space, on the terminal; each answer echoed, its RETURN as CR LF, the next file''s line right after. Y, y, YES and a space then Y deleted the file; N, NO and RETURN alone kept it; X printed CR LF, a question mark and a space and read a new answer (then y deleted). ESCAPE at a question gave USER BREAK AT 2176B and ended the program, the files answered Y before it deleted, the later ones kept (MPCC, MPCC2; ndtool -t of the packs). After the last answer nothing more is printed, P+1, A D T X as loaded. Built for SYSTEM: the question per file, the answers Y, YE, YES, N, NO, RETURN alone (short forms of YES and NO: YESNO 040101B calls ABLOO 035351B, L07 S3CP) and X; another answer, Y on the line, and answers typed as a user other than SYSTEM stop by name'
+        evidence: 'nd-lang tools/image/nd100-probes/MPCC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round10-2026-12-14.md section 2)'
+      - what: 'As RONNY, DELETE-USERS-FILES DUFA,N with DUFA:DATA and DUFAB:DATA there deleted both, through 70B (probe MPCB, (SYSTEM)PMPCB) and at the @ prompt alike; nothing printed (ndtool -t of the packs). ndmonlib BUGS M140''s earlier reading that DUFA,N at the prompt kept DUFAB:DATA is not what lane 2 does'
+        evidence: 'nd-lang tools/image/nd100-probes/MPCB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as RONNY, 2026-12-14 (nd-lang docs/measurements/lane-b-round10-2026-12-14.md section 3)'
     available: true
     params:
       - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, page: 99, example: mac, note: 'LDA (CMND'}}
@@ -455,3 +459,8 @@ changes:
     old: (DELETE-USERS-FILES through 70B with ! in the name stopped by name)
     new: 'MPCA: as SYSTEM, !22D,N gives ILLEGAL CHARACTER IN PARAMETER, P+1'
     why: 'INSTALL-UNIQ stopped at DELETE-USER-FILES !22D,N (nd-lang test system round 15)'
+  - date: '2026-12-14'
+    field: calling.nd100.measured
+    old: (DELETE-USERS-FILES through 70B as SYSTEM with files matching stopped by name)
+    new: 'MPCC, MPCC2: the first file''s line with no question, then a question per file on the terminal; Y/YES delete, N/NO/RETURN keep, X asked again, ESCAPE USER BREAK; built'
+    why: 'INSTALL-UNIQ gives DELETE-USER-FILES (nd-lang test system); lane B round 10'
