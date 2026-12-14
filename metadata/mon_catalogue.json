@@ -13056,7 +13056,7 @@
    },
    "state": "not started",
    "handler_file": "src/handlers/mon_205B_Debug.c",
-   "stop_sites": 4,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -13102,7 +13102,8 @@
     }
    ],
    "tests": [
-    "test_nd100_205B"
+    "test_nd100_205B",
+    "test_nd100_205B_slots"
    ],
    "variants": null,
    "changes": [
@@ -13110,11 +13111,16 @@
      "date": "2026-12-13",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-14",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 7
+   "complexity": 8
   },
   {
    "octal": "206B",
