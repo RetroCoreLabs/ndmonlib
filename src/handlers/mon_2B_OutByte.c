@@ -67,13 +67,12 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
 
     /* An RT program (MonSession.rt_program): OUTBT to device 1 wrote the byte on the console, skip
      * return, A kept, with the console logged in (nd-lang probes DEV1A and DEV1B, lane 2 run 3,
-     * rt-loading-lane2-2026-12-05.md section 4); the host's ConsoleIO of the RT session carries it to
-     * the console, through the path below. With nobody logged in on the console, and device 2 from
-     * an RT program, were not measured. */
-    if (mon_session()->rt_program != NULL && (device_no == 2u || (device_no == 1u && !mon_console_user_on()))) {
-        mon_request_halt(ctx, device_no == 2u ? "OutByte (2B) of device 2 from an RT program: not measured"
-                                              : "OutByte (2B) of device 1 from an RT program with nobody logged in on "
-                                                "the console: not measured");
+     * rt-loading-lane2-2026-12-05.md section 4) and with nobody logged in on it (probe DEV1L, after
+     * LOGOUT on the console: test-content-lane2-2026-12-17.md section 12); the host's ConsoleIO of the
+     * RT session carries it to the console, through the path below. Device 2 from an RT program was
+     * not measured. */
+    if (mon_session()->rt_program != NULL && device_no == 2u) {
+        mon_request_halt(ctx, "OutByte (2B) of device 2 from an RT program: not measured");
         return MON_ERROR;
     }
 

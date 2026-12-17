@@ -40,7 +40,9 @@ to the one in its parameter, the list read through the alternative table as it i
 (ndmon_alt_page_table; page tables other than 1 and 2 stop by name, not measured), test test_run_end
 rt_alt_page_table. With it DSDS and DSBS run on to their first output line, where they stop by name: OutByte (2B)
 of device 1 from an RT program with nobody logged in on the console (not measured; on lane 2 DSDS printed on the
-console, where SYSTEM was logged in). Stays open until the core lane carries nd100x 638ca77 into sintranx.
+console, where SYSTEM was logged in). That stop is gone: probe DEV1L on lane 2 (section 12 of the same document)
+wrote device 1 of an RT program on the console with nobody logged in, skip return, A kept, and 2B now does so. Stays
+open until the core lane carries nd100x 638ca77 into sintranx.
 
 ## M158 - RT LOADER: segment names in small letters and UNFIX stop (UE-LOAD-NO); RT of a program with a segment two built (open, 2026-12-17)
 

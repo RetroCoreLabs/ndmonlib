@@ -951,8 +951,9 @@ static void background_programs(void)
  * the console logged in as SYSTEM: OUTBT (2B) to device 1 wrote the byte on the console, skip
  * return, A kept (101B); INBT (1B) from device 1 took the error return with A 5; RESRV (122B) of
  * device 1, output part and input part, wait flag 1, gave -1 both times; both then released it
- * (123B) and ended at their MON 0. Not measured: the same with nobody logged in on the console;
- * device 0 from an RT program. */
+ * (123B) and ended at their MON 0. Probe DEV1L (test-content-lane2-2026-12-17.md section 12): 2B to device
+ * 1 with nobody logged in on the console is the same. Not measured: 1B and 122B with nobody logged in on
+ * the console; device 0 from an RT program. */
 static void rt_programs(void)
 {
     static MonSession r;
@@ -996,10 +997,12 @@ static void rt_programs(void)
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "RT program") != NULL,
           "122B of device 1 from an RT program with nobody on the console stops by name (not measured)");
     s_keep_mem = 0;
+    /* nobody logged in on the console (nd-lang probe DEV1L, docs/measurements/test-content-lane2-2026-12-17.md
+     * section 12): X and Y written on the console, skip return, A kept, as with SYSTEM logged in */
     s_n = 0;
-    call(&r, 2, "", 0101, 1);
-    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "RT program") != NULL && s_n == 0,
-          "2B to device 1 from an RT program with nobody on the console stops by name (not measured)");
+    call(&r, 2, "", 0130, 1);
+    check(!s_ctx.halt_requested && answered(1, 0130) && s_n == 1 && told("X"),
+          "2B to device 1 from an RT program with nobody on the console: the byte, skip, A kept (DEV1L)");
     con->logged_in = true;
     call(&r, 1, "", 0, 0);
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "RT program") != NULL,

@@ -333,3 +333,8 @@ changes:
     old: 'NO OBSERVED CALLER. Neither NC, CAT-500 nor the ND linker has been traced issuing 2B - they use 504B DVOUTS / 162B OUTST, exactly as the manual advises ("You are advised to use the faster OutputString on the ND-500"). So this handler is implemented but NOT proven end to end.'
     new: 'Neither NC, CAT-500 nor the ND linker has been traced issuing 2B - they use 504B DVOUTS / 162B OUTST, exactly as the manual advises ("You are advised to use the faster OutputString on the ND-500"). The call itself is measured on lane 2 from ND-100 and ND-500 probes (calling.nd100.measured, calling.nd500.measured).'
     why: 'the measured sections of this file (calling.*.measured, observed_calls) were added after the note was written'
+  - date: '2026-12-17'
+    field: emulation (an RT program)
+    old: 'with nobody logged in on the console, device 1 from an RT program stopped by name'
+    new: 'with nobody logged in on the console device 1 from an RT program is written on the console too, skip return, A kept; device 2 still stops by name'
+    why: 'probe DEV1L on lane 2 (RT, then LOGOUT on the console; nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 12); ndmonlib BUGS M161'
