@@ -17180,6 +17180,10 @@
       {
        "what": "D 7 and X 3 loaded before each call. T 1 A 0: skip, A 0 D 5B T 1 X 3. T 1 A 1: skip, A 0 D 45B T 1. T 1 A 2: skip, A 0 D 45B T 1 (as A 1). T 0 A 0 and T 777B A 0: P+1, A 33B, D 7 and T kept. T 100B (the scratch file, open from log in) A 0 and A 1: skip, A 0 D 0 T 7. X came back 3 in every case.",
        "evidence": "nd-lang probe tools/image/nd100-probes/MONQK.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01 (docs/measurements/nd100-compilers-shell-2026-11-30.md section 11)"
+      },
+      {
+       "what": "D 7 and X 3 loaded before each call (A IOFlag, T device): T 63B A 0 and A 1, T 7, 17B, 65B, 67B and 74B A 1: skip, A 0 D 1005B T 1. T 61B, 62B and 60B A 1, T 47B A 0: skip, A 0 D 5B T 1. T 13B A 1: P+1, A 33B, D 7 and T kept. X 3 in every case. ndmonlib gives D 5B for every terminal number up to 77B; what the 1000B bit is and what in a terminal line gives it is not known, so it is not built.",
+       "evidence": "nd-lang probe tools/image/nd100-probes/M2DT.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM, 2026-12-17 (docs/measurements/321b-262b-263b-312b-lane2-2026-12-17.md section 3); the numbers are the own terminals of test-system programs in round 16 (UE-LOGIN-NO-B00 63B, OEA-AREAS-A00 65B, OEC-MAIN-A00 67B, OEV-VERIF-A00 17B)"
       }
      ],
      "note": null
@@ -17229,11 +17233,16 @@
      "date": "2026-12-01",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-17",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 7
+   "complexity": 8
   },
   {
    "octal": "264B",
