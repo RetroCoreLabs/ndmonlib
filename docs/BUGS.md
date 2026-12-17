@@ -388,8 +388,12 @@ Measured, not built (each still stops by name):
   The form UE-INST-C07 gives, `LIST-DIRECTORIES-ENTERED,,UE-INST-ERMSG-C:TEMP` (an empty directory name), measured
   2026-12-14 (nd-lang probe MPBU, lane B round 8): the file not there NO SUCH FILE NAME, P+1; the file there
   nothing printed, P+1, and the file held CR LF CR LF, `DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE`, CR LF (even
-  parity, 49 bytes): every entered directory, as with ,TERMINAL. Not built: ndmonlib's directory record
-  (MonDirectoryInfo) has no device name and unit, so the line cannot be made; it still stops by name.
+  parity, 49 bytes): every entered directory, as with ,TERMINAL. Built 2026-12-17 (MON lane 2): MonDirectoryInfo
+  has the device name and unit the host gives, and the door writes `DIR INDEX n : DEVICE UNIT u : NAME` per
+  directory (test test_command_files, 4 checks failed before). Still open: the built-in directory list (shell mode)
+  and sintranx give no device name, so this form still stops by name there until the owner says what sintranx's
+  pack is called (the same question as M153); an empty name with more than one directory and an index or unit
+  above 7 are not measured and stop by name.
 - LOGOUT through 70B (UE-LOGIN-C03), measured 2026-12-14 (nd-lang probe MPBS, docs/measurements/
   lane-b-round7-2026-12-14.md section 5): the time line and `--EXIT--` as at the prompt, the call never comes back
   and the terminal is logged out. Built 2026-12-14 (lane B round 8): the same log-out as at the prompt

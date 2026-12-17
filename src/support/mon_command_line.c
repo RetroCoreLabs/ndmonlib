@@ -956,15 +956,24 @@ static int append_spooling_from_program(const char* params, char* why, size_t wh
  * entered and the output file not there, CR LF, NO SUCH FILE NAME, CR LF (nd-lang probe MPBR case 02,
  * docs/measurements/lane-b-round7-2026-12-14.md section 4); with the file there nothing printed, and the file then
  * held CR LF CR LF with even parity, 4 bytes (probe MPBT case 09, ndtool -x of the pack; docs/measurements/
- * lane-b-round8-2026-12-14.md section 2); each back at P+1 with A D T X as loaded. Not measured, each stops by name:
- * a name that is, or could be a short form of, an entered directory (the lines of an entered directory), the
- * terminal as output file, and other than two parameters. */
+ * lane-b-round8-2026-12-14.md section 2); each back at P+1 with A D T X as loaded.
+ * UE-INST-C07's form "LIST-DIRECTORIES-ENTERED,,UE-INST-ERMSG-C:TEMP" - the first comma ends the command word, the
+ * directory name is empty (probe MPBU, the same section 2): the file not there NO SUCH FILE NAME; there nothing
+ * printed, and the file held CR LF CR LF, "DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE", CR LF, even parity, 49
+ * bytes - every entered directory (lane 2 had one). The device name and unit come from the host's directory list
+ * (MonDirectoryInfo.device); a host that gives none stops by name (what sintranx's pack is called is the owner's
+ * decision, BUGS M153). Not measured, each stops by name: a name that is, or could be a short form of, an entered
+ * directory, an empty name with more than one directory entered, an index or unit above 7 (octal or decimal not
+ * told apart by 0), the terminal as output file, and other than two parameters. */
 static int list_dirs_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
-    char dir[FIELD_MAX], out[FIELD_MAX];
+    char dir[FIELD_MAX], out[FIELD_MAX], line[160];
     MonDirectoryInfo d;
+    const char* p = params ? params : "";
+    while (*p == ' ') p++;
+    if (*p == ',') p++; /* the comma that ends the command word (MPBU) */
     memset(&f, 0, sizeof f);
-    if (cut(params ? params : "", &f) != 0 || f.n != 2 || f.f[0][0] == '\0' || f.f[1][0] == '\0')
+    if (cut(p, &f) != 0 || f.n != 2 || f.f[1][0] == '\0')
         return no(why, why_max, "LIST-DIRECTORIES-ENTERED through 70B with other than a directory name and an output "
                                 "file: not measured");
     upper(field(&f, 0), dir, sizeof dir);
@@ -973,20 +982,45 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
         return no(why, why_max, "LIST-DIRECTORIES-ENTERED through 70B to the terminal: not measured");
     const int n = mon_hf_dir_count();
     if (n < 0) return no(why, why_max, "LIST-DIRECTORIES-ENTERED: the host cannot list the directories");
-    for (int i = 0; i < n; i++) {
+    static char text[sizeof line + 8];
+    size_t len = 4u;
+    memcpy(text, "\r\n\r\n", 4u);
+    const char* stop = NULL;
+    if (dir[0] == '\0' && n > 1) stop = "LIST-DIRECTORIES-ENTERED through 70B of every directory with more than one entered: "
+                                       "not measured";
+    for (int i = 0; i < n && stop == NULL; i++) {
         if (mon_hf_dir_entry(i, &d) != 0) return no(why, why_max, "LIST-DIRECTORIES-ENTERED: a directory entry not read");
-        if (strncmp(d.name, dir, strlen(dir)) == 0)
-            return no(why, why_max, "LIST-DIRECTORIES-ENTERED through 70B of an entered directory: not measured");
+        if (strncmp(d.name, dir, strlen(dir)) != 0) continue;
+        if (dir[0] != '\0') {
+            stop = "LIST-DIRECTORIES-ENTERED through 70B of an entered directory by its name: not measured";
+        } else if (d.device[0] == '\0') {
+            stop = "LIST-DIRECTORIES-ENTERED through 70B: no device name is known for the directory";
+        } else if (d.index < 0 || d.index > 7 || d.unit < 0 || d.unit > 7) {
+            stop = "LIST-DIRECTORIES-ENTERED through 70B: a directory index or unit above 7: not measured";
+        } else {
+            const int w = snprintf(line, sizeof line, "DIR INDEX %d : %s UNIT %d : %s\r\n", d.index, d.device, d.unit,
+                                   d.name);
+            if (w < 0 || (size_t)w >= sizeof line || len + (size_t)w > sizeof text)
+                return no(why, why_max, "LIST-DIRECTORIES-ENTERED through 70B: a directory line this long");
+            memcpy(text + len, line, (size_t)w);
+            len += (size_t)w;
+        }
     }
-    static char two_lines[] = "\r\n\r\n";
+    if (stop != NULL) {
+        /* The output file not there is NO SUCH FILE NAME whatever is listed (MPBR 02, MPBU); only then the stop. The
+         * name is looked up, never opened (an open would make a quoted name's file or cut an old one). */
+        char path[512], ftext[200];
+        if (out[0] != '"' && strcasecmp(out, "LINE-PRINTER") != 0 &&
+            mon_file_host_path(out, "SYMB", path, sizeof path, ftext, sizeof ftext) == MON_ERR_NO_SUCH_FILE_NAME &&
+            !mon_name_is_terminal(out))
+            return refuse(MON_ERR_NO_SUCH_FILE_NAME);
+        return no(why, why_max, stop);
+    }
     MonCommandLines lines;
     memset(&lines, 0, sizeof lines);
-    lines.buf = two_lines;
-    lines.n = 4u;
-    lines.cap = sizeof two_lines;
-    char copy[sizeof two_lines];
-    memcpy(copy, two_lines, sizeof copy); /* output_write adds the parity bit in place */
-    lines.buf = copy;
+    lines.buf = text; /* output_write adds the parity bit in place */
+    lines.n = len;
+    lines.cap = sizeof text;
     const int r = output_write(out, &lines, why, why_max);
     if (r == 0) return MON_COMMAND_DONE;
     if (r > 0) return refuse((uint32_t)r);

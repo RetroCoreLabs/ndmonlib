@@ -45,6 +45,12 @@ typedef struct MonDirectoryInfo {
     bool is_main;    /* the main directory */
     bool is_default; /* the default directory */
     bool read_only;
+    /* The disc the directory is on, as LIST-DIRECTORIES-ENTERED prints it ("DIR INDEX 0 : DISC-75MB-1 UNIT 0 :
+     * PACK-ONE" on lane 2, nd-lang probe MPBU, docs/measurements/lane-b-round8-2026-12-14.md section 2). An empty
+     * device means the host gives none, and a command that needs it stops by name: what sintranx's own pack is
+     * called is the owner's decision (BUGS M153). The built-in gives none. */
+    char device[32]; /* the device name, e.g. DISC-75MB-1 */
+    int  unit;       /* its unit number */
 } MonDirectoryInfo;
 
 /* The host's answers. Every function is needed when the entry is set; one left NULL makes that

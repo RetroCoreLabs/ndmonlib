@@ -20,6 +20,8 @@
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_calling_gen.h"
 #include "ndmon/mon_clock.h"
+#include "ndmon/mon_host_files.h"
+#include "ndmon/mon_host_services.h"
 
 #include <ftw.h>
 #include <stdio.h>
@@ -167,6 +169,16 @@ static void expect_text(int (*fn)(const char*, char*, size_t), const char* param
     int ok = (r == want_r) && strcmp(out, want_out) == 0;
     if (!ok) printf("     got %d '%s' (%s)\n", r, out, why);
     check(ok, what);
+}
+
+/* A host directory list with lane 2's disc: PACK-ONE, index 0, on DISC-75MB-1 unit 0 (nd-lang probe MPBU). */
+static int disc_dir_entry(void* ctx, int i, MonDirectoryInfo* d) {
+    const int r = mon_host_files_builtin()->dir_entry(ctx, i, d);
+    if (r == 0) {
+        (void)snprintf(d->device, sizeof d->device, "%s", "DISC-75MB-1");
+        d->unit = 0;
+    }
+    return r;
 }
 
 static void test_list_files(void) {
@@ -822,6 +834,37 @@ static void test_capitals(void) {
             if (fp) fclose(fp);
             check(got == 4 && b[0] == 0215 && b[1] == 012 && b[2] == 0215 && b[3] == 012,
                   "MPBT 09: the file holds CR LF CR LF, even parity");
+            /* UE-INST-C07's form, an empty directory name (nd-lang probe MPBU, lane B round 8, SYSTEM):
+             * LIST-DIRECTORIES-ENTERED,,QQU1:TEMP. The file not there: NO SUCH FILE NAME; there: nothing printed,
+             * and the file holds CR LF CR LF, "DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE", CR LF, even parity,
+             * 49 bytes. The device comes from the host; the built-in gives none, so it stops by name (BUGS M153). */
+            expect_text(ld, ",,QQU1:TEMP", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
+                        "MPBU: an empty directory name, the output file not there: NO SUCH FILE NAME");
+            file("LANE2", "QQU1.TEMP", "OLD TEXT");
+            {
+                char why3[300];
+                check(run(ld, ",,QQU1:TEMP", why3, sizeof why3) == MON_COMMAND_NOT_SUPPORTED && out_len == 0 &&
+                          strstr(why3, "device") != NULL,
+                      "MPBU: the built-in host gives no device name: stops by name");
+            }
+            static MonDirectoryHost with_disc;
+            with_disc = *mon_host_files_builtin();
+            with_disc.dir_entry = disc_dir_entry;
+            MonHostServices hs = {0};
+            hs.directories = &with_disc;
+            mon_host_services_set(&hs);
+            expect_text(ld, ",,QQU1:TEMP", MON_COMMAND_DONE, "", "MPBU: the file there: nothing printed");
+            (void)snprintf(host, sizeof host, "%s/LANE2/QQU1.TEMP", root);
+            fp = fopen(host, "rb");
+            unsigned char u[80];
+            const size_t ugot = fp ? fread(u, 1, sizeof u, fp) : 0;
+            if (fp) fclose(fp);
+            static const char want[] = "\r\n\r\nDIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE\r\n";
+            int same = ugot == sizeof want - 1u;
+            for (size_t i = 0; same && i < ugot; i++) same = (u[i] & 0177) == (unsigned char)want[i] &&
+                                                             !(__builtin_parity(u[i] & 0377) & 1);
+            check(same, "MPBU: the file holds CR LF CR LF, the directory's line, CR LF, even parity, 49 bytes");
+            mon_host_services_set(NULL);
         }
     }
     /* MODE through 70B from an ND-100 program (nd-lang probes MPDA, MPDB, lane 2, SYSTEM, lane-b-round11-2026-12-14.md
