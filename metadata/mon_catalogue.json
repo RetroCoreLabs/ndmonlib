@@ -19666,6 +19666,10 @@
       {
        "what": "CREATE-FILE QQUT1:DATA,0: made, nothing printed; the same again: an empty line and FILE ALREADY EXISTS; DELETE-FILE QQUT1:DATA: nothing printed; WHO-IS-ON with T 500B (UECOM takes mode 4 for T in 422B..1022B, else mode 2): the user list as with T 2; each at P+1 with A D T X as loaded. PMONUQ: the program ran and the caller did not come back. The same answers as 70B.",
        "evidence": "nd-lang tools/image/nd100-probes/MONUT.MAC, lane 2, one run, 2026-12-09 (same document)"
+      },
+      {
+       "what": "As SYSTEM, D T X loaded 1 2 3, A the text: CREATE-USER QQCU-SYS (not there): the user made, nothing printed; the same again: CR LF, USER ALREADY EXISTS, CR LF; CREATE-USER QQCU-SYS2,X: QQCU-SYS2 made, nothing printed (the second parameter passed over); each at P+1 with A D T X as loaded. The form INSTALL-UNIQ gives (CREATE-USER DIALOG-SYS)",
+       "evidence": "nd-lang tools/image/nd100-probes/MPEF.MAC, lane 2, one run, 2026-12-17 (nd-lang docs/measurements/317b-lane2-2026-12-17.md)"
       }
      ],
      "note": null
@@ -19721,11 +19725,16 @@
      "date": "2026-12-09",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-17",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "320B",

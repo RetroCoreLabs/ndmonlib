@@ -1509,6 +1509,30 @@ listed:
     return MON_COMMAND_DONE;
 }
 
+static int run_create_user(const Fields* f, const char* text, char* why, size_t why_max);
+
+/* CREATE-USER through 317B or 70B from an ND-100 program (INSTALL-UNIQ gives CREATE-USER DIALOG-SYS). Lane 2, SYSTEM
+ * (nd-lang probe MPEF, docs/measurements/317b-lane2-2026-12-17.md), each back at P+1 with A D T X as loaded:
+ * QQCU-SYS (not there) made the user and printed nothing; the same again printed CR LF, USER ALREADY EXISTS, CR LF;
+ * QQCU-SYS2,X made QQCU-SYS2 and printed nothing (the second parameter passed over, as at the @ prompt). The user is
+ * made as at the @ prompt (run_create_user, mon_config_create_user). Not measured from a program, so stopped by name:
+ * a user other than SYSTEM, no name (the @ prompt asks USER NAME:), a name with a character other than A-Z, 0-9 and
+ * -, a directory before the name, and a name longer than 16 characters. */
+static int create_user_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(why, why_max, "CREATE-USER through 70B or 317B by a user other than SYSTEM: not measured");
+    if (cut(params ? params : "", &f) != 0 || f.n < 1 || field(&f, 0)[0] == '\0')
+        return no(why, why_max, "CREATE-USER through 70B or 317B with no user name: not measured");
+    const char* name = field(&f, 0);
+    const size_t len = strlen(name);
+    if (len > 16u || strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-") != len)
+        return no(why, why_max, "CREATE-USER through 70B or 317B with a name not measured from a program (a "
+                                "directory, a character other than A-Z, 0-9 and -, or more than 16 characters)");
+    return run_create_user(&f, NULL, why, why_max);
+}
+
 static int run_create_user(const Fields* f, const char* text, char* why, size_t why_max) {
     char name[FIELD_MAX];
     int r;
@@ -3737,7 +3761,7 @@ static const Row rows[] = {
     {"RENAME-FILE", PROMPT, NULL, run_rename_file, {"FILE NAME: ", "NEW FILE NAME AND TYPE: "}, true,
      false, NULL, JOB_NOT_ASKED, false},
     {"LIST-USERS", PROMPT, NULL, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
-    {"CREATE-USER", PROMPT, NULL, run_create_user, {"USER NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"CREATE-USER", PROMPT | MON_DOOR_70B_ND100, create_user_from_program, run_create_user, {"USER NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"GIVE-USER-SPACE", PROMPT, NULL, run_give_user_space, {"USER NAME: ", "NUMBER OF PAGES: "}, true, false,
      system_only, JOB_NOT_MEASURED, false},
     {"TAKE-USER-SPACE", PROMPT, NULL, run_take_user_space, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},

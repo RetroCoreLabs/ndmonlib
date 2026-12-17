@@ -468,6 +468,48 @@ static void users(void)
     told("CREATE-USER A2345678901234567890", NULL, NULL, NL "TOO LONG PARAMETER" NL);
     told("CREATE-USER PACK-ONE:ZZ3", NULL, NULL, "");
     told("CREATE-USER", "", NULL, "USER NAME: " NL); /* SYSTEM, bare RETURN: back at @ (fourth.corpus) */
+    {
+        /* From an ND-100 program (317B and 70B, one routine), as SYSTEM: nd-lang probe MPEF on lane 2
+         * (docs/measurements/317b-lane2-2026-12-17.md, section "CREATE-USER from a program"), the form INSTALL-UNIQ
+         * gives (CREATE-USER DIALOG-SYS): a new name made the user, nothing printed; the same name again printed
+         * CR LF, USER ALREADY EXISTS, CR LF; a second parameter (QQCU-SYS2,X) was passed over, the user made. */
+        const MonCommandFn fn = mon_command_at_door("CREATE-USER", MON_DOOR_70B_ND100);
+        unsigned dir = 9, index = 99;
+        char why[200] = "";
+        check(fn != NULL, "CREATE-USER has a door for an ND-100 program");
+        if (fn) {
+            s_n = 0;
+            s_out[0] = '\0';
+            check(fn(" QQCU-SYS", why, sizeof why) == MON_COMMAND_DONE && s_out[0] == '\0' &&
+                      mon_config_get_user_index("QQCU-SYS", &dir, &index) && dir == 0u,
+                  "MPEF 01: CREATE-USER QQCU-SYS from a program: made, nothing printed");
+            s_n = 0;
+            s_out[0] = '\0';
+            check(fn(" QQCU-SYS", why, sizeof why) == MON_COMMAND_DONE &&
+                      strcmp(s_out, NL "USER ALREADY EXISTS" NL) == 0,
+                  "MPEF 02: the same again: USER ALREADY EXISTS");
+            s_n = 0;
+            s_out[0] = '\0';
+            check(fn(" QQCU-SYS2,X", why, sizeof why) == MON_COMMAND_DONE && s_out[0] == '\0' &&
+                      mon_config_get_user_index("QQCU-SYS2", &dir, &index),
+                  "MPEF 03: QQCU-SYS2,X: the second parameter passed over, made");
+            why[0] = '\0';
+            check(fn(" Z_7", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && why[0],
+                  "from a program, a name with another character: not measured, stops by name");
+            why[0] = '\0';
+            check(fn("", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && why[0],
+                  "from a program, no name (USER NAME: asked): not measured, stops by name");
+            check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+            why[0] = '\0';
+            check(fn(" QQCU-L2", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && why[0],
+                  "from a program, a user other than SYSTEM: not measured, stops by name");
+            check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM again");
+            /* the later tests count the users: these two go again */
+            check(mon_config_delete_user("QQCU-SYS", why, sizeof why) == 0 &&
+                      mon_config_delete_user("QQCU-SYS2", why, sizeof why) == 0,
+                  "QQCU-SYS and QQCU-SYS2 deleted again");
+        }
+    }
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
 }
 
