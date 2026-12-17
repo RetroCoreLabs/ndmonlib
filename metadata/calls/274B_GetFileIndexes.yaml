@@ -132,6 +132,8 @@ calling:
     measured:
       - what: 'X FMAC-1408D:PROG'', A D T 11 22 33: skip, A 13B (the object index), D 13B (the next version: the same), T 0 (directory 0 in the left byte, user 0, SYSTEM, in the right), X as loaded. X ZZNOFIL:DATA'': 056B in A at P+1, D T X as loaded. X FMAC-1408'' (no type): 056B at P+1 (the manual says the type is not used on the ND-100; there is no FMAC-1408:SYMB).'
         evidence: 'nd-lang tools/image/nd100-probes/MONWE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, one boot, 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md) rows g to i'
+      - what: 'A user part, as SYSTEM, A D T loaded 11 22 33: (RONNY)TEST:SYMB'' (another user''s file) skip, A 0 (its object index), D the same, T 7 (directory 0, user index 7), X as loaded; (SYSTEM)FMAC-1408D:PROG'' skip, A 13B, D 13B, T 0 (as without the user part); (RONNY)ZZNONE:DATA'' 056B and (NOUSER)X:DATA'' 047B in A at P+1, T as loaded (D printed as A by the probe, not read). Built for a user part with the user''s whole name; an abbreviated user or name, a directory part and a version still stop by name.'
+        evidence: 'nd-lang tools/image/nd100-probes/MFIX.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-17); nd-lang docs/measurements/274b-ssy-lane2-2026-12-17.md; SSY-SERVER-A05 gives (ND-OPERATIONS)SSY-SYSF-A05:DATA'
     available: true
     params:
       - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, example: mac, note: 'LDX (FILE'}}
@@ -153,3 +155,8 @@ changes:
     old: (none)
     new: 'calling.nd100: X the file name; skip with A the object index, D the next version, T the directory and user index; the code in A at P+1'
     why: '2 ND-100 programs of the sintranx sweep (BACKUP-H02, BACKUP-H06) stop at it; measured on lane 2 with nd-lang probe MONWE'
+  - date: '2026-12-17'
+    field: calling.nd100.measured
+    old: 'a name with a user part stopped by name'
+    new: 'MFIX: (USER)NAME:TYPE with the whole user name gives that user''s indexes, another user''s file too; no file 056B, no user 047B'
+    why: 'SSY-SERVER-A05 (test system) stops there once 232B gives 056B; MON lane 2'

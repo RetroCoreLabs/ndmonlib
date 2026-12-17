@@ -8,6 +8,17 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M156 - 220B DirectOpen: 0 bytes in a name from an ND-100 program, partly built (open, 2026-12-17)
+
+DS-BSSEG-D04 (NOTIS) starts with 220B on names of zero words (test system round 16). Measured on lane 2 as SYSTEM
+(nd-lang probe MDSB, docs/measurements/220b-dsbsseg-lane2-2026-12-17.md): 22 bytes 0 then the apostrophe, 20 bytes 0
+then the apostrophe, and a quote, bytes 0, a quote and the apostrophe each gave 021B ILLEGAL CHARACTER IN PARAMETER
+at P+1, with access 2 and 3; ndmonlib gave 057B and 056B, and the program looped on them. Built for those names
+(the text before the first 0 byte empty or one quote), test test_mon_handlers (4 checks failed before). Open: a 0
+byte after other characters (ABC then 0) still ends the name as before, not measured; 50B with the same names not
+measured; run as NOTIS (the row's user) not measured; what DS-BSSEG-D04 does after the 021B on lane 2 (it waits at
+2176B there) not read.
+
 ## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS partly built (open, 2026-12-14)
 
 Measured on lane 2 as SYSTEM (nd-lang probe MPEC, docs/measurements/lane-b-round12-2026-12-14.md section 3):
@@ -1197,9 +1208,10 @@ Measured on lane 2 with nd-lang probes MONWE, MONWF and MONWG (user SYSTEM on te
 - 237B SetFileAccess from the ND-100: X file, T public, D friend, A own; skip, the code in A. Stop by
   name: a text with no apostrophe in its bytes, or a byte with bit 7 set.
 - 274B GetFileIndexes from the ND-100: X the name; skip, A the object index, D the next version (the
-  same: one version a file), T directory and user index. Stop by name: an abbreviated name, another
-  user's file, a user or version in the name, no type when NAME:SYMB is there. The ND-500 entry gave
-  -1; it now stops by name.
+  same: one version a file), T directory and user index. A user part with the user's whole name, another user's
+  file too, built 2026-12-17 (nd-lang probe MFIX, `274b-ssy-lane2-2026-12-17.md`; SSY-SERVER-A05 gives
+  (ND-OPERATIONS)SSY-SYSF-A05:DATA). Stop by name: an abbreviated name or user, a directory part, a version, no
+  type when NAME:SYMB is there. The ND-500 entry gave -1; it now stops by name.
 - 215B GetObjectEntry from the ND-100: built for a closed file, 247B and 305B (M108).
 - 244B GetDirEntry from the ND-100: built for directory index 0 as the owner decided (2026-12-09):
   the entry is the one the COSMOS file server sends for a remote GetDirEntry (M90), made by one

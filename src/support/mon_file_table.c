@@ -1668,9 +1668,22 @@ int mon_file_indexes_of_name(const char* spec, unsigned* dir_index, unsigned* us
     if (!mon_path_owner(found, owner, sizeof owner) || !host_name_type(found, name_type, sizeof name_type))
         return delete_stop(why, why_max, "GetFileIndexes (274B): the file's host path has no "
                            "USER/NAME.TYPE form");
-    /* Only a whole NAME:TYPE of the logged-in user was measured (MONWE row g): an abbreviation, a
-     * user in brackets or a version stops by name. */
-    if (strcasecmp(name_type, spec) != 0 || strcasecmp(owner, me_upper) != 0)
+    /* A whole NAME:TYPE of the logged-in user (MONWE row g), or a whole (USER)NAME:TYPE with the user's whole
+     * name, another user's file too (nd-lang probe MFIX rows A and B, lane 2, as SYSTEM: (RONNY)TEST:SYMB gave
+     * RONNY's indexes, (SYSTEM)FMAC-1408D:PROG the same as without the user). An abbreviation, a directory part
+     * or a version still stops by name. */
+    const char* bare = spec;
+    int user_named = 0;
+    if (spec[0] == '(') {
+        const char* close = strchr(spec, ')');
+        const size_t ulen = close ? (size_t)(close - spec - 1) : 0u;
+        if (close != NULL && ulen > 0u && strchr(spec + 1, ':') > close && ulen == strlen(owner) &&
+            strncasecmp(spec + 1, owner, ulen) == 0) {
+            bare = close + 1;
+            user_named = 1;
+        }
+    }
+    if (strcasecmp(name_type, bare) != 0 || (!user_named && strcasecmp(owner, me_upper) != 0))
         return delete_stop(why, why_max, "GetFileIndexes (274B): an abbreviated name, another user's "
                            "file or a name with a user or a version was not measured"); /* BUGS.md M105 */
     if (!mon_config_get_object_index(owner, name_type, dir_index, user_index, object_index)) {

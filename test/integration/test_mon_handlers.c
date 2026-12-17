@@ -1809,6 +1809,37 @@ static unsigned nd100_open_case(uint16_t mon, const char* name, uint16_t acc) {
     return (r == MON_ERROR && c.skip == 0) ? c.a : 07777u;
 }
 
+/* 220B with a name that has 0 bytes before the apostrophe, the names DS-BSSEG-D04 gives (nd-lang probe MDSB on
+ * lane 2, as SYSTEM, docs/measurements/220b-dsbsseg-lane2-2026-12-17.md): each case P+1 with 021B (ILLEGAL
+ * CHARACTER IN PARAMETER) in A, where ndmonlib gave 057B (empty name) and 056B (a name of one "). */
+static void test_nd100_220B_zero_bytes(void) {
+    printf("== 220B DirectOpen: 0 bytes in the name (probe MDSB) ==\n");
+    static const struct { uint16_t w[12]; uint16_t type; uint16_t acc; const char* what; } zc[] = {
+        {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 023400}, 023400, 3, "MDSB A: 22 bytes 0, then the apostrophe, T 3"},
+        {{021000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 042, 023401}, 023440, 2, "MDSB B: a quote, bytes 0, a quote, T 2"},
+        {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 023442, 0}, 023440, 2, "MDSB C: 20 bytes 0, then the apostrophe, T 2"},
+        {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 023442, 0}, 023440, 3, "MDSB D: as C, T 3"},
+    };
+    mon_config_set_current_user("SYSTEM");
+    for (size_t i = 0; i < sizeof zc / sizeof zc[0]; i++) {
+        MonContext ctx; MonNd100 c;
+        memset(m50_mem, 0, sizeof m50_mem);
+        for (unsigned w = 0; w < 12; w++) m50_mem[0100 + w] = zc[i].w[w];
+        m50_mem[0200] = zc[i].type;
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.x = 0100; c.a = 0200; c.t = zc[i].acc; c.d = 1;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0220;
+        const MonResult r = mon_nd100_dispatch(&ctx, &c);
+        const int ok = r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 021 && c.d == 1 &&
+                       c.x == 0100 && c.t == zc[i].acc;
+        if (!ok) printf("     got r %d skip %d A %o halt %d\n", (int)r, c.skip, c.a, ctx.halt_requested);
+        check(ok, zc[i].what);
+    }
+    mon_config_set_current_user("TESTUSER");
+}
+
 /* The two cases of BUGS.md M95 that 2d17aec answered without a measurement, measured with nd-lang
  * probe MONDB on lane 2 (docs/measurements/moncall-220b-access-rt-2026-12-10.md). */
 static void test_nd100_220B_rt_and_codes(void) {
@@ -2552,6 +2583,50 @@ static void test_nd100_batch4(void) {
     m50_text(0100, "M274:DATA'");
     check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_ERROR && ctx.halt_requested,
           "ND-100 274B an abbreviated name: not measured, stops by name (M105)");
+    /* A user part (nd-lang probe MFIX, lane 2, as SYSTEM, docs/measurements/274b-ssy-lane2-2026-12-17.md):
+     * (RONNY)TEST:SYMB' another user's file: skip, A the object index, D the same, T 0 and the user index 7, X as
+     * loaded; (SYSTEM)FMAC-1408D:PROG' the own user named: skip as without it; (RONNY)ZZNONE:DATA' 056B and
+     * (NOUSER)X:DATA' 047B at P+1. SSY-SERVER-A05 gives (ND-OPERATIONS)SSY-SYSF-A05:DATA. */
+    {
+        char odir[700];
+        f = fopen(path, "w");
+        if (!f) { check(0, "the list can be made"); return; }
+        fprintf(f, "{ %cusers%c: [ { %cname%c: %c%s%c, %cdirectory_index%c: 0, %cuser_index%c: 3 }, "
+                   "{ %cname%c: %cOTHER%c, %cdirectory_index%c: 0, %cuser_index%c: 7 } ] }",
+                34, 34, 34, 34, 34, mon_config_get_current_user(), 34, 34, 34, 34, 34,
+                34, 34, 34, 34, 34, 34, 34, 34);
+        fclose(f);
+        snprintf(odir, sizeof odir, "%s/OTHER", root);
+        mkdir(odir, 0700);
+        snprintf(odir, sizeof odir, "%s/OTHER/T274.DATA", root);
+        f = fopen(odir, "wb");
+        if (f) { fputs("0123456789", f); fclose(f); }
+        unsigned odi = 9, oui = 9, ooi = 9;
+        m50_text(0100, "(OTHER)T274:DATA'");
+        const MonResult r1 = nd100_regs(&ctx, &c, 0274, 011, 0100);
+        const int h1 = ctx.halt_requested;
+        const uint16_t a1 = c.a, t1 = c.t;
+        check(r1 == MON_SUCCESS && !h1 && c.skip == 1 && c.d == c.a && c.x == 0100 && (t1 & 0377u) == 7u &&
+                  (t1 >> 8) == 0u, "ND-100 274B another user's file by its user: skip, T 0 and its user index (MFIX A)");
+        (void)ooi; (void)odi; (void)oui; (void)a1;
+        char me_part[96];
+        snprintf(me_part, sizeof me_part, "(%s)M274N:DATA'", mon_config_get_current_user());
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_text(0100, me_part);
+        check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+                  c.a == oi && (c.t & 0377u) == 3u, "ND-100 274B the own user named: skip as without it (MFIX B)");
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_text(0100, "(OTHER)ZZNONE:DATA'");
+        check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+                  c.a == 056, "ND-100 274B another user, no such file: 056B (MFIX C)");
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_text(0100, "(NOUSER)X:DATA'");
+        check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+                  c.a == 047, "ND-100 274B no such user: 047B (MFIX D)");
+        if (ctx.halt_requested) printf("     halt: %s\n", ctx.halt_reason ? ctx.halt_reason : "?");
+        snprintf(odir, sizeof odir, "%s/OTHER/T274.DATA", root);
+        remove(odir);
+    }
 
     /* 70B SET-FILE-ACCESS from an ND-100 program (nd-lang probe MONSF, lane 2, SYSTEM; the form the 16 installation
      * programs pass on their own open MODE file): done, nothing printed, P+1, A D T X as loaded; refusals after an
@@ -10231,6 +10306,7 @@ int main(void) {
     test_nd100_273B();
     test_nd100_220B();
     test_nd100_220B_rt_and_codes();
+    test_nd100_220B_zero_bytes();
     test_nd100_27B();
     test_nd100_323B();
     test_nd100_205B();

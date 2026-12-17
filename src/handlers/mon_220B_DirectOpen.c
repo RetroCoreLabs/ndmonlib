@@ -68,6 +68,21 @@ MonResult mon_work_220B_DirectOpen(MonContext* ctx, MonArgs_220B* a) {
                               "or RT is not built");
         return MON_ERROR;
     }
+    /* 0 bytes in a name from an ND-100 program (nd-lang probe MDSB, lane 2, as SYSTEM, the names DS-BSSEG-D04
+     * gives; docs/measurements/220b-dsbsseg-lane2-2026-12-17.md): 22 bytes 0 then the apostrophe, 20 bytes 0 then
+     * the apostrophe, and a quote, bytes 0, a quote and the apostrophe each gave 021B (ILLEGAL CHARACTER IN
+     * PARAMETER) at P+1, A D T X as loaded, with access 2 and 3. Only names whose text before the first 0 byte
+     * is empty or one quote were measured; a 0 byte after other characters still ends the name as before
+     * (not measured, BUGS M156). */
+    if (ctx->caller_nd100 && !a->FileName_from_terminal) {
+        uint32_t k = 0;
+        while (k < a->FileName_len && a->FileName[k] != 0u && a->FileName[k] != 047u) k++;
+        const int lead_ok = k == 0u || (k == 1u && a->FileName[0] == '"');
+        if (lead_ok && k < a->FileName_len && a->FileName[k] == 0u) {
+            mon_set_error(ctx, MON_ERR_ILLEGAL_CHARACTER); /* 021B */
+            return MON_ERROR;
+        }
+    }
     MonArgs_50B o;
     memset(&o, 0, sizeof o);
     memcpy(o.FileName, a->FileName, sizeof o.FileName);
