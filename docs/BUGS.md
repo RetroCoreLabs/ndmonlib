@@ -8,19 +8,18 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M159 - MULTI-FUNCTION prints other Computer and Instruction set lines than lane 2 (open, 2026-12-17)
+## M159 - MULTI-FUNCTION prints other Computer and Instruction set lines than lane 2: the machine differs (open, 2026-12-17)
 
-With `(SYSTEM)SINTRAN:DATA` in the root (the lane-2 pack's 63 pages), MULTI-FUNCTION in sintranx prints
-`Computer : ND-100 with 48 bit floating point arithmetic` and `Instruction set : Commercial extended with
-"micro-segadm" (CX)`; lane 2 prints `Computer : Commercial extended with "micro-segadm" (CX)` and `Instruction
-set : Sintran-III VSX-500` (nd-lang docs/measurements/321b-262b-263b-312b-lane2-2026-12-17.md section 1). The
-other lines are the same. What the MON log shows: the program's MON calls are 34B, 1B, 143B, 214B, 321B, 2B, 262B,
-50B/76B/117B/43B twice on SINTRAN:DATA, 2B, 321B, 325B and 0; 262B gives the 12 words lane 2 gave, and block 0 of
-SINTRAN:DATA is the same file. A difference that is not a MON answer: lane 2's machine is an ND-120/CX with the
-32-bit floating point unit (tools/image/lane2-lib.sh, `cpu = ND120CX`, `fpp = 32`); nd100x's run-one-program
-library, which sintranx uses, starts an ND-100/CX with the 48-bit unit (src/ndmon/nd100_run_machine.c). That
-this is what changes the two lines is NOT VALIDATED: no NLZ (the documented floating-point test) is in the
-program. Next: trace the program's instructions up to the Computer line, or run it on lane 2 with `fpp = 48`.
+With `(SYSTEM)SINTRAN:DATA` in the root, MULTI-FUNCTION in sintranx prints `Computer : ND-100 with 48 bit
+floating point arithmetic` and `Instruction set : Commercial extended with "micro-segadm" (CX)`; lane 2 prints
+`Computer : Commercial extended with "micro-segadm" (CX)` and `Instruction set : Sintran-III VSX-500`. Every MON
+answer the program gets is the same (262B gives lane 2's 12 words; SINTRAN:DATA is the same file). Measured on
+lane 2 with the machine changed (nd-lang test-content-lane2-2026-12-17.md section 5): ND-120/CX with the 32-bit
+floating point unit (lane 2 as it is) gives lane 2's lines; ND-120/CX with the 48-bit unit gives `Computer :
+Commercial extended (CE)`; ND-100/CX with the 48-bit unit gives exactly sintranx's lines. So the cause is the
+machine nd100x's run-one-program library starts (ND-100/CX, 48-bit; src/ndmon/nd100_run_machine.c), which does
+not match the ND-120 that 262B describes. Not ndmonlib's to change; which machine to use is question 26 on the
+nd-lang plan page.
 
 ## M158 - RT LOADER: segment names in small letters and UNFIX stop (UE-LOAD-NO); RT of a program with a segment two (open, 2026-12-17)
 
