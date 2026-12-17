@@ -8,12 +8,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M158 - RT LOADER SET-PAGE-TABLE 2 stops by name; it blocks two load files (open, 2026-12-17)
+## M158 - RT LOADER: segment names in small letters and UNFIX stop (UE-LOAD-NO); RT of a program with a segment two (open, 2026-12-17)
 
-On lane 2 `SET-PAGE-TABLE 2` (and `set-page-table 1`) print nothing and give the `*` prompt again (nd-lang
-docs/measurements/test-content-lane2-2026-12-17.md section 2). What it does to the segments and RT programs made
-after it was not measured, so ndmonlib stops there by name. It stops `(NOTIS)DS-LOAD-SW-D04:MODE` (DS-BACKUP-SW-D04's
-segments, among them BA1D, are not made) and `(SYSTEM)UE-LOAD-NO:MODE` (UEMUNO for UE-MEMAIN-NO-B01).
+Built from lane 2 (nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 4): `SET-PAGE-TABLE 2` gives
+the segments made after it page table 2 (WRITE-SEGMENT PIT 2, LIST-SEGMENT FIRST PAGE 200B) until `SET-PAGE-TABLE 1`
+or END-LOAD; protection bits RF (no write permit) and NP; READ-BINARY with no segment onto the load operation's one
+segment; 0 bytes after a BPUN's sum; CHANGE-RT-DESCRIPTION with segment two and alternative page table 1. Test
+test_rt_loader (page_table_two, read_binary_no_segment; failed before). `(NOTIS)DS-LOAD-SW-D04:MODE` now runs to
+its end in sintranx. Still open, each stops by name:
+- `(SYSTEM)UE-LOAD-NO:MODE` (UEMUNO for UE-MEMAIN-NO-B01): `@unfix ueseg` (UNFIX not built) and `new-segment
+  ueseg,,DM,,,` with a name in small letters. On lane 2 `new-segment qqlow,,DM,,,` printed NEW SEGMENT NO: 132, but
+  WRITE-SEGMENT and CLEAR-SEGMENT of qqlow and QQLOW then gave SEGMENT NOT USED, and READ-BINARY onto qqlow gave
+  "SE; VIRTUAL ADDRESS AREA IS FULL SEGMENT: 132" and END-LOAD "RESET-LOADER MUST BE USED!". Why is not known.
+- RT of a program whose description has a segment two (DSDS, DSBS: the DS servers DS-BACKUP talks to) is not built.
+  DS-BACKUP now prints "041102B: Unknown name (of server or system)", since DSDS is not running.
+- SET-PAGE-TABLE 0 and 3, protection bits other than RF, WP, and other alternative page tables were not measured.
 
 ## M157 - 263B GetDeviceType: MTAD lines built; device 1 from an MTAD line open (open, 2026-12-17)
 

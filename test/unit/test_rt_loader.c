@@ -392,6 +392,8 @@ static void rt_host(void) {
  * PARAMETER NO.  1 IS ILLEGAL, the loader goes on; READ-BINARY onto a segment built before asks
  * CHANGING EXISTING SEGMENT? until Y. The files here are hand-made: a BPUN with three words at
  * 100B, a one-bank :PROG with three words at 0. */
+static void read_binary_no_segment(void);   /* below; run inside cosmos_modes, which has the test root */
+
 static void cosmos_modes(void) {
     char root[] = "/tmp/ndmonlib-rtcos-XXXXXX";
     char path[600], why[300], want[200];
@@ -608,8 +610,79 @@ static void cosmos_modes(void) {
     }
     mon_rt_forget();
     mon_segments_forget();
+    read_binary_no_segment();
     snprintf(path, sizeof path, "rm -rf '%s'", root);
     if (system(path) != 0) printf("could not remove %s\n", root);
+}
+
+/* The segment that has this name, or NULL (the loader's numbers start at 132B). */
+static MonRtSegment* named(const char* name) {
+    for (unsigned k = 0; k < 01000u; k++) {
+        MonRtSegment* g = mon_rt_segment(k);
+        if (g && strcmp(g->name, name) == 0) return g;
+    }
+    return NULL;
+}
+
+/* SET-PAGE-TABLE 2 and the protection bits RF and NP, the lines of (NOTIS)DS-LOAD-SW-D04:MODE (nd-lang
+ * docs/measurements/test-content-lane2-2026-12-17.md section 4, lane 2): DSDSSEG made after SET-PAGE-TABLE 2
+ * with RF,NP had PIT 2 and protection RF; DSDDSEG after SET-PAGE-TABLE 1 with empty fields PIT 1 and RFW. */
+static void page_table_two(void) {
+    char why[200];
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for SET-PAGE-TABLE 2");
+    n = 0;
+    out[0] = '\0';
+    type("", MON_RT_LOADER_MORE, "*");
+    type("SET-PAGE-TABLE 2", MON_RT_LOADER_MORE, "*");
+    type("NEW-BACKGROUND-SEGMENT PTDSSEG,1,DM,RF,NP", MON_RT_LOADER_MORE, NULL);
+    const MonRtSegment* a = named("PTDSSEG");
+    check(a && a->pit == 2u && a->read_fetch_only, "after SET-PAGE-TABLE 2: PIT 2, protection RF");
+    type("SET-PAGE-TABLE 1", MON_RT_LOADER_MORE, "*");
+    type("NEW-BACKGROUND-SEGMENT PTDDSEG,1,DM,,,", MON_RT_LOADER_MORE, NULL);
+    const MonRtSegment* b = named("PTDDSEG");
+    check(b && b->pit == 1u && !b->read_fetch_only, "after SET-PAGE-TABLE 1: PIT 1, protection RFW");
+    type("SET-PAGE-TABLE 3", MON_RT_LOADER_STOP, NULL);
+}
+
+/* READ-BINARY with no segment: onto the load operation's one segment (lane 2, the DS-LOAD-SW-D04 lines,
+ * the same section). The test root's (COSMOS-BASIC)TB:BPUN is the file, as in cosmos_modes. */
+static void read_binary_no_segment(void) {
+    char why[200];
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for READ-BINARY with no segment");
+    n = 0;
+    out[0] = '\0';
+    type("", MON_RT_LOADER_MORE, "*");
+    type("NEW-BACKGROUND-SEGMENT RBNOSEG,1,DM,,,", MON_RT_LOADER_MORE, NULL);
+    {   /* TB's block with 0 bytes after its sum, as DS-DSSEG-D04:BPUN has them */
+        static const uint8_t tbz[] = {'\r', '\n', '1', '!', 0, 0100, 0, 3, 0, 1, 0, 2, 0, 3, 0, 6, 0, 0, 0, 0, 0};
+        char hp[1024], hw[300] = "";
+        if (mon_file_host_path_read("(COSMOS-BASIC)TB", "BPUN", hp, sizeof hp, hw, sizeof hw) == 0) {
+            char* dot = strrchr(hp, '/');
+            if (dot) {
+                snprintf(dot + 1, sizeof hp - (size_t)(dot + 1 - hp), "TBZ.BPUN");
+                FILE* z = fopen(hp, "wb");
+                if (z) {
+                    fwrite(tbz, 1, sizeof tbz, z);
+                    fclose(z);
+                }
+            }
+        }
+    }
+    type("READ-BINARY (COSMOS-BASIC)TBZ,,", MON_RT_LOADER_MORE, "*");
+    const MonRtSegment* a = named("RBNOSEG");
+    check(a && a->image.loaded, "READ-BINARY with no segment: the words are on the one new segment");
+    type("END-LOAD", MON_RT_LOADER_MORE, "*");
+    type("NEW-BACKGROUND-SEGMENT RBNOSG2,1,DM,,,", MON_RT_LOADER_MORE, NULL);
+    type("READ-BINARY (COSMOS-BASIC)TB,,", MON_RT_LOADER_MORE, "*");
+    type("END-LOAD", MON_RT_LOADER_MORE, "*");
+    type("DECLARE-PROGRAM RBDS,,,,", MON_RT_LOADER_MORE, "*");
+    /* DS-LOAD-SW-D04's line: segment two a loader segment, alternative page table 1 */
+    type("CHANGE-RT-DESCRIPTION RBDS,40,RBNOSEG,RBNOSG2,0,1,2,1", MON_RT_LOADER_MORE, "*");
+    const MonRtProgram* p = mon_rt_find("RBDS");
+    const MonRtSegment* b = named("RBNOSG2");
+    check(p && a && b && p->initial.segment1 == a->number && p->initial.segment2 == b->number && p->initial.npit == 2u &&
+              p->initial.apit == 1u && p->initial.ring == 1u && p->initial.priority == 040u,
+          "CHANGE-RT-DESCRIPTION with segment two: INITIAL seg1 seg2, NPIT 2, APIT 1, RING 1, PRIORITY 40B");
 }
 
 /* Command names in small letters (nd-lang run of 2026-12-17 on lane 2, docs/measurements/test-content-lane2-2026-12-17.md:
@@ -641,6 +714,7 @@ int main(void) {
     names_rtl5();
     cosmos_modes();
     small_letters();
+    page_table_two();
     mon_file_table_set_console(NULL);
     printf("rt_loader: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

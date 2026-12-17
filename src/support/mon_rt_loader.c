@@ -141,6 +141,9 @@ typedef struct MonRtLoader {
     size_t load_count;
     size_t new_segment_count;
     MonRtLink* link;                      /* the linking table of the open load operation */
+    unsigned page_table;                  /* SET-PAGE-TABLE: the page table of the segments made next,
+                                           * 1 or 2; 0 counts as 1. END-LOAD and RESET-LOADER set it
+                                           * back to 1 (ND-60.051.8 SET-PAGE-TABLE) */
 } MonRtLoader;
 
 static MonRtLoader** slot(void) {
@@ -316,8 +319,13 @@ static MonRtLoaderNext new_segment(MonRtLoader* l, const char* params, char* why
      * (COS-COSP-VSX-E02 "COSPOOL,2,DM,,,,,,,", COS-XFTRA-E02 "XFTRAD,2,,,,,,,,,,,,,,,"); segment
      * type DM (WRITE-SEGMENTS then showed DEMAND); an empty ring is ring 0 (COS-FSART-E02
      * "FSASG,,DM,,,,," and WRITE-SEGMENTS FSASG showed RING 0, as ND-60.051.8 NEW-SEGMENT says). */
-    if (count < 5 || f[3][0] || f[4][0] || !rest_empty(f, 5, count, FIELDS_MAX))
-        return stop(why, why_max, "NEW-SEGMENT with protection bits or WP/NP, or fewer than five parameters");
+    /* Protection bits RF and WP/NP given as NP were measured (nd-lang test-content-lane2-2026-12-17.md
+     * section 4, NEW-BACKGROUND-SEGMENT QQA to QQD): RF took the write permit away (SEG. PROT RF, no WPM);
+     * NP showed no change from an empty field, and NP is the default (ND-60.051.8 NEW-SEGMENT: the
+     * "written-in-page" bit not set). Other protection bits and WP were not measured. */
+    if (count < 5 || (f[3][0] && strcmp(f[3], "RF") != 0) || (f[4][0] && strcmp(f[4], "NP") != 0) ||
+        !rest_empty(f, 5, count, FIELDS_MAX))
+        return stop(why, why_max, "NEW-SEGMENT with protection bits other than RF, with WP, or fewer than five parameters");
     if (f[2][0] && strcmp(f[2], "DM") != 0) return stop(why, why_max, "NEW-SEGMENT with a segment type other than DM");
     if (f[1][0] && number(f[1], &ring) != 1) return stop(why, why_max, "NEW-SEGMENT with a ring that is no octal number");
     if (f[0][0] == '\0') return stop(why, why_max, "NEW-SEGMENT with no segment number");
@@ -338,6 +346,8 @@ static MonRtLoaderNext new_segment(MonRtLoader* l, const char* params, char* why
     l->load_segments[l->load_count++] = got;
     l->new_segment_count++;
     mon_rt_segment(got)->demand = f[2][0] != '\0';
+    mon_rt_segment(got)->read_fetch_only = strcmp(f[3], "RF") == 0;
+    mon_rt_segment(got)->pit = l->page_table ? l->page_table : 1u;
     if (kind != 1) {
         snprintf(mon_rt_segment(got)->name, sizeof mon_rt_segment(got)->name, "%.*s", MON_RT_NAME_MAX, f[0]);
         snprintf(msg, sizeof msg, "NEW SEGMENT NO:%6o\r\n", got);
@@ -399,10 +409,20 @@ static MonRtLoaderNext change_done(MonRtLoader* l, char* why, size_t why_max) {
     if (f[1][0] && number(f[1], &prio) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a priority that is no octal number");
     if (seg_kind != -1 && !(seg_kind == 1 && seg1 == 0u) && ((seg_kind != 1 && seg_kind != 2) || !mon_rt_segment(seg1)))
         return stop(why, why_max, "CHANGE-RT-DESCRIPTION with segment one not 0 and not a loader segment");
-    if (f[3][0] && (number(f[3], &seg2) != 1 || seg2 != 0u))
-        return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a segment two other than 0");
+    /* Segment two a loader segment with words on it and ALTERNATIVE PAGE TABLE 1: (NOTIS)DS-LOAD-SW-D04:MODE's
+     * "CHANGE-RT-DESCRIPTION DSDS,40,DSDSSEG,DSDDSEG,0,1,2,1" was answered with the prompt on lane 2 and
+     * LIST-RT-DESCRIPTION DSDS then showed INITIAL 132B 133B, NPIT 2B, APIT 1B, RING 1, PRIORITY 40B (nd-lang
+     * test-content-lane2-2026-12-17.md section 4). Starting such a program is not built (RT stops by name,
+     * mon_command_line.c). Another alternative page table was not measured. */
+    int seg2_set = 0;
+    if (f[3][0]) {
+        const int k2 = segment_field(f[3], &seg2);
+        if (k2 == 1 && seg2 == 0u) seg2_set = 1;
+        else if ((k2 == 1 || k2 == 2) && mon_rt_segment(seg2) && !empty_segment(seg2)) seg2_set = 1;
+        if (!seg2_set) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a segment two not 0 and not a loader segment with words");
+    }
     if (f[4][0] && number(f[4], &start) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a start address that is no octal number");
-    if (f[7][0]) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with an alternative page table");
+    if (f[7][0] && strcmp(f[7], "1") != 0) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with an alternative page table other than 1");
     if (f[5][0] && number(f[5], &ring) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a ring that is no octal number");
     if (f[6][0] && number(f[6], &npit) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with an initial page table that is no octal number");
     if (f[1][0]) {
@@ -410,11 +430,11 @@ static MonRtLoaderNext change_done(MonRtLoader* l, char* why, size_t why_max) {
         p->actual.priority = prio;
     }
     if (f[2][0]) p->initial.segment1 = seg1;
-    if (f[3][0] || fresh) p->initial.segment2 = 0;
+    if (f[3][0] || fresh) p->initial.segment2 = seg2;
     if (f[4][0]) p->start_address = start;
     if (f[5][0] || fresh) p->initial.ring = ring;
     if (f[6][0] || fresh) p->initial.npit = npit;
-    if (fresh) p->initial.apit = 1;
+    if (fresh || f[7][0]) p->initial.apit = 1;
     prompt();
     return MON_RT_LOADER_MORE;
 }
@@ -465,6 +485,7 @@ static MonRtLoaderNext end_load(MonRtLoader* l, const char* params, char* why, s
     l->load_open = false;
     l->load_count = 0;
     l->new_segment_count = 0;
+    l->page_table = 1u;   /* END-LOAD sets the page table back to 1 (ND-60.051.8 SET-PAGE-TABLE) */
     mon_rt_link_free(l->link);
     l->link = NULL;
     prompt();
@@ -586,13 +607,20 @@ static int load_bpun(unsigned seg, const char* file, const char* path, char* why
     const unsigned address = (unsigned)((d[i + 1u] << 8) | d[i + 2u]);
     const unsigned count = (unsigned)((d[i + 3u] << 8) | d[i + 4u]);
     const size_t body = i + 5u;
-    if (body + 2u * (size_t)count + 2u != n) {
+    /* Bytes after the sum that are all 0: (NOTIS)DS-DSSEG-D04:BPUN has 105 of them after its one block
+     * (address 0, 164615B words), and lane 2 loaded it with nothing printed (DSDSSEG upper address 165777B,
+     * length 73B pages; nd-lang test-content-lane2-2026-12-17.md section 4). Any other byte there was not
+     * measured and stops. */
+    size_t tail = body + 2u * (size_t)count + 2u;
+    while (tail < n && d[tail] == 0u) tail++;
+    if (body + 2u * (size_t)count + 2u > n || tail != n) {
         free(d);
         return fail(why, why_max, "READ-BINARY of a BPUN with more or fewer bytes than one block and its sum");
     }
     unsigned sum = 0;
     for (unsigned k = 0; k < count; k++) sum += (unsigned)((d[body + 2u * k] << 8) | d[body + 2u * k + 1u]);
-    const unsigned given = (unsigned)((d[n - 2u] << 8) | d[n - 1u]);
+    const size_t at = body + 2u * (size_t)count;   /* the sum, after the words (0 bytes may follow) */
+    const unsigned given = (unsigned)((d[at] << 8) | d[at + 1u]);
     if ((sum & 0177777u) != given) {
         free(d);
         return fail(why, why_max, "READ-BINARY of a BPUN whose sum is wrong (the loader's answer)");
@@ -618,7 +646,15 @@ static MonRtLoaderNext read_binary(MonRtLoader* l, const char* params, char* why
     const int count = cut(params, f, FIELDS_MAX);
     char path[1024], text[300], m[400];
     unsigned seg = 0;
-    if (count < 2 || !f[0][0] || !f[1][0] || !rest_empty(f, 2, count, FIELDS_MAX))
+    /* No segment given (the lines of (NOTIS)DS-LOAD-SW-D04:MODE, "READ-BINARY (notis)DS-DSSEG-d04:BPUN,,"):
+     * on lane 2, after NEW-BACKGROUND-SEGMENT DSDSSEG alone in the load operation, nothing was printed and
+     * DSDSSEG then had the file's words (WRITE-SEGMENT upper address 165777B, LIST-SEGMENT length 73B;
+     * nd-lang test-content-lane2-2026-12-17.md section 4). So it goes onto the load operation's one segment;
+     * with no or several segments in the load operation it was not measured and stops. */
+    if (count >= 1 && f[0][0] && (count < 2 || !f[1][0]) && rest_empty(f, 2, count, FIELDS_MAX) &&
+        l->load_open && l->load_count == 1u)
+        snprintf(f[1], FIELD_MAX, "%o", l->load_segments[0]);
+    if (count < 1 || !f[0][0] || !f[1][0] || !rest_empty(f, 2, count, FIELDS_MAX))
         return stop(why, why_max, "READ-BINARY without both its file and its segment, or with a third parameter");
     text[0] = '\0';
     if (mon_file_host_path_read(f[0], "BPUN", path, sizeof path, text, sizeof text) != 0) {
@@ -873,10 +909,15 @@ static MonRtLoaderNext clear_segment(MonRtLoader* l, const char* params, char* w
     return MON_RT_LOADER_MORE;
 }
 
-/* SET-PAGE-TABLE 1 (COS-COSP-VSX-E02): the prompt only. Page table 1 is the default (ND-60.051.8
- * SET-PAGE-TABLE), and the loader here keeps no other; another number stops. */
-static MonRtLoaderNext set_page_table(const char* params, char* why, size_t why_max) {
-    if (strcmp(params, "1") != 0) return stop(why, why_max, "SET-PAGE-TABLE other than SET-PAGE-TABLE 1");
+/* SET-PAGE-TABLE 1 and 2: the prompt only (COS-COSP-VSX-E02; lane 2 for 2, nd-lang
+ * test-content-lane2-2026-12-17.md section 4). The segments made after it use that page table: after
+ * SET-PAGE-TABLE 2, NEW-BACKGROUND-SEGMENT DSDSSEG showed PIT 2 (WRITE-SEGMENT) and FIRST PAGE 200B
+ * (LIST-SEGMENT), the next one after SET-PAGE-TABLE 1 PIT 1. Page table 1 is the default and END-LOAD sets
+ * it back (ND-60.051.8 SET-PAGE-TABLE). Page tables 0 and 3 were not measured and stop. */
+static MonRtLoaderNext set_page_table(MonRtLoader* l, const char* params, char* why, size_t why_max) {
+    if (strcmp(params, "1") != 0 && strcmp(params, "2") != 0)
+        return stop(why, why_max, "SET-PAGE-TABLE other than 1 and 2");
+    l->page_table = params[0] == '2' ? 2u : 1u;
     prompt();
     return MON_RT_LOADER_MORE;
 }
@@ -1125,7 +1166,7 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
     if (strcmp(word, "DELETE-PROGRAM") == 0) return delete_program(l, params, why, why_max);
     if (strcmp(word, "CLEAR-SEGMENT") == 0) return clear_segment(l, params, why, why_max);
     if (strcmp(word, "DELETE-SEGMENT-NAME") == 0) return delete_segment_name(params, why, why_max);
-    if (strcmp(word, "SET-PAGE-TABLE") == 0) return set_page_table(params, why, why_max);
+    if (strcmp(word, "SET-PAGE-TABLE") == 0) return set_page_table(l, params, why, why_max);
     if (strcmp(word, "WRITE-SEGMENTS") == 0)
         /* Lane 2 printed the table (COSPOOL: "   132 COSPOOL      0  43777 17763    0    2   1  RFW   DEMAND");
          * its MASS ADDR. is the segment's page in SINTRAN III's segment file, which ndmonlib does not

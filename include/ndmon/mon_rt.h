@@ -134,6 +134,12 @@ typedef struct MonRtSegment {
     int demand;                /* NEW-SEGMENT with segment type DM (WRITE-SEGMENTS: DEMAND) */
     int background;            /* made by NEW-BACKGROUND-SEGMENT: its addresses may overlap RTCOMMON
                                 * (ND-60.051.8 NEW-BACKGROUND-SEGMENT); ndmonlib has no RTCOMMON yet */
+    unsigned pit;              /* the page table it uses: the loader's SET-PAGE-TABLE when it was made, 1 or 2.
+                                * Lane 2 (nd-lang test-content-lane2-2026-12-17.md section 4): after
+                                * SET-PAGE-TABLE 2, WRITE-SEGMENT showed PIT 2 and LIST-SEGMENT FIRST PAGE 200B
+                                * (100B with page table 1); 0 for a segment not made by the loader */
+    int read_fetch_only;       /* protection bits RF: no write permit (WRITE-SEGMENT SEG. PROT RF, not RFW;
+                                * LIST-SEGMENT RPM FPM without WPM; lane 2, the same section) */
 } MonRtSegment;
 
 typedef struct MonRtTable {
