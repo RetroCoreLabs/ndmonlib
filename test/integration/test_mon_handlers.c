@@ -2898,6 +2898,50 @@ static void test_nd100_215B(void) {
         }
     }
 
+    /* A file that is open (nd-lang probe MPEG, lane 2 as SYSTEM, docs/measurements/215b-lane2-2026-12-17.md): the
+     * entry is the closed one with bit 0 set in the header, bit 14 too when the open may write (OPEN T 2), the
+     * current opens (word 18) 1, and the times opened (word 19) counting the open: T 2 gave 150001B and 1, after
+     * the close 110000B and 0, T 1 then 110001B and 1, the times opened one more each open. */
+    {
+        uint16_t closed[040];
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        for (int k = 0; k < 040; k++) closed[k] = m50_mem[0400 + k];
+        const int fw = mon_file_open("A215", "DATA", 2);
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        int rest = 1;
+        for (int k = 1; k < 040; k++)
+            if (k != 022 && k != 023 && k != 024 && k != 025 && k != 026 && k != 027 && m50_mem[0400 + k] != closed[k]) rest = 0;
+        if (m50_mem[0400] != (uint16_t)(closed[0] | 040001u) || !rest)
+            for (int k = 0; k < 040; k++)
+                if (m50_mem[0400 + k] != closed[k]) printf("     word %o: closed %06o, open %06o\n", k, closed[k], m50_mem[0400 + k]);
+        check(fw > 0 && r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+                  m50_mem[0400] == (uint16_t)(closed[0] | 040001u) && m50_mem[0422] == 1 &&
+                  m50_mem[0423] == (uint16_t)(closed[023] + 1u) && rest,
+              "ND-100 215B of a file open for writing (T 2): header bits 14 and 0, 1 open, opened once more (MPEG 2)");
+        check(fw > 0 && mon_file_close(fw) == 0, "the file closed");
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        const uint16_t times = m50_mem[0423];
+        check(r == MON_SUCCESS && c.skip == 1 && m50_mem[0400] == closed[0] && m50_mem[0422] == 0,
+              "ND-100 215B after the close: the closed header, 0 opens (MPEG 3)");
+        const int fr = mon_file_open("A215", "DATA", 1);
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(fr > 0 && r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+                  m50_mem[0400] == (uint16_t)(closed[0] | 1u) && m50_mem[0422] == 1 &&
+                  m50_mem[0423] == (uint16_t)(times + 1u),
+              "ND-100 215B of a file open for reading (T 1): header bit 0, 1 open, opened once more (MPEG 4)");
+        const int f2 = mon_file_open("A215", "DATA", 1);
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(f2 > 0 && r == MON_ERROR && ctx.halt_requested,
+              "ND-100 215B of a file open twice: not measured, stops by name");
+        if (f2 > 0) (void)mon_file_close(f2);
+        if (fr > 0) (void)mon_file_close(fr);
+        const int f0 = mon_file_open("A215", "DATA", 0);
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(f0 > 0 && r == MON_ERROR && ctx.halt_requested,
+              "ND-100 215B of a file open with access 0: not measured, stops by name");
+        if (f0 > 0) (void)mon_file_close(f0);
+    }
+
     /* No file there, no such user, directory 1: 247B at P+1, the buffer not written */
     r = nd100_215(&ctx, &c, 0, 0200);
     check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0247 && c.d == 022 && c.t == 0 &&

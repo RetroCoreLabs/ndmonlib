@@ -5693,8 +5693,19 @@ int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64]
     return closed_entry(user, name_type, 1, 0x78DAu, out, why, why_max);
 }
 
+static int closed_entry_open(const char* user, const char* name_type, int check_rights, uint16_t pointer_low,
+                             const OpenFileEntry* open_entry, uint8_t out[64], char* why, size_t why_max);
+
 static int closed_entry(const char* user, const char* name_type, int check_rights, uint16_t pointer_low,
                         uint8_t out[64], char* why, size_t why_max) {
+    return closed_entry_open(user, name_type, check_rights, pointer_low, NULL, out, why, why_max);
+}
+
+/* closed_entry; open_entry: the caller's open of the file when it is open now (215B), else NULL. The open's
+ * own words (header bits, current opens) are the caller's to set. */
+static int closed_entry_open(const char* user, const char* name_type, int check_rights, uint16_t pointer_low,
+                             const OpenFileEntry* open_entry, uint8_t out[64], char* why, size_t why_max) {
+    const bool may_be_open = open_entry != NULL;
     MonFileInfo inf;
     char owner[SINTRAN_MAX_USER + 1], path[512], text[300];
     unsigned word = 0, di = 0, ui = 0, oi = 0;
@@ -5714,7 +5725,8 @@ static int closed_entry(const char* user, const char* name_type, int check_right
         return delete_stop(why, why_max, "the walk entry: the host file went away");
     /* Bits 14 (open for write) and the open counts of a file open now: the walk of an open file
      * was not captured. */
-    if (file_is_open(path)) return delete_stop(why, why_max, "the walk entry of a file that is open: not measured");
+    if (!may_be_open && file_is_open(path))
+        return delete_stop(why, why_max, "the walk entry of a file that is open: not measured");
     if (!mon_config_get_object_index(owner, name_type, &di, &ui, &oi) || ui > 255u || oi > 255u)
         return delete_stop(why, why_max, "the walk entry: no object index");
     if (mon_rights_of_file(path, &word, text, sizeof text, why, why_max) != 0) return -1;
@@ -5724,6 +5736,16 @@ static int closed_entry(const char* user, const char* name_type, int check_right
     if (r == 0) flags = FILETYPE_INDEXED;
     if (flags & (FILETYPE_TERMINAL | FILETYPE_PERIPHERAL | FILETYPE_SPOOLING | FILETYPE_MAGTAPE))
         return delete_stop(why, why_max, "the walk entry of a terminal, peripheral, spooling or tape file: not built");
+    /* A file open for writing: the bytes from before the open, as FILE-STATISTICS gave them (file_info); 215B on
+     * lane 2 gave 0 for a new empty file open for writing (probe MPEG). A file grown since the open was not
+     * measured for 215B: a stop by name. */
+    if (inf.bytes.state != MON_FACT_KNOWN && may_be_open && (open_entry->object_entry.header & HEADER_WRITE_OPEN)) {
+        MonHostStat hs;
+        if (mon_hf_stat(path, &hs) != 0 || hs.size != (uint64_t)open_entry->bytes_at_open)
+            return delete_stop(why, why_max, "215B of a file open for writing whose bytes changed since the open: "
+                                             "not measured");
+        inf.bytes = fact_known(open_entry->bytes_at_open);
+    }
     if (inf.bytes.state != MON_FACT_KNOWN) {
         snprintf(why, why_max, "the walk entry's bytes: %s", inf.bytes.why ? inf.bytes.why : "not known");
         return -1;
@@ -5893,10 +5915,36 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
     if (r) return r;
     if (info_host_path(owner, found, path, sizeof path) != 0)
         return delete_stop(why, why_max, "215B: the host file went away");
-    if (file_is_open(path)) return delete_stop(why, why_max, "215B of a file that is open: not measured");
-    if (closed_entry(owner, found, 0, 0u, out, text, sizeof text) != 0) {
+    /* A file that is open (nd-lang probe MPEG, lane 2 as SYSTEM, docs/measurements/215b-lane2-2026-12-17.md): the
+     * closed entry with header bit 0 set, bit 14 too when the open may write, and the current opens (bytes 36-37)
+     * 1. Measured: one open, by the caller's own terminal, with access 1 (header 110001B) or 2 (150001B); the
+     * times opened (bytes 38-39) counted the open, as the file layer counts it. Not measured, so a stop by name:
+     * more than one open, an open of another terminal, other access codes. Whether a file left open by an
+     * earlier program of the same terminal (as in test-system round 19) gives the same entry was not measured. */
+    const MonOpenFile* share = share_of_path(path);
+    const OpenFileEntry* own = NULL;
+    if (share != NULL) {
+        if (share->opens != 1u)
+            return delete_stop(why, why_max, "215B of a file open more than once: not measured");
+        for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+            const OpenFileEntry* e = &mon_session()->open_files[i];
+            if (e->in_use && e->share == share) own = e;
+        }
+        if (own == NULL)
+            return delete_stop(why, why_max, "215B of a file another terminal has open: not measured");
+        if (own->access_mode != 1u && own->access_mode != 2u)
+            return delete_stop(why, why_max, "215B of a file open with an access code other than 1 or 2: not measured");
+    }
+    if (closed_entry_open(owner, found, 0, 0u, own, out, text, sizeof text) != 0) {
         snprintf(why, why_max, "215B of (%s)%s: %s", owner, found, text);
         return MON_FILE_DELETE_STOP;
+    }
+    if (share != NULL) {
+        uint16_t header = (uint16_t)((out[0] << 8) | out[1]);
+        header |= 1u;
+        if (own->object_entry.header & HEADER_WRITE_OPEN) header |= HEADER_WRITE_OPEN;
+        write_be16(&out[0], header);
+        write_be16(&out[36], 1u);
     }
     return 0;
 }
