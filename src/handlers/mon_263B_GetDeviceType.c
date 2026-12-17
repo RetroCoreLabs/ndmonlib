@@ -39,6 +39,9 @@
 #define GDEVT_ATTR_INOUTBYTE   (1u << 0)
 #define GDEVT_ATTR_DEVCONTROL  (1u << 2)
 #define GDEVT_ATTR_NO_RESERVE  (1u << 5)
+/* bit 11B (1000B), "MTAD device" in the manual: set by GDEVT 107243B when CHMTA (016063B) takes the line
+ * as MTAD (its datafield word -2 is an MTAD driver address); see mon_terminal_is_mtad */
+#define GDEVT_ATTR_MTAD        (1u << 9)
 
 /* The answer SINTRAN III gives for one device and IOFlag, for both callers. Returns MON_SUCCESS
  * with *dev_type and *dev_attr set, or MON_ERROR with the error code or the halt already set.
@@ -52,7 +55,7 @@
  *   1, ND-100 program           2       normal  1        45B  (MONQK case 5)
  *   1, away from the console    1       normal  1        5B   (GTNS; MONTW IOFlag 1 and 2)
  *   2, ND-100 program           1 and 2 normal  1        45B  (MONTW)
- *   another terminal            0 and 1 normal  1        5B; 1005B for 1040B and up (GTNA, GTNS 1042B to 1052B);
+ *   another terminal            0 and 1 normal  1        5B; 1005B for an MTAD line (M2DT, M2DU: all but 44B-47B, 60B-62B);
  *                                                        ND-100 IOFlag 1 and 2 as 0 (MONTW)
  *   a TAD (1400B)               0 and 1 normal  2        5B   (GTNS ND-500; MONTM ND-100 IOFlag 0)
  *   an open file                0 and 1 normal  7        0    (ND-500 101B :DATA; ND-100 100B)
@@ -89,6 +92,12 @@ static MonResult gdevt_answer(MonContext* ctx, uint32_t device_no, uint32_t io_f
         }
         *dev_type = GDEVT_MASS_FILE;
         *dev_attr = 0;
+    } else if (device_no == 1 && mon_session()->terminal_no > 1u &&
+               mon_terminal_is_mtad(mon_session()->terminal_no)) {
+        /* Lane 2 was asked about device 1 only from the console and from 47B, neither an MTAD line
+         * (BUGS.md M157) */
+        mon_request_halt(ctx, "GetDeviceType (263B): device 1 from a terminal that is an MTAD line was not measured on SINTRAN III");
+        return MON_ERROR;
     } else if (device_no == 1 || (nd100 && device_no == 2)) {
         /* 45B is the console's output part: from terminal 47B device 1 gives 5B, device 2 still 45B */
         *dev_type = GDEVT_TERMINAL;
@@ -96,11 +105,12 @@ static MonResult gdevt_answer(MonContext* ctx, uint32_t device_no, uint32_t io_f
                                  : (GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL | GDEVT_ATTR_NO_RESERVE);
     } else if (is_terminal(device_no) && !mon_terminal_is_tad(device_no) &&
                (device_no <= 077u || (device_no >= 01040u && device_no <= 01052u))) {
-        /* A terminal's device number, the own one too: 5B, and 1005B for 1040B to 1052B (those a machine
-         * has terminals for: the pack gave 33B for 1052B when the machine had fewer), both parts, IOFlag 2 of an
-         * ND-100 program too (nd-lang probes GTNA, GTNS, MONTM, MONTW at the console and at 47B). */
+        /* A terminal's device number, the own one too: 5B, and 1005B for an MTAD line (1040B to 1052B, 7,
+         * 17B, 52B to 57B, 63B to 77B on the lane-2 pack; the pack gave 33B for 1052B when the machine had
+         * fewer), both parts, IOFlag 2 of an ND-100 program too (nd-lang probes GTNA, GTNS, MONTM, MONTW at
+         * the console and at 47B; M2DT and M2DU for the MTAD lines). */
         *dev_type = GDEVT_TERMINAL;
-        *dev_attr = (GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL) | (device_no > 077u ? 01000u : 0u);
+        *dev_attr = (GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL) | (mon_terminal_is_mtad(device_no) ? GDEVT_ATTR_MTAD : 0u);
     } else if (is_terminal(device_no) && mon_terminal_is_tad(device_no) && (!nd100 || io_flag == 0)) {
         *dev_type = 2u;                          /* 1400B (MONTM, GTNS) */
         *dev_attr = GDEVT_ATTR_INOUTBYTE | GDEVT_ATTR_DEVCONTROL;

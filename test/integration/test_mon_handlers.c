@@ -4793,6 +4793,19 @@ static void test_nd100_50B(void) {
                 {1, 2, 1, 0, 045, 1, "ND-100 263B T 1 A 2: skip, as A 1 (MONQK 5)"},
                 {0, 0, 0, 033, 7, 0, "ND-100 263B T 0: 33B in A at P+1, D and T kept (MONQK 3)"},
                 {0777, 0, 0, 033, 7, 0777, "ND-100 263B T 777B: 33B in A at P+1, D and T kept (MONQK 4)"},
+                /* the lane-2 pack's terminal lines (nd-lang probes M2DT and M2DU): an MTAD line, whose
+                 * datafield's word -2 is one of the two MTAD driver addresses (CHMTA 016063B), gives
+                 * DevAttr bit 1000B, IOFlag 0 and 1 alike; 44B to 47B and 60B to 62B are not MTAD lines */
+                {063, 0, 1, 0, 01005, 1, "ND-100 263B T 63B A 0: skip, D 1005B (M2DT 1)"},
+                {063, 1, 1, 0, 01005, 1, "ND-100 263B T 63B A 1: skip, D 1005B (M2DT 2)"},
+                {07, 1, 1, 0, 01005, 1, "ND-100 263B T 7 A 1: skip, D 1005B (M2DT 4)"},
+                {017, 0, 1, 0, 01005, 1, "ND-100 263B T 17B A 0: skip, D 1005B (M2DU)"},
+                {052, 1, 1, 0, 01005, 1, "ND-100 263B T 52B A 1: skip, D 1005B (M2DU)"},
+                {077, 0, 1, 0, 01005, 1, "ND-100 263B T 77B A 0: skip, D 1005B (M2DU)"},
+                {044, 1, 1, 0, 05, 1, "ND-100 263B T 44B A 1: skip, D 5B (M2DU)"},
+                {047, 0, 1, 0, 05, 1, "ND-100 263B T 47B A 0: skip, D 5B (M2DT 9)"},
+                {062, 1, 1, 0, 05, 1, "ND-100 263B T 62B A 1: skip, D 5B (M2DT 10)"},
+                {01040, 0, 1, 0, 01005, 1, "ND-100 263B T 1040B A 0: skip, D 1005B (M2DU)"},
             };
             for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
                 memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
@@ -4810,6 +4823,16 @@ static void test_nd100_50B(void) {
             c.t = 3; c.a = 0; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0263;
             check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
                   "ND-100 263B device 3: not measured, stops by name");
+            {   /* device 1 from a session whose own terminal is an MTAD line: lane 2 was only asked from
+                 * the console (1) and from 47B, neither an MTAD line */
+                const uint32_t own = mon_session()->terminal_no;
+                mon_session()->terminal_no = 063;
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.t = 1; c.a = 0; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0263;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                      "ND-100 263B device 1 from MTAD line 63B: not measured, stops by name");
+                mon_session()->terminal_no = own;
+            }
         }
 
         /* 221B from an ND-100 program (nd-lang tests/moncall M221 on lane 2): X the name, A D the

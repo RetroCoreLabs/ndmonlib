@@ -143,7 +143,7 @@ Table columns:
 | `255B` | PIOCFunction (PIOCM) | In progress | 25 | `mon_255B_PIOCFunction` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 120 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | In progress | 18 | `mon_260B_UserControl` |  |
-| `263B` | GetDeviceType (GDEVT) | In progress | 80 | `mon_263B_GetDeviceType` |  |
+| `263B` | GetDeviceType (GDEVT) | In progress | 85 | `mon_263B_GetDeviceType` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 92 | `mon_267B_TimeOut` |  |
 | `273B` | GetFileName (MGFIL) | In progress | 40 | `mon_273B_GetFileName` |  |
 | `274B` | GetFileIndexes (FOBJN) | In progress | 48 | `mon_274B_GetFileIndexes` |  |

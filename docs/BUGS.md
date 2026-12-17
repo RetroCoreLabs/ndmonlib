@@ -8,13 +8,14 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M157 - 263B GetDeviceType: DevAttr 1005B for some terminal numbers up to 77B on lane 2 (open, 2026-12-17)
+## M157 - 263B GetDeviceType: MTAD lines built; device 1 from an MTAD line open (open, 2026-12-17)
 
-Test-system programs (UE-LOGIN-NO-B00, OEA-AREAS-A00, OEC-MAIN-A00 and others) give 263B their own terminal
-number. Measured on lane 2 as SYSTEM (nd-lang probe M2DT, docs/measurements/321b-262b-263b-312b-lane2-2026-12-17.md
-section 3): device 7, 17B, 63B, 65B, 67B and 74B gave the skip with DevAttr 1005B; 47B, 60B, 61B and 62B gave 5B;
-13B gave 033B. ndmonlib gives 5B for every terminal number up to 77B. Not known: what the 1000B bit means and what
-in a terminal line's set-up gives it, so what sintranx's own terminals should answer. Not built.
+On lane 2 (nd-lang probes M2DT and M2DU, docs/measurements/263b-mtad-lane2-2026-12-17.md) every terminal of the
+pack but 1, 44B to 47B and 60B to 62B gives DevAttr 1005B, IOFlag 0 and 1 alike: bit 1000B, the manual's "MTAD
+device", set by GDEVT (107243B in 025-S3IRPIT) when CHMTA (resident 016063B) finds an MTAD driver address
+(065045B or 066225B) in word -2 of the line's datafield. Built (mon_terminal_is_mtad, the lane-2 pack's lines);
+test test_mon_handlers (6 checks failed before). Open: device 1 asked from a session whose own terminal is an
+MTAD line - lane 2 was asked only from the console and from 47B, neither MTAD; it stops by name.
 
 ## M156 - 220B DirectOpen: 0 bytes in a name from an ND-100 program, partly built (open, 2026-12-17)
 

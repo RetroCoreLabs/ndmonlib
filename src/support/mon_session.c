@@ -85,6 +85,16 @@ bool mon_terminal_is_tad(uint32_t dev) {
     return dev >= 01400u && dev <= 01537u;
 }
 
+/* An MTAD line of the lane-2 pack: SINTRAN III's CHMTA (resident 016063B) takes a line as MTAD when word
+ * -2 of its datafield is 065045B or 066225B (the two MTAD driver addresses), and 263B GetDeviceType
+ * (GDEVT 107243B in 025-S3IRPIT) then sets DevAttr bit 1000B. Asked on lane 2 for every terminal of
+ * k_terminals but the TADs (nd-lang probes M2DT and M2DU, docs/measurements/263b-mtad-lane2-2026-12-17.md):
+ * 1, 44B to 47B and 60B to 62B gave 5B, every other one 1005B, IOFlag 0 and 1 alike. */
+bool mon_terminal_is_mtad(uint32_t dev) {
+    if (!is_terminal(dev) || mon_terminal_is_tad(dev)) return false;
+    return !(dev == 1u || (dev >= 044u && dev <= 047u) || (dev >= 060u && dev <= 062u));
+}
+
 bool is_terminal(uint32_t dev) {
     const MonSystem* sys = mon_system();
     for (size_t i = 0; i < sys->terminal_count; i++) {

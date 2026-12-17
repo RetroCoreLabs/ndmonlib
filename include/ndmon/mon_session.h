@@ -734,6 +734,8 @@ int mon_system_set_terminals(const uint16_t* numbers, size_t count, char* why, s
 /* A terminal access device (1400B to 1537B, appendix B): for log-ins over XMSG, never given by
  * mon_session_add(s, 0). */
 bool mon_terminal_is_tad(uint32_t dev);
+/* An MTAD line of the lane-2 pack (CHMTA; nd-lang probes M2DT and M2DU): 263B gives DevAttr bit 1000B for it. */
+bool mon_terminal_is_mtad(uint32_t dev);
 
 /* The background program BAKnn of a terminal: the one it has, else the lowest free one, given to it
  * from now on (as at a log-in); 0: none left. */

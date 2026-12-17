@@ -184,6 +184,8 @@ calling:
         evidence: 'nd-lang probe tools/image/nd100-probes/MONQK.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01 (docs/measurements/nd100-compilers-shell-2026-11-30.md section 11)'
       - what: 'D 7 and X 3 loaded before each call (A IOFlag, T device): T 63B A 0 and A 1, T 7, 17B, 65B, 67B and 74B A 1: skip, A 0 D 1005B T 1. T 61B, 62B and 60B A 1, T 47B A 0: skip, A 0 D 5B T 1. T 13B A 1: P+1, A 33B, D 7 and T kept. X 3 in every case. ndmonlib gives D 5B for every terminal number up to 77B; what the 1000B bit is and what in a terminal line gives it is not known, so it is not built.'
         evidence: 'nd-lang probe tools/image/nd100-probes/M2DT.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM, 2026-12-17 (docs/measurements/321b-262b-263b-312b-lane2-2026-12-17.md section 3); the numbers are the own terminals of test-system programs in round 16 (UE-LOGIN-NO-B00 63B, OEA-AREAS-A00 65B, OEC-MAIN-A00 67B, OEV-VERIF-A00 17B)'
+      - what: 'Every terminal of the lane-2 pack but the TADs, D 7 X 3, A 0 and A 1 alike: 1, 44B to 47B and 60B to 62B gave the skip with A 0 D 5B T 1 (device 1 A 1: 45B); 7, 17B, 52B to 57B, 63B to 77B and 1040B to 1052B gave A 0 D 1005B T 1. The bit 1000B is the manual''s MTAD device (bit 11B): GDEVT 107243B sets it when CHMTA (resident 016063B) skips, and CHMTA skips when word -2 of the line''s datafield is 065045B or 066225B. Built for those lines; device 1 from a session on an MTAD line was not measured and stops by name (BUGS.md M157).'
+        evidence: 'nd-lang probe tools/image/nd100-probes/M2DU.MAC on lane 2, user SYSTEM at the console, 2026-12-17; nd100-dis of NDInsight L-VSX-500 segments-ref/025-S3IRPIT (107236B-107243B) and resident/SINTRAN-DATA_commoncode.dis (016063B-016076B); nd-lang docs/measurements/263b-mtad-lane2-2026-12-17.md'
 changes:
   - date: '2026-12-01'
     field: emulation
@@ -205,3 +207,8 @@ changes:
     old: (none)
     new: 'measured: DevAttr 1005B for devices 7, 17B, 63B, 65B, 67B, 74B; 5B for 47B, 60B to 62B; 033B for 13B (probe M2DT)'
     why: 'test-system programs give 263B their own terminal number; ndmonlib gives 5B for all of them'
+  - date: '2026-12-17'
+    field: emulation
+    old: 'DevAttr 5B for every terminal number up to 77B, 1005B for 1040B to 1052B'
+    new: 'DevAttr 1005B for the MTAD lines of the lane-2 pack (all but 1, 44B-47B, 60B-62B); device 1 from an MTAD line stops by name'
+    why: 'probes M2DT and M2DU on lane 2 and the carve of GDEVT and CHMTA'
