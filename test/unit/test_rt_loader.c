@@ -142,6 +142,12 @@ static void unfix(void) {
     snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
     check(unfix_line("UNFIX 777") == MON_COMMAND_DONE && n == 0, "UNFIX 777: nothing printed");
     check(unfix_line("UNFIX 132,") == MON_COMMAND_DONE && n == 0, "UNFIX 132,: nothing printed");
+    /* SINTRAN III's own segment names (lane 2 LIST-SEGMENT-NAMES, nd-lang test-content-lane2-2026-12-17.md section 7) */
+    check(unfix_line("UNFIX S3CP") == MON_COMMAND_DONE && n == 0, "UNFIX S3CP: nothing printed");
+    check(mon_segment_number_sixbit("S3CP", 4) == 3, "S3CP is segment 3");
+    check(mon_segment_number_sixbit("S3XMSGD", 7) == 077, "S3XMSGD is segment 77B");
+    check(mon_segment_number_sixbit("DMASEG", 6) == 0131, "DMASEG is segment 131B");
+    check(mon_segment_number_sixbit("S3IMTSE", 7) == 0127, "S3IMTSE is segment 127B");
     check(unfix_line("unfix ufnoseg") == MON_COMMAND_DONE, "UNFIX of a name no segment has: done");
     expect(NL "ILLEGAL SEGMENT NAME" NL NL, "UNFIX of a name no segment has: ILLEGAL SEGMENT NAME");
 }
@@ -741,6 +747,50 @@ static void read_binary_no_segment(void) {
     check(pf && pf->image.loaded && pf->pit == 1u, "READ-PROGFILE after SET-PAGE-TABLE 2: PIT 1");
     type("END-LOAD", MON_RT_LOADER_MORE, NULL);
     type("EXIT", MON_RT_LOADER_EXIT, NULL);
+    /* READ-PROGFILE of a two-bank :PROG (lane 2, UE-PSERVER-C03, test-content-lane2-2026-12-17.md section 9): with
+     * page table 1 Bank 1 from 0 and Bank 2 from 200000B; after SET-PAGE-TABLE 2 Bank 2 from 0 and Bank 1 from
+     * 200000B. A small file of the same shape: Bank 1 0 to 2 (11 22 33), Bank 2 0 to 1 (44 55). */
+    {
+        char hp[1024], hw[300] = "";
+        if (mon_file_host_path_read("(COSMOS-BASIC)TB", "BPUN", hp, sizeof hp, hw, sizeof hw) == 0) {
+            char* slash = strrchr(hp, '/');
+            if (slash) {
+                snprintf(slash + 1, sizeof hp - (size_t)(slash + 1 - hp), "TWOBANK.PROG");
+                static uint8_t pb[0x20200 + 4];
+                memset(pb, 0, sizeof pb);
+                pb[7] = 2;          /* Bank 1: first 0, last 2 */
+                pb[11] = 1;         /* Bank 2: first 0, last 1; word 6 0 */
+                pb[513] = 011, pb[515] = 022, pb[517] = 033;
+                pb[0x20201] = 044, pb[0x20203] = 055;
+                FILE* z = fopen(hp, "wb");
+                if (z) {
+                    fwrite(pb, 1, sizeof pb, z);
+                    fclose(z);
+                }
+            }
+        }
+        for (unsigned pt = 1; pt <= 2u; pt++) {
+            check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for a two-bank READ-PROGFILE");
+            n = 0;
+            out[0] = '\0';
+            type("", MON_RT_LOADER_MORE, "*");
+            type(pt == 1u ? "SET-PAGE-TABLE 1" : "SET-PAGE-TABLE 2", MON_RT_LOADER_MORE, "*");
+            type(pt == 1u ? "NEW-SEGMENT TWOB1,,DM,,," : "NEW-SEGMENT TWOB2,,DM,,,", MON_RT_LOADER_MORE, NULL);
+            type(pt == 1u ? "READ-PROGFILE (COSMOS-BASIC)TWOBANK,TWOB1,," : "READ-PROGFILE (COSMOS-BASIC)TWOBANK,TWOB2,,",
+                 MON_RT_LOADER_MORE, "*");
+            const MonRtSegment* tw = named(pt == 1u ? "TWOB1" : "TWOB2");
+            const bool lowok = tw && tw->image.words &&
+                               (pt == 1u ? (tw->image.words[0] == 011 && tw->image.words[2] == 033)
+                                         : (tw->image.words[0] == 044 && tw->image.words[1] == 055));
+            const bool upok = tw && tw->upper.words &&
+                              (pt == 1u ? (tw->upper.words[0] == 044 && tw->upper.words[1] == 055)
+                                        : (tw->upper.words[0] == 011 && tw->upper.words[2] == 033));
+            check(lowok && upok, pt == 1u ? "two banks, page table 1: Bank 1 low, Bank 2 from 200000B"
+                                          : "two banks, page table 2: Bank 2 low, Bank 1 from 200000B");
+            type("END-LOAD", MON_RT_LOADER_MORE, NULL);
+            type("EXIT", MON_RT_LOADER_EXIT, NULL);
+        }
+    }
     /* UNFIX of the loader segment's name, typed in small letters (lane 2: unfix ueseg after UESEG was loaded) */
     check(unfix_line("unfix rbnoseg") == MON_COMMAND_DONE && n == 0,
           "UNFIX of a loader segment's name, in small letters: nothing printed");

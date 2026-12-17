@@ -749,8 +749,31 @@ static MonRtLoaderNext read_progfile(MonRtLoader* l, const char* params, char* w
     const unsigned f2 = (unsigned)((d[8] << 8) | d[9]), l2 = (unsigned)((d[10] << 8) | d[11]);
     const unsigned w6 = (unsigned)((d[12] << 8) | d[13]);
     if (l2 >= f2 && w6 == 0u) {   /* Bank 2 there (mon_segments.c build_pages) */
+        /* Lane 2, UE-PSERVER-C03 (Bank 1 0 to 153430B, Bank 2 0 to 76762B) onto a NEW-SEGMENT segment
+         * (nd-lang test-content-lane2-2026-12-17.md section 9): with page table 1 WRITE-SEGMENT showed 0 to 277777B
+         * and BINARY-DUMP of 0 to 77777B gave Bank 1's words; after SET-PAGE-TABLE 2 it showed 0 to 353777B and the
+         * dump from 0 gave Bank 2's words. So the bank SET-PAGE-TABLE names goes from 0 and the other from 200000B
+         * (that one read from the upper address only: BINARY-DUMP takes no address above 177777B). PIT stayed 1.
+         * Bank 2's words are in the file from byte 20200H (nd100x load_prog.c). Measured with both banks from 0
+         * only; other first addresses stop. */
+        if (f1 != 0u || f2 != 0u || 512u + 2u * (size_t)(l1 + 1u) > 0x20200u || 0x20200u + 2u * (size_t)(l2 + 1u) > n) {
+            free(d);
+            return stop(why, why_max, "READ-PROGFILE of a two-bank :PROG with a bank not from 0 or past the file's end");
+        }
+        const bool swap = l->page_table == 2u;
+        const uint8_t* b1 = d + 512;
+        const uint8_t* b2 = d + 0x20200;
+        if (put_words(&s->image, 0u, swap ? b2 : b1, (swap ? l2 : l1) + 1u, why, why_max) != 0 ||
+            put_words(&s->upper, 0u, swap ? b1 : b2, (swap ? l1 : l2) + 1u, why, why_max) != 0) {
+            free(d);
+            return MON_RT_LOADER_STOP;
+        }
         free(d);
-        return stop(why, why_max, "READ-PROGFILE of a two-bank :PROG");
+        s->pages = 0100u + (s->upper.high + 02000u) / 02000u;
+        s->pit = 1u;
+        (void)mon_rt_segment_add_brf(seg, f[0], text, sizeof text);
+        prompt();
+        return MON_RT_LOADER_MORE;
     }
     if (f1 != 0u || l1 < f1 || 512u + 2u * (size_t)(l1 - f1 + 1u) > n) {
         free(d);

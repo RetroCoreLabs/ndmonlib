@@ -20042,7 +20042,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M160",
+     "title": "UNFIX and 322B did not know SINTRAN III's own segment names (fixed 2026-12-17)",
+     "state": "fixed"
+    }
+   ],
    "tests": [
     "test_322B"
    ],
@@ -20066,7 +20072,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 6
   },
   {
    "octal": "323B",

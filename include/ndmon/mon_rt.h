@@ -140,6 +140,7 @@ typedef struct MonRtSegment {
                                 * (100B with page table 1); READ-PROGFILE leaves PIT 1 after SET-PAGE-TABLE 2,
                                 * its page table field given as 2 or empty (QQA1 to QQA3, the same document, section
                                 * 6); 0 for a segment not made by the loader */
+    MonRtImage upper;          /* the words from 200000B up: READ-PROGFILE's second bank (see mon_rt_loader.c) */
     int read_fetch_only;       /* protection bits RF: no write permit (WRITE-SEGMENT SEG. PROT RF, not RFW;
                                 * LIST-SEGMENT RPM FPM without WPM; lane 2, the same section) */
 } MonRtSegment;

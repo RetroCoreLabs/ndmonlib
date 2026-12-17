@@ -8,13 +8,12 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M160 - UNFIX of one of SINTRAN III's own segment names prints ILLEGAL SEGMENT NAME (open, 2026-12-17)
+## M160 - UNFIX and 322B did not know SINTRAN III's own segment names (fixed 2026-12-17)
 
-UNFIX is built from lane 2 (nd-lang test-content-lane2-2026-12-17.md section 6; test test_rt_loader, unfix): a
-number prints nothing, a name a segment has prints nothing, another name prints ILLEGAL SEGMENT NAME and a MODE job
-goes on. `UNFIX S3CP` printed nothing on lane 2, but ndmonlib does not know SINTRAN III's own segment names (S3CP,
-S3FS and the rest; MON 322B has the same gap), so it prints ILLEGAL SEGMENT NAME for them. Needs the list of
-SINTRAN's own segment names of the version sintranx answers as (L), from the carve.
+UNFIX S3CP printed nothing on lane 2, but ILLEGAL SEGMENT NAME here, and MON 322B gave A 177777B for such names.
+Fixed: the 87 names LIST-SEGMENT-NAMES printed on lane 2 (SINTRAN III VSX/500 L; nd-lang
+test-content-lane2-2026-12-17.md section 7) are data in mon_segments.c and mon_segment_number_sixbit finds them.
+Test test_rt_loader (unfix: failed 5 checks before).
 
 ## M159 - MULTI-FUNCTION prints other Computer and Instruction set lines than lane 2: the machine differs (open, 2026-12-17)
 
@@ -37,16 +36,19 @@ or END-LOAD; protection bits RF (no write permit) and NP; READ-BINARY with no se
 segment; 0 bytes after a BPUN's sum; CHANGE-RT-DESCRIPTION with segment two and alternative page table 1. Test
 test_rt_loader (page_table_two, read_binary_no_segment; failed before). `(NOTIS)DS-LOAD-SW-D04:MODE` now runs to
 its end in sintranx. Still open, each stops by name:
-- `(SYSTEM)UE-LOAD-NO:MODE` (UEMUNO for UE-MEMAIN-NO-B01) now runs (UNFIX built, segment names in small letters
-  taken as capitals, READ-PROGFILE's page table field 2; nd-lang test-content-lane2-2026-12-17.md section 6) up to
-  `read-progfile (user-environment)ue-pserver-b,ueseg,,`, and stops there: no `UE-PSERVER-B:PROG` is in the test root
-  or in the archive catalogue (only UE-PSERVER-C01 to C03), and what the RT LOADER prints for a missing file inside a
-  job was not measured. UE-PSERVER-C03 is a two-bank :PROG, which READ-PROGFILE does not take yet.
+- `(SYSTEM)UE-LOAD-NO:MODE` (UEMUNO for UE-MEMAIN-NO-B01): with UE-PSERVER-B00 and the other B files (in the test
+  lane's ARCHIVE/SYSTEM-2026-12-09) in USER-ENVIRONMENT it runs through READ-PROGFILE and END-LOAD, and stops at
+  `write-segment ueseg,,,`: WRITE-SEGMENT prints the segment's page in SINTRAN's segment file (MASS ADDR.), which is
+  not kept here (see the RT loader state question, nd-lang plan page question 27). READ-PROGFILE of a two-bank :PROG
+  is built (section 9 of the same document).
 - READ-BINARY of a block that ends in the last 1K page (DS-DDSEG-D04, 0 to 177535B) onto a NEW-SEGMENT segment (not NEW-BACKGROUND-SEGMENT): lane 2
   answered `SE; VIRTUAL ADDRESS AREA IS FULL SEGMENT: 132`, after which every command gave `RESET-LOADER MUST BE
   USED!` until RESET-LOADER. It stops by name; why SINTRAN refuses it, and where the limit is, is not known.
 - RT of a program whose description has a segment two (DSDS, DSBS: the DS servers DS-BACKUP talks to) is not built.
-  DS-BACKUP now prints "041102B: Unknown name (of server or system)", since DSDS is not running.
+  Measured on lane 2 (section 8): RT DSDS started it at once, it ran and ended on its own, and LIST-RT-DESCRIPTION
+  showed ACTUAL equal to INITIAL. Building it needs the RT host (sintranx rt_start and the nd100x run library) to run
+  segment one on page table 2 with segment two on page table 1; ndmonlib alone cannot. DS-BACKUP prints
+  "041102B: Unknown name (of server or system)", since DSDS is not running.
 - SET-PAGE-TABLE 0 and 3, protection bits other than RF, WP, and other alternative page tables were not measured.
 - The RT LOADER's segments and RT descriptions are not kept from one sintranx start to the next: after the load
   file had run in one start, `LIST-RT-DESCRIPTION DSDS` in the next start gave ILLEGAL PARAMETER. On SINTRAN III

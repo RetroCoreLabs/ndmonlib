@@ -148,6 +148,103 @@ static int64_t sixbit_value(const char* name, size_t len) {
     return v;
 }
 
+/* SINTRAN III's own named segments, as LIST-SEGMENT-NAMES (RT LOADER) printed them on lane 2, SINTRAN III VSX/500 L
+ * (nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 7), in its order. Two numbers carry two names
+ * each (76B: S3XMSGP and S3XMK; 77B: S3XMSGD and S3XROU), as printed. Read only when the root's table has no such
+ * name. */
+static const struct {
+    const char* name;
+    unsigned number;
+} k_sintran_segments[] = {
+    {"S3IMAGE", 02u},
+    {"S3CP", 03u},
+    {"S3RTL", 04u},
+    {"S3ERRS", 05u},
+    {"S3FS", 06u},
+    {"S3DMAC", 07u},
+    {"S3RTFIL", 010u},
+    {"S3ERRL", 011u},
+    {"S3SFS", 012u},
+    {"S3SCP", 013u},
+    {"S3ERRP", 014u},
+    {"S3BFLY", 015u},
+    {"S3SRPIT", 016u},
+    {"S3SMPIT", 017u},
+    {"S3SDT5", 020u},
+    {"S3NMS5", 021u},
+    {"S3RFAC", 022u},
+    {"S3DPIT", 023u},
+    {"S3SSGT", 024u},
+    {"S3IRPIT", 025u},
+    {"S3IMPIT", 026u},
+    {"S3ISGT", 027u},
+    {"S3SM5", 030u},
+    {"S3SSPD", 031u},
+    {"S3RTACC", 032u},
+    {"S3XMSGP", 076u},
+    {"S3XMSGD", 077u},
+    {"S3MPIT", 035u},
+    {"S3TAD", 036u},
+    {"S3RTD", 037u},
+    {"S3FUDRT", 040u},
+    {"S3IMED", 041u},
+    {"S3ED", 042u},
+    {"S3PATCH", 043u},
+    {"S3IDPIT", 044u},
+    {"S3ISYS", 045u},
+    {"S3S5PIT", 046u},
+    {"S3RPIT", 047u},
+    {"S3I5PIT", 050u},
+    {"S35PIT", 051u},
+    {"S3SAVE", 052u},
+    {"S3SDPIT", 053u},
+    {"S3SSYS", 054u},
+    {"S3SERRP", 055u},
+    {"S3SRTC", 056u},
+    {"S3SRTD", 057u},
+    {"S3SECOM", 060u},
+    {"S3IECOM", 061u},
+    {"S3SSM5", 062u},
+    {"S3MEMTF", 063u},
+    {"S3ECOM", 064u},
+    {"S3SIPIT", 065u},
+    {"S3IIPIT", 066u},
+    {"S3IPIT", 067u},
+    {"S3SSM", 070u},
+    {"S3SM", 071u},
+    {"S3SDMWD", 072u},
+    {"S3IDMWD", 073u},
+    {"S3SXMK", 074u},
+    {"S3SXROU", 075u},
+    {"S3XMK", 076u},
+    {"S3XROU", 077u},
+    {"S3SDNAM", 0100u},
+    {"S3DNAM", 0101u},
+    {"S3SXMFI", 0102u},
+    {"S3XMFI", 0103u},
+    {"S3SNKSE", 0104u},
+    {"S3INKSE", 0105u},
+    {"S3SNKNA", 0106u},
+    {"S3INKNA", 0107u},
+    {"S3SU110", 0110u},
+    {"S3IU110", 0111u},
+    {"S3SU120", 0112u},
+    {"S3IU120", 0113u},
+    {"S3SERWC", 0114u},
+    {"S3IERWC", 0115u},
+    {"S3SERWD", 0116u},
+    {"S3IERWD", 0117u},
+    {"S3SPRMA", 0120u},
+    {"S3IPRMA", 0121u},
+    {"S3SEVMS", 0122u},
+    {"S3IEVMS", 0123u},
+    {"S3SBOPC", 0124u},
+    {"S3IBOPC", 0125u},
+    {"S3SMTSE", 0126u},
+    {"S3IMTSE", 0127u},
+    {"DMASEG", 0131u},
+};
+
 int mon_segment_number_sixbit(const char* name, size_t len) {
     const int64_t want = sixbit_value(name, len);
     if (want < 0) return mon_segment_number(name, len); /* more than 8 characters: matched exactly, as before */
@@ -156,6 +253,10 @@ int mon_segment_number_sixbit(const char* name, size_t len) {
     for (size_t i = 0; i < t->segment_count; i++) {
         const size_t n = strlen(t->segments[i].name);
         if (n > 0u && sixbit_value(t->segments[i].name, n) == want) return (int)t->segments[i].number;
+    }
+    for (size_t i = 0; i < sizeof k_sintran_segments / sizeof k_sintran_segments[0]; i++) {
+        const char* s = k_sintran_segments[i].name;
+        if (sixbit_value(s, strlen(s)) == want) return (int)k_sintran_segments[i].number;
     }
     return -1;
 }
