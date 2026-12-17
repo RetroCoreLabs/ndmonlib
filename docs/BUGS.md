@@ -8,6 +8,13 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M158 - RT LOADER SET-PAGE-TABLE 2 stops by name; it blocks two load files (open, 2026-12-17)
+
+On lane 2 `SET-PAGE-TABLE 2` (and `set-page-table 1`) print nothing and give the `*` prompt again (nd-lang
+docs/measurements/test-content-lane2-2026-12-17.md section 2). What it does to the segments and RT programs made
+after it was not measured, so ndmonlib stops there by name. It stops `(NOTIS)DS-LOAD-SW-D04:MODE` (DS-BACKUP-SW-D04's
+segments, among them BA1D, are not made) and `(SYSTEM)UE-LOAD-NO:MODE` (UEMUNO for UE-MEMAIN-NO-B01).
+
 ## M157 - 263B GetDeviceType: MTAD lines built; device 1 from an MTAD line open (open, 2026-12-17)
 
 On lane 2 (nd-lang probes M2DT and M2DU, docs/measurements/263b-mtad-lane2-2026-12-17.md) every terminal of the

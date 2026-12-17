@@ -1019,8 +1019,12 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
     }
     if (l->question != Q_NONE) return answer(l, line, why, why_max);
     while (*line == ' ') line++;
+    /* The command name in capitals: lane 2 took clear-segment, delete-segment-name and exit in small
+     * letters as the commands (nd-lang docs/measurements/test-content-lane2-2026-12-17.md; the lines of
+     * (SYSTEM)UE-LOAD-NO:MODE are in small letters). Only the name: the parameters are left as typed. */
     while (line[len] && line[len] != ' ' && line[len] != ',' && len + 1u < sizeof word) {
-        word[len] = line[len];
+        const char ch = line[len];
+        word[len] = (ch >= 'a' && ch <= 'z') ? (char)(ch - 'a' + 'A') : ch;
         len++;
     }
     word[len] = '\0';

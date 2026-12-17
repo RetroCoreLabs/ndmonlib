@@ -612,6 +612,20 @@ static void cosmos_modes(void) {
     if (system(path) != 0) printf("could not remove %s\n", root);
 }
 
+/* Command names in small letters (nd-lang run of 2026-12-17 on lane 2, docs/measurements/test-content-lane2-2026-12-17.md:
+ * clear-segment qqzz and delete-segment-name qqzz each SEGMENT NAME NOT DEFINED, exit back to @; the lines of
+ * (SYSTEM)UE-LOAD-NO:MODE are in small letters). */
+static void small_letters(void) {
+    char why[200];
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for small letters");
+    n = 0;
+    out[0] = '\0';
+    type("", MON_RT_LOADER_MORE, "*");
+    type("clear-segment qqzz", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+    type("delete-segment-name qqzz", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+    type("exit", MON_RT_LOADER_EXIT, NULL);
+}
+
 int main(void) {
     mon_init();   /* the console session is the one served */
     snprintf(mon_system()->sintran_root, sizeof mon_system()->sintran_root, "%s", "/nonexistent-ndmonlib-rt-test");
@@ -626,6 +640,7 @@ int main(void) {
     rt_host();
     names_rtl5();
     cosmos_modes();
+    small_letters();
     mon_file_table_set_console(NULL);
     printf("rt_loader: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
