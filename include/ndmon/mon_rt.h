@@ -137,7 +137,9 @@ typedef struct MonRtSegment {
     unsigned pit;              /* the page table it uses: the loader's SET-PAGE-TABLE when it was made, 1 or 2.
                                 * Lane 2 (nd-lang test-content-lane2-2026-12-17.md section 4): after
                                 * SET-PAGE-TABLE 2, WRITE-SEGMENT showed PIT 2 and LIST-SEGMENT FIRST PAGE 200B
-                                * (100B with page table 1); 0 for a segment not made by the loader */
+                                * (100B with page table 1); READ-PROGFILE leaves PIT 1 after SET-PAGE-TABLE 2,
+                                * its page table field given as 2 or empty (QQA1 to QQA3, the same document, section
+                                * 6); 0 for a segment not made by the loader */
     int read_fetch_only;       /* protection bits RF: no write permit (WRITE-SEGMENT SEG. PROT RF, not RFW;
                                 * LIST-SEGMENT RPM FPM without WPM; lane 2, the same section) */
 } MonRtSegment;
@@ -179,6 +181,9 @@ int mon_rt_segment_new(unsigned number, unsigned ring, unsigned* out_number, cha
 
 /* The loader segment with that number; NULL when none. */
 MonRtSegment* mon_rt_segment(unsigned number);
+
+/* The loader segment with that name (compared as kept, in capitals); NULL when none. */
+MonRtSegment* mon_rt_segment_named(const char* name);
 
 /* Adds a BRF file name to segment `number`'s list. 0, or -1 with why. */
 int mon_rt_segment_add_brf(unsigned number, const char* file, char* why, size_t why_max);

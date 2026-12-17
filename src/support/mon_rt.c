@@ -85,6 +85,14 @@ MonRtSegment* mon_rt_segment(unsigned number) {
     return NULL;
 }
 
+MonRtSegment* mon_rt_segment_named(const char* name) {
+    MonRtTable* t = rt();
+    if (!name || !name[0]) return NULL;
+    for (size_t i = 0; i < t->segment_count; i++)
+        if (strcmp(t->segments[i].name, name) == 0) return &t->segments[i];
+    return NULL;
+}
+
 /* A number used by a loader segment or a named segment. */
 static int number_used(unsigned n) {
     return mon_rt_segment(n) != NULL || mon_segment_by_number(n) != NULL;

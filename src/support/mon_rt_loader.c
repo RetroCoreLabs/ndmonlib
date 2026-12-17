@@ -330,6 +330,10 @@ static MonRtLoaderNext new_segment(MonRtLoader* l, const char* params, char* why
     if (f[1][0] && number(f[1], &ring) != 1) return stop(why, why_max, "NEW-SEGMENT with a ring that is no octal number");
     if (f[0][0] == '\0') return stop(why, why_max, "NEW-SEGMENT with no segment number");
     if (l->load_count >= LOAD_SEGMENTS_MAX) return stop(why, why_max, "too many segments in one load operation");
+    /* A name in small letters is taken in capitals: lane 2 made "new-segment ueseg,,DM,,," segment 132 and
+     * WRITE-SEGMENT showed UESEG (nd-lang test-content-lane2-2026-12-17.md section 6, UE-LOAD-NO's line). */
+    for (char* c = f[0]; *c; c++)
+        if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
     int kind = number(f[0], &seg);
     if (kind == 0 && name_text(f[0])) kind = 3;   /* a name: COSPOOL, FSASG, XFTRAD */
     if (kind == 0) return stop(why, why_max, "NEW-SEGMENT with a segment that is no number and no name");
@@ -625,6 +629,15 @@ static int load_bpun(unsigned seg, const char* file, const char* path, char* why
         free(d);
         return fail(why, why_max, "READ-BINARY of a BPUN whose sum is wrong (the loader's answer)");
     }
+    /* A block that ends in the last 1K page onto a segment NEW-SEGMENT made (not NEW-BACKGROUND-SEGMENT): lane 2 answered
+     * "SE; VIRTUAL ADDRESS AREA IS FULL SEGMENT:    132" and then RESET-LOADER MUST BE USED! to every command;
+     * its block, 0 to 177535B, ends in the last 1K page, 176000B up
+     * (DS-DDSEG-D04:BPUN, 0 to 177777B; nd-lang test-content-lane2-2026-12-17.md sections 4 and 6). Why, and where
+     * the limit is, was not measured: it stops by name (BUGS.md M158). */
+    if (!s->background && count != 0u && address + count - 1u >= 0176000u) {
+        free(d);
+        return fail(why, why_max, "READ-BINARY of a block ending in the last page onto a NEW-SEGMENT segment (SINTRAN answers VIRTUAL ADDRESS AREA IS FULL)");
+    }
     const int r = put_words(&s->image, address, d + body, count, why, why_max);
     free(d);
     if (r != 0) return -1;
@@ -700,8 +713,12 @@ static MonRtLoaderNext read_progfile(MonRtLoader* l, const char* params, char* w
     char path[1024], text[300];
     uint8_t* d = NULL;
     size_t n = 0;
-    if (count < 1 || !f[0][0] || !rest_empty(f, 2, count, FIELDS_MAX))
-        return stop(why, why_max, "READ-PROGFILE with no file, or with a page table given");
+    /* The initial page table given as 2 (lane 2, QQA3: "READ-PROGFILE (SYSTEM)UE-PSERVER-C03,QQA3,2," after
+     * SET-PAGE-TABLE 2) was taken with nothing printed, and WRITE-SEGMENT showed PIT 1, as for an empty field
+     * (QQA1, and QQA2 made by NEW-BACKGROUND-SEGMENT); nd-lang test-content-lane2-2026-12-17.md section 6.
+     * Other values were not measured. */
+    if (count < 1 || !f[0][0] || (count >= 3 && f[2][0] && strcmp(f[2], "2") != 0) || !rest_empty(f, 3, count, FIELDS_MAX))
+        return stop(why, why_max, "READ-PROGFILE with no file, or with a page table other than 2 given");
     if (!l->load_open || l->load_count != 1u || l->new_segment_count != 1u)
         return stop(why, why_max, "READ-PROGFILE without exactly one NEW-SEGMENT in the load operation");
     const unsigned seg = l->load_segments[0];
@@ -711,6 +728,10 @@ static MonRtLoaderNext read_progfile(MonRtLoader* l, const char* params, char* w
      * (lane 2, nd-lang lane2-commands/TCL1.cmds, the line of TCP-IP-LO-D02:MODE). Another segment stops. */
     if (count >= 2 && f[1][0]) {
         unsigned given = 0;
+        /* in small letters it is the segment in capitals (lane 2: "read-progfile (user-environment)ue-pserver-b,ueseg,,"
+         * shape, measured with UE-PSERVER-C03 onto ueseg, made as UESEG; test-content-lane2-2026-12-17.md section 6) */
+        for (char* c = f[1]; *c; c++)
+            if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
         const int kind = segment_field(f[1], &given);
         if ((kind != 1 && kind != 2) || given != seg)
             return stop(why, why_max, "READ-PROGFILE onto another segment than the load operation's one");
@@ -739,6 +760,7 @@ static MonRtLoaderNext read_progfile(MonRtLoader* l, const char* params, char* w
     free(d);
     if (r != 0) return MON_RT_LOADER_STOP;
     s->pages = (s->image.high + 02000u) / 02000u;
+    s->pit = 1u;   /* READ-PROGFILE: PIT 1 whatever SET-PAGE-TABLE said (lane 2, QQA1 to QQA3, see above) */
     (void)mon_rt_segment_add_brf(seg, f[0], text, sizeof text);
     prompt();
     return MON_RT_LOADER_MORE;

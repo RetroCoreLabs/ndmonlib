@@ -8,6 +8,14 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M160 - UNFIX of one of SINTRAN III's own segment names prints ILLEGAL SEGMENT NAME (open, 2026-12-17)
+
+UNFIX is built from lane 2 (nd-lang test-content-lane2-2026-12-17.md section 6; test test_rt_loader, unfix): a
+number prints nothing, a name a segment has prints nothing, another name prints ILLEGAL SEGMENT NAME and a MODE job
+goes on. `UNFIX S3CP` printed nothing on lane 2, but ndmonlib does not know SINTRAN III's own segment names (S3CP,
+S3FS and the rest; MON 322B has the same gap), so it prints ILLEGAL SEGMENT NAME for them. Needs the list of
+SINTRAN's own segment names of the version sintranx answers as (L), from the carve.
+
 ## M159 - MULTI-FUNCTION prints other Computer and Instruction set lines than lane 2: the machine differs (open, 2026-12-17)
 
 With `(SYSTEM)SINTRAN:DATA` in the root, MULTI-FUNCTION in sintranx prints `Computer : ND-100 with 48 bit
@@ -29,10 +37,14 @@ or END-LOAD; protection bits RF (no write permit) and NP; READ-BINARY with no se
 segment; 0 bytes after a BPUN's sum; CHANGE-RT-DESCRIPTION with segment two and alternative page table 1. Test
 test_rt_loader (page_table_two, read_binary_no_segment; failed before). `(NOTIS)DS-LOAD-SW-D04:MODE` now runs to
 its end in sintranx. Still open, each stops by name:
-- `(SYSTEM)UE-LOAD-NO:MODE` (UEMUNO for UE-MEMAIN-NO-B01): `@unfix ueseg` (UNFIX not built) and `new-segment
-  ueseg,,DM,,,` with a name in small letters. On lane 2 `new-segment qqlow,,DM,,,` printed NEW SEGMENT NO: 132, but
-  WRITE-SEGMENT and CLEAR-SEGMENT of qqlow and QQLOW then gave SEGMENT NOT USED, and READ-BINARY onto qqlow gave
-  "SE; VIRTUAL ADDRESS AREA IS FULL SEGMENT: 132" and END-LOAD "RESET-LOADER MUST BE USED!". Why is not known.
+- `(SYSTEM)UE-LOAD-NO:MODE` (UEMUNO for UE-MEMAIN-NO-B01) now runs (UNFIX built, segment names in small letters
+  taken as capitals, READ-PROGFILE's page table field 2; nd-lang test-content-lane2-2026-12-17.md section 6) up to
+  `read-progfile (user-environment)ue-pserver-b,ueseg,,`, and stops there: no `UE-PSERVER-B:PROG` is in the test root
+  or in the archive catalogue (only UE-PSERVER-C01 to C03), and what the RT LOADER prints for a missing file inside a
+  job was not measured. UE-PSERVER-C03 is a two-bank :PROG, which READ-PROGFILE does not take yet.
+- READ-BINARY of a block that ends in the last 1K page (DS-DDSEG-D04, 0 to 177535B) onto a NEW-SEGMENT segment (not NEW-BACKGROUND-SEGMENT): lane 2
+  answered `SE; VIRTUAL ADDRESS AREA IS FULL SEGMENT: 132`, after which every command gave `RESET-LOADER MUST BE
+  USED!` until RESET-LOADER. It stops by name; why SINTRAN refuses it, and where the limit is, is not known.
 - RT of a program whose description has a segment two (DSDS, DSBS: the DS servers DS-BACKUP talks to) is not built.
   DS-BACKUP now prints "041102B: Unknown name (of server or system)", since DSDS is not running.
 - SET-PAGE-TABLE 0 and 3, protection bits other than RF, WP, and other alternative page tables were not measured.

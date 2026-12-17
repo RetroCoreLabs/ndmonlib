@@ -2792,6 +2792,30 @@ static int run_rtoff(const Fields* f, const char* text, char* why, size_t why_ma
     return rt_on_off("RTOFF", f, 1, why, why_max);
 }
 
+/* UNFIX <segment>, as SYSTEM (lane 2, nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 6). A segment
+ * number, made or not (777, 5, 132, "132,"), and a name a segment has (UESEG, made by the RT LOADER and typed ueseg;
+ * S3CP, one of SINTRAN III's own) print nothing. A name no segment has (ueseg before it was made, QQLOW, qqnone):
+ * CR LF ILLEGAL SEGMENT NAME CR LF CR LF; inside a MODE job the job went on with its next line (M2UF:MODE).
+ * sintranx fixes no segment in memory (FIX is not built), so there is nothing to undo. SINTRAN III's own segment names
+ * (S3CP and the rest) are not known here, so UNFIX of one of them prints ILLEGAL SEGMENT NAME where lane 2 printed
+ * nothing (BUGS.md M160). Another user than SYSTEM and no segment given were not measured and stop. */
+static int run_unfix(const Fields* f, const char* text, char* why, size_t why_max) {
+    char name[FIELD_MAX];
+    unsigned number;
+    (void)text;
+    if (strcmp(mon_session()->user, "SYSTEM") != 0) return no(why, why_max, "UNFIX by another user than SYSTEM (not measured)");
+    if (f->n < 1 || !field(f, 0)[0]) return no(why, why_max, "UNFIX with no segment (not measured)");
+    for (int i = 1; i < f->n; i++)
+        if (field(f, i)[0]) return no(why, why_max, "UNFIX with a second parameter (not measured)");
+    if (octal_field(field(f, 0), &number)) return MON_COMMAND_DONE;
+    size_t len = 0;
+    for (const char* p = field(f, 0); *p && len + 1u < sizeof name; p++, len++)
+        name[len] = (*p >= 'a' && *p <= 'z') ? (char)(*p - 'a' + 'A') : *p;
+    name[len] = '\0';
+    if (mon_rt_segment_named(name) || mon_segment_number_sixbit(name, len) >= 0) return MON_COMMAND_DONE;
+    return refuse_framed(MON_ERR_ILLEGAL_SEGMENT_NAME);
+}
+
 static int run_list_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
     char line[96];
     (void)text;
@@ -3745,6 +3769,7 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"DUMP-REENTRANT", PROMPT, NULL, run_dump_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-REENTRANT", PROMPT, NULL, run_list_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"UNFIX", PROMPT, NULL, run_unfix, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"RT-LOADER", PROMPT, NULL, run_rt_loader, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"RT", PROMPT, NULL, run_rt, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"ABORT", PROMPT, NULL, run_abort, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},

@@ -1946,7 +1946,7 @@
     "listed": true,
     "mark": "RT"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 304,

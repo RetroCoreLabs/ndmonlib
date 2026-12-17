@@ -127,6 +127,25 @@ static void at_prompt(void) {
     type("EXIT-LOADER", MON_RT_LOADER_EXIT, NL);
 }
 
+/* UNFIX as SYSTEM (lane 2, nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 6): a number, made or
+ * not (777, 5, 132, "132,"), and the name of a segment the RT LOADER made (UESEG, typed ueseg) print nothing; a name
+ * no segment has (ueseg before it was made, QQLOW) prints CR LF ILLEGAL SEGMENT NAME CR LF CR LF. */
+static int unfix_line(const char* line) {
+    MonCommandStep step;
+    memset(&step, 0, sizeof step);
+    n = 0;
+    out[0] = '\0';
+    return mon_command_begin(line, NULL, 0, &step);
+}
+
+static void unfix(void) {
+    snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+    check(unfix_line("UNFIX 777") == MON_COMMAND_DONE && n == 0, "UNFIX 777: nothing printed");
+    check(unfix_line("UNFIX 132,") == MON_COMMAND_DONE && n == 0, "UNFIX 132,: nothing printed");
+    check(unfix_line("unfix ufnoseg") == MON_COMMAND_DONE, "UNFIX of a name no segment has: done");
+    expect(NL "ILLEGAL SEGMENT NAME" NL NL, "UNFIX of a name no segment has: ILLEGAL SEGMENT NAME");
+}
+
 /* Forms not measured stop by name and print nothing. */
 static void unmeasured(void) {
     char why[300];
@@ -392,6 +411,7 @@ static void rt_host(void) {
  * PARAMETER NO.  1 IS ILLEGAL, the loader goes on; READ-BINARY onto a segment built before asks
  * CHANGING EXISTING SEGMENT? until Y. The files here are hand-made: a BPUN with three words at
  * 100B, a one-bank :PROG with three words at 0. */
+static int unfix_line(const char* line);
 static void read_binary_no_segment(void);   /* below; run inside cosmos_modes, which has the test root */
 
 static void cosmos_modes(void) {
@@ -683,6 +703,47 @@ static void read_binary_no_segment(void) {
     check(p && a && b && p->initial.segment1 == a->number && p->initial.segment2 == b->number && p->initial.npit == 2u &&
               p->initial.apit == 1u && p->initial.ring == 1u && p->initial.priority == 040u,
           "CHANGE-RT-DESCRIPTION with segment two: INITIAL seg1 seg2, NPIT 2, APIT 1, RING 1, PRIORITY 40B");
+    type("EXIT", MON_RT_LOADER_EXIT, NULL);
+    /* A block from 0 to 177777B onto a NEW-SEGMENT segment: lane 2 refused it (VIRTUAL ADDRESS AREA IS FULL, then
+     * RESET-LOADER MUST BE USED!; section 6); not built, it stops by name */
+    {
+        char hp[1024], hw[300] = "";
+        if (mon_file_host_path_read("(COSMOS-BASIC)TB", "BPUN", hp, sizeof hp, hw, sizeof hw) == 0) {
+            char* slash = strrchr(hp, '/');
+            if (slash) {
+                snprintf(slash + 1, sizeof hp - (size_t)(slash + 1 - hp), "TBFULL.BPUN");
+                FILE* z = fopen(hp, "wb");
+                if (z) {
+                    static const uint8_t head[] = {0x31, 0x21, 0, 0, 0377, 0136};   /* "1!", address 0, 177536B words as DS-DDSEG-D04 */
+                    fwrite(head, 1, sizeof head, z);
+                    for (unsigned k = 0; k < 0177536u * 2u + 2u; k++) fputc(0, z);   /* the words 0, the sum 0 */
+                    fclose(z);
+                }
+            }
+        }
+        check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for a full block");
+        n = 0;
+        out[0] = '\0';
+        type("", MON_RT_LOADER_MORE, "*");
+        type("NEW-SEGMENT FULLSEG,,DM,,,", MON_RT_LOADER_MORE, NULL);
+        type("READ-BINARY (COSMOS-BASIC)TBFULL,FULLSEG,", MON_RT_LOADER_STOP, NULL);
+    }
+    /* READ-PROGFILE after SET-PAGE-TABLE 2, its page table given as 2: the segment kept page table 1 (lane 2,
+     * QQA1 to QQA3, test-content-lane2-2026-12-17.md section 6) */
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for READ-PROGFILE after SET-PAGE-TABLE 2");
+    n = 0;
+    out[0] = '\0';
+    type("", MON_RT_LOADER_MORE, "*");
+    type("SET-PAGE-TABLE 2", MON_RT_LOADER_MORE, "*");
+    type("new-segment pfseg,,DM,,,", MON_RT_LOADER_MORE, NULL);   /* small letters: taken as PFSEG (lane 2, ueseg) */
+    type("READ-PROGFILE (COSMOS-BASIC)TP,pfseg,2,", MON_RT_LOADER_MORE, "*");   /* the segment in small letters too */
+    const MonRtSegment* pf = named("PFSEG");
+    check(pf && pf->image.loaded && pf->pit == 1u, "READ-PROGFILE after SET-PAGE-TABLE 2: PIT 1");
+    type("END-LOAD", MON_RT_LOADER_MORE, NULL);
+    type("EXIT", MON_RT_LOADER_EXIT, NULL);
+    /* UNFIX of the loader segment's name, typed in small letters (lane 2: unfix ueseg after UESEG was loaded) */
+    check(unfix_line("unfix rbnoseg") == MON_COMMAND_DONE && n == 0,
+          "UNFIX of a loader segment's name, in small letters: nothing printed");
 }
 
 /* Command names in small letters (nd-lang run of 2026-12-17 on lane 2, docs/measurements/test-content-lane2-2026-12-17.md:
@@ -714,6 +775,7 @@ int main(void) {
     names_rtl5();
     cosmos_modes();
     small_letters();
+    unfix();
     page_table_two();
     mon_file_table_set_console(NULL);
     printf("rt_loader: %d checks, %d failed\n", checks, failures);
