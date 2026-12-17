@@ -28,7 +28,7 @@ machine nd100x's run-one-program library starts (ND-100/CX, 48-bit; src/ndmon/nd
 not match the ND-120 that 262B describes. Not ndmonlib's to change; which machine to use is question 26 on the
 nd-lang plan page.
 
-## M158 - RT LOADER: segment names in small letters and UNFIX stop (UE-LOAD-NO); RT of a program with a segment two (open, 2026-12-17)
+## M158 - RT LOADER: segment names in small letters and UNFIX stop (UE-LOAD-NO); RT of a program with a segment two built (open, 2026-12-17)
 
 Built from lane 2 (nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 4): `SET-PAGE-TABLE 2` gives
 the segments made after it page table 2 (WRITE-SEGMENT PIT 2, LIST-SEGMENT FIRST PAGE 200B) until `SET-PAGE-TABLE 1`
@@ -44,11 +44,13 @@ its end in sintranx. Still open, each stops by name:
 - READ-BINARY of a block that ends in the last 1K page (DS-DDSEG-D04, 0 to 177535B) onto a NEW-SEGMENT segment (not NEW-BACKGROUND-SEGMENT): lane 2
   answered `SE; VIRTUAL ADDRESS AREA IS FULL SEGMENT: 132`, after which every command gave `RESET-LOADER MUST BE
   USED!` until RESET-LOADER. It stops by name; why SINTRAN refuses it, and where the limit is, is not known.
-- RT of a program whose description has a segment two (DSDS, DSBS: the DS servers DS-BACKUP talks to) is not built.
-  Measured on lane 2 (section 8): RT DSDS started it at once, it ran and ended on its own, and LIST-RT-DESCRIPTION
-  showed ACTUAL equal to INITIAL. Building it needs the RT host (sintranx rt_start and the nd100x run library) to run
-  segment one on page table 2 with segment two on page table 1; ndmonlib alone cannot. DS-BACKUP prints
-  "041102B: Unknown name (of server or system)", since DSDS is not running.
+- RT of a program whose description has a segment two is built for the shape lane 2 measured (section 8, DSDS:
+  NPIT 2B, APIT 1B, ring 1): RT hands both segments to the host, and the host (nd100x nd100_run_load_rt with a
+  second segment, sintranx rt_start) runs segment one on page table 2 and segment two on page table 1. Test
+  test_rt_loader rt_two_segments (5 checks failed before). Still stop by name: a segment two with other page tables
+  or another ring, a segment two with no words, a segment with READ-PROGFILE's second bank. That the program's data
+  goes through page table 1 (status bit PTM set at the start) is how the nd100x run library starts it; SINTRAN's own
+  code for this was not read.
 - SET-PAGE-TABLE 0 and 3, protection bits other than RF, WP, and other alternative page tables were not measured.
 - The RT LOADER's segments and RT descriptions are not kept from one sintranx start to the next: after the load
   file had run in one start, `LIST-RT-DESCRIPTION DSDS` in the next start gave ILLEGAL PARAMETER. On SINTRAN III

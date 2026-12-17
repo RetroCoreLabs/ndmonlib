@@ -2324,8 +2324,12 @@ static MonRtProgram* rt_named(const char* command, const Fields* f, int* r, char
  * SEGM2 (LDD ,X 11; STD ,X 14) and ACTPR gets INIPR (LDA ,X 16; STA ,X 17). The other registers
  * are not touched: nd-lang run RTL6 (docs/measurements/rt-start-lane2-2026-12-06.md) started REGSA
  * with X T A D L B all 0 the first time and, the second time, with the values it had set before its
- * MON 0. Lane 2 printed CR LF after RT CHATSER (RTL3, RTL4). Not measured, so stopped by name: RT
- * of a program that runs, a segment two, NPIT other than APIT, a ring other than 2. */
+ * MON 0. Lane 2 printed CR LF after RT CHATSER (RTL3, RTL4). A segment two as lane 2 started DSDS of
+ * DS-LOAD-SW-D04 (nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 8): NPIT 2B, APIT 1B, ring 1,
+ * started at once, ACTUAL = INITIAL afterwards; the host runs segment one on page table 2 and segment two on page
+ * table 1. Not measured, so stopped by name: RT of a program that runs, a segment two in any other shape (other
+ * page tables, another ring, no words on it, READ-PROGFILE's second bank on either segment), NPIT other than APIT
+ * without a segment two, a ring other than 2 without one. */
 static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) {
     int r = MON_COMMAND_DONE;
     (void)text;
@@ -2336,11 +2340,20 @@ static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) 
         return no(why, why_max, "RT of a loaded RT program: this system does not run RT programs");
     if (p->running) return no(why, why_max, "RT of an RT program that runs (not measured)");
     if (p->rt_off) return no(why, why_max, "RT of an RT program after RTOFF (not measured)");
-    if (p->initial.segment2 != 0u) return no(why, why_max, "RT of a program with a segment two (not measured)");
-    if (p->initial.npit != p->initial.apit)
-        return no(why, why_max, "RT of a program whose NPIT and APIT differ (not measured)");
-    if (p->initial.ring != 2u) return no(why, why_max, "RT of a program of a ring other than 2 (not measured)");
     const MonRtSegment* s = mon_rt_segment(p->initial.segment1);
+    if (p->initial.segment2 != 0u) {
+        const MonRtSegment* s2 = mon_rt_segment(p->initial.segment2);
+        if (p->initial.npit != 2u || p->initial.apit != 1u || p->initial.ring != 1u)
+            return no(why, why_max, "RT of a program with a segment two other than NPIT 2, APIT 1, ring 1 (not measured)");
+        if (!s2 || !s2->image.loaded)
+            return no(why, why_max, "RT of a program whose segment two holds no loaded words (not measured)");
+        if ((s && s->upper.loaded) || s2->upper.loaded)
+            return no(why, why_max, "RT of a program whose segment holds a second bank from READ-PROGFILE (not measured)");
+    } else {
+        if (p->initial.npit != p->initial.apit)
+            return no(why, why_max, "RT of a program whose NPIT and APIT differ (not measured)");
+        if (p->initial.ring != 2u) return no(why, why_max, "RT of a program of a ring other than 2 (not measured)");
+    }
     if (!s || !s->image.loaded) return no(why, why_max, "RT of a program whose segment one holds no loaded words (not measured)");
     const MonRtLine actual_before = p->actual;
     const uint16_t p_before = p->regs[0];

@@ -406,6 +406,72 @@ static void rt_host(void) {
     mon_rt_set_host(NULL);
 }
 
+/* RT of a program with a segment two, as lane 2 started DSDS of DS-LOAD-SW-D04 (nd-lang
+ * docs/measurements/test-content-lane2-2026-12-17.md section 8): NPIT 2B, APIT 1B, ring 1; RT started it at once
+ * and LIST-RT-DESCRIPTION showed ACTUAL equal to INITIAL. RT hands it to the host with both segments in ACTUAL.
+ * Other shapes with a segment two were not measured and stop by name: NPIT 1 and APIT 1, ring 2, a segment two
+ * with no words, a segment with READ-PROGFILE's second bank. */
+static unsigned host_seg2, host_npit, host_apit;
+static int fake_start2(void* context, MonRtProgram* p, char* why, size_t why_max) {
+    host_seg2 = p->actual.segment2;
+    host_npit = p->actual.npit;
+    host_apit = p->actual.apit;
+    return fake_start(context, p, why, why_max);
+}
+static void rt_two_segments(void) {
+    char why[200];
+    MonRtHost h = {fake_start2, fake_abort, NULL};
+    MonRtProgram* tp = mon_rt_find("TPROG");
+    MonRtProgram* p = NULL;
+    unsigned two = 0;
+    check(tp != NULL && mon_rt_declare("TWOSG", &p, why, sizeof why) == 0 &&
+              mon_rt_segment_new(0, 1, &two, why, sizeof why) == 0,
+          "TWOSG and a segment two made");
+    MonRtSegment* s2 = mon_rt_segment(two);
+    if (!tp || !p || !s2) return;
+    s2->image.words = calloc(0x10000u, sizeof *s2->image.words);
+    check(s2->image.words != NULL, "segment two's words");
+    if (!s2->image.words) return;
+    s2->image.words[02003] = 0555;
+    s2->image.low = s2->image.high = 02003;
+    s2->image.loaded = 1;
+    p->initial.segment1 = tp->initial.segment1;
+    p->initial.segment2 = two;
+    p->initial.npit = 2;
+    p->initial.apit = 1;
+    p->initial.ring = 1;
+    p->initial.priority = 040;
+    p->start_address = 02000;
+    mon_rt_set_host(&h);
+    const int starts = host_starts;
+    n = 0;
+    out[0] = '\0';
+    at("RT TWOSG", MON_COMMAND_DONE, NL);
+    check(host_starts == starts + 1 && host_seg2 == two && host_npit == 2u && host_apit == 1u && host_regs[0] == 02000u,
+          "RT of DSDS's shape: the host gets segment two, NPIT 2, APIT 1, P = START ADDRESS");
+    check(p->running == 1 && p->actual.segment2 == two && p->actual.ring == 1u, "ACTUAL = INITIAL, it runs");
+    {
+        const uint16_t left[8] = {02002, 0, 0, 0555, 0, 0, 0, 02000};
+        mon_rt_ended(p, left);
+    }
+    p->initial.npit = 1;
+    at("RT TWOSG", MON_COMMAND_NOT_SUPPORTED, "");
+    p->initial.npit = 2;
+    p->initial.ring = 2;
+    at("RT TWOSG", MON_COMMAND_NOT_SUPPORTED, "");
+    p->initial.ring = 1;
+    s2->upper.loaded = 1;
+    at("RT TWOSG", MON_COMMAND_NOT_SUPPORTED, "");
+    s2->upper.loaded = 0;
+    s2->image.loaded = 0;
+    at("RT TWOSG", MON_COMMAND_NOT_SUPPORTED, "");
+    s2->image.loaded = 1;
+    check(host_starts == starts + 1, "the shapes not measured do not reach the host");
+    mon_rt_set_host(NULL);
+    (void)mon_rt_free("TWOSG");
+    (void)mon_rt_segment_release(two);
+}
+
 /* The RT LOADER lines of the COSMOS MODE files COS-COSP-VSX-E02, COS-FSART-E02 and COS-XFTRA-E02,
  * as lane 2 answered them typed at the * prompt as SYSTEM (nd-lang
  * docs/measurements/rt-loader-cosmos-modes-lane2-2026-12-09.md): an empty line gives the prompt
@@ -822,6 +888,7 @@ int main(void) {
     load_dialogue();
     rt_commands();
     rt_host();
+    rt_two_segments();
     names_rtl5();
     cosmos_modes();
     small_letters();
