@@ -150,8 +150,7 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
                                   "(300B) on: not measured");
             return MON_ERROR;
         }
-        mon_request_halt(ctx, "User break (ESCAPE)");
-        ctx->user_break = 1;
+        mon_end_program_user_break(ctx);   /* the program's files closed (lane 2, probe MPEH) */
         return MON_ERROR;
     }
     if (mon_clock_hold_call_typed(ctx, ms, "104B SuspendProgram")) return MON_SUCCESS;   /* waits, made again */

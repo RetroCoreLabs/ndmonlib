@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-17
+Generated: 2026-12-18
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -55,13 +55,13 @@ Table columns:
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
 | `317B` | ExecuteCommand (UECOM) | Validated | 97 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
-| `503B` | InputString (DVINST) | Validated | 321 | `mon_503B_InputString` |  |
+| `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 
 ## In progress - 119
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `1B` | InByte (INBT) | In progress | 270 | `mon_1B_InByte` |  |
+| `1B` | InByte (INBT) | In progress | 269 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | In progress | 118 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `5B` | ReadScratchFile (RDISK) | In progress | 14 | `mon_5B_ReadScratchFile` |  |
@@ -101,7 +101,7 @@ Table columns:
 | `74B` | SetStartByte (SETBT) | In progress | 63 | `mon_74B_SetStartByte` |  |
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
 | `76B` | SetBlockSize (SETBS) | In progress | 44 | `mon_76B_SetBlockSize` |  |
-| `104B` | SuspendProgram (HOLD) | In progress | 92 | `mon_104B_SuspendProgram` |  |
+| `104B` | SuspendProgram (HOLD) | In progress | 91 | `mon_104B_SuspendProgram` |  |
 | `105B` | StopRTProgram (ABORT) | In progress | 45 | `mon_105B_StopRTProgram` |  |
 | `111B` | SetClock (UPDAT) | In progress | 34 | `mon_111B_SetClock` |  |
 | `117B` | ReadFromFile (RFILE) | In progress | 197 | `mon_117B_ReadFromFile` |  |
@@ -155,7 +155,7 @@ Table columns:
 | `303B` | OffEscLocalFunction (ELOFF) | In progress | 19 | `mon_303B_OffEscLocalFunction` |  |
 | `306B` | GetTerminalMode (GTMOD) | In progress | 46 | `mon_306B_GetTerminalMode` |  |
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
-| `310B` | In8AndFlag (TBIN8) | In progress | 118 | `mon_310B_In8AndFlag` |  |
+| `310B` | In8AndFlag (TBIN8) | In progress | 117 | `mon_310B_In8AndFlag` |  |
 | `313B` | InBufferState (IBRISZ) | In progress | 74 | `mon_313B_InBufferState` |  |
 | `315B` | LAMUFunction (MLAMU) | In progress | 82 | `mon_315B_LAMUFunction` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 294 | `mon_321B_UEAdministrator` |  |

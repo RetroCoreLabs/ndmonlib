@@ -143,8 +143,7 @@ MonResult mon_work_310B_In8AndFlag(MonContext* ctx, MonArgs_310B* a) {
                 return MON_ERROR;
             }
             mon_last_error_user_break();
-            mon_request_halt(ctx, "User break (ESCAPE)");
-            ctx->user_break = 1;
+            mon_end_program_user_break(ctx);   /* the program's files closed (lane 2, probe MPEH) */
             return MON_ERROR;
         }
         /* TECHO, TBREAK and the terminal driver on the terminal's own strategies, tables and

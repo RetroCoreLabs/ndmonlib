@@ -197,6 +197,9 @@ void mon_file_table_reset(void);
  * files are then just discarded, matching the old behavior. */
 struct MonContext;
 void mon_file_table_close_all_for_exit(struct MonContext* ctx);
+/* A user break (ESCAPE) in a monitor call: the program ends (halt, user_break); an ND-100 program's files
+ * are closed, the scratch file not (lane 2, nd-lang probe MPEH; BUGS.md M162 for what was not measured). */
+void mon_end_program_user_break(struct MonContext* ctx);
 
 /* The same, but the scratch file and the files of a MODE job (OpenFileEntry.job_file) stay open:
  * 43B CloseFile -1 and a program's end (mon_file_table.c). */

@@ -1803,6 +1803,19 @@ void mon_end_program(MonContext* ctx, const char* reason) {
     ctx->program_ended = 1;
 }
 
+/* A user break (ESCAPE) in a monitor call ends the program. Its files are closed then, the scratch file
+ * not: lane 2, ND-100 programs, nd-lang probe MPEH (OPEN T 3 as 101B, ESCAPE in 1B: USER BREAK AT 20B) and
+ * UE-MEMAIN-C03 (OPEN T 3 of DDBTABLES-E:VTM, ESCAPE in 1B): LIST-OPEN-FILES at @ afterwards listed only the
+ * scratch file (docs/measurements/215b-lane2-2026-12-17.md in nd-lang). Whether SINTRAN III closes them at
+ * the break or on the way back to @ cannot be told from the terminal. An ND-500 program's break was not
+ * measured: its files are left as before (BUGS.md M162). A break outside a monitor call is the front end's
+ * (M162 too). */
+void mon_end_program_user_break(MonContext* ctx) {
+    if (ctx->caller_nd100) mon_file_table_close_all_but_scratch(ctx);
+    mon_request_halt(ctx, "User break (ESCAPE)");
+    ctx->user_break = 1;
+}
+
 void mon_file_table_close_terminal(void) {
     mon_session()->terminal_file_open = false;
 }

@@ -376,8 +376,7 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
              * as a real terminal's ESCAPE user-break does. (Programs that own the
              * key call 71B DESCF first, so mon_is_escape_break is false and we
              * never reach here - they are unaffected.) */
-            mon_request_halt(ctx, "User break (ESCAPE)");
-            ctx->user_break = 1;
+            mon_end_program_user_break(ctx);   /* the program's files closed (lane 2, probe MPEH) */
             mon_set_error(ctx, MON_ERR_END_OF_FILE);  /* signal break/EOF to caller */
             return MON_ERROR;
         }

@@ -1206,13 +1206,33 @@ static void escape_break(void)
     MonSession *before = mon_session();
     mon_session_init(&s);
     s.console = &keys;
+    /* The program's files are closed at the user break, the scratch file not: lane 2, nd-lang probes MPEH (OPEN
+     * T 3 as 101B, then ESCAPE in 1B: USER BREAK AT 20B) and UE-MEMAIN-C03 (OPEN T 3 of DDBTABLES-E:VTM, ESCAPE
+     * in 1B): LIST-OPEN-FILES at @ then listed only the scratch file (nd-lang
+     * docs/measurements/215b-lane2-2026-12-17.md). */
+    (void)mon_session_serve(&s);
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "a LANE2 terminal");
+    const int fno = mon_file_open("(LANE2)F", "DATA", 3);
+    check(fno > 0, "(LANE2)F:DATA opened with access 3");
     s_keys = "\033";
     call(&s, 1, "", 0, 1);
     check(s_ctx.halt_requested && s_ctx.user_break && !s_ctx.program_ended,
           "1B and ESCAPE: the program ends with a user break");
+    (void)mon_session_serve(&s);
+    {
+        const OpenFileEntry *e = fno > 0 ? mon_file_table_get(fno) : NULL;
+        check(fno > 0 && (e == NULL || !e->in_use), "1B and ESCAPE: the program's file is closed (MPEH)");
+    }
+    const int fno2 = mon_file_open("(LANE2)F", "DATA", 3);
     s_keys = "Q";
     call(&s, 1, "", 0, 1);
     check(!s_ctx.halt_requested && !s_ctx.user_break, "1B and Q: no user break");
+    (void)mon_session_serve(&s);
+    {
+        const OpenFileEntry *e = fno2 > 0 ? mon_file_table_get(fno2) : NULL;
+        check(e != NULL && e->in_use, "1B and Q: the file stays open");
+        if (fno2 > 0) (void)mon_file_close(fno2);
+    }
     (void)mon_session_serve(before);
     s_n = 0;
 }

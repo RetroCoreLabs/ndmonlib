@@ -8,6 +8,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M162 - A user break left the program's files open (fixed for ND-100 breaks in a monitor call; rest open, 2026-12-18)
+
+SINTRAN III closes a program's files when ESCAPE breaks it: lane 2, ND-100, nd-lang probe MPEH (OPEN T 3 as 101B,
+ESCAPE while it waited in MON 1B: USER BREAK AT 20B) and UE-MEMAIN-C03 (OPEN T 3 of DDBTABLES-E:VTM, ESCAPE in 1B):
+LIST-OPEN-FILES at @ then listed only the scratch file (nd-lang docs/measurements/215b-lane2-2026-12-17.md). Probe
+MPEI (the same open, then MON 0 without CLOSE) gave the same list, as mon_end_program already does. This library
+left the files open after a break, so in the sintranx test system UE-MEMAIN-C03 left DDBTABLES-E:VTM open on its
+terminal and two later rows stopped at 215B of that open file. Fixed: mon_end_program_user_break (mon_file_table.c),
+used by 1B, 310B, 503B and 104B, closes an ND-100 program's files but the scratch file. Test test_sessions
+(escape_break: failed before). Still open, not measured: (a) an ND-500 program's files at a user break (left as
+before); (b) a break outside a monitor call (ESCAPE while the program computes): the front ends end that run
+(sintranx src/subsys/nd100/nd100.c poll_break, nd100x nd100_run.c) and do not call into ndmonlib, so its files stay
+open; once the pin moves they can call mon_end_program_user_break's file part; (c) whether SINTRAN III closes the
+files at the break itself or on the way back to @ (the terminal cannot tell them apart).
+
 ## M160 - UNFIX and 322B did not know SINTRAN III's own segment names (fixed 2026-12-17)
 
 UNFIX S3CP printed nothing on lane 2, but ILLEGAL SEGMENT NAME here, and MON 322B gave A 177777B for such names.
