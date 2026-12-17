@@ -28,19 +28,19 @@ machine nd100x's run-one-program library starts (ND-100/CX, 48-bit; src/ndmon/nd
 not match the ND-120 that 262B describes. Not ndmonlib's to change; which machine to use is question 26 on the
 nd-lang plan page.
 
-## M161 - MON 33B AltPageTable from an RT program gives page table 2, not the one it names (open, 2026-12-17)
+## M161 - MON 33B AltPageTable from an RT program: the page table it names (built in nd100x 638ca77; open until sintranx carries it, 2026-12-17)
 
 The manual (ND-860228.2 page 76, metadata/calls/33B_ALTPAGETABLE.yaml): "RT programs may use any page table.
-Background programs will get page table 2. The parameter is ignored." nd100x's 33B (mms_alt_page_table, src/cpu/cpu_mms.c,
-called from the host call in src/ndmon/nd100x_ndmon.c) always sets the alternative page table to 2. DSDS and DSBS of
-DS-LOAD-SW-D04 (RT programs with segment one on page table 2 and segment two on page table 1, M158) call MON 34B and then
-MON 33B with page table 1 in their parameter (DSDS: A 074101B, list word 074102B, parameter 1; DSBS: A 073337B, the same
-form). With page table 2 as the alternative table, their next store through B (DSDS STA ,B -200 at 074264B, address
-002563B; DSBS at 073522B, address 002565B) goes to segment one, which is fetch-only (RF): protect violation, and the
-program ends. On lane 2 DSDS ran on to its own end (nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 8).
-Seen on a copy of the test root (section 10 there). Not fixed here: the 33B host call is in nd100x_ndmon.c. Not known:
-through which page table SINTRAN reads the parameter list of an RT program's 33B (in DSDS and DSBS MON 34B came first, so
-both tables were page table 2 when 33B read it), and what a page table number other than 1 and 2 does.
+Background programs will get page table 2." nd100x gave page table 2 to RT programs too, so DSDS and DSBS of
+DS-LOAD-SW-D04 (segment one on page table 2, RF; segment two on page table 1), which call MON 33B with page table 1,
+stored into segment one and ended at a protect violation. Measured on lane 2 with probe PTA (nd-lang
+docs/measurements/test-content-lane2-2026-12-17.md section 11): for an RT program 33B sets the alternative page table
+to the one in its parameter, the list read through the alternative table as it is at the call; it leaves status bit
+0 alone (0 at the RT start); LIST-RT-DESCRIPTION then shows it as ACTUAL APIT. Built in nd100x 638ca77
+(ndmon_alt_page_table; page tables other than 1 and 2 stop by name, not measured), test test_run_end
+rt_alt_page_table. With it DSDS and DSBS run on to their first output line, where they stop by name: OutByte (2B)
+of device 1 from an RT program with nobody logged in on the console (not measured; on lane 2 DSDS printed on the
+console, where SYSTEM was logged in). Stays open until the core lane carries nd100x 638ca77 into sintranx.
 
 ## M158 - RT LOADER: segment names in small letters and UNFIX stop (UE-LOAD-NO); RT of a program with a segment two built (open, 2026-12-17)
 
