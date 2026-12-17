@@ -6,14 +6,14 @@
   "registered": 243,
   "not_started": 26,
   "state": {
-   "validated": 20,
-   "in progress": 118,
+   "validated": 19,
+   "in progress": 119,
    "stub": 105,
    "not started": 26
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 77,
+  "open_bugs": 79,
   "cpu": {
    "nd100": {
     "calls_with_form": 123,
@@ -7053,13 +7053,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M157",
+     "title": "263B GetDeviceType: DevAttr 1005B for some terminal numbers up to 77B on lane 2 (open, 2026-12-17)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 3
   },
   {
    "octal": "100B",
@@ -17166,10 +17172,10 @@
    "yaml": "metadata/calls/263B_GetDeviceType.yaml",
    "registry": {
     "registered": true,
-    "status": "VALIDATED",
+    "status": "IN_PROGRESS",
     "handler": "mon_263B_GetDeviceType"
    },
-   "state": "validated",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_263B_GetDeviceType.c",
    "stop_sites": 2,
    "forms": {
@@ -17213,7 +17219,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M157",
+     "title": "263B GetDeviceType: DevAttr 1005B for some terminal numbers up to 77B on lane 2 (open, 2026-12-17)",
+     "state": "open"
+    }
+   ],
    "tests": [
     "test_263B_as_sintran"
    ],
@@ -17242,7 +17254,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 9
   },
   {
    "octal": "264B",
