@@ -3232,6 +3232,11 @@
    },
    "bugs": [
     {
+     "id": "M161",
+     "title": "MON 33B AltPageTable from an RT program gives page table 2, not the one it names (open, 2026-12-17)",
+     "state": "open"
+    },
+    {
      "id": "M87",
      "title": "227B SetEscLocalChars on the ND-100: built for every terminal and the escape character 33B (open, 2026-12-10)",
      "state": "open"
@@ -3242,7 +3247,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 3
   },
   {
    "octal": "34B",

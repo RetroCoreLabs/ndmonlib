@@ -28,6 +28,20 @@ machine nd100x's run-one-program library starts (ND-100/CX, 48-bit; src/ndmon/nd
 not match the ND-120 that 262B describes. Not ndmonlib's to change; which machine to use is question 26 on the
 nd-lang plan page.
 
+## M161 - MON 33B AltPageTable from an RT program gives page table 2, not the one it names (open, 2026-12-17)
+
+The manual (ND-860228.2 page 76, metadata/calls/33B_ALTPAGETABLE.yaml): "RT programs may use any page table.
+Background programs will get page table 2. The parameter is ignored." nd100x's 33B (mms_alt_page_table, src/cpu/cpu_mms.c,
+called from the host call in src/ndmon/nd100x_ndmon.c) always sets the alternative page table to 2. DSDS and DSBS of
+DS-LOAD-SW-D04 (RT programs with segment one on page table 2 and segment two on page table 1, M158) call MON 34B and then
+MON 33B with page table 1 in their parameter (DSDS: A 074101B, list word 074102B, parameter 1; DSBS: A 073337B, the same
+form). With page table 2 as the alternative table, their next store through B (DSDS STA ,B -200 at 074264B, address
+002563B; DSBS at 073522B, address 002565B) goes to segment one, which is fetch-only (RF): protect violation, and the
+program ends. On lane 2 DSDS ran on to its own end (nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 8).
+Seen on a copy of the test root (section 10 there). Not fixed here: the 33B host call is in nd100x_ndmon.c. Not known:
+through which page table SINTRAN reads the parameter list of an RT program's 33B (in DSDS and DSBS MON 34B came first, so
+both tables were page table 2 when 33B read it), and what a page table number other than 1 and 2 does.
+
 ## M158 - RT LOADER: segment names in small letters and UNFIX stop (UE-LOAD-NO); RT of a program with a segment two built (open, 2026-12-17)
 
 Built from lane 2 (nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 4): `SET-PAGE-TABLE 2` gives
@@ -50,7 +64,8 @@ its end in sintranx. Still open, each stops by name:
   test_rt_loader rt_two_segments (5 checks failed before). Still stop by name: a segment two with other page tables
   or another ring, a segment two with no words, a segment with READ-PROGFILE's second bank. That the program's data
   goes through page table 1 (status bit PTM set at the start) is how the nd100x run library starts it; SINTRAN's own
-  code for this was not read.
+  code for this was not read. DSDS and DSBS now start in sintranx and end at a protect violation after their MON 33B
+  (M161), so DS-BACKUP still prints "041102B: Unknown name (of server or system)".
 - SET-PAGE-TABLE 0 and 3, protection bits other than RF, WP, and other alternative page tables were not measured.
 - The RT LOADER's segments and RT descriptions are not kept from one sintranx start to the next: after the load
   file had run in one start, `LIST-RT-DESCRIPTION DSDS` in the next start gave ILLEGAL PARAMETER. On SINTRAN III
