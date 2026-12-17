@@ -8,6 +8,14 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M157 - 263B GetDeviceType: DevAttr 1005B for some terminal numbers up to 77B on lane 2 (open, 2026-12-17)
+
+Test-system programs (UE-LOGIN-NO-B00, OEA-AREAS-A00, OEC-MAIN-A00 and others) give 263B their own terminal
+number. Measured on lane 2 as SYSTEM (nd-lang probe M2DT, docs/measurements/321b-262b-263b-312b-lane2-2026-12-17.md
+section 3): device 7, 17B, 63B, 65B, 67B and 74B gave the skip with DevAttr 1005B; 47B, 60B, 61B and 62B gave 5B;
+13B gave 033B. ndmonlib gives 5B for every terminal number up to 77B. Not known: what the 1000B bit means and what
+in a terminal line's set-up gives it, so what sintranx's own terminals should answer. Not built.
+
 ## M156 - 220B DirectOpen: 0 bytes in a name from an ND-100 program, partly built (open, 2026-12-17)
 
 DS-BSSEG-D04 (NOTIS) starts with 220B on names of zero words (test system round 16). Measured on lane 2 as SYSTEM
