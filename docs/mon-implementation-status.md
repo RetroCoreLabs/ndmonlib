@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-14
+Generated: 2026-12-17
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -114,14 +114,14 @@ Table columns:
 | `136B` | EnableRTStart (RTON) | In progress | 18 | `mon_136B_EnableRTStart` |  |
 | `137B` | DisableRTStart (RTOFF) | In progress | 18 | `mon_137B_DisableRTStart` |  |
 | `140B` | ReservationInfo (WHDEV) | In progress | 85 | `mon_140B_ReservationInfo` |  |
-| `142B` | ToErrorDevice (ERMON) | In progress | 26 | `mon_142B_ToErrorDevice` |  |
+| `142B` | ToErrorDevice (ERMON) | In progress | 27 | `mon_142B_ToErrorDevice` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
 | `151B` | GetRTAddress (GRTDA) | In progress | 45 | `mon_151B_GetRTAddress` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
 | `167B` | AttachSegment (REENT) | In progress | 27 | `mon_167B_AttachSegment` |  |
-| `200B` | XMSGFunction (XMSG) | In progress | 933 | `mon_200B_XMSGFunction` |  |
-| `206B` | TerminationHandling (EDTRM) | In progress | 25 | `mon_206B_TerminationHandling` |  |
+| `200B` | XMSGFunction (XMSG) | In progress | 939 | `mon_200B_XMSGFunction` |  |
+| `206B` | TerminationHandling (EDTRM) | In progress | 26 | `mon_206B_TerminationHandling` |  |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |

@@ -12557,6 +12557,7 @@
     "test_200B",
     "test_200B_background_wake",
     "test_200B_remote_door",
+    "test_200B_route_answer_wake",
     "test_200B_tadadm",
     "test_200B_tadadm_rt",
     "test_200B_xfabr",
