@@ -393,7 +393,7 @@ static MonResult hold_wait(MonContext* ctx, const char* call) {
  * (probe MPAT), OPERATOR answered A,B printed A,B (MPAU); HOLD 1 answered 2,3 came back at P+1 (MPAV), the wait not
  * measured. An empty answer to HOLD and a comma in HOLD's answer stop by name. */
 static MonResult command_ask(MonContext* ctx, const char* call) {
-    static char reason[320]; /* halt_reason is kept as a pointer */
+    static char reason[512]; /* halt_reason is kept as a pointer; the whole why (120) fits */
     MonSession* s = mon_session();
     for (;;) {
         char answer[MON_EDIT_CUT + 2];
@@ -496,7 +496,7 @@ static MonResult command_ask(MonContext* ctx, const char* call) {
             return MON_SUCCESS;
         }
         snprintf(reason, sizeof reason, "%s from an ND-100 program: the command %s with the answers (%.60s) is not "
-                 "built here%s%.60s", call, s->command_ask_name, s->command_ask_params, why[0] ? ": " : "", why);
+                 "built here%s%s", call, s->command_ask_name, s->command_ask_params, why[0] ? ": " : "", why);
         mon_request_halt(ctx, reason);
         return MON_ERROR;
     }
@@ -504,7 +504,7 @@ static MonResult command_ask(MonContext* ctx, const char* call) {
 
 MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_commands,
                                  const char* call) {
-    static char reason[320]; /* halt_reason is kept as a pointer */
+    static char reason[512]; /* halt_reason is kept as a pointer; the whole why (120) fits */
     const char* command = NULL;
     const char* rest;
     const char* p;
@@ -607,8 +607,10 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
             if (fn) done = fn(rest, why, sizeof why);
             if (done == MON_COMMAND_WAIT) return hold_wait(ctx, call);
             if (done == MON_COMMAND_END_PROGRAM) {
-                /* LOGOUT (logout_from_program, mon_command_line.c): the program ends with the log-out */
-                mon_end_program(ctx, "the program's 70B logged the terminal out");
+                /* LOGOUT (logout_from_program, mon_command_line.c): the program ends with the log-out; MODE
+                 * (mode_from_program_in_job): the job was aborted and the program ends (lane 2 MPDB 03) */
+                mon_end_program(ctx, strcmp(command, "MODE") == 0 ? "the program's 70B MODE aborted the job"
+                                                                  : "the program's 70B logged the terminal out");
                 mon_set_success(ctx);
                 return MON_SUCCESS;
             }
@@ -635,7 +637,7 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
             }
         }
         snprintf(reason, sizeof reason, "%s from an ND-100 program: the command %s (line %.80s) "
-                 "is not built here%s%.60s", call, command, line ? line : "",
+                 "is not built here%s%s", call, command, line ? line : "",
                  why[0] ? ": " : "", why);
         mon_request_halt(ctx, reason);
         return MON_ERROR;

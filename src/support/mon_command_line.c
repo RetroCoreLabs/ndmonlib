@@ -1937,14 +1937,19 @@ static int run_mode(const Fields* f, const char* text, char* why, size_t why_max
  *     "@CREATE-FILE QMDX:TEMP,0" CR CR LF, ...; the terminal showed only the @ after the job.
  *   - "MODE QMD1:MODE,TERMINAL": the same, the program's text stayed on the terminal.
  * So the program's file 1 is the job's console from here on (RIFIL / ROFIL, RP-P2-MONCALLS.NPL 2611-2615), and the
- * host carries the job out once the program has ended (mon_mode.h). Not measured, so stopped by name: a parameter
- * left out (MPDB's "MODE QMD2:MODE" inside the job asked OUTPUT FILE:, read the new file's first line as the answer
- * and aborted the job and the program), a MODE from a program while a job runs, an input file that does not open
- * and an output file that does not open. */
+ * host carries the job out once the program has ended (mon_mode.h). The output left out inside a job the program set
+ * up is mode_from_program_in_job below (MPDB 03). Not measured, so stopped by name: a parameter left out with no job
+ * set up, any other MODE from a program while a job runs, an input file that does not open and an output file that
+ * does not open. */
+static int mode_from_program_in_job(const Fields* f, char* why, size_t why_max);
+
 static int mode_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     memset(&f, 0, sizeof f);
-    if (cut(params ? params : "", &f) != 0 || f.n != 2 || field(&f, 0)[0] == '\0' || field(&f, 1)[0] == '\0')
+    const int cut_rc = cut(params ? params : "", &f);
+    if (cut_rc == 0 && f.n == 1 && field(&f, 0)[0] != '\0' && mon_mode_running())
+        return mode_from_program_in_job(&f, why, why_max);
+    if (cut_rc != 0 || f.n != 2 || field(&f, 0)[0] == '\0' || field(&f, 1)[0] == '\0')
         return no(why, why_max, "MODE through 70B without both files on the line (not measured)");
     if (mon_mode_running()) return no(why, why_max, "MODE through 70B while a MODE job runs (not measured)");
     const char* in = field(&f, 0);
@@ -1975,6 +1980,66 @@ static int mode_from_program(const char* params, char* why, size_t why_max) {
     mon_mode_set_output_from_program(out_file);
     mon_file_table_set_console(mon_mode_console());   /* the program's file 1 is the job's from here */
     return MON_COMMAND_DONE;
+}
+
+/* MODE through 70B with only the input file, given while a job the program set up runs. Lane 2, SYSTEM (nd-lang probe
+ * MPDB case 03, docs/measurements/lane-b-round11-2026-12-14.md section 1, bytes from the run's session.log): after
+ * "MODE QMD1:MODE,TERMINAL" from the same program, "MODE QMD2:MODE" printed "OUTPUT FILE: @CC QMD2 A\r\r\n", then
+ * "\r\nNO SUCH FILE NAME\r\n\r\n *** BATCH JOB ABORTED ***\r\n\r\n"; the program ended there (its next case never
+ * ran) and neither job ran. That is MODE 102555B as carved: in a job the input is switched first (102640B), so
+ * OUTPUT FILE: reads its answer from the NEW file (vector Q1); the answer names no file, MODE's error exit in a job
+ * prints the text and JABOR aborts every level (mode_error_exit). Only that path was measured: an inner level, an
+ * input file that does not open, an answer without @, and an answer that opens a file stop by name. */
+static int mode_from_program_in_job(const Fields* f, char* why, size_t why_max) {
+    const char* in = field(f, 0);
+    if (mon_mode_depth() != 0)   /* b52 / 2: 0 while only the outermost job runs (mon_mode_enter pushes nothing) */
+        return no(why, why_max, "MODE through 70B inside an inner MODE level (not measured)");
+    if (output_is_terminal(in))
+        return no(why, why_max, "MODE through 70B in a job with its lines from the terminal (not measured)");
+    int in_file = mon_file_open(in, "MODE", ACCESS_SEQ_READ);
+    if (in_file == -46) in_file = mon_file_open(in, "SYMB", ACCESS_SEQ_READ);   /* 102614B: on error 056 */
+    if (in_file < FILE_NUMBER_MIN)
+        return no(why, why_max, "MODE through 70B in a job with an input file that does not open (not measured)");
+    if (mon_mode_enter() != 0) {   /* one level pushed: no MODE STACK OVERFLOW here; -1 is no memory */
+        (void)mon_file_close(in_file);
+        return no(why, why_max, "MODE through 70B in a job: no memory for the job level");
+    }
+    if (mon_mode_set_input(in_file, why, why_max) != 0) {
+        (void)mon_file_close(in_file);
+        mon_mode_undo();
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    char* answer = mon_mode_question("OUTPUT FILE: ");
+    if (answer == NULL) {
+        mon_mode_undo();
+        return no(why, why_max, "MODE through 70B in a job: the new input has no line for OUTPUT FILE: (not measured)");
+    }
+    if (mon_mode_question_aborted()) {   /* ILLEGAL COMMAND and JABOR are already written */
+        free(answer);
+        return no(why, why_max, "MODE through 70B in a job: an answer without @ (not measured through 70B)");
+    }
+    /* The answer is a parameter as on a typed line: it ends at a space or comma ("CC QMD2 A" names CC; at the @ in a
+     * job "@CC P3 END" answered NO SUCH FILE NAME the same way, MP3). */
+    Fields a;
+    memset(&a, 0, sizeof a);
+    const int cut_answer = cut(answer, &a);
+    free(answer);
+    if (cut_answer != 0 || a.n < 1) {
+        mon_mode_undo();
+        return no(why, why_max, "MODE through 70B in a job: an OUTPUT FILE: answer that does not cut (not measured)");
+    }
+    const char* out = field(&a, 0);
+    int out_file = MON_MODE_TERMINAL;
+    const int r = (out[0] == '\0' || output_is_terminal(out)) ? 0 : output_open(out, &out_file, why, why_max);
+    if (r <= 0) {
+        if (r == 0 && out_file >= FILE_NUMBER_MIN) (void)mon_file_close(out_file);
+        mon_mode_undo();
+        if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+        return no(why, why_max, "MODE through 70B in a job: an OUTPUT FILE: answer that opens (not measured)");
+    }
+    mon_mode_output_failed();   /* 102705B: the new input is closed */
+    (void)mode_error_exit((uint32_t)r);
+    return MON_COMMAND_END_PROGRAM;
 }
 
 static int run_help(const Fields* f, const char* text, char* why, size_t why_max) {

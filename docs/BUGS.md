@@ -84,7 +84,7 @@ for the header alone (a known terminal nobody uses). Still stopped by name:
 APPEND-SPOOLING-FILE LINE-PRINTER through 70B (probe MPED, same page section 4): the queue listing after it was
 measured; not built, there is no spooling queue here.
 
-## M154 - 70B MODE from an ND-100 program: both files given built; the rest open (open, 2026-12-14)
+## M154 - 70B MODE from an ND-100 program: both files given, and the output left out inside the program's job, built; the rest open (open, 2026-12-17)
 
 ADA-INST-DD-A00 (test system, SYSTEM) gives `MODE (SYSTEM)X-COM-55:MODE,(SYSTEM)INSTALL-ADA:TEMP` through 70B.
 Measured on lane 2 (nd-lang probes MPDA and MPDB, `docs/measurements/lane-b-round11-2026-12-14.md` section 1), as
@@ -97,10 +97,14 @@ the terminal. This is MODE 102555B as carved (it plugs the two files into the pr
   no job running. The program's console becomes the job's (mon_mode_console); the host carries the job out after
   the program has ended (sintranx: the shell, after the program). Tests test_command_files (MODE has a 70B door:
   1 check failed before) and the job file's bytes.
-- **Open, each stops by name:** a parameter left out (MPDB: `MODE QMD2:MODE` inside the job begun by the first
-  printed `OUTPUT FILE: `, took the new file's first line `@CC QMD2 A` as its answer, NO SUCH FILE NAME,
-  ` *** BATCH JOB ABORTED ***`, and the program ended there - measured, not built); MODE from a program while a job
-  runs; an input or output file that does not open (not measured); the ND-500 door.
+- **Built 2026-12-17** (mode_from_program_in_job): MPDB case 03, only the input file given inside the job the
+  program set up. `MODE QMD2:MODE` switches the input, asks `OUTPUT FILE: ` and reads the new file's first line
+  `@CC QMD2 A` as the answer (its first parameter, CC), NO SUCH FILE NAME, ` *** BATCH JOB ABORTED ***`, and the
+  program ends (MON_COMMAND_END_PROGRAM); the bytes equal lane 2's session.log. Test test_command_files: 3 checks
+  failed before.
+- **Open, each stops by name:** a parameter left out with no job set up; any other MODE from a program while a job
+  runs (an inner level, an input file that does not open, an answer without @, an answer that opens a file); an
+  input or output file that does not open with no job (not measured); the ND-500 door.
 - **Not measured:** what the program reads on its file 1 after the MODE (by the carve, the job file: RIFIL).
 
 ## M153 - 245B GetNameEntry: the empty entries and the indexes past the table built; index 0 waits for the owner (open, 2026-12-14)

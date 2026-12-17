@@ -916,7 +916,53 @@ static void test_capitals(void) {
             }
             mon_file_table_set_console(&console);
             check(mo(" QMD1:MODE", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && !mon_mode_running(),
-                  "MODE through 70B without an output file: stops by name");
+                  "MODE through 70B without an output file, no job set up: stops by name (not measured)");
+            /* MPDB 03: inside the job a program has set up with TERMINAL as the output, "MODE QMD2:MODE" switched the
+             * input to QMD2:MODE, asked OUTPUT FILE: and took QMD2's first line as the answer, NO SUCH FILE NAME,
+             * the job was aborted and the program ended (no case 04). Lane 2 bytes (session.log of run
+             * ~/lb11-work/pr-MPDB): "OUTPUT FILE: @CC QMD2 A\r\r\n\r\nNO SUCH FILE NAME\r\n\r\n
+             * *** BATCH JOB ABORTED ***\r\n\r\n", then the command loop's CR LF and @. */
+            file("SYSTEM", "QMD2.MODE", "@CC QMD2 A\r\n@CREATE-FILE QMDY:TEMP,0\r\n");
+            mon_file_table_set_console(&console);
+            r = mo(" QMD1:MODE,TERMINAL", why, sizeof why);
+            check(r == MON_COMMAND_DONE && mon_mode_running(), "MPDB 01 again: the first job is set up");
+            out_len = 0;
+            out[0] = '\0';
+            why[0] = '\0';
+            r = mo(" QMD2:MODE", why, sizeof why);
+            static const char mpdb3[] = "OUTPUT FILE: @CC QMD2 A\r\r\n\r\nNO SUCH FILE NAME\r\n\r\n"
+                                        " *** BATCH JOB ABORTED ***\r\n\r\n";
+            if (r != MON_COMMAND_END_PROGRAM || strcmp(out, mpdb3) != 0)
+                printf("     MPDB 03: r %d why '%s' out '%s'\n", r, why, out);
+            check(r == MON_COMMAND_END_PROGRAM, "MPDB 03: MODE QMD2:MODE in the job: the program ends");
+            check(strcmp(out, mpdb3) == 0, "MPDB 03: OUTPUT FILE: answered from QMD2's first line, the job aborted");
+            check(!mon_mode_running(), "MPDB 03: no job is left (neither job runs)");
+            if (mon_mode_running()) mon_mode_escape();
+            /* The same through the 70B call itself: the program ends (no case 04 on lane 2). */
+            {
+                MonContext ctx;
+                memset(&ctx, 0, sizeof ctx);
+                mon_file_table_set_console(&console);   /* a program starts with the terminal as its file 1 */
+                MonResult m = mon_command_line_nd100(&ctx, "MODE QMD1:MODE,TERMINAL", 1, "CallCommand (70B)");
+                check(m == MON_SUCCESS && !ctx.program_ended && mon_mode_running(), "MPDB 01 through 70B: P+1");
+                memset(&ctx, 0, sizeof ctx);
+                m = mon_command_line_nd100(&ctx, "MODE QMD2:MODE", 1, "CallCommand (70B)");
+                check(m == MON_SUCCESS && ctx.program_ended && !mon_mode_running(),
+                      "MPDB 03 through 70B: the program ends, no job left");
+                if (mon_mode_running()) mon_mode_escape();
+            }
+            /* BUGS S105 of sintranx: a 70B stop's reason reaches the halt text whole. ndmonlib kept only its first 60
+             * characters ("%.60s"), so "(not measured)" was cut from the screen. */
+            {
+                MonContext ctx;
+                memset(&ctx, 0, sizeof ctx);
+                mon_file_table_set_console(&console);
+                (void)mon_command_line_nd100(&ctx, "MODE NOSUCH:MODE,QMO1:TEMP", 1, "CallCommand (70B)");
+                const char* want = "MODE through 70B with an input file that does not open (not measured)";
+                const bool whole = ctx.halt_reason != NULL && strstr(ctx.halt_reason, want) != NULL;
+                if (!whole) printf("     halt reason: '%s'\n", ctx.halt_reason ? ctx.halt_reason : "(none)");
+                check(ctx.halt_requested && whole, "70B stop: the whole reason is in the halt text (sintranx S105)");
+            }
             mon_file_table_set_console(NULL);
         }
     }
