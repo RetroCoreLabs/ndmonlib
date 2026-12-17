@@ -1781,6 +1781,22 @@ static void segment_overlay(void)
     check(s_page_backs == 010 && s_back[1][060] == 1 && s_back[1][067] == 1 && s_back[1][057] == 0
               && s_back[1][040] == 0 && s_swap_writes == 1,
           "pages 60B-67B, no longer in an area, get the swap copy back (MONSO5 case 9: 111); nothing written again");
+    /* nd-lang probe MONSO9 on lane 2 (docs/measurements/core-round38-2026-12-17.md section 1): DSD over pages
+     * 60B-77B, then DS1D (call pages 0-67B only) over the same area: pages 70B-77B, in the area but past DS1D's
+     * last page, read the program's swap copy (111 written before the first 323B; 133002B as before any segment),
+     * not DSD's words, and a write there was kept. Pages 60B-67B are DS1D's. */
+    memset(s_pit, 0, sizeof s_pit);
+    check(overlay_call(1, 0134, 060, 020, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0134,
+          "MONSO9 case 4: DSD over pages 60B-77B");
+    memset(s_back, 0, sizeof s_back);
+    s_page_backs = 0;
+    check(overlay_call(1, 0132, 060, 020, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0132
+              && s_pit[1][060] == (((uint32_t)060000u << 16) | (0200u + 060u))
+              && s_pit[1][067] == (((uint32_t)060000u << 16) | (0200u + 067u)),
+          "MONSO9 case 5: DS1D over pages 60B-77B: pages 60B-67B are DS1D's");
+    check(s_page_backs == 010 && s_back[1][070] == 1 && s_back[1][077] == 1 && s_back[1][067] == 0
+              && s_back[1][060] == 0,
+          "MONSO9 case 5: pages 70B-77B, past DS1D's last page, get the swap copy back, not DSD's pages");
     check(overlay_call(1, 0132, 060, 010, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0132,
           "DS1D over pages 60B-67B for the steps below");
     memset(s_back, 0, sizeof s_back);

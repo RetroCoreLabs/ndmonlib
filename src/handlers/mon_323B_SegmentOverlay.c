@@ -188,8 +188,20 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, bool 
  * That page's entry is the one mon_nd100_protect_violation gave WPM (a segment's entry never has it:
  * SGSTA AND 073777B, REPT), so WPM in the entry tells the two apart. The page fault that brings a page
  * back is not carved; this is its measured result. */
-static int undo(MonContext* ctx, const MonProgram* prog, const MonArgs_323B* keep, char* why, size_t why_max) {
+static int undo(MonContext* ctx, const MonProgram* prog, const MonArgs_323B* keep, unsigned keep_seg, char* why,
+                size_t why_max) {
     char reason[160];
+    /* The call pages the new segment has (overlay(): segment page 0 at LOGAD - 100B). An area page past them is
+     * not the new segment's: it goes back as a page leaving the areas does. Lane 2, nd-lang probe MONSO9
+     * (docs/measurements/core-round38-2026-12-17.md section 1): DSD over pages 60B-77B, then DS1D (pages 0-67B)
+     * over the same area: pages 70B and 74B read the program's swap copy (111 written before the first 323B,
+     * 133002B as before any segment), not DSD's words, and a write of 222 into page 70B was kept. */
+    unsigned keep_first = 0u, keep_end = 0200u;
+    const MonSegment* ks = keep != NULL ? mon_segment_by_number(keep_seg) : NULL;
+    if (ks != NULL && ks->logad >= 0100u) {
+        keep_first = ks->logad - 0100u;
+        keep_end = keep_first + ks->pages;
+    }
     if (!ctx->nd100_page_back || !ctx->nd100_pit_read || !ctx->nd100_pit_write) {
         snprintf(why, why_max, "323B SegmentOverlay: back from a reentrant segment; this host has no ND-100 "
                                "page tables for monitor calls"); /* BUGS.md M45 */
@@ -198,7 +210,7 @@ static int undo(MonContext* ctx, const MonProgram* prog, const MonArgs_323B* kee
     for (unsigned p = 0; p < 0200u; p++) {
         const int in = (p >= prog->overlay_area[0] && p < prog->overlay_area[0] + prog->overlay_area[1]) ||
                        (p >= prog->overlay_area[2] && p < prog->overlay_area[2] + prog->overlay_area[3]);
-        if (!in || (keep != NULL && in_areas(p, keep))) {
+        if (!in || (keep != NULL && in_areas(p, keep) && p >= keep_first && p < keep_end)) {
             continue;
         }
         /* the program's own copy of the page (WREENT, MONSO8): kept */
@@ -345,7 +357,7 @@ static MonResult spl_work(MonContext* ctx, MonArgs_323B* a) {
          * 140000B (111 written before the first 323B; 0 when nothing was written): the old area
          * pages outside the new areas come back from the swap copy, as with SegmentNo 0 (MONSO2), except a
          * page the program wrote while the old segment was over it: it keeps its own copy (MONSO8). */
-        if (undo(ctx, prog, a, why, sizeof why) != 0) {
+        if (undo(ctx, prog, a, seg, why, sizeof why) != 0) {
             mon_request_halt(ctx, why);
             return MON_ERROR;
         }
@@ -360,7 +372,7 @@ static MonResult spl_work(MonContext* ctx, MonArgs_323B* a) {
         prog->overlay_area[2] = (uint16_t)a->Page1A2;
         prog->overlay_area[3] = (uint16_t)a->NoPageA2;
     } else if (before != 0u) {
-        if (undo(ctx, prog, NULL, why, sizeof why) != 0) {
+        if (undo(ctx, prog, NULL, 0u, why, sizeof why) != 0) {
             mon_request_halt(ctx, why);
             return MON_ERROR;
         }
