@@ -8,6 +8,20 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M159 - MULTI-FUNCTION prints other Computer and Instruction set lines than lane 2 (open, 2026-12-17)
+
+With `(SYSTEM)SINTRAN:DATA` in the root (the lane-2 pack's 63 pages), MULTI-FUNCTION in sintranx prints
+`Computer : ND-100 with 48 bit floating point arithmetic` and `Instruction set : Commercial extended with
+"micro-segadm" (CX)`; lane 2 prints `Computer : Commercial extended with "micro-segadm" (CX)` and `Instruction
+set : Sintran-III VSX-500` (nd-lang docs/measurements/321b-262b-263b-312b-lane2-2026-12-17.md section 1). The
+other lines are the same. What the MON log shows: the program's MON calls are 34B, 1B, 143B, 214B, 321B, 2B, 262B,
+50B/76B/117B/43B twice on SINTRAN:DATA, 2B, 321B, 325B and 0; 262B gives the 12 words lane 2 gave, and block 0 of
+SINTRAN:DATA is the same file. A difference that is not a MON answer: lane 2's machine is an ND-120/CX with the
+32-bit floating point unit (tools/image/lane2-lib.sh, `cpu = ND120CX`, `fpp = 32`); nd100x's run-one-program
+library, which sintranx uses, starts an ND-100/CX with the 48-bit unit (src/ndmon/nd100_run_machine.c). That
+this is what changes the two lines is NOT VALIDATED: no NLZ (the documented floating-point test) is in the
+program. Next: trace the program's instructions up to the Computer line, or run it on lane 2 with `fpp = 48`.
+
 ## M158 - RT LOADER: segment names in small letters and UNFIX stop (UE-LOAD-NO); RT of a program with a segment two (open, 2026-12-17)
 
 Built from lane 2 (nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 4): `SET-PAGE-TABLE 2` gives
@@ -23,6 +37,9 @@ its end in sintranx. Still open, each stops by name:
 - RT of a program whose description has a segment two (DSDS, DSBS: the DS servers DS-BACKUP talks to) is not built.
   DS-BACKUP now prints "041102B: Unknown name (of server or system)", since DSDS is not running.
 - SET-PAGE-TABLE 0 and 3, protection bits other than RF, WP, and other alternative page tables were not measured.
+- The RT LOADER's segments and RT descriptions are not kept from one sintranx start to the next: after the load
+  file had run in one start, `LIST-RT-DESCRIPTION DSDS` in the next start gave ILLEGAL PARAMETER. On SINTRAN III
+  they stay (they are written to the segment file and the RT description table).
 
 ## M157 - 263B GetDeviceType: MTAD lines built; device 1 from an MTAD line open (open, 2026-12-17)
 
