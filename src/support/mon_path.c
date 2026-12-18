@@ -196,6 +196,22 @@ static int leaves_folder(const char* user, const char* name, const char* ext) {
     return user[strspn(user, ". ")] == '\0';
 }
 
+/* The directory part of "(DIR:USER)NAME:TYPE", upper case: the text between '(' and the last ':' inside the
+ * brackets (mon_parse_sintran_name takes the user after that ':'). Empty when the name has no brackets, no ':'
+ * in them, or nothing before the ':' ("(:USER)", which SINTRAN takes as the default directory). */
+static void directory_part(const char* full_name, char* dir, size_t size) {
+    const size_t len = mon_strlen_sintran(full_name);
+    size_t colon = 0, n = 0;
+    dir[0] = '\0';
+    if (len == 0 || full_name[0] != '(') return;
+    for (size_t i = 1; i < len && full_name[i] != ')'; i++) {
+        if (full_name[i] == ':') colon = i;
+    }
+    if (colon <= 1) return;
+    for (size_t i = 1; i < colon && n + 1 < size; i++) dir[n++] = to_upper(full_name[i]);
+    dir[n] = '\0';
+}
+
 int mon_translate_path(const char* sintran_name, const char* sintran_type,
                        char* host_path, size_t max_len) {
     if (!sintran_name || !host_path || max_len == 0) {
@@ -252,6 +268,23 @@ int mon_translate_path(const char* sintran_name, const char* sintran_type,
     const char* root = mon_config_get_sintran_root();
     if (!root || root[0] == '\0') {
         root = ".";
+    }
+
+    /* "(DIR:USER)": the directory is looked up in the entered list, whole or short (GDIRI,
+     * mon_directory_find), and its users are in the folder the host gives it; an empty folder is the
+     * root (the main directory). A directory not entered (026B), a short name for two (027B) or a host
+     * with no list gives no path. nd-lang docs/entered-directories-2026-12-18.md section 5 step 1. */
+    char dir[64];
+    MonDirectoryInfo entered;
+    directory_part(sintran_name, dir, sizeof dir);
+    if (dir[0] != '\0') {
+        const int found = mon_directory_find(dir, &entered);
+        if (found != 0) {
+            mon_log(MON_LOG_DEBUG, "Path translation: '%s': directory %s not found (%o)", sintran_name, dir,
+                    (unsigned)(found < 0 ? 0 : found));
+            return -1;
+        }
+        if (entered.host_root[0] != '\0') root = entered.host_root;
     }
 
     int written;

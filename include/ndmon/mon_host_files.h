@@ -51,6 +51,10 @@ typedef struct MonDirectoryInfo {
      * called is the owner's decision (BUGS M153). The built-in gives none. */
     char device[32]; /* the device name, e.g. DISC-75MB-1 */
     int  unit;       /* its unit number */
+    /* The host folder the directory's users are in: "<host_root>/<USER>/<NAME>.<TYPE>". Empty: the SINTRAN
+     * root (mon_config_get_sintran_root), as for the main directory. A directory on a mounted disc image gets
+     * a folder of its own from the host (nd-lang docs/entered-directories-2026-12-18.md section 4 (a)). */
+    char host_root[256];
 } MonDirectoryInfo;
 
 /* The host's answers. Every function is needed when the entry is set; one left NULL makes that

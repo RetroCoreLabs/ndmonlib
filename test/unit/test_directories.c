@@ -7,8 +7,16 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "mon_config.h"
 #include "mon_host_files.h"
 #include "mon_host_services.h"
+#include "mon_path.h"
+
+#ifdef _WIN32
+#define SEP "\\"
+#else
+#define SEP "/"
+#endif
 
 static int s_failed;
 static int s_checks;
@@ -40,6 +48,9 @@ static int fake_dir_entry(void* ctx, int i, MonDirectoryInfo* out)
     out->is_main = (i == 0);
     out->is_default = (i == 0);
     out->read_only = (i == 1);
+    /* The second directory is on a mounted image: its users are in a folder of their own
+     * (docs entered-directories-2026-12-18.md in nd-lang, section 4 (a)). */
+    if (i == 1) snprintf(out->host_root, sizeof out->host_root, "%s", "tdir-mount");
     return 0;
 }
 
@@ -70,6 +81,26 @@ int main(void)
     check(mon_directory_find("PACK", &d) == 027, "short for both: 027B AMBIGUOUS DIRECTORY NAME");
     check(mon_directory_find("PACK-TWO", &d) == 026, "no directory: 026B DIRECTORY NOT ENTERED");
     check(mon_directory_find("X", &d) == 026, "no directory: 026B");
+
+    /* (DIR:USER) in a file name: the directory is found in the entered list, whole or short, and the
+     * file is in that directory's folder; the main directory's folder is the root. A directory not
+     * entered, or a short name for two, gives no host path. */
+    char path[512];
+    mon_config_set_sintran_root("tdir-root");
+    check(mon_translate_path("(PACK-ONE:LANE2)F:DATA", NULL, path, sizeof path) == 0 &&
+              strcmp(path, "tdir-root" SEP "LANE2" SEP "F.DATA") == 0, "(PACK-ONE:LANE2): the root");
+    check(mon_translate_path("(PACK-ONE-TWO:LANE2)F:DATA", NULL, path, sizeof path) == 0 &&
+              strcmp(path, "tdir-mount" SEP "LANE2" SEP "F.DATA") == 0, "(PACK-ONE-TWO:LANE2): its folder");
+    check(mon_translate_path("(P-O-T:LANE2)F:DATA", NULL, path, sizeof path) == 0 &&
+              strcmp(path, "tdir-mount" SEP "LANE2" SEP "F.DATA") == 0, "(P-O-T:LANE2): short name, its folder");
+    check(mon_translate_path("(:LANE2)F:DATA", NULL, path, sizeof path) == 0 &&
+              strcmp(path, "tdir-root" SEP "LANE2" SEP "F.DATA") == 0, "(:LANE2): the root");
+    check(mon_translate_path("(NODIR:LANE2)F:DATA", NULL, path, sizeof path) == -1, "(NODIR:LANE2): not entered, -1");
+    check(mon_translate_path("(PACK:LANE2)F:DATA", NULL, path, sizeof path) == -1, "(PACK:LANE2): ambiguous, -1");
+    mon_hf_remove_dir("tdir-mount" SEP "LANE2");
+    mon_hf_remove_dir("tdir-mount");
+    mon_hf_remove_dir("tdir-root" SEP "LANE2");
+    mon_hf_remove_dir("tdir-root");
 
     /* A host entry without the directory list: refused by name, never a made-up directory. */
     fake.dir_count = NULL;
