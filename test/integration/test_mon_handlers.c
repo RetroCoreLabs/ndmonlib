@@ -3328,7 +3328,6 @@ static void test_nd100_273B(void) {
                " { \"name\": \"TEST\", \"directory_index\": 0, \"user_index\": 8 } ] }");
     fclose(f);
     snprintf(path, sizeof path, "%s/SYSTEM", root); mkdir(path, 0700);
-
     snprintf(path, sizeof path, "%s/RONNY", root); mkdir(path, 0700);
     snprintf(path, sizeof path, "%s/SYSTEM/A273.DATA", root);
     f = fopen(path, "wb"); if (f) { fputs("0123456789", f); fclose(f); }
@@ -10747,6 +10746,7 @@ int main(void) {
     test_nd100_315B();
     test_nd100_batch4();
     test_nd100_215B();
+    test_nd100_50B_directory_not_entered();
     test_nd100_273B();
     test_nd100_220B();
     test_nd100_220B_rt_and_codes();
@@ -10784,4 +10784,3 @@ int main(void) {
     printf("\n%s\n", test_failures == 0 ? "All MON handler tests passed" : "FAILURES PRESENT");
     return test_failures == 0 ? 0 : 1;
 }
-    test_nd100_50B_directory_not_entered();
