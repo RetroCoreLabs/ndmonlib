@@ -167,6 +167,8 @@ static void system_init(MonSystem* sys) {
     sys->auto_scratch_64 = 1;
     sys->nd100_cpu = 100; /* ND-100/CX, 48-bit floating point: the lane-2 machine */
     sys->nd100_fpu = 48;
+    sys->nd500_model = 5800; /* ND-5800, microprogram 11930: the lane-2 machine's 170B answer (probe MRVJ) */
+    sys->nd500_micro = 11930u;
     sys->clock_pinned_epoch = MON_CLOCK_PINNED_EPOCH_DEFAULT;
     sys->initial_friend_access = MON_INITIAL_FRIEND_ACCESS_DEFAULT;
     sys->serving = &sys->console;

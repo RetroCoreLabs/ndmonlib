@@ -672,11 +672,16 @@ calling:
         evidence: 'nd-lang probes MRVH.MAC and MRVI.MAC on lane 2, and memory dumps of (SYSTEM)SYSTEM-CONFIG:PROG at its 60B calls (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 12)'
       - what: 'Function 170B (not in the manual''s function list) as ND-500/5000 MONITOR J04 calls it right after its 15B (list: function, two words 0 and 3, two words 000047B and 027063B, then the word 177777B; A the list, D 7, T 7): back at P+2 with A 0 and D 0, T and X as loaded; the first parameter kept, the second rewritten to 000070B 027232B. What the value is, is not known. Not built in ndmonlib (BUGS M168).'
         evidence: 'nd-lang probe MRVJ.MAC on lane 2 and memory dumps of (SYSTEM)ND-500-MON-J:PROG at its 60B calls (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 13)'
+      - what: 'Function 170B with both parameters set to 125252B first: back at P+2, A 0, D 0; parameter 1 (CPU type) written 0 3, parameter 2 (microprogram version) 000070B 027232B. Function 25B (micro start) with SYSTEM CONFIGURATION A00''s list (start address 0 0, a text area): P+2, A 0, D 0, the area not written. Built from the ND-500 machine setting (ndmonlib mon_config_set_nd500_machine, default ND-5800 and 11930): 23B at cells 0 and 7777B gives the microprogram number in word 6, as Ronny decided 2026-12-18.'
+        evidence: 'nd-lang probe MRVK.MAC on lane 2 (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 16)'
     available: true
     list_reg: A
     params:
       - {name: FuncCode, loc: list, index: 0, kind: int16, source: {doc: manual, note: 'ND-60.136.04A chapter 10; NDInsight mon-analysis/60B-N500M/README.md: params[0] = subfunction code'}}
       - {name: Param1, loc: list, index: 1, kind: int16, source: {doc: measured, note: 'the second list entry: the register number for 0B (5 in MRVB), the escape address for 15B'}}
+      - {name: Area1, loc: list, index: 1, kind: area, source: {doc: measured, note: 'the first parameter as an area: 23B the control-store address and 25B the start address (two words, high first; SYSTEM-CONFIG), 170B the CPU type written (two words; MRVK)'}}
+      - {name: Area2, loc: list, index: 2, kind: area, source: {doc: measured, note: '23B the word count (two words, 0 and 11B in SYSTEM-CONFIG), 170B the microprogram version written (two words; MRVK)'}}
+      - {name: Area3, loc: list, index: 3, kind: area, source: {doc: measured, note: '23B the data area (SYSTEM-CONFIG)'}}
     result:
       - {name: ValueA, reg: A, source: {doc: measured, note: 'MRVA-MRVG: 0 after 15B and 16B; MRVB: 002007B or 002324B'}}
       - {name: ValueD, reg: D, source: {doc: measured, note: 'the same as A in every run'}}
@@ -751,3 +756,8 @@ changes:
     old: (none)
     new: 'Function 170B from an ND-100 program measured on lane 2; not built, stops by name naming ndmonlib BUGS M168.'
     why: 'ND-500-MON-J stops there in sintranx. Probe MRVJ, nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 13.'
+  - date: '2026-12-18'
+    field: calling
+    old: 23B and 170B stop by name
+    new: '23B, 25B and 170B answered from the ND-500 machine setting (model, microprogram number); list entries 1 to 3 read as areas (Area1, Area2, Area3).'
+    why: 'Ronny 2026-12-18 (M167/M168): high level, version only. Probe MRVK, nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 16.'

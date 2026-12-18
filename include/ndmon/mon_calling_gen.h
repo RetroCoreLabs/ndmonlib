@@ -1945,6 +1945,9 @@ static inline MonResult mon_nd100_57B(MonContext *ctx, MonNd100 *c)
 typedef struct MonArgs_60B {
     uint32_t FuncCode;
     uint32_t Param1;
+    MonArea  Area1;
+    MonArea  Area2;
+    MonArea  Area3;
     uint32_t ValueA;
     uint32_t ValueD;
     uint32_t Skip;
@@ -1957,6 +1960,9 @@ static inline int mon_fetch_nd100_60B(MonNd100 *c, MonArgs_60B *a)
     (void)list;                            /* a list of outputs only is read by the return */
     a->FuncCode = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
     a->Param1 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
+    a->Area1.ctx = NULL; a->Area1.c = c; a->Area1.addr = c->read_word(c->cpu, (uint16_t)(list + 1u));   /* Area1: the area at the address in list entry 1 */
+    a->Area2.ctx = NULL; a->Area2.c = c; a->Area2.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* Area2: the area at the address in list entry 2 */
+    a->Area3.ctx = NULL; a->Area3.c = c; a->Area3.addr = c->read_word(c->cpu, (uint16_t)(list + 3u));   /* Area3: the area at the address in list entry 3 */
     return 0;
 }
 static inline void mon_return_nd100_60B(MonContext *ctx, MonNd100 *c, const MonArgs_60B *a, MonResult r)

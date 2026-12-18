@@ -364,6 +364,25 @@ int mon_config_set_nd100_machine(int cpu, int fpu, char* why, size_t why_max);
 void mon_config_get_nd100_machine(int* cpu, int* fpu);
 
 /**
+ * Set the ND-500 machine SINTRAN runs, for MON 60B's answers about it (23B read control store, 170B CPU type and
+ * microprogram version). Only the model and the microprogram number are kept: the control store is answered as if
+ * that microprogram were loaded, giving the number in the one word programs read (Ronny 2026-12-18, BUGS M167).
+ *
+ * Parameters:
+ *   model - the ND-5000 model: 5200, 5400, 5500, 5700, 5800, 5830 or 5850 (ND-05.017.01, ND-895061)
+ *   micro - the microprogram number, 1 to 16383 (SYSTEM CONFIGURATION A00 masks it to 14 bits)
+ *   why, why_max - the reason, naming the value, when it is refused
+ *
+ * Default: 5800 and 11930, the lane-2 machine (its 170B answer). sintranx from SINTRANX/settings/ND500.json.
+ *
+ * Returns: 0, or -1 for a value outside the lists (nothing changed)
+ */
+int mon_config_set_nd500_machine(int model, unsigned micro, char* why, size_t why_max);
+
+/** The machine mon_config_set_nd500_machine set (either pointer may be NULL). */
+void mon_config_get_nd500_machine(int* model, unsigned* micro);
+
+/**
  * Set automatic scratch file 64 setting.
  *
  * Parameters:

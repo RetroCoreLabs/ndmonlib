@@ -850,6 +850,31 @@ void mon_config_get_nd100_machine(int* cpu, int* fpu) {
 }
 
 /* ============================================================
+ * The ND-500 machine (60B)
+ * ============================================================ */
+
+int mon_config_set_nd500_machine(int model, unsigned micro, char* why, size_t why_max) {
+    /* The ND-5000 models of ND-05.017.01 and ND-895061 */
+    if (model != 5200 && model != 5400 && model != 5500 && model != 5700 && model != 5800 && model != 5830 &&
+        model != 5850) {
+        if (why && why_max) snprintf(why, why_max, "ND-500 model %d: 5200, 5400, 5500, 5700, 5800, 5830 or 5850", model);
+        return -1;
+    }
+    if (micro < 1u || micro > 037777u) {
+        if (why && why_max) snprintf(why, why_max, "ND-500 microprogram number %u: 1 to 16383", micro);
+        return -1;
+    }
+    mon_system()->nd500_model = model;
+    mon_system()->nd500_micro = micro;
+    return 0;
+}
+
+void mon_config_get_nd500_machine(int* model, unsigned* micro) {
+    if (model) *model = mon_system()->nd500_model;
+    if (micro) *micro = mon_system()->nd500_micro;
+}
+
+/* ============================================================
  * Reset
  * ============================================================ */
 

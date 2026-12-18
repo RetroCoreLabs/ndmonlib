@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 81,
+  "open_bugs": 79,
   "cpu": {
    "nd100": {
     "calls_with_form": 126,
@@ -77,7 +77,7 @@
    {
     "octal": "60B",
     "name": "N500M",
-    "score": 18
+    "score": 20
    },
    {
     "octal": "336B",
@@ -2535,8 +2535,8 @@
    "bugs": [
     {
      "id": "M167",
-     "title": "60B N500M function 23B (read the ND-500 control store) from an ND-100 program: measured, not built (open, 2026-12-18)",
-     "state": "open"
+     "title": "60B N500M function 23B (read the ND-500 control store) from an ND-100 program (built as Ronny decided, 2026-12-18)",
+     "state": "not stated"
     }
    ],
    "tests": [],
@@ -4449,6 +4449,7 @@
    "tests": [
     "test_m23_50B_221B_as_sintran",
     "test_nd100_50B",
+    "test_nd100_50B_directory_not_entered",
     "test_open_twice_50B_as_sintran"
    ],
    "variants": null,
@@ -4535,6 +4536,11 @@
     },
     {
      "date": "2026-12-11",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-18",
      "what": null,
      "by": null
     }
@@ -5175,7 +5181,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_60B_N500M.c",
-   "stop_sites": 7,
+   "stop_sites": 8,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -5196,6 +5202,10 @@
       {
        "what": "Function 170B (not in the manual's function list) as ND-500/5000 MONITOR J04 calls it right after its 15B (list: function, two words 0 and 3, two words 000047B and 027063B, then the word 177777B; A the list, D 7, T 7): back at P+2 with A 0 and D 0, T and X as loaded; the first parameter kept, the second rewritten to 000070B 027232B. What the value is, is not known. Not built in ndmonlib (BUGS M168).",
        "evidence": "nd-lang probe MRVJ.MAC on lane 2 and memory dumps of (SYSTEM)ND-500-MON-J:PROG at its 60B calls (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 13)"
+      },
+      {
+       "what": "Function 170B with both parameters set to 125252B first: back at P+2, A 0, D 0; parameter 1 (CPU type) written 0 3, parameter 2 (microprogram version) 000070B 027232B. Function 25B (micro start) with SYSTEM CONFIGURATION A00's list (start address 0 0, a text area): P+2, A 0, D 0, the area not written. Built from the ND-500 machine setting (ndmonlib mon_config_set_nd500_machine, default ND-5800 and 11930): 23B at cells 0 and 7777B gives the microprogram number in word 6, as Ronny decided 2026-12-18.",
+       "evidence": "nd-lang probe MRVK.MAC on lane 2 (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 16)"
       }
      ],
      "note": null
@@ -5228,13 +5238,13 @@
    "bugs": [
     {
      "id": "M168",
-     "title": "60B N500M function 170B from an ND-100 program: measured, not built (open, 2026-12-18)",
-     "state": "open"
+     "title": "60B N500M function 170B from an ND-100 program (built for the measured machine, 2026-12-18)",
+     "state": "not stated"
     },
     {
      "id": "M167",
-     "title": "60B N500M function 23B (read the ND-500 control store) from an ND-100 program: measured, not built (open, 2026-12-18)",
-     "state": "open"
+     "title": "60B N500M function 23B (read the ND-500 control store) from an ND-100 program (built as Ronny decided, 2026-12-18)",
+     "state": "not stated"
     },
     {
      "id": "M143",
@@ -5266,11 +5276,16 @@
      "date": "2026-12-18",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-18",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 18
+   "complexity": 20
   },
   {
    "octal": "61B",
@@ -12078,8 +12093,8 @@
    "bugs": [
     {
      "id": "M168",
-     "title": "60B N500M function 170B from an ND-100 program: measured, not built (open, 2026-12-18)",
-     "state": "open"
+     "title": "60B N500M function 170B from an ND-100 program (built for the measured machine, 2026-12-18)",
+     "state": "not stated"
     }
    ],
    "tests": [],

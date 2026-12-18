@@ -2185,6 +2185,62 @@ static MonResult nd100_n500m(MonContext* ctx, MonNd100* c, uint16_t func, uint16
     return r;
 }
 
+/* The list at 300B: 310B (the function), then 320B, 330B, 340B (parameters of two words, the third an area). */
+static MonResult nd100_n500m_list(MonContext* ctx, MonNd100* c, uint16_t func, const uint16_t p1[2],
+                                  const uint16_t p2[2], uint16_t d, uint16_t t) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_mem[0300] = 0310; m50_mem[0301] = 0320; m50_mem[0302] = 0330; m50_mem[0303] = 0340;
+    m50_mem[0310] = func;
+    m50_mem[0320] = p1[0]; m50_mem[0321] = p1[1]; m50_mem[0330] = p2[0]; m50_mem[0331] = p2[1];
+    for (unsigned i = 0; i < 12u; i++) m50_mem[0340 + i] = 0125252;
+    c->a = 0300; c->d = d; c->t = t; c->x = 4;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 060;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static int area_untouched(unsigned except) {
+    for (unsigned i = 0; i < 12u; i++)
+        if (i != except && m50_mem[0340 + i] != 0125252) return 0;
+    return 1;
+}
+
+static int n500_setting_checks(void) {
+    MonContext ctx; MonNd100 c;
+    int ok = 1;
+    const uint16_t cs0[2] = {0, 0}, cs7777[2] = {0, 07777}, cs1[2] = {0, 1}, nine[2] = {0, 011}, eight[2] = {0, 010};
+    char why[120];
+    int model = 0; unsigned micro = 0;
+    mon_config_get_nd500_machine(&model, &micro);
+    ok &= model == 5800 && micro == 11930u;   /* the default: the lane-2 machine */
+    /* 23B at cell 0 and 7777B, nine words, as SYSTEM-CONFIG reads: P+2, A D 0, word 6 the microprogram number,
+     * no other word written (MRVI: skip, A D 0) */
+    ok &= nd100_n500m_list(&ctx, &c, 023, cs0, nine, 011, 4) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 &&
+          c.t == 4 && m50_mem[0346] == 11930u && area_untouched(6);
+    ok &= nd100_n500m_list(&ctx, &c, 023, cs7777, nine, 011, 4) == MON_SUCCESS && c.skip == 1 &&
+          m50_mem[0346] == 11930u && area_untouched(6);
+    /* another cell, or another count: no word to give, stops by name */
+    ok &= nd100_n500m_list(&ctx, &c, 023, cs1, nine, 011, 4) == MON_ERROR && ctx.halt_requested;
+    ok &= nd100_n500m_list(&ctx, &c, 023, cs0, eight, 010, 4) == MON_ERROR && ctx.halt_requested;
+    /* 170B: CPU type 0 3 and version 000070B 11930 (MRVJ, MRVK) */
+    ok &= nd100_n500m_list(&ctx, &c, 0170, cs1, cs1, 7, 7) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 &&
+          m50_mem[0320] == 0 && m50_mem[0321] == 3 && m50_mem[0330] == 070 && m50_mem[0331] == 11930u;
+    /* 25B at address 0 (SYSTEM-CONFIG's): P+2, A D 0, the area not written (MRVK); another address stops */
+    ok &= nd100_n500m_list(&ctx, &c, 025, cs0, cs0, 0, 2) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 &&
+          area_untouched(99) && m50_mem[0330] == 0;
+    ok &= nd100_n500m_list(&ctx, &c, 025, cs1, cs0, 0, 2) == MON_ERROR && ctx.halt_requested;
+    /* another microprogram number: 23B gives it; 170B was measured only with 11930, so it stops */
+    ok &= mon_config_set_nd500_machine(5800, 11931u, why, sizeof why) == 0;
+    ok &= nd100_n500m_list(&ctx, &c, 023, cs0, nine, 011, 4) == MON_SUCCESS && m50_mem[0346] == 11931u;
+    ok &= nd100_n500m_list(&ctx, &c, 0170, cs1, cs1, 7, 7) == MON_ERROR && ctx.halt_requested;
+    ok &= mon_config_set_nd500_machine(5900, 11930u, why, sizeof why) == -1 && strstr(why, "5900") != NULL;
+    ok &= mon_config_set_nd500_machine(5800, 0u, why, sizeof why) == -1;
+    ok &= mon_config_set_nd500_machine(5800, 11930u, why, sizeof why) == 0;
+    return ok;
+}
+
 static void test_nd100_60B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 60B N500M, ND-100 form: the ND-500 started state (MRVA-MRVG) ==\n");
@@ -2210,16 +2266,9 @@ static void test_nd100_60B(void) {
               out_len == 0,
           "60B 0B register 5 after 15B and 16B: P+1, A D 002007B (MRVB run 1)");
     check(nd100_n500m(&ctx, &c, 1, 0) == MON_ERROR && ctx.halt_requested, "60B function 1: not measured, stops by name");
-    /* 23B REACS (read the ND-500 control store), SYSTEM-CONFIG's call: measured on lane 2 (nd-lang probes
-     * MRVH, MRVI), not built - sintranx has no control store to read (BUGS M167). */
-    check(nd100_n500m(&ctx, &c, 023, 0) == MON_ERROR && ctx.halt_requested && ctx.halt_reason != NULL &&
-              strstr(ctx.halt_reason, "no control store") != NULL,
-          "60B 23B: measured, not built, stops by name (BUGS M167)");
-    /* 170B (not in the manual's list), ND-500-MON-J's call after its 15B: measured on lane 2 (nd-lang probe MRVJ),
-     * what the word it writes means is not known (BUGS M168). */
-    check(nd100_n500m(&ctx, &c, 0170, 0) == MON_ERROR && ctx.halt_requested && ctx.halt_reason != NULL &&
-              strstr(ctx.halt_reason, "what the value it writes is") != NULL,
-          "60B 170B: measured, not built, stops by name (BUGS M168)");
+    /* 23B, 170B and 25B: answered from the ND-500 machine setting (Ronny 2026-12-18, "high level, version only";
+     * BUGS M167, M168; nd-lang probes MRVH-MRVK). */
+    check(n500_setting_checks(), "60B 23B, 170B, 25B from the ND-500 machine setting");
     mon_nd500_forget();
     check(nd100_n500m(&ctx, &c, 016, 0) == MON_ERROR && ctx.halt_requested,
           "60B 16B as the first ND-500 use: not measured, stops by name");

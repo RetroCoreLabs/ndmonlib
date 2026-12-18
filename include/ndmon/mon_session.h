@@ -573,6 +573,9 @@ typedef struct MonSystem {
      * the bytes SINTRAN III gave on that machine. Default 100 and 48, the lane-2 machine. */
     int  nd100_cpu;
     int  nd100_fpu;
+    /* The ND-500 machine (mon_config_set_nd500_machine): model and microprogram number. Default 5800 and 11930. */
+    int      nd500_model;
+    unsigned nd500_micro;
 
     /* Reservations of devices: shared by every user, as in SINTRAN III */
     ReservationEntry reservations[MAX_DEVICES];

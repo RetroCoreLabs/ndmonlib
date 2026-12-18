@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M168 - 60B N500M function 170B from an ND-100 program: measured, not built (open, 2026-12-18)
+## M168 - 60B N500M function 170B from an ND-100 program (built for the measured machine, 2026-12-18)
 
 ND-500/5000 MONITOR J04 ((SYSTEM)ND-500-MON-J:PROG) makes 15B, then 170B, then (after EXIT) 16B. Function 170B
 is not in the manual's function list (NDInsight `60B_N500M_Functions.md`). Its list, read from a memory dump of the
@@ -22,11 +22,17 @@ first parameter stayed (0, 3), the second became (000070B, 027232B).
   word 027232B = 11930 is word 7 of control-store cell 0 of `CONT-STORE-5000:DATA` (see M167).
 - **Not known:** the high word 000070B of the version, and the CPU type (the probe passed 0, 3 and got 0, 3 back,
   so whether it was written is not seen). NOT VALIDATED: any reading of them.
-- **This library:** 170B stops by name naming this entry.
+- **Before the build:** 170B stopped by name naming this entry.
 - **Next:** read the ND-500 monitor's use of the value, or SINTRAN's 60B worker for 170B (NDInsight carve
   `mon-analysis/60B-N500M/`).
 
-## M167 - 60B N500M function 23B (read the ND-500 control store) from an ND-100 program: measured, not built (open, 2026-12-18)
+- **Built (2026-12-18):** lane 2 probe MRVK, both parameters set to 125252B first: skip, A 0, D 0, the CPU type
+  written 0 3 and the version 000070B 027232B. ndmonlib answers that on the ND-500 setting 5800 / 11930 (the version's
+  low word from the setting); any other setting stops by name, since what 3 and 070B stand for is not known.
+- In MRVK the first 15B came back P+1 with A and D 002011B (EILFUNC, "ILLEGAL FUNCTION CODE IN MON 60"), right after
+  MRVH in the same boot; why is NOT VALIDATED (MRVJ's 15B in the same position gave P+2).
+
+## M167 - 60B N500M function 23B (read the ND-500 control store) from an ND-100 program (built as Ronny decided, 2026-12-18)
 
 SYSTEM CONFIGURATION A00 ((SYSTEM)SYSTEM-CONFIG:PROG, run at the SYSTEM log-in of the test system) makes, at its
 P=036727: 15B, 23B at control-store address 0, 23B at 7777B, 25B, 16B. Each 23B list: the function, the address as
@@ -43,7 +49,7 @@ two words, the word count as two words (0, 11B), a data area. Measured on lane 2
   000000 000000 000001 100000 0 0 014517 027232 0). Why address 0 differs is NOT VALIDATED.
 - On lane 2 SYSTEM-CONFIG then printed "No ND500 family !" and "Local CPU......: Illigal !!". How it gets there
   from the words is not read.
-- **This library:** 23B stops by name naming this entry. sintranx runs ND-500 programs on nd500x, which has no
+- **Before the decision:** 23B stopped by name naming this entry. sintranx runs ND-500 programs on nd500x, which has no
   control store, so there are no words to give; copying lane 2's words would copy output, not the mechanism.
 - **Ronny, 2026-12-18:** no control-store load is modelled; answer AS IF the microcode is already loaded.
 - **What the words are (2026-12-18, nd-lang `xmsg-200b-plan-2026-12-18.md` section 14):** the control store is the
@@ -57,11 +63,21 @@ two words, the word count as two words (0, 11B), a data area. Measured on lane 2
   002034B is checked by name in the program: 002034B is EUSRON, "OTHER USER(S) ALREADY LOGGED ON N500"
   (`5P-P2-MON60.NPL`) - on lane 2, ND-500-MON-J was running the boot's LOAD-CONTROL-STORE at the time (its 60B
   calls are the P=146257 ones).
-- **Why still not built:** the sintranx test root has no control-store file, and SINTRAN's choice of the file
+- **Before the decision (not built then):** the sintranx test root has no control-store file, and SINTRAN's choice of the file
   (LOAD-CONTROL-STORE with no name) was not read. Building needs the file on the root (or named in the machine
   setting) and the handler reading cell n through the file layer.
 - MRVI read different words at "cell 0" (they equal cell 012454B's first four words); why is NOT VALIDATED.
 - 25B (the program's next call) is not measured.
+
+- **Built (Ronny 2026-12-18, "high level, version only"):** the ND-500 machine setting
+  (`mon_config_set_nd500_machine`: model and microprogram number, default ND-5800 and 11930; sintranx's file
+  SINTRANX/settings/ND500.json is the host's to read) answers 23B at cells 0 and 7777B, nine words: P+2, A 0, D 0, word
+  6 of the area = the microprogram number, no other word written. Any other cell or count stops by name. 25B at
+  start address 0 (SYSTEM-CONFIG's): P+2, A 0, D 0, nothing written (probe MRVK); other addresses stop by name.
+  Test `n500_setting_checks` in test_mon_handlers.c (failed first). SYSTEM-CONFIG then gives "No ND500 family !"
+  as on lane 2, since 11930 is in neither of its ranges.
+- **Left open:** in the real ND-5800 file, word 6 of cell 0 is 014517B and 11930 is word 7; the setting puts the
+  number where the program reads it, by decision. The 9-word area's other words are not written, unlike SINTRAN.
 
 ## M166 - test rt_loader failed once in a parallel ctest run, cause not found (open, 2026-12-18)
 
