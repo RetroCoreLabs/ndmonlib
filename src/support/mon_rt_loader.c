@@ -283,7 +283,14 @@ static int number(const char* s, unsigned* v) {
  * was given (NEW-SEGMENT COSPOOL,2,DM,,,,,,, then READ-BINARY ...,COSPOOL and CHANGE-RT-DESCRIPTION
  * COSPO,,COSPOOL on lane 2). 1: *seg is the number; 2: the text names the segment *seg; 3: a number
  * with an 8 or 9 that names none; 4: a name (name_text) no segment has; 0: anything else. */
-static int segment_field(const char* s, unsigned* seg) {
+static int segment_field(const char* s_typed, unsigned* seg) {
+    /* A name in small letters is the segment of that name in capitals: lane 2 (nd-lang runs UE1 and UE2,
+     * docs/measurements/rt-loader-ueseg-lane2-2026-12-18.md) took "change-rt-descr uexps 101 ueseg,,0,,2,,," for
+     * UESEG, and "clear-segment ueseg" listed UESEG's RT program as CLEAR-SEGMENT UESEG did. */
+    char s[FIELD_MAX];
+    size_t k = 0;
+    for (; s_typed[k] && k + 1u < sizeof s; k++) s[k] = (char)toupper((unsigned char)s_typed[k]);
+    s[k] = '\0';
     int kind = number(s, seg);
     if (kind == 0 && name_text(s)) kind = 2;
     if (kind != 2) return kind;
@@ -294,6 +301,9 @@ static int segment_field(const char* s, unsigned* seg) {
             return 2;
         }
     }
+    /* A name in small letters that no loader segment has keeps the answer it had before (0: not a name),
+     * so the callers' measured forms for such names do not change. */
+    if (strcmp(s, s_typed) != 0) return 0;
     return (s[0] >= '0' && s[0] <= '9') ? 3 : 4;
 }
 
@@ -340,7 +350,9 @@ static MonRtLoaderNext new_segment(MonRtLoader* l, const char* params, char* why
     if (kind == 1 && mon_rt_segment(seg)) return stop(why, why_max, "NEW-SEGMENT of a number the loader has already");
     if (kind != 1) {
         unsigned other;
-        if (segment_field(f[0], &other) == 2) return stop(why, why_max, "NEW-SEGMENT of a name a segment has already");
+        /* Lane 2, run UE2: NEW-SEGMENT UESEG,,DM,,, and new-segment ueseg,,DM,,, with UESEG there gave CR LF
+         * "PARAMETER NO.  1 IS ILLEGAL" CR LF and the prompt. */
+        if (segment_field(f[0], &other) == 2) return refuse("PARAMETER NO.  1 IS ILLEGAL");
     }
     if (mon_rt_segment_new(kind == 1 ? seg : 0u, ring, &got, why, why_max) != 0) {
         end_loader();
@@ -379,6 +391,9 @@ static MonRtLoaderNext declare_program(MonRtLoader* l, const char* params, char*
      * empty, answered with the prompt on lane 2. */
     if (count == 0 || !f[0][0] || !rest_empty(f, 2, count, FIELDS_MAX))
         return stop(why, why_max, "DECLARE-PROGRAM with no name or a third parameter that is not empty");
+    /* A name in small letters is kept in capitals: lane 2 (nd-lang run UE2,
+     * docs/measurements/rt-loader-ueseg-lane2-2026-12-18.md) declared "uexps" and CLEAR-SEGMENT then listed UEXPS. */
+    for (char* c = f[0]; *c; c++) *c = (char)toupper((unsigned char)*c);
     if (count >= 2) return declare_done(f[0], f[1], why, why_max);
     snprintf(l->fields[0], FIELD_MAX, "%s", f[0]);
     l->question = Q_DECLARE_ADDRESS;
@@ -404,6 +419,8 @@ static MonRtLoaderNext change_done(MonRtLoader* l, char* why, size_t why_max) {
     l->question = Q_NONE;
     const int seg_kind = f[2][0] ? segment_field(f[2], &seg1) : -1;
     if ((seg_kind == 1 || seg_kind == 2) && empty_segment(seg1)) return refuse("PARAMETER NO.  3 IS ILLEGAL");
+    /* The program's name in small letters finds it in capitals (lane 2, run UE2: change-rt-descr uexps ...). */
+    for (char* c = f[0]; *c; c++) *c = (char)toupper((unsigned char)*c);
     p = mon_rt_find(f[0]);
     if (!p) return stop(why, why_max, "CHANGE-RT-DESCRIPTION of an RT program that is not there (NO SUCH RT-PROGRAM NAME, its framing not kept)");
     if (l->load_open) return stop(why, why_max, "CHANGE-RT-DESCRIPTION inside a load operation (THIS COMMAND IS NOT ALLOWED NOW, its framing not kept)");
@@ -428,6 +445,13 @@ static MonRtLoaderNext change_done(MonRtLoader* l, char* why, size_t why_max) {
     if (f[4][0] && number(f[4], &start) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a start address that is no octal number");
     if (f[7][0] && strcmp(f[7], "1") != 0) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with an alternative page table other than 1");
     if (f[5][0] && number(f[5], &ring) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a ring that is no octal number");
+    /* A blank ring for a program never set takes segment one's ring. Read from two lane-2 cases: runs 1 and 3
+     * (segments made with ring 2) gave RING 2; run UE1 (nd-lang docs/measurements/rt-loader-ueseg-lane2-2026-12-18.md:
+     * NEW-SEGMENT UESEG,,DM,,, ring 0, then CHANGE-RT-DESCR UEXPS 101 UESEG,,0,,2,,,) gave RING 0. */
+    if (!f[5][0] && fresh && f[2][0]) {
+        const MonRtSegment* s1 = (seg_kind == 1 || seg_kind == 2) ? mon_rt_segment(seg1) : NULL;
+        if (s1) ring = s1->ring;
+    }
     if (f[6][0] && number(f[6], &npit) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with an initial page table that is no octal number");
     if (f[1][0]) {
         p->initial.priority = prio;
@@ -926,7 +950,7 @@ static MonRtLoaderNext clear_segment(MonRtLoader* l, const char* params, char* w
     if (count != 1 || !f[0][0]) return stop(why, why_max, "CLEAR-SEGMENT without exactly one parameter");
     if (strlen(f[0]) > NAME_MAX_SEEN)
         return stop(why, why_max, "CLEAR-SEGMENT of a name longer than 7 characters");
-    if (small_name_text(f[0])) {
+    if (small_name_text(f[0]) && segment_field(f[0], &seg) != 2) {
         if (!to_capitals_if_named(f[0])) return small_name("CLEAR-SEGMENT", f[0], why, why_max);
     }
     const int kind = segment_field(f[0], &seg);
@@ -937,6 +961,9 @@ static MonRtLoaderNext clear_segment(MonRtLoader* l, const char* params, char* w
     }
     if (kind != 2) return stop(why, why_max, "CLEAR-SEGMENT of a segment number (only names were measured)");
     if (l->load_open && in_load(l, seg)) return stop(why, why_max, "CLEAR-SEGMENT of a segment of the open load operation");
+    /* A segment with no words after END-LOAD (lane 2, run UE2: QQE1): CR LF "SEGMENT NOT USED" CR LF and the
+     * prompt; WRITE-SEGMENT QQE1 then still answered SEGMENT NOT USED, so the segment is kept. */
+    if (empty_segment(seg)) return refuse("SEGMENT NOT USED");
     MonRtProgram* first = NULL;
     bool running = false;
     const size_t on = programs_on(seg, &first, &running);
@@ -1212,6 +1239,16 @@ static MonRtLoaderNext line_once(const char* line, char* why, size_t why_max) {
     if (strcmp(word, "CLEAR-SEGMENT") == 0) return clear_segment(l, params, why, why_max);
     if (strcmp(word, "DELETE-SEGMENT-NAME") == 0) return delete_segment_name(params, why, why_max);
     if (strcmp(word, "SET-PAGE-TABLE") == 0) return set_page_table(l, params, why, why_max);
+    if (strcmp(word, "WRITE-SEGMENTS") == 0) {
+        /* A segment with no words, after END-LOAD (lane 2, runs UE1 and UE2: UESEG2, QQE1): CR LF
+         * "SEGMENT NOT USED" CR LF and the prompt. */
+        char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+        unsigned seg = 0;
+        const int count = cut(params, f, FIELDS_MAX);
+        if (count >= 1 && rest_empty(f, 1, count, FIELDS_MAX) && segment_field(f[0], &seg) == 2 && empty_segment(seg) &&
+            !(l->load_open && in_load(l, seg)))
+            return refuse("SEGMENT NOT USED");
+    }
     if (strcmp(word, "WRITE-SEGMENTS") == 0)
         /* Lane 2 printed the table (COSPOOL: "   132 COSPOOL      0  43777 17763    0    2   1  RFW   DEMAND");
          * its MASS ADDR. is the segment's page in SINTRAN III's segment file, which ndmonlib does not

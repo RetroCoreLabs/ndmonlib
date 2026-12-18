@@ -863,6 +863,48 @@ static void read_binary_no_segment(void) {
             type("EXIT", MON_RT_LOADER_EXIT, NULL);
         }
     }
+    /* UE-LOAD's lines for UEXPS, then the name questions after it (lane 2, nd-lang runs UE1 and UE2,
+     * docs/measurements/rt-loader-ueseg-lane2-2026-12-18.md): the program's segment found by CLEAR-SEGMENT in
+     * small letters and in capitals (its RT program listed), NEW-SEGMENT of the name refused as PARAMETER NO. 1,
+     * and a segment with no words: SEGMENT NOT USED for WRITE-SEGMENT and CLEAR-SEGMENT, the segment kept. */
+    {
+        check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for UE-LOAD's lines");
+        n = 0;
+        out[0] = '\0';
+        type("", MON_RT_LOADER_MORE, "*");
+        type("new-segment ueseg,,DM,,,", MON_RT_LOADER_MORE, NULL);
+        type("read-progfile (COSMOS-BASIC)TWOBANK,ueseg,,", MON_RT_LOADER_MORE, "*");
+        type("declare-program uexps,,", MON_RT_LOADER_MORE, "*");
+        type("end-load", MON_RT_LOADER_MORE, NULL);
+        type("change-rt-descr uexps 101 ueseg,,0,,2,,,", MON_RT_LOADER_MORE, "*");
+        const MonRtProgram* ue = mon_rt_find("UEXPS");
+        const MonRtSegment* us = named("UESEG");
+        check(ue && us && ue->initial.segment1 == us->number && ue->initial.segment2 == 0u,
+              "UEXPS: INITIAL UESEG 0B (lane 2 UE1)");
+        check(ue && ue->initial.npit == 2u && ue->initial.apit == 1u, "UEXPS: NPIT 2B, APIT 1B (lane 2 UE1)");
+        check(ue && ue->initial.ring == 0u, "UEXPS: RING 0 (lane 2 UE1)");
+        check(ue && ue->initial.priority == 0101u && ue->start_address == 0u,
+              "UEXPS: PRIORITY 101B, START ADDRESS 0B (lane 2 UE1)");
+        type("EXIT-LOADER", MON_RT_LOADER_EXIT, NULL);
+        check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins again after UE-LOAD's lines");
+        n = 0;
+        out[0] = '\0';
+        type("", MON_RT_LOADER_MORE, "*");
+        const char* listed = NL "RT-PROGRAMS ON SEGMENT:" NL NL " UEXPS  " NL NL "DELETING THIS RT-PROGRAM(S)? ";
+        type("clear-segment ueseg", MON_RT_LOADER_MORE, listed);
+        type("NO", MON_RT_LOADER_MORE, "*");
+        type("CLEAR-SEGMENT UESEG", MON_RT_LOADER_MORE, listed);
+        type("NO", MON_RT_LOADER_MORE, "*");
+        type("new-segment ueseg,,DM,,,", MON_RT_LOADER_MORE, NL "PARAMETER NO.  1 IS ILLEGAL" NL "*");
+        type("NEW-SEGMENT UESEG,,DM,,,", MON_RT_LOADER_MORE, NL "PARAMETER NO.  1 IS ILLEGAL" NL "*");
+        type("NEW-SEGMENT QQE1,,DM,,,", MON_RT_LOADER_MORE, NULL);
+        type("END-LOAD", MON_RT_LOADER_MORE, NULL);
+        type("WRITE-SEGMENT QQE1,,,", MON_RT_LOADER_MORE, NL "SEGMENT NOT USED" NL "*");
+        type("CLEAR-SEGMENT QQE1", MON_RT_LOADER_MORE, NL "SEGMENT NOT USED" NL "*");
+        type("WRITE-SEGMENT QQE1,,,", MON_RT_LOADER_MORE, NL "SEGMENT NOT USED" NL "*");
+        check(named("QQE1") != NULL, "CLEAR-SEGMENT of a segment with no words keeps it");
+        type("EXIT-LOADER", MON_RT_LOADER_EXIT, NULL);
+    }
     /* UNFIX of the loader segment's name, typed in small letters (lane 2: unfix ueseg after UESEG was loaded) */
     check(unfix_line("unfix rbnoseg") == MON_COMMAND_DONE && n == 0,
           "UNFIX of a loader segment's name, in small letters: nothing printed");
