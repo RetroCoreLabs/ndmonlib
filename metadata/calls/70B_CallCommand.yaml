@@ -203,6 +203,16 @@ emulation:
         number asked LOGICAL UNIT NUMBER: . ndmonlib builds these from an ND-100 program as SYSTEM (the own
         terminal's number taken as 1 was); other numbers, other users and the question stop by name. Evidence:
         nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 10.
+    - caller: 'ND-100 MAC probe MRTC (nd-lang tools/image/nd100-probes), lane 2, SYSTEM, 2026-12-18'
+      params:
+        Command: "'RT DUMMY'' / 'RT NOSUCH'' / 'RT STSIN'' / 'RT DUMMY,X'' / 'RT   DUMMY'' / 'RT 12071'' / 'RT''"
+      expectation: >-
+        Every case back at P+1 with A (the text address) D T X as loaded. RT of a known RT program (by name, with
+        spaces, with ,X after it, or by its octal address 12071) printed nothing (the @ prompt prints CR LF); RT
+        NOSUCH printed CR LF ILLEGAL PARAMETER CR LF; RT with no name asked RT-PROGRAM (NAME OR ADDRESS (OCT)): .
+        ndmonlib builds RT of a loaded RT program by name (one parameter after it allowed) and the unknown name; the
+        address form, the question and SINTRAN's own DUMMY and STSIN stop by name. Evidence: nd-lang
+        docs/measurements/xmsg-200b-plan-2026-12-18.md section 11.
   parameter_notes:
     - name: Command
       note: >-

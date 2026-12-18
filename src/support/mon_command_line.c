@@ -2374,11 +2374,9 @@ static MonRtProgram* rt_named(const char* command, const Fields* f, int* r, char
  * table 1. Not measured, so stopped by name: RT of a program that runs, a segment two in any other shape (other
  * page tables, another ring, no words on it, READ-PROGFILE's second bank on either segment), NPIT other than APIT
  * without a segment two, a ring other than 2 without one. */
-static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) {
-    int r = MON_COMMAND_DONE;
-    (void)text;
-    MonRtProgram* p = rt_named("RT", f, &r, why, why_max);
-    if (!p) return r;
+/* The start itself, shared by RT at the @ prompt and RT through 70B (rt_from_program): 0 started, else
+ * MON_COMMAND_NOT_SUPPORTED with why set. Nothing printed here. */
+static int rt_start(MonRtProgram* p, char* why, size_t why_max) {
     const MonRtHost* h = &mon_system()->rt.host;
     if (!h->start)
         return no(why, why_max, "RT of a loaded RT program: this system does not run RT programs");
@@ -2415,7 +2413,49 @@ static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) 
     }
     p->running = 1;
     p->started = 1;
+    return 0;
+}
+
+static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) {
+    int r = MON_COMMAND_DONE;
+    (void)text;
+    MonRtProgram* p = rt_named("RT", f, &r, why, why_max);
+    if (!p) return r;
+    if (rt_start(p, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
     mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* RT through 70B from an ND-100 program (UE-FUNC-C START gives "RT UEXPS"). Lane 2, SYSTEM, nd-lang probe MRTC
+ * (docs/measurements/xmsg-200b-plan-2026-12-18.md section 11), every case back at P+1 with A D T X as loaded:
+ * RT DUMMY, RT STSIN, RT   DUMMY and RT DUMMY,X printed nothing (the prompt prints CR LF); RT NOSUCH printed
+ * CR LF ILLEGAL PARAMETER CR LF (the prompt one CR LF more); RT 12071 (DUMMY's address in octal) printed nothing;
+ * RT with no name asked "RT-PROGRAM (NAME OR ADDRESS (OCT)): ". Built: a loaded RT program by its name, with or
+ * without one parameter after it, and an unknown name. Not built, so stopped by name: the question, an address,
+ * SINTRAN's own RT programs (DUMMY, STSIN: what they do when started is not measured), more than two parameters,
+ * and a name that is the start of a known one. The start is RT's own (rt_start). */
+static int rt_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    char name[FIELD_MAX];
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n > 2)
+        return no(why, why_max, "RT through 70B with more than two parameters (not measured)");
+    upper(field(&f, 0), name, sizeof name);
+    if (name[0] == '\0')
+        return no(why, why_max, "RT through 70B with no name (SINTRAN asks RT-PROGRAM (NAME OR ADDRESS (OCT)):)");
+    if (strspn(name, "01234567") == strlen(name))
+        return no(why, why_max, "RT through 70B of an RT program given by its address (not measured)");
+    MonRtProgram* p = mon_rt_find(name);
+    if (!p) {
+        for (size_t i = 0; i < mon_system()->sintran_rt_count; i++)
+            if (strcmp(mon_system()->sintran_rt[i].name, name) == 0)
+                return no(why, why_max, "RT through 70B of SINTRAN's own RT program (what it does when started is not measured)");
+        for (size_t i = 0; mon_rt_at(i); i++)
+            if (strncmp(mon_rt_at(i)->name, name, strlen(name)) == 0)
+                return no(why, why_max, "RT through 70B of the start of an RT program name (not measured)");
+        return refuse(MON_ERR_ILLEGAL_PARAMETER);
+    }
+    if (rt_start(p, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
     return MON_COMMAND_DONE;
 }
 
@@ -3890,7 +3930,7 @@ static const Row rows[] = {
     {"LIST-REENTRANT", PROMPT, NULL, run_list_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"UNFIX", PROMPT, NULL, run_unfix, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"RT-LOADER", PROMPT, NULL, run_rt_loader, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
-    {"RT", PROMPT, NULL, run_rt, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"RT", PROMPT | MON_DOOR_70B_ND100, rt_from_program, run_rt, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"ABORT", PROMPT, NULL, run_abort, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-RT-DESCRIPTION", PROMPT, NULL, run_list_rt_description, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-RT-PROGRAMS", PROMPT, NULL, run_list_rt_programs, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED,

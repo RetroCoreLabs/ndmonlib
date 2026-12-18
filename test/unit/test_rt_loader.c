@@ -409,6 +409,48 @@ static void rt_host(void) {
     mon_rt_set_host(NULL);
 }
 
+/* RT given through 70B by an ND-100 program (UE-FUNC-C START gives "RT UEXPS"). nd-lang probe MRTC on lane 2, as
+ * SYSTEM (docs/measurements/xmsg-200b-plan-2026-12-18.md section 11): every case back at P+1 with A D T X as loaded.
+ * RT of a known program printed nothing (no CR LF, unlike the @ prompt); a parameter after the name (",X") made no
+ * difference; RT NOSUCH printed CR LF ILLEGAL PARAMETER CR LF (one CR LF fewer than the prompt); RT with no name
+ * asked RT-PROGRAM (NAME OR ADDRESS (OCT)):, not built here. */
+static void rt_from_program(void) {
+    char why[200];
+    MonRtHost h = {fake_start, fake_abort, NULL};
+    MonRtProgram* p = mon_rt_find("TPROG");
+    const MonCommandFn fn = mon_command_at_door("RT", MON_DOOR_70B_ND100);
+    check(fn != NULL, "MRTC: RT is open to ND-100 programs");
+    if (!fn || !p) return;
+    if (p->running) {
+        const uint16_t left[8] = {0};
+        mon_rt_ended(p, left);
+    }
+    mon_rt_set_host(&h);
+    const int starts = host_starts;
+    n = 0; out[0] = '\0';
+    check(fn(" TPROG", why, sizeof why) == MON_COMMAND_DONE && out[0] == '\0' && host_starts == starts + 1 &&
+              p->running == 1,
+          "MRTC 01: 70B RT of a known program starts it and prints nothing");
+    {
+        const uint16_t left[8] = {0};
+        mon_rt_ended(p, left);
+    }
+    n = 0; out[0] = '\0';
+    check(fn(" TPROG,X", why, sizeof why) == MON_COMMAND_DONE && out[0] == '\0' && host_starts == starts + 2,
+          "MRTC 04: 70B RT TPROG,X: the parameter after the name makes no difference");
+    {
+        const uint16_t left[8] = {0};
+        mon_rt_ended(p, left);
+    }
+    n = 0; out[0] = '\0';
+    check(fn(" NOSUCH", why, sizeof why) == MON_COMMAND_DONE && strcmp(out, NL "ILLEGAL PARAMETER" NL) == 0,
+          "MRTC 02: 70B RT NOSUCH: CR LF ILLEGAL PARAMETER CR LF");
+    n = 0; out[0] = '\0';
+    check(fn("", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out[0] == '\0',
+          "MRTC 07: 70B RT with no name asks; not built, stops by name");
+    mon_rt_set_host(NULL);
+}
+
 /* RT of a program with a segment two, as lane 2 started DSDS of DS-LOAD-SW-D04 (nd-lang
  * docs/measurements/test-content-lane2-2026-12-17.md section 8): NPIT 2B, APIT 1B, ring 1; RT started it at once
  * and LIST-RT-DESCRIPTION showed ACTUAL equal to INITIAL. RT hands it to the host with both segments in ACTUAL.
@@ -1047,6 +1089,7 @@ int main(void) {
     load_dialogue();
     rt_commands();
     rt_host();
+    rt_from_program();
     rt_two_segments();
     names_rtl5();
     cosmos_modes();
