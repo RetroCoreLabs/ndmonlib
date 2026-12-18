@@ -207,6 +207,25 @@ static void system_init(MonSystem* sys) {
     }
 }
 
+/* The sizes compiled here against the host's (mon_session.h MON_LAYOUT_CHECK; sintranx BUGS S108). */
+int mon_layout_check(size_t system_size, size_t session_size, size_t program_size, char* why, size_t why_max) {
+    static const char* const names[3] = { "MonSystem", "MonSession", "MonProgram" };
+    const size_t host[3] = { system_size, session_size, program_size };
+    const size_t lib[3] = { sizeof(MonSystem), sizeof(MonSession), sizeof(MonProgram) };
+    for (int i = 0; i < 3; i++) {
+        if (host[i] != lib[i]) {
+            if (why != NULL && why_max > 0u) {
+                snprintf(why, why_max, "%s is %zu bytes in this program and %zu in the monitor call library: "
+                         "the two were built from two versions of the library; build again from one checkout",
+                         names[i], host[i], lib[i]);
+            }
+            return -1;
+        }
+    }
+    if (why != NULL && why_max > 0u) why[0] = '\0';
+    return 0;
+}
+
 MonSystem* mon_system(void) {
     if (!s_system_ready) {
         system_init(&s_system);

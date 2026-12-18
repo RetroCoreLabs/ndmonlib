@@ -715,6 +715,16 @@ typedef struct MonSystem {
     MonNd500Cpu nd500_cpu[MON_ND500_CPUS];
 } MonSystem;
 
+/* The host checks, before mon_init, that it was compiled against the same records as the library:
+ * MON_LAYOUT_CHECK(why, why_max) gives the host's own sizeof of MonSystem, MonSession and MonProgram to
+ * mon_layout_check, which compares them with the sizes compiled into the library. 0 and why "" when they
+ * are the same; -1 and why naming the record and both sizes when one differs, and the host stops.
+ * Why (sintranx BUGS S108): a host and a library built from two versions of this header read every
+ * field after the change at the wrong place, with no error. */
+int mon_layout_check(size_t system_size, size_t session_size, size_t program_size, char* why, size_t why_max);
+#define MON_LAYOUT_CHECK(why, why_max) \
+    mon_layout_check(sizeof(MonSystem), sizeof(MonSession), sizeof(MonProgram), (why), (why_max))
+
 /* The emulated SINTRAN III. */
 MonSystem* mon_system(void);
 

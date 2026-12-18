@@ -4653,9 +4653,28 @@ static void test_device_0(void)
           out_len == 0, "ND-100 22B to device 0: not measured, stops by name, nothing printed");
 }
 
+/* The host checks that it was built against the same MonSystem, MonSession and MonProgram as the library
+ * (mon_layout_check, MON_LAYOUT_CHECK): a program and a library from two versions of mon_session.h read
+ * fields at the wrong place with no error (sintranx BUGS S108). A size that differs is refused, named. */
+static void test_layout_check(void)
+{
+    char why[200];
+    printf("== the host's record sizes against the library's ==\n");
+    why[0] = 'x';
+    check(MON_LAYOUT_CHECK(why, sizeof why) == 0 && why[0] == '\0', "the same sizes: accepted, no reason");
+    check(mon_layout_check(sizeof(MonSystem) - 8u, sizeof(MonSession), sizeof(MonProgram), why, sizeof why) == -1 &&
+          strstr(why, "MonSystem") != NULL, "MonSystem 8 bytes smaller: refused, MonSystem named");
+    check(mon_layout_check(sizeof(MonSystem), sizeof(MonSession) + 2u, sizeof(MonProgram), why, sizeof why) == -1 &&
+          strstr(why, "MonSession") != NULL, "MonSession 2 bytes larger: refused, MonSession named");
+    check(mon_layout_check(sizeof(MonSystem), sizeof(MonSession), sizeof(MonProgram) + 1u, why, sizeof why) == -1 &&
+          strstr(why, "MonProgram") != NULL && strstr(why, "two versions") != NULL,
+          "MonProgram 1 byte larger: refused, MonProgram named and why");
+}
+
 int main(void)
 {
     mon_init();
+    test_layout_check();
     test_1B();
     test_4B();
     test_11B_113B();

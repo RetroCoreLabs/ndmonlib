@@ -296,6 +296,17 @@ EOF
 
 ## Step 6: Verify Integration
 
+At start, before `mon_init`, check that the host was built against the same records as the library, and
+stop if not:
+
+```c
+char why[200];
+if (MON_LAYOUT_CHECK(why, sizeof why) != 0) { fprintf(stderr, "%s\n", why); exit(1); }
+```
+
+A host and a library built from two versions of `mon_session.h` otherwise read fields at the wrong place
+with no error (sintranx BUGS S108: a submodule moved while a build was running).
+
 ```bash
 # Check that MON calls work
 ./build/bin/nd500x --debug << 'EOF'
