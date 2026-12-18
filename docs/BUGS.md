@@ -8,6 +8,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M168 - 60B N500M function 170B from an ND-100 program: measured, not built (open, 2026-12-18)
+
+ND-500/5000 MONITOR J04 ((SYSTEM)ND-500-MON-J:PROG) makes 15B, then 170B, then (after EXIT) 16B. Function 170B
+is not in the manual's function list (NDInsight `60B_N500M_Functions.md`). Its list, read from a memory dump of the
+program at the call on lane 2: the function, two words (0, 3), two words (000047B, 027063B), then the word 177777B;
+A the list, D 7, T 7. Probe nd-lang `tools/image/nd100-probes/MRVJ.MAC` (the same list, run after MRVH in the same
+boot; nd-lang `docs/measurements/xmsg-200b-plan-2026-12-18.md` section 13): P+2, A 0, D 0, T and X as loaded; the
+first parameter stayed (0, 3), the second became (000070B, 027232B).
+
+- **Not known:** what the second parameter's value is (it was different in the program's own memory before the
+  call, so it is not a constant), and what the first parameter (3) selects. NOT VALIDATED: any reading of them.
+- **This library:** 170B stops by name naming this entry.
+- **Next:** read the ND-500 monitor's use of the value, or SINTRAN's 60B worker for 170B (NDInsight carve
+  `mon-analysis/60B-N500M/`).
+
 ## M167 - 60B N500M function 23B (read the ND-500 control store) from an ND-100 program: measured, not built (open, 2026-12-18)
 
 SYSTEM CONFIGURATION A00 ((SYSTEM)SYSTEM-CONFIG:PROG, run at the SYSTEM log-in of the test system) makes, at its

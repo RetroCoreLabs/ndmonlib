@@ -2185,6 +2185,11 @@ static void test_nd100_60B(void) {
     check(nd100_n500m(&ctx, &c, 023, 0) == MON_ERROR && ctx.halt_requested && ctx.halt_reason != NULL &&
               strstr(ctx.halt_reason, "no control store") != NULL,
           "60B 23B: measured, not built, stops by name (BUGS M167)");
+    /* 170B (not in the manual's list), ND-500-MON-J's call after its 15B: measured on lane 2 (nd-lang probe MRVJ),
+     * what the word it writes means is not known (BUGS M168). */
+    check(nd100_n500m(&ctx, &c, 0170, 0) == MON_ERROR && ctx.halt_requested && ctx.halt_reason != NULL &&
+              strstr(ctx.halt_reason, "what the value it writes is") != NULL,
+          "60B 170B: measured, not built, stops by name (BUGS M168)");
     mon_nd500_forget();
     check(nd100_n500m(&ctx, &c, 016, 0) == MON_ERROR && ctx.halt_requested,
           "60B 16B as the first ND-500 use: not measured, stops by name");

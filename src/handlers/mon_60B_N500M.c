@@ -23,6 +23,8 @@
  *  - 23B REACS (read control store), as SYSTEM-CONFIG calls it (MRVH, MRVI): the skip return with A 0 and D 0
  *    and the words read into the data area in a later program of the boot; P+1 with A and D 002034B and the area
  *    untouched in the first program after the boot (why is NOT VALIDATED). Not built: BUGS M167.
+ *  - 170B (not in the manual), as ND-500-MON-J calls it after its 15B (MRVJ): P+2, A 0, D 0, the first parameter
+ *    (0, 3) kept, the second (two words) rewritten. Not built: BUGS M168.
  * Everything else stops by name: other functions, other registers, 16B or a 0B that is not the first
  * use and not after a 15B and a 16B.
  */
@@ -91,6 +93,12 @@ MonResult mon_work_60B_N500M(MonContext* ctx, MonArgs_60B* a) {
          * nothing to read: BUGS M167. */
         mon_request_halt(ctx, "N500M (60B) function 23B (read the ND-500 control store) from an ND-100 program: "
                               "not built - there is no control store to read");   /* BUGS M167 */
+        return MON_ERROR;
+    case 0170u:  /* not in the manual's list; ND-500/5000 MONITOR J04 calls it right after its 15B */
+        /* Measured on lane 2 (nd-lang probe MRVJ, docs/measurements/xmsg-200b-plan-2026-12-18.md section 13):
+         * P+2, A 0, D 0, and the second parameter's two words rewritten. What they are is not known. */
+        mon_request_halt(ctx, "N500M (60B) function 170B from an ND-100 program: not built - what the value it "
+                              "writes is, is not known");   /* BUGS M168 */
         return MON_ERROR;
     default:
         snprintf(why, sizeof why, "N500M (60B) function %oB from an ND-100 program: not measured",

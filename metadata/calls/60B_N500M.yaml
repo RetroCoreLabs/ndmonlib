@@ -670,6 +670,8 @@ calling:
         evidence: 'nd-lang probe MRVB.MAC on lane 2, runs 1 and 5 (moncall-60b-104b-users-monb2-2026-12-14.md section 3)'
       - what: 'Function 23B (REACS, read control store) as SYSTEM CONFIGURATION A00 calls it (list: function, control-store address as two words, word count as two words 0 and 11B, data area; A the list, D 11B, T 4): in the first probe run after the boot (another program''s 60B calls at P=146257 just before and after it; whether that is the cause is not validated): back at P+1 with A and D 002034B, the data area untouched. In a later program of the same boot: back at P+2 with A 0 and D 0, T and X as loaded, nine words written to the data area (address 0: 150000 000000 053260 130000 0 0 030470 0 0; address 7777B: 050000 000014 052461 040000 0 0 010000 0 0). SYSTEM-CONFIG itself read 7777B the same and address 0 as 000000 000000 000001 100000 0 0 014517 027232 0. Not built in ndmonlib (no control store; BUGS M167).'
         evidence: 'nd-lang probes MRVH.MAC and MRVI.MAC on lane 2, and memory dumps of (SYSTEM)SYSTEM-CONFIG:PROG at its 60B calls (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 12)'
+      - what: 'Function 170B (not in the manual''s function list) as ND-500/5000 MONITOR J04 calls it right after its 15B (list: function, two words 0 and 3, two words 000047B and 027063B, then the word 177777B; A the list, D 7, T 7): back at P+2 with A 0 and D 0, T and X as loaded; the first parameter kept, the second rewritten to 000070B 027232B. What the value is, is not known. Not built in ndmonlib (BUGS M168).'
+        evidence: 'nd-lang probe MRVJ.MAC on lane 2 and memory dumps of (SYSTEM)ND-500-MON-J:PROG at its 60B calls (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 13)'
     available: true
     list_reg: A
     params:
@@ -744,3 +746,8 @@ changes:
     old: (none)
     new: 'Function 23B (REACS) from an ND-100 program measured on lane 2; not built, stops by name naming ndmonlib BUGS M167.'
     why: 'SYSTEM CONFIGURATION A00 (the SYSTEM log-in) stops there in sintranx. Probes MRVH and MRVI, nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 12.'
+  - date: '2026-12-18'
+    field: calling
+    old: (none)
+    new: 'Function 170B from an ND-100 program measured on lane 2; not built, stops by name naming ndmonlib BUGS M168.'
+    why: 'ND-500-MON-J stops there in sintranx. Probe MRVJ, nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 13.'
