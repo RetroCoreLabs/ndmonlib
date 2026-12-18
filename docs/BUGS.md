@@ -29,8 +29,13 @@ first parameter stayed (0, 3), the second became (000070B, 027232B).
 - **Built (2026-12-18):** lane 2 probe MRVK, both parameters set to 125252B first: skip, A 0, D 0, the CPU type
   written 0 3 and the version 000070B 027232B. ndmonlib answers that on the ND-500 setting 5800 / 11930 (the version's
   low word from the setting); any other setting stops by name, since what 3 and 070B stand for is not known.
-- In MRVK the first 15B came back P+1 with A and D 002011B (EILFUNC, "ILLEGAL FUNCTION CODE IN MON 60"), right after
-  MRVH in the same boot; why is NOT VALIDATED (MRVJ's 15B in the same position gave P+2).
+- MRVK's first 15B came back P+1 with A and D 002011B (EILFUNC, "ILLEGAL FUNCTION CODE IN MON 60") because the
+  probe passed A = 0, not its list (the trace shows `[GMON 60B] ... A=000000` for that call, in MRVK and in a copy
+  MRVL; a fault of the probe's own literal, not of SINTRAN): SINTRAN read the function from address 0. MRVK's other
+  three calls had their lists. Not a monitor-call fault.
+- A 170B made as the first ND-500 use after the boot (MRVJ run first, 2026-12-18) wrote CPU type 0 3 and version
+  0 0; after the start (MRVK, MRVL in the same boot) 000070B 11930. ndmonlib answers the later form; the started
+  state is not used for 170B (NOT VALIDATED whether the 0 0 is the ND-500 start still going on).
 
 ## M167 - 60B N500M function 23B (read the ND-500 control store) from an ND-100 program (built as Ronny decided, 2026-12-18)
 
