@@ -564,6 +564,12 @@ typedef struct MonSystem {
     char sintran_root[MON_ROOT_PATH_MAX];
     int  auto_scratch_64;
 
+    /* The ND-100 machine this SINTRAN runs on, as the host set it (mon_config_set_nd100_machine): the CPU
+     * (100 = ND-100/CX, 110 = ND-110/CX, 120 = ND-120/CX) and the floating point (32 or 48 bits). 262B gives
+     * the bytes SINTRAN III gave on that machine. Default 100 and 48, the lane-2 machine. */
+    int  nd100_cpu;
+    int  nd100_fpu;
+
     /* Reservations of devices: shared by every user, as in SINTRAN III */
     ReservationEntry reservations[MAX_DEVICES];
 

@@ -330,6 +330,24 @@ unsigned mon_config_get_run_number(void);
 int mon_config_get_auto_scratch_64(void);
 
 /**
+ * Set the ND-100 machine SINTRAN runs on, for the answers that depend on it (262B GetSystemInfo bytes 2 to 5).
+ *
+ * Parameters:
+ *   cpu - 100 (ND-100/CX), 110 (ND-110/CX) or 120 (ND-120/CX)
+ *   fpu - the floating point, 32 or 48 bits
+ *   why, why_max - the reason, naming the value, when it is refused
+ *
+ * Default: 100 and 48 (the lane-2 machine). The host sets it once, before programs run; sintranx from
+ * SINTRANX/settings/ND100.json, the same values it gives the nd100x machine.
+ *
+ * Returns: 0, or -1 for a value outside the lists (nothing changed)
+ */
+int mon_config_set_nd100_machine(int cpu, int fpu, char* why, size_t why_max);
+
+/** The machine mon_config_set_nd100_machine set (either pointer may be NULL). */
+void mon_config_get_nd100_machine(int* cpu, int* fpu);
+
+/**
  * Set automatic scratch file 64 setting.
  *
  * Parameters:

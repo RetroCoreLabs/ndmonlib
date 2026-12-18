@@ -165,6 +165,8 @@ static void system_init(MonSystem* sys) {
     memset(sys, 0, sizeof *sys);
     strcpy(sys->sintran_root, ".");
     sys->auto_scratch_64 = 1;
+    sys->nd100_cpu = 100; /* ND-100/CX, 48-bit floating point: the lane-2 machine */
+    sys->nd100_fpu = 48;
     sys->clock_pinned_epoch = MON_CLOCK_PINNED_EPOCH_DEFAULT;
     sys->initial_friend_access = MON_INITIAL_FRIEND_ACCESS_DEFAULT;
     sys->serving = &sys->console;

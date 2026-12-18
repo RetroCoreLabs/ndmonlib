@@ -771,6 +771,29 @@ void mon_config_set_auto_scratch_64(int enabled) {
 }
 
 /* ============================================================
+ * The ND-100 machine (262B)
+ * ============================================================ */
+
+int mon_config_set_nd100_machine(int cpu, int fpu, char* why, size_t why_max) {
+    if (cpu != 100 && cpu != 110 && cpu != 120) {
+        if (why && why_max) snprintf(why, why_max, "ND-100 CPU %d: 100, 110 or 120", cpu);
+        return -1;
+    }
+    if (fpu != 32 && fpu != 48) {
+        if (why && why_max) snprintf(why, why_max, "ND-100 floating point %d: 32 or 48 bits", fpu);
+        return -1;
+    }
+    mon_system()->nd100_cpu = cpu;
+    mon_system()->nd100_fpu = fpu;
+    return 0;
+}
+
+void mon_config_get_nd100_machine(int* cpu, int* fpu) {
+    if (cpu) *cpu = mon_system()->nd100_cpu;
+    if (fpu) *fpu = mon_system()->nd100_fpu;
+}
+
+/* ============================================================
  * Reset
  * ============================================================ */
 

@@ -10779,7 +10779,7 @@
      "measured": "nd-lang probe MONMC on lane 2, BAK01 and MONMC (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_151B_GetRTAddress.c:62"
+      "src/handlers/mon_151B_GetRTAddress.c:63"
      ],
      "note": null
     },
@@ -10792,7 +10792,7 @@
      "measured": "nd-lang probe MONMC on lane 2, PACT0, NOSUCH, dummy, DUMMYXY (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_151B_GetRTAddress.c:62"
+      "src/handlers/mon_151B_GetRTAddress.c:63"
      ],
      "note": null
     },
@@ -10805,8 +10805,8 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_151B_GetRTAddress.c:49",
-      "src/handlers/mon_151B_GetRTAddress.c:58"
+      "src/handlers/mon_151B_GetRTAddress.c:50",
+      "src/handlers/mon_151B_GetRTAddress.c:59"
      ],
      "note": null
     },
@@ -10819,7 +10819,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_151B_GetRTAddress.c:37"
+      "src/handlers/mon_151B_GetRTAddress.c:38"
      ],
      "note": null
     }
@@ -17131,7 +17131,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_262B_GetSystemInfo.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -17140,6 +17140,10 @@
       {
        "what": "A 0, X the buffer: skip, A 0, the 12 words 144B 1002B 0 156B 2514B 0 0 42B 11B 20B 14B 3704B (the 24 bytes the ND-500 got in MC29). A 1 and A 177777B: P+1 with 174B in A, the buffer not written; T and X unchanged (cases 01 to 03).",
        "evidence": "nd-lang tools/image/nd100-probes/MONP7.MAC, SINTRAN III VSX/500 L on nd100x (tools/image/lane2-nd100.sh), docs/measurements/moncalls-nd100-262b-312b-2026-11-30.md"
+      },
+      {
+       "what": "Words 1 and 2 (bytes 2 to 5) on each nd100x machine, the other ten words unchanged: ND-100/CX 48-bit 1002B 0, 32-bit 1402B 0; ND-110/CX 48-bit 2007B 3410B, 32-bit 2407B 3410B; ND-120/CX 48-bit 3010B 100014B, 32-bit 3410B 100014B. cpu 100 and ND100CX the same. With paging system I SINTRAN does not start.",
+       "evidence": "nd-lang probe MONP7 case 03 on lane 2 with the [machine] lines changed, docs/measurements/262b-machine-variants-lane2-2026-12-18.md"
       }
      ],
      "note": null
@@ -17177,6 +17181,7 @@
    "bugs": [],
    "tests": [
     "test_262B",
+    "test_262B_machine",
     "test_systeminfo_262B_as_sintran"
    ],
    "variants": null,
@@ -17200,11 +17205,16 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-18",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 6
   },
   {
    "octal": "263B",

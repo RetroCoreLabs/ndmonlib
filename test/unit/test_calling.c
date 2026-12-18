@@ -3939,6 +3939,56 @@ static void test_312B(void)
           "ND-500 312B with no argument is 157B, as before");
 }
 
+/* 262B on the machine the host sets (mon_config_set_nd100_machine): bytes 2 to 5, words 1 and 2 of the
+ * ND-100 answer, as SINTRAN III VSX/500 L gave them on lane 2 with each nd100x machine (nd-lang probe MONP7
+ * case 03, docs/measurements/262b-machine-variants-lane2-2026-12-18.md). The other ten words do not change. */
+static void test_262B_machine(void)
+{
+    MonContext ctx; MonNd100 c;
+    char why[160];
+    printf("== 262B GetSystemInfo on each ND-100 machine ==\n");
+    static const struct { int cpu, fpu; uint16_t w1, w2; } m[6] = {
+        {100, 48, 01002, 0},      {100, 32, 01402, 0},
+        {110, 48, 02007, 03410},  {110, 32, 02407, 03410},
+        {120, 48, 03010, 0100014}, {120, 32, 03410, 0100014},
+    };
+    static const uint16_t rest[12] = {0144, 0, 0, 0156, 02514, 0, 0, 042, 011, 020, 014, 03704};
+    for (int k = 0; k < 6; k++) {
+        why[0] = '\0';
+        check(mon_config_set_nd100_machine(m[k].cpu, m[k].fpu, why, sizeof why) == 0,
+              "262B machine: the six measured machines are accepted");
+        for (int i = 0; i < 12; i++) nd100_mem[02000 + i] = 0123456;
+        nd100_init(&c); c.a = 0; c.x = 02000;
+        check(run_nd100(&ctx, &c, 0262) == MON_SUCCESS && c.skip == 1,
+              "262B machine: skip on every measured machine");
+        check(nd100_mem[02001] == m[k].w1 && nd100_mem[02002] == m[k].w2,
+              "262B machine: bytes 2 to 5 as SINTRAN III gave on that machine (lane 2, MONP7 03)");
+        int same = 1;
+        for (int i = 0; i < 12; i++) {
+            if (i != 1 && i != 2) same &= (nd100_mem[02000 + i] == rest[i]);
+        }
+        check(same, "262B machine: the other ten words as on lane 2");
+    }
+    /* Refused by name: a CPU or floating point no machine was measured with */
+    why[0] = '\0';
+    check(mon_config_set_nd100_machine(105, 48, why, sizeof why) == -1 && strstr(why, "105") != NULL,
+          "262B machine: CPU 105 refused, the value named");
+    why[0] = '\0';
+    check(mon_config_set_nd100_machine(100, 40, why, sizeof why) == -1 && strstr(why, "40") != NULL,
+          "262B machine: floating point 40 refused, the value named");
+    /* A machine record no measurement covers (set behind the setter's back): 262B stops by name */
+    mon_system()->nd100_cpu = 105;
+    nd100_init(&c); c.a = 0; c.x = 02000;
+    check(run_nd100(&ctx, &c, 0262) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+              && strstr(ctx.halt_reason, "262B") != NULL,
+          "262B machine: a machine not measured stops by name");
+    /* Back to the default: ND-100/CX, 48-bit, the bytes lane 2 gives as it is */
+    check(mon_config_set_nd100_machine(100, 48, why, sizeof why) == 0, "262B machine: back to 100/48");
+    int cpu = 0, fpu = 0;
+    mon_config_get_nd100_machine(&cpu, &fpu);
+    check(cpu == 100 && fpu == 48, "262B machine: the getter gives what was set");
+}
+
 /* 262B: the ND-100 answers of probe MONP7 cases 01 to 03; the ND-500 bytes of probe MC29. */
 static void test_262B(void)
 {
@@ -4624,6 +4674,7 @@ int main(void)
     test_0B();
     test_312B();
     test_262B();
+    test_262B_machine();
     test_16B_errors();
     test_32B();
     test_36B_307B();
