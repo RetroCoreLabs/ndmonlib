@@ -623,6 +623,10 @@ int mon_file_create_pages(const char* host_path, bool replace_scratch, uint32_t 
  * page count; -1 with why set when they could not be. */
 int mon_file_release_pages(const char* host_path, char* why, size_t why_max);
 int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode, int requested_file_no);
+
+/* What the last open of this thread that returned MON_OPEN_NAME_REFUSED or MON_OPEN_SIDE_FILE_BAD failed on: the
+ * file (host path or SINTRAN name) and the check, in words; "" otherwise. For 50B's stop text. */
+const char* mon_file_open_why(void);
 int mon_file_open(const char* filename, const char* filetype, uint8_t access_mode);
 /* mon_file_open_ex for a call of an ND-500 program: an open with 11B then holds nothing. */
 int mon_file_open_nd500(const char* filename, const char* filetype, uint8_t access_mode,

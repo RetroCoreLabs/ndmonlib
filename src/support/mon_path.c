@@ -212,11 +212,31 @@ static void directory_part(const char* full_name, char* dir, size_t size) {
     dir[n] = '\0';
 }
 
+/* mon_translate_path_why: the reason of this thread's last refusal. */
+static _Thread_local char s_path_why[400];
+
+const char* mon_translate_path_why(void) {
+    return s_path_why;
+}
+
+/* The name as text for a reason: the SINTRAN string up to its end mark, at most 80 characters. */
+static void name_text(const char* sintran_name, char* out, size_t size) {
+    size_t n = sintran_name ? mon_strlen_sintran(sintran_name) : 0;
+    if (n >= size) n = size - 1;
+    if (n > 80) n = 80;
+    for (size_t i = 0; i < n; i++) out[i] = sintran_name[i];
+    out[n] = '\0';
+}
+
 int mon_translate_path(const char* sintran_name, const char* sintran_type,
                        char* host_path, size_t max_len) {
+    char shown[96];
+    s_path_why[0] = '\0';
     if (!sintran_name || !host_path || max_len == 0) {
+        snprintf(s_path_why, sizeof s_path_why, "no name or no room for the host path");
         return -1;
     }
+    name_text(sintran_name, shown, sizeof shown);
 
     char user[SINTRAN_MAX_USER + 1] = {0};
     char name[SINTRAN_MAX_NAME + 1] = {0};
@@ -261,6 +281,8 @@ int mon_translate_path(const char* sintran_name, const char* sintran_type,
     if (leaves_folder(user, name, ext)) {
         mon_log(MON_LOG_WARN, "Path translation: '%s' + '%s' leads out of a user's folder: refused",
                 sintran_name, sintran_type ? sintran_type : "");
+        snprintf(s_path_why, sizeof s_path_why, "the name '%s' has a / or \\, or a user of dots only, so its host "
+                 "path would leave the user's folder", shown);
         return -1;
     }
 
@@ -282,6 +304,10 @@ int mon_translate_path(const char* sintran_name, const char* sintran_type,
         if (found != 0) {
             mon_log(MON_LOG_DEBUG, "Path translation: '%s': directory %s not found (%o)", sintran_name, dir,
                     (unsigned)(found < 0 ? 0 : found));
+            snprintf(s_path_why, sizeof s_path_why, "the name '%s' names directory %s, which %s", shown, dir,
+                     found == 026 ? "is not entered (026B)"
+                     : found == 027 ? "is a short name for more than one entered directory (027B)"
+                                    : "the host's directory list cannot be read for");
             return -1;
         }
         if (entered.host_root[0] != '\0') root = entered.host_root;
@@ -303,6 +329,8 @@ int mon_translate_path(const char* sintran_name, const char* sintran_type,
     }
 
     if (written < 0 || (size_t)written >= max_len) {
+        snprintf(s_path_why, sizeof s_path_why, "the host path of '%s' is longer than %u characters", shown,
+                 (unsigned)max_len - 1u);
         return -1;  /* Buffer too small */
     }
 

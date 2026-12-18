@@ -231,8 +231,13 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
                 mon_request_halt(ctx, "OpenFile (50B): TERMINAL opened again while a file holds a number from 130B up, or none is free; not measured on SINTRAN III");
                 return MON_ERROR;
             case MON_OPEN_SIDE_FILE_BAD:                                        /* NAME.TYPE.xat or USERS.JSON unreadable (mon_xat.h, mon_file_rights.h) */
-                mon_request_halt(ctx, "OpenFile (50B): the side file NAME.TYPE.xat of the file is not a JSON object or holds a key of the wrong form (ndfs.parity, rights), USERS.JSON holds a bad default file access or friend list, or the file has been opened 65535 times; the log names it");
+            {
+                char text[2900];
+                snprintf(text, sizeof text, "OpenFile (50B): %s", mon_file_open_why()[0] ? mon_file_open_why()
+                         : "a side file or USERS.JSON could not be used (no reason kept)");
+                mon_request_halt(ctx, text);
                 return MON_ERROR;
+            }
             case MON_OPEN_RIGHTS_NOT_MEASURED:                                  /* access codes 6 to 11 against a smaller tier */
                 mon_request_halt(ctx, "OpenFile (50B): this access code against the file's access word (a tier without all of R, W, A and C, or a file not known to be indexed or contiguous) was not measured on SINTRAN III");
                 return MON_ERROR;
@@ -246,8 +251,13 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
                 mon_request_halt(ctx, "OpenFile (50B): the host file is a FIFO, a socket or a device, not a plain file");
                 return MON_ERROR;
             case MON_OPEN_NAME_REFUSED:                                          /* mon_translate_path refused the name */
-                mon_request_halt(ctx, "OpenFile (50B): a file name with / or \\, a user of dots only, or a name whose host path does not fit; what SINTRAN III answers was not measured");
+            {
+                char text[2900];
+                snprintf(text, sizeof text, "OpenFile (50B): %s; what SINTRAN III answers was not measured",
+                         mon_file_open_why()[0] ? mon_file_open_why() : "the name gives no host path (no reason kept)");
+                mon_request_halt(ctx, text);
                 return MON_ERROR;
+            }
             case MON_OPEN_BY_OTHER:                                             /* 155B, 156B: another terminal has it open */
             case MON_OPEN_WRITE_BY_OTHER:
             case MON_OPEN_NO_RIGHT_BASE - 0106:

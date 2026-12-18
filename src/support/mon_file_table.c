@@ -1917,6 +1917,14 @@ static MonShareState share_first(uint8_t access) {
 static int file_open(const char* filename, const char* filetype, uint8_t access_mode,
                      int requested_file_no, bool nd500, bool owner_rights);
 
+/* mon_file_open_why: what the last refused open of this thread failed on (set where it returns
+ * MON_OPEN_NAME_REFUSED or MON_OPEN_SIDE_FILE_BAD). */
+static _Thread_local char s_open_why[2700];
+
+const char* mon_file_open_why(void) {
+    return s_open_why;
+}
+
 int mon_file_open_ex(const char* filename, const char* filetype, uint8_t access_mode,
                      int requested_file_no) {
     return file_open(filename, filetype, access_mode, requested_file_no, false, false);
@@ -1955,6 +1963,7 @@ static int file_contiguous(const char* host_path) {
 
 static int file_open(const char* filename, const char* filetype, uint8_t access_mode,
                      int requested_file_no, bool nd500, bool owner_rights) {
+    s_open_why[0] = '\0';
     int free_slot = -1;
     bool is_scratch = false;
     char scratch_name[64] = {0};
@@ -2117,6 +2126,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         /* A '/' or '\' in the name, a user "." or "..", or a host path that does not fit. The name
          * itself is never taken as a host path: it could name USERS.JSON. What SINTRAN III answers
          * to such a name at an open was not measured (DELETE-FILE: 021B, M70 cases 27, 28). */
+        snprintf(s_open_why, sizeof s_open_why, "%s", mon_translate_path_why());
         return MON_OPEN_NAME_REFUSED;
     }
 
@@ -2281,6 +2291,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
                 file_dates_new(host_path, why, sizeof why) != 0 ||
                 object_index_at_create(host_path, why, sizeof why) != 0) {
                 mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
+                snprintf(s_open_why, sizeof s_open_why, "the new file %s: %s", host_path, why);
                 fclose(fp);
                 mon_hf_remove(host_path);
                 (void)mon_xat_remove(host_path);
@@ -2421,6 +2432,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
             : mon_rights_for_user(host_path, opener, &tier, why, sizeof why);
         if (rrc != 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
+            snprintf(s_open_why, sizeof s_open_why, "%s: %s", host_path, why);
             fclose(fp);
             return MON_OPEN_SIDE_FILE_BAD;
         }
@@ -2452,6 +2464,8 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
     const bool holds = !(nd500 && access_mode == ACCESS_RAND_EXTEND);
     if (!share_key(host_path, fp, &share_want)) {
         mon_log(MON_LOG_WARN, "MON OPEN: the host does not say which file '%s' is", host_path);
+        snprintf(s_open_why, sizeof s_open_why, "the host does not say which file %s is (device and inode)",
+                 host_path);
         fclose(fp);
         return MON_OPEN_SIDE_FILE_BAD;
     }
@@ -2499,6 +2513,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         int flag = mon_xat_get_bool(host_path, MON_XAT_PARITY_KEY, why, sizeof why);
         if (flag < 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
+            snprintf(s_open_why, sizeof s_open_why, "%s: %s", host_path, why);
             fclose(fp);
             return MON_OPEN_SIDE_FILE_BAD;
         }
@@ -2543,6 +2558,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         if (file_dates_sync(host_path, why, sizeof why) != 0 ||
             file_dates_opened(host_path, reads, writes, why, sizeof why) != 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
+            snprintf(s_open_why, sizeof s_open_why, "%s: %s", host_path, why);
             fclose(fp);
             return MON_OPEN_SIDE_FILE_BAD;
         }
@@ -2552,6 +2568,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         share = malloc(sizeof *share);
         if (!share) {
             mon_log(MON_LOG_WARN, "MON OPEN: no memory for the record of '%s'", host_path);
+            snprintf(s_open_why, sizeof s_open_why, "no memory for the open record of %s", host_path);
             fclose(fp);
             return MON_OPEN_SIDE_FILE_BAD;
         }

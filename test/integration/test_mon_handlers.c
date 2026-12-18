@@ -186,6 +186,35 @@ static void test_quoted_create_over_existing_reports_076B(void) {
     check(size_of("EXISTS.DATA") == 100, "the existing file is untouched");
 }
 
+/* A 50B stop names the file and the check that failed, not a list of possible causes (nd-lang e2e_nd100 and
+ * test-system round 27, 2026-12-18: "the side file NAME.TYPE.xat ... not a JSON object ... or opened 65535
+ * times" for 1049 loads, and "a file name with / or \\, ... host path does not fit" for (2111229:F)IN-:INIT,
+ * neither saying which file or which check). A broken side file and a directory not entered. */
+static void test_open_stop_names_file_and_check(void) {
+    MonContext ctx;
+    MonResult r;
+    char xat[1100];
+    FILE* f;
+
+    printf("== 50B stop texts name the file and the check ==\n");
+    make_file("BADXAT.DATA", 10);
+    host_path_of(xat, sizeof xat, "BADXAT.DATA.xat");
+    f = fopen(xat, "wb");
+    if (f) { fputs("[1, 2]", f); fclose(f); }
+    r = call_open(&ctx, 0, ACCESS_SEQ_READ, "BADXAT", "DATA");
+    check(r == MON_ERROR && ctx.halt_reason != NULL && strstr(ctx.halt_reason, "BADXAT.DATA.xat") != NULL &&
+              strstr(ctx.halt_reason, "is not a JSON object") != NULL,
+          "a side file that is not a JSON object: the stop names it and says so");
+    if (ctx.halt_reason) printf("   stop: %s\n", ctx.halt_reason);
+    remove(xat);
+
+    r = call_open(&ctx, 0, ACCESS_SEQ_READ, "(NODIR:TESTUSER)F", "DATA");
+    check(r == MON_ERROR && ctx.halt_reason != NULL && strstr(ctx.halt_reason, "(NODIR:TESTUSER)F") != NULL &&
+              strstr(ctx.halt_reason, "directory NODIR") != NULL,
+          "a directory not entered: the stop names the file name and the directory");
+    if (ctx.halt_reason) printf("   stop: %s\n", ctx.halt_reason);
+}
+
 /* SINTRAN has no write-open-creates: an UNQUOTED name is lookup-only, so a
  * missing file is 056B for every access code. */
 static void test_unquoted_missing_reports_056B(void) {
@@ -10576,6 +10605,7 @@ int main(void) {
     test_halt_reason_is_copied();
     test_quoted_create_over_existing_reports_076B();
     test_unquoted_missing_reports_056B();
+    test_open_stop_names_file_and_check();
     test_quoted_create_of_absent_file_succeeds();
     test_outbt_writes_survive_close_truncation();
     test_inbt_past_the_end_reports_003B();

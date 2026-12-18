@@ -72,6 +72,10 @@ int mon_parse_sintran_name(const char* full_name,
  * and spaces). No name reaches a file in the SINTRAN root itself, such as USERS.JSON. A caller
  * must not make a host path of its own when this fails.
  */
+/* Why the last mon_translate_path or mon_translate_path_lookup of this thread gave no path, in words, with the
+ * name: "" when it gave one. For the stop text of the call that asked (50B OpenFile). */
+const char* mon_translate_path_why(void);
+
 int mon_translate_path(const char* sintran_name, const char* sintran_type,
                        char* host_path, size_t max_len);
 
