@@ -328,14 +328,16 @@ static int image_write(const MonRtImage* im, uint64_t* sum, unsigned number, int
     if (now == *sum) return 0;
     words_path(path, sizeof path, number, upper);
     snprintf(tmp, sizeof tmp, "%s.TMP", path);
-    FILE* f = fopen(tmp, "wb");
-    if (!f) return -1;
+    MonHostFile* f = NULL;
+    if (mon_hf_open(tmp, "wb", &f) != 0) return -1;
     int ok = 1;
+    uint64_t at = 0;
     for (size_t i = 0; i < IMAGE_WORDS && ok; i++) {
         const uint8_t b[2] = {(uint8_t)(im->words[i] >> 8), (uint8_t)im->words[i]};
-        ok = fwrite(b, 1, 2, f) == 2;
+        ok = mon_hf_pwrite(f, at, b, 2) == 2;
+        at += 2;
     }
-    if (fclose(f) != 0) ok = 0;
+    if (mon_hf_close(f) != 0) ok = 0;
     if (!ok || mon_hf_rename(tmp, path) != 0) {
         (void)mon_hf_remove(tmp);
         return -1;

@@ -27,6 +27,7 @@
  */
 
 #include "mon.h"
+#include "mon_host_files.h" /* the host's file entry */
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_path.h"
@@ -264,7 +265,7 @@ MonResult mon_work_256B_FullFileName(MonContext* ctx, MonArgs_256B* a) {
      * path when the file is found in neither, so the not-found (create) path is
      * unchanged. */
     if (mon_translate_path_lookup(sintran_for_xlate, use_type, host_path, sizeof(host_path)) == 0) {
-        exists = (access(host_path, F_OK) == 0);
+        exists = mon_hf_exists(host_path);
     } else {
         mon_request_halt(ctx, "FullFileName (256B): a file name with / or \\, a user of dots only, or a name whose host path does not fit; what SINTRAN III answers was not measured");
         return MON_ERROR;

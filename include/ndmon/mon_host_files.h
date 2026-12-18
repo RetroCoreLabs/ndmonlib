@@ -77,7 +77,7 @@ typedef struct MonDirectoryHost {
     int (*remove_dir)(void* ctx, const char* path);
     /* A file: 0 removed, -1 not (also when not there). */
     int (*remove)(void* ctx, const char* path);
-    /* 0 renamed, -1 not. */
+    /* 0 renamed, -1 not. A file at `to` is replaced in one step. */
     int (*rename)(void* ctx, const char* from, const char* to);
     /* The entered directories: how many (-1 cannot tell), and entry i of them (0, -1 no such). */
     int (*dir_count)(void* ctx);

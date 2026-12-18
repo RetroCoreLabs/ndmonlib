@@ -5,6 +5,7 @@
  * SHELL-PARITY command of the nd100x and nd500x shells call it.
  */
 #include "ndmon/mon_parity.h"
+#include "mon_host_files.h" /* the host's file entry */
 #include "ndmon/mon_config.h"
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_xat.h"
@@ -106,16 +107,21 @@ int mon_parity_action_from_word(const char *word, MonParityAction *action)
  * buffer and *n 0. */
 static int read_all(const char *path, uint8_t **buf, size_t *n, char *why, size_t why_max)
 {
-    FILE *f = mon_host_open(path, "rb");
-    if (!f) {
+    MonHostFile *f = NULL;
+    if (mon_hf_open(path, "rb", &f) != 0) {
         snprintf(why, why_max, "cannot open %s", path);
         return -1;
     }
     size_t cap = 4096, len = 0;
+    int bad = 0;
     uint8_t *b = malloc(cap);
     while (b) {
-        size_t got = fread(b + len, 1, cap - len, f);
-        len += got;
+        const long got = mon_hf_pread(f, len, b + len, cap - len);
+        if (got < 0) {
+            bad = 1;
+            break;
+        }
+        len += (size_t)got;
         if (len < cap) break;
         uint8_t *nb = realloc(b, cap * 2);
         if (!nb) {
@@ -126,8 +132,7 @@ static int read_all(const char *path, uint8_t **buf, size_t *n, char *why, size_
         b = nb;
         cap *= 2;
     }
-    int bad = ferror(f);
-    fclose(f);
+    mon_hf_close(f);
     if (!b || bad) {
         free(b);
         snprintf(why, why_max, "cannot read %s", path);
@@ -143,14 +148,13 @@ static int write_all(const char *path, const uint8_t *buf, size_t n, char *why, 
     /* A conversion is no edit on the host (MON_XAT_HOST_WRITTEN_KEY), but an edit made before it
      * and not yet counted stays one. */
     const int unchanged = mon_xat_host_unchanged(path);
-    FILE *f = mon_host_open(path, "wb");
-    if (!f) {
+    MonHostFile *f = NULL;
+    if (mon_hf_open(path, "wb", &f) != 0) {
         snprintf(why, why_max, "cannot write %s", path);
         return -1;
     }
-    size_t put = n ? fwrite(buf, 1, n, f) : 0;
-    int bad = (put != n);
-    if (fclose(f) != 0) bad = 1;
+    int bad = n && mon_hf_pwrite(f, 0, buf, n) != (long)n;
+    if (mon_hf_close(f) != 0) bad = 1;
     if (bad) {
         snprintf(why, why_max, "cannot write %s", path);
         return -1;
@@ -238,9 +242,9 @@ int mon_parity_sintran_host_path(const char *sintran_name, char *host_path, size
         for (char *p = user; *p; p++) *p = (char)toupper((unsigned char)*p);
     }
     char folder[1024];
-    struct stat st;
+    MonHostStat st;
     snprintf(folder, sizeof folder, "%s/%s", mon_config_get_sintran_root(), user);
-    if (stat(folder, &st) != 0 || !S_ISDIR(st.st_mode)) {
+    if (mon_hf_stat(folder, &st) != 0 || !st.is_dir) {
         snprintf(why, why_max, "%s: no user folder %s under the SINTRAN root %s", sintran_name,
                  user, mon_config_get_sintran_root());
         return -1;

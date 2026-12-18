@@ -18,6 +18,7 @@
 #ifdef _WIN32
 #include <direct.h>
 #include <io.h>
+#include <windows.h> /* MoveFileExA */
 #define mkdir(path, mode) _mkdir(path)
 #else
 #include <unistd.h>
@@ -78,10 +79,16 @@ static int builtin_remove(void* ctx, const char* path)
     return remove(path) == 0 ? 0 : -1;
 }
 
+/* A file at `to` is replaced in one step, on every host (POSIX rename does it; on Windows rename
+ * refuses and MoveFileEx does it). */
 static int builtin_rename(void* ctx, const char* from, const char* to)
 {
     (void)ctx;
+#ifdef _WIN32
+    return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ? 0 : -1;
+#else
     return rename(from, to) == 0 ? 0 : -1;
+#endif
 }
 
 /* Shell mode has one directory: PACK-ONE, index 0, main and default (plan-host-services.md 3.2). */

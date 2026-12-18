@@ -5,6 +5,7 @@
  */
 
 #include "mon_host_services.h"
+#include "mon_host_files.h" /* the host's file entry */
 #include "ndmon/mon.h"
 #include "mon_session.h"
 #include "mon_dump.h"
@@ -867,7 +868,7 @@ int mon_command_execute_317(const char* line, char* dom_path, size_t dom_path_ma
     if (!strchr(name, ':')) {
         char resolved[1024];
         snprintf(lit, sizeof lit, "%s/SYSTEM/%s.DOM", (root && *root) ? root : ".", name);
-        if (access(lit, F_OK) != 0) {
+        if (!mon_hf_exists(lit)) {
             r = mon_resolve_abbrev(lit, resolved, sizeof resolved);
             if (r == 0) {
                 if (dom_path && dom_path_max) snprintf(dom_path, dom_path_max, "%s", resolved);

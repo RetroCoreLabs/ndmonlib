@@ -24,6 +24,7 @@
  */
 
 #include "mon.h"
+#include "mon_host_files.h" /* the host's file entry */
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
@@ -169,7 +170,7 @@ MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
     /* Not open: a file that is there 255B FILE NOT OPEN, else 056B NO SUCH FILE NAME (MONQA) */
     char host_path[256];
     const int there = mon_translate_path(want_name, want_type[0] ? want_type : NULL, host_path,
-                                         sizeof host_path) == 0 && access(host_path, F_OK) == 0;
+                                         sizeof host_path) == 0 && mon_hf_exists(host_path);
     mon_set_error(ctx, there ? 0255 : MON_ERR_NO_SUCH_FILE_NAME);
     return MON_ERROR;
 }

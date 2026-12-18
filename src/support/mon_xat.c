@@ -41,20 +41,21 @@ int mon_xat_path(const char *host_path, char *out, size_t n)
 /* The whole file in memory, ended by a NUL; NULL when it cannot be read. */
 static char *read_whole_file(const char *path, int *missing)
 {
-    FILE *f = mon_host_open(path, "rb");
+    MonHostFile *f = NULL;
     char *buf = NULL;
-    long n;
-    if (missing) *missing = (f == NULL) && !mon_host_not_plain(path);
-    if (!f) return NULL;
-    if (fseek(f, 0, SEEK_END) == 0 && (n = ftell(f)) >= 0 && fseek(f, 0, SEEK_SET) == 0) {
+    uint64_t n = 0;
+    const int opened = mon_hf_open(path, "rb", &f) == 0;
+    if (missing) *missing = !opened && !mon_host_not_plain(path);
+    if (!opened) return NULL;
+    if (mon_hf_size(f, &n) == 0 && n < (uint64_t)SIZE_MAX) {
         buf = malloc((size_t)n + 1);
-        if (buf && fread(buf, 1, (size_t)n, f) != (size_t)n) {
+        if (buf && n && mon_hf_pread(f, 0, buf, (size_t)n) != (long)n) {
             free(buf);
             buf = NULL;
         }
         if (buf) buf[n] = '\0';
     }
-    fclose(f);
+    mon_hf_close(f);
     return buf;
 }
 
@@ -85,20 +86,15 @@ static FILE *open_private(const char *tmp_path)
 #endif
 }
 
-static int save_json(const char *path, const char *tmp_path, const cJSON *root, int is_private)
+/* USERS.JSON (mode 0600, it holds passwords): the root's own settings, not a SINTRAN file, so it is
+ * written on the host directly. */
+static int save_private(const char *path, const char *tmp_path, const char *text)
 {
-    char *text = cJSON_Print(root);
-    FILE *f;
+    FILE *f = open_private(tmp_path);
     int ok;
-    if (!text) return 0;
-    f = is_private ? open_private(tmp_path) : mon_host_open(tmp_path, "wb");
-    if (!f) {
-        free(text);
-        return 0;
-    }
+    if (!f) return 0;
     ok = fputs(text, f) >= 0 && fputc('\n', f) != EOF;
     ok = (fclose(f) == 0) && ok;
-    free(text);
 #ifdef _WIN32
     /* rename() on Windows does not replace a file that is there; MoveFileEx does, in one step */
     ok = ok && MoveFileExA(tmp_path, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
@@ -106,6 +102,33 @@ static int save_json(const char *path, const char *tmp_path, const cJSON *root, 
     ok = ok && rename(tmp_path, path) == 0;
 #endif
     if (!ok) remove(tmp_path);
+    return ok;
+}
+
+static int save_json(const char *path, const char *tmp_path, const cJSON *root, int is_private)
+{
+    char *text = cJSON_Print(root);
+    MonHostFile *f = NULL;
+    size_t len;
+    int ok;
+    if (!text) return 0;
+    if (is_private) {
+        ok = save_private(path, tmp_path, text);
+        free(text);
+        return ok;
+    }
+    /* The side files and the root's JSON files through the host's file entry: written whole to
+     * tmp_path, then renamed over path in one step (mon_hf_rename replaces a file that is there). */
+    if (mon_hf_open(tmp_path, "wb", &f) != 0) {
+        free(text);
+        return 0;
+    }
+    len = strlen(text);
+    ok = mon_hf_pwrite(f, 0, text, len) == (long)len && mon_hf_pwrite(f, len, "\n", 1) == 1;
+    ok = (mon_hf_close(f) == 0) && ok;
+    free(text);
+    ok = ok && mon_hf_rename(tmp_path, path) == 0;
+    if (!ok) (void)mon_hf_remove(tmp_path);
     return ok;
 }
 
@@ -245,9 +268,9 @@ int mon_xat_get_time(const char *host_path, const char *key, int64_t *value, cha
 
 int mon_xat_host_mtime(const char *host_path, int64_t *t)
 {
-    struct stat st;
-    if (stat(host_path, &st) != 0) return -1;
-    *t = (int64_t)st.st_mtime;
+    MonHostStat st;
+    if (mon_hf_stat(host_path, &st) != 0 || !st.exists) return -1;
+    *t = st.mtime;
     return 0;
 }
 
@@ -370,10 +393,10 @@ int mon_xat_set_string(const char *host_path, const char *key, const char *value
 int mon_xat_remove(const char *host_path)
 {
     char xat[1100];
-    FILE *f;
+    MonHostStat st;
     if (mon_xat_path(host_path, xat, sizeof xat) != 0) return -1;
-    f = mon_host_open(xat, "rb");
-    if (!f) return mon_host_not_plain(xat) ? -1 : 0;
-    fclose(f);
+    if (mon_hf_stat(xat, &st) != 0) return -1;
+    if (!st.exists) return 0;
+    if (!st.is_plain) return -1;   /* a device or a folder by that name: never removed */
     return mon_hf_remove(xat) == 0 ? 0 : -1;
 }

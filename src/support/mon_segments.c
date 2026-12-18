@@ -12,6 +12,7 @@
  * Copyright (c) 2026 Ronny Hansen
  */
 #include "mon_segments.h"
+#include "mon_host_files.h" /* the host's file entry */
 #include "mon_session.h"
 #include "mon_xat.h"   /* mon_json_load_file, mon_json_save_file */
 #include "cJSON.h"
@@ -406,14 +407,16 @@ static int save_pages(unsigned number, const uint16_t* seg, unsigned pages) {
     snprintf(dir, sizeof dir, "%s/" MON_SEGMENTS_PAGES_DIR, mon_system()->sintran_root);
     if (mon_ensure_directory(dir) != 0) return 0;
     pages_path(path, sizeof path, number);
-    FILE* f = fopen(path, "wb");
-    if (!f) return 0;
+    MonHostFile* f = NULL;
+    if (mon_hf_open(path, "wb", &f) != 0) return 0;
     int ok = 1;
+    uint64_t at = 0;
     for (size_t i = 0; i < (size_t)pages * PAGE && ok; i++) {
         const uint8_t b[2] = {(uint8_t)(seg[i] >> 8), (uint8_t)seg[i]};
-        ok = fwrite(b, 1, 2, f) == 2;
+        ok = mon_hf_pwrite(f, at, b, 2) == 2;
+        at += 2;
     }
-    return fclose(f) == 0 && ok;
+    return mon_hf_close(f) == 0 && ok;
 }
 
 int mon_segment_load(const char* name, const char* file, unsigned* number, char* why, size_t why_max) {
