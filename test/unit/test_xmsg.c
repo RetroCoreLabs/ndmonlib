@@ -785,6 +785,22 @@ static void test_xrout_idb_xref_length(void)
     CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.msg == msg && r.length == 4u);
     CHECK(mon_xmsg_read(k, SERVER, back, 32u, 0, &n) == 1 && n == 4u && back[0] == 0u && back[1] == 0u);
     CHECK(mon_xmsg_release(k, SERVER) == 1);
+    /* IDB-XREF's second letter: XSLET (101B), field 74B in a 60-byte letter, -1 "A-DBSERV-IN" and spaces, -2 of
+     * 2 bytes "A-", sent secure. nd-lang probe MXTB on lane 2: back on the sending port, XMROU, the whole 60
+     * bytes, byte 1 = 041B (33, XRUKS), the rest as sent. */
+    static const uint16_t w2[30] = {000501, 000074, 0177420, 040455, 042102, 051505, 051126, 026511, 047040, 020040,
+                                    020040, 0177002, 040455, 020040, 020040, 020040, 020040, 020040, 020040, 020040,
+                                    0, 0, 040455, 054122, 042506, 026517, 052524, 020040, 020040, 020040};
+    uint8_t let2[60], back2[64];
+    for (int i = 0; i < 30; i++) {
+        let2[2 * i] = (uint8_t)(w2[i] >> 8);
+        let2[2 * i + 1] = (uint8_t)w2[i];
+    }
+    CHECK(letter(k, SERVER, sp, let2, 60u, MON_XF_OPT_SEC, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.msg == msg && r.length == 60u);
+    CHECK(mon_xmsg_read(k, SERVER, back2, 64u, 0, &n) == 1 && n == 60u && back2[0] == 1u && back2[1] == 041u
+          && memcmp(back2 + 2, let2 + 2, 58u) == 0);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
     /* a field 2 bytes over the whole letter: not measured, stopped by name */
     uint8_t over[30];
     memcpy(over, idb, 30u);

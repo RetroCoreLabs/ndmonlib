@@ -1076,11 +1076,12 @@ static int serve_one(MonXmsg *k, const char **why)
     int st = mon_xmsg_read(k, MON_XMSG_XROUT_TASK, b, sizeof b, 0, &n);
     if (st != 1) return st;
     /* A length field that counts the whole letter, the 4-byte header too, in an XSNAM: IDB-XREF's letter
-     * (field 36B in a 30-byte letter, sent secure) was answered XRSOK as usual (nd-lang probe MXTA on lane 2,
-     * xmsg-200b-plan-2026-12-18.md section 7). Any other field past the letter, or that in another
-     * service, is not measured. */
+     * (field 36B in a 30-byte letter, sent secure) was answered XRSOK as usual (nd-lang probe MXTA on lane 2),
+     * and its XSLET (field 74B in a 60-byte letter, -2 an unknown system) came back whole, XRUKS, as any such
+     * XSLET (probe MXTB; xmsg-200b-plan-2026-12-18.md section 7). Any other field past the letter, or that in
+     * another service, is not measured. */
     const uint32_t field = (n >= 4u) ? (((uint32_t)b[2] << 8) | b[3]) : 0u;
-    const int whole = n >= 4u && b[1] == XS_NAM && field == n;
+    const int whole = n >= 4u && (b[1] == XS_NAM || b[1] == XS_LET) && field == n;
     if (n < 4u || (4u + field > n && !whole)) {
         snprintf(text, sizeof text, "XROUT: a letter of %u bytes whose length field says more: XRMTL is not measured",
                  (unsigned)n);
