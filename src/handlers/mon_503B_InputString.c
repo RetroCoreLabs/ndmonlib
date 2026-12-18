@@ -506,7 +506,7 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
              * Only when NOTHING was read: a short final line with no trailing
              * break character is a successful read, and its EOF is reported on
              * the NEXT call. */
-            if (bytes_read == 0 && feof(entry->host_file)) {
+            if (bytes_read == 0 && mon_file_host_at_end(entry)) {
                 mon_log(MON_LOG_DEBUG, MON_ID_503B ": File %u at end of file", device_no);
                 mon_write_param_word(ctx, ret_count_param_idx, 0);
                 mon_set_error(ctx, MON_ERR_END_OF_FILE);  /* 003B End of file */

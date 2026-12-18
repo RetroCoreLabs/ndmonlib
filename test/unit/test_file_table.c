@@ -68,7 +68,10 @@ static void write_through(int file_number, size_t bytes) {
         test_failures++;
         return;
     }
-    for (size_t i = 0; i < bytes; i++) fputc('z', entry->host_file);
+    for (size_t i = 0; i < bytes; i++) {
+        const uint8_t z = 'z';
+        (void)mon_file_host_write(entry, &z, 1u);
+    }
     entry->current_position += (uint32_t)bytes;
     mon_file_note_write(entry);
 }

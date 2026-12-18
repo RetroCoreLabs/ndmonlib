@@ -39,7 +39,7 @@ MonResult mon_work_74B_SetStartByte(MonContext* ctx, MonArgs_74B* a) {
         return MON_ERROR;
     }
     entry->current_position = a->BytePointer;
-    if (entry->host_file && fseek(entry->host_file, (long)a->BytePointer, SEEK_SET) != 0) {
+    if (entry->host_file && mon_file_host_seek(entry, a->BytePointer) != 0) {
         mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
         return MON_ERROR;
     }
@@ -79,7 +79,7 @@ MonResult mon_74B_SetStartByte(MonContext* ctx) {
      * is 0). Track it in the entry and seek the host file if present. */
     entry->current_position = byte_ptr;
     if (entry->host_file) {
-        if (fseek(entry->host_file, (long)byte_ptr, SEEK_SET) != 0) {
+        if (mon_file_host_seek(entry, byte_ptr) != 0) {
             mon_log(MON_LOG_WARN, MON_ID_74B ": Seek to byte %u failed on file %o",
                     byte_ptr, file_no);
             mon_set_error(ctx, MON_ERR_NO_SUCH_BLOCK);  /* 143B No such block */

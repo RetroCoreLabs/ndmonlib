@@ -111,7 +111,7 @@ MonResult mon_412B_FileAsSegment(MonContext* ctx) {
     }
 
     /* Ensure the file's bytes are on disk before we map them. */
-    if (entry->host_file) fflush(entry->host_file);
+    if (entry->host_file) mon_file_host_flush(entry);
 
     uint32_t assigned = 0;
     int rc = ctx->connect_file_as_segment(ctx->cpu, ctx->machine,

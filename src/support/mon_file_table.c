@@ -18,6 +18,7 @@
 #include "mon_terminal_state.h"  /* mon_is_escape_break for the async user-break poll */
 #include "mon_call_line.h"       /* mon_call_line_cancel at a program's end */
 #include <string.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <strings.h>  /* strcasecmp */
 #include <sys/stat.h>
@@ -118,15 +119,23 @@ static bool share_same(const MonOpenFile* s, const MonOpenFile* want) {
 #endif
 }
 
+/* The host's open file for a path, or NULL (mon_hf_open). */
+static MonHostFile* hf_open(const char* path, const char* mode) {
+    MonHostFile* f = NULL;
+    return mon_hf_open(path, mode, &f) == 0 ? f : NULL;
+}
+
 /* Fills in which host file it is; fp NULL: by the path. 0 when the host cannot say. */
-static int share_key(const char* host_path, FILE* fp, MonOpenFile* want) {
+static int share_key(const char* host_path, MonHostFile* fp, MonOpenFile* want) {
     memset(want, 0, sizeof *want);
-#ifdef _WIN32
+    /* By the path: the open file is the host's (a host folder's file or a file in a disc image), so
+     * the path the file layer opened it by names it. */
     (void)fp;
+#ifdef _WIN32
     return _fullpath(want->path, host_path, sizeof want->path) != NULL;
 #else
     struct stat st;
-    if ((fp ? fstat(fileno(fp), &st) : stat(host_path, &st)) != 0) return 0;
+    if (stat(host_path, &st) != 0) return 0;
     want->dev = (uint64_t)st.st_dev;
     want->ino = (uint64_t)st.st_ino;
     return 1;
@@ -181,7 +190,7 @@ void mon_file_table_reset(void) {
     /* Close any open host files */
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
         if (mon_session()->open_files[i].in_use && mon_session()->open_files[i].host_file) {
-            fclose(mon_session()->open_files[i].host_file);
+            mon_hf_close(mon_session()->open_files[i].host_file);
         }
     }
     mon_file_table_init();
@@ -215,12 +224,8 @@ static void apply_close_length(OpenFileEntry* entry) {
     }
     if (!entry->host_file || entry->is_scratch) return;
 
-    int fd = fileno(entry->host_file);
-    if (fd < 0) return;
-
-    fflush(entry->host_file);
-    if (ftruncate(fd, (off_t)entry->object_entry.bytes_in_file) != 0) {
-        mon_log(MON_LOG_WARN, "MON CLOSE: ftruncate('%s', %u) failed",
+    if (mon_hf_truncate(entry->host_file, (uint64_t)entry->object_entry.bytes_in_file) != 0) {
+        mon_log(MON_LOG_WARN, "MON CLOSE: truncate('%s', %u) failed",
                 entry->host_path, entry->object_entry.bytes_in_file);
     } else {
         mon_log(MON_LOG_DEBUG, "MON CLOSE: applied %s length %u to '%s'",
@@ -278,7 +283,7 @@ static void close_host_file(OpenFileEntry* entry) {
                        !entry->is_terminal && path[0];
     apply_close_length(entry);
     if (entry->host_file) {
-        fclose(entry->host_file);
+        mon_hf_close(entry->host_file);
         entry->host_file = NULL;
     }
     share_release(entry);
@@ -2247,11 +2252,11 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
      * file and every quoted create with write access self-defeated with 076B
      * (PLANC's OPEN(f,'W','"NAME"','TYPE') - access code 0 = sequential write
      * - could never create a file). Probe with "rb", which never creates. */
-    FILE* fp;
+    MonHostFile* fp;
     if (quoted_create) {
-        fp = mon_host_open(host_path, "rb");
+        fp = hf_open(host_path, "rb");
     } else {
-        fp = mon_host_open(host_path, fmode);
+        fp = hf_open(host_path, fmode);
     }
 
     if (!fp && mon_host_not_plain(host_path)) {
@@ -2276,13 +2281,13 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
      * hardware. */
     if (quoted_create) {
         if (fp) {
-            fclose(fp);
+            mon_hf_close(fp);
             mon_log(MON_LOG_WARN, "MON OPEN: quoted name but '%s' already exists -> 076B", host_path);
             return -62;  /* 076B File already exists */
         }
         /* Access code 10 with a new name in quotes made the file under SINTRAN III (nd-lang
          * tests/moncall M50 case 10, ND-500), and so did 11 (probe G50V case 16). */
-        fp = mon_host_open(host_path, "w+b");  /* absent + quoted -> create */
+        fp = hf_open(host_path, "w+b");  /* absent + quoted -> create */
         if (fp) {
             /* The new file gets the creator's default file access, as G50RQ:DATA did under
              * SINTRAN III (nd-lang probe G50R case 18, read back with ndtool --stat). */
@@ -2292,14 +2297,14 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
                 object_index_at_create(host_path, why, sizeof why) != 0) {
                 mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
                 snprintf(s_open_why, sizeof s_open_why, "the new file %s: %s", host_path, why);
-                fclose(fp);
+                mon_hf_close(fp);
                 mon_hf_remove(host_path);
                 (void)mon_xat_remove(host_path);
                 return MON_OPEN_SIDE_FILE_BAD;
             }
         }
     } else if (!fp && is_scratch && allows_write) {
-        fp = mon_host_open(host_path, "w+b");  /* scratch files are created on open */
+        fp = hf_open(host_path, "w+b");  /* scratch files are created on open */
     }
 
     bool abbrev_resolved = false;  /* host_path now names the stored file (an abbreviation) */
@@ -2312,7 +2317,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         char resolved[256];
         int rc = sintran_resolve_abbrev(host_path, resolved, sizeof(resolved));
         if (rc == 0) {
-            fp = mon_host_open(resolved, fmode);
+            fp = hf_open(resolved, fmode);
             if (fp) {
                 mon_log(MON_LOG_INFO, "MON OPEN: '%s' resolved to '%s'", host_path, resolved);
                 snprintf(host_path, sizeof(host_path), "%s", resolved);
@@ -2346,7 +2351,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
                     < sizeof(sys_host)) {
                 int src = sintran_resolve_abbrev(sys_host, resolved, sizeof(resolved));
                 if (src == 0) {
-                    fp = mon_host_open(resolved, fmode);
+                    fp = hf_open(resolved, fmode);
                     if (fp) {
                         mon_log(MON_LOG_INFO,
                                 "MON OPEN: SYSTEM abbrev fallback '%s' -> '%s'",
@@ -2380,27 +2385,23 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
     }
 
     /* Get file size with error checking */
-    if (fseek(fp, 0, SEEK_END) != 0) {
-        mon_log(MON_LOG_WARN, "MON OPEN: Cannot seek to end of '%s'", host_path);
-        fclose(fp);
+    uint64_t host_size = 0;
+    if (mon_hf_size(fp, &host_size) != 0) {
+        mon_log(MON_LOG_WARN, "MON OPEN: Cannot read the size of '%s'", host_path);
+        mon_hf_close(fp);
         return -46;
     }
-    long file_size = ftell(fp);
+    long file_size = host_size > (uint64_t)LONG_MAX ? -1 : (long)host_size;
     if (file_size < 0) {
         mon_log(MON_LOG_WARN, "MON OPEN: Cannot determine size of '%s'", host_path);
-        fclose(fp);
+        mon_hf_close(fp);
         return -46;
     }
     /* Check for overflow on 64-bit systems */
     if ((unsigned long)file_size > UINT32_MAX) {
         mon_log(MON_LOG_WARN, "MON OPEN: File '%s' too large (%ld bytes, max %u)",
                 host_path, file_size, UINT32_MAX);
-        fclose(fp);
-        return -46;
-    }
-    if (fseek(fp, 0, SEEK_SET) != 0) {
-        mon_log(MON_LOG_WARN, "MON OPEN: Cannot seek to start of '%s'", host_path);
-        fclose(fp);
+        mon_hf_close(fp);
         return -46;
     }
 
@@ -2433,7 +2434,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         if (rrc != 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
             snprintf(s_open_why, sizeof s_open_why, "%s: %s", host_path, why);
-            fclose(fp);
+            mon_hf_close(fp);
             return MON_OPEN_SIDE_FILE_BAD;
         }
         if (owner_rights) tier = word & 0x1Fu;
@@ -2442,13 +2443,13 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         if (refused == MON_RIGHTS_NOT_MEASURED) {
             mon_log(MON_LOG_WARN, "MON OPEN: access code %d with tier %02o on '%s' was not measured",
                     access_mode, tier, host_path);
-            fclose(fp);
+            mon_hf_close(fp);
             return MON_OPEN_RIGHTS_NOT_MEASURED;
         }
         if (refused != 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: '%s' access code %d, tier %02o -> %03oB",
                     host_path, access_mode, tier, (unsigned)refused);
-            fclose(fp);
+            mon_hf_close(fp);
             return MON_OPEN_NO_RIGHT_BASE - refused;
         }
     }
@@ -2466,7 +2467,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         mon_log(MON_LOG_WARN, "MON OPEN: the host does not say which file '%s' is", host_path);
         snprintf(s_open_why, sizeof s_open_why, "the host does not say which file %s is (device and inode)",
                  host_path);
-        fclose(fp);
+        mon_hf_close(fp);
         return MON_OPEN_SIDE_FILE_BAD;
     }
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
@@ -2475,7 +2476,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         if (e->in_use && e->host_file && !e->share && share_key(e->host_path, e->host_file, &have) &&
             share_same(&have, &share_want)) {
             mon_log(MON_LOG_WARN, "MON OPEN: '%s' is open with 11B by this ND-500 program", host_path);
-            fclose(fp);
+            mon_hf_close(fp);
             return -100;
         }
     }
@@ -2486,7 +2487,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         if (again != 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: '%s' is open (%u opens, state %d), access %d -> %d",
                     host_path, share->opens, (int)share->state, access_mode, again);
-            fclose(fp);
+            mon_hf_close(fp);
             return again;
         }
         share_state = after;
@@ -2514,7 +2515,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         if (flag < 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
             snprintf(s_open_why, sizeof s_open_why, "%s: %s", host_path, why);
-            fclose(fp);
+            mon_hf_close(fp);
             return MON_OPEN_SIDE_FILE_BAD;
         }
         if (flag > 0) {
@@ -2522,8 +2523,12 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
             uint8_t chunk[4096];
             size_t got;
             bool eight_bit = false;
-            FILE* scan = mon_host_open(host_path, "rb");
-            while (scan && !eight_bit && (got = fread(chunk, 1, sizeof chunk, scan)) > 0) {
+            MonHostFile* scan = hf_open(host_path, "rb");
+            uint64_t at = 0;
+            long r;
+            while (scan && !eight_bit && (r = mon_hf_pread(scan, at, chunk, sizeof chunk)) > 0) {
+                got = (size_t)r;
+                at += got;
                 for (size_t k = 0; k < got; k++) {
                     if (chunk[k] & 0x80u) {
                         eight_bit = true;
@@ -2531,11 +2536,11 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
                     }
                 }
             }
-            if (scan) fclose(scan);
+            if (scan) mon_hf_close(scan);
             if (!scan || eight_bit) {
                 mon_log(MON_LOG_WARN, "MON OPEN: '%s' is flagged " MON_XAT_PARITY_KEY
                         " but holds a byte with bit 7 set", host_path);
-                fclose(fp);
+                mon_hf_close(fp);
                 return MON_OPEN_PARITY_FLAG_BAD;
             }
             parity_flag = true;
@@ -2559,7 +2564,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
             file_dates_opened(host_path, reads, writes, why, sizeof why) != 0) {
             mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
             snprintf(s_open_why, sizeof s_open_why, "%s: %s", host_path, why);
-            fclose(fp);
+            mon_hf_close(fp);
             return MON_OPEN_SIDE_FILE_BAD;
         }
     }
@@ -2569,7 +2574,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         if (!share) {
             mon_log(MON_LOG_WARN, "MON OPEN: no memory for the record of '%s'", host_path);
             snprintf(s_open_why, sizeof s_open_why, "no memory for the open record of %s", host_path);
-            fclose(fp);
+            mon_hf_close(fp);
             return MON_OPEN_SIDE_FILE_BAD;
         }
         *share = share_want;
@@ -2592,6 +2597,8 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
     entry->current_position = 0;
     entry->block_size = 512;  /* Default block size */
     entry->host_file = fp;
+    entry->host_pos = 0;
+    entry->host_append = fmode[0] == 'a';   /* "ab": every write goes to the end, as fopen's append did */
     entry->parity_flag = parity_flag;
     /* A new file (made by this open, or empty when opened for writing): its parity flag is
      * decided when it is closed (close_host_file). */
@@ -4591,7 +4598,7 @@ void mon_close_all_scratch_files(void) {
 
             /* Close the file handle */
             if (mon_session()->open_files[i].host_file) {
-                fclose(mon_session()->open_files[i].host_file);
+                mon_hf_close(mon_session()->open_files[i].host_file);
                 mon_session()->open_files[i].host_file = NULL;
             }
             share_release(&mon_session()->open_files[i]);
@@ -4662,8 +4669,7 @@ OpenFileEntry* mon_file_for_transfer(MonContext* ctx, uint32_t file_no) {
  * A mixed file is never flagged. Returns 0, or -1 when the file could not be converted. */
 static int parity_unflag_open_file(OpenFileEntry* entry) {
     char why[1200];
-    long pos = ftell(entry->host_file);
-    fflush(entry->host_file);
+    mon_hf_flush(entry->host_file);
     if (mon_parity_unflag_path(entry->host_path, why, sizeof why) != 0) {
         mon_log(MON_LOG_WARN, "MON WRITE: '%s' could not be unflagged: %s", entry->host_path, why);
         return -1;
@@ -4674,28 +4680,41 @@ static int parity_unflag_open_file(OpenFileEntry* entry) {
         OpenFileEntry* o = &mon_session()->open_files[i];
         if (!o->in_use || !o->host_file || strcmp(o->host_path, entry->host_path) != 0) continue;
         o->parity_flag = false;
-        if (o != entry) {
-            long opos = ftell(o->host_file);
-            fflush(o->host_file);
-            if (opos >= 0) fseek(o->host_file, opos, SEEK_SET);  /* drops a stale read buffer */
-        }
+        /* every read goes to its byte position through the host, so no read is left stale */
+        if (o != entry) mon_hf_flush(o->host_file);
     }
-    if (pos >= 0) fseek(entry->host_file, pos, SEEK_SET);
     return 0;
 }
 
-/* The one place a program's bytes leave an open file: fread at the host file's position,
- * with even parity put into bit 7 of every byte of a flagged file (one byte in, one byte out,
- * so positions stay the same). */
-static size_t file_get(OpenFileEntry* entry, uint8_t* buf, size_t n) {
-    size_t got = fread(buf, 1, n, entry->host_file);
+/* The one place a program's bytes leave an open file: read at the entry's place (host_pos), with
+ * even parity put into bit 7 of every byte of a flagged file (one byte in, one byte out, so
+ * positions stay the same). *failed: the host could not read (an end of file is no failure). */
+static size_t file_get(OpenFileEntry* entry, uint8_t* buf, size_t n, bool* failed) {
+    const long r = n ? mon_hf_pread(entry->host_file, entry->host_pos, buf, n) : 0;
+    *failed = r < 0;
+    const size_t got = r > 0 ? (size_t)r : 0u;
+    entry->host_pos += got;
     if (entry->parity_flag) mon_parity_add_buf(buf, got);
     return got;
 }
 
-/* The one place a program's bytes reach an open file: fwrite at the host file's position. For
- * a flagged file every byte must have even parity and is written with bit 7 clear; a byte of
- * odd parity takes the flag off first (parity_unflag_open_file) and the bytes go as they are. */
+/* Write at the entry's place, or at the end for an append open ("ab"), and move the place past
+ * the bytes written. */
+static size_t host_put(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
+    if (entry->host_append) {
+        uint64_t end = 0;
+        if (mon_hf_size(entry->host_file, &end) != 0) return 0;
+        entry->host_pos = end;
+    }
+    const long w = mon_hf_pwrite(entry->host_file, entry->host_pos, buf, n);
+    if (w <= 0) return 0;
+    entry->host_pos += (uint64_t)w;
+    return (size_t)w;
+}
+
+/* The one place a program's bytes reach an open file: written at the entry's place. For a
+ * flagged file every byte must have even parity and is written with bit 7 clear; a byte of odd
+ * parity takes the flag off first (parity_unflag_open_file) and the bytes go as they are. */
 static size_t file_put(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
     if (entry->is_terminal_scratch && n) {
         mon_session()->scratch_written = true;   /* mon_session_logout clears it then */
@@ -4712,19 +4731,20 @@ static size_t file_put(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
                 size_t k = (n - done) < sizeof plain ? (n - done) : sizeof plain;
                 memcpy(plain, buf + done, k);
                 mon_parity_strip_buf(plain, k);
-                size_t w = fwrite(plain, 1, k, entry->host_file);
+                size_t w = host_put(entry, plain, k);
                 done += w;
                 if (w != k) break;
             }
             return done;
         }
     }
-    return fwrite(buf, 1, n, entry->host_file);
+    return n ? host_put(entry, buf, n) : 0u;
 }
 
 size_t mon_file_host_read(OpenFileEntry* entry, uint8_t* buf, size_t n) {
     if (!entry || !entry->host_file) return 0;
-    const size_t got = file_get(entry, buf, n);
+    bool failed;
+    const size_t got = file_get(entry, buf, n, &failed);
     if (got) mon_session()->program.input_taken++;
     return got;
 }
@@ -4732,6 +4752,27 @@ size_t mon_file_host_read(OpenFileEntry* entry, uint8_t* buf, size_t n) {
 size_t mon_file_host_write(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
     if (!entry || !entry->host_file) return 0;
     return file_put(entry, buf, n);
+}
+
+int mon_file_host_seek(OpenFileEntry* entry, uint64_t pos) {
+    if (!entry || !entry->host_file) return -1;
+    entry->host_pos = pos;
+    return 0;
+}
+
+uint64_t mon_file_host_tell(const OpenFileEntry* entry) {
+    return entry ? entry->host_pos : 0u;
+}
+
+int mon_file_host_flush(OpenFileEntry* entry) {
+    if (!entry || !entry->host_file) return -1;
+    return mon_hf_flush(entry->host_file);
+}
+
+bool mon_file_host_at_end(OpenFileEntry* entry) {
+    uint64_t size = 0;
+    if (!entry || !entry->host_file || mon_hf_size(entry->host_file, &size) != 0) return false;
+    return entry->host_pos >= size;
 }
 
 /* SINTRAN III keeps a file in whole pages of 2048 bytes: a block read reaches to the end of the
@@ -4744,20 +4785,19 @@ size_t mon_file_host_write(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
 int mon_file_read_block(OpenFileEntry* entry, uint32_t block, uint8_t* buf, uint32_t n) {
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
     const long long offset = (long long)block * n;
-    if (fseek(entry->host_file, 0, SEEK_END) != 0) return MON_ERR_TRANSFER_ERROR;
-    const long long size = (long long)ftell(entry->host_file);
+    uint64_t hsize = 0;
+    if (mon_hf_size(entry->host_file, &hsize) != 0) return MON_ERR_TRANSFER_ERROR;
+    const long long size = (long long)hsize;
     const long long pages_end = (size + 2047) / 2048 * 2048;
     if (offset >= pages_end) return MON_ERR_NO_SUCH_PAGE;   /* 022B No such page (MONPF 07, FLB 16) */
     size_t got = 0;
+    bool failed = false;
     if (offset < size) {
-        if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
-        got = file_get(entry, buf, n);
+        entry->host_pos = (uint64_t)offset;
+        got = file_get(entry, buf, n, &failed);
     }
     if (got < n) {
-        if (ferror(entry->host_file)) {
-            clearerr(entry->host_file);
-            return MON_ERR_TRANSFER_ERROR;
-        }
+        if (failed) return MON_ERR_TRANSFER_ERROR;
         memset(buf + got, 0, n - got);
     }
     entry->current_position = (uint32_t)(offset + n);
@@ -4770,19 +4810,18 @@ int mon_file_read_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, u
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
     const long long offset = (block == -1) ? (long long)entry->current_position
                                            : (long long)block * block_size;
-    if (fseek(entry->host_file, 0, SEEK_END) != 0) return MON_ERR_TRANSFER_ERROR;
-    const long long size = (long long)ftell(entry->host_file);
+    uint64_t hsize = 0;
+    if (mon_hf_size(entry->host_file, &hsize) != 0) return MON_ERR_TRANSFER_ERROR;
+    const long long size = (long long)hsize;
     if (offset >= size) {
         /* nothing there: a positioned read 022B No such page, a read of "the next" 003B End of
          * file (the 117B rules, carve 006-S3FS RFILE 102130B, see 117B's YAML) */
         return (block == -1) ? MON_ERR_END_OF_FILE : MON_ERR_NO_SUCH_PAGE;
     }
-    if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
-    const size_t r = file_get(entry, buf, n);
-    if (r == 0 && ferror(entry->host_file)) {
-        clearerr(entry->host_file);
-        return MON_ERR_TRANSFER_ERROR;
-    }
+    entry->host_pos = (uint64_t)offset;
+    bool failed;
+    const size_t r = file_get(entry, buf, n, &failed);
+    if (r == 0 && failed) return MON_ERR_TRANSFER_ERROR;
     *got = (uint32_t)r;
     entry->current_position = (uint32_t)(offset + (long long)r);
     return 0;
@@ -4797,10 +4836,8 @@ int mon_nd500_transfer_area(uint32_t address, uint32_t count) {
 int mon_file_size(OpenFileEntry* entry, uint32_t* size) {
     *size = 0;
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
-    const long keep = ftell(entry->host_file);
-    if (keep < 0 || fseek(entry->host_file, 0, SEEK_END) != 0) return MON_ERR_TRANSFER_ERROR;
-    const long end = ftell(entry->host_file);
-    if (end < 0 || fseek(entry->host_file, keep, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
+    uint64_t end = 0;
+    if (mon_hf_size(entry->host_file, &end) != 0) return MON_ERR_TRANSFER_ERROR;
     *size = (uint32_t)end;
     return 0;
 }
@@ -4824,8 +4861,10 @@ int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, 
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
     const long long offset = (block == -1) ? (long long)entry->current_position
                                            : (long long)block * block_size;
-    if (fseek(entry->host_file, 0, SEEK_END) != 0) return MON_ERR_TRANSFER_ERROR;
-    long long size = (long long)ftell(entry->host_file);
+    uint64_t hsize = 0;
+    if (mon_hf_size(entry->host_file, &hsize) != 0) return MON_ERR_TRANSFER_ERROR;
+    long long size = (long long)hsize;
+    entry->host_pos = hsize;
     /* a write that starts after the end: the bytes between are 0 (the file grows to the start
      * of the write even when nothing is written, nd-lang probe MONPR case 03) */
     static const uint8_t zeros[512];
@@ -4834,9 +4873,9 @@ int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, 
         if (file_put(entry, zeros, k) != k) return MON_ERR_TRANSFER_ERROR;
         size += (long long)k;
     }
-    if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
+    entry->host_pos = (uint64_t)offset;
     if (n && file_put(entry, buf, n) != n) return MON_ERR_TRANSFER_ERROR;
-    fflush(entry->host_file);
+    mon_hf_flush(entry->host_file);
     entry->current_position = (uint32_t)(offset + n);
     mon_file_note_write(entry);
     return 0;
@@ -4845,9 +4884,9 @@ int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, 
 int mon_file_write_block(OpenFileEntry* entry, uint32_t block, const uint8_t* buf, uint32_t n) {
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
     const long long offset = (long long)block * n;
-    if (fseek(entry->host_file, (long)offset, SEEK_SET) != 0) return MON_ERR_TRANSFER_ERROR;
+    entry->host_pos = (uint64_t)offset;
     if (file_put(entry, buf, n) != n) return MON_ERR_TRANSFER_ERROR;
-    fflush(entry->host_file);
+    mon_hf_flush(entry->host_file);
     entry->current_position = (uint32_t)(offset + n);
     mon_file_note_write(entry);
     return 0;

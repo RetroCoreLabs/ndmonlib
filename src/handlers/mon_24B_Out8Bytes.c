@@ -134,7 +134,7 @@ MonResult mon_24B_Out8Bytes(MonContext* ctx) {
                 mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
                 return MON_ERROR;
             }
-            fflush(entry->host_file);
+            mon_file_host_flush(entry);
             entry->current_position += n;
             mon_file_note_write(entry);
             mon_log(MON_LOG_DEBUG, MON_ID_24B ": OUT: Wrote %u bytes to file %o, pos=%o", n,

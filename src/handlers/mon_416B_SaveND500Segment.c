@@ -51,7 +51,7 @@ MonResult mon_416B_SaveND500Segment(MonContext* ctx) {
         if (!e || !e->in_use || !e->mapped_as_segment) continue;
         if (log_segment_no != 0 && e->mapped_segment_no != log_segment_no) continue;
         if (e->host_file) {
-            fflush(e->host_file);
+            mon_file_host_flush(e);
             flushed++;
         }
     }

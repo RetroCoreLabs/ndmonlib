@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <time.h>
 #include "mon_types.h"
+#include "mon_host_files.h"
 
 /* SINTRAN logical device number ranges (from Appendix B) */
 #define FILE_NUMBER_MIN     64   /* Octal 100 - start of mass storage files */
@@ -152,7 +153,12 @@ typedef struct {
     uint32_t mapped_segment_no;   /* Logical segment number if mapped */
     uint8_t segment_access_type;  /* 0=read, 1=write, 2=read/write */
     char host_path[256];          /* Path to host file */
-    FILE* host_file;              /* Host file handle */
+    MonHostFile* host_file;       /* The open file, through the host's file entry (mon_host_files.h):
+                                   * a host folder's file, or a file in a mounted disc image (nd-lang
+                                   * docs/entered-directories-2026-12-18.md section 4) */
+    uint64_t host_pos;            /* Where the next sequential read or write of host_file goes
+                                   * (mon_file_host_read/write; what the FILE* position was) */
+    bool host_append;             /* Opened "ab" (access 5, 9): every write goes to the end */
     MonOpenFile* share;           /* the record of the open file; NULL: none is kept */
     int open_gen;                 /* Nesting generation that opened this file, so a
                                    * nested program's LEAVE closes only its OWN files
@@ -702,6 +708,12 @@ void mon_file_note_write(OpenFileEntry* entry);
  * handler reads or writes entry->host_file itself. Neither moves current_position. */
 size_t mon_file_host_read(OpenFileEntry* entry, uint8_t* buf, size_t n);
 size_t mon_file_host_write(OpenFileEntry* entry, const uint8_t* buf, size_t n);
+/* The sequential place of an open file (what fseek, ftell, fflush and feof did on its FILE*): set it,
+ * read it, push the bytes written to the host, and whether it is at or past the end of the file. */
+int      mon_file_host_seek(OpenFileEntry* entry, uint64_t pos);
+uint64_t mon_file_host_tell(const OpenFileEntry* entry);
+int      mon_file_host_flush(OpenFileEntry* entry);
+bool     mon_file_host_at_end(OpenFileEntry* entry);
 
 /* The open file a block or size call (7B, 10B, 62B) works on, or NULL with the error set as
  * SINTRAN III gave it (nd-lang tests/moncall M62, probe MONPF): a number above 177777B 127B,
