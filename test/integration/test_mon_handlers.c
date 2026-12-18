@@ -9346,6 +9346,30 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
         }
     }
     m50_mem[0130] = 0;
+    /* 201B HDLCfunction from an ND-100 program (nd-lang probe MPEL, lane 2, SYSTEM on terminal 1, 2026-12-18;
+     * docs/measurements/mon37-lane2-2026-12-14.md section 6): A the list Func, DevNo, Buffer, USize, MSize. Send (0)
+     * and receive (1) on 1363B, 1365B and 1371B (not reserved: 122B gives 177777B for them) came back at once at
+     * P+1 with A 177776B, USize as it was; function 7 on 1363B with A 177770B. Another device stops by name. */
+    {
+        static const uint16_t hd[3] = {01363, 01365, 01371};
+        m50_mem[0100] = 0110; m50_mem[0101] = 0111; m50_mem[0102] = 0200; m50_mem[0103] = 0112;
+        m50_mem[0104] = 0113;
+        for (int i = 0; i < 3; i++) {
+            for (uint16_t fn = 0; fn <= 1; fn++) {
+                m50_mem[0110] = fn; m50_mem[0111] = hd[i]; m50_mem[0112] = fn ? 0 : 2; m50_mem[0113] = fn ? 0 : 040;
+                (void)mt_100(&ctx, &c, 0201, 0, 0100);
+                check(!ctx.halt_requested && c.skip == 0 && c.a == 0177776u && m50_mem[0112] == (fn ? 0 : 2),
+                      "ND-100 201B send/receive on 1363B/1365B/1371B: P+1, A 177776B (MPEL A-F)");
+            }
+        }
+        m50_mem[0110] = 7; m50_mem[0111] = 01363; m50_mem[0112] = 0; m50_mem[0113] = 0;
+        (void)mt_100(&ctx, &c, 0201, 0, 0100);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0177770u, "ND-100 201B function 7 on 1363B: A 177770B (MPEL G)");
+        m50_mem[0110] = 0; m50_mem[0111] = 060;
+        (void)mt_100(&ctx, &c, 0201, 0, 0100);
+        check(ctx.halt_requested, "ND-100 201B on a device not measured: stops by name");
+        m50_mem[0100] = 0110; m50_mem[0101] = 0120; m50_mem[0102] = 0130; /* the 122B list again */
+    }
     m50_mem[0110] = 0310;
     m50_mem[0110] = 0377; m50_mem[0130] = 1;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);

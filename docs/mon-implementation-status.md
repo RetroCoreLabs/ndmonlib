@@ -33,6 +33,14 @@ Table columns:
 - **Handler** - the C function; its source is `src/handlers/<Handler>.c`.
 - **Notes** - problems the generator found by comparing the registered status with the handler source.
 
+## Mismatches (need attention)
+
+Handlers whose registered status disagrees with their source (e.g. real code still registered as a stub, so the dispatcher never runs it):
+
+| MON | Name | Status | Code lines | Handler | Notes |
+|-----|------|--------|------------|---------|-------|
+| `201B` | HDLCfunction (MHDLC) | Stub | 33 | `mon_201B_HDLCfunction` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (33 code lines) - dispatcher skips it, so the code never runs |
+
 ## Validated - 19
 
 | MON | Name | Status | Code lines | Handler | Notes |
@@ -234,7 +242,7 @@ Table columns:
 | `175B` | UserDef5 (US5) | Stub | 5 | `mon_175B_UserDef5` |  |
 | `176B` | UserDef6 (US6) | Stub | 5 | `mon_176B_UserDef6` |  |
 | `177B` | UserDef7 (US7) | Stub | 5 | `mon_177B_UserDef7` |  |
-| `201B` | HDLCfunction (MHDLC) | Stub | 10 | `mon_201B_HDLCfunction` |  |
+| `201B` | HDLCfunction (MHDLC) | Stub | 33 | `mon_201B_HDLCfunction` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (33 code lines) - dispatcher skips it, so the code never runs |
 | `207B` | GetErrorInfo (RERRP) | Stub | 5 | `mon_207B_GetErrorInfo` |  |
 | `216B` | SetObjectEntry (DWOBJ) | Stub | 10 | `mon_216B_SetObjectEntry` |  |
 | `222B` | GetAddressArea (GBSIZ) | Stub | 5 | `mon_222B_GetAddressArea` |  |

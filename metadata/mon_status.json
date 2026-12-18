@@ -8,7 +8,7 @@
     "IN_PROGRESS": 119,
     "NOT_IMPLEMENTED": 105
   },
-  "mismatch_count": 0,
+  "mismatch_count": 1,
   "handlers": [
     {
       "octal": "0B",
@@ -2081,11 +2081,13 @@
       "param_count": null,
       "handler": "mon_201B_HDLCfunction",
       "source_file": "src/handlers/mon_201B_HDLCfunction.c",
-      "loc": 10,
+      "loc": 33,
       "has_stub_marker": true,
-      "is_stub_body": true,
+      "is_stub_body": false,
       "has_evidence": false,
-      "notes": [],
+      "notes": [
+        "MISMATCH: registered NOT_IMPLEMENTED but handler has real code (33 code lines) - dispatcher skips it, so the code never runs"
+      ],
       "description": "Performs various HDLC functions. A HDLC is a high-level data link to another computer. You may send"
     },
     {

@@ -3708,6 +3708,52 @@ static inline MonResult mon_nd100_200B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 201B HDLCfunction (metadata/calls/201B_HDLCfunction.yaml) -------------------------------------------- */
+typedef struct MonArgs_201B {
+    uint32_t Func;
+    uint32_t DevNo;
+    uint32_t USize;
+    uint32_t MSize;
+    uint32_t Status;
+} MonArgs_201B;
+MonResult mon_work_201B_HDLCfunction(MonContext *ctx, MonArgs_201B *a);
+
+static inline int mon_fetch_nd100_201B(MonNd100 *c, MonArgs_201B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->Func = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->DevNo = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
+    a->USize = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 3u)));
+    a->MSize = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 4u)));
+    return 0;
+}
+static inline void mon_return_nd100_201B(MonContext *ctx, MonNd100 *c, const MonArgs_201B *a, MonResult r)
+{
+    (void)ctx; (void)r;
+    c->skip = 0;                           /* no skip return for this call */
+    c->a = (uint16_t)a->Status;
+}
+static inline MonResult mon_nd100_201B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_201B a;
+    a.Func = 0;
+    a.DevNo = 0;
+    a.USize = 0;
+    a.MSize = 0;
+    a.Status = 0;
+    const int e = mon_fetch_nd100_201B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_201B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_201B_HDLCfunction(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_201B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 205B Debug (metadata/calls/205B_Debug.yaml) --------------------------------------------------- */
 typedef struct MonArgs_205B {
     uint32_t Function;
