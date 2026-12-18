@@ -2922,6 +2922,58 @@ static int run_set_error_device(const Fields* f, const char* text, char* why, si
     return MON_COMMAND_DONE;
 }
 
+/* SET-ERROR-DEVICE and GET-ERROR-DEVICE through 70B from an ND-100 program (UE-FUNC-C START gives
+ * "SET-ERROR-DEVICE   37", its own terminal on sintranx). Lane 2, SYSTEM, nd-lang probe MSED
+ * (docs/measurements/xmsg-200b-plan-2026-12-18.md section 10): every case back at P+1 with A D T X as loaded.
+ * SET of 1 (the console, the probe's own terminal) or 37: nothing printed, GET then gives that number; SET of
+ * 200 or 0: "ILLEGAL UNIT" with no CR LF and the device kept; SET X: CR LF ILLEGAL PARAMETER CR LF; SET with no
+ * number asked "LOGICAL UNIT NUMBER: " (not built here). Which other numbers SINTRAN takes depends on its device
+ * table and was not measured: they stop by name, except the program's own terminal (as 1 was for the probe). */
+static int set_error_device_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    long n;
+    memset(&f, 0, sizeof f);
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(why, why_max, "SET-ERROR-DEVICE through 70B by another user than SYSTEM (not measured)");
+    if (cut(params ? params : "", &f) != 0 || f.n > 1)
+        return no(why, why_max, "SET-ERROR-DEVICE through 70B with more than one parameter (not measured)");
+    if (f.n == 0 || f.f[0][0] == '\0')
+        return no(why, why_max, "SET-ERROR-DEVICE through 70B with no number (SINTRAN asks LOGICAL UNIT NUMBER:)");
+    if (!decimal(field(&f, 0), &n)) {
+        const char* q = field(&f, 0);
+        const bool digits_b = strspn(q, "0123456789") > 0 && strcmp(q + strspn(q, "0123456789"), "B") == 0;
+        if (strcmp(q, "37B") == 0) {   /* MSED case 9: 37B (31) gave ILLEGAL UNIT */
+            mon_command_put_text("ILLEGAL UNIT");
+            return MON_COMMAND_DONE;
+        }
+        if (digits_b) return no(why, why_max, "SET-ERROR-DEVICE through 70B with an octal number (only 37B measured)");
+        return refuse(MON_ERR_ILLEGAL_PARAMETER);
+    }
+    if (n == 0 || n == 200) {
+        mon_command_put_text("ILLEGAL UNIT");
+        return MON_COMMAND_DONE;
+    }
+    if (n != 1 && n != 37 && n != (long)mon_session()->terminal_no)
+        return no(why, why_max, "SET-ERROR-DEVICE through 70B of a unit whose answer was not measured");
+    mon_error_device_set((uint16_t)n);
+    return MON_COMMAND_DONE;
+}
+
+/* GET-ERROR-DEVICE through 70B: "ERROR DEVICE:" and the number in 7 places, no CR LF (MSED). */
+static int get_error_device_from_program(const char* params, char* why, size_t why_max) {
+    char line[64];
+    uint16_t dev;
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n > 0)
+        return no(why, why_max, "GET-ERROR-DEVICE through 70B with a parameter (not measured)");
+    if (!mon_error_device_get(&dev))
+        return no(why, why_max, "GET-ERROR-DEVICE before SET-ERROR-DEVICE (SINTRAN's own value not measured)");
+    snprintf(line, sizeof line, "ERROR DEVICE:%7u", (unsigned)dev);
+    mon_command_put_text(line);
+    return MON_COMMAND_DONE;
+}
+
 /* GET-ERROR-DEVICE: "ERROR DEVICE:      1" with no empty line before it, the prompt. */
 static int run_get_error_device(const Fields* f, const char* text, char* why, size_t why_max) {
     char line[64];
@@ -3850,8 +3902,8 @@ static const Row rows[] = {
     {"STOP-RT-ACCOUNT", PROMPT, NULL, run_stop_rt_account, {"RT PROGRAM:"}, false, false, NULL, JOB_NOT_MEASURED,
      false},
     {"BATCH", PROMPT, NULL, run_batch, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"SET-ERROR-DEVICE", PROMPT, NULL, run_set_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"GET-ERROR-DEVICE", PROMPT, NULL, run_get_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"SET-ERROR-DEVICE", PROMPT | MON_DOOR_70B_ND100, set_error_device_from_program, run_set_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"GET-ERROR-DEVICE", PROMPT | MON_DOOR_70B_ND100, get_error_device_from_program, run_get_error_device, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-INITIAL-COMMANDS", PROMPT, NULL, run_list_initial_commands, {"OUTPUT FILE: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"DISABLE-ESCAPE-FUNCTION", PROMPT | MON_DOOR_70B_ND100, disable_escape_from_program, run_disable_escape, {"TERMINAL NUMBER: "}, false, false, NULL,

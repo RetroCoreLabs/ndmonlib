@@ -5683,6 +5683,41 @@ static void test_nd100_round31(void) {
     mon_session_set_terminal(mon_session(), was);
 }
 
+/* 70B SET-ERROR-DEVICE and GET-ERROR-DEVICE from an ND-100 program, as SYSTEM (nd-lang probe MSED on lane 2,
+ * docs/measurements/xmsg-200b-plan-2026-12-18.md section 10; UE-FUNC-C START gives "SET-ERROR-DEVICE   37"). Every
+ * case back at P+1 with A D T X as loaded. SET of 1 or 37: nothing printed; GET: "ERROR DEVICE:" and the number in
+ * 7 places, no CR LF; SET of 200 or 0: "ILLEGAL UNIT" with no CR LF, the device kept; SET X: CR LF ILLEGAL PARAMETER
+ * CR LF. */
+static void test_nd100_msed(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 70B SET-ERROR-DEVICE and GET-ERROR-DEVICE from a program (MSED, lane 2) ==\n");
+    mon_file_table_set_console(&in503_console);
+    char was_user[sizeof mon_session()->user];
+    snprintf(was_user, sizeof was_user, "%s", mon_session()->user);
+    snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+    static const struct { const char* text; const char* out; } cases[] = {
+        {"SET-ERROR-DEVICE 1'", ""},
+        {"GET-ERROR-DEVICE'", "ERROR DEVICE:      1"},
+        {"SET-ERROR-DEVICE   37'", ""},
+        {"GET-ERROR-DEVICE'", "ERROR DEVICE:     37"},
+        {"SET-ERROR-DEVICE 200'", "ILLEGAL UNIT"},
+        {"GET-ERROR-DEVICE'", "ERROR DEVICE:     37"},
+        {"SET-ERROR-DEVICE 0'", "ILLEGAL UNIT"},
+        {"SET-ERROR-DEVICE X'", "\r\nILLEGAL PARAMETER\r\n"},
+        {"SET-ERROR-DEVICE 1'", ""},
+        {"GET-ERROR-DEVICE'", "ERROR DEVICE:      1"},
+    };
+    for (size_t k = 0; k < sizeof cases / sizeof cases[0]; k++) {
+        out_len = 0; out_text[0] = '\0';
+        MonResult r = nd100_70B_at(&ctx, &c, cases[k].text, 0);
+        char what[96];
+        snprintf(what, sizeof what, "MSED %02u: 70B %s", (unsigned)(k + 1u), cases[k].text);
+        check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 03200 && c.d == 1 && c.t == 2 &&
+                  c.x == 3 && strcmp(out_text, cases[k].out) == 0, what);
+    }
+    snprintf(mon_session()->user, sizeof mon_session()->user, "%s", was_user);
+}
+
 /* Lane 2, nd-lang probes MQXA to MQXE and MQYA (docs/measurements/moncall-104b-67b-monb1-2026-12-14.md):
  * 104B with a count of 0 and unit type 0, 5 or 177777B came back at once at P+1 with A D T X as loaded;
  * 67B with T another terminal of the pack where nobody was logged in (7, 44B, 45B, 47B) gave the skip,
@@ -6218,6 +6253,7 @@ static void test_503B_as_sintran(void) {
     test_nd100_167B();
     test_nd100_70B_questions();
     test_nd100_round31();
+    test_nd100_msed();
     test_nd100_monb1_round1();
     test_nd100_120B_at_pointer_sets_end();
     test_503B_strategy_1_next_breaks();
