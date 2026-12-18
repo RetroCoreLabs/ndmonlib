@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M165 - IDB-XREF prints its XMSG status as a 0 byte where lane 2 printed 2 (open, 2026-12-18)
+## M165 - IDB-XREF prints its XMSG status as a 0 byte where lane 2 printed 2 (closed, 2026-12-18: the floating-point size, not a MON call)
 
 IDB-XREF now runs to its end on sintranx (XSNAM A-XREF-OUT and XSLET to A-DBSERV-IN, both with a length field
 that counts the whole letter, built from nd-lang probes MXTA and MXTB). It prints `Error when connecting to DBSERV
@@ -24,6 +24,15 @@ both. The only answers that differ are the message number (161616B / 161610B), t
 random part changing; sintranx 020300B). So the digit comes from one of those three (or from the program's own
 memory). NOT VALIDATED which: bits 9-11 of XFRCV's A are 2 on every lane-2 run and 0 on sintranx, which fits, but
 the code that makes the digit has not been read and lane 2 always gave port 9, so the port was never varied.
+
+Settled 2026-12-18. Memory dumps of the program (ND100X_GUEST_MON_DUMP) at the second XFREL and at the OutByte of
+the digit, lane 2 against sintranx: at XFREL only the message number, the port and XFRCV's A differ; at the digit
+the text buffers hold `2` (062B) on lane 2 and 0 on sintranx, while no variable of the program differs. So the
+answers of the monitor calls are not the cause. The program turns the number into text with floating-point
+instructions (NLZ, FDV, DNZ are in it). Run on sintranx with SINTRANX/settings/ND100.json: cpu 120 fpu 32 prints
+`2`, cpu 100 fpu 32 prints `2`, cpu 120 fpu 48 prints the 0 byte. IDB-XREF is built for the 32-bit floating
+point of the lane-2 machine (ND5000.ini, fpp 32); the test root runs it on the default 48 bits. Nothing to build in
+ndmonlib; which floating-point size the test root should have is the test-system lane's setting.
 
 ## M164 - 135B WaitForRestart: the registers after the call, and every other restart, are not measured (open, 2026-12-18)
 
