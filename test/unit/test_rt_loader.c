@@ -192,6 +192,8 @@ static void load_dialogue(void) {
         file[sizeof file - 3u] = (uint8_t)(c >> 8);
         file[sizeof file - 2u] = (uint8_t)c;
     }
+    char old_root[sizeof mon_system()->sintran_root];
+    snprintf(old_root, sizeof old_root, "%s", mon_system()->sintran_root);
     check(mkdtemp(root) != NULL, "a test root");
     snprintf(path, sizeof path, "%s/SYSTEM", root);
     (void)mkdir(path, 0755);
@@ -268,6 +270,7 @@ static void load_dialogue(void) {
         check(mon_rt_find("TPROG") && mon_rt_find("TPROG")->initial.segment1 == got, "SEGMENT ONE 2529 is that segment");
         type("EXIT-LOADER", MON_RT_LOADER_EXIT, NL);
     }
+    mon_config_set_sintran_root(old_root);   /* the root before this test: the loader writes to the root after each line */
     snprintf(path, sizeof path, "rm -rf '%s'", root);
     if (system(path) != 0) printf("could not remove %s\n", root);
 }
@@ -490,6 +493,8 @@ static void cosmos_modes(void) {
     char root[] = "/tmp/ndmonlib-rtcos-XXXXXX";
     char path[600], why[300], want[200];
     unsigned seg_f = 0, seg_x = 0, seg_s = 0;
+    char old_root[sizeof mon_system()->sintran_root];
+    snprintf(old_root, sizeof old_root, "%s", mon_system()->sintran_root);
     check(mkdtemp(root) != NULL, "a test root");
     snprintf(path, sizeof path, "%s/SYSTEM", root);
     (void)mkdir(path, 0755);
@@ -703,6 +708,7 @@ static void cosmos_modes(void) {
     mon_rt_forget();
     mon_segments_forget();
     read_binary_no_segment();
+    mon_config_set_sintran_root(old_root);   /* the root before this test: the loader writes to the root after each line */
     snprintf(path, sizeof path, "rm -rf '%s'", root);
     if (system(path) != 0) printf("could not remove %s\n", root);
 }
@@ -876,9 +882,120 @@ static void small_letters(void) {
     type("exit", MON_RT_LOADER_EXIT, NULL);
 }
 
+
+/* Feeds one loader line; its console text is not compared here. */
+static MonRtLoaderNext feed(const char* line) {
+    char why[300] = "";
+    const MonRtLoaderNext r = mon_rt_loader_line(line, why, sizeof why);
+    if (r == MON_RT_LOADER_STOP) printf("  stopped at %s: %s\n", line, why);
+    n = 0;
+    out[0] = '\0';
+    return r;
+}
+
+/* The RT LOADER's work is there after a new start (Ronny's answer to question 27 of 2026-12-18: option 1, a file
+ * of ndmonlib's own under the root's SINTRANX folder, written on each change and read at start; nd-lang
+ * docs/measurements/rt-loader-files-2026-12-18.md). Lane 2, runs RTP1 to RTP4 of that page: after SINTRAN III
+ * was started again from the pack the loader had written, WHAT-IS still knew the declared program and the
+ * segment name, LIST-RT-DESCRIPTION showed the same INITIAL line, ACTUAL 0B 0B 0B 0B 0 0B (the actual priority
+ * 50B before the new start), START ADDRESS 0B, CPU time 0 and registers 0, and RT started the program. */
+static void kept_between_starts(void) {
+    char root[] = "/tmp/ndmon-rtkeep-XXXXXX", path[300], why[300], old_root[sizeof mon_system()->sintran_root];
+    /* T2 of load_dialogue: one word, 7, at address 0, no MAIN */
+    uint8_t t2[] = {017, 001, 0000, 0007, 021, 0, 0, 023};
+    const unsigned c = (0u - (017u + 001u + 7u + 021u)) & 0xffffu;
+    struct stat st;
+    t2[5] = (uint8_t)(c >> 8);
+    t2[6] = (uint8_t)c;
+    snprintf(old_root, sizeof old_root, "%s", mon_system()->sintran_root);
+    check(mkdtemp(root) != NULL, "a test root for the kept work");
+    snprintf(path, sizeof path, "%s/SYSTEM", root);
+    (void)mkdir(path, 0755);
+    snprintf(path, sizeof path, "%s/USERS.JSON", root);
+    FILE* f = fopen(path, "w");
+    if (f) {
+        fputs("{\"users\": [{\"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0}]}", f);
+        fclose(f);
+    }
+    snprintf(path, sizeof path, "%s/SYSTEM/T2.BRF", root);
+    f = fopen(path, "wb");
+    if (f) {
+        fwrite(t2, 1, sizeof t2, f);
+        fclose(f);
+    }
+    mon_config_set_sintran_root(root);
+    mon_config_set_current_user("SYSTEM");
+    snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+    mon_segments_forget();
+    mon_rt_forget();
+
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for the kept work");
+    n = 0;
+    out[0] = '\0';
+    check(feed("NEW-SEGMENT RTPSEG,2,,,") == MON_RT_LOADER_MORE, "NEW-SEGMENT RTPSEG");
+    check(feed("DECLARE-PROGRAM RTPA") == MON_RT_LOADER_MORE && feed("") == MON_RT_LOADER_MORE, "DECLARE-PROGRAM RTPA");
+    check(feed("LOAD T2,RTPSEG,") == MON_RT_LOADER_MORE, "LOAD T2 on RTPSEG");
+    check(feed("END-LOAD") == MON_RT_LOADER_MORE, "END-LOAD");
+    check(feed("CHANGE-RT-DESCRIPTION RTPA,50,RTPSEG,,,2,,") == MON_RT_LOADER_MORE, "CHANGE-RT-DESCRIPTION RTPA");
+    /* declared only, as REGSA in RTP1: WHAT-IS still knew it after the new start (RTP2) */
+    check(feed("DECLARE-PROGRAM RTPB") == MON_RT_LOADER_MORE && feed("") == MON_RT_LOADER_MORE, "DECLARE-PROGRAM RTPB");
+    check(feed("EXIT-LOADER") == MON_RT_LOADER_EXIT, "EXIT-LOADER");
+
+    const MonRtProgram* a = mon_rt_find("RTPA");
+    const MonRtSegment* s = mon_rt_segment_named("RTPSEG");
+    check(a && s, "RTPA and RTPSEG are there before the new start");
+    if (!a || !s) goto done;
+    const MonRtLine initial = a->initial;
+    const unsigned address = a->address, start = a->start_address, number = s->number, ring = s->ring;
+    const unsigned address_b = mon_rt_find("RTPB") ? mon_rt_find("RTPB")->address : 0u;
+    snprintf(path, sizeof path, "%s/SINTRANX/" MON_RT_STORE_FILE, root);
+    check(stat(path, &st) == 0, "the loader's work is written under the root's SINTRANX folder");
+
+    /* RT gave it an actual line and the run state; a new start keeps none of that */
+    mon_rt_find("RTPA")->actual = initial;
+    mon_rt_find("RTPA")->started = 1;
+    mon_rt_find("RTPA")->cpu_units = 5u;
+    mon_rt_find("RTPA")->regs[0] = 1u;
+
+    mon_rt_forget();   /* a new start: the table is read again from the root */
+    a = mon_rt_find("RTPA");
+    s = mon_rt_segment_named("RTPSEG");
+    check(a != NULL, "RTPA is there after the new start");
+    check(mon_rt_find("RTPB") && mon_rt_find("RTPB")->address == address_b, "RTPB (declared only) is there, same address");
+    check(s != NULL, "RTPSEG is there after the new start");
+    if (!a || !s) goto done;
+    check(a->address == address, "RTPA keeps its RT description address");
+    check(memcmp(&a->initial, &initial, sizeof initial) == 0, "RTPA keeps its INITIAL line");
+    check(a->start_address == start, "RTPA keeps its start address");
+    check(a->actual.segment1 == 0u && a->actual.segment2 == 0u && a->actual.npit == 0u && a->actual.apit == 0u &&
+              a->actual.ring == 0u && a->actual.priority == 0u,
+          "RTPA's ACTUAL line is 0B 0B 0B 0B 0 0B after the new start (RTP4)");
+    check(a->state == MON_RT_PASSIVE && !a->started && !a->running && a->cpu_units == 0u && a->regs[0] == 0u,
+          "RTPA is PASSIVE, never started, CPU time 0, registers 0 after the new start (RTP4)");
+    check(s->number == number && s->ring == ring && s->brf_count == 1u && strcmp(s->brf[0], "T2") == 0,
+          "RTPSEG keeps its number, ring and BRF list");
+    check(s->image.words && s->image.loaded && s->image.words[0] == 7u, "RTPSEG keeps its words");
+    check(mon_rt_find("RTPA")->initial.segment1 == number, "SEGMENT ONE is still RTPSEG");
+
+done:
+    mon_rt_forget();
+    mon_config_set_sintran_root(old_root);
+    mon_segments_forget();
+    mon_rt_forget();
+    snprintf(path, sizeof path, "rm -rf '%s'", root);
+    if (system(path) != 0) printf("could not remove %s\n", root);
+}
+
 int main(void) {
+    /* An empty root of the tests' own: the loader writes its work to the root after each line
+     * (kept_between_starts), and a root that does not exist stops the line by name. */
+    char root[] = "/tmp/ndmon-rtl-main-XXXXXX", rm[64];
+    if (!mkdtemp(root)) {
+        printf("rt_loader: no test root\n");
+        return 1;
+    }
     mon_init();   /* the console session is the one served */
-    snprintf(mon_system()->sintran_root, sizeof mon_system()->sintran_root, "%s", "/nonexistent-ndmonlib-rt-test");
+    snprintf(mon_system()->sintran_root, sizeof mon_system()->sintran_root, "%s", root);
     mon_segments_forget();
     mon_rt_forget();
     mon_file_table_set_console(&io);
@@ -894,7 +1011,10 @@ int main(void) {
     small_letters();
     unfix();
     page_table_two();
+    kept_between_starts();
     mon_file_table_set_console(NULL);
+    snprintf(rm, sizeof rm, "rm -rf '%s'", root);
+    if (system(rm) != 0) printf("could not remove %s\n", root);
     printf("rt_loader: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

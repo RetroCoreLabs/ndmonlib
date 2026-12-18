@@ -94,9 +94,6 @@ its end in sintranx. Still open, each stops by name:
   code for this was not read. DSDS and DSBS now start in sintranx and end at a protect violation after their MON 33B
   (M161), so DS-BACKUP still prints "041102B: Unknown name (of server or system)".
 - SET-PAGE-TABLE 0 and 3, protection bits other than RF, WP, and other alternative page tables were not measured.
-- The RT LOADER's segments and RT descriptions are not kept from one sintranx start to the next: after the load
-  file had run in one start, `LIST-RT-DESCRIPTION DSDS` in the next start gave ILLEGAL PARAMETER. On SINTRAN III
-  they stay (they are written to the segment file and the RT description table).
 
 ## M157 - 263B GetDeviceType: MTAD lines built; device 1 from an MTAD line open (open, 2026-12-17)
 
@@ -2654,14 +2651,13 @@ programs (DUMMY, XROUT, BAK01, ...) in an order not known; ndmonlib lists only i
 order. Why segment 150B (made by NEW-SEGMENT, nothing loaded) was PARAMETER NO.  3 IS ILLEGAL for
 CHANGE-RT-DESCRIPTION is not known; ndmonlib refuses a segment with nothing loaded the same way.
 
-## M71 - RT descriptions and RT LOADER segments after a new start of SINTRAN III: not measured (open, 2026-12-06)
+## M71 - RT LOADER NEW-SEGMENT: what its first parameter does is not measured (open, 2026-12-06)
 
-The RT LOADER (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md) makes RT descriptions
-and segments; on the real machine they live in SINTRAN III's memory image and segment file.
-Whether they are there after a new start of SINTRAN III was not measured. ndmonlib keeps them in
-MonSystem.rt in memory only (mon_rt.h), so they are gone when the process ends. Also not
-measured: what NEW-SEGMENT does with its first parameter (2529 gave segment 132B; 132 gave no
-answer line and 132B was used), so the dialogue that sets it stops by name until it is.
+The RT LOADER (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md): what NEW-SEGMENT does with its first
+parameter was not measured (2529 gave segment 132B; 132 gave no answer line and 132B was used), so the dialogue that
+sets it stops by name until it is. (That the RT descriptions and the loader's segments are there after a new start
+is measured and built: nd-lang docs/measurements/rt-loader-files-2026-12-18.md, mon_rt_store_save, test
+test_rt_loader kept_between_starts.)
 
 ## M70 - XROUT after a named port closed while its letter was still held: out of order (open, 2026-12-05)
 

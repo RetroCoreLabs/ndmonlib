@@ -1,6 +1,20 @@
 /*
  * mon_rt.c - the RT LOADER's segments and the RT descriptions of RT programs (mon_rt.h), kept in
- * MonSystem.rt, memory only (BUGS.md M71).
+ * MonSystem.rt and, between starts, in the root's SINTRANX folder (BUGS.md M71, M158):
+ *
+ * SINTRANX/RT-LOADER.json:
+ *   {"programs": [{"place": 0, "name": "RTPA", "address": 32768, "start_address": 0,
+ *                  "initial": {"segment1": 90, "segment2": 0, "npit": 1, "apit": 1, "ring": 2, "priority": 40}}],
+ *    "segments": [{"number": 90, "ring": 2, "pages": 1, "name": "RTPSEG", "demand": 0, "background": 0,
+ *                  "pit": 1, "read_fetch_only": 0, "brf": ["T2"],
+ *                  "image": {"loaded": 1, "low": 0, "high": 0, "next": 1}, "upper": {...}}]}
+ * Numbers in decimal, as JSON has it. SINTRANX/RT-LOADER/<number in octal>.WORDS and <number>-UPPER.WORDS:
+ * the segment's 0200000 words (MonRtImage.words), big-endian, for each image that has words.
+ *
+ * Real SINTRAN III keeps the same things on its pack (lane 2, nd-lang docs/measurements/rt-loader-files-2026-12-18.md):
+ * the segment's pages in SEGFIL0:DATA, its segment-table entry in the image copy S3ISGT, the RT description in
+ * the image data page S3IDPIT, and an 8-word name record per RT program and segment name in RTFIL:DATA. That
+ * layout is not copied here (Ronny chose option 1 of question 27).
  *
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 Ronny Hansen
@@ -10,11 +24,29 @@
 #include "mon_session.h"
 #include "mon_xmsg.h"
 
+#include "cJSON.h"
+#include "mon_file_table.h"   /* mon_file_host_load */
+#include "mon_host_files.h"
+#include "mon_path.h"         /* mon_ensure_directory */
+#include "mon_xat.h"          /* mon_json_load_file, mon_json_save_file */
+
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+/* The words of one MonRtImage, as IMAGE_WORDS in mon_rt_brf.c (its calloc). */
+#define IMAGE_WORDS 0200000u
+
+static void store_read(MonRtTable* t);
+
+/* The table; the first use after a start reads what the root keeps (store_read). */
 static MonRtTable* rt(void) {
-    return &mon_system()->rt;
+    MonRtTable* t = &mon_system()->rt;
+    if (!t->store_read && mon_system()->sintran_root[0]) {
+        t->store_read = 1;
+        store_read(t);
+    }
+    return t;
 }
 
 static int no(char* why, size_t why_max, const char* text) {
@@ -141,13 +173,246 @@ int mon_rt_segment_release(unsigned number) {
 }
 
 void mon_rt_forget(void) {
-    const MonRtHost host = rt()->host;
-    for (size_t i = 0; i < rt()->segment_count; i++) {
-        mon_rt_image_free(&rt()->segments[i].image);
-        mon_rt_image_free(&rt()->segments[i].upper);
+    /* not rt(): that would read the root's file only to forget it */
+    MonRtTable* t = &mon_system()->rt;
+    const MonRtHost host = t->host;
+    for (size_t i = 0; i < t->segment_count; i++) {
+        mon_rt_image_free(&t->segments[i].image);
+        mon_rt_image_free(&t->segments[i].upper);
     }
-    memset(rt(), 0, sizeof *rt());
-    rt()->host = host;
+    memset(t, 0, sizeof *t);
+    t->host = host;
+}
+
+/* ---- kept between starts (SINTRANX/RT-LOADER.json) ---- */
+
+static void store_path(char* path, size_t size, const char* tail) {
+    snprintf(path, size, "%s/SINTRANX%s%s", mon_system()->sintran_root, tail[0] ? "/" : "", tail);
+}
+
+static void words_path(char* path, size_t size, unsigned number, int upper) {
+    char tail[64];
+    snprintf(tail, sizeof tail, MON_RT_STORE_DIR "/%o%s.WORDS", number, upper ? "-UPPER" : "");
+    store_path(path, size, tail);
+}
+
+/* FNV-1a over the words: only to see whether they changed since they were written. */
+static uint64_t words_sum(const uint16_t* w) {
+    uint64_t h = 14695981039346656037ull;
+    for (size_t i = 0; i < IMAGE_WORDS; i++) {
+        h = (h ^ (uint64_t)(w[i] >> 8)) * 1099511628211ull;
+        h = (h ^ (uint64_t)(w[i] & 0xffu)) * 1099511628211ull;
+    }
+    return h ? h : 1u;
+}
+
+static unsigned json_unsigned(const cJSON* o, const char* key) {
+    const cJSON* v = cJSON_GetObjectItemCaseSensitive(o, key);
+    return (cJSON_IsNumber(v) && v->valuedouble >= 0.0 && v->valuedouble <= 4294967295.0) ? (unsigned)v->valuedouble : 0u;
+}
+
+static void json_copy(char* dst, size_t size, const cJSON* o, const char* key) {
+    const cJSON* v = cJSON_GetObjectItemCaseSensitive(o, key);
+    snprintf(dst, size, "%s", cJSON_IsString(v) ? v->valuestring : "");
+}
+
+static cJSON* image_json(const MonRtImage* im) {
+    cJSON* e = cJSON_CreateObject();
+    cJSON_AddNumberToObject(e, "loaded", im->loaded);
+    cJSON_AddNumberToObject(e, "low", im->low);
+    cJSON_AddNumberToObject(e, "high", im->high);
+    cJSON_AddNumberToObject(e, "next", im->next);
+    cJSON_AddNumberToObject(e, "words", im->words != NULL);
+    return e;
+}
+
+/* Reads one image: its numbers from the JSON and, when it had words, its .WORDS file. */
+static void image_read(MonRtImage* im, uint64_t* sum, const cJSON* e, unsigned number, int upper) {
+    char path[MON_ROOT_PATH_MAX + 96];
+    uint8_t* p = NULL;
+    size_t len = 0;
+    if (!cJSON_IsObject(e)) return;
+    im->loaded = (int)json_unsigned(e, "loaded");
+    im->low = json_unsigned(e, "low");
+    im->high = json_unsigned(e, "high");
+    im->next = json_unsigned(e, "next");
+    if (!json_unsigned(e, "words")) return;
+    words_path(path, sizeof path, number, upper);
+    if (mon_file_host_load(path, (size_t)IMAGE_WORDS * 2u + 1u, &p, &len) != 0 || len != (size_t)IMAGE_WORDS * 2u) {
+        /* the JSON says it had words and they are not there whole: said, not filled with zeros */
+        fprintf(stderr, "ndmonlib: %s is missing or not %u words; segment %o is kept without its words\n", path,
+                IMAGE_WORDS, number);
+        free(p);
+        im->loaded = 0;
+        return;
+    }
+    im->words = calloc(IMAGE_WORDS, sizeof *im->words);
+    if (im->words) {
+        for (size_t i = 0; i < IMAGE_WORDS; i++) im->words[i] = (uint16_t)((p[2u * i] << 8) | p[2u * i + 1u]);
+        *sum = words_sum(im->words);
+    }
+    free(p);
+}
+
+static void store_read(MonRtTable* t) {
+    char path[MON_ROOT_PATH_MAX + 64];
+    int missing = 0;
+    const cJSON* e;
+    store_path(path, sizeof path, MON_RT_STORE_FILE);
+    cJSON* doc = mon_json_load_file(path, &missing);
+    if (!doc) {
+        if (!missing) fprintf(stderr, "ndmonlib: %s could not be read; the RT LOADER's work starts empty\n", path);
+        return;
+    }
+    cJSON_ArrayForEach(e, cJSON_GetObjectItemCaseSensitive(doc, "programs")) {
+        const unsigned place = json_unsigned(e, "place");
+        const cJSON* in = cJSON_GetObjectItemCaseSensitive(e, "initial");
+        if (place >= MON_RT_PROGRAMS_MAX || t->used[place]) continue;
+        MonRtProgram* p = &t->programs[place];
+        memset(p, 0, sizeof *p);
+        json_copy(p->name, sizeof p->name, e, "name");
+        if (!p->name[0]) continue;
+        p->address = json_unsigned(e, "address");
+        p->start_address = json_unsigned(e, "start_address");
+        p->initial.segment1 = json_unsigned(in, "segment1");
+        p->initial.segment2 = json_unsigned(in, "segment2");
+        p->initial.npit = json_unsigned(in, "npit");
+        p->initial.apit = json_unsigned(in, "apit");
+        p->initial.ring = json_unsigned(in, "ring");
+        p->initial.priority = json_unsigned(in, "priority");
+        /* the run state starts as lane 2 showed it after the new start (RTP4): PASSIVE, ACTUAL 0B 0B 0B 0B 0 0B */
+        p->state = MON_RT_PASSIVE;
+        t->used[place] = 1u;
+    }
+    cJSON_ArrayForEach(e, cJSON_GetObjectItemCaseSensitive(doc, "segments")) {
+        const cJSON* b;
+        if (t->segment_count >= MON_RT_SEGMENTS_MAX) break;
+        MonRtSegment* s = &t->segments[t->segment_count++];
+        memset(s, 0, sizeof *s);
+        s->number = json_unsigned(e, "number");
+        s->ring = json_unsigned(e, "ring");
+        s->pages = json_unsigned(e, "pages");
+        json_copy(s->name, sizeof s->name, e, "name");
+        s->demand = (int)json_unsigned(e, "demand");
+        s->background = (int)json_unsigned(e, "background");
+        s->pit = json_unsigned(e, "pit");
+        s->read_fetch_only = (int)json_unsigned(e, "read_fetch_only");
+        cJSON_ArrayForEach(b, cJSON_GetObjectItemCaseSensitive(e, "brf")) {
+            if (s->brf_count < MON_RT_BRF_MAX && cJSON_IsString(b))
+                snprintf(s->brf[s->brf_count++], MON_RT_FILE_MAX, "%s", b->valuestring);
+        }
+        image_read(&s->image, &s->stored_sum[0], cJSON_GetObjectItemCaseSensitive(e, "image"), s->number, 0);
+        image_read(&s->upper, &s->stored_sum[1], cJSON_GetObjectItemCaseSensitive(e, "upper"), s->number, 1);
+    }
+    cJSON_Delete(doc);
+}
+
+/* Writes one image's words when they changed; 0, or -1 when they could not be written. */
+static int image_write(const MonRtImage* im, uint64_t* sum, unsigned number, int upper) {
+    char path[MON_ROOT_PATH_MAX + 96], tmp[MON_ROOT_PATH_MAX + 104];
+    if (!im->words) return 0;
+    const uint64_t now = words_sum(im->words);
+    if (now == *sum) return 0;
+    words_path(path, sizeof path, number, upper);
+    snprintf(tmp, sizeof tmp, "%s.TMP", path);
+    FILE* f = fopen(tmp, "wb");
+    if (!f) return -1;
+    int ok = 1;
+    for (size_t i = 0; i < IMAGE_WORDS && ok; i++) {
+        const uint8_t b[2] = {(uint8_t)(im->words[i] >> 8), (uint8_t)im->words[i]};
+        ok = fwrite(b, 1, 2, f) == 2;
+    }
+    if (fclose(f) != 0) ok = 0;
+    if (!ok || mon_hf_rename(tmp, path) != 0) {
+        (void)mon_hf_remove(tmp);
+        return -1;
+    }
+    *sum = now;
+    return 0;
+}
+
+/* Removes the .WORDS files of segments the table no longer has (RELEASE-SEGMENT). */
+static void remove_stale_words(const MonRtTable* t) {
+    char dir[MON_ROOT_PATH_MAX + 64], path[MON_ROOT_PATH_MAX + 340];
+    MonHostName* names = NULL;
+    size_t count = 0;
+    store_path(dir, sizeof dir, MON_RT_STORE_DIR);
+    if (mon_hf_names(dir, &names, &count) != 0) return;
+    for (size_t i = 0; i < count; i++) {
+        unsigned number = 0;
+        char rest[16] = "";
+        if (sscanf(names[i], "%o%15s", &number, rest) != 2) continue;
+        if (strcmp(rest, ".WORDS") != 0 && strcmp(rest, "-UPPER.WORDS") != 0) continue;
+        int kept = 0;
+        for (size_t k = 0; k < t->segment_count && !kept; k++) {
+            const MonRtSegment* s = &t->segments[k];
+            kept = s->number == number && (strcmp(rest, ".WORDS") == 0 ? s->image.words != NULL : s->upper.words != NULL);
+        }
+        if (kept) continue;
+        snprintf(path, sizeof path, "%s/%s", dir, names[i]);
+        (void)mon_hf_remove(path);
+    }
+    mon_hf_names_free(names);
+}
+
+int mon_rt_store_save(char* why, size_t why_max) {
+    char path[MON_ROOT_PATH_MAX + 64], tmp[MON_ROOT_PATH_MAX + 72];
+    if (!mon_system()->sintran_root[0]) return 0;
+    MonRtTable* t = rt();
+    store_path(path, sizeof path, "");
+    if (mon_ensure_directory(path) != 0) return no(why, why_max, "the root's SINTRANX folder could not be made");
+    store_path(path, sizeof path, MON_RT_STORE_DIR);
+    if (mon_ensure_directory(path) != 0) return no(why, why_max, "the folder SINTRANX/" MON_RT_STORE_DIR " could not be made");
+    cJSON* doc = cJSON_CreateObject();
+    cJSON* programs = cJSON_AddArrayToObject(doc, "programs");
+    cJSON* segments = cJSON_AddArrayToObject(doc, "segments");
+    for (size_t i = 0; i < MON_RT_PROGRAMS_MAX; i++) {
+        if (!t->used[i]) continue;
+        const MonRtProgram* p = &t->programs[i];
+        cJSON* e = cJSON_CreateObject();
+        cJSON* in;
+        cJSON_AddNumberToObject(e, "place", (double)i);
+        cJSON_AddStringToObject(e, "name", p->name);
+        cJSON_AddNumberToObject(e, "address", p->address);
+        cJSON_AddNumberToObject(e, "start_address", p->start_address);
+        in = cJSON_AddObjectToObject(e, "initial");
+        cJSON_AddNumberToObject(in, "segment1", p->initial.segment1);
+        cJSON_AddNumberToObject(in, "segment2", p->initial.segment2);
+        cJSON_AddNumberToObject(in, "npit", p->initial.npit);
+        cJSON_AddNumberToObject(in, "apit", p->initial.apit);
+        cJSON_AddNumberToObject(in, "ring", p->initial.ring);
+        cJSON_AddNumberToObject(in, "priority", p->initial.priority);
+        cJSON_AddItemToArray(programs, e);
+    }
+    for (size_t i = 0; i < t->segment_count; i++) {
+        MonRtSegment* s = &t->segments[i];
+        if (image_write(&s->image, &s->stored_sum[0], s->number, 0) != 0 ||
+            image_write(&s->upper, &s->stored_sum[1], s->number, 1) != 0) {
+            cJSON_Delete(doc);
+            return no(why, why_max, "a loader segment's words could not be written to SINTRANX/" MON_RT_STORE_DIR);
+        }
+        cJSON* e = cJSON_CreateObject();
+        cJSON* brf = cJSON_AddArrayToObject(e, "brf");
+        cJSON_AddNumberToObject(e, "number", s->number);
+        cJSON_AddNumberToObject(e, "ring", s->ring);
+        cJSON_AddNumberToObject(e, "pages", s->pages);
+        cJSON_AddStringToObject(e, "name", s->name);
+        cJSON_AddNumberToObject(e, "demand", s->demand);
+        cJSON_AddNumberToObject(e, "background", s->background);
+        cJSON_AddNumberToObject(e, "pit", s->pit);
+        cJSON_AddNumberToObject(e, "read_fetch_only", s->read_fetch_only);
+        for (size_t k = 0; k < s->brf_count; k++) cJSON_AddItemToArray(brf, cJSON_CreateString(s->brf[k]));
+        cJSON_AddItemToObject(e, "image", image_json(&s->image));
+        cJSON_AddItemToObject(e, "upper", image_json(&s->upper));
+        cJSON_AddItemToArray(segments, e);
+    }
+    store_path(path, sizeof path, MON_RT_STORE_FILE);
+    snprintf(tmp, sizeof tmp, "%s.TMP", path);
+    const int ok = mon_json_save_file(path, tmp, doc);
+    cJSON_Delete(doc);
+    if (!ok) return no(why, why_max, "SINTRANX/" MON_RT_STORE_FILE " could not be written");
+    remove_stale_words(t);
+    return 0;
 }
 
 /* ---- running RT programs ---- */

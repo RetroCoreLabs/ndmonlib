@@ -1094,7 +1094,7 @@ static bool part_start(const char* w, const char* c) {
     }
 }
 
-MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) {
+static MonRtLoaderNext line_once(const char* line, char* why, size_t why_max) {
     MonRtLoader* l = mon_session() ? *slot() : NULL;
     char word[64];
     size_t len = 0;
@@ -1227,5 +1227,19 @@ MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) 
     }
     if (why && why_max) snprintf(why, why_max, "RT-LOADER: the command %s is not built", word);
     end_loader();
+    return MON_RT_LOADER_STOP;
+}
+
+/* One line, then the loader's work written to the root (mon_rt_store_save): SINTRAN III has it on its pack
+ * after each change, and it is there after a new start (lane 2, nd-lang
+ * docs/measurements/rt-loader-files-2026-12-18.md; Ronny's answer to question 27 of 2026-12-18, option 1). A
+ * line whose work cannot be written stops by name. */
+MonRtLoaderNext mon_rt_loader_line(const char* line, char* why, size_t why_max) {
+    char err[200] = "";
+    const MonRtLoaderNext r = line_once(line, why, why_max);
+    if (mon_rt_store_save(err, sizeof err) == 0) return r;
+    if (r == MON_RT_LOADER_STOP) return r;   /* why says why the line stopped */
+    if (why && why_max) snprintf(why, why_max, "RT-LOADER: %s", err);
+    if (r != MON_RT_LOADER_EXIT) end_loader();
     return MON_RT_LOADER_STOP;
 }

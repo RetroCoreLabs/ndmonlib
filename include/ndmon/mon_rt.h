@@ -26,8 +26,10 @@
  *     memory, so its table is its own: the addresses are MON_RT_TABLE_BASE + 26B * place, a
  *     sintranx/ndmonlib choice, NOT the real numbers (plan-xmsg 5b step 1: only the forms are
  *     copied).
- * Not measured, so not here: whether RT descriptions and loader segments are there after a new
- * start of SINTRAN III (they are kept in memory only; BUGS.md M71), what NEW-SEGMENT does with its
+ * After a new start of SINTRAN III the RT descriptions and the loader segments are there again (lane 2,
+ * runs RTP1 to RTP4, nd-lang docs/measurements/rt-loader-files-2026-12-18.md): ndmonlib keeps them in
+ * the root's SINTRANX folder (mon_rt_store_save; Ronny's answer to question 27 of 2026-12-18, option 1).
+ * Not measured, so not here: what NEW-SEGMENT does with its
  * first parameter (2529 gave 132B; 132 typed gave no answer line and segment 132B was used).
  *
  * New XMSG-era code: self-contained, uses only mon_system() and the segment numbers of
@@ -58,6 +60,11 @@ extern "C" {
 /* The address of place 0 in ndmonlib's own RT description table (see above: not SINTRAN's). */
 #define MON_RT_TABLE_BASE 0100000u
 #define MON_RT_DESCRIPTION_WORDS 026u   /* 5RTSI, as MON_RT_WORDS in mon_session.h */
+
+/* The RT LOADER's work kept between starts (question 27, option 1): this file and, for each loader
+ * segment's words, files in the folder MON_RT_STORE_DIR, both in the root's SINTRANX folder (mon_rt.c). */
+#define MON_RT_STORE_FILE "RT-LOADER.json"
+#define MON_RT_STORE_DIR "RT-LOADER"
 
 /* The state LIST-RT-DESCRIPTION shows (lane 2: PASSIVE before RT and after ABORT or the end,
  * IN TIME QUEUE while CHATSER waited). */
@@ -143,6 +150,8 @@ typedef struct MonRtSegment {
     MonRtImage upper;          /* the words from 200000B up: READ-PROGFILE's second bank (see mon_rt_loader.c) */
     int read_fetch_only;       /* protection bits RF: no write permit (WRITE-SEGMENT SEG. PROT RF, not RFW;
                                 * LIST-SEGMENT RPM FPM without WPM; lane 2, the same section) */
+    uint64_t stored_sum[2];    /* the sums of image and upper as last written to the root (mon_rt_store_save),
+                                * so that words that did not change are not written again; 0: not written */
 } MonRtSegment;
 
 typedef struct MonRtTable {
@@ -151,6 +160,7 @@ typedef struct MonRtTable {
     MonRtSegment segments[MON_RT_SEGMENTS_MAX];
     size_t segment_count;
     MonRtHost host;            /* kept by mon_rt_forget */
+    int store_read;            /* 1 once the root's MON_RT_STORE_FILE was read after the last start */
 } MonRtTable;
 
 /* ---- RT descriptions ---- */
@@ -192,8 +202,21 @@ int mon_rt_segment_add_brf(unsigned number, const char* file, char* why, size_t 
 /* RELEASE-SEGMENT: 0 when freed, -1 when no loader segment has that number (SEGMENT NOT USED). */
 int mon_rt_segment_release(unsigned number);
 
-/* Forgets every RT description and loader segment (a new start). */
+/* Forgets every RT description and loader segment (a new start). The next use of the table reads
+ * what the root keeps (MON_RT_STORE_FILE) again, as SINTRAN III finds the loader's work on its pack
+ * after a new start (lane 2, nd-lang docs/measurements/rt-loader-files-2026-12-18.md). */
 void mon_rt_forget(void);
+
+/* Writes the RT LOADER's work to the root's SINTRANX folder: MON_RT_STORE_FILE with the RT
+ * descriptions and the loader segments, and in MON_RT_STORE_DIR the words of each segment whose
+ * words changed since they were last written. What is written is what lane 2 found again after a
+ * new start (rt-loader-files-2026-12-18.md): each program's name, address, INITIAL line and start
+ * address, and each segment whole. The run state (ACTUAL line, started, CPU time, registers, REPEAT,
+ * RTOFF, the starting user, the account block, termination handling) is not written: lane 2 showed
+ * ACTUAL 0B, CPU time 0 and registers 0 after the new start; for RTOFF, the account block and
+ * termination handling it was not measured. 0 when written or when no SINTRAN root is set; -1 with
+ * why when a file could not be written. */
+int mon_rt_store_save(char* why, size_t why_max);
 
 /* ---- running RT programs (the host) ---- */
 
