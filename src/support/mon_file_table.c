@@ -5967,7 +5967,7 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
     if (r) return r;
     if (info_host_path(owner, found, path, sizeof path) != 0)
         return delete_stop(why, why_max, "215B: the host file went away");
-    /* A caller other than SYSTEM (nd-lang probe MONOT as user LANE2, lane2-commands OTH1 and OTH3,
+    /* A caller other than SYSTEM (nd-lang probe MOTHU as user LANE2, lane2-commands OTH1 and OTH3,
      * docs/measurements/215b-105b-other-user-2026-12-18.md): its own files, free entries (247B) and indexes past
      * its blocks (305B) as SYSTEM gets them; another user's file whose tier for the caller has no letter gives
      * 111B NOT READ ACCESS (SINTRAN:DATA public none, (RONNY)TEST:SYMB public none and friends only), public W

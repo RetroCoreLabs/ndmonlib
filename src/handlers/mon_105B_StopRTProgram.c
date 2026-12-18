@@ -39,7 +39,7 @@ MonResult mon_work_105B_StopRTProgram(MonContext* ctx, MonArgs_105B* a) {
         /* nd-lang probe RTSA on lane 2 (user SYSTEM on terminal 1, docs/measurements/core-round32-2026-12-14.md):
          * 105B with RTProgram 0 from a background program printed "ERROR 00 AT 5; ILLEGAL MONITOR CALL", "105",
          * and the error device logged "Illegal monitor call", "Monitor call number...105B"; the program ended.
-         * UE-PSERVER-C03 gives this call at 146251B. User LANE2 got the same (nd-lang probe MONOT row j, runs OTH1
+         * UE-PSERVER-C03 gives this call at 146251B. User LANE2 got the same (nd-lang probe MOTHU row j, runs OTH1
          * and OTH3, docs/measurements/215b-105b-other-user-2026-12-18.md): SYSTEM, which has every privilege, and a
          * plain user both, so the user is not what decides it. An RT description's address is not measured. */
         if (address == 0u) {

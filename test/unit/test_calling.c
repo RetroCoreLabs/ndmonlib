@@ -3830,7 +3830,7 @@ static void test_105B_124B(void)
           "105B of an RT description from a program that is not an RT program stops by name (not measured)");
     /* nd-lang probe RTSA on lane 2 (SYSTEM, docs/measurements/core-round32-2026-12-14.md): 105B with
      * RTProgram 0 from a background program ends it with ERROR 00 ILLEGAL MONITOR CALL; the call of
-     * UE-PSERVER-C03 at 146251B. User LANE2 (not SYSTEM, probe MONOT row j, lane2-commands OTH1,
+     * UE-PSERVER-C03 at 146251B. User LANE2 (not SYSTEM, probe MOTHU row j, lane2-commands OTH1,
      * docs/measurements/215b-105b-other-user-2026-12-18.md): the same, ERROR 00 AT 54 and the error device's lines. */
     char saved_user[sizeof ses->user];
     memcpy(saved_user, ses->user, sizeof saved_user);

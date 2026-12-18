@@ -3042,7 +3042,7 @@ static void test_nd100_215B(void) {
     r = nd100_215(&ctx, &c, 01000, 0);
     check(r == MON_ERROR && ctx.halt_requested, "ND-100 215B directory 2: not measured, stops by name (M108)");
 
-    /* A file another terminal has open (nd-lang lane2-commands/OTH2-OTH5, probe MONOT row g, docs/measurements/
+    /* A file another terminal has open (nd-lang lane2-commands/OTH2-OTH5, probe MOTHU row g, docs/measurements/
      * 215b-105b-other-user-2026-12-18.md): SYSTEM on terminal 39 held OPENX:DATA open for writing, SYSTEM on
      * terminal 1 read header 150047B (bits 15, 14, 12 and terminal 39 = 047B in the low byte, not its background
      * program BAK02), current opens 1; after terminal 39's LOGOUT 110000B and 0 opens. */
@@ -3082,7 +3082,7 @@ static void test_nd100_215B(void) {
         mon_session_remove(&s39);
     }
 
-    /* A user other than SYSTEM (nd-lang lane2-commands/OTH1, OTH3, probe MONOT, user LANE2): its own file as SYSTEM
+    /* A user other than SYSTEM (nd-lang lane2-commands/OTH1, OTH3, probe MOTHU, user LANE2): its own file as SYSTEM
      * reads it; a free entry 247B; past its object block 305B; another user's file whose tier for the caller has no
      * letter 111B NOT READ ACCESS, the buffer not written (SINTRAN:DATA public none; (RONNY) public none, friends
      * only); public W only and public R only: the entry. Other letters alone were not measured: stop by name. */
