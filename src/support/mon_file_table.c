@@ -180,19 +180,25 @@ void mon_file_session_gone(const MonSession* gone) {
 
 void mon_file_table_init(void) {
     memset(mon_system()->reservations, 0, sizeof(mon_system()->reservations));
-    for (int i = 0; i < FILE_TABLE_SIZE; i++) share_release(&mon_session()->open_files[i]);
+    /* A file still open in the table is closed on the host before the table is emptied. A host calls
+     * mon_init (which opens the terminal's scratch file) and then this again (nd100x does); emptying
+     * the table without closing dropped the scratch file's host handle (LeakSanitizer, nd100x CI at
+     * ndmonlib 8530406). The file itself stays on the disc, as it did. */
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        OpenFileEntry* e = &mon_session()->open_files[i];
+        if (e->in_use && e->host_file) {
+            mon_hf_close(e->host_file);
+            e->host_file = NULL;
+        }
+        share_release(e);
+    }
     memset(mon_session()->open_files, 0, sizeof(mon_session()->open_files));
     /* Note: Don't reset mon_session()->console - it's an external hook that persists across init */
     mon_log(MON_LOG_INFO, "MON file table initialized");
 }
 
 void mon_file_table_reset(void) {
-    /* Close any open host files */
-    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-        if (mon_session()->open_files[i].in_use && mon_session()->open_files[i].host_file) {
-            mon_hf_close(mon_session()->open_files[i].host_file);
-        }
-    }
+    /* Closes any open host files, then empties the table */
     mon_file_table_init();
 }
 

@@ -55,6 +55,17 @@ static int conversation_end(MonFaSeatCarrier *c, const char *text) {
     return FA_STORAGE_PENDING;
 }
 
+/* The seat's open file closed in the seat's own session, where storage_run opened it: closed in the
+ * session served at the time, the number named another table's entry and the seat's host file stayed
+ * open (LeakSanitizer, test_fa_service). */
+static void seat_close_file(MonFaSeatCarrier *c) {
+    if (c->file_number == 0) return;
+    MonSession *before = c->session_ready ? mon_session_serve(&c->session) : NULL;
+    (void)mon_file_close(c->file_number);
+    if (before) (void)mon_session_serve(before);
+    c->file_number = 0;
+}
+
 /* ---- the carrier: cosmos::server's deliver ------------------------------------------------ */
 
 /* carrier_ref is the client's magic number (fa_server_letter was given it, so a repeated letter
@@ -459,7 +470,7 @@ void mon_fa_service_stop(MonFaService *s) {
     if (s->phase == MON_FA_SVC_STOPPED || !s->k) return;
     for (unsigned i = 0; i < MON_FA_SEATS; i++) {
         MonFaSeatCarrier *c = &s->carrier[i];
-        if (c->file_number != 0) (void)mon_file_close(c->file_number);
+        seat_close_file(c);
         if (c->port != 0u) (void)mon_xmsg_close(s->k, MON_FA_TASK, (int32_t)c->port);
         memset(c, 0, sizeof *c);
     }
@@ -495,7 +506,7 @@ static int after_server(MonFaService *s, const char **why) {
         MonFaSeatCarrier *c = &s->carrier[i];
         if (!c->ending) continue;
         const uint16_t conv = s->seats[i].conversation;
-        if (c->file_number != 0) (void)mon_file_close(c->file_number);
+        seat_close_file(c);
         /* A later message to the closed port stops by name in the network layer (BUGS.md M79). */
         if (c->port != 0u) (void)mon_xmsg_close(s->k, MON_FA_TASK, (int32_t)c->port);
         fa_server_forget(&s->server, i);

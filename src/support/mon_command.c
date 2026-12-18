@@ -1074,8 +1074,10 @@ void mon_command_put_line(MonCommandLines* lines, const char* s) {
         return;
     }
     len = strlen(s);
-    if (lines->n + len > lines->cap) {
-        const size_t cap = (lines->n + len) * 2u;
+    /* one byte more for the NUL after the text: buf is a C string after every line (callers search it with
+     * strstr; without the NUL that read past the end, AddressSanitizer in test_fa_client) */
+    if (lines->n + len + 1u > lines->cap) {
+        const size_t cap = (lines->n + len + 1u) * 2u;
         char* p = realloc(lines->buf, cap);
         if (!p) {
             lines->no_memory = 1;
@@ -1086,6 +1088,7 @@ void mon_command_put_line(MonCommandLines* lines, const char* s) {
     }
     memcpy(lines->buf + lines->n, s, len);
     lines->n += len;
+    lines->buf[lines->n] = '\0';
 }
 
 /* A listing's refusal: printed, or kept until the output file is there. */
