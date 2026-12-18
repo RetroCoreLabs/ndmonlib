@@ -5198,11 +5198,14 @@ void mon_file_set_program_dom(int on) {
 }
 
 /* One user and type for the program finder: 1 found (path), 2 more than one fits, 0 none. */
-static int program_fit(const char* user, const char* name, const char* type, char* path,
+static int program_fit(const char* dir, const char* user, const char* name, const char* type, char* path,
                        size_t path_max) {
-    char sintran[64], host[512], resolved[512];
+    char sintran[96], host[512], resolved[512];
     int r;
-    snprintf(sintran, sizeof sintran, "(%s)%s", user, name);
+    if (dir && dir[0])
+        snprintf(sintran, sizeof sintran, "(%s:%s)%s", dir, user, name);
+    else
+        snprintf(sintran, sizeof sintran, "(%s)%s", user, name);
     if (mon_translate_path(sintran, type, host, sizeof host) != 0) return 0;
     if (mon_hf_exists(host)) {
         snprintf(path, path_max, "%s", host);
@@ -5223,10 +5226,43 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
     size_t nusers = 0, u;
     int r = current_user_upper(me_upper, why, why_max);
     if (r) return r;
-    r = mon_check_sintran_name(spec, &fn, why, why_max);
+    r = mon_check_sintran_name_dir(spec, &fn, why, why_max);
     if (r == MON_NAME_NOT_MEASURED) return MON_FILE_DELETE_STOP;
     if (r) return r;
     if (fn.version) return delete_stop(why, why_max, "a program name with a version (not measured)");
+    if (fn.dir[0]) {
+        /* "(DIR:USER)NAME": the named user in that entered directory only (the UE installer is started
+         * as (210518C02-EN-01D:FLOPPY-USER)UE-INSTALL-C01 after ENTER-DIRECTORY of its floppy, nd-lang
+         * user-environment-2026-12-02.md section 1). Its users are the disc's, not the root's list, so
+         * the user is looked for as a folder there. A directory not entered, or a short name for two,
+         * at a program name was not measured. */
+        MonDirectoryInfo d;
+        char folder[512];
+        MonHostStat st;
+        const int found = mon_directory_find(fn.dir, &d);
+        if (found != 0)
+            return delete_stop(why, why_max, found == 026 ? "a program name in a directory that is not entered "
+                                                            "(its answer there was not measured)"
+                                                          : "a program name in a directory that cannot be "
+                                                            "looked up, or a short name for two (not measured)");
+#ifdef _WIN32
+        const char sep = 0x5c; /* the separator mon_translate_path puts between the parts (mon_path.c PATH_SEP) */
+#else
+        const char sep = 0x2f;
+#endif
+        snprintf(folder, sizeof folder, "%s%c%s", d.host_root[0] ? d.host_root : mon_config_get_sintran_root(),
+                 sep, fn.user);
+        if (mon_hf_stat(folder, &st) != 0 || !st.is_dir)
+            return delete_stop(why, why_max, "a program name with a user the directory does not have "
+                               "(not measured)");
+        const char* type = fn.type[0] ? fn.type : "PROG";
+        const int res = program_fit(d.name, fn.user, fn.name, type, path, path_max);
+        if (res == 0) return MON_ERR_NO_SUCH_FILE_NAME;
+        if (res == 2)
+            return delete_stop(why, why_max, "a shortened program name that fits more than one file in a "
+                               "named directory (not measured)");
+        return 0;
+    }
     if (fn.user[0]) {
         /* (LANE2)MYPROG and (SYSTEM)FMAC-1408D ran, (RONNY)TEST (only TEST:SYMB) gave NO SUCH
          * FILE NAME (r2, r3): the named user only. */
@@ -5246,7 +5282,7 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
         int hit = -1, res[2] = {0, 0};
         char p[2][512];
         for (u = 0; u < nusers; u++) {
-            res[u] = program_fit(users[u], fn.name, fn.type, p[u], sizeof p[u]);
+            res[u] = program_fit(NULL, users[u], fn.name, fn.type, p[u], sizeof p[u]);
             if (res[u] && hit < 0) hit = (int)u;
         }
         if (hit < 0) return MON_ERR_NO_SUCH_FILE_NAME;
@@ -5272,7 +5308,7 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
         char p[2][512];
         int hit = -1;
         for (u = 0; u < nusers; u++) {
-            res[u] = program_fit(users[u], fn.name, "PROG", p[u], sizeof p[u]);
+            res[u] = program_fit(NULL, users[u], fn.name, "PROG", p[u], sizeof p[u]);
             if (res[u] && hit < 0) hit = (int)u;
         }
         if (hit >= 0) {
@@ -5306,7 +5342,7 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
         if (s_program_bpun) {
             hit = -1;
             for (u = 0; u < nusers; u++) {
-                res[u] = program_fit(users[u], fn.name, "BPUN", p[u], sizeof p[u]);
+                res[u] = program_fit(NULL, users[u], fn.name, "BPUN", p[u], sizeof p[u]);
                 if (res[u] && hit < 0) hit = (int)u;
             }
             if (hit >= 0) {
@@ -5330,7 +5366,7 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
          * shortened name. :DOM still needs its type. */
         hit = -1;
         for (u = 0; u < nusers; u++) {
-            res[u] = program_fit(users[u], fn.name, "SNX", p[u], sizeof p[u]);
+            res[u] = program_fit(NULL, users[u], fn.name, "SNX", p[u], sizeof p[u]);
             if (res[u] && hit < 0) hit = (int)u;
         }
         if (hit >= 0) {
@@ -5360,7 +5396,7 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
         if (!s_program_dom) return MON_ERR_NO_SUCH_FILE_NAME;
         hit = -1;
         for (u = 0; u < nusers; u++) {
-            res[u] = program_fit(users[u], fn.name, "DOM", p[u], sizeof p[u]);
+            res[u] = program_fit(NULL, users[u], fn.name, "DOM", p[u], sizeof p[u]);
             if (res[u] && hit < 0) hit = (int)u;
         }
         if (hit >= 0) {

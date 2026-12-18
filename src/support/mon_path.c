@@ -532,7 +532,17 @@ static int name_part(const char** pp, const char* end, const char* ends, char* o
     return 0;
 }
 
+static int check_name(const char* spec, SintranFileName* out, bool take_dir, char* why, size_t why_max);
+
 int mon_check_sintran_name(const char* spec, SintranFileName* out, char* why, size_t why_max) {
+    return check_name(spec, out, false, why, why_max);
+}
+
+int mon_check_sintran_name_dir(const char* spec, SintranFileName* out, char* why, size_t why_max) {
+    return check_name(spec, out, true, why, why_max);
+}
+
+static int check_name(const char* spec, SintranFileName* out, bool take_dir, char* why, size_t why_max) {
     const char* p;
     const char* end;
     int r;
@@ -547,8 +557,15 @@ int mon_check_sintran_name(const char* spec, SintranFileName* out, char* why, si
         p++;
         r = name_part(&p, end, "):", out->user, SINTRAN_MAX_USER, "user name", why, why_max);
         if (r) return r;
-        if (p < end && *p == ':')
-            return stop(why, why_max, "a directory part (DIR:USER) (not measured)");
+        if (p < end && *p == ':') {
+            if (!take_dir) return stop(why, why_max, "a directory part (DIR:USER) (not measured)");
+            /* "(DIR:USER)": what was read is the directory; the user follows */
+            snprintf(out->dir, sizeof out->dir, "%s", out->user);
+            out->user[0] = '\0';
+            p++;
+            r = name_part(&p, end, ")", out->user, SINTRAN_MAX_USER, "user name", why, why_max);
+            if (r) return r;
+        }
         if (p >= end) return stop(why, why_max, "a user part without ')' (not measured)");
         p++; /* ')' */
     }

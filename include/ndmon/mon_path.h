@@ -180,6 +180,10 @@ typedef struct {
     char name[SINTRAN_MAX_NAME + 1]; /* upper case */
     char type[SINTRAN_MAX_TYPE + 1]; /* upper case; "" when not given */
     unsigned version;                /* 0 when not given */
+    /* The directory of "(DIR:USER)NAME", upper case; "" when none. Only mon_check_sintran_name_dir
+     * fills it: mon_check_sintran_name still refuses a directory part, so a caller that builds a
+     * "(USER)NAME" from the parts never drops a directory it was given. */
+    char dir[SINTRAN_MAX_USER + 1];
 } SintranFileName;
 
 #define MON_NAME_NOT_MEASURED (-1)
@@ -187,6 +191,11 @@ typedef struct {
 /* Returns 0; 17 (021B ILLEGAL CHARACTER IN PARAMETER); or MON_NAME_NOT_MEASURED with
  * why set. The name ends at the end of the C string or at an apostrophe. */
 int mon_check_sintran_name(const char* spec, SintranFileName* out, char* why, size_t why_max);
+
+/* The same, and a directory part "(DIR:USER)" is taken into out->dir (both parts checked as a user
+ * name is; "(DIR:)" and a directory with no user stop by name). For a caller that looks the name up
+ * in that directory (nd-lang docs/entered-directories-2026-12-18.md section 4.1). */
+int mon_check_sintran_name_dir(const char* spec, SintranFileName* out, char* why, size_t why_max);
 
 /* fopen for a plain host file (or a directory, as fopen gives it): a FIFO, a socket or a device is not
  * opened, and the open never waits. NULL: not opened; mon_host_not_plain says whether that was why. */

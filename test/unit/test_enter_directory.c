@@ -11,10 +11,14 @@
 #include "mon_file_table.h"
 #include "mon_host_files.h"
 #include "mon_host_services.h"
+#include "mon_errors.h"
+#include "mon_path.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static int s_failed;
 static int s_checks;
@@ -40,8 +44,10 @@ static void check(int ok, const char* what)
     }
 }
 
-/* The fake host's list: PACK-ONE always; the floppy when entered. */
+/* The fake host's list: PACK-ONE always; the floppy when entered. Its files are in s_floppy_root, a
+ * folder the test makes (the host_root ndmonlib puts in front of "<USER>/<NAME>.<TYPE>"). */
 static int s_floppy_entered;
+static char s_floppy_root[128];
 
 static int fake_dir_count(void* ctx)
 {
@@ -62,7 +68,7 @@ static int fake_dir_entry(void* ctx, int i, MonDirectoryInfo* out)
     if (i == 1 && s_floppy_entered) {
         snprintf(out->name, sizeof out->name, "%s", "210518C03-SW-01D");
         snprintf(out->device, sizeof out->device, "%s", "FLOPPY-DISC-1");
-        snprintf(out->host_root, sizeof out->host_root, "%s", "floppy-0");
+        snprintf(out->host_root, sizeof out->host_root, "%s", s_floppy_root);
         out->index = 40; /* lane 2 gave the floppy DIR INDEX 40 (FLE1); why 40 is not measured */
         return 0;
     }
@@ -101,7 +107,24 @@ int main(void)
 {
     MonDirectoryInfo d;
 
-    mon_config_set_sintran_root(".");
+    snprintf(s_floppy_root, sizeof s_floppy_root, "%s", "/tmp/ndmon_floppy_XXXXXX");
+    if (mkdtemp(s_floppy_root) == NULL) return 2;
+    /* The root: a temporary folder with SYSTEM in its user list, SYSTEM logged in */
+    static char root[128];
+    snprintf(root, sizeof root, "%s", "/tmp/ndmon_root_XXXXXX");
+    if (mkdtemp(root) == NULL) return 2;
+    {
+        char p[192];
+        snprintf(p, sizeof p, "%s/USERS.JSON", root);
+        FILE* f = fopen(p, "w");
+        if (!f) return 2;
+        fputs("{\"users\":[{\"name\":\"SYSTEM\",\"directory_index\":0,\"user_index\":0}]}", f);
+        fclose(f);
+        snprintf(p, sizeof p, "%s/SYSTEM", root);
+        mkdir(p, 0700);
+    }
+    mon_config_set_sintran_root(root);
+    mon_config_set_current_user("SYSTEM");
     mon_init();
     mon_file_table_init();
     mon_file_table_set_console(&s_io);
@@ -144,7 +167,47 @@ int main(void)
     check(type("RELEASE-DIRECTORY PACK-ONE") == MON_COMMAND_DONE &&
               strcmp(s_out, "\r\nFILES OPEN ON THIS DIRECTORY\r\n") == 0, "the main directory: 041B, as before");
 
+    /* A program on the entered floppy started by its full name "(DIR:USER)NAME" (the UE installer is
+     * started as "(210518C02-EN-01D:FLOPPY-USER)UE-INSTALL-C01", nd-lang user-environment-2026-12-02.md
+     * section 1): found in that directory's folder only. */
+    {
+        char p[256];
+        char path[512];
+        char why[200];
+        snprintf(p, sizeof p, "%s/FLOPPY-USER", s_floppy_root);
+        mkdir(p, 0700);
+        snprintf(p, sizeof p, "%s/FLOPPY-USER/UE-INSTALL-C01.PROG", s_floppy_root);
+        FILE* f = fopen(p, "wb");
+        if (f) fclose(f);
+        check(type("ENTER-DIRECTORY ,FLOPPY-DISC-1,0") == MON_COMMAND_DONE && s_n == 0, "the floppy entered again");
+        check(mon_file_find_program("(210518C03-SW-01D:FLOPPY-USER)UE-INSTALL-C01", path, sizeof path, why,
+                                    sizeof why) == 0 && strcmp(path, p) == 0,
+              "(DIR:USER)NAME finds the :PROG on the entered floppy");
+        check(mon_file_find_program("(210518:FLOPPY-USER)UE-INSTALL", path, sizeof path, why, sizeof why) == 0 &&
+                  strcmp(path, p) == 0,
+              "a short directory name and a short program name");
+        check(mon_file_find_program("(210518C03-SW-01D:FLOPPY-USER)NOTHERE", path, sizeof path, why,
+                                    sizeof why) == MON_ERR_NO_SUCH_FILE_NAME,
+              "a program the floppy does not have: NO SUCH FILE NAME");
+        check(mon_file_find_program("(NOT-ENTERED:FLOPPY-USER)UE-INSTALL-C01", path, sizeof path, why,
+                                    sizeof why) == MON_FILE_DELETE_STOP,
+              "a directory not entered: stops by name (its answer at the program name was not measured)");
+        check(type("RELEASE-DIRECTORY 210518C03-SW-01D") == MON_COMMAND_DONE && s_n == 0, "released again");
+        remove(p);
+        snprintf(p, sizeof p, "%s/FLOPPY-USER", s_floppy_root);
+        rmdir(p);
+    }
+
     mon_host_services_set(NULL);
+    rmdir(s_floppy_root);
+    mon_shutdown();
+    {
+        /* the root: USERS.JSON, the SYSTEM folder and what mon_init made there (the terminal's scratch
+         * file in SCRATCH) */
+        char cmd[256];
+        snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
+        if (system(cmd) != 0) printf("the root %s was not removed\n", root);
+    }
     printf("%d checks, %d failed\n", s_checks, s_failed);
     return s_failed ? 1 : 0;
 }
