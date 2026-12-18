@@ -2180,6 +2180,11 @@ static void test_nd100_60B(void) {
               out_len == 0,
           "60B 0B register 5 after 15B and 16B: P+1, A D 002007B (MRVB run 1)");
     check(nd100_n500m(&ctx, &c, 1, 0) == MON_ERROR && ctx.halt_requested, "60B function 1: not measured, stops by name");
+    /* 23B REACS (read the ND-500 control store), SYSTEM-CONFIG's call: measured on lane 2 (nd-lang probes
+     * MRVH, MRVI), not built - sintranx has no control store to read (BUGS M167). */
+    check(nd100_n500m(&ctx, &c, 023, 0) == MON_ERROR && ctx.halt_requested && ctx.halt_reason != NULL &&
+              strstr(ctx.halt_reason, "no control store") != NULL,
+          "60B 23B: measured, not built, stops by name (BUGS M167)");
     mon_nd500_forget();
     check(nd100_n500m(&ctx, &c, 016, 0) == MON_ERROR && ctx.halt_requested,
           "60B 16B as the first ND-500 use: not measured, stops by name");

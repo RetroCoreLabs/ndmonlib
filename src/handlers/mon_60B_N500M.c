@@ -20,6 +20,9 @@
  * on that. Only CPU 0 was measured (the lane-2 machine has one ND-500); every call here uses CPU 0.
  * The load lines went to terminal 1, which was both the caller's terminal and the console on lane 2:
  * which of the two SINTRAN writes them to is NOT VALIDATED; they go to the caller's terminal here.
+ *  - 23B REACS (read control store), as SYSTEM-CONFIG calls it (MRVH, MRVI): the skip return with A 0 and D 0
+ *    and the words read into the data area in a later program of the boot; P+1 with A and D 002034B and the area
+ *    untouched in the first program after the boot (why is NOT VALIDATED). Not built: BUGS M167.
  * Everything else stops by name: other functions, other registers, 16B or a 0B that is not the first
  * use and not after a 15B and a 16B.
  */
@@ -82,6 +85,13 @@ MonResult mon_work_60B_N500M(MonContext* ctx, MonArgs_60B* a) {
         }
         a->Skip = 0u;
         break;
+    case 023u:   /* REACS, read the ND-500 control store (SYSTEM CONFIGURATION A00 at its P=036727) */
+        /* Measured on lane 2 (nd-lang probes MRVH and MRVI, docs/measurements/xmsg-200b-plan-2026-12-18.md
+         * section 12): the words of the machine's control store. sintranx has no control store, so there is
+         * nothing to read: BUGS M167. */
+        mon_request_halt(ctx, "N500M (60B) function 23B (read the ND-500 control store) from an ND-100 program: "
+                              "not built - there is no control store to read");   /* BUGS M167 */
+        return MON_ERROR;
     default:
         snprintf(why, sizeof why, "N500M (60B) function %oB from an ND-100 program: not measured",
                  (unsigned)a->FuncCode);

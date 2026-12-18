@@ -8,6 +8,29 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M167 - 60B N500M function 23B (read the ND-500 control store) from an ND-100 program: measured, not built (open, 2026-12-18)
+
+SYSTEM CONFIGURATION A00 ((SYSTEM)SYSTEM-CONFIG:PROG, run at the SYSTEM log-in of the test system) makes, at its
+P=036727: 15B, 23B at control-store address 0, 23B at 7777B, 25B, 16B. Each 23B list: the function, the address as
+two words, the word count as two words (0, 11B), a data area. Measured on lane 2 (nd-lang probes
+`tools/image/nd100-probes/MRVH.MAC`, `MRVI.MAC`, and memory dumps of the program at each 60B; nd-lang
+`docs/measurements/xmsg-200b-plan-2026-12-18.md` section 12):
+
+- **First probe run after the boot** (its 15B was the first ND-500 use; another program's 60B calls at P=146257
+  came just before and just after it in the trace): P+1, A and D 002034B, the data area untouched. That
+  002034B comes from the ND-500 start still going on is NOT VALIDATED.
+- **Later in the same boot:** P+2, A 0, D 0, T and X as loaded, nine words in the data area - the words of the
+  lane-2 ND-5000's control store as nd100x holds them. Address 7777B read the same in the probe and in
+  SYSTEM-CONFIG; address 0 did not (probe 150000 000000 053260 130000 0 0 030470 0 0, SYSTEM-CONFIG
+  000000 000000 000001 100000 0 0 014517 027232 0). Why address 0 differs is NOT VALIDATED.
+- On lane 2 SYSTEM-CONFIG then printed "No ND500 family !" and "Local CPU......: Illigal !!". How it gets there
+  from the words is not read.
+- **This library:** 23B stops by name naming this entry. sintranx runs ND-500 programs on nd500x, which has no
+  control store, so there are no words to give; copying lane 2's words would copy output, not the mechanism.
+- **Open decision (Ronny):** what sintranx's ND-500 answers to a control-store read - no control store (a
+  measured error answer would be needed), or a control store loaded from a real microcode file.
+- 25B (the program's next call) is not measured.
+
 ## M166 - test rt_loader failed once in a parallel ctest run, cause not found (open, 2026-12-18)
 
 Seen once: `ctest -j8` in `build/` on commit a516c9f's tree (the object-block change, which does not touch the RT
