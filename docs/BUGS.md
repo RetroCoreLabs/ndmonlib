@@ -8,6 +8,15 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M165 - IDB-XREF prints its XMSG status as a 0 byte where lane 2 printed 2 (open, 2026-12-18)
+
+IDB-XREF now runs to its end on sintranx (XSNAM A-XREF-OUT and XSLET to A-DBSERV-IN, both with a length field
+that counts the whole letter, built from nd-lang probes MXTA and MXTB). It prints ,  and then writes a 0 byte (2B, A 0) where lane 2 wrote 
+(nd-lang docs/measurements/200b-xmsg-rows-lane2-2026-12-17.md), then . The XSLET came
+back the same on both: the whole 60 bytes, byte 1 = 041B (XRUKS), XFRCV T 2 X 74B (MXTB). Where the program takes
+the digit from is not traced; the first call that answers differently is not known. Not validated: the lane-2 row
+was run on an older pack set-up (whether XMSG was started was not checked there).
+
 ## M164 - 135B WaitForRestart: the registers after the call, and every other restart, are not measured (open, 2026-12-18)
 
 Built from nd-lang probes XWRT and XWSN on lane 2 (docs/measurements/xmsg-200b-plan-2026-12-18.md section 6): an RT
