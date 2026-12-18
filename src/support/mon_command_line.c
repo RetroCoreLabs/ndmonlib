@@ -2418,6 +2418,14 @@ static int rt_start(MonRtProgram* p, char* why, size_t why_max) {
             return no(why, why_max, "RT of a program whose segment two holds no loaded words (not measured)");
         if ((s && s->upper.loaded) || s2->upper.loaded)
             return no(why, why_max, "RT of a program whose segment holds a second bank from READ-PROGFILE (not measured)");
+    } else if (s && s->upper.loaded) {
+        /* One segment holding READ-PROGFILE's two banks, as UEXPS (nd-lang
+         * docs/measurements/rt-loader-ueseg-lane2-2026-12-18.md, runs UE1 and UE3): NPIT 2B, APIT 1B, ring 0, and SINTRAN
+         * started it. The segment's pages 100B-137B (the second bank, from 200000B) are page table 2's pages 0-37B, so
+         * the host runs the second bank in the normal page table and the first in the alternative one. Other page
+         * tables with a second bank are not measured. */
+        if (p->initial.npit != 2u || p->initial.apit != 1u)
+            return no(why, why_max, "RT of a program whose segment holds a second bank, other than NPIT 2 and APIT 1 (not measured)");
     } else {
         if (p->initial.npit != p->initial.apit)
             return no(why, why_max, "RT of a program whose NPIT and APIT differ (not measured)");

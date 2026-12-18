@@ -517,6 +517,58 @@ static void rt_two_segments(void) {
     (void)mon_rt_segment_release(two);
 }
 
+/* RT of a program on one segment that holds READ-PROGFILE's two banks, as UEXPS on lane 2 (nd-lang
+ * docs/measurements/rt-loader-ueseg-lane2-2026-12-18.md, runs UE1 and UE3): NPIT 2B, APIT 1B, ring 0, no segment
+ * two; SINTRAN started it (it then failed in the program). The host gets it with segment one only; it maps the
+ * second bank in the normal page table and the first in the alternative one. Other page tables with a second bank
+ * were not measured and stop by name. */
+static void rt_one_segment_two_banks(void) {
+    char why[200];
+    MonRtHost h = {fake_start2, fake_abort, NULL};
+    MonRtProgram* p = NULL;
+    unsigned seg = 0;
+    check(mon_rt_declare("BANKS", &p, why, sizeof why) == 0 && mon_rt_segment_new(0, 0, &seg, why, sizeof why) == 0,
+          "BANKS and its segment made");
+    MonRtSegment* s = mon_rt_segment(seg);
+    if (!p || !s) return;
+    s->image.words = calloc(0x10000u, sizeof *s->image.words);
+    s->upper.words = calloc(0x10000u, sizeof *s->upper.words);
+    check(s->image.words != NULL && s->upper.words != NULL, "the two banks' words");
+    if (!s->image.words || !s->upper.words) return;
+    s->image.loaded = s->upper.loaded = 1;
+    s->image.high = 0153430u;
+    s->upper.high = 076762u;
+    p->initial.segment1 = seg;
+    p->initial.npit = 2;
+    p->initial.apit = 1;
+    p->initial.ring = 0;
+    p->initial.priority = 0101;
+    p->start_address = 0;
+    mon_rt_set_host(&h);
+    const int starts = host_starts;
+    n = 0;
+    out[0] = '\0';
+    at("RT BANKS", MON_COMMAND_DONE, NL);
+    check(host_starts == starts + 1 && host_seg1 == seg && host_seg2 == 0u && host_npit == 2u && host_apit == 1u &&
+              host_regs[0] == 0u,
+          "RT of UEXPS's shape: the host gets segment one, NPIT 2, APIT 1, P = 0");
+    check(p->running == 1 && p->actual.ring == 0u, "ACTUAL = INITIAL, it runs");
+    {
+        const uint16_t left[8] = {0};
+        mon_rt_ended(p, left);
+    }
+    p->initial.npit = 1;
+    p->initial.apit = 2;
+    at("RT BANKS", MON_COMMAND_NOT_SUPPORTED, "");
+    p->initial.npit = 1;
+    p->initial.apit = 1;
+    at("RT BANKS", MON_COMMAND_NOT_SUPPORTED, "");
+    check(host_starts == starts + 1, "other page tables with a second bank do not reach the host");
+    mon_rt_set_host(NULL);
+    (void)mon_rt_free("BANKS");
+    (void)mon_rt_segment_release(seg);
+}
+
 /* The RT LOADER lines of the COSMOS MODE files COS-COSP-VSX-E02, COS-FSART-E02 and COS-XFTRA-E02,
  * as lane 2 answered them typed at the * prompt as SYSTEM (nd-lang
  * docs/measurements/rt-loader-cosmos-modes-lane2-2026-12-09.md): an empty line gives the prompt
@@ -1122,6 +1174,7 @@ int main(void) {
     rt_host();
     rt_from_program();
     rt_two_segments();
+    rt_one_segment_two_banks();
     names_rtl5();
     cosmos_modes();
     small_letters();
