@@ -208,10 +208,11 @@ static void test_open_stop_names_file_and_check(void) {
     if (ctx.halt_reason) printf("   stop: %s\n", ctx.halt_reason);
     remove(xat);
 
+    /* A directory not entered is no longer a stop: lane 2 answers 026B (nd-lang probe MNDIR,
+     * docs/measurements/50b-directory-not-entered-2026-12-18.md; test_nd100_50B_directory_not_entered) */
     r = call_open(&ctx, 0, ACCESS_SEQ_READ, "(NODIR:TESTUSER)F", "DATA");
-    check(r == MON_ERROR && ctx.halt_reason != NULL && strstr(ctx.halt_reason, "(NODIR:TESTUSER)F") != NULL &&
-              strstr(ctx.halt_reason, "directory NODIR") != NULL,
-          "a directory not entered: the stop names the file name and the directory");
+    check(r == MON_ERROR && !ctx.halt_requested && ctx.halt_reason == NULL,
+          "a directory not entered: 026B, not a stop (MNDIR)");
     if (ctx.halt_reason) printf("   stop: %s\n", ctx.halt_reason);
 }
 
@@ -3257,6 +3258,27 @@ static void test_nd100_273B(void) {
                " { \"name\": \"TEST\", \"directory_index\": 0, \"user_index\": 8 } ] }");
     fclose(f);
     snprintf(path, sizeof path, "%s/SYSTEM", root); mkdir(path, 0700);
+/* 50B of a name whose directory is not entered (nd-lang probe MNDIR on lane 2, as SYSTEM,
+ * docs/measurements/50b-directory-not-entered-2026-12-18.md): 026B DIRECTORY NOT ENTERED at P+1 for
+ * (211229:F)IN-:INIT with access 3, 1 and 0 (IN-CONV-XX-A03's call at 104160B), (NOSUCH:SYSTEM)SINTRAN:DATA,
+ * (211229:SYSTEM)SINTRAN:DATA and a new name in quotes, "(211229:F)NEWX":DATA with access 2. The shell mode's
+ * built-in list has PACK-ONE only. */
+static void test_nd100_50B_directory_not_entered(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 50B of a directory not entered, ND-100 form (MNDIR) ==\n");
+    static const struct { const char* name; const char* type; uint16_t access; const char* row; } rows[6] = {
+        {"(211229:F)IN-'", "INIT'", 3, "a"}, {"(211229:F)IN-'", "INIT'", 1, "b"}, {"(211229:F)IN-'", "INIT'", 0, "c"},
+        {"(NOSUCH:SYSTEM)SINTRAN'", "DATA'", 1, "d"}, {"(211229:SYSTEM)SINTRAN'", "DATA'", 1, "e"},
+        {"\"(211229:F)NEWX\"'", "DATA'", 2, "f"}};
+    for (int k = 0; k < 6; k++) {
+        const MonResult r = nd100_open(&ctx, &c, rows[k].name, rows[k].type, rows[k].access);
+        char what[160];
+        snprintf(what, sizeof what, "ND-100 50B %s access %u: 026B at P+1 (MNDIR %s)", rows[k].name,
+                 (unsigned)rows[k].access, rows[k].row);
+        check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 026, what);
+    }
+}
+
     snprintf(path, sizeof path, "%s/RONNY", root); mkdir(path, 0700);
     snprintf(path, sizeof path, "%s/SYSTEM/A273.DATA", root);
     f = fopen(path, "wb"); if (f) { fputs("0123456789", f); fclose(f); }
@@ -10712,3 +10734,4 @@ int main(void) {
     printf("\n%s\n", test_failures == 0 ? "All MON handler tests passed" : "FAILURES PRESENT");
     return test_failures == 0 ? 0 : 1;
 }
+    test_nd100_50B_directory_not_entered();

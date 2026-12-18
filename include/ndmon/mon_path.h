@@ -75,6 +75,10 @@ int mon_parse_sintran_name(const char* full_name,
 /* Why the last mon_translate_path or mon_translate_path_lookup of this thread gave no path, in words, with the
  * name: "" when it gave one. For the stop text of the call that asked (50B OpenFile). */
 const char* mon_translate_path_why(void);
+/* The directory answer of the last mon_translate_path on this thread that named "(DIR:USER)": 026 for a
+ * directory not entered, 027 for a short name of more than one, 0 for none of those (the name had no
+ * directory, it was found, or the refusal was for another reason). */
+int mon_translate_path_directory_error(void);
 
 int mon_translate_path(const char* sintran_name, const char* sintran_type,
                        char* host_path, size_t max_len);

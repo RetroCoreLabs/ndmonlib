@@ -214,6 +214,10 @@ static void directory_part(const char* full_name, char* dir, size_t size) {
 
 /* mon_translate_path_why: the reason of this thread's last refusal. */
 static _Thread_local char s_path_why[400];
+static _Thread_local int s_path_dir_error;   /* mon_translate_path_directory_error */
+int mon_translate_path_directory_error(void) {
+    return s_path_dir_error;
+}
 
 const char* mon_translate_path_why(void) {
     return s_path_why;
@@ -232,6 +236,7 @@ int mon_translate_path(const char* sintran_name, const char* sintran_type,
                        char* host_path, size_t max_len) {
     char shown[96];
     s_path_why[0] = '\0';
+    s_path_dir_error = 0;
     if (!sintran_name || !host_path || max_len == 0) {
         snprintf(s_path_why, sizeof s_path_why, "no name or no room for the host path");
         return -1;
@@ -302,6 +307,7 @@ int mon_translate_path(const char* sintran_name, const char* sintran_type,
     if (dir[0] != '\0') {
         const int found = mon_directory_find(dir, &entered);
         if (found != 0) {
+            s_path_dir_error = (found == 026 || found == 027) ? found : 0;
             mon_log(MON_LOG_DEBUG, "Path translation: '%s': directory %s not found (%o)", sintran_name, dir,
                     (unsigned)(found < 0 ? 0 : found));
             snprintf(s_path_why, sizeof s_path_why, "the name '%s' names directory %s, which %s", shown, dir,

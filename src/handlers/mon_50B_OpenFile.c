@@ -36,6 +36,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_path.h"
 #include "mon_calling_gen.h"
 #include "mon_terminal_state.h"
 #include <stdbool.h>
@@ -252,6 +253,12 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
                 return MON_ERROR;
             case MON_OPEN_NAME_REFUSED:                                          /* mon_translate_path refused the name */
             {
+                /* "(DIR:USER)" with a directory not entered: 026B at P+1 for every access code, also a new name in
+                 * quotes (nd-lang probe MNDIR on lane 2, docs/measurements/50b-directory-not-entered-2026-12-18.md) */
+                if (mon_translate_path_directory_error() == 026) {
+                    mon_set_error(ctx, 026);
+                    break;
+                }
                 char text[2900];
                 snprintf(text, sizeof text, "OpenFile (50B): %s; what SINTRAN III answers was not measured",
                          mon_file_open_why()[0] ? mon_file_open_why() : "the name gives no host path (no reason kept)");
