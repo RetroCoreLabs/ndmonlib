@@ -3108,14 +3108,24 @@ static int run_delete_batch_queue_entry(const Fields* f, const char* text, char*
 /* ---- LIST-OPEN-FILES, CONNECT-FILE, CLOSE-FILE, DELETE-REENTRANT, HOLD (SYSTEM on terminal 1 of lane 2;
  * nd-lang docs/measurements/commands-hold-files-batch-2026-12-09.md) ---- */
 
-/* The (PACK-ONE:USER)NAME:TYPE of an open file, from its host path ROOT/USER/NAME.TYPE. */
+/* A path separator of the host: '/', and on Windows also '\\'. */
+static bool path_separator(char c) {
+    return c == '/' || c == '\\';
+}
+
+/* The (PACK-ONE:USER)NAME:TYPE of an open file, from its host path ROOT/USER/NAME.TYPE. On Windows the part
+ * after the root has backslashes (sintranx CI on windows listed "(PACK-ONE:tmp)sxrun...\\SCRATCH\\SCRATCH01:DATA;1"
+ * for the scratch file), so both separators end a part. */
 static void open_file_name(const OpenFileEntry* e, char* out, size_t size) {
     char user[64] = "", name[64] = "", type[16] = "";
-    const char* last = strrchr(e->host_path, '/');
+    const char* last = NULL;
+    for (const char* p = e->host_path; *p; p++) {
+        if (path_separator(*p)) last = p;
+    }
     const char* base = last ? last + 1 : e->host_path;
     if (last) {
         const char* u = last;
-        while (u > e->host_path && u[-1] != '/') u--;
+        while (u > e->host_path && !path_separator(u[-1])) u--;
         snprintf(user, sizeof user, "%.*s", (int)(last - u), u);
     }
     const char* dot = strrchr(base, '.');

@@ -2618,6 +2618,28 @@ static void hold_files_batch(void)
          NL "FILE NUMBER 000101 : (PACK-ONE:SYSTEM)CF1:DATA;1" NL "FILE NUMBER 000102 : (PACK-ONE:SYSTEM)CF2:DATA;1" NL NL);
     told("LIST-OPEN-FILES,,", NULL, NULL,
          NL "FILE NUMBER 000101 : (PACK-ONE:SYSTEM)CF1:DATA;1" NL "FILE NUMBER 000102 : (PACK-ONE:SYSTEM)CF2:DATA;1" NL NL);
+    {
+        /* On Windows the part of the host path after the root has backslashes (sintranx CI, windows:
+         * "...\\tmp/sxrun0d34be1bd0d1\\SCRATCH\\SCRATCH01.DATA" was listed as "(PACK-ONE:tmp)sxrun0d34be1bd0d1\\SCRATCH\\..."):
+         * the name is the same as with slashes. */
+        OpenFileEntry* e = mon_file_table_get(0101);
+        check(e != NULL && e->in_use, "CF1:DATA is file 101B");
+        if (e != NULL) {
+            char kept[sizeof e->host_path];
+            memcpy(kept, e->host_path, sizeof kept);
+            char* last = strrchr(e->host_path, '/');
+            char* user = NULL;
+            if (last != NULL) {
+                *last = '\\';
+                user = strrchr(e->host_path, '/');
+                if (user != NULL) *user = '\\';
+            }
+            check(last != NULL && user != NULL, "CF1's host path made Windows-like");
+            told("LIST-OPEN-FILES,,", NULL, NULL,
+                 NL "FILE NUMBER 000101 : (PACK-ONE:SYSTEM)CF1:DATA;1" NL "FILE NUMBER 000102 : (PACK-ONE:SYSTEM)CF2:DATA;1" NL NL);
+            memcpy(e->host_path, kept, sizeof kept);
+        }
+    }
     told("CONNECT-FILE CF1:DATA,103,R", NULL, NULL, NL "FILE ALREADY OPENED FOR WRITE BY YOU" NL);
     told("CONNECT-FILE CF1:DATA,,R", NULL, NULL, NL "FILE ALREADY OPENED FOR WRITE BY YOU" NL);
     told("CONNECT-FILE CF2:DATA,103,RW", NULL, NULL, NL "FILE ALREADY OPEN" NL);
