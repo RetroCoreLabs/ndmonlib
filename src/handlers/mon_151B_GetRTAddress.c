@@ -17,9 +17,10 @@
  * before) 015123B; PACT0', NOSUCH', dummy' (small letters) and the seven letters DUMMYXY with no
  * apostrophe 177777B.
  * Here the names looked up are the RT programs this system has: the terminals' background programs
- * (MonSystem.background_rt) and the RT LOADER's programs (mon_rt.h, ndmonlib's own table, not
- * SINTRAN's addresses). A name none of them has gives 177777B as on lane 2; SINTRAN's own RT
- * programs of the lane-2 system (DUMMY, DMASRV, ...) are not programs of this system. An empty name
+ * (MonSystem.background_rt), SINTRAN III's own RT programs measured so far (MonSystem.sintran_rt:
+ * DUMMY 012071B, STSIN 012117B, nd-lang probes MONMC and RTA151) and the RT LOADER's programs (mon_rt.h, ndmonlib's own table, not SINTRAN's
+ * addresses). A name none of them has gives 177777B as on lane 2; DMASRV and the rest of SINTRAN's
+ * own RT programs are not built yet (one at a time, owner decision 2026-12-18). An empty name
  * and a byte outside 041B-176B were not measured and stop by name (BUGS M117).
  *
  * ND-500: the registry entry stops by name (no ND-500 form measured from this library).
@@ -67,6 +68,9 @@ MonResult mon_work_151B_GetRTAddress(MonContext* ctx, MonArgs_151B* a) {
             addr = sys->background_rt[i].address;
             break;
         }
+    }
+    for (size_t i = 0; addr == 0177777u && i < sys->sintran_rt_count; i++) {
+        if (strcmp(sys->sintran_rt[i].name, name) == 0) addr = sys->sintran_rt[i].address;
     }
     if (addr == 0177777u) {
         const MonRtProgram* p = mon_rt_find(name);

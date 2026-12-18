@@ -14,9 +14,9 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 19 | 7.8% |
-| In progress | 121 | 49.8% |
-| Stub | 103 | 42.4% |
-| **Total** | **243** | 100% |
+| In progress | 122 | 50.0% |
+| Stub | 103 | 42.2% |
+| **Total** | **244** | 100% |
 
 Status values:
 
@@ -51,13 +51,13 @@ Table columns:
 | `122B` | ReserveResource (RESRV) | Validated | 153 | `mon_122B_ReserveResource` |  |
 | `143B` | ExecutionInfo (RSIO) | Validated | 35 | `mon_143B_ExecutionInfo` |  |
 | `256B` | FullFileName (DEABF) | Validated | 280 | `mon_256B_FullFileName` |  |
-| `262B` | GetSystemInfo (CPUST) | Validated | 26 | `mon_262B_GetSystemInfo` |  |
+| `262B` | GetSystemInfo (CPUST) | Validated | 50 | `mon_262B_GetSystemInfo` |  |
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
 | `317B` | ExecuteCommand (UECOM) | Validated | 97 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 
-## In progress - 121
+## In progress - 122
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -89,6 +89,7 @@ Table columns:
 | `54B` | DeleteFile (MDLFI) | In progress | 67 | `mon_54B_DeleteFile` |  |
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
 | `57B` | GetUserParam (PAGET) | In progress | 13 | `mon_57B_GetUserParam` |  |
+| `60B` | N500M (N500M) | In progress | 62 | `mon_60B_N500M` |  |
 | `62B` | GetBytesInFile (RMAX) | In progress | 27 | `mon_62B_GetBytesInFile` |  |
 | `64B` | WarningMessage (ERMSG) | In progress | 22 | `mon_64B_WarningMessage` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 29 | `mon_65B_ErrorMessage` |  |
@@ -116,7 +117,7 @@ Table columns:
 | `140B` | ReservationInfo (WHDEV) | In progress | 85 | `mon_140B_ReservationInfo` |  |
 | `142B` | ToErrorDevice (ERMON) | In progress | 27 | `mon_142B_ToErrorDevice` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
-| `151B` | GetRTAddress (GRTDA) | In progress | 45 | `mon_151B_GetRTAddress` |  |
+| `151B` | GetRTAddress (GRTDA) | In progress | 48 | `mon_151B_GetRTAddress` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
 | `167B` | AttachSegment (REENT) | In progress | 27 | `mon_167B_AttachSegment` |  |

@@ -189,6 +189,22 @@ static void system_init(MonSystem* sys) {
         rt->slicer.prity = 0100u;
         rt->slicer.state = MON_SLICER_PASSIVE;
     }
+    /* SINTRAN III's own RT programs measured so far (MonSystem.sintran_rt): DUMMY, 012071B (nd-lang probe
+     * MONMC A on lane 2; also RT index 0, XMSG_RT_INDEX_0 in mon_200B_XMSGFunction.c). */
+    {
+        MonRtDescription* rt = &sys->sintran_rt[sys->sintran_rt_count++];
+        rt->address = 012071u;
+        rt->name = "DUMMY";
+        rt->kept = 0u;   /* no word of its description is measured (27B of it stops by name) */
+    }
+    /* STSIN, 012117B (nd-lang probe RTA151 on lane 2, 2026-12-18; LIST-RT-DESCRIPTION STSIN showed
+     * BACKGROUND PROGRAM, PASSIVE, segments 27B and 5B, START ADDRESS 6101B, its X and T 012117B). */
+    {
+        MonRtDescription* rt = &sys->sintran_rt[sys->sintran_rt_count++];
+        rt->address = 012117u;
+        rt->name = "STSIN";
+        rt->kept = 0u;
+    }
 }
 
 MonSystem* mon_system(void) {

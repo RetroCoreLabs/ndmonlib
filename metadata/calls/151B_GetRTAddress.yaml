@@ -143,12 +143,12 @@ calling:
 variants:
   - id: nd100_found
     cpu: nd100
-    what: 'A name of an RT program of this system (a terminal background program or one the RT LOADER made): P+1, A its RT description address'
-    built: 'mon_work_151B_GetRTAddress (MonSystem.background_rt, mon_rt_find)'
-    measured: 'nd-lang probe MONMC on lane 2, BAK01 and MONMC (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
+    what: 'A name of an RT program of this system (a terminal background program, one of SINTRAN''s own measured so far - DUMMY 012071B, STSIN 012117B - or one the RT LOADER made): P+1, A its RT description address'
+    built: 'mon_work_151B_GetRTAddress (MonSystem.background_rt, MonSystem.sintran_rt, mon_rt_find)'
+    measured: 'nd-lang probe MONMC on lane 2, BAK01, DUMMY and MONMC (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md); probe RTA151, STSIN 012117B and DUMMY 012071B again (docs/measurements/sintran-rt-programs-lane2-2026-12-18.md)'
   - id: nd100_none
     cpu: nd100
-    what: 'A name no RT program of this system has: P+1, A 177777B (the lane-2 system''s own RT programs such as DUMMY are not programs here)'
+    what: 'A name no RT program of this system has: P+1, A 177777B (SINTRAN''s own RT programs other than DUMMY and STSIN, such as DMASRV, are not built yet)'
     built: 'mon_work_151B_GetRTAddress'
     measured: 'nd-lang probe MONMC on lane 2, PACT0, NOSUCH, dummy, DUMMYXY (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
   - id: nd100_odd_name
@@ -192,3 +192,8 @@ changes:
     old: 'handler_check: not implemented (BUGS M12)'
     new: 'the ND-100 form measured with probe MONMC and built (mon_work_151B_GetRTAddress); variants'
     why: 'nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md; 7 programs stopped at 151B (nd-lang docs/not-implemented-stops.md row 11, sintranx PLAN.md H5)'
+  - date: '2026-12-18'
+    field: variants
+    old: 'DUMMY and the other SINTRAN own RT programs gave 177777B'
+    new: 'DUMMY gives 012071B and STSIN 012117B, as on lane 2'
+    why: 'owner decision 2026-12-18 (nd-lang test-system-layout question 2: SINTRAN''s own RT programs, one at a time); XMSG-FIDO-L03 looks up both first and gave up with Get_Dummy_RTD; nd-lang probes MONMC and RTA151 on lane 2'
