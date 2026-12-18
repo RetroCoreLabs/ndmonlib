@@ -765,6 +765,36 @@ static void test_xrout_xscrs(void)
     }
 }
 
+/* The XSNAM letter of IDB-XREF (sintranx MON-LOG 2026-12-18): serial 0, 102B, the length field 36B (30) in a
+ * 30-byte letter - the field counts the whole letter, the 4-byte header too - parameter -1 of 20B bytes
+ * "A-XREF-OUT" and six spaces, then 8 zero bytes, sent secure (XFSND 3014B). nd-lang probe MXTA on lane 2
+ * (docs/measurements/xmsg-200b-plan-2026-12-18.md section 7): XROUT answered in the same element, XMROU,
+ * 4 bytes, serial 0, XRSOK. A length field over the letter by any other amount is not measured. */
+static void test_xrout_idb_xref_length(void)
+{
+    static const uint8_t idb[30] = {0, 0102, 0, 036, 0377, 020, 'A', '-', 'X', 'R', 'E', 'F', '-', 'O', 'U', 'T',
+                                    ' ', ' ', ' ', ' ', ' ', ' ', 0, 0, 0, 0, 0, 0, 0, 0};
+    MonXmsg *k = mon_xmsg_start(100u, test_atim2);
+    uint16_t sp = 0, msg = 0;
+    uint32_t n = 0;
+    uint8_t back[32];
+    const char *why = NULL;
+    MonXmsgReceived r;
+    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+    CHECK(letter(k, SERVER, sp, idb, 30u, MON_XF_OPT_SEC, &msg, &why) == 1);
+    CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.msg == msg && r.length == 4u);
+    CHECK(mon_xmsg_read(k, SERVER, back, 32u, 0, &n) == 1 && n == 4u && back[0] == 0u && back[1] == 0u);
+    CHECK(mon_xmsg_release(k, SERVER) == 1);
+    /* a field 2 bytes over the whole letter: not measured, stopped by name */
+    uint8_t over[30];
+    memcpy(over, idb, 30u);
+    over[3] = 040u;
+    CHECK(mon_xmsg_open(k, OTHER, &sp) == 1);
+    CHECK(letter(k, OTHER, sp, over, 30u, MON_XF_OPT_SEC, &msg, &why) == MON_XMSG_NOT_BUILT);
+    CHECK(why && strstr(why, "XRMTL") != NULL);
+    mon_xmsg_stop(k);
+}
+
 /* XSNSP (121B), nd-lang probe MONYC on lane 2 (docs/measurements/xmsg-xsnsp-2026-12-05.md there),
  * with a connection port of ONE seat (XSCRS parameter 2 = 1): the first XSLET reaches the holder,
  * the second comes back XRBUS; the letter of the real XMP-500-B02 XMPINFC (nd-lang's OCHATSV,
@@ -1320,6 +1350,7 @@ int main(void)
     test_xrout_remote_system_secure();
     test_xrout_xsnsp();
     test_xrout_xscrs();
+    test_xrout_idb_xref_length();
     test_xrout_names();
     test_xrout_xsgin();
     test_two_kernels_own_names();

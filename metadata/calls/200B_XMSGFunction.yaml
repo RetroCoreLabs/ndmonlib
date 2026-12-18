@@ -170,6 +170,8 @@ emulation:
       evidence: 'nd-lang probes MXSA and MXSB on lane 2, 2026-12-18, docs/measurements/xmsg-200b-plan-2026-12-18.md section 5'
     - claim: 'XFGST with XFWAK (040017B) from an RT program with its one port open and nothing waiting: T 0, A D as loaded, X 0, as from a background program. The program then waited in MON 135B; a letter by name to the port (XSLET from a background program) made its 135B come back, and XFGST 17B A 0 then gave T 1, A the port, D 2 (XMROU), X 1. With more ports open, or any other wake-up of an RT program by a routed letter: not measured'
       evidence: 'nd-lang probes XWRT and XWSN on lane 2, 2026-12-18, docs/measurements/xmsg-200b-plan-2026-12-18.md section 6'
+    - claim: 'An XSNAM letter whose length field counts the whole letter, the 4-byte header too (IDB-XREF: serial 0, 102B, field 36B in a 30-byte letter, parameter -1 of 20B bytes A-XREF-OUT and six spaces, 8 zero bytes), sent secure with XFSND 3014B: answered as any XSNAM, XMROU, 4 bytes, serial 0, XRSOK. A field past the letter by another amount, or in another service: not measured (XRMTL is not measured)'
+      evidence: 'nd-lang probe MXTA on lane 2, 2026-12-18, docs/measurements/xmsg-200b-plan-2026-12-18.md section 7'
     - claim: 'XFCLS (T 13B) of port 0 closes the program''s port opened last that is still open, not the highest: 7 and 10B opened, 7 closed and opened again, then port 0 closed 7 (MXRD). 7, 10B and 11B opened, 10B closed by number: port 0 closed 11B, port 0 again closed 7, then with none open T 177743B (XENDP, -29: "No port open (so default port param invalid)", XMSG-PL-VALUES-L.INCL). 7 and 11B opened, 11B closed by number: port 0 closed 7, then T 177743B (MXRE). Every case T 1 or 177743B, A D X as loaded, P+1'
       evidence: 'nd-lang probes MXRD (docs/measurements/xmsg-round3-lane2-2026-12-14.md) and MXRE (docs/measurements/xmsg-round4-lane2-2026-12-14.md) on lane 2, 2026-12-14'
     - claim: 'XFREL of -1 (T 100003B or T 3, A 177777B) releases the current message, a received one or one of the program''s own XFGET: T 1, A D X as loaded (D 2 X 104B as the real XMP-100-1-B02 XMPOPNM loads them); again with none current: T 177765B (XENDM), A D X as loaded; the id released is free (XFREL of it XEBFC). XFREA T 6 with no current message: XENDM, A D X as loaded'
@@ -674,3 +676,8 @@ changes:
     old: 'XFGST with XFWAK from an RT program stopped by name'
     new: 'from an RT program with one port open: T 0, X 0, A D as loaded; a letter by name to the port then restarts the program from its 135B'
     why: 'NOTIS-DS DSDS and DSBS stopped there on sintranx after their XSCRS; nd-lang probes XWRT and XWSN on lane 2 (docs/measurements/xmsg-200b-plan-2026-12-18.md section 6)'
+  - date: '2026-12-18'
+    field: emulation
+    old: 'an XROUT letter whose length field says more than its bytes stopped by name'
+    new: 'an XSNAM whose field counts the whole letter is answered as usual; other excesses still stop by name'
+    why: 'IDB-XREF stopped there on sintranx (XSNAM A-XREF-OUT); nd-lang probe MXTA on lane 2 (docs/measurements/xmsg-200b-plan-2026-12-18.md section 7)'
