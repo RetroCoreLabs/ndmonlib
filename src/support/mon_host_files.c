@@ -202,7 +202,9 @@ static const MonDirectoryHost s_builtin = {NULL,          builtin_stat,       bu
                                            builtin_remove_dir, builtin_remove, builtin_rename,
                                            builtin_dir_count, builtin_dir_entry,
                                            builtin_open, builtin_pread, builtin_pwrite, builtin_size,
-                                           builtin_truncate, builtin_flush, builtin_close};
+                                           builtin_truncate, builtin_flush, builtin_close,
+                                           /* host folders have no discs to enter: ENTER-DIRECTORY stops */
+                                           NULL, NULL};
 
 const MonDirectoryHost* mon_host_files_builtin(void)
 {
@@ -396,4 +398,17 @@ int mon_hf_close(MonHostFile* f)
 {
     const MonDirectoryHost* h = mon_host_files();
     return h->close ? h->close(h->ctx, f) : missing("close", NULL);
+}
+
+int mon_hf_enter_dir(const char* name, const char* device, int unit, MonDirectoryInfo* out)
+{
+    const MonDirectoryHost* h = mon_host_files();
+    memset(out, 0, sizeof *out);
+    return h->enter_dir ? h->enter_dir(h->ctx, name, device, unit, out) : missing("enter_dir", device);
+}
+
+int mon_hf_release_dir(int index)
+{
+    const MonDirectoryHost* h = mon_host_files();
+    return h->release_dir ? h->release_dir(h->ctx, index) : missing("release_dir", NULL);
 }

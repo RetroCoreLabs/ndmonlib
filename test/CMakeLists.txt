@@ -187,6 +187,13 @@ add_executable(test_directories
 target_link_libraries(test_directories PRIVATE mon)
 add_test(NAME directories COMMAND test_directories)
 
+# ENTER-DIRECTORY and RELEASE-DIRECTORY with a host that has discs (nd-lang entered-directories-2026-12-18.md).
+add_executable(test_enter_directory
+    unit/test_enter_directory.c
+)
+target_link_libraries(test_enter_directory PRIVATE mon)
+add_test(NAME enter_directory COMMAND test_enter_directory)
+
 # The terminal of the standard console closed, Ctrl-C (a real pseudo-terminal)
 if(UNIX)
     add_executable(test_console_end

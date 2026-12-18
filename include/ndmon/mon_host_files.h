@@ -94,6 +94,14 @@ typedef struct MonDirectoryHost {
     int  (*truncate)(void* ctx, MonHostFile* f, uint64_t size);
     int  (*flush)(void* ctx, MonHostFile* f);
     int  (*close)(void* ctx, MonHostFile* f);
+    /* ENTER-DIRECTORY (nd-lang docs/entered-directories-2026-12-18.md section 3): the disc mounted in `device`
+     * unit `unit` made an entered directory; name empty: the disc's own name. The host keeps the list (dir_count,
+     * dir_entry), gives the directory its index and its host_root. 0 and *out filled; an SINTRAN error code
+     * (octal, above 0: 030 NO SUCH DEVICE NAME, 033 NO SUCH LOGICAL UNIT, 034 UNIT OCCUPIED, 040 DIRECTORY NOT
+     * ON SPECIFIED UNIT, 0141 TRANSFER ERROR, ...) that the command prints; -1 the host cannot tell. */
+    int  (*enter_dir)(void* ctx, const char* name, const char* device, int unit, MonDirectoryInfo* out);
+    /* RELEASE-DIRECTORY of the entered directory with this index: 0 gone from the list, -1 not. */
+    int  (*release_dir)(void* ctx, int index);
 } MonDirectoryHost;
 
 /* The built-in: host folders (shell mode). A host may call these for paths it keeps in folders. */
@@ -121,6 +129,9 @@ int  mon_hf_size(MonHostFile* f, uint64_t* out);
 int  mon_hf_truncate(MonHostFile* f, uint64_t size);
 int  mon_hf_flush(MonHostFile* f);
 int  mon_hf_close(MonHostFile* f);
+/* ENTER-DIRECTORY and RELEASE-DIRECTORY through the entry, as its functions answer. */
+int  mon_hf_enter_dir(const char* name, const char* device, int unit, MonDirectoryInfo* out);
+int  mon_hf_release_dir(int index);
 
 /* A directory name as typed, whole or short, to its directory: GDIRI (L07 006-S3FS @047402). Each
  * entered directory is compared with COMPS (041552, mon_sintran_comps); an exact match is taken at

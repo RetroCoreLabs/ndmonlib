@@ -1,0 +1,150 @@
+/*
+ * test_enter_directory.c - ENTER-DIRECTORY and RELEASE-DIRECTORY at the @ prompt with a host that has discs
+ * (include/ndmon/mon_host_files.h enter_dir, release_dir; nd-lang docs/entered-directories-2026-12-18.md).
+ * The answers are lane 2's (nd-lang docs/measurements/core-round29-2026-12-14.md section 4, command files FLE1
+ * and FLE2; initial-command-fails-lane2-2026-12-10.md for UNIT OCCUPIED). A fake host: the main directory
+ * PACK-ONE, and the floppy 210518C03-SW-01D in FLOPPY-DISC-1 unit 0; unit 1 empty.
+ */
+#include "mon.h"
+#include "mon_command_line.h"
+#include "mon_config.h"
+#include "mon_file_table.h"
+#include "mon_host_files.h"
+#include "mon_host_services.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int s_failed;
+static int s_checks;
+static char s_out[4096];
+static size_t s_n;
+
+static void put(void* context, int ch)
+{
+    (void)context;
+    if (s_n + 1u < sizeof s_out) {
+        s_out[s_n++] = (char)ch;
+        s_out[s_n] = '\0';
+    }
+}
+static ConsoleIO s_io = {.write_char = put};
+
+static void check(int ok, const char* what)
+{
+    s_checks++;
+    if (!ok) {
+        s_failed++;
+        printf("FAIL: %s (printed \"%s\")\n", what, s_out);
+    }
+}
+
+/* The fake host's list: PACK-ONE always; the floppy when entered. */
+static int s_floppy_entered;
+
+static int fake_dir_count(void* ctx)
+{
+    (void)ctx;
+    return 1 + s_floppy_entered;
+}
+
+static int fake_dir_entry(void* ctx, int i, MonDirectoryInfo* out)
+{
+    (void)ctx;
+    memset(out, 0, sizeof *out);
+    if (i == 0) {
+        snprintf(out->name, sizeof out->name, "%s", "PACK-ONE");
+        snprintf(out->device, sizeof out->device, "%s", "DISC-75MB-1");
+        out->is_main = out->is_default = true;
+        return 0;
+    }
+    if (i == 1 && s_floppy_entered) {
+        snprintf(out->name, sizeof out->name, "%s", "210518C03-SW-01D");
+        snprintf(out->device, sizeof out->device, "%s", "FLOPPY-DISC-1");
+        snprintf(out->host_root, sizeof out->host_root, "%s", "floppy-0");
+        out->index = 40; /* lane 2 gave the floppy DIR INDEX 40 (FLE1); why 40 is not measured */
+        return 0;
+    }
+    return -1;
+}
+
+static int fake_enter_dir(void* ctx, const char* name, const char* device, int unit, MonDirectoryInfo* out)
+{
+    (void)ctx;
+    if (strcmp(device, "FLOPPY-DISC-1") != 0) return 030; /* NO SUCH DEVICE NAME */
+    if (unit > 1) return 033;                              /* NO SUCH LOGICAL UNIT */
+    if (unit == 1) return 040;                             /* empty unit: no directory there */
+    if (name[0] && strcmp(name, "210518C03-SW-01D") != 0) return 040; /* DIRECTORY NOT ON SPECIFIED UNIT */
+    if (s_floppy_entered) return 034;                      /* UNIT OCCUPIED */
+    s_floppy_entered = 1;
+    return fake_dir_entry(NULL, 1, out);
+}
+
+static int fake_release_dir(void* ctx, int index)
+{
+    (void)ctx;
+    if (index != 40 || !s_floppy_entered) return -1;
+    s_floppy_entered = 0;
+    return 0;
+}
+
+static int type(const char* line)
+{
+    MonCommandStep step;
+    s_n = 0;
+    s_out[0] = '\0';
+    return mon_command_begin(line, NULL, 0, &step);
+}
+
+int main(void)
+{
+    MonDirectoryInfo d;
+
+    mon_config_set_sintran_root(".");
+    mon_init();
+    mon_file_table_init();
+    mon_file_table_set_console(&s_io);
+
+    /* The built-in (shell mode) has no discs: stopped by name, nothing printed. */
+    check(type("ENTER-DIRECTORY ,FLOPPY-DISC-1,0") == MON_COMMAND_NOT_SUPPORTED && s_n == 0,
+          "built-in host: ENTER-DIRECTORY stops by name");
+
+    static MonDirectoryHost fake;
+    fake = *mon_host_files_builtin();
+    fake.dir_count = fake_dir_count;
+    fake.dir_entry = fake_dir_entry;
+    fake.enter_dir = fake_enter_dir;
+    fake.release_dir = fake_release_dir;
+    MonHostServices h = {0};
+    h.directories = &fake;
+    mon_host_services_set(&h);
+
+    check(type("ENTER-DIRECTORY FLOPPY-1,FLOPPY-DISC-1,0") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\nDIRECTORY NOT ON SPECIFIED UNIT\r\n") == 0, "FLE1: another name: 040B");
+    check(type("ENTER-DIRECTORY ,FLOPPY-DISC-1,7") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\nNO SUCH LOGICAL UNIT\r\n") == 0, "FLE1: unit 7: 033B");
+    check(type("ENTER-DIRECTORY ,NO-SUCH-DEVICE,0") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\nNO SUCH DEVICE NAME\r\n") == 0, "FLE1: no such device: 030B");
+    check(type("ENTER-DIRECTORY ,FLOPPY-DISC-1,0") == MON_COMMAND_DONE && s_n == 0, "FLE1: the floppy, nothing printed");
+    check(mon_hf_dir_count() == 2 && mon_directory_find("210518", &d) == 0 && d.index == 40,
+          "the floppy is entered, found by a short name");
+    check(type("ENTER-DIRECTORY ,FLOPPY-DISC-1,0") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\nUNIT OCCUPIED\r\n") == 0, "the unit again: 034B UNIT OCCUPIED");
+    check(type("ENTER-DIRECTORY ,FLOPPY-DISC-1") == MON_COMMAND_NOT_SUPPORTED && s_n == 0,
+          "no unit: not measured, stops by name");
+    check(type("ENTER-DIRECTORY ,FLOPPY-DISC-1,X") == MON_COMMAND_NOT_SUPPORTED && s_n == 0,
+          "a unit that is no number: not measured, stops by name");
+
+    check(type("RELEASE-DIRECTORY 210518C03-SW-01D") == MON_COMMAND_DONE && s_n == 0,
+          "FLE2: RELEASE-DIRECTORY of the floppy, nothing printed");
+    check(mon_hf_dir_count() == 1 && mon_directory_find("210518", &d) == 026, "the floppy is gone from the list");
+    check(type("RELEASE-DIRECTORY 210518C03-SW-01D") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\nDIRECTORY NOT ENTERED\r\n") == 0, "released again: 026B");
+    check(type("RELEASE-DIRECTORY PACK-ONE") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\nFILES OPEN ON THIS DIRECTORY\r\n") == 0, "the main directory: 041B, as before");
+
+    mon_host_services_set(NULL);
+    printf("%d checks, %d failed\n", s_checks, s_failed);
+    return s_failed ? 1 : 0;
+}

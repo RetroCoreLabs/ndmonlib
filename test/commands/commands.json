@@ -10727,7 +10727,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Enters a directory",
     "format": "@ENTER-DIRECTORY directory_name",

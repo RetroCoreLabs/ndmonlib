@@ -470,6 +470,55 @@ static int set_temporary_from_program(const char* params, char* why, size_t why_
     return no(why, why_max, "SET-TEMPORARY-FILE through 70B: an answer not measured from a program");
 }
 
+/* ENTER-DIRECTORY <directory name>,<device name>,<unit> (nd-lang docs/entered-directories-2026-12-18.md): the disc
+ * the host has mounted in that unit becomes an entered directory. Measured on lane 2 as SYSTEM (nd-lang
+ * docs/measurements/core-round29-2026-12-14.md section 4, command files FLE1 and FLE2): ",FLOPPY-DISC-1,0" with the
+ * floppy 210518C03-SW-01D in unit 0 printed nothing and entered it under its own name; "FLOPPY-1,FLOPPY-DISC-1,0"
+ * DIRECTORY NOT ON SPECIFIED UNIT; unit 7 NO SUCH LOGICAL UNIT; "NO-SUCH-DEVICE" NO SUCH DEVICE NAME; a unit in use
+ * UNIT OCCUPIED, as CR LF, the text, CR LF (initial-command-fails-lane2-2026-12-10.md). Which of these answers
+ * applies is the host's: it knows its drives and what is in them. */
+static int run_enter_directory(const Fields* f, const char* text, char* why, size_t why_max) {
+    const char* name = field(f, 0);
+    const char* device = field(f, 1);
+    const char* unit_text = field(f, 2);
+    MonDirectoryInfo d;
+    long unit = 0;
+    (void)text;
+    /* Measured with all three parameters given; the questions SINTRAN asks for a missing one were not. */
+    if (f->n != 3 || device[0] == '\0' || unit_text[0] == '\0')
+        return no(why, why_max, "ENTER-DIRECTORY without a directory name, device name and unit: not measured");
+    for (const char* p = unit_text; *p; p++) {
+        if (*p < '0' || *p > '9' || unit > 1000)
+            return no(why, why_max, "ENTER-DIRECTORY with a unit that is not a decimal number: not measured");
+        unit = unit * 10 + (*p - '0');
+    }
+    const int r = mon_hf_enter_dir(name, device, (int)unit, &d);
+    if (r < 0) return no(why, why_max, "ENTER-DIRECTORY: the host has no discs to enter (no enter_dir)");
+    if (r > 0) return refuse((uint32_t)r);
+    return MON_COMMAND_DONE;
+}
+
+/* An open file in one session's table whose host path is under folder. */
+static bool session_has_file_under(const MonSession* s, const char* folder, size_t n) {
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        const OpenFileEntry* e = &s->open_files[i];
+        if (e->in_use && e->host_file && strncmp(e->host_path, folder, n) == 0 &&
+            (e->host_path[n] == '/' || e->host_path[n] == '\\'))
+            return true;
+    }
+    return false;
+}
+
+/* An open file of any session (the session list, and the session served when it is off the list) whose host
+ * path is under folder (the host_root of an entered directory). */
+static bool files_open_under(const char* folder) {
+    const size_t n = strlen(folder);
+    if (session_has_file_under(mon_session(), folder, n)) return true;
+    for (const MonSession* s = mon_system()->sessions; s; s = s->next)
+        if (session_has_file_under(s, folder, n)) return true;
+    return false;
+}
+
 /* RELEASE-DIRECTORY: lane 2, LANE2 (nd-lang docs/measurements/ranked-70b-commands-lane2-2026-12-13.md,
  * command file RNK1) and as SYSTEM (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md
  * section 5): a name that is not entered printed a blank line and DIRECTORY NOT ENTERED (026B); no name
@@ -492,7 +541,14 @@ static int run_release_directory(const Fields* f, const char* text, char* why, s
          * command file RLD1, docs/measurements/round19-lane2-2026-12-13.md section 4): SINTRAN III's own
          * files there are open while it runs. Another entered directory was not measured. */
         if (i == 0) return refuse(041);
-        return no(why, why_max, "RELEASE-DIRECTORY of an entered directory other than the main one: not measured");
+        /* Another entered directory with no file open on it: lane 2 printed nothing and the floppy was gone from
+         * LIST-DIRECTORIES-ENTERED (nd-lang core-round29-2026-12-14.md section 4, FLE1 and FLE2). With a file open
+         * on it: not measured. */
+        if (d.host_root[0] != '\0' && files_open_under(d.host_root))
+            return no(why, why_max, "RELEASE-DIRECTORY of an entered directory with a file open on it: not measured");
+        if (mon_hf_release_dir(d.index) != 0)
+            return no(why, why_max, "RELEASE-DIRECTORY: the host could not release the directory");
+        return MON_COMMAND_DONE;
     }
     return refuse(MON_ERR_DIRECTORY_NOT_ENTERED);
 }
@@ -3899,6 +3955,7 @@ static const Row rows[] = {
      {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED, false},
     {"DELETE-FILE", PROMPT | PROGRAMS, mon_command_delete_file, run_delete_file,
      {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"ENTER-DIRECTORY", PROMPT, NULL, run_enter_directory, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"RELEASE-DIRECTORY", PROMPT | MON_DOOR_70B_ND100, release_directory_from_program, run_release_directory, {"DIRECTORY NAME: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"SET-TEMPORARY-FILE", PROMPT | MON_DOOR_70B_ND100, set_temporary_from_program, run_set_temporary_file, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED,
