@@ -310,6 +310,29 @@ static MonResult spl_work(MonContext* ctx, MonArgs_323B* a) {
     const uint16_t seg = (uint16_t)a->SegmentNo;
     MonRtDescription* rt = mon_session_rt(mon_session());
     MonProgram* prog = mon_program();
+    /* The order of SPLRE's steps in the L07 carve (NDInsight versions/L-VSX-500/segments/025-S3IRPIT.bin, base
+     * 032000B; nd-lang docs/measurements/323b-carve-2026-12-18.md): the swap copy (071130B-071136B), then the
+     * segment number (071137B-071161B), then the two areas (CCHLIMS, 071162B-071167B). */
+    if (seg == 0u && rt->w[MON_RT_RSEGM] == 0u && !prog->subsystem_whole && ctx->nd100_swap_write) {
+        /* SegmentNo 0 and RSEGM 0: SPLRE writes the program's swap copy back (WSEGX, 071134B), before any check */
+        if (ctx->nd100_swap_write(ctx->cpu, why, sizeof why) != 0) {
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        prog->swap_written = true;
+    }
+    if (seg == 1u) {
+        /* LEGSEG 066715B-066722B: IF A>>X:=SGMAX OR A=X:=1 GO ERRIL, ERRIL = R15ERRD 066753B (9ERRA #15). SGMAX is
+         * a cell set at run time (resident 004015B), so a number above it is not told apart here; other checks of
+         * LEGSEG and SPLRE (SGSTA 0 or 5INHB: ERROR 16; FLAG without 5SREEP, ring not 0, page table not 1 or 2:
+         * ERROR 15) are on segment-table words the shells' segments do not differ in (LOGAD 100B-105B, SGSTA
+         * 160000B; mon_segments.c), see the page in nd-lang. */
+        snprintf(why, sizeof why, "323B SegmentOverlay: SINTRAN III stops the program with ERROR 15 ILLEGAL SEGMENT "
+                                  "NUMBER, SEGMENT NO. %o",
+                 (unsigned)seg);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
     const int r1 = spl_area((uint16_t)a->Page1A1, (uint16_t)a->NoPageA1);
     const int r2 = r1 != 0 ? 0 : spl_area((uint16_t)a->Page1A2, (uint16_t)a->NoPageA2);
     if (r1 == 1 || r2 == 1) {
@@ -379,14 +402,8 @@ static MonResult spl_work(MonContext* ctx, MonArgs_323B* a) {
         /* back to 0: a copy kept here is the program's own page from now on; its segment coming back over it
          * gives the segment's words (MONSW case 6) */
         memset(prog->own_copy_of, 0, sizeof prog->own_copy_of);
-    } else if (ctx->nd100_swap_write) {
-        /* SegmentNo 0 and RSEGM 0: SPLRE writes the program's swap copy back (WSEGX, 071134B) */
-        if (ctx->nd100_swap_write(ctx->cpu, why, sizeof why) != 0) {
-            mon_request_halt(ctx, why);
-            return MON_ERROR;
-        }
-        prog->swap_written = true;
     }
+    /* SegmentNo 0 and RSEGM 0: the swap copy was written at the start (WSEGX 071134B, above) */
     rt->w[MON_RT_RSEGM] = seg;  /* SPLRE 071512B: D0=:RTREF.RSEGM */
     rt->kept |= MON_RT_KEPT(MON_RT_RSEGM);
     return MON_SUCCESS;

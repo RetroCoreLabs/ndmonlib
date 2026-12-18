@@ -1775,6 +1775,39 @@ static void segment_overlay_escape(void)
     rt->w[MON_RT_RSEGM] = 0;
 }
 
+/* The order of SPLRE's steps, read in the L07 carve (NDInsight tools/sintran-segment-carver/versions/L-VSX-500/
+ * segments/025-S3IRPIT.bin, base 032000B; nd-lang docs/measurements/323b-carve-2026-12-18.md):
+ *   071130B-071136B  SegmentNo 0 and RSEGM 0: CALL WSEGX, the swap copy written;
+ *   071137B-071161B  SegmentNo not 0: LEGSEG (066715B: above SGMAX or equal to 1 is ERROR 15), ...;
+ *   071162B-071167B  CCHLIMS on area 1, then area 2.
+ * So the swap copy is written before an area is checked, and segment 1 is ERROR 15 whatever the areas. */
+static void segment_overlay_order(void)
+{
+    printf("== 323B: the order of SPLRE's steps (L07 carve) ==\n");
+    MonRtDescription *rt = mon_session_rt(mon_session());
+    MonProgram *prog = mon_program();
+    rt->w[MON_RT_RSEGM] = 0;
+    prog->subsystem_whole = false;
+    s_swap_writes = 0;
+    check(overlay_call(1, 0, 0201, 1, 0, 0) == MON_ERROR && s_swap_writes == 1u,
+          "323B SegmentNo 0, RSEGM 0, first page 201B: swap copy written (WSEGX 071134B), then ERROR 15 (CCHLIMS)");
+    MonContext ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.nd100_segment_in_memory = fake_in_memory;
+    ctx.nd100_pit_write = fake_pit_write;
+    ctx.nd100_swap_write = fake_swap_write;
+    ctx.nd100_page_back = fake_page_back;
+    ctx.nd100_pit_read = fake_pit_read;
+    MonArgs_323B a;
+    memset(&a, 0, sizeof a);
+    a.SegmentNo = 1; a.Page1A1 = 0; a.NoPageA1 = 1;
+    (void)mon_work_323B_SegmentOverlay(&ctx, &a);
+    check(ctx.halt_requested && ctx.halt_reason != NULL && strstr(ctx.halt_reason, "ERROR 15") != NULL,
+          "323B SegmentNo 1: ERROR 15 ILLEGAL SEGMENT NUMBER (LEGSEG 066721B: A = 1)");
+    rt->w[MON_RT_RSEGM] = 0;
+    mon_set_escape_enabled(1, true);
+}
+
 static void segment_overlay(void)
 {
     MonRtDescription *rt = mon_session_rt(mon_session());
@@ -2197,6 +2230,7 @@ static void segments(void)
     segment_pages();   /* the pages are there after a new start (SEGMENTS/<n>.SEG) */
     segment_overlay();
     segment_overlay_escape();
+    segment_overlay_order();
     reentrant_write();
     subsystem_overlay();
     subsystem_swap_unwritten();

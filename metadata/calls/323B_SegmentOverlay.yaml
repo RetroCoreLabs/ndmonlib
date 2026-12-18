@@ -224,3 +224,8 @@ changes:
     old: 'with one segment over another, an area page that is in the old and the new areas kept the old segment''s page'
     new: 'an area page in the old and the new areas is kept only when the new segment has it (LOGAD - 100B up to its page count); a page past the new segment''s last page goes back to the program''s own (swap) copy, as a page leaving the areas does. A page the program writes there afterwards is kept, also after SegmentNo 0.'
     why: 'nd-lang probe MONSO9 on lane 2 (docs/measurements/core-round38-2026-12-17.md): DSD (call pages 0-155B) over pages 60B-77B, then DS1D (call pages 0-67B) over the same area: pages 70B and 74B read 111 and 133002B (the swap copy), not DSD''s words; a write of 222 into page 70B was kept, also after 323B with SegmentNo 0. Test test_command_line segment_overlay MONSO9 case 5: failed with the old handler.'
+  - date: '2026-12-18'
+    field: emulation
+    old: 'an area above page 200B was checked first; SegmentNo 0 with RSEGM 0 wrote the swap copy only when both areas were good; SegmentNo 1 stopped by name (no such segment)'
+    new: 'the steps in SPLRE''s order: SegmentNo 0 with RSEGM 0 writes the swap copy first (WSEGX 071134B), then the segment number is checked (SegmentNo 1: ERROR 15, LEGSEG 066715B-066722B), then the two areas (CCHLIMS 071162B-071167B). ESCAPE is off from 071075B on and is turned on again only at the normal end, as before.'
+    why: 'Disassembly of SPLRE (025-S3IRPIT 071066B-071522B, base 032000B) and LEGSEG in the L07 carve, nd-lang docs/measurements/323b-carve-2026-12-18.md. Test test_command_line segment_overlay_order: 2 checks failed before.'
