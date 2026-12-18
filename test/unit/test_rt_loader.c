@@ -927,6 +927,37 @@ static void read_binary_no_segment(void) {
         check(ue && ue->initial.ring == 0u, "UEXPS: RING 0 (lane 2 UE1)");
         check(ue && ue->initial.priority == 0101u && ue->start_address == 0u,
               "UEXPS: PRIORITY 101B, START ADDRESS 0B (lane 2 UE1)");
+        /* WRITE-SEGMENT of a segment with words: the table as lane 2 printed it (run UE1:
+         * "   143 UESEG        0 277777 21214    0    0   1  RFW   DEMAND"), the MASS ADDR. sintranx's own count of
+         * segment-file pages (Ronny 2026-12-18, question 11): given at END-LOAD, the next segment's is this one's
+         * plus its pages, and it is kept between starts with the loader's file. TWOBANK's Bank 2 ends at 1, so the
+         * upper address is 200000B + 1777B. */
+        check(us && us->mass_set, "UESEG has its segment-file page after END-LOAD");
+        if (us && us->mass_set) {
+            char want[400];
+            snprintf(want, sizeof want,
+                     NL NL "  SEG.  SEG.    LOWER  UPPER  MASS  SEG. RING PIT SEG.  SEG." NL
+                     "  NO.   NAME    ADDR.  ADDR.  ADDR. FILE          PROT  TYPE" NL NL
+                     "%6o UESEG        0 201777%6o    0    0   1  RFW   DEMAND" NL "*",
+                     us->number, us->mass);
+            type("WRITE-SEGMENT UESEG,,,", MON_RT_LOADER_MORE, want);
+            const unsigned ue_mass = us->mass, ue_number = us->number;
+            type("NEW-SEGMENT UEONE,,DM,,,", MON_RT_LOADER_MORE, NULL);
+            type("READ-PROGFILE (COSMOS-BASIC)TP,UEONE,,", MON_RT_LOADER_MORE, "*");
+            type("END-LOAD", MON_RT_LOADER_MORE, NULL);
+            const MonRtSegment* one = named("UEONE");
+            check(one && one->mass_set && one->mass == ue_mass + 0101u,
+                  "the next segment's MASS ADDR. is UESEG's plus its 101B pages (0 to 201777B)");
+            type("EXIT-LOADER", MON_RT_LOADER_EXIT, NULL);
+            mon_rt_forget();
+            const MonRtSegment* again = named("UESEG");
+            check(again && again->number == ue_number && again->mass_set && again->mass == ue_mass,
+                  "UESEG's MASS ADDR. is kept between starts");
+            check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins after the new start");
+            n = 0;
+            out[0] = '\0';
+            type("", MON_RT_LOADER_MORE, "*");
+        }
         type("EXIT-LOADER", MON_RT_LOADER_EXIT, NULL);
         check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins again after UE-LOAD's lines");
         n = 0;

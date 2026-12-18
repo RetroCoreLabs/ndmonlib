@@ -307,6 +307,16 @@ static int segment_field(const char* s_typed, unsigned* seg) {
     return (s[0] >= '0' && s[0] <= '9') ? 3 : 4;
 }
 
+/* The segment's UPPER ADDR. as WRITE-SEGMENT prints it: the last loaded word to the end of its page; with
+ * READ-PROGFILE's second bank, 200000B plus that bank's last word to its page's end. Lane 2:
+ * TCPPS (one bank to 111602B) 111777B; COSPOOL 43777B; UE-PSERVER-C03 (Bank 1 to 153430B, Bank 2 to 76762B) with
+ * page table 1 277777B and after SET-PAGE-TABLE 2 353777B (nd-lang test-content-lane2-2026-12-17.md section 9,
+ * rt-loader-ueseg-lane2-2026-12-18.md run UE1). */
+static unsigned segment_upper(const MonRtSegment* s) {
+    if (s->upper.loaded) return 0200000u + (s->upper.high | 01777u);
+    return s->image.high | 01777u;
+}
+
 /* A loader segment nothing was loaded on (by LOAD, READ-BINARY or READ-PROGFILE). */
 static bool empty_segment(unsigned n) {
     const MonRtSegment* s = mon_rt_segment(n);
@@ -509,6 +519,16 @@ static MonRtLoaderNext end_load(MonRtLoader* l, const char* params, char* why, s
     if (mon_rt_link_undefined_count(l->link) != 0u) return stop(why, why_max, "END-LOAD with undefined symbols");
     for (size_t i = 0; i < l->load_count; i++) {
         if (empty_segment(l->load_segments[i])) out_text("\r\nWARNING;  ALLOCATING AN EMPTY SEGMENT!\r\n");
+    }
+    /* END-LOAD moves the segments to the segment file (ND-60.051.8 END-LOAD); each segment with words gets its
+     * first page there in load order (MonRtSegment.mass; sintranx's own count, Ronny 2026-12-18). */
+    for (size_t i = 0; i < l->load_count; i++) {
+        MonRtSegment* s = mon_rt_segment(l->load_segments[i]);
+        if (!s || !s->image.loaded || s->mass_set) continue;
+        MonRtTable* t = &mon_system()->rt;
+        s->mass = t->mass_next;
+        s->mass_set = 1;
+        t->mass_next += (segment_upper(s) >> 10) + 1u;
     }
     l->load_open = false;
     l->load_count = 0;
@@ -1248,6 +1268,26 @@ static MonRtLoaderNext line_once(const char* line, char* why, size_t why_max) {
         if (count >= 1 && rest_empty(f, 1, count, FIELDS_MAX) && segment_field(f[0], &seg) == 2 && empty_segment(seg) &&
             !(l->load_open && in_load(l, seg)))
             return refuse("SEGMENT NOT USED");
+    }
+    if (strcmp(word, "WRITE-SEGMENTS") == 0) {
+        /* One segment with words after END-LOAD: the table as lane 2 printed it (COSPOOL, TCPPS, UESEG; nd-lang
+         * rt-loader-cosmos-modes-lane2-2026-12-09.md section 2), MASS ADDR. sintranx's own count (MonRtSegment.mass).
+         * Measured: lower address 0, protection RFW, DEMAND and NON DEMAND (TCPS0B0), SEG. FILE 0. */
+        char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+        unsigned seg = 0;
+        const int count = cut(params, f, FIELDS_MAX);
+        const MonRtSegment* s = NULL;
+        if (count >= 1 && rest_empty(f, 1, count, FIELDS_MAX) && segment_field(f[0], &seg) == 2) s = mon_rt_segment(seg);
+        if (s && s->mass_set && s->image.low == 0u && !s->read_fetch_only && !(l->load_open && in_load(l, seg))) {
+            char line[160];
+            out_text("\r\n\r\n  SEG.  SEG.    LOWER  UPPER  MASS  SEG. RING PIT SEG.  SEG.\r\n"
+                     "  NO.   NAME    ADDR.  ADDR.  ADDR. FILE          PROT  TYPE\r\n\r\n");
+            snprintf(line, sizeof line, "%6o %-7s%7o%7o%6o%5o%5o%4o  RFW   %s\r\n", s->number, s->name, 0u,
+                     segment_upper(s), s->mass, 0u, s->ring, s->pit, s->demand ? "DEMAND" : "NON DEMAND");
+            out_text(line);
+            prompt();
+            return MON_RT_LOADER_MORE;
+        }
     }
     if (strcmp(word, "WRITE-SEGMENTS") == 0)
         /* Lane 2 printed the table (COSPOOL: "   132 COSPOOL      0  43777 17763    0    2   1  RFW   DEMAND");

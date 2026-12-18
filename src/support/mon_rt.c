@@ -6,8 +6,10 @@
  *   {"programs": [{"place": 0, "name": "RTPA", "address": 32768, "start_address": 0,
  *                  "initial": {"segment1": 90, "segment2": 0, "npit": 1, "apit": 1, "ring": 2, "priority": 40}}],
  *    "segments": [{"number": 90, "ring": 2, "pages": 1, "name": "RTPSEG", "demand": 0, "background": 0,
- *                  "pit": 1, "read_fetch_only": 0, "brf": ["T2"],
- *                  "image": {"loaded": 1, "low": 0, "high": 0, "next": 1}, "upper": {...}}]}
+ *                  "pit": 1, "read_fetch_only": 0, "mass": 0, "mass_set": 1, "brf": ["T2"],
+ *                  "image": {"loaded": 1, "low": 0, "high": 0, "next": 1}, "upper": {...}}],
+ *    "mass_next": 1}
+ * mass is WRITE-SEGMENT's MASS ADDR., sintranx's own segment-file page count (mass_next the next free page).
  * Numbers in decimal, as JSON has it. SINTRANX/RT-LOADER/<number in octal>.WORDS and <number>-UPPER.WORDS:
  * the segment's 0200000 words (MonRtImage.words), big-endian, for each image that has words.
  *
@@ -292,6 +294,7 @@ static void store_read(MonRtTable* t) {
         p->state = MON_RT_PASSIVE;
         t->used[place] = 1u;
     }
+    t->mass_next = json_unsigned(doc, "mass_next");
     cJSON_ArrayForEach(e, cJSON_GetObjectItemCaseSensitive(doc, "segments")) {
         const cJSON* b;
         if (t->segment_count >= MON_RT_SEGMENTS_MAX) break;
@@ -305,6 +308,8 @@ static void store_read(MonRtTable* t) {
         s->background = (int)json_unsigned(e, "background");
         s->pit = json_unsigned(e, "pit");
         s->read_fetch_only = (int)json_unsigned(e, "read_fetch_only");
+        s->mass = json_unsigned(e, "mass");
+        s->mass_set = (int)json_unsigned(e, "mass_set");
         cJSON_ArrayForEach(b, cJSON_GetObjectItemCaseSensitive(e, "brf")) {
             if (s->brf_count < MON_RT_BRF_MAX && cJSON_IsString(b))
                 snprintf(s->brf[s->brf_count++], MON_RT_FILE_MAX, "%s", b->valuestring);
@@ -374,6 +379,7 @@ int mon_rt_store_save(char* why, size_t why_max) {
     cJSON* doc = cJSON_CreateObject();
     cJSON* programs = cJSON_AddArrayToObject(doc, "programs");
     cJSON* segments = cJSON_AddArrayToObject(doc, "segments");
+    cJSON_AddNumberToObject(doc, "mass_next", t->mass_next);
     for (size_t i = 0; i < MON_RT_PROGRAMS_MAX; i++) {
         if (!t->used[i]) continue;
         const MonRtProgram* p = &t->programs[i];
@@ -409,6 +415,8 @@ int mon_rt_store_save(char* why, size_t why_max) {
         cJSON_AddNumberToObject(e, "background", s->background);
         cJSON_AddNumberToObject(e, "pit", s->pit);
         cJSON_AddNumberToObject(e, "read_fetch_only", s->read_fetch_only);
+        cJSON_AddNumberToObject(e, "mass", s->mass);
+        cJSON_AddNumberToObject(e, "mass_set", s->mass_set);
         for (size_t k = 0; k < s->brf_count; k++) cJSON_AddItemToArray(brf, cJSON_CreateString(s->brf[k]));
         cJSON_AddItemToObject(e, "image", image_json(&s->image));
         cJSON_AddItemToObject(e, "upper", image_json(&s->upper));

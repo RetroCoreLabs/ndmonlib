@@ -154,6 +154,12 @@ typedef struct MonRtSegment {
     MonRtImage upper;          /* the words from 200000B up: READ-PROGFILE's second bank (see mon_rt_loader.c) */
     int read_fetch_only;       /* protection bits RF: no write permit (WRITE-SEGMENT SEG. PROT RF, not RFW;
                                 * LIST-SEGMENT RPM FPM without WPM; lane 2, the same section) */
+    /* WRITE-SEGMENT's MASS ADDR.: the segment's first page in the segment file, given at the END-LOAD that closed
+     * the load operation it got its words in. On SINTRAN III the page in SEGFIL0 (lane 2: TCPPS 17763B, the next
+     * segment 17763B plus TCPPS's 45B pages); here sintranx's own count of segment-file pages (Ronny, 2026-12-18,
+     * question 11 of nd-lang test-system-layout-2026-12-13.md), from 0, kept in MonRtTable.mass_next. */
+    unsigned mass;
+    int mass_set;              /* 1: mass is given */
     uint64_t stored_sum[2];    /* the sums of image and upper as last written to the root (mon_rt_store_save),
                                 * so that words that did not change are not written again; 0: not written */
 } MonRtSegment;
@@ -164,6 +170,7 @@ typedef struct MonRtTable {
     MonRtSegment segments[MON_RT_SEGMENTS_MAX];
     size_t segment_count;
     MonRtHost host;            /* kept by mon_rt_forget */
+    unsigned mass_next;        /* the next free page of sintranx's own segment-file count (MonRtSegment.mass) */
     char store_root[512];      /* the root whose MON_RT_STORE_FILE was read since the last start (512 as
                                 * MON_ROOT_PATH_MAX); "": not read yet */
 } MonRtTable;
