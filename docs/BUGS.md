@@ -15,8 +15,15 @@ that counts the whole letter, built from nd-lang probes MXTA and MXTB). It print
 input port` and `" A-DBSERV-IN ", status is  `, then writes a 0 byte (2B, A 0) where lane 2 wrote `2`
 (nd-lang docs/measurements/200b-xmsg-rows-lane2-2026-12-17.md), then `--- PROGRAM TERMINATES ----`. The XSLET came
 back the same on both: the whole 60 bytes, byte 1 = 041B (XRUKS), XFRCV T 2 X 74B (MXTB). Where the program takes
-the digit from is not traced; the first call that answers differently is not known. Not validated: the lane-2 row
-was run on an older pack set-up (whether XMSG was started was not checked there).
+the digit from is not traced; the first call that answers differently is not known. Measured again 2026-12-18 on a copy
+of today's lane-2 pack (XMSG started, IDB-XREF put on it) with ND100X_GUEST_MON_TRACE, four runs: it prints `2`
+every time. Compared call by call with a sintranx run (MON-LOG): the same calls in the same order, no other MON call
+between the last XFREL and the output, the XSLET written back the same (byte 1 = 041B, XRUKS), XFRCV T 2 X 74B on
+both. The only answers that differ are the message number (161616B / 161610B), the program's port (XFOPN: 11B on lane
+2, 1 on sintranx) and XFRCV's A, the hashed magic number (lane 2 022217B, 022264B, 022335B, 022332B - port 9, the
+random part changing; sintranx 020300B). So the digit comes from one of those three (or from the program's own
+memory). NOT VALIDATED which: bits 9-11 of XFRCV's A are 2 on every lane-2 run and 0 on sintranx, which fits, but
+the code that makes the digit has not been read and lane 2 always gave port 9, so the port was never varied.
 
 ## M164 - 135B WaitForRestart: the registers after the call, and every other restart, are not measured (open, 2026-12-18)
 
