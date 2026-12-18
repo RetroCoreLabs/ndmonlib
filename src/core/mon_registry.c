@@ -126,6 +126,7 @@ extern MonResult mon_252B_BackupClose(MonContext* ctx);
 extern MonResult mon_253B_NewFileVersion(MonContext* ctx);
 extern MonResult mon_254B_GetErrorDevice(MonContext* ctx);
 extern MonResult mon_255B_PIOCFunction(MonContext* ctx);
+extern MonResult mon_60B_N500M(MonContext* ctx);
 extern MonResult mon_256B_FullFileName(MonContext* ctx);
 extern MonResult mon_257B_OpenFileInfo(MonContext* ctx);
 extern MonResult mon_260B_UserControl(MonContext* ctx);
@@ -1495,6 +1496,17 @@ void mon_register_all_handlers(void) {
         "Gets the logical device number of the error device. The error device may be reserved by an RT progra",  /* Description */
         "[O] ErrorDevice (INTEGER): The logical device number of the error device.\\n[O] RTProgram (INTEGER): RT description address of reserving RT program. 0 means unreserved.",  /* Parameter details */
         mon_254B_GetErrorDevice,  /* Handler */
+        MON_STATUS_IN_PROGRESS,    /* Status */
+        2             /* Param count */
+    );
+    mon_register_ex(
+        48,            /* MON number (decimal) */
+        "60B",          /* Octal string */
+        "N500M",    /* Short name */
+        "N500M",          /* Long name */
+        "ND-500 monitor function: an ND-100 program controls the ND-500 (ND-60.136.04A chapter 10)",  /* Description */
+        "[I] FuncCode (INTEGER): the function (15B RESRV, 16B RELES, 0B RRREG measured).\\n[I] Param1 (INTEGER): the second list entry (the register for 0B).",  /* Parameter details */
+        mon_60B_N500M,  /* Handler */
         MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );

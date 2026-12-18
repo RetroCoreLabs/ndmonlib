@@ -2136,6 +2136,56 @@ static void test_nd100_323B(void) {
           "ND-100 323B: the list is read through read_list_word (the alternative page table)");
 }
 
+/* 60B N500M from an ND-100 program (nd-lang probes MRVA-MRVG on lane 2, docs/measurements/
+ * moncall-60b-104b-users-monb2-2026-12-14.md section 3). The list at 300B: 310B (the function), 311B
+ * (the register for 0B). D T X loaded 2 3 4. */
+static MonResult nd100_n500m(MonContext* ctx, MonNd100* c, uint16_t func, uint16_t p1) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_mem[0300] = 0310; m50_mem[0301] = 0311;
+    m50_mem[0310] = func; m50_mem[0311] = p1;
+    c->a = 0300; c->d = 2; c->t = 3; c->x = 4;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 060;
+    out_len = 0; out_text[0] = '\0';
+    mon_file_table_set_console(&capture_console);
+    const MonResult r = mon_nd100_dispatch(ctx, c);
+    mon_file_table_set_console(NULL);
+    return r;
+}
+
+static void test_nd100_60B(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 60B N500M, ND-100 form: the ND-500 started state (MRVA-MRVG) ==\n");
+    mon_nd500_forget();
+    check(nd100_n500m(&ctx, &c, 0, 5) == MON_SUCCESS && c.skip == 0 && c.a == 02324 && c.d == 02324 &&
+              c.t == 3 && c.x == 4 &&
+              strcmp(out_text, "\r\n\r\n> Loading Control Store\r\n> Loading Swapper") == 0,
+          "60B 0B register 5 as the first ND-500 use: the two load lines, P+1, A D 002324B (MRVB run 5)");
+    check(mon_nd500_cpu(0)->started, "60B: CPU 0 started");
+    mon_nd500_forget();
+    check(!mon_nd500_cpu(0)->started && mon_nd500_cpu(3) != NULL && mon_nd500_cpu(4) == NULL,
+          "a new system: no CPU started; CPUs 0-3 kept");
+    check(nd100_n500m(&ctx, &c, 015, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 && c.t == 3 &&
+              c.x == 4 && strcmp(out_text, "\r\n") == 0,
+          "60B 15B as the first ND-500 use: CR LF, P+2, A D 0 (MRVA run 1)");
+    check(nd100_n500m(&ctx, &c, 015, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && out_len == 0,
+          "60B 15B again: nothing printed, P+2 (MRVC)");
+    check(nd100_n500m(&ctx, &c, 016, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 && out_len == 0,
+          "60B 16B: P+2, A D 0 (MRVA)");
+    check(nd100_n500m(&ctx, &c, 016, 0) == MON_SUCCESS && c.skip == 1 && out_len == 0,
+          "60B 16B with nothing reserved: P+2 (MRVC)");
+    check(nd100_n500m(&ctx, &c, 0, 5) == MON_SUCCESS && c.skip == 0 && c.a == 02007 && c.d == 02007 &&
+              out_len == 0,
+          "60B 0B register 5 after 15B and 16B: P+1, A D 002007B (MRVB run 1)");
+    check(nd100_n500m(&ctx, &c, 1, 0) == MON_ERROR && ctx.halt_requested, "60B function 1: not measured, stops by name");
+    mon_nd500_forget();
+    check(nd100_n500m(&ctx, &c, 016, 0) == MON_ERROR && ctx.halt_requested,
+          "60B 16B as the first ND-500 use: not measured, stops by name");
+    mon_nd500_forget();
+}
+
 static void test_nd100_1B_device0(void) {
     MonContext ctx; MonNd100 c;
     printf("== 1B InByte device 0, ND-100 form (nd-lang probe MONPN) ==\n");
@@ -2339,6 +2389,12 @@ static void test_nd100_151B(void) {
               "ND-100 151B an RT program the RT LOADER made: its RT description address (MONMC D)");
         (void)mon_rt_free("MONMC");
     }
+    put_name151("DUMMY'");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 012071, "ND-100 151B DUMMY', SINTRAN's own idle RT program: P+1, A 012071B (MONMC A)");
+    put_name151("STSIN'");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 012117, "ND-100 151B STSIN': P+1, A 012117B (nd-lang probe RTA151, 2026-12-18)");
     put_name151("NOSUCH'");
     check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 &&
               c.a == 0177777, "ND-100 151B NOSUCH': P+1, A 177777B (MONMC F)");
@@ -10422,6 +10478,7 @@ int main(void) {
     test_nd100_220B_zero_bytes();
     test_nd100_27B();
     test_nd100_323B();
+    test_nd100_60B();
     test_nd100_205B();
     test_nd100_205B_slots();
     test_nd100_1B_device0();

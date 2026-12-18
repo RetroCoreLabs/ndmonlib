@@ -107,6 +107,7 @@ void mon_shutdown(void) {
     (void)mon_session_serve(before);
     mon_nd100_clear_host_calls();
     mon_xmsg_system_stop();   /* a new SINTRAN III: XMSG not started until the host starts it */
+    mon_nd500_forget();       /* a new SINTRAN III: its ND-500 CPUs not started (mon_nd500_state.h) */
 }
 
 /* =========================================================================

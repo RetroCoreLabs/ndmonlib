@@ -36,6 +36,7 @@
 #include "mon_file_table.h"      /* OpenFileEntry, ReservationEntry, ConsoleIO */
 #include "mon_terminal_state.h"  /* TerminalState, MonTermFlags, MON_UE_DATA_WORDS */
 #include "mon_terminal_types.h"  /* MonVtmList */
+#include "mon_nd500_state.h"     /* MonNd500Cpu */
 #include "mon_device_records.h" /* MonDeviceRecord */
 #include "mon_line_edit.h"     /* MonLineEdit */
 #include "mon_segments.h"     /* MonSegmentTable */
@@ -696,6 +697,10 @@ typedef struct MonSystem {
      * Slots 1 and 2 are kept, the two measured on lane 2 (two terminals, nd-lang LB7S): MXSDB (the word
      * at 5114B) was not read, so a third slot stops by name (BUGS.md M113). Freed only by function 5. */
     const MonRtDescription* debug_programs[2];
+
+    /* The ND-500 CPUs of this system: started since the system start, and their 60B reservation
+     * (mon_nd500_state.h). */
+    MonNd500Cpu nd500_cpu[MON_ND500_CPUS];
 } MonSystem;
 
 /* The emulated SINTRAN III. */

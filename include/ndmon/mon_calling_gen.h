@@ -1941,6 +1941,55 @@ static inline MonResult mon_nd100_57B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 60B N500M (metadata/calls/60B_N500M.yaml) ---------------------------------------------------- */
+typedef struct MonArgs_60B {
+    uint32_t FuncCode;
+    uint32_t Param1;
+    uint32_t ValueA;
+    uint32_t ValueD;
+    uint32_t Skip;
+} MonArgs_60B;
+MonResult mon_work_60B_N500M(MonContext *ctx, MonArgs_60B *a);
+
+static inline int mon_fetch_nd100_60B(MonNd100 *c, MonArgs_60B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->FuncCode = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    a->Param1 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
+    return 0;
+}
+static inline void mon_return_nd100_60B(MonContext *ctx, MonNd100 *c, const MonArgs_60B *a, MonResult r)
+{
+    (void)ctx;
+    if (r == MON_SUCCESS) {
+        c->skip = a->Skip != 0u ? 1 : 0;   /* the work part says which return */
+        c->a = (uint16_t)a->ValueA;  /* ValueA */
+        c->d = (uint16_t)a->ValueD;  /* ValueD */
+    } else {
+        c->skip = 0;                       /* error: P+1, the registers as they were */
+    }
+}
+static inline MonResult mon_nd100_60B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_60B a;
+    a.FuncCode = 0;
+    a.Param1 = 0;
+    a.ValueA = 0;
+    a.ValueD = 0;
+    a.Skip = 0;
+    const int e = mon_fetch_nd100_60B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_60B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_60B_N500M(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_60B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 62B GetBytesInFile (metadata/calls/62B_GETBYTESINFILE.yaml) ------------------------------------------- */
 typedef struct MonArgs_62B {
     uint32_t FileNumber;

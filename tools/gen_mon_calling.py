@@ -37,6 +37,8 @@ with the file and the field named, so a form is never guessed:
                 the address in a list entry: 113B); with io I the words are read in (56B)
   nd100 params: loc list, kind area (the area at the word address held in a list entry: 117B);
                 loc list, kind int16 also takes signed: true and unit: words, as loc reg does
+  nd100 return: form skip_by_work (skip: names a result with no register that the work part sets:
+                not 0 gives P+2; the other results written to their registers on success: 60B)
   nd100 return: form code_or_zero (back at P+1 always; error_reg 0 on success, the error code
                 on an error: 117B)
   A wait (wait_requested) is not committed on either CPU: the entry returns before the return
@@ -443,6 +445,24 @@ def gen_return_nd100(call):
             f"        c->{r} = (uint16_t)ctx->error_code;",
             "    }",
         ]
+    if ret["form"] == "skip_by_work":
+        # the work part says which return (60B N500M: functions 15B and 16B came back at P+2, 0B at
+        # P+1, both with A and D written; nd-lang moncall-60b-104b-users-monb2-2026-12-14.md section 3).
+        # skip: names a result with no register; the other results go to their registers on success.
+        sk = ret.get("skip")
+        res = [x for x in (part.get("result") or []) if x["name"] == sk]
+        need(len(res) == 1 and "reg" not in res[0] and "regs" not in res[0], w,
+             "nd100 skip_by_work: skip: must name one result with no register")
+        others = dict(part)
+        others["result"] = [x for x in part["result"] if x["name"] != sk]
+        sets = nd100_result_sets(others, w)
+        return ["    (void)ctx;",
+                "    if (r == MON_SUCCESS) {",
+                f"        c->skip = a->{sk} != 0u ? 1 : 0;   /* the work part says which return */",
+                *sets,
+                "    } else {",
+                "        c->skip = 0;                       /* error: P+1, the registers as they were */",
+                "    }"]
     if ret["form"] == "code_or_zero":
         # back at P+1 always; error_reg gets 0 on success and the error code on an error (117B:
         # probe MONPK, A 0 after a read, 132B for a file not open; the other registers as loaded)

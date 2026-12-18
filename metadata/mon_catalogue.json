@@ -3,21 +3,21 @@
  "manual": "SINTRAN III Monitor Calls (ND-860228.2 EN)",
  "statistics": {
   "calls": 269,
-  "registered": 243,
-  "not_started": 26,
+  "registered": 244,
+  "not_started": 25,
   "state": {
    "validated": 19,
-   "in progress": 121,
+   "in progress": 122,
    "stub": 103,
-   "not started": 26
+   "not started": 25
   },
   "with_variants": 4,
   "validated_mismatches": 0,
   "open_bugs": 79,
   "cpu": {
    "nd100": {
-    "calls_with_form": 125,
-    "calls_running": 122,
+    "calls_with_form": 126,
+    "calls_running": 123,
     "variant_rows": 59,
     "built": 54,
     "stops": 5,
@@ -25,8 +25,8 @@
     "tested": 12
    },
    "nd500": {
-    "calls_with_form": 243,
-    "calls_running": 140,
+    "calls_with_form": 244,
+    "calls_running": 141,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -34,8 +34,8 @@
     "tested": 0
    },
    "snx": {
-    "calls_with_form": 243,
-    "calls_running": 140,
+    "calls_with_form": 244,
+    "calls_running": 141,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -5163,18 +5163,27 @@
    ],
    "yaml": "metadata/calls/60B_N500M.yaml",
    "registry": {
-    "registered": false,
-    "status": null,
-    "handler": null
+    "registered": true,
+    "status": "IN_PROGRESS",
+    "handler": "mon_60B_N500M"
    },
-   "state": "not started",
-   "handler_file": null,
-   "stop_sites": 0,
+   "state": "in progress",
+   "handler_file": "src/handlers/mon_60B_N500M.c",
+   "stop_sites": 5,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "User SYSTEM on terminal 1, D T X loaded 2 3 4. Function 15B (RESRV), with zeros and with the parameters of ND-500-MON-J and NFS-PLACE: back at P+2, A 0 and D 0, T and X as loaded, every time (also a second 15B while reserved, a 16B with nothing reserved). 16B (RELES): the same. The first 15B after the boot wrote CR LF first; later ones wrote nothing, also from other programs in the same boot.",
+       "evidence": "nd-lang tools/image/nd100-probes/MRVA.MAC, MRVC.MAC, MRVD.MAC, MRVE.MAC, MRVF.MAC, MRVG.MAC, SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), runs 1 to 4 (nd-lang docs/measurements/moncall-60b-104b-users-monb2-2026-12-14.md section 3)"
+      },
+      {
+       "what": "Function 0B (RRREG), register 5: back at P+1 with A and D 002007B after a 15B and a 16B in the same log-in, the value words not written; as the first ND-500 use after the boot: CR LF CR LF \"> Loading Control Store\" CR LF \"> Loading Swapper\" on the terminal, then back at P+1 with A and D 002324B",
+       "evidence": "nd-lang probe MRVB.MAC on lane 2, runs 1 and 5 (moncall-60b-104b-users-monb2-2026-12-14.md section 3)"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -5183,9 +5192,9 @@
      "measured": [],
      "note": null
     },
-    "snx": "refused: no registry entry (the .snx door answers -1)"
+    "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": null,
@@ -5214,12 +5223,20 @@
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_nd100_60B"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-18",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 12
   },
   {
    "octal": "61B",
@@ -10779,7 +10796,7 @@
      "measured": "nd-lang probe MONMC on lane 2, BAK01 and MONMC (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_151B_GetRTAddress.c:62"
+      "src/handlers/mon_151B_GetRTAddress.c:63"
      ],
      "note": null
     },
@@ -10792,7 +10809,7 @@
      "measured": "nd-lang probe MONMC on lane 2, PACT0, NOSUCH, dummy, DUMMYXY (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_151B_GetRTAddress.c:62"
+      "src/handlers/mon_151B_GetRTAddress.c:63"
      ],
      "note": null
     },
@@ -10805,8 +10822,8 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_151B_GetRTAddress.c:49",
-      "src/handlers/mon_151B_GetRTAddress.c:58"
+      "src/handlers/mon_151B_GetRTAddress.c:50",
+      "src/handlers/mon_151B_GetRTAddress.c:59"
      ],
      "note": null
     },
@@ -10819,7 +10836,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_151B_GetRTAddress.c:37"
+      "src/handlers/mon_151B_GetRTAddress.c:38"
      ],
      "note": null
     }
