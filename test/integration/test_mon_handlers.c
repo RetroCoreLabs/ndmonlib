@@ -3012,11 +3012,26 @@ static void test_nd100_215B(void) {
               "ND-100 215B of a file open twice: not measured, stops by name");
         if (f2 > 0) (void)mon_file_close(f2);
         if (fr > 0) (void)mon_file_close(fr);
-        const int f0 = mon_file_open("A215", "DATA", 0);
-        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
-        check(f0 > 0 && r == MON_ERROR && ctx.halt_requested,
-              "ND-100 215B of a file open with access 0: not measured, stops by name");
-        if (f0 > 0) (void)mon_file_close(f0);
+        /* Every access code an indexed file opens with (nd-lang probe MACC, lane 2 as SYSTEM,
+         * docs/measurements/215b-access-2026-12-18.md): codes 0, 2, 4, 5 and 11B header 150001B (bits 14 and 0),
+         * 1 and 3 110001B; 1 open; times opened one more each open. */
+        {
+            static const unsigned codes[5] = {0u, 3u, 4u, 5u, 011u};
+            static const uint16_t write_bit[5] = {040000u, 0u, 040000u, 040000u, 040000u};
+            for (int k = 0; k < 5; k++) {
+                r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+                const uint16_t t0 = m50_mem[0423];
+                const int fk = mon_file_open("A215", "DATA", (int)codes[k]);
+                r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+                char name[120];
+                snprintf(name, sizeof name, "ND-100 215B of a file open with access %o: header %06o, 1 open (MACC)",
+                         codes[k], (unsigned)(closed[0] | write_bit[k] | 1u));
+                check(fk > 0 && r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+                          m50_mem[0400] == (uint16_t)(closed[0] | write_bit[k] | 1u) && m50_mem[0422] == 1 &&
+                          m50_mem[0423] == (uint16_t)(t0 + 1u), name);
+                if (fk > 0) (void)mon_file_close(fk);
+            }
+        }
         mon_clock_clear_deterministic();
     }
 
@@ -3085,7 +3100,7 @@ static void test_nd100_215B(void) {
     /* A user other than SYSTEM (nd-lang lane2-commands/OTH1, OTH3, probe MOTHU, user LANE2): its own file as SYSTEM
      * reads it; a free entry 247B; past its object block 305B; another user's file whose tier for the caller has no
      * letter 111B NOT READ ACCESS, the buffer not written (SINTRAN:DATA public none; (RONNY) public none, friends
-     * only); public W only and public R only: the entry. Other letters alone were not measured: stop by name. */
+     * only); public W only and public R only: the entry; public A only and D only 111B (ACD1). */
     {
         char hp[1024], rwhy[200];
         snprintf(hp, sizeof hp, "%s/SYSTEM/A215.DATA", root);
@@ -3117,8 +3132,40 @@ static void test_nd100_215B(void) {
         check(mon_rights_set(hp, MON_RIGHTS_WORD(MON_RIGHT_A, 0, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A), rwhy,
                              sizeof rwhy) == 0, "215B: public A");
         r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
-        check(r == MON_ERROR && ctx.halt_requested,
-              "ND-100 215B from RONNY of SYSTEM's file, public A only: not measured, stops by name");
+        check(r == MON_ERROR && !ctx.halt_requested && c.a == 0111 && m50_mem[0400] == 0177777,
+              "ND-100 215B from RONNY of SYSTEM's file, public A only: 111B (ACD1 e)");
+        check(mon_rights_set(hp, MON_RIGHTS_WORD(MON_RIGHT_D, 0, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A), rwhy,
+                             sizeof rwhy) == 0, "215B: public D");
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(r == MON_ERROR && !ctx.halt_requested && c.a == 0111,
+              "ND-100 215B from RONNY of SYSTEM's file, public D only: 111B (ACD1 h)");
+        check(mon_rights_set(hp, MON_RIGHTS_WORD(MON_RIGHT_C, 0, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A), rwhy,
+                             sizeof rwhy) == 0, "215B: public C");
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(r == MON_ERROR && !ctx.halt_requested && c.a == 0111,
+              "ND-100 215B from RONNY of SYSTEM's file, public C only, no friend: 111B (ACD3 e)");
+        /* A friend (ACD2): the file's friend tier R, public none; RONNY a friend of SYSTEM with R: the entry; with
+         * the friend's access N: 111B */
+        {
+            MonFriendSlot slots[MON_FRIEND_SLOTS];
+            memset(slots, 0, sizeof slots);
+            slots[0].used = true;
+            snprintf(slots[0].name, sizeof slots[0].name, "%s", "RONNY");
+            slots[0].bits = MON_RIGHT_R;
+            check(mon_config_write_friend_slots("SYSTEM", slots, rwhy, sizeof rwhy) == 0, "215B: RONNY a friend of SYSTEM, R");
+            check(mon_rights_set(hp, MON_RIGHTS_WORD(0, MON_RIGHT_R, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A), rwhy,
+                                 sizeof rwhy) == 0, "215B: friend R, public none");
+            r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+            check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && m50_mem[0413] == oi_a,
+                  "ND-100 215B from RONNY, a friend with R, of a file with friend R: the entry (ACD2 h)");
+            slots[0].bits = 0;
+            check(mon_config_write_friend_slots("SYSTEM", slots, rwhy, sizeof rwhy) == 0, "215B: the friend's access N");
+            r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+            check(r == MON_ERROR && !ctx.halt_requested && c.a == 0111,
+                  "ND-100 215B from RONNY, a friend with N, of a file with friend R: 111B (ACD2 h, second run)");
+            memset(slots, 0, sizeof slots);
+            check(mon_config_write_friend_slots("SYSTEM", slots, rwhy, sizeof rwhy) == 0, "215B: no friends again");
+        }
         check(mon_rights_set(hp, MON_RIGHTS_WORD(MON_RIGHT_R, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A,
                                                  MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A | MON_RIGHT_C | MON_RIGHT_D),
                              rwhy, sizeof rwhy) == 0, "215B: the file's rights back to the default");

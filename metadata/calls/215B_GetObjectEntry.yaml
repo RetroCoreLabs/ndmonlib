@@ -182,8 +182,10 @@ emulation:
     terminal 1), and a file another terminal has open gives the same words. A caller other than SYSTEM
     (MOTHU as LANE2, OTH1 and OTH3): its own files, free entries and indexes past its blocks as SYSTEM gets
     them; another user's file whose tier for the caller has no letter 111B NOT READ ACCESS, R only or W only
-    the entry; A, C or D alone stop by name. A directory above 1, a file open more than once, with another
-    access code or grown since a write open stop by name (not measured). The ND-500 entry stops by name (it
+    the entry; A, C or D alone also 111B, and a friend gets what the friend tier and its friend letters allow
+    (runs ACD1-ACD3). Access codes of the open (probe MACC): 0 to 5 and 11B give the entry, header bit 14 for
+    0, 2, 4, 5 and 11B and not for 1 and 3. A directory above 1, a file open more than once, codes 6, 7, 10B and
+    above 11B, or a file grown since a write open stop by name (not measured). The ND-500 entry stops by name (it
     gave -1).
 # Every change to this file since 2026-12-09: the field, the old and the new text, and why.
 changes:
@@ -212,3 +214,8 @@ changes:
     old: 'a caller other than SYSTEM and a file another terminal has open stop by name; the open header bit 0'
     new: 'a caller other than SYSTEM (111B for no access, the entry with R or W) and a file another terminal has open built; the open header''s low byte is the terminal number (nd-lang probe MOTHU, runs OTH1-OTH5, docs/measurements/215b-105b-other-user-2026-12-18.md)'
     why: 'test-system round 26: SSY-SERVER-A05 (ND-OPERATIONS) and UE-RENAME-A01, UEER-RENAME-D00 stopped at these two forms'
+  - date: '2026-12-18'
+    field: emulation
+    old: 'an open with an access code other than 1 or 2, and A, C or D alone, stop by name'
+    new: 'codes 0 to 5 and 11B built (bit 14 for 0, 2, 4, 5, 11B); A, C or D alone 111B; a friend as the friend tier and letters allow (nd-lang probe MACC, runs ACD1-ACD3, docs/measurements/215b-access-2026-12-18.md)'
+    why: 'test-system round 27: UE-INSTALL-C stopped at 215B of X-COM-050:MODE, which UE-INST-C07 left open with access code 0'

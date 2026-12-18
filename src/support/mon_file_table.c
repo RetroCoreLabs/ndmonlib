@@ -5971,8 +5971,7 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
      * docs/measurements/215b-105b-other-user-2026-12-18.md): its own files, free entries (247B) and indexes past
      * its blocks (305B) as SYSTEM gets them; another user's file whose tier for the caller has no letter gives
      * 111B NOT READ ACCESS (SINTRAN:DATA public none, (RONNY)TEST:SYMB public none and friends only), public W
-     * only and public R only the entry. SYSTEM gets every file (MONWE c). Other letters alone (A, C, D) were not
-     * measured: stop by name. */
+     * only and public R only the entry. SYSTEM gets every file (MONWE c). */
     if (strcmp(me_upper, "SYSTEM") != 0 && strcmp(me_upper, owner) != 0) {
         unsigned tier = 0;
         char rwhy[200];
@@ -5980,10 +5979,10 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
             snprintf(why, why_max, "215B of (%s)%s: the file's rights: %s", owner, found, rwhy);
             return MON_FILE_DELETE_STOP;
         }
-        if ((tier & 0x1Fu) == 0u) return MON_ERR_NOT_READ_ACCESS;
-        if ((tier & (MON_RIGHT_R | MON_RIGHT_W)) == 0u)
-            return delete_stop(why, why_max, "215B of another user's file whose access for the caller is A, C or D "
-                                             "without R or W: not measured");
+        /* No R and no W: 111B - no letter, and public A only, C only and D only (nd-lang lane2-commands ACD1, ACD3);
+         * a friend's tier counts as the friend's letters allow (ACD2: friend R and the friend's access R gave the
+         * entry, the friend's access N 111B), as mon_rights_for_user gives it */
+        if ((tier & (MON_RIGHT_R | MON_RIGHT_W)) == 0u) return MON_ERR_NOT_READ_ACCESS;
     }
     /* A file that is open (nd-lang probe MPEG, lane 2 as SYSTEM, docs/measurements/215b-lane2-2026-12-17.md): the
      * closed entry with header bit 0 set, bit 14 too when the open may write, and the current opens (bytes 36-37)
@@ -6007,8 +6006,10 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
         }
         if (own == NULL)
             return delete_stop(why, why_max, "215B: the open of the file is in no session's file table");
-        if (own->access_mode != 1u && own->access_mode != 2u)
-            return delete_stop(why, why_max, "215B of a file open with an access code other than 1 or 2: not measured");
+        /* nd-lang probe MACC (docs/measurements/215b-access-2026-12-18.md): an indexed file opened with codes 0 to 5
+         * and 11B; 6, 7 and 10B did not open it (112B, 114B, 102B), 12B-14B gave 104B at the open. */
+        if (own->access_mode > 5u && own->access_mode != 011u)
+            return delete_stop(why, why_max, "215B of a file open with access code 6, 7, 10B or above 11B: not measured");
     }
     if (closed_entry_open(owner, found, 0, 0u, own, out, text, sizeof text) != 0) {
         snprintf(why, why_max, "215B of (%s)%s: %s", owner, found, text);
@@ -6017,7 +6018,8 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
     if (share != NULL) {
         uint16_t header = (uint16_t)((out[0] << 8) | out[1]);
         header = (uint16_t)((header & 0177400u) | (share->last->terminal_no & 0377u));
-        if (own->object_entry.header & HEADER_WRITE_OPEN) header |= HEADER_WRITE_OPEN;
+        /* bit 14: codes 0, 2, 4, 5 and 11B; not 1 and 3 (MACC) */
+        if (own->access_mode != 1u && own->access_mode != 3u) header |= HEADER_WRITE_OPEN;
         write_be16(&out[0], header);
         write_be16(&out[36], 1u);
     }
