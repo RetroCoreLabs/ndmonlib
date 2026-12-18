@@ -71,8 +71,14 @@ void mon_init(void) {
     /* Register cleanup handler for atexit */
     mon_file_table_register_cleanup();
 
-    /* Open default scratch file if enabled */
-    if (mon_config_get_auto_scratch_64()) {
+    /* Open default scratch file if enabled, for the session served (the console) while it is on the list:
+     * a session off the list has no terminal and holds no scratch file (mon_session_remove,
+     * mon_file_table_close_terminal_scratch). The console is put on the list only the first time
+     * mon_system() is used; a host without a console (sintranx) takes it off after mon_init. Started a
+     * second time in one process, mon_init opened SCRATCH01 for the console off the list, nothing closed
+     * it, and the first terminal's open of SCRATCH01 was refused as open by another (-2109; sintranx BUGS
+     * S107; test_sessions second_start_without_console). */
+    if (mon_config_get_auto_scratch_64() && mon_session()->listed) {
         int file_num = mon_open_terminal_scratch_file();  /* the terminal's, kept (100B) */
         if (file_num < 0) {
             mon_log(MON_LOG_WARN, "Failed to open default scratch file 64");

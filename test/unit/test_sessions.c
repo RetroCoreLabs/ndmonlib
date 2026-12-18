@@ -2067,6 +2067,68 @@ static void shutdown_closes_files(void)
     mon_config_set_auto_scratch_64(was);
 }
 
+/* Open files of a session, scratch file included. */
+static int open_count(const MonSession *s)
+{
+    int n = 0;
+    for (size_t i = 0; i < sizeof s->open_files / sizeof s->open_files[0]; i++)
+    {
+        n += s->open_files[i].in_use ? 1 : 0;
+    }
+    return n;
+}
+
+/* A host without a console (sintranx) started twice in one process: mon_init, the console off the list
+ * (mon_session_remove), a terminal's program, mon_shutdown, and again. The console is put on the list only
+ * the first time mon_system() is used, so at the second mon_init it is already off it; a session off the
+ * list holds no scratch file (mon_file_table_close_terminal_scratch), so mon_init must not open one for it.
+ * Before: the second mon_init opened SCRATCH01 for the console, mon_session_remove(NULL) found it off the
+ * list and left it open, and the first terminal's open of its SCRATCH01 was refused as open by another
+ * (-2109; sintranx BUGS S107, found by its unit test nd100_user_break_running_files). */
+static void second_start_without_console(void)
+{
+    const int was = mon_config_get_auto_scratch_64();
+    mon_config_set_auto_scratch_64(1);
+    MonSession *console = &mon_system()->console;
+    static MonSession one;
+    /* The terminal's scratch file on the disc, as a SINTRAN root has it (sintranx makes it): mon_init opens
+     * it as it is. */
+    char path[600];
+    (void)snprintf(path, sizeof path, "%s/SCRATCH", s_root);
+    (void)mkdir(path, 0755);
+    (void)snprintf(path, sizeof path, "%s/SCRATCH/SCRATCH01.DATA", s_root);
+    FILE *f = fopen(path, "ab");
+    check(f != NULL, "SCRATCH01.DATA made");
+    if (f != NULL)
+    {
+        (void)fclose(f);
+    }
+    /* sintranx's kernel thread serves the console when it starts ndmonlib */
+    MonSession *served_before = mon_session_serve(console);
+    for (int start = 1; start <= 2; start++)
+    {
+        mon_init();
+        mon_session_remove(NULL);
+        char what[96];
+        (void)snprintf(what, sizeof what, "start %d: the console, off the list, holds no file", start);
+        check(!console->listed && open_count(console) == 0, what);
+        mon_session_init(&one);
+        check(mon_session_add(&one, 0) == 1, "with no console the first terminal is 1");
+        MonSession *before = mon_session_serve(&one);
+        const int scratch = mon_ensure_scratch_file();
+        (void)mon_session_serve(before);
+        (void)snprintf(what, sizeof what, "start %d: the terminal's program has SCRATCH01 as 100B (got %d)", start,
+                       scratch);
+        check(scratch == 64, what);
+        mon_session_end(&one);
+        mon_session_remove(&one);
+        mon_shutdown();
+    }
+    (void)mon_session_serve(served_before);
+    mon_session_init(console); /* back on the list, as at the start */
+    mon_config_set_auto_scratch_64(was);
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -2114,6 +2176,7 @@ int main(void)
     rt_programs();
     device_records();
     shutdown_closes_files();
+    second_start_without_console();
     char cmd[128];
     (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);
     if (system(cmd) != 0)
