@@ -152,7 +152,12 @@ emulation:
   status: verified
   nd500x_handler: nd500x/src/libmon/handlers/mon_50B_OpenFile.c
   supporting_code: nd500x/src/libmon/mon_file_table.c
-  last_updated: '2026-11-30'
+  last_updated: '2026-12-18'
+  directory_not_entered: >-
+    A name "(DIR:USER)..." whose directory is not entered gives 026B DIRECTORY NOT ENTERED at P+1, for
+    access codes 0, 1, 2 and 3, a real or unknown user, and a new name in quotes (nd-lang probe MNDIR,
+    lane 2, docs/measurements/50b-directory-not-entered-2026-12-18.md). A short name of more than one
+    entered directory (027B) was not measured and stops by name.
 
   parameter_notes:
     - name: FileNo
@@ -566,3 +571,8 @@ changes:
     old: 'X 0 (the name read from the terminal): a control byte other than RETURN and ctrl-A, and ctrl-A on an empty line, stopped by name'
     new: 'a control byte in the name gives 021B at P+1 after RETURN; ctrl-A on the empty line does nothing'
     why: 'Measured on lane 2 with nd-lang probe MONQZ (tools/image/nd100-probes/MONQZ.MAC, lane2-nd100.sh with RUN_KEYS): ctrl-B, BACKSPACE, DEL, ctrl-X, ctrl-W each 021B; ctrl-A then PMONQZ opened it. DITAP and ADVENTURE-RAW stopped here (nd-lang docs/not-implemented-stops.md row 16, sintranx PLAN.md H9).'
+  - date: '2026-12-18'
+    field: emulation
+    old: 'a directory not entered stopped by name (056B before ndmonlib 4b7732e)'
+    new: '026B at P+1 for every access code and for a new name in quotes (nd-lang probe MNDIR)'
+    why: 'test-system rounds 27 and 28: IN-CONV-XX-A03, IN-LINK-XX-B01 and IN-NLL-XX-H02 stopped at 50B of (211229:F)IN-:INIT and the like'
