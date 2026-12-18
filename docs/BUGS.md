@@ -17,8 +17,11 @@ A the list, D 7, T 7. Probe nd-lang `tools/image/nd100-probes/MRVJ.MAC` (the sam
 boot; nd-lang `docs/measurements/xmsg-200b-plan-2026-12-18.md` section 13): P+2, A 0, D 0, T and X as loaded; the
 first parameter stayed (0, 3), the second became (000070B, 027232B).
 
-- **Not known:** what the second parameter's value is (it was different in the program's own memory before the
-  call, so it is not a constant), and what the first parameter (3) selects. NOT VALIDATED: any reading of them.
+- **What it is (2026-12-18):** `5P-P2-MON60.NPL` FGCPUTYPE: "READ ND-500 CPU-TYPE AND MIC.VERSION"; SINTRAN stores
+  the ND-500's two answer double words into parameter 1 (CPU type) and parameter 2 (microprogram version). The low
+  word 027232B = 11930 is word 7 of control-store cell 0 of `CONT-STORE-5000:DATA` (see M167).
+- **Not known:** the high word 000070B of the version, and the CPU type (the probe passed 0, 3 and got 0, 3 back,
+  so whether it was written is not seen). NOT VALIDATED: any reading of them.
 - **This library:** 170B stops by name naming this entry.
 - **Next:** read the ND-500 monitor's use of the value, or SINTRAN's 60B worker for 170B (NDInsight carve
   `mon-analysis/60B-N500M/`).
@@ -42,8 +45,22 @@ two words, the word count as two words (0, 11B), a data area. Measured on lane 2
   from the words is not read.
 - **This library:** 23B stops by name naming this entry. sintranx runs ND-500 programs on nd500x, which has no
   control store, so there are no words to give; copying lane 2's words would copy output, not the mechanism.
-- **Open decision (Ronny):** what sintranx's ND-500 answers to a control-store read - no control store (a
-  measured error answer would be needed), or a control store loaded from a real microcode file.
+- **Ronny, 2026-12-18:** no control-store load is modelled; answer AS IF the microcode is already loaded.
+- **What the words are (2026-12-18, nd-lang `xmsg-200b-plan-2026-12-18.md` section 14):** the control store is the
+  file SINTRAN loads, `(SYSTEM)CONT-STORE-5000:DATA` on the lane-2 pack (262144 bytes; `LOAD-MODE:BATC` runs
+  ND-500-MON-J `LOAD-CONTROL-STORE` at the boot). Cell n is file words 8n to 8n+7 (16384 cells of 128 bits): the
+  nine words SYSTEM-CONFIG read at cells 0 and 7777B are those eight words and a 0. Word 7 of cell 0 is 027232B =
+  11930, a microprogram version of the ND-5800 family (ND-895061 lists 11929 and 11931).
+- **What SYSTEM-CONFIG checks:** word 6 of the nine, masked with 037777B: from cell 0 against 10300-10799 (the
+  ND-500 series I microprogram numbers of ND-895030), from cell 7777B against 15000-15399 (ND-530 to ND-580).
+  Neither matches the ND-5000 file, so "No ND500 family !" is what this microcode gives. A 23B answered P+1 with
+  002034B is checked by name in the program: 002034B is EUSRON, "OTHER USER(S) ALREADY LOGGED ON N500"
+  (`5P-P2-MON60.NPL`) - on lane 2, ND-500-MON-J was running the boot's LOAD-CONTROL-STORE at the time (its 60B
+  calls are the P=146257 ones).
+- **Why still not built:** the sintranx test root has no control-store file, and SINTRAN's choice of the file
+  (LOAD-CONTROL-STORE with no name) was not read. Building needs the file on the root (or named in the machine
+  setting) and the handler reading cell n through the file layer.
+- MRVI read different words at "cell 0" (they equal cell 012454B's first four words); why is NOT VALIDATED.
 - 25B (the program's next call) is not measured.
 
 ## M166 - test rt_loader failed once in a parallel ctest run, cause not found (open, 2026-12-18)
