@@ -660,7 +660,7 @@ static const uint8_t XSLET_CHAT[14] = {0173, 0101, 0, 010, 0377, 5, '*', 'C', 'H
  * answered as XSNAM - the same element, XMROU, 4 bytes, XRSOK (E), XRDDF from another port (L); an
  * XSLET to the name reaches the holder as sent with the sender's magic, nothing back (S, V). A letter
  * past the seats given (COSMOS Programmer Guide ND-60.164.3 3.3: XROUT takes one per letter it
- * forwards; not measured on lane 2) and an XSCRS without parameter 3 stop by name. */
+ * forwards; not measured on lane 2) stops by name. */
 static void test_xrout_xscrs(void)
 {
     MonXmsg *k = mon_xmsg_start(100u, test_atim2);
@@ -704,12 +704,34 @@ static void test_xrout_xscrs(void)
     CHECK(why && strstr(why, "seat") != NULL);
     mon_xmsg_stop(k);
 
-    k = mon_xmsg_start(100u, test_atim2);
-    static const uint8_t no_p3[16] = {0123, 0120, 0, 014, 0377, 5, '*', 'C', 'H', 'A', 'T', 0, 2, 2, 0, 020};
-    CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
-    CHECK(letter(k, SERVER, sp, no_p3, 16u, 0u, &msg, &why) == MON_XMSG_NOT_BUILT);
-    CHECK(why && strstr(why, "XSCRS *CHAT with parameter 2 (16) and no parameter 3") != NULL);
-    mon_xmsg_stop(k);
+    /* XSCRS with parameter 2 (the seats) and no parameter 3, the form of NOTIS-DS DSBS (2 seats, *BASERVER)
+     * and DSDS (25, *DSSERVER): answered XRSOK, and the name takes as many letters as parameter 2 says.
+     * nd-lang probe MXSA on lane 2 (2 seats, nothing reads the holder's port): the first two non-secure
+     * XSLETs got nothing back at the no-wait XFRCV, the third to ninth came back whole, byte 1 = XRBUS
+     * (075436B ...). Probe MXSB (25 seats): all nine got nothing back. nd-lang
+     * docs/measurements/xmsg-200b-plan-2026-12-18.md section 5. */
+    for (int f = 0; f < 2; f++) {
+        const uint8_t seats = f == 0 ? 2u : 25u;
+        const uint8_t with_p2[16] = {0123, 0120, 0, 014, 0377, 5, '*', 'C', 'H', 'A', 'T', 0, 2, 2, 0, seats};
+        k = mon_xmsg_start(100u, test_atim2);
+        CHECK(mon_xmsg_open(k, SERVER, &sp) == 1);
+        CHECK(letter(k, SERVER, sp, with_p2, 16u, 0u, &msg, &why) == 1);
+        CHECK(mon_xmsg_receive(k, SERVER, 0u, sp, &r) == MON_XM_ROU && r.length == 4u);
+        CHECK(mon_xmsg_read(k, SERVER, back, 20u, 0, &n) == 1 && n == 4u && back[0] == 0123u && back[1] == 0u);
+        CHECK(mon_xmsg_release(k, SERVER) == 1);
+        CHECK(mon_xmsg_open(k, CLIENT, &cp) == 1);
+        for (int i = 0; i < 9; i++) {
+            CHECK(letter(k, CLIENT, cp, XSLET_CHAT, 14u, 0u, &msg, &why) == 1);
+            if (i < (int)seats) {
+                CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == 0);
+            } else {
+                CHECK(mon_xmsg_receive(k, CLIENT, 0u, cp, &r) == MON_XM_ROU && r.msg == msg && r.length == 14u);
+                CHECK(mon_xmsg_read(k, CLIENT, back, 14u, 0, &n) == 1 && n == 14u && back[1] == 30u);
+                CHECK(mon_xmsg_release(k, CLIENT) == 1);
+            }
+        }
+        mon_xmsg_stop(k);
+    }
 
     /* XSCRS without parameter 2: parameter -1 alone (nd-lang probes MXRA, MXRF, MXRG *XFTG on lane 2) and
      * parameter -1 with parameter 3 = 1 (MXRA, MXRH, MXRI; the form of COS-XFTRA-E02 and VISI-SERVER-A05).

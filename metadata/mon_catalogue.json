@@ -47,7 +47,7 @@
    {
     "octal": "200B",
     "name": "XMSGFunction",
-    "score": 125
+    "score": 126
    },
    {
     "octal": "70B",
@@ -12556,6 +12556,11 @@
    },
    "bugs": [
     {
+     "id": "M163",
+     "title": "200B XSCRS with seats and no parameter 3: one earlier lane-2 run is not explained (open, 2026-12-18)",
+     "state": "open"
+    },
+    {
      "id": "M148",
      "title": "200B, the XMSG rows of the test system's round 13 that still stop by name; 347B for TCCOM (open, 2026-12-14)",
      "state": "open"
@@ -13252,6 +13257,11 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-18",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": {
@@ -13262,7 +13272,7 @@
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 125
+   "complexity": 126
   },
   {
    "octal": "201B",
@@ -20307,6 +20317,11 @@
     },
     {
      "date": "2026-12-17",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-18",
      "what": null,
      "by": null
     }

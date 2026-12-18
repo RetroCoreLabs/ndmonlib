@@ -1167,8 +1167,7 @@ static int serve_one(MonXmsg *k, const char **why)
          * seat, so each non-secure XSLET comes back XRBUS (nd-lang probes MXRA, MXRF, MXRG, MXRH,
          * MXRI on lane 2, docs/measurements/xmsg-round5-lane2-2026-12-14.md section 1); parameter 2 = 0
          * with no parameter 3 likewise (MXRP, MXRQ, section 6).
-         * Parameter 2 other than 0 without parameter 3 (MXRG *XFTI: the letter came back with byte 1 as sent,
-         * meaning not known), or parameter 3 other than 1, stops by name. */
+         * Parameter 3 other than 1 stops by name. */
         uint16_t seats = 0, p3 = 0;
         const int has_p2 = letter_int(b, n, 2, &seats);
         const int has_p3 = letter_int(b, n, 3, &p3);
@@ -1177,13 +1176,16 @@ static int serve_one(MonXmsg *k, const char **why)
          * parameter 2, XRSOK and a connection port with no seat; an XSLET to it came back XRBUS
          * (nd-lang probes MXRP, MXRQ on lane 2, xmsg-round5-lane2-2026-12-14.md section 6). */
         if (has_p2 && seats == 0u && !has_p3) return serve_name(k, b, name, len, 1, 0u, why);
-        if (!has_p2 || !has_p3 || p3 != 1u) {
-            if (!has_p3)
-                snprintf(text, sizeof text, "XROUT: XSCRS %s with parameter 2 (%u) and no parameter 3: not measured", name,
-                         (unsigned)seats);
-            else
-                snprintf(text, sizeof text, "XROUT: XSCRS %s with parameter 3 = %u%s: not measured", name, (unsigned)p3,
-                         has_p2 ? "" : " and no parameter 2");
+        /* Parameter 2 = the seats with no parameter 3 (NOTIS-DS DSBS: 2 for *BASERVER; DSDS: 25 for
+         * *DSSERVER): XRSOK, and the name takes that many letters, the rest come back XRBUS - as with
+         * parameter 3 = 1. nd-lang probes MXSA (2 seats: two letters taken, the third to ninth back
+         * XRBUS) and MXSB (25 seats: nine of nine taken) on lane 2, 2026-12-18
+         * (xmsg-200b-plan-2026-12-18.md section 5). Round 4's MXRG *XFTI (16 seats) had its one letter
+         * come back with byte 1 as sent; that run is not explained (BUGS.md M163). */
+        if (has_p2 && !has_p3) return serve_name(k, b, name, len, 1, seats, why);
+        if (!has_p2 || p3 != 1u) {
+            snprintf(text, sizeof text, "XROUT: XSCRS %s with parameter 3 = %u%s: not measured", name, (unsigned)p3,
+                     has_p2 ? "" : " and no parameter 2");
             *why = text;
             return MON_XMSG_NOT_BUILT;
         }

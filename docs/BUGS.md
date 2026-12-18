@@ -8,6 +8,16 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M163 - 200B XSCRS with seats and no parameter 3: one earlier lane-2 run is not explained (open, 2026-12-18)
+
+XSCRS with parameter 2 (the seats) and no parameter 3 (NOTIS-DS DSBS, 2 seats for *BASERVER; DSDS, 25 for *DSSERVER)
+is built from nd-lang probes MXSA and MXSB on lane 2 (2026-12-18, docs/measurements/xmsg-200b-plan-2026-12-18.md
+section 5): XRSOK, and the name takes as many letters as parameter 2 says; the rest come back XRBUS. Test test_xmsg
+test_xrout_xscrs (failed before). Not explained: round 4's probe MXRG made *XFTI with 16 seats and no parameter 3
+after two other names, and its one letter came back with byte 1 as sent (0101B, not XRBUS)
+(xmsg-round4-lane2-2026-12-14.md). This library would deliver that letter. What made the difference in MXRG
+(the other names, the order, the port that sent the XSCRS) is not measured.
+
 ## M162 - A user break left the program's files open (fixed for ND-100 breaks in a monitor call; rest open, 2026-12-18)
 
 SINTRAN III closes a program's files when ESCAPE breaks it: lane 2, ND-100, nd-lang probe MPEH (OPEN T 3 as 101B,
