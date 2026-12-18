@@ -288,8 +288,8 @@ static void close_host_file(OpenFileEntry* entry) {
     }
     share_release(entry);
     if (empty_it) {
-        FILE* f = fopen(path, "wb");
-        if (f) fclose(f);
+        MonHostFile* f = hf_open(path, "wb");
+        if (f) mon_hf_close(f);
         else mon_log(MON_LOG_WARN, "MON CLOSE: the temporary file '%s' could not be emptied", path);
     }
     decide_parity_at_close(path, decide);
@@ -1121,16 +1121,23 @@ int mon_dump_host_list(const char* folder, char (*names)[20], size_t max, size_t
     return 0;
 }
 
+/* The first first_n and the last last_n bytes of an open host file: 1 when the file holds both. */
+static int host_ends(MonHostFile* f, uint8_t* first, size_t first_n, uint8_t* last, size_t last_n) {
+    uint64_t size = 0;
+    if (mon_hf_size(f, &size) != 0 || size < (uint64_t)last_n) return 0;
+    return mon_hf_pread(f, 0, first, first_n) == (long)first_n &&
+           mon_hf_pread(f, size - last_n, last, last_n) == (long)last_n;
+}
+
 int mon_dump_host_ends(const char* path, uint8_t* first, size_t first_n, uint8_t* last,
                        size_t last_n, int64_t* mtime) {
-    struct stat st;
-    FILE* f = mon_host_open(path, "rb");
+    MonHostStat st;
+    MonHostFile* f = hf_open(path, "rb");
     int ok;
     if (!f) return -1;
-    ok = fstat(fileno(f), &st) == 0 && fread(first, 1, first_n, f) == first_n &&
-         fseek(f, -(long)last_n, SEEK_END) == 0 && fread(last, 1, last_n, f) == last_n;
-    fclose(f);
-    if (ok) *mtime = (int64_t)st.st_mtime;
+    ok = mon_hf_stat(path, &st) == 0 && st.exists && host_ends(f, first, first_n, last, last_n);
+    mon_hf_close(f);
+    if (ok) *mtime = st.mtime;
     return ok ? 0 : -1;
 }
 
@@ -1140,9 +1147,11 @@ int mon_dump_host_delete(const char* path) {
 
 int mon_file_host_append(const char* path, size_t at, const uint8_t* p, size_t n, char* why,
                          size_t why_max) {
-    FILE* f = mon_host_open(path, "r+b"); /* never made again when somebody deleted it */
-    int ok = f && fseek(f, 0, SEEK_END) == 0 && ftell(f) == (long)at && fwrite(p, 1, n, f) == n;
-    if (f && fclose(f) != 0) ok = 0;
+    MonHostFile* f = hf_open(path, "r+b"); /* never made again when somebody deleted it */
+    uint64_t size = 0;
+    int ok = f && mon_hf_size(f, &size) == 0 && size == (uint64_t)at &&
+             (n == 0 || mon_hf_pwrite(f, size, p, n) == (long)n);
+    if (f && mon_hf_close(f) != 0) ok = 0;
     if (!ok) snprintf(why, why_max, "the file could not be written (deleted meanwhile, or the disk is full)");
     return ok ? 0 : -1;
 }
@@ -1156,32 +1165,33 @@ int mon_file_host_ends(const char* user, const char* name, const char* type, uin
                        size_t first_n, uint8_t* last, size_t last_n, int64_t* mtime, char* path,
                        size_t path_max) {
     char spec[96];
-    FILE* f;
+    MonHostFile* f;
     int ok;
     snprintf(spec, sizeof spec, "(%s)%s", user, name);
     if (mon_translate_path(spec, type, path, path_max) != 0) return -1;
-    f = mon_host_open(path, "rb");
+    f = hf_open(path, "rb");
     if (!f) return -1;
-    ok = fread(first, 1, first_n, f) == first_n && fseek(f, -(long)last_n, SEEK_END) == 0 &&
-         fread(last, 1, last_n, f) == last_n;
-    fclose(f);
+    ok = host_ends(f, first, first_n, last, last_n);
+    mon_hf_close(f);
     return ok && mon_xat_host_mtime(path, mtime) == 0 ? 0 : -1;
 }
 
 int mon_file_host_load(const char* path, size_t max, uint8_t** p, size_t* n) {
-    FILE* f = mon_host_open(path, "rb");
-    long size = -1;
+    MonHostFile* f = hf_open(path, "rb");
+    uint64_t size = 0;
     *p = NULL;
     *n = 0;
     if (!f) return -1;
-    if (fseek(f, 0, SEEK_END) == 0) size = ftell(f);
-    if (size < 0 || (unsigned long)size > max || fseek(f, 0, SEEK_SET) != 0) {
-        fclose(f);
+    if (mon_hf_size(f, &size) != 0 || size > (uint64_t)max) {
+        mon_hf_close(f);
         return -1;
     }
     *p = (uint8_t*)malloc(size ? (size_t)size : 1u);
-    if (*p) *n = fread(*p, 1, (size_t)size, f);
-    fclose(f);
+    if (*p) {
+        const long r = size ? mon_hf_pread(f, 0, *p, (size_t)size) : 0;
+        *n = r > 0 ? (size_t)r : 0u;
+    }
+    mon_hf_close(f);
     if (*p && *n == (size_t)size) return 0;
     free(*p);
     *p = NULL;
@@ -2684,20 +2694,20 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
 }
 
 int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why, size_t why_max) {
-    FILE* fp = mon_host_open(host_path, "rb");
+    MonHostFile* fp = hf_open(host_path, "rb");
     if (fp) {
-        fclose(fp);
+        mon_hf_close(fp);
         if (!replace_scratch) return MON_FILE_CREATE_EXISTS;
         /* a scratch file is temporary: made again empty */
         mon_log(MON_LOG_DEBUG, "MON CREATE: deleting the old scratch file '%s'", host_path);
         mon_hf_remove(host_path);
     }
-    fp = mon_host_open(host_path, "wb");
+    fp = hf_open(host_path, "wb");
     if (!fp) {
         snprintf(why, why_max, "CreateFile: the host file %s could not be made", host_path);
         return MON_FILE_CREATE_STOP;
     }
-    fclose(fp);
+    mon_hf_close(fp);
     if (replace_scratch) return 0;
     /* CREATE-FILE gave G50RN:DATA the default file access of its user (nd-lang probe G50R
      * case 17, read back with ndtool --stat before case 21 changed it). */
@@ -2748,14 +2758,14 @@ int mon_file_create_pages(const char* host_path, bool replace_scratch, uint32_t 
     char xwhy[1200];
     uint64_t room;
     int r;
-    FILE* fp;
+    MonHostFile* fp;
 
     /* MCRFI: the name and the object entry come first (CROBJ 115605B), so a file that is
      * there gives 076B before the page count is looked at: 'ALC-A' made, then 'ALC-A' with -1
      * pages gave 076B (nd-lang probe ALC1 case 03, lane 2). */
-    fp = mon_host_open(host_path, "rb");
+    fp = hf_open(host_path, "rb");
     if (fp) {
-        fclose(fp);
+        mon_hf_close(fp);
         if (!replace_scratch) return MON_FILE_CREATE_EXISTS;
     }
     /* 115630B-115634B: a count of 0 (both words) skips the page work: an indexed file. */
@@ -4563,19 +4573,20 @@ static void end_terminal_scratch(void) {
     if (!s->scratch_written) return;
     s->scratch_written = false;
     if (path[0] == '\0' && mon_translate_path(s->scratch_file, "DATA", path, sizeof path) != 0) return;
-    FILE* f = mon_host_open(path, "r+b");
+    MonHostFile* f = hf_open(path, "r+b");
     if (!f) return;
-    long len = (fseek(f, 0, SEEK_END) == 0) ? ftell(f) : -1;
-    if (len > 0 && fseek(f, 0, SEEK_SET) == 0) {
+    uint64_t size = 0;
+    long len = mon_hf_size(f, &size) == 0 && size <= (uint64_t)LONG_MAX ? (long)size : -1;
+    if (len > 0) {
         static const uint8_t zero[2048];
         long done = 0;
         while (done < len) {
             size_t k = (size_t)((len - done) < (long)sizeof zero ? (len - done) : (long)sizeof zero);
-            if (fwrite(zero, 1, k, f) != k) break;
+            if (mon_hf_pwrite(f, (uint64_t)done, zero, k) != (long)k) break;
             done += (long)k;
         }
     }
-    fclose(f);
+    mon_hf_close(f);
     mon_log(MON_LOG_INFO, "Log-out: the terminal's scratch file %s set to 0, %ld bytes kept", path, len);
 }
 
@@ -5031,23 +5042,25 @@ int mon_file_list(const char* user, const char* name, const char* type, MonFileL
 
 /* The bytes of one host file into another, which is made empty first. 0, or -1 with why. */
 static int copy_host_bytes(const char* from, const char* to, char* why, size_t why_max) {
-    FILE* in = mon_host_open(from, "rb");
-    FILE* outf;
+    MonHostFile* in = hf_open(from, "rb");
+    MonHostFile* outf;
     char buf[8192];
-    size_t k;
+    uint64_t at = 0;
+    long k;
     int bad = 0;
     if (!in) return delete_stop(why, why_max, "the host could not open the source file");
-    outf = mon_host_open(to, "wb");
+    outf = hf_open(to, "wb");
     if (!outf) {
-        fclose(in);
+        mon_hf_close(in);
         return delete_stop(why, why_max, "the host could not open the destination file");
     }
-    while ((k = fread(buf, 1, sizeof buf, in)) > 0) {
-        if (fwrite(buf, 1, k, outf) != k) { bad = 1; break; }
+    while ((k = mon_hf_pread(in, at, buf, sizeof buf)) > 0) {
+        if (mon_hf_pwrite(outf, at, buf, (size_t)k) != k) { bad = 1; break; }
+        at += (uint64_t)k;
     }
-    if (ferror(in)) bad = 1;
-    fclose(in);
-    if (fclose(outf) != 0) bad = 1;
+    if (k < 0) bad = 1;
+    mon_hf_close(in);
+    if (mon_hf_close(outf) != 0) bad = 1;
     if (bad) return delete_stop(why, why_max, "the host could not copy the file's bytes");
     return 0;
 }
@@ -5574,7 +5587,7 @@ int mon_file_copy_in(const char* dest, int dest_new, const uint8_t* p, size_t n,
     char me_upper[SINTRAN_MAX_USER + 1];
     char dpath[512];
     char text[sizeof dpath + 64]; /* also a message that quotes a whole host path */
-    FILE* outf;
+    MonHostFile* outf;
     int r = current_user_upper(me_upper, why, why_max), bad = 0, dflag = 0;
     if (r) return r;
     /* The destination is found or made as the local COPY-FILE does it (mon_file_copy). */
@@ -5594,10 +5607,10 @@ int mon_file_copy_in(const char* dest, int dest_new, const uint8_t* p, size_t n,
                                       "with its parity bit stripped (not measured)");
     }
     if (file_dates_sync(dpath, text, sizeof text) != 0) return delete_stop(why, why_max, text);
-    outf = mon_host_open(dpath, "wb");
+    outf = hf_open(dpath, "wb");
     if (!outf) return delete_stop(why, why_max, "the host could not open the destination file");
-    if (n && fwrite(p, 1, n, outf) != n) bad = 1;
-    if (fclose(outf) != 0) bad = 1;
+    if (n && mon_hf_pwrite(outf, 0, p, n) != (long)n) bad = 1;
+    if (mon_hf_close(outf) != 0) bad = 1;
     if (bad) return delete_stop(why, why_max, "the host could not write the file's bytes");
     if (mon_xat_host_kept(dpath, text, sizeof text) != 0) return delete_stop(why, why_max, text);
     if (file_dates_opened(dpath, false, true, text, sizeof text) != 0) return delete_stop(why, why_max, text);
