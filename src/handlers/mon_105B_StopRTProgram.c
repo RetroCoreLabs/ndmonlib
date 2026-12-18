@@ -29,7 +29,6 @@
 #include "mon_session.h"
 #include "mon_illegal_call.h"
 
-#include <string.h>
 
 /* The ND-100 work part (the generated entry mon_nd100_105B: A the address of the list of the one
  * parameter's address, back at P+1 with the registers as they were). */
@@ -40,15 +39,16 @@ MonResult mon_work_105B_StopRTProgram(MonContext* ctx, MonArgs_105B* a) {
         /* nd-lang probe RTSA on lane 2 (user SYSTEM on terminal 1, docs/measurements/core-round32-2026-12-14.md):
          * 105B with RTProgram 0 from a background program printed "ERROR 00 AT 5; ILLEGAL MONITOR CALL", "105",
          * and the error device logged "Illegal monitor call", "Monitor call number...105B"; the program ended.
-         * UE-PSERVER-C03 gives this call at 146251B. An RT description's address, or another user, is not
-         * measured. */
-        if (address == 0u && strcmp(mon_session()->user, "SYSTEM") == 0) {
+         * UE-PSERVER-C03 gives this call at 146251B. User LANE2 got the same (nd-lang probe MONOT row j, runs OTH1
+         * and OTH3, docs/measurements/215b-105b-other-user-2026-12-18.md): SYSTEM, which has every privilege, and a
+         * plain user both, so the user is not what decides it. An RT description's address is not measured. */
+        if (address == 0u) {
             mon_nd100_illegal_monitor_call(ctx, 0105u, "StopRTProgram (105B) with RTProgram 0 from a background "
                                                        "program: ILLEGAL MONITOR CALL, the program ends");
             return MON_SUCCESS;
         }
-        mon_request_halt(ctx, "StopRTProgram (105B) from a program that is not an RT program: only RTProgram 0 by "
-                              "user SYSTEM was measured");
+        mon_request_halt(ctx, "StopRTProgram (105B) of an RT description from a program that is not an RT program: "
+                              "only RTProgram 0 was measured");
         return MON_ERROR;
     }
     if (address == 0u) {

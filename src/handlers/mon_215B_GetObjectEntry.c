@@ -34,6 +34,7 @@ MonResult mon_215B_GetObjectEntry(MonContext* ctx) {
 /* The ND-100 form (calling.nd100 in the YAML): A the buffer, T the directory index in the left byte
  * and the user index in the right, X the object index; skip on success with the 64-byte entry in
  * the buffer, the code in A at P+1 with the buffer not written. Measured on lane 2 as SYSTEM with
+ * nd-lang probe MONOT (OTH1-OTH5) also as LANE2 and of a file another terminal has open; earlier
  * nd-lang probes MONWE rows a to d and MONWH (docs/measurements/nd100-calling-forms-batch4-2026-12-09.md).
  * The entry and the codes are the file layer's (mon_file_object_entry_at: the entry the COSMOS file
  * server's directory walk sends, 305B for an index above 377B, 247B where no file is); what was not
@@ -47,7 +48,7 @@ MonResult mon_work_215B_GetObjectEntry(MonContext* ctx, MonArgs_215B* a) {
         a->Buffer_len = 64;
         return MON_SUCCESS;
     }
-    if (r == MON_ERR_OBJECT_INDEX_TOO_LARGE || r == MON_ERR_OBJECT_ENTRY_NOT_USED) {
+    if (r == MON_ERR_OBJECT_INDEX_TOO_LARGE || r == MON_ERR_OBJECT_ENTRY_NOT_USED || r == MON_ERR_NOT_READ_ACCESS) {
         mon_set_error(ctx, r);
         return MON_ERROR;
     }

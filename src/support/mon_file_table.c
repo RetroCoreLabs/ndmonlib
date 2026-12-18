@@ -5955,8 +5955,6 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
     char path[1024], found[100], text[300];
     int r = current_user_upper(me_upper, why, why_max);
     if (r) return r;
-    if (strcmp(me_upper, "SYSTEM") != 0)
-        return delete_stop(why, why_max, "215B from a user other than SYSTEM: not measured");
     /* Past 0377B the index is block * 400B + entry (lane 2, probe MONOB, nd-lang
      * docs/measurements/user-file-limit-2026-12-18.md: SYSTEM with 2 blocks, 400B its first file of block 1, 777B
      * 247B, 1000B and 7777B 305B): 305B for a block the user was not given. A user index with no user was not
@@ -5969,23 +5967,46 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
     if (r) return r;
     if (info_host_path(owner, found, path, sizeof path) != 0)
         return delete_stop(why, why_max, "215B: the host file went away");
+    /* A caller other than SYSTEM (nd-lang probe MONOT as user LANE2, lane2-commands OTH1 and OTH3,
+     * docs/measurements/215b-105b-other-user-2026-12-18.md): its own files, free entries (247B) and indexes past
+     * its blocks (305B) as SYSTEM gets them; another user's file whose tier for the caller has no letter gives
+     * 111B NOT READ ACCESS (SINTRAN:DATA public none, (RONNY)TEST:SYMB public none and friends only), public W
+     * only and public R only the entry. SYSTEM gets every file (MONWE c). Other letters alone (A, C, D) were not
+     * measured: stop by name. */
+    if (strcmp(me_upper, "SYSTEM") != 0 && strcmp(me_upper, owner) != 0) {
+        unsigned tier = 0;
+        char rwhy[200];
+        if (mon_rights_for_user(path, me_upper, &tier, rwhy, sizeof rwhy) != 0) {
+            snprintf(why, why_max, "215B of (%s)%s: the file's rights: %s", owner, found, rwhy);
+            return MON_FILE_DELETE_STOP;
+        }
+        if ((tier & 0x1Fu) == 0u) return MON_ERR_NOT_READ_ACCESS;
+        if ((tier & (MON_RIGHT_R | MON_RIGHT_W)) == 0u)
+            return delete_stop(why, why_max, "215B of another user's file whose access for the caller is A, C or D "
+                                             "without R or W: not measured");
+    }
     /* A file that is open (nd-lang probe MPEG, lane 2 as SYSTEM, docs/measurements/215b-lane2-2026-12-17.md): the
      * closed entry with header bit 0 set, bit 14 too when the open may write, and the current opens (bytes 36-37)
      * 1. Measured: one open, by the caller's own terminal, with access 1 (header 110001B) or 2 (150001B); the
      * times opened (bytes 38-39) counted the open, as the file layer counts it. Not measured, so a stop by name:
      * more than one open, an open of another terminal, other access codes. Whether a file left open by an
      * earlier program of the same terminal (as in test-system round 19) gives the same entry was not measured. */
+    /* Another terminal's open (OTH2, OTH4: terminal 39 held the file open for writing): the same words, with
+     * the opening terminal's number in the header's low byte - 047B for terminal 39, whose background program
+     * is BAK02 (OTH5), and 1 for terminal 1 in MPEG - so the low byte is the terminal, not the program. */
     const MonOpenFile* share = share_of_path(path);
     const OpenFileEntry* own = NULL;
     if (share != NULL) {
         if (share->opens != 1u)
             return delete_stop(why, why_max, "215B of a file open more than once: not measured");
+        if (share->last == NULL)
+            return delete_stop(why, why_max, "215B of a file whose opening session has ended: not measured");
         for (int i = 0; i < FILE_TABLE_SIZE; i++) {
-            const OpenFileEntry* e = &mon_session()->open_files[i];
+            const OpenFileEntry* e = &share->last->open_files[i];
             if (e->in_use && e->share == share) own = e;
         }
         if (own == NULL)
-            return delete_stop(why, why_max, "215B of a file another terminal has open: not measured");
+            return delete_stop(why, why_max, "215B: the open of the file is in no session's file table");
         if (own->access_mode != 1u && own->access_mode != 2u)
             return delete_stop(why, why_max, "215B of a file open with an access code other than 1 or 2: not measured");
     }
@@ -5995,7 +6016,7 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
     }
     if (share != NULL) {
         uint16_t header = (uint16_t)((out[0] << 8) | out[1]);
-        header |= 1u;
+        header = (uint16_t)((header & 0177400u) | (share->last->terminal_no & 0377u));
         if (own->object_entry.header & HEADER_WRITE_OPEN) header |= HEADER_WRITE_OPEN;
         write_be16(&out[0], header);
         write_be16(&out[36], 1u);

@@ -103,7 +103,7 @@ Table columns:
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
 | `76B` | SetBlockSize (SETBS) | In progress | 44 | `mon_76B_SetBlockSize` |  |
 | `104B` | SuspendProgram (HOLD) | In progress | 91 | `mon_104B_SuspendProgram` |  |
-| `105B` | StopRTProgram (ABORT) | In progress | 45 | `mon_105B_StopRTProgram` |  |
+| `105B` | StopRTProgram (ABORT) | In progress | 44 | `mon_105B_StopRTProgram` |  |
 | `111B` | SetClock (UPDAT) | In progress | 34 | `mon_111B_SetClock` |  |
 | `117B` | ReadFromFile (RFILE) | In progress | 197 | `mon_117B_ReadFromFile` |  |
 | `120B` | WriteToFile (WFILE) | In progress | 170 | `mon_120B_WriteToFile` |  |

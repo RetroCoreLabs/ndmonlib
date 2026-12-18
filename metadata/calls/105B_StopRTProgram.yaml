@@ -107,17 +107,24 @@ extraction:
 emulation:
   status: in_progress
   ndmonlib_handler: ndmonlib/src/handlers/mon_105B_StopRTProgram.c
-  last_updated: '2026-12-14'
+  last_updated: '2026-12-18'
   verified:
     - claim: 'From an RT program on the ND-100: 105B of a passive RT program comes back at P+1 with A as loaded; 105B of the calling program itself ends it at once (PASSIVE after).'
       evidence: 'nd-lang tools/image/nd100-probes/MONYK.MAC, run as an RT program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), run RTY3 2026-12-06 (nd-lang docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md)'
     - claim: 'From a background program of SYSTEM on the ND-100, RTProgram 0: ERROR 00 ILLEGAL MONITOR CALL, the program ends.'
       evidence: 'nd-lang tools/image/nd100-probes/RTSA.MAC, a background program of SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-14 (nd-lang docs/measurements/core-round32-2026-12-14.md)'
+    - claim: 'From a background program of user LANE2 (not SYSTEM) on the ND-100, RTProgram 0: the same, ERROR 00 AT 54 ILLEGAL MONITOR CALL, the error device logs Monitor call number 105B.'
+      evidence: 'nd-lang tools/image/nd100-probes/MONOT.MAC row j, runs OTH1 and OTH3 (tools/image/lane2-commands), SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-18 (nd-lang docs/measurements/215b-105b-other-user-2026-12-18.md)'
   unverified:
-    - 'Not measured, so stopped by name (ndmonlib BUGS.md M78): RTProgram 0 from an RT program, a running RT program other than the caller, an address that is no RT description, a caller that is not an RT program giving an RT description address or run by a user other than SYSTEM, and every ND-500 call.'
+    - 'Not measured, so stopped by name (ndmonlib BUGS.md M78): RTProgram 0 from an RT program, a running RT program other than the caller, an address that is no RT description, a caller that is not an RT program giving an RT description address, and every ND-500 call.'
 changes:
   - date: '2026-12-06'
     field: calling.nd100, emulation
     old: ''
     new: 'ND-100 calling form and emulation block from nd-lang probe MONYK (lane 2 run RTY3) and TADADM''s list in the 036-S3TAD carve'
     why: 'nd-lang probe MONYK, lane 2 run RTY3; ndmonlib BUGS.md M78'
+  - date: '2026-12-18'
+    field: emulation
+    old: 'RTProgram 0 from a background program of a user other than SYSTEM stops by name'
+    new: 'the same ILLEGAL MONITOR CALL for every user (measured for SYSTEM and LANE2, nd-lang probe MONOT row j)'
+    why: 'test-system round 26: UE-PSERVER-C03 (USER-ENVIRONMENT) stopped at this call'

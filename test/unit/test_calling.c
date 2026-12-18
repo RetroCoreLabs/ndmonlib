@@ -3830,7 +3830,8 @@ static void test_105B_124B(void)
           "105B of an RT description from a program that is not an RT program stops by name (not measured)");
     /* nd-lang probe RTSA on lane 2 (SYSTEM, docs/measurements/core-round32-2026-12-14.md): 105B with
      * RTProgram 0 from a background program ends it with ERROR 00 ILLEGAL MONITOR CALL; the call of
-     * UE-PSERVER-C03 at 146251B. Another user: not measured, stops by name. */
+     * UE-PSERVER-C03 at 146251B. User LANE2 (not SYSTEM, probe MONOT row j, lane2-commands OTH1,
+     * docs/measurements/215b-105b-other-user-2026-12-18.md): the same, ERROR 00 AT 54 and the error device's lines. */
     char saved_user[sizeof ses->user];
     memcpy(saved_user, ses->user, sizeof saved_user);
     (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
@@ -3838,10 +3839,10 @@ static void test_105B_124B(void)
     nd100_init(&c); c.a = 0300;
     check(run_nd100(&ctx, &c, 0105) == MON_SUCCESS && ctx.program_ended,
           "105B (0) from a background program of SYSTEM: ILLEGAL MONITOR CALL, the program ends (RTSA)");
-    (void)snprintf(ses->user, sizeof ses->user, "%s", "GUEST");
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "LANE2");
     nd100_init(&c); c.a = 0300;
-    check(run_nd100(&ctx, &c, 0105) == MON_ERROR && ctx.halt_requested && !ctx.program_ended,
-          "105B (0) from a background program of another user than SYSTEM stops by name (not measured)");
+    check(run_nd100(&ctx, &c, 0105) == MON_SUCCESS && ctx.program_ended,
+          "105B (0) from a background program of LANE2: ILLEGAL MONITOR CALL, the program ends (OTH1 j)");
     memcpy(ses->user, saved_user, sizeof saved_user);
     nd100_list(0300, own, 3);
     nd100_init(&c); c.a = 0300;

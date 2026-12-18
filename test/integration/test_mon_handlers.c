@@ -2519,6 +2519,7 @@ static void test_nd100_254B_152B_250B(void) {
     if (f) { if (saved_len) fwrite(saved, 1, saved_len, f); fclose(f); }
     if (!saved_len) unlink(path);
     console->logged_in = console_in;
+    mon_session_remove(&s39);   /* terminal 39 free again for the tests after this one (215B) */
 }
 
 /* The fourth batch of ND-100 forms, as SINTRAN III VSX/500 L answered nd-lang probes MONWE, MONWF and
@@ -3040,9 +3041,88 @@ static void test_nd100_215B(void) {
     /* Not measured: stop by name */
     r = nd100_215(&ctx, &c, 01000, 0);
     check(r == MON_ERROR && ctx.halt_requested, "ND-100 215B directory 2: not measured, stops by name (M108)");
-    mon_config_set_current_user("RONNY");
-    r = nd100_215(&ctx, &c, 7, (uint16_t)oi_b);
-    check(r == MON_ERROR && ctx.halt_requested, "ND-100 215B from a user other than SYSTEM: stops by name (M108)");
+
+    /* A file another terminal has open (nd-lang lane2-commands/OTH2-OTH5, probe MONOT row g, docs/measurements/
+     * 215b-105b-other-user-2026-12-18.md): SYSTEM on terminal 39 held OPENX:DATA open for writing, SYSTEM on
+     * terminal 1 read header 150047B (bits 15, 14, 12 and terminal 39 = 047B in the low byte, not its background
+     * program BAK02), current opens 1; after terminal 39's LOGOUT 110000B and 0 opens. */
+    {
+        static MonSession s39;
+        mon_session_init(&s39);
+        char awhy[96] = "";
+        const uint16_t t39 = mon_session_add_why(&s39, 39, awhy, sizeof awhy);
+        if (t39 != 39) printf("     terminal 39: %s\n", awhy);
+        check(t39 == 39, "215B: terminal 39");
+        s39.logged_in = true;
+        mon_clock_set_deterministic(MON_CLOCK_PINNED_EPOCH_DEFAULT);
+        {
+            const int fs = mon_file_open("A215", "DATA", 2);
+            check(fs > 0 && mon_file_close(fs) == 0, "215B: the file opened and closed once at the pinned time");
+        }
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        const uint16_t closed0 = m50_mem[0400];
+        MonSession* before = mon_session_serve(&s39);
+        mon_config_set_current_user("SYSTEM");
+        const int f39 = mon_file_open("A215", "DATA", 2);
+        (void)mon_session_serve(before);
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(f39 > 0 && r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+                  m50_mem[0400] == (uint16_t)(closed0 | 040047u) && m50_mem[0422] == 1,
+              "ND-100 215B of a file terminal 39 has open for writing: header bit 14 and 047B, 1 open (OTH4)");
+        (void)mon_session_serve(&s39);
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(r == MON_SUCCESS && c.skip == 1 && m50_mem[0400] == (uint16_t)(closed0 | 040047u),
+              "ND-100 215B on terminal 39 of its own open: 047B in the header's low byte, the terminal number");
+        check(f39 > 0 && mon_file_close(f39) == 0, "terminal 39 closed the file");
+        (void)mon_session_serve(before);
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(r == MON_SUCCESS && c.skip == 1 && m50_mem[0400] == closed0 && m50_mem[0422] == 0,
+              "ND-100 215B after terminal 39's close: the closed header, 0 opens (OTH4)");
+        mon_clock_clear_deterministic();
+        mon_session_remove(&s39);
+    }
+
+    /* A user other than SYSTEM (nd-lang lane2-commands/OTH1, OTH3, probe MONOT, user LANE2): its own file as SYSTEM
+     * reads it; a free entry 247B; past its object block 305B; another user's file whose tier for the caller has no
+     * letter 111B NOT READ ACCESS, the buffer not written (SINTRAN:DATA public none; (RONNY) public none, friends
+     * only); public W only and public R only: the entry. Other letters alone were not measured: stop by name. */
+    {
+        char hp[1024], rwhy[200];
+        snprintf(hp, sizeof hp, "%s/SYSTEM/A215.DATA", root);
+        mon_config_set_current_user("RONNY");
+        r = nd100_215(&ctx, &c, 7, (uint16_t)oi_b);
+        check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && m50_mem[0413] == (uint16_t)(03400u | oi_b),
+              "ND-100 215B RONNY's own file from RONNY: skip, the entry (OTH1 a, b)");
+        r = nd100_215(&ctx, &c, 7, 0377);
+        check(r == MON_ERROR && !ctx.halt_requested && c.a == 0247, "ND-100 215B from RONNY, a free entry: 247B (OTH1 c)");
+        r = nd100_215(&ctx, &c, 7, 0400);
+        check(r == MON_ERROR && !ctx.halt_requested && c.a == 0305, "ND-100 215B from RONNY, past its block: 305B (OTH1 d)");
+        r = nd100_215(&ctx, &c, 0, 0200);
+        check(r == MON_ERROR && !ctx.halt_requested && c.a == 0247,
+              "ND-100 215B from RONNY, SYSTEM's free entry: 247B (OTH1 g)");
+        check(mon_rights_set(hp, MON_RIGHTS_WORD(0, 0, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A), rwhy, sizeof rwhy) == 0,
+              "215B: SYSTEM's file public none");
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0111 && m50_mem[0400] == 0177777,
+              "ND-100 215B from RONNY of SYSTEM's file, public none: 111B, the buffer not written (OTH1 e)");
+        check(mon_rights_set(hp, MON_RIGHTS_WORD(MON_RIGHT_W, 0, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A), rwhy,
+                             sizeof rwhy) == 0, "215B: public W");
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && m50_mem[0413] == oi_a,
+              "ND-100 215B from RONNY of SYSTEM's file, public W only: the entry (OTH3 e)");
+        check(mon_rights_set(hp, MON_RIGHTS_WORD(MON_RIGHT_R, 0, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A), rwhy,
+                             sizeof rwhy) == 0, "215B: public R");
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(r == MON_SUCCESS && c.skip == 1, "ND-100 215B from RONNY of SYSTEM's file, public R only: the entry (OTH3 h)");
+        check(mon_rights_set(hp, MON_RIGHTS_WORD(MON_RIGHT_A, 0, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A), rwhy,
+                             sizeof rwhy) == 0, "215B: public A");
+        r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
+        check(r == MON_ERROR && ctx.halt_requested,
+              "ND-100 215B from RONNY of SYSTEM's file, public A only: not measured, stops by name");
+        check(mon_rights_set(hp, MON_RIGHTS_WORD(MON_RIGHT_R, MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A,
+                                                 MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A | MON_RIGHT_C | MON_RIGHT_D),
+                             rwhy, sizeof rwhy) == 0, "215B: the file's rights back to the default");
+    }
 
     mon_config_set_current_user(user_before);
     snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, root);
