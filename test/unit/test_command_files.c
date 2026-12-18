@@ -864,7 +864,25 @@ static void test_capitals(void) {
             for (size_t i = 0; same && i < ugot; i++) same = (u[i] & 0177) == (unsigned char)want[i] &&
                                                              !(__builtin_parity(u[i] & 0377) & 1);
             check(same, "MPBU: the file holds CR LF CR LF, the directory's line, CR LF, even parity, 49 bytes");
+            /* INSTALL-UNIQ's line LIST-DIRECTORIES-ENTERED,,,, - an empty name and an empty output file - and
+             * LIST-DIRECTORIES-ENTERED,,TERMINAL (nd-lang probe MPEJ cases 01 and 03, lane 2, SYSTEM,
+             * docs/measurements/317b-lane2-2026-12-17.md): the list on the terminal, CR LF CR LF, the directory's
+             * line, CR LF, back at P+1. LIST-DIRECTORIES-ENTERED,, asked OUTPUT FILE: (case 02): not built. */
+            static const char list[] = "\r\n\r\nDIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE\r\n";
+            expect_text(ld, ",,,,", MON_COMMAND_DONE, list, "MPEJ 01: ,,,, (INSTALL-UNIQ): the list on the terminal");
+            expect_text(ld, ",,TERMINAL", MON_COMMAND_DONE, list, "MPEJ 03: ,,TERMINAL: the list on the terminal");
+            {
+                char why4[300];
+                check(run(ld, ",,", why4, sizeof why4) == MON_COMMAND_NOT_SUPPORTED && why4[0],
+                      "MPEJ 02: ,, (OUTPUT FILE: asked): not built, stops by name");
+            }
             mon_host_services_set(NULL);
+            {
+                char why5[300];
+                check(run(ld, ",,,,", why5, sizeof why5) == MON_COMMAND_NOT_SUPPORTED && out_len == 0 &&
+                          strstr(why5, "device") != NULL,
+                      "MPEJ 01 with the built-in host: no device name, stops by name (BUGS M153)");
+            }
         }
     }
     /* MODE through 70B from an ND-100 program (nd-lang probes MPDA, MPDB, lane 2, SYSTEM, lane-b-round11-2026-12-14.md

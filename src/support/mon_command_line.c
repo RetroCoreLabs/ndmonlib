@@ -973,13 +973,27 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
     while (*p == ' ') p++;
     if (*p == ',') p++; /* the comma that ends the command word (MPBU) */
     memset(&f, 0, sizeof f);
-    if (cut(p, &f) != 0 || f.n != 2 || f.f[1][0] == '\0')
+    /* INSTALL-UNIQ's line LIST-DIRECTORIES-ENTERED,,,, (four empty fields after the command word's comma) and
+     * LIST-DIRECTORIES-ENTERED,,TERMINAL: the list on the terminal (nd-lang probe MPEJ cases 01 and 03, lane 2,
+     * SYSTEM, docs/measurements/317b-lane2-2026-12-17.md): CR LF CR LF, a line per entered directory, P+1.
+     * LIST-DIRECTORIES-ENTERED,, asked OUTPUT FILE: (case 02); not built. */
+    bool to_terminal = false;
+    const int cr = cut(p, &f);
+    if (cr == 0 && f.n == 4 && !f.f[0][0] && !f.f[1][0] && !f.f[2][0] && !f.f[3][0]) {
+        to_terminal = true;
+        f.n = 2;
+    } else if (cr != 0 || f.n != 2 || f.f[1][0] == '\0') {
         return no(why, why_max, "LIST-DIRECTORIES-ENTERED through 70B with other than a directory name and an output "
                                 "file: not measured");
+    }
     upper(field(&f, 0), dir, sizeof dir);
     upper(field(&f, 1), out, sizeof out);
-    if (output_is_terminal(out))
-        return no(why, why_max, "LIST-DIRECTORIES-ENTERED through 70B to the terminal: not measured");
+    if (!to_terminal && output_is_terminal(out)) {
+        if (dir[0] != '\0' || strcmp(out, "TERMINAL") != 0)
+            return no(why, why_max, "LIST-DIRECTORIES-ENTERED through 70B to the terminal with a directory name or "
+                                    "another name for the terminal: not measured");
+        to_terminal = true;
+    }
     const int n = mon_hf_dir_count();
     if (n < 0) return no(why, why_max, "LIST-DIRECTORIES-ENTERED: the host cannot list the directories");
     static char text[sizeof line + 8];
@@ -1005,6 +1019,12 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
             memcpy(text + len, line, (size_t)w);
             len += (size_t)w;
         }
+    }
+    if (stop != NULL && to_terminal) return no(why, why_max, stop);
+    if (to_terminal) {
+        text[len] = '\0';
+        mon_command_put_text(text);
+        return MON_COMMAND_DONE;
     }
     if (stop != NULL) {
         /* The output file not there is NO SUCH FILE NAME whatever is listed (MPBR 02, MPBU); only then the stop. The
