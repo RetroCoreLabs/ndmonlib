@@ -8,6 +8,18 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M166 - test rt_loader failed once in a parallel ctest run, cause not found (open, 2026-12-18)
+
+Seen once: `ctest -j8` in `build/` on commit a516c9f's tree (the object-block change, which does not touch the RT
+loader) reported `45 - rt_loader (Failed)`. The failure output was not kept (the run was without
+`--output-on-failure`), so which check failed is not known. Afterwards rt_loader passed alone, in 3 runs of
+`ctest -j8` and in 6 runs of `ctest -j16 --output-on-failure`; CI (Tests) passed on a516c9f. What is known about
+rt_loader's files: `main` works in its own mkdtemp root (`/tmp/ndmon-rtl-main-XXXXXX`) and the two tests with their
+own root restore the old one, so a shared folder is NOT the explanation by reading the code, but nothing was measured.
+Not known: which check, and whether another test running at the same moment (a shared host path, the RT store under
+a root's `SINTRANX/RT-LOADER`, the clock) is involved. Next: run `ctest -j16 --output-on-failure --repeat until-fail:50
+-R rt_loader` together with the whole suite and keep the output of the first failure.
+
 ## M165 - IDB-XREF prints its XMSG status as a 0 byte where lane 2 printed 2 (closed, 2026-12-18: the floating-point size, not a MON call)
 
 IDB-XREF now runs to its end on sintranx (XSNAM A-XREF-OUT and XSLET to A-DBSERV-IN, both with a length field
