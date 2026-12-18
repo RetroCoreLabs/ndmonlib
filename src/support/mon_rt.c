@@ -39,11 +39,15 @@
 
 static void store_read(MonRtTable* t);
 
-/* The table; the first use after a start reads what the root keeps (store_read). */
+/* The table; its first use after a start reads what the root keeps (store_read), once. The root must
+ * be set by then: sintranx sets it before mon_init and before any call (src/core/core.c
+ * core_start_call). A root set later is not read until the next start (mon_rt_forget); the root that
+ * was read is kept in store_root. Setting the host (mon_rt_set_host) is not a use and reads nothing. */
 static MonRtTable* rt(void) {
     MonRtTable* t = &mon_system()->rt;
-    if (!t->store_read && mon_system()->sintran_root[0]) {
-        t->store_read = 1;
+    const char* root = mon_system()->sintran_root;
+    if (root[0] && !t->store_root[0]) {
+        snprintf(t->store_root, sizeof t->store_root, "%s", root);
         store_read(t);
     }
     return t;
@@ -172,9 +176,8 @@ int mon_rt_segment_release(unsigned number) {
     return -1;
 }
 
-void mon_rt_forget(void) {
-    /* not rt(): that would read the root's file only to forget it */
-    MonRtTable* t = &mon_system()->rt;
+/* Empties the table but for its host; store_root too, so the next use reads the root again. */
+static void drop(MonRtTable* t) {
     const MonRtHost host = t->host;
     for (size_t i = 0; i < t->segment_count; i++) {
         mon_rt_image_free(&t->segments[i].image);
@@ -182,6 +185,11 @@ void mon_rt_forget(void) {
     }
     memset(t, 0, sizeof *t);
     t->host = host;
+}
+
+void mon_rt_forget(void) {
+    /* not rt(): that would read the root's file only to forget it */
+    drop(&mon_system()->rt);
 }
 
 /* ---- kept between starts (SINTRANX/RT-LOADER.json) ---- */
@@ -418,10 +426,13 @@ int mon_rt_store_save(char* why, size_t why_max) {
 /* ---- running RT programs ---- */
 
 void mon_rt_set_host(const MonRtHost* host) {
+    /* not rt(): setting the host is not a use of the table and reads no file (the host's own file entry
+     * may not be set up yet; test_host_services sets a stand-in pointer there) */
+    MonRtTable* t = &mon_system()->rt;
     if (host)
-        rt()->host = *host;
+        t->host = *host;
     else
-        memset(&rt()->host, 0, sizeof rt()->host);
+        memset(&t->host, 0, sizeof t->host);
 }
 
 int mon_rt_woken(unsigned address) {

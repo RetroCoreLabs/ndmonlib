@@ -160,7 +160,8 @@ typedef struct MonRtTable {
     MonRtSegment segments[MON_RT_SEGMENTS_MAX];
     size_t segment_count;
     MonRtHost host;            /* kept by mon_rt_forget */
-    int store_read;            /* 1 once the root's MON_RT_STORE_FILE was read after the last start */
+    char store_root[512];      /* the root whose MON_RT_STORE_FILE was read since the last start (512 as
+                                * MON_ROOT_PATH_MAX); "": not read yet */
 } MonRtTable;
 
 /* ---- RT descriptions ---- */
