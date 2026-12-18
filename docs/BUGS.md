@@ -11,8 +11,9 @@ written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 ## M165 - IDB-XREF prints its XMSG status as a 0 byte where lane 2 printed 2 (open, 2026-12-18)
 
 IDB-XREF now runs to its end on sintranx (XSNAM A-XREF-OUT and XSLET to A-DBSERV-IN, both with a length field
-that counts the whole letter, built from nd-lang probes MXTA and MXTB). It prints ,  and then writes a 0 byte (2B, A 0) where lane 2 wrote 
-(nd-lang docs/measurements/200b-xmsg-rows-lane2-2026-12-17.md), then . The XSLET came
+that counts the whole letter, built from nd-lang probes MXTA and MXTB). It prints `Error when connecting to DBSERV
+input port` and `" A-DBSERV-IN ", status is  `, then writes a 0 byte (2B, A 0) where lane 2 wrote `2`
+(nd-lang docs/measurements/200b-xmsg-rows-lane2-2026-12-17.md), then `--- PROGRAM TERMINATES ----`. The XSLET came
 back the same on both: the whole 60 bytes, byte 1 = 041B (XRUKS), XFRCV T 2 X 74B (MXTB). Where the program takes
 the digit from is not traced; the first call that answers differently is not known. Not validated: the lane-2 row
 was run on an older pack set-up (whether XMSG was started was not checked there).
