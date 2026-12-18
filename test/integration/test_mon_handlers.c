@@ -2904,13 +2904,23 @@ static void test_nd100_215B(void) {
      * the close 110000B and 0, T 1 then 110001B and 1, the times opened one more each open. */
     {
         uint16_t closed[040];
+        /* An open stamps the file's last-read and last-written dates with the clock's time (file_dates_opened,
+         * measured with CONNECT-FILE). With the host's clock running, the open below could land in the next
+         * date unit and move words 26B-27B and 30B-31B (ndmonlib CI on 12edfd7: 042605 then 042606). The
+         * clock is pinned and the file opened for read and write once at that time, so the dates the open of
+         * MPEG 2 stamps are the ones the closed entry already has, and every word but the opens is compared. */
+        mon_clock_set_deterministic(MON_CLOCK_PINNED_EPOCH_DEFAULT);
+        {
+            const int fs = mon_file_open("A215", "DATA", 2);
+            check(fs > 0 && mon_file_close(fs) == 0, "215B: the file opened and closed once at the pinned time");
+        }
         r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
         for (int k = 0; k < 040; k++) closed[k] = m50_mem[0400 + k];
         const int fw = mon_file_open("A215", "DATA", 2);
         r = nd100_215(&ctx, &c, 0, (uint16_t)oi_a);
         int rest = 1;
         for (int k = 1; k < 040; k++)
-            if (k != 022 && k != 023 && k != 024 && k != 025 && k != 026 && k != 027 && m50_mem[0400 + k] != closed[k]) rest = 0;
+            if (k != 022 && k != 023 && m50_mem[0400 + k] != closed[k]) rest = 0;
         if (m50_mem[0400] != (uint16_t)(closed[0] | 040001u) || !rest)
             for (int k = 0; k < 040; k++)
                 if (m50_mem[0400 + k] != closed[k]) printf("     word %o: closed %06o, open %06o\n", k, closed[k], m50_mem[0400 + k]);
@@ -2940,6 +2950,7 @@ static void test_nd100_215B(void) {
         check(f0 > 0 && r == MON_ERROR && ctx.halt_requested,
               "ND-100 215B of a file open with access 0: not measured, stops by name");
         if (f0 > 0) (void)mon_file_close(f0);
+        mon_clock_clear_deterministic();
     }
 
     /* No file there, no such user, directory 1: 247B at P+1, the buffer not written */
