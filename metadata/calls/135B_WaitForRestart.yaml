@@ -72,3 +72,28 @@ extraction:
   version: '1.0'
   validated: true
   ocr_corrected: true
+calling:
+  nd100:
+    measured:
+      - what: 'From an RT program (XWRT) whose one XMSG port it armed with XFGST+XFWAK: the program waited (RTWT); a letter by name to the port made the call come back at P+1 (no skip: the SAA 127 after the MON ran and W was printed). The registers after the call were not printed.'
+        evidence: 'nd-lang tools/image/nd100-probes/XWRT.MAC and XWSN.MAC, tools/image/lane2-commands/XWRT.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM, 2026-12-18 (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 6)'
+    available: true
+    params: []
+    result: []
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'XWRT: the instruction after the MON ran'}
+  nd500:
+    available: false
+    note: 'No ND-500 form was measured: the registered handler stops by name.'
+emulation:
+  claims:
+    - claim: 'From an RT program whose one XMSG port it armed with XFGST+XFWAK (200B T 040017B, nothing waiting): the program waits (LIST-RT-DESCRIPTION PASSIVE with RTWT, P after the call); a letter by name to that port (an XSLET from a background program, XFSND 2014B, not returned) makes the call come back and the program go on after it. The registers after the call were not printed (not measured). Other restarts (StartRTProgram, @RT, a message sent straight to the port, a letter that came before the call) were not measured and stop by name; so does 135B from a program that is not an RT program.'
+      evidence: 'nd-lang probes XWRT (RT program) and XWSN (background) on lane 2, SINTRAN III VSX/500 L on nd100x, user SYSTEM, 2026-12-18; nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 6; tools/image/lane2-commands/XWRT.cmds'
+# Every change to this file since 2026-12-18: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-18'
+    field: emulation
+    old: (none; the call was not implemented)
+    new: 'calling.nd100: no parameters, back at P+1; an RT program waits in 135B until a letter by name reaches the port it armed with XFGST+XFWAK; the rest stops by name'
+    why: 'NOTIS-DS DSDS and DSBS (RT programs) arm XFGST+XFWAK and then wait for their clients; measured on lane 2 with nd-lang probes XWRT and XWSN'

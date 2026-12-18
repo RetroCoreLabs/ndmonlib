@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 19 | 7.8% |
-| In progress | 120 | 49.4% |
-| Stub | 104 | 42.8% |
+| In progress | 121 | 49.8% |
+| Stub | 103 | 42.4% |
 | **Total** | **243** | 100% |
 
 Status values:
@@ -57,7 +57,7 @@ Table columns:
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 
-## In progress - 120
+## In progress - 121
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -110,6 +110,7 @@ Table columns:
 | `124B` | ForceReserve (PRSRV) | In progress | 60 | `mon_124B_ForceReserve` |  |
 | `125B` | ForceRelease (PRLRS) | In progress | 35 | `mon_125B_ForceRelease` |  |
 | `134B` | ExitRTProgram (RTEXT) | In progress | 22 | `mon_134B_ExitRTProgram` |  |
+| `135B` | WaitForRestart (RTWT) | In progress | 41 | `mon_135B_WaitForRestart` |  |
 | `136B` | EnableRTStart (RTON) | In progress | 18 | `mon_136B_EnableRTStart` |  |
 | `137B` | DisableRTStart (RTOFF) | In progress | 18 | `mon_137B_DisableRTStart` |  |
 | `140B` | ReservationInfo (WHDEV) | In progress | 85 | `mon_140B_ReservationInfo` |  |
@@ -182,7 +183,7 @@ Table columns:
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 104
+## Stub - 103
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -214,7 +215,6 @@ Table columns:
 | `131B` | DataTransfer (ABSTR) | Stub | 10 | `mon_131B_DataTransfer` |  |
 | `132B` | JumpToSegment (MCALL) | Stub | 7 | `mon_132B_JumpToSegment` |  |
 | `133B` | ExitFromSegment (MEXIT) | Stub | 6 | `mon_133B_ExitFromSegment` |  |
-| `135B` | WaitForRestart (RTWT) | Stub | 5 | `mon_135B_WaitForRestart` |  |
 | `141B` | DeviceControl (IOSET) | Stub | 9 | `mon_141B_DeviceControl` |  |
 | `146B` | PrivInstruction (IPRIV) | Stub | 6 | `mon_146B_PrivInstruction` |  |
 | `147B` | CAMACFunction (CAMAC) | Stub | 10 | `mon_147B_CAMACFunction` |  |

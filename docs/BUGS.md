@@ -8,6 +8,16 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M164 - 135B WaitForRestart: the registers after the call, and every other restart, are not measured (open, 2026-12-18)
+
+Built from nd-lang probes XWRT and XWSN on lane 2 (docs/measurements/xmsg-200b-plan-2026-12-18.md section 6): an RT
+program that armed its one XMSG port with XFGST+XFWAK waits in 135B, and a letter by name to that port makes the call
+come back at P+1. Tests test_calling test_200B_xfgst_wake_rt (failed before). Not measured, so stopped by name or left:
+(a) the registers after the call (XWRT printed none; they are left as they were); (b) a restart by StartRTProgram, @RT
+or a timer; (c) a message sent straight to the port (XFSND) or a letter that came before the 135B (the manual says the
+program restarts at once if its restart flag is set); (d) XFGST+XFWAK of an RT program with more than one port open;
+(e) 135B from a background or ND-500 program. LIST-RT-DESCRIPTION does not show RTWT yet.
+
 ## M163 - 200B XSCRS with seats and no parameter 3: one earlier lane-2 run is not explained (open, 2026-12-18)
 
 XSCRS with parameter 2 (the seats) and no parameter 3 (NOTIS-DS DSBS, 2 seats for *BASERVER; DSDS, 25 for *DSSERVER)

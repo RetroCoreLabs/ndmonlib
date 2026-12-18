@@ -625,7 +625,7 @@ void mon_register_all_handlers(void) {
         "WaitForRestart",          /* Long name */
         "Sets the RT program in a waiting state. It is restarted by StartRTProgram or @RT. Execution continue",  /* Description */
         mon_135B_WaitForRestart,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         0             /* Param count */
     );
     mon_register_ex(

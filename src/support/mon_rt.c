@@ -435,9 +435,19 @@ void mon_rt_set_host(const MonRtHost* host) {
         memset(&t->host, 0, sizeof t->host);
 }
 
+int mon_rt_restart_waiting(unsigned address) {
+    MonRtProgram* p = mon_rt_by_address(address);
+    if (!p || !p->running || !p->rtwt) return -1;
+    p->rtwt_woken = 1;
+    return 0;
+}
+
 int mon_rt_woken(unsigned address) {
     MonRtProgram* p = mon_rt_by_address(address);
     const MonRtHost* h = &rt()->host;
+    /* a program waiting in 135B woken by a message sent straight to its port: not measured
+     * (XWRT measured a letter by name, mon_rt_restart_waiting) */
+    if (p && p->rtwt) return -1;
     /* MONYJ measured a program running when its own message arrived; one not running, and a host
      * that cannot start a program again, are not built */
     if (!p || !p->running || !h->woken) return -1;
@@ -457,5 +467,7 @@ void mon_rt_ended(MonRtProgram* p, const uint16_t regs[8]) {
     memcpy(p->regs, regs, sizeof p->regs);
     p->running = 0;
     p->repeat = 0;
+    p->rtwt = 0;
+    p->rtwt_woken = 0;
     p->state = MON_RT_PASSIVE;
 }

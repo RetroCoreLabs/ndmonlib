@@ -95,6 +95,10 @@ typedef struct MonRtProgram {
     int repeat;                /* REPEAT on LIST-RT-DESCRIPTION: a message reached a port whose
                                 * wake-up bit it set while it ran; SINTRAN starts it again after its
                                 * end (nd-lang probe MONYJ, xmsg-rt-xfprv-xfwak-2026-12-06.md) */
+    int rtwt;                  /* 1 while it waits in MON 135B (WaitForRestart, RTWT on LIST-RT-DESCRIPTION) */
+    int rtwt_woken;            /* a letter reached a port it armed with XFGST+XFWAK while it waited in 135B:
+                                * the 135B comes back (nd-lang probes XWRT, XWSN on lane 2,
+                                * xmsg-200b-plan-2026-12-18.md section 6; mon_rt_restart_waiting) */
     int rt_off;                /* 1 after RTOFF (MON 137B) until RTON (MON 136B): its start is not allowed
                                 * (ND-60.128.5 @RTOFF). LIST-RT-DESCRIPTION shows RTOFF in the seventh column of
                                 * the state line (lane 2, COSPO; nd-lang operator-available-schedule-2026-12-09.md) */
@@ -229,6 +233,12 @@ void mon_rt_set_host(const MonRtHost* host);
  * the host told (MonRtHost.woken); -1: not built - no RT program there, it is not running (not
  * measured), or the host takes no wake-up. On the thread that owns the SINTRAN records. */
 int mon_rt_woken(unsigned address);
+
+/* An XMSG letter is about to be queued on a port that RT program `address` armed with XFGST+XFWAK while
+ * it waits in MON 135B: its 135B comes back after it (rtwt_woken set; the queued letter moves the
+ * XMSG counter its wait looks at). nd-lang probes XWRT and XWSN on lane 2. 0 when so; -1 when no
+ * such program waits in 135B (not measured). On the thread that owns the SINTRAN records. */
+int mon_rt_restart_waiting(unsigned address);
 
 /* The end of one run of p, also one after which it starts again (REPEAT): its XMSG ports are
  * closed and its messages freed (nd-lang probe MONYN on lane 2: its second start's XFSND from the

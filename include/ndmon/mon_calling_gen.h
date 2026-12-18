@@ -3167,6 +3167,38 @@ static inline MonResult mon_nd100_134B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 135B WaitForRestart (metadata/calls/135B_WaitForRestart.yaml) ------------------------------------------ */
+typedef struct MonArgs_135B {
+    uint32_t no_parameters;  /* the call has none; C has no empty struct */
+} MonArgs_135B;
+MonResult mon_work_135B_WaitForRestart(MonContext *ctx, MonArgs_135B *a);
+
+static inline int mon_fetch_nd100_135B(MonNd100 *c, MonArgs_135B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_135B(MonContext *ctx, MonNd100 *c, const MonArgs_135B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_135B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_135B a;
+    a.no_parameters = 0;
+    const int e = mon_fetch_nd100_135B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_135B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_135B_WaitForRestart(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_135B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 140B ReservationInfo (metadata/calls/140B_ReservationInfo.yaml) ----------------------------------------- */
 typedef struct MonArgs_140B {
     uint32_t DeviceNumber;

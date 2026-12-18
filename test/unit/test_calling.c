@@ -3275,6 +3275,97 @@ static void test_200B_tadadm_rt(void)
     ses->rt_program = old_rt;
 }
 
+/* XFGST with XFWAK (040017B) from an RT program with nothing waiting, then MON 135B (wait for
+ * restart), and a letter by name that restarts it: nd-lang probes XWRT and XWSN on lane 2
+ * (docs/measurements/xmsg-200b-plan-2026-12-18.md section 6). XWRT, run by RT as SYSTEM: XFOPN P1,
+ * XSNAM *XFWR (XRSOK), XFGST 040017B A 0: T 0, A 0, D 0 (as loaded), X 0; 135B: LIST-RT-DESCRIPTION
+ * then showed PASSIVE ... RTWT. The background program XWSN sent an XSLET to *XFWR (XFSND 2014B, not
+ * returned); XWRT went on after its 135B, and XFGST 17B A 0 gave T 1, A P1, D 2 (XMROU), X 1. */
+static void test_200B_xfgst_wake_rt(void)
+{
+    MonContext ctx; MonNd100 c;
+    printf("== 200B XFGST+XFWAK from an RT program, 135B, woken by a letter (XWRT, XWSN) ==\n");
+    MonSession *ses = mon_session();
+    mon_rt_forget();
+    MonRtProgram *rtp = NULL;
+    char why[128];
+    check(mon_rt_declare("XWRT", &rtp, why, sizeof why) == 0, "XWRT: declared");
+    rtp->running = 1;
+    const MonRtHost host = {.woken = count_woken};
+    mon_rt_set_host(&host);
+    woken_calls = 0; woken_prog = NULL;
+    MonRtProgram *const old_rt = ses->rt_program;
+    ses->rt_program = rtp;
+    (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    MonXmsg *k = mon_xmsg_system();
+    const MonXmsgTask task = mon_xmsg_session_task(ses);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    nd100_init(&c);
+    c.t = 012;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XWRT A: XFOPN");
+    const uint16_t p1 = (uint16_t)c.a;
+    /* XSNAM -1 *XFWR, sent as XWRT B to G do */
+    static const uint8_t xsnam[12] = {0123, 0102, 0, 010, 0377, 5, '*', 'X', 'F', 'W', 'R', 0};
+    uint16_t msg = 0;
+    uint32_t w = 0;
+    const char *xwhy = NULL;
+    check(mon_xmsg_get(k, task, 024u, &msg) == 1 && mon_xmsg_write(k, task, 0u, xsnam, 12u, 0, &w) == 1
+              && mon_xmsg_send_xrout(k, task, 0u, p1) == 1 && mon_xrout_serve(k, &xwhy) == 1,
+          "XWRT B to D: XSNAM *XFWR sent to XROUT");
+    nd100_init(&c);
+    c.t = 015; c.a = p1;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 2, "XWRT E: the XROUT answer received");
+    nd100_init(&c);
+    c.t = 3; c.a = 0177777;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && c.t == 1, "XWRT G: XFREL -1");
+    nd100_init(&c);
+    c.t = 040017; c.a = 0; c.d = 0; c.x = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 0 && c.a == 0 && c.d == 0
+              && c.x == 0,
+          "XWRT H: XFGST+XFWAK from an RT program, none waiting: T 0, A D as loaded, X 0");
+    volatile int stop = 0;
+    nd100_init(&c);
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0135;
+    ctx.waits_made = 1;
+    ctx.run_stop = &stop;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && ctx.wait_requested && ctx.call_wait.wait != NULL
+              && ctx.call_wait.timeout_ms == -1 && !ctx.halt_requested,
+          "XWRT: 135B from the RT program waits (RTWT), no limit");
+    const MonCallWait cw = ctx.call_wait;
+    check(cw.wait && cw.wait(cw.context, cw.ticket, 0) == MON_WAIT_TIMEOUT, "the 135B wait: nothing came yet");
+    /* XWSN: an XSLET to *XFWR with HI from a background program's port */
+    static const uint8_t xslet[14] = {0173, 0101, 0, 010, 0377, 5, '*', 'X', 'F', 'W', 'R', 0, 'H', 'I'};
+    uint16_t sp = 0;
+    check(mon_xmsg_open(k, 1u, &sp) == 1 && mon_xmsg_get(k, 1u, 016u, &msg) == 1
+              && mon_xmsg_write(k, 1u, 0u, xslet, 14u, 0, &w) == 1 && mon_xmsg_send_xrout(k, 1u, 0u, sp) == 1
+              && mon_xrout_serve(k, &xwhy) == 1,
+          "XWSN A to D: the XSLET to *XFWR delivered");
+    check(cw.wait && cw.wait(cw.context, cw.ticket, -1) == MON_WAIT_WOKEN, "the 135B wait: woken by the letter");
+    check(woken_calls == 0 && rtp->repeat == 0, "the RT program goes on after its 135B: no REPEAT, no start again");
+    nd100_init(&c);
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0135;
+    ctx.waits_made = 1;
+    ctx.run_stop = &stop;
+    ctx.wait_retry = 1;
+    ctx.wait_result = MON_WAIT_WOKEN;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && !ctx.wait_requested && !ctx.halt_requested,
+          "XWRT W: 135B made again after the letter: it comes back");
+    nd100_init(&c);
+    c.t = 017; c.a = 0;
+    check(run_nd100(&ctx, &c, 0200) == MON_SUCCESS && !ctx.halt_requested && c.t == 1 && c.a == p1 && c.d == 2
+              && c.x == 1,
+          "XWRT I: XFGST 17B: T 1, A P1, D 2 (XMROU), X 1");
+    mon_xmsg_task_end(k, 1u);
+    mon_xmsg_system_stop();
+    mon_rt_set_host(NULL);
+    mon_rt_forget();
+    ses->rt_program = old_rt;
+}
+
 /* The wake-up of a background program, as nd-lang probes MONYL, MONYM, MONYO and MONYP measured it
  * on lane 2 (a background program of SYSTEM; docs/measurements/xmsg-background-wake-2026-12-06.md
  * there). WTCS there is MON 104B for 5 seconds between two 11B: 0 basic time units when woken. */
@@ -4557,6 +4648,7 @@ int main(void)
     test_200B_xfsnd_last_sender();
     test_200B_remote_door();
     test_200B_tadadm_rt();
+    test_200B_xfgst_wake_rt();
     test_200B_background_wake();
     test_200B_xfgst_wake();
     test_200B_route_answer_wake();

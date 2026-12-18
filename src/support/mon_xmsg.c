@@ -1792,8 +1792,17 @@ int mon_xmsg_general_wake(MonXmsg *k, MonXmsgTask task, uint32_t options)
      * (MXGX E, H, I, L, M). Kept here as the wake-up bit of every open port of the program, set by
      * XFGST (wake_by 15), all cleared together (clear_general). */
     if (options == MON_XF_OPT_WAK) {
-        if (!(task >= 1u && task <= MON_BACKGROUND_MAX))
-            return MON_XMSG_NOT_BUILT;   /* an RT program's XFGST+XFWAK: not measured */
+        if (!(task >= 1u && task <= MON_BACKGROUND_MAX)) {
+            /* An RT program (nd-lang probe XWRT on lane 2, one port open): T 0, X 0, A D as loaded,
+             * and a letter by name to the port restarts it from its 135B (mon_xmsg_route_deliver).
+             * With more ports open it is not measured. */
+            if (!(task >= MON_RT_TABLE_BASE && task < MON_RT_TABLE_BASE + MON_RT_PROGRAMS_MAX * MON_RT_DESCRIPTION_WORDS))
+                return MON_XMSG_NOT_BUILT;
+            unsigned open = 0;
+            for (uint16_t i = 0; i < MON_XMSG_PORTS; i++)
+                if (k->ports[i].open && k->ports[i].owner == task) open++;
+            if (open != 1u) return MON_XMSG_NOT_BUILT;
+        }
         for (uint16_t i = 0; i < MON_XMSG_PORTS; i++) {
             const XmsgPort *p = &k->ports[i];
             if (p->open && p->owner == task && p->wake && p->wake_by != MON_XF_GST)
@@ -1998,7 +2007,13 @@ int mon_xmsg_route_deliver(MonXmsg *k, uint16_t port_index, uint16_t random)
     if (!x) return MON_XE_NDM;
     XmsgPort *p = &k->ports[port_index];
     if (!p->open || p->random != random) return 0;
-    if (rt_woken_port(p)) return MON_XMSG_NOT_BUILT;   /* a wake-up by a routed letter: not measured */
+    if (rt_woken_port(p)) {
+        /* A letter by name to the port an RT program armed with XFGST+XFWAK while it waits in 135B:
+         * the 135B comes back (nd-lang probes XWRT, XWSN on lane 2). The arming goes with it, as for
+         * a background program (MXGX). Any other wake-up of an RT program by a routed letter: not measured. */
+        if (p->wake_by != MON_XF_GST || mon_rt_restart_waiting((unsigned)p->owner) != 0) return MON_XMSG_NOT_BUILT;
+        clear_general(k, p->owner);
+    }
     const uint16_t m = t->current;
     x->owner = 0u;
     x->type = MON_XM_ROU;   /* MONXT T: XFRCV on the holder's port gave T 2 */

@@ -822,7 +822,9 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
      * XFWAK with none waiting (nd-lang probes MXGW, MXGX, docs/measurements/monb11-2026-12-14.md
      * section 1; the form of ID-TSSERVER-B03 and SSY-SERVER-A05): T 0, X 0, A D as loaded, and the
      * next message to any of the program's ports sets its restart flag, one wake-up for all ports.
-     * Not measured, stopped by name: XFWTF with none waiting, XFWAK from an RT program, A 0 with no
+     * XFWAK from an RT program with one port open: the same, and a letter by name to it restarts the
+     * program from its 135B (nd-lang probes XWRT, XWSN). Not measured, stopped by name: XFWTF with none
+     * waiting, XFWAK from an RT program with more ports open, A 0 with no
      * port open, a returned message (XMTRE) first, other option bits. */
     /* V:200B.nd100_xfgst */
     if (fn == 15u && (options == 0u || options == MON_XF_OPT_WTF || options == MON_XF_OPT_WAK)) {
@@ -847,8 +849,8 @@ MonResult mon_work_200B_XMSGFunction(MonContext* ctx, MonArgs_200B* a) {
          * (nd-lang probes MXGW, MXGX; mon_xmsg_general_wake). XFWTF, an RT program, or an arming
          * by another call: stopped by name. */
         if (st == 0 && mon_xmsg_general_wake(k, task, options) == MON_XMSG_NOT_BUILT) {
-            snprintf(text, sizeof text, "XFGST (T %06o, A %06o) with none waiting: a wait (XFWTF), an RT program's "
-                     "XFWAK, or a port armed by XFRCV, XFRRH or XFPST with XFWAK: not measured",
+            snprintf(text, sizeof text, "XFGST (T %06o, A %06o), none waiting: XFWTF, XFWAK of an RT program with more ports, "
+                     "or a port armed by XFRCV, XFRRH or XFPST: not measured",
                      (unsigned)a->Function, (unsigned)a->InA);
             return stop(ctx, text);
         }

@@ -5,8 +5,8 @@
   "total": 243,
   "counts": {
     "VALIDATED": 19,
-    "IN_PROGRESS": 120,
-    "NOT_IMPLEMENTED": 104
+    "IN_PROGRESS": 121,
+    "NOT_IMPLEMENTED": 103
   },
   "mismatch_count": 0,
   "handlers": [
@@ -1532,14 +1532,14 @@
       "decimal": 93,
       "short_name": "RTWT",
       "long_name": "WaitForRestart",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_135B_WaitForRestart",
       "source_file": "src/handlers/mon_135B_WaitForRestart.c",
-      "loc": 5,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 41,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
       "description": "Sets the RT program in a waiting state. It is restarted by StartRTProgram or @RT. Execution continue"
