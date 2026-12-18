@@ -80,6 +80,11 @@
     "score": 18
    },
    {
+    "octal": "122B",
+    "name": "ReserveResource",
+    "score": 17
+   },
+   {
     "octal": "267B",
     "name": "TimeOut",
     "score": 17
@@ -88,11 +93,6 @@
     "octal": "503B",
     "name": "InputString",
     "score": 17
-   },
-   {
-    "octal": "122B",
-    "name": "ReserveResource",
-    "score": 16
    }
   ]
  },
@@ -8730,6 +8730,10 @@
       {
        "what": "Device 1363B input part (the device PICDISP-07/08/09 ask for, after 140B gave them 177777B), wait flag 1 and wait flag 0: back at P+1 at once with A 177777B both times; 140B of 1363B, input and output part: A 177777B.",
        "evidence": "nd-lang tools/image/nd100-probes/MPEA.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-nd100.sh, 2026-12-14 (nd-lang docs/measurements/mon37-lane2-2026-12-14.md section 1)"
+      },
+      {
+       "what": "Devices 1365B and 1371B input part (the devices PICDISP-08 and PICDISP-09 ask for), wait flag 1 and wait flag 0: back at P+1 at once with A 177777B each time; 140B of each, input part: A 177777B.",
+       "evidence": "nd-lang tools/image/nd100-probes/MPEK.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-nd100.sh, 2026-12-18 (nd-lang docs/measurements/mon37-lane2-2026-12-14.md)"
       }
      ],
      "note": null
@@ -8835,11 +8839,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-18",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 16
+   "complexity": 17
   },
   {
    "octal": "123B",

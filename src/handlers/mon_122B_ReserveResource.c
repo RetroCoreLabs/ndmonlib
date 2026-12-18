@@ -192,8 +192,14 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
      * known (BUGS M2). These two answer as measured; wait flag 0 on any other device still stops.
      * 1363B input part, the device PICDISP-07/08/09 ask for after 140B gave 177777B: wait flag 1 and wait flag 0
      * both came back at once at P+1 with A 177777B (nd-lang probe MPEA, lane 2, SYSTEM on terminal 1, 2026-12-14;
-     * docs/measurements/mon37-lane2-2026-12-14.md). */
-    if (io_flag == 0u && (device_no == 0377u || device_no == 0310u || device_no == 01363u) && a->WaitFlag <= 1u &&
+     * docs/measurements/mon37-lane2-2026-12-14.md).
+     * 1365B and 1371B input part, the devices PICDISP-08 and PICDISP-09 ask for: wait flag 1 and wait flag 0 the
+     * same, P+1 at once with A 177777B (nd-lang probe MPEK, lane 2, SYSTEM on terminal 1, 2026-12-18; the same
+     * page). */
+    if (io_flag == 0u &&
+        (device_no == 0377u || device_no == 0310u || device_no == 01363u || device_no == 01365u ||
+         device_no == 01371u) &&
+        a->WaitFlag <= 1u &&
         mon_session()->rt_program == NULL) {
         a->Status = 0177777u;
         mon_set_success(ctx);

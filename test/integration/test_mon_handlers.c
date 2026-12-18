@@ -9335,6 +9335,17 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     m50_mem[0130] = 0;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
     check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 1363B input, wait flag 0: A 177777B (MPEA E)");
+    /* MPEK (lane 2, SYSTEM on terminal 1, 2026-12-18; nd-lang docs/measurements/mon37-lane2-2026-12-14.md): 1365B
+     * (PICDISP-08) and 1371B (PICDISP-09) input part, wait flag 1 and 0: P+1 with A 177777B each time, at once */
+    static const uint16_t mpek_dev[2] = {01365, 01371};
+    for (int i = 0; i < 2; i++) {
+        for (uint16_t wf = 0; wf <= 1; wf++) {
+            m50_mem[0110] = mpek_dev[i]; m50_mem[0130] = wf;
+            (void)mt_100(&ctx, &c, 0122, 0, 0100);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 1365B/1371B input: A 177777B (MPEK)");
+        }
+    }
+    m50_mem[0130] = 0;
     m50_mem[0110] = 0310;
     m50_mem[0110] = 0377; m50_mem[0130] = 1;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);

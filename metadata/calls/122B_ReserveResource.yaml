@@ -129,6 +129,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONMC.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-commands/MCF2.cmds, 2026-12-11 (nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)'
       - what: 'Device 1363B input part (the device PICDISP-07/08/09 ask for, after 140B gave them 177777B), wait flag 1 and wait flag 0: back at P+1 at once with A 177777B both times; 140B of 1363B, input and output part: A 177777B.'
         evidence: 'nd-lang tools/image/nd100-probes/MPEA.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-nd100.sh, 2026-12-14 (nd-lang docs/measurements/mon37-lane2-2026-12-14.md section 1)'
+      - what: 'Devices 1365B and 1371B input part (the devices PICDISP-08 and PICDISP-09 ask for), wait flag 1 and wait flag 0: back at P+1 at once with A 177777B each time; 140B of each, input part: A 177777B.'
+        evidence: 'nd-lang tools/image/nd100-probes/MPEK.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-nd100.sh, 2026-12-18 (nd-lang docs/measurements/mon37-lane2-2026-12-14.md)'
     available: true
     list_reg: A
     params:
@@ -508,3 +510,8 @@ changes:
     old: '(not there)'
     new: '1363B input part, wait flag 1 and 0: A 177777B at once'
     why: 'nd-lang probe MPEA (docs/measurements/mon37-lane2-2026-12-14.md section 1); PICDISP-07/08/09 stopped at 122B of 1363B with wait flag 0 in sintranx'
+  - date: '2026-12-18'
+    field: calling.nd100.measured
+    old: '(not there)'
+    new: '1365B and 1371B input part, wait flag 1 and 0: A 177777B at once'
+    why: 'nd-lang probe MPEK; PICDISP-08 and PICDISP-09 stopped at 122B of 1365B and 1371B with wait flag 0 in test-system round 20'
