@@ -82,6 +82,31 @@ int main(void)
     check(mon_directory_find("PACK-TWO", &d) == 026, "no directory: 026B DIRECTORY NOT ENTERED");
     check(mon_directory_find("X", &d) == 026, "no directory: 026B");
 
+    /* The bytes of a file through the host entry (the built-in: a host folder's file): write at any byte,
+     * read back, the size, cut, close. */
+    {
+        MonHostFile* f = NULL;
+        unsigned char buf[16];
+        uint64_t size = 0;
+        const char* const tf = "tdir-bytes.tmp";
+        mon_host_services_set(NULL); /* the built-in; the fake below has no bytes */
+        check(mon_hf_open(tf, "w+b", &f) == 0 && f != NULL, "built-in: open w+b");
+        check(f && mon_hf_pwrite(f, 0, "ABCDEF", 6) == 6, "built-in: pwrite at 0");
+        check(f && mon_hf_pwrite(f, 100, "XY", 2) == 2, "built-in: pwrite at 100");
+        check(f && mon_hf_size(f, &size) == 0 && size == 102, "built-in: size 102");
+        check(f && mon_hf_pread(f, 2, buf, 3) == 3 && memcmp(buf, "CDE", 3) == 0, "built-in: pread at 2");
+        check(f && mon_hf_pread(f, 50, buf, 2) == 2 && buf[0] == 0 && buf[1] == 0, "built-in: the gap reads 0");
+        check(f && mon_hf_pread(f, 101, buf, 8) == 1 && buf[0] == 'Y', "built-in: pread cut at the end");
+        check(f && mon_hf_pread(f, 500, buf, 8) == 0, "built-in: pread past the end: 0");
+        check(f && mon_hf_truncate(f, 4) == 0 && mon_hf_size(f, &size) == 0 && size == 4, "built-in: truncate 4");
+        check(f && mon_hf_flush(f) == 0, "built-in: flush");
+        check(f && mon_hf_close(f) == 0, "built-in: close");
+        f = NULL;
+        check(mon_hf_open("tdir-none.tmp", "rb", &f) == -1 && f == NULL, "built-in: open rb of no file: -1");
+        mon_hf_remove(tf);
+        mon_host_services_set(&h);
+    }
+
     /* (DIR:USER) in a file name: the directory is found in the entered list, whole or short, and the
      * file is in that directory's folder; the main directory's folder is the root. A directory not
      * entered, or a short name for two, gives no host path. */
@@ -106,6 +131,10 @@ int main(void)
     fake.dir_count = NULL;
     check(mon_hf_dir_count() == -1, "no dir_count: -1");
     check(mon_directory_find("PACK-ONE", &d) == -1, "no dir_count: find -1");
+    {
+        MonHostFile* f = (MonHostFile*)&fake;
+        check(mon_hf_open("x", "rb", &f) == -1 && f == NULL, "no open: -1, never a made-up file");
+    }
 
     mon_host_services_set(NULL);
     printf("%d checks, %d failed\n", s_checks, s_failed);

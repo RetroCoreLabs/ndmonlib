@@ -6,6 +6,7 @@
 #include "mon_file_table.h"
 #include "mon_host_services.h"
 #include "mon_log.h"
+#include "mon_path.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -102,9 +103,99 @@ static int builtin_dir_entry(void* ctx, int i, MonDirectoryInfo* out)
     return 0;
 }
 
+/* The bytes of a file in a host folder: mon_host_open's FILE* (no device opened, never waits). */
+struct MonHostFile {
+    FILE* f;
+};
+
+static int builtin_open(void* ctx, const char* path, const char* mode, MonHostFile** out)
+{
+    MonHostFile* hf;
+    FILE* f;
+    (void)ctx;
+    *out = NULL;
+    f = mon_host_open(path, mode);
+    if (!f) return -1;
+    hf = (MonHostFile*)malloc(sizeof *hf);
+    if (!hf) {
+        fclose(f);
+        return -1;
+    }
+    hf->f = f;
+    *out = hf;
+    return 0;
+}
+
+static int seek_to(FILE* f, uint64_t pos)
+{
+#ifdef _WIN32
+    return _fseeki64(f, (long long)pos, SEEK_SET);
+#else
+    return fseeko(f, (off_t)pos, SEEK_SET);
+#endif
+}
+
+static long builtin_pread(void* ctx, MonHostFile* hf, uint64_t pos, void* buf, size_t n)
+{
+    size_t got;
+    (void)ctx;
+    if (seek_to(hf->f, pos) != 0) return -1;
+    got = fread(buf, 1, n, hf->f);
+    if (got < n && ferror(hf->f)) {
+        clearerr(hf->f);
+        return -1;
+    }
+    clearerr(hf->f);
+    return (long)got;
+}
+
+static long builtin_pwrite(void* ctx, MonHostFile* hf, uint64_t pos, const void* buf, size_t n)
+{
+    (void)ctx;
+    if (seek_to(hf->f, pos) != 0) return -1;
+    return fwrite(buf, 1, n, hf->f) == n ? (long)n : -1;
+}
+
+static int builtin_size(void* ctx, MonHostFile* hf, uint64_t* out)
+{
+    struct stat st;
+    (void)ctx;
+    if (fflush(hf->f) != 0 || fstat(fileno(hf->f), &st) != 0) return -1;
+    *out = (uint64_t)st.st_size;
+    return 0;
+}
+
+static int builtin_truncate(void* ctx, MonHostFile* hf, uint64_t size)
+{
+    (void)ctx;
+    if (fflush(hf->f) != 0) return -1;
+#ifdef _WIN32
+    return _chsize_s(_fileno(hf->f), (long long)size) == 0 ? 0 : -1;
+#else
+    return ftruncate(fileno(hf->f), (off_t)size) == 0 ? 0 : -1;
+#endif
+}
+
+static int builtin_flush(void* ctx, MonHostFile* hf)
+{
+    (void)ctx;
+    return fflush(hf->f) == 0 ? 0 : -1;
+}
+
+static int builtin_close(void* ctx, MonHostFile* hf)
+{
+    int r;
+    (void)ctx;
+    r = fclose(hf->f) == 0 ? 0 : -1;
+    free(hf);
+    return r;
+}
+
 static const MonDirectoryHost s_builtin = {NULL,          builtin_stat,       builtin_list, builtin_make_dir,
                                            builtin_remove_dir, builtin_remove, builtin_rename,
-                                           builtin_dir_count, builtin_dir_entry};
+                                           builtin_dir_count, builtin_dir_entry,
+                                           builtin_open, builtin_pread, builtin_pwrite, builtin_size,
+                                           builtin_truncate, builtin_flush, builtin_close};
 
 const MonDirectoryHost* mon_host_files_builtin(void)
 {
@@ -255,4 +346,47 @@ int mon_directory_find(const char* name, MonDirectoryInfo* out)
     if (count > 1) return 027;  /* 047471 SAA 27 */
     *out = found;
     return 0;
+}
+
+int mon_hf_open(const char* path, const char* mode, MonHostFile** out)
+{
+    const MonDirectoryHost* h = mon_host_files();
+    *out = NULL;
+    return h->open ? h->open(h->ctx, path, mode, out) : missing("open", path);
+}
+
+long mon_hf_pread(MonHostFile* f, uint64_t pos, void* buf, size_t n)
+{
+    const MonDirectoryHost* h = mon_host_files();
+    return h->pread ? h->pread(h->ctx, f, pos, buf, n) : missing("pread", NULL);
+}
+
+long mon_hf_pwrite(MonHostFile* f, uint64_t pos, const void* buf, size_t n)
+{
+    const MonDirectoryHost* h = mon_host_files();
+    return h->pwrite ? h->pwrite(h->ctx, f, pos, buf, n) : missing("pwrite", NULL);
+}
+
+int mon_hf_size(MonHostFile* f, uint64_t* out)
+{
+    const MonDirectoryHost* h = mon_host_files();
+    return h->size ? h->size(h->ctx, f, out) : missing("size", NULL);
+}
+
+int mon_hf_truncate(MonHostFile* f, uint64_t size)
+{
+    const MonDirectoryHost* h = mon_host_files();
+    return h->truncate ? h->truncate(h->ctx, f, size) : missing("truncate", NULL);
+}
+
+int mon_hf_flush(MonHostFile* f)
+{
+    const MonDirectoryHost* h = mon_host_files();
+    return h->flush ? h->flush(h->ctx, f) : missing("flush", NULL);
+}
+
+int mon_hf_close(MonHostFile* f)
+{
+    const MonDirectoryHost* h = mon_host_files();
+    return h->close ? h->close(h->ctx, f) : missing("close", NULL);
 }

@@ -10,8 +10,10 @@
  * A path is the one mon_translate_path makes: the SINTRAN root, the user, the file name.
  *
  * This first part covers what is done to a path (is it there, list a folder, make, remove,
- * rename). Bytes of an open file still go through mon_host_open's FILE*; moving those is the next
- * step of the plan.
+ * rename), and the bytes of a file (open, pread, pwrite, size, truncate, flush, close). The file
+ * table and the handlers still read and write open files through mon_host_open's FILE*; moving them
+ * onto these calls is the next step of the plan (nd-lang docs/entered-directories-2026-12-18.md
+ * section 5 step 2).
  */
 #ifndef NDMON_MON_HOST_FILES_H
 #define NDMON_MON_HOST_FILES_H
@@ -37,6 +39,10 @@ typedef struct MonHostStat {
 
 /* One name in a folder (never "." or ".."). Nonzero: stop listing. */
 typedef int (*MonHostListFn)(void* user, const char* name);
+
+/* An open file, as the host keeps it (a host folder's file, a file in a mounted disc image). Only the host
+ * looks inside. */
+typedef struct MonHostFile MonHostFile;
 
 /* One entered directory, as the host gives it (plan-host-services.md section 3.2). */
 typedef struct MonDirectoryInfo {
@@ -76,6 +82,18 @@ typedef struct MonDirectoryHost {
     /* The entered directories: how many (-1 cannot tell), and entry i of them (0, -1 no such). */
     int (*dir_count)(void* ctx);
     int (*dir_entry)(void* ctx, int i, MonDirectoryInfo* out);
+    /* The bytes of a file (nd-lang docs/entered-directories-2026-12-18.md section 4; plan-host-services.md
+     * step 3). mode is an fopen mode ("rb", "r+b", "wb", "w+b", "ab"). open: 0 and *out, -1 not opened (not
+     * there for "r", a device, no rights). pread / pwrite at a byte position: the bytes moved (fewer than n at
+     * the end of the file for pread, 0 at or past it), -1 failed. size: 0 and *out. truncate: set the size.
+     * flush: the bytes written reach the file. close: 0, -1 (the handle is gone either way). */
+    int  (*open)(void* ctx, const char* path, const char* mode, MonHostFile** out);
+    long (*pread)(void* ctx, MonHostFile* f, uint64_t pos, void* buf, size_t n);
+    long (*pwrite)(void* ctx, MonHostFile* f, uint64_t pos, const void* buf, size_t n);
+    int  (*size)(void* ctx, MonHostFile* f, uint64_t* out);
+    int  (*truncate)(void* ctx, MonHostFile* f, uint64_t size);
+    int  (*flush)(void* ctx, MonHostFile* f);
+    int  (*close)(void* ctx, MonHostFile* f);
 } MonDirectoryHost;
 
 /* The built-in: host folders (shell mode). A host may call these for paths it keeps in folders. */
@@ -94,6 +112,15 @@ int  mon_hf_remove(const char* path);
 int  mon_hf_rename(const char* from, const char* to);
 int  mon_hf_dir_count(void);
 int  mon_hf_dir_entry(int i, MonDirectoryInfo* out);
+/* The bytes of a file through mon_host_files(), as the entry's functions answer. A file is closed through
+ * the same entry it was opened with: the host-services table is set once at start. */
+int  mon_hf_open(const char* path, const char* mode, MonHostFile** out);
+long mon_hf_pread(MonHostFile* f, uint64_t pos, void* buf, size_t n);
+long mon_hf_pwrite(MonHostFile* f, uint64_t pos, const void* buf, size_t n);
+int  mon_hf_size(MonHostFile* f, uint64_t* out);
+int  mon_hf_truncate(MonHostFile* f, uint64_t size);
+int  mon_hf_flush(MonHostFile* f);
+int  mon_hf_close(MonHostFile* f);
 
 /* A directory name as typed, whole or short, to its directory: GDIRI (L07 006-S3FS @047402). Each
  * entered directory is compared with COMPS (041552, mon_sintran_comps); an exact match is taken at
